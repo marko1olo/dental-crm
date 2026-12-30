@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect } from "react";
-import type { CatalogItemLike } from "@dental/shared";
+import { type CatalogItemLike, generateUuidV7 } from "@dental/shared";
 import { useVisitStore } from "../../../../store/visitStore";
 import {
 	mergeMultiToothDiagnoses,
@@ -23,17 +23,11 @@ import type { VisitToothUiState } from "../../../../store/visit/types";
 import type { VisitViewProps } from "../types";
 import { saveToothStatesBatchForVisitApi } from "../../../../services/visitApi";
 import { logger } from "../../../../utils/logger";
+import { showToast } from "../../../GlobalToast";
 import { toCanonicalDbToothState } from "../../../../utils/dentalFormulaFdi";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
 import { triggerHaptic } from "../../../../native/mobileBridge";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
-
-function createMutationIdempotencyKey(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		return crypto.randomUUID();
-	}
-	return `tooth-batch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 async function persistToothStateBatch(
 	patientId: string,
@@ -49,10 +43,26 @@ async function persistToothStateBatch(
 ): Promise<void> {
 	try {
 		await saveToothStatesBatchForVisitApi(patientId, payload, {
-			idempotencyKey: createMutationIdempotencyKey(),
+			idempotencyKey: generateUuidV7(),
 		});
 	} catch (err: unknown) {
 		logger.warn(`[useVisitToothHandlers] ${contextLabel} failed:`, err);
+		const toothLabel =
+			payload.toothNumbers.length === 1
+				? `зуба ${payload.toothNumbers[0]}`
+				: `зубов ${payload.toothNumbers.join(", ")}`;
+		showToast(
+			`Не удалось сохранить состояние ${toothLabel} на сервере. Изменение осталось на экране — нажмите «Повторить».`,
+			"error",
+			8000,
+			{
+				label: "Повторить",
+				onAction: () => {
+					void persistToothStateBatch(patientId, payload, contextLabel);
+				},
+				ariaLabel: "Повторить сохранение зубной формулы",
+			},
+		);
 	}
 }
 

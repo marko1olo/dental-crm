@@ -164,14 +164,14 @@ export function renderTemplateSync(
 function applyPreviewFallbacks(v: Record<string, string>) {
 	if (!v.patient_name) v.patient_name = "Пациент";
 	if (!v.patient_first_name) v.patient_first_name = "Пациент";
-	if (!v.doctor_name) v.doctor_name = "Лечащий врач";
-	if (!v.clinic_name) v.clinic_name = "Стоматологическая клиника";
-	if (!v.clinic_phone) v.clinic_phone = "+7 (000) 000-00-00";
+	if (!v.doctor_name) v.doctor_name = "[врач не выбран]";
+	if (!v.clinic_name) v.clinic_name = "[название клиники]";
+	if (!v.clinic_phone) v.clinic_phone = "[телефон клиники]";
 	if (!v.clinic_address) v.clinic_address = "Адрес клиники";
 	if (!v.appointment_date) v.appointment_date = "Дата визита";
 	if (!v.appointment_time) v.appointment_time = "Время визита";
-	if (!v.chair_number) v.chair_number = "Кабинет №1";
-	if (!v.total_amount_rub) v.total_amount_rub = "0 ₽";
+	if (!v.chair_number) v.chair_number = "[кабинет]";
+	if (!v.total_amount_rub) v.total_amount_rub = "[сумма]";
 	if (!v.portal_link) {
 		const publicBaseUrl = resolveConfiguredPublicBaseUrl({
 			allowLocalhostFallback: false,
@@ -180,7 +180,7 @@ function applyPreviewFallbacks(v: Record<string, string>) {
 			? `${publicBaseUrl}/portal`
 			: "[ссылка на портал]";
 	}
-	if (!v.sbp_payment_link) v.sbp_payment_link = "https://sbp.nspk.ru/pay";
+	if (!v.sbp_payment_link) v.sbp_payment_link = "[ссылка на оплату]";
 }
 
 export async function renderTemplateAsync(

@@ -32,9 +32,10 @@ export function generateBlankContractFallbackHtml(
 	const email = patient?.email?.trim() || patient?.administrativeProfile?.email?.trim() || "________________________";
 	const doctor = options?.doctorName?.trim() || "________________________";
 
-	const contractSuffix = options?.contractNumber?.trim()
-		? (options.contractNumber.startsWith("БЛАНК-") ? options.contractNumber.slice(6) : options.contractNumber)
-		: Date.now().toString().slice(-6);
+	const rawContractSuffix = options?.contractNumber?.trim()
+		? (options.contractNumber.trim().startsWith("БЛАНК-") ? options.contractNumber.trim().slice(6) : options.contractNumber.trim())
+		: "";
+	const contractSuffix = rawContractSuffix || "________";
 	const contractDate = options?.contractDate?.trim() || "«_____» _________________ 202___ г.";
 
 	return `<!DOCTYPE html>
@@ -111,7 +112,6 @@ export function generateBlankContractFallbackHtml(
 			</td>
 		</tr>
 	</table>
-	<script>if (window.opener) { setTimeout(function() { window.print(); }, 250); }</script>
 </body>
 </html>`;
 }

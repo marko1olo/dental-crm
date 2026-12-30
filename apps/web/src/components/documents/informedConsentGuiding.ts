@@ -51,7 +51,7 @@ export const INFORMED_CONSENT_SAFE_DEFAULTS = {
 	risks: "Кратковременная температурная или жевательная чувствительность",
 	alternatives: "Отказ от медицинского вмешательства с разъяснением возможных осложнений",
 	aftercare: "Соблюдение гигиены полости рта, щадящая диета, контрольный осмотр по назначению врача",
-	doctorFullName: "Лечащий врач-стоматолог",
+	doctorFullName: "",
 } as const;
 
 export function resolveInformedConsentSafeDefaults(

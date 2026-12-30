@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { RotateCcw, Save, Settings } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import {
@@ -18,6 +18,32 @@ import { DenteButton, DenteSwitch } from "../../ui";
 export function PatientFieldRequirementsSettings() {
 	const [requirements, setRequirements] = useState<PatientFieldRequirements>(() => loadPatientFieldRequirements());
 	const [isSaved, setIsSaved] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
+	const mountedRef = useRef(true);
+	const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+			if (savedTimerRef.current !== null) {
+				clearTimeout(savedTimerRef.current);
+				savedTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	const scheduleSavedBadgeReset = () => {
+		if (savedTimerRef.current !== null) {
+			clearTimeout(savedTimerRef.current);
+		}
+		savedTimerRef.current = setTimeout(() => {
+			savedTimerRef.current = null;
+			if (mountedRef.current) {
+				setIsSaved(false);
+			}
+		}, 2500);
+	};
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -44,35 +70,82 @@ export function PatientFieldRequirementsSettings() {
 	};
 
 	const handleSave = async () => {
-		savePatientFieldRequirements(requirements);
-		setIsSaved(true);
+		if (isSaving) return;
+		setIsSaving(true);
+		setIsSaved(false);
 		try {
-			await updatePatientFieldRequirementsApi(requirements, { idempotencyKey: generateUuidV7() });
-			showToast("Настройки обязательности полей сохранены на сервере", "success");
+			const saved = await updatePatientFieldRequirementsApi(requirements, {
+				idempotencyKey: generateUuidV7(),
+			});
+			if (!mountedRef.current) return;
+			setRequirements(saved);
+			savePatientFieldRequirements(saved);
+			setIsSaved(true);
+			showToast("Настройки обязательности полей сохранены", "success");
+			scheduleSavedBadgeReset();
 		} catch (err) {
-			clientLogger.warn("Saved patient field requirements to local cache only", err, {
+			clientLogger.warn("Failed to save patient field requirements on server", err, {
 				module: "PatientFieldRequirementsSettings",
 			});
-			showToast("Настройки сохранены локально (сервер недоступен)", "info");
+			if (!mountedRef.current) return;
+			setIsSaved(false);
+			showToast(
+				"Не удалось сохранить настройки полей — нет ответа сервера. Ваши изменения остались на экране.",
+				"error",
+				8000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void handleSave();
+					},
+					ariaLabel: "Повторить сохранение настроек",
+				},
+			);
+		} finally {
+			if (mountedRef.current) {
+				setIsSaving(false);
+			}
 		}
-		setTimeout(() => setIsSaved(false), 2500);
 	};
 
 	const handleReset = async () => {
+		if (isSaving) return;
 		const resetReq = { ...DEFAULT_PATIENT_FIELD_REQUIREMENTS };
-		setRequirements(resetReq);
-		savePatientFieldRequirements(resetReq);
-		setIsSaved(true);
+		setIsSaving(true);
+		setIsSaved(false);
 		try {
-			await updatePatientFieldRequirementsApi(resetReq, { idempotencyKey: generateUuidV7() });
-			showToast("Настройки сброшены по умолчанию", "success");
+			const saved = await updatePatientFieldRequirementsApi(resetReq, {
+				idempotencyKey: generateUuidV7(),
+			});
+			if (!mountedRef.current) return;
+			setRequirements(saved);
+			savePatientFieldRequirements(saved);
+			setIsSaved(true);
+			showToast("Настройки полей сброшены по умолчанию", "success");
+			scheduleSavedBadgeReset();
 		} catch (err) {
 			clientLogger.warn("Failed to reset patient field requirements on server", err, {
 				module: "PatientFieldRequirementsSettings",
 			});
-			showToast("Настройки сброшены локально (сервер недоступен)", "warning");
+			if (!mountedRef.current) return;
+			setIsSaved(false);
+			showToast(
+				"Не удалось сбросить настройки полей — нет ответа сервера. Текущие настройки не изменились.",
+				"error",
+				8000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void handleReset();
+					},
+					ariaLabel: "Повторить сброс настроек",
+				},
+			);
+		} finally {
+			if (mountedRef.current) {
+				setIsSaving(false);
+			}
 		}
-		setTimeout(() => setIsSaved(false), 2500);
 	};
 
 	return (
@@ -92,6 +165,7 @@ export function PatientFieldRequirementsSettings() {
 						variant="secondary"
 						size="sm"
 						onClick={handleReset}
+						aria-busy={isSaving}
 						clinicalAutonomy
 						title="Сбросить к стандарту"
 						leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
@@ -102,6 +176,7 @@ export function PatientFieldRequirementsSettings() {
 						variant="primary"
 						size="sm"
 						onClick={handleSave}
+						aria-busy={isSaving}
 						clinicalAutonomy
 						data-testid="save-patient-field-requirements-btn"
 						leftIcon={<Save className="w-3.5 h-3.5" />}

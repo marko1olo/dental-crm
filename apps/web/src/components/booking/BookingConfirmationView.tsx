@@ -67,7 +67,7 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 		};
 	}, []);
 
-	const reference = confirmationData?.referenceNumber || `DNT-${Date.now().toString().slice(-6)}`;
+	const reference = confirmationData?.referenceNumber?.trim() || "";
 	const dateStr = confirmationData?.date || selectedDate || getClinicTodayYmd(resolvedTz, referenceDate);
 	const timeStr = confirmationData?.time?.trim() || selectedSlot?.time?.trim() || "";
 	const doctorFullName = confirmationData?.doctor?.fullName?.trim() || selectedDoctor?.fullName?.trim() || "";
@@ -117,12 +117,14 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 				) : (
 					<p className="text-sm font-medium text-[var(--ink-2)] max-w-md min-w-0 break-words">Мы забронировали время и ждём вас в клинике. Предъявите электронный талон на ресепшене:</p>
 				)}
-				<div className="dbw-ticket-pill">
-					<span>Талон:</span><strong>{reference}</strong>
-					<DenteButton variant="ghost" size="sm" type="button" onClick={handleCopyTicket} className="text-[var(--ink-muted)] hover:text-[var(--primary-text)] ml-1 min-h-[44px] min-w-[44px] p-2.5" title="Скопировать номер талона" aria-label="Скопировать номер талона">
-						{copiedTicket ? <Check size={18} className="text-green-600" /> : <Copy size={18} />}
-					</DenteButton>
-				</div>
+				{reference ? (
+					<div className="dbw-ticket-pill">
+						<span>Талон:</span><strong>{reference}</strong>
+						<DenteButton variant="ghost" size="sm" type="button" onClick={handleCopyTicket} className="text-[var(--ink-muted)] hover:text-[var(--primary-text)] ml-1 min-h-[44px] min-w-[44px] p-2.5" title="Скопировать номер талона" aria-label="Скопировать номер талона">
+							{copiedTicket ? <Check size={18} className="text-green-600" /> : <Copy size={18} />}
+						</DenteButton>
+					</div>
+				) : null}
 				<BookingElectronicTicket reference={reference} isUnconfirmed={isUnconfirmed} dateStr={dateStr} timeStr={timeStr} cabinet={cabinet} doctorFullName={doctorFullName} branchName={branchName} branchAddress={branchAddress} patientDisplayName={patientDisplayName} patientDisplayPhone={patientDisplayPhone} />
 				<BookingCalendarExport doctorFullName={doctorFullName} patientDisplayName={patientDisplayName} reference={reference} branchName={branchName} branchAddress={branchAddress} branchPhone={confirmationData?.branch ? confirmationData.branch.phone : selectedBranch?.phone} dateStr={dateStr} timeStr={timeStr} startsAt={startsAt} endsAt={endsAt} />
 				<div className="flex items-center justify-between w-full pt-4 border-t border-[var(--line)] text-xs font-semibold text-[var(--ink-muted)] flex-wrap gap-2">

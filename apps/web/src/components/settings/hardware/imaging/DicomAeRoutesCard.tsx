@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { FolderSearch, Play, Plus, Radio, RefreshCw, Save, Square, Trash2 } from "lucide-react";
-import type {
-	DicomAeRouteUpsertInput,
-	DicomAutoBindPolicy,
-	DicomCharsetProfile,
+import {
+	generateUuidV7,
+	type DicomAeRouteUpsertInput,
+	type DicomAutoBindPolicy,
+	type DicomCharsetProfile,
 } from "@dental/shared";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
@@ -48,7 +49,7 @@ interface EditableAeRoute {
 
 function createEmptyRoute(defaultWsId: string): EditableAeRoute {
 	return {
-		localKey: `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		localKey: `new-${generateUuidV7()}`,
 		calledAeTitle: "",
 		callingAeTitle: "",
 		displayLabel: "Рентген-кабинет",

@@ -85,7 +85,6 @@ export function generateBlankConsentFallbackHtml(
 		<div>Подпись врача: _____________________ / ${escapeHtml(doctorName)} /</div>
 		<div>Подпись Пациента: _____________________ / ${escapeHtml(customerName)} /</div>
 	</div>
-	<script>if (window.opener) { setTimeout(function() { window.print(); }, 250); }</script>
 </body>
 </html>`;
 }

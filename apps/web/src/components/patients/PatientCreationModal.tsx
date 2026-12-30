@@ -15,10 +15,8 @@ import type { PatientCreationModalProps } from "./patientCreation";
 export type { PatientCreationModalProps } from "./patientCreation";
 
 export function PatientCreationModal(props: PatientCreationModalProps) {
-	const [dynamicKey] = React.useState(
-		() => `patient-creation-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-	);
-	return <PatientCardModal key={dynamicKey} {...props} mode="create" />;
+	const instanceId = React.useId();
+	return <PatientCardModal key={`patient-creation-${instanceId}`} {...props} mode="create" />;
 }
 
 export const CreatePatientModal = PatientCreationModal;

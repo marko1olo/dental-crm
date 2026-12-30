@@ -48,7 +48,8 @@ describe("Booking Steps: Confirmation Ticket & Respectful Callback Notice (Manda
 			createElement(PublicOnlineBookingWidget, { initialStep: 5 }),
 		);
 		assert.ok(missingRangeHtml.includes("Запись создана"));
-		assert.ok(missingRangeHtml.includes("dbw-ticket-pill"));
+		assert.equal(missingRangeHtml.includes("dbw-ticket-pill"), false);
+		assert.equal(missingRangeHtml.includes("DNT-"), false);
 		assert.equal(missingRangeHtml.includes("Скачать .ICS файл"), false);
 		assert.equal(missingRangeHtml.includes("Google Календарь"), false);
 		assert.equal(missingRangeHtml.includes("Яндекс Календарь"), false);

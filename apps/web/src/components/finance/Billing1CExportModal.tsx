@@ -21,7 +21,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 	const clinicName = props.clinicName?.trim() || "";
 	const clinicInn = props.clinicInn || "";
 	const clinicKpp = props.clinicKpp?.trim() || "";
-	const contractNumber = props.contractNumber || "Д-2026/01";
+	const contractNumber = props.contractNumber || "";
 	const doctorName = (props.doctorName ?? "").trim();
 
 	const state = useOneCExportModalState({
