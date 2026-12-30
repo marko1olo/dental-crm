@@ -86,9 +86,10 @@ function downloadXmlPayload(xmlContent: string, fileName: string) {
 export function buildTaxCertificateHtml(
 	cert: FamilyTaxCertificateItem,
 	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
+	referenceDate: Date | string | number = new Date(),
 ): string {
 	const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
-	const issueDateRu = escapeHtml(formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY"));
+	const issueDateRu = escapeHtml(formatInClinicTz(referenceDate, resolvedTz, "DD.MM.YYYY"));
 	const signatoryName = escapeHtml(cert.signatoryName?.trim() || clinicProfile?.signatoryName?.trim() || "—");
 	const safeCertificateNumber = escapeHtml(cert.certificateNumber);
 	const safeTaxYear = escapeHtml(cert.taxYear);

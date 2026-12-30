@@ -15,7 +15,16 @@ export function generatePrimaryVisitPackageHtml(
 	patient?: BlankContractPatientInfo,
 	options?: BlankContractOptions,
 ): string {
+	const rawOrgId =
+		(typeof options?.organizationId === "string" && options.organizationId.trim().length > 0
+			? options.organizationId.trim()
+			: null) ??
+		(typeof patient?.organizationId === "string" && patient.organizationId.trim().length > 0
+			? patient.organizationId.trim()
+			: null) ??
+		undefined;
 	const defaultContract = createDefaultPaidContract({
+		organizationId: rawOrgId,
 		contractNumber: options?.contractNumber,
 		contractDate: options?.contractDate,
 		patientFullName: patient?.fullName || undefined,

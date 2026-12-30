@@ -100,7 +100,7 @@ export function useClinicalCatalogModalState({
 			el.removeEventListener("scroll", checkTabScroll);
 			window.removeEventListener("resize", checkTabScroll);
 		};
-	}, [checkTabScroll, viewMode]);
+	}, [checkTabScroll, viewMode, isCatalogReady]);
 
 	const scrollTabs = useCallback((direction: "left" | "right") => {
 		tabsRef.current?.scrollBy({ left: direction === "left" ? -220 : 220, behavior: "smooth" });

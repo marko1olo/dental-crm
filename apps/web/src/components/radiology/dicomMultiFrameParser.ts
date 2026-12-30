@@ -75,6 +75,72 @@ export function resolveEffectiveBitsMask(
   };
 }
 
+export interface Int16ClipCounters {
+  clippedLowCount: number;
+  clippedHighCount: number;
+  preClipMin: number;
+  preClipMax: number;
+}
+
+export function createInt16ClipCounters(): Int16ClipCounters {
+  return {
+    clippedLowCount: 0,
+    clippedHighCount: 0,
+    preClipMin: Infinity,
+    preClipMax: -Infinity,
+  };
+}
+
+export function calibrateFloatToInt16WithClip(
+  rawHu: number,
+  counters: Int16ClipCounters,
+): number {
+  if (!Number.isFinite(rawHu)) {
+    if (rawHu === Infinity) {
+      counters.clippedHighCount++;
+      return 32767;
+    }
+    counters.clippedLowCount++;
+    return -32768;
+  }
+  const hu = Math.round(rawHu);
+  if (hu < counters.preClipMin) counters.preClipMin = hu;
+  if (hu > counters.preClipMax) counters.preClipMax = hu;
+  if (hu < -32768) {
+    counters.clippedLowCount++;
+    return -32768;
+  }
+  if (hu > 32767) {
+    counters.clippedHighCount++;
+    return 32767;
+  }
+  return hu;
+}
+
+export function buildClipTelemetryFields(
+  counters: Int16ClipCounters,
+  fallbackMinHU: number,
+  fallbackMaxHU: number,
+): {
+  clippedVoxelCount: number;
+  clippedLowCount?: number | undefined;
+  clippedHighCount?: number | undefined;
+  preClipMinHU?: number | undefined;
+  preClipMaxHU?: number | undefined;
+} {
+  const clippedVoxelCount = counters.clippedLowCount + counters.clippedHighCount;
+  if (clippedVoxelCount <= 0) {
+    return { clippedVoxelCount: 0 };
+  }
+  return {
+    clippedVoxelCount,
+    clippedLowCount: counters.clippedLowCount,
+    clippedHighCount: counters.clippedHighCount,
+    preClipMinHU: Number.isFinite(counters.preClipMin) ? counters.preClipMin : fallbackMinHU,
+    preClipMaxHU: Number.isFinite(counters.preClipMax) ? counters.preClipMax : fallbackMaxHU,
+  };
+}
+
 export function decodeStoredSampleValue(
   rawWord: number,
   maskParams: EffectiveDicomBitsMask,

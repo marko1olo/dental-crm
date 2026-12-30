@@ -53,6 +53,8 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 					chunksCount={state.filteredChunks.length}
 					diagnosesCount={state.filteredDiagnoses.length}
 					stacked={embedded}
+					isCatalogReady={state.isCatalogReady}
+					isCatalogLoading={state.isCatalogLoading}
 				/>
 				{state.viewMode !== "diagnoses" && (
 					<ClinicalCatalogSpecialtyTabs
@@ -62,6 +64,8 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 						canScrollLeft={state.canScrollLeft}
 						canScrollRight={state.canScrollRight}
 						scrollTabs={state.scrollTabs}
+						isCatalogReady={state.isCatalogReady}
+						isCatalogLoading={state.isCatalogLoading}
 					/>
 				)}
 

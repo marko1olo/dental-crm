@@ -12,6 +12,9 @@
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
+  buildClipTelemetryFields,
+  calibrateFloatToInt16WithClip,
+  createInt16ClipCounters,
   parseMultiFrameDicomHeader,
   isMultiFrameDicom,
   decodeDicomString,
@@ -89,37 +92,6 @@ function readRaw16BitView(
   const typed = isSigned ? scratch.i16 : scratch.u16;
   const count = Math.min(sliceVoxelCount, Math.floor(evenByteLength / 2));
   return typed.length === count ? typed : typed.subarray(0, count);
-}
-
-function calibrateFloatToInt16WithClip(
-  rawHu: number,
-  counters: {
-    clippedLowCount: number;
-    clippedHighCount: number;
-    preClipMin: number;
-    preClipMax: number;
-  },
-): number {
-  if (!Number.isFinite(rawHu)) {
-    if (rawHu === Infinity) {
-      counters.clippedHighCount++;
-      return 32767;
-    }
-    counters.clippedLowCount++;
-    return -32768;
-  }
-  const hu = Math.round(rawHu);
-  if (hu < counters.preClipMin) counters.preClipMin = hu;
-  if (hu > counters.preClipMax) counters.preClipMax = hu;
-  if (hu < -32768) {
-    counters.clippedLowCount++;
-    return -32768;
-  }
-  if (hu > 32767) {
-    counters.clippedHighCount++;
-    return 32767;
-  }
-  return hu;
 }
 
 /**
@@ -353,12 +325,7 @@ export function generateMultiFrameProgressiveLodVolume(
 
   let minHU = 32767;
   let maxHU = -32768;
-  const clipCounters = {
-    clippedLowCount: 0,
-    clippedHighCount: 0,
-    preClipMin: Infinity,
-    preClipMax: -Infinity,
-  };
+  const clipCounters = createInt16ClipCounters();
   const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
 
   for (let lz = 0; lz < lodDepth; lz++) {
@@ -407,7 +374,6 @@ export function generateMultiFrameProgressiveLodVolume(
 
   const safeMinHU = minHU === 32767 ? 0 : minHU;
   const safeMaxHU = maxHU === -32768 ? 0 : maxHU;
-  const clippedVoxelCount = clipCounters.clippedLowCount + clipCounters.clippedHighCount;
 
   return {
     id: `progressive-multiframe-lod-${Date.now()}`,
@@ -418,15 +384,7 @@ export function generateMultiFrameProgressiveLodVolume(
     data: lodData,
     minHU: safeMinHU,
     maxHU: safeMaxHU,
-    clippedVoxelCount,
-    ...(clippedVoxelCount > 0
-      ? {
-          clippedLowCount: clipCounters.clippedLowCount,
-          clippedHighCount: clipCounters.clippedHighCount,
-          preClipMinHU: Number.isFinite(clipCounters.preClipMin) ? clipCounters.preClipMin : safeMinHU,
-          preClipMaxHU: Number.isFinite(clipCounters.preClipMax) ? clipCounters.preClipMax : safeMaxHU,
-        }
-      : {}),
+    ...buildClipTelemetryFields(clipCounters, safeMinHU, safeMaxHU),
     rescaleSlope: slope,
     rescaleIntercept: intercept,
     bitsStored: header.bitsStored > 0 && header.bitsStored <= 32 ? header.bitsStored : undefined,
@@ -587,12 +545,7 @@ export async function buildVolumeFromMultiFrameDicom(
   const intIntercept = intercept | 0;
   const hasEmbeddedOverlay = Boolean(header.hasEmbeddedOverlay);
   const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
-  const clipCounters = {
-    clippedLowCount: 0,
-    clippedHighCount: 0,
-    preClipMin: Infinity,
-    preClipMax: -Infinity,
-  };
+  const clipCounters = createInt16ClipCounters();
 
   for (let z = 0; z < depth; z++) {
     const frameOffset = pixelDataOffset + z * frameByteLength;

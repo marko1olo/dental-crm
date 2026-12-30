@@ -10,6 +10,8 @@ export interface ClinicalCatalogSpecialtyTabsProps {
 	canScrollLeft: boolean;
 	canScrollRight: boolean;
 	scrollTabs: (dir: "left" | "right") => void;
+	isCatalogReady?: boolean | undefined;
+	isCatalogLoading?: boolean | undefined;
 }
 
 export function ClinicalCatalogSpecialtyTabs({
@@ -19,6 +21,8 @@ export function ClinicalCatalogSpecialtyTabs({
 	canScrollLeft,
 	canScrollRight,
 	scrollTabs,
+	isCatalogReady = true,
+	isCatalogLoading = false,
 }: ClinicalCatalogSpecialtyTabsProps) {
 	return (
 		<div className="relative px-2 py-2 border-b border-[var(--glass-border)] bg-[var(--paper-soft)] shrink-0 flex items-center">
@@ -42,6 +46,7 @@ export function ClinicalCatalogSpecialtyTabs({
 			>
 				{SPECIALTY_CATEGORIES_META.map((meta) => {
 					const isActive = activeCategory === meta.key;
+					const showCount = isCatalogReady && !(isCatalogLoading && meta.count === 0);
 					return (
 						<DenteButton
 							key={meta.key}
@@ -53,15 +58,18 @@ export function ClinicalCatalogSpecialtyTabs({
 							data-testid={`tab-specialty-${meta.key}`}
 						>
 							<span>{meta.shortLabel}</span>
-							<span
-								className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-									isActive
-										? "bg-white/20 text-inherit"
-										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--glass-border)]"
-								}`}
-							>
-								{meta.count}
-							</span>
+							{showCount && (
+								<span
+									className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+										isActive
+											? "bg-white/20 text-inherit"
+											: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--glass-border)]"
+									}`}
+									data-testid={`tab-specialty-count-${meta.key}`}
+								>
+									{meta.count}
+								</span>
+							)}
 						</DenteButton>
 					);
 				})}

@@ -11,6 +11,7 @@ import { PaidContractCareReasonSection } from "./paidContract/PaidContractCareRe
 export const PAID_CONTRACT_FIELDS_BLOCK_TITLE = "Обязательные поля договора";
 
 export interface PaidServiceContractFormProps {
+	organizationId?: string | null | undefined;
 	documentPatientFullName?: string | null | undefined;
 	documentPatientPassport?: string | null | undefined;
 	documentPatientBirthDate?: string | null | undefined;

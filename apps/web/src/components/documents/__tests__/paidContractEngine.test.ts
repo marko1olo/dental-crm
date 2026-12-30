@@ -104,6 +104,7 @@ describe("Paid Contract Engine (Постановление Правительс�
 	describe("2. Statutory Validation (ПП РФ № 736)", () => {
 		test("Default contract passes all 736 statutory validation gates", () => {
 			const contract = createDefaultPaidContract({
+				clinicInn: "9901000001",
 				patientFullName: "Смирнова Елена Александровна",
 				patientBirthDate: "12.04.1985",
 				patientPassport: "45 12 987654",
@@ -114,6 +115,24 @@ describe("Paid Contract Engine (Постановление Правительс�
 			const validation = validatePaidContract736(contract);
 			assert.strictEqual(validation.isValid, true);
 			assert.strictEqual(validation.missingFields.length, 0);
+		});
+
+		test("Fails validation (normal and allowBlankForPrint) when clinicInn is empty", () => {
+			const contract = createDefaultPaidContract({
+				patientFullName: "Смирнова Елена Александровна",
+				patientBirthDate: "12.04.1985",
+				patientPassport: "45 12 987654",
+				patientAddress: "г. Москва, ул. Арбат, д. 10",
+				patientPhone: "+7 (999) 111-22-33",
+			});
+
+			const strictValidation = validatePaidContract736(contract);
+			assert.strictEqual(strictValidation.isValid, false);
+			assert.ok(strictValidation.missingFields.some((f) => f.field === "clinic.inn"));
+
+			const blankValidation = validatePaidContract736(contract, { allowBlankForPrint: true });
+			assert.strictEqual(blankValidation.isValid, false);
+			assert.ok(blankValidation.missingFields.some((f) => f.field === "clinic.inn"));
 		});
 
 		test("Fails validation when clinic license is missing", () => {
@@ -188,7 +207,7 @@ describe("Paid Contract Engine (Постановление Правительс�
 		});
 
 		test("Allows printing blank contract when total amount is 0 or passport is missing", () => {
-			const contract = createDefaultPaidContract({});
+			const contract = createDefaultPaidContract({ clinicInn: "9901000001" });
 			contract.totalAmountKopecks = 0;
 			contract.patient.passportSeries = "";
 			contract.patient.passportNumber = "";

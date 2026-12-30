@@ -5,6 +5,7 @@
 
 export interface BlankContractPatientInfo {
 	id?: string | null | undefined;
+	organizationId?: string | null | undefined;
 	fullName?: string | null | undefined;
 	phone?: string | null | undefined;
 	birthDate?: string | null | undefined;
@@ -24,6 +25,7 @@ export interface BlankContractPatientInfo {
 }
 
 export interface BlankContractOptions {
+	organizationId?: string | null | undefined;
 	clinicName?: string | undefined;
 	clinicAddress?: string | undefined;
 	clinicInn?: string | undefined;

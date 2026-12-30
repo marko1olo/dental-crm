@@ -32,7 +32,10 @@ import type {
 	CbctSeriesTechnicalInfo,
 	CbctSessionSidecarV1,
 } from "../../../../../../../research/oraxis_ct_reference/oraxisCleanRoomContracts";
-import type { CbctVoxelVolume } from "../../cbctMprMath";
+import {
+	formatCbctClippedVoxelWarningRu,
+	type CbctVoxelVolume,
+} from "../../cbctMprMath";
 import { resolveCbctVolumeBitDepth } from "../cbctFovAwareness";
 import { DenteBadge, DenteButton } from "../../../ui";
 
@@ -121,6 +124,10 @@ export const CbctDataPanel: React.FC<CbctDataPanelProps> = ({
 	const isHeavyMemory = bufferMb >= 250;
 	const formattedDate = formatStudyDateInTz(studyDateIso, clinicTimezone);
 	const isUncalibrated = Boolean(volume && hasVolume && isLikelyUncalibratedScale(volume));
+	const clippedWarning =
+		volume && hasVolume && !volume.isProgressivePreview
+			? formatCbctClippedVoxelWarningRu(volume)
+			: null;
 	const bitDepth = volume && hasVolume ? resolveCbctVolumeBitDepth(volume) : null;
 	const isBound = Boolean(patientId);
 
@@ -210,6 +217,16 @@ export const CbctDataPanel: React.FC<CbctDataPanelProps> = ({
 						data-testid="cbct-data-uncalibrated-warning"
 					>
 						Шкала плотности не приведена к Хаунсфилду (диапазон 0…4095). Ориентируйтесь на контраст тканей.
+					</p>
+				)}
+
+				{clippedWarning && (
+					<p
+						className="m-0 text-[11px] leading-snug text-[var(--warn-fg,#b45309)] border-t border-[var(--line)] pt-2"
+						data-testid="cbct-data-clipped-warning"
+					>
+						<span className="font-medium block">{clippedWarning.labelRu}</span>
+						<span className="text-[var(--ink-muted)]">{clippedWarning.detailRu}</span>
 					</p>
 				)}
 

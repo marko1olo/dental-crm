@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
+import { useAppStore } from "../../../../store/appStore";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { getCurrentClinicTaxYear } from "../../ndflXml/fnsNdflXmlPresets";
 import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
@@ -11,7 +12,8 @@ import { showToast } from "../../../GlobalToast";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { useShallow } from "zustand/react/shallow";
 
-export function usePaidContractStore(props: {
+export interface UsePaidContractStoreProps {
+	organizationId?: string | null | undefined;
 	documentPatientFullName?: string | null | undefined;
 	documentPatientPassport?: string | null | undefined;
 	documentPatientBirthDate?: string | null | undefined;
@@ -24,8 +26,82 @@ export function usePaidContractStore(props: {
 	activeVisitDoctorSummary?: string | null | undefined;
 	activeDoctorFullName?: string | null | undefined;
 	totalRubValue?: number | undefined;
-}) {
+}
+
+function normalizeOrgId(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	return trimmed.length > 0 ? trimmed : null;
+}
+
+export interface BuildPaidContractDataInput {
+	readonly organizationId?: string | null | undefined;
+	readonly clinicTimezone: string;
+	readonly totalRubValue: number;
+	readonly store: {
+		readonly paidContractNumber: string;
+		readonly paidContractDate: string;
+		readonly paidContractServiceStart: string;
+		readonly paidContractServiceEnd: string;
+		readonly paidContractCustomerFullName: string;
+		readonly paidContractRepresentativeFullName: string;
+		readonly paidContractCareReason: string;
+		readonly paidContractServiceScope: string;
+		readonly paidContractTotalRub: string;
+		readonly paidContractDoctorFullName: string;
+		readonly paidContractPaymentTerms: string;
+		readonly paidContractPriceChangeRules: string;
+		readonly paidContractFreeCareNotice: string;
+		readonly paidContractRecommendationWarning: string;
+		readonly paidContractRefundTerms: string;
+		readonly paidContractWarrantyTerms: string;
+		readonly paidContractSignedAt: string;
+	};
+	readonly props: UsePaidContractStoreProps;
+}
+
+export function buildPaidContractData({
+	organizationId,
+	clinicTimezone,
+	totalRubValue,
+	store,
+	props,
+}: BuildPaidContractDataInput) {
+	const kopecks = parseRublesToKopecks(store.paidContractTotalRub) || (totalRubValue ? rublesToKopecks(totalRubValue) : 0);
+	const resolvedOrgId = normalizeOrgId(organizationId) ?? undefined;
+	const c = createDefaultPaidContract({
+		organizationId: resolvedOrgId,
+		clinicTimezone,
+		contractNumber: store.paidContractNumber.trim() || undefined, contractDate: store.paidContractDate.trim() || undefined,
+		patientFullName: props.documentPatientFullName || undefined, patientPassport: props.documentPatientPassport || undefined,
+		patientBirthDate: props.documentPatientBirthDate || undefined, patientPhone: props.documentPatientPhone || undefined,
+		patientAddress: props.documentPatientAddress || undefined, patientSnils: props.documentPatientSnils || undefined,
+		cardNumber: props.documentPatientCardNumber || undefined,
+		doctorFullName: store.paidContractDoctorFullName.trim() || props.activeDoctorFullName || undefined,
+		clinicalReason: store.paidContractCareReason.trim() || props.activeVisitComplaint || undefined,
+		serviceScopeSummary: store.paidContractServiceScope.trim() || props.activeVisitTreatmentPlan || undefined,
+		totalAmountKopecks: kopecks, serviceStart: store.paidContractServiceStart.trim() || undefined,
+		serviceEndOrCondition: store.paidContractServiceEnd.trim() || undefined,
+	});
+	if (store.paidContractCustomerFullName.trim()) {
+		c.customer.fullName = store.paidContractCustomerFullName.trim();
+		c.customer.isDifferentFromPatient = store.paidContractCustomerFullName.trim().toLowerCase() !== (props.documentPatientFullName || "").trim().toLowerCase();
+	}
+	if (store.paidContractRepresentativeFullName.trim()) { c.representative.fullName = store.paidContractRepresentativeFullName.trim(); c.representative.hasRepresentative = true; }
+	if (store.paidContractPaymentTerms.trim()) c.paymentTerms = store.paidContractPaymentTerms.trim();
+	if (store.paidContractPriceChangeRules.trim()) c.priceChangeRules = store.paidContractPriceChangeRules.trim();
+	if (store.paidContractFreeCareNotice.trim()) c.freeCareNotice = store.paidContractFreeCareNotice.trim();
+	if (store.paidContractRecommendationWarning.trim()) c.medicalRecommendationWarning = store.paidContractRecommendationWarning.trim();
+	if (store.paidContractRefundTerms.trim()) c.refusalAndRefundTerms = store.paidContractRefundTerms.trim();
+	if (store.paidContractWarrantyTerms.trim()) c.warrantyTerms = store.paidContractWarrantyTerms.trim();
+	if (store.paidContractSignedAt.trim()) c.signedAt = store.paidContractSignedAt.trim();
+	return c;
+}
+
+export function usePaidContractStore(props: UsePaidContractStoreProps) {
 	const store = useDocumentStore(useShallow((s) => s));
+	const storeOrganizationId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
+	const resolvedOrganizationId = normalizeOrgId(props.organizationId) ?? normalizeOrgId(storeOrganizationId);
 	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const totalRubVal = props.totalRubValue ?? 0;
 
@@ -75,35 +151,14 @@ export function usePaidContractStore(props: {
 		showToast("Типовой договор заполнен", "success", 3000);
 	};
 
-	const buildContractData = () => {
-		const kopecks = parseRublesToKopecks(store.paidContractTotalRub) || (totalRubVal ? rublesToKopecks(totalRubVal) : 0);
-		const c = createDefaultPaidContract({
+	const buildContractData = () =>
+		buildPaidContractData({
+			organizationId: resolvedOrganizationId,
 			clinicTimezone: resolvedClinicTz,
-			contractNumber: store.paidContractNumber.trim() || undefined, contractDate: store.paidContractDate.trim() || undefined,
-			patientFullName: props.documentPatientFullName || undefined, patientPassport: props.documentPatientPassport || undefined,
-			patientBirthDate: props.documentPatientBirthDate || undefined, patientPhone: props.documentPatientPhone || undefined,
-			patientAddress: props.documentPatientAddress || undefined, patientSnils: props.documentPatientSnils || undefined,
-			cardNumber: props.documentPatientCardNumber || undefined,
-			doctorFullName: store.paidContractDoctorFullName.trim() || props.activeDoctorFullName || undefined,
-			clinicalReason: store.paidContractCareReason.trim() || props.activeVisitComplaint || undefined,
-			serviceScopeSummary: store.paidContractServiceScope.trim() || props.activeVisitTreatmentPlan || undefined,
-			totalAmountKopecks: kopecks, serviceStart: store.paidContractServiceStart.trim() || undefined,
-			serviceEndOrCondition: store.paidContractServiceEnd.trim() || undefined,
+			totalRubValue: totalRubVal,
+			store,
+			props,
 		});
-		if (store.paidContractCustomerFullName.trim()) {
-			c.customer.fullName = store.paidContractCustomerFullName.trim();
-			c.customer.isDifferentFromPatient = store.paidContractCustomerFullName.trim().toLowerCase() !== (props.documentPatientFullName || "").trim().toLowerCase();
-		}
-		if (store.paidContractRepresentativeFullName.trim()) { c.representative.fullName = store.paidContractRepresentativeFullName.trim(); c.representative.hasRepresentative = true; }
-		if (store.paidContractPaymentTerms.trim()) c.paymentTerms = store.paidContractPaymentTerms.trim();
-		if (store.paidContractPriceChangeRules.trim()) c.priceChangeRules = store.paidContractPriceChangeRules.trim();
-		if (store.paidContractFreeCareNotice.trim()) c.freeCareNotice = store.paidContractFreeCareNotice.trim();
-		if (store.paidContractRecommendationWarning.trim()) c.medicalRecommendationWarning = store.paidContractRecommendationWarning.trim();
-		if (store.paidContractRefundTerms.trim()) c.refusalAndRefundTerms = store.paidContractRefundTerms.trim();
-		if (store.paidContractWarrantyTerms.trim()) c.warrantyTerms = store.paidContractWarrantyTerms.trim();
-		if (store.paidContractSignedAt.trim()) c.signedAt = store.paidContractSignedAt.trim();
-		return c;
-	};
 
 	const handleResetContractFields = () => {
 		store.setPaidContractNumber(""); store.setPaidContractDate(""); store.setPaidContractServiceStart("");

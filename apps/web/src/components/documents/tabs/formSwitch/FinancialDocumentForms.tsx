@@ -30,6 +30,7 @@ export const FinancialDocumentForms: React.FC<DocumentFormSwitchProps> = React.m
 			<>
 				{(selectedDocumentKind === "paid_medical_services_contract" || selectedDocumentKind === "paid_service_contract") && (
 					<PaidServiceContractForm
+						organizationId={props.documentPatient?.organizationId ?? props.activePatient?.organizationId ?? undefined}
 						documentPatientFullName={props.documentPatient?.fullName ?? props.activePatient?.fullName ?? null}
 						activeDoctorFullName={props.activeDoctor?.fullName ?? null}
 						totalRubValue={props.paidContractTotalRubValue ? props.paidContractTotalRubValue() : 0}

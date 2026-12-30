@@ -7,18 +7,26 @@
  */
 
 import {
+  buildClipTelemetryFields,
+  calibrateFloatToInt16WithClip,
   createDicomOverlayPlaneTracker,
+  createInt16ClipCounters,
   decodeDicomString,
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
   type EffectiveDicomBitsMask,
+  type Int16ClipCounters,
 } from "./dicomMultiFrameParser";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export {
+  buildClipTelemetryFields,
+  calibrateFloatToInt16WithClip,
+  createInt16ClipCounters,
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
   type EffectiveDicomBitsMask,
+  type Int16ClipCounters,
 };
 export {
   filterConsistentDicomSeries,

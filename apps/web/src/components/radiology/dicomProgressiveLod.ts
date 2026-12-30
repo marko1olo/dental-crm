@@ -8,11 +8,53 @@
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import {
+  buildClipTelemetryFields,
+  calibrateFloatToInt16WithClip,
+  createInt16ClipCounters,
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
   type DicomSliceEntry,
   type ParsedDicomSliceHeader,
 } from "./dicomSliceHeaderParser";
+
+interface UnalignedLodScratch {
+  bytes: Uint8Array;
+  i16: Int16Array;
+  u16: Uint16Array;
+}
+
+function readRawSliceView(
+  buffer: ArrayBuffer,
+  offset: number,
+  sliceVoxelCount: number,
+  isSigned: boolean,
+  scratchHolder: { value: UnalignedLodScratch | null },
+): Int16Array | Uint16Array {
+  const safeOffset = Number.isFinite(offset) && offset >= 0 ? Math.floor(offset) : 0;
+  if (safeOffset % 2 === 0 && buffer.byteLength >= safeOffset + sliceVoxelCount * 2) {
+    return isSigned
+      ? new Int16Array(buffer, safeOffset, sliceVoxelCount)
+      : new Uint16Array(buffer, safeOffset, sliceVoxelCount);
+  }
+  const availableBytes = Math.min(sliceVoxelCount * 2, Math.max(0, buffer.byteLength - safeOffset));
+  const evenByteLength = availableBytes - (availableBytes % 2);
+  if (evenByteLength <= 0) {
+    return isSigned ? new Int16Array(0) : new Uint16Array(0);
+  }
+  if (!scratchHolder.value || scratchHolder.value.bytes.byteLength < evenByteLength) {
+    const scratchBuf = new ArrayBuffer(evenByteLength);
+    scratchHolder.value = {
+      bytes: new Uint8Array(scratchBuf),
+      i16: new Int16Array(scratchBuf),
+      u16: new Uint16Array(scratchBuf),
+    };
+  }
+  const scratch = scratchHolder.value;
+  scratch.bytes.set(new Uint8Array(buffer, safeOffset, evenByteLength), 0);
+  const typed = isSigned ? scratch.i16 : scratch.u16;
+  const count = Math.min(sliceVoxelCount, Math.floor(evenByteLength / 2));
+  return typed.length === count ? typed : typed.subarray(0, count);
+}
 
 export function generateProgressiveLodVolume(
   sliceEntries: readonly DicomSliceEntry[],
@@ -49,11 +91,14 @@ export function generateProgressiveLodVolume(
   const bitsStored = refHeader.bitsStored > 0 && refHeader.bitsStored <= 16 ? refHeader.bitsStored : 16;
   const slope = Number.isFinite(refHeader.rescaleSlope) && refHeader.rescaleSlope > 0 ? refHeader.rescaleSlope : 1.0;
   const intercept = Number.isFinite(refHeader.rescaleIntercept) ? refHeader.rescaleIntercept : 0.0;
-  const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
+  const isLinearInteger = slope === 1.0 && Number.isInteger(intercept);
   const intIntercept = intercept | 0;
 
   let minHU = 32767;
   let maxHU = -32768;
+  let hasSample = false;
+  const clipCounters = createInt16ClipCounters();
+  const scratchHolder: { value: UnalignedLodScratch | null } = { value: null };
 
   const srcSliceVoxelCount = width * height;
 
@@ -64,19 +109,13 @@ export function generateProgressiveLodVolume(
 
     const sliceHasOverlay = entry.header.hasEmbeddedOverlay ?? refHeader.hasEmbeddedOverlay ?? false;
     const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, sliceHasOverlay);
-
-    const offset = entry.header.pixelDataByteOffset;
-    let rawSlice: Int16Array | Uint16Array;
-    if (offset % 2 === 0 && entry.buffer.byteLength >= offset + srcSliceVoxelCount * 2) {
-      rawSlice = isSigned
-        ? new Int16Array(entry.buffer, offset, srcSliceVoxelCount)
-        : new Uint16Array(entry.buffer, offset, srcSliceVoxelCount);
-    } else {
-      const sliceBuf = entry.buffer.slice(offset, offset + srcSliceVoxelCount * 2);
-      const validEven = sliceBuf.byteLength - (sliceBuf.byteLength % 2);
-      const safeBuf = validEven === sliceBuf.byteLength ? sliceBuf : sliceBuf.slice(0, validEven);
-      rawSlice = isSigned ? new Int16Array(safeBuf) : new Uint16Array(safeBuf);
-    }
+    const rawSlice = readRawSliceView(
+      entry.buffer,
+      entry.header.pixelDataByteOffset,
+      srcSliceVoxelCount,
+      isSigned,
+      scratchHolder,
+    );
 
     const dstSliceOffset = lz * (lodWidth * lodHeight);
 
@@ -91,14 +130,21 @@ export function generateProgressiveLodVolume(
         const srcX = flipX ? width - 1 - sx : sx;
         const raw = rawSlice[srcRow + srcX] ?? 0;
         const val = decodeStoredSampleValue(raw, maskParams, isSigned);
-        const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
-        const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+        const clamped = calibrateFloatToInt16WithClip(
+          isLinearInteger ? ((val + intIntercept) | 0) : val * slope + intercept,
+          clipCounters,
+        );
         lodData[dstRow + lx] = clamped;
+        hasSample = true;
         if (clamped < minHU) minHU = clamped;
         if (clamped > maxHU) maxHU = clamped;
       }
     }
   }
+  scratchHolder.value = null;
+
+  const safeMinHU = hasSample ? minHU : 0;
+  const safeMaxHU = hasSample ? maxHU : 0;
 
   return {
     id: `progressive-lod-${Date.now()}`,
@@ -107,10 +153,13 @@ export function generateProgressiveLodVolume(
     originMm: { x: -physicalWidthMm * 0.5, y: -physicalHeightMm * 0.5, z: -physicalDepthMm * 0.5 },
     physicalSizeMm: { x: physicalWidthMm, y: physicalHeightMm, z: physicalDepthMm },
     data: lodData,
-    minHU: minHU === 32767 ? 0 : minHU,
-    maxHU: maxHU === -32768 ? 0 : maxHU,
-    rescaleSlope: refHeader.rescaleSlope,
-    rescaleIntercept: refHeader.rescaleIntercept,
+    minHU: safeMinHU,
+    maxHU: safeMaxHU,
+    ...buildClipTelemetryFields(clipCounters, safeMinHU, safeMaxHU),
+    rescaleSlope: slope,
+    rescaleIntercept: intercept,
+    bitsStored: refHeader.bitsStored > 0 && refHeader.bitsStored <= 32 ? refHeader.bitsStored : undefined,
+    bitsAllocated: refHeader.bitsAllocated > 0 && refHeader.bitsAllocated <= 32 ? refHeader.bitsAllocated : undefined,
     defaultWindowWidth: refHeader.windowWidth > 0 ? refHeader.windowWidth : 4400,
     defaultWindowLevel: refHeader.windowCenter !== 0 ? refHeader.windowCenter : 1300,
     imageOrientationPatient: refHeader.imageOrientationPatient,
