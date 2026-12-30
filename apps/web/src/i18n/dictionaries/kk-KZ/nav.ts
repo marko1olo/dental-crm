@@ -206,6 +206,7 @@ export const kkKzNav = {
 	ccShiftNumberLabel: "№ {number}",
 	ccFiscalLabel: "Касса және чектер",
 	ccFiscalOnline: "Онлайн-касса",
+	ccFiscalUnchecked: "Тексерілмеген",
 	ccCurrentReportBtn: "Ағымдағы есеп",
 	ccCurrentReportTitle: "Ауысымды жаппай аралық есеп алу",
 	ccCurrentReportToast: "Аралық есеп қалыптастырылды",

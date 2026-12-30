@@ -56,7 +56,7 @@ export const LeadConvertChannelRow: React.FC<LeadConvertChannelRowProps> = ({
 							fontSize: 10,
 							fontWeight: 600,
 							background: "var(--teal-soft)",
-							color: "var(--teal)",
+							color: "var(--teal-text)",
 							border: "1px solid var(--teal)",
 							padding: "1px 6px",
 							borderRadius: 4,
@@ -85,7 +85,7 @@ export const LeadConvertChannelRow: React.FC<LeadConvertChannelRowProps> = ({
 					}}
 					data-testid="lead-convert-primary-inquiry"
 				>
-					<FileText size={12} className="shrink-0" style={{ color: "var(--teal)", marginTop: 2 }} />
+					<FileText size={12} className="shrink-0" style={{ color: "var(--teal-text)", marginTop: 2 }} />
 					<span>
 						<strong>Первичный запрос:</strong> {attribution.primaryInquiry}
 					</span>

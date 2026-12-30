@@ -72,7 +72,7 @@ export const Icd10SelectedPreview: React.FC<Icd10SelectedPreviewProps> = ({
 				<div className="icd10-tooth-binding-label">
 					Привязка к зубу по формуле FDI (ISO 3950):
 					{currentSelectedItem.requiresTooth && (
-						<span className="icd10-tooth-required-star" title="Обязательно для данного диагноза">
+						<span className="icd10-tooth-required-star" title="Обязательно для этого диагноза">
 							* (обязательно)
 						</span>
 					)}

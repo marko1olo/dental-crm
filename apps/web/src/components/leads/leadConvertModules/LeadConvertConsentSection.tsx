@@ -47,7 +47,7 @@ export const LeadConvertConsentSection: React.FC<
 					gap: 5,
 				}}
 			>
-				<ShieldCheck size={13} style={{ color: "var(--teal)" }} />
+				<ShieldCheck size={13} style={{ color: "var(--teal-text)" }} />
 				<span>Согласия и уведомления пациента</span>
 			</div>
 

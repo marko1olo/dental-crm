@@ -58,7 +58,7 @@ export function ClinicControlCenterPopover({
 			{/* Popover Header */}
 			<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line,#e2e8f0)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] flex items-center justify-center text-[var(--teal)] shrink-0">
+					<div className="w-7 h-7 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] flex items-center justify-center text-[var(--teal-text)] shrink-0">
 						<Activity size={15} />
 					</div>
 					<div className="min-w-0">

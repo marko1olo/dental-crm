@@ -36,7 +36,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
-					<Glasses size={13} className="text-[var(--teal)]" />
+					<Glasses size={13} className="text-[var(--teal-text)]" />
 					<span>{t("nav.ccA11yScaleSection")}</span>
 				</span>
 				<fieldset className="flex items-center gap-1 bg-[var(--paper-soft,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line,#cbd5e1)] m-0" aria-label={t("nav.ccFontSizeAria")}>
@@ -49,7 +49,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 							onClick={() => theme.setA11yFontSize(btn.size)}
 							className={`!h-7 !min-h-[28px] max-md:!min-h-[44px] min-w-[32px] px-2 text-xs font-bold ${
 								theme.a11yFontSize === btn.size
-									? "!bg-[var(--primary)]/15 !text-[var(--primary)] !border-[var(--primary)] shadow-xs"
+									? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)] shadow-xs"
 									: "!bg-transparent !border-transparent text-[var(--muted,#64748b)]"
 							}`}
 							title={btn.title}
@@ -94,7 +94,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					onClick={() => { onClose(); emitClinicEvent("ui:open-theme-switcher"); }}
 					className="dnt-cc-btn dnt-cc-btn--secondary shrink-0 px-3 max-md:min-h-[44px]"
 					data-testid="header-palette-picker-btn"
-					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />}
+					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 				>
 					{t("nav.ccThemePaletteBtn")}
 				</DenteButton>
@@ -108,7 +108,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					onClick={navigateToSettings}
 					className="px-2"
 					data-testid="header-quick-clinic-settings-btn"
-					leftIcon={<Building2 className="w-3.5 h-3.5 text-[var(--teal)]" />}
+					leftIcon={<Building2 className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 				>
 					{t("nav.ccQuickProfile")}
 				</DenteButton>
@@ -119,7 +119,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					onClick={navigateToSettings}
 					className="px-2"
 					data-testid="header-quick-branches-btn"
-					leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--teal)]" />}
+					leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 				>
 					{t("nav.ccQuickBranches")}
 				</DenteButton>

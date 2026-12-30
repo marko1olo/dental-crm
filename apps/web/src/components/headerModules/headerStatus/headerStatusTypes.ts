@@ -27,6 +27,8 @@ export interface ClinicSystemStatus {
 	readonly activeCall: unknown;
 	readonly agentState: AgentTelephonyState;
 	readonly agentStateLabel: string;
+	readonly isTelephonyConnected?: boolean | undefined;
+	readonly isFiscalVerified?: boolean | undefined;
 	readonly activeLineId: number;
 	readonly isMuted: boolean;
 	readonly handleManualSync: () => Promise<void>;

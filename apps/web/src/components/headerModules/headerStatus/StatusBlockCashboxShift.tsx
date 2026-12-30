@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { Clock, CreditCard, FileText, Play, ShieldCheck } from "lucide-react";
+import { Clock, CreditCard, FileText, Play, ShieldCheck, WifiOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { useTranslation } from "../../../i18n";
@@ -17,7 +17,7 @@ export function StatusBlockCashboxShift({
 	onOpenShiftModal,
 }: StatusBlockCashboxShiftProps) {
 	const { t } = useTranslation("nav");
-	const { isShiftOpen, shiftNumber, formattedShiftTime, handleToggleShift } = status;
+	const { isOnline, isShiftOpen, isFiscalVerified, shiftNumber, formattedShiftTime, handleToggleShift } = status;
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
 
 	const handleOpenReport = () => {
@@ -39,7 +39,7 @@ export function StatusBlockCashboxShift({
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
-					<Clock size={13} className="text-[var(--teal)]" />
+					<Clock size={13} className="text-[var(--teal-text)]" />
 					<span>{t("nav.ccShiftSection")}</span>
 				</span>
 				<span
@@ -62,9 +62,23 @@ export function StatusBlockCashboxShift({
 				</div>
 				<div className="p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
 					<span className="text-[10px] text-[var(--muted,#475569)] block">{t("nav.ccFiscalLabel")}</span>
-					<strong className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs flex items-center gap-1">
-						<ShieldCheck size={12} /> {t("nav.ccFiscalOnline")}
-					</strong>
+					{!isOnline ? (
+						<strong className="text-[var(--bad-fg)] font-semibold text-xs flex items-center gap-1" data-testid="cc-fiscal-status">
+							<WifiOff size={12} className="shrink-0" /> {t("nav.ccServerUnreachable")}
+						</strong>
+					) : !isShiftOpen ? (
+						<strong className="text-[var(--muted)] font-semibold text-xs flex items-center gap-1" data-testid="cc-fiscal-status">
+							<Clock size={12} className="shrink-0" /> {t("nav.ccShiftClosedShort")}
+						</strong>
+					) : isFiscalVerified === true ? (
+						<strong className="text-[var(--ok-fg)] font-semibold text-xs flex items-center gap-1" data-testid="cc-fiscal-status">
+							<ShieldCheck size={12} className="shrink-0" /> {t("nav.ccFiscalOnline")}
+						</strong>
+					) : (
+						<strong className="text-[var(--muted)] font-semibold text-xs flex items-center gap-1" data-testid="cc-fiscal-status">
+							<ShieldCheck size={12} className="shrink-0" /> {t("nav.ccFiscalUnchecked")}
+						</strong>
+					)}
 				</div>
 			</div>
 

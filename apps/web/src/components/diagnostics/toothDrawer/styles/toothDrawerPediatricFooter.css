@@ -27,7 +27,7 @@
 .dente-resorption-btn.selected {
 	background: var(--teal-surface);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* Common Actions */

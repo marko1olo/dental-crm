@@ -17,11 +17,11 @@ export const ClinicalEmptyDropzone: React.FC<ClinicalEmptyDropzoneProps> = ({
 			ref={containerRef}
 			data-testid="clinical-image-placeholder"
 		>
-			<UploadCloud size={40} className="mb-2 text-[var(--teal,#0d9488)] opacity-75" />
-			<strong className="text-sm font-bold text-[var(--ink)] mb-1">
+			<UploadCloud size={40} className="mb-2 text-[var(--palette-teal-300)] opacity-85" />
+			<strong className="text-sm font-bold text-[#f1f5f9] mb-1">
 				{imageLoadError ? "Снимок недоступен или повреждён" : "Снимок не выбран или ожидает загрузки"}
 			</strong>
-			<p className="text-xs text-[var(--muted)] max-w-sm m-0">
+			<p className="text-xs text-[#94a3b8] max-w-sm m-0">
 				{imageLoadError
 					? "Не удалось отобразить графический файл. Выберите другой снимок из списка или загрузите новый."
 					: "Выберите файл DICOM или снимок визиографа из списка или перетащите файл в рабочую область"}

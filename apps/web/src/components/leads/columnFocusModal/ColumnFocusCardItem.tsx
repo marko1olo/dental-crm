@@ -55,7 +55,7 @@ export const ColumnFocusCardItem: React.FC<ColumnFocusCardItemProps> = ({
 						aria-label={isSelected ? "Снять выбор" : "Выбрать лид"}
 					>
 						{isSelected ? (
-							<CheckSquare className="w-4 h-4 text-[var(--primary)]" />
+							<CheckSquare className="w-4 h-4 text-[var(--primary-text)]" />
 						) : (
 							<Square className="w-4 h-4 text-[var(--muted)] opacity-60" />
 						)}

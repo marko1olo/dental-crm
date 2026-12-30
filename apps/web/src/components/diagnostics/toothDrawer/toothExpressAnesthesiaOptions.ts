@@ -13,7 +13,7 @@ export const TOOTH_EXPRESS_ANESTHESIA_OPTIONS: readonly ToothExpressAnesthesiaOp
 		title: "Артикаин 4% с эпинефрином 1:200 000 (1 карп.)",
 		subtitle: "Инфильтрационная, щадящий режим, 1,7 мл, аспирация (-)",
 		tag: "Терапия",
-		badgeClass: "text-teal-500 bg-teal-500/10 border-teal-500/30",
+		badgeClass: "text-[var(--teal-text)] bg-[var(--teal-surface)] border-[var(--line)]",
 		buildDiaryText: (tooth) =>
 			`Анестезия зуба ${tooth}: инфильтрационная — артикаин 4% с эпинефрином 1:200 000, 1,7 мл (1 карпула). Аспирационная проба отрицательная. Обезболивание глубокое.`,
 	},

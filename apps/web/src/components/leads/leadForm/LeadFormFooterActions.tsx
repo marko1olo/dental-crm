@@ -54,7 +54,7 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 						data-testid="open-patient-modal-btn"
 						aria-busy={isDeleting}
 						onClick={() => onOpenPatient(existingPatient.id)}
-						leftIcon={<UserCheck className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<UserCheck className="w-4 h-4 text-[var(--primary-text)]" />}
 						title={`Открыть карту постоянного пациента ${existingPatient.fullName}`}
 					>
 						Карточка пациента
@@ -66,7 +66,7 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 						data-testid="lead-create-patient-modal-btn"
 						aria-busy={isDeleting || creatingPatientLeadId === editingLeadId}
 						onClick={() => onCreatePatient(currentLead)}
-						leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary-text)]" />}
 						title="Создать карту пациента из обращения"
 					>
 						{creatingPatientLeadId === editingLeadId ? "Создаём…" : "Создать пациента"}

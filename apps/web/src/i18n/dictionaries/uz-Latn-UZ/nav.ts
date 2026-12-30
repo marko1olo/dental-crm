@@ -206,6 +206,7 @@ export const uzLatnUzNav = {
 	ccShiftNumberLabel: "№ {number}",
 	ccFiscalLabel: "Kassa va cheklar",
 	ccFiscalOnline: "Onlayn kassa",
+	ccFiscalUnchecked: "Tekshirilmagan",
 	ccCurrentReportBtn: "Joriy hisobot",
 	ccCurrentReportTitle: "Smenani yopmasdan oraliq hisobot olish",
 	ccCurrentReportToast: "Oraliq hisobot tayyorlandi",

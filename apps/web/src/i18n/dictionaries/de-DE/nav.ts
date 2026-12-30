@@ -207,6 +207,7 @@ export const deDeNav = {
 	ccShiftNumberLabel: "Nr. {number}",
 	ccFiscalLabel: "Kasse & Belege",
 	ccFiscalOnline: "Kasse online",
+	ccFiscalUnchecked: "Nicht geprüft",
 	ccCurrentReportBtn: "Zwischenbericht",
 	ccCurrentReportTitle: "Zwischenbericht ohne Schichtabschluss erstellen",
 	ccCurrentReportToast: "Zwischenbericht erstellt",

@@ -49,12 +49,12 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 					{isDaemonActive && (
 						<span
 							className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-							style={{ background: hasPending ? "var(--warn, #eab308)" : "var(--accent, #0d9488)" }}
+							style={{ background: hasPending ? "var(--warn, #eab308)" : "var(--primary)" }}
 						/>
 					)}
 					<span
 						className="relative inline-flex rounded-full h-2 w-2"
-						style={{ background: isDaemonActive ? (hasPending ? "var(--warn, #eab308)" : "var(--accent, #0d9488)") : "var(--muted, #94a3b8)" }}
+						style={{ background: isDaemonActive ? (hasPending ? "var(--warn, #eab308)" : "var(--primary)") : "var(--muted)" }}
 					/>
 				</span>
 

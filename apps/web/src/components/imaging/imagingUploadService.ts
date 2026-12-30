@@ -64,7 +64,7 @@ export async function uploadImagingScanFile(
 				onProgress: options.onProgress,
 			});
 			if (chunkRes.success && chunkRes.study) {
-				showToast(`Снимок «${title}» успешно загружен`, "success");
+				showToast(`Снимок «${title}» загружен`, "success");
 				return { success: true, study: chunkRes.study };
 			}
 			if (!isDemoShowcaseMode() && navigator.onLine) {
@@ -90,7 +90,7 @@ export async function uploadImagingScanFile(
 				idempotencyKey: generateUuidV7(),
 			});
 			options.onProgress?.(100);
-			showToast(`Снимок «${title}» успешно загружен`, "success");
+			showToast(`Снимок «${title}» загружен`, "success");
 			return { success: true, study: uploadedStudy };
 		} catch (uploadErr: unknown) {
 			if (isDemoShowcaseMode() || (typeof navigator !== "undefined" && !navigator.onLine)) {

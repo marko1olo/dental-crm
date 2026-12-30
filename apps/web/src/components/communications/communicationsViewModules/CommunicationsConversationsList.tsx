@@ -42,7 +42,7 @@ export function CommunicationsConversationsList({
 				<div className="mb-5 space-y-2.5" data-testid="communications-unified-empty-state">
 					<DenteEmptyState
 						illustration="communications"
-						icon={<MessageSquare className="w-10 h-10 stroke-1 text-[var(--primary)]" />}
+						icon={<MessageSquare className="w-10 h-10 stroke-1 text-[var(--primary-text)]" />}
 						title="Подключите каналы связи с пациентами"
 						description="Подключите Telegram, WhatsApp или SMS в настройках клиники — здесь появятся задачи подтверждения визитов, журнал доставки сообщений и рассылки."
 					>

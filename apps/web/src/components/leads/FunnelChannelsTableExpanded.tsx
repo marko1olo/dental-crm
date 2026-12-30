@@ -47,7 +47,7 @@ export const FunnelChannelsTableExpanded: React.FC<{
 				<DenteMoney
 					kopecks={rublesToKopecks(ch.cplRub)}
 					size="xs"
-					className="text-[var(--primary)] font-semibold"
+					className="text-[var(--primary-text)] font-semibold"
 				/>
 			),
 		},

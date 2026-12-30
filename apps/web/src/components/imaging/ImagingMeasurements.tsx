@@ -36,7 +36,7 @@ export function ImagingMeasurements({
 		>
 			<div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
 				<div className="flex items-center gap-2">
-					<Ruler size={15} className="text-[var(--teal,#0d9488)]" />
+					<Ruler size={15} className="text-[var(--teal-text)]" />
 					<strong className="font-semibold text-[var(--ink)]">Измерения и калибровка</strong>
 				</div>
 				<div className="flex items-center gap-1.5">
@@ -67,7 +67,7 @@ export function ImagingMeasurements({
 					Масштаб: {pixelSpacingMm.toFixed(3)} мм/пикс
 				</span>
 				{measurements.length > 0 && (
-					<span className="px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-300 font-medium">
+					<span className="px-1.5 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--teal-text)] font-medium">
 						Замеров: {measurements.length}
 					</span>
 				)}

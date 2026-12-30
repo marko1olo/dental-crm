@@ -52,7 +52,7 @@ export const LeadsMobileMenuDropdown: React.FC<LeadsMobileMenuDropdownProps> = (
 							size="md"
 							fullWidth
 							className="leads-mobile-menu-item !justify-start"
-							leftIcon={<BarChart3 className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<BarChart3 className="w-4 h-4 text-[var(--primary-text)]" />}
 							onClick={() => {
 								setIsOpen(false);
 								onOpenAnalytics();
@@ -68,7 +68,7 @@ export const LeadsMobileMenuDropdown: React.FC<LeadsMobileMenuDropdownProps> = (
 							size="md"
 							fullWidth
 							className="leads-mobile-menu-item !justify-start"
-							leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary-text)]" />}
 							onClick={() => {
 								setIsOpen(false);
 								onOpenLeakDetector();

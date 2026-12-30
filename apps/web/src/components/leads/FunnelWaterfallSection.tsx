@@ -37,7 +37,7 @@ export const FunnelWaterfallSection: React.FC<FunnelWaterfallSectionProps> = ({
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
 				<div style={{ minWidth: 0 }}>
 					<h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 6 }}>
-						<BarChart3 size={18} color="var(--brand-500)" />
+						<BarChart3 size={18} color="var(--teal-text)" />
 						Клиническая сквозная воронка пациентов
 					</h3>
 					<p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>

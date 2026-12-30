@@ -155,7 +155,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
 					data-testid="lead-stage-history-section"
 				>
 					<summary className="cursor-pointer font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 select-none">
-						<History className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+						<History className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />
 						<span>
 							История этапов{stageHistory ? ` (${stageHistory.length})` : ""}
 						</span>

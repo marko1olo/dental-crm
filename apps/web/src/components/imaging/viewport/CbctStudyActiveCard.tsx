@@ -38,15 +38,15 @@ export const CbctStudyActiveCard: React.FC<Props> = ({
 						<strong className="text-sm font-semibold text-[var(--ink)] truncate">
 							КЛКТ 3D: {title}
 						</strong>
-						<span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 shrink-0">
+						<span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--line)] shrink-0">
 							Архив КЛКТ 3D
 						</span>
 					</div>
 					<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
 						{isDicomwebLoading ? (
-							<span className="text-[var(--primary)] font-medium flex items-center gap-1.5">
+							<span className="text-[var(--primary-text)] font-medium flex items-center gap-1.5">
 								<RefreshCw size={12} className="animate-spin" />
-								{dicomwebLoadProgress ?? "Подключение к PACS архиву..."}
+								{dicomwebLoadProgress ?? "Подключение к архиву КЛКТ…"}
 							</span>
 						) : localImageIds?.length > 0 ? (
 							<span>Готово к просмотру: {localImageIds.length} срезов (локальный архив)</span>
@@ -79,9 +79,9 @@ export const CbctStudyActiveCard: React.FC<Props> = ({
 						loading={isDicomwebLoading}
 						className="flex-1 sm:flex-none"
 						title="Запросить срезы из архива КЛКТ 3D"
-						leftIcon={<RefreshCw size={13} className={`shrink-0 text-[var(--teal)] ${isDicomwebLoading ? "animate-spin" : ""}`} />}
+						leftIcon={<RefreshCw size={13} className={`shrink-0 text-[var(--teal-text)] ${isDicomwebLoading ? "animate-spin" : ""}`} />}
 					>
-						{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загрузка...") : "Загрузить из PACS"}
+						{isDicomwebLoading ? (dicomwebLoadProgress ?? "Загружаем") : "Загрузить из архива КЛКТ"}
 					</DenteButton>
 				</div>
 			</div>

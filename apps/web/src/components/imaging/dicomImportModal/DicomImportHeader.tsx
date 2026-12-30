@@ -25,7 +25,7 @@ export const DicomImportHeader: React.FC<DicomImportHeaderProps> = ({
 			<div className="flex items-center gap-3">
 				<div
 					className="p-2 rounded-xl"
-					style={{ background: "var(--accent-soft, rgba(13, 148, 136, 0.12))", color: "var(--accent, #0d9488)" }}
+					style={{ background: "var(--teal-soft)", color: "var(--teal-text)" }}
 				>
 					<FolderSearch className="w-5 h-5" />
 				</div>
@@ -45,7 +45,7 @@ export const DicomImportHeader: React.FC<DicomImportHeaderProps> = ({
 					data-testid="btn-dicom-daemon-scan-now"
 					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />}
 				>
-					{isScanning ? "Сканирование..." : "Сканировать сейчас"}
+					{isScanning ? "Сканируем" : "Сканировать сейчас"}
 				</DenteButton>
 				<DenteButton
 					type="button"

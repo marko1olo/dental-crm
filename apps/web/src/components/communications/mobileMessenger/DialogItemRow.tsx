@@ -39,7 +39,7 @@ export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDi
 
 				<div className="mobile-dialog-bottom-line">
 					<span className="mobile-dialog-preview">
-						{dialog.direction === "outbound" && !isCallSummary && <span className="text-teal-600 font-semibold mr-1">Вы:</span>}
+						{dialog.direction === "outbound" && !isCallSummary && <span className="text-[var(--teal-text)] font-semibold mr-1">Вы:</span>}
 						{dialog.lastMessage}
 					</span>
 					{dialog.unreadCount > 0 && (

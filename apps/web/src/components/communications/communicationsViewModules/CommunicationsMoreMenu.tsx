@@ -30,7 +30,7 @@ export function CommunicationsMoreMenu({
 					className="!w-full !justify-start !px-3"
 					data-testid="communications-omnichannel-hub-btn"
 					role="menuitem"
-					leftIcon={<MessageSquare className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+					leftIcon={<MessageSquare className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 				>
 					<span>Диалоги с пациентами</span>
 				</DenteButton>
@@ -43,7 +43,7 @@ export function CommunicationsMoreMenu({
 				className="!w-full !justify-start !px-3"
 				data-testid="communications-recalls-hub-btn"
 				role="menuitem"
-				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>Профосмотры и реколлы</span>
 			</DenteButton>

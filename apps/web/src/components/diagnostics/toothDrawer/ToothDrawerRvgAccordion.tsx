@@ -64,7 +64,7 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 				<div className="flex items-center justify-between gap-2 w-full min-w-0">
 					<div className="trigger-left min-w-0 flex-1">
 						<div className="flex items-center gap-2 min-w-0">
-							<Scan size={16} className="shrink-0 text-[var(--primary)]" />
+							<Scan size={16} className="shrink-0 text-[var(--primary-text)]" />
 							<span className="trigger-title truncate">3. Снимок RVG (2D / 3D)</span>
 						</div>
 						<span className="trigger-summary text-[11px] text-[var(--muted)] font-medium pl-6 block sm:inline sm:pl-2">

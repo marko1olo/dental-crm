@@ -25,7 +25,7 @@ export const DicomArchiveDropzoneButtons: React.FC<Props> = ({
 				size="sm"
 				loading={loading}
 				onClick={() => { if (!loading) fileInputRef.current?.click(); }}
-				leftIcon={<Archive size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Archive size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Выбрать ZIP-архив / .DCM
 			</DenteButton>
@@ -34,7 +34,7 @@ export const DicomArchiveDropzoneButtons: React.FC<Props> = ({
 				size="sm"
 				loading={loading}
 				onClick={() => { if (!loading) folderInputRef.current?.click(); }}
-				leftIcon={<Folder size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Folder size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Выбрать папку КЛКТ
 			</DenteButton>

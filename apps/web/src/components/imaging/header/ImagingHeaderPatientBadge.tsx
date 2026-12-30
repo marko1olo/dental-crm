@@ -25,7 +25,7 @@ export const ImagingHeaderPatientBadge: React.FC<Props> = ({ patientName, studie
 	return (
 		<div className="flex items-center gap-2 min-w-0 shrink-0">
 			<div className="flex items-center gap-1.5 shrink-0">
-				<Scan aria-hidden="true" size={18} className="text-[var(--primary)] shrink-0" />
+				<Scan aria-hidden="true" size={18} className="text-[var(--primary-text)] shrink-0" />
 				<h2 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0 tracking-tight whitespace-nowrap">
 					Снимки и КТ
 				</h2>
@@ -41,7 +41,7 @@ export const ImagingHeaderPatientBadge: React.FC<Props> = ({ patientName, studie
 			</div>
 
 			<span
-				className="px-2 py-0.5 rounded-full bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)] font-mono text-xs font-bold shrink-0 leading-normal"
+				className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-mono text-xs font-bold shrink-0 leading-normal"
 				title="Количество снимков в ленте"
 			>
 				{studiesCount}

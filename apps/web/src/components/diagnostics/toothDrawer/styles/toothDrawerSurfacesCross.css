@@ -32,7 +32,7 @@
 .dente-text-action-btn {
 	background: transparent;
 	border: none;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-size: 13px;
 	font-weight: 700;
 	cursor: pointer;

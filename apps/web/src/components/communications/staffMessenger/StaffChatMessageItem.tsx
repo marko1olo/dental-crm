@@ -38,7 +38,7 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 							{m.senderRole}
 						</span>
 					) : null}
-					{isPing && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-teal-500/20 text-teal-800 dark:text-teal-300">Интерком</span>}
+					{isPing && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-[var(--teal-soft)] text-[var(--teal-text)]">Интерком</span>}
 					{isUrgent && (
 						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center gap-1">
 							<AlertTriangle size={10} /> Срочно
@@ -65,7 +65,7 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 			{m.patientAttachment && (
 				<div className="mt-2.5 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between shadow-2xs">
 					<div className="flex items-center gap-2.5">
-						<div className="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center text-[var(--primary)]">
+						<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] flex items-center justify-center text-[var(--primary-text)]">
 							<User size={16} />
 						</div>
 						<div>
@@ -106,7 +106,7 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 			)}
 
 			{isPing && (
-				<div className="mt-2.5 pt-2 border-t border-[var(--line,#e2e8f0)]/60 dark:border-[var(--line,#334155)]/60 flex items-center justify-between flex-wrap gap-2">
+				<div className="mt-2.5 pt-2 border-t border-[var(--line)]/60 flex items-center justify-between flex-wrap gap-2">
 					{Array.isArray(m.intercomAcks) && m.intercomAcks.length > 0 ? (
 						<div className="flex items-center gap-1.5 flex-wrap">
 							{m.intercomAcks.map((ack, idx) => (

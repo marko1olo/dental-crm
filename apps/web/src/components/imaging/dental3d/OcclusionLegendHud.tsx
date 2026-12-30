@@ -33,7 +33,7 @@ export const OcclusionLegendHud: React.FC<OcclusionLegendHudProps> = ({
 				<span className="text-xs font-bold text-[var(--ink)] tracking-tight">
 					Окклюзограмма (мкм)
 				</span>
-				<span className="text-[10px] font-mono text-[var(--primary)] font-semibold">
+				<span className="text-[10px] font-mono text-[var(--primary-text)] font-semibold">
 					±5 мкм
 				</span>
 			</div>
@@ -44,7 +44,7 @@ export const OcclusionLegendHud: React.FC<OcclusionLegendHudProps> = ({
 						<span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
 						<span className="text-[var(--ink)] font-medium">&lt; 50 мкм</span>
 					</div>
-					<span className="text-red-500 font-semibold text-[10px]">Жесткий контакт</span>
+					<span className="text-red-500 font-semibold text-[10px]">Жёсткий контакт</span>
 				</div>
 
 				<div className="flex items-center justify-between gap-2">

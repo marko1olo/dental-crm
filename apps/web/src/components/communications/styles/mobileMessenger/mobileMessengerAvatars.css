@@ -49,6 +49,6 @@
 }
 
 .channel-badge-phone {
-	background: #0d9488;
+	background: var(--primary);
 	color: #ffffff;
 }

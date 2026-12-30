@@ -207,6 +207,7 @@ export const ruRuNav = {
 	ccShiftNumberLabel: "№ {number}",
 	ccFiscalLabel: "Касса и чеки",
 	ccFiscalOnline: "Онлайн-касса",
+	ccFiscalUnchecked: "Не проверено",
 	ccCurrentReportBtn: "Текущий отчёт",
 	ccCurrentReportTitle: "Снять промежуточный отчёт без закрытия смены",
 	ccCurrentReportToast: "Промежуточный отчёт сформирован (без закрытия смены)",

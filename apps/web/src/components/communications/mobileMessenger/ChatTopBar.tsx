@@ -76,7 +76,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						<span>• {formatPhoneDisplay(activePatient.phone)}</span>
 					</span>
 					{chatLockNotice ? (
-						<span className="text-[11px] text-[var(--primary)] truncate" data-testid="mobile-chat-lock-status">
+						<span className="text-[11px] text-[var(--primary-text)] truncate" data-testid="mobile-chat-lock-status">
 							{chatLockNotice}
 						</span>
 					) : null}
@@ -89,7 +89,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="mobile-touch-btn text-[var(--primary)]"
+						className="mobile-touch-btn text-[var(--primary-text)]"
 						onClick={onOpenPatientCard}
 						aria-label="Открыть карту пациента"
 						title="Открыть карту пациента"
@@ -102,7 +102,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="mobile-touch-btn text-teal-600 dark:text-teal-400"
+						className="mobile-touch-btn text-[var(--teal-text)]"
 						onClick={onQuickBook}
 						aria-label="Записать на приём"
 						title="Записать на приём"
@@ -141,7 +141,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 				{telHref && (
 					<a
 						href={telHref}
-						className="mobile-touch-btn text-teal-600"
+						className="mobile-touch-btn text-[var(--teal-text)]"
 						aria-label="Позвонить пациенту"
 						title="Позвонить"
 					>

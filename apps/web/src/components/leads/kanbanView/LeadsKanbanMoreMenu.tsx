@@ -38,7 +38,7 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 			<DenteButton
 				variant="secondary"
 				size="md"
-				className="leads-more-menu-btn h-9 w-9 min-h-[36px] min-w-[36px] !px-0 rounded-xl hover:!border-[var(--primary)] hover:!text-[var(--primary)]"
+				className="leads-more-menu-btn h-9 w-9 min-h-[36px] min-w-[36px] !px-0 rounded-xl hover:!border-[var(--primary)] hover:!text-[var(--primary-text)]"
 				onClick={() => setIsMenuOpen((prev) => !prev)}
 				aria-label="Дополнительные функции воронки"
 				data-testid="btn-leads-more-menu"
@@ -60,7 +60,7 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 							setIsMenuOpen(false);
 							onOpenAnalytics();
 						}}
-						leftIcon={<BarChart3 className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<BarChart3 className="w-4 h-4 text-[var(--primary-text)]" />}
 						role="menuitem"
 						data-testid="btn-open-analytics"
 					>
@@ -76,7 +76,7 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 							setIsMenuOpen(false);
 							onOpenLeakDetector();
 						}}
-						leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary-text)]" />}
 						role="menuitem"
 						data-testid="btn-open-leak-detector"
 					>

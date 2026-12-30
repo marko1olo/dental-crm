@@ -207,6 +207,7 @@ export const enUsNav = {
 	ccShiftNumberLabel: "#{number}",
 	ccFiscalLabel: "Checkout & receipts",
 	ccFiscalOnline: "Fiscal printer online",
+	ccFiscalUnchecked: "Not checked",
 	ccCurrentReportBtn: "Interim report",
 	ccCurrentReportTitle: "Print interim report without closing shift",
 	ccCurrentReportToast: "Interim shift report generated",

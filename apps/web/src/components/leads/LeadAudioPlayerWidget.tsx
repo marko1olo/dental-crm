@@ -54,17 +54,13 @@ export const LeadAudioPlayerWidget: React.FC<LeadAudioPlayerWidgetProps> = ({
 			/>
 			{transcriptionSnippet && !compact && (
 				<span
-					title={`«${transcriptionSnippet}»`}
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						cursor: "help",
-					}}
+					className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--teal-surface)] text-[var(--teal-text)]"
+					title={`Стенограмма звонка: «${transcriptionSnippet}»`}
 				>
-					<MessageSquareQuote
-						size={13}
-						className="shrink-0 text-[var(--teal)]"
-					/>
+						<MessageSquareQuote
+							size={13}
+							className="shrink-0 text-[var(--teal-text)]"
+						/>
 				</span>
 			)}
 		</div>

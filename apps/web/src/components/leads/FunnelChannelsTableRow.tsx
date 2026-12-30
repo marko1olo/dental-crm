@@ -42,7 +42,7 @@ export const FunnelChannelsTableRow: React.FC<{ ch: ChannelFunnelMetric }> = ({
 			</td>
 			<td style={{ padding: "10px 8px", fontWeight: 600 }}>{ch.leadsCount}</td>
 			<td
-				style={{ padding: "10px 8px", color: "var(--teal)", fontWeight: 600 }}
+				style={{ padding: "10px 8px", color: "var(--teal-text)", fontWeight: 600 }}
 			>
 				{ch.cplRub > 0 ? `${ch.cplRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
 			</td>

@@ -135,7 +135,7 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("invite_next_patient")}
 				title="Оповестить ресепшен: приём завершён, пригласите следующего пациента"
 				data-testid="chairside-invite-next-btn"
-				leftIcon={<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+				leftIcon={<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 			>
 				<span>Пригласите следующего</span>
 			</DenteButton>
@@ -159,7 +159,7 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("prepare_sterilization")}
 				title="Запрос в стерилизационную на подготовку стерильного набора"
 				data-testid="chairside-sterilization-btn"
-				leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+				leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 			>
 				<span>Стерилизация</span>
 			</DenteButton>

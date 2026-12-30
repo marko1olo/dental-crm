@@ -78,8 +78,8 @@
 }
 
 .dente-material-btn.selected {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
-	border-color: var(--brand-primary, var(--teal));
-	color: var(--brand-primary, var(--teal));
+	background: var(--teal-soft);
+	border-color: var(--teal);
+	color: var(--teal-text);
 	box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.25);
 }

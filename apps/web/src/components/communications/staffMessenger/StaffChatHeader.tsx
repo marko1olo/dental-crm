@@ -32,7 +32,7 @@ export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
 							{activeChannel?.name || "Выберите канал"}
 						</h3>
 						{activeChannel?.isDefault && (
-							<span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-md bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-300 font-semibold shrink-0">
+							<span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-md bg-[var(--teal-surface)] border border-[var(--line)] text-[var(--teal-text)] font-semibold shrink-0">
 								Клинический канал
 							</span>
 						)}

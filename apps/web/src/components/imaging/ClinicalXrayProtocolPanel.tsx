@@ -34,7 +34,7 @@ export function ClinicalXrayProtocolPanel({
 		<div className="sa-panel clinical-xray-panel">
 			<div className="sa-panel-header">
 				<div className="sa-panel-title flex items-center gap-2">
-					<FileText size={15} className="text-teal-500" />
+					<FileText size={15} className="text-[var(--teal-text)]" />
 					<span className="font-semibold text-sm text-[var(--ink)]">Протокол рентгенодиагностики</span>
 					{criticalCount > 0 && <span className="sa-badge-critical">{criticalCount} очаг(а)</span>}
 				</div>
@@ -61,7 +61,7 @@ export function ClinicalXrayProtocolPanel({
 				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2.5">
 					<div className="min-w-0 flex-1">
 						<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<FileText size={13} className="text-[var(--primary)] shrink-0" />
+							<FileText size={13} className="text-[var(--primary-text)] shrink-0" />
 							<span>Перенос данных в карту</span>
 						</div>
 						<div className="text-[11px] text-[var(--muted)] truncate">В зубную формулу и дневник приёма медицинской карты</div>
@@ -75,7 +75,7 @@ export function ClinicalXrayProtocolPanel({
 						onClick={handleApplyFindings}
 						className={isApplied ? "bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/30" : ""}
 					>
-						{isApplying ? "Перенос..." : isApplied ? "Перенесено" : "В карту"}
+						{isApplying ? "Переносим…" : isApplied ? "Перенесено" : "В карту"}
 					</DenteButton>
 				</div>
 
@@ -89,7 +89,7 @@ export function ClinicalXrayProtocolPanel({
 						<div className="flex flex-col gap-1 max-h-[160px] overflow-y-auto">
 							{updates.map((u, i) => (
 								<div key={`${u.code}-${i}`} className="px-2 py-1 rounded bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs">
-									<span className="font-mono font-bold text-[var(--primary)]">Зуб #{u.code}</span>
+									<span className="font-mono font-bold text-[var(--primary-text)]">Зуб #{u.code}</span>
 									<span className="text-[var(--ink)] text-right truncate max-w-[200px]" title={u.visualRegionNote}>
 										{u.visualRegionNote}
 									</span>

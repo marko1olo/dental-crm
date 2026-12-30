@@ -243,7 +243,7 @@ export const CbctProblemReportModal: React.FC<CbctProblemReportModalProps> = ({
 			>
 				<div className="space-y-4">
 					<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-start gap-2.5">
-						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+						<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 						<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed break-words">
 							Из комментария, журнала и отладочных сведений автоматически вырезаются ФИО, даты рождения, телефоны, почта, ключи доступа и пути с именем пользователя.
 						</p>

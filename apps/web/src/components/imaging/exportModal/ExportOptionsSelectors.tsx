@@ -31,7 +31,7 @@ export const ExportOptionsSelectors: React.FC<ExportOptionsSelectorsProps> = ({
 							data-testid={`export-format-${fmt}`}
 							className={`max-md:min-h-[44px] text-xs font-semibold ${
 								options.format === fmt
-									? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] shadow-xs"
+									? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] shadow-xs"
 									: "text-[var(--ink-muted)]"
 							}`}
 						>

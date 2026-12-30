@@ -34,7 +34,7 @@ export const DicomBoneDensityModal: React.FC<DicomBoneDensityModalProps> = ({
 				</div>
 				<div style={statPillStyle}>
 					<span className="text-[11px] text-[var(--ink-muted)]">Класс Misch</span>
-					<strong className="text-xs text-[var(--primary)]">{stats.dominantClass}</strong>
+					<strong className="text-xs text-[var(--primary-text)]">{stats.dominantClass}</strong>
 				</div>
 				<div style={statPillStyle}>
 					<span className="text-[11px] text-[var(--ink-muted)]">Минимум</span>
@@ -49,7 +49,7 @@ export const DicomBoneDensityModal: React.FC<DicomBoneDensityModalProps> = ({
 			<DicomBoneDensitySvgChart stats={stats} />
 
 			<div className="bg-[var(--teal-surface)] border border-[var(--primary)]/30 rounded-lg p-2.5 text-xs text-[var(--ink)]">
-				<div className="font-semibold text-[var(--primary)] mb-1">
+				<div className="font-semibold text-[var(--primary-text)] mb-1">
 					Клинический протокол для плотности {stats.dominantClass}:
 				</div>
 				<span>{MISCH_CLINICAL_GUIDES[stats.dominantClass] || MISCH_CLINICAL_GUIDES.D2}</span>

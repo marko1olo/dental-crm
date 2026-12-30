@@ -387,7 +387,7 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 				<div className="flex items-center justify-between gap-2 w-full min-w-0">
 					<div className="trigger-left min-w-0 flex-1">
 						<div className="flex items-center gap-2 min-w-0">
-							<Activity size={16} className="shrink-0 text-[var(--primary)]" />
+							<Activity size={16} className="shrink-0 text-[var(--primary-text)]" />
 							<span className="trigger-title truncate font-semibold text-xs text-[var(--ink)]">4. Пародонтология</span>
 						</div>
 						<span className="trigger-summary text-[11px] font-semibold pl-6 block sm:inline sm:pl-2">

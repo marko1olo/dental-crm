@@ -13,7 +13,7 @@
 .dente-tooth-state-pill.state-caries { background: var(--bad-bg); color: var(--bad-fg); }
 .dente-tooth-state-pill.state-pulpitis { background: var(--bad-bg); color: var(--bad-fg); }
 .dente-tooth-state-pill.state-periodontitis { background: var(--warn-bg); color: var(--warn-fg); }
-.dente-tooth-state-pill.state-filled { background: var(--teal-surface); color: var(--teal); }
+.dente-tooth-state-pill.state-filled { background: var(--teal-surface); color: var(--teal-text); }
 .dente-tooth-state-pill.state-crown { background: var(--info-bg); color: var(--info-fg); }
 .dente-tooth-state-pill.state-implant { background: var(--paper-soft); color: var(--muted); }
 .dente-tooth-state-pill.state-missing { background: var(--bad-bg); color: var(--bad-fg); }

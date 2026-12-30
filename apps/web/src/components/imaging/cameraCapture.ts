@@ -58,7 +58,7 @@ export async function processCameraPhotoCapture({
 			capturedAt: new Date().toISOString(),
 		});
 
-		showToast("Снимок с камеры успешно добавлен в карту", "success", 5000);
+		showToast("Снимок с камеры добавлен в карту", "success", 5000);
 		if (created.id && onStudyCreated) {
 			onStudyCreated(created.id);
 		}

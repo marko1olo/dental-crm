@@ -39,7 +39,7 @@ export const ScanHistoryRow: React.FC<Props> = ({
 						border: "1px solid var(--line)", flexShrink: 0,
 					}}
 				>
-					<ScanLine size={16} style={{ color: "var(--teal)" }} />
+					<ScanLine size={16} style={{ color: "var(--teal-text)" }} />
 				</div>
 				<div style={{ flex: 1, minWidth: 0 }}>
 					<div className="truncate min-w-0" style={{ fontWeight: 600, fontSize: "0.85rem", color: "var(--ink)" }} title={scan.originalFilename ?? "Снимок"}>

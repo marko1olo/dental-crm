@@ -553,7 +553,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					}`}
 					data-testid="3d-viewer-empty-state"
 				>
-					<div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-[var(--primary)] mb-3 shadow-inner">
+					<div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-[var(--palette-teal-300)] mb-3 shadow-inner">
 						<Box className="w-7 h-7" />
 					</div>
 					<h4 className="text-base font-semibold text-slate-100 tracking-tight">
@@ -581,7 +581,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 						>
 							<div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
 								<span className="inline-flex items-center gap-1.5">
-									<History className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<History className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" aria-hidden="true" />
 									<span>Сохранённые 3D-сканы пациента</span>
 								</span>
 								{sessionsLoading ? <span className="text-slate-400 font-normal">Загрузка</span> : null}
@@ -650,7 +650,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					data-testid="viewer3d-loader"
 				>
 					<div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col items-center gap-2.5 max-w-[280px] text-center">
-						<Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin" />
+						<Loader2 className="w-8 h-8 text-[var(--primary-text)] animate-spin" />
 						<p className="text-xs font-semibold text-[var(--ink)]">{loadingMessage}</p>
 					</div>
 				</div>

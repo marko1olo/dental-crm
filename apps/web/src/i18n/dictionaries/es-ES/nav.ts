@@ -207,6 +207,7 @@ export const esEsNav = {
 	ccShiftNumberLabel: "#{number}",
 	ccFiscalLabel: "Caja y recibos",
 	ccFiscalOnline: "Impresora fiscal en línea",
+	ccFiscalUnchecked: "Sin comprobar",
 	ccCurrentReportBtn: "Informe parcial",
 	ccCurrentReportTitle: "Imprimir informe parcial sin cerrar el turno",
 	ccCurrentReportToast: "Informe parcial de turno generado",

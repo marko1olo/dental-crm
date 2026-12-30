@@ -23,7 +23,7 @@ export const StaffChatPresetsMoreMenu: React.FC<StaffChatPresetsMoreMenuProps> =
 			}}
 			className="md:hidden w-full justify-start max-md:min-h-[44px]"
 			data-testid="intercom-btn-patient-arrived-mobile"
-			title="Пациент подошел и ожидает в холле"
+			title="Пациент подошёл и ожидает в холле"
 			leftIcon={<Bell className="w-4 h-4 shrink-0" />}
 		>
 			<span>В холле</span>
@@ -81,7 +81,7 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("call_assistant")}
 				data-testid="intercom-btn-call-assistant"
 				title="Срочно вызвать ассистента в кабинет"
-				leftIcon={<User className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+				leftIcon={<User className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 			>
 				<span>Нужен ассистент</span>
 			</DenteButton>
@@ -93,7 +93,7 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("invite_next_patient")}
 				data-testid="intercom-btn-invite-next"
 				title="Приём завершён: пригласите следующего пациента"
-				leftIcon={<DoorOpen className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<DoorOpen className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>Пригласите следующего</span>
 			</DenteButton>
@@ -117,7 +117,7 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("prepare_sterilization")}
 				data-testid="intercom-btn-sterilization"
 				title="Запрос в стерилизационную на подготовку набора"
-				leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>Стерилизация</span>
 			</DenteButton>
@@ -129,7 +129,7 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("patient_arrived")}
 				className="hidden md:inline-flex"
 				data-testid="intercom-btn-patient-arrived"
-				title="Пациент подошел и ожидает в холле"
+				title="Пациент подошёл и ожидает в холле"
 				leftIcon={<Bell className="w-4 h-4 shrink-0" />}
 			>
 				<span>В холле</span>

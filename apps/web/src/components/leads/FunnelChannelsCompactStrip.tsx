@@ -37,8 +37,8 @@ export const FunnelChannelsCompactStrip: React.FC<FunnelChannelsCompactStripProp
 			<span style={{ color: "var(--muted)" }}>
 				Рекламных каналов: <strong style={{ color: "var(--ink)" }}>{channelsLength}</strong> •
 				Бюджет: <strong style={{ color: "var(--ink)" }}>{summary.totalMarketingSpendRub.toLocaleString("ru-RU")} ₽</strong> •
-				CPL: <strong style={{ color: "var(--primary)" }}>{summary.cplRub.toLocaleString("ru-RU")} ₽</strong> •
-				CAC: <strong style={{ color: "var(--accent)" }}>{summary.cacRub.toLocaleString("ru-RU")} ₽</strong> •
+				CPL: <strong style={{ color: "var(--primary-text)" }}>{summary.cplRub.toLocaleString("ru-RU")} ₽</strong> •
+				CAC: <strong style={{ color: "var(--accent-text)" }}>{summary.cacRub.toLocaleString("ru-RU")} ₽</strong> •
 				Выручка: <strong style={{ color: "var(--ok-fg)" }}>{summary.totalRevenueRub.toLocaleString("ru-RU")} ₽</strong>
 			</span>
 			<DenteButton
@@ -46,7 +46,7 @@ export const FunnelChannelsCompactStrip: React.FC<FunnelChannelsCompactStripProp
 				size="sm"
 				onClick={onToggle}
 				rightIcon={<ChevronDown className="w-3.5 h-3.5" />}
-				className="!text-[var(--primary)] font-semibold"
+				className="!text-[var(--primary-text)] font-semibold"
 			>
 				Развернуть таблицу каналов
 			</DenteButton>

@@ -63,7 +63,7 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 						}}
 					>
 						{isSelected ? (
-							<CheckSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<CheckSquare className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						) : (
 							<Square className="w-3.5 h-3.5 text-[var(--muted)] opacity-60" />
 						)}
@@ -219,7 +219,7 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 					onClick={onToggleSelectAll}
 					leftIcon={
 						allSelected ? (
-							<CheckSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<CheckSquare className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						) : (
 							<Square className="w-3.5 h-3.5 text-[var(--muted)]" />
 						)

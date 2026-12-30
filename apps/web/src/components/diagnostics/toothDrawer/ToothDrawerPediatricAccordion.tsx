@@ -47,8 +47,8 @@ export const ToothDrawerPediatricAccordion: React.FC<ToothDrawerPediatricAccordi
 			>
 				<div className="flex items-center justify-between gap-2 w-full min-w-0">
 					<div className="trigger-left">
-						<ToothDeciduous size={16} className="text-[var(--primary)]" />
-						<span className="trigger-title">Детский прием (Шкала Франкла и резорбция)</span>
+						<ToothDeciduous size={16} className="text-[var(--primary-text)]" />
+						<span className="trigger-title">Детский приём (Шкала Франкла и резорбция)</span>
 					</div>
 					<div className="trigger-right">
 						<span className="trigger-summary">Психологическая адаптация</span>

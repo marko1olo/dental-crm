@@ -266,14 +266,14 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 						>
 							<Camera size={36} className="opacity-50" />
 							<span className="text-xs font-semibold">
-								Файл снимка не прикреплен
+								Файл снимка не прикреплён
 							</span>
 						</div>
 					)}
 				</div>
 
 				<div className="px-4 py-3 bg-[#0f151b] border-t border-[#1e2933] text-xs shrink-0">
-					<strong className="text-[var(--primary)] block mb-0.5">
+					<strong className="text-[var(--palette-teal-300)] block mb-0.5">
 						Заключение врача-рентгенолога:
 					</strong>
 					<p className="m-0 text-slate-200 leading-snug">

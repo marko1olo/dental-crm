@@ -75,7 +75,7 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 							{/* Time & Delivery Checkmarks */}
 							<div
 								className={`flex items-center justify-end gap-1 mt-1 text-[10px] font-mono ${
-									isClinic ? "text-teal-200/80" : "text-[var(--muted,#64748b)]"
+									isClinic ? "text-white/90" : "text-[var(--muted)]"
 								}`}
 							>
 								<span>{timeStr}</span>

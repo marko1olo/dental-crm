@@ -29,7 +29,7 @@ export const ImagingStageButtons: React.FC<Props> = ({
 				data-testid="btn-empty-state-upload-xray"
 				onClick={onPickFiles}
 				title="Загрузить снимок RVG, КТ, ОПТГ, DICOM или фотопротокол"
-				leftIcon={<UploadCloud size={16} aria-hidden="true" className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<UploadCloud size={16} aria-hidden="true" className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Загрузить снимок
 			</DenteButton>
@@ -55,7 +55,7 @@ export const ImagingStageButtons: React.FC<Props> = ({
 						size="sm"
 						onClick={onOpenRvgCapture}
 						title="Прямой захват с визиографа (Vatech, EzSensor, KaVo)"
-						leftIcon={<Scan size={13} className="text-[var(--primary)]" />}
+						leftIcon={<Scan size={13} className="text-[var(--primary-text)]" />}
 					>
 						Захват RVG
 					</DenteButton>

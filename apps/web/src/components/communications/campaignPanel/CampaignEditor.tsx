@@ -174,7 +174,7 @@ export function CampaignEditor({
 					</div>
 					<details className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
 						<summary className="cursor-pointer text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 select-none">
-							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>Проверить согласие пациента перед рассылкой</span>
 						</summary>
 						<div className="mt-2.5 flex flex-wrap items-end gap-2">

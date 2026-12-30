@@ -86,7 +86,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 					"--ink-muted": "#94a3b8",
 					"--muted": "#94a3b8",
 					"--line": "#243242",
-					"--line-strong": "#334155",
+					"--line-strong": "#2d3c4a",
 				} as React.CSSProperties
 			}
 		>
@@ -123,7 +123,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 						type="button"
 						aria-expanded={isCorrectionOpen}
 						data-testid="btn-darkroom-correction-toggle"
-						className={isCorrectionOpen ? "border-[#0d9488] bg-[#143d38] text-[#ccfbf1]" : "bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"}
+						className={isCorrectionOpen ? "border-[#14b8a6] bg-[#143d38] text-[#ccfbf1]" : "bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"}
 						leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 						onClick={() => setIsCorrectionOpen((prev) => !prev)}
 					>

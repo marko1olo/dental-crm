@@ -31,7 +31,7 @@ export const ChannelEfficiencyBadge: React.FC<ChannelEfficiencyBadgeProps> = ({
 				</span>
 			)}
 			{rating === "good" && (
-				<span style={badgeStyle("rgba(59, 130, 246, 0.15)", "var(--accent)")}>
+				<span style={badgeStyle("rgba(59, 130, 246, 0.15)", "var(--accent-text)")}>
 					В плюсе
 				</span>
 			)}
@@ -46,7 +46,7 @@ export const ChannelEfficiencyBadge: React.FC<ChannelEfficiencyBadgeProps> = ({
 				</span>
 			)}
 			{rating === "organic" && (
-				<span style={badgeStyle("rgba(139, 92, 246, 0.15)", "var(--accent)")}>
+				<span style={badgeStyle("rgba(139, 92, 246, 0.15)", "var(--accent-text)")}>
 					Органика / Сарафан
 				</span>
 			)}

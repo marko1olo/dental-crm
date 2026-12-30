@@ -55,7 +55,7 @@ export const Icd10ResultsList: React.FC<Icd10ResultsListProps> = ({
 								<div className="icd10-result-desc truncate min-w-0" title={item.description}>{item.description}</div>
 							</div>
 							{isSelected ? (
-								<Check size={20} color="var(--teal)" className="shrink-0 ml-2" />
+								<Check size={20} color="var(--teal-text)" className="shrink-0 ml-2" />
 							) : (
 								<ChevronRight size={18} color="var(--muted)" className="shrink-0 ml-2" />
 							)}

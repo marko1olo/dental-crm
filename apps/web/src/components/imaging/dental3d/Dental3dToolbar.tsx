@@ -119,7 +119,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 					{/* Left: Box Icon, Title & Clinical Badges */}
 					<div className="flex items-center gap-2.5 min-w-0">
 						<div className="flex items-center gap-1.5 shrink-0">
-							<Box className="w-4 h-4 text-[var(--primary)]" />
+							<Box className="w-4 h-4 text-[var(--primary-text)]" />
 							<span className="text-sm font-bold tracking-tight whitespace-nowrap" style={{ color: "var(--ink)" }}>
 								3D-скан челюстей
 							</span>
@@ -130,7 +130,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 								className="text-xs font-semibold px-2 py-0.5 rounded-md truncate max-w-[280px]"
 								style={{
 									backgroundColor: "var(--primary-soft)",
-									color: "var(--primary)",
+									color: "var(--primary-text)",
 									border: "1px solid var(--primary-line)",
 								}}
 								title={`Пациент: ${patientName}`}
@@ -144,7 +144,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 								className="text-xs font-mono font-bold px-2 py-0.5 rounded-md whitespace-nowrap"
 								style={{
 									backgroundColor: "var(--primary-soft)",
-									color: "var(--primary)",
+									color: "var(--primary-text)",
 									border: "1px solid var(--primary-line)",
 								}}
 								title={`Зуб FDI: ${displayTooth}`}
@@ -189,7 +189,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 								onClick={onPopout}
 								title="Открыть на 2-м мониторе врача/пациента"
 								data-testid="btn-scan3d-popout"
-								leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--primary)]" />}
+								leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 							>
 								На 2-й монитор
 							</DenteButton>
@@ -275,7 +275,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 									}`}
 									title={`Видимость слоя: ${layer.label}`}
 									data-testid={`layer-toggle-${layer.id}`}
-									leftIcon={isVisible ? <Eye className="w-3 h-3 text-[var(--primary)]" /> : <EyeOff className="w-3 h-3 text-[var(--muted)]" />}
+									leftIcon={isVisible ? <Eye className="w-3 h-3 text-[var(--primary-text)]" /> : <EyeOff className="w-3 h-3 text-[var(--muted)]" />}
 								>
 									{layer.label}
 								</DenteButton>
@@ -321,7 +321,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={onToggleBite}
-							className={isBiteClosed ? "bg-[var(--primary-soft)] border-[var(--primary-line)] text-[var(--primary)] font-semibold" : ""}
+							className={isBiteClosed ? "bg-[var(--primary-soft)] border-[var(--primary-line)] text-[var(--primary-text)] font-semibold" : ""}
 							title={isBiteClosed ? "Челюсти сомкнуты в прикусе (нажмите, чтобы разомкнуть)" : "Челюсти разомкнуты для обзора окклюзии"}
 							data-testid="btn-toggle-bite"
 						>

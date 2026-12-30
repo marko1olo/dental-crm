@@ -57,7 +57,7 @@ export const DicomMeasureDropdown: React.FC<DicomMeasureDropdownProps> = ({
 				size="sm"
 				onClick={() => { onOpenHuProfile(); onClose(); }}
 				className="w-full !justify-start px-2 py-1.5 text-[13px] font-medium"
-				leftIcon={<Activity size={14} className="text-teal-400" />}
+				leftIcon={<Activity size={14} className="text-[var(--teal-text)]" />}
 			>
 				Плотность кости (HU Misch)
 			</DenteButton>

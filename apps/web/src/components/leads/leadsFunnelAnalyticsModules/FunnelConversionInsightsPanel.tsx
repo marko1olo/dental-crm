@@ -35,14 +35,14 @@ export function FunnelConversionInsightsPanel({
 			>
 				<Sparkles
 					size={20}
-					color="var(--teal)"
+					color="var(--teal-text)"
 					style={{ flexShrink: 0, marginTop: 2 }}
 				/>
 				<div style={{ fontSize: 12, lineHeight: 1.5, color: "var(--ink)" }}>
 					<strong
-						style={{ color: "var(--teal)", display: "block", marginBottom: 2 }}
+						style={{ color: "var(--teal-text)", display: "block", marginBottom: 2 }}
 					>
-						Маркетинговые рекомендации CRM ДЕНТЕ
+						Маркетинговые рекомендации DENTE
 					</strong>
 					{summary.showUpRatePercent < 70 ? (
 						<div>
@@ -51,7 +51,7 @@ export function FunnelConversionInsightsPanel({
 								Низкая доходимость ({summary.showUpRatePercent}%):
 							</strong>{" "}
 							Внедрите авто-напоминания по WhatsApp/SMS за 24 часа и за 2 часа
-							до приема для роста состоявшихся визитов до 80%+.
+							до приёма для роста состоявшихся визитов до 80%+.
 						</div>
 					) : (
 						<div>

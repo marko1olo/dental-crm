@@ -50,7 +50,7 @@ export function ImagingEmptyStateStage({
 		<div
 			className={`imaging-empty-state-stage w-full h-full min-h-[520px] flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 rounded-2xl border transition-colors select-none ${
 				isDragging
-					? "border-[var(--primary)] bg-[var(--primary-soft,rgba(13,148,136,0.1))] shadow-md"
+					? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-md"
 					: "border-dashed border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)]/50"
 			}`}
 			data-testid="imaging-empty-state-stage"
@@ -60,8 +60,8 @@ export function ImagingEmptyStateStage({
 			style={{ minHeight: "520px" }}
 		>
 			<div className="flex flex-col items-center max-w-xl text-center gap-4">
-				<div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)]">
-					<Film className="w-8 h-8 text-[var(--primary)]" aria-hidden="true" />
+				<div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--teal-surface)] text-[var(--primary-text)]">
+					<Film className="w-8 h-8 text-[var(--primary-text)]" aria-hidden="true" />
 					<div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--primary)] text-white shadow-xs">
 						<Scan size={12} aria-hidden="true" />
 					</div>

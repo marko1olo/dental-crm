@@ -55,7 +55,7 @@ export const ExportContextCard: React.FC<ExportContextCardProps> = ({
 			{toothCode && (
 				<div className="flex items-center justify-between">
 					<span className="text-[var(--ink-muted)]">Зуб:</span>
-					<strong className="font-semibold text-[var(--primary)]">№ {toothCode}</strong>
+					<strong className="font-semibold text-[var(--primary-text)]">№ {toothCode}</strong>
 				</div>
 			)}
 			<div className="flex items-center justify-between">

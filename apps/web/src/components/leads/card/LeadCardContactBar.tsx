@@ -34,7 +34,7 @@ export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 							<a
 								href={telHref}
 								onClick={(e) => e.stopPropagation()}
-								className="truncate text-inherit no-underline hover:text-[var(--teal)] transition-colors"
+								className="truncate text-inherit no-underline hover:text-[var(--teal-text)] transition-colors"
 								title="Позвонить контакту"
 							>
 								{lead.phone}

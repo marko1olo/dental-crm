@@ -102,7 +102,7 @@ export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, p
 			) : (
 				<div className="my-4">
 					<DenteEmptyState
-						icon={<CheckCheck className="w-8 h-8 text-[var(--primary)]" />}
+						icon={<CheckCheck className="w-8 h-8 text-[var(--primary-text)]" />}
 						title="Новых задач по связи нет"
 						description="Подключите мессенджеры или SMS — здесь появятся подтверждения записей и входящие обращения."
 					>

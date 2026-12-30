@@ -61,16 +61,18 @@ import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
 export interface OmnibarProps {
 	initialQuery?: string | undefined;
+	openOverride?: boolean | undefined;
 }
 
-export function Omnibar({ initialQuery }: OmnibarProps = {}) {
+export function Omnibar({ initialQuery, openOverride }: OmnibarProps = {}) {
 	const {
-		isOmnibarOpen,
+		isOmnibarOpen: storeOmnibarOpen,
 		setOmnibarOpen,
 		setCurrentView,
 		dashboard,
 		selectedWorkspaceRole,
 	} = useAppStore(useShallow((s) => ({ isOmnibarOpen: s.isOmnibarOpen, setOmnibarOpen: s.setOmnibarOpen, setCurrentView: s.setCurrentView, dashboard: s.dashboard, selectedWorkspaceRole: s.selectedWorkspaceRole })));
+	const isOmnibarOpen = openOverride ?? storeOmnibarOpen;
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveClinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode) ?? clinicMode;
 	const featureFlags = useWorkspaceProfile();
@@ -240,7 +242,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			}] : []),
 			...(allowedViewSet.has("visit") ? [{
 				id: "nav-visit",
-				title: "Прием",
+				title: "Приём",
 				icon: <Stethoscope />,
 				category: "Навигация",
 				action: () => setCurrentView("visit"),
@@ -352,7 +354,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			...(allowedViewSet.has("schedule") ? [
 				{
 					id: "action-new-appointment",
-					title: "Новая запись на прием",
+					title: "Новая запись на приём",
 					icon: <Calendar />,
 					category: "Быстрые действия",
 					action: () => {
@@ -385,7 +387,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			{
 				id: "action-copilot",
 				title: "Клинический ассистент",
-				icon: <Sparkles className="text-[var(--teal)]" />,
+				icon: <Sparkles className="text-[var(--teal-text)]" />,
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
@@ -406,7 +408,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			...(showClinicalTools ? [{
 				id: "action-chairside-hud",
 				title: "Подсказки ассистента у кресла",
-				icon: <Sparkles className="text-[var(--teal)]" />,
+				icon: <Sparkles className="text-[var(--teal-text)]" />,
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
@@ -417,7 +419,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			...(showImagingTools ? [{
 				id: "action-cbct-tuner",
 				title: "Тюнер контраста и срезов КЛКТ (Ползунки W/L, Gamma, ОПТГ)",
-				icon: <Sliders className="text-[var(--teal)]" />,
+				icon: <Sliders className="text-[var(--teal-text)]" />,
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
@@ -428,7 +430,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			{
 				id: "action-shortcuts-overlay",
 				title: "Горячие клавиши (Шпаргалка ? / F1)",
-				icon: <Keyboard className="text-[var(--teal)]" />,
+				icon: <Keyboard className="text-[var(--teal-text)]" />,
 				category: "Справка и обучение",
 				action: () => {
 					if (typeof window !== "undefined") {
@@ -439,7 +441,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			...(showClinicalTools ? [{
 				id: "action-clinical-help-drawer",
 				title: "Клинические руководства (Шторка быстрых правил)",
-				icon: <BookOpen className="text-[var(--teal)]" />,
+				icon: <BookOpen className="text-[var(--teal-text)]" />,
 				category: "Справка и обучение",
 				action: () => {
 					if (typeof window !== "undefined") {
@@ -543,7 +545,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				patientId: res.patient.id,
 				id: `patient-${res.patient.id}`,
 				title: label,
-				icon: <Users className="text-[var(--teal)]" />,
+				icon: <Users className="text-[var(--teal-text)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
 					if (res.patient.id) {
@@ -570,7 +572,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				patientId: candidate.id,
 				id: `patient-${candidate.id}`,
 				title: label,
-				icon: <Users className="text-[var(--teal)]" />,
+				icon: <Users className="text-[var(--teal-text)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
 					if (candidate.id) {
@@ -753,7 +755,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 							type="text"
 							containerClassName="min-w-0 flex-1"
 							className="omnibar-search-input omnibar-input w-full h-14 min-h-[56px] max-h-[56px] pl-11 sm:pl-12 pr-28 bg-transparent border-0 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:shadow-none rounded-none text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--muted)]"
-							placeholder={isRecording ? "Слушаю вас..." : "Поиск разделов и действий..."}
+							placeholder={isRecording ? "Слушаю вас…" : "Поиск разделов и действий"}
 							value={query}
 							id="omnibar-input"
 							data-tour="global-search-input"
@@ -774,7 +776,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 									}
 								}}
 								className={`w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg transition-all ${isRecording ? "animate-pulse" : ""}`}
-								title={isRecording ? "Остановить запись" : "Голосовой поиск (Диктовка)"}
+								title={isRecording ? "Остановить запись" : "Голосовой поиск"}
 								aria-label={isRecording ? "Остановить запись" : "Голосовой поиск"}
 								data-testid="omnibar-voice-dictation-btn"
 							>
@@ -792,7 +794,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 								size="sm"
 								onClick={handleCloseOmnibar}
 								className="w-11 h-11 min-h-[44px] min-w-[44px] sm:w-9 sm:h-9 sm:min-h-[36px] sm:min-w-[36px] rounded-xl sm:rounded-lg"
-								aria-label="Закрыть омнибар"
+								aria-label="Закрыть поиск"
 							>
 								<X className="w-5 h-5" />
 							</DenteButton>
@@ -852,14 +854,17 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 													<span
 														className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
 													>
-														{React.isValidElement<{ size?: number }>(cmd.icon)
-															? React.cloneElement(cmd.icon, { size: 16 })
+														{React.isValidElement<{ size?: number; className?: string }>(cmd.icon)
+															? React.cloneElement(cmd.icon, {
+																	size: 16,
+																	...(idx === selectedIndex ? { className: "text-current" } : {}),
+																})
 															: cmd.icon}
 													</span>
 													<span className="font-medium text-sm text-left truncate min-w-0 flex-1">{cmd.title}</span>
 
 													{idx === selectedIndex && (
-														<span className="hidden sm:inline ml-auto text-xs text-[var(--primary)] font-medium shrink-0">
+														<span className="hidden sm:inline ml-auto text-xs text-[var(--primary-text)] font-medium shrink-0">
 															↵ Выбрать
 														</span>
 													)}

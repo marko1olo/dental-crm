@@ -89,7 +89,7 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 		<div className="dente-warm-tool-card" data-testid="tooth-rvg-thumbnail">
 			<div className="dente-warm-tool-header">
 				<div className="dente-warm-tool-title-group">
-					<Scan size={18} color="var(--brand-primary, var(--teal))" />
+					<Scan size={18} color="var(--teal-text)" />
 					<h3 className="dente-warm-tool-title">
 						Прицельный снимок визиографа (RVG 200×200)
 					</h3>
@@ -125,7 +125,7 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 					onOpenFilePicker={() =>
 						openRvgFilePicker((file) => {
 							onAttachScan?.(file);
-							showToast(`Снимок прикреплен к зубу #${toothNumber}`, "success");
+							showToast(`Снимок прикреплён к зубу #${toothNumber}`, "success");
 						})
 					}
 					onCopyXrayReport={handleCopyXrayReport}

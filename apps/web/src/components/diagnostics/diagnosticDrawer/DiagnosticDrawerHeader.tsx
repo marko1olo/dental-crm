@@ -10,7 +10,7 @@ export const DiagnosticDrawerHeader: React.FC<DiagnosticDrawerHeaderProps> = ({ 
 	return (
 		<div className="dente-diagnostic-header">
 			<div className="dente-diagnostic-title-group">
-				<Activity size={20} color="var(--brand-primary, var(--teal))" />
+				<Activity size={20} color="var(--teal-text)" />
 				<h2 className="dente-diagnostic-title">Диагностика клиники</h2>
 			</div>
 			<DenteButton

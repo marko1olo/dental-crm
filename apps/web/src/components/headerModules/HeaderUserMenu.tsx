@@ -133,7 +133,7 @@ export function HeaderUserMenu({
 						aria-label={t("nav.topbarUserMenuAria")}
 						title={t("nav.topbarProfileUserTitle", { name: user.name || t("common.doctorFallback") })}
 					>
-						<div className="w-6 h-6 rounded-md bg-[var(--teal-surface,#0d948814)] text-[var(--teal,#0d9488)] flex items-center justify-center font-bold text-xs shrink-0">
+						<div className="w-6 h-6 rounded-md bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center font-bold text-xs shrink-0">
 							{user.avatarUrl ? (
 								<img src={user.avatarUrl} alt="" className="w-full h-full rounded-md object-cover" />
 							) : (

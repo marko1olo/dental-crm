@@ -63,7 +63,7 @@ export const ImagingHeaderActions: React.FC<Props> = (props) => {
 				data-testid="imaging-open-3d-mpr"
 				onClick={onOpenCbctStudio}
 				title="3D КЛКТ Студия: панорама, срезы, импланты"
-				leftIcon={<Activity aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />}
+				leftIcon={<Activity aria-hidden="true" size={16} className="shrink-0 text-[var(--primary-text)]" />}
 			>
 				3D КТ
 			</DenteButton>
@@ -76,7 +76,7 @@ export const ImagingHeaderActions: React.FC<Props> = (props) => {
 					data-testid="imaging-rvg-capture-btn"
 					onClick={onOpenRvgCapture}
 					title="Прямой захват RVG"
-					leftIcon={<Scan aria-hidden="true" size={16} className="shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Scan aria-hidden="true" size={16} className="shrink-0 text-[var(--primary-text)]" />}
 				>
 					Захват RVG
 				</DenteButton>

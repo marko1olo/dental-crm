@@ -28,7 +28,7 @@ export const ImagingSafetyDiagnostics: React.FC<Props> = ({
 					className={`flex items-center justify-between gap-2 px-2 py-1 rounded text-[11px] font-medium ${
 						hasNerveWarning
 							? "bg-red-500/10 text-red-600 border border-red-500/20"
-							: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20"
+							: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--line)]"
 					}`}
 				>
 					<div className="flex items-center gap-1.5">

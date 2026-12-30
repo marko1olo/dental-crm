@@ -37,7 +37,7 @@ export const ImagingMeasurementsList: React.FC<Props> = ({
 					className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--paper)] border border-[var(--line)] text-[11px]"
 				>
 					<div className="flex items-center gap-1.5 min-w-0">
-						<span className="w-2 h-2 rounded-full bg-[var(--teal,#0d9488)] shrink-0" />
+						<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
 						<span className="truncate text-[var(--ink)]">{m.label || `Отрезок #${idx + 1}`}</span>
 					</div>
 					<div className="flex items-center gap-2 shrink-0 font-mono font-semibold text-[var(--ink)]">

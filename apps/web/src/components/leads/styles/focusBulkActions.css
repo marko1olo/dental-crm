@@ -88,7 +88,7 @@
 
 .expanded-focus-phone-link:hover {
 	text-decoration: underline;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .expanded-focus-whatsapp-link {

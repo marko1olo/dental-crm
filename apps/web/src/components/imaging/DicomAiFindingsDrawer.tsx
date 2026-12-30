@@ -39,7 +39,7 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 		>
 			<div className="px-4 py-3 border-b border-[#1e2933] flex items-center justify-between bg-[#141c24]">
 				<div className="flex items-center gap-2">
-					<Sparkles size={16} className="text-[var(--primary)]" />
+					<Sparkles size={16} className="text-[var(--palette-teal-300)]" />
 					<span className="font-bold text-xs text-[#f8fafc]">Области внимания (разбор снимка)</span>
 				</div>
 				<DenteButton
@@ -56,7 +56,7 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 
 			<div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: "14px" }}>
 				<div style={{ fontSize: "12px", color: "var(--ink)", backgroundColor: "var(--paper-soft)", border: "1px solid var(--line)", borderRadius: "8px", padding: "10px", lineHeight: "1.4", display: "flex", alignItems: "flex-start", gap: "8px" }}>
-					<Info size={16} className="text-[var(--primary,#0d9488)] shrink-0 mt-0.5" />
+					<Info size={16} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
 					<span>Предварительный анализ. Данные <strong>не перезаписывают</strong> зубную формулу автоматически. Врач проверяет снимок и подтверждает внесение.</span>
 				</div>
 

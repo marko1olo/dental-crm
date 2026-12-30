@@ -23,7 +23,7 @@ export const DiagnosticImagingMetricsGrid: React.FC<DiagnosticImagingMetricsGrid
 		<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 			<div className="dente-diagnostic-metric-card" data-testid="metric-2d-viewer">
 				<div className="flex items-center gap-1.5 mb-0.5">
-					<Eye size={16} className="text-[var(--primary)]" />
+					<Eye size={16} className="text-[var(--primary-text)]" />
 					<span className="dente-diagnostic-metric-label">Просмотр исследований</span>
 				</div>
 				<span className="text-sm font-semibold text-[var(--ink)]">
@@ -46,7 +46,7 @@ export const DiagnosticImagingMetricsGrid: React.FC<DiagnosticImagingMetricsGrid
 
 			<div className="dente-diagnostic-metric-card" data-testid="metric-rvg-sensor">
 				<div className="flex items-center gap-1.5 mb-0.5">
-					<Radio size={16} className="text-[var(--primary)]" />
+					<Radio size={16} className="text-[var(--primary-text)]" />
 					<span className="dente-diagnostic-metric-label">Радиовизиограф RVG</span>
 				</div>
 				<span className="text-sm font-semibold text-[var(--ink)]">
@@ -69,7 +69,7 @@ export const DiagnosticImagingMetricsGrid: React.FC<DiagnosticImagingMetricsGrid
 
 			<div className="dente-diagnostic-metric-card" data-testid="metric-photo-protocol">
 				<div className="flex items-center gap-1.5 mb-0.5">
-					<Camera size={16} className="text-[var(--primary)]" />
+					<Camera size={16} className="text-[var(--primary-text)]" />
 					<span className="dente-diagnostic-metric-label">Фотопротокол</span>
 				</div>
 				<span className="text-sm font-semibold text-[var(--ink)]">
@@ -92,7 +92,7 @@ export const DiagnosticImagingMetricsGrid: React.FC<DiagnosticImagingMetricsGrid
 
 			<div className="dente-diagnostic-metric-card" data-testid="metric-hot-folder">
 				<div className="flex items-center gap-1.5 mb-0.5">
-					<HardDrive size={16} className="text-[var(--primary)]" />
+					<HardDrive size={16} className="text-[var(--primary-text)]" />
 					<span className="dente-diagnostic-metric-label">Оборудование и шлюзы</span>
 				</div>
 				<span className="text-sm font-semibold text-[var(--ink)]">

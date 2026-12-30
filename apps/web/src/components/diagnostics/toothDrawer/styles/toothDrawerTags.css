@@ -31,5 +31,5 @@
 
 .dente-warm-tag.info {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 }

@@ -37,8 +37,8 @@ export const FunnelChannelsTableSection: React.FC<
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
 				<div style={{ minWidth: 0 }}>
 					<h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 6 }}>
-						<Globe size={18} color="var(--brand-500)" />
-						Эффективность Рекламных Каналов
+						<Globe size={18} color="var(--teal-text)" />
+						Эффективность рекламных каналов
 					</h3>
 					<p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>
 						Сравнение CPL, CAC, среднего чека и окупаемости инвестиций (ROMI)
@@ -63,7 +63,7 @@ export const FunnelChannelsTableSection: React.FC<
 						size="sm"
 						onClick={onToggle}
 						leftIcon={isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-						className={isOpen ? "!bg-[var(--primary-soft)] !text-[var(--primary)]" : ""}
+						className={isOpen ? "!bg-[var(--primary-soft)] !text-[var(--primary-text)]" : ""}
 						aria-expanded={isOpen}
 						data-testid="toggle-channels-table-btn"
 					>

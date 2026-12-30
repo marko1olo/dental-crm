@@ -35,7 +35,7 @@ export const ColumnFocusTableNameCell: React.FC<
 			</span>
 			{lead.existingPatient && (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 shrink-0 cursor-pointer"
+					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/40 shrink-0 cursor-pointer"
 					onClick={(e) => {
 						e.stopPropagation();
 						handleOpenPatient();
@@ -56,7 +56,7 @@ export const ColumnFocusTableNameCell: React.FC<
 					e.stopPropagation();
 					onEditLead(lead);
 				}}
-				className="!w-6 !h-6 !min-h-0 !min-w-0 !px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+				className="!w-6 !h-6 !min-h-0 !min-w-0 !px-0 text-[var(--muted)] hover:text-[var(--primary-text)]"
 				title="Редактировать"
 				aria-label="Редактировать обращение"
 				leftIcon={<Edit2 className="w-3 h-3 shrink-0 text-current" />}

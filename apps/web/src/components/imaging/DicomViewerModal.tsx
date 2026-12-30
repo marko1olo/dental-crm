@@ -96,7 +96,7 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 					"--ink-muted": "#cbd5e1",
 					"--muted": "#cbd5e1",
 					"--line": "#243242",
-					"--line-strong": "#334155",
+					"--line-strong": "#2d3c4a",
 				} as React.CSSProperties
 			}
 		>

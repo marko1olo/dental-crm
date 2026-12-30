@@ -45,7 +45,7 @@ export function ImagingStudyThumbnail({
 		}
 		return (
 			<div
-				className="w-12 h-12 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col items-center justify-center text-[var(--primary)] shrink-0 select-none"
+				className="w-12 h-12 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col items-center justify-center text-[var(--primary-text)] shrink-0 select-none"
 				style={{
 					width: "48px",
 					height: "48px",

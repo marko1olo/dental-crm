@@ -45,7 +45,7 @@ export const DicomStudyCard: React.FC<DicomStudyCardProps> = ({
 					{study.patientFullName && (
 						<p>
 							Найдена карточка в CRM:{" "}
-							<strong className="text-teal-700 dark:text-teal-300">{study.patientFullName}</strong>
+							<strong className="text-[var(--teal-text)]">{study.patientFullName}</strong>
 						</p>
 					)}
 					<p className="opacity-70 text-xs">
@@ -65,7 +65,7 @@ export const DicomStudyCard: React.FC<DicomStudyCardProps> = ({
 							size="sm"
 							loading={isPending}
 							onClick={() => onBind(study.id, targetPatientId)}
-							leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							Привязать к карте
 						</DenteButton>

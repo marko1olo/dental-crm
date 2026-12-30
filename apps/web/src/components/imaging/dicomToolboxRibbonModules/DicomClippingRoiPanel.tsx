@@ -71,7 +71,7 @@ export const DicomClippingRoiPanel: React.FC<DicomClippingRoiPanelProps> = ({
 								onClick={() => onApplyPreset(preset.key)}
 								className={
 									activePreset === preset.key
-										? "border-[var(--primary)] text-[var(--primary)]"
+										? "border-[var(--primary)] text-[var(--primary-text)]"
 										: ""
 								}
 							>

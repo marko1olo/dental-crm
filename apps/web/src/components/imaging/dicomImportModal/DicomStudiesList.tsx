@@ -27,7 +27,7 @@ export const DicomStudiesList: React.FC<DicomStudiesListProps> = ({
 		if (studies.length === 0) {
 			return (
 				<div className="flex flex-col items-center justify-center py-12 text-center opacity-60 space-y-2">
-					<CheckCircle2 className="w-10 h-10 text-teal-600" />
+					<CheckCircle2 className="w-10 h-10 text-[var(--teal-text)]" />
 					<p className="text-sm font-semibold">Все снимки подтверждены</p>
 					<p className="text-xs max-w-sm">Новые срезы КТ появятся здесь автоматически при экспорте.</p>
 				</div>
@@ -51,7 +51,7 @@ export const DicomStudiesList: React.FC<DicomStudiesListProps> = ({
 	if (studies.length === 0) {
 		return (
 			<div className="flex flex-col items-center justify-center py-12 text-center opacity-60 space-y-2">
-				<CheckCircle2 className="w-8 h-8 text-teal-600" />
+				<CheckCircle2 className="w-8 h-8 text-[var(--teal-text)]" />
 				<p className="text-sm font-semibold">Нераспознанных снимков нет</p>
 			</div>
 		);

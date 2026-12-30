@@ -34,10 +34,10 @@ export function printStudyForPatient(params: PrintStudyParams): void {
 <style>
   @page { size: A4 portrait; margin: 14mm 14mm 16mm 18mm; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; background: #ffffff; margin: 0; padding: 0; }
-  .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .header { border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
   .clinic-title { font-size: 18px; font-weight: 800; color: #0f766e; }
   .clinic-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
-  .study-meta { font-size: 12px; text-align: right; color: #334155; }
+  .study-meta { font-size: 12px; text-align: right; color: #3f544f; }
   .patient-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; display: flex; justify-content: space-between; font-size: 13px; }
   .image-wrapper { text-align: center; background: #000000; border-radius: 8px; padding: 12px; margin-bottom: 24px; }
   .xray-img { max-width: 100%; max-height: 480px; object-fit: contain; border-radius: 4px; }
@@ -58,5 +58,5 @@ export function printStudyForPatient(params: PrintStudyParams): void {
 		iframeId: "dente-imaging-study-print-iframe",
 		title: `Рентген-снимок — ${patientText}`,
 	});
-	showToast("Подготовка листа печати...", "info");
+	showToast("Подготовка листа печати", "info");
 }

@@ -59,7 +59,7 @@ export const ColumnFocusTableRow: React.FC<ColumnFocusTableRowProps> = ({
 					}}
 				>
 					{isSelected ? (
-						<CheckSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<CheckSquare className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					) : (
 						<Square className="w-3.5 h-3.5 text-[var(--muted)] opacity-60" />
 					)}

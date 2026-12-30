@@ -12,7 +12,7 @@ import type { StatusBlockTelephonyProps } from "./headerStatusTypes.js";
 
 export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyProps) {
 	const { t } = useTranslation("nav");
-	const { agentState, setAgentState, activeLineId, switchLine, isMuted, toggleMute } = status;
+	const { agentState, setAgentState, activeLineId, switchLine, isMuted, toggleMute, isTelephonyConnected } = status;
 	const agentStates = [
 		{ id: "online" as const, label: t("common.online"), color: "text-[var(--ok-fg)] bg-[var(--ok-bg)] border-[var(--ok-fg)]/30", dot: "bg-[var(--ok-fg)]" },
 		{ id: "dnd" as const, label: t("nav.ccAgentBusy"), color: "text-[var(--bad-fg)] bg-[var(--bad-bg)] border-[var(--bad-fg)]/30", dot: "bg-[var(--bad-fg)]" },
@@ -23,11 +23,12 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
-					<Headphones size={13} className="text-[var(--teal)] shrink-0" />
+					<Headphones size={13} className="text-[var(--teal-text)] shrink-0" />
 					<span>{t("nav.ccTelephonySection")}</span>
 				</span>
 				<span className="text-[10px] font-mono text-[var(--muted,#475569)] shrink-0">
 					{t("nav.ccPbxLineBadge", { line: activeLineId })}
+					{isTelephonyConnected === false ? ` · ${t("common.offline")}` : ""}
 				</span>
 			</div>
 

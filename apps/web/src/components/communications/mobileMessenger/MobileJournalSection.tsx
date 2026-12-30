@@ -63,7 +63,7 @@ export const MobileJournalSection: React.FC<MobileJournalSectionProps> = ({ even
 			) : (
 				<div className="my-4">
 					<DenteEmptyState
-						icon={<FileText className="w-8 h-8 text-[var(--primary)]" />}
+						icon={<FileText className="w-8 h-8 text-[var(--primary-text)]" />}
 						title="Сообщений пока нет"
 						description="Отправьте пациенту подтверждение или напоминание — история доставки появится здесь."
 					/>

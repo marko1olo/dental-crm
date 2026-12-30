@@ -32,7 +32,7 @@ export const DicomBoneDensitySvgChart: React.FC<DicomBoneDensitySvgChartProps> =
 				height: "140px",
 				backgroundColor: "#020617",
 				borderRadius: "8px",
-				border: "1px solid #1e293b",
+				border: "1px solid var(--line)",
 				padding: "6px",
 				position: "relative",
 			}}
@@ -41,7 +41,7 @@ export const DicomBoneDensitySvgChart: React.FC<DicomBoneDensitySvgChartProps> =
 				<defs>
 					<linearGradient id="huGradient" x1="0" y1="0" x2="0" y2="1">
 						<stop offset="0%" stopColor="#38bdf8" stopOpacity="0.6" />
-						<stop offset="100%" stopColor="#0d9488" stopOpacity="0.05" />
+						<stop offset="100%" stopColor="#14b8a6" stopOpacity="0.05" />
 					</linearGradient>
 				</defs>
 				<line x1="0" y1="35" x2="500" y2="35" stroke="#3b82f6" strokeDasharray="3 3" strokeOpacity="0.4" />

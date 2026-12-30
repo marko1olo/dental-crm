@@ -19,7 +19,7 @@ export const ChairsideAssistantReasonsDropdown: React.FC<ChairsideAssistantReaso
 			</div>
 			{CLINICAL_ASSISTANT_REASONS_BY_SPECIALTY.map((cat) => (
 				<div key={cat.id} className="mb-2 last:mb-0">
-					<div className="text-[11px] font-bold text-[var(--primary)] px-2 py-0.5 flex items-center gap-1.5">
+					<div className="text-[11px] font-bold text-[var(--primary-text)] px-2 py-0.5 flex items-center gap-1.5">
 						<span>{cat.icon}</span>
 						<span>{cat.name}</span>
 					</div>

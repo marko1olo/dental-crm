@@ -130,7 +130,7 @@ export function LeadsFunnelAnalyticsModal(
 						{serverConversionPct !== null ? (
 							<span>
 								Конверсия воронки:{" "}
-								<strong className="text-[var(--primary)] font-mono tabular-nums">
+								<strong className="text-[var(--primary-text)] font-mono tabular-nums">
 									{Math.round(serverConversionPct)}%
 								</strong>
 							</span>

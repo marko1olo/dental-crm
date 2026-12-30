@@ -34,7 +34,7 @@ export const Icd10QuickPresets: React.FC<Icd10QuickPresetsProps> = ({
 							onClick={() => onSelectDiagnosis(preset)}
 							data-testid={`top12-preset-${preset.code}`}
 							title={`${preset.code} — ${preset.titleRu}`}
-							rightIcon={isSelected ? <Check size={16} color="var(--teal)" aria-hidden="true" /> : undefined}
+							rightIcon={isSelected ? <Check size={16} color="var(--teal-text)" aria-hidden="true" /> : undefined}
 						>
 							<span className="icd10-chip-code shrink-0 mr-1.5">{preset.code}</span>
 							<span className="icd10-chip-title truncate min-w-0">{preset.shortTitleRu}</span>

@@ -11,13 +11,13 @@
 
 .leads-mobile-action-btn--call:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .leads-mobile-action-btn--whatsapp {
-	background: rgba(37, 211, 102, 0.12);
-	color: #128c7e;
-	border-color: rgba(37, 211, 102, 0.4);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
+	border-color: var(--line);
 }
 
 .leads-mobile-action-btn--schedule {
@@ -30,7 +30,7 @@
 
 .leads-mobile-action-btn--schedule:hover {
 	background: var(--paper-soft);
-	border-color: var(--primary, #0d9488);
+	border-color: var(--primary);
 	color: var(--ink);
 }
 

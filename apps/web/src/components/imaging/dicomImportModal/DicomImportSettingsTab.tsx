@@ -64,14 +64,14 @@ export const DicomImportSettingsTab: React.FC<DicomImportSettingsTabProps> = ({
 			>
 				<div className="flex items-center justify-between gap-2 flex-wrap">
 					<div className="flex items-center gap-2">
-						<HardDrive className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<HardDrive className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span className="font-bold text-sm">Статус службы автопоиска КТ</span>
 					</div>
 					<div className="flex items-center gap-2 flex-wrap">
 						<span
 							className={`px-2 py-0.5 rounded-full text-xs font-bold ${
 								isRunning
-									? "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+									? "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 									: "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300"
 							}`}
 						>
@@ -105,7 +105,7 @@ export const DicomImportSettingsTab: React.FC<DicomImportSettingsTabProps> = ({
 					</div>
 					<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
 						<span className="opacity-60 block">Автопривязано (&gt;85%):</span>
-						<strong className="text-sm text-[var(--primary)]">{daemonStatus?.autoBoundCount ?? 0}</strong>
+						<strong className="text-sm text-[var(--primary-text)]">{daemonStatus?.autoBoundCount ?? 0}</strong>
 					</div>
 					<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
 						<span className="opacity-60 block">Ожидают решения:</span>

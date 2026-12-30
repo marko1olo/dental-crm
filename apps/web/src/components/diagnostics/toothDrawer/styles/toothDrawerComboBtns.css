@@ -20,7 +20,7 @@
 
 .dente-surface-quick-combo-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .dente-surface-quick-combo-btn.active {

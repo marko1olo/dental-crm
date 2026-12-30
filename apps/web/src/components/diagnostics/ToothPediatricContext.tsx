@@ -137,10 +137,10 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 	};
 
 	const handleInsertPsychologicalProtocol = async () => {
-		const text = `Психоэмоциональный статус ребенка (Шкала Франкла): ${activeFranklDef.symbol} (${activeFranklDef.nameRu}). Применены техники психологической адаптации Tell-Show-Do («Сказать-Показать-Сделать»). Контакт установлен продуктивно.`;
+		const text = `Психоэмоциональный статус ребёнка (Шкала Франкла): ${activeFranklDef.symbol} (${activeFranklDef.nameRu}). Применены техники психологической адаптации Tell-Show-Do («Сказать-Показать-Сделать»). Контакт установлен продуктивно.`;
 		if (onInsertToProtocol) {
 			onInsertToProtocol(text);
-			showToast("Психологический статус Франкла внесен в карту!", "success");
+			showToast("Психологический статус Франкла внесён в карту", "success");
 		} else {
 			const ok = await copyToClinicClipboard(text);
 			if (ok) {
@@ -156,9 +156,9 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 		<div className="dente-warm-tool-card" data-testid="tooth-pediatric-context">
 			<div className="dente-warm-tool-header">
 				<div className="dente-warm-tool-title-group">
-					<ToothDeciduous size={18} className="text-[var(--primary)]" />
+					<ToothDeciduous size={18} className="text-[var(--primary-text)]" />
 					<h3 className="dente-warm-tool-title">
-						Детский прием: Шкала Франкла и резорбция (FDI #{toothNumber})
+						Детский приём: Шкала Франкла и резорбция (FDI #{toothNumber})
 					</h3>
 				</div>
 				<div
@@ -228,7 +228,7 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 						variant="secondary"
 						size="md"
 						onClick={() => onOpenEndo(toothNumber)}
-						className="text-[var(--primary)] border-[var(--primary)]/30 hover:bg-[var(--primary-soft)]"
+						className="text-[var(--primary-text)] border-[var(--primary)]/30 hover:bg-[var(--primary-soft)]"
 						title="Открыть эндодонтический журнал каналов для молочного зуба"
 						leftIcon={<Activity className="w-4 h-4 shrink-0" />}
 					>

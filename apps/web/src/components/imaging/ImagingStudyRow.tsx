@@ -81,7 +81,7 @@ export const ImagingStudyRow: React.FC<ImagingStudyRowProps> = ({
 					size="sm"
 					className={`imaging-row-select shrink-0 ${
 						isSelected
-							? "bg-[var(--primary-soft,rgba(13,148,136,0.18))] border-[var(--primary,#0d9488)] font-semibold"
+							? "bg-[var(--primary-soft)] border-[var(--primary)] font-semibold"
 							: ""
 					}`}
 					type="button"

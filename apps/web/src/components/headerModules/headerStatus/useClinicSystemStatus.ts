@@ -20,7 +20,10 @@ import { buildOrgScopedStorageKey } from "../../../lib/orgScope.js";
 const SHIFT_STORAGE_KEY_BASE = "dente_active_shift";
 const HEARTBEAT_INTERVAL_MS = 15_000;
 
-export function resolveAgentTelephonyState(value: unknown): AgentTelephonyState {
+export function resolveAgentTelephonyState(value: unknown, isConnected?: boolean): AgentTelephonyState {
+	if (isConnected === false) {
+		return "offline";
+	}
 	if (value === "online" || value === "dnd" || value === "pause" || value === "offline") {
 		return value;
 	}
@@ -94,7 +97,7 @@ export async function performClinicShiftToggle(
 export function useClinicSystemStatus(): ClinicSystemStatus {
 	const { t, staffUiLocale, clinicTimeZone } = useClinicLocale();
 	const [isBrowserOnline, setIsBrowserOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
-	const [isServerReachable, setIsServerReachable] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+	const [isServerReachable, setIsServerReachable] = useState(false);
 	const [isReconnecting, setIsReconnecting] = useState(false);
 	const [syncLatencyMs, setSyncLatencyMs] = useState<number | null>(null);
 	const [isLocalSyncing, setIsLocalSyncing] = useState(false);
@@ -263,12 +266,14 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			: isOnline
 				? t("nav.ccClinicOnline")
 				: t("nav.ccOfflineMode");
+	const isTelephonyConnected = Boolean(tel.isWsConnected || tel.activeCall);
+	const effectiveAgentState = resolveAgentTelephonyState(tel.agentState, isTelephonyConnected);
 	const agentStateLabel =
-		tel.agentState === "online"
+		effectiveAgentState === "online"
 			? t("common.online")
-			: tel.agentState === "dnd"
+			: effectiveAgentState === "dnd"
 				? t("nav.ccAgentBusy")
-				: tel.agentState === "pause"
+				: effectiveAgentState === "pause"
 					? t("nav.ccAgentPause")
 					: t("common.offline");
 
@@ -276,7 +281,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		isOnline, isReconnecting, connectionLabel, syncLatencyMs, isSyncing: isLocalSyncing || isStoreSyncing, lastSyncTime,
 		formattedLastSync, pendingMutationCount, l2PatientSnapshotsCount: l2Status.patientSnapshotsCount,
 		isShiftOpen, shiftNumber, shiftDurationSeconds, formattedShiftTime, activeCall: tel.activeCall,
-		agentState: resolveAgentTelephonyState(tel.agentState), agentStateLabel, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
+		agentState: effectiveAgentState, agentStateLabel, isTelephonyConnected, isFiscalVerified: false, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
 		handleManualSync, handleToggleShift, setAgentState: tel.setAgentState, switchLine: tel.switchLine, toggleMute: tel.toggleMute,
 	};
 }

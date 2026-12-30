@@ -1,5 +1,5 @@
 import {
-	Bell, Headphones, Hospital, MessageSquare, Radio, User, Users, Volume2, Wifi,
+	Bell, Headphones, Hospital, MessageSquare, Radio, User, Users, Volume2,
 } from "lucide-react";
 import type React from "react";
 import { DenteButton } from "../../ui";
@@ -21,14 +21,13 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 		>
 			<div className="p-4 border-b border-[var(--line)] flex items-center justify-between">
 				<div className="flex items-center gap-2">
-					<div className="w-8 h-8 rounded-lg bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] border border-[var(--line)] flex items-center justify-center text-[var(--teal-text)]">
 						<Radio size={16} />
 					</div>
 					<div>
 						<h3 className="text-sm font-bold text-[var(--ink)]">Персонал и интерком</h3>
-						<div className="flex items-center gap-1.5 text-[11px] text-teal-600 dark:text-teal-400 font-medium">
-							<Wifi size={10} className="animate-pulse" />
-							<span>LAN брокер онлайн</span>
+						<div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)] font-medium">
+							<span>Каналы клиники</span>
 						</div>
 					</div>
 				</div>
@@ -66,7 +65,7 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 									data-testid={`staff-chat-channel-${ch.slug || ch.id}`}
 								>
 									<div className="flex items-center gap-2.5 truncate">
-										<span className={isActive ? "text-white" : "text-teal-600 dark:text-teal-400"}>
+										<span className={isActive ? "text-white" : "text-[var(--teal-text)]"}>
 											{ch.slug === "general" ? <Hospital className="w-4 h-4 shrink-0" /> : ch.slug === "reception" ? <Bell className="w-4 h-4 shrink-0" /> : ch.slug === "intercom_assistants" ? <Headphones className="w-4 h-4 shrink-0" /> : <MessageSquare className="w-4 h-4 shrink-0" />}
 										</span>
 										<span className="truncate">#{ch.name}</span>

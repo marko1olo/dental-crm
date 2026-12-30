@@ -50,7 +50,7 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 				/>
 			</div>
 			{attachedFileName && (
-				<div className="px-4 py-1.5 bg-teal-500/10 border-t border-teal-500/20 flex items-center justify-between text-xs text-teal-700 dark:text-teal-300">
+				<div className="px-4 py-1.5 bg-[var(--teal-surface)] border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--teal-text)]">
 					<span className="flex items-center gap-1.5 truncate">
 						<Paperclip size={13} />
 						<span>{attachedFileName}</span>
@@ -94,7 +94,7 @@ export const MessageInputFloatingBar: React.FC<MessageInputFloatingBarProps> = (
 					ref={textareaRef}
 					containerClassName="flex-1 min-w-0"
 					className="mobile-chat-textarea !py-2 !min-h-[40px] !resize-none"
-					placeholder="Сообщение..."
+					placeholder="Сообщение"
 					rows={1}
 					value={inputText}
 					onChange={(e) => setInputText(e.target.value)}

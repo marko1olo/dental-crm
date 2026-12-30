@@ -25,7 +25,7 @@ const iconBoxStyle: React.CSSProperties = {
 	height: 36,
 	borderRadius: 10,
 	background: "var(--primary-soft)",
-	color: "var(--primary)",
+	color: "var(--primary-text)",
 	display: "flex",
 	alignItems: "center",
 	justifyContent: "center",

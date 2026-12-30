@@ -105,9 +105,9 @@
 }
 
 .dente-drug-card.selected {
-	background: var(--teal-soft, rgba(2, 132, 199, 0.12));
-	border-color: var(--brand-primary, var(--teal));
-	color: var(--brand-primary, var(--teal));
+	background: var(--teal-soft);
+	border-color: var(--teal);
+	color: var(--teal-text);
 }
 
 .dente-drug-card.risky {

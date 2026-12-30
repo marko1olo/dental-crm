@@ -49,11 +49,11 @@ export const LeadFormContactFields: React.FC<LeadFormContactFieldsProps> = ({
 			<div style={rowStyle}>
 				<DenteInput
 					id="edit-lead-source"
-					label="Источник (Откуда пришел)"
+					label="Источник (откуда пришёл)"
 					type="text"
 					value={editForm.source || ""}
 					onChange={(e) => setEditForm({ ...editForm, source: e.target.value })}
-					placeholder="Яндекс Карты, 2ГИС, Сайт, Рекомендация..."
+					placeholder="Яндекс Карты, 2ГИС, сайт, рекомендация"
 				/>
 				<div className="flex gap-1.5 flex-wrap mt-0.5">
 					{QUICK_SOURCES.map((src) => {
@@ -66,7 +66,7 @@ export const LeadFormContactFields: React.FC<LeadFormContactFieldsProps> = ({
 								onClick={() => setEditForm((prev) => ({ ...prev, source: src }))}
 								className={
 									active
-										? "sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+										? "sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !bg-[var(--primary-soft)] !text-[var(--primary-text)] !border-[var(--primary)]"
 										: "sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px]"
 								}
 							>

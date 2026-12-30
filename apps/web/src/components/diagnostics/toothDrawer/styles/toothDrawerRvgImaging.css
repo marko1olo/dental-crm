@@ -42,7 +42,7 @@
 	bottom: 6px;
 	right: 8px;
 	background: rgba(0, 0, 0, 0.6);
-	color: var(--brand-primary, var(--teal));
+	color: var(--palette-teal-300);
 	font-family: monospace;
 	font-size: 9px;
 	padding: 1px 4px;

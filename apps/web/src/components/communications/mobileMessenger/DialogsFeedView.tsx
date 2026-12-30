@@ -30,7 +30,7 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 					<DenteInput
 						type="text"
 						leftIcon={<Search className="w-4 h-4 shrink-0" />}
-						placeholder="Поиск по пациенту, телефону или тексту..."
+						placeholder="Поиск по пациенту, телефону или тексту"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 						onClear={searchQuery ? () => setSearchQuery("") : undefined}
@@ -95,7 +95,7 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 				) : (
 					<div className="my-4">
 						<DenteEmptyState
-							icon={<MessageSquare className="w-8 h-8 text-[var(--primary)]" strokeWidth={1.5} />}
+							icon={<MessageSquare className="w-8 h-8 text-[var(--primary-text)]" strokeWidth={1.5} />}
 							title={searchQuery || channelFilter !== "all" ? "Нет диалогов по фильтру" : "Диалогов пока нет"}
 							description={
 								searchQuery

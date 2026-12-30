@@ -44,14 +44,14 @@ export const LeadMobileSheetStagesAndNotes: React.FC<
 						aria-busy={isSavingNotes}
 						className="hover:!border-[var(--primary)]"
 					>
-						{isSavingNotes ? "Сохранение..." : "Сохранить"}
+						{isSavingNotes ? "Сохраняем…" : "Сохранить"}
 					</DenteButton>
 				</div>
 				<DenteTextarea
 					rows={3}
 					value={notesText}
 					onChange={(e) => setNotesText(e.target.value)}
-					placeholder="Заметки по пациенту, жалобы, удобное время визита..."
+					placeholder="Заметки по пациенту, жалобы, удобное время визита"
 				/>
 			</div>
 
@@ -70,7 +70,7 @@ export const LeadMobileSheetStagesAndNotes: React.FC<
 								onClick={(e) => onStageClick(e, col.id)}
 								className={`min-h-[44px] !justify-between rounded-[12px] text-[13px] ${
 									isCurrent
-										? "!border-[var(--primary)] !text-[var(--primary)] font-bold"
+										? "!border-[var(--primary)] !text-[var(--primary-text)] font-bold"
 										: ""
 								}`}
 								data-testid={`stage-switch-btn-${col.id}`}
@@ -83,7 +83,7 @@ export const LeadMobileSheetStagesAndNotes: React.FC<
 									<span className="truncate">{col.label}</span>
 								</span>
 								{isCurrent && (
-									<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+									<Check className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 								)}
 							</DenteButton>
 						);

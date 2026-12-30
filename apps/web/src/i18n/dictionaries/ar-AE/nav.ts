@@ -207,6 +207,7 @@ export const arAeNav = {
 	ccShiftNumberLabel: "رقم {number}",
 	ccFiscalLabel: "الصندوق والإيصالات",
 	ccFiscalOnline: "الصندوق متصل",
+	ccFiscalUnchecked: "لم يُفحص",
 	ccCurrentReportBtn: "تقرير مرحلي",
 	ccCurrentReportTitle: "إصدار تقرير مرحلي دون إغلاق المناوبة",
 	ccCurrentReportToast: "تم إعداد التقرير المرحلي",

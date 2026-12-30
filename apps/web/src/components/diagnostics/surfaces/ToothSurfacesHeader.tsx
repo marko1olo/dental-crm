@@ -11,7 +11,7 @@ export const ToothSurfacesHeader: React.FC<ToothSurfacesHeaderProps> = ({
 	return (
 		<div className="dente-warm-tool-header">
 			<div className="dente-warm-tool-title-group">
-				<ToothMolar size={18} style={{ color: "var(--brand-primary, var(--teal))" }} />
+				<ToothMolar size={18} style={{ color: "var(--teal-text)" }} />
 				<h3 className="dente-warm-tool-title">
 					Анатомический статус и матрица поверхностей (MOD)
 				</h3>

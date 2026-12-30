@@ -12,7 +12,7 @@
 	border-radius: 10px;
 	background: var(--teal-surface);
 	border: 1.5px solid var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .dente-tooth-fdi-badge .fdi-label {

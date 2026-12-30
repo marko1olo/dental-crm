@@ -70,7 +70,7 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 						{ value: "new", label: "Новые обращения" },
 						{ value: "contacted", label: "В работе" },
 						{ value: "consult_booked", label: "Записан на приём" },
-						{ value: "showed_up", label: "Дошел до клиники" },
+						{ value: "showed_up", label: "Дошёл до клиники" },
 						{ value: "trash", label: "Архив / Неактуально" },
 					]}
 				/>
@@ -87,7 +87,7 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 							onStatusChange(e, lead.id, nextStatus);
 						}
 					}}
-					className="!w-8 !min-w-[32px] !px-0 !bg-[var(--paper-soft)] !text-[var(--primary)] hover:!border-[var(--primary)] hover:!bg-[var(--primary-soft)] shrink-0"
+					className="!w-8 !min-w-[32px] !px-0 !bg-[var(--paper-soft)] !text-[var(--primary-text)] hover:!border-[var(--primary)] hover:!bg-[var(--primary-soft)] shrink-0"
 					title={`Перевести на этап: ${NEXT_STAGE_MAP[lead.status]?.label}`}
 					data-testid={`advance-stage-btn-${lead.id}`}
 					aria-label={`Перевести на этап ${NEXT_STAGE_MAP[lead.status]?.label}`}
@@ -95,7 +95,7 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 				/>
 			) : lead.status === "showed_up" || lead.status === "converted" ? (
 				<span
-					className="h-8 min-h-[32px] w-8 min-w-[32px] rounded-lg text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)] inline-flex items-center justify-center shrink-0"
+					className="h-8 min-h-[32px] w-8 min-w-[32px] rounded-lg text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)] inline-flex items-center justify-center shrink-0"
 					title="Пациент в клинике"
 					aria-label="Пациент в клинике"
 				>

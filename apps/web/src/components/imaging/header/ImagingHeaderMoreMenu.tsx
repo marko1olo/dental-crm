@@ -46,17 +46,18 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 				<DenteButton
 					variant="ghost"
 					size="sm"
+					multiline
 					className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold"
 					type="button"
 					role="menuitem"
 					data-testid="imaging-camera-capture-btn"
 					onClick={() => act(onCaptureCamera)}
 					disabled={isCapturingCameraPhoto}
-					leftIcon={<Camera aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<Camera aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}
 				>
 					<div className="flex flex-col text-left">
 						<span>Камера</span>
-						<span className="text-[10px] text-[var(--ink-muted)] font-normal">{isCapturingCameraPhoto ? "Загрузка..." : "Снимок с камеры / смартфона"}</span>
+						<span className="text-[10px] text-[var(--ink-muted)] font-normal">{isCapturingCameraPhoto ? "Загружаем" : "Снимок с камеры / смартфона"}</span>
 					</div>
 				</DenteButton>
 			)}
@@ -64,22 +65,23 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 				<DenteButton
 					variant="ghost"
 					size="sm"
+					multiline
 					className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold"
 					type="button"
 					role="menuitem"
 					data-testid="imaging-pick-dicom-folder"
 					onClick={() => act(onPickFolder)}
 					disabled={isBrowserImagingFolderPicking}
-					leftIcon={<FileText aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<FileText aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}
 				>
 					<div className="flex flex-col text-left">
 						<span>Папка КТ</span>
-						<span className="text-[10px] text-[var(--ink-muted)] font-normal">{isBrowserImagingFolderPicking ? "Сканирую..." : "Выбрать папку DICOM / КТ"}</span>
+						<span className="text-[10px] text-[var(--ink-muted)] font-normal">{isBrowserImagingFolderPicking ? "Сканируем" : "Выбрать папку DICOM / КТ"}</span>
 					</div>
 				</DenteButton>
 			)}
 			{onOpenRvgCapture && (
-				<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="btn-open-rvg-capture" onClick={() => act(onOpenRvgCapture)} leftIcon={<Scan aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+				<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="btn-open-rvg-capture" onClick={() => act(onOpenRvgCapture)} leftIcon={<Scan aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 					<div className="flex flex-col text-left">
 						<span>Захват RVG (Визиограф)</span>
 						<span className="text-[10px] text-[var(--ink-muted)] font-normal">Прямой захват / Hot Folder</span>
@@ -87,7 +89,7 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 				</DenteButton>
 			)}
 			{onOpenCtSelector && (
-				<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="btn-open-ct-selector" onClick={() => act(onOpenCtSelector)} leftIcon={<Scan aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+				<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="btn-open-ct-selector" onClick={() => act(onOpenCtSelector)} leftIcon={<Scan aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 					<div className="flex flex-col text-left">
 						<span>КТ / Снимки</span>
 						<span className="text-[10px] text-[var(--ink-muted)] font-normal">Внешний просмотрщик и архивы КТ</span>
@@ -95,27 +97,27 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 				</DenteButton>
 			)}
 			{onOpenPopoutStudio && (
-				<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="ct-popout-open-btn" onClick={() => act(onOpenPopoutStudio)} leftIcon={<ExternalLink aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+				<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="ct-popout-open-btn" onClick={() => act(onOpenPopoutStudio)} leftIcon={<ExternalLink aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 					<div className="flex flex-col text-left">
 						<span>В отдельное окно</span>
 						<span className="text-[10px] text-[var(--ink-muted)] font-normal">Для второго монитора</span>
 					</div>
 				</DenteButton>
 			)}
-			<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-panoramic" onClick={() => act(onOpenPanoramic)} leftIcon={<Sparkles aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+			<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-panoramic" onClick={() => act(onOpenPanoramic)} leftIcon={<Sparkles aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 				<div className="flex flex-col text-left">
 					<span>Панорама (ОПТГ)</span>
 					<span className="text-[10px] text-[var(--ink-muted)] font-normal">Ортопантомограмма</span>
 				</div>
 			</DenteButton>
-			<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-radiology-module" onClick={() => act(onOpenRadiologyModule)} leftIcon={<Layers aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+			<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-radiology-module" onClick={() => act(onOpenRadiologyModule)} leftIcon={<Layers aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 				<div className="flex flex-col text-left">
 					<span>Рентген-кабинет</span>
 					<span className="text-[10px] text-[var(--ink-muted)] font-normal">Направления и дозиметрия</span>
 				</div>
 			</DenteButton>
 			{onOpenComparison && (
-				<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-comparison-btn" onClick={() => act(onOpenComparison)} leftIcon={<Columns2 aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+				<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold" type="button" role="menuitem" data-testid="imaging-open-comparison-btn" onClick={() => act(onOpenComparison)} leftIcon={<Columns2 aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 					<div className="flex flex-col text-left">
 						<span>Сравнение «До / После»</span>
 						<span className="text-[10px] text-[var(--ink-muted)] font-normal">Сплит-визиограф</span>
@@ -123,7 +125,7 @@ export const ImagingHeaderMoreMenu: React.FC<Props> = ({
 				</DenteButton>
 			)}
 			{onOpenExport && (
-				<DenteButton variant="ghost" size="sm" className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold border-t border-[var(--line-subtle)] mt-1 pt-2" type="button" role="menuitem" data-testid="imaging-open-export-btn" onClick={() => act(onOpenExport)} leftIcon={<Download aria-hidden="true" size={16} className="text-[var(--primary)] shrink-0" />}>
+				<DenteButton variant="ghost" size="sm" multiline className="w-full !justify-start px-2.5 py-2 h-auto rounded-lg text-xs font-semibold border-t border-[var(--line-subtle)] mt-1 pt-2" type="button" role="menuitem" data-testid="imaging-open-export-btn" onClick={() => act(onOpenExport)} leftIcon={<Download aria-hidden="true" size={16} className="text-[var(--primary-text)] shrink-0" />}>
 					<div className="flex flex-col text-left">
 						<span>Экспорт снимков</span>
 						<span className="text-[10px] text-[var(--ink-muted)] font-normal">Флешка / Telegram / Архив</span>

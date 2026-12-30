@@ -73,7 +73,7 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 				<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-sm">
 					<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
 						<div className="flex items-center gap-2.5">
-							<div className="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+							<div className="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 								<Layers className="w-5 h-5" />
 							</div>
 							<div>
@@ -120,14 +120,14 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 			<details className="clinical-mpr-advanced" open={mprControlsAutoOpen}>
 				<summary>
 					<span>Управление КТ-срезами</span>
-					<small>Открывается только для КТ-разбора; обычный прием остается без лишних панелей.</small>
+					<small>Открывается только для КТ-разбора; обычный приём остаётся без лишних панелей.</small>
 				</summary>
 				{!mprControlsReady && (
 					<div
 						className="mpr-dropzone-notice p-4 mb-4 rounded-lg border border-[var(--primary)]/30 bg-[var(--primary-soft)]/20"
 						data-testid="mpr-dicom-load-dropzone-notice"
 					>
-						<div className="flex items-center gap-2 mb-2 text-[var(--primary)]">
+						<div className="flex items-center gap-2 mb-2 text-[var(--primary-text)]">
 							<UploadCloud size={18} />
 							<strong className="text-sm font-semibold">Для управления КТ-срезами и осями загрузите файлы DICOM</strong>
 						</div>

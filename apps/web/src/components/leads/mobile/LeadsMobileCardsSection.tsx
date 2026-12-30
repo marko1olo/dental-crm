@@ -6,6 +6,7 @@
 import { Plus, Sparkles } from "lucide-react";
 import React from "react";
 import type { Lead, LeadStatus } from "../../../store/leadsStore";
+import { DenteButton } from "../../ui/DenteButton";
 import { LeadMobileFeedCard } from "../LeadMobileFeedCard";
 import { STAGE_DISPLAY_LABELS } from "../leadsKanbanTypes";
 
@@ -51,15 +52,26 @@ export const LeadsMobileCardsSection: React.FC<
 
 	return (
 		<div className="leads-mobile-empty" data-testid="leads-mobile-empty-state">
-			<Sparkles size={36} className="text-[var(--teal)] opacity-60 mb-1" />
-			<h4 className="leads-mobile-empty-title">Обращений не найдено</h4>
+			<Sparkles size={36} className="text-[var(--teal-text)] opacity-75 mb-1" />
+			<h4 className="leads-mobile-empty-title">Обращений пока нет</h4>
 			<p className="leads-mobile-empty-desc">
 				{searchQuery
-					? "По вашему поисковому запросу ничего не найдено."
+					? `По запросу «${searchQuery}» ничего не нашли. Измените запрос или создайте новое обращение.`
 					: activeTab === "all"
-						? "Список входящих обращений пока пуст."
-						: `В этапе ${STAGE_DISPLAY_LABELS[activeTab] || activeTab} нет активных лидов.`}
+						? "Новые заявки с сайта, звонков и мессенджеров появятся здесь."
+						: `На этапе «${STAGE_DISPLAY_LABELS[activeTab] || activeTab}» пока нет обращений.`}
 			</p>
+			<DenteButton
+				type="button"
+				variant="primary"
+				size="md"
+				onClick={onNewLead}
+				className="mt-2 min-h-[44px]"
+				leftIcon={<Plus className="w-4 h-4 shrink-0" />}
+				data-testid="leads-mobile-empty-create-btn"
+			>
+				Добавить обращение
+			</DenteButton>
 		</div>
 	);
 };

@@ -49,7 +49,7 @@ export const ToothDrawerAnesthesiaAccordion: React.FC<ToothDrawerAnesthesiaAccor
 				<div className="flex items-center justify-between gap-2 w-full min-w-0">
 					<div className="trigger-left min-w-0 flex-1">
 						<div className="flex items-center gap-2 min-w-0">
-							<DentalSyringe size={16} className="shrink-0 text-[var(--primary)]" />
+							<DentalSyringe size={16} className="shrink-0 text-[var(--primary-text)]" />
 							<span className="trigger-title truncate">2. Экспресс-анестезия</span>
 						</div>
 						<span className="trigger-summary text-[11px] text-[var(--muted)] font-medium pl-6 block sm:inline sm:pl-2 truncate max-w-full" title="Артикаин · Мепивакаин · Гель">
@@ -90,7 +90,7 @@ export const ToothDrawerAnesthesiaAccordion: React.FC<ToothDrawerAnesthesiaAccor
 											<DentalSyringe className="w-4 h-4" />
 										</div>
 										<div className="min-w-0">
-											<div className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal)] transition-colors truncate min-w-0">
+											<div className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-text)] transition-colors truncate min-w-0">
 												{preset.title}
 											</div>
 											<div className="text-[11px] text-[var(--muted)] truncate min-w-0 mt-0.5">
@@ -98,7 +98,7 @@ export const ToothDrawerAnesthesiaAccordion: React.FC<ToothDrawerAnesthesiaAccor
 											</div>
 										</div>
 									</div>
-									<span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 bg-[var(--line)]/50 text-[var(--muted)] group-hover:bg-[var(--teal-surface)] group-hover:text-[var(--primary)] transition-colors">
+									<span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 bg-[var(--line)]/50 text-[var(--muted)] group-hover:bg-[var(--teal-surface)] group-hover:text-[var(--primary-text)] transition-colors">
 										{preset.tag}
 									</span>
 								</div>

@@ -39,13 +39,13 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
-					<Database size={13} className="text-[var(--primary)]" />
+					<Database size={13} className="text-[var(--primary-text)]" />
 					<span>{t("nav.ccServerSyncSection")}</span>
 				</span>
 				<span
 					className={`flex items-center gap-1 text-[10px] font-semibold ${
 						isOnline
-							? "text-[var(--success,var(--primary))]"
+							? "text-[var(--success,var(--primary-text))]"
 							: isReconnecting
 								? "text-[var(--warning,#d97706)]"
 								: "text-[var(--danger,#ef4444)]"
@@ -80,7 +80,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 						className={
 							pendingMutationCount > 0
 								? "text-[var(--warning,#d97706)] font-mono tabular-nums"
-								: "text-[var(--success,var(--primary))] font-mono tabular-nums"
+								: "text-[var(--success,var(--primary-text))] font-mono tabular-nums"
 						}
 					>
 						{t("nav.ccQueueCount", { count: pendingMutationCount })}
@@ -115,7 +115,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 					size="sm"
 					fullWidth
 					onClick={() => void handleManualSync()}
-					leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-[var(--primary)] ${isSyncing ? "animate-spin" : ""}`} />}
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-[var(--primary-text)] ${isSyncing ? "animate-spin" : ""}`} />}
 				>
 					{isSyncing ? t("common.syncing") : t("common.syncNow")}
 				</DenteButton>
@@ -128,7 +128,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 					onClick={handleOpenQr}
 					data-testid="cc-lan-qr-connect-btn"
 					title={t("nav.ccWifiQrTitle")}
-					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					{t("nav.ccWifiQrBtn")}
 				</DenteButton>

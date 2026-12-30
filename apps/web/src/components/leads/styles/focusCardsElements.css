@@ -6,7 +6,7 @@
 
 .expanded-focus-action-btn--schedule:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .expanded-focus-action-btn--patient {

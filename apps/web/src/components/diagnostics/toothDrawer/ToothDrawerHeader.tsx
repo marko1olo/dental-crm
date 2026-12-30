@@ -44,7 +44,7 @@ export const ToothDrawerHeader: React.FC<ToothDrawerHeaderProps> = ({
 					<p className="dente-tooth-folk-name truncate min-w-0" title={folkAndAnatomical}>{folkAndAnatomical}</p>
 					{locusDesc && (
 						<p
-							className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/10 border border-teal-500/20 px-1.5 py-0.5 rounded mt-1 truncate min-w-0"
+							className="text-[11px] font-semibold text-[var(--teal-text)] bg-[var(--teal-surface)] border border-[var(--line)] px-1.5 py-0.5 rounded mt-1 truncate min-w-0"
 							data-testid="tooth-locus-transition-badge"
 							title={locusDesc}
 						>

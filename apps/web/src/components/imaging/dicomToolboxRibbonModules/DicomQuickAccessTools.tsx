@@ -102,7 +102,7 @@ export const DicomQuickAccessTools: React.FC<DicomQuickAccessToolsProps> = ({
 					id="btn-ez3d-hu-profile"
 					onClick={onOpenHuProfile}
 					title="Плотность HU"
-					leftIcon={<Activity size={14} className="text-[var(--primary)]" />}
+					leftIcon={<Activity size={14} className="text-[var(--primary-text)]" />}
 				>
 					<span className="max-md:hidden">Плотность HU</span>
 				</DenteButton>
@@ -116,7 +116,7 @@ export const DicomQuickAccessTools: React.FC<DicomQuickAccessToolsProps> = ({
 						data-testid="btn-dicom-measurement-dropdown"
 						id="btn-ez3d-measurement-dropdown"
 						onClick={onToggleMeasureMenu}
-						className={isMeasureMenuOpen ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+						className={isMeasureMenuOpen ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 						rightIcon={<ChevronDown size={12} />}
 					>
 						<span className="max-md:hidden">Измерения</span>
@@ -134,7 +134,7 @@ export const DicomQuickAccessTools: React.FC<DicomQuickAccessToolsProps> = ({
 			<DenteButton type="button" variant="secondary" size="sm" className={activeTool === "angle" ? activeToolClass : ""} onClick={() => { onSelectTool("angle"); showToast("Инструмент угла: выберите вершину и две точки", "info"); }} title="Угол (°)" leftIcon={<Triangle size={15} />} />
 			<DenteButton type="button" variant="secondary" size="sm" className={activeTool === "root_canal_tracer" ? activeToolClass : ""} onClick={() => onSelectTool("root_canal_tracer")} title="Трассировка канала" leftIcon={<PenTool size={15} />} />
 			<DenteButton type="button" variant="secondary" size="sm" onClick={() => onInstantScreenCapture(true)} title="Снимок экрана в буфер" leftIcon={<Camera size={15} />} />
-			<DenteButton type="button" variant="secondary" size="sm" data-testid="btn-dicom-hu-profile" id="btn-ez3d-hu-profile" onClick={onOpenHuProfile} title="Плотность HU" leftIcon={<Activity size={14} className="text-[var(--primary)]" />}>
+			<DenteButton type="button" variant="secondary" size="sm" data-testid="btn-dicom-hu-profile" id="btn-ez3d-hu-profile" onClick={onOpenHuProfile} title="Плотность HU" leftIcon={<Activity size={14} className="text-[var(--primary-text)]" />}>
 				Плотность HU
 			</DenteButton>
 			<div className="relative" ref={measureMenuRef}>

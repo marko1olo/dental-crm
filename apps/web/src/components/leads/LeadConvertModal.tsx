@@ -208,7 +208,7 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 							}}
 							data-testid="lead-convert-attribution-card"
 						>
-							<User size={13} className="text-[var(--primary)]" />
+							<User size={13} className="text-[var(--primary-text)]" />
 							<span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Пациент из воронки</span>
 						</div>
 					)}

@@ -30,9 +30,9 @@ export function useFunnelExportActions(
 			link.click();
 			document.body.removeChild(link);
 			URL.revokeObjectURL(url);
-			showToast("Отчет успешно экспортирован в CSV (Excel)", "success");
+			showToast("Отчёт выгружен в CSV", "success");
 		} catch {
-			showToast("Не удалось экспортировать отчет", "error");
+			showToast("Не удалось выгрузить отчёт", "error");
 		}
 	};
 

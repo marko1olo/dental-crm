@@ -62,7 +62,7 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 					rows={2}
 					value={editForm.notes || ""}
 					onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-					placeholder="Например: острая боль, интересует имплантация, запись после 18:00..."
+					placeholder="Например: острая боль, интересует имплантация, запись после 18:00"
 				/>
 				<div className="flex gap-1.5 flex-wrap mt-0.5">
 					{QUICK_SERVICES.map((service) => (
@@ -71,7 +71,7 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => handleAddService(service)}
-							className="sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !text-[var(--primary)]"
+							className="sm:!h-6 sm:!min-h-[24px] !px-2 text-[11px] !text-[var(--primary-text)]"
 						>
 							+ {service}
 						</DenteButton>

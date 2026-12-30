@@ -34,7 +34,7 @@
 
 .expanded-focus-table-action-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--paper-strong, var(--paper));
 }
 

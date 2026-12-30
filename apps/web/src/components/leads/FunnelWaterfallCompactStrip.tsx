@@ -34,7 +34,7 @@ export const FunnelWaterfallCompactStrip: React.FC<FunnelWaterfallCompactStripPr
 		<div style={stripStyle} data-testid="leads-waterfall-compact-strip">
 			<span style={{ color: "var(--muted)" }}>
 				6 клинических этапов: <strong style={{ color: "var(--ink)" }}>{stages[0]?.count ?? 0}</strong> лидов →{" "}
-				<strong style={{ color: "var(--primary)" }}>{stages[2]?.count ?? 0}</strong> записей →{" "}
+				<strong style={{ color: "var(--primary-text)" }}>{stages[2]?.count ?? 0}</strong> записей →{" "}
 				<strong style={{ color: "var(--warn-fg)" }}>{stages[3]?.count ?? 0}</strong> явок →{" "}
 				<strong style={{ color: "var(--ok-fg)" }}>{stages[5]?.count ?? 0}</strong> оплат в кассу.
 			</span>
@@ -43,7 +43,7 @@ export const FunnelWaterfallCompactStrip: React.FC<FunnelWaterfallCompactStripPr
 				size="sm"
 				onClick={onToggle}
 				rightIcon={<ChevronDown className="w-3.5 h-3.5" />}
-				className="!text-[var(--primary)] font-semibold"
+				className="!text-[var(--primary-text)] font-semibold"
 			>
 				Развернуть воронку
 			</DenteButton>

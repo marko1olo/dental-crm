@@ -62,7 +62,7 @@ export const LeadFormContactBar: React.FC<LeadFormContactBarProps> = ({
 						}}
 						title="Позвонить"
 					>
-						<PhoneCall size={12} color="var(--teal)" />
+						<PhoneCall size={12} color="var(--teal-text)" />
 						<span>Звонок</span>
 					</a>
 				) : null}

@@ -60,20 +60,20 @@ export function RvgSensorVectorVisualizer({
 				className="w-full max-w-md p-5 sm:p-6 rounded-xl border border-dashed flex flex-col items-center text-center gap-3 transition-colors shadow-xs"
 				style={{ borderColor: "#24302c", background: "#111715" }}
 			>
-				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-teal-500/15 text-[#14b8a6] border border-teal-500/25 shadow-inner">
+				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-teal-500/15 text-[var(--palette-teal-300)] border border-teal-500/25 shadow-inner">
 					<UploadCloud className="w-6 h-6" />
 				</div>
 				<div className="flex flex-col gap-1">
 					<div className="flex items-center justify-center gap-2">
 						<h3 className="text-sm font-bold text-[#f1f5f9]">{kindName}</h3>
 						{toothLabel && (
-							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#0d9488]/20 text-[#5eead4] border border-[#0d9488]/40">
+							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#14b8a6]/20 text-[#5eead4] border border-[#14b8a6]/40">
 								{toothLabel}
 							</span>
 						)}
 					</div>
 					<p className="text-xs text-[#94a3b8]">
-						{hasFile ? "Исследование готово к разбору" : "Файл визиографа или DICOM еще не прикреплен к карточке"}
+						{hasFile ? "Исследование готово к разбору" : "Файл визиографа или DICOM ещё не прикреплён к карточке"}
 					</p>
 				</div>
 

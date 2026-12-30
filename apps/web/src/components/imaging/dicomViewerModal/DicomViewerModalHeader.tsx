@@ -69,7 +69,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 					data-testid="btn-dicom-norma-043"
 					onClick={handleNormaClick}
 					className={isNormaApplied ? "border-[var(--primary)] bg-[#143d38] text-[#5eead4]" : ""}
-					leftIcon={isNormaApplied ? <CheckCircle2 size={13} /> : <Zap size={13} className="text-[var(--primary)]" />}
+					leftIcon={isNormaApplied ? <CheckCircle2 size={13} /> : <Zap size={13} className="text-[var(--palette-teal-300)]" />}
 				>
 					{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}
 				</DenteButton>
@@ -81,7 +81,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 						size="sm"
 						data-testid="btn-dicom-protocols-menu"
 						onClick={() => setIsProtocolsDropdownOpen((p) => !p)}
-						leftIcon={<FileText size={13} className="text-[var(--primary)]" />}
+						leftIcon={<FileText size={13} className="text-[var(--palette-teal-300)]" />}
 						rightIcon={<ChevronDown size={11} />}
 					>
 						Протоколы
@@ -113,9 +113,9 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 					data-testid="btn-dicom-run-ai"
 					onClick={onRunAiAnalysis}
 					loading={isAnalyzing}
-					leftIcon={<Sparkles size={13} className="text-[var(--primary)]" />}
+					leftIcon={<Sparkles size={13} className="text-[var(--palette-teal-300)]" />}
 				>
-					{isAnalyzing ? "Анализ..." : aiReport ? "ИИ-повтор" : "ИИ-анализ"}
+					{isAnalyzing ? "Анализируем" : aiReport ? "ИИ-повтор" : "ИИ-анализ"}
 				</DenteButton>
 
 				{hasAiFindings && (
@@ -124,7 +124,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onToggleFindingsDrawer}
-						leftIcon={<Sparkles size={12} className="text-[var(--primary)]" />}
+						leftIcon={<Sparkles size={12} className="text-[var(--palette-teal-300)]" />}
 					>
 						Находки ({selectedFindingCodesCount})
 					</DenteButton>

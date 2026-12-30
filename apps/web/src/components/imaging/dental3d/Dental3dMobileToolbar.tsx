@@ -93,7 +93,7 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 				>
 					{/* Left: Box Icon, Short Title & Tooth Badge */}
 					<div className="flex items-center gap-2 min-w-0">
-						<Box className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Box className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span className="text-xs font-bold tracking-tight whitespace-nowrap" style={{ color: "var(--ink)" }}>
 							3D-скан
 						</span>
@@ -102,7 +102,7 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 								className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded whitespace-nowrap"
 								style={{
 									backgroundColor: "var(--primary-soft)",
-									color: "var(--primary)",
+									color: "var(--primary-text)",
 									border: "1px solid var(--primary-line)",
 								}}
 								data-testid="viewer3d-tooth-badge-mobile"
@@ -193,7 +193,7 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 									title={layer.label}
 									data-testid={`layer-toggle-mobile-${layer.id}`}
 								>
-									{isVisible ? <Eye className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
+									{isVisible ? <Eye className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 									<span>{layer.shortLabel}</span>
 								</DenteButton>
 							);
@@ -231,7 +231,7 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 							variant="secondary"
 							size="lg"
 							onClick={onToggleBite}
-							className={isBiteClosed ? "border-[var(--primary-line)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}
+							className={isBiteClosed ? "border-[var(--primary-line)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}
 							data-testid="btn-toggle-bite-mobile"
 						>
 							<span>{isBiteClosed ? "Сомкнуты" : "Разомкнуты"}</span>

@@ -45,7 +45,7 @@ export const LeadConvertAttributionCard: React.FC<LeadConvertAttributionCardProp
 						gap: 6,
 					}}
 				>
-					<User size={13} style={{ color: "var(--teal)" }} />
+					<User size={13} style={{ color: "var(--teal-text)" }} />
 					{lead.name}
 				</span>
 				{lead.phone && (
