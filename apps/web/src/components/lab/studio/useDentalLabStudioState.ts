@@ -17,7 +17,7 @@ import {
 } from "../dentalLabCatalogData";
 import type { ReadyInClinicLabOrder } from "../DentalLabReadyInClinicModal";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
-import type { ProstheticWarrantyPassport } from "../../orthopedics/OrthopedicPassportA4Modal";
+import type { ProstheticWarrantyPassportWithNullableProtocol } from "../../orthopedics/OrthopedicPassportA4Modal";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { useAppStore } from "../../../store/appStore";
@@ -86,7 +86,7 @@ const prostheticWarrantyPassportPayloadSchema = z.object({
 	frameworkMaterial: z.string().min(1),
 	shade: z.string().min(1),
 	shadeStump: z.string().nullable().optional(),
-	cementationProtocol: z.string().min(1),
+	cementationProtocol: z.string().min(1).nullable(),
 	warrantyYears: z.number(),
 	warrantyMonths: z.number().optional(),
 	fixationDate: z.string(),
@@ -337,7 +337,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const [isUrgent, setIsUrgent] = useState(() => Boolean(targetOrder?.isUrgent));
 	const [isWarrantyRework, setIsWarrantyRework] = useState(() => readOrderBoolean(targetOrder, "isWarrantyRework", "isWarranty", "isWarrantyRemake"));
 	const [isPassportModalOpen, setIsPassportModalOpen] = useState(false);
-	const [livePassport, setLivePassport] = useState<ProstheticWarrantyPassport | null>(null);
+	const [livePassport, setLivePassport] = useState<ProstheticWarrantyPassportWithNullableProtocol | null>(null);
 
 	const targetOrderStatus = readOrderString(targetOrder, "status");
 	const targetOrderStage = readOrderStage(targetOrder);

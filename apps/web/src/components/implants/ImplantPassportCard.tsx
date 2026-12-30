@@ -7,7 +7,12 @@ import React, { useMemo } from "react";
 import { Activity, Award, Copy, Printer, QrCode, Send, Share2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { escapeHtml, generateCode128Svg, generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
+import {
+	buildPublicImplantPassportUrl,
+	buildWarrantyPortalUrl,
+	extractTokenFromQrPublicPath,
+	isValidPublicImplantPassportToken,
+} from "../../lib/publicPortalRoute";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { DentePrintEngine } from "../print/DentePrintEngine";
@@ -143,6 +148,8 @@ export const AnatomicalJawArchSchema: React.FC<{
 
 export interface ImplantPassportCardProps {
 	readonly data: FastImplantPassportData;
+	readonly qrToken?: string | null | undefined;
+	readonly qrPublicPath?: string | null | undefined;
 	readonly className?: string | undefined;
 	readonly clinicTimeZone?: string | undefined;
 	readonly onCopySummary?: (() => void) | undefined;
@@ -171,8 +178,60 @@ function sanitizePassportDisplayId(rawId: string | null | undefined): string {
 	return trimmed;
 }
 
+export interface ImplantPassportQrTarget {
+	readonly url: string;
+	readonly isPublicPassport: boolean;
+	readonly publicToken: string | null;
+}
+
+export function resolveImplantPassportVerificationTarget(params: {
+	readonly qrToken?: string | null | undefined;
+	readonly qrPublicPath?: string | null | undefined;
+	readonly passportId?: string | null | undefined;
+	readonly origin?: string | undefined;
+}): ImplantPassportQrTarget {
+	const rawOrigin = params.origin?.trim() ?? "";
+	const clientOrigin = rawOrigin && rawOrigin !== "null" ? rawOrigin : "";
+	const tokenFromPath = extractTokenFromQrPublicPath(params.qrPublicPath);
+	const trimmedToken = typeof params.qrToken === "string" ? params.qrToken.trim() : "";
+	const validPathToken =
+		tokenFromPath && isValidPublicImplantPassportToken(tokenFromPath)
+			? tokenFromPath
+			: null;
+	const validDirectToken =
+		trimmedToken && isValidPublicImplantPassportToken(trimmedToken)
+			? trimmedToken
+			: null;
+	const resolvedPublicToken = validPathToken ?? validDirectToken;
+	if (resolvedPublicToken) {
+		const publicUrl = buildPublicImplantPassportUrl(resolvedPublicToken, clientOrigin);
+		if (publicUrl) {
+			return {
+				url: publicUrl,
+				isPublicPassport: true,
+				publicToken: resolvedPublicToken,
+			};
+		}
+	}
+	const safePassportId = sanitizePassportDisplayId(params.passportId);
+	if (safePassportId) {
+		return {
+			url: buildWarrantyPortalUrl(safePassportId, clientOrigin),
+			isPublicPassport: false,
+			publicToken: null,
+		};
+	}
+	return {
+		url: "",
+		isPublicPassport: false,
+		publicToken: null,
+	};
+}
+
 export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	data,
+	qrToken,
+	qrPublicPath,
 	className = "",
 	clinicTimeZone,
 	onCopySummary,
@@ -222,17 +281,23 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 		});
 	};
 
-	const qrVerificationUrl = useMemo(() => {
+	const qrVerification = useMemo(() => {
 		const rawOrigin = typeof window !== "undefined" ? window.location?.origin : "";
-		const clientOrigin = rawOrigin && rawOrigin !== "null" ? rawOrigin : "";
-		return buildWarrantyPortalUrl(safePassportId || "PASSPORT", clientOrigin);
-	}, [safePassportId]);
+		return resolveImplantPassportVerificationTarget({
+			qrToken,
+			qrPublicPath,
+			passportId: safePassportId,
+			origin: rawOrigin,
+		});
+	}, [qrToken, qrPublicPath, safePassportId]);
+	const qrVerificationUrl = qrVerification.url;
 
 	const handleShareWhatsApp = () => {
 		const toothLine = hasValidTooth ? ` (Зуб #${data.toothFdi})` : "";
 		const dimsLine = hasDimensions ? ` Ø${data.diameterMm}×${data.lengthMm} мм` : "";
+		const verifyLine = qrVerificationUrl ? `\nВерификация: ${qrVerificationUrl}` : "";
 		const text = encodeURIComponent(
-			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName || "—"}\n${hasBrand ? `Имплантат: ${data.brand}${dimsLine}\n` : ""}Торк: ${torqueText}\nВерификация: ${qrVerificationUrl}`,
+			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName || "—"}\n${hasBrand ? `Имплантат: ${data.brand}${dimsLine}\n` : ""}Торк: ${torqueText}${verifyLine}`,
 		);
 		window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
 		showToast(hasValidTooth ? `Паспорт #${data.toothFdi} открыт в WhatsApp` : "Паспорт открыт в WhatsApp", "success");
@@ -244,8 +309,10 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 		const text = encodeURIComponent(
 			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName || "—"}${hasBrand ? `\nИмплантат: ${data.brand}${dimsLine}` : ""}`,
 		);
-		const url = encodeURIComponent(qrVerificationUrl);
-		window.open(`https://t.me/share/url?url=${url}&text=${text}`, "_blank", "noopener,noreferrer");
+		const shareUrl = qrVerificationUrl
+			? `https://t.me/share/url?url=${encodeURIComponent(qrVerificationUrl)}&text=${text}`
+			: `https://t.me/share/url?text=${text}`;
+		window.open(shareUrl, "_blank", "noopener,noreferrer");
 		showToast(hasValidTooth ? `Паспорт #${data.toothFdi} открыт в Telegram` : "Паспорт открыт в Telegram", "success");
 	};
 
@@ -314,7 +381,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						<div class="dente-print-meta-label">/ ${DentePrintEngine.formatBlank(data.patientName)} /</div>
 					</div>
 				</div>
-				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(safePassportId || "появится после сохранения")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3–4 месяца")}</div><div>${sanitizeSignatureSvg(qrSvg)}</div></footer>` : ""}
+				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(safePassportId || "Цифровой паспорт")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3–4 месяца")}</div><div>${sanitizeSignatureSvg(qrSvg)}</div></footer>` : ""}
 			`;
 
 			DentePrintEngine.printDocument(
@@ -332,11 +399,14 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	};
 
 	const qrSvg = useMemo(() => {
+		if (!qrVerificationUrl) return "";
 		try {
 			return generateQrCodeSvg(qrVerificationUrl, {
 				size: 38,
 				margin: 1,
-				title: `QR-код паспорта ${safePassportId}`,
+				title: safePassportId
+					? `QR-код паспорта ${safePassportId}`
+					: "QR-код паспорта имплантата",
 			});
 		} catch (err) {
 			clientLogger.warn("[ImplantPassportCard] Failed to generate QR SVG", err);
@@ -675,20 +745,30 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					<div><span>Подпись хирурга-имплантолога</span></div>
 					<div><span>Подпись пациента</span><span className="font-bold text-[var(--ink)] ml-2">М.П.</span></div>
 				</div>
-				<div className="flex items-center gap-2 p-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] max-w-full min-w-0 shrink-0" title="QR-код верификации" data-testid="passport-qr-verification">
-					{qrSvg ? (
-						<div
-							className="shrink-0 w-[38px] h-[38px] flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-							dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
-						/>
-					) : (
-						<QrCode size={26} className="text-[var(--primary-text)] shrink-0" />
-					)}
-					<div className="text-[10px] leading-tight font-mono min-w-0">
-						<span className="font-bold text-[var(--ink)] block font-sans">QR проверен</span>
-						<span className="text-[var(--muted)] block break-all font-sans">{safePassportId || "После сохранения"}</span>
+				{qrVerificationUrl ? (
+					<div className="flex items-center gap-2 p-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] max-w-full min-w-0 shrink-0" title="QR-код верификации" data-testid="passport-qr-verification">
+						{qrSvg ? (
+							<div
+								className="shrink-0 w-[38px] h-[38px] flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+								dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
+							/>
+						) : (
+							<QrCode size={26} className="text-[var(--primary-text)] shrink-0" />
+						)}
+						<div className="text-[10px] leading-tight font-mono min-w-0">
+							<span className="font-bold text-[var(--ink)] block font-sans">QR проверен</span>
+							<a
+								href={qrVerificationUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="text-[var(--primary-text)] block break-all font-sans hover:underline"
+								data-testid="passport-qr-link"
+							>
+								{safePassportId || (qrVerification.isPublicPassport ? "Цифровой паспорт" : "")}
+							</a>
+						</div>
 					</div>
-				</div>
+				) : null}
 			</div>
 
 			{data.isWarehouseOverdraft && (

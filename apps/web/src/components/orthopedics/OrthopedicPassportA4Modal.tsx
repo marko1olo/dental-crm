@@ -9,6 +9,7 @@ import {
 	type OrthopedicPassportData,
 	type OrthopedicPassportA4ModalProps,
 	type ProstheticWarrantyPassport,
+	type ProstheticWarrantyPassportWithNullableProtocol,
 } from "./passport/orthopedicPassportTypes.js";
 import { OrthopedicPassportHeader } from "./passport/OrthopedicPassportHeader.js";
 import { OrthopedicPassportSpecsTable } from "./passport/OrthopedicPassportSpecsTable.js";
@@ -16,7 +17,12 @@ import { OrthopedicPassportCareNotice } from "./passport/OrthopedicPassportCareN
 import { OrthopedicPassportSignatures } from "./passport/OrthopedicPassportSignatures.js";
 import { OrthopedicPassportMobileBar } from "./passport/OrthopedicPassportMobileBar.js";
 
-export type { OrthopedicPassportData, OrthopedicPassportA4ModalProps, ProstheticWarrantyPassport };
+export type {
+	OrthopedicPassportData,
+	OrthopedicPassportA4ModalProps,
+	ProstheticWarrantyPassport,
+	ProstheticWarrantyPassportWithNullableProtocol,
+};
 
 const DEFAULT_CARE_NOTES = [
 	"Проведение обязательной профессиональной гигиены и осмотра врачом не реже 1 раза в 6 месяцев.",

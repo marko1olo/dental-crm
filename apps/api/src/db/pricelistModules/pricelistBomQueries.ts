@@ -27,6 +27,8 @@ export interface ServiceBomItemPayload {
 	readonly isMdlpRequired?: boolean | undefined;
 	readonly notes?: string | null | undefined;
 	readonly costRub?: number | undefined;
+	readonly costKopecks?: string | undefined;
+	readonly isSafeExactRub?: boolean | undefined;
 }
 
 export interface ServiceBomDetails {
@@ -37,6 +39,8 @@ export interface ServiceBomDetails {
 	readonly description?: string | null | undefined;
 	readonly items: ServiceBomItemPayload[];
 	readonly totalMaterialsCostRub: number;
+	readonly totalMaterialsCostKopecks: string;
+	readonly isSafeExactRub: boolean;
 }
 
 export interface UpsertServiceBomInput {
@@ -50,6 +54,41 @@ export interface UpsertServiceBomInput {
 		isMdlpRequired?: boolean | undefined;
 		notes?: string | null | undefined;
 	}>;
+}
+
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
+function isSafeExactKopecks(kopecks: bigint): boolean {
+	return kopecks >= MIN_SAFE_KOPECKS_BIGINT && kopecks <= MAX_SAFE_KOPECKS_BIGINT;
+}
+
+function buildBomLineCostFields(lineCostKopecks: bigint): {
+	readonly costRub: number;
+	readonly costKopecks: string;
+	readonly isSafeExactRub: boolean;
+} {
+	return {
+		costRub: kopecksToRubles(lineCostKopecks),
+		costKopecks: lineCostKopecks.toString(),
+		isSafeExactRub: isSafeExactKopecks(lineCostKopecks),
+	};
+}
+
+function buildBomTotalCostFields(
+	totalCostKopecks: bigint,
+	items: readonly ServiceBomItemPayload[],
+): {
+	readonly totalMaterialsCostRub: number;
+	readonly totalMaterialsCostKopecks: string;
+	readonly isSafeExactRub: boolean;
+} {
+	const allItemsExact = items.every((item) => item.isSafeExactRub !== false);
+	return {
+		totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
+		totalMaterialsCostKopecks: totalCostKopecks.toString(),
+		isSafeExactRub: isSafeExactKopecks(totalCostKopecks) && allItemsExact,
+	};
 }
 
 function parseStrictPositiveQuantity(value: unknown, field: string): number {
@@ -185,7 +224,7 @@ export async function getServiceBomFromDb(
 					unit: ci.unit,
 					isMdlpRequired: ci.isMdlpRequired,
 					notes: ci.notes,
-					costRub: kopecksToRubles(lineCostKopecks),
+					...buildBomLineCostFields(lineCostKopecks),
 				};
 			});
 
@@ -196,7 +235,7 @@ export async function getServiceBomFromDb(
 				status: techCard.status,
 				description: techCard.description,
 				items,
-				totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
+				...buildBomTotalCostFields(totalCostKopecks, items),
 			};
 		}
 
@@ -258,7 +297,7 @@ export async function getServiceBomFromDb(
 				quantity: qty,
 				unit: r.unit || "шт",
 				isMdlpRequired: Boolean(r.isMdlpRequired),
-				costRub: kopecksToRubles(lineCostKopecks),
+				...buildBomLineCostFields(lineCostKopecks),
 			};
 		});
 
@@ -271,7 +310,7 @@ export async function getServiceBomFromDb(
 					? "Автоматическая спецификация по правилам списания"
 					: null,
 			items,
-			totalMaterialsCostRub: kopecksToRubles(rulesTotalCostKopecks),
+			...buildBomTotalCostFields(rulesTotalCostKopecks, items),
 		};
 	};
 	return externalTx ? await runQuery(externalTx) : await withTenantReadCtx(organizationId, runQuery);
@@ -416,7 +455,7 @@ export async function upsertServiceBomInDb(
 				unit,
 				isMdlpRequired,
 				notes,
-				costRub: kopecksToRubles(lineCostKopecks),
+				...buildBomLineCostFields(lineCostKopecks),
 			});
 		}
 
@@ -439,7 +478,7 @@ export async function upsertServiceBomInDb(
 			status: techCard.status,
 			description: techCard.description,
 			items: insertedItems,
-			totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
+			...buildBomTotalCostFields(totalCostKopecks, insertedItems),
 		};
 	};
 	return externalTx ? await runUpsert(externalTx) : await withTenantWriteCtx(organizationId, runUpsert);

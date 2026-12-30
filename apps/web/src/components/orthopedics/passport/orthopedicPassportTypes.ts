@@ -2,6 +2,13 @@ import { resolveClinicDisplayName, type ProstheticWarrantyPassport } from "@dent
 
 export type { ProstheticWarrantyPassport };
 
+export type ProstheticWarrantyPassportWithNullableProtocol = Omit<
+	ProstheticWarrantyPassport,
+	"cementationProtocol"
+> & {
+	readonly cementationProtocol: string | null;
+};
+
 export interface OrthopedicPassportData {
 	readonly orderId?: string | undefined;
 	readonly orderNumber?: string | undefined;
@@ -30,17 +37,17 @@ export interface OrthopedicPassportData {
 	readonly standardsCompliance?: string | undefined;
 	readonly careNotes?: readonly string[] | undefined;
 	readonly integritySha256?: string | undefined;
-	readonly canonicalPassport?: ProstheticWarrantyPassport | undefined;
+	readonly canonicalPassport?: ProstheticWarrantyPassportWithNullableProtocol | undefined;
 }
 
 function isCanonicalWarrantyPassport(
-	input: OrthopedicPassportData | ProstheticWarrantyPassport,
-): input is ProstheticWarrantyPassport {
+	input: OrthopedicPassportData | ProstheticWarrantyPassportWithNullableProtocol,
+): input is ProstheticWarrantyPassportWithNullableProtocol {
 	return "patientFullName" in input && "doctorFullName" in input;
 }
 
 export function normalizeToOrthopedicPassportData(
-	input: OrthopedicPassportData | ProstheticWarrantyPassport,
+	input: OrthopedicPassportData | ProstheticWarrantyPassportWithNullableProtocol,
 ): OrthopedicPassportData {
 	if (isCanonicalWarrantyPassport(input)) {
 		const p = input;
@@ -57,7 +64,7 @@ export function normalizeToOrthopedicPassportData(
 			material: p.frameworkMaterial,
 			colorVita: p.shade,
 			stumpShade: p.shadeStump ?? undefined,
-			fixationTypeLabel: p.cementationProtocol,
+			fixationTypeLabel: p.cementationProtocol ?? undefined,
 			warrantyMonths: p.warrantyYears * 12,
 			warrantyLabelRu: `${p.warrantyYears} ${p.warrantyYears === 1 ? "год" : p.warrantyYears < 5 ? "года" : "лет"}`,
 			batchLotNumber: p.batchCode ?? undefined,
@@ -73,6 +80,6 @@ export function normalizeToOrthopedicPassportData(
 export interface OrthopedicPassportA4ModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
-	readonly passport: OrthopedicPassportData | ProstheticWarrantyPassport;
+	readonly passport: OrthopedicPassportData | ProstheticWarrantyPassportWithNullableProtocol;
 	readonly embedded?: boolean | undefined;
 }

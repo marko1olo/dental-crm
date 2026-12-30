@@ -14,7 +14,10 @@ import { DentalLabStudioPrintTab } from "./printBlankModules/DentalLabStudioPrin
 import { DentalLabCreateOrderSection } from "./DentalLabCreateOrderSection";
 import { DentalLabReadyInClinicModal } from "./DentalLabReadyInClinicModal";
 import { IntraoralScan3DViewerModal } from "../radiology/IntraoralScan3DViewerModal";
-import { OrthopedicPassportA4Modal } from "../orthopedics/OrthopedicPassportA4Modal";
+import {
+	OrthopedicPassportA4Modal,
+	type ProstheticWarrantyPassportWithNullableProtocol,
+} from "../orthopedics/OrthopedicPassportA4Modal";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import type { DentalLabOrderData } from "./labMath";
 import {
@@ -63,6 +66,41 @@ export function buildFallbackLabPassportCodes(
 	return {
 		orderNumber: orderSuffix ? `ЗТЛ-${orderSuffix}` : "Б/Н",
 		batchCode: batchSuffix ? `LOT-${year}-${batchSuffix}` : `LOT-${year}-Б/Н`,
+	};
+}
+
+export function buildFallbackDentalLabPassport(params: {
+	readonly orderId: string | null | undefined;
+	readonly orderNumber?: string | number | null | undefined;
+	readonly fixationDateKey: string;
+	readonly patientFullName: string;
+	readonly doctorFullName: string;
+	readonly clinicName: string;
+	readonly technicianLabName: string | null;
+	readonly toothFdi: string;
+	readonly materialTitle: string | null | undefined;
+	readonly shade: string;
+}): ProstheticWarrantyPassportWithNullableProtocol {
+	const fallbackCodes = buildFallbackLabPassportCodes(params.orderId, params.fixationDateKey);
+	const resolvedMaterialTitle = params.materialTitle?.trim() || "Материал не выбран";
+	return {
+		orderNumber: String(params.orderNumber || fallbackCodes.orderNumber),
+		batchCode: fallbackCodes.batchCode,
+		patientFullName: params.patientFullName,
+		clinicName: params.clinicName,
+		doctorFullName: params.doctorFullName,
+		technicianLabName: params.technicianLabName,
+		toothFdi: params.toothFdi,
+		restorationType: resolvedMaterialTitle,
+		frameworkMaterial: resolvedMaterialTitle,
+		shade: params.shade,
+		shadeStump: null,
+		cementationProtocol: null,
+		warrantyYears: 2,
+		fixationDate: params.fixationDateKey,
+		expirationDate: shiftCalendarDay(params.fixationDateKey, 730),
+		gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",
+		sanpinDisinfectionMark: "СанПиН 3.3686-21: Оттиски, прикусные блоки и конструкции дезинфицированы",
 	};
 }
 
@@ -118,22 +156,31 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 	}
 	if (state.isPassportModalOpen && state.targetOrder) {
 		const fixationDateKey = todayDateKeyInTimeZone(state.clinicTimezone);
-		const fallbackCodes = buildFallbackLabPassportCodes(state.targetOrder.id, fixationDateKey);
 		return (
 			<OrthopedicPassportA4Modal
 				isOpen={true}
 				onClose={() => { state.setIsPassportModalOpen(false); state.setLivePassport(null); }}
-				passport={state.livePassport || {
-					orderNumber: String(state.targetOrder.orderNumber || fallbackCodes.orderNumber),
-					batchCode: fallbackCodes.batchCode,
-					patientFullName: state.currentPatientName, clinicName: resolveClinicDisplayName("", { isDemo: isDemoShowcaseMode(), demoFallback: "Стоматологическая клиника (демо)", fallback: "Наименование клиники не указано" }), doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab.trim() || null,
-					toothFdi: Array.isArray(state.selectedTeeth) && state.selectedTeeth.length > 0 ? state.selectedTeeth.join(", ") : (currentToothNumber ? String(currentToothNumber) : "—"),
-					restorationType: state.selectedMaterial?.titleRu || "Материал не выбран", frameworkMaterial: state.selectedMaterial?.titleRu || "Материал не выбран", shade: state.selectedShade, shadeStump: null,
-					cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)", warrantyYears: 2,
-					fixationDate: fixationDateKey, expirationDate: shiftCalendarDay(fixationDateKey, 730),
-					gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",
-					sanpinDisinfectionMark: "СанПиН 3.3686-21: Оттиски, прикусные блоки и конструкции дезинфицированы",
-				}}
+				passport={state.livePassport || buildFallbackDentalLabPassport({
+					orderId: state.targetOrder.id,
+					orderNumber: state.targetOrder.orderNumber,
+					fixationDateKey,
+					patientFullName: state.currentPatientName,
+					clinicName: resolveClinicDisplayName("", {
+						isDemo: isDemoShowcaseMode(),
+						demoFallback: "Стоматологическая клиника (демо)",
+						fallback: "Наименование клиники не указано",
+					}),
+					doctorFullName: state.effectiveDoctorName,
+					technicianLabName: state.selectedLab.trim() || null,
+					toothFdi:
+						Array.isArray(state.selectedTeeth) && state.selectedTeeth.length > 0
+							? state.selectedTeeth.join(", ")
+							: currentToothNumber
+								? String(currentToothNumber)
+								: "—",
+					materialTitle: state.selectedMaterial?.titleRu,
+					shade: state.selectedShade,
+				})}
 			/>
 		);
 	}
