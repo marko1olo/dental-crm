@@ -45,13 +45,13 @@ export function MobileCategoryChips({
 			case "contract":
 				return <FileText size={14} className="shrink-0 text-blue-500" aria-hidden="true" />;
 			case "shield":
-				return <ShieldCheck size={14} className="shrink-0 text-[var(--primary)]" aria-hidden="true" />;
+				return <ShieldCheck size={14} className="shrink-0 text-[var(--primary-text)]" aria-hidden="true" />;
 			case "act":
-				return <FileCheck size={14} className="shrink-0 text-emerald-500" aria-hidden="true" />;
+				return <FileCheck size={14} className="shrink-0 text-[var(--ok-fg)]" aria-hidden="true" />;
 			case "fns":
 				return <Receipt size={14} className="shrink-0 text-amber-500" aria-hidden="true" />;
 			case "clinical":
-				return <DentalForm043 size={14} className="shrink-0 text-[var(--primary)]" aria-hidden="true" />;
+				return <DentalForm043 size={14} className="shrink-0 text-[var(--primary-text)]" aria-hidden="true" />;
 			default:
 				return <FileText size={14} className="shrink-0" aria-hidden="true" />;
 		}
@@ -103,7 +103,7 @@ export function MobileCategoryChips({
 									<span
 										className={`text-xs px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
 											isActive
-												? "bg-[var(--primary)]/15 text-[var(--primary-text)]"
+												? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
 												: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 										}`}
 									>

@@ -7,7 +7,7 @@
 		flex-shrink: 0;
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-bottom-bar {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-bottom-bar {
 		background: var(--paper-soft);
 		border-top-color: var(--line);
 	}

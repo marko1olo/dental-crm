@@ -19,7 +19,7 @@ export const MinorConsentActionsBar: React.FC<MinorConsentActionsBarProps> = ({
 			variant="secondary"
 			size="md"
 			onClick={onApplyPreset}
-			leftIcon={<Baby className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+			leftIcon={<Baby className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />}
 		>
 			Заполнить стандартный протокол детского приёма
 		</DenteButton>
@@ -31,7 +31,7 @@ export const MinorConsentActionsBar: React.FC<MinorConsentActionsBarProps> = ({
 			data-testid="btn-print-minor-consent"
 			onClick={onPrintConsent}
 			title="Печать текущего заполненного согласия законного представителя на принтер (А4)"
-			leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+			leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />}
 		>
 			Печать согласия представителя
 		</DenteButton>
@@ -43,7 +43,7 @@ export const MinorConsentActionsBar: React.FC<MinorConsentActionsBarProps> = ({
 			data-testid="btn-print-blank-minor-consent"
 			onClick={onPrintBlank}
 			title="Печать пустого бланка согласия представителя для ручного заполнения"
-			leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+			leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />}
 		>
 			Печать пустого бланка
 		</DenteButton>

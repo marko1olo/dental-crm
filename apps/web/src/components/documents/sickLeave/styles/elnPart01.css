@@ -72,7 +72,7 @@
 	min-height: 44px;
 	border-radius: 12px;
 	background: var(--teal-soft);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-soft);
 	display: flex;
 	align-items: center;

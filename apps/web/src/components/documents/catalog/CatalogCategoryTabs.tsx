@@ -128,7 +128,7 @@ export function CatalogCategoryTabs({
 									<span
 										className={`text-xs px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
 											isActive
-												? "bg-[var(--primary)]/15 text-[var(--primary-text)]"
+												? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
 												: "bg-[var(--line)] text-[var(--ink-muted)]"
 										}`}
 									>

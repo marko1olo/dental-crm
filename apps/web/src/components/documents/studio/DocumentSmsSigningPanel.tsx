@@ -134,7 +134,7 @@ export const DocumentSmsSigningPanel: React.FC<DocumentSmsSigningPanelProps> = (
 		>
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<MessageSquare size={14} className="text-[var(--primary)] shrink-0" />
+					<MessageSquare size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span>Подписание по SMS-коду</span>
 				</span>
 				<DenteButton
@@ -143,7 +143,7 @@ export const DocumentSmsSigningPanel: React.FC<DocumentSmsSigningPanelProps> = (
 					size="sm"
 					onClick={() => setIsOpen((prev) => !prev)}
 					data-testid="btn-toggle-sms-signing"
-					className="text-xs text-[var(--primary)] hover:underline"
+					className="text-xs text-[var(--primary-text)] hover:underline"
 				>
 					{isOpen ? "Скрыть" : verifiedAt ? "Подтверждено" : "Отправить код"}
 				</DenteButton>

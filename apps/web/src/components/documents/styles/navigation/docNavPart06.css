@@ -51,10 +51,11 @@
 
 [data-theme="dark"] .document-scenarios-summary-badge,
 [data-theme="night"] .document-scenarios-summary-badge,
+[data-theme="oled"] .document-scenarios-summary-badge,
 [data-theme="cyber_xray"] .document-scenarios-summary-badge,
 [data-theme="ocean"] .document-scenarios-summary-badge,
 [data-theme="emerald"] .document-scenarios-summary-badge {
-	color: var(--teal);
+	color: var(--primary-text);
 }
 
 .document-scenarios-accordion-content {

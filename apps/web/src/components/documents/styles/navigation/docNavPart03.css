@@ -27,6 +27,7 @@
 
 [data-theme="dark"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="night"] .doc-nav-action-btn:hover:not(:disabled),
+[data-theme="oled"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="cyber_xray"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="ocean"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="emerald"] .doc-nav-action-btn:hover:not(:disabled) {
@@ -46,6 +47,7 @@
 
 [data-theme="dark"] .doc-nav-action-btn--fns,
 [data-theme="night"] .doc-nav-action-btn--fns,
+[data-theme="oled"] .doc-nav-action-btn--fns,
 [data-theme="cyber_xray"] .doc-nav-action-btn--fns,
 [data-theme="ocean"] .doc-nav-action-btn--fns,
 [data-theme="emerald"] .doc-nav-action-btn--fns {
@@ -71,6 +73,7 @@
 
 [data-theme="dark"] .doc-nav-chips-heading,
 [data-theme="night"] .doc-nav-chips-heading,
+[data-theme="oled"] .doc-nav-chips-heading,
 [data-theme="cyber_xray"] .doc-nav-chips-heading,
 [data-theme="contrast"] .doc-nav-chips-heading {
 	color: var(--ink-2, #94a3b8);

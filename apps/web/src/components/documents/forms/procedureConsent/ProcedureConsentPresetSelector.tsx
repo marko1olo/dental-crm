@@ -36,7 +36,7 @@ export const ProcedureConsentPresetSelector: React.FC<ProcedureConsentPresetSele
 										size="md"
 										className={
 											isActive
-												? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold"
+												? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 												: ""
 										}
 										onClick={() => onSelectPreset(btn.type)}

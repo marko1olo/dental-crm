@@ -10,7 +10,7 @@ export function MobileDocumentItemStatus({ doc }: { doc: GeneratedDocument }) {
 	if (isEds) {
 		return (
 			<span
-				className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20"
+				className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"
 				title="Подписан простой электронной подписью"
 			>
 				<CheckCircle2 size={12} aria-hidden="true" />
@@ -38,7 +38,7 @@ export function MobileDocumentItemStatus({ doc }: { doc: GeneratedDocument }) {
 		);
 	}
 	return (
-		<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+		<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20">
 			<CheckCircle2 size={12} aria-hidden="true" />
 			<span>Подписан</span>
 		</span>

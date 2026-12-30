@@ -2,7 +2,7 @@
  * apps/web/src/components/documents/studio/DocumentsStudioFooter.tsx
  *
  * Канонический подвал Студии документов DENTE CRM (Мандаты 8am, 8e & Apple HIG).
- * Содержит РОВНО ОДНУ Primary CTA кнопку #0d9488 (var(--teal), Мандат 8am).
+ * Содержит РОВНО ОДНУ Primary CTA кнопку var(--primary) (Мандат 8am).
  * В кнопках ZERO disabled атрибутов (Мандат 8e, Автономия врача).
  * На смартфонах закреплен в нижней трети экрана (Apple HIG Natural Thumb Zone).
  */

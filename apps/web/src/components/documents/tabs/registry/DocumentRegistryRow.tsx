@@ -50,7 +50,7 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 						{document.taxYear ? ` · ${document.taxYear}` : ""}
 						{(document.doctorSignedAt || document.cryptoSignaturePkcs7) && (
 							<span
-								className="document-source-badge official-form border border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10 font-semibold rounded px-1.5 py-0.5 text-[11px]"
+								className="document-source-badge official-form border border-[var(--primary)] text-[var(--primary-text)] bg-[var(--teal-surface)] font-semibold rounded px-1.5 py-0.5 text-[11px]"
 								title={`Подписано электронной подписью: ${document.doctorCertSubject || ""}${document.doctorCertSerial ? ` (${document.doctorCertSerial})` : ""}`}
 							>
 								Подписан ЭЦП
@@ -82,7 +82,7 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 								isSaving ? (
 									<Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
 								) : (
-									<FileSignature className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<FileSignature className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />
 								)
 							}
 						>
@@ -98,7 +98,7 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 							aria-describedby={guidanceId}
 							aria-label={`Печать или скачать PDF: ${actionContext}`}
 							data-testid={`btn-pdf-doc-${document.id}`}
-							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 						>
 							Печать и PDF
 						</DenteButton>

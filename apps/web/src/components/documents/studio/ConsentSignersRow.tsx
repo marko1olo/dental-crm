@@ -65,7 +65,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			<div ref={padBoxRef} className="dente-signature-pad-box" data-testid="consent-signature-pad">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-						<PenTool size={14} className="text-[var(--primary)]" />
+						<PenTool size={14} className="text-[var(--primary-text)]" />
 						Подпись на экране
 					</span>
 					<DenteButton
@@ -73,7 +73,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onToggleSignPad}
-						className="text-xs text-[var(--primary)] hover:underline max-md:min-h-[44px]"
+						className="text-xs text-[var(--primary-text)] hover:underline max-md:min-h-[44px]"
 					>
 						{isSignPadOpen ? "Скрыть" : "Открыть холст"}
 					</DenteButton>
@@ -122,8 +122,8 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 
 			{/* Реквизиты и статус врача */}
 			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1 pt-1.5 border-t border-[var(--line,#e2e8f0)]">
-				<div className="font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-					<Building2 size={13} className="text-[var(--primary)] shrink-0" />
+				<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+					<Building2 size={13} className="text-[var(--primary-text)] shrink-0" />
 					<span className="truncate">{clinicName.trim() || "Реквизиты клиники не заполнены"}</span>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -136,7 +136,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							size="sm"
 							multiline
 							onClick={onOpenClinicSettings}
-							className="h-auto p-0 text-xs text-[var(--primary)] hover:underline"
+							className="h-auto p-0 text-xs text-[var(--primary-text)] hover:underline"
 						>
 							Указать лицензию в настройках
 						</DenteButton>
@@ -161,7 +161,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 								size="sm"
 								onClick={onOpenClinicSettings}
 								data-testid="btn-open-clinic-settings-from-docs"
-								className="h-auto px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary)] hover:underline"
+								className="h-auto px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary-text)] hover:underline"
 							>
 								Заполнить реквизиты клиники
 							</DenteButton>
@@ -172,10 +172,10 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 					<div
 						className={`text-xs p-2 rounded-lg font-medium border ${
 							toastType === "error"
-								? "text-rose-700 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900"
+								? "text-[var(--bad-fg)] bg-[var(--bad-bg)] border-[var(--bad-fg)]/25"
 								: toastType === "success"
-									? "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900"
-									: "text-teal-700 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900"
+									? "text-[var(--ok-fg)] bg-[var(--ok-bg)] border-[var(--ok-fg)]/25"
+									: "text-[var(--primary-text)] bg-[var(--teal-soft)] border-[var(--teal-border)]"
 						}`}
 					>
 						{toastNotice}

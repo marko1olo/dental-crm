@@ -63,9 +63,9 @@ export const DocumentRowActionMenu: React.FC<DocumentRowProps & { actionContext:
 							data-testid={`btn-audit-doc-${document.id}`}
 							leftIcon={
 								isAuditLoading ? (
-									<Loader2 className="w-3.5 h-3.5 text-[var(--primary)] animate-spin" aria-hidden="true" />
+									<Loader2 className="w-3.5 h-3.5 text-[var(--primary-text)] animate-spin" aria-hidden="true" />
 								) : (
-									<Shield className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<Shield className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />
 								)
 							}
 						>
@@ -77,7 +77,7 @@ export const DocumentRowActionMenu: React.FC<DocumentRowProps & { actionContext:
 								variant="ghost"
 								size="sm"
 								fullWidth
-								className="doc-dropdown-item justify-start px-2.5 text-xs text-[var(--primary)] font-semibold min-h-[44px] sm:min-h-[36px]"
+								className="doc-dropdown-item justify-start px-2.5 text-xs text-[var(--primary-text)] font-semibold min-h-[44px] sm:min-h-[36px]"
 								type="button"
 								onClick={() => {
 									close();
@@ -85,7 +85,7 @@ export const DocumentRowActionMenu: React.FC<DocumentRowProps & { actionContext:
 									void loadDocumentAuditFacts(document.id);
 								}}
 								aria-label={`Подписать ЭЦП: ${actionContext}`}
-								leftIcon={<FileSignature className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+								leftIcon={<FileSignature className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 							>
 								Подписать ЭЦП
 							</DenteButton>

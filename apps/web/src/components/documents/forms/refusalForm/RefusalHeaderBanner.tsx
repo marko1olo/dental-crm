@@ -60,7 +60,7 @@ export const RefusalHeaderBanner: React.FC<RefusalHeaderBannerProps> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
-					leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					onClick={onOpenTablet}
 					title="Открыть в планшете для подписания стилусом или пальцем"
 				>

@@ -38,13 +38,13 @@ export function MobileDocumentPreviewMatrix({
 			<div className="flex items-center justify-between p-3 rounded-[14px] bg-[var(--paper-soft)] border border-[var(--line)]">
 				<div className="flex items-center gap-2.5">
 					{isEds ? (
-						<CheckCircle2 size={18} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<CheckCircle2 size={18} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					) : isDraft ? (
 						<Clock size={18} className="text-amber-500 shrink-0" aria-hidden="true" />
 					) : isVoided ? (
 						<AlertCircle size={18} className="text-[var(--danger)] shrink-0" aria-hidden="true" />
 					) : (
-						<CheckCircle2 size={18} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<CheckCircle2 size={18} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					)}
 					<div className="text-[13px] font-semibold text-[var(--ink)]">
 						{isEds

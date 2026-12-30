@@ -3,7 +3,7 @@
  *
  * Единая каноническая студия документов, согласий (ИДС) и справок DENTE CRM (SSOT).
  * Объединяет клинические документы и согласия в неразрывный рабочий контур (Мандаты 8e, 8n, 8am).
- * Ровно 1 Primary CTA кнопка #0d9488 (Мандат 8am), ZERO disabled кнопок (Мандат 8e, Автономия врача).
+ * Ровно 1 Primary CTA кнопка var(--primary) (Мандат 8am), ZERO disabled кнопок (Мандат 8e, Автономия врача).
  * Apple HIG: Bottom Sheet на тач-экранах, тактильный хэндл 36x5px, тач-таргеты >= 44x44px.
  * Мандат 8wy: Полная изоляция боевого режима от демо-мокапов. В проде без пациента — чистый стейт.
  * Декомпозированный фасад: ~350 строк (Sweet Spot Mandate 8b, строго <= 420 строк).
@@ -437,7 +437,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const stampBadgeElement = (
 		<div
 			data-testid="tax-certificate-stamp-badge"
-			className="dente-tax-stamp-badge hidden sm:inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+			className="dente-tax-stamp-badge hidden sm:inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded text-xs font-semibold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"
 		>
 			{effectiveHasSigned || (!hasNoConfirmedPayments && totalAmountKopecks > 0) ? "Подписано врачом" : "Черновик"}
 		</div>
@@ -582,7 +582,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 					/>
 				</div>
 
-				{/* Канонический подвал: Ровно 1 Primary CTA #0d9488 — Мандаты 8am, 8e & Apple HIG */}
+				{/* Канонический подвал: Ровно 1 Primary CTA var(--primary) — Мандаты 8am, 8e & Apple HIG */}
 				<DocumentsStudioFooter
 					onPrimarySignAndPrint={handlePrimarySignAndPrint}
 					onDownloadTxt={handleDownloadTxt}

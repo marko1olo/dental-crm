@@ -6,21 +6,21 @@ import { DentalForm043 } from "../../icons/DentalIcons";
 export function MobileDocumentItemIcon({ kind }: { kind: DocumentKind }) {
 	if (kind === "paid_medical_services_contract") {
 		return (
-			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--primary)]/10 text-[var(--primary)]">
+			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--teal-soft)] text-[var(--primary-text)]">
 				<FileText size={18} aria-hidden="true" />
 			</div>
 		);
 	}
 	if (kind === "informed_consent" || kind === "procedure_specific_consent_packet" || kind === "personal_data_processing_consent") {
 		return (
-			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-teal-500/10 text-teal-600 dark:text-teal-400">
+			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--teal-soft)] text-[var(--primary-text)]">
 				<ShieldCheck size={18} aria-hidden="true" />
 			</div>
 		);
 	}
 	if (kind === "completed_works_act") {
 		return (
-			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--ok-bg)] text-[var(--ok-fg)]">
 				<FileCheck size={18} aria-hidden="true" />
 			</div>
 		);

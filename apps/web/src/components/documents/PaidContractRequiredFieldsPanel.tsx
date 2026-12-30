@@ -25,7 +25,7 @@ export function PaidContractRequiredFieldsPanel({
 
 	if (missing.length === 0) {
 		return (
-			<p className="document-required-fields-ready p-3 my-3 text-xs rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/20">
+			<p className="document-required-fields-ready p-3 my-3 text-xs rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 				Обязательные поля договора заполнены, все {requiredCount}. Дата и время проставятся автоматически.
 			</p>
 		);
@@ -34,12 +34,12 @@ export function PaidContractRequiredFieldsPanel({
 	return (
 		<div className="document-required-fields-missing my-2.5 p-2.5 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-xs" role="status">
 			<div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-				<strong className="text-[var(--ink,#0f172a)] font-semibold">
+				<strong className="text-[var(--ink)] font-semibold">
 					Подсказка для стойки регистрации: не заполнено {missing.length} из {requiredCount} реквизитов
 				</strong>
 				<span className="text-[11px] text-[var(--muted,#64748b)]">Печать не блокируется (пустые поля заполняются вручную)</span>
 			</div>
-			<ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-secondary,#334155)] text-[11px]">
+			<ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-secondary)] text-[11px]">
 				{missing.slice(0, 5).map((entry) => (
 					<li key={entry.field}>
 						<span className="font-medium">{entry.label}</span> — {entry.hint}

@@ -6,7 +6,7 @@
 	border-radius: 10px;
 	border: 1px dashed var(--teal);
 	background: var(--teal-soft);
-	color: var(--teal);
+	color: var(--teal-text);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;

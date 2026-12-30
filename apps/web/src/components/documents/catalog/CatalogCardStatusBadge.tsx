@@ -15,7 +15,7 @@ export function CatalogCardStatusBadge({
 }): React.JSX.Element {
 	if (isSigned) {
 		return (
-			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ok-fg)] bg-[var(--ok-bg)] px-2 py-0.5 rounded-md border border-[var(--ok-fg)]/20">
 				<CheckCircle2 size={12} aria-hidden="true" />
 				<span>Подписан {docDateStr ? formatShortDate(docDateStr) : ""}</span>
 			</span>
@@ -23,7 +23,7 @@ export function CatalogCardStatusBadge({
 	}
 	if (isDraft) {
 		return (
-			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warn-fg)] bg-[var(--warn-bg)] px-2 py-0.5 rounded-md border border-[var(--warn-fg)]/20">
 				<Clock size={12} aria-hidden="true" />
 				<span>Черновик {docDateStr ? formatShortDate(docDateStr) : ""}</span>
 			</span>
@@ -31,7 +31,7 @@ export function CatalogCardStatusBadge({
 	}
 	if (isIssued) {
 		return (
-			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded-md border border-teal-500/20">
+			<span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--primary-text)] bg-[var(--teal-soft)] px-2 py-0.5 rounded-md border border-[var(--teal-border)]">
 				<CheckCircle2 size={12} aria-hidden="true" />
 				<span>Оформлен {docDateStr ? formatShortDate(docDateStr) : ""}</span>
 			</span>

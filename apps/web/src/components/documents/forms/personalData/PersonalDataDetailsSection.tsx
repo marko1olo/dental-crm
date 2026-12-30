@@ -45,7 +45,7 @@ export const PersonalDataDetailsSection: React.FC<PersonalDataDetailsSectionProp
 					variant="secondary"
 					size="md"
 					onClick={handleApplyPreset}
-					leftIcon={<Lock className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+					leftIcon={<Lock className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 				>
 					Заполнить стандартные формулировки (Защита персональных данных)
 				</DenteButton>

@@ -56,6 +56,7 @@
 
 [data-theme="dark"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="night"] .document-nav-tab-btn:hover:not(.active),
+[data-theme="oled"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="cyber_xray"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="ocean"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="emerald"] .document-nav-tab-btn:hover:not(.active) {
@@ -65,6 +66,7 @@
 
 [data-theme="dark"] .document-nav-tab-btn.active,
 [data-theme="night"] .document-nav-tab-btn.active,
+[data-theme="oled"] .document-nav-tab-btn.active,
 [data-theme="cyber_xray"] .document-nav-tab-btn.active,
 [data-theme="ocean"] .document-nav-tab-btn.active,
 [data-theme="emerald"] .document-nav-tab-btn.active {
@@ -93,18 +95,19 @@
 }
 
 .document-nav-tab-btn.active .document-nav-tab-badge {
-	background: var(--teal-soft) !important;
+	background: var(--teal-soft);
 	color: var(--primary-text);
-	border-color: var(--teal-soft) !important;
+	border-color: var(--teal-border);
 }
 
 [data-theme="dark"] .document-nav-tab-btn.active .document-nav-tab-badge,
 [data-theme="night"] .document-nav-tab-btn.active .document-nav-tab-badge,
+[data-theme="oled"] .document-nav-tab-btn.active .document-nav-tab-badge,
 [data-theme="cyber_xray"] .document-nav-tab-btn.active .document-nav-tab-badge,
 [data-theme="ocean"] .document-nav-tab-btn.active .document-nav-tab-badge,
 [data-theme="emerald"] .document-nav-tab-btn.active .document-nav-tab-badge {
-	background: rgba(13, 148, 136, 0.22) !important;
+	background: var(--teal-soft);
 	color: var(--teal-text);
-	border-color: rgba(13, 148, 136, 0.35) !important;
+	border-color: var(--teal-border);
 }
 

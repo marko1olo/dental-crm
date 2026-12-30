@@ -15,10 +15,11 @@
 
 [data-theme="dark"] .doc-nav-cat-count,
 [data-theme="night"] .doc-nav-cat-count,
+[data-theme="oled"] .doc-nav-cat-count,
 [data-theme="cyber_xray"] .doc-nav-cat-count,
 [data-theme="ocean"] .doc-nav-cat-count,
 [data-theme="emerald"] .doc-nav-cat-count {
-	color: var(--teal);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 }
 
@@ -43,10 +44,11 @@
 
 [data-theme="dark"] .doc-nav-search-wrap,
 [data-theme="night"] .doc-nav-search-wrap,
+[data-theme="oled"] .doc-nav-search-wrap,
 [data-theme="cyber_xray"] .doc-nav-search-wrap,
 [data-theme="contrast"] .doc-nav-search-wrap {
-	background: var(--paper-soft, #1e293b);
-	border-color: var(--line, rgba(255, 255, 255, 0.18));
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .doc-nav-search-icon {

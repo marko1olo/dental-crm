@@ -14,7 +14,7 @@
 	border: 1px solid var(--line, #e2e8f0);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-format-pills {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-format-pills {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
@@ -35,7 +35,7 @@
 	cursor: pointer;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-pill-btn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-pill-btn {
 	color: var(--muted);
 }
 
@@ -60,7 +60,7 @@
 	cursor: pointer;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-btn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-btn {
 	background: rgba(255, 255, 255, 0.05);
 	border-color: var(--line);
 	color: var(--ink);
@@ -74,7 +74,7 @@
 	flex-shrink: 0;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-drawer {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-drawer {
 	background: var(--paper-soft);
 	border-bottom-color: var(--line);
 }

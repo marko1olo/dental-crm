@@ -247,7 +247,7 @@ export const DentePatientLocaleQuickSwitcher: React.FC<
 			{showLabel ? (
 				<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)] whitespace-nowrap shrink-0">
 					<Languages
-						className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]"
+						className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]"
 						aria-hidden="true"
 					/>
 					<span>{guestLanguageLabel}</span>

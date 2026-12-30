@@ -129,7 +129,7 @@ export function TaxDeductionApplicationForm({
 							aria-live="polite"
 							style={{ marginTop: "12px" }}
 						>
-							<strong className="block font-semibold mb-1 text-[var(--teal,#0d9488)]">
+							<strong className="block font-semibold mb-1 text-[var(--teal-text)]">
 								Печать заявления и выдача справки доступны: незаполненные поля ({review.blockers.length}{" "}
 								из {review.requiredCount}) заявитель может заполнить от руки на распечатанном бланке:
 							</strong>

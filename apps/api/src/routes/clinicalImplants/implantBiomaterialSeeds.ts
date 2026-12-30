@@ -59,6 +59,6 @@ export const CANONICAL_BIOMATERIAL_SEEDS: readonly CanonicalImplantWarehouseSeed
 		barcode: "010501014000773310ST-202621SN-901823",
 		lotNumber: "ST-2026",
 		expirationDate: "2027-12-31",
-		notes: "Плетеный синтетический рассасывающийся шовный материал полиглактин 4-0",
+		notes: "Плетёный синтетический рассасывающийся шовный материал полиглактин 4-0",
 	},
 ];

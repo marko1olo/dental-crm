@@ -26,7 +26,7 @@ export const RefusalPresetsBar: React.FC<RefusalPresetsBarProps> = ({ onSelectPr
 				type="button"
 				variant="secondary"
 				size="sm"
-				leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.caries_endo_refusal)}
 			>
 				Отказ от терапии и эндодонтии

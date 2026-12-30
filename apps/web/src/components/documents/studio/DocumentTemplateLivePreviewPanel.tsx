@@ -124,7 +124,7 @@ export const DocumentTemplateLivePreviewPanel: React.FC<DocumentTemplateLivePrev
 		>
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<FileCode2 size={14} className="text-[var(--primary)] shrink-0" />
+					<FileCode2 size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span>Реквизиты и текст бланка</span>
 				</span>
 				<DenteButton
@@ -133,7 +133,7 @@ export const DocumentTemplateLivePreviewPanel: React.FC<DocumentTemplateLivePrev
 					size="sm"
 					onClick={() => setIsExpanded((prev) => !prev)}
 					data-testid="btn-toggle-template-live-preview"
-					className="text-xs text-[var(--primary)] hover:underline"
+					className="text-xs text-[var(--primary-text)] hover:underline"
 				>
 					{isExpanded ? "Скрыть" : "Открыть"}
 				</DenteButton>

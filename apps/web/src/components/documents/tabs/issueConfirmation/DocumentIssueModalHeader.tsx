@@ -20,7 +20,7 @@ export const DocumentIssueModalHeader: React.FC<DocumentIssueModalHeaderProps> =
 		return (
 			<div className="document-package-modal-header flex items-center justify-between p-3.5 px-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<FileSignature className="w-5 h-5" />
 					</div>
 					<div>

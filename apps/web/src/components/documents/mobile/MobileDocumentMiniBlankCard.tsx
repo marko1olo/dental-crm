@@ -54,7 +54,7 @@ export function MobileDocumentMiniBlankCard({
 				{document.totalAmountRub != null && document.totalAmountRub > 0 && (
 					<div className="col-span-2 p-2.5 rounded-[10px] bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex items-center justify-between">
 						<span className="text-[12px] font-medium text-[var(--muted)]">Сумма документа:</span>
-						<span className="text-[16px] font-bold text-[var(--primary)] font-mono">
+						<span className="text-[16px] font-bold text-[var(--primary-text)] font-mono">
 							{formatRub(document.totalAmountRub)}
 						</span>
 					</div>
@@ -81,7 +81,7 @@ export function MobileDocumentMiniBlankCard({
 
 			<div className="pt-2 border-t border-[var(--line-subtle)]">
 				<div className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
-					<Shield size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+					<Shield size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>
 						{isEds
 							? `Подписано простой ЭП: ${document.doctorCertSubject || "Сертификат клиники"}`

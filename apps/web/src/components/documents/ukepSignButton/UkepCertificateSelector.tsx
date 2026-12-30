@@ -69,7 +69,7 @@ export function UkepCertificateSelector({
 					</div>
 				</div>
 			) : (
-				<div className="mb-2.5 text-[11px] text-[var(--primary)] flex items-center gap-1.5">
+				<div className="mb-2.5 text-[11px] text-[var(--primary-text)] flex items-center gap-1.5">
 					<CheckCircle2 size={12} className="shrink-0" />
 					<span>
 						Сертификат ГОСТ Р 34.10-2012 действителен до{" "}

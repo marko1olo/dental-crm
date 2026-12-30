@@ -34,7 +34,7 @@ export function FilterCategoryTabs({
 						variant="secondary"
 						size="sm"
 						onClick={() => onSelectCategoryTab(opt.id)}
-						className={active ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+						className={active ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold" : ""}
 					>
 						{opt.label}{count !== undefined ? ` (${count})` : ""}
 					</DenteButton>

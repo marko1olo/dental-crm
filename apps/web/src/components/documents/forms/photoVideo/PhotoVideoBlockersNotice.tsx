@@ -11,7 +11,7 @@ export const PhotoVideoBlockersNotice: React.FC<{ review: PhotoVideoConsentGuida
 			aria-live="polite"
 			style={{ marginTop: "12px" }}
 		>
-			<strong className="block font-semibold mb-1 text-[var(--teal,#0d9488)]">
+			<strong className="block font-semibold mb-1 text-[var(--teal-text)]">
 				Печать и сохранение доступны: незаполненные отметки ({review.blockers.length} из {review.requiredCount}) можно отметить вручную на распечатанном бланке:
 			</strong>
 			<ul>

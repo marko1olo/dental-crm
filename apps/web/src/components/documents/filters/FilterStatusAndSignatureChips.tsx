@@ -56,7 +56,7 @@ export function FilterStatusAndSignatureChips({
 						variant="secondary"
 						size="sm"
 						onClick={() => onStatusFilterChange(opt.id)}
-						className={statusFilter === opt.id ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+						className={statusFilter === opt.id ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold" : ""}
 					>
 						{opt.label}
 					</DenteButton>
@@ -73,7 +73,7 @@ export function FilterStatusAndSignatureChips({
 						size="sm"
 						onClick={() => onEdsFilterChange(opt.id)}
 						title={opt.title}
-						className={edsFilter === opt.id ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+						className={edsFilter === opt.id ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold" : ""}
 					>
 						{opt.label}
 					</DenteButton>

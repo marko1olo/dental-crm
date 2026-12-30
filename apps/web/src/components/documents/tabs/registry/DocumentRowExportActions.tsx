@@ -62,7 +62,7 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 					size="sm"
 					fullWidth
 					className="justify-start"
-					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					onClick={() => { onClose(); if (handleDirectPrintDocumentA4) void handleDirectPrintDocumentA4(document.id, document.title); else void openIssuedDocumentHtml(document.id); }}
 				>
 					Прямая печать (A4)
@@ -75,7 +75,7 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 							size="sm"
 							fullWidth
 							className="justify-start"
-							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 							onClick={() => { onClose(); void downloadTaxDocumentXml?.(document.id); }}
 						>
 							Файл для налоговой
@@ -86,7 +86,7 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 							size="sm"
 							fullWidth
 							className="justify-start"
-							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 							onClick={() => { onClose(); setIsFnsNdflXmlOpen?.(true); }}
 						>
 							Справка для вычета
@@ -100,7 +100,7 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 						size="sm"
 						fullWidth
 						className="justify-start"
-						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						onClick={() => { onClose(); setIsEgiszRemdOpen?.(true); }}
 					>
 						Передача в госреестр

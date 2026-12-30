@@ -16,6 +16,7 @@
 
 [data-theme="dark"] .doc-nav-template-chip.active,
 [data-theme="night"] .doc-nav-template-chip.active,
+[data-theme="oled"] .doc-nav-template-chip.active,
 [data-theme="cyber_xray"] .doc-nav-template-chip.active,
 [data-theme="ocean"] .doc-nav-template-chip.active,
 [data-theme="emerald"] .doc-nav-template-chip.active {

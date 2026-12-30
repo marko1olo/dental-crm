@@ -90,7 +90,7 @@
 }
 
 .sick-leave-tab-btn.active {
-	color: var(--teal);
+	color: var(--teal-text);
 	border-bottom-color: var(--teal);
 }
 

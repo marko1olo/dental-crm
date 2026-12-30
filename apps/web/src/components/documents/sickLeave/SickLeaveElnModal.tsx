@@ -39,7 +39,7 @@ export function SickLeaveElnModal(props: SickLeaveElnModalProps) {
 			footer={
 				<div className="flex items-center justify-between flex-wrap gap-2 w-full">
 					<div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
-						<Stethoscope className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Stethoscope className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>Всего дней: <strong>{logic.validation.totalDays}</strong> · Лимит врача: <strong>{SINGLE_DOCTOR_MAX_DAYS} дн.</strong></span>
 					</div>
 					<div className="flex items-center gap-2 flex-wrap">
@@ -88,7 +88,7 @@ export function SickLeaveElnModal(props: SickLeaveElnModalProps) {
 							onClick={() => logic.handleApplyPreset(key)}
 							className={
 								logic.selectedPresetId === key
-									? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shrink-0"
+									? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold shrink-0"
 									: "shrink-0"
 							}
 						>

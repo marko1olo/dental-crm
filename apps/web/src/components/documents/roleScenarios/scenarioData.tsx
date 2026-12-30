@@ -16,7 +16,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Больничный лист",
 		tooltipTitle: "Оформление электронного листка нетрудоспособности и справки для работодателя",
 		badge: "Освобождение",
-		icon: <Stethoscope size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <Stethoscope size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => {
 			if (props.onOpenSickLeaveEln) {
 				props.onOpenSickLeaveEln();
@@ -31,7 +31,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Справка для налоговой (13%)",
 		tooltipTitle: "Справка для налогового вычета 13% (НДФЛ)",
 		badge: "Вычет 13%",
-		icon: <Building size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <Building size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => props.onOpenTaxAccounting(),
 	},
 	{
@@ -40,7 +40,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Акт выполненных работ",
 		tooltipTitle: "Акт сдачи-приемки выполненных стоматологических работ и гарантийных обязательств",
 		badge: "Акт закрытия лечения",
-		icon: <FileCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <FileCheck size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => {
 			if (props.onSelectCompletedAct) {
 				props.onSelectCompletedAct();
@@ -55,7 +55,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Справка о посещении",
 		tooltipTitle: "Справка о факте обращения в стоматологическую клинику для работодателя, учебного заведения, страховой или суда",
 		badge: "Для суда / страховой / работы",
-		icon: <FileText size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <FileText size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => {
 			if (props.onSelectAttendanceCert) {
 				props.onSelectAttendanceCert();
@@ -70,7 +70,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Приём терапевта (мед. карта)",
 		tooltipTitle: "Медицинская карта, дневник приёма и протокол осмотра",
 		badge: "Медицинская карта",
-		icon: <DentalForm043 size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <DentalForm043 size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => props.onOpenClinicalVisit(),
 	},
 	{
@@ -79,7 +79,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Хирургический пакет",
 		tooltipTitle: "Пакет документов хирургического вмешательства: согласие на операцию, анестезия, хирургический протокол, памятка",
 		badge: "Удаление / Имплантация",
-		icon: <Scissors size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <Scissors size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => {
 			if (props.onOpenSurgicalPackage) {
 				props.onOpenSurgicalPackage();
@@ -94,7 +94,7 @@ export const SCENARIO_ITEMS: ScenarioDefinition[] = [
 		title: "Журнал автоклавирования",
 		tooltipTitle: "Журнал контроля работы стерилизаторов (автоклавов) и предстерилизационной очистки",
 		badge: "Стерилизация",
-		icon: <Autoclave size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />,
+		icon: <Autoclave size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />,
 		getOnClick: (props) => () => props.onOpenSanpinRegistry(),
 	},
 ];

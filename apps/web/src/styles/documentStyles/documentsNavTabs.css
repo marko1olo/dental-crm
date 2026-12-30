@@ -54,6 +54,7 @@
 
 [data-theme="dark"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="night"] .document-nav-tab-btn:hover:not(.active),
+[data-theme="oled"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="cyber_xray"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="ocean"] .document-nav-tab-btn:hover:not(.active),
 [data-theme="emerald"] .document-nav-tab-btn:hover:not(.active) {
@@ -70,7 +71,7 @@
 }
 
 .document-nav-tab-btn.active svg {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .document-nav-tab-badge {

@@ -79,7 +79,7 @@
 	justify-content: space-between;
 	font-size: 0.8125rem;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .sick-leave-delete-period-btn {

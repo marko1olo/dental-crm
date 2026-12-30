@@ -137,7 +137,7 @@ export const PostVisitRecommendationsForm: React.FC<
 						type="button"
 						variant="secondary"
 						size="sm"
-						className={postVisitCareTopic === btn.topic ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+						className={postVisitCareTopic === btn.topic ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 						onClick={() => {
 							handleTopicChange(btn.topic);
 						}}

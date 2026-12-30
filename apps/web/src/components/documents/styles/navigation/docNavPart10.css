@@ -50,10 +50,11 @@
 
 [data-theme="dark"] .document-reset-filters-btn,
 [data-theme="night"] .document-reset-filters-btn,
+[data-theme="oled"] .document-reset-filters-btn,
 [data-theme="cyber_xray"] .document-reset-filters-btn,
 [data-theme="ocean"] .document-reset-filters-btn,
 [data-theme="emerald"] .document-reset-filters-btn {
-	color: var(--teal);
+	color: var(--primary-text);
 }
 
 .document-results-count {

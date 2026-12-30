@@ -38,7 +38,7 @@ export const DocumentIssueChecklistSection: React.FC<DocumentIssueChecklistSecti
 			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-2">
 				<div className="flex items-center justify-between pb-1.5 border-b border-[var(--line)]">
 					<div className="flex items-center gap-1.5">
-						<ShieldCheck className="w-4 h-4 text-[var(--teal)]" />
+						<ShieldCheck className="w-4 h-4 text-[var(--teal-text)]" />
 						<span className="text-xs font-bold text-[var(--ink)]">Аттестация выдачи (по умолчанию подтверждено)</span>
 					</div>
 					<DenteButton
@@ -73,7 +73,7 @@ export const DocumentIssueChecklistSection: React.FC<DocumentIssueChecklistSecti
 					/>
 				</div>
 				{allChecked ? (
-					<div className="flex items-center gap-1.5 text-[11px] text-[var(--teal)] font-medium pt-1 border-t border-[var(--line)]">
+					<div className="flex items-center gap-1.5 text-[11px] text-[var(--teal-text)] font-medium pt-1 border-t border-[var(--line)]">
 						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 						<span>Все 4 пункта аттестованы автоматически</span>
 					</div>

@@ -19,7 +19,7 @@
 		background: var(--paper-soft, #f8fafc);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-handle-wrap {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-handle-wrap {
 		background: var(--paper-soft);
 	}
 

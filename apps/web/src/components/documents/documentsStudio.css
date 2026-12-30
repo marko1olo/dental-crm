@@ -2,7 +2,7 @@
  * apps/web/src/components/documents/documentsStudio.css
  *
  * Единые стили Канонической студии документов и согласий DENTE CRM (SSOT).
- * Мандаты 8e (Автономия врача), 8am (1 Primary CTA #0d9488), Apple HIG Touch Ergonomics.
+ * Мандаты 8e (Автономия врача), 8am (1 Primary CTA var(--primary)), Apple HIG Touch Ergonomics.
  * Сенсорный минимум >= 44x44px, Natural Thumb Zone, нативный Bottom Sheet на мобильных.
  * Чистые токены темы, 0px горизонтального скролла, размер: 300–360 строк (Sweet Spot).
  */
@@ -35,7 +35,7 @@
 	display: flex;
 	flex-direction: column;
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 20px;
 	box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px var(--line, #e2e8f0);
@@ -92,7 +92,7 @@
 .dente-docs-header-title {
 	font-size: 15px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -106,7 +106,7 @@
 }
 
 /* ==========================================================================
-   3. КНОПОЧНЫЙ СТАНДАРТ (ЕДИНАЯ PRIMARY CTA #0d9488 & NEUTRAL SECONDARY)
+   3. КНОПОЧНЫЙ СТАНДАРТ (ЕДИНАЯ PRIMARY CTA var(--primary) & NEUTRAL SECONDARY)
    ========================================================================== */
 
 .dente-btn-primary-cta {
@@ -117,7 +117,7 @@
 	height: 44px;
 	min-height: 44px;
 	padding: 0 18px;
-	background: var(--primary, #0f766e);
+	background: var(--primary);
 	color: #ffffff;
 	font-size: 14px;
 	font-weight: 600;
@@ -131,7 +131,7 @@
 }
 
 .dente-btn-primary-cta:hover {
-	background: #0f766e;
+	background: var(--primary-strong);
 }
 
 .dente-btn-primary-cta:active {
@@ -147,7 +147,7 @@
 	min-height: 38px;
 	padding: 0 14px;
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 500;
 	border: 1px solid var(--line, #cbd5e1);
@@ -218,15 +218,15 @@
 
 @media (hover: hover) {
 	.dente-docs-package-card:hover {
-		border-color: var(--teal, #0d9488);
+		border-color: var(--teal);
 		background: var(--paper-soft, #f8fafc);
 	}
 }
 
 .dente-docs-package-card.is-active {
-	border-color: var(--teal, #0d9488);
-	background: rgba(13, 148, 136, 0.08);
-	box-shadow: 0 0 0 1px var(--teal, #0d9488);
+	border-color: var(--teal);
+	background: var(--teal-surface);
+	box-shadow: 0 0 0 1px var(--teal);
 }
 
 .dente-docs-package-header {
@@ -240,7 +240,7 @@
 .dente-docs-package-title {
 	font-size: 14px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .dente-docs-package-badge {
@@ -254,8 +254,8 @@
 }
 
 .dente-docs-package-card.is-active .dente-docs-package-badge {
-	background: rgba(13, 148, 136, 0.18);
-	color: var(--primary-text, #0f766e);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 }
 
 .dente-docs-package-desc {
@@ -283,7 +283,7 @@
 	border-radius: 8px;
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	cursor: pointer;
 	min-height: 28px;
 	display: inline-flex;
@@ -298,16 +298,16 @@
 }
 
 .dark .dente-subkind-chip.is-active,
-[data-theme="dark"] .dente-subkind-chip.is-active {
-	background: rgba(13, 148, 136, 0.32);
-	color: #ecfdf5;
-	border-color: #14b8a6;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-subkind-chip.is-active {
+	background: var(--teal-soft);
+	color: var(--primary-text);
+	border-color: var(--primary-text);
 }
 
 .dark .dente-docs-package-card.is-active .dente-docs-package-badge,
-[data-theme="dark"] .dente-docs-package-card.is-active .dente-docs-package-badge {
-	background: rgba(13, 148, 136, 0.24);
-	color: #a7f3d0;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-docs-package-card.is-active .dente-docs-package-badge {
+	background: var(--teal-soft);
+	color: var(--primary-text);
 }
 
 /* ==========================================================================
@@ -402,21 +402,33 @@
    5.5. DARK MODE ДЛЯ ЛИСТА А4 (МАНДАТ 8am: НОЛЬ СЛЕПЯЩИХ БЕЛЫХ ПЯТЕН)
    ========================================================================== */
 
+.dente-a4-paper-sheet[data-preserve-white="true"] .dente-a4-sheet-footer .text-\[var\(--ink\)\] {
+	color: #0f172a;
+}
+
+.dente-a4-paper-sheet[data-preserve-white="true"] .dente-a4-sheet-footer .text-\[var\(--ink-secondary\)\] {
+	color: #334155;
+}
+
+.dente-a4-paper-sheet[data-preserve-white="true"] .dente-a4-sheet-footer .text-\[var\(--ink-muted\)\] {
+	color: #475569;
+}
+
 .dark .dente-docs-preview-area,
-[data-theme="dark"] .dente-docs-preview-area {
-	background: var(--paper, #0c1412);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-docs-preview-area {
+	background: var(--paper);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]),
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) {
-	background: var(--paper-strong, #131f1c);
-	color: var(--ink, #f8fafc);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) {
+	background: var(--paper-strong);
+	color: var(--ink);
 	border: 1px solid var(--line);
 	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line);
 }
 
 .dark .dente-a4-paper-sheet[data-preserve-white="true"],
-[data-theme="dark"] .dente-a4-paper-sheet[data-preserve-white="true"] {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet[data-preserve-white="true"] {
 	background: #ffffff;
 	color: #111827;
 	border: 1px solid var(--line);
@@ -424,49 +436,49 @@
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-header,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-header {
-	border-bottom: 2px solid var(--line-strong, #475569);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-header {
+	border-bottom: 2px solid var(--line-strong);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-name,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-name {
-	color: var(--ink, #f8fafc);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-name {
+	color: var(--ink);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-sub,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-sub {
-	color: var(--ink-muted, #94a3b8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-clinic-sub {
+	color: var(--ink-muted);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-date-badge,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-date-badge {
-	color: var(--ink, #f8fafc);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-date-badge {
+	color: var(--ink);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-text-body,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-text-body {
-	color: var(--ink, #e2e8f0);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-text-body {
+	color: var(--ink);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer {
 	border-top: 1px solid var(--line);
-	color: var(--ink-muted, #94a3b8);
+	color: var(--ink-muted);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .font-semibold,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .font-semibold {
-	color: var(--ink, #f8fafc);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .font-semibold {
+	color: var(--ink);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-600,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-600 {
-	color: var(--ink, #cbd5e1);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-600 {
+	color: var(--ink);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-400,
-[data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-400 {
-	color: var(--ink-muted, #94a3b8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-400 {
+	color: var(--ink-muted);
 }
 
 /* ==========================================================================
@@ -500,7 +512,7 @@
 }
 
 /* ==========================================================================
-   6.5. ПОДВАЛ СТУДИИ (ЕДИНАЯ PRIMARY CTA #0d9488 — МАНДАТ 8am & APPLE HIG)
+   6.5. ПОДВАЛ СТУДИИ (ЕДИНАЯ PRIMARY CTA var(--primary) — МАНДАТ 8am & APPLE HIG)
    ========================================================================== */
 
 .dente-docs-footer-bar {

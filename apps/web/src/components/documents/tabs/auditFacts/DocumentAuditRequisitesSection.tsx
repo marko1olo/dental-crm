@@ -26,7 +26,7 @@ export const DocumentAuditRequisitesSection: React.FC<DocumentAuditRequisitesSec
 					<div className="flex items-center gap-2 mt-0.5">
 						<span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold border ${
 							isIssued
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/30"
+								? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
 								: isVoided
 									? "bg-[var(--danger)]/15 text-[var(--danger)] border-[var(--danger)]/30"
 									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"

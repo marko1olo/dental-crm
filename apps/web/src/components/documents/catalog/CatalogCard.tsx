@@ -59,16 +59,16 @@ export function CatalogCard({
 
 	return (
 		<div
-			className="dente-tile-card p-3.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-card,var(--paper,#ffffff))] hover:border-[var(--teal,#0d9488)] transition-all flex flex-col gap-2 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:shadow-[0_4px_12px_rgba(13,148,136,0.10)]"
+			className="dente-tile-card p-3.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-card,var(--paper,#ffffff))] hover:border-[var(--primary)] transition-all flex flex-col gap-2 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:shadow-[0_4px_12px_rgba(13,148,136,0.10)]"
 			data-testid={`document-item-${item.id}`}
 		>
 			<div className="flex items-start justify-between gap-2">
 				<div className="flex items-start gap-2.5 min-w-0 flex-1">
-					<div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-[var(--paper-soft,#f1f5f9)] text-[var(--primary,#0f766e)]">
+					<div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-[var(--paper-soft,#f1f5f9)] text-[var(--primary-text)]">
 						<ItemIcon className="w-4 h-4" />
 					</div>
 					<div className="min-w-0 flex-1">
-						<h3 className="text-xs font-bold tracking-tight text-[var(--ink,#0f172a)] leading-snug">
+						<h3 className="text-xs font-bold tracking-tight text-[var(--ink)] leading-snug">
 							{item.titleRu}
 						</h3>
 					</div>
@@ -78,7 +78,7 @@ export function CatalogCard({
 				</span>
 			</div>
 
-			<p className="text-xs text-[var(--ink-muted,#475569)] leading-snug">
+			<p className="text-xs text-[var(--ink-muted)] leading-snug">
 				{item.descriptionRu}
 			</p>
 

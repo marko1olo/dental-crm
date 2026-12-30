@@ -202,7 +202,7 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2 min-w-0">
-					<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+					<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 					<h4 className="text-sm font-semibold text-[var(--ink)]">
 						Паспорта пациента и стабильность
 					</h4>
@@ -377,7 +377,7 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 										href={scanSuccess.qrPublicPath}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+										className="inline-flex items-center gap-1 font-medium text-[var(--primary-text)] hover:underline"
 										data-testid="scan-install-qr-link"
 									>
 										<QrCode className="w-3.5 h-3.5 shrink-0" />

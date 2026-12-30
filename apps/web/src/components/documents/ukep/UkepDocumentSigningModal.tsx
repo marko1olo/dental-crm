@@ -81,7 +81,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 							variant="secondary"
 							size="md"
 							onClick={signSelectedDocumentPep}
-							leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text)]" />}
 						>
 							Подписать ПЭП
 						</DenteButton>
@@ -116,7 +116,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 			<div className="flex flex-col gap-5">
 				<DenteCard padding="sm" className="bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-3">
 					<div className="flex items-center gap-2.5">
-						<Fingerprint className={`w-5 h-5 ${hasPlugin ? "text-[var(--primary)]" : "text-amber-500"}`} />
+						<Fingerprint className={`w-5 h-5 ${hasPlugin ? "text-[var(--primary-text)]" : "text-amber-500"}`} />
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
 								{isCheckingPlugin
@@ -174,7 +174,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 													setSelectedDocId(doc.id);
 												}
 											}}
-											className={isSelected ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
+											className={isSelected ? "border-[var(--primary)] bg-[var(--teal-surface)]" : ""}
 										>
 											<div className="flex items-center justify-between gap-2 mb-1">
 												<span className="text-xs font-semibold line-clamp-1 text-[var(--ink)]">{doc.title}</span>
@@ -193,7 +193,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 											</div>
 
 											{doc.signerFullName && (
-												<div className="text-[10px] text-[var(--primary)] mt-1 line-clamp-1 font-mono">
+												<div className="text-[10px] text-[var(--primary-text)] mt-1 line-clamp-1 font-mono">
 													Подписал: {doc.signerFullName}
 												</div>
 											)}
@@ -260,7 +260,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 							<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
 								<div className="text-[11px] font-semibold text-[var(--ink-muted)] flex items-center justify-between">
 									<span>Контрольная сумма документа:</span>
-									<Lock className="w-3 h-3 text-[var(--primary)]" />
+									<Lock className="w-3 h-3 text-[var(--primary-text)]" />
 								</div>
 								<div className="text-[10px] font-mono break-all text-[var(--ink)]">
 									{selectedDoc.hashHex}

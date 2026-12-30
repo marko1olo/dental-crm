@@ -23,6 +23,7 @@
 
 [data-theme="dark"] .document-scenario-badge,
 [data-theme="night"] .document-scenario-badge,
+[data-theme="oled"] .document-scenario-badge,
 [data-theme="cyber_xray"] .document-scenario-badge,
 [data-theme="ocean"] .document-scenario-badge,
 [data-theme="emerald"] .document-scenario-badge {
@@ -51,6 +52,7 @@
 
 [data-theme="dark"] .document-scenario-footer,
 [data-theme="night"] .document-scenario-footer,
+[data-theme="oled"] .document-scenario-footer,
 [data-theme="cyber_xray"] .document-scenario-footer,
 [data-theme="ocean"] .document-scenario-footer,
 [data-theme="emerald"] .document-scenario-footer {

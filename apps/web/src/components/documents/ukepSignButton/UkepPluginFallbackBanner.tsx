@@ -19,7 +19,7 @@ export function UkepPluginFallbackBanner({
 			data-testid="ukep-plugin-fallback-banner"
 		>
 			<div className="flex items-start text-[var(--ink)] mb-1.5">
-				<ShieldCheck className="mr-2 shrink-0 mt-0.5 text-[var(--primary)] w-4 h-4" />
+				<ShieldCheck className="mr-2 shrink-0 mt-0.5 text-[var(--primary-text)] w-4 h-4" />
 				<span className="font-semibold text-[13px]">
 					Штатный режим работы (без плагина КриптоПро)
 				</span>

@@ -39,7 +39,7 @@ export function FilterDocumentKindChips({
 							onClick={() => onKindFilterChange(chip.id)}
 							leftIcon={chip.icon}
 							data-testid={chip.testId}
-							className={active ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+							className={active ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold" : ""}
 						>
 							{chip.label}
 						</DenteButton>

@@ -31,7 +31,7 @@ export const SurgeryPostOpMemoSection: React.FC<SurgeryPostOpMemoSectionProps> =
 		<div className="surgery-postop-memo-container min-h-0" data-testid="surgery-memo-content">
 			<div className="surgery-postop-memo-header">
 				<div className="flex items-center gap-2 min-w-0">
-					<MessageSquare size={16} className="text-[var(--primary)] shrink-0" />
+					<MessageSquare size={16} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Памятка пациенту ({toothFdi !== null && toothFdi > 0 ? `#${toothFdi} · ` : ""}{scenarioTitle}):
 					</span>

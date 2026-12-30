@@ -51,7 +51,7 @@ export const RefusalFieldsSection: React.FC<RefusalFieldsSectionProps> = ({
 		/>
 		<div className="flex flex-col gap-1">
 			<div className="flex justify-between items-center">
-				<span className="text-xs font-semibold text-[var(--ink,#334155)]">Причина отказа со слов пациента</span>
+				<span className="text-xs font-semibold text-[var(--ink)]">Причина отказа со слов пациента</span>
 				<SmartMicrophoneButton context="general" onResult={(t) => setRefusalPatientReason(refusalPatientReason ? `${refusalPatientReason}, ${t}` : t)} />
 			</div>
 			<DenteTextarea value={refusalPatientReason} onChange={(e) => setRefusalPatientReason(e.target.value)} rows={2} className="mt-0" aria-label="Причина отказа со слов пациента" />
@@ -59,7 +59,7 @@ export const RefusalFieldsSection: React.FC<RefusalFieldsSectionProps> = ({
 		</div>
 		<div className="flex flex-col gap-1">
 			<div className="flex justify-between items-center">
-				<span className="text-xs font-semibold text-[var(--ink,#334155)]">Разъясненные риски</span>
+				<span className="text-xs font-semibold text-[var(--ink)]">Разъясненные риски</span>
 				<SmartMicrophoneButton context="general" onResult={(t) => setRefusalExplainedRisks(refusalExplainedRisks ? `${refusalExplainedRisks}, ${t}` : t)} />
 			</div>
 			<DenteTextarea value={refusalExplainedRisks} onChange={(e) => setRefusalExplainedRisks(e.target.value)} rows={3} className="mt-0" aria-label="Разъясненные риски" />
@@ -67,7 +67,7 @@ export const RefusalFieldsSection: React.FC<RefusalFieldsSectionProps> = ({
 		</div>
 		<div className="flex flex-col gap-1">
 			<div className="flex justify-between items-center">
-				<span className="text-xs font-semibold text-[var(--ink,#334155)]">Предложенные альтернативы</span>
+				<span className="text-xs font-semibold text-[var(--ink)]">Предложенные альтернативы</span>
 				<SmartMicrophoneButton context="general" onResult={(t) => setRefusalAlternatives(refusalAlternatives ? `${refusalAlternatives}, ${t}` : t)} />
 			</div>
 			<DenteTextarea value={refusalAlternatives} onChange={(e) => setRefusalAlternatives(e.target.value)} rows={3} className="mt-0" aria-label="Предложенные альтернативы" />
@@ -75,7 +75,7 @@ export const RefusalFieldsSection: React.FC<RefusalFieldsSectionProps> = ({
 		</div>
 		<div className="flex flex-col gap-1">
 			<div className="flex justify-between items-center">
-				<span className="text-xs font-semibold text-[var(--ink,#334155)]">Тревожные признаки</span>
+				<span className="text-xs font-semibold text-[var(--ink)]">Тревожные признаки</span>
 				<SmartMicrophoneButton context="general" onResult={(t) => setRefusalUrgentWarningSigns(refusalUrgentWarningSigns ? `${refusalUrgentWarningSigns}, ${t}` : t)} />
 			</div>
 			<DenteTextarea value={refusalUrgentWarningSigns} onChange={(e) => setRefusalUrgentWarningSigns(e.target.value)} rows={3} className="mt-0" aria-label="Тревожные признаки" />

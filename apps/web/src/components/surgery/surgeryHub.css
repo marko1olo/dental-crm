@@ -27,7 +27,7 @@
 
 .surgery-hub-card-container {
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: var(--radius-xl, 20px);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
@@ -73,7 +73,7 @@
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .surgery-hub-header-actions {
@@ -99,7 +99,7 @@
 	border-radius: 12px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -148,9 +148,9 @@
 }
 
 .surgery-hub-tab-btn.active {
-	background: var(--paper-soft, #f1f5f9);
+	background: var(--paper-soft);
 	border-color: var(--primary);
-	color: var(--primary);
+	color: var(--primary-text);
 	font-weight: 700;
 }
 
@@ -205,46 +205,46 @@
 }
 
 /* Dark mode theme overrides */
-[data-theme="dark"] .surgery-hub-card-container,
-html.dark .surgery-hub-card-container {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-card-container,
+html.dark:not([data-theme]) .surgery-hub-card-container {
 	background: var(--paper);
 	border-color: var(--line);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
 }
 
-[data-theme="dark"] .surgery-hub-header-bar,
-html.dark .surgery-hub-header-bar,
-[data-theme="dark"] .surgery-hub-scenarios-nav,
-html.dark .surgery-hub-scenarios-nav,
-[data-theme="dark"] .surgery-hub-footer,
-html.dark .surgery-hub-footer {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-header-bar,
+html.dark:not([data-theme]) .surgery-hub-header-bar,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-scenarios-nav,
+html.dark:not([data-theme]) .surgery-hub-scenarios-nav,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-footer,
+html.dark:not([data-theme]) .surgery-hub-footer {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
 
-[data-theme="dark"] .surgery-hub-tabs-nav,
-html.dark .surgery-hub-tabs-nav {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-tabs-nav,
+html.dark:not([data-theme]) .surgery-hub-tabs-nav {
 	background: var(--paper);
 	border-color: var(--line);
 }
 
-[data-theme="dark"] .surgery-hub-tab-btn.active,
-html.dark .surgery-hub-tab-btn.active {
-	background: rgba(13, 148, 136, 0.16);
-	border-color: var(--teal, #14b8a6);
-	color: #5eead4;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-hub-tab-btn.active,
+html.dark:not([data-theme]) .surgery-hub-tab-btn.active {
+	background: var(--teal-soft);
+	border-color: var(--teal);
+	color: var(--primary-text);
 }
 
-[data-theme="dark"] .surgery-scenario-chip,
-html.dark .surgery-scenario-chip {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-scenario-chip,
+html.dark:not([data-theme]) .surgery-scenario-chip {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
 }
 
-[data-theme="dark"] .surgery-scenario-chip.active,
-html.dark .surgery-scenario-chip.active {
-	background: var(--primary-subtle, rgba(14, 165, 233, 0.2));
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .surgery-scenario-chip.active,
+html.dark:not([data-theme]) .surgery-scenario-chip.active {
+	background: var(--teal-surface);
 	border-color: var(--primary);
 }
 

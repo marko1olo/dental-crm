@@ -53,7 +53,7 @@ export const MinorConsentRepresentativeFields: React.FC<MinorConsentRepresentati
 								}}
 								className={
 									isSelected
-										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs font-bold"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] shadow-xs font-bold"
 										: ""
 								}
 								data-testid={`minor-rel-chip-${chip.value.toLowerCase()}`}

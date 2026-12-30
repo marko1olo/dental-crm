@@ -69,7 +69,7 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 				<span>{totalPriceFormatted}</span>
 				<span aria-hidden="true">·</span>
 				{isReadyToRecord ? (
-					<span className="text-[var(--primary)] font-medium">Протокол готов к записи</span>
+					<span className="text-[var(--primary-text)] font-medium">Протокол готов к записи</span>
 				) : (
 					<span className="text-[var(--muted)]">Выберите зуб и параметры для записи</span>
 				)}

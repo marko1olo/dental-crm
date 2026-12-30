@@ -19,7 +19,7 @@ export const DocumentIssueParamsCard: React.FC<DocumentIssueParamsCardProps> = R
 					{doc.taxYear && <div>Год: <strong>{doc.taxYear}</strong></div>}
 					{doc.taxPayerInn && <div>ИНН плательщика: <code>{doc.taxPayerInn}</code></div>}
 					{doc.totalAmountRub !== undefined && (
-						<div className="text-[var(--teal)] font-bold text-[13px]">
+						<div className="text-[var(--teal-text)] font-bold text-[13px]">
 							Сумма: {typeof money === "function" ? money(doc.totalAmountRub) : String(doc.totalAmountRub)}
 						</div>
 					)}
