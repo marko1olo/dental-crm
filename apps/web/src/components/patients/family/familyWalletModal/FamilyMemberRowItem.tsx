@@ -73,9 +73,9 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 							{canSpend ? "Доступ к общему счету" : "Списание ограничено"}
 						</span>
 						<span
-							className={`text-[10px] block font-medium ${canSpend ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
+							className={`text-[10px] block font-medium ${canSpend ? "text-[var(--ok-fg)]" : "text-[var(--warn-fg)]"}`}
 						>
-							{canSpend ? "✓ 100% покрытие" : "Списание ограничено"}
+							{canSpend ? "Доступ открыт" : "Списание ограничено"}
 						</span>
 					</div>
 

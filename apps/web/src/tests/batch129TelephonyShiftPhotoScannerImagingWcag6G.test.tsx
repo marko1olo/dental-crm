@@ -556,6 +556,8 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 			}),
 		);
 		assert.ok(drawerHtml.includes("!bg-[var(--teal-surface)] !text-[var(--primary-text)]"));
+		assert.equal(drawerHtml.includes("text-[var(--primary)]"), false, "ShiftDrawerActions must not emit bare text-[var(--primary)]");
+		assert.equal(drawerHtml.includes("text-[var(--teal)]"), false, "ShiftDrawerActions must not emit bare text-[var(--teal)]");
 
 		const studioHtml = renderToStaticMarkup(
 			React.createElement(ShiftStudioModal, {
@@ -913,7 +915,8 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 
 		const netHtml = renderToStaticMarkup(React.createElement(NetworkStatusIndicator, {}));
 		assert.equal(netHtml.includes("#0d9488"), false);
-		assert.ok(netHtml.includes("var(--ok-fg"));
+		assert.equal(netHtml.includes("#059669"), false);
+		assert.ok(netHtml.includes("var(--ok-fg)"));
 
 		// Theme
 		const lightTheme = DENTE_THEMES.find((t) => t.id === "light");
@@ -959,5 +962,7 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 			}),
 		);
 		assert.ok(presenceHtml.includes("text-[var(--primary-text)]"));
+		assert.equal(presenceHtml.includes("text-[var(--primary)]"), false, "SoftPresenceIndicator must not emit bare text-[var(--primary)]");
+		assert.equal(presenceHtml.includes("text-[var(--teal)]"), false, "SoftPresenceIndicator must not emit bare text-[var(--teal)]");
 	});
 });

@@ -59,7 +59,7 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 							className={`px-2 py-1 h-7 min-h-0 text-[11px] font-semibold rounded-md ${
 								selectedDatePreset === preset.id
 									? "bg-[#00C853] text-[#012812] font-black shadow-xs"
-									: "text-slate-400 hover:text-white hover:bg-[#131f33]"
+									: "text-slate-400 hover:text-white hover:bg-[var(--teal-surface)]"
 							}`}
 							data-testid={`timeline-date-preset-${preset.id}`}
 						>
@@ -88,7 +88,7 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onOpenTactileSearch}
-					className="gap-1.5 h-7 min-h-0 px-3 text-xs font-bold rounded-lg bg-[#2E8B57] hover:bg-[#237A4B] border-[#2E8B57] text-white shadow-xs"
+					className="gap-1.5 h-7 min-h-0 px-3 text-xs font-bold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] border-[var(--primary)] text-[var(--primary-fg)] shadow-xs"
 					data-testid="btn-timeline-open-tactile-search"
 					title="Открыть тактильную матрицу поиска исследований (Аппарат + Период)"
 					leftIcon={<Filter className="w-3.5 h-3.5" />}

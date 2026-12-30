@@ -47,7 +47,7 @@
 
 [data-theme="dark"] .dnt-actions__trigger--open,
 [data-theme="night"] .dnt-actions__trigger--open {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .dnt-actions__trigger:focus-visible {

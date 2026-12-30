@@ -450,7 +450,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 							aria-selected={isActive}
 							onClick={() => setActiveSection(tab.id)}
 							leftIcon={<span className="inline-flex shrink-0" style={{ color: isActive ? "var(--teal-text)" : "var(--muted)" }}>{tab.icon}</span>}
-							className={`whitespace-nowrap shrink-0 gap-1.5 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}
+							className={`whitespace-nowrap shrink-0 gap-1.5 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface)] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}
 						>
 							<span>{tab.label}</span>
 						</DenteButton>

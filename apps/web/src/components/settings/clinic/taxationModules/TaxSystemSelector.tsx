@@ -54,7 +54,7 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 							onClick={() => onSelectTaxation(system.id)}
 							className={`h-auto py-3 px-3.5 rounded-[10px] text-left items-stretch justify-between min-h-[88px] whitespace-normal ${
 								isSelected
-									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] ring-1 ring-[var(--teal)] text-[var(--ink)]"
+									? "border-[var(--teal)] bg-[var(--teal-surface)] ring-1 ring-[var(--teal)] text-[var(--ink)]"
 									: "bg-[var(--paper-strong)] hover:border-[var(--ink)]/30 text-[var(--muted)]"
 							}`}
 						>

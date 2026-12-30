@@ -40,7 +40,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 							onClick={() => toggleActivity(act.id)}
 							className={`h-auto py-2 px-3 text-left text-xs font-medium justify-between w-full ${
 								isChecked
-									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] text-[var(--ink)]"
+									? "border-[var(--teal)] bg-[var(--teal-surface)] text-[var(--ink)]"
 									: "bg-[var(--paper-soft)] text-[var(--ink)]"
 							}`}
 							rightIcon={isChecked ? <CheckCircle2

@@ -366,7 +366,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 					: "Связь стабильна",
 			icon: Wifi,
 			spin: false,
-			dotStyle: { background: "var(--ok-fg, #059669)" },
+			dotStyle: { background: "var(--ok-fg)" },
 		};
 	}, [
 		isSyncing,

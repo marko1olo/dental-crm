@@ -10,14 +10,14 @@
 }
 
 [data-theme="dark"] .consent-document-sheet {
-	background: var(--paper-strong, #1e293b);
+	background: var(--paper-strong);
 	color: var(--ink);
-	border-color: var(--line-strong, var(--teal));
+	border-color: var(--line-strong);
 }
 
 .consent-token-anchor {
 	background: var(--paper);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--muted);
 }
 

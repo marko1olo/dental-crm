@@ -32,7 +32,7 @@ export const PatientTimelineCardActions: React.FC<PatientTimelineCardActionsProp
 						variant="secondary"
 						size="sm"
 						onClick={(e) => { e.stopPropagation(); if (onOpenStudio) onOpenStudio(study); }}
-						className="flex-1 h-6 min-h-0 px-1.5 rounded text-[10px] font-bold bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-white gap-1"
+						className="flex-1 h-6 min-h-0 px-1.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] hover:border-[var(--teal)] border-[var(--teal-border)] text-[var(--primary-text)] gap-1"
 						data-testid={`btn-timeline-launch-3d-${study.id}`}
 						title="Открыть в 3D MPR Студии прямо в карте"
 						leftIcon={<Box className="w-3 h-3" />}
@@ -79,7 +79,7 @@ export const PatientTimelineCardActions: React.FC<PatientTimelineCardActionsProp
 					variant="secondary"
 					size="sm"
 					onClick={(e) => { e.stopPropagation(); if (onOpenViewer) onOpenViewer(study); }}
-					className="flex-1 h-6 min-h-0 px-2 rounded text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white gap-1"
+					className="flex-1 h-6 min-h-0 px-2 rounded text-[10px] font-bold bg-[var(--ok-bg)] hover:border-[var(--line-strong)] border-[var(--line)] text-[var(--ok-fg)] gap-1"
 					data-testid={`btn-timeline-launch-viewer-${study.id}`}
 					title="Открыть снимок в просмотрщике"
 					leftIcon={<Eye className="w-3 h-3" />}

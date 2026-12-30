@@ -59,7 +59,7 @@ export function CatalogCard({
 
 	return (
 		<div
-			className="dente-tile-card p-3.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-card,var(--paper,#ffffff))] hover:border-[var(--primary)] transition-all flex flex-col gap-2 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:shadow-[0_4px_12px_rgba(13,148,136,0.10)]"
+			className="dente-tile-card p-3.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-card,var(--paper,#ffffff))] hover:border-[var(--primary)] transition-all flex flex-col gap-2 shadow-[var(--shadow-1)] hover:shadow-[var(--shadow-2)]"
 			data-testid={`document-item-${item.id}`}
 		>
 			<div className="flex items-start justify-between gap-2">

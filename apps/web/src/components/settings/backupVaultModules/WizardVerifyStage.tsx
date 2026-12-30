@@ -59,7 +59,11 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					>
 						<div>
 							Контрольная сумма SHA-256:{" "}
-							<strong style={{ color: "var(--ok-fg, #10b981)" }}>
+							<strong
+								style={{
+									color: dryRunResult.checksumVerified ? "var(--ok-fg)" : "var(--bad-fg)",
+								}}
+							>
 								{dryRunResult.checksumVerified ? "Совпадает" : "Не совпадает — файл повреждён или изменён"}
 							</strong>
 						</div>
@@ -123,8 +127,8 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					style={{
 						padding: "12px 14px",
 						borderRadius: "8px",
-						background: "rgba(13, 148, 136, 0.08)",
-						border: "1px solid rgba(13, 148, 136, 0.2)",
+						background: "var(--teal-surface)",
+						border: "1px solid var(--teal-border)",
 						marginBottom: "12px",
 					}}
 				>
