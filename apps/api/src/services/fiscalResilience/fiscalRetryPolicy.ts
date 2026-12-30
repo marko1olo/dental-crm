@@ -350,12 +350,12 @@ export class FiscalRetryPolicy {
 					.set({
 						fiscalReceiptNumber: printResult.fiscalDocumentNumber || null,
 						fiscalReceiptIssuedAt: printResult.receiptIssuedAt,
-						fiscalReceiptUrl: printResult.ofdVerificationUrl || null,
+						fiscalReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 						fiscalReceipt: {
 							fn: printResult.fnSerial ?? null,
 							fd: printResult.fiscalDocumentNumber ?? null,
 							fpd: printResult.fiscalSign ?? null,
-							receiptUrl: printResult.ofdVerificationUrl ?? null,
+							receiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 							operationType: resolvedOperationType,
 						},
 						note: `Чек пробит при повторной отправке: ФД ${printResult.fiscalDocumentNumber}`,

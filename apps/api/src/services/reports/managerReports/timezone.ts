@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { clinics } from "../../../db/schema.js";
@@ -83,6 +83,7 @@ export async function clinicTimeZone(
 				.select({ timezone: clinics.timezone })
 				.from(clinics)
 				.where(eq(clinics.organizationId, organizationId))
+				.orderBy(asc(clinics.createdAt), asc(clinics.id))
 				.limit(1);
 			return clinic?.timezone ?? null;
 		};

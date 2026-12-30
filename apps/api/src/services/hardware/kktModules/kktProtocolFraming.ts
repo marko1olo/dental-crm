@@ -51,7 +51,15 @@ export function getDefaultKktConfig(
 			? Number.parseInt(timeoutMsStr, 10) || DEFAULT_TIMEOUT_MS
 			: DEFAULT_TIMEOUT_MS);
 
-	return { host, port, model, timeoutMs };
+	const timeZone = overrides?.timeZone?.trim() || undefined;
+
+	return {
+		host,
+		port,
+		model,
+		timeoutMs,
+		...(timeZone ? { timeZone } : {}),
+	};
 }
 
 export function getKktModelDisplayName(model: KktModelType): string {

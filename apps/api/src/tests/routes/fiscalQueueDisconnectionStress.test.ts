@@ -17,20 +17,19 @@ import type { FastifyInstance } from "fastify";
 import {
 	buildFiscalReceiptPayloadSignature,
 	createFiscalCompositeIdempotencyKey,
-	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";
 import { db } from "../../db/client.js";
 import {
 	fiscalReceiptQueue,
 	organizations,
 	patients,
-	payments,
 	users,
 } from "../../db/schema.js";
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
 import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRoutes.js";
 import { FiscalQueueRetryWorker } from "../../services/hardware/fiscalReceiptQueueService.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -43,30 +42,39 @@ const NAMESPACE = "fiscalStressTest";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 10);
 const USER_ID = fixtureUuid(NAMESPACE, 30);
+const SYNTHETIC_FN_SERIAL = "0000000000000001";
+const TEST_SECRET = "fiscal-stress-synthetic-jwt-secret-key-at-least-32-chars!!";
 
 describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let prevKktModel: string | undefined;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		KKT_MODEL: process.env.KKT_MODEL,
+		KKT_FN_SERIAL: process.env.KKT_FN_SERIAL,
+		KKM_FORCE_OFFLINE: process.env.KKM_FORCE_OFFLINE,
+		KKM_HARDWARE_TIMEOUT: process.env.KKM_HARDWARE_TIMEOUT,
+	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		prevKktModel = process.env.KKT_MODEL;
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		process.env.KKT_MODEL = "emulator";
+		process.env.KKT_FN_SERIAL = SYNTHETIC_FN_SERIAL;
+		delete process.env.KKM_FORCE_OFFLINE;
+		delete process.env.KKM_HARDWARE_TIMEOUT;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerBillingRoutes(app);
 		await registerFiscalReceiptRoutes(app);
 		await app.ready();
-
-		clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret());
-		staffToken = signToken(
-			{ organizationId: ORG_ID, userId: USER_ID, role: "admin" },
-			authTokenSecret(),
-		);
 
 		await purgeFixtureOrganizations([ORG_ID]);
 
@@ -90,18 +98,28 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 				phone: "+79998887766",
 			});
 		});
+
+		clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret());
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			ttlSeconds: 3600,
+			user: {
+				id: USER_ID,
+				fullName: "Старший Кассир",
+				role: "admin",
+			},
+		});
+		staffToken = session.staffToken;
 	});
 
 	after(async () => {
-		delete process.env.KKM_FORCE_OFFLINE;
-		delete process.env.KKM_HARDWARE_TIMEOUT;
-		if (prevKktModel === undefined) {
-			delete process.env.KKT_MODEL;
-		} else {
-			process.env.KKT_MODEL = prevKktModel;
-		}
 		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) Reflect.deleteProperty(process.env, key);
+			else process.env[key] = val;
+		}
+		resetAuthSecretCacheForTests();
 	});
 
 	describe("1. Network Disconnection & Hardware Fault Simulation", () => {
@@ -159,7 +177,7 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 			assert.equal(json.success, true);
 			assert.equal(json.status, "hardware_offline");
 			assert.ok(json.queueId, "Queue ID must be generated");
-			assert.ok(json.fnSerial, "FN Serial must be provided");
+			assert.equal(json.fnSerial, SYNTHETIC_FN_SERIAL, "Configured FN Serial must be returned");
 			assert.ok(json.hardwareWarning, "Hardware warning must be present when offline");
 			assert.equal(json.fiscalDocumentNumber, undefined, "FD number is not issued until physical fiscalization");
 			assert.equal(json.fiscalSign, undefined, "FPD signature is not issued until physical fiscalization");
@@ -184,6 +202,64 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 				storedQueue.lastError || "",
 				/offline|лента|недоступна|timed out|unreachable/i,
 			);
+		});
+
+		it("1.1b Never fabricates a phantom FN serial when KKT_FN_SERIAL is unset", async () => {
+			process.env.KKM_FORCE_OFFLINE = "1";
+			const prevFn = process.env.KKT_FN_SERIAL;
+			delete process.env.KKT_FN_SERIAL;
+			try {
+				const rawUuid = fixtureUuid(NAMESPACE, 103);
+				const samplePayload = {
+					patientId: PATIENT_ID,
+					operationType: "income" as const,
+					customerContact: "+79998887766",
+					cashierFullName: "Старший Кассир",
+					totalKopecks: 190000,
+					electronicCardKopecks: 190000,
+					cashKopecks: 0,
+					prepaidKopecks: 0,
+					taxationSystem: "usn_income" as const,
+					items: [
+						{
+							name: "Осмотр без заданного ФН",
+							priceKopecks: 190000,
+							quantity: 1,
+							amountKopecks: 190000,
+							subject: "service" as const,
+							method: "full_payment" as const,
+							vatRate: "vat_none" as const,
+							measure: "piece" as const,
+						},
+					],
+				};
+				const signature = buildFiscalReceiptPayloadSignature(samplePayload);
+				const clientMutationId = createFiscalCompositeIdempotencyKey(rawUuid, signature);
+
+				const res = await app.inject({
+					method: "POST",
+					url: "/api/fiscal/receipts",
+					headers: {
+						"x-dente-clinic-token": clinicToken,
+						"x-dente-staff-token": staffToken,
+						"idempotency-key": clientMutationId,
+					},
+					payload: { ...samplePayload, clientMutationId },
+				});
+
+				assert.equal(res.statusCode, 201);
+				const json = res.json();
+				assert.equal(json.success, true);
+				assert.equal(json.status, "hardware_offline");
+				assert.equal(json.fnSerial ?? "", "", "Unset KKT_FN_SERIAL must never fabricate a phantom FN");
+				assert.equal(json.ofdVerificationUrl, "");
+				assert.equal(json.qrString, null);
+				assert.equal(json.fiscalDocumentNumber, undefined);
+				assert.equal(json.fiscalSign, undefined);
+			} finally {
+				if (prevFn === undefined) delete process.env.KKT_FN_SERIAL;
+				else process.env.KKT_FN_SERIAL = prevFn;
+			}
 		});
 
 		it("1.2 Prevents duplicate execution on identical clientMutationId replay (Idempotency Contract)", async () => {
@@ -257,6 +333,8 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 			assert.equal(json2.replayed, true);
 			assert.equal(json2.queueId, json1.queueId);
 
+			const firstItem = payload.items[0];
+			assert.ok(firstItem);
 			// Third call with SAME clientMutationId but ALTERED amount (must return 409 Conflict)
 			const res3 = await app.inject({
 				method: "POST",
@@ -272,7 +350,7 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 					cashKopecks: 999900,
 					items: [
 						{
-							...payload.items[0],
+							...firstItem,
 							priceKopecks: 999900,
 							amountKopecks: 999900,
 						},

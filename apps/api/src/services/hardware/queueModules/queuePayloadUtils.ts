@@ -265,7 +265,7 @@ export function buildFiscalReceiptDetails(
 		fn: printResult.fnSerial ?? null,
 		fd: printResult.fiscalDocumentNumber ?? null,
 		fpd: printResult.fiscalSign ?? null,
-		receiptUrl: printResult.ofdVerificationUrl ?? null,
+		receiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 		cashierName: payload.tag1021_cashierName ?? null,
 		operationType: opTypeMap[payload.tag1054_operationType] ?? "income",
 	};

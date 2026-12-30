@@ -23,6 +23,7 @@ import {
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	CASHBOX_READ_PERMISSION,
 	CASHBOX_WRITE_PERMISSION,
@@ -121,7 +122,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 		}
 		const openedByUserId = resolvedUserId;
 
-		const openedShifts = await runWriteTx(async (tx) => {
+		const { shifts: openedShifts, timeZone } = await runWriteTx(async (tx) => {
 			// Блокируем параллельные гонки открытия смен
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
@@ -196,15 +197,19 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 				}
 			}
 
-			return shifts;
+			const timeZone = await clinicTimeZone(orgId, tx);
+			return { shifts, timeZone };
 		});
 
 		// Аппаратное открытие смены на ККТ строго ВНЕ транзакции PostgreSQL
 		try {
-			await LanKktDriverService.openShift({
-				cashierName: principal.fullName || "Кассир клиники",
-				shiftNumber: openedShifts[0]?.shiftNumber ?? 1,
-			});
+			await LanKktDriverService.openShift(
+				{
+					cashierName: principal.fullName || "Кассир клиники",
+					shiftNumber: openedShifts[0]?.shiftNumber ?? 1,
+				},
+				timeZone ? { timeZone } : undefined,
+			);
 		} catch (err: unknown) {
 			request.log.warn({ err }, "LanKktDriverService.openShift non-blocking warning");
 		}

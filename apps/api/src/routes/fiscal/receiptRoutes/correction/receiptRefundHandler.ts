@@ -159,7 +159,7 @@ export async function applyCashBoxFiscalRefund(
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-			kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+			kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 			metadata: {
 				refundCashKopecks: cashKop,
 				totalRefundKopecks: data.totalRefundKopecks,
@@ -225,7 +225,7 @@ export async function applyCashBoxFiscalRefund(
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-			kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+			kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 			metadata: {
 				refundElectronicKopecks: electronicKop,
 				totalRefundKopecks: data.totalRefundKopecks,
@@ -385,7 +385,7 @@ async function updateRefundedPaymentRecord(
 		paidAt: now,
 		fiscalReceiptNumber: details.fiscalDocumentNumber ?? null,
 		fiscalReceiptIssuedAt: details.fiscalDocumentNumber ? now.toISOString() : null,
-		fiscalReceiptUrl: details.ofdVerificationUrl ?? null,
+		fiscalReceiptUrl: details.ofdVerificationUrl?.trim() || null,
 		fiscalReceipt: {
 			operationType: "income_return",
 			cashKopecks: clampedTenders.cashKop,
@@ -801,7 +801,7 @@ export async function handleFiscalRefund(
 						refundElectronicKopecks: data.refundElectronicKopecks,
 						refundPrepaidKopecks: data.refundPrepaidKopecks,
 						fiscalDocumentNumber: printResult.fiscalDocumentNumber ?? undefined,
-						ofdVerificationUrl: printResult.ofdVerificationUrl ?? undefined,
+						ofdVerificationUrl: printResult.ofdVerificationUrl?.trim() || undefined,
 					},
 				);
 				validPaymentId = updatedPayment?.id ?? null;

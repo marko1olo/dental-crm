@@ -428,7 +428,7 @@ export class FiscalQueueRetryWorker {
 							.set({
 								fiscalReceiptNumber: printResult.fiscalDocumentNumber ?? null,
 								fiscalReceiptIssuedAt: printResult.receiptIssuedAt,
-								fiscalReceiptUrl: printResult.ofdVerificationUrl ?? null,
+								fiscalReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 								fiscalReceipt: buildFiscalReceiptDetails(payload, printResult),
 								updatedAt: now,
 							})
@@ -737,7 +737,7 @@ export class FiscalQueueRetryWorker {
 									.set({
 										fiscalReceiptNumber: printResult.fiscalDocumentNumber ?? null,
 										fiscalReceiptIssuedAt: printResult.receiptIssuedAt,
-										fiscalReceiptUrl: printResult.ofdVerificationUrl ?? null,
+										fiscalReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 										fiscalReceipt: buildFiscalReceiptDetails(payload, printResult),
 										updatedAt: now,
 									})

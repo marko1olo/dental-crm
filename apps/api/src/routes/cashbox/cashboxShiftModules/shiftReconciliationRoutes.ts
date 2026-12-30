@@ -29,6 +29,7 @@ import {
 import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { xReportQueryOrBodySchema } from "../cashboxSchemas.js";
 import { calculateShiftTenderTotals } from "./shiftReconciliationEngine.js";
 
@@ -187,7 +188,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 
 		const requestCashierName =
 			parsed.data.cashierFullName || getRequestIdentity(request).fullName;
-		const { dbSnapshot, cashierFullName } = await runWriteTx(async (tx) => {
+		const { dbSnapshot, cashierFullName, timeZone } = await runWriteTx(async (tx) => {
 			await ensureOrganizationCashBoxes(tx, orgId);
 			const resolvedCashierName = await resolveEffectiveCashierFullName(
 				tx,
@@ -195,7 +196,8 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 				requestCashierName,
 			);
 			const snapshot = await readXReportDbSnapshot(tx, orgId);
-			return { dbSnapshot: snapshot, cashierFullName: resolvedCashierName };
+			const tz = await clinicTimeZone(orgId, tx);
+			return { dbSnapshot: snapshot, cashierFullName: resolvedCashierName, timeZone: tz };
 		});
 
 		const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
@@ -204,10 +206,13 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		// Аппаратный запрос Х-отчета строго ВНЕ транзакции PostgreSQL и только на POST
 		let kktResult: Awaited<ReturnType<typeof LanKktDriverService.printXReport>> | undefined;
 		try {
-			kktResult = await LanKktDriverService.printXReport({
-				cashierName: cashierFullName,
-				shiftNumber: currentShiftNumber,
-			});
+			kktResult = await LanKktDriverService.printXReport(
+				{
+					cashierName: cashierFullName,
+					shiftNumber: currentShiftNumber,
+				},
+				timeZone ? { timeZone } : undefined,
+			);
 		} catch (err: unknown) {
 			request.log.warn({ err }, "LanKktDriverService.printXReport non-blocking warning");
 		}
