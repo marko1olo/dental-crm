@@ -583,13 +583,14 @@ export function usePricelistStudioState({
 			return;
 		}
 
+		const isDemo = isDemoShowcaseMode();
 		const newBundleItem: PricelistStudioItem = {
 			id: `bundle-${Date.now()}`,
 			code: bundle.id,
 			serviceCode: bundle.id,
 			title: bundle.title,
 			category: bundle.category,
-			priceKopecks: bundle.priceKopecks,
+			priceKopecks: isDemo ? bundle.priceKopecks : 0,
 			costKopecks: 0,
 			durationMin: 0,
 			isActive: true,
@@ -598,7 +599,11 @@ export function usePricelistStudioState({
 		};
 
 		commitItemsUpdate([newBundleItem, ...items], newBundleItem);
-		showToast(`Клинический комплекс «${bundle.shortTitle}» добавлен в прейскурант`);
+		showToast(
+			isDemo
+				? `Клинический комплекс «${bundle.shortTitle}» добавлен в прейскурант`
+				: `Комплекс «${bundle.shortTitle}» добавлен без цены — укажите стоимость в списке`,
+		);
 		if (onApplyBundleToVisit) onApplyBundleToVisit(bundle);
 		if (onAddServiceToInvoice) onAddServiceToInvoice(newBundleItem);
 	};

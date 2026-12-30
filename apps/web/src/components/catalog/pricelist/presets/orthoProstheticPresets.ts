@@ -189,8 +189,8 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[]
 
 export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	{
-		id: "srv-a16-07-047-001",
-		code804n: "A16.07.047.001",
+		id: "srv-a16-07-048-001",
+		code804n: "A16.07.048.001",
 		statutoryTitle804n:
 			"Ортодонтическая коррекция с применением брекет-системы (металлическая)",
 		commercialTitle:
@@ -211,8 +211,8 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["брекеты", "самолигирующая система", "металл", "ортодонтия"],
 	},
 	{
-		id: "srv-a16-07-047-002",
-		code804n: "A16.07.047.002",
+		id: "srv-a16-07-048-002",
+		code804n: "A16.07.048.002",
 		statutoryTitle804n:
 			"Ортодонтическая коррекция с применением брекет-системы (керамическая)",
 		commercialTitle:
@@ -233,8 +233,8 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["керамика", "самолигирующая система", "эстетика", "сапфир"],
 	},
 	{
-		id: "srv-a16-07-047-003",
-		code804n: "A16.07.047.003",
+		id: "srv-a16-07-048-003",
+		code804n: "A16.07.048.003",
 		statutoryTitle804n: "Активация ортодонтического аппарата / брекет-системы",
 		commercialTitle:
 			"Плановый прием с заменой ортодонтической дуги и активацией брекетов (1 челюсть)",
@@ -254,8 +254,8 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["активация", "дуга", "прием ортодонта"],
 	},
 	{
-		id: "srv-a16-07-047-004",
-		code804n: "A16.07.047.004",
+		id: "srv-a16-07-047-001",
+		code804n: "A16.07.047.001",
 		statutoryTitle804n:
 			"Ортодонтическое лечение с применением элайнеров (прозрачных капп)",
 		commercialTitle:

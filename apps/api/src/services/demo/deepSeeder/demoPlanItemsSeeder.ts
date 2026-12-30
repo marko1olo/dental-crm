@@ -143,9 +143,9 @@ export const HISTORY_DEMO_PLAN_ITEMS_BY_SEQ: Readonly<Record<number, readonly De
 	// Plan 4: 126 000 ₽ (12 600 000 kop) — Ортодонтическое лечение на элайнерах (Оптимум)
 	4: [
 		{ seq: 22, toothNumber: null, serviceCode: "A06.07.006", name: "Ортодонтическая диагностика и расчёт снимков", quantity: 1, unitPriceKopecks: 1_200_000n, phase: 1 },
-		{ seq: 23, toothNumber: null, serviceCode: "A16.07.048", name: "Комплект прозрачных кап (этап 1, 1–12)", quantity: 1, unitPriceKopecks: 6_800_000n, phase: 1 },
+		{ seq: 23, toothNumber: null, serviceCode: "A16.07.047", name: "Комплект прозрачных кап (этап 1, 1–12)", quantity: 1, unitPriceKopecks: 6_800_000n, phase: 1 },
 		{ seq: 24, toothNumber: null, serviceCode: "A16.07.047", name: "Контрольные активации и коррекции (4 визита)", quantity: 4, unitPriceKopecks: 900_000n, phase: 2 },
-		{ seq: 25, toothNumber: null, serviceCode: "A16.07.047", name: "Ретенционный протокол и фиксация ретейнера", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 3 },
+		{ seq: 25, toothNumber: null, serviceCode: "A23.07.003", name: "Ретенционный протокол и фиксация ретейнера", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 3 },
 	],
 	// Plan 5: 34 000 ₽ (3 400 000 kop) — Профгигиена и реминерализация (Базовый)
 	5: [

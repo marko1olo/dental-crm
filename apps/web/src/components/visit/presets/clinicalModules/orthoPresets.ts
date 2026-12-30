@@ -25,7 +25,7 @@ export const AUTOPILOT_ORTHO_WIRE_CHANGE: DoctorAutopilotPreset = {
 // ── ОРТОДОНТИЯ: АКТИВАЦИЯ ЭЛАЙНЕРОВ (K07.2) ──
 export const AUTOPILOT_ORTHO_ALIGNER_ACTIVATION: DoctorAutopilotPreset = {
 	id: "autopilot_ortho_aligner_activation",
-	title: "Активация элайнеров (контроль трекинга, выдача капп, A16.07.046)",
+	title: "Активация элайнеров (контроль трекинга, выдача капп, A16.07.047)",
 	shortBadge: "Элайнеры",
 	category: "orthodontics",
 	icd10: "K07.2",
@@ -39,7 +39,7 @@ export const AUTOPILOT_ORTHO_ALIGNER_ACTIVATION: DoctorAutopilotPreset = {
 		"1. Осмотр полости рта, оценка динамики перемещения зубов, контроль припасовки текущего сета.\n" +
 		"2. Межзубная калиброванная сепарация (IPR) 0.2 мм в запланированных сегментах.\n" +
 		"3. Примерка и выдача следующих пар капп (сеты на руки), инструктаж по графику смены каждые 10-14 дней.",
-	service804n: { code804n: "A16.07.046", title: "Ортодонтическая коррекция с применением элайнеров", basePriceRub: 3000, category: "orthodontics" },
+	service804n: { code804n: "A16.07.047", title: "Ортодонтическая коррекция с применением элайнеров", basePriceRub: 3000, category: "orthodontics" },
 	recommendations: "Ношение элайнеров 20-22 часа в сутки. Снятие только во время еды и чистки. Визит через 4-6 недель.",
 };
 

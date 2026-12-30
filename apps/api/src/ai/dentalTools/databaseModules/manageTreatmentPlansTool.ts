@@ -4,8 +4,12 @@
  * Strictly uses BIGINT *Kopecks and `allocateGlobalDiscountCents` (Mandate 8bm).
  */
 
-import { allocateGlobalDiscountCents, kopecksToNumericString } from "@dental/shared";
-import { CANONICAL_CLINICAL_BUNDLES } from "@dental/shared/clinical/bundles";
+import { allocateGlobalDiscountCents, isDemoOrganizationId, kopecksToNumericString } from "@dental/shared";
+import {
+	CANONICAL_CLINICAL_BUNDLES,
+	resolveServicePriceAgainstCatalog,
+	type ClinicalBundleItemTemplate,
+} from "@dental/shared/clinical/bundles";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -15,6 +19,11 @@ import {
 	treatmentPlanStages,
 	treatmentPlans,
 } from "../../../db/schema.js";
+import {
+	loadCatalogMatchesForBundle,
+	type BundleCatalogLookup,
+} from "../../../routes/clinicalBundlesRoutes.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -33,6 +42,44 @@ import {
 
 const READ_ACTIONS = new Set(["list_plans", "get_plan", "list_bundles"]);
 const HARD_LOCK_ACTIONS = new Set(["update_plan_status", "delete_item"]);
+
+function resolveAiBundleItemPrice(
+	item: ClinicalBundleItemTemplate,
+	lookup: BundleCatalogLookup,
+	isDemo: boolean,
+): {
+	readonly priceId: string;
+	readonly priceKopecks: bigint;
+	readonly requiresManualPricing: boolean;
+} {
+	const catalogRows = Array.from(
+		new Set([
+			...lookup.byCode.values(),
+			...lookup.byOrder804n.values(),
+			...lookup.byTitle.values(),
+		]),
+	);
+	const resolved = resolveServicePriceAgainstCatalog(
+		{
+			id: item.id,
+			serviceCode: item.serviceCode,
+			nomenclatureCode: item.code804n || item.serviceCode,
+			code804n: item.code804n || item.serviceCode,
+			title: item.name,
+			defaultPriceKopecks: item.defaultPriceKopecks,
+			defaultPriceRub: item.defaultPriceRub,
+			requiredByDefault: item.defaultSelected !== false,
+			category: item.category,
+		},
+		catalogRows,
+		{ isDemoMode: isDemo },
+	);
+	return {
+		priceId: resolved.priceId ?? item.serviceCode,
+		priceKopecks: BigInt(Math.round(resolved.priceKopecks)),
+		requiresManualPricing: resolved.requiresManualPricing,
+	};
+}
 
 export const manageTreatmentPlansSchema = z.discriminatedUnion("action", [
 	z.object({
@@ -197,23 +244,66 @@ export async function handleManageTreatmentPlans(
 							b.category.toLowerCase().includes(q),
 					)
 				: CANONICAL_CLINICAL_BUNDLES;
-			return {
-				success: true,
-				count: filtered.length,
-				bundles: filtered.map((b) => {
-					const total = formatMoney(BigInt(Math.round(b.totalPriceKopecks)));
+			const isDemo = isDemoShowcaseMode() && isDemoOrganizationId(orgId);
+			return withToolTenantDb(
+				context,
+				async (tx) => {
+					const allItems = filtered.flatMap((b) =>
+						b.items.filter((it) => it.defaultSelected !== false),
+					);
+					const catalogLookup = await loadCatalogMatchesForBundle(tx, orgId, allItems);
+					let requiresManualCount = 0;
+					const bundles = filtered.map((b) => {
+						const defaultItems = b.items.filter((it) => it.defaultSelected !== false);
+						let totalKopecks = 0n;
+						const unresolvedServices: Array<{
+							serviceCode: string;
+							code804n: string;
+							name: string;
+						}> = [];
+						for (const it of defaultItems) {
+							const resolved = resolveAiBundleItemPrice(it, catalogLookup, isDemo);
+							totalKopecks += resolved.priceKopecks;
+							if (resolved.requiresManualPricing) {
+								unresolvedServices.push({
+									serviceCode: it.serviceCode,
+									code804n: it.code804n || it.serviceCode,
+									name: it.name,
+								});
+							}
+						}
+						const hasUnresolved = unresolvedServices.length > 0;
+						if (hasUnresolved) requiresManualCount += 1;
+						const hasCompletePrice = defaultItems.length > 0 && !hasUnresolved;
+						const total = hasCompletePrice ? formatMoney(totalKopecks) : null;
+						return {
+							id: b.id,
+							name: b.title,
+							category: b.category,
+							requiresTooth: b.requiresTooth,
+							totalPriceKopecks: total ? total.kopecks : null,
+							totalPriceFormatted: total ? total.formatted : null,
+							matchedTotalPriceKopecks:
+								totalKopecks > 0n ? Number(totalKopecks) : 0,
+							requiresManualPricing: hasUnresolved,
+							unresolvedServices,
+							itemsCount: b.items.length,
+						};
+					});
+					const priceNote =
+						requiresManualCount > 0
+							? ` Для ${requiresManualCount} из ${filtered.length} комплексов цены в прейскуранте не заполнены — требуется ручная оценка.`
+							: "";
 					return {
-						id: b.id,
-						name: b.title,
-						category: b.category,
-						requiresTooth: b.requiresTooth,
-						totalPriceKopecks: total.kopecks,
-						totalPriceFormatted: total.formatted,
-						itemsCount: b.items.length,
+						success: true,
+						count: filtered.length,
+						requiresManualPricing: requiresManualCount > 0,
+						bundles,
+						message: `Доступно готовых клинических комплексов: ${filtered.length}.${priceNote}`,
 					};
-				}),
-				message: `Доступно готовых клинических комплексов: ${filtered.length}.`,
-			};
+				},
+				{ readOnly: true },
+			);
 		}
 
 		case "list_plans": {
@@ -670,16 +760,31 @@ export async function handleManageTreatmentPlans(
 					.limit(1);
 				if (!plan) return buildNotFoundOutcome("План лечения не найден в текущей клинике.");
 				const tooth = bundle.requiresTooth ? args.toothNumber ?? bundle.defaultTooth : undefined;
+				const isDemo = isDemoShowcaseMode() && isDemoOrganizationId(orgId);
+				const catalogLookup = await loadCatalogMatchesForBundle(tx, orgId, selectedItems);
+				const unresolvedServices: Array<{
+					serviceCode: string;
+					code804n: string;
+					name: string;
+				}> = [];
 				for (const it of selectedItems) {
-					const unitKop = BigInt(Math.round(it.defaultPriceKopecks));
+					const resolved = resolveAiBundleItemPrice(it, catalogLookup, isDemo);
+					const unitKop = resolved.priceKopecks;
+					if (resolved.requiresManualPricing) {
+						unresolvedServices.push({
+							serviceCode: it.serviceCode,
+							code804n: it.code804n || it.serviceCode,
+							name: it.name,
+						});
+					}
 					await tx.insert(treatmentPlanItemsNew).values({
 						organizationId: orgId,
 						planId: plan.id,
 						toothNumber: tooth ?? null,
-						priceId: it.serviceCode,
+						priceId: resolved.priceId,
 						name: tooth ? `[Зуб ${tooth}] ${it.name}` : it.name,
 						quantity: 1,
-						price: kopecksToNumericString(Number(unitKop)),
+						price: kopecksToNumericString(unitKop),
 						discount: "0.00",
 						priceKopecks: unitKop,
 						discountKopecks: 0n,
@@ -690,6 +795,13 @@ export async function handleManageTreatmentPlans(
 				}
 				const total = await recomputePlanTotalInTx(tx, orgId, plan.id);
 				const money = formatMoney(total);
+				const hasUnresolved = unresolvedServices.length > 0;
+				const unresolvedNames = unresolvedServices.map((u) => u.name).join(", ");
+				const pricingNotice = hasUnresolved
+					? unresolvedServices.length === selectedItems.length
+						? ` Позиции добавлены без цены — заполните в прейскуранте или плане: ${unresolvedNames}.`
+						: ` Без цены в прейскуранте (${unresolvedServices.length} из ${selectedItems.length}) — заполните в плане: ${unresolvedNames}.`
+					: "";
 				return {
 					success: true,
 					patientId: plan.patientId,
@@ -698,7 +810,9 @@ export async function handleManageTreatmentPlans(
 					addedItemsCount: selectedItems.length,
 					totalPriceKopecks: money.kopecks,
 					totalPriceFormatted: money.formatted,
-					message: `Комплекс «${bundle.title}» (${selectedItems.length} поз.) добавлен в план. Итог: ${money.formatted}.`,
+					requiresManualPricing: hasUnresolved,
+					unresolvedServices,
+					message: `Комплекс «${bundle.title}» (${selectedItems.length} поз.) добавлен в план. Итог: ${money.formatted}.${pricingNotice}`,
 				};
 			});
 		}

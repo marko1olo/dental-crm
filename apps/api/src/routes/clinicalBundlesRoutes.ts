@@ -123,7 +123,7 @@ export function resolveBundleItemPricing(
 	};
 }
 
-async function loadCatalogMatchesForBundle(
+export async function loadCatalogMatchesForBundle(
 	tx: TenantDb,
 	organizationId: string,
 	selectedItems: readonly ApiBundleItemTemplate[],

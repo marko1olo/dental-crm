@@ -40,6 +40,13 @@ import {
 
 export type { PricelistInputItem };
 
+export function resolveQuickBundlePriceKopecks(
+	bundle: PricelistClinicalBundle,
+	isDemo: boolean,
+): number | null {
+	return isDemo ? bundle.priceKopecks : null;
+}
+
 export interface PricelistStudioModalProps extends UsePricelistStudioStateOptions {
 	readonly onClose: () => void;
 	readonly adminSecret?: string | undefined;
@@ -192,24 +199,29 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 						<span>Готовые комплексы:</span>
 					</div>
 					<div className="pricelist-quick-bundles-scroll hidden md:flex">
-						{CANONICAL_CLINICAL_BUNDLES.map((bundle: PricelistClinicalBundle) => (
-							<DenteButton
-								key={bundle.id}
-								variant="secondary"
-								size="sm"
-								className="rounded-full"
-								onClick={() => handleApplyQuickBundle(bundle)}
-								title={`${bundle.description} · Нажмите для добавления`}
-								leftIcon={<Package className="w-3.5 h-3.5" />}
-							>
-								<span className="inline-flex items-center gap-1.5">
-									<span className="font-medium">{bundle.shortTitle}</span>
-									<span className="text-[var(--primary-text)] font-semibold">
-										<DenteMoney kopecks={bundle.priceKopecks} size="xs" />
+						{CANONICAL_CLINICAL_BUNDLES.map((bundle: PricelistClinicalBundle) => {
+							const displayPriceKop = resolveQuickBundlePriceKopecks(bundle, isDemoShowcaseMode());
+							return (
+								<DenteButton
+									key={bundle.id}
+									variant="secondary"
+									size="sm"
+									className="rounded-full"
+									onClick={() => handleApplyQuickBundle(bundle)}
+									title={`${bundle.description} · Нажмите для добавления`}
+									leftIcon={<Package className="w-3.5 h-3.5" />}
+								>
+									<span className="inline-flex items-center gap-1.5">
+										<span className="font-medium">{bundle.shortTitle}</span>
+										{displayPriceKop !== null ? (
+											<span className="text-[var(--primary-text)] font-semibold">
+												<DenteMoney kopecks={displayPriceKop} size="xs" />
+											</span>
+										) : null}
 									</span>
-								</span>
-							</DenteButton>
-						))}
+								</DenteButton>
+							);
+						})}
 					</div>
 					<div className="w-full min-w-0 md:hidden">
 						<DenteSelect
@@ -222,10 +234,16 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 								const matched = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === bundleId);
 								if (matched) handleApplyQuickBundle(matched);
 							}}
-							options={CANONICAL_CLINICAL_BUNDLES.map((bundle) => ({
-								value: bundle.id,
-								label: `${bundle.shortTitle} · ${formatKopecksToRubles(bundle.priceKopecks)}`,
-							}))}
+							options={CANONICAL_CLINICAL_BUNDLES.map((bundle) => {
+								const displayPriceKop = resolveQuickBundlePriceKopecks(bundle, isDemoShowcaseMode());
+								return {
+									value: bundle.id,
+									label:
+										displayPriceKop !== null
+											? `${bundle.shortTitle} · ${formatKopecksToRubles(displayPriceKop)}`
+											: bundle.shortTitle,
+								};
+							})}
 						/>
 					</div>
 				</div>

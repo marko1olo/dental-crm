@@ -72,10 +72,14 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 			"Header button must keep data-testid='btn-open-soap-templates-modal-bar'",
 		);
 
-		// Segmented bar tab must say 'Экспресс-шаблоны SOAP (45)'
+		// Segmented bar tab must say 'Экспресс-шаблоны (45)' without dev jargon 'SOAP'
 		assert.ok(
-			cleanHtml.includes(`Экспресс-шаблоны SOAP (${CLINICAL_SOAP_PRESETS.length})`),
-			`Segmented bar tab must say 'Экспресс-шаблоны SOAP (${CLINICAL_SOAP_PRESETS.length})'`,
+			cleanHtml.includes(`Экспресс-шаблоны (${CLINICAL_SOAP_PRESETS.length})`),
+			`Segmented bar tab must say 'Экспресс-шаблоны (${CLINICAL_SOAP_PRESETS.length})'`,
+		);
+		assert.ok(
+			!cleanHtml.includes("SOAP"),
+			"Segmented bar tab must not expose dev jargon 'SOAP'",
 		);
 
 		// Dissonance elimination check: 'Все шаблоны (1 142)' must NOT appear in the markup

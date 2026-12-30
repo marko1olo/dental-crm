@@ -174,6 +174,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 				assert.ok(prodHtml.includes("Загрузить типовой прайс"));
 				assert.equal(prodHtml.includes("Лечение кариеса (световая пломба)"), false);
 				assert.equal(prodHtml.includes("Установка дентального имплантата (этап 1)"), false);
+				assert.equal(prodHtml.includes("41\u00A0500\u00A0₽"), false, "Prod Day-1 quick bundle chips must not leak template prices");
 			} finally {
 				setRuntimeDemoMode(null);
 			}
@@ -185,6 +186,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 				);
 				assert.ok(demoHtml.includes("Лечение кариеса (световая пломба)"));
 				assert.ok(demoHtml.includes("Установка дентального имплантата (этап 1)"));
+				assert.ok(demoHtml.includes("41\u00A0500\u00A0₽"), "Demo mode keeps showcase bundle prices");
 			} finally {
 				setRuntimeDemoMode(null);
 			}
