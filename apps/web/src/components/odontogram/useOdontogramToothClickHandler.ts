@@ -24,6 +24,7 @@ export function useOdontogramToothClickHandler({
 	teethDataRef,
 	updateToothState,
 	patientId,
+	catalog,
 }: UseOdontogramToothClickHandlerParams) {
 	// Keep fast-changing selection arrays in refs so handleToothClick reference stays 100% stable
 	// across 1-tooth selection clicks and all 31 untouched Wheeler 2.5D cells skip re-render.
@@ -136,6 +137,7 @@ export function useOdontogramToothClickHandler({
 		activeSurfaces,
 		updateToothState,
 		patientId,
+		catalog,
 		setRadialMenuData,
 		setMenuConfig,
 	});

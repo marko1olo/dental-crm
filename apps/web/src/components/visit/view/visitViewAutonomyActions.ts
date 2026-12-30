@@ -143,7 +143,7 @@ export function executeApplyHygienePresetAutonomy({
 		if (!visitNoteForm?.objectiveStatus) {
 			updateVisitNoteField("objectiveStatus", hygieneObj);
 		}
-		const hygieneTreatment = "Проведена комплексная профессиональная гигиена полости рта: ультразвуковое удаление над- и поддесневых зубных отложений (скалер Woodpecker), воздушно-абразивная полировка Air-Flow (порошок на основе глицина), полировка пастой Kerr Cleanic. Антисептическая обработка десневого края 0.05% раствором хлоргексидина. Глубокое фторирование эмали фторлаком Bifluorid 12.";
+		const hygieneTreatment = "Проведена комплексная профессиональная гигиена полости рта: ультразвуковое удаление над- и поддесневых зубных отложений (ультразвуковой скалер), воздушно-абразивная полировка (порошок на основе глицина), полировка низкоабразивной пастой. Антисептическая обработка десневого края 0.05% раствором хлоргексидина. Глубокое фторирование эмали фторлаком 5% NaF.";
 		const currentTreatment = visitNoteForm?.treatmentPlan || "";
 		const updatedTreatment = currentTreatment ? `${currentTreatment}\n\n${hygieneTreatment}` : hygieneTreatment;
 		updateVisitNoteField("treatmentPlan", updatedTreatment);
@@ -175,8 +175,8 @@ export function executeApplyAnesthesiaPresetAutonomy({
 	const safety = parseSafetyProfileFromText(combinedText);
 
 	let anesthesiaText =
-		"Анестезия: инфильтрационная / проводниковая Sol. Articaini 4% с эпинефрином 1:100 000 — 1.7 мл (Артикаин). Анестезия наступила через 3 минуты, глубокая, достаточная для безболезненного вмешательства. Без осложнений.";
-	let toastMessage = "Добавлена стандартная анестезия: Sol. Articaini 4%";
+		"Анестезия: инфильтрационная / проводниковая артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Анестезия наступила через 3 минуты, глубокая, достаточная для безболезненного вмешательства. Без осложнений.";
+	let toastMessage = "Добавлена стандартная анестезия: артикаин 4%";
 
 	if (
 		safety.hasHypertension ||
@@ -188,8 +188,8 @@ export function executeApplyAnesthesiaPresetAutonomy({
 		combinedText.includes("ибс")
 	) {
 		anesthesiaText =
-			"Анестезия (кардио-протокол): инфильтрационная / проводниковая Sol. Mepivacaini 3% без вазоконстриктора (Скандонест) — 1.7 мл. Анестезия наступила через 3 минуты, гемодинамика стабильная, АД и пульс в норме. Без осложнений.";
-		toastMessage = "Добавлена кардио-безопасная анестезия: Sol. Mepivacaini 3% plain";
+			"Анестезия (кардио-протокол): инфильтрационная / проводниковая мепивакаин 3% без вазоконстриктора — 1.7 мл. Анестезия наступила через 3 минуты, гемодинамика стабильная, АД и пульс в норме. Без осложнений.";
+		toastMessage = "Добавлена кардио-безопасная анестезия: мепивакаин 3%";
 	} else if (
 		safety.hasArticaineAllergy ||
 		safety.hasSulfiteAllergy ||
@@ -198,8 +198,8 @@ export function executeApplyAnesthesiaPresetAutonomy({
 		combinedText.includes("сульфит")
 	) {
 		anesthesiaText =
-			"Анестезия (гипоаллергенный протокол): Sol. Mepivacaini 3% без вазоконстриктора и без сульфитных консервантов (Скандонест) — 1.7 мл. Без признаков аллергических реакций.";
-		toastMessage = "Добавлена гипоаллергенная анестезия: Sol. Mepivacaini 3%";
+			"Анестезия (гипоаллергенный протокол): мепивакаин 3% без вазоконстриктора и без сульфитных консервантов — 1.7 мл. Без признаков аллергических реакций.";
+		toastMessage = "Добавлена гипоаллергенная анестезия: мепивакаин 3%";
 	} else if (
 		(safety.pregnancyTrimester && safety.pregnancyTrimester !== "none") ||
 		combinedText.includes("беременн") ||
@@ -207,8 +207,8 @@ export function executeApplyAnesthesiaPresetAutonomy({
 		combinedText.includes("триместр")
 	) {
 		anesthesiaText =
-			"Анестезия (гестационный протокол): инфильтрационная Sol. Articaini 4% с минимальным содержанием эпинефрина 1:200 000 — 1.7 мл. Без осложнений.";
-		toastMessage = "Добавлена безопасная анестезия для беременных: Sol. Articaini 1:200 000";
+			"Анестезия (гестационный протокол): инфильтрационная артикаин 4% с минимальным содержанием эпинефрина 1:200 000 — 1.7 мл. Без осложнений.";
+		toastMessage = "Добавлена безопасная анестезия для беременных: артикаин 4% 1:200 000";
 	}
 
 	if (typeof updateVisitNoteField === "function") {

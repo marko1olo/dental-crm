@@ -172,6 +172,7 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 		setSelectedToothForMenu,
 		selectedSurfaces,
 		setSelectedSurfaces,
+		catalog: dashboard?.serviceCatalog,
 	});
 
 	const handleTabChange = useCallback((newTab: string) => {

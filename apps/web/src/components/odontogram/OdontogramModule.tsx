@@ -98,6 +98,7 @@ export const OdontogramModule = React.memo(
 				teethDataRef: syncFacade?.sync?.teethDataRef ?? fallbackTeethDataRef,
 				updateToothState: syncFacade?.sync?.updateToothState ?? NOOP,
 				patientId,
+				catalog: syncFacade?.clinicServiceCatalog,
 			});
 
 		useOdontogramHotkeys({

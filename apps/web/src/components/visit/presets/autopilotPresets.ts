@@ -132,7 +132,7 @@ export function build1ClickPeriodontitisPreset(
 }
 
 /**
- * Построитель протокола комплексной профгигиены Air-Flow (K05.1).
+ * Построитель протокола комплексной воздушно-абразивной профгигиены (K05.1).
  */
 export function build1ClickHygienePreset(
 	toothNumber?: number | null,

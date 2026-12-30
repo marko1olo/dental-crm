@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { dispatchOdontogramSoapAndBundle } from "./odontogramModuleConstants";
 import type { RadialMenuAnchorData } from "./OdontogramViewModals";
 import type { ToothActionMenuConfig } from "./toothActionMenuTypes";
+import type { CatalogItemLike } from "@dental/shared";
 import type { ToothState } from "./ToothChart";
 
 export interface UseOdontogramApplyToothStateParams {
@@ -14,6 +15,7 @@ export interface UseOdontogramApplyToothStateParams {
 		surfaces: readonly string[],
 	) => Promise<void>;
 	readonly patientId: string;
+	readonly catalog?: readonly CatalogItemLike[] | null | undefined;
 	readonly setRadialMenuData?: ((data: RadialMenuAnchorData | null) => void) | undefined;
 	readonly setMenuConfig?: React.Dispatch<
 		React.SetStateAction<ToothActionMenuConfig | null>
@@ -25,6 +27,7 @@ export function useOdontogramApplyToothState({
 	activeSurfaces,
 	updateToothState,
 	patientId,
+	catalog,
 	setRadialMenuData,
 	setMenuConfig,
 }: UseOdontogramApplyToothStateParams) {
@@ -50,6 +53,7 @@ export function useOdontogramApplyToothState({
 				findings,
 				patientId,
 				isTreatmentPerformedToday: opts?.isTreatmentPerformedToday ?? false,
+				...(catalog !== undefined ? { catalog } : {}),
 			});
 			if (setRadialMenuData) setRadialMenuData(null);
 			if (setMenuConfig) setMenuConfig(null);
@@ -59,6 +63,7 @@ export function useOdontogramApplyToothState({
 			updateToothState,
 			activeSurfaces,
 			patientId,
+			catalog,
 			setRadialMenuData,
 			setMenuConfig,
 		],

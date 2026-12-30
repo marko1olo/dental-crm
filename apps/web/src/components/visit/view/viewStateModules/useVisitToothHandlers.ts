@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect } from "react";
+import type { CatalogItemLike } from "@dental/shared";
 import { useVisitStore } from "../../../../store/visitStore";
 import {
 	mergeMultiToothDiagnoses,
@@ -66,6 +67,7 @@ export interface UseVisitToothHandlersParams {
 	setSelectedToothForMenu: (v: { code: string; label?: string; state?: string } | null) => void;
 	selectedSurfaces: string[];
 	setSelectedSurfaces: React.Dispatch<React.SetStateAction<string[]>>;
+	catalog?: readonly CatalogItemLike[] | null | undefined;
 }
 
 export function useVisitToothHandlers({
@@ -79,6 +81,7 @@ export function useVisitToothHandlers({
 	setSelectedToothForMenu,
 	selectedSurfaces,
 	setSelectedSurfaces,
+	catalog,
 }: UseVisitToothHandlersParams) {
 	const appendToEMKField = useCallback((field: string, text: string) => {
 		if (typeof updateVisitNoteField === "function") {
@@ -199,6 +202,7 @@ export function useVisitToothHandlers({
 					state: state as ToothState,
 					findings: [{ toothNumber: toothNum, state: state as ToothState, ...surfacesProp }],
 					patientId: activePatient.id,
+					...(catalog !== undefined ? { catalog } : {}),
 				});
 
 				// Async background persist to PostgreSQL with surfaces MODPV
@@ -245,7 +249,7 @@ export function useVisitToothHandlers({
 		}
 		setSelectedSurfaces([]);
 		setSelectedToothForMenu(null);
-	}, [selectedToothForMenu, selectedSurfaces, setToothState, activePatient, visitNoteForm, updateVisitNoteField, appendToEMKField, setSelectedSurfaces, setSelectedToothForMenu]);
+	}, [selectedToothForMenu, selectedSurfaces, setToothState, activePatient, visitNoteForm, updateVisitNoteField, appendToEMKField, setSelectedSurfaces, setSelectedToothForMenu, catalog]);
 
 	const handleSelectSurface = useCallback((surf: string) => {
 		setSelectedSurfaces((prev) =>

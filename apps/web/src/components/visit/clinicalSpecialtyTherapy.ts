@@ -43,9 +43,9 @@ export const HYGIENE_SECTION: ClinicalSpecialtySection = {
 	label: "Гигиена",
 	icon: Sparkles,
 	items: [
-		{ presetId: "hygiene_complex", label: "Комплексная профгигиена", subtext: "УЗ + Air-Flow", compactSubtext: "УЗ + Air-Flow" },
+		{ presetId: "hygiene_complex", label: "Комплексная профгигиена", subtext: "УЗ + воздушно-абразивная чистка", compactSubtext: "УЗ + полировка" },
 		{ presetId: "hygiene_k036", label: "Снятие зубных отложений", subtext: "УЗ-скейлинг", compactSubtext: "УЗ-скейлинг" },
-		{ presetId: "hygiene_and_caries_mixed", label: "Порошкоструйная чистка", subtext: "Air-Flow чистка", compactSubtext: "Air-Flow чистка" },
+		{ presetId: "hygiene_and_caries_mixed", label: "Порошкоструйная чистка", subtext: "Воздушно-абразивная чистка", compactSubtext: "Воздушно-абразивная" },
 		{ presetId: "cold_hot_sensitivity", label: "Реминерализация", subtext: "Фторирование", compactSubtext: "Фторирование" },
 	],
 };

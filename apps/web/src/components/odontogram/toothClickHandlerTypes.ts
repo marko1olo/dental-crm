@@ -1,4 +1,5 @@
 import type React from "react";
+import type { CatalogItemLike } from "@dental/shared";
 import type { RadialMenuAnchorData } from "./OdontogramViewModals";
 import type { ToothActionMenuConfig } from "./toothActionMenuTypes";
 import type { ToothData, ToothState } from "./ToothChart";
@@ -21,4 +22,5 @@ export interface UseOdontogramToothClickHandlerParams {
 		surfaces: readonly string[],
 	) => Promise<void>;
 	readonly patientId: string;
+	readonly catalog?: readonly CatalogItemLike[] | null | undefined;
 }
