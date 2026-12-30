@@ -15,8 +15,8 @@
  * 3. Full non-test production scan across ALL of `apps/web/src` confirms 0 files / 0 hits for
  *    `var(--(?:warn-border|bad-border|bad-line|bad-soft|rust-soft|warning-soft|danger-soft), ...)`.
  * 4. `01-tokens.css` defines all 6 real status tokens and referenced vars across all 11 themes,
- *    keeps ghost token `--bad-border` strictly absent, and documents the `--bad-line === --bad-bg`
- *    border-visibility invariant (1.00:1 on `--bad-bg`, 1.12–1.45:1 on `--paper`).
+ *    keeps ghost token `--bad-border` strictly absent, and enforces crisp `--bad-line` contrast
+ *    (`--bad-line !== --bad-bg`, >= 1.5:1 on `--paper` and `--bad-bg` across all 11 themes).
  * 5. Status fg/bg pairs used in Wave 2B pass WCAG 2.1 AA (>= 4.5:1) across all 11 live themes.
  * 6. Synthetic negative guards catch all 7 status fallbacks, nested fallbacks, ghost `--bad-border`,
  *    and undefined `var(--...)` references while sparing clean bare tokens.
@@ -616,7 +616,7 @@ describe("Batch 289: Wave 2B final status token fallbacks (27 files / 50 hits ->
 		);
 	});
 
-	it("3. 01-tokens.css defines all 6 real tokens across 11 themes, keeps --bad-border absent, and exposes --bad-line === --bad-bg risk", () => {
+	it("3. 01-tokens.css defines all 6 real tokens across 11 themes, keeps --bad-border absent, and enforces visible --bad-line contrast", () => {
 		for (const tok of DEFINED_6_STATUS_TOKENS) {
 			const rootResolved = resolveToken(PARSED_TOKENS, tok, null);
 			assert.ok(rootResolved && rootResolved.value.trim().length > 0, `Missing ${tok} on :root`);
@@ -661,18 +661,23 @@ describe("Batch 289: Wave 2B final status token fallbacks (27 files / 50 hits ->
 			}
 		}
 
-		// Record measured --bad-line border contrast defect (CbctSecondStudyModal:502, DeliveryZeroChannelsAlert:8, dentalLabTeeth:77)
+		// Verify --bad-line is distinct from --bad-bg and visibly contrasts against --paper and --bad-bg across all 11 themes
 		for (const theme of ALL_11_THEMES) {
 			const badLine = resolveToken(PARSED_TOKENS, "--bad-line", theme);
 			const badBg = resolveToken(PARSED_TOKENS, "--bad-bg", theme);
 			const paper = resolveToken(PARSED_TOKENS, "--paper", theme);
 			assert.ok(badLine && badBg && paper);
-			assert.equal(badLine.value, badBg.value, `${theme}: --bad-line currently aliases --bad-bg`);
+			assert.notEqual(badLine.value, badBg.value, `${theme}: --bad-line must not alias --bad-bg`);
 			const cPaper = parseColor(paper.value);
+			const cBg = parseColor(badBg.value);
 			const cLine = parseColor(badLine.value);
-			const effLine = cLine[3] < 1 ? alphaOver(cLine, cPaper) : cLine;
-			const ratioVsPaper = contrastRatio(effLine, cPaper);
-			assert.ok(ratioVsPaper < 1.5, `${theme}: unexpected --bad-line/paper contrast ${ratioVsPaper.toFixed(2)}`);
+			const effBg = cBg[3] < 1 ? alphaOver(cBg, cPaper) : cBg;
+			const effLineOnPaper = cLine[3] < 1 ? alphaOver(cLine, cPaper) : cLine;
+			const effLineOnBadBg = cLine[3] < 1 ? alphaOver(cLine, effBg) : cLine;
+			const ratioVsPaper = contrastRatio(effLineOnPaper, cPaper);
+			const ratioVsBadBg = contrastRatio(effLineOnBadBg, effBg);
+			assert.ok(ratioVsPaper >= 1.5, `${theme}: --bad-line/paper contrast ${ratioVsPaper.toFixed(2)} < 1.5`);
+			assert.ok(ratioVsBadBg >= 1.5, `${theme}: --bad-line/bad-bg contrast ${ratioVsBadBg.toFixed(2)} < 1.5`);
 		}
 	});
 

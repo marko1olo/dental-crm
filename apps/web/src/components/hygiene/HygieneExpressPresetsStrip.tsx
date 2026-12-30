@@ -138,15 +138,15 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetHygieneSevere}
-						className="secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-[var(--foreground)] border-[var(--danger,#ef4444)]/40 text-xs font-medium justify-between gap-1.5 active:scale-95 shadow-2xs shrink-0"
+						className="secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-[var(--foreground)] border-[var(--danger)]/40 text-xs font-medium justify-between gap-1.5 active:scale-95 shadow-2xs shrink-0"
 						title="Неудовлетворительная гигиена: OHI-S = 3.2, массивные отложения, BOP+"
 						data-testid="hygiene-preset-severe"
 					>
 						<div className="flex items-center gap-1">
-							<ShieldAlert size={14} className="text-[var(--danger,#ef4444)] shrink-0" />
+							<ShieldAlert size={14} className="text-[var(--danger)] shrink-0" />
 							<span>Неудовл.</span>
 						</div>
-						<span className="text-[11px] font-mono font-bold text-[var(--danger,#ef4444)] shrink-0">3.2</span>
+						<span className="text-[11px] font-mono font-bold text-[var(--danger)] shrink-0">3.2</span>
 					</DenteButton>
 				</div>
 
@@ -251,7 +251,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-periodontitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
-							<ShieldAlert size={13} className="text-[var(--danger,#ef4444)] shrink-0" />
+							<ShieldAlert size={13} className="text-[var(--danger)] shrink-0" />
 							<span className="truncate">Пародонтит средний</span>
 						</div>
 						<span className="text-[10px] text-[var(--muted)] truncate">карманы 4–5 мм, рецессия</span>
@@ -266,7 +266,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-severe-periodontitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
-							<ShieldAlert size={13} className="text-[var(--danger,#ef4444)] shrink-0" />
+							<ShieldAlert size={13} className="text-[var(--danger)] shrink-0" />
 							<span className="truncate">Пародонтит тяжелый</span>
 						</div>
 						<span className="text-[10px] text-[var(--muted)] truncate">карманы ≥ 6 мм, подвижность</span>

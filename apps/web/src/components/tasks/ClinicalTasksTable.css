@@ -62,14 +62,14 @@
 
 .deadline-chip--overdue-has-items {
 	background: var(--paper-soft);
-	color: var(--danger, #ef4444);
-	border-color: var(--danger, #ef4444);
+	color: var(--danger);
+	border-color: var(--danger);
 }
 
 .deadline-chip--overdue-active {
-	background: var(--danger, #ef4444);
+	background: var(--danger);
 	color: #ffffff;
-	border-color: var(--danger, #ef4444);
+	border-color: var(--danger);
 	font-weight: 600;
 }
 
@@ -268,8 +268,8 @@
 
 .task-deadline-badge--danger {
 	background: var(--paper-soft);
-	color: var(--danger, #ef4444);
-	border: 1px solid var(--danger, #ef4444);
+	color: var(--danger);
+	border: 1px solid var(--danger);
 }
 
 .task-deadline-badge--warning {
@@ -316,7 +316,7 @@
 }
 
 .mobile-task-card--overdue {
-	border-color: var(--danger, #ef4444);
+	border-color: var(--danger);
 }
 
 .mobile-checkbox {

@@ -14,19 +14,19 @@ export type HeatmapTone = "neutral" | "success" | "warning-low" | "warning-high"
 export const TONE_TO_CLASS: Record<HeatmapTone, string> = {
 	neutral: "bg-[var(--paper-soft,#f1f5f9)] ring-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)] border-[var(--line,#e2e8f0)]",
 	success: "bg-[var(--teal-soft)] ring-[var(--teal-ring)] text-[var(--primary-text)] border-[var(--teal-border)]",
-	"warning-low": "bg-[var(--warning-soft)] ring-[var(--warning,#f59e0b)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
+	"warning-low": "bg-[var(--warning-soft)] ring-[var(--warning)] text-[var(--warning)] border-[var(--warning)]/30",
 	"warning-high": "bg-[var(--warning-soft)] ring-[var(--warning-strong,#d97706)] text-[var(--warning-strong,#d97706)] border-[var(--warning-strong,#d97706)]/40",
-	error: "bg-[var(--danger-soft)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
-	critical: "bg-[var(--danger-soft)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)] font-bold shadow-xs",
+	error: "bg-[var(--danger-soft)] ring-[var(--danger)] text-[var(--danger)] border-[var(--danger)]/30",
+	critical: "bg-[var(--danger-soft)] ring-[var(--danger)] text-[var(--danger)] border-[var(--danger)] font-bold shadow-xs",
 };
 
 export const TONE_TO_HEX: Record<HeatmapTone, string> = {
 	neutral: "var(--muted, #94a3b8)",
 	success: "var(--teal-text)",
-	"warning-low": "var(--warning, #f59e0b)",
+	"warning-low": "var(--warning)",
 	"warning-high": "var(--warning-strong, #d97706)",
-	error: "var(--danger, #ef4444)",
-	critical: "var(--danger, #ef4444)",
+	error: "var(--danger)",
+	critical: "var(--danger)",
 };
 
 export function probingDepthTone(pd: number | null | undefined, mode: "standard" | "clinical" = "standard"): HeatmapTone {

@@ -163,14 +163,14 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"
 						style={{
 							backgroundColor: "var(--danger-soft)",
-							borderColor: "var(--danger, #ef4444)",
-							color: "var(--danger, #ef4444)",
+							borderColor: "var(--danger)",
+							color: "var(--danger)",
 						}}
 						role="alert"
 						data-testid="cashbox-payment-error-alert"
 					>
 						<div className="flex items-center gap-2 min-w-0">
-							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger,#ef4444)]" />
+							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger)]" />
 							<span className="font-bold shrink-0">Ошибка кассы:</span>
 							<span className="truncate">{state.errorMessage}</span>
 						</div>
@@ -179,7 +179,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 							variant="ghost"
 							size="sm"
 							onClick={() => state.setErrorMessage(null)}
-							className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger,#ef4444)]"
+							className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger)]"
 							aria-label="Закрыть ошибку"
 							leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 						/>

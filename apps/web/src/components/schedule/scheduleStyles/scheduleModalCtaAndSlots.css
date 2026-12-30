@@ -91,15 +91,15 @@
 }
 
 .schedule-reservation-hatched--amber {
-	background-color: color-mix(in srgb, var(--warning, #d97706) 10%, var(--paper));
+	background-color: color-mix(in srgb, var(--warning) 10%, var(--paper));
 	background-image: repeating-linear-gradient(
 		-45deg,
 		transparent,
 		transparent 6px,
-		color-mix(in srgb, var(--warning, #d97706) 22%, transparent) 6px,
-		color-mix(in srgb, var(--warning, #d97706) 22%, transparent) 8px
+		color-mix(in srgb, var(--warning) 22%, transparent) 6px,
+		color-mix(in srgb, var(--warning) 22%, transparent) 8px
 	);
-	border-color: color-mix(in srgb, var(--warning, #d97706) 35%, var(--line));
+	border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
 }
 
 .schedule-reservation-hatched--red {

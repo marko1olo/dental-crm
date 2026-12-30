@@ -170,10 +170,10 @@ export async function applyCashBoxFiscalReceipt(
 					data.totalKopecks === 0
 						? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
 						: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-				operatorName: data.cashierFullName || null,
+				operatorName: data.cashierFullName?.trim() || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 				metadata: {
 					cashKopecks: cashKop,
 					prepaidKopecks: data.prepaidKopecks,
@@ -230,10 +230,10 @@ export async function applyCashBoxFiscalReceipt(
 				balanceBeforeKopecks: balanceBeforeKop,
 				balanceAfterKopecks: balanceAfterKop,
 				reasonText: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-				operatorName: data.cashierFullName || null,
+				operatorName: data.cashierFullName?.trim() || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 				metadata: {
 					electronicCardKopecks: data.electronicCardKopecks,
 					sbpKopecks: data.sbpKopecks,
@@ -290,10 +290,10 @@ export async function applyCashBoxFiscalReceipt(
 				balanceBeforeKopecks: mainBeforeKop,
 				balanceAfterKopecks: mainAfterKop,
 				reasonText: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-				operatorName: data.cashierFullName || null,
+				operatorName: data.cashierFullName?.trim() || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 				metadata: {
 					cashKopecks: cashKop,
 					totalKopecks: data.totalKopecks,
@@ -351,10 +351,10 @@ export async function applyCashBoxFiscalReceipt(
 					data.totalKopecks === 0
 						? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
 						: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-				operatorName: data.cashierFullName || null,
+				operatorName: data.cashierFullName?.trim() || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 				metadata: {
 					electronicCardKopecks: data.electronicCardKopecks,
 					sbpKopecks: data.sbpKopecks,
@@ -418,10 +418,10 @@ export async function applyCashBoxFiscalReceipt(
 				data.totalKopecks === 0
 					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
 					: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-			operatorName: data.cashierFullName || null,
+			operatorName: data.cashierFullName?.trim() || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-			kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+			kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 			metadata: {
 				cashKopecks: cashKop,
 				totalKopecks: data.totalKopecks,
@@ -479,10 +479,10 @@ export async function applyCashBoxFiscalReceipt(
 				data.totalKopecks === 0
 					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
 					: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
-			operatorName: data.cashierFullName || null,
+			operatorName: data.cashierFullName?.trim() || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-			kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+			kkmReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 			metadata: {
 				electronicCardKopecks: data.electronicCardKopecks,
 				sbpKopecks: data.sbpKopecks,

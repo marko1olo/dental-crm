@@ -76,8 +76,8 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 								olearySummary.pcrPercent <= 15
 									? "text-[var(--success,#10b981)]"
 									: olearySummary.pcrPercent <= 30
-										? "text-[var(--warning,#f59e0b)]"
-										: "text-[var(--danger,#e11d48)]"
+										? "text-[var(--warning)]"
+										: "text-[var(--danger)]"
 							}`}
 						>
 							{olearySummary.pcrPercent}%
@@ -88,7 +88,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 					</div>
 					<div className="text-[10px] font-semibold mt-1 pt-1 border-t border-[var(--line)] flex items-center justify-between">
 						<span className="text-[var(--muted)]">Хирургический допуск:</span>
-						<span className={olearySummary.isSurgicalClearanceMet ? "text-[var(--success,#10b981)]" : "text-[var(--danger,#e11d48)]"}>
+						<span className={olearySummary.isSurgicalClearanceMet ? "text-[var(--success,#10b981)]" : "text-[var(--danger)]"}>
 							{olearySummary.isSurgicalClearanceMet ? "Допущен (<=15%)" : "Требуется профгигиена"}
 						</span>
 					</div>
@@ -103,8 +103,8 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 								ohiResult.totalScore <= 0.6
 									? "text-[var(--success,#10b981)]"
 									: ohiResult.totalScore <= 1.6
-										? "text-[var(--warning,#f59e0b)]"
-										: "text-[var(--danger,#e11d48)]"
+										? "text-[var(--warning)]"
+										: "text-[var(--danger)]"
 							}`}
 						>
 							{ohiResult.totalScore.toFixed(1)}
@@ -128,8 +128,8 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 								pmaResult.pmaPercent === 0
 									? "text-[var(--success,#10b981)]"
 									: pmaResult.pmaPercent <= 25
-										? "text-[var(--warning,#f59e0b)]"
-										: "text-[var(--danger,#e11d48)]"
+										? "text-[var(--warning)]"
+										: "text-[var(--danger)]"
 							}`}
 						>
 							{pmaResult.pmaPercent}%
@@ -158,7 +158,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span
 							className={`font-bold ${
 								summary.deepPocketsCount > 0
-									? "text-[var(--danger,#e11d48)]"
+									? "text-[var(--danger)]"
 									: "text-[var(--success,#10b981)]"
 							}`}
 						>
