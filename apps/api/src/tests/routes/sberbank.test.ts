@@ -43,7 +43,12 @@ type SberbankEnvironment = {
 	terminalUser: string | undefined;
 	terminalPassword: string | undefined;
 	terminalToken: string | undefined;
+	appUrl: string | undefined;
+	publicWebUrl: string | undefined;
+	frontendUrl: string | undefined;
 };
+
+const TEST_APP_URL = "https://clinic-test.example.invalid";
 
 function isDatabaseUnavailable(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error);
@@ -63,10 +68,16 @@ function clearSberbankConfiguration(): SberbankEnvironment {
 		terminalUser: process.env.SBERBANK_TERMINAL_USER,
 		terminalPassword: process.env.SBERBANK_TERMINAL_PASSWORD,
 		terminalToken: process.env.SBERBANK_TERMINAL_TOKEN,
+		appUrl: process.env.APP_URL,
+		publicWebUrl: process.env.PUBLIC_WEB_URL,
+		frontendUrl: process.env.FRONTEND_URL,
 	};
 	delete process.env.SBERBANK_TERMINAL_USER;
 	delete process.env.SBERBANK_TERMINAL_PASSWORD;
 	delete process.env.SBERBANK_TERMINAL_TOKEN;
+	process.env.APP_URL = TEST_APP_URL;
+	delete process.env.PUBLIC_WEB_URL;
+	delete process.env.FRONTEND_URL;
 	return environment;
 }
 
@@ -85,6 +96,21 @@ function restoreSberbankConfiguration(environment: SberbankEnvironment): void {
 		delete process.env.SBERBANK_TERMINAL_TOKEN;
 	} else {
 		process.env.SBERBANK_TERMINAL_TOKEN = environment.terminalToken;
+	}
+	if (environment.appUrl === undefined) {
+		delete process.env.APP_URL;
+	} else {
+		process.env.APP_URL = environment.appUrl;
+	}
+	if (environment.publicWebUrl === undefined) {
+		delete process.env.PUBLIC_WEB_URL;
+	} else {
+		process.env.PUBLIC_WEB_URL = environment.publicWebUrl;
+	}
+	if (environment.frontendUrl === undefined) {
+		delete process.env.FRONTEND_URL;
+	} else {
+		process.env.FRONTEND_URL = environment.frontendUrl;
 	}
 }
 
@@ -366,5 +392,30 @@ describe("Sberbank Acquiring Routes", () => {
 		});
 		assert.equal(response.statusCode, 404, response.body);
 		assert.equal(response.json().error, "InvoiceNotFound");
+	});
+
+	test("POST /api/sberbank/pay returns 500 ReturnUrlNotConfigured when APP_URL is absent", async () => {
+		assertDatabaseAvailable(databaseAvailable);
+		const savedAppUrl = process.env.APP_URL;
+		delete process.env.APP_URL;
+		try {
+			const response = await app.inject({
+				method: "POST",
+				url: "/api/sberbank/pay",
+				headers: {
+					"x-dente-staff-token": staffToken,
+					"idempotency-key": randomUUID(),
+				},
+				payload: {
+					patientId: PATIENT_ID,
+					amountKopecks: 150000,
+				},
+			});
+			assert.equal(response.statusCode, 500, response.body);
+			assert.equal(response.json().error, "ReturnUrlNotConfigured");
+		} finally {
+			if (savedAppUrl === undefined) delete process.env.APP_URL;
+			else process.env.APP_URL = savedAppUrl;
+		}
 	});
 });

@@ -24,6 +24,16 @@ import type { Permission } from "./permissionMatrix.js";
 
 const permissionLogger = createApiLogger("permissionGuards");
 
+export class RoleMatrixOverridesUnavailableError extends Error {
+	readonly statusCode = 503;
+	readonly code = "RoleMatrixOverridesUnavailable";
+
+	constructor(message = "Не удалось загрузить матрицу прав доступа. Повторите запрос позже.", cause?: unknown) {
+		super(message, cause !== undefined ? { cause } : undefined);
+		this.name = "RoleMatrixOverridesUnavailableError";
+	}
+}
+
 type RoleMatrixOverrides = Record<string, Record<string, string | boolean>>;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -65,6 +75,9 @@ export function invalidateRoleMatrixCache(organizationId?: string): void {
 
 /**
  * Получение переопределений матрицы прав организации из БД с кэшированием на 60 сек.
+ * Разделяет отсутствие переопределений (`{}` / `null` без организации) и сбой чтения БД:
+ * при ошибке БД бросает `RoleMatrixOverridesUnavailableError` (503 fail-closed),
+ * чтобы не откатываться молча к базовой `ROLE_PERMISSIONS` и не игнорировать явный отзыв права.
  */
 export async function fetchRoleMatrixOverrides(
 	orgIdOrTx: string | TenantDb,
@@ -114,9 +127,12 @@ export async function fetchRoleMatrixOverrides(
 	} catch (err: unknown) {
 		permissionLogger.warn(
 			{ err: safeLogError(err), organizationId },
-			"[fetchRoleMatrixOverrides] Failed to load role matrix overrides from DB",
+			"[fetchRoleMatrixOverrides] Failed to load role matrix overrides from DB (fail-closed 503)",
 		);
-		return null;
+		throw new RoleMatrixOverridesUnavailableError(
+			"Не удалось загрузить матрицу прав доступа. Повторите запрос позже.",
+			err,
+		);
 	}
 }
 
@@ -341,11 +357,12 @@ export function enforcePermissionWhenStaffKnown(
 		return false;
 	}
 
+	// Warm overrides cache off-thread so subsequent sync checks observe DB role overrides.
+	// On cache miss, stay fail-closed (only owner bypasses overrides in roleHasPermissionWithOverrides).
 	const cachedOverrides = getCachedRoleMatrixOverrides(identity.organizationId);
 	if (!cachedOverrides) {
-		// Warm overrides cache off-thread so subsequent sync checks observe DB role overrides.
 		void fetchRoleMatrixOverrides(identity.organizationId).catch((warmErr: unknown) => {
-			permissionLogger.debug(
+			permissionLogger.warn(
 				{ err: safeLogError(warmErr), organizationId: identity.organizationId },
 				"[enforcePermissionWhenStaffKnown] Background roleMatrixOverrides warm failed",
 			);

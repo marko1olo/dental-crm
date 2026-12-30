@@ -17,6 +17,7 @@ import {
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { paymentFlowSignSql } from "../../db/paymentRefundSql.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -417,24 +418,39 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		});
 	}
 
+	// 2b. Invariant 2b: invoice <-> payments settlement using canonical paymentFlowSignSql()
+	// Note: table alias MUST stay "payments" because paymentFlowSignSql() references "payments".*
 	const invSettlementMismatchRes = await tx.execute(sql`
 		WITH pay_flows AS (
 			SELECT
-				p.document_id,
+				COALESCE("payments".invoice_id, "payments".document_id) AS invoice_id,
 				COUNT(*)::bigint AS pay_cnt,
 				COALESCE(SUM(
-					CASE
-						WHEN p.status = 'paid' THEN ABS(COALESCE(p.amount_kopecks, 0))::bigint
-						WHEN p.status = 'refunded' THEN (-ABS(COALESCE(p.amount_kopecks, 0)))::bigint
-						ELSE 0::bigint
-					END
+					(${paymentFlowSignSql()} * ABS(COALESCE("payments".amount_kopecks, 0)::bigint)::bigint)::bigint
 				), 0)::bigint AS net_paid_kopecks
-			FROM payments p
-			WHERE p.organization_id = ${organizationId}::uuid
-				AND p.document_id IS NOT NULL
-				AND p.status IN ('paid', 'refunded')
-				AND ${NOT_SANDBOX_PAYMENT_ALIAS_SQL}
-			GROUP BY p.document_id
+			FROM payments "payments"
+			WHERE "payments".organization_id = ${organizationId}::uuid
+				AND COALESCE("payments".invoice_id, "payments".document_id) IS NOT NULL
+				AND "payments".status IN ('paid', 'refunded')
+				AND (
+					NOT EXISTS (
+						SELECT 1 FROM patients p_sb
+						WHERE p_sb.id = "payments".patient_id AND p_sb.is_training_sandbox = true
+					)
+					AND ("payments".visit_id IS NULL OR NOT EXISTS (
+						SELECT 1 FROM visits v_sb
+						WHERE v_sb.id = "payments".visit_id AND v_sb.is_training_sandbox = true
+					))
+					AND ("payments".invoice_id IS NULL OR NOT EXISTS (
+						SELECT 1 FROM patient_invoices pi_sb
+						WHERE pi_sb.id = "payments".invoice_id AND pi_sb.is_training_sandbox = true
+					))
+					AND ("payments".document_id IS NULL OR NOT EXISTS (
+						SELECT 1 FROM patient_invoices pi_sb2
+						WHERE pi_sb2.id = "payments".document_id AND pi_sb2.is_training_sandbox = true
+					))
+				)
+			GROUP BY COALESCE("payments".invoice_id, "payments".document_id)
 		)
 		SELECT
 			pi.id,
@@ -443,7 +459,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 			COALESCE(pi.issued_at, pi.created_at) AS ref_date,
 			pf.net_paid_kopecks
 		FROM patient_invoices pi
-		JOIN pay_flows pf ON pf.document_id = pi.id
+		JOIN pay_flows pf ON pf.invoice_id = pi.id
 		WHERE pi.organization_id = ${organizationId}::uuid
 			AND pi.status NOT IN ('voided', 'cancelled')
 			AND ${NOT_SANDBOX_INVOICE_ALIAS_SQL}

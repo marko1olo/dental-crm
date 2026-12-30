@@ -69,6 +69,7 @@ const FOREIGN_EXPENSE_ID = fixtureUuid(FIXTURE_NS, 46);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000221";
 const ADMIN_SECRET = "h221-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h221-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h221-prod-clinic-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -181,12 +182,14 @@ describe("Helium-221 allowAdminSecretBypass Batch 9 regression (PG18)", () => {
 	let soloDoctorToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -414,6 +417,8 @@ describe("Helium-221 allowAdminSecretBypass Batch 9 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncryptionKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncryptionKey;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;

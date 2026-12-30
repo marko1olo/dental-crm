@@ -60,6 +60,7 @@ import {
 import {
 	fetchRoleMatrixOverrides,
 	roleHasPermissionWithOverrides,
+	RoleMatrixOverridesUnavailableError,
 } from "../security/permissionsModules/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { ensureFastifyWebsocketRegistered } from "./websocket.js";
@@ -579,9 +580,36 @@ export async function registerSpeechLiveRoutes(
 						rejectUnauthorized("revoked_staff_session");
 						return;
 					}
-					const overrides = isValidPrivacyOrgUuid(session.organizationId)
-						? await fetchRoleMatrixOverrides(session.organizationId)
-						: null;
+					let overrides: Record<string, Record<string, string | boolean>> | null = null;
+					if (isValidPrivacyOrgUuid(session.organizationId)) {
+						try {
+							overrides = await fetchRoleMatrixOverrides(session.organizationId);
+						} catch (err: unknown) {
+							if (err instanceof RoleMatrixOverridesUnavailableError) {
+								request.log.error(
+									{ err: safeLogError(err), organizationId: session.organizationId },
+									"[speechLive] Role matrix overrides unavailable (fail-closed)",
+								);
+								bridgeStarting = false;
+								clearAuthTimer();
+								if (clientSocket.readyState === clientSocket.OPEN) {
+									clientSocket.send(
+										JSON.stringify({
+											type: "error",
+											code: "RoleMatrixOverridesUnavailable",
+											message: "Не удалось проверить права доступа. Повторите подключение позже.",
+											timestampMs: Date.now(),
+										}),
+									);
+									clientSocket.close(1011, "Role matrix unavailable");
+								} else {
+									safeCloseWsSocket(clientSocket, 1011, "Role matrix unavailable");
+								}
+								return;
+							}
+							throw err;
+						}
+					}
 					const hasSpeechPermission = SPEECH_LIVE_REQUIRED_PERMISSIONS.some((perm) =>
 						roleHasPermissionWithOverrides(session.role, perm, overrides),
 					);
