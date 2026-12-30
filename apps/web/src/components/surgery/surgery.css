@@ -50,7 +50,7 @@
 
 .surgery-toolbar-btn.active {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	border-color: var(--primary);
 }
 
@@ -94,7 +94,7 @@
 
 .surgery-btn-primary {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
 .surgery-btn-primary:hover {

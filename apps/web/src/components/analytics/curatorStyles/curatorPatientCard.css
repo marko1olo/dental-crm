@@ -127,7 +127,7 @@
 }
 .curator-action-primary {
 	background-color: var(--primary);
-	color: var(--on-teal);
+	color: var(--primary-fg);
 }
 .curator-action-primary:hover {
 	opacity: 0.92;

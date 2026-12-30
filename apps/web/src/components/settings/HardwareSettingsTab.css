@@ -147,8 +147,8 @@
 }
 
 .hw-btn-compact.primary {
-	background: var(--primary, #0284c7);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	border-color: transparent;
 }
 

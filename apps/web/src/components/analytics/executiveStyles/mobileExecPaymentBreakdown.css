@@ -33,7 +33,7 @@
 }
 
 .segment-cash {
-	background: var(--teal, #0d9488);
+	background: var(--teal, #0f766e);
 }
 
 .segment-card {
@@ -75,7 +75,7 @@
 }
 
 .dot-cash {
-	background: var(--teal, #0d9488);
+	background: var(--teal, #0f766e);
 }
 
 .dot-card {

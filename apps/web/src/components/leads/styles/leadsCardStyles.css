@@ -8,7 +8,7 @@
 	border: 1px solid var(--teal);
 	border-radius: 8px;
 	background: var(--teal);
-	color: #ffffff;
+	color: var(--on-teal);
 	transition:
 		opacity 0.15s ease,
 		transform 0.1s ease;

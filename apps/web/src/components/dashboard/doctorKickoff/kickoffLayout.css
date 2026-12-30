@@ -38,7 +38,7 @@
 	border-radius: 10px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;

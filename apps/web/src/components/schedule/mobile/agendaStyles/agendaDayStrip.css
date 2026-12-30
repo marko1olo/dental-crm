@@ -64,7 +64,7 @@
 
 .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-fg);
 }
 
 .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot {

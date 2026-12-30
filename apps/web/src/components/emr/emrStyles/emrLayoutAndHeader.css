@@ -68,9 +68,9 @@
 .emr-studio-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
-.emr-studio-btn:focus-visible { outline: 2px solid var(--teal, #0d9488); outline-offset: 2px; }
+.emr-studio-btn:focus-visible { outline: 2px solid var(--teal, #0f766e); outline-offset: 2px; }
 .emr-studio-btn-primary {
-  background: var(--teal, #0d9488); color: #ffffff !important; border-color: var(--teal, #0d9488);
+  background: var(--teal, #0f766e); color: var(--on-teal); border-color: var(--teal, #0f766e);
   box-shadow: 0 1px 3px var(--teal-glow, rgba(13, 148, 136, 0.28));
 }
 .emr-studio-btn-primary:hover:not(:disabled) {

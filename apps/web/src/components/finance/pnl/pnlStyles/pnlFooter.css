@@ -41,7 +41,7 @@
 
 .pnl-footer-btn-primary {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	border: 1px solid transparent;
 	white-space: nowrap;
 }

@@ -18,7 +18,7 @@
   border-radius: 9999px;
   border: 1px solid var(--primary, #0f766e);
   background-color: var(--primary, #0f766e);
-  color: #ffffff;
+  color: var(--primary-fg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

@@ -79,7 +79,7 @@
 
 .dente-rvg-ctrl-btn.active {
 	background: var(--brand-primary, var(--teal));
-	color: #ffffff;
+	color: var(--primary-fg);
 	border-color: var(--brand-primary, var(--teal));
 }
 

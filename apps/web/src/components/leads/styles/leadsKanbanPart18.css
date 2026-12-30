@@ -8,7 +8,7 @@
 	min-height: 46px;
 	border-radius: 12px;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	border: none;
 	font-size: 14px;
 	font-weight: 700;

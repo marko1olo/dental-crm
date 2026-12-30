@@ -430,7 +430,7 @@
 	border-radius: 0.75rem;
 	border: none;
 	background-color: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	cursor: pointer;
 	box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.15);
 	transition: opacity 0.15s ease, transform 0.1s ease, filter 0.15s ease;

@@ -183,7 +183,7 @@
 	font-weight: 700;
 	border-radius: 12px;
 	background: var(--primary) !important;
-	color: #ffffff !important;
+	color: var(--primary-fg);
 	border: none;
 	cursor: pointer;
 	display: inline-flex;

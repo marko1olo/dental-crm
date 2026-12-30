@@ -33,7 +33,7 @@ body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-lab-th
 	min-height: 52px;
 	border-radius: 16px;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	font-size: 15px;
 	font-weight: 800;
 	display: flex;

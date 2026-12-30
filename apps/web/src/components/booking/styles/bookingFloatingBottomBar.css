@@ -83,7 +83,7 @@
 .dente-booking-widget .dbw-floating-cta-btn,
 .dente-booking-widget .dbw-floating-cta-btn.primary-button {
 	background: var(--primary, var(--dbw-primary));
-	color: #ffffff;
+	color: var(--primary-fg);
 	border: 1px solid transparent;
 	box-shadow: 0 4px 12px var(--dbw-primary-glow);
 }
@@ -91,7 +91,7 @@
 .dente-booking-widget .dbw-floating-cta-btn:hover:not(:disabled),
 .dente-booking-widget .dbw-floating-cta-btn.primary-button:hover:not(:disabled) {
 	background: var(--primary-hover, var(--dbw-primary-hover));
-	color: #ffffff;
+	color: var(--primary-fg);
 	transform: translateY(-1px);
 }
 

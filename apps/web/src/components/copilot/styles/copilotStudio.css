@@ -261,7 +261,7 @@
 /* Единственная Primary CTA кнопка (Мандат 8am) */
 .copilot-primary-cta {
   width: 100%; height: 44px; min-height: 44px; border-radius: 12px;
-  background-color: var(--primary, #0f766e); color: #ffffff;
+  background-color: var(--primary, #0f766e); color: var(--primary-fg);
   font-size: 12px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; gap: 8px;
   border: none; cursor: pointer;

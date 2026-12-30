@@ -21,7 +21,7 @@
 	justify-content: space-between;
 	padding: 12px 18px;
 	background: var(--primary, #0f766e);
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
 .dbw-pass-body {

@@ -5,7 +5,7 @@
 .dbw-header {
 	background: var(--primary, #0f766e);
 	border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-	color: #ffffff;
+	color: var(--primary-fg);
 	padding: 16px 20px;
 	position: relative;
 	transition: all 0.2s ease;
@@ -25,7 +25,7 @@
 .dbw-header-title {
 	font-size: 1.375rem;
 	font-weight: 800;
-	color: #ffffff;
+	color: var(--primary-fg);
 	margin: 0;
 	line-height: 1.25;
 	letter-spacing: -0.02em;

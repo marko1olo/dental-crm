@@ -63,7 +63,7 @@
 	border-radius: 8px;
 	border: 1px solid transparent;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	cursor: pointer;
 	user-select: none;
 	white-space: nowrap;

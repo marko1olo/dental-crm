@@ -118,7 +118,7 @@
 	min-height: 44px;
 	padding: 0 18px;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	font-size: 14px;
 	font-weight: 600;
 	border: 0;

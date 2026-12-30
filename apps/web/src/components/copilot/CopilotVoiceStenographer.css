@@ -289,7 +289,7 @@
   border-radius: 12px;
   border: none;
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-fg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

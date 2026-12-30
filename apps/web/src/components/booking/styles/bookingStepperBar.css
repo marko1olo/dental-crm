@@ -68,7 +68,7 @@
 .dbw-stepper-step.active .dbw-stepper-num {
 	background: var(--primary);
 	border-color: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
 .dbw-stepper-step.done .dbw-stepper-num {

@@ -50,5 +50,5 @@
 
 .channel-badge-phone {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }

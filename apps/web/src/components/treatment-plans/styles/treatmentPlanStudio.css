@@ -331,7 +331,7 @@
 	box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 	border: none !important;
 	background: var(--primary) !important;
-	color: #ffffff !important;
+	color: var(--primary-fg);
 	cursor: pointer;
 	transition: background-color 0.15s ease, transform 0.1s ease;
 	box-sizing: border-box;
@@ -347,7 +347,7 @@
 
 .tp-primary-cta-btn:hover {
 	background: var(--primary-hover) !important;
-	color: #ffffff !important;
+	color: var(--primary-fg);
 }
 
 .tp-primary-cta-btn:active {

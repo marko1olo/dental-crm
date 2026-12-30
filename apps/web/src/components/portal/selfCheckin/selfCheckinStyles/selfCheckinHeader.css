@@ -80,7 +80,7 @@
 
 .selfcheckin-step-pill.active {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
 .selfcheckin-step-pill.done {

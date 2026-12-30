@@ -238,7 +238,7 @@
 	padding: 0 1.25rem;
 	border-radius: 0.75rem;
 	background-color: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	font-size: 0.875rem;
 	font-weight: 600;
 	border: none;

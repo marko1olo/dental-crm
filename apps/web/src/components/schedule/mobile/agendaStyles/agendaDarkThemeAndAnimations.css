@@ -48,7 +48,7 @@
 [data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num,
 .dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-fg);
 }
 
 [data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot,

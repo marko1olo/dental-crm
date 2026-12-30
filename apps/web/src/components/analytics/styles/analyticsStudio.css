@@ -249,7 +249,7 @@
 
 .studio-primary-cta {
 	background-color: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	height: 2.25rem;
 	padding: 0 1.25rem;
 	border-radius: 0.5rem;
