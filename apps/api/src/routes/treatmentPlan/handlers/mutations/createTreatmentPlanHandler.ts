@@ -12,6 +12,7 @@ import {
 } from "../../../../db/schema.js";
 import { debtNumericText } from "../../../../money/patientDebt.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
+import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
 import { syncUpsertPlanLedgerItems, type SyncPlanLedgerItemInput } from "./planLedgerSync.js";
 import { createTreatmentPlanSchema } from "./schemas.js";
 
@@ -31,6 +32,7 @@ export async function handleCreateTreatmentPlan(
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const headerIdem =
 		typeof request.headers?.["idempotency-key"] === "string"
@@ -280,9 +282,15 @@ export async function handleCreateTreatmentPlan(
 
 		try {
 			await withSavepoint(executor, async (spTx) => {
+				const actorUserId = await resolveTreatmentPlanActorUserId(
+					spTx,
+					request,
+					organizationId,
+					actorUserIdParam,
+				);
 				await spTx.insert(auditEvents).values({
 					organizationId,
-					actorUserId: null,
+					actorUserId,
 					entityType: "treatment_plan",
 					entityId: newPlan.id,
 					action: "TREATMENT_PLAN_CREATED",

@@ -598,16 +598,17 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		assert.equal(b2.recallId, b1.recallId);
 		assert.ok(b2.message.includes("уже находится в очереди"));
 
-		// Non-existent plan returns 400
+		// Non-existent plan returns 404
 		const nonExistentPlanId = fixtureUuid(NAMESPACE, 999);
 		const res3 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${nonExistentPlanId}/create-dropout-recall`,
 			headers: orgHeaders(true),
 		});
-		assert.equal(res3.statusCode, 400);
+		assert.equal(res3.statusCode, 404);
 		const b3 = JSON.parse(res3.payload);
 		assert.equal(b3.success, false);
+		assert.equal(b3.error, "TreatmentPlanNotFound");
 		assert.ok(b3.message.includes("не найден"));
 	});
 
@@ -749,11 +750,16 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			headers: otherHeaders(true, ORG_ID),
 			payload: { notes: "Чужая попытка" },
 		});
-		assert.equal(foreignRecall.statusCode, 400, foreignRecall.body);
+		assert.equal(foreignRecall.statusCode, 404, foreignRecall.body);
 		const foreignRecallBody = z
-			.object({ success: z.boolean(), message: z.string() })
+			.object({
+				success: z.boolean(),
+				error: z.string(),
+				message: z.string(),
+			})
 			.parse(JSON.parse(foreignRecall.body));
 		assert.equal(foreignRecallBody.success, false);
+		assert.equal(foreignRecallBody.error, "TreatmentPlanNotFound");
 		assert.match(foreignRecallBody.message, /не найден/);
 
 		const tables = [

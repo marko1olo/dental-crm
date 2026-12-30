@@ -8,6 +8,7 @@ import {
 	treatmentPlans,
 } from "../../../../db/schema.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
+import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { updateTreatmentPlanSchema } from "./schemas.js";
 
@@ -27,6 +28,7 @@ export async function handleUpdateTreatmentPlan(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -162,9 +164,15 @@ export async function handleUpdateTreatmentPlan(
 			.returning();
 
 		if (updated) {
+			const actorUserId = await resolveTreatmentPlanActorUserId(
+				executor,
+				request,
+				organizationId,
+				actorUserIdParam,
+			);
 			await executor.insert(auditEvents).values({
 				organizationId,
-				actorUserId: null,
+				actorUserId,
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_UPDATED",

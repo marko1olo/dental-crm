@@ -6,6 +6,7 @@ import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rl
 import { auditEvents, treatmentItems, treatmentPlans } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { cancelRejectedPlanTierLedgerItems } from "./handlers/mutations/planLedgerSync.js";
+import { resolveTreatmentPlanActorUserId } from "./resolveTreatmentPlanActorUserId.js";
 import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
@@ -37,6 +38,7 @@ export async function handleStageTransition(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!isValidUuid(id)) {
@@ -166,9 +168,16 @@ export async function handleStageTransition(
 			});
 		}
 
+		const actorUserId = await resolveTreatmentPlanActorUserId(
+			executor,
+			request,
+			organizationId,
+			actorUserIdParam,
+		);
+
 		await executor.insert(auditEvents).values({
 			organizationId,
-			actorUserId: null,
+			actorUserId,
 			entityType: "treatment_plan",
 			entityId: id,
 			action: "TREATMENT_PLAN_STAGE_TRANSITION",

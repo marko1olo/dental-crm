@@ -21,6 +21,7 @@ import {
 import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
 import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { resolveTreatmentPlanActorUserId } from "../resolveTreatmentPlanActorUserId.js";
 
 export async function handleSignTreatmentPlanPep(
 	request: FastifyRequest,
@@ -28,6 +29,7 @@ export async function handleSignTreatmentPlanPep(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -246,9 +248,16 @@ export async function handleSignTreatmentPlanPep(
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : (planToLock.totalPriceKopecks != null ? BigInt(planToLock.totalPriceKopecks) : null),
 			});
 
+			const actorUserId = await resolveTreatmentPlanActorUserId(
+				executor,
+				request,
+				organizationId,
+				actorUserIdParam,
+			);
+
 			await executor.insert(auditEvents).values({
 				organizationId,
-				actorUserId: null,
+				actorUserId,
 				entityType: "treatment_plan",
 				entityId: planId,
 				action: "TREATMENT_PLAN_SIGNED_PEP",

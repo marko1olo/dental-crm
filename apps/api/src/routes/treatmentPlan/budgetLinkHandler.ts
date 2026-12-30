@@ -5,6 +5,7 @@ import { auditEvents, portalBudgetTokens, treatmentPlans } from "../../db/schema
 import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { isValidUuid } from "@dental/shared";
+import { resolveTreatmentPlanActorUserId } from "./resolveTreatmentPlanActorUserId.js";
 
 function readStringRouteParam(params: unknown, key: string): string {
 	if (typeof params !== "object" || params === null) return "";
@@ -18,6 +19,7 @@ export async function handleCreateBudgetLink(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const planId = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!planId || !isValidUuid(planId)) {
@@ -69,9 +71,16 @@ export async function handleCreateBudgetLink(
 
 		const publicUrl = `/public/budget/${gen.token}`;
 
+		const actorUserId = await resolveTreatmentPlanActorUserId(
+			executor,
+			request,
+			organizationId,
+			actorUserIdParam,
+		);
+
 		await executor.insert(auditEvents).values({
 			organizationId,
-			actorUserId: null,
+			actorUserId,
 			entityType: "treatment_plan",
 			entityId: plan.id,
 			action: "BUDGET_LINK_GENERATED",

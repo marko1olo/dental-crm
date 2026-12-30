@@ -77,7 +77,13 @@ export async function checkAndGenerateDropoutRecalls(
 				patientPhone: patients.phone,
 			})
 			.from(treatmentPlans)
-			.innerJoin(patients, eq(treatmentPlans.patientId, patients.id))
+			.innerJoin(
+				patients,
+				and(
+					eq(treatmentPlans.patientId, patients.id),
+					eq(patients.organizationId, organizationId),
+				),
+			)
 			.where(
 				and(
 					eq(treatmentPlans.organizationId, organizationId),
@@ -267,14 +273,27 @@ export async function createSinglePlanDropoutRecall(
 	planId: string,
 	curatorNotes?: string,
 	executor?: TenantDb,
-): Promise<{ success: boolean; recallId?: string; message: string }> {
+): Promise<{
+	success: boolean;
+	recallId?: string | undefined;
+	errorCode?: "ValidationError" | "TreatmentPlanNotFound" | undefined;
+	message: string;
+}> {
 	const trimmedPlanId = planId?.trim();
 	if (!trimmedPlanId || !isValidUuid(trimmedPlanId)) {
-		return { success: false, message: "Некорректный идентификатор плана лечения" };
+		return {
+			success: false,
+			errorCode: "ValidationError",
+			message: "Некорректный идентификатор плана лечения",
+		};
 	}
 	const trimmedOrgId = organizationId?.trim();
 	if (!trimmedOrgId || !isValidUuid(trimmedOrgId)) {
-		return { success: false, message: "Некорректный идентификатор организации" };
+		return {
+			success: false,
+			errorCode: "ValidationError",
+			message: "Некорректный идентификатор организации",
+		};
 	}
 
 	const run = async (tx: TenantDb) => {
@@ -298,7 +317,11 @@ export async function createSinglePlanDropoutRecall(
 			.limit(1);
 
 		if (!plan) {
-			return { success: false, message: "План лечения не найден" };
+			return {
+				success: false,
+				errorCode: "TreatmentPlanNotFound" as const,
+				message: "План лечения не найден",
+			};
 		}
 
 		const now = new Date();

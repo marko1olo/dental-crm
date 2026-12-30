@@ -10,6 +10,7 @@ import {
 } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
+import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
 import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
@@ -41,6 +42,7 @@ export async function handleApproveTreatmentPlan(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -138,9 +140,16 @@ export async function handleApproveTreatmentPlan(
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});
 
+			const actorUserId = await resolveTreatmentPlanActorUserId(
+				executor,
+				request,
+				organizationId,
+				actorUserIdParam,
+			);
+
 			await executor.insert(auditEvents).values({
 				organizationId,
-				actorUserId: null,
+				actorUserId,
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_APPROVED",
@@ -205,6 +214,7 @@ export async function handleUpdateTreatmentPlanStatus(
 	organizationId: string,
 	tx?: TenantDb,
 	planIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -303,9 +313,15 @@ export async function handleUpdateTreatmentPlanStatus(
 		}
 
 		if (updated) {
+			const actorUserId = await resolveTreatmentPlanActorUserId(
+				executor,
+				request,
+				organizationId,
+				actorUserIdParam,
+			);
 			await executor.insert(auditEvents).values({
 				organizationId,
-				actorUserId: null,
+				actorUserId,
 				entityType: "treatment_plan",
 				entityId: id,
 				action: isApproved ? "TREATMENT_PLAN_APPROVED" : "TREATMENT_PLAN_STATUS_CHANGED",

@@ -62,6 +62,22 @@ const treatmentPlanIdParamsSchema = z.object({ id: z.string() });
 const treatmentPlanPatientParamsSchema = z.object({ patientId: z.string() });
 const treatmentPlanStageParamsSchema = z.object({ id: z.string(), stageId: z.string() });
 
+class DropoutRecallError extends Error {
+	readonly statusCode: 400 | 404;
+	readonly errorCode: "ValidationError" | "TreatmentPlanNotFound";
+
+	constructor(
+		statusCode: 400 | 404,
+		errorCode: "ValidationError" | "TreatmentPlanNotFound",
+		message: string,
+	) {
+		super(message);
+		this.name = "DropoutRecallError";
+		this.statusCode = statusCode;
+		this.errorCode = errorCode;
+	}
+}
+
 export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	// 0a. GET /api/treatment-plans/:id — Получение плана лечения по ID со связями
 	// F9: единственный канонический путь — множественное /api/treatment-plans.
@@ -152,8 +168,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleCreateBudgetLink(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleCreateBudgetLink(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 3. POST /api/treatment-plans — Создание плана лечения с этапами и процедурами
@@ -164,8 +180,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleCreateTreatmentPlan(req, reply, organizationId, tx),
+		execute: async ({ req, reply, organizationId, tx, principal }) =>
+			handleCreateTreatmentPlan(req, reply, organizationId, tx, principal.userId),
 	});
 
 	// 4. PATCH /api/treatment-plans/:id/stages/:stageId — Обновление этапа плана лечения (канон без /v1-алиаса)
@@ -188,8 +204,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleSignTreatmentPlanPep(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleSignTreatmentPlanPep(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 6. PATCH /api/treatment-plans/:id — Обновление плана лечения
@@ -200,8 +216,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleUpdateTreatmentPlan(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleUpdateTreatmentPlan(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 6b. PATCH /api/treatment-plans/:id/status — Обновление статуса плана лечения
@@ -212,8 +228,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleUpdateTreatmentPlanStatus(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleUpdateTreatmentPlanStatus(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 7. POST /api/treatment-plans/:id/approve — Утверждение плана лечения
@@ -224,8 +240,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleApproveTreatmentPlan(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleApproveTreatmentPlan(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 8. POST /api/v1/treatment-plans/:id/transition-stage — Перемещение плана между этапами воронки
@@ -237,8 +253,8 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
-		execute: async ({ req, reply, organizationId, tx, params }) =>
-			handleStageTransition(req, reply, organizationId, tx, params.id),
+		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+			handleStageTransition(req, reply, organizationId, tx, params.id, principal.userId),
 	});
 
 	// 9. POST /api/v1/treatment-plans/dropout-prevention/run — Пакетная генерация задач куратора по анти-отвалу (14–21д)
@@ -266,24 +282,36 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
+		paramsSchema: treatmentPlanIdParamsSchema,
 		bodySchema: dropoutRecallBodySchema,
 		validationErrorMessage: "Некорректные параметры создания задачи куратору.",
-		execute: async ({ req, reply, body, organizationId, tx }) => {
-			const rawParams = req.params;
-			const rawId =
-				typeof rawParams === "object" && rawParams !== null
-					? Reflect.get(rawParams, "id")
-					: undefined;
-			const planId = typeof rawId === "string" ? rawId.trim() : undefined;
+		onHandlerError: (err, reply) => {
+			if (err instanceof DropoutRecallError) {
+				reply.code(err.statusCode).send({
+					success: false,
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		execute: async ({ body, organizationId, tx, params }) => {
+			const planId = params.id.trim();
 			if (!planId || !isValidUuid(planId)) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Идентификатор плана лечения должен быть валидным UUID.",
-				};
+				throw new DropoutRecallError(
+					400,
+					"ValidationError",
+					"Идентификатор плана лечения должен быть валидным UUID.",
+				);
 			}
 			const result = await createSinglePlanDropoutRecall(organizationId, planId, body.notes, tx);
-			reply.code(result.success ? 200 : 400);
+			if (!result.success) {
+				if (result.errorCode === "TreatmentPlanNotFound") {
+					throw new DropoutRecallError(404, "TreatmentPlanNotFound", result.message);
+				}
+				throw new DropoutRecallError(400, "ValidationError", result.message);
+			}
 			return result;
 		},
 	});
