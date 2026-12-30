@@ -1,6 +1,11 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B255`, `B259`, `B264`, `B267` ✅):**
+> - **✅ `78fd9f8ca0` (`B255`, `6` ф., `9/9 mut`, `3/3 ×2`, `30/30` regress, `route-factories OK`):** проброшен `clinicTimeZone` в `kktShiftOperations.ts:112,179` (Z-отчёт QR) и `3` хендлера `correction/{receiptRefundHandler,receiptSelfCorrectionHandler,receiptCorrectionPrescription}.ts` без лишних TX; `ndflTaxService.ts` переведён на `toStrictSafeKopecks`/`kopecksFromStrictNumber`.
+> - **✅ `139cd206f3` (`B259`, `8/8 mut`) · `585c54076b` (`B264`, `10/10 mut`) · `bf9112e506` (`B267`, `9/9 mut`):** `409 ClinicNameRequired` в `generateInvoiceHandler`, `dmsClaimsRegistryHelpers`, `enterpriseData1cPgRepo`, `financialPnl`, `yandexMedicineYmlFeed`, `prodoctorovSlotsSync`; `MoneyPrecisionError` (`patientDebtLedger.ts`), `toSafeKopecksNumber` (`procedureRuleRoutes.ts`).
+> - **🟡 Открыто (`Wave28`):** `packages/shared/src/money.ts:406-412` (`sumKopecks` float loss на `[MAX_SAFE_INTEGER, 2, -2]`, ждёт пересборки `@dental/shared`); `patientBalanceAndDebtsQuery.ts:196-218` (перепроверить `try/catch`); `6` ф. / `16` хитов `Number(*Kopecks)` в `apps/api/src/routes/inventory/` (+ `2` сервиса `batchReceiving.ts:109`, `fefoDeficitResolver.ts:48`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):*
 > - **✅ `703e02fd68` (`B256`, `8` ф., `10/10 mut KILLED`, `4/4 ×2`, `9/10` regress):** `PatientArchiveReasonService` переведён на fail-closed `409 PatientArchiveBalanceUnverified` (`canForceArchive: false` даже при `forceArchive: true`), `requireSafeKopecks` и `BigInt`-рассрочки; `CallerLookupService` отдаёт `balanceRub: null` / `"Не рассчитан"` при `null`/ошибке (`BigInt` план + проброс `RangeError`); `pricelistBomQueries` использует чистый `BigInt`-аккумулятор и org-scoped `LEFT JOIN inventory_items`; `uisSmsChatQuotasQuery` бросает `RangeError` на дробные/отрицательные/unsafe `smsCostKopecks`; `patientDebtLedger.ts:176` бросает `MoneyPrecisionError`.
 > - **🟡 Открыто (`Wave27`):** `patientDebtLedger.ts:26-52` (`parseStandaloneInvoiceKopecks`), `procedureRuleRoutes.ts:42-45` (`Number(unitCostKopecks)`, в работе `B267`), `packages/shared/src/telephony/patientSummaryTypes.ts` + `IncomingCallerCardCompact` (расширение типа под `balanceRub: null`).
 >

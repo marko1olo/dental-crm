@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B267`, `B275` ✅):**
+> - **✅ `bf9112e506` (`B267`, `9/9 mut`, `4/4 ×2`) · `5f988ce2e8` (`B275`, `9/9 mut`, `5/5 ×2`):** `procedureRuleRoutes.ts` переведён на `toSafeKopecksNumber`/`requireSafeKopecksNumber`; в `desktopStockBadges.css` снят `--bad-line` (но на `:33` остался пропуск `--warn-line`!).
+> - **🟡 Открыто (`Wave28`):** `6` роут-файлов / `16` хитов `Number(*Kopecks)` в `apps/api/src/routes/inventory/` (`techCardNormHandlers.ts:42-49`, `itemCatalogQueries.ts:74`, `stockLedgerRoutes.ts:410,412`, `invoiceDraftAndItems.ts:145,146,157,331`, `invoiceStatusAndApproval.ts:114-116`, `writeOffFefoExecution.ts:67`) + `2` сервиса (`batchReceiving.ts:109`, `fefoDeficitResolver.ts:48`); `desktopStockBadges.css:33` (`var(--warn-line, rgba(245, 158, 11, 0.35))`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):*
 > - **✅ `703e02fd68` (`B256`, `8` ф., `10/10 mut KILLED`, `4/4 ×2`, `9/10` regress):** `pricelistBomQueries.ts` переведён на `parseStrictPositiveQuantity` (`0` тихих `|| 1`), чистый `BigInt`-аккумулятор и org-scoped `LEFT JOIN inventory_items` для `procedureMaterialRules`; из `pricelistReadQueries.ts` убраны мёртвые импорты `logger`/`safeLogError`.
 > - **🟡 Открыто (`Wave27`):** `procedureRuleRoutes.ts:42-45` (`Number(unitCostKopecks)`, в работе `B267`), `pricelistBomQueries.ts:256` (`r.inventoryItemId || r.materialItemId || serviceId`).
 >

@@ -1,6 +1,10 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B263`, `B264`, `B268` ✅):**
+> - **✅ `7e54df82c6` (`B263`, `19` ф., `10/10 mut`, `5/5 ×2`, `30/30` regress) · `585c54076b` (`B264`, `10/10 mut`, `7/7 ×2`) · `066e3b86b1` (`B268`, `5/5 mut`, `74/74 ×2`):** единый `readJson` SSOT без побочных `showToast`/`null as T`, `function extractHttpStatus` в `apps/web/src` → **`0/0`** (`getErrorStatus` SSOT); `409 ClinicNameRequired` в `yandexMedicineYmlFeed`, `prodoctorovSlotsSync`, `publicBookingMutations`; `telegramPlanCloserRoutes` и `telegramReferralLoyalty` переведены на `issueStaffSession` + `FORCE RLS`.
+> - **🟡 Открыто (`Wave28`):** `dente-clinic.ru` в `yandexMedicineYmlFeed.ts:187` и `prodoctorovSlotsSync.ts:276` (+ demo `insuranceIntegrationsSeederModule.ts:286`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):*
 > - **✅ `703e02fd68` (`B256`, `8` ф., `10/10 mut KILLED`, `4/4 ×2`, `9/10` regress):** `CallerLookupService` возвращает `balanceRub: null` / `debtRub: null` / `"Не рассчитан"` при `null`/ошибке расчёта долга (без тихого `0`), переведён план на `BigInt` + проброс `RangeError`; `uisSmsChatQuotasQuery` бросает `RangeError` на дробные/отрицательные/unsafe `smsCostKopecks` (`= db` оставлен из-за `domain56CommunicationsFixer.test.ts:132-137`).
 > - **🟡 Открыто (`Wave27`):** расширить `packages/shared/src/telephony/patientSummaryTypes.ts` и `IncomingCallerCardCompact` под `balanceRub: number | null` / `debtRub: number | null`.
 >

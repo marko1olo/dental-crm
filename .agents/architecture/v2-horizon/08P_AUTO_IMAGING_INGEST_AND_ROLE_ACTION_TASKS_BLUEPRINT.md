@@ -1,6 +1,10 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B253` ✅):**
+> **Срез `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B269`, `B263` ✅):**
+> - **✅ `5e4e324f15` (`B269`, `8` ф., `11/11 mut`, `7/7 ×2`, `83/83` regress) · `7e54df82c6` (`B263`, `19` ф., `10/10 mut`, `5/5 ×2`, `30/30` regress):** `maxBytes` + `cancelResponseBodyQuietly` в `realDicomWebClient.ts:147,154` и `sourceLoadPipelines.ts`, `SIZE_LIMIT_EXCEEDED` (`ResponseSizeLimitError`) в pure `cbctHumanErrorMessages.ts:25,119,141`, `cancelSliceResponseBodyQuietly` → `0/0`; `clinicTimezone` проброшен через `RadiologyConsultationSplit*`.
+> - **🟡 Открыто (`Wave28`):** `CbctEmptyVolumeDropzone.tsx:16-17` (`RAW_TECHNICAL_ERROR_RE` теряет `ResponseSizeLimitError.name`) и `realDicomWebClient.ts:180` (`skipCorruptSlices` на срезе `>256 МБ`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B253` ✅):*
 > - **✅ `eedec32535` (`B253`, `7` ф., `13/13 mut KILLED`, `10/10 ×2`, `6/6` regress):** закрыты `5` сетевых `res.arrayBuffer()`/`fallbackRes.blob()` сайтов + `readResponseArrayBufferWithProgress` (`maxBytes`, `cancelResponseBodyQuietly`); `useCbctTunerData` (`MAX_CBCT_TUNER_VOLUME_BYTES = 512 МБ`, `byteLength === dimX*dimY*dimZ*2`, `minHU = 0`); `radiologyProgressiveLoader` (`loadGeneration` + `abort`); `useHotFolderScanner` (pre-read `0 B`/`256 МБ`/`64 МБ` + фикс тихого `catch`).
 > - **🟡 Открыто (`Wave27`):** `realDicomWebClient.ts`, `sourceLoadPipelines.ts`, `cbctHumanErrorMessages.ts` (правятся в WT у `B269`); `useHotFolderScanner.ts:170` (`C:\\DenteDICOM\\Incoming`); `dicomZipExtractor.ts:353,360` + `runStlIcpRegistrationInWorkerOrFallback` (`CbctV33dStlSubpanel.tsx:141`) без `AbortSignal`.
 >

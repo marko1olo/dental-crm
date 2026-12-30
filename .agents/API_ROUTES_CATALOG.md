@@ -1,6 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B257`, `B256`, `B258` ✅):**
+> **Срез `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B259`, `B264`, `B267`, `B255` ✅):**
+> - **✅ `139cd206f3` (`B259`, `8/8 mut`) · `585c54076b` (`B264`, `10/10 mut`) · `bf9112e506` (`B267`, `9/9 mut`) · `78fd9f8ca0` (`B255`, `9/9 mut`, `route-factories OK`):** `409 ClinicNameRequired` в `consents`, `generateInvoiceHandler`, `warrantyPassportHandler`, `dmsClaimsRegistryHelpers`, `enterpriseData1cPgRepo`, `financialPnl`, `yandexMedicineYmlFeed`, `prodoctorovSlotsSync`, `publicBookingMutations`; `clinicTimeZone` в `3` `correction/*` хендлерах без лишних TX; `toSafeKopecksNumber` в `procedureRuleRoutes.ts`; `patients/helpers.ts`.
+> - **🟡 Открыто (`Wave28`):** `treatmentPlan/*` `actorUserId` (`WT`/`B276–B278`, добавлен `resolveTreatmentPlanActorUserId.ts`), `treatmentPlanRoutes.ts:290-313`, `treatmentPlanDropoutService.ts:80` (`innerJoin`); `6` ф. / `16` хитов `Number(*Kopecks)` в `routes/inventory/`; `dente-clinic.ru` в `yandexMedicineYmlFeed.ts:187` и `prodoctorovSlotsSync.ts:276`.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B257`, `B256`, `B258` ✅):*
 > - **✅ `5d0b5266e8` (`B257`, `10/10 mut KILLED`, `7/7 ×2`, `warrantyRoutes 8/8`, `route-factories OK`, `HEAD`) · `703e02fd68` (`B256`, `10/10 mut KILLED`, `4/4 ×2`):** `warranty/createCertificateRoute.ts` (BOLA pre-check через `throw WarrantyReferenceNotFoundError`, `ROT-058` safe + constraint-scoped `23503`), `prescriptions/prescriptionNumberHelper.ts` (снят `users LIMIT 1`, требуется активный `isMedicalWorker` + `evaluateClinicalAccess`), `reclamationRoutes.ts:209-225` (явный `doctorId: null` сохраняется), `administrativeRoutes.ts` (`409 PatientArchiveBalanceUnverified`).
 > - **🟡 Открыто (`Wave27`):** `warranty/createCertificateRoute.ts:260` (`onConflictDoUpdate` с другим `patientId`), `procedureRuleRoutes.ts:42-45` (`B267`), `patientRelationships.ts` (`400` vs `404`), `patientDuplicates.ts` (`409` vs `404`), `patients/helpers.ts:13-16` (устаревший коммент про GET bypass).
 >
