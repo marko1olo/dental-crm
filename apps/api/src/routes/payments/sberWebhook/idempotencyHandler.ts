@@ -2,13 +2,11 @@ import crypto from "node:crypto";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-	requireResolvedOrganizationId,
-} from "../../../security/tenantContext.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import { getRequestIdentity } from "../../../security/identity.js";
-import { requirePermission } from "../../../security/permissions.js";
+import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import {
 	organizations,
 	patients,
@@ -97,6 +95,18 @@ async function enforceNonSoloPosReconciliationRole(
 	return false;
 }
 
+function resolveDirectFinancePrincipal(
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
+	return requireVerifiedPrincipal(
+		request,
+		reply,
+		FINANCE_CASHBOX_WRITE_PERMISSION,
+		{ requireStaffToken: true },
+	);
+}
+
 export const initiateSberPosPaymentHandler = async (
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -104,15 +114,9 @@ export const initiateSberPosPaymentHandler = async (
 ) => {
 	let orgId: string | null = txCtx?.organizationId ?? null;
 	if (!orgId) {
-		const perm = await requirePermission(request, reply, "finance.write");
-		if (!perm) return;
-
-		orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sberbank pos initiate",
-		);
-		if (!orgId) return;
+		const principal = await resolveDirectFinancePrincipal(request, reply);
+		if (!principal) return;
+		orgId = principal.organizationId;
 	}
 
 	const parsed = initiateSberPosPaymentSchema.safeParse(request.body);
@@ -218,16 +222,12 @@ export const getSberPosStatusHandler = async (
 	txCtx?: SberPosRouteTxContext,
 ) => {
 	let orgId: string | null = txCtx?.organizationId ?? null;
+	let directRole: string | null = null;
 	if (!orgId) {
-		const perm = await requirePermission(request, reply, "finance.write");
-		if (!perm) return;
-
-		orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sberbank pos status",
-		);
-		if (!orgId) return;
+		const principal = await resolveDirectFinancePrincipal(request, reply);
+		if (!principal) return;
+		orgId = principal.organizationId;
+		directRole = principal.role;
 	}
 
 	const paramsParsed = sberPosOrderIdParamSchema.safeParse(request.params);
@@ -238,7 +238,7 @@ export const getSberPosStatusHandler = async (
 		});
 	}
 	const { orderId } = paramsParsed.data;
-	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
+	const actorRole = txCtx?.userRole ?? directRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
 		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
@@ -279,12 +279,12 @@ export const reconcileRrnHandler = async (
 	txCtx?: SberPosRouteTxContext,
 ) => {
 	let orgId: string | null = txCtx?.organizationId ?? null;
+	let directRole: string | null = null;
 	if (!orgId) {
-		const perm = await requirePermission(request, reply, "finance.write");
-		if (!perm) return;
-
-		orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos reconcile");
-		if (!orgId) return;
+		const principal = await resolveDirectFinancePrincipal(request, reply);
+		if (!principal) return;
+		orgId = principal.organizationId;
+		directRole = principal.role;
 	}
 
 	const parsed = reconcileRrnBodySchema.safeParse(request.body ?? {});
@@ -295,7 +295,7 @@ export const reconcileRrnHandler = async (
 		});
 	}
 	const { rrn, orderId } = parsed.data;
-	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
+	const actorRole = txCtx?.userRole ?? directRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
 		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
@@ -334,12 +334,14 @@ export const voidSberPosHandler = async (
 	txCtx?: SberPosRouteTxContext,
 ) => {
 	let orgId: string | null = txCtx?.organizationId ?? null;
+	let directUserId: string | null = null;
+	let directRole: string | null = null;
 	if (!orgId) {
-		const perm = await requirePermission(request, reply, "finance.write");
-		if (!perm) return;
-
-		orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos void");
-		if (!orgId) return;
+		const principal = await resolveDirectFinancePrincipal(request, reply);
+		if (!principal) return;
+		orgId = principal.organizationId;
+		directUserId = principal.userId;
+		directRole = principal.role;
 	}
 
 	const parsed = voidSberPosBodySchema.safeParse(request.body ?? {});
@@ -350,8 +352,8 @@ export const voidSberPosHandler = async (
 		});
 	}
 	const { orderId, rrn = "", reason } = parsed.data;
-	const actorUserId = txCtx?.userId ?? getRequestIdentity(request)?.userId ?? null;
-	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
+	const actorUserId = txCtx?.userId ?? directUserId ?? getRequestIdentity(request)?.userId ?? null;
+	const actorRole = txCtx?.userRole ?? directRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
 		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
@@ -533,16 +535,12 @@ export const sberPosTransactionHandler = async (
 	txCtx?: SberPosRouteTxContext,
 ) => {
 	let orgId: string | null = txCtx?.organizationId ?? null;
+	let directUserId: string | null = null;
 	if (!orgId) {
-		const perm = await requirePermission(request, reply, "finance.write");
-		if (!perm) return;
-
-		orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"sberbank pos transaction",
-		);
-		if (!orgId) return;
+		const principal = await resolveDirectFinancePrincipal(request, reply);
+		if (!principal) return;
+		orgId = principal.organizationId;
+		directUserId = principal.userId;
 	}
 
 	const parsed = executeSberPosTransactionSchema.safeParse(request.body);
@@ -574,7 +572,7 @@ export const sberPosTransactionHandler = async (
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const nowIso = new Date().toISOString();
 	const op: SberPosOperationType = input.operation;
-	const actorUserId = txCtx?.userId ?? getRequestIdentity(request)?.userId ?? null;
+	const actorUserId = txCtx?.userId ?? directUserId ?? getRequestIdentity(request)?.userId ?? null;
 
 	const run = async (tx: TenantDb) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);

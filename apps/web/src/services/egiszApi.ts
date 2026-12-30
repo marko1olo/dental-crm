@@ -81,6 +81,53 @@ export async function dispatchEgiszOutboxApi(
 	}
 }
 
+export const egiszOutboxRetryItemSchema = z.object({
+	outboxId: z.string().optional(),
+	visitId: z.string().nullable().optional(),
+	status: z.string(),
+	transactionId: z.string().optional(),
+	error: z.string().optional(),
+});
+
+export const egiszOutboxRetryResponseSchema = z.object({
+	success: z.boolean(),
+	item: egiszOutboxRetryItemSchema.optional(),
+	message: z.string().optional(),
+});
+
+export type EgiszOutboxRetryResponse = z.infer<typeof egiszOutboxRetryResponseSchema>;
+
+export async function retryEgiszOutboxItemApi(
+	outboxId: string,
+	options?: EgiszRequestOptions,
+): Promise<EgiszOutboxRetryResponse> {
+	const trimmedId = outboxId.trim();
+	if (!EGISZ_UUID_RE.test(trimmedId)) {
+		throw new HttpResponseError(
+			"Повторная отправка недоступна — выберите документ, сохранённый в очереди отправки.",
+			400,
+		);
+	}
+	const fallback =
+		"Не удалось повторить отправку документа в ЕГИСЗ — запись сохранена в журнале. Повторите попытку позже.";
+	const res = await fetch(
+		apiPath(`/api/egisz/outbox/${encodeURIComponent(trimmedId)}/retry`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	return parseJsonEnvelope(res, egiszOutboxRetryResponseSchema, fallback);
+}
+
 export interface SubmitEgiszPackageResponse {
 	readonly regNumber: string | null;
 	readonly transactionId: string | null;

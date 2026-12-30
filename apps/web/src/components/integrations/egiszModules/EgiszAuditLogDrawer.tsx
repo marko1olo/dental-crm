@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler";
-import { dispatchEgiszOutboxApi, fetchEgiszOutboxRowsApi } from "../../../services/egiszApi";
+import {
+	dispatchEgiszOutboxApi,
+	fetchEgiszOutboxRowsApi,
+	retryEgiszOutboxItemApi,
+} from "../../../services/egiszApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { mapOutboxRowToRemdRecord, type RemdDocumentRecord } from "../../egisz/egiszJournalData";
 import { showToast } from "../../GlobalToast";
@@ -87,6 +91,29 @@ export async function retryEgiszAuditDispatch(): Promise<
 	}
 }
 
+export async function retryEgiszAuditItem(outboxId: string): Promise<
+	{ readonly ok: true } | { readonly ok: false; readonly message: string }
+> {
+	const fallback =
+		"Не удалось повторить отправку документа в ЕГИСЗ — запись сохранена в журнале. Проверьте подключение и нажмите «Повторить».";
+	try {
+		const res = await retryEgiszOutboxItemApi(outboxId);
+		if (!res.success) {
+			return {
+				ok: false,
+				message: sanitizeServerErrorMessage(res.item?.error || res.message || null, fallback),
+			};
+		}
+		return { ok: true };
+	} catch (err: unknown) {
+		clientLogger.warn("[EgiszAuditLogDrawer] Failed to retry EGISZ outbox item", err);
+		return {
+			ok: false,
+			message: sanitizeServerErrorMessage(err instanceof Error ? err.message : null, fallback),
+		};
+	}
+}
+
 export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 	isOpen,
 	onClose,
@@ -99,6 +126,8 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [retryingId, setRetryingId] = useState<string | null>(null);
 	const [retryError, setRetryError] = useState<{ readonly id: string; readonly message: string } | null>(null);
+	const [isBulkRetrying, setIsBulkRetrying] = useState(false);
+	const [bulkRetryError, setBulkRetryError] = useState<string | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
 
 	const fetchLiveLogs = useCallback(async () => {
@@ -136,6 +165,8 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 			setLoadError(null);
 			setRetryingId(null);
 			setRetryError(null);
+			setIsBulkRetrying(false);
+			setBulkRetryError(null);
 			return;
 		}
 		if (!isControlled) {
@@ -154,17 +185,21 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 
 	const handleRetryDispatch = useCallback(
 		async (itemId: string) => {
-			if (retryingId !== null) return;
+			if (retryingId !== null || isBulkRetrying) return;
 			setRetryingId(itemId);
 			setRetryError(null);
+			setBulkRetryError(null);
 			try {
-				const result = await retryEgiszAuditDispatch();
+				const result = await retryEgiszAuditItem(itemId);
 				if (!result.ok) {
 					setRetryError({ id: itemId, message: result.message });
 					showToast(result.message, "error");
+					if (!isControlled) {
+						await fetchLiveLogs();
+					}
 					return;
 				}
-				showToast("Повторная отправка очереди ЕГИСЗ запущена", "success");
+				showToast("Документ отправлен в РЭМД ЕГИСЗ", "success");
 				if (!isControlled) {
 					await fetchLiveLogs();
 				}
@@ -172,12 +207,34 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 				setRetryingId(null);
 			}
 		},
-		[retryingId, isControlled, fetchLiveLogs],
+		[retryingId, isBulkRetrying, isControlled, fetchLiveLogs],
 	);
+
+	const handleRetryAllQueue = useCallback(async () => {
+		if (retryingId !== null || isBulkRetrying) return;
+		setIsBulkRetrying(true);
+		setBulkRetryError(null);
+		setRetryError(null);
+		try {
+			const result = await retryEgiszAuditDispatch();
+			if (!result.ok) {
+				setBulkRetryError(result.message);
+				showToast(result.message, "error");
+				return;
+			}
+			showToast("Повторная отправка очереди ЕГИСЗ запущена", "success");
+			if (!isControlled) {
+				await fetchLiveLogs();
+			}
+		} finally {
+			setIsBulkRetrying(false);
+		}
+	}, [retryingId, isBulkRetrying, isControlled, fetchLiveLogs]);
 
 	if (!isOpen) return null;
 
 	const visibleLogs = isControlled ? logs : liveLogs;
+	const errorCount = visibleLogs.filter((item) => item.status === "Error").length;
 
 	return (
 		<div
@@ -244,9 +301,45 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 
 				{/* Список квитанций */}
 				<div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
-					<p style={{ margin: "0 0 12px 0", fontSize: 12, color: "var(--muted)" }}>
-						История отправленных электронных медицинских документов (СЭМД) и квитанций форматно-логического контроля.
-					</p>
+					<div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+						<p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
+							История отправленных электронных медицинских документов (СЭМД) и квитанций форматно-логического контроля.
+						</p>
+						{!isLoading && !loadError && errorCount > 1 && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="shrink-0"
+								loading={isBulkRetrying}
+								aria-busy={isBulkRetrying}
+								data-testid="egisz-audit-retry-all-btn"
+								onClick={() => {
+									void handleRetryAllQueue();
+								}}
+								leftIcon={<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								{isBulkRetrying ? "Отправляем" : `Повторить всю очередь (${errorCount})`}
+							</DenteButton>
+						)}
+					</div>
+					{bulkRetryError && (
+						<div
+							role="alert"
+							data-testid="egisz-audit-retry-all-error"
+							style={{
+								marginBottom: 12,
+								padding: "8px 12px",
+								borderRadius: 8,
+								background: "var(--bad-bg)",
+								border: "1px solid var(--bad-fg)",
+								fontSize: 12,
+								color: "var(--bad-fg)",
+							}}
+						>
+							{bulkRetryError}
+						</div>
+					)}
 
 					{isLoading ? (
 						<div
@@ -408,7 +501,7 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 												}}
 												leftIcon={<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 											>
-												{isRetrying ? "Отправляем…" : "Повторить отправку"}
+												{isRetrying ? "Отправляем" : "Повторить отправку"}
 											</DenteButton>
 											{itemRetryError && (
 												<div

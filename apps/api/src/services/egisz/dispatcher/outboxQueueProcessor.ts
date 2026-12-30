@@ -45,6 +45,25 @@ export interface StaleLockRecoveryState {
 	nextStatus: "failed" | "ready_for_dispatch";
 }
 
+export type RetrySingleOutboxItemResult =
+	| { readonly kind: "not_found" }
+	| {
+			readonly kind: "conflict";
+			readonly reason: "already_registered" | "in_progress";
+			readonly status: string;
+	  }
+	| {
+			readonly kind: "vipnet_unconfigured";
+			readonly success: false;
+			readonly resultItem: OutboxProcessResult["results"][number];
+			readonly errorMessage: string;
+	  }
+	| {
+			readonly kind: "processed";
+			readonly success: boolean;
+			readonly resultItem: OutboxProcessResult["results"][number];
+	  };
+
 export class EgiszVipnetConfigUnresolvedError extends Error {
 	readonly organizationId: string;
 	readonly source: string;
@@ -444,53 +463,9 @@ export class EgiszOutboxDispatcher {
 			try {
 				activeClient = await this.resolveClientForOrg(row.organizationId);
 			} catch (err: unknown) {
-				const nextAttempt = row.attempts + 1;
-				const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
-				const isExhausted = nextAttempt >= row.maxAttempts;
-				const errorClass = isExhausted ? "DeadLetterQueueExhausted" : "VipnetConfigUnresolved";
-				const reasonText = err instanceof Error ? err.message : String(err);
-				const errorText = isExhausted
-					? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток (канал ЕГИСЗ / ViPNet не настроен): ${reasonText}`
-					: reasonText;
-				await withTenantWriteCtx(row.organizationId, async (tx) => {
-					await tx
-						.update(egiszOutbox)
-						.set({
-							status: "failed",
-							attempts: nextAttempt,
-							nextAttemptAt: new Date(Date.now() + (isExhausted ? 0 : delayMs)),
-							lastErrorClass: errorClass,
-							lastErrorMessage: errorText,
-							lockedAt: null,
-							lockedBy: null,
-							updatedAt: new Date(),
-						})
-						.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
-
-					await appendEgiszAuditLog(tx, {
-						organizationId: row.organizationId,
-						eventType: isExhausted ? "REMD_DLQ_EXHAUSTED" : "REMD_VIPNET_CONFIG_UNRESOLVED",
-						entityType: "egisz_outbox",
-						entityId: row.id,
-						patientId: row.patientId,
-						payload: {
-							outboxId: row.id,
-							visitId: row.visitId,
-							attempts: nextAttempt,
-							maxAttempts: row.maxAttempts,
-							errorMessage: errorText,
-							isDeadLetterQueue: isExhausted,
-							retryScheduledInMs: isExhausted ? null : delayMs,
-						},
-					});
-				});
+				const resultItem = await this.markVipnetConfigUnresolved(row, err);
 				result.failedCount++;
-				result.results.push({
-					outboxId: row.id,
-					visitId: row.visitId,
-					status: "failed",
-					error: errorText,
-				});
+				result.results.push(resultItem);
 				continue;
 			}
 			const rowRes = await processOutboxRow(row, activeClient);
@@ -503,6 +478,171 @@ export class EgiszOutboxDispatcher {
 		}
 
 		return result;
+	}
+
+	private async markVipnetConfigUnresolved(
+		row: typeof egiszOutbox.$inferSelect,
+		err: unknown,
+	): Promise<OutboxProcessResult["results"][number]> {
+		const nextAttempt = row.attempts + 1;
+		const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
+		const isExhausted = nextAttempt >= row.maxAttempts;
+		const errorClass = isExhausted ? "DeadLetterQueueExhausted" : "VipnetConfigUnresolved";
+		const reasonText = err instanceof Error ? err.message : String(err);
+		const errorText = isExhausted
+			? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток (канал ЕГИСЗ / ViPNet не настроен): ${reasonText}`
+			: reasonText;
+		await withTenantWriteCtx(row.organizationId, async (tx) => {
+			await tx
+				.update(egiszOutbox)
+				.set({
+					status: "failed",
+					attempts: nextAttempt,
+					nextAttemptAt: new Date(Date.now() + (isExhausted ? 0 : delayMs)),
+					lastErrorClass: errorClass,
+					lastErrorMessage: errorText,
+					lockedAt: null,
+					lockedBy: null,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+			await appendEgiszAuditLog(tx, {
+				organizationId: row.organizationId,
+				eventType: isExhausted ? "REMD_DLQ_EXHAUSTED" : "REMD_VIPNET_CONFIG_UNRESOLVED",
+				entityType: "egisz_outbox",
+				entityId: row.id,
+				patientId: row.patientId,
+				payload: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					attempts: nextAttempt,
+					maxAttempts: row.maxAttempts,
+					errorMessage: errorText,
+					isDeadLetterQueue: isExhausted,
+					retryScheduledInMs: isExhausted ? null : delayMs,
+				},
+			});
+		});
+		return {
+			outboxId: row.id,
+			visitId: row.visitId,
+			status: "failed",
+			error: errorText,
+		};
+	}
+
+	/**
+	 * Retries strictly a single outbox item within the tenant without touching neighboring rows.
+	 * External gateway HTTP I/O always runs outside open PostgreSQL transactions.
+	 */
+	public async retrySingleItem(
+		organizationId: string,
+		outboxId: string,
+	): Promise<RetrySingleOutboxItemResult> {
+		if (!isValidUuid(organizationId) || !isValidUuid(outboxId)) {
+			return { kind: "not_found" };
+		}
+
+		const claimNow = new Date();
+		const workerLock = `manual-retry-${process.pid}-${claimNow.getTime()}-${randomUUID().slice(0, 8)}`;
+
+		const claimOutcome = await withTenantWriteCtx(organizationId, async (tx) => {
+			const [existing] = await tx
+				.select()
+				.from(egiszOutbox)
+				.where(
+					and(
+						eq(egiszOutbox.id, outboxId),
+						eq(egiszOutbox.organizationId, organizationId),
+						isNotSandboxEgiszOutboxSql(),
+					),
+				)
+				.orderBy(asc(egiszOutbox.id))
+				.limit(1)
+				.for("update");
+
+			if (!existing) {
+				return { kind: "not_found" as const };
+			}
+
+			if (
+				existing.status === "registered_in_remd" ||
+				existing.status === "delivered_to_epgu"
+			) {
+				return {
+					kind: "conflict" as const,
+					reason: "already_registered" as const,
+					status: existing.status,
+				};
+			}
+
+			if (
+				existing.status === "sending" ||
+				existing.status === "validating" ||
+				existing.status === "signing_pending"
+			) {
+				return {
+					kind: "conflict" as const,
+					reason: "in_progress" as const,
+					status: existing.status,
+				};
+			}
+
+			const nextAttemptFloor =
+				existing.attempts >= existing.maxAttempts
+					? Math.max(0, existing.maxAttempts - 1)
+					: existing.attempts;
+
+			const [claimed] = await tx
+				.update(egiszOutbox)
+				.set({
+					status: "sending",
+					attempts: nextAttemptFloor,
+					nextAttemptAt: claimNow,
+					lockedAt: claimNow,
+					lockedBy: workerLock,
+					updatedAt: claimNow,
+				})
+				.where(
+					and(
+						eq(egiszOutbox.id, existing.id),
+						eq(egiszOutbox.organizationId, organizationId),
+					),
+				)
+				.returning();
+
+			if (!claimed) {
+				return { kind: "not_found" as const };
+			}
+			return { kind: "claimed" as const, row: claimed };
+		});
+
+		if (claimOutcome.kind !== "claimed") {
+			return claimOutcome;
+		}
+
+		let activeClient: OiisGatewayClient;
+		try {
+			activeClient = await this.resolveClientForOrg(claimOutcome.row.organizationId);
+		} catch (err: unknown) {
+			const resultItem = await this.markVipnetConfigUnresolved(claimOutcome.row, err);
+			return {
+				kind: "vipnet_unconfigured",
+				success: false,
+				resultItem,
+				errorMessage:
+					resultItem.error ??
+					"Канал отправки в ЕГИСЗ не настроен. Настройте подключение в параметрах клиники и повторите попытку.",
+			};
+		}
+
+		const rowRes = await processOutboxRow(claimOutcome.row, activeClient);
+		return {
+			kind: "processed",
+			success: rowRes.success,
+			resultItem: rowRes.resultItem,
+		};
 	}
 
 	/**

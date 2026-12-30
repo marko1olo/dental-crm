@@ -9,9 +9,11 @@ import { handleEgiszJournalQuery } from "./outbox/outboxJournalQuery.js";
 import { handleOutboxReceipt } from "./outbox/outboxReceiptHandlers.js";
 import {
 	handleOutboxDispatch,
+	handleOutboxRetry,
 	handleOutboxStatus,
 	handleOutboxSyncStatus,
 	outboxDispatchSchema,
+	outboxRetrySchema,
 } from "./outbox/outboxActionHandlers.js";
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 
@@ -29,6 +31,16 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 		schema: outboxDispatchSchema,
 		handler: async ({ organizationId, request, reply }) =>
 			handleOutboxDispatch(request, reply, organizationId ?? ""),
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/egisz/outbox/:outboxId/retry",
+		permission: MEDLEGAL_PERMISSIONS.egiszMoSign,
+		authOptions: EGISZ_AUTH_OPTIONS,
+		schema: outboxRetrySchema,
+		handler: async ({ organizationId, request, reply }) =>
+			handleOutboxRetry(request, reply, organizationId ?? ""),
 	});
 
 	defineStreamRoute(app, {
