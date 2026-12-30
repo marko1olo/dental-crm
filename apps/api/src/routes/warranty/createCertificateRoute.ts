@@ -1,13 +1,19 @@
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
 import {
 	addCalendarMonthsInClinicTz,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { defineTenantMutation } from "../../core/routeFactories.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import { onTenantTxCommit } from "../../db/rls.js";
-import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
+import {
+	patientRecalls,
+	patients,
+	visits,
+	warrantyCertificates,
+} from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { ensureInitialWarrantyCheckupCycleInTx } from "../../services/medlegal/warrantyCycleService.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
@@ -18,6 +24,33 @@ class CrossTenantCertificateConflictError extends Error {
 		super("CertificateNumberConflict");
 		this.name = "CrossTenantCertificateConflictError";
 	}
+}
+
+class WarrantyReferenceNotFoundError extends Error {
+	readonly errorCode: "PatientNotFound" | "VisitNotFound";
+
+	constructor(
+		errorCode: "PatientNotFound" | "VisitNotFound",
+		message: string,
+	) {
+		super(message);
+		this.name = "WarrantyReferenceNotFoundError";
+		this.errorCode = errorCode;
+	}
+}
+
+function getPgConstraintName(error: unknown): string | undefined {
+	if (typeof error !== "object" || error === null) return undefined;
+	const direct: unknown = Reflect.get(error, "constraint");
+	if (typeof direct === "string") return direct;
+	for (const nestedKey of ["cause", "originalError", "driverError"] as const) {
+		const nested: unknown = Reflect.get(error, nestedKey);
+		if (typeof nested === "object" && nested !== null) {
+			const nestedConstraint: unknown = Reflect.get(nested, "constraint");
+			if (typeof nestedConstraint === "string") return nestedConstraint;
+		}
+	}
+	return undefined;
 }
 
 export function registerCreateCertificateRoute(app: FastifyInstance) {
@@ -35,16 +68,37 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 				});
 				return true;
 			}
-			const pgCode =
-				typeof err === "object" && err !== null && "code" in err
-					? String(err.code)
-					: "";
+			if (err instanceof WarrantyReferenceNotFoundError) {
+				reply.code(404).send({
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
+			}
+			const pgCode = getPgErrorCode(err);
 			if (pgCode === "23505") {
 				reply.code(409).send({
 					error: "CertificateNumberConflict",
 					message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
 				});
 				return true;
+			}
+			if (pgCode === "23503") {
+				const constraint = getPgConstraintName(err);
+				if (constraint?.includes("patient_id")) {
+					reply.code(404).send({
+						error: "PatientNotFound",
+						message: "Пациент не найден в этой клинике.",
+					});
+					return true;
+				}
+				if (constraint?.includes("visit_id")) {
+					reply.code(404).send({
+						error: "VisitNotFound",
+						message: "Визит не найден в этой клинике.",
+					});
+					return true;
+				}
 			}
 			return false;
 		},
@@ -59,6 +113,43 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 			}
 
 			const data = parsed.data;
+			const [ownedPatient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, data.patientId),
+						eq(patients.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+			if (!ownedPatient) {
+				throw new WarrantyReferenceNotFoundError(
+					"PatientNotFound",
+					"Пациент не найден в этой клинике.",
+				);
+			}
+
+			if (data.visitId) {
+				const [ownedVisit] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.id, data.visitId),
+							eq(visits.organizationId, organizationId),
+							eq(visits.patientId, data.patientId),
+						),
+					)
+					.limit(1);
+				if (!ownedVisit) {
+					throw new WarrantyReferenceNotFoundError(
+						"VisitNotFound",
+						"Визит не найден в этой клинике.",
+					);
+				}
+			}
+
 			const issuedAtDate = data.issuedAt ? new Date(data.issuedAt) : new Date();
 
 			// Точное календарное добавление месяцев в часовом поясе клиники без потери дней

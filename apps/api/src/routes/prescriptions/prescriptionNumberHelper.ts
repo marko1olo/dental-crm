@@ -8,6 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
 import { type patients, users } from "../../db/schema.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { isValidUuid } from "../../utils/httpIdempotency.js";
 
 type PatientRow = typeof patients.$inferSelect;
 
@@ -65,14 +67,40 @@ export async function findPrescribingDoctor(
 	currentUserId?: string | null,
 	txDb: TenantDb = db,
 ) {
-	const targetDoctorId = doctorId || currentUserId;
-	let [doctor] = targetDoctorId
-		? await txDb.select().from(users).where(and(eq(users.id, targetDoctorId), eq(users.organizationId, orgId))).limit(1)
-		: [undefined];
-
-	if (!doctor) {
-		const [firstOrgUser] = await txDb.select().from(users).where(eq(users.organizationId, orgId)).limit(1);
-		doctor = firstOrgUser;
+	const explicitDoctorId =
+		typeof doctorId === "string" && doctorId.trim().length > 0
+			? doctorId.trim()
+			: null;
+	const targetDoctorId =
+		explicitDoctorId ??
+		(typeof currentUserId === "string" && currentUserId.trim().length > 0
+			? currentUserId.trim()
+			: null);
+	if (!targetDoctorId || !isValidUuid(targetDoctorId)) {
+		return null;
 	}
-	return doctor || null;
+
+	const [doctor] = await txDb
+		.select()
+		.from(users)
+		.where(and(eq(users.id, targetDoctorId), eq(users.organizationId, orgId)))
+		.limit(1);
+
+	if (!doctor || !doctor.isActive || doctor.isMedicalWorker === false) {
+		return null;
+	}
+
+	const specialties = Array.isArray(doctor.specialties)
+		? doctor.specialties.filter((s): s is string => typeof s === "string")
+		: null;
+	const access = evaluateClinicalAccess(doctor.role, {
+		canSignMedicalRecords: doctor.canSignMedicalRecords,
+		specialties,
+		isMedicalWorker: doctor.isMedicalWorker,
+	});
+	if (!access.hasClinicalAccess) {
+		return null;
+	}
+
+	return doctor;
 }

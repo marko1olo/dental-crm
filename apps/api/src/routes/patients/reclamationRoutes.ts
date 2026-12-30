@@ -206,15 +206,23 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 						"Не описана суть жалобы или осложнения — без этого запись в карте бесполезна.",
 				});
 			}
+			// Явный doctorId: null означает претензию без привязки к врачу (колонка nullable).
+			// Подставляем principal.userId только когда поле опущено (undefined).
+			const hasExplicitNullDoctor = body.doctorId === null;
 			let doctorId =
 				typeof body.doctorId === "string" &&
 				PATIENT_ID_UUID_PATTERN.test(body.doctorId.trim())
 					? body.doctorId.trim()
 					: null;
-			if (!doctorId && principal?.userId && PATIENT_ID_UUID_PATTERN.test(principal.userId)) {
+			if (
+				!hasExplicitNullDoctor &&
+				!doctorId &&
+				principal?.userId &&
+				PATIENT_ID_UUID_PATTERN.test(principal.userId)
+			) {
 				doctorId = principal.userId;
 			}
-			if (!doctorId) {
+			if (!hasExplicitNullDoctor && !doctorId) {
 				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
