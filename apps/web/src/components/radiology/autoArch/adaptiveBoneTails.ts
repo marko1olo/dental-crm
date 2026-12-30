@@ -18,6 +18,9 @@ import {
 
 const MAX_TURN_RAD = (8 * Math.PI) / 180;
 const MAX_LAT_RATIO = 0.25;
+// tan(21°) = 0.384 <= 0.42: preserves real adult retromolar flare while blocking +45° cheek/ramus hooks.
+const MAX_POST_FLARE_RAD = (21 * Math.PI) / 180;
+const MIN_FULL_ARCH_HALF_U_MM = 32.8;
 
 /** Traces cortical bone center for retromolar / ascending ramus extensions strictly in head frame. */
 export function traceAdaptiveBoneRidgeTails(
@@ -28,23 +31,75 @@ export function traceAdaptiveBoneRidgeTails(
 	headFrame: ArchHeadFrame = IDENTITY_ARCH_HEAD_FRAME,
 	calibration?: CbctHuCalibrationResult,
 ): { rightExt: Point2D[]; leftExt: Point2D[] } {
-	if (extendMm <= 0 || !anchors || anchors.length < 4) return { rightExt: [], leftExt: [] };
+	if (
+		!Number.isFinite(extendMm) ||
+		extendMm <= 0 ||
+		!anchors ||
+		anchors.length < 4 ||
+		!mip ||
+		mip.width <= 0 ||
+		mip.height <= 0 ||
+		!mip.data ||
+		mip.data.length < mip.width * mip.height
+	) {
+		return { rightExt: [], leftExt: [] };
+	}
+	const spX = Number.isFinite(mip.spacingMm.x) && mip.spacingMm.x > 0 ? mip.spacingMm.x : 0.25;
+	const spY = Number.isFinite(mip.spacingMm.y) && mip.spacingMm.y > 0 ? mip.spacingMm.y : 0.25;
+	if (!Number.isFinite(mip.originMm.x) || !Number.isFinite(mip.originMm.y)) {
+		return { rightExt: [], leftExt: [] };
+	}
 
 	const fovMinX = mip.originMm.x;
-	const fovMaxX = mip.originMm.x + Math.max(0, mip.width - 1) * (mip.spacingMm.x || 0.25);
+	const fovMaxX = mip.originMm.x + Math.max(0, mip.width - 1) * spX;
 	const fovMinY = mip.originMm.y;
-	const fovMaxY = mip.originMm.y + Math.max(0, mip.height - 1) * (mip.spacingMm.y || 0.25);
+	const fovMaxY = mip.originMm.y + Math.max(0, mip.height - 1) * spY;
 	const marginMm = 2.5;
 	const posteriorDirV = -anteriorSignY;
-	const boneFloor = Math.max(320, calibration?.cancellousBoneThresholdHu ?? 420);
-	const corticalFallback = Math.max(520, calibration?.corticalBoneThresholdHu ?? 650);
-	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
-	const midAnchor = anchors[Math.floor(anchors.length * 0.5)];
-	const midlineU = midAnchor
-		? worldToHeadFrame(headFrame, midAnchor.positionMm.x, midAnchor.positionMm.y).x
+	const rawCancellous = calibration?.cancellousBoneThresholdHu;
+	const rawCortical = calibration?.corticalBoneThresholdHu;
+	const rawMetal = calibration?.metalArtifactThresholdHu;
+	const boneFloor = Math.max(320, rawCancellous !== undefined && Number.isFinite(rawCancellous) ? rawCancellous : 420);
+	const corticalFallback = Math.max(520, rawCortical !== undefined && Number.isFinite(rawCortical) ? rawCortical : 650);
+	const metalCap = Math.min(3500, Math.max(2800, rawMetal !== undefined && Number.isFinite(rawMetal) ? rawMetal : 2800));
+
+	// Compute symmetric midline from central incisors & wing midpoint (avoids +2.7 mm skew from single tooth #31).
+	const aRight = anchors[0];
+	const aLeft = anchors[anchors.length - 1];
+	const cIdxLo = Math.floor((anchors.length - 1) * 0.5);
+	const cIdxHi = Math.floor(anchors.length * 0.5);
+	const aMidLo = anchors[cIdxLo];
+	const aMidHi = anchors[cIdxHi];
+	const uRight = aRight ? worldToHeadFrame(headFrame, aRight.positionMm.x, aRight.positionMm.y).x : 0;
+	const uLeft = aLeft ? worldToHeadFrame(headFrame, aLeft.positionMm.x, aLeft.positionMm.y).x : 0;
+	const centralMidU = aMidLo && aMidHi
+		? 0.5 * (
+				worldToHeadFrame(headFrame, aMidLo.positionMm.x, aMidLo.positionMm.y).x +
+				worldToHeadFrame(headFrame, aMidHi.positionMm.x, aMidHi.positionMm.y).x
+		  )
 		: 0;
+	const wingMidU = 0.5 * (uRight + uLeft);
+	const midlineU = Math.abs(wingMidU - centralMidU) <= 6.0 ? wingMidU : centralMidU;
+
+	// Derive FOV- and arch-adaptive lateral half-width ceiling instead of fixed 32.8 mm adult cap.
+	const c1 = worldToHeadFrame(headFrame, fovMinX, fovMinY);
+	const c2 = worldToHeadFrame(headFrame, fovMaxX, fovMinY);
+	const c3 = worldToHeadFrame(headFrame, fovMinX, fovMaxY);
+	const c4 = worldToHeadFrame(headFrame, fovMaxX, fovMaxY);
+	const hSpanU = Math.max(c1.x, c2.x, c3.x, c4.x) - Math.min(c1.x, c2.x, c3.x, c4.x);
+	const archHalfU = Math.max(Math.abs(uRight - midlineU), Math.abs(uLeft - midlineU));
+	const fovHalfRoomU = Math.max(MIN_FULL_ARCH_HALF_U_MM, hSpanU * 0.5 - marginMm);
+	const maxHalfWidthU = Math.min(
+		fovHalfRoomU,
+		Math.max(
+			MIN_FULL_ARCH_HALF_U_MM,
+			archHalfU + extendMm * Math.sin(MAX_POST_FLARE_RAD) + 4.0,
+			hSpanU * 0.36,
+		),
+	);
+
 	const postBaseAngle = Math.atan2(posteriorDirV, 0);
-	const maxPostFlareRad = (18 * Math.PI) / 180;
+	const maxPostFlareRad = MAX_POST_FLARE_RAD;
 
 	const clampWorld = (wx: number, wy: number): Point2D => ({
 		x: Number(Math.max(fovMinX + marginMm, Math.min(fovMaxX - marginMm, wx)).toFixed(2)),
@@ -84,7 +139,7 @@ export function traceAdaptiveBoneRidgeTails(
 		for (let i = 1; i <= nSteps; i++) {
 			const nomU = curU + Math.cos(curAngle) * stepMm;
 			const nomV = curV + Math.sin(curAngle) * stepMm;
-			if (Math.abs(nomU - midlineU) > 32.8) break;
+			if (Math.abs(nomU - midlineU) > maxHalfWidthU) break;
 			// Normal perpendicular to local tangent
 			const nU = -Math.sin(curAngle);
 			const nV = Math.cos(curAngle);
@@ -94,7 +149,7 @@ export function traceAdaptiveBoneRidgeTails(
 			for (let d = -3.5; d <= 3.5; d += 0.5) {
 				const candU = nomU + d * nU;
 				const candV = nomV + d * nV;
-				if (Math.abs(candU - midlineU) > 32.8) continue;
+				if (Math.abs(candU - midlineU) > maxHalfWidthU) continue;
 				const wPt = headToWorldFrame(headFrame, candU, candV);
 				if (
 					wPt.x < fovMinX + marginMm ||
@@ -122,7 +177,7 @@ export function traceAdaptiveBoneRidgeTails(
 				break;
 			}
 
-			// Clamp angular turn <= 8 deg per step AND <= 18 deg total from posterior AP axis
+			// Clamp angular turn <= 8 deg per step AND <= 21 deg total from posterior AP axis (blocks +45 deg cheek hooks)
 			const rawAngle = Math.atan2(nextV - curV, nextU - curU);
 			let delta = rawAngle - curAngle;
 			while (delta > Math.PI) delta -= Math.PI * 2;
@@ -134,8 +189,14 @@ export function traceAdaptiveBoneRidgeTails(
 			while (postDiff < -Math.PI) postDiff += Math.PI * 2;
 			curAngle = postBaseAngle + Math.max(-maxPostFlareRad, Math.min(maxPostFlareRad, postDiff));
 
+			// Prevent posterior tail from curling medially across oral airway toward cervical spine C1/C2
+			const latStepOut = isRight ? -(Math.cos(curAngle) * stepMm) : Math.cos(curAngle) * stepMm;
+			if (latStepOut < -0.25 * stepMm) {
+				curAngle = postBaseAngle;
+			}
 			nextU = curU + Math.cos(curAngle) * stepMm;
 			nextV = curV + Math.sin(curAngle) * stepMm;
+			if (Math.abs(nextU - midlineU) > maxHalfWidthU) break;
 			const wNext = headToWorldFrame(headFrame, nextU, nextV);
 			const clampedWorld = clampWorld(wNext.x, wNext.y);
 			if (

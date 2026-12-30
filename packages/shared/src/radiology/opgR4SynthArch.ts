@@ -32,6 +32,15 @@ const H5C_Z_LO_OFF_MM = -20.0;
 const H5C_Z_HI_OFF_MM = 6.0;
 const H5C_FOV_MARGIN_MM = 2.0;
 const H5C_MAX_PAD_MM = 6.0;
+const H5C_MAX_RAMUS_TRACE_MM = 32.0;
+const H5C_RAMUS_STEP_MM = 2.0;
+const H5C_RAMUS_POST_MARGIN_MM = 4.0;
+const H5C_RAMUS_MAX_TURN_RAD = (11 * Math.PI) / 180;
+const H5C_RAMUS_MAX_FLARE_RAD = (34 * Math.PI) / 180;
+const H5C_RAMUS_BONE_FRAC_THR = 0.5;
+const H5C_RAMUS_Z_LO_MM = -14.0;
+const H5C_RAMUS_Z_HI_MM = 4.0;
+const H5C_VACUUM_SOFT_THR = 0.25;
 
 function clamp(v: number, lo: number, hi: number): number {
 	return v < lo ? lo : v > hi ? hi : v;
@@ -133,20 +142,6 @@ export function resampleOpgR4Polyline(pts: readonly OpgR4Point2D[], dsMm: number
 	return out;
 }
 
-function fovDistanceAlongTangent(
-	vol: OpgR4VolumeAccessor,
-	p: OpgR4Point2D,
-	dx: number,
-	dy: number,
-): number {
-	let dist = 0;
-	for (let s = 1; s <= 30; s++) {
-		if (!isOpgR4PointInsideWorldXY(vol, p.x + dx * s, p.y + dy * s, H5C_FOV_MARGIN_MM)) break;
-		dist = s;
-	}
-	return dist;
-}
-
 function polylineLengthMm(pts: readonly OpgR4Point2D[]): number {
 	let sum = 0;
 	for (let i = 1; i < pts.length; i++) {
@@ -169,6 +164,241 @@ function hasValidSpacing(vol: OpgR4VolumeAccessor): boolean {
 		Number.isFinite(vol.physicalSizeMm.y) && vol.physicalSizeMm.y > 0 &&
 		Number.isFinite(vol.physicalSizeMm.z) && vol.physicalSizeMm.z > 0
 	);
+}
+
+/**
+ * Traces connected mandibular ramus bone past a distal curve endpoint using affine-invariant
+ * density levels (`boneThr`), stopping cleanly behind the posterior ramus border (plus a
+ * bounded margin) or at FOV bounds. Blocks medial curl toward C1/C2 spine and wide cheek hooks.
+ */
+function traceDistalRamusContinuation(params: {
+	readonly vol: OpgR4VolumeAccessor;
+	readonly origin: OpgR4Point2D;
+	readonly initDx: number;
+	readonly initDy: number;
+	readonly postUx: number;
+	readonly postUy: number;
+	readonly endMidX: number;
+	readonly endMidY: number;
+	readonly centerZMm: number;
+	readonly boneThr: number;
+	readonly softThr: number;
+	readonly fallbackPadMm: number;
+	readonly hasArchAxes: boolean;
+	readonly minMidlineDistOverride?: number | undefined;
+}): { readonly ext: OpgR4Point2D[]; readonly lastBoneStepMm: number; readonly entryShiftLatMm: number } {
+	const {
+		vol,
+		origin,
+		initDx,
+		initDy,
+		postUx,
+		postUy,
+		endMidX,
+		endMidY,
+		centerZMm,
+		boneThr,
+		softThr,
+		fallbackPadMm,
+		hasArchAxes,
+	} = params;
+	const { originMm: o, spacingMm: sp } = vol;
+	const invSx = 1 / sp.x;
+	const invSy = 1 / sp.y;
+	const invSz = 1 / sp.z;
+	const postBaseAngle = hasArchAxes ? Math.atan2(postUy, postUx) : Math.atan2(initDy, initDx);
+	let curAngle = Math.atan2(initDy, initDx);
+	const normalizeAng = (a: number): number => {
+		let d = a;
+		while (d > Math.PI) d -= Math.PI * 2;
+		while (d < -Math.PI) d += Math.PI * 2;
+		return d;
+	};
+	if (hasArchAxes) {
+		const diff = normalizeAng(curAngle - postBaseAngle);
+		curAngle = postBaseAngle + clamp(diff, -H5C_RAMUS_MAX_FLARE_RAD, H5C_RAMUS_MAX_FLARE_RAD);
+	}
+
+	// Outward lateral unit vector points away from midline toward ramus (never medially toward spine C1/C2).
+	const relX = origin.x - endMidX;
+	const relY = origin.y - endMidY;
+	const projPost = relX * postUx + relY * postUy;
+	const latRawX = relX - projPost * postUx;
+	const latRawY = relY - projPost * postUy;
+	const latLen = Math.hypot(latRawX, latRawY);
+	const latUx = hasArchAxes && latLen >= 8.0 ? latRawX / latLen : -Math.sin(curAngle);
+	const latUy = hasArchAxes && latLen >= 8.0 ? latRawY / latLen : Math.cos(curAngle);
+	const lateralDistOf = (wx: number, wy: number): number =>
+		(wx - endMidX) * latUx + (wy - endMidY) * latUy;
+	const minMidlineDistMm = params.minMidlineDistOverride ?? 18.0;
+
+	const sampleBoneAndSoftFrac = (wx: number, wy: number): { bone: number; soft: number } => {
+		const vx = (wx - o.x) * invSx;
+		const vy = (wy - o.y) * invSy;
+		if (vx < 0 || vx > vol.width - 1 || vy < 0 || vy > vol.height - 1) return { bone: 0, soft: 0 };
+		let bh = 0;
+		let sh = 0;
+		let tot = 0;
+		for (let dz = H5C_RAMUS_Z_LO_MM; dz <= H5C_RAMUS_Z_HI_MM; dz += 3.0) {
+			const vz = (centerZMm + dz - o.z) * invSz;
+			if (vz < 0 || vz > vol.depth - 1) continue;
+			tot++;
+			const v = sampleOpgR4VolumeValue(vol, vx, vy, vz);
+			if (v >= softThr) sh++;
+			if (v >= boneThr) bh++;
+		}
+		return tot > 0 ? { bone: bh / tot, soft: sh / tot } : { bone: 0, soft: 0 };
+	};
+
+	const findRamusOffset = (
+		cx: number,
+		cy: number,
+		ang: number,
+		wideEntrySearch: boolean,
+	): { found: boolean; offset: number; frac: number } => {
+		let nx = -Math.sin(ang);
+		let ny = Math.cos(ang);
+		if (nx * latUx + ny * latUy < 0) {
+			nx = -nx;
+			ny = -ny;
+		}
+		const rMin = wideEntrySearch ? -6.0 : -7.0;
+		const rMax = wideEntrySearch ? 12.0 : 7.0;
+		const rs: number[] = [];
+		const bfs: number[] = [];
+		for (let r = rMin; r <= rMax + 1e-4; r += 1.0) {
+			const wx = cx + nx * r;
+			const wy = cy + ny * r;
+			if (!isOpgR4PointInsideWorldXY(vol, wx, wy, H5C_FOV_MARGIN_MM)) continue;
+			if (hasArchAxes && lateralDistOf(wx, wy) < minMidlineDistMm) continue;
+			rs.push(r);
+			bfs.push(sampleBoneAndSoftFrac(wx, wy).bone);
+		}
+		interface RamusComp { lo: number; hi: number; peakBf: number; minAbsR: number; sumR: number; cnt: number; }
+		const comps: RamusComp[] = [];
+		let cur: RamusComp | null = null;
+		let lastHitR = -999;
+		for (let i = 0; i < rs.length; i++) {
+			const r = rs[i] ?? 0;
+			const bf = bfs[i] ?? 0;
+			if (bf >= H5C_RAMUS_BONE_FRAC_THR) {
+				if (!cur || r - lastHitR > 2.1) {
+					if (cur) comps.push(cur);
+					cur = { lo: r, hi: r, peakBf: bf, minAbsR: Math.abs(r), sumR: r, cnt: 1 };
+				} else {
+					cur.hi = r;
+					if (bf > cur.peakBf) cur.peakBf = bf;
+					if (Math.abs(r) < cur.minAbsR) cur.minAbsR = Math.abs(r);
+					cur.sumR += r;
+					cur.cnt++;
+				}
+				lastHitR = r;
+			}
+		}
+		if (cur) comps.push(cur);
+		const maxAnchor = wideEntrySearch ? 11.0 : 5.5;
+		const reachable = comps.filter((c) => c.minAbsR <= maxAnchor);
+		const firstReachable = reachable[0];
+		if (!firstReachable) return { found: false, offset: 0, frac: 0 };
+		let best = firstReachable;
+		let bestScore = -1;
+		for (const c of reachable) {
+			const score = c.peakBf / (1 + c.minAbsR * (wideEntrySearch ? 0.1 : 0.25));
+			if (score > bestScore) {
+				bestScore = score;
+				best = c;
+			}
+		}
+		// Pure geometric medial center of the bone blade (ignores bright buccal cortical asymmetry).
+		const midEdge = 0.5 * (best.lo + best.hi);
+		const meanCenter = best.cnt > 0 ? best.sumR / best.cnt : midEdge;
+		return { found: true, offset: 0.7 * midEdge + 0.3 * meanCenter, frac: best.peakBf };
+	};
+
+	const initProbeX = origin.x + Math.cos(curAngle) * 2.0;
+	const initProbeY = origin.y + Math.sin(curAngle) * 2.0;
+	const coreHit = findRamusOffset(origin.x, origin.y, curAngle, false);
+	const startHit = coreHit.found ? coreHit : findRamusOffset(origin.x, origin.y, curAngle, true);
+	const aheadHit = startHit.found ? startHit : findRamusOffset(initProbeX, initProbeY, curAngle, true);
+	if (!startHit.found && !aheadHit.found) {
+		// Never extend fallback margin into exterior air/cylinder vacuum (`soft < H5C_VACUUM_SOFT_THR`).
+		if (fallbackPadMm < 1.0) return { ext: [], lastBoneStepMm: 0, entryShiftLatMm: 0 };
+		const straight: OpgR4Point2D[] = [];
+		for (let s = 1; s <= Math.floor(fallbackPadMm); s++) {
+			const qx = origin.x + initDx * s;
+			const qy = origin.y + initDy * s;
+			if (!isOpgR4PointInsideWorldXY(vol, qx, qy, H5C_FOV_MARGIN_MM)) break;
+			if (sampleBoneAndSoftFrac(qx, qy).soft < H5C_VACUUM_SOFT_THR) break;
+			straight.push({ x: qx, y: qy });
+		}
+		return { ext: straight, lastBoneStepMm: 0, entryShiftLatMm: 0 };
+	}
+
+	const maxSteps = Math.floor(H5C_MAX_RAMUS_TRACE_MM / H5C_RAMUS_STEP_MM);
+	const ext: OpgR4Point2D[] = [];
+	let cx = origin.x;
+	let cy = origin.y;
+	let totalS = 0;
+	let lastBoneS = startHit.found ? 0 : -1;
+	let missCount = 0;
+	const originLat = lateralDistOf(origin.x, origin.y);
+	const entryShiftLatMm = startHit.found ? startHit.offset : aheadHit.offset;
+
+	for (let step = 1; step <= maxSteps; step++) {
+		const nomX = cx + Math.cos(curAngle) * H5C_RAMUS_STEP_MM;
+		const nomY = cy + Math.sin(curAngle) * H5C_RAMUS_STEP_MM;
+		if (!isOpgR4PointInsideWorldXY(vol, nomX, nomY, H5C_FOV_MARGIN_MM)) break;
+		// Stop immediately before entering circular cylinder vacuum.
+		if (sampleBoneAndSoftFrac(nomX, nomY).soft < H5C_VACUUM_SOFT_THR) break;
+		const wideSearch = step <= 2 && !coreHit.found && Math.abs(entryShiftLatMm) > 4.0;
+		const hit = findRamusOffset(nomX, nomY, curAngle, wideSearch);
+		let nextX = nomX;
+		let nextY = nomY;
+		if (hit.found) {
+			missCount = 0;
+			lastBoneS = totalS + H5C_RAMUS_STEP_MM;
+			let nx = -Math.sin(curAngle);
+			let ny = Math.cos(curAngle);
+			if (nx * latUx + ny * latUy < 0) {
+				nx = -nx;
+				ny = -ny;
+			}
+			const maxShift = wideSearch ? 2.6 : 1.6;
+			const clampedShift = clamp(hit.offset, -maxShift, maxShift);
+			const candX = nomX + nx * clampedShift;
+			const candY = nomY + ny * clampedShift;
+			const rawAng = Math.atan2(candY - cy, candX - cx);
+			const dAng = clamp(normalizeAng(rawAng - curAngle), -H5C_RAMUS_MAX_TURN_RAD, H5C_RAMUS_MAX_TURN_RAD);
+			curAngle += dAng;
+			if (hasArchAxes) {
+				const postDiff = normalizeAng(curAngle - postBaseAngle);
+				curAngle = postBaseAngle + clamp(postDiff, -H5C_RAMUS_MAX_FLARE_RAD, H5C_RAMUS_MAX_FLARE_RAD);
+			}
+			nextX = cx + Math.cos(curAngle) * H5C_RAMUS_STEP_MM;
+			nextY = cy + Math.sin(curAngle) * H5C_RAMUS_STEP_MM;
+			if (hasArchAxes && lateralDistOf(nextX, nextY) < Math.max(minMidlineDistMm, originLat - 1.5)) {
+				curAngle = postBaseAngle;
+				nextX = cx + Math.cos(curAngle) * H5C_RAMUS_STEP_MM;
+				nextY = cy + Math.sin(curAngle) * H5C_RAMUS_STEP_MM;
+			}
+		} else {
+			missCount++;
+			const postGap = lastBoneS >= 0 ? (totalS + H5C_RAMUS_STEP_MM) - lastBoneS : H5C_RAMUS_STEP_MM * missCount;
+			if (postGap > H5C_RAMUS_POST_MARGIN_MM) break;
+		}
+		if (!isOpgR4PointInsideWorldXY(vol, nextX, nextY, H5C_FOV_MARGIN_MM)) break;
+		if (sampleBoneAndSoftFrac(nextX, nextY).soft < H5C_VACUUM_SOFT_THR) break;
+		if (hasArchAxes && lateralDistOf(nextX, nextY) < minMidlineDistMm) break;
+		ext.push({ x: nextX, y: nextY });
+		cx = nextX;
+		cy = nextY;
+		totalS += H5C_RAMUS_STEP_MM;
+	}
+
+	if (lastBoneS < 0 && fallbackPadMm >= 1.0 && ext.length > Math.floor(fallbackPadMm / H5C_RAMUS_STEP_MM)) {
+		ext.length = Math.max(1, Math.floor(fallbackPadMm / H5C_RAMUS_STEP_MM));
+	}
+	return { ext, lastBoneStepMm: Math.max(0, lastBoneS), entryShiftLatMm };
 }
 
 /**
@@ -398,22 +628,54 @@ export function refineOpgR4ArchH5c(
 	const fSoftL = scanStart(sf, 0.25, true);
 	const fBoneL = scanStart(bf, 0.14, true);
 
+	// Trim trailing exterior cylinder/FOV vacuum measured strictly AT the spline centerline (never
+	// masked by adjacent ±4.5 mm tissue inside the cylinder edge on C01-like circular scans).
+	const centerSoftFrac = (pt: OpgR4Point2D): number => {
+		const vx = (pt.x - o.x) * invSx;
+		const vy = (pt.y - o.y) * invSy;
+		if (vx < 0 || vx > vol.width - 1 || vy < 0 || vy > vol.height - 1) return 0;
+		let sh = 0;
+		let tot = 0;
+		for (let dz = H5C_RAMUS_Z_LO_MM; dz <= H5C_RAMUS_Z_HI_MM; dz += 3.0) {
+			const vz = (centerZMm + dz - o.z) * invSz;
+			if (vz < 0 || vz > vol.depth - 1) continue;
+			tot++;
+			if (sampleOpgR4VolumeValue(vol, vx, vy, vz) >= softThr) sh++;
+		}
+		return tot > 0 ? sh / tot : 0;
+	};
+	let vacTrimR = 0;
+	while (vacTrimR < maxTrim) {
+		const ptR = u[vacTrimR];
+		if (!ptR || centerSoftFrac(ptR) >= H5C_VACUUM_SOFT_THR) break;
+		vacTrimR++;
+	}
+	let vacTrimL = 0;
+	while (vacTrimL < maxTrim) {
+		const ptL = u[n - 1 - vacTrimL];
+		if (!ptL || centerSoftFrac(ptL) >= H5C_VACUUM_SOFT_THR) break;
+		vacTrimL++;
+	}
+
 	const trimR = Math.max(
+		vacTrimR,
 		fSoftR > H5C_SOFT_MARGIN_MM ? fSoftR - H5C_SOFT_MARGIN_MM : 0,
 		fBoneR > H5C_BONE_MARGIN_MM ? fBoneR - H5C_BONE_MARGIN_MM : 0,
 	);
 	const trimL = Math.max(
+		vacTrimL,
 		fSoftL > H5C_SOFT_MARGIN_MM ? fSoftL - H5C_SOFT_MARGIN_MM : 0,
 		fBoneL > H5C_BONE_MARGIN_MM ? fBoneL - H5C_BONE_MARGIN_MM : 0,
 	);
-	const validTrim = n - 1 - trimL - trimR >= 140;
+	const validTrim = n - 1 - trimL - trimR >= 120;
 	let kept = validTrim ? u.slice(trimR, n - trimL) : u;
 	const trimmedRMm = validTrim ? trimR : 0;
 	const trimmedLMm = validTrim ? trimL : 0;
 	let boneEdgeRMm = Math.max(0, fBoneR - trimmedRMm);
 	let boneEdgeLMm = Math.max(0, fBoneL - trimmedLMm);
 
-	// 3. FOV-bounded distal tangent pad (<= 6 mm, strictly inside world bounds!)
+	// 3. FOV-bounded distal ramus continuation (tracks connected mandible ramus bone past posterior edge
+	//    with spine/cheek angle barriers, stopping strictly at exterior cylinder vacuum).
 	let paddedRMm = 0;
 	let paddedLMm = 0;
 	if ((opts?.allowDistalPad ?? true) && kept.length >= 2) {
@@ -427,42 +689,128 @@ export function refineOpgR4ArchH5c(
 		const refR = kept[Math.min(kept.length - 1, 10)];
 		const last = kept[kept.length - 1];
 		const refL = kept[Math.max(0, kept.length - 11)];
-		if (first && refR && last && refL) {
+		const apexMid = kept[Math.floor(kept.length * 0.5)];
+		if (first && refR && last && refL && apexMid) {
 			const [rdx, rdy] = unitTan(refR, first);
 			const [ldx, ldy] = unitTan(refL, last);
-			const fovRoomR = fovDistanceAlongTangent(vol, first, rdx, rdy);
-			const fovRoomL = fovDistanceAlongTangent(vol, last, ldx, ldy);
+			const endMidX = 0.5 * (first.x + last.x);
+			const endMidY = 0.5 * (first.y + last.y);
+			const antDx = apexMid.x - endMidX;
+			const antDy = apexMid.y - endMidY;
+			const antLen = Math.hypot(antDx, antDy);
+			const hasArchAxes = antLen >= 10.0;
+			const postUx = hasArchAxes ? -antDx / antLen : 0;
+			const postUy = hasArchAxes ? -antDy / antLen : 1;
+			const ramusBoneThr = levels.soft + 0.55 * (levels.bone - levels.soft);
+
+			// If distal extension ran medially off a wide flaring ramus (e.g. > 30° mandible angle),
+			// softly pull back up to 14 mm to the last connected bone anchor before tracing outward along the ramus!
+			const sampleTipBone = (pt: OpgR4Point2D): number => {
+				const vx = (pt.x - o.x) * invSx;
+				const vy = (pt.y - o.y) * invSy;
+				if (vx < 0 || vx > vol.width - 1 || vy < 0 || vy > vol.height - 1) return 0;
+				let bh = 0; let tot = 0;
+				for (let dz = H5C_RAMUS_Z_LO_MM; dz <= H5C_RAMUS_Z_HI_MM; dz += 3.0) {
+					const vz = (centerZMm + dz - o.z) * invSz;
+					if (vz < 0 || vz > vol.depth - 1) continue;
+					tot++;
+					if (sampleOpgR4VolumeValue(vol, vx, vy, vz) >= ramusBoneThr) bh++;
+				}
+				return tot > 0 ? bh / tot : 0;
+			};
+			const rewindToRamusOrigin = (isRight: boolean): { origin: OpgR4Point2D; dx: number; dy: number; dropCount: number } => {
+				const origPt = isRight ? kept[0] : kept[kept.length - 1];
+				const [baseDx, baseDy] = isRight ? [rdx, rdy] : [ldx, ldy];
+				if (!origPt) return { origin: { x: 0, y: 0 }, dx: baseDx, dy: baseDy, dropCount: 0 };
+				if (sampleTipBone(origPt) >= 0.45) return { origin: origPt, dx: baseDx, dy: baseDy, dropCount: 0 };
+				const maxBack = Math.min(16, Math.floor(kept.length * 0.1));
+				for (let k = 1; k <= maxBack; k++) {
+					const p = isRight ? kept[k] : kept[kept.length - 1 - k];
+					if (p && sampleTipBone(p) >= 0.45) {
+						// Verify whether bone continues laterally outward from `p` (flaring ramus) rather than just ending in air.
+						const relX = p.x - endMidX; const relY = p.y - endMidY;
+						const pp = relX * postUx + relY * postUy;
+						let lx = relX - pp * postUx; let ly = relY - pp * postUy;
+						const ll = Math.hypot(lx, ly) || 1; lx /= ll; ly /= ll;
+						const probeY = p.y + postUy * 6.0;
+						let foundOut = false;
+						for (let r = 3.0; r <= 14.0; r += 2.5) {
+							if (sampleTipBone({ x: p.x + postUx * 6.0 + lx * r, y: probeY + ly * r }) >= 0.45) {
+								foundOut = true;
+								break;
+							}
+						}
+						if (foundOut) {
+							const refP = isRight ? kept[Math.min(kept.length - 1, k + 8)] : kept[Math.max(0, kept.length - 1 - k - 8)];
+							const [ndx, ndy] = refP ? unitTan(refP, p) : [baseDx, baseDy];
+							return { origin: p, dx: ndx, dy: ndy, dropCount: k };
+						}
+						break;
+					}
+				}
+				return { origin: origPt, dx: baseDx, dy: baseDy, dropCount: 0 };
+			};
+
+			const startR = rewindToRamusOrigin(true);
+			if (startR.dropCount > 0) kept = kept.slice(startR.dropCount);
 			const wantPadR = Math.min(H5C_MAX_PAD_MM, Math.max(0, H5C_BONE_MARGIN_MM - boneEdgeRMm));
-			if (wantPadR >= 1.0 && fovRoomR >= 1.0) {
-				const pad = Math.min(wantPadR, fovRoomR);
-				const extR: OpgR4Point2D[] = [];
-				for (let s = 1; s <= Math.floor(pad); s++) {
-					const qx = first.x + rdx * s;
-					const qy = first.y + rdy * s;
-					if (!isOpgR4PointInsideWorldXY(vol, qx, qy, H5C_FOV_MARGIN_MM)) break;
-					extR.push({ x: qx, y: qy });
-				}
-				if (extR.length > 0) {
-					kept = [...extR.reverse(), ...kept];
-					paddedRMm = extR.length;
-					boneEdgeRMm += extR.length;
-				}
+			const resR = traceDistalRamusContinuation({
+				vol,
+				origin: startR.origin,
+				initDx: startR.dx,
+				initDy: startR.dy,
+				postUx,
+				postUy,
+				endMidX,
+				endMidY,
+				centerZMm,
+				boneThr: ramusBoneThr,
+				softThr,
+				fallbackPadMm: wantPadR,
+				hasArchAxes,
+			});
+			if (resR.ext.length > 0) {
+				const addedMm = resR.ext.reduce(
+					(acc, pt, idx) => {
+						const prev = idx === 0 ? startR.origin : (resR.ext[idx - 1] ?? startR.origin);
+						return acc + Math.hypot(pt.x - prev.x, pt.y - prev.y);
+					},
+					0,
+				);
+				kept = [...resR.ext.reverse(), ...kept];
+				paddedRMm = Math.max(0, Math.round(addedMm - startR.dropCount));
+				boneEdgeRMm += Math.round(addedMm);
 			}
+
+			const startL = rewindToRamusOrigin(false);
+			if (startL.dropCount > 0) kept = kept.slice(0, kept.length - startL.dropCount);
 			const wantPadL = Math.min(H5C_MAX_PAD_MM, Math.max(0, H5C_BONE_MARGIN_MM - boneEdgeLMm));
-			if (wantPadL >= 1.0 && fovRoomL >= 1.0) {
-				const pad = Math.min(wantPadL, fovRoomL);
-				const extL: OpgR4Point2D[] = [];
-				for (let s = 1; s <= Math.floor(pad); s++) {
-					const qx = last.x + ldx * s;
-					const qy = last.y + ldy * s;
-					if (!isOpgR4PointInsideWorldXY(vol, qx, qy, H5C_FOV_MARGIN_MM)) break;
-					extL.push({ x: qx, y: qy });
-				}
-				if (extL.length > 0) {
-					kept = [...kept, ...extL];
-					paddedLMm = extL.length;
-					boneEdgeLMm += extL.length;
-				}
+			const resL = traceDistalRamusContinuation({
+				vol,
+				origin: startL.origin,
+				initDx: startL.dx,
+				initDy: startL.dy,
+				postUx,
+				postUy,
+				endMidX,
+				endMidY,
+				centerZMm,
+				boneThr: ramusBoneThr,
+				softThr,
+				fallbackPadMm: wantPadL,
+				hasArchAxes,
+			});
+			if (resL.ext.length > 0) {
+				const addedMm = resL.ext.reduce(
+					(acc, pt, idx) => {
+						const prev = idx === 0 ? startL.origin : (resL.ext[idx - 1] ?? startL.origin);
+						return acc + Math.hypot(pt.x - prev.x, pt.y - prev.y);
+					},
+					0,
+				);
+				kept = [...kept, ...resL.ext];
+				paddedLMm = Math.max(0, Math.round(addedMm - startL.dropCount));
+				boneEdgeLMm += Math.round(addedMm);
 			}
 		}
 	}
@@ -500,7 +848,34 @@ export function refineOpgR4ArchH5c(
 		smoothed[i] = { x: cur.x + dx * f, y: cur.y + dy * f };
 	}
 
-	const finalSpline = resampleOpgR4Polyline(smoothed, 0.5);
+	// Final safety strip: remove any trailing spline endpoint outside tissue after elbow smoothing
+	const finalResampled = resampleOpgR4Polyline(smoothed, 0.5);
+	const finalSoft = (pt: OpgR4Point2D): number => {
+		const vx = (pt.x - o.x) * invSx;
+		const vy = (pt.y - o.y) * invSy;
+		if (vx < 0 || vx > vol.width - 1 || vy < 0 || vy > vol.height - 1) return 0;
+		let sh = 0; let tot = 0;
+		for (let dz = H5C_RAMUS_Z_LO_MM; dz <= H5C_RAMUS_Z_HI_MM; dz += 3.0) {
+			const vz = (centerZMm + dz - o.z) * invSz;
+			if (vz < 0 || vz > vol.depth - 1) continue;
+			tot++;
+			if (sampleOpgR4VolumeValue(vol, vx, vy, vz) >= softThr) sh++;
+		}
+		return tot > 0 ? sh / tot : 0;
+	};
+	let keepLo = 0;
+	while (keepLo < Math.min(48, finalResampled.length - 40)) {
+		const ptLo = finalResampled[keepLo];
+		if (!ptLo || finalSoft(ptLo) >= H5C_VACUUM_SOFT_THR) break;
+		keepLo++;
+	}
+	let keepHi = finalResampled.length - 1;
+	while (keepHi > keepLo + 40) {
+		const ptHi = finalResampled[keepHi];
+		if (!ptHi || finalSoft(ptHi) >= H5C_VACUUM_SOFT_THR) break;
+		keepHi--;
+	}
+	const finalSpline = finalResampled.slice(keepLo, keepHi + 1);
 	return {
 		splinePointsMm: finalSpline,
 		totalArcLengthMm: polylineLengthMm(finalSpline),

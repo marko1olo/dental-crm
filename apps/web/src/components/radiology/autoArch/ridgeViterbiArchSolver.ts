@@ -715,6 +715,28 @@ export function projectFullArchToConvexEnvelope(params: {
 }
 
 /**
+ * Computes an FOV-adaptive lateral half-width ceiling (mm) for a bilateral dental arch
+ * in head-frame coordinates (avoids hardcoded 36.5/37.0 mm clipping of wide #38/#48 molars
+ * while capping lateral flare before cheek/zygoma bone).
+ */
+function resolveAdaptiveFullArchHalfU(params: {
+	readonly headFrame: ArchHeadFrame;
+	readonly fovMinX: number;
+	readonly fovMaxX: number;
+	readonly fovMinY: number;
+	readonly fovMaxY: number;
+}): number {
+	const { headFrame, fovMinX, fovMaxX, fovMinY, fovMaxY } = params;
+	const c0 = worldToHeadFrame(headFrame, fovMinX, fovMinY);
+	const c1 = worldToHeadFrame(headFrame, fovMaxX, fovMinY);
+	const c2 = worldToHeadFrame(headFrame, fovMinX, fovMaxY);
+	const c3 = worldToHeadFrame(headFrame, fovMaxX, fovMaxY);
+	const hSpanU = Math.max(c0.x, c1.x, c2.x, c3.x) - Math.min(c0.x, c1.x, c2.x, c3.x);
+	const fovHalfRoomU = Math.max(37.0, hSpanU * 0.5 - 2.0);
+	return Math.min(fovHalfRoomU, Math.max(37.0, Math.min(44.0, hSpanU * 0.36)));
+}
+
+/**
  * Independently grows each distal wing to the distal aspect of the last real 7th/8th molar
  * (eliminating distal_loss), and trims empty/ramus tails past the last real tooth (eliminating
  * posteriorRamusIntrusionMm and free-end style flips) on all dentate arches.
@@ -776,12 +798,19 @@ function fitDistalEndpointsToLastMolars(params: {
 		: midlineU;
 	const archLateralU = (x: number, y: number): number =>
 		Math.abs(worldToHeadFrame(headFrame, x, y).x - archSymMidU);
-	const maxFullArchHalfU = 37.0;
+	const maxFullArchHalfU = resolveAdaptiveFullArchHalfU({
+		headFrame,
+		fovMinX,
+		fovMaxX,
+		fovMinY,
+		fovMaxY,
+	});
 	const fovSpanXY = Math.max(fovMaxX - fovMinX, fovMaxY - fovMinY);
 	// Scale hemi-jaw / J-segment max length with real FOV size instead of clipping at hardcoded 50 mm.
 	const maxHemiTotalLen = Math.min(78.0, Math.max(50.0, fovSpanXY * 0.92));
 	const growEnamelFloor = Math.max(1160, enamelFloor * 1.02);
-	const maxPostFlareRad = (16 * Math.PI) / 180;
+	// tan(21°) = 0.384 <= 0.42: matches adaptiveBoneTails without allowing +45° cheek/ramus hooks.
+	const maxPostFlareRad = (21 * Math.PI) / 180;
 
 	const computeLen = (arr: readonly Point2D[]): number => {
 		let total = 0;
@@ -820,7 +849,9 @@ function fitDistalEndpointsToLastMolars(params: {
 		let cx = endPt.x;
 		let cy = endPt.y;
 		const stepMm = 1.5;
-		const maxSteps = isFullArch ? 15 : Math.max(0, Math.floor((maxHemiTotalLen - curLen) / stepMm));
+		const maxSteps = isFullArch
+			? Math.max(15, Math.min(22, Math.round(fovSpanXY * 0.14)))
+			: Math.max(0, Math.floor((maxHemiTotalLen - curLen) / stepMm));
 		const walked: Array<{ pt: Point2D; hasTooth: boolean }> = [];
 		let gapRun = 0;
 
@@ -1069,6 +1100,14 @@ export function refineArchWithViterbiAndAssess(params: {
 	const midAnchorPt = rawPts[Math.floor(rawPts.length * 0.5)] ?? { x: 0, y: 0 };
 	const isFullArchStrategy = taxonomy.recommendedStrategy === "full_arch_u_fit" && !isPartialFrontOnly;
 	const midlineU = params.midlineU ?? worldToHeadFrame(headFrame, midAnchorPt.x, midAnchorPt.y).x;
+	const maxViterbiHalfU = resolveAdaptiveFullArchHalfU({
+		headFrame,
+		fovMinX,
+		fovMaxX,
+		fovMinY,
+		fovMaxY,
+	});
+	const softViterbiHalfU = Math.max(32.0, maxViterbiHalfU - 5.0);
 	let refinedAnchors: DentalArchAnchor[] = [...anchors];
 	const canRefine = anchors.length >= 6 && !isPartialFrontOnly;
 
@@ -1107,10 +1146,10 @@ export function refineArchWithViterbiAndAssess(params: {
 				const wy = p.y + d * n.y;
 				if (wx < fovMinX - 1 || wx > fovMaxX + 1 || wy < fovMinY - 1 || wy > fovMaxY + 1) continue;
 				const uOff = Math.abs(worldToHeadFrame(headFrame, wx, wy).x - midlineU);
-				// Reject thin ascending ramus plates (> 32.0 mm from midline), while still allowing genuine
-				// wide adult maxillary/mandibular molars up to 36.5 mm when thick molar morphology is verified.
-				if (isFullArchStrategy && !isFront && uOff > 32.0 && d > 0.5) {
-					if (uOff > 36.5 || !hasGenuineMolarWidthAt(field, wx, wy, n.x, n.y, enamelFloorRef, boneFloor).isMolar) {
+				// Reject thin ascending ramus plates outside softViterbiHalfU, while still allowing genuine
+				// wide adult maxillary/mandibular molars up to FOV-adaptive maxViterbiHalfU when thick molar morphology is verified.
+				if (isFullArchStrategy && !isFront && uOff > softViterbiHalfU && d > 0.5) {
+					if (uOff > maxViterbiHalfU || !hasGenuineMolarWidthAt(field, wx, wy, n.x, n.y, enamelFloorRef, boneFloor).isMolar) {
 						continue;
 					}
 				}
@@ -1267,7 +1306,7 @@ export function refineArchWithViterbiAndAssess(params: {
 			}
 
 			const uOff = Math.abs(worldToHeadFrame(headFrame, wx, wy).x - midlineU);
-			const softRamusU = tgt?.hasCrown ? 35.5 : 31.8;
+			const softRamusU = tgt?.hasCrown ? maxViterbiHalfU - 1.0 : Math.max(31.8, softViterbiHalfU);
 			const ramusFlarePenalty = isFullArchStrategy && isWing && uOff > softRamusU ? (uOff - softRamusU) * 2.2 : 0;
 			// On full arches, keep edentulous bridge stations convex instead of hooking sharply inward into oral air.
 			const concaveAirHookPenalty =
@@ -1375,13 +1414,13 @@ export function refineArchWithViterbiAndAssess(params: {
 			const p0S = hShifted[0]?.x ?? midlineU;
 			const pNS = hShifted[hShifted.length - 1]?.x ?? midlineU;
 			const symCenterU = 0.5 * (p0S + pNS);
-			const softWingHalfU = 35.5;
+			const softWingHalfU = maxViterbiHalfU - 1.0;
 			for (let idx = 2; idx >= 0; idx--) {
 				const inner = hShifted[idx + 1];
 				const cur = hShifted[idx];
 				if (!inner || !cur) continue;
 				const dv = Math.abs(cur.y - inner.y);
-				const maxOut = Math.max(1.0, dv * 0.30);
+				const maxOut = Math.max(1.0, dv * 0.36);
 				if (inner.x - cur.x > maxOut) cur.x = inner.x - maxOut;
 				if (Math.abs(cur.x - symCenterU) > softWingHalfU) cur.x = symCenterU - softWingHalfU;
 			}
@@ -1390,7 +1429,7 @@ export function refineArchWithViterbiAndAssess(params: {
 				const cur = hShifted[idx];
 				if (!inner || !cur) continue;
 				const dv = Math.abs(cur.y - inner.y);
-				const maxOut = Math.max(1.0, dv * 0.30);
+				const maxOut = Math.max(1.0, dv * 0.36);
 				if (cur.x - inner.x > maxOut) cur.x = inner.x + maxOut;
 				if (Math.abs(cur.x - symCenterU) > softWingHalfU) cur.x = symCenterU + softWingHalfU;
 			}
