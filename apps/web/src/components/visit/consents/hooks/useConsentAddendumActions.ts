@@ -1,5 +1,7 @@
 import { useCallback } from "react";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../../GlobalToast";
+import { formatConsentTimestampInClinicTz } from "./useConsentBackendSync";
 import { generateSha256 } from "../../../consents/consentIntegrityHash";
 import { CLINICAL_CONSENTS_LIST, type ConsentRecordState } from "../visitConsentTypes";
 import type { ConsentScopeMismatchResult } from "../../../consents/consentSummaryHelper";
@@ -14,18 +16,20 @@ interface UseConsentAddendumParams {
 	persistConsentToBackend: (key: ConsentTemplateKey, title: string, rec: ConsentRecordState) => Promise<void>;
 	handlePrintSingleFilled: (key: ConsentTemplateKey) => void;
 	handlePrintTodayPackage: () => void;
+	clinicTimezone?: string | null | undefined;
 }
 
 export function useConsentAddendumActions({
 	patientId, consentRecords, consentScopeMismatch, doctorName,
-	saveConsentRecords, persistConsentToBackend, handlePrintSingleFilled, handlePrintTodayPackage,
+	saveConsentRecords, persistConsentToBackend, handlePrintSingleFilled, handlePrintTodayPackage, clinicTimezone,
 }: UseConsentAddendumParams) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const handleFormAddendumConsent = useCallback(() => {
 		if (consentScopeMismatch.uncoveredTemplateKeys.length === 0) {
 			showToast("Все процедуры текущего визита уже покрыты соглашением", "info");
 			return;
 		}
-		const nowStr = `${new Date().toLocaleDateString("ru-RU")}, ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+		const nowStr = formatConsentTimestampInClinicTz(new Date(), resolvedClinicTz);
 		const next = { ...consentRecords };
 		for (const tplKey of consentScopeMismatch.uncoveredTemplateKeys) {
 			const conf = CLINICAL_CONSENTS_LIST.find((c) => c.key === tplKey);
@@ -45,14 +49,14 @@ export function useConsentAddendumActions({
 			handlePrintTodayPackage();
 		}
 		showToast("Сформировано и отправлено на печать доп. согласие на новые процедуры", "success");
-	}, [consentScopeMismatch, consentRecords, doctorName, patientId, persistConsentToBackend, saveConsentRecords, handlePrintSingleFilled, handlePrintTodayPackage]);
+	}, [consentScopeMismatch, consentRecords, doctorName, patientId, persistConsentToBackend, resolvedClinicTz, saveConsentRecords, handlePrintSingleFilled, handlePrintTodayPackage]);
 
 	const handleMarkAddendumSigned = useCallback(() => {
 		if (consentScopeMismatch.uncoveredTemplateKeys.length === 0) {
 			showToast("Все процедуры текущего визита уже покрыты соглашением", "info");
 			return;
 		}
-		const nowStr = `${new Date().toLocaleDateString("ru-RU")}, ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+		const nowStr = formatConsentTimestampInClinicTz(new Date(), resolvedClinicTz);
 		const next = { ...consentRecords };
 		for (const tplKey of consentScopeMismatch.uncoveredTemplateKeys) {
 			const conf = CLINICAL_CONSENTS_LIST.find((c) => c.key === tplKey);
@@ -67,7 +71,7 @@ export function useConsentAddendumActions({
 		}
 		saveConsentRecords(next);
 		showToast("Дополнительное согласие на новые процедуры отмечено подписанным", "success");
-	}, [consentScopeMismatch, consentRecords, doctorName, patientId, persistConsentToBackend, saveConsentRecords]);
+	}, [consentScopeMismatch, consentRecords, doctorName, patientId, persistConsentToBackend, resolvedClinicTz, saveConsentRecords]);
 
 	return { handleFormAddendumConsent, handleMarkAddendumSigned };
 }

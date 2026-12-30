@@ -1,3 +1,5 @@
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { apply1ClickClinicalAutopilot } from "../presets/autopilotPresets";
 import type {
 	ChairsideSmartProtocolKey,
@@ -13,6 +15,8 @@ export function buildChairsideSmartProtocol(
 	options?: {
 		surfaces?: string | undefined;
 		isLocked?: boolean | undefined;
+		clinicTimezone?: string | null | undefined;
+		referenceDate?: Date | string | number | undefined;
 	},
 ): ChairsideSmartProtocolResult {
 	const toothNum = targetTooth ? Number(targetTooth) : undefined;
@@ -23,13 +27,10 @@ export function buildChairsideSmartProtocol(
 		rawSurfaces.toLowerCase() !== "undefined" &&
 		rawSurfaces.toLowerCase() !== "null";
 	const surfStr = hasSurfaces ? ` (${rawSurfaces.toUpperCase()})` : "";
-	const dateStr = new Date().toLocaleDateString("ru-RU", {
-		day: "2-digit",
-		month: "2-digit",
-		year: "numeric",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: options?.clinicTimezone });
+	const rawRefDate = options?.referenceDate !== undefined ? new Date(options.referenceDate) : new Date();
+	const safeRefDate = Number.isNaN(rawRefDate.getTime()) ? new Date() : rawRefDate;
+	const dateStr = `${formatInClinicTz(safeRefDate, resolvedTz, "DD.MM.YYYY")}, ${formatInClinicTz(safeRefDate, resolvedTz, "HH:mm")}`;
 	const auditStamp = options?.isLocked ? `\n\n[Исправленному верить: ${dateStr}]` : "";
 
 	const autopilotResult = apply1ClickClinicalAutopilot(key, {

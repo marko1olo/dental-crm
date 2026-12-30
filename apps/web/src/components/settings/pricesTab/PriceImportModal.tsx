@@ -183,7 +183,7 @@ export function PriceImportModal({
 										>
 											<span>
 												{isCommittingImport
-													? "Импорт..."
+													? "Импортируем"
 													: "Импортировать в каталог"}
 											</span>
 										</DenteButton>
@@ -233,7 +233,7 @@ export function PriceImportModal({
 								>
 									<span>
 										{isCommittingImport
-											? "Импорт..."
+											? "Импортируем"
 											: "Импортировать в каталог"}
 									</span>
 								</DenteButton>
@@ -247,7 +247,7 @@ export function PriceImportModal({
 									}}
 								>
 									<span>
-										{isScanningPricelist ? "Сканирование..." : "Предпросмотр"}
+										{isScanningPricelist ? "Сканируем" : "Предпросмотр"}
 									</span>
 								</DenteButton>
 							</div>

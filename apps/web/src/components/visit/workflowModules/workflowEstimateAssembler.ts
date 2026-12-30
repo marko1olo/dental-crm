@@ -53,6 +53,7 @@ export function assembleClinicalVisitEstimate(
 		totalNet,
 		input.interruptionReason,
 		input.rescheduledDateIso,
+		input.clinicTimezone,
 	);
 
 	// Мандаты 8e, 8n, 8z: Ноль синтетических инвойсов INV-2026-XXXXX и муляжных QR СБП.

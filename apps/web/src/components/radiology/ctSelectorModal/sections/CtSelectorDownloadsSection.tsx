@@ -46,7 +46,7 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 							className={isScanningDownloads ? "animate-spin" : ""}
 						/>}
 					>
-						<span>{isScanningDownloads ? "Сканирование..." : "Обновить Загрузки"}</span>
+						<span>{isScanningDownloads ? "Сканируем" : "Обновить Загрузки"}</span>
 					</DenteButton>
 				</div>
 			</div>

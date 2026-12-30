@@ -351,7 +351,7 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		}
 	});
 
-	it("14. CopilotSettingsGranularPermissions содержит 5-е разрешение для внешнего ПО (Romexis, Ez3D)", () => {
+	it("14. CopilotSettingsGranularPermissions содержит 5-е разрешение для внешнего ПО рентген-диагностики", () => {
 		const html = renderToString(
 			<CopilotSettingsTrustTab
 				trustLevel="balanced"
@@ -367,7 +367,8 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 			/>
 		);
 
-		assert.ok(html.includes("Запуск внешнего стоматологического ПО (Romexis, Ez3D Plus)"));
+		assert.ok(html.includes("Запуск внешнего ПО рентген-диагностики"));
+		assert.doesNotMatch(html, /romexis|ez3d/i);
 	});
 
 	it("15. CopilotSettingsIntelligenceTab не протекает внутренними настройками лимита токенов в видимый UI", () => {

@@ -9,7 +9,12 @@
 import { escapeHtml, formatKopecksToRub, sumKopecks } from "@dental/shared";
 import { formatRuDateShort } from "../../../../utils/dateUtils";
 import { parseStrictFiniteNumber, parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing";
-import { extractClinicRequisites, printHtmlViaIframe } from "./fastPrintDiaryBuilder";
+import {
+	extractClinicRequisites,
+	formatFastPrintDate,
+	printHtmlViaIframe,
+	resolveFastPrintClinicTimezone,
+} from "./fastPrintDiaryBuilder";
 import type {
 	FastPrintAppointmentContext,
 	FastPrintDashboardContext,
@@ -26,6 +31,8 @@ export interface FastPrintConsentParams {
 	readonly activeAppointment?: FastPrintAppointmentContext | null | undefined;
 	readonly visitNoteForm?: FastPrintVisitNoteFormContext | null | undefined;
 	readonly dashboard?: FastPrintDashboardContext | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly selectedToothForMenu?:
 		| number
 		| string
@@ -41,6 +48,8 @@ export interface FastPrintCompletedActParams {
 	readonly activeAppointment?: FastPrintAppointmentContext | null | undefined;
 	readonly visitNoteForm?: FastPrintVisitNoteFormContext | null | undefined;
 	readonly dashboard?: FastPrintDashboardContext | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly activePlan?: FastPrintPlanContext | null | undefined;
 	readonly isClosed?: boolean | undefined;
 }
@@ -50,6 +59,8 @@ export interface FastPrintEstimateParams {
 	readonly activeDoctor?: FastPrintDoctorContext | null | undefined;
 	readonly activeAppointment?: FastPrintAppointmentContext | null | undefined;
 	readonly dashboard?: FastPrintDashboardContext | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly activePlan?: FastPrintPlanContext | null | undefined;
 }
 
@@ -149,10 +160,13 @@ export function executeFastPrintInformedConsent({
 	activeAppointment,
 	visitNoteForm,
 	dashboard,
+	clinicTimezone,
+	referenceDate,
 	selectedToothForMenu,
 	interventionType = "терапевтическое лечение кариеса и его осложнений",
 }: FastPrintConsentParams) {
 	const req = extractClinicRequisites(dashboard);
+	const clinicTz = resolveFastPrintClinicTimezone(dashboard, clinicTimezone);
 	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const birthDate = activePatient?.birthDate ? formatRuDateShort(activePatient.birthDate) : "—";
 	const passport = activePatient?.passportSeries && activePatient?.passportNumber
@@ -160,7 +174,7 @@ export function executeFastPrintInformedConsent({
 		: "Паспортные данные в ЭМК";
 	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 	const specialty = activeDoctor?.specialty || activeDoctor?.specialtyRu || "";
-	const currentDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
+	const currentDate = formatFastPrintDate(activeAppointment?.startsAt, clinicTz, referenceDate);
 	const toothCode = typeof selectedToothForMenu === "object" && selectedToothForMenu !== null
 		? selectedToothForMenu.code
 		: selectedToothForMenu;
@@ -248,13 +262,16 @@ export function executeFastPrintCompletedAct({
 	activeDoctor,
 	activeAppointment,
 	dashboard,
+	clinicTimezone,
+	referenceDate,
 	activePlan,
 }: FastPrintCompletedActParams) {
 	const req = extractClinicRequisites(dashboard);
+	const clinicTz = resolveFastPrintClinicTimezone(dashboard, clinicTimezone);
 	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "—";
 	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
-	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
+	const visitDate = formatFastPrintDate(activeAppointment?.startsAt, clinicTz, referenceDate);
 
 	const items: readonly FastPrintPlanItemContext[] = Array.isArray(activePlan?.items) ? activePlan.items : [];
 
@@ -361,13 +378,16 @@ export function executeFastPrintTreatmentPlanEstimate({
 	activeDoctor,
 	activeAppointment,
 	dashboard,
+	clinicTimezone,
+	referenceDate,
 	activePlan,
 }: FastPrintEstimateParams) {
 	const req = extractClinicRequisites(dashboard);
+	const clinicTz = resolveFastPrintClinicTimezone(dashboard, clinicTimezone);
 	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "—";
 	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
-	const currentDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
+	const currentDate = formatFastPrintDate(activeAppointment?.startsAt, clinicTz, referenceDate);
 	const planName = activePlan?.title || activePlan?.name || "Основной план лечения";
 
 	const items: readonly FastPrintPlanItemContext[] = Array.isArray(activePlan?.items) ? activePlan.items : [];

@@ -1,4 +1,9 @@
 import { useEffect, useCallback } from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../../lib/effectiveClinicTimezone";
 import { safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
 import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
 import { useAppStore } from "../../../../store/appStore";
@@ -22,7 +27,18 @@ interface UseConsentBackendSyncParams {
 	storageKey: string;
 	substitutionContext: ConsentSubstitutionContext;
 	activeAppointment?: VisitConsentsTabAppointment | null | undefined;
+	clinicTimezone?: string | null | undefined;
 	setConsentRecords: React.Dispatch<React.SetStateAction<Record<string, ConsentRecordState>>>;
+}
+
+export function formatConsentTimestampInClinicTz(
+	instant: Date | string | number,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const parsed = instant instanceof Date ? instant : new Date(instant);
+	if (Number.isNaN(parsed.getTime())) return "";
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+	return `${formatInClinicTz(parsed, resolvedTz, "DD.MM.YYYY")}, ${formatInClinicTz(parsed, resolvedTz, "HH:mm")}`;
 }
 
 interface BackendDocumentEntry {
@@ -44,8 +60,9 @@ function extractBackendDocuments(raw: unknown): BackendDocumentEntry[] {
 }
 
 export function useConsentBackendSync({
-	patientId, storageKey, substitutionContext, activeAppointment, setConsentRecords,
+	patientId, storageKey, substitutionContext, activeAppointment, clinicTimezone, setConsentRecords,
 }: UseConsentBackendSyncParams) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	useEffect(() => {
 		if (!patientId) return;
 		let isSubscribed = true;
@@ -66,11 +83,14 @@ export function useConsentBackendSync({
 						if (!isDocSigned) continue;
 						const consentKey = resolveConsentKeyFromDocument(doc);
 						if (consentKey && !next[consentKey]?.isSigned) {
-							const signedDateStr = doc.signatureAttestation?.signedAt
-								? `${new Date(doc.signatureAttestation.signedAt).toLocaleDateString("ru-RU")}, ${new Date(doc.signatureAttestation.signedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`
-								: doc.createdAt
-									? `${new Date(doc.createdAt).toLocaleDateString("ru-RU")}, ${new Date(doc.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`
-									: `${new Date().toLocaleDateString("ru-RU")}, 09:00`;
+							const signedDateStr =
+								(doc.signatureAttestation?.signedAt
+									? formatConsentTimestampInClinicTz(doc.signatureAttestation.signedAt, resolvedClinicTz)
+									: "") ||
+								(doc.createdAt
+									? formatConsentTimestampInClinicTz(doc.createdAt, resolvedClinicTz)
+									: "") ||
+								`${formatInClinicTz(new Date(), resolvedClinicTz, "DD.MM.YYYY")}, 09:00`;
 
 							next[consentKey] = {
 								isSigned: true, signedAt: signedDateStr,
@@ -104,7 +124,7 @@ export function useConsentBackendSync({
 			isSubscribed = false;
 			controller.abort();
 		};
-	}, [patientId, storageKey, substitutionContext.doctorName, setConsentRecords]);
+	}, [patientId, storageKey, substitutionContext.doctorName, resolvedClinicTz, setConsentRecords]);
 
 	const persistConsentToBackend = useCallback(async (key: ConsentTemplateKey, itemTitle: string, record: ConsentRecordState) => {
 		if (!patientId) return;

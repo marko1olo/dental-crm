@@ -1,4 +1,9 @@
 import { AlertCircle, ExternalLink } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
 import type { CertificateInfo } from "../../../lib/cryptopro";
 import { CRYPTO_SIGNING_UNAVAILABLE_TEXT } from "./cryptoProSigningTypes";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui";
@@ -16,6 +21,23 @@ export interface CryptoProCertSelectSectionProps {
 	needsTokenPin: boolean;
 	pinCode: string;
 	setPinCode: (pin: string) => void;
+	clinicTimezone?: string | null | undefined;
+}
+
+export function formatCertValidToLabel(
+	validTo: string | number | Date,
+	clinicTimezone?: string | null | undefined,
+): string {
+	if (typeof validTo === "string") {
+		const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(validTo.trim());
+		if (dateOnly) {
+			return `${dateOnly[3]}.${dateOnly[2]}.${dateOnly[1]}`;
+		}
+	}
+	const parsed = validTo instanceof Date ? validTo : new Date(validTo);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+	return formatInClinicTz(parsed, resolvedTz, "DD.MM.YYYY");
 }
 
 export function CryptoProCertSelectSection({
@@ -31,7 +53,9 @@ export function CryptoProCertSelectSection({
 	needsTokenPin,
 	pinCode,
 	setPinCode,
+	clinicTimezone,
 }: CryptoProCertSelectSectionProps) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	return (
 		<div className="mb-6 space-y-4">
 			{cryptoSigningUnavailable && (
@@ -53,7 +77,7 @@ export function CryptoProCertSelectSection({
 								? [{ value: "", label: "Сертификаты не найдены" }]
 								: certificates.map((c) => ({
 										value: c.thumbprint,
-										label: `${c.name} (до ${new Date(c.validTo).toLocaleDateString("ru-RU")})`,
+										label: `${c.name} (до ${formatCertValidToLabel(c.validTo, resolvedClinicTz)})`,
 									}))
 					}
 					onChange={(val) => {

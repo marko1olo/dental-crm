@@ -5,6 +5,11 @@
  */
 
 import React from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { denteQueryClient } from "../../../lib/queryClient";
@@ -56,14 +61,18 @@ export interface RecentVisitSummaryItem {
 	readonly services: readonly RecentVisitServiceSummary[];
 }
 
-export function formatSlotChipLabel(slot: NextFreeSlotCandidate): string {
+export function formatSlotChipLabel(
+	slot: NextFreeSlotCandidate,
+	clinicTimezone?: string | null | undefined,
+): string {
 	const offsetLabel = slot.offsetDays >= 180
 		? "Через 6 мес"
 		: `Через ${slot.offsetDays} дн`;
 	const dateObj = new Date(slot.startsAt);
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
 	const shortDate = Number.isNaN(dateObj.getTime())
 		? slot.actualDate
-		: dateObj.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+		: formatInClinicTz(dateObj, resolvedTz, "DD.MM.YYYY").slice(0, 5);
 	return `${offsetLabel} · ${shortDate} ${slot.localTime}`;
 }
 
@@ -141,6 +150,7 @@ export interface UseVisitChairsideHabitsParams {
 	readonly updateVisitNoteField: (field: string, value: unknown) => void;
 	readonly triggerDebouncedAutosave: () => void;
 	readonly hasCompletionResult: boolean;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export function useVisitChairsideHabits({
@@ -154,7 +164,9 @@ export function useVisitChairsideHabits({
 	updateVisitNoteField,
 	triggerDebouncedAutosave,
 	hasCompletionResult,
+	clinicTimezone,
 }: UseVisitChairsideHabitsParams) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const [nextFreeSlots, setNextFreeSlots] = React.useState<NextFreeSlotCandidate[]>([]);
 	const [isLoadingSlots, setIsLoadingSlots] = React.useState<boolean>(false);
 	const [bookingSlotKey, setBookingSlotKey] = React.useState<string | null>(null);
@@ -219,7 +231,8 @@ export function useVisitChairsideHabits({
 					sourceVisitId: visitId ?? null,
 				});
 				const chairSuffix = slot.chairName ? `, ${slot.chairName}` : "";
-				const scheduleLine = `Повторный приём: ${formatSlotChipLabel(slot)}${chairSuffix} (${slot.doctorName})`;
+				const slotLabel = formatSlotChipLabel(slot, resolvedClinicTz);
+				const scheduleLine = `Повторный приём: ${slotLabel}${chairSuffix} (${slot.doctorName})`;
 				updateVisitNoteField(
 					"recommendations",
 					appendClinicalText(recommendationsValue, scheduleLine, "\n"),
@@ -228,7 +241,7 @@ export function useVisitChairsideHabits({
 				void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
 				void denteQueryClient.invalidateQueries({ queryKey: ["dashboard"] });
 				showToast(
-					`Повторный визит записан: ${formatSlotChipLabel(slot)}`,
+					`Повторный визит записан: ${slotLabel}`,
 					"success",
 					5000,
 					{
@@ -245,7 +258,7 @@ export function useVisitChairsideHabits({
 				setBookingSlotKey(null);
 			}
 		},
-		[patientId, visitId, recommendationsValue, triggerDebouncedAutosave, updateVisitNoteField],
+		[patientId, visitId, recommendationsValue, resolvedClinicTz, triggerDebouncedAutosave, updateVisitNoteField],
 	);
 
 	const handleCopyRecentVisit = React.useCallback(

@@ -48,7 +48,7 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						title="Автоматическое сканирование подключенных USB-датчиков"
 						leftIcon={<Scan size={13} className={isDetectingSensor ? "animate-spin" : ""} />}
 					>
-						<span>{isDetectingSensor ? "Сканирование..." : "Найти датчик"}</span>
+						<span>{isDetectingSensor ? "Сканируем" : "Найти датчик"}</span>
 					</DenteButton>
 
 					<DenteButton

@@ -6,6 +6,14 @@
  * Строго 0 мультяшных эмодзи (Мандат 8d, Грех №7) — только официальная медицинская типографика.
  */
 
+import type { QueryClient } from "@tanstack/react-query";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+} from "../../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { useAppStore } from "../../../../store/appStore";
 import { formatRuDateShort } from "../../../../utils/dateUtils";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
@@ -29,6 +37,8 @@ export interface FastPrintClinicalDiaryParams {
 	readonly isClosed?: boolean | undefined;
 	readonly watermarkText?: string | undefined;
 	readonly dashboard?: FastPrintDashboardContext | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly teethFormula?: Record<string | number, ToothStateRecord | string | { state?: string; status?: string; label?: string } | undefined> | null | undefined;
 	readonly selectedToothForMenu?:
 		| string
@@ -48,6 +58,64 @@ export interface FastPrintDiarySheetParams {
 	readonly toothNumber?: number | string | null | undefined;
 	readonly isSigned?: boolean | undefined;
 	readonly clinicName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
+}
+
+export function resolveFastPrintClinicTimezone(
+	dashboard?: FastPrintDashboardContext | null | undefined,
+	explicitTimezone?: string | null | undefined,
+	queryClient: QueryClient = denteQueryClient,
+): string {
+	const storeState = useAppStore.getState();
+	const dashboardRec = isPlainRecord(dashboard) ? dashboard : undefined;
+	const clinicSettings = isPlainRecord(dashboardRec?.clinicSettings) ? dashboardRec.clinicSettings : undefined;
+	const profile = isPlainRecord(clinicSettings?.profile) ? clinicSettings.profile : undefined;
+	const organization = isPlainRecord(dashboardRec?.organization) ? dashboardRec.organization : undefined;
+	const storeProfile = storeState.dashboard?.clinicSettings?.profile;
+	const orgId =
+		readOptionalStringProp(profile, "organizationId") ??
+		readOptionalStringProp(organization, "id") ??
+		storeProfile?.organizationId;
+	const activeBranchTimezone = readActiveBranchTimezoneFromQueryClient(
+		queryClient,
+		storeState.activeClinicId,
+		orgId,
+	);
+	const dashboardProfileTimezone =
+		readOptionalStringProp(profile, "timezone") ??
+		readOptionalStringProp(organization, "timezone") ??
+		storeProfile?.timezone ??
+		null;
+	const draftProfileTimezone = storeState.clinicProfileDraft?.timezone ?? null;
+	return resolveEffectiveClinicTimezone({
+		explicitTimezone,
+		activeBranchTimezone,
+		dashboardProfileTimezone,
+		draftProfileTimezone,
+	});
+}
+
+export function formatFastPrintDate(
+	value: Date | string | number | null | undefined,
+	clinicTimezone: string,
+	fallbackDate?: Date | string | number | undefined,
+): string {
+	if (typeof value === "string") {
+		const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+		if (dateOnly) {
+			return `${dateOnly[3]}.${dateOnly[2]}.${dateOnly[1]}`;
+		}
+	}
+	if (value !== null && value !== undefined && value !== "") {
+		const parsed = value instanceof Date ? value : new Date(value);
+		if (!Number.isNaN(parsed.getTime())) {
+			return formatInClinicTz(parsed, clinicTimezone, "DD.MM.YYYY");
+		}
+	}
+	const rawFallback = fallbackDate !== undefined ? new Date(fallbackDate) : new Date();
+	const safeFallback = Number.isNaN(rawFallback.getTime()) ? new Date() : rawFallback;
+	return formatInClinicTz(safeFallback, clinicTimezone, "DD.MM.YYYY");
 }
 
 export function printHtmlViaIframe(htmlContent: string, documentTitle = "Печать"): void {
@@ -203,7 +271,8 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 	const cardNumber = params.activePatient.cardNumber || params.activePatient.medicalCardNumber || params.activePatient.id || "—";
 	const doctorName = params.activeDoctor?.fullName?.trim() || "";
 	const specialty = params.activeDoctor?.specialty?.trim() || "";
-	const dateStr = params.visitDate ? formatRuDateShort(params.visitDate) : new Date().toLocaleDateString("ru-RU");
+	const clinicTz = resolveFastPrintClinicTimezone(undefined, params.clinicTimezone);
+	const dateStr = formatFastPrintDate(params.visitDate, clinicTz, params.referenceDate);
 
 	const complaints = params.visitNoteForm?.complaint || "Жалоб активно не предъявляет (профилактический осмотр).";
 	const anamnesis = params.visitNoteForm?.anamnesis || "Соматически здоров. Аллергоанамнез не отягощен.";
@@ -312,7 +381,8 @@ export function buildMedicalCardDataFromFastPrintParams(params: FastPrintClinica
 
 	const patientName = activePatient.fullName;
 	const cardNumber = activePatient.cardNumber || activePatient.medicalCardNumber || activePatient.id || "—";
-	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
+	const clinicTz = resolveFastPrintClinicTimezone(params.dashboard, params.clinicTimezone);
+	const visitDate = formatFastPrintDate(activeAppointment?.startsAt, clinicTz, params.referenceDate);
 
 	const rawDiagnosis = visitNoteForm?.diagnosis || (params.selectedToothForMenu ? `Зуб ${typeof params.selectedToothForMenu === "object" ? params.selectedToothForMenu.code : params.selectedToothForMenu}: K02.1 Кариес дентина` : "K02.1 Кариес дентина");
 	const icd10Match = rawDiagnosis.match(/([A-Z]\d{2}(?:\.\d+)?)/i);
@@ -387,6 +457,8 @@ export function executeFastPrintClinicalDiary({
 	isClosed = false,
 	watermarkText = "ЧЕРНОВИК",
 	dashboard,
+	clinicTimezone,
+	referenceDate,
 	teethFormula,
 	selectedToothForMenu,
 }: FastPrintClinicalDiaryParams) {
@@ -395,6 +467,7 @@ export function executeFastPrintClinicalDiary({
 	}
 
 	const req = extractClinicRequisites(dashboard);
+	const clinicTz = resolveFastPrintClinicTimezone(dashboard, clinicTimezone);
 	const dmft = normalizeOdontogramForDmft(teethFormula);
 
 	const patientName = activePatient.fullName;
@@ -404,7 +477,7 @@ export function executeFastPrintClinicalDiary({
 	const address = activePatient.address || "—";
 	const doctorName = activeDoctor?.fullName?.trim() || "";
 	const specialty = activeDoctor?.specialty?.trim() || "";
-	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
+	const visitDate = formatFastPrintDate(activeAppointment?.startsAt, clinicTz, referenceDate);
 
 	const complaint = visitNoteForm?.complaint || "Жалоб на момент осмотра не предъявляет.";
 	const anamnesis = visitNoteForm?.anamnesis || "Соматически здоров. Аллергологический анамнез не отягощен.";

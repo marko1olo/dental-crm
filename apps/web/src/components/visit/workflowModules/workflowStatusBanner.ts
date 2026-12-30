@@ -1,10 +1,30 @@
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import type { ClinicalVisitStatus } from "./clinicalWorkflowTypes";
+
+function formatRescheduledDateLabel(
+	rescheduledDateIso: string | undefined,
+	clinicTimezone?: string | null | undefined,
+): string {
+	if (!rescheduledDateIso) return "согласованную дату";
+	const trimmed = rescheduledDateIso.trim();
+	if (!trimmed) return "согласованную дату";
+	const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (dateOnly) {
+		return `${dateOnly[3]}.${dateOnly[2]}.${dateOnly[1]}`;
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return "согласованную дату";
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+	return formatInClinicTz(parsed, resolvedTz, "DD.MM.YYYY");
+}
 
 export function buildWorkflowStatusAndBanner(
 	completionMode: string | undefined,
 	totalNet: number,
 	interruptionReason?: string,
 	rescheduledDateIso?: string,
+	clinicTimezone?: string | null | undefined,
 ): { status: ClinicalVisitStatus; statusBannerText: string } {
 	if (completionMode === "aborted") {
 		return {
@@ -13,7 +33,7 @@ export function buildWorkflowStatusAndBanner(
 		};
 	}
 	if (completionMode === "rescheduled") {
-		const dateStr = rescheduledDateIso ? new Date(rescheduledDateIso).toLocaleDateString("ru-RU") : "согласованную дату";
+		const dateStr = formatRescheduledDateLabel(rescheduledDateIso, clinicTimezone);
 		return {
 			status: "rescheduled",
 			statusBannerText: `Приём перенесен на ${dateStr}: ${interruptionReason || "По согласованию"} • Черновик сохранён`,

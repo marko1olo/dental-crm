@@ -5,6 +5,8 @@
  */
 
 import { escapeHtml } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -16,6 +18,8 @@ export interface PrintVisitBillingEstimateParams {
 	clinicLegalName: string;
 	patientName: string;
 	doctorName: string;
+	clinicTimezone?: string | null | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 export function printVisitBillingEstimate({
@@ -24,7 +28,13 @@ export function printVisitBillingEstimate({
 	clinicLegalName,
 	patientName,
 	doctorName,
+	clinicTimezone,
+	referenceDate,
 }: PrintVisitBillingEstimateParams): void {
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+	const rawRefDate = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+	const safeRefDate = Number.isNaN(rawRefDate.getTime()) ? new Date() : rawRefDate;
+	const estimateDateStr = formatInClinicTz(safeRefDate, resolvedTz, "DD.MM.YYYY");
 	const printRows = services
 		.map(
 			(s, idx) => `<tr>
@@ -68,7 +78,7 @@ th { background: #f8fafc; font-weight: 700; padding: 10px 12px; border-bottom: 2
 <div class="patient">
   <div><strong>Пациент:</strong> ${escapeHtml(patientName)}</div>
   <div><strong>Лечащий врач:</strong> ${escapeHtml(doctorName)}</div>
-  <div><strong>Дата:</strong> ${escapeHtml(new Date().toLocaleDateString("ru-RU"))}</div>
+  <div><strong>Дата:</strong> ${escapeHtml(estimateDateStr)}</div>
 </div>
 <table>
   <thead>

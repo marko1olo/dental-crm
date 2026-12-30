@@ -1,5 +1,7 @@
 import { useCallback } from "react";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../../GlobalToast";
+import { formatConsentTimestampInClinicTz } from "./useConsentBackendSync";
 import { generateSha256 } from "../../../consents/consentIntegrityHash";
 import {
 	printFilledConsentTemplate, printBlankConsentTemplate, printFilledConsentPackage,
@@ -24,14 +26,16 @@ interface UseConsentActionsParams {
 	substitutionContext: ConsentSubstitutionContext;
 	saveConsentRecords: (next: Record<string, ConsentRecordState>) => void;
 	persistConsentToBackend: (key: ConsentTemplateKey, title: string, rec: ConsentRecordState) => Promise<void>;
+	clinicTimezone?: string | null | undefined;
 	onFastPrintInformedConsent?: (() => void) | undefined;
 }
 
 export function useConsentActions({
 	patientId, consentRecords, unsignedRequiredItems, signedConsentKeys,
 	requiredFlags, substitutionContext, saveConsentRecords,
-	persistConsentToBackend, onFastPrintInformedConsent,
+	persistConsentToBackend, clinicTimezone, onFastPrintInformedConsent,
 }: UseConsentActionsParams) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const handleTogglePaperSigned = useCallback((key: ConsentTemplateKey, itemTitle: string) => {
 		if (consentRecords[key]?.isSigned) {
 			const next = { ...consentRecords };
@@ -39,7 +43,7 @@ export function useConsentActions({
 			saveConsentRecords(next);
 			showToast(`Отметка о согласии «${itemTitle}» снята`, "info");
 		} else {
-			const nowStr = `${new Date().toLocaleDateString("ru-RU")}, ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+			const nowStr = formatConsentTimestampInClinicTz(new Date(), resolvedClinicTz);
 			const rec: ConsentRecordState = {
 				isSigned: true, signedAt: nowStr, method: "paper", doctorName: substitutionContext.doctorName?.trim() || "",
 				notes: "Оригинал подписан на бумаге и подшит в медицинскую карту", integrityHash: generateSha256(`${key}_${patientId}_${nowStr}_paper`),
@@ -49,14 +53,14 @@ export function useConsentActions({
 			showToast(`Согласие «${itemTitle}» отмечено как подписанное на бумаге`, "success");
 			void persistConsentToBackend(key, itemTitle, rec);
 		}
-	}, [consentRecords, patientId, persistConsentToBackend, saveConsentRecords, substitutionContext.doctorName]);
+	}, [consentRecords, patientId, persistConsentToBackend, resolvedClinicTz, saveConsentRecords, substitutionContext.doctorName]);
 
 	const handleMarkAllRequiredTodaySigned = useCallback(() => {
 		if (unsignedRequiredItems.length === 0) {
 			showToast("Все требуемые на сегодня согласия уже подписаны", "info");
 			return;
 		}
-		const nowStr = `${new Date().toLocaleDateString("ru-RU")}, ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+		const nowStr = formatConsentTimestampInClinicTz(new Date(), resolvedClinicTz);
 		const next = { ...consentRecords };
 		for (const item of unsignedRequiredItems) {
 			const rec: ConsentRecordState = {
@@ -68,7 +72,7 @@ export function useConsentActions({
 		}
 		saveConsentRecords(next);
 		showToast(`Оформлено на бумаге: ${unsignedRequiredItems.length} согласий`, "success");
-	}, [unsignedRequiredItems, consentRecords, substitutionContext.doctorName, patientId, persistConsentToBackend, saveConsentRecords]);
+	}, [unsignedRequiredItems, consentRecords, substitutionContext.doctorName, patientId, persistConsentToBackend, resolvedClinicTz, saveConsentRecords]);
 
 	const handlePrintSingleFilled = useCallback((key: ConsentTemplateKey) => {
 		if (key === "CONSENT_INSPECTION_1051N" && onFastPrintInformedConsent) {

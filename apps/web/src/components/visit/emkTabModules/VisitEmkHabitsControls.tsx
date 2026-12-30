@@ -8,6 +8,11 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { Calendar, Check, Clock, History, Loader2, X } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../ui";
 import {
 	formatSlotChipLabel,
@@ -15,15 +20,34 @@ import {
 	type RecentVisitSummaryItem,
 } from "./visitChairsideHabitsApi";
 
+export function formatRecentVisitDateLabel(
+	visitDate: string,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(visitDate.trim());
+	if (dateOnly) {
+		return `${dateOnly[3]}.${dateOnly[2]}.${dateOnly[1]}`;
+	}
+	const dateObj = new Date(visitDate);
+	if (Number.isNaN(dateObj.getTime())) {
+		return visitDate;
+	}
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+	return formatInClinicTz(dateObj, resolvedTz, "DD.MM.YYYY");
+}
+
 export interface EmkRecentVisitCopyButtonProps {
 	readonly recentVisits: readonly RecentVisitSummaryItem[];
 	readonly onCopyRecentVisit: (visit: RecentVisitSummaryItem) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> = ({
 	recentVisits,
 	onCopyRecentVisit,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const [isOpen, setIsOpen] = React.useState(false);
 	const buttonRef = React.useRef<HTMLButtonElement>(null);
 	const popoverRef = React.useRef<HTMLDivElement>(null);
@@ -90,10 +114,7 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 			</div>
 			<div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
 				{recentVisits.map((visit) => {
-					const dateObj = new Date(visit.visitDate);
-					const dateLabel = Number.isNaN(dateObj.getTime())
-						? visit.visitDate
-						: dateObj.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+					const dateLabel = formatRecentVisitDateLabel(visit.visitDate, resolvedClinicTz);
 					return (
 						<div
 							key={visit.id}
@@ -179,6 +200,7 @@ export interface EmkFollowupSlotsPopoverButtonProps {
 	readonly bookingSlotKey: string | null;
 	readonly onOpenPopover: () => void;
 	readonly onBookSlot: (slot: NextFreeSlotCandidate) => Promise<void>;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButtonProps> = ({
@@ -187,7 +209,9 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 	bookingSlotKey,
 	onOpenPopover,
 	onBookSlot,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const [isOpen, setIsOpen] = React.useState(false);
 	const buttonRef = React.useRef<HTMLButtonElement>(null);
 	const popoverRef = React.useRef<HTMLDivElement>(null);
@@ -290,7 +314,7 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 											<Clock className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 										)}
 										<span className="text-xs font-medium text-[var(--ink)] break-words">
-											{formatSlotChipLabel(slot)}
+											{formatSlotChipLabel(slot, resolvedClinicTz)}
 										</span>
 									</span>
 									{slot.chairName && (
@@ -334,13 +358,16 @@ export interface EmkInlineFollowupChipsProps {
 	readonly slots: readonly NextFreeSlotCandidate[];
 	readonly bookingSlotKey: string | null;
 	readonly onBookSlot: (slot: NextFreeSlotCandidate) => Promise<void>;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 	slots,
 	bookingSlotKey,
 	onBookSlot,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	if (slots.length === 0) return null;
 	return (
 		<div className="flex items-center gap-1.5 flex-wrap pt-1" data-testid="completion-followup-slot-chips">
@@ -358,7 +385,7 @@ export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 						data-testid={`completion-slot-chip-${slot.offsetDays}`}
 						leftIcon={isBooking ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary-text)] shrink-0" /> : <Calendar className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
-						<span>{formatSlotChipLabel(slot)}</span>
+						<span>{formatSlotChipLabel(slot, resolvedClinicTz)}</span>
 					</DenteButton>
 				);
 			})}

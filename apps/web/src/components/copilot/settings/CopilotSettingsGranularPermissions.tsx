@@ -60,7 +60,7 @@ export function CopilotSettingsGranularPermissions({
 					containerClassName="sm:col-span-2"
 					checked={perms.autoApproveExternalSoftware}
 					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveExternalSoftware: checked })}
-					label="Запуск внешнего стоматологического ПО (Romexis, Ez3D Plus)"
+					label="Запуск внешнего ПО рентген-диагностики"
 				/>
 			</div>
 		</section>
