@@ -1,10 +1,10 @@
 # 08R — Единый защищённый ИИ-шлюз на Linux VPS (Sealed AI Gateway): архитектура, модель угроз, Runbook и досье реализации
 
-> **Срез `2026-12-30` (`HEAD = 1f9a74d5df`, `DocsSync-Wave23` — `B215` + `B223` + `B226` ✅; предыдущие срезы `Wave22`/`Wave21`/`ce76e653cc` перенесены 1:1 в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md)):**
-> - **✅ `3423bb5d44` (`B215`, `9/9 mut`, `relay tsc OK`) · `3d1ffcc4c9` (`B223`, `9/9 mut`, `shared+relay tsc OK`):** SSOT `scrubSecretErrorText` (`keyPoolManager.ts:106`, raw+urlEncoded) в `agentRouterCore.ts` и `modelAdapters.ts`; сохранён приоритет `spec.fallbackRoles` (`manifestSigner.ts`) и `keptDefaultLead` ограничен `primaryRoutes`; приоритет явного провайдера в `photoTriageVisionService.ts`; `AbortSignal.any` `0/0` вне 3 SSOT (`outboundCircuitBreaker.ts`, `combinedAbortSignal.ts`, `httpClient.ts`).
-> - **🟡 Открыто:** `defaultAudioModel` (`aiGateway.ts:1018-1020,1093 → manifestSigner.ts:605`, fail-closed вместо `""`), `raw.once("close")` в `agentC1C4Routes.ts:866` / `speech.ts:706` (`B232`), `AbortSignal.timeout` (`api 22/42`).
->
-> **Предыдущий срез `2026-12-27 (20:35)` (`HEAD = d7a5c39509`, ветка `main`):** **`c157e7ac1e`** выровнял `manifestSigner.ts:372` (`stt_live`) **и** `:600` (`stt_cloud_live`) с `DEFAULT_ALLOWED_MODELS` (`smartFallbacksAndGoogle13KeyPool6G.test.ts 11/11 ×2`, `relay tsc = 0`); **`a5c3b25b9c`** добавил `apps/cloud-relay/src/controlPlane/releaseRoutes.ts` (`fleetReleasesRoutesU3.test.ts`, `cloud-relay 21/21 ×2`). *Проверка в работе у `1e8f1c3b`:* `providerKeyPool.ts:62` (`BUDGET_OR_QUOTA_403_RE` на decimal-точку в `$7000.00`). Ранее **`ec8809ae00`** (`25` ф., `8/8` мутантов): `geminiLiveProxy.ts` сверяет `DEFAULT_ALLOWED_MODELS` ДО открытия upstream WS (`1008 MODEL_NOT_ALLOWED`, `0` биллинга до `upstreamOpened`) + снимает listeners на teardown; `providerKeyPool.ts` + `aiGateway.ts` классифицируют `402/403 budget/quota exceeded` в глобальный cooldown (1ч/24ч) и вырезают сырой `litellm`/`OpenrouterException` в `UPSTREAM_BUDGET_EXCEEDED`; `rfPolicyRouter.ts` изолирует `Cloptima k1=3 / k2=16` и контуры `audio`/`tts`/`live`. Закрытое предреализационное досье (`§1.2` и `§5`) — в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md). В живом томе сохранены 100% команд Runbook (`docker-compose`, `Caddyfile`, `.env.example`, `systemd`, `deploy.sh`), модель угроз и боевые апстримы. **Фактический статус в `HEAD`:** `relayRouteAllowlist.ts:22` исправлен; созданы `geminiLiveProxy.ts`, `egressProxy.ts`, `usagePersistence.ts`, `sealedGatewayTransport.ts` и `deploy/sealed-vps/{docker-compose.yml,Caddyfile,dente-ai-gateway.service,deploy.sh}`. Коммитом `9a835380ed` добавлены `ca-certificates` в `apps/api/Dockerfile`, сеть `dente-api-egress-net` + опциональный mount публичного `RU_TRUSTED_CA_BUNDLE_PATH` (CA Минцифры) в `deploy/rf-prod/docker-compose.prod.yml` и TLS-проверки в `deploy/rf-prod/scripts/preflight-env-check.mjs`.
+> **Срез `2026-12-30` (`HEAD = 52dafa8885`, `DocsSync-Wave24` — `B232` ✅ + `B231` ✅; архив `Wave21..23`, `2026-12-27`, `§0`, `§1.1`, `§1.3`, `§4.3–4.4` перенесён 1:1 в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md)):**
+> - **✅ `cf5426a173` (`B232`, `8/8 mut`, `4/4 ×2`, `route-factories OK`):** в `outboundCircuitBreaker.ts` добавлены SSOT `createResponseCloseAbortScope` и `attachResponseStreamAbortGuard` (`reply.raw` `"close"`+`"finish"` против бага Node.js `v24.13.0` на keep-alive `POST`, где `request.raw` шлёт `"close"` при `writableEnded === false`); переведены `7` `raw.once("close")` хендлеров и `5` AI/imaging `AbortSignal.timeout` файлов на `combineAbortSignals`.
+> - **✅ `423a799c02` (`B231`, `9/9 mut`, `6/6 ×2`):** `apps/web/src` прод `AbortSignal.timeout` вне `combinedAbortSignal.ts` → **`0/0`**.
+> - **🟡 Открыто:** `defaultAudioModel` (`aiGateway.ts:1018-1020,1093 → manifestSigner.ts:605`, fail-closed вместо `""`); `agentChatRoutes.ts:989` (`request.raw.on("close")` без снятия слушателя — в работе `B240`), `imagingHelpers.ts:147`, `migrationBundleInteractiveRoutes.ts:373-374`; остаток runtime `AbortSignal.timeout` в `apps/api/src` (`15` прод-файлов на `HEAD` вместе с комментариями/шаблонами, `B240`).
+> - **Живой статус реализации:** `relayRouteAllowlist.ts:22` исправлен; созданы `geminiLiveProxy.ts`, `egressProxy.ts`, `usagePersistence.ts`, `sealedGatewayTransport.ts` и `deploy/sealed-vps/{docker-compose.yml,Caddyfile,dente-ai-gateway.service,deploy.sh}`; в `apps/api/Dockerfile` добавлены `ca-certificates`, в `deploy/rf-prod/` — сеть `dente-api-egress-net`, `RU_TRUSTED_CA_BUNDLE_PATH` и TLS-проверки.
 
 
 > **Статус:** Архитектурный проект и проверенное досье для реализации (Read-Only разведка завершена)
@@ -14,45 +14,10 @@
 
 ---
 
-## 0. Краткое резюме (`ДО → ПОСЛЕ`)
+## 0–1. Резюме и карта кода (архив `2026-12-21`)
 
-- **Найдено в текущем коде:** В `apps/cloud-relay/` уже заложен рабочий каркас W04 (`AiGatewayRouter`, `LicenseAuthGuard`, `ManifestSignerService`, `AiGatewayCostGuard`, `rfPolicyRouter`), однако **де-факто он не является единственным маршрутом по умолчанию**: большинство путей `apps/api/src/ai/**` и **100% путей `apps/api/src/speech/**`** (включая Gemini Live BiDi WebSocket, Gemini Batch Audio, Whisper cascade, Polish, Vision cascade, Visiograph, Neural Commentary, Pricelist AI parser) продолжают ходить напрямую к провайдерам с сырыми ключами из `keyPool`.
-- **Критические дыры, подтверждённые по `[ФАЙЛ:СТРОКА]`:**
-  1. `executeSealedAiGatewayRequestWithClockCalibration` ([`modelManifestV2.ts:849`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/modelManifestV2.ts#L849)) имеет **0 боевых вызовов**; даже при `enforceSealedRelay: true` клиент отправляет сырой ключ провайдера (`Authorization: Bearer <provider-key>`), а не подписанные Ed25519-заголовки.
-  2. `resolveSealedAiGatewayRoute` ([`modelManifestV2.ts:768-778`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/modelManifestV2.ts#L768-L778)) в режиме `anonymized_cloud` **не подставляет** `manifest.sealedRelayBaseUrl` при пустом `DENTE_AI_GATEWAY_URL`, тихо возвращая `usedSealedRelay: false`.
-  3. В `apps/cloud-relay/` отсутствуют WebSocket BiDi-прокси (`/ws/gemini-live`), нативные маршруты `/ai-gateway/gemini/*`, `/ai-gateway/v1/embeddings`, `/rf-gateway/v1/*`, `/v1/usage`, провайдер `anthropic`, allowlist моделей, исходящий egress-прокси (SOCKS5/HTTP CONNECT), backpressure на SSE/WS, персистентность квот/отзывов и корректный дефолт `rfRelayBaseUrl` (конфликт с проверкой `isRfOrLocalUrl`).
-  4. В `apps/cloud-relay/src/relayRouteAllowlist.ts:22` найден синтаксический дефект `= [] = [`.
-  5. В `apps/cloud-relay/src/services/manifestSigner.ts:125-279` указаны синтетические `sha256` для STT-пакетов.
-  6. В `apps/web/src/**` зашитые платформенные ключи (`VITE_*KEY*`, `AIza*`, `sk-proj-*`) **не обнаружены**; в Electron (`electron/src/aiSecretsAndConnectivityBridge.cjs`) хранятся только локально введённые BYOK-ключи под DPAPI (`safeStorage`), но необходимо гарантировать отсутствие платформенных ключей в дистрибутиве и `app.asar`.
-- **Целевое состояние (`ПОСЛЕ`):** Единственный дефолтный маршрут для **всех** ИИ- и голосовых запросов (chat/SSE, tool calls, embeddings, vision/CBCT/Ceph, polish, Gemini Batch Audio, Gemini Live BiDi WebSocket) — наш лёгкий Linux VPS-шлюз на базе `@dental/cloud-relay` (`1–2 vCPU`, `1–2 ГБ ОЗУ`, бюджет процесса `512–1024 МБ`, Caddy auto-TLS + Docker Compose или `systemd`, без Kubernetes). Клиенты не хранят ни одного провайдерского ключа (даже зашифрованного). Прямые запросы к провайдерам остаются **исключительно** в режиме явного пользовательского BYOK / ручного fallback.
-
----
-
-## 1. Фактическая карта текущего кода (`[ФАЙЛ:СТРОКА]`)
-
-### 1.1. Что уже реализовано (здоровое зерно — переиспользовать)
-
-| Узел | Файл | Что уже работает | Выявленные дефекты / пробелы |
-|---|---|---|---|
-| **HTTP AI Gateway** | [`apps/cloud-relay/src/routes/aiGateway.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/routes/aiGateway.ts#L1-L725) | `GET /manifests/model-manifest-v2.json`, `/ai-gateway/v1/manifest.v2.json`, `POST /ai-gateway/{,v1/}{chat/completions,audio/transcriptions,vision/triage}`, abort upstream при обрыве клиента (`L518-L525`), таймаут `45s` (`L197`), ETag `304` (`L254-L262`), Zero-PHI аудит-логи (`L605-L619`). | `L90-L102`: буферизация до `20 МБ` в RAM на запрос. `L499-L507`: двойной `JSON.parse`. `L575`: `res.write(value)` без `drain` backpressure. `L624`: `await upstreamRes.arrayBuffer()` целиком в RAM. `L595,L642`: списывает квоту даже при `upstreamRes.status >= 400`. `L481-L494`: нет `Retry-After` при `429`. Нет `embeddings`, `gemini/*`, `/ws/gemini-live`, `/rf-gateway/v1/*`, `/v1/usage`, `outbound egress proxy` (`L199-L208`). |
-| **Ed25519 Auth & Anti-Replay** | [`apps/cloud-relay/src/services/licenseAuthGuard.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/services/licenseAuthGuard.ts#L1-L285) | Проверка `X-Dente-License-Id`, `X-Dente-Timestamp` (±300 с), `X-Dente-Nonce` (`BoundedTtlMap` 100k / 10 мин), `X-Dente-Signature` (SHA-256 тела + каноническая строка). | `L124-L128`: реестр лицензий и nonce живут **только в RAM** — нет загрузки/синхронизации с `dente_control_plane`, нет API отзыва (`revocation list`), нет привязки `orgId` + `deviceId`, нет короткоживущих сессионных токенов. |
-| **Signed ModelManifestV2** | [`apps/cloud-relay/src/services/manifestSigner.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/services/manifestSigner.ts#L1-L566) | Генерация/подпись Ed25519, `manifestSeq` против отката, переподпись каждые 5 с (`L448`), 8 STT-пакетов + 8 LLM-маршрутов. | `L400-L403`: `sealedRelayBaseUrl` и `rfRelayBaseUrl` оба по умолчанию указывают на `https://relay.dentecrm.ru/ai-gateway` (без `/v1` и **без `/rf-gateway/v1`** — прямое противоречие `aiPrivacyFirewall.ts:416-419` и `modelManifestV2.ts:77-78`!). `L130,150,170,190,210,230,250,270`: синтетические `sha256` заглушки у STT-пакетов. |
-| **152-ФЗ Policy & Cost Guard** | [`apps/cloud-relay/src/services/rfPolicyRouter.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/services/rfPolicyRouter.ts#L1-L452) | `rf_only` блокирует зарубежные провайдеры (`403 RF_ONLY_POLICY_VIOLATION`), 4 уровня квот (per-request `max_tokens`, RPM/TPM, daily per-license cap, global cap), Zero-PHI billing ledger. | `L10-L16, L197-L204`: **нет `anthropic`**. `L87-L93`: проверка зарубежных хостов по regex-подстроке, а не по `new URL(url).hostname`. `L144-L150`: `claude-*` ошибочно маппится на `gemini`! `L182-L185`: `customBase` слепо доклеивает `/chat/completions` или `/audio/transcriptions` (ломает Yandex/GigaChat/Gemini native). **Нет allowlist моделей** (принимается любая строка до 160 символов). `L255-L272`: счётчики и леджер только в RAM. |
-| **Allowlist туннеля** | [`apps/cloud-relay/src/relayRouteAllowlist.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/relayRouteAllowlist.ts#L22) | Единый список разрешённых маршрутов туннеля. | **Синтаксическая ошибка** в `L22`: `export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [] = [` — требует немедленного исправления. |
-| **Relay WS & HTTP Server** | [`apps/cloud-relay/src/server.ts`](file:///C:/Clinic_MVP/dental-crm/apps/cloud-relay/src/server.ts#L1-L1135) | Порт, graceful shutdown, `trust proxy` через `resolveClientIpWithTrustedProxies`, Ed25519 для `/edge`, Control Plane API. | `L325`: WebSocket upgrade пропускает **только `/edge`** (нет `/ws/gemini-live`!). `L1106-L1135`: `loadCloudRelayServerConfigFromEnv()` **не передаёт** `aiGateway` config (ключи провайдеров, `providerBaseUrls`, `licenses`, приватный ключ манифеста, прокси)! `L1118`: порт по умолчанию `4050`, а в `deploy/rf-prod/Caddyfile:68,100` — `4000`. |
-| **Egress Proxy Utilities (в `apps/api`)** | [`apps/api/src/ai/network/networkShield.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/network/networkShield.ts#L1-L554), [`apps/api/src/speech/keys/proxyAndTunnel.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/speech/keys/proxyAndTunnel.ts#L1-L625) | Готовые SOCKS5 / HTTP CONNECT / `undici` `ProxyAgent` и WS-агенты с TLS SNI и маскированием паролей. | Не подключены в `apps/cloud-relay/` (вынести общий модуль или переиспользовать без дублирования велосипедов). |
-| **Manifest & Privacy Firewall (в `apps/api`)** | [`apps/api/src/ai/modelManifestV2.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/modelManifestV2.ts#L668-L965), [`apps/api/src/ai/privacy/aiPrivacyFirewall.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/privacy/aiPrivacyFirewall.ts#L311-L504) | `executeSealedAiGatewayRequestWithClockCalibration` (`L849`) с автокалибровкой CMOS clock skew; жёсткая проверка `isRfOrLocalUrl` (`L416-L419`, только `/rf-gateway/*`). | `modelManifestV2.ts:768-778`: отсутствует fallback на `manifest.sealedRelayBaseUrl` в режиме `anonymized_cloud`. `executeSealedAiGatewayRequestWithClockCalibration` никем не вызывается в проде. |
-| **Deploy / Caddy** | [`deploy/rf-prod/Caddyfile`](file:///C:/Clinic_MVP/dental-crm/deploy/rf-prod/Caddyfile#L96-L123), [`deploy/rf-prod/docker-compose.control-plane.yml`](file:///C:/Clinic_MVP/dental-crm/deploy/rf-prod/docker-compose.control-plane.yml#L82-L123), [`deploy/docker-compose.prod.yml`](file:///C:/Clinic_MVP/dental-crm/deploy/docker-compose.prod.yml#L47-L84) | `flush_interval -1` на `/ai-gateway/*`, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, изоляция Zero-PHI сети от медБД. | В обоих `docker-compose*.yml` **не проброшены** env-переменные ИИ-шлюза (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `YANDEX_API_KEY`, `GIGACHAT_API_KEY`, `RELAY_MANIFEST_ED25519_PRIVATE_KEY`, `AI_GATEWAY_EGRESS_PROXY_URL`, `GLOBAL_DAILY_SPEND_CAP_MICRO_USD`). В `Caddyfile` нет отдельных блоков `/rf-gateway/*` и `/ws/gemini-live`. В `preflight-env-check.mjs:37-55` нет проверок ключей шлюза. |
-
-### 1.2. Историческая карта прямых обходов (`2026-12-21`)
-
-> 📦 Таблица предреализационной разведки (строки `40–66`) перенесена 1:1 в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md).
-
-### 1.3. Аудит утечек секретов на клиентах (`apps/web`, `electron`)
-
-- **`apps/web/src/**`:** Проверка регулярным выражением `VITE_.*KEY|VITE_.*TOKEN|VITE_.*SECRET|x-goog-api-key|sk-proj-|AIza` подтвердила **0 зашитых платформенных ключей**. Единственные совпадения — UI настроек BYOK ([`CopilotSettingsModelRouting.tsx:16-250`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx#L16-L250)), типы стора ([`copilotStoreTypes.ts:95`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/store/copilotStoreTypes.ts#L95)) и тесты.
-- **Замечание по BYOK в вебе:** В [`CopilotSettingsModelRouting.tsx:245`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx#L245) указано «Хранится локально на рабочем месте», при этом [`copilotStore.ts:328`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/store/copilotStore.ts#L328) сливает `byokApiKey` с ответом удалённых настроек (`remoteSettings.byokApiKey`), а [`copilotStoreDefaults.ts:151-161`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/store/copilotStoreDefaults.ts#L151-L161) сохраняет его в объекте настроек. Необходимо исключить попадание `byokApiKey` в `localStorage`/незашифрованный sync и хранить его только в защищённом контуре (DPAPI в Electron или write-only зашифрованный `clinic_secret_vault` на сервере).
-- **`electron/**`:** [`aiSecretsAndConnectivityBridge.cjs:19-28, 229-249`](file:///C:/Clinic_MVP/dental-crm/electron/src/aiSecretsAndConnectivityBridge.cjs#L229-L249) и [`managedProcessLifecycle.cjs:267`](file:///C:/Clinic_MVP/dental-crm/electron/src/managedProcessLifecycle.cjs#L267) расшифровывают локально введённые ключи из `ai-sealed-keys.dpapi.bin` и передают в `childEnv` встроенного Fastify API. Это допустимо **только для явного пользовательского BYOK**. Платформенные ключи DENTE **категорически запрещено** упаковывать в `.exe`, `app.asar` или `vault.secrets.bin` — на диске клиента живут только Ed25519-ключи/короткоживущие токены устройства клиники.
+> 📦 Предреализационное резюме (`§0`), таблица аудита каркаса (`§1.1`), карта прямых обходов (`§1.2`) и первичный аудит секретов клиентов (`§1.3`) перенесены **1:1 без потерь** в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md).
+> **Инвариант:** единственный дефолтный маршрут для всех ИИ- и голосовых запросов — VPS-шлюз `@dental/cloud-relay` (`1–2 vCPU`, `1–2 ГБ ОЗУ`, Caddy auto-TLS + `deploy/sealed-vps/`); на клиентах (`web`/`electron`/`android`) ноль платформенных ключей, прямые вызовы допустимы только в явном пользовательском BYOK / `ollama`.
 
 ---
 
@@ -205,174 +170,10 @@ deploy/sealed-vps/
   deploy.sh                        # Preflight, pull/build, rolling restart, /health + /ready проверка
 ```
 
-### 4.3. Эталонный `docker-compose.yml` (1–2 vCPU, 1–2 ГБ ОЗУ)
+### 4.3–4.4. Конфиги развёртывания (`deploy/sealed-vps/`) и бюджет ОЗУ
 
-```yaml
-services:
-  caddy:
-    image: caddy:2.9-alpine
-    container_name: dente-gateway-caddy
-    restart: unless-stopped
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    security_opt: [no-new-privileges:true]
-    mem_limit: 128m
-    cpus: "0.5"
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    environment:
-      - GATEWAY_DOMAIN=${GATEWAY_DOMAIN:?GATEWAY_DOMAIN is required}
-      - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
-    depends_on:
-      cloud-relay:
-        condition: service_healthy
-    networks: [gateway-net]
-
-  cloud-relay:
-    build:
-      context: ../..
-      dockerfile: apps/cloud-relay/Dockerfile
-    image: ${DENTE_CLOUD_RELAY_IMAGE:-dente-cloud-relay:vps}
-    container_name: dente-gateway-relay
-    restart: unless-stopped
-    user: "1000:1000"
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    mem_limit: 768m
-    cpus: "1.0"
-    expose:
-      - "4050"
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-    volumes:
-      - gateway_state:/var/lib/dente-gateway
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - NODE_OPTIONS=--max-old-space-size=512
-      - CLOUD_RELAY_HOST=0.0.0.0
-      - CLOUD_RELAY_PORT=4050
-      - GATEWAY_STATE_DIR=/var/lib/dente-gateway
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4050/health >/dev/null 2>&1 || exit 1"]
-      interval: 15s
-      timeout: 4s
-      retries: 3
-      start_period: 10s
-    networks: [gateway-net]
-
-volumes:
-  caddy_data:
-  caddy_config:
-  gateway_state:
-
-networks:
-  gateway-net:
-    driver: bridge
-```
-
-**Расчёт ОЗУ (укладывается в `1 ГБ` VPS с запасом на ОС):**
-- ОС (Ubuntu/Debian + WireGuard/systemd): `~150–200 МБ`
-- `caddy` (`mem_limit: 128m`): реально `~35–60 МБ`
-- `cloud-relay` (`--max-old-space-size=512`, `mem_limit: 768m`): реально `~90–220 МБ` под потоковым SSE/WS
-- Итого в бою: **`~300–480 МБ`**, пик под нагрузкой — не выше `900 МБ`.
-
-### 4.4. Эталонный `Caddyfile`
-
-```caddyfile
-{
-	email {$ACME_EMAIL}
-	admin off
-	cert_issuer acme
-	cert_issuer zerossl
-}
-
-{$GATEWAY_DOMAIN} {
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		-Server
-	}
-
-	log {
-		output stdout
-		format json
-		level WARN
-	}
-
-	handle /ai-gateway/* {
-		reverse_proxy cloud-relay:4050 {
-			flush_interval -1
-			header_up X-Real-IP {remote_host}
-			header_up X-Forwarded-Proto https
-			transport http {
-				read_timeout 180s
-				write_timeout 180s
-			}
-		}
-	}
-
-	handle /rf-gateway/* {
-		reverse_proxy cloud-relay:4050 {
-			flush_interval -1
-			header_up X-Real-IP {remote_host}
-			header_up X-Forwarded-Proto https
-			transport http {
-				read_timeout 120s
-				write_timeout 120s
-			}
-		}
-	}
-
-	handle /ws/gemini-live {
-		reverse_proxy cloud-relay:4050 {
-			flush_interval -1
-			header_up X-Real-IP {remote_host}
-			header_up X-Forwarded-Proto https
-		}
-	}
-
-	handle /v1/manifest {
-		encode zstd gzip
-		header Cache-Control "public, max-age=300, must-revalidate"
-		reverse_proxy cloud-relay:4050
-	}
-
-	handle /manifests/model-manifest-v2.json {
-		encode zstd gzip
-		header Cache-Control "public, max-age=300, must-revalidate"
-		reverse_proxy cloud-relay:4050
-	}
-
-	handle /v1/usage {
-		reverse_proxy cloud-relay:4050
-	}
-
-	handle /health {
-		reverse_proxy cloud-relay:4050
-	}
-
-	handle /ready {
-		reverse_proxy cloud-relay:4050
-	}
-
-	handle {
-		respond "Not Found" 404
-	}
-}
-```
+> 📦 Полные эталонные листинги `docker-compose.yml` и `Caddyfile` перенесены **1:1 без потерь** в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md). Боевые файлы лежат в [`deploy/sealed-vps/docker-compose.yml`](../../../deploy/sealed-vps/docker-compose.yml) (`caddy:2.9-alpine` `128m` + `cloud-relay:4050` `768m` / `--max-old-space-size=512`, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, том `gateway_state:/var/lib/dente-gateway`) и [`deploy/sealed-vps/Caddyfile`](../../../deploy/sealed-vps/Caddyfile) (ACME/ZeroSSL, HSTS, `flush_interval -1` на `/ai-gateway/*`, `/rf-gateway/*`, `/ws/gemini-live`, таймауты `180s`/`120s`, сжатие `/v1/manifest`, `404` по умолчанию).
+> **Расчёт ОЗУ (укладывается в `1 ГБ` VPS):** ОС + WireGuard `~150–200 МБ`, `caddy` `~35–60 МБ`, `cloud-relay` `~90–220 МБ` → итого в бою **`~300–480 МБ`**, пик не выше `900 МБ`. Запуск и проверка: `docker compose -f deploy/sealed-vps/docker-compose.yml up -d --wait && curl -fsS https://$GATEWAY_DOMAIN/health && curl -fsS https://$GATEWAY_DOMAIN/ready`.
 
 ### 4.5. Эталонный `.env.example` (все секреты без дефолтов)
 
