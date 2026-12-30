@@ -177,8 +177,8 @@ function buildDirty500PatientsDataset(): {
 	}
 
 	const priceList: DirtyMisRawPriceItem[] = [
-		{ code: "SRV-1", title: "Профгигиена AirFlow", price: "5 500,00 ₽" },
-		{ code: "SRV-1", title: "Профгигиена AirFlow", price: "5 500,00 ₽" }, // дубль
+		{ code: "SRV-1", title: "Профессиональная гигиена полости рта", price: "5 500,00 ₽" },
+		{ code: "SRV-1", title: "Профессиональная гигиена полости рта", price: "5 500,00 ₽" }, // дубль
 		{ code: "SRV-2", title: "Некорректная позиция", price: "-300,00" }, // минус
 	];
 

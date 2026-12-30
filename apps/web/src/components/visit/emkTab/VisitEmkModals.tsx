@@ -5,9 +5,17 @@ import {
 	parseStrictInteger,
 	rublesToKopecks,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Check, Zap } from "lucide-react";
-import React from "react";
+import React, { useContext } from "react";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { useAppStore } from "../../../store/appStore";
 import { InformedConsentModal } from "../../documents/DocumentsStudioModal";
 import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal";
 import { showToast } from "../../GlobalToast";
@@ -17,6 +25,62 @@ import type { VisitEmkModalsProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
+
+export function buildInitialVisitDiaryEntry(params: {
+	readonly activeVisitId?: string | null | undefined;
+	readonly diagnosisTooth?: string | number | null | undefined;
+	readonly doctorFullName: string;
+	readonly doctorSpecialty: string;
+	readonly visitNoteForm: Record<string, unknown>;
+	readonly clinicTimezone: string;
+	readonly now?: Date | undefined;
+}) {
+	const {
+		activeVisitId,
+		diagnosisTooth,
+		doctorFullName,
+		doctorSpecialty,
+		visitNoteForm,
+		clinicTimezone,
+		now = new Date(),
+	} = params;
+	return {
+		id: `diary-${activeVisitId || "active"}`,
+		entryDate: getClinicTodayYmd(clinicTimezone, now),
+		entryTime: formatInClinicTz(now, clinicTimezone, "HH:mm"),
+		doctorFullName,
+		doctorSpecialty,
+		toothNumber: diagnosisTooth ? String(diagnosisTooth) : null,
+		subjectiveComplaints:
+			typeof visitNoteForm?.complaint === "string" && visitNoteForm.complaint
+				? visitNoteForm.complaint
+				: typeof visitNoteForm?.complaints === "string" && visitNoteForm.complaints
+					? visitNoteForm.complaints
+					: "",
+		objectiveStatusLocalis:
+			typeof visitNoteForm?.objectiveStatus === "string" && visitNoteForm.objectiveStatus
+				? visitNoteForm.objectiveStatus
+				: typeof visitNoteForm?.objective === "string" && visitNoteForm.objective
+					? visitNoteForm.objective
+					: "",
+		assessmentDiagnosisText:
+			typeof visitNoteForm?.diagnosis === "string" ? visitNoteForm.diagnosis : "",
+		assessmentIcd10Code:
+			typeof visitNoteForm?.diagnosis === "string" && visitNoteForm.diagnosis
+				? visitNoteForm.diagnosis.split(" ")[0] ?? ""
+				: "",
+		procedureProtocol:
+			typeof visitNoteForm?.treatmentPlan === "string" && visitNoteForm.treatmentPlan
+				? visitNoteForm.treatmentPlan
+				: typeof visitNoteForm?.treatment === "string" && visitNoteForm.treatment
+					? visitNoteForm.treatment
+					: "",
+		homeCareRecommendations:
+			typeof visitNoteForm?.recommendations === "string"
+				? visitNoteForm.recommendations
+				: "",
+	};
+}
 
 export function VisitEmkModals({
 	isSbpQrModalOpen,
@@ -38,6 +102,23 @@ export function VisitEmkModals({
 	dashboard,
 	onApplyCatalogPatch,
 }: VisitEmkModalsProps) {
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeEffectiveTimezone = useEffectiveClinicTimezone();
+	const propProfileTz = dashboard?.clinicSettings?.profile?.timezone;
+	const storeState = useAppStore.getState();
+	const effectiveClinicTimezone = propProfileTz
+		? resolveEffectiveClinicTimezone({
+				activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+					queryClient,
+					storeState.activeClinicId,
+					dashboard?.clinicSettings?.profile?.organizationId ??
+						storeState.dashboard?.clinicSettings?.profile?.organizationId,
+				),
+				dashboardProfileTimezone: propProfileTz,
+				draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+			})
+		: storeEffectiveTimezone;
+
 	const totalNetKopecks =
 		completionResult?.totalNetKop ??
 		rublesToKopecks(completionResult?.totalNetRub ?? 0);
@@ -312,44 +393,14 @@ export function VisitEmkModals({
 					...((visitNoteForm?.complaint || visitNoteForm?.objectiveStatus || visitNoteForm?.treatmentPlan || visitNoteForm?.diagnosis)
 						? {
 								visitDiaries: [
-									{
-										id: `diary-${dashboard?.activeVisit?.id || "active"}`,
-										entryDate: getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE),
-										entryTime: new Date().toTimeString().slice(0, 5),
+									buildInitialVisitDiaryEntry({
+										activeVisitId: dashboard?.activeVisit?.id,
+										diagnosisTooth: dashboard?.activeVisit?.diagnosisTooth,
 										doctorFullName,
 										doctorSpecialty,
-										toothNumber: dashboard?.activeVisit?.diagnosisTooth
-											? String(dashboard.activeVisit.diagnosisTooth)
-											: null,
-										subjectiveComplaints:
-											typeof visitNoteForm?.complaint === "string" && visitNoteForm.complaint
-												? visitNoteForm.complaint
-												: typeof visitNoteForm?.complaints === "string" && visitNoteForm.complaints
-													? visitNoteForm.complaints
-													: "",
-										objectiveStatusLocalis:
-											typeof visitNoteForm?.objectiveStatus === "string" && visitNoteForm.objectiveStatus
-												? visitNoteForm.objectiveStatus
-												: typeof visitNoteForm?.objective === "string" && visitNoteForm.objective
-													? visitNoteForm.objective
-													: "",
-										assessmentDiagnosisText:
-											typeof visitNoteForm?.diagnosis === "string" ? visitNoteForm.diagnosis : "",
-										assessmentIcd10Code:
-											typeof visitNoteForm?.diagnosis === "string" && visitNoteForm.diagnosis
-												? visitNoteForm.diagnosis.split(" ")[0] ?? ""
-												: "",
-										procedureProtocol:
-											typeof visitNoteForm?.treatmentPlan === "string" && visitNoteForm.treatmentPlan
-												? visitNoteForm.treatmentPlan
-												: typeof visitNoteForm?.treatment === "string" && visitNoteForm.treatment
-													? visitNoteForm.treatment
-													: "",
-										homeCareRecommendations:
-											typeof visitNoteForm?.recommendations === "string"
-												? visitNoteForm.recommendations
-												: "",
-									},
+										visitNoteForm,
+										clinicTimezone: effectiveClinicTimezone,
+									}),
 								],
 						  }
 						: {}),

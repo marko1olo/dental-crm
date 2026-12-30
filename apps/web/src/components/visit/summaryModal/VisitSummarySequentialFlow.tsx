@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { isValidOdontogramToothNumber, parseStrictInteger, rublesToKopecks } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
-	DEFAULT_CLINIC_TIMEZONE,
-	getClinicTodayYmd,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { useAppStore } from "../../../store/appStore";
 import { QuickBookingDrawer } from "../../schedule/QuickBookingDrawer";
 import type { VisitDiaryEntry043 } from "../../emr";
 import { ClinicalProtocolsCatalogModal } from "../clinicalCatalog/ClinicalProtocolsCatalogModal";
@@ -22,12 +25,33 @@ export interface VisitSummarySequentialFlowProps {
 	readonly appLogic?: AppLogicContextType | Partial<AppLogicContextType> | null | undefined;
 }
 
+export function resolveSequentialFlowTimezone(
+	appLogic: AppLogicContextType | Partial<AppLogicContextType> | null | undefined,
+	queryClient: NonNullable<React.ContextType<typeof QueryClientContext>>,
+): string {
+	const storeState = useAppStore.getState();
+	const appProfile = appLogic?.dashboard?.clinicSettings?.profile;
+	return resolveEffectiveClinicTimezone({
+		activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+			queryClient,
+			storeState.activeClinicId,
+			appProfile?.organizationId ??
+				storeState.dashboard?.clinicSettings?.profile?.organizationId,
+		),
+		dashboardProfileTimezone:
+			appProfile?.timezone ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone,
+		draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+	});
+}
+
 export function VisitSummarySequentialFlow({
 	props,
 	state,
 	appLogic,
 }: VisitSummarySequentialFlowProps): React.ReactElement | null {
 	const invalidateDomains = useClinicDomainInvalidation();
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
 	const { isProtocolGeneratorOpen, isNextStageModalOpen, isPaymentModalOpen } = state;
 
 	if (isProtocolGeneratorOpen) {
@@ -44,10 +68,7 @@ export function VisitSummarySequentialFlow({
 				onClose={() => state.setIsProtocolGeneratorOpen(false)}
 				activeTooth={resolvedToothNum}
 				onApplyPatch={(patch) => {
-					const rawTz = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
-					const tz = typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-						? rawTz.trim()
-						: DEFAULT_CLINIC_TIMEZONE;
+					const tz = resolveSequentialFlowTimezone(appLogic, queryClient);
 					const synthesized: VisitDiaryEntry043 = {
 						id: `diary-${Date.now()}`,
 						entryDate: getClinicTodayYmd(tz),

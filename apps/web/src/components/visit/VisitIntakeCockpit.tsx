@@ -1,5 +1,13 @@
-import React, { useState, useMemo } from "react";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import React, { useContext, useState, useMemo } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { formatDateIsoInTimeZone, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../lib/queryClient";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import {
 	IntakeQueueAndSearchSection,
@@ -39,6 +47,28 @@ export function VisitIntakeCockpit({
 		createDefaultHealthyIntakeSomaticState,
 	);
 	const [isChairsideTriageOpen, setIsChairsideTriageOpen] = useState(false);
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeEffectiveTimezone = useEffectiveClinicTimezone();
+	const propProfileTz = dashboard?.clinicSettings?.profile?.timezone;
+	const clinicTimezone = useMemo(() => {
+		if (!propProfileTz) return storeEffectiveTimezone;
+		const storeState = useAppStore.getState();
+		return resolveEffectiveClinicTimezone({
+			activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+				queryClient,
+				storeState.activeClinicId,
+				dashboard?.clinicSettings?.profile?.organizationId ??
+					storeState.dashboard?.clinicSettings?.profile?.organizationId,
+			),
+			dashboardProfileTimezone: propProfileTz,
+			draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+		});
+	}, [
+		propProfileTz,
+		dashboard?.clinicSettings?.profile?.organizationId,
+		queryClient,
+		storeEffectiveTimezone,
+	]);
 
 	const todayAppointments = useMemo(() => {
 		const list = (dashboard?.appointments || []) as Array<{
@@ -49,14 +79,24 @@ export function VisitIntakeCockpit({
 			patientName?: string;
 			[key: string]: unknown;
 		}>;
-		const todayIso = (typeof dashboard?.todayIso === "string" ? dashboard.todayIso : null) || getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE);
+		const todayIso =
+			(typeof dashboard?.todayIso === "string" ? dashboard.todayIso : null) ||
+			getClinicTodayYmd(clinicTimezone);
 		return list
 			.filter((app) => {
-				const appDate = (app.startsAt || "").slice(0, 10);
-				return !appDate || appDate === todayIso;
+				const rawStartsAt = (app.startsAt || "").trim();
+				if (!rawStartsAt) return true;
+				if (/^\d{4}-\d{2}-\d{2}$/.test(rawStartsAt)) {
+					return rawStartsAt === todayIso;
+				}
+				const parsed = new Date(rawStartsAt);
+				const appDate = Number.isNaN(parsed.getTime())
+					? rawStartsAt.slice(0, 10)
+					: formatDateIsoInTimeZone(parsed, clinicTimezone);
+				return appDate === todayIso;
 			})
 			.sort((a, b) => (a.startsAt || "").localeCompare(b.startsAt || ""));
-	}, [dashboard?.appointments, dashboard?.todayIso]);
+	}, [dashboard?.appointments, dashboard?.todayIso, clinicTimezone]);
 
 	const handleStartNextInQueue = () => {
 		const waiting = todayAppointments.find((a) => {

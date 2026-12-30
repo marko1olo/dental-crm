@@ -25,6 +25,10 @@ import { scanFileForHygiene } from "../check-systemic-hygiene.mjs";
 import {
 	ANTI_FAKE_TEST_CEILINGS,
 	auditPackageJsonContent,
+	GLOBAL_MUTATION_NO_CLEANUP_MAX_FILES,
+	GLOBAL_MUTATION_NO_CLEANUP_MAX_HITS,
+	HTTP_STATUS_BROAD_RANGE_MAX_FILES,
+	HTTP_STATUS_BROAD_RANGE_MAX_HITS,
 	runTestSafetyAudit,
 	scanTestFileAst,
 } from "../check-test-safety.mjs";
@@ -665,6 +669,46 @@ test("Adversarial AST hardening (check-test-safety): blocks dynamic/call/Reflect
 		assert.ok(badKinds.has("test-tautology"), `Expected test-tautology violation, got: ${[...badKinds].join(", ")}`);
 		assert.ok(badKinds.has("test-no-assertion"), `Expected test-no-assertion violation, got: ${[...badKinds].join(", ")}`);
 		assert.ok(badKinds.has("test-swallowed-assertion"), `Expected test-swallowed-assertion violation, got: ${[...badKinds].join(", ")}`);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Batch164: check-test-safety enforces hard-zero ceilings for global_mutation_no_cleanup_debt and http_status_broad_range_debt", () => {
+	assert.equal(GLOBAL_MUTATION_NO_CLEANUP_MAX_HITS, 0);
+	assert.equal(GLOBAL_MUTATION_NO_CLEANUP_MAX_FILES, 0);
+	assert.equal(HTTP_STATUS_BROAD_RANGE_MAX_HITS, 0);
+	assert.equal(HTTP_STATUS_BROAD_RANGE_MAX_FILES, 0);
+
+	const tmpDir = mkdtempSync(join(repoRoot, "scratch", "test-safety-b164-"));
+	try {
+		const testSubDir = join(tmpDir, "apps", "api", "src", "tests");
+		mkdirSync(testSubDir, { recursive: true });
+		writeFileSync(
+			join(tmpDir, "package.json"),
+			JSON.stringify({ scripts: { test: "node --max-old-space-size=1024 --test-timeout=10000 --test" } }),
+			"utf8",
+		);
+		const leakyTest = `
+			import assert from "node:assert/strict";
+			import { test } from "node:test";
+			import { runBilling } from "../billing";
+			test("leaks env", () => {
+				process.env.B164_LEAK = "1";
+				assert.equal(runBilling(1), 1);
+			});
+			test("broad status", () => {
+				const res = runBilling(2);
+				assert.ok(res.statusCode < 500);
+			});
+		`;
+		writeFileSync(join(testSubDir, "leaky.test.ts"), leakyTest, "utf8");
+		const audit = runTestSafetyAudit(tmpDir);
+		const kinds = new Set(audit.violations.map((v) => v.kind));
+		assert.equal(audit.globalMutationNoCleanupDebt.hits, 1);
+		assert.equal(audit.httpStatusBroadRangeDebt.hits, 1);
+		assert.ok(kinds.has("global-mutation-no-cleanup-ratchet"));
+		assert.ok(kinds.has("http-status-broad-range-ratchet"));
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}

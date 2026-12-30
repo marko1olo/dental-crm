@@ -20,7 +20,7 @@ import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
 import { ChairsideTeethQuickSelector } from "./ChairsideTeethQuickSelector";
 import { EmkEndoSection } from "../emk/EmkEndoSection";
 import { computePatientAgeYears } from "../specialtyFocusModules/specialtyFocusHelpers";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import {
   COMMON_DENTAL_DIAGNOSES,
@@ -53,7 +53,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
   testId = "mobile-chairside-workspace",
 }) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"sbp" | "card" | "cash">("sbp");
-  const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+  const clinicTimezone = useEffectiveClinicTimezone();
 
   const patientAgeYears = React.useMemo(
     () => computePatientAgeYears(activePatient, clinicTimezone),

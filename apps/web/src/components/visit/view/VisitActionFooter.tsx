@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { CalendarPlus, FastForward, Printer, Sparkles } from "lucide-react";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { Appointment } from "@dental/shared";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../lib/queryClient";
 import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
 import { VisitSecondaryPanelsInner } from "./VisitSecondaryPanelsInner";
 import { executePolishTranscriptAutonomy } from "./visitViewAutonomyActions";
@@ -56,7 +59,9 @@ export function buildFastPrintVisitData(
 	const recommendations = visitNoteForm?.recommendations?.trim() || undefined;
 
 	return {
-		date: activeAppointment?.date || new Date().toLocaleDateString("ru-RU"),
+		date:
+			activeAppointment?.date ||
+			formatInClinicTz(new Date(), getEffectiveClinicTimezoneFromStore(), "DD.MM.YYYY"),
 		toothNumber:
 			activeAppointment?.toothNumber != null
 				? String(activeAppointment.toothNumber)
@@ -82,11 +87,18 @@ export async function scheduleNextVisitFromFooterAction(params: {
 	const storeState = useAppStore.getState();
 	const activeDashboard = dashboard ?? storeState.dashboard ?? null;
 	const existingAppointments = activeDashboard?.appointments ?? [];
-	const rawTz = activeDashboard?.clinicSettings?.profile?.timezone;
-	const clinicTimezone =
-		typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-			? rawTz.trim()
-			: DEFAULT_CLINIC_TIMEZONE;
+	const clinicTimezone = resolveEffectiveClinicTimezone({
+		activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+			denteQueryClient,
+			storeState.activeClinicId,
+			activeDashboard?.clinicSettings?.profile?.organizationId ??
+				storeState.dashboard?.clinicSettings?.profile?.organizationId,
+		),
+		dashboardProfileTimezone:
+			activeDashboard?.clinicSettings?.profile?.timezone ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone,
+		draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+	});
 
 	return createSmartSequentialAppointment({
 		parentAppointment: activeAppointment,

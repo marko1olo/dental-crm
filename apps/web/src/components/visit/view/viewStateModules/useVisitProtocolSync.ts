@@ -7,9 +7,17 @@
  * и приём этапов согласованного плана лечения в приём врача (Мандаты 8b, 8e, 8n).
  */
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { rublesToKopecks } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { formatDateIsoInTimeZone, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { useAppStore } from "../../../../store/appStore";
 import { fetchPatientTreatmentPlansListApi } from "../../../../services/treatmentPlansApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
@@ -33,6 +41,55 @@ export interface UseVisitProtocolSyncParams {
 	appLogic?: Record<string, unknown> | null | undefined;
 }
 
+export function selectContinuityPatientId(params: {
+	readonly dashboard: VisitViewProps["dashboard"];
+	readonly clinicTimezone: string;
+	readonly now?: Date | undefined;
+}): string | null {
+	const { dashboard, clinicTimezone, now = new Date() } = params;
+	const activeVisitPatientId =
+		typeof dashboard?.activeVisit?.patientId === "string"
+			? dashboard.activeVisit.patientId
+			: undefined;
+	if (activeVisitPatientId) {
+		return activeVisitPatientId;
+	}
+
+	const todayIso =
+		(typeof dashboard?.todayIso === "string" ? dashboard.todayIso : null) ||
+		getClinicTodayYmd(clinicTimezone, now);
+	const resolveApptYmd = (startsAt: string | null | undefined): string => {
+		const raw = (startsAt || "").trim();
+		if (!raw) return "";
+		if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+		const parsed = new Date(raw);
+		return Number.isNaN(parsed.getTime())
+			? raw.slice(0, 10)
+			: formatDateIsoInTimeZone(parsed, clinicTimezone);
+	};
+	const inProgressApp = (dashboard?.appointments || []).find((a) => {
+		const st = String(a.status || "").toLowerCase();
+		const dt = resolveApptYmd(a.startsAt);
+		return (!dt || dt === todayIso) && (st === "in_treatment" || st === "in_chair" || st === "in_progress");
+	});
+	if (inProgressApp?.patientId) {
+		return inProgressApp.patientId;
+	}
+
+	const scheduledApp = (dashboard?.appointments || []).find((a) => {
+		const dt = resolveApptYmd(a.startsAt);
+		return (!dt || dt === todayIso) && a.patientId;
+	});
+	if (scheduledApp?.patientId) {
+		return scheduledApp.patientId;
+	}
+
+	if (dashboard?.patients && dashboard.patients.length > 0 && dashboard.patients[0]?.id) {
+		return dashboard.patients[0].id;
+	}
+	return null;
+}
+
 export function useVisitProtocolSync({
 	activePatient,
 	activeAppointment,
@@ -45,6 +102,22 @@ export function useVisitProtocolSync({
 }: UseVisitProtocolSyncParams) {
 	const [loadedTreatmentPlan, setLoadedTreatmentPlan] =
 		useState<VisitLoadedTreatmentPlan | null>(null);
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeEffectiveTimezone = useEffectiveClinicTimezone();
+	const propDashboardTz = dashboard?.clinicSettings?.profile?.timezone;
+	const storeState = useAppStore.getState();
+	const effectiveClinicTimezone = propDashboardTz
+		? resolveEffectiveClinicTimezone({
+				activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+					queryClient,
+					storeState.activeClinicId,
+					dashboard?.clinicSettings?.profile?.organizationId ??
+						storeState.dashboard?.clinicSettings?.profile?.organizationId,
+				),
+				dashboardProfileTimezone: propDashboardTz,
+				draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+			})
+		: storeEffectiveTimezone;
 
 	// Production PostgreSQL 18: загрузка согласованного плана лечения пациента
 	useEffect(() => {
@@ -170,40 +243,14 @@ export function useVisitProtocolSync({
 		const selectFn = setSelectedPatientId || (appLogic as { setSelectedPatientId?: (id: string) => void })?.setSelectedPatientId;
 		if (typeof selectFn !== "function") return;
 
-		// 1. Приоритет: текущий активный визит в dashboard
-		const activeVisitPatientId = (dashboard as { activeVisit?: { patientId?: string } })?.activeVisit?.patientId;
-		if (activeVisitPatientId) {
-			selectFn(activeVisitPatientId);
-			return;
-		}
-
-		// 2. Визит со статусом in_treatment / in_chair / in_progress на сегодня
-		const todayIso = (dashboard as { todayIso?: string })?.todayIso || getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE);
-		const inProgressApp = (dashboard?.appointments || []).find((a) => {
-			const st = String(a.status || "").toLowerCase();
-			const dt = (a.startsAt || "").slice(0, 10);
-			return (!dt || dt === todayIso) && (st === "in_treatment" || st === "in_chair" || st === "in_progress");
+		const nextPatientId = selectContinuityPatientId({
+			dashboard,
+			clinicTimezone: effectiveClinicTimezone,
 		});
-		if (inProgressApp?.patientId) {
-			selectFn(inProgressApp.patientId);
-			return;
+		if (nextPatientId) {
+			selectFn(nextPatientId);
 		}
-
-		// 3. Запланированная запись на сегодня
-		const scheduledApp = (dashboard?.appointments || []).find((a) => {
-			const dt = (a.startsAt || "").slice(0, 10);
-			return (!dt || dt === todayIso) && a.patientId;
-		});
-		if (scheduledApp?.patientId) {
-			selectFn(scheduledApp.patientId);
-			return;
-		}
-
-		// 4. Первый пациент клиники из картотеки (Мандат 8e: ноль паралича)
-		if (dashboard?.patients && dashboard.patients.length > 0 && dashboard.patients[0]?.id) {
-			selectFn(dashboard.patients[0].id);
-		}
-	}, [activePatient, isQueueCockpitForced, dashboard, setSelectedPatientId, appLogic]);
+	}, [activePatient, isQueueCockpitForced, dashboard, setSelectedPatientId, appLogic, effectiveClinicTimezone]);
 
 	const flushAll = useCallback(async () => {
 		if (typeof flushPendingVisitSaves === "function") await flushPendingVisitSaves();

@@ -1,10 +1,15 @@
-import { useMemo } from "react";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	formatClinicDate,
-	resolveClinicTimeZone,
-} from "@dental/shared";
+import { useContext, useMemo } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { formatClinicDate } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { useAppStore } from "../../../../store/appStore";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 import { type ConsentTemplateKey, type ConsentSubstitutionContext } from "../../../consents/consentTemplates";
 import { detectConsentScopeMismatch, sanitizeConsentContext, type ConsentScopeMismatchResult } from "../../../consents/consentSummaryHelper";
 import { detectRequiredVisitConsents } from "../../../consents/consentSsotEngine";
@@ -30,6 +35,17 @@ export function useConsentContextBuilder({
 	activePatient, activeDoctor, dashboard, visitNoteForm,
 	selectedToothForMenu, consentRecords, isVisitClosed,
 }: UseConsentContextBuilderParams) {
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeEffectiveTimezone = useEffectiveClinicTimezone();
+	const propDashboardTz =
+		dashboard?.clinicSettings?.profile?.timezone ??
+		dashboard?.organization?.timezone;
+	const propOrgId = isPlainRecord(dashboard?.clinicSettings?.profile)
+		? readOptionalStringProp(dashboard.clinicSettings.profile, "organizationId")
+		: isPlainRecord(dashboard?.organization)
+			? readOptionalStringProp(dashboard.organization, "id")
+			: undefined;
+
 	const substitutionContext = useMemo<ConsentSubstitutionContext>(() => {
 		const docName =
 			activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
@@ -40,11 +56,18 @@ export function useConsentContextBuilder({
 			"";
 		const clinicLegal =
 			dashboard?.clinicSettings?.profile?.legalEntityName?.trim() || clinicBrand;
-		const clinicTimeZone = resolveClinicTimeZone(
-			dashboard?.clinicSettings?.profile?.timezone ??
-				dashboard?.organization?.timezone ??
-				DEFAULT_CLINIC_TIMEZONE,
-		);
+		const storeState = useAppStore.getState();
+		const clinicTimeZone = propDashboardTz
+			? resolveEffectiveClinicTimezone({
+					activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+						queryClient,
+						storeState.activeClinicId,
+						propOrgId ?? storeState.dashboard?.clinicSettings?.profile?.organizationId,
+					),
+					dashboardProfileTimezone: propDashboardTz,
+					draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+				})
+			: storeEffectiveTimezone;
 		const toothLabel =
 			typeof selectedToothForMenu === "number" || typeof selectedToothForMenu === "string"
 				? String(selectedToothForMenu)
@@ -69,7 +92,17 @@ export function useConsentContextBuilder({
 			snils: activePatient?.snils || null,
 			phone: activePatient?.phone || null,
 		});
-	}, [activePatient, activeDoctor, dashboard, visitNoteForm?.diagnosis, selectedToothForMenu]);
+	}, [
+		activePatient,
+		activeDoctor,
+		dashboard,
+		visitNoteForm?.diagnosis,
+		selectedToothForMenu,
+		propDashboardTz,
+		propOrgId,
+		queryClient,
+		storeEffectiveTimezone,
+	]);
 
 	const requiredFlags = useMemo<Partial<Record<ConsentTemplateKey, boolean>>>(() => {
 		const textContext = `${visitNoteForm?.diagnosis || ""} ${visitNoteForm?.treatmentPlan || ""} ${visitNoteForm?.complaint || ""} ${visitNoteForm?.anamnesis || ""}`.toLowerCase();

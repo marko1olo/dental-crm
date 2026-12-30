@@ -8,12 +8,15 @@ import {
 	type StaffRole,
 } from "@dental/shared";
 import {
-	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
 	getClinicDayBoundsUtc,
 	getClinicTodayYmd,
-	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../lib/queryClient";
 import type { VisitDiaryEntry043, FdiToothRecord, ToothSurface } from "../../emr";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import { useVisitCompletion, assembleVisitStoreCompletedServices } from "../useVisitCompletion";
@@ -135,8 +138,20 @@ export function buildNextStageAppointmentDraft(params: {
 	readonly appLogic?: AppLogicContextType | Partial<AppLogicContextType> | null | undefined;
 }): Appointment {
 	const { patientId, diagnosisIcd10, appLogic } = params;
-	const tzRaw = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
-	const tz = typeof tzRaw === "string" && isValidIanaTimeZone(tzRaw.trim()) ? tzRaw.trim() : DEFAULT_CLINIC_TIMEZONE;
+	const storeState = useAppStore.getState();
+	const appProfile = appLogic?.dashboard?.clinicSettings?.profile;
+	const tz = resolveEffectiveClinicTimezone({
+		activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+			denteQueryClient,
+			storeState.activeClinicId,
+			appProfile?.organizationId ??
+				storeState.dashboard?.clinicSettings?.profile?.organizationId,
+		),
+		dashboardProfileTimezone:
+			appProfile?.timezone ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone,
+		draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+	});
 	const targetDateYmd = shiftCalendarDay(getClinicTodayYmd(tz), 5);
 	const d =
 		wallClockToUtcInTimeZone(targetDateYmd, 10, 0, tz) ??

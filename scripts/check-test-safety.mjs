@@ -98,6 +98,10 @@ export const CONDITIONAL_DB_SKIP_MAX_HITS = 2;
 export const CONDITIONAL_DB_SKIP_MAX_FILES = 1;
 export const SILENT_DB_EARLY_RETURN_MAX_HITS = 3;
 export const SILENT_DB_EARLY_RETURN_MAX_FILES = 3;
+export const GLOBAL_MUTATION_NO_CLEANUP_MAX_HITS = 0;
+export const GLOBAL_MUTATION_NO_CLEANUP_MAX_FILES = 0;
+export const HTTP_STATUS_BROAD_RANGE_MAX_HITS = 0;
+export const HTTP_STATUS_BROAD_RANGE_MAX_FILES = 0;
 
 /**
  * Files permitted to use createRoot / setupMockDom / createMockElement.
@@ -704,6 +708,30 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		});
 	}
 
+	const maxGlobalMutHits = options.globalMutationNoCleanupMaxHits ?? GLOBAL_MUTATION_NO_CLEANUP_MAX_HITS;
+	const maxGlobalMutFiles = options.globalMutationNoCleanupMaxFiles ?? GLOBAL_MUTATION_NO_CLEANUP_MAX_FILES;
+	if (globalMutationNoCleanupHits.length > maxGlobalMutHits || globalMutationNoCleanupFiles.size > maxGlobalMutFiles) {
+		violations.push({
+			kind: "global-mutation-no-cleanup-ratchet",
+			file: globalMutationNoCleanupHits[0]?.file ?? "apps/api/src/tests",
+			line: globalMutationNoCleanupHits[0]?.line ?? 0,
+			text: `hits=${globalMutationNoCleanupHits.length}/${maxGlobalMutHits}, files=${globalMutationNoCleanupFiles.size}/${maxGlobalMutFiles}`,
+			rule: `global_mutation_no_cleanup_debt exceeded hard-zero ratchet ceiling (${globalMutationNoCleanupHits.length}/${maxGlobalMutHits} hits, ${globalMutationNoCleanupFiles.size}/${maxGlobalMutFiles} files).`,
+		});
+	}
+
+	const maxBroadHttpHits = options.httpStatusBroadRangeMaxHits ?? HTTP_STATUS_BROAD_RANGE_MAX_HITS;
+	const maxBroadHttpFiles = options.httpStatusBroadRangeMaxFiles ?? HTTP_STATUS_BROAD_RANGE_MAX_FILES;
+	if (httpStatusBroadRangeHits.length > maxBroadHttpHits || httpStatusBroadRangeFiles.size > maxBroadHttpFiles) {
+		violations.push({
+			kind: "http-status-broad-range-ratchet",
+			file: httpStatusBroadRangeHits[0]?.file ?? "apps/api/src/tests",
+			line: httpStatusBroadRangeHits[0]?.line ?? 0,
+			text: `hits=${httpStatusBroadRangeHits.length}/${maxBroadHttpHits}, files=${httpStatusBroadRangeFiles.size}/${maxBroadHttpFiles}`,
+			rule: `http_status_broad_range_debt exceeded hard-zero ratchet ceiling (${httpStatusBroadRangeHits.length}/${maxBroadHttpHits} hits, ${httpStatusBroadRangeFiles.size}/${maxBroadHttpFiles} files).`,
+		});
+	}
+
 	return {
 		totalTestFiles: testFiles.length,
 		totalPackageJsonFiles: packageJsonFiles.length,
@@ -1026,13 +1054,23 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 		}
 		if (result.globalMutationNoCleanupDebt) {
 			console.log(
-				`[check:test-safety] global_mutation_no_cleanup_debt=${result.globalMutationNoCleanupDebt.hits} hits in ${result.globalMutationNoCleanupDebt.files} files (ROT-062 anti-cheat AST — new global leaks blocked on staged diff)`,
+				`[check:test-safety] global_mutation_no_cleanup_debt=${result.globalMutationNoCleanupDebt.hits}/${GLOBAL_MUTATION_NO_CLEANUP_MAX_HITS} hits in ${result.globalMutationNoCleanupDebt.files}/${GLOBAL_MUTATION_NO_CLEANUP_MAX_FILES} files (ROT-062 hard-zero ratchet — Batch155)`,
 			);
+			if (showAll && result.globalMutationNoCleanupDebt.samples.length > 0) {
+				for (const s of result.globalMutationNoCleanupDebt.samples) {
+					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
+				}
+			}
 		}
 		if (result.httpStatusBroadRangeDebt) {
 			console.log(
-				`[check:test-safety] http_status_broad_range_debt=${result.httpStatusBroadRangeDebt.hits} hits in ${result.httpStatusBroadRangeDebt.files} files (ROT-062 BEFORE debt — new broad HTTP status fakes blocked on staged diff)`,
+				`[check:test-safety] http_status_broad_range_debt=${result.httpStatusBroadRangeDebt.hits}/${HTTP_STATUS_BROAD_RANGE_MAX_HITS} hits in ${result.httpStatusBroadRangeDebt.files}/${HTTP_STATUS_BROAD_RANGE_MAX_FILES} files (ROT-062 hard-zero ratchet — Batch155)`,
 			);
+			if (showAll && result.httpStatusBroadRangeDebt.samples.length > 0) {
+				for (const s of result.httpStatusBroadRangeDebt.samples) {
+					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
+				}
+			}
 		}
 	}
 

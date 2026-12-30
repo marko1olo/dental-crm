@@ -1,6 +1,15 @@
 import type React from "react";
+import { useContext } from "react";
 import { createPortal } from "react-dom";
+import { QueryClientContext } from "@tanstack/react-query";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../lib/queryClient";
+import { useAppStore } from "../../store/appStore";
 import { PatientMemoPrintModal } from "./PatientMemoPrintModal";
 import {
 	type VisitSummaryModalProps,
@@ -22,6 +31,23 @@ export type { VisitSummaryModalProps };
 export const VisitSummaryModal: React.FC<VisitSummaryModalProps> = (props) => {
 	const appLogic = useAppLogicContext();
 	const state = useVisitSummaryModalState(props, appLogic);
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeClinicTimezone = useEffectiveClinicTimezone(props.clinicTimezone);
+	const appDashboardProfile = appLogic?.dashboard?.clinicSettings?.profile;
+	const storeState = useAppStore.getState();
+	const effectiveClinicTimezone = appDashboardProfile?.timezone
+		? resolveEffectiveClinicTimezone({
+				explicitTimezone: props.clinicTimezone,
+				activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+					queryClient,
+					storeState.activeClinicId,
+					appDashboardProfile.organizationId ??
+						storeState.dashboard?.clinicSettings?.profile?.organizationId,
+				),
+				dashboardProfileTimezone: appDashboardProfile.timezone,
+				draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+			})
+		: storeClinicTimezone;
 
 	if (!props.isOpen) return null;
 
@@ -42,7 +68,10 @@ export const VisitSummaryModal: React.FC<VisitSummaryModalProps> = (props) => {
 
 	const content = (
 		<>
-			<VisitSummaryModalContent props={props} state={state} />
+			<VisitSummaryModalContent
+				props={{ ...props, clinicTimezone: effectiveClinicTimezone }}
+				state={state}
+			/>
 			<PatientMemoPrintModal
 				isOpen={isMemoModalOpen}
 				onClose={() => state.setIsMemoModalOpen(false)}
@@ -73,7 +102,7 @@ export const VisitSummaryModal: React.FC<VisitSummaryModalProps> = (props) => {
 				clinicName={props.clinicName ?? appLogic?.dashboard?.clinicSettings?.profile?.clinicName ?? null}
 				clinicAddress={props.clinicAddress ?? appLogic?.dashboard?.clinicSettings?.profile?.address ?? null}
 				clinicPhone={props.clinicPhone ?? appLogic?.dashboard?.clinicSettings?.profile?.phone ?? null}
-				clinicTimezone={props.clinicTimezone ?? appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null}
+				clinicTimezone={effectiveClinicTimezone}
 				toothNumber={state.abnormalTeeth[0]?.toothNumber}
 			/>
 		</>
