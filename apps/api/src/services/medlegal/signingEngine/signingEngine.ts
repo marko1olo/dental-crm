@@ -59,8 +59,8 @@ export function buildOfficialPepAttestationSvg(params: {
 		? params.frozenPdfSha256.slice(0, 16)
 		: "";
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 96" width="380" height="96">
-  <rect x="1" y="1" width="378" height="94" rx="8" fill="#f8fafc" stroke="#0d9488" stroke-width="1.5"/>
-  <text x="16" y="24" font-family="sans-serif" font-size="11" font-weight="bold" fill="#0d9488">ПОДПИСАНО ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (63-ФЗ)</text>
+  <rect x="1" y="1" width="378" height="94" rx="8" fill="#f8fafc" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="16" y="24" font-family="sans-serif" font-size="11" font-weight="bold" fill="#0f766e">ПОДПИСАНО ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (63-ФЗ)</text>
   <text x="16" y="44" font-family="sans-serif" font-size="11" fill="#0f172a">Подписант: ${safeName}</text>
   <text x="16" y="61" font-family="sans-serif" font-size="10" fill="#334155">Телефон: ${safePhone} | Дата: ${safeDate}</text>
   <text x="16" y="78" font-family="monospace" font-size="9" fill="#64748b">${shortHash ? `SHA-256: ${shortHash}...` : params.legalSignatureClass}</text>

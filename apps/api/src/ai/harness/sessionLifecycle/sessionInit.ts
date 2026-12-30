@@ -180,7 +180,7 @@ export async function initializeHarnessSession(
 	}
 
 	// KV-cache contract: 1st system message is strictly byte-identical compactStaticPrefix.
-	// Dynamic patient/visit/notation/locale/C1-C4 context sits in the 2nd system message.
+	// Dynamic patient/visit/notation/locale/C1-C4 context is injected as <turn_context> into the last user message (never a 2nd system message).
 	const frozenStaticPrefix = buildCompactStaticPrefix(runtimeMode);
 	const splitPrompt = buildSplitAgentSystemPrompt(
 		runtimeMode,

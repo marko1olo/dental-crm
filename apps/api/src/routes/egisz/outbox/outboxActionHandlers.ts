@@ -10,7 +10,6 @@ import { EgiszOutboxDispatcher } from "../../../services/egisz/EgiszOutboxDispat
 export const outboxHeadersSchema = z
 	.object({
 		"idempotency-key": z.string().uuid().optional(),
-		organizationid: z.string().uuid().optional(),
 	})
 	.passthrough();
 
@@ -20,7 +19,6 @@ export const outboxDispatchSchema = {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
 		},
 	},
 };
@@ -35,7 +33,7 @@ export async function handleOutboxDispatch(
 		return reply.status(400).send({
 			success: false,
 			error: "ValidationError",
-			message: "Некорректный формат заголовков (idempotency-key / organizationid).",
+			message: "Некорректный формат заголовка idempotency-key.",
 			issues: headerValidation.error.issues,
 		});
 	}
@@ -57,7 +55,6 @@ export const outboxRetrySchema = {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
 		},
 	},
 	params: {
@@ -79,7 +76,7 @@ export async function handleOutboxRetry(
 		return reply.status(400).send({
 			success: false,
 			error: "ValidationError",
-			message: "Некорректный формат заголовков (idempotency-key / organizationid).",
+			message: "Некорректный формат заголовка idempotency-key.",
 			issues: headerValidation.error.issues,
 		});
 	}

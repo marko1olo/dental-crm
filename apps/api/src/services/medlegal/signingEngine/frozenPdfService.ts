@@ -228,8 +228,8 @@ export function injectVisualSignatureStampIntoHtml(
 	},
 ): string {
 	const block = `
-<div data-dente-signature-stamp="true" style="margin-top:24px;padding:12px 16px;border:1.5px solid #0d9488;border-radius:8px;font-family:sans-serif;font-size:11px;line-height:1.45;color:#0f172a;background:#f8fafc;">
-  <div style="font-weight:700;color:#0d9488;margin-bottom:4px;">ДОКУМЕНТ ПОДПИСАН ЭЛЕКТРОННОЙ ПОДПИСЬЮ</div>
+<div data-dente-signature-stamp="true" style="margin-top:24px;padding:12px 16px;border:1.5px solid #0f766e;border-radius:8px;font-family:sans-serif;font-size:11px;line-height:1.45;color:#0f172a;background:#f8fafc;">
+  <div style="font-weight:700;color:#0f766e;margin-bottom:4px;">ДОКУМЕНТ ПОДПИСАН ЭЛЕКТРОННОЙ ПОДПИСЬЮ</div>
   <div><strong>Подписант:</strong> ${escapeHtml(stamp.signerName)}</div>
   <div><strong>Вид подписи:</strong> ${escapeHtml(classLabelRu(stamp.legalSignatureClass))}</div>
   ${stamp.phoneMasked ? `<div><strong>Доверенный номер:</strong> ${escapeHtml(stamp.phoneMasked)}</div>` : ""}
