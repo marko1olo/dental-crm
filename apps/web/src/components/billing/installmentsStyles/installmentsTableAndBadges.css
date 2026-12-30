@@ -24,7 +24,7 @@
 }
 
 .patient-installments-badge-overdue {
-	background: var(--danger-soft, rgba(239, 68, 68, 0.08));
+	background: var(--danger-soft);
 	color: var(--danger-ink, #b91c1c);
 	border: 1px solid var(--danger-line, rgba(239, 68, 68, 0.3));
 	border-radius: 6px;

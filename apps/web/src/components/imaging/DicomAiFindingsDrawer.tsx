@@ -63,14 +63,14 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 				<DicomAiFindingsList plan={plan} selectedFindingCodes={selectedFindingCodes} setSelectedFindingCodes={setSelectedFindingCodes} appliedToothCodes={appliedToothCodes} />
 
 				{plan && plan.noFormulaStateCodes.length > 0 && (
-					<div style={{ fontSize: "12px", color: "var(--warning, #fbbf24)", backgroundColor: "var(--warning-soft, rgba(245, 158, 11, 0.1))", border: "1px solid var(--warning, rgba(245, 158, 11, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4", display: "flex", alignItems: "center", gap: "6px" }}>
+					<div style={{ fontSize: "12px", color: "var(--warning, #fbbf24)", backgroundColor: "var(--warning-soft)", border: "1px solid var(--warning, rgba(245, 158, 11, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4", display: "flex", alignItems: "center", gap: "6px" }}>
 						<AlertTriangle size={14} style={{ flexShrink: 0 }} />
 						<span>Зубы {plan.noFormulaStateCodes.join(", ")} требуют внимания/наблюдения. Отметьте их на одонтограмме вручную.</span>
 					</div>
 				)}
 
 				{formulaFailure && (
-					<div style={{ fontSize: "12px", color: "var(--danger, #f87171)", backgroundColor: "var(--danger-soft, rgba(239, 68, 68, 0.1))", border: "1px solid var(--danger, rgba(239, 68, 68, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4" }}>
+					<div style={{ fontSize: "12px", color: "var(--danger, #f87171)", backgroundColor: "var(--danger-soft)", border: "1px solid var(--danger, rgba(239, 68, 68, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4" }}>
 						{formulaFailure}
 					</div>
 				)}

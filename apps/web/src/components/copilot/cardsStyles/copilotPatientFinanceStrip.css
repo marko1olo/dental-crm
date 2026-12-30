@@ -51,7 +51,7 @@
 }
 
 .copilot-pp-allergy-alert.danger {
-  background-color: var(--rust-soft, #fee2e2);
+  background-color: var(--rust-soft);
   border-color: rgba(185, 28, 28, 0.3);
   color: var(--rust, #b91c1c);
 }

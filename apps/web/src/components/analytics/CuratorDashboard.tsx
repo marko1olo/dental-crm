@@ -120,7 +120,7 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 				<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
 					{error ? (
 						<div
-							className="rounded-2xl border border-[var(--bad-line,var(--line))] bg-[var(--paper)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+							className="rounded-2xl border border-[var(--bad-line)] bg-[var(--paper)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
 							role="alert"
 							data-testid="curator-dashboard-error"
 						>

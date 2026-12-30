@@ -4,7 +4,7 @@
 .copilot-proactive-card.critical {
   border-left-color: var(--rust, #dc2626);
   background-color: var(--paper-strong, #fff);
-  box-shadow: 0 4px 14px var(--rust-soft, rgba(220, 38, 38, 0.1));
+  box-shadow: 0 4px 14px var(--rust-soft);
 }
 
 .copilot-proactive-card.urgent {
@@ -32,7 +32,7 @@
 }
 
 .copilot-proactive-card.critical .copilot-proactive-badge {
-  background-color: var(--rust-soft, rgba(220, 38, 38, 0.15));
+  background-color: var(--rust-soft);
   color: var(--rust, #dc2626);
 }
 

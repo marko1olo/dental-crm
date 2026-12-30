@@ -14,9 +14,9 @@
 }
 
 .copilot-sentiment-badge.sentiment-emergency {
-  background-color: var(--rust-soft, rgba(220, 38, 38, 0.12));
+  background-color: var(--rust-soft);
   color: var(--rust, #dc2626);
-  border-color: var(--rust-soft, rgba(220, 38, 38, 0.3));
+  border-color: var(--rust-soft);
 }
 
 .copilot-sentiment-badge.sentiment-anxious {
@@ -26,9 +26,9 @@
 }
 
 .copilot-sentiment-badge.sentiment-negative {
-  background-color: var(--rust-soft, rgba(225, 29, 72, 0.1));
+  background-color: var(--rust-soft);
   color: var(--rust, #e11d48);
-  border-color: var(--rust-soft, rgba(225, 29, 72, 0.25));
+  border-color: var(--rust-soft);
 }
 
 .copilot-sentiment-badge.sentiment-positive {

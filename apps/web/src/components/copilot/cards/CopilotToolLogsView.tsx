@@ -69,7 +69,7 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 			case "rejected":
 			default:
 				return (
-					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger,#ef4444)] border border-[var(--danger,#ef4444)]/30">
+					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border border-[var(--danger,#ef4444)]/30">
 						<XCircle size={9} />
 						<span>Отклонено</span>
 					</span>

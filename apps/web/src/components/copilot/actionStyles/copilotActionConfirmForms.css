@@ -81,7 +81,7 @@
 }
 
 .copilot-action-confirm-actions button.copilot-btn-reject:hover {
-  background-color: var(--rust-soft, rgba(254, 226, 226, 0.5));
+  background-color: var(--rust-soft);
   border-color: var(--rust, #b91c1c);
 }
 

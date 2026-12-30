@@ -76,7 +76,7 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 
 			{/* Пассивное предупреждение о мягком овердрафте (Мандат 8n: ноль блокировок врачебной работы) */}
 			{hasOverdraft && (
-				<div className="p-3 sm:p-3.5 rounded-xl bg-[var(--warning-soft,#fef3c7)] border border-[var(--warning,#f59e0b)]/30 text-[var(--warning,#b45309)] text-xs flex flex-col gap-2.5">
+				<div className="p-3 sm:p-3.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning,#f59e0b)]/30 text-[var(--warning,#b45309)] text-xs flex flex-col gap-2.5">
 					<div className="flex items-start gap-2.5">
 						<AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--warning,#f59e0b)]" />
 						<div>

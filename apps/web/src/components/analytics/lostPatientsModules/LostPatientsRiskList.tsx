@@ -39,7 +39,7 @@ export function LostPatientsRiskList({
 			<div
 				role="alert"
 				data-testid="lost-patients-error-banner"
-				className="p-3 rounded-lg border border-[var(--danger,#e11d48)]/25 text-xs bg-[var(--danger-soft,rgba(225,29,72,0.08))] text-[var(--danger,#e11d48)] flex items-center justify-between gap-2"
+				className="p-3 rounded-lg border border-[var(--danger,#e11d48)]/25 text-xs bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] flex items-center justify-between gap-2"
 			>
 				<div className="flex items-center gap-2 min-w-0">
 					<AlertTriangle className="w-4 h-4 flex-shrink-0" />

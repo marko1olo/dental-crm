@@ -18,7 +18,7 @@ export function computeLeadCardStyle(
 		borderRadius: "10px",
 		cursor: "grab",
 		border: sla.isBreached
-			? "1px solid var(--rust-soft, rgba(239, 68, 68, 0.4))"
+			? "1px solid var(--rust-soft)"
 			: `1px solid ${borderColor}`,
 		borderLeft: sla.isBreached
 			? "4px solid var(--rust, #ef4444)"

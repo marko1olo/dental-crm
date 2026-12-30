@@ -162,7 +162,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 					<div
 						className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"
 						style={{
-							backgroundColor: "var(--danger-soft, rgba(239, 68, 68, 0.1))",
+							backgroundColor: "var(--danger-soft)",
 							borderColor: "var(--danger, #ef4444)",
 							color: "var(--danger, #ef4444)",
 						}}

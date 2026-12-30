@@ -198,7 +198,7 @@
 }
 
 .studio-badge-norm-reserve {
-	background: var(--warning-soft, rgba(217, 119, 6, 0.12));
+	background: var(--warning-soft);
 	color: var(--warning-ink, var(--warning));
 	border: 1px solid var(--warning-line, rgba(217, 119, 6, 0.25));
 	font-size: 0.6875rem;
@@ -208,7 +208,7 @@
 }
 
 .studio-badge-norm-overload {
-	background: var(--danger-soft, rgba(225, 29, 72, 0.12));
+	background: var(--danger-soft);
 	color: var(--danger-ink, var(--danger));
 	border: 1px solid var(--danger-line, rgba(225, 29, 72, 0.25));
 	font-size: 0.6875rem;
@@ -310,13 +310,13 @@
 }
 
 [data-theme="dark"] .studio-badge-norm-reserve {
-	background: var(--warning-soft, rgba(217, 119, 6, 0.18));
+	background: var(--warning-soft);
 	color: var(--warning-ink, var(--warning));
 	border-color: var(--warning-line, rgba(217, 119, 6, 0.3));
 }
 
 [data-theme="dark"] .studio-badge-norm-overload {
-	background: var(--danger-soft, rgba(225, 29, 72, 0.18));
+	background: var(--danger-soft);
 	color: var(--danger-ink, var(--danger));
 	border-color: var(--danger-line, rgba(225, 29, 72, 0.3));
 }
