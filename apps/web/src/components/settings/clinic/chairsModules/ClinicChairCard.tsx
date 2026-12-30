@@ -93,7 +93,15 @@ export const ClinicChairCard: React.FC<ClinicChairCardProps> = ({
 				/>
 
 				<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
-					<span className={`text-xs font-semibold ${scheduleSaveState === "saved" ? "text-teal-600" : scheduleSaveState === "error" ? "text-rose-600" : "text-amber-600"}`}>
+					<span
+						className={`text-xs font-semibold ${
+							scheduleSaveState === "saved"
+								? "text-[var(--primary-text)]"
+								: scheduleSaveState === "error"
+									? "text-[var(--bad-fg)]"
+									: "text-[var(--warn-fg)]"
+						}`}
+					>
 						{scheduleSaveLabel}
 					</span>
 

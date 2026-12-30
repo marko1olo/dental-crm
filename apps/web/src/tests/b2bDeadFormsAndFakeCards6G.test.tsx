@@ -24,7 +24,6 @@ import {
 	hasDisabledButtonAttr,
 } from "./helpers/htmlButtonAssertions.js";
 import { BackupScheduleConfig } from "../components/settings/backupVaultModules/BackupScheduleConfig";
-import { DicomHotFolderPanel } from "../components/settings/sources/dicomCapability/DicomHotFolderPanel";
 import { HardwareDeviceEditor } from "../components/settings/hardware/HardwareDeviceEditor";
 import { ClinicLaunchStep1Profile } from "../features/settings-onboarding/onboarding/ClinicLaunchStep1Profile";
 import { generateBotSourceEntries } from "../features/settings-onboarding/sections/integrations/botZipGenerator";
@@ -270,11 +269,7 @@ describe("B2B DeadForms & Day-1 Honesty Regression (6G)", () => {
 		assert.equal(findButtonTags(html).some((tag) => tag.includes("bg-[var(--primary)]")), false);
 	});
 
-	it("DicomHotFolderPanel and HardwareDeviceEditor avoid fake defaults and double Primary CTA", () => {
-		const hfHtml = renderToStaticMarkup(React.createElement(DicomHotFolderPanel));
-		assert.equal(hfHtml.includes("Hot Folder"), false);
-		assert.equal(findButtonTags(hfHtml).some((tag) => tag.includes("bg-[var(--primary)]")), false);
-
+	it("HardwareDeviceEditor avoids fake TCP probe defaults", () => {
 		const hwHtml = renderToStaticMarkup(
 			React.createElement(HardwareDeviceEditor, {
 				dev: {

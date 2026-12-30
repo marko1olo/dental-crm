@@ -27,7 +27,7 @@ export const PricesImportActionToolbar: React.FC<
 						}}
 					>
 						<CheckCircle2 size={16} />
-						Успешно импортировано: {importResult.count} услуг. База обновлена.
+						Импортировано: {importResult.count} услуг. Прейскурант обновлён.
 					</span>
 				)}
 				{importResult?.error && (

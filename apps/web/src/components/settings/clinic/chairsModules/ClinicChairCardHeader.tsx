@@ -20,14 +20,13 @@ export function ClinicChairCardHeader({
 		<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
 			<div className="flex items-center gap-2.5">
 				<div
-					className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
+					className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm border border-[var(--line)]"
 					style={{
 						backgroundColor: chair.color ? `${chair.color}22` : "var(--teal-surface)",
-						color: chair.color || "var(--primary-text)",
 					}}
 				>
 					<span
-						className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-white/50"
+						className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-[var(--line-strong)]"
 						style={{ backgroundColor: chair.color || "#AEA7D3" }}
 						title={`Цветовой маркер в расписании: ${chair.color || "Лаванда (#AEA7D3)"}`}
 					/>
@@ -41,7 +40,7 @@ export function ClinicChairCardHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onEditChair(chair)}
-								className="h-7 w-7 px-0 text-[var(--muted)] hover:text-teal-600"
+								className="h-7 w-7 px-0 text-[var(--muted)] hover:text-[var(--primary-text)]"
 								title="Редактировать параметры кресла"
 								aria-label={`Редактировать ${chair.name}`}
 							>
@@ -60,17 +59,17 @@ export function ClinicChairCardHeader({
 			<div className="flex items-center gap-2.5 flex-wrap">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{chair.hasXraySensor && (
-						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--teal-surface)] text-[var(--teal-text)]">
 							RVG
 						</span>
 					)}
 					{chair.hasMicroscope && (
-						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--info-bg)] text-[var(--info-fg)]">
 							Микроскоп
 						</span>
 					)}
 					{chair.hasSurgeryKit && (
-						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+						<span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)]">
 							Хирургия
 						</span>
 					)}

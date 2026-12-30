@@ -17,10 +17,10 @@ export function DoctorCbctThicknessSliders({
 }: DoctorCbctThicknessSlidersProps) {
 	return (
 		<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-			<div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-				<div className="flex items-center justify-between text-[11px] font-bold text-white">
+			<div className="p-2.5 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1">
+				<div className="flex items-center justify-between text-[11px] font-bold text-[var(--palette-graphite-100)]">
 					<span>Отсечение воздуха</span>
-					<span className="font-mono text-teal-300">{airCutoffHU} HU</span>
+					<span className="font-mono text-[var(--palette-teal-200)]">{airCutoffHU} HU</span>
 				</div>
 				<DenteSlider
 					ariaLabel="Отсечение воздуха"
@@ -32,10 +32,10 @@ export function DoctorCbctThicknessSliders({
 					onChange={onAirCutoffChange}
 				/>
 			</div>
-			<div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-				<div className="flex items-center justify-between text-[11px] font-bold text-white">
+			<div className="p-2.5 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1">
+				<div className="flex items-center justify-between text-[11px] font-bold text-[var(--palette-graphite-100)]">
 					<span>Толщина MPR</span>
-					<span className="font-mono text-teal-300">{mprThicknessMm.toFixed(1)} мм</span>
+					<span className="font-mono text-[var(--palette-teal-200)]">{mprThicknessMm.toFixed(1)} мм</span>
 				</div>
 				<DenteSlider
 					ariaLabel="Толщина MPR"
@@ -47,10 +47,10 @@ export function DoctorCbctThicknessSliders({
 					onChange={(v) => onMprThicknessChange(Number(v.toFixed(1)))}
 				/>
 			</div>
-			<div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-				<div className="flex items-center justify-between text-[11px] font-bold text-white">
+			<div className="p-2.5 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1">
+				<div className="flex items-center justify-between text-[11px] font-bold text-[var(--palette-graphite-100)]">
 					<span>Слой ОПТГ</span>
-					<span className="font-mono text-teal-300">{panoThicknessMm.toFixed(1)} мм</span>
+					<span className="font-mono text-[var(--palette-teal-200)]">{panoThicknessMm.toFixed(1)} мм</span>
 				</div>
 				<DenteSlider
 					ariaLabel="Слой ОПТГ"

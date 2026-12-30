@@ -221,14 +221,6 @@ export interface DicomServerConfigPreset {
 	recommendedTransferSyntax: string;
 }
 
-export interface DicomHotFolderConfig {
-	enabled: boolean;
-	folderPath: string;
-	scanIntervalSec: number;
-	autoGroupSeries: boolean;
-	quarantineOnError: boolean;
-}
-
 export interface DicomMprWorkbenchPropsBag {
 	cbctWorkbenchSeries?: DicomSeriesPreviewGroup | null | undefined;
 	mprLoadStrategyLabels?: Record<string, string> | undefined;

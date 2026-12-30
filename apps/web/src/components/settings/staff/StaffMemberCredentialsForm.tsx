@@ -41,7 +41,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 					clinicalAutonomy={false}
 					disabled={loading}
 				>
-					ОК
+					Сохранить номер
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -56,14 +56,14 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex gap-2">
+		<form onSubmit={onSubmit} className="flex flex-wrap gap-2">
 			<DenteInput
 				type="password"
 				maxLength={mode === "pin" ? 4 : 50}
 				placeholder={mode === "pin" ? "PIN" : "Пароль"}
 				value={draftValue}
 				onChange={(e) => onChangeDraft(e.target.value)}
-				containerClassName={mode === "pin" ? "w-20" : "w-full"}
+				containerClassName={mode === "pin" ? "w-20" : "min-w-[7rem] flex-1"}
 				className={`${mode === "pin" ? "text-center" : ""} h-8 text-xs`}
 			/>
 			<DenteButton
@@ -73,7 +73,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 				clinicalAutonomy={false}
 				disabled={loading}
 			>
-				ОК
+				{mode === "pin" ? "Сохранить PIN" : "Сохранить пароль"}
 			</DenteButton>
 			<DenteButton
 				type="button"

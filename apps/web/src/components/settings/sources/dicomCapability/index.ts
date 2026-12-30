@@ -10,5 +10,4 @@ export * from "./DicomResourcePolicyPanel";
 export * from "./DicomOhifBridgePanel";
 export * from "./DicomDiagnosticsPanel";
 export * from "./DicomServerConfigPanel";
-export * from "./DicomHotFolderPanel";
 export * from "./DicomMprWorkbenchPanel";

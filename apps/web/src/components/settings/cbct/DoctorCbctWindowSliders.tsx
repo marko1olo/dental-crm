@@ -20,15 +20,15 @@ export function DoctorCbctWindowSliders({
 	return (
 		<>
 			{/* 1. Window Width */}
-			<div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+			<div className="p-3 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1.5">
 				<div className="flex items-center justify-between">
-					<label className="text-xs font-bold text-white flex items-center gap-1.5">
-						<Sliders size={14} className="text-teal-400" />
+					<label className="text-xs font-bold text-[var(--palette-graphite-100)] flex items-center gap-1.5">
+						<Sliders size={14} className="text-[var(--palette-teal-300)]" />
 						<span>Ширина окна (Window Width)</span>
 					</label>
 					<div className="flex items-center gap-2">
-						<span className="text-xs font-mono font-bold text-teal-300">{windowWidth} HU</span>
-						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowWidth})`}</span>
+						<span className="text-xs font-mono font-bold text-[var(--palette-teal-200)]">{windowWidth} HU</span>
+						<span className="text-[10px] text-[var(--palette-graphite-200)]">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowWidth})`}</span>
 					</div>
 				</div>
 				<DenteSlider
@@ -40,21 +40,21 @@ export function DoctorCbctWindowSliders({
 					value={windowWidth}
 					onChange={onWindowWidthChange}
 				/>
-				<div className="flex items-center justify-between text-[10px] text-slate-500">
+				<div className="flex items-center justify-between text-[10px] text-[var(--palette-graphite-200)]">
 					<span>400 HU (контраст)</span> <span>Динамический диапазон серого</span> <span>5000 HU (мягкий)</span>
 				</div>
 			</div>
 
 			{/* 2. Window Level */}
-			<div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+			<div className="p-3 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1.5">
 				<div className="flex items-center justify-between">
-					<label className="text-xs font-bold text-white flex items-center gap-1.5">
-						<Sliders size={14} className="text-teal-400" />
+					<label className="text-xs font-bold text-[var(--palette-graphite-100)] flex items-center gap-1.5">
+						<Sliders size={14} className="text-[var(--palette-teal-300)]" />
 						<span>Уровень окна (Window Level / Center)</span>
 					</label>
 					<div className="flex items-center gap-2">
-						<span className="text-xs font-mono font-bold text-teal-300">{windowLevel} HU</span>
-						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowLevel})`}</span>
+						<span className="text-xs font-mono font-bold text-[var(--palette-teal-200)]">{windowLevel} HU</span>
+						<span className="text-[10px] text-[var(--palette-graphite-200)]">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowLevel})`}</span>
 					</div>
 				</div>
 				<DenteSlider
@@ -66,21 +66,21 @@ export function DoctorCbctWindowSliders({
 					value={windowLevel}
 					onChange={onWindowLevelChange}
 				/>
-				<div className="flex items-center justify-between text-[10px] text-slate-500">
+				<div className="flex items-center justify-between text-[10px] text-[var(--palette-graphite-200)]">
 					<span>-200 HU (ткани)</span> <span>Центральная яркость анатомических структур</span> <span>+2000 HU (эмаль)</span>
 				</div>
 			</div>
 
 			{/* 3. Gamma */}
-			<div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+			<div className="p-3 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] space-y-1.5">
 				<div className="flex items-center justify-between">
-					<label className="text-xs font-bold text-white flex items-center gap-1.5">
-						<Sparkles size={14} className="text-teal-400" />
+					<label className="text-xs font-bold text-[var(--palette-graphite-100)] flex items-center gap-1.5">
+						<Sparkles size={14} className="text-[var(--palette-teal-300)]" />
 						<span>Гамма-коррекция (Gamma)</span>
 					</label>
 					<div className="flex items-center gap-2">
-						<span className="text-xs font-mono font-bold text-teal-300">{gamma.toFixed(2)}</span>
-						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.gamma.toFixed(2)})`}</span>
+						<span className="text-xs font-mono font-bold text-[var(--palette-teal-200)]">{gamma.toFixed(2)}</span>
+						<span className="text-[10px] text-[var(--palette-graphite-200)]">{`(базово: ${CANONICAL_CBCT_SETTINGS.gamma.toFixed(2)})`}</span>
 					</div>
 				</div>
 				<DenteSlider
@@ -92,7 +92,7 @@ export function DoctorCbctWindowSliders({
 					value={gamma}
 					onChange={(v) => onGammaChange(Number(v.toFixed(2)))}
 				/>
-				<div className="flex items-center justify-between text-[10px] text-slate-500">
+				<div className="flex items-center justify-between text-[10px] text-[var(--palette-graphite-200)]">
 					<span>0.50 (линейная)</span> <span>Выделение трабекулярного рисунка кости</span> <span>2.50 (глубокие тени)</span>
 				</div>
 			</div>

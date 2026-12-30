@@ -77,7 +77,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 							lineHeight: "1.4",
 						}}
 					>
-						Перед применением архива система создает моментальный слепок текущего состояния.
+						Перед применением архива система создаёт моментальный слепок текущего состояния.
 						Если в очереди были неотправленные приёмы, они будут сохранены в безопасный буфер.
 					</div>
 				</div>
@@ -195,7 +195,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 						}}
 					>
 						<CheckCircle2 size={18} />
-						Данные успешно восстановлены и проверены
+						Данные восстановлены и проверены
 					</div>
 					<div
 						style={{

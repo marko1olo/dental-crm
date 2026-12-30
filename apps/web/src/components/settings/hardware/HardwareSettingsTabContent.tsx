@@ -103,7 +103,7 @@ export function HardwareSettingsTabContent({
 
 	const handleAddDevice = (presetId: string) => {
 		const newConfig = hw.addDeviceFromPreset(presetId);
-		showToast(`Аппарат «${newConfig.name}» успешно добавлен с путями по умолчанию`, "success");
+		showToast(`Аппарат «${newConfig.name}» добавлен с путями по умолчанию`, "success");
 		setIsPresetsPickerOpen(false);
 	};
 

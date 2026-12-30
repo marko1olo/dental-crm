@@ -72,14 +72,3 @@ export const DICOM_DEVICE_PRESETS: DicomServerConfigPreset[] = [
 		recommendedTransferSyntax: "Explicit VR Little Endian (1.2.840.10008.1.2.1)",
 	},
 ];
-
-/**
- * Конфигурация Hot Folder по умолчанию для фонового сканирования снимков.
- */
-export const DEFAULT_HOT_FOLDER_CONFIG = {
-	enabled: true,
-	folderPath: "C:\\DentalImages\\Incoming",
-	scanIntervalSec: 15,
-	autoGroupSeries: true,
-	quarantineOnError: true,
-} as const;
