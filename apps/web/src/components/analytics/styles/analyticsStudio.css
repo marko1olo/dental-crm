@@ -22,7 +22,7 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	background: rgba(2, 6, 23, 0.72);
+	background: var(--backdrop);
 	overflow-y: auto;
 	overflow-x: clip;
 	padding: 0.75rem 1rem;
@@ -233,9 +233,8 @@
 	flex-shrink: 0;
 }
 
-[data-theme="dark"] .studio-footer,
-.dark .studio-footer {
-	background-color: var(--paper-strong, #15211f);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-footer {
+	background-color: var(--paper-strong);
 }
 
 @media (max-width: 640px) {
@@ -302,20 +301,20 @@
 	border-color: var(--primary);
 }
 
-/* 8. ТЁМНАЯ ТЕМА [data-theme="dark"] БЕЗ БЕЛЫХ ПЯТЕН */
-[data-theme="dark"] .studio-badge-norm-optimal {
+/* 8. ТЁМНЫЕ ТЕМЫ (6 тем) БЕЗ БЕЛЫХ ПЯТЕН */
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-optimal {
 	background: var(--success-soft, rgba(16, 185, 129, 0.18));
 	color: var(--success-ink, var(--success));
 	border-color: var(--success-line, rgba(16, 185, 129, 0.3));
 }
 
-[data-theme="dark"] .studio-badge-norm-reserve {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-reserve {
 	background: var(--warning-soft);
 	color: var(--warning-ink, var(--warning));
 	border-color: var(--warning-line, rgba(217, 119, 6, 0.3));
 }
 
-[data-theme="dark"] .studio-badge-norm-overload {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-overload {
 	background: var(--danger-soft);
 	color: var(--danger-ink, var(--danger));
 	border-color: var(--danger-line, rgba(225, 29, 72, 0.3));

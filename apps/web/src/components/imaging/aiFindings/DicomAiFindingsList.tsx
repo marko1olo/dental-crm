@@ -24,7 +24,7 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 }) => {
 	if (!plan || plan.groups.length === 0) {
 		return (
-			<div style={{ fontSize: "13px", color: "var(--ink-muted, #94a3b8)", textAlign: "center", padding: "16px 0" }}>
+			<div style={{ fontSize: "13px", color: "var(--ink-muted)", textAlign: "center", padding: "16px 0" }}>
 				Патологических изменений, требующих изменения формулы, не обнаружено.
 			</div>
 		);
@@ -32,7 +32,7 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-			<div style={{ fontSize: "12px", fontWeight: 600, color: "var(--ink-muted, #94a3b8)" }}>
+			<div style={{ fontSize: "12px", fontWeight: 600, color: "var(--ink-muted)" }}>
 				Предлагаемые изменения в формулу:
 			</div>
 			{plan.groups.map((group) => {
@@ -42,7 +42,7 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 						key={group.state}
 						style={{ backgroundColor: "var(--paper-soft)", borderRadius: "8px", padding: "10px", border: "1px solid var(--line)" }}
 					>
-						<div style={{ fontSize: "13px", fontWeight: 700, color: "var(--ink, #f1f5f9)", marginBottom: "8px" }}>
+						<div style={{ fontSize: "13px", fontWeight: 700, color: "var(--ink)", marginBottom: "8px" }}>
 							{stateLabel}:
 						</div>
 						<div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -64,7 +64,7 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 												<span className="flex items-center gap-1 text-xs">
 													<span>Зуб #{t.code} — {stateLabel}</span>
 													{isApplied && (
-														<span className="inline-flex items-center gap-0.5 text-emerald-400 font-semibold ml-1">
+														<span className="inline-flex items-center gap-0.5 text-[var(--palette-teal-300)] font-semibold ml-1">
 															<Check size={12} /> внесено
 														</span>
 													)}

@@ -16,6 +16,7 @@ import {
 	defineWebhookRoute,
 } from "../../../core/routeFactories.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { resolveSafePublicOrigin } from "../../../lib/publicOrigin.js";
 import { extractIdempotencyKey } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { organizationExistsInTenantCtx } from "../../../security/publicTokenResolver.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -130,15 +131,10 @@ export async function registerAggregatorsRouteEndpoints(
 			}
 
 			const bypassCache = query.refresh === "1" || query.refresh === "true";
-			const proto =
-				typeof request.headers["x-forwarded-proto"] === "string"
-					? request.headers["x-forwarded-proto"]
-					: "https";
-			const host =
-				typeof request.headers.host === "string" && request.headers.host.trim().length > 0
-					? request.headers.host.trim()
-					: undefined;
-			const basePublicUrl = host ? `${proto}://${host}` : undefined;
+			const safeOrigin = resolveSafePublicOrigin(request, {
+				allowLocalhostFallback: false,
+			});
+			const basePublicUrl = safeOrigin ?? undefined;
 
 			let feed: Awaited<ReturnType<typeof generateYandexMedicineYmlFeed>>;
 			try {

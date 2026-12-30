@@ -29,7 +29,7 @@ export function LostPatientsRiskList({
 		return (
 			<div className="py-8 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
 				<RefreshCw className="w-4 h-4 animate-spin text-[var(--teal-text)]" />
-				Загрузка пациентов зоны риска...
+				Загружаем список пациентов зоны риска
 			</div>
 		);
 	}

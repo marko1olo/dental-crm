@@ -25,16 +25,16 @@
   background: var(--paper-strong, #ffffff); border: 1px solid var(--glass-border, #cbd5e1);
   border-radius: 10px; padding: 14px 20px; margin-bottom: 16px; flex-wrap: wrap;
 }
-:is([data-theme="dark"], .dark) .emr-studio-audit-status-banner { background: var(--paper); border-color: var(--line); }
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-audit-status-banner { background: var(--paper); border-color: var(--line); }
 
 .emr-studio-audit-badge-icon {
   width: 40px; height: 40px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-.emr-studio-audit-badge-icon.approved { background: #dcfce7; color: #16a34a; }
-:is([data-theme="dark"], .dark) .emr-studio-audit-badge-icon.approved { background: #064e3b; color: #34d399; }
-.emr-studio-audit-badge-icon.pending { background: #e0f2fe; color: #0284c7; }
-:is([data-theme="dark"], .dark) .emr-studio-audit-badge-icon.pending { background: #0c4a6e; color: #38bdf8; }
+.emr-studio-audit-badge-icon.approved { background: var(--ok-bg); color: var(--ok-fg); }
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-audit-badge-icon.approved { background: var(--ok-bg); color: var(--ok-fg); }
+.emr-studio-audit-badge-icon.pending { background: var(--info-bg); color: var(--info-fg); }
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-audit-badge-icon.pending { background: var(--info-bg); color: var(--info-fg); }
 
 .emr-studio-status-badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;

@@ -90,6 +90,15 @@
   margin-top: 8px;
 }
 
-:is([data-theme="dark"], .dark) .emr-studio-objective-status-row {
+:is(
+  [data-theme="dark"],
+  [data-theme="night"],
+  [data-theme="oled"],
+  [data-theme="ocean"],
+  [data-theme="emerald"],
+  [data-theme="cyber_xray"],
+  html.dark,
+  .dark
+) .emr-studio-objective-status-row {
   background: var(--paper-soft);
 }

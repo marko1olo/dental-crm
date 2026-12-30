@@ -238,11 +238,14 @@ describe("Batch 282: Wave 2A status token fallbacks (26 files / 38 hits -> 0/0) 
 		const darkEmrToothPathology =
 			':is( [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark ) .emr-studio-tooth-cell.pathology';
 
+		const darkAll6Prefix =
+			':is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark)';
+
 		const expectations: ReadonlyArray<readonly [string, string, string, string]> = [
 			["components/analytics/styles/analyticsStudio.css", ".studio-badge-norm-reserve", "background", "var(--warning-soft)"],
 			["components/analytics/styles/analyticsStudio.css", ".studio-badge-norm-overload", "background", "var(--danger-soft)"],
-			["components/analytics/styles/analyticsStudio.css", '[data-theme="dark"] .studio-badge-norm-reserve', "background", "var(--warning-soft)"],
-			["components/analytics/styles/analyticsStudio.css", '[data-theme="dark"] .studio-badge-norm-overload', "background", "var(--danger-soft)"],
+			["components/analytics/styles/analyticsStudio.css", `${darkAll6Prefix} .studio-badge-norm-reserve`, "background", "var(--warning-soft)"],
+			["components/analytics/styles/analyticsStudio.css", `${darkAll6Prefix} .studio-badge-norm-overload`, "background", "var(--danger-soft)"],
 			["components/billing/installmentsStyles/installmentsTableAndBadges.css", ".patient-installments-badge-overdue", "background", "var(--danger-soft)"],
 			["components/copilot/actionStyles/copilotActionConfirmCard.css", ".copilot-action-confirm-card.destructive", "background-color", "var(--rust-soft)"],
 			["components/copilot/actionStyles/copilotActionConfirmForms.css", ".copilot-action-confirm-actions button.copilot-btn-reject:hover", "background-color", "var(--rust-soft)"],

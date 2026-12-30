@@ -17,7 +17,7 @@ export const DicomAiFindingsFooter: React.FC<Props> = ({
 	onApplyFindingsToChart,
 }) => {
 	return (
-		<div className="p-3.5 border-t border-[#1e2933] bg-[#141c24]">
+		<div className="p-3.5 border-t border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-850)]">
 			<DenteButton
 				type="button"
 				variant="primary"
@@ -28,7 +28,7 @@ export const DicomAiFindingsFooter: React.FC<Props> = ({
 				loading={isApplyingToChart}
 				leftIcon={<Check size={16} />}
 			>
-				{isApplyingToChart ? "Внесение в формулу..." : "Применить к зубной формуле"}
+				{isApplyingToChart ? "Вносим в формулу" : "Применить к зубной формуле"}
 			</DenteButton>
 		</div>
 	);

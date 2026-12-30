@@ -52,23 +52,30 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background-color: var(--amber, #d97706);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+  background-color: var(--paper-strong);
+  color: var(--warn-fg);
+  border: 1px solid var(--amber);
+  box-shadow: 0 2px 6px var(--warn-bg);
 }
 
 .copilot-action-confirm-card.destructive .copilot-action-confirm-badge {
-  background-color: var(--rust, #b91c1c);
-  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.25);
+  background-color: var(--paper-strong);
+  color: var(--bad-fg);
+  border-color: var(--rust);
+  box-shadow: 0 2px 6px var(--bad-bg);
 }
 
 .copilot-action-confirm-card.resolved-confirm .copilot-action-confirm-badge {
-  background-color: var(--green, #15803d);
-  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+  background-color: var(--paper-strong);
+  color: var(--ok-fg);
+  border-color: var(--green);
+  box-shadow: 0 2px 6px var(--ok-bg);
 }
 
 .copilot-action-confirm-card.resolved-reject .copilot-action-confirm-badge {
-  background-color: var(--muted, #6b7280);
+  background-color: var(--paper-soft);
+  color: var(--ink-2);
+  border-color: var(--line-strong);
   box-shadow: none;
 }
 

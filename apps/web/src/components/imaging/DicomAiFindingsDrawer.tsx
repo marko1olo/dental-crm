@@ -26,6 +26,27 @@ export interface DicomAiFindingsDrawerProps {
 	readonly onApplyFindingsToChart: () => void;
 }
 
+const DARKROOM_DRAWER_TOKEN_SCOPE: React.CSSProperties & { [key: `--${string}`]: string } = {
+	"--paper": "var(--palette-graphite-900)",
+	"--paper-soft": "var(--palette-graphite-800)",
+	"--paper-strong": "var(--palette-graphite-850)",
+	"--ink": "var(--palette-graphite-100)",
+	"--ink-2": "var(--palette-graphite-200)",
+	"--ink-muted": "var(--palette-graphite-300)",
+	"--muted": "var(--palette-graphite-300)",
+	"--line": "rgba(150, 180, 172, 0.22)",
+	"--line-strong": "rgba(150, 180, 172, 0.34)",
+	"--primary": "var(--palette-teal-700)",
+	"--primary-fg": "#ffffff",
+	"--primary-text": "var(--palette-teal-300)",
+	"--warning": "#fbbf24",
+	"--warning-soft": "rgba(251, 191, 36, 0.14)",
+	"--danger": "#fca5a5",
+	"--danger-soft": "rgba(248, 113, 113, 0.15)",
+	"--bad-fg": "#fca5a5",
+	"--ok-fg": "#4ade80",
+};
+
 export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 	isOpen, onClose, plan, selectedFindingCodes, setSelectedFindingCodes,
 	appliedToothCodes, formulaFailure, aiReport, isApplyingToChart, onApplyFindingsToChart,
@@ -35,12 +56,14 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 	return (
 		<div
 			data-testid="dicom-ai-findings-drawer"
-			className="w-[340px] max-w-full bg-[#0f151b] border-l border-[#1e2933] text-[#f1f5f9] flex flex-col z-10 shadow-2xl"
+			data-radiology-darkroom="true"
+			style={DARKROOM_DRAWER_TOKEN_SCOPE}
+			className="w-[340px] max-w-full bg-[var(--palette-graphite-900)] border-l border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] flex flex-col z-10 shadow-2xl"
 		>
-			<div className="px-4 py-3 border-b border-[#1e2933] flex items-center justify-between bg-[#141c24]">
+			<div className="px-4 py-3 border-b border-[var(--palette-graphite-750)] flex items-center justify-between bg-[var(--palette-graphite-850)]">
 				<div className="flex items-center gap-2">
 					<Sparkles size={16} className="text-[var(--palette-teal-300)]" />
-					<span className="font-bold text-xs text-[#f8fafc]">Области внимания (разбор снимка)</span>
+					<span className="font-bold text-xs text-[var(--palette-graphite-100)]">Области внимания (разбор снимка)</span>
 				</div>
 				<DenteButton
 					type="button"
@@ -49,7 +72,7 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 					onClick={onClose}
 					aria-label="Скрыть панель"
 					title="Скрыть панель"
-					className="text-slate-400 hover:text-white"
+					className="text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)]"
 					leftIcon={<X size={16} />}
 				/>
 			</div>
@@ -63,21 +86,21 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 				<DicomAiFindingsList plan={plan} selectedFindingCodes={selectedFindingCodes} setSelectedFindingCodes={setSelectedFindingCodes} appliedToothCodes={appliedToothCodes} />
 
 				{plan && plan.noFormulaStateCodes.length > 0 && (
-					<div style={{ fontSize: "12px", color: "var(--warning, #fbbf24)", backgroundColor: "var(--warning-soft)", border: "1px solid var(--warning, rgba(245, 158, 11, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4", display: "flex", alignItems: "center", gap: "6px" }}>
+					<div style={{ fontSize: "12px", color: "var(--warning)", backgroundColor: "var(--warning-soft)", border: "1px solid var(--warning)", borderRadius: "8px", padding: "10px", lineHeight: "1.4", display: "flex", alignItems: "center", gap: "6px" }}>
 						<AlertTriangle size={14} style={{ flexShrink: 0 }} />
 						<span>Зубы {plan.noFormulaStateCodes.join(", ")} требуют внимания/наблюдения. Отметьте их на одонтограмме вручную.</span>
 					</div>
 				)}
 
 				{formulaFailure && (
-					<div style={{ fontSize: "12px", color: "var(--danger, #f87171)", backgroundColor: "var(--danger-soft)", border: "1px solid var(--danger, rgba(239, 68, 68, 0.3))", borderRadius: "8px", padding: "10px", lineHeight: "1.4" }}>
+					<div style={{ fontSize: "12px", color: "var(--danger)", backgroundColor: "var(--danger-soft)", border: "1px solid var(--danger)", borderRadius: "8px", padding: "10px", lineHeight: "1.4" }}>
 						{formulaFailure}
 					</div>
 				)}
 
 				{aiReport && (
-					<details style={{ marginTop: "auto", fontSize: "12px", color: "var(--ink-muted, #94a3b8)" }}>
-						<summary style={{ cursor: "pointer", padding: "6px 0", color: "var(--ink, #cbd5e1)", fontWeight: 600 }}>Полный отчёт модели</summary>
+					<details style={{ marginTop: "auto", fontSize: "12px", color: "var(--ink-muted)" }}>
+						<summary style={{ cursor: "pointer", padding: "6px 0", color: "var(--ink)", fontWeight: 600 }}>Полный отчёт модели</summary>
 						<div style={{ whiteSpace: "pre-wrap", backgroundColor: "var(--paper-soft)", color: "var(--ink)", padding: "10px", borderRadius: "6px", border: "1px solid var(--line)", marginTop: "6px", maxHeight: "160px", overflowY: "auto", fontFamily: "monospace", fontSize: "11px" }}>
 							{aiReport}
 						</div>

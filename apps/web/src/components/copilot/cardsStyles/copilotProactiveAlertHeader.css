@@ -1,18 +1,15 @@
-/* Fixed header comment */
- {  }
+/* Copilot proactive alert card header & urgency badges */
 
 .copilot-proactive-card.critical {
-  border-left-color: var(--rust, #dc2626);
-  background-color: var(--paper-strong, #fff);
+  border-left-color: var(--rust);
+  background-color: var(--paper-strong);
   box-shadow: 0 4px 14px var(--rust-soft);
 }
 
 .copilot-proactive-card.urgent {
-  border-left-color: var(--amber, #d97706);
-  background-color: var(--paper-strong, #fff);
+  border-left-color: var(--amber);
+  background-color: var(--paper-strong);
 }
-
- {  }
 
 .copilot-proactive-header {
   display: flex;
@@ -68,7 +65,7 @@
 .copilot-proactive-dismiss-btn {
   background: transparent;
   border: none;
-  color: var(--muted, #94a3b8);
+  color: var(--muted);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -76,8 +73,6 @@
   justify-content: center;
   transition: color 0.15s;
 }
-
- {  }
 
 .copilot-urgency-pill {
   font-size: 10px;
@@ -87,17 +82,20 @@
 }
 
 .copilot-urgency-pill.critical {
-  background-color: var(--rust, #dc2626);
-  color: #ffffff;
+  background-color: var(--bad-bg);
+  color: var(--bad-fg);
+  border: 1px solid var(--rust);
 }
 
 .copilot-urgency-pill.urgent {
-  background-color: var(--amber, #d97706);
-  color: #ffffff;
+  background-color: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--amber);
 }
 
 .copilot-urgency-pill.normal {
-  background-color: var(--teal-soft, #ccfbf1);
-  color: var(--primary-text, #0f766e);
+  background-color: var(--teal-soft);
+  color: var(--primary-text);
+  border: 1px solid transparent;
 }
 

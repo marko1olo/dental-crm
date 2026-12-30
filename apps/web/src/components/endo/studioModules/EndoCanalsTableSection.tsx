@@ -28,6 +28,18 @@ export interface EndoCanalsTableSectionProps {
 	readonly onRemoveCanal: (id: string) => void;
 }
 
+function formatMobileCanalLengthLabel(canal: EndoCanalData): string {
+	if (canal.isObliterated) return "Облитерирован";
+	if (
+		canal.workingLengthMm === null ||
+		canal.workingLengthMm === undefined ||
+		String(canal.workingLengthMm).trim() === ""
+	) {
+		return "Не указана";
+	}
+	return `${canal.workingLengthMm} мм`;
+}
+
 export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 	const {
 		activeTooth,
@@ -116,7 +128,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 						min={activeTooth >= 51 && activeTooth <= 85 ? "5" : "10"}
 						max="35"
 						placeholder="21"
-						value={c.isObliterated ? "0" : String(c.workingLengthMm ?? "")}
+						value={c.isObliterated ? "0" : String(c.workingLengthMm ?? "").trim()}
 						aria-label={`Рабочая длина канала ${c.canalName} (мм)`}
 						onChange={(e) => onUpdateCanalLength(c.id, e.target.value)}
 						containerClassName="!w-[52px] shrink-0"
@@ -302,7 +314,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 										className="text-xs font-bold"
 									/>
 									<span className="text-xs font-bold text-[var(--primary-text)]">
-										{activeMobileCanal.isObliterated ? "Облитерирован" : `${activeMobileCanal.workingLengthMm} мм`}
+										{formatMobileCanalLengthLabel(activeMobileCanal)}
 									</span>
 								</div>
 								<div className="flex items-center gap-2">
@@ -341,7 +353,8 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 										step="0.5"
 										min={activeTooth >= 51 && activeTooth <= 85 ? "5" : "10"}
 										max="35"
-										value={activeMobileCanal.workingLengthMm || 0}
+										placeholder="21"
+										value={activeMobileCanal.isObliterated ? "0" : String(activeMobileCanal.workingLengthMm ?? "").trim()}
 										aria-label="Рабочая длина канала (мм)"
 										onChange={(e) => onUpdateCanalLength(activeMobileCanal.id, e.target.value)}
 										containerClassName="flex-1"

@@ -47,13 +47,16 @@
 }
 
 .copilot-proactive-action-btn.danger {
-  background-color: var(--rust, #dc2626);
-  color: #ffffff;
+  background-color: var(--bad-bg);
+  color: var(--bad-fg);
+  border-color: var(--rust);
   box-shadow: 0 2px 6px var(--rust-soft);
 }
 
 .copilot-proactive-action-btn.danger:hover {
-  background-color: var(--rust, #b91c1c);
+  background-color: var(--bad-bg);
+  border-color: var(--bad-fg);
+  opacity: 0.92;
 }
 
 .copilot-proactive-action-btn.primary {
