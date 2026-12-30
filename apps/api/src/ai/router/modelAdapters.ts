@@ -35,6 +35,7 @@ import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity
 import {
 	getActiveModelManifestV2,
 	resolveDefaultRfModelFromManifest,
+	resolveModelForbidsTemperatureFromManifest,
 	resolveModelProviderFromManifest,
 	SEED_MODEL_MANIFEST_V2,
 	type ModelManifestV2,
@@ -987,24 +988,28 @@ export function normalizeCloptimaModelName(model: string): string {
 
 /**
  * Checks whether the given model targets Cloptima Gemini-family endpoints (08R §7.2).
- * Prefers explicit `ModelManifestV2.modelProviders` routing overrides before legacy defaults.
+ * Prefers explicit `ModelManifestV2.modelProviders` routing overrides, falls back to
+ * `SEED_MODEL_MANIFEST_V2.modelProviders` only when legacy manifests omit `modelProviders`,
+ * and recognizes the version-free `vertex_ai/` gateway namespace prefix.
  */
-export function isCloptimaModel(model?: string | null): boolean {
+export function isCloptimaModel(
+	model?: string | null,
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): boolean {
 	if (!model || typeof model !== "string") return false;
-	const manifestProvider = resolveModelProviderFromManifest(model);
+	const manifestProvider = resolveModelProviderFromManifest(model, manifest);
 	if (manifestProvider) {
 		return manifestProvider === "cloptima";
 	}
+	if (manifest.modelProviders === undefined) {
+		const seedProvider = resolveModelProviderFromManifest(model, SEED_MODEL_MANIFEST_V2);
+		if (seedProvider) {
+			return seedProvider === "cloptima";
+		}
+	}
 	const lower = model.trim().toLowerCase();
 	if (!lower) return false;
-	return (
-		lower.startsWith("vertex_ai/") ||
-		lower === "gemini-4-argon" ||
-		lower === "gemini-3.7-flash" ||
-		lower === "gemini-3.1-pro-preview" ||
-		lower === "gemini-2.5-flash-image" ||
-		lower.startsWith("gemini-3.5-transcribe")
-	);
+	return lower.startsWith("vertex_ai/");
 }
 
 /**
@@ -1462,22 +1467,32 @@ export function supportsStreamIncludeUsage(
 	);
 }
 
+const OPENAI_REASONING_SERIES_RE = /^o[1-9]\d*(?:-|$)/;
+const REASONER_FAMILY_RE = /(?:^|[-_.])(?:reasoner|r1)(?:[-_.]|$)/;
+const GPT5_REASONING_SERIES_RE = /^gpt-5(?:-|\.|$)/;
+
 /**
  * Returns true for reasoning models whose APIs reject or forbid explicit `temperature`.
+ * Prefers explicit `ModelManifestV2.modelCapabilities[model].forbidsTemperature` overrides
+ * before falling back to version-agnostic reasoning family patterns.
  */
-export function modelForbidsTemperature(model?: string | null): boolean {
+export function modelForbidsTemperature(
+	model?: string | null,
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): boolean {
 	if (!model || typeof model !== "string") return false;
-	const lower = model.trim().toLowerCase();
+	const trimmed = model.trim();
+	if (!trimmed) return false;
+	const manifestFlag = resolveModelForbidsTemperatureFromManifest(trimmed, manifest);
+	if (manifestFlag !== null) {
+		return manifestFlag;
+	}
+	const lower = trimmed.toLowerCase();
 	const stripped = lower.includes("/") ? (lower.split("/").pop() ?? lower) : lower;
 	return (
-		stripped === "o1" ||
-		stripped.startsWith("o1-") ||
-		stripped === "o3" ||
-		stripped.startsWith("o3-") ||
-		stripped.startsWith("o4-") ||
-		stripped.startsWith("gpt-5") ||
-		stripped.includes("deepseek-reasoner") ||
-		stripped.includes("deepseek-r1")
+		OPENAI_REASONING_SERIES_RE.test(stripped) ||
+		REASONER_FAMILY_RE.test(stripped) ||
+		GPT5_REASONING_SERIES_RE.test(stripped)
 	);
 }
 

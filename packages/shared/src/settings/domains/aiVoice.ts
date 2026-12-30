@@ -4,6 +4,20 @@ import { defineSetting, type SettingDefinition } from "../registryTypes.js";
 const DOMAIN = "ai_voice" as const;
 const SECTION = "ai" as const;
 
+const AI_PROVIDER_ID_SCHEMA = z
+	.string()
+	.trim()
+	.min(1)
+	.max(64)
+	.regex(
+		/^[a-z0-9][a-z0-9._-]*$/,
+		"Укажите идентификатор провайдера: строчные латинские буквы, цифры, точка, дефис или подчёркивание.",
+	)
+	.refine(
+		(val) => !val.includes(".."),
+		"Идентификатор провайдера не должен содержать двойную точку.",
+	);
+
 export const aiVoiceSettings: readonly SettingDefinition[] = [
 	defineSetting({
 		key: "ai.privacy.compliance_mode",
@@ -50,7 +64,7 @@ export const aiVoiceSettings: readonly SettingDefinition[] = [
 		titleRu: "Основной провайдер ИИ-ассистента",
 		descriptionRu: "Языковая модель для составления дневников, смет и подсказок у кресла.",
 		keywordsRu: ["ии", "модель", "джемини", "gemini", "яндекс", "гигачат", "провайдер"],
-		schema: z.enum(["gemini", "yandexgpt", "gigachat", "openai", "groq", "ollama"]),
+		schema: AI_PROVIDER_ID_SCHEMA,
 		defaultValue: "gemini",
 		allowedScopes: ["org", "user"],
 		tier: "guided",
@@ -67,10 +81,10 @@ export const aiVoiceSettings: readonly SettingDefinition[] = [
 		section: SECTION,
 		subsection: "Провайдер ИИ",
 		titleRu: "Идентификатор модели ИИ",
-		descriptionRu: "Точное имя выбранной языковой модели для клинических подсказок.",
-		keywordsRu: ["модель", "версия ии", "gemini", "flash"],
-		schema: z.string().trim().min(1).max(160),
-		defaultValue: "gemini-3.6-flash",
+		descriptionRu: "Точное имя выбранной языковой модели. Если поле пустое, сервер подбирает актуальную модель автоматически.",
+		keywordsRu: ["модель", "версия ии", "gemini", "flash", "автовыбор"],
+		schema: z.string().trim().max(160),
+		defaultValue: "",
 		allowedScopes: ["org", "user"],
 		tier: "power_user",
 		saveMode: "dirty_save_bar",
@@ -163,7 +177,7 @@ export const aiVoiceSettings: readonly SettingDefinition[] = [
 		titleRu: "Движок распознавания речи врача",
 		descriptionRu: "Сервис преобразования голоса у кресла в текст медкарты и команд расписания.",
 		keywordsRu: ["голос", "диктовка", "микрофон", "распознавание речи", "стенограф"],
-		schema: z.enum(["gemini_live", "yandex_speechkit", "whisper_local", "browser_fallback"]),
+		schema: AI_PROVIDER_ID_SCHEMA,
 		defaultValue: "gemini_live",
 		allowedScopes: ["org", "workstation", "user"],
 		tier: "basic",

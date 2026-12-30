@@ -9,6 +9,7 @@
  */
 
 import { generateSecureAlphanumericId } from "../../utils/idGenerators.js";
+import { formatBotChannelLabel } from "../channelLabels.js";
 import type {
 	BotDialogContext,
 	OperatorHandoverRequest,
@@ -46,7 +47,7 @@ export class OperatorHandoverService {
 				? "Высокий приоритет"
 				: "Обычное обращение";
 
-		const title = `${urgencyLabel} — обращение в ${OperatorHandoverService.formatChannelLabel(context.channel)}`;
+		const title = `${urgencyLabel} — обращение в ${formatBotChannelLabel(context.channel)}`;
 		const body =
 			`Пациент: ${context.patientName || "Не указано"} (${context.patientPhone})\n` +
 			`Причина: ${this.formatReasonRu(reason)}\n` +
@@ -134,21 +135,6 @@ export class OperatorHandoverService {
 	 */
 	static isHandoverActive(context: BotDialogContext): boolean {
 		return context.handoverActive;
-	}
-
-	private static formatChannelLabel(channel: BotDialogContext["channel"]): string {
-		switch (channel) {
-			case "whatsapp":
-				return "WhatsApp";
-			case "telegram":
-				return "Telegram";
-			case "sms":
-				return "SMS";
-			case "maxibot":
-				return "MAX";
-			case "vk":
-				return "ВКонтакте";
-		}
 	}
 
 	private static formatReasonRu(reason: OperatorHandoverRequest["reason"]): string {

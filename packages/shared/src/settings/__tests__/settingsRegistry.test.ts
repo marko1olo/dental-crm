@@ -449,7 +449,7 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 	});
 
 	it("enforces honest opt-in and SSOT defaults (no silent DMS, pediatric, bonus gift, or stale Gemini 2.5)", () => {
-		assert.equal(getSettingDefinition("ai.llm.model_name")?.defaultValue, "gemini-3.6-flash");
+		assert.equal(getSettingDefinition("ai.llm.model_name")?.defaultValue, "");
 		assert.equal(getSettingDefinition("integrations.reviews.children_accepted")?.defaultValue, false);
 		assert.equal(getSettingDefinition("integrations.reviews.dms_accepted")?.defaultValue, false);
 		assert.equal(getSettingDefinition("loyalty.birthday.gift_bonus_kopecks")?.defaultValue, 0);

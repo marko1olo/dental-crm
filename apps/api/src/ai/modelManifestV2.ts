@@ -41,6 +41,16 @@ export type ModelPricingKopecksEntry = z.infer<
 	typeof modelPricingKopecksEntrySchema
 >;
 
+export const modelCapabilitiesEntrySchema = z
+	.object({
+		forbidsTemperature: z.boolean().optional(),
+	})
+	.strict();
+
+export type ModelCapabilitiesEntry = z.infer<
+	typeof modelCapabilitiesEntrySchema
+>;
+
 export const modelManifestSlotSchema = ModelManifestSlotEntrySchema;
 
 export const modelManifestV2Schema = z
@@ -60,6 +70,9 @@ export const modelManifestV2Schema = z
 		providerDefaults: ModelProviderDefaultsSchema.optional(),
 		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
 		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
+		modelCapabilities: z
+			.record(z.string().min(1).max(160), modelCapabilitiesEntrySchema)
+			.optional(),
 		pricingKopecksPer1M: z
 			.record(z.string().min(1).max(160), modelPricingKopecksEntrySchema)
 			.optional(),
@@ -859,6 +872,36 @@ export function resolveModelProviderFromManifest(
 		}
 	}
 	return null;
+}
+
+/**
+ * Resolves an explicit `forbidsTemperature` capability flag from `ModelManifestV2.modelCapabilities`.
+ * Checks exact lowercase match first, then vendor-stripped suffix after `/`.
+ * Returns `null` when the manifest does not declare a capability override for the model.
+ */
+export function resolveModelForbidsTemperatureFromManifest(
+	modelId: string,
+	manifest?: ModelManifestV2 | undefined,
+): boolean | null {
+	const active = manifest ?? getActiveModelManifestV2();
+	const table = active.modelCapabilities;
+	if (!table) return null;
+	const lower = modelId.trim().toLowerCase();
+	if (!lower) return null;
+	const stripped = lower.includes("/") ? (lower.split("/").pop() ?? lower) : lower;
+	let suffixMatch: boolean | null = null;
+	for (const [key, caps] of Object.entries(table)) {
+		if (typeof caps.forbidsTemperature !== "boolean") continue;
+		const normKey = key.trim().toLowerCase();
+		if (!normKey) continue;
+		if (normKey === lower) {
+			return caps.forbidsTemperature;
+		}
+		if (suffixMatch === null && normKey === stripped) {
+			suffixMatch = caps.forbidsTemperature;
+		}
+	}
+	return suffixMatch;
 }
 
 /**
