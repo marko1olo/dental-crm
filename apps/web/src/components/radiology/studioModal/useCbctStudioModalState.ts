@@ -4,8 +4,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OPG_R4_SHARPEN_AMOUNT } from "@dental/shared/radiology";
 import {
 	type CbctVoxelVolume,
+	type Point2D,
 	type Point3D,
 	type SlabProjectionMode,
 	type ObliqueRotationAngles,
@@ -70,6 +72,7 @@ import {
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngine.js";
 import { loadDoctorCbctSettings } from "../cbctLutMath";
 import type { ArchControlDisplayMode } from "../archSpline/cbctArchManipulatorRenderer";
+import type { PanoTiltMode } from "../mpr/panoramic/CbctPanoramicCurvePanel";
 import { useImplantAxisProState } from "./useImplantAxisProState";
 import type { CbctInspectorSection } from "../mpr/sidebar/CbctSidebarTypes";
 import type { LesionSegmentationResult } from "../mpr/cbctLesionVolume3D";
@@ -247,6 +250,12 @@ export function useCbctStudioModalState({
 	const [slabThicknessMm, setSlabThicknessMm] = useState<number>(() => doctorDefaults.mprThicknessMm);
 	const [panoThicknessMm, setPanoThicknessMm] = useState<number>(() => doctorDefaults.panoThicknessMm);
 	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("film_opg");
+	const [panoTiltMode, setPanoTiltMode] = useState<PanoTiltMode>("teeth");
+	const [panoSharpnessAmount, setPanoSharpnessAmount] = useState<number>(OPG_R4_SHARPEN_AMOUNT);
+	const [panoHeightMm, setPanoHeightMm] = useState<number | undefined>(undefined);
+	const [panoLayerOffsetMm, setPanoLayerOffsetMm] = useState<number>(0);
+	const [isDrawingArch, setIsDrawingArch] = useState<boolean>(false);
+	const [drawnArchPointsMm, setDrawnArchPointsMm] = useState<Point2D[]>([]);
 	const [loadedSliceCount, setLoadedSliceCount] = useState<number>(() =>
 		volume && !volume.isDisposed && volume.data && !volume.isProgressivePreview ? volume.dimensions.depth : 0,
 	);
@@ -653,6 +662,12 @@ export function useCbctStudioModalState({
 		slabThicknessMm, setSlabThicknessMm,
 		panoThicknessMm, setPanoThicknessMm, setManualPanoThicknessMm,
 		panoProjectionMode, setPanoProjectionMode,
+		panoTiltMode, setPanoTiltMode,
+		panoSharpnessAmount, setPanoSharpnessAmount,
+		panoHeightMm, setPanoHeightMm,
+		panoLayerOffsetMm, setPanoLayerOffsetMm,
+		isDrawingArch, setIsDrawingArch,
+		drawnArchPointsMm, setDrawnArchPointsMm,
 		loadedSliceCount, setLoadedSliceCount,
 		patientDisplayName, setPatientDisplayName,
 		crosshairMm, setCrosshairMm,

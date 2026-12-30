@@ -393,7 +393,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 							data-testid="cbct-panoramic-dominant-container"
 						>
 							{renderers.renderPanoramic("w-full h-full")}
-							{volume && !volume.isProgressivePreview && !activeCrossSection && (
+							{volume && !volume.isProgressivePreview && archCurve && archCurve.splinePointsMm.length >= 2 && !activeCrossSection && (
 								<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-zinc-200 text-xs pointer-events-none z-20">
 									<span>Строим панорамный снимок</span>
 								</div>

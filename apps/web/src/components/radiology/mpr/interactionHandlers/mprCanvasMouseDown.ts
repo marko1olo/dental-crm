@@ -3,6 +3,7 @@ import type { MprPlane } from "../../cbctMprMath";
 import {
 	DEFAULT_VIEWPORT_TRANSFORM,
 	getCanvasPointerPos,
+	mapCanvasPointerToWorldMmWithTransform,
 } from "../../cbctMprMath";
 import { notifyCbctSliceInteraction } from "../cbctAdaptiveSlicePipeline";
 import { handleCrosshairAndRotationMouseDown } from "./crosshairRotationHandlers";
@@ -143,6 +144,27 @@ export function handleMprCanvasMouseDown(
 			setSelectedNerveNodeIdx,
 			setIsDraggingNerveNode,
 		});
+		return;
+	}
+
+	if (
+		ctx.isDrawingArch &&
+		plane === "axial" &&
+		studioMode === "panoramic" &&
+		e.button === 0 &&
+		ctx.onAddDrawArchPoint
+	) {
+		e.preventDefault();
+		const worldPt = mapCanvasPointerToWorldMmWithTransform(
+			pointerPx,
+			{ width: canvas.width, height: canvas.height },
+			"axial",
+			crosshairMm,
+			obliqueAngles,
+			currentTransform,
+			volume,
+		);
+		ctx.onAddDrawArchPoint({ x: worldPt.x, y: worldPt.y });
 		return;
 	}
 

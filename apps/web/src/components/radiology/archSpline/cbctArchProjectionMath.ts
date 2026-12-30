@@ -1,4 +1,5 @@
 import type { Point2D } from "../cbctCaliperNerveMath";
+import type { CbctVoxelVolume } from "../cbctMprMath";
 import type {
 	CbctArchHeadAlignmentMeta,
 	CbctDualJawTroughRecommendation,
@@ -7,6 +8,7 @@ import type {
 } from "./cbctArchSplineTypes";
 import { DEFAULT_MANDIBULAR_ARCH_ANCHORS, DEFAULT_MAXILLARY_ARCH_ANCHORS } from "./cbctArchSplineTypes";
 import { fitSmoothDentalArchSpline, calculateArchLengthMm } from "./cbctArchCatmullRomSpline";
+import { remeasureArchCurveAdaptiveTrough } from "./cbctArchFocalTrough";
 import {
 	collapseToAdaptiveMagneticHandles,
 	expandMagneticControlPointsTo16,
@@ -37,6 +39,7 @@ export interface BuildDentalArchCurveExtras {
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
+	readonly adaptiveTroughThicknessesMm?: readonly number[] | undefined;
 	readonly isEdentulous?: boolean | undefined;
 	readonly headAlignment?: CbctArchHeadAlignmentMeta | undefined;
 	readonly dualJawTrough?: CbctDualJawTroughRecommendation | undefined;
@@ -67,6 +70,7 @@ function preserveArchMetadata(
 		huCalibration: archCurve.huCalibration,
 		...(overrideMagnetic !== undefined ? { magneticControlPoints: overrideMagnetic } : {}),
 		optimalTroughThicknessMm: archCurve.optimalTroughThicknessMm,
+		adaptiveTroughThicknessesMm: archCurve.adaptiveTroughThicknessesMm,
 		isEdentulous: archCurve.isEdentulous,
 		headAlignment: archCurve.headAlignment,
 		dualJawTrough: archCurve.dualJawTrough,
@@ -182,6 +186,9 @@ export function buildDentalArchCurve(
 		...(v2Extras?.huCalibration ? { huCalibration: v2Extras.huCalibration } : {}),
 		...(magneticPoints.length > 0 ? { magneticControlPoints: magneticPoints } : {}),
 		...(v2Extras?.optimalTroughThicknessMm !== undefined ? { optimalTroughThicknessMm: v2Extras.optimalTroughThicknessMm } : {}),
+		...(v2Extras?.adaptiveTroughThicknessesMm && v2Extras.adaptiveTroughThicknessesMm.length > 0
+			? { adaptiveTroughThicknessesMm: v2Extras.adaptiveTroughThicknessesMm }
+			: {}),
 		...(v2Extras?.isEdentulous !== undefined ? { isEdentulous: v2Extras.isEdentulous } : {}),
 		...(v2Extras?.headAlignment ? { headAlignment: v2Extras.headAlignment } : {}),
 		...(v2Extras?.dualJawTrough ? { dualJawTrough: v2Extras.dualJawTrough } : {}),
@@ -208,11 +215,91 @@ export function createDentalArchCurve(
 	return buildDentalArchCurve(jawTypeOrAnchors, jawType, focalTroughThicknessMm, planeZMm);
 }
 
+/** Creates an honest cleared arch curve with zero stale measurements or cached calibration. */
+export function createEmptyDentalArchCurve(
+	jawType: "mandible" | "maxilla" = "mandible",
+	focalTroughThicknessMm = 12.0,
+): DentalArchCurve {
+	return {
+		id: `arch-empty-${jawType}-${Date.now()}`,
+		jawType,
+		anchors: [],
+		splinePointsMm: [],
+		totalArcLengthMm: 0,
+		focalTroughThicknessMm: Number.isFinite(focalTroughThicknessMm) && focalTroughThicknessMm > 0 ? focalTroughThicknessMm : 12.0,
+		isManual: true,
+	};
+}
+
+/** Builds a manual clinician-drawn dental arch curve with `isManual: true` and zero phantom FDI labels. */
+export function buildManualDentalArchCurveFromPoints(
+	pointsMm: readonly Point2D[],
+	jawType: "mandible" | "maxilla" = "mandible",
+	options?: {
+		readonly focalTroughThicknessMm?: number | undefined;
+		readonly planeZMm?: number | undefined;
+		readonly volume?: CbctVoxelVolume | null | undefined;
+		readonly preserveManualThickness?: boolean | undefined;
+	},
+): DentalArchCurve {
+	const deduped: Point2D[] = [];
+	for (const pt of pointsMm) {
+		if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+		const prev = deduped[deduped.length - 1];
+		if (prev && Math.hypot(pt.x - prev.x, pt.y - prev.y) < 0.5) continue;
+		deduped.push({ x: Number(pt.x.toFixed(2)), y: Number(pt.y.toFixed(2)) });
+	}
+	const thickness =
+		options?.focalTroughThicknessMm !== undefined &&
+		Number.isFinite(options.focalTroughThicknessMm) &&
+		options.focalTroughThicknessMm > 0
+			? options.focalTroughThicknessMm
+			: 12.0;
+	if (deduped.length === 0) {
+		return createEmptyDentalArchCurve(jawType, thickness);
+	}
+	const anchors: DentalArchAnchor[] = deduped.map((pt, idx) => ({
+		id: `manual-${idx + 1}`,
+		toothFdi: `p-${idx + 1}`,
+		labelRu: `Точка ${idx + 1}`,
+		positionMm: pt,
+		isQuadrantRight: idx < Math.floor(deduped.length / 2),
+		...(typeof options?.planeZMm === "number" && Number.isFinite(options.planeZMm)
+			? { zMm: Number(options.planeZMm.toFixed(2)) }
+			: {}),
+	}));
+	const base = buildDentalArchCurve(
+		anchors,
+		jawType,
+		thickness,
+		options?.planeZMm,
+		0,
+		undefined,
+		deduped.length === 1 ? [deduped[0] ?? { x: 0, y: 0 }] : undefined,
+		{ isManual: true },
+	);
+	if (options?.volume && deduped.length >= 2) {
+		return remeasureArchCurveAdaptiveTrough(base, options.volume, {
+			zCenterMm: options.planeZMm,
+			preserveManualThickness: options.preserveManualThickness,
+			markManual: true,
+		});
+	}
+	return base;
+}
+
+export interface UpdateArchAnchorOptions {
+	readonly volume?: CbctVoxelVolume | null | undefined;
+	readonly zCenterMm?: number | undefined;
+	readonly preserveManualThickness?: boolean | undefined;
+}
+
 /** Updates physical 2D millimeter position (X, Y) of an anchor point while preserving ALL arch metadata. */
 export function updateDentalArchAnchorPosition(
 	archCurve: DentalArchCurve,
 	anchorIndexOrFdiOrId: number | string,
 	newPositionMm: Point2D & { readonly zMm?: number | undefined },
+	remeasureOptions?: UpdateArchAnchorOptions,
 ): DentalArchCurve {
 	let modified = false;
 	const anchors = archCurve.anchors.map((anchor, idx) => {
@@ -233,7 +320,7 @@ export function updateDentalArchAnchorPosition(
 	});
 
 	if (!modified) return archCurve;
-	return buildDentalArchCurve(
+	const updated = buildDentalArchCurve(
 		anchors,
 		archCurve.jawType,
 		archCurve.focalTroughThicknessMm,
@@ -243,6 +330,14 @@ export function updateDentalArchAnchorPosition(
 		undefined,
 		{ ...preserveArchMetadata(archCurve, undefined), isManual: true },
 	);
+	if (remeasureOptions?.volume) {
+		return remeasureArchCurveAdaptiveTrough(updated, remeasureOptions.volume, {
+			zCenterMm: remeasureOptions.zCenterMm,
+			preserveManualThickness: remeasureOptions.preserveManualThickness,
+			markManual: true,
+		});
+	}
+	return updated;
 }
 
 /**
@@ -253,6 +348,7 @@ export function updateMagneticArchControlPoint(
 	archCurve: DentalArchCurve,
 	magneticIndex: number,
 	newPositionMm: Point2D,
+	remeasureOptions?: UpdateArchAnchorOptions,
 ): DentalArchCurve {
 	const baseHandles =
 		archCurve.magneticControlPoints && archCurve.magneticControlPoints.length >= 2
@@ -290,7 +386,7 @@ export function updateMagneticArchControlPoint(
 		};
 	});
 
-	return buildDentalArchCurve(
+	const updated = buildDentalArchCurve(
 		updatedAnchors,
 		archCurve.jawType,
 		archCurve.focalTroughThicknessMm,
@@ -300,4 +396,12 @@ export function updateMagneticArchControlPoint(
 		undefined,
 		{ ...preserveArchMetadata(archCurve, updatedHandles), isManual: true },
 	);
+	if (remeasureOptions?.volume) {
+		return remeasureArchCurveAdaptiveTrough(updated, remeasureOptions.volume, {
+			zCenterMm: remeasureOptions.zCenterMm,
+			preserveManualThickness: remeasureOptions.preserveManualThickness,
+			markManual: true,
+		});
+	}
+	return updated;
 }

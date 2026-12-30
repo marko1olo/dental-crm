@@ -113,6 +113,7 @@ export function handleMprCanvasMouseMove(
 	}
 
 	if (isDraggingArchAnchor !== null && plane === "axial") {
+		if (ctx.didDragArchAnchorRef) ctx.didDragArchAnchorRef.current = true;
 		handleDentalArchDragMouseMove(
 			isDraggingArchAnchor,
 			canvas,

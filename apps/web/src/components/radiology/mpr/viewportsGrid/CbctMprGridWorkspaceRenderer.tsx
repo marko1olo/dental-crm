@@ -163,10 +163,12 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 								: `Дозагружаем объём (${Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%)`}
 						</div>
 					)}
-					{type === "panoramic" && volume && (!archCurve || volume.isProgressivePreview) && (
+					{type === "panoramic" && volume && (volume.isProgressivePreview || !archCurve || archCurve.splinePointsMm.length < 2) && (
 						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
 							<div className="rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-center text-xs text-slate-200 max-w-xs">
-								Панорамная реконструкция формируется после загрузки полного 3D-объёма
+								{volume.isProgressivePreview
+									? "Панорамная реконструкция формируется после загрузки полного 3D-объёма"
+									: "Дуга не построена — нажмите «Найти автоматически» или «Нарисовать»"}
 							</div>
 						</div>
 					)}
@@ -289,6 +291,21 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				onAlignOcclusalHorizon={props.onAlignOcclusalHorizon}
 				panoTroughPreset={props.panoTroughPreset}
 				onSelectPanoTroughPreset={props.onSelectPanoTroughPreset}
+				onAutoDetectArch={props.onAutoDetectArch}
+				onDrawArch={props.onDrawArch}
+				isDrawingArch={props.isDrawingArch}
+				onClearArch={props.onClearArch}
+				panoTiltMode={props.panoTiltMode}
+				onChangePanoTiltMode={props.onChangePanoTiltMode}
+				sharpnessAmount={props.sharpnessAmount}
+				onChangeSharpnessAmount={props.onChangeSharpnessAmount}
+				panoHeightMm={props.panoHeightMm}
+				onChangePanoHeightMm={props.onChangePanoHeightMm}
+				panoLayerOffsetMm={props.panoLayerOffsetMm}
+				onChangePanoLayerOffsetMm={props.onChangePanoLayerOffsetMm}
+				nervePoints={props.nervePoints}
+				onOpenEndoTab={props.onOpenEndoTab}
+				onOpenImplantTab={props.onOpenImplantTab}
 			/>
 		);
 	}

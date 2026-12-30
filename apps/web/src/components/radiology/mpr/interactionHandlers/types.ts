@@ -120,6 +120,10 @@ export interface UseCbctInteractionHandlersParams {
 	onSwitchJaw?: ((newJaw: "mandible" | "maxilla") => void) | undefined;
 	archControlMode?: "magnetic_5" | "full_16" | undefined;
 	setIsDraggingArchCurve?: ((dragging: boolean) => void) | undefined;
+	panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	isDrawingArch?: boolean | undefined;
+	onAddDrawArchPoint?: ((pt: Point2D) => void) | undefined;
+	onFinishDrawArch?: (() => void) | undefined;
 	onCommitImplantPoseSnapshot?: (() => void) | undefined;
 	panoCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	crossSectionCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -262,6 +266,10 @@ export interface MprCanvasEventContext {
 	showDentalArch: boolean;
 	archControlMode?: "magnetic_5" | "full_16" | undefined;
 	setIsDraggingArchCurve?: ((dragging: boolean) => void) | undefined;
+	panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	isDrawingArch?: boolean | undefined;
+	onAddDrawArchPoint?: ((pt: Point2D) => void) | undefined;
+	onFinishDrawArch?: (() => void) | undefined;
 	archCurve: DentalArchCurve;
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>;
 	crossSections: CrossSectionSliceData[];
@@ -303,6 +311,7 @@ export interface MprCanvasEventContext {
 		index: number;
 		positionMm: Point2D;
 	} | null>;
+	didDragArchAnchorRef?: React.MutableRefObject<boolean> | undefined;
 	rafArchAnchorIdRef: React.MutableRefObject<number | null>;
 	hasDraggedZoomRef: React.MutableRefObject<boolean>;
 	wheelAccumulatorsRef: React.MutableRefObject<

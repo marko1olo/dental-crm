@@ -123,6 +123,20 @@ export interface CbctMprViewportsGridProps {
 	readonly onAlignOcclusalHorizon?: (() => void) | undefined;
 	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
 	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly onAutoDetectArch?: (() => void) | undefined;
+	readonly onDrawArch?: (() => void) | undefined;
+	readonly isDrawingArch?: boolean | undefined;
+	readonly onClearArch?: (() => void) | undefined;
+	readonly panoTiltMode?: import("../panoramic/CbctPanoramicCurvePanel.js").PanoTiltMode | undefined;
+	readonly onChangePanoTiltMode?: ((mode: import("../panoramic/CbctPanoramicCurvePanel.js").PanoTiltMode) => void) | undefined;
+	readonly sharpnessAmount?: number | undefined;
+	readonly onChangeSharpnessAmount?: ((amount: number) => void) | undefined;
+	readonly panoHeightMm?: number | undefined;
+	readonly onChangePanoHeightMm?: ((heightMm: number) => void) | undefined;
+	readonly panoLayerOffsetMm?: number | undefined;
+	readonly onChangePanoLayerOffsetMm?: ((offsetMm: number) => void) | undefined;
+	readonly onOpenEndoTab?: (() => void) | undefined;
+	readonly onOpenImplantTab?: (() => void) | undefined;
 	readonly implantAxisProControls?: Partial<import("../workspaces/modules/implant/ImplantPoseControls.js").ImplantPoseControlsProps> | undefined;
 	readonly onOpenCephalometry?: ((payload: {
 		readonly imageUrl: string;

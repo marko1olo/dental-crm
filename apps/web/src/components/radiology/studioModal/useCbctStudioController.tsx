@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { isValidFdiToothNumber } from "@dental/shared";
+import { OPG_R4_SHARPEN_AMOUNT } from "@dental/shared/radiology";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { CbctVoxelVolume, CbctViewportType } from "../cbctMprMath";
 import {
@@ -54,6 +55,7 @@ import {
 	useCbctStudioViewerPersistence,
 } from "./useCbctStudioViewerPersistence";
 import type { PanoTroughPreset } from "./useCbctStudioModalState";
+import type { PanoTiltMode } from "../mpr/panoramic/CbctPanoramicCurvePanel";
 
 export interface CbctResetAllStateSlice {
 	readonly volume: CbctVoxelVolume | null;
@@ -75,6 +77,10 @@ export interface CbctResetAllStateSlice {
 	readonly setPanoThicknessMm: (mm: number) => void;
 	readonly setPanoTroughPreset: (preset: PanoTroughPreset) => void;
 	readonly setPanoProjectionMode: (mode: string) => void;
+	readonly setPanoTiltMode?: ((mode: PanoTiltMode) => void) | undefined;
+	readonly setPanoSharpnessAmount?: ((amount: number) => void) | undefined;
+	readonly setPanoHeightMm?: ((heightMm: number | undefined) => void) | undefined;
+	readonly setPanoLayerOffsetMm?: ((offsetMm: number) => void) | undefined;
 	readonly setActivePreset: (preset: string) => void;
 	readonly setGamma: (g: number) => void;
 	readonly setDenoiseAmount: (d: number) => void;
@@ -100,6 +106,10 @@ export function applyCbctStudioResetAll(state: CbctResetAllStateSlice): void {
 	state.setPanoThicknessMm(resetPanoThicknessMm);
 	state.setPanoTroughPreset(resolvePanoTroughPresetFromThickness(resetPanoThicknessMm));
 	state.setPanoProjectionMode("film_opg");
+	state.setPanoTiltMode?.("teeth");
+	state.setPanoSharpnessAmount?.(OPG_R4_SHARPEN_AMOUNT);
+	state.setPanoHeightMm?.(undefined);
+	state.setPanoLayerOffsetMm?.(0);
 	state.setActivePreset("standard");
 	state.setGamma(Math.max(0.4, Math.min(2.4, state.doctorDefaults.gamma ?? 1.05)));
 	state.setDenoiseAmount(0);
@@ -453,6 +463,10 @@ export function useCbctStudioController({
 
 	const {
 		handleAutoDetectArch,
+		handleDrawArch,
+		handleAddDrawArchPoint,
+		handleFinishDrawArch,
+		handleClearArch,
 		handleSwitchJaw,
 		handleAlignOcclusalHorizon,
 		handleGenerateShiftedPanoramicLayers,
@@ -636,6 +650,10 @@ export function useCbctStudioController({
 		onSwitchJaw: handleSwitchJaw,
 		archControlMode: state.archControlMode,
 		setIsDraggingArchCurve: state.setIsDraggingArchCurve,
+		panoTroughPreset: state.panoTroughPreset,
+		isDrawingArch: state.isDrawingArch,
+		onAddDrawArchPoint: handleAddDrawArchPoint,
+		onFinishDrawArch: handleFinishDrawArch,
 		onCommitImplantPoseSnapshot: () => state.commitHistorySnapshot(),
 	});
 
@@ -1005,6 +1023,8 @@ export function useCbctStudioController({
 		handleApplyDoctorSettings,
 		clipboardSnapshot,
 		handleAutoDetectArch,
+		handleDrawArch,
+		handleClearArch,
 		handleSwitchJaw,
 		handleAlignOcclusalHorizon,
 		handleGenerateShiftedPanoramicLayers,

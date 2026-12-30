@@ -70,6 +70,10 @@ export interface OpgR4JacobianStats {
 
 export interface OpgR4SynthOptions {
 	readonly sigmaMm?: number | undefined;
+	/** Optional per-column Gaussian slab σ (mm) for variable/adaptive focal trough rendering. */
+	readonly colSigmaMm?: Float32Array | undefined;
+	/** Optional continuous sharpening strength `[0..3]` (defaults to `OPG_R4_SHARPEN_AMOUNT = 1.35`). */
+	readonly sharpenAmount?: number | undefined;
 	readonly enableAnteriorTilt?: boolean | undefined;
 	readonly archCenterXMm?: number | undefined;
 	readonly archCenterYMm?: number | undefined;
@@ -478,6 +482,7 @@ export function renderOpgR4ThinGaussianRawField(
 	airFillValue: number,
 	opts?: {
 		readonly sigmaMm?: number | undefined;
+		readonly colSigmaMm?: Float32Array | undefined;
 		readonly tilt?: OpgR4TiltField | null | undefined;
 		readonly coarsePreview?: boolean | undefined;
 		readonly outField?: Float32Array | undefined;
@@ -495,6 +500,18 @@ export function renderOpgR4ThinGaussianRawField(
 		opts?.sigmaMm !== undefined && Number.isFinite(opts.sigmaMm) && opts.sigmaMm > 0
 			? clamp(opts.sigmaMm, 0.25, 10.0)
 			: OPG_R4_DEFAULT_SIGMA_MM;
+	const colSigmaArr = opts?.colSigmaMm && opts.colSigmaMm.length >= w ? opts.colSigmaMm : null;
+	let maxSigmaMm = sigmaMm;
+	if (colSigmaArr) {
+		maxSigmaMm = 0.25;
+		for (let c = 0; c < w; c++) {
+			const cs = colSigmaArr[c];
+			if (cs !== undefined && Number.isFinite(cs) && cs > 0) {
+				const clampedCs = clamp(cs, 0.25, 10.0);
+				if (clampedCs > maxSigmaMm) maxSigmaMm = clampedCs;
+			}
+		}
+	}
 	const tilt = opts?.tilt ?? null;
 	const coarse = Boolean(opts?.coarsePreview);
 	const { originMm: o, spacingMm: sp } = vol;
@@ -505,16 +522,17 @@ export function renderOpgR4ThinGaussianRawField(
 	const maxVy = vol.height - 1;
 	const maxVz = vol.depth - 1;
 	const rayStepMm = clamp(0.9 * Math.min(sp.x, sp.y), 0.18, 0.28);
-	const halfMm = sigmaMm * 2.0;
-	const baseNHalf = clamp(Math.round(halfMm / rayStepMm), 8, 24);
+	const maxHalfMm = maxSigmaMm * 2.0;
+	const baseNHalf = clamp(Math.round(maxHalfMm / rayStepMm), 8, 24);
 	const nHalf = coarse ? Math.min(6, baseNHalf) : baseNHalf;
 	const nTaps = 2 * nHalf + 1;
 	const weights = new Float32Array(nTaps);
-	const offs = new Float32Array(nTaps);
+	const offsNorm = new Float32Array(nTaps);
 	for (let s = -nHalf; s <= nHalf; s++) {
-		const f = (s / nHalf) * 2.0;
+		const u = s / nHalf;
+		const f = u * 2.0;
 		weights[s + nHalf] = Math.exp(-0.5 * f * f);
-		offs[s + nHalf] = (s / nHalf) * halfMm;
+		offsNorm[s + nHalf] = u;
 	}
 	const colStep = coarse ? 2 : 1;
 	for (let col = 0; col < w; col += colStep) {
@@ -523,6 +541,11 @@ export function renderOpgR4ThinGaussianRawField(
 		const nx = geo.colNormX[col] ?? 0;
 		const ny = geo.colNormY[col] ?? 1;
 		const zColOff = geo.colZOffMm[col] ?? 0;
+		const rawColSigma = colSigmaArr ? colSigmaArr[col] : undefined;
+		const colHalfMm =
+			(rawColSigma !== undefined && Number.isFinite(rawColSigma) && rawColSigma > 0
+				? clamp(rawColSigma, 0.25, 10.0)
+				: sigmaMm) * 2.0;
 		for (let row = 0; row < h; row++) {
 			const wz = (geo.rowWorldZ[row] ?? 0) + zColOff;
 			const vz = (wz - o.z) * invSz;
@@ -534,7 +557,7 @@ export function renderOpgR4ThinGaussianRawField(
 				let acc = 0;
 				let sw = 0;
 				for (let k = 0; k < nTaps; k++) {
-					const off = tOff + (offs[k] ?? 0);
+					const off = tOff + (offsNorm[k] ?? 0) * colHalfMm;
 					const vx = (px + nx * off - o.x) * invSx;
 					const vy = (py + ny * off - o.y) * invSy;
 					if (vx < 0 || vx > maxVx || vy < 0 || vy > maxVy) continue;
@@ -608,6 +631,7 @@ export function executeOpgR4SynthPipeline(
 
 	const rawField = renderOpgR4ThinGaussianRawField(vol, geo, levels.air, {
 		sigmaMm,
+		colSigmaMm: options?.colSigmaMm,
 		tilt,
 		coarsePreview: coarse,
 		outField: options?.scratchRawField,
@@ -636,6 +660,7 @@ export function executeOpgR4SynthPipeline(
 		shoulder.eval01(toneCurve.uEnamelHi),
 		shoulder.eval01(toneCurve.uAirSoft),
 		options?.outputRgba,
+		options?.sharpenAmount,
 	);
 
 	if (options?.invert) {

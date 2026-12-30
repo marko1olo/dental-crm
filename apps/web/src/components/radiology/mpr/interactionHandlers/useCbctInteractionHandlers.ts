@@ -90,6 +90,10 @@ export function useCbctInteractionHandlers(
 		onSwitchJaw,
 		archControlMode,
 		setIsDraggingArchCurve,
+		panoTroughPreset,
+		isDrawingArch,
+		onAddDrawArchPoint,
+		onFinishDrawArch,
 		onCommitImplantPoseSnapshot,
 		panoCanvasRef,
 		crossSectionCanvasRef,
@@ -129,6 +133,7 @@ export function useCbctInteractionHandlers(
 		index: number;
 		positionMm: Point2D;
 	} | null>(null);
+	const didDragArchAnchorRef = useRef<boolean>(false);
 	const rafArchAnchorIdRef = useRef<number | null>(null);
 	const hasDraggedZoomRef = useRef<boolean>(false);
 	const wheelAccumulatorsRef = useRef<
@@ -314,6 +319,10 @@ export function useCbctInteractionHandlers(
 		showDentalArch,
 		archControlMode,
 		setIsDraggingArchCurve,
+		panoTroughPreset,
+		isDrawingArch,
+		onAddDrawArchPoint,
+		onFinishDrawArch,
 		archCurve,
 		setArchCurve,
 		crossSections,
@@ -344,6 +353,7 @@ export function useCbctInteractionHandlers(
 		pendingObliqueAnglesRef,
 		rafObliqueIdRef,
 		pendingArchAnchorMmRef,
+		didDragArchAnchorRef,
 		rafArchAnchorIdRef,
 		hasDraggedZoomRef,
 		wheelAccumulatorsRef,

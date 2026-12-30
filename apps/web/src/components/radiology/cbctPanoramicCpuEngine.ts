@@ -77,6 +77,8 @@ export interface PanoramicReconstructionOptions {
 	readonly enableAnteriorTilt?: boolean | undefined;
 	/** Override `EXP4 H5c` posterior ramus refinement (auto-skipped for manual curves and hemi/segment arches). */
 	readonly applyH5cRefinement?: boolean | undefined;
+	/** Shifts the panoramic sampling surface along continuous spline normals (mm, `-15..+15`). */
+	readonly layerOffsetMm?: number | undefined;
 	readonly sampleStepMm?: number;
 	readonly invert?: boolean;
 	readonly coarsePreview?: boolean;
@@ -646,11 +648,16 @@ export function reconstructPanoramicView(
 		filmHuField = panoScratchFilmHuField;
 	}
 
+	const layerOffsetMm =
+		options.layerOffsetMm !== undefined && Number.isFinite(options.layerOffsetMm)
+			? clampVal(options.layerOffsetMm, -15.0, 15.0)
+			: 0;
+
 	for (let col = 0; col < outW; col += colStep) {
-		const ptX = colPtX[col] ?? 0;
-		const ptY = colPtY[col] ?? 0;
 		const normX = colNormX[col] ?? 0;
 		const normY = colNormY[col] ?? 0;
+		const ptX = (colPtX[col] ?? 0) + normX * layerOffsetMm;
+		const ptY = (colPtY[col] ?? 0) + normY * layerOffsetMm;
 		const zOffVox = colZOffsetVox[col] ?? 0;
 
 		if (isSingleSlice) {

@@ -559,6 +559,7 @@ export function applyOpgR4NoHaloSharpen(
 	yEnamelHi: number,
 	yAirSoft: number,
 	outputRgba?: Uint8ClampedArray | undefined,
+	sharpenAmount?: number | undefined,
 ): OpgR4SharpenResult {
 	const n = width * height;
 	const baseGray = new Uint8ClampedArray(n);
@@ -569,7 +570,11 @@ export function applyOpgR4NoHaloSharpen(
 		outputRgba && outputRgba.length >= n * 4
 			? outputRgba
 			: new Uint8ClampedArray(n * 4);
-	if (width < 3 || height < 3) {
+	const effectiveAmount =
+		sharpenAmount !== undefined && Number.isFinite(sharpenAmount)
+			? clamp(sharpenAmount, 0, 3.0)
+			: OPG_R4_SHARPEN_AMOUNT;
+	if (width < 3 || height < 3 || effectiveAmount <= 0.0001) {
 		for (let i = 0; i < n; i++) {
 			const g = baseGray[i] ?? 0;
 			const o4 = i * 4;
@@ -611,7 +616,7 @@ export function applyOpgR4NoHaloSharpen(
 				const absHp = Math.abs(hp);
 				if (absHp > OPG_R4_SHARPEN_CORING) {
 					const airFade = clamp((c - safeAirLo) / (safeAirHi - safeAirLo), 0, 1);
-					let delta = Math.sign(hp) * (absHp - OPG_R4_SHARPEN_CORING) * OPG_R4_SHARPEN_AMOUNT * airFade;
+					let delta = Math.sign(hp) * (absHp - OPG_R4_SHARPEN_CORING) * effectiveAmount * airFade;
 					const localRange = lMax - lMin;
 					const highZoneW = smoothstep(metalBase, yEnamelHi + 0.08 * span, lMax);
 					const steepStepW = smoothstep(stepThr * 0.75, stepThr * 1.5, localRange);

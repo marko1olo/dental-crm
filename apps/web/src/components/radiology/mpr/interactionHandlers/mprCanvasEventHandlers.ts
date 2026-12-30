@@ -10,7 +10,11 @@ import {
 	resetPlaneObliqueAngle,
 	worldMmToSlicePx,
 } from "../../cbctMprMath";
-import { updateDentalArchAnchorPosition, updateMagneticArchControlPoint } from "../../dentalCurveEngine";
+import {
+	remeasureArchCurveAdaptiveTrough,
+	updateDentalArchAnchorPosition,
+	updateMagneticArchControlPoint,
+} from "../../dentalCurveEngine";
 import { notifyCbctSliceInteraction } from "../cbctAdaptiveSlicePipeline";
 import { CROSSHAIR_CENTER_HIT_RADIUS } from "./constants";
 import { resolveCanvasCursor } from "./crosshairRotationHandlers";
@@ -103,12 +107,32 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 		}
 		if (typeof pendingArchAnchorMmRef.current !== "undefined" && pendingArchAnchorMmRef.current) {
 			const { index, positionMm } = pendingArchAnchorMmRef.current;
-			setArchCurve((prev) =>
-				ctx.archControlMode === "magnetic_5"
-					? updateMagneticArchControlPoint(prev, index, positionMm)
-					: updateDentalArchAnchorPosition(prev, index, positionMm),
-			);
 			pendingArchAnchorMmRef.current = null;
+			setArchCurve((prev) => {
+				const moved =
+					ctx.archControlMode === "magnetic_5"
+						? updateMagneticArchControlPoint(prev, index, positionMm)
+						: updateDentalArchAnchorPosition(prev, index, positionMm);
+				if (ctx.didDragArchAnchorRef) ctx.didDragArchAnchorRef.current = false;
+				return volume && volume.data && !volume.isDisposed
+					? remeasureArchCurveAdaptiveTrough(moved, volume, {
+							zCenterMm: crosshairMm.z,
+							preserveManualThickness: ctx.panoTroughPreset !== "variable",
+							markManual: true,
+						})
+					: moved;
+			});
+		} else if (ctx.didDragArchAnchorRef?.current) {
+			ctx.didDragArchAnchorRef.current = false;
+			if (volume && volume.data && !volume.isDisposed) {
+				setArchCurve((prev) =>
+					remeasureArchCurveAdaptiveTrough(prev, volume, {
+						zCenterMm: crosshairMm.z,
+						preserveManualThickness: ctx.panoTroughPreset !== "variable",
+						markManual: true,
+					}),
+				);
+			}
 		}
 		setIsDraggingArchAnchor(null);
 		ctx.setIsDraggingArchCurve?.(false);
@@ -158,6 +182,8 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 		setIsDraggingZoom,
 		setIsDraggingWL,
 		setIsDraggingNerveNode,
+		volume,
+		crosshairMm,
 		hasDraggedZoomRef,
 		pendingArchAnchorMmRef,
 		rafArchAnchorIdRef,
@@ -170,6 +196,10 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 		(plane: MprPlane, e: React.MouseEvent<HTMLCanvasElement>) => {
 			e.preventDefault();
 			e.stopPropagation();
+			if (ctx.isDrawingArch && plane === "axial" && ctx.onFinishDrawArch) {
+				ctx.onFinishDrawArch();
+				return;
+			}
 			if (!volume) {
 				handleToggleMaximize(plane);
 				return;
@@ -183,7 +213,7 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 			}
 			handleToggleMaximize(plane);
 		},
-		[volume, crosshairMm, handleToggleMaximize, setObliqueAngles],
+		[ctx.isDrawingArch, ctx.onFinishDrawArch, volume, crosshairMm, handleToggleMaximize, setObliqueAngles],
 	);
 
 	const getCanvasCursor = useCallback(

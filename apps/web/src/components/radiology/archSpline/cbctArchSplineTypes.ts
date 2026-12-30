@@ -63,6 +63,8 @@ export interface DentalArchCurve {
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
+	/** Locally measured adaptive focal trough thickness (mm) sampled evenly along the arch spline. */
+	readonly adaptiveTroughThicknessesMm?: readonly number[] | undefined;
 	readonly isEdentulous?: boolean | undefined;
 	readonly headAlignment?: CbctArchHeadAlignmentMeta | undefined;
 	readonly dualJawTrough?: CbctDualJawTroughRecommendation | undefined;

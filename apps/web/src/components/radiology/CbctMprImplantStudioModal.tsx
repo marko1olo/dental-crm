@@ -43,6 +43,7 @@ import { useCbctStudioModalState } from "./studioModal/useCbctStudioModalState";
 import { useCbctStudioController } from "./studioModal/useCbctStudioController";
 import { useCbctDicomLoader } from "./mpr/useCbctDicomLoader";
 import { CbctEmptyVolumeDropzone } from "./mpr/CbctEmptyVolumeDropzone";
+import { resolvePanoramicVerticalCoverage } from "./dentalCurveEngine";
 import { resolveValidTrgScaleMmPerPixel } from "./cephModal/trgImageCalibration";
 import {
 	sliceStlMeshOnMprPlane,
@@ -817,6 +818,23 @@ export const CbctMprImplantStudioModal: React.FC<
 						onAlignOcclusalHorizon={ctrl.handleAlignOcclusalHorizon}
 						panoTroughPreset={state.panoTroughPreset}
 						onSelectPanoTroughPreset={state.selectPanoTroughPreset}
+						onAutoDetectArch={ctrl.handleAutoDetectArch}
+						onDrawArch={ctrl.handleDrawArch}
+						isDrawingArch={state.isDrawingArch}
+						onClearArch={ctrl.handleClearArch}
+						panoTiltMode={state.panoTiltMode}
+						onChangePanoTiltMode={state.setPanoTiltMode}
+						sharpnessAmount={state.panoSharpnessAmount}
+						onChangeSharpnessAmount={state.setPanoSharpnessAmount}
+						panoHeightMm={
+							state.panoHeightMm ??
+							(state.volume ? Math.round(resolvePanoramicVerticalCoverage(state.volume).heightMm) : undefined)
+						}
+						onChangePanoHeightMm={state.setPanoHeightMm}
+						panoLayerOffsetMm={state.panoLayerOffsetMm}
+						onChangePanoLayerOffsetMm={state.setPanoLayerOffsetMm}
+						onOpenEndoTab={() => handleSelectStudioMode("endo")}
+						onOpenImplantTab={() => handleSelectStudioMode("implant")}
 						implantAxisProControls={implantAxisProControls}
 						onOpenCephalometry={(payload) => setCephLaunchPayload(payload)}
 					/>

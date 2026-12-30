@@ -16,6 +16,8 @@ import type { CbctVoxelVolume } from "./cbctMprMath";
 import {
 	type DentalArchCurve,
 	calculateArchTangentsAndNormals,
+	calculateVariableTroughThicknessMm,
+	interpolateAdaptiveTroughThicknessMm,
 } from "./cbctArchSplineMath";
 import {
 	calculateToothMarkersOnPano,
@@ -32,6 +34,7 @@ let scratchColPtY: Float64Array | null = null;
 let scratchColNormX: Float64Array | null = null;
 let scratchColNormY: Float64Array | null = null;
 let scratchColZOffMm: Float64Array | null = null;
+let scratchColSigmaMm: Float32Array | null = null;
 let scratchRowWorldZ: Float64Array | null = null;
 let scratchRawField: Float32Array | null = null;
 let scratchYField: Float32Array | null = null;
@@ -61,15 +64,44 @@ export function releasePanoramicR4ScratchBuffers(): void {
 	scratchColNormX = null;
 	scratchColNormY = null;
 	scratchColZOffMm = null;
+	scratchColSigmaMm = null;
 	scratchRowWorldZ = null;
 	scratchRawField = null;
 	scratchYField = null;
 }
 
-/** Resolves effective `R4_SYNTH` Gaussian σ (mm) while honoring explicit clinician thickness settings. */
-export function resolveR4SynthSigmaMm(options: PanoramicReconstructionOptions): number {
+export interface R4SynthSigmaArcContext {
+	readonly distanceAlongArchMm: number;
+	readonly totalArcLengthMm: number;
+	readonly adaptiveTroughThicknessesMm?: readonly number[] | undefined;
+}
+
+/**
+ * Resolves effective `R4_SYNTH` Gaussian σ (mm) while honoring explicit clinician thickness settings
+ * and per-column variable/adaptive focal trough widths (`enableVariableTrough`).
+ */
+export function resolveR4SynthSigmaMm(
+	options: PanoramicReconstructionOptions,
+	arcContext?: R4SynthSigmaArcContext,
+): number {
 	if (options.slabSigmaMm !== undefined && Number.isFinite(options.slabSigmaMm) && options.slabSigmaMm > 0) {
 		return clamp(options.slabSigmaMm, 0.25, 10.0);
+	}
+	if (options.enableVariableTrough === true) {
+		const distMm = arcContext?.distanceAlongArchMm ?? 0.5;
+		const totalLenMm =
+			arcContext?.totalArcLengthMm !== undefined && Number.isFinite(arcContext.totalArcLengthMm) && arcContext.totalArcLengthMm > 0
+				? arcContext.totalArcLengthMm
+				: 1.0;
+		let thicknessMm: number;
+		if (options.variableTroughOptions) {
+			thicknessMm = calculateVariableTroughThicknessMm(distMm, totalLenMm, options.variableTroughOptions);
+		} else if (arcContext?.adaptiveTroughThicknessesMm && arcContext.adaptiveTroughThicknessesMm.length >= 2) {
+			thicknessMm = interpolateAdaptiveTroughThicknessMm(arcContext.adaptiveTroughThicknessesMm, distMm, totalLenMm);
+		} else {
+			thicknessMm = calculateVariableTroughThicknessMm(distMm, totalLenMm);
+		}
+		return clamp(thicknessMm / 4.0, 0.35, 6.25);
 	}
 	if (
 		options.focalTroughThicknessMm !== undefined &&
@@ -219,6 +251,18 @@ export function reconstructPanoramicR4Synth(
 	const colNormY = scratchColNormY;
 	const colZOffMm = scratchColZOffMm;
 	const rowWorldZ = scratchRowWorldZ;
+	const layerOffsetMm =
+		options.layerOffsetMm !== undefined && Number.isFinite(options.layerOffsetMm)
+			? clamp(options.layerOffsetMm, -15.0, 15.0)
+			: 0;
+	const useVariableSigma =
+		options.enableVariableTrough === true &&
+		!(options.slabSigmaMm !== undefined && Number.isFinite(options.slabSigmaMm) && options.slabSigmaMm > 0);
+	let colSigmaMm: Float32Array | undefined;
+	if (useVariableSigma) {
+		scratchColSigmaMm = acquireF32(scratchColSigmaMm, outW);
+		colSigmaMm = scratchColSigmaMm;
+	}
 
 	let currNode = 0;
 	let sumX = 0;
@@ -242,10 +286,17 @@ export function reconstructPanoramicR4Synth(
 		const prevNx = col > 0 ? (colNormX[col - 1] ?? null) : null;
 		const prevNy = col > 0 ? (colNormY[col - 1] ?? null) : null;
 		const cont = resolveContinuousColumnNormal(rawNx, rawNy, prevNx, prevNy);
-		colPtX[col] = ptX;
-		colPtY[col] = ptY;
+		colPtX[col] = ptX + cont.nx * layerOffsetMm;
+		colPtY[col] = ptY + cont.ny * layerOffsetMm;
 		colNormX[col] = cont.nx;
 		colNormY[col] = cont.ny;
+		if (colSigmaMm) {
+			colSigmaMm[col] = resolveR4SynthSigmaMm(options, {
+				distanceAlongArchMm: targetDistMm,
+				totalArcLengthMm: totalLen,
+				adaptiveTroughThicknessesMm: activeArch.adaptiveTroughThicknessesMm,
+			});
+		}
 		sumX += ptX;
 		sumY += ptY;
 	}
@@ -306,7 +357,16 @@ export function reconstructPanoramicR4Synth(
 		incisorCol,
 	};
 
-	const sigmaMm = resolveR4SynthSigmaMm(options);
+	const sigmaMm = resolveR4SynthSigmaMm(
+		options,
+		useVariableSigma
+			? {
+					distanceAlongArchMm: totalLen * 0.5,
+					totalArcLengthMm: totalLen,
+					adaptiveTroughThicknessesMm: activeArch.adaptiveTroughThicknessesMm,
+				}
+			: undefined,
+	);
 	const pxCount = outW * outH;
 	scratchRawField = acquireF32(scratchRawField, pxCount);
 	scratchYField = acquireF32(scratchYField, pxCount);
@@ -317,6 +377,8 @@ export function reconstructPanoramicR4Synth(
 
 	const res = executeOpgR4SynthPipeline(r4Vol, geo, {
 		sigmaMm,
+		colSigmaMm,
+		sharpenAmount: options.sharpenAmount,
 		enableAnteriorTilt: options.enableAnteriorTilt,
 		archCenterXMm: centerX,
 		archCenterYMm: centerY,
