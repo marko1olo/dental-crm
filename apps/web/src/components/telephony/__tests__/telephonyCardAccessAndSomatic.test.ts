@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Patient, PatientInsight } from "@dental/shared";
+import type { Patient, PatientFinancialSummary, PatientInsight } from "@dental/shared";
 import { resolvePatientSomaticAlerts } from "../../../store/telephonyClinical";
 import { useAppStore } from "../../../store/appStore";
 import { useTelephonyStore } from "../../../store/telephonyStore";
@@ -60,6 +60,17 @@ describe("Telephony Patient Card Access & Somatic Alerts (Mandates 8b, 8d, 8e)",
 		assert.ok(drawerHtml.includes("Кардиостимулятор"));
 		assert.ok(drawerHtml.includes('data-testid="drawer-action-cito"'));
 
+		const financialSummary: PatientFinancialSummary = {
+			balanceRub: 0,
+			formattedBalance: "0 ₽",
+			hasDebt: false,
+			debtRub: 0,
+			formattedDebt: "0 ₽",
+			hasInsurance: false,
+			insuranceName: null,
+			policyNumber: null,
+		};
+
 		const cardHtml = renderToStaticMarkup(
 			React.createElement(IncomingCallerCard, {
 				callerName: "Иванов Иван Иванович",
@@ -68,14 +79,7 @@ describe("Telephony Patient Card Access & Somatic Alerts (Mandates 8b, 8d, 8e)",
 				initials: "ИИ",
 				avatarColors: { bg: "", text: "" },
 				isKnownPatient: true,
-				financialSummary: {
-					hasDebt: false,
-					debtAmountRub: 0,
-					depositBalanceRub: 0,
-					hasInsurance: false,
-					formattedDebt: "0 ₽",
-					formattedDeposit: "0 ₽",
-				},
+				financialSummary,
 				somaticAlerts: alerts,
 				upcomingAppointment: null,
 			}),

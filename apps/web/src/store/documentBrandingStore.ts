@@ -105,7 +105,7 @@ export const BRAND_COLOR_PALETTES: Record<
 };
 
 const DEFAULT_BRANDING: Omit<DocumentBrandingState, "updateBranding" | "resetToDefaults"> = {
-	clinicName: "Стоматологическая клиника",
+	clinicName: "",
 	clinicLegalName: "",
 	licenseNumber: "",
 	clinicAddress: "",

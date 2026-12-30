@@ -207,14 +207,14 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 			{allergyAlerts.length > 0 && (
 				<div className="p-2 rounded-xl border border-[var(--danger-soft)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-bold flex items-center gap-2">
 					<AlertTriangle size={14} className="text-[var(--danger)] shrink-0" />
-					<span>Внимание: аллергический статус в карте пациента!</span>
+					<span>В карте отмечена аллергия — уточните препараты</span>
 				</div>
 			)}
 
 			{acutePainAlerts.length > 0 && (
 				<div className="p-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-bold flex items-center gap-2">
 					<Zap size={14} className="text-[var(--danger)] shrink-0" />
-					<span>Острая боль! Требуется внеочередной приём (Cito)</span>
+					<span>Острая боль — предложите ближайший внеочередной приём</span>
 				</div>
 			)}
 		</div>

@@ -305,6 +305,10 @@ export function generateDoctorEarningsPayslipHtml(payload: DoctorPayslipPrintPay
 	const categoryRowsHtml = renderCategoryRowsHtml(payload.categoryBreakdown);
 	const visitsHtml = renderVisitsSectionHtml(payload.visits);
 	const labHtml = renderLabOrdersSectionHtml(payload.labOrders);
+	const trimmedInn = payload.organizationInn?.trim() ?? "";
+	const clinicSubHtml = trimmedInn
+		? `<div class="clinic-sub">ИНН: ${escapeHtml(trimmedInn)}</div>`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -314,7 +318,7 @@ export function generateDoctorEarningsPayslipHtml(payload: DoctorPayslipPrintPay
 	<div class="payslip-header">
 		<div>
 			<div class="clinic-title">${escapeHtml(payload.organizationName)}</div>
-			<div class="clinic-sub">${payload.organizationInn ? `ИНН: ${escapeHtml(payload.organizationInn)} • ` : ""}Стоматологическая клиника</div>
+			${clinicSubHtml}
 		</div>
 		<div class="okud-badge">
 			Расчетный лист выработки врача<br>

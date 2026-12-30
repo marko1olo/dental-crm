@@ -122,7 +122,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			return {
 				completed: isCompleted,
 				mode: typeof org?.clinicMode === "string" && org.clinicMode ? org.clinicMode : "solo_doctor",
-				clinicName: clinic?.name || org?.name || "Стоматологический кабинет",
+				clinicName: clinic?.name?.trim() || org?.name?.trim() || "",
 				phone: clinic?.phone || "",
 				timezone: clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
 				schedule: org?.clinicSchedule ?? null,
@@ -156,12 +156,15 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			const body = parsed.data;
 
 			const [existingClinic] = await tx
-				.select({ id: clinics.id, timezone: clinics.timezone })
+				.select({
+					id: clinics.id,
+					name: clinics.name,
+					timezone: clinics.timezone,
+				})
 				.from(clinics)
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
 
-			const clinicName = body.profile?.clinicName?.trim() || "Стоматологический кабинет";
 			const phone = body.profile?.phone?.trim() || "";
 			const timezone = body.profile?.timezone?.trim() || existingClinic?.timezone || DEFAULT_CLINIC_TIMEZONE;
 			const mode = body.preset || body.profile?.mode || "solo_doctor";
@@ -175,6 +178,28 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.orderBy(asc(organizations.id))
 				.for("no key update")
 				.limit(1);
+
+			const hasExplicitClinicName = body.profile?.clinicName !== undefined;
+			const explicitClinicName = hasExplicitClinicName
+				? body.profile?.clinicName?.trim() ?? ""
+				: "";
+			if (hasExplicitClinicName && !explicitClinicName) {
+				return reply.code(409).send({
+					error: "ClinicNameRequired",
+					reason: "clinic_name_required",
+					message: "Укажите название клиники или кабинета.",
+				});
+			}
+			const clinicName = hasExplicitClinicName
+				? explicitClinicName
+				: existingClinic?.name?.trim() || currentOrg?.name?.trim() || "";
+			if (!clinicName) {
+				return reply.code(409).send({
+					error: "ClinicNameRequired",
+					reason: "clinic_name_required",
+					message: "Укажите название клиники или кабинета.",
+				});
+			}
 
 			const isSolo = mode === "solo_doctor" || mode === "one_chair";
 			const existingFlags = toJsonFlagsRecord(currentOrg?.workspaceFeatureFlags);
@@ -195,7 +220,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			await tx
 				.update(organizations)
 				.set({
-					name: clinicName,
+					...(hasExplicitClinicName ? { name: clinicName } : {}),
 					clinicMode: mode,
 					workspaceFeatureFlags: updatedFlags,
 					updatedAt: now,
@@ -227,7 +252,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				await tx
 					.update(clinics)
 					.set({
-						name: clinicName,
+						...(hasExplicitClinicName ? { name: clinicName } : {}),
 						phone: phone || null,
 						timezone,
 					})

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { PatientFinancialSummary } from "@dental/shared";
 import {
 	CHANNEL_BADGE_COLORS,
 	CHANNEL_DISPLAY_NAMES,
@@ -30,6 +31,17 @@ const SAMPLE_CALL = {
 	patientName: "Новый номер",
 	status: "ringing" as const,
 	callStartedAt: Date.now(),
+};
+
+const SAMPLE_FINANCIAL_SUMMARY: PatientFinancialSummary = {
+	balanceRub: 0,
+	formattedBalance: "0 ₽",
+	hasDebt: false,
+	debtRub: 0,
+	formattedDebt: "0 ₽",
+	hasInsurance: false,
+	insuranceName: null,
+	policyNumber: null,
 };
 
 const noop = () => {};
@@ -117,14 +129,7 @@ describe("Telephony Lead Capture Visual & Ergonomics Integrity (Miller's Law & T
 				initials: "НН",
 				avatarColors: { bg: "", text: "" },
 				isKnownPatient: false,
-				financialSummary: {
-					hasDebt: false,
-					debtAmountRub: 0,
-					depositBalanceRub: 0,
-					hasInsurance: false,
-					formattedDebt: "0 ₽",
-					formattedDeposit: "0 ₽",
-				},
+				financialSummary: SAMPLE_FINANCIAL_SUMMARY,
 				somaticAlerts: [],
 				upcomingAppointment: null,
 				callAttribution: SAMPLE_ATTR,
@@ -142,14 +147,7 @@ describe("Telephony Lead Capture Visual & Ergonomics Integrity (Miller's Law & T
 				initials: "НН",
 				avatarColors: { bg: "", text: "" },
 				isKnownPatient: false,
-				financialSummary: {
-					hasDebt: false,
-					debtAmountRub: 0,
-					depositBalanceRub: 0,
-					hasInsurance: false,
-					formattedDebt: "0 ₽",
-					formattedDeposit: "0 ₽",
-				},
+				financialSummary: SAMPLE_FINANCIAL_SUMMARY,
 				somaticAlerts: [],
 				upcomingAppointment: null,
 				callAttribution: SAMPLE_ATTR,

@@ -127,23 +127,59 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 	}, [queueItems, isSoundEnabled]);
 
 	// Загрузка живой очереди приёмов из Fastify API
+	const activeControllerRef = useRef<AbortController | null>(null);
+	const requestGenerationRef = useRef(0);
+	const lastAuthHeaderRef = useRef<string | null>(null);
+
 	useEffect(() => {
 		let isMounted = true;
+		const resetClinicSnapshot = () => {
+			setClinicDisplayName(null);
+			setClinicDisplayPhone(null);
+			setClinicWifiName(null);
+			if (!isDemoShowcaseMode()) setQueueItems([]);
+		};
 		const loadLive = async () => {
+			const headers = denteClinicalReadHeaders();
+			const currentAuth = headers.Authorization ?? "";
+			const authChanged =
+				lastAuthHeaderRef.current !== null && lastAuthHeaderRef.current !== currentAuth;
+			lastAuthHeaderRef.current = currentAuth;
+
+			if (authChanged) {
+				setConnectionError(null);
+				resetClinicSnapshot();
+			}
+
+			activeControllerRef.current?.abort();
+			const requestGeneration = requestGenerationRef.current + 1;
+			requestGenerationRef.current = requestGeneration;
+			const controller = new AbortController();
+			activeControllerRef.current = controller;
+
+			const isStale = () =>
+				!isMounted ||
+				controller.signal.aborted ||
+				requestGenerationRef.current !== requestGeneration;
+
 			try {
-				const headers = denteClinicalReadHeaders();
-				if (!headers.Authorization && !isDemoShowcaseMode()) {
-					setRequiresAuth(true);
-					setConnectionError(null);
-					setQueueItems([]);
+				if (!currentAuth && !isDemoShowcaseMode()) {
+					if (!isStale()) {
+						setRequiresAuth(true);
+						setConnectionError(null);
+						resetClinicSnapshot();
+					}
 					return;
 				}
-				const res = await fetch("/api/dashboard/lounge-queue", { headers });
-				if (!isMounted) return;
+				const res = await fetch("/api/dashboard/lounge-queue", {
+					headers,
+					signal: controller.signal,
+				});
+				if (isStale()) return;
 				if (res.status === 401 || res.status === 403) {
 					setRequiresAuth(true);
 					setConnectionError(null);
-					if (!isDemoShowcaseMode()) setQueueItems([]);
+					if (!isDemoShowcaseMode()) resetClinicSnapshot();
 					return;
 				}
 				if (!res.ok) {
@@ -152,9 +188,10 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 					return;
 				}
 				const json: unknown = await res.json();
+				if (isStale()) return;
 				const unwrapped = unwrapApiEnvelope(json);
 				const parsed = parseLoungeQueuePayload(unwrapped);
-				if (!isMounted || !parsed) return;
+				if (isStale() || !parsed) return;
 
 				setRequiresAuth(false);
 				setConnectionError(null);
@@ -170,16 +207,34 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 
 				setQueueItems(parsed.items);
 			} catch (err: unknown) {
+				if (
+					controller.signal.aborted ||
+					(err instanceof Error && err.name === "AbortError") ||
+					requestGenerationRef.current !== requestGeneration ||
+					!isMounted
+				) {
+					return;
+				}
 				logger.warn("[WaitingLounge] Failed to fetch live queue:", err);
-				if (isMounted) {
-					setConnectionError("Не удалось обновить очередь: проверьте соединение с сервером клиники");
+				setConnectionError("Не удалось обновить очередь: проверьте соединение с сервером клиники");
+			} finally {
+				if (activeControllerRef.current === controller) {
+					activeControllerRef.current = null;
 				}
 			}
 		};
 
-		loadLive();
-		const interval = setInterval(loadLive, 15000);
-		return () => { isMounted = false; clearInterval(interval); };
+		void loadLive();
+		const interval = setInterval(() => {
+			void loadLive();
+		}, 15000);
+		return () => {
+			isMounted = false;
+			requestGenerationRef.current += 1;
+			activeControllerRef.current?.abort();
+			activeControllerRef.current = null;
+			clearInterval(interval);
+		};
 	}, []);
 
 	return {
