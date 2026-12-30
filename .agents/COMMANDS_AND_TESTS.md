@@ -1,6 +1,10 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-29` (`HEAD = d016582b0d`, `check-migration-drift` + `08AA` + `Batch 11`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 720592d4ef`, `Batch63 a7f7e7bedf` + `Batch70 720592d4ef` + `Batch69 c50dfc4691`):**
+> - **✅ `a7f7e7bedf` (`Batch63`, `8` ф., `+680/-66`, `7/7 mut KILLED`):** **`check:route-callers EXIT 0`** (`0` сирот, `226/226` дублей), **`route-topology 11/11`**, **`warmStandbySnapshotProducer 6/6`**, **`botStudioModal 9/9`** (`PASSED WITH SKIPS: gitleaks(бинарь-не-найден-в-PATH) check:i18n(no-i18n-staged)`). *В работе `Batch78`: `hasMore` цикл, `twainWiaScannerBridge` очередь, `isAbortError` SSOT.*
+> - **✅ `720592d4ef` (`Batch70`, `14` ф., `+135/-69`, `9/9 mut KILLED`, `tsc-shared Exit 0`):** `clinicalPricelist`, `clinicalSoapMasterCatalog`, `order804nRegistryDecomposition`, `orthopedicProtocols`, **`clinicalHelpModules.test.ts`** (починен), `check-staged-safety.test.mjs` (`A16.07.011`).
+> - **✅ `c50dfc4691` (`Batch69`, `18` ф., `+614/-77`, `9/9 mut KILLED`):** `roleRegistry.test.ts` (`127L`), `securityRbac.test.ts`, `radiologyFixerDefects.test.ts`, `telegramStaffCockpit.test.ts`, `h57d1AuthSessionsSecurity6G`, `settingsWorkspaceShellS3A`.
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = d016582b0d`, `check-migration-drift` + `08AA` + `Batch 11`):**
 > - **✅ `d016582b0d` (`scripts/check-migration-drift.mjs` + тест, `1886 ms`, `5/5 ×2`, `3/3 mut`, `205/205`):** ловит новые таблицы без `PK`, missing `UNIQUE` и невалидные `ON CONFLICT` таргеты (`EXIT 1`), предупреждает о `17` legacy PK + `4` UNIQUE до `ROT-DDL-0365` (FK-гард пока в бэклоге).
 > - **✅ `bf519632df`:** **`phantom-actor-fallback = 0`** (старый блокер `4 > 2` в `scripts/tests/quality-ratchet.test.mjs:360` снят).
 > - **✅ `b27bdd69a3`:** `payrollLaborCode137AndWarranty6G`, `doctorPayrollPieceRate`, `payrollCalculationsRealDb`, `clinicRolesAndAccountantE2E` (`×2 PASS`, `7/7 mut`).

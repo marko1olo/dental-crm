@@ -1,7 +1,8 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-30` (`HEAD = d360033497` — `W0b-R4 ACCEPT 8.6/10` + `Scout b7434746` + `B55/B68` `in-flight`):**
-> - **✅ `W0b-R4` `R4_SYNTH ACCEPT 8.6/10` (`07ffd00a` + критик `d1da1829`, `manifest_w0b_r4.json`, `152-ФЗ CLEAN`):** `foldCount=0` `11/11`, `halo=0%`, `affine<=1 LSB`, `RSS=797.3 MB`; `3` неблокирующие полировки `R4.1`. **`Batch55` прод-порт `in-flight`** (`opgR4SynthTone.ts:300-301` TS2322). **`DeepSeek 4.1` СТРОГО ЗАЛОЧЕН!**
+> **Срез `2026-12-30` (`HEAD = 720592d4ef` — `W0b-R4 ACCEPT 8.6/10` + `Batch55 a0ed963427` ✅ + `Batch69 c50dfc4691` + `Batch68/73/76/78` `in-flight`):**
+> - **✅ `W0b-R4` `R4_SYNTH ACCEPT 8.6/10` (`07ffd00a` + критик `d1da1829`, `manifest_w0b_r4.json`, `152-ФЗ CLEAN`) + `Batch55` прод-порт ✅ `a0ed963427` (`13` ф., `+3132/-114`, `12/12 mut`, `RSS=367MB`, `SHARED_TSC_EXIT=0`):** `foldCount=0` `11/11`, `halo=0%`, `affine<=1 LSB`; снесены `compressMetalHuForOpg` и `24/255` air fog из CPU/shared. **`W1` в работе `B73`**, **`W5/W6` в работе `B76`**. **`DeepSeek 4.1` СТРОГО ЗАЛОЧЕН!**
+> - **✅ `c50dfc4691` (`Batch69`, `9/9 mut KILLED`):** удалён `"superadmin"` из `DICOM_ADMIN_ROLES` (`dicomReceiverRoutes.ts`).
 > - **✅ `2b66bf51d6` (`Batch57`):** подчищен `DicomHotFolderPanel.tsx` *(но **`Scout 65f76c3b` подтвердил:** `DicomHotFolderPanel.tsx` + `DEFAULT_HOT_FOLDER_CONFIG` в `constants.ts:79-85` `enabled: true` — **несмонтированный UI-сирота**, `0` прод-импортёров; кандидат `git rm` или монтаж в `08P` с `enabled: false`!)*.
 > - **🧭 Актуализация архитектуры и DDL (`Scout b7434746`, заменяет устаревшие строки §0 ниже!):**
 >   * **Потоковая обработка (уже на диске):** `.zip/.7z/.rar` стриминг (`yauzl`/`7zip-bin`/`node-unrar-js`), `400ms×2 + fs.open + SHA-256`, **`autoCreateDraftIfNotFound: false`** (`ingestPipeline.ts:166,339`), **`pg_trgm`** (`bindingOrchestrator.ts:156-290`), **`solo_doctor`** (`dicomRoutes.ts:65-67`), **лимит распаковки = `512 MB`** (НЕ `1024 MB`!).

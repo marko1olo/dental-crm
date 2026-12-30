@@ -1,10 +1,14 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-30` (`HEAD = d360033497`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = de583b3e36`):**
+> - **✅ `de583b3e36` (`Batch60`, `14` ф., `+1008/-99`, `77/77 ×2` без `--test-force-exit`, `17/17 mut KILLED`, `PASSED WITH SKIPS: gitleaks(бинарь-не-найден-в-PATH) check:i18n(no-i18n-staged)`):** `clinicTimezone`/offset/leap-year и PG-микросекунды в `patientUpcomingAppointmentResolver.ts`; удалены фейковый SBP URL и `DENTE` копирайт (`whatsAppChatTemplates.tsx`, `whatsappTemplates.ts`, `useWhatsAppChatLogic.ts`, `useWhatsAppPatientDetails.ts`, `useMobileMessengerLogic.ts`, `usePatientWhatsappSend.ts`, `useResolvedClinicalSummaries.ts`); `.unref()` `BroadcastChannel`/таймеров и гард `mediaSessionEpoch` (`callLineManagement.ts`, `callTransferAndDtmf.ts`, `telephonyAudioStreamManager.ts`, `telephonyCallSessionEngine.ts`, `telephonyStore.ts`); тест `batch60TelephonyUpcomingTzAndWhatsapp.test.ts` (`678L`). *В работе `Batch80`: `callerLookupService:376`, `patientLastVisitResolver`/`patientNextVisitResolver`/`messagingFormatters`, `6` локалей без `DENTE`, `patientCareInstructionsEngine` без `dente.ru`, `chatMessagingAutonomy:197`.*
+> - **✅ `0ae91d9a5e` (`Batch65`, `14` ф., `+943/-488`, `7/7 mut`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` в `whatsappModules/`, `whatsappWebhookRoutes`, `webhookAuth`, `messengerBridgeFactory`, `channelRouter`, `whatsappConnectionHub` (`connectWaba`) → SSOT **`apps/api/src/services/messaging/whatsappBotConfigSelector.ts`** (`updated_at DESC NULLS LAST, id ASC`); в `waveB2RouteFactoriesBatch2.test.ts:471` сохранён **`422 MarketingConsentRequired`** (`+201 service`). *Хвосты (в работе `Batch77` + `DDL 0365`):* `botConfigs.ts:46-57` дубль, `channelOverview.ts:35` & `connectionTestersRoutes.ts:196` без сортировки, DDL `UNIQUE (organization_id, provider)`. *`[ПРОВЕРЕНО: ЧИСТО]`*: `mediaHandlerRoutes:142`, `messageSenderRoutes:107,211` (`patients`/`communicationEvents`).
+> - **✅ `c50dfc4691` (`Batch69`, `9/9 mut`):** закрыт fallback в `telegram/staffCockpit/cockpitService.ts` и `sanitizers.ts`.
+> **Предыдущий срез (`2026-12-30`, `HEAD = d360033497`):**
 > - **✅ `2b66bf51d6` (`Batch57`, `15` ф., `+999/-179`, `12/12 mut`):** `GET /api/bots/configs` возвращает массив **`whatsappConfigs[]`** (различение `cloud_api` vs `green_api`) + маска **`greenApiToken`**; подчищены `BotMessagePreviewCard.tsx`, `botZipGenerator.ts`, `MessengerBridgesSettingsCard.tsx`, `integrationsApi.ts`, `emrApi.ts`. *(Проверка `Scout 65f76c3b`: `clinic.example.com` в `10` non-doc файлах, `0` прод-утечек = `[ПРОВЕРЕНО: ЧИСТО]`.)*
 > - **✅ `351f5b5443` (`Batch58`, `48` ф., `+50/-3095`):** портирован `backendPresetId` (закрыты `404`/`400` в `TelegramStudioModal ↔ /api/telegram/*`), **`git rm 40` мёртвых файлов** (`TelegramBotStudio.css`, `telegramBotPresets.ts`, `9` `botPresets/*`, `29` `styles/studio/botStudio*.css`), снят `BotTokenStep|` в `check-copy-slop.mjs`.
 > - **✅ `a6c9b0805d` (`Batch51`, `14` ф., `127/127 ×2`, `12/12 mut`):** `clinicTimezone` во всей цепочке телефонии/ЗТЛ/портала (`BookingCalendarExport`, `BookingConfirmationDetails/View`, `DentalLabReadyInClinicModal`, `useLabOrdersModals`, `overviewDates`, `patientPortalEngine`, `useDrawerConfirmationActions`, `incomingCallConstants`, `useIncomingCallPopupController`); вычищены `DENTE`/`dente.ru/book`/`2026-09-01`/`Дежурный специалист`/`10:00`/`new Date()` и `|| 30`/`|| 5` в онбординге.
-> - **Открытые хвосты (`2026-12-30`):** `apps/web/src/components/patients/whatsapp/whatsappTemplates.ts:17,25,39-40,50` (проверить `dateStr` fallback и `clinicTimezone` в `generateAppointmentConfirmationMessage`); проверить `VkChannelPanel.tsx:239` (`Scout b7434746`).
+> - **Открытые хвосты (`2026-12-30`):** проверить `VkChannelPanel.tsx:239` (`Scout b7434746`) и очередь **`Batch80`** (`callerLookupService:376`, `patientLastVisitResolver`/`patientNextVisitResolver`/`messagingFormatters`, `6` локалей без `DENTE`, `patientCareInstructionsEngine` без `dente.ru`, `chatMessagingAutonomy:197`). *(`whatsappTemplates.ts:17,25,39-40,50` закрыт в `B60 de583b3e36`!)*
 >
 > **Предыдущий срез синхронизации `2026-12-30` (`HEAD = 2965c01f0a`):**
 > - **✅ `7c6129ab09` (`Batch49`, `17` ф., `+1275/-1942`, `18/18 ×2`, `7/7 mut`):** `/api/bots/configs` и `/api/telegram/bot/verify` перенесены в живые `integrationsApi.ts` / `telegramApi.ts` / `MessengerBridgesSettingsCard.tsx` / `TelegramChannelPanel.tsx` / `TelegramStudioModal.tsx` (`git rm 9` сирот `BotOnboardingWizard`). **Остатки:** `omnichannelBots/botConfigs.ts:70` (`waConfigs[0]`), `botZipGenerator.ts:18` (`clinic.example.com`), `BotMessagePreviewCard.tsx:52-55`.
@@ -140,7 +144,7 @@
 
 ## 📱 4. Пациентский портал саморегистрации (Mobile Self-Checkin)
 
-Реализован в соответствии со стандартами Apple Health / iOS HIG (`MobileSelfCheckinModal.tsx` и `SomaticQuestionnaireEngine.ts`). Обеспечивает бесконтактную регистрацию пациента в холле клиники со смартфона за 30 секунд.
+Реализован в соответствии со стандартами Apple Health / iOS HIG ([`MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx) и [`SelfCheckinSomaticSection.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SelfCheckinSomaticSection.tsx) / `somaticNorm.ts`). Обеспечивает бесконтактную регистрацию пациента в холле клиники со смартфона за 30 секунд.
 
 ### 4.1. Авторизация и подписание согласий ПЭП (63-ФЗ):
 1. Беспарольный вход (Phone OTP): ввод номера телефона и проверочного кода.
@@ -170,14 +174,14 @@
 
 | Назначение | Frontend компонент | Backend маршрут |
 | :--- | :--- | :--- |
-| **АТС Webhook & Events** | [`telephony.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/telephony.ts) | `POST /api/telephony/:orgId/webhook` |
+| **АТС Webhook & Events** | [`telephony/index.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/telephony/index.ts) | `POST /api/telephony/:orgId/webhook` |
 | **Поиск пациента по номеру E.164 (CTI)** | [`useServerCallerLookup.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/telephony/incomingCallDataModules/useServerCallerLookup.ts) | `GET /api/v1/telephony/lookup` / `GET /api/telephony/lookup` |
 | **Top Ambient Header Capsule** | [`TelephonyHeaderCapsule.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/telephony/headerCapsule/TelephonyHeaderCapsule.tsx) | `useTelephonyStore.ts` |
 | **Студия телефонии и журнал звонков** | [`TelephonyStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/telephony/TelephonyStudioModal.tsx) | `DirectTelephonyLauncher.tsx` (`#telephony`) |
 | **Ambient Call Popup (Регистратура)** | [`IncomingCallPopup.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/telephony/IncomingCallPopup.tsx) | `ws://localhost:4100/api/ws/telephony` |
 | **SIP Софтфон Capsule** | [`TelephonyHeaderCapsule.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/telephony/headerCapsule/TelephonyHeaderCapsule.tsx) | `useTelephonyStore.ts` |
 | **Self-Checkin Portal** | [`MobileSelfCheckinModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/MobileSelfCheckinModal.tsx) | `POST /api/portal/self-checkin` • `POST /api/portal/auth/verify-otp` |
-| **Соматическая норма** | [`SomaticQuestionnaireEngine.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SomaticQuestionnaireEngine.ts) | `evaluateSomaticRisks()` |
+| **Соматическая норма** | [`SelfCheckinSomaticSection.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/selfCheckin/SelfCheckinSomaticSection.tsx) | [`somaticNorm.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/utils/somaticNorm.ts) |
 | **Личный кабинет пациента**| [`PatientCabinetModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/portal/patientCabinet/PatientCabinetModal.tsx) | `GET /api/portal/me` • `POST /api/portal/consents/:id/sign` • `POST /api/portal/treatment-plans/:id/approve` |
 
 ---

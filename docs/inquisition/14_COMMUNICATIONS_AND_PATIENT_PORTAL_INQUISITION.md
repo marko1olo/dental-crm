@@ -1,5 +1,10 @@
 # 14. COMMUNICATIONS & PATIENT PORTAL AUDIT & RED TEAM INQUISITION
 
+> **Срез синхронизации `2026-12-30` (`HEAD = de583b3e36`):**
+> - **✅ `de583b3e36` (`Batch60`, `14` ф., `+1008/-99`, `77/77 ×2` без `--test-force-exit`, `17/17 mut KILLED`, `PASSED WITH SKIPS: gitleaks(бинарь-не-найден-в-PATH) check:i18n(no-i18n-staged)`):** `clinicTimezone`/offset/leap-year и PG-микросекунды в `patientUpcomingAppointmentResolver.ts`; удалены фейковый SBP URL и `DENTE` копирайт в WA/chat/mobile (`whatsAppChatTemplates`, `whatsappTemplates`, `useWhatsAppChatLogic/PatientDetails`, `useMobileMessengerLogic`, `usePatientWhatsappSend`, `useResolvedClinicalSummaries`); `.unref()` `BroadcastChannel`/таймеров и гард `mediaSessionEpoch` в телефонии (`callLineManagement`, `callTransferAndDtmf`, `telephonyAudioStreamManager`, `telephonyCallSessionEngine`, `telephonyStore`); новый тест `batch60TelephonyUpcomingTzAndWhatsapp.test.ts` (`678L`).
+> - **✅ `0ae91d9a5e` (`Batch65`, `7/7 mut`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` → SSOT `whatsappBotConfigSelector.ts`, сохранён `422 MarketingConsentRequired` (`+201 service`).
+> - **🟡 В работе `Batch80`:** `callerLookupService:376`, `patientLastVisitResolver`/`patientNextVisitResolver`/`messagingFormatters`, `6` локалей без `DENTE`, `patientCareInstructionsEngine` без `dente.ru`, `chatMessagingAutonomy:197`.
+
 ## 1. Обзор и архитектурный контекст (Mandates 8e, 8n, 8x, 8ap, 8wy)
 
 Аудит коммуникационной подсистемы (Телефония CTI, Софтфон, WhatsApp, Telegram) и Пациентского портала (Онлайн-запись, Терминал самообслуживания / Self-checkin, Личный кабинет пациента, Telegram Mini App).

@@ -1,7 +1,10 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = d360033497`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 720592d4ef`):**
+> - **✅ `7fb2d3d58c` (`Batch64`, `9/9 mut`):** в `ImplantPassportCard.tsx` исправлены `11` `primary-text`, `--primary-rgb` и **SVG `fill="var(--primary-fg)"`** (в очереди `B74`: `implantCatalogData:290` / `implantClinicalGeometry:308`).
+> - **✅ `20f3f583d8` (`Batch67`, `8/8 mut`):** demo-gate `TI_BASE_CATALOG` (`implantTiBaseCatalog.ts`) и `canonicalCatalogFixturesA/B` + **фикс `NaN`** в `STANDARD_IMPLANT_CATALOG` (`implantSafetyEngine.ts`).
+> - **✅ `38008589d4` (`Batch66`, `9/9 mut`):** очередь `B75` — `getClinicalBundleForToothState` (`odontogramModuleConstants:27-116,184-206`).
 > - **✅ `259ffabdfa` (`Batch54`, `8` ф., `67/67 ×2`, `7/7 mut`):** закрыты `"Soft Overdraft"` в `ChairsideEndoQuickBar.tsx`/`EndodonticStudioModal.tsx` и `clinicTimezone` в `generateEndoCardPrintHtml.ts`; выровнен `surgeryRegistry.ts` (`A16.07.017 → A16.07.011`).
 > - **✅ `abd98dcf65` (`Batch53`, `16` ф., `93 ×2`, `9/9 mut`):** `12` ф. `visit/surgery/` переведены на `text-[var(--primary-text)]` (`0/0` non-test), снят неопределённый `--primary-rgb`, `createDefaultPassportRecord` (`implantQuickPresets.ts`) без `0/0n`. *(Примечание: `ImplantPassportCard.tsx` уже чист — `0` `text-[var(--primary)]` / `0` `--primary-rgb`; 1 хит остался в `implantCatalogData.ts:290` и `implantClinicalGeometry.ts:308`.)*
 > - **✅ `00a7cb07f6` (`Batch59`, `21` ф., `10/10 mut`):** двойной demo-lock в `orthoPricelistResolver.ts`, регистронезависимый resolve `804н` в орто-роутах и `planLedgerSync`.
