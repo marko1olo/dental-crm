@@ -1,6 +1,10 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B283`, `B280`, `B273`, `B276`, `B278` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 10bb5f43f8`, `DocsSync-Wave30` — `B277`, `B287`, `B290`, `B288` ✅):**
+> - **✅ `7263cbec99` (`B290`, `10` ф., `10/10 mut`, `6/6 ×2`, `5/5` regress) · `671a3904be` (`B277`, `12` ф., `11/11 mut`, `4/4 ×2`, `72/72` regress) · `9a1664d932` (`B287`, `13` ф., `14/14 mut`) · `e9ea5efdfe` (`B288`, `13` ф., `8/8 mut`):** `ofdVerificationUrl` пустой/пробельный → `null` (**`0/0` по `apps/api/src`** incl. `fiscalRetryPolicy.ts:358`); `clinicTimeZone` проброшен во все non-QR пути ККТ (`shiftLifecycleRoutes`, `shiftReconciliationRoutes`, `kktProtocolFraming`, `fiscalQueueWorker`, `queuePayloadUtils`, `receiptRefundHandler`), `fiscalQueueDisconnectionStress.test.ts` (авторизация + режимы `KKT_FN_SERIAL`); **`apps/api/src/routes/inventory/` (`8` ф.) и `services/inventory/` `\bNumber\([^)]*Kopecks` → `0/0`** (`requireSafeKopecksNumber` + строгий `qty` в накладных) + per-patient изоляция `RangeError` в `patientBalanceAndDebtsQuery.ts`; `TreatmentPlanRouteError 404` (`8` веток, стоп 24ч отравления `idempotency_keys`); локализован offline текст ККТ (`receiptKktSender.ts`).
+> - **🟡 Открыто / Blast-Radius `Wave30`:** **`receiptCashBoxLedger.ts:176,236,296,357,424,485`** (в WT уже `.trim() || null` у `B301`; `:172,232,292,353,420,481` `|| "б/н"`); **мультифилиальный `cashBoxes.branchId`** отсутствует (`0` хитов в `apps/api/src/routes/cashbox/cashboxShiftModules/`) в `shift/open` и `x-report` (`shiftReconciliationRoutes.ts:136,230,237`); `pricelistBomQueries.ts:419,442` (`kopecksToRubles` `RangeError` после `B283`); `doctorNetSalaryBridge.ts` — доп. правки не обнаружены в `HEAD` (проверка `git log`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B283`, `B280`, `B273`, `B276`, `B278` ✅):*
 > - **✅ `a8ac398881` (`B283`, `10` ф., `9/9 mut`, `11/11 ×2`, `@dental/shared` rebuilt, `HEAD`) · `0297dece7b` (`B280`, `8` ф., `12/12 mut`, `6/6 ×2`, `52/52` regress) · `26de0f58d0` (`B273`, `10/10 mut`, `101/101` regress):** `sumKopecks` переведён на точный `BigInt`-аккумулятор с `RangeError`, в `kopecksToRubles` добавлен guard небезопасных чисел; `PatientFinancialSummary.{balanceRub,debtRub}` widened до `number | null`; филиальный `clinicTimeZone` проброшен во все QR-эмитящие пути ККТ (`paymentFiscalSaga`, `fiscalRetryPolicy`, `fiscalQueueWorker`, `mcpFiscalHandlers`, `shiftCloseHandler`, `kktShiftOperations`, `paymentSagaEngine`) + локализованный fail-fast `UNSUPPORTED_KKT_MODEL`; в `receiptKktSender` унифицированы `ofdVerificationUrl: ""` / `hardwareWarning: string | null`.
 > - **✅ `3da7c938ef` (`B276`, `9/9 mut`) · `bc1dc2168e` (`B278`, `15/15 mut`):** `actorUserId` во всех `6` `treatmentPlan/*` + `404` dropout + `orgId innerJoin`; `dente-clinic.ru` в `routes/integrations/` → **`0/0`**.
 > - **🟡 Открыто (`Wave29`):** **`pricelistBomQueries.ts:419,442`** (`B283` находка — `kopecksToRubles` может бросить `RangeError` на небезопасной сумме); `routes/inventory/` `Number(*Kopecks)` (`HEAD = 6f/16h`, `WT = 0h` в работе) + `services/inventory/fefoModules/` (`2f/2h`: `batchReceiving.ts:109`, `fefoDeficitResolver.ts:48`).
@@ -415,7 +419,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 
 ## 🏢 5. Экспорт в 1С:Предприятие 8.3 (CommerceML 2.09)
 
-Служит для бесшовной передачи данных о выручке, медицинских услугах, списании медикаментов и зарплате в 1С:Бухгалтерию предприятия 8.3 и 1С:Медицина.
+Передаёт данные о выручке, медицинских услугах, списании медикаментов и зарплате в 1С:Бухгалтерию предприятия 8.3 и 1С:Медицина.
 
 ### 5.1. План счетов бухгалтерского учета РФ:
 * Счет 50.01 — Касса организации (наличные платежи регистратуры).

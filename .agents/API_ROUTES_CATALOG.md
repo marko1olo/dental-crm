@@ -1,6 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B270`, `B273`, `B274`, `B276`, `B278`, `B280`, `B283`, `B285` ✅):**
+> **Срез `2026-12-30` (`HEAD = 10bb5f43f8`, `DocsSync-Wave30` — `B277`, `B287`, `B288`, `B290`, `B292`, `B284` ✅):**
+> - **✅ `7263cbec99` (`B290`, `10/10 mut`) · `9a1664d932` (`B287`, `14/14 mut`) · `671a3904be` (`B277`, `11/11 mut`) · `e9ea5efdfe` (`B288`, `8/8 mut`) · `43d3f6b3d6` (`B284`, `10/10 mut`):** `/api/fiscal/x-report` (`shiftReconciliationRoutes.ts:136,230,237`: `GET` READ ONLY, `POST` non-blocking KKT вне PG TX + `clinicTimeZone`), `ofdVerificationUrl ?? null|undefined` → **`0/0`**; `visitCdaExport.ts` (`resolveVisitClinicContactInTx`) + `warranty/createCertificateRoute.ts` (`setWhere patientId` + `409`); **`routes/inventory/` (`8` ф.) `\bNumber\([^)]*Kopecks` → `0/0`**; `resolveVerifiedActorUserId.ts` SSOT (`dmsRegistries`, `licensingRoutes`, `6` `treatmentPlan/*`) + `TreatmentPlanRouteError 404` (`8` веток); публичная страница `/implant-passport/<code>` (`PublicImplantPassportPage.tsx`, `4-state PNG pending`).
+> - **🟡 В очереди коммита WT / Blast-Radius (`не в HEAD`):** **`/api/onboarding/*`** (`apps/api/src/routes/onboarding/index.ts:187-198` `409 ClinicNameRequired`, `B294`); **`/api/public/feeds/:orgSlug/yandex-medicine.yml`** (`batch291AggregatorsSafeOrigin6G.test.ts`, `B291`); `calendarSyncRoutes.ts:245,279` (`webcalUrl: webcal://${host}${feedPath}` spoofing risk); `cashboxShiftModules` (`0` хитов `branchId` в `shift/open` и `x-report`); `telegramCareRequestsAndCallbacks.ts:165,205` (`1f/2h` литерала `actorUserId: null`; `endoRoutes.ts:440` `principal?.userId ?? null`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B270`, `B273`, `B274`, `B276`, `B278`, `B280`, `B283`, `B285` ✅):*
 > - **✅ `3da7c938ef` (`B276`, `9/9 mut`, `route-factories OK`) · `26de0f58d0` (`B273`, `10/10 mut`) · `0297dece7b` (`B280`, `12/12 mut`) · `bc1dc2168e` (`B278`, `15/15 mut`) · `1e67f145aa` (`B270`, `10/10 mut`) · `a8ac398881` (`B283`, `9/9 mut`) · `a4b2351940` (`B285`, `6/6 mut`):** `actorUserId` во всех `6` `treatmentPlan/*` (`0/0`; остаток `routes/`: `telegramCareRequestsAndCallbacks.ts:165,205` `1f/2h`), `404 TreatmentPlanNotFound` на `create-dropout-recall`, `orgId innerJoin`; детерминированный активный врач и филиал визита в `egiszRoutes`, `setWhere patientId` + `throw 409` в `createCertificateRoute`, `dicomwebRegistration` 403/503 под личный вход клинической роли, `receiptKktSender` `ofdVerificationUrl: ""`/`hardwareWarning: string | null`; филиальный `clinicTimeZone` во всех QR-путях ККТ + `UNSUPPORTED_KKT_MODEL`; **`dente-clinic.ru` в `routes/integrations/` → `0/0`**; `409 ClinicNameRequired` на пробельное имя; **`eq1` (`=`/`:`) долг → `0/0`** (`6f/10h` в `src/`: `6` негативных тест-проб + `4` комм.).
 > - **🟡 Открыто (`Wave29`):** `routes/inventory/` `Number(*Kopecks)` (`HEAD = 6f/16h`, `WT = 0h` в работе); `telegramCareRequestsAndCallbacks.ts:165,205` (`actorUserId: null`).
 >
@@ -55,7 +59,7 @@
 > 🛑 ЗАКОН ОТСУТСТВИЯ ТУПИКОВ (ZERO DEAD-ENDS — МАНДАТ 8n):
 > Маршруты спроектированы так, чтобы никогда не возвращать блокирующие 400/403 ошибки на легитимные врачебные и кассовые действия при отсутствии второстепенных реквизитов.
 
-Этот документ представляет собой исчерпывающий архитектурный реестр всех HTTP и WebSocket маршрутов сервера Fastify (`apps/api/src/server.ts`), входящих параметров, Zod-валидации, ролевого доступа (RBAC) и связанных таблиц PostgreSQL Drizzle ORM.
+Архитектурный реестр HTTP и WebSocket маршрутов сервера Fastify (`apps/api/src/server.ts`), входящих параметров, Zod-валидации, ролевого доступа (RBAC) и связанных таблиц PostgreSQL Drizzle ORM.
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 api_routes=1469 non_api_routes=136 route_files=1196 openapi_paths=1416 openapi_ops=1634 factories_total=1696 tenant_query=501 tenant_mutation=623 stream=308 public=225 webhook=39 uncalled_internal=433 multi_callers=323 dynamic_fetch=16 -->
 

@@ -1,6 +1,11 @@
 # TOM 08Q — МАСТЕР-ПЛАН ЛИКВИДАЦИИ CSS-ЗООПАРКА (1,260 CSS → ЕДИНАЯ СИСТЕМА UI-ПРИМИТИВОВ `Dente*`) ДЛЯ ВОЛНЫ ГЕЛИЕВ / ГИДРОГЕНОВ
 
-> **Синхронизация шапки `2026-12-29` (`HEAD = 7cbdac8ec5`):**
+> **Синхронизация шапки `2026-12-30` (`HEAD = 10bb5f43f8`, `DocsSync-Wave30`):**
+> - **7-токенные status-фолбэки (`B289 a402589d44`, `27` компонентов/страниц, `50` фолбэков):** `var(--(?:warn-border|bad-border|bad-line|bad-soft|rust-soft|warning-soft|danger-soft),)` в `apps/web/src` non-test → **`0/0`**!
+> - **Глобальные `styles/` `--danger`/`--warn-line` (`B292 10bb5f43f8` + `B286`):** `apps/web/src/styles/` `var(--(?:warn-line|danger),)` → **`0/0`** (закрыты `migration-autopilot.css`, `onboardingStepDoctor.css`).
+> - **Живые CSS-остатки (`2026-12-30`):** `web_4tok_fallbacks` (`var(--(?:warn-line|danger|warning|rust),)` non-test) = **`72f/113h`**; `web_broad_status_fallbacks` = **`26f/33h`**; `web_rgba_30_41_59` = **`5f/5h`** (все `5` в `odontogram/gate0/*`); `01-tokens.css:725` (`:root[data-theme="contrast"]`: `--bad-line: var(--bad-fg)` `#7f1d1d` vs `--bad-bg: #fecaca` на `:723` — сверить с `B301`); `emrDiagnosisAndBlack.css:6-21` (сырые hex `#059669/#dc2626/#0284c7`), `CopilotVoiceStenographer.css`, `copilotStudio.css`, `emrStyles/{emrLayoutAndHeader,emrMobileSheet,emrSomaticNormQuickBar,emrTreatmentProtocol}.css`, `#0f151b` (`14f/25h` в `imaging/`+`radiology/`).
+>
+> *Предыдущая синхронизация шапки `2026-12-29` (`HEAD = 7cbdac8ec5`):*
 > - **Dark Harmony (`b27bdd69a3`):** в `apps/web/src/styles/modules/dark-theme-harmony.css` расширено покрытие **`6×19=114`** селекторов для всех тёмных тем (`dark`/`night`/`oled`/`ocean`/`emerald`/`cyber_xray`).
 > - **Контраст и fallback hex (`Batch18` в работе):** `apps/web/src/styles/layers/01-tokens.css:911-945` (`emerald`: `--teal-dark/--teal-2: #10b981` `3.83:1` на `#064e3b`, `--primary: #047857` `2.24:1` на `#022013` / `5.48:1` с `#fff`, в очереди `Batch18` отмечен `3.49:1` — сверить точный селектор); `apps/web/src/styles/checkoutStyles/checkoutFiscalFeedback.css:31` (`var(--surface-alt, #1e293b)`); `apps/web/src/styles/modules/list-redesign.css:233,392` (`var(--surface-alt, #f8fafc)`).
 > - **Высота модалок `max-h-[88dvh]`:** закрыты `FamilyWallet`/`Dsd`/`Document` (`927d367dc3`), остаток (`botStudioModal.css:25` `94vh`, `8` `92vh`, `15` `90vh`) добивается в **`Batch14`**.
