@@ -5,6 +5,7 @@
  * with AbortSignal support and zero-secret logging for Cloud API & 1C OData connectors.
  */
 
+import { combineAbortSignals } from "../../../lib/outboundCircuitBreaker.js";
 import {
 	createApiLogger,
 	safeLogError,
@@ -141,17 +142,21 @@ export async function fetchWithRateLimitAndRetry(
 
 	for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
 		await options.limiter.acquire(options.signal);
-		const timeoutSig = AbortSignal.timeout(requestTimeoutMs);
-		const combinedSignal = options.signal
-			? AbortSignal.any([options.signal, timeoutSig])
-			: timeoutSig;
+		const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+			requestTimeoutMs,
+			options.signal,
+		);
 
 		let response: Response;
 		try {
-			response = await fetchFn(options.url, {
-				...(options.init ?? {}),
-				signal: combinedSignal,
-			});
+			try {
+				response = await fetchFn(options.url, {
+					...(options.init ?? {}),
+					signal: combinedSignal,
+				});
+			} finally {
+				cleanupAbort();
+			}
 		} catch (err: unknown) {
 			if (options.signal?.aborted) throw err;
 			if (attempt >= maxRetries) {

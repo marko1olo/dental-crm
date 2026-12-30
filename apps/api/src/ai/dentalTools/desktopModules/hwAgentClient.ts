@@ -3,6 +3,7 @@
  * @description Типизированный loopback HTTP-клиент к локальному Electron dente-hw-agent (`DENTE_HW_AGENT_URL`).
  */
 
+import { combineAbortSignals } from "../../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { aiLogger } from "../../aiLogger.js";
 
@@ -111,10 +112,10 @@ export async function requestHwAgent<T extends Record<string, unknown> = Record<
 
 	const targetUrl = new URL(routePath.startsWith("/") ? routePath : `/${routePath}`, parsedBase);
 	const timeoutMs = Math.max(500, Math.min(30_000, options?.timeoutMs ?? DEFAULT_HW_AGENT_TIMEOUT_MS));
-	const timeoutSignal = AbortSignal.timeout(timeoutMs);
-	const effectiveSignal = options?.signal
-		? AbortSignal.any([options.signal, timeoutSignal])
-		: timeoutSignal;
+	const { signal: effectiveSignal, cleanup: cleanupAbort } = combineAbortSignals(
+		timeoutMs,
+		options?.signal,
+	);
 
 	try {
 		const headers: Record<string, string> = {
@@ -207,5 +208,7 @@ export async function requestHwAgent<T extends Record<string, unknown> = Record<
 			code: "DESKTOP_AGENT_UNREACHABLE",
 			error: `Не удалось связаться с локальным агентом DENTE Desktop: ${msg}`,
 		};
+	} finally {
+		cleanupAbort();
 	}
 }

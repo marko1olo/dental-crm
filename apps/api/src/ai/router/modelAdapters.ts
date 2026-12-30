@@ -22,7 +22,7 @@ import {
 	GROQ_QWEN_MAX_OUTPUT_TOKENS,
 	MIN_REASONING_MAX_TOKENS,
 } from "./routerTypes.js";
-import { maskApiKey, maskKeysInText } from "./keyPoolManager.js";
+import { maskApiKey, scrubSecretErrorText } from "./keyPoolManager.js";
 import {
 	normalizeRfOrLocalChatProvider,
 	resolveGigaChatAccessToken,
@@ -243,19 +243,7 @@ export function resolveDefaultGeminiModel(
 	);
 }
 
-function scrubValidationErrorText(
-	rawText: string,
-	secrets: readonly (string | undefined)[],
-): string {
-	let sanitized = rawText;
-	for (const secret of secrets) {
-		const trimmed = secret?.trim();
-		if (trimmed && trimmed.length >= 6 && trimmed !== "ollama") {
-			sanitized = sanitized.split(trimmed).join("***REDACTED***");
-		}
-	}
-	return maskKeysInText(sanitized);
-}
+const scrubValidationErrorText = scrubSecretErrorText;
 
 /**
  * Live health-check probe for Google Gemini API key availability without leaking secrets.

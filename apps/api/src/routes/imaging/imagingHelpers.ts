@@ -2,6 +2,7 @@ import { setImmediate as yieldImmediate } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import {
 	requireVerifiedPrincipal,
 	type VerifiedPrincipal,
@@ -185,14 +186,15 @@ export async function runAbortableImagingScan<T>(
 	operation: (options: ApiDicomScanOptions) => Promise<T>,
 ) {
 	const requestSignal = createImagingRequestAbortSignal(request);
-	const timeoutSignal = AbortSignal.timeout(300_000);
-	const signal = AbortSignal.any([requestSignal, timeoutSignal]);
+	const { signal, cleanup: cleanupAbort } = combineAbortSignals(300_000, requestSignal);
 
 	try {
 		return await operation({ signal });
 	} catch (error) {
 		if (isApiDicomScanAbortError(error)) return sendImagingScanCancelled(reply);
 		throw error;
+	} finally {
+		cleanupAbort();
 	}
 }
 

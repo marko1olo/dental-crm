@@ -16,7 +16,10 @@ import {
 	taxDeductionSubmissions,
 } from "../../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../../db/settingsQuery.js";
-import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord, readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { configuredTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
 import { enqueueMessage } from "../../communications/dispatcher.js";
@@ -265,13 +268,10 @@ export async function exportTaxSubmissionTksZipOffTx(
 		const resp = await outboundCircuitBreakerRegistry.execute<Response>(
 			`tks_${tksChannel}`,
 			async (breakerSignal) => {
-				const timeoutController = new AbortController();
-				const timer = setTimeout(() => timeoutController.abort(), 12_000);
-				timer.unref?.();
-				const combinedSignal =
-					typeof AbortSignal.any === "function"
-						? AbortSignal.any([breakerSignal, timeoutController.signal])
-						: timeoutController.signal;
+				const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					12_000,
+					breakerSignal,
+				);
 				try {
 					const fetchImpl = deps?.fetchFn ?? globalThis.fetch;
 					return await fetchImpl(safeUploadUrl, {
@@ -290,7 +290,7 @@ export async function exportTaxSubmissionTksZipOffTx(
 						signal: combinedSignal,
 					});
 				} finally {
-					clearTimeout(timer);
+					cleanupAbort();
 				}
 			},
 			{ requestTimeoutMs: 12_000 },

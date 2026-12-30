@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { getDoctorPreferencesFromDb, saveDoctorPreferencesInDb } from "../../db/doctorPreferencesQuery.js";
 import { runDetachedInTenantCtx, type TenantDb } from "../../db/rls.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
@@ -549,14 +550,11 @@ export function schedulePostTurnMemoryEvaluation(
 	const taskId = randomUUID();
 	const controller = new AbortController();
 	activeMemoryEvalControllers.set(taskId, controller);
-	const effectiveSignal =
-		params.signal && typeof AbortSignal.any === "function"
-			? AbortSignal.any([params.signal, controller.signal])
-			: controller.signal;
-	const onExternalAbort = (): void => controller.abort();
-	if (params.signal && typeof AbortSignal.any !== "function") {
-		params.signal.addEventListener("abort", onExternalAbort, { once: true });
-	}
+	const { signal: effectiveSignal, cleanup: cleanupAbort } = combineAbortSignals(
+		undefined,
+		params.signal,
+		controller.signal,
+	);
 	void evaluateAndPersistPostTurnMemory({
 		...params,
 		signal: effectiveSignal,
@@ -569,9 +567,7 @@ export function schedulePostTurnMemoryEvaluation(
 			);
 		})
 		.finally(() => {
-			if (params.signal && typeof AbortSignal.any !== "function") {
-				params.signal.removeEventListener("abort", onExternalAbort);
-			}
+			cleanupAbort();
 			activeMemoryEvalControllers.delete(taskId);
 		});
 	return true;

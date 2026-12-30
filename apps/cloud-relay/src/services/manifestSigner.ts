@@ -909,12 +909,25 @@ export class ManifestSignerService {
 			return true;
 		};
 
-		const primaryRoutes = this.llmRoutes.filter(
-			(route) => isRouteEligible(route) && spec.primaryRoles.includes(route.role),
-		);
-		const fallbackRoutes = this.llmRoutes.filter(
-			(route) => isRouteEligible(route) && spec.fallbackRoles.includes(route.role),
-		);
+		const collectRoutesByRoleOrder = (
+			roles: readonly RelayLlmRouteDescriptor["role"][],
+		): RelayLlmRouteDescriptor[] => {
+			const seen = new Set<RelayLlmRouteDescriptor>();
+			const ordered: RelayLlmRouteDescriptor[] = [];
+			for (const role of roles) {
+				for (const route of this.llmRoutes) {
+					if (route.role !== role || !isRouteEligible(route) || seen.has(route)) {
+						continue;
+					}
+					seen.add(route);
+					ordered.push(route);
+				}
+			}
+			return ordered;
+		};
+
+		const primaryRoutes = collectRoutesByRoleOrder(spec.primaryRoles);
+		const fallbackRoutes = collectRoutesByRoleOrder(spec.fallbackRoles);
 
 		const primaryActiveList: string[] = [];
 		const primaryActiveSet = new Set<string>();

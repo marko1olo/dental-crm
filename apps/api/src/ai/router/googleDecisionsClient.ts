@@ -15,6 +15,7 @@
 
 import { createHash } from "node:crypto";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord, parseJsonStringSafe } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { getSharedKeepAliveFetch } from "../network/proxyDispatcher.js";
@@ -517,18 +518,10 @@ export class GoogleDecisionsClient {
 					input: [{ type: "text", text: textVal }],
 					questions,
 				});
-				const controller = new AbortController();
-				const timer = setTimeout(() => controller.abort(), perReqMs);
-				timer.unref?.();
-
-				const linkedSignal =
-					options?.signal && typeof AbortSignal.any === "function"
-						? AbortSignal.any([options.signal, controller.signal])
-						: controller.signal;
-				const onExternalAbort = () => controller.abort();
-				if (options?.signal && typeof AbortSignal.any !== "function") {
-					options.signal.addEventListener("abort", onExternalAbort, { once: true });
-				}
+				const { signal: linkedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					perReqMs,
+					options?.signal,
+				);
 
 				try {
 					const sealedRes = await executeSealedGatewayRequest({
@@ -616,10 +609,7 @@ export class GoogleDecisionsClient {
 						"[googleDecisionsClient] Sealed relay decision request failed",
 					);
 				} finally {
-					clearTimeout(timer);
-					if (options?.signal && typeof AbortSignal.any !== "function") {
-						options.signal.removeEventListener("abort", onExternalAbort);
-					}
+					cleanupAbort();
 				}
 			}
 
@@ -691,18 +681,10 @@ export class GoogleDecisionsClient {
 
 				const perReqMs = Math.min(DECISION_DEFAULT_PER_REQUEST_TIMEOUT_MS, rem);
 				const keyHash = hashDecisionKey(apiKey);
-				const controller = new AbortController();
-				const timer = setTimeout(() => controller.abort(), perReqMs);
-				timer.unref?.();
-
-				const linkedSignal =
-					options?.signal && typeof AbortSignal.any === "function"
-						? AbortSignal.any([options.signal, controller.signal])
-						: controller.signal;
-				const onExternalAbort = () => controller.abort();
-				if (options?.signal && typeof AbortSignal.any !== "function") {
-					options.signal.addEventListener("abort", onExternalAbort, { once: true });
-				}
+				const { signal: linkedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					perReqMs,
+					options?.signal,
+				);
 
 				try {
 					const resp = await this.fetchFn(this.endpointUrl, {
@@ -814,10 +796,7 @@ export class GoogleDecisionsClient {
 						"[googleDecisionsClient] Decision request failed; trying next key",
 					);
 				} finally {
-					clearTimeout(timer);
-					if (options?.signal && typeof AbortSignal.any !== "function") {
-						options.signal.removeEventListener("abort", onExternalAbort);
-					}
+					cleanupAbort();
 				}
 			}
 		}

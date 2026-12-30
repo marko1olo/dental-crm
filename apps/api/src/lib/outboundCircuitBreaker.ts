@@ -81,41 +81,106 @@ function shouldTripStatus(status: number, tripOn429: boolean): boolean {
 	return false;
 }
 
-function combineAbortSignals(
-	timeoutMs: number,
+export interface CombinedAbortSignal {
+	readonly signal: AbortSignal;
+	readonly cleanup: () => void;
+}
+
+/**
+ * Combines an optional timeout (ms) with up to two external AbortSignals.
+ * Handles runtimes without `AbortSignal.any` / `AbortSignal.timeout`, skips
+ * timer/listener allocation for pre-aborted signals or non-positive timeouts,
+ * marks fallback timers with `.unref?.()`, and provides idempotent cleanup.
+ */
+export function combineAbortSignals(
+	timeoutMs: number | undefined,
 	externalSignal?: AbortSignal | undefined,
-): { readonly signal: AbortSignal; readonly cleanup: () => void } {
-	const safeTimeoutMs = Math.max(250, timeoutMs);
-	if (!externalSignal) {
+	extraSignal?: AbortSignal | undefined,
+): CombinedAbortSignal {
+	const signals: AbortSignal[] = [];
+	if (externalSignal) signals.push(externalSignal);
+	if (extraSignal && extraSignal !== externalSignal) signals.push(extraSignal);
+
+	for (const sig of signals) {
+		if (sig.aborted) {
+			return { signal: sig, cleanup: () => {} };
+		}
+	}
+
+	const hasValidTimeout =
+		typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0;
+	const safeTimeoutMs = hasValidTimeout ? Math.max(1, Math.floor(timeoutMs)) : 0;
+
+	if (!hasValidTimeout) {
+		if (signals.length === 0) {
+			return { signal: new AbortController().signal, cleanup: () => {} };
+		}
+		if (signals.length === 1) {
+			const only = signals[0];
+			if (only) {
+				return { signal: only, cleanup: () => {} };
+			}
+		}
+	}
+
+	if (signals.length === 0 && typeof AbortSignal.timeout === "function") {
 		return {
 			signal: AbortSignal.timeout(safeTimeoutMs),
 			cleanup: () => {},
 		};
 	}
-	if (typeof AbortSignal.any === "function") {
+
+	if (
+		typeof AbortSignal.any === "function" &&
+		(!hasValidTimeout || typeof AbortSignal.timeout === "function")
+	) {
+		const nativeList = hasValidTimeout
+			? [...signals, AbortSignal.timeout(safeTimeoutMs)]
+			: signals;
 		return {
-			signal: AbortSignal.any([externalSignal, AbortSignal.timeout(safeTimeoutMs)]),
+			signal: AbortSignal.any(nativeList),
 			cleanup: () => {},
 		};
 	}
+
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), safeTimeoutMs);
-	timer.unref?.();
-	let onExternalAbort: (() => void) | undefined;
-	if (externalSignal.aborted) {
-		controller.abort();
-	} else {
-		onExternalAbort = () => controller.abort();
-		externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+	let cleaned = false;
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	if (hasValidTimeout) {
+		timer = setTimeout(() => {
+			controller.abort(
+				new DOMException("The operation timed out.", "TimeoutError"),
+			);
+		}, safeTimeoutMs);
+		timer.unref?.();
 	}
+
+	const listeners: Array<{ sig: AbortSignal; fn: () => void }> = [];
+	const cleanup = (): void => {
+		if (cleaned) return;
+		cleaned = true;
+		if (timer !== null) {
+			clearTimeout(timer);
+			timer = null;
+		}
+		for (const { sig, fn } of listeners) {
+			sig.removeEventListener("abort", fn);
+		}
+		listeners.length = 0;
+	};
+
+	for (const sig of signals) {
+		const onAbort = (): void => {
+			cleanup();
+			controller.abort(sig.reason);
+		};
+		listeners.push({ sig, fn: onAbort });
+		sig.addEventListener("abort", onAbort, { once: true });
+	}
+
 	return {
 		signal: controller.signal,
-		cleanup: () => {
-			clearTimeout(timer);
-			if (onExternalAbort) {
-				externalSignal.removeEventListener("abort", onExternalAbort);
-			}
-		},
+		cleanup,
 	};
 }
 
@@ -307,8 +372,10 @@ export class OutboundCircuitBreakerRegistry {
 			| undefined,
 	): Promise<T> {
 		const { entry, isHalfOpenProbe } = this.acquireSlot(circuitKey, options);
-		const timeoutMs =
-			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+		const timeoutMs = Math.max(
+			250,
+			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+		);
 		const { signal, cleanup } = combineAbortSignals(timeoutMs, options?.signal);
 
 		try {
@@ -349,8 +416,10 @@ export class OutboundCircuitBreakerRegistry {
 			| undefined,
 	): Promise<Response> {
 		const { entry, isHalfOpenProbe } = this.acquireSlot(circuitKey, options);
-		const timeoutMs =
-			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+		const timeoutMs = Math.max(
+			250,
+			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+		);
 		const externalSignal = init?.signal ?? undefined;
 		const { signal, cleanup } = combineAbortSignals(timeoutMs, externalSignal);
 		const tripOn429 = options?.tripOn429 === true;

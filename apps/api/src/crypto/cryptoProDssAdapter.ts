@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../lib/outboundCircuitBreaker.js";
 import { readResponseTextBounded } from "../lib/safeHttpJson.js";
 import { MedLegalDomainError } from "../services/medlegal/signingEngine/types.js";
 import {
@@ -109,13 +112,10 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 	const response = await outboundCircuitBreakerRegistry.execute<Response>(
 		"cryptopro_dss",
 		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), 15_000);
-			timer.unref?.();
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
+			const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+				15_000,
+				breakerSignal,
+			);
 			try {
 				const fetchImpl = params.fetchFn ?? globalThis.fetch;
 				return await fetchImpl(safeSignUrl, {
@@ -141,7 +141,7 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 					signal: combinedSignal,
 				});
 			} finally {
-				clearTimeout(timer);
+				cleanupAbort();
 			}
 		},
 		{ requestTimeoutMs: 15_000 },

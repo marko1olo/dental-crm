@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { WebSocket } from "ws";
 import type { z } from "zod";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { encodeDcr1Frame } from "./dcr1FrameCodec.js";
 import { sanitizeTunnelHeaders } from "./relaySecurity.js";
 import {
@@ -211,8 +212,10 @@ export async function executeBinaryTunnelRequest(
 
 	const sanitizedHeaders = sanitizeTunnelHeaders(head.headers);
 	const timeoutMs = ctx.config.requestTimeoutMs ?? 60_000;
-	const timeoutSignal = AbortSignal.timeout(timeoutMs);
-	const combinedSignal = AbortSignal.any([entry.controller.signal, timeoutSignal]);
+	const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+		timeoutMs,
+		entry.controller.signal,
+	);
 	const localBase = resolveLocalHttpBaseUrl(ctx.app, ctx.config);
 
 	try {
@@ -290,5 +293,7 @@ export async function executeBinaryTunnelRequest(
 			"LocalExecutionError",
 			`Ошибка обработки запроса локальным Fastify: ${errorMsg}`,
 		);
+	} finally {
+		cleanupAbort();
 	}
 }

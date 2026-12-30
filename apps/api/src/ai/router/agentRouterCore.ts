@@ -33,6 +33,7 @@ import {
 	parseRetryAfterMs,
 	resolveProviderBudgetKey,
 	sanitizeProviderBudgetMessage,
+	scrubSecretErrorText,
 } from "./keyPoolManager.js";
 import { isAbortError as isSharedAbortError } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -52,6 +53,7 @@ import {
 	splitGatewayUrlAndPath,
 } from "../sealedGatewayTransport.js";
 import {
+	combineAbortSignals,
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
 } from "../../lib/outboundCircuitBreaker.js";
@@ -794,24 +796,8 @@ export class AgentRouterClient {
 				}
 			}
 
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), timeoutMs);
-			timer.unref?.();
-
-			let linkedSignal: AbortSignal = controller.signal;
-			let onExternalAbort: (() => void) | undefined;
-			if (params.signal) {
-				if (typeof AbortSignal.any === "function") {
-					linkedSignal = AbortSignal.any([params.signal, controller.signal]);
-				} else if (params.signal.aborted) {
-					controller.abort();
-				} else {
-					onExternalAbort = () => controller.abort();
-					params.signal.addEventListener("abort", onExternalAbort, {
-						once: true,
-					});
-				}
-			}
+			const abortCombo = combineAbortSignals(timeoutMs, params.signal);
+			const linkedSignal = abortCombo.signal;
 
 			try {
 				if (useDirectRfProvider && rfProviderKind) {
@@ -832,7 +818,7 @@ export class AgentRouterClient {
 							signal: linkedSignal,
 						},
 					);
-					clearTimeout(timer);
+					abortCombo.cleanup();
 					const data = restoreResponseWithPrivacy(rawRfResponse, guard.session);
 					if (!params.apiKey && !isAuthOptionalLocal) {
 						this.keyPool.noteKeySuccess(key, targetModel);
@@ -916,7 +902,7 @@ export class AgentRouterClient {
 					},
 				);
 
-				clearTimeout(timer);
+				abortCombo.cleanup();
 
 				if (response.ok) {
 					const { data: parsedBody, parseFailed } = await parseResponseJsonSafe(
@@ -967,9 +953,10 @@ export class AgentRouterClient {
 				const lowerErr = errorText.toLowerCase();
 				const isWorkspaceBudget403 =
 					status === 403 && isBudgetOrQuotaExceeded403(status, errorText);
+				const scrubbedErrorText = scrubSecretErrorText(errorText, [key, params.apiKey]);
 				const sanitizedOutcomeDetail = isWorkspaceBudget403
 					? "HTTP 403: provider_budget_exhausted"
-					: `HTTP ${status}: ${sanitizeProviderBudgetMessage(maskKeysInText(errorText))}`;
+					: `HTTP ${status}: ${sanitizeProviderBudgetMessage(scrubbedErrorText)}`;
 				recordModelCallOutcome({
 					slot: params.manifestSlot ?? "clinical_reasoning",
 					modelId: targetModel,
@@ -1047,7 +1034,7 @@ export class AgentRouterClient {
 					throw new AgentRouterModelOverloadedError(
 						targetModel,
 						banDurationSec,
-						errorText,
+						scrubbedErrorText,
 					);
 				}
 
@@ -1099,12 +1086,12 @@ export class AgentRouterClient {
 							maskedKey: maskApiKey(key),
 							status: 429,
 							cooldownMs: parsedRetry.cooldownMs,
-							detail: maskKeysInText(errorText).slice(0, 120),
+							detail: scrubbedErrorText.slice(0, 120),
 						},
 						"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
 					);
 					errors.push(
-						`Key ${maskApiKey(key)}: 429 Rate Limit (${maskKeysInText(errorText).slice(0, 100)})`,
+						`Key ${maskApiKey(key)}: 429 Rate Limit (${scrubbedErrorText.slice(0, 100)})`,
 					);
 					continue;
 				}
@@ -1123,7 +1110,7 @@ export class AgentRouterClient {
 						this.keyPool.noteProviderBudgetExhausted(
 							providerBudgetKey,
 							AUTH_ERROR_COOLDOWN_MS,
-							errorText,
+							scrubbedErrorText,
 						);
 					}
 					logger.warn(
@@ -1195,16 +1182,16 @@ export class AgentRouterClient {
 						);
 					}
 					errors.push(
-						`Key ${maskApiKey(key)}: HTTP ${status} (${maskKeysInText(errorText).slice(0, 100)})`,
+						`Key ${maskApiKey(key)}: HTTP ${status} (${scrubbedErrorText.slice(0, 100)})`,
 					);
 					continue;
 				}
 
 				throw new Error(
-					`AgentRouter HTTP ${status} error with key ${maskApiKey(key)}: ${maskKeysInText(errorText).slice(0, 300)}`,
+					`AgentRouter HTTP ${status} error with key ${maskApiKey(key)}: ${scrubbedErrorText.slice(0, 300)}`,
 				);
 			} catch (err: unknown) {
-				clearTimeout(timer);
+				abortCombo.cleanup();
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
 					err instanceof AgentRouterProviderBudgetExhaustedError ||
@@ -1239,19 +1226,17 @@ export class AgentRouterClient {
 				}
 
 				const msg = err instanceof Error ? err.message : String(err);
+				const safeMsg = scrubSecretErrorText(msg, [key, params.apiKey]);
 				if (!params.apiKey) {
 					this.keyPool.noteKeyFailure(
 						key,
 						SERVER_ERROR_COOLDOWN_MS,
-						`Network error: ${msg}`,
+						`Network error: ${safeMsg}`,
 					);
 				}
-				errors.push(`Key ${maskApiKey(key)}: Network error: ${msg}`);
+				errors.push(`Key ${maskApiKey(key)}: Network error: ${safeMsg}`);
 			} finally {
-				clearTimeout(timer);
-				if (onExternalAbort && params.signal) {
-					params.signal.removeEventListener("abort", onExternalAbort);
-				}
+				abortCombo.cleanup();
 			}
 		}
 
@@ -1500,24 +1485,8 @@ export class AgentRouterClient {
 				}
 			}
 
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), timeoutMs);
-			timer.unref?.();
-
-			let linkedSignal: AbortSignal = controller.signal;
-			let onExternalAbort: (() => void) | undefined;
-			if (params.signal) {
-				if (typeof AbortSignal.any === "function") {
-					linkedSignal = AbortSignal.any([params.signal, controller.signal]);
-				} else if (params.signal.aborted) {
-					controller.abort();
-				} else {
-					onExternalAbort = () => controller.abort();
-					params.signal.addEventListener("abort", onExternalAbort, {
-						once: true,
-					});
-				}
-			}
+			const abortCombo = combineAbortSignals(timeoutMs, params.signal);
+			const linkedSignal = abortCombo.signal;
 
 			try {
 				if (useDirectRfProvider && rfProviderKind) {
@@ -1576,7 +1545,7 @@ export class AgentRouterClient {
 							signal: linkedSignal,
 						},
 					);
-					clearTimeout(timer);
+					abortCombo.cleanup();
 					const trailingChunk = streamChunkRestorer.flush();
 					if (trailingChunk) {
 						callbacks.onChunk?.(trailingChunk);
@@ -1671,7 +1640,7 @@ export class AgentRouterClient {
 					},
 				);
 
-				clearTimeout(timer);
+				abortCombo.cleanup();
 
 				if (!response.ok) {
 					const status = response.status;
@@ -1684,9 +1653,10 @@ export class AgentRouterClient {
 					const lowerErr = errorText.toLowerCase();
 					const isWorkspaceBudget403 =
 						status === 403 && isBudgetOrQuotaExceeded403(status, errorText);
+					const scrubbedErrorText = scrubSecretErrorText(errorText, [key, params.apiKey]);
 					const sanitizedOutcomeDetail = isWorkspaceBudget403
 						? "HTTP 403: provider_budget_exhausted"
-						: `HTTP ${status}: ${sanitizeProviderBudgetMessage(maskKeysInText(errorText))}`;
+						: `HTTP ${status}: ${sanitizeProviderBudgetMessage(scrubbedErrorText)}`;
 					recordModelCallOutcome({
 						slot: params.manifestSlot ?? "clinical_reasoning",
 						modelId: targetModel,
@@ -1764,7 +1734,7 @@ export class AgentRouterClient {
 						const overloadErr = new AgentRouterModelOverloadedError(
 							targetModel,
 							banDurationSec,
-							errorText,
+							scrubbedErrorText,
 						);
 						callbacks.onError?.(overloadErr);
 						throw overloadErr;
@@ -1817,12 +1787,12 @@ export class AgentRouterClient {
 								maskedKey: maskApiKey(key),
 								status: 429,
 								cooldownMs: parsedRetry.cooldownMs,
-								detail: maskKeysInText(errorText).slice(0, 120),
+								detail: scrubbedErrorText.slice(0, 120),
 							},
 							"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
 						);
 						errors.push(
-							`Key ${maskApiKey(key)}: 429 Rate Limit (${maskKeysInText(errorText).slice(0, 100)})`,
+							`Key ${maskApiKey(key)}: 429 Rate Limit (${scrubbedErrorText.slice(0, 100)})`,
 						);
 						continue;
 					}
@@ -1840,7 +1810,7 @@ export class AgentRouterClient {
 							this.keyPool.noteProviderBudgetExhausted(
 								providerBudgetKey,
 								AUTH_ERROR_COOLDOWN_MS,
-								errorText,
+								scrubbedErrorText,
 							);
 						}
 						logger.warn(
@@ -1909,13 +1879,13 @@ export class AgentRouterClient {
 							);
 						}
 						errors.push(
-							`Key ${maskApiKey(key)}: HTTP ${status} (${maskKeysInText(errorText).slice(0, 100)})`,
+							`Key ${maskApiKey(key)}: HTTP ${status} (${scrubbedErrorText.slice(0, 100)})`,
 						);
 						continue;
 					}
 
 					throw new Error(
-						`AgentRouter streaming HTTP ${status} error with key ${maskApiKey(key)}: ${maskKeysInText(errorText).slice(0, 300)}`,
+						`AgentRouter streaming HTTP ${status} error with key ${maskApiKey(key)}: ${scrubbedErrorText.slice(0, 300)}`,
 					);
 				}
 
@@ -1998,7 +1968,7 @@ export class AgentRouterClient {
 				callbacks.onComplete?.(fullResponse);
 				return fullResponse;
 			} catch (err: unknown) {
-				clearTimeout(timer);
+				abortCombo.cleanup();
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
 					err instanceof AgentRouterProviderBudgetExhaustedError ||
@@ -2044,19 +2014,17 @@ export class AgentRouterClient {
 				}
 
 				const msg = err instanceof Error ? err.message : String(err);
+				const safeMsg = scrubSecretErrorText(msg, [key, params.apiKey]);
 				if (!params.apiKey) {
 					this.keyPool.noteKeyFailure(
 						key,
 						SERVER_ERROR_COOLDOWN_MS,
-						`Stream error: ${msg}`,
+						`Stream error: ${safeMsg}`,
 					);
 				}
-				errors.push(`Key ${maskApiKey(key)}: Stream error: ${msg}`);
+				errors.push(`Key ${maskApiKey(key)}: Stream error: ${safeMsg}`);
 			} finally {
-				clearTimeout(timer);
-				if (onExternalAbort && params.signal) {
-					params.signal.removeEventListener("abort", onExternalAbort);
-				}
+				abortCombo.cleanup();
 			}
 		}
 

@@ -100,6 +100,29 @@ export function maskKeysInText(text: string): string {
 }
 
 /**
+ * Scrubs explicit secret tokens (raw and URL-encoded, length >= 6, excluding the
+ * sentinel literal "ollama") and known API key patterns / query params before truncation.
+ */
+export function scrubSecretErrorText(
+	rawText: string,
+	secrets: readonly (string | undefined)[] = [],
+): string {
+	if (!rawText || typeof rawText !== "string") return "";
+	let sanitized = rawText;
+	for (const secret of secrets) {
+		const trimmed = secret?.trim();
+		if (trimmed && trimmed.length >= 6 && trimmed !== "ollama") {
+			sanitized = sanitized.split(trimmed).join("***REDACTED***");
+			const encoded = encodeURIComponent(trimmed);
+			if (encoded !== trimmed) {
+				sanitized = sanitized.split(encoded).join("***REDACTED***");
+			}
+		}
+	}
+	return maskKeysInText(sanitized);
+}
+
+/**
  * Mask raw API key to prevent secret leakage in logs or stacktraces.
  * If passed a multi-word message or text containing keys, preserves diagnostic context.
  * Example single key: "agentrouter...T3u"

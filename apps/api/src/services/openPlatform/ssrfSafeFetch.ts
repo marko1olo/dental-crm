@@ -22,6 +22,7 @@
 import net from "node:net";
 import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import {
+	combineAbortSignals,
 	outboundCircuitBreakerRegistry,
 	type OutboundCircuitBreakerOptions,
 } from "../../lib/outboundCircuitBreaker.js";
@@ -313,13 +314,10 @@ export async function executeSsrfSafeRequest(
 	const response = await outboundCircuitBreakerRegistry.execute<Response>(
 		options.circuitKey,
 		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			timer.unref?.();
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
+			const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+				timeoutMs,
+				breakerSignal,
+			);
 			try {
 				return await fetchImpl(normalizedUrl, {
 					...options.init,
@@ -327,7 +325,7 @@ export async function executeSsrfSafeRequest(
 					signal: combinedSignal,
 				});
 			} finally {
-				clearTimeout(timer);
+				cleanupAbort();
 			}
 		},
 		{

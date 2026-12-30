@@ -23,6 +23,7 @@ import {
 	executeSealedGatewayRequest,
 	splitGatewayUrlAndPath,
 } from "../../ai/sealedGatewayTransport.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord, parseJsonStringSafe } from "../../lib/safeHttpJson.js";
 import { sanitizeProviderErrorMessage } from "../keys/keyHashing.js";
 import { resolveSpeechGeminiBatchEndpoint } from "../speechGatewayResolver.js";
@@ -160,18 +161,6 @@ export function extractGeminiTtsAudioPart(
 		};
 	}
 	return null;
-}
-
-function buildCombinedSignal(
-	timeoutMs: number,
-	callerSignal?: AbortSignal | undefined,
-): AbortSignal {
-	const timeoutSignal = AbortSignal.timeout(timeoutMs);
-	if (!callerSignal) return timeoutSignal;
-	if (typeof AbortSignal.any === "function") {
-		return AbortSignal.any([callerSignal, timeoutSignal]);
-	}
-	return callerSignal.aborted ? callerSignal : timeoutSignal;
 }
 
 function isTimeoutOrAbortError(err: unknown): boolean {
@@ -366,6 +355,10 @@ export async function synthesizeWithGeminiTts(
 				throw err;
 			}
 
+			const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+				timeoutMs,
+				input.signal,
+			);
 			try {
 				const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(modelRoute.url);
 				const sealedRes = await executeSealedGatewayRequest({
@@ -376,7 +369,7 @@ export async function synthesizeWithGeminiTts(
 					contentType: "application/json",
 					privacyMode: input.privacyMode,
 					fetchFn,
-					signal: buildCombinedSignal(timeoutMs, input.signal),
+					signal: combinedSignal,
 				});
 				const res = sealedRes.response;
 
@@ -476,6 +469,8 @@ export async function synthesizeWithGeminiTts(
 					{ model, keyFingerprint: "sealed-relay", detail: safeErr },
 					"[clinicalTts] Gemini TTS relay network error",
 				);
+			} finally {
+				cleanupAbort();
 			}
 		}
 
@@ -546,6 +541,10 @@ export async function synthesizeWithGeminiTts(
 					errorDetail: "Запрос синтеза речи отменён",
 				};
 			}
+			const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+				timeoutMs,
+				input.signal,
+			);
 			try {
 				const res = await fetchFn(modelRoute.url, {
 					method: "POST",
@@ -554,7 +553,7 @@ export async function synthesizeWithGeminiTts(
 						"x-goog-api-key": keyCandidate.value,
 					},
 					body: serializedPayload,
-					signal: buildCombinedSignal(timeoutMs, input.signal),
+					signal: combinedSignal,
 				});
 
 				if (res.ok) {
@@ -632,6 +631,8 @@ export async function synthesizeWithGeminiTts(
 					{ model, keyFingerprint: keyCandidate.fingerprint, detail: safeErr },
 					"[clinicalTts] Gemini TTS network error",
 				);
+			} finally {
+				cleanupAbort();
 			}
 		}
 	}

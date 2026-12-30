@@ -9,7 +9,10 @@ import {
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { patients } from "../../db/schema.js";
-import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { explicitProductionModeActive } from "../../security/bypass.js";
 import {
@@ -171,19 +174,22 @@ export async function dispatchSignedOutbound(
 		const response = await outboundCircuitBreakerRegistry.execute<Response>(
 			`booking_hub:${channelCode}`,
 			async (breakerSignal) => {
-				const timeoutSignal = AbortSignal.timeout(5000);
-				const combinedSignal =
-					typeof AbortSignal.any === "function"
-						? AbortSignal.any([breakerSignal, timeoutSignal])
-						: timeoutSignal;
-				const fetchImpl = deps?.fetchFn ?? globalThis.fetch;
-				return await fetchImpl(safeUrl, {
-					method: "POST",
-					headers,
-					body: bodyText,
-					redirect: "error",
-					signal: combinedSignal,
-				});
+				const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					5000,
+					breakerSignal,
+				);
+				try {
+					const fetchImpl = deps?.fetchFn ?? globalThis.fetch;
+					return await fetchImpl(safeUrl, {
+						method: "POST",
+						headers,
+						body: bodyText,
+						redirect: "error",
+						signal: combinedSignal,
+					});
+				} finally {
+					cleanupAbort();
+				}
 			},
 			{ requestTimeoutMs: 5000 },
 		);

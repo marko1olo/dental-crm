@@ -31,7 +31,10 @@
 import crypto from "node:crypto";
 import https from "node:https";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
-import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	allocateCloudKktReceiptWithHamilton,
@@ -430,12 +433,10 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 		return outboundCircuitBreakerRegistry.execute<CloudKktHttpResponse>(
 			params.circuitKey,
 			async (breakerSignal) => {
-				const timeoutController = new AbortController();
-				const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-				const combinedSignal =
-					typeof AbortSignal.any === "function"
-						? AbortSignal.any([breakerSignal, timeoutController.signal])
-						: timeoutController.signal;
+				const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					timeoutMs,
+					breakerSignal,
+				);
 				try {
 					return await performMtlsHttpsRequest({
 						url: parsedUrl,
@@ -450,7 +451,7 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 						signal: combinedSignal,
 					});
 				} finally {
-					clearTimeout(timer);
+					cleanupAbort();
 				}
 			},
 			{

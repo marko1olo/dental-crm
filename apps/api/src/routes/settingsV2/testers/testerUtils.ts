@@ -4,6 +4,7 @@ import {
 	type ConnectionTestStatus,
 } from "@dental/shared";
 import {
+	combineAbortSignals,
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
 } from "../../../lib/outboundCircuitBreaker.js";
@@ -298,18 +299,22 @@ export async function probeHttpEndpointWithTimeout(params: {
 		const response = await outboundCircuitBreakerRegistry.execute<Response>(
 			params.circuitKey,
 			async (breakerSignal) => {
-				const combinedSignal =
-					typeof AbortSignal.any === "function"
-						? AbortSignal.any([breakerSignal, timeoutSignal])
-						: timeoutSignal;
-				return params.fetchFn(params.url.toString(), {
-					method: params.method ?? "GET",
-					...(params.headers ? { headers: params.headers } : {}),
-					...(params.body !== undefined ? { body: params.body } : {}),
-					signal: combinedSignal,
-				});
+				const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
+					TESTER_TIMEOUT_MS,
+					breakerSignal,
+				);
+				try {
+					return await params.fetchFn(params.url.toString(), {
+						method: params.method ?? "GET",
+						...(params.headers ? { headers: params.headers } : {}),
+						...(params.body !== undefined ? { body: params.body } : {}),
+						signal: combinedSignal,
+					});
+				} finally {
+					cleanupAbort();
+				}
 			},
-			{ signal: timeoutSignal },
+			{ requestTimeoutMs: TESTER_TIMEOUT_MS, signal: timeoutSignal },
 		);
 		let bodyText = "";
 		try {
