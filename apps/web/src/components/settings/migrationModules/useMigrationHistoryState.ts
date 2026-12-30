@@ -18,6 +18,7 @@ import type {
 } from "@dental/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { isAbortError } from "../../../lib/abortError";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	type DicomInspectResponse,
@@ -82,11 +83,6 @@ export function clearStoredActiveMigrationBundleId(): void {
 	} catch (err: unknown) {
 		clientLogger.warn("[MigrationWizard] Failed clearing bundle id:", err);
 	}
-}
-
-function isAbortError(err: unknown, signal?: AbortSignal): boolean {
-	if (signal?.aborted) return true;
-	return err instanceof DOMException && err.name === "AbortError";
 }
 
 function toHumanError(err: unknown, fallback: string): string {

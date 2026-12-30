@@ -1,6 +1,6 @@
 /**
  * Batch32 — Security regression tests for:
- * 1. Default-on requireTrustedSender across all 88 dente:* IPC channels (except splash read-only dente:get-startup-progress).
+ * 1. Default-on requireTrustedSender across all 89 dente:* IPC channels (except splash read-only dente:get-startup-progress).
  * 2. Trusted sender + top-level frame + exact origin allowlist on all 5 stt:* channels (fail-closed without senderGuard).
  * 3. SSRF / URL-credential / cleartext-HTTP protections on clinicServerUrl, run-vault-backup,
  *    trigger-ai-manifest-sync, warm-standby-sync-now, branch-lease-refresh/settle, and bridge functions.
@@ -97,12 +97,12 @@ const P0_SAMPLE_CHANNELS = [
 	["dente:execute-pos-terminal", {}],
 ];
 
-test("Batch32: all 87 dente:* channels reject untrusted senders by default; only splash dente:get-startup-progress allows data:text/html", async (t) => {
+test("Batch32: all 88 dente:* channels reject untrusted senders by default; only splash dente:get-startup-progress allows data:text/html", async (t) => {
 	const tmpDir = makeTmpDir("dente-b32-sender-");
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const { registered, win } = setupIpc(tmpDir);
-	assert.equal(registered.size, 88);
+	assert.equal(registered.size, 89);
 
 	// 1. Every single channel except dente:get-startup-progress MUST reject a foreign/empty event.
 	for (const [channel, handler] of registered) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast";
 import { fetchImagingStudiesApi } from "../../../services/imagingApi";
+import { isAbortError } from "../../../lib/abortError";
 import { logger } from "../../../utils/logger";
 import {
 	getDicomImageLoader,
@@ -32,10 +33,6 @@ function createFileFromUint8Array(data: Uint8Array, fileName: string): File {
 			? data.buffer
 			: new Uint8Array(data);
 	return new File([part], fileName);
-}
-
-function isAbortError(err: unknown): boolean {
-	return err instanceof Error && err.name === "AbortError";
 }
 
 function shouldIncludeZipEntryPath(fileName: string): boolean {
@@ -195,7 +192,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					setPatientStudies(cbctOnly.length > 0 ? cbctOnly : validStudies);
 				})
 				.catch((err) => {
-					if (abortController.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					if (isAbortError(err, abortController.signal)) {
 						return;
 					}
 					logger.warn("[CtSelectorModal] Failed to fetch patient studies:", err);

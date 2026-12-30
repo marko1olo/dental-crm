@@ -189,12 +189,7 @@ export interface SaveParentMemoPayload {
 	readonly issuedDateIso?: string | undefined;
 }
 
-export function isAbortError(error: unknown): boolean {
-	return (
-		(error instanceof DOMException && error.name === "AbortError") ||
-		(error instanceof Error && error.name === "AbortError")
-	);
-}
+export { isAbortError } from "../../lib/abortError";
 
 export function isIgnorableHydrationStatus(error: unknown): boolean {
 	const status = getErrorStatus(error);

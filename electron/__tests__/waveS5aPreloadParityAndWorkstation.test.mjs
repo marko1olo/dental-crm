@@ -190,6 +190,8 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(fs.existsSync(path.join(tmpDir, "missing-never-created")), false);
 		const stoppedAutoWatch = await exposedApi.stopAutoHardwareWatchers({ folders: [] });
 		assert.equal(stoppedAutoWatch.success, true);
+		const drainedPendingWatch = await exposedApi.drainPendingWatchEvents({ maxItems: 10 });
+		assert.deepEqual(drainedPendingWatch, { events: [], remaining: 0, droppedOverflow: 0 });
 		await assert.rejects(
 			() => exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" }),
 			(err) => {
@@ -237,6 +239,7 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:rollback-to-previous-version",
 			"dente:start-auto-hardware-watchers",
 			"dente:stop-auto-hardware-watchers",
+			"dente:drain-pending-watch-events",
 		];
 		for (const ch of requiredS5aChannels) {
 			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);

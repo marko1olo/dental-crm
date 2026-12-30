@@ -4,6 +4,7 @@ import { getLocalTasks } from "../clinicalTasksPresets";
 import type { ClinicalTask, CustomTaskType } from "../clinicalTasksTypes";
 import { getLoadFailureMessage } from "./clinicalPhaseTransitionEngine";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isAbortError } from "../../../lib/abortError";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
@@ -14,11 +15,6 @@ function isClinicalTaskRow(value: unknown): value is ClinicalTask {
 
 function isCustomTaskTypeRow(value: unknown): value is CustomTaskType {
 	return isPlainRecord(value) && typeof value.id === "string";
-}
-
-function isAbortError(err: unknown, signal: AbortSignal): boolean {
-	if (signal.aborted) return true;
-	return typeof err === "object" && err !== null && "name" in err && err.name === "AbortError";
 }
 
 export function useClinicalTasksFetch(

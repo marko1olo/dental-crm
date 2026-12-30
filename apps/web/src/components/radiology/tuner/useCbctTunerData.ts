@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { isAbortError } from "../../../lib/abortError";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
@@ -94,13 +95,6 @@ const PATIENTS_LOAD_ERROR_MESSAGE =
 	"Не удалось загрузить список КТ — проверьте подключение и нажмите «Повторить».";
 const VOLUME_LOAD_ERROR_MESSAGE =
 	"Не удалось загрузить КТ — проверьте подключение и нажмите «Повторить».";
-
-function isAbortError(err: unknown): boolean {
-	return (
-		(typeof DOMException !== "undefined" && err instanceof DOMException && err.name === "AbortError") ||
-		(err instanceof Error && err.name === "AbortError")
-	);
-}
 
 /**
  * Loads the clinic's CBCT/OPG studies list from `/api/cbct-tuner/patients`.

@@ -279,6 +279,12 @@ const ipcSchemas = {
 		})
 		.strict()
 		.optional(),
+	"dente:drain-pending-watch-events": z
+		.object({
+			maxItems: z.number().int().min(1).max(128).optional(),
+		})
+		.strict()
+		.optional(),
 	"dente:toggle-fullscreen": z.boolean().optional(),
 	"dente:toggle-kiosk": z.boolean().optional(),
 	"dente:get-window-state": z.undefined(),

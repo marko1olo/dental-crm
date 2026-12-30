@@ -15,6 +15,7 @@ import type {
 	DesktopAutoWatchersStopResult,
 	DesktopDicomFileEvent,
 	DesktopHardwareFileEvent,
+	DesktopPendingWatchEventsDrainResult,
 	DesktopSerialPortInfo,
 	DesktopTwainDevice,
 	TwainAcquisitionResult,
@@ -298,5 +299,25 @@ export async function stopDesktopAutoHardwareWatchers(
 	} catch (err: unknown) {
 		logger.warn("[desktopBridge] stopAutoHardwareWatchers failed:", err);
 		return { success: false, activeFolders: [] };
+	}
+}
+
+/**
+ * Drains queued Watch Folder metadata events persisted while no renderer window was open.
+ */
+export async function drainDesktopPendingWatchEvents(
+	maxItems?: number,
+): Promise<DesktopPendingWatchEventsDrainResult> {
+	const api = getDesktopNativeApi();
+	if (!api?.drainPendingWatchEvents) {
+		return { events: [], remaining: 0, droppedOverflow: 0 };
+	}
+	try {
+		return await api.drainPendingWatchEvents(
+			maxItems !== undefined ? { maxItems } : undefined,
+		);
+	} catch (err: unknown) {
+		logger.warn("[desktopBridge] drainPendingWatchEvents failed:", err);
+		return { events: [], remaining: 0, droppedOverflow: 0 };
 	}
 }

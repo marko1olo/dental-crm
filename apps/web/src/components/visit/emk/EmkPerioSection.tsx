@@ -7,6 +7,7 @@ import { EmkPerioSummary } from "./EmkPerioSummary";
 import { EmkPerioMeasurements } from "./EmkPerioMeasurements";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { isAbortError } from "../../../lib/abortError";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	fetchPatientPeriodontogramApi,
@@ -184,10 +185,6 @@ export function EmkPerioSection({
 			else setPerioStatus("healthy");
 		};
 
-		const isAbortError = (err: unknown): boolean =>
-			controller.signal.aborted ||
-			(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError");
-
 		async function loadLatestSnapshot() {
 			try {
 				let resolvedRecord: Record<string, unknown> | null = null;
@@ -201,7 +198,7 @@ export function EmkPerioSection({
 							resolvedRecord = visitPerio.data;
 						}
 					} catch (visitErr: unknown) {
-						if (isAbortError(visitErr)) return;
+						if (isAbortError(visitErr, controller.signal)) return;
 						clientLogger.warn("Не удалось загрузить пародонтограмму приёма, проверяем карту пациента", visitErr, {
 							module: "EmkPerioSection",
 							visitId: effectiveVisitId,
@@ -221,7 +218,7 @@ export function EmkPerioSection({
 					applySnapshotRecord(resolvedRecord);
 				}
 			} catch (fetchErr: unknown) {
-				if (isAbortError(fetchErr)) return;
+				if (isAbortError(fetchErr, controller.signal)) return;
 				clientLogger.warn("Failed to load periodontal snapshot, checking cache", fetchErr, { module: "EmkPerioSection" });
 				try {
 					const cached = effectivePatientId

@@ -31,6 +31,8 @@ const { createWarmLanStandbyDaemon } = requireFromRoot(
 			snapshotSha256?: string;
 			mediaChunksSynced?: number;
 			lastSeqId?: number;
+			deltaPagesFetched?: number;
+			deltaHasMore?: boolean;
 			error?: string;
 		}>;
 		promoteToMainHost: (options?: Record<string, unknown>) => Promise<{
@@ -389,5 +391,27 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		} finally {
 			await fsp.writeFile(manifestPath, originalRaw, "utf8");
 		}
+	});
+
+	it("7. Batch78: real electron daemon loops through multi-page hasMore media delta from real Fastify producer", async () => {
+		const multiPageUserData = path.join(tempDir, "standby-hasmore-data");
+		const daemon = createWarmLanStandbyDaemon({
+			primaryServerUrl: serverBaseUrl,
+			authToken: STANDBY_TOKEN,
+			snapshotPublicKeyPem: publicKeyPem,
+			userDataDir: multiPageUserData,
+			reportHeartbeat: false,
+		});
+
+		const sync = await daemon.syncOnce({
+			mediaDeltaEndpoint: "/api/backup/media-vault/delta?sinceSeq=0&limit=1",
+		});
+		assert.equal(sync.ok, true, `multi-page syncOnce failed: ${sync.error ?? ""}`);
+		assert.equal(sync.deltaPagesFetched, 2, "expected 2 delta pages (shared-mtime pair + scan-1.bin)");
+		assert.equal(sync.deltaHasMore, false);
+		assert.equal(sync.mediaChunksSynced, 3);
+		const mediaVaultDir = path.join(multiPageUserData, "warm-standby", "media-vault");
+		const syncedChunks = (await fsp.readdir(mediaVaultDir)).filter((f) => f.endsWith(".dentemv1"));
+		assert.equal(syncedChunks.length, 3);
 	});
 });

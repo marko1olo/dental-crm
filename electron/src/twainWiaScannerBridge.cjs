@@ -24,6 +24,10 @@ const {
 	isProtectedDesktopDataPath,
 	validateEntryInsideRoot,
 } = require("./pathGuard.cjs");
+const {
+	readJsonDurableSync,
+	writeJsonDurableSync,
+} = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("TwainWiaScannerBridge");
@@ -32,9 +36,13 @@ const activeWatchers = new Map();
 const MAX_ACTIVE_WATCHERS = 32;
 const MAX_HANDLED_FILES_PER_WATCHER = 256;
 const MAX_HOTFOLDER_READ_BYTES = 16 * 1024 * 1024;
+const MAX_INLINE_PREVIEW_BYTES = 256 * 1024;
+const MAX_PENDING_WATCH_EVENTS = 128;
+const PENDING_WATCH_EVENTS_FILENAME = "pending-watch-events.json";
 const DEFAULT_STABILITY_INTERVAL_MS = 400;
 const DEFAULT_REQUIRED_STABLE_PASSES = 2;
 const MAX_STABILITY_ATTEMPTS = 40;
+const memoryPendingWatchQueue = { droppedOverflow: 0, items: [] };
 const SUPPORTED_WATCH_EXTENSIONS = new Set([
 	".dcm",
 	".dicom",
@@ -80,6 +88,167 @@ function unrefDelay(ms) {
 		const t = setTimeout(resolve, Math.max(1, ms));
 		if (typeof t.unref === "function") t.unref();
 	});
+}
+
+function resolvePendingQueuePath(userDataDir) {
+	if (typeof userDataDir !== "string" || !userDataDir.trim()) {
+		return null;
+	}
+	return path.join(path.resolve(userDataDir.trim()), PENDING_WATCH_EVENTS_FILENAME);
+}
+
+function buildPendingWatchQueueRecord(payload) {
+	const hasInlinePreview = Boolean(payload?.thumbnailDataUri);
+	const rawPreviewStatus =
+		typeof payload?.previewStatus === "string" && payload.previewStatus.trim().length > 0
+			? payload.previewStatus
+			: "preview_unavailable";
+	return {
+		callbackId: payload?.callbackId,
+		filePath: String(payload?.filePath || ""),
+		fileName: String(payload?.fileName || ""),
+		fileSize: Number.isFinite(payload?.fileSize) && payload.fileSize >= 0 ? payload.fileSize : 0,
+		sha256: typeof payload?.sha256 === "string" ? payload.sha256 : undefined,
+		toothCode: typeof payload?.toothCode === "string" ? payload.toothCode : undefined,
+		patientId: typeof payload?.patientId === "string" ? payload.patientId : undefined,
+		vendor: typeof payload?.vendor === "string" ? payload.vendor : undefined,
+		modality: typeof payload?.modality === "string" ? payload.modality : undefined,
+		fileCategory: typeof payload?.fileCategory === "string" ? payload.fileCategory : undefined,
+		photoProtocolSlot: payload?.photoProtocolSlot,
+		detectedAt:
+			typeof payload?.detectedAt === "string" && payload.detectedAt.trim().length > 0
+				? payload.detectedAt
+				: new Date().toISOString(),
+		thumbnailDataUri: null,
+		previewStatus: hasInlinePreview ? "preview_on_disk" : rawPreviewStatus,
+		hasRawData: false,
+	};
+}
+
+function buildPendingEventKey(record) {
+	if (record?.sha256 && record.sha256.trim().length > 0) {
+		return `sha256:${record.sha256.trim().toLowerCase()}`;
+	}
+	return `file:${record?.filePath || ""}|${record?.fileSize || 0}|${record?.detectedAt || ""}`;
+}
+
+function readPendingQueueState(userDataDir) {
+	const queuePath = resolvePendingQueuePath(userDataDir);
+	if (!queuePath) {
+		return {
+			queuePath: null,
+			state: {
+				droppedOverflow: memoryPendingWatchQueue.droppedOverflow,
+				items: memoryPendingWatchQueue.items.slice(),
+			},
+		};
+	}
+	const raw = readJsonDurableSync(queuePath);
+	const items = Array.isArray(raw?.items)
+		? raw.items.filter((item) => item && typeof item === "object" && typeof item.filePath === "string")
+		: [];
+	const droppedOverflow =
+		Number.isInteger(raw?.droppedOverflow) && raw.droppedOverflow > 0 ? raw.droppedOverflow : 0;
+	return { queuePath, state: { droppedOverflow, items } };
+}
+
+function writePendingQueueState(queuePath, state) {
+	if (!queuePath) {
+		memoryPendingWatchQueue.droppedOverflow = state.droppedOverflow;
+		memoryPendingWatchQueue.items = state.items.slice(0, MAX_PENDING_WATCH_EVENTS);
+		return;
+	}
+	writeJsonDurableSync(queuePath, {
+		version: 1,
+		droppedOverflow: state.droppedOverflow,
+		items: state.items,
+		updatedAtIso: new Date().toISOString(),
+	});
+}
+
+function enqueuePendingWatchEvent(payload, options = {}) {
+	const record = buildPendingWatchQueueRecord(payload);
+	if (!record.filePath || !record.fileName) {
+		return { queued: false, reason: "invalid_payload", queueSize: 0, droppedOverflow: 0 };
+	}
+	const { queuePath, state } = readPendingQueueState(options.userDataDir);
+	const dedupeKey = buildPendingEventKey(record);
+	if (state.items.some((item) => buildPendingEventKey(item) === dedupeKey)) {
+		return {
+			queued: false,
+			duplicate: true,
+			queueSize: state.items.length,
+			droppedOverflow: state.droppedOverflow,
+		};
+	}
+
+	let droppedNow = 0;
+	while (state.items.length >= MAX_PENDING_WATCH_EVENTS) {
+		state.items.shift();
+		state.droppedOverflow += 1;
+		droppedNow += 1;
+	}
+	if (droppedNow > 0) {
+		logger.warn("Pending Watch Folder queue reached capacity; evicted oldest event(s)", {
+			maxItems: MAX_PENDING_WATCH_EVENTS,
+			droppedNow,
+			totalDroppedOverflow: state.droppedOverflow,
+		});
+	}
+	state.items.push(record);
+	try {
+		writePendingQueueState(queuePath, state);
+	} catch (err) {
+		logger.warn("Failed to persist pending Watch Folder event queue", {
+			queuePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			queued: false,
+			reason: "persist_failed",
+			queueSize: state.items.length,
+			droppedOverflow: state.droppedOverflow,
+		};
+	}
+	return {
+		queued: true,
+		queueSize: state.items.length,
+		droppedOverflow: state.droppedOverflow,
+	};
+}
+
+function drainPendingWatchEvents(options = {}) {
+	const { queuePath, state } = readPendingQueueState(options.userDataDir);
+	const requestedMax = Number.parseInt(String(options.maxItems ?? MAX_PENDING_WATCH_EVENTS), 10);
+	const limit = Number.isFinite(requestedMax) && requestedMax > 0
+		? Math.min(MAX_PENDING_WATCH_EVENTS, requestedMax)
+		: MAX_PENDING_WATCH_EVENTS;
+
+	if (state.items.length === 0 && state.droppedOverflow === 0) {
+		return { events: [], remaining: 0, droppedOverflow: 0 };
+	}
+
+	const events = state.items.slice(0, limit);
+	const rest = state.items.slice(limit);
+	const droppedOverflow = state.droppedOverflow;
+	try {
+		writePendingQueueState(queuePath, { droppedOverflow: 0, items: rest });
+	} catch (err) {
+		logger.warn("Failed to persist drained Watch Folder queue state", {
+			queuePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return {
+		events,
+		remaining: rest.length,
+		droppedOverflow,
+	};
+}
+
+function clearPendingWatchEventsForTest() {
+	memoryPendingWatchQueue.droppedOverflow = 0;
+	memoryPendingWatchQueue.items = [];
 }
 
 /**
@@ -844,16 +1013,20 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = 
 					let previewStatus = "preview_unavailable";
 					const isStandardImage = [".jpg", ".jpeg", ".png", ".bmp", ".webp"].includes(ext);
 
-					if (isStandardImage && inspection.sizeBytes <= 4 * 1024 * 1024) {
+					if (isStandardImage && inspection.sizeBytes <= MAX_INLINE_PREVIEW_BYTES) {
 						const imgBuf = await fs.promises.readFile(fullPath);
 						const mime = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : `image/${ext.slice(1)}`;
 						thumbnailDataUri = `data:${mime};base64,${imgBuf.toString("base64")}`;
 						previewStatus = "ready";
-					} else if ((ext === ".dcm" || ext === ".dicom" || ext === ".ima") && inspection.sizeBytes <= 4 * 1024 * 1024) {
-						const dcmBuf = await fs.promises.readFile(fullPath);
-						thumbnailDataUri = `data:application/dicom;base64,${dcmBuf.toString("base64")}`;
-						previewStatus = "raw_dicom_buffer";
-					} else if (inspection.sizeBytes > 4 * 1024 * 1024 || ext === ".zip" || ext === ".7z" || ext === ".rar") {
+					} else if (
+						ext === ".dcm" ||
+						ext === ".dicom" ||
+						ext === ".ima" ||
+						inspection.sizeBytes > MAX_INLINE_PREVIEW_BYTES ||
+						ext === ".zip" ||
+						ext === ".7z" ||
+						ext === ".rar"
+					) {
 						previewStatus = "requires_streaming_decode";
 					}
 
@@ -872,19 +1045,37 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = 
 						previewStatus,
 						hasRawData: Boolean(thumbnailDataUri),
 					};
+					const hardwarePayload = {
+						...basePayload,
+						fileCategory,
+						photoProtocolSlot,
+					};
 
 					if (typeof options.onDetected === "function") {
-						options.onDetected({ ...basePayload, fileCategory, photoProtocolSlot });
+						options.onDetected(hardwarePayload);
 					}
 
 					const mainWindow = typeof getMainWindow === "function" ? getMainWindow() : null;
-					if (mainWindow && !mainWindow.isDestroyed()) {
-						mainWindow.webContents.send("dente:dicom-file-detected", basePayload);
-						mainWindow.webContents.send("dente:hardware-file-detected", {
-							...basePayload,
-							fileCategory,
-							photoProtocolSlot,
-						});
+					const canDeliverToWindow = Boolean(
+						mainWindow &&
+						!mainWindow.isDestroyed?.() &&
+						mainWindow.webContents &&
+						!mainWindow.webContents.isDestroyed?.() &&
+						typeof mainWindow.webContents.send === "function",
+					);
+					if (canDeliverToWindow) {
+						try {
+							mainWindow.webContents.send("dente:dicom-file-detected", basePayload);
+							mainWindow.webContents.send("dente:hardware-file-detected", hardwarePayload);
+						} catch (sendErr) {
+							logger.warn("Main window IPC delivery failed; queueing Watch Folder metadata", {
+								fileName: rawName,
+								error: sendErr instanceof Error ? sendErr.message : String(sendErr),
+							});
+							enqueuePendingWatchEvent(hardwarePayload, { userDataDir: options.userDataDir });
+						}
+					} else {
+						enqueuePendingWatchEvent(hardwarePayload, { userDataDir: options.userDataDir });
 					}
 				} catch (err) {
 					logger.debug("Transient read/lock skip during hot-folder event", {
@@ -1048,40 +1239,81 @@ function stopConfiguredHardwareWatchers(folders) {
 }
 
 function setupAutoHardwareWatchers(_win, getMainWindow, options = {}) {
+	const protectedDirs = Array.isArray(options?.protectedDirs) ? options.protectedDirs : [];
+	const watchOptions = options?.userDataDir ? { userDataDir: options.userDataDir } : {};
 	if (Array.isArray(options?.configuredFolders)) {
 		const attached = [];
-		const protectedDirs = Array.isArray(options.protectedDirs) ? options.protectedDirs : [];
 		for (const entry of options.configuredFolders) {
 			const rawPath = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.folderPath : "";
 			const formatCheck = validateWatchFolderPathFormat(rawPath);
 			if (!formatCheck.valid) continue;
 			const resolved = path.resolve(formatCheck.trimmed);
 			if (isProtectedDesktopDataPath(resolved, protectedDirs)) continue;
-			if (!fs.existsSync(resolved)) continue;
-			const res = setupDicomFolderWatch(resolved, `auto-watch-${detectHardwareVendorFromPath(resolved)}`, getMainWindow);
+			let lstat;
+			try {
+				lstat = fs.lstatSync(resolved);
+			} catch (err) {
+				if (err && typeof err === "object" && err.code !== "ENOENT") {
+					logger.debug("Skipping inaccessible configured Watch Folder", {
+						path: resolved,
+						error: err instanceof Error ? err.message : String(err),
+					});
+				}
+				continue;
+			}
+			if (lstat.isSymbolicLink() || !lstat.isDirectory()) continue;
+			const res = setupDicomFolderWatch(
+				resolved,
+				`auto-watch-${detectHardwareVendorFromPath(resolved)}`,
+				getMainWindow,
+				watchOptions,
+			);
 			if (res.success) {
 				attached.push({ vendor: detectHardwareVendorFromPath(resolved), detectedPath: resolved, name: path.basename(resolved) });
 			}
 		}
 		return attached;
 	}
+	if (options?.optIn !== true) {
+		return [];
+	}
 	const detected = detectInstalledDentalHardware();
 	const attached = [];
 	for (const hw of detected) {
-		if (hw.protocol === "watch_folder" || hw.protocol === "slida") {
-			const res = setupDicomFolderWatch(hw.detectedPath, `auto-watch-${hw.vendor}`, getMainWindow);
-			if (res.success) {
-				attached.push(hw);
-				logger.info(`Auto-attached watch-folder for ${hw.name}`, { path: hw.detectedPath });
-			}
+		if (hw.protocol !== "watch_folder" && hw.protocol !== "slida") continue;
+		const formatCheck = validateWatchFolderPathFormat(hw.detectedPath);
+		if (!formatCheck.valid) continue;
+		const resolved = path.resolve(formatCheck.trimmed);
+		if (isProtectedDesktopDataPath(resolved, protectedDirs)) continue;
+		let lstat;
+		try {
+			lstat = fs.lstatSync(resolved);
+		} catch (err) {
+			logger.debug("Skipping unavailable auto-detected hardware folder", {
+				path: resolved,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			continue;
+		}
+		if (lstat.isSymbolicLink() || !lstat.isDirectory()) continue;
+		const res = setupDicomFolderWatch(resolved, `auto-watch-${hw.vendor}`, getMainWindow, watchOptions);
+		if (res.success) {
+			attached.push(hw);
+			logger.info(`Auto-attached watch-folder for ${hw.name}`, { path: resolved });
 		}
 	}
 	return attached;
 }
 
 module.exports = {
+	MAX_INLINE_PREVIEW_BYTES,
+	MAX_PENDING_WATCH_EVENTS,
+	PENDING_WATCH_EVENTS_FILENAME,
 	DEFAULT_STABILITY_INTERVAL_MS,
 	DEFAULT_REQUIRED_STABLE_PASSES,
+	enqueuePendingWatchEvent,
+	drainPendingWatchEvents,
+	clearPendingWatchEventsForTest,
 	computeStreamingFileSha256,
 	inspectAndStabilizeWatchFile,
 	scanTwainDataSources,

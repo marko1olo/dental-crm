@@ -205,6 +205,12 @@ export interface DesktopAutoWatchersStopResult {
 	activeFolders: string[];
 }
 
+export interface DesktopPendingWatchEventsDrainResult {
+	events: DesktopHardwareFileEvent[];
+	remaining: number;
+	droppedOverflow: number;
+}
+
 export interface DesktopKktStatusResult {
 	online: boolean;
 	paperOk: boolean;
@@ -869,6 +875,7 @@ export interface DesktopNativeApi {
 	unwatchLocalDicomFolder: (folderPath: string) => Promise<{ success: boolean }>;
 	startAutoHardwareWatchers?: (params: DesktopAutoWatchersStartParams) => Promise<DesktopAutoWatchersStartResult>;
 	stopAutoHardwareWatchers?: (params?: { folders?: string[] | undefined }) => Promise<DesktopAutoWatchersStopResult>;
+	drainPendingWatchEvents?: (params?: { maxItems?: number | undefined }) => Promise<DesktopPendingWatchEventsDrainResult>;
 	onDicomFileDetected?: (callback: (event: DesktopDicomFileEvent) => void) => () => void;
 	onHardwareFileDetected?: (callback: (event: DesktopHardwareFileEvent) => void) => () => void;
 	toggleFullScreen?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;

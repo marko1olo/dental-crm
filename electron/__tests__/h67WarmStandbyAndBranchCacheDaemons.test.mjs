@@ -427,4 +427,138 @@ describe("H-67 Electron Daemons: WarmLanStandbyDaemon & BranchCacheNodeDaemon", 
 		assert.equal(recoverRes.lastSyncedSeqId, 25);
 		assert.equal(nodeDaemon.getStatus().replication.requiresFullSnapshot, false);
 	});
+
+	it("3. WarmLanStandbyDaemon paginates DENTEMV1 delta hasMore across 2 pages, breaks on stalled cursor, and enforces maxDeltaPages cap", async () => {
+		const userDataDir = makeTempDir("dente-b78-hasmore-");
+		const snapshotPayload = Buffer.concat([
+			Buffer.from("DENTETB2\x00\x01"),
+			crypto.randomBytes(512),
+		]);
+		const snapshotSha = crypto.createHash("sha256").update(snapshotPayload).digest("hex");
+		const chunk1 = Buffer.from("DENTEMV1-page1-chunk-aaa");
+		const chunk2 = Buffer.from("DENTEMV1-page2-chunk-bbb");
+		const chunk3 = Buffer.from("DENTEMV1-page3-chunk-ccc");
+		const sha1 = crypto.createHash("sha256").update(chunk1).digest("hex");
+		const sha2 = crypto.createHash("sha256").update(chunk2).digest("hex");
+		const sha3 = crypto.createHash("sha256").update(chunk3).digest("hex");
+		const chunkMap = new Map([
+			[sha1, chunk1],
+			[sha2, chunk2],
+			[sha3, chunk3],
+		]);
+
+		let mode = "two_pages";
+		const deltaRequests = [];
+
+		const { baseUrl } = await startTestHttpServer((req, res) => {
+			const url = new URL(req.url, "http://127.0.0.1");
+			if (req.method === "GET" && url.pathname === "/api/backup/snapshot") {
+				res.writeHead(200, {
+					"Content-Type": "application/octet-stream",
+					"x-dente-snapshot-sha256": snapshotSha,
+					"x-dente-fencing-epoch": "1",
+				});
+				res.end(snapshotPayload);
+				return;
+			}
+			if (req.method === "GET" && url.pathname === "/api/backup/media-vault/delta") {
+				const sinceSeq = Number(url.searchParams.get("sinceSeq") || "0");
+				const limit = url.searchParams.get("limit");
+				deltaRequests.push({ sinceSeq, limit });
+				res.writeHead(200, { "Content-Type": "application/json" });
+				if (mode === "two_pages") {
+					if (sinceSeq === 0) {
+						res.end(JSON.stringify({
+							nextSeqId: 10,
+							hasMore: true,
+							items: [{ sha256: sha1, downloadUrl: `/api/backup/media-vault/chunks/${sha1}` }],
+						}));
+						return;
+					}
+					res.end(JSON.stringify({
+						nextSeqId: 25,
+						hasMore: false,
+						items: [{ sha256: sha2, downloadUrl: `/api/backup/media-vault/chunks/${sha2}` }],
+					}));
+					return;
+				}
+				if (mode === "stalled") {
+					res.end(JSON.stringify({
+						nextSeqId: sinceSeq,
+						hasMore: true,
+						items: [],
+					}));
+					return;
+				}
+				// infinite_growth
+				res.end(JSON.stringify({
+					nextSeqId: sinceSeq + 10,
+					hasMore: true,
+					items: [],
+				}));
+				return;
+			}
+			if (req.method === "GET" && url.pathname.startsWith("/api/backup/media-vault/chunks/")) {
+				const sha = url.pathname.split("/").pop();
+				const payload = chunkMap.get(sha);
+				if (!payload) {
+					res.writeHead(404);
+					res.end();
+					return;
+				}
+				res.writeHead(200, {
+					"Content-Type": "application/octet-stream",
+					"x-dente-media-sha256": sha,
+					"x-dente-media-blob-sha256": sha,
+				});
+				res.end(payload);
+				return;
+			}
+			res.writeHead(404);
+			res.end();
+		});
+
+		const daemon = createWarmLanStandbyDaemon({
+			userDataDir,
+			primaryServerUrl: baseUrl,
+			authToken: "staff-token-b78",
+			reportHeartbeat: false,
+			maxDeltaPages: 2,
+		});
+		activeDaemons.push(daemon);
+
+		// A) 2 pages with hasMore: true -> false preserves limit query parameter
+		const resTwo = await daemon.syncOnce({
+			mediaDeltaEndpoint: "/api/backup/media-vault/delta?sinceSeq=0&limit=1",
+		});
+		assert.equal(resTwo.ok, true);
+		assert.equal(resTwo.mediaChunksSynced, 2);
+		assert.equal(resTwo.lastSeqId, 25);
+		assert.equal(resTwo.deltaPagesFetched, 2);
+		assert.equal(resTwo.deltaHasMore, false);
+		assert.deepEqual(deltaRequests, [
+			{ sinceSeq: 0, limit: "1" },
+			{ sinceSeq: 10, limit: "1" },
+		]);
+
+		// B) Stalled cursor (hasMore: true without advancing nextSeqId) must break after 1 page
+		deltaRequests.length = 0;
+		mode = "stalled";
+		const resStalled = await daemon.syncOnce();
+		assert.equal(resStalled.ok, true);
+		assert.equal(resStalled.deltaPagesFetched, 1);
+		assert.equal(resStalled.deltaHasMore, true);
+		assert.equal(resStalled.lastSeqId, 25);
+		assert.equal(deltaRequests.length, 1);
+
+		// C) Perpetual hasMore: true must stop strictly at maxDeltaPages (2)
+		deltaRequests.length = 0;
+		mode = "infinite_growth";
+		const resCapped = await daemon.syncOnce();
+		assert.equal(resCapped.ok, true);
+		assert.equal(resCapped.deltaPagesFetched, 2);
+		assert.equal(resCapped.deltaHasMore, true);
+		assert.equal(resCapped.lastSeqId, 45);
+		assert.equal(deltaRequests.length, 2);
+	});
 });

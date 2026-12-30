@@ -35,6 +35,8 @@ const DEFAULT_STANDBY_SYNC_INTERVAL_MS = 15 * 60_000;
 const MIN_STANDBY_SYNC_INTERVAL_MS = 5 * 60_000;
 const MAX_STANDBY_SYNC_INTERVAL_MS = 30 * 60_000;
 const DEFAULT_STANDBY_FETCH_TIMEOUT_MS = 30_000;
+const DEFAULT_MAX_DELTA_PAGES = 20;
+const MAX_ALLOWED_DELTA_PAGES = 100;
 const STANDBY_LEASE_RAM_MB = 48;
 const DENTETB2_MAGIC_PREFIX = "DENTETB2";
 const BACKUP_SNAPSHOT_PATH = "/api/backup/snapshot";
@@ -171,6 +173,25 @@ function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
 		`${BACKUP_MEDIA_CHUNKS_PREFIX}${encodeURIComponent(fallbackSha256)}`,
 		"media chunk downloadUrl",
 	);
+}
+
+function buildNextMediaDeltaUrl(currentDeltaUrl, primaryUrl, nextSeqId) {
+	const parsed = new URL(currentDeltaUrl, `${primaryUrl}/`);
+	parsed.searchParams.set("sinceSeq", String(nextSeqId));
+	return resolveSafeSameOriginUrl(
+		`${parsed.pathname}${parsed.search}`,
+		primaryUrl,
+		`${BACKUP_MEDIA_DELTA_PATH}?sinceSeq=${encodeURIComponent(String(nextSeqId))}`,
+		"mediaDeltaEndpoint",
+	);
+}
+
+function resolveMaxDeltaPages(rawValue) {
+	const parsed = Number.parseInt(String(rawValue ?? DEFAULT_MAX_DELTA_PAGES), 10);
+	if (!Number.isFinite(parsed) || parsed <= 0) {
+		return DEFAULT_MAX_DELTA_PAGES;
+	}
+	return Math.max(1, Math.min(MAX_ALLOWED_DELTA_PAGES, parsed));
 }
 
 async function streamToAtomicFile({
@@ -402,28 +423,46 @@ function createWarmStandbySyncDaemon(options = {}) {
 				expectedSha256,
 			});
 
-			// Pull incremental DENTEMV1 media vault delta manifest & chunks
+			// Pull incremental DENTEMV1 media vault delta manifest & chunks (bounded hasMore pagination)
 			let mediaChunksSynced = state.mediaChunksSynced;
 			let nextSeqId = state.lastSeqId;
-			const deltaEndpoint = resolveSafeSameOriginUrl(
+			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
+			let deltaPagesFetched = 0;
+			let deltaHasMore = false;
+			const maxDeltaPages = resolveMaxDeltaPages(overrides.maxDeltaPages ?? options.maxDeltaPages);
+			let deltaEndpoint = resolveSafeSameOriginUrl(
 				overrides.mediaDeltaEndpoint,
 				primaryUrl,
 				`${BACKUP_MEDIA_DELTA_PATH}?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`,
 				"mediaDeltaEndpoint",
 			);
-			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
 			try {
-				const deltaRes = await fetchWithLinkedTimeout(
-					fetchFn,
-					deltaEndpoint,
-					{ method: "GET", headers },
-					abortController.signal,
-					requestTimeoutMs,
-				);
-				if (deltaRes.ok) {
+				for (let page = 0; page < maxDeltaPages; page += 1) {
+					if (evictedByHigherPriority || abortController.signal.aborted) {
+						throw new Error("WARM_STANDBY_DELTA_ABORTED");
+					}
+					const pageStartSeq = nextSeqId;
+					const deltaRes = await fetchWithLinkedTimeout(
+						fetchFn,
+						deltaEndpoint,
+						{ method: "GET", headers },
+						abortController.signal,
+						requestTimeoutMs,
+					);
+					if (!deltaRes.ok) {
+						logger.warn("DENTEMV1 media delta request failed", {
+							status: deltaRes.status,
+							page,
+							sinceSeq: pageStartSeq,
+						});
+						break;
+					}
 					const deltaJson = await deltaRes.json();
 					const items = Array.isArray(deltaJson?.items) ? deltaJson.items : [];
 					for (const item of items) {
+						if (evictedByHigherPriority || abortController.signal.aborted) {
+							throw new Error("WARM_STANDBY_DELTA_ABORTED");
+						}
 						if (!item || typeof item.sha256 !== "string" || !/^[a-f0-9]{16,64}$/i.test(item.sha256)) continue;
 						const expectedChunkSha = item.sha256.toLowerCase();
 						const chunkTarget = path.join(mediaDir, `${expectedChunkSha}.dentemv1`);
@@ -458,10 +497,33 @@ function createWarmStandbySyncDaemon(options = {}) {
 						});
 						mediaChunksSynced += 1;
 					}
-					if (Number.isInteger(deltaJson?.nextSeqId) && deltaJson.nextSeqId >= nextSeqId) {
-						nextSeqId = deltaJson.nextSeqId;
+					const candidateNextSeq = Number.isInteger(deltaJson?.nextSeqId) ? deltaJson.nextSeqId : null;
+					if (candidateNextSeq !== null && candidateNextSeq >= nextSeqId) {
+						nextSeqId = candidateNextSeq;
 					}
 					mediaSyncedAtIso = new Date().toISOString();
+					deltaPagesFetched += 1;
+					if (deltaJson?.hasMore !== true) {
+						deltaHasMore = false;
+						break;
+					}
+					deltaHasMore = true;
+					if (candidateNextSeq === null || candidateNextSeq <= pageStartSeq) {
+						logger.warn("DENTEMV1 media delta cursor did not advance; stopping pagination", {
+							page,
+							pageStartSeq,
+							reportedNextSeqId: deltaJson?.nextSeqId ?? null,
+						});
+						break;
+					}
+					if (page === maxDeltaPages - 1) {
+						logger.warn("DENTEMV1 media delta reached maxDeltaPages cap for this sync cycle", {
+							maxDeltaPages,
+							lastSeqId: nextSeqId,
+						});
+						break;
+					}
+					deltaEndpoint = buildNextMediaDeltaUrl(deltaEndpoint, primaryUrl, nextSeqId);
 				}
 			} catch (mediaErr) {
 				if (evictedByHigherPriority || abortController.signal.aborted) {
@@ -493,6 +555,8 @@ function createWarmStandbySyncDaemon(options = {}) {
 				snapshotSha256: streamed.sha256,
 				mediaChunksSynced,
 				lastSeqId: nextSeqId,
+				deltaPagesFetched,
+				deltaHasMore,
 				status: getStatus(),
 			};
 		} catch (err) {
@@ -659,6 +723,8 @@ module.exports = {
 	BACKUP_SNAPSHOT_PATH,
 	BACKUP_MEDIA_DELTA_PATH,
 	BACKUP_MEDIA_CHUNKS_PREFIX,
+	DEFAULT_MAX_DELTA_PAGES,
+	MAX_ALLOWED_DELTA_PAGES,
 	DEFAULT_STANDBY_SYNC_INTERVAL_MS,
 	MIN_STANDBY_SYNC_INTERVAL_MS,
 	MAX_STANDBY_SYNC_INTERVAL_MS,

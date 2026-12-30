@@ -12,6 +12,7 @@ import type { RecallHubActiveTab } from "./RecallHubHeader";
 import type { QuickBookingSlotInfo } from "../schedule/QuickBookingDrawerTypes";
 import { calculateRecallStatusCounts, extractUniqueDoctors } from "./useRecallHubSelectors";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isAbortError } from "../../lib/abortError";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 
 function optionalString(rec: Record<string, unknown>, key: string): string | null | undefined {
@@ -84,11 +85,6 @@ function humanizeRecallLoadError(status: number): string {
 		return "Нужно обновить вход в систему, чтобы открыть список пациентов. После входа нажмите «Повторить».";
 	}
 	return "Не удалось загрузить список пациентов. Карты пациентов в порядке — нажмите «Повторить».";
-}
-
-function isAbortError(err: unknown, signal: AbortSignal): boolean {
-	if (signal.aborted) return true;
-	return err instanceof Error && err.name === "AbortError";
 }
 
 export function createRecallCandidatesLoader(): RecallCandidatesLoader {

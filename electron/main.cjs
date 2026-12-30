@@ -551,8 +551,10 @@ function createBeforeQuitUpdateHandler({
 const toggleFullScreen = (flag) => lifecycle.toggleFullScreen(mainWindow, flag);
 const toggleKioskMode = (flag) => lifecycle.toggleKioskMode(mainWindow, flag);
 const getWindowState = () => lifecycle.getWindowState(mainWindow);
-const setupDicomFolderWatch = (folderPath, callbackId) => setupDicomWatchCore(folderPath, callbackId, getMainWindow);
-const setupAutoHardwareWatchers = (win) => setupAutoWatchersCore(win, getMainWindow);
+const setupDicomFolderWatch = (folderPath, callbackId) =>
+	setupDicomWatchCore(folderPath, callbackId, getMainWindow, { userDataDir: getUserDataDir() });
+const setupAutoHardwareWatchers = (win) =>
+	setupAutoWatchersCore(win, getMainWindow, { userDataDir: getUserDataDir() });
 
 /**
  * E4a / S9-2: protocol URLs come from the OS and are attacker-controllable.
@@ -975,6 +977,7 @@ if (app && app.whenReady) {
 				void attachConfiguredHardwareWatchers(watchConfig.watchFolders, getMainWindow, {
 					optIn: true,
 					protectedDirs,
+					watchOptions: { userDataDir },
 				})
 					.then((res) => {
 						logger.info("Opt-in hardware Watch Folders processed", {

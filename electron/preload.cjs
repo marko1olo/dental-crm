@@ -81,6 +81,9 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	stopAutoHardwareWatchers: async (params) => {
 		return await ipcRenderer.invoke("dente:stop-auto-hardware-watchers", params);
 	},
+	drainPendingWatchEvents: async (params) => {
+		return await ipcRenderer.invoke("dente:drain-pending-watch-events", params);
+	},
 	onDicomFileDetected: (callback) => subscribeChannel("dente:dicom-file-detected", callback),
 	onHardwareFileDetected: (callback) => subscribeChannel("dente:hardware-file-detected", callback),
 

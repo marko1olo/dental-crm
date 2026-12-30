@@ -34,6 +34,7 @@ const {
 const {
 	acquireTwainImage,
 	attachConfiguredHardwareWatchers,
+	drainPendingWatchEvents,
 	getTwainDevices,
 	setupDicomFolderWatch,
 	stopConfiguredHardwareWatchers,
@@ -353,7 +354,7 @@ function registerIpcHandlers({
 			if (isProtectedDesktopDataPath(folderPath, protectedDirs)) {
 				return { success: false, error: "Мониторинг каталога базы данных и резервных копий запрещён" };
 			}
-			return setupDicomFolderWatch(folderPath, callbackId, getMainWindow);
+			return setupDicomFolderWatch(folderPath, callbackId, getMainWindow, { userDataDir });
 		});
 	validatedHandle(
 		"dente:unwatch-dicom-folder",
@@ -376,6 +377,7 @@ function registerIpcHandlers({
 				optIn,
 				callbackIdPrefix,
 				protectedDirs,
+				watchOptions: { userDataDir },
 			});
 		});
 	validatedHandle(
@@ -383,6 +385,16 @@ function registerIpcHandlers({
 		ipcSchemas["dente:stop-auto-hardware-watchers"],
 		async ({ folders } = {}) => {
 			return stopConfiguredHardwareWatchers(folders);
+		});
+	validatedHandle(
+		"dente:drain-pending-watch-events",
+		ipcSchemas["dente:drain-pending-watch-events"],
+		async (params) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			return drainPendingWatchEvents({
+				userDataDir,
+				...(params?.maxItems !== undefined ? { maxItems: params.maxItems } : {}),
+			});
 		});
 
 	validatedHandle(

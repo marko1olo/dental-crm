@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isAbortError } from "../../../lib/abortError";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -21,10 +22,6 @@ function isRecentPatientItem(value: unknown): value is RecentPatientItem {
 function hasAuthorizationHeader(headers: Record<string, string>): boolean {
 	const value = headers.Authorization ?? headers.authorization;
 	return typeof value === "string" && value.trim().length > 0;
-}
-
-function isAbortError(err: unknown): boolean {
-	return err instanceof Error && (err.name === "AbortError" || err.name === "CanceledError");
 }
 
 export interface RecentPatientsHeaderSource {

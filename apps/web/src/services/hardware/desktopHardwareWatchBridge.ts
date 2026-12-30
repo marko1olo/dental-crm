@@ -9,6 +9,7 @@
 
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
 import {
+	drainDesktopPendingWatchEvents,
 	subscribeDesktopDicomFiles,
 	subscribeDesktopHardwareFiles,
 } from "../../native/desktop/twainAndDicomBridge.js";
@@ -297,6 +298,24 @@ export function attachDesktopHardwareWatchBridge(
 	const unsubHardware = subscribeDesktopHardwareFiles((ev) => {
 		handleIncoming(ev, "hardware");
 	});
+
+	void drainDesktopPendingWatchEvents()
+		.then((drained) => {
+			if (disposed) return;
+			if (drained.droppedOverflow > 0) {
+				logger.warn("[desktopHardwareWatchBridge] dropped oldest pending watch events", {
+					droppedOverflow: drained.droppedOverflow,
+				});
+			}
+			for (const queuedEvent of drained.events) {
+				handleIncoming(queuedEvent, "hardware");
+			}
+		})
+		.catch((err: unknown) => {
+			logger.warn("[desktopHardwareWatchBridge] pending watch drain failed", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		});
 
 	return () => {
 		if (disposed) return;
