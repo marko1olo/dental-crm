@@ -104,7 +104,7 @@ export function ImagingStudyThumbnail({
 				alt=""
 				loading="eager"
 				decoding="async"
-				className="w-full h-full object-cover bg-[#090d11]"
+				className="w-full h-full object-cover bg-[var(--palette-graphite-950)]"
 				onError={() => setHasError(true)}
 			/>
 		);
@@ -116,7 +116,7 @@ export function ImagingStudyThumbnail({
 			alt=""
 			loading="eager"
 			decoding="async"
-			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[#23303d] bg-[#090d11]"
+			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-950)]"
 			style={{
 				width: "48px",
 				height: "48px",

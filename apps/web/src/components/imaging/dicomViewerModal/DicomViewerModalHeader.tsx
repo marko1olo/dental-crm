@@ -4,6 +4,7 @@ import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteSegmented } from "../../ui/DenteSegmented.js";
 import { RADIOLOGY_STANDARD_PROTOCOLS } from "../../radiology/radiologyProtocols.js";
 import type { RadiologyQuickFilterState } from "../../radiology/RadiologyQuickFiltersPanel.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 
 export interface DicomViewerModalHeaderProps {
 	readonly title: string;
@@ -42,7 +43,11 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 	const handleNormaClick = onInsertNormaToEmk ?? onInsertNormaTo043 ?? (() => {});
 
 	return (
-		<div className="h-12 min-h-[48px] bg-[#0f151b] border-b border-[#1e2933] flex items-center justify-between px-3 gap-2 select-none flex-nowrap shrink-0 overflow-hidden text-slate-100">
+		<div
+			data-radiology-darkroom="true"
+			style={DARKROOM_TOKEN_SCOPE}
+			className="h-12 min-h-[48px] bg-[var(--palette-graphite-900)] border-b border-[var(--palette-graphite-750)] flex items-center justify-between px-3 gap-2 select-none flex-nowrap shrink-0 overflow-hidden text-[var(--palette-graphite-100)]"
+		>
 			<div className="flex items-center gap-2 min-w-0">
 				<span className="bg-[var(--primary)] text-[var(--primary-fg)] font-bold text-[11px] px-2 py-0.5 rounded shrink-0">RVG / DICOM</span>
 				<DenteSegmented
@@ -56,8 +61,8 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 					]}
 				/>
 				<div className="hidden lg:flex flex-col ml-1 min-w-0 max-w-[320px]">
-					<div className="text-[11px] font-bold text-slate-100 truncate">{title} {toothFdiCode ? `· Зуб ${toothFdiCode}` : ""}</div>
-					<div className="text-[10px] text-slate-400 truncate">{patientName ? `${patientName} · ` : ""}{studyDate || "сегодня"}</div>
+					<div className="text-[11px] font-bold text-[var(--palette-graphite-100)] truncate">{title} {toothFdiCode ? `· Зуб ${toothFdiCode}` : ""}</div>
+					<div className="text-[10px] text-[var(--palette-graphite-300)] truncate">{patientName ? `${patientName} · ` : ""}{studyDate || "сегодня"}</div>
 				</div>
 			</div>
 
@@ -68,7 +73,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 					size="sm"
 					data-testid="btn-dicom-norma-043"
 					onClick={handleNormaClick}
-					className={isNormaApplied ? "border-[var(--primary)] bg-[#143d38] text-[#5eead4]" : ""}
+					className={isNormaApplied ? "border-[var(--primary)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-300)]" : ""}
 					leftIcon={isNormaApplied ? <CheckCircle2 size={13} /> : <Zap size={13} className="text-[var(--palette-teal-300)]" />}
 				>
 					{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}
@@ -87,7 +92,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 						Протоколы
 					</DenteButton>
 					{isProtocolsDropdownOpen && (
-						<div className="absolute top-full right-0 mt-1 min-w-[240px] bg-[#0f151b] border border-[#1e2933] rounded-lg shadow-2xl z-[40] p-1 flex flex-col gap-0.5">
+						<div className="absolute top-full right-0 mt-1 min-w-[240px] bg-[var(--palette-graphite-900)] border border-[var(--palette-graphite-750)] rounded-lg shadow-2xl z-[40] p-1 flex flex-col gap-0.5">
 							{RADIOLOGY_STANDARD_PROTOCOLS.map((preset) => (
 								<DenteButton
 									key={preset.id}
@@ -96,7 +101,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 									size="sm"
 									onClick={() => onApplyProtocol(preset)}
 									data-testid={`btn-dicom-protocol-${preset.id}`}
-									className={`w-full !justify-start px-2 py-1.5 text-xs ${appliedProtocolId === preset.id ? "bg-[#143d38] text-[#5eead4]" : "text-slate-100"}`}
+									className={`w-full !justify-start px-2 py-1.5 text-xs ${appliedProtocolId === preset.id ? "bg-[var(--palette-teal-900)] text-[var(--palette-teal-300)]" : "text-[var(--palette-graphite-100)]"}`}
 									leftIcon={<Check size={12} className={appliedProtocolId === preset.id ? "opacity-100" : "opacity-0"} />}
 								>
 									{preset.titleRu}
@@ -137,7 +142,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 					onClick={onClose}
 					aria-label="Закрыть"
 					title="Закрыть (Esc)"
-					className="text-slate-400 hover:text-white ml-1"
+					className="text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] ml-1"
 					leftIcon={<X size={15} />}
 				/>
 			</div>

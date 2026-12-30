@@ -272,10 +272,15 @@
 }
 
 .copilot-stenographer-mic-btn--active {
-  background: var(--danger);
-  color: #ffffff;
-  border-color: var(--danger);
-  box-shadow: 0 0 12px var(--danger-soft);
+  background: var(--bad-bg);
+  color: var(--bad-fg);
+  border-color: var(--bad-fg);
+  box-shadow: 0 0 12px var(--bad-bg);
+}
+
+.copilot-stenographer-mic-btn--active:hover {
+  background: var(--bad-bg);
+  color: var(--bad-fg);
 }
 
 .copilot-stenographer-apply-btn {

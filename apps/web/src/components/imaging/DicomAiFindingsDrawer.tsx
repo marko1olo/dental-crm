@@ -12,6 +12,7 @@ import type { planVisiographFindings } from "./visiographFindings.js";
 import { DicomAiFindingsList } from "./aiFindings/DicomAiFindingsList.js";
 import { DicomAiFindingsFooter } from "./aiFindings/DicomAiFindingsFooter.js";
 import { DenteButton } from "../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 
 export interface DicomAiFindingsDrawerProps {
 	readonly isOpen: boolean;
@@ -26,27 +27,6 @@ export interface DicomAiFindingsDrawerProps {
 	readonly onApplyFindingsToChart: () => void;
 }
 
-const DARKROOM_DRAWER_TOKEN_SCOPE: React.CSSProperties & { [key: `--${string}`]: string } = {
-	"--paper": "var(--palette-graphite-900)",
-	"--paper-soft": "var(--palette-graphite-800)",
-	"--paper-strong": "var(--palette-graphite-850)",
-	"--ink": "var(--palette-graphite-100)",
-	"--ink-2": "var(--palette-graphite-200)",
-	"--ink-muted": "var(--palette-graphite-300)",
-	"--muted": "var(--palette-graphite-300)",
-	"--line": "rgba(150, 180, 172, 0.22)",
-	"--line-strong": "rgba(150, 180, 172, 0.34)",
-	"--primary": "var(--palette-teal-700)",
-	"--primary-fg": "#ffffff",
-	"--primary-text": "var(--palette-teal-300)",
-	"--warning": "#fbbf24",
-	"--warning-soft": "rgba(251, 191, 36, 0.14)",
-	"--danger": "#fca5a5",
-	"--danger-soft": "rgba(248, 113, 113, 0.15)",
-	"--bad-fg": "#fca5a5",
-	"--ok-fg": "#4ade80",
-};
-
 export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 	isOpen, onClose, plan, selectedFindingCodes, setSelectedFindingCodes,
 	appliedToothCodes, formulaFailure, aiReport, isApplyingToChart, onApplyFindingsToChart,
@@ -57,7 +37,7 @@ export const DicomAiFindingsDrawer: React.FC<DicomAiFindingsDrawerProps> = ({
 		<div
 			data-testid="dicom-ai-findings-drawer"
 			data-radiology-darkroom="true"
-			style={DARKROOM_DRAWER_TOKEN_SCOPE}
+			style={DARKROOM_TOKEN_SCOPE}
 			className="w-[340px] max-w-full bg-[var(--palette-graphite-900)] border-l border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] flex flex-col z-10 shadow-2xl"
 		>
 			<div className="px-4 py-3 border-b border-[var(--palette-graphite-750)] flex items-center justify-between bg-[var(--palette-graphite-850)]">

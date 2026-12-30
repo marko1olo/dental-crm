@@ -13,6 +13,7 @@ import React, { useEffect, useState } from "react";
 import { Camera, Contrast, Scan, X, ZoomIn, ZoomOut } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton.js";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 
 export interface PatientDiagnosticScan {
 	readonly id: string;
@@ -128,30 +129,19 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 				if (e.target === e.currentTarget) onClose();
 			}}
 			className="fixed inset-0 z-[var(--z-studio,100)] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 max-md:items-end max-md:p-0"
-			style={
-				{
-					"--paper": "#0f151b",
-					"--paper-soft": "#151e26",
-					"--paper-strong": "#1b2631",
-					"--ink": "#f1f5f9",
-					"--ink-muted": "#94a3b8",
-					"--muted": "#94a3b8",
-					"--line": "#1e2933",
-					"--line-strong": "#2d3c4a",
-				} as React.CSSProperties
-			}
+			style={DARKROOM_TOKEN_SCOPE}
 		>
-			<div className="w-full max-w-[560px] max-h-[88dvh] rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none border border-[#1e2933] bg-[#0f151b] text-slate-100 shadow-2xl flex flex-col overflow-hidden">
+			<div className="w-full max-w-[560px] max-h-[88dvh] rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none border border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-100)] shadow-2xl flex flex-col overflow-hidden">
 				<div className="hidden max-md:flex justify-center pt-2.5 pb-1 shrink-0 pointer-events-none">
-					<div className="w-9 h-1.5 rounded-full bg-[#2d3c4a]" />
+					<div className="w-9 h-1.5 rounded-full bg-[var(--palette-graphite-750)]" />
 				</div>
 
-				<div className="px-4 py-3 border-b border-[#1e2933] bg-[#0f151b] flex items-center justify-between gap-3 shrink-0">
+				<div className="px-4 py-3 border-b border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)] flex items-center justify-between gap-3 shrink-0">
 					<div className="min-w-0">
-						<h3 className="m-0 text-sm font-bold text-slate-100 truncate">
+						<h3 className="m-0 text-sm font-bold text-[var(--palette-graphite-100)] truncate">
 							{scan.titleRu}
 						</h3>
-						<span className="text-xs text-slate-400">
+						<span className="text-xs text-[var(--palette-graphite-300)]">
 							{scan.modalityRu ?? "Рентгенография"} · {scan.dateRu ?? ""} · Доза: {scan.doseMicroSv ?? 0} мкЗв
 						</span>
 					</div>
@@ -162,7 +152,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 						onClick={onClose}
 						aria-label="Закрыть снимок"
 						data-testid="close-scan-modal-btn"
-						className="text-slate-400 hover:text-white shrink-0"
+						className="text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] shrink-0"
 						leftIcon={<X size={18} />}
 					/>
 				</div>
@@ -170,7 +160,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 				{activeScans.length > 1 && (
 					<div
 						data-testid="scan-switcher-bar"
-						className="flex gap-1.5 px-4 py-2 bg-[#0f151b] border-b border-[#1e2933] overflow-x-auto shrink-0"
+						className="flex gap-1.5 px-4 py-2 bg-[var(--palette-graphite-900)] border-b border-[var(--palette-graphite-750)] overflow-x-auto shrink-0"
 					>
 						{activeScans.map((s) => {
 							const isActive = s.id === scan.id;
@@ -191,7 +181,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 					</div>
 				)}
 
-				<div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#0f151b] border-b border-[#1e2933] shrink-0">
+				<div className="flex items-center justify-between gap-2 px-4 py-2 bg-[var(--palette-graphite-900)] border-b border-[var(--palette-graphite-750)] shrink-0">
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<DenteButton
 							type="button"
@@ -242,7 +232,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 					</DenteButton>
 				</div>
 
-				<div className="relative bg-[#090d11] h-[320px] flex items-center justify-center overflow-hidden">
+				<div className="relative bg-[var(--palette-graphite-950)] h-[320px] flex items-center justify-center overflow-hidden">
 					{scan.previewUrl && !imgLoadError ? (
 						<img
 							src={scan.previewUrl}
@@ -262,7 +252,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 					) : (
 						<div
 							data-testid="modal-scan-empty-placeholder"
-							className="flex flex-col items-center gap-2 text-slate-400"
+							className="flex flex-col items-center gap-2 text-[var(--palette-graphite-300)]"
 						>
 							<Camera size={36} className="opacity-50" />
 							<span className="text-xs font-semibold">
@@ -272,11 +262,11 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 					)}
 				</div>
 
-				<div className="px-4 py-3 bg-[#0f151b] border-t border-[#1e2933] text-xs shrink-0">
+				<div className="px-4 py-3 bg-[var(--palette-graphite-900)] border-t border-[var(--palette-graphite-750)] text-xs shrink-0">
 					<strong className="text-[var(--palette-teal-300)] block mb-0.5">
 						Заключение врача-рентгенолога:
 					</strong>
-					<p className="m-0 text-slate-200 leading-snug">
+					<p className="m-0 text-[var(--palette-graphite-200)] leading-snug">
 						{scan.conclusionRu}
 					</p>
 				</div>

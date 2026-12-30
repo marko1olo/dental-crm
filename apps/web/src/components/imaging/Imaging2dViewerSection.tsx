@@ -20,6 +20,7 @@ import { DenteButton } from "../ui/DenteButton.js";
 import { DenteSegmented } from "../ui/DenteSegmented.js";
 import { defaultImagingViewerState } from "../../constants/imagingConstants.js";
 import { ImagingMeasurements } from "./ImagingMeasurements.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 
 const DARKROOM_LAYOUT_OPTIONS: ReadonlyArray<{ readonly value: DarkroomLayoutMode; readonly label: string; readonly testId: string }> = [
 	{ value: "1x1", label: "1×1", testId: "darkroom-layout-1x1" },
@@ -72,26 +73,13 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 
 	return (
 		<div
-			className="flex flex-col w-full rounded-xl overflow-hidden bg-[#090d0c] border border-[#1f2926] text-[#f1f5f9]"
+			className="flex flex-col w-full rounded-xl overflow-hidden bg-[var(--palette-graphite-950)] border border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)]"
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			style={
-				{
-					"--paper": "#0f151b",
-					"--paper-soft": "#16202a",
-					"--paper-strong": "#1b2631",
-					"--surface": "#090d11",
-					"--ink": "#f1f5f9",
-					"--ink-2": "#cbd5e1",
-					"--ink-muted": "#94a3b8",
-					"--muted": "#94a3b8",
-					"--line": "#243242",
-					"--line-strong": "#2d3c4a",
-				} as React.CSSProperties
-			}
+			style={DARKROOM_TOKEN_SCOPE}
 		>
 			<div
-				className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#0e1412] border-b border-[#1f2926] text-[#f1f5f9]"
+				className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[var(--palette-graphite-900)] border-b border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)]"
 			>
 				<div className="flex items-center gap-2 flex-wrap">
 					<DenteSegmented
@@ -108,8 +96,8 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 							type="button"
 							aria-pressed={syncZoomPan}
 							data-testid="darkroom-sync-zoom-pan"
-							className="bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"
-							leftIcon={syncZoomPan ? <Link2 className="w-3.5 h-3.5 text-[#5eead4]" /> : <Unlink2 className="w-3.5 h-3.5 text-[#94a3b8]" />}
+							className="bg-[var(--palette-graphite-850)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
+							leftIcon={syncZoomPan ? <Link2 className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" /> : <Unlink2 className="w-3.5 h-3.5 text-[var(--palette-graphite-300)]" />}
 							onClick={() => setSyncZoomPan((prev) => !prev)}
 						>
 							{syncZoomPan ? "Синхр. масштаб и сдвиг" : "Раздельный масштаб"}
@@ -123,7 +111,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 						type="button"
 						aria-expanded={isCorrectionOpen}
 						data-testid="btn-darkroom-correction-toggle"
-						className={isCorrectionOpen ? "border-[#14b8a6] bg-[#143d38] text-[#ccfbf1]" : "bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"}
+						className={isCorrectionOpen ? "border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)]" : "bg-[var(--palette-graphite-850)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"}
 						leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 						onClick={() => setIsCorrectionOpen((prev) => !prev)}
 					>
@@ -137,8 +125,8 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 							loading={isAnalyzingAI}
 							onClick={onAnalyzeAI}
 							data-testid="btn-imaging-ai-analyze"
-							className="bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"
-							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#5eead4] shrink-0" />}
+							className="bg-[var(--palette-graphite-850)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" />}
 						>
 							{isAnalyzingAI ? "Анализируем" : "Анализ снимка"}
 						</DenteButton>
@@ -148,7 +136,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 
 			<div className="flex flex-1 min-h-0 overflow-hidden">
 				<Imaging2dToolbarWrapper {...props} isCorrectionOpen={isCorrectionOpen} />
-				<div className="flex-1 min-w-0 min-h-0 flex flex-col p-2 bg-[#090d0c]">
+				<div className="flex-1 min-w-0 min-h-0 flex flex-col p-2 bg-[var(--palette-graphite-950)]">
 					{layoutMode === "1x1" ? (
 						<ImagingViewport
 							selectedImagingStudy={selectedImagingStudy}
@@ -203,7 +191,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 			</div>
 
 			{(isRulerActive || rulerMeasurements.length > 0) && (
-				<div className="imaging-measurements-dock border-t border-[#1f2926] bg-[#0e1412] p-2 text-[#f1f5f9]">
+				<div className="imaging-measurements-dock border-t border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)] p-2 text-[var(--palette-graphite-100)]">
 					<ImagingMeasurements
 						measurements={rulerMeasurements}
 						onMeasurementsChange={setRulerMeasurements}
@@ -214,7 +202,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 				</div>
 			)}
 
-			<div className="imaging-notes-dock border-t border-[#1f2926] bg-[#0e1412] p-2 text-[#f1f5f9]">
+			<div className="imaging-notes-dock border-t border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)] p-2 text-[var(--palette-graphite-100)]">
 				<ImagingSessionNotesSection
 					selectedImagingStudy={selectedImagingStudy}
 					imagingViewerNote={props.imagingViewerNote ?? ""}
@@ -231,7 +219,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 			</div>
 
 			{selectedStudySummary && (
-				<div className="sa-report-column clinical-xray-report-column bg-[#0e1412] border-t border-[#1f2926] text-[#f1f5f9]">
+				<div className="sa-report-column clinical-xray-report-column bg-[var(--palette-graphite-900)] border-t border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)]">
 					<ClinicalXrayProtocolPanel
 						summary={selectedStudySummary}
 						toothUpdates={selectedStudyToothUpdates}

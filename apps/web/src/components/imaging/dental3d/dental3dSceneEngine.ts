@@ -33,6 +33,7 @@ import { Dental3dKinematics } from "./dental3dKinematics.js";
 import { disposeMaterialWithTextures, disposeThreeMesh, teardownThreeScene } from "./dental3dDisposal.js";
 import { webGlContextLeaseManager } from "../webgl/WebGlContextLeaseManager.js";
 import { synthesizeTrueColorForGeometry } from "./dental3dProcedural.js";
+import { DARKROOM_CLEAR_COLOR_HEX } from "../darkroomTokens.js";
 
 export class Dental3DSceneEngine {
 	private container: HTMLElement;
@@ -147,8 +148,8 @@ export class Dental3DSceneEngine {
 	}
 
 	public updateThemeBackground(_theme: "light" | "dark"): void {
-		// Darkroom canvas must stay dark (#090d11) in both light and dark clinic themes.
-		this.scene.background = new THREE.Color(0x090d11);
+		// Darkroom canvas must stay emerald-graphite (--palette-graphite-950) in both light and dark clinic themes.
+		this.scene.background = new THREE.Color(DARKROOM_CLEAR_COLOR_HEX);
 	}
 
 	private startRenderLoop(): void {

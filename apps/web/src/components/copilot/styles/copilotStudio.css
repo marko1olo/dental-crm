@@ -291,8 +291,8 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
 }
 .copilot-icon-btn:hover { color: var(--ink); }
 .copilot-icon-btn.recording {
-  background-color: var(--rose, #e11d48);
-  border-color: #be123c; color: #ffffff;
+  background-color: var(--bad-bg);
+  border-color: var(--bad-fg); color: var(--bad-fg);
   animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 

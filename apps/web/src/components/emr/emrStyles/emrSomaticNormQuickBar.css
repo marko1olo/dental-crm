@@ -53,11 +53,11 @@
   transition: width 0.3s ease;
 }
 
-.emr-studio-progress-fill.green { background: #10b981; }
+.emr-studio-progress-fill.green { background: var(--ok-fg); }
 
-.emr-studio-progress-fill.yellow { background: #f59e0b; }
+.emr-studio-progress-fill.yellow { background: var(--warn-fg); }
 
-.emr-studio-progress-fill.red { background: #ef4444; }
+.emr-studio-progress-fill.red { background: var(--bad-fg); }
 
 /* Passive Non-Blocking Allergy & Stop-Factor Indicators (Mandate 8e, 8y) */
 .emr-studio-allergy-warning-inline {
@@ -66,17 +66,26 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--amber, #b45309);
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
   padding: 4px 10px;
   border-radius: 6px;
 }
 
-:is([data-theme="dark"], .dark) .emr-studio-allergy-warning-inline {
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.18);
-  border-color: rgba(245, 158, 11, 0.45);
+:is(
+  [data-theme="dark"],
+  [data-theme="night"],
+  [data-theme="oled"],
+  [data-theme="ocean"],
+  [data-theme="emerald"],
+  [data-theme="cyber_xray"],
+  html.dark,
+  .dark
+) .emr-studio-allergy-warning-inline {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
 }
 
 .emr-studio-norm-active-pill {
@@ -87,12 +96,21 @@
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #059669;
-  border: 1px solid #10b981;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border: 1px solid var(--ok-fg);
 }
 
-:is([data-theme="dark"], .dark) .emr-studio-norm-active-pill {
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
+:is(
+  [data-theme="dark"],
+  [data-theme="night"],
+  [data-theme="oled"],
+  [data-theme="ocean"],
+  [data-theme="emerald"],
+  [data-theme="cyber_xray"],
+  html.dark,
+  .dark
+) .emr-studio-norm-active-pill {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
 }

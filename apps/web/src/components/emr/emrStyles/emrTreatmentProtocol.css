@@ -3,25 +3,25 @@
  * Mandate 8b: Micro-module strictly <= 120 lines. Zero-Drift Typography.
  */
 
-.emr-studio-soap-card {
+.emr-studio-diary-card {
   border: 1px solid var(--glass-border, #e2e8f0);
   background: var(--paper-strong, #ffffff);
   border-radius: 8px; padding: 14px 16px; margin-bottom: 12px;
 }
 
-:is([data-theme="dark"], .dark) .emr-studio-soap-card {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-diary-card {
   background: var(--paper-strong);
   border-color: var(--line);
 }
 
-.emr-studio-soap-badge {
+.emr-studio-diary-badge {
   display: inline-block; font-size: 11px; font-weight: 800;
   padding: 2px 6px; border-radius: 4px; margin-right: 6px;
-  color: #0369a1; background: #e0f2fe;
+  color: var(--info-fg); background: var(--info-bg);
 }
 
-:is([data-theme="dark"], .dark) .emr-studio-soap-badge {
-  color: #38bdf8; background: #0c4a6e;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-diary-badge {
+  color: var(--info-fg); background: var(--info-bg);
 }
 
 /* Print Preview Container (A4 Sheet Simulation & Theme Isolation) */

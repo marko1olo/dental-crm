@@ -6,6 +6,7 @@
 import React from "react";
 import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import type { DicomViewportExtended } from "./types.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 
 interface Props {
 	viewportState: DicomViewportExtended;
@@ -18,16 +19,10 @@ export const DicomWindowLevelFilters: React.FC<Props> = ({
 }) => {
 	return (
 		<div
+			data-radiology-darkroom="true"
 			data-theme="dark"
-			className="grid grid-cols-2 gap-1.5 bg-[#151e26] text-[#f1f5f9] p-2 rounded-lg border border-[#23303d]"
-			style={
-				{
-					"--paper": "#0f151b",
-					"--paper-soft": "#151e26",
-					"--ink": "#f1f5f9",
-					"--line": "#2d3c4a",
-				} as React.CSSProperties
-			}
+			className="grid grid-cols-2 gap-1.5 bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-100)] p-2 rounded-lg border border-[var(--palette-graphite-750)]"
+			style={DARKROOM_TOKEN_SCOPE}
 		>
 			<DenteCheckbox
 				checked={Boolean(viewportState.smooth)}

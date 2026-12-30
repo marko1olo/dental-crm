@@ -3,22 +3,22 @@
  * Mandate 8b: Micro-module strictly <= 120 lines. Touch Target >= 44x44px.
  */
 
-.emr-studio-btn-approved { background: #059669; color: #ffffff; border-color: #047857; }
-.emr-studio-btn-approved:hover { background: #047857; }
+.emr-studio-btn-approved { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); }
+.emr-studio-btn-approved:hover { background: var(--ok-bg); opacity: 0.92; }
 
 .emr-studio-cmo-pill {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 9999px;
 }
-.emr-studio-cmo-pill.green { background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid #10b981; }
-.emr-studio-cmo-pill.yellow { background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid #f59e0b; }
-.emr-studio-cmo-pill.red { background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid #ef4444; }
+.emr-studio-cmo-pill.green { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-fg); }
+.emr-studio-cmo-pill.yellow { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-fg); }
+.emr-studio-cmo-pill.red { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-fg); }
 
 .emr-studio-cmo-trigger-link {
-  background: none; border: none; color: #0284c7; font-size: 12px; font-weight: 700;
+  background: none; border: none; color: var(--info-fg); font-size: 12px; font-weight: 700;
   cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: all 0.15s ease;
 }
-.emr-studio-cmo-trigger-link:hover { background: rgba(2, 132, 199, 0.1); text-decoration: underline; }
+.emr-studio-cmo-trigger-link:hover { background: var(--info-bg); text-decoration: underline; }
 
 .emr-studio-audit-status-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -41,5 +41,5 @@
   letter-spacing: 0.03em;
 }
 .emr-studio-status-badge.approved { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border); }
-.emr-studio-status-badge.rejected_with_remarks { background: var(--danger-bg, rgba(239, 68, 68, 0.15)); color: var(--danger-fg, #b91c1c); border: 1px solid var(--danger-border, #fca5a5); }
+.emr-studio-status-badge.rejected_with_remarks { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-fg); }
 .emr-studio-status-badge.pending { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); }

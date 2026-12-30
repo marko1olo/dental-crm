@@ -37,16 +37,16 @@ export const DicomViewerModalDropzone: React.FC<DicomViewerModalDropzoneProps> =
 			onDrop={onDrop}
 			onClick={onFileInputClick}
 			className={`flex-1 flex flex-col items-center justify-center p-8 m-6 rounded-xl border-2 border-dashed cursor-pointer text-center transition-colors ${
-				isDragOver ? "bg-[#151e26] border-[var(--primary)]" : "bg-[#090d11] border-[#243240]"
+				isDragOver ? "bg-[var(--palette-graphite-800)] border-[var(--primary)]" : "bg-[var(--palette-graphite-950)] border-[var(--palette-graphite-750)]"
 			}`}
 		>
 			<div className="w-16 h-16 rounded-full bg-[rgba(45,212,191,0.12)] border border-[rgba(94,234,212,0.3)] flex items-center justify-center mb-4 text-[var(--palette-teal-300)]">
 				<UploadCloud size={32} />
 			</div>
-			<div className="text-base font-bold text-slate-100 mb-1.5">
+			<div className="text-base font-bold text-[var(--palette-graphite-100)] mb-1.5">
 				Область загрузки снимка: перетащите файл (RVG / DICOM / PNG / TIFF)
 			</div>
-			<div className="text-xs text-slate-400 max-w-md leading-relaxed mb-5">
+			<div className="text-xs text-[var(--palette-graphite-300)] max-w-md leading-relaxed mb-5">
 				Открытие снимка в полном разрешении датчика без задержек.
 			</div>
 			<div className="flex gap-2.5 items-center justify-center flex-wrap" onClick={(e) => e.stopPropagation()}>

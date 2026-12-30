@@ -9,6 +9,7 @@ import { DicomQuickAccessTabs } from "./DicomQuickAccessTabs.js";
 import { DicomQuickAccessTools } from "./DicomQuickAccessTools.js";
 import { DicomQuickAccessPresets } from "./DicomQuickAccessPresets.js";
 import { DicomQuickAccessActions } from "./DicomQuickAccessActions.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 
 export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
 	layout = "ribbon",
@@ -47,10 +48,12 @@ export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
 				id="dicom-mpr-toolbar"
 				data-testid="dicom-toolbox-ribbon"
 				data-tour="imaging-filter"
-				className="w-[210px] max-md:w-14 shrink-0 bg-[#0f151b] border-r border-[#1e2933] text-slate-100 p-2 flex flex-col gap-3 overflow-y-auto select-none"
+				data-radiology-darkroom="true"
+				style={DARKROOM_TOKEN_SCOPE}
+				className="w-[210px] max-md:w-14 shrink-0 bg-[var(--palette-graphite-900)] border-r border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] p-2 flex flex-col gap-3 overflow-y-auto select-none"
 			>
 				<div className="flex flex-col gap-1.5">
-					<span className="max-md:hidden text-[11px] font-semibold text-slate-400 px-1">
+					<span className="max-md:hidden text-[11px] font-semibold text-[var(--palette-graphite-300)] px-1">
 						Инструменты
 					</span>
 					<DicomQuickAccessTools
@@ -66,7 +69,7 @@ export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
 					/>
 				</div>
 
-				<div className="flex flex-col gap-1.5 pt-2 border-t border-[#1e2933]">
+				<div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--palette-graphite-750)]">
 					<DicomQuickAccessPresets
 						layout="dock"
 						viewportState={viewportState}
@@ -87,7 +90,9 @@ export const DicomQuickAccessBar: React.FC<DicomQuickAccessBarProps> = ({
 			id="dicom-mpr-toolbar"
 			data-testid="dicom-toolbox-ribbon"
 			data-tour="imaging-filter"
-			className="overflow-x-auto scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x shrink-0 px-2 flex items-center justify-between gap-2 select-none flex-nowrap whitespace-nowrap bg-[#0f151b] border-b border-[#1e2933] text-slate-100 h-11 min-h-[44px]"
+			data-radiology-darkroom="true"
+			style={DARKROOM_TOKEN_SCOPE}
+			className="overflow-x-auto scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x shrink-0 px-2 flex items-center justify-between gap-2 select-none flex-nowrap whitespace-nowrap bg-[var(--palette-graphite-900)] border-b border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] h-11 min-h-[44px]"
 		>
 			<DicomQuickAccessTabs activeTab={activeTab} onTabChange={onTabChange} />
 

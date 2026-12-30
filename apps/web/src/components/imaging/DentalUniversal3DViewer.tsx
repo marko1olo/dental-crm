@@ -25,6 +25,7 @@ import {
 } from "../../services/imagingApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { openImagingFilePicker } from "./imagingFilePicker.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 import type {
 	DentalArchLayer,
 	DentalMaterialMode,
@@ -479,22 +480,13 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			data-theme="dark"
 			className={
 				isFullscreen
-					? `fixed inset-0 z-[var(--z-studio,100)] w-screen h-screen flex flex-col rounded-none overflow-hidden bg-[#090d11] text-slate-100 select-none ${className}`
-					: `relative w-full h-full min-h-[460px] flex flex-col rounded-xl overflow-hidden bg-[#090d11] text-slate-100 border border-[#1e2933] select-none ${className}`
+					? `fixed inset-0 z-[var(--z-studio,100)] w-screen h-screen flex flex-col rounded-none overflow-hidden bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] select-none ${className}`
+					: `relative w-full h-full min-h-[460px] flex flex-col rounded-xl overflow-hidden bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] border border-[var(--palette-graphite-750)] select-none ${className}`
 			}
-			style={
-				{
-					...style,
-					"--paper": "#0f151b",
-					"--paper-soft": "#151e26",
-					"--paper-strong": "#1b2631",
-					"--ink": "#f1f5f9",
-					"--ink-muted": "#94a3b8",
-					"--muted": "#94a3b8",
-					"--line": "#1e2933",
-					"--line-strong": "#2d3c4a",
-				} as React.CSSProperties
-			}
+			style={{
+				...style,
+				...DARKROOM_TOKEN_SCOPE,
+			}}
 			onDragOver={(e) => {
 				e.preventDefault();
 				setIsDragOver(true);
@@ -556,10 +548,10 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					<div className="w-14 h-14 rounded-2xl bg-[rgba(45,212,191,0.12)] border border-[rgba(94,234,212,0.3)] flex items-center justify-center text-[var(--palette-teal-300)] mb-3 shadow-inner">
 						<Box className="w-7 h-7" />
 					</div>
-					<h4 className="text-base font-semibold text-slate-100 tracking-tight">
+					<h4 className="text-base font-semibold text-[var(--palette-graphite-100)] tracking-tight">
 						Интраоральный 3D-скан отсутствует
 					</h4>
-					<p className="text-xs text-slate-400 mt-1 max-w-md leading-relaxed">
+					<p className="text-xs text-[var(--palette-graphite-300)] mt-1 max-w-md leading-relaxed">
 						Загрузите файлы сканирования челюстей (.stl, .ply, .obj) с интраорального 3D-сканера или перетащите их в это окно
 					</p>
 					<div className="mt-4 flex items-center gap-2.5 flex-wrap justify-center">
@@ -576,15 +568,15 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					</div>
 					{patientId && (patientSessions.length > 0 || sessionsLoading || sessionsError) ? (
 						<div
-							className="mt-4 w-full max-w-md rounded-xl border border-[#1e2933] bg-[#0f151b]/90 p-3 text-left space-y-2"
+							className="mt-4 w-full max-w-md rounded-xl border border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)]/95 p-3 text-left space-y-2"
 							data-testid="viewer3d-patient-sessions-list"
 						>
-							<div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
+							<div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--palette-graphite-200)]">
 								<span className="inline-flex items-center gap-1.5">
 									<History className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" aria-hidden="true" />
 									<span>Сохранённые 3D-сканы пациента</span>
 								</span>
-								{sessionsLoading ? <span className="text-slate-400 font-normal">Загрузка</span> : null}
+								{sessionsLoading ? <span className="text-[var(--palette-graphite-300)] font-normal">Загрузка</span> : null}
 							</div>
 							{sessionsError ? (
 								<div className="flex items-center justify-between gap-2 text-xs text-amber-300">
@@ -621,10 +613,10 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 
 			{hasModelsLoaded && patientId && pendingUploadFile ? (
 				<div
-					className="absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-xl border border-[#1e2933] bg-[#0f151b]/95 px-3 py-2 shadow-xl"
+					className="absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-xl border border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)]/95 px-3 py-2 shadow-xl"
 					data-testid="viewer3d-save-session-bar"
 				>
-					<span className="text-xs text-slate-300 truncate max-w-[200px]">
+					<span className="text-xs text-[var(--palette-graphite-200)] truncate max-w-[200px]">
 						{pendingUploadFile.name}
 					</span>
 					<DenteButton

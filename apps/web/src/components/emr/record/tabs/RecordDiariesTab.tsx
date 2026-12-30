@@ -493,10 +493,10 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 
 					{/* Список уже существующих записей визитов */}
 					{formData.visitDiaries.map((diary, index) => (
-						<div key={diary.id || index} className="emr-studio-soap-card">
+						<div key={diary.id || index} className="emr-studio-diary-card">
 							<div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-[var(--glass-border,#e2e8f0)] flex-wrap gap-2">
 								<div className="flex items-center gap-2 flex-wrap">
-									<span className="emr-studio-soap-badge">Визит #{formData.visitDiaries.length - index}</span>
+									<span className="emr-studio-diary-badge">Визит #{formData.visitDiaries.length - index}</span>
 									<strong>{diary.entryDate}</strong> {diary.entryTime ? `в ${diary.entryTime}` : ""}
 									{diary.toothNumber && (
 										<span className="inline-flex items-center gap-1 font-semibold text-[var(--primary-text)] text-xs ml-1">

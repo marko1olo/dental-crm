@@ -31,7 +31,7 @@
   .emr-studio-modal:has([data-testid="clinical-protocols-catalog-drawer"]) :is(.emr-studio-header, .emr-studio-nav, .emr-studio-body) {
     display: none;
   }
-  :is([data-theme="dark"], .dark) .emr-studio-backdrop {
+  :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-backdrop {
     background: rgba(2, 6, 23, 0.78);
   }
 
@@ -50,7 +50,7 @@
     flex-direction: column;
     background: var(--paper-strong, #ffffff);
   }
-  :is([data-theme="dark"], .dark) :is(.emr-studio-modal, .emr-studio-window) {
+  :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.emr-studio-modal, .emr-studio-window) {
     background: var(--paper-strong);
   }
 
@@ -133,7 +133,7 @@
     display: flex; align-items: center; gap: 8px; z-index: 50;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
   }
-  :is([data-theme="dark"], .dark) .emr-studio-bottom-bar {
+  :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-bottom-bar {
     background: var(--paper-strong);
     border-top-color: var(--line);
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);

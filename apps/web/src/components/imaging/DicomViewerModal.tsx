@@ -10,6 +10,7 @@ import { DicomViewerModalDropzone } from "./dicomViewerModal/DicomViewerModalDro
 import { DicomViewerModalBody } from "./dicomViewerModal/DicomViewerModalBody.js";
 import { DicomToolboxRibbon } from "./DicomToolboxRibbon.js";
 import { openImagingFilePicker } from "./imagingFilePicker.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 import { planVisiographFindings } from "./visiographFindings.js";
 import { buildImagingStudyFileUrl } from "../../services/imagingApi.js";
 import type { RadiologyFilmstripItem } from "../radiology/RadiologyFilmstripDock.js";
@@ -86,22 +87,8 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 			data-fullscreen-backdrop="true"
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			className="fixed inset-0 z-[var(--z-studio,100)] bg-[#090d11] flex flex-col text-slate-100 font-sans"
-			style={
-				{
-					"--paper": "#0f151b",
-					"--paper-soft": "#151e26",
-					"--paper-strong": "#1b2631",
-					"--surface": "#090d11",
-					"--glass-border": "#23303d",
-					"--ink": "#f1f5f9",
-					"--ink-2": "#cbd5e1",
-					"--ink-muted": "#cbd5e1",
-					"--muted": "#cbd5e1",
-					"--line": "#243242",
-					"--line-strong": "#2d3c4a",
-				} as React.CSSProperties
-			}
+			className="fixed inset-0 z-[var(--z-studio,100)] bg-[var(--palette-graphite-950)] flex flex-col text-[var(--palette-graphite-100)] font-sans"
+			style={DARKROOM_TOKEN_SCOPE}
 		>
 			{/* Canonical route contract: /tooth-states/batch btn-dicom-norma-043 btn-dicom-norma-emk */}
 			<DicomViewerModalHeader
