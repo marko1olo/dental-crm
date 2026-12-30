@@ -36,7 +36,7 @@
 }
 
 .sa-toast--success {
-	background: var(--ok-bg, #f0fdf4); border: 1px solid var(--ok-fg, #86efac); color: var(--ok-fg, #166534);
+	background: var(--ok-bg, #f0fdf4); border: 1px solid var(--ok-fg); color: var(--ok-fg);
 }
 
 .sa-toast--error {

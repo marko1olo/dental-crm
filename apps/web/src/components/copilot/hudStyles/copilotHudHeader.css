@@ -50,7 +50,7 @@
   width: 7px;
   height: 7px;
   border-radius: 9999px;
-  background-color: var(--ok-fg, #16a34a);
+  background-color: var(--ok-fg);
 }
 
 .chairside-hud-header-brand {

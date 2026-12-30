@@ -32,7 +32,7 @@
 
 .kickoff-action-btn.btn-shift-active {
 	background: var(--ok-bg, rgba(21, 128, 61, 0.1));
-	color: var(--ok-fg, #15803d);
+	color: var(--ok-fg);
 	border-color: var(--ok-border, rgba(21, 128, 61, 0.25));
 }
 
@@ -59,6 +59,6 @@ html.dark .doctor-kickoff-widget,
 html.dark .kickoff-action-btn.btn-shift-active,
 [data-theme="dark"] .kickoff-action-btn.btn-shift-active {
 	background: var(--ok-bg, rgba(74, 222, 128, 0.15));
-	color: var(--ok-fg, #4ade80);
+	color: var(--ok-fg);
 	border-color: var(--ok-border, rgba(74, 222, 128, 0.3));
 }

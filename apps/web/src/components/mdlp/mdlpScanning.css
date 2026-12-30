@@ -14,8 +14,8 @@
 
 .mdlp-status-badge.verified {
 	background: var(--ok-bg, var(--success-soft));
-	color: var(--ok-fg, var(--success-ink));
-	border-color: var(--ok-fg, var(--success-ink));
+	color: var(--ok-fg);
+	border-color: var(--ok-fg);
 }
 
 .mdlp-status-badge.warning {

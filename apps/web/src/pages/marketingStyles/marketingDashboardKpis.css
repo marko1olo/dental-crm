@@ -78,6 +78,6 @@
 }
 
 .marketing-kpi-tag-good {
-	color: var(--ok-fg, #10b981);
+	color: var(--ok-fg);
 	font-weight: 600;
 }

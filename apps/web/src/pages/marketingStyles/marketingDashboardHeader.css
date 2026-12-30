@@ -66,7 +66,7 @@
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background: var(--ok-fg, #10b981);
+	background: var(--ok-fg);
 }
 
 .marketing-dashboard-controls {

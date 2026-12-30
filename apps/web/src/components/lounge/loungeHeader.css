@@ -46,8 +46,8 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--ok-fg, #22c55e);
-	box-shadow: 0 0 8px var(--ok-fg, #22c55e);
+	background: var(--ok-fg);
+	box-shadow: 0 0 8px var(--ok-fg);
 	animation: lounge-beacon-pulse 2s infinite ease-in-out;
 	flex-shrink: 0;
 }

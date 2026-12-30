@@ -77,7 +77,7 @@
 
 .doctor-kickoff-telemetry.telemetry-online {
 	background: var(--ok-bg, rgba(21, 128, 61, 0.1));
-	color: var(--ok-fg, #15803d);
+	color: var(--ok-fg);
 	border: 1px solid var(--ok-border, rgba(21, 128, 61, 0.2));
 }
 

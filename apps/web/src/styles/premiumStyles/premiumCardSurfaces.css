@@ -66,7 +66,7 @@
 
 .sa-toast--success {
 	background: var(--paper-strong, #18181b) !important;
-	border-color: var(--ok-fg, #10b981) !important;
+	border-color: var(--ok-fg);
 }
 
 .sa-toast--error {

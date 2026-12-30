@@ -20,7 +20,7 @@
 	--doc-badge-draft-bg: var(--warn-bg, rgba(245, 158, 11, 0.1));
 	--doc-badge-draft-fg: var(--warn-fg, #b45309);
 	--doc-badge-issued-bg: var(--ok-bg, rgba(16, 185, 129, 0.1));
-	--doc-badge-issued-fg: var(--ok-fg, #047857);
+	--doc-badge-issued-fg: var(--ok-fg);
 }
 
 [data-theme="dark"],

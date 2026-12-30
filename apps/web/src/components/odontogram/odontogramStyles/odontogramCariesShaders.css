@@ -75,7 +75,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="oled"], [data-theme="night"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme="light"])) .tooth-done {
-	color: var(--ok-fg, #4ade80);
+	color: var(--ok-fg);
 	border-color: rgba(74, 222, 128, 0.4);
 }
 
