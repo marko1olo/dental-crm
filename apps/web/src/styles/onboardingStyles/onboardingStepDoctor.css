@@ -25,7 +25,7 @@
 }
 
 .req-star {
-	color: var(--danger, #ef4444);
+	color: var(--danger);
 }
 
 .input-with-icon {

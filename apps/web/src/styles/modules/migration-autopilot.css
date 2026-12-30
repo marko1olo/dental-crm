@@ -195,7 +195,7 @@
 }
 
 .migration-triage-item.status-blocked {
-	border-left-color: var(--danger, #dc2626);
+	border-left-color: var(--danger);
 }
 
 .migration-technical-boundary {

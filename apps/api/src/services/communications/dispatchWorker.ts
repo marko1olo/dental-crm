@@ -110,20 +110,36 @@ export type AutomaticSendingState = {
 	readonly enableWith: string;
 };
 
+export interface DispatchCareTasksOptions {
+	/** Максимум организаций за один проход (по умолчанию 50, в пределах 1..200). */
+	readonly maxOrgs?: number | undefined;
+	/** Максимум задач теле-ухода за один проход (по умолчанию 50, в пределах 1..200). */
+	readonly maxTasks?: number | undefined;
+}
+
+function clampSweepLimit(value: number | undefined, fallback: number): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(1, Math.min(200, Math.trunc(value)));
+}
+
 /**
  * Перенос созревших задач постоперационного теле-ухода (communicationTasks) в очередь отправки (communicationOutbox).
  */
 export async function dispatchDueCareTasks(
 	now = new Date(),
+	options: DispatchCareTasksOptions = {},
 ): Promise<{ queued: number; problems: string[] }> {
 	const problems: string[] = [];
 	let queued = 0;
+	const maxOrgs = clampSweepLimit(options.maxOrgs, 50);
+	const maxTasks = clampSweepLimit(options.maxTasks, 50);
 
 	try {
-		// Lightweight 1-query DISTINCT peek so idle workers never scan O(N_orgs) with RW transactions.
+		// Fair cross-tenant peek: oldest due_at first (tie-break by organization_id ASC)
+		// so tail clinics never starve when more than 50 organizations have due tasks.
 		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
 			const rows = await tx
-				.selectDistinct({ organizationId: communicationTasks.organizationId })
+				.select({ organizationId: communicationTasks.organizationId })
 				.from(communicationTasks)
 				.where(
 					and(
@@ -131,14 +147,19 @@ export async function dispatchDueCareTasks(
 						lte(communicationTasks.dueAt, now),
 					),
 				)
-				.limit(50);
+				.groupBy(communicationTasks.organizationId)
+				.orderBy(
+					asc(sql`MIN(${communicationTasks.dueAt})`),
+					asc(communicationTasks.organizationId),
+				)
+				.limit(maxOrgs);
 			return rows.map((r) => r.organizationId);
 		});
 		if (candidateOrgIds.length === 0) {
 			return { queued, problems };
 		}
 
-		let remainingBudget = 50;
+		let remainingBudget = maxTasks;
 		for (const orgId of candidateOrgIds) {
 			if (remainingBudget <= 0) break;
 			await withTenantWriteCtx(orgId, async (tx) => {

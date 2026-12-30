@@ -12,6 +12,7 @@ import { CbctMprGridMobileNav } from "./viewportsGrid/CbctMprGridMobileNav";
 import { CbctMprGridWorkspaceRenderer } from "./viewportsGrid/CbctMprGridWorkspaceRenderer";
 import { CbctMprGridEmptyState } from "./viewportsGrid/CbctMprGridEmptyState";
 import { CbctViewportsRulerOverlay } from "./CbctViewportsRuler";
+import { sanitizeCbctLoadErrorDisplayRu } from "./CbctEmptyVolumeDropzone";
 import { GraphicsDiagnosticsBanner } from "../../diagnostics/GraphicsDiagnosticsBanner";
 
 export * from "./viewportsGrid/CbctMprGridProps";
@@ -58,6 +59,9 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 	const statusIncludesPercent = /\d+\s*%/.test(loadingStatusText);
 	const compactMobileProgressLabel =
 		clampedProgress > 0 ? `Дозагрузка ${clampedProgress}%` : "Дозагрузка КТ";
+	const safeDicomLoadError = dicomLoadError
+		? sanitizeCbctLoadErrorDisplayRu(dicomLoadError)
+		: null;
 
 	return (
 		<div className="flex-1 flex flex-col relative overflow-hidden bg-[var(--paper)]">
@@ -183,7 +187,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 							)}
 						</div>
 					)}
-					{!isStreamingVolume && dicomLoadError && (
+					{!isStreamingVolume && safeDicomLoadError && (
 						<div
 							role="alert"
 							data-testid="cbct-progressive-load-error-bar"
@@ -191,7 +195,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 						>
 							<div className="flex items-center gap-2 min-w-0">
 								<AlertCircle className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" />
-								<span className="truncate font-medium">{dicomLoadError}</span>
+								<span className="truncate font-medium" title={safeDicomLoadError}>{safeDicomLoadError}</span>
 							</div>
 							{props.onRetryDicomLoad && (
 								<DenteButton

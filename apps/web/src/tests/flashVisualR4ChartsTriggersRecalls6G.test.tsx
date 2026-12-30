@@ -65,6 +65,11 @@ import { ExecutiveFinancialSummary } from "../components/analytics/ExecutiveFina
 import { generatePatientRecallWhatsAppMessage } from "../components/analytics/analyticsCatalogData";
 import { classifyChurnRisk, generatePersonalizedOffer } from "../components/analytics/analyticsWidgetModules/churnRiskAndOfferEngine";
 import { getWhatsappTemplateText } from "../components/patients/whatsapp/whatsappTemplates";
+import {
+	findButtonTags,
+	getTagClassAttr,
+	isPrimaryButtonClass,
+} from "./helpers/htmlButtonAssertions";
 
 const SERVER_SEVEN_CHANNELS_PAYLOAD: readonly Record<string, unknown>[] = [
 	{
@@ -512,12 +517,18 @@ describe("Flash R4 (f90b2f3f) — 6 Zones Regression & Mutation Contracts (6Г)"
 			}),
 		);
 
-		const primaryMarker = /bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g;
-		assert.equal((enqueueHtml.match(primaryMarker) ?? []).length, 1, "DeliveryEnqueueForm должен содержать ровно 1 Primary CTA");
-		assert.equal((templatesHtml.match(primaryMarker) ?? []).length, 0, "DeliveryTemplatesSection не должен дублировать Primary CTA");
-		assert.equal((campaignHtml.match(primaryMarker) ?? []).length, 0, "CampaignEditor не должен дублировать Primary CTA");
+		const findPrimaryButtons = (html: string): string[] =>
+			findButtonTags(html).filter((tag) => isPrimaryButtonClass(getTagClassAttr(tag)));
+		const enqueuePrimaryButtons = findPrimaryButtons(enqueueHtml);
+		assert.equal(enqueuePrimaryButtons.length, 1, "DeliveryEnqueueForm должен содержать ровно 1 Primary CTA");
+		assert.ok(
+			enqueuePrimaryButtons[0]?.includes('data-testid="outbox-enqueue-submit"'),
+			"Единственный Primary CTA в DeliveryEnqueueForm должен быть outbox-enqueue-submit",
+		);
+		assert.equal(findPrimaryButtons(templatesHtml).length, 0, "DeliveryTemplatesSection не должен дублировать Primary CTA");
+		assert.equal(findPrimaryButtons(campaignHtml).length, 0, "CampaignEditor не должен дублировать Primary CTA");
 		assert.equal(
-			((`${enqueueHtml}${templatesHtml}${campaignHtml}`).match(primaryMarker) ?? []).length,
+			findPrimaryButtons(`${enqueueHtml}${templatesHtml}${campaignHtml}`).length,
 			1,
 			"На экране #communications суммарно должен гореть ровно 1 Primary CTA",
 		);
