@@ -475,6 +475,151 @@ export const DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT: RelayManifestSlotDescriptor 
 	maxOutputTokens: 2048,
 });
 
+const RF_SAFE_SLOT_PROVIDERS = new Set<string>([
+	"yandex",
+	"yandexgpt",
+	"yandex_speechkit",
+	"gigachat",
+	"salutespeech",
+	"salute_speech",
+	"sber",
+	"ollama",
+	"local",
+	"local_ollama",
+	"vllm",
+	"local_vllm",
+	"lmstudio",
+	"llamacpp",
+	"rf_custom",
+]);
+
+const FOREIGN_CLOUD_MODEL_RE =
+	/(?:^|[/._:-])(?:vertex_ai|openai|anthropic|openrouter|deepseek|gemini|claude|grok|groq|deepgram|cloudflare|elevenlabs|assemblyai|cohere|perplexity|bedrock|azure_openai|gpt)(?:\d|[/._:-]|$)|^gpt/i;
+
+function isRfCompliantSlotRoute(route: RelayLlmRouteDescriptor): boolean {
+	if (!route.enabled || !route.rfCompliant) return false;
+	return RF_SAFE_SLOT_PROVIDERS.has(route.provider.trim().toLowerCase());
+}
+
+function isRfSafeModelCandidate(modelId: string): boolean {
+	const trimmed = modelId.trim();
+	if (!trimmed) return false;
+	return !FOREIGN_CLOUD_MODEL_RE.test(trimmed);
+}
+
+function requireDefaultRelayRoute(
+	role: RelayLlmRouteDescriptor["role"],
+): RelayLlmRouteDescriptor {
+	const found = DEFAULT_RELAY_LLM_ROUTES.find((route) => route.role === role);
+	if (!found) {
+		throw new Error(`Missing default relay LLM route for role "${role}"`);
+	}
+	return found;
+}
+
+function clampSlotMaxOutputTokens(raw: number): number {
+	if (!Number.isFinite(raw)) return 4096;
+	return Math.min(65536, Math.max(128, Math.trunc(raw)));
+}
+
+function dedupeModels(models: readonly string[], limit: number): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const model of models) {
+		const trimmed = model.trim();
+		if (!trimmed || seen.has(trimmed)) continue;
+		seen.add(trimmed);
+		out.push(trimmed);
+		if (out.length >= limit) break;
+	}
+	return out;
+}
+
+interface RelaySlotResolutionSpec {
+	readonly primaryRoles: readonly RelayLlmRouteDescriptor["role"][];
+	readonly fallbackRoles: readonly RelayLlmRouteDescriptor["role"][];
+	readonly defaultModels: readonly string[];
+	readonly defaultProvider: string;
+	readonly defaultMaxOutputTokens: number;
+	readonly requireRfCompliant: boolean;
+	readonly appendExtraPrimaryModels: boolean;
+}
+
+const DEFAULT_RELAY_SLOT_SPECS = Object.freeze({
+	chairside_fast: {
+		primaryRoles: ["lite"],
+		fallbackRoles: ["smart"],
+		defaultModels: requireDefaultRelayRoute("lite").models,
+		defaultProvider: requireDefaultRelayRoute("lite").provider,
+		defaultMaxOutputTokens: 4096,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: true,
+	},
+	clinical_reasoning: {
+		primaryRoles: ["smart"],
+		fallbackRoles: ["lite"],
+		defaultModels: requireDefaultRelayRoute("smart").models,
+		defaultProvider: requireDefaultRelayRoute("smart").provider,
+		defaultMaxOutputTokens: 8192,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: true,
+	},
+	clinical_vision: {
+		primaryRoles: ["vision"],
+		fallbackRoles: ["photo_triage"],
+		defaultModels: requireDefaultRelayRoute("vision").models,
+		defaultProvider: requireDefaultRelayRoute("vision").provider,
+		defaultMaxOutputTokens: 4096,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: true,
+	},
+	flagship_vision_critic: {
+		primaryRoles: ["vision"],
+		fallbackRoles: [],
+		defaultModels: ["gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
+		defaultProvider: "gemini",
+		defaultMaxOutputTokens: 4096,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: false,
+	},
+	photo_triage_vision: {
+		primaryRoles: ["photo_triage"],
+		fallbackRoles: ["vision"],
+		defaultModels: requireDefaultRelayRoute("photo_triage").models,
+		defaultProvider: requireDefaultRelayRoute("photo_triage").provider,
+		defaultMaxOutputTokens: 1024,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: true,
+	},
+	rf_chairside_fast: {
+		primaryRoles: ["rf_lite"],
+		fallbackRoles: ["rf_smart", "rf_vision"],
+		defaultModels: requireDefaultRelayRoute("rf_lite").models,
+		defaultProvider: requireDefaultRelayRoute("rf_lite").provider,
+		defaultMaxOutputTokens: 4096,
+		requireRfCompliant: true,
+		appendExtraPrimaryModels: true,
+	},
+	rf_clinical_vision: {
+		primaryRoles: ["rf_vision"],
+		fallbackRoles: ["rf_smart", "rf_lite"],
+		defaultModels: requireDefaultRelayRoute("rf_vision").models,
+		defaultProvider: requireDefaultRelayRoute("rf_vision").provider,
+		defaultMaxOutputTokens: 4096,
+		requireRfCompliant: true,
+		appendExtraPrimaryModels: true,
+	},
+	stt_cloud_live: {
+		primaryRoles: ["stt_live"],
+		fallbackRoles: [],
+		defaultModels: requireDefaultRelayRoute("stt_live").models,
+		defaultProvider: requireDefaultRelayRoute("stt_live").provider,
+		defaultMaxOutputTokens: 2048,
+		requireRfCompliant: false,
+		appendExtraPrimaryModels: true,
+	},
+} as const satisfies Record<string, RelaySlotResolutionSpec>);
+
 export function validateRelayManifestPayload(
 	rawManifest: unknown,
 ): ReturnType<typeof ModelManifestV2Schema.safeParse> {
@@ -765,6 +910,98 @@ export class ManifestSignerService {
 		return this.bumpManifestSeq(parsed.manifestSeq);
 	}
 
+	private resolveSlotDescriptor(
+		spec: RelaySlotResolutionSpec,
+		disabledModelIds: ReadonlySet<string>,
+	): RelayManifestSlotDescriptor {
+		const isRouteEligible = (route: RelayLlmRouteDescriptor): boolean =>
+			route.enabled && (!spec.requireRfCompliant || isRfCompliantSlotRoute(route));
+		const isModelEligible = (model: string): boolean => {
+			if (disabledModelIds.has(model) || this.evictedModelIds.has(model)) {
+				return false;
+			}
+			if (spec.requireRfCompliant && !isRfSafeModelCandidate(model)) {
+				return false;
+			}
+			return true;
+		};
+
+		const primaryRoutes = this.llmRoutes.filter(
+			(route) => isRouteEligible(route) && spec.primaryRoles.includes(route.role),
+		);
+		const fallbackRoutes = this.llmRoutes.filter(
+			(route) => isRouteEligible(route) && spec.fallbackRoles.includes(route.role),
+		);
+
+		const primaryActiveList: string[] = [];
+		const primaryActiveSet = new Set<string>();
+		for (const route of primaryRoutes) {
+			for (const model of route.models) {
+				if (!isModelEligible(model) || primaryActiveSet.has(model)) continue;
+				primaryActiveSet.add(model);
+				primaryActiveList.push(model);
+			}
+		}
+
+		const survivingDefaults = spec.defaultModels.filter((model) => primaryActiveSet.has(model));
+		let resolvedModels: string[] = [];
+		let candidateRoutes: readonly RelayLlmRouteDescriptor[] = primaryRoutes;
+
+		if (survivingDefaults.length > 0) {
+			resolvedModels = spec.appendExtraPrimaryModels
+				? dedupeModels([...survivingDefaults, ...primaryActiveList], 12)
+				: dedupeModels(survivingDefaults, 12);
+		} else if (primaryActiveList.length > 0) {
+			resolvedModels = dedupeModels(primaryActiveList, 12);
+		} else {
+			const fallbackActiveList: string[] = [];
+			for (const route of fallbackRoutes) {
+				for (const model of route.models) {
+					if (!isModelEligible(model)) continue;
+					fallbackActiveList.push(model);
+				}
+			}
+			resolvedModels = dedupeModels(fallbackActiveList, 12);
+			candidateRoutes = fallbackRoutes;
+		}
+
+		if (resolvedModels.length === 0) {
+			const unavailableFallback = dedupeModels(spec.defaultModels, 12);
+			return {
+				models: unavailableFallback,
+				provider: spec.defaultProvider,
+				maxOutputTokens: spec.defaultMaxOutputTokens,
+				deprecatedModels: unavailableFallback,
+			};
+		}
+
+		const primaryModel = resolvedModels[0] ?? "";
+		const ownerRoute =
+			candidateRoutes.find((route) => route.models.includes(primaryModel)) ?? candidateRoutes[0];
+		const provider = ownerRoute?.provider ?? spec.defaultProvider;
+		const keptDefaultLead =
+			primaryModel === spec.defaultModels[0] && provider === spec.defaultProvider;
+		const maxOutputTokens = keptDefaultLead
+			? spec.defaultMaxOutputTokens
+			: clampSlotMaxOutputTokens(ownerRoute?.maxOutputTokens ?? spec.defaultMaxOutputTokens);
+
+		const removedDefaults = dedupeModels(
+			spec.defaultModels.filter(
+				(model) =>
+					!resolvedModels.includes(model) &&
+					(disabledModelIds.has(model) || this.evictedModelIds.has(model)),
+			),
+			24,
+		);
+
+		return {
+			models: resolvedModels,
+			provider,
+			maxOutputTokens,
+			...(removedDefaults.length > 0 ? { deprecatedModels: removedDefaults } : {}),
+		};
+	}
+
 	public getSignedManifestSnapshot(): SignedManifestHttpSnapshot {
 		const nowMs = this.nowFn();
 		// Re-sign every 5 seconds so serverNowIso stays accurate while preserving ETag hits within window
@@ -779,6 +1016,7 @@ export class ManifestSignerService {
 
 		const serverNowIso = new Date(nowMs).toISOString();
 		const validUntilIso = new Date(nowMs + this.validDurationMs).toISOString();
+		const disabledModelIds = this.getDisabledModelIds();
 
 		const unsignedManifest: Omit<RelayModelManifestV2, "ed25519SignatureBase64"> = {
 			manifestVersion: 2,
@@ -811,77 +1049,38 @@ export class ManifestSignerService {
 			...(this.providerDefaults ? { providerDefaults: this.providerDefaults } : {}),
 			...(this.modelCapabilities ? { modelCapabilities: this.modelCapabilities } : {}),
 			slots: {
-				chairside_fast: {
-					models: [
-						"deepseek-v4.1-flash",
-						"deepseek/deepseek-v4.1-flash-1214",
-						"openai/gpt-oss-120b",
-						"qwen/qwen3.8-27b",
-						"vertex_ai/gemini-3.5-flash-lite",
-						"gemini-3.5-flash-lite",
-						"gemini-3.1-flash-lite",
-					],
-					provider: "agentrouter",
-					maxOutputTokens: 4096,
-				},
-				clinical_reasoning: {
-					models: [
-						"deepseek-v4.1-flash",
-						"deepseek/deepseek-v4.1-flash-1214",
-						"openai/gpt-oss-120b",
-						"qwen/qwen3.8-27b",
-						"gemini-3.6-flash",
-						"gemini-3.8-flash",
-						"gemini-4-hydrogen",
-						"gemini-3.5-flash-lite",
-						"gemini-3.1-flash-lite",
-					],
-					provider: "agentrouter",
-					maxOutputTokens: 8192,
-				},
-				clinical_vision: {
-					models: [
-						"gemini-3.6-flash",
-						"gemini-3.8-flash",
-						"gemini-2.5-pro",
-						"gemini-2.5-flash",
-						"gemini-3.5-flash-lite",
-					],
-					provider: "gemini",
-					maxOutputTokens: 4096,
-				},
-				flagship_vision_critic: {
-					models: ["gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
-					provider: "gemini",
-					maxOutputTokens: 4096,
-				},
-				photo_triage_vision: {
-					models: ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
-					provider: "gemini",
-					maxOutputTokens: 1024,
-				},
-				rf_chairside_fast: {
-					models: ["yandexgpt-lite", "GigaChat-2"],
-					provider: "yandexgpt",
-					maxOutputTokens: 4096,
-				},
-				rf_clinical_vision: {
-					models: ["GigaChat-2-Max", "yandexgpt"],
-					provider: "gigachat",
-					maxOutputTokens: 4096,
-				},
-				stt_cloud_live: {
-					models: [
-						"gemini-transcribe-live-1",
-						"gemini-3.5-transcribe-live",
-						"gemini-transcribe-1",
-						"gemini-3.5-transcribe",
-						"gemini-3.8-flash",
-						"gemini-2.5-flash",
-					],
-					provider: "gemini",
-					maxOutputTokens: 2048,
-				},
+				chairside_fast: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.chairside_fast,
+					disabledModelIds,
+				),
+				clinical_reasoning: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.clinical_reasoning,
+					disabledModelIds,
+				),
+				clinical_vision: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.clinical_vision,
+					disabledModelIds,
+				),
+				flagship_vision_critic: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.flagship_vision_critic,
+					disabledModelIds,
+				),
+				photo_triage_vision: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.photo_triage_vision,
+					disabledModelIds,
+				),
+				rf_chairside_fast: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.rf_chairside_fast,
+					disabledModelIds,
+				),
+				rf_clinical_vision: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.rf_clinical_vision,
+					disabledModelIds,
+				),
+				stt_cloud_live: this.resolveSlotDescriptor(
+					DEFAULT_RELAY_SLOT_SPECS.stt_cloud_live,
+					disabledModelIds,
+				),
 				stt_local_on_device: {
 					models: this.sttPackages.map((pkg) => pkg.id),
 					provider: "on_device_stt",

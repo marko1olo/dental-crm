@@ -1,4 +1,5 @@
 import type { ConnectionTestResult } from "@dental/shared";
+import { getActiveModelManifestV2 } from "../../../ai/modelManifestV2.js";
 import {
 	AiPrivacyBlockedError,
 	isRfOrLocalAiTarget,
@@ -1293,6 +1294,32 @@ async function probeSealedGatewayHealth(params: {
 	});
 }
 
+const NATIVE_AI_VOICE_PROBE_PROVIDERS = new Set<string>([
+	"whisper_local",
+	"yandex_speechkit",
+	"gemini_live",
+	"gemini",
+	"groq",
+	"openai",
+	"deepseek",
+	"openrouter",
+]);
+
+function isManifestConfirmedSttProvider(
+	sttProvider: string,
+	privacyMode: "anonymized_cloud" | "rf_only",
+): boolean {
+	const routes = getActiveModelManifestV2().llmRoutes;
+	if (!routes || routes.length === 0) return false;
+	return routes.some(
+		(route) =>
+			route.role === "stt_live" &&
+			route.enabled &&
+			route.provider.trim().toLowerCase() === sttProvider &&
+			(privacyMode !== "rf_only" || route.rfCompliant),
+	);
+}
+
 export async function runAiVoiceTester(
 	ctx: TesterExecutionContext,
 ): Promise<ConnectionTestResult> {
@@ -1420,13 +1447,90 @@ export async function runAiVoiceTester(
 		}
 	}
 
-	if (sttProvider === "yandex_speechkit" || complianceMode === "rf_only") {
-		const hasExplicitRfGatewayConfig = Boolean(
-			ctx.overrides.endpointUrl?.trim() ||
-				process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
-				process.env.DENTE_RF_GATEWAY_URL?.trim() ||
-				resolveSealedGatewayCredentials(),
+	const hasExplicitRfGatewayConfig = Boolean(
+		ctx.overrides.endpointUrl?.trim() ||
+			process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
+			process.env.DENTE_RF_GATEWAY_URL?.trim() ||
+			resolveSealedGatewayCredentials(),
+	);
+	const hasExplicitGatewayConfig = Boolean(
+		ctx.overrides.endpointUrl?.trim() ||
+			process.env.DENTE_AI_GATEWAY_URL?.trim() ||
+			gatewayToken ||
+			resolveSealedGatewayCredentials(),
+	);
+
+	const explicitSettingsSttProvider = readStringSetting(
+		ctx.settings,
+		"ai.voice.stt_provider",
+		"",
+	).toLowerCase();
+	if (
+		complianceMode === "rf_only" &&
+		!ctx.overrides.provider?.trim() &&
+		explicitSettingsSttProvider &&
+		explicitSettingsSttProvider !== "gemini_live" &&
+		!isRfOrLocalAiTarget(explicitSettingsSttProvider, ctx.overrides.endpointUrl)
+	) {
+		return buildTesterResult({
+			ok: false,
+			status: "error",
+			startedAtMs,
+			code: "AI_PRIVACY_RF_ONLY_BLOCKED",
+			summaryRu:
+				"В режиме хранения данных в РФ проверка зарубежного провайдера заблокирована.",
+			remediationHintRu:
+				"Выберите российский сервис распознавания речи, шлюз РФ или локальный модуль.",
+		});
+	}
+
+	if (!NATIVE_AI_VOICE_PROBE_PROVIDERS.has(sttProvider)) {
+		const effectivePrivacyMode =
+			complianceMode === "rf_only" ? "rf_only" : "anonymized_cloud";
+		const manifestConfirmed = isManifestConfirmedSttProvider(
+			sttProvider,
+			effectivePrivacyMode,
 		);
+		if (
+			effectivePrivacyMode === "rf_only" &&
+			manifestConfirmed &&
+			!explicitByokKey &&
+			hasExplicitRfGatewayConfig
+		) {
+			return probeSealedGatewayHealth({
+				ctx,
+				startedAtMs,
+				privacyMode: "rf_only",
+				secretsToRedact,
+			});
+		}
+		if (
+			effectivePrivacyMode === "anonymized_cloud" &&
+			manifestConfirmed &&
+			!explicitByokKey &&
+			!directFallbackAllowed &&
+			hasExplicitGatewayConfig
+		) {
+			return probeSealedGatewayHealth({
+				ctx,
+				startedAtMs,
+				privacyMode: "anonymized_cloud",
+				secretsToRedact,
+			});
+		}
+		return buildTesterResult({
+			ok: false,
+			status: "not_configured",
+			startedAtMs,
+			code: "AI_VOICE_PROBE_UNSUPPORTED",
+			summaryRu: "Автопроверка для выбранного сервиса диктовки недоступна.",
+			remediationHintRu:
+				"Проверьте распознавание речи в открытом приёме или выберите другой сервис диктовки.",
+			metadata: { probeSupported: false },
+		});
+	}
+
+	if (sttProvider === "yandex_speechkit" || complianceMode === "rf_only") {
 		const effectiveSpeechKitKey = explicitByokKey || speechKitKey;
 		if (complianceMode === "rf_only" && !explicitByokKey && hasExplicitRfGatewayConfig) {
 			return probeSealedGatewayHealth({
@@ -1493,13 +1597,6 @@ export async function runAiVoiceTester(
 		});
 	}
 
-	const hasExplicitGatewayConfig = Boolean(
-		ctx.overrides.endpointUrl?.trim() ||
-			process.env.DENTE_AI_GATEWAY_URL?.trim() ||
-			gatewayToken ||
-			resolveSealedGatewayCredentials(),
-	);
-
 	// Server-managed path routes strictly through the Sealed VPS Gateway unless direct fallback is explicitly enabled.
 	if (!explicitByokKey && !directFallbackAllowed) {
 		if (!hasExplicitGatewayConfig) {
@@ -1521,7 +1618,7 @@ export async function runAiVoiceTester(
 		});
 	}
 
-	const requestedDirectProvider = ctx.overrides.provider?.trim().toLowerCase() || "";
+	const requestedDirectProvider = sttProvider;
 	const directOpenAiCompatProbe = (() => {
 		if (!explicitByokKey) return null;
 		if (requestedDirectProvider === "deepseek") {
