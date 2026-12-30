@@ -80,15 +80,17 @@ function evaluatePayload() {
 	};
 }
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
-
 describe("непроверенная организация из заголовка не может изменять данные", () => {
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 	let listeningApp: FastifyInstance;
 	let inProcessApp: FastifyInstance;
 	let baseUrl = "";
@@ -162,7 +164,10 @@ describe("непроверенная организация из заголов�
 		await purgeFixtureOrganizations([TOKEN_ORG]);
 		await listeningApp?.close();
 		await inProcessApp?.close();
-		process.env = originalEnv;
+		for (const [key, value] of Object.entries(savedEnv)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
 		resetAuthSecretCacheForTests();
 	});
 

@@ -27,8 +27,10 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
 	auditEvents,
 	labOrders,
@@ -49,8 +51,18 @@ import { registerLabRoutes } from "../../routes/lab/index.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	authTokenSecret,
+	resetAuthSecretCacheForTests,
+} from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
 import { registerMedicalSecrecyPayloadStripping } from "../../security/medicalSecrecyWarden.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../../utils/routeNotFound.js";
 import {
@@ -58,6 +70,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "deepPrivacy";
@@ -84,18 +97,41 @@ const INVOICE_B = fixtureUuid(NAMESPACE, 18);
 
 const FOREIGN_PATIENT_NAME = "Чужой Пациент Секретович";
 const FOREIGN_PATIENT_PHONE = "+79998887766";
+const TEST_AUTH_SECRET = "deep-privacy-audit-auth-secret-".padEnd(48, "x");
+
+const invoiceListSchema = z.object({
+	invoices: z.array(
+		z.object({
+			id: z.string(),
+			totalAmountRub: z.number().optional(),
+		}),
+	),
+});
 
 describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation", () => {
 	let app: FastifyInstance;
 	let clinicTokenA: string;
 	let marketerStaffTokenA: string;
 	let doctorStaffTokenA: string;
+	let savedEnv: Record<string, string | undefined>;
 
 	before(async () => {
+		savedEnv = {
+			NODE_ENV: process.env.NODE_ENV,
+			AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+			DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+			DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+			DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		};
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
+		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache();
 
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
@@ -117,12 +153,18 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 						organizationId: ORG_A,
 						fullName: "Маркетолог Взломщик М.В.",
 						role: "marketer",
+						isActive: true,
+						isMedicalWorker: false,
+						canSignMedicalRecords: false,
 					},
 					{
 						id: DOCTOR_A,
 						organizationId: ORG_A,
 						fullName: "Врач Стоматолог В.С.",
 						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
 					},
 				])
 				.onConflictDoNothing();
@@ -239,6 +281,9 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 					organizationId: ORG_B,
 					fullName: "Врач Чужой Клиники Б.Б.",
 					role: "doctor",
+					isActive: true,
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
 				})
 				.onConflictDoNothing();
 
@@ -324,25 +369,31 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		});
 
 		const secret = authTokenSecret();
-		clinicTokenA = signToken({ organizationId: ORG_A }, secret);
-		marketerStaffTokenA = signToken(
-			{
+		clinicTokenA = signToken({ organizationId: ORG_A }, secret, 3600);
+		marketerStaffTokenA = (
+			await issueStaffSession({
 				organizationId: ORG_A,
-				userId: MARKETER_A,
-				role: "marketer",
-				fullName: "Маркетолог Взломщик М.В.",
-			},
-			secret,
-		);
-		doctorStaffTokenA = signToken(
-			{
+				user: {
+					id: MARKETER_A,
+					fullName: "Маркетолог Взломщик М.В.",
+					role: "marketer",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+			})
+		).staffToken;
+		doctorStaffTokenA = (
+			await issueStaffSession({
 				organizationId: ORG_A,
-				userId: DOCTOR_A,
-				role: "doctor",
-				fullName: "Врач Стоматолог В.С.",
-			},
-			secret,
-		);
+				user: {
+					id: DOCTOR_A,
+					fullName: "Врач Стоматолог В.С.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 
 		app = createTenantTestApp();
 		registerRouteNotFoundHandler(app);
@@ -359,8 +410,16 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(MARKETER_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
 		await app?.close();
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		for (const [key, value] of Object.entries(savedEnv)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache();
 	});
 
 	// =========================================================================
@@ -471,6 +530,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": marketerStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				drug: "articaine",
@@ -512,6 +572,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": marketerStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_A,
@@ -538,6 +599,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": marketerStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_A,
@@ -623,6 +685,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				fullName: "Взлом Карточки Чужой Клиники",
@@ -687,6 +750,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				status: "in_progress",
@@ -709,6 +773,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				status: "issued",
@@ -732,9 +797,9 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			},
 		});
 		assert.strictEqual(listRes.statusCode, 200);
-		const listBody = JSON.parse(listRes.payload) as { invoices?: Array<{ id?: string }> };
+		const listBody = invoiceListSchema.parse(JSON.parse(listRes.payload));
 		assert.strictEqual(
-			(listBody.invoices ?? []).some((inv) => inv.id === INVOICE_B),
+			listBody.invoices.some((inv) => inv.id === INVOICE_B),
 			false,
 			"Счёт чужой клиники не должен попадать в GET /api/invoices",
 		);
@@ -777,11 +842,123 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 			},
 		});
 		assert.strictEqual(invoiceRes.statusCode, 200);
-		const invoiceList = JSON.parse(invoiceRes.payload) as {
-			invoices?: Array<{ id?: string; totalAmountRub?: number }>;
-		};
-		const ownInvoice = invoiceList.invoices?.find((inv) => inv.id === INVOICE_A);
+		const invoiceList = invoiceListSchema.parse(JSON.parse(invoiceRes.payload));
+		const ownInvoice = invoiceList.invoices.find((inv) => inv.id === INVOICE_A);
 		assert.ok(ownInvoice, "Свой счёт должен возвращаться в GET /api/invoices");
 		assert.strictEqual(ownInvoice.totalAmountRub, 15000);
+	});
+
+	test("18. Unauthenticated + spoofed x-organization-id header is rejected with 401 on reads and mutations", async () => {
+		const spoofHeaders = { [ORGANIZATION_HEADER]: ORG_B };
+		for (const req of [
+			{ method: "GET" as const, url: `/api/patients/${PATIENT_B}` },
+			{ method: "GET" as const, url: `/api/diaries/visit/${VISIT_B}` },
+			{ method: "GET" as const, url: `/api/invoices?patientId=${PATIENT_B}` },
+			{
+				method: "PUT" as const,
+				url: `/api/patients/${PATIENT_B}`,
+				headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+				payload: { fullName: "Спуфинг Без Токена" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: req.headers ?? spoofHeaders,
+				payload: req.payload,
+			});
+			assert.strictEqual(
+				res.statusCode,
+				401,
+				`${req.method} ${req.url} with spoofed x-organization-id must return 401, got ${res.statusCode}: ${res.payload}`,
+			);
+			const body = z.object({ error: z.string() }).parse(JSON.parse(res.payload));
+			assert.strictEqual(body.error, "AuthRequired");
+		}
+	});
+
+	test("19. Org A signed session + spoofed x-organization-id=ORG_B stays strictly isolated to Org A", async () => {
+		const spoofedOrgAHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicTokenA,
+			[STAFF_TOKEN_HEADER]: doctorStaffTokenA,
+			[ORGANIZATION_HEADER]: ORG_B,
+		};
+
+		const foreignPatient = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_B}`,
+			headers: spoofedOrgAHeaders,
+		});
+		assert.strictEqual(foreignPatient.statusCode, 404);
+		assert.strictEqual(foreignPatient.payload.includes(FOREIGN_PATIENT_NAME), false);
+
+		const foreignDiary = await app.inject({
+			method: "GET",
+			url: `/api/diaries/visit/${VISIT_B}`,
+			headers: spoofedOrgAHeaders,
+		});
+		assert.strictEqual(foreignDiary.statusCode, 404);
+
+		const foreignInvoices = await app.inject({
+			method: "GET",
+			url: `/api/invoices?patientId=${PATIENT_B}`,
+			headers: spoofedOrgAHeaders,
+		});
+		assert.strictEqual(foreignInvoices.statusCode, 200);
+		const parsedInvoices = invoiceListSchema.parse(JSON.parse(foreignInvoices.payload));
+		assert.strictEqual(
+			parsedInvoices.invoices.some((inv) => inv.id === INVOICE_B),
+			false,
+		);
+
+		const ownPatient = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_A}`,
+			headers: spoofedOrgAHeaders,
+		});
+		assert.strictEqual(ownPatient.statusCode, 200);
+		const ownBody = z.object({ id: z.string() }).parse(JSON.parse(ownPatient.payload));
+		assert.strictEqual(ownBody.id, PATIENT_A);
+	});
+
+	test("20. PG18 FORCE RLS under tx-local NOSUPERUSER NOBYPASSRLS role isolates patients and patient_invoices", async () => {
+		const orgAView = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["patients", "patient_invoices"] },
+			async (tx) => {
+				const roleCheck = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleCheck.rows[0], { rolsuper: false, rolbypassrls: false });
+				const ownPatients = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_A));
+				const foreignPatients = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_B));
+				const ownInvoices = await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.id, INVOICE_A));
+				const foreignInvoices = await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.id, INVOICE_B));
+				return {
+					ownPatients: ownPatients.length,
+					foreignPatients: foreignPatients.length,
+					ownInvoices: ownInvoices.length,
+					foreignInvoices: foreignInvoices.length,
+				};
+			},
+		);
+		assert.deepEqual(orgAView, {
+			ownPatients: 1,
+			foreignPatients: 0,
+			ownInvoices: 1,
+			foreignInvoices: 0,
+		});
+
+		const orgBView = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["patients", "patient_invoices"] },
+			async (tx) => {
+				const ownPatients = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_B));
+				const foreignPatients = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_A));
+				return {
+					ownPatients: ownPatients.length,
+					foreignPatients: foreignPatients.length,
+				};
+			},
+		);
+		assert.deepEqual(orgBView, { ownPatients: 1, foreignPatients: 0 });
 	});
 });

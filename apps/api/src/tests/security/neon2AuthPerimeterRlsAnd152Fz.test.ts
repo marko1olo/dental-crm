@@ -91,9 +91,11 @@ function clinicHeaders(orgId: string): Record<string, string> {
 	};
 }
 
+const TEST_AUTH_TOKEN_SECRET = "neon2-redteam-auth-token-secret-32-chars-minimum";
+
 describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocation, BOLA/RBAC & 152-FZ S3-09", () => {
 	let app: FastifyInstance;
-	const origEnv = { ...process.env };
+	let savedEnv: Record<string, string | undefined>;
 
 	let soloOwnerTokenA = "";
 	let investorOwnerTokenA = "";
@@ -102,9 +104,25 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 	let ownerTokenB = "";
 
 	before(async () => {
-		process.env.AUTH_SECRET = "neon2-redteam-auth-secret-32-chars-minimum";
+		savedEnv = {
+			AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+			NODE_ENV: process.env.NODE_ENV,
+			DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+			DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+			DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+			DENTE_AI_PRIVACY_MODE: process.env.DENTE_AI_PRIVACY_MODE,
+			GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+			GOOGLE_SPEECH_API_KEY: process.env.GOOGLE_SPEECH_API_KEY,
+			GROQ_API_KEY: process.env.GROQ_API_KEY,
+			OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+		};
+		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		delete process.env.DENTE_AI_PRIVACY_MODE;
 		delete process.env.GEMINI_API_KEY;
 		delete process.env.GOOGLE_SPEECH_API_KEY;
@@ -337,7 +355,10 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 	after(async () => {
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		await app.close();
-		process.env = origEnv;
+		for (const [key, value] of Object.entries(savedEnv)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
 		resetAuthSecretCacheForTests();
 		invalidateStaffSessionCache();
 	});
@@ -410,21 +431,47 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 			"x-staff-role": "owner",
 		};
 
-		for (const url of [
-			"/api/analytics/dashboard",
-			"/api/reports/pnl",
-			`/api/clinical-ai/reports/${PATIENT_A}`,
-			"/api/ai/recognition-jobs",
-			"/api/outpatient/verify",
-			`/api/staff/${DOCTOR_A}/sessions`,
-		]) {
-			const res = await app.inject({
-				method: "GET",
-				url,
-				headers: unsignedHeaders,
-			});
-			assert.equal(res.statusCode, 401, `Unsigned header GET ${url} -> ${res.statusCode}: ${res.body}`);
+		// Intentional negative dev-flag probe: even when DENTE_DEV_ALLOW_HEADER_ORG="1"
+		// in test mode, all 6 protected GET routes must reject unsigned headers with 401 UnverifiedOrganizationCannotMutate.
+		const prevAllowHeaderOrg = process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+		try {
+			process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+			for (const url of [
+				"/api/analytics/dashboard",
+				"/api/reports/pnl",
+				`/api/clinical-ai/reports/${PATIENT_A}`,
+				"/api/ai/recognition-jobs",
+				"/api/outpatient/verify",
+				`/api/staff/${DOCTOR_A}/sessions`,
+			]) {
+				const res = await app.inject({
+					method: "GET",
+					url,
+					headers: unsignedHeaders,
+				});
+				assert.equal(res.statusCode, 401, `Unsigned header GET ${url} -> ${res.statusCode}: ${res.body}`);
+				const errBody = z.object({ error: z.string() }).parse(res.json());
+				assert.equal(
+					errBody.error,
+					"UnverifiedOrganizationCannotMutate",
+					`Unsigned header GET ${url} unexpected error: ${res.body}`,
+				);
+			}
+		} finally {
+			if (prevAllowHeaderOrg === undefined) delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+			else process.env.DENTE_DEV_ALLOW_HEADER_ORG = prevAllowHeaderOrg;
 		}
+		// Post-restore check: confirms DENTE_DEV_ALLOW_HEADER_ORG was restored to "0" (no leak to subsequent tests).
+		const afterRestoreRes = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: unsignedHeaders,
+		});
+		assert.equal(afterRestoreRes.statusCode, 401, afterRestoreRes.body);
+		assert.equal(
+			z.object({ error: z.string() }).parse(afterRestoreRes.json()).error,
+			"AuthRequired",
+		);
 
 		// solo_doctor (owner with isMedicalWorker=true) retains full clinical access
 		const soloPut = await app.inject({
@@ -574,7 +621,8 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 			});
 			assert.equal(prodDemoRes, null, "handleDemoRoleSwitch must return null in production even for DEMO_SHOWCASE_ORG_ID");
 		} finally {
-			process.env.NODE_ENV = prevNodeEnv;
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
 			if (prevAllowDemo === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
 			else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemo;
 		}

@@ -100,6 +100,27 @@ function withEnv(
 	}
 }
 
+async function withEnvAsync(
+	overrides: Record<string, string | undefined>,
+	fn: () => Promise<void>,
+): Promise<void> {
+	const previous: Record<string, string | undefined> = {};
+	for (const [key, value] of Object.entries(overrides)) {
+		previous[key] = process.env[key];
+		if (value === undefined) delete process.env[key];
+		else process.env[key] = value;
+	}
+	try {
+		await fn();
+	} finally {
+		for (const [key, value] of Object.entries(previous)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+		resetAuthSecretCacheForTests();
+	}
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Секрет подписи токенов
 // ─────────────────────────────────────────────────────────────────────────────
@@ -169,10 +190,13 @@ test("изоляция: dev-послабление по заголовку не 
 		},
 		() => {
 			resetAuthSecretCacheForTests();
-			const identity = getRequestIdentity(
-				fakeRequest({ "x-organization-id": ORG_B }),
-			);
+			const req = fakeRequest({ "x-organization-id": ORG_B });
+			const identity = getRequestIdentity(req);
 			assert.strictEqual(identity.organizationId, null);
+			const reply = fakeReply();
+			assert.strictEqual(requireOrganizationId(req, reply), null);
+			assert.strictEqual(reply.state.code, 401);
+			assert.strictEqual(reply.state.body?.error, "AuthRequired");
 		},
 	);
 });
@@ -319,7 +343,7 @@ test("изоляция: requireOrganizationId отвечает 401 без ток
 });
 
 test("роли: врач не проходит проверку административной роли", async () => {
-	withEnv(
+	await withEnvAsync(
 		{ NODE_ENV: "development", AUTH_TOKEN_SECRET: TEST_SECRET },
 		async () => {
 			resetAuthSecretCacheForTests();

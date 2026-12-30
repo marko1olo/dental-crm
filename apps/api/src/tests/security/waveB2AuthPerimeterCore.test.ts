@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import { z } from "zod";
 import { inspectRouteFactorySource } from "../../../../../scripts/check-route-factories.mjs";
 import { requireSuperadmin } from "../../accessGuard.js";
 import {
@@ -49,6 +50,9 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+
+const jsonObjectSchema = z.record(z.string(), z.unknown());
+const errorPayloadSchema = z.object({ error: z.string() });
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const TEST_AUTH_SECRET = "waveB2-auth-perimeter-secret-".padEnd(48, "x");
@@ -302,7 +306,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 			});
 			assert.equal(marketerRawRes.statusCode, 200);
 			assert.equal(stripSpy.mock.callCount(), 1);
-			const marketerRawData = marketerRawRes.json() as Record<string, unknown>;
+			const marketerRawData = jsonObjectSchema.parse(marketerRawRes.json());
 			assert.equal("diagnosis" in marketerRawData, false);
 			assert.equal("mkb10" in marketerRawData, false);
 			assert.equal(marketerRawData.fullName, "Сырой Пациент");
@@ -561,14 +565,25 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 			assert.equal(revokedRes.json().error, "invalid_session");
 
 			// 5Д: попытка подмены x-organization-id на чужую orgB в production без валидного токена -> 401
-			process.env.NODE_ENV = "production";
-			process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-			const spoofRes = await app.inject({
-				method: "GET",
-				url: "/api/test/b2-patients",
-				headers: { "x-organization-id": orgB },
-			});
-			assert.equal(spoofRes.statusCode, 401);
+			const prevNodeEnv = process.env.NODE_ENV;
+			const prevAllowHeaderOrg = process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+			try {
+				process.env.NODE_ENV = "production";
+				process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+				const spoofRes = await app.inject({
+					method: "GET",
+					url: "/api/test/b2-patients",
+					headers: { "x-organization-id": orgB },
+				});
+				assert.equal(spoofRes.statusCode, 401);
+				assert.equal(errorPayloadSchema.parse(spoofRes.json()).error, "AuthRequired");
+			} finally {
+				if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+				else process.env.NODE_ENV = prevNodeEnv;
+				if (prevAllowHeaderOrg === undefined) delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+				else process.env.DENTE_DEV_ALLOW_HEADER_ORG = prevAllowHeaderOrg;
+				resetAuthSecretCacheForTests();
+			}
 		} finally {
 			await app.close();
 			invalidateStaffSessionCache();
@@ -794,7 +809,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 					headers: roleHeaders,
 				});
 				assert.equal(wardenRes.statusCode, 200);
-				const wardenBody = wardenRes.json() as Record<string, unknown>;
+				const wardenBody = jsonObjectSchema.parse(wardenRes.json());
 				assert.equal("diagnosis" in wardenBody, false, `Role ${role} must have diagnosis stripped`);
 				assert.equal("mkb10" in wardenBody, false, `Role ${role} must have mkb10 stripped`);
 				assert.equal("odontogram" in wardenBody, false, `Role ${role} must have odontogram stripped`);
@@ -820,7 +835,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 				},
 			});
 			assert.equal(clinicOnlyWarden.statusCode, 200);
-			const clinicOnlyBody = clinicOnlyWarden.json() as Record<string, unknown>;
+			const clinicOnlyBody = jsonObjectSchema.parse(clinicOnlyWarden.json());
 			assert.equal("diagnosis" in clinicOnlyBody, false);
 			assert.equal("emr_records" in clinicOnlyBody, false);
 
