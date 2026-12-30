@@ -21,7 +21,7 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 					? "bg-indigo-500/10 dark:bg-indigo-950/40 border-indigo-500 ring-2 ring-indigo-500/30 shadow-xs"
 					: preset.isNorm
 						? "bg-emerald-500/5 hover:bg-emerald-500/10 border-emerald-500/30"
-						: "bg-[var(--odontogram-paper,#ffffff)] hover:bg-[var(--odontogram-surface-hover,#f1f5f9)] border-[var(--odontogram-border-subtle,#e2e8f0)]"
+						: "bg-[var(--odontogram-paper)] hover:bg-[var(--odontogram-surface-hover)] border-[var(--odontogram-border-subtle)]"
 			}`}
 			data-testid={`jaw-preset-${preset.id}`}
 		>
@@ -33,19 +33,19 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 								? "bg-indigo-600 border-indigo-600 text-white"
 								: preset.isNorm
 									? "border-emerald-500 text-emerald-600"
-									: "border-[var(--odontogram-border,#cbd5e1)] text-transparent"
+									: "border-[var(--odontogram-border)] text-transparent"
 						}`}
 					>
 						<Check size={12} />
 					</div>
-					<span className="text-sm font-black text-[var(--odontogram-ink,var(--ink))] truncate">
+					<span className="text-sm font-black text-[var(--odontogram-ink)] truncate">
 						{preset.titleRu}
 					</span>
 				</div>
 
 				<div className="flex items-center gap-1.5 shrink-0">
 					{preset.mkb10Code && (
-						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--odontogram-surface,#f8fafc)] border border-[var(--odontogram-border-subtle,#e2e8f0)] text-[var(--odontogram-ink-muted,#64748b)]">
+						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] text-[var(--odontogram-ink-muted)]">
 							{preset.mkb10Code}
 						</span>
 					)}
@@ -57,7 +57,7 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 				</div>
 			</div>
 
-			<p className="text-xs text-[var(--odontogram-ink-muted,#64748b)] pl-7">
+			<p className="text-xs text-[var(--odontogram-ink-muted)] pl-7">
 				{preset.descriptionRu}
 			</p>
 		</div>

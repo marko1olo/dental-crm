@@ -206,7 +206,7 @@ export function normalizePublicBudgetPayload(rawInput: unknown): PublicBudgetPay
 	const rec = unwrapApiEnvelope(rawInput);
 	if (!isPlainRecord(rec)) return null;
 
-	const clinicName = readString(rec, "clinicName", "Стоматологическая клиника");
+	const clinicName = readString(rec, "clinicName", "");
 	const authRaw = readString(rec, "authMethod", "phone_last4");
 	const authMethod: PublicBudgetPayload["authMethod"] =
 		authRaw === "verbal_pin" || authRaw === "none" ? authRaw : "phone_last4";

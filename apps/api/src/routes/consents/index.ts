@@ -17,6 +17,7 @@ import {
 	recordPatientConsentEntry,
 } from "./queries.js";
 import {
+	buildConsentShareLegalCopy,
 	computeCanonicalConsentHash,
 	ConsentClinicNameRequiredError,
 	isConsentHashFormat,
@@ -293,14 +294,21 @@ export async function register(app: FastifyInstance) {
 				);
 			}
 
+			const legalCopy = buildConsentShareLegalCopy(consentKind);
+
 			return reply.send({
 				valid: true,
 				patientName,
 				clinicName,
-				title: payload.title || "Информированное добровольное согласие",
+				title: payload.title || legalCopy.defaultTitle,
 				kind: consentKind,
 				patientId,
 				visitId,
+				legalParagraphs: [...legalCopy.paragraphs],
+				agreementText: legalCopy.agreementText,
+				submitButtonText: legalCopy.submitButtonText,
+				signedHeading: legalCopy.signedHeading,
+				signedDescription: legalCopy.signedDescription,
 			});
 		},
 	});

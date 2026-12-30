@@ -29,6 +29,30 @@ interface ConsentShareInfo {
 	kind: string;
 	patientId: string;
 	visitId?: string | null | undefined;
+	legalParagraphs?: readonly string[] | undefined;
+	agreementText?: string | undefined;
+	submitButtonText?: string | undefined;
+	signedHeading?: string | undefined;
+	signedDescription?: string | undefined;
+}
+
+interface ConsentLegalCopy {
+	readonly defaultTitle: string;
+	readonly paragraphs: readonly string[];
+	readonly agreementText: string;
+	readonly submitButtonText: string;
+	readonly signedHeading: string;
+	readonly signedDescription: string;
+}
+
+function readOptionalString(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function readOptionalStringArray(value: unknown): string[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	const items = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+	return items.length > 0 ? items : undefined;
 }
 
 function isConsentShareInfo(value: unknown): value is ConsentShareInfo {
@@ -43,12 +67,181 @@ function isConsentShareInfo(value: unknown): value is ConsentShareInfo {
 	);
 }
 
-const CONSENT_LEGAL_PARAGRAPHS = [
-	"В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н настоящим подтверждаю, что мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, а также предполагаемые результаты лечения.",
-	"Я подтверждаю, что сообщил(а) лечащему врачу все известные мне сведения о перенесенных заболеваниях, аллергических реакциях, принимаемых лекарственных препаратах и противопоказаниях. Мне разъяснено право отказаться от медицинского вмешательства или потребовать его прекращения.",
-] as const;
+/**
+ * Фолбэк-тексты на случай ответа сервера без `legalParagraphs` (обратная совместимость).
+ * Основной SSOT приходит с сервера (`GET /api/public/consents/share-info` → `buildConsentShareLegalCopy`).
+ */
+const INFORMED_CONSENT_FALLBACK_COPY: ConsentLegalCopy = {
+	defaultTitle: "Информированное добровольное согласие",
+	paragraphs: [
+		"В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н настоящим подтверждаю, что мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, а также предполагаемые результаты лечения.",
+		"Я подтверждаю, что сообщил(а) лечащему врачу все известные мне сведения о перенесенных заболеваниях, аллергических реакциях, принимаемых лекарственных препаратах и противопоказаниях. Мне разъяснено право отказаться от медицинского вмешательства или потребовать его прекращения.",
+	],
+	agreementText:
+		"С текстом информированного добровольного согласия ознакомлен(а), условия понятны, на медицинское вмешательство согласен(на)",
+	submitButtonText: "Подписать согласие",
+	signedHeading: "Согласие подписано",
+	signedDescription:
+		"Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.",
+};
 
-const CONSENT_LEGAL_TEXT = CONSENT_LEGAL_PARAGRAPHS.join(" ");
+const CONSENT_KIND_FALLBACK_COPY: Readonly<Record<string, ConsentLegalCopy>> = {
+	informed_consent: INFORMED_CONSENT_FALLBACK_COPY,
+	general_treatment: INFORMED_CONSENT_FALLBACK_COPY,
+	medical_intervention_refusal: {
+		defaultTitle: "Отказ от медицинского вмешательства",
+		paragraphs: [
+			"В соответствии с ч. 3 ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н (Приложение № 2) настоящим подтверждаю, что мне в доступной форме разъяснены характер предложенного медицинского вмешательства, медицинские показания, возможные последствия отказа и альтернативные варианты.",
+			"Мне понятно, что отказ от вмешательства может привести к прогрессированию заболевания, боли, развитию инфекции, потере зуба и иным осложнениям. Мне разъяснено право обратиться за медицинской помощью повторно в любое время.",
+		],
+		agreementText:
+			"С текстом отказа от медицинского вмешательства ознакомлен(а), возможные последствия отказа мне разъяснены и понятны",
+		submitButtonText: "Подписать отказ",
+		signedHeading: "Отказ подписан",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Отказ от медицинского вмешательства сохранён в медицинской карте и доступен лечащему врачу клиники.",
+	},
+	personal_data_processing_consent: {
+		defaultTitle: "Согласие на обработку персональных данных",
+		paragraphs: [
+			"В соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных» добровольно, конкретно и информированно даю согласие клинике на обработку моих персональных данных, включая сведения о состоянии здоровья, в целях оказания стоматологической помощи, ведения медицинской карты, расчётов, связи по записи и выполнения требований законодательства РФ.",
+			"Обработка включает сбор, систематизацию, хранение и использование данных в сроки хранения медицинской документации, установленные законом. Передача третьим лицам допускается только в случаях, предусмотренных законодательством РФ, либо по отдельному согласию. Согласие на рекламные рассылки (ч. 1 ст. 18 ФЗ № 38-ФЗ) и на распространение данных/публикацию изображений (ст. 10.1 ФЗ № 152-ФЗ) оформляются отдельно и не влияют на получение медицинской помощи.",
+		],
+		agreementText:
+			"С текстом согласия на обработку персональных данных и сведений о здоровье ознакомлен(а) и даю согласие",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Согласие на обработку персональных данных сохранено в медицинской карте.",
+	},
+	marketing_communications_consent: {
+		defaultTitle: "Согласие на получение информационных и рекламных рассылок",
+		paragraphs: [
+			"В соответствии с ч. 1 ст. 18 Федерального закона от 13.03.2006 № 38-ФЗ «О рекламе» и ст. 15 Федерального закона от 27.07.2006 № 152-ФЗ «О персональных данных» добровольно даю отдельное согласие на получение информационных и рекламных сообщений от клиники по каналам связи, указанным в карте (SMS, Telegram / VK / MAX, электронная почта, голосовые вызовы).",
+			"Данное согласие является необязательным для получения медицинской помощи. Отказ от рекламы не влияет на лечение и сервисные уведомления (напоминания о записи, результаты обследований, гарантийные осмотры). Отозвать согласие можно в любой момент в регистратуре клиники по письменному заявлению, в личном кабинете или ответом «СТОП».",
+		],
+		agreementText:
+			"Добровольно соглашаюсь получать информационные и рекламные сообщения клиники; знаю, что могу отозвать согласие в любой момент",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Настройка согласия на рекламные рассылки сохранена в медицинской карте.",
+	},
+	personal_data_dissemination_consent: {
+		defaultTitle: "Согласие на распространение персональных данных",
+		paragraphs: [
+			"В соответствии со ст. 10.1 Федерального закона от 27.07.2006 № 152-ФЗ «О персональных данных» и Приказом Роскомнадзора от 24.02.2021 № 18 даю отдельное согласие на обработку персональных данных, разрешённых для распространения, на официальных информационных ресурсах клиники (сайт и официальные сообщества в VK, Telegram, MAX).",
+			"Разрешённые категории — обезличенные фотографии полости рта / улыбки («до и после») без раскрытия ФИО, даты рождения, адреса, диагноза и контактов. Передача и обработка третьими лицами без обезличивания запрещены. Согласие действует до его отзыва; вы вправе в любой момент потребовать прекратить распространение данных и изображений.",
+		],
+		agreementText:
+			"Даю отдельное согласие на распространение обезличенных материалов на указанных ресурсах клиники до момента отзыва",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Отдельное согласие на распространение данных сохранено в медицинской карте.",
+	},
+	photo_video_consent: {
+		defaultTitle: "Согласие на фото-, видео- и рентген-материалы",
+		paragraphs: [
+			"Стоматологические фото, видео, цифровые сканы, рентген-снимки и КЛКТ используются для диагностики, планирования, контроля качества лечения и ведения медицинской документации. Рентген, КТ и сканы являются частью медицинской карты и не удаляются без законного основания.",
+			"Передача зуботехнической лаборатории, использование для консультаций коллег, обучения или маркетинга допускаются только в пределах отмеченных пациентом целей. Публикация узнаваемых изображений лица/улыбки не разрешена по умолчанию и требует отдельного согласия на распространение персональных данных по ст. 10.1 ФЗ № 152-ФЗ. Согласие можно отозвать в порядке, установленном клиникой.",
+		],
+		agreementText:
+			"С условиями использования фото-, видео- и рентген-материалов ознакомлен(а) и подтверждаю согласие",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Согласие на фото-, видео- и рентген-материалы сохранено в медицинской карте.",
+	},
+	anesthesia_consent_log: {
+		defaultTitle: "Согласие на местную анестезию",
+		paragraphs: [
+			"Согласие на местную анестезию оформляется перед введением анестетика и дополняется журналом фактического введения препарата. Перед процедурой уточняются аллергические реакции, принимаемые лекарства, хронические заболевания, беременность/лактация и приём антикоагулянтов.",
+			"Пациент предупреждён о временном онемении, риске случайной травмы мягких тканей и необходимости воздержаться от приёма горячей пищи до восстановления чувствительности. При появлении нежелательной реакции симптомы и действия врача фиксируются в записи приёма.",
+		],
+		agreementText:
+			"О методе обезболивания, возможных реакциях и ограничениях после анестезии предупреждён(а), на проведение согласен(на)",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Согласие на обезболивание сохранено в медицинской карте.",
+	},
+	sedation: {
+		defaultTitle: "Согласие на анестезиологическое пособие и седацию",
+		paragraphs: [
+			"Согласие на проведение обезболивания и седации оформляется перед началом вмешательства. При седации/наркозе клиника применяет отдельный утверждённый анестезиологический пакет. Перед введением препаратов уточняются аллергические реакции, принимаемые лекарства, хронические заболевания и ограничения.",
+			"Пациент предупреждён о временном онемении, риске случайной травмы мягких тканей и необходимости воздержаться от приёма горячей пищи до восстановления чувствительности. При появлении нежелательной реакции симптомы и действия врача фиксируются в записи приёма.",
+		],
+		agreementText:
+			"О методе обезболивания, возможных реакциях и ограничениях после анестезии предупреждён(а), на проведение согласен(на)",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Согласие на обезболивание сохранено в медицинской карте.",
+	},
+	minor_legal_representative_consent: {
+		defaultTitle: "Согласие законного представителя несовершеннолетнего",
+		paragraphs: [
+			"В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ законный представитель несовершеннолетнего пациента подтверждает согласие на указанное стоматологическое вмешательство после разъяснения целей, методов, рисков, альтернатив, стоимости и ожидаемого результата.",
+			"Представитель подтверждает достоверность сведений об аллергиях, лекарствах и хронических заболеваниях ребёнка, а также наличие документа, подтверждающего полномочия. Ребёнку предоставляется объяснение процедуры в форме, доступной по возрасту и состоянию.",
+		],
+		agreementText:
+			"Как законный представитель подтверждаю свои полномочия и даю согласие на указанное медицинское вмешательство",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись законного представителя зарегистрирована и сохранена в медицинской карте.",
+	},
+	procedure_specific_consent_packet: {
+		defaultTitle: "Процедурное информированное добровольное согласие",
+		paragraphs: [
+			"Специализированное приложение к информированному добровольному согласию по конкретному клиническому протоколу (ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ, Приказ Минздрава России от 12.11.2021 № 1051н). Мне разъяснены суть, этапы, сроки, стоимость, необходимость контрольных снимков, возможные риски и альтернативные варианты данной процедуры.",
+			"Я подтверждаю, что сообщил(а) лечащему врачу все известные сведения об аллергиях, хронических заболеваниях и принимаемых препаратах, включая средства, влияющие на свёртываемость крови, и получил(а) ответы на все вопросы до начала вмешательства.",
+		],
+		agreementText:
+			"С текстом процедурного информированного добровольного согласия ознакомлен(а), риски и альтернативы понятны, на процедуру согласен(на)",
+		submitButtonText: "Подписать согласие",
+		signedHeading: "Согласие подписано",
+		signedDescription:
+			"Электронная подпись зарегистрирована. Процедурное согласие сохранено в медицинской карте и доступно лечащему врачу клиники.",
+	},
+};
+
+const UNKNOWN_CONSENT_KIND_COPY: ConsentLegalCopy = {
+	defaultTitle: "Документ согласия",
+	paragraphs: [
+		"Для просмотра полного текста этого документа обратитесь к администратору клиники или лечащему врачу перед подписанием.",
+	],
+	agreementText:
+		"С содержанием документа ознакомлен(а), условия и последствия мне разъяснены и понятны",
+	submitButtonText: "Подписать документ",
+	signedHeading: "Документ подписан",
+	signedDescription:
+		"Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.",
+};
+
+function resolveConsentLegalCopy(info: ConsentShareInfo | null): ConsentLegalCopy {
+	if (!info) return UNKNOWN_CONSENT_KIND_COPY;
+
+	const kindFallback =
+		info.kind === "implantology" ||
+		info.kind === "orthodontics" ||
+		info.kind === "pediatric" ||
+		info.kind === "radiation_xray"
+			? CONSENT_KIND_FALLBACK_COPY.procedure_specific_consent_packet
+			: CONSENT_KIND_FALLBACK_COPY[info.kind];
+	const baseCopy = kindFallback ?? UNKNOWN_CONSENT_KIND_COPY;
+
+	const serverParagraphs = readOptionalStringArray(info.legalParagraphs);
+	return {
+		defaultTitle: baseCopy.defaultTitle,
+		paragraphs: serverParagraphs ?? baseCopy.paragraphs,
+		agreementText: readOptionalString(info.agreementText) ?? baseCopy.agreementText,
+		submitButtonText: readOptionalString(info.submitButtonText) ?? baseCopy.submitButtonText,
+		signedHeading: readOptionalString(info.signedHeading) ?? baseCopy.signedHeading,
+		signedDescription: readOptionalString(info.signedDescription) ?? baseCopy.signedDescription,
+	};
+}
 
 export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 	token: propToken,
@@ -137,14 +330,15 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 			try {
 				// DEF-DOM-Q-01 / 63-ФЗ: Вычисляем канонический SHA-256 хеш целостности снапшота документа
+				const legalCopy = resolveConsentLegalCopy(info);
 				const effectivePatientName = (info?.patientName ?? "").trim();
 				const effectiveSignerName = (signerName || info?.patientName || "").trim();
 				const snapshotPayload = JSON.stringify({
-					title: info?.title || "Информированное добровольное согласие",
+					title: info?.title || legalCopy.defaultTitle,
 					clinic: (info?.clinicName ?? "").trim(),
 					patient: effectivePatientName,
 					patientId: info?.patientId || "",
-					statutoryText: CONSENT_LEGAL_TEXT,
+					statutoryText: legalCopy.paragraphs.join(" "),
 					signer: effectiveSignerName,
 					token,
 				});
@@ -224,6 +418,8 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 		);
 	}
 
+	const legalCopy = resolveConsentLegalCopy(info);
+
 	if (isSignedSuccess) {
 		return (
 			<div className="min-h-screen bg-[var(--paper-soft)] flex items-center justify-center p-4">
@@ -232,10 +428,10 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						<CheckCircle2 className="w-9 h-9" />
 					</div>
 					<h1 className="text-xl font-semibold text-[var(--ink)]">
-						Согласие подписано
+						{legalCopy.signedHeading}
 					</h1>
 					<p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-						Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.
+						{legalCopy.signedDescription}
 					</p>
 					{info?.clinicName?.trim() ? (
 						<div className="pt-2 text-xs text-[var(--ink-muted)]">
@@ -291,7 +487,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						</div>
 					) : null}
 					<h1 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-						{info?.title || "Информированное добровольное согласие"}
+						{info?.title || legalCopy.defaultTitle}
 					</h1>
 					{info?.patientName?.trim() ? (
 						<p className="text-xs text-[var(--ink-muted)] mt-1">
@@ -301,8 +497,8 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 				</div>
 
 				{/* Текст согласия */}
-				<div className="p-5 space-y-4 text-xs sm:text-sm text-[var(--ink)] leading-relaxed max-h-[35vh] overflow-y-auto border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
-					{CONSENT_LEGAL_PARAGRAPHS.map((paragraph, idx) => (
+				<div className="p-5 space-y-4 text-xs sm:text-sm text-[var(--ink)] leading-relaxed max-h-[35vh] overflow-y-auto border-b border-[var(--line)] bg-[var(--paper-soft)]">
+					{legalCopy.paragraphs.map((paragraph, idx) => (
 						<p key={idx}>{paragraph}</p>
 					))}
 				</div>
@@ -326,8 +522,8 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						isSubmitting={isSubmitting}
 						error={error}
 						onSign={handleSign}
-						agreementText="С текстом информированного добровольного согласия ознакомлен(а), условия понятны, на медицинское вмешательство согласен(на)"
-						submitButtonText="Подписать согласие"
+						agreementText={legalCopy.agreementText}
+						submitButtonText={legalCopy.submitButtonText}
 					/>
 				</div>
 			</div>

@@ -19,6 +19,108 @@ export interface PublicBudgetSignaturePadProps {
 	submitButtonText?: string | undefined;
 }
 
+const DARK_THEME_NAMES = new Set([
+	"dark",
+	"night",
+	"oled",
+	"ocean",
+	"emerald",
+	"cyber_xray",
+]);
+
+function parseRgbLuminance(color: string): number | null {
+	const raw = color.trim().toLowerCase();
+	if (/^#[0-9a-f]{3}$/.test(raw)) {
+		const r = Number.parseInt(`${raw[1]}${raw[1]}`, 16) / 255;
+		const g = Number.parseInt(`${raw[2]}${raw[2]}`, 16) / 255;
+		const b = Number.parseInt(`${raw[3]}${raw[3]}`, 16) / 255;
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	}
+	if (/^#[0-9a-f]{6}$/.test(raw)) {
+		const r = Number.parseInt(raw.slice(1, 3), 16) / 255;
+		const g = Number.parseInt(raw.slice(3, 5), 16) / 255;
+		const b = Number.parseInt(raw.slice(5, 7), 16) / 255;
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	}
+	const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(raw);
+	if (rgbMatch) {
+		const r = Number(rgbMatch[1]) / 255;
+		const g = Number(rgbMatch[2]) / 255;
+		const b = Number(rgbMatch[3]) / 255;
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	}
+	return null;
+}
+
+export function resolveSignaturePadInkColor(targetEl?: Element | null): string {
+	const rootEl = typeof document !== "undefined" ? document.documentElement : null;
+	const rawTheme = rootEl?.getAttribute("data-theme")?.trim().toLowerCase() ?? "";
+	const isDarkByTheme = DARK_THEME_NAMES.has(rawTheme);
+	const isExplicitLight = rawTheme !== "" && !isDarkByTheme;
+	const isDarkFallback =
+		isDarkByTheme ||
+		(!isExplicitLight &&
+			Boolean(
+				rootEl?.classList.contains("dark") ||
+					(typeof window !== "undefined" &&
+						typeof window.matchMedia === "function" &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches),
+			));
+
+	if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+		const sampleEl = targetEl ?? rootEl;
+		if (sampleEl) {
+			const computedInk = window.getComputedStyle(sampleEl).getPropertyValue("--ink").trim();
+			const computedBg = window.getComputedStyle(sampleEl).getPropertyValue("--paper-soft").trim();
+			const inkLum = parseRgbLuminance(computedInk);
+			const bgLum = parseRgbLuminance(computedBg);
+			if (computedInk && inkLum !== null && bgLum !== null && Math.abs(inkLum - bgLum) >= 0.3) {
+				return computedInk;
+			}
+			if (computedInk && inkLum !== null) {
+				const inkLooksLight = inkLum >= 0.5;
+				if (inkLooksLight === isDarkFallback) {
+					return computedInk;
+				}
+			}
+		}
+	}
+
+	return isDarkFallback ? "#e9f2ef" : "#0f1e1b";
+}
+
+/**
+ * Экспортирует подпись в печатный PNG с контрастными тёмными чернилами на прозрачном фоне,
+ * чтобы штрих, нарисованный светлыми чернилами в тёмной теме, гарантированно читался на белой бумаге A4.
+ */
+export function exportSignatureCanvasForPrint(
+	sourceCanvas: HTMLCanvasElement,
+	inkColor = "#0f1e1b",
+): string {
+	if (typeof document === "undefined" || typeof document.createElement !== "function") {
+		return sourceCanvas.toDataURL("image/png");
+	}
+	const width = sourceCanvas.width;
+	const height = sourceCanvas.height;
+	if (width <= 0 || height <= 0) {
+		return sourceCanvas.toDataURL("image/png");
+	}
+	const exportCanvas = document.createElement("canvas");
+	exportCanvas.width = width;
+	exportCanvas.height = height;
+	const ctx = exportCanvas.getContext("2d");
+	if (!ctx) {
+		return sourceCanvas.toDataURL("image/png");
+	}
+	ctx.clearRect(0, 0, width, height);
+	ctx.drawImage(sourceCanvas, 0, 0);
+	ctx.globalCompositeOperation = "source-in";
+	ctx.fillStyle = inkColor;
+	ctx.fillRect(0, 0, width, height);
+	ctx.globalCompositeOperation = "source-over";
+	return exportCanvas.toDataURL("image/png");
+}
+
 export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> = ({
 	defaultSignerName = "",
 	isSubmitting,
@@ -38,6 +140,32 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 	const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 	const strokePointsCountRef = useRef<number>(0);
 	const totalLengthRef = useRef<number>(0);
+	const inkColorRef = useRef<string>("#0f1e1b");
+
+	const applyCanvasInkColor = useCallback(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) return;
+		const nextInk = resolveSignaturePadInkColor(canvas);
+		const prevInk = inkColorRef.current;
+		inkColorRef.current = nextInk;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+
+		// Если штрихи уже нарисованы — перекрашиваем существующие мазки под новую тему без потери подписи
+		if (strokePointsCountRef.current > 0 && prevInk !== nextInk && canvas.width > 0 && canvas.height > 0) {
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.globalCompositeOperation = "source-in";
+			ctx.fillStyle = nextInk;
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
+			ctx.restore();
+		}
+
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = nextInk;
+	}, []);
 
 	useEffect(() => {
 		if (defaultSignerName && !signerName) {
@@ -55,30 +183,47 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 		const effectiveHeight = rect.height > 0 ? rect.height : 155;
 		const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
 
+		let snapshot: HTMLCanvasElement | null = null;
+		if (strokePointsCountRef.current > 0 && canvas.width > 0 && canvas.height > 0 && typeof document !== "undefined") {
+			snapshot = document.createElement("canvas");
+			snapshot.width = canvas.width;
+			snapshot.height = canvas.height;
+			const snapCtx = snapshot.getContext("2d");
+			snapCtx?.drawImage(canvas, 0, 0);
+		}
+
 		canvas.width = effectiveWidth * dpr;
 		canvas.height = effectiveHeight * dpr;
 
 		const ctx = canvas.getContext("2d");
 		if (ctx) {
 			ctx.scale(dpr, dpr);
-			ctx.lineCap = "round";
-			ctx.lineJoin = "round";
-			ctx.lineWidth = 2.5;
-			const isDark =
-				document.documentElement.classList.contains("dark") ||
-				(typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-			ctx.strokeStyle = isDark ? "#38bdf8" : "#0f172a"; // Crisp neon cyan in dark mode, deep clinical dark navy ink in light mode
+			if (snapshot) {
+				ctx.drawImage(snapshot, 0, 0, effectiveWidth, effectiveHeight);
+			}
+			applyCanvasInkColor();
 		}
-	}, []);
+	}, [applyCanvasInkColor]);
 
 	useEffect(() => {
 		const timer = setTimeout(setupCanvas, 100);
 		window.addEventListener("resize", setupCanvas);
+		let observer: MutationObserver | null = null;
+		if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.documentElement) {
+			observer = new MutationObserver(() => {
+				applyCanvasInkColor();
+			});
+			observer.observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ["data-theme", "class"],
+			});
+		}
 		return () => {
 			clearTimeout(timer);
 			window.removeEventListener("resize", setupCanvas);
+			observer?.disconnect();
 		};
-	}, [setupCanvas]);
+	}, [setupCanvas, applyCanvasInkColor]);
 
 	const getCanvasCoords = (e: React.MouseEvent | React.TouchEvent) => {
 		const canvas = canvasRef.current;
@@ -190,7 +335,7 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 		}
 
 		setLocalError(null);
-		const signaturePng = canvasRef.current.toDataURL("image/png");
+		const signaturePng = exportSignatureCanvasForPrint(canvasRef.current);
 		onSign({ signaturePng, signerName: signerName.trim() });
 	};
 
@@ -198,10 +343,10 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 
 	return (
 		<div className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-5 shadow-xl space-y-4">
-			{/* Header bar: Strict legal icon + Ghost Clear Button */}
+			{/* Header bar: Strict legal icon + Secondary Clear Button */}
 			<div className="flex items-center justify-between gap-3">
-				<label className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0">
-					<FileSignature className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<label className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0">
+					<FileSignature className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span className="truncate">Подпись пациента (ПЭП)</span>
 				</label>
 				<DenteButton
@@ -217,16 +362,16 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 			</div>
 
 			{/* Signature Canvas container with baseline signature guide */}
-			<div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl overflow-hidden touch-none h-[155px]">
-				{/* Эстетичная базовая направляющая линия подписи и юридический ориентир */}
+			<div className="relative bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl overflow-hidden touch-none h-[155px]">
+				{/* Базовая направляющая линия подписи и юридический ориентир */}
 				<div className="absolute left-6 right-6 bottom-5 pointer-events-none select-none flex flex-col gap-1.5 z-0">
-					<div className="flex items-center gap-2 text-slate-300 dark:text-slate-700">
-						<span className="text-xs font-serif text-slate-400 dark:text-slate-600 select-none">✕</span>
-						<div className="flex-1 border-b border-dashed border-slate-300 dark:border-slate-700/80" />
+					<div className="flex items-center gap-2 text-[var(--ink-muted)]">
+						<span className="text-xs font-serif text-[var(--ink-muted)] select-none">✕</span>
+						<div className="flex-1 border-b border-dashed border-[var(--line-strong)]" />
 					</div>
-					<div className="flex justify-between items-center text-[10px] text-slate-400 dark:text-slate-500 font-medium px-4">
+					<div className="flex justify-between items-center text-[10px] text-[var(--ink-muted)] font-medium px-4">
 						<span>Личная подпись пациента</span>
-						<span className="text-[9px] text-slate-400/80 dark:text-slate-600">Электронная подпись (ПЭП)</span>
+						<span className="text-[9px] text-[var(--ink-muted)]">Электронная подпись (ПЭП)</span>
 					</div>
 				</div>
 
@@ -244,7 +389,7 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 					className="w-full h-full cursor-crosshair block relative z-10 bg-transparent touch-none select-none overscroll-contain"
 				/>
 				{!hasStrokes && (
-					<div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 dark:text-slate-500 text-xs font-medium z-0">
+					<div className="absolute inset-0 flex items-center justify-center pointer-events-none text-[var(--ink-muted)] text-xs font-medium z-0">
 						Распишитесь пальцем или стилусом здесь
 					</div>
 				)}
@@ -259,7 +404,7 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 					value={signerName}
 					onChange={(e) => setSignerName(e.target.value)}
 					placeholder="Иванов И.И."
-					className="w-full text-xs py-2 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[var(--primary)] transition"
+					className="w-full text-xs py-2 px-3 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-[var(--ink)] outline-none focus:border-[var(--primary)] transition"
 				/>
 			</div>
 
@@ -271,7 +416,7 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 			/>
 
 			{effectiveError && (
-				<div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-600 dark:text-rose-300 flex items-start gap-2">
+				<div className="p-3 bg-[var(--danger-soft)] border border-[var(--bad-line)] rounded-xl text-xs text-[var(--danger)] flex items-start gap-2">
 					<AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
 					<span>{effectiveError}</span>
 				</div>

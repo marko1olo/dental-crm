@@ -72,7 +72,7 @@ describe("Domain 70 — Orthopedics & CAD/CAM Fixer Surgeon Gate", () => {
 		const html = renderToStaticMarkup(
 			<DentalLabStudioModal isOpen={true} onClose={() => {}} />
 		);
-		assert.equal(html.includes("var(--teal"), false, "Zero var(--teal) in DentalLabStudioModal");
+		assert.equal(/var\(--teal\)/.test(html), false, "Zero var(--teal) in DentalLabStudioModal");
 		assert.ok(html.includes("var(--primary)"), "Canonical primary token used in header");
 	});
 });

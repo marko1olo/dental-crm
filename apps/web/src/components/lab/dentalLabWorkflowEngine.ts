@@ -408,7 +408,7 @@ const IMPRESSION: LabTechnologicalStageDefinition = {
 	departmentRu: "Клинический кабинет",
 	descriptionRu: "Врач снимает оттиски или делает 3D-скан.",
 	icon: "scan",
-	colorToken: "var(--brand-500, #3b82f6)",
+	colorToken: "var(--brand-500)",
 };
 
 const IN_LAB: LabTechnologicalStageDefinition = {
@@ -432,7 +432,7 @@ const READY_CLINIC: LabTechnologicalStageDefinition = {
 	departmentRu: "Регистратура / Склад клиники",
 	descriptionRu: "Работа уже в клинике — готова к примерке или установке.",
 	icon: "truck",
-	colorToken: "var(--warn, #f59e0b)",
+	colorToken: "var(--warn)",
 };
 
 const FITTING: LabTechnologicalStageDefinition = {
@@ -444,7 +444,7 @@ const FITTING: LabTechnologicalStageDefinition = {
 	departmentRu: "Клинический кабинет ортопеда",
 	descriptionRu: "Врач примеряет и устанавливает конструкцию.",
 	icon: "check",
-	colorToken: "var(--ok, #10b981)",
+	colorToken: "var(--ok)",
 };
 
 export const LAB_TECHNOLOGICAL_STAGES: Record<LabTechnologicalStageId, LabTechnologicalStageDefinition> = {
