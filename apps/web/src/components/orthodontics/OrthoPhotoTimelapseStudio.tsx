@@ -148,7 +148,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<Film className="w-4 h-4 text-[var(--primary)]" />
+					<Film className="w-4 h-4 text-[var(--primary-text)]" />
 					<div>
 						<h4 className="text-sm font-semibold text-[var(--ink)]">
 							Фото-таймлапс динамики лечения
@@ -212,7 +212,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 						</div>
 						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[#070b10]" role="img" aria-label="Кадр до начала лечения">
 							{cropPreset === "full_face_blurred" ? (
-								<rect x="44" y="10" width="172" height="18" rx="6" fill="#334155" opacity="0.7" />
+								<rect x="44" y="10" width="172" height="18" rx="6" fill="#243342" opacity="0.7" />
 							) : null}
 							<path
 								d="M 38 66 Q 130 34 222 66"
@@ -252,12 +252,12 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 						</div>
 						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[#070b10]" role="img" aria-label="Кадр выбранного этапа лечения">
 							{cropPreset === "full_face_blurred" ? (
-								<rect x="44" y="10" width="172" height="18" rx="6" fill="#0d9488" opacity="0.35" />
+								<rect x="44" y="10" width="172" height="18" rx="6" fill="#14b8a6" opacity="0.35" />
 							) : null}
 							<path
 								d="M 38 64 Q 130 28 222 64"
 								fill="none"
-								stroke="#0d9488"
+								stroke="#5eead4"
 								strokeWidth="2"
 							/>
 							{[0, 1, 2, 3, 4, 5].map((idx) => {
@@ -328,7 +328,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 
 			{audienceScope === "clinic_portfolio_public" ? (
 				<div className="flex items-center gap-2 text-xs">
-					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<DenteInput
 						type="text"
 						value={consentSignatureId}
@@ -347,7 +347,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 			) : null}
 
 			{statusMessage ? (
-				<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs text-[var(--primary)]">
+				<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--teal-soft)] px-3 py-2 text-xs text-[var(--primary-text)]">
 					{statusMessage}
 				</div>
 			) : null}

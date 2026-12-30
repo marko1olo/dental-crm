@@ -77,7 +77,7 @@ function formatHumanSettingValue(val: unknown, isSecret: boolean): string {
 	}
 	if (Array.isArray(val)) {
 		if (val.length === 0) {
-			return "Список пуст";
+			return "Ничего не выбрано";
 		}
 		const primitives = val.filter(
 			(item): item is string | number | boolean =>

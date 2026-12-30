@@ -240,7 +240,7 @@ describe("Orthodontic Studio Sweet Spot & Mandatory Mandates Inquisition", () =>
 		assert.equal(html.includes("60 000 ₽"), false);
 		assert.equal(html.includes("15.02.2024"), false);
 		assert.ok(
-			html.includes("График платежей формируется на основе утвержденного плана лечения и сметы сетапа") ||
+			html.includes("График платежей формируется на основе утверждённого плана лечения и сметы сетапа") ||
 			html.includes("График платежей формируется на основе плана лечения и выставленных счетов"),
 		);
 	});

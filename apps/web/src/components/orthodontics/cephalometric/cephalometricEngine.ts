@@ -281,7 +281,7 @@ export function calculateCephalometrics(
 			const rawWits = Math.round(distPixels * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawWits)) {
 				witsVal = null;
-				witsInterp = "Ошибка расчета Wits appraisal";
+				witsInterp = "Ошибка расчёта Wits appraisal";
 				witsStatus = "unmeasured";
 			} else {
 				witsVal = rawWits;
@@ -519,7 +519,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(distance(U1t, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				u1NaDistVal = null;
-				u1NaDistInterp = "Ошибка расчета 1-NA в мм";
+				u1NaDistInterp = "Ошибка расчёта 1-NA в мм";
 				u1NaDistStatus = "unmeasured";
 			} else {
 				u1NaDistVal = rawDist;
@@ -596,7 +596,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(distance(L1t, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				l1NbDistVal = null;
-				l1NbDistInterp = "Ошибка расчета 1-NB в мм";
+				l1NbDistInterp = "Ошибка расчёта 1-NB в мм";
 				l1NbDistStatus = "unmeasured";
 			} else {
 				l1NbDistVal = rawDist;
@@ -675,7 +675,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(distance(A, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				mcnamaraAVal = null;
-				mcnamaraAInterp = "Ошибка расчета McNamara A";
+				mcnamaraAInterp = "Ошибка расчёта McNamara A";
 				mcnamaraAStatus = "unmeasured";
 			} else {
 				mcnamaraAVal = rawDist;
@@ -712,7 +712,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(distance(Pog, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				mcnamaraPogVal = null;
-				mcnamaraPogInterp = "Ошибка расчета McNamara Pog";
+				mcnamaraPogInterp = "Ошибка расчёта McNamara Pog";
 				mcnamaraPogStatus = "unmeasured";
 			} else {
 				mcnamaraPogVal = rawDist;
@@ -773,7 +773,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(sign * distance(Ls, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				rickettsLsVal = null;
-				rickettsLsInterp = "Ошибка расчета Ricketts E-Line Ls";
+				rickettsLsInterp = "Ошибка расчёта Ricketts E-Line Ls";
 				rickettsLsStatus = "unmeasured";
 			} else {
 				rickettsLsVal = rawDist;
@@ -813,7 +813,7 @@ export function calculateCephalometrics(
 			const rawDist = Math.round(sign * distance(Li, proj) * scaleMmPerPixel * 10) / 10;
 			if (!Number.isFinite(rawDist)) {
 				rickettsLiVal = null;
-				rickettsLiInterp = "Ошибка расчета Ricketts E-Line Li";
+				rickettsLiInterp = "Ошибка расчёта Ricketts E-Line Li";
 				rickettsLiStatus = "unmeasured";
 			} else {
 				rickettsLiVal = rawDist;
@@ -1041,11 +1041,11 @@ export function generateConsultationNoteWithoutCeph(
 
 2. ДИАГНОСТИЧЕСКИЙ СТАТУС (ТРГ / ТЕЛЕРЕНТГЕНОГРАФИЯ):
 • ${imageStatus}
-• ${landmarkStatus}Полный угловой цефалометрический расчет Штайнера/Твида/Риккетса отложен на этап детального цифрового моделирования (Setup) и не блокирует текущую консультацию.
+• ${landmarkStatus}Полный угловой цефалометрический расчёт Штайнера/Твида/Риккетса отложен на этап детального цифрового моделирования (Setup) и не блокирует текущую консультацию.
 
 3. ПРЕДВАРИТЕЛЬНЫЙ ДИАГНОЗ:
 • Нарушение положения отдельных зубов и соотношения зубных дуг.
-• Окончательный диагноз и план ортодонтического лечения формируются после проведения расчета ТРГ и фотометрии.
+• Окончательный диагноз и план ортодонтического лечения формируются после проведения расчёта ТРГ и фотометрии.
 
 4. РЕКОМЕНДАЦИИ И НАЗНАЧЕНИЯ:
 • Проведение цифровой фотометрии лица и зубных рядов (8 стандартных проекций).

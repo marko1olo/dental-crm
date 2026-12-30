@@ -3,7 +3,7 @@
  * 
  * Архитектурные инварианты:
  * - Мандат 8b: Sweet Spot размеров файлов (copilotCatalogData 300–380, CopilotStudioModal 380–450, CopilotGlobalHost 100–160, copilotStudio.css 300–400).
- * - Мандат 8am: ровно ОДНА Primary CTA кнопка #0d9488 (var(--teal)).
+ * - Мандат 8am: ровно ОДНА Primary CTA кнопка var(--primary).
  * - Мандат 8e: автономия врача, ноль disabled кнопок у врача, Two-Phase Guard.
  * - Мандат 8wy: честный продакшн без моков vs изолированная витрина.
  * - Apple HIG: нативный Drag Handle 36x5px для Bottom Sheet drawer на смартфонах, сенсорные зоны >= 44x44px.
@@ -61,7 +61,7 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     assert.doesNotMatch(html, /Копайлот|Память ИИ|Браузер/i, "Запрещён дев-жаргон в шапке студии");
   });
 
-  it("3. Мандат 8am: ровно ОДНА Primary CTA кнопка #0d9488 («Применить действие»)", () => {
+  it("3. Мандат 8am: ровно ОДНА Primary CTA кнопка var(--primary) («Применить действие»)", () => {
     const proposalMessages = [
       {
         id: "msg-action-1",
@@ -132,7 +132,7 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
         initialTab="actions"
       />
     );
-    assert.ok(html.includes("Бронирование слота"), "Инструмент бронирования слота обязан присутствовать");
+    assert.ok(html.includes("Запись на следующий визит"), "Инструмент записи на следующий визит обязан присутствовать");
     assert.ok(html.includes("Зубная формула FDI"), "Инструмент одонтограммы обязан присутствовать");
     assert.ok(html.includes("Выставление счёта"), "Инструмент кассы обязан присутствовать");
     assert.ok(html.includes("Протокол осмотра в карту"), "Инструмент протокола осмотра обязан присутствовать");

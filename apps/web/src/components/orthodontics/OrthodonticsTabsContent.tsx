@@ -109,7 +109,7 @@ const DARKROOM_TRG_BACKDROP_URI =
 				</radialGradient>
 			</defs>
 			<rect width="800" height="560" fill="url(#trg-glow)"/>
-			<g opacity="0.22" stroke="#334155" stroke-width="1">
+			<g opacity="0.22" stroke="#243342" stroke-width="1">
 				<line x1="0" y1="140" x2="800" y2="140"/>
 				<line x1="0" y1="280" x2="800" y2="280"/>
 				<line x1="0" y1="420" x2="800" y2="420"/>
@@ -118,7 +118,7 @@ const DARKROOM_TRG_BACKDROP_URI =
 				<line x1="600" y1="0" x2="600" y2="560"/>
 			</g>
 			<!-- Soft tissue facial profile -->
-			<path d="M 548 76 Q 544 118 552 146 L 598 208 L 646 280 Q 652 296 612 306 L 614 326 Q 622 342 594 354 L 602 374 Q 608 390 576 400 Q 574 428 574 452 Q 554 482 486 488 L 352 488" fill="none" stroke="#475569" stroke-width="2" stroke-opacity="0.65"/>
+			<path d="M 548 76 Q 544 118 552 146 L 598 208 L 646 280 Q 652 296 612 306 L 614 326 Q 622 342 594 354 L 602 374 Q 608 390 576 400 Q 574 428 574 452 Q 554 482 486 488 L 352 488" fill="none" stroke="#64748b" stroke-width="2" stroke-opacity="0.65"/>
 			<!-- Cranial base & sella turcica -->
 			<path d="M 110 156 Q 160 82 338 64 Q 498 64 550 132 Q 544 156 534 180 L 502 206 L 468 208" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-opacity="0.55"/>
 			<path d="M 168 238 Q 208 194 232 158 Q 248 148 264 158 Q 320 168 544 142" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-opacity="0.65"/>
@@ -137,7 +137,7 @@ const DARKROOM_TRG_BACKDROP_URI =
 				<rect x="202" y="420" width="48" height="38" rx="7"/>
 			</g>
 			<!-- Calibration ruler bar -->
-			<g stroke="#0d9488" stroke-width="1.5" opacity="0.7">
+			<g stroke="#5eead4" stroke-width="1.5" opacity="0.7">
 				<line x1="744" y1="150" x2="744" y2="390"/>
 				<line x1="734" y1="150" x2="754" y2="150"/>
 				<line x1="738" y1="230" x2="750" y2="230"/>
@@ -300,7 +300,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 			<div className="ortho-card">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2 min-w-0">
-						<Layers className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+						<Layers className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 						<span className="text-sm font-semibold text-[var(--ink)]">{title}</span>
 					</div>
 					{isUpper && (
@@ -678,7 +678,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					{showTracingPreview ? (
 						<div
 							data-testid="ceph-darkroom-stage"
-							className="rounded-2xl border border-[#1e293b] bg-[#0b1218] text-slate-100 p-2 sm:p-2.5 space-y-2"
+							className="rounded-2xl border border-[#1f2c3a] bg-[#0b1218] text-slate-100 p-2 sm:p-2.5 space-y-2"
 						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="min-w-0">
@@ -829,7 +829,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					<div className="ortho-card">
 						<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 							<div className="flex items-center gap-2.5">
-								<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+								<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 									<Calculator className="w-4 h-4" />
 								</div>
 								<div>
@@ -877,7 +877,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									variant="secondary"
 									size="sm"
 									onClick={() => handleCopyText(formattedBiometricsSoap, "Биометрический анализ скопирован")}
-									leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 									className="font-semibold"
 								>
 									Скопировать в дневник
@@ -891,7 +891,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						{/* Верхняя челюсть */}
 						<div className="ortho-card">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-								<Layers className="w-3.5 h-3.5 text-[var(--primary)]" />
+								<Layers className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 								<span>Измерения верхней челюсти (ВЧ)</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
@@ -957,7 +957,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						{/* Нижняя челюсть и трансверзаль */}
 						<div className="ortho-card">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-								<Layers className="w-3.5 h-3.5 text-[var(--primary)]" />
+								<Layers className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 								<span>Измерения нижней челюсти (НЧ) и трансверзали</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
@@ -1043,7 +1043,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card flex flex-col justify-between gap-2">
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
-									<Scale className="w-4 h-4 text-[var(--primary)]" />
+									<Scale className="w-4 h-4 text-[var(--primary-text)]" />
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Болтона</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
@@ -1088,7 +1088,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card flex flex-col justify-between gap-2">
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
-									<Scale className="w-4 h-4 text-[var(--primary)]" />
+									<Scale className="w-4 h-4 text-[var(--primary-text)]" />
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Тонна</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
@@ -1134,7 +1134,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card flex flex-col justify-between gap-2">
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
-									<Scale className="w-4 h-4 text-[var(--primary)]" />
+									<Scale className="w-4 h-4 text-[var(--primary-text)]" />
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Пона</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
@@ -1206,7 +1206,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card flex flex-col justify-between gap-2">
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
-									<Scale className="w-4 h-4 text-[var(--primary)]" />
+									<Scale className="w-4 h-4 text-[var(--primary-text)]" />
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Снагиной</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
@@ -1283,7 +1283,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									size="sm"
 									onClick={() => handleCopyText(soapSummary, "Дневник скопирован в буфер")}
 									leftIcon={<Copy className="w-3.5 h-3.5" />}
-									className="text-[var(--primary)] font-semibold"
+									className="text-[var(--primary-text)] font-semibold"
 								>
 									В медкарту
 								</DenteButton>
@@ -1299,7 +1299,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									size="sm"
 									onClick={() => handleCopyText(memoText, "Памятка скопирована")}
 									leftIcon={<BookOpen className="w-3.5 h-3.5" />}
-									className="text-[var(--primary)] font-semibold"
+									className="text-[var(--primary-text)] font-semibold"
 								>
 									Копировать памятку
 								</DenteButton>

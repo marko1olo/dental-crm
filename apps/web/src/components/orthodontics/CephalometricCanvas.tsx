@@ -789,7 +789,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 											<circle
 												r="10"
 												fill="none"
-												stroke="var(--primary, #0d9488)"
+												stroke="var(--palette-teal-300)"
 												strokeWidth="2.5"
 												className="animate-ping"
 												opacity="0.75"
@@ -850,12 +850,12 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 										width="100"
 										height="20"
 										rx="5"
-										fill="rgba(15, 23, 42, 0.9)"
-										stroke="var(--primary)"
+										fill="rgba(11, 17, 16, 0.92)"
+										stroke="var(--palette-teal-300)"
 										strokeWidth="1"
 									/>
 									<text
-										fill="var(--primary)"
+										fill="var(--palette-teal-300)"
 										fontSize="11"
 										fontWeight="bold"
 										textAnchor="middle"
@@ -909,7 +909,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 					className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-2 p-2 rounded-xl backdrop-blur-md shadow-xl text-xs max-w-[94vw] bg-[#0e1620]/95 border border-[#2a394a] text-slate-100"
 				>
 					<div className="flex items-center gap-1.5 font-medium pl-1">
-						<Ruler className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Ruler className="w-4 h-4 text-[var(--palette-teal-300)] shrink-0" />
 						<span>Калибровка масштаба:</span>
 					</div>
 					<div className="flex items-center p-0.5 rounded-xl border bg-[#162230] border-[#2a394a]">

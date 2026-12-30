@@ -43,7 +43,7 @@ const VERTICAL_BITE_OPTIONS: readonly {
 	{ key: "normal", labelRu: "Нормальное (1/3)", descriptionRu: "Физиологическое перекрытие верхними резцами на одну треть высоты коронок нижних" },
 	{ key: "deep", labelRu: "Глубокое (>1/2)", descriptionRu: "Чрезмерное резцовое перекрытие более 50%, травмирующая окклюзия" },
 	{ key: "open", labelRu: "Открытый прикус", descriptionRu: "Отсутствие смыкания во фронтальном отделе, вертикальная щель" },
-	{ key: "cross", labelRu: "Перекрестный", descriptionRu: "Обратное щечно-язычное перекрытие зубных рядов (одно- или двустороннее)" },
+	{ key: "cross", labelRu: "Перекрёстный", descriptionRu: "Обратное щечно-язычное перекрытие зубных рядов (одно- или двустороннее)" },
 ];
 
 export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
@@ -171,7 +171,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 			{/* Шапка карточки */}
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Compass className="w-4 h-4" />
 					</div>
 					<div>
@@ -223,15 +223,15 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 								onClick={() => onAngleClassChange(ac.key)}
 								className={`h-auto p-3 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1 min-h-[52px] whitespace-normal ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] shadow-xs"
+										? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--ink)] shadow-xs"
 										: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:border-[var(--line-strong,var(--primary))]"
 								}`}
 							>
 								<div className="flex items-center justify-between gap-1 w-full">
-									<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
+									<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary-text)]" : "text-[var(--ink)]"}`}>
 										{ac.titleRu}
 									</span>
-									{isSelected && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+									{isSelected && <Check className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 								</div>
 								<p className="text-[11px] text-[var(--ink-muted)] leading-snug font-normal">
 									{ac.descriptionRu}
@@ -245,7 +245,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 			{/* 2. Скелетный угол ANB и сагиттальный сдвиг */}
 			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
 				<div className="flex items-center gap-2">
-					<ArrowRightLeft className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<ArrowRightLeft className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<div>
 						<div className="font-bold text-[var(--ink)]">{skeletal ? skeletal.labelRu : "Скелетный класс не определён"}</div>
 						<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
@@ -294,7 +294,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 								}}
 								className={`min-h-[44px] h-auto p-2 rounded-lg border text-left flex flex-col items-stretch justify-between whitespace-normal ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs"
+										? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold shadow-xs"
 										: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 							>

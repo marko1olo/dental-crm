@@ -155,7 +155,7 @@ export const AlignerHomeCaptureWizard: React.FC<AlignerHomeCaptureWizardProps> =
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<Camera className="w-4 h-4 text-[var(--primary)]" />
+					<Camera className="w-4 h-4 text-[var(--primary-text)]" />
 					<div>
 						<h4 className="text-sm font-semibold text-[var(--ink)]">
 							{`Домашний фотоконтроль (шаг ${alignerStep})`}
@@ -210,7 +210,7 @@ export const AlignerHomeCaptureWizard: React.FC<AlignerHomeCaptureWizardProps> =
 			/>
 
 			{submittedMsg ? (
-				<div className="text-xs text-[var(--primary)] font-medium">{submittedMsg}</div>
+				<div className="text-xs text-[var(--primary-text)] font-medium">{submittedMsg}</div>
 			) : null}
 
 			<DenteButton

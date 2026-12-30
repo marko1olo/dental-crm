@@ -57,9 +57,6 @@
   .copilot-studio-icon-badge {
     display: none;
   }
-  .copilot-studio-header [data-testid="copilot-history-trigger"] {
-    display: none;
-  }
   .copilot-studio-panel .copilot-context-telemetry-bar {
     display: none;
   }

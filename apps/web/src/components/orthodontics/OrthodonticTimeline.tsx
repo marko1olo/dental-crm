@@ -244,7 +244,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 		<div className="ortho-card" data-testid="orthodontic-timeline">
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
-					<Calendar className="w-4 h-4 text-[var(--primary)]" />
+					<Calendar className="w-4 h-4 text-[var(--primary-text)]" />
 					<h4 className="text-sm font-bold text-[var(--ink)]">
 						Клинический план активаций ({currentMonth} из {totalMonths} мес.)
 					</h4>
@@ -265,7 +265,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 							onClick={() => onSelectMonth && onSelectMonth(stage.month)}
 							className={`p-2.5 rounded-lg border flex items-center justify-between gap-3 text-xs transition-all ${
 								isNow
-									? "bg-[var(--primary)]/10 border-[var(--primary)] shadow-xs"
+									? "bg-[var(--teal-surface)] border-[var(--primary)] shadow-xs"
 									: isDone
 									? "bg-[var(--paper-strong)] border-[var(--line)] opacity-80"
 									: "bg-[var(--paper)] border-[var(--line)] opacity-60"
@@ -277,7 +277,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 										isDone
 											? "bg-[var(--primary)] text-white"
 											: isNow
-											? "border-2 border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-strong)]"
+											? "border-2 border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper-strong)]"
 											: "border border-[var(--line)] text-[var(--ink-muted)] bg-[var(--paper-strong)]"
 									}`}
 								>
@@ -286,7 +286,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 
 								<div className="min-w-0">
 									<div className="flex items-center gap-2">
-										<span className={`font-semibold truncate ${isNow ? "text-[var(--primary)] font-bold" : "text-[var(--ink)]"}`}>
+										<span className={`font-semibold truncate ${isNow ? "text-[var(--primary-text)] font-bold" : "text-[var(--ink)]"}`}>
 											Месяц {stage.month}: {stage.title}
 										</span>
 										{isNow && (
@@ -303,7 +303,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 										)}
 										<span>{stage.archwireSummary}</span>
 										{stage.elasticsSummary && (
-											<span className="text-[var(--primary)] font-medium">· {stage.elasticsSummary}</span>
+											<span className="text-[var(--primary-text)] font-medium">· {stage.elasticsSummary}</span>
 										)}
 									</div>
 								</div>
@@ -313,7 +313,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 								{isDone ? (
 									<span className="text-[10px] font-medium text-[var(--success-ink)]">Выполнено</span>
 								) : isNow ? (
-									<span className="text-[10px] font-bold text-[var(--primary)] flex items-center gap-1">
+									<span className="text-[10px] font-bold text-[var(--primary-text)] flex items-center gap-1">
 										<Activity className="w-3 h-3" /> Приём
 									</span>
 								) : (

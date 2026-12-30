@@ -176,7 +176,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 			{/* 1. Шапка трекера: бренд и статус сетапа */}
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Smile className="w-4 h-4" />
 					</div>
 					<div>
@@ -255,7 +255,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 									onClick={() => onCaseStageChange(st.key)}
 									className={`min-h-[44px] h-auto p-2 rounded-lg border text-left flex flex-col items-stretch justify-between whitespace-normal ${
 										isCurrent
-											? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs"
+											? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold shadow-xs"
 											: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"
 									}`}
 								>
@@ -275,7 +275,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				<div className="flex items-center justify-between text-xs">
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Прогресс активного курса:</span>
 					<span
-						className={`text-[11px] font-bold ${progressPercent !== null ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+						className={`text-[11px] font-bold ${progressPercent !== null ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 						data-testid="aligner-progress-percent"
 					>
 						{progressPercent !== null ? `${progressPercent}%` : "—"}
@@ -408,7 +408,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						}}
 						className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
 							tracking.iprCompleted
-								? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)]"
+								? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary-text)]"
 								: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 					>
@@ -426,7 +426,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						onClick={() => setIsIprTableOpen((v) => !v)}
 						leftIcon={<Scissors className="w-3 h-3" />}
 						rightIcon={isIprTableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary)] hover:underline hover:bg-transparent border-0 gap-1"
+						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary-text)] hover:underline hover:bg-transparent border-0 gap-1"
 					>
 						{isIprTableOpen ? "Скрыть карту IPR" : "Карта контактов IPR"}
 					</DenteButton>
@@ -440,7 +440,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 					onClick={() => onChange((prev) => ({ ...prev, attachmentsVerified: !prev.attachmentsVerified }))}
 					className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
 						tracking.attachmentsVerified
-							? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)]"
+							? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary-text)]"
 							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]"
 					}`}
 				>
@@ -457,7 +457,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				<div data-testid="ipr-contacts-matrix" className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-2.5">
 					<div className="flex items-center justify-between flex-wrap gap-2">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-							<Scissors className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Scissors className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							<span>Клиническая карта межзубной сепарации (IPR)</span>
 							<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">до 0.5 мм</span>
 						</div>
@@ -471,7 +471,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 									const nextContacts = curContacts.map((c) => ({ ...c, completed: true }));
 									onChange((prev) => ({ ...prev, iprCompleted: true, iprContacts: nextContacts }));
 								}}
-								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white border-0"
+								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--teal-soft)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white border-0"
 							>
 								✓ Выполнить все
 							</DenteButton>
@@ -501,7 +501,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 										key={item.contact}
 										className={`p-2 rounded-lg border text-xs flex flex-col justify-between gap-1 transition-all ${
 											item.completed
-												? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+												? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
 												: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 										}`}
 									>
@@ -559,7 +559,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 										key={item.contact}
 										className={`p-2 rounded-lg border text-xs flex flex-col justify-between gap-1 transition-all ${
 											item.completed
-												? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+												? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
 												: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 										}`}
 									>
@@ -613,20 +613,20 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 			<div className="pt-2 border-t border-[var(--line)] flex flex-col gap-2">
 				<div className="flex items-center justify-between">
 					<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-						<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>График рассрочки оплаты элайнеров</span>
 					</div>
 					{tranches.length > 0 && (
 						<div className="text-[11px] text-[var(--ink-muted)]">
-							Оплачено: <strong className="text-[var(--primary)]">{formatKopecksToRub(paidKopecks)}</strong> из {formatKopecksToRub(totalKopecks)}
+							Оплачено: <strong className="text-[var(--primary-text)]">{formatKopecksToRub(paidKopecks)}</strong> из {formatKopecksToRub(totalKopecks)}
 						</div>
 					)}
 				</div>
 
 				{tranches.length === 0 ? (
 					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)] flex items-center gap-2.5">
-						<Clock className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span>График платежей формируется на основе утвержденного плана лечения и сметы сетапа</span>
+						<Clock className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
+						<span>График платежей формируется на основе утверждённого плана лечения и сметы сетапа</span>
 					</div>
 				) : (
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">

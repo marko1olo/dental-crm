@@ -59,7 +59,7 @@ export const APPLIANCES_CATALOG: ApplianceDef[] = [
 	{ id: "flexiligner", category: "aligners", name: "Ортодонтические элайнеры (каппы с аттачментами)", description: "Прозрачные биосовместимые полимерные каппы для коррекции окклюзии" },
 	{ id: "starsmile", category: "aligners", name: "Ортодонтические элайнеры (3D-сетап)", description: "Серия поликарбонатных ортодонтических кап с шагом перемещения 0.25 мм" },
 	{ id: "ortho_plate", category: "plate", name: "Пластинка с расширяющим винтом", description: "Съёмный пластиночный аппарат трехмерного расширения челюсти" },
-	{ id: "marco_rosa", category: "plate", name: "Аппарат небного расширения (Марко Роса)", description: "Несъёмный аппарат для раннего форсированного расширения небного шва" },
+	{ id: "marco_rosa", category: "plate", name: "Аппарат нёбного расширения (Марко Роса)", description: "Несъёмный аппарат для раннего форсированного расширения нёбного шва" },
 	{ id: "bertoni_plate", category: "plate", name: "Пластинка с винтом Бертони", description: "Съёмный пластиночный аппарат трехмерного расширения челюсти" },
 ];
 
@@ -70,10 +70,10 @@ export interface AngleClassificationDef {
 }
 
 export const ANGLE_CLASSES_CATALOG: AngleClassificationDef[] = [
-	{ key: "class_1", titleRu: "I Класс по Энглю (Нейтральный)", descriptionRu: "Мезиально-щечный бугор 16/26 смыкается с межбугорковой фиссурой 36/46. Аномалии положения отдельных зубов" },
+	{ key: "class_1", titleRu: "I Класс по Энглю (Нейтральный)", descriptionRu: "Мезиально-щёчный бугор 16/26 смыкается с межбугорковой фиссурой 36/46. Аномалии положения отдельных зубов" },
 	{ key: "class_2_div_1", titleRu: "II Класс, 1 подкласс (Дистальный, протрузия)", descriptionRu: "Дистальное положение нижних моляров относительно верхних. Веерообразная протрузия резцов верхней челюсти" },
 	{ key: "class_2_div_2", titleRu: "II Класс, 2 подкласс (Дистальный, ретрузия)", descriptionRu: "Дистальное смыкание моляров с небным наклоном верхних центральных резцов и глубоким перекрытием" },
-	{ key: "class_3", titleRu: "III Класс по Энглю (Мезиальный)", descriptionRu: "Мезиальное положение нижних моляров, мезиально-щечный бугор 16/26 позади межбугорковой фиссуры 36/46, обратное перекрытие" },
+	{ key: "class_3", titleRu: "III Класс по Энглю (Мезиальный)", descriptionRu: "Мезиальное положение нижних моляров, мезиально-щёчный бугор 16/26 позади межбугорковой фиссуры 36/46, обратное перекрытие" },
 ];
 
 export function getAngleClassDef(rawKey?: string | null): AngleClassificationDef | undefined {
@@ -133,7 +133,7 @@ export const ELASTICS_CATALOG: ElasticDef[] = [
 	{ id: "c2_bear", classType: "class_2", classNameRu: "Класс II Усиленный", force: "heavy", forceNameRu: "Сильная", forceOz: "4.5 oz (130 г)", sizeInch: "1/4\"", animalName: "Bear (Медведь)", hookSchemeRu: "Верхний клык (13/23) → Нижний второй моляр (37/47)" },
 	{ id: "c3_rabbit", classType: "class_3", classNameRu: "Класс III (Мезиальный)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "3/16\"", animalName: "Rabbit (Кролик)", hookSchemeRu: "Нижний клык (33/43) → Верхний первый моляр (16/26)" },
 	{ id: "tri_quail", classType: "triangular", classNameRu: "Треугольная тяга", force: "light", forceNameRu: "Легкая", forceOz: "2.5 oz (70 г)", sizeInch: "1/8\"", animalName: "Quail (Перепел)", hookSchemeRu: "Верхний клык → Нижний клык и премоляр для смыкания" },
-	{ id: "oblique_cross", classType: "oblique", classNameRu: "Косая перекрестная", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "5/16\"", animalName: "Penguin (Пингвин)", hookSchemeRu: "Вестибулярно ВЧ → Орально НЧ для исправления перекреста" },
+	{ id: "oblique_cross", classType: "oblique", classNameRu: "Косая перекрёстная", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "5/16\"", animalName: "Penguin (Пингвин)", hookSchemeRu: "Вестибулярно ВЧ → Орально НЧ для исправления перекрёста" },
 	{ id: "box_vertical", classType: "box", classNameRu: "Коробчатая (Box)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "1/4\"", animalName: "Zebra (Зебра)", hookSchemeRu: "Закрытие передней вертикальной щели (12-22 к 32-42)" },
 ];
 
@@ -166,12 +166,12 @@ export interface OrthoPhotoSlotDef {
 
 export const ORTHO_PHOTO_SLOTS_SSOT: OrthoPhotoSlotDef[] = [
 	{ id: "frontal_rest", titleRu: "Анфас в покое", category: "portrait", descriptionRu: "Симметрия лица, пропорции третей, смыкание губ" },
-	{ id: "frontal_smile", titleRu: "Анфас с улыбкой", category: "portrait", descriptionRu: "Линия улыбки, экспозиция резцов, щечные коридоры" },
+	{ id: "frontal_smile", titleRu: "Анфас с улыбкой", category: "portrait", descriptionRu: "Линия улыбки, экспозиция резцов, щёчные коридоры" },
 	{ id: "profile", titleRu: "Профиль лица", category: "portrait", descriptionRu: "Носогубный угол, профиль по Риккетсу, положение губ" },
 	{ id: "occlusion_right", titleRu: "Окклюзия справа", category: "intraoral", descriptionRu: "Класс смыкания по молярам и клыкам (16-46, 13-43)" },
 	{ id: "occlusion_center", titleRu: "Окклюзия по центру", category: "intraoral", descriptionRu: "Совпадение центральных линий, перекрытие резцов" },
 	{ id: "occlusion_left", titleRu: "Окклюзия слева", category: "intraoral", descriptionRu: "Класс смыкания по молярам и клыкам (26-36, 23-33)" },
-	{ id: "occlusion_upper", titleRu: "Окклюзия верхней челюсти", category: "intraoral", descriptionRu: "Форма зубного ряда ВЧ, симметрия небного шва" },
+	{ id: "occlusion_upper", titleRu: "Окклюзия верхней челюсти", category: "intraoral", descriptionRu: "Форма зубного ряда ВЧ, симметрия нёбного шва" },
 	{ id: "occlusion_lower", titleRu: "Окклюзия нижней челюсти", category: "intraoral", descriptionRu: "Форма зубного ряда НЧ, кривая Шпее, положение резцов" },
 ];
 
@@ -268,11 +268,11 @@ export interface OrthoPatientMemoSection {
 export const ORTHO_PATIENT_MEMO_SECTIONS: OrthoPatientMemoSection[] = [
 	{
 		id: "hygiene", titleRu: "Гигиена полости рта при ортодонтическом лечении",
-		textRu: "Чистить зубы после каждого приема пищи в течение 3–4 минут ортодонтической щеткой с V-образным пазом, монопучком и ершиками. Ирригатор рекомендуется применять ежедневно вечером со специализированной насадкой.",
+		textRu: "Чистить зубы после каждого приёма пищи в течение 3–4 минут ортодонтической щёткой с V-образным пазом, монопучком и ершиками. Ирригатор рекомендуется применять ежедневно вечером со специализированной насадкой.",
 	},
 	{
 		id: "wax", titleRu: "Использование ортодонтического воска",
-		textRu: "В первые 7–10 дней после смены дуги выступающие замки могут натирать слизистую щек или губ. Оторвите шарик воска с горошину, согрейте чистыми пальцами и прижмите к замку. Перед приемом пищи воск необходимо снять.",
+		textRu: "В первые 7–10 дней после смены дуги выступающие замки могут натирать слизистую щёк или губ. Оторвите шарик воска с горошину, согрейте чистыми пальцами и прижмите к замку. Перед приёмом пищи воск необходимо снять.",
 	},
 	{
 		id: "diet", titleRu: "Ограничения в питании",

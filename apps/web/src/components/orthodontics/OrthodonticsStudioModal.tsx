@@ -315,7 +315,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						</DenteButton>
 					</div>
 					{feedbackToast && (
-						<div className="text-[11px] font-semibold text-[var(--primary)] px-2 py-0.5 rounded bg-[var(--primary)]/10 shrink-0">
+						<div className="text-[11px] font-semibold text-[var(--primary-text)] px-2 py-0.5 rounded bg-[var(--teal-soft)] shrink-0">
 							{feedbackToast}
 						</div>
 					)}
@@ -358,7 +358,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 				{activeTab !== "remote_inbox" || inboxApproveState.hasActiveItem ? (
 					<footer className="ortho-footer">
 						<div className="text-xs text-[var(--ink-muted)] truncate hidden sm:flex items-center gap-2">
-							<Activity className="w-4 h-4 text-[var(--primary)]" />
+							<Activity className="w-4 h-4 text-[var(--primary-text)]" />
 							<span>
 								{protocol.applianceCategory === "aligners"
 									? protocol.alignerTracking.currentStep > 0 && protocol.alignerTracking.totalSteps > 0

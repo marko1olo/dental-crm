@@ -3,7 +3,7 @@
  * 
  * Проверка архитектурных инвариантов:
  * - Мандат 8b: Sweet Spot размеров файлов (copilotCatalogData 280–350, CopilotStudioModal 380–480, CopilotGlobalHost 100–160).
- * - Мандат 8am: ровно ОДНА Primary CTA кнопка #0d9488 (var(--teal)).
+ * - Мандат 8am: ровно ОДНА Primary CTA кнопка var(--primary).
  * - Мандат 8e: автономия врача, ноль disabled кнопок, Two-Phase Guard.
  * - Мандат 8wy: двухрежимный харнесс (Веб-ассистент vs Станция ОС).
  * - Apple HIG: нативный Drag Handle 36x5px для Bottom Sheet drawer на смартфонах.
@@ -59,7 +59,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     assert.ok(html.includes("Быстрые действия"), "Вкладка Быстрые действия обязана присутствовать");
   });
 
-  it("3. Мандат 8am: ровно ОДНА Primary CTA кнопка #0d9488 («Применить действие»)", () => {
+  it("3. Мандат 8am: ровно ОДНА Primary CTA кнопка var(--primary) («Применить действие»)", () => {
     const proposalMessages = [
       {
         id: "msg-action-1",
@@ -85,7 +85,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     assert.ok(html.includes('data-testid="copilot-primary-apply-cta"'), "Primary CTA кнопка обязана присутствовать с data-testid");
     assert.ok(html.includes("Применить в карту") || html.includes("Применить действие") || html.includes("Применено"), "Текст кнопки должен быть клиническим");
     assert.ok(
-      html.includes("var(--primary)") || html.includes("var(--teal,#0d9488)"),
+      html.includes("var(--primary)"),
       "Primary CTA кнопка обязана использовать канонический токен var(--primary)",
     );
   });
@@ -135,7 +135,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
         initialTab="actions"
       />
     );
-    assert.ok(html.includes("Бронирование слота"), "Инструмент бронирования слота должен присутствовать");
+    assert.ok(html.includes("Запись на следующий визит"), "Инструмент записи на следующий визит должен присутствовать");
     assert.ok(html.includes("Зубная формула FDI"), "Инструмент одонтограммы должен присутствовать");
     assert.ok(html.includes("Выставление счёта"), "Инструмент кассы должен присутствовать");
     assert.ok(html.includes("Протокол осмотра в карту"), "Инструмент протокола осмотра должен присутствовать");

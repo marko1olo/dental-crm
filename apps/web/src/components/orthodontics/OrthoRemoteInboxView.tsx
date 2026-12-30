@@ -112,13 +112,13 @@ type AngleKey = "front" | "left" | "right";
 const PLACEHOLDER_BEFORE_SVG =
 	"data:image/svg+xml;utf8," +
 	encodeURIComponent(
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#0f172a"/><ellipse cx="180" cy="110" rx="115" ry="52" fill="#f8fafc"/><path d="M 65 110 Q 180 124 295 110" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="180" y="198" fill="#94a3b8" font-size="12" text-anchor="middle" font-family="sans-serif">Предыдущий этап</text></svg>`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#0b1218"/><ellipse cx="180" cy="110" rx="115" ry="52" fill="#f8fafc"/><path d="M 65 110 Q 180 124 295 110" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="180" y="198" fill="#94a3b8" font-size="12" text-anchor="middle" font-family="sans-serif">Предыдущий этап</text></svg>`,
 	);
 
 const PLACEHOLDER_AFTER_SVG =
 	"data:image/svg+xml;utf8," +
 	encodeURIComponent(
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#134e4a"/><ellipse cx="180" cy="110" rx="115" ry="52" fill="#ffffff"/><path d="M 65 110 Q 180 116 295 110" stroke="#0d9488" stroke-width="2.5" fill="none"/><text x="180" y="198" fill="#ccfbf1" font-size="12" text-anchor="middle" font-family="sans-serif">Текущий фотоотчёт</text></svg>`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#134e4a"/><ellipse cx="180" cy="110" rx="115" ry="52" fill="#ffffff"/><path d="M 65 110 Q 180 116 295 110" stroke="#0f766e" stroke-width="2.5" fill="none"/><text x="180" y="198" fill="#ccfbf1" font-size="12" text-anchor="middle" font-family="sans-serif">Текущий фотоотчёт</text></svg>`,
 	);
 
 export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
@@ -278,7 +278,7 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 							size="sm"
 							onClick={() => setLoupeEnabled((v) => !v)}
 							leftIcon={<ZoomIn className="w-3.5 h-3.5" />}
-							className={loupeEnabled ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+							className={loupeEnabled ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 						>
 							Лупа 2.2×
 						</DenteButton>
@@ -298,7 +298,7 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 
 			{!activeItem ? (
 				<div className="rounded-xl border border-dashed border-[var(--line)] py-10 px-4 flex flex-col items-center text-center gap-2">
-					<CheckCircle2 className="w-9 h-9 text-[var(--primary)]" />
+					<CheckCircle2 className="w-9 h-9 text-[var(--primary-text)]" />
 					<div className="text-sm font-semibold text-[var(--ink)]">
 						{loading ? "Загрузка фотоотчётов..." : "Новых фотоотчётов на проверку нет"}
 					</div>
@@ -313,7 +313,7 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 							<span className="font-semibold text-sm text-[var(--ink)]">
 								{activeItem.patientName}
 							</span>
-							<span className="px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-medium whitespace-nowrap shrink-0">
+							<span className="px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] font-medium whitespace-nowrap shrink-0">
 								{activeItem.deviceType === "aligners"
 									? `Элайнер №${activeItem.alignerStep}`
 									: `Брекеты · визит ${activeItem.alignerStep}`}
@@ -352,7 +352,7 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 						</div>
 
 						<div className="space-y-1">
-							<div className="text-[11px] font-medium text-[var(--primary)]">
+							<div className="text-[11px] font-medium text-[var(--primary-text)]">
 								Текущий снимок (нажмите, чтобы поставить метку)
 							</div>
 							<div
