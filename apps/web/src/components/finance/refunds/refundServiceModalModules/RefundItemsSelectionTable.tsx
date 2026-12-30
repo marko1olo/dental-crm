@@ -27,7 +27,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 	return (
 		<div>
 			<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-2">
-				1. Выберите позицию(и) из счета для возврата:
+				1. Выберите позицию(и) из счёта для возврата:
 			</label>
 			{rawServices.length === 0 ? (
 				<div
@@ -35,11 +35,11 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 					className="p-8 rounded-xl border border-dashed border-[var(--border,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-center flex flex-col items-center justify-center gap-2"
 				>
 					<AlertCircle className="w-8 h-8 text-[var(--muted,#64748b)]" />
-					<p className="text-sm font-semibold text-[var(--ink,#0f172a)] m-0">
+					<p className="text-sm font-semibold text-[var(--ink)] m-0">
 						Позиции для возврата не найдены. Проверьте номер счёта или обратитесь к администратору
 					</p>
 					<p className="text-xs text-[var(--muted,#64748b)] m-0">
-						В данном счёте отсутствуют позиции для оформления частичного возврата средств.
+						В этом счёте нет позиций для частичного возврата.
 					</p>
 				</div>
 			) : (
@@ -60,7 +60,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 								onClick={() => toggleSelectItem(srv.id)}
 								className={`!w-full !h-auto !min-h-[48px] !p-3 !rounded-xl !justify-start !items-start !text-left !font-normal !whitespace-normal gap-3 ${
 									isSelected
-										? "!bg-amber-500/10 !border-amber-500/40 text-[var(--ink,#0f172a)] shadow-sm"
+										? "!bg-amber-500/10 !border-amber-500/40 text-[var(--ink)] shadow-sm"
 										: "!bg-[var(--paper,#ffffff)] border-[var(--border,#e2e8f0)] text-[var(--muted,#64748b)] hover:border-slate-300"
 								}`}
 							>
@@ -76,15 +76,15 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 
 								<div className="flex-1 min-w-0">
 									<div className="flex items-start justify-between gap-3">
-										<div className="font-semibold text-sm text-[var(--ink,#0f172a)] leading-snug min-w-0">
+										<div className="font-semibold text-sm text-[var(--ink)] leading-snug min-w-0">
 											{srv.toothNumber && (
-												<span className="px-1.5 py-0.5 rounded bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)] font-mono text-xs mr-1.5 inline-block">
+												<span className="px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary-text)] font-mono text-xs mr-1.5 inline-block">
 													Зуб {srv.toothNumber}
 												</span>
 											)}
 											{srv.name}
 										</div>
-										<div className="dente-money font-sans tracking-tight font-semibold text-sm text-[var(--ink,#0f172a)] shrink-0 tabular-nums whitespace-nowrap">
+										<div className="dente-money font-sans tracking-tight font-semibold text-sm text-[var(--ink)] shrink-0 tabular-nums whitespace-nowrap">
 											{srv.priceRub.toLocaleString("ru-RU")} ₽
 										</div>
 									</div>

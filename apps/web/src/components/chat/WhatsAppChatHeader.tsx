@@ -107,7 +107,7 @@ export function WhatsAppChatHeader({
 								{effectiveName}
 							</h3>
 							{isPatient ? (
-								<span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--primary)] bg-[var(--primary-soft)] border border-[var(--primary)]/30 px-1.5 py-0.5 rounded-md">
+								<span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] border border-[var(--primary)]/30 px-1.5 py-0.5 rounded-md">
 									<UserCheck size={11} /> Пациент
 								</span>
 							) : (
@@ -119,35 +119,14 @@ export function WhatsAppChatHeader({
 
 						<div className="flex items-center gap-2 text-xs text-[var(--muted)] font-mono mt-0.5">
 							<span>{formattedPhone}</span>
-							<span
-								className={`w-1.5 h-1.5 rounded-full ${
-									selectedChannel === "whatsapp"
-										? "bg-emerald-400"
-										: selectedChannel === "telegram"
-											? "bg-sky-400"
-											: selectedChannel === "max"
-												? "bg-amber-400"
-												: "bg-violet-400"
-								}`}
-							/>
-							<span
-								className={`text-[10px] font-sans font-semibold ${
-									selectedChannel === "whatsapp"
-										? "text-emerald-400"
-										: selectedChannel === "telegram"
-											? "text-sky-400"
-											: selectedChannel === "max"
-												? "text-amber-400"
-												: "text-violet-400"
-								}`}
-							>
+							<span className="text-[10px] font-sans font-semibold text-[var(--ink-muted)]">
 								{selectedChannel === "whatsapp"
-									? "WhatsApp Онлайн"
+									? "WhatsApp"
 									: selectedChannel === "telegram"
-										? "Telegram Бот"
+										? "Telegram"
 										: selectedChannel === "max"
-											? "MAX (VK Max)"
-											: "SMS Шлюз"}
+											? "MAX"
+											: "SMS"}
 							</span>
 						</div>
 					</div>
@@ -183,7 +162,7 @@ export function WhatsAppChatHeader({
 						size="sm"
 						type="button"
 						onClick={onCallPatient}
-						className="min-h-[44px] min-w-[44px] text-[var(--primary)] hover:bg-[var(--primary-soft)]"
+						className="min-h-[44px] min-w-[44px] text-[var(--primary-text)] hover:bg-[var(--primary-soft)]"
 						title={`Позвонить пациенту ${formattedPhone}`}
 						aria-label={`Позвонить пациенту ${formattedPhone}`}
 						leftIcon={<Phone className="w-4 h-4 shrink-0 text-current" />}

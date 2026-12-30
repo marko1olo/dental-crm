@@ -4,7 +4,7 @@
 	padding: 10px 14px;
 	background: rgba(239, 68, 68, 0.1);
 	border: 1px solid rgba(239, 68, 68, 0.3);
-	color: #b91c1c;
+	color: var(--bad-fg);
 	border-radius: 8px;
 	font-size: 13px;
 	font-weight: 500;
@@ -23,7 +23,7 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }
@@ -37,7 +37,7 @@
 	font-size: 18px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
-	color: #b91c1c;
+	color: var(--bad-fg);
 }
 
 .quick-expense-amount-presets {
@@ -60,6 +60,6 @@
 }
 
 .quick-expense-amount-chip:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border-color: #94a3b8;
 }

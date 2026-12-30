@@ -19,7 +19,7 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	padding: 0 4px;
 }
 
@@ -50,12 +50,12 @@
 
 .pnl-mobile-card-title {
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .pnl-mobile-card-val {
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	white-space: nowrap;
 }
 

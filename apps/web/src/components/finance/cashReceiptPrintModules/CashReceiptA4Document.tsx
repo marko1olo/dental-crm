@@ -21,7 +21,7 @@ const RECEIPT_COLUMNS: readonly DenteVirtualColumn<ReceiptItemRow>[] = [
 		key: "code",
 		header: "Код услуги",
 		widthClass: "w-28",
-		render: (item) => <span className="font-mono text-xs text-[var(--primary-text,var(--accent-text))]">{item.code804n}</span>,
+		render: (item) => <span className="font-mono text-xs text-[var(--primary-text)]">{item.code804n}</span>,
 	},
 	{
 		key: "name",
@@ -76,7 +76,7 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 						</p>
 					</div>
 					<div className="text-right">
-						<span className="font-mono font-bold text-sm text-[var(--primary-text,var(--accent-text))]">
+						<span className="font-mono font-bold text-sm text-[var(--primary-text)]">
 							{effectiveReceipt.isWarrantyZeroAct
 								? `Акт гарантии № ${effectiveReceipt.receiptNumber}`
 								: `Квитанция № ${effectiveReceipt.receiptNumber}`}
@@ -135,7 +135,7 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 					<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} showKopecks size="md" emphasize="positive" />
 				</div>
 				<div className="flex justify-between text-xs text-[var(--muted)]">
-					<span>Способ расчета:</span>
+					<span>Способ расчёта:</span>
 					<span className="font-semibold text-[var(--ink)]">
 						{effectiveReceipt.isWarrantyZeroAct
 							? "Безвозмездное гарантийное обслуживание (скидка 100%)"
@@ -145,7 +145,7 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 									? `Наличные (${formatKopecksToRub(rublesToKopecks(effectiveReceipt.payments.cashRub))})`
 									: effectiveReceipt.payments.sbpRub > 0
 										? `СБП QR (${formatKopecksToRub(rublesToKopecks(effectiveReceipt.payments.sbpRub))})`
-										: "Безналичный расчет"}
+										: "Безналичный расчёт"}
 					</span>
 				</div>
 			</div>

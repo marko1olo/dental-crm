@@ -16,14 +16,14 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 				: 0;
 	return (
 		<div className="py-3 space-y-2 border-b border-dashed border-[var(--border,#cbd5e1)]">
-			<div className="flex justify-between items-baseline font-black text-sm sm:text-base text-[var(--ink,#0f172a)] pt-1">
+			<div className="flex justify-between items-baseline font-black text-sm sm:text-base text-[var(--ink)] pt-1">
 				<span>{receipt.operationType === "income_return" ? "Итого к возврату" : "Итого к оплате"}</span>
 				<span className="dente-money font-sans tabular-nums font-black text-[var(--ok-fg,#059669)] text-base sm:text-lg">
 					={formatKopecksHumanRu(receipt.totalKopecks)}
 				</span>
 			</div>
 
-			<div className="pt-2 space-y-1.5 text-xs text-[var(--ink,#0f172a)]">
+			<div className="pt-2 space-y-1.5 text-xs text-[var(--ink)]">
 				{payments.cashKopecks > 0 && (
 					<>
 						<div className="flex justify-between">
@@ -47,23 +47,23 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 				{payments.cardKopecks > 0 && (
 					<div className="flex justify-between">
 						<span className="text-[var(--muted,#64748b)]">Безналичными / карта</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-blue-700 dark:text-blue-300">{formatKopecksHumanRu(payments.cardKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--info-fg)]">{formatKopecksHumanRu(payments.cardKopecks)}</span>
 					</div>
 				)}
 				{payments.sbpKopecks > 0 && (
 					<div className="flex justify-between">
 						<span className="text-[var(--muted,#64748b)]">СБП / оплата QR</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-[var(--teal,#0d9488)]">{formatKopecksHumanRu(payments.sbpKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--primary-text)]">{formatKopecksHumanRu(payments.sbpKopecks)}</span>
 					</div>
 				)}
 				{payments.insuranceKopecks > 0 && (
-					<div className="flex justify-between text-[var(--brand-primary,#0d9488)] bg-[var(--brand-primary-soft,#f0fdfa)] px-2 py-1 rounded-lg border border-[var(--brand-primary,#0d9488)]/20">
+					<div className="flex justify-between text-[var(--primary-text)] bg-[var(--teal-surface)] px-2 py-1 rounded-lg border border-[var(--teal-border)]">
 						<span>ДМС страховая {receipt.guaranteeLetterNumber ? `(ГП №${receipt.guaranteeLetterNumber})` : "(безнал)"}</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-[var(--brand-primary,#0d9488)]">{formatKopecksHumanRu(payments.insuranceKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--primary-text)]">{formatKopecksHumanRu(payments.insuranceKopecks)}</span>
 					</div>
 				)}
 				{payments.insuranceKopecks > 0 && payments.patientCoPayKopecks > 0 && (
-					<div className="flex justify-between font-semibold text-[var(--ink,#0f172a)] pt-0.5">
+					<div className="flex justify-between font-semibold text-[var(--ink)] pt-0.5">
 						<span className="text-[var(--muted,#64748b)]">Доплата пациента в кассу</span>
 						<span className="dente-money font-sans tabular-nums font-bold">{formatKopecksHumanRu(payments.patientCoPayKopecks)}</span>
 					</div>
@@ -71,32 +71,32 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 				{payments.depositKopecks > 0 && (
 					<div className="flex justify-between">
 						<span className="text-[var(--muted,#64748b)]">Предоплата / аванс</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-amber-700 dark:text-amber-300">{formatKopecksHumanRu(payments.depositKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--warn-fg)]">{formatKopecksHumanRu(payments.depositKopecks)}</span>
 					</div>
 				)}
 				{payments.familyWalletKopecks > 0 && (
 					<div className="flex justify-between">
 						<span className="text-[var(--muted,#64748b)]">Семейный баланс</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-purple-700 dark:text-purple-300">{formatKopecksHumanRu(payments.familyWalletKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--violet-700)]">{formatKopecksHumanRu(payments.familyWalletKopecks)}</span>
 					</div>
 				)}
 				{payments.certificateKopecks > 0 && (
 					<div className="flex justify-between">
 						<span className="text-[var(--muted,#64748b)]">Сертификат</span>
-						<span className="dente-money font-sans tabular-nums font-bold text-amber-700 dark:text-amber-300">{formatKopecksHumanRu(payments.certificateKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--warn-fg)]">{formatKopecksHumanRu(payments.certificateKopecks)}</span>
 					</div>
 				)}
 				{receipt.hasMixedItems ? (
 					<div className="pt-2 border-t border-dotted border-[var(--border,#cbd5e1)] text-[11px] space-y-1">
 						<div className="flex justify-between text-[var(--muted,#64748b)]">
 							<span>Медуслуги (без НДС)</span>
-							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink,#0f172a)]">{formatKopecksHumanRu(receipt.medicalTotalKopecks || receipt.vatNoneKopecks || 0)}</span>
+							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">{formatKopecksHumanRu(receipt.medicalTotalKopecks || receipt.vatNoneKopecks || 0)}</span>
 						</div>
 						<div className="flex justify-between text-[var(--muted,#64748b)]">
 							<span>Товары розницы (НДС 20%)</span>
-							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink,#0f172a)]">{formatKopecksHumanRu(receipt.retailTotalKopecks || 0)}</span>
+							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">{formatKopecksHumanRu(receipt.retailTotalKopecks || 0)}</span>
 						</div>
-						<div className="flex justify-between font-bold text-[var(--ink,#0f172a)]">
+						<div className="flex justify-between font-bold text-[var(--ink)]">
 							<span>В том числе НДС 20%</span>
 							<span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(vat20Kopecks)}</span>
 						</div>

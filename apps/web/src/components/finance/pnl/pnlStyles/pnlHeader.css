@@ -26,9 +26,9 @@
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
-.pnl-title-icon { color: var(--teal, #0d9488); flex-shrink: 0; }
+.pnl-title-icon { color: var(--primary-text); flex-shrink: 0; }
 .pnl-badge {
 	background: var(--paper-soft, #f1f5f9);
 	color: var(--muted, #475569);
@@ -61,16 +61,16 @@
 	font-size: 12px;
 	font-weight: 500;
 	cursor: pointer;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	white-space: nowrap;
 	flex-shrink: 0;
 	transition: all 0.15s ease;
 }
 .pnl-date-btn:hover { background: var(--paper-soft, #f1f5f9); }
 .pnl-date-btn.active {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	border-color: var(--teal, #0d9488);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 	font-weight: 600;
 }
 .pnl-date-btn.pnl-icon-btn {
@@ -98,7 +98,7 @@
 	transition: all 0.15s ease;
 }
 .pnl-btn-close:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background: var(--paper, #ffffff);
 }
 @media (max-width: 768px) {

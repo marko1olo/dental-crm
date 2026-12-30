@@ -151,7 +151,7 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 					<DenteButton
 						variant={isSelected ? "secondary" : "ghost"}
 						size="sm"
-						className={isSelected ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+						className={isSelected ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 						onClick={onToggleSelect}
 						title={isSelected ? "Услуга включена в прейскурант" : "Услуга исключена"}
 						aria-label={isSelected ? "Исключить услугу" : "Включить услугу"}

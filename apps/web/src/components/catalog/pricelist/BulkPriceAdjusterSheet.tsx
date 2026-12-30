@@ -451,7 +451,7 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 									variant={active ? "secondary" : "ghost"}
 									size="sm"
 									type="button"
-									className={active ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+									className={active ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 									onClick={() => {
 										setPercentInput(String(preset));
 										if (submitError) setSubmitError(null);

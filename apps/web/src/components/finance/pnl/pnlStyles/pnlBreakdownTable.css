@@ -27,7 +27,7 @@
 	padding: 8px 12px;
 	border-bottom: 1px solid var(--border, #e2e8f0);
 	white-space: nowrap;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .pnl-table tr:last-child td { border-bottom: none; }
 .pnl-table tr.total-row td {

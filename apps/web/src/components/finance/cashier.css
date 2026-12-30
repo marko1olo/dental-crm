@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/finance/cashier.css
  * DENTE CRM — Каноническая Студия кассы и чеков (Cashier Studio SSOT)
- * Мандаты: 8b/8zi (250-350 строк), 8am (1 Primary CTA #0d9488), 8ze (Apple HIG, Drag Handle 36x5px, 0px CLS).
+ * Мандаты: 8b/8zi (250-350 строк), 8am (1 Primary CTA), 8ze (Apple HIG, Drag Handle 36x5px, 0px CLS).
  */
 
 /* 1. ОВЕРЛЕЙ И КОНТЕЙНЕР СТУДИИ КАССЫ */
@@ -35,9 +35,9 @@
 
 /* 2. ОКНО СТУДИИ (PC МОДАЛКА VS MOBILE BOTTOM SHEET) */
 .cashier-studio-modal {
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
 	border-radius: 20px;
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
 	width: 100%;
@@ -51,9 +51,9 @@
 }
 
 [data-theme="dark"] .cashier-studio-modal {
-	background: var(--paper, #0f172a);
-	color: var(--ink, #f1f5f9);
-	border-color: var(--line, #334155);
+	background: var(--paper);
+	color: var(--ink);
+	border-color: var(--line);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
 }
 
@@ -94,7 +94,7 @@
 .cashier-drag-handle {
 	width: 36px;
 	height: 5px;
-	background: #94a3b8;
+	background: var(--line-strong);
 	border-radius: 9999px;
 	margin: 12px auto 6px auto;
 	flex-shrink: 0;
@@ -102,7 +102,7 @@
 }
 
 [data-theme="dark"] .cashier-drag-handle {
-	background: #475569;
+	background: var(--line-strong);
 }
 
 /* 4. ТЕРМОЧЕК 58 ММ / 80 ММ */
@@ -110,9 +110,9 @@
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
 	font-size: 12px;
 	line-height: 1.4;
-	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #0f172a);
-	border: 1px dashed var(--line, #cbd5e1);
+	background: var(--paper-soft);
+	color: var(--ink);
+	border: 1px dashed var(--line-strong);
 	border-radius: 12px;
 	padding: 16px;
 	white-space: pre-wrap;
@@ -122,9 +122,9 @@
 }
 
 [data-theme="dark"] .cashier-thermal-tape {
-	background: #0f172a;
-	color: #e2e8f0;
-	border-color: #334155;
+	background: var(--paper-soft);
+	color: var(--ink);
+	border-color: var(--line);
 	box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.5);
 }
 
@@ -148,34 +148,34 @@
 }
 
 .cashier-tab-btn-active {
-	background: rgba(13, 148, 136, 0.12);
-	color: var(--primary-text, #0f766e);
+	background: var(--teal-surface);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 
 [data-theme="dark"] .cashier-tab-btn-active {
-	background: rgba(13, 148, 136, 0.25);
-	color: var(--primary-text, #5eead4);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 }
 
 .cashier-tab-btn-inactive {
-	color: var(--ink-muted, #64748b);
+	color: var(--ink-muted);
 }
 
 .cashier-tab-btn-inactive:hover {
-	background: var(--paper-hover, #f1f5f9);
-	color: var(--ink, #0f172a);
+	background: var(--paper-hover);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .cashier-tab-btn-inactive:hover {
-	background: var(--paper-soft, #172033);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-soft);
+	color: var(--ink);
 }
 
-/* 6. ЕДИНАЯ PRIMARY CTA КНОПКА (МАНДАТ 8am: #0d9488) */
+/* 6. ЕДИНАЯ PRIMARY CTA КНОПКА (МАНДАТ 8am) */
 .cashier-primary-cta {
-	background-color: var(--primary, #0d9488);
-	color: #ffffff;
+	background-color: var(--primary);
+	color: var(--primary-fg);
 	font-weight: 600;
 	font-size: 13.5px;
 	min-height: 46px;
@@ -194,7 +194,7 @@
 }
 
 .cashier-primary-cta:hover {
-	background-color: var(--primary-hover, #0f766e);
+	background-color: var(--primary-hover);
 	box-shadow: 0 6px 14px -3px rgba(13, 148, 136, 0.45);
 }
 
@@ -203,17 +203,17 @@
 }
 
 .cashier-primary-cta:focus-visible {
-	outline: 2px solid #0d9488;
+	outline: 2px solid var(--primary);
 	outline-offset: 2px;
 }
 
 /* 7. ВТОРИЧНЫЕ КНОПКИ */
 .cashier-secondary-btn {
 	min-height: 44px;
-	border: 1px solid var(--line, #cbd5e1);
+	border: 1px solid var(--line-strong);
 	border-radius: 12px;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	background: var(--paper);
+	color: var(--ink);
 	padding: 8px 16px;
 	font-size: 13px;
 	font-weight: 500;
@@ -227,19 +227,19 @@
 }
 
 [data-theme="dark"] .cashier-secondary-btn {
-	background: var(--paper-soft, #111827);
-	color: var(--ink, #f1f5f9);
-	border-color: var(--line, #1f2937);
+	background: var(--paper-soft);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 .cashier-secondary-btn:hover {
-	background: var(--paper-hover, #f8fafc);
-	border-color: var(--line-strong, #94a3b8);
+	background: var(--paper-hover);
+	border-color: var(--line-strong);
 }
 
 [data-theme="dark"] .cashier-secondary-btn:hover {
-	background: #1f2937;
-	border-color: #374151;
+	background: var(--elev);
+	border-color: var(--line-strong);
 }
 
 .cashier-secondary-btn:active {
@@ -248,22 +248,22 @@
 
 /* 8. ИНПУТЫ И ТЕМНАЯ ТЕМА */
 [data-theme="dark"] .cashier-studio-modal input {
-	background-color: #111827;
-	color: #f9fafb;
-	border-color: #374151;
+	background-color: var(--paper-soft);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .cashier-studio-modal input:focus {
-	border-color: #0d9488;
+	border-color: var(--primary);
 	outline: none;
 }
 
 [data-theme="dark"] .cashier-studio-modal .bg-\[var\(--paper-soft\,#f8fafc\)\] {
-	background-color: var(--paper-soft, #0e1626);
+	background-color: var(--paper-soft);
 }
 
 [data-theme="dark"] .cashier-studio-modal .border-\[var\(--line\)\] {
-	border-color: var(--line, #334155);
+	border-color: var(--line);
 }
 
 /* 9. АДАПТИВНАЯ ЭРГОНОМИКА (390X844) */

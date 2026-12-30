@@ -23,10 +23,10 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 }) => {
 	return (
 		<div className="space-y-4">
-			<div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3 text-emerald-800 dark:text-emerald-300">
-				<CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
+			<div className="p-4 rounded-2xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 flex items-center gap-3 text-[var(--ok-fg)]">
+				<CheckCircle2 className="w-6 h-6 shrink-0 text-[var(--ok-fg)]" />
 				<div>
-					<div className="font-bold text-sm">Возврат проведен в кассе!</div>
+					<div className="font-bold text-sm">Возврат проведён в кассе</div>
 					<div className="text-xs opacity-90">
 						Чек «Возврат прихода» поставлен в фискальную очередь ОФД. Комиссия врача удержана.
 					</div>
@@ -35,14 +35,14 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 
 			<div className="flex flex-col sm:flex-row gap-4 items-start">
 				{/* Thermal ASCII Receipt Paper */}
-				<div className="flex-1 bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] font-mono text-[11px] p-4 rounded-xl border border-[var(--line)] shadow-inner space-y-1 w-full whitespace-pre-wrap">
+				<div className="flex-1 bg-[var(--paper-soft,#f8fafc)] text-[var(--ink)] font-mono text-[11px] p-4 rounded-xl border border-[var(--line)] shadow-inner space-y-1 w-full whitespace-pre-wrap">
 					{generateThermalRefundReceiptText(completedResult, clinicInfo)}
 				</div>
 
 				{/* QR Code & Verification */}
 				<div className="w-full sm:w-56 flex flex-col items-center gap-3 p-4 rounded-xl border border-[var(--border,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-center">
-					<div className="font-bold text-xs text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-						<QrCode className="w-4 h-4 text-teal-600" />
+					<div className="font-bold text-xs text-[var(--ink)] flex items-center gap-1.5">
+						<QrCode className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>QR-код чека ФНС</span>
 					</div>
 
@@ -53,7 +53,7 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 							dangerouslySetInnerHTML={{
 								__html: sanitizeSignatureSvg(generateQrCodeSvg(receiptQrPayload, {
 									size: 140,
-									colorDark: "#0f172a",
+									colorDark: "#111827",
 									colorLight: "#ffffff",
 								})),
 							}}
@@ -71,11 +71,11 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 							<>
 								<div>
 									Чек в очереди:{" "}
-									<span className="font-bold text-[var(--ink,#0f172a)]">
+									<span className="font-bold text-[var(--ink)]">
 										№ {fiscalInfo?.queueId || "Буферизован"}
 									</span>
 								</div>
-								<span className="block text-amber-600 dark:text-amber-400 font-sans font-bold mt-0.5">
+								<span className="block text-[var(--warn-fg)] font-sans font-bold mt-0.5">
 									(Отложенная фискализация / Буфер ОФД)
 								</span>
 							</>
@@ -90,7 +90,7 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 										href={fiscalInfo.ofdUrl}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="block text-teal-600 dark:text-teal-400 underline mt-1 font-sans font-medium hover:text-teal-700"
+										className="block text-[var(--primary-text)] underline mt-1 font-sans font-medium hover:opacity-80"
 									>
 										Проверить чек в ОФД ↗
 									</a>

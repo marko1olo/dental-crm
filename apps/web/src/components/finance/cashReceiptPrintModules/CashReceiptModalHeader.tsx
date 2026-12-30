@@ -22,7 +22,7 @@ export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
 				{effectiveReceipt.isWarrantyZeroAct ? (
 					<ShieldCheck className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" aria-hidden="true" />
 				) : (
-					<Receipt className="w-5 h-5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
+					<Receipt className="w-5 h-5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 				)}
 				<div className="min-w-0">
 					<h3

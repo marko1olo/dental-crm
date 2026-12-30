@@ -15,28 +15,28 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 				{receipt.fnSerial && (
 					<div className="flex justify-between">
 						<span>ФН:</span>
-						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fnSerial}</span>
+						<span className="font-bold text-[var(--ink)]">{receipt.fnSerial}</span>
 					</div>
 				)}
 				{receipt.fiscalDocumentNumber && (
 					<div className="flex justify-between">
 						<span>ФД:</span>
-						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalDocumentNumber}</span>
+						<span className="font-bold text-[var(--ink)]">{receipt.fiscalDocumentNumber}</span>
 					</div>
 				)}
 				{receipt.fiscalSign && (
 					<div className="flex justify-between">
 						<span>ФПД:</span>
-						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalSign}</span>
+						<span className="font-bold text-[var(--ink)]">{receipt.fiscalSign}</span>
 					</div>
 				)}
 				<div className="flex justify-between">
 					<span>Налоговый режим:</span>
-					<span className="font-semibold text-[var(--ink,#0f172a)]">{receipt.taxationSystemName}</span>
+					<span className="font-semibold text-[var(--ink)]">{receipt.taxationSystemName}</span>
 				</div>
 				<div className="flex justify-between">
 					<span>СПРАВКА ДЛЯ ВЫЧЕТА (13%):</span>
-					<span className="font-bold text-[var(--brand-primary,#0d9488)]">
+					<span className="font-bold text-[var(--primary-text)]">
 						{receipt.taxDeductionCategory === "2"
 							? "КОД 02 (Дорогостоящее)"
 							: "КОД 01 (Стандартное)"}
@@ -47,9 +47,9 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 			{/* OFD QR and Verification Footer */}
 			<div className="pt-3 text-center space-y-2">
 				{receipt.isWarrantyZeroAct ? (
-					<div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200">
+					<div className="p-3 rounded-xl bg-[var(--violet-50)] border border-[var(--violet-200)] text-xs text-[var(--violet-700)]">
 						<span className="font-bold block">Гарантия 100% · Внутренний акт клиники</span>
-						<span className="text-[11px] text-purple-700 dark:text-purple-300">
+						<span className="text-[11px] opacity-90">
 							Внутренний документ: чек на 0 ₽ не направляется в онлайн-кассу.
 						</span>
 					</div>
@@ -71,7 +71,7 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 								href={receipt.ofdUrl}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="text-xs text-[var(--primary)] hover:underline break-all block font-semibold"
+								className="text-xs text-[var(--primary-text)] hover:underline break-all block font-semibold"
 							>
 								{receipt.ofdUrl}
 							</a>

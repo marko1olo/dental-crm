@@ -36,7 +36,7 @@ export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone 
 			>
 				{/* Sender name on incoming message */}
 				{!isClinic && msg.senderName && (
-					<div className="font-bold text-[11px] text-[var(--primary)] mb-1">
+					<div className="font-bold text-[11px] text-[var(--primary-text)] mb-1">
 						{msg.senderName}
 					</div>
 				)}
@@ -47,7 +47,7 @@ export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone 
 				{/* Timestamp & Status Icon */}
 				<div
 					className={`flex items-center justify-end gap-1 mt-1 text-[10px] font-mono ${
-						isClinic ? "text-teal-100" : "text-[var(--muted)]"
+						isClinic ? "text-[var(--primary-fg)]/85" : "text-[var(--muted)]"
 					}`}
 				>
 					<span>{timeStr}</span>
@@ -65,7 +65,7 @@ export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone 
 							}
 						>
 							{msg.status === "read" ? (
-								<CheckCheck size={13} className="text-cyan-300" />
+								<CheckCheck size={13} className="text-[var(--primary-fg)]" />
 							) : msg.status === "delivered" ? (
 								<CheckCheck size={13} className="opacity-70" />
 							) : msg.status === "failed" ? (

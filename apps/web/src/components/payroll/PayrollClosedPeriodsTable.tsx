@@ -43,7 +43,7 @@ export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps>
 				key: "receipt",
 				header: "Кассовый чек",
 				render: (p) => (
-					<span className="font-mono text-xs text-[var(--primary)]">
+					<span className="font-mono text-xs text-[var(--primary-text)]">
 						{p.rkoReceiptNumber.replace(/^РКО-/, "Чек №")}
 					</span>
 				),
@@ -80,7 +80,7 @@ export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps>
 						kopecks={p.payoutKopecks}
 						size="xs"
 						emphasize="positive"
-						className="font-bold text-[var(--primary)]"
+						className="font-bold text-[var(--primary-text)]"
 					/>
 				),
 			},
@@ -147,11 +147,11 @@ export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps>
 							kopecks={p.payoutKopecks}
 							size="sm"
 							emphasize="positive"
-							className="font-bold text-[var(--primary)]"
+							className="font-bold text-[var(--primary-text)]"
 						/>
 					</div>
 					<div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)] pt-1.5 border-t border-[var(--line)]">
-						<span className="font-mono text-[var(--primary)]">
+						<span className="font-mono text-[var(--primary-text)]">
 							{p.rkoReceiptNumber.replace(/^РКО-/, "Чек №")}
 						</span>
 						<div className="inline-flex items-center gap-1.5">

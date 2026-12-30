@@ -10,7 +10,7 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 	return (
 		<div className="py-3 space-y-2.5 border-b border-dashed border-[var(--border,#cbd5e1)]">
 			<div className="text-xs font-bold text-[var(--muted,#64748b)] tracking-wide">
-				Предмет расчета (услуги)
+				Предмет расчёта (услуги)
 			</div>
 			<div className="space-y-2.5">
 				{items.map((it, idx) => (
@@ -20,14 +20,14 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 					>
 						<div className="flex items-start justify-between gap-2">
 							<div
-								className="font-bold text-xs text-[var(--ink,#0f172a)] leading-snug break-words min-w-0"
+								className="font-bold text-xs text-[var(--ink)] leading-snug break-words min-w-0"
 								title={it.name}
 							>
 								{idx + 1}. {it.name}
 							</div>
 							{it.isMarkedItem && (
 								<span
-									className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--ink,#0f172a)] text-[var(--paper,#ffffff)] text-xs font-mono font-bold"
+									className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--ink)] text-[var(--paper)] text-xs font-mono font-bold"
 									title="Маркированный товар (Честный ЗНАК)"
 								>
 									[М]
@@ -39,7 +39,7 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 								Этап: {it.stageCategoryTitle}
 							</div>
 						)}
-						<div className="flex justify-between text-xs text-[var(--ink,#0f172a)]">
+						<div className="flex justify-between text-xs text-[var(--ink)]">
 							<span className="text-[var(--muted,#64748b)]">
 								{it.quantity} шт. × <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(it.unitPriceKopecks)}</span>
 								{it.discountKopecks > 0 ? (
@@ -58,7 +58,7 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 								className={
 									it.isRetail
 										? "text-[var(--muted,#64748b)]"
-										: "font-semibold text-[var(--brand-primary,#0d9488)]"
+										: "font-semibold text-[var(--primary-text)]"
 								}
 							>
 								{it.isRetail ? "Без вычета" : `Вычет, код 0${it.taxDeductionCategory}`}

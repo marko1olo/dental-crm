@@ -213,7 +213,7 @@ export const PriceDiffRowActions: React.FC<{
 			<DenteButton
 				variant={item.suggestedAction === "create_new" ? "secondary" : "ghost"}
 				size="sm"
-				className={item.suggestedAction === "create_new" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+				className={item.suggestedAction === "create_new" ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 				onClick={onSetCreateNew}
 				title="Создать новую услугу в прейскуранте"
 				leftIcon={<Plus className="w-3 h-3" />}
@@ -224,7 +224,7 @@ export const PriceDiffRowActions: React.FC<{
 			<DenteButton
 				variant={item.suggestedAction === "link_existing" ? "secondary" : "ghost"}
 				size="sm"
-				className={item.suggestedAction === "link_existing" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+				className={item.suggestedAction === "link_existing" ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 				onClick={isLinking ? onCancelLinking : onStartLinking}
 				title="Привязать к существующей позиции каталога"
 				leftIcon={<Link2 className="w-3 h-3" />}
@@ -235,7 +235,7 @@ export const PriceDiffRowActions: React.FC<{
 			<DenteButton
 				variant={item.isApproved ? "secondary" : "ghost"}
 				size="sm"
-				className={item.isApproved ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+				className={item.isApproved ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 				onClick={onToggleApprove}
 				title={
 					item.isApproved

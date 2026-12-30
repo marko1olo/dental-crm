@@ -147,7 +147,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 					return (
 						<div className="pricelist-item-title flex items-center gap-1.5 flex-wrap" style={{ opacity: item.isActive ? 1 : 0.55 }}>
 							{item.isBundle && (
-								<Package className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								<Package className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							)}
 							<span>
 								<HighlightMatch text={item.title} query={searchQuery} />
@@ -230,7 +230,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 						<span
 							className={`text-xs font-semibold tabular-nums ${
 								marginInfo.marginPercent !== null && marginInfo.marginPercent >= 70
-									? "text-[var(--primary)]"
+									? "text-[var(--primary-text)]"
 									: "text-[var(--ink-muted)]"
 							}`}
 						>
@@ -341,7 +341,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 
 						<div className="font-semibold text-sm text-[var(--ink)] flex items-center gap-1.5">
 							{item.isBundle && (
-								<Package className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<Package className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							)}
 							<HighlightMatch text={item.title} query={searchQuery} />
 						</div>

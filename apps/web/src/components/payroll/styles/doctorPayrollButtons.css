@@ -10,8 +10,8 @@
 	border-radius: 12px;
 	font-size: 13px;
 	font-weight: 700;
-	background-color: var(--primary, #0f766e);
-	color: #ffffff;
+	background-color: var(--primary);
+	color: var(--primary-fg);
 	border: 1px solid transparent;
 	display: inline-flex;
 	align-items: center;
@@ -24,7 +24,7 @@
 }
 
 .dente-btn-primary:hover:not(:disabled) {
-	background-color: var(--primary-hover, #115e59);
+	background-color: var(--primary-hover);
 	transform: translateY(-0.5px);
 }
 

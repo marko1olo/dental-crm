@@ -22,11 +22,11 @@ export function WhatsAppPatientSummaryStrip({
 	financialSummary,
 }: WhatsAppPatientSummaryStripProps) {
 	return (
-		<div className="px-4 py-2 bg-[var(--paper-soft,rgba(15,23,42,0.6))] border-b border-[var(--line,#334155)] flex flex-wrap items-center justify-between gap-2 text-xs">
+		<div className="px-4 py-2 bg-[var(--paper-soft)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs">
 			<div className="flex items-center gap-3 flex-wrap">
 				{upcomingAppointment ? (
-					<div className="inline-flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300">
-						<CalendarCheck size={14} className="text-teal-600 dark:text-teal-400" />
+					<div className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary-text)]">
+						<CalendarCheck size={14} className="text-[var(--primary-text)]" />
 						<span>
 							Приём: {upcomingAppointment.formattedDate} в {upcomingAppointment.formattedTime}
 							{upcomingAppointment.doctorName ? ` (${upcomingAppointment.doctorName})` : ""}
@@ -42,12 +42,12 @@ export function WhatsAppPatientSummaryStrip({
 
 			<div className="flex items-center gap-3">
 				{financialSummary.hasDebt && (
-					<span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-100 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/60 dark:border-rose-800/60 px-2 py-0.5 rounded-md">
+					<span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-fg)]/25 px-2 py-0.5 rounded-md">
 						<CreditCard size={11} /> Долг {financialSummary.formattedDebt}
 					</span>
 				)}
 				{financialSummary.hasInsurance && (
-					<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-700 bg-cyan-100 border border-cyan-200 dark:text-cyan-300 dark:bg-cyan-950/60 dark:border-cyan-800/60 px-2 py-0.5 rounded-md">
+					<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--info-fg)] bg-[var(--info-bg)] border border-[var(--info-fg)]/25 px-2 py-0.5 rounded-md">
 						<Shield size={11} /> ДМС
 					</span>
 				)}

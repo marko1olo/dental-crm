@@ -13,7 +13,7 @@
 }
 .quick-expense-dialog {
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 12px;
 	width: 100%;
@@ -41,7 +41,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .quick-expense-close-btn {
 	min-width: 44px;
@@ -59,7 +59,7 @@
 	transition: background 0.15s ease, color 0.15s ease;
 }
 .quick-expense-close-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background: var(--paper, #ffffff);
 }
 .quick-expense-body {
@@ -87,7 +87,7 @@
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 8px;
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 500;
 	cursor: pointer;

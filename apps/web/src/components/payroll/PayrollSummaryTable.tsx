@@ -126,7 +126,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 						kopecks={summary.payoutKopecks}
 						size="xs"
 						emphasize="positive"
-						className="font-bold text-[var(--primary)]"
+						className="font-bold text-[var(--primary-text)]"
 					/>
 				),
 			},
@@ -178,7 +178,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 							kopecks={summary.payoutKopecks}
 							size="sm"
 							emphasize="positive"
-							className="font-bold text-[var(--primary)]"
+							className="font-bold text-[var(--primary-text)]"
 						/>
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)] pt-1.5 border-t border-[var(--line)]">

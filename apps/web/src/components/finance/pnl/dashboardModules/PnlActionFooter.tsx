@@ -93,7 +93,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 		if (!report || typeof document === "undefined") return;
 
 		const rows: string[][] = [
-			["Управленческий P&L отчет DENTE CRM", periodLabel || ""],
+			["Управленческий P&L отчёт DENTE CRM", periodLabel || ""],
 			["Период", `${report.period.from} — ${report.period.to}`],
 			["Клиника", report.clinicName],
 			[],
@@ -154,7 +154,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			<div className="w-full flex items-center justify-between gap-3 flex-wrap">
 				<div className="pnl-footer-meta">
 					<div className="pnl-privacy-note" data-testid="financial-privacy-note">
-						<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Защита врачебной тайны: в отчёте только общие суммы без имён пациентов.</span>
 					</div>
 				</div>

@@ -49,7 +49,7 @@ export function FinanceToolbarLeft({
 						initialTab: "cashbox",
 					})
 				}
-				className="w-6 h-6 min-w-[24px] min-h-[24px] max-[769px]:w-11 max-[769px]:h-11 max-[769px]:min-w-[44px] max-[769px]:min-h-[44px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)] shrink-0"
+				className="w-6 h-6 min-w-[24px] min-h-[24px] max-[769px]:w-11 max-[769px]:h-11 max-[769px]:min-w-[44px] max-[769px]:min-h-[44px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary-text)] shrink-0"
 				title="Оплата частями и возврат · Разделите сумму между наличными, картой, СБП и депозитом. Физлицам ИНН не нужен."
 				aria-label="Подсказка по разделу оплат"
 				data-testid="btn-finance-hint-info"
@@ -72,7 +72,7 @@ export function FinanceToolbarLeft({
 					isShiftOpen
 						? "bg-[var(--ok-bg,rgba(16,185,129,0.12))] text-[var(--ok-fg,#047857)]"
 						: isCashShiftOpen
-							? "bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal-text,var(--primary))]"
+							? "bg-[var(--teal-surface)] text-[var(--primary-text)]"
 							: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 				}`}
 				title={

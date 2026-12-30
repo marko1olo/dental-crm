@@ -33,7 +33,7 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 		return (
 			<div className="p-3.5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] text-xs space-y-2.5">
 				<div className="flex items-center justify-between border-b border-[var(--border,#cbd5e1)] pb-1.5">
-					<span className="font-bold text-xs text-[var(--ink,#0f172a)]">Реквизиты документа для выгрузки в 1С:</span>
+					<span className="font-bold text-xs text-[var(--ink)]">Реквизиты документа для выгрузки в 1С:</span>
 					<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditingRequisites(false)}>
 						Готово
 					</DenteButton>
@@ -49,7 +49,7 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 						}}
 						options={[
 							{ value: "act", label: "Акт выполненных работ" },
-							{ value: "invoice", label: "Заказ покупателя / Счет" },
+							{ value: "invoice", label: "Заказ покупателя / Счёт" },
 						]}
 					/>
 
@@ -81,7 +81,7 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 
 	return (
 		<div className="flex items-center justify-between gap-2 p-2.5 px-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] text-xs">
-			<div className="flex items-center gap-2 flex-wrap min-w-0 flex-1 text-[var(--ink,#0f172a)]">
+			<div className="flex items-center gap-2 flex-wrap min-w-0 flex-1 text-[var(--ink)]">
 				<span className="font-semibold whitespace-nowrap">
 					{docType === "act" ? "Акт" : "Заказ"} № <strong className="font-mono font-bold">{actNumber}</strong> от {docDate ? docDate.split("-").reverse().join(".") : todayIso.split("-").reverse().join(".")}
 				</span>
@@ -89,7 +89,7 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 					<>
 						<span className="text-[var(--muted,#64748b)]/60">•</span>
 						<span className="text-[var(--muted,#64748b)] whitespace-nowrap">
-							Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName.trim()}</strong>
+							Врач: <strong className="text-[var(--ink)] font-semibold">{customDoctorName.trim()}</strong>
 						</span>
 					</>
 				)}

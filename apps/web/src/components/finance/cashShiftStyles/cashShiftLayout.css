@@ -41,7 +41,7 @@
 	padding: 10px 20px;
 	border-radius: 12px;
 	border: none;
-	color: #fff;
+	color: var(--primary-fg);
 	font-weight: 600;
 	cursor: pointer;
 	display: flex;
@@ -57,19 +57,19 @@
 }
 
 .cash-shift-btn-open {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 }
 
 .cash-shift-btn-open:hover {
-	background: var(--teal-strong, #0f766e);
+	background: var(--primary-hover);
 }
 
 .cash-shift-btn-closed {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 }
 
 .cash-shift-btn-closed:hover {
-	background: var(--teal-strong, #0f766e);
+	background: var(--primary-hover);
 }
 
 .cash-shift-grid {

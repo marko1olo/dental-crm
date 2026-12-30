@@ -275,7 +275,7 @@ export function ChannelConversationList({
 								{/* Main Item Text */}
 								<div className="flex-1 min-w-0">
 									<div className="flex items-center justify-between gap-1 mb-0.5">
-										<strong className="text-xs font-semibold truncate text-[var(--ink,#0f172a)]">
+										<strong className="text-xs font-semibold truncate text-[var(--ink)]">
 											{conv.patientName}
 										</strong>
 										<span className="text-[10px] text-[var(--muted,#64748b)] shrink-0">

@@ -47,7 +47,7 @@ export function generateDoctorPayslipHtml(
 
 	const advanceRows = (payrollResult.advancePayoutKop && payrollResult.advancePayoutKop > 0)
 		? `<div class="summary-row" style="color: #64748b;"><span>Выплаченный ранее аванс:</span><span>${formatSignedPayslipMoney(payrollResult.advancePayoutKop)}</span></div>
-		<div class="summary-row total" style="color: #0d9488; font-size: 14pt;"><span>ОСТАТОК К ПЕРЕЧИСЛЕНИЮ:</span><span>${formatKopecksToRublesDisplay(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop))}</span></div>`
+		<div class="summary-row total" style="color: #0f766e; font-size: 14pt;"><span>ОСТАТОК К ПЕРЕЧИСЛЕНИЮ:</span><span>${formatKopecksToRublesDisplay(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop))}</span></div>`
 		: "";
 
 	const npd6Kop = payrollResult.npd6TaxKop ?? percentageOfKopecks(toExactKopecks(payrollResult.netPayoutToDoctorKop), 600);
@@ -64,14 +64,14 @@ export function generateDoctorPayslipHtml(
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Расчетный листок — ${escapeXml(payrollResult.doctorName)}</title>
 	<style>
 		@page { size: A4; margin: 15mm; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #111827; margin: 0; padding: 10px; }
-		.header { text-align: center; border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-bottom: 16px; }
-		.header h1 { font-size: 16pt; margin: 0 0 4px 0; color: #0f172a; } .header p { font-size: 10pt; color: #475569; margin: 0; }
+		.header { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 16px; }
+		.header h1 { font-size: 16pt; margin: 0 0 4px 0; color: #111827; } .header p { font-size: 10pt; color: #475569; margin: 0; }
 		.meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; background: #f8fafc; padding: 10px; border-radius: 6px; font-size: 10pt; }
 		.table { width: 100%; border-collapse: collapse; margin-bottom: 16px; } .table th, .table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
 		.table th { background: #f1f5f9; font-weight: 600; font-size: 9pt; } .table td.num { text-align: right; }
 		.summary-box { background: #f0fdfa; border: 1px solid #99f6e4; padding: 12px; border-radius: 6px; margin-bottom: 20px; }
 		.summary-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 10pt; }
-		.summary-row.total { font-size: 13pt; font-weight: bold; border-top: 1px solid #0d9488; padding-top: 8px; color: #0f766e; }
+		.summary-row.total { font-size: 13pt; font-weight: bold; border-top: 1px solid #0f766e; padding-top: 8px; color: #0f766e; }
 		.signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 10pt; }
 		.signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 	</style></head><body>

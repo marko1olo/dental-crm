@@ -65,7 +65,7 @@ export const RefundPaymentMethodSelector: React.FC<RefundPaymentMethodSelectorPr
 								aria-pressed={active}
 								className={
 									active
-										? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary-text,var(--primary))]"
+										? "!bg-[var(--teal-soft)] !border-[var(--primary)] !text-[var(--primary-text)]"
 										: "border border-[var(--line)] bg-[var(--paper)]"
 								}
 							>

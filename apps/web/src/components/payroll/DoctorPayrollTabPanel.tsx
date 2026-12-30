@@ -241,8 +241,8 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 		void copyPayslipToClipboard(calcCompat, doctor, clinicName).then((ok) => {
 			setFeedbackMsg(
 				ok
-					? "Расчетный листок скопирован для мессенджера"
-					: "Не удалось скопировать расчетный листок в буфер",
+					? "Расчётный листок скопирован для мессенджера"
+					: "Не удалось скопировать расчётный листок в буфер",
 			);
 			setTimeout(() => setFeedbackMsg(null), 3500);
 		});
@@ -250,7 +250,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 
 	const handleExportExcel = () => {
 		exportDoctorPayrollToCsv(allDoctorsSummaries, periodDates);
-		setFeedbackMsg("Экспорт в Excel (CSV) завершен");
+		setFeedbackMsg("Экспорт в Excel (CSV) завершён");
 		setTimeout(() => setFeedbackMsg(null), 3500);
 	};
 
@@ -351,7 +351,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 							kopecks={fee}
 							size="xs"
 							emphasize="positive"
-							className="font-bold text-[var(--primary)]"
+							className="font-bold text-[var(--primary-text)]"
 						/>
 					);
 				},
@@ -363,7 +363,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	return (
 		<div className="flex flex-col gap-4">
 			{feedbackMsg && (
-				<div className="p-2.5 rounded-xl border text-xs font-semibold bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--primary)]">
+				<div className="p-2.5 rounded-xl border text-xs font-semibold bg-[var(--teal-soft)] border-[var(--primary)]/30 text-[var(--primary-text)]">
 					{feedbackMsg}
 				</div>
 			)}
@@ -433,7 +433,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 
 			<div className="payroll-studio-hero">
 				<div>
-					<div className="text-xs font-bold text-[var(--primary)]">Начислено врачу по ставке</div>
+					<div className="text-xs font-bold text-[var(--primary-text)]">Начислено врачу по ставке</div>
 					<div className="payroll-studio-hero-accrued mt-0.5">
 						<DenteMoney kopecks={summary.doctorAccruedKopecks} size="hero" align="left" />
 					</div>
@@ -465,7 +465,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					)}
 				</div>
 				<div className="sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-[var(--line)]">
-					<div className="text-xs text-[var(--ink-muted)]">К выплате на руки (с учетом аванса и аренды):</div>
+					<div className="text-xs text-[var(--ink-muted)]">К выплате на руки (с учётом аванса и аренды):</div>
 					<div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">
 						<DenteMoney kopecks={summary.payoutKopecks} size="hero" align="right" />
 					</div>
@@ -586,7 +586,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 							size="sm"
 							onClick={() => printDoctorPayslip(calcCompat, doctor, clinicName)}
 							clinicalAutonomy
-							title="Распечатать расчетный листок (А5)"
+							title="Распечатать расчётный листок (А5)"
 							leftIcon={<Printer className="w-3.5 h-3.5" />}
 						>
 							Листок А5
@@ -596,7 +596,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 							size="sm"
 							onClick={handleSendMessenger}
 							clinicalAutonomy
-							title="Отправить расчет в мессенджер"
+							title="Отправить расчёт в мессенджер"
 							leftIcon={<Send className="w-3.5 h-3.5" />}
 						>
 							В мессенджер
@@ -637,7 +637,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 									kopecks={fee}
 									size="xs"
 									emphasize="positive"
-									className="font-bold text-[var(--primary)]"
+									className="font-bold text-[var(--primary-text)]"
 								/>
 							</div>
 							<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line)]">

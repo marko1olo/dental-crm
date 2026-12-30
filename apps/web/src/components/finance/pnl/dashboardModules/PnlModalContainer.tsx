@@ -48,7 +48,7 @@ export const PnlModalContainer: React.FC<PnlModalContainerProps> = ({
 				className="pnl-modal-dialog"
 				role="dialog"
 				aria-modal="true"
-				aria-label="Управленческий отчет P&L"
+				aria-label="Управленческий отчёт P&L"
 			>
 				{header}
 				{kpiCards}
@@ -56,7 +56,7 @@ export const PnlModalContainer: React.FC<PnlModalContainerProps> = ({
 				<div className="pnl-content">
 					{loading && !hasReport ? (
 						<div className="pnl-loading-state">
-							<RefreshCw size={24} className="animate-spin text-[var(--primary)] mb-2" aria-hidden="true" />
+							<RefreshCw size={24} className="animate-spin text-[var(--primary-text)] mb-2" aria-hidden="true" />
 							<span>Формирование отчёта P&L по кассам и статьям...</span>
 						</div>
 					) : (

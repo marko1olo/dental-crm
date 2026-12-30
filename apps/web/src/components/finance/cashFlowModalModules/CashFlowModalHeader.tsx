@@ -20,7 +20,7 @@ export const CashFlowModalHeader: React.FC<CashFlowModalHeaderProps> = ({
 				<div
 					className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
 						isTransfer
-							? "bg-[var(--primary-soft)] text-[var(--primary-text,var(--accent-text))]"
+							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 							: isCashIn
 								? "bg-[var(--success-soft)] text-[var(--success)]"
 								: "bg-[var(--danger-soft)] text-[var(--danger)]"

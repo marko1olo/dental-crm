@@ -108,7 +108,7 @@ export function OmnichannelOperatorDeskView({
 
 	return (
 		<div
-			className={`flex flex-col md:flex-row flex-1 h-full md:min-h-[480px] min-h-0 w-full rounded-2xl max-md:rounded-xl bg-[var(--paper,#ffffff)] shadow-sm overflow-hidden text-[var(--ink,#0f172a)] ${className}`}
+			className={`flex flex-col md:flex-row flex-1 h-full md:min-h-[480px] min-h-0 w-full rounded-2xl max-md:rounded-xl bg-[var(--paper)] shadow-sm overflow-hidden text-[var(--ink)] ${className}`}
 			data-testid="omnichannel-operator-desk"
 		>
 			{/* ════════════ LEFT COLUMN: CONVERSATION LIST ════════════ */}

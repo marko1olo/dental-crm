@@ -106,7 +106,7 @@ export function DoctorShiftDetailSheet({
 												showKopecks
 												size="xs"
 												emphasize="positive"
-												className="text-[var(--primary)]"
+												className="text-[var(--primary-text)]"
 											/>
 										</div>
 									</div>

@@ -84,7 +84,7 @@ export function OperatorMessageStream({
 
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5 flex-wrap">
-							<h4 className="font-bold text-sm text-[var(--ink,#0f172a)] leading-snug">
+							<h4 className="font-bold text-sm text-[var(--ink)] leading-snug">
 								{activeConv.patientName}
 							</h4>
 							<span
@@ -237,7 +237,7 @@ export function OperatorMessageStream({
 			>
 				{isLoadingMessages ? (
 					<div className="h-full flex items-center justify-center text-xs text-[var(--muted,#64748b)]">
-						<RefreshCw size={18} className="animate-spin text-[var(--primary)] mr-2" />
+						<RefreshCw size={18} className="animate-spin text-[var(--primary-text)] mr-2" />
 						<span>Загрузка сообщений...</span>
 					</div>
 				) : messages.length === 0 ? (
@@ -263,7 +263,7 @@ export function OperatorMessageStream({
 								<div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] text-[var(--muted,#64748b)]">
 									{isBot ? (
 										<span className="font-bold flex items-center gap-1">
-											<span className="text-sky-600 dark:text-sky-400 flex items-center gap-1">
+											<span className="text-[var(--info-fg)] flex items-center gap-1">
 												<Bot size={11} aria-hidden="true" />
 												<span>{m.senderName}</span>
 											</span>
@@ -276,7 +276,7 @@ export function OperatorMessageStream({
 											</span>
 										</span>
 									) : (
-										<span className="font-semibold text-[var(--ink,#0f172a)]">
+										<span className="font-semibold text-[var(--ink)]">
 											{m.senderName}
 										</span>
 									)}
@@ -295,17 +295,17 @@ export function OperatorMessageStream({
 								<div
 									className={`p-3 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap break-words shadow-xs border ${
 										!isOutbound
-											? "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border-[var(--line,#e2e8f0)] rounded-tl-sm"
+											? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] rounded-tl-sm"
 											: isBot
-												? "bg-sky-50 dark:bg-sky-950/40 text-sky-950 dark:text-sky-100 border-sky-200 dark:border-sky-800 rounded-tr-sm"
-												: "bg-[var(--primary)] text-white border border-[var(--primary-strong,var(--primary))] rounded-tr-sm"
+												? "bg-[var(--info-bg)] text-[var(--ink)] border-[var(--info-fg)]/25 rounded-tr-sm"
+												: "bg-[var(--primary)] text-[var(--primary-fg)] border border-[var(--primary-strong,var(--primary))] rounded-tr-sm"
 									}`}
 								>
 									{m.text}
 
 									{/* If bot executed an action */}
 									{m.actionExecuted && (
-										<div className="mt-2 pt-1.5 border-t border-sky-200/50 dark:border-sky-800/50 flex items-center gap-1 text-[10px] font-mono text-sky-700 dark:text-sky-300">
+										<div className="mt-2 pt-1.5 border-t border-[var(--info-fg)]/25 flex items-center gap-1 text-[10px] font-mono text-[var(--info-fg)]">
 											<Sparkles size={10} />
 											<span>Действие: {m.actionExecuted}</span>
 										</div>

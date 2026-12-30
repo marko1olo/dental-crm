@@ -1,5 +1,5 @@
 /**
- * DENTE Dental CRM — Canonical Doctor Payroll Studio Modal (Mandates 8b <= 430 lines, 8e, 8n, 8am #0d9488, 8wy).
+ * DENTE Dental CRM — Canonical Doctor Payroll Studio Modal (Mandates 8b <= 430 lines, 8e, 8n, 8am, 8wy).
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, FileCheck, History, ListFilter, RefreshCw, Users, X } from "lucide-react";
@@ -649,7 +649,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 			title="Переключить статус выплаты"
 			leftIcon={
 				payoutStatus === "paid_rko" ? (
-					<Check className="w-3 h-3 text-[var(--primary)]" />
+					<Check className="w-3 h-3 text-[var(--primary-text)]" />
 				) : (
 					<FileCheck className="w-3 h-3" />
 				)
@@ -849,7 +849,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 						className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
 							feedbackIsError
 								? "bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
-								: "bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--primary)]"
+								: "bg-[var(--teal-soft)] border-[var(--primary)]/30 text-[var(--primary-text)]"
 						}`}
 						role="alert"
 					>
@@ -910,17 +910,17 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 									<DenteMoney kopecks={clinicTotals.ndfl} size="md" emphasize="debt" align="left" />
 								</span>
 							</div>
-							<div className="payroll-studio-kpi-card bg-[var(--primary)]/10 border-[var(--primary)]/30">
-								<span className="payroll-studio-kpi-label text-[var(--primary)]">
+							<div className="payroll-studio-kpi-card bg-[var(--teal-surface)] border-[var(--primary)]/30">
+								<span className="payroll-studio-kpi-label text-[var(--primary-text)]">
 									Фонд выплат врачам
 								</span>
-								<span className="payroll-studio-kpi-value text-[var(--primary)]">
+								<span className="payroll-studio-kpi-value text-[var(--primary-text)]">
 									<DenteMoney
 										kopecks={clinicTotals.payout}
 										size="md"
 										emphasize="positive"
 										align="left"
-										className="text-[var(--primary)]"
+										className="text-[var(--primary-text)]"
 									/>
 								</span>
 							</div>

@@ -46,7 +46,7 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 		</tr>
 		<tr>
 			<td class="lbl">Лечащий врач:</td><td>${escapeHtml(params.doctor.fullName)}${params.doctor.specialty ? ` (${escapeHtml(params.doctor.specialty)})` : ""}</td>
-			<td class="lbl">Паспорт / Документ:</td><td>${escapeHtml(params.patient.passportData || "Предъявлен при первичном приеме")}</td>
+			<td class="lbl">Паспорт / Документ:</td><td>${escapeHtml(params.patient.passportData || "Предъявлен при первичном приёме")}</td>
 		</tr>
 		<tr>
 			<td class="lbl">Медкарта №:</td><td>${escapeHtml(params.patient.medicalCardNumber || "—")} (ID: ${escapeHtml(params.patient.id || "—")})</td>
@@ -61,7 +61,7 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 			${summary.items.map((it, idx) => {
 				const sum = it.isWarranty ? 0 : Math.max(0, it.priceRub * it.quantity - (it.discountRub || 0));
 				const safeName = escapeHtml(it.name);
-				const nameDisplay = it.isWarranty ? `${safeName} <span style="color: #0d9488; font-weight: bold;">[ГАРАНТИЙНАЯ ПЕРЕДЕЛКА 100%]</span>` : safeName;
+				const nameDisplay = it.isWarranty ? `${safeName} <span style="color: #0f766e; font-weight: bold;">[ГАРАНТИЙНАЯ ПЕРЕДЕЛКА 100%]</span>` : safeName;
 				return `<tr><td class="num-cell">${idx + 1}</td><td class="num-cell">${escapeHtml(it.code804n || "—")}</td><td class="num-cell font-bold">${escapeHtml(it.toothNumber || "—")}</td><td>${nameDisplay}</td><td class="num-cell">${escapeHtml(it.quantity)}</td><td class="money-cell">${it.priceRub.toFixed(2)}</td><td class="money-cell">${sum.toFixed(2)}</td></tr>`;
 			}).join("")}
 			<tr style="background-color: #f5f5f5; font-weight: bold;"><td colspan="6" style="text-align: right;">Итого оказано услуг (Без НДС, ст. 149 НК РФ):</td><td class="money-cell" style="font-size: 11pt;">${escapeHtml(summary.totalNetRubFormatted)} ₽</td></tr>
@@ -77,7 +77,7 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 			</tbody>
 		</table>
 		<div class="legal-text">
-			1. Услуги выполнены в полном объеме, надлежащего качества и в установленный срок в соответствии с клиническими рекомендациями Минздрава РФ. Заказчик претензий по объему, качеству и срокам к Исполнителю не имеет.<br>
+			1. Услуги выполнены в полном объёме, надлежащего качества и в установленный срок в соответствии с клиническими рекомендациями Минздрава РФ. Заказчик претензий по объёму, качеству и срокам к Исполнителю не имеет.<br>
 			2. Гарантия сохраняется при условии соблюдения гигиены полости рта и прохождения бесплатных профилактических осмотров и профессиональной гигиены 1 раз в 6 месяцев.
 		</div>
 	</div>

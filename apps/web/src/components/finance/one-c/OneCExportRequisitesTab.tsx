@@ -29,21 +29,21 @@ export const OneCExportRequisitesTab: React.FC<OneCExportRequisitesTabProps> = (
 	return (
 		<div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl border border-[var(--border,#cbd5e1)] bg-[var(--paper,#ffffff)] text-xs">
 			<div className="space-y-3">
-				<h4 className="font-bold text-sm text-[var(--ink,#0f172a)] border-b border-[var(--border,#cbd5e1)] pb-1.5">
+				<h4 className="font-bold text-sm text-[var(--ink)] border-b border-[var(--border,#cbd5e1)] pb-1.5">
 					Реквизиты организации (Клиника):
 				</h4>
 				<div>
 					<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">Наименование клиники:</label>
-					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{clinicName || "—"}</p>
+					<p className="font-bold text-[var(--ink)] mt-0.5">{clinicName || "—"}</p>
 				</div>
 				<div className="grid grid-cols-2 gap-2">
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">ИНН:</label>
-						<p className="font-mono font-bold text-[var(--ink,#0f172a)] mt-0.5">{clinicInn || "—"}</p>
+						<p className="font-mono font-bold text-[var(--ink)] mt-0.5">{clinicInn || "—"}</p>
 					</div>
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">КПП:</label>
-						<p className="font-mono font-bold text-[var(--ink,#0f172a)] mt-0.5">{clinicKpp || "—"}</p>
+						<p className="font-mono font-bold text-[var(--ink)] mt-0.5">{clinicKpp || "—"}</p>
 					</div>
 				</div>
 				<div>
@@ -55,21 +55,21 @@ export const OneCExportRequisitesTab: React.FC<OneCExportRequisitesTabProps> = (
 			</div>
 
 			<div className="space-y-3">
-				<h4 className="font-bold text-sm text-[var(--ink,#0f172a)] border-b border-[var(--border,#cbd5e1)] pb-1.5">
+				<h4 className="font-bold text-sm text-[var(--ink)] border-b border-[var(--border,#cbd5e1)] pb-1.5">
 					Реквизиты контрагента (Пациент):
 				</h4>
 				<div>
 					<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">ФИО Пациента:</label>
-					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{patientName.trim() || "—"}</p>
+					<p className="font-bold text-[var(--ink)] mt-0.5">{patientName.trim() || "—"}</p>
 				</div>
 				<div className="grid grid-cols-2 gap-2">
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">Телефон:</label>
-						<p className="font-mono text-[var(--ink,#0f172a)] mt-0.5">{patientPhone.trim() || "—"}</p>
+						<p className="font-mono text-[var(--ink)] mt-0.5">{patientPhone.trim() || "—"}</p>
 					</div>
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">ИНН пациента:</label>
-						<p className="font-mono text-[var(--ink,#0f172a)] mt-0.5">{patientInn || "Физическое лицо"}</p>
+						<p className="font-mono text-[var(--ink)] mt-0.5">{patientInn || "Физическое лицо"}</p>
 					</div>
 				</div>
 				<div className="grid grid-cols-2 gap-2">

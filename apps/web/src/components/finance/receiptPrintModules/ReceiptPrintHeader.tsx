@@ -11,7 +11,7 @@ export const ReceiptPrintHeader: React.FC<ReceiptPrintHeaderProps> = ({ receipt,
 		<>
 			{/* Clinic Header */}
 			<div className="text-center space-y-1 pb-3 border-b border-dashed border-[var(--border,#cbd5e1)]">
-				<h3 className="font-black text-sm tracking-wide text-[var(--ink,#0f172a)]">
+				<h3 className="font-black text-sm tracking-wide text-[var(--ink)]">
 					{receipt.clinicLegalName}
 				</h3>
 				<p className="text-xs text-[var(--muted,#64748b)]">
@@ -23,8 +23,8 @@ export const ReceiptPrintHeader: React.FC<ReceiptPrintHeaderProps> = ({ receipt,
 			{/* Document Info */}
 			<div className="py-3 space-y-1.5 border-b border-dashed border-[var(--border,#cbd5e1)] text-xs">
 				<div className="flex justify-between items-center gap-2">
-					<span className="font-bold text-[var(--ink,#0f172a)]">{receiptTitle}</span>
-					<span className="font-bold text-[var(--teal,#0d9488)]">№ {receipt.receiptNumber}</span>
+					<span className="font-bold text-[var(--ink)]">{receiptTitle}</span>
+					<span className="font-bold text-[var(--primary-text)]">№ {receipt.receiptNumber}</span>
 				</div>
 				<div className="flex justify-between">
 					<span className="text-[var(--muted,#64748b)]">Дата и время:</span>
@@ -75,7 +75,7 @@ export const ReceiptPrintHeader: React.FC<ReceiptPrintHeaderProps> = ({ receipt,
 					</div>
 				)}
 				{receipt.isCorrection && (
-					<div className="pt-1.5 border-t border-[var(--border,#cbd5e1)] text-amber-900 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/40 p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-1">
+					<div className="pt-1.5 border-t border-[var(--border,#cbd5e1)] text-[var(--warn-fg)] bg-[var(--warn-bg)] p-2 rounded-xl border border-[var(--warn-fg)]/25 space-y-1">
 						<div className="flex justify-between font-bold">
 							<span>Тип коррекции:</span>
 							<span>{receipt.correctionTypeName || "Самостоятельно"}</span>
@@ -87,7 +87,7 @@ export const ReceiptPrintHeader: React.FC<ReceiptPrintHeaderProps> = ({ receipt,
 							</div>
 						)}
 						{receipt.correctionReason && (
-							<div className="text-xs text-amber-800 dark:text-amber-300">
+							<div className="text-xs opacity-90">
 								Основание: {receipt.correctionReason}
 							</div>
 						)}

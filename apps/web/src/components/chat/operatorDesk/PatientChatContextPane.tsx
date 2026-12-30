@@ -488,7 +488,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-1.5">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
-							<Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							Баланс пациента
 						</span>
 						{snapshot && snapshot.balanceKopecks !== null && snapshot.balanceKopecks < 0 && (
@@ -516,7 +516,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-2">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
-							<Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Calendar className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							Ближайший визит
 						</span>
 					</div>
@@ -531,7 +531,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 								variant="ghost"
 								size="sm"
 								type="button"
-								className="px-0 text-[var(--primary)]"
+								className="px-0 text-[var(--primary-text)]"
 								onClick={() =>
 									onInsertTextToComposer(
 										`Напоминаем о записи на приём: ${formatDateRu(snapshot.nextVisit?.startsAt ?? "", resolvedClinicTz)}${snapshot.nextVisit?.doctorName ? ` (${snapshot.nextVisit.doctorName})` : ""}.`,
@@ -554,7 +554,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-2">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
-							<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<FileText className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							План лечения
 						</span>
 					</div>
@@ -588,7 +588,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				>
 					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5 font-medium">
-							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							Автопилот и согласия
 						</span>
 					</div>
@@ -670,7 +670,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				>
 					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5 font-medium">
-							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							Подсказка ответа
 						</span>
 					</div>
@@ -696,7 +696,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 							{snapshot.recentCalls.map((callItem) => (
 								<div key={callItem.id} className="flex items-start gap-2 text-xs border-t first:border-t-0 border-[var(--line)] pt-1.5 first:pt-0">
 									{callItem.direction === "inbound" ? (
-										<PhoneIncoming className="w-3.5 h-3.5 text-[var(--primary)] mt-0.5 shrink-0" />
+										<PhoneIncoming className="w-3.5 h-3.5 text-[var(--primary-text)] mt-0.5 shrink-0" />
 									) : (
 										<PhoneOutgoing className="w-3.5 h-3.5 text-[var(--ink-muted)] mt-0.5 shrink-0" />
 									)}

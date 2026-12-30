@@ -18,7 +18,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 			<div className="pnl-kpi-card">
 				<span className="pnl-kpi-label">Валовая выручка</span>
 				<span className="pnl-kpi-val revenue">
-					<DenteMoney kopecks={rublesToKopecks(report.grossRevenueRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text,var(--primary))]" />
+					<DenteMoney kopecks={rublesToKopecks(report.grossRevenueRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
 				</span>
 				<span className="pnl-kpi-sub">{countLabel(totalServicesCount, "услуга", "услуги", "услуг")}</span>
 			</div>

@@ -42,7 +42,7 @@ export const ServiceReceiptPrintDocument: React.FC<ServiceReceiptPrintDocumentPr
 			return generateQrCodeSvg(receipt.ofdUrl, {
 				size: 130,
 				margin: 1,
-				foregroundColor: "#0f172a",
+				foregroundColor: "#111827",
 				backgroundColor: "#ffffff",
 				title: `ФНС Чек №${receipt.receiptNumber}`,
 			});
@@ -56,7 +56,7 @@ export const ServiceReceiptPrintDocument: React.FC<ServiceReceiptPrintDocumentPr
 
 	return (
 		<div
-			className={`fiscal-receipt-print font-mono text-xs leading-normal bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] p-6 rounded-2xl border border-[var(--border,#cbd5e1)] shadow-sm max-w-md mx-auto select-text ${className}`.trim()}
+			className={`fiscal-receipt-print font-mono text-xs leading-normal bg-[var(--paper-strong)] text-[var(--ink)] p-6 rounded-2xl border border-[var(--line-strong)] shadow-sm max-w-md mx-auto select-text ${className}`.trim()}
 			data-testid="fiscal-receipt-print-view"
 			data-legacy-testid="order804n-fiscal-receipt-view"
 		>

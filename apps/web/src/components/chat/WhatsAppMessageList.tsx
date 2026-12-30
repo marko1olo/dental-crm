@@ -32,11 +32,11 @@ export function WhatsAppMessageList({
 	messagesEndRef,
 }: WhatsAppMessageListProps) {
 	return (
-		<div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[var(--paper-soft,rgba(15,23,42,0.4))] flex flex-col">
+		<div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[var(--paper-soft)] flex flex-col">
 			{messages.length === 0 ? (
 				isLoading ? (
 					<div className="my-auto py-16 text-center text-xs text-[var(--muted,#94a3b8)] flex flex-col items-center justify-center gap-2">
-						<RefreshCw size={22} className="animate-spin text-[var(--primary)]" />
+						<RefreshCw size={22} className="animate-spin text-[var(--primary-text)]" />
 						<span>Загрузка переписки...</span>
 					</div>
 				) : searchQuery ? (
@@ -48,7 +48,7 @@ export function WhatsAppMessageList({
 							size="sm"
 							type="button"
 							onClick={onClearSearch}
-							className="min-h-[44px] text-xs text-[var(--primary)] hover:underline"
+							className="min-h-[44px] text-xs text-[var(--primary-text)] hover:underline"
 						>
 							Сбросить поиск
 						</DenteButton>

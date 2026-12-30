@@ -25,7 +25,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 			{/* Направления */}
 			<div className="pnl-mobile-group">
 				<div className="pnl-mobile-group-header">
-					<PieChart className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<PieChart className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Выручка по отделениям ({departmentRows.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">
@@ -61,7 +61,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 			{/* Кассы */}
 			<div className="pnl-mobile-group">
 				<div className="pnl-mobile-group-header">
-					<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Поступления по кассам ({cashBoxRows.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">

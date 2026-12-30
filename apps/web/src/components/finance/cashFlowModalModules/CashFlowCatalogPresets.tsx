@@ -27,7 +27,7 @@ export const CashFlowCatalogPresets: React.FC<CashFlowCatalogPresetsProps> = ({
 	return (
 		<div>
 			<div className="flex items-center justify-between mb-2">
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					Тип операции (
 					{isCashIn ? "Каталог приходов клиники" : "Каталог расходов клиники"}):
 				</span>
@@ -49,7 +49,7 @@ export const CashFlowCatalogPresets: React.FC<CashFlowCatalogPresetsProps> = ({
 									data-testid={`preset-receipt-${receipt.alias}`}
 									className={`!h-auto !min-h-[44px] !p-2.5 !justify-between !items-start flex-col gap-1 text-left ${
 										isSelected
-											? "!bg-emerald-500/15 !border-emerald-500 !text-emerald-800 dark:!text-emerald-300 font-bold"
+											? "!bg-[var(--ok-bg)] !border-[var(--ok-fg)] !text-[var(--ok-fg)] font-bold"
 											: ""
 									}`}
 								>
@@ -58,11 +58,11 @@ export const CashFlowCatalogPresets: React.FC<CashFlowCatalogPresetsProps> = ({
 											{receipt.name}
 										</span>
 										{isSelected && (
-											<Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+											<Check className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
 										)}
 									</div>
 									<div className="flex items-center gap-1.5 flex-wrap">
-										<span className="text-xs font-mono px-1.5 py-0.5 rounded font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300">
+										<span className="text-xs font-mono px-1.5 py-0.5 rounded font-semibold bg-[var(--info-bg)] text-[var(--info-fg)]">
 											{receipt.ffdTag1054 !== null
 												? "Кассовый ордер (приход)"
 												: "Внутренний ордер"}
@@ -82,7 +82,7 @@ export const CashFlowCatalogPresets: React.FC<CashFlowCatalogPresetsProps> = ({
 									data-testid={`preset-expense-${expense.alias}`}
 									className={`!h-auto !min-h-[44px] !p-2.5 !justify-between !items-start flex-col gap-1 text-left ${
 										isSelected
-											? "!bg-rose-500/15 !border-rose-500 !text-rose-800 dark:!text-rose-300 font-bold"
+											? "!bg-[var(--bad-bg)] !border-[var(--bad-fg)] !text-[var(--bad-fg)] font-bold"
 											: ""
 									}`}
 								>
@@ -91,11 +91,11 @@ export const CashFlowCatalogPresets: React.FC<CashFlowCatalogPresetsProps> = ({
 											{expense.name}
 										</span>
 										{isSelected && (
-											<Check className="w-3.5 h-3.5 text-rose-600 shrink-0" aria-hidden="true" />
+											<Check className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" aria-hidden="true" />
 										)}
 									</div>
 									<div className="flex items-center gap-1.5 flex-wrap">
-										<span className="text-xs font-mono px-1.5 py-0.5 rounded font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-300">
+										<span className="text-xs font-mono px-1.5 py-0.5 rounded font-semibold bg-[var(--violet-50)] text-[var(--violet-700)]">
 											{expense.ffdTag1054 !== null
 												? expense.alias === "collection"
 													? "Инкассация и выемка"

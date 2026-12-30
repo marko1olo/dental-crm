@@ -172,7 +172,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 				<div className="space-y-2 min-w-0">
 					<h3 className="pnl-section-title">
 						<PieChart
-							className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0"
+							className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 							aria-hidden="true"
 						/>
 						<span>1. Выручка по отделениям</span>
@@ -226,7 +226,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 				<div className="space-y-2 min-w-0">
 					<h3 className="pnl-section-title">
 						<Wallet
-							className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0"
+							className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 							aria-hidden="true"
 						/>
 						<span>2. Поступления по кассам ({cashBoxRows.length})</span>

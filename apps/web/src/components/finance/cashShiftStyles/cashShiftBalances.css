@@ -21,9 +21,9 @@
 	flex: 1;
 	padding: 12px;
 	border-radius: 12px;
-	border: 1px solid var(--teal, #0d9488);
+	border: 1px solid var(--primary);
 	background: transparent;
-	color: var(--teal, #0d9488);
+	color: var(--primary-text);
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -36,7 +36,7 @@
 }
 
 .cash-shift-actions-btn-primary:hover {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.1));
+	background: var(--teal-soft);
 }
 
 .cash-shift-actions-btn-icon {

@@ -28,7 +28,7 @@ export function WhatsAppEmptyStatePresets({
 
 	return (
 		<div className="my-auto flex flex-col items-center justify-center text-center p-4 sm:p-6 max-w-md mx-auto w-full animate-fade-in">
-			<div className="w-14 h-14 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center mb-3 shadow-inner">
+			<div className="w-14 h-14 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary-text)] flex items-center justify-center mb-3 shadow-inner">
 				<MessageSquare size={26} />
 			</div>
 			<h4 className="text-sm sm:text-base font-bold text-[var(--ink)] mb-1">
@@ -44,9 +44,9 @@ export function WhatsAppEmptyStatePresets({
 					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(reminderTemplate)}
-					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary)] border-[var(--line)] hover:border-[var(--primary)]/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary-text)] border-[var(--line)] hover:border-[var(--primary)]/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
-					<span className="p-1.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+					<span className="p-1.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)]">
 						<Calendar size={16} />
 					</span>
 					<div className="min-w-0 flex-1">
@@ -63,9 +63,9 @@ export function WhatsAppEmptyStatePresets({
 					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(surgeryTemplate)}
-					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[var(--ink)] hover:text-amber-700 dark:hover:text-amber-300 border-[var(--line)] hover:border-amber-500/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--warn-bg)] text-[var(--ink)] hover:text-[var(--warn-fg)] border-[var(--line)] hover:border-[var(--warn-fg)]/40 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
-					<span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:bg-amber-500/20">
+					<span className="p-1.5 rounded-lg bg-[var(--warn-bg)] text-[var(--warn-fg)]">
 						<FileText size={16} />
 					</span>
 					<div className="min-w-0 flex-1">
@@ -82,9 +82,9 @@ export function WhatsAppEmptyStatePresets({
 					size="md"
 					type="button"
 					onClick={() => onApplyTemplate(confirmTemplate)}
-					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[var(--ink)] hover:text-emerald-700 dark:hover:text-emerald-300 border-[var(--line)] hover:border-emerald-500/50 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
+					className="w-full h-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--ok-bg)] text-[var(--ink)] hover:text-[var(--ok-fg)] border-[var(--line)] hover:border-[var(--ok-fg)]/40 text-xs font-semibold justify-start gap-2.5 text-left group active:scale-[0.99]"
 				>
-					<span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-500/20">
+					<span className="p-1.5 rounded-lg bg-[var(--ok-bg)] text-[var(--ok-fg)]">
 						<CalendarCheck size={16} />
 					</span>
 					<div className="min-w-0 flex-1">

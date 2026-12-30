@@ -35,7 +35,7 @@ export function WhatsAppQuickBar({
 		<div className="p-2.5 bg-[var(--paper)] border-b border-[var(--line)]">
 			<div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
 				<div className="text-xs font-medium text-[var(--muted)] px-1 flex items-center gap-1">
-					<Sparkles size={11} className="text-[var(--primary)]" />
+					<Sparkles size={11} className="text-[var(--primary-text)]" />
 					<span>Быстрые шаблоны с клинической памяткой:</span>
 				</div>
 
@@ -128,7 +128,7 @@ export function WhatsAppQuickBar({
 							type="button"
 							onClick={() => onDirectSendTemplate(tmpl)}
 							disabled={isSending}
-							className="min-h-[44px] min-w-[36px] h-auto px-2 rounded-none border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary)] hover:text-white"
+							className="min-h-[44px] min-w-[36px] h-auto px-2 rounded-none border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary-text)] hover:text-white"
 							title={`Отправить сразу: ${tmpl.label}`}
 							aria-label={`Отправить сразу: ${tmpl.label}`}
 							data-testid={`quick-send-${tmpl.id}`}

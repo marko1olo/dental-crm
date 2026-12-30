@@ -130,7 +130,7 @@ export const PriceDiffToolbar: React.FC<PriceDiffPanesToolbarProps> = ({
 						onClick={onAcceptAll}
 						title="Принять все сопоставления прейскуранта"
 						data-testid="panes-btn-accept-all"
-						leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						{`Принять всё (${stats.total})`}
 					</DenteButton>

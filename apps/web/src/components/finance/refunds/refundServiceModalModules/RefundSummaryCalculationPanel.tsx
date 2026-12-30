@@ -29,11 +29,11 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 	return (
 		<div className="rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] p-4 space-y-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2 text-[var(--ink,#0f172a)] font-semibold text-xs sm:text-sm">
-					<ShieldAlert className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<div className="flex items-center gap-2 text-[var(--ink)] font-semibold text-xs sm:text-sm">
+					<ShieldAlert className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Итоговый пересчёт возврата</span>
 				</div>
-				<span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)] text-xs font-medium whitespace-nowrap shrink-0">
+				<span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-xs font-medium whitespace-nowrap shrink-0">
 					Фискальный чек возврата
 				</span>
 			</div>
@@ -169,12 +169,12 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 			) : null}
 
 			<p className="text-xs text-[var(--ink-muted,#64748b)] leading-relaxed m-0 flex items-start gap-2">
-				<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" />
+				<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-text)]" />
 				<span>
 					{doctorName.trim() ? (
 						<>
 							Сумма возврата будет автоматически вычтена из сдельной ведомости врача{" "}
-							<strong className="text-[var(--ink,#0f172a)]">{doctorName.trim()}</strong>. Клиника не выплатит зарплату за возвращённую работу.
+							<strong className="text-[var(--ink)]">{doctorName.trim()}</strong>. Клиника не выплатит зарплату за возвращённую работу.
 						</>
 					) : (
 						<>

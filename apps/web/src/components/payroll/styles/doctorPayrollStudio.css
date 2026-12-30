@@ -1,6 +1,6 @@
 /**
  * DENTE Dental CRM — Doctor Payroll Studio Styles (Apple HIG & Touch Ergonomics)
- * Compliance: Mandate 8b (Sweet Spot 250–350 lines), Mandate 8am (Single Primary CTA #0d9488),
+ * Compliance: Mandate 8b (Sweet Spot 250–350 lines), Mandate 8am (Single Primary CTA),
  * Mandate 8ze (Apple Mobile HIG: 390x844 Touch Targets >= 44x44px, Natural Thumb Zone, 0px Horizontal Drift).
  * Strict multi-theme CSS token usage: zero unapproved hardcoded colors.
  */
@@ -61,8 +61,8 @@
 	.payroll-studio-tab-btn { min-height: 44px; padding: 8px 12px; font-size: 12px; }
 }
 .payroll-studio-tab-btn.active {
-	background: var(--teal);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
@@ -117,7 +117,7 @@
 .payroll-studio-hero {
 	padding: 16px;
 	border-radius: 14px;
-	background: color-mix(in srgb, var(--teal) 12%, var(--paper));
+	background: var(--teal-surface);
 	border: 1px solid color-mix(in srgb, var(--teal) 35%, transparent);
 	display: flex;
 	flex-direction: column;
@@ -135,7 +135,7 @@
 	font-size: 28px;
 	line-height: 1.1;
 	font-weight: 900;
-	color: var(--teal);
+	color: var(--primary-text);
 	font-variant-numeric: tabular-nums;
 }
 @media (min-width: 640px) {
@@ -204,7 +204,7 @@
 	padding: 0 20px;
 	border-radius: 12px;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	font-size: 14px;
 	font-weight: 700;
 	border: none;

@@ -36,7 +36,7 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 					<div className="pnl-breakeven-grid">
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Точка безубыточности</span>
-							<DenteMoney kopecks={breakEvenKop} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text,var(--primary))]" />
+							<DenteMoney kopecks={breakEvenKop} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
 							<span className="pnl-kpi-sub">Требуется визитов: <b>{be.breakEvenVisitsCount}</b></span>
 						</div>
 						<div className="pnl-breakeven-card">
@@ -87,13 +87,13 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 			{ce && (
 				<div className="pnl-section-block">
 					<h3 className="pnl-section-title">
-						<Building2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Building2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>5. Юнит-экономика стоматологических кресел</span>
 					</h3>
 					<div className="pnl-chair-summary-grid">
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Активных установок</span>
-							<span className="pnl-kpi-val font-mono tabular-nums text-[var(--primary-text,var(--primary))]">{countLabel(ce.activeChairsCount, "кресло", "кресла", "кресел")}</span>
+							<span className="pnl-kpi-val font-mono tabular-nums text-[var(--primary-text)]">{countLabel(ce.activeChairsCount, "кресло", "кресла", "кресел")}</span>
 							<span className="pnl-kpi-sub">Фонд часов: {formatHoursRu(ce.totalOperatingHours)} ч</span>
 						</div>
 						<div className="pnl-kpi-card">
@@ -110,7 +110,7 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 							<span className="pnl-kpi-sub">Все расходы / фонд часов</span>
 						</div>
 						<div className="pnl-kpi-card">
-							<span className="pnl-kpi-label">Себестоимость часа приема</span>
+							<span className="pnl-kpi-label">Себестоимость часа приёма</span>
 							<span className="inline-flex items-baseline gap-1">
 								<DenteMoney kopecks={rublesToKopecks(ce.costPerOccupiedChairHourRub)} size="md" align="left" emphasize="debt" className="!text-[19px] !font-extrabold" />
 								<span className="text-xs text-[var(--ink-muted)]">/ч</span>
@@ -119,7 +119,7 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Выручка на кресло</span>
-							<DenteMoney kopecks={rublesToKopecks(ce.revenuePerChairRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text,var(--primary))]" />
+							<DenteMoney kopecks={rublesToKopecks(ce.revenuePerChairRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
 							<span className="pnl-kpi-sub">Средняя выработка</span>
 						</div>
 						<div className="pnl-kpi-card">

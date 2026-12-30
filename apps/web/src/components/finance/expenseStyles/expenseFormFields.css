@@ -15,7 +15,7 @@
 .quick-expense-label {
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -30,7 +30,7 @@
 	border-radius: 8px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 13px;
 	outline: none;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;

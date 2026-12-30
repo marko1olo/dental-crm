@@ -172,7 +172,7 @@ export const PriceDiffSearchActions: React.FC<{
 				onClick={onAcceptAll}
 				title="Принять все сопоставления прейскуранта"
 				data-testid="btn-select-all"
-				leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<CheckCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 			>
 				{`Принять всё (${stats.total})`}
 			</DenteButton>
@@ -270,7 +270,7 @@ export const PriceDiffSummaryBar: React.FC<PriceDiffSummaryBarProps> = ({
 					leftIcon={<Check className="w-4 h-4" />}
 				>
 					{isLoading ? (
-						"Загрузка..."
+						"Загружаем"
 					) : (
 						<>
 							<span className="sm:hidden">{`Загрузить (${countToLoad})`}</span>

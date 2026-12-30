@@ -31,12 +31,12 @@ export function renderDoctorPayslipServicesTableHtml(
 			<td>${escapeXml(s.serviceNameRu)}</td>
 			<td class="num">${paidFormatted}</td>
 			<td class="num" style="${labKop > 0 ? "color: #b91c1c;" : ""}">${labFormatted}</td>
-			<td class="num" style="font-weight: 600; color: #0d9488;">${earnedFormatted}</td>
+			<td class="num" style="font-weight: 600; color: #0f766e;">${earnedFormatted}</td>
 		</tr>`;
 	}).join("\n");
 
 	return `
-	<h2 style="font-size: 11pt; margin: 20px 0 8px 0; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
+	<h2 style="font-size: 11pt; margin: 20px 0 8px 0; color: #111827; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">
 		Детализация приёмов и оказанных услуг по пациентам (Кассовая оплата)
 	</h2>
 	<table class="table" style="font-size: 8.5pt;">

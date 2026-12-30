@@ -74,7 +74,7 @@ export function buildQuickTemplates({
 	return [
 		{
 			id: "appt_reminder",
-			icon: <Calendar size={14} className="text-teal-400" />,
+			icon: <Calendar size={14} className="text-current shrink-0" />,
 			label: "Напоминание о приёме",
 			category: "appointment",
 			intent: "appointment_reminder",
@@ -85,7 +85,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "treatment_plan",
-			icon: <FileText size={14} className="text-cyan-400" />,
+			icon: <FileText size={14} className="text-current shrink-0" />,
 			label: "План лечения",
 			category: "clinical",
 			intent: "treatment_plan",
@@ -96,7 +96,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "sbp_payment",
-			icon: <CreditCard size={14} className="text-emerald-400" />,
+			icon: <CreditCard size={14} className="text-current shrink-0" />,
 			label: "Чек / СБП",
 			category: "financial",
 			intent: "payment_reminder",
@@ -115,7 +115,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "surgery_memo",
-			icon: <FileText size={14} className="text-amber-400" />,
+			icon: <FileText size={14} className="text-current shrink-0" />,
 			label: "Рекомендации после удаления",
 			category: "clinical",
 			intent: "post_visit_instruction",
@@ -124,7 +124,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "appt_confirm",
-			icon: <CalendarCheck size={14} className="text-emerald-400" />,
+			icon: <CalendarCheck size={14} className="text-current shrink-0" />,
 			label: "Подтверждение визита",
 			category: "appointment",
 			intent: "appointment_confirmation",
@@ -143,7 +143,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "appt_confirmed",
-			icon: <CheckCheck size={14} className="text-emerald-400" />,
+			icon: <CheckCheck size={14} className="text-current shrink-0" />,
 			label: "Запись подтверждена",
 			category: "appointment",
 			intent: "appointment_confirmation",
@@ -154,7 +154,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "hygiene_memo",
-			icon: <Sparkles size={14} className="text-cyan-400" />,
+			icon: <Sparkles size={14} className="text-current shrink-0" />,
 			label: "Памятка: Профгигиена",
 			category: "clinical",
 			buildText: () =>
@@ -162,7 +162,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "ortho_memo",
-			icon: <Stethoscope size={14} className="text-indigo-400" />,
+			icon: <Stethoscope size={14} className="text-current shrink-0" />,
 			label: "Памятка: Ортодонтия / Каппы",
 			category: "clinical",
 			buildText: () =>
@@ -170,7 +170,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "therapy_memo",
-			icon: <Shield size={14} className="text-blue-400" />,
+			icon: <Shield size={14} className="text-current shrink-0" />,
 			label: "Памятка: Лечение кариеса",
 			category: "clinical",
 			buildText: () =>
@@ -178,7 +178,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "debt_reminder",
-			icon: <CreditCard size={14} className="text-rose-400" />,
+			icon: <CreditCard size={14} className="text-current shrink-0" />,
 			label: "Оплата / Баланс",
 			category: "financial",
 			buildText: () =>
@@ -186,7 +186,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "docs_ready",
-			icon: <FileCheck size={14} className="text-purple-400" />,
+			icon: <FileCheck size={14} className="text-current shrink-0" />,
 			label: "Справка для налоговой",
 			category: "administrative",
 			buildText: () =>
@@ -194,7 +194,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "birthday_congrats",
-			icon: <Gift size={14} className="text-pink-400" />,
+			icon: <Gift size={14} className="text-current shrink-0" />,
 			label: "Поздравление с днём рождения",
 			category: "marketing",
 			buildText: () =>
@@ -202,7 +202,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "hygiene_recall_6m",
-			icon: <Sparkles size={14} className="text-cyan-400" />,
+			icon: <Sparkles size={14} className="text-current shrink-0" />,
 			label: "Профгигиена / Осмотр (6 мес)",
 			category: "clinical",
 			buildText: () =>
@@ -210,7 +210,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "anesthesia_memo",
-			icon: <Shield size={14} className="text-teal-400" />,
+			icon: <Shield size={14} className="text-current shrink-0" />,
 			label: "Памятка после анестезии",
 			category: "clinical",
 			buildText: () =>
@@ -218,7 +218,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "crown_ztl_ready",
-			icon: <Sparkles size={14} className="text-amber-400" />,
+			icon: <Sparkles size={14} className="text-current shrink-0" />,
 			label: "Готовность коронки",
 			category: "orthopedic",
 			buildText: () =>
@@ -226,7 +226,7 @@ export function buildQuickTemplates({
 		},
 		{
 			id: "address_parking",
-			icon: <MapPin size={14} className="text-orange-400" />,
+			icon: <MapPin size={14} className="text-current shrink-0" />,
 			label: "Схема проезда",
 			category: "navigation",
 			buildText: () => {
