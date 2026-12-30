@@ -191,8 +191,8 @@ function narrowHeaderStyle(val: unknown): BrandHeaderStyle {
 }
 
 export const DEFAULT_CLINIC_BRANDING: ClinicBrandingConfig = {
-	clinicName: "Стоматологическая клиника",
-	clinicLegalName: "Стоматологическая клиника",
+	clinicName: "",
+	clinicLegalName: "",
 	clinicAddress: "",
 	clinicPhone: "",
 	clinicLicenseNumber: null,

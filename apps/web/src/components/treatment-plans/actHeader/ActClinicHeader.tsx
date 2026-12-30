@@ -45,6 +45,7 @@ export const ActClinicHeader: React.FC<ActClinicHeaderProps> = (props) => {
 		license,
 		phone,
 		website,
+		email,
 	} = props;
 
 	if (headerStyle === "classic_centered") {
@@ -54,6 +55,39 @@ export const ActClinicHeader: React.FC<ActClinicHeaderProps> = (props) => {
 	if (headerStyle === "minimal_clean") {
 		return <ActMinimalCleanHeader {...props} />;
 	}
+
+	const cleanLegalName = legalName.trim();
+	const cleanLicense = license.trim();
+	const cleanInn = inn.trim();
+	const cleanKpp = kpp.trim();
+	const cleanOgrn = ogrn.trim();
+	const cleanAddress = address.trim();
+	const cleanPhone = phone.trim();
+	const cleanWebsite = website.trim();
+	const cleanEmail = email.trim();
+
+	const taxLine = [
+		cleanInn ? `ИНН: ${cleanInn}` : "",
+		cleanKpp ? `КПП: ${cleanKpp}` : "",
+		cleanOgrn ? `ОГРН: ${cleanOgrn}` : "",
+	]
+		.filter(Boolean)
+		.join(" · ");
+
+	const contactParts: React.ReactNode[] = [];
+	if (cleanPhone) {
+		contactParts.push(
+			<React.Fragment key="phone">
+				Тел: <strong>{cleanPhone}</strong>
+			</React.Fragment>,
+		);
+	}
+	if (cleanWebsite) contactParts.push(cleanWebsite);
+	if (cleanEmail) contactParts.push(cleanEmail);
+
+	const hasRequisitesContent = Boolean(
+		cleanLicense || taxLine || cleanAddress || contactParts.length > 0,
+	);
 
 	return (
 		<header
@@ -67,32 +101,49 @@ export const ActClinicHeader: React.FC<ActClinicHeaderProps> = (props) => {
 						style={{ backgroundColor: palette.primary }}
 					>
 						{logoUrl ? (
-							<img src={logoUrl} alt={clinicName} className="w-full h-full object-contain rounded-2xl" />
+							<img src={logoUrl} alt={clinicName.trim() || "Логотип клиники"} className="w-full h-full object-contain rounded-2xl" />
 						) : (
 							<Building2 className="w-8 h-8 text-white" />
 						)}
 					</div>
 				)}
 				<div>
-					<div className="doc-brand-title text-xl font-black tracking-tight" style={{ color: palette.primaryDark }}>
-						{clinicName}
-					</div>
+					{clinicName.trim() && (
+						<div className="doc-brand-title text-xl font-black tracking-tight" style={{ color: palette.primaryDark }}>
+							{clinicName.trim()}
+						</div>
+					)}
 					{slogan && (
 						<div className="doc-brand-slogan text-xs text-slate-500 font-semibold mt-0.5">
 							{slogan}
 						</div>
 					)}
-					<div className="doc-clinic-meta text-xs font-semibold text-[var(--ink-2)] print:text-slate-700 mt-0.5">{legalName}</div>
+					{cleanLegalName && (
+						<div className="doc-clinic-meta text-xs font-semibold text-[var(--ink-2)] print:text-slate-700 mt-0.5">
+							{cleanLegalName}
+						</div>
+					)}
 				</div>
 			</div>
-			{showClinicRequisites && (
+			{showClinicRequisites && hasRequisitesContent && (
 				<div className="text-right doc-clinic-meta text-[11px] leading-tight text-[var(--ink-muted)] print:text-slate-600 max-w-sm">
-					<div className="font-bold text-[var(--ink)] print:text-slate-900" style={{ color: palette.primaryDark }}>
-						Лицензия: {license}
-					</div>
-					<div className="mt-0.5">ИНН: {inn} • КПП: {kpp} • ОГРН: {ogrn}</div>
-					<div className="mt-0.5">{address}</div>
-					<div className="mt-0.5">Тел: <strong>{phone}</strong> • {website}</div>
+					{cleanLicense && (
+						<div className="font-bold text-[var(--ink)] print:text-slate-900" style={{ color: palette.primaryDark }}>
+							Лицензия: {cleanLicense}
+						</div>
+					)}
+					{taxLine && <div className="mt-0.5">{taxLine}</div>}
+					{cleanAddress && <div className="mt-0.5">{cleanAddress}</div>}
+					{contactParts.length > 0 && (
+						<div className="mt-0.5">
+							{contactParts.map((part, idx) => (
+								<React.Fragment key={idx}>
+									{idx > 0 ? " · " : null}
+									{part}
+								</React.Fragment>
+							))}
+						</div>
+					)}
 				</div>
 			)}
 		</header>

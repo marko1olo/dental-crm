@@ -103,7 +103,7 @@ export const calendarFeedUrlResponseSchema = z
 		clinicTimezone: z.string().optional(),
 		tokenVersion: z.number().int().optional(),
 		feedUrl: z.string(),
-		webcalUrl: z.string(),
+		webcalUrl: z.string().nullable(),
 	})
 	.passthrough();
 export type CalendarFeedUrlResponse = z.infer<

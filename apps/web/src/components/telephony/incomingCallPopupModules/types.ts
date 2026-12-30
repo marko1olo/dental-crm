@@ -70,7 +70,10 @@ export interface IncomingCallPatientContextCardProps {
 }
 
 export interface IncomingCallQuickBookingSectionProps {
-	ctrl: IncomingCallPopupController;
+	ctrl: Pick<
+		IncomingCallPopupController,
+		"somaticAlerts" | "quickSlots" | "showQuickBooking" | "setShowQuickBooking" | "handleQuickBook"
+	>;
 }
 
 export interface IncomingCallActionFooterProps {

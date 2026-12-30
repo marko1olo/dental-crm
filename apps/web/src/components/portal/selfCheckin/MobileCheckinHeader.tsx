@@ -26,7 +26,8 @@ export const MobileCheckinHeader: React.FC<MobileCheckinHeaderProps> = memo(({
 	onClose,
 }) => {
 	const { branding } = useClinicBranding();
-	const displayClinicName = clinicName || branding.clinicName;
+	const displayClinicName = (clinicName || branding.clinicName || "").trim();
+	const hasClinicLogo = Boolean(branding.showClinicLogo && branding.logoUrl);
 	const getStepTitle = () => {
 		switch (step) {
 			case "phone_auth":
@@ -47,18 +48,20 @@ export const MobileCheckinHeader: React.FC<MobileCheckinHeaderProps> = memo(({
 			{/* Top Bar Header */}
 			<header className="selfcheckin-header">
 				<div className="selfcheckin-header-left">
-					<div className="selfcheckin-clinic-badge">
-						{branding.showClinicLogo && branding.logoUrl ? (
-							<img
-								src={branding.logoUrl}
-								alt={displayClinicName}
-								className="w-5 h-5 rounded object-contain shrink-0"
-							/>
-						) : (
-							<span className="selfcheckin-clinic-dot" />
-						)}
-						<span>{displayClinicName}</span>
-					</div>
+					{(displayClinicName || hasClinicLogo) && (
+						<div className="selfcheckin-clinic-badge">
+							{hasClinicLogo && branding.logoUrl ? (
+								<img
+									src={branding.logoUrl}
+									alt={displayClinicName || "Логотип клиники"}
+									className="w-5 h-5 rounded object-contain shrink-0"
+								/>
+							) : (
+								<span className="selfcheckin-clinic-dot" />
+							)}
+							{displayClinicName && <span>{displayClinicName}</span>}
+						</div>
+					)}
 					<h2 className="selfcheckin-title">{getStepTitle()}</h2>
 				</div>
 				<DenteButton

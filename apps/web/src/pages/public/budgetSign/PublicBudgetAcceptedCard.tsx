@@ -37,7 +37,9 @@ export const PublicBudgetAcceptedCard: React.FC<PublicBudgetAcceptedCardProps> =
 							Спасибо! Документ подписан
 						</h2>
 						<p className="text-xs sm:text-sm text-[var(--ink-muted)]">
-							{clinicName} получила ваше подтверждение и закрепила стоимость выбранного плана.
+							{clinicName.trim()
+								? `${clinicName.trim()} получила ваше подтверждение и закрепила стоимость выбранного плана.`
+								: "Клиника получила ваше подтверждение и закрепила стоимость выбранного плана."}
 						</p>
 					</div>
 				</div>

@@ -20,7 +20,7 @@ export function TelephonyDrawerSomaticAlerts({
 		<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-[var(--ink)] space-y-1.5">
 			<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--danger)]">
 				<AlertTriangle size={14} className="text-[var(--danger)]" />
-				<span>Медицинские предупреждения:</span>
+				<span>Медицинские предупреждения</span>
 			</div>
 			<div className="space-y-1">
 				{somaticAlerts.map((alert, idx) => (
@@ -43,10 +43,10 @@ export function TelephonyDrawerSomaticAlerts({
 					onClick={onQuickBookUrgent}
 					className="w-full mt-2 min-h-[38px]"
 					data-testid="drawer-action-cito"
-					title="Внеочередная экстренная запись пациента с острой болью"
+					title="Предложить ближайший внеочередной приём при острой боли"
 				>
 					<Zap size={14} />
-					<span>Записать вне очереди (Острая боль / Cito)</span>
+					<span>Записать вне очереди (острая боль)</span>
 				</DenteButton>
 			)}
 		</div>

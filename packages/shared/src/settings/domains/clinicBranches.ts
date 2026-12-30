@@ -32,7 +32,7 @@ export const clinicBranchesSettings: readonly SettingDefinition[] = [
 		titleRu: "Публичное название клиники или филиала",
 		descriptionRu: "Отображается в шапке программы, сообщениях пациентам и печатной шапке.",
 		keywordsRu: ["название клиники", "бренд", "вывеска", "филиал"],
-		schema: z.string().trim().min(1).max(240), defaultValue: "Стоматологический кабинет",
+		schema: z.string().trim().max(240), defaultValue: "",
 		allowedScopes: ["org", "branch"], tier: "basic", saveMode: "dirty_save_bar", minRole: "senior_admin",
 		readPermission: "settings.read", writePermission: "settings.write", exportableInBranchClone: false,
 	}),

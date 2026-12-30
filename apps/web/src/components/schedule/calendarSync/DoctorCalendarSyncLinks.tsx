@@ -19,7 +19,7 @@ export interface CalendarFeedData {
 	doctorId: string;
 	doctorName: string;
 	feedUrl: string;
-	webcalUrl: string;
+	webcalUrl: string | null;
 	tokenVersion: number;
 	tokenCreatedAt?: string | null;
 }

@@ -80,7 +80,7 @@ export const onboardingV2DoctorPreviewInputSchema = z
 
 export const onboardingV2AiPreviewBodySchema = z
 	.object({
-		clinicName: z.string().trim().min(1).max(200).optional(),
+		clinicName: z.string().trim().max(200).optional(),
 		timezone: z.string().trim().min(1).max(80).optional(),
 		chairsCount: z.number().int().min(1).max(50).default(1),
 		chairs: z.array(onboardingV2ChairInputSchema).max(50).optional(),

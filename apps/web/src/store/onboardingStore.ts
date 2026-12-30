@@ -75,7 +75,7 @@ export interface OnboardingState {
 }
 
 const DEFAULT_PROFILE: ClinicProfileOnboarding = {
-	clinicName: "Стоматологический кабинет",
+	clinicName: "",
 	phone: "",
 	timezone: DEFAULT_CLINIC_TIMEZONE,
 	mode: "solo_doctor",
@@ -433,7 +433,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 			},
 
 			finishWizard: async () => {
-				let { profile, chairs, schedule, seedStarterPricelist } = get();
+				const { profile, chairs, schedule, seedStarterPricelist } = get();
 				const parsedScheduleMinutes = parseOnboardingScheduleMinutes(schedule);
 				if (!parsedScheduleMinutes.ok) {
 					set({
@@ -445,16 +445,6 @@ export const useOnboardingStore = create<OnboardingState>()(
 					return false;
 				}
 				set({ isSubmitting: true, submitError: null });
-
-				// Защита от тупиков (Mandate 8n): автоматический дефолт для пустого названия
-				if (!profile.clinicName?.trim()) {
-					const fallback =
-						profile.mode === "solo_doctor"
-							? "Кабинет доктора"
-							: "Стоматологический кабинет";
-					profile = { ...profile, clinicName: fallback };
-					set({ profile });
-				}
 
 				try {
 					// 1. Seed pricelist if not already seeded
@@ -469,7 +459,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 						}),
 						body: JSON.stringify({
 							profile: {
-								clinicName: profile.clinicName,
+								clinicName: profile.clinicName.trim(),
 								phone: profile.phone,
 								timezone: profile.timezone,
 								mode: profile.mode,
@@ -538,14 +528,6 @@ export const useOnboardingStore = create<OnboardingState>()(
 
 			skipWizard: async () => {
 				set({ isSubmitting: true, submitError: null });
-				const { profile } = get();
-				if (!profile.clinicName?.trim()) {
-					const fallback =
-						profile.mode === "solo_doctor"
-							? "Кабинет доктора"
-							: "Стоматологический кабинет";
-					set({ profile: { ...profile, clinicName: fallback } });
-				}
 
 				try {
 					const skipRes = await fetch("/api/onboarding/skip", {

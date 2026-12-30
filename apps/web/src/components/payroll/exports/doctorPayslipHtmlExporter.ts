@@ -10,7 +10,7 @@ function formatSignedPayslipMoney(kopecks: number): string {
 
 export function generateDoctorPayslipHtml(
 	payrollResult: DoctorPayrollResult,
-	clinicName: string = "Стоматологическая клиника",
+	clinicName: string = "",
 	services?: readonly DoctorCompletedServiceItem[],
 	options?: {
 		readonly commissionRateMissing?: boolean | undefined;
@@ -61,6 +61,15 @@ export function generateDoctorPayslipHtml(
 		? `<div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; margin-bottom: 16px; font-size: 9.5pt; color: #92400e;"><strong>Ставка не задана:</strong> процент вознаграждения врача не указан в профиле. Сдельное начисление не рассчитано — укажите ставку в разделе «Настройки → Персонал» и пересчитайте ведомость.</div>`
 		: "";
 
+	const trimmedClinicName = clinicName.trim();
+	const payslipSubtitle = [
+		"РАСЧЕТНЫЙ ЛИСТОК ЗА ПЕРИОД",
+		trimmedClinicName ? escapeXml(trimmedClinicName) : "",
+		"Ст. 136 ТК РФ",
+	]
+		.filter(Boolean)
+		.join(" · ");
+
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Расчетный листок — ${escapeXml(payrollResult.doctorName)}</title>
 	<style>
 		@page { size: A4; margin: 15mm; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #111827; margin: 0; padding: 10px; }
@@ -75,7 +84,7 @@ export function generateDoctorPayslipHtml(
 		.signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 10pt; }
 		.signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 	</style></head><body>
-	<div class="header"><h1>РАСЧЕТНЫЙ ЛИСТОК ВРАЧА</h1><p>РАСЧЕТНЫЙ ЛИСТОК ЗА ПЕРИОД • ${escapeXml(clinicName)} • Ст. 136 ТК РФ</p></div>
+	<div class="header"><h1>РАСЧЕТНЫЙ ЛИСТОК ВРАЧА</h1><p>${payslipSubtitle}</p></div>
 	<div class="meta-grid">
 		<div><strong>Сотрудник:</strong> ${escapeXml(payrollResult.doctorName)}</div><div><strong>Период:</strong> ${escapeXml(payrollResult.periodLabelRu)}</div>
 		<div><strong>Специальность:</strong> ${escapeXml(payrollResult.specialtyTitleRu)}</div><div><strong>Модель:</strong> ${isChairRental ? "Аренда кресла (Соло)" : commissionRateMissing ? "Ставка не задана" : `Сдельная ставка ${payrollResult.baseCommissionPercent}%`}</div>

@@ -122,6 +122,23 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.from(clinics)
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
+			const [org] = await tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+
+			const hasExplicitClinicName = body.clinicName !== undefined;
+			const resolvedClinicName = hasExplicitClinicName
+				? (typeof body.clinicName === "string" ? body.clinicName.trim() : "")
+				: clinic?.name?.trim() || org?.name?.trim() || "";
+			if (!resolvedClinicName) {
+				return reply.code(409).send({
+					error: "ClinicNameRequired",
+					reason: "clinic_name_required",
+					message: "Укажите название клиники или кабинета.",
+				});
+			}
 
 			const resolvedTimezone = resolveValidIanaTimeZone(
 				body.timezone?.trim() || clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
@@ -155,7 +172,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			const doctorsCount = body.doctors?.length ?? 1;
 			return {
 				dryRun: true,
-				clinicName: body.clinicName ?? clinic?.name ?? "Стоматологический кабинет",
+				clinicName: resolvedClinicName,
 				timezone: resolvedTimezone,
 				chairsCount: plannedChairNames.length,
 				chairs: plannedChairNames,

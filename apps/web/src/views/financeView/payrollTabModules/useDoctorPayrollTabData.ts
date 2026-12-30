@@ -64,7 +64,7 @@ export function useDoctorPayrollTabData({
 	referenceDate,
 }: UseDoctorPayrollTabDataParams): UseDoctorPayrollTabDataReturn {
 	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
-	const effectiveClinicName = clinicName || brandingClinicName || "Стоматологическая клиника";
+	const effectiveClinicName = clinicName?.trim() || brandingClinicName?.trim() || "";
 	const [apiDoctors, setApiDoctors] = useState<readonly PayrollDoctorOption[]>([]);
 
 	useEffect(() => {

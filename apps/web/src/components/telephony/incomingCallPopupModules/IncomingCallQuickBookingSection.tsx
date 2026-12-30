@@ -21,7 +21,7 @@ export function IncomingCallQuickBookingSection({
 
 	return (
 		<>
-			{/* Острая боль (Cito) Alert Banner */}
+			{/* Острая боль — быстрый внеочередной приём */}
 			{hasAcutePain && (
 				<DenteButton
 					variant="destructive"
@@ -30,11 +30,11 @@ export function IncomingCallQuickBookingSection({
 					onClick={() => handleQuickBook("today_urgent")}
 					className="w-full justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold"
 					data-testid="badge-action-cito-banner"
-					title="Внеочередная экстренная запись пациента с острой болью"
+					title="Предложить ближайший внеочередной приём при острой боли"
 				>
 					<div className="flex items-center gap-1.5">
 						<Zap size={14} className="text-amber-300 shrink-0" />
-						<span className="font-bold text-white">Острая боль! Внеочередной приём (Cito)</span>
+						<span className="font-bold text-white">Острая боль — внеочередной приём</span>
 					</div>
 					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--danger-strong,#be123c)]/40 text-white">
 						{quickSlots[0]?.time || "Срочно"}

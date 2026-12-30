@@ -12,8 +12,9 @@
  * - GET  /api/schedule/caldav/feed/:token                (public signed Zero-PHI RFC 5545 .ics feed)
  */
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { buildWebcalUrl } from "@dental/shared";
 import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import {
 	definePublicRoute,
@@ -22,6 +23,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import {
 	CaldavGatewayError,
 	type CalendarSyncServiceDeps,
@@ -80,6 +82,18 @@ const feedTokenParamsSchema = z
 		token: z.string().trim().min(10).max(2048),
 	})
 	.strict();
+
+function buildSafeWebcalUrl(
+	request: FastifyRequest,
+	feedPath: string,
+): string | null {
+	const safeOrigin = resolveSafePublicOrigin(request, {
+		allowLocalhostFallback: false,
+	});
+	if (!safeOrigin) return null;
+	const webcal = buildWebcalUrl(feedPath, safeOrigin);
+	return webcal || null;
+}
 
 function resolveTargetDoctorId(
 	requestedDoctorId: string | undefined,
@@ -235,14 +249,14 @@ export async function registerCalendarSyncRoutes(
 				zeroPhiMode: loaded.config.zeroPhiMode,
 			});
 			const feedPath = `/api/schedule/caldav/feed/${token}.ics`;
-			const host = request.headers.host || "localhost";
+			const webcalUrl = buildSafeWebcalUrl(request, feedPath);
 			return {
 				doctorUserId: target.doctorUserId,
 				zeroPhiMode: loaded.config.zeroPhiMode,
 				clinicTimezone: loaded.clinicTimezone,
 				tokenVersion: loaded.config.tokenVersion,
 				feedUrl: feedPath,
-				webcalUrl: `webcal://${host}${feedPath}`,
+				webcalUrl,
 			};
 		},
 	});
@@ -270,13 +284,13 @@ export async function registerCalendarSyncRoutes(
 				principal.userId ?? target.doctorUserId,
 			);
 			const feedPath = `/api/schedule/caldav/feed/${rotated.token}.ics`;
-			const host = request.headers.host || "localhost";
+			const webcalUrl = buildSafeWebcalUrl(request, feedPath);
 			return {
 				success: true,
 				doctorUserId: target.doctorUserId,
 				tokenVersion: rotated.tokenVersion,
 				feedUrl: feedPath,
-				webcalUrl: `webcal://${host}${feedPath}`,
+				webcalUrl,
 			};
 		},
 	});

@@ -42,7 +42,9 @@ export const PublicBudgetVerificationCard: React.FC<PublicBudgetVerificationCard
 						)}
 					</div>
 					<div>
-						<h1 className="text-xl font-semibold text-[var(--ink)]">{clinicName}</h1>
+						{clinicName.trim() && (
+							<h1 className="text-xl font-semibold text-[var(--ink)]">{clinicName.trim()}</h1>
+						)}
 						{branding.slogan && (
 							<p className="text-xs text-[var(--ink-muted)] mt-1">{branding.slogan}</p>
 						)}

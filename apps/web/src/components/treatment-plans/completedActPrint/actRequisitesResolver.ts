@@ -44,7 +44,7 @@ export function resolveActRequisites(
 		contractDate,
 	} = props;
 
-	const legalName = clinicLegalName || branding.clinicLegalName || "Стоматологическая клиника";
+	const legalName = (clinicLegalName || branding.clinicLegalName || "").trim();
 	const inn = clinicInn || branding.clinicInn || "";
 	const kpp = clinicKpp || "";
 	const ogrn = clinicOgrn || branding.clinicOgrn || "";
