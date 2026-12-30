@@ -288,7 +288,7 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 								doctorName: rec.doctorName?.trim() || props.doctorName?.trim() || "",
 								patientFullName: props.patient?.fullName?.trim() || "",
 								patientCardNumber: props.patient?.cardNumber || "—",
-								clinicName: props.clinicName || "Стоматологическая клиника",
+								clinicName: (props.clinicName ?? "").trim(),
 								performedAtIso: rec.createdAt || new Date().toISOString(),
 								status: rec.status === "resolved" ? "completed" : "in_progress",
 								doctorNotes: rec.resolutionNotes || undefined,

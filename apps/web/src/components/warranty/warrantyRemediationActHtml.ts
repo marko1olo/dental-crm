@@ -12,7 +12,7 @@ import { generateSha256 } from "./warrantyIdUtils.js";
 import { WARRANTY_REMEDIATION_ACT_CSS } from "./warrantyRemediationActStyles.js";
 
 export function generateWarrantyRemediationActHtml(order: WarrantyRemediationOrder): string {
-	const clinicName = order.clinicName || "Стоматологическая клиника";
+	const clinicName = order.clinicName?.trim() || "";
 	const doctorName = order.doctorName || "________________________";
 	const patientFullName = order.patientFullName || "________________________";
 
@@ -40,7 +40,7 @@ export function generateWarrantyRemediationActHtml(order: WarrantyRemediationOrd
     <div class="act-header">
       <div>
         <div class="act-title">Акт гарантийного устранения дефекта</div>
-        <div class="act-meta">${escapeHtml(clinicName)} • Закон РФ № 2300-1 «О защите прав потребителей» (ст. 29)</div>
+        <div class="act-meta">${clinicName ? `${escapeHtml(clinicName)} • ` : ""}Закон РФ № 2300-1 «О защите прав потребителей» (ст. 29)</div>
       </div>
       <div>
         <div class="act-badge">${escapeHtml(order.orderNumber)}</div>

@@ -21,11 +21,12 @@ export { generateWarrantyRemediationActHtml } from "./warrantyRemediationActHtml
 export function generateWarrantyCertificateHtml(data: WarrantyCertificateData): string {
 	const { patient, doctor, clinic, items, calculation, certificateId, issueDate, qrCodeSvg, integrityHash } = data;
 
-	const clinicName = clinic?.name?.trim() || "Стоматологическая клиника";
+	const clinicName = clinic?.name?.trim() || "";
 	const clinicLegalName = clinic?.legalName?.trim() || clinicName;
 	const clinicLicenseNumber = clinic?.licenseNumber?.trim() || "";
 	const clinicAddress = clinic?.address?.trim() || "";
 	const clinicPhone = clinic?.phone?.trim() || "";
+	const legalMeta = [clinicLegalName, clinicLicenseNumber ? `Лицензия № ${clinicLicenseNumber}` : ""].filter(Boolean).join(" • ");
 	const contactMeta = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean).join(" • ");
 	const doctorFullName = doctor?.fullName?.trim() || "________________________";
 	const patientFullName = patient?.fullName?.trim() || "________________________";
@@ -55,8 +56,8 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
       <div class="clinic-logo-block">
         <div class="clinic-emblem">D</div>
         <div class="clinic-info">
-          <h1>${escapeHtml(clinicName)}</h1>
-          <div class="legal">${escapeHtml(clinicLegalName)}${clinicLicenseNumber ? ` • Лицензия № ${escapeHtml(clinicLicenseNumber)}` : ""}</div>
+          ${clinicName ? `<h1>${escapeHtml(clinicName)}</h1>` : ""}
+          ${legalMeta ? `<div class="legal">${escapeHtml(legalMeta)}</div>` : ""}
           ${contactMeta ? `<div class="legal">${escapeHtml(contactMeta)}</div>` : ""}
         </div>
       </div>

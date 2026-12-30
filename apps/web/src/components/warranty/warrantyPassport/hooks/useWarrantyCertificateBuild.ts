@@ -47,8 +47,8 @@ export function useWarrantyCertificateBuild({
 }: UseWarrantyCertificateBuildParams) {
 	const doctorName = rawDoctorName?.trim() || "";
 	const doctorSpecialty = rawDoctorSpecialty || "Врач-стоматолог";
-	const clinicName = rawClinicName || "ООО «Стоматологическая клиника»";
-	const clinicLegalName = rawClinicLegalName || "ООО «Стоматологическая клиника»";
+	const clinicName = (rawClinicName ?? "").trim();
+	const clinicLegalName = (rawClinicLegalName ?? "").trim();
 	const clinicLicenseNumber = rawClinicLicenseNumber || "Лицензия на медицинскую деятельность";
 	const clinicAddress = rawClinicAddress || "Адрес клиники";
 	const clinicPhone = rawClinicPhone || "Телефон клиники";

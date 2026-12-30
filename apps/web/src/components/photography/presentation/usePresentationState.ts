@@ -67,7 +67,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 	const [afterLabel, setAfterLabel] = useState(props.initialAfterLabel || 'После лечения');
 	const [beforeShade, setBeforeShade] = useState(props.initialBeforeShade);
 	const [afterShade, setAfterShade] = useState(props.initialAfterShade);
-	const [clinicName, setClinicName] = useState(props.initialClinicName || 'Стоматологическая клиника');
+	const [clinicName, setClinicName] = useState(props.initialClinicName?.trim() || '');
 	const [patientName, setPatientName] = useState(props.initialPatientName || '');
 	const [clinicalStages, setClinicalStages] = useState<readonly PresentationClinicalStage[]>(props.initialClinicalStages ?? []);
 	const [showcasePayload, setShowcasePayload] = useState<PatientShowcasePayload | undefined>(props.initialShowcasePayload);
@@ -148,7 +148,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 				if (typeof parsedRaw.afterLabel === 'string' && parsedRaw.afterLabel) setAfterLabel(parsedRaw.afterLabel);
 				if (typeof parsedRaw.beforeShade === 'string' && parsedRaw.beforeShade) setBeforeShade(parsedRaw.beforeShade);
 				if (typeof parsedRaw.afterShade === 'string' && parsedRaw.afterShade) setAfterShade(parsedRaw.afterShade);
-				if (typeof parsedRaw.clinicName === 'string' && parsedRaw.clinicName) setClinicName(parsedRaw.clinicName);
+				if (typeof parsedRaw.clinicName === 'string' && parsedRaw.clinicName.trim()) setClinicName(parsedRaw.clinicName.trim());
 				if (typeof parsedRaw.patientName === 'string' && parsedRaw.patientName) setPatientName(parsedRaw.patientName);
 				if (Array.isArray(parsedRaw.clinicalStages)) {
 					setClinicalStages(parsedRaw.clinicalStages.filter(isPresentationClinicalStage));
@@ -180,7 +180,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 			if (p.afterLabel !== undefined) setAfterLabel(p.afterLabel);
 			if (p.beforeShade !== undefined) setBeforeShade(p.beforeShade);
 			if (p.afterShade !== undefined) setAfterShade(p.afterShade);
-			if (p.clinicName !== undefined) setClinicName(p.clinicName);
+			if (p.clinicName !== undefined) setClinicName(p.clinicName.trim());
 			if (p.patientName !== undefined) setPatientName(p.patientName);
 			if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
 			if (p.showcasePayload !== undefined) setShowcasePayload(p.showcasePayload);

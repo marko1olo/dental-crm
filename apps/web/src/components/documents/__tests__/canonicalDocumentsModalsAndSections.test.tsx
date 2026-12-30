@@ -78,8 +78,11 @@ describe("Canonical Documents Modals and Sections (Red Team Inquisition)", () =>
 
 		assert.ok(html.includes("consent-studio-modal"), "Must render modal container");
 		assert.ok(html.includes("Студия информированных согласий") || html.includes("Согласия и договоры"), "Must reference statutory consent");
-		assert.ok(html.includes("Печать чистого бланка А4") || html.includes("Печать бланка А4"), "Must render print button");
-		assert.ok(html.includes("Чистый бланк"), "Must render blank print button");
+		assert.ok(html.includes('data-testid="btn-print-blank-consent"'), "Must render blank consent print button");
+		assert.ok(html.includes("Печать чистого бланка А4"), "Must render blank A4 print button label");
+		assert.ok(html.includes('data-testid="btn-confirm-paper-signed"'), "Must render paper signature confirmation button");
+		assert.ok(html.includes("Подпись на бумаге"), "Must render paper confirmation label");
+		assert.ok(html.includes('data-testid="btn-batch-sign-consents"'), "Must render primary sign & print button");
 	});
 
 	it("renders FnsTaxCertificateModal with KND 1151156 and statutory code separation", () => {
@@ -123,13 +126,18 @@ describe("Canonical Documents Modals and Sections (Red Team Inquisition)", () =>
 				onClose={() => {}}
 				patient={mockPatient}
 				doctorName="Воронов А.В."
+				initialSelectedDrugIds={["amoxiclav_875_125"]}
+				disablePortal={true}
 			/>,
 		);
 
-		assert.ok(html.includes("prescription-form-107-modal") || html.includes("prescription-modal"), "Must render modal container");
-		assert.ok(html.includes("Рецептурный бланк"), "Must render human-readable prescription blank title");
-		assert.ok(html.includes("Rp.:"), "Must render Latin Recipe prefix");
-		assert.ok(html.includes("Печать рецепта"), "Must render print button");
+		assert.ok(html.includes('data-testid="prescription-modal"'), "Must render modal container");
+		assert.ok(html.includes("Рецепт и лист назначений"), "Must render human-readable prescription modal title");
+		assert.ok(html.includes("Лист назначений и рецепт А5"), "Must render human-readable A5 sheet title");
+		assert.ok(html.includes("Rp.:"), "Must render Latin Recipe prefix for selected drug");
+		assert.ok(html.includes('data-testid="print-prescription-btn"'), "Must render print button testid");
+		assert.ok(html.includes("Печать"), "Must render print button label");
+		assert.ok(html.includes("Распечатать лист назначений А5"), "Must render print button accessible title");
 	});
 
 	it("guarantees zero raw emojis and zero dev jargon in rendered canonical modals", () => {

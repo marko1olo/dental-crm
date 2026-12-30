@@ -20,6 +20,7 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 	state, onModeChange, onThemeToggle, onFullscreenToggle, onClose,
 }) => {
 	const { clinicName, patientName, mode, isFullscreen, theme, colors } = state;
+	const cleanClinicName = clinicName.trim();
 	const isLight = theme === 'light';
 
 	return (
@@ -39,17 +40,17 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 				</div>
 				<div>
 					<h1 style={{ fontSize: '16px', fontWeight: 700, margin: 0, letterSpacing: '0.02em', color: colors.titleColor }}>
-						{clinicName}
+						{cleanClinicName || 'Презентация улыбки'}
 					</h1>
-					<div style={{ fontSize: '12px', color: colors.mutedText, display: 'flex', alignItems: 'center', gap: '6px' }}>
-						<span>Презентация улыбки</span>
-						{patientName && (
-							<>
-								<span>•</span>
+					{cleanClinicName || patientName ? (
+						<div style={{ fontSize: '12px', color: colors.mutedText, display: 'flex', alignItems: 'center', gap: '6px' }}>
+							{cleanClinicName ? <span>Презентация улыбки</span> : null}
+							{cleanClinicName && patientName ? <span>•</span> : null}
+							{patientName ? (
 								<span style={{ color: colors.text, fontWeight: 600 }}>{patientName}</span>
-							</>
-						)}
-					</div>
+							) : null}
+						</div>
+					) : null}
 				</div>
 			</div>
 

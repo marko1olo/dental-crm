@@ -53,7 +53,7 @@ export function useWarrantyRemediationState({
 			certificateId, toothNumber: tooth, originalWorkTitle: matchedItem?.clinicalWorkTitle || "Ранее выполненная работа",
 			defectType: selectedDefectType, doctorName: doctorName || "Лечащий врач-стоматолог", doctorSpecialty: doctorSpecialty || "Врач-стоматолог",
 			patientFullName: patient?.fullName || "Пациент стоматологической клиники", patientCardNumber: patient?.cardNumber || "МК-2026",
-			clinicName: clinicName || "Стоматологическая клиника", customFinding: customRemediationFinding,
+			clinicName: (clinicName ?? "").trim(), customFinding: customRemediationFinding,
 			customAction: customRemediationAction, materials: remediationMaterials, notes: remediationNotes,
 		});
 

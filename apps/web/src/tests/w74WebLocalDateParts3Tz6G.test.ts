@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { computeCampaignMonthsCutoffIso } from "../components/communications/campaignPanel/useCampaignPanel";
 import { generateTaxCertificateTemplate } from "../components/consents/consentCatalogData";
-import { generateDeterministicWasteActIdentifiers } from "../components/inventory/deductionModules/classBWasteIdentifiers";
+import {
+	generateClassBWasteSealAndBarcode,
+	generateDoctorShiftNumber,
+} from "@dental/shared";
 import {
 	getDatesForPeriodPreset,
 	getDefaultPayrollPeriod,
@@ -99,16 +102,27 @@ describe("W74 local_date_year_or_parts — Web Domain New Year Boundary in 3 Tim
 		});
 	});
 
-	it("2. Class B waste identifiers, warranty certificates & remediation orders honor clinicTimezone", () => {
+	it("2. Class B waste seal/barcode, doctor shift numbers, warranty certificates & remediation orders honor clinicTimezone", () => {
 		for (const row of NEW_YEAR_MATRIX) {
-			const waste = generateDeterministicWasteActIdentifiers(NEW_YEAR_EVE_UTC, 42, row.tz);
-			assert.equal(waste.actNumber, `АКТ-ОТХОД-Б-${row.eveCompact}-0042`);
-			assert.equal(waste.sealNumber, `ПЛ-Б-${row.eveYear}-0042`);
-			assert.equal(waste.barcode, `WASTE-CLASS_B-DENT-${row.eveCompact}-0042`);
+			const waste = generateClassBWasteSealAndBarcode(new Date(NEW_YEAR_EVE_UTC), {
+				sequenceNumber: 42,
+				clinicTimezone: row.tz,
+			});
+			assert.equal(waste.sealNumber, `ПЛ-Б-${row.eveYear}-01042`);
+			assert.equal(waste.barcode, `WASTE-CLASS_B-DENT-${row.eveCompact}-1042`);
+
+			const shiftEve = generateDoctorShiftNumber(NEW_YEAR_EVE_UTC, {
+				sequenceNumber: 42,
+				clinicTimezone: row.tz,
+			});
+			assert.equal(shiftEve, `СМ-${row.eveCompact}-42`);
 
 			// Pure calendar date stays untouched across all timezones
-			const wastePure = generateDeterministicWasteActIdentifiers("2026-12-31", 7, row.tz);
-			assert.equal(wastePure.actNumber, "АКТ-ОТХОД-Б-20261231-0007");
+			const shiftPure = generateDoctorShiftNumber("2026-12-31", {
+				sequenceNumber: 7,
+				clinicTimezone: row.tz,
+			});
+			assert.equal(shiftPure, "СМ-20261231-07");
 
 			const certId = generateCertificateId("WAR", 15, {
 				clinicTimezone: row.tz,

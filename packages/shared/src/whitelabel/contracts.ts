@@ -3,7 +3,7 @@ import { z } from "zod";
 export const CLINIC_SLUG_REGEX = /^[a-z][a-z0-9_-]{1,40}$/;
 export const ANDROID_PACKAGE_ID_REGEX = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,5}$/;
 export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-export const DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR = "#0D9488";
+export const DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR = "#0F766E";
 export const DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR = "#F8FAFC";
 
 export function isSafePublicHttpsUrl(rawUrl: string): boolean {

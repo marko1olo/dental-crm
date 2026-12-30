@@ -76,10 +76,11 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 		formatPrescriptionDateRu(prescriptionDate) ||
 		formatInClinicTz(new Date(), clinicTimezone || DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
 	const formattedBirthDate = formatPrescriptionDateRu(patientBirthDate);
-	const resolvedClinicName = clinicName.trim() || "Стоматологическая клиника";
+	const resolvedClinicName = clinicName.trim();
 	const cleanAddress = clinicAddress.trim();
 	const cleanPhone = clinicPhone.trim();
 	const cleanOgrn = clinicOgrn.trim();
+	const hasClinicHeaderInfo = Boolean(resolvedClinicName || cleanAddress || cleanPhone || cleanOgrn);
 	const cleanPatientName = patientName.trim();
 	const cleanCardNumber = medicalCardNumber.trim();
 	const cleanDoctorName = doctorName.trim();
@@ -92,24 +93,28 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 			className={`prescription-print-sheet max-w-full w-full bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] p-5 sm:p-6 rounded-2xl shadow-sm flex flex-col gap-4 select-text font-sans ${className}`}
 		>
 			<div className="flex items-start justify-between border-b border-[var(--line)] pb-3.5 gap-4">
-				<div className="flex flex-col gap-1 min-w-0">
-					<div className="flex items-center gap-2">
-						<span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0" />
-						<h3 className="text-sm font-bold tracking-tight text-[var(--ink)] leading-snug">
-							{resolvedClinicName}
-						</h3>
+				{hasClinicHeaderInfo ? (
+					<div className="flex flex-col gap-1 min-w-0">
+						{resolvedClinicName ? (
+							<div className="flex items-center gap-2">
+								<span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0" />
+								<h3 className="text-sm font-bold tracking-tight text-[var(--ink)] leading-snug">
+									{resolvedClinicName}
+								</h3>
+							</div>
+						) : null}
+						{cleanAddress || cleanPhone ? (
+							<p className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] leading-snug">
+								{[cleanAddress, cleanPhone ? `Тел.: ${cleanPhone}` : ""].filter(Boolean).join(" · ")}
+							</p>
+						) : null}
+						{cleanOgrn ? (
+							<p className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] font-mono">{cleanOgrn}</p>
+						) : null}
 					</div>
-					{cleanAddress || cleanPhone ? (
-						<p className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] leading-snug">
-							{[cleanAddress, cleanPhone ? `Тел.: ${cleanPhone}` : ""].filter(Boolean).join(" · ")}
-						</p>
-					) : null}
-					{cleanOgrn ? (
-						<p className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] font-mono">{cleanOgrn}</p>
-					) : null}
-				</div>
+				) : null}
 
-				<div className="flex flex-col items-end shrink-0 text-right">
+				<div className={`flex flex-col items-end shrink-0 text-right ${hasClinicHeaderInfo ? "" : "ml-auto"}`}>
 					{resolvedSeriesNumber ? (
 						<div
 							className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${isSpecial ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300" : "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)]"}`}

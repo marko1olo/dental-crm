@@ -68,7 +68,7 @@ export function createWarrantyRemediationOrder(params: {
 		doctorSpecialty: params.doctorSpecialty,
 		patientFullName: params.patientFullName,
 		patientCardNumber: params.patientCardNumber,
-		clinicName: params.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»",
+		clinicName: (params.clinicName ?? "").trim(),
 		performedAtIso,
 		status: "completed",
 		doctorNotes: params.notes,

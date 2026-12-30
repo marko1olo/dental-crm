@@ -201,9 +201,21 @@ test("Мандат 8e / 8x: DicomViewerModalHeader, Dropzone и Footer ренд�
 });
 
 test("Мандат 8e: DirectRvgCaptureModal экспортирует .dcm, а IncomingCallPopup не прерывает приём врача", () => {
-	const filename = getDirectRvgExportFileName(["16", "26"], "МК-42");
-	assert.ok(filename.endsWith(".dcm"), `Ожидали расширение .dcm, получили ${filename}`);
-	assert.equal(filename.endsWith(".jpg"), false);
+	const dicomExport = getDirectRvgExportFileName(["16", "26"], "МК-42", true, "data:image/jpeg;base64,123");
+	assert.equal(dicomExport.isDicom, true);
+	assert.equal(dicomExport.filename, "RVG_Tooth_16_26_МК-42.dcm");
+	assert.equal(dicomExport.mimeType, "application/dicom");
+
+	const jpegExport = getDirectRvgExportFileName(["16", "26"], "МК-42", false, "data:image/jpeg;base64,123");
+	assert.equal(jpegExport.isDicom, false);
+	assert.equal(jpegExport.filename, "RVG_Tooth_16_26_МК-42.jpg");
+	assert.equal(jpegExport.mimeType, "image/jpeg");
+	assert.equal(jpegExport.filename.endsWith(".dcm"), false);
+
+	const pngExport = getDirectRvgExportFileName(["16", "26"], "МК-42", false, "data:image/png;base64,123");
+	assert.equal(pngExport.isDicom, false);
+	assert.equal(pngExport.filename, "RVG_Tooth_16_26_МК-42.png");
+	assert.equal(pngExport.mimeType, "image/png");
 
 	const prevRole = useAppStore.getState().selectedWorkspaceRole;
 	useAppStore.setState({ selectedWorkspaceRole: "doctor" });
