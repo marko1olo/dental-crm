@@ -58,14 +58,12 @@ export const DEFAULT_APPROVED_TEMPLATES: WhatsAppTemplateDefinition[] = [
 export const templateSyncIdempotencyOptionsWithOrgIdContext = {
 	schema: {
 		description:
-			"WhatsApp templates catalog synchronization with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+			"WhatsApp templates catalog synchronization with mandatory RFC 9562 Idempotency-Key",
 		headers: {
 			type: "object",
 			properties: {
 				"idempotency-key": { type: "string" },
 				"x-idempotency-key": { type: "string" },
-				"organizationid": { type: "string" },
-				"x-organization-id": { type: "string" },
 			},
 		},
 	},

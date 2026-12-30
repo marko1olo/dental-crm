@@ -219,15 +219,19 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 	});
 
 	describe("2. Idempotency-Key & Header Schema Validation", () => {
-		test("n3ConfigHeadersSchema validates optional UUID format", () => {
+		test("n3ConfigHeadersSchema validates optional idempotency-key UUID and ignores legacy organizationid", () => {
 			const validHeaders = {
 				"idempotency-key": "a0000000-0000-0000-0000-000000000001",
-				organizationid: "b0000000-0000-0000-0000-000000000002",
 			};
 			assert.equal(n3ConfigHeadersSchema.safeParse(validHeaders).success, true);
 
 			const emptyHeaders = {};
 			assert.equal(n3ConfigHeadersSchema.safeParse(emptyHeaders).success, true);
+
+			const ignoredLegacyOrg = {
+				organizationid: "not-a-uuid-ignored",
+			};
+			assert.equal(n3ConfigHeadersSchema.safeParse(ignoredLegacyOrg).success, true);
 
 			const invalidHeaders = {
 				"idempotency-key": "not-a-valid-uuid",

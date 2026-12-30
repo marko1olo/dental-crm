@@ -14,14 +14,12 @@ import { registerVisitPerioRoutes } from "./visitPerioRoutes.js";
 
 const visitMutationRouteSchema: Record<string, unknown> = {
 	description:
-		"Visit mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		"Visit mutation with mandatory RFC 9562 Idempotency-Key",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 };

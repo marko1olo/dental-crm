@@ -173,9 +173,6 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			const resWithoutHeader = await app.inject({
 				method: "POST",
 				url: "/api/fiscal/receipts",
-				headers: {
-					organizationid: "00000000-0000-7000-8000-000000000099",
-				},
 				payload: {
 					patientId: "00000000-0000-7000-8000-000000000001",
 					operationType: "income",

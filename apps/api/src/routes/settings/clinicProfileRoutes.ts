@@ -204,14 +204,12 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 	};
 
 	const clinicProfileMutationSchema = {
-		description: "Clinic profile mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		description: "Clinic profile mutation with mandatory RFC 9562 Idempotency-Key",
 		headers: {
 			type: "object",
 			properties: {
 				"idempotency-key": { type: "string" },
 				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;

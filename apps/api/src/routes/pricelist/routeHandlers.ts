@@ -62,14 +62,12 @@ const PRICELIST_WRITE_AUTH_OPTIONS = {
 
 const pricelistMutationSchema = {
 	description:
-		"Pricelist mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		"Pricelist mutation with mandatory RFC 9562 Idempotency-Key",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 } as const;

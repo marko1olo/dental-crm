@@ -48,14 +48,12 @@ const OUTBOX_AUTH_OPTIONS = {
 
 const outboxMutationSchema = {
 	description:
-		"Communications outbox mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		"Communications outbox mutation with mandatory RFC 9562 Idempotency-Key",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 } as const;

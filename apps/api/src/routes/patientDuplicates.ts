@@ -180,8 +180,6 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 			properties: {
 				"idempotency-key": { type: "string" },
 				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
 			},
 		},
 	} as const;

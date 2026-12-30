@@ -20,7 +20,6 @@ const N3_AUTH_OPTIONS = {
 export const n3ConfigHeadersSchema = z
 	.object({
 		"idempotency-key": z.string().uuid().optional(),
-		organizationid: z.string().uuid().optional(),
 	})
 	.passthrough();
 
@@ -74,7 +73,7 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 				reply.status(400).send({
 					ok: false,
 					error: "ValidationError",
-					message: "Некорректный формат заголовков (idempotency-key / organizationid).",
+					message: "Некорректный формат заголовка idempotency-key.",
 					issues: headerValidation.error.issues,
 				});
 				return;

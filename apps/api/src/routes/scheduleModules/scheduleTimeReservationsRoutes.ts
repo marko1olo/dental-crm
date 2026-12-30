@@ -54,14 +54,12 @@ const reservationParamsSchema = z
 
 const reservationMutationSchema = {
 	description:
-		"Schedule time reservation mutation with RFC 9562 Idempotency-Key and organizationId tenant isolation",
+		"Schedule time reservation mutation with RFC 9562 Idempotency-Key",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 } as const;

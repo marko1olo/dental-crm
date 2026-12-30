@@ -32,14 +32,12 @@ const PRESCRIPTION_WRITE_AUTH = {
 } as const;
 
 const prescriptionMutationSchema: Record<string, unknown> = {
-	description: "Prescription mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
+	description: "Prescription mutation with mandatory RFC 9562 Idempotency-Key",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 };
