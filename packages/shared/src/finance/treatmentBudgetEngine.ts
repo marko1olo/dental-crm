@@ -573,6 +573,7 @@ export interface GenerateEstimateA4Options {
 	readonly contractNumber?: string;
 	readonly contractDate?: string;
 	readonly customNotes?: string | null;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 function formatRubKopecks(kopecks: number): string {
@@ -612,6 +613,11 @@ export function generateStatutoryEstimateA4Html(
 	const discountRub = formatRubKopecks(budget.totalDiscountKopecks);
 	const grandTotalRub = formatRubKopecks(budget.grandTotalKopecks);
 	const amountWords = escapeXml(amountToWordsRu(budget.grandTotalKopecks));
+
+	const clinicTz = resolveClinicTimeZone(options?.clinicTimezone);
+	const issueDateIso = budget.createdAt
+		? toIsoDateString(new Date(budget.createdAt), clinicTz)
+		: toIsoDateString(new Date(), clinicTz);
 
 	const contractRef = options?.contractNumber
 		? `к Договору на оказание платных медицинских услуг № ${escapeXml(options.contractNumber)}${options.contractDate ? ` от ${escapeXml(options.contractDate)}` : ""}`
@@ -699,7 +705,7 @@ tr { page-break-inside: avoid; }
 </div>
 <div style="text-align: center; margin-bottom: 12px;">
 <div style="font-size: 15px; font-weight: bold; text-transform: uppercase;">Смета на предоставление платных медицинских услуг</div>
-<div style="font-size: 12px; font-weight: 600; margin-top: 2px;">№ ${escapeXml(budget.budgetNumber)} от ${escapeXml(budget.createdAt ? toIsoDateString(new Date(budget.createdAt)) : toIsoDateString(new Date()))} г.</div>
+<div style="font-size: 12px; font-weight: 600; margin-top: 2px;">№ ${escapeXml(budget.budgetNumber)} от ${escapeXml(issueDateIso)} г.</div>
 </div>
 <table style="margin-bottom: 10px; font-size: 11px;">
 <tr>

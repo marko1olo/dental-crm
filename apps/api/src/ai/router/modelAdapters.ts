@@ -22,7 +22,7 @@ import {
 	GROQ_QWEN_MAX_OUTPUT_TOKENS,
 	MIN_REASONING_MAX_TOKENS,
 } from "./routerTypes.js";
-import { maskApiKey } from "./keyPoolManager.js";
+import { maskApiKey, maskKeysInText } from "./keyPoolManager.js";
 import {
 	normalizeRfOrLocalChatProvider,
 	resolveGigaChatAccessToken,
@@ -754,23 +754,25 @@ export async function validateUniversalApiKeyLive(
 	}
 
 	if (prov === "anthropic") {
-		const anthropicBaseUrl = (customBaseUrl || "https://api.anthropic.com/v1").replace(/\/+$/, "");
+		// Native Anthropic Messages API (https://platform.claude.com/docs/en/api/messages):
+		// POST /v1/messages requires x-api-key (or Authorization: Bearer) + anthropic-version.
+		// Supported versions: https://platform.claude.com/docs/en/api/versioning ("2023-06-01" remains supported).
+		const anthropicBaseUrl = normalizeAnthropicBaseUrl(customBaseUrl);
 		const model =
 			targetModel ||
 			resolveActivePreferredModelForProvider("anthropic") ||
 			SEED_MODEL_MANIFEST_V2.providerDefaults?.anthropic ||
 			"";
-		try {
-			const controller = new AbortController();
-			const timeout = setTimeout(() => controller.abort(), 8000);
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 8000);
 		timeout.unref?.();
-
+		try {
 			const response = await fetchFn(`${anthropicBaseUrl}/messages`, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
-					"x-api-key": apiKey.trim(),
-					"anthropic-version": "2023-06-01",
+					"x-api-key": effectiveKey,
+					"anthropic-version": ANTHROPIC_API_VERSION,
 				},
 				body: JSON.stringify({
 					model,
@@ -780,7 +782,6 @@ export async function validateUniversalApiKeyLive(
 				signal: controller.signal,
 			});
 
-			clearTimeout(timeout);
 			const latencyMs = Date.now() - start;
 
 			if (response.ok) {
@@ -802,7 +803,7 @@ export async function validateUniversalApiKeyLive(
 				keyMask,
 				latencyMs,
 				baseUrl: anthropicBaseUrl,
-				error: `HTTP ${response.status}: ${errBody.slice(0, 150)}`,
+				error: `HTTP ${response.status}: ${maskKeysInText(errBody).slice(0, 150)}`,
 			};
 		} catch (err) {
 			return {
@@ -812,8 +813,10 @@ export async function validateUniversalApiKeyLive(
 				keyMask,
 				latencyMs: Date.now() - start,
 				baseUrl: anthropicBaseUrl,
-				error: err instanceof Error ? err.message : String(err),
+				error: maskKeysInText(err instanceof Error ? err.message : String(err)),
 			};
+		} finally {
+			clearTimeout(timeout);
 		}
 	}
 
@@ -939,6 +942,41 @@ function collectUniqueEnvKeys(envValues: readonly (string | undefined)[]): strin
 export const DEFAULT_MODULAR_BASE_URL = "https://api.modular.com/v1";
 export const DEFAULT_CLOPTIMA_BASE_URL = "https://api.cloptima.ai/v1/ai";
 export const DEFAULT_DL_NEW_BASE_URL = "https://api.dl.new/v1";
+export const DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1";
+/**
+ * Supported Anthropic Messages API version header (`POST /v1/messages`).
+ * Source: https://platform.claude.com/docs/en/api/versioning ("2023-06-01" remains supported; latest "2026-10-21").
+ */
+export const ANTHROPIC_API_VERSION = "2023-06-01";
+
+/**
+ * Normalizes Anthropic base URLs so bare `https://api.anthropic.com` / `https://api.anthropic.com/`
+ * resolves to `https://api.anthropic.com/v1` (avoiding 404 on `/messages` and `/chat/completions`).
+ */
+export function normalizeAnthropicBaseUrl(rawUrl?: string | null): string {
+	const trimmed = (rawUrl ?? "").trim().replace(/\/+$/, "");
+	if (!trimmed) {
+		return DEFAULT_ANTHROPIC_BASE_URL;
+	}
+	if (trimmed.toLowerCase() === "https://api.anthropic.com") {
+		return DEFAULT_ANTHROPIC_BASE_URL;
+	}
+	return trimmed;
+}
+
+/**
+ * Detects Anthropic OpenAI-SDK compatibility endpoints (`POST /v1/chat/completions`).
+ * Source: https://platform.claude.com/docs/en/api/openai-sdk
+ */
+export function isAnthropicOpenAiCompatEndpoint(
+	provider?: string | null,
+	baseUrl?: string | null,
+): boolean {
+	const lowerBase = (baseUrl ?? "").trim().toLowerCase();
+	if (lowerBase.includes("api.anthropic.com")) return true;
+	const lowerProv = (provider ?? "").trim().toLowerCase();
+	return lowerProv === "anthropic";
+}
 
 /**
  * Returns the effective base URL for Modular Platform OpenAI-compatible API.
@@ -1401,6 +1439,7 @@ const STREAM_USAGE_SUPPORTED_PROVIDERS = new Set([
 	"groq",
 	"gemini",
 	"google",
+	"anthropic",
 	"agentrouter",
 	"modular",
 	"cloptima",
@@ -1431,8 +1470,7 @@ export function supportsStreamIncludeUsage(
 		lowerProv === "yandex" ||
 		lowerProv === "yandexgpt" ||
 		lowerProv === "gigachat" ||
-		lowerProv === "sber" ||
-		lowerProv === "anthropic"
+		lowerProv === "sber"
 	) {
 		return false;
 	}
@@ -1451,6 +1489,7 @@ export function supportsStreamIncludeUsage(
 		if (
 			lowerBase.includes("api.deepseek.com") ||
 			lowerBase.includes("api.openai.com") ||
+			lowerBase.includes("api.anthropic.com") ||
 			lowerBase.includes("openrouter.ai") ||
 			lowerBase.includes("api.groq.com") ||
 			lowerBase.includes("generativelanguage.googleapis.com") ||
@@ -1921,6 +1960,7 @@ export function supportsStrictToolCalling(
 		isGroqModel(targetModel) ||
 		prov === "gemini" ||
 		prov === "google" ||
+		prov === "anthropic" ||
 		prov === "ollama" ||
 		prov === "local_ollama" ||
 		prov === "yandexgpt" ||
@@ -1929,6 +1969,7 @@ export function supportsStrictToolCalling(
 		prov === "openrouter" ||
 		prov === "groq" ||
 		lowerBase.includes("generativelanguage.googleapis.com") ||
+		lowerBase.includes("api.anthropic.com") ||
 		lowerBase.includes("openrouter.ai") ||
 		lowerBase.includes("api.groq.com") ||
 		lowerBase.includes("11434") ||
@@ -1968,6 +2009,10 @@ export function buildChatPayload(
 	const targetModel = params.model || defaultModel;
 	const effectiveBaseUrl = options?.baseUrl ?? params.baseUrl;
 	const isGeminiThinking = isGeminiThinkingModel(targetModel);
+	const isAnthropicCompat = isAnthropicOpenAiCompatEndpoint(
+		params.provider,
+		effectiveBaseUrl,
+	);
 	const isAgentRouter =
 		isAgentRouterEndpoint(params.provider, effectiveBaseUrl) && !isGeminiThinking;
 	const isGroq = isGroqEndpoint(targetModel, params.provider, effectiveBaseUrl);
@@ -2010,8 +2055,17 @@ export function buildChatPayload(
 		stream,
 	};
 
+	// Anthropic OpenAI-SDK compatibility (https://platform.claude.com/docs/en/api/openai-sdk):
+	// - Omit default temperature (newer models reject temperature < 1 with HTTP 400).
+	// - Never send temperature and top_p together (returns HTTP 400).
 	if (!modelForbidsTemperature(targetModel)) {
-		payload.temperature = params.temperature ?? DEFAULT_CLINICAL_TEMPERATURE;
+		if (isAnthropicCompat) {
+			if (params.temperature !== undefined) {
+				payload.temperature = params.temperature;
+			}
+		} else {
+			payload.temperature = params.temperature ?? DEFAULT_CLINICAL_TEMPERATURE;
+		}
 	}
 
 	const forbidReasoningEffort =
@@ -2035,14 +2089,26 @@ export function buildChatPayload(
 		payload.stream_options = { include_usage: true };
 	}
 
-	if (params.top_p !== undefined) payload.top_p = params.top_p;
-	if (params.frequency_penalty !== undefined)
-		payload.frequency_penalty = params.frequency_penalty;
-	if (params.presence_penalty !== undefined)
-		payload.presence_penalty = params.presence_penalty;
+	if (params.top_p !== undefined && !(isAnthropicCompat && "temperature" in payload)) {
+		payload.top_p = params.top_p;
+	}
+	if (!isAnthropicCompat) {
+		if (params.frequency_penalty !== undefined)
+			payload.frequency_penalty = params.frequency_penalty;
+		if (params.presence_penalty !== undefined)
+			payload.presence_penalty = params.presence_penalty;
+	}
 	if (params.stop !== undefined) payload.stop = params.stop;
 	if (params.response_format && !isGemma && options?.stripResponseFormat !== true) {
-		payload.response_format = params.response_format;
+		const responseFormatType: string = params.response_format.type;
+		// Anthropic /v1/chat/completions rejects response_format "text" and "json_object" with HTTP 400;
+		// only strict json_schema is accepted (https://platform.claude.com/docs/en/api/openai-sdk).
+		if (
+			!isAnthropicCompat ||
+			(responseFormatType !== "text" && responseFormatType !== "json_object")
+		) {
+			payload.response_format = params.response_format;
+		}
 	}
 
 	if (params.tools && params.tools.length > 0) {

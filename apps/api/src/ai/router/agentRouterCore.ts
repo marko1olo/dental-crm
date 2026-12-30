@@ -69,6 +69,7 @@ import {
 const logger = createApiLogger("aiAgentRouterCore");
 import {
 	buildChatPayload,
+	DEFAULT_ANTHROPIC_BASE_URL,
 	evaluatePreFlightProviderGuard,
 	getCloptimaBaseUrl,
 	getDlNewBaseUrl,
@@ -78,6 +79,7 @@ import {
 	isGeminiModel,
 	isGeminiPenaltyNotEnabledError,
 	isModularModel,
+	normalizeAnthropicBaseUrl,
 	normalizeCloptimaModelName,
 	resolveDefaultGeminiModel,
 	resolveEffectiveKeys,
@@ -371,7 +373,10 @@ function resolveEffectiveChatBaseUrl(params: {
 			normalizedProvider === "openrouter" &&
 			trimmedBaseUrl === "https://openrouter.ai"
 				? "https://openrouter.ai/api/v1"
-				: trimmedBaseUrl;
+				: normalizedProvider === "anthropic" ||
+					  trimmedBaseUrl.toLowerCase() === "https://api.anthropic.com"
+					? normalizeAnthropicBaseUrl(trimmedBaseUrl)
+					: trimmedBaseUrl;
 		return { effectiveBaseUrl: normalizedUrl, honorExplicitBaseUrl: true };
 	}
 
@@ -409,8 +414,10 @@ function resolveEffectiveChatBaseUrl(params: {
 		};
 	}
 	if (normalizedProvider === "anthropic") {
+		// Official Anthropic OpenAI-SDK compatibility endpoint:
+		// https://platform.claude.com/docs/en/api/openai-sdk (Authorization: Bearer, POST /v1/chat/completions)
 		return {
-			effectiveBaseUrl: "https://api.anthropic.com/v1",
+			effectiveBaseUrl: DEFAULT_ANTHROPIC_BASE_URL,
 			honorExplicitBaseUrl: true,
 		};
 	}
@@ -593,7 +600,8 @@ export class AgentRouterClient {
 		const isDlNewProvider =
 			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
 		const trimmedBaseUrl = params.baseUrl?.trim().replace(/\/+$/, "") || "";
-		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const trimmedByokKey = params.apiKey?.trim() || "";
+		const hasByokKey = trimmedByokKey.length > 0;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -643,8 +651,8 @@ export class AgentRouterClient {
 		}
 		const effectiveKeys = useSealedRelay
 			? []
-			: params.apiKey
-				? [params.apiKey]
+			: hasByokKey
+				? [trimmedByokKey]
 				: isAuthOptionalLocal
 					? resolveEffectiveKeys(targetModel, [], params.provider, trimmedBaseUrl || undefined)
 					: this.hasExplicitApiKeys
@@ -657,7 +665,7 @@ export class AgentRouterClient {
 							);
 
 		const attemptsLimit =
-			useSealedRelay || params.apiKey || isAuthOptionalLocal
+			useSealedRelay || hasByokKey || isAuthOptionalLocal
 				? 1
 				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -764,8 +772,8 @@ export class AgentRouterClient {
 			let key: string;
 			if (useSealedRelay) {
 				key = "";
-			} else if (params.apiKey) {
-				key = params.apiKey;
+			} else if (hasByokKey) {
+				key = trimmedByokKey;
 			} else if (isAuthOptionalLocal) {
 				key = effectiveKeys[0] ?? "ollama";
 			} else {
@@ -1278,7 +1286,8 @@ export class AgentRouterClient {
 		const isDlNewProvider =
 			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
 		const trimmedBaseUrl = params.baseUrl?.trim().replace(/\/+$/, "") || "";
-		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const trimmedByokKey = params.apiKey?.trim() || "";
+		const hasByokKey = trimmedByokKey.length > 0;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -1330,8 +1339,8 @@ export class AgentRouterClient {
 		}
 		const effectiveKeys = useSealedRelay
 			? []
-			: params.apiKey
-				? [params.apiKey]
+			: hasByokKey
+				? [trimmedByokKey]
 				: isAuthOptionalLocal
 					? resolveEffectiveKeys(targetModel, [], params.provider, trimmedBaseUrl || undefined)
 					: this.hasExplicitApiKeys
@@ -1344,7 +1353,7 @@ export class AgentRouterClient {
 							);
 
 		const attemptsLimit =
-			useSealedRelay || params.apiKey || isAuthOptionalLocal
+			useSealedRelay || hasByokKey || isAuthOptionalLocal
 				? 1
 				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -1457,8 +1466,8 @@ export class AgentRouterClient {
 			let key: string;
 			if (useSealedRelay) {
 				key = "";
-			} else if (params.apiKey) {
-				key = params.apiKey;
+			} else if (hasByokKey) {
+				key = trimmedByokKey;
 			} else if (isAuthOptionalLocal) {
 				key = effectiveKeys[0] ?? "ollama";
 			} else {

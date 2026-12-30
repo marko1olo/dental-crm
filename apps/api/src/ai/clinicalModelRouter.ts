@@ -8,8 +8,10 @@ import {
 	type AgentRouterChatMessage,
 } from "./router/routerTypes.js";
 import {
+	DEFAULT_ANTHROPIC_BASE_URL,
 	isCloptimaModel,
 	isGroqModel,
+	normalizeAnthropicBaseUrl,
 	resolveDefaultGeminiModel,
 } from "./router/modelAdapters.js";
 import {
@@ -370,6 +372,9 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 				resolveActivePreferredModelForProvider("anthropic", { manifest: activeManifest }) ||
 				SEED_MODEL_MANIFEST_V2.providerDefaults?.anthropic ||
 				"";
+			effectiveBaseUrl = byokBaseUrl
+				? normalizeAnthropicBaseUrl(byokBaseUrl)
+				: DEFAULT_ANTHROPIC_BASE_URL;
 		} else if (provider === "openai") {
 			effectiveModel =
 				byokModel ||
