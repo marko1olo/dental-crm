@@ -54,7 +54,7 @@ export const ImagingStageButtons: React.FC<Props> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onOpenRvgCapture}
-						title="Прямой захват с визиографа (Vatech, EzSensor, KaVo)"
+						title="Прямой захват с визиографа"
 						leftIcon={<Scan size={13} className="text-[var(--primary-text)]" />}
 					>
 						Захват RVG

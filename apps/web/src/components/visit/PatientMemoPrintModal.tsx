@@ -9,11 +9,8 @@ import {
 	HeartPulse,
 } from "lucide-react";
 import { escapeHtml } from "@dental/shared";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	formatInClinicTz,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import {
 	POST_OP_PATIENT_MEMOS,
 	getPostOpPatientMemo,
@@ -77,10 +74,7 @@ export function PatientMemoPrintModal({
 	const resolvedClinicName = clinicName?.trim() || "Стоматологическая клиника";
 	const resolvedClinicAddress = clinicAddress?.trim() || "";
 	const resolvedClinicPhone = clinicPhone?.trim() || "";
-	const resolvedTz = useMemo(() => {
-		const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
-		return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
-	}, [clinicTimezone]);
+	const resolvedTz = useEffectiveClinicTimezone(clinicTimezone);
 	const formattedVisitDate = useMemo(
 		() => formatInClinicTz(referenceDate ?? new Date(), resolvedTz, "DD.MM.YYYY"),
 		[referenceDate, resolvedTz],

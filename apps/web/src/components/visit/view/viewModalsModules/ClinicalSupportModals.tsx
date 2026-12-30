@@ -11,7 +11,8 @@
  * - Информированное добровольное согласие (ИДС)
  */
 
-import React from "react";
+import React, { useContext, useMemo } from "react";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
 import {
 	WarrantyPassportModal,
 	type CompletedTreatmentStage,
@@ -27,11 +28,14 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 import { isDemoShowcaseMode } from "../../../../utils/demoModeEngine";
+import { formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import {
-	DEFAULT_CLINIC_TIMEZONE,
-	formatDateIsoInTimeZone,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+	useEffectiveClinicTimezone,
+} from "../../../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { useAppStore } from "../../../../store/appStore";
 import { showToast } from "../../../GlobalToast";
 import type {
 	VisitModalPatientEntity,
@@ -153,9 +157,57 @@ export interface ClinicalSupportModalsProps {
 	readonly appendToEMKField: (field: string, text: string) => void;
 }
 
-function resolveClinicTimeZone(profile: Record<string, unknown> | undefined): string {
-	const candidate = readOptionalStringProp(profile, "timezone");
-	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+export function resolveClinicalSupportClinicTimezone(
+	profile: Record<string, unknown> | undefined,
+	organization: Record<string, unknown> | undefined,
+	queryClient: QueryClient = denteQueryClient,
+): string {
+	const storeState = useAppStore.getState();
+	const organizationId =
+		readOptionalStringProp(profile, "organizationId") ??
+		readOptionalStringProp(organization, "id") ??
+		storeState.dashboard?.clinicSettings?.profile?.organizationId;
+	return resolveEffectiveClinicTimezone({
+		activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+			queryClient,
+			storeState.activeClinicId,
+			organizationId,
+		),
+		dashboardProfileTimezone:
+			readOptionalStringProp(profile, "timezone") ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone ??
+			null,
+		draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+	});
+}
+
+export function buildCompletedStagesForWarranty(
+	sourceList: unknown,
+	clinicTimezone: string,
+	now: Date = new Date(),
+): CompletedTreatmentStage[] {
+	const todayInClinicTz = formatDateIsoInTimeZone(now, clinicTimezone);
+	return Array.isArray(sourceList)
+		? sourceList.filter(isPlainRecord).map((s, idx: number) => {
+				const title =
+					readOptionalStringProp(s, "name") ||
+					readOptionalStringProp(s, "title") ||
+					readOptionalStringProp(s, "serviceTitle") ||
+					readOptionalStringProp(s, "serviceName") ||
+					"Стоматологическая услуга";
+				const tooth = s.tooth ?? s.toothNumber ?? s.toothCode;
+				const code = s.code ?? s.code804n ?? s.serviceCode;
+				const rawDate = readOptionalStringProp(s, "date");
+				return {
+					stageNumber: idx + 1,
+					stageTitle: title,
+					serviceTitle: title,
+					toothNumber: tooth !== undefined && tooth !== null ? String(tooth) : undefined,
+					serviceCode804n: code !== undefined && code !== null ? String(code) : undefined,
+					performedAt: rawDate || todayInClinicTz,
+				};
+			})
+		: [];
 }
 
 export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
@@ -195,7 +247,12 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 	const activeVisitRec = toRec(dashboardRec?.activeVisit);
 	const activeApptRec = toRec(activeAppointment);
 	const activePatientRec = toRec(activePatient);
-	const clinicTimezone = resolveClinicTimeZone(clinicProfileRec);
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
+	const storeEffectiveTimezone = useEffectiveClinicTimezone();
+	const clinicTimezone = useMemo(
+		() => resolveClinicalSupportClinicTimezone(clinicProfileRec, organizationRec, queryClient),
+		[clinicProfileRec, organizationRec, queryClient, storeEffectiveTimezone],
+	);
 
 	return (
 		<>
@@ -210,28 +267,10 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 					activeVisitRec?.completedServices ||
 					[];
 				const sourceList = fromStore.length > 0 ? fromStore : fromAppt;
-				const todayInClinicTz = formatDateIsoInTimeZone(new Date(), clinicTimezone);
-				const completedStagesForWarranty: CompletedTreatmentStage[] = Array.isArray(sourceList)
-					? sourceList.filter(isPlainRecord).map((s, idx: number) => {
-							const title =
-								readOptionalStringProp(s, "name") ||
-								readOptionalStringProp(s, "title") ||
-								readOptionalStringProp(s, "serviceTitle") ||
-								readOptionalStringProp(s, "serviceName") ||
-								"Стоматологическая услуга";
-							const tooth = s.tooth ?? s.toothNumber ?? s.toothCode;
-							const code = s.code ?? s.code804n ?? s.serviceCode;
-							const rawDate = readOptionalStringProp(s, "date");
-							return {
-								stageNumber: idx + 1,
-								stageTitle: title,
-								serviceTitle: title,
-								toothNumber: tooth !== undefined && tooth !== null ? String(tooth) : undefined,
-								serviceCode804n: code !== undefined && code !== null ? String(code) : undefined,
-								performedAt: rawDate || todayInClinicTz,
-							};
-						})
-					: [];
+				const completedStagesForWarranty = buildCompletedStagesForWarranty(
+					sourceList,
+					clinicTimezone,
+				);
 
 				const initialTeethForWarranty = Array.from(
 					new Set(

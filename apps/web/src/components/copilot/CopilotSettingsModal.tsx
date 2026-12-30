@@ -30,17 +30,18 @@ import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayE
 export interface CopilotSettingsModalProps {
 	isOpen: boolean;
 	embedded?: boolean | undefined;
+	initialTab?: SettingsTab | undefined;
 	onClose: () => void;
 	onOpenMemoryTab?: () => void;
 }
 
 export type SettingsTab = "style" | "voice" | "radiology";
 
-export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: CopilotSettingsModalProps) {
+export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "style", onClose }: CopilotSettingsModalProps) {
 	const settings = useCopilotStore((s) => s.settings);
 	const updateSettings = useCopilotStore((s) => s.updateSettings);
 
-	const [activeTab, setActiveTab] = useState<SettingsTab>("style");
+	const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 	const [trustLevel, setTrustLevelState] = useState<AiTrustLevel>(settings.trustLevel);
 	const [speedMode, setSpeedModeState] = useState<AiSpeedMode>(settings.speedMode);
 	const [showThinkingProcess, setShowThinkingState] = useState<boolean>(settings.showThinkingProcess);
@@ -342,11 +343,11 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Radiology\\Export")}>
 							C:\Radiology\Export
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Planmeca\\Romexis\\Export")}>
-							Romexis
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\CBCT\\Export")}>
+							Аппарат КЛКТ
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Vatech\\Ez3D\\Export")}>
-							Ez3D
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\RVG\\Export")}>
+							Визиограф
 						</DenteButton>
 					</div>
 				</section>

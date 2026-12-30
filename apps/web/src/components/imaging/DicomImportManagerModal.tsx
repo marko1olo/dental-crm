@@ -37,7 +37,7 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 			open={isOpen}
 			onClose={onClose}
 			title="Автодетект КТ и очередей томографов"
-			subtitle="Мониторинг папок Vatech, Planmeca, Sidexis, KaVo с автопривязкой к карте"
+			subtitle="Наблюдение за папками аппаратов КЛКТ с автопривязкой к карте"
 			size="xl"
 			testId="dicom-import-manager-modal"
 			headerActions={
@@ -50,7 +50,7 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 					data-testid="btn-dicom-daemon-scan-now"
 					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />}
 				>
-					{isScanning ? "Сканирование..." : "Сканировать сейчас"}
+					{isScanning ? "Сканируем" : "Сканировать сейчас"}
 				</DenteButton>
 			}
 			footer={

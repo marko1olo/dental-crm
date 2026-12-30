@@ -11,8 +11,9 @@
  *   POST /api/appointments (isCito + allowEmergencyOverride) -> POST /api/appointments/:id/visit.
  */
 
-import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
 	generateUuidV7,
 	type Appointment,
@@ -27,6 +28,11 @@ import { createPatientRecord, PatientConflictError } from "../../services/patien
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { useHotkeyScope } from "../../lib/hotkeys/HotkeyScopeRegistry";
+import {
+	readActiveBranchTimezoneFromQueryClient,
+	resolveEffectiveClinicTimezone,
+} from "../../lib/effectiveClinicTimezone";
+import { denteQueryClient } from "../../lib/queryClient";
 import { useClinicDomainInvalidation } from "../../lib/query/useClinicDomainInvalidation";
 import { searchSmartClinicItems } from "../../lib/search/smartClinicSearch";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -184,7 +190,8 @@ function parseVisitCandidate(
 function resolveDutyDoctorAndChair(
 	dashboard: Dashboard | null | undefined,
 	initialContext?: CitoInitialSlotContext | null,
-): { doctorUserId: string | null; chairId: string | null; timezone?: string | undefined } {
+	queryClient: QueryClient = denteQueryClient,
+): { doctorUserId: string | null; chairId: string | null; timezone: string } {
 	const staff = dashboard?.clinicSettings?.staff ?? [];
 	const activeDoctors = staff.filter(
 		(m) => m.active && (m.role === "doctor" || m.role === "owner"),
@@ -212,11 +219,30 @@ function resolveDutyDoctorAndChair(
 
 	const clinicSettingsRec = asRecord(asRecord(dashboard)?.clinicSettings);
 	const profileRec = asRecord(clinicSettingsRec?.profile);
+	const organizationRec = asRecord(asRecord(dashboard)?.organization);
+	const storeState = useAppStore.getState();
+	const organizationId =
+		readStr(profileRec, "organizationId") ??
+		readStr(organizationRec, "id") ??
+		storeState.dashboard?.clinicSettings?.profile?.organizationId;
+	const dashboardProfileTimezone =
+		readStr(profileRec, "timezone") ??
+		storeState.dashboard?.clinicSettings?.profile?.timezone ??
+		null;
+	const timezone = resolveEffectiveClinicTimezone({
+		activeBranchTimezone: readActiveBranchTimezoneFromQueryClient(
+			queryClient,
+			storeState.activeClinicId,
+			organizationId,
+		),
+		dashboardProfileTimezone,
+		draftProfileTimezone: storeState.clinicProfileDraft?.timezone,
+	});
 
 	return {
 		doctorUserId: dutyDoctor?.id ?? initialContext?.doctorUserId ?? null,
 		chairId: chair?.id ?? initialContext?.chairId ?? null,
-		timezone: readStr(profileRec, "timezone"),
+		timezone,
 	};
 }
 
@@ -231,10 +257,9 @@ function buildCitoTimeWindow(
 			startMs = parsed;
 		}
 	} else if (initialContext?.dateKey) {
-		const tzCandidate = timezone?.trim();
-		const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+		const tz = resolveEffectiveClinicTimezone({ explicitTimezone: timezone });
 		const hhmm = formatInClinicTz(new Date(), tz, "HH:mm");
-		const iso = fromDateTimeLocalValue(`${initialContext.dateKey}T${hhmm}`, timezone);
+		const iso = fromDateTimeLocalValue(`${initialContext.dateKey}T${hhmm}`, tz);
 		const parsed = Date.parse(iso);
 		if (Number.isFinite(parsed)) {
 			startMs = parsed;
@@ -293,6 +318,7 @@ export interface ExecuteCitoIntakeParams {
 	readonly initialContext?: CitoInitialSlotContext | null | undefined;
 	readonly fetchImpl?: ApiFetchFn | undefined;
 	readonly idempotencyKeys?: Partial<CitoIntakeIdempotencyKeys> | undefined;
+	readonly queryClient?: QueryClient | undefined;
 }
 
 /**
@@ -311,6 +337,7 @@ export async function executeCitoEmergencyIntake({
 	initialContext,
 	fetchImpl = fetch,
 	idempotencyKeys,
+	queryClient = denteQueryClient,
 }: ExecuteCitoIntakeParams): Promise<CitoIntakeSuccessResult> {
 	const cleanName = fullName.trim();
 	const e164Phone = toRfPhoneE164(phone);
@@ -389,6 +416,7 @@ export async function executeCitoEmergencyIntake({
 	const { doctorUserId, chairId, timezone } = resolveDutyDoctorAndChair(
 		dashboard,
 		initialContext,
+		queryClient,
 	);
 	const { startsAt, endsAt } = buildCitoTimeWindow(initialContext, timezone);
 
@@ -488,6 +516,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 	onSuccess,
 }) => {
 	const invalidateClinicDomains = useClinicDomainInvalidation();
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
 	const [fullName, setFullName] = useState("");
 	const [phone, setPhone] = useState("");
 	const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
@@ -622,6 +651,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 				dashboard,
 				initialContext,
 				idempotencyKeys: submitIdempotencyKeysRef.current,
+				queryClient,
 			});
 
 			usePatientStore.getState().setSelectedPatientId(result.patient.id);

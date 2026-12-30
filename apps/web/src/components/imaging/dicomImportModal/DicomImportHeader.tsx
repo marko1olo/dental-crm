@@ -31,7 +31,7 @@ export const DicomImportHeader: React.FC<DicomImportHeaderProps> = ({
 				</div>
 				<div>
 					<h2 className="text-base font-bold tracking-tight">Автодетект КТ и очередей томографов</h2>
-					<p className="text-xs opacity-65">Мониторинг папок Vatech, Planmeca, Sidexis, KaVo с автопривязкой к карте</p>
+					<p className="text-xs opacity-65">Наблюдение за папками аппаратов КЛКТ с автопривязкой к карте</p>
 				</div>
 			</div>
 

@@ -66,7 +66,7 @@ export function renderWorkstationSection(
   ) {
     const rawCapture: Obj = isPlainRecord(obj.screen_capture) ? obj.screen_capture : obj;
 
-    const appName = String(rawCapture.appName || rawCapture.targetApp || 'Planmeca Romexis (Визиограф)');
+    const appName = String(rawCapture.appName || rawCapture.targetApp || 'Визиограф (рабочая станция)');
     const dimensions = String(rawCapture.dimensions || `${rawCapture.width || 1440}x${rawCapture.height || 900}`);
     const filePath = String(rawCapture.filePath || rawCapture.path || 'storage/radiology/RVG_scan.png');
     const fileName = filePath.split(/[/\\]/).pop() || 'RVG_scan.png';
@@ -258,7 +258,7 @@ export function renderWorkstationSection(
     obj.fiscal_device !== undefined
   ) {
     const rawDev: Obj = isPlainRecord(obj.fiscal_device) ? obj.fiscal_device : obj;
-    const deviceName = String(rawDev.device || rawDev.name || 'Фискальный регистратор (Атол)');
+    const deviceName = String(rawDev.device || rawDev.name || 'Фискальный регистратор');
     const port = String(rawDev.port || 'COM3 / USB');
     const state = String(rawDev.status || 'Готов к печати кассовых чеков');
 

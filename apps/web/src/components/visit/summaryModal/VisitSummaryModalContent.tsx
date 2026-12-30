@@ -15,11 +15,8 @@ import {
 	User,
 } from "lucide-react";
 import type React from "react";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	formatInClinicTz,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	type RadiologySnapshotItem,
 	VisitSummaryRadiologyGallery,
@@ -89,6 +86,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 	} = state;
 
 	const doctorName = props.doctorName;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(props.clinicTimezone);
 	const hasPayableTotal = effectiveTotalDueRub > 0;
 	const primaryCompleteLabel = isCompleting
 		? "Завершаем приём"
@@ -433,9 +431,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 										Подписано:{" "}
 										{formatInClinicTz(
 											lockedAt,
-											props.clinicTimezone && isValidIanaTimeZone(props.clinicTimezone)
-												? props.clinicTimezone
-												: DEFAULT_CLINIC_TIMEZONE,
+											effectiveClinicTimezone,
 											"DD.MM.YYYY HH:mm",
 										)}
 									</div>
