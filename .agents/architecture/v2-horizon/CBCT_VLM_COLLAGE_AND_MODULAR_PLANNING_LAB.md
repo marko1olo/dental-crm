@@ -1,7 +1,7 @@
 # Живая лаборатория: КЛКТ-коллажи, оптимальность ОПТГ и модульный VLM-пайплайн (`OPEN / NEVER AUTO-CLOSE`)
 
 > **Статус темы:** `🔬 АКТИВНОЕ ИССЛЕДОВАНИЕ — НЕ ЗАКРЫВАТЬ!` К этому документу возвращаемся итеративно на каждой радиологической и AI-волне.  
-> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 5588bf7d75`, `Batch55 = a0ed963427`, `Batch73 = 59fb037712`, `Batch76 = f5a7c9e210`, `Batch83 = 5588bf7d75`)  
+> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 8ad597dfd3`, `Batch55 = a0ed963427`, `Batch73 = 59fb037712`, `Batch76 = f5a7c9e210`, `Batch83 = 5588bf7d75`, `Batch86 = 1065f28663`, `Batch91 = 8ad597dfd3`, **`W0c`: `flash 18/19`**)  
 > **Связанные SSOT:** [`08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md) · [`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md`](./CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md) · [`08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`](./08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md) · [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) · [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md)  
 > **Архивные ревью V2 / V3.1:** `docs/proofs/cbct-collage-v3-lab/` (`98bbb7a64d`, `ACCEPT 9.5/10` по визуальной чистоте — **НЕ** доказывает, что ОПТГ-раскладка оптимальна для диагностической точности слабой/быстрой VLM!).
 
@@ -104,5 +104,26 @@
 - **✅ `59fb037712` (`Batch73`, `20` ф., `+1546/-34`, `10/10 mut`):** подключены все `15` пропсов `PanoramicWorkspace`, проброшены `tilt`/`height`/`offset`/`sharpness` в `R4_SYNTH` (`maxAbsDiff=0` по умолчанию), добавлен живой пересчёт `remeasureArchCurveAdaptiveTrough` на `pointerup` и `Clear→Draw` с сохранением `isManual`.
 - **✅ `f5a7c9e210` (`Batch76`, `13` ф., `9/9 mut`):** `CbctProblemReportModal` смонтирован в шапке и мобильном меню, darkroom-токены исправлены в Light/`sakura`/`warm_sand`.
 - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** `electron/src/imagingFilenameParser.cjs` (`35/35` CJS parity против `@dental/shared`).
-- **Открытые хвосты `08AA`/`CBCT`:** **`panoThicknessMm: 12.0` (`16.0`!)** в `cbctLutMath.ts:103..592` и `CbctContrastPopover.tsx:134,502` vs эталон **`6.0–6.5 мм`** (проверяет `B90 ⏳`); sidecar persistence для `panoTiltMode`/`panoSharpnessAmount`/`panoHeightMm`/`panoLayerOffsetMm`; `useCbctDicomLoader.ts:58` (клон `isAbortError`); `R`/`T` (`area`/`arrow_label`) без drawing handlers.
-- **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ**.
+- **Открытые хвосты `08AA`/`CBCT`:** `panoThicknessMm: 12.0` в `cbctLutMath.ts:592` и `cbctArchProjectionMath.ts:143,208,221` (в `cbctDensityPresets.ts` все `17` строк на `HEAD` уже `6.5`, перепроверить `B90 W0c-1 ⏳`); sidecar persistence для `panoTiltMode`/`panoSharpnessAmount`/`panoHeightMm`/`panoLayerOffsetMm`; `R`/`T` (`area`/`arrow_label`) без drawing handlers.
+- **✅ `1065f28663` (`Batch86`, `10` ф., `+723/-61`, `9/9 mut`):** WebGL2 `cbctPanoramicMprShaders.ts` — C¹ `applyMetalShoulderRollOff` + чёрный вакуум + `pow`/`spacing`/`normal` guards, фикс `softVacHU=-1450`, `Escape`-стек КТ через `modalBackStack`, двойной контракт `v3f7:269`.
+- **✅ `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** `useCbctDicomLoader.ts` переведён на единый `isAbortError` из `@dental/shared/src/utils/abortError.ts`.
+
+### 13.28. `W0c` прод-верификация (`manifest_w0c.json`, `2026-12-30`, строгий 152-ФЗ, `RSS=693.1 MB`, `clamp16=0`)
+- **Изолированный A/B (`12.0 мм` старый прод-дефолт vs `6.5 мм`, 1 переменная, `11/11` КТ):**
+
+  | Метрика | `12.0 мм` | `6.0 мм` | `6.5 мм` | `meanVariable` | Дельта `12.0 → 6.5` |
+  |---|---:|---:|---:|---:|---:|
+  | `lapRoots` | `5.53` | `7.84` | **`7.55`** | `5.47` | **`+36.5%` (`11/11`)** |
+  | `sobelApprox` | `64.44` | `81.01` | **`79.40`** | `66.97` | **`+23.2%`** |
+  | `sobelDistal R / L` | `36.91 / 37.52` | `45.35 / 46.48` | **`44.34 / 45.42`** | `35.08 / 35.76` | **`+20.1 / +21.1%`** |
+  | `sobelAnterior` | `52.09` | `69.47` | **`67.79`** | — | **`+30.1%`** |
+  | `clipHigh / halo` | `0% / 0%` | `0% / 0%` | **`0% / 0%`** | — | без регресса |
+  | `wallMs` (средн. 11 КТ) | `1401.0 ms` | — | **`944.0 ms`** | — | **`1.48×` быстрее** |
+
+- **Слепой A/B (`19` пар `C01..C11` + `F1..F6`):** `flash` **`1/19 → 18/19 (94.7%)`**, `flash_lite` **`7/19 → 12/19 (63.2%)`**. (`meanVariable` `9–20 мм` ещё хуже `12.0 мм`: `lapRoots=5.47`.)
+- **4 вскрытых прод-бага (`W0c-1` `B90 ⏳` → `W0c-2`):**
+  1. **`panoThicknessMm: 12.0`:** найдено в `cbctLutMath.ts:592` и `cbctArchProjectionMath.ts:143,208,221` (в `cbctDensityPresets.ts` все `17` строк на `HEAD = 8ad597dfd3` уже `6.5` — сверить покрытие в `B90 W0c-1`).
+  2. **`minHeightMm: 55.0`** (`cbctPanoramicCpuEngine.ts:361-363` + `cbctPanoramicGeometry.ts:362-363`) даёт `25–35%` чёрную полосу на `F1/F2/F6`.
+  3. **`autoArch/adaptiveBoneTails.ts:47,87,97` (`18°`, `32.8 мм`):** режет дугу на **`-9.7 .. -70.9 мм` на всех `11/11` сканах** (`C01: -9.7`, `C02: -37.3`, `C03: -24.5`, `C04: -40.4`, `C05: -28.7`, `C06: -29.5`, `C07: -33.3`, `C08: 171.1 vs 242.0 = -70.9 мм`, `C09: -12.6`, `C10: -28.3`, `C11: -45.3 мм`).
+  4. **`packages/shared/src/radiology/cbctAutoArchV2Contracts.ts:439` (`affineGain` clamp `0.15`):** в тесте `v'=3.7*v-420` `int16ClampedCount=2 514 098`, `huCalOrig.affineGain=0.29848 → huCalAff=0.15`, `arcDeltaMm=11.3`, `maxAbsDiff12/65=255`.
+- **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ** до `PASS flash` на `F1/F2/F6/C08` после `W0c-2`.

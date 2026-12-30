@@ -2,8 +2,9 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2026-12-30` (`HEAD = 720592d4ef`, `B64/66/67`):**
->   * **✅ `7fb2d3d58c` (`Batch64`, `9/9 mut`):** в `ImplantPassportCard.tsx` исправлены `11` `primary-text`, `--primary-rgb` и **SVG `fill="var(--primary-fg)"`** (в очереди `B74`: `implantCatalogData:290` / `implantClinicalGeometry:308`).
+> - **Срез `2026-12-30` (`HEAD = 8ad597dfd3`, `B85/89/64/66/67`):**
+>   * **✅ `a608a51b95` (`Batch85`, `76` ф., `12/12 mut`) + `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** `surgery/**` `0` fg/tint/dark-slate + тема `oled` + `Плетёный`; `multiline` в `QuickServiceBundlesSection`, проброс `orgId`/`visitId` в `OrthopedicsChairsidePanel`.
+>   * **✅ `7fb2d3d58c` (`Batch64`, `9/9 mut`):** в `ImplantPassportCard.tsx` исправлены `11` `primary-text`, `--primary-rgb` и **SVG `fill="var(--primary-fg)"`** (завершено в `B74 5b984f34a8`).
 >   * **✅ `20f3f583d8` (`Batch67`, `8/8 mut`):** demo-gate `TI_BASE_CATALOG` (`implantTiBaseCatalog.ts`) и `canonicalCatalogFixturesA/B` + **фикс `NaN`** в `STANDARD_IMPLANT_CATALOG` (`implantSafetyEngine.ts`).
 >   * **✅ `38008589d4` (`Batch66`, `9/9 mut`):** `B75` очередь: `getClinicalBundleForToothState` (`odontogramModuleConstants:27-116,184-206`).
 > - **Срез `2026-12-28` (`WebPolish R2 ACCEPT` `f158ebd6`):** `ImplantGridToolbar.tsx:58-73` переведён на `hidden xl:flex` (без вложенного `.inline-flex > .hidden`, `apps/web tsc = 0`). *(Ранее `2026-12-27`, Wave 3, `HEAD = a9b0f39be8`:)* `3592eedcd2` (`.dente-rtl-mirror-icon`, `dir="ltr"` BiDi), `00a6a84584` (`V20` `--iron-gate 5→8`), `fd0dbf0517` (`extractRecognizedBrand`, снят `E.max` в `dsdGeometry.ts`). Анатомия Wheeler 2.5D (`100x218`, `48/54/60/68px`, `archUid`) без изменений.  

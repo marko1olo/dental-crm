@@ -1,6 +1,9 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = d360033497`):**
+> **Срез `2026-12-30` (`HEAD = 8ad597dfd3`):**
+> - **✅ `a4e4ff45bf` (`Batch88`, `225` ф., `+1036/-469`, `9/9 mut`):** `patients/**` + `schedule/**` — `0` `primary`/`teal` fg, bg-тинтов и dark-slate, `-5 !important`, `touch 44px` мобильный паритет.
+> - **✅ `65970f5231` (`Batch82`, `82` ф., `8/8 mut`) + `710aa92bee` (`Batch87`, `148` ф., `10/10 mut`) + `a608a51b95` (`Batch85`, `76` ф., `12/12 mut`):** 11-темный WCAG AA в `copilot/**`, `settings/**`, `documents/**`+`surgery/**` (плюс тема `oled`), `-23 !important` суммарно.
+> - **✅ `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** `multiline` в `QuickServiceBundlesSection`, проброс `orgId`/`visitId` в `OrthopedicsChairsidePanel`.
 > - **✅ `d360033497` (`Batch48`, `31` ф., `9/9 mut`):** `CopilotStudioHeaderAndTabs.tsx` — открыт `copilot-history-trigger` на `390×844` (`>=44px`), скрыт текст «Готов» на узких, усилен `copilot-mobile-mode-toggle` (`aria-pressed`, `>=44px`).
 > - **🟡 Очередь 4-State PNG (`1440×900` + `390×844` Light/Dark):** **`B48`**, **`B53`** (`visit/surgery` `text-[var(--primary-text)]`), **`B57`** (`SettingsStaffTab` fail-closed), **`B61`** (`cyber_xray` `1.43→5.36`) + `B40/B42/B43/B46/B49/B50`.
 > - **Живой замер `max-md:` (`apps/web/src`, `2026-12-30`, non-test):** **`445` ф. / `2 276` хитов** (с тестами `516/2428`).

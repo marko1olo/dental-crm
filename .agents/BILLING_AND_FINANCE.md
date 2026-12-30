@@ -1,6 +1,11 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5588bf7d75` — `B71/75/76/79` + `B70/66/67/69`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 413804c5ab` — `B95/92/84/89/91` + `B71/75/76/79`):**
+> - **✅ `413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `9/9 mut`):** `0` accent fg/тинтов/dark-only CSS в `billing`/`inventory`/`cashbox`/`split`, честная пометка `0n` счёта и изоляция `orgId`, `check:route-callers PASS`.
+> - **✅ `17f0abef24` (`Batch92`, `141` ф., `+930/-308`, `9/9 mut`):** честный Day-1/offline статус кассы.
+> - **✅ `e8f1d555e4` (`Batch84`, `5` ф., `+1244/-267`, `9/9 mut`):** `-2X` + `COALESCE(invoice_id, document_id)` + `isNotSandboxPaymentSql` в `marketingCohortService` (1-pass SQL agg O(1) RAM), `dailyFactsWarehouseService` (PG `42702` `k.resolved_clinic_id`), `fraudDetectionEngine`.
+> - **✅ `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** снят дефолт `unitPriceRub: 1500` и мёртвые ссылки `btn-anes-ultracain-ds`, выровнены коды `804н` (`A16.07.051`/`A11.07.024`) и `55` ортопедических OCR/бренд-строк. *Хвост:* `clinicalPricelistOrthopedicsData.ts:94-102` спорные `A16.07.046/047/048/049`.
+> - **✅ `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** дебренд `clinicExpensesEngine`, `commerceMl209/types`, `managerialPnlEngine`, `zReportExtractor`, `receiptFormatter`.
 > - **✅ `3fbf6cf172` (`Batch71`, `7` ф., `8/8 mut`):** `ledgerIntegrityReconciler` использует `paymentFlowSignSql` + `COALESCE invoice_id`, `fetchRoleMatrixOverrides` бросает `503` (+WS `1011`), починены тесты `sberbank` и `helium221BypassBatch9`.
 > - **✅ `10fb211e0a` (`Batch75`, `25` ф., `10/10 mut`):** `4` Day-1 источника цен визита/одонтограммы → `null`/`«—»` в проде, сквозной `requiresManualPricing` в `ChairsideBillingItemRow`, `ChairsidePackageHeader pCTA=1`, `multiline` в `ChairsideExpressGrid`.
 > - **✅ `f5a7c9e210` (`Batch76`, `13` ф., `9/9 mut`):** живое чтение `orgScope.ts` + stale race `503` (`pricelistCatalogStorage`, `usePricelistStudioState`, `radiologyPriceSource`).

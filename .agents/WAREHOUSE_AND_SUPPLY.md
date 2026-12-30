@@ -1,6 +1,8 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5588bf7d75` — `B72/79/74` + `B70/65/62/54/52`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 413804c5ab` — `B95/81/84/91` + `B72/79/74`):**
+> - **✅ `413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `9/9 mut`):** дедуп `quick-writeoff-package` SSOT (`check:route-callers PASS`), `0` accent fg/тинтов/dark-only CSS в `inventory`, изоляция `orgId`.
+> - **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`) + `e8f1d555e4` (`Batch84`, `5` ф., `9/9 mut`) + `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** вычищены `6` строк крафт-пакетов + заголовок предупреждения Rx; `dailyFactsWarehouseService` (PG `42702` `k.resolved_clinic_id`) и `fraudDetectionEngine`; дебренд `clinicalMaterialWriteoffEngine` и `consumableRegistry`.
 > - **✅ `d8ff7d2d1b` (`Batch72`, `12` ф., `+342/-51`, `8/8 mut`):** удалён клон `readSterilizerJsonStrict` в пользу `readJsonPayloadStrict` (`sterilizerEquipmentFormApi.ts`), очищены `5` строк крафт-пакетов + `IND-CLASS5-MEDIS` SKU (`InventoryOperationsQuickGroup`, `sanpinCatalogData`, `PrinterSanpinForm`, `ScannerHeader`, `hardwareScannerEngine`), честный VK-бейдж до пробы.
 > - **✅ `452f8107d4` (`Batch79`, `12` ф., `8/8 mut`):** `useOrthopedicsChairsideActions` переведён на `quickWriteoffApiClient` (убран `allowOverdraft` из `.strict()` тела), починены `hygiene` `A16.07.051` и `orthopedicsAutonomyWave41`.
 > - **✅ `5b984f34a8` (`Batch74`, `38` ф., `8/8 mut`):** атомарная `ё` в `clinicalWriteoffMaterials.ts`, `orthodonticBoms.ts`, `surgicalBoms.ts`.

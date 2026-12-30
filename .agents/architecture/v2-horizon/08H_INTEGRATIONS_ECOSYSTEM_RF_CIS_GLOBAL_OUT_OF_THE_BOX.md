@@ -1,6 +1,10 @@
 # 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
 
-> **Срез `2026-12-30` (`HEAD = 5588bf7d75` — `Batch80`, `Batch72`, `Batch71`, `Batch76`):**
+> **Срез `2026-12-30` (`HEAD = 413804c5ab` — `B92/77/81/80/72/71/76/91`):**
+> - **✅ `17f0abef24` (`Batch92`, `141` ф., `9/9 mut`):** честный Day-1/offline статус телефонии и кассы + 7-локальный ключ.
+> - **✅ `258f62e18a` (`Batch77`, `13` ф., `8/8 assert-killed`):** унифицирован селектор провайдера WhatsApp, `OWNER_ADMIN_ROLES` vs `CLINIC_ADMIN_ROLES`.
+> - **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`):** VK connect возвращает `isEnabled`/`isActive`, сброс stale `lastVerify*` в Vault, `safeReadJsonRecord` SSOT.
+> - **✅ `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** дебренд `appointmentSlotMatcher`, `botDialogManager`, `intentClassifier`, `omnichannel/types`, `sbpPaymentEngine`, `npsSurveyEngine`, `calDavTypes`, `iCalGenerator`.
 > - **✅ `6fc1b8c8f4` (`Batch80`, `15` ф., `+950/-117`, `8/8 mut`):** единый **`clinicInstantParsing.ts`** + PG18 `clinics.timezone` в `CallerLookupService`, `7` reminder-локалей дебрендированы + удалена тавтология `kk-KZ`/`uz-Latn-UZ`, `generateCareMemo` без `dente.ru` QR-фолбэка, `chatMessagingAutonomy.test.tsx:197` выровнен с UI. *Хвост:* `generateAppointmentWhatsAppMessage.ts:204` (`«успешно подтверждена»`).
 > - **✅ `d8ff7d2d1b` (`Batch72`, `12` ф., `8/8 mut`):** честный VK-бейдж **«Сохранено (не проверено)»** до пробы подключения (`VkChannelPanel.tsx`), консолидация `7+2+2` header-клонов подтверждена в `909972f5da`.
 > - **✅ `3fbf6cf172` (`Batch71`, `7` ф., `8/8 mut`):** `fetchRoleMatrixOverrides` бросает `503` на DB error (+WS `1011` в `speechLive.ts`), починены тесты `sberbank` и `helium221BypassBatch9`.

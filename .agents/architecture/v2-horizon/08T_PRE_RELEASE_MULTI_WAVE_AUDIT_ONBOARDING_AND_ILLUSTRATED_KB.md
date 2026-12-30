@@ -1,7 +1,9 @@
 # 08T — Предрелизные многоволновые аудиты (`W78–W80`), ролевой онбординг «Пиши, сокращай» (`W81`) и встроенная лёгкая База знаний с иллюстрациями (`W82`)
 
-> **Статус:** Канонический инженерно-продуктовый чертёж (`2026-12-23`, **обновлено `2026-12-30`**, `HEAD = 720592d4ef`).
-> - **✅ `20f3f583d8` (`Batch67`, `17` ф., `+780/-68`, `8/8 mut`):** добавлен 5-шаговый трек **`curator`** без кассы (`roleOnboardingCatalog.ts`, `WelcomeSlideshowModal.tsx`) + алиасы **`questCatalogTracks.ts`**. *Очередь `B76`:* `call_center_operator` трек.
+> **Статус:** Канонический инженерно-продуктовый чертёж (`2026-12-23`, **обновлено `2026-12-30`**, `HEAD = 413804c5ab`).
+> - **✅ `17f0abef24` (`Batch92`, `141` ф., `9/9 mut`):** `0` accent fg/тинтов в shell/omnibar/leads, Leads Empty State и `multiline`.
+> - **✅ `710aa92bee` (`Batch87`, `148` ф., `10/10 mut`) + `f5a7c9e210` (`Batch76`, `13` ф., `9/9 mut`):** `settings-onboarding/**` — `0` `primary`/`teal` fg и bg-тинтов, синхронизированы `THEME_OPTIONS` swatches, добавлен 5-шаговый трек `call_center_operator`.
+> - **✅ `20f3f583d8` (`Batch67`, `17` ф., `+780/-68`, `8/8 mut`):** добавлен 5-шаговый трек **`curator`** без кассы (`roleOnboardingCatalog.ts`, `WelcomeSlideshowModal.tsx`) + алиасы **`questCatalogTracks.ts`**.
 > - **✅ `720592d4ef` (`Batch70`, `9/9 mut KILLED`):** починен **`apps/web/src/tests/clinicalHelpModules.test.ts`**.
 > - **✅ `d360033497` (`Batch48`, `31` ф., `+1691/-341`, `9/9 mut`):** в `roleOnboardingCatalog.ts` и `WelcomeSlideshowModal.tsx` добавлены отдельные 5-шаговые треки и слайдшоу для ролей **`accountant`**, **`marketer`** и **`dental_technician`**. **Сиротский тест:** `apps/web/src/tests/knowledgeBaseHub.test.ts` (от `30d65a6b26`).
 > - **✅ `a6c9b0805d` (`Batch51`, `127/127 ×2`, `12/12 mut`):** убраны дефолтные `|| 30` / `|| 5` минут в `onboardingStore.ts`.

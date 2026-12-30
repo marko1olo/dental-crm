@@ -11,7 +11,9 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-30` (`HEAD = 0ae91d9a5e`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` заменены на SSOT **`apps/api/src/services/messaging/whatsappBotConfigSelector.ts`** (`updated_at DESC NULLS LAST, id ASC`, вкл. `connectWaba` в `whatsappConnectionHub.ts`), сохранён **`422 MarketingConsentRequired`** (`waveB2RouteFactoriesBatch2.test.ts:471`, `+201 service`, `7/7 mut`). *Остатки (`Batch77` + `DDL 0365`):* `botConfigs.ts:46-57` дубль, `channelOverview.ts:35` & `connectionTestersRoutes.ts:196` без сортировки, DDL `UNIQUE (organization_id, provider)`. *`[ПРОВЕРЕНО: ЧИСТО]`*: `mediaHandlerRoutes:142`, `messageSenderRoutes:107,211` (`patients`/`communicationEvents`).
+> **Срез синхронизации `2026-12-30` (`HEAD = 8ad597dfd3` — `B77/81/65/80`):**
+> - **✅ `258f62e18a` (`Batch77`, `13` ф., `8/8 assert-killed`):** унифицирован селектор провайдера WhatsApp; **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`):** VK connect возвращает `isEnabled`/`isActive` и сбрасывает stale `lastVerify*` в Vault.
+> - **✅ `0ae91d9a5e` (`Batch65`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` заменены на SSOT **`apps/api/src/services/messaging/whatsappBotConfigSelector.ts`** (`updated_at DESC NULLS LAST, id ASC`, вкл. `connectWaba` в `whatsappConnectionHub.ts`), сохранён **`422 MarketingConsentRequired`** (`waveB2RouteFactoriesBatch2.test.ts:471`, `+201 service`, `7/7 mut`). *Остатки (`DDL 0365`):* `UNIQUE (organization_id, provider)`. *`[ПРОВЕРЕНО: ЧИСТО]`*: `mediaHandlerRoutes:142`, `messageSenderRoutes:107,211` (`patients`/`communicationEvents`).
 > Telegram remains in its own `telegram` settings tab — NOT touched here.
 
 ---

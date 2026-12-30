@@ -1,7 +1,9 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5588bf7d75` — `B83/80/74` + `B54/51`):**
-> - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** в `apps/api/src/ai/clinicalNotes/soapDiaryRenderer.ts` фантомные фолбэки заменены на `"—"`. *Хвосты:* `soapDiaryRenderer.ts:144` (`volumeMl ?? 1.7`), `apps/api/src/ai/dentalTools/calculatorModules/clinicalProtocolTool.ts:57` (`«бледно-розовая»`).
+> **Срез синхронизации `2026-12-30` (`HEAD = 8ad597dfd3` — `B85/91/83/80/74`):**
+> - **✅ `a608a51b95` (`Batch85`, `76` ф., `+854/-261`, `12/12 mut`):** `documents/**` + `surgery/**` + `DentePatientLocaleQuickSwitcher` — `0` fg/tint/dark-slate, тема `oled`, `-7 !important`, сохранён A4 чёрный-на-белом, `Плетёный`. *Заметка `B99`:* `surgicalOperationProtocol/css.ts` использует `#0f766e` (не `#0d9488`!).
+> - **✅ `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** снят дефолт `volumeMl ?? 1.7` (`soapDiaryRenderer.ts`) и фейк-дефолты `clinicalProtocolTool.ts`, дебренд `cadespluginFacade` / `patientTimelineEngine` / `exocadProjectGenerator` (`DENTE` non-comment в `packages/shared/src`: `33 → 18` ф.).
+> - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** в `apps/api/src/ai/clinicalNotes/soapDiaryRenderer.ts` фантомные фолбэки заменены на `"—"`.
 > - **✅ `6fc1b8c8f4` (`Batch80`, `15` ф., `8/8 mut`):** `generateCareMemo` и `patientCareInstructionsEngine.ts` очищены от `dente.ru` QR-фолбэка, `7` локалей напоминаний дебрендированы.
 > - **✅ `5b984f34a8` (`Batch74`, `38` ф., `8/8 mut`):** атомарная `ё` в `OrthodonticPatientCardForm.tsx` и фикс `17` `cabinetStyles/*.css`.
 > - **Открытые хвосты:** `apps/web/src/tests/knowledgeBaseHub.test.ts` (`--accept-test-removal`); `scripts/check-staged-safety.mjs:449` (фильтр `soap` в `ANTI_BLIND_DEV_JARGON` даёт ложный триггер на имя TS-параметра `soap` вне UI); **`DENTE` в `packages/shared/src` = `33` брендированных файла** (`45` non-comment, `257` raw → `B91 ⏳`).
