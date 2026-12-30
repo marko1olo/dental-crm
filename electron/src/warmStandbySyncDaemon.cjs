@@ -175,15 +175,40 @@ function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
 	);
 }
 
-function buildNextMediaDeltaUrl(currentDeltaUrl, primaryUrl, nextSeqId) {
-	const parsed = new URL(currentDeltaUrl, `${primaryUrl}/`);
-	parsed.searchParams.set("sinceSeq", String(nextSeqId));
-	return resolveSafeSameOriginUrl(
-		`${parsed.pathname}${parsed.search}`,
-		primaryUrl,
-		`${BACKUP_MEDIA_DELTA_PATH}?sinceSeq=${encodeURIComponent(String(nextSeqId))}`,
-		"mediaDeltaEndpoint",
-	);
+/**
+ * Builds and validates a same-origin URL for `GET /api/backup/media-vault/delta`.
+ * Single SSOT for both initial pull and `hasMore` cursor pagination so query params
+ * (`sinceSeq`, `limit`) never drift and cross-origin/credentialed URLs fail closed.
+ */
+function buildMediaVaultDeltaUrl({
+	primaryUrl,
+	sinceSeq = 0,
+	rawEndpoint = null,
+	overwriteSinceSeq = false,
+	limit = null,
+}) {
+	const safeSinceSeq = Number.isInteger(sinceSeq) && sinceSeq >= 0 ? sinceSeq : 0;
+	const parsedLimit = limit !== null && limit !== undefined ? Number.parseInt(String(limit), 10) : Number.NaN;
+	const validLimit = Number.isInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 1000 ? parsedLimit : null;
+	const params = new URLSearchParams();
+	params.set("sinceSeq", String(safeSinceSeq));
+	if (validLimit !== null) {
+		params.set("limit", String(validLimit));
+	}
+	const fallbackPath = `${BACKUP_MEDIA_DELTA_PATH}?${params.toString()}`;
+	const safeUrl = resolveSafeSameOriginUrl(rawEndpoint, primaryUrl, fallbackPath, "mediaDeltaEndpoint");
+	if (typeof rawEndpoint !== "string" || !rawEndpoint.trim()) {
+		return safeUrl;
+	}
+	const parsed = new URL(safeUrl);
+	parsed.hash = "";
+	if (overwriteSinceSeq || !parsed.searchParams.has("sinceSeq")) {
+		parsed.searchParams.set("sinceSeq", String(safeSinceSeq));
+	}
+	if (validLimit !== null && !parsed.searchParams.has("limit")) {
+		parsed.searchParams.set("limit", String(validLimit));
+	}
+	return parsed.toString();
 }
 
 function resolveMaxDeltaPages(rawValue) {
@@ -430,12 +455,12 @@ function createWarmStandbySyncDaemon(options = {}) {
 			let deltaPagesFetched = 0;
 			let deltaHasMore = false;
 			const maxDeltaPages = resolveMaxDeltaPages(overrides.maxDeltaPages ?? options.maxDeltaPages);
-			let deltaEndpoint = resolveSafeSameOriginUrl(
-				overrides.mediaDeltaEndpoint,
+			let deltaEndpoint = buildMediaVaultDeltaUrl({
 				primaryUrl,
-				`${BACKUP_MEDIA_DELTA_PATH}?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`,
-				"mediaDeltaEndpoint",
-			);
+				sinceSeq: state.lastSeqId,
+				rawEndpoint: overrides.mediaDeltaEndpoint,
+				limit: overrides.deltaLimit ?? options.deltaLimit,
+			});
 			try {
 				for (let page = 0; page < maxDeltaPages; page += 1) {
 					if (evictedByHigherPriority || abortController.signal.aborted) {
@@ -523,7 +548,12 @@ function createWarmStandbySyncDaemon(options = {}) {
 						});
 						break;
 					}
-					deltaEndpoint = buildNextMediaDeltaUrl(deltaEndpoint, primaryUrl, nextSeqId);
+					deltaEndpoint = buildMediaVaultDeltaUrl({
+						primaryUrl,
+						sinceSeq: nextSeqId,
+						rawEndpoint: deltaEndpoint,
+						overwriteSinceSeq: true,
+					});
 				}
 			} catch (mediaErr) {
 				if (evictedByHigherPriority || abortController.signal.aborted) {
@@ -730,6 +760,7 @@ module.exports = {
 	MAX_STANDBY_SYNC_INTERVAL_MS,
 	STANDBY_LEASE_RAM_MB,
 	checkFencingEpochConflict,
+	buildMediaVaultDeltaUrl,
 	resolveSafeMediaChunkUrl,
 	createWarmStandbySyncDaemon,
 };

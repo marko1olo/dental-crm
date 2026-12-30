@@ -211,6 +211,15 @@ function smoothstepVal(edge0: number, edge1: number, x: number): number {
 }
 
 /**
+ * Computes the soft-vacuum floor HU matching the WebGL2 panoramic shader.
+ * Prevents air-cutoff values around -1000 HU from dropping `softVacHU` to
+ * -1450 HU and rendering -1000 HU vacuum as gray fog (~23/255).
+ */
+export function resolvePanoramicSoftVacHU(airCutoffHU: number): number {
+	return airCutoffHU <= -950 && airCutoffHU >= -1050 ? -1000 : Math.min(-950, airCutoffHU - 450);
+}
+
+/**
  * Zero-fog monotonic highlight-shoulder transfer curve for legacy non-R4 fallback paths
  * (`ray_sum` / `slice` manual W/L or zero-contrast synthetic phantoms).
  * Pure black vacuum (`hu <= softVacHU`, zero 24/255 air-toe fog) and crown compression <= 246/255.
@@ -222,7 +231,7 @@ function computeLegacyNoFogFilmTone(
 	gamma = 1.12,
 	airCutoffHU = -500,
 ): number {
-	const softVacHU = airCutoffHU <= -950 && airCutoffHU >= -1050 ? -1000 : Math.min(-950, airCutoffHU - 450);
+	const softVacHU = resolvePanoramicSoftVacHU(airCutoffHU);
 	if (hu <= softVacHU) return 0;
 	const low = windowLevel - Math.max(1, windowWidth) * 0.5;
 	const invWW = 1.0 / Math.max(1, windowWidth);
@@ -238,7 +247,7 @@ function computeLegacyNoFogFilmTone(
 	} else {
 		body = nv * (shoulderOut / shoulderStart);
 	}
-	const bodyFade = smoothstepVal(softVacHU, airCutoffHU + 40, hu);
+	const bodyFade = smoothstepVal(softVacHU, Math.max(softVacHU + 10, airCutoffHU + 40), hu);
 	return clampVal(body * bodyFade, 0, filmCeil);
 }
 
@@ -366,11 +375,11 @@ export function reconstructPanoramicView(
 		heightPx: preOutH,
 	});
 
-	// Resolve occlusal Z first; for clinical radiographic OPG projections (`film_opg` / `ray_sum`) on
-	// full-height volumes (>= 55 mm) without an explicit caller `centerZMm`, clamp vertical coverage
-	// strictly inside physical volume Z bounds so shifted arches never leave 20–30% empty black vacuum
-	// bands above/below the scan (CT5). Matches `cbctPanoramicWebGlEngine.ts` 1:1 while preserving
-	// exact `preferredCenterZ` for MIP/average/small volumes and shifted multi-layer OPG stacks.
+	// Resolve occlusal Z first; for clinical radiographic OPG projections (`film_opg` / `ray_sum` / `r4_synth`)
+	// without an explicit caller `centerZMm`, clamp vertical coverage strictly inside physical volume Z bounds
+	// so shifted arches never leave 20–38% empty black vacuum bands or clip borders on full OR single-jaw FOVs.
+	// Matches `cbctPanoramicWebGlEngine.ts` 1:1 while preserving exact `preferredCenterZ` for MIP/average
+	// and shifted multi-layer OPG stacks.
 	const preferredCenterZ = resolveOcclusalCenterZ(volume, panoArchCurve, userCenterZMm);
 	const isR4SynthMode =
 		projectionMode === "film_opg" ||
@@ -391,7 +400,7 @@ export function reconstructPanoramicView(
 	const shouldClampZ =
 		userCenterZMm === undefined &&
 		isClinicalRadiograph &&
-		coverage.physicalHeightMm >= 55.0;
+		coverage.physicalHeightMm > 0;
 	const clampedCoverage = resolvePanoramicVerticalCoverage(volume, {
 		minHeightMm: 55.0,
 		preferredCenterZMm: preferredCenterZ,
@@ -640,7 +649,7 @@ export function reconstructPanoramicView(
 	const halfTotalLen = totalLengthMm > 0 ? totalLengthMm / 2.0 : 50.0;
 
 	const airCutoffVal = options.airCutoffHU ?? (isManualLinearWindow ? -1000 : -500);
-	const softVacHU = Math.min(-950, airCutoffVal - 450);
+	const softVacHU = resolvePanoramicSoftVacHU(airCutoffVal);
 	const gaussWeights = computeGaussianTroughWeights(numSlab, 0.62);
 	let filmHuField: Float32Array | null = null;
 	if (isRaySum || isSingleSlice || isMipAutoExposure) {
@@ -755,7 +764,7 @@ export function reconstructPanoramicView(
 					const mu = computePanoramicAttenuationWeight(hu);
 					muWSum += gWeight * mu;
 					if (hu > softVacHU) {
-						const airW = smoothstepVal(softVacHU, airCutoffVal + 50, hu);
+						const airW = smoothstepVal(softVacHU, Math.max(softVacHU + 10, airCutoffVal + 50), hu);
 						const wT = gWeight * airW * (0.25 + 0.75 * mu);
 						huTissueWSum += wT * hu;
 						tissueWSum += wT;
@@ -790,7 +799,9 @@ export function reconstructPanoramicView(
 					const rawHybrid = isFilmOpg
 						? beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU
 						: 0.65 * beerHU + 0.35 * tissueAvg;
-					const hybridBlend = smoothstepVal(softVacHU + 100, airCutoffVal + 80, gPeakHU);
+					const hybridEdge0 = softVacHU + 100;
+					const hybridEdge1 = airCutoffVal + 80;
+					const hybridBlend = smoothstepVal(hybridEdge0, hybridEdge1, gPeakHU);
 					finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
 				}
 			} else {

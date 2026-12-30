@@ -257,7 +257,7 @@ export class WebGl2PanoramicEngine {
 			heightMm,
 			clampCenterToVolume: userCenterZMm === undefined && isClinicalRadiograph,
 		});
-		const shouldClampZ = userCenterZMm === undefined && isClinicalRadiograph && clampedCoverage.physicalHeightMm >= 55.0;
+		const shouldClampZ = userCenterZMm === undefined && isClinicalRadiograph && clampedCoverage.physicalHeightMm > 0;
 		const centerZMm = shouldClampZ ? clampedCoverage.centerZMm : preferredCenterZ;
 		const splinePoints = archCurve.splinePointsMm;
 		const vectorField = calculateArchTangentsAndNormals(splinePoints);

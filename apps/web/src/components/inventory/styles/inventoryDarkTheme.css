@@ -76,15 +76,6 @@
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
-[data-theme="dark"] .nurse-carpule-filter-chip:not(.bg-teal-600) {
-	background: rgba(255, 255, 255, 0.05);
-	border-color: var(--line);
-	color: var(--ink);
-}
-[data-theme="dark"] .nurse-carpule-filter-chip:not(.bg-teal-600):hover {
-	border-color: var(--primary);
-	background: var(--paper-soft);
-}
 [data-theme="dark"] .warehouse-soft-overdraft-banner.overdraft {
 	background: var(--warn-bg);
 	border-color: var(--warn-line);

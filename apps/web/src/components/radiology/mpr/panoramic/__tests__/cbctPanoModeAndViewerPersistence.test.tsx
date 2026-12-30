@@ -546,7 +546,8 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 				makePanoramicWorkspaceProps({ onSelectPanoTroughPreset: undefined, panoThicknessMm: undefined }),
 			),
 		);
-		assert.ok(noPresetSelectHtml.includes("6.5 мм"));
+		assert.ok(noPresetSelectHtml.includes("6,5 мм"));
+		assert.equal(noPresetSelectHtml.includes("6.5 мм"), false);
 
 		const legacyStorage = createMemoryStorage();
 		const geom = makeGeometry("1.2.840.10008.legacy-12mm");

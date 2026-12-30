@@ -333,7 +333,7 @@ export function resolvePanoramicVerticalCoverage(
 				? depth * spZ
 				: 0;
 
-	if (!(rawPhysZ > 0)) {
+	if (!Number.isFinite(rawPhysZ) || !(rawPhysZ > 0)) {
 		const fallbackH =
 			typeof options?.heightMm === "number" && Number.isFinite(options.heightMm) && options.heightMm > 0
 				? options.heightMm
@@ -362,14 +362,15 @@ export function resolvePanoramicVerticalCoverage(
 		typeof options?.minHeightMm === "number" && Number.isFinite(options.minHeightMm) && options.minHeightMm > 0
 			? options.minHeightMm
 			: 0;
+	const effectiveMinH = Math.min(minH, maxH, rawPhysZ);
 
 	let heightMm: number;
 	if (typeof options?.heightMm === "number" && Number.isFinite(options.heightMm) && options.heightMm > 0) {
 		heightMm = options.heightMm;
 	} else {
 		heightMm = Math.min(maxH, rawPhysZ);
-		if (minH > 0) {
-			heightMm = Math.max(minH, heightMm);
+		if (effectiveMinH > 0) {
+			heightMm = Math.max(effectiveMinH, heightMm);
 		}
 	}
 

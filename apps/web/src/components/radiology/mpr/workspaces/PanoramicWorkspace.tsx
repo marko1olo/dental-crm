@@ -290,7 +290,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						<span className="font-semibold text-[var(--ink)] text-[11px] whitespace-nowrap">Панорама ОПТГ</span>
 						{!onSelectPanoTroughPreset && (
 							<span className="font-mono text-[var(--ink-muted)] text-[11px] whitespace-nowrap">
-								{(panoThicknessMm ?? 6.5).toFixed(1)} мм
+								{(panoThicknessMm ?? 6.5).toFixed(1).replace(".", ",")} мм
 							</span>
 						)}
 					</div>

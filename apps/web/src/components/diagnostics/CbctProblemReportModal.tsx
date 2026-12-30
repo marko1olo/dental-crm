@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { Copy, Download, Frame, ShieldCheck } from "lucide-react";
 import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { showToast } from "../GlobalToast";
+import { OVERLAY_PRIORITY } from "../../hooks/useOverlayEscapeStack";
 import {
 	DenteBadge,
 	DenteButton,
@@ -31,6 +32,8 @@ import {
 	serializeCbctProblemReportJsonl,
 	type CbctPerformanceSnapshot,
 } from "../radiology/mpr/cbctTools3DActions";
+
+export const CBCT_PROBLEM_REPORT_ESCAPE_PRIORITY = OVERLAY_PRIORITY.MODAL + 2;
 
 export interface CbctProblemReportModalProps {
 	readonly open: boolean;
@@ -161,7 +164,7 @@ export const CbctProblemReportModal: React.FC<CbctProblemReportModalProps> = ({
 				setIsExporting(false);
 			}
 		},
-		[previewReport],
+		[previewReport, clinicTimezone],
 	);
 
 	const captureFrameOverlay =
@@ -189,6 +192,7 @@ export const CbctProblemReportModal: React.FC<CbctProblemReportModalProps> = ({
 				title="Нашли ошибку? Сообщите нам"
 				subtitle="Снимок окна без имён пациентов, технические тайминги и ваш комментарий"
 				size="md"
+				escapePriority={CBCT_PROBLEM_REPORT_ESCAPE_PRIORITY}
 				testId="cbct-problem-report-modal"
 				footer={
 					<div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 w-full">
