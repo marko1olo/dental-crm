@@ -92,15 +92,16 @@ function build152FzLnaDocuments(params: {
 	clinicName: string;
 	inn: string;
 	ogrn: string;
-	dpoName: string;
+	dpoName: string | null;
 	rknRegistryNumber: string | null;
 	patientsCount: number;
 	aiPrivacyMode: string;
 }): GeneratedLnaDocumentSummary[] {
+	const dpoLabel = params.dpoName?.trim() || null;
 	const operatorLine =
 		params.legalForm === "ip_solo"
 			? `Индивидуальный предприниматель ${params.clinicName} (ИНН ${params.inn || "не указан"}, ОГРНИП ${params.ogrn || "не указан"}), осуществляющий обработку ПДн единолично без привлечения наёмного персонала.`
-			: `${params.clinicName} (ИНН ${params.inn || "не указан"}, ОГРН ${params.ogrn || "не указан"}), ответственный за организацию обработки ПДн: ${params.dpoName}.`;
+			: `${params.clinicName} (ИНН ${params.inn || "не указан"}, ОГРН ${params.ogrn || "не указан"}), ответственный за организацию обработки ПДн: ${dpoLabel ?? "не указан"}.`;
 
 	const rknLine = params.rknRegistryNumber
 		? `Регистрационный номер в реестре операторов РКН: ${params.rknRegistryNumber}.`
@@ -135,8 +136,12 @@ function build152FzLnaDocuments(params: {
 			statutoryBasis: "ст. 22.1 152-ФЗ",
 			body:
 				params.legalForm === "ip_solo"
-					? `Обязанности ответственного за организацию обработки ПДн возложены лично на ИП (${params.dpoName}) без создания фиктивной комиссии.`
-					: `Ответственным за организацию обработки ПДн назначен: ${params.dpoName}. Утверждены должностная инструкция и журнал контроля доступа.`,
+					? dpoLabel
+						? `Обязанности ответственного за организацию обработки ПДн возложены лично на ИП (${dpoLabel}) без создания фиктивной комиссии.`
+						: "Обязанности ответственного за организацию обработки ПДн возложены лично на ИП (ФИО не указано — заполните перед подписанием) без создания фиктивной комиссии."
+					: dpoLabel
+						? `Ответственным за организацию обработки ПДн назначен: ${dpoLabel}. Утверждены должностная инструкция и журнал контроля доступа.`
+						: "Ответственный за организацию обработки ПДн: не указан (заполните ФИО перед подписанием). Должностная инструкция и журнал контроля доступа подлежат утверждению приказом.",
 		},
 		{
 			code: "LNA-04",
@@ -206,7 +211,9 @@ function build152FzLnaDocuments(params: {
 				code: "LNA-14",
 				title: "Приказ о создании комиссии по уничтожению ПДн и проведению внутренних проверок ИБ",
 				statutoryBasis: "Приказ РКН № 179, ч. 1 ст. 18.1 152-ФЗ",
-				body: `Комиссия в составе не менее 2 сотрудников под председательством ${params.dpoName} подписывает акты уничтожения ПДн и ежегодного внутреннего аудита 152-ФЗ.`,
+				body: dpoLabel
+					? `Комиссия в составе не менее 2 сотрудников под председательством ${dpoLabel} подписывает акты уничтожения ПДн и ежегодного внутреннего аудита 152-ФЗ.`
+					: "Комиссия в составе не менее 2 сотрудников (председатель: не указан — заполните ФИО перед подписанием) подписывает акты уничтожения ПДн и ежегодного внутреннего аудита 152-ФЗ.",
 			},
 		);
 	}
@@ -338,11 +345,23 @@ export async function generatePdnLnaBundleInTx(
 		Number(staffCountRow?.value ?? 1),
 	);
 
+	const resolvedClinicName =
+		settings.profile.legalName?.trim() ||
+		settings.profile.clinicName?.trim() ||
+		"";
+	if (!resolvedClinicName) {
+		throw new MedLegalDomainError(
+			409,
+			"PdnClinicNameRequired",
+			"Укажите наименование клиники в настройках организации.",
+		);
+	}
+
 	const dpoFullName =
 		body.dpoFullName?.trim() ||
-		existing?.dpoFullName ||
+		existing?.dpoFullName?.trim() ||
 		settings.profile.signatoryName?.trim() ||
-		"Руководитель клиники";
+		null;
 
 	const nextVersion = existing ? existing.lnaBundleVersion + 1 : 1;
 	const now = new Date();
@@ -397,10 +416,7 @@ export async function generatePdnLnaBundleInTx(
 
 	const documents = build152FzLnaDocuments({
 		legalForm,
-		clinicName:
-			settings.profile.legalName?.trim() ||
-			settings.profile.clinicName?.trim() ||
-			"Стоматологическая клиника",
+		clinicName: resolvedClinicName,
 		inn: clinicInn,
 		ogrn: cleanDigits(settings.profile.ogrn),
 		dpoName: dpoFullName,

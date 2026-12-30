@@ -250,10 +250,8 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 					(row.catalogTaxDeductible ?? true) &&
 					(row.catalogLegacyDeductible ?? true);
 			const rawCode =
-				row.taxDeductionCode === "02" ||
-				row.taxDeductionCode === "2" ||
-				row.catalogDeductionCode === "2" ||
-				row.catalogDeductionCode === "02"
+				normalizeTaxDeductionCode(row.taxDeductionCode) === "02" ||
+				normalizeTaxDeductionCode(row.catalogDeductionCode) === "02"
 					? "02"
 					: "01";
 

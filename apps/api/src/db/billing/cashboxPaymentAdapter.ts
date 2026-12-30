@@ -14,6 +14,7 @@ import {
 	paymentStatusSchema,
 	rublesToKopecks,
 } from "@dental/shared";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { toKopecks } from "../../money/patientDebt.js";
 import { processCashboxPayment } from "../../routes/cashbox/cashboxPaymentProcessor.js";
@@ -238,7 +239,7 @@ export function validateAndResolvePaymentSplit(
 ): ResolvedPaymentSplit {
 	const incomingPaymentKopecks =
 		input.amountKopecks !== undefined && input.amountKopecks !== null
-			? Number(input.amountKopecks)
+			? toSafeKopecksNumber(input.amountKopecks)
 			: toKopecks(input.amountRub, "сумма оплаты");
 	if (incomingPaymentKopecks < 0) {
 		throw new Error("Сумма оплаты не может быть отрицательной.");

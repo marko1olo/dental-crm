@@ -5,6 +5,7 @@ import {
 	extractFdiTeethNumbers,
 	extractToothSurfaces,
 	multiplyKopecks,
+	normalizeTaxDeductionCode,
 	resolveEffectiveMaterialStack,
 	sumKopecks,
 	synthesize3TierPlanResponseSchema,
@@ -812,7 +813,10 @@ export async function synthesizeThreeTierPlan(
 		.map((row) => {
 			const price = toExactKopecks(row.priceKopecks ?? row.basePriceKopecks ?? 0);
 			const taxCode: "01" | "02" =
-				row.taxDeductionCode === "02" || row.isDecree458Expensive ? "02" : "01";
+				normalizeTaxDeductionCode(row.taxDeductionCode) === "02" ||
+				row.isDecree458Expensive
+					? "02"
+					: "01";
 			return {
 				id: row.id,
 				code: row.code,

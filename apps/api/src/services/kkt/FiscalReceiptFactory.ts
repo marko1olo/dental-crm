@@ -24,6 +24,7 @@ import {
 	type Ffd12VatRate,
 	type FiscalReceiptItemInput,
 	kopecksToNumericString,
+	normalizeTaxDeductionCode,
 	parseChestnyZnakDataMatrix,
 } from "@dental/shared";
 
@@ -490,7 +491,10 @@ export class FiscalReceiptFactory {
 				creditKopecks,
 			},
 			items,
-			taxDeductionCategory: input.taxDeductionSummaryCode === "code_2_expensive_treatment" ? "2" : "1",
+			taxDeductionCategory:
+				normalizeTaxDeductionCode(input.taxDeductionSummaryCode) === "02"
+					? "2"
+					: "1",
 			...(typeof input.additionalAttribute1192 === "string" &&
 			input.additionalAttribute1192.trim().length > 0
 				? { tag1192_additionalAttribute: input.additionalAttribute1192.trim() }
