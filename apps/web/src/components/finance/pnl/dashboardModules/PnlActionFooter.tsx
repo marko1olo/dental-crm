@@ -9,6 +9,7 @@ import {
 	type ManagerialPnlReport,
 } from "@dental/shared";
 import type { LedgerIntegrityReport } from "../../../../lib/managerialPnlApi";
+import { useEffectiveClinicName } from "../../../../lib/effectiveClinicName";
 import { exportManagerialPnlPdf } from "../../shared/financialReportPdfExporter";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DentePopover } from "../../../ui";
@@ -82,6 +83,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 	clinicTimezone,
 }) => {
 	const [isExportOpen, setIsExportOpen] = useState(false);
+	const effectiveClinicName = useEffectiveClinicName(report?.clinicName);
 	const discrepancies = initialIntegrityReport?.discrepancies ?? [];
 	const handlePrint = () => {
 		if (typeof window !== "undefined") {
@@ -95,7 +97,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 		const rows: string[][] = [
 			["Управленческий P&L отчёт DENTE CRM", periodLabel || ""],
 			["Период", `${report.period.from} — ${report.period.to}`],
-			["Клиника", report.clinicName],
+			...(effectiveClinicName ? [["Клиника", effectiveClinicName]] : []),
 			[],
 			["КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ", "Сумма (₽)", "Доля / Примечание"],
 			["Валовая выручка", String(report.grossRevenueRub), "100%"],
@@ -130,7 +132,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			showToast("Данные отчёта ещё загружаются — попробуйте через пару секунд", "info");
 			return;
 		}
-		exportManagerialPnlPdf(report, periodLabel);
+		exportManagerialPnlPdf({ ...report, clinicName: effectiveClinicName }, periodLabel);
 	};
 
 	return (

@@ -14,6 +14,7 @@ import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
+import { useEffectiveClinicName } from "../../lib/effectiveClinicName";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { exportExecutiveAnalyticsPdf } from "../finance/shared/financialReportPdfExporter";
 import {
@@ -46,6 +47,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	initialPeriod = "month",
 }) => {
 	const titleId = useId();
+	const clinicName = useEffectiveClinicName();
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const [period, setPeriod] = useState<AnalyticsPeriod>(initialPeriod);
 	const [data, setData] = useState<ClinicAnalyticsSSOT>(() =>
@@ -97,7 +99,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	if (!isOpen) return null;
 
 	const handleExport = () => {
-		exportAnalyticsToCsv(data);
+		exportAnalyticsToCsv(data, clinicName || undefined, clinicTimezone);
 		setExportSuccess(true);
 		setTimeout(() => setExportSuccess(false), 2500);
 	};
@@ -109,7 +111,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	};
 
 	const handleExportPdf = () => {
-		exportExecutiveAnalyticsPdf(data, undefined, clinicTimezone);
+		exportExecutiveAnalyticsPdf(data, clinicName || undefined, clinicTimezone);
 	};
 
 	const refreshData = () => {

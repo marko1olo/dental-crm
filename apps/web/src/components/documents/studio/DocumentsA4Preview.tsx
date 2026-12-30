@@ -122,9 +122,12 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 		(s) => s.session?.sessionAuth?.activeStaffUser?.fullName,
 	);
 
+	const draftClinicName =
+		clinicProfileDraft.clinicName.trim() || clinicProfileDraft.legalName.trim();
 	const clinicNameClean = (isUnderscoreBlank(clinic.name)
-		? (clinicProfileDraft.clinicName || clinicProfileDraft.legalName || clinic.name).trim()
-		: clinic.name.trim()).replace(/\s*\(Демо\)\s*$/i, "");
+		? draftClinicName || clinic.name
+		: clinic.name
+	).trim().replace(/\s*\(Демо\)\s*$/i, "");
 	const resolvedClinic = React.useMemo(
 		() => ({
 			name: clinicNameClean,

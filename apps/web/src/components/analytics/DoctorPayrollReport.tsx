@@ -15,6 +15,7 @@ import {
 } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { useEffectiveClinicName } from "../../lib/effectiveClinicName";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { analyticsPeriodLabel, boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -142,6 +143,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 	onPeriodChange,
 	onPrint,
 }) => {
+	const clinicName = useEffectiveClinicName();
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	// R30 MC-7: внешний селектор ведёт внутренний период (сегменты синхронны)
@@ -334,7 +336,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 
 	const handleExportPdf = () => {
 		const periodLabel = PERIOD_LABELS[activePeriod] ?? activePeriod;
-		exportDoctorPayrollReportPdf(rows, assistantRows, roleTab, periodLabel, undefined, clinicTimezone);
+		exportDoctorPayrollReportPdf(rows, assistantRows, roleTab, periodLabel, clinicName || undefined, clinicTimezone);
 	};
 
 	const totalAssistantShifts = assistantRows.reduce((acc, r) => acc + r.shiftsCount, 0);

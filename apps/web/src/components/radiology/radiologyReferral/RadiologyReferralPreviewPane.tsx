@@ -33,6 +33,14 @@ export function RadiologyReferralPreviewPane({
 	docName, currentFov, currentGoal, targetTeethDisplay, diagnosisIcd10,
 	isPregnancyExcluded, hasMetallicArtifacts, onCopyText,
 }: RadiologyReferralPreviewPaneProps) {
+	const trimmedClinic = clinic.trim();
+	const trimmedLicense = license.trim();
+	const trimmedPhone = phone.trim();
+	const metaParts = [
+		trimmedLicense ? `Лицензия: ${trimmedLicense}` : "",
+		trimmedPhone,
+	].filter(Boolean);
+
 	return (
 		<div className={`w-full md:w-1/2 p-5 md:p-6 bg-[var(--paper-soft)] overflow-y-auto flex flex-col gap-4 ${activeTab === "form" ? "hidden md:flex" : "flex"}`}>
 			<div className="flex items-center justify-between">
@@ -57,12 +65,18 @@ export function RadiologyReferralPreviewPane({
 			</div>
 
 			<div className="p-5 md:p-6 rounded-2xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-md font-sans leading-relaxed flex flex-col gap-3.5">
-				<div className="border-b-2 border-[var(--line-strong,var(--line))] pb-2.5 flex justify-between items-start">
-					<div>
-						<div className="font-bold text-sm text-[var(--ink)]">{clinic}</div>
-						<div className="text-xs text-[var(--muted)]">Лицензия: {license} · {phone}</div>
-					</div>
-					<div className="text-right">
+				<div className="border-b-2 border-[var(--line-strong,var(--line))] pb-2.5 flex justify-between items-start gap-3">
+					{trimmedClinic || metaParts.length > 0 ? (
+						<div className="min-w-0">
+							{trimmedClinic ? (
+								<div className="font-bold text-sm text-[var(--ink)]">{trimmedClinic}</div>
+							) : null}
+							{metaParts.length > 0 ? (
+								<div className="text-xs text-[var(--muted)]">{metaParts.join(" · ")}</div>
+							) : null}
+						</div>
+					) : null}
+					<div className="text-right ml-auto shrink-0">
 						<div className="font-bold text-sm text-[var(--primary-text)] tracking-tight">Направление на КЛКТ</div>
 						<div className="text-xs text-[var(--muted)] font-semibold">{currentPartner.nameRu}</div>
 					</div>

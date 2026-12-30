@@ -48,6 +48,7 @@ import {
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicName } from "../../lib/effectiveClinicName";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
@@ -289,6 +290,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 	const { hasPayrollModule, hasMultipleChairs } = useWorkspaceProfile();
 	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const selectedWorkspaceRole = workspaceRole ?? storeWorkspaceRole;
+	const clinicName = useEffectiveClinicName();
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const { isSoloDoctor, isMultiBranch, canViewExecutiveHq } = useActiveBranchContext();
@@ -539,6 +541,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 				visitsTotal: sumPayload.appointments.total,
 				rows: sumPayload.revenue.points,
 				doctors: sumPayload.doctors.rows,
+				clinicName: clinicName || undefined,
 				clinicTimezone,
 			});
 			showToast("Финансовый отчёт выгружен в PDF", "success");
@@ -549,7 +552,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 			});
 			showToast("Не удалось сформировать PDF-отчёт", "error");
 		}
-	}, [loadExecutiveExportBundle]);
+	}, [clinicName, clinicTimezone, loadExecutiveExportBundle]);
 
 	const tabOptions: DenteSegmentedOption<ExecutiveActiveTab>[] = [
 		...(showFinancialTab

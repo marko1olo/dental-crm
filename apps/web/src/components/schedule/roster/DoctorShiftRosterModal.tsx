@@ -102,7 +102,7 @@ export function DoctorShiftRosterModal(props: DoctorShiftRosterModalProps) {
 		onClose,
 		staffList: propStaffList,
 		cabinets: propCabinets,
-		clinicName = "Стоматологическая клиника",
+		clinicName = "",
 		onOpenT13Timesheet,
 	} = props;
 

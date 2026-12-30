@@ -23,10 +23,11 @@ export function generatePrintableRosterHtml(
 	shifts: DoctorShift[],
 	weekStartIso: string,
 	weekEndIso: string,
-	clinicName = "Стоматологическая клиника",
+	clinicName = "",
 	cabinets: CabinetDefinition[] = isDemoShowcaseMode() ? CLINIC_CABINETS_CATALOG : [],
 	clinicTimezone?: string | null,
 ): string {
+	const trimmedClinicName = clinicName.trim();
 	const candidateTz = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
 	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const approvalDateRu = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
@@ -104,7 +105,7 @@ export function generatePrintableRosterHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>График сменности врачей — ${escapeHtml(clinicName)}</title>
+	<title>${trimmedClinicName ? `График сменности врачей — ${escapeHtml(trimmedClinicName)}` : "График сменности врачей"}</title>
 	<style>
 		@page { size: A4 landscape; margin: 10mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; color: #0f172a; }
@@ -119,7 +120,7 @@ export function generatePrintableRosterHtml(
 	<div class="header-block">
 		<div>
 			<div class="title">УТВЕРЖДАЮ: ГРАФИК СМЕННОСТИ И РАСПИСАНИЯ ВРАЧЕЙ</div>
-			<div class="subtitle">${escapeHtml(clinicName)} | Период: с ${escapeHtml(weekStartIso)} по ${escapeHtml(weekEndIso)} (33-часовая рабочая неделя)</div>
+			<div class="subtitle">${trimmedClinicName ? `${escapeHtml(trimmedClinicName)} | ` : ""}Период: с ${escapeHtml(weekStartIso)} по ${escapeHtml(weekEndIso)} (33-часовая рабочая неделя)</div>
 		</div>
 		<div style="text-align: right; font-size: 11px;">
 			Главный врач: _________________ (подпись / печать)<br/>

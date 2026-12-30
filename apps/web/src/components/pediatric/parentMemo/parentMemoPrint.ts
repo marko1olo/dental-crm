@@ -16,6 +16,8 @@ export function buildParentMemoHtml({
 	doctorName,
 	clinicPhone,
 }: PrintParentMemoOptions): string {
+	const trimmedClinicName = clinicName.trim();
+	const trimmedDoctorName = doctorName.trim();
 	const dateStr = new Date().toLocaleDateString("ru-RU", {
 		day: "numeric",
 		month: "long",
@@ -46,7 +48,7 @@ export function buildParentMemoHtml({
 		<body>
 			<div class="header">
 				<div>
-					<div class="clinic">${escapeHtml(clinicName)}</div>
+					${trimmedClinicName ? `<div class="clinic">${escapeHtml(trimmedClinicName)}</div>` : ""}
 					<h1 class="title">Памятка родителям юного пациента</h1>
 					<div style="font-size: 14px; font-weight: bold; color: #475569;">Пациент: ${escapeHtml(patientName)}</div>
 				</div>
@@ -54,8 +56,8 @@ export function buildParentMemoHtml({
 			</div>
 			<div class="content">${escapeHtml(memoText)}</div>
 			<div class="footer">
-				<div>${doctorName.trim() ? `Лечащий врач: ${escapeHtml(doctorName.trim())}` : ""}</div>
-				<div>Телефон клиники для экстренной связи: ${escapeHtml(clinicPhone && clinicPhone.trim() ? clinicPhone.trim() : "Уточните телефон на стойке администратора")}</div>
+				${trimmedDoctorName ? `<div>Лечащий врач: ${escapeHtml(trimmedDoctorName)}</div>` : ""}
+				<div style="margin-left: auto;">Телефон клиники для экстренной связи: ${escapeHtml(clinicPhone && clinicPhone.trim() ? clinicPhone.trim() : "Уточните телефон на стойке администратора")}</div>
 			</div>
 		</body>
 		</html>

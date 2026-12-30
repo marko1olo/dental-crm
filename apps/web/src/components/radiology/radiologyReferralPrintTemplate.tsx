@@ -194,6 +194,19 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 	const today = new Date().toLocaleDateString("ru-RU");
 	const safeBarcodeSvg = sanitizeSignatureSvg(barcodeSvg);
 	const safeQrCodeSvg = sanitizeSignatureSvg(qrCodeSvg);
+	const trimmedClinic = clinic.trim();
+	const trimmedLicense = license.trim();
+	const trimmedAddress = address.trim();
+	const trimmedPhone = phone.trim();
+	const contactParts = [
+		trimmedAddress ? `Адрес: ${escapeHtml(trimmedAddress)}` : "",
+		trimmedPhone ? `Тел: ${escapeHtml(trimmedPhone)}` : "",
+	].filter(Boolean);
+	const clinicInfoLines = [
+		trimmedClinic ? `<div class="clinic-title">${escapeHtml(trimmedClinic)}</div>` : "",
+		trimmedLicense ? `<div>Лицензия: ${escapeHtml(trimmedLicense)}</div>` : "",
+		contactParts.length > 0 ? `<div>${contactParts.join(" | ")}</div>` : "",
+	].filter(Boolean);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -207,7 +220,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
   .header-grid { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
   .clinic-info { max-width: 60%; font-size: 8.5pt; color: #334155; }
   .clinic-title { font-size: 11pt; font-weight: 800; text-transform: uppercase; color: #0f172a; margin-bottom: 2px; }
-  .doc-requisites { text-align: right; }
+  .doc-requisites { text-align: right; margin-left: auto; }
   .doc-title { font-size: 13pt; font-weight: 900; color: #0f766e; text-transform: uppercase; letter-spacing: 0.5px; }
   .doc-number { font-size: 8.5pt; font-weight: bold; color: #475569; margin-top: 2px; }
   .barcodes-row { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 12px; margin-bottom: 12px; }
@@ -228,11 +241,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 <body>
 <div class="doc-container">
   <div class="header-grid">
-    <div class="clinic-info">
-      <div class="clinic-title">${escapeHtml(clinic)}</div>
-      <div>Лицензия: ${escapeHtml(license)}</div>
-      <div>Адрес: ${escapeHtml(address)} | Тел: ${escapeHtml(phone)}</div>
-    </div>
+    ${clinicInfoLines.length > 0 ? `<div class="clinic-info">\n      ${clinicInfoLines.join("\n      ")}\n    </div>` : ""}
     <div class="doc-requisites">
       <div class="doc-title">НАПРАВЛЕНИЕ НА КЛКТ</div>
       <div class="doc-number">№ ${escapeHtml(referralNumber)} от ${escapeHtml(today)}</div>
