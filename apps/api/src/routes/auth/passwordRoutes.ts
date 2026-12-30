@@ -14,6 +14,7 @@ import {
 } from "../../db/schema.js";
 import {
 	ADMIN_ROLES,
+	OWNER_ADMIN_ROLES,
 	getRequestIdentity,
 	invalidateStaffSessionCache,
 	isStaffSessionActive,
@@ -80,7 +81,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				identity.verified &&
 				!!identity.organizationId &&
 				!!identity.userId &&
-				ADMIN_ROLES.some(
+				OWNER_ADMIN_ROLES.some(
 					(role) => role === (identity.role ?? "").toLowerCase(),
 				);
 

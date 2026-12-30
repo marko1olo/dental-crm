@@ -8,6 +8,7 @@ import {
 	denteWhatsappBotConfigs,
 } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
+import { pickWhatsappProviderConfigs } from "../../services/messaging/whatsappBotConfigSelector.js";
 
 export interface TenantOverviewContext {
 	tx: TenantDb;
@@ -45,8 +46,7 @@ export async function getMessengersOverviewHandler({ tx, organizationId: orgId, 
 	const vkGroup = vkConfigs.find((c) => c.botConfigId !== "vk_account" && c.botConfigId !== "account") || vkConfigs[0];
 	const vkAccount = vkConfigs.find((c) => c.botConfigId === "vk_account" || c.botConfigId === "account");
 
-	const waPhone = waConfigs.find((c) => c.provider === "green_api" || Boolean(c.greenApiInstanceId));
-	const waWaba = waConfigs.find((c) => c.provider === "cloud_api" || (!c.greenApiInstanceId && Boolean(c.phoneNumberId))) || waConfigs[0];
+	const { waPhone, waWaba } = pickWhatsappProviderConfigs(waConfigs);
 
 	const mxBot = maxConfigs[0];
 

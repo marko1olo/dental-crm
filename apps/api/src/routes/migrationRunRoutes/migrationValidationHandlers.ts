@@ -20,7 +20,7 @@ import {
 	UploadTooLargeError,
 } from "../../migration/uploadStore.js";
 import { safeLogError } from "../../observability/logger.js";
-import { ADMIN_ROLES } from "../../security/identity.js";
+import { OWNER_ADMIN_ROLES } from "../../security/identity.js";
 import {
 	decodeHeaderText,
 	dicomInspectSchema,
@@ -34,7 +34,7 @@ const MIGRATION_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: false,
 } as const;
 
-const ADMIN_ROLE_LIST: readonly string[] = ADMIN_ROLES;
+const OWNER_ADMIN_ROLE_LIST: readonly string[] = OWNER_ADMIN_ROLES;
 
 function getNodeErrorCode(err: unknown): string | undefined {
 	if (typeof err !== "object" || err === null || !("code" in err)) {
@@ -304,7 +304,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 
-			if (!ADMIN_ROLE_LIST.includes(principal.role ?? "")) {
+			if (!OWNER_ADMIN_ROLE_LIST.includes((principal.role ?? "").toLowerCase())) {
 				return fail(
 					reply,
 					403,
@@ -424,7 +424,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 
-			if (!ADMIN_ROLE_LIST.includes(principal.role ?? "")) {
+			if (!OWNER_ADMIN_ROLE_LIST.includes((principal.role ?? "").toLowerCase())) {
 				return fail(
 					reply,
 					403,

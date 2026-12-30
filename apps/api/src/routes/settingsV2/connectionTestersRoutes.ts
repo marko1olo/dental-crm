@@ -15,6 +15,7 @@ import {
 import type { TenantDb } from "../../db/client.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
+import { pickWhatsappProviderConfigs } from "../../services/messaging/whatsappBotConfigSelector.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
 	loadRfVpbxClinicContextInTx,
@@ -195,8 +196,8 @@ async function loadMessengerFallbackConfig(
 			.select()
 			.from(denteWhatsappBotConfigs)
 			.where(eq(denteWhatsappBotConfigs.organizationId, organizationId));
+		const { waPhone, waWaba } = pickWhatsappProviderConfigs(rows);
 		if (wantWaPhone) {
-			const waPhone = rows.find((c) => c.provider === "green_api" || Boolean(c.greenApiInstanceId));
 			if (waPhone && waPhone.greenApiInstanceId && (waPhone.greenApiToken || waPhone.tokenSecretRef)) {
 				const resolved = safeResolveOmnichannelToken(
 					waPhone.greenApiToken || waPhone.tokenSecretRef,
@@ -215,9 +216,6 @@ async function loadMessengerFallbackConfig(
 			}
 		}
 		if (wantWaWaba) {
-			const waWaba =
-				rows.find((c) => c.provider === "cloud_api" || (!c.greenApiInstanceId && Boolean(c.phoneNumberId))) ??
-				rows[0];
 			if (
 				waWaba &&
 				waWaba.provider !== "green_api" &&

@@ -2,7 +2,12 @@
  * permissionChecks.ts — проверки прав ролей и формирование человекочитаемых отказов.
  */
 
-import { normalizeStaffRole, normalizeStaffRoleToCanonical } from "@dental/shared";
+import {
+	EXTENDED_ROLE_VALUES,
+	normalizeStaffRole,
+	normalizeStaffRoleToCanonical,
+	ROLE_REGISTRY,
+} from "@dental/shared";
 import {
 	type Permission,
 	ROLE_PERMISSIONS,
@@ -252,28 +257,11 @@ export function roleHasPermissionWithOverrides(
 /* ==================================================================== */
 
 /**
- * Русские подписи ролей.
+ * Русские подписи ролей (SSOT из ROLE_REGISTRY в @dental/shared).
  */
-const ROLE_LABELS: Record<string, string> = {
-	owner: "владелец клиники",
-	admin: "администратор с полным доступом",
-	head_doctor: "главный врач",
-	manager: "управляющий",
-	accountant: "бухгалтер",
-	senior_admin: "старший администратор",
-	administrator: "администратор ресепшена",
-	registrar: "регистратор ресепшена",
-	doctor: "врач",
-	senior_nurse: "старшая медсестра",
-	assistant: "ассистент",
-	curator: "куратор лечения",
-	marketer: "маркетолог",
-	lab_technician: "зубной техник",
-	dental_technician: "зубной техник",
-	system_admin: "системный администратор",
-	call_center_operator: "оператор колл-центра",
-	network_callcenter: "оператор единого колл-центра",
-};
+const ROLE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+	EXTENDED_ROLE_VALUES.map((role) => [role, ROLE_REGISTRY[role].sentenceLowerRu]),
+);
 
 /**
  * Что право РАЗРЕШАЕТ ДЕЛАТЬ, словами сотрудника. Ключ права в текст не попадает

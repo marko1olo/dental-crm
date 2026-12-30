@@ -23,7 +23,7 @@ import { lockAppointmentResources } from "../../db/appointmentsQueryModules/appo
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import { appointments, scheduleSlotLeases, users } from "../../db/schema.js";
-import { ADMIN_ROLES, getRequestIdentity } from "../../security/identity.js";
+import { CLINIC_ADMIN_ROLES, getRequestIdentity } from "../../security/identity.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export const acquireSlotLeaseSchema = z
@@ -70,9 +70,10 @@ function verifySlotLeaseOwnership(params: {
 	principalUserId: string | null;
 	role: string | null | undefined;
 }): boolean {
-	const isPrivileged = params.role
-		? ADMIN_ROLES.some((allowed) => allowed === params.role) ||
-		  params.role === "manager"
+	const normalizedRole = params.role?.toLowerCase();
+	const isPrivileged = normalizedRole
+		? CLINIC_ADMIN_ROLES.some((allowed) => allowed === normalizedRole) ||
+		  normalizedRole === "manager"
 		: false;
 	const matchesSession = Boolean(
 		params.lease.holderSessionId &&

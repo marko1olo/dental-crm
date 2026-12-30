@@ -53,8 +53,14 @@ export interface StaffMemberContext {
 	sessionId: string | null;
 }
 
-/** Роли, которым разрешены административные действия. */
+/** Роли, которым разрешены административные действия (обратная совместимость). */
 export const ADMIN_ROLES = ["owner", "admin", "administrator"] as const;
+
+/** Роли владельца и администратора клиники (мастер-пароль, системная миграция, закрытие отчётных периодов). */
+export const OWNER_ADMIN_ROLES = ["owner", "admin"] as const;
+
+/** Административные роли оперативного контроля смен, чатов и блокировок расписания. */
+export const CLINIC_ADMIN_ROLES = ["owner", "admin", "senior_admin", "administrator"] as const;
 
 /** Метка отказа: попытка мутации данных под непроверенным заголовком */
 export const UNVERIFIED_MUTATION_REJECTION = "unverified-organization-cannot-mutate";

@@ -17,6 +17,10 @@ import { BotSourceExporter } from "../../services/bots/BotSourceExporter.js";
 import { omnichannelBotEngine } from "../../services/bots/OmnichannelBotEngine.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import type { BotChannel } from "../../services/bots/types.js";
+import {
+	selectWhatsappBotConfigInTx,
+	sortWhatsappBotConfigs,
+} from "../../services/messaging/whatsappBotConfigSelector.js";
 import { saveBotConfigSchema } from "./schemas.js";
 
 export interface StreamBotContext {
@@ -41,20 +45,6 @@ function parseBotChannelSegment(raw: string | undefined): BotChannel {
 		return raw;
 	}
 	return "telegram";
-}
-
-function sortWhatsappBotConfigs(
-	rows: readonly (typeof denteWhatsappBotConfigs.$inferSelect)[],
-): (typeof denteWhatsappBotConfigs.$inferSelect)[] {
-	return [...rows].sort((a, b) => {
-		const aPrimary = a.provider === "cloud_api" ? 0 : 1;
-		const bPrimary = b.provider === "cloud_api" ? 0 : 1;
-		if (aPrimary !== bPrimary) return aPrimary - bPrimary;
-		const aTime = a.updatedAt?.getTime() ?? 0;
-		const bTime = b.updatedAt?.getTime() ?? 0;
-		if (aTime !== bTime) return bTime - aTime;
-		return a.id.localeCompare(b.id);
-	});
 }
 
 function serializeWhatsappBotConfig(wa: typeof denteWhatsappBotConfigs.$inferSelect) {
@@ -247,18 +237,7 @@ export async function saveBotConfigHandler({ tx, organizationId: orgId, principa
 			}
 		} else if (body.channel === "whatsapp") {
 			const waProvider = body.provider || "cloud_api";
-			const existing = await tx
-				.select({ id: denteWhatsappBotConfigs.id })
-				.from(denteWhatsappBotConfigs)
-				.where(
-					and(
-						eq(denteWhatsappBotConfigs.organizationId, orgId),
-						eq(denteWhatsappBotConfigs.provider, waProvider),
-					),
-				)
-				.limit(1);
-
-			const existingRecord = existing[0];
+			const existingRecord = await selectWhatsappBotConfigInTx(tx, orgId, waProvider);
 			if (existingRecord) {
 				await tx
 					.update(denteWhatsappBotConfigs)

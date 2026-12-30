@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
-import { ADMIN_ROLES } from "../../../security/identity.js";
+import { CLINIC_ADMIN_ROLES } from "../../../security/identity.js";
 import { ChatLockService } from "../../../services/communications/ChatLockService.js";
 import { chatIdParamSchema, unlockChatBodySchema } from "../types.js";
 
@@ -33,7 +33,7 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 			}
 
 			const agentName = principal?.fullName?.trim() || null;
-			const isAdmin = ADMIN_ROLES.some(
+			const isAdmin = CLINIC_ADMIN_ROLES.some(
 				(r) => r.toLowerCase() === principal.role.toLowerCase(),
 			);
 			const wantsForce = bodyResult.data?.force === true;

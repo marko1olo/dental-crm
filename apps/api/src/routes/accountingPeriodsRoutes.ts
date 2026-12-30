@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { users } from "../db/schema.js";
-import { ADMIN_ROLES } from "../security/identity.js";
+import { OWNER_ADMIN_ROLES } from "../security/identity.js";
 import { and, eq } from "drizzle-orm";
 import {
 	closeAccountingPeriodInDb,
@@ -18,10 +18,10 @@ const PERIOD_AUTH_OPTIONS = {
 	requireStaffToken: true,
 } as const;
 
-const ADMIN_ROLE_SET: ReadonlySet<string> = new Set(ADMIN_ROLES);
+const PERIOD_ADMIN_ROLE_SET: ReadonlySet<string> = new Set(OWNER_ADMIN_ROLES);
 
-function isAdminRole(role: string | null | undefined): boolean {
-	return typeof role === "string" && ADMIN_ROLE_SET.has(role.toLowerCase());
+function isPeriodAdminRole(role: string | null | undefined): boolean {
+	return typeof role === "string" && PERIOD_ADMIN_ROLE_SET.has(role.toLowerCase());
 }
 
 const periodMutationBodySchema = z
@@ -78,13 +78,13 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			authOptions: PERIOD_AUTH_OPTIONS,
 			idempotency: "required_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (!isAdminRole(principal.role)) {
+				if (!isPeriodAdminRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",
 						permission: "finance.accounting_periods.close",
 						role: principal.role,
-						message: "Закрытие отчётного периода доступно только руководителю или администратору.",
+						message: "Закрытие отчётного периода доступно только владельцу или администратору клиники.",
 					};
 				}
 				const parsed = periodMutationBodySchema.safeParse(request.body ?? {});
@@ -120,13 +120,13 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			authOptions: PERIOD_AUTH_OPTIONS,
 			idempotency: "required_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (!isAdminRole(principal.role)) {
+				if (!isPeriodAdminRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",
 						permission: "finance.accounting_periods.reopen",
 						role: principal.role,
-						message: "Переоткрытие отчётного периода доступно только руководителю или администратору.",
+						message: "Переоткрытие отчётного периода доступно только владельцу или администратору клиники.",
 					};
 				}
 				const parsed = periodMutationBodySchema.safeParse(request.body ?? {});

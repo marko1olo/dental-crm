@@ -34,6 +34,27 @@ export function sortWhatsappBotConfigs(
 	});
 }
 
+export function pickWhatsappProviderConfigs(
+	rows: readonly WhatsappBotConfigRow[],
+): {
+	waPhone: WhatsappBotConfigRow | undefined;
+	waWaba: WhatsappBotConfigRow | undefined;
+} {
+	const sorted = sortWhatsappBotConfigs(rows);
+	const waPhone =
+		sorted.find((c) => c.provider === WHATSAPP_GREEN_API_PROVIDER) ??
+		sorted.find((c) => Boolean(c.greenApiInstanceId));
+	const waWaba =
+		sorted.find((c) => c.provider === WHATSAPP_CLOUD_API_PROVIDER) ??
+		sorted.find(
+			(c) =>
+				c.provider !== WHATSAPP_GREEN_API_PROVIDER &&
+				!c.greenApiInstanceId &&
+				Boolean(c.phoneNumberId),
+		);
+	return { waPhone, waWaba };
+}
+
 export async function selectWhatsappBotConfigInTx(
 	tx: TenantDb,
 	organizationId: string,
