@@ -76,4 +76,32 @@ describe("soapDiaryRenderer (Batch83: no fabricated clinical/allergy defaults)",
 		assert.match(rendered, /• Перкуссия: безболезненная \(-\)/);
 		assert.match(rendered, /• Холодовая проба: кратковременная реакция \(\+\)/);
 	});
+
+	it("4. omits fabricated 1.7 ml volume and technique when anesthesia drug is given alone", () => {
+		const bare = renderForm043Diary(
+			buildBaseSoap({
+				plan: {
+					anesthesia: { drug: "Артикаин" },
+					procedures: [],
+					materials: [],
+					homeCareRecommendations: [],
+				},
+			}),
+		);
+		assert.ok(bare.includes("• Анестезия: Артикаин"));
+		assert.equal(bare.includes("1.7 мл"), false);
+		assert.equal(bare.includes("инфильтрационная"), false);
+
+		const explicit = renderForm043Diary(
+			buildBaseSoap({
+				plan: {
+					anesthesia: { drug: "Артикаин", technique: "проводниковая", volumeMl: 3.4 },
+					procedures: [],
+					materials: [],
+					homeCareRecommendations: [],
+				},
+			}),
+		);
+		assert.ok(explicit.includes("• Анестезия: проводниковая (Артикаин, 3.4 мл)"));
+	});
 });

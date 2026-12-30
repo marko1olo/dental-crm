@@ -41,6 +41,7 @@ import {
 } from "./cbctAltVolumeLoader";
 import { Nifti1IoError } from "./cbctNiftiIo";
 import { VolumeMetaNrrdError } from "./cbctMetaNrrdIo";
+import { isAbortError } from "../../../lib/abortError";
 
 export interface UseCbctDicomLoaderParams {
 	jawType: "mandible" | "maxilla";
@@ -53,14 +54,6 @@ export interface UseCbctDicomLoaderParams {
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>;
 	setShowDentalArch: React.Dispatch<React.SetStateAction<boolean>>;
 	setCrosshairMm: React.Dispatch<React.SetStateAction<Point3D>>;
-}
-
-function isAbortError(err: unknown): boolean {
-	if (err instanceof Error && err.name === "AbortError") return true;
-	if (typeof err === "object" && err !== null && "name" in err) {
-		return err.name === "AbortError";
-	}
-	return false;
 }
 
 const DEMO_MANIFEST_TIMEOUT_MS = 15_000;
@@ -338,7 +331,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					if (currentLoadId !== activeLoadIdRef.current) return;
 					setDicomLoadingStatus(null);
 					setDicomProgress(0);
-					if (signal.aborted || isAbortError(err)) return;
+					if (isAbortError(err, signal)) return;
 					clientLogger.warn("[useCbctDicomLoader] Archive CBCT load failed", err, { module: "useCbctDicomLoader" });
 					const errMsg = formatCbctLoadErrorRu(err);
 					setDicomLoadError(errMsg);
@@ -378,7 +371,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					if (currentLoadId !== activeLoadIdRef.current) return;
 					setDicomLoadingStatus(null);
 					setDicomProgress(0);
-					if (signal.aborted || isAbortError(err)) return;
+					if (isAbortError(err, signal)) return;
 					clientLogger.warn("[useCbctDicomLoader] Alternate 3D volume load failed", err, {
 						module: "useCbctDicomLoader",
 					});
@@ -433,7 +426,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
 				setDicomProgress(0);
-				if (signal.aborted || isAbortError(err)) return;
+				if (isAbortError(err, signal)) return;
 				clientLogger.warn("[useCbctDicomLoader] Local files CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);
@@ -481,7 +474,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
 				setDicomProgress(0);
-				if (signal.aborted || isAbortError(err)) return;
+				if (isAbortError(err, signal)) return;
 				clientLogger.warn("[useCbctDicomLoader] Study stream CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);
@@ -1028,7 +1021,7 @@ interface DemoCbctManifest {
 		} catch (err: unknown) {
 			setDicomLoadingStatus(null);
 			setDicomProgress(0);
-			if (signal.aborted || isAbortError(err)) return;
+			if (isAbortError(err, signal)) return;
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			clientLogger.warn("[useCbctDicomLoader] Demo CBCT load failed", err, { module: "useCbctDicomLoader" });
 			const msg = formatCbctLoadErrorRu(err);
@@ -1164,7 +1157,7 @@ interface DemoCbctManifest {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
 				setDicomProgress(0);
-				if (signal.aborted || isAbortError(err)) return;
+				if (isAbortError(err, signal)) return;
 				clientLogger.warn("[useCbctDicomLoader] Image IDs CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);

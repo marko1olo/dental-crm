@@ -35,7 +35,7 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 	const birthDate = input.patientBirthDate ?? "Не указана";
 	const medRecord = input.medicalRecordNumber ?? "б/н";
 	const doctorName = input.doctorName ?? "Врач-стоматолог хирург-имплантолог";
-	const clinicName = input.clinicName ?? "Стоматологический Центр DENTE";
+	const clinicName = input.clinicName?.trim() || "—";
 	const studyDate = input.studyDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const toothNumber = input.toothNumber ?? input.placement.toothNumber ?? null;
 	const implantModel =

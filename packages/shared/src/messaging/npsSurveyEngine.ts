@@ -38,7 +38,7 @@ export const npsSurveyContextSchema = z.object({
 	telegramChatId: z.union([z.string(), z.number()]).optional().nullable(),
 	doctorFullName: z.string().min(1),
 	doctorSpecialty: z.string().optional(),
-	clinicName: z.string().default("DENTE Clinic"),
+	clinicName: z.string().default(""),
 	visitCompletedAt: z.string().min(1), // ISO 8601 string
 	servicesRendered: z.array(z.string()).optional(),
 });
@@ -127,13 +127,20 @@ export function calculateNpsSurveyDispatchTime(
 export function buildTelegramNpsSurveyPayload(contextInput: NpsSurveyContext) {
 	const context = npsSurveyContextSchema.parse(contextInput);
 	const firstName = context.patientFirstName || context.patientFullName.split(/\s+/)[1] || context.patientFullName;
+	const clinicName = context.clinicName.trim();
 	const visitId = context.visitId;
+	const headerTitle = clinicName
+		? `Оценка качества визита в стоматологию ${escapeHtml(clinicName)}`
+		: "Оценка качества визита";
+	const recommendQuestion = clinicName
+		? `Насколько вероятно, что вы порекомендуете клинику ${escapeHtml(clinicName)} своим друзьям и близким по шкале от 1 до 10?`
+		: "Насколько вероятно, что вы порекомендуете нашу клинику своим друзьям и близким по шкале от 1 до 10?";
 
 	const text =
-		`🌟 <b>Оценка качества визита в стоматологию ${context.clinicName}</b>\n\n` +
-		`Здравствуйте, <b>${firstName}</b>!\n` +
-		`Благодарим вас за выбор нашей клиники. Пожалуйста, оцените ваш сегодняшний прием у доктора <b>${context.doctorFullName}</b>:\n\n` +
-		`<i>Насколько вероятно, что вы порекомендуете клинику ${context.clinicName} своим друзьям и близким по шкале от 1 до 10?</i>\n` +
+		`<b>${headerTitle}</b>\n\n` +
+		`Здравствуйте, <b>${escapeHtml(firstName)}</b>!\n` +
+		`Благодарим вас за выбор нашей клиники. Пожалуйста, оцените ваш сегодняшний приём у доктора <b>${escapeHtml(context.doctorFullName)}</b>:\n\n` +
+		`<i>${recommendQuestion}</i>\n` +
 		`(1 — точно нет, 10 — обязательно порекомендую)`;
 
 	return {
@@ -167,12 +174,16 @@ export function buildTelegramNpsSurveyPayload(contextInput: NpsSurveyContext) {
 export function buildWhatsappNpsSurveyPayload(contextInput: NpsSurveyContext) {
 	const context = npsSurveyContextSchema.parse(contextInput);
 	const firstName = context.patientFirstName || context.patientFullName.split(/\s+/)[1] || context.patientFullName;
+	const clinicName = context.clinicName.trim();
 	const visitId = context.visitId;
 
+	const visitLine = clinicName
+		? `Благодарим вас за визит в клинику ${clinicName} к доктору ${context.doctorFullName}.`
+		: `Благодарим вас за визит к доктору ${context.doctorFullName}.`;
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
-		`Благодарим вас за визит в клинику ${context.clinicName} к доктору ${context.doctorFullName}.\n\n` +
-		`Пожалуйста, оцените качество приема по шкале от 1 до 10, нажав кнопку ниже:`;
+		`${visitLine}\n\n` +
+		`Пожалуйста, оцените качество приёма по шкале от 1 до 10, нажав кнопку ниже:`;
 
 	return {
 		messaging_product: "whatsapp" as const,
@@ -183,7 +194,7 @@ export function buildWhatsappNpsSurveyPayload(contextInput: NpsSurveyContext) {
 			type: "button" as const,
 			header: {
 				type: "text" as const,
-				text: `Оценка качества ${context.clinicName}`,
+				text: clinicName ? `Оценка качества ${clinicName}` : "Оценка качества визита",
 			},
 			body: {
 				text: bodyText,

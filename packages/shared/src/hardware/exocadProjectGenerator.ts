@@ -103,7 +103,7 @@ function mapRestorationToExocadReconstructionType(type: ExocadRestorationType): 
 export function generateExocadDentalProjectXml(options: ExocadProjectOptions): string {
 	const now = new Date().toISOString();
 	const patientName = escapeXml(options.patientFullName.trim());
-	const clinicName = escapeXml(options.clinicName || "DENTE Dental Clinic");
+	const clinicName = escapeXml(options.clinicName?.trim() ?? "");
 	const doctor = escapeXml(options.doctorFullName?.trim() ?? "");
 	const technician = escapeXml(options.technicianFullName?.trim() ?? "");
 	const notes = options.notes ? escapeXml(options.notes) : "";
@@ -215,7 +215,7 @@ export function generateExocadConstructionInfoJson(options: ExocadProjectOptions
 		exocadVersion: "2024.1",
 		projectId: options.projectId,
 		patientName: options.patientFullName,
-		clinicName: options.clinicName || "DENTE Dental Clinic",
+		clinicName: options.clinicName?.trim() ?? "",
 		doctorName: options.doctorFullName?.trim() ?? "",
 		createdDate: new Date().toISOString(),
 		files: {

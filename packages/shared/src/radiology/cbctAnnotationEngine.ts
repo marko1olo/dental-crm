@@ -588,7 +588,7 @@ function isClinical3DVolumePresetKey(
  * Strictly 0 cartoon emojis adhering to Mandate 8d, item 7.
  */
 export function formatAnnotationReportForm043A4(input: AnnotationReportInput): string {
-	const clinicName = input.clinicName || "Стоматологическая клиника DENTE";
+	const clinicName = input.clinicName?.trim() || "—";
 	const patientName = input.patientName?.trim() || "—";
 	const patientBirthDate = input.patientBirthDate || "Не указана";
 	const patientCardNumber = input.patientCardNumber || "Б/Н";

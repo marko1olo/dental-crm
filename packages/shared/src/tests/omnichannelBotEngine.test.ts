@@ -184,7 +184,7 @@ describe("Omnichannel Bot, NPS Survey & SBP Payment Engines", () => {
 			assert.equal(resConfirm.appointmentId, "appt-uuid-101");
 			assert.equal(resConfirm.nextAppointmentStatus, "confirmed");
 			assert.equal(resConfirm.confidence, "explicit_button");
-			assert.ok(resConfirm.autoReplyText.includes("подтвержден"));
+			assert.ok(resConfirm.autoReplyText.includes("подтверждён"));
 
 			// Reschedule
 			const tgReschedule = {

@@ -4,6 +4,7 @@
  * Central utilities barrel per Mandate 8s.
  */
 
+export * from "./abortError.js";
 export * from "./dates.js";
 export * from "./patientAge.js";
 export * from "./strings.js";

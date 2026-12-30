@@ -34,6 +34,7 @@ import {
 	resolveProviderBudgetKey,
 	sanitizeProviderBudgetMessage,
 } from "./keyPoolManager.js";
+import { isAbortError as isSharedAbortError } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	isPlainRecord,
@@ -162,19 +163,6 @@ function resolveLlmCircuitKey(endpointUrl: string): string {
 		logger.debug({ err: safeLogError(err), endpointUrl }, "[aiAgentRouterCore] Invalid LLM endpoint URL, falling back to default circuit key");
 		return "llm:agentrouter";
 	}
-}
-
-function isAbortError(err: unknown): boolean {
-	if (err instanceof Error) {
-		return err.name === "AbortError" || err.message.includes("aborted");
-	}
-	if (isPlainRecord(err)) {
-		return (
-			err.name === "AbortError" ||
-			(typeof err.message === "string" && err.message.includes("aborted"))
-		);
-	}
-	return false;
 }
 
 function isAgentRouterChatResponse(
@@ -1111,7 +1099,7 @@ export class AgentRouterClient {
 					throw err;
 				}
 
-				const isAbort = isAbortError(err);
+				const isAbort = isSharedAbortError(err, undefined, { matchMessage: true });
 
 				if (isAbort && params.signal?.aborted) {
 					throw err;
@@ -1903,7 +1891,7 @@ export class AgentRouterClient {
 					throw err;
 				}
 
-				const isAbort = isAbortError(err);
+				const isAbort = isSharedAbortError(err, undefined, { matchMessage: true });
 
 				if (isAbort && params.signal?.aborted) {
 					throw err;

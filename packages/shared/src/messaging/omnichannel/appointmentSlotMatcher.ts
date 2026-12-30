@@ -117,9 +117,10 @@ export function buildAppointmentReminder24h(
 			? { dateFormatted: context.appointmentDateFormatted, timeFormatted: context.appointmentTimeFormatted }
 			: formatAppointmentDateTimeRu(context.appointmentDateTime);
 
+	const clinicName = context.clinicName.trim();
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
-		`Напоминаем о вашей записи в клинику ${context.clinicName} на завтра, ${dateFormatted} в ${timeFormatted} ` +
+		`Напоминаем о вашей записи ${clinicName ? `в клинику ${clinicName}` : "в нашу клинику"} на завтра, ${dateFormatted} в ${timeFormatted} ` +
 		`к доктору ${context.doctorFullName} (${context.doctorSpecialty}).\n\n` +
 		`Пожалуйста, подтвердите визит или выберите удобное действие:`;
 
@@ -135,7 +136,7 @@ export function buildAppointmentReminder24h(
 			type: "button",
 			header: {
 				type: "text",
-				text: `Стоматология ${context.clinicName}`,
+				text: clinicName ? `Стоматология ${clinicName}` : "Напоминание о визите",
 			},
 			body: {
 				text: bodyText,
@@ -179,7 +180,7 @@ export function buildAppointmentReminder24h(
 			`Здравствуйте, <b>${firstName}</b>!\n` +
 			`Ждем вас завтра, <b>${dateFormatted} в ${timeFormatted}</b>\n` +
 			`👨‍⚕️ <b>Врач:</b> ${context.doctorFullName} (${context.doctorSpecialty})\n` +
-			`🏥 <b>Клиника:</b> ${context.clinicName}\n` +
+			(clinicName ? `🏥 <b>Клиника:</b> ${clinicName}\n` : "") +
 			`📍 <b>Адрес:</b> ${context.clinicAddress}\n\n` +
 			`Пожалуйста, подтвердите ваш визит:`,
 		parse_mode: "HTML",
@@ -206,7 +207,8 @@ export function buildAppointmentReminder24h(
 	};
 
 	// SMS Fallback
-	const smsText = `${context.clinicName}: Напоминаем о визите завтра в ${timeFormatted} к врачу ${context.doctorFullName}. Подтвердить: ответ 1, Перенести: ответ 2, Тел: ${context.clinicPhone}`;
+	const smsPrefix = clinicName ? `${clinicName}: ` : "";
+	const smsText = `${smsPrefix}Напоминаем о визите завтра в ${timeFormatted} к врачу ${context.doctorFullName}. Подтвердить: ответ 1, Перенести: ответ 2, Тел: ${context.clinicPhone}`;
 	const smsPayload: SmsDispatchPayload = {
 		to: context.patientPhone,
 		text: smsText,
@@ -256,9 +258,10 @@ export function buildAppointmentReminder2h(
 	const floorInfo = context.clinicFloorOffice ? `, ${context.clinicFloorOffice}` : "";
 	const parkingInfo = context.parkingDirections || "У клиники доступна парковка для пациентов.";
 
+	const clinicName = context.clinicName.trim();
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
-		`Ждем вас сегодня в ${timeFormatted} в клинике ${context.clinicName}.\n\n` +
+		`Ждем вас сегодня в ${timeFormatted} ${clinicName ? `в клинике ${clinicName}` : "в нашей клинике"}.\n\n` +
 		`📍 Адрес: ${context.clinicAddress}${floorInfo}\n` +
 		`🚗 Схема проезда и парковка: ${parkingInfo}\n` +
 		`🗺️ Яндекс.Карты: ${yandexUrl}\n` +
@@ -278,7 +281,7 @@ export function buildAppointmentReminder2h(
 			type: "button",
 			header: {
 				type: "text",
-				text: `📍 Как добраться в ${context.clinicName}`,
+				text: clinicName ? `📍 Как добраться в ${clinicName}` : "📍 Как добраться",
 			},
 			body: {
 				text: bodyText,
@@ -311,7 +314,7 @@ export function buildAppointmentReminder2h(
 	const telegramPayload: TelegramSendMessagePayload = {
 		chat_id: context.telegramChatId || context.patientPhone,
 		text:
-			`📍 <b>Скоро прием в клинике ${context.clinicName}</b>\n\n` +
+			`📍 <b>Скоро прием в клинике${clinicName ? ` ${clinicName}` : ""}</b>\n\n` +
 			`Здравствуйте, <b>${firstName}</b>! Ждем вас сегодня в <b>${timeFormatted}</b>.\n\n` +
 			`🏥 <b>Адрес:</b> ${context.clinicAddress}${floorInfo}\n` +
 			`🚗 <b>Парковка:</b> ${parkingInfo}\n` +
@@ -334,7 +337,7 @@ export function buildAppointmentReminder2h(
 
 	const smsPayload: SmsDispatchPayload = {
 		to: context.patientPhone,
-		text: `${context.clinicName}: Ждем вас сегодня в ${timeFormatted}. Адрес: ${context.clinicAddress}. Карты: ${yandexUrl}. Тел: ${context.clinicPhone}`,
+		text: `${clinicName ? `${clinicName}: ` : ""}Ждем вас сегодня в ${timeFormatted}. Адрес: ${context.clinicAddress}. Карты: ${yandexUrl}. Тел: ${context.clinicPhone}`,
 	};
 
 	const provider: OmnichannelProvider =
@@ -376,9 +379,10 @@ export function buildBirthdayGreeting(
 	const promoCode = options.promoCode || "BIRTHDAY";
 	const validDays = options.validDays ?? 30;
 
+	const clinicName = context.clinicName.trim();
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
-		`Команда клиники ${context.clinicName} от всей души поздравляет вас с днем рождения! 🎂🎉\n\n` +
+		`${clinicName ? `Команда клиники ${clinicName}` : "Наша команда"} от всей души поздравляет вас с днем рождения! 🎂🎉\n\n` +
 		`Желаем вам крепкого здоровья, сияющей улыбки и отличного настроения! ` +
 		`В честь праздника дарим вам бонус ${bonus} ₽ (промокод: ${promoCode}) на любые стоматологические процедуры или комплексную профгигиену.\n\n` +
 		`Подарок действует в течение ${validDays} дней. Будем рады видеть вас на приеме!`;
@@ -394,7 +398,7 @@ export function buildBirthdayGreeting(
 			type: "button",
 			header: {
 				type: "text",
-				text: `С днём рождения от ${context.clinicName}`,
+				text: clinicName ? `С днём рождения от ${clinicName}` : "С днём рождения!",
 			},
 			body: {
 				text: bodyText,
@@ -428,7 +432,7 @@ export function buildBirthdayGreeting(
 		text:
 			`🎂 <b>Поздравляем с днем рождения!</b>\n\n` +
 			`Здравствуйте, <b>${firstName}</b>!\n` +
-			`Команда стоматологической клиники <b>${context.clinicName}</b> желает вам крепкого здоровья, радости и прекрасной улыбки!\n\n` +
+			`${clinicName ? `Команда стоматологической клиники <b>${clinicName}</b>` : "Команда нашей клиники"} желает вам крепкого здоровья, радости и прекрасной улыбки!\n\n` +
 			`🎁 <b>Ваш праздничный подарок:</b> сертификат на <b>${bonus} ₽</b> (промокод: <code>${promoCode}</code>).\n` +
 			`⏳ Сертификат действителен ${validDays} дней.\n\n` +
 			`Ждем вас в гости!`,
@@ -451,7 +455,7 @@ export function buildBirthdayGreeting(
 
 	const smsPayload: SmsDispatchPayload = {
 		to: context.patientPhone,
-		text: `${context.clinicName}: Поздравляем с днем рождения! Ваш подарок: ${bonus} руб. Промокод ${promoCode}. Действует ${validDays} дн. Тел: ${context.clinicPhone}`,
+		text: `${clinicName ? `${clinicName}: ` : ""}Поздравляем с днем рождения! Ваш подарок: ${bonus} руб. Промокод ${promoCode}. Действует ${validDays} дн. Тел: ${context.clinicPhone}`,
 	};
 
 	const provider: OmnichannelProvider =
@@ -490,12 +494,13 @@ export function buildHygieneRecall6m(
 	const months = options.lastVisitMonthsAgo ?? 6;
 	const doctor = options.recommendedDoctorFullName || context.doctorFullName;
 
+	const clinicName = context.clinicName.trim();
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
 		`Прошло уже ${months} месяцев с вашего последнего визита к доктору ${doctor}.\n\n` +
 		`Стоматологи рекомендуют проходить плановый профилактический осмотр и профессиональную гигиену полости рта каждые полгода. ` +
 		`Это позволяет сохранить здоровье зубов, предотвратить образование налета и камня, а также выявить любые скрытые процессы на начальном этапе.\n\n` +
-		`Будем рады подобрать для вас удобное время в клинике ${context.clinicName}!`;
+		`Будем рады подобрать для вас удобное время ${clinicName ? `в клинике ${clinicName}` : "в нашей клинике"}!`;
 
 	const appointmentId = context.appointmentId;
 
@@ -508,7 +513,7 @@ export function buildHygieneRecall6m(
 			type: "button",
 			header: {
 				type: "text",
-				text: `Плановая профгигиена в ${context.clinicName}`,
+				text: clinicName ? `Плановая профгигиена в ${clinicName}` : "Плановая профгигиена",
 			},
 			body: {
 				text: bodyText,
@@ -564,7 +569,7 @@ export function buildHygieneRecall6m(
 
 	const smsPayload: SmsDispatchPayload = {
 		to: context.patientPhone,
-		text: `${context.clinicName}: Здравствуйте, ${firstName}! Подошел срок плановой профгигиены (прошло ${months} мес.). Записаться: ответ 1 или тел: ${context.clinicPhone}`,
+		text: `${clinicName ? `${clinicName}: ` : ""}Здравствуйте, ${firstName}! Подошел срок плановой профгигиены (прошло ${months} мес.). Записаться: ответ 1 или тел: ${context.clinicPhone}`,
 	};
 
 	const provider: OmnichannelProvider =

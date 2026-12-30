@@ -42,7 +42,7 @@ export type IcalAppointmentItem = z.infer<typeof icalAppointmentItemSchema>;
 export const icalCalendarOptionsSchema = z.object({
 	doctorName: z.string().min(1),
 	doctorId: z.string().optional(),
-	clinicName: z.string().optional().default("Стоматологическая клиника DENTE"),
+	clinicName: z.string().optional().default(""),
 	organizationName: z.string().optional().default("Dente Dental CRM"),
 	appointments: z.array(icalAppointmentItemSchema),
 	refreshIntervalMinutes: z.number().int().min(1).max(1440).optional().default(15),

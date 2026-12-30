@@ -17,7 +17,7 @@ const formatDateTimeRu = (s: string) => {
 };
 
 export function formatConsumablesDeductionReceipt(
-	result: TreatmentDeductionResult, doctorName?: string, patientName?: string,
+	result: TreatmentDeductionResult, doctorName?: string, patientName?: string, clinicName?: string,
 ): string {
 	const hSep = "=".repeat(78);
 	const sSep = "-".repeat(78);
@@ -31,9 +31,13 @@ export function formatConsumablesDeductionReceipt(
 				`    ID позиции: ${item.inventoryItemId} | Списано: ${formatQuantityRu(item.deductedQuantity, item.unit)} | До списания: ${formatQuantityRu(item.currentStock, item.unit)} | После списания: ${formatQuantityRu(item.resultingStock, item.unit)} | Статус: ${item.isOverdraft ? "[В МИНУС]" : "[НОРМА]"}`,
 			]);
 
+	const trimmedClinic = clinicName?.trim();
+	const orgHeader = trimmedClinic
+		? `${trimmedClinic} / Складской учёт расходных материалов`
+		: "Складской учёт расходных материалов";
 	return [
 		hSep, "АКТ АВТОМАТИЧЕСКОГО СПИСАНИЯ РАСХОДНЫХ МАТЕРИАЛОВ",
-		"Стоматологическая клиника DENTE / Складской учет расходных материалов", hSep,
+		orgHeader, hSep,
 		`Дата и время списания:  ${formatDateTimeRu(result.deductionTimestamp)}`,
 		`Идентификатор услуги:   ${result.treatmentReferenceId}`,
 		`Код услуги каталога:    ${result.catalogItemId}`,

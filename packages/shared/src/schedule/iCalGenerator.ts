@@ -247,7 +247,7 @@ const STATUS_RU_LABELS: Record<string, string> = {
 export function generateDoctorIcsFeed(options: IcalCalendarOptionsInput): string {
 	const {
 		doctorName,
-		clinicName = "Стоматологическая клиника DENTE",
+		clinicName = "",
 		appointments = [],
 		refreshIntervalMinutes = 15,
 		alarmMinutesBefore = 15,
@@ -305,11 +305,16 @@ export function generateDoctorIcsFeed(options: IcalCalendarOptionsInput): string
 		if (apt.patientPhoneMasked) {
 			descLines.push(`Телефон: ${apt.patientPhoneMasked}`);
 		}
-		descLines.push(`Клиника: ${clinicName}`);
+		const trimmedClinic = clinicName.trim();
+		if (trimmedClinic) {
+			descLines.push(`Клиника: ${trimmedClinic}`);
+		}
 		descLines.push("Защита 152-ФЗ: Диагнозы и персональные данные строго маскированы.");
 
 		const description = descLines.join("\n");
-		const location = apt.chairName ? `${apt.chairName}, ${clinicName}` : clinicName;
+		const location = apt.chairName
+			? (trimmedClinic ? `${apt.chairName}, ${trimmedClinic}` : apt.chairName)
+			: trimmedClinic;
 		const sequence = typeof apt.sequence === "number" && apt.sequence >= 0 ? apt.sequence : 0;
 
 		rawLines.push("BEGIN:VEVENT");
@@ -320,7 +325,9 @@ export function generateDoctorIcsFeed(options: IcalCalendarOptionsInput): string
 		rawLines.push(`SEQUENCE:${sequence}`);
 		rawLines.push(`SUMMARY:${escapeIcalText(summary)}`);
 		rawLines.push(`DESCRIPTION:${escapeIcalText(description)}`);
-		rawLines.push(`LOCATION:${escapeIcalText(location)}`);
+		if (location) {
+			rawLines.push(`LOCATION:${escapeIcalText(location)}`);
+		}
 		rawLines.push(`STATUS:${icalStatus}`);
 		rawLines.push("CATEGORIES:СТОМАТОЛОГИЯ,ПРИЕМ");
 
@@ -356,8 +363,8 @@ export function generateIcsCalendar(params: {
 	organizationName?: string;
 }): string {
 	return generateDoctorIcsFeed({
-		clinicName: params.clinicName || "Стоматология DENTE",
-		organizationName: params.organizationName || "DENTE",
+		clinicName: params.clinicName?.trim() ?? "",
+		organizationName: params.organizationName?.trim() ?? "",
 		doctorName: params.doctorName,
 		appointments: params.appointments,
 	});

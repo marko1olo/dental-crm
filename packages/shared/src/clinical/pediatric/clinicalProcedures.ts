@@ -418,7 +418,7 @@ export interface PediatricParentMemoOptions {
 export function generatePediatricParentRecommendations(
 	options?: PediatricParentMemoOptions,
 ): string {
-	const clinic = options?.clinicName ?? "Детское отделение DENTE";
+	const clinic = options?.clinicName?.trim() || "";
 	const doctor = options?.doctorName ?? "Врач-стоматолог детский";
 	const patient = options?.patientName ?? "Юный пациент";
 	const age = options?.patientAgeYears ?? 7;
@@ -426,8 +426,10 @@ export function generatePediatricParentRecommendations(
 
 	const lines: string[] = [];
 	lines.push(`═══════════════════════════════════════════════════════════════`);
-	lines.push(`   ПАМЯТКА ДЛЯ РОДИТЕЛЕЙ ПОСЛЕ ДЕТСКОГО СТОМАТОЛОГИЧЕСКОГО ПРИЕМА`);
-	lines.push(`   ${clinic}`);
+	lines.push(`   ПАМЯТКА ДЛЯ РОДИТЕЛЕЙ ПОСЛЕ ДЕТСКОГО СТОМАТОЛОГИЧЕСКОГО ПРИЁМА`);
+	if (clinic) {
+		lines.push(`   ${clinic}`);
+	}
 	lines.push(`═══════════════════════════════════════════════════════════════`);
 	lines.push(`Пациент: ${patient}, ${age} лет`);
 	lines.push(`Лечащий врач: ${doctor}`);

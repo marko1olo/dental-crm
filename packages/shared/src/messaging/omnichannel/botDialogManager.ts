@@ -27,9 +27,11 @@ const DEFAULT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 export class BotDialogManager {
 	private readonly sessions = new Map<string, BotDialogContext>();
 	private readonly sessionTtlMs: number;
+	private readonly defaultClinicName: string;
 
-	constructor(sessionTtlMs = DEFAULT_SESSION_TTL_MS) {
+	constructor(sessionTtlMs = DEFAULT_SESSION_TTL_MS, defaultClinicName = "") {
 		this.sessionTtlMs = sessionTtlMs;
+		this.defaultClinicName = defaultClinicName.trim();
 	}
 
 	/**
@@ -228,17 +230,16 @@ export class BotDialogManager {
 		}
 
 		if (intent === "price_faq") {
+			const clinicPhrase = this.defaultClinicName
+				? `в клинике ${this.defaultClinicName}`
+				: "в клинике";
 			const replyText =
-				"В клинике DENTE действует прозрачная система ценообразования:\n" +
-				"• Первичная консультация и осмотр врача — 0 ₽ (входит в план лечения)\n" +
-				"• Комплексная профгигиена (ультразвук и воздушно-абразивная обработка) — от 4 500 ₽\n" +
-				"• Лечение кариеса с фотополимерной пломбой — от 3 800 ₽\n" +
-				"• Имплантация зуба (система под ключ) — от 35 000 ₽\n\n" +
-				"Хотите записаться на консультацию для точного расчета сметы?";
+				`Точную стоимость услуг ${clinicPhrase} врач назовёт после осмотра и составления плана лечения.\n` +
+				"По актуальному прейскуранту можно уточнить детали у администратора или записаться на консультацию.";
 
 			const buttons: BotKeyboardButton[][] = [
 				[
-					{ text: "Записаться на прием", callbackData: "intent:booking" },
+					{ text: "Записаться на приём", callbackData: "intent:booking" },
 					{ text: "Задать вопрос администратору", callbackData: "handover:request" },
 				],
 			];
@@ -267,7 +268,9 @@ export class BotDialogManager {
 		}
 
 		if (intent === "confirm") {
-			const replyText = "Спасибо! Ваш визит подтвержден. Будем рады видеть вас в клинике DENTE!";
+			const replyText = this.defaultClinicName
+				? `Спасибо! Ваш визит подтверждён. Будем рады видеть вас в клинике ${this.defaultClinicName}!`
+				: "Спасибо! Ваш визит подтверждён. Будем рады видеть вас на приёме!";
 			this.recordBotReply(context, replyText, intent);
 			return { text: replyText };
 		}
@@ -296,13 +299,16 @@ export class BotDialogManager {
 		}
 
 		// Fallback for general greetings or unrecognized questions
+		const greetingClinic = this.defaultClinicName
+			? `клиники ${this.defaultClinicName}`
+			: "стоматологической клиники";
 		const replyText =
-			"Здравствуйте! Вас приветствует виртуальный помощник стоматологии DENTE.\n" +
+			`Здравствуйте! Вас приветствует помощник ${greetingClinic}.\n` +
 			"Чем я могу вам помочь сегодня?";
 
 		const buttons: BotKeyboardButton[][] = [
 			[
-				{ text: "Записаться на прием", callbackData: "intent:booking" },
+				{ text: "Записаться на приём", callbackData: "intent:booking" },
 				{ text: "Узнать цены на услуги", callbackData: "intent:price_faq" },
 			],
 			[
@@ -428,11 +434,14 @@ export class BotDialogManager {
 
 		if (payload.startsWith("book:confirm:")) {
 			context.currentState = "completed";
+			const closingLine = this.defaultClinicName
+				? `Ждём вас в клинике ${this.defaultClinicName}! Накануне визита мы пришлём напоминание.`
+				: "Ждём вас на приёме! Накануне визита мы пришлём напоминание.";
 			const replyText =
-				`Запись успешно подтверждена!\n` +
+				`Запись подтверждена!\n` +
 				(context.selectedDoctorName ? `Врач: ${context.selectedDoctorName}\n` : "") +
 				(context.selectedSlotTime ? `Время: ${context.selectedSlotTime}\n\n` : "") +
-				`Ждем вас в клинике DENTE! Накануне визита мы пришлем вам напоминание.`;
+				closingLine;
 
 			this.recordBotReply(context, replyText, "booking");
 			return {

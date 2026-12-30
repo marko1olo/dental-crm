@@ -104,7 +104,8 @@ describe("Doctor Production Piece-Rate Salary & Material Write-Off (DENTE First 
 		assert.equal(anesItem.totalCostKopecks, 29000);
 
 		const actText = formatClinicalMaterialWriteoffAct(result, "Барабаш С.В.", "Иванов И.И.");
-		assert.ok(actText.includes("АКТ 2-УРОВНЕВОГО СПИСАНИЯ МАТЕРИАЛОВ (СТАНДАРТ DENTE)"));
+		assert.ok(actText.includes("АКТ 2-УРОВНЕВОГО СПИСАНИЯ МАТЕРИАЛОВ"));
+		assert.equal(/DENTE/i.test(actText), false, "Default writeoff act must not inject foreign DENTE brand");
 		assert.ok(actText.includes("НЕ ИСПОЛЬЗОВАН ВРАЧОМ / ФЛАГ ВН"));
 		assert.ok(actText.includes("СКОРРЕКТИРОВАН ВРАЧОМ / ФЛАГ ВИ"));
 		assert.doesNotMatch(actText, /овердрафт/i);

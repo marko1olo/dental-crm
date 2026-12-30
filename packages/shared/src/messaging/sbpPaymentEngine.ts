@@ -43,7 +43,7 @@ export const generateSbpDynamicQrSchema = z.object({
 	ttlSeconds: z.number().int().min(60).max(86400).optional().default(1800), // 30 min default
 	invoiceId: z.string().optional().nullable(),
 	patientId: z.string().uuid().optional().nullable(),
-	merchantName: z.string().optional().default("DENTE CLINIC"),
+	merchantName: z.string().optional().default(""),
 	merchantCity: z.string().optional().default("MOSCOW"),
 	mcc: z.string().optional().default("8021"), // 8021 = Стоматологические услуги
 }).strict();
@@ -173,7 +173,7 @@ export function buildEmvCoSbpQrString(params: {
 		amountKopecks,
 		currency = "RUB",
 		invoiceId,
-		merchantName = "DENTE CLINIC",
+		merchantName = "",
 		merchantCity = "MOSCOW",
 		mcc = "8021",
 		description,
@@ -212,7 +212,10 @@ export function buildEmvCoSbpQrString(params: {
 	tlv += formatTlv("58", "RU");
 
 	// Tag 59: Merchant Name
-	tlv += formatTlv("59", merchantName.slice(0, 25));
+	const trimmedMerchantName = merchantName.trim();
+	if (trimmedMerchantName) {
+		tlv += formatTlv("59", trimmedMerchantName.slice(0, 25));
+	}
 
 	// Tag 60: Merchant City
 	tlv += formatTlv("60", merchantCity.slice(0, 15));
@@ -677,9 +680,12 @@ export function generateDynamicSbpQrPayload(params: SbpDynamicQrParams): SbpDyna
 
 	const merchantId = params.merchantId?.trim() || "100000000001";
 	const bankId = params.bankId?.trim() || "100000000111";
+	const clinicLabel = params.clinicName?.trim() ?? "";
 	const purpose =
 		params.purpose ||
-		`Оплата медицинских стоматологических услуг по заказу №${orderId} (${params.clinicName || "ООО ДЕНТЕ"})`;
+		(clinicLabel
+			? `Оплата медицинских стоматологических услуг по заказу №${orderId} (${clinicLabel})`
+			: `Оплата медицинских стоматологических услуг по заказу №${orderId}`);
 
 	let nspkUrl: string;
 	let crc16Hex: string;
@@ -705,7 +711,7 @@ export function generateDynamicSbpQrPayload(params: SbpDynamicQrParams): SbpDyna
 		formatTlv("53", "643") +
 		formatTlv("54", kopecksToNumericString(sumKopecks)) +
 		formatTlv("58", "RU") +
-		formatTlv("59", (params.clinicName || "DENTE DENTAL CLINIC").slice(0, 25)) +
+		(clinicLabel ? formatTlv("59", clinicLabel.slice(0, 25)) : "") +
 		formatTlv("60", "MOSCOW") +
 		formatTlv(
 			"62",
@@ -766,7 +772,7 @@ export function generateSbpPaymentQrModel(params: {
 	const ttl = params.ttlMinutes ?? 30;
 	const expiresAtIso = new Date(Date.now() + ttl * 60 * 1000).toISOString();
 
-	const recipientLegalName = params.clinicLegalName || 'ООО "Стоматологическая клиника ДЕНТЕ"';
+	const recipientLegalName = params.clinicLegalName?.trim() || "";
 	const recipientInn = params.clinicInn || "";
 	const recipientAccount = params.clinicAccount || (params.strictProductionMode ? "" : "40702810938000123456");
 	const bankBic = params.bankBic || (params.strictProductionMode ? "" : "044525225");
@@ -797,7 +803,7 @@ export function generateSbpPaymentQrModel(params: {
 		formatTlv("53", "643") +
 		formatTlv("54", kopecksToNumericString(sumKopecks)) +
 		formatTlv("58", "RU") +
-		formatTlv("59", recipientLegalName.slice(0, 25)) +
+		(recipientLegalName ? formatTlv("59", recipientLegalName.slice(0, 25)) : "") +
 		formatTlv("60", "MOSCOW") +
 		formatTlv(
 			"62",

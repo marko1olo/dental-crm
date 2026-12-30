@@ -41,6 +41,13 @@ export const LAB_STATUS_INTENT_REGEX =
 export const OPERATOR_HANDOVER_INTENT_REGEX =
 	/(?:позови(?:те)?\s+оператора|живо[йг]о?\s+человек|соедини(?:те)?\s+с\s+администратор|переключи(?:те)?|связаться\s+с\s+человеком|не\s+бот)/i;
 
+function formatVisitConfirmedReply(clinicName?: string): string {
+	const trimmed = clinicName?.trim();
+	return trimmed
+		? `Спасибо! Ваш визит подтверждён. Будем рады видеть вас в клинике ${trimmed}!`
+		: "Спасибо! Ваш визит подтверждён. Будем рады видеть вас на приёме!";
+}
+
 /**
  * Classifies patient's Russian text message using regex pattern matching.
  * Preserves 100% backward-compatible signature and behavior.
@@ -50,6 +57,7 @@ export function classifyTextIntent(
 	senderId: string,
 	appointmentId: string | null,
 	channel: OmnichannelChannel = "whatsapp",
+	clinicName?: string,
 ): ParsedOmnichannelWebhookResult {
 	const trimmed = text.trim();
 
@@ -63,7 +71,7 @@ export function classifyTextIntent(
 			confidence: "keyword_match",
 			rawMessageText: text,
 			nextAppointmentStatus: "cancelled",
-			autoReplyText: "❌ Ваша запись отменена. Если вам снова потребуется стоматологическая помощь, мы всегда на связи.",
+			autoReplyText: "Ваша запись отменена. Если вам снова потребуется стоматологическая помощь, мы всегда на связи.",
 		};
 	}
 
@@ -77,7 +85,7 @@ export function classifyTextIntent(
 			confidence: "keyword_match",
 			rawMessageText: text,
 			nextAppointmentStatus: "reschedule_requested",
-			autoReplyText: "🔄 Запрос на перенос записи принят. Администратор свяжется с вами в течение 10–15 минут для подбора времени.",
+			autoReplyText: "Запрос на перенос записи принят. Администратор свяжется с вами в течение 10–15 минут для подбора времени.",
 		};
 	}
 
@@ -91,7 +99,7 @@ export function classifyTextIntent(
 			confidence: "keyword_match",
 			rawMessageText: text,
 			nextAppointmentStatus: "confirmed",
-			autoReplyText: "✅ Спасибо! Ваш визит подтвержден. Будем рады видеть вас в клинике DENTE!",
+			autoReplyText: formatVisitConfirmedReply(clinicName),
 		};
 	}
 
@@ -125,7 +133,7 @@ export function classifyDetailedIntent(text: string): {
 			confidence: 0.95,
 			urgency: "emergency",
 			triageAdvice:
-				"🚨 Внимание: при острой боли не согревайте щеку и область воспаления компрессами! " +
+				"Внимание: при острой боли не согревайте щеку и область воспаления компрессами! " +
 				"Не прикладывайте таблетки аспирина к десне. Примите обезболивающее (Ибупрофен/Парацетамол) " +
 				"и срочно приезжайте в клинику — дежурный врач примет вас вне очереди (CITO).",
 		};
@@ -211,6 +219,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 export function parseOmnichannelInboundWebhook(
 	rawPayload: Record<string, unknown>,
 	_providerHint?: OmnichannelProvider,
+	clinicName?: string,
 ): ParsedOmnichannelWebhookResult {
 	// 1. Detect Telegram Update
 	if (
@@ -219,12 +228,12 @@ export function parseOmnichannelInboundWebhook(
 			isPlainRecord(rawPayload.message) &&
 			typeof rawPayload.message.chat === "object")
 	) {
-		return parseTelegramWebhook(rawPayload);
+		return parseTelegramWebhook(rawPayload, clinicName);
 	}
 
 	// 2. Detect WhatsApp 360dialog / WABA Webhook
 	if ("entry" in rawPayload || "messages" in rawPayload || "statuses" in rawPayload) {
-		return parseWhatsappWebhook(rawPayload);
+		return parseWhatsappWebhook(rawPayload, clinicName);
 	}
 
 	// 3. Fallback generic text payload
@@ -232,10 +241,13 @@ export function parseOmnichannelInboundWebhook(
 	const senderId = String(rawPayload.from || rawPayload.sender || rawPayload.phone || "");
 	const appointmentId = rawPayload.appointmentId ? String(rawPayload.appointmentId) : null;
 
-	return classifyTextIntent(text, senderId, appointmentId, "whatsapp");
+	return classifyTextIntent(text, senderId, appointmentId, "whatsapp", clinicName);
 }
 
-export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOmnichannelWebhookResult {
+export function parseTelegramWebhook(
+	payload: Record<string, unknown>,
+	clinicName?: string,
+): ParsedOmnichannelWebhookResult {
 	// Callback Query (Button Press)
 	if (isPlainRecord(payload.callback_query)) {
 		const cb = payload.callback_query;
@@ -259,7 +271,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "confirmed",
-					autoReplyText: "✅ Спасибо! Ваш визит подтвержден. Будем рады видеть вас в клинике DENTE!",
+					autoReplyText: formatVisitConfirmedReply(clinicName),
 				};
 			}
 			if (actionStr === "reschedule") {
@@ -271,7 +283,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "reschedule_requested",
-					autoReplyText: "🔄 Запрос на перенос принят. Администратор клиники свяжется с вами в течение 10–15 минут для подбора удобного времени.",
+					autoReplyText: "Запрос на перенос принят. Администратор клиники свяжется с вами в течение 10–15 минут для подбора удобного времени.",
 				};
 			}
 			if (actionStr === "cancel") {
@@ -283,7 +295,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "cancelled",
-					autoReplyText: "❌ Ваша запись отменена. Если вам снова потребуется помощь стоматолога, мы всегда на связи.",
+					autoReplyText: "Ваша запись отменена. Если вам снова потребуется помощь стоматолога, мы всегда на связи.",
 				};
 			}
 			if (actionStr === "on_the_way") {
@@ -295,7 +307,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "confirmed",
-					autoReplyText: "🚗 Отлично! Врач готов к приему. Ждем вас!",
+					autoReplyText: "Отлично! Врач готов к приёму. Ждём вас!",
 				};
 			}
 			if (actionStr === "late_10m") {
@@ -307,7 +319,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "confirmed",
-					autoReplyText: "⏳ Спасибо, что предупредили! Передали информацию доктору. Ждем вас.",
+					autoReplyText: "Спасибо, что предупредили! Передали информацию доктору. Ждём вас.",
 				};
 			}
 			if (actionStr === "bday_book" || actionStr === "hygiene_book") {
@@ -319,7 +331,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "confirmed",
-					autoReplyText: "🎉 Спасибо за отклик! Администратор клиники уже подбирает для вас удобное время визита.",
+					autoReplyText: "Спасибо за отклик! Администратор клиники уже подбирает для вас удобное время визита.",
 				};
 			}
 			if (actionStr === "bday_call") {
@@ -331,7 +343,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: null,
-					autoReplyText: "📞 Наш администратор перезвонит вам в течение 10 минут.",
+					autoReplyText: "Наш администратор перезвонит вам в течение 10 минут.",
 				};
 			}
 			if (actionStr === "hygiene_snooze") {
@@ -343,7 +355,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 					confidence: "explicit_button",
 					rawMessageText: data,
 					nextAppointmentStatus: "reschedule_requested",
-					autoReplyText: "⏳ Хорошо! Мы напомним вам о профгигиене через 2 недели.",
+					autoReplyText: "Хорошо! Мы напомним вам о профгигиене через 2 недели.",
 				};
 			}
 		}
@@ -360,10 +372,10 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 				nextAppointmentStatus: null,
 				extractedScore: score,
 				autoReplyText: score >= 9
-					? "🌟 Огромное спасибо за высокую оценку! Мы очень ценим ваше доверие."
+					? "Большое спасибо за высокую оценку! Мы очень ценим ваше доверие."
 					: score >= 7
-					? "👍 Спасибо за обратную связь! Будем стремиться сделать ваш следующий визит идеальным."
-					: "🙏 Спасибо за честную оценку. Руководство клиники уже уведомлено и свяжется с вами для разбора ситуации.",
+					? "Спасибо за обратную связь! Будем стремиться сделать ваш следующий визит ещё лучше."
+					: "Спасибо за честную оценку. Руководство клиники уже уведомлено и свяжется с вами для разбора ситуации.",
 			};
 		}
 	}
@@ -374,7 +386,7 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 		const text = String(msg.text || "").trim();
 		const from = isPlainRecord(msg.from) ? msg.from : {};
 		const senderId = String(from.id || "");
-		return classifyTextIntent(text, senderId, null, "telegram");
+		return classifyTextIntent(text, senderId, null, "telegram", clinicName);
 	}
 
 	return {
@@ -389,7 +401,10 @@ export function parseTelegramWebhook(payload: Record<string, unknown>): ParsedOm
 	};
 }
 
-export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOmnichannelWebhookResult {
+export function parseWhatsappWebhook(
+	payload: Record<string, unknown>,
+	clinicName?: string,
+): ParsedOmnichannelWebhookResult {
 	let messageObj: Record<string, unknown> | null = null;
 	let senderPhone = "";
 
@@ -439,7 +454,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "confirmed",
-				autoReplyText: "✅ Спасибо! Ваш визит подтвержден. Будем рады видеть вас в клинике DENTE!",
+				autoReplyText: formatVisitConfirmedReply(clinicName),
 			};
 		}
 
@@ -453,7 +468,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "reschedule_requested",
-				autoReplyText: "🔄 Запрос на перенос принят. Администратор клиники свяжется с вами в течение 10–15 минут для подбора удобного времени.",
+				autoReplyText: "Запрос на перенос принят. Администратор клиники свяжется с вами в течение 10–15 минут для подбора удобного времени.",
 			};
 		}
 
@@ -467,7 +482,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "cancelled",
-				autoReplyText: "❌ Ваша запись отменена. Если вам снова потребуется стоматологическая помощь, мы всегда на связи.",
+				autoReplyText: "Ваша запись отменена. Если вам снова потребуется стоматологическая помощь, мы всегда на связи.",
 			};
 		}
 
@@ -481,7 +496,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "confirmed",
-				autoReplyText: "🚗 Спасибо! Доктор ждет вас в клинике.",
+				autoReplyText: "Спасибо! Доктор ждёт вас в клинике.",
 			};
 		}
 
@@ -495,7 +510,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "confirmed",
-				autoReplyText: "🎉 Спасибо за отклик! Администратор клиники уже подбирает для вас удобное время визита.",
+				autoReplyText: "Спасибо за отклик! Администратор клиники уже подбирает для вас удобное время визита.",
 			};
 		}
 
@@ -509,7 +524,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: null,
-				autoReplyText: "🎁 Ваш праздничный бонус начислен и готов к списанию на ресепшн или при онлайн-оплате!",
+				autoReplyText: "Ваш праздничный бонус начислен и готов к списанию на ресепшене или при онлайн-оплате.",
 			};
 		}
 
@@ -523,7 +538,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				confidence: "explicit_button",
 				rawMessageText: buttonId,
 				nextAppointmentStatus: "reschedule_requested",
-				autoReplyText: "⏳ Принято! Напомним вам о профгигиене через 2 недели.",
+				autoReplyText: "Принято! Напомним вам о профгигиене через 2 недели.",
 			};
 		}
 
@@ -541,8 +556,8 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 				nextAppointmentStatus: null,
 				extractedScore: score,
 				autoReplyText: score >= 9
-					? "🌟 Огромное спасибо за высокую оценку! Будем рады видеть вас снова."
-					: "🙏 Спасибо за обратную связь! Мы свяжемся с вами для уточнения деталей.",
+					? "Большое спасибо за высокую оценку! Будем рады видеть вас снова."
+					: "Спасибо за обратную связь! Мы свяжемся с вами для уточнения деталей.",
 			};
 		}
 	}
@@ -551,7 +566,7 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): ParsedOm
 	if (messageObj.type === "text" && isPlainRecord(messageObj.text)) {
 		const textObj = messageObj.text;
 		const body = String(textObj.body || "").trim();
-		return classifyTextIntent(body, senderPhone, null, "whatsapp");
+		return classifyTextIntent(body, senderPhone, null, "whatsapp", clinicName);
 	}
 
 	return {

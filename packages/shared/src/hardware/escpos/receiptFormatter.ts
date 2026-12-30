@@ -38,7 +38,7 @@ export function buildEscPosFiscalReceiptBuffer(
 	// 1. Clinic Header
 	builder.align("center");
 	builder.doubleBoth(true);
-	builder.line(payload.clinicName || "Стоматологическая клиника");
+	builder.line(payload.clinicName?.trim() || "Стоматологическая клиника");
 	builder.doubleBoth(false);
 
 	if (payload.clinicAddress) {
@@ -176,7 +176,7 @@ export function buildEscPosAppointmentTicketBuffer(
 	// 1. Clinic Header
 	builder.align("center");
 	builder.bold(true);
-	builder.line(payload.clinicName || "DENTE СТОМАТОЛОГИЯ");
+	builder.line(payload.clinicName?.trim() || "Стоматологическая клиника");
 	builder.bold(false);
 	builder.line("ТАЛОН ПРИЕМА / ПАМЯТКА");
 	builder.separator("=");
@@ -229,7 +229,7 @@ export function buildEscPosAppointmentTicketBuffer(
 		builder.align("center");
 		builder.line("QR-КОД ДЛЯ РЕГИСТРАЦИИ В КЛИНИКЕ:");
 		builder.feed(1);
-		builder.qrCode(payload.checkInQrPayload || "DENTE:CHECKIN", {
+		builder.qrCode(payload.checkInQrPayload, {
 			moduleSize: paperWidth === 80 ? 5 : 4,
 			centerAlign: true,
 		});
@@ -272,7 +272,7 @@ export function buildEscPosSbpPaymentBuffer(payload: EscPosSbpPaymentPayload): U
 	// 1. Header
 	builder.align("center");
 	builder.bold(true);
-	builder.line(payload.clinicName || "DENTE СТОМАТОЛОГИЯ");
+	builder.line(payload.clinicName?.trim() || "Стоматологическая клиника");
 	builder.bold(false);
 	builder.line("ОПЛАТА ПО QR-КОДУ (СБП)");
 	builder.separator("=");

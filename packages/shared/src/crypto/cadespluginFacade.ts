@@ -482,7 +482,10 @@ export function createDeterministicGostCmsTestSignature(params: {
 	const issuer =
 		params.certificateIssuer?.trim() ||
 		"CN=TEST-ONLY Local Fixture CA (not for production), O=DENTE Test Sandbox, C=RU";
-	const subject = `CN=${params.doctorFullName}, O=${params.clinicName ?? "Стоматологическая клиника ДЕНТЕ"}, C=RU`;
+	const clinicPart = params.clinicName?.trim();
+	const subject = clinicPart
+		? `CN=${params.doctorFullName}, O=${clinicPart}, C=RU`
+		: `CN=${params.doctorFullName}, C=RU`;
 
 	const derBuf = buildDeterministicGostCmsTestContainer({
 		documentHashSha256Hex: params.documentHashHex,

@@ -146,7 +146,7 @@ export const volumePatientInfoSchema = z.object({
 	birthDate: z.string().optional(),
 	studyDate: z.string().optional(),
 	doctorName: z.string().optional().default("Врач-рентгенолог"),
-	clinicName: z.string().optional().default("Стоматологическая клиника ДЕНТЕ"),
+	clinicName: z.string().optional().default(""),
 });
 export type VolumePatientInfo = z.infer<typeof volumePatientInfoSchema>;
 
@@ -468,7 +468,7 @@ export function formatVolume3DVisualizationA4Report(
 	lines.push("     ПРОТОКОЛ 3D ОБЪЕМНОЙ ВИЗУАЛИЗАЦИИ ТОМОГРАММЫ (VOLUME RENDERING)");
 	lines.push("═══════════════════════════════════════════════════════════════════════════");
 	lines.push("");
-	lines.push(`Медицинская организация: ${validPatient.clinicName}`);
+	lines.push(`Медицинская организация: ${validPatient.clinicName.trim() || "—"}`);
 	lines.push(`Врач-рентгенолог / хирург: ${validPatient.doctorName}`);
 	lines.push(`Пациент:                ${validPatient.name}${validPatient.birthDate ? ` (д.р. ${validPatient.birthDate})` : ""}`);
 	lines.push(`Номер амбулаторной карты: ${validPatient.id}`);

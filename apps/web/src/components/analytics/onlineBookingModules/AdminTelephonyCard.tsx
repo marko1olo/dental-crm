@@ -50,7 +50,7 @@ export function AdminTelephonyCard({
 					</span>
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">
-					<span className="text-[var(--muted)]">Записей на прием:</span>
+					<span className="text-[var(--muted)]">Записей на приём:</span>
 					<span className="font-bold text-[var(--ink)]">{adminFunnel.bookedAppointmentsCount} записей</span>
 				</div>
 				<div className="flex justify-between py-1.5 border-b border-[var(--line)]">

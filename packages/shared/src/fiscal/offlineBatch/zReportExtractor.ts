@@ -78,14 +78,14 @@ export function generateZReportTape(
 		return left + " ".repeat(spacesCount) + right;
 	};
 
-	const clinicName = options.clinicLegalName || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»";
+	const clinicName = options.clinicLegalName?.trim() || "";
 	const clinicInn = options.clinicInn || "";
 	const kktReg = options.kktRegNumber || "0005423891047123";
 	const fnSerial = options.fnSerial || "9960440301849210";
 
 	const lines: string[] = [
 		divider,
-		padCenter(clinicName),
+		...(clinicName ? [padCenter(clinicName)] : []),
 		...(clinicInn ? [padCenter(`ИНН: ${clinicInn}`)] : []),
 		divider,
 		padCenter("ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z-ОТЧЕТ)"),

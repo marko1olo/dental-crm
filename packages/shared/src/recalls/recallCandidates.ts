@@ -206,7 +206,7 @@ export function filterDueRecalls(
 
 export function formatRecallMessage(
 	recall: RecallItem,
-	clinicName = "Стоматологическая клиника ДЕНТЕ",
+	clinicName = "",
 ): { title: string; bodyRu: string } {
 	const label = RECALL_TYPE_LABELS_RU[recall.recallType] || "Профилактический осмотр";
 	const patientFirst = recall.patientFullName.split(" ")[0]?.trim() || "";
@@ -214,7 +214,7 @@ export function formatRecallMessage(
 	let specificAdvice = "";
 	switch (recall.recallType) {
 		case "hygiene_recall":
-			specificAdvice = "Регулярная профгигиена раз в 6 месяцев предотвращает образование зубного камня и воспаление десен.";
+			specificAdvice = "Регулярная профгигиена раз в 6 месяцев предотвращает образование зубного камня и воспаление дёсен.";
 			break;
 		case "implant_check":
 			specificAdvice = "Плановый осмотр и рентген-контроль необходимы для оценки остеоинтеграции имплантатов.";
@@ -236,7 +236,9 @@ export function formatRecallMessage(
 	}
 
 	const greeting = patientFirst ? `Здравствуйте, ${patientFirst}!` : "Здравствуйте!";
-	const bodyRu = `${greeting} В ${clinicName} подошел срок планового визита: ${label}. ${specificAdvice} Выберите удобное время для записи.`;
+	const trimmedClinic = clinicName.trim();
+	const clinicPhrase = trimmedClinic ? `В ${trimmedClinic}` : "В нашей клинике";
+	const bodyRu = `${greeting} ${clinicPhrase} подошёл срок планового визита: ${label}. ${specificAdvice} Выберите удобное время для записи.`;
 
 	return {
 		title: `Напоминание о визите: ${label}`,

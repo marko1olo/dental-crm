@@ -86,7 +86,7 @@ export const omnichannelAppointmentContextSchema = z.object({
 	appointmentDateTime: z.string().min(1), // ISO date string or formatted date
 	appointmentDateFormatted: z.string().optional(), // "29 августа 2026"
 	appointmentTimeFormatted: z.string().optional(), // "14:30"
-	clinicName: z.string().default("DENTE Clinic"),
+	clinicName: z.string().default(""),
 	clinicAddress: z.string().default("г. Москва, ул. Арбат, д. 24, стр. 1"),
 	clinicFloorOffice: z.string().optional(), // "2 этаж, каб. 4"
 	clinicPhone: z.string().default(""),

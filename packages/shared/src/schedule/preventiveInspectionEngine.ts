@@ -88,7 +88,7 @@ export function findPreventiveInspectionCandidates(
 		referenceDate = new Date(),
 		minDaysSinceVisit = 150,
 		maxDaysSinceVisit = 365,
-		clinicName = "клинике DENTE",
+		clinicName = "",
 	} = params;
 
 	const now = typeof referenceDate === "string" ? new Date(referenceDate) : new Date(referenceDate.getTime());
@@ -198,12 +198,15 @@ export function findPreventiveInspectionCandidates(
 		const doctorName = doctorId ? doctorsMap.get(doctorId) || null : null;
 
 		const greeting = politeName ? `Здравствуйте, ${politeName}!` : "Здравствуйте!";
+		const trimmedClinic = clinicName.trim();
+		const clinicInPhrase = trimmedClinic ? `В ${trimmedClinic}` : "В нашей клинике";
+		const clinicToPhrase = trimmedClinic ? `в ${trimmedClinic}` : "в нашей клинике";
 		const suggestedMessage =
 			category === "implant_warranty"
-				? `${greeting} В ${clinicName} подошёл срок контрольного осмотра по гарантии на имплантацию (прошло ${months} мес.). Осмотр необходим для подтверждения стабильности имплантата. Сможем подобрать удобное время?`
+				? `${greeting} ${clinicInPhrase} подошёл срок контрольного осмотра по гарантии на имплантацию (прошло ${months} мес.). Осмотр необходим для подтверждения стабильности имплантата. Сможем подобрать удобное время?`
 				: category === "orthopedic_warranty"
-					? `${greeting} В ${clinicName} подошёл срок контрольного осмотра по гарантии на коронки и конструкции (прошло ${months} мес.). Сможем подобрать удобное время?`
-					: `${greeting} Прошло ${months} мес. с вашего последнего визита в ${clinicName}. Напоминаем о плановом профосмотре каждые 6 месяцев и профгигиене для здоровья зубов и дёсен. Сможем подобрать время?`;
+					? `${greeting} ${clinicInPhrase} подошёл срок контрольного осмотра по гарантии на коронки и конструкции (прошло ${months} мес.). Сможем подобрать удобное время?`
+					: `${greeting} Прошло ${months} мес. с вашего последнего визита ${clinicToPhrase}. Напоминаем о плановом профосмотре каждые 6 месяцев и профгигиене для здоровья зубов и дёсен. Сможем подобрать время?`;
 
 		candidates.push({
 			patientId: patient.id,

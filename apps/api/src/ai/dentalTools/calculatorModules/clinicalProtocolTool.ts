@@ -9,6 +9,8 @@ export const generateClinicalProtocolSchema = z.object({
 	toothNumber: z.number().min(11).max(85).describe("Номер зуба по формуле FDI (11-48 постоянные, 51-85 молочные)"),
 	diagnosisMkb: z.string().describe("Диагноз по МКБ-10 (K02.1 Кариес дентина, K04.0 Пульпит, K04.5 Периодонтит)"),
 	complaints: z.string().optional().describe("Краткие жалобы пациента"),
+	anamnesis: z.string().optional().describe("Анамнез заболевания со слов пациента"),
+	statusLocalis: z.string().optional().describe("Данные объективного осмотра, зафиксированные врачом"),
 	anestheticTradeName: z.string().default("").describe("Название анестетика по МНН (если применялся)"),
 	anestheticVolumeMl: z.number().optional().describe("Объём анестетика в мл (если указан врачом)"),
 	anesthesiaTechnique: z.enum(["infiltration", "conduction", "application", "intraligamentary"]).default("infiltration").describe("Техника анестезии"),
@@ -53,8 +55,8 @@ function getMkbTemplates(mkb: string, tooth: number) {
 	}
 	return {
 		comp: `Жалобы на эстетический дефект и шероховатость в области зуба ${tooth}.`,
-		anam: "Со слов пациента, ранее зуб не лечен, симптомы появились несколько дней назад.",
-		stat: `При осмотре: дефект твердых тканей зуба ${tooth}. Зондирование безболезненно. Перкуссия отрицательна. Слизистая оболочка бледно-розовая, без патологии.`,
+		anam: "",
+		stat: "",
 	};
 }
 
@@ -63,7 +65,9 @@ export async function handleGenerateClinicalProtocolEntry(args: GenerateClinical
 	const mkb = args.diagnosisMkb.toUpperCase();
 	const techName = args.anesthesiaTechnique === "conduction" ? "проводниковая (мандибулярная/торусальная)" : args.anesthesiaTechnique === "application" ? "аппликационная" : "инфильтрационная";
 	const tmpl = getMkbTemplates(mkb, tooth);
-	const complaints = args.complaints || tmpl.comp;
+	const complaints = args.complaints?.trim() || tmpl.comp;
+	const anamnesis = args.anamnesis?.trim() || tmpl.anam;
+	const statusLocalis = args.statusLocalis?.trim() || tmpl.stat;
 
 	const anestheticLabel = args.anestheticTradeName.trim();
 	const volumeLabel = args.anestheticVolumeMl !== undefined ? ` ${args.anestheticVolumeMl} мл` : "";
@@ -84,14 +88,14 @@ export async function handleGenerateClinicalProtocolEntry(args: GenerateClinical
 	steps.push("8. Шлифовка, полировка реставрации полировочными головками и пастой. Коррекция по окклюзии.");
 
 	const recs = "Соблюдение индивидуальной гигиены полости рта. Не принимать твердую пищу в течение 2 часов. При сохранении дискомфорта — повторный осмотр. Профилактический осмотр через 6 месяцев.";
-	const fullText = `=== Медицинская карта приёма стоматологического пациента / Протокол приёма ===\nЗуб: ${tooth}\nДиагноз (МКБ-10): ${mkb}\n\nЖАЛОБЫ:\n${complaints}\n\nАНАМНЕЗ ЗАБОЛЕВАНИЯ:\n${tmpl.anam}\n\nДАННЫЕ ОБЪЕКТИВНОГО ИССЛЕДОВАНИЯ (STATUS LOCALIS):\n${tmpl.stat}\n\nЛЕЧЕНИЕ:\n${steps.join("\n")}\n\nРЕКОМЕНДАЦИИ:\n${recs}\n======================================================================`;
+	const fullText = `=== Медицинская карта приёма стоматологического пациента / Протокол приёма ===\nЗуб: ${tooth}\nДиагноз (МКБ-10): ${mkb}\n\nЖАЛОБЫ:\n${complaints || "—"}\n\nАНАМНЕЗ ЗАБОЛЕВАНИЯ:\n${anamnesis || "—"}\n\nДАННЫЕ ОБЪЕКТИВНОГО ИССЛЕДОВАНИЯ (STATUS LOCALIS):\n${statusLocalis || "—"}\n\nЛЕЧЕНИЕ:\n${steps.join("\n")}\n\nРЕКОМЕНДАЦИИ:\n${recs}\n======================================================================`;
 
 	return {
 		toothNumber: tooth,
 		diagnosisMkb: mkb,
 		complaints,
-		anamnesis: tmpl.anam,
-		statusLocalis: tmpl.stat,
+		anamnesis,
+		statusLocalis,
 		treatmentProtocol: steps.join("\n"),
 		recommendations: recs,
 		fullProtocolText: fullText,

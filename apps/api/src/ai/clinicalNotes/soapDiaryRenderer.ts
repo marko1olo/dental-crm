@@ -138,10 +138,16 @@ export function renderForm043Diary(diary: Omit<SoapNoteStructure, "form043Text">
 
 	lines.push(``, `Лечение и рекомендации:`);
 	if (diary.plan.anesthesia?.drug) {
+		const volumePart =
+			diary.plan.anesthesia.volumeMl !== undefined
+				? `, ${diary.plan.anesthesia.volumeMl} мл`
+				: "";
+		const techniquePart = diary.plan.anesthesia.technique?.trim();
+		const details = `${diary.plan.anesthesia.drug}${volumePart}`;
 		lines.push(
-			`  • Анестезия: ${diary.plan.anesthesia.technique || "инфильтрационная"} (${
-				diary.plan.anesthesia.drug
-			}, ${diary.plan.anesthesia.volumeMl ?? 1.7} мл)`,
+			techniquePart
+				? `  • Анестезия: ${techniquePart} (${details})`
+				: `  • Анестезия: ${details}`,
 		);
 	}
 	if (diary.plan.isolation) {

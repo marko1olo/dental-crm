@@ -237,14 +237,16 @@ export function formatClinicalMaterialWriteoffAct(
 	result: ClinicalMaterialWriteoffResult,
 	doctorName: string = "—",
 	patientName: string = "—",
+	clinicName: string = "",
 ): string {
 	const headerSep = "=".repeat(78);
 	const lineSep = "-".repeat(78);
+	const trimmedClinic = clinicName.trim();
 
 	const lines: string[] = [
 		headerSep,
-		"АКТ 2-УРОВНЕВОГО СПИСАНИЯ МАТЕРИАЛОВ (СТАНДАРТ DENTE)",
-		"Стоматологическая клиника DENTE",
+		"АКТ 2-УРОВНЕВОГО СПИСАНИЯ МАТЕРИАЛОВ",
+		...(trimmedClinic ? [trimmedClinic] : []),
 		headerSep,
 		`Визит / Прием:          ${result.visitId}`,
 		`Услуга:                 ${result.treatmentServiceTitle} (ID: ${result.treatmentServiceId})`,

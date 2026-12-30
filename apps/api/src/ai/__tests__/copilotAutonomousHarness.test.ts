@@ -287,6 +287,43 @@ test("3. Clinical Tool Arsenal: Pure Clinical Language, FDI Validation & No Forc
 		assert.ok(!protocolRes.fullProtocolText.includes("SOAP"));
 		assert.ok(protocolRes.fullProtocolText.includes("Медицинская карта приёма стоматологического пациента / Протокол приёма"));
 	});
+
+	await t.test("3.4 generate_clinical_protocol: omits fabricated mucosa/probing/percussion in default branch and preserves explicit statusLocalis", async () => {
+		const bare = await handleGenerateClinicalProtocol(
+			{
+				toothNumber: 24,
+				diagnosisMkb: "K03.1",
+				anestheticTradeName: "",
+				anesthesiaTechnique: "infiltration",
+				fillingMaterial: "Композит",
+				useCofferdam: false,
+			},
+			context,
+		);
+		assert.equal(bare.statusLocalis, "");
+		assert.equal(bare.anamnesis, "");
+		assert.equal(bare.fullProtocolText.includes("Слизистая оболочка бледно-розовая"), false);
+		assert.equal(bare.fullProtocolText.includes("Зондирование безболезненно"), false);
+		assert.equal(bare.fullProtocolText.includes("Перкуссия отрицательна"), false);
+		assert.ok(bare.fullProtocolText.includes("ДАННЫЕ ОБЪЕКТИВНОГО ИССЛЕДОВАНИЯ (STATUS LOCALIS):\n—"));
+
+		const explicit = await handleGenerateClinicalProtocol(
+			{
+				toothNumber: 24,
+				diagnosisMkb: "K03.1",
+				anamnesis: "Сколол край 2 дня назад",
+				statusLocalis: "Клиновидный дефект 24, слизистая гиперемирована у края",
+				anestheticTradeName: "",
+				anesthesiaTechnique: "infiltration",
+				fillingMaterial: "Композит",
+				useCofferdam: false,
+			},
+			context,
+		);
+		assert.equal(explicit.anamnesis, "Сколол край 2 дня назад");
+		assert.equal(explicit.statusLocalis, "Клиновидный дефект 24, слизистая гиперемирована у края");
+		assert.ok(explicit.fullProtocolText.includes("Клиновидный дефект 24, слизистая гиперемирована у края"));
+	});
 });
 
 test("4. Dual-Runtime Isolation: Web Browser vs Desktop Workstation Safety Barrier", async (t) => {

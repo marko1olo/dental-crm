@@ -309,4 +309,33 @@ describe("Batch83 Analytics WCAG AA text tokens & Primary CTA preservation", () 
 		assert.equal(filterHtml.includes("text-[var(--primary-text)]"), true);
 		assert.equal(filterHtml.includes("text-[var(--primary)]"), false);
 	});
+
+	it("4. Batch91: OnlineSelfBookingCard uses semantic teal tokens and AdminTelephonyCard uses correct ё", () => {
+		const selfBookingHtml = renderToStaticMarkup(
+			React.createElement(OnlineSelfBookingCard, {
+				comparison: SAMPLE_COMPARISON,
+				onlineSummary: SAMPLE_ONLINE_SUMMARY,
+			}),
+		);
+		assert.equal(selfBookingHtml.includes("teal-500"), false);
+		assert.equal(selfBookingHtml.includes("border-[var(--teal)]/30"), true);
+		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/10"), true);
+		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/15"), true);
+
+		const telephonyHtml = renderToStaticMarkup(
+			React.createElement(AdminTelephonyCard, {
+				comparison: SAMPLE_COMPARISON,
+				adminFunnel: {
+					incomingCallsCount: 100,
+					answeredCallsCount: 90,
+					bookedAppointmentsCount: 60,
+					attendedCount: 50,
+					revenueKopecks: 10_000_000 as Kopecks,
+					avgCallDurationSeconds: 150,
+				},
+			}),
+		);
+		assert.equal(telephonyHtml.includes("Записей на приём:"), true);
+		assert.equal(telephonyHtml.includes("Записей на прием:"), false);
+	});
 });

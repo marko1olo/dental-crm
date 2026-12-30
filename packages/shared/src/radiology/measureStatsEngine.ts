@@ -375,7 +375,7 @@ export function formatMeasureStatsA4Report(
 	const patientBirthDate = input.patientBirthDate || "Не указана";
 	const studyDate = input.studyDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const doctorName = input.doctorName || "Врач-стоматолог / Рентгенолог";
-	const clinicName = input.clinicName || "Стоматологическая клиника DENTE";
+	const clinicName = input.clinicName?.trim() || "—";
 	const modality = input.studyModality || "КЛКТ (CBCT, 3D компьютерная томография)";
 	const indication = input.indication || "Планирование дентальной имплантации и костной пластики";
 
