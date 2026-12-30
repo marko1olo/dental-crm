@@ -56,6 +56,63 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Resolves the responsible medical worker for EGISZ attribution strictly from
+ * explicit clinical ownership (diary doctor -> scheduled appointment doctor ->
+ * medical locker -> authenticated medical worker). Never falls back to an
+ * arbitrary `users LIMIT 1` row (152-FZ / 323-FZ).
+ */
+async function resolveEgiszDoctorIdInTx(
+	tx: TenantDb,
+	params: {
+		readonly organizationId: string;
+		readonly appointmentId: string | null | undefined;
+		readonly diaryRow: Awaited<ReturnType<typeof fetchDiaryRow>>;
+		readonly principal:
+			| { readonly userId?: string | null | undefined; readonly isMedicalWorker?: boolean | undefined }
+			| null
+			| undefined;
+	},
+): Promise<string | null> {
+	if (params.diaryRow?.doctorId) {
+		return params.diaryRow.doctorId;
+	}
+	if (params.appointmentId) {
+		const [appointment] = await tx
+			.select({ doctorUserId: schema.appointments.doctorUserId })
+			.from(schema.appointments)
+			.where(
+				and(
+					eq(schema.appointments.id, params.appointmentId),
+					eq(schema.appointments.organizationId, params.organizationId),
+				),
+			)
+			.limit(1);
+		if (appointment?.doctorUserId) {
+			return appointment.doctorUserId;
+		}
+	}
+	if (params.diaryRow?.lockedByUserId) {
+		const [locker] = await tx
+			.select({ id: schema.users.id, isMedicalWorker: schema.users.isMedicalWorker })
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.id, params.diaryRow.lockedByUserId),
+					eq(schema.users.organizationId, params.organizationId),
+				),
+			)
+			.limit(1);
+		if (locker?.isMedicalWorker) {
+			return locker.id;
+		}
+	}
+	if (params.principal?.userId && params.principal.isMedicalWorker === true) {
+		return params.principal.userId;
+	}
+	return null;
+}
+
 const EGISZ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
@@ -388,22 +445,19 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					};
 				}
 				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
-				let doctorId = diaryRow?.doctorId || actorUserId || null;
-				if (!doctorId) {
-					const [fallbackDoc] = await tx
-						.select({ id: schema.users.id })
-						.from(schema.users)
-						.where(eq(schema.users.organizationId, organizationId))
-						.limit(1);
-					doctorId = fallbackDoc?.id ?? null;
-				}
+				const doctorId = await resolveEgiszDoctorIdInTx(tx, {
+					organizationId,
+					appointmentId: row.visit.appointmentId,
+					diaryRow,
+					principal,
+				});
 				if (!doctorId) {
 					return {
 						kind: "err" as const,
-						status: 422,
+						status: 409,
 						payload: {
 							error: "DoctorRequired",
-							message: "Не удалось определить лечащего врача для отправки документа в ЕГИСЗ.",
+							message: "Не удалось определить лечащего врача для отправки документа в ЕГИСЗ. Укажите врача в дневнике приёма или расписании.",
 						},
 					};
 				}
@@ -462,7 +516,13 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				const parsedGender = readGenderFromProfile(row.patient.administrativeProfile);
 				const patientGender: "male" | "female" = parsedGender === "female" ? "female" : "male";
 				const patientNameParts = splitFullName(typeof row.patient.fullName === "string" ? row.patient.fullName : "Пациент");
-				const clinicName = typeof row.organization.name === "string" && row.organization.name.trim() ? row.organization.name.trim() : "Стоматологическая клиника";
+				const clinicName = typeof row.organization.name === "string" ? row.organization.name.trim() : "";
+				if (!clinicName) {
+					return reply.status(409).send({
+						error: "ClinicNameRequired",
+						message: "Для выгрузки в ЕГИСЗ у медицинской организации должно быть указано наименование.",
+					});
+				}
 
 				const cdaParams = assembleVisitCdaParams({
 					row,
@@ -674,17 +734,22 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					return { kind: "err" as const, status: pkgPermissionCheck.status, payload: { error: pkgPermissionCheck.error, message: pkgPermissionCheck.message } };
 				}
 
-				let resolvedDoctorId = actorUserId ?? null;
+				const pkgDiaryRow = await fetchDiaryRow(visit.id, organizationId, tx);
+				const resolvedDoctorId = await resolveEgiszDoctorIdInTx(tx, {
+					organizationId,
+					appointmentId: visit.appointmentId,
+					diaryRow: pkgDiaryRow,
+					principal,
+				});
 				if (!resolvedDoctorId) {
-					const [fallbackDoc] = await tx
-						.select({ id: schema.users.id })
-						.from(schema.users)
-						.where(eq(schema.users.organizationId, organizationId))
-						.limit(1);
-					resolvedDoctorId = fallbackDoc?.id ?? null;
-				}
-				if (!resolvedDoctorId) {
-					return { kind: "err" as const, status: 422, payload: { error: "DoctorRequired", message: "Не удалось определить врача для регистрации отправки в ЕГИСЗ." } };
+					return {
+						kind: "err" as const,
+						status: 409,
+						payload: {
+							error: "DoctorRequired",
+							message: "Не удалось определить лечащего врача для регистрации отправки в ЕГИСЗ. Укажите врача в дневнике приёма или расписании.",
+						},
+					};
 				}
 
 				return { kind: "ok" as const, visit, resolvedDoctorId };

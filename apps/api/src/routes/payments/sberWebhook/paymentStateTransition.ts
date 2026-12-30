@@ -13,6 +13,7 @@ import {
 	visits,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
@@ -246,6 +247,16 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 				await reconcileAcquiringRefundInDb(tx, lockedTx.organizationId, {
 					invoiceId: lockedTx.invoiceId,
 					visitId: lockedTx.visitId,
+				});
+
+				await resolveDuplicatePaymentAlertInTx(tx, {
+					organizationId: lockedTx.organizationId,
+					invoiceId: lockedTx.invoiceId,
+					orderIds: [lockedTx.orderId, lockedTx.id],
+					resolutionNote:
+						nextStatus === "REFUNDED"
+							? `Возврат POS подтверждён уведомлением терминала — задача закрыта (${lockedTx.orderId})`
+							: `Отмена POS подтверждена уведомлением терминала — задача закрыта (${lockedTx.orderId})`,
 				});
 
 				if (refundTargetPayment && refundTargetPayment.status === "paid") {

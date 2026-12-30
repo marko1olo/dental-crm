@@ -151,7 +151,7 @@ export function formatOutboxRowForJournal(
 		createdAt: toSafeIsoString(row.createdAt), updatedAt: toSafeIsoString(row.updatedAt), encounterDate: formatDateIsoInTimeZone(toSafeIsoString(row.createdAt), resolvedTz),
 		patient: { id: row.patientId, fullName: row.patientFullName || "", birthDate: row.patientBirthDate || "", snils: patientSnils, cardNumber: patientCardNumber, polisOms: patientPolisOms },
 		doctor: { id: row.doctorId, fullName: row.doctorFullName?.trim() || "", snils: row.doctorSnils || "", position: row.doctorRole?.trim() || "", specialty: "Стоматология" },
-		clinic: { name: row.organizationName || "Стоматологическая клиника", oid: readGatewayConfig().clinicOid || "", ogrn: row.organizationOgrn || "", inn: row.organizationInn || "" },
+		clinic: { name: row.organizationName?.trim() || "", oid: readGatewayConfig().clinicOid || "", ogrn: row.organizationOgrn || "", inn: row.organizationInn || "" },
 		doctorSignature, moSignature, clinicSignature: moSignature, registrationInfo, validationError,
 	};
 }

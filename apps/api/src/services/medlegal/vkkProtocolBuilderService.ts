@@ -118,6 +118,15 @@ export async function assembleVkkProtocolDraftInTx(
 		.where(eq(organizations.id, params.organizationId))
 		.limit(1);
 
+	const orgName = org?.name?.trim() ?? "";
+	if (!orgName) {
+		throw new MedLegalDomainError(
+			409,
+			"VkkClinicNameRequired",
+			"Укажите наименование клиники в настройках организации.",
+		);
+	}
+
 	const domainProfile = getDisputeDomainProfile(params.body.domainId);
 	const disputeBasis: DisputeBasisCode =
 		params.body.disputeBasis ?? domainProfile.defaultBasis;
@@ -148,8 +157,8 @@ export async function assembleVkkProtocolDraftInTx(
 
 	const speakerDoctorName =
 		params.body.speakerDoctorName?.trim() ||
-		speakerUserFullName ||
-		"Лечащий врач (докладчик без права голоса)";
+		speakerUserFullName?.trim() ||
+		"";
 	const normalizedSpeakerName = normalizePersonName(speakerDoctorName);
 
 	// Контроль кворума ВК по Приказу МЗ № 502н: лечащий врач-докладчик не голосует (409 Conflict)
@@ -568,12 +577,14 @@ export async function assembleVkkProtocolDraftInTx(
 
 	const rawProtocolText = [
 		`ПРОТОКОЛ ЗАСЕДАНИЯ ВРАЧЕБНОЙ КОМИССИИ (Приказ МЗ РФ № 502н)`,
-		`Медицинская организация: ${org?.name ?? "Стоматологическая клиника"}${org?.medicalLicenseNumber ? ` (Лицензия ${org.medicalLicenseNumber})` : ""}`,
+		`Медицинская организация: ${orgName}${org?.medicalLicenseNumber ? ` (Лицензия ${org.medicalLicenseNumber})` : ""}`,
 		`Профиль разбора: ${domainProfile.labelRu} | Основание: ${DISPUTE_BASIS_LABELS_RU[disputeBasis]}`,
 		`Пациент: ${patient.fullName}${patient.birthDate ? `, д.р. ${patient.birthDate}` : ""}`,
-		displayTeeth.length > 0 ? `Спорные зубы (FDI): ${displayTeeth.join(", ")}` : "",
+		displayTeeth.length > 0 ? `Спорные зубы: ${displayTeeth.join(", ")}` : "",
 		effectiveIcd10Codes.length > 0 ? `Коды МКБ-10: ${effectiveIcd10Codes.join(", ")}` : "",
-		`Лечащий врач-докладчик (без права голоса): ${speakerDoctorName}`,
+		speakerDoctorName
+			? `Лечащий врач-докладчик (без права голоса): ${speakerDoctorName}`
+			: "Лечащий врач-докладчик (без права голоса): не указан",
 		`Голосующий состав комиссии (кворум ${nonSpeakerMembers.length} чел.):`,
 		...membersLines,
 		`Суть обращения: ${reclamation.complicationDetails}`,

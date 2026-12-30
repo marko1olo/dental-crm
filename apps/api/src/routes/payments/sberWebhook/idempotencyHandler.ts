@@ -15,6 +15,7 @@ import {
 	fiscalReceiptQueue,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import {
@@ -505,6 +506,13 @@ export const voidSberPosHandler = async (
 			visitId: lockedTx.visitId,
 		});
 
+		await resolveDuplicatePaymentAlertInTx(tx, {
+			organizationId: orgId,
+			invoiceId: lockedTx.invoiceId,
+			orderIds: [lockedTx.orderId, lockedTx.id],
+			resolutionNote: `Отмена операции терминала подтверждена — задача закрыта (${lockedTx.orderId})`,
+		});
+
 		await recordAuditEventInDb(
 			orgId,
 			{
@@ -977,6 +985,35 @@ export const sberPosTransactionHandler = async (
 				invoiceId: effectiveInvoiceId,
 				visitId: effectiveVisitId,
 			});
+
+			const origTxAmountKop = existingTx?.amountKopecks ?? 0n;
+			const origPayAmountKop = lockedPayment?.amountKopecks ?? 0n;
+			const referenceAmountKop = origPayAmountKop > 0n ? origPayAmountKop : origTxAmountKop;
+			const resolvedRefundKop =
+				origPayAmountKop > 0n
+					? origPayAmountKop
+					: input.amountKopecks > 0
+						? BigInt(input.amountKopecks)
+						: origTxAmountKop;
+			const hasTargetRecord = Boolean(existingTx || lockedPayment);
+			const isFullPosRefund =
+				hasTargetRecord &&
+				(status === "REVERSED" ||
+					(referenceAmountKop > 0n && resolvedRefundKop >= referenceAmountKop));
+			if (isFullPosRefund) {
+				const resolvedOrderIds = [orderId];
+				if (existingTx?.orderId) resolvedOrderIds.push(existingTx.orderId);
+				if (existingTx?.id) resolvedOrderIds.push(existingTx.id);
+				await resolveDuplicatePaymentAlertInTx(tx, {
+					organizationId: orgId,
+					invoiceId: effectiveInvoiceId,
+					orderIds: resolvedOrderIds,
+					resolutionNote:
+						status === "REFUNDED"
+							? `Возврат POS терминала подтверждён — задача закрыта (${orderId})`
+							: `Отмена POS терминала подтверждена — задача закрыта (${orderId})`,
+				});
+			}
 		}
 
 		const [org] = await tx

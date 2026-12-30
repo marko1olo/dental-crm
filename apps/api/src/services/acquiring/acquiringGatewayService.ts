@@ -45,6 +45,7 @@ import {
 	resolveSberReturnUrl,
 } from "../../routes/sberbankRoutes/sberbankUtils.js";
 import { resolveSberOrderOrganizationId } from "../../security/publicTokenResolver.js";
+import { resolveDuplicatePaymentAlertInTx } from "../daemons/proactiveAlertsRepository.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../fiscal/invoiceMixedFiscalBuilder.js";
 import {
 	resolveClinicTaxProfile,
@@ -1446,6 +1447,18 @@ export async function refundAcquiringPaymentService(
 			invoiceId,
 			visitId,
 		});
+
+		if (isFullRefund && refundRes.status === "succeeded") {
+			const resolvedOrderIds = [compositeOrderId, rawPaymentId];
+			if (preflight.txRow?.orderId) resolvedOrderIds.push(preflight.txRow.orderId);
+			if (preflight.txRow?.id) resolvedOrderIds.push(preflight.txRow.id);
+			await resolveDuplicatePaymentAlertInTx(tx, {
+				organizationId: input.organizationId,
+				invoiceId,
+				orderIds: resolvedOrderIds,
+				resolutionNote: `Полный возврат эквайринга (${input.provider}) подтверждён — задача закрыта (${rawPaymentId})`,
+			});
+		}
 	});
 
 	return {
@@ -2082,6 +2095,20 @@ export async function processAcquiringWebhookService(
 				invoiceId: lockedTx.invoiceId,
 				visitId: lockedTx.visitId,
 			});
+
+			if (isFull) {
+				await resolveDuplicatePaymentAlertInTx(tx, {
+					organizationId,
+					invoiceId: lockedTx.invoiceId,
+					orderIds: [
+						compositeOrderId,
+						verifiedEvent.providerPaymentId,
+						lockedTx.orderId,
+						lockedTx.id,
+					],
+					resolutionNote: `Полный возврат эквайринга (${input.provider}) подтверждён уведомлением банка — задача закрыта (${verifiedEvent.providerPaymentId})`,
+				});
+			}
 
 			return {
 				statusCode: 200,
