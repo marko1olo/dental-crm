@@ -122,7 +122,7 @@
 	gap: 0.5rem;
 	padding: 0.5rem 1rem;
 	background: var(--warn-bg, var(--warning-soft));
-	color: var(--warn-fg, var(--warning-ink));
+	color: var(--warn-fg);
 	font-size: 0.8125rem;
 	border-bottom: 1px solid var(--line);
 	flex-shrink: 0;

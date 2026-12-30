@@ -56,7 +56,7 @@
 }
 
 .save-state-saved {
-	background: var(--ok-bg, #e5f6ea);
+	background: var(--ok-bg);
 	color: var(--green, #25683b);
 }
 

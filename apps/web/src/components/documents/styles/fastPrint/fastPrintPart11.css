@@ -2,8 +2,8 @@
 	.fast-print-mobile-bottom-bar {
 		display: flex;
 		padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 12px;
-		background: var(--paper-soft, #f8fafc);
-		border-top: 1px solid var(--line, #e2e8f0);
+		background: var(--paper-soft);
+		border-top: 1px solid var(--line);
 		flex-shrink: 0;
 	}
 

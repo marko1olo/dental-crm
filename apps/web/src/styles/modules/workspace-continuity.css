@@ -8,7 +8,7 @@
 	background: var(--warn-bg, #fef3c7);
 	border: 1px solid var(--warn-border, rgba(217, 119, 6, 0.3));
 	border-radius: 8px;
-	color: var(--warn-fg, #92400e);
+	color: var(--warn-fg);
 	font-size: 13px;
 	font-weight: 600;
 	line-height: 1.35;

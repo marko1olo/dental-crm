@@ -31,7 +31,7 @@
 
 .imaging-modal-ai-box {
 	background: var(--warn-bg, rgba(245, 158, 11, 0.08));
-	border: 1px solid var(--warn-fg, rgba(245, 158, 11, 0.25));
+	border: 1px solid var(--warn-fg);
 	border-radius: 10px;
 	padding: 12px;
 	margin-top: 8px;
@@ -41,7 +41,7 @@
 	margin: 0 0 6px 0;
 	font-size: 12px;
 	font-weight: 800;
-	color: var(--warn-fg, #f59e0b);
+	color: var(--warn-fg);
 	display: flex;
 	align-items: center;
 	gap: 6px;

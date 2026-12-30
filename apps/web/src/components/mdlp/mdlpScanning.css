@@ -13,22 +13,22 @@
 }
 
 .mdlp-status-badge.verified {
-	background: var(--ok-bg, var(--success-soft));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border-color: var(--ok-fg);
 }
 
 .mdlp-status-badge.warning {
 	background: var(--warn-bg, var(--warning-soft));
-	color: var(--warn-fg, var(--warning-ink));
-	border-color: var(--warn-fg, var(--warning-ink));
+	color: var(--warn-fg);
+	border-color: var(--warn-fg);
 }
 
 .mdlp-status-badge.expired,
 .mdlp-status-badge.invalid {
 	background: var(--bad-bg, var(--danger-soft));
-	color: var(--bad-fg, var(--danger-ink));
-	border-color: var(--bad-fg, var(--danger-ink));
+	color: var(--bad-fg);
+	border-color: var(--bad-fg);
 }
 
 .mdlp-table-container {

@@ -33,8 +33,8 @@
 	padding: 0.35rem 0.55rem;
 	border-radius: 6px;
 	background: var(--warn-bg, rgba(245, 158, 11, 0.1));
-	border: 1px solid var(--warn-fg, rgba(245, 158, 11, 0.3));
+	border: 1px solid var(--warn-fg);
 	font-size: 0.6875rem;
-	color: var(--warn-fg, #b45309);
+	color: var(--warn-fg);
 	line-height: 1.3;
 }

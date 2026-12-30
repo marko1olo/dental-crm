@@ -99,13 +99,13 @@
 }
 
 .audit-integrity-banner.valid {
-	background: var(--ok-bg, rgba(16, 185, 129, 0.1));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 }
 
 .audit-integrity-banner.invalid {
 	background: var(--bad-bg, rgba(239, 68, 68, 0.12));
-	color: var(--bad-fg, #ef4444);
+	color: var(--bad-fg);
 }
 
 .audit-hash-pill {
@@ -229,13 +229,13 @@
 	justify-content: space-between;
 	font-size: 0.75rem;
 	font-weight: 700;
-	color: var(--warn-fg, #d97706);
+	color: var(--warn-fg);
 }
 
 .audit-anomaly-item {
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);
-	border-left: 3px solid var(--warn-fg, #d97706);
+	border-left: 3px solid var(--warn-fg);
 	border-radius: 6px;
 	padding: 0.4375rem 0.625rem;
 	font-size: 0.75rem;
@@ -245,7 +245,7 @@
 }
 
 .audit-anomaly-item.critical, .audit-anomaly-item.alert {
-	border-left-color: var(--bad-fg, #ef4444);
+	border-left-color: var(--bad-fg);
 }
 
 /* Filter Bar */
@@ -317,7 +317,7 @@
 
 .audit-filter-toggle-btn.active {
 	background: var(--bad-bg, rgba(239, 68, 68, 0.12));
-	color: var(--bad-fg, #ef4444);
+	color: var(--bad-fg);
 	border-color: rgba(239, 68, 68, 0.4);
 }
 

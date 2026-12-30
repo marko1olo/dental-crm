@@ -368,16 +368,16 @@
 
 .dnt-pill-dot--online {
 	background: var(--ok-fg);
-	box-shadow: 0 0 0 2px var(--ok-bg, rgba(16, 185, 129, 0.18));
+	box-shadow: 0 0 0 2px var(--ok-bg);
 }
 
 .dnt-pill-dot--busy {
-	background: var(--bad-fg, #dc2626);
+	background: var(--bad-fg);
 	box-shadow: 0 0 0 2px var(--bad-bg, rgba(239, 68, 68, 0.18));
 }
 
 .dnt-pill-dot--pause {
-	background: var(--warn-fg, #d97706);
+	background: var(--warn-fg);
 	box-shadow: 0 0 0 2px var(--warn-bg, rgba(245, 158, 11, 0.2));
 }
 

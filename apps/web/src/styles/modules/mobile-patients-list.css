@@ -303,7 +303,7 @@
 	font-weight: 600;
 	padding: 2px 7px;
 	border-radius: 6px;
-	background: var(--ok-bg, rgba(21, 128, 61, 0.12));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border: 1px solid rgba(21, 128, 61, 0.28);
 	line-height: 1.2;

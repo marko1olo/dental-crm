@@ -16,7 +16,7 @@
 		display: flex;
 		justify-content: center;
 		padding: 5px 0 1px 0;
-		background: var(--paper-soft, #f8fafc);
+		background: var(--paper-soft);
 	}
 
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-handle-wrap {

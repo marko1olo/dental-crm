@@ -11,12 +11,12 @@
 	--mkt-line-subtle: var(--line, rgba(0, 0, 0, 0.08));
 	--mkt-paper-card: var(--paper, #ffffff);
 	--mkt-paper-soft: var(--paper-soft, #f8fafc);
-	--mkt-badge-ok-bg: var(--ok-bg, rgba(16, 185, 129, 0.12));
+	--mkt-badge-ok-bg: var(--ok-bg);
 	--mkt-badge-ok-fg: var(--ok-fg);
 	--mkt-badge-warn-bg: var(--warn-bg, rgba(245, 158, 11, 0.12));
-	--mkt-badge-warn-fg: var(--warn-fg, #d97706);
+	--mkt-badge-warn-fg: var(--warn-fg);
 	--mkt-badge-danger-bg: var(--bad-bg, rgba(239, 68, 68, 0.12));
-	--mkt-badge-danger-fg: var(--bad-fg, #dc2626);
+	--mkt-badge-danger-fg: var(--bad-fg);
 }
 
 [data-theme="dark"],
