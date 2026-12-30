@@ -50,10 +50,10 @@ export const StageItemLabOrderButtons: React.FC<StageItemLabOrderButtonsProps> =
 					variant="secondary"
 					size="sm"
 					onClick={() => onOneClickLabOrder(itemTeeth)}
-					className="sm:!h-7 max-md:min-h-[44px] !text-[var(--warning,#d97706)] !bg-[var(--warning-soft)] !border-[var(--warning,#d97706)]/30 shrink-0"
+					className="sm:!h-7 max-md:min-h-[44px] !text-[var(--warning)] !bg-[var(--warning-soft)] !border-[var(--warning)]/30 shrink-0"
 					title={`Наряд ЗТЛ: Коронка цирконий VITA A2 (+7 раб. дн.) для ${item.name}`}
 					data-testid={`item-lab-order-one-click-btn-${item.id}`}
-					leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--warning,#d97706)] shrink-0" />}
+					leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--warning)] shrink-0" />}
 				>
 					Экспресс
 				</DenteButton>

@@ -34,7 +34,7 @@ export const SbpQrHeader: React.FC<SbpQrHeaderProps> = ({ status, secondsLeft })
 				<div
 					className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-bold border transition-colors ${
 						secondsLeft <= 7
-							? "bg-[var(--warning-soft)] border-[var(--warning,#d97706)]/30 text-[var(--warning,#b45309)] animate-pulse"
+							? "bg-[var(--warning-soft)] border-[var(--warning)]/30 text-[var(--warning)] animate-pulse"
 							: "bg-[var(--paper-soft,#f8fafc)] border-[var(--line,#cbd5e1)] text-[var(--muted,#64748b)]"
 					}`}
 					data-testid="sbp-timer-indicator"

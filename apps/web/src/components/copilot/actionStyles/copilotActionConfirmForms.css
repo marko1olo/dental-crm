@@ -48,7 +48,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background-color: var(--paper, #ffffff);
-  border: 1px solid var(--rust, #b91c1c);
+  border: 1px solid var(--rust);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -76,13 +76,13 @@
 }
 
 .copilot-action-confirm-actions button.copilot-btn-reject {
-  color: var(--rust, #b91c1c);
+  color: var(--rust);
   border-color: rgba(185, 28, 28, 0.25);
 }
 
 .copilot-action-confirm-actions button.copilot-btn-reject:hover {
   background-color: var(--rust-soft);
-  border-color: var(--rust, #b91c1c);
+  border-color: var(--rust);
 }
 
 .copilot-action-confirm-actions button {

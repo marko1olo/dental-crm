@@ -18,7 +18,7 @@
 .selfcheckin-alerts-header {
 	font-size: 0.875rem;
 	font-weight: 700;
-	color: var(--warning, #ea580c);
+	color: var(--warning);
 }
 
 .selfcheckin-alert-badge {
@@ -29,15 +29,15 @@
 }
 
 .selfcheckin-alert-badge.alert-danger {
-	background: rgba(239, 68, 68, 0.08);
-	border: 1px solid rgba(239, 68, 68, 0.3);
-	color: var(--danger, #dc2626);
+	background: var(--bad-bg);
+	border: 1px solid var(--bad-line);
+	color: var(--danger);
 }
 
 .selfcheckin-alert-badge.alert-warning {
-	background: rgba(245, 158, 11, 0.08);
-	border: 1px solid rgba(245, 158, 11, 0.3);
-	color: var(--warning, #d97706);
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
+	color: var(--warning);
 }
 
 .selfcheckin-alert-badge.alert-caution {

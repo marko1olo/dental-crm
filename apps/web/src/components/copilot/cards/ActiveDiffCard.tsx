@@ -73,8 +73,8 @@ export const ActiveDiffCard: React.FC<ActiveDiffCardProps> = ({
 			{/* Область сравнения До / После */}
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-[11px] leading-relaxed">
 				{/* Блок Было */}
-				<div className="p-2.5 rounded-xl border border-[var(--danger,#ef4444)]/30 bg-[var(--danger-soft)] text-[var(--ink)] space-y-1">
-					<div className="text-[10px] font-semibold tracking-normal text-[var(--danger,#ef4444)] flex items-center gap-1">
+				<div className="p-2.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--ink)] space-y-1">
+					<div className="text-[10px] font-semibold tracking-normal text-[var(--danger)] flex items-center gap-1">
 						<span>- Было</span>
 					</div>
 					<div className="whitespace-pre-wrap max-h-36 overflow-y-auto font-mono text-[11px] opacity-90">

@@ -15,7 +15,7 @@
 
 .copilot-sentiment-badge.sentiment-emergency {
   background-color: var(--rust-soft);
-  color: var(--rust, #dc2626);
+  color: var(--rust);
   border-color: var(--rust-soft);
 }
 
@@ -27,7 +27,7 @@
 
 .copilot-sentiment-badge.sentiment-negative {
   background-color: var(--rust-soft);
-  color: var(--rust, #e11d48);
+  color: var(--rust);
   border-color: var(--rust-soft);
 }
 

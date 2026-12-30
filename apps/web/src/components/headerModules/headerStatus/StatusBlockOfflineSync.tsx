@@ -47,8 +47,8 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 						isOnline
 							? "text-[var(--success,var(--primary-text))]"
 							: isReconnecting
-								? "text-[var(--warning,#d97706)]"
-								: "text-[var(--danger,#ef4444)]"
+								? "text-[var(--warning)]"
+								: "text-[var(--danger)]"
 					}`}
 				>
 					{isOnline ? (
@@ -79,7 +79,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 					<strong
 						className={
 							pendingMutationCount > 0
-								? "text-[var(--warning,#d97706)] font-mono tabular-nums"
+								? "text-[var(--warning)] font-mono tabular-nums"
 								: "text-[var(--success,var(--primary-text))] font-mono tabular-nums"
 						}
 					>

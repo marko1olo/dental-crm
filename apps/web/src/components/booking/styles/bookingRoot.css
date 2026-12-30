@@ -12,10 +12,10 @@
 	--dbw-success: var(--success, #15803d);
 	--dbw-success-hover: #166534;
 	--dbw-success-light: #dcfce7;
-	--dbw-warning: var(--warning, #d97706);
-	--dbw-warning-light: #fef3c7;
-	--dbw-danger: var(--danger, #b91c1c);
-	--dbw-danger-light: #fee2e2;
+	--dbw-warning: var(--warning);
+	--dbw-warning-light: var(--warn-bg);
+	--dbw-danger: var(--danger);
+	--dbw-danger-light: var(--bad-bg);
 	--dbw-bg: var(--paper, #ffffff);
 	--dbw-surface: var(--paper-soft, #f8fafc);
 	--dbw-surface-hover: var(--paper-strong, #f1f5f9);

@@ -26,13 +26,13 @@
 }
 
 .inventory-confirm-danger {
-	background: var(--rust, #b91c1c);
-	border: 1px solid var(--rust, #b91c1c);
-	color: #ffffff;
+	background: var(--bad-bg);
+	border: 1px solid var(--bad-line);
+	color: var(--bad-fg);
 }
 
 .inventory-confirm-danger:hover {
-	filter: brightness(1.08);
+	border-color: var(--bad-fg);
 }
 
 .inventory-form-row {
@@ -73,7 +73,7 @@
 }
 
 .inventory-expiry-expired {
-	color: var(--rust, #b91c1c);
+	color: var(--rust);
 	font-weight: 700;
 }
 

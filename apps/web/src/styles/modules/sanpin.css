@@ -364,7 +364,7 @@
 [data-theme="dark"] .sanpin-mobile-card-header,
 .dark .sanpin-mobile-card-header,
 [data-theme="oled"] .sanpin-mobile-card-header {
-	border-bottom-color: rgba(51, 65, 85, 0.6);
+	border-bottom-color: var(--line);
 }
 
 .sanpin-mobile-card-body {
@@ -393,7 +393,7 @@
 [data-theme="dark"] .sanpin-mobile-card-actions,
 .dark .sanpin-mobile-card-actions,
 [data-theme="oled"] .sanpin-mobile-card-actions {
-	border-top-color: rgba(51, 65, 85, 0.6);
+	border-top-color: var(--line);
 }
 
 /* Native Bottom Sheet Drawer for Mobile */

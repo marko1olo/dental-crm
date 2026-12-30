@@ -33,7 +33,7 @@
 }
 
 .copilot-pp-finance-val.negative {
-  color: var(--rust, #b91c1c);
+  color: var(--rust);
 }
 
 /* Allergy alert banner */
@@ -53,7 +53,7 @@
 .copilot-pp-allergy-alert.danger {
   background-color: var(--rust-soft);
   border-color: rgba(185, 28, 28, 0.3);
-  color: var(--rust, #b91c1c);
+  color: var(--rust);
 }
 
 .copilot-pp-allergy-alert.clean {
