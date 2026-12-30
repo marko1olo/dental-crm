@@ -1,7 +1,11 @@
 # Оформление под брендом клиники, мобильные приложения и встраивание на сайт (`BL-1..BL-5`)
 
 > **Статус:** Архитектурный чертёж (объединяет разрозненные контуры `F10-B` и `G1` в единую систему).
-> **Срез `2026-12-29` (`HEAD = c435e18f2a`, Batch 5: `c435e18f2a` + `c72fde3aa1` + `f28dfcde6d`):**
+> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B162` ✅ + `Wave18`):**
+> - **✅ `e3f052b40c` (`Batch162`, `11/11 mut`, `@dental/shared` rebuilt):** Layer-0 `#0f766e` в `packages/shared/src/settings/domains/clinicBranches.ts` и `packages/shared/src/whitelabel/contracts.ts`.
+> - **🟡 Открытые хвосты (`Wave19`):** `apps/api/drizzle/0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`DEFAULT '#0D9488'` → нужна DDL-миграция на `'#0F766E'`, ждёт решения владельца); `apps/web/public/manifest.json:13`, `apps/api/src/tests/e2e/tier1-feature-coverage.test.ts:892`, `android/app/src/main/res/values/styles.xml:6` в `HEAD` всё ещё `#0d9488` (`B175` в работе).
+>
+> *Предыдущий срез `2026-12-29` (`HEAD = c435e18f2a`)*
 > - **✅ `c435e18f2a` (`9` ф., `+413/-35`):** `PublicBookingLinkPanel.tsx` и `BookingLinkShareCard.tsx` генерируют `/embed/:slug/booking` с origin-checked `DENTE_EMBED_RESIZE` snippet (`brandingQuickWinsAndEmbed6G.test.tsx`). *Открытый хвост:* 4-State PNG развёрнутого блока `BookingLinkShareCard`.
 > - **✅ `c72fde3aa1` (`13` ф.):** вынесены SSOT `DEFAULT_CLINIC_MOBILE_APP_*` в `packages/shared/src/whitelabel/contracts.ts`, подключены в `ClinicMobileAppAndLicenseCard.tsx`; нейтральные пресеты в `ClinicGeneralInfoSection.tsx`.
 > - **✅ `f28dfcde6d` (`PkgA`, `15` ф., `+925/-47`):** (1) разблокирован `/embed` `<iframe>` с COEP-free порталами (`apps/web/nginx.conf`, `deploy/rf-prod/Caddyfile`, `edgeProxyFrameContract.ts`); (2) добавлен `/p/:slug/` резолвер (`publicPortalRoute.ts`, `PublicPortalSurfaceContainer.tsx`, `TopLevelSurfaceRouters.tsx`, `routeResolver.ts`, `publicPortalRoute.test.ts`); (3) fail-close APK queue (`apkBuilderService.ts`); (4) `PublicBookingWidget.tsx`, `bookingEmbedDispatchUtils.ts`, `publicBookingHandlers.ts`, `waveG1G3G4AndM7.test.ts`, `whitelabelBrandingQuickWins6G.test.ts`, `brandingQuickWinsAndEmbed6G.test.tsx`.

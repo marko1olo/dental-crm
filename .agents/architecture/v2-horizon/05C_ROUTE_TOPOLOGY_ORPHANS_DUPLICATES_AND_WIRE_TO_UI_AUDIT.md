@@ -1,6 +1,9 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-30` (`HEAD = 2d997337c6`, `DocsSync-Wave18`: `B160` + `B157` + `B158` + `Wave17` + `B149` + `B145/146/142/143/140`):**
+> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19`: `B168` + `B173` + `B167` + `Wave18`):**
+> - **✅ `05adeb624b` (`B168`, `8/8 mut`, `@dental/shared` rebuilt) · `7ba8ae2a6f` (`B173`, `9/9 mut`, `FORCE RLS`) · `da32d733e5` (`B167`, `13/13 mut`):** `PUT /api/agent/settings` и `validate-key` на `AI_PROVIDER_ID_SCHEMA`; удалён легаси `organizationid` из Zod-схем `egisz/outbox/outboxActionHandlers.ts` (+ spoof-тест); сведены `3` последних ярлыка Telegram в `formatBotChannelLabel`. *Хвост:* `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/`.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 2d997337c6`, `DocsSync-Wave18`)*
 > - **✅ `2d997337c6` (`B160`, `10` ф., `+1584/-111`, `11/11 mut`, `2× PASS`, `FORCE RLS`, `HEAD`):** добавлен **`POST /api/egisz/outbox/:outboxId/retry`** (`outboxRoutes.ts` + `outbox/outboxActionHandlers.ts` + `egiszApi.ts` → `EgiszAuditLogDrawer.tsx`, HTTP вне PG TX), усилены `5` fallback-экспортов `sberWebhook/idempotencyHandler.ts`, `previewSvg.ts` → `#0f766e`. *Новый хвост (`B173`):* `apps/api/src/routes/egisz/outbox/outboxActionHandlers.ts:13,22` (`organizationid` header в `outboxHeadersSchema`/`outboxDispatchSchema`).
 > - **✅ `526d63a243` (`B157`, `8` ф., `11/11 mut`, `FORCE RLS`) · `8dd0eef119` (`B158`, `18` ф., `12/12 mut`, `2× PASS`):** `ACTIVE_PATIENT_DOC_OPS_ROLES` + `isNull(visitId)` + `owner_non_medical` на `POST /visits/:id/attachments`; `useOmnichannelOperatorDesk.ts` переведён на `resolveClinicWsUrl`/TZ (закрыт старый хвост ручного `wsUrl`!); `#0f766e` на `/api/p/:code` & `/api/g/:shortCode`. *Открыт `B168`:* `apps/api/src/routes/agent/agentSettingsAndMemoryRoutes.ts:87` (`byokProvider` `z.enum` в `HEAD`).
 > - **Предыдущий срез (`HEAD = origin/main = e5b5ff0336`, `DocsSync-Wave17`):**

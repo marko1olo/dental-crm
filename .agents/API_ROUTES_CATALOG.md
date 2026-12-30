@@ -1,6 +1,9 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-30` (`HEAD = 2d997337c6`, `DocsSync-Wave18` — `B160` + `B158` + `B157` + `B152` + `B143` + `B140`):**
+> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B167` + `B168` + `B173` + `B160` ✅):**
+> - **✅ `05adeb624b` (`Batch168`, `8/8 mut`, `2× PASS`, `@dental/shared` rebuilt) · `7ba8ae2a6f` (`Batch173`, `9/9 mut`, `FORCE RLS`):** `PUT /api/agent/settings` и `validate-key` переведены на `AI_PROVIDER_ID_SCHEMA`; из Zod-схем `egisz/outbox/outboxActionHandlers.ts` удалён легаси-заголовок `organizationid` (+ spoof-тест); `apps/api/src` non-test `#0d9488 = 0`. *Хвост:* `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/` (список — в `SYSTEMIC_ROT_RATCHET.md`).
+>
+> *Предыдущий срез (`HEAD = 2d997337c6`, `DocsSync-Wave18`)*
 > - **✅ `2d997337c6` (`Batch160`, `10` ф., `+1584/-111`, `11/11 mut`, `2× PASS`, `FORCE RLS`, `HEAD`):** новый маршрут **`POST /api/egisz/outbox/:outboxId/retry`** (`apps/api/src/routes/egisz/outboxRoutes.ts` + `outbox/outboxActionHandlers.ts`, HTTP вне PG TX) подключён в `egiszApi.ts` → `EgiszAuditLogDrawer.tsx`; усилены `5` fallback-экспортов `sberWebhook/idempotencyHandler.ts`; `previewSvg.ts` → `#0f766e`. *Хвост (`B173`):* `outbox/outboxActionHandlers.ts:13,22` (`organizationid` header в схемах).
 > - **✅ `526d63a243` (`Batch157`, `11/11 mut`, `FORCE RLS`) · `8dd0eef119` (`Batch158`, `12/12 mut`, `2× PASS`):** 152-ФЗ `ACTIVE_PATIENT_DOC_OPS_ROLES` / `isNull(visitId)` / `owner_non_medical` на `POST /visits/:id/attachments`; `#0f766e` на `/api/p/:code` и `/api/g/:shortCode`. *Хвост (`B168`):* `apps/api/src/routes/agent/agentSettingsAndMemoryRoutes.ts:87` (`byokProvider` `z.enum` в `HEAD`).
 > - **Предыдущий срез (`HEAD = origin/main = c15675ac3b`, `B143 b3ef154fc4` ✅ + `B140 2b816665fa` ✅ + `c3060e5cfe` `PrescriptionsBypass` ✅ + `a911ff8a72` `check-route-callers EXIT=0`, `1593 → 1587` `/api`-роутов):**

@@ -1,6 +1,11 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch33` + `Batch34` + `Batch38`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B164/168/162/156/152`):**
+> - **✅ `723b98ba47` (`Batch164`, `12/12 mut`, `8/8 ×2`) · `05adeb624b` (`Batch168`, `8/8 mut`) · `e3f052b40c` (`Batch162`, `11/11 mut`):** `9` файлов `apps/web/src/components/visit/` переведены на `effectiveClinicTimezone` SSOT (исправлены `startsAt.slice(0, 10)`, `toTimeString`, `toLocaleDateString`); сняты `8` коммерческих брендов оборудования в `cabinetsCatalog.ts` и синхронизированы `3` теста стерилизации (`10/10`); очищены `7` фантомных названий клиник в Rx/warranty/presentation.
+> - **✅ Ранее (`B152`/`B156`):** `9664dea5df` (`ClinicalProtocolsCatalogModal` скрывает ложные `0`-чипы до lazy-load), `567f3a5026` (`somaticTextParser` Unicode-кириллица).
+> - **🟡 Открытые хвосты:** `MedicalRecordStudioModal.tsx:500` (`toTimeString`, `B180` в работе), `CitoEmergencyIntakeModal.tsx:219,234-237` (локальный `profileRec.timezone`), `ClinicalSupportModals.tsx:157` (локальный `profile.timezone`).
+>
+> *Предыдущий срез синхронизации `2026-12-29 22:18Z` (`HEAD = d7f513ded5`)*
 > - **✅ `d7f513ded5` (`Batch33`, `21` ф., `+1182/-258`, `101/101 + 33/33 ×2`, `10/10 mut`):** `POST /api/surgery/protocols` сохраняет протокол с `0` счетов на Дне 1 без прайса (`8e`), `overridePriceKopecks` вкл. `0n`, `unresolvedServices`, раздельный `_demoCatalogCache`/`_prodCatalogCache` в `implantFixtureDrillCatalog.ts`. **Хвосты (`Batch46`):** `surgeryHubApi.ts:183` (теряет явный `0 ₽`), `installationBillingAndOdontogram.ts:114` (`0n` счёт на Дне 1), `VisitSurgeryProtocolTab.tsx:140` (`?? 0`).
 > - **✅ `0cb698353b` (`Batch34`):** `33` API + `31` Web → **`34` SSOT услуги `@dental/shared`** (`baselinePricelistCatalog.ts`), `0` дублей в `50` пресетах; хвост `therapyPresets.ts:258-262` (`A16.07.002.005` IV vs V класс), `order804n.ts:241,313` vs `prostheticsFixedCatalog.ts:39-40`.
 > - **✅ `8c35109495` (`Batch38`):** `AlignerCaseTracker` (честный День 1), `createDefaultOrthoProtocolState` (без предзаполненных `overjetMm`/`overbitePercent`, `issuedSetsCount: 0`), `ё` в ортодонтии.
