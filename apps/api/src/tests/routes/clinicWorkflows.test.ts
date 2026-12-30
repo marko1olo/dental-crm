@@ -2,9 +2,11 @@ import assert from "node:assert";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import Fastify from "fastify";
-import { db, dbRaw } from "../../db/client.js";
+import { dbRaw } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { registerClinicWorkflowsRoutes } from "../../routes/clinicWorkflows.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 
 const ORG_A = "11111111-1111-1111-1111-111111111111";
 const ORG_B = "22222222-2222-2222-2222-222222222222";
@@ -37,75 +39,69 @@ describe("Clinic Workflows API Routes", () => {
 			},
 		];
 
-		mock.method(db, "select", () => ({
-			from: () => ({
-				where: (condition: unknown) => {
-					const selectResult = {
-						orderBy: async () => rows.filter((r) => r.organizationId === ORG_A),
-						limit: async (l: number) => rows.filter((r) => r.organizationId === ORG_A).slice(0, l),
-					};
-					return {
-						...selectResult,
-						for: () => selectResult,
-					};
-				},
-			}),
-		}));
-
-		mock.method(db, "insert", () => ({
-			values: (vals: Partial<WorkflowRow>) => ({
-				returning: async () => {
-					const created: WorkflowRow = {
-						id: "44444444-4444-4444-4444-444444444444",
-						organizationId: vals.organizationId ?? ORG_A,
-						name: vals.name ?? "",
-						trigger: vals.trigger ?? "manual",
-						definition: vals.definition ?? {},
-						active: vals.active ?? false,
-						createdAt: new Date(),
-						updatedAt: new Date(),
-					};
-					rows.push(created);
-					return [created];
-				},
-			}),
-		}));
-
-		mock.method(db, "update", () => ({
-			set: (updates: Partial<WorkflowRow>) => ({
-				where: (condition: unknown) => ({
-					returning: async () => {
-						const match = rows.find((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
-						if (!match) return [];
-						if (typeof updates.active === "boolean") match.active = updates.active;
-						if (updates.updatedAt) match.updatedAt = updates.updatedAt as Date;
-						return [match];
+		const txMock = {
+			select: () => ({
+				from: () => ({
+					where: () => {
+						const selectResult = {
+							orderBy: async () => rows.filter((r) => r.organizationId === ORG_A),
+							limit: async (l: number) => rows.filter((r) => r.organizationId === ORG_A).slice(0, l),
+						};
+						return {
+							...selectResult,
+							for: () => selectResult,
+						};
 					},
 				}),
 			}),
-		}));
-
-		mock.method(db, "delete", () => ({
-			where: (condition: unknown) => ({
-				returning: async () => {
-					const idx = rows.findIndex((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
-					if (idx === -1) return [];
-					const deleted = rows[idx];
-                                if (!deleted) return [];
-                                rows.splice(idx, 1);
-                                return [{ id: deleted.id }];
-				},
+			insert: () => ({
+				values: (vals: Partial<WorkflowRow>) => ({
+					returning: async () => {
+						const created: WorkflowRow = {
+							id: "44444444-4444-4444-4444-444444444444",
+							organizationId: vals.organizationId ?? ORG_A,
+							name: vals.name ?? "",
+							trigger: vals.trigger ?? "manual",
+							definition: vals.definition ?? {},
+							active: vals.active ?? false,
+							createdAt: new Date(),
+							updatedAt: new Date(),
+						};
+						rows.push(created);
+						return [created];
+					},
+				}),
 			}),
-		}));
+			update: () => ({
+				set: (updates: Partial<WorkflowRow>) => ({
+					where: () => ({
+						returning: async () => {
+							const match = rows.find((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
+							if (!match) return [];
+							if (typeof updates.active === "boolean") match.active = updates.active;
+							if (updates.updatedAt) match.updatedAt = updates.updatedAt as Date;
+							return [match];
+						},
+					}),
+				}),
+			}),
+			delete: () => ({
+				where: () => ({
+					returning: async () => {
+						const idx = rows.findIndex((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
+						if (idx === -1) return [];
+						const deleted = rows[idx];
+						if (!deleted) return [];
+						rows.splice(idx, 1);
+						return [{ id: deleted.id }];
+					},
+				}),
+			}),
+			execute: async () => ({ rows: [] }),
+		};
 
 		mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => Promise<unknown>) =>
-			cb({
-				select: db.select.bind(db),
-				insert: db.insert.bind(db),
-				update: db.update.bind(db),
-				delete: db.delete.bind(db),
-				execute: async () => ({ rows: [] }),
-			}),
+			cb(txMock),
 		);
 
 		app = Fastify();
@@ -126,9 +122,8 @@ describe("Clinic Workflows API Routes", () => {
 		assert.strictEqual(response.statusCode, 401);
 	});
 
-	test("POST /api/clinic/workflows creates workflow with default trigger 'manual'", async () => {
-		// Mock request identity by setting header in dev mode
-		const response = await app.inject({
+	test("POST /api/clinic/workflows rejects unverified x-organization-id with 401 and creates workflow with default trigger 'manual' for signed clinic token", async () => {
+		const unverifiedRes = await app.inject({
 			method: "POST",
 			url: "/api/clinic/workflows",
 			headers: {
@@ -140,8 +135,38 @@ describe("Clinic Workflows API Routes", () => {
 				definition: { type: "survey" },
 			},
 		});
+		assert.strictEqual(unverifiedRes.statusCode, 401, unverifiedRes.body);
+		assert.strictEqual(unverifiedRes.json().error, "UnverifiedOrganizationCannotMutate");
 
-		// Expect 201 or 401 if staff auth needed; in dev with x-organization-id
-		assert.ok([201, 401].includes(response.statusCode), `Status was ${response.statusCode}`);
+		const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+		const mutatedAuthSecret = !prevAuthSecret;
+		try {
+			if (!prevAuthSecret) {
+				process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+			}
+			const clinicToken = signToken({ organizationId: ORG_A, kind: "clinic" }, authTokenSecret(), 3600);
+			const response = await app.inject({
+				method: "POST",
+				url: "/api/clinic/workflows",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"content-type": "application/json",
+				},
+				payload: {
+					name: "Автоматический опрос",
+					definition: { type: "survey" },
+				},
+			});
+			assert.strictEqual(response.statusCode, 201, response.body);
+			const body = response.json();
+			assert.strictEqual(body.workflow.name, "Автоматический опрос");
+			assert.strictEqual(body.workflow.trigger, "manual");
+			assert.strictEqual(body.workflow.active, false);
+			assert.strictEqual(rows.length, 2);
+		} finally {
+			if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
+			else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+			if (mutatedAuthSecret) resetAuthSecretCacheForTests();
+		}
 	});
 });

@@ -21,11 +21,8 @@ import {
 	mobileQuickDeduct,
 	mobileReceiveItem,
 } from "../components/inventory/viewModules/inventoryMobileTypes";
-import {
-	savePrescriptionToBackend,
-	signPrescriptionOnBackend,
-} from "../components/prescriptions/prescriptionApiClient";
-import { buildSterilizationCyclePayload } from "../components/sanpin/sterilization/sterilizationDrawerPayload";
+import { savePrescriptionToBackend } from "../components/prescriptions/prescriptionApiClient";
+import { mapRawSterilizersAndCycles } from "../components/sanpin/sanpinConsolidatedMappers";
 import { calculateWarrantyTerms } from "../components/warranty/warrantyCalculation";
 import { addMonthsToDate } from "../components/warranty/warrantyDateUtils";
 import { invalidateClinicDomainQueries } from "../lib/query/clinicQueryKeys";
@@ -327,10 +324,9 @@ describe("Hidden prod mines HM-04..HM-17", () => {
 			validityPeriod: "days_30",
 			items: [],
 		});
-		await signPrescriptionOnBackend("rx-1", { pkcs7Signature: "sig" });
 		await initiateOutboundCall({ phone: "+79991112233", patientId: "pat-1", patientName: "Тест" });
 
-		assert.equal(calls.length, 7);
+		assert.equal(calls.length, 6);
 		for (const call of calls) {
 			assert.equal(call.headers.get("Authorization"), "Bearer staff-token-test-hm", `${call.method} ${call.url} missing Authorization`);
 			assert.match(call.headers.get("Idempotency-Key") ?? "", RFC_UUID_RE, `${call.method} ${call.url} missing UUID Idempotency-Key`);
@@ -444,25 +440,53 @@ describe("Hidden prod mines HM-04..HM-17", () => {
 		assert.equal(retroState.customStartDate, "2026-12-01");
 		assert.equal(retroState.customEndDate, "2026-12-24");
 
-		const payload = buildSterilizationCyclePayload({
-			deviceId: "АК-01",
-			clinicDevices: [],
-			activePreset: {
-				id: "p1",
-				title: "134",
-				subtitle: "Пакет",
-				regimeOptionId: "steam_134_5min",
-				temperatureC: 134,
-				pressureBar: 2.1,
-				durationMin: 5,
-				itemsDescription: "Инструменты",
-				packagingId: "kraft",
-				indicatorClass: "5",
-			} as Parameters<typeof buildSterilizationCyclePayload>[0]["activePreset"],
-			packsCount: 10,
-			sessionStaffName: "Сестра",
-		});
-		assert.equal(payload.date, "2026-12-24");
+		const mappedMsk = mapRawSterilizersAndCycles(
+			[],
+			[
+				{
+					id: "cycle-tz-1",
+					timestamp: "2026-12-23T21:30:00Z",
+					cycleNumber: 1,
+					autoclaveId: "АК-01",
+					status: "passed",
+				},
+			],
+			{},
+			"Europe/Moscow",
+		);
+		assert.equal(mappedMsk.form257Records[0]?.date, "2026-12-24");
+
+		const mappedVlat = mapRawSterilizersAndCycles(
+			[],
+			[
+				{
+					id: "cycle-tz-2",
+					timestamp: "2026-12-23T21:30:00Z",
+					cycleNumber: 2,
+					autoclaveId: "АК-01",
+					status: "passed",
+				},
+			],
+			{},
+			"Asia/Vladivostok",
+		);
+		assert.equal(mappedVlat.form257Records[0]?.date, "2026-12-24");
+
+		const mappedUtc = mapRawSterilizersAndCycles(
+			[],
+			[
+				{
+					id: "cycle-tz-3",
+					timestamp: "2026-12-23T21:30:00Z",
+					cycleNumber: 3,
+					autoclaveId: "АК-01",
+					status: "passed",
+				},
+			],
+			{},
+			"UTC",
+		);
+		assert.equal(mappedUtc.form257Records[0]?.date, "2026-12-23");
 
 		const warranty = calculateWarrantyTerms({ category: "composite_restoration" });
 		assert.equal(warranty.issueDate, "2026-12-24");

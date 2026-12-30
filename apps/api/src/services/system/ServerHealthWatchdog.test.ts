@@ -380,13 +380,31 @@ describe("ServerHealthWatchdog — Integration with Database & HTTP Routes", () 
 	});
 
 	it("GET /api/system/health/detailed rejects unauthorized requests without admin secret", async () => {
-		const res = await testApp.inject({
-			method: "GET",
-			url: "/api/system/health/detailed",
-		});
+		const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		const prevUnguarded = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		try {
+			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+			const missingRes = await testApp.inject({
+				method: "GET",
+				url: "/api/system/health/detailed",
+			});
+			assert.equal(missingRes.statusCode, 503, missingRes.body);
+			assert.equal(JSON.parse(missingRes.body).error, "ClinicalReadSecretMissing");
 
-		// В зависимости от настройки секретов ожидается 403 или 503 или 200 в dev bypass
-		assert.ok([200, 403, 503].includes(res.statusCode));
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-only-synthetic-admin-secret-32chars";
+			const unauthRes = await testApp.inject({
+				method: "GET",
+				url: "/api/system/health/detailed",
+			});
+			assert.equal(unauthRes.statusCode, 403, unauthRes.body);
+			assert.equal(JSON.parse(unauthRes.body).error, "ClinicalReadSecretRequired");
+		} finally {
+			if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
+			if (prevUnguarded === undefined) delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+			else process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prevUnguarded;
+		}
 	});
 
 	it("GET /api/system/health/detailed returns comprehensive system metrics with valid admin secret", async () => {
@@ -415,18 +433,30 @@ describe("ServerHealthWatchdog — Integration with Database & HTTP Routes", () 
 	});
 
 	it("GET /api/system/metrics rejects unauthenticated requests and returns Prometheus text with valid admin secret", async () => {
+		const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		const prevUnguarded = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		try {
+			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+			const missingRes = await testApp.inject({
+				method: "GET",
+				url: "/api/system/metrics",
+			});
+			assert.equal(missingRes.statusCode, 503, missingRes.body);
+			assert.equal(JSON.parse(missingRes.body).error, "ClinicalReadSecretMissing");
+
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-only-synthetic-admin-secret-32chars";
 			const unauthRes = await testApp.inject({
 				method: "GET",
 				url: "/api/system/metrics",
 			});
-			assert.ok([401, 403, 503].includes(unauthRes.statusCode));
+			assert.equal(unauthRes.statusCode, 403, unauthRes.body);
+			assert.equal(JSON.parse(unauthRes.body).error, "ClinicalReadSecretRequired");
 		} finally {
-			if (prevUnguarded !== undefined) {
-				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prevUnguarded;
-			}
+			if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
+			if (prevUnguarded === undefined) delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+			else process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prevUnguarded;
 		}
 
 		const secret = clinicalAdminSecret() ?? "test-secret";

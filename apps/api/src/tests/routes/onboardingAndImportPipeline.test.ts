@@ -12,7 +12,7 @@ import {
 	parsePriceNumber,
 } from "../../services/import/streamingDataImporter.js";
 import { registerOnboardingRoutes } from "../../routes/onboarding/index.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -173,25 +173,29 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 
 	describe("3. Onboarding HTTP Routes & COUNT(*) Status under defineStreamRoute", () => {
 		it("persists schedule/chairs and returns SQL COUNT(*) counts in GET /api/onboarding/status", async () => {
-
-			const app = Fastify();
-			await registerOnboardingRoutes(app);
-			await app.ready();
-
-			process.env.AUTH_TOKEN_SECRET =
-				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
-			const clinicToken = signToken({ organizationId: ONBOARD_ORG_ID }, authTokenSecret(), 3600);
-			const ownerSession = await issueStaffSession({
-				organizationId: ONBOARD_ORG_ID,
-				user: {
-					id: OWNER_ID,
-					fullName: "Владелец Онбординг",
-					role: "owner",
-				},
-			});
-			const staffToken = ownerSession.staffToken;
+			const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+			const mutatedAuthSecret = !prevAuthSecret;
+			let app: ReturnType<typeof Fastify> | null = null;
 
 			try {
+				app = Fastify();
+				await registerOnboardingRoutes(app);
+				await app.ready();
+
+				if (!prevAuthSecret) {
+					process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+				}
+				const clinicToken = signToken({ organizationId: ONBOARD_ORG_ID }, authTokenSecret(), 3600);
+				const ownerSession = await issueStaffSession({
+					organizationId: ONBOARD_ORG_ID,
+					user: {
+						id: OWNER_ID,
+						fullName: "Владелец Онбординг",
+						role: "owner",
+					},
+				});
+				const staffToken = ownerSession.staffToken;
+
 				const completeRes = await app.inject({
 					method: "POST",
 					url: "/api/onboarding/complete",
@@ -261,8 +265,18 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 					assert.ok(rows.length >= 1);
 				});
 			} finally {
+				if (prevAuthSecret === undefined) {
+					delete process.env.AUTH_TOKEN_SECRET;
+				} else {
+					process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+				}
+				if (mutatedAuthSecret) {
+					resetAuthSecretCacheForTests();
+				}
 				invalidateStaffSessionCache(OWNER_ID, ONBOARD_ORG_ID);
-				await app.close();
+				if (app) {
+					await app.close();
+				}
 			}
 		});
 	});

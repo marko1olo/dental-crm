@@ -11,7 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
@@ -103,12 +103,41 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		}
 	});
 
+	let prevEnv: {
+		NODE_ENV: string | undefined;
+		KKT_MODEL: string | undefined;
+		KKM_FORCE_OFFLINE: string | undefined;
+		KKM_OUT_OF_PAPER: string | undefined;
+		KKT_FN_SERIAL: string | undefined;
+	};
+
 	beforeEach(() => {
+		prevEnv = {
+			NODE_ENV: process.env.NODE_ENV,
+			KKT_MODEL: process.env.KKT_MODEL,
+			KKM_FORCE_OFFLINE: process.env.KKM_FORCE_OFFLINE,
+			KKM_OUT_OF_PAPER: process.env.KKM_OUT_OF_PAPER,
+			KKT_FN_SERIAL: process.env.KKT_FN_SERIAL,
+		};
 		process.env.NODE_ENV = "test";
 		process.env.KKT_MODEL = "emulator";
 		process.env.KKM_FORCE_OFFLINE = "0";
 		process.env.KKM_OUT_OF_PAPER = "0";
+		process.env.KKT_FN_SERIAL = "0000000000000001";
 		wsBroker.clear();
+	});
+
+	afterEach(() => {
+		if (prevEnv.NODE_ENV === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = prevEnv.NODE_ENV;
+		if (prevEnv.KKT_MODEL === undefined) delete process.env.KKT_MODEL;
+		else process.env.KKT_MODEL = prevEnv.KKT_MODEL;
+		if (prevEnv.KKM_FORCE_OFFLINE === undefined) delete process.env.KKM_FORCE_OFFLINE;
+		else process.env.KKM_FORCE_OFFLINE = prevEnv.KKM_FORCE_OFFLINE;
+		if (prevEnv.KKM_OUT_OF_PAPER === undefined) delete process.env.KKM_OUT_OF_PAPER;
+		else process.env.KKM_OUT_OF_PAPER = prevEnv.KKM_OUT_OF_PAPER;
+		if (prevEnv.KKT_FN_SERIAL === undefined) delete process.env.KKT_FN_SERIAL;
+		else process.env.KKT_FN_SERIAL = prevEnv.KKT_FN_SERIAL;
 	});
 
 	// =========================================================================

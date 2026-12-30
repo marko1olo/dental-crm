@@ -24,6 +24,7 @@ import { AlertCircle, Mic, MicOff, Phone, Search, UserPlus } from "lucide-react"
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useUnsavedGuard } from "../../hooks/useUnsavedGuard";
 import { createPatientRecord, PatientConflictError } from "../../services/patientsApi";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { useHotkeyScope } from "../../lib/hotkeys/HotkeyScopeRegistry";
 import { useClinicDomainInvalidation } from "../../lib/query/useClinicDomainInvalidation";
@@ -95,19 +96,6 @@ function readStr(rec: ParsedRecord | null, key: string): string | undefined {
 	if (!rec) return undefined;
 	const v = rec[key];
 	return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
-}
-
-function unwrapDataEnvelope(json: unknown): unknown {
-	const rec = asRecord(json);
-	if (rec && "data" in rec && rec.data !== undefined) {
-		return rec.data;
-	}
-	return json;
-}
-
-function extractEntityId(val: unknown): string | null {
-	const rec = asRecord(val);
-	return readStr(rec, "id") ?? null;
 }
 
 function parsePatientCandidate(val: unknown): Patient | null {
@@ -373,7 +361,7 @@ export async function executeCitoEmergencyIntake({
 			patient = parsed;
 		} catch (err: unknown) {
 			if (err instanceof PatientConflictError && err.status === 409) {
-				const conflictRec = asRecord(unwrapDataEnvelope(err.duplicateData));
+				const conflictRec = asRecord(unwrapApiEnvelope(err.duplicateData));
 				const candidateObj =
 					parsePatientCandidate(conflictRec?.candidate) ??
 					parsePatientCandidate(conflictRec?.existingPatient) ??
@@ -440,7 +428,7 @@ export async function executeCitoEmergencyIntake({
 		);
 	}
 
-	const apptJson = unwrapDataEnvelope(await createApptRes.json());
+	const apptJson = unwrapApiEnvelope(await createApptRes.json());
 	const apptRec = asRecord(apptJson);
 	const appointment = parseAppointmentCandidate(apptRec?.appointment ?? apptRec, {
 		patientId: patient.id,
@@ -479,7 +467,7 @@ export async function executeCitoEmergencyIntake({
 		);
 	}
 
-	const visitPayload = asRecord(unwrapDataEnvelope(await openVisitRes.json()));
+	const visitPayload = asRecord(unwrapApiEnvelope(await openVisitRes.json()));
 	const visit = parseVisitCandidate(visitPayload?.visit, {
 		patientId: patient.id,
 		appointmentId: appointment.id,

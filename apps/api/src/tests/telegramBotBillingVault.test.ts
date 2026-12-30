@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerTelegramRoutes } from "../routes/telegram.js";
 import {
@@ -103,13 +103,18 @@ describe("Telegram Bot B2B SaaS Billing, Quotas & Token Vault Suite", () => {
 			const resolvedFromEnc = TelegramTokenVault.resolveOperationalToken(encrypted, clinicA_OrgId);
 			assert.strictEqual(resolvedFromEnc, rawBotFatherToken);
 
-			process.env.TEST_TEMP_BOT_TOKEN_REF = "987654321:EnvTokenVal";
-			const resolvedFromEnv = TelegramTokenVault.resolveOperationalToken(
-				"TEST_TEMP_BOT_TOKEN_REF",
-				clinicA_OrgId,
-			);
-			assert.strictEqual(resolvedFromEnv, "987654321:EnvTokenVal");
-			delete process.env.TEST_TEMP_BOT_TOKEN_REF;
+			const prevTempToken = process.env.TEST_TEMP_BOT_TOKEN_REF;
+			try {
+				process.env.TEST_TEMP_BOT_TOKEN_REF = "987654321:EnvTokenVal";
+				const resolvedFromEnv = TelegramTokenVault.resolveOperationalToken(
+					"TEST_TEMP_BOT_TOKEN_REF",
+					clinicA_OrgId,
+				);
+				assert.strictEqual(resolvedFromEnv, "987654321:EnvTokenVal");
+			} finally {
+				if (prevTempToken === undefined) delete process.env.TEST_TEMP_BOT_TOKEN_REF;
+				else process.env.TEST_TEMP_BOT_TOKEN_REF = prevTempToken;
+			}
 
 			const resolvedDirect = TelegramTokenVault.resolveOperationalToken(
 				"555555:DirectToken",
@@ -349,12 +354,26 @@ describe("Telegram Bot B2B SaaS Billing, Quotas & Token Vault Suite", () => {
 
 	describe("6. REST API Endpoints (/api/telegram/billing/...)", () => {
 		let app: FastifyInstance;
+		let prevUnguardedControlPlane: string | undefined;
 
 		beforeEach(async () => {
+			prevUnguardedControlPlane = process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE;
 			process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = "1";
 			app = Fastify();
 			await registerTelegramRoutes(app);
 			await app.ready();
+		});
+
+		afterEach(async () => {
+			try {
+				await app.close();
+			} finally {
+				if (prevUnguardedControlPlane === undefined) {
+					delete process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE;
+				} else {
+					process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = prevUnguardedControlPlane;
+				}
+			}
 		});
 
 		it("GET /api/telegram/billing/plans returns official catalog of 3 plans", async () => {

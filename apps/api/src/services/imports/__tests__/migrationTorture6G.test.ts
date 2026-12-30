@@ -5,7 +5,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { eq } from "drizzle-orm";
 import { organizations, patients, users } from "../../../db/schema.js";
 import { registerImportRoutes } from "../../../routes/imports.js";
-import { authTokenSecret } from "../../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../../security/authSecret.js";
 import { invalidateStaffSessionCache } from "../../../security/identity.js";
 import { issueStaffSession } from "../../../security/staffSessionService.js";
 import {
@@ -403,25 +403,29 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 		});
 
 		test("enforces 401 auth, canonical intake preview, duplicate dedupe, and PG18 tenant commit isolation", async () => {
-			process.env.AUTH_TOKEN_SECRET =
-				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
-			const secret = authTokenSecret();
-			const clinicToken = signToken({ organizationId: ORG_A_ID }, secret, 3600);
-			const ownerSession = await issueStaffSession({
-				organizationId: ORG_A_ID,
-				user: { id: OWNER_A_ID, fullName: "Владелец Torture А", role: "owner" },
-			});
-			const staffToken = ownerSession.staffToken;
-			const headersA = {
-				"x-dente-clinic-token": clinicToken,
-				"x-dente-staff-token": staffToken,
-			};
-
-			const app = Fastify();
-			await registerImportRoutes(app);
-			await app.ready();
-
+			const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+			const mutatedAuthSecret = !prevAuthSecret;
+			let app: ReturnType<typeof Fastify> | null = null;
 			try {
+				if (!prevAuthSecret) {
+					process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+				}
+				const secret = authTokenSecret();
+				const clinicToken = signToken({ organizationId: ORG_A_ID }, secret, 3600);
+				const ownerSession = await issueStaffSession({
+					organizationId: ORG_A_ID,
+					user: { id: OWNER_A_ID, fullName: "Владелец Torture А", role: "owner" },
+				});
+				const staffToken = ownerSession.staffToken;
+				const headersA = {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": staffToken,
+				};
+
+				app = Fastify();
+				await registerImportRoutes(app);
+				await app.ready();
+
 				const unauth = await app.inject({
 					method: "POST",
 					url: "/api/imports/patients/intake",
@@ -474,8 +478,18 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 					},
 				);
 			} finally {
+				if (prevAuthSecret === undefined) {
+					delete process.env.AUTH_TOKEN_SECRET;
+				} else {
+					process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+				}
+				if (mutatedAuthSecret) {
+					resetAuthSecretCacheForTests();
+				}
 				invalidateStaffSessionCache(OWNER_A_ID, ORG_A_ID);
-				await app.close();
+				if (app) {
+					await app.close();
+				}
 			}
 		});
 	});

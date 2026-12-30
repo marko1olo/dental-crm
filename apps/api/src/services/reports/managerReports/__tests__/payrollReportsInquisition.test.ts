@@ -20,7 +20,7 @@ import {
 } from "@dental/shared";
 import { organizations, users } from "../../../../db/schema.js";
 import { registerDoctorPerformancePayrollRoutes } from "../../../../routes/reports/doctorPerformancePayrollRoutes.js";
-import { authTokenSecret } from "../../../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../../../security/authSecret.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -200,27 +200,30 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 
 	describe("[PAY-06] Real Fastify.inject BOLA Isolation & PG18 doctorPayrollReport", () => {
 		test("отсекает чужого врача из другой клиники (404 DoctorNotFound), ограничивает скоуп врача и считает ведомость в PG18", async () => {
-
-			process.env.AUTH_TOKEN_SECRET =
-				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
-			const secret = authTokenSecret();
-			const clinicAToken = signToken({ organizationId: ORG_A_ID, kind: "clinic" }, secret, 3600);
-			const ownerAToken = signToken(
-				{ organizationId: ORG_A_ID, userId: OWNER_A_ID, role: "owner", kind: "staff" },
-				secret,
-				3600,
-			);
-			const docAToken = signToken(
-				{ organizationId: ORG_A_ID, userId: DOC_A_ID, role: "doctor", kind: "staff" },
-				secret,
-				3600,
-			);
-
-			const app = Fastify();
-			await registerDoctorPerformancePayrollRoutes(app);
-			await app.ready();
-
+			const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+			const mutatedAuthSecret = !prevAuthSecret;
+			let app: ReturnType<typeof Fastify> | null = null;
 			try {
+				if (!prevAuthSecret) {
+					process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+				}
+				const secret = authTokenSecret();
+				const clinicAToken = signToken({ organizationId: ORG_A_ID, kind: "clinic" }, secret, 3600);
+				const ownerAToken = signToken(
+					{ organizationId: ORG_A_ID, userId: OWNER_A_ID, role: "owner", kind: "staff" },
+					secret,
+					3600,
+				);
+				const docAToken = signToken(
+					{ organizationId: ORG_A_ID, userId: DOC_A_ID, role: "doctor", kind: "staff" },
+					secret,
+					3600,
+				);
+
+				app = Fastify();
+				await registerDoctorPerformancePayrollRoutes(app);
+				await app.ready();
+
 				// 1. Владелец клиники А запрашивает чужого врача DOC_B_ID из клиники Б -> строгий 404 DoctorNotFound (BOLA отбита)
 				const foreignRes = await app.inject({
 					method: "GET",
@@ -289,7 +292,17 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 				assert.equal(directReport.rows[0]?.specialty, "");
 				assert.notEqual(directReport.rows[0]?.specialty, "Врач-стоматолог");
 			} finally {
-				await app.close();
+				if (prevAuthSecret === undefined) {
+					delete process.env.AUTH_TOKEN_SECRET;
+				} else {
+					process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+				}
+				if (mutatedAuthSecret) {
+					resetAuthSecretCacheForTests();
+				}
+				if (app) {
+					await app.close();
+				}
 			}
 		});
 	});

@@ -6,7 +6,7 @@ import { ROLE_PERMISSIONS } from "../security/permissionsModules/permissionMatri
 import { requireExecutiveAccess } from "../routes/analytics/executiveAccessGuard.js";
 import { registerRevenueAndDebtReportsRoutes } from "../routes/reports/revenueAndDebtReportsRoutes.js";
 import { cacheHeadersPlugin, clearAllCache } from "../plugins/cacheHeaders.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	invalidateStaffSessionCache,
@@ -34,9 +34,8 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 	});
 
 	it("allows accountant and rejects reception roles with 403 in requireExecutiveAccess", async () => {
-		process.env.AUTH_TOKEN_SECRET =
-			process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
-		const secret = authTokenSecret();
+		const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+		const mutatedAuthSecret = !prevAuthSecret;
 		const orgId = fixtureUuid("execGuardRoles", 1);
 		const accountantId = fixtureUuid("execGuardRoles", 10);
 		const receptionUsers = [
@@ -44,41 +43,49 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 			{ role: "senior_admin", id: fixtureUuid("execGuardRoles", 21) },
 			{ role: "registrar", id: fixtureUuid("execGuardRoles", 22) },
 		] as const;
-		const clinicToken = signToken({ organizationId: orgId, kind: "clinic" }, secret);
-
-		await purgeFixtureOrganizations([orgId]);
-		await withFixtureTenant(orgId, async (tx) => {
-			await tx.insert(organizations).values({
-				id: orgId,
-				name: "Клиника Тест Матрицы Ролей",
-				clinicMode: "small_clinic",
-			});
-			await tx.insert(users).values([
-				{
-					id: accountantId,
-					organizationId: orgId,
-					fullName: "Волкова Н. И.",
-					role: "accountant",
-					isActive: true,
-				},
-				...receptionUsers.map((u) => ({
-					id: u.id,
-					organizationId: orgId,
-					fullName: `Смирнова А. П. (${u.role})`,
-					role: u.role,
-					isActive: true,
-				})),
-			]);
-		});
-
-		const app = Fastify();
-		app.get("/test-exec", async (request, reply) => {
-			const ok = await requireExecutiveAccess(request, reply);
-			if (!ok) return;
-			return reply.send({ ok: true, organizationId: ok });
-		});
+		let app: ReturnType<typeof Fastify> | null = null;
+		let dbTouched = false;
 
 		try {
+			if (!prevAuthSecret) {
+				process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+			}
+			const secret = authTokenSecret();
+			const clinicToken = signToken({ organizationId: orgId, kind: "clinic" }, secret);
+
+			await purgeFixtureOrganizations([orgId]);
+			dbTouched = true;
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Тест Матрицы Ролей",
+					clinicMode: "small_clinic",
+				});
+				await tx.insert(users).values([
+					{
+						id: accountantId,
+						organizationId: orgId,
+						fullName: "Волкова Н. И.",
+						role: "accountant",
+						isActive: true,
+					},
+					...receptionUsers.map((u) => ({
+						id: u.id,
+						organizationId: orgId,
+						fullName: `Смирнова А. П. (${u.role})`,
+						role: u.role,
+						isActive: true,
+					})),
+				]);
+			});
+
+			app = Fastify();
+			app.get("/test-exec", async (request, reply) => {
+				const ok = await requireExecutiveAccess(request, reply);
+				if (!ok) return;
+				return reply.send({ ok: true, organizationId: ok });
+			});
+
 			const accountantToken = (
 				await issueStaffSession({
 					organizationId: orgId,
@@ -129,85 +136,102 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 			for (const receptionUser of receptionUsers) {
 				invalidateStaffSessionCache(receptionUser.id, orgId);
 			}
-			await purgeFixtureOrganizations([orgId]);
-			await app.close();
+			if (dbTouched) {
+				await purgeFixtureOrganizations([orgId]);
+			}
+			if (app) {
+				await app.close();
+			}
+			if (prevAuthSecret === undefined) {
+				delete process.env.AUTH_TOKEN_SECRET;
+			} else {
+				process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+			}
+			if (mutatedAuthSecret) {
+				resetAuthSecretCacheForTests();
+			}
 		}
 	});
 
 	it("blocks admin and curator from executive financial reports (8n) while allowing doctor only in solo_doctor mode", async () => {
-		process.env.AUTH_TOKEN_SECRET =
-			process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
-		const secret = authTokenSecret();
+		const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+		const mutatedAuthSecret = !prevAuthSecret;
 		const orgId = fixtureUuid("execGuardSolo", 1);
 		const multiOrgId = fixtureUuid("execGuardMulti", 2);
 		const adminUserId = fixtureUuid("execGuardSolo", 30);
 		const curatorUserId = fixtureUuid("execGuardSolo", 31);
 		const soloDoctorId = fixtureUuid("execGuardSolo", 40);
 		const multiDoctorId = fixtureUuid("execGuardMulti", 41);
-		const clinicToken = signToken({ organizationId: orgId, kind: "clinic" }, secret);
-		const multiClinicToken = signToken({ organizationId: multiOrgId, kind: "clinic" }, secret);
-
-		const app = Fastify();
-		app.get("/test-exec", async (request, reply) => {
-			const ok = await requireExecutiveAccess(request, reply);
-			if (!ok) return;
-			return reply.send({ ok: true, organizationId: ok });
-		});
-		await registerRevenueAndDebtReportsRoutes(app);
-
+		let app: ReturnType<typeof Fastify> | null = null;
 		let dbUp = true;
+
 		try {
-			await purgeFixtureOrganizations([orgId, multiOrgId]);
-			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "Соло Клиника Тест",
-					clinicMode: "solo_doctor",
+			if (!prevAuthSecret) {
+				process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
+			}
+			const secret = authTokenSecret();
+			const clinicToken = signToken({ organizationId: orgId, kind: "clinic" }, secret);
+			const multiClinicToken = signToken({ organizationId: multiOrgId, kind: "clinic" }, secret);
+
+			app = Fastify();
+			app.get("/test-exec", async (request, reply) => {
+				const ok = await requireExecutiveAccess(request, reply);
+				if (!ok) return;
+				return reply.send({ ok: true, organizationId: ok });
+			});
+			await registerRevenueAndDebtReportsRoutes(app);
+
+			try {
+				await purgeFixtureOrganizations([orgId, multiOrgId]);
+				await withFixtureTenant(orgId, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgId,
+						name: "Соло Клиника Тест",
+						clinicMode: "solo_doctor",
+					});
+					await tx.insert(users).values([
+						{
+							id: adminUserId,
+							organizationId: orgId,
+							fullName: "Тест Ограничения Прав (admin)",
+							role: "admin",
+							isActive: true,
+						},
+						{
+							id: curatorUserId,
+							organizationId: orgId,
+							fullName: "Тест Ограничения Прав (curator)",
+							role: "curator",
+							isActive: true,
+						},
+						{
+							id: soloDoctorId,
+							organizationId: orgId,
+							fullName: "Соло Врач И. И.",
+							role: "doctor",
+							isActive: true,
+						},
+					]);
 				});
-				await tx.insert(users).values([
-					{
-						id: adminUserId,
-						organizationId: orgId,
-						fullName: "Тест Ограничения Прав (admin)",
-						role: "admin",
-						isActive: true,
-					},
-					{
-						id: curatorUserId,
-						organizationId: orgId,
-						fullName: "Тест Ограничения Прав (curator)",
-						role: "curator",
-						isActive: true,
-					},
-					{
-						id: soloDoctorId,
-						organizationId: orgId,
-						fullName: "Соло Врач И. И.",
+				await withFixtureTenant(multiOrgId, async (tx) => {
+					await tx.insert(organizations).values({
+						id: multiOrgId,
+						name: "Сеть Клиник Тест",
+						clinicMode: "small_clinic",
+					});
+					await tx.insert(users).values({
+						id: multiDoctorId,
+						organizationId: multiOrgId,
+						fullName: "Врач Сети И. И.",
 						role: "doctor",
 						isActive: true,
-					},
-				]);
-			});
-			await withFixtureTenant(multiOrgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: multiOrgId,
-					name: "Сеть Клиник Тест",
-					clinicMode: "small_clinic",
+					});
 				});
-				await tx.insert(users).values({
-					id: multiDoctorId,
-					organizationId: multiOrgId,
-					fullName: "Врач Сети И. И.",
-					role: "doctor",
-					isActive: true,
-				});
-			});
-		} catch (err) {
-			if (!isDatabaseUnavailable(err)) throw err;
-			dbUp = false;
-		}
+			} catch (err) {
+				if (!isDatabaseUnavailable(err)) throw err;
+				dbUp = false;
+			}
 
-		try {
 			assert.ok(dbUp, "PostgreSQL 18 недоступен для теста requireExecutiveAccess");
 			for (const denied of [
 				{ role: "admin", userId: adminUserId },
@@ -295,7 +319,17 @@ describe("API 12-role Permission Matrix & Executive Access Guard", () => {
 			if (dbUp) {
 				await purgeFixtureOrganizations([orgId, multiOrgId]);
 			}
-			await app.close();
+			if (app) {
+				await app.close();
+			}
+			if (prevAuthSecret === undefined) {
+				delete process.env.AUTH_TOKEN_SECRET;
+			} else {
+				process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+			}
+			if (mutatedAuthSecret) {
+				resetAuthSecretCacheForTests();
+			}
 		}
 	});
 

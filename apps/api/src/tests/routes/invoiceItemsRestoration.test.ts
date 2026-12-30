@@ -35,27 +35,30 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 		const patientId = fixtureUuid("invRestore", 2);
 		const staffUserId = fixtureUuid("invRestore", 3);
 
+		const prevAdminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		const adminSecret = randomBytes(32).toString("base64url");
-		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
-
-		const headers = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: orgId },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{ organizationId: orgId, userId: staffUserId, role: "owner" },
-				authTokenSecret(),
-			),
-			"x-dente-admin-secret": adminSecret,
-		};
-
-		await purgeFixtureOrganizations([orgId]);
-		const app = createTenantTestApp();
-		await registerInvoiceCrudRoutes(app);
-		await app.ready();
+		let app: ReturnType<typeof createTenantTestApp> | null = null;
 
 		try {
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
+
+			const headers = {
+				"x-dente-clinic-token": signToken(
+					{ organizationId: orgId },
+					authTokenSecret(),
+				),
+				"x-dente-staff-token": signToken(
+					{ organizationId: orgId, userId: staffUserId, role: "owner" },
+					authTokenSecret(),
+				),
+				"x-dente-admin-secret": adminSecret,
+			};
+
+			await purgeFixtureOrganizations([orgId]);
+			app = createTenantTestApp();
+			await registerInvoiceCrudRoutes(app);
+			await app.ready();
+
 			await withFixtureTenant(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
@@ -168,7 +171,14 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 				);
 			}
 		} finally {
-			await app.close();
+			if (prevAdminSecret === undefined) {
+				delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			} else {
+				process.env.DENTE_CLINICAL_ADMIN_SECRET = prevAdminSecret;
+			}
+			if (app) {
+				await app.close();
+			}
 			await purgeFixtureOrganizations([orgId]);
 		}
 	});

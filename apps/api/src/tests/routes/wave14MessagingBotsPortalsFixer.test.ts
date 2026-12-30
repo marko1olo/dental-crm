@@ -58,6 +58,9 @@ function makeInitData(user: { id: number; first_name: string }, botToken: string
 }
 
 describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () => {
+	const prevAuthTokenSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevDenteAuthTokenSecret = process.env.DENTE_AUTH_TOKEN_SECRET;
+
 	before(async () => {
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_SECRET;
 		process.env.DENTE_AUTH_TOKEN_SECRET = TEST_AUTH_SECRET;
@@ -165,7 +168,15 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([ORG_ID]);
+		try {
+			await purgeFixtureOrganizations([ORG_ID]);
+		} finally {
+			if (prevAuthTokenSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
+			else process.env.AUTH_TOKEN_SECRET = prevAuthTokenSecret;
+			if (prevDenteAuthTokenSecret === undefined) delete process.env.DENTE_AUTH_TOKEN_SECRET;
+			else process.env.DENTE_AUTH_TOKEN_SECRET = prevDenteAuthTokenSecret;
+			resetAuthSecretCacheForTests();
+		}
 	});
 
 	it("[W14-MSG-01] rejects unauthenticated WebApp /complaint and /book and non-UUID /slots", async () => {
@@ -242,41 +253,47 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 
 	it("[W14-MSG-03] gates demo-showcase tokens behind demoLoginAllowed and strips raw yandexCalendarToken from /api/auth/user/me", async () => {
 		const prevAllow = process.env.DENTE_ALLOW_DEMO_LOGIN;
-		delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+		let app: ReturnType<typeof Fastify> | null = null;
+		try {
+			delete process.env.DENTE_ALLOW_DEMO_LOGIN;
 
-		const app = Fastify();
-		await registerAuthRoutes(app);
-		await app.ready();
+			app = Fastify();
+			await registerAuthRoutes(app);
+			await app.ready();
 
-		const demoStatus = await app.inject({
-			method: "GET",
-			url: "/api/auth/status",
-			headers: {
-				"x-dente-clinic-token": "demo-showcase-token",
-				"x-dente-staff-token": "demo-showcase-staff-token-owner",
-			},
-		});
-		assert.equal(demoStatus.statusCode, 200);
-		assert.equal(demoStatus.json().clinicUnlocked, false);
-		assert.equal(demoStatus.json().staffUnlocked, false);
+			const demoStatus = await app.inject({
+				method: "GET",
+				url: "/api/auth/status",
+				headers: {
+					"x-dente-clinic-token": "demo-showcase-token",
+					"x-dente-staff-token": "demo-showcase-staff-token-owner",
+				},
+			});
+			assert.equal(demoStatus.statusCode, 200);
+			assert.equal(demoStatus.json().clinicUnlocked, false);
+			assert.equal(demoStatus.json().staffUnlocked, false);
 
-		const staffToken = signToken(
-			{ userId: STAFF_ID, organizationId: ORG_ID, role: "doctor", kind: "staff" },
-			TEST_AUTH_SECRET,
-			3600,
-		);
-		const meRes = await app.inject({
-			method: "GET",
-			url: "/api/auth/user/me",
-			headers: { "x-dente-staff-token": staffToken },
-		});
-		assert.equal(meRes.statusCode, 200);
-		const meJson = meRes.json();
-		assert.equal("yandexCalendarToken" in meJson.user, false);
-		assert.equal(meJson.user.hasYandexCalendar, true);
-
-		if (prevAllow !== undefined) process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllow;
-		await app.close();
+			const staffToken = signToken(
+				{ userId: STAFF_ID, organizationId: ORG_ID, role: "doctor", kind: "staff" },
+				TEST_AUTH_SECRET,
+				3600,
+			);
+			const meRes = await app.inject({
+				method: "GET",
+				url: "/api/auth/user/me",
+				headers: { "x-dente-staff-token": staffToken },
+			});
+			assert.equal(meRes.statusCode, 200);
+			const meJson = meRes.json();
+			assert.equal("yandexCalendarToken" in meJson.user, false);
+			assert.equal(meJson.user.hasYandexCalendar, true);
+		} finally {
+			if (prevAllow === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+			else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllow;
+			if (app) {
+				await app.close();
+			}
+		}
 	});
 
 	it("[W14-MSG-05] blocks non-head family member from updating family wallet permissions", async () => {
@@ -406,10 +423,14 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 			assert.throws(() => TelegramTokenVault.encryptToken("123:abc", ORG_ID));
 			assert.throws(() => OmnichannelTokenVault.encrypt("123:abc", ORG_ID));
 		} finally {
-			process.env.NODE_ENV = prevEnv;
-			if (prevTgKey !== undefined) process.env.TELEGRAM_TOKEN_VAULT_MASTER_KEY = prevTgKey;
-			if (prevOmniKey !== undefined) process.env.OMNICHANNEL_BOT_VAULT_MASTER_KEY = prevOmniKey;
-			if (prevAppSecret !== undefined) process.env.APP_SECRET = prevAppSecret;
+			if (prevEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevEnv;
+			if (prevTgKey === undefined) delete process.env.TELEGRAM_TOKEN_VAULT_MASTER_KEY;
+			else process.env.TELEGRAM_TOKEN_VAULT_MASTER_KEY = prevTgKey;
+			if (prevOmniKey === undefined) delete process.env.OMNICHANNEL_BOT_VAULT_MASTER_KEY;
+			else process.env.OMNICHANNEL_BOT_VAULT_MASTER_KEY = prevOmniKey;
+			if (prevAppSecret === undefined) delete process.env.APP_SECRET;
+			else process.env.APP_SECRET = prevAppSecret;
 		}
 	});
 });
