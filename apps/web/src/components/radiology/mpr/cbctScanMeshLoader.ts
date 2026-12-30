@@ -21,6 +21,7 @@ import {
 	type IcpRegistrationResult,
 } from "./cbctVolumeCompare";
 
+export const MAX_SCAN_MESH_BYTES = 100 * 1024 * 1024;
 export const DEFAULT_SCAN_MAX_TRIANGLES = 500_000;
 export const DEFAULT_SCAN_MAX_VERTICES = 1_000_000;
 export const SCAN_VERTEX_DEDUP_QUANTIZATION_MM = 1e-4;
@@ -29,6 +30,18 @@ export const SCAN_METERS_SCALE_WARNING_RU =
 	"Размер скана меньше 1 мм — похоже, файл выгружен в метрах вместо миллиметров. Проверьте масштаб перед совмещением.";
 export const SCAN_MESH_DAMAGED_MESSAGE_RU =
 	"Файл скана повреждён или пустой. Выгрузите скан в STL или PLY ещё раз.";
+
+export function isSupportedScanMeshFileName(fileName: string): boolean {
+	const lower = fileName.trim().toLowerCase();
+	return lower.endsWith(".stl") || lower.endsWith(".ply");
+}
+
+function resolveSafePositiveCap(value: number | undefined, fallback: number): number {
+	if (value === undefined || !Number.isFinite(value) || value <= 0) {
+		return fallback;
+	}
+	return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.floor(value)));
+}
 
 export type ScanMeshFormat = "stl_binary" | "stl_ascii" | "ply_ascii" | "ply_binary_le";
 
@@ -54,6 +67,7 @@ export interface ParsedScanMesh {
 }
 
 export interface ScanMeshParseOptions {
+	readonly maxBytes?: number | undefined;
 	readonly maxTriangles?: number | undefined;
 	readonly maxVertices?: number | undefined;
 }
@@ -291,7 +305,7 @@ export function parseBinaryStlMesh(
 	if (buffer.byteLength < 84) {
 		return fail("TRUNCATED_DATA");
 	}
-	const maxTriangles = Math.max(1, Math.floor(options?.maxTriangles ?? DEFAULT_SCAN_MAX_TRIANGLES));
+	const maxTriangles = resolveSafePositiveCap(options?.maxTriangles, DEFAULT_SCAN_MAX_TRIANGLES);
 	const view = new DataView(buffer);
 	const triCount = view.getUint32(80, true);
 	if (triCount === 0) {
@@ -300,8 +314,8 @@ export function parseBinaryStlMesh(
 	if (triCount > maxTriangles) {
 		return fail("LIMIT_EXCEEDED", `треугольников: ${triCount}, лимит: ${maxTriangles}`);
 	}
-	const expectedBytes = 84 + triCount * 50;
-	if (!Number.isSafeInteger(expectedBytes) || buffer.byteLength < expectedBytes) {
+	const maxPossibleTriangles = Math.floor((buffer.byteLength - 84) / 50);
+	if (triCount > maxPossibleTriangles) {
 		return fail("TRUNCATED_DATA");
 	}
 
@@ -353,7 +367,11 @@ export function parseAsciiStlMesh(
 	text: string,
 	options?: ScanMeshParseOptions,
 ): ScanMeshParseResult {
-	const maxTriangles = Math.max(1, Math.floor(options?.maxTriangles ?? DEFAULT_SCAN_MAX_TRIANGLES));
+	const maxBytes = resolveSafePositiveCap(options?.maxBytes, MAX_SCAN_MESH_BYTES);
+	if (text.length > maxBytes) {
+		return fail("LIMIT_EXCEEDED", "превышен лимит размера файла");
+	}
+	const maxTriangles = resolveSafePositiveCap(options?.maxTriangles, DEFAULT_SCAN_MAX_TRIANGLES);
 	const vertexRegex = /^\s*vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$/;
 	const lines = text.split(/\r?\n/);
 	const dedup = new StlVertexDeduplicator(256);
@@ -542,10 +560,16 @@ export function parsePlyMesh(
 	if (!header) {
 		return fail("UNSUPPORTED_FORMAT");
 	}
-	const maxVertices = Math.max(1, Math.floor(options?.maxVertices ?? DEFAULT_SCAN_MAX_VERTICES));
-	const maxTriangles = Math.max(1, Math.floor(options?.maxTriangles ?? DEFAULT_SCAN_MAX_TRIANGLES));
+	const maxVertices = resolveSafePositiveCap(options?.maxVertices, DEFAULT_SCAN_MAX_VERTICES);
+	const maxTriangles = resolveSafePositiveCap(options?.maxTriangles, DEFAULT_SCAN_MAX_TRIANGLES);
 	if (header.vertexCount > maxVertices) {
 		return fail("LIMIT_EXCEEDED", `вершин: ${header.vertexCount}, лимит: ${maxVertices}`);
+	}
+	if (header.faceCount > maxTriangles) {
+		return fail("LIMIT_EXCEEDED", `граней: ${header.faceCount}, лимит: ${maxTriangles}`);
+	}
+	if (!Number.isSafeInteger(header.vertexCount * 3)) {
+		return fail("LIMIT_EXCEEDED");
 	}
 
 	const ix = header.vertexProps.findIndex((p) => p.name === "x");
@@ -555,15 +579,32 @@ export function parsePlyMesh(
 		return fail("INVALID_GEOMETRY");
 	}
 
-	const vertices = new Float32Array(header.vertexCount * 3);
-	const indices: number[] = [];
+	const remainingBytes = buffer.byteLength - header.dataByteOffset;
+	if (remainingBytes <= 0) {
+		return fail("TRUNCATED_DATA");
+	}
 
 	if (header.format === "ascii") {
-		const body = decodeAsciiSlice(buffer, header.dataByteOffset, buffer.byteLength - header.dataByteOffset);
+		// Guard against allocating giant Float32Array / line arrays on maliciously truncated PLY headers.
+		// Minimum ASCII encodings: vertex "0 0 0" (5 bytes), face "3 0 1 2" (7 bytes).
+		const minVertexBytes = header.vertexCount * 5;
+		const minFaceBytes = header.faceCount * 7;
+		const minTotalBytes = minVertexBytes + minFaceBytes;
+		if (
+			!Number.isSafeInteger(minVertexBytes) ||
+			!Number.isSafeInteger(minFaceBytes) ||
+			!Number.isSafeInteger(minTotalBytes) ||
+			remainingBytes < minTotalBytes
+		) {
+			return fail("TRUNCATED_DATA");
+		}
+		const body = decodeAsciiSlice(buffer, header.dataByteOffset, remainingBytes);
 		const lines = body.split(/\r?\n/).filter((l) => l.trim().length > 0);
 		if (lines.length < header.vertexCount + header.faceCount) {
 			return fail("TRUNCATED_DATA");
 		}
+		const vertices = new Float32Array(header.vertexCount * 3);
+		const indices: number[] = [];
 		for (let i = 0; i < header.vertexCount; i++) {
 			const cols = (lines[i] ?? "").trim().split(/\s+/);
 			const x = Number(cols[ix]);
@@ -623,9 +664,22 @@ export function parsePlyMesh(
 		if (s < 0) return fail("UNSUPPORTED_FORMAT");
 		vertexStride += s;
 	}
-	if (offset + header.vertexCount * vertexStride > buffer.byteLength) {
+	const vertexBytes = header.vertexCount * vertexStride;
+	if (!Number.isSafeInteger(vertexBytes) || vertexBytes > remainingBytes) {
 		return fail("TRUNCATED_DATA");
 	}
+	let minFaceBytes = 0;
+	if (header.faceCount > 0 && header.faceListProp?.countType) {
+		const cSize = plyTypeSize(header.faceListProp.countType);
+		const iSize = plyTypeSize(header.faceListProp.itemType);
+		if (cSize < 0 || iSize < 0) return fail("UNSUPPORTED_FORMAT");
+		minFaceBytes = header.faceCount * (cSize + 3 * iSize);
+		if (!Number.isSafeInteger(minFaceBytes) || minFaceBytes > remainingBytes - vertexBytes) {
+			return fail("TRUNCATED_DATA");
+		}
+	}
+	const vertices = new Float32Array(header.vertexCount * 3);
+	const indices: number[] = [];
 	for (let i = 0; i < header.vertexCount; i++) {
 		let x = Number.NaN;
 		let y = Number.NaN;
@@ -651,13 +705,21 @@ export function parsePlyMesh(
 	if (header.faceCount > 0 && header.faceListProp?.countType) {
 		const cType = header.faceListProp.countType;
 		const iType = header.faceListProp.itemType;
+		const cSize = plyTypeSize(cType);
+		const itemBytes = plyTypeSize(iType);
+		if (cSize < 0 || itemBytes < 0) return fail("UNSUPPORTED_FORMAT");
 		for (let f = 0; f < header.faceCount; f++) {
-			if (offset + plyTypeSize(cType) > buffer.byteLength) return fail("TRUNCATED_DATA");
+			if (buffer.byteLength - offset < cSize) return fail("TRUNCATED_DATA");
 			const cnt = readPlyScalar(view, offset, cType);
 			if (!cnt || !Number.isInteger(cnt.value) || cnt.value < 3) return fail("INVALID_GEOMETRY");
 			offset += cnt.size;
-			const itemBytes = plyTypeSize(iType);
-			if (offset + cnt.value * itemBytes > buffer.byteLength) return fail("TRUNCATED_DATA");
+			if (cnt.value - 2 > maxTriangles) {
+				return fail("LIMIT_EXCEEDED", `лимит треугольников: ${maxTriangles}`);
+			}
+			const listBytes = cnt.value * itemBytes;
+			if (!Number.isSafeInteger(listBytes) || listBytes > buffer.byteLength - offset) {
+				return fail("TRUNCATED_DATA");
+			}
 			const faceIdxs: number[] = [];
 			for (let k = 0; k < cnt.value; k++) {
 				const idxScalar = readPlyScalar(view, offset, iType);
@@ -701,6 +763,10 @@ export function parseScanMeshBuffer(
 ): ScanMeshParseResult {
 	if (buffer.byteLength === 0) {
 		return fail("EMPTY_BUFFER");
+	}
+	const maxBytes = resolveSafePositiveCap(options?.maxBytes, MAX_SCAN_MESH_BYTES);
+	if (buffer.byteLength > maxBytes) {
+		return fail("LIMIT_EXCEEDED", `размер файла превышает ${Math.max(1, Math.round(maxBytes / (1024 * 1024)))} МБ`);
 	}
 	if (isPlyBuffer(buffer)) {
 		return parsePlyMesh(buffer, options);

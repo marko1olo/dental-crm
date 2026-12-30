@@ -258,9 +258,7 @@ export const CbctSecondStudyModal: React.FC<CbctSecondStudyModalProps> = ({
 				if (zipFile) {
 					setLoadingStatus("Читаем архив второй КТ");
 					setLoadingProgress(10);
-					const buf = await zipFile.arrayBuffer();
-					if (ctrl.signal.aborted || !isMountedRef.current) return;
-					const volume = await buildVolumeFromDicomZip(buf, {
+					const volume = await buildVolumeFromDicomZip(zipFile, {
 						signal: ctrl.signal,
 						onProgress: (pct, msg) => {
 							if (ctrl.signal.aborted || !isMountedRef.current) return;

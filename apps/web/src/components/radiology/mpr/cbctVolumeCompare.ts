@@ -2111,6 +2111,10 @@ export function computeSignedDistanceMapSlice(
 	let validPixelCount = 0;
 	let thinWallPixelCount = 0;
 
+	const pxEps = 1e-4;
+	const maxMx = movingSlice.width - 1;
+	const maxMy = movingSlice.height - 1;
+
 	for (let y = 0; y < height; y++) {
 		const fyMm = y * spacing.y;
 		for (let x = 0; x < width; x++) {
@@ -2120,7 +2124,7 @@ export function computeSignedDistanceMapSlice(
 			const mx = mPt.x / spacing.x;
 			const my = mPt.y / spacing.y;
 
-			if (mx < 0 || mx > movingSlice.width - 1 || my < 0 || my > movingSlice.height - 1) {
+			if (mx < -pxEps || mx > maxMx + pxEps || my < -pxEps || my > maxMy + pxEps) {
 				if (fixedThin[idx] === 1) {
 					thinWallMask[idx] = 1;
 					thinWallPixelCount++;
@@ -2128,8 +2132,10 @@ export function computeSignedDistanceMapSlice(
 				continue;
 			}
 
-			const mNearX = Math.max(0, Math.min(movingSlice.width - 1, Math.round(mx)));
-			const mNearY = Math.max(0, Math.min(movingSlice.height - 1, Math.round(my)));
+			const clampedMx = Math.max(0, Math.min(maxMx, mx));
+			const clampedMy = Math.max(0, Math.min(maxMy, my));
+			const mNearX = Math.max(0, Math.min(maxMx, Math.round(clampedMx)));
+			const mNearY = Math.max(0, Math.min(maxMy, Math.round(clampedMy)));
 			const isThin = fixedThin[idx] === 1 || movingThin[mNearY * movingSlice.width + mNearX] === 1;
 			if (isThin) {
 				thinWallMask[idx] = 1;
@@ -2140,7 +2146,7 @@ export function computeSignedDistanceMapSlice(
 			}
 
 			const dFixed = fixedField.sdf[idx] ?? 0;
-			const dMoving = sampleBilinear(movingField.sdf, movingSlice.width, movingSlice.height, mx, my);
+			const dMoving = sampleBilinear(movingField.sdf, movingSlice.width, movingSlice.height, clampedMx, clampedMy);
 			if (!Number.isFinite(dFixed) || !Number.isFinite(dMoving)) {
 				continue;
 			}

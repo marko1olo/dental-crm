@@ -224,11 +224,11 @@ describe("Batch217: runCompareVolumeBufferAsync streaming .nii.gz & failure matr
 		if (!asyncOk.ok) return;
 		assert.equal(asyncOk.inField, true);
 		assert.ok(asyncOk.rmseMm < 0.5, `Expected near-zero RMSE, got ${asyncOk.rmseMm}`);
-		assert.ok(asyncOk.overlapPercent > 0, `Expected positive overlap, got ${asyncOk.overlapPercent}`);
+		assert.equal(asyncOk.overlapPercent, 100, `Expected 100% overlap after B226 float32 eps fix, got ${asyncOk.overlapPercent}`);
 
 		// Exact parity between sync `.nii` and async streaming `.nii.gz` registration outputs
-		// (Note: NIfTI float32 header rounds origin/spacing by ~1e-7 mm; cbctVolumeCompare.ts:1612
-		// strict boundary `>= ox && <= maxX` drops face samples to ~47% — logged for RATCHET.)
+		// (NIfTI float32 header rounding ~1e-7 mm was fixed in Batch226 `1f9a74d5df` via
+		// `computeAxisBoundEpsilonMm`, restoring full 100% overlap instead of the legacy ~47% drop.)
 		const plainSync = runCompareVolumeBuffer(baseVol, exported.buffer, "followup.nii");
 		const plainOk = await runCompareVolumeBufferAsync(baseVol, exported.buffer, "followup.nii");
 		assert.equal(plainSync.ok, true, plainSync.ok ? "" : plainSync.messageRu);

@@ -29,6 +29,7 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton, DenteFileDropzone } from "../../ui";
 import { classifyNiftiFileName } from "./cbctNiftiIo";
+import { MAX_SCAN_MESH_BYTES, isSupportedScanMeshFileName } from "./cbctScanMeshLoader";
 import {
 	MAX_COMPARE_VOLUME_BYTES,
 	type CbctToolFeedback,
@@ -456,11 +457,62 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		handleAutoContrast,
 	]);
 
+	const handleScanFileRejected = useCallback(
+		(reason: string) => {
+			cancelActiveWork();
+			const limitLabel = formatBytesRu(MAX_SCAN_MESH_BYTES).replace(",00", "");
+			const next: CbctToolFeedback = {
+				ok: false,
+				tone: "warning",
+				titleRu: "Не удалось выбрать файл скана",
+				detailRu: `${reason} Выберите файл .stl или .ply до ${limitLabel}.`,
+			};
+			setFeedback(next);
+			showToast(`${next.titleRu}. ${next.detailRu}`, next.tone);
+		},
+		[cancelActiveWork],
+	);
+
 	const handleScanFileSelected = useCallback(
 		async (files: File[]) => {
 			const file = files[0];
 			if (!file) return;
 			cancelActiveWork();
+			if (file.size === 0) {
+				const emptyFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Файл пуст",
+					detailRu: "Выбранный файл скана пуст. Выгрузите скан челюсти ещё раз и выберите файл .stl или .ply.",
+				};
+				setFeedback(emptyFeedback);
+				showToast(`${emptyFeedback.titleRu}. ${emptyFeedback.detailRu}`, emptyFeedback.tone);
+				return;
+			}
+			if (file.size > MAX_SCAN_MESH_BYTES) {
+				const sizeLabel = formatBytesRu(file.size).replace(",00", "");
+				const limitLabel = formatBytesRu(MAX_SCAN_MESH_BYTES).replace(",00", "");
+				const tooLargeFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Файл слишком большой",
+					detailRu: `Файл «${file.name}» занимает ${sizeLabel}, а для открытия в браузере доступно до ${limitLabel}. Упростите модель скана или сохраните её в более компактном файле STL или PLY.`,
+				};
+				setFeedback(tooLargeFeedback);
+				showToast(`${tooLargeFeedback.titleRu}. ${tooLargeFeedback.detailRu}`, tooLargeFeedback.tone);
+				return;
+			}
+			if (!isSupportedScanMeshFileName(file.name)) {
+				const badFormatFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Неподдерживаемый формат файла",
+					detailRu: "Выберите файл скана челюсти (.stl или .ply).",
+				};
+				setFeedback(badFormatFeedback);
+				showToast(`${badFormatFeedback.titleRu}. ${badFormatFeedback.detailRu}`, badFormatFeedback.tone);
+				return;
+			}
 			const seq = requestSeqRef.current;
 			const controller = new AbortController();
 			abortControllerRef.current = controller;
@@ -858,8 +910,10 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				<DenteFileDropzone
 					compact
 					accept=".stl,.ply"
+					maxBytes={MAX_SCAN_MESH_BYTES}
 					selectLabel="Выбрать файл скана челюсти"
 					testId="cbct-tools-3d-file-input"
+					onReject={handleScanFileRejected}
 					onFilesSelected={(files) => {
 						void handleScanFileSelected(files);
 					}}
