@@ -33,7 +33,7 @@ import {
 	downloadCbctBinaryArtifact,
 	runAutoContrastPreset,
 	runBoneStlExport,
-	runCompareVolumeBuffer,
+	runCompareVolumeBufferAsync,
 	runHeadMidlineCheck,
 	runMandibleDraftIsolation,
 	runNiftiVolumeExport,
@@ -140,10 +140,12 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 	const compareDropzoneWrapRef = useRef<HTMLDivElement | null>(null);
 	const abortControllerRef = useRef<AbortController | null>(null);
 	const rafIdRef = useRef<number | null>(null);
+	const requestSeqRef = useRef(0);
 
 	const volumeKey = volume?.id ?? studyId ?? null;
 
 	const cancelActiveWork = useCallback(() => {
+		requestSeqRef.current += 1;
 		if (rafIdRef.current !== null && typeof window !== "undefined") {
 			window.cancelAnimationFrame(rafIdRef.current);
 			rafIdRef.current = null;
@@ -154,6 +156,16 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		}
 		setBusyAction(null);
 	}, []);
+
+	const handleCancelClick = useCallback(() => {
+		cancelActiveWork();
+		setFeedback({
+			ok: false,
+			tone: "info",
+			titleRu: "Действие отменено",
+			detailRu: "Вы можете выбрать другой файл или запустить расчёт снова.",
+		});
+	}, [cancelActiveWork]);
 
 	useEffect(() => {
 		return () => {
@@ -446,6 +458,9 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			const file = files[0];
 			if (!file) return;
 			cancelActiveWork();
+			const seq = requestSeqRef.current;
+			const controller = new AbortController();
+			abortControllerRef.current = controller;
 			setBusyAction("scan_import");
 			setFeedback({
 				ok: true,
@@ -455,7 +470,9 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			});
 			try {
 				const buffer = await file.arrayBuffer();
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
 				const res = runScanMeshImport(buffer, volume);
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
 				const next: CbctToolFeedback = res.ok
 					? {
 							ok: true,
@@ -472,6 +489,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				setFeedback(next);
 				showToast(`${next.titleRu}. ${next.detailRu}`, next.tone);
 			} catch (err: unknown) {
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
 				clientLogger.warn("[CbctTools3DMenu] Failed to read scan file", err);
 				const failFeedback: CbctToolFeedback = {
 					ok: false,
@@ -482,7 +500,12 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				setFeedback(failFeedback);
 				showToast(failFeedback.titleRu, "error");
 			} finally {
-				setBusyAction(null);
+				if (abortControllerRef.current === controller) {
+					abortControllerRef.current = null;
+				}
+				if (requestSeqRef.current === seq) {
+					setBusyAction(null);
+				}
 			}
 		},
 		[cancelActiveWork, volume],
@@ -493,16 +516,27 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			const file = files[0];
 			if (!file) return;
 			cancelActiveWork();
+			const seq = requestSeqRef.current;
+			const controller = new AbortController();
+			abortControllerRef.current = controller;
 			setBusyAction("compare_import");
 			setFeedback({
 				ok: true,
 				tone: "info",
 				titleRu: "Сравниваю снимки",
-				detailRu: "Подождите, совмещаю костные поверхности…",
+				detailRu: "Читаю файл и совмещаю костные поверхности…",
 			});
 			try {
 				const buffer = await file.arrayBuffer();
-				const res = runCompareVolumeBuffer(volume, buffer, file.name);
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+				const res = await runCompareVolumeBufferAsync(
+					volume,
+					buffer,
+					file.name,
+					controller.signal,
+				);
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+				if (!res.ok && res.code === "ABORTED") return;
 				const next: CbctToolFeedback = res.ok
 					? {
 							ok: true,
@@ -519,17 +553,23 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				setFeedback(next);
 				showToast(`${next.titleRu}. ${next.detailRu}`, next.tone);
 			} catch (err: unknown) {
+				if (controller.signal.aborted || requestSeqRef.current !== seq) return;
 				clientLogger.warn("[CbctTools3DMenu] Failed to read compare volume file", err);
 				const failFeedback: CbctToolFeedback = {
 					ok: false,
 					tone: "error",
 					titleRu: "Не удалось прочитать второй снимок",
-					detailRu: "Выберите обезличенный файл 3D-объёма и попробуйте снова.",
+					detailRu: "Выберите обезличенный файл 3D-объёма (.nii или .nii.gz) и попробуйте снова.",
 				};
 				setFeedback(failFeedback);
 				showToast(failFeedback.titleRu, "error");
 			} finally {
-				setBusyAction(null);
+				if (abortControllerRef.current === controller) {
+					abortControllerRef.current = null;
+				}
+				if (requestSeqRef.current === seq) {
+					setBusyAction(null);
+				}
 			}
 		},
 		[cancelActiveWork, volume],
@@ -705,7 +745,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Сравнить два КТ (до и после)</span>
-						<span className="text-[11px] text-[var(--ink-muted)] font-normal">Совместит с выгруженным 3D-объёмом</span>
+						<span className="text-[11px] text-[var(--ink-muted)] font-normal">Совместит со снимком (.nii или .nii.gz)</span>
 					</span>
 				</DenteButton>
 			</div>
@@ -727,7 +767,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 								type="button"
 								variant="ghost"
 								size="sm"
-								onClick={cancelActiveWork}
+								onClick={handleCancelClick}
 								className="h-7 min-h-0 px-2 text-[11px]"
 								data-testid="cbct-tools-3d-cancel-btn"
 							>
@@ -769,7 +809,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			<div ref={compareDropzoneWrapRef} className="hidden" aria-hidden="true">
 				<DenteFileDropzone
 					compact
-					accept=".nii"
+					accept=".nii,.nii.gz"
 					selectLabel="Выбрать второй файл КТ для сравнения"
 					testId="cbct-tools-3d-compare-input"
 					onFilesSelected={(files) => {
