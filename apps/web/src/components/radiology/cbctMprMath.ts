@@ -110,6 +110,104 @@ export interface CbctVoxelVolume {
 	readonly isFlippedY?: boolean | undefined;
 }
 
+export interface CbctClippedVoxelSummary {
+	readonly clippedVoxelCount: number;
+	readonly clippedLowCount: number;
+	readonly clippedHighCount: number;
+	readonly totalVoxels: number;
+	readonly labelRu: string;
+	readonly shortHintRu: string;
+	readonly detailRu: string;
+}
+
+/**
+ * Builds a calm clinical Russian warning for clipped density values (no dev jargon).
+ * Returns `null` when `clippedVoxelCount <= 0` so 99% of clean scans render 0px noise.
+ */
+export function formatCbctClippedVoxelWarningRu(
+	volume: Pick<
+		CbctVoxelVolume,
+		| "dimensions"
+		| "clippedVoxelCount"
+		| "clippedLowCount"
+		| "clippedHighCount"
+		| "preClipMinHU"
+		| "preClipMaxHU"
+	> | null | undefined,
+): CbctClippedVoxelSummary | null {
+	if (!volume) return null;
+	const rawTotalClipped = volume.clippedVoxelCount;
+	if (typeof rawTotalClipped !== "number" || !Number.isFinite(rawTotalClipped) || rawTotalClipped <= 0) {
+		return null;
+	}
+	const clippedVoxelCount = Math.floor(rawTotalClipped);
+	if (clippedVoxelCount <= 0) return null;
+
+	const rawLow =
+		typeof volume.clippedLowCount === "number" && Number.isFinite(volume.clippedLowCount) && volume.clippedLowCount > 0
+			? Math.floor(volume.clippedLowCount)
+			: 0;
+	const rawHigh =
+		typeof volume.clippedHighCount === "number" && Number.isFinite(volume.clippedHighCount) && volume.clippedHighCount > 0
+			? Math.floor(volume.clippedHighCount)
+			: 0;
+	const clippedLowCount = rawLow;
+	const clippedHighCount = rawHigh > 0 || rawLow > 0 ? rawHigh : clippedVoxelCount;
+	const totalVoxels = Math.max(
+		0,
+		Math.round(volume.dimensions.width) * Math.round(volume.dimensions.height) * Math.round(volume.dimensions.depth),
+	);
+
+	const labelRu =
+		clippedHighCount > 0 && clippedLowCount === 0
+			? "Часть плотных участков у верхней границы шкалы"
+			: clippedLowCount > 0 && clippedHighCount === 0
+				? "Часть участков у нижней границы шкалы"
+				: "Часть участков у границ шкалы плотности";
+	const shortHintRu =
+		clippedHighCount > 0 && clippedLowCount === 0
+			? "детали металла и эмали могут быть обрезаны"
+			: clippedLowCount > 0 && clippedHighCount === 0
+				? "детали самых тёмных участков воздуха могут теряться"
+				: "детали металла, эмали или воздуха могут быть обрезаны";
+
+	const countStr = String(clippedVoxelCount).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+	const detailParts: string[] = [];
+	if (clippedHighCount > 0 && clippedLowCount === 0) {
+		detailParts.push(
+			`У ${countStr} точек плотность упёрлась в верхнюю границу шкалы — тонкие детали металла, пломб и эмали могут выглядеть сглаженными.`,
+		);
+	} else if (clippedLowCount > 0 && clippedHighCount === 0) {
+		detailParts.push(
+			`У ${countStr} точек плотность упёрлась в нижнюю границу шкалы — самые тёмные участки воздуха могут терять градации.`,
+		);
+	} else {
+		detailParts.push(
+			`У ${countStr} точек плотность вышла за границы шкалы (${String(clippedHighCount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} сверху, ${String(clippedLowCount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} снизу) — детали металла, эмали или воздуха могут теряться.`,
+		);
+	}
+	if (totalVoxels > 0) {
+		const pct = (clippedVoxelCount / totalVoxels) * 100;
+		const pctText = pct < 0.01 ? "менее 0,01%" : `${pct.toFixed(2).replace(".", ",")}%`;
+		detailParts.push(`Доля объёма: ${pctText}.`);
+	}
+	if (typeof volume.preClipMaxHU === "number" && Number.isFinite(volume.preClipMaxHU) && clippedHighCount > 0) {
+		detailParts.push(`Исходный максимум до ограничения: ${Math.round(volume.preClipMaxHU)} HU.`);
+	}
+	if (typeof volume.preClipMinHU === "number" && Number.isFinite(volume.preClipMinHU) && clippedLowCount > 0) {
+		detailParts.push(`Исходный минимум до ограничения: ${Math.round(volume.preClipMinHU)} HU.`);
+	}
+	return {
+		clippedVoxelCount,
+		clippedLowCount,
+		clippedHighCount,
+		totalVoxels,
+		labelRu,
+		shortHintRu,
+		detailRu: detailParts.join(" "),
+	};
+}
+
 export interface HounsfieldPreset {
 	readonly id: string;
 	readonly label: string;

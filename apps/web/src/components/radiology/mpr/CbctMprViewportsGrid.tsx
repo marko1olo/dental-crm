@@ -5,6 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertCircle, Loader2, RotateCcw, X } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { formatCbctClippedVoxelWarningRu } from "../cbctMprMath";
 import { evaluateCbctFov, resolveContextualCbctFovBanner } from "./cbctFovAwareness";
 import type { CbctMprViewportsGridProps } from "./viewportsGrid/CbctMprGridProps";
 import { CbctMprGridMobileNav } from "./viewportsGrid/CbctMprGridMobileNav";
@@ -23,6 +24,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 	} = props;
 
 	const [dismissedFovVolumeId, setDismissedFovVolumeId] = useState<string | null>(null);
+	const [dismissedClippedVolumeId, setDismissedClippedVolumeId] = useState<string | null>(null);
 	const isStreamingVolume = Boolean(volume && !dicomLoadError && (volume.isProgressivePreview || dicomLoadingStatus));
 	const isIncompletePreview = Boolean(volume && (volume.isProgressivePreview || (!dicomLoadError && dicomLoadingStatus)));
 	const fovReport = useMemo(() => {
@@ -32,6 +34,16 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 	const fovBanner = useMemo(
 		() => resolveContextualCbctFovBanner(fovReport, props.studioMode),
 		[fovReport, props.studioMode],
+	);
+	const clippedWarning = useMemo(() => {
+		if (!volume || volume.isDisposed) return null;
+		return formatCbctClippedVoxelWarningRu(volume);
+	}, [volume]);
+	const showClippedBadge = Boolean(
+		volume &&
+			!isIncompletePreview &&
+			clippedWarning &&
+			dismissedClippedVolumeId !== volume.id,
 	);
 	const isTrgFovLimited = Boolean(!isIncompletePreview && fovReport?.modules.trg.isSmallFov);
 	const isTmjFovLimited = Boolean(!isIncompletePreview && fovReport?.modules.tmj.isSmallFov);
@@ -80,6 +92,34 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 						title="Скрыть уведомление"
 						aria-label="Скрыть уведомление о размере поля КТ"
 						data-testid="cbct-small-fov-banner-dismiss"
+						leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
+					/>
+				</div>
+			)}
+			{showClippedBadge && clippedWarning && volume && (
+				<div
+					role="status"
+					aria-live="polite"
+					data-testid="cbct-clipped-voxel-badge"
+					title={clippedWarning.detailRu}
+					className="flex items-center justify-between gap-2 px-3 py-1 bg-[var(--palette-graphite-900)] border-b border-[var(--line)] text-[11px] text-[var(--palette-graphite-100)] shrink-0"
+				>
+					<span className="flex items-center gap-1.5 min-w-0">
+						<AlertCircle className="w-3.5 h-3.5 text-[var(--palette-graphite-200)] shrink-0" aria-hidden="true" />
+						<span className="min-w-0 leading-snug text-[var(--palette-graphite-100)]">
+							<span className="font-medium text-[var(--palette-graphite-100)]">{clippedWarning.labelRu}</span>
+							{` — ${clippedWarning.shortHintRu}`}
+						</span>
+					</span>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setDismissedClippedVolumeId(volume.id)}
+						className="h-6 min-h-[24px] w-6 min-w-[24px] max-md:h-11 max-md:min-h-[44px] max-md:w-11 max-md:min-w-[44px] px-0 shrink-0 text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)]"
+						title="Скрыть предупреждение"
+						aria-label="Скрыть предупреждение об ограничении шкалы плотности"
+						data-testid="cbct-clipped-voxel-badge-dismiss"
 						leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
 					/>
 				</div>

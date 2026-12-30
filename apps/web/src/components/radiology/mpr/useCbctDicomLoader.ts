@@ -669,6 +669,15 @@ interface DemoCbctManifest {
 					data: voxelData,
 					minHU: centerStats.minHU,
 					maxHU: centerStats.maxHU,
+					clippedVoxelCount: centerStats.clippedVoxelCount,
+					...(centerStats.clippedVoxelCount > 0
+						? {
+								clippedLowCount: centerStats.clippedLowCount,
+								clippedHighCount: centerStats.clippedHighCount,
+								preClipMinHU: centerStats.preClipMinHU,
+								preClipMaxHU: centerStats.preClipMaxHU,
+							}
+						: {}),
 					rescaleSlope: centerHeader.rescaleSlope,
 					rescaleIntercept: centerHeader.rescaleIntercept,
 					bitsStored,
@@ -742,6 +751,11 @@ interface DemoCbctManifest {
 				let lastProgressivePublishMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 				let globalMinHU = centerStats.minHU;
 				let globalMaxHU = centerStats.maxHU;
+				let globalClippedVoxels = centerStats.clippedVoxelCount;
+				let globalClippedLow = centerStats.clippedLowCount;
+				let globalClippedHigh = centerStats.clippedHighCount;
+				let globalPreClipMinHU = centerStats.clippedVoxelCount > 0 ? centerStats.preClipMinHU : Infinity;
+				let globalPreClipMaxHU = centerStats.clippedVoxelCount > 0 ? centerStats.preClipMaxHU : -Infinity;
 				let nextQueueCursor = 0;
 				let lastProgressUiMs = lastProgressivePublishMs;
 				const pendingDecodeQueue: Array<{ idx: number; ab: ArrayBuffer; header: ReturnType<typeof parseDicomSliceHeader> }> = [];
@@ -808,6 +822,17 @@ interface DemoCbctManifest {
 						decodedSliceCount += 1;
 						if (res.minHU < globalMinHU) globalMinHU = res.minHU;
 						if (res.maxHU > globalMaxHU) globalMaxHU = res.maxHU;
+						if ((res.clippedVoxelCount ?? 0) > 0) {
+							globalClippedVoxels += res.clippedVoxelCount ?? 0;
+							globalClippedLow += res.clippedLowCount ?? 0;
+							globalClippedHigh += res.clippedHighCount ?? 0;
+							if (res.preClipMinHU !== undefined && res.preClipMinHU < globalPreClipMinHU) {
+								globalPreClipMinHU = res.preClipMinHU;
+							}
+							if (res.preClipMaxHU !== undefined && res.preClipMaxHU > globalPreClipMaxHU) {
+								globalPreClipMaxHU = res.preClipMaxHU;
+							}
+						}
 					}
 					const nowPublishMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 					if (
@@ -827,6 +852,11 @@ interface DemoCbctManifest {
 						const nextLoadedCount = decodedSliceCount;
 						const nextMinHU = globalMinHU;
 						const nextMaxHU = globalMaxHU;
+						const nextClippedVoxels = globalClippedVoxels;
+						const nextClippedLow = globalClippedLow;
+						const nextClippedHigh = globalClippedHigh;
+						const nextPreClipMin = globalPreClipMinHU;
+						const nextPreClipMax = globalPreClipMaxHU;
 						const nextRev = progressiveRevision;
 						setVolume((prev) => {
 							if (!prev || prev.id !== previewVol.id || prev.isDisposed) return prev;
@@ -835,6 +865,15 @@ interface DemoCbctManifest {
 								data: voxelData,
 								minHU: nextMinHU,
 								maxHU: nextMaxHU,
+								clippedVoxelCount: nextClippedVoxels,
+								...(nextClippedVoxels > 0
+									? {
+											clippedLowCount: nextClippedLow,
+											clippedHighCount: nextClippedHigh,
+											preClipMinHU: Number.isFinite(nextPreClipMin) ? nextPreClipMin : nextMinHU,
+											preClipMaxHU: Number.isFinite(nextPreClipMax) ? nextPreClipMax : nextMaxHU,
+										}
+									: {}),
 								loadedSliceCount: nextLoadedCount,
 								progressiveRevision: nextRev,
 								isProgressivePreview: true,
@@ -984,6 +1023,15 @@ interface DemoCbctManifest {
 					data: finalData,
 					minHU: globalMinHU,
 					maxHU: globalMaxHU,
+					clippedVoxelCount: globalClippedVoxels,
+					...(globalClippedVoxels > 0
+						? {
+								clippedLowCount: globalClippedLow,
+								clippedHighCount: globalClippedHigh,
+								preClipMinHU: Number.isFinite(globalPreClipMinHU) ? globalPreClipMinHU : globalMinHU,
+								preClipMaxHU: Number.isFinite(globalPreClipMaxHU) ? globalPreClipMaxHU : globalMaxHU,
+							}
+						: {}),
 					loadedSliceCount: effectiveDepth,
 					progressiveRevision: undefined,
 					isProgressivePreview: false,

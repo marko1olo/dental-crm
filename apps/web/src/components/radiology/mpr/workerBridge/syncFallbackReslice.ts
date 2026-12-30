@@ -205,7 +205,8 @@ export function syncDecodeDicomSlices(
 }
 
 /**
- * Generates a 2x downsampled preview volume (LOD 0) synchronously on the main thread.
+ * Generates a 2x downsampled preview volume (LOD 1) synchronously on the main thread
+ * with exact parity to `handleGenerateProgressiveLod` (including saturation telemetry).
  */
 export function syncGenerateProgressiveLod(
 	payload: Omit<GenerateProgressiveLodPayload, "requestId">,
@@ -226,7 +227,7 @@ export function syncGenerateProgressiveLod(
 	const intercept = Number.isFinite(payload.rescaleIntercept)
 		? payload.rescaleIntercept
 		: 0.0;
-	const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
+	const isLinearInteger = slope === 1.0 && Number.isInteger(intercept);
 	const intIntercept = intercept | 0;
 	const bitsStored =
 		payload.bitsStored > 0 && payload.bitsStored <= 16 ? payload.bitsStored : 16;
@@ -238,12 +239,18 @@ export function syncGenerateProgressiveLod(
 
 	let minHU = 32767;
 	let maxHU = -32768;
+	let clippedLowCount = 0;
+	let clippedHighCount = 0;
+	let preClipMin = Infinity;
+	let preClipMax = -Infinity;
 
 	for (let lz = 0; lz < lodDepth; lz++) {
 		const sliceItem = payload.sampledSlices[lz];
 		if (!sliceItem) continue;
 		const buf = sliceItem.buffer;
-		const off = sliceItem.pixelDataByteOffset;
+		const off = Number.isFinite(sliceItem.pixelDataByteOffset) && sliceItem.pixelDataByteOffset >= 0
+			? Math.floor(sliceItem.pixelDataByteOffset)
+			: 0;
 		const srcSliceVoxelCount = payload.width * payload.height;
 
 		let rawSlice: Int16Array | Uint16Array;
@@ -253,7 +260,7 @@ export function syncGenerateProgressiveLod(
 				: new Uint16Array(buf, off, srcSliceVoxelCount);
 		} else {
 			const sliceBuf = buf.slice(off, off + srcSliceVoxelCount * 2);
-			const validEven = sliceBuf.byteLength - (sliceBuf.byteLength % 2);
+			const validEven = sliceBuf.byteLength % 2 === 0 ? sliceBuf.byteLength : sliceBuf.byteLength - 1;
 			const safeBuf =
 				validEven === sliceBuf.byteLength ? sliceBuf : sliceBuf.slice(0, validEven);
 			rawSlice = payload.isSigned ? new Int16Array(safeBuf) : new Uint16Array(safeBuf);
@@ -272,16 +279,42 @@ export function syncGenerateProgressiveLod(
 				const srcX = payload.flipX ? payload.width - 1 - sx : sx;
 				const raw = rawSlice[srcRow + srcX] ?? 0;
 				const val = decodeStoredSampleValue(raw, maskParams, payload.isSigned);
-				const hu = isLinearInteger
+				const rawHu = isLinearInteger
 					? ((val + intIntercept) | 0)
-					: Math.round(val * slope + intercept);
-				const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+					: val * slope + intercept;
+				let clamped: number;
+				if (!Number.isFinite(rawHu)) {
+					if (rawHu === Infinity) {
+						clippedHighCount++;
+						clamped = 32767;
+					} else {
+						clippedLowCount++;
+						clamped = -32768;
+					}
+				} else {
+					const hu = Math.round(rawHu);
+					if (hu < preClipMin) preClipMin = hu;
+					if (hu > preClipMax) preClipMax = hu;
+					if (hu < -32768) {
+						clippedLowCount++;
+						clamped = -32768;
+					} else if (hu > 32767) {
+						clippedHighCount++;
+						clamped = 32767;
+					} else {
+						clamped = hu;
+					}
+				}
 				lodData[dstRow + lx] = clamped;
 				if (clamped < minHU) minHU = clamped;
 				if (clamped > maxHU) maxHU = clamped;
 			}
 		}
 	}
+
+	const safeMinHU = minHU === 32767 ? 0 : minHU;
+	const safeMaxHU = maxHU === -32768 ? 0 : maxHU;
+	const clippedVoxelCount = clippedLowCount + clippedHighCount;
 
 	const lodVolume: CbctVoxelVolume = {
 		id: `lod0-${payload.seriesId}`,
@@ -290,12 +323,23 @@ export function syncGenerateProgressiveLod(
 		originMm: payload.originMm,
 		physicalSizeMm: payload.physicalSizeMm,
 		data: lodData,
-		minHU: minHU === 32767 ? 0 : minHU,
-		maxHU: maxHU === -32768 ? 0 : maxHU,
-		rescaleSlope: payload.rescaleSlope,
-		rescaleIntercept: payload.rescaleIntercept,
+		minHU: safeMinHU,
+		maxHU: safeMaxHU,
+		clippedVoxelCount,
+		...(clippedVoxelCount > 0
+			? {
+					clippedLowCount,
+					clippedHighCount,
+					preClipMinHU: Number.isFinite(preClipMin) ? preClipMin : safeMinHU,
+					preClipMaxHU: Number.isFinite(preClipMax) ? preClipMax : safeMaxHU,
+				}
+			: {}),
+		rescaleSlope: slope,
+		rescaleIntercept: intercept,
 		defaultWindowWidth: payload.defaultWindowWidth ?? 4400,
 		defaultWindowLevel: payload.defaultWindowLevel ?? 1300,
+		isProgressivePreview: true,
+		lodLevel: 1,
 		isDisposed: false,
 	};
 

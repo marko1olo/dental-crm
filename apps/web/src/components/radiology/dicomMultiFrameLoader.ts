@@ -20,6 +20,7 @@ import {
   decodeStoredSampleValue,
   type MultiFrameDicomHeader,
 } from "./dicomMultiFrameParser";
+import { decodeSliceVoxels } from "./dicomSliceHeaderParser";
 
 // Transparent re-exports
 export {
@@ -51,7 +52,13 @@ interface UnalignedSliceScratch {
   u16: Uint16Array;
 }
 
-function readAligned16BitSlice(
+function finiteOrDefault(value: number, fallback: number, rejectZero = false): number {
+  if (!Number.isFinite(value)) return fallback;
+  if (rejectZero && value <= 0) return fallback;
+  return value;
+}
+
+function readRaw16BitView(
   buffer: ArrayBuffer,
   frameOffset: number,
   sliceVoxelCount: number,
@@ -59,12 +66,16 @@ function readAligned16BitSlice(
   isSigned: boolean,
   scratchHolder: { value: UnalignedSliceScratch | null },
 ): Int16Array | Uint16Array {
-  if (frameOffset % 2 === 0) {
+  if (frameOffset % 2 === 0 && buffer.byteLength >= frameOffset + sliceVoxelCount * 2) {
     return isSigned
       ? new Int16Array(buffer, frameOffset, sliceVoxelCount)
       : new Uint16Array(buffer, frameOffset, sliceVoxelCount);
   }
-  const evenByteLength = frameByteLength - (frameByteLength % 2);
+  const availableBytes = Math.min(frameByteLength, Math.max(0, buffer.byteLength - frameOffset));
+  const evenByteLength = availableBytes - (availableBytes % 2);
+  if (evenByteLength <= 0) {
+    return isSigned ? new Int16Array(0) : new Uint16Array(0);
+  }
   if (!scratchHolder.value || scratchHolder.value.bytes.byteLength < evenByteLength) {
     const scratchBuf = new ArrayBuffer(evenByteLength);
     scratchHolder.value = {
@@ -76,7 +87,39 @@ function readAligned16BitSlice(
   const scratch = scratchHolder.value;
   scratch.bytes.set(new Uint8Array(buffer, frameOffset, evenByteLength), 0);
   const typed = isSigned ? scratch.i16 : scratch.u16;
-  return typed.length === sliceVoxelCount ? typed : typed.subarray(0, sliceVoxelCount);
+  const count = Math.min(sliceVoxelCount, Math.floor(evenByteLength / 2));
+  return typed.length === count ? typed : typed.subarray(0, count);
+}
+
+function calibrateFloatToInt16WithClip(
+  rawHu: number,
+  counters: {
+    clippedLowCount: number;
+    clippedHighCount: number;
+    preClipMin: number;
+    preClipMax: number;
+  },
+): number {
+  if (!Number.isFinite(rawHu)) {
+    if (rawHu === Infinity) {
+      counters.clippedHighCount++;
+      return 32767;
+    }
+    counters.clippedLowCount++;
+    return -32768;
+  }
+  const hu = Math.round(rawHu);
+  if (hu < counters.preClipMin) counters.preClipMin = hu;
+  if (hu > counters.preClipMax) counters.preClipMax = hu;
+  if (hu < -32768) {
+    counters.clippedLowCount++;
+    return -32768;
+  }
+  if (hu > 32767) {
+    counters.clippedHighCount++;
+    return 32767;
+  }
+  return hu;
 }
 
 /**
@@ -137,8 +180,8 @@ export function extractDicomFrame(
   }
 
   const frameData = new Int16Array(sliceVoxelCount);
-  const slope = header.rescaleSlope;
-  const intercept = header.rescaleIntercept;
+  const slope = finiteOrDefault(header.rescaleSlope, 1.0, true);
+  const intercept = finiteOrDefault(header.rescaleIntercept, 0.0);
   const isSigned = header.pixelRepresentation === 1;
   const bits = header.bitsAllocated;
   const bitsStored = header.bitsStored;
@@ -149,7 +192,7 @@ export function extractDicomFrame(
 
   if (bits === 16) {
     const singleScratch: { value: UnalignedSliceScratch | null } = { value: null };
-    const rawSlice = readAligned16BitSlice(
+    const rawSlice = readRaw16BitView(
       buffer,
       frameOffset,
       sliceVoxelCount,
@@ -158,13 +201,26 @@ export function extractDicomFrame(
       singleScratch,
     );
 
-    for (let i = 0; i < sliceVoxelCount; i++) {
-      const raw = rawSlice[i] ?? 0;
-      const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept, hasEmbeddedOverlay);
-      frameData[i] = hu;
-      if (hu < minHU) minHU = hu;
-      if (hu > maxHU) maxHU = hu;
-    }
+    const isLinearInteger = slope === 1.0 && Number.isInteger(intercept);
+    const stats = decodeSliceVoxels({
+      rawSlice,
+      voxelData: frameData,
+      baseIdx: 0,
+      sliceVoxelCount,
+      width,
+      height,
+      bitsStored,
+      isSigned,
+      isLinearInteger,
+      intIntercept: intercept | 0,
+      slope,
+      intercept,
+      hasEmbeddedOverlay,
+      flipX: false,
+      flipY: false,
+    });
+    minHU = stats.minHU;
+    maxHU = stats.maxHU;
     singleScratch.value = null;
   } else {
     const rawSlice = isSigned
@@ -270,23 +326,39 @@ export function generateMultiFrameProgressiveLodVolume(
   const totalLodVoxels = lodWidth * lodHeight * lodDepth;
   const lodData = new Int16Array(totalLodVoxels);
 
-  const slope = header.rescaleSlope;
-  const intercept = header.rescaleIntercept;
+  const slope = finiteOrDefault(header.rescaleSlope, 1.0, true);
+  const intercept = finiteOrDefault(header.rescaleIntercept, 0.0);
   const isSigned = header.pixelRepresentation === 1;
   const bits = header.bitsAllocated;
   const bitsStored = header.bitsStored;
 
-  const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
+  const isLinearInteger = slope === 1.0 && Number.isInteger(intercept);
   const intIntercept = intercept | 0;
   const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, Boolean(header.hasEmbeddedOverlay));
 
   const sliceVoxelCount = width * height;
   const bytesPerPixel = bits === 8 ? 1 : 2;
   const frameByteLength = sliceVoxelCount * bytesPerPixel;
-  const pixelDataOffset = header.pixelDataByteOffset;
+  const expectedTotalBytes = frameByteLength * depth;
+  let pixelDataOffset = header.pixelDataByteOffset;
+  if (pixelDataOffset < 0 || pixelDataOffset + expectedTotalBytes > buffer.byteLength) {
+    if (buffer.byteLength >= expectedTotalBytes) {
+      pixelDataOffset = buffer.byteLength - expectedTotalBytes;
+    } else {
+      throw new Error(
+        `Размер буфера DICOM (${buffer.byteLength} байт) недостаточен для ${depth} кадров ${width}x${height}x${bytesPerPixel}B (требуется ${expectedTotalBytes} байт)`,
+      );
+    }
+  }
 
   let minHU = 32767;
   let maxHU = -32768;
+  const clipCounters = {
+    clippedLowCount: 0,
+    clippedHighCount: 0,
+    preClipMin: Infinity,
+    preClipMax: -Infinity,
+  };
   const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
 
   for (let lz = 0; lz < lodDepth; lz++) {
@@ -294,14 +366,19 @@ export function generateMultiFrameProgressiveLodVolume(
     const frameOffset = pixelDataOffset + origZ * frameByteLength;
     if (frameOffset + frameByteLength > buffer.byteLength) continue;
 
-    const rawSlice = readAligned16BitSlice(
-      buffer,
-      frameOffset,
-      sliceVoxelCount,
-      frameByteLength,
-      isSigned,
-      sliceScratch,
-    );
+    const rawSlice =
+      bits === 8
+        ? (isSigned
+            ? new Int8Array(buffer, frameOffset, sliceVoxelCount)
+            : new Uint8Array(buffer, frameOffset, sliceVoxelCount))
+        : readRaw16BitView(
+            buffer,
+            frameOffset,
+            sliceVoxelCount,
+            frameByteLength,
+            isSigned,
+            sliceScratch,
+          );
 
     // Align orientation to Inferior -> Superior (Z increasing upwards)
     const targetZ = header.isZDescending ? lodDepth - 1 - lz : lz;
@@ -315,9 +392,11 @@ export function generateMultiFrameProgressiveLodVolume(
       for (let lx = 0; lx < lodWidth; lx++) {
         const sx = lx * 2;
         const raw = rawSlice[srcRow + sx] ?? 0;
-        const val = decodeStoredSampleValue(raw, maskParams, isSigned);
-        const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
-        const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+        const val = bits === 8 ? raw : decodeStoredSampleValue(raw, maskParams, isSigned);
+        const clamped = calibrateFloatToInt16WithClip(
+          isLinearInteger ? ((val + intIntercept) | 0) : val * slope + intercept,
+          clipCounters,
+        );
         lodData[dstRow + lx] = clamped;
         if (clamped < minHU) minHU = clamped;
         if (clamped > maxHU) maxHU = clamped;
@@ -326,6 +405,10 @@ export function generateMultiFrameProgressiveLodVolume(
   }
   sliceScratch.value = null;
 
+  const safeMinHU = minHU === 32767 ? 0 : minHU;
+  const safeMaxHU = maxHU === -32768 ? 0 : maxHU;
+  const clippedVoxelCount = clipCounters.clippedLowCount + clipCounters.clippedHighCount;
+
   return {
     id: `progressive-multiframe-lod-${Date.now()}`,
     dimensions: { width: lodWidth, height: lodHeight, depth: lodDepth },
@@ -333,10 +416,19 @@ export function generateMultiFrameProgressiveLodVolume(
     originMm: { x: -physicalWidthMm * 0.5, y: -physicalHeightMm * 0.5, z: -physicalDepthMm * 0.5 },
     physicalSizeMm: { x: physicalWidthMm, y: physicalHeightMm, z: physicalDepthMm },
     data: lodData,
-    minHU: minHU === 32767 ? 0 : minHU,
-    maxHU: maxHU === -32768 ? 0 : maxHU,
-    rescaleSlope: header.rescaleSlope,
-    rescaleIntercept: header.rescaleIntercept,
+    minHU: safeMinHU,
+    maxHU: safeMaxHU,
+    clippedVoxelCount,
+    ...(clippedVoxelCount > 0
+      ? {
+          clippedLowCount: clipCounters.clippedLowCount,
+          clippedHighCount: clipCounters.clippedHighCount,
+          preClipMinHU: Number.isFinite(clipCounters.preClipMin) ? clipCounters.preClipMin : safeMinHU,
+          preClipMaxHU: Number.isFinite(clipCounters.preClipMax) ? clipCounters.preClipMax : safeMaxHU,
+        }
+      : {}),
+    rescaleSlope: slope,
+    rescaleIntercept: intercept,
     bitsStored: header.bitsStored > 0 && header.bitsStored <= 32 ? header.bitsStored : undefined,
     bitsAllocated: header.bitsAllocated > 0 && header.bitsAllocated <= 32 ? header.bitsAllocated : undefined,
     defaultWindowWidth: header.windowWidth > 0 ? header.windowWidth : 4400,
@@ -421,8 +513,8 @@ export async function buildVolumeFromMultiFrameDicom(
 
   // Pre-allocate unified typed Int16 buffer strictly once
   const voxelData = new Int16Array(totalVoxels);
-  const slope = header.rescaleSlope;
-  const intercept = header.rescaleIntercept;
+  const slope = finiteOrDefault(header.rescaleSlope, 1.0, true);
+  const intercept = finiteOrDefault(header.rescaleIntercept, 0.0);
   const isSigned = header.pixelRepresentation === 1;
   const bits = header.bitsAllocated;
   const bitsStored = header.bitsStored;
@@ -485,14 +577,22 @@ export async function buildVolumeFromMultiFrameDicom(
 
   let minVoxelHU = 32767;
   let maxVoxelHU = -32768;
+  let totalClippedLow = 0;
+  let totalClippedHigh = 0;
+  let preClipMinHU = Infinity;
+  let preClipMaxHU = -Infinity;
 
   // Hoisted calibration invariants across all frames
-  const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
+  const isLinearInteger = slope === 1.0 && Number.isInteger(intercept);
   const intIntercept = intercept | 0;
   const hasEmbeddedOverlay = Boolean(header.hasEmbeddedOverlay);
-  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay);
-  const { shouldMask, mask, signBit, signExt } = maskParams;
   const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
+  const clipCounters = {
+    clippedLowCount: 0,
+    clippedHighCount: 0,
+    preClipMin: Infinity,
+    preClipMax: -Infinity,
+  };
 
   for (let z = 0; z < depth; z++) {
     const frameOffset = pixelDataOffset + z * frameByteLength;
@@ -504,7 +604,7 @@ export async function buildVolumeFromMultiFrameDicom(
     let localMax = maxVoxelHU;
 
     if (bits === 16) {
-      const rawSlice = readAligned16BitSlice(
+      const rawSlice = readRaw16BitView(
         buffer,
         frameOffset,
         sliceVoxelCount,
@@ -513,63 +613,50 @@ export async function buildVolumeFromMultiFrameDicom(
         sliceScratch,
       );
 
-      if (!shouldMask) {
-        if (isLinearInteger) {
-          for (let i = 0; i < sliceVoxelCount; i++) {
-            const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
-            const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
-            voxelData[baseIdx + i] = hu;
-            if (hu < localMin) localMin = hu;
-            if (hu > localMax) localMax = hu;
-          }
-        } else {
-          for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = rawSlice[i] ?? 0;
-            if (isSigned) val = (val << 16) >> 16;
-            const hu = Math.round(val * slope + intercept);
-            const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-            voxelData[baseIdx + i] = clamped;
-            if (clamped < localMin) localMin = clamped;
-            if (clamped > localMax) localMax = clamped;
-          }
-        }
-      } else {
-        // Masked detector path (signed <16-bit or unsigned with embedded 60xx overlay)
-        if (isLinearInteger) {
-          for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = (rawSlice[i] ?? 0) & mask;
-            if (isSigned && (val & signBit) !== 0) val -= signExt;
-            const hu = (val + intIntercept) | 0;
-            const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-            voxelData[baseIdx + i] = clamped;
-            if (clamped < localMin) localMin = clamped;
-            if (clamped > localMax) localMax = clamped;
-          }
-        } else {
-          for (let i = 0; i < sliceVoxelCount; i++) {
-            let val = (rawSlice[i] ?? 0) & mask;
-            if (isSigned && (val & signBit) !== 0) val -= signExt;
-            const hu = Math.round(val * slope + intercept);
-            const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-            voxelData[baseIdx + i] = clamped;
-            if (clamped < localMin) localMin = clamped;
-            if (clamped > localMax) localMax = clamped;
-          }
-        }
-      }
+      const sliceStats = decodeSliceVoxels({
+        rawSlice,
+        voxelData,
+        baseIdx,
+        sliceVoxelCount,
+        width,
+        height,
+        bitsStored,
+        isSigned,
+        isLinearInteger,
+        intIntercept,
+        slope,
+        intercept,
+        hasEmbeddedOverlay,
+        flipX: false,
+        flipY: false,
+      });
+      if (sliceStats.minHU < localMin) localMin = sliceStats.minHU;
+      if (sliceStats.maxHU > localMax) localMax = sliceStats.maxHU;
+      totalClippedLow += sliceStats.clippedLowCount;
+      totalClippedHigh += sliceStats.clippedHighCount;
+      if (sliceStats.preClipMinHU < preClipMinHU) preClipMinHU = sliceStats.preClipMinHU;
+      if (sliceStats.preClipMaxHU > preClipMaxHU) preClipMaxHU = sliceStats.preClipMaxHU;
     } else {
       // 8-bit fallback
       const rawSlice = isSigned
         ? new Int8Array(buffer, frameOffset, sliceVoxelCount)
         : new Uint8Array(buffer, frameOffset, sliceVoxelCount);
 
+      clipCounters.clippedLowCount = 0;
+      clipCounters.clippedHighCount = 0;
+      clipCounters.preClipMin = Infinity;
+      clipCounters.preClipMax = -Infinity;
       for (let i = 0; i < sliceVoxelCount; i++) {
         const raw = rawSlice[i] ?? 0;
-        const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept, hasEmbeddedOverlay);
-        voxelData[baseIdx + i] = hu;
-        if (hu < localMin) localMin = hu;
-        if (hu > localMax) localMax = hu;
+        const clamped = calibrateFloatToInt16WithClip(raw * slope + intercept, clipCounters);
+        voxelData[baseIdx + i] = clamped;
+        if (clamped < localMin) localMin = clamped;
+        if (clamped > localMax) localMax = clamped;
       }
+      totalClippedLow += clipCounters.clippedLowCount;
+      totalClippedHigh += clipCounters.clippedHighCount;
+      if (clipCounters.preClipMin < preClipMinHU) preClipMinHU = clipCounters.preClipMin;
+      if (clipCounters.preClipMax > preClipMaxHU) preClipMaxHU = clipCounters.preClipMax;
     }
 
     minVoxelHU = localMin;
@@ -613,6 +700,20 @@ export async function buildVolumeFromMultiFrameDicom(
   }
   sliceScratch.value = null;
 
+  const totalClippedVoxels = totalClippedLow + totalClippedHigh;
+  if (totalClippedVoxels > 0) {
+    clientLogger.warn("[dicomMultiFrameLoader] Int16 voxel saturation detected", {
+      clippedVoxelCount: totalClippedVoxels,
+      clippedLowCount: totalClippedLow,
+      clippedHighCount: totalClippedHigh,
+      preClipMinHU: Number.isFinite(preClipMinHU) ? preClipMinHU : minVoxelHU,
+      preClipMaxHU: Number.isFinite(preClipMaxHU) ? preClipMaxHU : maxVoxelHU,
+      rescaleSlope: slope,
+      rescaleIntercept: intercept,
+      totalVoxels,
+    });
+  }
+
   onProgress?.(100, "Multi-Frame КЛКТ объем успешно сформирован");
 
   const physicalWidthMm = width * header.pixelSpacing.x;
@@ -628,8 +729,17 @@ export async function buildVolumeFromMultiFrameDicom(
     data: voxelData,
     minHU: minVoxelHU,
     maxHU: maxVoxelHU,
-    rescaleSlope: header.rescaleSlope,
-    rescaleIntercept: header.rescaleIntercept,
+    clippedVoxelCount: totalClippedVoxels,
+    ...(totalClippedVoxels > 0
+      ? {
+          clippedLowCount: totalClippedLow,
+          clippedHighCount: totalClippedHigh,
+          preClipMinHU: Number.isFinite(preClipMinHU) ? preClipMinHU : minVoxelHU,
+          preClipMaxHU: Number.isFinite(preClipMaxHU) ? preClipMaxHU : maxVoxelHU,
+        }
+      : {}),
+    rescaleSlope: slope,
+    rescaleIntercept: intercept,
     bitsStored: header.bitsStored > 0 && header.bitsStored <= 32 ? header.bitsStored : undefined,
     bitsAllocated: header.bitsAllocated > 0 && header.bitsAllocated <= 32 ? header.bitsAllocated : undefined,
     defaultWindowWidth: header.windowWidth > 0 ? header.windowWidth : 4400,

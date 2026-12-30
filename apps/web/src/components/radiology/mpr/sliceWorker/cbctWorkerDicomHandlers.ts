@@ -7,22 +7,47 @@ import {
 	decodeSliceVoxels,
 	decodeStoredSampleValue,
 	resolveEffectiveBitsMask,
-	type EffectiveDicomBitsMask,
 } from "../../dicomSliceHeaderParser";
 import type { CbctWorkerOutboundMessage, DecodeDicomSlicesPayload, GenerateProgressiveLodPayload } from "./cbctSliceWorkerTypes";
 
-function readRawVoxel(raw: number, maskParams: EffectiveDicomBitsMask, isSigned: boolean, isLin: boolean, intInt: number, slope: number, intercept: number): number {
-	const val = decodeStoredSampleValue(raw, maskParams, isSigned);
-	const hu = isLin ? ((val + intInt) | 0) : Math.round(val * slope + intercept);
-	return hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+function recordLodFloatHu(
+	rawHu: number,
+	counters: {
+		clippedLowCount: number;
+		clippedHighCount: number;
+		preClipMin: number;
+		preClipMax: number;
+	},
+): number {
+	if (!Number.isFinite(rawHu)) {
+		if (rawHu === Infinity) {
+			counters.clippedHighCount++;
+			return 32767;
+		}
+		counters.clippedLowCount++;
+		return -32768;
+	}
+	const hu = Math.round(rawHu);
+	if (hu < counters.preClipMin) counters.preClipMin = hu;
+	if (hu > counters.preClipMax) counters.preClipMax = hu;
+	if (hu < -32768) {
+		counters.clippedLowCount++;
+		return -32768;
+	}
+	if (hu > 32767) {
+		counters.clippedHighCount++;
+		return 32767;
+	}
+	return hu;
 }
 
 function getRawSlice(buf: ArrayBuffer, off: number, count: number, isSigned: boolean): Int16Array | Uint16Array {
-	if (off % 2 === 0 && buf.byteLength >= off + count * 2) {
-		return isSigned ? new Int16Array(buf, off, count) : new Uint16Array(buf, off, count);
+	const safeOff = Number.isFinite(off) && off >= 0 ? Math.floor(off) : 0;
+	if (safeOff % 2 === 0 && buf.byteLength >= safeOff + count * 2) {
+		return isSigned ? new Int16Array(buf, safeOff, count) : new Uint16Array(buf, safeOff, count);
 	}
-	const sb = buf.slice(off, off + count * 2);
-	const safe = sb.slice(0, sb.byteLength - (sb.byteLength % 2));
+	const sb = buf.slice(safeOff, safeOff + count * 2);
+	const safe = sb.byteLength % 2 === 0 ? sb : sb.slice(0, sb.byteLength - 1);
 	return isSigned ? new Int16Array(safe) : new Uint16Array(safe);
 }
 
@@ -91,10 +116,16 @@ export function handleGenerateProgressiveLod(msg: GenerateProgressiveLodPayload,
 		const lodD = Math.max(1, msg.sampledSlices.length); const lodData = new Int16Array(lodW * lodH * lodD);
 		const slope = Number.isFinite(msg.rescaleSlope) && msg.rescaleSlope > 0 ? msg.rescaleSlope : 1.0;
 		const intercept = Number.isFinite(msg.rescaleIntercept) ? msg.rescaleIntercept : 0.0;
-		const isLin = slope === 1.0 && Math.floor(intercept) === intercept; const intInt = intercept | 0;
+		const isLin = slope === 1.0 && Number.isInteger(intercept); const intInt = intercept | 0;
 		const bitsStored = msg.bitsStored > 0 && msg.bitsStored <= 16 ? msg.bitsStored : 16;
 		const maskParams = resolveEffectiveBitsMask(bitsStored, msg.isSigned, msg.hasEmbeddedOverlay === true);
 		let minHU = 32767; let maxHU = -32768;
+		const clipCounters = {
+			clippedLowCount: 0,
+			clippedHighCount: 0,
+			preClipMin: Infinity,
+			preClipMax: -Infinity,
+		};
 
 		for (let lz = 0; lz < lodD; lz++) {
 			const sampled = msg.sampledSlices[lz];
@@ -108,20 +139,34 @@ export function handleGenerateProgressiveLod(msg: GenerateProgressiveLodPayload,
 				const dstRow = dstZ + ly * lodW;
 				for (let lx = 0; lx < lodW; lx++) {
 					const sx = lx * 2; const raw = rawSlice[srcRow + (msg.flipX ? msg.width - 1 - sx : sx)] ?? 0;
-					const clamped = readRawVoxel(raw, maskParams, msg.isSigned, isLin, intInt, slope, intercept);
+					const val = decodeStoredSampleValue(raw, maskParams, msg.isSigned);
+					const clamped = recordLodFloatHu(isLin ? ((val + intInt) | 0) : val * slope + intercept, clipCounters);
 					lodData[dstRow + lx] = clamped;
 					if (clamped < minHU) minHU = clamped; if (clamped > maxHU) maxHU = clamped;
 				}
 			}
 		}
 
+		const safeMinHU = minHU === 32767 ? 0 : minHU;
+		const safeMaxHU = maxHU === -32768 ? 0 : maxHU;
+		const clippedVoxelCount = clipCounters.clippedLowCount + clipCounters.clippedHighCount;
 		const lodVolume: CbctVoxelVolume = {
 			id: `lod0-${msg.seriesId}`, dimensions: { width: lodW, height: lodH, depth: lodD },
 			spacingMm: { x: msg.spacingMm.x * 2, y: msg.spacingMm.y * 2, z: (msg.depth * msg.spacingMm.z) / lodD },
 			originMm: msg.originMm, physicalSizeMm: msg.physicalSizeMm, data: lodData,
-			minHU: minHU === 32767 ? 0 : minHU, maxHU: maxHU === -32768 ? 0 : maxHU,
-			rescaleSlope: msg.rescaleSlope, rescaleIntercept: msg.rescaleIntercept,
-			defaultWindowWidth: msg.defaultWindowWidth ?? 4400, defaultWindowLevel: msg.defaultWindowLevel ?? 1300, isDisposed: false,
+			minHU: safeMinHU, maxHU: safeMaxHU,
+			clippedVoxelCount,
+			...(clippedVoxelCount > 0
+				? {
+						clippedLowCount: clipCounters.clippedLowCount,
+						clippedHighCount: clipCounters.clippedHighCount,
+						preClipMinHU: Number.isFinite(clipCounters.preClipMin) ? clipCounters.preClipMin : safeMinHU,
+						preClipMaxHU: Number.isFinite(clipCounters.preClipMax) ? clipCounters.preClipMax : safeMaxHU,
+					}
+				: {}),
+			rescaleSlope: slope, rescaleIntercept: intercept,
+			defaultWindowWidth: msg.defaultWindowWidth ?? 4400, defaultWindowLevel: msg.defaultWindowLevel ?? 1300,
+			isProgressivePreview: true, lodLevel: 1, isDisposed: false,
 		};
 		const transfers: Transferable[] = [];
 		if (lodData.buffer instanceof ArrayBuffer) transfers.push(lodData.buffer);

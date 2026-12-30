@@ -234,7 +234,7 @@ describe("Planmeca Romexis 6.x & Vatech Ez3D-i 4-Viewport Calibration & HUD Suit
 
 			assert.ok(strokeCalls.length >= 40, `Expected ruler + grid stroke calls >= 40, got ${strokeCalls.length}`);
 			assert.equal(fillRectCalls.length, 1, "Scale bar pad must invoke fillRect once");
-			assert.ok(renderedTexts.includes("10 mm"), "Scale bar must draw '10 mm' calibration label");
+			assert.ok(renderedTexts.includes("10 мм"), "Scale bar must draw '10 мм' calibration label");
 			assert.ok(renderedTexts.includes("10"), "Ruler ticks must label 10mm mark");
 			assert.ok(renderedTexts.includes("20"), "Ruler ticks must label 20mm mark");
 		});
