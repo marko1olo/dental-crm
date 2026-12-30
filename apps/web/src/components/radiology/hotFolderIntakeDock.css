@@ -105,7 +105,7 @@
 	border-radius: 0.375rem;
 	font-size: 0.625rem;
 	font-weight: 700;
-	background: rgba(30, 41, 59, 0.8);
+	background: color-mix(in srgb, var(--palette-graphite-750) 80%, transparent);
 	border: 1px solid rgba(51, 65, 85, 0.8);
 	color: #94a3b8;
 	cursor: pointer;

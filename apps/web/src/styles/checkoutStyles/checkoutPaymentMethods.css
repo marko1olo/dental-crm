@@ -97,9 +97,9 @@ body.dark-mode .payment-methods button,
 [data-theme="ocean"] .payment-methods button,
 [data-theme="emerald"] .payment-methods button,
 [data-theme="cyber_xray"] .payment-methods button {
-	background: var(--paper-soft, rgba(30, 41, 59, 0.7));
-	color: var(--ink, #f8fafc);
-	border-color: var(--line, rgba(255, 255, 255, 0.12));
+	background: var(--paper-soft);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 html.dark:not([data-theme]) .payment-methods button.active,

@@ -4,7 +4,7 @@
    ========================================================================== */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .telegram-settings {
 	background:
-		linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(30, 41, 59, 0.5)),
+		linear-gradient(135deg, var(--teal-surface), transparent),
 		var(--paper-strong);
 	border-color: var(--line);
 }
@@ -68,8 +68,8 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .telegram-save-state.save-saved {
-	background: rgba(16, 185, 129, 0.18);
-	color: #34d399;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .telegram-save-state.save-error {

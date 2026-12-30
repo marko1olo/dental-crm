@@ -455,7 +455,7 @@
 	overflow: hidden;
 	cursor: grab;
 	background:
-		radial-gradient(circle at center, rgba(30, 41, 59, 0.25) 0%, #000000 100%),
+		radial-gradient(circle at center, color-mix(in srgb, var(--palette-graphite-800) 25%, transparent) 0%, #000000 100%),
 		repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255, 255, 255, 0.02) 40px),
 		repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255, 255, 255, 0.02) 40px);
 }

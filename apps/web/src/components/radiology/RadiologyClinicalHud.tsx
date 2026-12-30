@@ -147,7 +147,7 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 					style={{
 						backgroundColor: "rgba(2, 6, 23, 0.82)",
 						backdropFilter: "blur(6px)",
-						border: "1px solid rgba(30, 41, 59, 0.8)",
+						border: "1px solid var(--palette-graphite-750)",
 						borderTop: "none",
 						boxShadow: "0 8px 24px rgba(0,0,0,0.7)",
 						minWidth: "260px",
