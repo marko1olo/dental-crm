@@ -110,6 +110,8 @@ export type CommunicationsConversationsListProps = {
 		kind: GeneratedDocument["kind"],
 	) => void;
 	staffRoleLabels: Record<StaffRole, string>;
+	/** Controls initial visibility of MessageDeliveryConsole/CampaignPanel when empty (defaults to false). */
+	initialShowDeliveryTools?: boolean | undefined;
 	communicationNoteDescriptionId: string;
 };
 

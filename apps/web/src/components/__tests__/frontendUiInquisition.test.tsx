@@ -18,7 +18,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { hasDisabledAttrOnTag, hasDisabledButtonAttr } from "../../tests/helpers/htmlButtonAssertions.js";
+import {
+	BARE_TEAL_BG_RE,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+	isPrimaryButtonClass,
+} from "../../tests/helpers/htmlButtonAssertions.js";
 import { Plus, Search, ShieldCheck } from "lucide-react";
 import {
 	DenteBadge,
@@ -64,12 +69,7 @@ function getClassAttr(attrs: string): string {
 }
 
 function isPrimaryClass(cls: string): boolean {
-	return (
-		/(?:^|\s)bg-\[var\(--primary\)\](?:\s|$)/.test(cls) ||
-		cls.includes("primary-button") ||
-		cls.includes("dente-btn-primary") ||
-		(/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/"))
-	);
+	return isPrimaryButtonClass(cls);
 }
 
 function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { maxPrimaryCtas?: number } = {}) {
@@ -148,13 +148,13 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 	let primaryCount = 0;
 	for (const btn of buttons) {
 		const cls = getClassAttr(btn.attrs);
-		if (/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/")) {
+		if (BARE_TEAL_BG_RE.test(cls)) {
 			assert.fail(
 				formatDiagnostic(
 					`контраст Primary-кнопки «${btn.text}» (${contextName})`,
 					"токен --teal в тёмной теме становится ядовитым #2dd4bf и нечитабелен с белым шрифтом",
 					`использован bg-[var(--teal)] в классе "${cls}"`,
-					"использовать DenteButton variant='primary' или bg-[var(--primary)] text-white",
+					"использовать DenteButton variant='primary' или bg-[var(--primary)] text-[var(--primary-fg)]",
 				),
 			);
 		}

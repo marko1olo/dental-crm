@@ -25,7 +25,11 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { hasDisabledAttrOnTag } from "../../tests/helpers/htmlButtonAssertions.js";
+import {
+	BARE_TEAL_BG_RE,
+	hasDisabledAttrOnTag,
+	isPrimaryButtonClass,
+} from "../../tests/helpers/htmlButtonAssertions.js";
 import { z } from "zod";
 
 import {
@@ -117,18 +121,8 @@ function getClassAttr(attrs: string): string {
 	return match ? match[1] : "";
 }
 
-const BARE_TEAL_BG_RE =
-	/(?:^|[\s:!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
-const RESTING_BARE_TEAL_BG_RE =
-	/(?:^|[\s!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
-
 function isPrimaryClass(cls: string): boolean {
-	return (
-		/(?:^|\s)bg-\[var\(--primary\)\](?:\s|$)/.test(cls) ||
-		cls.includes("primary-button") ||
-		cls.includes("dente-btn-primary") ||
-		RESTING_BARE_TEAL_BG_RE.test(cls)
-	);
+	return isPrimaryButtonClass(cls);
 }
 
 function assertCleanRenderedUiHtml(

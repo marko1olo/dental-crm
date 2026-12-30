@@ -81,7 +81,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <Clock size={13} className="shrink-0 text-current" />,
 			title: `Отметить опоздание: ${patientName} (Клавиша 4)`,
 			activeClass:
-				"bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/30",
+				"bg-[var(--bad-bg)] text-[var(--bad-fg)] font-bold border border-[var(--bad-fg)]/25",
 		},
 		{
 			key: "no_show",
@@ -91,7 +91,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <UserX size={13} className="shrink-0 text-current" />,
 			title: `Неявка: ${patientName} не пришел на прием (Клавиша 5)`,
 			activeClass:
-				"bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/30",
+				"bg-[var(--bad-bg)] text-[var(--bad-fg)] font-bold border border-[var(--bad-fg)]/25",
 		},
 		{
 			key: "cancelled",
@@ -101,7 +101,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <XCircle size={13} className="shrink-0 text-current" />,
 			title: `Отменить прием: ${patientName}`,
 			activeClass:
-				"bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/30",
+				"bg-[var(--bad-bg)] text-[var(--bad-fg)] font-bold border border-[var(--bad-fg)]/25",
 		},
 	];
 }

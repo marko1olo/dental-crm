@@ -10,7 +10,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { findDisabledButtonTags } from "../../../tests/helpers/htmlButtonAssertions.js";
+import {
+	BARE_TEAL_BG_RE,
+	findButtonTags,
+	findDisabledButtonTags,
+	getTagClassAttr,
+	isPrimaryButtonClass,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import {
 	CANONICAL_CONSENT_CATALOG,
@@ -188,11 +194,14 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 		const batchBtnTag = html.match(/<button[^>]*data-testid="btn-batch-sign-consents"[^>]*>/)?.[0] ?? "";
 		assert.ok(batchBtnTag.includes("bg-[var(--primary)]"), "Batch sign button must use canonical bg-[var(--primary)] CTA");
 		assert.ok(html.includes("Подписать пакет согласий"));
-		const primaryCtaCount = (html.match(/<button[^>]*class="[^"]*(?:bg-\[var\(--primary\)\]|bg-\[var\(--teal)/g) ?? []).length;
+		const primaryCtaCount = findButtonTags(html).filter((tag) =>
+			isPrimaryButtonClass(getTagClassAttr(tag)),
+		).length;
 		assert.equal(primaryCtaCount, 1, "Must render strictly ONE filled Primary CTA button on the modal");
 		const printBlankTag = html.match(/<button[^>]*data-testid="btn-print-blank-consent"[^>]*>/)?.[0] ?? "";
-		assert.equal(printBlankTag.includes("bg-[var(--primary)]"), false, "Print blank button must be Secondary, not Primary");
-		assert.equal(printBlankTag.includes("bg-[var(--teal"), false, "Print blank button must not use teal background");
+		const printBlankCls = getTagClassAttr(printBlankTag);
+		assert.equal(printBlankCls.includes("bg-[var(--primary)]"), false, "Print blank button must be Secondary, not Primary");
+		assert.equal(BARE_TEAL_BG_RE.test(printBlankCls), false, "Print blank button must not use bare teal background");
 	});
 
 	it("2.3. Mandate 8x & 8ap: Zero raw bureaucratic circular numbers in user buttons and labels", () => {

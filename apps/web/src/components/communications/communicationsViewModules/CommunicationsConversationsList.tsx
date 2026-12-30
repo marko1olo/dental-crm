@@ -20,9 +20,9 @@ export function CommunicationsConversationsList({
 	communicationStatusLabels, completeCommunicationTask,
 	documentKindsForCommunicationTask, documentLabels, formatDateTime,
 	onGoToSchedule, openCommunicationTaskDocumentWorkflow,
-	staffRoleLabels, communicationNoteDescriptionId,
+	staffRoleLabels, communicationNoteDescriptionId, initialShowDeliveryTools = false,
 }: CommunicationsConversationsListProps) {
-	const [showDeliveryTools, setShowDeliveryTools] = useState(false);
+	const [showDeliveryTools, setShowDeliveryTools] = useState(initialShowDeliveryTools);
 	const visibleTasks = tasksSlice.visibleItems ?? [];
 	const isCompletelyEmpty = visibleTasks.length === 0 && journal.phase === "empty" && !communicationSummaryHasNumbers;
 	const supportsCampaigns = hasCapability(
@@ -48,7 +48,7 @@ export function CommunicationsConversationsList({
 					>
 						<div className="pt-2 flex justify-center">
 							<DenteButton
-								variant="primary"
+								variant={showDeliveryTools ? "secondary" : "primary"}
 								type="button"
 								data-testid="communications-empty-connect-btn"
 								onClick={() => openSettingsSection("integrations")}

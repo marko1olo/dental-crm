@@ -13,7 +13,7 @@ import {
 } from "./AppointmentQuickActions";
 
 describe("AppointmentQuickActions", () => {
-	it("renders all 6 status pills with correct Russian labels and accessible attributes", () => {
+	it("renders all 7 status pills with correct Russian labels and accessible attributes", () => {
 		const html = renderToString(
 			React.createElement(AppointmentQuickActions, {
 				appointmentId: "appt-123",
@@ -29,6 +29,7 @@ describe("AppointmentQuickActions", () => {
 		assert.ok(html.includes("Подтвердить"), "должна быть кнопка «Подтвердить»");
 		assert.ok(html.includes("Опоздал"), "должна быть кнопка «Опоздал»");
 		assert.ok(html.includes("Не пришел"), "должна быть кнопка «Не пришел»");
+		assert.ok(html.includes("Отменен"), "должна быть кнопка «Отменен»");
 		assert.ok(
 			html.includes('data-testid="appointment-quick-actions-appt-123"'),
 			"должен быть data-testid с ID записи",

@@ -42,3 +42,31 @@ export function findDisabledButtonTags(html: string): string[] {
 export function hasDisabledButtonAttr(html: string): boolean {
 	return findDisabledButtonTags(html).length > 0;
 }
+
+/**
+ * Matches bare `bg-[var(--teal)]` or `bg-[var(--teal, <fallback>)]` (including variant/! prefixes)
+ * without an alpha slash (`/10`, `/15`) and without matching semantic tokens like
+ * `bg-[var(--teal-soft)]`, `bg-[var(--teal-surface)]`, or `bg-[var(--teal-border)]`.
+ */
+export const BARE_TEAL_BG_RE =
+	/(?:^|[\s:!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
+
+/** Same as `BARE_TEAL_BG_RE`, excluding pseudo/state variants (`hover:`, `focus:`) for resting CTA counts. */
+export const RESTING_BARE_TEAL_BG_RE =
+	/(?:^|[\s!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
+
+/** Returns the `class="..."` attribute value from a `<button ...>` opening tag or attrs slice. */
+export function getTagClassAttr(attrsOrTag: string): string {
+	const match = attrsOrTag.match(/\bclass="([^"]*)"/i);
+	return match ? match[1] : "";
+}
+
+/** True when a button class string represents a filled Primary CTA button. */
+export function isPrimaryButtonClass(cls: string): boolean {
+	return (
+		/(?:^|\s)bg-\[var\(--primary\)\](?:\s|$)/.test(cls) ||
+		cls.includes("primary-button") ||
+		cls.includes("dente-btn-primary") ||
+		RESTING_BARE_TEAL_BG_RE.test(cls)
+	);
+}
