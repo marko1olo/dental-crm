@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, lte, ne } from "drizzle-orm";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
@@ -757,6 +758,10 @@ export async function handleManageInventoryLab(
 				if (!order) {
 					return buildNotFoundOutcome("Зуботехнический наряд не найден.");
 				}
+				const paidKop =
+					args.amountKopecks !== undefined
+						? BigInt(requireSafeKopecksNumber(args.amountKopecks, "amountKopecks"))
+						: BigInt(requireSafeKopecksNumber(order.labCostKopecks, "labCostKopecks"));
 				const [updatedOrder] = await tx
 					.update(labOrders)
 					.set({
@@ -767,7 +772,6 @@ export async function handleManageInventoryLab(
 					})
 					.where(and(eq(labOrders.id, order.id), eq(labOrders.organizationId, orgId)))
 					.returning();
-				const paidKop = BigInt(args.amountKopecks ?? Number(order.labCostKopecks ?? 0n));
 				return {
 					success: true,
 					labOrderId: updatedOrder?.id ?? order.id,

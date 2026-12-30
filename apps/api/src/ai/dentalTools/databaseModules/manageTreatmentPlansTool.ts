@@ -12,6 +12,7 @@ import {
 } from "@dental/shared/clinical/bundles";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	patientInvoices,
 	patients,
@@ -213,7 +214,7 @@ async function recomputePlanTotalInTx(
 		.update(treatmentPlans)
 		.set({
 			totalPriceKopecks: total,
-			totalPrice: kopecksToNumericString(Number(total)),
+			totalPrice: kopecksToNumericString(total),
 			version: sql`${treatmentPlans.version} + 1`,
 			updatedAt: new Date(),
 		})
@@ -284,7 +285,9 @@ export async function handleManageTreatmentPlans(
 							totalPriceKopecks: total ? total.kopecks : null,
 							totalPriceFormatted: total ? total.formatted : null,
 							matchedTotalPriceKopecks:
-								totalKopecks > 0n ? Number(totalKopecks) : 0,
+								totalKopecks > 0n
+									? requireSafeKopecksNumber(totalKopecks, "matchedTotalPriceKopecks")
+									: 0,
 							requiresManualPricing: hasUnresolved,
 							unresolvedServices,
 							itemsCount: b.items.length,
@@ -498,8 +501,8 @@ export async function handleManageTreatmentPlans(
 						priceId: it.priceId,
 						name: it.name,
 						quantity: it.quantity,
-						price: kopecksToNumericString(Number(unitKop)),
-						discount: kopecksToNumericString(Number(itemDiscKop)),
+						price: kopecksToNumericString(unitKop),
+						discount: kopecksToNumericString(itemDiscKop),
 						priceKopecks: unitKop,
 						discountKopecks: itemDiscKop,
 						phase: it.phase,
@@ -586,8 +589,8 @@ export async function handleManageTreatmentPlans(
 						priceId: args.priceId,
 						name: args.name,
 						quantity: args.quantity,
-						price: kopecksToNumericString(Number(unitKop)),
-						discount: kopecksToNumericString(Number(discKop)),
+						price: kopecksToNumericString(unitKop),
+						discount: kopecksToNumericString(discKop),
 						priceKopecks: unitKop,
 						discountKopecks: discKop,
 						phase: args.phase,
@@ -637,12 +640,12 @@ export async function handleManageTreatmentPlans(
 				if (args.unitPriceKopecks !== undefined) {
 					const unitKop = BigInt(args.unitPriceKopecks);
 					patch.priceKopecks = unitKop;
-					patch.price = kopecksToNumericString(Number(unitKop));
+					patch.price = kopecksToNumericString(unitKop);
 				}
 				if (args.discountKopecks !== undefined) {
 					const discKop = BigInt(args.discountKopecks);
 					patch.discountKopecks = discKop;
-					patch.discount = kopecksToNumericString(Number(discKop));
+					patch.discount = kopecksToNumericString(discKop);
 				}
 				await tx
 					.update(treatmentPlanItemsNew)

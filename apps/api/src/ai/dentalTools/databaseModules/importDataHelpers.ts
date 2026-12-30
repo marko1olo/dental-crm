@@ -4,6 +4,7 @@
  */
 
 import { kopecksToRubles, parseStrictRublesToKopecks } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { patients, serviceCatalogItems } from "../../../db/schema.js";
 import type { ToolDbClient } from "./dbTypes.js";
 
@@ -72,7 +73,7 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 			continue;
 		}
 
-		const priceKopecks = parsedPriceKopecks;
+		const priceKopecks = requireSafeKopecksNumber(parsedPriceKopecks, "priceKopecks");
 		const priceNum = kopecksToRubles(priceKopecks);
 
 		validItems.push({
@@ -90,7 +91,7 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 				order804nCode: code.startsWith("A") || code.startsWith("B") ? code : null,
 				isActive: true,
 			},
-			sample: { code, title, priceRub: priceNum, priceKopecks: Number(priceKopecks), category: validCategory },
+			sample: { code, title, priceRub: priceNum, priceKopecks, category: validCategory },
 		});
 	}
 

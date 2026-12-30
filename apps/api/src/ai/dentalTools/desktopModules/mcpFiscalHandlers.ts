@@ -12,6 +12,7 @@ import {
 	type Ffd12VatRate,
 } from "@dental/shared";
 import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { clinics, organizations } from "../../../db/schema.js";
@@ -314,6 +315,46 @@ function toFiscalNumberOrString(value: unknown): number | string | null | undefi
 	return typeof value === "number" || typeof value === "string" ? value : null;
 }
 
+const STRICT_INTEGER_RE = /^-?\d+$/;
+
+function parseStrictFiscalKopecksArg(
+	raw: unknown,
+	field: string,
+	allowNullishZero: boolean,
+): number {
+	if (raw === null || raw === undefined) {
+		if (allowNullishZero) return 0;
+		throw new RangeError(`${field} не указан`);
+	}
+	if (typeof raw === "number" || typeof raw === "bigint") {
+		return requireSafeKopecksNumber(raw, field);
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (STRICT_INTEGER_RE.test(trimmed)) {
+			return requireSafeKopecksNumber(BigInt(trimmed), field);
+		}
+	}
+	throw new RangeError(`${field} должен быть целым числом копеек: ${String(raw)}`);
+}
+
+function parseFiscalNumberArg(raw: unknown, field: string): number {
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw)) {
+			throw new RangeError(`${field} должен быть конечным числом: ${String(raw)}`);
+		}
+		return raw;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (trimmed.length > 0) {
+			const parsed = Number(trimmed);
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	throw new RangeError(`${field} должен быть конечным числом: ${String(raw)}`);
+}
+
 function parseFiscalRawItems(value: unknown): FiscalReceiptRawItem[] {
 	if (!Array.isArray(value)) return [];
 	const items: FiscalReceiptRawItem[] = [];
@@ -321,10 +362,16 @@ function parseFiscalRawItems(value: unknown): FiscalReceiptRawItem[] {
 		if (!isPlainRecord(entry)) continue;
 		items.push({
 			name: typeof entry.name === "string" ? entry.name : null,
-			priceKopecks: typeof entry.priceKopecks === "number" ? entry.priceKopecks : null,
+			priceKopecks:
+				typeof entry.priceKopecks === "number" || typeof entry.priceKopecks === "bigint"
+					? entry.priceKopecks
+					: null,
 			priceRub: toFiscalNumberOrString(entry.priceRub),
 			quantity: toFiscalNumberOrString(entry.quantity),
-			amountKopecks: typeof entry.amountKopecks === "number" ? entry.amountKopecks : null,
+			amountKopecks:
+				typeof entry.amountKopecks === "number" || typeof entry.amountKopecks === "bigint"
+					? entry.amountKopecks
+					: null,
 			amountRub: toFiscalNumberOrString(entry.amountRub),
 		});
 	}
@@ -333,10 +380,10 @@ function parseFiscalRawItems(value: unknown): FiscalReceiptRawItem[] {
 
 export interface FiscalReceiptRawItem {
 	name?: string | null | undefined;
-	priceKopecks?: number | null | undefined;
+	priceKopecks?: number | bigint | null | undefined;
 	priceRub?: number | string | null | undefined;
 	quantity?: number | string | null | undefined;
-	amountKopecks?: number | null | undefined;
+	amountKopecks?: number | bigint | null | undefined;
 	amountRub?: number | string | null | undefined;
 }
 
@@ -462,11 +509,19 @@ export async function handleAtolCall(
 	}
 
 	if (toolName === "print_receipt") {
-		const totalKopecks = Number(args.totalKopecks ?? 0);
-		if (!Number.isFinite(totalKopecks) || totalKopecks < 0 || !Number.isInteger(totalKopecks)) {
+		let totalKopecks: number;
+		try {
+			totalKopecks = parseStrictFiscalKopecksArg(args.totalKopecks, "totalKopecks", true);
+		} catch (err: unknown) {
 			return {
 				success: false,
-				error: "Ошибка валидации 54-ФЗ: totalKopecks должен быть целым неотрицательным числом копеек (Mandate 8i).",
+				error: `Ошибка валидации чека: ${err instanceof Error ? err.message : "totalKopecks должен быть целым неотрицательным числом копеек."}`,
+			};
+		}
+		if (totalKopecks < 0) {
+			return {
+				success: false,
+				error: "Ошибка валидации чека: totalKopecks должен быть целым неотрицательным числом копеек.",
 			};
 		}
 		const paymentTypeRaw = String(args.paymentType || "cash");
@@ -519,31 +574,40 @@ export async function handleAtolCall(
 				error: cashier.error,
 			};
 		}
-		const payload = FiscalReceiptFactory.buildFfd12Receipt({
-			operationType: "income",
-			taxationSystem: taxation.taxationSystem,
-			patientId: resolvedPatientId,
-			payerType: "physical_person",
-			addendumConfirmed: true,
-			cashierFullName: cashier.cashierFullName,
-			cashierInn: optionalString(args.cashierInn),
-			customerContact,
-			totalKopecks,
-			cashKopecks: mappedPayments.cashKopecks,
-			electronicCardKopecks: mappedPayments.electronicCardKopecks,
-			sbpKopecks: mappedPayments.sbpKopecks,
-			prepaidKopecks: mappedPayments.prepaidKopecks,
-			creditKopecks: mappedPayments.creditKopecks,
-			items:
+		let receiptItems: ReturnType<typeof FiscalReceiptFactory.buildFfd12Receipt>["items"];
+		try {
+			receiptItems =
 				rawItems.length > 0
 					? rawItems.map((item: FiscalReceiptRawItem) => {
-							const priceKop = Number.isInteger(item.priceKopecks)
-								? Number(item.priceKopecks)
-								: rublesToKopecks(Number(item.priceRub || 0));
-							const qty = Number(item.quantity || 1);
-							const amountKop = Number.isInteger(item.amountKopecks)
-								? Number(item.amountKopecks)
-								: multiplyKopecks(priceKop, Math.max(1, Math.round(qty)));
+							const priceKop =
+								item.priceKopecks !== null && item.priceKopecks !== undefined
+									? requireSafeKopecksNumber(item.priceKopecks, "item.priceKopecks")
+									: item.priceRub !== null && item.priceRub !== undefined
+										? requireSafeKopecksNumber(
+												rublesToKopecks(parseFiscalNumberArg(item.priceRub, "item.priceRub")),
+												"item.priceRub",
+											)
+										: 0;
+							if (priceKop < 0) {
+								throw new RangeError(`item.priceKopecks не может быть отрицательным: ${priceKop}`);
+							}
+							const qty =
+								item.quantity !== null && item.quantity !== undefined
+									? parseFiscalNumberArg(item.quantity, "item.quantity")
+									: 1;
+							if (qty <= 0) {
+								throw new RangeError(`item.quantity должен быть больше 0: ${qty}`);
+							}
+							const amountKop =
+								item.amountKopecks !== null && item.amountKopecks !== undefined
+									? requireSafeKopecksNumber(item.amountKopecks, "item.amountKopecks")
+									: requireSafeKopecksNumber(
+											multiplyKopecks(priceKop, Math.max(1, Math.round(qty))),
+											"item.amountKopecks",
+										);
+							if (amountKop < 0) {
+								throw new RangeError(`item.amountKopecks не может быть отрицательным: ${amountKop}`);
+							}
 							return {
 								name: String(item.name || "Стоматологические услуги"),
 								priceKopecks: priceKop,
@@ -560,11 +624,33 @@ export async function handleAtolCall(
 								priceKopecks: totalKopecks,
 								quantity: 1,
 								amountKopecks: totalKopecks,
-								method: "full_payment",
-								subject: "service",
+								method: "full_payment" as const,
+								subject: "service" as const,
 								vatRate: taxation.vatRate,
 							},
-						],
+						];
+		} catch (err: unknown) {
+			return {
+				success: false,
+				error: `Ошибка валидации позиции чека: ${err instanceof Error ? err.message : "некорректная сумма или количество."}`,
+			};
+		}
+		const payload = FiscalReceiptFactory.buildFfd12Receipt({
+			operationType: "income",
+			taxationSystem: taxation.taxationSystem,
+			patientId: resolvedPatientId,
+			payerType: "physical_person",
+			addendumConfirmed: true,
+			cashierFullName: cashier.cashierFullName,
+			cashierInn: optionalString(args.cashierInn),
+			customerContact,
+			totalKopecks,
+			cashKopecks: mappedPayments.cashKopecks,
+			electronicCardKopecks: mappedPayments.electronicCardKopecks,
+			sbpKopecks: mappedPayments.sbpKopecks,
+			prepaidKopecks: mappedPayments.prepaidKopecks,
+			creditKopecks: mappedPayments.creditKopecks,
+			items: receiptItems,
 		});
 
 		const timeZone =
@@ -666,13 +752,19 @@ export async function handleShtrihCall(
 	}
 
 	if (toolName === "fiscal_sale") {
-		const rawTotalKopecks = args.totalKopecks;
-		const totalKopecks =
-			typeof rawTotalKopecks === "number" ? rawTotalKopecks : Number(rawTotalKopecks);
-		if (!Number.isFinite(totalKopecks) || totalKopecks < 0 || !Number.isInteger(totalKopecks)) {
+		let totalKopecks: number;
+		try {
+			totalKopecks = parseStrictFiscalKopecksArg(args.totalKopecks, "totalKopecks", false);
+		} catch (err: unknown) {
 			return {
 				success: false,
-				error: "Ошибка валидации Штрих-М: totalKopecks должен быть целым неотрицательным числом копеек.",
+				error: `Ошибка валидации чека Штрих-М: ${err instanceof Error ? err.message : "totalKopecks должен быть целым неотрицательным числом копеек."}`,
+			};
+		}
+		if (totalKopecks < 0) {
+			return {
+				success: false,
+				error: "Ошибка валидации чека Штрих-М: totalKopecks должен быть целым неотрицательным числом копеек.",
 			};
 		}
 		const resolvedPatientId =

@@ -8,6 +8,7 @@ import {
 	resolveCostKopecks,
 	type SupplierPurchaseOrder,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { InventoryTransactionInsert } from "./auditLogging.js";
 
 export function resolveDeficitAndOverdraft(params: {
@@ -45,7 +46,13 @@ export function resolveDeficitAndOverdraft(params: {
 		metadata,
 	} = params;
 
-	const resolvedDefaultCostKopecks = Number(resolveCostKopecks(inv.unitCostKopecks, inv.unitCostRub));
+	if (inv.unitCostKopecks !== null && inv.unitCostKopecks !== undefined) {
+		requireSafeKopecksNumber(inv.unitCostKopecks, "unitCostKopecks");
+	}
+	const resolvedDefaultCostKopecks = requireSafeKopecksNumber(
+		resolveCostKopecks(inv.unitCostKopecks, inv.unitCostRub),
+		"unitCostKopecks",
+	);
 
 	const additionalTransactions: InventoryTransactionInsert[] = [];
 	let isOverdraft = false;

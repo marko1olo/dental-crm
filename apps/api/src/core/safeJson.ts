@@ -43,3 +43,18 @@ export function toSafeKopecksNumber(value: number | bigint | null | undefined, f
 	}
 	return fallback;
 }
+
+/**
+ * Строго преобразует bigint/number копеек в безопасное целое JS-число.
+ * Для null/undefined возвращает 0; для NaN, Infinity, дробных и значений вне ±MAX_SAFE_INTEGER бросает RangeError.
+ */
+export function requireSafeKopecksNumber(
+	raw: number | bigint | null | undefined,
+	field: string,
+): number {
+	if (raw === null || raw === undefined) return 0;
+	if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
+		throw new RangeError(`${field} out of safe integer range: ${String(raw)}`);
+	}
+	return toSafeKopecksNumber(raw, Number.NaN);
+}

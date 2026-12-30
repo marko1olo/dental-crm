@@ -6,6 +6,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
@@ -68,17 +69,27 @@ export async function handleSearchServices(args: SearchServicesInput, context: D
 			found: true,
 			query,
 			totalCount: clinicItems.length,
-			results: clinicItems.map((item) => ({
-				code: item.code || item.order804nCode || "ПОЗ-1",
-				serviceCode: item.code || item.order804nCode || "ПОЗ-1",
-				regulatoryCode: item.order804nCode || item.code,
-				title: item.title,
-				category: item.category,
-				priceRub: kopecksToRubles(Number(item.basePriceKopecks ?? item.priceKopecks ?? 0)),
-				priceKopecks: item.priceKopecks != null ? Number(item.priceKopecks) : null,
-				basePriceKopecks: item.basePriceKopecks != null ? Number(item.basePriceKopecks) : null,
-				source: "clinic_pricelist" as const,
-			})),
+			results: clinicItems.map((item) => {
+				const priceKopecks =
+					item.priceKopecks != null
+						? requireSafeKopecksNumber(item.priceKopecks, "priceKopecks")
+						: null;
+				const basePriceKopecks =
+					item.basePriceKopecks != null
+						? requireSafeKopecksNumber(item.basePriceKopecks, "basePriceKopecks")
+						: null;
+				return {
+					code: item.code || item.order804nCode || "ПОЗ-1",
+					serviceCode: item.code || item.order804nCode || "ПОЗ-1",
+					regulatoryCode: item.order804nCode || item.code,
+					title: item.title,
+					category: item.category,
+					priceRub: kopecksToRubles(basePriceKopecks ?? priceKopecks ?? 0),
+					priceKopecks,
+					basePriceKopecks,
+					source: "clinic_pricelist" as const,
+				};
+			}),
 		};
 	}
 

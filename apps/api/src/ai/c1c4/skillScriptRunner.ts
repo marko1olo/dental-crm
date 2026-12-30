@@ -11,12 +11,14 @@ import {
 	type RunSkillScriptResult,
 } from "@dental/shared";
 import { desc, eq, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	copilotPendingActions,
 	drRestoreDrillRuns,
 	payments,
 } from "../../db/schema.js";
+import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { BUILTIN_SKILL_SCRIPTS_BY_KEY } from "../builtinSkills/builtinSkillBundles.js";
@@ -278,9 +280,17 @@ export async function runBuiltinSkillScript(
 						.from(payments)
 						.where(eq(payments.organizationId, input.organizationId)),
 				);
+				const rawTotalKopecks = row?.totalKopecks;
+				const totalKopecksBig =
+					rawTotalKopecks === null || rawTotalKopecks === undefined
+						? 0n
+						: toBigIntKopecks(rawTotalKopecks);
 				return {
 					paymentsCount: row?.totalCount ?? 0,
-					totalRevenueKopecks: Number(row?.totalKopecks ?? 0),
+					totalRevenueKopecks: requireSafeKopecksNumber(
+						totalKopecksBig,
+						"totalRevenueKopecks",
+					),
 				};
 			}
 			throw new SkillScriptSecurityError(

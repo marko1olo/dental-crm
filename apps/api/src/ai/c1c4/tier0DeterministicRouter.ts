@@ -5,9 +5,9 @@ import {
 	type Tier0RouteResult,
 } from "@dental/shared";
 import { and, eq, ilike, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { appointments, services } from "../../db/schema.js";
-import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 export async function routeTier0DeterministicWithDb(input: {
@@ -77,7 +77,7 @@ export async function routeTier0DeterministicWithDb(input: {
 					.limit(8),
 			);
 			const formatted = rows.map((r) => {
-				const safeKop = toSafeKopecksNumber(r.priceKopecks ?? 0n);
+				const safeKop = requireSafeKopecksNumber(r.priceKopecks, "priceKopecks");
 				return {
 					id: r.id,
 					code: r.code,

@@ -5,6 +5,7 @@
 
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { treatmentItems } from "../../../db/schema.js";
 import {
 	projectTreatmentItemSnapshot,
@@ -47,10 +48,12 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 	const qty = Math.max(1, Math.round(args.quantity ?? 1));
 	const unitKopecks =
 		args.priceKopecks !== undefined
-			? BigInt(args.priceKopecks)
-			: BigInt(rublesToKopecks(args.priceRub ?? 0));
+			? BigInt(requireSafeKopecksNumber(args.priceKopecks, "priceKopecks"))
+			: BigInt(requireSafeKopecksNumber(rublesToKopecks(args.priceRub ?? 0), "priceRub"));
 	const kopecks = unitKopecks * BigInt(qty);
-	const totalPrice = kopecksToRub(kopecks);
+	const unitPriceKopecks = requireSafeKopecksNumber(unitKopecks, "unitPriceKopecks");
+	const totalPriceKopecks = requireSafeKopecksNumber(kopecks, "totalPriceKopecks");
+	const totalPrice = kopecksToRub(totalPriceKopecks);
 	const totalPriceFormatted = formatKopecksToRub(kopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
@@ -61,11 +64,11 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 			patientId: args.patientId,
 			title: args.title,
 			toothCode: args.toothCode ?? null,
-			unitPriceKopecks: Number(unitKopecks),
-			totalPriceKopecks: Number(kopecks),
+			unitPriceKopecks,
+			totalPriceKopecks,
 			totalPriceFormatted,
 			totalPriceRub: totalPrice,
-			amountKopecks: Number(kopecks),
+			amountKopecks: totalPriceKopecks,
 			status: "confirmation_required",
 			message: `Требуется подтверждение фиксации процедуры «${args.title}» (${totalPriceFormatted}) в карте пациента.`,
 		};
@@ -120,11 +123,11 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 		patientId: args.patientId,
 		title: args.title,
 		toothCode: args.toothCode ?? null,
-		unitPriceKopecks: Number(unitKopecks),
-		totalPriceKopecks: Number(kopecks),
+		unitPriceKopecks,
+		totalPriceKopecks,
 		totalPriceFormatted,
 		totalPriceRub: totalPrice,
-		amountKopecks: Number(kopecks),
+		amountKopecks: totalPriceKopecks,
 		status: "completed",
 		message: `Процедура «${args.title}» (${totalPriceFormatted}) зафиксирована в медицинской карте приёма.`,
 	};

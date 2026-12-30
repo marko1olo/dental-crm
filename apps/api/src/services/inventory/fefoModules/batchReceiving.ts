@@ -5,6 +5,7 @@
 
 import { convertInventoryUnit, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { inventoryItems, stockBatches } from "../../../db/schema/inventory.js";
 import type { DbTransaction, ReceiveBatchInput } from "./types.js";
 import { validateAndNormalizeBatch } from "./batchValidationAndLabeling.js";
@@ -106,7 +107,7 @@ export async function receiveBatch(
 			: purchasePricePerUnit != null
 				? BigInt(rublesToKopecks(purchasePricePerUnit))
 				: (inv.unitCostKopecks ?? 0n);
-	const resolvedUnitCostKopecksNum = Number(resolvedUnitCostKopecksBig);
+	requireSafeKopecksNumber(resolvedUnitCostKopecksBig, "purchasePricePerUnitKopecks");
 	const purchasePriceKopecks = resolvedUnitCostKopecksBig;
 
 	const [createdBatch] = await tx

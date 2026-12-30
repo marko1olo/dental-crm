@@ -5,6 +5,7 @@
 
 import { allocateGlobalDiscountCents, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { invoiceItems, patientInvoices, treatmentItems } from "../../../db/schema.js";
 import {
 	projectPatientInvoiceSnapshot,
@@ -69,12 +70,12 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 	const processedItems = args.items.map((item) => {
 		const qty = BigInt(Math.max(1, Math.round(item.quantity ?? 1)));
 		const unitKopecks = item.priceKopecks !== undefined
-			? BigInt(item.priceKopecks)
+			? BigInt(requireSafeKopecksNumber(item.priceKopecks, "priceKopecks"))
 			: item.unitKopecks !== undefined
-			? BigInt(item.unitKopecks)
-			: BigInt(rublesToKopecks(item.priceRub ?? 0));
+			? BigInt(requireSafeKopecksNumber(item.unitKopecks, "unitKopecks"))
+			: BigInt(requireSafeKopecksNumber(rublesToKopecks(item.priceRub ?? 0), "priceRub"));
 		const lineKopecks = item.lineKopecks !== undefined
-			? BigInt(item.lineKopecks)
+			? BigInt(requireSafeKopecksNumber(item.lineKopecks, "lineKopecks"))
 			: unitKopecks * qty;
 		subtotalKopecks += lineKopecks;
 		return {
@@ -82,19 +83,26 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			qtyNumber: Number(qty),
 			unitKopecks,
 			lineKopecks,
-			unitPriceKopecks: Number(unitKopecks),
-			priceKopecks: Number(lineKopecks),
+			unitPriceKopecks: requireSafeKopecksNumber(unitKopecks, "unitPriceKopecks"),
+			priceKopecks: requireSafeKopecksNumber(lineKopecks, "priceKopecks"),
 		};
 	});
 
-	const discountKopecks = args.discountKopecks !== undefined && args.discountKopecks > 0
-		? BigInt(args.discountKopecks)
-		: BigInt(rublesToKopecks(args.discountRub ?? 0));
+	const validatedDiscountKop =
+		args.discountKopecks !== undefined
+			? requireSafeKopecksNumber(args.discountKopecks, "discountKopecks")
+			: 0;
+	const discountKopecks = validatedDiscountKop > 0
+		? BigInt(validatedDiscountKop)
+		: BigInt(requireSafeKopecksNumber(rublesToKopecks(args.discountRub ?? 0), "discountRub"));
 	const totalKopecks = subtotalKopecks > discountKopecks ? subtotalKopecks - discountKopecks : 0n;
 
-	const subtotalRub = kopecksToRub(subtotalKopecks);
-	const discountRub = kopecksToRub(discountKopecks);
-	const totalAmountRub = kopecksToRub(totalKopecks);
+	const subtotalKopecksNum = requireSafeKopecksNumber(subtotalKopecks, "subtotalKopecks");
+	const discountKopecksNum = requireSafeKopecksNumber(discountKopecks, "discountKopecks");
+	const totalKopecksNum = requireSafeKopecksNumber(totalKopecks, "amountKopecks");
+	const subtotalRub = kopecksToRub(subtotalKopecksNum);
+	const discountRub = kopecksToRub(discountKopecksNum);
+	const totalAmountRub = kopecksToRub(totalKopecksNum);
 	const totalFormatted = formatKopecksToRub(totalKopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
@@ -107,9 +115,9 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			subtotalRub,
 			discountRub,
 			totalAmountRub,
-			amountKopecks: Number(totalKopecks),
-			subtotalKopecks: Number(subtotalKopecks),
-			discountKopecks: Number(discountKopecks),
+			amountKopecks: totalKopecksNum,
+			subtotalKopecks: subtotalKopecksNum,
+			discountKopecks: discountKopecksNum,
 			status: "confirmation_required",
 			message: `Требуется подтверждение выставления счёта на сумму ${totalFormatted}.`,
 		};
@@ -212,9 +220,9 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 		subtotalRub,
 		discountRub,
 		totalAmountRub,
-		amountKopecks: Number(totalKopecks),
-		subtotalKopecks: Number(subtotalKopecks),
-		discountKopecks: Number(discountKopecks),
+		amountKopecks: totalKopecksNum,
+		subtotalKopecks: subtotalKopecksNum,
+		discountKopecks: discountKopecksNum,
 		status: "draft_in_cashier",
 		message: `Создали счёт на ${totalFormatted} и отправили в кассу.`,
 	};
