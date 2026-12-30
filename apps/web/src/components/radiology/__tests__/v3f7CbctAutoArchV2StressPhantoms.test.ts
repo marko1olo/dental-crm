@@ -238,14 +238,14 @@ describe("V3-F7 CBCT Auto-Arch v2 — 5 Real-World Voxel Stress Phantoms", () =>
 		}
 	});
 
-	it("Panoramic Z-clamp: explicit out-of-bounds centerZMm clamps inside volume Z to prevent bottom black vacuum band", () => {
-		// Depth=90 @ 1.0mm -> Z in [-45..+45], heightMm=78 -> allowed centerZ in [-6..+6]
+	it("Panoramic Z-clamp: auto mode clamps shifted arch inside volume Z while explicit centerZMm respects clinician override (8e)", () => {
+		// Depth=90 @ 1.0mm -> Z in [-45..+45], heightMm=78 -> auto allowed centerZ in [-6..+6]
 		const volume = createEmptyCbctVolume(120, 120, 90, 1.0, -1000);
 		(volume as { originMm: { x: number; y: number; z: number } }).originMm = { x: -60, y: -80, z: -45 };
 		for (const a of DEFAULT_MANDIBULAR_ARCH_ANCHORS) {
 			paintSphereHU(volume, a.positionMm.x, a.positionMm.y, -24.0, 4.0, 1500);
 		}
-		// Fill soft tissue across the whole physical Z range so bottom row is non-zero once clamped!
+		// Fill soft tissue across the whole physical Z range so bottom row is non-zero once auto-clamped
 		const data = volume.data!;
 		const sliceVox = 120 * 120;
 		for (let z = 0; z < 90; z++) {
@@ -257,8 +257,8 @@ describe("V3-F7 CBCT Auto-Arch v2 — 5 Real-World Voxel Stress Phantoms", () =>
 			}
 		}
 		const arch = autoDetectDentalArch(volume, "mandible");
-		const pano = reconstructPanoramicView(volume, arch, {
-			centerZMm: -24.0, // deliberately pushes -24 - 39 = -63mm (18mm below -45mm!)
+		// 1. Auto mode (centerZMm omitted): clamps shifted arch (-24 mm) inside [-6..+6] (parity with WebGL2)
+		const autoPano = reconstructPanoramicView(volume, arch, {
 			heightMm: 78.0,
 			widthPx: 180,
 			heightPx: 78,
@@ -266,14 +266,45 @@ describe("V3-F7 CBCT Auto-Arch v2 — 5 Real-World Voxel Stress Phantoms", () =>
 			airCutoffHU: -1000,
 			opgExtendRetromolarMm: 0,
 		});
-		assert.ok(pano.centerZMm >= -6.5 && pano.centerZMm <= 6.5, `Expected clamped centerZMm in [-6..6], got ${pano.centerZMm}`);
-		// Verify bottom rows contain real soft tissue (NOT 23% black vacuum!)
-		let bottomRowNonZero = 0;
-		const lastRow = (pano.heightPx - 1) * pano.widthPx * 4;
-		for (let x = 0; x < pano.widthPx; x++) {
-			if ((pano.pixelData[lastRow + x * 4] ?? 0) > 0) bottomRowNonZero++;
+		assert.ok(
+			autoPano.centerZMm >= -6.5 && autoPano.centerZMm <= 6.5,
+			`Expected auto-clamped centerZMm in [-6..6], got ${autoPano.centerZMm}`,
+		);
+		let autoBottomNonZero = 0;
+		const autoLastRow = (autoPano.heightPx - 1) * autoPano.widthPx * 4;
+		for (let x = 0; x < autoPano.widthPx; x++) {
+			if ((autoPano.pixelData[autoLastRow + x * 4] ?? 0) > 0) autoBottomNonZero++;
 		}
-		assert.ok(bottomRowNonZero > pano.widthPx * 0.4, `Bottom row vacuum leak: only ${bottomRowNonZero}/${pano.widthPx} non-zero`);
+		assert.ok(
+			autoBottomNonZero > autoPano.widthPx * 0.4,
+			`Auto-clamped bottom row vacuum leak: only ${autoBottomNonZero}/${autoPano.widthPx} non-zero`,
+		);
+
+		// 2. Explicit clinician override (centerZMm: -24.0): honored without silent override (parity with cbctPanoramicWebGlEngine.ts:252 & Mandate 8e)
+		const explicitPano = reconstructPanoramicView(volume, arch, {
+			centerZMm: -24.0, // deliberately pushes -24 - 39 = -63mm (18mm below -45mm)
+			heightMm: 78.0,
+			widthPx: 180,
+			heightPx: 78,
+			projectionMode: "film_opg",
+			airCutoffHU: -1000,
+			opgExtendRetromolarMm: 0,
+		});
+		assert.equal(
+			explicitPano.centerZMm,
+			-24.0,
+			`Explicit clinician centerZMm must be respected, got ${explicitPano.centerZMm}`,
+		);
+		let explicitBottomNonZero = 0;
+		const explicitLastRow = (explicitPano.heightPx - 1) * explicitPano.widthPx * 4;
+		for (let x = 0; x < explicitPano.widthPx; x++) {
+			if ((explicitPano.pixelData[explicitLastRow + x * 4] ?? 0) > 0) explicitBottomNonZero++;
+		}
+		assert.equal(
+			explicitBottomNonZero,
+			0,
+			`Out-of-bounds bottom row below -45mm must stay pure black vacuum, got ${explicitBottomNonZero} lit px`,
+		);
 	});
 
 	it("Rejects thick inferior chin cortical plate in favor of opposing crowns around intraoral air gap (affine-scaled CBCT)", () => {

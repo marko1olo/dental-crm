@@ -5,6 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Settings2, Sliders, SunMoon, X } from "lucide-react";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../hooks/useOverlayEscapeStack";
 import {
 	CBCT_COLORMAP_PRESETS,
 	CbctColormapFlyout,
@@ -512,6 +513,36 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 			return "wl";
 		});
 	};
+
+	useOverlayEscapeStack({
+		id: "cbct-left-dock-wl-flyout",
+		isOpen: openFlyout === "wl",
+		priority: OVERLAY_PRIORITY.POPOVER,
+		onClose: () => {
+			setOpenFlyout(null);
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: "cbct-left-dock-colormap-flyout",
+		isOpen: openFlyout === "colormap",
+		priority: OVERLAY_PRIORITY.POPOVER,
+		onClose: () => {
+			setOpenFlyout(null);
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: "cbct-left-dock-slab-flyout",
+		isOpen: openFlyout === "slab",
+		priority: OVERLAY_PRIORITY.POPOVER,
+		onClose: () => {
+			setOpenFlyout(null);
+			return true;
+		},
+	});
 
 	const wlFlyoutDialog =
 		openFlyout === "wl" ? (

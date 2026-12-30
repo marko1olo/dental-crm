@@ -222,7 +222,7 @@ function computeLegacyNoFogFilmTone(
 	gamma = 1.12,
 	airCutoffHU = -500,
 ): number {
-	const softVacHU = Math.min(-950, airCutoffHU - 450);
+	const softVacHU = airCutoffHU <= -950 && airCutoffHU >= -1050 ? -1000 : Math.min(-950, airCutoffHU - 450);
 	if (hu <= softVacHU) return 0;
 	const low = windowLevel - Math.max(1, windowWidth) * 0.5;
 	const invWW = 1.0 / Math.max(1, windowWidth);

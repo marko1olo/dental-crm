@@ -28,6 +28,35 @@ void main() {
 }
 `;
 
+export const PANORAMIC_METAL_SHOULDER_START = 0.82;
+export const PANORAMIC_METAL_SHOULDER_OUT = 0.76;
+export const PANORAMIC_FILM_CEIL = 246.0 / 255.0;
+
+/**
+ * C1 rational-log metal shoulder roll-off strictly above enamel (1:1 parity with
+ * `wrapOpgR4MetalShoulder` in `@dental/shared/radiology/opgR4SynthTone.ts`).
+ * Leaves values <= `uEnamelHi` unchanged; smoothly compresses high-HU crowns/posts
+ * without saturating to flat white or creating NaN/exp overflow.
+ */
+export function applyPanoramicMetalShoulder01(
+	u: number,
+	uEnamelHi = PANORAMIC_METAL_SHOULDER_START,
+	yEnamelHi = PANORAMIC_METAL_SHOULDER_OUT,
+	slopeAtEnamel = PANORAMIC_METAL_SHOULDER_OUT / PANORAMIC_METAL_SHOULDER_START,
+): number {
+	if (!Number.isFinite(u) || u <= uEnamelHi) {
+		return Math.max(0, Math.min(0.996, Number.isFinite(yEnamelHi) ? yEnamelHi : 0));
+	}
+	const du = Math.max(0, u - uEnamelHi);
+	const avail = Math.max(0.04, 0.992 - yEnamelHi);
+	const b = Math.max(0.55, Math.min(2.2, avail / Math.max(0.05, slopeAtEnamel)));
+	const frac = du / Math.max(1e-6, du + b);
+	const tx = Math.max(0, Math.min(12.0, du * 0.45));
+	const e2 = Math.exp(-2.0 * tx);
+	const th = (1.0 - e2) / Math.max(1e-6, 1.0 + e2);
+	return Math.max(0, Math.min(0.996, yEnamelHi + avail * (0.86 * frac + 0.14 * th)));
+}
+
 export function buildCbctPanoramicCurvedFragmentShader(volumeMode: "r16i" | "r16f"): string {
 	const isR16f = volumeMode === "r16f";
 	const samplerDecl = isR16f ? "sampler3D" : "isampler3D";
@@ -104,16 +133,27 @@ uniform vec4 u_variableTrough; // (enabled>0.5, antHalfMm, premolarHalfMm, molar
 uniform vec2 u_huCal; // (gain, offset) normalizing shifted/wide-range scanner intensities into calibrated HU
 
 /**
+ * C1 rational-log highlight shoulder strictly above enamel (1:1 parity with
+ * wrapOpgR4MetalShoulder in opgR4SynthTone.ts). Uses clamped exp() instead of
+ * tanh() to avoid WebGL2 driver quirks and overflow/NaN on extreme metal HU.
+ */
+float applyMetalShoulderRollOff(float u, float uEnamelHi, float yEnamelHi, float slopeAtEnamel) {
+    if (u <= uEnamelHi) return clamp(yEnamelHi, 0.0, 0.996);
+    float du = max(0.0, u - uEnamelHi);
+    float avail = max(0.04, 0.992 - yEnamelHi);
+    float b = clamp(avail / max(0.05, slopeAtEnamel), 0.55, 2.2);
+    float frac = du / max(1e-6, du + b);
+    float tx = clamp(du * 0.45, 0.0, 12.0);
+    float e2 = exp(-2.0 * tx);
+    float th = (1.0 - e2) / max(1e-6, 1.0 + e2);
+    return clamp(yEnamelHi + avail * (0.86 * frac + 0.14 * th), 0.0, 0.996);
+}
+
+/**
  * Physically calibrated non-saturating effective linear attenuation mu(HU)
  * for dental CBCT panoramic reconstruction (suppresses soft-tissue haze while
  * preserving dentin/enamel/gutta-percha separation).
  */
-float compressMetalHuForOpg(float hu) {
-    if (hu <= 1800.0) return hu;
-    float ex = (hu - 1800.0) / 1000.0;
-    return 1800.0 + 440.0 * (ex / (1.0 + 0.85 * ex));
-}
-
 float panoramicAttenuationWeight(float hu) {
     if (hu <= -500.0) return 0.0;
     if (hu <= 120.0) return ((hu + 500.0) / 620.0) * 0.14;
@@ -189,9 +229,10 @@ void main() {
         float yArch = a * xArch * xArch + b * xArch + c;
         ptMm = vec2(xArch, yArch);
         
-        // Tangent: dy/dx = 2*a*x + b
+        // Tangent: dy/dx = 2*a*x + b (guarded length prevents normalize(0) NaN)
         vec2 unnormTan = vec2(1.0, 2.0 * a * xArch + b);
-        tanVec = normalize(unnormTan);
+        float utLen = length(unnormTan);
+        tanVec = (utLen > 1e-4) ? (unnormTan / utLen) : vec2(1.0, 0.0);
         // Normal pointing outward: (-tan.y, tan.x)
         norm = vec2(-tanVec.y, tanVec.x);
     } else {
@@ -204,19 +245,33 @@ void main() {
         tanVec = vec2(-norm.y, norm.x);
         if (texDim.y > 1) {
             vec4 tanData = texelFetch(u_archSplineTexture, ivec2(splineCoord.x, 1), 0);
-            if (length(tanData.rg) > 1e-4) {
-                tanVec = normalize(tanData.rg);
+            float tdLen = length(tanData.rg);
+            if (tdLen > 1e-4) {
+                tanVec = tanData.rg / tdLen;
             }
         }
     }
     
-    // Ensure normal vector is normalized to prevent focal trough stretching
+    // Ensure normal vector is normalized (and finite) to prevent focal trough stretching
     float nLen = length(norm);
-    if (nLen > 1e-4) {
+    if (!isnan(nLen) && !isinf(nLen) && nLen > 1e-4) {
         norm = norm / nLen;
     } else {
         norm = vec2(0.0, 1.0);
     }
+    float tLen = length(tanVec);
+    if (!isnan(tLen) && !isinf(tLen) && tLen > 1e-4) {
+        tanVec = tanVec / tLen;
+    } else {
+        tanVec = vec2(-norm.y, norm.x);
+    }
+
+    // Guard invalid/non-positive spacing uniforms against NaN/Inf ray offsets
+    vec3 safeInvSpacing = vec3(
+        (u_invSpacingMm.x > 0.0 && !isnan(u_invSpacingMm.x) && !isinf(u_invSpacingMm.x)) ? u_invSpacingMm.x : 4.0,
+        (u_invSpacingMm.y > 0.0 && !isnan(u_invSpacingMm.y) && !isinf(u_invSpacingMm.y)) ? u_invSpacingMm.y : 4.0,
+        (u_invSpacingMm.z > 0.0 && !isnan(u_invSpacingMm.z) && !isinf(u_invSpacingMm.z)) ? u_invSpacingMm.z : 4.0
+    );
 
     // 2. Compute Z height in mm for this vertical row (with optional occlusal plane tilt leveling)
     float vY = (u_flipY == 1) ? (1.0 - v_uv.y) : v_uv.y;
@@ -224,7 +279,7 @@ void main() {
         ? clamp(dot(ptMm - u_tiltParams.zw, u_tiltParams.xy), -18.0, 18.0)
         : 0.0;
     float zMm = mix(u_zTopMm, u_zBottomMm, vY) + colZOffsetMm;
-    float vz = (zMm - u_originMm.z) * u_invSpacingMm.z;
+    float vz = (zMm - u_originMm.z) * safeInvSpacing.z;
     
     // Boundary check for Z slice outside volume depth: safe air background (-1000 HU)
     if (isnan(vz) || isinf(vz) || vz < 0.0 || vz > max(0.0, u_volumeDim.z - 1.0)) {
@@ -263,13 +318,15 @@ void main() {
     float wTissueSum = 0.0;
     float centerHU = -1000.0;
     int validCount = 0;
-    float softVacHU = min(-950.0, u_airCutoffHU - 450.0);
+    float softVacHU = (u_airCutoffHU <= -950.0 && u_airCutoffHU >= -1050.0)
+        ? -1000.0
+        : min(-950.0, u_airCutoffHU - 450.0);
 
     // Safe fallback to -1000 HU (ambient air) when all samples are out of volume
     float finalHU = -1000.0;
     if (u_projectionMode == 5) {
         // 5 = thin curved slice (0 mm): strictly 1 texture tap per pixel (no slab loop)
-        vec3 sliceVox = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, vz);
+        vec3 sliceVox = vec3((ptMm.x - u_originMm.x) * safeInvSpacing.x, (ptMm.y - u_originMm.y) * safeInvSpacing.y, vz);
         finalHU = samplePanoramicHU(sliceVox);
         centerHU = finalHU;
     } else {
@@ -283,7 +340,7 @@ void main() {
             for (int i = 0; i < safeSlabSamples; i++) {
                 float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
                 vec2 sampleMm = ptMm + norm * (factor * focalRadius);
-                vec3 vox = vec3((sampleMm.x - u_originMm.x) * u_invSpacingMm.x, (sampleMm.y - u_originMm.y) * u_invSpacingMm.y, vz);
+                vec3 vox = vec3((sampleMm.x - u_originMm.x) * safeInvSpacing.x, (sampleMm.y - u_originMm.y) * safeInvSpacing.y, vz);
                 float sHu = samplePanoramicHU(vox);
                 if (sHu > rayMaxRawHu) rayMaxRawHu = sHu;
             }
@@ -297,8 +354,8 @@ void main() {
             float gWeight = exp(-(factor * factor) * invTwoSigmaSq);
             vec2 sampleMm = ptMm + norm * t;
 
-            float vx = (sampleMm.x - u_originMm.x) * u_invSpacingMm.x;
-            float vy = (sampleMm.y - u_originMm.y) * u_invSpacingMm.y;
+            float vx = (sampleMm.x - u_originMm.x) * safeInvSpacing.x;
+            float vy = (sampleMm.y - u_originMm.y) * safeInvSpacing.y;
 
             vec3 vox = vec3(vx, vy, vz);
             float rawHu = samplePanoramicHU(vox);
@@ -307,7 +364,7 @@ void main() {
                 float marLift = -140.0 + (rawHu + 200.0) * 0.15;
                 effRawHu = mix(rawHu, marLift, metalBlend);
             }
-            float hu = isRadioMode ? compressMetalHuForOpg(effRawHu) : effRawHu;
+            float hu = effRawHu;
             if (i == centerIdx) centerHU = hu;
 
             if (hu > -999.0) {
@@ -364,14 +421,14 @@ void main() {
     // Uses centerHU (from the slab loop, 0 extra taps) to prevent off-center false edges.
     if (u_projectionMode != 5 && u_sharpenAmount > 0.001 && finalHU > u_airCutoffHU + 20.0 && centerHU > u_airCutoffHU + 20.0) {
         float sAmt = clamp(u_sharpenAmount, 0.0, 1.0) * 0.95;
-        float voxelStepXY = max(0.25, 1.0 / max(0.1, min(u_invSpacingMm.x, u_invSpacingMm.y)));
+        float voxelStepXY = max(0.25, 1.0 / max(0.1, min(safeInvSpacing.x, safeInvSpacing.y)));
         vec2 tanStepMm = tanVec * voxelStepXY;
-        float zStepMm = max(0.25, 1.0 / max(0.1, u_invSpacingMm.z));
+        float zStepMm = max(0.25, 1.0 / max(0.1, safeInvSpacing.z));
 
-        vec3 voxLeft  = vec3(((ptMm.x - tanStepMm.x) - u_originMm.x) * u_invSpacingMm.x, ((ptMm.y - tanStepMm.y) - u_originMm.y) * u_invSpacingMm.y, vz);
-        vec3 voxRight = vec3(((ptMm.x + tanStepMm.x) - u_originMm.x) * u_invSpacingMm.x, ((ptMm.y + tanStepMm.y) - u_originMm.y) * u_invSpacingMm.y, vz);
-        vec3 voxUp    = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm + zStepMm) - u_originMm.z) * u_invSpacingMm.z);
-        vec3 voxDown  = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm - zStepMm) - u_originMm.z) * u_invSpacingMm.z);
+        vec3 voxLeft  = vec3(((ptMm.x - tanStepMm.x) - u_originMm.x) * safeInvSpacing.x, ((ptMm.y - tanStepMm.y) - u_originMm.y) * safeInvSpacing.y, vz);
+        vec3 voxRight = vec3(((ptMm.x + tanStepMm.x) - u_originMm.x) * safeInvSpacing.x, ((ptMm.y + tanStepMm.y) - u_originMm.y) * safeInvSpacing.y, vz);
+        vec3 voxUp    = vec3((ptMm.x - u_originMm.x) * safeInvSpacing.x, (ptMm.y - u_originMm.y) * safeInvSpacing.y, ((zMm + zStepMm) - u_originMm.z) * safeInvSpacing.z);
+        vec3 voxDown  = vec3((ptMm.x - u_originMm.x) * safeInvSpacing.x, (ptMm.y - u_originMm.y) * safeInvSpacing.y, ((zMm - zStepMm) - u_originMm.z) * safeInvSpacing.z);
 
         float huLeft  = samplePanoramicHU(voxLeft);
         float huRight = samplePanoramicHU(voxRight);
@@ -386,18 +443,23 @@ void main() {
             float localMax = max(finalHU, max(max(huLeft, huRight), max(huUp, huDown)));
             float metalFade = 1.0 - smoothstep(2050.0, 2750.0, localMax);
             float detail = clamp(cored * sAmt * metalFade, -240.0, 240.0);
-            finalHU = clamp(finalHU + detail, -1000.0, 3071.0);
+            finalHU = clamp(finalHU + detail, -1000.0, max(3071.0, finalHU));
         }
     }
 
     // 4. Contrast Window/Level transfer function with anti-blinding air protection
     float safeWW = max(1.0, u_windowWidth);
     float low = u_windowLevel - safeWW * 0.5;
-    float normVal = clamp((finalHU - low) / safeWW, 0.0, 1.0);
+    float rawNorm = max(0.0, (finalHU - low) / safeWW);
+    float normVal = clamp(rawNorm, 0.0, 1.0);
+    float uMetal = rawNorm;
 
-    // Dynamic non-linear gamma transfer
+    // Dynamic non-linear gamma transfer (guarded against pow(0.0, y) driver UB)
     if (u_gamma > 0.01 && abs(u_gamma - 1.0) > 0.01) {
-        normVal = pow(normVal, u_gamma);
+        normVal = (normVal > 0.0) ? pow(normVal, u_gamma) : 0.0;
+        uMetal = (rawNorm <= 1.0)
+            ? normVal
+            : (1.0 + (rawNorm - 1.0) * u_gamma);
     }
 
     // Dynamic air cutoff & soft-knee enamel transfer function
@@ -421,22 +483,16 @@ void main() {
             // Pure external vacuum outside skull remains deep black (#000)
             normVal = 0.0;
         } else {
-            // Strictly monotonic soft air/sinus log-power toe + gentle highlight shoulder (0% clipping, no jagged #000 sinus holes)
-            float filmCeil = 246.0 / 255.0;
-            const float shoulderStart = 0.68;
-            const float shoulderOut = 0.66;
-            float body;
-            if (normVal > shoulderStart) {
-                float dt = (normVal - shoulderStart) / (1.0 - shoulderStart);
-                body = shoulderOut + (filmCeil - shoulderOut) * (dt / (dt + 0.32));
-            } else {
-                body = normVal * (shoulderOut / shoulderStart);
-            }
-            float tAir = clamp((finalHU - softVacHU) / max(1.0, (u_airCutoffHU + 400.0) - softVacHU), 0.0, 1.0);
-            float logAir = log(1.0 + 4.0 * tAir) / log(5.0);
-            float toe = (24.0 / 255.0) * pow(logAir, 1.1);
+            // Pure black air anchor (zero 24/255 air-toe fog) + C1 rational-log metal shoulder above enamel
+            float filmCeil = ${PANORAMIC_FILM_CEIL.toFixed(6)};
+            const float shoulderStart = ${PANORAMIC_METAL_SHOULDER_START.toFixed(2)};
+            const float shoulderOut = ${PANORAMIC_METAL_SHOULDER_OUT.toFixed(2)};
+            const float shoulderSlope = shoulderOut / shoulderStart;
+            float body = (uMetal > shoulderStart)
+                ? applyMetalShoulderRollOff(uMetal, shoulderStart, shoulderOut, shoulderSlope)
+                : (uMetal * shoulderSlope);
             float bodyFade = smoothstep(softVacHU, u_airCutoffHU + 40.0, finalHU);
-            normVal = clamp(max(body * bodyFade, toe), 0.0, filmCeil);
+            normVal = clamp(body * bodyFade, 0.0, filmCeil);
         }
     } else if (finalHU <= u_airCutoffHU) {
         normVal = 0.0;
@@ -482,7 +538,7 @@ void main() {
     } else if (u_colorMap == 2) {
         // Mode 2: Endo High Contrast (Microcrack / MB2 accentuation)
         float endoVal = smoothstep(0.12, 0.88, normVal);
-        endoVal = clamp(pow(endoVal, 1.35) * 1.08, 0.0, 1.0);
+        endoVal = (endoVal > 0.0) ? clamp(pow(endoVal, 1.35) * 1.08, 0.0, 1.0) : 0.0;
         outRgb = vec3(endoVal * 0.95, endoVal, endoVal * 1.05);
     } else if (u_colorMap == 3 || u_invert == 1) {
         // Mode 3: Inverted White Paper mode with anti-blinding air transition

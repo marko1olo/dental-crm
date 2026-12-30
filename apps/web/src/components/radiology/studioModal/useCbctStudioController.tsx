@@ -466,6 +466,7 @@ export function useCbctStudioController({
 		handleDrawArch,
 		handleAddDrawArchPoint,
 		handleFinishDrawArch,
+		handleCancelDrawArch,
 		handleClearArch,
 		handleSwitchJaw,
 		handleAlignOcclusalHorizon,
@@ -580,6 +581,7 @@ export function useCbctStudioController({
 		state,
 		onToggleMaximize: handleToggleMaximize,
 		onFullResetViewport: handleFullResetViewport,
+		onCancelDrawArch: handleCancelDrawArch,
 		onCloseStudio: handleCloseStudio,
 	});
 

@@ -3,6 +3,11 @@
  */
 
 import { useCallback, useEffect } from "react";
+import {
+	OVERLAY_PRIORITY,
+	peekTopOverlayId,
+	useOverlayEscapeStack,
+} from "../../../hooks/useOverlayEscapeStack";
 import type { CbctViewportType } from "../cbctMprMath";
 import {
 	CBCT_HOUNSFIELD_PRESETS,
@@ -14,11 +19,52 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
 
+export const CBCT_STUDIO_OVERLAY_ID = "cbct-studio-modal";
+export const CBCT_MAXIMIZED_VIEWPORT_OVERLAY_ID = "cbct-studio-maximized-viewport";
+export const CBCT_DRAW_ARCH_OVERLAY_ID = "cbct-studio-draw-arch";
+export const CBCT_ACTIVE_TOOL_OVERLAY_ID = "cbct-studio-active-tool";
+
+/**
+ * Guards CBCT studio keyboard shortcuts and fallback Escape handling so any
+ * modal/drawer/popover stacked above the studio (e.g. `CbctProblemReportModal`,
+ * `CbctSettingsDrawer`, `CbctSecondStudyModal`, W/L flyout, hotkey help) consumes input first.
+ */
+export function isCbctStudioOverlayOnTop(
+	topOverlayId: string | null = peekTopOverlayId(),
+): boolean {
+	return (
+		topOverlayId === null ||
+		topOverlayId === CBCT_STUDIO_OVERLAY_ID ||
+		topOverlayId === CBCT_MAXIMIZED_VIEWPORT_OVERLAY_ID ||
+		topOverlayId === CBCT_DRAW_ARCH_OVERLAY_ID ||
+		topOverlayId === CBCT_ACTIVE_TOOL_OVERLAY_ID
+	);
+}
+
+/**
+ * Pure priority resolver for the top CBCT Escape action inside the studio:
+ * 1. active arch drawing (cancels drawing without dropping the study),
+ * 2. non-default active tool (`ruler`/`angle`/`probe`/`nerve` -> `crosshair`),
+ * 3. maximized viewport (restores 2x2 grid),
+ * 4. studio close.
+ */
+export function resolveCbctStudioEscapeAction(params: {
+	readonly isDrawingArch: boolean;
+	readonly activeTool: string;
+	readonly isMaximized: boolean;
+}): "cancel_draw_arch" | "reset_tool" | "restore_maximize" | "close_studio" {
+	if (params.isDrawingArch) return "cancel_draw_arch";
+	if (params.activeTool !== "crosshair") return "reset_tool";
+	if (params.isMaximized) return "restore_maximize";
+	return "close_studio";
+}
+
 export interface UseCbctStudioHotkeysProps {
 	readonly isOpen: boolean;
 	readonly state: ReturnType<typeof useCbctStudioModalState>;
 	readonly onToggleMaximize: (viewport: CbctViewportType) => void;
 	readonly onFullResetViewport: (viewport: CbctViewportType) => void;
+	readonly onCancelDrawArch?: (() => void) | undefined;
 	readonly onCloseStudio: () => void;
 }
 
@@ -27,6 +73,7 @@ export function useCbctStudioHotkeys({
 	state,
 	onToggleMaximize,
 	onFullResetViewport,
+	onCancelDrawArch,
 	onCloseStudio,
 }: UseCbctStudioHotkeysProps) {
 	const handleToggleUnsharp = useCallback(() => {
@@ -44,11 +91,62 @@ export function useCbctStudioHotkeys({
 		});
 	}, [state]);
 
+	const cancelDrawArch = useCallback(() => {
+		if (onCancelDrawArch) {
+			onCancelDrawArch();
+			return;
+		}
+		state.setDrawnArchPointsMm([]);
+		state.setIsDrawingArch(false);
+		showToast("Рисование дуги отменено", "info");
+	}, [onCancelDrawArch, state]);
+
+	useOverlayEscapeStack({
+		id: CBCT_STUDIO_OVERLAY_ID,
+		isOpen,
+		priority: OVERLAY_PRIORITY.MODAL,
+		onClose: () => {
+			onCloseStudio();
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: CBCT_MAXIMIZED_VIEWPORT_OVERLAY_ID,
+		isOpen: isOpen && state.maximizedViewport !== null,
+		priority: OVERLAY_PRIORITY.MODAL,
+		onClose: () => {
+			state.setMaximizedViewport(null);
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: CBCT_ACTIVE_TOOL_OVERLAY_ID,
+		isOpen: isOpen && state.activeTool !== "crosshair",
+		priority: OVERLAY_PRIORITY.MODAL,
+		onClose: () => {
+			state.setActiveTool("crosshair");
+			return true;
+		},
+	});
+
+	useOverlayEscapeStack({
+		id: CBCT_DRAW_ARCH_OVERLAY_ID,
+		isOpen: isOpen && state.isDrawingArch,
+		priority: OVERLAY_PRIORITY.MODAL + 1,
+		onClose: () => {
+			cancelDrawArch();
+			return true;
+		},
+	});
+
 	useCbctKeyboardShortcuts({
 		enabled: isOpen,
 		activeViewport: state.activeViewport,
 		setActiveViewport: state.setActiveViewport,
 		isMaximized: state.maximizedViewport !== null,
+		shouldHandleEvent: () => isCbctStudioOverlayOnTop(),
 		onRestoreMaximize: () => state.setMaximizedViewport(null),
 		onToggleMaximize: () => onToggleMaximize(state.activeViewport),
 		onScrollSlice: (direction, step) => {
@@ -75,12 +173,24 @@ export function useCbctStudioHotkeys({
 		},
 		onToggleMode: () => state.setActiveTool((prev) => (prev === "ruler" ? "crosshair" : "ruler")),
 		onTogglePanel: () => state.setIsSidebarOpen((prev) => !prev),
-		onClose: onCloseStudio,
+		onClose: () => {
+			if (!isCbctStudioOverlayOnTop()) return;
+			const action = resolveCbctStudioEscapeAction({
+				isDrawingArch: state.isDrawingArch,
+				activeTool: state.activeTool,
+				isMaximized: state.maximizedViewport !== null,
+			});
+			if (action === "cancel_draw_arch") cancelDrawArch();
+			else if (action === "reset_tool") state.setActiveTool("crosshair");
+			else if (action === "restore_maximize") state.setMaximizedViewport(null);
+			else onCloseStudio();
+		},
 	});
 
 	useEffect(() => {
 		if (!isOpen) return;
 		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.defaultPrevented || e.isComposing || !isCbctStudioOverlayOnTop()) return;
 			if (e.target && (e.target as HTMLElement).tagName && ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) return;
 			if ((e.target as HTMLElement)?.isContentEditable) return;
 

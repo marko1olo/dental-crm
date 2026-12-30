@@ -206,6 +206,7 @@ export interface CbctKeyboardShortcutsOptions<TPreset extends string = CbctPrese
 	readonly onClose?: () => void;
 	readonly isMaximized?: boolean | undefined;
 	readonly onRestoreMaximize?: (() => void) | undefined;
+	readonly shouldHandleEvent?: ((event: { readonly key: string; readonly code?: string }) => boolean) | undefined;
 }
 
 /**
@@ -234,6 +235,8 @@ export function handleCbctKeyDown<TPreset extends string = CbctPresetType>(
 		readonly ctrlKey?: boolean;
 		readonly metaKey?: boolean;
 		readonly altKey?: boolean;
+		readonly defaultPrevented?: boolean;
+		readonly isComposing?: boolean;
 		readonly target?: unknown;
 		preventDefault?: () => void;
 		stopPropagation?: () => void;
@@ -241,9 +244,13 @@ export function handleCbctKeyDown<TPreset extends string = CbctPresetType>(
 	options: CbctKeyboardShortcutsOptions<TPreset>,
 ): boolean {
 	if (options.enabled === false) return false;
+	if (event.defaultPrevented || event.isComposing) return false;
 
 	// Do not intercept hotkeys if user is typing inside an input/textarea
 	if (isEditableElement(event.target)) {
+		return false;
+	}
+	if (options.shouldHandleEvent && !options.shouldHandleEvent(event)) {
 		return false;
 	}
 

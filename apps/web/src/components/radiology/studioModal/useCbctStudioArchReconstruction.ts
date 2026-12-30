@@ -80,6 +80,13 @@ export function useCbctStudioArchReconstruction({
 		showToast(`Дуга построена: ${nextCurve.anchors.length} точек`, "success");
 	}, [state]);
 
+	const handleCancelDrawArch = useCallback(() => {
+		drawnArchPointsRef.current = [];
+		state.setDrawnArchPointsMm([]);
+		state.setIsDrawingArch(false);
+		showToast("Рисование дуги отменено", "info");
+	}, [state]);
+
 	const handleDrawArch = useCallback(() => {
 		if (!state.volume) {
 			showToast("Для рисования дуги загрузите 3D объём КТ", "error");
@@ -368,6 +375,7 @@ export function useCbctStudioArchReconstruction({
 		handleDrawArch,
 		handleAddDrawArchPoint,
 		handleFinishDrawArch,
+		handleCancelDrawArch,
 		handleClearArch,
 		handleSwitchJaw,
 		handleAlignOcclusalHorizon,

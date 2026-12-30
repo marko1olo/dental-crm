@@ -452,7 +452,7 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		assert.ok(centerLuma > edgeLuma + 8, `Gaussian average must weight center spike (${centerLuma}) well above edge spike (${edgeLuma})`);
 	});
 
-	it("wires slice 1-tap, 0%/15% cyst-safe formulas, and soft air/sinus toe into both R16I and R16F shaders", () => {
+	it("wires slice 1-tap, 0%/15% cyst-safe formulas, R4 metal shoulder roll-off, and zero 24/255 air fog into both R16I and R16F shaders", () => {
 		for (const [label, src] of [
 			["R16I", CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER],
 			["R16F", CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F],
@@ -466,7 +466,12 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			assert.ok(src.includes("metalBlend = smoothstep(2150.0, 3200.0, rayMaxRawHu)"), `${label} shader must blend metal transition smoothly`);
 			assert.ok(src.includes("float peakW = 0.15 - 0.10 * metalBlend;"), `${label} shader must smoothly taper peak weight 0.15 -> 0.05`);
 			assert.ok(src.includes("beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU"), `${label} shader must use continuous film_opg weights`);
-			assert.ok(src.includes("log(1.0 + 4.0 * tAir) / log(5.0)"), `${label} shader must include strictly monotonic soft air/sinus toe`);
+			assert.ok(src.includes("applyMetalShoulderRollOff"), `${label} shader must apply C1 rational-log metal shoulder above enamel`);
+			assert.ok(src.includes("clamp(body * bodyFade, 0.0, filmCeil)"), `${label} shader must keep pure black vacuum fade without fog toe`);
+			assert.ok(!src.includes("compressMetalHuForOpg"), `${label} shader must remove legacy ~2318 HU metal pre-compression`);
+			assert.ok(!src.includes("24.0 / 255.0"), `${label} shader must remove legacy 24/255 air-toe fog`);
+			assert.ok(!src.includes("log(1.0 + 4.0 * tAir) / log(5.0)"), `${label} shader must remove legacy log air fog toe`);
+			assert.ok(src.includes("max(3071.0, finalHU)"), `${label} shader must preserve >3071 HU metal for shoulder roll-off`);
 			assert.ok(src.includes("coringThresh = 22.0"), `${label} shader must apply coring dead-zone matching CPU (22 HU)`);
 			assert.ok(src.includes("metalFade"), `${label} shader must apply metal sharpening guard`);
 			assert.ok(!src.includes("0.58 * gPeakHU"), `${label} shader must remove cyst-masking 58% peak blend`);
