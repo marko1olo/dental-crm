@@ -4,11 +4,14 @@
  * Zero-copy DataView / TypedArray helpers with no local header-parser cycles.
  */
 
+import { isLongExplicitVr } from "../dicomMultiFrame/tagFrameReader";
 import {
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
-} from "../dicomMultiFrameParser";
+} from "../dicomMultiFrame/voxelCalibration";
 import type { ParsedDicomSliceHeader } from "./types";
+
+export { isLongExplicitVr };
 
 /**
  * DICOM Part 10 Well-known Transfer Syntax UIDs
@@ -32,17 +35,9 @@ export const DICOM_TRANSFER_SYNTAX = {
   RLE_LOSSLESS: "1.2.840.10008.1.2.5",
 } as const;
 
-const LONG_EXPLICIT_VRS: ReadonlySet<string> = new Set([
-  "OB", "OW", "OF", "OD", "OL", "OV", "SV", "UV", "SQ", "UC", "UR", "UT", "UN",
-]);
-
 const VALID_TRANSFER_SYNTAXES: ReadonlySet<string> = new Set<string>(
   Object.values(DICOM_TRANSFER_SYNTAX),
 );
-
-export function isLongExplicitVr(vr: string): boolean {
-  return LONG_EXPLICIT_VRS.has(vr);
-}
 
 export function findDicomMetaEndOffset(buffer: ArrayBuffer): number | null {
   if (buffer.byteLength < 140) return null;

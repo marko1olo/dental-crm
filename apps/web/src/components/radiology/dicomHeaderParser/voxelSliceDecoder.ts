@@ -6,19 +6,16 @@
  */
 
 import {
+  calibrateFloatToInt16WithClip,
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
-  type EffectiveDicomBitsMask,
-} from "../dicomMultiFrameParser";
+} from "../dicomMultiFrame/voxelCalibration";
+import type { EffectiveDicomBitsMask, Int16ClipCounters } from "../dicomMultiFrame/types";
 import type { DecodeSliceVoxelsParams, DecodeSliceVoxelsResult } from "./types";
 
-interface SliceClipStats {
+interface SliceClipStats extends Int16ClipCounters {
   localMin: number;
   localMax: number;
-  clippedLowCount: number;
-  clippedHighCount: number;
-  preClipMin: number;
-  preClipMax: number;
 }
 
 function createSliceClipStats(): SliceClipStats {
@@ -30,29 +27,6 @@ function createSliceClipStats(): SliceClipStats {
     preClipMin: Infinity,
     preClipMax: -Infinity,
   };
-}
-
-function recordFloatHu(rawHu: number, stats: SliceClipStats): number {
-  if (!Number.isFinite(rawHu)) {
-    if (rawHu === Infinity) {
-      stats.clippedHighCount++;
-      return 32767;
-    }
-    stats.clippedLowCount++;
-    return -32768;
-  }
-  const hu = Math.round(rawHu);
-  if (hu < stats.preClipMin) stats.preClipMin = hu;
-  if (hu > stats.preClipMax) stats.preClipMax = hu;
-  if (hu < -32768) {
-    stats.clippedLowCount++;
-    return -32768;
-  }
-  if (hu > 32767) {
-    stats.clippedHighCount++;
-    return 32767;
-  }
-  return hu;
 }
 
 function decodeUnflippedUnmaskedLinear(
@@ -101,7 +75,7 @@ function decodeUnflippedUnmaskedFloat(
   for (let i = 0; i < sliceVoxelCount; i++) {
     let val = rawSlice[i] ?? 0;
     if (isSigned) val = (val << 16) >> 16;
-    const clamped = recordFloatHu(val * safeSlope + safeIntercept, stats);
+    const clamped = calibrateFloatToInt16WithClip(val * safeSlope + safeIntercept, stats);
     voxelData[baseIdx + i] = clamped;
     if (clamped < stats.localMin) stats.localMin = clamped;
     if (clamped > stats.localMax) stats.localMax = clamped;
@@ -161,7 +135,7 @@ function decodeUnflippedMaskedFloat(
   for (let i = 0; i < sliceVoxelCount; i++) {
     let val = (rawSlice[i] ?? 0) & mask;
     if (isSigned && (val & signBit) !== 0) val -= signExt;
-    const clamped = recordFloatHu(val * safeSlope + safeIntercept, stats);
+    const clamped = calibrateFloatToInt16WithClip(val * safeSlope + safeIntercept, stats);
     voxelData[baseIdx + i] = clamped;
     if (clamped < stats.localMin) stats.localMin = clamped;
     if (clamped > stats.localMax) stats.localMax = clamped;
@@ -186,8 +160,8 @@ function decodeFlippedSlice(
       const raw = rawSlice[srcRowOffset + srcX] ?? 0;
       const val = decodeStoredSampleValue(raw, maskParams, isSigned);
       const clamped = isLinearInteger
-        ? recordFloatHu((val + intIntercept) | 0, stats)
-        : recordFloatHu(val * safeSlope + safeIntercept, stats);
+        ? calibrateFloatToInt16WithClip((val + intIntercept) | 0, stats)
+        : calibrateFloatToInt16WithClip(val * safeSlope + safeIntercept, stats);
       voxelData[rowOffset + x] = clamped;
       if (clamped < stats.localMin) stats.localMin = clamped;
       if (clamped > stats.localMax) stats.localMax = clamped;

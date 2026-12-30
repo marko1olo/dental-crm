@@ -1,14 +1,14 @@
 /**
  * tagFrameReader.ts — Layer 1 Zero-Copy Binary Tag Frame, String & SQ Depth Primitives
  *
- * Leaf-level module intentionally decoupled from `dicomHeaderParser/*` (which imports
- * from `dicomMultiFrameParser.ts`) to prevent circular dependencies.
+ * Shared leaf-level module imported by both `dicomMultiFrame/*` and `dicomHeaderParser/*`
+ * (zero reverse imports from facades, strictly acyclic DAG).
  * Uses a single module-level ASCII decoder, zero `.slice()` buffer copies, and explicit
  * DataView bounds guards (`offset + 12 <= byteLength` for explicit long VRs).
  */
 
 import { clientLogger } from "../../../services/logging/clientLogger";
-import type { MultiFrameTagFrame, SequenceStackEntry } from "./types";
+import type { DicomTagFrameHeader, MultiFrameTagFrame, SequenceStackEntry } from "./types";
 
 const ASCII_DECODER = new TextDecoder("ascii");
 const UTF8_FATAL_DECODER = new TextDecoder("utf-8", { fatal: true });
@@ -106,13 +106,13 @@ export function isRelevantMultiFrameGroup(group: number): boolean {
  * Reads a DICOM tag VR/length header at `offset`.
  * Returns `null` when the header (including 12-byte explicit long VR) would exceed `byteLength`.
  */
-export function readMultiFrameTagFrame(
+export function readDicomTagFrame(
   view: DataView,
   offset: number,
   byteLength: number,
   group: number,
   element: number,
-): MultiFrameTagFrame | null {
+): DicomTagFrameHeader | null {
   if (offset + 8 > byteLength) return null;
   const c0 = view.getUint8(offset + 4);
   const c1 = view.getUint8(offset + 5);
@@ -125,7 +125,6 @@ export function readMultiFrameTagFrame(
       element,
       isExplicit,
       vr,
-      reserved: 0,
       tagLen: view.getUint32(offset + 4, true),
       tagValOff: offset + 8,
     };
@@ -137,7 +136,6 @@ export function readMultiFrameTagFrame(
       element,
       isExplicit,
       vr,
-      reserved: view.getUint16(offset + 6, true),
       tagLen: view.getUint32(offset + 8, true),
       tagValOff: offset + 12,
     };
@@ -147,10 +145,27 @@ export function readMultiFrameTagFrame(
     element,
     isExplicit,
     vr,
-    reserved: 0,
     tagLen: view.getUint16(offset + 6, true),
     tagValOff: offset + 8,
   };
+}
+
+/**
+ * Reads a multi-frame DICOM tag frame including the 2-byte reserved field for explicit long VRs
+ * (required to validate SQ headers without misinterpreting arbitrary bytes).
+ */
+export function readMultiFrameTagFrame(
+  view: DataView,
+  offset: number,
+  byteLength: number,
+  group: number,
+  element: number,
+): MultiFrameTagFrame | null {
+  const frame = readDicomTagFrame(view, offset, byteLength, group, element);
+  if (!frame) return null;
+  const reserved =
+    frame.isExplicit && isLongExplicitVr(frame.vr) ? view.getUint16(offset + 6, true) : 0;
+  return { ...frame, reserved };
 }
 
 export function isSequenceStartFrame(frame: MultiFrameTagFrame, byteLength: number): boolean {

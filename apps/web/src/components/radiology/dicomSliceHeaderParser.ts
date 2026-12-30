@@ -10,7 +10,7 @@
  * Preserves 100% export and behavioral parity with all existing callers.
  */
 
-import { createDicomOverlayPlaneTracker } from "./dicomMultiFrameParser";
+import { createDicomOverlayPlaneTracker } from "./dicomMultiFrame/overlayAndHeaderReaders";
 import {
   applyDicomTagToState,
   createInitialHeaderParseState,
@@ -27,9 +27,11 @@ export {
   createInt16ClipCounters,
   decodeStoredSampleValue,
   resolveEffectiveBitsMask,
-  type EffectiveDicomBitsMask,
-  type Int16ClipCounters,
-} from "./dicomMultiFrameParser";
+} from "./dicomMultiFrame/voxelCalibration";
+export type {
+  EffectiveDicomBitsMask,
+  Int16ClipCounters,
+} from "./dicomMultiFrame/types";
 export {
   filterConsistentDicomSeries,
   isCompressedDicomTransferSyntax,

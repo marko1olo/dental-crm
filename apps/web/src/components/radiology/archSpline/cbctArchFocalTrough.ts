@@ -232,7 +232,7 @@ export function remeasureArchCurveAdaptiveTrough(
 		const rawNx = n0.normal.x + (n1.normal.x - n0.normal.x) * frac;
 		const rawNy = n0.normal.y + (n1.normal.y - n0.normal.y) * frac;
 		const nLen = Math.hypot(rawNx, rawNy) || 1;
-		const cont =
+		const cont: { readonly nx: number; readonly ny: number } =
 			prevNx !== null && prevNy !== null
 				? enforceContinuousNormalSign(rawNx / nLen, rawNy / nLen, prevNx, prevNy)
 				: { nx: rawNx / nLen, ny: rawNy / nLen };

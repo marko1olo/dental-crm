@@ -5,19 +5,22 @@
  * DataView bounds guards to prevent RangeError on truncated slices.
  */
 
-import { decodeDicomString } from "../dicomMultiFrameParser";
-import { clientLogger } from "../../../services/logging/clientLogger";
 import {
-  isEncapsulatedTransferSyntax,
-  isLongExplicitVr,
-} from "./transferSyntaxMeta";
+  decodeAsciiTagView,
+  decodeDicomString,
+  hasReadableTagPayload,
+  isOverlayDicomGroup,
+  readDicomTagFrame,
+} from "../dicomMultiFrame/tagFrameReader";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { isEncapsulatedTransferSyntax } from "./transferSyntaxMeta";
 import type {
   DicomHeaderParseState,
   DicomHeaderTagFrame,
   ParsedDicomSliceHeader,
 } from "./types";
 
-const ASCII_DECODER = new TextDecoder("ascii");
+export { isOverlayDicomGroup, readDicomTagFrame };
 
 function logNonFatalDicomTagError(err: unknown): void {
   clientLogger.warn("[dicomSliceHeaderParser] Non-fatal DICOM tag parse skipped", err, {
@@ -25,17 +28,9 @@ function logNonFatalDicomTagError(err: unknown): void {
   });
 }
 
-function decodeAsciiTag(buffer: ArrayBuffer, offset: number, length: number): string {
-  return ASCII_DECODER.decode(new Uint8Array(buffer, offset, length));
-}
-
-function hasReadableTagPayload(tagLen: number, tagValOff: number, byteLength: number): boolean {
-  return tagLen > 0 && tagValOff + tagLen <= byteLength;
-}
-
 export function isRelevantDicomGroup(group: number): boolean {
   if (group === 0) return false;
-  if (group >= 0x6000 && group <= 0x601e && (group & 1) === 0) return true;
+  if (isOverlayDicomGroup(group)) return true;
   return (
     group === 0x0002 ||
     group === 0x0008 ||
@@ -45,58 +40,6 @@ export function isRelevantDicomGroup(group: number): boolean {
     group === 0x0028 ||
     group === 0x7fe0
   );
-}
-
-export function isOverlayDicomGroup(group: number): boolean {
-  return group >= 0x6000 && group <= 0x601e && (group & 1) === 0;
-}
-
-/**
- * Reads DICOM tag VR/length header at `offset`.
- * Returns `null` when an explicit long-VR header would exceed `byteLength`.
- */
-export function readDicomTagFrame(
-  view: DataView,
-  offset: number,
-  byteLength: number,
-  group: number,
-  element: number,
-): DicomHeaderTagFrame | null {
-  if (offset + 8 > byteLength) return null;
-  const c0 = view.getUint8(offset + 4);
-  const c1 = view.getUint8(offset + 5);
-  const isExplicit = c0 >= 65 && c0 <= 90 && c1 >= 65 && c1 <= 90;
-  const vr = isExplicit ? String.fromCharCode(c0, c1) : "";
-
-  if (!isExplicit) {
-    return {
-      group,
-      element,
-      isExplicit,
-      vr,
-      tagLen: view.getUint32(offset + 4, true),
-      tagValOff: offset + 8,
-    };
-  }
-  if (isLongExplicitVr(vr)) {
-    if (offset + 12 > byteLength) return null;
-    return {
-      group,
-      element,
-      isExplicit,
-      vr,
-      tagLen: view.getUint32(offset + 8, true),
-      tagValOff: offset + 12,
-    };
-  }
-  return {
-    group,
-    element,
-    isExplicit,
-    vr,
-    tagLen: view.getUint16(offset + 6, true),
-    tagValOff: offset + 8,
-  };
 }
 
 export function createInitialHeaderParseState(): DicomHeaderParseState {
@@ -132,7 +75,7 @@ export function createInitialHeaderParseState(): DicomHeaderParseState {
 }
 
 function readAsciiFloat(buffer: ArrayBuffer, frame: DicomHeaderTagFrame): number | null {
-  const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+  const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
   const num = Number.parseFloat(str);
   return Number.isNaN(num) ? null : num;
 }
@@ -147,9 +90,7 @@ function parseGroup0002Tag(
     return;
   }
   try {
-    state.transferSyntaxUid = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen)
-      .replace(/\0+$/, "")
-      .trim();
+    state.transferSyntaxUid = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
   } catch (err) {
     logNonFatalDicomTagError(err);
   }
@@ -164,9 +105,7 @@ function parseGroup0008Tag(
   if (frame.element === 0x0008) {
     if (!hasReadableTagPayload(frame.tagLen, frame.tagValOff, byteLength)) return;
     try {
-      state.imageType = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen)
-        .replace(/\0+$/, "")
-        .trim();
+      state.imageType = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
     } catch (err) {
       logNonFatalDicomTagError(err);
     }
@@ -174,7 +113,7 @@ function parseGroup0008Tag(
   }
   if (frame.element === 0x0020 && frame.tagLen >= 8 && frame.tagValOff + frame.tagLen <= byteLength) {
     try {
-      state.studyDate = decodeAsciiTag(buffer, frame.tagValOff, Math.min(frame.tagLen, 12)).trim();
+      state.studyDate = decodeAsciiTagView(buffer, frame.tagValOff, Math.min(frame.tagLen, 12));
     } catch (err) {
       logNonFatalDicomTagError(err);
     }
@@ -215,9 +154,7 @@ function parseGroup0018Tag(
       if (num !== null && Math.abs(num) <= 60) state.gantryTiltDeg = num;
     } else if (frame.element === 0x5100) {
       // PatientPosition (CS, informational per DICOM PS 3.3 — do NOT blindly flip LPS IOP/IPP!)
-      const val = decodeAsciiTag(buffer, frame.tagValOff, Math.min(frame.tagLen, 16))
-        .replace(/\0+$/, "")
-        .trim();
+      const val = decodeAsciiTagView(buffer, frame.tagValOff, Math.min(frame.tagLen, 16));
       if (val) state.patientPosition = val;
     }
   } catch (err) {
@@ -234,12 +171,10 @@ function parseGroup0020Tag(
   if (!hasReadableTagPayload(frame.tagLen, frame.tagValOff, byteLength)) return;
   try {
     if (frame.element === 0x0020) {
-      const val = decodeAsciiTag(buffer, frame.tagValOff, Math.min(frame.tagLen, 32))
-        .replace(/\0+$/, "")
-        .trim();
+      const val = decodeAsciiTagView(buffer, frame.tagValOff, Math.min(frame.tagLen, 32));
       if (val) state.patientOrientation = val;
     } else if (frame.element === 0x0032) {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const parts = str.split("\\").map((s) => Number.parseFloat(s.trim()));
       if (parts.length >= 3) {
         state.imagePositionPatient = [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
@@ -249,7 +184,7 @@ function parseGroup0020Tag(
         }
       }
     } else if (frame.element === 0x0037) {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const parts = str.split("\\").map((s) => Number.parseFloat(s.trim()));
       if (parts.length >= 6 && parts.every((p) => !Number.isNaN(p))) {
         state.imageOrientationPatient = [
@@ -267,7 +202,7 @@ function parseGroup0020Tag(
         state.sliceLocationZ = num;
       }
     } else if (frame.element === 0x0013) {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const num = Number.parseInt(str, 10);
       if (!Number.isNaN(num)) state.instanceNumber = num;
     }
@@ -286,7 +221,7 @@ function parseGroup0028GeometryTag(
   if (frame.element === 0x0008) {
     if (!hasReadableTagPayload(frame.tagLen, frame.tagValOff, byteLength)) return;
     try {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).replace(/\0+$/, "").trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const num = Number.parseInt(str, 10);
       if (!Number.isNaN(num) && num > 0) {
         state.numberOfFrames = num;
@@ -305,7 +240,7 @@ function parseGroup0028GeometryTag(
   if (frame.element === 0x0030) {
     if (!hasReadableTagPayload(frame.tagLen, frame.tagValOff, byteLength)) return;
     try {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const parts = str.split("\\").map((s) => Number.parseFloat(s.trim()));
       if (parts.length >= 2) {
         if (!Number.isNaN(parts[0]) && (parts[0] ?? 0) > 0) state.pixelSpacingY = parts[0] ?? 0.20;
@@ -333,11 +268,11 @@ function parseGroup0028WindowRescaleTag(
   if (!hasReadableTagPayload(frame.tagLen, frame.tagValOff, byteLength)) return;
   try {
     if (frame.element === 0x1050) {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const num = Number.parseFloat(str.split("\\")[0]?.trim() ?? "");
       if (!Number.isNaN(num)) state.windowCenter = num;
     } else if (frame.element === 0x1051) {
-      const str = decodeAsciiTag(buffer, frame.tagValOff, frame.tagLen).trim();
+      const str = decodeAsciiTagView(buffer, frame.tagValOff, frame.tagLen);
       const num = Number.parseFloat(str.split("\\")[0]?.trim() ?? "");
       if (!Number.isNaN(num) && num > 0) state.windowWidth = num;
     } else if (frame.element === 0x1052) {

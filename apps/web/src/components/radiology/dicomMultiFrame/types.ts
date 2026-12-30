@@ -49,14 +49,17 @@ export interface Int16ClipCounters {
   preClipMax: number;
 }
 
-export interface MultiFrameTagFrame {
+export interface DicomTagFrameHeader {
   group: number;
   element: number;
   isExplicit: boolean;
   vr: string;
-  reserved: number;
   tagLen: number;
   tagValOff: number;
+}
+
+export interface MultiFrameTagFrame extends DicomTagFrameHeader {
+  reserved: number;
 }
 
 export interface SequenceStackEntry {
