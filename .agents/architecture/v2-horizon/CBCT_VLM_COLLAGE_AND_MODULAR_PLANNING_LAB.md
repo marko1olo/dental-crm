@@ -1,7 +1,7 @@
 # Живая лаборатория: КЛКТ-коллажи, оптимальность ОПТГ и модульный VLM-пайплайн (`OPEN / NEVER AUTO-CLOSE`)
 
 > **Статус темы:** `🔬 АКТИВНОЕ ИССЛЕДОВАНИЕ — НЕ ЗАКРЫВАТЬ!` К этому документу возвращаемся итеративно на каждой радиологической и AI-волне.  
-> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 9664fc8c80`, `B90 2eefd41dfc`, `f00a376668`, `B104+105 / W0c-2a d09fcf79e3` **PASS**, `B107 65f19ec286`, `W0c-2b B117` / `W0c-2c + W0c-1b B119` в очереди/в работе, **`DeepSeek 4.1 LOCKED`**)  
+> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 05f63fd76e`, `B119 219d825eaa` `W0c-2c`+`W0c-1b` ✅, `B115 5c14a5b05f` ✅, `B90 2eefd41dfc` ✅, `f00a376668` ✅, `B104+105 / W0c-2a d09fcf79e3` **PASS**, `B107 65f19ec286` ✅; **🟡 `B126` (`129` ф., `10/12 mut`, `cbctTunerStyles @layer components`, `0` `#0d9488`, `cbctRomexisHud:237`) сдано, ожидает `--only` коммит L1, НЕ `pushed`!**; **`W0c-2b B117` в работе**, **`DeepSeek 4.1 LOCKED`**)  
 > **Связанные SSOT:** [`08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md) · [`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md`](./CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md) · [`08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`](./08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md) · [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) · [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md)  
 > **Архивные ревью V2 / V3.1:** `docs/proofs/cbct-collage-v3-lab/` (`98bbb7a64d`, `ACCEPT 9.5/10` по визуальной чистоте — **НЕ** доказывает, что ОПТГ-раскладка оптимальна для диагностической точности слабой/быстрой VLM!).
 
@@ -135,8 +135,12 @@
   - Адаптивный `minHeightMm` + `shouldClampZ > 0` в `cbctPanoramicCpuEngine.ts`/`cbctPanoramicGeometry.ts`/`cbctPanoramicWebGlEngine.ts` — слепой `flash`-критик **`614563e9`**: **`F1 9/10`, `F2 8.5/10`, `F6 8.5/10`**, **`blkRows 35–42% → 0–0.64%`**, **`C01/C04/C11 maxAbsDiff=0`**.
   - Русская десятичная запятая `6,5 мм` (`PanoramicWorkspace.tsx`), `resolvePanoramicSoftVacHU`, `escapePriority+2` (`CbctProblemReportModal.tsx`).
 - **✅ `65f19ec286` (`Batch107`):** darkroom-палитра `--palette-graphite-*` и фикс hover leak в `DoctorCbctPreviewCanvas.tsx` + честный template-режим ТРГ и изоляция drag (`CephCollageStudioPanel.tsx`).
+- **✅ `219d825eaa` (`Batch119 / W0c-2c + W0c-1b`, `15` ф., `+847/-168`, `11/11 mut`) + `5c14a5b05f` (`Batch115`):**
+  - `cbctAutoArchV2Contracts.ts:439` — расширен диапазон `affineGain` (`[0.02..0.85]` stretched / `[1.15..5.0]` compressed) + finite guards (закрыт clamp `0.15` из `W0c`!).
+  - `resolvePanoramicSoftVacHU` вынесена в leaf `cbctLutMath.ts` (используется в `cbctPanoramicAutoExposure.ts`), исправлена инверсия `hybridEdge1`.
+  - `W0c-1b`: добиты остатки `12.0 → 6.5 мм` (`cbctArchProjectionMath.ts`, `autoArchSplineV2.ts`, `cbctPanoramicCpuEngine.ts`, а в `B115` — `doctorCbctSettingsDefaults` `6.5 мм` и graphite `DoctorCbctSettingsModal.tsx`).
+  - Добавлена телеметрия `clippedVoxelCount` (`Int16Array` насыщение) в `realDicomVoxelIngestion.ts`, `dicomSliceHeaderParser.ts`, `cbctMprMath.ts`, `cbctWorkerBridgeTypes.ts`, `cbctSliceWorkerTypes.ts`, `cbctWorkerDicomHandlers.ts`, `sliceDispatchEngine.ts`, `syncFallbackReslice.ts` *(RFC UI-бейджа: ещё не подключена в `dicomMultiFrameLoader.ts` и `useCbctDicomLoader.ts`!)*.
 - **🔴 Открытые досье `W0c-2` (НЕ `✅ DONE`!):**
   - **`W0c-2b` (`B117` — в работе):** обрезка дуги `autoArch/adaptiveBoneTails.ts:47,87,97` (`-9.7..-70.9 мм` на `11/11`, `C08`: `171.1 vs 242.0 мм`).
-  - **`W0c-2c` + `W0c-1b` (`B119` — в работе):** `cbctAutoArchV2Contracts.ts:439` (`affineGain` clamp `0.15`) + остатки `cbctArchProjectionMath.ts:143,208,221`.
-  - **Насыщение `Int16Array`:** `C01 calMax = 29548 / 32767` (держать на контроле запаса перед любым масштабированием!).
+  - **Насыщение `Int16Array` (RFC):** `C01 calMax = 29548 / 32767`; пробросить `clippedVoxelCount` в `dicomMultiFrameLoader.ts` и UI-бейдж предупреждения в `useCbctDicomLoader.ts`.
 - **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ** до закрытия `W0c-2b` (`B117`) и повторного слепого `P0→P3` (`flash` + `flash_lite`).
