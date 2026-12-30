@@ -519,7 +519,7 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 			assert.ok(html.includes('data-testid="schedule-toolbar-primary-quick-booking-btn"'));
 			assert.ok(html.includes("h-9 min-h-[36px]"));
 			assert.ok(html.includes("bg-[var(--primary)]"));
-			assert.ok(html.includes("text-white"));
+			assert.ok(html.includes("text-[var(--primary-fg)]"));
 
 			// Active day in ScheduleMobileWeekStrip uses primary fill + white text
 			const stripHtml = renderToString(

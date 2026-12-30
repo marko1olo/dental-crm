@@ -85,14 +85,14 @@ test("WhatsAppChatPanel: WCAG AAA Light/Dark contrast tokens are strictly applie
 		}),
 	);
 
-	assert.ok(headerHtml.includes("text-teal-700 dark:text-teal-300"), "Upcoming appointment must use high-contrast teal token");
+	assert.ok(headerHtml.includes("text-[var(--primary-text)]"), "Upcoming appointment must use high-contrast --primary-text token");
 	assert.ok(
-		headerHtml.includes("text-rose-700 bg-rose-100 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/60"),
-		"Debt badge must support light theme with dark: variants",
+		headerHtml.includes("text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-fg)]/25"),
+		"Debt badge must use high-contrast semantic --bad-fg/--bad-bg tokens",
 	);
 	assert.ok(
-		headerHtml.includes("text-cyan-700 bg-cyan-100 border border-cyan-200 dark:text-cyan-300 dark:bg-cyan-950/60"),
-		"DMS badge must support light theme with dark: variants",
+		headerHtml.includes("text-[var(--info-fg)] bg-[var(--info-bg)] border border-[var(--info-fg)]/25"),
+		"DMS badge must use high-contrast semantic --info-fg/--info-bg tokens",
 	);
 
 	const presetsHtml = renderToStaticMarkup(
@@ -108,15 +108,15 @@ test("WhatsAppChatPanel: WCAG AAA Light/Dark contrast tokens are strictly applie
 	);
 
 	assert.ok(
-		presetsHtml.includes("hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary)]"),
+		presetsHtml.includes("hover:bg-[var(--primary-soft)] text-[var(--ink)] hover:text-[var(--primary-text)]"),
 		"Template chip 1 hover must have high contrast in Light/Dark mode",
 	);
 	assert.ok(
-		presetsHtml.includes("hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[var(--ink)] hover:text-amber-700 dark:hover:text-amber-300"),
+		presetsHtml.includes("hover:bg-[var(--warn-bg)] text-[var(--ink)] hover:text-[var(--warn-fg)]"),
 		"Template chip 2 hover must have high contrast in Light/Dark mode",
 	);
 	assert.ok(
-		presetsHtml.includes("hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[var(--ink)] hover:text-emerald-700 dark:hover:text-emerald-300"),
+		presetsHtml.includes("hover:bg-[var(--ok-bg)] text-[var(--ink)] hover:text-[var(--ok-fg)]"),
 		"Template chip 3 hover must have high contrast in Light/Dark mode",
 	);
 });

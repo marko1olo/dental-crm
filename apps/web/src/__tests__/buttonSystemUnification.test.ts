@@ -27,7 +27,8 @@ test("DenteButton & SidebarNavList enforce canonical UI Kit design code", () => 
 		createElement(DenteButton, { variant: "primary", clinicalAutonomy: true }, "Сохранить"),
 	);
 	assert.equal(primaryHtml.includes("bg-[var(--primary)]"), true);
-	assert.equal(primaryHtml.includes("text-white"), true);
+	assert.equal(primaryHtml.includes("text-[var(--primary-fg)]"), true);
+	assert.equal(primaryHtml.includes("text-white"), false);
 	assert.equal(/\sdisabled(?:=|\s|>)/.test(primaryHtml), false);
 
 	const secondaryHtml = renderToStaticMarkup(

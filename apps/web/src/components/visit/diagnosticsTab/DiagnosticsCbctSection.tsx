@@ -1,6 +1,9 @@
+import { formatKopecksToRub } from "@dental/shared";
 import { Activity, ExternalLink, Image as ImageIcon, Receipt, Scan } from "lucide-react";
 import React from "react";
 import { addCbctToFinanceAndPlan } from "../../radiology/ctImplantIntegrationBridge";
+import { resolveRadiologyPrice } from "../../radiology/radiologyPriceSource";
+import { STATUTORY_CBCT_804N } from "../../radiology/implantBridge/implantBridgeTypes";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -32,6 +35,17 @@ export function DiagnosticsCbctSection({
 	onOpenDicomViewer,
 	onOpenCtSelector,
 }: DiagnosticsCbctSectionProps) {
+	const resolvedCbctPrice = resolveRadiologyPrice(STATUTORY_CBCT_804N.code804n, null);
+	const cbctPriceLabel =
+		resolvedCbctPrice.priceKopecks !== null && resolvedCbctPrice.priceKopecks > 0
+			? formatKopecksToRub(resolvedCbctPrice.priceKopecks)
+			: null;
+	const cbctAddButtonLabel = cbctPriceLabel
+		? `КЛКТ в смету (${cbctPriceLabel})`
+		: "КЛКТ в смету";
+	const cbctAddButtonTitle = cbctPriceLabel
+		? `Добавить услугу КЛКТ (${cbctPriceLabel}) в смету приёма`
+		: "Добавить услугу КЛКТ в смету приёма";
 	return (
 		<div className={isVisible ? "flex flex-col gap-3" : "hidden"}>
 			<div
@@ -92,10 +106,10 @@ export function DiagnosticsCbctSection({
 							}}
 							data-testid="btn-add-cbct-service-to-visit"
 							className="diag-btn-teal-soft"
-							title="Добавить услугу КЛКТ (3 800 ₽) в смету приёма"
+							title={cbctAddButtonTitle}
 							leftIcon={<Receipt className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<span>+ КЛКТ в смету (3 800 ₽)</span>
+							<span>{cbctAddButtonLabel}</span>
 						</DenteButton>
 
 						<DenteButton
@@ -117,7 +131,7 @@ export function DiagnosticsCbctSection({
 							onClick={onOpenCtSelector}
 							data-testid="btn-open-ct-selector"
 							className="diag-btn"
-							title="Клинический КТ-селектор: забор из Загрузок, 2-й монитор, запуск Picasso/Ez3D"
+							title="Открыть селектор КТ: загрузка с диска, второй монитор и просмотр снимков"
 							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 						>
 							<span>КТ-селектор</span>

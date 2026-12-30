@@ -115,7 +115,8 @@ test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinic
 	);
 	assertCleanRenderedHtml(primaryHtml, "DenteButton.primary", 1);
 	assert.ok(primaryHtml.includes("bg-[var(--primary)]"), "Primary must use var(--primary)");
-	assert.ok(primaryHtml.includes("text-white"), "Primary must have white text");
+	assert.ok(primaryHtml.includes("text-[var(--primary-fg)]"), "Primary must use semantic var(--primary-fg)");
+	assert.equal(primaryHtml.includes("text-white"), false, "Primary must not hardcode text-white");
 	assert.ok(primaryHtml.includes("max-md:min-h-[44px]"), "Mobile target >= 44px required");
 	assert.equal(
 		/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(primaryHtml),

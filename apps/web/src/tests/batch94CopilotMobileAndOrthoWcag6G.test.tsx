@@ -397,9 +397,9 @@ describe("Batch 94: Copilot mobile history P1, ConfigDiff empty value, dentalPro
 			BANNED_HEX_RE.lastIndex = 0;
 		}
 
-		// Primary CTA fills preserved
+		// Primary CTA fills preserved (DenteButton uses semantic --primary-fg)
 		assert.equal((byName.get("AlignerHomeCaptureWizard") ?? "").includes("bg-[var(--primary)]"), true);
-		assert.equal((byName.get("AlignerHomeCaptureWizard") ?? "").includes("text-white"), true);
+		assert.equal((byName.get("AlignerHomeCaptureWizard") ?? "").includes("text-[var(--primary-fg)]"), true);
 		assert.equal((byName.get("OrthoPhotoTimelapseStudio") ?? "").includes("bg-[var(--primary)]"), true);
 		assert.equal((byName.get("OrthodonticsStudioModalBrackets") ?? "").includes("ortho-primary-cta"), true);
 

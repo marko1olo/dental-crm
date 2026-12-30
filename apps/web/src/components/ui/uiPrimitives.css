@@ -594,7 +594,7 @@
 
 	.dnt-cc-btn--primary {
 		background: var(--primary);
-		color: #ffffff;
+		color: var(--primary-fg);
 		border-color: var(--primary);
 	}
 

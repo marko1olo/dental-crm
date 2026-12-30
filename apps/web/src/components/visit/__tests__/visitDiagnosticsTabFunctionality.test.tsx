@@ -81,9 +81,9 @@ describe("VisitDiagnosticsTab Comprehensive Functionality & Button Test Suite", 
 			assert.ok(html.includes('data-testid="tab-diagnostic-mode-photo"'), "tab-diagnostic-mode-photo must exist");
 			assert.ok(html.includes('data-testid="tab-diagnostic-mode-cbct"'), "tab-diagnostic-mode-cbct must exist");
 
-			// Active RVG tab has active classes (bg-[var(--paper)] text-[var(--teal)])
+			// Active RVG tab has active classes (bg-[var(--paper)] text-[var(--teal-text)])
 			assert.ok(
-				html.includes("tab-diagnostic-mode-rvg") && html.includes("text-[var(--teal)]"),
+				html.includes("tab-diagnostic-mode-rvg") && html.includes("text-[var(--teal-text)]"),
 				"tab-diagnostic-mode-rvg must be marked as active",
 			);
 

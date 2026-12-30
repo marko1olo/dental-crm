@@ -31,7 +31,7 @@ export interface DenteButtonProps
 
 const VARIANT_CLASSES: Readonly<Record<DenteButtonVariant, string>> = {
 	primary:
-		"bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shadow-xs",
+		"bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)] border border-transparent shadow-xs",
 	secondary:
 		"bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shadow-xs",
 	ghost:

@@ -4,6 +4,7 @@
  * Layer 1: Панель быстрых пресетов «Физиологическая норма», заголовок и безопасность.
  */
 
+import { CANONICAL_OUTPATIENT_TEMPLATES_INDEX } from "@dental/shared";
 import React from "react";
 import { Plus, ShieldAlert, ShieldCheck, Sparkles, Stethoscope } from "lucide-react";
 import { SomaticSafetyBanner } from "./SomaticSafetyBanner";
@@ -14,6 +15,10 @@ import {
 	hasNonNormSomaticText,
 	type AllergyPatientInput,
 } from "./useAnamnesisAutosave";
+
+const CLINICAL_TEMPLATES_COUNT_LABEL = new Intl.NumberFormat("ru-RU").format(
+	CANONICAL_OUTPATIENT_TEMPLATES_INDEX.length,
+);
 
 export interface SomaticQuickNormBarProps {
 	readonly activePat?: (AllergyPatientInput & { fullName?: string | undefined; [key: string]: unknown }) | null | undefined;
@@ -88,12 +93,12 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						data-catalog-source="Клинические шаблоны DENTE"
 						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
-						<span>Шаблоны (448)</span>
+						<span>{`Шаблоны (${CLINICAL_TEMPLATES_COUNT_LABEL})`}</span>
 					</DenteButton>
 
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={onApplyPhysiologicalNorm}
 						className="anamnesis-top-btn anamnesis-top-btn--norm max-md:min-h-[44px]"

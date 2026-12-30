@@ -97,7 +97,7 @@ export const DenteCheckbox = React.forwardRef<HTMLInputElement, DenteCheckboxPro
 								"w-[18px] h-[18px] max-md:w-5 max-md:h-5 rounded-md border inline-flex items-center justify-center transition-colors",
 								"peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--primary)] peer-focus-visible:outline-offset-2",
 								isActive
-									? "bg-[var(--primary)] border-[var(--primary)] text-white"
+									? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 									: error
 										? "bg-[var(--paper-soft)] border-[var(--bad-fg)] text-transparent"
 										: "bg-[var(--paper-soft)] border-[var(--line-strong)] group-hover:border-[var(--primary)] text-transparent",

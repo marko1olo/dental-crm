@@ -45,7 +45,7 @@ const OBJECTIVE_TARGET_CHIPS: readonly ObjectivePresetChip[] = [
 	{
 		id: "kofferdam",
 		label: "Коффердам",
-		text: () => "Изоляция операционного поля коффердамом (OptiDam / Sanctuary).",
+		text: () => "Изоляция операционного поля коффердамом.",
 	},
 	{
 		id: "sopr_pale_pink",

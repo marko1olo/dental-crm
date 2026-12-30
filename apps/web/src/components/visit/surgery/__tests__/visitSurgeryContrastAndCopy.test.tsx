@@ -214,7 +214,7 @@ describe("Batch53: VisitSurgery 11-theme WCAG AA contrast & pure display copy", 
 		);
 		const primaryBtn = extractionHtml.match(/<button[^>]*data-testid="btn-uncomplicated-extraction-norm"[^>]*>/);
 		assert.ok(primaryBtn?.[0], "Missing btn-uncomplicated-extraction-norm");
-		assert.ok(primaryBtn[0].includes("bg-[var(--primary)]") && primaryBtn[0].includes("text-white"));
+		assert.ok(primaryBtn[0].includes("bg-[var(--primary)]") && primaryBtn[0].includes("text-[var(--primary-fg)]"));
 
 		// Display 'ё' in SinusGbrBar and PerioBar
 		const sinusHtml = renderToString(
