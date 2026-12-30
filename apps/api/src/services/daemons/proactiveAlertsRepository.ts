@@ -31,6 +31,7 @@ export type ProactiveAlertDomain =
 	| "sanpin_inventory"
 	| "weekly_retention"
 	| "unmatched_imaging"
+	| "duplicate_payment_conflict"
 	| PatientReplyAlertDomain;
 
 export interface ProactiveAlertUpsertItem {
@@ -62,6 +63,63 @@ function normalizeUrgencyToSeverity(
 	return "info";
 }
 
+/**
+ * Inserts or refreshes a single proactive alert inside a caller-owned PG18 transaction.
+ * Never opens a nested transaction or touches global `db`.
+ * Re-activates previously resolved rows if a fresh conflict occurs for the same dedupe key.
+ */
+export async function upsertProactiveClinicalAlertInTx(
+	tx: TenantDb,
+	item: ProactiveAlertUpsertItem,
+	options?: { readonly now?: Date | undefined; readonly reactivateResolved?: boolean | undefined },
+): Promise<boolean> {
+	if (!isUuid(item.organizationId)) return false;
+	const now = options?.now ?? new Date();
+	const defaultExpiry = new Date(now.getTime() + 48 * 60 * 60_000);
+	const title = item.title.slice(0, 300);
+	const message = item.message.slice(0, 4000);
+	const expiresAt = item.expiresAt ?? defaultExpiry;
+
+	await tx
+		.insert(proactiveClinicalAlerts)
+		.values({
+			organizationId: item.organizationId,
+			alertDomain: item.alertDomain,
+			dedupeKey: item.dedupeKey,
+			patientId: isUuid(item.patientId) ? item.patientId : null,
+			appointmentId: isUuid(item.appointmentId) ? item.appointmentId : null,
+			visitId: isUuid(item.visitId) ? item.visitId : null,
+			severity: item.severity,
+			title,
+			message,
+			payloadJson: item.payloadJson,
+			status: "active",
+			expiresAt,
+			updatedAt: now,
+		})
+		.onConflictDoUpdate({
+			target: [
+				proactiveClinicalAlerts.organizationId,
+				proactiveClinicalAlerts.alertDomain,
+				proactiveClinicalAlerts.dedupeKey,
+			],
+			set: {
+				severity: item.severity,
+				title,
+				message,
+				payloadJson: item.payloadJson,
+				...(options?.reactivateResolved
+					? {
+							status: sql`CASE WHEN ${proactiveClinicalAlerts.status} = 'resolved' THEN 'active' ELSE ${proactiveClinicalAlerts.status} END`,
+						}
+					: {}),
+				expiresAt,
+				updatedAt: now,
+			},
+		});
+	return true;
+}
+
 export async function upsertProactiveClinicalAlerts(
 	organizationId: string,
 	items: readonly ProactiveAlertUpsertItem[],
@@ -69,45 +127,13 @@ export async function upsertProactiveClinicalAlerts(
 	if (!isUuid(organizationId) || items.length === 0) return 0;
 
 	const now = new Date();
-	const defaultExpiry = new Date(now.getTime() + 48 * 60 * 60_000);
 
 	return withTenantWriteCtx(organizationId, async (tx) => {
 		let written = 0;
 		for (const item of items) {
 			if (item.organizationId !== organizationId) continue;
-			await tx
-				.insert(proactiveClinicalAlerts)
-				.values({
-					organizationId,
-					alertDomain: item.alertDomain,
-					dedupeKey: item.dedupeKey,
-					patientId: isUuid(item.patientId) ? item.patientId : null,
-					appointmentId: isUuid(item.appointmentId) ? item.appointmentId : null,
-					visitId: isUuid(item.visitId) ? item.visitId : null,
-					severity: item.severity,
-					title: item.title.slice(0, 300),
-					message: item.message.slice(0, 4000),
-					payloadJson: item.payloadJson,
-					status: "active",
-					expiresAt: item.expiresAt ?? defaultExpiry,
-					updatedAt: now,
-				})
-				.onConflictDoUpdate({
-					target: [
-						proactiveClinicalAlerts.organizationId,
-						proactiveClinicalAlerts.alertDomain,
-						proactiveClinicalAlerts.dedupeKey,
-					],
-					set: {
-						severity: item.severity,
-						title: item.title.slice(0, 300),
-						message: item.message.slice(0, 4000),
-						payloadJson: item.payloadJson,
-						expiresAt: item.expiresAt ?? defaultExpiry,
-						updatedAt: now,
-					},
-				});
-			written += 1;
+			const ok = await upsertProactiveClinicalAlertInTx(tx, item, { now });
+			if (ok) written += 1;
 		}
 		return written;
 	});

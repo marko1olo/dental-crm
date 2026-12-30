@@ -1,15 +1,23 @@
-import { formatShortEntityCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	formatKopecksToRub,
+	formatShortEntityCode,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyBaseLogger, FastifyReply } from "fastify";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	fiscalReceiptQueue,
+	organizations,
 	patientInvoices,
 	payments,
 	sberbankTransactions,
 } from "../../../db/schema.js";
+import { upsertProactiveClinicalAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import {
@@ -148,6 +156,57 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 						),
 					);
 			}
+			// Raise a critical alert ONLY for bank-confirmed duplicate money movements (no spam from unconfirmed retries)
+			if (externalBankConfirmed || isDbBankConfirmed) {
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+				const isSoloDoctor = orgRow?.clinicMode === "solo_doctor";
+				const targetRoles = isSoloDoctor
+					? ["doctor"]
+					: ["senior_admin", "registrar", "owner"];
+				const shortInvoiceCode = formatShortEntityCode(inv.id, 8);
+				const confirmedAmountKop =
+					externalBankAmountKopecks !== undefined && externalBankAmountKopecks > 0
+						? BigInt(externalBankAmountKopecks)
+						: sberTx && sberTx.amountKopecks > 0n
+							? sberTx.amountKopecks
+							: null;
+				const amountClause =
+					confirmedAmountKop !== null
+						? ` на сумму ${formatKopecksToRub(confirmedAmountKop)}`
+						: "";
+				await upsertProactiveClinicalAlertInTx(
+					tx,
+					{
+						organizationId: auth.organizationId,
+						alertDomain: "duplicate_payment_conflict",
+						dedupeKey: `dup_sbp:${inv.id}:${sberTx?.orderId ?? sbpTxId}`,
+						patientId: auth.patientId,
+						visitId: inv.visitId ?? null,
+						severity: "critical",
+						title: `Повторная оплата по счёту № ${shortInvoiceCode}`,
+						message: `По уже оплаченному счёту № ${shortInvoiceCode} подтверждена повторная оплата${amountClause}. Проверьте операцию в эквайринге и оформите возврат.`,
+						payloadJson: {
+							taskCode: "DUPLICATE_PAYMENT_CONFLICT",
+							targetRoles,
+							invoiceId: inv.id,
+							sbpTransactionId: sbpTxId,
+							sberTxId: sberTx?.id ?? null,
+							sberTxOrderId: sberTx?.orderId ?? null,
+							amountKopecks:
+								confirmedAmountKop !== null ? confirmedAmountKop.toString() : null,
+							reason,
+							actionKind: "open_invoice_refund",
+							actionLabel: "Проверить и вернуть",
+							canCloseShiftWithoutBlocking: true,
+						},
+					},
+					{ now, reactivateResolved: true },
+				);
+			}
 			logger.error(
 				{
 					organizationId: auth.organizationId,
@@ -273,6 +332,8 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 			inv.clinicId ?? null,
 		);
 
+		const cashierFullName = await resolveEffectiveCashierFullName(tx, auth.organizationId);
+
 		const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 			patientId: auth.patientId,
 			invoiceId: inv.id,
@@ -280,7 +341,7 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 			clientMutationId,
 			operationType: "income",
 			taxationSystem: sbpTaxation.taxationSystem,
-			cashierFullName: "Онлайн-оплата СБП (Портал)",
+			cashierFullName,
 			sbpKopecks: paidKopecksNow,
 			totalKopecks: paidKopecksNow,
 			items: [
