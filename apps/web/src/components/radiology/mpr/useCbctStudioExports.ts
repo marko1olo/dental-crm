@@ -3,7 +3,7 @@
  * Standards: Mandate 8b (<= 120 lines), Mandate 8e (Doctor Autonomy), Mandate 8x/8ap (Pure clinical terms).
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import type { CrossSectionSliceData } from "../dentalCurveEngine";
 import { measureAlveolarRidgeCrossSection } from "../dentalCurveEngine";
 import type {
@@ -60,34 +60,125 @@ export interface UseCbctStudioExportsProps {
 	readonly clinicTimezone?: string | undefined;
 }
 
-export function useCbctStudioExports(props: UseCbctStudioExportsProps) {
+export function useCbctStudioExports({
+	patientId,
+	patientDisplayName,
+	study,
+	activeCrossSection,
+	activeCaliper,
+	ridgeHeightMm,
+	ridgeWidthMm,
+	currentImplantSpec,
+	currentImplantPose,
+	currentCanal,
+	implantAngulationDeg,
+	displayBoneClass,
+	displayMeanHU,
+	displayNerveClearanceMm,
+	displayTorque,
+	displayDrillingProtocol,
+	nerveAuditResult,
+	huSamplingResult,
+	mischClassification,
+	onApplyToPlan,
+	onApplyToVisitDiary,
+	onApplyToDiary043,
+	onOpenLabOrder,
+	crossSectionCanvasRef,
+	reportShots,
+	clinicTimezone,
+}: UseCbctStudioExportsProps) {
 	const [isAnonymized, setIsAnonymized] = useState(false);
 
-	const crossSectionMeasurement = props.activeCrossSection
-		? measureAlveolarRidgeCrossSection(props.activeCrossSection)
-		: null;
+	const crossSectionMeasurement = useMemo(
+		() => (activeCrossSection ? measureAlveolarRidgeCrossSection(activeCrossSection) : null),
+		[activeCrossSection],
+	);
 
 	const effectiveRidgeHeightMm =
-		props.activeCaliper?.heightMm ??
-		props.ridgeHeightMm ??
+		activeCaliper?.heightMm ??
+		ridgeHeightMm ??
 		crossSectionMeasurement?.heightMm ??
-		props.activeCrossSection?.corticalCrestHeightMm ??
+		activeCrossSection?.corticalCrestHeightMm ??
 		null;
 
 	const effectiveRidgeWidthMm =
-		props.activeCaliper?.crestWidthMm ??
-		props.ridgeWidthMm ??
+		activeCaliper?.crestWidthMm ??
+		ridgeWidthMm ??
 		crossSectionMeasurement?.crestWidthMm ??
-		props.activeCrossSection?.alveolarRidgeWidthMm ??
+		activeCrossSection?.alveolarRidgeWidthMm ??
 		null;
 
-	const sharedParams = {
-		...props,
-		isAnonymized,
-		effectiveRidgeHeightMm,
-		effectiveRidgeWidthMm,
-		onApplyToDiary: props.onApplyToVisitDiary ?? props.onApplyToDiary043,
-	};
+	const onApplyToDiary = onApplyToVisitDiary ?? onApplyToDiary043;
+	const studyDoctorName = study?.doctorName;
+
+	// Depend on individual fields so callers passing inline props literals keep stable handler refs.
+	const sharedParams = useMemo(
+		() => ({
+			patientId,
+			patientDisplayName,
+			study,
+			activeCrossSection,
+			activeCaliper,
+			ridgeHeightMm,
+			ridgeWidthMm,
+			currentImplantSpec,
+			currentImplantPose,
+			currentCanal,
+			implantAngulationDeg,
+			displayBoneClass,
+			displayMeanHU,
+			displayNerveClearanceMm,
+			displayTorque,
+			displayDrillingProtocol,
+			nerveAuditResult,
+			huSamplingResult,
+			mischClassification,
+			onApplyToPlan,
+			onApplyToVisitDiary,
+			onApplyToDiary043,
+			onOpenLabOrder,
+			crossSectionCanvasRef,
+			reportShots,
+			clinicTimezone,
+			isAnonymized,
+			effectiveRidgeHeightMm,
+			effectiveRidgeWidthMm,
+			onApplyToDiary,
+		}),
+		[
+			patientId,
+			patientDisplayName,
+			study,
+			activeCrossSection,
+			activeCaliper,
+			ridgeHeightMm,
+			ridgeWidthMm,
+			currentImplantSpec,
+			currentImplantPose,
+			currentCanal,
+			implantAngulationDeg,
+			displayBoneClass,
+			displayMeanHU,
+			displayNerveClearanceMm,
+			displayTorque,
+			displayDrillingProtocol,
+			nerveAuditResult,
+			huSamplingResult,
+			mischClassification,
+			onApplyToPlan,
+			onApplyToVisitDiary,
+			onApplyToDiary043,
+			onOpenLabOrder,
+			crossSectionCanvasRef,
+			reportShots,
+			clinicTimezone,
+			isAnonymized,
+			effectiveRidgeHeightMm,
+			effectiveRidgeWidthMm,
+			onApplyToDiary,
+		],
+	);
 
 	const handleToggleAnonymize = useCallback(() => {
 		setIsAnonymized((prev) => {
@@ -117,14 +208,14 @@ export function useCbctStudioExports(props: UseCbctStudioExportsProps) {
 
 	const handleExportCbctToFinance = useCallback(() => {
 		executeExportCbctToFinance({
-			patientId: props.patientId,
-			activeCrossSection: props.activeCrossSection,
-			currentImplantSpec: props.currentImplantSpec,
+			patientId,
+			activeCrossSection,
+			currentImplantSpec,
 			effectiveRidgeHeightMm,
 			effectiveRidgeWidthMm,
-			doctorName: props.study?.doctorName,
+			doctorName: studyDoctorName,
 		});
-	}, [props.patientId, props.activeCrossSection, props.currentImplantSpec, effectiveRidgeHeightMm, effectiveRidgeWidthMm, props.study?.doctorName]);
+	}, [patientId, activeCrossSection, currentImplantSpec, effectiveRidgeHeightMm, effectiveRidgeWidthMm, studyDoctorName]);
 
 	const handleExportToLab = useCallback(() => {
 		return executeExportToLab(sharedParams);
