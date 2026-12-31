@@ -13,23 +13,13 @@ export function getShiftSterilizationRecords(
 	return [
 		{
 			sterilizerBrandModel: "Паровой автоклав класса B",
-			sterilizerId: "АК-01",
 			cycleNumber: 1,
 			itemsDescription: "Стоматологический инструментарий смены",
-			packagingType: "kraft_bag",
-			temperatureCelsius: "134",
-			pressureBar: "2.15",
-			durationMin: 5,
 		},
 		{
 			sterilizerBrandModel: "Паровой автоклав класса B",
-			sterilizerId: "АК-01",
 			cycleNumber: 2,
 			itemsDescription: "Хирургические наконечники и турбины",
-			packagingType: "kraft_bag",
-			temperatureCelsius: "134",
-			pressureBar: "2.15",
-			durationMin: 5,
 		},
 	];
 }

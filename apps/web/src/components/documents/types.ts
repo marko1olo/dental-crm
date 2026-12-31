@@ -66,6 +66,7 @@ export interface DocumentsStudioModalProps {
 				readonly inn?: string | undefined;
 				readonly kpp?: string | undefined;
 				readonly ogrn?: string | undefined;
+				readonly taxOfficeCode?: string | undefined;
 				readonly address?: string | undefined;
 				readonly phone?: string | undefined;
 				readonly medicalLicenseNumber?: string | undefined;
@@ -77,6 +78,7 @@ export interface DocumentsStudioModalProps {
 	readonly clinicInn?: string | undefined;
 	readonly clinicKpp?: string | undefined;
 	readonly clinicOgrn?: string | undefined;
+	readonly clinicTaxOfficeCode?: string | undefined;
 	readonly clinicAddress?: string | undefined;
 	readonly clinicLicenseNumber?: string | undefined;
 	readonly clinicLicenseDate?: string | undefined;

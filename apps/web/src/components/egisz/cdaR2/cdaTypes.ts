@@ -10,6 +10,7 @@ export interface EgiszClinicInfo {
 	clinicOgrn: string;
 	clinicInn: string;
 	clinicKpp?: string | undefined;
+	clinicTaxOfficeCode?: string | undefined;
 	clinicAddress: string;
 	clinicPhone: string;
 	clinicEmail?: string | undefined;

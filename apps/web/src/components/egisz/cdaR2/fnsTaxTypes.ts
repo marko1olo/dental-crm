@@ -21,6 +21,7 @@ export interface FnsTaxCertificatePayload {
 		inn: string;
 		kpp?: string | undefined;
 		ogrn: string;
+		taxOfficeCode?: string | undefined;
 		phone?: string | undefined;
 		email?: string | undefined;
 	};

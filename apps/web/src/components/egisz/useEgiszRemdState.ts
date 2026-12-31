@@ -116,7 +116,7 @@ export function useEgiszRemdState({
 				? relCode
 				: "1";
 		const fnsResult = buildFnsKnd1151156Xml({
-			taxInspectionCode: p.clinic.inn ? p.clinic.inn.replace(/\D/g, "").slice(0, 4) : "",
+			taxInspectionCode: (p.clinic.taxOfficeCode ?? "").replace(/\D/g, "").slice(0, 4),
 			documentDate: typeof p.documentDate === "string" ? p.documentDate.slice(0, 10) : formatDateIsoInTimeZone(p.documentDate, DEFAULT_CLINIC_TIMEZONE),
 			taxYear: p.taxYear,
 			documentNumber: p.documentNumber,

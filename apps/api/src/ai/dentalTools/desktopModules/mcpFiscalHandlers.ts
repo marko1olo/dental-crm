@@ -513,6 +513,10 @@ export async function handleAtolCall(
 		try {
 			totalKopecks = parseStrictFiscalKopecksArg(args.totalKopecks, "totalKopecks", true);
 		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId: context?.organizationId, toolName },
+				"[mcpFiscalHandlers] Некорректная сумма totalKopecks для чека",
+			);
 			return {
 				success: false,
 				error: `Ошибка валидации чека: ${err instanceof Error ? err.message : "totalKopecks должен быть целым неотрицательным числом копеек."}`,
@@ -630,6 +634,10 @@ export async function handleAtolCall(
 							},
 						];
 		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId: context?.organizationId, toolName },
+				"[mcpFiscalHandlers] Некорректная позиция чека",
+			);
 			return {
 				success: false,
 				error: `Ошибка валидации позиции чека: ${err instanceof Error ? err.message : "некорректная сумма или количество."}`,
@@ -756,6 +764,10 @@ export async function handleShtrihCall(
 		try {
 			totalKopecks = parseStrictFiscalKopecksArg(args.totalKopecks, "totalKopecks", false);
 		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId: context?.organizationId, toolName },
+				"[mcpFiscalHandlers] Некорректная сумма totalKopecks для чека Штрих-М",
+			);
 			return {
 				success: false,
 				error: `Ошибка валидации чека Штрих-М: ${err instanceof Error ? err.message : "totalKopecks должен быть целым неотрицательным числом копеек."}`,

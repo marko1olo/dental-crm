@@ -129,7 +129,7 @@ export function useSanpinRegistersLogic(
 				return;
 			}
 
-			showToast("Смена автоклавирования зафиксирована в журнале", "success");
+			showToast("Черновик смены автоклавирования сохранён — укажите фактические параметры циклов", "success");
 			fetchSummary();
 			setRefreshCounter((p) => p + 1);
 		} catch (err) {
@@ -161,7 +161,7 @@ export function useSanpinRegistersLogic(
 				showToast("Сервер отклонил авто-заполнение журналов за период", "error");
 				return;
 			}
-			showToast("Журналы за период зафиксированы в базе данных", "success");
+			showToast("Черновики журналов за период сохранены — проверьте параметры и подтвердите в журнале", "success");
 			setRefreshCounter((p) => p + 1);
 			fetchSummary();
 		} catch (err) {

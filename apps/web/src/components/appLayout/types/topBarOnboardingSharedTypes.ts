@@ -58,6 +58,7 @@ export interface ClinicProfileDraft {
 	inn?: string;
 	kpp?: string;
 	ogrn?: string;
+	taxOfficeCode?: string;
 	address?: string;
 	medicalLicenseNumber?: string;
 	medicalLicenseIssuedAt?: string;

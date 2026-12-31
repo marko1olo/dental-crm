@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter.js";
 import { fetchHardwareSensorStatusApi } from "../../../../services/hardware/hardwarePresets.js";
 import { chairsideMemoryShield } from "../../../../services/storage/chairsideMemoryShield.js";
+import { useAppStore } from "../../../../store/appStore.js";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { showToast } from "../../../GlobalToast.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import { settingsRequestRawResult } from "../../../../services/settingsApi.js";
@@ -9,9 +11,10 @@ import { settingsRequestRawResult } from "../../../../services/settingsApi.js";
 interface Options {
 	onTestHotFolder?: (() => void) | undefined;
 	hotFolderStatus?: string | undefined;
+	printerIp?: string | undefined;
 }
 
-export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options) {
+export function useCockpitActions({ onTestHotFolder, hotFolderStatus, printerIp }: Options) {
 	const [kktStatus, setKktStatus] = useState<string | null>(null);
 	const [kktLoading, setKktLoading] = useState(false);
 	const [hotFolderLoading, setHotFolderLoading] = useState(false);
@@ -19,21 +22,35 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 	const [telephonyLoading, setTelephonyLoading] = useState(false);
 	const [testPrintLoading, setTestPrintLoading] = useState(false);
 	const [isLanQrOpen, setIsLanQrOpen] = useState(false);
+	const mountedRef = useRef(true);
+	const telephonyAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+			telephonyAbortRef.current?.abort();
+			telephonyAbortRef.current = null;
+		};
+	}, []);
 
 	const handleTestKkt = async () => {
 		setKktLoading(true);
 		try {
 			const res = await KktLanPrinterService.checkDeviceHealth();
+			const modelLabel = res.modelName?.trim() ? `${res.modelName.trim()}, ` : "";
 			const info = res.online
-				? `ККТ в сети (${res.modelName || "АТОЛ 27Ф"}, ${res.latencyMs} мс, бумага: ${res.paperOk ? "норма" : "мало"})`
+				? `ККТ в сети (${modelLabel}${res.latencyMs} мс, бумага: ${res.paperOk ? "норма" : "мало"})`
 				: `ККТ: ${res.error || "Нет связи по локальной сети"}`;
-			setKktStatus(info);
+			if (mountedRef.current) setKktStatus(info);
 			showToast(info, res.online ? "success" : "error");
 		} catch (err) {
-			setKktStatus(`Ошибка ККТ: ${err instanceof Error ? err.message : String(err)}`);
+			if (mountedRef.current) {
+				setKktStatus(`Ошибка ККТ: ${err instanceof Error ? err.message : String(err)}`);
+			}
 			showToast("Ошибка связи с ККТ", "error");
 		} finally {
-			setKktLoading(false);
+			if (mountedRef.current) setKktLoading(false);
 		}
 	};
 
@@ -73,9 +90,16 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 
 	const handleTestTelephony = async () => {
 		setTelephonyLoading(true);
+		telephonyAbortRef.current?.abort();
+		const controller = new AbortController();
+		telephonyAbortRef.current = controller;
+		const requestSignal =
+			typeof AbortSignal !== "undefined" &&
+			typeof AbortSignal.any === "function" &&
+			typeof AbortSignal.timeout === "function"
+				? AbortSignal.any([controller.signal, AbortSignal.timeout(2000)])
+				: controller.signal;
 		try {
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), 2000);
 			let isOnline = false;
 			let info = "";
 			try {
@@ -83,9 +107,8 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 					"GET",
 					"/api/telephony/sip/status",
 					undefined,
-					{ signal: controller.signal },
+					{ signal: requestSignal },
 				);
-				clearTimeout(timer);
 				if (res.ok) {
 					const rawData = res.data;
 					const mode =
@@ -102,42 +125,66 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 					info = `АТС шлюз недоступен (код ${res.status})`;
 				}
 			} catch (fetchErr) {
-				clearTimeout(timer);
-				const isAbort = fetchErr instanceof Error && fetchErr.name === "AbortError";
+				if (!mountedRef.current) return;
+				const isAbort =
+					fetchErr instanceof Error &&
+					(fetchErr.name === "AbortError" || fetchErr.name === "TimeoutError");
 				info = isAbort ? "Таймаут подключения к АТС шлюзу" : "АТС шлюз недоступен по сети";
+			} finally {
+				if (telephonyAbortRef.current === controller) telephonyAbortRef.current = null;
 			}
-			setTelephonyStatus(info);
-			showToast(info, isOnline ? "success" : "warning");
+			if (mountedRef.current) {
+				setTelephonyStatus(info);
+				showToast(info, isOnline ? "success" : "warning");
+			}
 		} catch (err) {
-			const msg = `Ошибка АТС: ${err instanceof Error ? err.message : String(err)}`;
-			setTelephonyStatus(msg);
-			showToast(msg, "error");
+			if (mountedRef.current) {
+				const msg = `Ошибка АТС: ${err instanceof Error ? err.message : String(err)}`;
+				setTelephonyStatus(msg);
+				showToast(msg, "error");
+			}
 		} finally {
-			setTelephonyLoading(false);
+			if (mountedRef.current) setTelephonyLoading(false);
 		}
 	};
 
 	const handleTestPrint = async () => {
 		setTestPrintLoading(true);
 		try {
+			const appState = useAppStore.getState();
+			const clinicLabel =
+				appState.clinicProfileDraft?.clinicName?.trim() ||
+				appState.dashboard?.clinicName?.trim() ||
+				"";
+			const trimmedIp = printerIp?.trim();
 			const res = await settingsRequestRawResult("POST", "/api/hardware/test-print", {
 				deviceType: "label_printer",
 				interface: "network_raw_tcp",
-				ipAddress: "127.0.0.1",
+				...(trimmedIp ? { ipAddress: trimmedIp } : {}),
 				rawTcpPort: 9100,
-				customMessage: "DENTE CRM Test Print",
+				customMessage: clinicLabel ? `${clinicLabel} — Test Print` : "Test Print",
 			});
-			showToast(
-				res.ok
-					? "Тестовая печать отправлена на порт 9100"
-					: "Сетевой принтер 9100 не ответил — проверьте питание и сеть",
-				res.ok ? "success" : "warning",
-			);
+			if (res.ok) {
+				showToast("Тестовая печать отправлена на порт 9100", "success");
+			} else {
+				const errCode =
+					isPlainRecord(res.data) && typeof res.data.error === "string"
+						? res.data.error
+						: undefined;
+				if (res.status === 400 && errCode === "SsrfBlocked") {
+					showToast(
+						"Печать на локальный или служебный адрес запрещена — укажите сетевой IP-адрес принтера в настройках",
+						"error",
+					);
+				} else {
+					showToast("Сетевой принтер 9100 не ответил — проверьте питание и сеть", "warning");
+				}
+			}
 		} catch (err: unknown) {
 			clientLogger.warn("[useCockpitActions] Test print failed", err);
 			showToast("Не удалось отправить тестовую печать на порт 9100 — проверьте связь с принтером", "error");
 		} finally {
-			setTestPrintLoading(false);
+			if (mountedRef.current) setTestPrintLoading(false);
 		}
 	};
 

@@ -427,6 +427,10 @@ async function executeManifestSync(
 				try {
 					rawBody = await readResponseJsonWithByteLimit(response, MAX_MANIFEST_BYTES);
 				} catch (bodyErr: unknown) {
+					logger.warn(
+						{ err: safeLogError(bodyErr), endpointUrl },
+						"[modelManifestSync] Failed to read or parse remote manifest response body",
+					);
 					bodyReadError = { err: bodyErr };
 				}
 			}

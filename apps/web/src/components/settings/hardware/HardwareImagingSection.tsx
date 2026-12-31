@@ -26,6 +26,7 @@ interface Props {
 	gatewayStatusMessage: string;
 	selectedGatewaySensor?: DentalSensorModel | undefined;
 	activeDeviceId: string | null;
+	clinicTimezone?: string | null | undefined;
 	onFilterChange: (cat: HardwareDeviceCategory | "all") => void;
 	onTestAll: () => void;
 	onTogglePresetsPicker: () => void;
@@ -57,6 +58,7 @@ export const HardwareImagingSection: React.FC<Props> = ({
 	gatewayStatusMessage,
 	selectedGatewaySensor,
 	activeDeviceId,
+	clinicTimezone,
 	onFilterChange,
 	onTestAll,
 	onTogglePresetsPicker,
@@ -116,6 +118,7 @@ export const HardwareImagingSection: React.FC<Props> = ({
 						devices={filteredDevices}
 						activeDeviceId={activeDeviceId}
 						testingDeviceIds={testingDeviceIds}
+						clinicTimezone={clinicTimezone}
 						onSetActiveDeviceId={onSetActiveDeviceId}
 						onOpenPresetsPicker={onTogglePresetsPicker}
 						onTestConnection={onTestConnection}

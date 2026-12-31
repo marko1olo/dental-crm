@@ -72,6 +72,7 @@ export interface UseDocumentsStudioModelOptions {
 		readonly inn?: string | undefined;
 		readonly kpp?: string | undefined;
 		readonly ogrn?: string | undefined;
+		readonly taxOfficeCode?: string | undefined;
 		readonly medicalLicenseNumber?: string | undefined;
 		readonly address?: string | undefined;
 		readonly phone?: string | undefined;
@@ -80,6 +81,7 @@ export interface UseDocumentsStudioModelOptions {
 	readonly directClinicInn?: string | undefined;
 	readonly directClinicKpp?: string | undefined;
 	readonly directClinicOgrn?: string | undefined;
+	readonly directClinicTaxOfficeCode?: string | undefined;
 	readonly directClinicAddress?: string | undefined;
 	readonly directClinicLicenseNumber?: string | undefined;
 	readonly diagnosisRu?: string | undefined;
@@ -139,6 +141,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		directClinicInn,
 		directClinicKpp,
 		directClinicOgrn,
+		directClinicTaxOfficeCode,
 		directClinicAddress,
 		directClinicLicenseNumber,
 		diagnosisRu,
@@ -255,6 +258,15 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	const clinicRequisites = useMemo(() => {
 		const fallbackName = isDemo ? DEFAULT_CLINIC_REQUISITES.name : "";
 		const fallbackEmpty = isDemo ? undefined : "";
+		const storeTaxOfficeCode = readStrField(asPlainObject(storeClinicProfile), "taxOfficeCode");
+		const dashboardTaxOfficeCode = readStrField(dashboardSettingsObj, "taxOfficeCode");
+		const resolvedTaxOfficeCode = (
+			clinicProfileDraft?.taxOfficeCode ||
+			directClinicTaxOfficeCode ||
+			storeTaxOfficeCode ||
+			dashboardTaxOfficeCode ||
+			""
+		).trim();
 		return {
 			name:
 				clinicProfileDraft?.legalName ||
@@ -278,6 +290,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 				directClinicOgrn ||
 				storeClinicProfile.ogrn ||
 				(isDemo ? DEFAULT_CLINIC_REQUISITES.ogrn : (fallbackEmpty ?? "")),
+			taxOfficeCode: resolvedTaxOfficeCode,
 			license:
 				clinicProfileDraft?.medicalLicenseNumber ||
 				directClinicLicenseNumber ||
@@ -297,11 +310,13 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	}, [
 		clinicProfileDraft,
 		storeClinicProfile,
+		dashboardClinicSettings,
 		dashboardLicense,
 		directClinicName,
 		directClinicInn,
 		directClinicKpp,
 		directClinicOgrn,
+		directClinicTaxOfficeCode,
 		directClinicLicenseNumber,
 		directClinicAddress,
 		isDemo,

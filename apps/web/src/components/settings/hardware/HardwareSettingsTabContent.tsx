@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { UNIVERSAL_SENSOR_CATALOG, autoDetectConnectedSensor, testSensorConnection } from "../../radiology/sensorGateway/index.js";
 import { useHardwareSettings } from "../../../hooks/useHardwareSettings.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage.js";
 import {
 	canAccessWorkstationPassportInfra,
@@ -65,6 +66,7 @@ export function HardwareSettingsTabContent({
 		isSoloDoctor: clinicMode === "solo_doctor",
 	});
 	const hw = useHardwareSettings();
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isPresetsPickerOpen, setIsPresetsPickerOpen] = useState(false);
 	const [selectedNewPresetId, setSelectedNewPresetId] = useState(hw.presets[0]?.id || "vatech_ezdent");
 	const [activeGatewaySensorId, setActiveGatewaySensorId] = useState<string>("vatech_ezsensor_hd");
@@ -157,7 +159,7 @@ export function HardwareSettingsTabContent({
 					stats={hw.stats} testingDeviceIds={hw.testingDeviceIds} isPresetsPickerOpen={isPresetsPickerOpen}
 					presets={hw.presets} selectedNewPresetId={selectedNewPresetId} activeGatewaySensorId={activeGatewaySensorId}
 					isDetectingSensor={isDetectingSensor} gatewayStatusMessage={gatewayStatusMessage} selectedGatewaySensor={selectedGatewaySensor}
-					activeDeviceId={hw.activeDeviceId} onFilterChange={hw.setFilterCategory} onTestAll={() => { void hw.testAllDevices(); }}
+					activeDeviceId={hw.activeDeviceId} clinicTimezone={clinicTimezone} onFilterChange={hw.setFilterCategory} onTestAll={() => { void hw.testAllDevices(); }}
 					onTogglePresetsPicker={() => setIsPresetsPickerOpen((prev) => !prev)} onSelectPreset={setSelectedNewPresetId}
 					onAddDevice={handleAddDevice} onSensorSelect={setActiveGatewaySensorId} onAutoDetectSensor={handleAutoDetectSensor}
 					onTestSensorHealth={handleTestSensorHealth} onSetActiveDeviceId={hw.setActiveDeviceId}

@@ -66,6 +66,8 @@ export async function executeShiftAutofillTransaction(
 	params: ShiftAutofillParams,
 ): Promise<{
 	insertedSteril: Array<(typeof sterilizationLogs.$inferSelect) & { packagedItemsCount: number }>;
+	insertedDates: string[];
+	skippedDates: string[];
 }> {
 	const { organizationId, body, operatorId, todayStr } = params;
 	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
@@ -126,49 +128,65 @@ export async function executeShiftAutofillTransaction(
 		}
 
 		const sterilValues: Array<typeof sterilizationLogs.$inferInsert> = [];
+		const insertedDates: string[] = [];
+		const skippedDates: string[] = [];
 		for (const { raw: d, dayDateStr, bounds } of dayEntries) {
 			if (!existingSterilDates.has(dayDateStr)) {
 				existingSterilDates.add(dayDateStr);
+				insertedDates.push(dayDateStr);
 				const dayTimestamp =
 					wallClockToUtcInTimeZone(dayDateStr, 12, 0, tz) ?? bounds.startUtc;
 				const cyclesCountRaw = Number(readProp(d, "autoclaveCyclesCount") ?? 1);
 				const cyclesCount = Number.isFinite(cyclesCountRaw) ? Math.max(1, cyclesCountRaw) : 1;
-				const tempRaw = parseStrictFiniteNumber(readProp(d, "autoclaveTemperature") ?? 134);
-				const pressRaw = parseStrictFiniteNumber(readProp(d, "autoclavePressure") ?? 2.15);
-				const durRaw = parseStrictFiniteNumber(readProp(d, "autoclaveDuration") ?? 5);
-				const passedInd = readProp(d, "points5Passed") !== false && readProp(d, "chemicalIndicator5Verified") !== false;
+				const tempRaw = parseStrictFiniteNumber(readProp(d, "autoclaveTemperature"));
+				const pressRaw = parseStrictFiniteNumber(readProp(d, "autoclavePressure"));
+				const durRaw = parseStrictFiniteNumber(readProp(d, "autoclaveDuration"));
+				const rawPoints5 = readProp(d, "points5Passed");
+				const rawChemInd = readProp(d, "chemicalIndicator5Verified");
+				const hasExplicitIndicator = typeof rawPoints5 === "boolean" || typeof rawChemInd === "boolean";
+				const passedInd = hasExplicitIndicator
+					? rawPoints5 !== false && rawChemInd !== false
+					: false;
 				const bioResult = readProp(d, "biologicalTestResult");
-				const evalCycle = evaluateAutoclaveCycle({
-					temperatureCelsius: tempRaw ?? 0,
-					pressureBar: pressRaw,
-					durationMin: durRaw ?? 0,
-					passedIndicator: passedInd,
-					...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
-				});
+				const hasMeasuredParams = tempRaw !== null && durRaw !== null && hasExplicitIndicator;
+				const cycleStatus: "draft" | "passed" | "failed" = hasMeasuredParams
+					? evaluateAutoclaveCycle({
+							temperatureCelsius: tempRaw,
+							pressureBar: pressRaw,
+							durationMin: durRaw,
+							passedIndicator: passedInd,
+							...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
+						}).status
+					: "draft";
+				const rawPackaging = readProp(d, "packagingType");
+				const explicitAutoclaveId = typeof body.autoclaveId === "string" && body.autoclaveId.trim() ? body.autoclaveId.trim() : null;
 				for (let c = 1; c <= cyclesCount; c++) {
 					sterilValues.push({
 						organizationId,
-						deviceName: String(readProp(d, "sterilizerModelName") || body.autoclaveId || "Паровой автоклав класса B"),
-						autoclaveId: String(body.autoclaveId || "АК-01"),
+						deviceName: String(readProp(d, "sterilizerModelName") || explicitAutoclaveId || "Паровой автоклав класса B"),
+						autoclaveId: explicitAutoclaveId,
 						cycleNumber: c,
 						itemsDescription: String(
 							readProp(d, "autoclaveRegimeTitle") || "Стоматологический инструментарий смены",
 						),
-						packagingType: normalizePackagingType(
-							readStringOrFallback(d, "packagingType", "kraft_bag_combined"),
-						),
-						temperatureCelsius: tempRaw !== null ? String(tempRaw) : "0",
+						packagingType:
+							typeof rawPackaging === "string" && rawPackaging.trim().length > 0
+								? normalizePackagingType(rawPackaging)
+								: null,
+						temperatureCelsius: tempRaw !== null ? String(tempRaw) : null,
 						pressureBar: pressRaw !== null ? String(pressRaw) : null,
-						durationMin: durRaw ?? 0,
+						durationMin: durRaw,
 						indicatorType: "class5_integrating",
 						cycleMode: "B",
 						passedIndicator: passedInd,
-						status: evalCycle.status,
+						status: cycleStatus,
 						barcode: `DNT-STER-${dayDateStr.replace(/-/g, "")}-${c}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
 						operatorId,
 						timestamp: dayTimestamp,
 					});
 				}
+			} else if (!skippedDates.includes(dayDateStr)) {
+				skippedDates.push(dayDateStr);
 			}
 		}
 
@@ -182,7 +200,7 @@ export async function executeShiftAutofillTransaction(
 			Object.assign(row, { packagedItemsCount: Math.max(1, Number(body.packagedItemsCount || 1)) }),
 		);
 
-		return { insertedSteril: sterilWithCounts };
+		return { insertedSteril: sterilWithCounts, insertedDates, skippedDates };
 	}
 
 	// Одиночная смена: дедупликация по (organizationId, todayStr)
@@ -214,37 +232,55 @@ export async function executeShiftAutofillTransaction(
 					.insert(sterilizationLogs)
 					.values(
 						autoclaveCycles.map((f, idx: number) => {
-							const tempRaw = parseStrictFiniteNumber(f.actualTemperatureCelsius ?? readProp(f, "temperatureCelsius") ?? readProp(f, "temperatureC") ?? 134);
-							const pressRaw = parseStrictFiniteNumber(f.actualPressureBar ?? f.pressureBar ?? 2.15);
-							const durRaw = parseStrictFiniteNumber(f.actualExposureMinutes ?? readProp(f, "durationMin") ?? f.exposureMinutes ?? 5);
-							const passedInd =
-								readProp(f, "chemicalIndicator5Verified") !== false &&
-								readProp(f, "chemicalIndicatorControlPassed") !== false &&
-								readProp(f, "passedIndicator") !== false;
+							const tempRaw = parseStrictFiniteNumber(f.actualTemperatureCelsius ?? readProp(f, "temperatureCelsius") ?? readProp(f, "temperatureC"));
+							const pressRaw = parseStrictFiniteNumber(f.actualPressureBar ?? f.pressureBar);
+							const durRaw = parseStrictFiniteNumber(f.actualExposureMinutes ?? readProp(f, "durationMin") ?? f.exposureMinutes);
+							const rawInd5 = readProp(f, "chemicalIndicator5Verified");
+							const rawIndCtrl = readProp(f, "chemicalIndicatorControlPassed");
+							const rawPassedInd = readProp(f, "passedIndicator");
+							const hasExplicitIndicator =
+								typeof rawInd5 === "boolean" ||
+								typeof rawIndCtrl === "boolean" ||
+								typeof rawPassedInd === "boolean";
+							const passedInd = hasExplicitIndicator
+								? rawInd5 !== false && rawIndCtrl !== false && rawPassedInd !== false
+								: false;
 							const bioResult = readProp(f, "biologicalTestResult");
-							const evalCycle = evaluateAutoclaveCycle({
-								temperatureCelsius: tempRaw ?? 0,
-								pressureBar: pressRaw,
-								durationMin: durRaw ?? 0,
-								passedIndicator: passedInd,
-								...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
-							});
+							const hasMeasuredParams = tempRaw !== null && durRaw !== null && hasExplicitIndicator;
+							const cycleStatus: "draft" | "passed" | "failed" = hasMeasuredParams
+								? evaluateAutoclaveCycle({
+										temperatureCelsius: tempRaw,
+										pressureBar: pressRaw,
+										durationMin: durRaw,
+										passedIndicator: passedInd,
+										...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
+									}).status
+								: "draft";
+							const explicitAutoclaveId =
+								typeof f.sterilizerId === "string" && f.sterilizerId.trim()
+									? f.sterilizerId.trim()
+									: typeof body.autoclaveId === "string" && body.autoclaveId.trim()
+										? body.autoclaveId.trim()
+										: null;
 							return {
 								organizationId,
 								deviceName: String(f.sterilizerBrandModel || "Паровой автоклав класса B"),
-								autoclaveId: String(f.sterilizerId || body.autoclaveId || "АК-01"),
+								autoclaveId: explicitAutoclaveId,
 								cycleNumber: Number(f.cycleNumber) || idx + 1,
 								itemsDescription: String(
 									f.itemsDescriptionRu || f.itemsDescription || f.sterilizedPacksSummary || "Стоматологический инструментарий смены",
 								),
-								packagingType: normalizePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined),
-								temperatureCelsius: tempRaw !== null ? String(tempRaw) : "0",
+								packagingType:
+									typeof f.packagingType === "string" && f.packagingType.trim().length > 0
+										? normalizePackagingType(f.packagingType)
+										: null,
+								temperatureCelsius: tempRaw !== null ? String(tempRaw) : null,
 								pressureBar: pressRaw !== null ? String(pressRaw) : null,
-								durationMin: durRaw ?? 0,
+								durationMin: durRaw,
 								indicatorType: "class5_integrating",
 								cycleMode: "B",
 								passedIndicator: passedInd,
-								status: evalCycle.status,
+								status: cycleStatus,
 								barcode: `DNT-STER-${todayStr.replace(/-/g, "")}-${idx + 1}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
 								operatorId,
 								timestamp: wallClockToUtcInTimeZone(todayStr, 12, 0, tz) ?? todayBounds.startUtc,
@@ -261,5 +297,9 @@ export async function executeShiftAutofillTransaction(
 		return Object.assign(row, { packagedItemsCount: Number.isFinite(packCount) && packCount > 0 ? packCount : 1 });
 	});
 
-	return { insertedSteril: sterilWithCounts };
+	return {
+		insertedSteril: sterilWithCounts,
+		insertedDates: sterilRows.length > 0 ? [todayStr] : [],
+		skippedDates: existingSterilToday && !body.forceOverwrite ? [todayStr] : [],
+	};
 }

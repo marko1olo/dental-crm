@@ -274,7 +274,8 @@ describe("08X Zone #3: Переключение филиалов и изоляц
 			["service_catalog_item_1", { cacheKey: "service_catalog_item_1", data: {} }],
 		]);
 		const mutationsStore = new Map<string, unknown>([
-			["mut-bridge-1", { mutationId: "mut-bridge-1", status: "pending" }],
+			["mut-bridge-1", { mutationId: "mut-bridge-1", organizationId: "org-a", status: "pending" }],
+			["mut-org-b", { mutationId: "mut-org-b", organizationId: "org-b", status: "pending" }],
 		]);
 		const storesByName = new Map<string, Map<string, unknown>>([
 			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
@@ -301,7 +302,40 @@ describe("08X Zone #3: Переключение филиалов и изоляц
 					error: null,
 					objectStore: (name: string) => {
 						const backing = storesByName.get(name);
+						const resolveKey = (value: unknown): string => {
+							if (typeof value === "object" && value !== null && "key" in value) {
+								const keyVal = Reflect.get(value, "key");
+								if (typeof keyVal === "string") return keyVal;
+							}
+							return String(value);
+						};
 						return {
+							get: (key: string) => {
+								const req = { result: backing?.get(key), onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							getAll: () => {
+								const req = { result: backing ? Array.from(backing.values()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							put: (value: unknown, key?: string) => {
+								const entryKey = typeof key === "string" ? key : resolveKey(value);
+								backing?.set(entryKey, value);
+								const req = { result: entryKey, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
 							getAllKeys: () => {
 								const req = { result: backing ? Array.from(backing.keys()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
 								queueMicrotask(() => {
@@ -381,7 +415,9 @@ describe("08X Zone #3: Переключение филиалов и изоляц
 			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-bridge-1"), false);
 			assert.equal(clinicalStore.has("pricelist:org-a"), true);
 			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
-			assert.equal(mutationsStore.has("mut-bridge-1"), true);
+			// Batch406 (036636fcd5): cross-org switch purges foreign-org offline mutations (152-FZ), keeping only target org.
+			assert.equal(mutationsStore.has("mut-bridge-1"), false);
+			assert.equal(mutationsStore.has("mut-org-b"), true);
 		} finally {
 			useAppStore.setState({ dashboard: prevDashboard });
 			clearInMemoryOfflineStorage();

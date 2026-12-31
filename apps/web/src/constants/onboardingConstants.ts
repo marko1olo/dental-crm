@@ -37,6 +37,7 @@ export type ClinicProfileDraft = {
 	inn: string;
 	kpp: string;
 	ogrn: string;
+	taxOfficeCode?: string | undefined;
 	address: string;
 	phone: string;
 	email: string;

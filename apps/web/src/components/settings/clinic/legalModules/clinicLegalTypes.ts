@@ -32,6 +32,7 @@ export interface ClinicLegalProfile {
 	inn?: string;
 	kpp?: string;
 	ogrn?: string;
+	taxOfficeCode?: string;
 	email?: string;
 	website?: string;
 	logoUrl?: string;

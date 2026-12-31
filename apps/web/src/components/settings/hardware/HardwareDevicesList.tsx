@@ -9,6 +9,7 @@ interface Props {
 	devices: HardwareDeviceConfig[];
 	activeDeviceId: string | null;
 	testingDeviceIds: Set<string>;
+	clinicTimezone?: string | null | undefined;
 	onSetActiveDeviceId: (id: string | null) => void;
 	onOpenPresetsPicker: () => void;
 	onTestConnection: (id: string, e?: React.MouseEvent) => void;
@@ -23,6 +24,7 @@ export const HardwareDevicesList: React.FC<Props> = ({
 	devices,
 	activeDeviceId,
 	testingDeviceIds,
+	clinicTimezone,
 	onSetActiveDeviceId,
 	onOpenPresetsPicker,
 	onTestConnection,
@@ -74,6 +76,7 @@ export const HardwareDevicesList: React.FC<Props> = ({
 							<HardwareDeviceEditor
 								dev={dev}
 								isTesting={isTesting}
+								clinicTimezone={clinicTimezone}
 								onUpdate={onUpdateDevice}
 								onProbeTcpDevice={onProbeTcpDevice}
 								onResetDefaults={onResetDefaults}

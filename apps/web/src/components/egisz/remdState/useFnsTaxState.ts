@@ -43,9 +43,21 @@ export function useFnsTaxState(
 	const [taxSignerName, setTaxSignerName] = useState<string>(initialFnsPayload?.signer?.fullName || "");
 	const [taxSignerPos] = useState<string>(initialFnsPayload?.signer?.position || "");
 
+	const resolvedClinicTaxOfficeCode =
+		initialFnsPayload?.clinic?.taxOfficeCode?.trim() ||
+		clinic.clinicTaxOfficeCode?.trim() ||
+		undefined;
 	const fnsPayload: FnsTaxCertificatePayload = useMemo(() => ({
 		documentNumber: taxDocNumber, documentDate: new Date().toISOString(), taxYear,
-		clinic: { name: clinic.clinicName, inn: clinic.clinicInn, kpp: clinic.clinicKpp, ogrn: clinic.clinicOgrn, phone: clinic.clinicPhone, email: clinic.clinicEmail },
+		clinic: {
+			name: clinic.clinicName,
+			inn: clinic.clinicInn,
+			kpp: clinic.clinicKpp,
+			ogrn: clinic.clinicOgrn,
+			...(resolvedClinicTaxOfficeCode ? { taxOfficeCode: resolvedClinicTaxOfficeCode } : {}),
+			phone: clinic.clinicPhone,
+			email: clinic.clinicEmail,
+		},
 		taxpayer: { fullName: taxpayerName, inn: taxpayerInn, snils: taxpayerSnils, birthDate: taxpayerBirthDate, docTypeCode: "21", docSeriesNumber: taxpayerPassport },
 		patient: {
 			fullName: taxPatientName, snils: taxPatientSnils, relationshipCode: taxRelCode,
@@ -53,7 +65,7 @@ export function useFnsTaxState(
 		},
 		payments: taxPayments, signer: { fullName: taxSignerName, position: taxSignerPos, snils: clinic.chiefDoctorSnils || doctor.doctorSnils },
 		doctorSignature: doctorSig, moSignature: moSig,
-	}), [taxDocNumber, taxYear, clinic, doctor, taxpayerName, taxpayerInn, taxpayerSnils, taxpayerBirthDate, taxpayerPassport, taxPatientName, taxPatientSnils, taxRelCode, taxPayments, taxSignerName, taxSignerPos, doctorSig, moSig]);
+	}), [taxDocNumber, taxYear, clinic, resolvedClinicTaxOfficeCode, doctor, taxpayerName, taxpayerInn, taxpayerSnils, taxpayerBirthDate, taxpayerPassport, taxPatientName, taxPatientSnils, taxRelCode, taxPayments, taxSignerName, taxSignerPos, doctorSig, moSig]);
 
 	const fnsPreflightReport: FnsTaxPreflightReport = useMemo(() => {
 		const checks: EgiszPreflightCheckResult[] = [];

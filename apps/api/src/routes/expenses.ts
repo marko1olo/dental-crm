@@ -5,19 +5,23 @@
  */
 
 import {
+	addCalendarMonthsYmd,
 	calculateMonthlyExpensesSummary,
 	calculateNetProfitAndMargin,
+	classifyPaymentFlowRecord,
 	expenseCategorySchema,
 	expensePaymentMethodSchema,
 	expensePeriodicitySchema,
 	type ExpenseCategory,
 	type ExpenseRecord,
+	getClinicDayBoundsUtc,
 	kopecksToNumericString,
 	kopecksToRub,
 	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, gte, lt, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -44,6 +48,16 @@ import {
 	ensureOrganizationExpenseReasons,
 } from "../db/seeds/seed_cash_and_reasons.js";
 import { resolveClinicTimeZone } from "./payrollModules/payrollTypesAndQueries.js";
+import {
+	findIssuedRefundDocumentPaymentIds,
+	findPairedRefundOriginalPaymentIds,
+	isNotVoidedOrCancelledInvoicePaymentSql,
+} from "../db/paymentRefundSql.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
+import {
+	isNotSandboxCashOperationSql,
+	isNotSandboxPaymentSql,
+} from "../services/finance/trainingSandboxIsolation.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
 import {
 	expenseDateInClinicTzSql,
@@ -236,6 +250,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					eq(cashOperations.organizationId, organizationId),
 					eq(cashOperations.operationType, "expense"),
 					notStornoedExpenseCondition(organizationId),
+					isNotSandboxCashOperationSql(),
 				];
 
 				const expenseDateSql = expenseDateInClinicTzSql(
@@ -457,6 +472,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							: 0;
 
 				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+				const validClinicTz = resolveValidIanaTimeZone(clinicTz);
 				const rows = await tx
 					.select()
 					.from(cashOperations)
@@ -465,36 +481,111 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							eq(cashOperations.organizationId, organizationId),
 							eq(cashOperations.operationType, "expense"),
 							notStornoedExpenseCondition(organizationId),
+							isNotSandboxCashOperationSql(),
 						),
 					)
 					.orderBy(desc(cashOperations.createdAt));
 
 				let monthRevenueKop = 0;
-				if (requestedRevenueKop === 0 && month) {
-					const [yearStr, monthStr] = month.split("-");
-					const y = Number(yearStr);
-					const m = Number(monthStr);
-					if (Number.isFinite(y) && Number.isFinite(m) && m >= 1 && m <= 12) {
-						const monthStart = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
-						const monthEnd = new Date(Date.UTC(y, m, 0, 23, 59, 59, 999));
-						const paidPayments = await tx
+				const monthMatch = month ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month.trim()) : null;
+				if (requestedRevenueKop === 0 && monthMatch) {
+					const firstDayYmd = `${monthMatch[1]}-${monthMatch[2]}-01`;
+					const nextFirstDayYmd = addCalendarMonthsYmd(firstDayYmd, 1);
+					const monthStartUtc = getClinicDayBoundsUtc(firstDayYmd, validClinicTz).startUtc;
+					const monthEndExclusiveUtc = getClinicDayBoundsUtc(nextFirstDayYmd, validClinicTz).startUtc;
+					const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
+					const PAYMENT_BATCH_SIZE = 500;
+					let lastPaymentId: string | null = null;
+					let netRevenueKopBig = 0n;
+					while (true) {
+						const periodPayments = await tx
 							.select({
+								id: payments.id,
 								amountKopecks: payments.amountKopecks,
+								status: payments.status,
+								fiscalReceipt: payments.fiscalReceipt,
 							})
 							.from(payments)
 							.where(
 								and(
 									eq(payments.organizationId, organizationId),
-									eq(payments.status, "paid"),
-									gte(payments.paidAt, monthStart),
-									lte(payments.paidAt, monthEnd),
+									inArray(payments.status, ["paid", "refunded"]),
+									gte(paymentTimestamp, monthStartUtc),
+									lt(paymentTimestamp, monthEndExclusiveUtc),
+									isNotSandboxPaymentSql(),
+									isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
+									...(lastPaymentId !== null ? [gt(payments.id, lastPaymentId)] : []),
 								),
-							);
-						monthRevenueKop = paidPayments.reduce(
-							(acc, p) => acc + resolveSafeKop(p.amountKopecks),
-							0,
-						);
+							)
+							.orderBy(asc(payments.id))
+							.limit(PAYMENT_BATCH_SIZE);
+
+						if (periodPayments.length === 0) break;
+
+						const positiveRefundedIds = periodPayments
+							.filter(
+								(p) =>
+									p.status === "refunded" &&
+									p.amountKopecks > 0n &&
+									!(
+										p.fiscalReceipt !== null &&
+										typeof p.fiscalReceipt === "object" &&
+										Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+									),
+							)
+							.map((p) => p.id);
+						const pairedRefundParentIds =
+							positiveRefundedIds.length > 0
+								? await findPairedRefundOriginalPaymentIds(tx, organizationId, positiveRefundedIds)
+								: new Set<string>();
+						const issuedRefundDocIds =
+							positiveRefundedIds.length > 0
+								? await findIssuedRefundDocumentPaymentIds(tx, organizationId, positiveRefundedIds)
+								: new Set<string>();
+
+						for (const p of periodPayments) {
+							const isPositiveRefundedCandidate =
+								p.status === "refunded" &&
+								p.amountKopecks > 0n &&
+								!(
+									p.fiscalReceipt !== null &&
+									typeof p.fiscalReceipt === "object" &&
+									Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+								);
+							const hasInPlaceFlag =
+								p.fiscalReceipt !== null &&
+								typeof p.fiscalReceipt === "object" &&
+								Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
+							const originalPosKop = p.amountKopecks > 0n ? p.amountKopecks : 0n;
+							const flow =
+								isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
+									? {
+											kind: "payment" as const,
+											isRefund: false,
+											absKopecks: originalPosKop,
+											signedKopecks: originalPosKop,
+										}
+									: isPositiveRefundedCandidate &&
+										  (hasInPlaceFlag || issuedRefundDocIds.has(p.id))
+										? {
+												kind: "ignored" as const,
+												isRefund: true,
+												absKopecks: originalPosKop,
+												signedKopecks: 0n,
+											}
+										: classifyPaymentFlowRecord(p, "flow");
+							if (flow.kind === "ignored") continue;
+							netRevenueKopBig += flow.signedKopecks;
+						}
+
+						if (periodPayments.length < PAYMENT_BATCH_SIZE) break;
+						lastPaymentId = periodPayments[periodPayments.length - 1]?.id ?? null;
+						if (lastPaymentId === null) break;
 					}
+					monthRevenueKop =
+						netRevenueKopBig > 0n
+							? requireSafeKopecksNumber(netRevenueKopBig, "expenses.summary.monthRevenueKop")
+							: 0;
 				}
 
 				const records = rows.map((r) => rowToExpenseRecord(r, clinicTz));

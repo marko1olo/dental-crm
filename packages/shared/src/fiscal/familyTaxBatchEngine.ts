@@ -95,7 +95,7 @@ export function generateFamilyTaxDeductionBatch(
 	options: GenerateFamilyTaxDeductionBatchOptions
 ): FamilyTaxDeductionBatchResult {
 	const issueDateIso = options.issueDateIso || new Date().toISOString();
-	const taxOfficeCode = options.taxOfficeCode || "7701";
+	const taxOfficeCode = (options.taxOfficeCode ?? "").trim();
 	const yearPayments = options.payments.filter((p) => {
 		const year = extractTaxYearFromDate(p.dateIso, options.clinicTimezone);
 		return year === options.taxYear;
