@@ -90,7 +90,8 @@ export function normalizeImagingStudyKind(raw: string | undefined): ImagingStudy
 
 export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 	const sensorAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 	const sensorWritePermission = {
 		anyOf: ["clinical.write", "workstation.write"],

@@ -73,7 +73,8 @@ function validationError(reply: FastifyReply, message: string) {
 }
 
 const duplicateReadAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const duplicateMutationAuthOptions = {

@@ -43,7 +43,8 @@ function sendAiRecognitionScopeError(
 }
 
 const AI_RECOGNITION_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const AI_RECOGNITION_READ_AUTH = {

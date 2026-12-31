@@ -235,7 +235,8 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 	};
 
 	const DIAGNOCAT_READ_AUTH = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 
 	// Canonical neutral routes (Mandate 8ap)

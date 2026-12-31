@@ -26,7 +26,8 @@ export function registerFileUploadRoutes(app: FastifyInstance) {
 		path: "/api/attachments/:attachmentId/download",
 		permission: { anyOf: ["patients.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: attachmentDownloadParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, params, request, reply }) => {

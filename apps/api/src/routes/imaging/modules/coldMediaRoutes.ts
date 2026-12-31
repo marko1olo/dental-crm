@@ -66,7 +66,8 @@ export async function registerColdMediaRoutes(
 	options: ColdMediaRoutesOptions = {},
 ): Promise<void> {
 	const coldAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 	const coldReadPermission = {
 		anyOf: ["clinical.read", "workstation.read"],

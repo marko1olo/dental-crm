@@ -28,11 +28,13 @@ import { registerColdMediaRoutes } from "./coldMediaRoutes.js";
 
 export async function registerStudiesRoutes(app: FastifyInstance) {
 	const studiesReadAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 		permissionDeniedPermission: "clinical.imaging.read",
 	};
 	const studiesAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 	const makeStudiesClinicalPermission = (
 		perms: readonly Permission[],
@@ -43,14 +45,6 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 			request: FastifyRequest,
 			reply: FastifyReply,
 		) => {
-			if (
-				principal.authMode === "clinic_token" &&
-				!principal.userId &&
-				!principal.role
-			) {
-				// Bare clinic token falls through to clinical handler check (403 on clinical routes).
-				return true;
-			}
 			const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
 			const allowed = perms.some((perm) =>
 				roleHasPermissionWithOverrides(principal.role, perm, overrides),

@@ -865,7 +865,7 @@ export async function registerAgentChatRoutes(
 		method: "POST",
 		path: "/api/agent/chat",
 		permission: "agent.write",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({

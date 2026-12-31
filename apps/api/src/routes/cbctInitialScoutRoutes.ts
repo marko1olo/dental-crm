@@ -22,7 +22,8 @@ import {
 } from "../ai/vision/opgMultimodalBatchService.js";
 
 const CBCT_SCOUT_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const CBCT_SCOUT_WRITE_PERMISSION = {

@@ -23,7 +23,8 @@ import { getVerifyQueueHandler } from "./outpatient/outpatientVerifyQueueHandler
 import { updateVerificationStatusHandler } from "./outpatient/outpatientVerifyStatusHandler.js";
 
 const OUTPATIENT_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const OUTPATIENT_MUTATION_AUTH = {

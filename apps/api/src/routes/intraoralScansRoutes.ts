@@ -189,7 +189,8 @@ function stripMultipartWrapperFromBuffer(buffer: Buffer): {
 
 export async function registerIntraoralScansRoutes(app: FastifyInstance): Promise<void> {
 	const scanAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 
 	/**

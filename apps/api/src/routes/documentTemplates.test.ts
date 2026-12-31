@@ -1,28 +1,85 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Fastify from "fastify";
+import { withSuperuserBypass } from "../db/rls.js";
+import { organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../tests/support/fixtureOrganizations.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerDocumentTemplateRoutes } from "./documentTemplates.js";
 
 test("Document templates Fastify API routes suite", async (t) => {
+	const orgId = fixtureUuid("documentTemplatesTest", 1);
+	const doctorId = fixtureUuid("documentTemplatesTest", 2);
+	await withSuperuserBypass(async (tx) => {
+		await tx
+			.insert(organizations)
+			.values({ id: orgId, name: 'ООО "Денте Инновации"' })
+			.onConflictDoNothing({ target: organizations.id });
+		await tx
+			.insert(users)
+			.values({
+				id: doctorId,
+				organizationId: orgId,
+				fullName: "Врач Шаблоны Тест",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			})
+			.onConflictDoNothing({ target: users.id });
+	});
+
 	const app = Fastify({ logger: false });
 	await registerDocumentTemplateRoutes(app);
 	const clinicToken = signToken(
-		{ organizationId: "01934567-89ab-7def-8000-000000000010", type: "clinic" },
+		{ organizationId: orgId, type: "clinic" },
 		authTokenSecret(),
 		3600,
 	);
+	const staffToken = (
+		await issueStaffSession({
+			organizationId: orgId,
+			user: {
+				id: doctorId,
+				fullName: "Врач Шаблоны Тест",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		})
+	).staffToken;
+	const staffHeaders = {
+		[CLINIC_TOKEN_HEADER]: clinicToken,
+		[STAFF_TOKEN_HEADER]: staffToken,
+	};
 
-	await t.test("Unauthenticated GET catalog/variables/template endpoints reject with 401", async () => {
+	t.after(async () => {
+		invalidateStaffSessionCache(doctorId, orgId);
+		await app.close();
+		await purgeFixtureOrganizations([orgId]);
+	});
+
+	await t.test("Unauthenticated and bare clinic-token GET catalog/variables/template endpoints reject with 401", async () => {
 		for (const url of [
 			"/api/document-templates/variables",
 			"/api/document-templates",
 			"/api/document-templates/1",
 		]) {
-			const res = await app.inject({ method: "GET", url });
-			assert.equal(res.statusCode, 401, `Expected 401 for unauthenticated GET ${url}`);
+			const resUnauth = await app.inject({ method: "GET", url });
+			assert.equal(resUnauth.statusCode, 401, `Expected 401 for unauthenticated GET ${url}`);
+			const resBare = await app.inject({
+				method: "GET",
+				url,
+				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			});
+			assert.equal(resBare.statusCode, 401, `Expected 401 for bare clinicToken GET ${url}`);
 		}
 	});
 
@@ -30,9 +87,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/document-templates/variables",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-			},
+			headers: staffHeaders,
 		});
 
 		assert.equal(res.statusCode, 200);
@@ -55,9 +110,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/document-templates",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-			},
+			headers: staffHeaders,
 		});
 
 		assert.equal(res.statusCode, 200);
@@ -86,9 +139,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 		const res1 = await app.inject({
 			method: "GET",
 			url: "/api/document-templates/1",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-			},
+			headers: staffHeaders,
 		});
 		assert.equal(res1.statusCode, 200);
 		const json1 = res1.json();
@@ -101,9 +152,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 		const resAlias = await app.inject({
 			method: "GET",
 			url: "/api/document-templates/ids_implant",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-			},
+			headers: staffHeaders,
 		});
 		assert.equal(resAlias.statusCode, 200);
 		const jsonAlias = resAlias.json();
@@ -116,9 +165,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 		const res404 = await app.inject({
 			method: "GET",
 			url: "/api/document-templates/non_existing_random_xyz_9999",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-			},
+			headers: staffHeaders,
 		});
 		assert.equal(res404.statusCode, 404);
 	});
@@ -181,7 +228,7 @@ test("Document templates Fastify API routes suite", async (t) => {
 
 		// Проверка подстановки токенов
 		assert.ok(json.renderedHtml.includes("Смирнов Артем Андреевич"), "Must render patient name");
-		assert.ok(json.renderedHtml.includes('ООО "Денте Инновации"'), "Must render clinic name");
+		assert.ok(json.renderedHtml.includes('ООО "Денте Инновации"') || json.renderedHtml.includes("ООО &quot;Денте Инновации&quot;"), "Must render clinic name");
 		assert.ok(json.renderedHtml.includes("Григорьев Максим Юрьевич"), "Must render doctor name");
 		assert.ok(json.renderedHtml.includes("Смирнова Елена Сергеевна"), "Must render representative name");
 

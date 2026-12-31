@@ -771,7 +771,8 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 	// ─── Route Registrations (canonical /api) ───
 
 	const relationshipAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 
 	// GET

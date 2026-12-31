@@ -108,7 +108,7 @@ export async function registerAgentToolsAndActionRoutes(
 		method: "GET",
 		path: "/api/agent/tools",
 		permission: "agent.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async ({ request }) => {
 			const runtimeMode = resolveRuntimeMode(request);
 			const tools = getDentalTools(runtimeMode);

@@ -32,7 +32,8 @@ export async function registerIngestionRoutes(app: FastifyInstance) {
 		path: "/api/ingestion/extract",
 		permission: { anyOf: ["clinical.write", "settings.write", "patients.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		bodyLimit: 9 * 1024 * 1024,
 		handler: async ({ request, reply }) => {

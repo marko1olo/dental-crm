@@ -27,7 +27,8 @@ import {
 } from "../../ai/memory/visitAmbientEvidenceService.js";
 
 const AGENT_BRAIN_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const undoBatchParamsSchema = z

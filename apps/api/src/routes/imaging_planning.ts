@@ -194,7 +194,8 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 		path: "/api/imaging/planning/save",
 		permission: { anyOf: ["clinical.write", "workstation.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 			missingAuthMessage: CLINIC_UNKNOWN_SAVE_MESSAGE,
 		},
 		idempotency: "optional_header",
@@ -307,7 +308,8 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 		path: "/api/imaging/planning/load",
 		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 			missingAuthMessage: CLINIC_UNKNOWN_LOAD_MESSAGE,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {

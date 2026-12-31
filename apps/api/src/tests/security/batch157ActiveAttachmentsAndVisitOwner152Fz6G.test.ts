@@ -430,14 +430,14 @@ describe("Batch157: 152-FZ active patient attachments, visit owner_non_medical &
 			assert.equal(errorSchema.parse(JSON.parse(archRes.body)).permission, "patients.archived.attachments");
 		}
 
-		// Bare clinic_token without staffToken -> 403 on active & archived
+		// Bare clinic_token without staffToken -> 401 StaffAuthRequired on active & archived
 		const bareActive = await app.inject({
 			method: "GET",
 			url: `/api/patients/${ACTIVE_PATIENT_ID}/attachments`,
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
 		});
-		assert.equal(bareActive.statusCode, 403);
-		assert.equal(errorSchema.parse(JSON.parse(bareActive.body)).permission, "patients.attachments.read");
+		assert.equal(bareActive.statusCode, 401);
+		assert.equal(errorSchema.parse(JSON.parse(bareActive.body)).error, "StaffAuthRequired");
 
 		// Front-desk, curator, manager & owner_non_medical see ONLY non-visit administrative scans on active card
 		for (const opsRole of [
@@ -586,15 +586,15 @@ describe("Batch157: 152-FZ active patient attachments, visit owner_non_medical &
 			}
 		}
 
-		// Bare clinic_token denied on existing active & orphan attachments
+		// Bare clinic_token denied on existing active & orphan attachments (401 StaffAuthRequired)
 		for (const attId of [ACTIVE_ADMIN_ATT_ID, ORPHAN_ATT_ID]) {
 			const res = await app.inject({
 				method: "GET",
 				url: `/api/attachments/${attId}/download`,
 				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
 			});
-			assert.equal(res.statusCode, 403);
-			assert.equal(errorSchema.parse(JSON.parse(res.body)).permission, "patients.attachments.download");
+			assert.equal(res.statusCode, 401);
+			assert.equal(errorSchema.parse(JSON.parse(res.body)).error, "StaffAuthRequired");
 		}
 
 		// administrator & owner_non_medical can download active admin doc (200), blocked on visit & archived (403)

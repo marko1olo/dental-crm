@@ -42,7 +42,8 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 		path: "/api/files/visits/:visitId/attachments",
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, params, request, reply }) => {
@@ -134,7 +135,8 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 		path: "/api/files/visits/:visitId/attachments",
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, runWriteTx, params, request, reply }) => {

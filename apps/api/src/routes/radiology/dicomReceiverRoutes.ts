@@ -31,7 +31,8 @@ import {
 
 const DICOM_ADMIN_ROLES = new Set(["owner", "admin"]);
 const RADIOLOGY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 const RADIOLOGY_ADMIN_PERM = {
 	anyOf: ["clinical.write", "settings.write", "workstation.write"],

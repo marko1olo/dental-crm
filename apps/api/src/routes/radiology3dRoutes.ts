@@ -34,7 +34,8 @@ import {
 } from "../services/radiology3d/surgicalGuideLabBridgeService.js";
 
 const RADIOLOGY_3D_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const RADIOLOGY_3D_READ_PERMISSION = {

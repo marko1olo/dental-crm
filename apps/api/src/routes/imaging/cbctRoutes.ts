@@ -48,7 +48,8 @@ import {
 } from "../../db/imagingQuery.js";
 
 const CBCT_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const CBCT_READ_PERMISSION = {

@@ -24,10 +24,13 @@ export {
 const PRESCRIPTION_READ_PERM = { anyOf: ["clinical.read", "patients.read"] } as const;
 const PRESCRIPTION_WRITE_PERM = { anyOf: ["clinical.write", "patients.write"] } as const;
 const PRESCRIPTION_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: false,
 } as const;
 const PRESCRIPTION_WRITE_AUTH = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: false,
 } as const;
 

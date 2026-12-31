@@ -213,7 +213,8 @@ export const clinicAuthRequiredMessage = clinicSessionMissingMessage(
 );
 
 export const PATIENT_CLINIC_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	distinguishExpiredClinicToken: true,
 	missingAuthMessage: clinicAuthRequiredMessage,
 } as const;

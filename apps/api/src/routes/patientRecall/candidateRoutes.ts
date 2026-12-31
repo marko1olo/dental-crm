@@ -18,7 +18,8 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 		method: "GET" as const,
 		permission: "patients.read" as const,
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({
 			organizationId,

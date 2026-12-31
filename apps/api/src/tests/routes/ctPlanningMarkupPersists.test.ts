@@ -5,13 +5,20 @@ import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import { db } from "../../db/client.js";
 import {
+	clinics,
 	organizations,
 	patientCtPlannings,
 	patients,
+	users,
 } from "../../db/schema.js";
 import { registerImagingPlanningRoutes } from "../../routes/imaging_planning.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -67,10 +74,13 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const ORG_MINE = "c7000000-0000-4000-8000-00000000c001";
 const ORG_FOREIGN = "c7000000-0000-4000-8000-00000000c002";
+const USER_MINE = "c7000000-0000-4000-8000-00000000d001";
+const USER_FOREIGN = "c7000000-0000-4000-8000-00000000d002";
 const PATIENT_MINE = "c7000000-0000-4000-8000-00000000e001";
 const PATIENT_FOREIGN = "c7000000-0000-4000-8000-00000000e002";
 const STUDY_UID = "1.2.840.113619.2.55.3.604688.9.1755193200.1";
 const TEST_SECRET = "ct-planning-markup-persists-secret-".padEnd(48, "q");
+const staffTokenByOrg = new Map<string, string>();
 
 /**
  * Разметка с дробными координатами и отрицательным Z: именно такие приходят из
@@ -97,8 +107,10 @@ const IMPLANTS = [
 ];
 
 function clinicHeaders(organizationId: string): Record<string, string> {
+	const staffToken = staffTokenByOrg.get(organizationId);
 	return {
 		[CLINIC_TOKEN_HEADER]: signToken({ organizationId }, TEST_SECRET, 3600),
+		...(staffToken ? { [STAFF_TOKEN_HEADER]: staffToken } : {}),
 		"content-type": "application/json",
 	};
 }
@@ -181,6 +193,8 @@ describe("разметка планирования имплантации до�
 				.delete(patientCtPlannings)
 				.where(eq(patientCtPlannings.patientId, PATIENT_MINE));
 			await db.delete(patients).where(eq(patients.organizationId, ORG_MINE));
+			await db.delete(users).where(eq(users.organizationId, ORG_MINE));
+			await db.delete(clinics).where(eq(clinics.organizationId, ORG_MINE));
 			await db.delete(organizations).where(eq(organizations.id, ORG_MINE));
 		});
 		await withFixtureTenant(ORG_FOREIGN, async () => {
@@ -188,6 +202,8 @@ describe("разметка планирования имплантации до�
 				.delete(patientCtPlannings)
 				.where(eq(patientCtPlannings.patientId, PATIENT_FOREIGN));
 			await db.delete(patients).where(eq(patients.organizationId, ORG_FOREIGN));
+			await db.delete(users).where(eq(users.organizationId, ORG_FOREIGN));
+			await db.delete(clinics).where(eq(clinics.organizationId, ORG_FOREIGN));
 			await db.delete(organizations).where(eq(organizations.id, ORG_FOREIGN));
 		});
 
@@ -195,6 +211,15 @@ describe("разметка планирования имплантации до�
 			await db
 				.insert(organizations)
 				.values({ id: ORG_MINE, name: "Клиника разметки КЛКТ" });
+			await db.insert(users).values({
+				id: USER_MINE,
+				organizationId: ORG_MINE,
+				fullName: "Врач КЛКТ Своя",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
 			await db.insert(patients).values({
 				id: PATIENT_MINE,
 				organizationId: ORG_MINE,
@@ -205,6 +230,15 @@ describe("разметка планирования имплантации до�
 			await db
 				.insert(organizations)
 				.values({ id: ORG_FOREIGN, name: "Чужая клиника разметки КЛКТ" });
+			await db.insert(users).values({
+				id: USER_FOREIGN,
+				organizationId: ORG_FOREIGN,
+				fullName: "Врач КЛКТ Чужая",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
 			await db.insert(patients).values({
 				id: PATIENT_FOREIGN,
 				organizationId: ORG_FOREIGN,
@@ -212,12 +246,46 @@ describe("разметка планирования имплантации до�
 			});
 		});
 
+		staffTokenByOrg.set(
+			ORG_MINE,
+			(
+				await issueStaffSession({
+					organizationId: ORG_MINE,
+					user: {
+						id: USER_MINE,
+						fullName: "Врач КЛКТ Своя",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				})
+			).staffToken,
+		);
+		staffTokenByOrg.set(
+			ORG_FOREIGN,
+			(
+				await issueStaffSession({
+					organizationId: ORG_FOREIGN,
+					user: {
+						id: USER_FOREIGN,
+						fullName: "Врач КЛКТ Чужая",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				})
+			).staffToken,
+		);
+
 		app = createTenantTestApp();
 		await registerImagingPlanningRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_MINE, ORG_MINE);
+		invalidateStaffSessionCache(USER_FOREIGN, ORG_FOREIGN);
+		staffTokenByOrg.clear();
 		await app?.close();
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();

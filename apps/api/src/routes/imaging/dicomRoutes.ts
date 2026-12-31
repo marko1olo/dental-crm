@@ -84,7 +84,8 @@ async function rejectDoctorImagingAction(
 }
 
 const DICOM_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const DICOM_READ_PERMISSION = {

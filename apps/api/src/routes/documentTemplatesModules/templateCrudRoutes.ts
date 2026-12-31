@@ -24,7 +24,8 @@ import {
 } from "./typesAndSchemas.js";
 
 const DOC_TEMPLATES_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const CLINICAL_TEMPLATE_PREFIXES = [

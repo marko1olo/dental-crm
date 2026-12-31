@@ -42,6 +42,7 @@ import {
 } from "../ai/session/copilotMessageDb.js";
 import {
 	ensureValidUuid,
+	isForeignUserSession,
 	normalizeOptionalRuntimeMode,
 	normalizeStoredTaintedLabels,
 	UUID_REGEX,
@@ -250,24 +251,13 @@ function resolveRequestRuntimeMode(
 	return normalizeLegacyRuntimeMode(raw);
 }
 
-function isForeignUserSession(
-	sessionOwnerUserId: string | null | undefined,
-	principalUserId: string | null | undefined,
-): boolean {
-	return Boolean(
-		sessionOwnerUserId &&
-			principalUserId &&
-			sessionOwnerUserId !== principalUserId,
-	);
-}
-
 export async function registerAgentSessionRoutes(server: FastifyInstance): Promise<void> {
 		// ─── GET sessions ──────────────────────────────────────────────────────────
 		defineTenantQuery(server, {
 			method: "GET",
 			path: "/api/agent/sessions",
 			permission: "agent.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			handler: async ({ tx, principal, organizationId, request, reply }) => {
 				const parseResult = listSessionsQuerySchema.safeParse(request.query ?? {});
 				if (!parseResult.success) {
@@ -400,7 +390,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "POST",
 			path: "/api/agent/sessions",
 			permission: "agent.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, organizationId, request, reply }) => {
 				const parseResult = createSessionBodySchema.safeParse(request.body ?? {});
@@ -423,7 +413,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 						organizationId,
 						userId: principal.userId ?? null,
 						patientId: body.patientId ?? null,
-						activeView: body.activeView ?? "Одонтограмма",
+						activeView: body.activeView ?? null,
 						summary,
 						title,
 						pinned: body.pinned ?? false,
@@ -444,7 +434,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "GET",
 			path: "/api/agent/sessions/:id",
 			permission: "agent.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			paramsSchema: sessionIdParamsSchema,
 			handler: async ({ tx, principal, organizationId, params, reply }) => {
 				const { id } = params;
@@ -468,7 +458,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "PATCH",
 			path: "/api/agent/sessions/:id",
 			permission: "agent.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			idempotency: "optional_header",
 			paramsSchema: sessionIdParamsSchema,
 			execute: async ({ tx, principal, organizationId, params, request, reply }) => {
@@ -527,7 +517,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "DELETE",
 			path: "/api/agent/sessions/:id",
 			permission: "agent.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			idempotency: "optional_header",
 			paramsSchema: sessionIdParamsSchema,
 			execute: async ({ tx, principal, organizationId, params, request, reply }) => {
@@ -556,7 +546,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "GET",
 			path: "/api/agent/sessions/:id/messages",
 			permission: "agent.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			paramsSchema: sessionIdParamsSchema,
 			handler: async ({ tx, principal, organizationId, params, request, reply }) => {
 				const { id } = params;
@@ -607,7 +597,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "GET",
 			path: "/api/agent/sessions/:id/events",
 			permission: "agent.read",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			paramsSchema: sessionIdParamsSchema,
 			handler: async ({ tx, principal, organizationId, params, request, reply }) => {
 				const { id } = params;
@@ -656,7 +646,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			method: "POST",
 			path: "/api/agent/sessions/:id/runs/:runId/stop",
 			permission: "agent.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
+			authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 			idempotency: "optional_header",
 			paramsSchema: stopRunParamsSchema,
 			execute: async ({ tx, principal, organizationId, params, request, reply }) => {

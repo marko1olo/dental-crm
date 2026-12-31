@@ -25,7 +25,8 @@ export { commitImagingImport, KNOWN_VIEWER_CANDIDATES };
 
 export async function registerPacsRoutes(app: FastifyInstance) {
 	const pacsAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 	const pacsReadPermission = {
 		anyOf: ["clinical.read", "settings.read", "workstation.read"],

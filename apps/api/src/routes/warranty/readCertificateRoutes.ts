@@ -308,7 +308,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/warranty/certificates/:patientId",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async (ctx) => handleGetPatientCertificates(ctx),
 	});
 
@@ -316,7 +316,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/warranty/patient/:patientId",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async (ctx) => handleGetPatientCertificates(ctx),
 	});
 

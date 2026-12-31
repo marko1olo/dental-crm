@@ -166,12 +166,7 @@ describe("отказ картотеки пациентов объяснён че
 		);
 	});
 
-	test("отказ чтения списка не выдаётся за пустую картотеку", async () => {
-		/*
-		 * Организация в токене намеренно не uuid: колонка patients.organization_id
-		 * объявлена uuid, поэтому чтение падает разбором типа ДО любой записи —
-		 * ветка catch достигается без порчи базы и без единой вставки.
-		 */
+	test("голый токен кабинета без личного токена сотрудника отклоняется 401 StaffAuthRequired", async () => {
 		const token = signToken(
 			{ organizationId: "не-идентификатор" },
 			authTokenSecret(),
@@ -182,15 +177,10 @@ describe("отказ картотеки пациентов объяснён че
 		);
 		assert.equal(
 			statusCode,
-			500,
-			`ожидался отказ чтения, получено ${statusCode}`,
+			401,
+			`ожидался отказ 401 StaffAuthRequired, получено ${statusCode}`,
 		);
-		assert.ok(message.length > 0, "отказ чтения картотеки ушёл без message");
-		assert.ok(!LATIN.test(message), `в отказе чтения латиница: ${message}`);
-		assert.match(
-			message,
-			/не считайте, что картотека пуста/i,
-			`отказ чтения не предупреждает, что пустой список — это не пустая картотека: ${message}`,
-		);
+		assert.ok(message.length > 0, "отказ ушёл без message");
+		assert.match(message, /авторизац/i, `непонятный текст отказа: ${message}`);
 	});
 });

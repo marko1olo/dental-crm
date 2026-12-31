@@ -127,7 +127,8 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		path: "/api/templates",
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE,
@@ -173,7 +174,8 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		path: "/api/templates",
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE,

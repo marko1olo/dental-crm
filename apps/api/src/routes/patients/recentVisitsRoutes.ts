@@ -16,7 +16,8 @@ import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
 import { sendPatientNotFound, sendPatientRouteValidationError } from "./helpers.js";
 
 const RECENT_VISITS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const recentVisitsParamsSchema = z

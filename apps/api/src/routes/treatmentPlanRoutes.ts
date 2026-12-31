@@ -51,7 +51,8 @@ export const dropoutRecallBodySchema = z.object({
 }).strict();
 
 const TREATMENT_PLAN_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const TREATMENT_PLAN_WRITE_PERMISSION = {
@@ -59,7 +60,8 @@ const TREATMENT_PLAN_WRITE_PERMISSION = {
 } as const;
 
 const TREATMENT_PLAN_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const treatmentPlanIdParamsSchema = z.object({ id: z.string() });
