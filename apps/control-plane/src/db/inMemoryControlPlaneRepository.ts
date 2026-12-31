@@ -32,12 +32,13 @@ import {
 } from "../services/licenseTokenV2.js";
 import {
 	addUtcMonthsClamped,
+	deriveIdempotentOrderAccessToken,
 	isCheckoutOrderPayloadMatch,
 	isPayoutPayloadMatch,
+	resolveAndVerifyDpaTextSha256,
 } from "./controlPlaneRowMappers.js";
 import {
 	buildSlugSuggestions,
-	computeDefaultDpaTextSha256,
 	hashAccessToken,
 	validateOptionalUuid,
 	verifyAccessTokenTimingSafe,
@@ -94,9 +95,18 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 	private readonly fleetReleaseHeartbeats = new Map<string, FleetNodeReleaseHeartbeatRecord>();
 	private invoiceSeq = 1000;
 	private readonly paymentBaseUrl: string;
+	private readonly orderTokenHmacSecret: string | undefined;
 
-	constructor(options?: { readonly paymentBaseUrl?: string | undefined }) {
+	constructor(options?: {
+		readonly paymentBaseUrl?: string | undefined;
+		readonly orderTokenHmacSecret?: string | undefined;
+	}) {
 		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options?.paymentBaseUrl);
+		const envSecret =
+			process.env.CONTROL_PLANE_ORDER_TOKEN_SECRET?.trim() ||
+			process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET?.trim() ||
+			process.env.CONTROL_PLANE_ADMIN_SECRET?.trim();
+		this.orderTokenHmacSecret = options?.orderTokenHmacSecret?.trim() || envSecret || undefined;
 	}
 
 	async registerPartner(
@@ -176,6 +186,7 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 					if (
 						!isCheckoutOrderPayloadMatch({
 							existingOrder: existingOrder.record,
+							existingDpa,
 							existingTradeIn,
 							existingDeploymentMode: persistedMode,
 							input,
@@ -187,9 +198,18 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 							"Ключ идемпотентности уже использован для заказа с другими параметрами.",
 						);
 					}
+					const candidateReplayToken = deriveIdempotentOrderAccessToken(
+						this.orderTokenHmacSecret,
+						idempotencyKey,
+					);
+					const replayedToken =
+						candidateReplayToken &&
+						verifyAccessTokenTimingSafe(candidateReplayToken, existingOrder.accessTokenHash)
+							? candidateReplayToken
+							: "";
 					return {
 						order: existingOrder.record,
-						orderAccessToken: "",
+						orderAccessToken: replayedToken,
 						dpa: existingDpa,
 						tradeIn: existingTradeIn,
 						deploymentMode: persistedMode,
@@ -284,7 +304,9 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			paidAt: null,
 		};
 
-		const orderAccessToken = `dcp_ord_${randomBytes(24).toString("base64url")}`;
+		const orderAccessToken =
+			deriveIdempotentOrderAccessToken(this.orderTokenHmacSecret, idempotencyKey) ??
+			`dcp_ord_${randomBytes(24).toString("base64url")}`;
 		this.orders.set(orderId, {
 			record: order,
 			rewardBig: pricing.partnerRewardKopecks,
@@ -303,10 +325,10 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			orderId,
 			inn: input.inn,
 			dpaVersion: input.dpaVersion,
-			dpaTextSha256:
-				context?.dpaTextSha256 ??
-				input.dpaTextSha256 ??
-				computeDefaultDpaTextSha256(input.dpaVersion),
+			dpaTextSha256: resolveAndVerifyDpaTextSha256(
+				input.dpaVersion,
+				context?.dpaTextSha256 ?? input.dpaTextSha256,
+			),
 			legalBasis: "152-ФЗ ч. 3 ст. 6",
 			acceptedByEmail: input.contactEmail,
 			ipHash,
@@ -754,33 +776,48 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 
 		const activeSet = new Set<string>();
 		const rolledBackSet = new Set<string>();
+		const activeTenantSet = new Set<string>();
+		const rolledBackTenantSet = new Set<string>();
 		for (const hb of this.fleetReleaseHeartbeats.values()) {
 			if (hb.channel !== "canary") continue;
 			if (params.platform && hb.platform !== params.platform) continue;
 			const lastSeenMs = Date.parse(hb.lastSeenAtIso);
 			if (!Number.isFinite(lastSeenMs) || lastSeenMs < sinceMs) continue;
 			activeSet.add(hb.nodeFingerprint);
+			activeTenantSet.add(hb.tenantId);
 			const lastRbMs = hb.lastRollbackAtIso ? Date.parse(hb.lastRollbackAtIso) : Number.NaN;
 			if (hb.rollbackEvents24h > 0 && Number.isFinite(lastRbMs) && lastRbMs >= sinceMs) {
 				rolledBackSet.add(hb.nodeFingerprint);
+				rolledBackTenantSet.add(hb.tenantId);
 			}
 		}
 
 		const activeCanaryNodes = activeSet.size;
 		const rolledBackCanaryNodes = rolledBackSet.size;
+		const activeCanaryTenants = activeTenantSet.size;
+		const rolledBackCanaryTenants = rolledBackTenantSet.size;
 		const rollbackRateBps =
 			activeCanaryNodes > 0
 				? Math.round((rolledBackCanaryNodes * 10_000) / activeCanaryNodes)
+				: 0;
+		const tenantRollbackRateBps =
+			activeCanaryTenants > 0
+				? Math.round((rolledBackCanaryTenants * 10_000) / activeCanaryTenants)
 				: 0;
 		return {
 			platform: params.platform ?? "all",
 			windowHours,
 			activeCanaryNodes,
 			rolledBackCanaryNodes,
+			activeCanaryTenants,
+			rolledBackCanaryTenants,
 			rollbackRateBps,
+			tenantRollbackRateBps,
 			thresholdBps,
 			minCanarySample,
-			killSwitchTriggered: activeCanaryNodes >= minCanarySample && rollbackRateBps >= thresholdBps,
+			// Global kill-switch votes per DISTINCT tenant (one compromised clinic cannot DoS the fleet).
+			killSwitchTriggered:
+				activeCanaryTenants >= minCanarySample && tenantRollbackRateBps >= thresholdBps,
 		};
 	}
 

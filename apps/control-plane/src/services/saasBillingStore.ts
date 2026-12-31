@@ -58,8 +58,8 @@ export function createControlPlaneRepository(
 		return config.repository;
 	}
 	const logger = config.logger ?? createControlPlaneLogger(Boolean(config.silentLogs));
-	const paymentBaseUrl = resolveControlPlanePaymentBaseUrl(env, config.paymentBaseUrl);
 	if (config.pool) {
+		const paymentBaseUrl = resolveControlPlanePaymentBaseUrl(env, config.paymentBaseUrl);
 		return new PgControlPlaneRepository({
 			pool: config.pool,
 			ownsPool: false,
@@ -75,6 +75,7 @@ export function createControlPlaneRepository(
 		},
 		env,
 	);
+	const paymentBaseUrl = resolveControlPlanePaymentBaseUrl(env, config.paymentBaseUrl);
 	if (dbUrl) {
 		const pool = createControlPlanePool({
 			connectionString: dbUrl,

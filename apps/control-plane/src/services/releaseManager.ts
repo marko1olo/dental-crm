@@ -69,6 +69,7 @@ export type ManifestVerifyResult =
 
 export interface ReleaseManagerConfig {
 	readonly trustedRootPublicKeys?: Readonly<Record<string, string | KeyObject>> | undefined;
+	readonly isProduction?: boolean | undefined;
 	readonly maxManifestTtlHours?: number | undefined;
 	readonly canaryWindowHours?: number | undefined;
 	readonly canaryRollbackThresholdBps?: number | undefined;
@@ -77,6 +78,53 @@ export interface ReleaseManagerConfig {
 	readonly allowedArtifactHosts?: readonly string[] | undefined;
 	readonly nowFn?: (() => number) | undefined;
 	readonly logger?: ControlPlaneLogger | undefined;
+}
+
+const RELEASE_VERSION_RE = /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?$/;
+
+/**
+ * Compares dot-separated numeric release versions (SemVer/CalVer, optional prerelease).
+ * Returns -1, 0, 1, or null when either version cannot be parsed (fail-closed anti-downgrade).
+ */
+export function compareReleaseVersions(leftRaw: string, rightRaw: string): number | null {
+	const leftMatch = RELEASE_VERSION_RE.exec(leftRaw.trim());
+	const rightMatch = RELEASE_VERSION_RE.exec(rightRaw.trim());
+	if (!leftMatch?.[1] || !rightMatch?.[1]) return null;
+	const leftNums = leftMatch[1].split(".").map((part) => Number.parseInt(part, 10));
+	const rightNums = rightMatch[1].split(".").map((part) => Number.parseInt(part, 10));
+	if (leftNums.some((n) => !Number.isSafeInteger(n)) || rightNums.some((n) => !Number.isSafeInteger(n))) {
+		return null;
+	}
+	const maxLen = Math.max(leftNums.length, rightNums.length);
+	for (let i = 0; i < maxLen; i += 1) {
+		const l = leftNums[i] ?? 0;
+		const r = rightNums[i] ?? 0;
+		if (l !== r) return l > r ? 1 : -1;
+	}
+	const leftPre = leftMatch[2];
+	const rightPre = rightMatch[2];
+	if (!leftPre && !rightPre) return 0;
+	if (!leftPre) return 1;
+	if (!rightPre) return -1;
+	const leftIds = leftPre.split(".");
+	const rightIds = rightPre.split(".");
+	const maxPre = Math.max(leftIds.length, rightIds.length);
+	for (let i = 0; i < maxPre; i += 1) {
+		const l = leftIds[i];
+		const r = rightIds[i];
+		if (l === undefined) return -1;
+		if (r === undefined) return 1;
+		const lNum = /^\d+$/.test(l) ? Number.parseInt(l, 10) : null;
+		const rNum = /^\d+$/.test(r) ? Number.parseInt(r, 10) : null;
+		if (lNum !== null && rNum !== null) {
+			if (lNum !== rNum) return lNum > rNum ? 1 : -1;
+			continue;
+		}
+		if (lNum !== null) return -1;
+		if (rNum !== null) return 1;
+		if (l !== r) return l > r ? 1 : -1;
+	}
+	return 0;
 }
 
 function toPublicKeyObject(key: string | KeyObject): KeyObject {
@@ -218,6 +266,7 @@ export function computeReleaseRolloutBucket(nodeFingerprint: string): number {
 export class ReleaseManagerService {
 	private readonly repository: ControlPlaneRepository;
 	private readonly trustedRootPublicKeys: Readonly<Record<string, string | KeyObject>>;
+	private readonly isProduction: boolean;
 	private readonly maxManifestTtlHours: number;
 	private readonly canaryWindowHours: number;
 	private readonly canaryRollbackThresholdBps: number;
@@ -230,6 +279,8 @@ export class ReleaseManagerService {
 	constructor(repository: ControlPlaneRepository, config: ReleaseManagerConfig = {}) {
 		this.repository = repository;
 		this.trustedRootPublicKeys = config.trustedRootPublicKeys ?? {};
+		this.isProduction =
+			config.isProduction ?? process.env.NODE_ENV?.trim().toLowerCase() === "production";
 		this.maxManifestTtlHours = config.maxManifestTtlHours ?? DEFAULT_MAX_MANIFEST_TTL_HOURS;
 		this.canaryWindowHours = config.canaryWindowHours ?? DEFAULT_CANARY_WINDOW_HOURS;
 		this.canaryRollbackThresholdBps =
@@ -325,7 +376,19 @@ export class ReleaseManagerService {
 				{ issues: parsed.error.issues },
 			);
 		}
-		return this.repository.setReleaseKillSwitch(releaseId, parsed.data);
+		const updated = await this.repository.setReleaseKillSwitch(releaseId, parsed.data);
+		this.logger.warn(
+			{
+				audit: "release_kill_switch_changed",
+				releaseId,
+				active: parsed.data.active,
+				rolloutPct: updated.rollout.rolloutPct,
+				reason: updated.rollout.killSwitchReason,
+				changedAtIso: new Date(this.nowFn()).toISOString(),
+			},
+			"Release kill-switch state updated",
+		);
+		return updated;
 	}
 
 	upsertTenantPin(input: UpsertTenantReleasePinInput): Promise<TenantReleasePinRecord> {
@@ -462,10 +525,14 @@ export class ReleaseManagerService {
 		}
 
 		const { artifact, rollout } = latest;
+		const versionComparison =
+			input.currentVersionSeq === 0
+				? compareReleaseVersions(artifact.version, input.currentVersion)
+				: null;
 		const versionNewer =
 			input.currentVersionSeq > 0
 				? artifact.versionSeq > input.currentVersionSeq
-				: artifact.version !== input.currentVersion;
+				: versionComparison !== null && versionComparison > 0;
 
 		const killSwitchActive =
 			this.globalKillSwitchForced ||
@@ -543,6 +610,27 @@ export class ReleaseManagerService {
 				activeCanaryNodes: canaryStats.activeCanaryNodes,
 				blockedReason: "MANIFEST_EXPIRED",
 				reason: "Срок действия манифеста обновления истёк.",
+				manifest: null,
+			};
+		}
+
+		if (!this.hasConfiguredRootKeys() && this.isProduction) {
+			return {
+				platform: input.platform,
+				requestedChannel: input.channel,
+				effectiveChannel: input.channel,
+				currentVersion: input.currentVersion,
+				targetVersion: artifact.version,
+				pinnedVersion: null,
+				updateAvailable: true,
+				updateAllowed: false,
+				rolloutPct: rollout.rolloutPct,
+				inRolloutBucket,
+				killSwitchActive: false,
+				canaryRollbackRateBps: canaryStats.rollbackRateBps,
+				activeCanaryNodes: canaryStats.activeCanaryNodes,
+				blockedReason: "SIGNATURE_INVALID",
+				reason: "Не настроены доверенные корневые открытые ключи проверки релизов.",
 				manifest: null,
 			};
 		}

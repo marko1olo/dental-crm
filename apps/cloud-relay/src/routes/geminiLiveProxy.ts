@@ -39,6 +39,7 @@ export interface GeminiLiveProxyConfig {
 	readonly idleTimeoutMs?: number | undefined;
 	readonly billingTickMs?: number | undefined;
 	readonly authFrameTimeoutMs?: number | undefined;
+	readonly setupFrameTimeoutMs?: number | undefined;
 	readonly maxFrameBytes?: number | undefined;
 	readonly backpressureHighWaterBytes?: number | undefined;
 	readonly createUpstreamWs?: ((url: string, agent: ReturnType<EgressProxyClient["getWsAgent"]>) => WebSocket) | undefined;
@@ -134,6 +135,7 @@ export class GeminiLiveProxy {
 	private readonly idleTimeoutMs: number;
 	private readonly billingTickMs: number;
 	private readonly authFrameTimeoutMs: number;
+	private readonly setupFrameTimeoutMs: number;
 	private readonly maxFrameBytes: number;
 	private readonly backpressureHighWaterBytes: number;
 	private readonly createUpstreamWs: (
@@ -173,6 +175,7 @@ export class GeminiLiveProxy {
 		this.idleTimeoutMs = Math.max(1_000, cfg.idleTimeoutMs ?? Number(process.env.AI_GATEWAY_WS_IDLE_TIMEOUT_MS || 300_000));
 		this.billingTickMs = Math.max(5_000, cfg.billingTickMs ?? 60_000);
 		this.authFrameTimeoutMs = Math.max(500, cfg.authFrameTimeoutMs ?? 5_000);
+		this.setupFrameTimeoutMs = Math.max(500, cfg.setupFrameTimeoutMs ?? 5_000);
 		this.maxFrameBytes = Math.max(1024, cfg.maxFrameBytes ?? 256 * 1024);
 		this.backpressureHighWaterBytes = Math.max(16 * 1024, cfg.backpressureHighWaterBytes ?? 256 * 1024);
 		this.createUpstreamWs =
@@ -456,15 +459,10 @@ export class GeminiLiveProxy {
 		let pausePollClient: NodeJS.Timeout | null = null;
 		let pausePollUpstream: NodeJS.Timeout | null = null;
 
-		const orderedKeys =
-			sessionModelId && this.isModelAllowed(sessionModelId)
-				? this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
-						sessionId: `${auth.orgId}:${auth.deviceId}`,
-						contour: "live",
-						model: sessionModelId,
-					})
-				: [];
+		let upstreamConnectStarted = false;
+		let orderedKeys: readonly string[] = [];
 		let keyAttemptIdx = 0;
+		let setupFrameTimer: NodeJS.Timeout | null = null;
 
 		const flushSessionUsage = (isFinal: boolean): void => {
 			if (!upstreamOpened) return;
@@ -521,6 +519,10 @@ export class GeminiLiveProxy {
 			if (closed) return;
 			closed = true;
 			clearTimeout(maxDurationTimer);
+			if (setupFrameTimer) {
+				clearTimeout(setupFrameTimer);
+				setupFrameTimer = null;
+			}
 			clearInterval(idleTimer);
 			clearInterval(billingTimer);
 			clearPausePolls();
@@ -614,6 +616,16 @@ export class GeminiLiveProxy {
 
 		const connectUpstreamWithKey = (): void => {
 			if (closed) return;
+			if (orderedKeys.length === 0) {
+				orderedKeys =
+					sessionModelId && this.isModelAllowed(sessionModelId)
+						? this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
+								sessionId: `${auth.orgId}:${auth.deviceId}`,
+								contour: "live",
+								model: sessionModelId,
+							})
+						: [];
+			}
 			const selectedKey = orderedKeys[keyAttemptIdx];
 			if (!selectedKey) {
 				teardown(1011, "Upstream credentials exhausted");
@@ -745,9 +757,22 @@ export class GeminiLiveProxy {
 			});
 		};
 
-		connectUpstreamWithKey();
+		// Wait for the first client setup frame BEFORE opening upstream WS so unauthorized
+		// or disallowed setup.model values are rejected with zero upstream connections/billing.
+		let setupModelInspected = initialFrame !== null;
+		if (initialFrame) {
+			upstreamConnectStarted = true;
+			connectUpstreamWithKey();
+		} else {
+			setupFrameTimer = setTimeout(() => {
+				setupFrameTimer = null;
+				if (!upstreamConnectStarted && !closed) {
+					teardown(1008, "SETUP_TIMEOUT");
+				}
+			}, this.setupFrameTimeoutMs);
+			setupFrameTimer.unref();
+		}
 
-		let setupModelInspected = false;
 		clientWs.on("message", (data, isBinary) => {
 			if (closed) return;
 			lastActivityMs = Date.now();
@@ -758,6 +783,10 @@ export class GeminiLiveProxy {
 			}
 			if (!setupModelInspected) {
 				setupModelInspected = true;
+				if (setupFrameTimer) {
+					clearTimeout(setupFrameTimer);
+					setupFrameTimer = null;
+				}
 				const setupModel = extractModelIdFromSetupFrame(data, isBinary, this.logger);
 				if (setupModel) {
 					if (!this.isModelAllowed(setupModel)) {
@@ -765,6 +794,9 @@ export class GeminiLiveProxy {
 						return;
 					}
 					sessionModelId = setupModel;
+				} else if (!sessionModelId || !this.isModelAllowed(sessionModelId)) {
+					teardown(1008, "MODEL_NOT_ALLOWED");
+					return;
 				}
 			}
 			if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN) {
@@ -774,6 +806,11 @@ export class GeminiLiveProxy {
 				pendingBytes += size;
 			} else {
 				teardown(1013, "Upstream handshake buffer exceeded");
+				return;
+			}
+			if (!upstreamConnectStarted) {
+				upstreamConnectStarted = true;
+				connectUpstreamWithKey();
 			}
 		});
 

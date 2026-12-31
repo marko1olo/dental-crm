@@ -18,14 +18,14 @@ describe("ROT-024 — cloud-relay deploy split-brain & Dockerfile contract", () 
 		);
 	});
 
-	it("builds canonical apps/cloud-relay/Dockerfile with 0.0.0.0:4000 and matching Caddy upstream", async () => {
+	it("builds canonical apps/cloud-relay/Dockerfile with 0.0.0.0:4050 and matching Caddy upstream", async () => {
 		const report = await inspectDeploySplitBrainContract(repoRoot);
 
 		assert.match(report.cloudComposeBlock, /context:\s*\.\./, "deploy/docker-compose.prod.yml must use repo root context");
 		assert.match(report.cloudComposeBlock, /dockerfile:\s*apps\/cloud-relay\/Dockerfile/);
 		assert.match(report.cloudComposeBlock, /CLOUD_RELAY_HOST=0\.0\.0\.0/);
-		assert.match(report.cloudComposeBlock, /CLOUD_RELAY_PORT=4000/);
-		assert.match(report.cloudComposeBlock, /127\.0\.0\.1:4000\/health/);
+		assert.match(report.cloudComposeBlock, /CLOUD_RELAY_PORT=4050/);
+		assert.match(report.cloudComposeBlock, /127\.0\.0\.1:4050\/health/);
 
 		assert.match(report.rfControlComposeBlock, /context:\s*\.\.\/\.\./, "rf-prod control-plane compose must use repo root context");
 		assert.match(report.rfControlComposeBlock, /dockerfile:\s*apps\/cloud-relay\/Dockerfile/);

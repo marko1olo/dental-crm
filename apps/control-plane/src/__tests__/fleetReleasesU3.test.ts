@@ -326,7 +326,7 @@ describe("RemoteUpdate U3: Zero-PHI PG18 fleet_releases, TUF-lite Ed25519 & glob
 		assert.equal(evalBBefore.killSwitchActive, false);
 		assert.equal(evalBBefore.manifest?.version, "2026.12.1");
 
-		// Add 4 more healthy canary nodes across other tenants => sample = 5, 1 rollback => 20% >= 2% => GLOBAL KILL-SWITCH!
+		// Single tenant spawning 5 fake canary nodes MUST NOT trigger global kill-switch (F2-06 anti-DoS).
 		for (let i = 2; i <= 5; i += 1) {
 			await manager.recordNodeHeartbeat({
 				tenantId: tenantA,
@@ -339,10 +339,32 @@ describe("RemoteUpdate U3: Zero-PHI PG18 fleet_releases, TUF-lite Ed25519 & glob
 			});
 		}
 
+		const statsSingleTenant = await manager.computeFleetCanaryRollbackStats({ platform: "desktop_win" });
+		assert.equal(statsSingleTenant.activeCanaryNodes, 5);
+		assert.equal(statsSingleTenant.activeCanaryTenants, 1);
+		assert.equal(statsSingleTenant.rolledBackCanaryTenants, 1);
+		assert.equal(statsSingleTenant.killSwitchTriggered, false);
+
+		// Add 4 more DISTINCT canary clinics => activeCanaryTenants = 5, 1 rolled back tenant => 20% >= 2% => GLOBAL KILL-SWITCH!
+		for (let i = 2; i <= 5; i += 1) {
+			const otherTenant = await seedTenantRow(pool);
+			await manager.recordNodeHeartbeat({
+				tenantId: otherTenant,
+				nodeFingerprint: `canary-clinic-${i}-node-01`,
+				platform: "desktop_win",
+				channel: "canary",
+				currentVersion: "2026.12.1",
+				migrationHead: "0358_egisz_outbox_rls",
+				nativeVersionCode: 100,
+			});
+		}
+
 		const statsGlobal = await manager.computeFleetCanaryRollbackStats({ platform: "desktop_win" });
-		assert.equal(statsGlobal.activeCanaryNodes, 5);
+		assert.equal(statsGlobal.activeCanaryNodes, 9);
+		assert.equal(statsGlobal.activeCanaryTenants, 5);
 		assert.equal(statsGlobal.rolledBackCanaryNodes, 1);
-		assert.equal(statsGlobal.rollbackRateBps, 2000);
+		assert.equal(statsGlobal.rolledBackCanaryTenants, 1);
+		assert.equal(statsGlobal.tenantRollbackRateBps, 2000);
 		assert.equal(statsGlobal.killSwitchTriggered, true);
 		assert.equal("tenantId" in statsGlobal, false);
 

@@ -23,18 +23,32 @@ export function resolveControlPlanePaymentBaseUrl(
 		env.APP_PAYMENT_BASE_URL ??
 		env.CONTROL_PLANE_PAYMENT_BASE_URL
 	)?.trim();
+	const isProduction = env.NODE_ENV?.trim().toLowerCase() === "production";
 	if (!candidate) {
-		return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
-	}
-	try {
-		const parsed = new URL(candidate);
-		if (parsed.protocol !== "https:") {
-			return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
+		if (isProduction) {
+			throw new ControlPlaneConfigError(
+				"PAYMENT_BASE_URL_REQUIRED",
+				"APP_PAYMENT_BASE_URL is required in production (no silent fallback to unrouted pay.dentecrm.ru).",
+			);
 		}
-		return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
-	} catch {
 		return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
 	}
+	let parsed: URL;
+	try {
+		parsed = new URL(candidate);
+	} catch {
+		throw new ControlPlaneConfigError(
+			"INVALID_PAYMENT_BASE_URL",
+			"APP_PAYMENT_BASE_URL must be a valid HTTPS URL.",
+		);
+	}
+	if (parsed.protocol !== "https:") {
+		throw new ControlPlaneConfigError(
+			"INVALID_PAYMENT_BASE_URL",
+			"APP_PAYMENT_BASE_URL must use https://.",
+		);
+	}
+	return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
 }
 
 export const RamTierSchema = z.enum(["potato", "standard", "pro"]);

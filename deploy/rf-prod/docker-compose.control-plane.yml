@@ -169,7 +169,10 @@ services:
   # COREDNS AUTHORITATIVE ZONE FOR *.lan.dentecrm.ru (PLEX-DIRECT LAN TLS)
   # ----------------------------------------------------------------------------
   coredns-lan:
-    image: coredns/coredns:1.12.0
+    build:
+      context: ./coredns
+      dockerfile: Dockerfile
+    image: ${DENTE_COREDNS_LAN_IMAGE:-dente-coredns-lan:1.12.0}
     container_name: dente-rf-coredns-lan
     restart: unless-stopped
     read_only: true
@@ -181,16 +184,21 @@ services:
       - no-new-privileges:true
     mem_limit: 128m
     cpus: "0.5"
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ./coredns/Corefile:/etc/coredns/Corefile:ro
+      - ./coredns/db.lan.dentecrm.ru:/etc/coredns/db.lan.dentecrm.ru:ro
     ports:
       - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/udp"
       - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/tcp"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
     healthcheck:
-      test: ["CMD", "/coredns", "-version"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8181/ready >/dev/null 2>&1 && dig @127.0.0.1 -p 53 SOA lan.dentecrm.ru +time=2 +tries=1 +short | grep -q ."]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 10s
     networks:
       - dente-control-plane-edge-net
 

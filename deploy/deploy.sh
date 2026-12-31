@@ -94,8 +94,8 @@ case "$COMMAND" in
         ;;
     test)
         info "Запуск диагностических тестов локальных портов..."
-        echo "1. Healthcheck Cloud Relay (порт 4000):"
-        docker compose -f "$COMPOSE_FILE" exec cloud-relay wget -qO- http://127.0.0.1:4000/health || error "Cloud Relay недоступен!"
+        echo "1. Healthcheck Cloud Relay (порт 4050):"
+        docker compose -f "$COMPOSE_FILE" exec cloud-relay wget -qO- http://127.0.0.1:4050/health || error "Cloud Relay недоступен!"
         echo ""
         echo "2. Healthcheck Booking Server (порт 3000):"
         docker compose -f "$COMPOSE_FILE" exec booking-server wget -qO- http://127.0.0.1:3000/health || error "Booking Server недоступен!"
@@ -176,6 +176,8 @@ docker run --rm \
     -v "$SCRIPT_DIR/Caddyfile:/etc/caddy/Caddyfile:ro" \
     -e "DOMAIN=${DOMAIN}" \
     -e "ACME_EMAIL=${ACME_EMAIL:-admin@${DOMAIN}}" \
+    -e "RELAY_UPSTREAM=cloud-relay:4050" \
+    -e "BOOKING_UPSTREAM=booking-server:3000" \
     -e "ALLOWED_IFRAME_ORIGINS=${ALLOWED_IFRAME_ORIGINS:-}" \
     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile > /dev/null
 
@@ -239,11 +241,11 @@ echo -e "Публичные защищенные HTTPS эндпоинты кли
 echo -e "  📅 ${BOLD}Онлайн-запись (виджет / Telegram):${NC}  https://booking.${DOMAIN}"
 echo -e "  📱 ${BOLD}Личный кабинет пациента (PWA):${NC}     https://my.${DOMAIN}"
 echo -e "  🔬 ${BOLD}Портал лаборатории (ЗТЛ):${NC}          https://lab.${DOMAIN}"
-echo -e "  ⚡ ${BOLD}Шлюз туннеля клиники (WSS):${NC}        wss://relay.${DOMAIN}/ws/clinic"
+echo -e "  ⚡ ${BOLD}Шлюз туннеля клиники (WSS):${NC}        wss://relay.${DOMAIN}/edge"
 echo ""
 echo -e "${BOLD}Для подключения локального сервера клиники:${NC}"
 echo "В файле apps/api/.env локального сервера клиники добавьте:"
-echo "  CLOUD_RELAY_URL=wss://relay.${DOMAIN}/ws/clinic"
+echo "  CLOUD_RELAY_URL=wss://relay.${DOMAIN}/edge"
 # S61/D5: секрет релэя не печатается ни в терминал, ни в shell-историю —
 # значение берётся из secrets.env/.env локального сервера клиники.
 echo "  RELAY_SECRET=<значение RELAY_SECRET из secrets.env — намеренно не выводится в терминал>"

@@ -41,6 +41,7 @@ import {
 	addUtcMonthsClamped,
 	buildSlugSuggestions,
 	computeDefaultDpaTextSha256,
+	deriveIdempotentOrderAccessToken,
 	hashAccessToken,
 	isCheckoutOrderPayloadMatch,
 	isPayoutPayloadMatch,
@@ -55,6 +56,7 @@ import {
 	readRowInt,
 	readRowNullableString,
 	readRowString,
+	resolveAndVerifyDpaTextSha256,
 	UUID_RE,
 	validateOptionalUuid,
 	verifyAccessTokenTimingSafe,
@@ -179,17 +181,24 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 	private readonly ownsPool: boolean;
 	private readonly logger: ControlPlaneLogger;
 	private readonly paymentBaseUrl: string;
+	private readonly orderTokenHmacSecret: string | undefined;
 
 	constructor(options: {
 		readonly pool: ControlPlanePgPool;
 		readonly ownsPool?: boolean | undefined;
 		readonly logger?: ControlPlaneLogger | undefined;
 		readonly paymentBaseUrl?: string | undefined;
+		readonly orderTokenHmacSecret?: string | undefined;
 	}) {
 		this.pool = options.pool;
 		this.ownsPool = options.ownsPool ?? false;
 		this.logger = options.logger ?? createControlPlaneLogger(true);
 		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options.paymentBaseUrl);
+		const envSecret =
+			process.env.CONTROL_PLANE_ORDER_TOKEN_SECRET?.trim() ||
+			process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET?.trim() ||
+			process.env.CONTROL_PLANE_ADMIN_SECRET?.trim();
+		this.orderTokenHmacSecret = options.orderTokenHmacSecret?.trim() || envSecret || undefined;
 	}
 
 	private async withTransaction<T>(fn: (client: ControlPlanePgClient) => Promise<T>): Promise<T> {
@@ -356,10 +365,12 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 						: "cloud_saas";
 					const persistedMode: DeploymentMode =
 						rawMode === "desktop_relay" || rawMode === "air_gapped" ? rawMode : "cloud_saas";
+					const existingDpa = mapDpaRow(dpaRow);
 					const existingTradeIn = tiRow ? mapTradeInRow(tiRow) : null;
 					if (
 						!isCheckoutOrderPayloadMatch({
 							existingOrder,
+							existingDpa,
 							existingTradeIn,
 							existingDeploymentMode: persistedMode,
 							input,
@@ -371,10 +382,19 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 							"Ключ идемпотентности уже использован для заказа с другими параметрами.",
 						);
 					}
+					const candidateReplayToken = deriveIdempotentOrderAccessToken(
+						this.orderTokenHmacSecret,
+						idempotencyKey,
+					);
+					const storedHash = readRowNullableString(existingOrderRow, "order_access_token_hash");
+					const replayedToken =
+						candidateReplayToken && verifyAccessTokenTimingSafe(candidateReplayToken, storedHash)
+							? candidateReplayToken
+							: "";
 					return {
 						order: existingOrder,
-						orderAccessToken: "",
-						dpa: mapDpaRow(dpaRow),
+						orderAccessToken: replayedToken,
+						dpa: existingDpa,
 						tradeIn: existingTradeIn,
 						deploymentMode: persistedMode,
 						idempotentReplay: true,
@@ -426,7 +446,9 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				invoiceNumber = `DN-${new Date().getUTCFullYear()}-${readRowString(seqRow, "seq")}`;
 			}
 
-			const orderAccessToken = `dcp_ord_${randomBytes(24).toString("base64url")}`;
+			const orderAccessToken =
+				deriveIdempotentOrderAccessToken(this.orderTokenHmacSecret, idempotencyKey) ??
+				`dcp_ord_${randomBytes(24).toString("base64url")}`;
 			const orderInsertRes = await client.query(
 				`INSERT INTO "website_checkout_orders" (
 					"tenant_id", "clinic_name", "inn", "contact_email", "contact_phone",
@@ -465,10 +487,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			const ipHash = createHash("sha256")
 				.update(context?.clientIp ?? "unknown", "utf8")
 				.digest("hex");
-			const dpaSha256 =
-				context?.dpaTextSha256 ??
-				input.dpaTextSha256 ??
-				computeDefaultDpaTextSha256(input.dpaVersion);
+			const dpaSha256 = resolveAndVerifyDpaTextSha256(
+				input.dpaVersion,
+				context?.dpaTextSha256 ?? input.dpaTextSha256,
+			);
 
 			const dpaRes = await client.query(
 				`INSERT INTO "legal_dpa_acceptances" (

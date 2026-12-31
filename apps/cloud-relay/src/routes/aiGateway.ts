@@ -336,6 +336,44 @@ const revocationBodySchema = z
 	})
 	.strict();
 
+function sanitizeUpstreamErrorBody(params: {
+	readonly status: number;
+	readonly contentType: string;
+	readonly errBuf: Buffer;
+	readonly serverNowIso: string;
+}): { readonly body: Buffer; readonly contentType: string } {
+	const errText = params.errBuf.toString("utf8");
+	const isBudgetErr =
+		params.status === 402 || isBudgetOrQuotaExceeded403(params.status, errText);
+	const leaksInternalDetails =
+		/litellm|openrouterexception|traceback \(most recent call last\)|https?:\/\/[^\s"'<>]+|sk-[a-zA-Z0-9_-]{8,}|AIza[a-zA-Z0-9_-]{8,}|AQVN[a-zA-Z0-9_-]{8,}/i.test(
+			errText,
+		);
+	const maskedErrText = maskKeysInText(errText);
+	const shouldSanitizeBody =
+		isBudgetErr || leaksInternalDetails || maskedErrText !== errText;
+	if (!shouldSanitizeBody) {
+		return { body: params.errBuf, contentType: params.contentType };
+	}
+	return {
+		body: Buffer.from(
+			JSON.stringify({
+				ok: false,
+				error: {
+					code: isBudgetErr ? "UPSTREAM_BUDGET_EXCEEDED" : "UPSTREAM_ERROR",
+					message: isBudgetErr
+						? "Лимит бюджета внешнего провайдера ИИ исчерпан. Повторите запрос позже или переключите модель."
+						: "Внешний сервис ИИ временно недоступен. Повторите запрос.",
+					serverNowIso: params.serverNowIso,
+					retryable: params.status === 429 || params.status >= 500,
+				},
+			}),
+			"utf8",
+		),
+		contentType: "application/json; charset=utf-8",
+	};
+}
+
 function sendGatewayJson(
 	res: ServerResponse,
 	statusCode: number,
@@ -930,87 +968,92 @@ export class AiGatewayRouter {
 			return;
 		}
 
-		if (kind === "audio" && this.activeAudioUploads >= this.maxConcurrentAudioUploads) {
-			sendGatewayJson(
-				res,
-				429,
-				{
-					ok: false,
-					error: {
-						code: "RATE_LIMIT_EXCEEDED",
-						message: "Too many concurrent audio transcriptions; retry shortly.",
-						serverNowIso,
-						retryable: true,
-					},
-				},
-				serverNowIso,
-				{ "retry-after": "2" },
-			);
-			return;
-		}
-
-		if (kind === "audio") {
-			this.activeAudioUploads += 1;
-		}
-
+		const reservedInFlightNonceKey =
+			preAuth.authMode === "ed25519_headers" ? preAuth.inFlightNonceKey : undefined;
+		let bodyBuffer: Buffer;
 		try {
-			const maxBytes = this.resolveMaxBodyBytesForKind(kind);
-			let bodyBuffer: Buffer;
-			try {
-				bodyBuffer = await readRawRequestBody(req, maxBytes);
-			} catch (err: unknown) {
-				const isTooLarge = err instanceof Error && err.message === "PAYLOAD_TOO_LARGE";
+			if (kind === "audio" && this.activeAudioUploads >= this.maxConcurrentAudioUploads) {
 				sendGatewayJson(
 					res,
-					isTooLarge ? 413 : 400,
+					429,
 					{
 						ok: false,
 						error: {
-							code: "VALIDATION_ERROR",
-							message: isTooLarge ? "Request body exceeds AI gateway limit." : "Failed to read request body.",
+							code: "RATE_LIMIT_EXCEEDED",
+							message: "Too many concurrent audio transcriptions; retry shortly.",
 							serverNowIso,
+							retryable: true,
 						},
 					},
 					serverNowIso,
+					{ "retry-after": "2" },
 				);
 				return;
 			}
 
-			const authResult =
-				preAuth.authMode === "dgt1_token"
-					? preAuth.verified
-					: this.authGuard.verifyRequest({
-							method: "POST",
-							path: pathOnly,
-							headers: req.headers,
-							bodyBuffer,
-						});
-			if (!authResult.ok) {
-				this.logger.warn(
-					{
-						route: pathOnly,
-						code: authResult.code,
-						statusCode: authResult.statusCode,
-					},
-					"AI Gateway request rejected by auth/revocation/clock guard",
-				);
-				sendGatewayJson(
-					res,
-					authResult.statusCode,
-					{
-						ok: false,
-						error: {
-							code: authResult.code,
-							message: authResult.message,
-							serverNowIso: authResult.serverNowIso,
-							maxSkewSec: authResult.maxSkewSec,
-							retryable: authResult.code === "CLOCK_SKEW_EXCEEDED",
-						},
-					},
-					authResult.serverNowIso,
-				);
-				return;
+			if (kind === "audio") {
+				this.activeAudioUploads += 1;
 			}
+
+			try {
+				const maxBytes = this.resolveMaxBodyBytesForKind(kind);
+				try {
+					bodyBuffer = await readRawRequestBody(req, maxBytes);
+				} catch (err: unknown) {
+					const isTooLarge = err instanceof Error && err.message === "PAYLOAD_TOO_LARGE";
+					sendGatewayJson(
+						res,
+						isTooLarge ? 413 : 400,
+						{
+							ok: false,
+							error: {
+								code: "VALIDATION_ERROR",
+								message: isTooLarge ? "Request body exceeds AI gateway limit." : "Failed to read request body.",
+								serverNowIso,
+							},
+						},
+						serverNowIso,
+					);
+					return;
+				}
+
+				const authResult =
+					preAuth.authMode === "dgt1_token"
+						? preAuth.verified
+						: this.authGuard.verifyRequest({
+								method: "POST",
+								path: pathOnly,
+								headers: req.headers,
+								bodyBuffer,
+								reservedInFlightNonceKey,
+							});
+				if (!authResult.ok) {
+					this.logger.warn(
+						{
+							route: pathOnly,
+							code: authResult.code,
+							statusCode: authResult.statusCode,
+						},
+						"AI Gateway request rejected by auth/revocation/clock guard",
+					);
+					sendGatewayJson(
+						res,
+						authResult.statusCode,
+						{
+							ok: false,
+							error: {
+								code: authResult.code,
+								message: authResult.message,
+								serverNowIso: authResult.serverNowIso,
+								maxSkewSec: authResult.maxSkewSec,
+								retryable: authResult.code === "CLOCK_SKEW_EXCEEDED",
+							},
+						},
+						authResult.serverNowIso,
+					);
+					return;
+				}
+				this.authGuard.releaseInFlightNonce(reservedInFlightNonceKey);
 
 			const contentType =
 				typeof req.headers["content-type"] === "string"
@@ -1758,40 +1801,15 @@ export class AiGatewayRouter {
 								continue;
 							}
 
-							const isBudgetErr =
-								status === 402 || isBudgetOrQuotaExceeded403(status, errText);
-							const leaksInternalVendor =
-								/litellm|openrouterexception|traceback \(most recent call last\)/i.test(
-									errText,
-								);
-							const maskedErrText = maskKeysInText(errText);
-							const shouldSanitizeBody =
-								isBudgetErr || leaksInternalVendor || maskedErrText !== errText;
-							const outgoingErrBuf = shouldSanitizeBody
-								? Buffer.from(
-										JSON.stringify({
-											ok: false,
-											error: {
-												code: isBudgetErr
-													? "UPSTREAM_BUDGET_EXCEEDED"
-													: "UPSTREAM_ERROR",
-												message: isBudgetErr
-													? "Лимит бюджета внешнего провайдера ИИ исчерпан. Повторите запрос позже или переключите модель."
-													: "Внешний сервис ИИ временно недоступен. Повторите запрос.",
-												serverNowIso: authResult.serverNowIso,
-												retryable: status === 429 || status >= 500,
-											},
-										}),
-										"utf8",
-									)
-								: errBuf;
-							const outgoingContentType = shouldSanitizeBody
-								? "application/json; charset=utf-8"
-								: upstreamCt;
-
+							const sanitized = sanitizeUpstreamErrorBody({
+								status,
+								contentType: upstreamCt,
+								errBuf,
+								serverNowIso: authResult.serverNowIso,
+							});
 							const extraRespHeaders: Record<string, string> = {
-								"content-type": outgoingContentType,
-								"content-length": String(outgoingErrBuf.byteLength),
+								"content-type": sanitized.contentType,
+								"content-length": String(sanitized.body.byteLength),
 								"x-dente-server-time": authResult.serverNowIso,
 								"x-dente-upstream-provider": attempt.provider,
 								"cache-control": "no-store",
@@ -1801,7 +1819,7 @@ export class AiGatewayRouter {
 							}
 							if (!res.headersSent && !res.destroyed) {
 								res.writeHead(status, extraRespHeaders);
-								res.end(outgoingErrBuf);
+								res.end(sanitized.body);
 							}
 							this.logger.warn(
 								{
@@ -2244,9 +2262,15 @@ export class AiGatewayRouter {
 				}
 
 				if (lastErrorResponse && !res.headersSent && !res.destroyed) {
+					const sanitizedLast = sanitizeUpstreamErrorBody({
+						status: lastErrorResponse.status,
+						contentType: lastErrorResponse.contentType,
+						errBuf: lastErrorResponse.body,
+						serverNowIso: authResult.serverNowIso,
+					});
 					const extraRespHeaders: Record<string, string> = {
-						"content-type": lastErrorResponse.contentType,
-						"content-length": String(lastErrorResponse.body.byteLength),
+						"content-type": sanitizedLast.contentType,
+						"content-length": String(sanitizedLast.body.byteLength),
 						"x-dente-server-time": authResult.serverNowIso,
 						"x-dente-upstream-provider": lastErrorResponse.provider,
 						"cache-control": "no-store",
@@ -2255,7 +2279,7 @@ export class AiGatewayRouter {
 						extraRespHeaders["retry-after"] = lastErrorResponse.retryAfter;
 					}
 					res.writeHead(lastErrorResponse.status, extraRespHeaders);
-					res.end(lastErrorResponse.body);
+					res.end(sanitizedLast.body);
 					return;
 				}
 
@@ -2301,6 +2325,9 @@ export class AiGatewayRouter {
 			if (kind === "audio") {
 				this.activeAudioUploads = Math.max(0, this.activeAudioUploads - 1);
 			}
+		}
+		} finally {
+			this.authGuard.releaseInFlightNonce(reservedInFlightNonceKey);
 		}
 	}
 }

@@ -46,7 +46,7 @@ services:
     environment:
       - DOMAIN_NAME=${DOMAIN_NAME:?DOMAIN_NAME is required in .env}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.telegram-bot:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

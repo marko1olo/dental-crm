@@ -109,6 +109,13 @@ export async function reserveTenantSlugInTx(
 		}
 
 		if (normalizedPkg) {
+			// Drop any stale clinic_slug row for this tenant before upserting so renames
+			// never leave orphaned slugs or collide on UNIQUE (android_package_id).
+			await client.query(
+				`DELETE FROM "clinic_mobile_apps_global"
+				WHERE "tenant_id" = $1 AND "clinic_slug" <> $2`,
+				[input.tenantId, normalizedSlug],
+			);
 			const mobileUpsertRes = await client.query(
 				`INSERT INTO "clinic_mobile_apps_global" (
 					"tenant_id",
@@ -138,6 +145,14 @@ export async function reserveTenantSlugInTx(
 					{ suggestedSlugs },
 				);
 			}
+		} else {
+			// Keep existing mobile app registration aligned when slug is renamed without packageId.
+			await client.query(
+				`UPDATE "clinic_mobile_apps_global"
+				SET "clinic_slug" = $2, "updated_at" = now()
+				WHERE "tenant_id" = $1 AND "clinic_slug" <> $2`,
+				[input.tenantId, normalizedSlug],
+			);
 		}
 
 		const tenant = mapTenantRow(tenantRow);

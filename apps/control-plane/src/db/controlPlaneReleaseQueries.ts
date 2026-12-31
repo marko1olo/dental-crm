@@ -403,7 +403,11 @@ export async function getFleetCanaryRollbackStatsPg(
 			COUNT(DISTINCT "node_fingerprint")::int AS "active_canary_nodes",
 			COUNT(DISTINCT "node_fingerprint") FILTER (
 				WHERE "rollback_events_24h" > 0 AND "last_rollback_at" >= $1::timestamptz
-			)::int AS "rolled_back_canary_nodes"
+			)::int AS "rolled_back_canary_nodes",
+			COUNT(DISTINCT "tenant_id")::int AS "active_canary_tenants",
+			COUNT(DISTINCT "tenant_id") FILTER (
+				WHERE "rollback_events_24h" > 0 AND "last_rollback_at" >= $1::timestamptz
+			)::int AS "rolled_back_canary_tenants"
 		FROM "fleet_node_heartbeats"
 		WHERE "channel" = 'canary'
 			AND "last_seen_at" >= $1::timestamptz
@@ -413,19 +417,29 @@ export async function getFleetCanaryRollbackStatsPg(
 	const row = res.rows[0];
 	const activeCanaryNodes = row ? readRowInt(row, "active_canary_nodes") : 0;
 	const rolledBackCanaryNodes = row ? readRowInt(row, "rolled_back_canary_nodes") : 0;
+	const activeCanaryTenants = row ? readRowInt(row, "active_canary_tenants") : 0;
+	const rolledBackCanaryTenants = row ? readRowInt(row, "rolled_back_canary_tenants") : 0;
 	const rollbackRateBps =
 		activeCanaryNodes > 0
 			? Math.round((rolledBackCanaryNodes * 10_000) / activeCanaryNodes)
 			: 0;
+	const tenantRollbackRateBps =
+		activeCanaryTenants > 0
+			? Math.round((rolledBackCanaryTenants * 10_000) / activeCanaryTenants)
+			: 0;
+	// Vote per DISTINCT tenant so one compromised clinic cannot trigger a fleet-wide DoS kill-switch.
 	const killSwitchTriggered =
-		activeCanaryNodes >= minCanarySample && rollbackRateBps >= thresholdBps;
+		activeCanaryTenants >= minCanarySample && tenantRollbackRateBps >= thresholdBps;
 
 	return {
 		platform: params.platform ?? "all",
 		windowHours,
 		activeCanaryNodes,
 		rolledBackCanaryNodes,
+		activeCanaryTenants,
+		rolledBackCanaryTenants,
 		rollbackRateBps,
+		tenantRollbackRateBps,
 		thresholdBps,
 		minCanarySample,
 		killSwitchTriggered,

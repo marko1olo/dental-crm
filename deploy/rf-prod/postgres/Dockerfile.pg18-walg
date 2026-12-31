@@ -7,36 +7,40 @@
 # call failed, pg_wal grew unbounded (ENOSPC panic risk) and the PITR chain had
 # holes — a silent 3-2-1 backup failure. This image bakes a pinned wal-g into
 # postgres:18-bookworm.
-# Binary: official wal-g v3.0.5 release, checksum-verified at build time
-# (sha256 pinned below via the release's own .sha256 asset; verified against
-# the published asset on 2026-12-16).
+# Checksums verified against official GitHub release v3.0.5 assets on 2026-12-31
+# (https://github.com/wal-g/wal-g/releases/tag/v3.0.5):
+#   - Note: v3.0.5 publishes ubuntu-22.04 for amd64 and ubuntu-20.04 for aarch64
+#     (there is NO ubuntu-22.04-aarch64 asset in v3.0.5).
 # ==============================================================================
 
 FROM postgres:18-bookworm
 
 ARG WALG_VERSION=3.0.5
 ARG TARGETARCH=amd64
-# TARGETARCH is amd64|arm64 (docker build); wal-g releases use amd64|aarch64.
-# The binary needs only libc/libm (ldd-verified against the v3.0.5 asset), so it
-# runs unmodified on bookworm. curl is not in the base image — install and
-# purge it within the same layer.
+
 RUN set -eux; \
 	apt-get update; \
 	apt-get install -y --no-install-recommends curl ca-certificates; \
 	case "${TARGETARCH:-amd64}" in \
-		amd64) WALG_ARCH=amd64 ;; \
-		arm64) WALG_ARCH=aarch64 ;; \
+		amd64) \
+			WALG_ASSET="wal-g-pg-ubuntu-22.04-amd64"; \
+			WALG_TAR_SHA256="367ee2863f5f46fde8ab89ce289ca3a43fab3117f8d580029c502b0462580846"; \
+			WALG_BIN_SHA256="887fda96a1298c37ac26a9fbca47572b71a8426154f90b64993837e8cdf7af90"; \
+			;; \
+		arm64) \
+			WALG_ASSET="wal-g-pg-ubuntu-20.04-aarch64"; \
+			WALG_TAR_SHA256="b09cb8955518520d48289a8dd6ac91322b6e41ff484a87e151a4317dff7054c2"; \
+			WALG_BIN_SHA256="c07a3ed87a4d321765078b3de5f7c7d5fea2e22a5e2d5c3a080bf3173af586e3"; \
+			;; \
 		*) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
 	esac; \
-	walg_bin="wal-g-pg-ubuntu-22.04-${WALG_ARCH}"; \
 	curl -fsSL -o /tmp/walg.tar.gz \
-		"https://github.com/wal-g/wal-g/releases/download/v${WALG_VERSION}/${walg_bin}.tar.gz"; \
-	curl -fsSL -o /tmp/walg.sha256 \
-		"https://github.com/wal-g/wal-g/releases/download/v${WALG_VERSION}/${walg_bin}.sha256"; \
+		"https://github.com/wal-g/wal-g/releases/download/v${WALG_VERSION}/${WALG_ASSET}.tar.gz"; \
+	echo "${WALG_TAR_SHA256}  /tmp/walg.tar.gz" | sha256sum -c -; \
 	tar -xzf /tmp/walg.tar.gz -C /tmp; \
-	echo "$(cat /tmp/walg.sha256)  /tmp/${walg_bin}" | sha256sum -c -; \
-	install -m 0755 "/tmp/${walg_bin}" /usr/local/bin/wal-g; \
-	rm -f /tmp/walg.tar.gz /tmp/walg.sha256 "/tmp/${walg_bin}"; \
+	echo "${WALG_BIN_SHA256}  /tmp/${WALG_ASSET}" | sha256sum -c -; \
+	install -m 0755 "/tmp/${WALG_ASSET}" /usr/local/bin/wal-g; \
+	rm -f /tmp/walg.tar.gz "/tmp/${WALG_ASSET}"; \
 	wal-g --version; \
 	apt-get purge -y curl; \
 	apt-get autoremove -y; \

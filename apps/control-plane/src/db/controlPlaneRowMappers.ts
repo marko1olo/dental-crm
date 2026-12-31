@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
 	bigintToSafeKopecksNumber,
 	ControlPlaneBillingError,
@@ -34,10 +34,72 @@ export function verifyAccessTokenTimingSafe(
 	return timingSafeEqual(left, right);
 }
 
+/**
+ * Canonical Russian DPA text (152fz-art6-2026.1) matching apps/website/src/data/legalDocuments.ts.
+ */
+const CANONICAL_DPA_TEXT_BY_VERSION: Readonly<Record<string, string>> = {
+	"152fz-art6-2026.1": [
+		"Поручение на обработку персональных данных",
+		"152fz-art6-2026.1",
+		"1. Роли сторон и предмет поручения",
+		"Клиника (Оператор) поручает Лицензиару (Обработчику) обработку персональных данных пациентов и сотрудников исключительно для работы функционала DENTE CRM в облачном или гибридном режиме. Лицензиар не вправе использовать базу пациентов для собственных рассылок, перепродажи или обучения сторонних моделей.",
+		"2. Конфиденциальность и меры защиты",
+		"Обработчик обязан соблюдать конфиденциальность и требования ст. 18.1 и ст. 19 Федерального закона № 152-ФЗ:",
+		"- размещение баз данных и резервных копий на серверах в Российской Федерации;",
+		"- логическая изоляция данных каждой клиники на уровне СУБД;",
+		"- шифрование сетевых соединений и резервных копий;",
+		"- разграничение прав доступа сотрудников, маскировка номеров в списках и журнал обращений;",
+		"- сообщение о выявленном инциденте безопасности без неоправданной задержки в сроки, предусмотренные законом (первичное уведомление — в течение 24 часов).",
+		"3. Привлечение третьих лиц и прекращение обработки",
+		"Обработчик вправе использовать сертифицированные российские дата-центры и каналы доставки сообщений на условиях аналогичной конфиденциальности. По окончании договора обработчик предоставляет клинике выгрузку данных и удаляет рабочие копии в согласованный срок, кроме сведений, обязательных к хранению по закону.",
+	].join("\n"),
+};
+
 export function computeDefaultDpaTextSha256(dpaVersion: string): string {
+	const canonicalText = Object.prototype.hasOwnProperty.call(
+		CANONICAL_DPA_TEXT_BY_VERSION,
+		dpaVersion,
+	)
+		? CANONICAL_DPA_TEXT_BY_VERSION[dpaVersion]
+		: undefined;
+	if (canonicalText) {
+		return createHash("sha256").update(canonicalText, "utf8").digest("hex");
+	}
 	return createHash("sha256")
 		.update(`dente-dpa:${dpaVersion}:152-ФЗ ч. 3 ст. 6`, "utf8")
 		.digest("hex");
+}
+
+export function resolveAndVerifyDpaTextSha256(
+	dpaVersion: string,
+	suppliedSha256: string | undefined,
+): string {
+	const serverSha256 = computeDefaultDpaTextSha256(dpaVersion);
+	if (suppliedSha256 === undefined || suppliedSha256.trim().length === 0) {
+		return serverSha256;
+	}
+	const normalized = suppliedSha256.trim().toLowerCase();
+	if (normalized !== serverSha256) {
+		throw new ControlPlaneBillingError(
+			400,
+			"DPA_TEXT_SHA256_MISMATCH",
+			"Контрольная сумма текста поручения на обработку данных не совпадает с серверной редакцией.",
+		);
+	}
+	return serverSha256;
+}
+
+export function deriveIdempotentOrderAccessToken(
+	secret: string | undefined,
+	idempotencyKey: string | null,
+): string | null {
+	if (!secret || secret.length < 16 || !idempotencyKey) {
+		return null;
+	}
+	const mac = createHmac("sha256", secret)
+		.update(`dente-cp-order-token-v1:${idempotencyKey}`, "utf8")
+		.digest("base64url");
+	return `dcp_ord_${mac}`;
 }
 
 export function validateOptionalUuid(
@@ -79,6 +141,7 @@ export function addUtcMonthsClamped(base: Date, months: number): Date {
 
 export function isCheckoutOrderPayloadMatch(params: {
 	readonly existingOrder: WebsiteCheckoutOrderRecord;
+	readonly existingDpa: LegalDpaAcceptanceRecord;
 	readonly existingTradeIn: TradeInCreditRecord | null;
 	readonly existingDeploymentMode: DeploymentMode;
 	readonly input: {
@@ -94,9 +157,11 @@ export function isCheckoutOrderPayloadMatch(params: {
 		readonly referralCode?: string | undefined;
 		readonly tradeInSourceCrm?: string | undefined;
 		readonly tradeInProofRef?: string | undefined;
+		readonly dpaVersion: string;
+		readonly dpaTextSha256?: string | undefined;
 	};
 }): boolean {
-	const { existingOrder, existingTradeIn, existingDeploymentMode, input } = params;
+	const { existingOrder, existingDpa, existingTradeIn, existingDeploymentMode, input } = params;
 	const requestedRef = input.referralCode?.toUpperCase() ?? null;
 	const requestedMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
 	const hasValidTradeIn = Boolean(
@@ -106,6 +171,7 @@ export function isCheckoutOrderPayloadMatch(params: {
 	);
 	const reqTradeInCrm = hasValidTradeIn ? (input.tradeInSourceCrm ?? null) : null;
 	const reqTradeInRef = hasValidTradeIn ? (input.tradeInProofRef ?? null) : null;
+	const expectedDpaSha = input.dpaTextSha256?.trim().toLowerCase();
 	return (
 		existingOrder.clinicName === input.clinicName &&
 		existingOrder.inn === input.inn &&
@@ -118,7 +184,9 @@ export function isCheckoutOrderPayloadMatch(params: {
 		existingDeploymentMode === requestedMode &&
 		existingOrder.referralCode === requestedRef &&
 		(existingTradeIn?.sourceCrm ?? null) === reqTradeInCrm &&
-		(existingTradeIn?.proofRef ?? null) === reqTradeInRef
+		(existingTradeIn?.proofRef ?? null) === reqTradeInRef &&
+		existingDpa.dpaVersion === input.dpaVersion &&
+		(expectedDpaSha === undefined || existingDpa.dpaTextSha256.toLowerCase() === expectedDpaSha)
 	);
 }
 

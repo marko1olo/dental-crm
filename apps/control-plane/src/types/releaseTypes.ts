@@ -187,7 +187,10 @@ export interface FleetCanaryRollbackStats {
 	readonly windowHours: number;
 	readonly activeCanaryNodes: number;
 	readonly rolledBackCanaryNodes: number;
+	readonly activeCanaryTenants: number;
+	readonly rolledBackCanaryTenants: number;
 	readonly rollbackRateBps: number;
+	readonly tenantRollbackRateBps: number;
 	readonly thresholdBps: number;
 	readonly minCanarySample: number;
 	readonly killSwitchTriggered: boolean;

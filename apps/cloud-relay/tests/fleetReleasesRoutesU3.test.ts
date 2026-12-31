@@ -167,7 +167,7 @@ describe("RemoteUpdate U3 — cloud-relay release HTTP routes, admin auth & ngin
 		const pubJson: unknown = await pubRes.json();
 		const releaseId = String(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(pubJson), "data")), "artifact")), "id"));
 
-		// Unsigned update check -> 403
+		// Unsigned update check -> 401
 		const unsignedCheck = await fetch(`${base}/api/control-plane/updates/check`, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
@@ -183,7 +183,7 @@ describe("RemoteUpdate U3 — cloud-relay release HTTP routes, admin auth & ngin
 			}),
 			signal: AbortSignal.timeout(5000),
 		});
-		assert.equal(unsignedCheck.status, 403);
+		assert.equal(unsignedCheck.status, 401);
 
 		// Signed heartbeat from Clinic A with rollback + 1 healthy canary node => global kill-switch active
 		const hb1Body = JSON.stringify({
@@ -204,14 +204,14 @@ describe("RemoteUpdate U3 — cloud-relay release HTTP routes, admin auth & ngin
 		});
 		assert.equal(hb1Res.status, 200);
 
-		// Replaying the exact same nonce -> 403
+		// Replaying the exact same nonce -> 401
 		const replayRes = await fetch(`${base}/api/control-plane/fleet/heartbeat`, {
 			method: "POST",
 			headers: signNodeRequest("DENTE_CP_FLEET_HEARTBEAT", hb1Body, clinicAKeys.privateKeyPem, "hb-nonce-0001"),
 			body: hb1Body,
 			signal: AbortSignal.timeout(5000),
 		});
-		assert.equal(replayRes.status, 403);
+		assert.equal(replayRes.status, 401);
 
 		const hb2Body = JSON.stringify({
 			tenantId: tenantB,

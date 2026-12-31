@@ -45,6 +45,14 @@ function readOptionalHeader(req: IncomingMessage, name: string): string | undefi
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 
+type NodeAuthCheckResult =
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly code: "UNAUTHORIZED" | "NONCE_REQUIRED" | "NONCE_REPLAYED" | "INVALID_NODE_SIGNATURE";
+			readonly message: string;
+	  };
+
 function verifyNodeSignedRequest(params: {
 	readonly req: IncomingMessage;
 	readonly domainPrefix: string;
@@ -53,44 +61,57 @@ function verifyNodeSignedRequest(params: {
 	readonly clinicPublicKeys: Readonly<Record<string, string>> | undefined;
 	readonly seenNonces: BoundedTtlMap<string, true>;
 	readonly logger: RelayLogger;
-}): boolean {
-	if (!params.tenantId) return false;
+}): NodeAuthCheckResult {
+	if (!params.tenantId) {
+		return { ok: false, code: "UNAUTHORIZED", message: "Требуется идентификатор клиники." };
+	}
 	const sigB64 = readOptionalHeader(params.req, "x-dente-node-signature");
 	const tsRaw = readOptionalHeader(params.req, "x-dente-node-timestamp");
-	if (!sigB64 || !tsRaw) return false;
+	const nonce = readOptionalHeader(params.req, "x-dente-node-nonce");
+	if (!sigB64 || !tsRaw) {
+		return {
+			ok: false,
+			code: "UNAUTHORIZED",
+			message: "Требуется подпись Ed25519 узла клиники или авторизация control plane.",
+		};
+	}
+	if (!nonce || nonce.length < 8 || nonce.length > 128) {
+		return {
+			ok: false,
+			code: "NONCE_REQUIRED",
+			message: "Требуется заголовок x-dente-node-nonce (8–128 символов).",
+		};
+	}
 
 	const tsMs = Number(tsRaw);
 	if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > MAX_RELEASE_CLOCK_SKEW_MS) {
-		return false;
+		return {
+			ok: false,
+			code: "INVALID_NODE_SIGNATURE",
+			message: "Временная метка запроса узла устарела.",
+		};
 	}
 
 	const publicKeyPem = params.clinicPublicKeys?.[params.tenantId];
-	if (!publicKeyPem) return false;
-
-	const nonce = readOptionalHeader(params.req, "x-dente-node-nonce");
-	if (nonce) {
-		const nonceKey = `${params.domainPrefix}:${params.tenantId}:${nonce}`;
-		if (params.seenNonces.has(nonceKey)) return false;
-		const canonical = Buffer.from(`${params.domainPrefix}:${tsRaw}:${nonce}:${params.rawBody}`, "utf8");
-		const ok = verifyBytesEd25519(
-			canonical,
-			Buffer.from(sigB64, "base64url"),
-			publicKeyPem,
-			(err) => {
-				params.logger.warn(
-					{ tenantId: params.tenantId, err: serializeRelayError(err) },
-					"Node Ed25519 release/fleet signature verification failed",
-				);
-			},
-		);
-		if (ok) {
-			params.seenNonces.set(nonceKey, true);
-		}
-		return ok;
+	if (!publicKeyPem) {
+		return {
+			ok: false,
+			code: "INVALID_NODE_SIGNATURE",
+			message: "Публичный ключ узла клиники не зарегистрирован.",
+		};
 	}
 
-	const canonical = Buffer.from(`${params.domainPrefix}:${tsRaw}:${params.rawBody}`, "utf8");
-	return verifyBytesEd25519(
+	const nonceKey = `${params.domainPrefix}:${params.tenantId}:${nonce}`;
+	if (params.seenNonces.has(nonceKey)) {
+		return {
+			ok: false,
+			code: "NONCE_REPLAYED",
+			message: "Повторное использование nonce отклонено.",
+		};
+	}
+
+	const canonical = Buffer.from(`${params.domainPrefix}:${tsRaw}:${nonce}:${params.rawBody}`, "utf8");
+	const ok = verifyBytesEd25519(
 		canonical,
 		Buffer.from(sigB64, "base64url"),
 		publicKeyPem,
@@ -101,6 +122,15 @@ function verifyNodeSignedRequest(params: {
 			);
 		},
 	);
+	if (!ok) {
+		return {
+			ok: false,
+			code: "INVALID_NODE_SIGNATURE",
+			message: "Подпись Ed25519 узла клиники не прошла проверку.",
+		};
+	}
+	params.seenNonces.set(nonceKey, true);
+	return { ok: true };
 }
 
 export interface HandleReleaseRouteDeps {
@@ -176,9 +206,8 @@ export async function handleControlPlaneReleaseRoute(
 			return true;
 		}
 		const adminOk = checkControlPlaneAdminSecret(req, deps.expectedAdminSecret) === "authorized";
-		const nodeSigOk =
-			!adminOk &&
-			verifyNodeSignedRequest({
+		if (!adminOk) {
+			const nodeCheck = verifyNodeSignedRequest({
 				req,
 				domainPrefix: "DENTE_CP_UPDATE_CHECK",
 				rawBody: rawText,
@@ -187,13 +216,14 @@ export async function handleControlPlaneReleaseRoute(
 				seenNonces: deps.seenNonces,
 				logger: deps.logger,
 			});
-		if (!adminOk && !nodeSigOk) {
-			sendJson(res, 403, {
-				ok: false,
-				error: "FORBIDDEN",
-				message: "Требуется подпись Ed25519 узла клиники или авторизация control plane.",
-			});
-			return true;
+			if (!nodeCheck.ok) {
+				sendJson(res, 401, {
+					ok: false,
+					error: nodeCheck.code,
+					message: nodeCheck.message,
+				});
+				return true;
+			}
 		}
 		const decision = await releaseManager.evaluateUpdateForNode(parsed.data);
 		sendJson(res, 200, { ok: true, data: decision }, { "cache-control": "no-store" });
@@ -217,9 +247,8 @@ export async function handleControlPlaneReleaseRoute(
 			return true;
 		}
 		const adminOk = checkControlPlaneAdminSecret(req, deps.expectedAdminSecret) === "authorized";
-		const nodeSigOk =
-			!adminOk &&
-			verifyNodeSignedRequest({
+		if (!adminOk) {
+			const nodeCheck = verifyNodeSignedRequest({
 				req,
 				domainPrefix: "DENTE_CP_FLEET_HEARTBEAT",
 				rawBody: rawText,
@@ -228,13 +257,14 @@ export async function handleControlPlaneReleaseRoute(
 				seenNonces: deps.seenNonces,
 				logger: deps.logger,
 			});
-		if (!adminOk && !nodeSigOk) {
-			sendJson(res, 403, {
-				ok: false,
-				error: "FORBIDDEN",
-				message: "Требуется подпись Ed25519 узла клиники или авторизация control plane.",
-			});
-			return true;
+			if (!nodeCheck.ok) {
+				sendJson(res, 401, {
+					ok: false,
+					error: nodeCheck.code,
+					message: nodeCheck.message,
+				});
+				return true;
+			}
 		}
 		const recorded = await releaseManager.recordNodeHeartbeat(parsed.data);
 		sendJson(res, 200, {

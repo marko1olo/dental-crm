@@ -241,6 +241,7 @@ export class LicenseAuthGuard {
 	});
 	private readonly persistence: UsagePersistenceStore | undefined;
 	private readonly seenNonces: BoundedTtlMap<string, true>;
+	private readonly inFlightNonces: BoundedTtlMap<string, true>;
 	private readonly maxClockSkewSec: number;
 	private readonly maxSessionTokenTtlSec: number;
 	private readonly nowFn: () => number;
@@ -256,6 +257,10 @@ export class LicenseAuthGuard {
 		this.seenNonces = new BoundedTtlMap<string, true>({
 			maxEntries: config.maxNonceEntries ?? DEFAULT_MAX_NONCE_ENTRIES,
 			ttlMs: config.nonceTtlMs ?? DEFAULT_NONCE_TTL_MS,
+		});
+		this.inFlightNonces = new BoundedTtlMap<string, true>({
+			maxEntries: config.maxNonceEntries ?? DEFAULT_MAX_NONCE_ENTRIES,
+			ttlMs: 30_000,
 		});
 
 		if (config.licenses) {
@@ -290,6 +295,11 @@ export class LicenseAuthGuard {
 
 	public getNonceCacheSize(): number {
 		return this.seenNonces.size;
+	}
+
+	public releaseInFlightNonce(nonceKey: string | undefined): void {
+		if (!nonceKey) return;
+		this.inFlightNonces.delete(nonceKey);
 	}
 
 	public revoke(input: {
@@ -483,7 +493,7 @@ export class LicenseAuthGuard {
 
 	public verifyRequestPreBody(headers: IncomingHttpHeaders):
 		| { readonly ok: true; readonly authMode: "dgt1_token"; readonly verified: Extract<LicenseAuthVerificationResult, { readonly ok: true }> }
-		| { readonly ok: true; readonly authMode: "ed25519_headers" }
+		| { readonly ok: true; readonly authMode: "ed25519_headers"; readonly inFlightNonceKey: string }
 		| Extract<LicenseAuthVerificationResult, { readonly ok: false }> {
 		const authHeader = readSingleHeader(headers, "authorization");
 		if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -600,7 +610,8 @@ export class LicenseAuthGuard {
 			};
 		}
 
-		if (this.seenNonces.has(`${licenseId}:${nonce}`)) {
+		const nonceCacheKey = `${licenseId}:${nonce}`;
+		if (this.seenNonces.has(nonceCacheKey) || this.inFlightNonces.has(nonceCacheKey)) {
 			return {
 				ok: false,
 				statusCode: 401,
@@ -611,7 +622,10 @@ export class LicenseAuthGuard {
 			};
 		}
 
-		return { ok: true, authMode: "ed25519_headers" };
+		// Atomically reserve nonce BEFORE async body read to close concurrent TOCTOU replay.
+		// Callers MUST release inFlightNonceKey in a finally block after verifyRequest finishes.
+		this.inFlightNonces.set(nonceCacheKey, true);
+		return { ok: true, authMode: "ed25519_headers", inFlightNonceKey: nonceCacheKey };
 	}
 
 	public verifyRequest(input: {
@@ -619,6 +633,7 @@ export class LicenseAuthGuard {
 		readonly path: string;
 		readonly headers: IncomingHttpHeaders;
 		readonly bodyBuffer: Uint8Array;
+		readonly reservedInFlightNonceKey?: string | undefined;
 	}): LicenseAuthVerificationResult {
 		const authHeader = readSingleHeader(input.headers, "authorization");
 		if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -734,7 +749,11 @@ export class LicenseAuthGuard {
 		}
 
 		const nonceCacheKey = `${licenseId}:${nonce}`;
-		if (this.seenNonces.has(nonceCacheKey)) {
+		const isSelfReserved = input.reservedInFlightNonceKey === nonceCacheKey;
+		if (
+			this.seenNonces.has(nonceCacheKey) ||
+			(!isSelfReserved && this.inFlightNonces.has(nonceCacheKey))
+		) {
 			return {
 				ok: false,
 				statusCode: 401,
@@ -775,6 +794,7 @@ export class LicenseAuthGuard {
 			};
 		}
 
+		this.inFlightNonces.delete(nonceCacheKey);
 		this.seenNonces.set(nonceCacheKey, true);
 		return {
 			ok: true,

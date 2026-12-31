@@ -221,6 +221,27 @@ app.dentecrm.ru {
 relay.dentecrm.ru {
 	import dente_security_headers
 
+	# Explicit block for internal, backup-ingest, admin and slug-mutation routes on public edge.
+	# Separate named matchers because directives inside one Caddy @matcher are AND'ed.
+	@relay_blocked_internal_path path /internal /internal/* /api/offsite-vault/ingest /api/offsite-vault/*
+	handle @relay_blocked_internal_path {
+		respond "Forbidden" 403
+	}
+
+	@relay_blocked_internal_cp path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?)/?$
+	handle @relay_blocked_internal_cp {
+		respond "Forbidden" 403
+	}
+
+	# Clinic edge WebSocket reverse tunnel (server.ts: /edge)
+	handle /edge {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
 	handle /ai-gateway/* {
 		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			flush_interval -1
@@ -288,7 +309,19 @@ relay.dentecrm.ru {
 		}
 	}
 
-	handle /api/control-plane/* {
+	# Allowlist ONLY public checkout/partner reads & Ed25519-signed node release/heartbeat routes.
+	@relay_cp_public_exact path /api/control-plane/plans /api/control-plane/checkout /api/control-plane/partner/register /api/control-plane/updates/check /api/control-plane/fleet/heartbeat
+	handle @relay_cp_public_exact {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@relay_cp_item_get path_regexp ^/api/control-plane/(checkout|partner)/[^/]+$
+	handle @relay_cp_item_get {
 		encode zstd gzip
 		header Cache-Control "no-store"
 		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
@@ -312,11 +345,7 @@ relay.dentecrm.ru {
 	}
 
 	handle {
-		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
-			flush_interval -1
-			header_up X-Real-IP {remote_host}
-			header_up X-Forwarded-Proto https
-		}
+		respond "Not Found" 404
 	}
 }
 

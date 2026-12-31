@@ -3,7 +3,12 @@ import path from "node:path";
 
 export interface DeployManifestContractReport {
 	readonly legacyReferences: readonly string[];
+	readonly cloudCompose: string;
 	readonly cloudComposeBlock: string;
+	readonly cloudCaddyfile: string;
+	readonly telegramCaddyfile: string;
+	readonly telegramCompose: string;
+	readonly legacyDeploySh: string;
 	readonly rfControlComposeBlock: string;
 	readonly rfWebsiteComposeBlock: string;
 	readonly rfCpBackupComposeBlock: string;
@@ -14,6 +19,9 @@ export interface DeployManifestContractReport {
 	readonly rfCpPgDumpScript: string;
 	readonly rfAlertsYml: string;
 	readonly relayDockerfile: string;
+	readonly coreDnsCorefile: string;
+	readonly coreDnsZonefile: string;
+	readonly pgWalgDockerfile: string;
 }
 
 export function extractComposeServiceBlock(composeYaml: string, serviceName: string): string {
@@ -52,6 +60,10 @@ export async function inspectDeploySplitBrainContract(
 
 	const [
 		cloudCompose,
+		cloudCaddyfile,
+		telegramCaddyfile,
+		telegramCompose,
+		legacyDeploySh,
 		rfProdCompose,
 		rfControlCompose,
 		rfCaddyfile,
@@ -59,8 +71,15 @@ export async function inspectDeploySplitBrainContract(
 		rfCpPgDumpScript,
 		rfAlertsYml,
 		relayDockerfile,
+		coreDnsCorefile,
+		coreDnsZonefile,
+		pgWalgDockerfile,
 	] = await Promise.all([
 		readFile(path.join(repoRoot, "deploy/docker-compose.prod.yml"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/Caddyfile"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/Caddyfile.telegram-bot"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/docker-compose.telegram-bot.yml"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/deploy.sh"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.prod.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.control-plane.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/Caddyfile"), "utf8"),
@@ -68,11 +87,19 @@ export async function inspectDeploySplitBrainContract(
 		readFile(path.join(repoRoot, "deploy/rf-prod/backup/control-plane-pgdump.sh"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/monitoring/alerts.yml"), "utf8"),
 		readFile(path.join(repoRoot, "apps/cloud-relay/Dockerfile"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/coredns/Corefile"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/coredns/db.lan.dentecrm.ru"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/postgres/Dockerfile.pg18-walg"), "utf8"),
 	]);
 
 	return {
 		legacyReferences,
+		cloudCompose,
 		cloudComposeBlock: extractComposeServiceBlock(cloudCompose, "cloud-relay"),
+		cloudCaddyfile,
+		telegramCaddyfile,
+		telegramCompose,
+		legacyDeploySh,
 		rfControlComposeBlock: extractComposeServiceBlock(rfControlCompose, "cloud-relay"),
 		rfWebsiteComposeBlock: extractComposeServiceBlock(rfControlCompose, "dente-website"),
 		rfCpBackupComposeBlock: extractComposeServiceBlock(rfControlCompose, "pg18-control-plane-backup"),
@@ -83,5 +110,8 @@ export async function inspectDeploySplitBrainContract(
 		rfCpPgDumpScript,
 		rfAlertsYml,
 		relayDockerfile,
+		coreDnsCorefile,
+		coreDnsZonefile,
+		pgWalgDockerfile,
 	};
 }

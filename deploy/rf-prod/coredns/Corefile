@@ -1,0 +1,12 @@
+# Authoritative DNS zone configuration for *.lan.dentecrm.ru (Plex-Direct LAN TLS).
+# Exposes built-in /health (:8080) and /ready (:8181) endpoints verified by Docker healthcheck.
+lan.dentecrm.ru:53 {
+	errors
+	health :8080
+	ready :8181
+	file /etc/coredns/db.lan.dentecrm.ru lan.dentecrm.ru {
+		reload 30s
+	}
+	cache 30
+	log . "{remote}:{port} {type} {name} {rcode}"
+}

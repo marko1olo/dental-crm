@@ -31,6 +31,8 @@ services:
     environment:
       - DOMAIN=${DOMAIN:?DOMAIN is required in .env}
       - ACME_EMAIL=${ACME_EMAIL:-admin@dente.pro}
+      - RELAY_UPSTREAM=cloud-relay:4050
+      - BOOKING_UPSTREAM=booking-server:3000
       - ALLOWED_IFRAME_ORIGINS=${ALLOWED_IFRAME_ORIGINS:-}
     depends_on:
       booking-server:
@@ -68,12 +70,12 @@ services:
     volumes:
       - gateway_state:/var/lib/dente-gateway
     expose:
-      - "4000"
+      - "4050"
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1024
       - CLOUD_RELAY_HOST=0.0.0.0
-      - CLOUD_RELAY_PORT=4000
+      - CLOUD_RELAY_PORT=4050
       - GATEWAY_STATE_DIR=/var/lib/dente-gateway
       - CLOUD_RELAY_TOKEN=${RELAY_SECRET:?RELAY_SECRET is required in .env}
       - CLOUD_RELAY_DISABLE_CONTROL_PLANE_API=${CLOUD_RELAY_DISABLE_CONTROL_PLANE_API:-true}
@@ -83,7 +85,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4050/health >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 4s
       retries: 3
@@ -115,7 +117,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required in .env}
       - RELAY_SECRET=${RELAY_SECRET:?RELAY_SECRET is required in .env}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}@redis:6379
-      - CLOUD_RELAY_URL=http://cloud-relay:4000
+      - CLOUD_RELAY_URL=http://cloud-relay:4050
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
       - SMS_GATEWAY_API_KEY=${SMS_GATEWAY_API_KEY:-}
