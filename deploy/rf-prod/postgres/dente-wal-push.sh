@@ -4,26 +4,32 @@
 # ==============================================================================
 # postgresql.conf: archive_command = '/opt/dente/bin/dente-wal-push.sh %p %f'
 #
-# Pushes the WAL segment with wal-g and records the epoch of the last
-# SUCCESSFUL push to the container tmpfs (/tmp:rw in compose). The pg18-tenant
-# healthcheck reads this marker: a stale marker means WAL archiving stalled
-# while pg_isready can still be green — exactly the failure mode S61/D2 called
-# out as a dead gate. On a truly idle database no segment is archived and no
-# marker exists, which is not a failure, so the healthcheck treats an ABSENT
-# marker as pass and only ages an EXISTING one.
+# Pushes the WAL segment with wal-g and records an honest status marker on
+# container tmpfs (/tmp:rw in compose):
+#   - /tmp/walg-last-successful-push (epoch seconds, updated ONLY on success)
+#   - /tmp/walg-archive-status (status=ok|failed, ts=<epoch>, segment=<name>)
+# The pg18-tenant healthcheck fails immediately on status=failed and never
+# treats an absent marker alone as healthy.
 #
 # POSIX sh; %p = path, %f = file name (both quoted by postgres).
 # ==============================================================================
 
 set -eu
 
+now_epoch="$(date -u +%s)"
+status_file="/tmp/walg-archive-status"
+tmp_status="${status_file}.tmp.$$"
+
 if wal-g wal-push "$1"; then
-	# Atomic-ish marker write on tmpfs; keep the file name stable for the healthcheck.
 	tmp_marker="/tmp/walg-last-successful-push.tmp.$$"
-	date -u +%s > "${tmp_marker}"
+	printf '%s\n' "${now_epoch}" > "${tmp_marker}"
 	mv "${tmp_marker}" /tmp/walg-last-successful-push
+	printf 'status=ok ts=%s segment=%s\n' "${now_epoch}" "$2" > "${tmp_status}"
+	mv "${tmp_status}" "${status_file}"
 	exit 0
 fi
 
+printf 'status=failed ts=%s segment=%s\n' "${now_epoch}" "$2" > "${tmp_status}"
+mv "${tmp_status}" "${status_file}"
 echo "[dente-wal-push] wal-g wal-push FAILED for $2" >&2
 exit 1

@@ -199,7 +199,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
     assert.equal(normalizeRelayBaseUrl("http://relay.local:4000/a/../b"), "");
   });
 
-  it("formats Telegram message as safe plain text preserving _*[] without parse_mode or newline spoofing", async () => {
+  it("formats Telegram message as anonymized plain text without patient PHI, parse_mode, or newline spoofing", async () => {
     const dataDir = makeTempDir();
     const sentTelegramCalls = [];
     let resolveTelegram;
@@ -231,13 +231,16 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
           patientName: evilName,
           phone: "79991112233",
           doctorName: "Доктор_Тест",
-          date: "2026-12-26",
+          date: "2026-12-26\nСтатус: Подделано",
           time: "14:30",
           comment: "Зуб [16] _болит_ *сильно*",
         },
         false,
       );
-      assert.equal(text.includes("Иван_Петров *[admin](https://evil.example) Статус: Доставлено"), true);
+      assert.equal(text.includes("DNT-20261226-100001"), true);
+      assert.equal(text.includes("Иван_Петров"), false);
+      assert.equal(text.includes("79991112233"), false);
+      assert.equal(text.includes("болит"), false);
       assert.equal(text.split("\n").filter((l) => l.startsWith("Статус:")).length, 1);
 
       const bookRes = await server.app.inject({
@@ -253,12 +256,17 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
       });
       assert.equal(bookRes.statusCode, 200);
       assert.equal(bookRes.json().status, "queued");
+      const bookingId = bookRes.json().bookingId;
       await Promise.race([
         telegramSent,
         new Promise((_, reject) => setTimeout(() => reject(new Error("Telegram send timeout")), 2000)),
       ]);
       assert.equal(sentTelegramCalls.length, 1);
       assert.equal(sentTelegramCalls[0].parse_mode, undefined);
+      assert.equal(sentTelegramCalls[0].text.includes(bookingId), true);
+      assert.equal(sentTelegramCalls[0].text.includes("Иван_Петров"), false);
+      assert.equal(sentTelegramCalls[0].text.includes("999"), false);
+      assert.equal(sentTelegramCalls[0].text.includes("болит"), false);
       assert.equal(sentTelegramCalls[0].text.split("\n").filter((l) => l.startsWith("Статус:")).length, 1);
     } finally {
       await server.close();

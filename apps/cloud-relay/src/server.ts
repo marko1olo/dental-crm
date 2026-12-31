@@ -4,7 +4,7 @@
  * to local clinics behind CGNAT using 64 KiB binary chunked streams + Ed25519 signatures.
  */
 
-import { createHash, randomUUID, type KeyObject } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual, type KeyObject } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -446,7 +446,34 @@ export class CloudRelayServer {
 		socket: import("node:stream").Duplex,
 		head: Buffer,
 	): void {
-		const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+		const rawUpgradeUrl = req.url || "/";
+		if (
+			!rawUpgradeUrl.startsWith("/") ||
+			rawUpgradeUrl.startsWith("//") ||
+			rawUpgradeUrl.includes("\\") ||
+			/[\u0000-\u001f\u007f]/.test(rawUpgradeUrl)
+		) {
+			this.logger.warn(
+				{ url: rawUpgradeUrl },
+				"Rejected malformed or non-relative WebSocket upgrade URL",
+			);
+			socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+			socket.destroy();
+			return;
+		}
+		let parsedUrl: URL;
+		try {
+			// Parse strictly against a constant local origin — never interpolate untrusted req.headers.host.
+			parsedUrl = new URL(rawUpgradeUrl, "http://relay.local");
+		} catch (err) {
+			this.logger.warn(
+				{ err: serializeRelayError(err), url: rawUpgradeUrl },
+				"Rejected malformed WebSocket upgrade URL",
+			);
+			socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+			socket.destroy();
+			return;
+		}
 		if (parsedUrl.pathname === "/ws/gemini-live") {
 			this.geminiLiveProxy.handleUpgrade(this.wss, req, socket, head, parsedUrl);
 			return;
@@ -478,7 +505,11 @@ export class CloudRelayServer {
 				? authHeader.slice(7).trim()
 				: undefined;
 
-		if (this.config.authToken && !verifyBearerTokenTimingSafe(presentedBearer, this.config.authToken)) {
+		const configuredAuthToken =
+			typeof this.config.authToken === "string" && this.config.authToken.trim().length > 0
+				? this.config.authToken.trim()
+				: undefined;
+		if (configuredAuthToken && !verifyBearerTokenTimingSafe(presentedBearer, configuredAuthToken)) {
 			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 			socket.destroy();
 			return;
@@ -486,6 +517,17 @@ export class CloudRelayServer {
 
 		// Optional Ed25519 upgrade-level handshake verification when configured
 		const clinicPubPem = this.config.clinicPublicKeys?.[clinicId];
+		// Audit11 F1-03 fail-closed: never accept unauthenticated /edge upgrades
+		// when no bearer token, no pinned clinic public key, and no Ed25519 policy exist.
+		if (!configuredAuthToken && !clinicPubPem && !this.config.requireEd25519Signatures) {
+			this.logger.warn(
+				{ clinicId },
+				"Rejected edge upgrade: missing authToken, clinicPublicKeys, and requireEd25519Signatures",
+			);
+			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+			socket.destroy();
+			return;
+		}
 		const sigHeader = req.headers["x-dente-ed25519-signature"];
 		const tsHeader = req.headers["x-dente-ed25519-timestamp"];
 		const nonceHeader = req.headers["x-dente-ed25519-nonce"];
@@ -707,6 +749,10 @@ export class CloudRelayServer {
 				this.registry.failPendingStream(frame.streamId, new Error("Received RES_CHUNK before RES_HEAD"));
 				return;
 			}
+			if (frame.payload.byteLength > 0) {
+				pending.bytesReceived += frame.payload.byteLength;
+				pending.bodyHasher.update(frame.payload);
+			}
 			if (frame.payload.byteLength > 0 && !pending.bodyStream.destroyed) {
 				const canContinue = pending.bodyStream.write(frame.payload);
 				if (!canContinue) {
@@ -755,6 +801,29 @@ export class CloudRelayServer {
 			const parsedEnd = streamEndMetadataSchema.safeParse(endObj);
 			if (!parsedEnd.success) {
 				this.registry.failPendingStream(frame.streamId, new Error("Invalid RES_END schema"));
+				return;
+			}
+			const actualSha256 = pending.bodyHasher.digest("hex");
+			const expectedSha256 = parsedEnd.data.sha256.toLowerCase();
+			const actualBuf = Buffer.from(actualSha256, "utf8");
+			const expectedBuf = Buffer.from(expectedSha256, "utf8");
+			const shaMatches =
+				actualBuf.byteLength === expectedBuf.byteLength &&
+				timingSafeEqual(actualBuf, expectedBuf);
+			if (parsedEnd.data.totalBytes !== pending.bytesReceived || !shaMatches) {
+				this.logger.warn(
+					{
+						clinicId: conn.clinicId,
+						streamId: frame.streamId,
+						expectedBytes: parsedEnd.data.totalBytes,
+						actualBytes: pending.bytesReceived,
+					},
+					"Rejected RES_END integrity mismatch (bytes or SHA-256)",
+				);
+				this.registry.failPendingStream(
+					frame.streamId,
+					new Error("Stream integrity verification failed on RES_END"),
+				);
 				return;
 			}
 			this.registry.completePendingStream(frame.streamId);
@@ -926,6 +995,9 @@ export class CloudRelayServer {
 
 		try {
 			const [head] = await Promise.all([headPromise, sendRequestPromise]);
+			if (activePending?.failedError) {
+				throw activePending.failedError;
+			}
 			const responseHeaders = sanitizeRelayHeaders(head.headers);
 			res.writeHead(head.statusCode, responseHeaders);
 

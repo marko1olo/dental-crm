@@ -288,7 +288,7 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		const agent = await startDenteHwAgentServer({ port: 0, pairingToken: token });
 		cleanups.push(() => agent.close());
 		assert.equal(agent.server.headersTimeout, 10_000);
-		assert.equal(agent.server.requestTimeout, 30_000);
+		assert.equal(agent.server.requestTimeout, 95_000);
 
 		const badShort = await fetch(`${agent.baseUrl}/api/hw/devices`, {
 			headers: { "X-Dente-Agent-Token": "short" },

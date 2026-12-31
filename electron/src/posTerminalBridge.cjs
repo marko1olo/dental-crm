@@ -293,14 +293,27 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 
 		const eFilePath = path.join(workDir, "e");
 		const pFilePath = path.join(workDir, "p");
-		try {
-			if (fs.existsSync(eFilePath)) fs.unlinkSync(eFilePath);
-			if (fs.existsSync(pFilePath)) fs.unlinkSync(pFilePath);
-		} catch (cleanupErr) {
-			logger.warn("Failed to remove stale sb_pilot result file before transaction", {
-				workDir,
-				error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
-			});
+		const unlinkFn = typeof deps.unlinkSyncFn === "function" ? deps.unlinkSyncFn : fs.unlinkSync;
+		for (const stalePath of [eFilePath, pFilePath]) {
+			if (!existsFn(stalePath)) continue;
+			try {
+				unlinkFn(stalePath);
+			} catch (cleanupErr) {
+				if (cleanupErr && cleanupErr.code === "ENOENT") {
+					continue;
+				}
+				logger.warn("Failed to remove stale sb_pilot result file before transaction", {
+					workDir,
+					stalePath,
+					error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+				});
+				return {
+					approved: false,
+					hostCode: "STALE_FILE_LOCKED",
+					humanMessage:
+						"Не удалось очистить предыдущий файл результата терминала Сбербанка. Повторите попытку.",
+				};
+			}
 		}
 
 		const execFn = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;

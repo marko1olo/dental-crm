@@ -212,15 +212,10 @@ export function classifyQueueResponse(statusCode) {
   return "retry";
 }
 
-// Plain text without parse_mode: user strings containing _ * [ ] < > cannot inject markup or trigger Telegram 400.
+// Plain text without parse_mode and ZERO patient PHI (152-FZ: no name, phone, or comment to api.telegram.org).
 export function formatTelegramBookingText(bookingRecord, forwardedDirectly) {
-  const patientName = sanitizeSingleLine(bookingRecord?.patientName, 120) || "—";
-  const phoneDigits = normalizePhoneDigits(String(bookingRecord?.phone ?? ""));
-  const phoneLabel = phoneDigits ? `+${phoneDigits}` : "—";
-  const doctorName = sanitizeSingleLine(bookingRecord?.doctorName, 120) || "Не выбран";
   const dateLabel = sanitizeSingleLine(bookingRecord?.date, 32) || "—";
   const timeLabel = sanitizeSingleLine(bookingRecord?.time, 16) || "—";
-  const comment = sanitizeSingleLine(bookingRecord?.comment, 500) || "—";
   const bookingId = sanitizeSingleLine(bookingRecord?.id, 64) || "—";
   const statusLabel = forwardedDirectly
     ? "Доставлено в клинику"
@@ -228,13 +223,10 @@ export function formatTelegramBookingText(bookingRecord, forwardedDirectly) {
 
   return [
     "Новая онлайн-запись",
-    `Пациент: ${patientName}`,
-    `Телефон: ${phoneLabel}`,
-    `Врач: ${doctorName}`,
-    `Дата и время: ${dateLabel} в ${timeLabel}`,
-    `Примечание: ${comment}`,
     `Номер заявки: ${bookingId}`,
+    `Дата и время: ${dateLabel} в ${timeLabel}`,
     `Статус: ${statusLabel}`,
+    "Откройте заявку в CRM, чтобы посмотреть контакты пациента.",
   ].join("\n");
 }
 

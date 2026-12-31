@@ -214,6 +214,48 @@ function isValidStrictSemver(value) {
 	return STRICT_SEMVER_RE.test(value);
 }
 
+function compareStrictSemver(a, b) {
+	if (!isValidStrictSemver(a) || !isValidStrictSemver(b)) return null;
+	const parse = (v) => {
+		const [mainAndPre] = v.split("+");
+		const dashIdx = mainAndPre.indexOf("-");
+		const coreStr = dashIdx === -1 ? mainAndPre : mainAndPre.slice(0, dashIdx);
+		const preStr = dashIdx === -1 ? null : mainAndPre.slice(dashIdx + 1);
+		return {
+			core: coreStr.split(".").map((n) => Number.parseInt(n, 10)),
+			pre: preStr ? preStr.split(".") : null,
+		};
+	};
+	const pa = parse(a);
+	const pb = parse(b);
+	for (let i = 0; i < 3; i += 1) {
+		if (pa.core[i] !== pb.core[i]) return pa.core[i] > pb.core[i] ? 1 : -1;
+	}
+	if (!pa.pre && !pb.pre) return 0;
+	if (!pa.pre) return 1;
+	if (!pb.pre) return -1;
+	const len = Math.max(pa.pre.length, pb.pre.length);
+	for (let i = 0; i < len; i += 1) {
+		const ia = pa.pre[i];
+		const ib = pb.pre[i];
+		if (ia === undefined) return -1;
+		if (ib === undefined) return 1;
+		if (ia === ib) continue;
+		const na = /^\d+$/.test(ia);
+		const nb = /^\d+$/.test(ib);
+		if (na && nb) return Number.parseInt(ia, 10) > Number.parseInt(ib, 10) ? 1 : -1;
+		if (na) return -1;
+		if (nb) return 1;
+		return ia > ib ? 1 : -1;
+	}
+	return 0;
+}
+
+function isStrictSemverUpgrade(candidateVersion, currentVersion) {
+	const cmp = compareStrictSemver(candidateVersion, currentVersion);
+	return cmp !== null && cmp > 0;
+}
+
 function normalizeSkipVersionOrThrow(version) {
 	if (version === null) return null;
 	if (!isValidStrictSemver(version)) {
@@ -337,7 +379,12 @@ async function checkForDesktopUpdates(app, options = {}) {
 			autoUpdater.autoInstallOnAppQuit = false;
 			const updateCheck = await autoUpdater.checkForUpdates();
 			const latestVersion = updateCheck?.updateInfo?.version || currentVersion;
-			const hasUpdate = Boolean(updateCheck?.updateInfo && updateCheck.updateInfo.version !== currentVersion);
+			const hasUpdate = Boolean(
+				updateCheck?.updateInfo &&
+					(options.allowRollback === true
+						? latestVersion !== currentVersion
+						: isStrictSemverUpgrade(latestVersion, currentVersion)),
+			);
 			if (hasUpdate && prefs.skipVersion && latestVersion === prefs.skipVersion && !options.ignoreSkipped) {
 				return {
 					updateAvailable: false,
@@ -1092,36 +1139,34 @@ async function downloadUpdateArtifactWithResume({
 		};
 	}
 
-	if (signatureBase64 || publicKeyPem) {
-		if (!signatureBase64 || !publicKeyPem) {
+	if (!signatureBase64 || !publicKeyPem) {
+		await resetPartial();
+		return {
+			ok: false,
+			code: "SIGNATURE_REQUIRED",
+			error: "Отсутствует цифровая подпись файла обновления.",
+		};
+	}
+	try {
+		const pubKey = crypto.createPublicKey(publicKeyPem);
+		const sigBuf = Buffer.from(String(signatureBase64).trim(), "base64");
+		const payloadBuf = Buffer.from(actual.sha256.toLowerCase(), "utf8");
+		const validSig = sigBuf.length === 64 && crypto.verify(null, payloadBuf, pubKey, sigBuf);
+		if (!validSig) {
 			await resetPartial();
 			return {
 				ok: false,
-				code: "SIGNATURE_REQUIRED",
-				error: "Отсутствует цифровая подпись файла обновления.",
+				code: "INVALID_SIGNATURE",
+				error: "Цифровая подпись обновления недействительна. Файл отклонён.",
 			};
 		}
-		try {
-			const pubKey = crypto.createPublicKey(publicKeyPem);
-			const sigBuf = Buffer.from(String(signatureBase64).trim(), "base64");
-			const payloadBuf = Buffer.from(actual.sha256.toLowerCase(), "utf8");
-			const validSig = sigBuf.length === 64 && crypto.verify(null, payloadBuf, pubKey, sigBuf);
-			if (!validSig) {
-				await resetPartial();
-				return {
-					ok: false,
-					code: "INVALID_SIGNATURE",
-					error: "Цифровая подпись обновления недействительна. Файл отклонён.",
-				};
-			}
-		} catch (sigErr) {
-			await resetPartial();
-			return {
-				ok: false,
-				code: "SIGNATURE_ERROR",
-				error: sigErr instanceof Error ? sigErr.message : "Ошибка проверки подписи обновления.",
-			};
-		}
+	} catch (sigErr) {
+		await resetPartial();
+		return {
+			ok: false,
+			code: "SIGNATURE_ERROR",
+			error: sigErr instanceof Error ? sigErr.message : "Ошибка проверки подписи обновления.",
+		};
 	}
 
 	await fsp.rename(partPath, resolvedDest);
@@ -1206,6 +1251,8 @@ module.exports = {
 	markGpuBootHealthy,
 	applyGpuCommandLineSwitches,
 	isValidStrictSemver,
+	compareStrictSemver,
+	isStrictSemverUpgrade,
 	readUpdatePrefs,
 	setSkipUpdateVersion,
 	setInstallUpdateOnQuit,

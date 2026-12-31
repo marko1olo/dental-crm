@@ -308,7 +308,7 @@ services:
       pg18-tenant:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} >/dev/null 2>&1 || nc -z 127.0.0.1 6432"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} >/dev/null 2>&1"]
       interval: 10s
       timeout: 4s
       retries: 5
@@ -380,16 +380,28 @@ services:
       - pg18_tenant_data:/var/lib/postgresql/data
       - pg18_wal_archive:/var/lib/postgresql/wal-archive
     healthcheck:
-      # S61/D2 companion: pg_isready alone is green even when WAL archiving is
-      # stalled. The archive wrapper stamps /tmp/walg-last-successful-push (on
-      # tmpfs) on every successful wal-push; fail the check when that marker is
-      # staler than 900s (archive_timeout=60s, so a stalled archiver trips long
-      # before this). An ABSENT marker = idle DB, no segment archived yet = pass.
-      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $$(( $$(date -u +%s) - $$(cat /tmp/walg-last-successful-push) )) -lt 900 ]; }"]
+      # Audit11 F1-08: fail honestly when WAL-G has failed or never archived.
+      # An absent /tmp/walg-last-successful-push marker is NOT treated as healthy;
+      # it passes only if pg_stat_archiver confirms a fresh (<900s) archive with no newer failure.
+      test:
+        - CMD-SHELL
+        - |
+          pg_isready -U "${PG_TENANT_USER:?PG_TENANT_USER is required}" -d "${PG_TENANT_DB:-dente_tenant_med}" >/dev/null 2>&1 || exit 1
+          if [ -f /tmp/walg-archive-status ] && grep -q '^status=failed' /tmp/walg-archive-status; then
+            exit 1
+          fi
+          if [ -f /tmp/walg-last-successful-push ]; then
+            ts=$$(cat /tmp/walg-last-successful-push)
+            case "$$ts" in ''|*[!0-9]*) exit 1 ;; esac
+            age=$$(( $$(date -u +%s) - ts ))
+            [ "$$age" -ge 0 ] && [ "$$age" -lt 900 ] || exit 1
+            exit 0
+          fi
+          psql -U "${PG_TENANT_USER:?PG_TENANT_USER is required}" -d "${PG_TENANT_DB:-dente_tenant_med}" -tAc "SELECT CASE WHEN last_archived_time IS NOT NULL AND last_archived_time > now() - interval '900 seconds' AND (last_failed_time IS NULL OR last_failed_time < last_archived_time) THEN 'ok' ELSE 'stale' END FROM pg_stat_archiver" | grep -qx 'ok'
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 90s
     networks:
       - dente-tenant-db-net
 
@@ -422,7 +434,7 @@ services:
       - --maxmemory
       - 768mb
       - --maxmemory-policy
-      - allkeys-lru
+      - noeviction
     volumes:
       - valkey_data:/data
     healthcheck:

@@ -38,7 +38,7 @@ public class SecureStoragePlugin extends Plugin {
         if (securePrefs != null) {
             return securePrefs;
         }
-        Context context = ctx.getContext();
+        Context context = getContext();
         try {
             MasterKey masterKey = new MasterKey.Builder(context)
                     .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)

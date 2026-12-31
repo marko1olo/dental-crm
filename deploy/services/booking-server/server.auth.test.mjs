@@ -315,7 +315,7 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 		}
 	});
 
-	it("сквозной логин: request-otp → реальный OTP из хранилища → verify-otp → подписанный JWT", async () => {
+	it("при заданном SMS_GATEWAY_API_KEY без подключённого провайдера request-otp возвращает честный 501 и не пишет OTP в Redis", async () => {
 		const stub = createStubRedis();
 		const redisPort = await stub.listen();
 		const handle = await startBookingServer({
@@ -333,59 +333,33 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 				"/api/portal/auth/request-otp",
 				{ phone },
 			);
-			assert.strictEqual(requested.status, 200);
-			assert.strictEqual(requested.json?.success, true);
+			assert.strictEqual(requested.status, 501);
+			assert.strictEqual(requested.json?.error, "SmsGatewayNotImplemented");
+			assert.strictEqual(requested.json?.success, undefined);
 			assert.strictEqual(
 				requested.json?.devCodeHint,
 				undefined,
 				"devCodeHint не должен возвращаться",
 			);
+			assert.strictEqual(stub.store.get(otpKey), undefined, "OTP не должен сохраняться при 501");
 
-			// OTP выписан в хранилище (stub захватил SETEX), а не фолбэком «1234»
-			const issuedOtp = stub.store.get(otpKey);
-			assert.ok(issuedOtp, "OTP должен быть записан в redis-хранилище");
-			assert.match(issuedOtp, /^\d{4}$/);
-			assert.notStrictEqual(issuedOtp, "1234");
-
-			// Неверный код отклоняется
+			// verify-otp при отсутствии отправленного OTP возвращает 400
 			const wrong = await postJson(handle.port, "/api/portal/auth/verify-otp", {
 				phone,
 				code: "0000",
 			});
 			assert.strictEqual(wrong.status, 400);
 
-			// Верный код — выпуск подписанного JWT
-			const verified = await postJson(handle.port, "/api/portal/auth/verify-otp", {
-				phone,
-				code: issuedOtp,
-			});
-			assert.strictEqual(verified.status, 200);
-			assert.ok(verified.json?.token, "токен должен быть выдан");
-			const payload = JSON.parse(
-				Buffer.from(verified.json.token.split(".")[1], "base64url").toString(),
-			);
-			assert.strictEqual(payload.phone, phone.replace(/\D/g, ""));
-			assert.strictEqual(payload.role, "patient");
-
-			// Защищённый /api/portal/data: без токена 401, с выданным JWT без релея — fail-closed 503 (0 фейковых ПДн)
+			// Защищённый /api/portal/data без токена остаётся 401
 			const unauthPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`);
 			assert.strictEqual(unauthPortal.status, 401);
-
-			const authPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`, {
-				headers: { Authorization: `Bearer ${verified.json.token}` },
-			});
-			assert.strictEqual(authPortal.status, 503);
-			assert.strictEqual(authPortal.headers.get("retry-after"), "30");
-			const portalBody = await authPortal.json();
-			const portalSerialized = JSON.stringify(portalBody);
-			assert.doesNotMatch(portalSerialized, /Смирнова|Барабаш|12500|inv-2026-89|043-?у/i);
 		} finally {
 			handle.stop();
 			await stub.stop();
 		}
 	});
 
-	it("защита от перебора OTP (5 неверных попыток -> 429 и удаление кода)", async () => {
+	it("защита от перебора OTP (5 неверных попыток -> 429)", async () => {
 		const stub = createStubRedis();
 		const redisPort = await stub.listen();
 		const handle = await startBookingServer({
@@ -397,9 +371,7 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			await waitForRedisReady(handle.port);
 			const phone = "+79997654321";
 			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
-			const reqRes = await postJson(handle.port, "/api/portal/auth/request-otp", { phone });
-			assert.strictEqual(reqRes.status, 200);
-			assert.ok(stub.store.get(otpKey));
+			stub.store.set(otpKey, "5839");
 
 			for (let attempt = 0; attempt < 5; attempt += 1) {
 				const bad = await postJson(handle.port, "/api/portal/auth/verify-otp", {

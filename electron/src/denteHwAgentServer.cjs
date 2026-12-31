@@ -12,6 +12,7 @@
 
 const crypto = require("node:crypto");
 const http = require("node:http");
+const net = require("node:net");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const barcodeBridgeDefault = require("./barcodeSerialBridge.cjs");
 const kktDriver = require("./kktHardwareDriver.cjs");
@@ -27,8 +28,93 @@ const logger = createDesktopLogger("DenteHwAgentServer");
 const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 	/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i,
 	/^https:\/\/dente\.local(?::\d+)?$/i,
-	/^https:\/\/(?:[a-z0-9-]+\.)+dentecrm\.ru(?::\d+)?$/i,
+	/^https:\/\/app\.dentecrm\.ru(?::\d+)?$/i,
+	/^https:\/\/(?:[a-z0-9-]+\.)+lan\.dentecrm\.ru(?::\d+)?$/i,
 ];
+
+const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "atol_v3", "shtrih"]);
+
+function isPrivateOrLoopbackIpv4(ip) {
+	const parts = ip.split(".").map((p) => Number(p));
+	if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+		return false;
+	}
+	const [a, b] = parts;
+	if (a === 127) return true;
+	if (a === 10) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 168) return true;
+	return false;
+}
+
+function isAllowedKktHost(rawHost) {
+	if (typeof rawHost !== "string") return false;
+	const trimmed = rawHost.trim().toLowerCase();
+	if (!trimmed || /[\s/@\\]/.test(trimmed)) return false;
+	const unbracketed =
+		trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
+	if (unbracketed === "localhost" || unbracketed === "dente.local") return true;
+	const family = net.isIP(unbracketed);
+	if (family === 4) {
+		return isPrivateOrLoopbackIpv4(unbracketed);
+	}
+	if (family === 6) {
+		if (unbracketed === "::1") return true;
+		if (unbracketed.startsWith("::ffff:")) {
+			return isPrivateOrLoopbackIpv4(unbracketed.slice(7));
+		}
+		const firstHex = unbracketed.split(":")[0] || "";
+		if (firstHex.length >= 2) {
+			const firstByte = Number.parseInt(firstHex.slice(0, 2), 16);
+			if (Number.isInteger(firstByte) && (firstByte === 0xfc || firstByte === 0xfd)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	return false;
+}
+
+function validateKktRequestBody(body) {
+	if (!isPlainObject(body)) {
+		return { ok: false, status: 400, errorCode: "INVALID_KKT_REQUEST", error: "Ожидался JSON-объект параметров чека." };
+	}
+	const host = typeof body.host === "string" ? body.host.trim() : "";
+	if (!isAllowedKktHost(host)) {
+		return {
+			ok: false,
+			status: 403,
+			errorCode: "KKT_HOST_FORBIDDEN",
+			error: "Адрес ККТ должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники.",
+		};
+	}
+	const port = body.port;
+	if (!Number.isInteger(port) || port < 1 || port > 65535) {
+		return { ok: false, status: 400, errorCode: "INVALID_KKT_PORT", error: "Порт ККТ должен быть целым числом от 1 до 65535." };
+	}
+	const protocol = body.protocol === undefined ? "atol" : String(body.protocol).trim().toLowerCase();
+	if (!ALLOWED_KKT_PROTOCOLS.has(protocol)) {
+		return { ok: false, status: 400, errorCode: "INVALID_KKT_PROTOCOL", error: "Неподдерживаемый протокол ККТ." };
+	}
+	if (body.timeoutMs !== undefined) {
+		if (typeof body.timeoutMs !== "number" || !Number.isFinite(body.timeoutMs) || body.timeoutMs < 100 || body.timeoutMs > 60_000) {
+			return { ok: false, status: 400, errorCode: "INVALID_KKT_TIMEOUT", error: "Таймаут ККТ должен быть в диапазоне 100–60000 мс." };
+		}
+	}
+	if (body.payloadJson !== undefined && typeof body.payloadJson !== "string" && !isPlainObject(body.payloadJson)) {
+		return { ok: false, status: 400, errorCode: "INVALID_KKT_PAYLOAD", error: "Некорректный формат данных чека ККТ." };
+	}
+	return {
+		ok: true,
+		params: {
+			host: host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host,
+			port,
+			protocol,
+			...(body.timeoutMs !== undefined ? { timeoutMs: body.timeoutMs } : {}),
+			...(body.payloadJson !== undefined ? { payloadJson: body.payloadJson } : {}),
+		},
+	};
+}
 
 const ALLOWED_HOST_HEADERS = new Set(["127.0.0.1", "localhost"]);
 const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
@@ -513,7 +599,17 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/kkt") {
 				const body = await readJsonBody(req);
-				const result = await kktDriver.printFiscalReceiptTcpSocket(body);
+				const validation = validateKktRequestBody(body);
+				if (!validation.ok) {
+					sendJson(
+						res,
+						validation.status,
+						{ success: false, errorCode: validation.errorCode, error: validation.error },
+						origin,
+					);
+					return;
+				}
+				const result = await kktDriver.printFiscalReceiptTcpSocket(validation.params);
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
@@ -550,7 +646,7 @@ function startDenteHwAgentServer({
 	});
 
 	server.headersTimeout = 10_000;
-	server.requestTimeout = 30_000;
+	server.requestTimeout = 95_000;
 
 	return new Promise((resolve, reject) => {
 		server.once("error", reject);
@@ -578,5 +674,7 @@ function startDenteHwAgentServer({
 module.exports = {
 	isAllowedHostHeader,
 	isAllowedOrigin,
+	isAllowedKktHost,
+	validateKktRequestBody,
 	startDenteHwAgentServer,
 };

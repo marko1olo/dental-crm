@@ -3,7 +3,7 @@
  * active streaming requests, and replay-protection nonces.
  */
 
-import type { KeyObject } from "node:crypto";
+import { createHash, type Hash, type KeyObject } from "node:crypto";
 import { PassThrough } from "node:stream";
 import type { WebSocket } from "ws";
 import { BoundedTtlMap } from "./boundedTtlMap.js";
@@ -28,8 +28,11 @@ export interface PendingStreamRelay {
 	readonly bodyStream: PassThrough;
 	readonly createdAtMs: number;
 	expectedSeq: number;
+	bytesReceived: number;
+	readonly bodyHasher: Hash;
 	headerReceived: boolean;
 	completed: boolean;
+	failedError: Error | null;
 	onHead: (statusCode: number, headers: Record<string, string>, hasBody: boolean) => void;
 	onError: (err: Error) => void;
 }
@@ -146,8 +149,11 @@ export class RelayRegistry {
 			bodyStream,
 			createdAtMs: Date.now(),
 			expectedSeq: 0,
+			bytesReceived: 0,
+			bodyHasher: createHash("sha256"),
 			headerReceived: false,
 			completed: false,
+			failedError: null,
 			onHead: params.onHead,
 			onError: params.onError,
 		};
@@ -160,6 +166,7 @@ export class RelayRegistry {
 		const pending = this.pendingStreams.get(streamId);
 		if (!pending || pending.completed) return;
 		pending.completed = true;
+		pending.failedError = err;
 		this.pendingStreams.delete(streamId);
 		pending.controller.abort(err);
 		if (pending.headerReceived) {

@@ -716,6 +716,8 @@ test("08AA W8: downloadUpdateArtifactWithResume handles 206 resume, 416 reset, E
 			url: "https://updates.dente.local/setup.exe",
 			destPath,
 			expectedSha256,
+			signatureBase64: validSig,
+			publicKeyPem,
 			fetchImpl: async () => {
 				call2 += 1;
 				if (call2 === 1) {
@@ -748,6 +750,8 @@ test("08AA W8: downloadUpdateArtifactWithResume handles 206 resume, 416 reset, E
 			url: "https://updates.dente.local/setup.exe",
 			destPath,
 			expectedSha256,
+			signatureBase64: validSig,
+			publicKeyPem,
 			fetchImpl: async () => {
 				call3 += 1;
 				if (call3 === 1) return { status: 416, headers: makeHeaders({}), body: null };
@@ -770,6 +774,8 @@ test("08AA W8: downloadUpdateArtifactWithResume handles 206 resume, 416 reset, E
 			url: "https://updates.dente.local/setup.exe",
 			destPath,
 			expectedSha256,
+			signatureBase64: validSig,
+			publicKeyPem,
 			fetchImpl: async () => {
 				call4 += 1;
 				if (call4 === 1) {

@@ -7,7 +7,7 @@
 #   2. WAL-G freshness verification (/tmp/walg-last-successful-push < 900s + heartbeat)
 #   3. Snapshot PREV_API_TAG / PREV_WEB_TAG from currently running containers (or tags)
 #   4. Optional image build (--skip-build to deploy pre-built/pulled images)
-#   5. Expand-only migrations via DATABASE_DIRECT_URL (bypasses PgBouncer :6432!)
+#   5. Expand-only migrations via DATABASE_MIGRATE_URL (fallback DATABASE_DIRECT_URL in dev only, bypasses PgBouncer :6432!)
 #   6. Rolling update 1 replica at a time:
 #        dente-api-1 -> GET /api/health/ready == 200 (60s)
 #        dente-api-2 -> GET /api/health/ready == 200 (60s)
@@ -132,8 +132,11 @@ API_2_TOUCHED=0
 WEB_TOUCHED=0
 MIGRATIONS_APPLIED=0
 
+MIGRATE_DB_URL=""
+
 validate_direct_db_url() {
   local direct_url="${DATABASE_DIRECT_URL:-}"
+  local migrate_url="${DATABASE_MIGRATE_URL:-}"
   if [[ -z "$direct_url" ]]; then
     echo "ERROR: DATABASE_DIRECT_URL is required for expand-only migrations (must bypass PgBouncer :6432)." >&2
     exit 1
@@ -141,6 +144,19 @@ validate_direct_db_url() {
   if [[ "$direct_url" == *":6432"* || "$direct_url" == *"pgbouncer"* ]]; then
     echo "ERROR: DATABASE_DIRECT_URL must point directly to PostgreSQL 18 (:5432), not PgBouncer (:6432)." >&2
     exit 1
+  fi
+  if [[ -n "$migrate_url" ]]; then
+    if [[ "$migrate_url" == *":6432"* || "$migrate_url" == *"pgbouncer"* ]]; then
+      echo "ERROR: DATABASE_MIGRATE_URL must point directly to PostgreSQL 18 (:5432), not PgBouncer (:6432)." >&2
+      exit 1
+    fi
+    if [[ "$migrate_url" == "$direct_url" ]]; then
+      log_info "WARNING: DATABASE_MIGRATE_URL equals DATABASE_DIRECT_URL (safe only in dev; production must use a dedicated schema-owner role for migrations)."
+    fi
+    MIGRATE_DB_URL="$migrate_url"
+  else
+    log_info "WARNING: DATABASE_MIGRATE_URL is not set; falling back to DATABASE_DIRECT_URL (dev compatibility only — configure a separate schema-owner DATABASE_MIGRATE_URL in production)."
+    MIGRATE_DB_URL="$direct_url"
   fi
 }
 
@@ -350,14 +366,18 @@ else
   log_info "Skipping docker compose build (--skip-build)."
 fi
 
-# 5. Expand-only migrations over DATABASE_DIRECT_URL (never PgBouncer :6432!)
+# 5. Expand-only migrations over DATABASE_MIGRATE_URL (fallback DATABASE_DIRECT_URL in dev only, never PgBouncer :6432!)
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  log_info "Would run expand-only migrations via DATABASE_DIRECT_URL: docker compose -f $COMPOSE_FILE run --rm --no-deps -e DATABASE_URL=\$DATABASE_DIRECT_URL -e DATABASE_DIRECT_URL=\$DATABASE_DIRECT_URL dente-api-1 node dist/scripts/migrate.js"
+  if [[ -n "${DATABASE_MIGRATE_URL:-}" ]]; then
+    log_info "Would run expand-only migrations via DATABASE_MIGRATE_URL (direct PG18, bypassing PgBouncer): docker compose -f $COMPOSE_FILE run --rm --no-deps -e DATABASE_URL=\$DATABASE_MIGRATE_URL -e DATABASE_DIRECT_URL=\$DATABASE_MIGRATE_URL dente-api-1 node dist/scripts/migrate.js"
+  else
+    log_info "Would run expand-only migrations via DATABASE_DIRECT_URL fallback (set DATABASE_MIGRATE_URL in prod): docker compose -f $COMPOSE_FILE run --rm --no-deps -e DATABASE_URL=\$DATABASE_DIRECT_URL -e DATABASE_DIRECT_URL=\$DATABASE_DIRECT_URL dente-api-1 node dist/scripts/migrate.js"
+  fi
 else
-  log_info "Applying expand-only migrations via DATABASE_DIRECT_URL..."
+  log_info "Applying expand-only migrations via ${DATABASE_MIGRATE_URL:+DATABASE_MIGRATE_URL}${DATABASE_MIGRATE_URL:-DATABASE_DIRECT_URL (fallback)}..."
   if ! docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
-    -e "DATABASE_URL=$DATABASE_DIRECT_URL" \
-    -e "DATABASE_DIRECT_URL=$DATABASE_DIRECT_URL" \
+    -e "DATABASE_URL=$MIGRATE_DB_URL" \
+    -e "DATABASE_DIRECT_URL=$MIGRATE_DB_URL" \
     dente-api-1 node dist/scripts/migrate.js; then
     echo "ERROR: Expand-only migration failed; live replicas were NOT modified." >&2
     exit 1

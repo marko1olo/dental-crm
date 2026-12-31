@@ -117,6 +117,7 @@ export async function createBookingServer(options = {}) {
   };
 
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const smsSender = typeof options.smsSender === "function" ? options.smsSender : null;
   let redis = options.redisClient ?? null;
   let ownsRedis = false;
   if (!redis && config.redisUrl) {
@@ -432,7 +433,19 @@ export async function createBookingServer(options = {}) {
     if (clean.length < 10) {
       return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
     }
-    if (!config.smsGatewayApiKey || !redis || redis.status !== "ready") {
+    if (!config.smsGatewayApiKey) {
+      return reply.status(503).send({
+        error: "SmsGatewayUnavailable",
+        message: "Сервис отправки SMS временно недоступен. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
+      });
+    }
+    if (!smsSender) {
+      return reply.status(501).send({
+        error: "SmsGatewayNotImplemented",
+        message: "Отправка SMS-кодов пока не подключена. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
+      });
+    }
+    if (!redis || redis.status !== "ready") {
       return reply.status(503).send({
         error: "SmsGatewayUnavailable",
         message: "Сервис отправки SMS временно недоступен. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
@@ -440,7 +453,16 @@ export async function createBookingServer(options = {}) {
     }
     const otpCode = generateSecureOtp();
     await redis.setex(`dente:otp:${clean}`, 300, otpCode);
-    rateLimitStore.delete(`otp-verify-fail:${clean}`);
+    try {
+      await smsSender({ phone: `+${clean}`, code: otpCode });
+    } catch (smsErr) {
+      await redis.del(`dente:otp:${clean}`);
+      logWarn("[BookingServer:SMS] Failed to send OTP:", smsErr);
+      return reply.status(502).send({
+        error: "SmsGatewayError",
+        message: "Не удалось отправить SMS-код. Повторите попытку позже или позвоните в клинику.",
+      });
+    }
     return { success: true, message: "Код подтверждения отправлен по SMS", expiresInSeconds: 300 };
   });
 
