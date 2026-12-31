@@ -11,8 +11,10 @@
 
 import { z } from "zod";
 import {
+	clinicalTaskStatusSchema,
 	generateUuidV7,
 	type CashAdvanceAllocationPolicy,
+	type ClinicalTaskStatus,
 	type DoctorShiftAppointment,
 	type IdentSalaryModel,
 	type RawAppointmentInput,
@@ -593,6 +595,119 @@ export async function deleteClinicalTaskApi(
 	}
 }
 
+export const clinicTaskTicketSchema = z
+	.object({
+		id: z.string().min(1),
+		patientId: z.string().min(1),
+		assignedToId: z.string().nullable(),
+		title: z.string(),
+		description: z.string().nullable(),
+		status: clinicalTaskStatusSchema,
+		priority: z.string(),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const clinicTaskTicketsListSchema = z.array(clinicTaskTicketSchema);
+
+export type ClinicTaskTicketDto = z.infer<typeof clinicTaskTicketSchema>;
+export type ClinicTaskTicketPriority = "low" | "normal" | "high" | "urgent";
+
+export interface FetchClinicTasksFilters {
+	readonly patientId?: string | undefined;
+	readonly status?: ClinicalTaskStatus | undefined;
+	readonly assignedToId?: string | undefined;
+}
+
+export interface CreateClinicTaskTicketInput {
+	readonly patientId: string;
+	readonly title: string;
+	readonly description?: string | null | undefined;
+	readonly assignedToId?: string | null | undefined;
+	readonly priority?: ClinicTaskTicketPriority | undefined;
+	readonly taskType?: string | undefined;
+}
+
+export async function fetchClinicTasksApi(
+	filters?: FetchClinicTasksFilters,
+	options?: ReadApiRequestOptions,
+): Promise<ClinicTaskTicketDto[]> {
+	const params = new URLSearchParams();
+	if (filters?.patientId?.trim()) params.set("patientId", filters.patientId.trim());
+	if (filters?.status) params.set("status", filters.status);
+	if (filters?.assignedToId?.trim()) params.set("assignedToId", filters.assignedToId.trim());
+	const qs = params.toString();
+	const res = await fetch(`/api/tasks${qs ? `?${qs}` : ""}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		clinicTaskTicketsListSchema,
+		"doctorWorkbenchApi",
+		"списка задач клиники",
+		(statusCode) =>
+			buildStandardReadErrorMessage(
+				statusCode,
+				"списка задач клиники",
+				"Задачи клиники не найдены.",
+			),
+	);
+}
+
+export async function createClinicTaskTicketApi(
+	input: CreateClinicTaskTicketInput,
+	options?: ClinicalTaskMutationOptions,
+): Promise<ClinicTaskTicketDto> {
+	const trimmedPatientId = input.patientId.trim();
+	const trimmedTitle = input.title.trim();
+	if (!trimmedPatientId || !trimmedTitle) {
+		throw new HttpResponseError("Укажите пациента и название задачи.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const bodyPayload = {
+		patientId: trimmedPatientId,
+		title: trimmedTitle,
+		...(input.description !== undefined
+			? { description: input.description === null ? null : input.description.trim() || null }
+			: {}),
+		...(input.assignedToId !== undefined ? { assignedToId: input.assignedToId } : {}),
+		...(input.priority !== undefined ? { priority: input.priority } : {}),
+		...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+	};
+	const res = await fetch("/api/tasks", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
+		}),
+		body: JSON.stringify(bodyPayload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		clinicTaskTicketSchema,
+		"doctorWorkbenchApi",
+		"создания задачи клиники",
+		(statusCode) =>
+			statusCode === 400
+				? "Проверьте поля задачи: нужен сохранённый пациент и название."
+				: statusCode === 401 || statusCode === 403
+					? "Недостаточно прав для создания задачи клиники."
+					: statusCode === 404
+						? "Пациент не найден в этой клинике."
+						: statusCode >= 500
+							? "Не удалось создать задачу клиники из-за сбоя сервера. Повторите попытку."
+							: "Не удалось создать задачу клиники. Повторите попытку.",
+	);
+}
+
 export async function updateClinicTaskStatusApi(
 	taskId: string,
 	status: "pending" | "in_progress" | "completed" | "cancelled",
@@ -633,17 +748,22 @@ export async function updateClinicTaskStatusApi(
 
 export async function deleteClinicTaskApi(
 	taskId: string,
-	options?: { readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+	options?: ClinicalTaskMutationOptions,
 ): Promise<void> {
 	const trimmedId = taskId.trim();
 	if (!trimmedId) {
 		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
 	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
 	const res = await fetch(`/api/tasks/${encodeURIComponent(trimmedId)}`, {
 		method: "DELETE",
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
-			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});

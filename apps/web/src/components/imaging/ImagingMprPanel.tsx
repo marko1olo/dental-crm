@@ -48,6 +48,7 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 			<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка инструментов КЛКТ…" />}>
 				<CtPlanningToolsPanel
 					canPlan={mprControlsReady}
+					patientId={props.selectedImagingStudy?.patientId ?? undefined}
 					activeTool={parseViewerTool(props.imagingViewerActiveTool)}
 					activeQuickActionId={props.ctPlanningActiveQuickActionId}
 					onActivateTool={(action) => {

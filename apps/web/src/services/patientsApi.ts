@@ -1286,6 +1286,69 @@ export async function fetchPatientTicketsApi(
 	);
 }
 
+export type PatientTaskTicketPriority = "low" | "normal" | "high" | "urgent";
+
+export interface CreatePatientTicketInput {
+	readonly title: string;
+	readonly description?: string | null | undefined;
+	readonly assignedToId: string;
+	readonly priority?: PatientTaskTicketPriority | undefined;
+}
+
+export async function createPatientTicketApi(
+	patientId: string,
+	input: CreatePatientTicketInput,
+	options?: PatientsRequestOptions,
+): Promise<PatientTaskTicketDto> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedTitle = input.title.trim();
+	const trimmedAssigneeId = input.assignedToId.trim();
+	if (!trimmedPatientId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	if (!trimmedTitle) {
+		throw new HttpResponseError("Напишите, что нужно сделать в поручении.", 400);
+	}
+	if (!trimmedAssigneeId) {
+		throw new HttpResponseError("Выберите ответственного сотрудника.", 400);
+	}
+	const payload = {
+		title: trimmedTitle,
+		assignedToId: trimmedAssigneeId,
+		...(input.description !== undefined
+			? { description: input.description === null ? null : input.description.trim() || null }
+			: {}),
+		...(input.priority !== undefined ? { priority: input.priority } : {}),
+	};
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/tickets`,
+		{
+			method: "POST",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		patientTaskTicketSchema,
+		"patientsApi",
+		"создания поручения по карте пациента",
+		(statusCode) =>
+			statusCode === 400
+				? "Проверьте поля поручения: нужны название задачи и ответственный сотрудник."
+				: statusCode === 401
+					? "Войдите в систему, чтобы создать поручение."
+					: statusCode === 403
+						? "Недостаточно прав для создания поручения по карте пациента."
+						: statusCode === 404
+							? "Пациент не найден в этой клинике."
+							: statusCode >= 500
+								? "Не удалось создать поручение из-за сбоя сервера. Повторите попытку."
+								: "Не удалось создать поручение по карте пациента. Повторите попытку.",
+	);
+}
+
 export async function updatePatientTicketStatusApi(
 	patientId: string,
 	ticketId: string,

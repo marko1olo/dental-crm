@@ -74,6 +74,7 @@ import { CtPlanningToolGridPanel } from "./ctPlanningToolGridPanel";
 
 type CtPlanningToolsPanelProps = {
 	canPlan: boolean;
+	patientId?: string | null | undefined;
 	compact?: boolean | undefined;
 	activeTool?: ImagingViewerTool | null | undefined;
 	activeQuickActionId?: string | null | undefined;
@@ -96,6 +97,7 @@ const emptyCtPlanningItems: never[] = [];
 
 export function CtPlanningToolsPanel({
 	canPlan,
+	patientId = null,
 	compact = false,
 	activeTool = null,
 	activeQuickActionId = null,
@@ -314,7 +316,10 @@ export function CtPlanningToolsPanel({
 				bundleSummary={bundleSummary}
 			/>
 
-			<CtPlanningTaskBoardPanel planningSnapshot={planningSnapshot} />
+			<CtPlanningTaskBoardPanel
+				planningSnapshot={planningSnapshot}
+				{...(patientId ? { patientId } : {})}
+			/>
 
 			<CtPlanningGeometryGridPanel planningSnapshot={planningSnapshot} />
 
