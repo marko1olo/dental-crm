@@ -13,6 +13,7 @@ import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { useImagingStore } from "./store/imagingStore";
 import { MobileChairsideRadiologyViewer } from "./components/radiology/MobileChairsideRadiologyViewer.js";
 import { imagingKindLabels as defKindLabels, imagingKindOptions as defKindOptions, imagingSourceLabels as defSourceLabels } from "./imagingUiLabels";
+import { DARKROOM_TOKEN_SCOPE } from "./components/imaging/darkroomTokens";
 import { ImagingHiddenInputs } from "./components/imaging/ImagingHiddenInputs";
 import { imagingStudyHasFile } from "./components/imaging/types";
 import { VisionOverlayLayer } from "./components/imaging/VisionOverlayLayer";
@@ -99,8 +100,8 @@ export function ImagingMobileAiAnalyzeButton({
 				loading={isAnalyzingAI}
 				onClick={onAnalyzeAI}
 				data-testid="btn-imaging-ai-analyze"
-				className="min-h-[44px] bg-[#141c19]/95 border-[#293732] text-[#f1f5f9] hover:bg-[#1c2623]"
-				leftIcon={<Sparkles className="w-4 h-4 text-[#5eead4] shrink-0" />}
+				className="min-h-[44px] bg-[var(--palette-graphite-900)]/95 border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"
+				leftIcon={<Sparkles className="w-4 h-4 text-[var(--palette-teal-300)] shrink-0" />}
 			>
 				{isAnalyzingAI ? "Анализируем" : "Анализ снимка"}
 			</DenteButton>
@@ -317,15 +318,7 @@ export function ImagingView(props: ImagingViewProps) {
 					!viewState.previewLoadError && (
 						<div
 							data-radiology-darkroom="true"
-							style={
-								{
-									"--paper": "#101816",
-									"--paper-soft": "#16211e",
-									"--ink": "#f1f5f9",
-									"--ink-muted": "#94a3b8",
-									"--line": "#26332f",
-								} as React.CSSProperties
-							}
+							style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 						>
 							<ImagingMobileAiAnalyzeButton
 								isAnalyzingAI={viewState.isAnalyzingAI}

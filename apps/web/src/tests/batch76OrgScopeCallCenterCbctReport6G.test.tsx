@@ -17,7 +17,7 @@
  *    - initialProblemReportOpen mounts CbctProblemReportModal cleanly with 1 Primary CTA.
  * 4. CbctLeftToolDock + CbctDesktopWlFlyout:
  *    - zero host-theme-dependent var(--line)/var(--ink-muted) dividers/labels in darkroom flyout/dock,
- *    - WCAG 2.1 AA >= 4.5:1 verified with cssTokenContrast.ts on #0f1614 (and proves old light/sakura/warm_sand tokens failed),
+ *    - WCAG 2.1 AA >= 4.5:1 verified with cssTokenContrast.ts on resolved --palette-graphite-900 / --palette-graphite-950 tokens (and proves old light/sakura/warm_sand tokens failed),
  *    - strictly 5 live measurement handlers (area R / arrow_label T stay unmounted).
  */
 
@@ -59,6 +59,7 @@ import { getFilteredAppViews } from "../utils/routeUtils";
 import { setRuntimeDemoMode } from "../lib/demoMode";
 import { clearInMemoryStorageCache } from "../lib/safeLocalStorage";
 import { CbctHeaderBar } from "../components/radiology/mpr/CbctHeaderBar";
+import { DARKROOM_TOKEN_SCOPE } from "../components/imaging/darkroomTokens";
 import {
 	CbctDesktopWlFlyout,
 	CbctLeftToolDock,
@@ -405,13 +406,16 @@ describe("Batch 76: Pricelist orgScope, Call Center onboarding, CBCT Problem Rep
 		);
 		assert.ok(flyoutHtml.includes('data-testid="cbct-wl-flyout"'));
 		assert.ok(flyoutHtml.includes('data-radiology-darkroom="true"'));
+		assert.ok(flyoutHtml.includes("--paper:var(--palette-graphite-900)"));
+		assert.ok(flyoutHtml.includes("color-scheme:dark"));
+		assert.equal(/#(?:0f1614|24312d|1f2926|0b100e|1a2421)\b/i.test(flyoutHtml), false);
 		const qualitySectionMatch =
 			/<div[^>]*border-t[^>]*>\s*<span[^>]*>Качество изображения<\/span>/.exec(flyoutHtml)?.[0] ?? "";
 		assert.ok(qualitySectionMatch.length > 0, "Expected Качество изображения section header");
 		assert.equal(qualitySectionMatch.includes("border-[var(--line)]"), false);
 		assert.equal(qualitySectionMatch.includes("text-[var(--ink-muted)]"), false);
-		assert.ok(qualitySectionMatch.includes("border-[#24312d]"));
-		assert.ok(qualitySectionMatch.includes("text-[#94a3b8]"));
+		assert.ok(qualitySectionMatch.includes("border-[rgba(150,180,172,0.22)]"));
+		assert.ok(qualitySectionMatch.includes("text-[var(--palette-graphite-300)]"));
 
 		// Parse viewerDarkHygiene.css to verify darkroom override tokens for child DenteSlider/Histogram
 		const darkroomCss = readFileSync(
@@ -427,28 +431,47 @@ describe("Batch 76: Pricelist orgScope, Call Center onboarding, CBCT Problem Rep
 			"Darkroom --ink-muted on --paper-soft must satisfy AA >= 4.5:1",
 		);
 
-		// Verify WCAG 2.1 AA >= 4.5:1 contrast for darkroom foregrounds on #0f1614
-		const darkroomBg = parseColor("#0f1614");
-		for (const fgHex of ["#94a3b8", "#cbd5e1", "#f1f5f9", "#5eead4"]) {
-			const ratio = contrastRatio(parseColor(fgHex), darkroomBg);
+		// Resolve DARKROOM_TOKEN_SCOPE & immutable palette tokens from 01-tokens.css and verify WCAG 2.1 AA >= 4.5:1
+		const resolvePaletteToken = (tokenName: string) => {
+			const entry = resolveToken(PARSED_TOKENS, tokenName, "light");
+			assert.ok(entry, `Expected ${tokenName} in 01-tokens.css`);
+			return parseColor(entry.value);
+		};
+		assert.equal(DARKROOM_TOKEN_SCOPE["--paper"], "var(--palette-graphite-900)");
+		assert.equal(DARKROOM_TOKEN_SCOPE["--bg"], "var(--palette-graphite-950)");
+		const darkroomBg = resolvePaletteToken("--palette-graphite-900");
+		const darkroomDockBg = resolvePaletteToken("--palette-graphite-950");
+		for (const fgToken of [
+			"--palette-graphite-300",
+			"--palette-graphite-200",
+			"--palette-graphite-100",
+			"--palette-teal-300",
+		] as const) {
+			const fg = resolvePaletteToken(fgToken);
+			const flyoutRatio = contrastRatio(fg, darkroomBg);
+			const dockRatio = contrastRatio(fg, darkroomDockBg);
 			assert.ok(
-				ratio >= 4.5,
-				`Darkroom foreground ${fgHex} on #0f1614 must be >=4.5:1, got ${ratio.toFixed(2)}:1`,
+				flyoutRatio >= 4.5,
+				`Darkroom foreground ${fgToken} on --palette-graphite-900 must be >=4.5:1, got ${flyoutRatio.toFixed(2)}:1`,
+			);
+			assert.ok(
+				dockRatio >= 4.5,
+				`Darkroom foreground ${fgToken} on --palette-graphite-950 must be >=4.5:1, got ${dockRatio.toFixed(2)}:1`,
 			);
 		}
 
-		// Negative proof: host light/sakura/warm_sand --ink-muted (--ink-2) fails catastrophically on #0f1614
+		// Negative proof: host light/sakura/warm_sand --ink-muted (--ink-2) fails catastrophically on --palette-graphite-900
 		for (const theme of ["light", "sakura", "warm_sand"] as const) {
 			const hostInkMuted = resolveToken(PARSED_TOKENS, "--ink-muted", theme);
 			assert.ok(hostInkMuted, `Expected --ink-muted token in ${theme}`);
 			const brokenRatio = contrastRatio(parseColor(hostInkMuted.value), darkroomBg);
 			assert.ok(
 				brokenRatio < 4.5,
-				`Host ${theme} --ink-muted (${hostInkMuted.value}) on #0f1614 should fail AA (<4.5:1), got ${brokenRatio.toFixed(2)}:1`,
+				`Host ${theme} --ink-muted (${hostInkMuted.value}) on --palette-graphite-900 should fail AA (<4.5:1), got ${brokenRatio.toFixed(2)}:1`,
 			);
 		}
 
-		// Left tool dock dividers use explicit darkroom #1f2926 rather than host var(--line)
+		// Left tool dock uses DARKROOM_TOKEN_SCOPE & explicit --palette-graphite-750 dividers rather than host var(--line) or raw #1f2926
 		const dockHtml = renderToStaticMarkup(
 			React.createElement(CbctLeftToolDock, {
 				activeTool: "crosshair",
@@ -457,8 +480,13 @@ describe("Batch 76: Pricelist orgScope, Call Center onboarding, CBCT Problem Rep
 				onOpenLesionVolume: () => {},
 			}),
 		);
+		assert.ok(dockHtml.includes('data-radiology-darkroom="true"'));
+		assert.ok(dockHtml.includes("--bg:var(--palette-graphite-950)"));
 		assert.equal(dockHtml.includes("bg-[var(--line)]"), false);
-		assert.ok(dockHtml.includes("bg-[#1f2926]"));
+		assert.equal(dockHtml.includes("bg-[#1f2926]"), false);
+		assert.equal(dockHtml.includes("bg-[#0b100e]"), false);
+		assert.ok(dockHtml.includes("bg-[var(--palette-graphite-950)]"));
+		assert.ok(dockHtml.includes("bg-[var(--palette-graphite-750)]"));
 
 		// Only 5 live measurement handlers are exposed; unwired area (R) and arrow_label (T) stay unmounted
 		const liveHandlers = {

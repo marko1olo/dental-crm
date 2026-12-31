@@ -9,6 +9,7 @@ import {
 } from "./cbctHistogramLevels";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 import { DenteButton, DenteCheckbox, DenteSegmented, DenteSlider } from "../../ui";
 import {
 	CbctViewportWindowOverrideBadge,
@@ -278,7 +279,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 				)}
 
 				<div className="flex flex-col gap-1.5">
-					<span className="text-xs font-semibold text-[#cbd5e1]">
+					<span className="text-xs font-semibold text-[var(--palette-graphite-200)]">
 						Пресеты плотности
 					</span>
 					<div
@@ -308,8 +309,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									}}
 									className={`h-8 min-h-[32px] max-md:min-h-[44px] max-md:h-11 px-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap w-full ${
 										isSelected
-											? "[&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[#14b8a6] [&.dente-ui-btn]:text-[#f1f5f9] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-											: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[#e2e8f0] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+											? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+											: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
 									}`}
 									title={pr.descriptionRu}
 									data-testid={pr.testId}
@@ -364,7 +365,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					className="flex flex-col gap-2 pt-2.5 border-t border-[var(--line)]"
 					data-testid="cbct-image-quality-section"
 				>
-					<span className="text-xs font-semibold text-[#cbd5e1]">
+					<span className="text-xs font-semibold text-[var(--palette-graphite-200)]">
 						Качество изображения
 					</span>
 					{onChangeSharpenAmount && (
@@ -462,9 +463,9 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 				<div className="flex flex-col gap-2.5 pt-2.5 border-t border-[var(--line)]">
 					{onChangeSlabThicknessMm && (
 						<div className="flex flex-col gap-1.5">
-							<div className="flex justify-between items-center text-xs font-semibold text-[#cbd5e1]">
+							<div className="flex justify-between items-center text-xs font-semibold text-[var(--palette-graphite-200)]">
 								<span>Толщина среза</span>
-								<span className="font-sans tabular-nums text-[#99f6e4] font-semibold">
+								<span className="font-sans tabular-nums text-[var(--palette-teal-200)] font-semibold">
 									{formatThicknessMm(slabThicknessMm)}
 								</span>
 							</div>
@@ -481,8 +482,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 											onClick={() => onChangeSlabThicknessMm(th)}
 											className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] py-0.5 px-2.5 rounded-xl text-center text-xs font-medium font-sans tabular-nums w-full whitespace-nowrap ${
 												isCur
-													? "[&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:text-[#f1f5f9] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[#14b8a6] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+													? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
 											}`}
 											data-testid={`cbct-header-slab-thickness-${th}`}
 											title={`Толщина среза ${formatThicknessMm(th)}`}
@@ -518,7 +519,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 
 					{onChangeSlabMode && (
 						<div className="flex flex-col gap-1.5">
-							<span className="text-xs font-semibold text-[#cbd5e1]">
+							<span className="text-xs font-semibold text-[var(--palette-graphite-200)]">
 								Режим среза
 							</span>
 							<div className="grid grid-cols-2 gap-1.5">
@@ -534,8 +535,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 											onClick={() => onChangeSlabMode(m.id)}
 											className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] py-1 px-2.5 rounded-xl text-center text-xs font-medium w-full whitespace-nowrap ${
 												isCur
-													? "[&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:text-[#f1f5f9] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[#14b8a6] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+													? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
 											}`}
 											title={m.title}
 											data-testid={`cbct-header-slab-mode-${m.id}`}
@@ -557,7 +558,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			<div
 				data-radiology-darkroom="true"
 				data-theme="dark"
-				style={{ colorScheme: "dark" }}
+				style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			>
 				<MobileBottomSheet
 					isOpen={isOpen}
@@ -597,10 +598,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							size="sm"
 							fullWidth
 							onClick={handleOpenTuner}
-							className="min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[#e2e8f0] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+							className="min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
 							title="Открыть ручную настройку КЛКТ"
 							data-testid="cbct-header-tuner-btn"
-							leftIcon={<Sliders className="w-4 h-4 text-[#5eead4]" />}
+							leftIcon={<Sliders className="w-4 h-4 text-[var(--palette-teal-300)]" />}
 						>
 							Ручная настройка
 						</DenteButton>
@@ -616,13 +617,13 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 		<div
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			style={{ colorScheme: "dark" }}
-			className="absolute right-0 top-full mt-1.5 w-[calc(100vw-24px)] sm:w-[496px] max-w-[min(512px,calc(100vw-24px))] max-h-[calc(100vh-80px)] overflow-y-auto bg-[#0f1614] border border-[var(--line-strong)] rounded-xl shadow-2xl p-3 z-50 block space-y-2.5 text-[var(--ink)]"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+			className="absolute right-0 top-full mt-1.5 w-[calc(100vw-24px)] sm:w-[496px] max-w-[min(512px,calc(100vw-24px))] max-h-[calc(100vh-80px)] overflow-y-auto bg-[var(--palette-graphite-900)] border border-[var(--line-strong)] rounded-xl shadow-2xl p-3 z-50 block space-y-2.5 text-[var(--ink)]"
 			data-testid="cbct-contrast-controls-popover"
 		>
 			<div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--ink)] border-b border-[var(--line)] pb-1.5">
 				<span className="flex items-center gap-1.5">
-					<Sliders className="w-3.5 h-3.5 text-[#5eead4]" />
+					<Sliders className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					Настройка яркости и контраста
 				</span>
 				<div className="flex items-center gap-1.5">
@@ -631,7 +632,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleOpenTuner}
-						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] font-semibold [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[#99f6e4]"
+						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] font-semibold [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)]"
 						title="Открыть ручную настройку КЛКТ"
 						data-testid="cbct-header-tuner-btn"
 					>
@@ -642,7 +643,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleReset}
-						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[#e2e8f0]"
+						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)]"
 						title="Сбросить настройки яркости и контраста к стандартным"
 					>
 						Сбросить

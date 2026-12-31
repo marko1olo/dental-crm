@@ -244,14 +244,14 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 					width: portalRect.width,
 					transform: portalRect.openUpward ? "translateY(-100%)" : undefined,
 					colorScheme: portalRect.isDark ? "dark" : undefined,
-					backgroundColor: portalRect.isRadiologyDarkroom ? "#0f1614" : undefined,
-					borderColor: portalRect.isRadiologyDarkroom ? "#334b44" : undefined,
+					backgroundColor: portalRect.isRadiologyDarkroom ? "var(--palette-graphite-900)" : undefined,
+					borderColor: portalRect.isRadiologyDarkroom ? "rgba(150, 180, 172, 0.34)" : undefined,
 					zIndex: portalRect.insideModal ? 170 : undefined,
 				}}
 				className={[
 					"dente-popover-panel max-h-[360px] overflow-y-auto p-1.5 rounded-xl border",
 					portalRect.isRadiologyDarkroom
-						? "border-[#334b44] bg-[#0f1614] text-[#f1f5f9] shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
+						? "border-[rgba(150,180,172,0.34)] bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-100)] shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
 						: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-lg",
 					portalRect.insideModal ? "dente-popover-panel--in-modal" : "",
 				]
@@ -259,10 +259,22 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 					.join(" ")}
 			>
 				{searchable ? (
-					<div className="p-1 pb-1.5 mb-1 border-b border-[var(--line)] sticky top-0 bg-[var(--paper-strong)] z-10">
+					<div
+						className={[
+							"p-1 pb-1.5 mb-1 border-b sticky top-0 z-10",
+							portalRect.isRadiologyDarkroom
+								? "border-[rgba(150,180,172,0.22)] bg-[var(--palette-graphite-900)]"
+								: "border-[var(--line)] bg-[var(--paper-strong)]",
+						].join(" ")}
+					>
 						<div className="relative flex items-center">
 							<Search
-								className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 pointer-events-none"
+								className={[
+									"w-3.5 h-3.5 absolute left-2.5 pointer-events-none",
+									portalRect.isRadiologyDarkroom
+										? "text-[var(--palette-graphite-300)]"
+										: "text-[var(--ink-muted)]",
+								].join(" ")}
 								strokeWidth={1.75}
 								aria-hidden="true"
 							/>
@@ -276,13 +288,25 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 								}}
 								placeholder={searchPlaceholder}
 								aria-label={searchPlaceholder}
-								className="box-border font-[inherit] w-full h-8 max-md:h-10 pl-8 pr-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs max-md:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--primary)]"
+								className={[
+									"box-border font-[inherit] w-full h-8 max-md:h-10 pl-8 pr-2.5 rounded-lg border text-xs max-md:text-sm focus:outline-none",
+									portalRect.isRadiologyDarkroom
+										? "border-[rgba(150,180,172,0.22)] bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-100)] placeholder:text-[var(--palette-graphite-300)] focus:border-[var(--palette-teal-500)]"
+										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--primary)]",
+								].join(" ")}
 							/>
 						</div>
 					</div>
 				) : null}
 				{filteredOptions.length === 0 ? (
-					<div className="px-3 py-4 text-center text-xs text-[var(--ink-muted)]">
+					<div
+						className={[
+							"px-3 py-4 text-center text-xs",
+							portalRect.isRadiologyDarkroom
+								? "text-[var(--palette-graphite-300)]"
+								: "text-[var(--ink-muted)]",
+						].join(" ")}
+					>
 						{emptySearchText}
 					</div>
 				) : (
@@ -304,15 +328,15 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 									"disabled:opacity-45 disabled:cursor-not-allowed",
 									isFocused
 										? portalRect.isRadiologyDarkroom
-											? "bg-[#1a2622]"
+											? "bg-[var(--palette-graphite-750)]"
 											: "bg-[var(--paper-soft)]"
 										: "bg-transparent",
 									isSelected
 										? portalRect.isRadiologyDarkroom
-											? "font-semibold text-[#f1f5f9] bg-[#134e4a]/45"
+											? "font-semibold text-[var(--palette-graphite-100)] bg-[var(--palette-teal-900)]/45"
 											: "font-semibold text-[var(--ink)]"
 										: portalRect.isRadiologyDarkroom
-											? "text-[#e2e8f0]"
+											? "text-[var(--palette-graphite-200)]"
 											: "text-[var(--ink-2)]",
 								].join(" ")}
 							>

@@ -32,6 +32,7 @@ import {
 	type CbctMeasurementHandlers,
 } from "./mpr/toolRail/CbctMeasurementFlyout";
 import { DenteButton, DenteCheckbox, DenteSlider } from "../ui";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 
 export * from "./CbctColormapFlyout";
 
@@ -68,8 +69,8 @@ export const CbctWlScopeToggle: React.FC<CbctWlScopeToggleProps> = ({
 					data-testid={item.testId}
 					className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] px-2 rounded-lg text-[11px] max-md:text-xs font-medium whitespace-nowrap ${
 						active
-							? "[&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:text-[#f1f5f9] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[#14b8a6] font-semibold shadow-xs"
-							: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:text-[#cbd5e1] hover:[&.dente-ui-btn]:text-[#f1f5f9] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-transparent"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] font-semibold shadow-xs"
+							: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:text-[var(--palette-graphite-200)] hover:[&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-transparent"
 					}`}
 				>
 					{item.label}
@@ -178,20 +179,21 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 			style={
 				anchorPos
 					? {
+							...DARKROOM_TOKEN_SCOPE,
 							colorScheme: "dark",
 							position: "fixed",
 							top: `${anchorPos.top}px`,
 							left: `${anchorPos.left}px`,
 						}
-					: { colorScheme: "dark" }
+					: { ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }
 			}
 			className={`${
 				anchorPos ? "z-[140]" : "absolute left-full top-2 ml-2 z-50"
-			} w-80 max-w-[320px] max-h-[calc(100vh-120px)] overflow-y-auto bg-[#0f1614] border border-[#24312d] shadow-2xl rounded-xl p-3 text-[#f1f5f9] flex flex-col gap-2.5 [&>*]:shrink-0`}
+			} w-80 max-w-[320px] max-h-[calc(100vh-120px)] overflow-y-auto bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.22)] shadow-2xl rounded-xl p-3 text-[var(--palette-graphite-100)] flex flex-col gap-2.5 [&>*]:shrink-0`}
 		>
-			<div className="shrink-0 flex items-center justify-between pb-1.5 border-b border-[#24312d]">
-				<span className="flex items-center gap-1.5 text-xs font-semibold text-[#f1f5f9]">
-					<Sliders className="w-3.5 h-3.5 text-[#5eead4]" />
+			<div className="shrink-0 flex items-center justify-between pb-1.5 border-b border-[rgba(150,180,172,0.22)]">
+				<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--palette-graphite-100)]">
+					<Sliders className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					<span>Контраст и яркость</span>
 				</span>
 				<DenteButton
@@ -201,7 +203,7 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 					onClick={onClose}
 					data-testid="cbct-wl-flyout-close-btn"
 					style={{ padding: 0 }}
-					className="w-8 h-8 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-md text-[#cbd5e1] hover:text-[#f1f5f9] hover:bg-[#1a2421] shrink-0"
+					className="w-8 h-8 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-md text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)] shrink-0"
 					aria-label="Закрыть меню"
 					leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={2.25} />}
 				/>
@@ -215,7 +217,7 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 					/>
 					{(windowScope === "active" || hasActiveViewportWindowOverride) && onResetViewportWindow && (
 						<div className="flex items-center justify-between gap-2 min-h-[22px]">
-							<span className="text-[11px] text-[#94a3b8] truncate">
+							<span className="text-[11px] text-[var(--palette-graphite-300)] truncate">
 								{activeViewportLabel
 									? `«${activeViewportLabel}»: своё окно`
 									: "Только текущее окно"}
@@ -255,8 +257,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 							title={preset.descriptionRu}
 							className={`h-8 min-h-[32px] px-1.5 text-[11px] whitespace-nowrap w-full ${
 								isActive
-									? "[&.dente-ui-btn]:border-[#14b8a6] [&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:text-[#f1f5f9] font-semibold"
-									: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[#e2e8f0] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
+									? "[&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] font-semibold"
+									: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
 							}`}
 						>
 							<span>{preset.label}</span>
@@ -313,8 +315,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 				onChangeInterpolationMethod ||
 				onSelectColorMap ||
 				onToggleMetalArtifactReduction) && (
-				<div className="shrink-0 flex flex-col gap-2 pt-1.5 border-t border-[#24312d]">
-					<span className="text-[11px] font-semibold text-[#94a3b8]">
+				<div className="shrink-0 flex flex-col gap-2 pt-1.5 border-t border-[rgba(150,180,172,0.22)]">
+					<span className="text-[11px] font-semibold text-[var(--palette-graphite-300)]">
 						Качество изображения
 					</span>
 					{onChangeSharpenAmount && (
@@ -389,7 +391,7 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 				</div>
 			)}
 
-			<div className="shrink-0 flex items-center justify-between gap-1.5 pt-1 border-t border-[#24312d]">
+			<div className="shrink-0 flex items-center justify-between gap-1.5 pt-1 border-t border-[rgba(150,180,172,0.22)]">
 				{onToggleInvertColors && (
 					<DenteButton
 						type="button"
@@ -400,8 +402,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 						aria-pressed={Boolean(invertColors)}
 						className={`flex-1 h-8 min-h-[32px] px-2 text-[11px] gap-1 whitespace-nowrap ${
 							invertColors
-								? "[&.dente-ui-btn]:border-[#14b8a6] [&.dente-ui-btn]:bg-[rgba(13,148,136,0.28)] [&.dente-ui-btn]:text-[#f1f5f9] font-semibold"
-								: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[#e2e8f0] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
+								? "[&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] font-semibold"
+								: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
 						}`}
 						leftIcon={<SunMoon className="w-3.5 h-3.5 shrink-0" />}
 					>
@@ -418,8 +420,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 							onOpenSettings();
 						}}
 						data-testid="cbct-wl-flyout-settings-btn"
-						className="h-8 min-h-[32px] px-2 text-[11px] gap-1 [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[#e2e8f0] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)] whitespace-nowrap"
-						leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0 text-[#5eead4]" />}
+						className="h-8 min-h-[32px] px-2 text-[11px] gap-1 [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)] whitespace-nowrap"
+						leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0 text-[var(--palette-teal-300)]" />}
 					>
 						<span>Настройки КТ</span>
 					</DenteButton>
@@ -590,7 +592,9 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	return (
 		<aside
 			ref={dockAsideRef}
-			className={`hidden md:flex w-[76px] bg-[#0b100e] border-r border-[#1f2926] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+			className={`hidden md:flex w-[76px] bg-[var(--palette-graphite-950)] border-r border-[var(--palette-graphite-750)] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
 			data-testid="cbct-left-tool-dock"
 		>
 			<div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center py-2 gap-1">
@@ -600,13 +604,13 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					isWlMenuOpen={openFlyout === "wl"}
 					onToggleWlMenu={handleToggleWlMenu}
 				/>
-				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[var(--palette-graphite-750)] shrink-0 my-1.5" />
 				<CbctMeasurementFlyout
 					handlers={measurementHandlers}
 					activeMeasurementId={activeMeasurementId}
 				/>
 				<CbctLeftDockMeasureGroup activeTool={activeTool} onSelectTool={onSelectTool} />
-				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[var(--palette-graphite-750)] shrink-0 my-1.5" />
 				<CbctLeftDockFilterGroup
 					onToggleColormapMenu={() => setOpenFlyout((prev) => (prev === "colormap" ? null : "colormap"))}
 					isColormapOpen={openFlyout === "colormap"}
@@ -618,7 +622,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					invertColors={invertColors}
 					onToggleInvertColors={onToggleInvertColors}
 				/>
-				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[var(--palette-graphite-750)] shrink-0 my-1.5" />
 				<CbctLeftDockActionsGroup
 					showDentalArch={showDentalArch}
 					onToggleDentalArch={onToggleDentalArch}

@@ -36,14 +36,14 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={onOpenStudiesSheet}
-				className="h-10 px-3 rounded-xl bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#f1f5f9] text-xs font-semibold gap-1.5 shadow-none"
+				className="min-h-[44px] h-11 px-3 rounded-xl bg-[var(--palette-graphite-900)] hover:bg-[var(--palette-graphite-750)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] text-xs font-semibold gap-1.5 shadow-none"
 				data-testid="btn-open-mobile-studies-sheet"
 				aria-label="Открыть список всех снимков пациента"
 				title="Все снимки пациента"
 			>
-				<span className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${activeStudiesCount > 0 ? "bg-[#14b8a6]" : "bg-[#64748b]"}`} />
+				<span className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${activeStudiesCount > 0 ? "bg-[var(--palette-teal-500)]" : "bg-[var(--palette-graphite-300)]"}`} />
 				<span>Снимки</span>
-				<span className="px-1.5 py-0.5 rounded-full bg-[#1b2b27] text-[#99f6e4] font-mono text-xs font-bold shrink-0">
+				<span className="px-1.5 py-0.5 rounded-full bg-[var(--palette-graphite-800)] text-[var(--palette-teal-200)] font-mono text-xs font-bold shrink-0">
 					{activeStudiesCount}
 				</span>
 			</DenteButton>
@@ -52,7 +52,7 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 				{activeStudiesCount > 0 && toothBadge && (
 					<div className="flex items-center justify-center">
 						<span
-							className="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-[#142925] text-[#99f6e4] border border-[#22453e] truncate"
+							className="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-[var(--palette-teal-900)] text-[var(--palette-teal-200)] border border-[var(--palette-teal-700)] truncate"
 							title={toothBadge}
 						>
 							{toothBadge}
@@ -69,9 +69,9 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 						size="sm"
 						onClick={onOpenShowcase}
 						data-testid="btn-open-mobile-showcase"
-						className="mobile-radiology-showcase-btn rounded-xl font-semibold bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#f1f5f9] gap-1 px-2.5 h-10 shadow-none"
+						className="mobile-radiology-showcase-btn rounded-xl font-semibold bg-[var(--palette-graphite-900)] hover:bg-[var(--palette-graphite-750)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-100)] gap-1 px-2.5 min-h-[44px] h-11 shadow-none"
 						title="Режим демонстрации пациенту (До/После и протокол приёма)"
-						leftIcon={<FileText size={14} className="text-[#5eead4] shrink-0" />}
+						leftIcon={<FileText size={14} className="text-[var(--palette-teal-300)] shrink-0" />}
 					>
 						<span className="text-xs font-medium">Пациенту</span>
 					</DenteButton>
@@ -83,12 +83,12 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 					size="sm"
 					onClick={onResetTransform}
 					style={{ display: "none" }}
-					className="mobile-radiology-icon-btn rounded-xl px-0 bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#cbd5e1] shadow-none"
+					className="mobile-radiology-icon-btn min-w-[44px] min-h-[44px] h-11 w-11 rounded-xl px-0 bg-[var(--palette-graphite-900)] hover:bg-[var(--palette-graphite-750)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-200)] shadow-none"
 					data-testid="btn-mobile-reset-transform"
 					aria-label="Сбросить масштаб и положение"
 					title="Сброс (1:1)"
 				>
-					<RefreshCw size={15} />
+					<RefreshCw size={15} className="text-current shrink-0" />
 				</DenteButton>
 
 				<DenteButton
@@ -96,12 +96,12 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onCaptureCamera}
-					className="mobile-radiology-icon-btn rounded-xl px-0 bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#5eead4] shadow-none"
+					className="mobile-radiology-icon-btn min-w-[44px] min-h-[44px] h-11 w-11 rounded-xl px-0 bg-[var(--palette-graphite-900)] hover:bg-[var(--palette-graphite-750)] border-[var(--palette-graphite-750)] text-[var(--palette-teal-300)] shadow-none"
 					data-testid="btn-mobile-camera-capture"
 					aria-label="Сделать снимок с камеры смартфона"
 					title="Снимок с камеры"
 				>
-					<Camera size={16} />
+					<Camera size={16} className="text-current shrink-0" />
 				</DenteButton>
 
 				<DenteButton
@@ -112,12 +112,12 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 						if (onClose) onClose();
 						else navigateClinicHash({ view: "visit", preserveParams: true });
 					}}
-					className="mobile-radiology-icon-btn rounded-xl px-0 bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#cbd5e1] hover:text-[#ffffff] shadow-none"
+					className="mobile-radiology-icon-btn min-w-[44px] min-h-[44px] h-11 w-11 rounded-xl px-0 bg-[var(--palette-graphite-900)] hover:bg-[var(--palette-graphite-750)] border-[var(--palette-graphite-750)] text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] shadow-none"
 					data-testid="btn-mobile-close-viewer"
 					aria-label="Закрыть просмотрщик"
 					title="Закрыть (к визиту)"
 				>
-					<X size={16} />
+					<X size={16} className="text-current shrink-0" />
 				</DenteButton>
 			</div>
 		</header>
