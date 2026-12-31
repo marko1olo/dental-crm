@@ -10,6 +10,7 @@ export * from "./bookingParserModules/bookingParserTypes.js";
 export function smartBookingParser(
 	text: string,
 	dashboard: Dashboard,
+	clinicTimezone?: string | null,
 ): Partial<AppointmentScheduleDraft> {
-	return parseSmartBooking(text, dashboard);
+	return parseSmartBooking(text, dashboard, clinicTimezone);
 }

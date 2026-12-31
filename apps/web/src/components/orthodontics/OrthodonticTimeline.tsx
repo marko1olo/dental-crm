@@ -124,7 +124,10 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 	const defaultStages: readonly OrthodonticTimelineStage[] = React.useMemo(() => {
 		if (stages && stages.length > 0) return stages;
 
+		const normalizedTotalMonths = Number.isFinite(totalMonths) ? Math.trunc(totalMonths) : 0;
+
 		if (applianceCategory === "aligners") {
+			const finalAlignerMonth = Math.max(12, normalizedTotalMonths);
 			return [
 				{
 					month: 1,
@@ -160,17 +163,18 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					plannedDate: formatPlannedStageDate(startDate, 9, clinicTimezone),
 				},
 				{
-					month: Math.max(12, totalMonths),
+					month: finalAlignerMonth,
 					title: "Снятие аттачментов и ретенция",
 					archwireSummary: "Ретенционные каппы на ночь + несъёмный ретейнер",
-					isCompleted: currentMonth >= totalMonths,
-					isCurrent: currentMonth === totalMonths,
-					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
+					isCompleted: currentMonth > finalAlignerMonth,
+					isCurrent: currentMonth === finalAlignerMonth,
+					plannedDate: formatPlannedStageDate(startDate, finalAlignerMonth - 1, clinicTimezone),
 				},
 			];
 		}
 
 		if (applianceCategory === "plate") {
+			const finalPlateMonth = Math.max(8, normalizedTotalMonths);
 			return [
 				{
 					month: 1,
@@ -205,17 +209,18 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					plannedDate: formatPlannedStageDate(startDate, 5, clinicTimezone),
 				},
 				{
-					month: Math.max(8, totalMonths),
+					month: finalPlateMonth,
 					title: "Ретенционный период аппарата",
 					archwireSummary: "Ночное ношение пластинки для закрепления результата",
-					isCompleted: currentMonth >= totalMonths,
-					isCurrent: currentMonth === totalMonths,
-					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
+					isCompleted: currentMonth > finalPlateMonth,
+					isCurrent: currentMonth === finalPlateMonth,
+					plannedDate: formatPlannedStageDate(startDate, finalPlateMonth - 1, clinicTimezone),
 				},
 			];
 		}
 
 		// Брекет-система (по умолчанию): динамический расчет этапов от даты начала лечения
+		const finalBracketMonth = Math.max(16, normalizedTotalMonths);
 		return [
 			{
 				month: 1,
@@ -260,12 +265,12 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				plannedDate: formatPlannedStageDate(startDate, 13, clinicTimezone),
 			},
 			{
-				month: Math.max(16, totalMonths),
+				month: finalBracketMonth,
 				title: "Снятие аппаратуры и ретенция",
 				archwireSummary: "Нереверсивный ретейнер 33–43 + капы",
-				isCompleted: currentMonth >= totalMonths,
-				isCurrent: currentMonth === totalMonths,
-				plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
+				isCompleted: currentMonth > finalBracketMonth,
+				isCurrent: currentMonth === finalBracketMonth,
+				plannedDate: formatPlannedStageDate(startDate, finalBracketMonth - 1, clinicTimezone),
 			},
 		];
 	}, [stages, applianceCategory, startDate, currentMonth, totalMonths, clinicTimezone]);

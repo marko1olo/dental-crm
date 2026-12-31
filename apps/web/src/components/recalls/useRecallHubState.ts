@@ -186,6 +186,7 @@ export function useRecallHubState(
 		loaderRef.current = createRecallCandidatesLoader();
 	}
 	const orgScope = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const clinicTimezone = appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null;
 	const headersBuilder = () => {
 		const currentAuth = authRef.current;
 		if (!currentAuth || typeof currentAuth.denteClinicalReadHeaders !== "function") {
@@ -275,8 +276,9 @@ export function useRecallHubState(
 			searchQuery,
 			sortBy: "daysOverdue",
 			sortDirection: "desc",
+			clinicTimezone,
 		});
-	}, [candidates, selectedCycle, selectedDoctorId, selectedPeriod, selectedWorkflowStatus, searchQuery]);
+	}, [candidates, selectedCycle, selectedDoctorId, selectedPeriod, selectedWorkflowStatus, searchQuery, clinicTimezone]);
 
 	return {
 		candidates,

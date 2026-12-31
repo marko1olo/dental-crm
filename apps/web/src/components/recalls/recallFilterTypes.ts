@@ -32,6 +32,7 @@ export interface RecallFilterOptions {
 	readonly doctorId?: (string | "all") | undefined;
 	readonly period?: (RecallPeriodFilter) | undefined;
 	readonly referenceDate?: (Date | string) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly searchQuery?: string | undefined;
 	readonly sortBy?: ("daysOverdue" | "dueDate" | "fullName" | "lastVisitDate" | "ltv") | undefined;
 	readonly sortDirection?: ("asc" | "desc") | undefined;

@@ -180,9 +180,10 @@ export const DenteEstimatePrintPreview: React.FC<DenteEstimatePrintPreviewProps>
 		[stages],
 	);
 
-	const discountNum =
-		typeof discountKopecks === "bigint" ? Number(discountKopecks) : (discountKopecks ?? 0);
-	const hasDiscount = discountNum > 0;
+	const hasDiscount =
+		typeof discountKopecks === "bigint"
+			? discountKopecks > 0n
+			: (discountKopecks ?? 0) > 0;
 	const grossFormatted = formatMoney(totalWithoutDiscountKopecks, {
 		forPatient: true,
 		currencyCode: effectiveCurrency,
@@ -340,7 +341,7 @@ export const DenteEstimatePrintPreview: React.FC<DenteEstimatePrintPreviewProps>
 											? discountKopecks > 0n
 												? -discountKopecks
 												: discountKopecks
-											: -Math.abs(discountNum),
+											: -Math.abs(discountKopecks ?? 0),
 										{
 											forPatient: true,
 											currencyCode: effectiveCurrency,

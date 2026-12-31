@@ -473,8 +473,7 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 		if (effectiveLocale === "ru-RU" && !payload.currencyCode) {
 			return formatKopecksToRub(amountKopecks);
 		}
-		const numeric = typeof amountKopecks === "bigint" ? Number(amountKopecks) : amountKopecks;
-		return defaultClinicI18nStore.formatMoney(numeric, {
+		return defaultClinicI18nStore.formatMoney(amountKopecks, {
 			forPatient: true,
 			...(payload.currencyCode ? { currencyCode: payload.currencyCode } : {}),
 		});

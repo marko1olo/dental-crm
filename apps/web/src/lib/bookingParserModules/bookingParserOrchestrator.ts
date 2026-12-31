@@ -1,4 +1,11 @@
-import type { Chair, Dashboard, StaffMember } from "@dental/shared";
+import {
+	type Chair,
+	type Dashboard,
+	type StaffMember,
+	formatDateKeyInTimeZone,
+	resolveClinicTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
 import { textToNumbers } from "../stringUtils.js";
 import { parsePatientDictationLocal } from "../smartPatientParser.js";
 import type { AppointmentScheduleDraft } from "./bookingParserTypes.js";
@@ -11,7 +18,11 @@ import { parseBookingDate } from "./bookingDateParser.js";
 
 const STOP_WORDS = /(?:^|[^а-яёa-z0-9])(нового|новому|зовут|новый|новая|запиши|записать|перенеси|перезапиши|отмени|пац(?:иент[ауоке]?)?|пожалуйста|доктору|врачу|врач|ассистент|медсестра|кресло|прием|срочно|запись|номер|в|на|к|ко|с|до|по|от|утра|дня|вечера|вечером|часов|минут|телефон|время|жалоба|после|обеда|хирург[уа]?|терапевт[уа]?|ортодонт[уа]?|ортопед[уа]?|имплантолог[уа]?)(?:[^а-яёa-z0-9]|$)/gi;
 
-export function parseSmartBooking(text: string, dashboard: Dashboard): Partial<AppointmentScheduleDraft> {
+export function parseSmartBooking(
+	text: string,
+	dashboard: Dashboard,
+	clinicTimezone?: string | null,
+): Partial<AppointmentScheduleDraft> {
 	const normalizedInput = textToNumbers(text);
 	const parsed: Partial<AppointmentScheduleDraft> = {};
 	let remaining = ` ${normalizedInput.toLowerCase().trim()} `;
@@ -58,13 +69,36 @@ export function parseSmartBooking(text: string, dashboard: Dashboard): Partial<A
 	if (svcRes.reason) parsed.reason = svcRes.reason;
 	remaining = svcRes.remainingText;
 
-	const dateRes = parseBookingDate(remaining);
+	const rawTz = clinicTimezone ?? dashboard.clinicSettings?.profile?.timezone;
+	const resolvedTz =
+		typeof rawTz === "string" && rawTz.trim().length > 0
+			? resolveClinicTimeZone(rawTz)
+			: null;
+	const dateRes = parseBookingDate(remaining, new Date(), resolvedTz);
 	remaining = dateRes.remainingText;
 
 	if (dateRes.dateFound || timeRes.timeFound) {
-		dateRes.targetDate.setHours(timeRes.hours, timeRes.minutes, 0, 0);
-		parsed.startsAt = dateRes.targetDate.toISOString();
-		parsed.endsAt = new Date(dateRes.targetDate.getTime() + svcRes.durationMinutes * 60000).toISOString();
+		let startDate: Date;
+		if (resolvedTz) {
+			const targetYmd = formatDateKeyInTimeZone(dateRes.targetDate, resolvedTz);
+			const zonedStart = wallClockToUtcInTimeZone(
+				targetYmd,
+				timeRes.hours,
+				timeRes.minutes,
+				resolvedTz,
+			);
+			if (zonedStart) {
+				startDate = zonedStart;
+			} else {
+				startDate = new Date(dateRes.targetDate.getTime());
+				startDate.setHours(timeRes.hours, timeRes.minutes, 0, 0);
+			}
+		} else {
+			startDate = new Date(dateRes.targetDate.getTime());
+			startDate.setHours(timeRes.hours, timeRes.minutes, 0, 0);
+		}
+		parsed.startsAt = startDate.toISOString();
+		parsed.endsAt = new Date(startDate.getTime() + svcRes.durationMinutes * 60000).toISOString();
 	}
 
 	if (intent.isCancel) parsed.status = "cancelled";

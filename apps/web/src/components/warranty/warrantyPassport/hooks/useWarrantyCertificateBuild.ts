@@ -62,8 +62,8 @@ export function useWarrantyCertificateBuild({
 	});
 
 	const calculation: WarrantyCalculationResult = useMemo(() => {
-		return calculateMultiItemWarrantyTerms(items, riskFactors, issueDate);
-	}, [items, riskFactors, issueDate]);
+		return calculateMultiItemWarrantyTerms(items, riskFactors, issueDate, clinicTz);
+	}, [items, riskFactors, issueDate, clinicTz]);
 
 	const certificateData: WarrantyCertificateData = useMemo(() => {
 		const pName = (patient?.fullName ?? "").trim();

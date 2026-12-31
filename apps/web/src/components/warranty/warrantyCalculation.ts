@@ -4,7 +4,7 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { getWarrantyPreset, type WarrantyCategory } from "./warrantyPresets.js";
 import type {
 	CheckupScheduleItem,
@@ -15,6 +15,28 @@ import type {
 import { addMonthsToDate, formatShortDate } from "./warrantyDateUtils.js";
 import { evaluateClinicalRiskFactors } from "./warrantyRiskEvaluator.js";
 
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function resolveWarrantyIssueDateIso(
+	issueDate: string | Date | undefined,
+	clinicTimezone: string,
+): string {
+	if (issueDate instanceof Date) {
+		return Number.isNaN(issueDate.getTime())
+			? getClinicTodayYmd(clinicTimezone)
+			: getClinicTodayYmd(clinicTimezone, issueDate);
+	}
+	if (typeof issueDate === "string" && issueDate.trim().length > 0) {
+		const trimmed = issueDate.trim();
+		if (YMD_ONLY_RE.test(trimmed)) return trimmed;
+		const parsed = new Date(trimmed);
+		return Number.isNaN(parsed.getTime())
+			? trimmed.slice(0, 10)
+			: getClinicTodayYmd(clinicTimezone, parsed);
+	}
+	return getClinicTodayYmd(clinicTimezone);
+}
+
 export function calculateWarrantyTerms(input: {
 	category: WarrantyCategory;
 	baseWarrantyMonths?: number | undefined;
@@ -24,16 +46,14 @@ export function calculateWarrantyTerms(input: {
 	issueDate?: string | Date | undefined;
 	riskFactors?: WarrantyRiskFactors | undefined;
 	teethCount?: number | undefined;
+	clinicTimezone?: string | null | undefined;
 }): WarrantyCalculationResult {
+	const tz = resolveClinicTimeZone(input.clinicTimezone);
 	const preset = getWarrantyPreset(input.category);
 	const baseWarranty = input.baseWarrantyMonths ?? preset.baseWarrantyMonths;
 	const baseServiceLife = input.baseServiceLifeMonths ?? preset.baseServiceLifeMonths;
 
-	const issueDateIso = input.issueDate
-		? typeof input.issueDate === "string"
-			? input.issueDate.slice(0, 10)
-			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, input.issueDate)
-		: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+	const issueDateIso = resolveWarrantyIssueDateIso(input.issueDate, tz);
 
 	const riskData = evaluateClinicalRiskFactors(input.category, preset.standardCheckupIntervalMonths, input.riskFactors);
 
@@ -44,14 +64,14 @@ export function calculateWarrantyTerms(input: {
 	const rawAdjustedServiceLife = Math.round(baseServiceLife * Math.max(0.5, riskData.totalRiskMultiplier));
 	const adjustedServiceLifeMonths = input.customServiceLifeMonths ?? Math.max(adjustedWarrantyMonths, rawAdjustedServiceLife);
 
-	const warrantyExpirationDate = addMonthsToDate(issueDateIso, adjustedWarrantyMonths);
-	const serviceLifeExpirationDate = addMonthsToDate(issueDateIso, adjustedServiceLifeMonths);
-	const nextCheckupDueDate = addMonthsToDate(issueDateIso, riskData.checkupIntervalMonths);
+	const warrantyExpirationDate = addMonthsToDate(issueDateIso, adjustedWarrantyMonths, tz);
+	const serviceLifeExpirationDate = addMonthsToDate(issueDateIso, adjustedServiceLifeMonths, tz);
+	const nextCheckupDueDate = addMonthsToDate(issueDateIso, riskData.checkupIntervalMonths, tz);
 
 	const checkupSchedule: CheckupScheduleItem[] = [];
 	const totalCheckupsCount = Math.max(1, Math.floor(adjustedWarrantyMonths / riskData.checkupIntervalMonths));
 	for (let i = 1; i <= Math.min(12, totalCheckupsCount + 1); i++) {
-		const dueDate = addMonthsToDate(issueDateIso, i * riskData.checkupIntervalMonths);
+		const dueDate = addMonthsToDate(issueDateIso, i * riskData.checkupIntervalMonths, tz);
 		checkupSchedule.push({
 			index: i,
 			dueDate,
@@ -106,9 +126,15 @@ export function calculateMultiItemWarrantyTerms(
 	items: WarrantyItem[],
 	riskFactors?: WarrantyRiskFactors | undefined,
 	issueDateInput?: string | Date,
+	clinicTimezone?: string | null | undefined,
 ): WarrantyCalculationResult {
 	if (items.length === 0) {
-		return calculateWarrantyTerms({ category: "composite_restoration", riskFactors, issueDate: issueDateInput });
+		return calculateWarrantyTerms({
+			category: "composite_restoration",
+			riskFactors,
+			issueDate: issueDateInput,
+			clinicTimezone,
+		});
 	}
 
 	let primaryCategory: WarrantyCategory = items[0]?.category ?? "composite_restoration";
@@ -129,5 +155,6 @@ export function calculateMultiItemWarrantyTerms(
 		riskFactors,
 		issueDate: issueDateInput,
 		teethCount: items.length,
+		clinicTimezone,
 	});
 }

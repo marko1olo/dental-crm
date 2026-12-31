@@ -48,7 +48,7 @@ export function filterAndSortRecallCandidates(
 		}
 
 		if (options.period && options.period !== "all") {
-			if (!isDateInPeriod(c.dueDate, options.period, options.referenceDate)) return false;
+			if (!isDateInPeriod(c.dueDate, options.period, options.referenceDate, options.clinicTimezone)) return false;
 		}
 
 		if (rawQuery) {

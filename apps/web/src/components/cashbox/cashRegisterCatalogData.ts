@@ -13,6 +13,7 @@ import {
 	resolveClinicDisplayName,
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 
 export type CashboxTenderType = "card" | "cash" | "sbp" | "deposit" | "split" | "warranty" | "installment" | "certificate" | "insurance";
 export type ClientPayerType = "physical_person" | "legal_entity" | "sole_proprietor";
@@ -122,7 +123,10 @@ export function rubToKopecks(rub: number): bigint {
 
 /** Converts integer kopecks to rubles via canonical @dental/shared */
 export function kopecksToRub(kopecks: bigint | number): number {
-	const kop = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
+	const kop =
+		typeof kopecks === "bigint"
+			? requireSafeKopecksNumber(kopecks, "kopecks")
+			: kopecks;
 	return kopecksToRubles(kop);
 }
 

@@ -1,3 +1,9 @@
+import {
+	addCalendarMonthsYmd,
+	formatDateKeyInTimeZone,
+	normalizeDateOnlyString,
+	resolveClinicTimeZone,
+} from "@dental/shared";
 import type { RecallCycleType, RecallPeriodFilter, RecallUrgencyStatus } from "./recallCycleTypes";
 import { RECALL_CYCLE_CATALOG } from "./recallsCatalogData";
 import {
@@ -23,20 +29,43 @@ export function isPatientEligibleForRecall(candidate: {
 	return true;
 }
 
-export function isDateInPeriod(dueDateStr: string, period: RecallPeriodFilter, referenceDate: Date | string = new Date()): boolean {
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function toClinicYmd(input: Date | string, clinicTimezone: string): string | null {
+	if (typeof input === "string") {
+		const trimmed = input.trim();
+		if (YMD_ONLY_RE.test(trimmed)) {
+			return normalizeDateOnlyString(trimmed);
+		}
+	}
+	const parsed = typeof input === "string" ? new Date(input) : new Date(input.getTime());
+	if (Number.isNaN(parsed.getTime())) return null;
+	return formatDateKeyInTimeZone(parsed, clinicTimezone);
+}
+
+function ymdToUtcDayMs(ymd: string): number {
+	const [y = 0, m = 1, d = 1] = ymd.split("-").map(Number);
+	return Date.UTC(y, m - 1, d);
+}
+
+export function isDateInPeriod(
+	dueDateStr: string,
+	period: RecallPeriodFilter,
+	referenceDate: Date | string = new Date(),
+	clinicTimezone?: string | null,
+): boolean {
 	if (period === "all") return true;
-	const ref = typeof referenceDate === "string" ? new Date(referenceDate) : new Date(referenceDate.getTime());
-	const due = new Date(dueDateStr);
-	if (Number.isNaN(due.getTime()) || Number.isNaN(ref.getTime())) return true;
-	const dueUtc = Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
-	const refUtc = Date.UTC(ref.getFullYear(), ref.getMonth(), ref.getDate());
-	const diffDays = Math.floor((refUtc - dueUtc) / (1000 * 60 * 60 * 24));
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const dueYmd = toClinicYmd(dueDateStr, tz);
+	const refYmd = toClinicYmd(referenceDate, tz);
+	if (!dueYmd || !refYmd) return true;
+	const diffDays = Math.floor((ymdToUtcDayMs(refYmd) - ymdToUtcDayMs(dueYmd)) / 86_400_000);
 
 	if (period === "overdue") return diffDays > 0;
-	if (period === "this_month") return due.getFullYear() === ref.getFullYear() && due.getMonth() === ref.getMonth();
+	if (period === "this_month") return dueYmd.slice(0, 7) === refYmd.slice(0, 7);
 	if (period === "next_month") {
-		const nextMonth = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
-		return due.getFullYear() === nextMonth.getFullYear() && due.getMonth() === nextMonth.getMonth();
+		const nextMonthYmd = addCalendarMonthsYmd(`${refYmd.slice(0, 7)}-01`, 1);
+		return dueYmd.slice(0, 7) === nextMonthYmd.slice(0, 7);
 	}
 	if (period === "next_30_days") return diffDays <= 0 && diffDays >= -30;
 	return true;

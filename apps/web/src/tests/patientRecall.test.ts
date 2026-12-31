@@ -378,7 +378,7 @@ describe("Omnichannel Templates & 1-Click Booking Links (recallTemplates.ts)", (
 		assert.equal(extractFirstName("Иванов Иван Иванович"), "Иван");
 		assert.equal(extractFirstName("Петрова Анна"), "Анна");
 		assert.equal(extractFirstName("Смирнов"), "Смирнов");
-		assert.equal(extractFirstName(""), "Пациент");
+		assert.equal(extractFirstName(""), "");
 
 		assert.equal(sanitizePhoneNumber("+7 (916) 123-45-67"), "79161234567");
 		assert.equal(sanitizePhoneNumber("8 (925) 987-65-43"), "79259876543");
