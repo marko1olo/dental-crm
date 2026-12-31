@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 54e0e3bfa2`, `DocsSync-Wave33` — `B321` ✅):**
+> **Срез синхронизации `2026-12-31` (`HEAD = d1feb2c019`, `DocsSync-Wave36` / `Batch358` — `B343`, `B354` ✅ поверх `Wave33`):**
+> - **✅ `1b33178102` (`B343`, `11` ф., `10/10 mut`, `@dental/shared` rebuilt) · `3a5b14eec0` (`B354`, `11` ф., `9/9 mut`):** `money.ts:375-384` `kopecksToRubles(bigint)` бросает `RangeError` при потере точности (`pricelistBomQueries`/`pricelistApi`: `totalMaterialsCostRub: number | null` при `isSafeExactRub: false`); overflow-safe exact Kopecks DTO в `clinicalBundlesRoutes`.
+> - **🟡 Открыто (`Wave36`):** `procedure_material_rules.organization_id` (`apps/api/src/db/schema/inventory/inventoryTechCardsTable.ts:23`) остаётся nullable (без `.notNull()`); `warehouseSuite.componentsRender1:137` (WT `B357`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 54e0e3bfa2`, `DocsSync-Wave33` — `B321` ✅):*
 > - **✅ `345615ddab` (`B321`, `7` ф., `12/12 mut`, `@dental/shared` rebuilt):** `ServiceBomEditorSection.tsx` переведён на отображение точных копеек и строгую валидацию количества через `parseStrictFiniteNumber` (поверх `pricelistBomQueries.ts` `B299`); `assertWholeKopecks` в `packages/shared/src/money.ts` бросает `RangeError`.
 > - **🟡 Открыто (`Wave33`):** `procedure_material_rules.organization_id` (`apps/api/src/db/schema/inventory/inventoryTechCardsTable.ts:23`) остаётся nullable (без `.notNull()`); `var(--success|--success-soft,)` (`DentalLabOrdersKanbanBoard.tsx:45`, `ViewerCanvasViewport.tsx:135`).
 >
