@@ -62,7 +62,7 @@ import { TreatmentPlansSavedListSelector } from "./treatmentPlans/TreatmentPlans
 import { useTreatmentPlansHydration } from "./treatmentPlans/useTreatmentPlansHydration";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteDropdownMenu, type DenteDropdownMenuItem } from "../../ui";
 import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
@@ -107,6 +107,87 @@ export interface TreatmentPlansTabProps {
 	inventoryItems?: readonly InventoryItemLookup[] | undefined;
 	initialMaterialsExpanded?: boolean | undefined;
 	className?: string | undefined;
+}
+
+export type PlanOptionsViewportTier = "mobile" | "tablet" | "desktop";
+
+export interface BuildPlanOptionsMenuItemsParams {
+	readonly viewportTier: PlanOptionsViewportTier;
+	readonly effectiveItemsCount: number;
+	readonly isProceduresListExpanded: boolean;
+	readonly doctorDiscountPercent: number;
+	readonly hasSendToCheckout: boolean;
+	readonly copiedFeedback: boolean;
+	readonly onToggleProceduresList: () => void;
+	readonly onOpenDiscounts: () => void;
+	readonly onPrintPlan: (isDraft: boolean) => void;
+	readonly onSendToCheckout: () => void;
+	readonly onOpenActPrint: () => void;
+	readonly onCopySummary: () => void;
+}
+
+export function buildPlanOptionsMenuItems(
+	params: BuildPlanOptionsMenuItemsParams,
+): DenteDropdownMenuItem[] {
+	const items: DenteDropdownMenuItem[] = [];
+	if (params.viewportTier === "mobile") {
+		items.push(
+			{
+				id: "toggle-procedures",
+				label: params.isProceduresListExpanded
+					? `Скрыть позиции (${params.effectiveItemsCount})`
+					: `Позиции (${params.effectiveItemsCount})`,
+				icon: <ChevronDown className={`w-4 h-4 text-current shrink-0 transition-transform ${params.isProceduresListExpanded ? "rotate-180" : ""}`} />,
+				testId: "btn-toggle-procedures-list-mobile",
+				onSelect: params.onToggleProceduresList,
+			},
+			{
+				id: "discount",
+				label: params.doctorDiscountPercent > 0 ? `Скидка ${params.doctorDiscountPercent}%` : "Скидка врача",
+				icon: <Percent className="w-4 h-4 text-[var(--success)] shrink-0" />,
+				onSelect: params.onOpenDiscounts,
+			},
+			{
+				id: "print-estimate",
+				label: "Печать сметы",
+				icon: <Printer className="w-4 h-4 text-current shrink-0" />,
+				onSelect: () => params.onPrintPlan(false),
+			},
+		);
+		if (params.hasSendToCheckout) {
+			items.push({
+				id: "checkout",
+				label: "В кассу",
+				icon: <CreditCard className="w-4 h-4 text-current shrink-0" />,
+				onSelect: params.onSendToCheckout,
+			});
+		}
+	}
+	if (params.viewportTier !== "desktop") {
+		items.push({
+			id: "print-draft",
+			label: "Печать черновика",
+			icon: <FileText className="w-4 h-4 text-current shrink-0" />,
+			onSelect: () => params.onPrintPlan(true),
+		});
+	}
+	items.push(
+		{
+			id: "print-act",
+			label: "Акт работ",
+			icon: <ClipboardList className="w-4 h-4 text-current shrink-0" />,
+			testId: "btn-print-act",
+			onSelect: params.onOpenActPrint,
+		},
+		{
+			id: "copy-summary",
+			label: params.copiedFeedback ? "Скопировано!" : "В мессенджер",
+			icon: <Copy className="w-4 h-4 text-current shrink-0" />,
+			testId: "btn-copy-plan-summary",
+			onSelect: params.onCopySummary,
+		},
+	);
+	return items;
 }
 
 export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
@@ -171,9 +252,28 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		const [isActPrintOpen, setIsActPrintOpen] = useState<boolean>(false);
 		const [isProceduresListExpanded, setIsProceduresListExpanded] = useState<boolean>(false);
 		const [isActionsMenuOpen, setIsActionsMenuOpen] = useState<boolean>(false);
+		const [menuViewportTier, setMenuViewportTier] = useState<PlanOptionsViewportTier>("desktop");
 		const [, setIsPrintDraft] = useState<boolean>(false);
 		const [synthesized3TierPlan, setSynthesized3TierPlan] = useState<Synthesize3TierPlanResponse | null>(null);
 		const isEmbeddedInPatientModal = Boolean(onOpenPlanPresenter && onSendToCheckout);
+
+		useEffect(() => {
+			if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+			const mqMobile = window.matchMedia("(max-width: 639.98px)");
+			const mqTablet = window.matchMedia("(max-width: 1023.98px)");
+			const syncTier = () => {
+				if (mqMobile.matches) setMenuViewportTier("mobile");
+				else if (mqTablet.matches) setMenuViewportTier("tablet");
+				else setMenuViewportTier("desktop");
+			};
+			syncTier();
+			mqMobile.addEventListener?.("change", syncTier);
+			mqTablet.addEventListener?.("change", syncTier);
+			return () => {
+				mqMobile.removeEventListener?.("change", syncTier);
+				mqTablet.removeEventListener?.("change", syncTier);
+			};
+		}, []);
 
 		const tiersHaveIdenticalTotals = useMemo(() => {
 			if (canonicalTiers.length < 2) return false;
@@ -509,122 +609,45 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									<span className="whitespace-nowrap">Презентация</span>
 								</DenteButton>
 
-								<div className="relative">
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => setIsActionsMenuOpen((prev) => !prev)}
-										aria-expanded={isActionsMenuOpen}
-										className="max-sm:min-h-[44px] max-sm:!px-2"
-										data-testid="btn-plan-more-actions"
-										rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
-									>
-										<span>Опции плана</span>
-									</DenteButton>
-									{isActionsMenuOpen && (
-										<div className="absolute right-0 top-full mt-1.5 z-50 min-w-[210px] p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg flex flex-col gap-0.5">
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													setIsProceduresListExpanded((prev) => !prev);
-												}}
-												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
-												data-testid="btn-toggle-procedures-list-mobile"
-												leftIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--muted)] transition-transform ${isProceduresListExpanded ? "rotate-180" : ""}`} />}
-											>
-												<span>{isProceduresListExpanded ? `Скрыть позиции (${effectiveItems.length})` : `Позиции (${effectiveItems.length})`}</span>
-											</DenteButton>
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													setIsDiscountsModalOpen(true);
-												}}
-												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
-												leftIcon={<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />}
-											>
-												<span>{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка врача"}</span>
-											</DenteButton>
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													handlePrint(false);
-												}}
-												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
-												leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-											>
-												<span>Печать сметы</span>
-											</DenteButton>
-											{onSendToCheckout && (
-												<DenteButton
-													type="button"
-													variant="ghost"
-													size="sm"
-													onClick={() => {
-														setIsActionsMenuOpen(false);
-														onSendToCheckout(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub));
-													}}
-													className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
-													leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-												>
-													<span>В кассу</span>
-												</DenteButton>
-											)}
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													handlePrint(true);
-												}}
-												className="lg:!hidden w-full !justify-start max-sm:min-h-[44px]"
-												leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-											>
-												<span>Печать черновика</span>
-											</DenteButton>
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													setIsActPrintOpen(true);
-												}}
-												className="w-full !justify-start max-sm:min-h-[44px]"
-												data-testid="btn-print-act"
-												title="Печать акта выполненных работ"
-												leftIcon={<ClipboardList className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-											>
-												<span>Акт работ</span>
-											</DenteButton>
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													setIsActionsMenuOpen(false);
-													handleCopyTierSummary();
-												}}
-												className="w-full !justify-start max-sm:min-h-[44px]"
-												data-testid="btn-copy-plan-summary"
-												title="Скопировать смету для мессенджера"
-												leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-											>
-												<span>{copiedFeedback ? "Скопировано!" : "В мессенджер"}</span>
-											</DenteButton>
-										</div>
-									)}
-								</div>
+								<DenteDropdownMenu
+									align="end"
+									title="Опции плана"
+									open={isActionsMenuOpen}
+									onOpenChange={setIsActionsMenuOpen}
+									testId="plan-options-portal-menu"
+									trigger={
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											aria-haspopup="menu"
+											aria-expanded={isActionsMenuOpen}
+											className="max-sm:min-h-[44px] max-sm:!px-2"
+											data-testid="btn-plan-more-actions"
+											rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
+										>
+											<span>Опции плана</span>
+										</DenteButton>
+									}
+									items={buildPlanOptionsMenuItems({
+										viewportTier: menuViewportTier,
+										effectiveItemsCount: effectiveItems.length,
+										isProceduresListExpanded,
+										doctorDiscountPercent,
+										hasSendToCheckout: Boolean(onSendToCheckout),
+										copiedFeedback,
+										onToggleProceduresList: () => setIsProceduresListExpanded((prev) => !prev),
+										onOpenDiscounts: () => setIsDiscountsModalOpen(true),
+										onPrintPlan: handlePrint,
+										onSendToCheckout: () => {
+											onSendToCheckout?.(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub));
+										},
+										onOpenActPrint: () => setIsActPrintOpen(true),
+										onCopySummary: () => {
+											void handleCopyTierSummary();
+										},
+									})}
+								/>
 							</div>
 						</div>
 

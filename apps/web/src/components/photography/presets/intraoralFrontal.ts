@@ -35,7 +35,7 @@ export const intraoral_frontal_disclusion: PhotoProtocolSlotDefinition = {
 	category: 'intraoral',
 	titleRu: 'Фронтальный вид с разобщением (дезокклюзия)',
 	shortLabelRu: 'Фронт разобщение',
-	descriptionRu: 'Оценка режущих краев резцов ВЧ и НЧ, формы амбразур, мамелонов, прозрачности эмали.',
+	descriptionRu: 'Оценка режущих краёв резцов ВЧ и НЧ, формы амбразур, мамелонов, прозрачности эмали.',
 	guideInstructionsRu: 'Двусторонние ретракторы. Пациент слегка приоткрывает рот (разобщение 2-4 мм), кончик языка назад.',
 	recommendedAspectRatio: '3:2',
 	recommendedFlashSetting: 'twin_flash',
@@ -49,7 +49,7 @@ export const intraoral_frontal_disclusion: PhotoProtocolSlotDefinition = {
 	silhouetteSvgPath: SILHOUETTE_PATHS.intraoralFrontalDisclusion,
 	clinicalCheckpointsRu: [
 		'Разобщение резцов на 2-4 мм без окклюзионного контакта',
-		'Четкая визуализация формы режущих краев и амбразур',
+		'Четкая визуализация формы режущих краёв и амбразур',
 		'Отсутствие слюны и пузырьков в межзубных промежутках',
 		'Темный фон полости рта без видимости языка',
 	],

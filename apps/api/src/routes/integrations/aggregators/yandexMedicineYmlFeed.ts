@@ -10,7 +10,11 @@
  */
 
 import { and, asc, eq } from "drizzle-orm";
-import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import {
+	extractCityFromAddress as extractBareCityFromAddress,
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../../db/rls.js";
 import { clinics, organizations, serviceCatalogItems, users } from "../../../db/schema.js";
@@ -76,31 +80,16 @@ const orgSlugCacheIndex = new BoundedTtlMap<string, Set<string>>({
 	ttlMs: YML_CACHE_TTL_MS,
 });
 
-const NON_CITY_SEGMENT_RE =
-	/(?:^|[\s.,;-])(?:ул|улица|пр|пр-кт|проспект|пер|переулок|ш|шоссе|б-р|бульвар|пл|площадь|наб|набережная|д|дом|к|корп|стр|оф|обл|область|край|респ|республика|р-н|район|пгт|пос|посёлок|поселок|с|село|дер|деревня|мкр|микрорайон)(?=$|[\s.,;-])/i;
+const NON_CITY_SETTLEMENT_RE =
+	/^(?:пгт|пос|посёлок|поселок|с|село|дер|деревня)(?=$|[\s.,;-])/i;
 
 /**
  * Извлекает город из адреса клиники для YML-фида (с префиксом «г. »/«город » или без него).
  */
 export function extractCityFromAddress(addr: string | null | undefined): string {
-	if (!addr || typeof addr !== "string") return "";
-	const trimmed = addr.trim();
-	if (!trimmed || trimmed.startsWith("[")) return "";
-	const explicitMatch = /(?:^|[,;\s])(?:г\.|(?:г|город)\s+)\s*([^,;]+)/i.exec(trimmed);
-	if (explicitMatch?.[1]) {
-		const city = explicitMatch[1].trim();
-		return city ? `г. ${city}` : "";
-	}
-	const segments = trimmed.split(/[,;]/);
-	for (const rawSeg of segments) {
-		const seg = rawSeg.trim();
-		if (!seg || /^\d{5,6}$/.test(seg)) continue;
-		if (/\d/.test(seg) || !/^[\p{L}]/u.test(seg) || NON_CITY_SEGMENT_RE.test(seg)) {
-			return "";
-		}
-		return `г. ${seg}`;
-	}
-	return "";
+	const city = extractBareCityFromAddress(addr);
+	if (!city || NON_CITY_SETTLEMENT_RE.test(city)) return "";
+	return `г. ${city}`;
 }
 
 export function invalidateYandexMedicineYmlCache(organizationId: string): void {

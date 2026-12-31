@@ -10,6 +10,8 @@
  */
 
 import { z } from "zod";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../time/clinicTime.js";
+import { formatShortEntityCode } from "../utils/idGenerators.js";
 
 export const appointmentLabBadgeStateSchema = z.enum([
 	"in_lab",          // «В лаборатории» — в производстве у техника, срок еще не наступил
@@ -70,13 +72,45 @@ export function formatLabReadinessIndicator(order: {
 	return `Работа из ЗТЛ доставлена: ${workType}${tooth}`;
 }
 
+const YMD_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 /**
- * Нормализует дату к началу дня UTC для календарного сравнения дедлайнов.
+ * Нормализует дату к началу календарного дня в `clinicTimezone` (без host OS TZ),
+ * сохраняя чистые даты `YYYY-MM-DD` без сдвига пояса.
  */
-function normalizeDateToUtcMidnight(d: Date | string | number): number {
+function normalizeDateToUtcMidnight(
+	d: Date | string | number,
+	clinicTimezone?: string | undefined,
+): number {
+	if (typeof d === "string") {
+		const trimmed = d.trim();
+		const match = YMD_DATE_ONLY_RE.exec(trimmed);
+		if (match) {
+			const year = Number.parseInt(match[1] ?? "", 10);
+			const month = Number.parseInt(match[2] ?? "", 10);
+			const day = Number.parseInt(match[3] ?? "", 10);
+			const probe = Date.UTC(year, month - 1, day);
+			const probeDate = new Date(probe);
+			if (
+				probeDate.getUTCFullYear() === year &&
+				probeDate.getUTCMonth() === month - 1 &&
+				probeDate.getUTCDate() === day
+			) {
+				return probe;
+			}
+			return 0;
+		}
+	}
 	const dateObj = typeof d === "string" || typeof d === "number" ? new Date(d) : d;
 	if (Number.isNaN(dateObj.getTime())) return 0;
-	return Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+	const parts = getClinicWallClockParts(dateObj, resolveClinicTimeZone(clinicTimezone));
+	return Date.UTC(parts.year, parts.month - 1, parts.day);
+}
+
+function toSafeIsoString(d: Date | string | null | undefined): string | null {
+	if (!d) return null;
+	const dateObj = d instanceof Date ? d : new Date(d);
+	return Number.isNaN(dateObj.getTime()) ? null : dateObj.toISOString();
 }
 
 /**
@@ -85,6 +119,7 @@ function normalizeDateToUtcMidnight(d: Date | string | number): number {
 export function evaluateAppointmentLabStatus(
 	order: MinimalLabOrderForSchedule | null | undefined,
 	referenceDate: Date | string = new Date(),
+	clinicTimezone?: string | undefined,
 ): AppointmentLabStatusInfo | null {
 	if (!order) return null;
 
@@ -103,9 +138,14 @@ export function evaluateAppointmentLabStatus(
 	}
 
 	const orderId = order.id || undefined;
+	const explicitOrderNumber =
+		order.orderNumber !== undefined && order.orderNumber !== null
+			? String(order.orderNumber).trim()
+			: "";
+	const shortOrderCode = formatShortEntityCode(order.id, 6);
 	const orderNumber =
-		(order.orderNumber !== undefined && order.orderNumber !== null ? String(order.orderNumber) : undefined) ||
-		(order.id ? `ЗТЛ-${order.id.slice(0, 6).toUpperCase()}` : "ЗТЛ");
+		explicitOrderNumber ||
+		(shortOrderCode ? `ЗТЛ-${shortOrderCode}` : "ЗТЛ");
 
 	// 1. Статус «Поступил в клинику» (работа уже в клинике, готова к приёму)
 	const isReadyInClinic =
@@ -148,7 +188,7 @@ export function evaluateAppointmentLabStatus(
 			workTypeRu: order.workTypeRu ?? order.workType ?? null,
 			materialRu: order.material ?? null,
 			colorVita: order.colorVita ?? null,
-			dueDateIso: order.dueDate ? new Date(order.dueDate).toISOString() : null,
+			dueDateIso: toSafeIsoString(order.dueDate),
 			isOverdue: false,
 			daysOverdue: 0,
 		};
@@ -156,10 +196,10 @@ export function evaluateAppointmentLabStatus(
 
 	// 2. Проверка дедлайна сдачи ЗТЛ (Due Date)
 	const rawDueDate = order.dueDate || order.expectedDate;
-	const refMidnight = normalizeDateToUtcMidnight(referenceDate);
-	const dueMidnight = rawDueDate ? normalizeDateToUtcMidnight(rawDueDate) : 0;
+	const refMidnight = normalizeDateToUtcMidnight(referenceDate, clinicTimezone);
+	const dueMidnight = rawDueDate ? normalizeDateToUtcMidnight(rawDueDate, clinicTimezone) : 0;
 
-	const isOverdue = dueMidnight > 0 && refMidnight > dueMidnight;
+	const isOverdue = refMidnight > 0 && dueMidnight > 0 && refMidnight > dueMidnight;
 	const daysOverdue = isOverdue
 		? Math.max(1, Math.round((refMidnight - dueMidnight) / (24 * 3600 * 1000)))
 		: 0;
@@ -179,7 +219,7 @@ export function evaluateAppointmentLabStatus(
 			workTypeRu: order.workTypeRu ?? order.workType ?? null,
 			materialRu: order.material ?? null,
 			colorVita: order.colorVita ?? null,
-			dueDateIso: rawDueDate ? new Date(rawDueDate).toISOString() : null,
+			dueDateIso: toSafeIsoString(rawDueDate),
 			isOverdue: true,
 			daysOverdue,
 		};
@@ -211,7 +251,7 @@ export function evaluateAppointmentLabStatus(
 			workTypeRu: order.workTypeRu ?? order.workType ?? null,
 			materialRu: order.material ?? null,
 			colorVita: order.colorVita ?? null,
-			dueDateIso: rawDueDate ? new Date(rawDueDate).toISOString() : null,
+			dueDateIso: toSafeIsoString(rawDueDate),
 			isOverdue: false,
 			daysOverdue: 0,
 		};
@@ -232,7 +272,7 @@ export function evaluateAppointmentLabStatus(
 		workTypeRu: order.workTypeRu ?? order.workType ?? null,
 		materialRu: order.material ?? null,
 		colorVita: order.colorVita ?? null,
-		dueDateIso: rawDueDate ? new Date(rawDueDate).toISOString() : null,
+		dueDateIso: toSafeIsoString(rawDueDate),
 		isOverdue: false,
 		daysOverdue: 0,
 	};
@@ -245,6 +285,7 @@ export function getPatientActiveLabStatus(
 	orders: readonly MinimalLabOrderForSchedule[] | null | undefined,
 	patientId: string | null | undefined,
 	appointmentDate: Date | string = new Date(),
+	clinicTimezone?: string | undefined,
 ): AppointmentLabStatusInfo | null {
 	if (!orders || !patientId) return null;
 
@@ -258,7 +299,7 @@ export function getPatientActiveLabStatus(
 	let bestStatus: AppointmentLabStatusInfo | null = null;
 
 	for (const order of matchingOrders) {
-		const evaluated = evaluateAppointmentLabStatus(order, appointmentDate);
+		const evaluated = evaluateAppointmentLabStatus(order, appointmentDate, clinicTimezone);
 		if (!evaluated) continue;
 
 		if (!bestStatus) {

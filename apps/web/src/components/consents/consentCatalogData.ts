@@ -12,6 +12,7 @@ import {
 	calculateNdflDeductionSplitBigInt,
 	type DocumentKind,
 	escapeHtml,
+	extractCityFromAddress as extractBareCityFromAddress,
 	formatKopecksCompactSpacedRu,
 	kopecksToNumericString,
 	resolveMinorLegalCapacity,
@@ -520,20 +521,13 @@ export interface DocumentLegalContext {
 	readonly consentSubKind?: ConsentSubKind | undefined;
 }
 
+const SETTLEMENT_PREFIX_RE =
+	/^(?:пгт|пос|посёлок|поселок|с|село|дер|деревня)(?=$|[\s.,;-])/i;
+
 export function extractCityFromAddress(address?: string | null): string {
-	if (!address || typeof address !== "string") return "";
-	const trimmed = address.trim();
-	if (!trimmed || trimmed.startsWith("[")) return "";
-	const match = trimmed.match(/(?:г\.|город)\s*([^,]+)/i);
-	if (match?.[1]) {
-		return `г. ${match[1].trim()}`;
-	}
-	const parts = trimmed.split(",");
-	const first = parts[0]?.trim();
-	if (first && (first.startsWith("г.") || first.toLowerCase().includes("город") || first.toLowerCase().includes("москва") || first.toLowerCase().includes("петербург"))) {
-		return first;
-	}
-	return first || "";
+	const city = extractBareCityFromAddress(address);
+	if (!city) return "";
+	return SETTLEMENT_PREFIX_RE.test(city) ? city : `г. ${city}`;
 }
 
 export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {

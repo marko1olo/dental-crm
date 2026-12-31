@@ -14,8 +14,6 @@ import type { NdflTaxCalculationResult } from "./payrollPresetTypes.js";
 import { FNS_NDFL_PROGRESSIVE_TIERS_2025 } from "../../documents/fnsSchema1151156.js";
 import {
 	calculatePercentDiscountKopecks,
-	kopecksToRubles,
-	rublesToKopecks,
 	toExactKopecks,
 } from "../../money.js";
 
@@ -31,11 +29,11 @@ const BASE_TIER = FNS_NDFL_PROGRESSIVE_TIERS_2025[0];
 
 /**
  * Маржинальный НДФЛ на накопленный годовой доход по шкале 2025.
- * Целочисленно, с банковским округлением каждой ступени — тот же приём,
+ * Целочисленно, с округлением каждой ступени — тот же приём,
  * что и в fnsSchema1151156 (`(x*r + 50n) / 100n`).
  */
-function graduatedNdflKop(cumulativeGrossKop: number): bigint {
-	const income = BigInt(Math.max(0, Math.trunc(cumulativeGrossKop)));
+function graduatedNdflKop(cumulativeGrossKop: bigint): bigint {
+	const income = cumulativeGrossKop > 0n ? cumulativeGrossKop : 0n;
 	let tax = 0n;
 	for (const tier of FNS_NDFL_PROGRESSIVE_TIERS_2025) {
 		const min = tier.minIncomeKopecks;
@@ -47,10 +45,22 @@ function graduatedNdflKop(cumulativeGrossKop: number): bigint {
 	return tax;
 }
 
+/**
+ * Округляет сумму НДФЛ в копейках (BigInt) до целых рублей (п. 6 ст. 225 НК РФ)
+ * без промежуточного `Number(...)` и float `/ 100`.
+ * Бросает `RangeError`, если округлённое значение выходит за `Number.MAX_SAFE_INTEGER`.
+ */
+export function roundKopecksToWholeRubleKopecks(kopecks: bigint): number {
+	const negative = kopecks < 0n;
+	const abs = negative ? -kopecks : kopecks;
+	const roundedAbs = ((abs + 50n) / 100n) * 100n;
+	return toExactKopecks(negative ? -roundedAbs : roundedAbs);
+}
+
 /** НДФЛ одной выплаты с округлением до целого рубля (п. 6 ст. 225 НК РФ). */
 function wholeRubleNdflKop(baseKop: number, ratePercent: 13 | 15): number {
 	const rawKop = calculatePercentDiscountKopecks(toExactKopecks(Math.round(baseKop)), ratePercent);
-	return rublesToKopecks(Math.round(kopecksToRubles(rawKop)));
+	return roundKopecksToWholeRubleKopecks(BigInt(rawKop));
 }
 
 /**
@@ -72,28 +82,46 @@ export function calculateProgressiveNdflTax(
 		};
 	}
 
-	const prevGross = cumulativeYtdGrossKop > 0 && Number.isFinite(cumulativeYtdGrossKop)
-		? cumulativeYtdGrossKop
-		: 0;
-	const newGross = prevGross + grossPayoutKop;
+	const payoutTrunc = Math.trunc(grossPayoutKop);
+	if (!Number.isSafeInteger(payoutTrunc)) {
+		throw new RangeError(
+			`Сумма выплаты ${grossPayoutKop} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+		);
+	}
+	const prevGrossTrunc =
+		cumulativeYtdGrossKop > 0 && Number.isFinite(cumulativeYtdGrossKop)
+			? Math.trunc(cumulativeYtdGrossKop)
+			: 0;
+	if (!Number.isSafeInteger(prevGrossTrunc)) {
+		throw new RangeError(
+			`Накопленный доход ${cumulativeYtdGrossKop} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+		);
+	}
+	const prevGrossBig = BigInt(prevGrossTrunc);
+	const payoutKopBig = BigInt(payoutTrunc);
+	const newGrossBig = prevGrossBig + payoutKopBig;
 
-	// Маржинальный налог по шкале на разнице накопленного дохода.
-	const payoutTaxKop = graduatedNdflKop(newGross) - graduatedNdflKop(prevGross);
-	const ndflTaxKop = rublesToKopecks(Math.round(kopecksToRubles(Number(payoutTaxKop))));
+	// Маржинальный налог по шкале на разнице накопленного дохода (чистый BigInt).
+	const payoutTaxKop = graduatedNdflKop(newGrossBig) - graduatedNdflKop(prevGrossBig);
+	const ndflTaxKop = roundKopecksToWholeRubleKopecks(payoutTaxKop);
 
 	// Расщепление для отчётности: часть выплаты в базовой ступени 13% и часть
 	// выше её. Часть ниже границы базовой ступени считается по ставке 13%.
-	const baseLimitKop = Number(BASE_TIER?.maxIncomeKopecks ?? 240_000_000n);
-	const remainingBaseKop = baseLimitKop - prevGross;
-	const portionInBase =
-		remainingBaseKop <= 0 ? 0 : Math.min(grossPayoutKop, remainingBaseKop);
+	const baseLimitKopBig = BASE_TIER?.maxIncomeKopecks ?? 240_000_000n;
+	const remainingBaseKopBig = baseLimitKopBig - prevGrossBig;
+	const portionInBaseBig =
+		remainingBaseKopBig <= 0n
+			? 0n
+			: payoutKopBig < remainingBaseKopBig
+				? payoutKopBig
+				: remainingBaseKopBig;
 	const ndfl13TaxKop =
-		portionInBase > 0 ? wholeRubleNdflKop(portionInBase, 13) : 0;
+		portionInBaseBig > 0n ? wholeRubleNdflKop(Number(portionInBaseBig), 13) : 0;
 	const rawNdfl15TaxKop = ndflTaxKop - ndfl13TaxKop;
 	const ndfl15TaxKop = rawNdfl15TaxKop > 0 ? rawNdfl15TaxKop : 0;
 
 	const effectiveRatePercent = Number(((ndflTaxKop / grossPayoutKop) * 100).toFixed(2));
-	const isProgressiveApplied = newGross > baseLimitKop;
+	const isProgressiveApplied = newGrossBig > baseLimitKopBig;
 
 	return {
 		ndflTaxKop,

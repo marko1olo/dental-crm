@@ -60,7 +60,7 @@ export const intraoral_overjet: PhotoProtocolSlotDefinition = {
 	category: 'intraoral',
 	titleRu: 'Сагиттальная щель (Overjet / Overbite)',
 	shortLabelRu: 'Сагиттальная щель',
-	descriptionRu: 'Крупный план сагиттального несоответствия (Overjet в мм), резцового перекрытия (Overbite), контактов режущих краев.',
+	descriptionRu: 'Крупный план сагиттального несоответствия (Overjet в мм), резцового перекрытия (Overbite), контактов режущих краёв.',
 	guideInstructionsRu: 'Ретракторы раскрыты. Объектив параллелен окклюзионной плоскости с бокового ракурса 45-60°. Фокус на 11, 21 / 31, 41.',
 	recommendedAspectRatio: '3:2',
 	recommendedFlashSetting: 'twin_flash',

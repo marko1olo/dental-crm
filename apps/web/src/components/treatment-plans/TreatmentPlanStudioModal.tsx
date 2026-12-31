@@ -114,6 +114,16 @@ export interface TreatmentPlanStudioModalProps {
 	readonly catalogPricelist?: readonly CatalogServiceLookupItem[] | undefined;
 }
 
+export const StudioApprovalErrorBanner: React.FC<{ readonly message: string }> = ({ message }) => (
+	<div
+		className="p-3 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] text-xs font-bold flex items-center gap-2"
+		role="alert"
+	>
+		<AlertCircle className="w-4 h-4 text-current shrink-0" />
+		<span>{message}</span>
+	</div>
+);
+
 export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> = ({
 	isOpen,
 	onClose,
@@ -485,10 +495,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 					{/* Индикатор ошибки утверждения */}
 					{approvalErrorMessage && (
-						<div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-2" role="alert">
-							<AlertCircle className="w-4 h-4 shrink-0" />
-							<span>{approvalErrorMessage}</span>
-						</div>
+						<StudioApprovalErrorBanner message={approvalErrorMessage} />
 					)}
 
 					{/* Индикатор сохранения черновика */}
