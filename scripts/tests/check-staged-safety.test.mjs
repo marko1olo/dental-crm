@@ -4941,3 +4941,88 @@ test("Guard-Hardener V31: diff-scoped tenant_mutation_returns_4xx_or_catches wir
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(allowedClean, { readFileText: () => null }), []);
 });
+
+test("Batch339 Guard-Hardener: diff-only Host-Header poisoning, kopecksTo*(Number(...)) single+multiline, and ghost var(--x, #hex)", () => {
+	// Class A: P0 Host-Header Poisoning
+	const hostBad = [
+		diffWith("apps/api/src/routes/integrations/cal.ts", "const webcalUrl = `webcal://${req.headers.host}/api/schedule/caldav/feed/t.ics`;"),
+		diffWith("apps/api/src/routes/vk/bot.ts", "const webhookUrl = `https://${request.headers['x-forwarded-host']}/api/vk/hook`;"),
+		diffWith("apps/api/src/routes/yandex.ts", "const url = `http://${req.hostname}/api/schedule/ical/feed.ics`;"),
+	].join("\n");
+	const hostHits = analyzeDiff(hostBad, { readFileText: () => null, knownCssTokens: new Set() }).filter(
+		(v) => v.pattern.rule === "ANTI_BLIND_HOST_HEADER_POISONING",
+	);
+	assert.equal(hostHits.length, 3, `expected 3 Class A hits, got ${hostHits.length}`);
+
+	const hostClean = [
+		diffWith("apps/api/src/lib/publicOrigin.ts", "const candidateOrigin = parseHttpOrigin(`${proto}://${candidateHost}`);"),
+		diffWith("apps/api/src/routes/integrations/cal.ts", "// webcal://${req.headers.host}/feed.ics"),
+		diffWith("apps/api/src/routes/integrations/cal.ts", "/* webcal://${req.headers.host}/feed.ics */"),
+		diffWith("apps/api/src/routes/__tests__/cal.test.ts", "const url = `webcal://${req.headers.host}/feed.ics`;"),
+		diffWith("apps/api/src/routes/integrations/cal.ts", "const webcalUrl = buildWebcalUrl(feedPath, safeOrigin);"),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(hostClean, { readFileText: () => null, knownCssTokens: new Set() }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_HOST_HEADER_POISONING",
+		),
+		[],
+	);
+
+	// Class B: P1 BigInt precision loss (single-line + multiline)
+	const kopecksBad = [
+		diffWith("apps/api/src/routes/billing/pay.ts", "const s = kopecksToNumericString(Number(cert.currentBalanceKopecks));"),
+		diffWith("apps/api/src/routes/billing/pay2.ts", "const r = kopecksToRubles(Number(row.amountKopecks ?? 0));"),
+		[
+			"diff --git a/apps/api/src/routes/cashbox/paymentStages/gift.ts b/apps/api/src/routes/cashbox/paymentStages/gift.ts",
+			"--- a/apps/api/src/routes/cashbox/paymentStages/gift.ts",
+			"+++ b/apps/api/src/routes/cashbox/paymentStages/gift.ts",
+			"@@ -155,0 +156,3 @@",
+			"+ctx.newCertBalanceRub = kopecksToNumericString(",
+			"+  Number(updatedBalKop >= 0n ? updatedBalKop : 0n),",
+			"+);",
+		].join("\n"),
+	].join("\n");
+	const kopecksHits = analyzeDiff(kopecksBad, { readFileText: () => null, knownCssTokens: new Set() }).filter(
+		(v) => v.pattern.rule === "ANTI_BLIND_KOPECKS_NUMBER_PRECISION_LOSS",
+	);
+	assert.equal(kopecksHits.length, 3, `expected 3 Class B hits (incl. multiline), got ${kopecksHits.length}`);
+	assert.equal(kopecksHits[2].lineNum, 156);
+
+	const kopecksClean = [
+		diffWith("apps/api/src/routes/cashbox/paymentStages/gift.ts", "ctx.newCertBalanceRub = kopecksToNumericString(updatedBalKop);"),
+		diffWith("apps/api/src/routes/cashbox/paymentStages/gift.ts", "// kopecksToNumericString(Number(updatedBalKop));"),
+		diffWith("apps/api/src/routes/__tests__/gift.test.ts", "const s = kopecksToNumericString(Number(x));"),
+		diffWith("packages/shared/src/money.ts", "return kopecksToRubles(Number(v));"),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(kopecksClean, { readFileText: () => null, knownCssTokens: new Set() }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_KOPECKS_NUMBER_PRECISION_LOSS",
+		),
+		[],
+	);
+
+	// Class C: P1 Ghost CSS token masked by #hex fallback
+	const knownCssTokens = new Set(["--ok-bg", "--paper", "--warn-bg"]);
+	const ghostBad = [
+		diffWith("apps/web/src/components/badge/Status.tsx", 'style={{ background: "var(--amber-surface, #fffbeb)" }}'),
+		diffWith("apps/web/src/components/badge/Alert.css", ".alert { background: var(--rose-surface, #fff1f2); color: var(--warning-strong, #b45309); }"),
+		diffWith("apps/web/src/components/badge/Info.tsx", 'className="bg-[var(--info, #e0f2fe)]"'),
+		diffWith("apps/web/src/components/badge/Ok.css", ".ok { background: var(--emerald-surface, #ecfdf5); }"),
+	].join("\n");
+	const ghostHits = analyzeDiff(ghostBad, { readFileText: () => null, knownCssTokens }).filter(
+		(v) => v.pattern.rule === "ANTI_BLIND_GHOST_CSS_TOKEN_HEX_FALLBACK",
+	);
+	assert.equal(ghostHits.length, 5, `expected 5 Class C hits, got ${ghostHits.length}`);
+
+	const ghostClean = [
+		diffWith("apps/web/src/components/badge/Status.tsx", 'style={{ background: "var(--ok-bg)", color: "var(--paper, #ffffff)" }}'),
+		diffWith("apps/web/src/components/badge/Alert.css", "/* background: var(--amber-surface, #fffbeb); */"),
+		diffWith("apps/web/src/components/badge/__tests__/Status.test.tsx", 'style={{ background: "var(--amber-surface, #fffbeb)" }}'),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(ghostClean, { readFileText: () => null, knownCssTokens }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_GHOST_CSS_TOKEN_HEX_FALLBACK",
+		),
+		[],
+	);
+});

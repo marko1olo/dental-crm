@@ -4664,6 +4664,220 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 	return violations;
 }
 
+/**
+ * Batch339 Guard-Hardener (diff-only, 3 proven P0/P1 classes):
+ *  - Class A (P0 Host-Header Poisoning): `webcal://...` or `http(s)://`/`ws(s)://` template URL
+ *    interpolating `headers.host`, `x-forwarded-host`, `req.hostname`, or `reqHost`/`rawHost`
+ *    (missed in `calendarSyncRoutes.ts` B303, `yandexCalendar.ts` + `vk/botRoutes.ts` B318).
+ *  - Class B (P1 BigInt precision loss): single-line OR multiline
+ *    `kopecksToNumericString(Number(...))` / `kopecksToRubles(Number(...))`
+ *    (missed across 5 waves incl. multiline `giftCertificateStage.ts:156-157`).
+ *  - Class C (P1 Ghost CSS token masked by `#hex` fallback): `var(--ghost, #hex)` across
+ *    `.css`/`.ts`/`.tsx`/`.js`/`.jsx` where `--ghost` is not declared in `01-tokens.css` or any CSS/JS
+ *    declaration (missed across 5 waves: `--rose-surface`, `--warning-strong`, `--info`,
+ *    `--amber-surface`, `--emerald-surface`).
+ */
+const HOST_HEADER_POISON_RE =
+	/(?:webcal:\/\/\$\{[^}]*(?:host|Host|headers|origin|hostname)[^}]*\}|(?:https?|wss?):\/\/\$\{[^}]*(?:\bheaders\s*(?:\??\.\s*(?:host|Host)|\[\s*["'`](?:x-forwarded-host|host)["'`]\s*\])|\b(?:req|request)\s*\.\s*hostname\b|\b(?:reqHost|rawHost|forwardedHost)\b)[^}]*\})/i;
+const KOPECKS_NUMBER_WRAP_RE = /\bkopecksTo(?:NumericString|Rubles)\s*\(\s*Number\s*\(/m;
+const GHOST_CSS_VAR_HEX_RE = /var\(\s*(--[\w-]+)\s*,\s*#[0-9a-fA-F]{3,8}\s*\)/g;
+const CSS_DECL_EXTRACT_RE = /(?:^|[{;}])\s*(--[\w-]+)\s*:/g;
+const CSS_AT_PROP_EXTRACT_RE = /@property\s+(--[\w-]+)/g;
+const JS_CUSTOM_PROP_DECL_RE = /setProperty\(\s*["'`](--[\w-]+)["'`]|["'`](--[\w-]+)["'`]\s*:/g;
+
+function stripCommentsPreserveLines(src) {
+	return src
+		.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+		.replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+}
+
+function defaultCollectKnownCssTokens(rootDir) {
+	const tokens = new Set();
+	const webSrc = path.resolve(rootDir, "apps/web/src");
+	if (!existsSync(webSrc)) return tokens;
+	const stack = [webSrc];
+	while (stack.length > 0) {
+		const dir = stack.pop();
+		let entries;
+		try {
+			entries = readdirSync(dir, { withFileTypes: true });
+		} catch {
+			continue;
+		}
+		for (const ent of entries) {
+			if (ent.name === "node_modules" || ent.name === "dist" || ent.name === "build" || ent.name === ".vite") continue;
+			const full = path.join(dir, ent.name);
+			if (ent.isDirectory()) {
+				stack.push(full);
+				continue;
+			}
+			if (!ent.isFile()) continue;
+			if (ent.name.endsWith(".css")) {
+				const clean = stripCommentsPreserveLines(readFileSync(full, "utf8"));
+				for (const m of clean.matchAll(CSS_DECL_EXTRACT_RE)) tokens.add(m[1]);
+				for (const m of clean.matchAll(CSS_AT_PROP_EXTRACT_RE)) tokens.add(m[1]);
+			} else if (/\.(?:tsx?|jsx?)$/.test(ent.name) && !isTestFile(full)) {
+				const raw = readFileSync(full, "utf8");
+				if (!raw.includes("--")) continue;
+				const clean = stripCommentsPreserveLines(raw);
+				for (const m of clean.matchAll(JS_CUSTOM_PROP_DECL_RE)) {
+					const name = m[1] || m[2];
+					if (name) tokens.add(name);
+				}
+			}
+		}
+	}
+	return tokens;
+}
+
+export function checkBatch339DiffGuards(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const rootDir = path.resolve(io.rootDir ?? process.cwd());
+	let cachedKnownTokens = io.knownCssTokens ?? null;
+	const getKnownTokens = () => {
+		if (cachedKnownTokens === null) cachedKnownTokens = defaultCollectKnownCssTokens(rootDir);
+		return cachedKnownTokens;
+	};
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		if (/^deleted file mode /m.test(chunk)) continue;
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (isTestFile(file) || isDocOrScriptFile(file)) continue;
+
+		const isJsTs = /\.(?:[cm]?[jt]sx?)$/.test(file);
+		const isCss = file.endsWith(".css");
+		const isPublicOriginSsot = file === "apps/api/src/lib/publicOrigin.ts";
+		const isMoneySsot = file === "packages/shared/src/money.ts";
+		const isWebTokenTarget = (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/")) && (isCss || isJsTs);
+		if (!isJsTs && !isWebTokenTarget) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let block = [];
+			let inBlockComment = false;
+
+			const flushBlock = () => {
+				if (block.length === 0) return;
+				const addedCleanLines = block.map((b) => b.clean);
+				const joined = addedCleanLines.join("\n");
+				const baseLine = block[0].lineNum;
+
+				// Class A: P0 Host-Header Poisoning (diff-only; exempt publicOrigin.ts SSOT & comments)
+				if (isJsTs && !isPublicOriginSsot) {
+					for (const b of block) {
+						if (!b.clean.includes("://") || !b.clean.includes("${")) continue;
+						const mA = HOST_HEADER_POISON_RE.exec(b.clean);
+						if (mA) {
+							violations.push({
+								file,
+								lineNum: b.lineNum,
+								pattern: {
+									rule: "ANTI_BLIND_HOST_HEADER_POISONING",
+									severity: "CRITICAL",
+									title: "P0 Host-Header Poisoning: URL собирается из сырого `Host` / `X-Forwarded-Host` / `hostname`",
+									message:
+										"ГДЕ ВРЕД: подменённый заголовок `Host` / `X-Forwarded-Host` отравляет `webcal://`, webhook URL и ссылки на оплату/портал (прецеденты `calendarSyncRoutes.ts` B303, `yandexCalendar.ts` + `vk/botRoutes.ts` B318)!\n" +
+										"       КАК ЧИНИТЬ: получай origin строго через `resolveSafePublicOrigin(request, { allowLocalhostFallback: false })` из `apps/api/src/lib/publicOrigin.ts` и возвращай `null` (fail-closed) если origin не доверен.",
+									gateKey: "SECURITY_AND_MED_REDLINES",
+								},
+								codeSnippet: mA[0].trim().slice(0, 140),
+							});
+						}
+					}
+				}
+
+				// Class B: P1 BigInt precision loss via kopecksToNumericString(Number(...)) / kopecksToRubles(Number(...))
+				// Checks contiguous added block so multiline `kopecksToNumericString(\n  Number(x)\n)` is caught!
+				if (isJsTs && !isMoneySsot && joined.includes("kopecksTo")) {
+					const mB = KOPECKS_NUMBER_WRAP_RE.exec(joined);
+					if (mB) {
+						const relLine = joined.slice(0, mB.index).split("\n").length - 1;
+						const hitLine = block[relLine]?.lineNum ?? baseLine;
+						violations.push({
+							file,
+							lineNum: hitLine,
+							pattern: {
+								rule: "ANTI_BLIND_KOPECKS_NUMBER_PRECISION_LOSS",
+								severity: "HIGH",
+								title: "Потеря точности BigInt: `kopecksToNumericString(Number(...))` / `kopecksToRubles(Number(...))`",
+								message:
+									"ГДЕ ВРЕД: обёртка `Number(...)` перед `kopecksToNumericString` / `kopecksToRubles` теряет точность `BIGINT > 2^53` и ломает денежный леджер (5 волн: B277/B297/B312/B320/B332, в т.ч. многострочный `giftCertificateStage.ts:156-157`)!\n" +
+									"       КАК ЧИНИТЬ: передавай `bigint` напрямую в `kopecksToNumericString(amountKopecks)` / `formatKopecksToRubles(amountKopecks)` без промежуточного `Number(...)`.",
+								gateKey: "DICE_AUDIT",
+							},
+							codeSnippet: joined.slice(mB.index, mB.index + 80).replace(/\s+/g, " ").trim(),
+						});
+					}
+				}
+
+				// Class C: P1 Ghost CSS token masked by `#hex` fallback (diff-only; checks 01-tokens.css + all CSS/JS custom props)
+				if (isWebTokenTarget && joined.includes("var(")) {
+					const knownTokens = getKnownTokens();
+					for (const b of block) {
+						if (!b.clean.includes("var(")) continue;
+						GHOST_CSS_VAR_HEX_RE.lastIndex = 0;
+						let mC;
+						while ((mC = GHOST_CSS_VAR_HEX_RE.exec(b.clean)) !== null) {
+							const tokenName = mC[1];
+							if (knownTokens.has(tokenName)) continue;
+							violations.push({
+								file,
+								lineNum: b.lineNum,
+								pattern: {
+									rule: "ANTI_BLIND_GHOST_CSS_TOKEN_HEX_FALLBACK",
+									severity: "HIGH",
+									title: `Фантомный CSS-токен \`${tokenName}\`, замаскированный \`#hex\` fallback`,
+									message:
+										`ГДЕ ВРЕД: \`${tokenName}\` не объявлен ни в \`01-tokens.css\`, ни в одном CSS/JS-файле — fallback \`#hex\` рисуется во ВСЕХ темах Light/Dark/Ocean/Night и ломает контраст (5 волн: B300/B310/B313/B323/B336: \`--rose-surface\`, \`--warning-strong\`, \`--info\`, \`--amber-surface\`, \`--emerald-surface\`)!\n` +
+										"       КАК ЧИНИТЬ: замени на канонический токен из `apps/web/src/styles/layers/01-tokens.css` (`--ok-bg`, `--ok-fg`, `--warn-bg`, `--warn-fg`, `--bad-bg`, `--bad-fg`, `--info-bg`, `--info-fg`, `--paper`, `--line`) либо объяви токен во всех темах.",
+								gateKey: "CSS_TOKENS",
+								},
+								codeSnippet: mC[0],
+							});
+						}
+					}
+				}
+
+				block = [];
+			};
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					const added = raw.slice(1);
+					const stripped = stripCommentsKeepStrings(added, inBlockComment);
+					inBlockComment = stripped.inBlock;
+					const trimmed = added.trimStart();
+					const isCommentOnly = trimmed.startsWith("//") || trimmed.startsWith("* ") || trimmed === "*";
+					if (!isCommentOnly && stripped.code.trim().length > 0) {
+						block.push({ lineNum, clean: stripped.code });
+					} else {
+						flushBlock();
+					}
+				} else {
+					flushBlock();
+					if (!raw.startsWith("-") && !raw.startsWith("\\")) {
+						lineNum++;
+						if (raw.startsWith(" ")) {
+							inBlockComment = stripCommentsKeepStrings(raw.slice(1), inBlockComment).inBlock;
+						}
+					}
+				}
+			}
+			flushBlock();
+		}
+	}
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -4685,6 +4899,7 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkFlexScrollChildrenShrink(diffText, io),
 		...checkReactDuplicateKeyStatus(diffText),
 		...checkBanNewSimulatorFiles(diffText),
+		...checkBatch339DiffGuards(diffText, io),
 		...checkRot058AstDiffGuards(diffText, io),
 	];
 	const lines = diffText.split("\n");
@@ -6876,6 +7091,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (rules.has("ANTI_BLIND_ORDER_804N_FAKE_SUBCODE") || rules.has("ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")) {
 		lines.push(" 2ag. [СЕМАНТИКА 804н]: не выдумывай подкоды (`A16.07.030.004/.005`, `A16.07.008.004/.005`, `A16.07.011.001`, `A16.07.002.099`) и сверяй код↔название по Номенклатуре 804н (ОПТГ `A06.07.004` ≠ КЛКТ `A06.07.013`, фторирование `A11.07.012` ≠ анестезия `B01.003.004.*`, отбеливание `A16.07.050` ≠ гигиена `A16.07.051`, снятие пломбы `A16.07.091` ≠ лекарство в канал `A16.07.030.003`)!");
 	}
+	if (rules.has("ANTI_BLIND_HOST_HEADER_POISONING") || rules.has("ANTI_BLIND_KOPECKS_NUMBER_PRECISION_LOSS") || rules.has("ANTI_BLIND_GHOST_CSS_TOKEN_HEX_FALLBACK")) {
+		lines.push(" 2ah. [BATCH339 P0/P1]: (A) не собирай URL из сырого `Host`/`X-Forwarded-Host` — только `resolveSafePublicOrigin(request, { allowLocalhostFallback: false })`; (B) передавай `bigint` напрямую в `kopecksToNumericString`/`formatKopecksToRubles` без `Number(...)`; (C) не маскируй необъявленные CSS-токены через `var(--ghost, #hex)` — бери токен из `01-tokens.css`!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
@@ -7053,6 +7271,36 @@ export function runSelfTest() {
 				hit.some((v) => v.pattern.rule === "ANTI_BLIND_TENANT_MUTATION_TX_REPLY") &&
 				clean.length === 0
 			);
+		})()],
+		// Batch339 Guard-Hardener self-test checks (diff-only Classes A/B/C)
+		["b339 host_header_poisoning pos+neg", (() => {
+			const hit1 = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/cal.ts", ["const u = `webcal://${req.headers.host}/feed.ics`;"]));
+			const hit2 = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/vk.ts", ["const u = `https://${req.headers['x-forwarded-host']}/hook`;"]));
+			const clean = [
+				...checkBatch339DiffGuards(mkDiff("apps/api/src/lib/publicOrigin.ts", ["const u = `https://${candidateHost}`;"])),
+				...checkBatch339DiffGuards(mkDiff("apps/api/src/routes/cal.ts", ["// webcal://${req.headers.host}/feed.ics"])),
+				...checkBatch339DiffGuards(mkDiff("apps/api/src/routes/__tests__/cal.test.ts", ["const u = `webcal://${req.headers.host}/feed.ics`;"])),
+				...checkBatch339DiffGuards(mkDiff("apps/api/src/routes/cal.ts", ["const u = `https://${safeOrigin}/feed.ics`;"])),
+			];
+			return hit1.length === 1 && hit2.length === 1 && clean.length === 0;
+		})()],
+		["b339 kopecks_number_wrap single+multiline pos+neg", (() => {
+			const hitSingle = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/pay.ts", ["const s = kopecksToNumericString(Number(balKop));"]));
+			const hitRubles = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/pay.ts", ["const r = kopecksToRubles(Number(balKop));"]));
+			const hitMulti = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/pay.ts", ["const s = kopecksToNumericString(", "  Number(balKop),", ");"]));
+			const clean = checkBatch339DiffGuards(mkDiff("apps/api/src/routes/pay.ts", ["const s = kopecksToNumericString(balKop);"]));
+			return hitSingle.length === 1 && hitRubles.length === 1 && hitMulti.length === 1 && clean.length === 0;
+		})()],
+		["b339 ghost_css_token_hex_fallback pos+neg", (() => {
+			const tokens = new Set(["--ok-bg", "--paper"]);
+			const hit = checkBatch339DiffGuards(mkDiff("apps/web/src/components/Card.tsx", ['style={{ background: "var(--amber-surface, #fffbeb)" }}']), { knownCssTokens: tokens });
+			const hitCss = checkBatch339DiffGuards(mkDiff("apps/web/src/styles/x.css", [".chip { background: var(--rose-surface, #fff1f2); }"]), { knownCssTokens: tokens });
+			const clean = [
+				...checkBatch339DiffGuards(mkDiff("apps/web/src/components/Card.tsx", ['style={{ background: "var(--ok-bg, #dcfce7)" }}']), { knownCssTokens: tokens }),
+				...checkBatch339DiffGuards(mkDiff("apps/web/src/styles/x.css", ["/* background: var(--amber-surface, #fffbeb); */"]), { knownCssTokens: tokens }),
+				...checkBatch339DiffGuards(mkDiff("apps/web/src/components/__tests__/Card.test.tsx", ['style={{ background: "var(--amber-surface, #fffbeb)" }}']), { knownCssTokens: tokens }),
+			];
+			return hit.length === 1 && hitCss.length === 1 && clean.length === 0;
 		})()],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
