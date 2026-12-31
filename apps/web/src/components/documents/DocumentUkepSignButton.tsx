@@ -20,8 +20,8 @@ export function DocumentUkepSignButton({
 	if (logic.hasPlugin === null) {
 		return (
 			<div className="flex items-center justify-center p-3 text-sm text-[var(--ink-muted)] bg-[var(--paper-soft)] rounded-lg border border-[var(--line)]">
-				<Loader2 className="dente-icon-spin mr-2 w-4 h-4" />
-				<span>Проверка плагина КриптоПро...</span>
+				<Loader2 className="dente-icon-spin mr-2 w-4 h-4 text-current shrink-0" aria-hidden="true" />
+				<span>Проверяем плагин КриптоПро</span>
 			</div>
 		);
 	}
@@ -46,26 +46,26 @@ export function DocumentUkepSignButton({
 
 			{logic.certificatesState === "loading" ? (
 				<div className="flex items-center text-xs text-[var(--ink-muted)] p-3">
-					<Loader2 className="dente-icon-spin mr-2 w-3.5 h-3.5" />
-					Чтение личного хранилища сертификатов КриптоПро...
+					<Loader2 className="dente-icon-spin mr-2 w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
+					Читаем личное хранилище сертификатов КриптоПро
 				</div>
 			) : logic.certificatesState === "failed" ? (
-				<div className="text-xs p-3 border border-amber-200 dark:border-amber-900/30 rounded mb-3 text-amber-800 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20" role="status">
+				<div className="text-xs p-3 border border-[var(--warn-border)] rounded-lg mb-3 text-[var(--warn-fg)] bg-[var(--warn-bg)]" role="status">
 					<strong className="block mb-1 font-semibold">Хранилище сертификатов не прочитано:</strong>
-					{logic.certificatesFailureDetail && <p className="mb-1 leading-relaxed">{logic.certificatesFailureDetail}</p>}
-					<p className="mb-2 text-[var(--ink-muted)]">{CERTIFICATE_STORE_ADVICE}</p>
+					{logic.certificatesFailureDetail && <p className="mb-1 leading-relaxed text-[var(--ink)]">{logic.certificatesFailureDetail}</p>}
+					<p className="mb-2 text-[var(--ink)]">{CERTIFICATE_STORE_ADVICE}</p>
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
 						onClick={() => void logic.loadCertificates()}
-						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 					>
 						Проверить снова
 					</DenteButton>
 				</div>
 			) : logic.certificates.length === 0 ? (
-				<div className="text-xs p-3 border border-dashed border-[var(--line)] rounded mb-3 text-[var(--ink-muted)] bg-[var(--paper-soft)]" role="status">
+				<div className="text-xs p-3 border border-dashed border-[var(--line)] rounded-lg mb-3 text-[var(--ink-muted)] bg-[var(--paper-soft)]" role="status">
 					<strong className="block mb-1 font-semibold text-[var(--ink)]">Личных сертификатов в хранилище не найдено.</strong>
 					<p className="mb-2 text-[var(--ink-muted)]">{CERTIFICATE_STORE_ADVICE}</p>
 					<DenteButton
@@ -73,7 +73,7 @@ export function DocumentUkepSignButton({
 						variant="secondary"
 						size="sm"
 						onClick={() => void logic.loadCertificates()}
-						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 					>
 						Проверить снова
 					</DenteButton>
@@ -106,13 +106,13 @@ export function DocumentUkepSignButton({
 				aria-busy={logic.isSigning || undefined}
 				leftIcon={
 					logic.isSigning ? (
-						<Loader2 className="dente-icon-spin w-4 h-4" />
+						<Loader2 className="dente-icon-spin w-4 h-4 text-current shrink-0" aria-hidden="true" />
 					) : (
-						<FileSignature className="w-4 h-4" />
+						<FileSignature className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 					)
 				}
 			>
-				{logic.isSigning ? "Идет подписание... Введите PIN на токене" : "Подписать УКЭП (КриптоПро)"}
+				{logic.isSigning ? "Идёт подписание — введите PIN на токене" : "Подписать УКЭП (КриптоПро)"}
 			</DenteButton>
 		</DenteCard>
 	);

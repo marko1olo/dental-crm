@@ -208,12 +208,12 @@ export function SmartParsePreview({
 
 	const renderComplexNotice = () => (
 		<div className="space-y-2 text-sm">
-			<div className="flex flex-col border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
-				<span className="bg-[var(--paper-soft)] text-[var(--primary)] p-2 rounded-lg text-xs font-semibold mb-2 border border-[var(--line)] flex items-center gap-1.5">
-					<Zap className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+			<div className="flex flex-col border-b border-[var(--line)] pb-2 mb-2">
+				<span className="bg-[var(--paper-soft)] text-[var(--primary-text)] p-2 rounded-lg text-xs font-semibold mb-2 border border-[var(--line)] flex items-center gap-1.5">
+					<Zap className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 					Требуется клинический разбор
 				</span>
-				<p className="text-slate-600 dark:text-slate-300 text-xs leading-relaxed mb-2">
+				<p className="text-[var(--ink-2)] text-xs leading-relaxed mb-2">
 					{dictationComplexHint(type)}
 				</p>
 				{rawText && (
@@ -232,7 +232,7 @@ export function SmartParsePreview({
 		if (data?.isAiTask) return renderComplexNotice();
 		if (!data || Object.keys(data).length === 0) {
 			return (
-				<div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+				<div className="text-sm text-[var(--muted)] leading-relaxed">
 					{dictationEmptyHint("schedule")}
 				</div>
 			);
@@ -240,69 +240,69 @@ export function SmartParsePreview({
 		return (
 			<div className="space-y-2 text-sm">
 				{data.action === "cancel" && (
-					<div className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center">
-						Отмена записи
-						<span className="bg-red-500 text-white px-2 py-0.5 rounded-full text-[10px]">
+					<div className="bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] p-2 rounded-lg text-xs font-semibold flex justify-between items-center gap-2">
+						<span>Отмена записи</span>
+						<span className="bg-[var(--paper)] border border-[var(--bad-line)] text-[var(--bad-fg)] px-2 py-0.5 rounded-full text-[10px] shrink-0">
 							Отмена
 						</span>
 					</div>
 				)}
 				{data.action === "reschedule" && (
-					<div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center">
-						Перенос записи
-						<span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-[10px]">
+					<div className="bg-[var(--info-bg)] border border-[var(--info-border)] text-[var(--info-fg)] p-2 rounded-lg text-xs font-semibold flex justify-between items-center gap-2">
+						<span>Перенос записи</span>
+						<span className="bg-[var(--paper)] border border-[var(--info-border)] text-[var(--info-fg)] px-2 py-0.5 rounded-full text-[10px] shrink-0">
 							Перенос
 						</span>
 					</div>
 				)}
 				{data.patientId && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Пациент:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">Найдено в базе ✓</span>
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Пациент:</span>
+						<span className="font-medium text-[var(--ink)]">Найдено в базе ✓</span>
 					</div>
 				)}
 				{data.patientName && !data.patientId && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Пациент:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Пациент:</span>
+						<span className="font-medium text-[var(--ink)]">
 							{data.patientName}
 						</span>
 					</div>
 				)}
 				{data.doctorUserId && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Врач:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">Найден в базе ✓</span>
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Врач:</span>
+						<span className="font-medium text-[var(--ink)]">Найден в базе ✓</span>
 					</div>
 				)}
 				{data.startsAt && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Время:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Время:</span>
+						<span className="font-medium text-[var(--ink)]">
 							{formatDate(data.startsAt)} в {formatTime(data.startsAt)}
 						</span>
 					</div>
 				)}
 				{data.timeStr && !data.startsAt && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Время:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Время:</span>
+						<span className="font-medium text-[var(--ink)]">
 							{data.dateStr ? `${data.dateStr} в ` : ""}{data.timeStr}
 						</span>
 					</div>
 				)}
 				{(data.reason || data.service) && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Услуга:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Услуга:</span>
+						<span className="font-medium text-[var(--ink)]">
 							{data.reason || data.service}
 						</span>
 					</div>
 				)}
 				{(data.comment || data.note) && (
 					<div className="flex flex-col pt-1">
-						<span className="text-slate-500 dark:text-slate-400 text-xs mb-1">Заметка:</span>
-						<span className="bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg text-amber-900 dark:text-amber-200 italic text-xs">
+						<span className="text-[var(--muted)] text-xs mb-1">Заметка:</span>
+						<span className="bg-[var(--warn-bg)] border border-[var(--warn-border)] p-2 rounded-lg text-[var(--warn-fg)] italic text-xs">
 							{data.comment || data.note}
 						</span>
 					</div>
@@ -315,16 +315,16 @@ export function SmartParsePreview({
 		if (data?.isAiTask) return renderComplexNotice();
 		if (!data?.serviceName) {
 			return (
-				<div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+				<div className="text-sm text-[var(--muted)] leading-relaxed">
 					{dictationEmptyHint("prices")}
 				</div>
 			);
 		}
 		return (
 			<div className="space-y-2 text-sm">
-				<div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 p-2 rounded-lg text-xs font-semibold flex justify-between items-center mb-2">
-					Добавить в прейскурант
-					<span className="bg-emerald-600 dark:bg-emerald-500 text-white px-2 py-0.5 rounded-full text-[10px]">
+				<div className="bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-fg)] p-2 rounded-lg text-xs font-semibold flex justify-between items-center gap-2 mb-2">
+					<span>Добавить в прейскурант</span>
+					<span className="bg-[var(--paper)] border border-[var(--ok-border)] text-[var(--ok-fg)] px-2 py-0.5 rounded-full text-[10px] shrink-0">
 						Новая услуга
 					</span>
 				</div>
@@ -335,7 +335,7 @@ export function SmartParsePreview({
 				{data.price !== null && data.price !== undefined && (
 					<div className="flex justify-between border-b border-[var(--line-subtle)] pb-1">
 						<span className="text-[var(--ink-muted)]">Цена:</span>
-						<span className="font-bold text-emerald-600 dark:text-emerald-400">{data.price} ₽</span>
+						<span className="font-bold text-[var(--ok-fg)] dente-money">{data.price} ₽</span>
 					</div>
 				)}
 				{data.category && (
@@ -354,7 +354,7 @@ export function SmartParsePreview({
 		if (data?.isAiTask) return renderComplexNotice();
 		if (!data || Object.keys(data).length === 0) {
 			return (
-				<div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+				<div className="text-sm text-[var(--muted)] leading-relaxed">
 					{dictationEmptyHint("patient")}
 				</div>
 			);
@@ -362,27 +362,27 @@ export function SmartParsePreview({
 		return (
 			<div className="space-y-2 text-sm">
 				{data.fullName && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">ФИО:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">{data.fullName}</span>
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">ФИО:</span>
+						<span className="font-medium text-[var(--ink)]">{data.fullName}</span>
 					</div>
 				)}
 				{data.phone && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Телефон:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">{data.phone}</span>
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Телефон:</span>
+						<span className="font-medium text-[var(--ink)]">{data.phone}</span>
 					</div>
 				)}
 				{data.birthDate && (
-					<div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-1">
-						<span className="text-slate-500 dark:text-slate-400">Дата рождения:</span>
-						<span className="font-medium text-slate-800 dark:text-slate-200">{data.birthDate}</span>
+					<div className="flex justify-between border-b border-[var(--line)] pb-1">
+						<span className="text-[var(--muted)]">Дата рождения:</span>
+						<span className="font-medium text-[var(--ink)]">{data.birthDate}</span>
 					</div>
 				)}
 				{data.notes && (
 					<div className="flex flex-col pt-1">
-						<span className="text-slate-500 dark:text-slate-400 text-xs mb-1">Заметки:</span>
-						<span className="bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg text-amber-900 dark:text-amber-200 italic text-xs">
+						<span className="text-[var(--muted)] text-xs mb-1">Заметки:</span>
+						<span className="bg-[var(--warn-bg)] border border-[var(--warn-border)] p-2 rounded-lg text-[var(--warn-fg)] italic text-xs">
 							{data.notes}
 						</span>
 					</div>
@@ -398,7 +398,7 @@ export function SmartParsePreview({
 			(!data.toothUpdates?.length && !Object.keys(data.emkUpdates || {}).length)
 		) {
 			return (
-				<div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+				<div className="text-sm text-[var(--muted)] leading-relaxed">
 					{dictationEmptyHint("visit")}
 				</div>
 			);
@@ -407,7 +407,7 @@ export function SmartParsePreview({
 			<div className="space-y-2 text-sm max-h-[300px] overflow-y-auto pr-2">
 				{data.toothUpdates && data.toothUpdates.length > 0 && (
 					<div className="mb-2">
-						<span className="text-slate-500 dark:text-slate-400 block mb-1">Зубы:</span>
+						<span className="text-[var(--muted)] block mb-1">Зубы:</span>
 						<div className="flex flex-wrap gap-1">
 							{data.toothUpdates.map(
 								(t, toothIndex: number) => (
@@ -417,7 +417,7 @@ export function SmartParsePreview({
 												? `tooth-${t.code}`
 												: `tooth-${t.state || "update"}-${toothIndex}`
 										}
-										className="bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs border border-blue-100 dark:border-blue-900"
+										className="bg-[var(--info-bg)] text-[var(--info-fg)] px-2 py-0.5 rounded text-xs border border-[var(--info-border)]"
 									>
 										{t.code}: {t.state}
 									</span>
@@ -439,9 +439,9 @@ export function SmartParsePreview({
 						return (
 							<div
 								key={k}
-								className="flex flex-col border-t border-slate-100 dark:border-slate-800 pt-1 mt-1"
+								className="flex flex-col border-t border-[var(--line)] pt-1 mt-1"
 							>
-								<span className="text-slate-500 dark:text-slate-400 text-xs mb-1">{label}:</span>
+								<span className="text-[var(--muted)] text-xs mb-1">{label}:</span>
 								<span className="font-medium text-[var(--ink)] text-xs whitespace-pre-wrap">
 									{typeof v === "string" ? v : String(v)}
 								</span>
@@ -456,8 +456,8 @@ export function SmartParsePreview({
 		if (isAiLoading) {
 			return (
 				<div className="flex flex-col items-center justify-center p-6 space-y-3">
-					<div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
-					<p className="text-sm text-teal-700 dark:text-teal-300 font-medium">
+					<div className="w-8 h-8 border-4 border-[var(--primary)] border-t-transparent rounded-full animate-spin"></div>
+					<p className="text-sm text-[var(--primary-text)] font-medium">
 						Разбираем надиктованное…
 					</p>
 				</div>
@@ -482,7 +482,7 @@ export function SmartParsePreview({
 					`[SmartParsePreview] неизвестный контекст диктовки: ${type}`,
 				);
 				return (
-					<div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+					<div className="text-sm text-[var(--muted)] leading-relaxed">
 						Здесь диктовка пока не поддерживается. Заполните поля вручную или выберите из каталога.
 					</div>
 				);
@@ -494,11 +494,11 @@ export function SmartParsePreview({
 	return (
 		<div
 			data-testid="smart-parse-preview"
-			className="dente-popover-enter absolute left-0 top-full mt-2 w-[400px] bg-[var(--paper)] text-[var(--ink)] rounded-xl shadow-xl border border-[var(--line)] overflow-hidden z-50"
+			className="dente-popover-enter absolute left-0 top-full mt-2 w-[400px] max-w-[calc(100vw-2rem)] bg-[var(--paper)] text-[var(--ink)] rounded-xl shadow-xl border border-[var(--line)] overflow-hidden z-50"
 		>
 					<div className="bg-[var(--paper-soft)] border-b border-[var(--line)] p-3 flex justify-between items-center">
 						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-							<CheckCircle2 className="w-4 h-4 text-emerald-500" />
+							<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
 							Результат распознавания
 						</h4>
 						<DenteButton
@@ -506,15 +506,16 @@ export function SmartParsePreview({
 							variant="ghost"
 							size="sm"
 							onClick={onClose}
+							aria-label="Закрыть"
 							className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							leftIcon={<X className="h-4 w-4" />}
+							leftIcon={<X className="h-4 w-4 text-current shrink-0" aria-hidden="true" />}
 						/>
 					</div>
 
 					<div className="p-4">
 						{aiError && (
-							<div className="bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 p-2.5 rounded-lg mb-3 text-xs flex items-start gap-2 border border-red-200 dark:border-red-800">
-								<AlertTriangle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+							<div role="alert" className="bg-[var(--bad-bg)] text-[var(--bad-fg)] p-2.5 rounded-lg mb-3 text-xs flex items-start gap-2 border border-[var(--bad-line)]">
+								<AlertTriangle className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 								<span>{aiError}</span>
 							</div>
 						)}

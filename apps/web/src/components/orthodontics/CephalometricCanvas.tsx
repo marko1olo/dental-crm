@@ -15,6 +15,7 @@ import { ZoomIn, ZoomOut, RotateCcw, Ruler, Hand } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteFileDropzone } from "../ui/DenteFileDropzone";
 import { showToast } from "../GlobalToast";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { resolveOcclusalPlane } from "./cephalometric/cephalometricEngine";
 import {
 	TRG_MAX_MM_PER_PIXEL,
@@ -571,9 +572,10 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 				<div
 					role="alert"
 					data-testid="ceph-image-load-error"
-					className="m-4 max-w-md rounded-xl border border-amber-500/40 bg-[var(--palette-graphite-900)] p-4 text-center text-xs text-[var(--palette-graphite-200)] space-y-2"
+					style={DARKROOM_TOKEN_SCOPE}
+					className="m-4 max-w-md rounded-xl border border-[var(--warn-border)] bg-[var(--palette-graphite-900)] p-4 text-center text-xs text-[var(--palette-graphite-200)] space-y-2"
 				>
-					<div className="font-semibold text-amber-300">Не удалось отобразить снимок ТРГ</div>
+					<div className="font-semibold text-[var(--warn-fg)]">Не удалось отобразить снимок ТРГ</div>
 					<p className="m-0 text-[var(--palette-graphite-300)]">Проверьте формат файла и загрузите снимок снова (PNG, JPEG, DICOM или PDF).</p>
 					<DenteFileDropzone
 						testId="ceph-dropzone-retry"
@@ -644,7 +646,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							{showPolygon && pS && pN && pA && pB && pMe && pGo && (
 								<polygon
 									points={`${pS.x},${pS.y} ${pN.x},${pN.y} ${pA.x},${pA.y} ${pB.x},${pB.y} ${pPog ? `${pPog.x},${pPog.y} ` : ""}${pGn ? `${pGn.x},${pGn.y} ` : ""}${pMe.x},${pMe.y} ${pGo.x},${pGo.y}`}
-									fill={darkroom ? "rgba(13, 148, 136, 0.14)" : "var(--primary-subtle, rgba(13, 148, 136, 0.08))"}
+									fill={darkroom ? "rgba(13, 148, 136, 0.14)" : "var(--primary-subtle)"}
 									stroke="var(--primary)"
 									strokeWidth="1.5"
 									strokeDasharray="4 3"

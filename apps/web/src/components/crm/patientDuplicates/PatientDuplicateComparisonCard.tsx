@@ -39,22 +39,29 @@ const SideColumn: React.FC<SideColumnProps> = ({ side, role }) => {
 			className={
 				isKeep
 					? "rounded-xl border-2 border-[var(--primary)]/60 bg-[var(--paper)] p-3 sm:p-4 flex flex-col justify-between gap-2.5"
-					: "rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/50 dark:bg-amber-950/20 p-3 sm:p-4 flex flex-col justify-between gap-2.5"
+					: "rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-3 sm:p-4 flex flex-col justify-between gap-2.5"
 			}
 		>
 			<div className="space-y-2">
 				<div className="flex items-center justify-between gap-2">
-					<DenteBadge tone={isKeep ? "success" : "warning"}>
-						<span className="inline-flex items-center gap-1">
-							{isKeep ? (
-								<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-							) : (
-								<Archive className="w-3.5 h-3.5 shrink-0" />
-							)}
-							{isKeep ? "Остаётся" : "Архивируется"}
+					{isKeep ? (
+						<DenteBadge tone="success">
+							<span className="inline-flex items-center gap-1">
+								<CheckCircle2 className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
+								Остаётся
+							</span>
+						</DenteBadge>
+					) : (
+						<span className="inline-flex rounded-full bg-[var(--paper)] shrink-0">
+							<DenteBadge tone="warning">
+								<span className="inline-flex items-center gap-1">
+									<Archive className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
+									Архивируется
+								</span>
+							</DenteBadge>
 						</span>
-					</DenteBadge>
-					<span className="text-[11px] font-medium text-[var(--ink-muted)]">
+					)}
+					<span className={`text-[11px] font-medium ${isKeep ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}>
 						{isKeep ? "Основная карта" : "Перенесётся и закроется"}
 					</span>
 				</div>
@@ -63,7 +70,7 @@ const SideColumn: React.FC<SideColumnProps> = ({ side, role }) => {
 					<div className="text-sm font-bold text-[var(--ink)] break-words">
 						{side.fullName}
 					</div>
-					<div className="mt-1 space-y-0.5 text-xs text-[var(--ink-muted)]">
+					<div className={`mt-1 space-y-0.5 text-xs ${isKeep ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}>
 						<div>{formatBirthDate(side.birthDate)}</div>
 						<div>{side.phone ?? "Телефон не указан"}</div>
 						{side.email ? <div className="break-all">{side.email}</div> : null}
@@ -71,7 +78,13 @@ const SideColumn: React.FC<SideColumnProps> = ({ side, role }) => {
 				</div>
 			</div>
 
-			<dl className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[var(--line)] text-xs">
+			<dl
+				className={
+					isKeep
+						? "grid grid-cols-3 gap-2 pt-2.5 border-t border-[var(--line)] text-xs"
+						: "grid grid-cols-3 gap-2 rounded-lg bg-[var(--paper)] border border-[var(--warn-border)] px-2.5 py-2 text-xs"
+				}
+			>
 				<div>
 					<dt className="text-[11px] text-[var(--ink-muted)]">Визиты</dt>
 					<dd className="font-semibold text-[var(--ink)] font-mono tabular-nums mt-0.5">
@@ -83,9 +96,9 @@ const SideColumn: React.FC<SideColumnProps> = ({ side, role }) => {
 					<dd
 						className={
 							balance.tone === "debt"
-								? "font-semibold text-rose-600 dark:text-rose-400 font-mono tabular-nums mt-0.5"
+								? "font-semibold text-[var(--bad-fg)] font-mono tabular-nums mt-0.5"
 								: balance.tone === "credit"
-									? "font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5"
+									? "font-semibold text-[var(--ok-fg)] font-mono tabular-nums mt-0.5"
 									: "font-semibold text-[var(--ink)] font-mono tabular-nums mt-0.5"
 						}
 					>
@@ -159,9 +172,9 @@ export const PatientDuplicateComparisonCard: React.FC<PatientDuplicateComparison
 			{candidate.caution ? (
 				<div
 					role="note"
-					className="flex items-start gap-2 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+					className="flex items-start gap-2 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--warn-fg)]"
 				>
-					<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+					<AlertTriangle className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 					<span>{candidate.caution}</span>
 				</div>
 			) : null}

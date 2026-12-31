@@ -33,40 +33,40 @@ export const InvoiceCardIdentity: React.FC<InvoiceCardIdentityProps> = ({
 	return (
 		<div className="flex items-start gap-3 min-w-0 flex-1">
 			<div
-				className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+				className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${
 					isPaid
-						? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+						? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
 						: isWarranty
-						? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20"
-						: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+						? "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]"
+						: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 				}`}
 			>
-				{isPaid ? <CheckCircle2 size={20} /> : isWarranty ? <ShieldCheck size={20} /> : <Clock size={20} />}
+				{isPaid ? <CheckCircle2 size={20} className="text-current shrink-0" aria-hidden="true" /> : isWarranty ? <ShieldCheck size={20} className="text-current shrink-0" aria-hidden="true" /> : <Clock size={20} className="text-current shrink-0" aria-hidden="true" />}
 			</div>
 
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-2 flex-wrap">
-					<span className="font-mono text-xs font-extrabold text-[var(--ink,#0f172a)]">{inv.number}</span>
-					<span className="text-xs text-[var(--muted,#64748b)]">• {inv.date}</span>
+					<span className="font-mono text-xs font-extrabold text-[var(--ink)]">{inv.number}</span>
+					<span className="text-xs text-[var(--muted)]">• {inv.date}</span>
 					<span
 						className={`px-2 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
 							isPaid
-								? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+								? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
 								: isWarranty
-								? "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200 dark:border-purple-800"
-								: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+								? "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]"
+								: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 						}`}
 					>
 						{isPaid ? "Оплачено" : isWarranty ? "Гарантия 100% (0 ₽)" : "К оплате"}
 					</span>
 				</div>
 
-				<h4 className="text-sm font-bold text-[var(--ink,#0f172a)] mt-0.5 truncate" title={inv.patientName}>
+				<h4 className="text-sm font-bold text-[var(--ink)] mt-0.5 truncate" title={inv.patientName}>
 					{inv.patientName}
 				</h4>
 
-				<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)] mt-0.5 flex-wrap">
-					<span>Врач: <strong className="text-[var(--ink,#0f172a)] font-medium">{inv.doctorName}</strong></span>
+				<div className="flex items-center gap-2 text-xs text-[var(--muted)] mt-0.5 flex-wrap">
+					<span>Врач: <strong className="text-[var(--ink)] font-medium">{inv.doctorName}</strong></span>
 					<span>•</span>
 					<span>Услуг: {(inv.items || []).length}</span>
 					{methodLabel && (

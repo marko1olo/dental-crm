@@ -43,14 +43,14 @@ export const PanelLoadFailure: React.FC<{
 		<div
 			role="alert"
 			style={{ gridColumn: "1 / -1", width: "100%" }}
-			className={`flex flex-col sm:flex-row items-start gap-3 p-3.5 rounded-lg border text-xs leading-relaxed bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-100 dark:border-amber-900 ${className}`.trim()}
+			className={`flex flex-col sm:flex-row items-start gap-3 p-3.5 rounded-lg border text-xs leading-relaxed bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)] ${className}`.trim()}
 		>
 			<div className="flex items-start gap-2.5 flex-1 min-w-0 w-full">
-				<AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+				<AlertTriangle size={15} className="mt-0.5 text-current shrink-0" aria-hidden="true" />
 				{/* min-w-0 + break-words: причина отказа длиннее строки и обязана переноситься, а не обрезаться. */}
 				<div className="flex-1 min-w-0 break-words">
-					<div className="font-semibold text-amber-950 dark:text-amber-100">{text.title}</div>
-					<div className="mt-0.5 text-amber-900/90 dark:text-amber-200/90">{text.hint}</div>
+					<div className="font-semibold text-[var(--warn-fg)]">{text.title}</div>
+					<div className="mt-0.5 text-[var(--ink)]">{text.hint}</div>
 				</div>
 			</div>
 			{/*
@@ -63,7 +63,7 @@ export const PanelLoadFailure: React.FC<{
 					size="sm"
 					className="shrink-0 self-start sm:self-auto"
 					onClick={onRetry}
-					leftIcon={<RefreshCw size={13} aria-hidden="true" />}
+					leftIcon={<RefreshCw size={13} className="text-current shrink-0" aria-hidden="true" />}
 				>
 					{text.retryLabel}
 				</DenteButton>

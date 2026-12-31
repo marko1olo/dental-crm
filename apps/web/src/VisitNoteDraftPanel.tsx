@@ -175,7 +175,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 				"Плановый осмотр полости рта. Соматически здоров. Жалоб нет. Зубные ряды интактны, слизистая оболочка физиологической нормы.";
 			setTranscript(text);
 			showToast(
-				"Подставлен стандартный протокол осмотра. Собираю черновик...",
+				"Подставлен стандартный протокол осмотра. Собираем черновик.",
 				"info",
 				5000,
 			);
@@ -300,13 +300,13 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 		if (onApply) {
 			onApply(SOMATIC_NORM_DRAFT);
 			showToast(
-				"Применен пресет: Соматически здоров / норма. Заметка приёма обновлена.",
+				"Применён шаблон: Соматически здоров / норма. Заметка приёма обновлена.",
 				"success",
 				7000,
 			);
 		} else {
 			showToast(
-				"Применен пресет: Соматически здоров / норма.",
+				"Применён шаблон: Соматически здоров / норма.",
 				"success",
 				5000,
 			);
@@ -339,7 +339,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 					</p>
 				</div>
 				{qualityLabel && (
-					<span className="text-[11px] px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 shrink-0">
+					<span className="text-[11px] px-2.5 py-1 rounded-lg border border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)] shrink-0">
 						{qualityLabel}
 						{typeof draft?.quality?.confidence === "number"
 							? ` · ${Math.round(draft.quality.confidence * 100)}%`
@@ -349,7 +349,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 			</div>
 
 			{!patientId ? (
-				<p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-xl px-3 py-2">
+				<p className="text-xs text-[var(--warn-fg)] bg-[var(--warn-bg)] border border-[var(--warn-border)] rounded-xl px-3 py-2">
 					Выберите пациента на приёме — без карточки сервер не соберёт черновик.
 				</p>
 			) : (
@@ -384,7 +384,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 								data-testid="btn-draft-somatic-norm-one-click"
 								onClick={applySomaticNormQuick}
 								title="Зафиксировать статус «Соматически здоров / норма»"
-								leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								leftIcon={<Check className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
 							>
 								Норма
 							</DenteButton>
@@ -404,7 +404,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 			)}
 
 			{error && (
-				<p className="mt-3 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-xl px-3 py-2">
+				<p role="alert" className="mt-3 text-xs text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-line)] rounded-xl px-3 py-2">
 					{error}
 				</p>
 			)}
@@ -436,13 +436,13 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 						(draft.quality.detectedToothCodes ?? []).length > 0 && (
 							<p className="text-xs text-muted">
 								Зубы:{" "}
-								<span className="font-mono font-semibold text-teal-600 dark:text-teal-400">
+								<span className="font-mono font-semibold text-[var(--primary-text)]">
 									{(draft.quality.detectedToothCodes ?? []).join(", ")}
 								</span>
 							</p>
 						)}
 					{draft.warnings && (draft.warnings ?? []).length > 0 && (
-						<ul className="text-xs text-amber-800 dark:text-amber-200 list-disc pl-4 space-y-0.5">
+						<ul className="text-xs text-[var(--warn-fg)] list-disc pl-4 space-y-0.5">
 							{(draft.warnings ?? []).map((w) => (
 								<li key={w}>{w}</li>
 							))}

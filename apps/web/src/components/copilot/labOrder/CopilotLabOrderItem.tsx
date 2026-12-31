@@ -20,7 +20,7 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
     label: order.status || 'В работе',
     bg: 'var(--paper-soft)',
     fg: 'var(--muted)',
-    icon: <Package className="w-3 h-3" />,
+    icon: <Package className="w-3 h-3 text-current shrink-0" />,
   };
   const etaText = order.eta || order.delivery_date ? formatDateTime(String(order.eta || order.delivery_date)) : null;
   const teethText = order.teeth ? order.teeth.join(', ') : order.tooth_number || order.tooth;
@@ -40,10 +40,10 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
 
         {shade && (
           <span
-            className="px-2 py-0.5 text-xs font-bold rounded-md bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700/50 shrink-0 shadow-xs flex items-center gap-1"
+            className="px-2 py-0.5 text-xs font-bold rounded-md bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0 shadow-xs flex items-center gap-1"
             title={`VITA расцветка: ${shade}`}
           >
-            <Sparkles className="w-3 h-3 text-amber-500" />
+            <Sparkles className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
             <span>{`VITA ${shade}`}</span>
           </span>
         )}

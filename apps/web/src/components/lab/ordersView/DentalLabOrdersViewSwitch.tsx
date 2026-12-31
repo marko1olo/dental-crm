@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, FlaskConical, Loader2, Plus } from "lucide-react";
+import { AlertCircle, FlaskConical, Loader2, Plus, RefreshCw } from "lucide-react";
 import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 import { LabOrdersTable } from "./LabOrdersTable";
 import { LabOrderCardsGrid } from "./LabOrderCardsGrid";
@@ -15,7 +15,7 @@ export interface DentalLabOrdersViewSwitchProps {
 
 export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchProps): React.JSX.Element {
 	const {
-		isLoading, error, viewMode, filteredOrders,
+		isLoading, error, fetchOrders, viewMode, filteredOrders,
 		openMenuOrderId, setOpenMenuOrderId, setSelectedTimelineOrderId,
 		handleOpenNewOrder, handleOpenEditOrder, handleOpenPrintOrder,
 		handleAttachBitePhoto, handleTechnicianComment, handleRepeatFitting, handleReclamation,
@@ -34,20 +34,36 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 	if (isLoading) {
 		return (
 			<div className="p-12 text-center text-[var(--ink-muted)] flex items-center justify-center gap-2">
-				<Loader2 className="w-5 h-5 animate-spin text-[var(--primary-text)]" />
-				<span>Загрузка нарядов лаборатории...</span>
+				<Loader2 className="w-5 h-5 animate-spin text-[var(--primary-text)] shrink-0" aria-hidden="true" />
+				<span>Загружаем наряды лаборатории</span>
 			</div>
 		);
 	}
 
 	if (error) {
 		return (
-			<div className="p-6 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 rounded-2xl text-rose-700 dark:text-rose-300 flex items-center gap-3">
-				<AlertCircle className="w-5 h-5 shrink-0" />
-				<div>
-					<div className="font-bold">Не удалось загрузить наряды лаборатории</div>
-					<div className="text-xs">{error}</div>
+			<div
+				role="alert"
+				data-testid="lab-orders-load-error"
+				className="p-4 sm:p-5 bg-[var(--bad-bg)] border border-[var(--bad-line)] rounded-2xl text-[var(--bad-fg)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+			>
+				<div className="flex items-start gap-3 min-w-0">
+					<AlertCircle className="w-5 h-5 text-current shrink-0 mt-0.5" aria-hidden="true" />
+					<div className="min-w-0">
+						<div className="font-bold">Не удалось загрузить наряды лаборатории</div>
+						<div className="text-xs text-[var(--ink)] mt-0.5">{error}</div>
+					</div>
 				</div>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					className="shrink-0 self-start sm:self-auto"
+					onClick={() => void fetchOrders()}
+					leftIcon={<RefreshCw className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+				>
+					Повторить
+				</DenteButton>
 			</div>
 		);
 	}

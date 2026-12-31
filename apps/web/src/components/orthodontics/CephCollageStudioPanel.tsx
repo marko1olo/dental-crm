@@ -17,6 +17,7 @@ import {
 	type CephAnalysisRecord,
 } from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrintEngine";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -308,9 +309,10 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 			{isTemplateMode ? (
 				<div
 					data-testid="ceph-template-mode-banner"
-					className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-xs text-amber-200"
+					style={DARKROOM_TOKEN_SCOPE}
+					className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 flex items-start gap-2 text-xs text-[var(--warn-fg)]"
 				>
-					<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+					<ShieldAlert className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 					<span>
 						Шаблонная разметка (укажите точки): углы, наложение и заключение не подставляются автоматически до разметки снимка пациента.
 					</span>
@@ -426,9 +428,12 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 			</div>
 
 			{advisory ? (
-				<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-xs">
-					<div className="flex items-start gap-2 text-amber-300 font-medium">
-						<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+				<div
+					style={DARKROOM_TOKEN_SCOPE}
+					className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-3 space-y-2 text-xs"
+				>
+					<div className="flex items-start gap-2 text-[var(--warn-fg)] font-medium">
+						<ShieldAlert className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 						<span>{advisory.advisoryOnlyNoticeRu}</span>
 					</div>
 					<div className="text-[var(--palette-graphite-200)]">{advisory.measurementSummaryDraftRu}</div>
@@ -444,7 +449,11 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				</div>
 			) : null}
 			{analysesError ? (
-				<div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs text-amber-200">
+				<div
+					role="alert"
+					style={DARKROOM_TOKEN_SCOPE}
+					className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--warn-fg)]"
+				>
 					<span>{analysesError}</span>
 					<DenteButton
 						type="button"

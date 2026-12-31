@@ -17,20 +17,20 @@ export interface PatientHeaderDocBadgesProps {
 
 const CONTRACT_CONFIG = {
 	issued: {
-		cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
-		icon: <FileCheck size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />,
+		cls: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
+		icon: <FileCheck size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "Договор: Подписан",
 		title: "Договор на оказание медицинских услуг подписан",
 	},
 	draft: {
-		cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
-		icon: <FileText size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />,
+		cls: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		icon: <FileText size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "Договор: Черновик",
 		title: "Договор в статусе черновика",
 	},
 	none: {
 		cls: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]",
-		icon: <FileText size={11} className="shrink-0 opacity-60" />,
+		icon: <FileText size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "Договор: Не оформлен",
 		title: "Договор не оформлен",
 	},
@@ -38,20 +38,20 @@ const CONTRACT_CONFIG = {
 
 const CONSENT_CONFIG = {
 	issued: {
-		cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
-		icon: <ShieldCheck size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />,
+		cls: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
+		icon: <ShieldCheck size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "ИДС: Подписано",
 		title: "Информированное добровольное согласие на лечение подписано",
 	},
 	draft: {
-		cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
-		icon: <Clock size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />,
+		cls: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		icon: <Clock size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "ИДС: Черновик",
 		title: "Информированное добровольное согласие на лечение в статусе черновика",
 	},
 	none: {
-		cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
-		icon: <ShieldAlert size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />,
+		cls: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		icon: <ShieldAlert size={11} className="text-current shrink-0" aria-hidden="true" />,
 		label: "ИДС: Требуется",
 		title: "Требуется оформить согласие на лечение перед началом приёма",
 	},
@@ -89,11 +89,11 @@ export const PatientHeaderDocBadges: React.FC<PatientHeaderDocBadgesProps> = ({
 			</span>
 			{nextDate && (
 				<span
-					className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal)]/30 text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+					className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
 					title={`Следующий приём: ${nextDate.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: clinicTimezone })}`}
 					data-testid="header-next-appointment-badge"
 				>
-					<Clock size={10} className="shrink-0" />
+					<Clock size={10} className="text-current shrink-0" aria-hidden="true" />
 					<span className="truncate max-w-[170px] sm:max-w-[240px]">
 						Приём: {nextDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: clinicTimezone })} {nextDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimezone })}
 					</span>

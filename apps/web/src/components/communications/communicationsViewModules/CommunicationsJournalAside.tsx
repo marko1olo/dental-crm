@@ -23,7 +23,7 @@ export function CommunicationsJournalAside({
 					)}
 				</div>
 				{journal.undeliveredLabel && (
-					<p className="text-xs font-semibold text-[var(--bad-fg,#b42318)] mb-2" role="alert">
+					<p className="text-xs font-semibold text-[var(--bad-fg)] mb-2" role="alert">
 						{journal.undeliveredLabel} — пациенты этого не получили. Причина отказа по каждому сообщению видна в «Отправке сообщений», раздел «Журнал отправки».
 					</p>
 				)}
@@ -31,9 +31,9 @@ export function CommunicationsJournalAside({
 					<p className="text-xs text-[var(--muted)] mb-2">{journal.pendingLabel}.</p>
 				)}
 				{journal.phase === "failed" ? (
-					<div role="alert" className="p-3 rounded-lg border text-xs leading-relaxed bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-100 dark:border-amber-900">
-						<div className="font-semibold">{journal.title}.</div>
-						<div className="mt-0.5">{journal.hint}</div>
+					<div role="alert" className="p-3 rounded-lg border text-xs leading-relaxed bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]">
+						<div className="font-semibold text-[var(--warn-fg)]">{journal.title}.</div>
+						<div className="mt-0.5 text-[var(--ink)]">{journal.hint}</div>
 					</div>
 				) : journal.phase === "empty" ? (
 					<div className="flex-1 flex items-center justify-center">
