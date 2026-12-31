@@ -14,6 +14,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { kopecksToRub } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	defineStreamRoute,
 	defineTenantQuery,
@@ -50,19 +51,19 @@ async function readXReportDbSnapshot(tx: TenantDb, orgId: string) {
 			),
 		);
 
-	let totalCashKop = 0;
-	let totalIncomeKop = 0;
-	let totalExpenseKop = 0;
+	let totalCashKop = 0n;
+	let totalIncomeKop = 0n;
+	let totalExpenseKop = 0n;
 
 	for (const b of boxes) {
 		if (b.type === "main") {
-			totalCashKop += Number(b.balanceKopecks ?? 0);
+			totalCashKop += b.balanceKopecks ?? 0n;
 		}
 	}
 
 	for (const s of openShifts) {
-		totalIncomeKop += Number(s.incomeTotalKopecks ?? 0);
-		totalExpenseKop += Number(s.expenseTotalKopecks ?? 0);
+		totalIncomeKop += s.incomeTotalKopecks ?? 0n;
+		totalExpenseKop += s.expenseTotalKopecks ?? 0n;
 	}
 
 	return {
@@ -107,6 +108,11 @@ async function buildShiftReconciliationPayload(tx: TenantDb, orgId: string) {
 	const now = new Date();
 	const totals = await calculateShiftTenderTotals(tx, orgId, primaryShift, mainBox, now);
 
+	const startingBalanceKopSafe = requireSafeKopecksNumber(
+		primaryShift.startBalanceKopecks,
+		"cash_box_shifts.start_balance_kopecks",
+	);
+
 	return {
 		success: true,
 		hasOpenShift: true,
@@ -114,8 +120,8 @@ async function buildShiftReconciliationPayload(tx: TenantDb, orgId: string) {
 		shiftNumber: primaryShift.shiftNumber,
 		openedAt: primaryShift.openedAt,
 		cashierId: primaryShift.openedByUserId,
-		startingBalanceRub: kopecksToRub(Number(primaryShift.startBalanceKopecks ?? 0)),
-		startingBalanceKopecks: Number(primaryShift.startBalanceKopecks ?? 0),
+		startingBalanceRub: kopecksToRub(startingBalanceKopSafe),
+		startingBalanceKopecks: startingBalanceKopSafe,
 		expectedCashInDrawerRub: totals.expectedCashInDrawerRub,
 		incomeCashRub: totals.incomeCashRub,
 		incomeElectronicRub: totals.incomeElectronicRub,
@@ -147,6 +153,18 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	) => {
 		const shiftStatus: "open" | "closed" =
 			dbSnapshot.openShiftsCount > 0 ? "open" : "closed";
+		const totalCashKopSafe = requireSafeKopecksNumber(
+			dbSnapshot.totalCashKop,
+			"cash_boxes.balance_kopecks",
+		);
+		const totalIncomeKopSafe = requireSafeKopecksNumber(
+			dbSnapshot.totalIncomeKop,
+			"cash_box_shifts.income_total_kopecks",
+		);
+		const totalExpenseKopSafe = requireSafeKopecksNumber(
+			dbSnapshot.totalExpenseKop,
+			"cash_box_shifts.expense_total_kopecks",
+		);
 		return {
 			success: true,
 			reportType: "x_report" as const,
@@ -155,12 +173,12 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			openedAt: dbSnapshot.openedAt ?? params.now,
 			printedAt: params.now.toISOString(),
 			cashierFullName: params.cashierFullName,
-			totalCashInDrawerRub: kopecksToRub(dbSnapshot.totalCashKop),
-			totalCashInDrawerKopecks: dbSnapshot.totalCashKop,
-			totalIncomeRub: kopecksToRub(dbSnapshot.totalIncomeKop),
-			totalIncomeKopecks: dbSnapshot.totalIncomeKop,
-			totalExpenseRub: kopecksToRub(dbSnapshot.totalExpenseKop),
-			totalExpenseKopecks: dbSnapshot.totalExpenseKop,
+			totalCashInDrawerRub: kopecksToRub(totalCashKopSafe),
+			totalCashInDrawerKopecks: totalCashKopSafe,
+			totalIncomeRub: kopecksToRub(totalIncomeKopSafe),
+			totalIncomeKopecks: totalIncomeKopSafe,
+			totalExpenseRub: kopecksToRub(totalExpenseKopSafe),
+			totalExpenseKopecks: totalExpenseKopSafe,
 			openShiftsCount: dbSnapshot.openShiftsCount,
 			boxesCount: dbSnapshot.boxesCount,
 			kktResult: params.kktResult,

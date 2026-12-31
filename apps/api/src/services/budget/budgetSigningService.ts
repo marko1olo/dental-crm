@@ -9,6 +9,7 @@ import {
 	rublesToKopecks,
 	safeParseKopecks,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
@@ -163,7 +164,10 @@ export async function completeBudgetSigning({
 		normalizedExpectedName.length > 0 &&
 		normalizeSignerName(parsedSignData.signerName ?? "") !== normalizedExpectedName;
 
-	const primaryNetKopecks = Number(budget.netTotalKopecks ?? 0);
+	const primaryNetKopecks = requireSafeKopecksNumber(
+		budget.netTotalKopecks,
+		"portal_budget_tokens.net_total_kopecks",
+	);
 	const docData = JSON.stringify({
 		token: budget.token,
 		planId: budget.planId,
@@ -294,8 +298,14 @@ export async function completeBudgetSigning({
 					anchorRawTier === "economy" || anchorRawTier === "premium"
 						? anchorRawTier
 						: "optimum";
-				const baseNetKopecks = Number(budget.netTotalKopecks ?? 0);
-				const baseDiscountKopecks = Number(budget.discountKopecks ?? 0);
+				const baseNetKopecks = requireSafeKopecksNumber(
+					budget.netTotalKopecks,
+					"portal_budget_tokens.net_total_kopecks",
+				);
+				const baseDiscountKopecks = requireSafeKopecksNumber(
+					budget.discountKopecks,
+					"portal_budget_tokens.discount_kopecks",
+				);
 
 				let overrideTotalKopecks: number | undefined;
 				let overrideTotalRub: string | number | undefined;
@@ -369,6 +379,14 @@ export async function completeBudgetSigning({
 					updatedPlan?.planDiscountKopecks != null
 						? BigInt(updatedPlan.planDiscountKopecks)
 						: 0n;
+				const resolvedPlanTotalKopecksSafe = requireSafeKopecksNumber(
+					resolvedPlanTotalKopecks,
+					"treatment_plans.total_price_kopecks",
+				);
+				const resolvedPlanDiscountKopecksSafe = requireSafeKopecksNumber(
+					resolvedPlanDiscountKopecks,
+					"treatment_plans.plan_discount_kopecks",
+				);
 				await createInvoiceForApprovedPlan(tx, {
 					organizationId: budget.organizationId,
 					patientId: budget.patientId,
@@ -378,10 +396,10 @@ export async function completeBudgetSigning({
 					planDiscountKopecks: resolvedPlanDiscountKopecks,
 					planTotalPriceRub:
 						overrideTotalRub ??
-						kopecksToRubles(resolvedPlanTotalKopecks),
+						kopecksToRubles(resolvedPlanTotalKopecksSafe),
 					discountMode: updatedPlan?.discountMode ?? "plan_fixed",
 					planDiscountPercent: updatedPlan?.planDiscountPercent ? Number(updatedPlan.planDiscountPercent) : 0,
-					planDiscountRub: kopecksToRubles(resolvedPlanDiscountKopecks),
+					planDiscountRub: kopecksToRubles(resolvedPlanDiscountKopecksSafe),
 				});
 
 				// Журнал аудита пишется строго внутри единой ACID-транзакции tx
@@ -617,9 +635,24 @@ export async function generateBudgetPortalToken(
 									title: it.name || "Стоматологическая услуга",
 									toothNumber: it.toothNumber ? Number(it.toothNumber) : null,
 									quantity: qty,
-									priceRub: kopecksToRubles(Number(priceKopBig)),
-									discountRub: kopecksToRubles(Number(discItemKopBig)),
-									totalRub: kopecksToRubles(Number(totalItemKopBig)),
+									priceRub: kopecksToRubles(
+										requireSafeKopecksNumber(
+											priceKopBig,
+											"treatment_plan_items_new.price_kopecks",
+										),
+									),
+									discountRub: kopecksToRubles(
+										requireSafeKopecksNumber(
+											discItemKopBig,
+											"treatment_plan_items_new.discount_kopecks",
+										),
+									),
+									totalRub: kopecksToRubles(
+										requireSafeKopecksNumber(
+											totalItemKopBig,
+											"treatment_plan_items_new.line_total_kopecks",
+										),
+									),
 								};
 							});
 							loadedItemsTotalKopBig = accTotal;
@@ -665,9 +698,15 @@ export async function generateBudgetPortalToken(
 				title: it.title,
 				toothNumber: it.toothNumber ?? null,
 				quantity: rawQty,
-				priceRub: kopecksToRubles(Number(priceKopBig)),
-				discountRub: kopecksToRubles(Number(discItemKopBig)),
-				totalRub: kopecksToRubles(Number(totalItemKopBig)),
+				priceRub: kopecksToRubles(
+					requireSafeKopecksNumber(priceKopBig, "budget_item.price_kopecks"),
+				),
+				discountRub: kopecksToRubles(
+					requireSafeKopecksNumber(discItemKopBig, "budget_item.discount_kopecks"),
+				),
+				totalRub: kopecksToRubles(
+					requireSafeKopecksNumber(totalItemKopBig, "budget_item.line_total_kopecks"),
+				),
 			};
 		});
 		loadedItemsTotalKopBig = accTotal;

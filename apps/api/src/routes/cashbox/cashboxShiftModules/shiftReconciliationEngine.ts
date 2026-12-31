@@ -17,6 +17,7 @@ import {
 	validateTenderParity,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
@@ -144,15 +145,15 @@ export async function calculateShiftTenderTotals(
 		}
 	}
 
-	let totalIntroductionsKop = 0;
-	let totalWithdrawalsKop = 0;
-	let opsIncomeCashKop = 0;
-	let opsAdvanceDepositCashKop = 0;
-	let opsReturnCashKop = 0;
-	let opsOperationalExpenseKop = 0;
+	let totalIntroductionsKop = 0n;
+	let totalWithdrawalsKop = 0n;
+	let opsIncomeCashKop = 0n;
+	let opsAdvanceDepositCashKop = 0n;
+	let opsReturnCashKop = 0n;
+	let opsOperationalExpenseKop = 0n;
 
 	for (const op of ops) {
-		const amtKop = Number(op.amountKopecks ?? 0);
+		const amtKop = op.amountKopecks ?? 0n;
 		const meta = isPlainRecord(op.metadata) ? op.metadata : null;
 		const isAdvanceOffsetOp = meta?.isAdvanceOffset === true;
 		const isAdvanceDepositOp =
@@ -249,14 +250,14 @@ export async function calculateShiftTenderTotals(
 		absorbDmsInMain = !hasDedicatedDms;
 	}
 
-	let cashKop = 0;
-	let cardKop = 0;
-	let sbpKop = 0;
-	let advanceKop = 0;
-	let advanceDepositTotalKop = 0;
-	let advanceDepositCashKop = 0;
-	let insuranceKop = 0;
-	let returnKop = 0;
+	let cashKop = 0n;
+	let cardKop = 0n;
+	let sbpKop = 0n;
+	let advanceKop = 0n;
+	let advanceDepositTotalKop = 0n;
+	let advanceDepositCashKop = 0n;
+	let insuranceKop = 0n;
+	let returnKop = 0n;
 
 	// Для подотчетного счета (expenses) выручка от пациентов строго 0
 	if (!isExpensesBox) {
@@ -280,9 +281,9 @@ export async function calculateShiftTenderTotals(
 				continue;
 			}
 
-			const amtKop = Number(p.amountKopecks ?? 0);
+			const amtKop = p.amountKopecks ?? 0n;
 			// Negative ledger rows represent return outflows already captured in opsReturnCashKop.
-			if (amtKop <= 0) {
+			if (amtKop <= 0n) {
 				continue;
 			}
 
@@ -362,7 +363,10 @@ export async function calculateShiftTenderTotals(
 	// Для дополнительной кассы филиала (extra) наличный приход берется строго из ее собственных операций ops
 	if (isExtraBox) {
 		cashKop = opsIncomeCashKop;
-		advanceDepositCashKop = Math.max(advanceDepositCashKop, opsAdvanceDepositCashKop);
+		advanceDepositCashKop =
+			opsAdvanceDepositCashKop > advanceDepositCashKop
+				? opsAdvanceDepositCashKop
+				: advanceDepositCashKop;
 	} else if (isMainBox) {
 		if (opsIncomeCashKop > cashKop) {
 			cashKop = opsIncomeCashKop;
@@ -376,36 +380,70 @@ export async function calculateShiftTenderTotals(
 	}
 
 	// Only explicit return/refund operations belong in returnKop (host/operational expenses stay separate)
-	if (opsReturnCashKop > 0 && (isMainBox || isExtraBox || (isCashlessBox && !isDmsBox && !isAccountBox))) {
+	if (opsReturnCashKop > 0n && (isMainBox || isExtraBox || (isCashlessBox && !isDmsBox && !isAccountBox))) {
 		returnKop = opsReturnCashKop;
 	}
 
-	const incomeCashRub = kopecksToRub(cashKop);
-	const incomeElectronicRub = kopecksToRub(cardKop);
-	const incomeSbpRub = kopecksToRub(sbpKop);
-	const advanceOffsetRub = kopecksToRub(advanceKop);
-	const advanceDepositsRub = kopecksToRub(advanceDepositTotalKop);
-	const insuranceTotalRub = kopecksToRub(insuranceKop);
-	const returnTotalRub = kopecksToRub(returnKop);
-	const operationalExpenseRub = kopecksToRub(opsOperationalExpenseKop);
-	const totalIntroductionsRub = kopecksToRub(totalIntroductionsKop);
-	const totalWithdrawalsRub = kopecksToRub(totalWithdrawalsKop);
+	const incomeCashRub = kopecksToRub(
+		requireSafeKopecksNumber(cashKop, "shift.income_cash_kopecks"),
+	);
+	const incomeElectronicRub = kopecksToRub(
+		requireSafeKopecksNumber(cardKop, "shift.income_electronic_kopecks"),
+	);
+	const incomeSbpRub = kopecksToRub(
+		requireSafeKopecksNumber(sbpKop, "shift.income_sbp_kopecks"),
+	);
+	const advanceOffsetRub = kopecksToRub(
+		requireSafeKopecksNumber(advanceKop, "shift.advance_offset_kopecks"),
+	);
+	const advanceDepositsRub = kopecksToRub(
+		requireSafeKopecksNumber(advanceDepositTotalKop, "shift.advance_deposits_kopecks"),
+	);
+	const insuranceTotalRub = kopecksToRub(
+		requireSafeKopecksNumber(insuranceKop, "shift.insurance_total_kopecks"),
+	);
+	const returnTotalRub = kopecksToRub(
+		requireSafeKopecksNumber(returnKop, "shift.return_total_kopecks"),
+	);
+	const operationalExpenseRub = kopecksToRub(
+		requireSafeKopecksNumber(opsOperationalExpenseKop, "shift.operational_expense_kopecks"),
+	);
+	const totalIntroductionsRub = kopecksToRub(
+		requireSafeKopecksNumber(totalIntroductionsKop, "shift.total_introductions_kopecks"),
+	);
+	const totalWithdrawalsRub = kopecksToRub(
+		requireSafeKopecksNumber(totalWithdrawalsKop, "shift.total_withdrawals_kopecks"),
+	);
 
 	const netRevenueRub = kopecksToRub(
-		cashKop + cardKop + sbpKop + advanceKop + insuranceKop - returnKop,
+		requireSafeKopecksNumber(
+			cashKop + cardKop + sbpKop + advanceKop + insuranceKop - returnKop,
+			"shift.net_revenue_kopecks",
+		),
 	);
 
 	// Expected physical cash in drawer = start + cashIncome + cashAdvanceDeposits + introductions - withdrawals - operationalExpenses - cashReturns
-	const startKop = Number(shift.startBalanceKopecks ?? 0);
-	const expectedCashKop =
-		startKop +
-		cashKop +
-		advanceDepositCashKop +
-		totalIntroductionsKop -
-		totalWithdrawalsKop -
-		opsOperationalExpenseKop -
-		returnKop;
-	const expectedCashInDrawerRub = kopecksToRub(expectedCashKop);
+	const startKop = shift.startBalanceKopecks ?? 0n;
+	const expectedCashInDrawerRub =
+		targetBox?.type === "main"
+			? kopecksToRub(
+					requireSafeKopecksNumber(
+						startKop +
+							cashKop +
+							advanceDepositCashKop +
+							totalIntroductionsKop -
+							totalWithdrawalsKop -
+							opsOperationalExpenseKop -
+							returnKop,
+						"shift.expected_cash_in_drawer_kopecks",
+					),
+				)
+			: kopecksToRub(
+					requireSafeKopecksNumber(
+						targetBox?.balanceKopecks,
+						"cash_boxes.balance_kopecks",
+					),
+				);
 
 	return {
 		incomeCashRub,
@@ -417,10 +455,7 @@ export async function calculateShiftTenderTotals(
 		returnTotalRub,
 		operationalExpenseRub,
 		netRevenueRub,
-		expectedCashInDrawerRub:
-			targetBox?.type === "main"
-				? expectedCashInDrawerRub
-				: kopecksToRub(Number(targetBox?.balanceKopecks ?? 0)),
+		expectedCashInDrawerRub,
 		totalIntroductionsRub,
 		totalWithdrawalsRub,
 	};
@@ -522,8 +557,9 @@ export async function reconcileSingleShift(
 	const calculatedTotals = await calculateShiftTenderTotals(tx, orgId, shift, targetBox, now);
 
 	const isPhysicalCashBox = targetBox?.type === "main" || targetBox?.type === "extra";
-	const boxBalanceKop = Number(targetBox?.balanceKopecks ?? 0);
-	const boxBalanceRubSafe = kopecksToRub(boxBalanceKop);
+	const boxBalanceRubSafe = kopecksToRub(
+		requireSafeKopecksNumber(targetBox?.balanceKopecks, "cash_boxes.balance_kopecks"),
+	);
 	const expectedCash = isPhysicalCashBox
 		? targetBox?.type === "main"
 			? calculatedTotals.expectedCashInDrawerRub
@@ -595,16 +631,31 @@ export async function reconcileSingleShift(
 	const zReportData = buildZReportDataPayload({
 		now,
 		cashierFullName: input.cashierFullName ?? null,
-		startingBalanceRub: kopecksToRub(Number(shift.startBalanceKopecks ?? 0)),
+		startingBalanceRub: kopecksToRub(
+			requireSafeKopecksNumber(
+				shift.startBalanceKopecks,
+				"cash_box_shifts.start_balance_kopecks",
+			),
+		),
 		finalBalanceRub,
 		incomeTotalRub:
 			netRevenueRub + returnTotalRub > 0
 				? kopecksToRub(rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub))
-				: kopecksToRub(Number(shift.incomeTotalKopecks ?? 0)),
+				: kopecksToRub(
+						requireSafeKopecksNumber(
+							shift.incomeTotalKopecks,
+							"cash_box_shifts.income_total_kopecks",
+						),
+					),
 		expenseTotalRub:
 			combinedExpenseRub > 0
 				? combinedExpenseRub
-				: kopecksToRub(Number(shift.expenseTotalKopecks ?? 0)),
+				: kopecksToRub(
+						requireSafeKopecksNumber(
+							shift.expenseTotalKopecks,
+							"cash_box_shifts.expense_total_kopecks",
+						),
+					),
 		countedCashRub,
 		incomeCashRub,
 		incomeElectronicRub,

@@ -63,7 +63,7 @@ export async function processCashboxPayment(
 		{
 			orgId,
 			effectiveMutationId: ctx.effectiveMutationId,
-			amountKopecks: Number(ctx.totalKopecks),
+			amountKopecks: ctx.totalKopecks.toString(),
 			method: ctx.body.method,
 		},
 		"Starting cashbox payment transaction pipeline",

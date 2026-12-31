@@ -21,6 +21,7 @@ import {
 import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
 import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { resolveVerifiedActorUserId } from "../../../security/resolveVerifiedActorUserId.js";
 import { TreatmentPlanRouteError } from "../treatmentPlanRouteError.js";
 
@@ -166,7 +167,12 @@ export async function handleSignTreatmentPlanPep(
 			discountMode: planToLock.discountMode ?? "plan_fixed",
 			totalPriceKopecks: planToLock.totalPriceKopecks ? String(planToLock.totalPriceKopecks) : null,
 			planDiscountKopecks: planToLock.planDiscountKopecks ? String(planToLock.planDiscountKopecks) : null,
-			totalPriceRub: kopecksToRubles(Number(planToLock.totalPriceKopecks ?? 0)),
+			totalPriceRub: kopecksToRubles(
+				requireSafeKopecksNumber(
+					planToLock.totalPriceKopecks,
+					"treatment_plans.total_price_kopecks",
+				),
+			),
 			signerName: patientFullName,
 			signerPhone: targetPhone,
 			stages: loadedStages
@@ -243,12 +249,22 @@ export async function handleSignTreatmentPlanPep(
 				patientId: planToLock.patientId,
 				planId,
 				planName: updated.name || planToLock.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? planToLock.totalPriceKopecks ?? 0)),
+				planTotalPriceRub: kopecksToRubles(
+					requireSafeKopecksNumber(
+						updated.totalPriceKopecks ?? planToLock.totalPriceKopecks,
+						"treatment_plans.total_price_kopecks",
+					),
+				),
 				discountMode: updated.discountMode || planToLock.discountMode,
 				planDiscountPercent: updated.planDiscountPercent
 					? Number(updated.planDiscountPercent)
 					: (planToLock.planDiscountPercent ? Number(planToLock.planDiscountPercent) : 0),
-				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? planToLock.planDiscountKopecks ?? 0)),
+				planDiscountRub: kopecksToRubles(
+					requireSafeKopecksNumber(
+						updated.planDiscountKopecks ?? planToLock.planDiscountKopecks,
+						"treatment_plans.plan_discount_kopecks",
+					),
+				),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : (planToLock.planDiscountKopecks != null ? BigInt(planToLock.planDiscountKopecks) : null),
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : (planToLock.totalPriceKopecks != null ? BigInt(planToLock.totalPriceKopecks) : null),
 			});

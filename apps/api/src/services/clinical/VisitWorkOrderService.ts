@@ -12,6 +12,7 @@
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
@@ -355,9 +356,24 @@ export class VisitWorkOrderService {
 						title: existing.title,
 						toothCode: existing.toothCode,
 						quantity: Number(existing.quantity),
-						unitPriceRub: kopecksToRubles(Number(existing.unitPriceKopecks ?? 0)),
-						discountRub: kopecksToRubles(Number(existing.discountKopecks ?? 0)),
-						priceRub: kopecksToRubles(Number(existing.priceKopecks ?? 0)),
+						unitPriceRub: kopecksToRubles(
+							requireSafeKopecksNumber(
+								existing.unitPriceKopecks,
+								"treatment_items.unit_price_kopecks",
+							),
+						),
+						discountRub: kopecksToRubles(
+							requireSafeKopecksNumber(
+								existing.discountKopecks,
+								"treatment_items.discount_kopecks",
+							),
+						),
+						priceRub: kopecksToRubles(
+							requireSafeKopecksNumber(
+								existing.priceKopecks,
+								"treatment_items.price_kopecks",
+							),
+						),
 						order804nCode: null,
 						status: existing.status,
 						isAlreadyApplied: true,

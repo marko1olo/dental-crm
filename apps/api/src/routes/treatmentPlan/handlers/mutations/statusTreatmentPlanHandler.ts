@@ -2,6 +2,7 @@ import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,
@@ -128,15 +129,24 @@ export async function handleApproveTreatmentPlan(
 				planGroupId: planToLock.planGroupId,
 			});
 
+			const approvedTotalKopecksSafe = requireSafeKopecksNumber(
+				updated.totalPriceKopecks,
+				"treatment_plans.total_price_kopecks",
+			);
+			const approvedDiscountKopecksSafe = requireSafeKopecksNumber(
+				updated.planDiscountKopecks,
+				"treatment_plans.plan_discount_kopecks",
+			);
+
 			invoice = await createInvoiceForApprovedPlan(executor, {
 				organizationId,
 				patientId: planToLock.patientId,
 				planId: id,
 				planName: updated.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? 0)),
+				planTotalPriceRub: kopecksToRubles(approvedTotalKopecksSafe),
 				discountMode: updated.discountMode,
 				planDiscountPercent: updated.planDiscountPercent ? Number(updated.planDiscountPercent) : 0,
-				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? 0)),
+				planDiscountRub: kopecksToRubles(approvedDiscountKopecksSafe),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : null,
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});
@@ -154,7 +164,7 @@ export async function handleApproveTreatmentPlan(
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_APPROVED",
-				reason: `План лечения «${updated.name}» утвержден (сумма: ${kopecksToRubles(Number(updated.totalPriceKopecks ?? 0))} ₽)`,
+				reason: `План лечения «${updated.name}» утвержден (сумма: ${kopecksToRubles(approvedTotalKopecksSafe)} ₽)`,
 			});
 		}
 
@@ -305,10 +315,20 @@ export async function handleUpdateTreatmentPlanStatus(
 				patientId: planToLock.patientId,
 				planId: id,
 				planName: updated.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(Number(updated.totalPriceKopecks ?? 0)),
+				planTotalPriceRub: kopecksToRubles(
+					requireSafeKopecksNumber(
+						updated.totalPriceKopecks,
+						"treatment_plans.total_price_kopecks",
+					),
+				),
 				discountMode: updated.discountMode,
 				planDiscountPercent: updated.planDiscountPercent ? Number(updated.planDiscountPercent) : 0,
-				planDiscountRub: kopecksToRubles(Number(updated.planDiscountKopecks ?? 0)),
+				planDiscountRub: kopecksToRubles(
+					requireSafeKopecksNumber(
+						updated.planDiscountKopecks,
+						"treatment_plans.plan_discount_kopecks",
+					),
+				),
 				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : null,
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});

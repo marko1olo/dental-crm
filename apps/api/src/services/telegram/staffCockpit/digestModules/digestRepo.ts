@@ -5,6 +5,7 @@ import {
 	tomorrowDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import type { TenantDb } from "../../../../db/client.js";
 import {
 	appointments,
@@ -173,7 +174,7 @@ export async function fetchExecutiveEveningMetricsInTx(
 	let cardKopecks = 0n;
 	let sbpKopecks = 0n;
 	for (const p of paymentRows) {
-		const rawKop = toBigIntKopecksSafe(p.amountKopecks ?? 0);
+		const rawKop = toBigIntKopecksSafe(p.amountKopecks);
 		if (rawKop === null) continue;
 		if (p.status === "refunded" || rawKop < 0n) {
 			refundedKopecks += rawKop < 0n ? -rawKop : rawKop;
@@ -212,8 +213,9 @@ export async function fetchExecutiveEveningMetricsInTx(
 
 	let attrNetKop = 0n;
 	for (const a of attrRows) {
-		const gRaw = toBigIntKopecksSafe(a.grossAmountKopecks ?? 0) ?? 0n;
-		const rRaw = toBigIntKopecksSafe(a.refundedKopecks ?? 0) ?? 0n;
+		const gRaw = toBigIntKopecksSafe(a.grossAmountKopecks);
+		const rRaw = toBigIntKopecksSafe(a.refundedKopecks);
+		if (gRaw === null || rRaw === null) continue;
 		const g = gRaw > 0n ? gRaw : 0n;
 		const r = rRaw > 0n ? rRaw : 0n;
 		attrNetKop += g > r ? g - r : 0n;
@@ -269,13 +271,27 @@ export async function fetchExecutiveEveningMetricsInTx(
 	return {
 		targetDate,
 		metrics: {
-			totalRevenue: kopecksToRubles(Number(totalKopecks)),
-			cashRevenue: kopecksToRubles(Number(cashKopecks)),
-			cardRevenue: kopecksToRubles(Number(cardKopecks)),
-			sbpRevenue: kopecksToRubles(Number(sbpKopecks)),
-			refundedRub: kopecksToRubles(Number(refundedKopecks)),
-			netCashRub: kopecksToRubles(Number(netKopecks)),
-			autopilotAttributedRub: kopecksToRubles(Number(attrNetKop)),
+			totalRevenue: kopecksToRubles(
+				requireSafeKopecksNumber(totalKopecks, "digest.metrics.total_revenue_kopecks"),
+			),
+			cashRevenue: kopecksToRubles(
+				requireSafeKopecksNumber(cashKopecks, "digest.metrics.cash_revenue_kopecks"),
+			),
+			cardRevenue: kopecksToRubles(
+				requireSafeKopecksNumber(cardKopecks, "digest.metrics.card_revenue_kopecks"),
+			),
+			sbpRevenue: kopecksToRubles(
+				requireSafeKopecksNumber(sbpKopecks, "digest.metrics.sbp_revenue_kopecks"),
+			),
+			refundedRub: kopecksToRubles(
+				requireSafeKopecksNumber(refundedKopecks, "digest.metrics.refunded_kopecks"),
+			),
+			netCashRub: kopecksToRubles(
+				requireSafeKopecksNumber(netKopecks, "digest.metrics.net_cash_kopecks"),
+			),
+			autopilotAttributedRub: kopecksToRubles(
+				requireSafeKopecksNumber(attrNetKop, "digest.metrics.autopilot_attributed_kopecks"),
+			),
 			totalAppointments: appRows.length,
 			confirmedAppointments,
 			completedAppointments,
