@@ -159,7 +159,7 @@ export function resolveSbpManualCheckMessage(remoteStatus: string | undefined | 
 }
 
 export function useSbpPolling(props: SbpDynamicQrCardProps) {
-	const { sumRub, orderId, invoiceId, patientName, clinicLegalName, ttlSeconds = 300, onPaymentSuccess, hideManualConfirm = false } = props;
+	const { sumRub, orderId, invoiceId, patientId, patientName, clinicLegalName, ttlSeconds = 300, onPaymentSuccess, hideManualConfirm = false } = props;
 	const [status, setStatus] = useState<"loading" | "awaiting" | "paid" | "expired" | "unavailable">("loading");
 	const [secondsLeft, setSecondsLeft] = useState<number>(ttlSeconds);
 	const [isCopied, setIsCopied] = useState<boolean>(false);
@@ -175,7 +175,7 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 		setStatus("loading");
 		setQrErrorRu(null);
 		const result = await fetchSbpDynamicQr({
-			sumRub, orderId, invoiceId, patientName, clinicLegalName, ttlSeconds, operationId: operationIdRef.current,
+			sumRub, orderId, invoiceId, patientId, patientName, clinicLegalName, ttlSeconds, operationId: operationIdRef.current,
 		});
 		if (result.qr) {
 			setQrData(result.qr);
@@ -186,7 +186,7 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 			setQrErrorRu(result.errorRu);
 			setStatus("unavailable");
 		}
-	}, [sumRub, orderId, invoiceId, patientName, clinicLegalName, ttlSeconds]);
+	}, [sumRub, orderId, invoiceId, patientId, patientName, clinicLegalName, ttlSeconds]);
 
 	useEffect(() => {
 		void loadQr();

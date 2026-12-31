@@ -66,6 +66,7 @@ describe("Honest SBP QR contour", () => {
 				const ok = await fetchSbpDynamicQr({
 					sumRub: 4500,
 					operationId: "01900000-0000-7000-8000-000000000002",
+					patientId: "01900000-0000-7000-8000-000000000010",
 				});
 				assert.ok(ok.qr, "Server QR must be returned when API answers 200");
 				assert.equal(ok.qr?.nspkUrl, "https://qr.nspk.ru/AD1000TESTSERVER");
@@ -82,7 +83,11 @@ describe("Honest SBP QR contour", () => {
 		});
 
 		it("returns an honest error when the server is unreachable (node test, no API)", async () => {
-			const result = await fetchSbpDynamicQr({ sumRub: 14500, operationId: "01900000-0000-7000-8000-000000000001" });
+			const result = await fetchSbpDynamicQr({
+				sumRub: 14500,
+				operationId: "01900000-0000-7000-8000-000000000001",
+				patientId: "01900000-0000-7000-8000-000000000010",
+			});
 			assert.equal(result.qr, null, "No QR without a server answer");
 			assert.ok(result.errorRu && result.errorRu.length > 10, "Human-readable failure reason required");
 		});

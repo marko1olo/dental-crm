@@ -15,7 +15,14 @@
  */
 
 import { z } from "zod";
-import { generateQrCodeSvg, generateUuidV7, rublesToKopecks, sanitizeSignatureSvg } from "@dental/shared";
+import {
+	formatKopecksToRub,
+	generateQrCodeSvg,
+	generateUuidV7,
+	MAX_SAFE_RUB_ABS,
+	rublesToKopecks,
+	sanitizeSignatureSvg,
+} from "@dental/shared";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -38,6 +45,7 @@ export interface SbpDynamicQrConfig {
 	readonly sumRub: number;
 	readonly orderId?: string | undefined;
 	readonly invoiceId?: string | undefined;
+	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly clinicLegalName?: string | undefined;
 	readonly ttlSeconds?: number | undefined;
@@ -69,8 +77,19 @@ export interface SbpDynamicQrRequestResult {
  * error text and renders no QR at all — there is no fabricated fallback link.
  */
 export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<SbpDynamicQrRequestResult> {
-	const sumRub = Math.max(0, config.sumRub || 0);
+	if (
+		typeof config.sumRub !== "number" ||
+		!Number.isFinite(config.sumRub) ||
+		config.sumRub <= 0 ||
+		config.sumRub > MAX_SAFE_RUB_ABS
+	) {
+		return { qr: null, errorRu: "Сумма оплаты по СБП должна быть больше 0 ₽." };
+	}
+	const sumRub = config.sumRub;
 	const sumKopecks = rublesToKopecks(sumRub);
+	if (sumKopecks <= 0) {
+		return { qr: null, errorRu: "Сумма оплаты по СБП должна быть больше 0 ₽." };
+	}
 	if (!config.operationId) {
 		return { qr: null, errorRu: "Не создан идентификатор операции — обновите QR." };
 	}
@@ -80,6 +99,20 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 	const idempotencyKey = SBP_UUID_PATTERN.test(config.operationId)
 		? config.operationId
 		: generateUuidV7();
+	const rawInvoiceId = config.invoiceId?.trim() || null;
+	const rawOrderId = config.orderId?.trim() || null;
+	const invoiceIdForBody =
+		rawInvoiceId && SBP_UUID_PATTERN.test(rawInvoiceId)
+			? rawInvoiceId
+			: rawOrderId && SBP_UUID_PATTERN.test(rawOrderId)
+				? rawOrderId
+				: null;
+	const rawPatientId = config.patientId?.trim() || null;
+	const patientIdForBody =
+		rawPatientId && SBP_UUID_PATTERN.test(rawPatientId) ? rawPatientId : null;
+	if (!invoiceIdForBody && !patientIdForBody) {
+		return { qr: null, errorRu: "Выберите пациента или счёт для оплаты по СБП." };
+	}
 
 	try {
 		const res = await fetch("/api/sbp/generate-qr", {
@@ -92,7 +125,8 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 				operationId: config.operationId,
 				amountKopecks: sumKopecks,
 				ttlSeconds,
-				invoiceId: config.invoiceId ?? config.orderId ?? null,
+				invoiceId: invoiceIdForBody,
+				...(patientIdForBody ? { patientId: patientIdForBody } : {}),
 				description:
 					config.purpose ||
 					(config.patientName
@@ -120,7 +154,7 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 				qr: null,
 				errorRu:
 					data?.message ||
-					`Банк-эквайер недоступен (ошибка ${res.status}). Пополните QR повторно или примите оплату другим способом.`,
+					"Банк временно недоступен. Обновите QR-код или выберите другой способ оплаты.",
 			};
 		}
 
@@ -136,7 +170,7 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 				operationId: data.operationId || config.operationId,
 				sumRub,
 				sumKopecks,
-				sumFormattedRu: `${sumRub.toLocaleString("ru-RU")} ₽`,
+				sumFormattedRu: formatKopecksToRub(sumKopecks),
 				nspkUrl: data.payloadUrl,
 				crc16Hex: data.crc16 || "",
 				expiresAtIso: data.expiresAt || new Date(Date.now() + ttlSeconds * 1000).toISOString(),

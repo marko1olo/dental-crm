@@ -153,6 +153,7 @@ export interface CheckoutPaymentMethodsProps {
 	readonly onExecutePayment: () => void;
 	readonly invoiceId?: string | undefined;
 	readonly orderId?: string | undefined;
+	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly certificateNumber?: string | undefined;
 	readonly setCertificateNumber?: ((val: string) => void) | undefined;
@@ -182,6 +183,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	onExecutePayment,
 	invoiceId,
 	orderId,
+	patientId,
 	patientName,
 	certificateNumber,
 	setCertificateNumber,
@@ -348,6 +350,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						sumRub={kopecksToRubles(requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks"))}
 						invoiceId={invoiceId}
 						orderId={orderId}
+						patientId={patientId}
 						patientName={patientName}
 						onPaymentSuccess={onExecutePayment}
 					/>

@@ -9,6 +9,7 @@ export interface SbpDynamicQrCardProps {
 	readonly sumRub: number;
 	readonly orderId?: string | undefined;
 	readonly invoiceId?: string | undefined;
+	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly clinicLegalName?: string | undefined;
 	/** Срок жизни QR в секундах; сервер принимает от 60. */

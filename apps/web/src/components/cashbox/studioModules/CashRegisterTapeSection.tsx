@@ -7,17 +7,74 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, QrCode, RotateCcw } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub, parseStrictRublesToKopecks } from "@dental/shared";
+import { getErrorStatus, HttpResponseError } from "../../../lib/apiResponseHandler.js";
 import {
 	refundSbpQrPaymentApi,
 	verifySbpPayloadApi,
 } from "../../../services/cashboxApi.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import { DenteInlineConfirm } from "../../ui/DenteInlineConfirm.js";
 import { DenteInput } from "../../ui/DenteInput.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
 import { toKopecksBigInt, type FiscalTapeOperationItem } from "../cashRegisterCatalogData.js";
+
+export type SbpRefundPayloadBuildResult =
+	| { readonly ok: true; readonly payload: Record<string, unknown>; readonly refundAmountKopecks?: number | undefined }
+	| { readonly ok: false; readonly message: string };
+
+/**
+ * Validates cashier SBP refund inputs with strict ruble parsing (rejects "1e5", >2 decimals, <=0)
+ * and builds the DTO matching `sbpRefundBodySchema` on `POST /api/sbp/qr/:id/refund`.
+ */
+export function buildSbpRefundRequestPayload(input: {
+	readonly amountRub: string;
+	readonly reason: string;
+	readonly manualConfirmation: boolean;
+	readonly manualBankDocumentNumber: string;
+}): SbpRefundPayloadBuildResult {
+	const trimmedAmount = input.amountRub.trim();
+	let refundAmountKopecks: number | undefined;
+	if (trimmedAmount) {
+		const parsedKop = parseStrictRublesToKopecks(trimmedAmount);
+		if (parsedKop === null || parsedKop <= 0) {
+			return {
+				ok: false,
+				message: "Укажите сумму больше 0 ₽ цифрами, до двух знаков после запятой. Например, 1 500,50.",
+			};
+		}
+		refundAmountKopecks = parsedKop;
+	}
+	const trimmedDoc = input.manualBankDocumentNumber.trim();
+	if (input.manualConfirmation && !trimmedDoc) {
+		return {
+			ok: false,
+			message: "Укажите номер документа из банковской выписки.",
+		};
+	}
+	const trimmedReason = input.reason.trim();
+	return {
+		ok: true,
+		refundAmountKopecks,
+		payload: {
+			...(refundAmountKopecks !== undefined ? { refundAmountKopecks } : {}),
+			...(trimmedReason ? { reason: trimmedReason } : {}),
+			...(input.manualConfirmation
+				? {
+						manualConfirmation: true,
+						manualBankDocumentNumber: trimmedDoc,
+					}
+				: {}),
+		},
+	};
+}
+
+export function isSbpNotConfiguredError(err: unknown): boolean {
+	if (getErrorStatus(err) === 501) return true;
+	return err instanceof HttpResponseError && err.code === "SbpNotConfiguredError";
+}
 
 export interface CashRegisterTapeSectionProps {
 	readonly tapeText: string;
@@ -41,6 +98,9 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 	const [sbpQrId, setSbpQrId] = useState("");
 	const [sbpRefundAmountRub, setSbpRefundAmountRub] = useState("");
 	const [sbpRefundReason, setSbpRefundReason] = useState("Возврат оплаты пациенту по СБП");
+	const [isManualRefundOpen, setIsManualRefundOpen] = useState(false);
+	const [manualConfirmation, setManualConfirmation] = useState(false);
+	const [manualBankDocumentNumber, setManualBankDocumentNumber] = useState("");
 	const [isVerifyingSbp, setIsVerifyingSbp] = useState(false);
 	const [isRefundingSbp, setIsRefundingSbp] = useState(false);
 	const [sbpFeedback, setSbpFeedback] = useState<{
@@ -95,34 +155,45 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 			setSbpFeedback({ tone: "warning", message: "Укажите номер операции СБП для возврата." });
 			return;
 		}
-		const normalizedAmount = sbpRefundAmountRub.replace(/\s+/g, "").replace(",", ".").trim();
-		let refundAmountKopecks: number | undefined;
-		if (normalizedAmount) {
-			const parsedNum = Number(normalizedAmount);
-			if (!Number.isFinite(parsedNum) || parsedNum <= 0) {
-				setSbpFeedback({ tone: "warning", message: "Сумма частичного возврата должна быть больше 0 ₽." });
-				return;
-			}
-			refundAmountKopecks = rublesToKopecks(parsedNum);
+		const built = buildSbpRefundRequestPayload({
+			amountRub: sbpRefundAmountRub,
+			reason: sbpRefundReason,
+			manualConfirmation,
+			manualBankDocumentNumber,
+		});
+		if (!built.ok) {
+			setSbpFeedback({ tone: "warning", message: built.message });
+			return;
 		}
 
 		setIsRefundingSbp(true);
 		setSbpFeedback(null);
 		try {
-			await refundSbpQrPaymentApi(trimmedId, {
-				...(refundAmountKopecks !== undefined ? { refundAmountKopecks } : {}),
-				...(sbpRefundReason.trim() ? { reason: sbpRefundReason.trim() } : {}),
-			});
+			await refundSbpQrPaymentApi(trimmedId, built.payload);
 			const amountLabel =
-				refundAmountKopecks !== undefined
-					? formatKopecksToRub(refundAmountKopecks)
+				built.refundAmountKopecks !== undefined
+					? formatKopecksToRub(built.refundAmountKopecks)
 					: "полную сумму";
-			const okText = `Возврат СБП (${amountLabel}) проведён.`;
+			const trimmedDoc = manualBankDocumentNumber.trim();
+			const okText = manualConfirmation
+				? `Возврат СБП на ${amountLabel} записан по документу № ${trimmedDoc}.`
+				: `Возврат СБП на ${amountLabel} проведён.`;
 			setSbpFeedback({ tone: "info", message: okText });
 			showToast(okText, "success");
 			setSbpRefundAmountRub("");
+			setManualConfirmation(false);
+			setManualBankDocumentNumber("");
+			setIsManualRefundOpen(false);
 			onRetryOperations?.();
 		} catch (err: unknown) {
+			if (isSbpNotConfiguredError(err)) {
+				setIsManualRefundOpen(true);
+				const calmMsg =
+					"Автоматический возврат через банк не подключён. Если деньги уже вернули по банковской выписке, отметьте подтверждение и укажите номер документа.";
+				setSbpFeedback({ tone: "warning", message: calmMsg });
+				showToast(calmMsg, "warning");
+				return;
+			}
 			const msg = err instanceof Error ? err.message : "Не удалось провести возврат по СБП.";
 			setSbpFeedback({ tone: "warning", message: msg });
 			showToast(msg, "error");
@@ -257,34 +328,80 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							className="font-mono text-xs"
 						/>
 						<DenteInput
-							type="number"
-							min="0"
-							step="0.01"
+							type="text"
+							inputMode="decimal"
 							value={sbpRefundAmountRub}
 							onChange={(e) => setSbpRefundAmountRub(e.target.value)}
 							placeholder="Сумма возврата, ₽ (пусто = вся)"
 							aria-label="Сумма возврата СБП в рублях"
 							data-testid="input-sbp-refund-amount"
-							className="font-sans tabular-nums text-xs"
+							className="font-sans tabular-nums text-xs max-md:min-h-[44px]"
 						/>
 						<DenteInput
 							type="text"
+							maxLength={240}
 							value={sbpRefundReason}
 							onChange={(e) => setSbpRefundReason(e.target.value)}
 							placeholder="Причина возврата"
 							aria-label="Причина возврата по СБП"
 							data-testid="input-sbp-refund-reason"
-							className="text-xs"
+							className="text-xs max-md:min-h-[44px]"
 						/>
+					</div>
+
+					<div className="space-y-2">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setIsManualRefundOpen((prev) => !prev)}
+							data-testid="btn-toggle-sbp-manual-refund"
+							className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:min-h-[44px] max-md:h-11 px-2"
+						>
+							{isManualRefundOpen
+								? "Скрыть ручной возврат по банку"
+								: "Подтвердить ручной возврат по банку"}
+						</DenteButton>
+
+						{isManualRefundOpen && (
+							<div
+								className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-2.5"
+								data-testid="sbp-manual-refund-section"
+							>
+								<DenteCheckbox
+									checked={manualConfirmation}
+									onCheckedChange={(checked) => setManualConfirmation(checked)}
+									label="Деньги уже вернули пациенту через банк"
+									description="Запишем возврат по банковской выписке и подготовим чек возврата."
+									data-testid="checkbox-sbp-manual-confirmation"
+								/>
+								<DenteInput
+									type="text"
+									maxLength={128}
+									value={manualBankDocumentNumber}
+									onChange={(e) => setManualBankDocumentNumber(e.target.value)}
+									label="Номер банковского документа"
+									placeholder="Например, ПП-2026-1042"
+									aria-label="Номер банковского документа"
+									data-testid="input-sbp-manual-bank-doc"
+									className="text-xs max-md:min-h-[44px]"
+								/>
+							</div>
+						)}
 					</div>
 
 					<div className="flex justify-end">
 						<DenteInlineConfirm
 							triggerLabel="Оформить возврат СБП"
 							confirmLabel="Вернуть по СБП"
-							question="Провести возврат платежа по СБП и сформировать чек возврата?"
+							question={
+								manualConfirmation && manualBankDocumentNumber.trim()
+									? `Записать возврат по документу № ${manualBankDocumentNumber.trim()} и сформировать чек возврата?`
+									: "Провести возврат платежа по СБП и сформировать чек возврата?"
+							}
 							variant="destructive"
 							loading={isRefundingSbp}
+							className="max-md:min-h-[44px]"
 							onConfirm={() => void handleRefundSbp()}
 						/>
 					</div>

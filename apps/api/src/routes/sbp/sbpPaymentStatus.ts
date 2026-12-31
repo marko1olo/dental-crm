@@ -1,5 +1,6 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { payments, sberbankTransactions } from "../../db/schema.js";
 
@@ -49,7 +50,10 @@ export async function getSbpPaymentStatus(
 				.limit(1);
 
 			if (sberTx) {
-				const txAmountKopecks = Number(sberTx.amountKopecks);
+				const txAmountKopecks = requireSafeKopecksNumber(
+					sberTx.amountKopecks,
+					"sbpPaymentStatus.sberTx.amountKopecks",
+				);
 				return {
 					found: true,
 					status: sberTx.status,
@@ -72,7 +76,10 @@ export async function getSbpPaymentStatus(
 
 		const paymentAmountKopecks =
 			payment.amountKopecks !== null && payment.amountKopecks !== undefined
-				? Number(payment.amountKopecks)
+				? requireSafeKopecksNumber(
+						payment.amountKopecks,
+						"sbpPaymentStatus.payment.amountKopecks",
+					)
 				: null;
 
 		return {

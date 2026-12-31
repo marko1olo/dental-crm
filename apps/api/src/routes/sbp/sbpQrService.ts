@@ -1,13 +1,15 @@
 import {
-	kopecksToNumericString,
+	kopecksToRubles,
 	SbpNotConfiguredError,
 	SbpQrEngine,
 } from "@dental/shared";
 import { z } from "zod";
 import type { SystemClock } from "../../di/types.js";
+import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { explicitProductionModeActive, isDemoShowcaseMode } from "../../security/bypass.js";
+import { parseSbpGatewayJsonText } from "../../services/sbp/sbpBankAdapters.js";
 import { createTelegramQrSvg } from "../../telegramQr.js";
 import type {
 	GenerateQrResponse,
@@ -17,12 +19,66 @@ import type {
 
 const logger = createApiLogger("sbpQrService");
 
+const safeHttpUrlSchema = z.string().url().refine((raw) => parseSafeHttpUrl(raw) !== null, {
+	message: "Expected http(s) QR URL",
+});
+
 const providerQrResponseSchema = z.object({
 	qrcId: z.string().min(1).optional(),
-	payload: z.string().url().optional(),
-	payloadUrl: z.string().url().optional(),
-	qrUrl: z.string().url().optional(),
+	qrc_id: z.string().min(1).optional(),
+	order_id: z.string().min(1).optional(),
+	payload: safeHttpUrlSchema.optional(),
+	payloadUrl: safeHttpUrlSchema.optional(),
+	qrUrl: safeHttpUrlSchema.optional(),
+	order_form_url: safeHttpUrlSchema.optional(),
 });
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+	return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+/**
+ * Unified JSON parser & envelope unwrapper for configured `qrcEndpoint` responses.
+ * Handles flat `{ qrcId, payload }`, Tochka `{ Data: { qrcId, payload } }`,
+ * `{ data: { ... } }`, and Sber QR v3 `{ order_id, order_form_url }`.
+ */
+export function parseSbpQrGatewayResponseText(
+	rawText: string,
+	status: number,
+	fallbackOperationId: string,
+): { readonly qrcId: string; readonly payloadUrl: string } {
+	const jsonRes = parseSbpGatewayJsonText(rawText, "sbpQrService.qrcEndpoint", status);
+	if (!jsonRes.ok) {
+		throw new Error("Банковский шлюз СБП вернул некорректный JSON-ответ.");
+	}
+	const envelope = isRecord(jsonRes.data.Data)
+		? { ...jsonRes.data, ...jsonRes.data.Data }
+		: isRecord(jsonRes.data.data)
+			? { ...jsonRes.data, ...jsonRes.data.data }
+			: jsonRes.data;
+	const parsedProvider = providerQrResponseSchema.safeParse(envelope);
+	if (!parsedProvider.success) {
+		logger.warn(
+			{ status, issues: parsedProvider.error.issues },
+			"[SbpQrService] Unexpected qrcEndpoint response shape",
+		);
+		throw new Error("Банковский шлюз СБП вернул ответ в неожиданном формате.");
+	}
+	const providerPayloadUrl =
+		parsedProvider.data.payload ||
+		parsedProvider.data.payloadUrl ||
+		parsedProvider.data.qrUrl ||
+		parsedProvider.data.order_form_url;
+	if (!providerPayloadUrl) {
+		throw new Error("Банковский шлюз СБП не вернул ссылку QR-оплаты.");
+	}
+	const qrcId =
+		parsedProvider.data.qrcId ||
+		parsedProvider.data.qrc_id ||
+		parsedProvider.data.order_id ||
+		fallbackOperationId;
+	return { qrcId, payloadUrl: providerPayloadUrl };
+}
 
 export interface SbpProviderGatewayConfig {
 	readonly qrcEndpoint?: string | undefined;
@@ -88,14 +144,12 @@ export async function generateSbpDynamicQrAsyncService(
 		if (!res.ok) {
 			throw new Error(`Ошибка шлюза СБП при регистрации QR: HTTP ${res.status}`);
 		}
-		const rawJson: unknown = await res.json();
-		const parsedProvider = providerQrResponseSchema.parse(rawJson);
-		const providerPayloadUrl =
-			parsedProvider.payload || parsedProvider.payloadUrl || parsedProvider.qrUrl;
-		if (!providerPayloadUrl) {
-			throw new Error("Банковский шлюз СБП не вернул ссылку QR-оплаты (payloadUrl / payload).");
-		}
-		const qrcId = parsedProvider.qrcId || input.operationId;
+		const rawText = await res.text();
+		const { qrcId, payloadUrl: providerPayloadUrl } = parseSbpQrGatewayResponseText(
+			rawText,
+			res.status,
+			input.operationId,
+		);
 		const crc16 = SbpQrEngine.computeCrc16Ccitt(providerPayloadUrl);
 		return {
 			success: true,
@@ -103,7 +157,7 @@ export async function generateSbpDynamicQrAsyncService(
 			operationId: qrcId,
 			crc16,
 			amountKopecks: input.amountKopecks,
-			amountRub: Number(kopecksToNumericString(input.amountKopecks)),
+			amountRub: kopecksToRubles(input.amountKopecks),
 			currency: input.currency,
 			qrSvg: renderSvgSafely(providerPayloadUrl, qrcId),
 			ttlSeconds: input.ttlSeconds,
@@ -150,7 +204,7 @@ export function generateSbpDynamicQrService(
 		operationId: cleanOperationId,
 		crc16,
 		amountKopecks: input.amountKopecks,
-		amountRub: Number(kopecksToNumericString(input.amountKopecks)),
+		amountRub: kopecksToRubles(input.amountKopecks),
 		currency: input.currency,
 		qrSvg,
 		ttlSeconds: input.ttlSeconds,

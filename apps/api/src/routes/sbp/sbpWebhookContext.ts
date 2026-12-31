@@ -1,11 +1,59 @@
-import { rublesToKopecks } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { patientInvoices, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { explicitProductionModeActive } from "../../security/bypass.js";
 import { resolveSbpWebhookOrganizationId } from "../../security/publicTokenResolver.js";
 import type { SbpWebhookTargetContext } from "./types.js";
+
+function parseSafeIntegerPayloadKopecks(raw: unknown, field: string): number | null {
+	if (typeof raw === "bigint") {
+		return requireSafeKopecksNumber(raw, field);
+	}
+	if (typeof raw === "number") {
+		if (!Number.isSafeInteger(raw)) {
+			return null;
+		}
+		return requireSafeKopecksNumber(raw, field);
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!/^-?\d+$/.test(trimmed)) {
+			return null;
+		}
+		return requireSafeKopecksNumber(BigInt(trimmed), field);
+	}
+	return null;
+}
+
+/**
+ * Strictly extracts fallback webhook amount in safe integer kopecks (zero silent `"" -> 0`,
+ * `NaN -> 0`, or `"1e5"` parsing). Throws `RangeError` if a bigint/integer overflows safe JS integer.
+ */
+function resolveStrictFallbackAmountKopecks(payload: Record<string, unknown>): number | null {
+	if (payload.amountKopecks !== undefined && payload.amountKopecks !== null) {
+		return parseSafeIntegerPayloadKopecks(
+			payload.amountKopecks,
+			"sbpWebhookContext.payload.amountKopecks",
+		);
+	}
+	if (payload.amount !== undefined && payload.amount !== null) {
+		return parseSafeIntegerPayloadKopecks(
+			payload.amount,
+			"sbpWebhookContext.payload.amount",
+		);
+	}
+	if (payload.amountRub !== undefined && payload.amountRub !== null) {
+		const parsedKop = parseStrictRublesToKopecks(payload.amountRub);
+		if (parsedKop === null) {
+			return null;
+		}
+		return requireSafeKopecksNumber(parsedKop, "sbpWebhookContext.payload.amountRub");
+	}
+	return null;
+}
 
 export interface LocateSbpWebhookOptions {
 	readonly allowPayloadFallback?: boolean | undefined;
@@ -48,7 +96,10 @@ export async function locateSbpWebhookContext(
 								visitId: sberTx.visitId,
 								documentId: sberTx.documentId,
 								invoiceId: sberTx.invoiceId,
-								amountKopecks: Number(sberTx.amountKopecks),
+								amountKopecks: requireSafeKopecksNumber(
+									sberTx.amountKopecks,
+									"sbpWebhookContext.sberTx.amountKopecks",
+								),
 								sberTx,
 							};
 						}
@@ -103,7 +154,10 @@ export async function locateSbpWebhookContext(
 							amountKopecks:
 								existingPayment.amountKopecks !== null &&
 								existingPayment.amountKopecks !== undefined
-									? Number(existingPayment.amountKopecks)
+									? requireSafeKopecksNumber(
+											existingPayment.amountKopecks,
+											"sbpWebhookContext.payment.amountKopecks",
+										)
 									: null,
 							existingPayment,
 						};
@@ -177,16 +231,7 @@ export async function locateSbpWebhookContext(
 				return null;
 			}
 
-			const parsedAmountKopecks =
-				payload.amountKopecks !== undefined && payload.amountKopecks !== null
-					? Number(payload.amountKopecks)
-					: payload.amount !== undefined && payload.amount !== null
-						? Number(payload.amount)
-						: payload.amountRub !== undefined &&
-							  payload.amountRub !== null &&
-							  Number.isFinite(Number(payload.amountRub))
-							? rublesToKopecks(Number(payload.amountRub))
-							: null;
+			const amountKopecks = resolveStrictFallbackAmountKopecks(payload);
 
 			return {
 				source: "payload" as const,
@@ -195,10 +240,7 @@ export async function locateSbpWebhookContext(
 				visitId: rawVisitId,
 				documentId: rawDocumentId,
 				invoiceId: rawInvoiceId,
-				amountKopecks:
-					parsedAmountKopecks !== null && Number.isFinite(parsedAmountKopecks)
-						? parsedAmountKopecks
-						: null,
+				amountKopecks,
 			};
 		});
 

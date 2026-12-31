@@ -191,6 +191,15 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 			setSbpError("Укажите сумму больше нуля");
 			return;
 		}
+		const trimmedPatientId = patientId?.trim() ?? "";
+		if (
+			!trimmedPatientId ||
+			!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedPatientId)
+		) {
+			setSbpError("Выберите карточку пациента, чтобы создать ссылку оплаты по СБП");
+			return;
+		}
+		const operationId = generateUuidV7();
 		setSbpLoading(true);
 		setSbpError(null);
 		try {
@@ -198,12 +207,13 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 				method: "POST",
 				headers: {
 					...getDenteAuthHeaders({ "Content-Type": "application/json" }),
-					"Idempotency-Key": generateUuidV7(),
+					"Idempotency-Key": operationId,
 				},
 				body: JSON.stringify({
+					operationId,
 					amountKopecks,
-					patientId: patientId ?? undefined,
-					purpose: "Оплата стоматологических услуг",
+					patientId: trimmedPatientId,
+					description: "Оплата стоматологических услуг",
 				}),
 			});
 			if (!res.ok) {

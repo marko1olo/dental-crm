@@ -347,6 +347,7 @@ describe("Portal, Print & SVG XSS Sanitization 6G (Red-Team Suite)", () => {
 			const res = await fetchSbpDynamicQr({
 				sumRub: 5000,
 				operationId: "01900000-0000-7000-8000-000000000099",
+				patientId: "01900000-0000-7000-8000-000000000010",
 			});
 			assert.ok(res.qr, "SBP QR should still succeed after sanitizing server SVG");
 			assertZeroActiveXss(res.qr.svg, "fetchSbpDynamicQr sanitized server SVG");

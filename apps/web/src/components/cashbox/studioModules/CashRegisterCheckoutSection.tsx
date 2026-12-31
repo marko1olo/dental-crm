@@ -434,6 +434,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				onExecutePayment={onExecutePayment}
 				invoiceId={invoiceId}
 				orderId={orderId}
+				patientId={patientId}
 				patientName={patientName}
 				certificateNumber={certificateNumber}
 				setCertificateNumber={setCertificateNumber}
