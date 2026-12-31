@@ -33,6 +33,7 @@ import {
 	syncTombstones,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 
 const maintenanceLogger = createApiLogger("syncWatermarkMaintenanceService");
@@ -84,6 +85,7 @@ export interface SyncWatermarkMaintenanceOptions {
 	readonly orphanChangeLogTtlDays?: number | undefined;
 	readonly batchSize?: number | undefined;
 	readonly maxBatchesPerOrg?: number | undefined;
+	readonly shouldStop?: (() => boolean) | undefined;
 }
 
 export interface SyncWatermarkMaintenanceOrgResult {
@@ -288,8 +290,8 @@ export async function pruneTenantSyncLogsInTx(
 		} else {
 			shouldPruneChangeLog = false;
 		}
-	} else if (staleDevices.length === 0) {
-		// No registered devices at all -> retain 30d orphan window before pruning
+	} else {
+		// No active devices (either zero devices at all, or only stale >30d devices) -> retain 30d orphan window
 		effectiveChangeLogCutoff = orphanCutoff;
 	}
 
@@ -299,6 +301,7 @@ export async function pruneTenantSyncLogsInTx(
 
 	if (shouldPruneChangeLog) {
 		while (changeLogBatches < maxBatchesPerOrg) {
+			if (options.shouldStop?.()) break;
 			const conditions = [
 				eq(syncChangeLog.organizationId, organizationId),
 				lt(syncChangeLog.changedAt, effectiveChangeLogCutoff),
@@ -341,6 +344,7 @@ export async function pruneTenantSyncLogsInTx(
 	let idempotencyBatches = 0;
 
 	while (idempotencyBatches < maxBatchesPerOrg) {
+		if (options.shouldStop?.()) break;
 		const batchRows = await tx
 			.select({ id: syncIdempotencyRecords.id })
 			.from(syncIdempotencyRecords)
@@ -399,12 +403,13 @@ export async function pruneTenantSyncLogsInTx(
 			effectiveTombstoneCutoff = new Date(Math.min(tombstoneCutoff.getTime(), safePullCutoffMs));
 			tombstoneSeqBound = safeMaxSeq;
 		}
-	} else if (staleDevices.length === 0) {
+	} else {
 		effectiveTombstoneCutoff = orphanTombstoneCutoff;
 	}
 
 	if (shouldPruneTombstones) {
 		while (tombstoneBatches < maxBatchesPerOrg) {
+			if (options.shouldStop?.()) break;
 			const seqGuard =
 				tombstoneSeqBound !== null
 					? sql`AND (seq_id IS NULL OR seq_id <= ${tombstoneSeqBound.toString()}::bigint)`
@@ -522,7 +527,7 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 
 	const notProtectedExprs = protectedPrefixes.map(
 		(prefix) =>
-			sql`lower(${syncDeviceWatermarks.clientId}) NOT LIKE ${`${prefix.trim().toLowerCase()}%`}`,
+			sql`lower(${syncDeviceWatermarks.clientId}) NOT LIKE ${`${escapeLikePattern(prefix.trim().toLowerCase())}%`} ESCAPE '\\'`,
 	);
 	const staleEligibilityCond = or(
 		and(
@@ -658,6 +663,7 @@ export async function runSyncWatermarkMaintenance(
 		orphanChangeLogTtlDays: options.orphanChangeLogTtlDays,
 		batchSize: options.batchSize,
 		maxBatchesPerOrg: options.maxBatchesPerOrg,
+		shouldStop: options.shouldStop,
 	};
 
 	const singleOrgId = options.organizationId;

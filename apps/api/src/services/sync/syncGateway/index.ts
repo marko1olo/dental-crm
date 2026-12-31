@@ -488,12 +488,21 @@ export class SyncGatewayService {
 					},
 					`[SyncGateway] Outbox mutation quarantined by schema upcaster: ${upcastOutcome.errorMessage}`,
 				);
+				await SyncQueueManager.recordQuarantineIdempotency({
+					tx,
+					organizationId,
+					mutation,
+					calculatedHash,
+					quarantineReasonCode: upcastOutcome.errorCode,
+					errorMessage: upcastOutcome.errorMessage,
+					responseEntityId: internalOpts?.originalEntityId ?? mutation.entityId,
+				});
 				return {
 					mutationId: mutation.mutationId,
 					idempotencyKey: mutation.idempotencyKey,
 					status: "quarantined",
 					entityKind: mutation.entityKind,
-					entityId: mutation.entityId,
+					entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 					appliedAt: nowIso,
 					quarantineReasonCode: upcastOutcome.errorCode,
 					error: upcastOutcome.errorMessage,
@@ -569,6 +578,17 @@ export class SyncGatewayService {
 			const itemRes = batchReport.results[0];
 			if (itemRes) {
 				if (itemRes.status === "quarantined" || itemRes.status === "blocked_by_parent_quarantine") {
+					const quarantineError =
+						itemRes.quarantineReasonCode ?? "3-way reconciliation quarantined mutation";
+					await SyncQueueManager.recordQuarantineIdempotency({
+						tx,
+						organizationId,
+						mutation,
+						calculatedHash,
+						quarantineReasonCode: itemRes.quarantineReasonCode,
+						errorMessage: quarantineError,
+						responseEntityId: internalOpts?.originalEntityId ?? mutation.entityId,
+					});
 					return {
 						mutationId: mutation.mutationId,
 						idempotencyKey: mutation.idempotencyKey,
@@ -577,7 +597,7 @@ export class SyncGatewayService {
 						entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 						appliedAt: nowIso,
 						quarantineReasonCode: itemRes.quarantineReasonCode,
-						error: itemRes.quarantineReasonCode ?? "3-way reconciliation quarantined mutation",
+						error: quarantineError,
 					};
 				}
 				mutationStatus =

@@ -39,7 +39,9 @@ export type WarmStandbyErrorCode =
 	| "NODE_NOT_STANDBY"
 	| "FENCING_EPOCH_STALE"
 	| "FENCING_EPOCH_MISMATCH"
-	| "PRIMARY_STILL_HEALTHY";
+	| "PRIMARY_STILL_HEALTHY"
+	| "STANDBY_STATE_CORRUPTED"
+	| "STANDBY_LAG_EXCEEDS_SAFE_LIMIT";
 
 export class WarmStandbyError extends Error {
 	readonly code: WarmStandbyErrorCode;
@@ -106,7 +108,11 @@ async function loadClusterStateInTx(
 
 	const parsed = warmStandbyClusterPersistedStateSchema.safeParse(existing);
 	if (!parsed.success) {
-		return createInitialPersistedState(options.nowIso);
+		throw new WarmStandbyError(
+			"STANDBY_STATE_CORRUPTED",
+			"Состояние кластера резервирования повреждено и не может быть сброшено в эпоху 1 автоматически.",
+			500,
+		);
 	}
 	return parsed.data;
 }
@@ -205,6 +211,24 @@ export async function registerWarmStandbyNodeInTx(
 	const nowIso = nowDate.toISOString();
 	const state = await loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso });
 	const headSeq = await readChangeLogHeadSeqInTx(tx, organizationId);
+
+	// Split-brain guard: reject accidental re-registration that would silently fence a live primary
+	if (
+		input.role === "primary" &&
+		state.nodes.some((n) => n.role === "primary" && n.nodeId !== input.nodeId)
+	) {
+		const expectedEpoch =
+			"expectedFencingEpoch" in input && typeof input.expectedFencingEpoch === "number"
+				? input.expectedFencingEpoch
+				: undefined;
+		if (expectedEpoch === undefined || expectedEpoch !== state.fencingEpoch) {
+			throw new WarmStandbyError(
+				"FENCING_EPOCH_MISMATCH",
+				`Для смены главного компьютера требуется актуальная эпоха кластера (${state.fencingEpoch}).`,
+				409,
+			);
+		}
+	}
 
 	const normalizedOrigin = normalizeLanServerOrigin(input.lanOrigin);
 	const nextNodes: WarmStandbyNodeRecord[] = state.nodes
@@ -310,11 +334,11 @@ export async function recordWarmStandbyHeartbeatInTx(
 		);
 	}
 
-	// Split-brain fencing guard: old primary or stale node from an earlier epoch MUST be rejected
-	if (input.fencingEpoch < state.fencingEpoch || targetNode.role === "fenced_old_primary") {
+	// Split-brain fencing guard: reject BOTH stale (<) AND future/unrecognized (>) epochs so epoch can never silently downgrade
+	if (input.fencingEpoch !== state.fencingEpoch || targetNode.role === "fenced_old_primary") {
 		throw new WarmStandbyError(
 			"FENCING_EPOCH_STALE",
-			`Устаревшая эпоха синхронизации (${input.fencingEpoch} < ${state.fencingEpoch}). Узел заблокирован для предотвращения конфликта данных.`,
+			`Несовпадение эпохи синхронизации (${input.fencingEpoch} !== ${state.fencingEpoch}). Узел заблокирован для предотвращения конфликта данных.`,
 			409,
 		);
 	}
@@ -367,6 +391,7 @@ export async function promoteWarmStandbyInTx(
 	readonly newFencingEpoch: number;
 	readonly promotedNode: WarmStandbyNodeRecord;
 	readonly fencedPreviousPrimaryId: string | null;
+	readonly standbyLagSeq: number;
 	readonly failoverEvent: WarmStandbyFailoverEvent;
 	readonly status: WarmStandbyClusterStatus;
 }> {
@@ -410,6 +435,15 @@ export async function promoteWarmStandbyInTx(
 		throw new WarmStandbyError(
 			"PRIMARY_STILL_HEALTHY",
 			"Главный компьютер клиники всё ещё отвечает в сети. Используйте аварийное переключение только при подтверждённом отказе главного ПК.",
+			409,
+		);
+	}
+
+	const standbyLagSeq = Math.max(0, headSeq - standbyTarget.lastSyncedSeqId);
+	if (standbyLagSeq > state.maxSafeLagSeq && !input.forceEmergency) {
+		throw new WarmStandbyError(
+			"STANDBY_LAG_EXCEEDS_SAFE_LIMIT",
+			`Резервный компьютер отстаёт на ${standbyLagSeq} изменений (безопасный лимит: ${state.maxSafeLagSeq}). Подтвердите аварийное переключение явно.`,
 			409,
 		);
 	}
@@ -482,6 +516,7 @@ export async function promoteWarmStandbyInTx(
 		newFencingEpoch: newEpoch,
 		promotedNode,
 		fencedPreviousPrimaryId: previousPrimary?.nodeId ?? null,
+		standbyLagSeq,
 		failoverEvent,
 		status: evaluateWarmStandbyClusterHealth({
 			organizationId,

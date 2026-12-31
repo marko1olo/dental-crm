@@ -9,21 +9,28 @@ import {
 	generateUuidV7,
 } from "@dental/shared";
 import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
-import { organizations, syncChangeLog } from "../../db/schema/index.js";
+import { organizations, syncChangeLog, users } from "../../db/schema/index.js";
 import {
 	clearAutoJoinRateLimitsForTest,
 	clearPairingNoncesForTest,
 	registerLanNetworkRoutes,
 } from "../../routes/lanNetwork.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { resetLanMeshAutoJoinServiceForTest } from "../../services/lanMeshAutoJoinService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
 describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin & Warm LAN Standby Failover (PG18)", () => {
 	const testOrgId = crypto.randomUUID();
+	const ownerUserId = crypto.randomUUID();
 	let app: ReturnType<typeof Fastify>;
 	let clinicToken: string;
+	let staffToken: string;
 
 	before(async () => {
 		clearPairingNoncesForTest();
@@ -43,6 +50,16 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		});
 
 		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx
+				.insert(users)
+				.values({
+					id: ownerUserId,
+					organizationId: testOrgId,
+					fullName: "HYB Owner",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 			await tx.insert(syncChangeLog).values({
 				organizationId: testOrgId,
 				entityKind: "patient",
@@ -50,6 +67,12 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 				op: "upsert",
 			});
 		});
+
+		const session = await issueStaffSession({
+			organizationId: testOrgId,
+			user: { id: ownerUserId, fullName: "HYB Owner", role: "owner" },
+		});
+		staffToken = session.staffToken;
 
 		app = Fastify();
 		await registerLanNetworkRoutes(app);
@@ -68,6 +91,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 
 	after(async () => {
 		await app.close();
+		invalidateStaffSessionCache(ownerUserId, testOrgId);
 		resetLanMeshAutoJoinServiceForTest();
 		await withSuperuserBypass(async (tx) => {
 			await tx.delete(organizations).where(eq(organizations.id, testOrgId));
@@ -98,7 +122,10 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		const genRes = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 			payload: { role: "doctor" },
 		});
 		assert.strictEqual(genRes.statusCode, 200);
@@ -193,12 +220,13 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		assert.ok(initJson.status.currentChangeLogHeadSeq >= 1);
 		const headSeq: number = initJson.status.currentChangeLogHeadSeq;
 
-		// Register primary and warm standby nodes
+		// Register primary and warm standby nodes (passing expectedFencingEpoch=1 when replacing existing primary)
 		const regPrimaryRes = await app.inject({
 			method: "POST",
 			url: "/api/network/lan-standby/register",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -216,6 +244,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 			url: "/api/network/lan-standby/register",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -255,6 +284,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 			url: "/api/network/lan-standby/promote",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -273,6 +303,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 			url: "/api/network/lan-standby/promote",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -291,6 +322,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 			url: "/api/network/lan-standby/promote",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -330,7 +362,10 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		const genRes = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 			payload: { role: "doctor" },
 		});
 		assert.strictEqual(genRes.statusCode, 200);

@@ -137,6 +137,36 @@ test("BE-01 legacy v1 odontogram and payment payloads upcast cleanly (MOD string
 		assert.equal(signedRefundPay.payload.isRefund, true);
 		assert.equal(signedRefundPay.payload.paymentMethod, "card");
 	}
+
+	const unknownMethodPay = defaultOutboxUpcasterRegistry.upcastPayload("payment", 1, {
+		patientId: "pat-203",
+		amountKopecks: 5000,
+		method: "crypto_unknown",
+	});
+	assert.equal(unknownMethodPay.ok, false);
+	if (!unknownMethodPay.ok) {
+		assert.equal(unknownMethodPay.errorCode, "OUTBOX_SCHEMA_VALIDATION_FAILED");
+	}
+
+	const missingMethodPay = defaultOutboxUpcasterRegistry.upcastPayload("payment", 1, {
+		patientId: "pat-203",
+		amountKopecks: 5000,
+	});
+	assert.equal(missingMethodPay.ok, false);
+	if (!missingMethodPay.ok) {
+		assert.equal(missingMethodPay.errorCode, "OUTBOX_SCHEMA_VALIDATION_FAILED");
+	}
+
+	const badCurrencyPay = defaultOutboxUpcasterRegistry.upcastPayload("payment", 1, {
+		patientId: "pat-203",
+		amountKopecks: 5000,
+		method: "card",
+		currency: "INVALID",
+	});
+	assert.equal(badCurrencyPay.ok, false);
+	if (!badCurrencyPay.ok) {
+		assert.equal(badCurrencyPay.errorCode, "OUTBOX_SCHEMA_VALIDATION_FAILED");
+	}
 });
 
 test("BE-01 legacy v1 patient and appointment payloads upcast cleanly to strict v2", () => {

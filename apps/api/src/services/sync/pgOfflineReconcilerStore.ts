@@ -7,9 +7,11 @@
  */
 
 import {
+	computePayloadHash,
 	generateUuidV7,
 	isValidFdiToothNumber,
 	isValidUuid,
+	parseStrictFiniteNumber,
 	type MergedPatientClinicalSafety,
 	type MergedVisitDiary,
 	type MutableToothChartSnapshot,
@@ -18,7 +20,8 @@ import {
 	type TreatmentPlanMergeItem,
 	type VisitDiarySnapshot,
 } from "@dental/shared";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	patientDrugAllergies,
@@ -53,20 +56,47 @@ function readString(record: Record<string, unknown>, key: string): string | unde
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function readKopecksSafeNumber(record: Record<string, unknown>, keys: readonly string[]): number {
+function readKopecksSafeNumber(
+	record: Record<string, unknown>,
+	keys: readonly string[],
+): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly reasonCode: string } {
 	for (const key of keys) {
+		if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
 		const raw = record[key];
+		if (raw === undefined || raw === null) continue;
 		if (typeof raw === "bigint") {
-			return Number(raw);
+			try {
+				const num = requireSafeKopecksNumber(raw, key);
+				if (num < 0) return { ok: false, reasonCode: "INVALID_AMOUNT_KOPECKS" };
+				return { ok: true, value: num };
+			} catch {
+				return { ok: false, reasonCode: "KOPECKS_OUT_OF_SAFE_RANGE" };
+			}
 		}
-		if (typeof raw === "number" && Number.isFinite(raw)) {
-			return Math.max(0, Math.round(raw));
+		if (typeof raw === "number") {
+			try {
+				const num = requireSafeKopecksNumber(raw, key);
+				if (num < 0) return { ok: false, reasonCode: "INVALID_AMOUNT_KOPECKS" };
+				return { ok: true, value: num };
+			} catch {
+				return { ok: false, reasonCode: "INVALID_AMOUNT_KOPECKS" };
+			}
 		}
-		if (typeof raw === "string" && /^\d+$/.test(raw.trim())) {
-			return Number(BigInt(raw.trim()));
+		if (typeof raw === "string") {
+			const trimmed = raw.trim();
+			if (!/^\d+$/.test(trimmed)) {
+				return { ok: false, reasonCode: "INVALID_AMOUNT_KOPECKS" };
+			}
+			try {
+				const num = requireSafeKopecksNumber(BigInt(trimmed), key);
+				return { ok: true, value: num };
+			} catch {
+				return { ok: false, reasonCode: "KOPECKS_OUT_OF_SAFE_RANGE" };
+			}
 		}
+		return { ok: false, reasonCode: "INVALID_AMOUNT_KOPECKS" };
 	}
-	return 0;
+	return { ok: false, reasonCode: "MISSING_AMOUNT_KOPECKS" };
 }
 
 type PaymentMethodDb =
@@ -80,8 +110,8 @@ type PaymentMethodDb =
 	| "certificate"
 	| "other";
 
-function normalizePaymentMethod(raw: unknown): PaymentMethodDb {
-	if (typeof raw !== "string") return "card";
+function normalizePaymentMethodStrict(raw: unknown): PaymentMethodDb | null {
+	if (typeof raw !== "string") return null;
 	const lower = raw.trim().toLowerCase();
 	switch (lower) {
 		case "sbp":
@@ -99,9 +129,19 @@ function normalizePaymentMethod(raw: unknown): PaymentMethodDb {
 		case "other":
 			return lower;
 		default:
-			return "card";
+			return null;
 	}
 }
+
+const PROTECTED_INVOICE_STATUSES = [
+	"paid",
+	"partially_paid",
+	"refunded",
+	"voided",
+	"cancelled",
+] as const;
+
+const PROTECTED_INVOICE_STATUS_SET = new Set<string>(PROTECTED_INVOICE_STATUSES);
 
 function extractSurfacesFromFacets(facets: Record<string, string | null>): string[] {
 	const surfaces: string[] = [];
@@ -173,7 +213,18 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				.onConflictDoNothing({ target: [patients.id] })
 				.returning({ id: patients.id });
 
-			const resolvedId = row?.id ?? entityId;
+			if (!row) {
+				const [owned] = await this.tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, entityId)))
+					.limit(1);
+				if (!owned) {
+					return { ok: false, reasonCode: "TENANT_ENTITY_ID_COLLISION" };
+				}
+				return { ok: true, entityId: owned.id };
+			}
+			const resolvedId = row.id;
 			await SyncQueueManager.recordSyncChangeLog({
 				tx: this.tx,
 				organizationId,
@@ -208,7 +259,18 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				.onConflictDoNothing({ target: [visits.id] })
 				.returning({ id: visits.id });
 
-			const resolvedId = row?.id ?? entityId;
+			if (!row) {
+				const [owned] = await this.tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(and(eq(visits.organizationId, organizationId), eq(visits.id, entityId)))
+					.limit(1);
+				if (!owned) {
+					return { ok: false, reasonCode: "TENANT_ENTITY_ID_COLLISION" };
+				}
+				return { ok: true, entityId: owned.id };
+			}
+			const resolvedId = row.id;
 			await SyncQueueManager.recordSyncChangeLog({
 				tx: this.tx,
 				organizationId,
@@ -245,7 +307,18 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				.onConflictDoNothing({ target: [visitDiaries.id] })
 				.returning({ id: visitDiaries.id });
 
-			const resolvedId = row?.id ?? entityId;
+			if (!row) {
+				const [owned] = await this.tx
+					.select({ id: visitDiaries.id })
+					.from(visitDiaries)
+					.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, entityId)))
+					.limit(1);
+				if (!owned) {
+					return { ok: false, reasonCode: "TENANT_ENTITY_ID_COLLISION" };
+				}
+				return { ok: true, entityId: owned.id };
+			}
+			const resolvedId = row.id;
 			await SyncQueueManager.recordSyncChangeLog({
 				tx: this.tx,
 				organizationId,
@@ -263,11 +336,15 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 			}
 			const visitId = readString(payload, "visitId");
 			const treatmentPlanId = readString(payload, "treatmentPlanId");
-			const totalPriceKopecks = readKopecksSafeNumber(payload, [
+			const parsedTotal = readKopecksSafeNumber(payload, [
 				"totalPriceKopecks",
 				"totalKopecks",
 				"amountKopecks",
 			]);
+			if (!parsedTotal.ok) {
+				return { ok: false, reasonCode: parsedTotal.reasonCode };
+			}
+			const totalPriceKopecks = parsedTotal.value;
 			const status = readString(payload, "status") ?? "draft";
 
 			const [existingInvoice] = await this.tx
@@ -280,13 +357,19 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 					),
 				)
 				.limit(1);
-			if (existingInvoice?.status === "paid" && status !== "paid") {
-				return { ok: false, reasonCode: "INVOICE_ALREADY_PAID" };
+			if (existingInvoice && PROTECTED_INVOICE_STATUS_SET.has(existingInvoice.status)) {
+				return {
+					ok: false,
+					reasonCode:
+						existingInvoice.status === "paid"
+							? "INVOICE_ALREADY_PAID"
+							: "INVOICE_LOCKED_STATUS",
+				};
 			}
 
 			const invoiceSetWhere = and(
 				eq(patientInvoices.organizationId, organizationId),
-				ne(patientInvoices.status, "paid"),
+				notInArray(patientInvoices.status, [...PROTECTED_INVOICE_STATUSES]),
 			);
 			const [row] = await this.tx
 				.insert(patientInvoices)
@@ -348,7 +431,18 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				.onConflictDoNothing({ target: [treatmentPlans.id] })
 				.returning({ id: treatmentPlans.id });
 
-			const resolvedId = row?.id ?? entityId;
+			if (!row) {
+				const [owned] = await this.tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(and(eq(treatmentPlans.organizationId, organizationId), eq(treatmentPlans.id, entityId)))
+					.limit(1);
+				if (!owned) {
+					return { ok: false, reasonCode: "TENANT_ENTITY_ID_COLLISION" };
+				}
+				return { ok: true, entityId: owned.id };
+			}
+			const resolvedId = row.id;
 			await SyncQueueManager.recordSyncChangeLog({
 				tx: this.tx,
 				organizationId,
@@ -543,6 +637,66 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 		};
 	}
 
+	public async isVisitDiaryLocked(
+		organizationId: string,
+		entityId: string,
+	): Promise<boolean> {
+		if (!isUuid(entityId)) return false;
+		const [byId] = await this.tx
+			.select({
+				id: visitDiaries.id,
+				visitId: visitDiaries.visitId,
+				isLocked: visitDiaries.isLocked,
+				lockedAt: visitDiaries.lockedAt,
+				cryptoSignaturePkcs7: visitDiaries.cryptoSignaturePkcs7,
+			})
+			.from(visitDiaries)
+			.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, entityId)))
+			.limit(1);
+
+		const diaryRow =
+			byId ??
+			(
+				await this.tx
+					.select({
+						id: visitDiaries.id,
+						visitId: visitDiaries.visitId,
+						isLocked: visitDiaries.isLocked,
+						lockedAt: visitDiaries.lockedAt,
+						cryptoSignaturePkcs7: visitDiaries.cryptoSignaturePkcs7,
+					})
+					.from(visitDiaries)
+					.where(
+						and(
+							eq(visitDiaries.organizationId, organizationId),
+							eq(visitDiaries.visitId, entityId),
+						),
+					)
+					.limit(1)
+			)[0];
+
+		if (
+			diaryRow &&
+			(diaryRow.isLocked ||
+				diaryRow.lockedAt !== null ||
+				Boolean(diaryRow.cryptoSignaturePkcs7))
+		) {
+			return true;
+		}
+
+		const parentVisitId = diaryRow?.visitId ?? entityId;
+		const [visitRow] = await this.tx
+			.select({
+				status: visits.status,
+				signedAt: visits.signedAt,
+			})
+			.from(visits)
+			.where(and(eq(visits.organizationId, organizationId), eq(visits.id, parentVisitId)))
+			.limit(1);
+
+		return Boolean(visitRow && (visitRow.status === "signed" || visitRow.signedAt !== null));
+	}
+
 	public async saveVisitDiary(
 		organizationId: string,
 		entityId: string,
@@ -556,78 +710,80 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 			.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, entityId)))
 			.limit(1);
 
-		if (existing) {
-			await this.tx.insert(visitDiaryRevisions).values({
-				organizationId,
-				diaryId: existing.id,
-				revisedContent: merged.recommendations ?? existing.content,
-				previousComplaint: existing.complaint,
-				previousAnamnesis: existing.anamnesis,
-				previousStatusLocalis: existing.statusLocalis,
-				previousDiagnosisIcd10: existing.diagnosisIcd10,
-				previousTreatmentDescription: existing.treatmentDescription,
-				previousVersion: existing.version,
-				revisionReason: "offline_3way_diary_merge",
-				revisedByUserId: this.actorUserId ?? null,
-				revisedAt: now,
-			});
+		const targetDiary =
+			existing ??
+			(
+				await this.tx
+					.select()
+					.from(visitDiaries)
+					.where(
+						and(
+							eq(visitDiaries.organizationId, organizationId),
+							eq(visitDiaries.visitId, entityId),
+						),
+					)
+					.limit(1)
+			)[0];
 
-			await this.tx
-				.update(visitDiaries)
-				.set({
-					complaint: merged.complaints ?? existing.complaint,
-					anamnesis: merged.anamnesis ?? existing.anamnesis,
-					statusLocalis: merged.statusLocalis ?? existing.statusLocalis,
-					treatmentDescription: merged.treatmentNotes ?? existing.treatmentDescription,
-					content: merged.recommendations ?? existing.content,
-					isSynced: true,
-					version: (existing.version ?? 1) + 1,
-					updatedAt: now,
-				})
-				.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, existing.id)));
+		if (!targetDiary) return;
 
-			await SyncQueueManager.recordSyncChangeLog({
-				tx: this.tx,
-				organizationId,
-				entityKind: "visit_diary",
-				entityId: existing.id,
-				op: "upsert",
-			});
-			return;
+		if (
+			targetDiary.isLocked ||
+			targetDiary.lockedAt !== null ||
+			Boolean(targetDiary.cryptoSignaturePkcs7)
+		) {
+			throw new Error("VISIT_SIGNED_LOCKED");
 		}
-
-		// Lookup by visitId if entityId was a visit UUID
-		const [byVisit] = await this.tx
-			.select()
-			.from(visitDiaries)
+		const [parentVisit] = await this.tx
+			.select({ status: visits.status, signedAt: visits.signedAt })
+			.from(visits)
 			.where(
-				and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.visitId, entityId)),
+				and(
+					eq(visits.organizationId, organizationId),
+					eq(visits.id, targetDiary.visitId),
+				),
 			)
 			.limit(1);
-
-		if (byVisit) {
-			await this.tx
-				.update(visitDiaries)
-				.set({
-					complaint: merged.complaints ?? byVisit.complaint,
-					anamnesis: merged.anamnesis ?? byVisit.anamnesis,
-					statusLocalis: merged.statusLocalis ?? byVisit.statusLocalis,
-					treatmentDescription: merged.treatmentNotes ?? byVisit.treatmentDescription,
-					content: merged.recommendations ?? byVisit.content,
-					isSynced: true,
-					version: (byVisit.version ?? 1) + 1,
-					updatedAt: now,
-				})
-				.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, byVisit.id)));
-
-			await SyncQueueManager.recordSyncChangeLog({
-				tx: this.tx,
-				organizationId,
-				entityKind: "visit_diary",
-				entityId: byVisit.id,
-				op: "upsert",
-			});
+		if (parentVisit && (parentVisit.status === "signed" || parentVisit.signedAt !== null)) {
+			throw new Error("VISIT_SIGNED_LOCKED");
 		}
+
+		await this.tx.insert(visitDiaryRevisions).values({
+			organizationId,
+			diaryId: targetDiary.id,
+			revisedContent: merged.recommendations ?? targetDiary.content,
+			previousComplaint: targetDiary.complaint,
+			previousAnamnesis: targetDiary.anamnesis,
+			previousStatusLocalis: targetDiary.statusLocalis,
+			previousDiagnosisIcd10: targetDiary.diagnosisIcd10,
+			previousTreatmentDescription: targetDiary.treatmentDescription,
+			previousVersion: targetDiary.version,
+			revisionReason: "offline_3way_diary_merge",
+			revisedByUserId: this.actorUserId ?? null,
+			revisedAt: now,
+		});
+
+		await this.tx
+			.update(visitDiaries)
+			.set({
+				complaint: merged.complaints ?? targetDiary.complaint,
+				anamnesis: merged.anamnesis ?? targetDiary.anamnesis,
+				statusLocalis: merged.statusLocalis ?? targetDiary.statusLocalis,
+				treatmentDescription: merged.treatmentNotes ?? targetDiary.treatmentDescription,
+				content: merged.recommendations ?? targetDiary.content,
+				isSynced: true,
+				version: (targetDiary.version ?? 1) + 1,
+				updatedAt: now,
+			})
+			.where(and(eq(visitDiaries.organizationId, organizationId), eq(visitDiaries.id, targetDiary.id)));
+
+		await SyncQueueManager.recordSyncChangeLog({
+			tx: this.tx,
+			organizationId,
+			entityKind: "visit_diary",
+			entityId: targetDiary.id,
+			op: "upsert",
+		});
 	}
 
 	public async loadPatientSafety(
@@ -750,15 +906,21 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				),
 			);
 
-		const items: TreatmentPlanMergeItem[] = rows.map((r) => ({
-			id: r.id,
-			title: r.title,
-			priceKopecks: r.priceKopecks,
-			quantity: Number(r.quantity) || 1,
-			...(r.toothCode !== null ? { toothFdi: r.toothCode } : {}),
-			status: r.status,
-			...(r.notes !== null ? { notes: r.notes } : {}),
-		}));
+		const items: TreatmentPlanMergeItem[] = rows.map((r) => {
+			const parsedQty = parseStrictFiniteNumber(r.quantity);
+			if (parsedQty === null || parsedQty <= 0) {
+				throw new Error(`INVALID_TREATMENT_ITEM_QUANTITY:${r.id}`);
+			}
+			return {
+				id: r.id,
+				title: r.title,
+				priceKopecks: r.priceKopecks,
+				quantity: parsedQty,
+				...(r.toothCode !== null ? { toothFdi: r.toothCode } : {}),
+				status: r.status,
+				...(r.notes !== null ? { notes: r.notes } : {}),
+			};
+		});
 
 		return {
 			items,
@@ -781,9 +943,10 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 
 		for (const item of mergedItems) {
 			const itemId = isUuid(item.id) ? item.id : generateUuidV7();
-			const priceKop = typeof item.priceKopecks === "bigint"
-				? Number(item.priceKopecks)
-				: Math.max(0, Math.round(item.priceKopecks));
+			const priceKop = requireSafeKopecksNumber(item.priceKopecks, "treatmentItem.priceKopecks");
+			if (priceKop < 0) {
+				throw new Error(`INVALID_TREATMENT_ITEM_PRICE:${itemId}`);
+			}
 
 			await this.tx
 				.insert(treatmentItems)
@@ -824,6 +987,11 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				op: "upsert",
 			});
 		}
+	}
+
+	public async hasOwnStopFactorsColumn(): Promise<boolean> {
+		// Schema audit: `patients` and `patient_drug_allergies` have no dedicated `stop_factors` column yet (DDL 0365+ candidate).
+		return false;
 	}
 
 	public async checkFinancialAppendPreconditions(params: {
@@ -873,7 +1041,11 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 					),
 				)
 				.limit(1);
-			invoiceAlreadyPaid = inv?.status === "paid";
+			invoiceAlreadyPaid =
+				inv !== undefined &&
+				(params.entityKind === "payment"
+					? PROTECTED_INVOICE_STATUS_SET.has(inv.status)
+					: false);
 		}
 
 		return {
@@ -887,6 +1059,7 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 		readonly organizationId: string;
 		readonly entityKind: "payment" | "refund";
 		readonly idempotencyKey: string;
+		readonly payloadHash?: string | undefined;
 		readonly payload: Record<string, unknown>;
 	}): Promise<{ readonly ledgerEntryId: string }> {
 		const { organizationId, entityKind, idempotencyKey, payload } = params;
@@ -896,10 +1069,101 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 		}
 		const invoiceId = readString(payload, "invoiceId");
 		const visitId = readString(payload, "visitId");
-		const amountKopecks = readKopecksSafeNumber(payload, ["amountKopecks", "totalKopecks"]);
-		const method = normalizePaymentMethod(payload.paymentMethod ?? payload.method);
-		const ledgerId = generateUuidV7();
+		const parentPaymentId = readString(payload, "parentPaymentId");
+		const parsedAmount = readKopecksSafeNumber(payload, ["amountKopecks", "totalKopecks"]);
+		if (!parsedAmount.ok || parsedAmount.value <= 0) {
+			throw new Error(
+				parsedAmount.ok ? "INVALID_AMOUNT_KOPECKS" : parsedAmount.reasonCode,
+			);
+		}
+		const amountKopecks = parsedAmount.value;
+		const rawMethod = payload.paymentMethod ?? payload.method;
+		const method = normalizePaymentMethodStrict(rawMethod);
+		if (method === null) {
+			throw new Error(`INVALID_PAYMENT_METHOD:${String(rawMethod ?? "")}`);
+		}
+		const effectiveIsRefund =
+			entityKind === "refund" ||
+			payload.isRefund === true ||
+			payload.action === "refund" ||
+			payload.status === "refunded";
+		const resolvedStatus = effectiveIsRefund ? "refunded" : "paid";
 
+		if (effectiveIsRefund) {
+			let originalPaidKopecks: bigint | null = null;
+			let alreadyRefundedKopecks = 0n;
+
+			if (isUuid(parentPaymentId)) {
+				const [origPayment] = await this.tx
+					.select({
+						id: payments.id,
+						amountKopecks: payments.amountKopecks,
+						status: payments.status,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, organizationId),
+							eq(payments.id, parentPaymentId),
+							eq(payments.patientId, patientId),
+						),
+					)
+					.for("update");
+				if (!origPayment || origPayment.status !== "paid") {
+					throw new Error("REFUND_PARENT_PAYMENT_NOT_FOUND");
+				}
+				originalPaidKopecks = origPayment.amountKopecks;
+				const [refundSumRow] = await this.tx
+					.select({
+						totalRefunded: sql<string>`COALESCE(SUM(${payments.amountKopecks}), 0)::text`,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, organizationId),
+							eq(payments.parentPaymentId, parentPaymentId),
+							eq(payments.status, "refunded"),
+						),
+					);
+				alreadyRefundedKopecks = BigInt(refundSumRow?.totalRefunded ?? "0");
+			} else if (isUuid(invoiceId)) {
+				const [paidSumRow] = await this.tx
+					.select({
+						totalPaid: sql<string>`COALESCE(SUM(${payments.amountKopecks}), 0)::text`,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, organizationId),
+							eq(payments.invoiceId, invoiceId),
+							eq(payments.status, "paid"),
+						),
+					);
+				const [refundSumRow] = await this.tx
+					.select({
+						totalRefunded: sql<string>`COALESCE(SUM(${payments.amountKopecks}), 0)::text`,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, organizationId),
+							eq(payments.invoiceId, invoiceId),
+							eq(payments.status, "refunded"),
+						),
+					);
+				originalPaidKopecks = BigInt(paidSumRow?.totalPaid ?? "0");
+				alreadyRefundedKopecks = BigInt(refundSumRow?.totalRefunded ?? "0");
+			}
+
+			if (
+				originalPaidKopecks !== null &&
+				alreadyRefundedKopecks + BigInt(amountKopecks) > originalPaidKopecks
+			) {
+				throw new Error("REFUND_EXCEEDS_ORIGINAL_PAYMENT");
+			}
+		}
+
+		const ledgerId = generateUuidV7();
 		const [inserted] = await this.tx
 			.insert(payments)
 			.values({
@@ -908,15 +1172,41 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				patientId,
 				invoiceId: isUuid(invoiceId) ? invoiceId : null,
 				visitId: isUuid(visitId) ? visitId : null,
+				parentPaymentId: effectiveIsRefund && isUuid(parentPaymentId) ? parentPaymentId : null,
 				clientMutationId: idempotencyKey,
 				amountKopecks: BigInt(amountKopecks),
 				method,
-				status: entityKind === "refund" ? "refunded" : "paid",
+				status: resolvedStatus,
 				note: readString(payload, "notes") ?? readString(payload, "note") ?? null,
 			})
 			.returning({ id: payments.id });
 
-		const resolvedId = inserted?.id ?? ledgerId;
+		if (!inserted) {
+			throw new Error("FINANCIAL_LEDGER_INSERT_FAILED");
+		}
+		const resolvedId = inserted.id;
+
+		await this.tx
+			.insert(syncIdempotencyRecords)
+			.values({
+				organizationId,
+				idempotencyKey,
+				payloadHash: params.payloadHash ?? computePayloadHash(payload),
+				entityKind: effectiveIsRefund ? "payment" : entityKind,
+				entityId: resolvedId,
+				action: effectiveIsRefund ? "refund" : "create",
+				responseStatus: 200,
+				responseJson: {
+					id: resolvedId,
+					status: resolvedStatus,
+					amountKopecks,
+					method,
+				},
+			})
+			.onConflictDoNothing({
+				target: [syncIdempotencyRecords.organizationId, syncIdempotencyRecords.idempotencyKey],
+			});
+
 		await SyncQueueManager.recordSyncChangeLog({
 			tx: this.tx,
 			organizationId,

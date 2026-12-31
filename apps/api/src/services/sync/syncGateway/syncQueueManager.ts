@@ -125,6 +125,31 @@ export class SyncQueueManager {
 			};
 		}
 
+		// Replayed quarantined mutation: return persisted quarantine outcome instead of false "duplicate"
+		// so clients stop infinite retry loops while retaining visibility of the quarantine reason.
+		if (existingIdempotency.action === "quarantined") {
+			const cached = existingIdempotency.responseJson;
+			const cachedReason =
+				cached && typeof cached.quarantineReasonCode === "string"
+					? cached.quarantineReasonCode
+					: undefined;
+			const cachedError =
+				cached && typeof cached.error === "string"
+					? cached.error
+					: "Mutation was previously quarantined";
+			return {
+				mutationId: mutation.mutationId,
+				idempotencyKey: mutation.idempotencyKey,
+				status: "quarantined",
+				entityKind: mutation.entityKind,
+				entityId: mutation.entityId,
+				appliedAt: existingIdempotency.createdAt.toISOString(),
+				...(cachedReason !== undefined ? { quarantineReasonCode: cachedReason } : {}),
+				error: cachedError,
+				...(cached ? { currentServerEntity: cached } : {}),
+			};
+		}
+
 		// Exact duplicate: return cached response, guarantee zero double-execution / zero double-billing
 		return {
 			mutationId: mutation.mutationId,
@@ -198,6 +223,54 @@ export class SyncQueueManager {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Persists a quarantined mutation outcome in `sync_idempotency_records` so repeated client retries
+	 * with the same key return the stored quarantine reason immediately without looping forever.
+	 */
+	public static async recordQuarantineIdempotency(params: {
+		tx: TenantDb;
+		organizationId: string;
+		mutation: SyncMutationEnvelope;
+		calculatedHash: string;
+		quarantineReasonCode?: string | undefined;
+		errorMessage: string;
+		responseEntityId?: string | undefined;
+	}): Promise<void> {
+		const {
+			tx,
+			organizationId,
+			mutation,
+			calculatedHash,
+			quarantineReasonCode,
+			errorMessage,
+			responseEntityId,
+		} = params;
+		const resolvedEntityId = responseEntityId ?? mutation.entityId;
+		await tx
+			.insert(syncIdempotencyRecords)
+			.values({
+				organizationId,
+				idempotencyKey: mutation.idempotencyKey,
+				payloadHash: calculatedHash,
+				entityKind: mutation.entityKind,
+				entityId: resolvedEntityId,
+				action: "quarantined",
+				responseStatus: 422,
+				responseJson: {
+					id: resolvedEntityId,
+					status: "quarantined",
+					entityKind: mutation.entityKind,
+					entityId: resolvedEntityId,
+					...(quarantineReasonCode !== undefined ? { quarantineReasonCode } : {}),
+					error: errorMessage,
+				},
+				clientMutationVector: mutation.mutationVector ?? null,
+			})
+			.onConflictDoNothing({
+				target: [syncIdempotencyRecords.organizationId, syncIdempotencyRecords.idempotencyKey],
+			});
 	}
 
 	/**

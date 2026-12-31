@@ -385,6 +385,65 @@ export class OutboxUpcasterRegistry {
 // STRICT V2 PAYLOAD SCHEMAS FOR CORE CLINICAL & FINANCIAL ENTITIES
 // ============================================================================
 
+const ALLOWED_OUTBOX_PAYMENT_METHODS = new Set<string>([
+	"cash",
+	"card",
+	"bank_transfer",
+	"online",
+	"sbp",
+	"deposit",
+	"family_wallet",
+	"insurance",
+	"split",
+	"certificate",
+	"loyalty",
+	"warranty",
+	"other",
+]);
+
+const ISO_4217_CURRENCY_CODE_RE = /^[A-Z]{3}$/;
+
+let cachedIso4217Currencies: ReadonlySet<string> | null = null;
+
+function getIso4217CurrencySet(): ReadonlySet<string> {
+	if (cachedIso4217Currencies) return cachedIso4217Currencies;
+	const supported =
+		typeof Intl.supportedValuesOf === "function"
+			? Intl.supportedValuesOf("currency")
+			: [];
+	cachedIso4217Currencies = new Set(supported.map((code) => code.toUpperCase()));
+	return cachedIso4217Currencies;
+}
+
+export function isValidOutboxPaymentMethod(raw: unknown): raw is string {
+	if (typeof raw !== "string") return false;
+	const normalized = raw.trim().toLowerCase();
+	return normalized.length > 0 && ALLOWED_OUTBOX_PAYMENT_METHODS.has(normalized);
+}
+
+export function isValidOutboxCurrencyCode(raw: unknown): raw is string {
+	if (typeof raw !== "string") return false;
+	const trimmed = raw.trim();
+	if (!ISO_4217_CURRENCY_CODE_RE.test(trimmed)) return false;
+	const supported = getIso4217CurrencySet();
+	return supported.size === 0 ? true : supported.has(trimmed);
+}
+
+const outboxPaymentMethodSchema = z
+	.string()
+	.min(1)
+	.refine((val) => isValidOutboxPaymentMethod(val), {
+		message: "Unsupported paymentMethod in outbox payload",
+	});
+
+const outboxCurrencyCodeSchema = z
+	.string()
+	.min(3)
+	.max(3)
+	.refine((val) => isValidOutboxCurrencyCode(val), {
+		message: "currencyCode must be a valid ISO-4217 currency code (e.g. RUB)",
+	});
+
 const integerKopecksFieldSchema = z.union([
 	z.number().int().nonnegative(),
 	z.string().regex(/^\d+$/, "Kopecks string must contain non-negative integer digits"),
@@ -453,10 +512,11 @@ export const paymentOutboxPayloadV2Schema = z
 		patientId: z.string().min(1).optional(),
 		visitId: z.string().min(1).optional(),
 		invoiceId: z.string().min(1).optional(),
+		parentPaymentId: z.string().min(1).optional(),
 		documentId: z.string().min(1).optional(),
 		amountKopecks: integerKopecksFieldSchema,
-		paymentMethod: z.string().min(1),
-		currencyCode: z.string().min(3).max(3).optional(),
+		paymentMethod: outboxPaymentMethodSchema,
+		currencyCode: outboxCurrencyCodeSchema.optional(),
 		cashboxId: z.string().min(1).optional(),
 		fiscalSign: z.string().optional(),
 		fiscalReceiptNumber: z.string().max(128).optional(),
@@ -529,7 +589,7 @@ export const patientInvoiceOutboxPayloadV2Schema = z
 		visitId: z.string().min(1).optional(),
 		totalPriceKopecks: integerKopecksFieldSchema.optional(),
 		amountKopecks: integerKopecksFieldSchema.optional(),
-		currencyCode: z.string().min(3).max(3).optional(),
+		currencyCode: outboxCurrencyCodeSchema.optional(),
 		status: z.string().min(1).optional(),
 		issuedAt: z.string().optional(),
 		paidAt: z.string().optional(),
@@ -694,8 +754,9 @@ function upcastPaymentV1ToV2(payload: Readonly<Record<string, unknown>>): Record
 	}
 	// Legacy offline refunds could encode signed negative kopecks (-15000);
 	// canonical v2 stores non-negative integer kopecks + explicit isRefund flag.
+	// If caller explicitly sets isRefund: false on a negative amount, keep it negative so strict v2 quarantines the contradiction.
 	const signedAmount = toFiniteNumber(next.amountKopecks);
-	if (signedAmount !== null && signedAmount < 0) {
+	if (signedAmount !== null && signedAmount < 0 && next.isRefund !== false) {
 		next.amountKopecks = Math.abs(Math.round(signedAmount));
 		next.isRefund = true;
 	}
@@ -704,18 +765,28 @@ function upcastPaymentV1ToV2(payload: Readonly<Record<string, unknown>>): Record
 	delete next.totalRub;
 
 	if (next.paymentMethod === undefined) {
-		if (typeof next.paymentType === "string" && next.paymentType.trim().length > 0) {
-			next.paymentMethod = next.paymentType.trim();
-		} else if (typeof next.method === "string" && next.method.trim().length > 0) {
-			next.paymentMethod = next.method.trim();
-		} else {
-			next.paymentMethod = "card";
+		if ("paymentType" in next) {
+			next.paymentMethod = next.paymentType;
+		} else if ("method" in next) {
+			next.paymentMethod = next.method;
 		}
 	}
 	delete next.paymentType;
 	delete next.method;
 
-	if (next.currencyCode === undefined) {
+	const hadCurrencyField = "currency" in payload || "currencyCode" in payload;
+	if ("currency" in next && next.currencyCode === undefined) {
+		if (typeof next.currency === "string" && /^[a-zA-Z]{3}$/.test(next.currency.trim())) {
+			next.currencyCode = next.currency.trim().toUpperCase();
+		} else {
+			next.currencyCode = next.currency;
+		}
+		delete next.currency;
+	} else if ("currency" in next) {
+		delete next.currency;
+	}
+
+	if (!hadCurrencyField && next.currencyCode === undefined) {
 		next.currencyCode = "RUB";
 	}
 	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;
@@ -794,14 +865,17 @@ function upcastPatientInvoiceV1ToV2(
 	delete next.totalRub;
 	delete next.amountRub;
 
+	const hadCurrencyField = "currency" in payload || "currencyCode" in payload;
 	if ("currency" in next && next.currencyCode === undefined) {
-		if (typeof next.currency === "string" && next.currency.trim().length === 3) {
+		if (typeof next.currency === "string" && /^[a-zA-Z]{3}$/.test(next.currency.trim())) {
 			next.currencyCode = next.currency.trim().toUpperCase();
+		} else {
+			next.currencyCode = next.currency;
 		}
 	}
 	delete next.currency;
 
-	if (next.currencyCode === undefined) {
+	if (!hadCurrencyField && next.currencyCode === undefined) {
 		next.currencyCode = "RUB";
 	}
 	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;

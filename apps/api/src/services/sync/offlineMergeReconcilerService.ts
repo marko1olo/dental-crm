@@ -18,6 +18,7 @@
 
 import {
 	TempIdChainCoordinator,
+	computePayloadHash,
 	generateUuidV7,
 	isTempOfflineId,
 	isUuidV7,
@@ -26,6 +27,7 @@ import {
 	mergeTreatmentPlanItemsThreeWay,
 	mergeVisitDiaryThreeWay,
 	parseIdempotencyKey,
+	parseStrictFiniteNumber,
 	type MergedPatientClinicalSafety,
 	type MergedVisitDiary,
 	type MutableToothChartSnapshot,
@@ -60,6 +62,7 @@ export interface OfflineReconcileMutation extends TempIdLinkedMutation<Record<st
 	readonly entityKind: OfflineReconcileEntityKind;
 	readonly baseSnapshot?: Record<string, unknown> | undefined;
 	readonly clientTimestampLabel?: string | undefined;
+	readonly payloadHash?: string | undefined;
 }
 
 export type OfflineReconcileItemStatus =
@@ -129,6 +132,7 @@ export interface OfflineReconcilerStorePort {
 	): Promise<void>;
 
 	loadVisitDiary(organizationId: string, entityId: string): Promise<VisitDiarySnapshot>;
+	isVisitDiaryLocked?(organizationId: string, entityId: string): Promise<boolean>;
 	saveVisitDiary(
 		organizationId: string,
 		entityId: string,
@@ -136,6 +140,7 @@ export interface OfflineReconcilerStorePort {
 	): Promise<void>;
 
 	loadPatientSafety(organizationId: string, entityId: string): Promise<PatientClinicalSafetySnapshot>;
+	hasOwnStopFactorsColumn?(): Promise<boolean>;
 	savePatientSafety(
 		organizationId: string,
 		entityId: string,
@@ -163,6 +168,7 @@ export interface OfflineReconcilerStorePort {
 		readonly organizationId: string;
 		readonly entityKind: "payment" | "refund";
 		readonly idempotencyKey: string;
+		readonly payloadHash?: string | undefined;
 		readonly payload: Record<string, unknown>;
 	}): Promise<{ readonly ledgerEntryId: string }>;
 
@@ -255,9 +261,22 @@ function extractTreatmentPlanItemsFromRecord(
 		const rawPrice = entry.priceKopecks;
 		const rawQty = entry.quantity;
 		if (!id || !title) continue;
-		const priceKopecks =
-			typeof rawPrice === "bigint" || typeof rawPrice === "number" ? rawPrice : 0;
-		const quantity = typeof rawQty === "number" && Number.isFinite(rawQty) ? rawQty : 1;
+		let priceKopecks: number | bigint;
+		if (typeof rawPrice === "bigint") {
+			if (rawPrice < 0n) continue;
+			priceKopecks = rawPrice;
+		} else {
+			const parsedPrice = parseStrictFiniteNumber(rawPrice);
+			if (parsedPrice === null || !Number.isSafeInteger(parsedPrice) || parsedPrice < 0) {
+				continue;
+			}
+			priceKopecks = parsedPrice;
+		}
+		const parsedQty = parseStrictFiniteNumber(rawQty);
+		if (parsedQty === null || parsedQty <= 0) {
+			continue;
+		}
+		const quantity = parsedQty;
 
 		parsed.push({
 			id,
@@ -531,8 +550,23 @@ export class OfflineMergeReconcilerService {
 			};
 		}
 
-		// 4. Visit Diary Per-Section 3-Way Merge
+		// 4. Visit Diary Per-Section 3-Way Merge (with signed/locked guard matching B413 contract)
 		if (mutation.entityKind === "visit" || mutation.entityKind === "visit_diary") {
+			if (typeof this.store.isVisitDiaryLocked === "function") {
+				const isLocked = await this.store.isVisitDiaryLocked(organizationId, mutation.entityId);
+				if (isLocked) {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						entityKind: mutation.entityKind,
+						originalEntityId,
+						resolvedEntityId: mutation.entityId,
+						status: "quarantined",
+						quarantineReasonCode: "VISIT_SIGNED_LOCKED",
+					};
+				}
+			}
+
 			const serverDiary = await this.store.loadVisitDiary(organizationId, mutation.entityId);
 			const baseDiary = extractVisitDiaryFromRecord(mutation.baseSnapshot);
 			const localDiary = extractVisitDiaryFromRecord(mutation.payload);
@@ -544,7 +578,22 @@ export class OfflineMergeReconcilerService {
 				nowLabel: mutation.clientTimestampLabel,
 			});
 
-			await this.store.saveVisitDiary(organizationId, mutation.entityId, mergeResult.merged);
+			try {
+				await this.store.saveVisitDiary(organizationId, mutation.entityId, mergeResult.merged);
+			} catch (err: unknown) {
+				if (err instanceof Error && err.message === "VISIT_SIGNED_LOCKED") {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						entityKind: mutation.entityKind,
+						originalEntityId,
+						resolvedEntityId: mutation.entityId,
+						status: "quarantined",
+						quarantineReasonCode: "VISIT_SIGNED_LOCKED",
+					};
+				}
+				throw err;
+			}
 
 			return {
 				mutationId: mutation.mutationId,
@@ -573,6 +622,11 @@ export class OfflineMergeReconcilerService {
 
 			await this.store.savePatientSafety(organizationId, mutation.entityId, mergeResult.merged);
 
+			const supportsStopFactors =
+				typeof this.store.hasOwnStopFactorsColumn === "function"
+					? await this.store.hasOwnStopFactorsColumn()
+					: true;
+
 			return {
 				mutationId: mutation.mutationId,
 				idempotencyKey: mutation.idempotencyKey,
@@ -582,8 +636,13 @@ export class OfflineMergeReconcilerService {
 				status: mergeResult.hasConflicts ? "conflict_requires_review" : "merged",
 				patientConflicts: mergeResult.conflicts,
 				preservedAllergies: mergeResult.preservedAllergiesFromUnion,
-				preservedStopFactors: mergeResult.preservedStopFactorsFromUnion,
-				mergedSnapshot: { ...mergeResult.merged },
+				...(supportsStopFactors
+					? { preservedStopFactors: mergeResult.preservedStopFactorsFromUnion }
+					: {}),
+				mergedSnapshot: {
+					...mergeResult.merged,
+					...(supportsStopFactors ? {} : { stopFactors: undefined }),
+				},
 			};
 		}
 
@@ -614,7 +673,20 @@ export class OfflineMergeReconcilerService {
 			};
 		}
 
-		// Default: invoice update or generic entity apply
+		// Non-create mutations for unsupported update kinds must not fall through to createEntity(onConflictDoNothing)
+		if (mutation.entityKind !== "patient_invoice") {
+			return {
+				mutationId: mutation.mutationId,
+				idempotencyKey: mutation.idempotencyKey,
+				entityKind: mutation.entityKind,
+				originalEntityId,
+				resolvedEntityId: mutation.entityId,
+				status: "quarantined",
+				quarantineReasonCode: `UNSUPPORTED_RECONCILE_UPDATE_${mutation.entityKind.toUpperCase()}`,
+			};
+		}
+
+		// Default: invoice update (strictly guarded inside PgOfflineReconcilerStore)
 		const applied = await this.store.createEntity({
 			organizationId,
 			entityKind: mutation.entityKind,
@@ -706,10 +778,12 @@ export class OfflineMergeReconcilerService {
 			};
 		}
 
+		const effectivePayloadHash = mutation.payloadHash ?? computePayloadHash(mutation.payload);
 		const appended = await this.store.appendFinancialLedgerEntry({
 			organizationId,
 			entityKind: financialKind,
 			idempotencyKey: mutation.idempotencyKey,
+			payloadHash: effectivePayloadHash,
 			payload: mutation.payload,
 		});
 
