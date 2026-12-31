@@ -76,7 +76,7 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 						<div className="dbw-doctor-badges flex-wrap gap-1.5">
 							{doctor.rating > 0 && (
 								<span className="dbw-badge-rating text-xs font-bold">
-									<Star size={13} fill="#b45309" aria-hidden="true" />{" "}
+									<Star size={13} fill="currentColor" aria-hidden="true" />{" "}
 									{doctor.rating.toFixed(2)}
 								</span>
 							)}

@@ -70,6 +70,7 @@
 }
 
 .warehouse-category-pill.active .warehouse-category-badge {
-	background: rgba(255, 255, 255, 0.25);
-	color: #ffffff;
+	background: var(--primary-strong);
+	color: var(--primary-fg);
+	opacity: 1;
 }

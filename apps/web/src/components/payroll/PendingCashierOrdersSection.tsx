@@ -100,7 +100,7 @@ export const PendingCashierOrdersSection: React.FC<PendingCashierOrdersSectionPr
 		>
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<span className="w-2 h-2 rounded-full bg-[var(--warning)] shrink-0" />
+					<span className="w-2 h-2 rounded-full bg-[var(--warn-fg)] shrink-0" />
 					<span>Выполненные приёмы, ожидающие оплаты в кассе ({pendingOrders.length})</span>
 				</div>
 				<span className="text-[11px] text-[var(--ink-muted)] inline-flex items-center gap-1">
@@ -125,7 +125,7 @@ export const PendingCashierOrdersSection: React.FC<PendingCashierOrdersSectionPr
 								<div className="font-bold text-xs text-[var(--ink)] truncate">{ord.patientName}</div>
 								<div className="text-[11px] text-[var(--ink-muted)] truncate">{ord.serviceNameRu}</div>
 							</div>
-							<DenteMoney kopecks={ord.grossKopecks} size="xs" className="font-bold text-[var(--warning)]" />
+							<DenteMoney kopecks={ord.grossKopecks} size="xs" className="font-bold text-[var(--warn-fg)]" />
 						</div>
 						<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line)]">
 							<span>

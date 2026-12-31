@@ -49,17 +49,11 @@
 	gap: 4px;
 	font-size: 0.8125rem;
 	font-weight: 700;
-	color: #b45309;
-	background: #fef3c7;
+	color: var(--warn-fg);
+	background: var(--warn-bg);
+	border: 1px solid color-mix(in srgb, var(--warn-fg) 35%, transparent);
 	padding: 3px 8px;
 	border-radius: 4px;
-}
-
-.dente-booking-widget[data-theme="dark"] .dbw-badge-rating,
-.dark .dbw-badge-rating {
-	color: #fbbf24;
-	background: rgba(245, 158, 11, 0.18);
-	border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
 .dbw-badge-exp {

@@ -127,10 +127,11 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 								</DenteButton>
 							))}
 							<DenteButton
-								type="button" variant={bindingFilter === "pending_review" ? "destructive" : "secondary"} size="sm"
+								type="button" variant="secondary" size="sm"
 								data-testid="filter-binding-pending"
+								aria-pressed={bindingFilter === "pending_review"}
 								onClick={() => setBindingFilter(bindingFilter === "pending_review" ? "all" : "pending_review")}
-								className={`h-7 px-2.5 whitespace-nowrap ${bindingFilter === "pending_review" ? "bg-amber-600 hover:bg-amber-700 border-amber-600" : ""}`}
+								className={`md:h-7 max-md:min-h-[44px] px-2.5 whitespace-nowrap ${bindingFilter === "pending_review" ? "bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! hover:bg-[var(--warn-bg)]! font-semibold" : ""}`}
 							>
 								Ожидают контроля
 							</DenteButton>

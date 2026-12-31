@@ -237,25 +237,27 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 
 			{status === "error" && (
 				<div
-					className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2.5 py-2.5 flex flex-col gap-2"
+					className="rounded-lg border border-[var(--warn-fg)]/45 bg-[var(--warn-bg)] px-2.5 py-2.5 flex flex-col gap-2"
 					role="alert"
 					data-testid="cbct-full-arch-error"
 				>
 					<div className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--ink)]">
-						<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--warning)] mt-0.5" />
+						<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--warn-fg)] mt-0.5" />
 						<span>{errorRu ?? "Не удалось построить карту зубов. Попробуйте снова."}</span>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={handleRun}
-						className="w-full justify-center h-8 max-md:[&.dente-ui-btn]:min-h-[44px] gap-1.5"
-						data-testid="cbct-full-arch-retry-btn"
-						leftIcon={<RotateCw className="w-4 h-4 shrink-0" />}
-					>
-						<span>Повторить</span>
-					</DenteButton>
+					<div className="rounded-lg bg-[var(--paper)]">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleRun}
+							className="w-full justify-center h-8 max-md:[&.dente-ui-btn]:min-h-[44px] gap-1.5"
+							data-testid="cbct-full-arch-retry-btn"
+							leftIcon={<RotateCw className="w-4 h-4 shrink-0" />}
+						>
+							<span>Повторить</span>
+						</DenteButton>
+					</div>
 				</div>
 			)}
 
@@ -298,7 +300,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 												{tooth.fdi > 0 ? `Зуб ${tooth.fdi}` : `Фрагмент ${tooth.segmentId + 1}`}
 											</span>
 											{badge && (
-												<span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--ink)]">
+												<span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/40">
 													{badge}
 												</span>
 											)}

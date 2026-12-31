@@ -53,8 +53,10 @@ export const LanCitoEmergencyBanner: React.FC<LanCitoEmergencyBannerProps> = ({
 					>
 						<div className="flex items-center gap-2.5 flex-1 min-w-0">
 							<div
-								className={`flex items-center justify-center w-9 h-9 rounded-full shrink-0 text-white ${
-									isCritical ? "bg-[var(--danger)]" : "bg-[var(--warning)]"
+								className={`flex items-center justify-center w-9 h-9 rounded-full shrink-0 border ${
+									isCritical
+										? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)]/45"
+										: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/45"
 								}`}
 							>
 								{isCritical ? <AlertTriangle className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
@@ -63,8 +65,10 @@ export const LanCitoEmergencyBanner: React.FC<LanCitoEmergencyBannerProps> = ({
 							<div className="flex flex-col gap-0.5 min-w-0">
 								<div className="flex items-center gap-2 flex-wrap">
 									<span
-										className={`inline-flex items-center h-6 px-2 text-xs font-medium rounded-full text-white ${
-											isCritical ? "bg-[var(--danger)]" : "bg-[var(--warning)]"
+										className={`inline-flex items-center h-6 px-2 text-xs font-medium rounded-full border ${
+											isCritical
+												? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)]/45"
+												: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/45"
 										}`}
 									>
 										Экстренный вызов • {urgencyLabel}

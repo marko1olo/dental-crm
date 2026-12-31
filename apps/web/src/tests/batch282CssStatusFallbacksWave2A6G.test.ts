@@ -119,7 +119,7 @@ const MIGRATED_TS_LINE_TOKENS: ReadonlyArray<readonly [string, readonly string[]
 	["components/copilot/cards/ActiveDiffCard.tsx", ["--danger", "--danger-soft"]],
 	["components/copilot/cards/CopilotToolLogsView.tsx", ["--danger-soft", "--danger"]],
 	["components/endo/studioModules/EndoCanalsTableSection.tsx", ["--warning-soft", "--warning", "--ink"]],
-	["components/hygiene/useHygieneCalculations.ts", ["--warning-soft", "--warning", "--danger-soft", "--danger"]],
+	["components/hygiene/useHygieneCalculations.ts", ["--warn-bg", "--warn-fg", "--warn-border", "--bad-bg", "--bad-fg", "--bad-line"]],
 	["components/imaging/DicomAiFindingsDrawer.tsx", ["--warning", "--warning-soft", "--danger", "--danger-soft"]],
 	["components/inventory/writeoff/BatchWriteoffShiftStats.tsx", ["--warning-soft", "--warning"]],
 	["components/leads/card/LeadCardBadges.tsx", ["--rust-soft"]],
@@ -472,7 +472,8 @@ describe("Batch 282: Wave 2A status token fallbacks (26 files / 38 hits -> 0/0) 
 			44: { vestibular: 1, oral: 1, mesial: 1, distal: 1 },
 		});
 		hook = runner.rerender();
-		assert.ok(hook.silnessResult.badgeClass.includes("bg-[var(--warning-soft)]"));
+		assert.ok(hook.silnessResult.badgeClass.includes("bg-[var(--warn-bg)]"));
+		assert.ok(hook.silnessResult.badgeClass.includes("text-[var(--warn-fg)]"));
 		assert.equal(STATUS_FALLBACK_RE.test(hook.silnessResult.badgeClass), false);
 
 		hook.setSilnessScores({
@@ -484,7 +485,8 @@ describe("Batch 282: Wave 2A status token fallbacks (26 files / 38 hits -> 0/0) 
 			44: { vestibular: 3, oral: 3, mesial: 3, distal: 3 },
 		});
 		hook = runner.rerender();
-		assert.ok(hook.silnessResult.badgeClass.includes("bg-[var(--danger-soft)]"));
+		assert.ok(hook.silnessResult.badgeClass.includes("bg-[var(--bad-bg)]"));
+		assert.ok(hook.silnessResult.badgeClass.includes("text-[var(--bad-fg)]"));
 		assert.equal(STATUS_FALLBACK_RE.test(hook.silnessResult.badgeClass), false);
 		runner.unmount();
 	});

@@ -60,7 +60,7 @@ export const TreatmentPipelineHeader: React.FC<TreatmentPipelineHeaderProps> = (
 						}}
 						className={
 							dropoutRiskCount > 0
-								? "bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
+								? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/60"
 								: ""
 						}
 						aria-label="Риск отмены (14–21 д.)"
@@ -70,7 +70,7 @@ export const TreatmentPipelineHeader: React.FC<TreatmentPipelineHeaderProps> = (
 					>
 						{!isCompactScreen && <span>Риск отмены (14–21 д.)</span>}
 						{dropoutRiskCount > 0 && (
-							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono bg-[var(--warning)] text-white font-medium leading-none tabular-nums">
+							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono bg-[var(--paper)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/55 font-semibold leading-none tabular-nums">
 								{dropoutRiskCount}
 							</span>
 						)}

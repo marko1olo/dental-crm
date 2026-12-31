@@ -18,10 +18,10 @@ export function PatientAnonymousIntakeCard({
 				padding: "10px 12px",
 				borderRadius: "8px",
 				border: isAnonymous
-					? "1px solid rgba(245, 158, 11, 0.4)"
+					? "1px solid var(--warn-fg)"
 					: "1px solid var(--glass-border)",
 				backgroundColor: isAnonymous
-					? "rgba(245, 158, 11, 0.08)"
+					? "var(--warn-bg)"
 					: "var(--glass-panel)",
 				display: "flex",
 				alignItems: "center",
@@ -34,7 +34,7 @@ export function PatientAnonymousIntakeCard({
 					size={18}
 					style={{
 						flexShrink: 0,
-						color: isAnonymous ? "var(--warning-fg, #f59e0b)" : "var(--muted)",
+						color: isAnonymous ? "var(--warn-fg)" : "var(--muted)",
 					}}
 				/>
 				<div style={{ fontSize: "12px" }}>
@@ -47,15 +47,16 @@ export function PatientAnonymousIntakeCard({
 									fontWeight: "bold",
 									padding: "1px 6px",
 									borderRadius: "4px",
-									backgroundColor: "var(--warning-fg, #b45309)",
-									color: "var(--paper-strong, #ffffff)",
+									backgroundColor: "var(--paper)",
+									color: "var(--warn-fg)",
+									border: "1px solid var(--warn-fg)",
 								}}
 							>
 								Активен
 							</span>
 						)}
 					</div>
-					<div style={{ fontSize: "11px", color: "var(--muted)" }}>
+					<div style={{ fontSize: "11px", color: isAnonymous ? "var(--ink-2)" : "var(--muted)" }}>
 						{isAnonymous
 							? "Паспорт и СНИЛС не требуются. Оплата только коммерческая (ОМС запрещён законом)."
 							: "Режим создания карты без паспорта с фиксацией со слов пациента"}
@@ -66,7 +67,8 @@ export function PatientAnonymousIntakeCard({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className={`shrink-0 ${isAnonymous ? "bg-amber-700 hover:bg-amber-800 border-amber-700 text-white" : ""}`}
+				aria-pressed={isAnonymous}
+				className={`shrink-0 ${isAnonymous ? "bg-[var(--paper)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! hover:bg-[var(--paper-soft)]! font-semibold" : ""}`}
 				onClick={onToggleAnonymous}
 			>
 				{isAnonymous ? "Отключить" : "Включить"}

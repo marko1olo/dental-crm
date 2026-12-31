@@ -169,7 +169,7 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 						<span className="w-2 h-2 rounded-full bg-[var(--palette-teal-300)] shrink-0" />
 					)}
 					{status.step === 2 && (
-						<span className="w-2 h-2 rounded-full bg-[var(--warning)] shrink-0" />
+						<span className="w-2 h-2 rounded-full bg-[var(--warn-fg)] shrink-0" />
 					)}
 					{status.step === 3 && (
 						<Check className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0 stroke-[2.5]" />

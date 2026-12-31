@@ -98,9 +98,9 @@ function computePortalPosition(triggerEl: HTMLElement | null): MenuPosition {
 }
 
 function getFeedbackToneClasses(tone: CbctToolFeedback["tone"]): string {
-	if (tone === "error") return "border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--ink)]";
-	if (tone === "warning") return "border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--ink)]";
-	if (tone === "success") return "border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--ink)]";
+	if (tone === "error") return "border-[var(--bad-fg)]/45 bg-[var(--bad-bg)] text-[var(--ink)]";
+	if (tone === "warning") return "border-[var(--warn-fg)]/45 bg-[var(--warn-bg)] text-[var(--ink)]";
+	if (tone === "success") return "border-[var(--ok-fg)]/45 bg-[var(--ok-bg)] text-[var(--ink)]";
 	return "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]";
 }
 
@@ -691,6 +691,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			ref={menuRef}
 			role="menu"
 			aria-label="Инструменты 3D"
+			data-radiology-darkroom="true"
 			data-testid="cbct-tools-3d-popover"
 			style={
 				typeof document !== "undefined"
@@ -868,10 +869,10 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					className={`rounded-lg border px-2.5 py-2 text-[11px] leading-snug flex flex-col gap-1.5 ${getFeedbackToneClasses(feedback.tone)}`}
 				>
 					<div className="font-semibold flex items-center gap-1.5">
-						<ScanLine className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
+						<ScanLine className="w-3.5 h-3.5 shrink-0 text-current" />
 						<span>{feedback.titleRu}</span>
 					</div>
-					<div className="text-[var(--ink-muted)]">{feedback.detailRu}</div>
+					<div className="text-[var(--ink-2)]">{feedback.detailRu}</div>
 					<div className="flex items-center gap-1.5">
 						{busyAction && (
 							<DenteButton
@@ -886,17 +887,19 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 							</DenteButton>
 						)}
 						{!busyAction && feedback.retryable && lastActionKey && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={handleRetryLast}
-								className="h-7 min-h-0 px-2 text-[11px] gap-1"
-								data-testid="cbct-tools-3d-retry-btn"
-								leftIcon={<RotateCw className="w-3 h-3 shrink-0" />}
-							>
-								<span>Повторить</span>
-							</DenteButton>
+							<div className="rounded-lg bg-[var(--paper)] shrink-0">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={handleRetryLast}
+									className="h-7 min-h-0 px-2 text-[11px] gap-1"
+									data-testid="cbct-tools-3d-retry-btn"
+									leftIcon={<RotateCw className="w-3 h-3 shrink-0" />}
+								>
+									<span>Повторить</span>
+								</DenteButton>
+							</div>
 						)}
 					</div>
 				</div>

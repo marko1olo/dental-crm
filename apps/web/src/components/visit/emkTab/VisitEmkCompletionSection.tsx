@@ -123,7 +123,7 @@ export function VisitEmkCompletionSection({
 				<div
 					className={`mt-2.5 p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors ${
 						isRevisingVisitNote
-							? "bg-[var(--warning)]/10 border-[var(--warning)]/30 text-[var(--ink)]"
+							? "bg-[var(--warn-bg)] border-[var(--warn-fg)]/45 text-[var(--ink)]"
 							: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"
 					}`}
 					data-testid="emk-revision-status-banner"
@@ -131,7 +131,7 @@ export function VisitEmkCompletionSection({
 					<div className="flex items-center gap-2">
 						<FileCheck
 							size={14}
-							className={isRevisingVisitNote ? "text-[var(--warning)]" : "text-[var(--ink-muted)]"}
+							className={isRevisingVisitNote ? "text-[var(--warn-fg)] shrink-0" : "text-[var(--ink-muted)] shrink-0"}
 						/>
 						<span>
 							{isRevisingVisitNote
@@ -145,7 +145,7 @@ export function VisitEmkCompletionSection({
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsRevisingVisitNote(false)}
-							className="h-7 px-2 text-[11px] bg-[var(--warning)]/20 hover:bg-[var(--warning)]/30"
+							className="md:h-7 max-md:min-h-[44px] px-2 text-[11px] bg-[var(--paper)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/60! hover:bg-[var(--paper-soft)]!"
 						>
 							Завершить правку
 						</DenteButton>
@@ -155,7 +155,7 @@ export function VisitEmkCompletionSection({
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsRevisingVisitNote(true)}
-							className="h-7 px-2 text-[11px]"
+							className="md:h-7 max-md:min-h-[44px] px-2 text-[11px]"
 						>
 							Внести исправление
 						</DenteButton>
@@ -187,7 +187,7 @@ export function VisitEmkCompletionSection({
 								onClick={handleSaveVisitNote}
 								disabled={false}
 								aria-busy={isDraftAccepting}
-								className="bg-[var(--warning)] hover:opacity-90 text-white border-[var(--warning)]/30 shadow-xs"
+								className="bg-[var(--warn-bg)]! hover:brightness-95 text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! shadow-xs"
 								data-testid="btn-save-revision-note"
 								leftIcon={isDraftAccepting ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <FileCheck className="w-3.5 h-3.5 shrink-0" />}
 							>
@@ -200,7 +200,7 @@ export function VisitEmkCompletionSection({
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsRevisingVisitNote(true)}
-							className="bg-[var(--warning)]/10 hover:bg-[var(--warning)]/20 border-[var(--warning)]/30"
+							className="bg-[var(--warn-bg)]! text-[var(--warn-fg)]! hover:bg-[var(--paper-soft)]! border-[var(--warn-fg)]/60!"
 							data-testid="btn-begin-revision-note"
 							leftIcon={<FileCheck className="w-3.5 h-3.5 shrink-0" />}
 						>

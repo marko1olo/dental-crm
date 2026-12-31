@@ -59,8 +59,8 @@ function getToothSummary(tooth: PerioToothRecord | undefined) {
 function getToneBadgeClass(tone: HeatmapTone, depth: number): string {
 	if (depth === 0) return "bg-[var(--paper-soft)] text-[var(--muted)]";
 	if (tone === "success") return "bg-[var(--success-soft)] text-[var(--success)] font-semibold";
-	if (tone === "warning-low") return "bg-[var(--warning-soft)] text-[var(--warning)] font-bold";
-	if (tone === "warning-high") return "bg-[var(--warning-soft)] text-[var(--warning)] font-bold";
+	if (tone === "warning-low") return "bg-[var(--warn-bg)] text-[var(--warn-fg)] font-bold";
+	if (tone === "warning-high") return "bg-[var(--warn-bg)] text-[var(--warn-fg)] font-bold";
 	return "bg-[var(--danger-soft)] text-[var(--danger)] font-black";
 }
 
@@ -141,7 +141,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 											{maxDepth || 2}
 										</span>
 										{hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" title="BOP+" />}
-										{hasPlaque && !hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Налёт" />}
+										{hasPlaque && !hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warn-fg)] shrink-0" title="Налёт" />}
 									</>
 								)}
 							</div>
@@ -282,8 +282,8 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										<div className="flex items-center gap-1 shrink-0">
 											<span className={`text-[11px] px-1 py-0.5 rounded ${toneBadge}`}>{depth}</span>
 											{isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" title="BOP+" />}
-											{isSupp && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Гной+" />}
-											{isPlaque && !isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Налёт" />}
+											{isSupp && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warn-fg)] shrink-0" title="Гной+" />}
+											{isPlaque && !isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warn-fg)] shrink-0" title="Налёт" />}
 										</div>
 									</DenteButton>
 								);
@@ -337,7 +337,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSitePlaque}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSitePlaque
-											? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)] ring-1 ring-[var(--warning)]"
+											? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/70 ring-1 ring-[var(--warn-fg)]/45"
 											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
@@ -373,10 +373,11 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onUpdateGingivalMargin?.(gm)}
+										aria-pressed={activeSiteGm === gm}
 										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											activeSiteGm === gm
-												? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)] hover:bg-[var(--warn-bg)]"
-												: "hover:border-[var(--warning)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/70 ring-1 ring-[var(--warn-fg)]/45 hover:bg-[var(--warn-bg)]"
+												: "hover:border-[var(--warn-fg)]/60 hover:bg-[var(--paper-soft)]"
 										}`}
 									>
 										{gm > 0 ? `+${gm}` : gm}
