@@ -239,7 +239,7 @@ describe("Wave 8 Auth Priority, Offline Outbox, Leaks & Demining (6G)", () => {
 			};
 			await executeTreatmentPlanItemCompletion(baseCtx);
 			assert.equal(enqueued.length, 0);
-			assert.equal((await getPendingOfflineMutations()).length, 0);
+			assert.equal((await getPendingOfflineMutations({ organizationId: "org-dental-01" })).length, 0);
 
 			// Transient 503 failure MUST enqueue odontogram_state, visit, and treatment_item
 			globalThis.fetch = (async () =>
@@ -249,7 +249,7 @@ describe("Wave 8 Auth Priority, Offline Outbox, Leaks & Demining (6G)", () => {
 			await executeVisitCompletionEndpoint(baseCtx);
 			await executeTreatmentPlanItemCompletion(baseCtx);
 
-			const pendingQueue = await getPendingOfflineMutations();
+			const pendingQueue = await getPendingOfflineMutations({ organizationId: "org-dental-01" });
 			assert.ok(pendingQueue.some((e) => e.entityType === "odontogram_state" && UUID_V7_RE.test(e.idempotencyKey ?? "")));
 			assert.ok(enqueued.some((e) => e.entityType === "visit"));
 			assert.ok(enqueued.some((e) => e.entityType === "treatment_item" && UUID_V7_RE.test(e.idempotencyKey ?? "")));

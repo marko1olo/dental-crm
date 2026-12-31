@@ -96,7 +96,17 @@ export async function enqueueOfflineMutationsBatch<T = unknown>(inputs: EnqueueM
 	const survivors: OfflineMutation<T>[] = [];
 
 	try {
-		const existingPending = await getPendingOfflineMutations();
+		const distinctOrgIds = Array.from(
+			new Set(
+				created
+					.map((m) => (typeof m.organizationId === "string" ? m.organizationId.trim() : ""))
+					.filter((id) => id.length > 0),
+			),
+		);
+		const existingGroups = await Promise.all(
+			distinctOrgIds.map((orgId) => getPendingOfflineMutations({ organizationId: orgId })),
+		);
+		const existingPending = existingGroups.flat();
 		const seenInBatch = new Map<string, OfflineMutation<T>>();
 		created.forEach((m, i) => {
 			const key = buildDedupKey(m as OfflineMutation);

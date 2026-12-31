@@ -76,6 +76,19 @@ export class SyncClinicalHandlers {
 				)
 				.limit(1);
 
+			const diaryTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+				tx,
+				organizationId,
+				entityKind: "visit_diary",
+				entityId: mutation.entityId,
+				payload: mutation.payload,
+				patientId: serverDiary?.patientId,
+				visitId: serverDiary?.visitId,
+			});
+			if (diaryTombstone) {
+				return { status: "rejected", entity: diaryTombstone.entity };
+			}
+
 			const [vectorRow] = await tx
 				.select()
 				.from(syncEntityVectors)
@@ -218,6 +231,18 @@ export class SyncClinicalHandlers {
 				),
 			)
 			.limit(1);
+
+		const visitTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "visit",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+			patientId: serverVisit?.patientId,
+		});
+		if (visitTombstone) {
+			return { status: "rejected", entity: visitTombstone.entity };
+		}
 
 		const [vectorRow] = await tx
 			.select()
@@ -386,6 +411,18 @@ export class SyncClinicalHandlers {
 			throw new Error(
 				`Invalid or missing patientId UUID for odontogram_state mutation: ${String(payload.patientId || mutation.entityId)}`,
 			);
+		}
+
+		const odontoTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: mutation.entityKind,
+			entityId: mutation.entityId,
+			payload,
+			patientId,
+		});
+		if (odontoTombstone) {
+			return { status: "rejected", entity: odontoTombstone.entity };
 		}
 
 		const [tenantPatient] = await tx
@@ -604,6 +641,19 @@ export class SyncClinicalHandlers {
 				),
 			)
 			.limit(1);
+
+		const itemTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "treatment_item",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+			patientId: serverItem?.patientId,
+			visitId: serverItem?.visitId,
+		});
+		if (itemTombstone) {
+			return { status: "rejected", entity: itemTombstone.entity };
+		}
 
 		const [vectorRow] = await tx
 			.select()
@@ -883,6 +933,18 @@ export class SyncClinicalHandlers {
 				),
 			)
 			.limit(1);
+
+		const taskTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "clinical_task",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+			patientId: serverTask?.patientId,
+		});
+		if (taskTombstone) {
+			return { status: "rejected", entity: taskTombstone.entity };
+		}
 
 		const [vectorRow] = await tx
 			.select()

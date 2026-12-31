@@ -18,6 +18,7 @@ import {
 	enqueueOfflineMutation,
 	enqueueOfflineMutationsBatch,
 	getPendingOfflineMutations,
+	resolveActiveOfflineOrgScope,
 	updateOfflineMutationStatus,
 	isIndexedDbAvailable,
 } from "../../services/offline";
@@ -215,7 +216,9 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 
 	async getPendingMutations(): Promise<OfflineMutationQueueRecord[]> {
 		try {
-			const pending = await getPendingOfflineMutations();
+			const pending = await getPendingOfflineMutations({
+				organizationId: resolveActiveOfflineOrgScope(),
+			});
 			return pending.map((m) => ({
 				id: m.mutationId,
 				organizationId: m.organizationId || "",

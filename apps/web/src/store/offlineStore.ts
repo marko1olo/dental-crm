@@ -29,6 +29,7 @@ import {
 	updateOfflineMutationStatus,
 } from "../utils/offlineMutationQueue";
 import { inMemoryDraftsMap } from "../services/offline/storage/idbMemory";
+import { resolveActiveOfflineOrgScope } from "../lib/orgScope";
 import { OfflineSyncService } from "../services/offline/offlineSyncService";
 import { logger } from "../utils/logger";
 
@@ -164,7 +165,11 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 			if (filter?.organizationId !== undefined) {
 				set({ activeOrganizationId: filter.organizationId || null });
 			}
-			const pending = await getPendingOfflineMutations(filter);
+			const effectiveOrgId = filter?.organizationId ?? get().activeOrganizationId ?? resolveActiveOfflineOrgScope();
+			const pending = await getPendingOfflineMutations({
+				...filter,
+				organizationId: effectiveOrgId,
+			});
 			const metrics = await getOfflineQueueMetrics();
 			set({
 				pendingMutations: pending,
@@ -209,7 +214,8 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 
 	syncOutbox: async (executor) => {
 		const { isSyncing, networkState, activeOrganizationId } = get();
-		const orgFilter = activeOrganizationId ? { organizationId: activeOrganizationId } : undefined;
+		const effectiveOrgId = activeOrganizationId ?? resolveActiveOfflineOrgScope();
+		const orgFilter = { organizationId: effectiveOrgId };
 		const isConnected = networkState.isOnline || networkState.isLan;
 		if (isSyncing || !isConnected) {
 			return { syncedCount: 0, failedCount: 0 };
@@ -317,9 +323,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	removeMutation: async (mutationId: string) => {
-		const orgId = get().activeOrganizationId;
+		const orgId = get().activeOrganizationId ?? resolveActiveOfflineOrgScope();
 		await deleteOfflineMutation(mutationId);
-		const remaining = await getPendingOfflineMutations(orgId ? { organizationId: orgId } : undefined);
+		const remaining = await getPendingOfflineMutations({ organizationId: orgId });
 		const metrics = await getOfflineQueueMetrics();
 		set({
 			pendingMutations: remaining,
@@ -435,9 +441,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	clearSynced: async () => {
-		const orgId = get().activeOrganizationId;
+		const orgId = get().activeOrganizationId ?? resolveActiveOfflineOrgScope();
 		const count = await clearSyncedOfflineMutations();
-		const remaining = await getPendingOfflineMutations(orgId ? { organizationId: orgId } : undefined);
+		const remaining = await getPendingOfflineMutations({ organizationId: orgId });
 		const metrics = await getOfflineQueueMetrics();
 		set({
 			pendingMutations: remaining,

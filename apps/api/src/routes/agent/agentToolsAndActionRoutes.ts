@@ -12,11 +12,23 @@ import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import { clinics, organizations } from "../../db/schema/auth.js";
 import {
 	getDentalTools,
+	getDentalToolEntry,
 	executeDentalTool,
 	isDestructiveDentalTool,
+	isHardLockedDentalTool,
 	normalizeToolName,
 	type DentalToolContext,
 } from "../../ai/dentalTools.js";
+import { schemaAcceptsKey } from "../../ai/dentalTools/crmCoreMetaTools.js";
+import {
+	isSessionUntrustedTainted,
+	isTaintLockedToolAction,
+} from "../../ai/c1c4/untrustedDataGuard.js";
+import { findCrmActionSpec } from "../../ai/harness/discovery/index.js";
+import {
+	HARD_LOCK_TOOLS,
+	isHardLockedMultiplexerAction,
+} from "../../ai/harness/toolDispatcher.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { listUndoItemsForBatch } from "../../ai/harness/aiUndoLedgerService.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
@@ -127,8 +139,15 @@ export async function registerAgentToolsAndActionRoutes(
 				const body = parsedBody.data;
 				const sessionId = ensureValidUuid(body.sessionId);
 				const runtimeMode = resolveRuntimeMode(request, body.runtimeMode);
-				const allowLocalExecution = runtimeMode === "desktop_native";
+				const desktopAttested = isDesktopAttested(request);
+				const sessionTainted = isSessionUntrustedTainted(sessionId);
+				const allowLocalExecution = runtimeMode === "desktop_native" && desktopAttested;
 				const callId = body.callId;
+				const rawIdempotencyHeader = request.headers["idempotency-key"];
+				const requestIdempotencyKey =
+					typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length >= 8
+						? rawIdempotencyHeader.trim()
+						: undefined;
 
 				let effectiveLocalDropzonePath = body.localDropzonePath;
 				if (!effectiveLocalDropzonePath && allowLocalExecution) {
@@ -169,11 +188,6 @@ export async function registerAgentToolsAndActionRoutes(
 					const decision = body.decision ?? (body.confirmed !== false ? "confirm" : "reject");
 
 					if (decision === "confirm") {
-						const rawIdempotencyHeader = request.headers["idempotency-key"];
-						const requestIdempotencyKey =
-							typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length >= 8
-								? rawIdempotencyHeader.trim()
-								: undefined;
 						const confirmUndoBatchId = generateUuidV7();
 						const result = await defaultCopilotActionManager.confirmAction(
 							{
@@ -185,7 +199,8 @@ export async function registerAgentToolsAndActionRoutes(
 								mode: "autonomous",
 								metadata: {
 									runtimeMode,
-									desktopAttested: isDesktopAttested(request),
+									desktopAttested,
+									untrustedDataTainted: sessionTainted,
 									clinicMode,
 									clinicTimezone,
 									patientId: body.patientId,
@@ -267,15 +282,85 @@ export async function registerAgentToolsAndActionRoutes(
 					const effectiveArgs: Record<string, unknown> = {
 						...(body.args || body.arguments || body.modifiedArgs || {}),
 					};
-					if (isDestructiveDentalTool(canonicalTool, effectiveArgs) && body.confirmed !== true) {
+					// Never let untrusted nested args self-confirm a direct execution.
+					delete effectiveArgs.confirmed;
+					if (canonicalTool === "crm_call" && isPlainRecord(effectiveArgs.args)) {
+						effectiveArgs.args = { ...effectiveArgs.args };
+						delete effectiveArgs.args.confirmed;
+					}
+
+					const crmSpec =
+						canonicalTool === "crm_call" &&
+						typeof effectiveArgs.domain === "string" &&
+						typeof effectiveArgs.action === "string"
+							? findCrmActionSpec(effectiveArgs.domain, effectiveArgs.action)
+							: undefined;
+					const isHardLocked =
+						HARD_LOCK_TOOLS.has(canonicalTool) ||
+						isHardLockedMultiplexerAction(canonicalTool, effectiveArgs) ||
+						isHardLockedDentalTool(canonicalTool, effectiveArgs) ||
+						crmSpec?.riskLevel === "hard_lock";
+					if (isHardLocked) {
+						return reply.code(403).send({
+							ok: false,
+							code: "CONFIRMATION_REQUIRED",
+							error: "ConfirmationRequired",
+							requiresCallId: true,
+							message: "Действие с высоким риском требует двухфазного подтверждения врача через callId",
+						});
+					}
+
+					const isDestructive =
+						crmSpec !== undefined
+							? crmSpec.riskLevel !== "read"
+							: isDestructiveDentalTool(canonicalTool, effectiveArgs);
+					const isTaintLocked =
+						sessionTainted &&
+						(crmSpec !== undefined
+							? crmSpec.taintLocked
+							: isTaintLockedToolAction(canonicalTool, effectiveArgs) || isDestructive);
+					if (isTaintLocked) {
+						return reply.code(403).send({
+							ok: false,
+							code: "TAINT_LOCKED",
+							error: "TaintLocked",
+							requiresCallId: true,
+							message: "После чтения внешних данных действие требует подтверждения врача через callId",
+						});
+					}
+
+					if (isDestructive && !desktopAttested && runtimeMode === "desktop_native") {
+						return reply.code(403).send({
+							ok: false,
+							code: "DESKTOP_DENIED",
+							error: "DesktopAttestationRequired",
+							message: "Не подтверждена подпись локального рабочего места для выполнения действия",
+						});
+					}
+
+					if (isDestructive && body.confirmed !== true) {
 						return reply.code(403).send({
 							ok: false,
 							error: "ConfirmationRequired",
 							message: "Действие требует подтверждения врача (передайте confirmed: true или callId)",
 						});
 					}
-					if (body.confirmed === true && effectiveArgs.confirmed === undefined) {
+
+					const targetEntry = getDentalToolEntry(canonicalTool);
+					const nestedAction =
+						typeof effectiveArgs.action === "string" ? effectiveArgs.action : undefined;
+					if (
+						body.confirmed === true &&
+						schemaAcceptsKey(targetEntry?.schema, "confirmed", nestedAction)
+					) {
 						effectiveArgs.confirmed = true;
+					}
+					if (
+						requestIdempotencyKey &&
+						schemaAcceptsKey(targetEntry?.schema, "idempotencyKey", nestedAction) &&
+						effectiveArgs.idempotencyKey === undefined
+					) {
+						effectiveArgs.idempotencyKey = requestIdempotencyKey;
 					}
 
 					if (typeof effectiveArgs.patientId === "string" && !UUID_REGEX.test(effectiveArgs.patientId)) {
@@ -293,6 +378,7 @@ export async function registerAgentToolsAndActionRoutes(
 						});
 					}
 
+					const directUndoBatchId = generateUuidV7();
 					const dentalContext: DentalToolContext = {
 						organizationId,
 						userId,
@@ -301,6 +387,8 @@ export async function registerAgentToolsAndActionRoutes(
 						clinicMode,
 						clinicTimezone,
 						copilotSessionId: sessionId,
+						undoBatchId: directUndoBatchId,
+						untrustedDataTainted: sessionTainted,
 						patientId: (typeof effectiveArgs.patientId === "string" ? effectiveArgs.patientId : undefined) || body.patientId || undefined,
 						activeVisitId: (typeof effectiveArgs.visitId === "string" ? effectiveArgs.visitId : undefined) || body.visitId || undefined,
 						activeTooth: typeof effectiveArgs.toothNumber === "number"
@@ -330,11 +418,27 @@ export async function registerAgentToolsAndActionRoutes(
 							});
 						}
 
+						let recordedUndoCount = 0;
+						try {
+							const undoItems = await runReadTx((tx) =>
+								listUndoItemsForBatch(tx, organizationId, directUndoBatchId),
+							);
+							recordedUndoCount = undoItems.length;
+						} catch (undoErr) {
+							request.log.warn(
+								{ err: undoErr, organizationId, directUndoBatchId },
+								"[agentToolsAndActionRoutes] Failed to inspect direct action undo batch",
+							);
+						}
+
 						return reply.code(200).send({
 							ok: true,
 							result: rawToolResult,
 							data: rawToolResult,
 							error: toolError,
+							...(recordedUndoCount > 0
+								? { undoBatchId: directUndoBatchId, undoItemCount: recordedUndoCount }
+								: {}),
 						});
 					} catch (err: unknown) {
 						request.log.error({ err, toolName: canonicalTool }, "[agentToolsAndActionRoutes] Tool execution failed");

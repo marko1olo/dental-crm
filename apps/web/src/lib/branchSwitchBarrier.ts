@@ -19,6 +19,8 @@ import { denteQueryClient } from "./queryClient.js";
 import { clearClinicScopedLocalStorage } from "./safeLocalStorage.js";
 import { clearOfflineClinicCaches } from "../services/offline/storage/idbClinicDashboard.js";
 import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
+import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
+import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
 import { logger } from "../utils/logger.js";
 import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
 import { clearPendingLabShadePreset } from "../components/lab/labStorageKeys.js";
@@ -211,12 +213,26 @@ export function isolateBranchScopedClientState(
 	});
 
 	// 2. Очистка клинических/финансовых ключей localStorage и transient-памяти прошлого филиала;
-	// при смене organizationId — полный wipe PHI в RAM/IDB (152-ФЗ, outbox и справочники не трогаем)
-	clearClinicScopedLocalStorage();
+	// при смене organizationId — полный wipe PHI, чужих офлайн-мутаций и голосовой очереди (152-ФЗ)
+	clearClinicScopedLocalStorage(undefined, {
+		...(nextOrgId !== null ? { activeOrganizationId: nextOrgId } : {}),
+	});
 	if (organizationChanged) {
 		clearOfflineClinicCaches();
+		globalVoiceOfflineQueue.setActiveOrganizationId(nextOrgId);
 		void purgePatientClinicalCacheFromIdb().catch((err: unknown) => {
 			logger.warn("[BranchSwitchBarrier] Failed to wipe offline PHI cache on organization switch:", err);
+		});
+		void purgeOfflineMutations({ keepOrganizationId: nextOrgId }).catch((err: unknown) => {
+			logger.warn("[BranchSwitchBarrier] Failed to purge foreign-org offline mutations on organization switch:", err);
+		});
+		void globalVoiceOfflineQueue.purgeForeignOrganizations(nextOrgId).catch((err: unknown) => {
+			logger.warn("[BranchSwitchBarrier] Failed to purge foreign-org voice queue on organization switch:", err);
+		});
+		useOfflineStore.setState({
+			pendingMutations: [],
+			pendingMutationCount: 0,
+			activeOrganizationId: nextOrgId,
 		});
 	}
 	clearCbctAttachmentMemoryStore();

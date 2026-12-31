@@ -226,7 +226,7 @@ describe("Batch151 sessionLifecycle decomposition parity", () => {
 		);
 		assert.equal(
 			hasRecordedUndoableMutation([
-				{ tool: "crm_call", args: { domain: "odontogram", action: "update_tooth_status" }, result: { ok: true } },
+				{ tool: "crm_call", args: { domain: "odontogram", action: "set_surfaces_batch" }, result: { ok: true } },
 			]),
 			true,
 		);

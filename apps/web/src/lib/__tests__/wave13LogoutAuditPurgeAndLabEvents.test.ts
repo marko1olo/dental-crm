@@ -408,7 +408,9 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			writable: true,
 			value: fakeIdbFactory,
 		});
-		const outboxValue = JSON.stringify([{ mutationId: "mut-unsent-1", status: "pending" }]);
+		const outboxValue = JSON.stringify([
+			{ mutationId: "mut-unsent-1", organizationId: "org-a", status: "pending" },
+		]);
 		safeLocalStorageSetItem(LOCAL_STORAGE_MUTATIONS_KEY, outboxValue, true);
 		safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}patient_pat-1`, '{"secret":true}', true);
 		safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}vault_snap_1`, '{"secret":true}', true);
@@ -438,13 +440,12 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			assert.equal(clinicalStore.has("visit_vis-9"), false);
 			assert.equal(lsMap.has(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}patient_pat-1`), false);
 			assert.equal(lsMap.has(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}vault_snap_1`), false);
-			// clearClinicScopedLocalStorage() wipes all non-safe localStorage keys on full logout,
-			// while preserving the unsent outbox key (dente_offline_mutations_v1).
-			assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), outboxValue);
+			// Full logout (!preserveClinicToken) wipes outbox in both localStorage and IDB (152-FZ cross-tenant safety).
+			assert.equal(lsMap.has(LOCAL_STORAGE_MUTATIONS_KEY), false);
 			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
 			assert.equal(clinicalStore.has("pricelist:org-a"), true);
 			assert.equal(clinicalStore.has("icd10_K02"), true);
-			assert.equal(mutationsStore.has("mut-unsent-1"), true);
+			assert.equal(mutationsStore.size, 0);
 		} finally {
 			resetOfflineDbConnection();
 			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);
@@ -461,7 +462,8 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			["icd10_K02", { cacheKey: "icd10_K02", data: {} }],
 		]);
 		const mutationsStore = new Map<string, unknown>([
-			["mut-unsent-2", { mutationId: "mut-unsent-2", status: "pending" }],
+			["mut-unsent-2", { mutationId: "mut-unsent-2", organizationId: "org-a", status: "pending" }],
+			["mut-org-b", { mutationId: "mut-org-b", organizationId: "org-b", status: "pending" }],
 		]);
 		const storesByName = new Map<string, Map<string, unknown>>([
 			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
@@ -479,7 +481,9 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 					error: unknown;
 					objectStore: (name: string) => {
 						getAllKeys: () => { result: string[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						getAll: () => { result: unknown[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
 						delete: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						clear: () => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
 					};
 				} = {
 					oncomplete: null,
@@ -497,10 +501,27 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 								});
 								return req;
 							},
+							getAll: () => {
+								const req = { result: backing ? Array.from(backing.values()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
 							delete: (key: string) => {
 								backing?.delete(key);
 								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
 								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							},
+							clear: () => {
+								backing?.clear();
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
 								return req;
 							},
 						};
@@ -536,11 +557,19 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			cachedAtMs: Date.now(),
 			cachedAtIso: new Date().toISOString(),
 		});
-		safeLocalStorageSetItem(LOCAL_STORAGE_MUTATIONS_KEY, '[{"mutationId":"mut-unsent-2"}]', true);
+		safeLocalStorageSetItem(
+			LOCAL_STORAGE_MUTATIONS_KEY,
+			JSON.stringify([
+				{ mutationId: "mut-unsent-2", organizationId: "org-a", status: "pending" },
+				{ mutationId: "mut-org-b", organizationId: "org-b", status: "pending" },
+			]),
+			true,
+		);
 		flushPendingStorageWrites();
 
 		try {
 			// Branch switch inside the same clinic keeps offline PHI cache intact
+			lsMap.set("dente_organization_id", "org-a");
 			const sameOrgRes = isolateBranchScopedClientState({
 				prevBranchId: "branch-1",
 				nextBranchId: "branch-2",
@@ -554,6 +583,7 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-1"), true);
 
 			// Organization switch triggers full PHI wipe even when branchId stays null
+			lsMap.set("dente_organization_id", "org-b");
 			const crossOrgRes = switchActiveBranchWithIsolation({
 				nextBranchId: null,
 				prevOrganizationId: "org-a",
@@ -572,8 +602,25 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			assert.equal(clinicalStore.has("pricelist:org-a"), true);
 			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
 			assert.equal(clinicalStore.has("icd10_K02"), true);
-			assert.equal(mutationsStore.has("mut-unsent-2"), true);
-			assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), '[{"mutationId":"mut-unsent-2"}]');
+			// First switch (org-a -> org-a) runs clearClinicScopedLocalStorage with activeOrgId='org-a',
+			// which strips foreign 'mut-org-b' from localStorage; cross-org switch (org-a -> org-b) then
+			// strips 'mut-unsent-2' from both IDB and localStorage (preserving IDB 'mut-org-b').
+			assert.equal(mutationsStore.has("mut-unsent-2"), false, "org-a mutations must be purged on switch to org-b");
+			assert.equal(mutationsStore.has("mut-org-b"), true, "org-b mutations must remain in IDB on switch to org-b");
+			assert.equal(lsMap.has(LOCAL_STORAGE_MUTATIONS_KEY), false, "localStorage has no org-b row left after org-a scoped cleanup");
+
+			// Seed fresh org-b and org-c mutations directly before switching to org-c
+			mutationsStore.set("mut-keep-c", { mutationId: "mut-keep-c", organizationId: "org-c", status: "pending" });
+			mutationsStore.set("mut-drop-b", { mutationId: "mut-drop-b", organizationId: "org-b", status: "pending" });
+			safeLocalStorageSetItem(
+				LOCAL_STORAGE_MUTATIONS_KEY,
+				JSON.stringify([
+					{ mutationId: "mut-drop-b", organizationId: "org-b", status: "pending" },
+					{ mutationId: "mut-keep-c", organizationId: "org-c", status: "pending" },
+				]),
+				true,
+			);
+			flushPendingStorageWrites();
 
 			// Fail-closed: prevOrganizationId = null with non-null nextOrganizationId MUST wipe IDB PHI
 			clinicalStore.set("visit_vis-cold-1", { cacheKey: "visit_vis-cold-1", data: { secret: "COLD" } });
@@ -596,6 +643,13 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			assert.equal(clinicalStore.has("visit_vis-cold-1"), false);
 			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-cold-1"), false);
 			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(mutationsStore.has("mut-drop-b"), false, "org-b must be purged on switch to org-c");
+			assert.equal(mutationsStore.has("mut-keep-c"), true, "org-c must be preserved on switch to org-c");
+			const survivingLs = JSON.parse(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY) ?? "[]") as Array<{
+				mutationId: string;
+				organizationId: string;
+			}>;
+			assert.deepEqual(survivingLs.map((m) => m.mutationId), ["mut-keep-c"]);
 		} finally {
 			resetOfflineDbConnection();
 			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);

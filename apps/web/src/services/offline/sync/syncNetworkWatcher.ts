@@ -1,4 +1,5 @@
 import { logger } from "../../../utils/logger";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import { countPendingOfflineMutations } from "./syncStorageBridge";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -78,7 +79,9 @@ export class SyncNetworkWatcher {
 			if (isDraining()) return;
 			void (async () => {
 				try {
-					const pendingCount = await countPendingOfflineMutations();
+					const pendingCount = await countPendingOfflineMutations({
+						organizationId: resolveActiveOfflineOrgScope(),
+					});
 					if (pendingCount > 0 && !isDraining()) {
 						logger.info(`[OfflineSyncService] Heartbeat auto-draining ${pendingCount} pending mutations`);
 						await onDrain();
@@ -107,7 +110,9 @@ export class SyncNetworkWatcher {
 			if (isDraining()) return;
 			void (async () => {
 				try {
-					const pendingCount = await countPendingOfflineMutations();
+					const pendingCount = await countPendingOfflineMutations({
+						organizationId: resolveActiveOfflineOrgScope(),
+					});
 					if (pendingCount > 0 && !isDraining()) {
 						logger.info(`[OfflineSyncService] Auto-draining ${pendingCount} pending mutations on restore`);
 						await onDrain();

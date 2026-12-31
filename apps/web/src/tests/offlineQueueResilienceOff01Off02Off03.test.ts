@@ -27,15 +27,62 @@ function readProp(obj: unknown, key: string): unknown {
 }
 
 describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
+	const TEST_ORG_ID = "org-off-resilience";
 	const originalFetch = globalThis.fetch;
 	const originalNavigator = globalThis.navigator;
+	const originalLocalStorage = globalThis.localStorage;
+	const originalWindow = globalThis.window;
 
 	beforeEach(async () => {
+		const map = new Map<string, string>([["dente_organization_id", TEST_ORG_ID]]);
+		const mockStorage: Storage = {
+			get length() {
+				return map.size;
+			},
+			clear() {
+				map.clear();
+			},
+			getItem(key: string) {
+				return map.get(key) ?? null;
+			},
+			key(index: number) {
+				return Array.from(map.keys())[index] ?? null;
+			},
+			removeItem(key: string) {
+				map.delete(key);
+			},
+			setItem(key: string, value: string) {
+				map.set(key, String(value));
+			},
+		};
+		Object.defineProperty(globalThis, "localStorage", {
+			value: mockStorage,
+			configurable: true,
+			writable: true,
+		});
+		Object.defineProperty(globalThis, "window", {
+			value: Object.assign(new EventTarget(), {
+				localStorage: mockStorage,
+				location: { hash: "#schedule", hostname: "localhost", origin: "" },
+			}),
+			configurable: true,
+			writable: true,
+		});
 		clearPaymentMemoryCache();
 	});
 
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
+		Object.defineProperty(globalThis, "localStorage", {
+			value: originalLocalStorage,
+			configurable: true,
+			writable: true,
+		});
+		Object.defineProperty(globalThis, "window", {
+			value: originalWindow,
+			configurable: true,
+			writable: true,
+		});
 		if (originalNavigator) {
 			Object.defineProperty(globalThis, "navigator", {
 				value: originalNavigator,
@@ -156,7 +203,10 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 
 			assert.equal(res, false, "Should return false indicating offline queuing");
 
-			const mutations = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+			const mutations = await getPendingOfflineMutations({
+				entityType: "ODONTOGRAM_STATUS",
+				organizationId: TEST_ORG_ID,
+			});
 			const found = mutations.find((m) => readProp(m.payload, "patientId") === "pat-test-uuid-456");
 			assert.ok(found, "Tooth state mutation must be recorded in offline Outbox");
 			assert.deepEqual(readProp(found.payload, "toothNumbers"), [16, 17]);
@@ -208,7 +258,10 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			};
 
 			const patientId = "pat-4xx-strict-check";
-			const before = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+			const before = await getPendingOfflineMutations({
+				entityType: "ODONTOGRAM_STATUS",
+				organizationId: TEST_ORG_ID,
+			});
 			const beforeCount = before.filter((m) => readProp(m.payload, "patientId") === patientId).length;
 
 			const ok = await sendToothStatesBatch(patientId, [11, 12], "Caries", ["O"]);
@@ -218,7 +271,10 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			assert.equal("toothNumber" in sentBody, false, "Body must omit toothNumber");
 			assert.deepEqual(readProp(sentBody, "toothNumbers"), [11, 12]);
 
-			const after = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+			const after = await getPendingOfflineMutations({
+				entityType: "ODONTOGRAM_STATUS",
+				organizationId: TEST_ORG_ID,
+			});
 			const afterCount = after.filter((m) => readProp(m.payload, "patientId") === patientId).length;
 			assert.equal(afterCount, beforeCount, "Deterministic HTTP 400 MUST NOT enqueue into offline outbox");
 		});

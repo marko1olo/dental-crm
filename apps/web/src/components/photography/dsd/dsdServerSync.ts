@@ -1,6 +1,7 @@
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { type DsdAnalysisData } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import { enqueueOfflineMutation } from "../../../services/offline/storage/syncQueue/idbBatchOperations";
 import {
 	fetchPatientPhotoProtocolApi,
@@ -188,6 +189,7 @@ export async function persistDsdLandmarksToServerOrOutbox(
 			entityId: patientId,
 			action: "update",
 			endpoint,
+			organizationId: resolveActiveOfflineOrgScope(),
 			payload: bodyPayload,
 		});
 		return { mode: "outbox" };
@@ -205,6 +207,7 @@ export async function persistDsdLandmarksToServerOrOutbox(
 			entityId: patientId,
 			action: "update",
 			endpoint,
+			organizationId: resolveActiveOfflineOrgScope(),
 			payload: bodyPayload,
 		});
 		return { mode: "outbox" };

@@ -221,11 +221,44 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 	};
 }
 
+const HARD_LOCK_TOOTH_STATES: ReadonlySet<string> = new Set([
+	"extracted",
+	"missing",
+	"extraction",
+	"removed",
+]);
+
+function hasHardLockToothStateInPayload(raw: unknown): boolean {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+	const rawState = Reflect.get(raw, "state");
+	const state = typeof rawState === "string" ? rawState.trim().toLowerCase() : "";
+	if (HARD_LOCK_TOOTH_STATES.has(state)) return true;
+	const targetTeeth = Reflect.get(raw, "targetTeeth");
+	if (state === "healthy" && Array.isArray(targetTeeth) && targetTeeth.length >= 2) {
+		return true;
+	}
+	for (const listKey of ["items", "targets", "updates", "teeth", "toothUpdates"] as const) {
+		const nestedList = Reflect.get(raw, listKey);
+		if (!Array.isArray(nestedList)) continue;
+		for (const item of nestedList) {
+			if (hasHardLockToothStateInPayload(item)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+export function isUpdateToothStatusHardLocked(raw: unknown): boolean {
+	return hasHardLockToothStateInPayload(raw);
+}
+
 export const updateToothStatusTool: DentalToolEntry<typeof updateToothStatusSchema> = {
 	name: "update_tooth_status",
 	description: "Обновление клинического статуса зуба в зубной формуле (FDI 11-48 / 51-85) с записью в PostgreSQL 18 и историей.",
 	schema: updateToothStatusSchema,
 	destructive: true,
+	isHardLockedForArgs: isUpdateToothStatusHardLocked,
 	titleRu: "Обновление статуса зуба в одонтограмме",
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("update_tooth_status", "Обновление клинического статуса зуба в одонтограмме пациента.", updateToothStatusSchema),

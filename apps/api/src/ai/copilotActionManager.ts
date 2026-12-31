@@ -440,6 +440,7 @@ export class CopilotActionManager {
 				clinicTimezone: optionalNonEmptyString(ctx.metadata?.clinicTimezone),
 				copilotSessionId: optionalNonEmptyString(action.sessionId) ?? optionalNonEmptyString(ctx.sessionId),
 				undoBatchId: optionalNonEmptyString(ctx.metadata?.undoBatchId),
+				...(ctx.metadata?.untrustedDataTainted === true ? { untrustedDataTainted: true } : {}),
 				patientId:
 					optionalNonEmptyString(effectiveArgs.patientId) ??
 					optionalNonEmptyString(ctx.metadata?.patientId),

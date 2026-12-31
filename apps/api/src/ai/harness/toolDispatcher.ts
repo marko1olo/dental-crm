@@ -129,6 +129,7 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 	manage_inventory_and_lab: new Set([
 		"writeoff_bom_batch",
 		"storno",
+		"create_lab_order",
 		"update_lab_order_status",
 		"cancel_lab_order",
 		"pay_order",

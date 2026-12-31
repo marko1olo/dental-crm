@@ -7,9 +7,17 @@ import {
 	rewriteTempIdsDeep,
 } from "@dental/shared/sync/tempIdResolver";
 import { logger } from "../../../../utils/logger";
-import { MUTATIONS_STORE_NAME } from "../constants";
+import {
+	LOCAL_STORAGE_MUTATIONS_KEY,
+	MUTATIONS_STORE_NAME,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+} from "../constants";
 import { inMemoryMutationsMap } from "../idbMemory";
-import { getLocalStorageMutations, saveLocalStorageMutations } from "../idbLocalStorageFallback";
+import {
+	getLocalStorageMutations,
+	removeFromLocalStorageSafe,
+	saveLocalStorageMutations,
+} from "../idbLocalStorageFallback";
 import { withIdbTransactionRetry } from "../idbDatabase";
 import { recoverStaleSyncingMutations } from "./idbMutationRecovery";
 import type { MutationEntityType, MutationStatus, OfflineMutation } from "./types";
@@ -21,6 +29,13 @@ export interface OfflineMutationFilter {
 	readonly entityType?: MutationEntityType | undefined;
 	readonly organizationId?: string | undefined;
 	readonly limit?: number | undefined;
+}
+
+function normalizeRequiredOrganizationId(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === UNSCOPED_OFFLINE_ORG_SCOPE) return null;
+	return trimmed;
 }
 
 function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -61,8 +76,11 @@ function matchesFilter(
 	filter?: OfflineMutationFilter,
 ): boolean {
 	if (!allowedStatuses.includes(m.status)) return false;
+	const requiredOrgId = normalizeRequiredOrganizationId(filter?.organizationId);
+	if (!requiredOrgId) return false;
+	const mutationOrgId = normalizeRequiredOrganizationId(m.organizationId);
+	if (!mutationOrgId || mutationOrgId !== requiredOrgId) return false;
 	if (filter?.entityType && m.entityType !== filter.entityType) return false;
-	if (filter?.organizationId && m.organizationId !== filter.organizationId) return false;
 	return true;
 }
 
@@ -179,59 +197,59 @@ function readMutationsByStatuses(
 export async function countPendingOfflineMutations(
 	filter?: OfflineMutationFilter,
 ): Promise<number> {
-	const hasExtraFilter = Boolean(filter?.entityType || filter?.organizationId);
+	const requiredOrgId = normalizeRequiredOrganizationId(filter?.organizationId);
+	if (!requiredOrgId) {
+		return 0;
+	}
+	const scopedFilter: OfflineMutationFilter = { ...filter, organizationId: requiredOrgId };
 	try {
 		return await withIdbTransactionRetry(async (db) => {
 			const store = db.transaction(MUTATIONS_STORE_NAME, "readonly").objectStore(MUTATIONS_STORE_NAME);
-			const statusIdx = getStatusIndex(store);
-			if (!hasExtraFilter && statusIdx !== null && hasKeyRangeOnly() && typeof statusIdx.count === "function") {
-				const counts = await Promise.all(
-					PENDING_STATUSES.map(
-						(status) =>
-							new Promise<number>((resolve, reject) => {
-								const req = statusIdx.count(IDBKeyRange.only(status));
-								req.onsuccess = () => resolve(typeof req.result === "number" ? req.result : 0);
-								req.onerror = () => reject(req.error ?? new Error(`Failed to count ${status} mutations`));
-							}),
-					),
-				);
-				return counts.reduce((sum, n) => sum + n, 0);
-			}
-			const rows = await readMutationsByStatuses(store, PENDING_STATUSES, filter);
-			return rows.filter((m) => matchesFilter(m, PENDING_STATUSES, filter)).length;
+			const rows = await readMutationsByStatuses(store, PENDING_STATUSES, scopedFilter);
+			return rows.filter((m) => matchesFilter(m, PENDING_STATUSES, scopedFilter)).length;
 		});
 	} catch (err: unknown) {
 		logger.warn("[OfflineStorage] IDB countPending failed, using LocalStorage fallback", err);
-		return mergeFallbackMutations().filter((m) => matchesFilter(m, PENDING_STATUSES, filter)).length;
+		return mergeFallbackMutations().filter((m) => matchesFilter(m, PENDING_STATUSES, scopedFilter)).length;
 	}
 }
 
 export async function getPendingOfflineMutations(filter?: OfflineMutationFilter): Promise<OfflineMutation[]> {
+	const requiredOrgId = normalizeRequiredOrganizationId(filter?.organizationId);
+	if (!requiredOrgId) {
+		return [];
+	}
+	const scopedFilter: OfflineMutationFilter = { ...filter, organizationId: requiredOrgId };
 	try {
 		await recoverStaleSyncingMutations(60000);
 		const mutations = await withIdbTransactionRetry(async (db) => {
 			const store = db.transaction(MUTATIONS_STORE_NAME, "readonly").objectStore(MUTATIONS_STORE_NAME);
-			return await readMutationsByStatuses(store, PENDING_STATUSES, filter);
+			return await readMutationsByStatuses(store, PENDING_STATUSES, scopedFilter);
 		});
-		return filterAndSortMutations(mutations, PENDING_STATUSES, filter);
+		return filterAndSortMutations(mutations, PENDING_STATUSES, scopedFilter);
 	} catch (err: unknown) {
 		logger.warn("[OfflineStorage] IDB getPending failed, using LocalStorage fallback", err);
-		return filterAndSortMutations(mergeFallbackMutations(), PENDING_STATUSES, filter);
+		return filterAndSortMutations(mergeFallbackMutations(), PENDING_STATUSES, scopedFilter);
 	}
 }
 
 export async function listQuarantinedOfflineMutations(filter?: OfflineMutationFilter): Promise<OfflineMutation[]> {
+	const requiredOrgId = normalizeRequiredOrganizationId(filter?.organizationId);
+	if (!requiredOrgId) {
+		return [];
+	}
+	const scopedFilter: OfflineMutationFilter = { ...filter, organizationId: requiredOrgId };
 	let rows: OfflineMutation[] = [];
 	try {
 		rows = await withIdbTransactionRetry(async (db) => {
 			const store = db.transaction(MUTATIONS_STORE_NAME, "readonly").objectStore(MUTATIONS_STORE_NAME);
-			return await readMutationsByStatuses(store, ["quarantined"], filter);
+			return await readMutationsByStatuses(store, ["quarantined"], scopedFilter);
 		});
 	} catch (err: unknown) {
 		logger.warn("[OfflineStorage] IDB listQuarantined failed, using LocalStorage fallback", err);
 		rows = mergeFallbackMutations();
 	}
-	return filterAndSortMutations(rows, ["quarantined"], filter);
+	return filterAndSortMutations(rows, ["quarantined"], scopedFilter);
 }
 
 export async function getOfflineMutationById(id: string): Promise<OfflineMutation | null> {
@@ -536,6 +554,120 @@ export async function deleteOfflineMutation(id: string): Promise<void> {
 }
 
 export { deleteOfflineMutation as removeOfflineMutation };
+
+export interface PurgeOfflineMutationsOptions {
+	/** When provided (non-empty, non-unscoped), keeps ONLY mutations owned by this organization and removes all others. When omitted/null, wipes ALL mutations. */
+	readonly keepOrganizationId?: string | null | undefined;
+}
+
+/**
+ * Purges offline outbox mutations across RAM, localStorage (including chunks), and IndexedDB
+ * to enforce 152-FZ cross-tenant isolation on logout, org switch, or chairside operator switch.
+ */
+export async function purgeOfflineMutations(
+	options: PurgeOfflineMutationsOptions = {},
+): Promise<number> {
+	const keepOrgId = normalizeRequiredOrganizationId(options.keepOrganizationId);
+	const shouldKeep = (orgId: string | undefined): boolean =>
+		keepOrgId !== null && normalizeRequiredOrganizationId(orgId) === keepOrgId;
+
+	let removedCount = 0;
+
+	for (const [id, mut] of Array.from(inMemoryMutationsMap.entries())) {
+		if (!shouldKeep(mut.organizationId)) {
+			inMemoryMutationsMap.delete(id);
+			removedCount += 1;
+		}
+	}
+
+	const lsMutations = getLocalStorageMutations();
+	if (keepOrgId === null) {
+		if (lsMutations.length > 0) {
+			removedCount += lsMutations.length;
+		}
+		removeFromLocalStorageSafe(LOCAL_STORAGE_MUTATIONS_KEY);
+	} else if (lsMutations.length > 0) {
+		const keptLs = lsMutations.filter((m) => shouldKeep(m.organizationId));
+		const lsRemoved = lsMutations.length - keptLs.length;
+		if (lsRemoved > 0) {
+			removedCount += lsRemoved;
+			if (keptLs.length === 0) {
+				removeFromLocalStorageSafe(LOCAL_STORAGE_MUTATIONS_KEY);
+			} else {
+				saveLocalStorageMutations(keptLs);
+			}
+		}
+	}
+
+	try {
+		const idbRemoved = await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(MUTATIONS_STORE_NAME)) return 0;
+			return new Promise<number>((resolve, reject) => {
+				const tx = db.transaction(MUTATIONS_STORE_NAME, "readwrite");
+				const store = tx.objectStore(MUTATIONS_STORE_NAME);
+				let deleted = 0;
+
+				if (keepOrgId === null && typeof store.clear === "function") {
+					const req = store.clear();
+					req.onsuccess = () => {
+						deleted = Math.max(deleted, 0);
+					};
+					req.onerror = () => reject(req.error ?? new Error("Failed to clear mutations store"));
+				} else if (typeof store.openCursor === "function") {
+					const req = store.openCursor();
+					req.onsuccess = () => {
+						const cursor = req.result;
+						if (!cursor) return;
+						const raw: unknown = cursor.value;
+						const mutOrg = isOfflineMutation(raw) ? raw.organizationId : undefined;
+						if (!shouldKeep(mutOrg)) {
+							if (typeof cursor.delete === "function") {
+								cursor.delete();
+							} else if (isOfflineMutation(raw)) {
+								store.delete(raw.mutationId);
+							}
+							deleted += 1;
+						}
+						cursor.continue();
+					};
+					req.onerror = () => reject(req.error ?? new Error("Failed to scan mutations cursor during purge"));
+				} else if (typeof store.getAll === "function") {
+					const req = store.getAll();
+					req.onsuccess = () => {
+						const rows = Array.isArray(req.result) ? req.result : [];
+						for (const raw of rows) {
+							if (!isOfflineMutation(raw)) continue;
+							if (!shouldKeep(raw.organizationId)) {
+								store.delete(raw.mutationId);
+								deleted += 1;
+							}
+						}
+					};
+					req.onerror = () => reject(req.error ?? new Error("Failed to read mutations during purge"));
+				} else if (typeof store.getAllKeys === "function") {
+					const req = store.getAllKeys();
+					req.onsuccess = () => {
+						const keys = Array.isArray(req.result) ? req.result : [];
+						for (const key of keys) {
+							store.delete(key);
+							deleted += 1;
+						}
+					};
+					req.onerror = () => reject(req.error ?? new Error("Failed to read mutation keys during purge"));
+				}
+
+				tx.oncomplete = () => resolve(deleted);
+				tx.onerror = () => reject(tx.error ?? new Error("Failed to purge mutations from IDB"));
+				tx.onabort = () => reject(tx.error ?? new Error("Purge mutations transaction aborted"));
+			});
+		});
+		removedCount += idbRemoved;
+	} catch (err: unknown) {
+		logger.warn("[OfflineStorage] Failed to purge offline mutations from IDB:", err);
+	}
+
+	return removedCount;
+}
 
 export async function clearSyncedOfflineMutations(): Promise<number> {
 	for (const [id, m] of inMemoryMutationsMap.entries()) {

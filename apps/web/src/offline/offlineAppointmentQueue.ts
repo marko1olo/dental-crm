@@ -126,7 +126,10 @@ export async function enqueueOfflineAppointment(
  */
 export async function getPendingAppointmentMutations(): Promise<QueuedAppointmentMutation[]> {
 	try {
-		const mutations = await getPendingOfflineMutations({ entityType: "appointment" });
+		const mutations = await getPendingOfflineMutations({
+			entityType: "appointment",
+			organizationId: resolveActiveOfflineOrgScope(),
+		});
 		const results: QueuedAppointmentMutation[] = [];
 
 		for (const mut of mutations) {

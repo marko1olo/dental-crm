@@ -16,6 +16,7 @@ import {
 	type OdontogramFindingInput,
 } from "../../../lib/clinicalProtocols";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import { enqueueOfflineMutation } from "../../../utils/offlineMutationQueue";
 import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -96,6 +97,7 @@ export async function savePatientToothStatesBatch(
 					action: "update",
 					endpoint,
 					idempotencyKey,
+					organizationId: resolveActiveOfflineOrgScope(),
 					payload,
 				});
 			}
@@ -117,6 +119,7 @@ export async function savePatientToothStatesBatch(
 			action: "update",
 			endpoint,
 			idempotencyKey,
+			organizationId: resolveActiveOfflineOrgScope(),
 			payload,
 		});
 	}

@@ -508,13 +508,18 @@ export class SyncGatewayService {
 
 		// 2a. Tombstone Guard: Never silently resurrect deleted/archived entities or children of deleted patients/visits
 		if (mutation.action !== "delete") {
-			const entityTombstone = await SyncQueueManager.findActiveTombstone({
+			const tombstoneRejection = await SyncQueueManager.findActiveTombstoneRejection({
 				tx,
 				organizationId,
 				entityKind: mutation.entityKind,
 				entityId: mutation.entityId,
+				payload:
+					mutation.payload && typeof mutation.payload === "object"
+						? mutation.payload
+						: undefined,
+				responseEntityId: internalOpts?.originalEntityId ?? mutation.entityId,
 			});
-			if (entityTombstone) {
+			if (tombstoneRejection) {
 				return {
 					mutationId: mutation.mutationId,
 					idempotencyKey: mutation.idempotencyKey,
@@ -522,69 +527,10 @@ export class SyncGatewayService {
 					entityKind: mutation.entityKind,
 					entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 					appliedAt: nowIso,
-					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
-					error: `Tombstone guard: ${mutation.entityKind} ${mutation.entityId} was deleted on server and cannot be resurrected`,
+					quarantineReasonCode: tombstoneRejection.quarantineReasonCode,
+					currentServerEntity: tombstoneRejection.entity,
+					error: tombstoneRejection.error,
 				};
-			}
-
-			const mutationKindStr: string = mutation.entityKind;
-			const payloadPatientId =
-				mutation.payload &&
-				typeof mutation.payload === "object" &&
-				"patientId" in mutation.payload &&
-				typeof mutation.payload.patientId === "string"
-					? mutation.payload.patientId
-					: mutationKindStr === "odontogram_state" || mutationKindStr === "tooth_state"
-						? mutation.entityId
-						: null;
-			if (mutation.entityKind !== "patient" && payloadPatientId) {
-				const patientTombstone = await SyncQueueManager.findActiveTombstone({
-					tx,
-					organizationId,
-					entityKind: "patient",
-					entityId: payloadPatientId,
-				});
-				if (patientTombstone) {
-					return {
-						mutationId: mutation.mutationId,
-						idempotencyKey: mutation.idempotencyKey,
-						status: "rejected",
-						entityKind: mutation.entityKind,
-						entityId: internalOpts?.originalEntityId ?? mutation.entityId,
-						appliedAt: nowIso,
-						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
-						error: `Tombstone guard: patient ${payloadPatientId} was deleted on server; child mutation rejected`,
-					};
-				}
-			}
-
-			const payloadVisitId =
-				mutation.entityKind === "visit_diary" &&
-				mutation.payload &&
-				typeof mutation.payload === "object" &&
-				"visitId" in mutation.payload &&
-				typeof mutation.payload.visitId === "string"
-					? mutation.payload.visitId
-					: null;
-			if (payloadVisitId) {
-				const visitTombstone = await SyncQueueManager.findActiveTombstone({
-					tx,
-					organizationId,
-					entityKind: "visit",
-					entityId: payloadVisitId,
-				});
-				if (visitTombstone) {
-					return {
-						mutationId: mutation.mutationId,
-						idempotencyKey: mutation.idempotencyKey,
-						status: "rejected",
-						entityKind: mutation.entityKind,
-						entityId: internalOpts?.originalEntityId ?? mutation.entityId,
-						appliedAt: nowIso,
-						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
-						error: `Tombstone guard: visit ${payloadVisitId} was deleted on server; child diary mutation rejected`,
-					};
-				}
 			}
 		}
 

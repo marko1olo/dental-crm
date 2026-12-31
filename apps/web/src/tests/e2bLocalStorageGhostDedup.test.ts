@@ -116,7 +116,7 @@ describe("E2b / S23-04: дедуп по персистентному ключу 
 			"повторный энкью той же мутации обязан вернуть существующий конверт",
 		);
 
-		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS", organizationId: "org-e2b" });
 		const mine = pending.filter((m) => m.organizationId === "org-e2b");
 		assert.equal(
 			mine.length,
@@ -131,7 +131,7 @@ describe("E2b / S23-04: дедуп по персистентному ключу 
 
 		simulateAppRestart();
 
-		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS", organizationId: "org-e2b" });
 		const mine = pending.filter((m) => m.organizationId === "org-e2b");
 		assert.equal(mine.length, 1, "после рестарта в сторе ровно 1 конверт");
 
@@ -148,7 +148,7 @@ describe("E2b / S23-04: дедуп по персистентному ключу 
 		const created = await enqueueOfflineMutationsBatch([baseInput, baseInput]);
 		assert.equal(created.length, 2, "батч возвращает результат на каждый вход");
 
-		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS", organizationId: "org-e2b" });
 		const mine = pending.filter((m) => m.organizationId === "org-e2b");
 		assert.equal(
 			mine.length,
@@ -168,7 +168,7 @@ describe("E2b / S23-04: дедуп по персистентному ключу 
 			payload: { ...baseInput.payload, state: "Sealant" },
 		});
 
-		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS", organizationId: "org-e2b" });
 		const mine = pending.filter((m) => m.organizationId === "org-e2b");
 		assert.equal(
 			mine.length,
@@ -185,7 +185,7 @@ describe("E2b / S23-04: дедуп по персистентному ключу 
 
 		assert.ok(a.mutationId && b.mutationId, "оба вызова получают результат");
 
-		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const pending = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS", organizationId: "org-e2b" });
 		const mine = pending.filter((m) => m.organizationId === "org-e2b");
 		assert.equal(
 			mine.length,

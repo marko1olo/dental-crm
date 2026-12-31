@@ -535,13 +535,15 @@ describe("Offline Queue LocalStorage Fallback (IndexedDB blocked / private brows
 		const mutation = await enqueueOfflineMutation({
 			entityType: "CASH_RECEIPT_DRAFT",
 			entityId: "rec-fallback-1",
+			organizationId: "org-fallback-1",
 			payload: { amount: 5000 },
 		});
 
 		assert.ok(mutation.mutationId);
 		assert.strictEqual(mutation.entityType, "CASH_RECEIPT_DRAFT");
+		assert.strictEqual((await getPendingOfflineMutations()).length, 0);
 
-		const pending = await getPendingOfflineMutations();
+		const pending = await getPendingOfflineMutations({ organizationId: "org-fallback-1" });
 		assert.strictEqual(pending.length, 1);
 		assert.strictEqual(pending[0]?.entityId, "rec-fallback-1");
 
@@ -550,7 +552,7 @@ describe("Offline Queue LocalStorage Fallback (IndexedDB blocked / private brows
 		const cleared = await clearSyncedOfflineMutations();
 		assert.strictEqual(cleared, 1);
 
-		const remaining = await getPendingOfflineMutations();
+		const remaining = await getPendingOfflineMutations({ organizationId: "org-fallback-1" });
 		assert.strictEqual(remaining.length, 0);
 	});
 
@@ -689,14 +691,15 @@ describe("Network Connectivity & RTT Monitor", () => {
 	test("4. Zustand useOfflineStore: enqueues, syncs with executor, and tracks metrics", async () => {
 		const store = useOfflineStore.getState();
 
-		// Enqueue via store
+		// Enqueue via store with explicit organizationId (fail-closed cross-tenant isolation)
 		await store.enqueue({
 			entityType: "DIARY_043_DRAFT",
 			entityId: "visit-store-1",
+			organizationId: "org-store-test",
 			payload: { anamnesis: "Боль в зубе" },
 		});
 
-		await store.refreshQueue();
+		await store.refreshQueue({ organizationId: "org-store-test" });
 		const currentPending = useOfflineStore.getState().pendingMutations;
 		assert.strictEqual(currentPending.length, 1);
 

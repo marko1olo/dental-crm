@@ -9,7 +9,7 @@
  * по `ownerStaffId` черновики `dente_offline_draft_v1:*`, очередь `dente_offline_mutations_v1`).
  */
 
-import { ORG_IDENTITY_STORAGE_KEYS } from "../offlineOrgScopeConstants.js";
+import { ORG_IDENTITY_STORAGE_KEYS, UNSCOPED_OFFLINE_ORG_SCOPE } from "../offlineOrgScopeConstants.js";
 import {
 	getUnderlyingLocalStorage,
 	getUnderlyingSessionStorage,
@@ -107,8 +107,71 @@ export function isClinicScopedLocalStorageKey(key: string): boolean {
 	return true;
 }
 
+const OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY = "dente_offline_mutations_v1";
+const CHUNK_MANIFEST_PREFIX = "__chunk_manifest__";
+
+function isOfflineMutationsStorageKey(key: string): boolean {
+	return (
+		key === OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY ||
+		key === `${CHUNK_MANIFEST_PREFIX}${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}` ||
+		key.startsWith(`${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}__chk_`)
+	);
+}
+
+function readRawMutationsFromStorage(storage: Storage | null): string | null {
+	if (!storage) return null;
+	try {
+		const direct = storage.getItem(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY);
+		if (direct !== null) return direct;
+		const manifestRaw = storage.getItem(`${CHUNK_MANIFEST_PREFIX}${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}`);
+		if (!manifestRaw) return null;
+		const parsedManifest: unknown = JSON.parse(manifestRaw);
+		if (typeof parsedManifest !== "object" || parsedManifest === null || Array.isArray(parsedManifest)) {
+			return null;
+		}
+		const totalChunks = Reflect.get(parsedManifest, "totalChunks");
+		if (typeof totalChunks !== "number" || !Number.isInteger(totalChunks) || totalChunks < 0) {
+			return null;
+		}
+		const parts: string[] = [];
+		for (let i = 0; i < totalChunks; i += 1) {
+			const chunk = storage.getItem(`${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}__chk_${i}`);
+			if (chunk === null) return null;
+			parts.push(chunk);
+		}
+		return parts.join("");
+	} catch (err) {
+		logStorageFallback("clearClinicScopedLocalStorage:readMutations", err);
+		return null;
+	}
+}
+
+function resolveStorageOrgId(
+	storage: Storage | null,
+	explicitOrgId?: string | null,
+): string | null {
+	if (typeof explicitOrgId === "string") {
+		const trimmed = explicitOrgId.trim();
+		return trimmed && trimmed !== UNSCOPED_OFFLINE_ORG_SCOPE ? trimmed : null;
+	}
+	if (!storage) return null;
+	for (const key of ORG_IDENTITY_STORAGE_KEYS) {
+		try {
+			const val = storage.getItem(key)?.trim();
+			if (val && val !== UNSCOPED_OFFLINE_ORG_SCOPE) return val;
+		} catch (err) {
+			logStorageFallback("clearClinicScopedLocalStorage:orgLookup", err);
+		}
+	}
+	return null;
+}
+
 export interface ClearClinicScopedStorageOptions {
 	readonly sessionStorage?: Storage | null | undefined;
+	/** If true (full logout), removes `dente_offline_mutations_v1` and all its chunks unconditionally. */
+	readonly purgeOfflineOutbox?: boolean | undefined;
+	/** When specified (or inferred from storage), strips foreign-org and unscoped records from `dente_offline_mutations_v1`. */
+	readonly activeOrganizationId?: string | null | undefined;
 }
 
 /**
@@ -150,6 +213,85 @@ export function clearClinicScopedLocalStorage(
 		for (const key of storageState.pendingDiskWrites.keys()) {
 			if (isClinicScopedLocalStorageKey(key)) {
 				keysToRemove.add(key);
+			}
+		}
+	}
+
+	if (options?.purgeOfflineOutbox === true) {
+		keysToRemove.add(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY);
+		keysToRemove.add(`${CHUNK_MANIFEST_PREFIX}${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}`);
+		if (targetStorage) {
+			try {
+				for (let i = 0; i < targetStorage.length; i += 1) {
+					const key = targetStorage.key(i);
+					if (key && isOfflineMutationsStorageKey(key)) {
+						keysToRemove.add(key);
+					}
+				}
+			} catch (err) {
+				logStorageFallback("clearClinicScopedLocalStorage:outboxScan", err);
+			}
+		}
+		if (syncMemoryCache) {
+			for (const key of storageState.inMemoryStorageCache.keys()) {
+				if (isOfflineMutationsStorageKey(key)) keysToRemove.add(key);
+			}
+			for (const key of storageState.pendingDiskWrites.keys()) {
+				if (isOfflineMutationsStorageKey(key)) keysToRemove.add(key);
+			}
+		}
+	} else if (targetStorage) {
+		const rawMutations = readRawMutationsFromStorage(targetStorage);
+		if (rawMutations !== null) {
+			const activeOrgId = resolveStorageOrgId(targetStorage, options?.activeOrganizationId);
+			let shouldRemoveOutbox = false;
+			let filteredSerialized: string | null = null;
+			try {
+				const parsed: unknown = JSON.parse(rawMutations);
+				if (!Array.isArray(parsed)) {
+					shouldRemoveOutbox = true;
+				} else if (parsed.length > 0) {
+					if (!activeOrgId) {
+						shouldRemoveOutbox = true;
+					} else {
+						const kept = parsed.filter((item) => {
+							if (typeof item !== "object" || item === null || Array.isArray(item)) return false;
+							const recOrg = Reflect.get(item, "organizationId");
+							return typeof recOrg === "string" && recOrg.trim() === activeOrgId;
+						});
+						if (kept.length === 0) {
+							shouldRemoveOutbox = true;
+						} else if (kept.length < parsed.length) {
+							filteredSerialized = JSON.stringify(kept);
+						}
+					}
+				}
+			} catch (err) {
+				logStorageFallback("clearClinicScopedLocalStorage:parseMutations", err);
+				shouldRemoveOutbox = true;
+			}
+			if (shouldRemoveOutbox) {
+				keysToRemove.add(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY);
+				keysToRemove.add(`${CHUNK_MANIFEST_PREFIX}${OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY}`);
+				try {
+					for (let i = 0; i < targetStorage.length; i += 1) {
+						const key = targetStorage.key(i);
+						if (key && isOfflineMutationsStorageKey(key)) keysToRemove.add(key);
+					}
+				} catch (err) {
+					logStorageFallback("clearClinicScopedLocalStorage:outboxChunkScan", err);
+				}
+			} else if (filteredSerialized !== null) {
+				try {
+					targetStorage.setItem(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY, filteredSerialized);
+					if (syncMemoryCache) {
+						storageState.inMemoryStorageCache.set(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY, filteredSerialized);
+						storageState.pendingDiskWrites.delete(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY);
+					}
+				} catch (err) {
+					logStorageFallback("clearClinicScopedLocalStorage:filterMutations", err);
+					keysToRemove.add(OFFLINE_MUTATIONS_LOCAL_STORAGE_KEY);
+				}
 			}
 		}
 	}

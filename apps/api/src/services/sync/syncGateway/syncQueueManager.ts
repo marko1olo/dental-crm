@@ -341,6 +341,148 @@ export class SyncQueueManager {
 	}
 
 	/**
+	 * Checks entity tombstone and parent patient/visit tombstones (including composite
+	 * `patientId:tooth` keys for `odontogram_state`), returning a canonical rejection
+	 * envelope if any active tombstone is found.
+	 */
+	public static async findActiveTombstoneRejection(params: {
+		tx: TenantDb;
+		organizationId: string;
+		entityKind: SyncMutationEnvelope["entityKind"] | string;
+		entityId: string;
+		payload?: Record<string, unknown> | null | undefined;
+		patientId?: string | null | undefined;
+		visitId?: string | null | undefined;
+		responseEntityId?: string | undefined;
+	}): Promise<{
+		status: "rejected";
+		entity: Record<string, unknown>;
+		quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE";
+		error: string;
+	} | null> {
+		const { tx, organizationId, entityKind, entityId, payload } = params;
+		const resolvedRespId = params.responseEntityId ?? entityId;
+
+		const entityTombstone = await SyncQueueManager.findActiveTombstone({
+			tx,
+			organizationId,
+			entityKind,
+			entityId,
+		});
+		if (entityTombstone) {
+			const message = `Tombstone guard: ${entityKind} ${entityId} was deleted on server and cannot be resurrected`;
+			return {
+				status: "rejected",
+				quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+				error: message,
+				entity: {
+					id: resolvedRespId,
+					entityKind,
+					errorCode: "ENTITY_DELETED_TOMBSTONE",
+					tombstoneKind: entityTombstone.entityKind,
+					tombstoneEntityId: entityTombstone.entityId,
+					error: message,
+				},
+			};
+		}
+
+		let resolvedPatientId: string | null =
+			typeof params.patientId === "string" && params.patientId.trim().length > 0
+				? params.patientId.trim()
+				: null;
+		if (
+			!resolvedPatientId &&
+			payload &&
+			typeof payload === "object" &&
+			typeof payload.patientId === "string" &&
+			payload.patientId.trim().length > 0
+		) {
+			resolvedPatientId = payload.patientId.trim();
+		}
+		if (
+			!resolvedPatientId &&
+			(entityKind === "odontogram_state" || entityKind === "tooth_state")
+		) {
+			const compositePrefix = entityId.split(":")[0]?.trim() ?? "";
+			if (compositePrefix.length > 0) {
+				resolvedPatientId = compositePrefix;
+			}
+		}
+
+		if (
+			entityKind !== "patient" &&
+			entityKind !== "patient_administrative_profile" &&
+			resolvedPatientId
+		) {
+			const patientTombstone = await SyncQueueManager.findActiveTombstone({
+				tx,
+				organizationId,
+				entityKind: "patient",
+				entityId: resolvedPatientId,
+			});
+			if (patientTombstone) {
+				const message = `Tombstone guard: patient ${resolvedPatientId} was deleted on server; child mutation rejected`;
+				return {
+					status: "rejected",
+					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+					error: message,
+					entity: {
+						id: resolvedRespId,
+						entityKind,
+						errorCode: "ENTITY_DELETED_TOMBSTONE",
+						tombstoneKind: patientTombstone.entityKind,
+						tombstoneEntityId: patientTombstone.entityId,
+						error: message,
+					},
+				};
+			}
+		}
+
+		let resolvedVisitId: string | null =
+			typeof params.visitId === "string" && params.visitId.trim().length > 0
+				? params.visitId.trim()
+				: null;
+		if (
+			!resolvedVisitId &&
+			payload &&
+			typeof payload === "object" &&
+			typeof payload.visitId === "string" &&
+			payload.visitId.trim().length > 0
+		) {
+			resolvedVisitId = payload.visitId.trim();
+		}
+		if (
+			entityKind !== "visit" &&
+			resolvedVisitId
+		) {
+			const visitTombstone = await SyncQueueManager.findActiveTombstone({
+				tx,
+				organizationId,
+				entityKind: "visit",
+				entityId: resolvedVisitId,
+			});
+			if (visitTombstone) {
+				const message = `Tombstone guard: visit ${resolvedVisitId} was deleted on server; child mutation rejected`;
+				return {
+					status: "rejected",
+					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+					error: message,
+					entity: {
+						id: resolvedRespId,
+						entityKind,
+						errorCode: "ENTITY_DELETED_TOMBSTONE",
+						tombstoneKind: visitTombstone.entityKind,
+						tombstoneEntityId: visitTombstone.entityId,
+						error: message,
+					},
+				};
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Explicitly appends an entry to `sync_change_log` inside the active tenant TX.
 	 */
 	public static async recordSyncChangeLog(params: {

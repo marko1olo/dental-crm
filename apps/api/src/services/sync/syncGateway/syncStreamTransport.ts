@@ -647,16 +647,6 @@ export class SyncStreamTransport {
 								.where(and(eq(dmsGuaranteeLetters.organizationId, organizationId), inArray(dmsGuaranteeLetters.id, dmsIds)))
 								.orderBy(asc(dmsGuaranteeLetters.id))
 						: [];
-				const changedVectors = await tx
-					.select()
-					.from(syncEntityVectors)
-					.where(
-						explicitSinceSeq !== undefined
-							? eq(syncEntityVectors.organizationId, organizationId)
-							: and(eq(syncEntityVectors.organizationId, organizationId), gte(syncEntityVectors.updatedAt, since)),
-					)
-					.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
-					.limit(limit);
 				const legacyNullSeqCutoff =
 					explicitSinceSeq !== undefined
 						? await (async (): Promise<Date | null> => {
@@ -692,6 +682,55 @@ export class SyncStreamTransport {
 								return new Date(serverTimeMs - 180 * 86_400_000);
 							})()
 						: null;
+
+				const changedEntityIds = Array.from(
+					new Set(
+						Array.from(latestOpByEntity.values())
+							.filter((item) => item.op === "upsert")
+							.map((item) => item.id),
+					),
+				);
+
+				const vectorsWhere =
+					explicitSinceSeq !== undefined
+						? changedEntityIds.length > 0 && legacyNullSeqCutoff !== null
+							? and(
+									eq(syncEntityVectors.organizationId, organizationId),
+									or(
+										inArray(syncEntityVectors.entityId, changedEntityIds),
+										gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+									),
+								)
+							: changedEntityIds.length > 0
+								? and(
+										eq(syncEntityVectors.organizationId, organizationId),
+										inArray(syncEntityVectors.entityId, changedEntityIds),
+									)
+								: explicitSinceSeq === 0 && legacyNullSeqCutoff !== null
+									? and(
+											eq(syncEntityVectors.organizationId, organizationId),
+											gte(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+										)
+									: legacyNullSeqCutoff !== null
+										? and(
+												eq(syncEntityVectors.organizationId, organizationId),
+												gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+											)
+										: and(
+												eq(syncEntityVectors.organizationId, organizationId),
+												gte(syncEntityVectors.updatedAt, since),
+											)
+						: and(
+								eq(syncEntityVectors.organizationId, organizationId),
+								gte(syncEntityVectors.updatedAt, since),
+							);
+
+				const changedVectors = await tx
+					.select()
+					.from(syncEntityVectors)
+					.where(vectorsWhere)
+					.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
+					.limit(limit);
 
 				// Prefer non-null monotonic seq_id rows first (idx_sync_tombstones_org_seq); fall back to
 				// bounded deleted_at cutoff for legacy seq_id IS NULL tombstones (sync_tombstones_org_deleted_id_idx).

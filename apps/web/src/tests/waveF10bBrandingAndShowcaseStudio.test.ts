@@ -203,6 +203,26 @@ describe("Wave F10-B: ClinicBrandingProvider, PatientShowcaseStudio & PublicBudg
 	it("3. DsdServerSync enqueues DSD landmarks into unified offline outbox when offline or server fails", async () => {
 		const patientUuid = "11111111-1111-4111-8111-111111111111";
 		const prevFetch = globalThis.fetch;
+		const prevLs = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+		const lsMap = new Map<string, string>([["dente_organization_id", "org-dsd-test"]]);
+		Object.defineProperty(globalThis, "localStorage", {
+			configurable: true,
+			writable: true,
+			value: {
+				getItem: (k: string) => lsMap.get(k) ?? null,
+				setItem: (k: string, v: string) => {
+					lsMap.set(k, String(v));
+				},
+				removeItem: (k: string) => {
+					lsMap.delete(k);
+				},
+				clear: () => lsMap.clear(),
+				get length() {
+					return lsMap.size;
+				},
+				key: (i: number) => Array.from(lsMap.keys())[i] ?? null,
+			},
+		});
 		globalThis.fetch = (async () => {
 			throw new Error("Simulated offline network failure");
 		}) as typeof fetch;
@@ -227,13 +247,18 @@ describe("Wave F10-B: ClinicBrandingProvider, PatientShowcaseStudio & PublicBudg
 				calibration: { p1: { x: 400, y: 500 }, p2: { x: 600, y: 500 }, knownMm: 10 },
 			});
 			assert.equal(res.mode, "outbox");
-			const pending = await getPendingOfflineMutations({ entityType: "PATIENT_DRAFT" });
+			const pending = await getPendingOfflineMutations({
+				entityType: "PATIENT_DRAFT",
+				organizationId: "org-dsd-test",
+			});
 			assert.ok(
 				pending.some((m) => m.entityId === patientUuid && m.endpoint?.includes("/photo-protocol")),
 				"Must enqueue DSD protocol payload into unified outbox",
 			);
 		} finally {
 			globalThis.fetch = prevFetch;
+			if (prevLs) Object.defineProperty(globalThis, "localStorage", prevLs);
+			else Reflect.deleteProperty(globalThis, "localStorage");
 		}
 	});
 

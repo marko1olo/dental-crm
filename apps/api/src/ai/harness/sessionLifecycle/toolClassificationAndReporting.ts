@@ -17,7 +17,11 @@ import {
 	AgentRouterModelOverloadedError,
 	AgentRouterPreFlightSkipError,
 } from "../../agentRouterClient.js";
-import { getToolDescriptionRu, normalizeToolName } from "../../dentalTools.js";
+import {
+	getToolDescriptionRu,
+	isHardLockedDentalTool,
+	normalizeToolName,
+} from "../../dentalTools.js";
 import { MAX_REACT_ITERATIONS } from "../harnessTypes.js";
 import { findCrmActionSpec } from "../discovery/index.js";
 import { repairJsonString } from "../resilience/index.js";
@@ -141,12 +145,14 @@ export function classifyToolCallForConcurrency(toolName: string, args: Record<st
 		const resolvedPatientId = nestedPatientId || outerPatientId;
 		const entityKey = resolvedPatientId ? `patient:${resolvedPatientId}` : undefined;
 		const spec = findCrmActionSpec(domain, action);
+		const hardLocked =
+			spec?.riskLevel === "hard_lock" || isHardLockedDentalTool("crm_call", args);
 		if (!spec) {
-			return { readOnly: false, hardLocked: false, entityKey };
+			return { readOnly: false, hardLocked, entityKey };
 		}
 		return {
-			readOnly: spec.riskLevel === "read",
-			hardLocked: spec.riskLevel === "hard_lock",
+			readOnly: !hardLocked && spec.riskLevel === "read",
+			hardLocked,
 			entityKey,
 		};
 	}
@@ -535,9 +541,18 @@ export function hasRecordedUndoableMutation(
 			const domain = typeof call.args.domain === "string" ? call.args.domain : "";
 			const action = typeof call.args.action === "string" ? call.args.action : "";
 			if (
-				(domain === "odontogram" && (action === "update_tooth_status" || action === "extract_tooth")) ||
-				(domain === "emk" && (action === "record_treatment" || action === "save_visit_diary")) ||
-				(domain === "schedule" && (action === "book" || action === "reschedule" || action === "update_status")) ||
+				(domain === "odontogram" &&
+					(action === "set_surfaces_batch" ||
+						action === "extract_tooth" ||
+						action === "clear_formula")) ||
+				(domain === "emk" &&
+					(action === "apply_visit_bundle" ||
+						action === "record_treatment" ||
+						action === "save_visit_diary")) ||
+				(domain === "schedule" &&
+					(action === "create_appointment" ||
+						action === "reschedule" ||
+						action === "cancel")) ||
 				(domain === "billing" && action === "create_invoice_draft") ||
 				(domain === "specialties" && action === "save_visit_diary")
 			) {

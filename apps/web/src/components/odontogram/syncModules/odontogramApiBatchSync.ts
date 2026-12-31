@@ -24,6 +24,8 @@ import {
 	enqueueOfflineMutation,
 	getPendingOfflineMutations,
 	removeOfflineMutation,
+	resolveActiveOfflineOrgScope,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
 	updateOfflineMutationStatus,
 } from "../../../services/offline/offlineStorage";
 
@@ -161,6 +163,7 @@ export async function sendToothStatesBatch(
 				entityId: toothBatchEntityId(patientId, toothNumbers),
 				action: "update",
 				payload: offlinePayload,
+				organizationId: resolveActiveOfflineOrgScope(),
 				// Ключ генерируется ОДИН раз и персистится в конверте: все ретраи
 				// флеша переиспользуют его (серверный replay требует одинаковый
 				// ключ; чистый UUID — требование isValidUuid на /tooth-states/batch).
@@ -210,6 +213,7 @@ export async function sendToothStatesBatch(
 					entityId: toothBatchEntityId(patientId, toothNumbers),
 					action: "update",
 					payload: offlinePayload,
+					organizationId: resolveActiveOfflineOrgScope(),
 					idempotencyKey,
 				});
 			} catch (queueErr) {
@@ -232,6 +236,7 @@ export async function sendToothStatesBatch(
 				entityId: toothBatchEntityId(patientId, toothNumbers),
 				action: "update",
 				payload: offlinePayload,
+				organizationId: resolveActiveOfflineOrgScope(),
 				idempotencyKey: generateUuidV7(),
 			});
 		} catch (queueErr) {
@@ -251,9 +256,17 @@ export async function sendToothStatesBatch(
  */
 export async function flushPendingOdontogramMutations(
 	targetPatientId?: string,
+	organizationId?: string,
 ): Promise<{ syncedCount: number; failedCount: number }> {
 	try {
-		const mutations = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
+		const effectiveOrgId = resolveActiveOfflineOrgScope(organizationId);
+		if (effectiveOrgId === UNSCOPED_OFFLINE_ORG_SCOPE) {
+			return { syncedCount: 0, failedCount: 0 };
+		}
+		const mutations = await getPendingOfflineMutations({
+			entityType: "ODONTOGRAM_STATUS",
+			organizationId: effectiveOrgId,
+		});
 		if (!mutations || mutations.length === 0) {
 			return { syncedCount: 0, failedCount: 0 };
 		}
@@ -421,6 +434,7 @@ export async function sendToothResorptionBatch(
 				entityId: resorptionEntityId(patientId),
 				action: "update",
 				payload: offlinePayload,
+				organizationId: resolveActiveOfflineOrgScope(),
 				// Один ключ на логическую мутацию, персистится в конверте —
 				// ретраи флеша переиспользуют его (см. toothBatchEntityId выше).
 				idempotencyKey: generateUuidV7(),
@@ -467,6 +481,7 @@ export async function sendToothResorptionBatch(
 					entityId: resorptionEntityId(patientId),
 					action: "update",
 					payload: offlinePayload,
+					organizationId: resolveActiveOfflineOrgScope(),
 					idempotencyKey,
 				});
 			} catch (e) {
@@ -483,6 +498,7 @@ export async function sendToothResorptionBatch(
 				entityId: resorptionEntityId(patientId),
 				action: "update",
 				payload: offlinePayload,
+				organizationId: resolveActiveOfflineOrgScope(),
 				idempotencyKey: generateUuidV7(),
 			});
 		} catch (e) {

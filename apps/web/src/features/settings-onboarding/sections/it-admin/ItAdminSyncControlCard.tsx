@@ -20,6 +20,7 @@ import {
 	DenteEmptyState,
 } from "../../../../components/ui";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { resolveActiveOfflineOrgScope } from "../../../../lib/orgScope";
 import { getPendingOfflineMutations } from "../../../../services/offline/sync/syncStorageBridge";
 import { mapToSyncAction, mapToSyncEntityKind } from "../../../../services/offline/sync/syncConflictResolver";
 import type { MutationEntityType } from "../../../../services/offline/types";
@@ -147,7 +148,9 @@ export const ItAdminSyncControlCard: React.FC = () => {
 		if (isReconciling) return;
 		setIsReconciling(true);
 		try {
-			const pending = await getPendingOfflineMutations();
+			const pending = await getPendingOfflineMutations({
+				organizationId: resolveActiveOfflineOrgScope(),
+			});
 			const batch: SyncReconcileMutationInput[] = [];
 			for (const item of pending.slice(0, 200)) {
 				const entityKind = toReconcileEntityKind(item.entityType);

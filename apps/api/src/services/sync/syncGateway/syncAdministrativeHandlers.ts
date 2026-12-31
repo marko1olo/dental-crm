@@ -215,6 +215,17 @@ export class SyncAdministrativeHandlers {
 		const payload = mutation.payload;
 		const clientMutationId = mutation.idempotencyKey;
 
+		const paymentTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "payment",
+			entityId: mutation.entityId,
+			payload,
+		});
+		if (paymentTombstone) {
+			return { status: "rejected", entity: paymentTombstone.entity };
+		}
+
 		const [existingPayment] = await tx
 			.select()
 			.from(payments)
@@ -398,6 +409,17 @@ export class SyncAdministrativeHandlers {
 			);
 		}
 
+		const invoiceTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: mutation.entityKind,
+			entityId: mutation.entityId,
+			payload,
+		});
+		if (invoiceTombstone) {
+			return { status: "rejected", entity: invoiceTombstone.entity };
+		}
+
 		let totalPriceKopecks: bigint | null = null;
 		const rawKopecksInput =
 			payload.totalPriceKopecks !== undefined && payload.totalPriceKopecks !== null
@@ -513,6 +535,17 @@ export class SyncAdministrativeHandlers {
 		clientId: string,
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
+		const patientTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "patient",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+		});
+		if (patientTombstone) {
+			return { status: "rejected", entity: patientTombstone.entity };
+		}
+
 		const serverPatient = isValidUuid(mutation.entityId)
 			? (
 					await tx
@@ -673,6 +706,18 @@ export class SyncAdministrativeHandlers {
 						.limit(1)
 				)[0]
 			: undefined;
+
+		const apptTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "appointment",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+			patientId: serverAppointment?.patientId,
+		});
+		if (apptTombstone) {
+			return { status: "rejected", entity: apptTombstone.entity };
+		}
 
 		const [vectorRow] = await tx
 			.select()
@@ -1029,6 +1074,17 @@ export class SyncAdministrativeHandlers {
 			throw new Error(
 				`Invalid patient UUID for patient_administrative_profile mutation: ${mutation.entityId}`,
 			);
+		}
+
+		const profileTombstone = await SyncQueueManager.findActiveTombstoneRejection({
+			tx,
+			organizationId,
+			entityKind: "patient_administrative_profile",
+			entityId: mutation.entityId,
+			payload: mutation.payload,
+		});
+		if (profileTombstone) {
+			return { status: "rejected", entity: profileTombstone.entity };
 		}
 
 		const [serverPatient] = await tx

@@ -16,6 +16,7 @@ import {
 	getPatientClinicalCache,
 	savePatientClinicalCache,
 } from "../storage/idbClinicalCache";
+import { resolveActiveOfflineOrgScope } from "../storage/constants";
 import {
 	clearSyncedOfflineMutations,
 	getPendingOfflineMutations,
@@ -153,7 +154,9 @@ export async function executeDrainOutbox(
 	};
 
 	const MAX_FAILED_MUTATION_RETRIES = 10;
-	const rawPending = await getPendingOfflineMutations({ organizationId });
+	const effectiveOrganizationId =
+		organizationId === undefined ? resolveActiveOfflineOrgScope() : organizationId;
+	const rawPending = await getPendingOfflineMutations({ organizationId: effectiveOrganizationId });
 	if (rawPending.length === 0) return totalResult;
 
 	const nowMs = Date.now();

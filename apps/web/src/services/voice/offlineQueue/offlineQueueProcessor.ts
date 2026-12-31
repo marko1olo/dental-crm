@@ -11,10 +11,20 @@ export async function processPendingQueue(
 	storage: StorageDriver,
 	options: VoiceOfflineQueueOptions,
 	updateStatus: (id: string, status: OfflineTranscriptionStatus, extra?: { retryCount?: number; lastError?: string | null }) => Promise<void>,
+	organizationId?: string | null,
 ): Promise<PendingTranscriptionRecord[]> {
 	const all = await storage.getAll();
 	const maxRetries = options.maxRetries ?? 5;
-	const pendingList = all.filter((r) => (r.status === "pending" || r.status === "failed") && r.retryCount < maxRetries);
+	const scopedOrgId = typeof organizationId === "string" && organizationId.trim().length > 0 ? organizationId.trim() : null;
+	const pendingList = all.filter((r) => {
+		if (r.status !== "pending" && r.status !== "failed") return false;
+		if (r.retryCount >= maxRetries) return false;
+		if (scopedOrgId !== null) {
+			const recOrg = typeof r.context?.organizationId === "string" ? r.context.organizationId.trim() : "";
+			if (recOrg !== scopedOrgId) return false;
+		}
+		return true;
+	});
 	if (pendingList.length === 0) return [];
 
 	const syncedRecords: PendingTranscriptionRecord[] = [];

@@ -272,7 +272,10 @@ export async function enqueueOfflinePayment(
  */
 export async function getPendingOfflinePayments(): Promise<OfflinePaymentItem[]> {
 	try {
-		const mutations = await getPendingOfflineMutations({ entityType: "payment" });
+		const mutations = await getPendingOfflineMutations({
+			entityType: "payment",
+			organizationId: resolveActiveOfflineOrgScope(),
+		});
 		const results: OfflinePaymentItem[] = [];
 
 		for (const mut of mutations) {

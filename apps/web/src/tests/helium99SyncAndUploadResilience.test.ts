@@ -318,9 +318,15 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 			removeEventListener: (ev: string) => docListeners.delete(ev),
 		});
 
+		Reflect.set(globalThis, "localStorage", {
+			getItem: (k: string) => (k === "dente_organization_id" ? "org-h99" : null),
+			setItem: () => {},
+			removeItem: () => {},
+		});
 		const { idb } = createIndexedDbWithStatusIndex([
 			{
 				mutationId: "m-storm-1",
+				organizationId: "org-h99",
 				entityType: "patient",
 				entityId: "p-1",
 				action: "update",
@@ -380,6 +386,7 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 		for (let i = 0; i < 400; i++) {
 			rows.push({
 				mutationId: `synced-${i}`,
+				organizationId: "org-h99",
 				entityType: "patient",
 				entityId: `p-${i}`,
 				action: "update",
@@ -393,6 +400,7 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 		for (let i = 0; i < 120; i++) {
 			rows.push({
 				mutationId: `pending-${i}`,
+				organizationId: "org-h99",
 				entityType: "patient",
 				entityId: `p-${i}`,
 				action: "update",
@@ -406,6 +414,7 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 		for (let i = 0; i < 10; i++) {
 			rows.push({
 				mutationId: `quar-${i}`,
+				organizationId: "org-h99",
 				entityType: "patient",
 				entityId: `q-${i}`,
 				action: "update",
@@ -421,12 +430,12 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 		Reflect.set(globalThis, "indexedDB", idb);
 		Reflect.set(globalThis, "IDBKeyRange", { only: (v: string) => ({ onlyValue: v }) });
 
-		const pendingCount = await countPendingOfflineMutations();
+		assert.equal(await countPendingOfflineMutations(), 0);
+		const pendingCount = await countPendingOfflineMutations({ organizationId: "org-h99" });
 		assert.equal(pendingCount, 120);
-		assert.equal(stats.indexCountCalls, 2);
 		assert.equal(stats.storeGetAllCalls, 0);
 
-		const head = await getPendingOfflineMutations({ limit: 5 });
+		const head = await getPendingOfflineMutations({ organizationId: "org-h99", limit: 5 });
 		assert.equal(head.length, 5);
 		assert.equal(stats.indexCursorCalls > 0, true);
 		assert.equal(stats.storeGetAllCalls, 0);

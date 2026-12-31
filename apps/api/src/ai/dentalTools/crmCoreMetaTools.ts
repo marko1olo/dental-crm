@@ -37,6 +37,8 @@ import {
 	isSoloDoctorMode,
 	resolveExecutivePnlWithOverrides,
 } from "./databaseModules/domainToolGuards.js";
+import { isApplyVisitBundleHardLocked } from "./databaseModules/agentExcellenceTools.js";
+import { isUpdateToothStatusHardLocked } from "./databaseModules/updateToothStatusTool.js";
 import {
 	createOpenAIToolDefinition,
 	type AnyDentalToolEntry,
@@ -337,6 +339,74 @@ export const crmDiscoverTool: DentalToolEntry<typeof crmDiscoverSchema> = {
 	handler: handleCrmDiscover,
 };
 
+/**
+ * Единая проверка HARD_LOCK для `crm_call` (включая вложенные параметры `set_surfaces_batch`,
+ * массивы `items`/`targets`/`updates`/`teeth`, `apply_visit_bundle`, `patients.update(archived)`,
+ * `schedule.reschedule(cancelled)` и проверку целевого `existingToolRef`).
+ */
+export function isHardLockedCrmCallArgs(raw: unknown): boolean {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+	const domain = Reflect.get(raw, "domain");
+	const action = Reflect.get(raw, "action");
+	if (typeof domain !== "string" || typeof action !== "string") return false;
+	const normDomain = domain.trim().toLowerCase();
+	const normAction = action.trim().toLowerCase();
+	const spec = DOMAIN_SPEC_BY_KEY.get(`${normDomain}.${normAction}`);
+	if (!spec) return false;
+	if (spec.riskLevel === "hard_lock") return true;
+
+	const nestedRaw = Reflect.get(raw, "args");
+	const nestedArgs = isPlainRecord(nestedRaw) ? nestedRaw : undefined;
+	if (nestedArgs) {
+		if (
+			normDomain === "patients" &&
+			normAction === "update" &&
+			Reflect.get(nestedArgs, "status") === "archived"
+		) {
+			return true;
+		}
+		if (
+			normDomain === "odontogram" &&
+			(normAction === "set_surfaces_batch" || normAction === "update_tooth_status")
+		) {
+			if (isUpdateToothStatusHardLocked(nestedArgs)) {
+				return true;
+			}
+		}
+		if (normDomain === "emk" && normAction === "apply_visit_bundle") {
+			if (isApplyVisitBundleHardLocked(nestedArgs)) {
+				return true;
+			}
+		}
+		if (
+			normDomain === "schedule" &&
+			normAction === "reschedule" &&
+			typeof Reflect.get(nestedArgs, "status") === "string" &&
+			String(Reflect.get(nestedArgs, "status")).trim().toLowerCase() === "cancelled"
+		) {
+			return true;
+		}
+	}
+
+	if (spec.existingToolRef) {
+		const dotIdx = spec.existingToolRef.indexOf(".");
+		const targetTool = dotIdx > 0 ? spec.existingToolRef.slice(0, dotIdx) : spec.existingToolRef;
+		const targetAction = dotIdx > 0 ? spec.existingToolRef.slice(dotIdx + 1) : undefined;
+		const targetEntry = boundToolEntryResolver?.(targetTool);
+		if (targetEntry?.isHardLockedForArgs) {
+			const forwardedTargetArgs: Record<string, unknown> = {
+				...(nestedArgs ?? {}),
+				...(targetAction !== undefined ? { action: targetAction } : {}),
+			};
+			if (targetEntry.isHardLockedForArgs(forwardedTargetArgs)) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
 export const crmCallSchema = z
 	.object({
 		domain: z.enum(CRM_DOMAIN_IDS).describe("Домен CRM из результата crm_discover"),
@@ -411,7 +481,14 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 		};
 	}
 
-	if (spec.riskLevel === "hard_lock" && args.confirmed !== true) {
+	if (
+		isHardLockedCrmCallArgs({
+			domain: args.domain,
+			action: args.action,
+			args: args.args,
+		}) &&
+		args.confirmed !== true
+	) {
 		return {
 			success: false,
 			code: "CONFIRMATION_REQUIRED",
@@ -535,32 +612,7 @@ export const crmCallTool: DentalToolEntry<typeof crmCallSchema> = {
 		const spec = DOMAIN_SPEC_BY_KEY.get(`${domain}.${action}`);
 		return spec ? spec.riskLevel !== "read" : true;
 	},
-	isHardLockedForArgs: (raw) => {
-		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
-		const domain = Reflect.get(raw, "domain");
-		const action = Reflect.get(raw, "action");
-		if (typeof domain !== "string" || typeof action !== "string") return false;
-		const spec = DOMAIN_SPEC_BY_KEY.get(`${domain}.${action}`);
-		if (!spec) return false;
-		if (spec.riskLevel === "hard_lock") return true;
-		const nestedArgs = Reflect.get(raw, "args");
-		if (nestedArgs && typeof nestedArgs === "object" && !Array.isArray(nestedArgs)) {
-			if (
-				domain === "patients" &&
-				action === "update" &&
-				Reflect.get(nestedArgs, "status") === "archived"
-			) {
-				return true;
-			}
-			if (domain === "odontogram" && action === "update_tooth_status") {
-				const st = Reflect.get(nestedArgs, "state");
-				if (typeof st === "string" && ["extracted", "missing", "extraction", "removed"].includes(st.trim().toLowerCase())) {
-					return true;
-				}
-			}
-		}
-		return false;
-	},
+	isHardLockedForArgs: isHardLockedCrmCallArgs,
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"crm_call",

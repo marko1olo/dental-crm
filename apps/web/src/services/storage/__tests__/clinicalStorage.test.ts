@@ -448,7 +448,7 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 		assert.ok(isUuidV7(parsed.uuid));
 		assert.strictEqual(parsed.embeddedHash, expectedHash);
 
-		const pending = await getPendingOfflineMutations();
+		const pending = await getPendingOfflineMutations({ organizationId: "org-dental-main" });
 		assert.strictEqual(pending.length, 1);
 		assert.strictEqual(pending[0]?.mutationId, mutation.mutationId);
 	});

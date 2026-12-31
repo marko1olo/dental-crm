@@ -703,6 +703,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		domain: "odontogram",
 		action: "set_surfaces_batch",
 		summaryRu: "Обновить статусы и поверхности сразу нескольких зубов",
+		whenNotToUseRu: "Для удаления зуба (extracted/missing) или сброса формулы (2+ зуба к healthy) требуется подтверждение врача",
 		keywords: ["одонтограмма батч", "поверхности зубов", "кариес", "пломба", "коронка", "молочный прикус", "modbl", "batch teeth"],
 		method: "POST",
 		routePrefixes: ["/api/odontogram/status", "/api/patients/{patientId}"],

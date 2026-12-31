@@ -22,10 +22,13 @@ import { clearConflictAuditTrailAsync } from "../services/sync/conflictResolver.
 import { syncEngine } from "../services/sync/syncEngine.js";
 import { clearOfflineClinicCaches, cacheActiveStaffUser, getCachedActiveStaffUser } from "../services/offline/storage/idbClinicDashboard.js";
 import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
+import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
+import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
 import {
 	loadOfflineDraft,
 	saveOfflineDraft,
 } from "../services/offline/storage/idbDraftOps.js";
+import { useOfflineStore } from "../store/offlineStore.js";
 import { clearClinicScopedLocalStorage } from "./safeLocalStorage.js";
 import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
 import { clearPendingLabShadePreset } from "../components/lab/labStorageKeys.js";
@@ -117,6 +120,8 @@ export interface ResetRoleScopedClientStateOptions {
 	readonly currentHash?: string | undefined;
 	readonly navigate?: ((hashTarget: string, targetView: AppView) => void) | undefined;
 	readonly resetSelectedPatient?: boolean | undefined;
+	readonly purgeOfflineOutbox?: boolean | undefined;
+	readonly activeOrganizationId?: string | null | undefined;
 }
 
 export interface ResetRoleScopedClientStateResult {
@@ -425,7 +430,10 @@ export async function resetRoleScopedClientState(
 	clearApiCache();
 	clearCatalogEtagCache();
 	void clearClinicalTemplatesCache();
-	clearClinicScopedLocalStorage();
+	clearClinicScopedLocalStorage(undefined, {
+		purgeOfflineOutbox: options.purgeOfflineOutbox,
+		activeOrganizationId: options.activeOrganizationId,
+	});
 	clearCbctAttachmentMemoryStore();
 	clearPendingLabShadePreset();
 
@@ -557,8 +565,19 @@ export async function switchChairsideOperator(
 	}
 	cacheActiveStaffUser(params.nextUser);
 
-	// 2b. Очистка OPFS-кэша КЛКТ при смене врача/организации (152-ФЗ)
+	// 2b. Очистка OPFS-кэша КЛКТ, чужих офлайн-мутаций и голосовой очереди при смене врача/организации (152-ФЗ)
 	await purgeAllCbctOpfsCaches();
+	const keepOrgId = organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId;
+	globalVoiceOfflineQueue.setActiveOrganizationId(keepOrgId);
+	await purgeOfflineMutations({
+		keepOrganizationId: keepOrgId,
+	});
+	await globalVoiceOfflineQueue.purgeForeignOrganizations(keepOrgId);
+	useOfflineStore.setState({
+		pendingMutations: [],
+		pendingMutationCount: 0,
+		activeOrganizationId: keepOrgId,
+	});
 
 	// 3. Барьер изоляции памяти, кэша, сторов и маршрута
 	const barrierResult = await resetRoleScopedClientState({
@@ -567,6 +586,7 @@ export async function switchChairsideOperator(
 		queryClient: params.queryClient,
 		currentHash: params.currentHash,
 		navigate: params.navigate,
+		activeOrganizationId: organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId,
 	});
 
 	// 4. Уведомление подписчиков о смене сессии оператора
@@ -621,8 +641,21 @@ export async function executeStaffLogoutBarrier(options?: {
 		clearOfflineClinicCaches();
 	}
 	syncEngine.resetCursors(organizationId);
-	if (!options?.preserveClinicToken) {
+	if (options?.preserveClinicToken) {
+		const keepOrgId = organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId;
+		globalVoiceOfflineQueue.setActiveOrganizationId(keepOrgId);
+		await purgeOfflineMutations({ keepOrganizationId: keepOrgId });
+		await globalVoiceOfflineQueue.purgeForeignOrganizations(keepOrgId);
+	} else {
 		clearInMemoryOfflineStorage();
+		globalVoiceOfflineQueue.setActiveOrganizationId(null);
+		await purgeOfflineMutations();
+		await globalVoiceOfflineQueue.clearAll();
+		useOfflineStore.setState({
+			pendingMutations: [],
+			pendingMutationCount: 0,
+			activeOrganizationId: null,
+		});
 		await clearConflictAuditTrailAsync();
 		try {
 			await purgePatientClinicalCacheFromIdb();
@@ -645,6 +678,10 @@ export async function executeStaffLogoutBarrier(options?: {
 		nextRole: "assistant",
 		queryClient: options?.queryClient,
 		resetSelectedPatient: true,
+		purgeOfflineOutbox: !options?.preserveClinicToken,
+		activeOrganizationId: options?.preserveClinicToken
+			? (organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId)
+			: null,
 		...(options?.skipRouteRedirect ? { navigate: () => {} } : {}),
 	});
 }
