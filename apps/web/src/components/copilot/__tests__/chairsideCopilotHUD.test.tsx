@@ -103,7 +103,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(html.includes("chairside-thought-stream"));
     assert.ok(html.includes("Ассистент"));
     assert.equal(html.includes("Размышления ИИ"), false);
-    assert.ok(html.includes("готово"));
+    assert.ok(html.includes("Готово"));
 
     // All 4 thought stream steps must be rendered
     assert.ok(html.includes("Проверка аллергического статуса и лекарственной безопасности DDI"));
@@ -263,7 +263,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
 
     assert.doesNotMatch(html, /chairside-card-soap/);
     assert.doesNotMatch(html, /K02\.1/);
-    assert.ok(html.includes("Пока нет записей в карте"));
+    assert.ok(html.includes("Предложений пока нет"));
     assert.ok(html.includes("Диктовка готова"));
   });
 
@@ -309,7 +309,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(explicitAlertHtml.includes("chairside-card-safety-alert"));
     assert.ok(explicitAlertHtml.includes("Рентген-контроль каналов"));
     assert.ok(explicitAlertHtml.includes("btn-acknowledge-safety-alert"));
-    assert.ok(explicitAlertHtml.includes("Принять к сведению"));
+    assert.ok(explicitAlertHtml.includes("Понятно"));
   });
 
   it("7c. formats carpule counts with Russian pluralization and float-safe service totals without toxicity fields", () => {
@@ -380,7 +380,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(html.includes("btn-chairside-apply-all"));
     assert.ok(html.includes("Применить все предложения"));
     assert.ok(html.includes("btn-chairside-dismiss-all"));
-    assert.ok(html.includes("Сброс"));
+    assert.ok(html.includes("Очистить предложения"));
     assert.ok(html.includes("chairside-autonomy-note"));
     assert.ok(html.includes("Изменения в карте можно отменить"));
   });
@@ -411,7 +411,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(html.includes("btn-preset-caries-16"));
     assert.ok(html.includes("Кариес 16"));
     assert.ok(html.includes("btn-preset-pulpitis-26"));
-    assert.ok(html.includes("Пульпит 26"));
+    assert.ok(html.includes("Пульпит 16"));
     assert.ok(html.includes("btn-preset-hygiene"));
     assert.ok(html.includes("Профгигиена"));
     assert.equal(html.includes("Air-Flow"), false);

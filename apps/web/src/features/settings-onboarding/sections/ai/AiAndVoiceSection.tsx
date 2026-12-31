@@ -251,7 +251,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	const monthlyQuotaRaw =
 		getEffectiveSettingValue?.("ai.llm.monthly_token_budget") ??
 		getEffectiveSettingValue?.("ai.copilot.monthly_budget_limit");
-	const monthlyQuota = typeof monthlyQuotaRaw === "number" ? monthlyQuotaRaw : 1_000_000;
+	const monthlyQuota = typeof monthlyQuotaRaw === "number" ? monthlyQuotaRaw : null;
 
 	const handleTrustChange = (next: string) => {
 		if (next === "confirm_all" || next === "balanced" || next === "autonomous") {
@@ -494,7 +494,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 						</div>
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<label className="block space-y-1">
+							<div className="space-y-1">
 								<span className="text-xs font-medium text-[var(--ink-muted)]">
 									Основной способ распознавания речи
 								</span>
@@ -516,7 +516,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 											: "В режиме «Только РФ» выбранный сервис не используется — диктовка автоматически переключится на свой сервер распознавания."}
 									</p>
 								) : null}
-							</label>
+							</div>
 
 							<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between gap-2">
 								<div>
@@ -524,10 +524,12 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 										Месячный лимит запросов клиники
 									</div>
 									<div className="text-sm font-semibold text-[var(--ink)] mt-0.5">
-										{monthlyQuota.toLocaleString("ru-RU")} токенов
+										{monthlyQuota !== null ? `${monthlyQuota.toLocaleString("ru-RU")} токенов` : "Не задано"}
 									</div>
 								</div>
-								<DenteBadge tone="success">Активно</DenteBadge>
+								<DenteBadge tone={monthlyQuota !== null ? "success" : "neutral"}>
+									{monthlyQuota !== null ? "Активно" : "Без лимита"}
+								</DenteBadge>
 							</div>
 						</div>
 

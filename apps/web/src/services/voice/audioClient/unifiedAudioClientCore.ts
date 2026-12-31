@@ -24,6 +24,7 @@ import { globalDictationTabLock } from "./dictationTabLock";
 import { appendSentenceToTranscript, buildTwoLayerTranscript } from "./pcmAudioProcessor";
 import { TtsPlaybackGate } from "../ttsPlaybackGate";
 import {
+	buildScopedDictationDraftKey,
 	type InternalUnifiedAudioClientOptions,
 	resolveUnifiedAudioClientOptions,
 	type TwoLayerTranscriptState,
@@ -229,9 +230,86 @@ export class UnifiedAudioClient {
 	}
 
 	public updateContext(context: UnifiedAudioContextUpdate): void {
-		if (context.patientId !== undefined) this.options.patientId = context.patientId;
-		if (context.visitId !== undefined) this.options.visitId = context.visitId;
+		const prevOrgId = this.options.organizationId;
+		const prevStaffId = this.options.staffId;
+		const prevPatientId = this.options.patientId;
+		const prevVisitId = this.options.visitId;
+		const hasCustomDraftKey =
+			this.options.persistDraftKey.length > 0 &&
+			!this.options.persistDraftKey.startsWith("dente_voice_dictation_draft:");
+
+		const nextOrgId = context.organizationId !== undefined ? context.organizationId : prevOrgId;
+		const nextStaffId = context.staffId !== undefined ? context.staffId : prevStaffId;
+		const nextPatientId = context.patientId !== undefined ? context.patientId : prevPatientId;
+		const nextVisitId = context.visitId !== undefined ? context.visitId : prevVisitId;
+
+		const draftScopeChanged =
+			prevOrgId !== nextOrgId ||
+			prevStaffId !== nextStaffId ||
+			prevPatientId !== nextPatientId ||
+			prevVisitId !== nextVisitId;
+		const mustResetActiveSession =
+			(prevOrgId !== null && prevOrgId !== nextOrgId) ||
+			(prevStaffId !== null && prevStaffId !== nextStaffId) ||
+			prevPatientId !== nextPatientId ||
+			(prevVisitId !== null && prevVisitId !== nextVisitId);
+
+		if (
+			mustResetActiveSession &&
+			(this.state === "listening" ||
+				this.state === "connecting" ||
+				this.getBufferedPcmChunksCount() > 0 ||
+				this.accumulatedText.length > 0 ||
+				this.interimText.length > 0)
+		) {
+			const wasActive = this.state === "listening" || this.state === "connecting";
+			this.cancel();
+			this.accumulatedText = "";
+			this.interimText = "";
+			this.lastFinalSegmentNorm = "";
+			this.replayDedupUntilMs = 0;
+			this.emitInterimText("");
+			this.emitFullTranscript("");
+			if (wasActive && prevPatientId !== nextPatientId) {
+				this.emitError("Пациент изменён — текущая диктовка остановлена, чтобы текст не попал в чужую карту.");
+			} else if (wasActive && prevOrgId !== null && prevOrgId !== nextOrgId) {
+				this.emitError("Клиника изменена — текущая диктовка остановлена.");
+			} else if (wasActive && prevStaffId !== null && prevStaffId !== nextStaffId) {
+				this.emitError("Сотрудник изменён — текущая диктовка остановлена.");
+			}
+		}
+
+		if (context.organizationId !== undefined) this.options.organizationId = nextOrgId;
+		if (context.staffId !== undefined) this.options.staffId = nextStaffId;
+		if (context.patientId !== undefined) this.options.patientId = nextPatientId;
+		if (context.visitId !== undefined) this.options.visitId = nextVisitId;
 		if (context.specialty !== undefined) this.options.specialty = context.specialty;
+		if (context.vadOptions !== undefined) {
+			this.options.vadOptions = context.vadOptions;
+			this.vadDetector.updateOptions?.(context.vadOptions);
+		}
+		if (context.autoFallback !== undefined) this.options.autoFallback = context.autoFallback;
+
+		if (draftScopeChanged && !hasCustomDraftKey && this.options.persistDraftKey !== "") {
+			this.options.persistDraftKey = buildScopedDictationDraftKey({
+				organizationId: this.options.organizationId,
+				staffId: this.options.staffId,
+				patientId: this.options.patientId,
+				visitId: this.options.visitId,
+				source: this.options.source,
+			});
+			if (typeof window !== "undefined" && !mustResetActiveSession && this.state === "idle" && !this.accumulatedText) {
+				const saved = safeLocalStorageGetItem(this.options.persistDraftKey);
+				if (saved?.trim()) {
+					this.accumulatedText = saved.trim();
+					this.emitFullTranscript(this.accumulatedText);
+				}
+			} else if (typeof window !== "undefined" && mustResetActiveSession) {
+				const saved = safeLocalStorageGetItem(this.options.persistDraftKey);
+				this.accumulatedText = saved?.trim() ?? "";
+				this.emitFullTranscript(this.accumulatedText);
+			}
+		}
 	}
 
 	public async start(): Promise<void> {

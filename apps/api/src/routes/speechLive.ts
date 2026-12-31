@@ -741,12 +741,13 @@ export async function registerSpeechLiveRoutes(
 				} catch (guardErr: unknown) {
 					bridgeStarting = false;
 					clearPendingFrames();
-					const errCode =
+					const isKnownGuardError =
 						guardErr instanceof AiPrivacyBlockedError ||
 						guardErr instanceof AiQuotaExceededError ||
-						guardErr instanceof AiByokKeyRequiredError
-							? guardErr.code
-							: "AI_OUTBOUND_GUARD_BLOCKED";
+						guardErr instanceof AiByokKeyRequiredError;
+					const errCode = isKnownGuardError
+						? guardErr.code
+						: "AI_OUTBOUND_GUARD_BLOCKED";
 					const wsCloseCode =
 						guardErr instanceof AiPrivacyBlockedError
 							? 4003
@@ -755,10 +756,13 @@ export async function registerSpeechLiveRoutes(
 								: guardErr instanceof AiByokKeyRequiredError
 									? 4002
 									: 1011;
-					const errMsg =
+					const rawErrMsg =
 						guardErr instanceof Error ? guardErr.message : String(guardErr);
+					const publicErrMsg = isKnownGuardError
+						? rawErrMsg
+						: "Не удалось проверить лимиты и правила доступа для голосовой диктовки.";
 					request.log.warn(
-						{ orgId: session.organizationId, code: errCode, message: errMsg },
+						{ orgId: session.organizationId, code: errCode, message: rawErrMsg },
 						"[speechLive] Blocked outbound Gemini BiDi bridge by 152-FZ / Quota guard",
 					);
 					if (clientSocket.readyState === clientSocket.OPEN) {
@@ -766,7 +770,7 @@ export async function registerSpeechLiveRoutes(
 							JSON.stringify({
 								type: "error",
 								code: errCode,
-								message: errMsg,
+								message: publicErrMsg,
 								timestampMs: Date.now(),
 							}),
 						);

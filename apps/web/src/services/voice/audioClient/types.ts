@@ -46,14 +46,19 @@ export interface TwoLayerTranscriptState {
 }
 
 export interface UnifiedAudioContextUpdate {
+	organizationId?: string | null | undefined;
+	staffId?: string | null | undefined;
 	patientId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	specialty?: string | undefined;
+	vadOptions?: VadOptions | undefined;
+	autoFallback?: boolean | undefined;
 }
 
 export interface UnifiedAudioClientOptions {
 	preferredMode?: UnifiedAudioMode | undefined;
 	organizationId?: string | null | undefined;
+	staffId?: string | null | undefined;
 	patientId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	specialty?: string | undefined;
@@ -93,6 +98,7 @@ export type UnifiedAudioListener = {
 export interface InternalUnifiedAudioClientOptions {
 	preferredMode: UnifiedAudioMode;
 	organizationId: string | null;
+	staffId: string | null;
 	patientId: string | null;
 	visitId: string | null;
 	source: string;
@@ -126,15 +132,46 @@ export const DEFAULT_UNIFIED_VAD_OPTIONS: VadOptions = {
 	maxSpeechDurationMs: 30000,
 };
 
+export function buildScopedDictationDraftKey(params: {
+	organizationId?: string | null | undefined;
+	staffId?: string | null | undefined;
+	patientId?: string | null | undefined;
+	visitId?: string | null | undefined;
+	source?: string | null | undefined;
+}): string {
+	const org = params.organizationId?.trim() || "unscoped";
+	const staff = params.staffId?.trim() || "staff";
+	const patient = params.patientId?.trim() || "general";
+	const visit = params.visitId?.trim() || "none";
+	const surface = params.source?.trim() || (params.visitId ? "visit" : "copilot");
+	return `dente_voice_dictation_draft:${org}:${staff}:${patient}:${visit}:${surface}`;
+}
+
 export function resolveUnifiedAudioClientOptions(
 	options: UnifiedAudioClientOptions = {},
 ): InternalUnifiedAudioClientOptions {
+	const source = options.source ?? (options.visitId ? "visit" : "copilot");
+	const organizationId = options.organizationId ?? null;
+	const staffId = options.staffId ?? null;
+	const patientId = options.patientId ?? null;
+	const visitId = options.visitId ?? null;
+	const persistDraftKey =
+		options.persistDraftKey !== undefined
+			? (options.persistDraftKey ?? "")
+			: buildScopedDictationDraftKey({
+					organizationId,
+					staffId,
+					patientId,
+					visitId,
+					source,
+				});
 	return {
 		preferredMode: options.preferredMode ?? "gemini_live",
-		organizationId: options.organizationId ?? null,
-		patientId: options.patientId ?? null,
-		visitId: options.visitId ?? null,
-		source: options.source ?? (options.visitId ? "visit" : "copilot"),
+		organizationId,
+		staffId,
+		patientId,
+		visitId,
+		source,
 		specialty: options.specialty ?? "therapy",
 		language: options.language ?? "ru",
 		filterOptions: options.filterOptions ?? {
@@ -144,7 +181,7 @@ export function resolveUnifiedAudioClientOptions(
 			...DEFAULT_UNIFIED_VAD_OPTIONS,
 		},
 		autoFallback: options.autoFallback ?? true,
-		persistDraftKey: options.persistDraftKey ?? "dente_voice_dictation_draft",
+		persistDraftKey,
 		ringBufferCapacity: options.ringBufferCapacity ?? 200,
 		maxReconnectAttempts: options.maxReconnectAttempts ?? 5,
 		reconnectBackoffMs: options.reconnectBackoffMs ?? 800,

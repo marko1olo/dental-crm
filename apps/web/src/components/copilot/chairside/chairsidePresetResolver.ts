@@ -92,15 +92,14 @@ export function resolveInitialProposals(props: ChairsideCopilotHUDProps) {
     soapProposal = { ...presetSoap, applied: false };
   } else if (initialToothProposal) {
     const toothNum = initialToothProposal.toothNumber;
-    const stateLabel = initialToothProposal.stateLabel || "Кариес дентина";
-    const code = initialToothProposal.state === "C2" ? "K02.1" : initialToothProposal.state === "P" ? "K04.0" : "K02.1";
+    const stateLabel = initialToothProposal.stateLabel || "";
     soapProposal = {
-      complaint: "Жалобы на кратковременные боли от сладкого и холодного.",
-      anamnesis: "Ранее зуб не лечен, полость появилась около 2 месяцев назад.",
-      objectiveStatus: "Зондирование дна полости болезненно по эмалево-дентинной границе. Перкуссия отрицательна.",
-      diagnosis: `${code} ${stateLabel} (зуб ${toothNum})`,
-      treatmentPlan: "Препарирование и медикаментозная обработка, постановка пломбы светового отверждения.",
-      recommendations: "Щадящая диета 2 часа, повторный осмотр через 6 месяцев.",
+      complaint: "",
+      anamnesis: "",
+      objectiveStatus: "",
+      diagnosis: stateLabel ? `${stateLabel} (зуб ${toothNum})` : `Зуб ${toothNum}`,
+      treatmentPlan: "",
+      recommendations: "",
       applied: false,
     };
   } else {

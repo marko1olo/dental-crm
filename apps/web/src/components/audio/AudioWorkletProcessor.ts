@@ -151,12 +151,37 @@ registerProcessor('${DENTAL_AUDIO_WORKLET_PROCESSOR_NAME}', DentalAudioWorkletPr
 `;
 
 let cachedBlobUrl: string | null = null;
+let blobUrlRefCount = 0;
 let pagehideHookRegistered = false;
+
+/**
+ * Увеличивает счётчик активных потребителей AudioWorklet Blob URL.
+ */
+export function retainAudioWorkletBlobUrl(): string {
+	const url = getAudioWorkletBlobUrl();
+	if (url) {
+		blobUrlRefCount += 1;
+	}
+	return url;
+}
+
+/**
+ * Уменьшает счётчик активных потребителей и освобождает Blob URL, когда их не осталось.
+ */
+export function releaseAudioWorkletBlobUrl(): void {
+	if (blobUrlRefCount > 0) {
+		blobUrlRefCount -= 1;
+	}
+	if (blobUrlRefCount === 0) {
+		revokeAudioWorkletBlobUrl();
+	}
+}
 
 /**
  * Освобождает кэшированный Blob URL AudioWorklet, исключая утечки ObjectURL (4 ГБ ОЗУ).
  */
 export function revokeAudioWorkletBlobUrl(): void {
+	blobUrlRefCount = 0;
 	if (!cachedBlobUrl) return;
 	const urlToRevoke = cachedBlobUrl;
 	cachedBlobUrl = null;

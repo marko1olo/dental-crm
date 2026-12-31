@@ -39,7 +39,7 @@ import {
 	getPendingOfflineMutations,
 	type OfflineMutation,
 } from "../offline/offlineStorage";
-import { resolveActiveOfflineOrgScope } from "../offline/storage/constants";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../offline/storage/constants";
 import {
 	createRemoteSession,
 	deleteRemoteSession,
@@ -347,8 +347,15 @@ function persistTombstonedSessionIdDirect(sessionId: string): void {
  */
 export async function flushPendingCopilotOutbox(options?: {
 	readonly signal?: AbortSignal | undefined;
+	readonly organizationId?: string | null | undefined;
 }): Promise<{ readonly flushed: number; readonly remaining: number }> {
 	if (isBrowserOffline() || !hasClinicalAuthToken()) {
+		return { flushed: 0, remaining: 0 };
+	}
+
+	const rawOrgId = options?.organizationId ?? resolveActiveOfflineOrgScope();
+	const scopedOrgId = typeof rawOrgId === "string" ? rawOrgId.trim() : "";
+	if (!scopedOrgId || scopedOrgId === UNSCOPED_OFFLINE_ORG_SCOPE) {
 		return { flushed: 0, remaining: 0 };
 	}
 
@@ -356,6 +363,7 @@ export async function flushPendingCopilotOutbox(options?: {
 	try {
 		const allPending = await getPendingOfflineMutations({
 			entityType: COPILOT_OUTBOX_ENTITY_TYPE,
+			organizationId: scopedOrgId,
 		});
 		pending = allPending
 			.filter(

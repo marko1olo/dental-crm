@@ -9,7 +9,7 @@ export interface ChairsideHUDFooterProps {
 }
 
 export const ChairsideHUDFooter: React.FC<ChairsideHUDFooterProps> = ({
-  hasProposals = true,
+  hasProposals = false,
   onDismissAll,
   onApplyAllActions,
 }) => (
@@ -25,7 +25,7 @@ export const ChairsideHUDFooter: React.FC<ChairsideHUDFooterProps> = ({
         onClick={onDismissAll}
         className="chairside-hud-btn-dismiss btn-chairside-dismiss-all shrink-0"
       >
-        Сброс
+        Очистить предложения
       </DenteButton>
       <DenteButton
         type="button"

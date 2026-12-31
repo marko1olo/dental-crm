@@ -8,7 +8,7 @@ import React from "react";
 import { User, Cpu, Globe, HardDrive, Sparkles, ShieldAlert, Minimize2 } from "lucide-react";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
-import { formatCompactPatientName } from "../chairside/ChairsideHUDCapsule";
+import { formatCompactPatientName } from "../../../utils/formatCompactPatientName";
 import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotContextTelemetryBarProps {
@@ -40,9 +40,8 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 }) => {
 	const liveTelemetry = useCopilotStore((s) => s.telemetry);
 	const liveSettings = useCopilotStore((s) => s.settings);
-	const isTestEnv = typeof window === "undefined" || (typeof process !== "undefined" && process.env?.NODE_ENV === "test");
-	const telemetry = isTestEnv ? useCopilotStore.getState().telemetry : liveTelemetry;
-	const settings = isTestEnv ? useCopilotStore.getState().settings : liveSettings;
+	const telemetry = typeof window === "undefined" ? useCopilotStore.getState().telemetry : liveTelemetry;
+	const settings = typeof window === "undefined" ? useCopilotStore.getState().settings : liveSettings;
 
 	const resolvedPatientName = propPatientName !== undefined ? propPatientName : telemetry.patientName;
 	const resolvedPatientId = propPatientId !== undefined ? propPatientId : telemetry.patientId;

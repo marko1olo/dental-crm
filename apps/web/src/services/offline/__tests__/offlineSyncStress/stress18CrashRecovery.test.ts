@@ -32,7 +32,7 @@ describe("STRESS 18: Unsaved Form 043/u clinical draft crash recovery", () => {
 
 		resetOfflineDbConnection();
 
-		const recovered = await loadForm043Draft<typeof card>(patientId);
+		const recovered = await loadForm043Draft<typeof card>(patientId, orgId);
 		assert.ok(recovered);
 		assert.strictEqual(recovered.data.version, 5);
 		assert.strictEqual(recovered.data.generalInfo.fullName, "Калинин Сергей Михайлович");
@@ -53,7 +53,7 @@ describe("STRESS 18: Unsaved Form 043/u clinical draft crash recovery", () => {
 		resetOfflineDbConnection();
 
 		try {
-			const fallbackRec = await loadForm043Draft<typeof card>(patientId);
+			const fallbackRec = await loadForm043Draft<typeof card>(patientId, orgId);
 			assert.ok(fallbackRec);
 			assert.strictEqual(fallbackRec.data.version, 5);
 		} finally {
@@ -70,8 +70,8 @@ describe("STRESS 18: Unsaved Form 043/u clinical draft crash recovery", () => {
 		});
 
 		assert.ok(finalMutation.mutationId);
-		await deleteForm043Draft(patientId);
-		assert.strictEqual(await loadForm043Draft(patientId), null);
+		await deleteForm043Draft(patientId, orgId);
+		assert.strictEqual(await loadForm043Draft(patientId, orgId), null);
 
 		const pending = await getPendingOfflineMutations({ organizationId: orgId });
 		assert.strictEqual(pending.length, 1);

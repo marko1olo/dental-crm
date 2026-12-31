@@ -100,6 +100,15 @@ export class VadDetector {
 		this.callbacks = callbacks;
 	}
 
+	public updateOptions(options: Partial<VadOptions>): void {
+		if (options.enabled !== undefined) this.config.enabled = options.enabled;
+		if (options.speechThresholdRms !== undefined) this.config.speechThresholdRms = options.speechThresholdRms;
+		if (options.silenceThresholdRms !== undefined) this.config.silenceThresholdRms = options.silenceThresholdRms;
+		if (options.silenceTimeoutMs !== undefined) this.config.silenceTimeoutMs = options.silenceTimeoutMs;
+		if (options.minSpeechDurationMs !== undefined) this.config.minSpeechDurationMs = options.minSpeechDurationMs;
+		if (options.maxSpeechDurationMs !== undefined) this.config.maxSpeechDurationMs = options.maxSpeechDurationMs;
+	}
+
 	public getIsSpeaking(): boolean {
 		return this.isSpeaking;
 	}

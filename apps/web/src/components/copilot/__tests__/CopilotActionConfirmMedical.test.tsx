@@ -69,7 +69,7 @@ describe('CopilotActionConfirm Specialized 1-Click Medical Buttons', () => {
         args={{ medication: 'Амоксиклав', safe_alternative: 'Кларитромицин 500 мг', allergen: 'Пенициллины' }}
       />
     );
-    assert.ok(html.includes('Проверка взаимодействия лекарств (DDI)'));
+    assert.ok(html.includes('Проверка сочетаемости лекарств'));
     assert.ok(html.includes('Заменить на безопасный препарат'));
     assert.ok(html.includes('Безопасный аналог'));
   });

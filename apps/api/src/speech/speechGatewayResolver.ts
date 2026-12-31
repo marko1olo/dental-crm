@@ -354,7 +354,7 @@ export function resolveSpeechGeminiBatchEndpoint(options: {
 			url: directUrl,
 			mode: "direct",
 			usesSealedGateway: false,
-			allowsQueryApiKey: true,
+			allowsQueryApiKey: false,
 			providerHost: "generativelanguage.googleapis.com",
 		};
 	}

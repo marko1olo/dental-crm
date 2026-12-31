@@ -1,12 +1,51 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import fastify from "fastify";
 import WebSocket from "ws";
+import { pool } from "../db/client.js";
+import { withTenantWriteCtx } from "../db/rls.js";
+import { organizations } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../tests/support/fixtureOrganizations.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerSpeechLiveRoutes } from "./speechLive.js";
 
+const STATUS_ORG_ID = fixtureUuid("speechLiveRoutesTest", 1);
+const RECEPTIONIST_ORG_ID = fixtureUuid("speechLiveRoutesTest", 2);
+const ADMIN_ORG_ID = fixtureUuid("speechLiveRoutesTest", 3);
+const TICKET_ORG_ID = fixtureUuid("speechLiveRoutesTest", 4);
+const ALL_SPEECH_TEST_ORGS = [
+	STATUS_ORG_ID,
+	RECEPTIONIST_ORG_ID,
+	ADMIN_ORG_ID,
+	TICKET_ORG_ID,
+] as const;
+
 describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
+	before(async () => {
+		await purgeFixtureOrganizations([...ALL_SPEECH_TEST_ORGS]);
+		for (const [idx, orgId] of ALL_SPEECH_TEST_ORGS.entries()) {
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({
+						id: orgId,
+						name: `Тест SpeechLive #${idx + 1}`,
+						loginId: `speech-live-${idx + 1}-${orgId.slice(-6)}`,
+						passwordHash: "$2b$10$invalidhashfortestonly0000000000000000000000",
+					})
+					.onConflictDoNothing();
+			});
+		}
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([...ALL_SPEECH_TEST_ORGS]);
+		await pool.end();
+	});
 	it("rejects unauthenticated /status (401) and returns diagnostic metadata with valid clinic token (200)", async () => {
 		const prevNodeEnv = process.env.NODE_ENV;
 		const prevAllowReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
@@ -25,7 +64,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			});
 			assert.equal(unauthRes.statusCode, 401);
 
-			const clinicToken = signToken({ organizationId: "org-speech-status" }, authTokenSecret());
+			const clinicToken = signToken({ organizationId: STATUS_ORG_ID }, authTokenSecret());
 			const response = await app.inject({
 				method: "GET",
 				url: "/api/v1/speech/live/status",
@@ -46,7 +85,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.ok(body.dentalVocabularyTermsCount > 20);
 
 			const adminStaffToken = signToken(
-				{ organizationId: "org-speech-status", userId: "admin-1", role: "owner" },
+				{ organizationId: STATUS_ORG_ID, userId: "admin-1", role: "owner" },
 				authTokenSecret(),
 			);
 			const adminRes = await app.inject({
@@ -84,10 +123,10 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 		const port = typeof addr === "object" && addr ? addr.port : 0;
 
 		const secret = authTokenSecret();
-		const clinicToken = signToken({ organizationId: "org-speech-receptionist" }, secret);
+		const clinicToken = signToken({ organizationId: RECEPTIONIST_ORG_ID }, secret);
 		const staffToken = signToken(
 			{
-				organizationId: "org-speech-receptionist",
+				organizationId: RECEPTIONIST_ORG_ID,
 				userId: "user-receptionist-1",
 				role: "receptionist",
 				clinicalRole: null,
@@ -149,10 +188,10 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 		const port = typeof addr === "object" && addr ? addr.port : 0;
 
 		const secret = authTokenSecret();
-		const clinicToken = signToken({ organizationId: "org-speech-admin" }, secret);
+		const clinicToken = signToken({ organizationId: ADMIN_ORG_ID }, secret);
 		const staffToken = signToken(
 			{
-				organizationId: "org-speech-admin",
+				organizationId: ADMIN_ORG_ID,
 				userId: "user-admin-1",
 				role: "administrator",
 				clinicalRole: null,
@@ -241,9 +280,9 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.equal(unauthTicketRes.statusCode, 401);
 
 			const secret = authTokenSecret();
-			const clinicToken = signToken({ organizationId: "org-speech-ticket" }, secret);
+			const clinicToken = signToken({ organizationId: TICKET_ORG_ID }, secret);
 			const staffToken = signToken(
-				{ organizationId: "org-speech-ticket", userId: "user-doc-1", role: "doctor" },
+				{ organizationId: TICKET_ORG_ID, userId: "user-doc-1", role: "doctor" },
 				secret,
 			);
 

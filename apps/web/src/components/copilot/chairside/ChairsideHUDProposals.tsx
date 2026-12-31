@@ -89,7 +89,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         className="chairside-hud-empty-proposals p-4 rounded-xl border border-dashed border-[var(--line)] text-center text-xs text-[var(--muted)]"
         data-testid="chairside-empty-proposals"
       >
-        <p className="m-0 font-medium text-[var(--ink)]">Пока нет записей в карте</p>
+        <p className="m-0 font-medium text-[var(--ink)]">Предложений пока нет</p>
         <p className="mt-1 mb-0 text-[11px]">Назовите зуб или жалобы в микрофон или выберите подсказку выше.</p>
       </div>
     );
@@ -163,7 +163,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
           <ul className="text-xs space-y-1 text-[var(--muted)] mb-2">
             {servicesProposal.map((s) => (
               <li key={s.id} className="flex justify-between items-start py-0.5 gap-2">
-                <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">{s.serviceCode || s.regulatoryCode || s.code804n}</span>
+                <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">{s.serviceCode || s.regulatoryCode || ""}</span>
                 <span className="flex-1 text-xs text-[var(--ink)] break-words leading-tight">{s.title}</span>
                 <span className="shrink-0 font-medium whitespace-nowrap dente-money font-sans tabular-nums">{formatKopecksToRub(s.priceKopecks ?? rublesToKopecks(s.priceRub ?? 0))}</span>
               </li>
@@ -195,7 +195,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={onEditSoap}
-                className="btn-edit-soap h-auto min-h-0 px-1 text-xs text-[var(--muted)] hover:underline shrink-0"
+                className="btn-edit-diary h-auto max-md:min-h-[44px] px-2 text-xs text-[var(--muted)] hover:underline shrink-0"
                 data-testid="chairside-btn-edit-soap"
               >
                 Редактировать
@@ -270,19 +270,23 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
           <p className="text-xs text-[var(--muted)] mb-2">
             {consentProposal?.consentTitle || "Информированное добровольное согласие на стоматологическое вмешательство."}
           </p>
-          <DenteButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            fullWidth
-            onClick={() => {
-              if (onPrintInformedConsent) onPrintInformedConsent(consentProposal?.consentCode || "IDS-02-THERAPY");
-            }}
-            className="chairside-hud-btn-secondary btn-apply-consent"
-            data-testid="chairside-btn-apply-consent"
-          >
-            Печать ИДС
-          </DenteButton>
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              fullWidth
+              onClick={() => {
+                if (onPrintInformedConsent && consentProposal?.consentCode) {
+                  onPrintInformedConsent(consentProposal.consentCode);
+                } else if (onPrintInformedConsent) {
+                  onPrintInformedConsent("");
+                }
+              }}
+              className="chairside-hud-btn-secondary btn-apply-consent"
+              data-testid="chairside-btn-apply-consent"
+            >
+              Печать ИДС
+            </DenteButton>
         </div>
       )}
 
@@ -298,9 +302,9 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
               variant="ghost"
               size="sm"
               onClick={onDismissSafetyAlert}
-              className="mt-1 h-auto min-h-0 px-0 text-xs text-[var(--primary-text)] font-medium hover:underline btn-acknowledge-safety-alert"
+              className="mt-1 h-auto max-md:min-h-[44px] px-1 text-xs text-[var(--primary-text)] font-medium hover:underline btn-acknowledge-safety-alert"
             >
-              Принять к сведению
+              Понятно
             </DenteButton>
           </div>
         </div>

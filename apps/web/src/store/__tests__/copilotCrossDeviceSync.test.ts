@@ -17,6 +17,7 @@ import {
 	DENTE_STAFF_TOKEN_KEY,
 	flushPendingStorageWrites,
 	resetInMemoryAuthTokens,
+	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { resetOfflineDbConnection } from "../../services/offline/offlineStorage";
@@ -184,6 +185,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 
 	it("2. Offline mutations queue into dente_clinic_outbox_v1 with UUIDv7 Idempotency-Key and flush on reconnect", async () => {
 		const originalFetch = globalThis.fetch;
+		const orgId = generateUuidV7();
 		const sessionId = generateUuidV7();
 		let isServerOnline = false;
 		const receivedRequests: Array<{ url: string; method: string; idempotencyKey: string | null }> = [];
@@ -192,6 +194,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			resetOfflineDbConnection(true);
 			setRuntimeDemoMode(false);
 			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-outbox");
+			safeLocalStorageSetItem("dente_organization_id", orgId);
 
 			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 				const rawUrl = String(input);
@@ -256,6 +259,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			assert.equal(flushAgain.flushed, 0);
 			assert.equal(flushAgain.remaining, 0);
 		} finally {
+			safeLocalStorageRemoveItem("dente_organization_id");
 			resetOfflineDbConnection(true);
 			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
@@ -745,6 +749,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 
 	it("10. flushPendingCopilotOutbox drops dead 404 update_session and unblocks subsequent queued mutations, while keeping 500 entries", async () => {
 		const originalFetch = globalThis.fetch;
+		const orgId = generateUuidV7();
 		const deadSessionId = generateUuidV7();
 		const requests: string[] = [];
 
@@ -752,6 +757,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			resetOfflineDbConnection(true);
 			setRuntimeDemoMode(false);
 			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-outbox-404");
+			safeLocalStorageSetItem("dente_organization_id", orgId);
 
 			await dispatchOrQueueCopilotMutation(
 				{
@@ -798,6 +804,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 
 			markCopilotSessionTombstoned(deadSessionId);
 		} finally {
+			safeLocalStorageRemoveItem("dente_organization_id");
 			resetOfflineDbConnection(true);
 			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;

@@ -106,13 +106,15 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
       <div className="copilot-rx-drug-list">
         {prescription.drugs.map((drug, idx) => (
           <div key={drug.id || idx} className="copilot-rx-drug-item">
-            <div className="copilot-rx-latin-line">{`Rp.: ${drug.latinName || drug.mnn} ${drug.dosage || ""}`.trim()}</div>
+            <div className="copilot-rx-latin-line">
+              {`Rp.: ${drug.latinName || drug.mnn}${drug.dosage ? ` ${drug.dosage}` : " — Уточните дозировку"}`.trim()}
+            </div>
             <div className="copilot-rx-signa-line">
-              <strong>D.t.d.</strong> N {drug.quantity || "1"} • <strong>D.S.</strong> {drug.signa}
+              <strong>D.t.d.</strong> {drug.quantity ? `N ${drug.quantity}` : "Уточните количество"} • <strong>D.S.</strong> {drug.signa || "Уточните схему приёма"}
             </div>
             {drug.tradeName && (
               <div className="text-xs text-[var(--muted)] mt-0.5">
-                Торговое наименование: {drug.tradeName} ({drug.dosageForm})
+                Торговое наименование: {drug.tradeName}{drug.dosageForm ? ` (${drug.dosageForm})` : ""}
               </div>
             )}
           </div>

@@ -837,7 +837,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         !hasExecutedTools &&
         (streamFailed || !sseState.accumulatedText.trim());
       const fallbackMsg = isDemoShowcaseMode()
-        ? "Готов к работе у кресла. Чем могу помочь?"
+        ? "Выберите действие или продиктуйте заметку."
         : "Не удалось получить текстовый ответ от ассистента. Повторите попытку.";
       setAndTrackMessages((prev) =>
         prev.map((m) =>

@@ -409,9 +409,7 @@ export async function transcribeGeminiMultimodal(input: {
 		privacyMode: input.privacyMode,
 	});
 	const targetUrl = new URL(route.url);
-	if (route.allowsQueryApiKey && input.apiKey?.trim()) {
-		targetUrl.searchParams.set("key", input.apiKey.trim());
-	}
+	const trimmedApiKey = input.apiKey?.trim() ?? "";
 
 	const baseMimeType = input.mimeType.split(";")[0] || "audio/webm";
 	const base64Audio = input.audio.toString("base64");
@@ -424,6 +422,9 @@ export async function transcribeGeminiMultimodal(input: {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
+				...(!route.usesSealedGateway && trimmedApiKey
+					? { "x-goog-api-key": trimmedApiKey }
+					: {}),
 				...buildSealedSpeechAuthHeaders(route),
 			},
 			body: JSON.stringify({
@@ -685,6 +686,7 @@ export async function transcribeWithProvider(input: {
 					mimeType: input.mimeType,
 					language: input.language,
 					warnings: input.warnings,
+					...(input.abortSignal ? { signal: input.abortSignal } : {}),
 				});
 			} else if (input.providerId === "cloudflare_whisper") {
 				result = await transcribeCloudflareWhisper({

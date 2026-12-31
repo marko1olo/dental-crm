@@ -108,12 +108,18 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		if (!isOpen || isDemoShowcaseMode() || !trimmed) { setRemoteThreads([]); return; }
 		let active = true;
 		let timer: ReturnType<typeof setTimeout> | null = null;
+		let activeAbort: AbortController | null = null;
 		const runSearch = () => {
 			if (!active || !hasClinicalAuthToken()) return;
 			if (timer) clearTimeout(timer);
 			timer = setTimeout(() => {
 				if (!active || !hasClinicalAuthToken()) return;
-				void fetchRemoteSessions({ q: trimmed }).then((res) => { if (active && Array.isArray(res)) setRemoteThreads(res); });
+				activeAbort?.abort();
+				const controller = new AbortController();
+				activeAbort = controller;
+				void fetchRemoteSessions({ q: trimmed, signal: controller.signal }).then((res) => {
+					if (active && !controller.signal.aborted && Array.isArray(res)) setRemoteThreads(res);
+				});
 			}, 250);
 		};
 		runSearch();
@@ -122,6 +128,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		return () => {
 			active = false;
 			if (timer) clearTimeout(timer);
+			activeAbort?.abort();
 			window.removeEventListener("dente:auth-updated", runSearch);
 			window.removeEventListener("storage", runSearch);
 		};
@@ -157,7 +164,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 	const earlierThreads = unpinned.filter((t) => getThreadDateCategory(t, clinicTimezone) === "earlier");
 
 	const handleCreateNew = () => {
-		const newId = createThread("Новый пациент", "Клинический диалог");
+		const newId = createThread("", "Клинический диалог");
 		onSelectThread(newId);
 	};
 
@@ -265,8 +272,11 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 				</div>
 			)}
 			{filteredThreads.length === 0 && (
-				<div className="p-8 text-center text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
-					<p className="m-0">Диалогов не найдено</p>
+				<div className="p-8 text-center text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl space-y-2">
+					<p className="m-0">По запросу ничего не нашлось. Попробуйте другое слово или начните новый диалог.</p>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={handleCreateNew} className="max-md:min-h-[44px]">
+						Новый диалог
+					</DenteButton>
 				</div>
 			)}
 		</div>
@@ -288,9 +298,9 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 					type="button"
 					variant="destructive"
 					size="sm"
-					onClick={() => { clearThreads(); setIsConfirmingClear(false); showToast("Вся история диалогов очищена", "info"); }}
+					onClick={() => { clearThreads(); setIsConfirmingClear(false); showToast("История диалогов очищена", "info"); }}
 				>
-					Да, очистить
+					Очистить историю
 				</DenteButton>
 			</div>
 		</div>

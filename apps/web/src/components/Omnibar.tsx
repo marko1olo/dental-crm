@@ -805,7 +805,7 @@ export function Omnibar({ initialQuery, openOverride }: OmnibarProps = {}) {
 					<div className="flex-1 min-h-0 overflow-y-auto p-2 overscroll-contain">
 						{(filteredCommands ?? []).length === 0 ? (
 							<div className="p-8 text-center text-[var(--muted)] space-y-2">
-								<p>Команда или пациент не найдены</p>
+								<p>Ничего не нашлось. Попробуйте ФИО, телефон или название раздела.</p>
 								{query && (
 									<DenteButton
 										type="button"
@@ -897,7 +897,7 @@ export function Omnibar({ initialQuery, openOverride }: OmnibarProps = {}) {
 							</span>
 						</div>
 						<div className="flex items-center gap-1">
-							<span>DENTE OS</span>
+							<span>Поиск по клинике</span>
 						</div>
 					</div>
 				</div>

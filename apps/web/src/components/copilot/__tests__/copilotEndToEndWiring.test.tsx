@@ -105,7 +105,7 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes("btn-apply-services"));
     assert.ok(html.includes("chairside-card-soap"));
     assert.ok(html.includes("btn-apply-soap"));
-    assert.ok(html.includes("btn-edit-soap"));
+    assert.ok(html.includes("btn-edit-diary"));
   });
 
   it("3. Mandate 8e: action buttons are NEVER disabled by default (Zero blocking gates)", () => {

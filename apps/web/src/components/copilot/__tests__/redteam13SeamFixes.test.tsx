@@ -309,6 +309,7 @@ describe("Red-Team 13 Seam Fixes (Web Copilot Runtime Contracts)", () => {
 				targetEntity: "protocols/visit_36.md",
 				beforeText: "(Новый файл)",
 				afterText: "# Протокол лечения зуба 36",
+				mode: "overwrite",
 				applied: false,
 			});
 			const ok = await useCopilotStore.getState().applyActiveDiff();

@@ -53,7 +53,7 @@ describe("STRESS 30: Multi-Workstation Wi-Fi Mesh discovery & P2P replication", 
 			return new Response(JSON.stringify({
 				exchangeId: req.exchangeId, responderNodeId: "reception-pc-01",
 				responderVectorClock: { "reception-pc-01": 10, [req.senderNodeId]: 5 },
-				processedMutationsCount: results.length, appliedMutationsCount: results.length,
+				processedMutationsCount: results.length, appliedMutationsCount: results.length, mergedMutationsCount: 0,
 				returnMutations: [], results, responderTime: new Date().toISOString(),
 			}), { status: 200, headers: { "Content-Type": "application/json" } });
 		};

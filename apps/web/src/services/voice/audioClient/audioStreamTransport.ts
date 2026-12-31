@@ -677,7 +677,7 @@ export class AudioStreamTransport {
 				const savedRec = await this.host.getOfflineQueue().enqueue({
 					durationMs,
 					wavBlob,
-					rawText: this.host.getAccumulatedText(),
+					rawText: "",
 					specialty: opts.specialty,
 					context: {
 						organizationId: toCleanUuid(opts.organizationId),
@@ -688,6 +688,10 @@ export class AudioStreamTransport {
 				this.host.onOfflineRecordSaved(savedRec);
 			} catch (queueErr) {
 				logger.warn("[DENTE Voice] Failed to save transcription segment to offline queue:", queueErr);
+				this.host.onFatalSpeechError(
+					"Запись не сохранилась в офлайн-очередь — проверьте выбранную клинику и повторите диктовку.",
+				);
+				return;
 			}
 			if (opts.autoFallback && !options?.suppressAutoFallback) {
 				await this.triggerProviderFallbackOnce("Сбой бэкенда Whisper");

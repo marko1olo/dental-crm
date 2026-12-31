@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type {
 	AiUndoEntityType,
 	AiUndoItemOutcome,
@@ -8,7 +9,7 @@ import type {
 	AiUndoResponse,
 } from "@dental/shared";
 import { patientInvoices, invoiceItems } from "../../db/schema/billingModules/billingInvoicesSchema.js";
-import { payments } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
+import { fiscalReceiptQueue, payments } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { toothStateHistory, toothStates } from "../../db/schema/clinical/odontogramSchema.js";
 import { treatmentItems } from "../../db/schema/clinical/treatmentPlans/treatmentPlanItemsTable.js";
 import { visits } from "../../db/schema/clinical/visitsSchema.js";
@@ -298,12 +299,21 @@ function parseKopecksBigIntOrThrow(val: unknown, fieldName: string, entityId: st
 
 const UNLOCKED_DRAFT_INVOICE_STATUSES = new Set(["draft", "pending"]);
 
-async function isInvoiceLockedForUndo(
+type InvoiceLockReason =
+	| "issued"
+	| "paid"
+	| "fiscalized"
+	| "refunded"
+	| "voided"
+	| "payment_exists"
+	| null;
+
+async function getInvoiceLockReasonForUndo(
 	tx: TenantDb,
 	organizationId: string,
 	invoiceId: string,
 	knownInvoice?: { readonly status: string; readonly paidAt: Date | null },
-): Promise<boolean> {
+): Promise<InvoiceLockReason> {
 	let inv = knownInvoice;
 	if (!inv) {
 		const invRows = await tx
@@ -319,9 +329,37 @@ async function isInvoiceLockedForUndo(
 		inv = invRows[0];
 	}
 	if (inv && (!UNLOCKED_DRAFT_INVOICE_STATUSES.has(inv.status) || inv.paidAt !== null)) {
-		return true;
+		const normalized = inv.status.toLowerCase();
+		if (normalized === "refunded" || normalized === "partially_refunded") return "refunded";
+		if (normalized === "void" || normalized === "voided" || normalized === "cancelled" || normalized === "canceled") return "voided";
+		if (normalized === "issued" || normalized === "unpaid" || normalized === "sent") return "issued";
+		return "paid";
 	}
-	const paymentRows = await tx
+	const p1 = alias(payments, "p1");
+	const fiscalizedPaymentRows = await tx
+		.select({ id: p1.id })
+		.from(p1)
+		.where(
+			and(
+				eq(p1.organizationId, organizationId),
+				eq(p1.invoiceId, invoiceId),
+				or(
+					isNotNull(p1.fiscalReceiptNumber),
+					isNotNull(p1.fiscalReceiptIssuedAt),
+					sql`EXISTS (
+						SELECT 1 FROM ${fiscalReceiptQueue} AS frq
+						WHERE frq.organization_id = ${organizationId}::uuid
+							AND frq.payment_id = "p1"."id"
+							AND frq.status IN ('pending_print', 'printing', 'printed', 'offline_pending')
+					)`,
+				),
+			),
+		)
+		.limit(1);
+	if (fiscalizedPaymentRows.length > 0) {
+		return "fiscalized";
+	}
+	const anyPaymentRows = await tx
 		.select({ id: payments.id })
 		.from(payments)
 		.where(
@@ -331,7 +369,7 @@ async function isInvoiceLockedForUndo(
 			),
 		)
 		.limit(1);
-	return paymentRows.length > 0;
+	return anyPaymentRows.length > 0 ? "payment_exists" : null;
 }
 
 async function applySingleLedgerItemUndo(
@@ -379,7 +417,7 @@ async function applySingleLedgerItemUndo(
 	}
 
 	let currentSnapshot: Record<string, unknown> | null = null;
-	let paymentLocked = false;
+	let paymentLockReason: InvoiceLockReason = null;
 
 	switch (item.entityType) {
 		case "tooth_states": {
@@ -456,7 +494,7 @@ async function applySingleLedgerItemUndo(
 			const row = rows[0];
 			if (row) {
 				if (row.invoiceId) {
-					paymentLocked = await isInvoiceLockedForUndo(tx, organizationId, row.invoiceId);
+					paymentLockReason = await getInvoiceLockReasonForUndo(tx, organizationId, row.invoiceId);
 				}
 				currentSnapshot = projectTreatmentItemSnapshot(row);
 			}
@@ -477,7 +515,7 @@ async function applySingleLedgerItemUndo(
 				.for("update");
 			const row = rows[0];
 			if (row) {
-				paymentLocked = await isInvoiceLockedForUndo(tx, organizationId, row.id, {
+				paymentLockReason = await getInvoiceLockReasonForUndo(tx, organizationId, row.id, {
 					status: row.status,
 					paidAt: row.paidAt,
 				});
@@ -563,12 +601,36 @@ async function applySingleLedgerItemUndo(
 		}
 	}
 
-	if (paymentLocked) {
+	if (paymentLockReason !== null) {
+		const strictMsg =
+			paymentLockReason === "fiscalized"
+				? "По счёту сформирован кассовый чек — откат позиции невозможен, оформите возврат через кассу."
+				: paymentLockReason === "refunded"
+					? "По счёту оформлен возврат — откат позиции невозможен."
+					: paymentLockReason === "voided"
+						? "Счёт аннулирован — откат позиции невозможен."
+						: paymentLockReason === "issued"
+							? "Счёт уже выставлен пациенту — откат позиции невозможен."
+							: paymentLockReason === "payment_exists"
+								? "По счёту проведены платежи — откат позиции невозможен."
+								: "Счёт уже оплачен — откат позиции невозможен.";
+		const safeMsg =
+			paymentLockReason === "fiscalized"
+				? "По счёту есть кассовый чек — позиция защищена от отката."
+				: paymentLockReason === "refunded"
+					? "По счёту оформлен возврат — позиция защищена от отката."
+					: paymentLockReason === "voided"
+						? "Счёт аннулирован — позиция защищена от отката."
+						: paymentLockReason === "issued"
+							? "Счёт уже выставлен пациенту — позиция защищена от отката."
+							: paymentLockReason === "payment_exists"
+								? "По счёту есть оплата или возврат — позиция защищена от отката."
+								: "Позиция связана с оплаченным счётом и не может быть откатана.";
 		if (mode === "batch_strict") {
 			throw new UndoConflictError(
 				"InvoicePaymentLocked",
-				"Счёт уже оплачен — откат позиции невозможен.",
-				{ ledgerItemId: item.id, entityId: item.entityId },
+				strictMsg,
+				{ ledgerItemId: item.id, entityId: item.entityId, lockReason: paymentLockReason },
 			);
 		}
 		await tx
@@ -585,7 +647,7 @@ async function applySingleLedgerItemUndo(
 			entityType: item.entityType,
 			entityId: item.entityId,
 			status: "locked_by_payment",
-			messageRu: "Позиция связана с оплаченным счётом и не может быть откатана.",
+			messageRu: safeMsg,
 		};
 	}
 

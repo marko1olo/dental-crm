@@ -62,8 +62,8 @@ export const ACTION_TITLES: Record<string, string> = {
   'lab.create_lab_order': 'Создание наряда в лабораторию',
   sign_consent: 'Подписание согласия',
   'documents.sign_consent': 'Регистрация информированного согласия',
-  check_drug_interactions: 'Проверка взаимодействия лекарств (DDI)',
-  'clinical.check_drug_interactions': 'Проверка взаимодействия лекарств (DDI)',
+  check_drug_interactions: 'Проверка сочетаемости лекарств',
+  'clinical.check_drug_interactions': 'Проверка сочетаемости лекарств',
   replace_unsafe_drug: 'Замена противопоказанного препарата',
 };
 

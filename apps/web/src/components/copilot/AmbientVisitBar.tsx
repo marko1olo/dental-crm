@@ -130,15 +130,19 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 			return;
 		}
 		let cancelled = false;
-		void fetchVisitAmbientEvidence(cleanVisitUuid)
+		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+		void fetchVisitAmbientEvidence(cleanVisitUuid, undefined, controller?.signal)
 			.then((items) => {
-				if (!cancelled) setPersistedEvidence(items);
+				if (!cancelled && !controller?.signal.aborted) setPersistedEvidence(items);
 			})
 			.catch((err: unknown) => {
-				clientLogger.debug("[AmbientVisitBar] Ambient evidence load skipped:", err);
+				if (!controller?.signal.aborted) {
+					clientLogger.debug("[AmbientVisitBar] Ambient evidence load skipped:", err);
+				}
 			});
 		return () => {
 			cancelled = true;
+			controller?.abort();
 		};
 	}, [cleanVisitUuid, initialEvidenceItems]);
 
@@ -380,7 +384,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={handleUndoLast}
-								className="h-7 min-h-[28px] px-2 text-xs shrink-0 whitespace-nowrap"
+								className="h-7 min-h-[28px] max-md:min-h-[44px] px-2 text-xs shrink-0 whitespace-nowrap"
 								leftIcon={<RotateCcw size={13} />}
 								data-testid="ambient-undo-btn"
 							>
@@ -410,7 +414,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 						variant={isRecording ? "destructive" : "secondary"}
 						size="sm"
 						onClick={() => void toggleDictation()}
-						className="h-7 min-h-[28px] px-2.5 text-xs shrink-0 whitespace-nowrap"
+						className="h-7 min-h-[28px] max-md:min-h-[44px] px-2.5 text-xs shrink-0 whitespace-nowrap"
 						data-testid="ambient-voice-toggle-btn"
 						title={`${activeEngineLabel} — для формулы, дневника и сметы`}
 						leftIcon={isRecording ? <MicOff size={14} /> : <Mic size={14} />}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Calendar, Activity, Receipt, BookOpen, KeyRound, SlidersHorizontal, Monitor, Camera, Clipboard, FolderSearch, Cpu, ChevronDown, ChevronUp, FileText, RefreshCw, Wrench } from "lucide-react";
-import { rublesToKopecks, type AiUndoLedgerItemSummary } from "@dental/shared";
+import { type AiUndoLedgerItemSummary } from "@dental/shared";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { showToast } from "../GlobalToast";
 import { ActiveDiffCard } from "./cards/ActiveDiffCard";
@@ -224,21 +224,26 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
             {
               title: "Выставление счёта",
               badge: "Касса и чеки",
-              desc: "Черновик счёта на лечение кариеса и реставрацию: 6 500 ₽.",
-              btn: "Сформировать счёт (6 500 ₽)",
+              desc: "Подготовить черновик счёта по прайс-листу клиники для текущего приёма.",
+              btn: "Подобрать счёт по прайсу",
               icon: <Receipt size={16} className="text-[var(--primary-text)]" />,
-              fn: () => void executeApiTool(CRM_FASTIFY_TOOLS_REGISTRY.createInvoiceDraft, {
-                patientId: patientId || undefined,
-                items: [
-                  {
-                    title: activeTooth ? `Лечение кариеса (Зуб ${activeTooth})` : "Лечение кариеса и нанокомпозитная реставрация",
-                    priceKopecks: rublesToKopecks(6500),
-                    quantity: 1,
-                    toothCode: activeTooth ? String(activeTooth) : undefined,
-                  },
-                ],
-                discountKopecks: 0,
-              }),
+              fn: () => {
+                if (onOpenConfiguratorPrompt) {
+                  onOpenConfiguratorPrompt(
+                    activeTooth
+                      ? `Подбери услуги из прайс-листа клиники для зуба ${activeTooth} и создай черновик счёта`
+                      : "Подбери услуги из прайс-листа клиники для текущего приёма и создай черновик счёта",
+                  );
+                  return;
+                }
+                void executeApiTool(CRM_FASTIFY_TOOLS_REGISTRY.createInvoiceDraft, {
+                  patientId: patientId || undefined,
+                  items: [],
+                  discountKopecks: 0,
+                  toothCode: activeTooth ? String(activeTooth) : undefined,
+                  useClinicPriceList: true,
+                });
+              },
             },
             {
               title: "Протокол осмотра в карту",
@@ -514,12 +519,15 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
             logs={toolExecutionLogs}
             onViewDiff={(log) => {
               const a = log.args || {};
+              const rawBefore = typeof a.beforeText === "string" ? a.beforeText : typeof a.target === "string" ? a.target : "";
+              const rawAfter = typeof a.afterText === "string" ? a.afterText : typeof a.replacement === "string" ? a.replacement : (log.resultSummary || "");
               setActiveDiff({
                 id: `diff-${log.id}`,
                 title: `Изменения: ${resolveToolHumanLabel(log.toolName).doneRu}`,
                 targetEntity: String(a.targetEntity || a.path || a.target || log.toolName),
-                beforeText: String(a.beforeText || a.target || "(Исходный фрагмент)"),
-                afterText: String(a.afterText || a.replacement || log.resultSummary || "(Изменённый фрагмент)"),
+                beforeText: rawBefore,
+                afterText: rawAfter,
+                mode: rawBefore.trim().length > 0 ? "replace" : "overwrite",
                 applied: log.status === "success",
               });
             }}

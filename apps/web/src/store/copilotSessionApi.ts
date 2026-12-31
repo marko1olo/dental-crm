@@ -98,7 +98,7 @@ function parseMemoryFact(item: unknown): AiMemoryFact | null {
 	return { id, category, fact, createdAt };
 }
 
-export async function fetchRemoteSessions(params?: { patientId?: string; q?: string }): Promise<CopilotThread[] | null> {
+export async function fetchRemoteSessions(params?: { patientId?: string; q?: string; signal?: AbortSignal | undefined }): Promise<CopilotThread[] | null> {
 	if (!hasClinicalAuthToken()) return null;
 	try {
 		const url = new URL("/api/agent/sessions", resolveApiOrigin());
@@ -108,6 +108,7 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 		const res = await fetch(url.toString(), {
 			method: "GET",
 			credentials: "include",
+			...(params?.signal ? { signal: params.signal } : {}),
 			headers: getReadAuthHeaders(),
 		});
 
@@ -133,6 +134,9 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 
 		return rawSessions.map(mapRawSessionRecordToThread);
 	} catch (err) {
+		if (err instanceof Error && err.name === "AbortError") {
+			return null;
+		}
 		logger.error("[copilotSessionApi] fetchRemoteSessions failed:", err);
 		return null;
 	}

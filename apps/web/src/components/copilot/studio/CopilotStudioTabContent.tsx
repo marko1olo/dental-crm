@@ -152,15 +152,30 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
             setMessages(parseChatMsgs(saved));
           } else {
             const found = threads.find((t) => t.id === tId);
-            if (found?.previewText) {
+            const previewMsgId = found?.previewText ? `thread-preview-${tId}` : null;
+            if (found?.previewText && previewMsgId) {
               setMessages([{
-                id: `thread-init-${Date.now()}`,
+                id: previewMsgId,
                 role: "assistant",
                 text: found.previewText,
                 timestamp: found.updatedAt,
               }]);
             }
-            void hydrateSession(tId);
+            void hydrateSession(tId).then((ok) => {
+              if (!ok && previewMsgId) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === previewMsgId
+                      ? {
+                          ...m,
+                          text: "Не удалось загрузить историю диалога. Проверьте связь и откройте диалог снова.",
+                          isOfflineFallback: true,
+                        }
+                      : m,
+                  ),
+                );
+              }
+            });
           }
           setHistoryOpen(false);
           setActiveTab("dialog");

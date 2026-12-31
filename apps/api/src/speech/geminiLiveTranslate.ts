@@ -179,6 +179,8 @@ export class GeminiLiveTranslateSession {
 		}
 
 		const wsTarget = new URL(route.url);
+		// WebTruth: direct Google BidiGenerateContent WS rejects x-goog-api-key HTTP headers
+		// and requires ?key= (server BYOK) or ?access_token=. Sealed gateway uses Authorization: Bearer (allowsQueryApiKey: false).
 		if (route.allowsQueryApiKey && apiKey) {
 			wsTarget.searchParams.set("key", apiKey);
 		}

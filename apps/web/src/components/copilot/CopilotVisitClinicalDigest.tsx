@@ -7,7 +7,7 @@
  * - Apple HIG: Сенсорные таргеты >= 44px на мобильных, плотные 36px на десктопе, аккуратная типографика без капслока.
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import React, { useMemo, useState, useEffect } from "react";
 import { Sparkles, CheckCircle2, Activity, Receipt, FileText, Zap } from "lucide-react";
 import { useVisitStore } from "../../store/visitStore";
@@ -31,6 +31,15 @@ interface CopilotVisitClinicalDigestProps {
 	patientId?: string | null | undefined;
 	onSendMessage: (prompt: string) => void;
 	showEmptyStateIfNoFindings?: boolean;
+}
+
+function formatTeethCountRu(count: number): string {
+	const mod100 = Math.abs(count) % 100;
+	const mod10 = Math.abs(count) % 10;
+	if (mod100 >= 11 && mod100 <= 14) return `${count} зубов`;
+	if (mod10 === 1) return `${count} зуб`;
+	if (mod10 >= 2 && mod10 <= 4) return `${count} зуба`;
+	return `${count} зубов`;
 }
 
 export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProps> = ({
@@ -88,9 +97,9 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 
 					const meta = TOOTH_STATE_NAMES[normKey] || {
 						title: `Статус: ${st}`,
-						icd10: "K02.1",
-						treatment: "Лечение по протоколу СтАР",
-						priceKopecks: 500000,
+						icd10: "",
+						treatment: "",
+						priceKopecks: 0,
 					};
 
 					map.set(t.toothNumber, {
@@ -98,7 +107,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						state: normKey as ToothState,
 						stateTitle: meta.title,
 						icd10: meta.icd10,
-						diagnosisLabel: `${meta.title} (${meta.icd10})`,
+						diagnosisLabel: meta.icd10 ? `${meta.title} (${meta.icd10})` : meta.title,
 						treatmentSummary: meta.treatment,
 						priceKopecks: meta.priceKopecks,
 					});
@@ -120,18 +129,20 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 
 			const meta = TOOTH_STATE_NAMES[normKey] || {
 				title: `Статус: ${state}`,
-				icd10: "K02.1",
-				treatment: "Лечение по протоколу СтАР",
-				priceKopecks: 500000,
+				icd10: "",
+				treatment: "",
+				priceKopecks: 0,
 			};
 			const rec = visitToothRecordsByCode[codeStr];
+			const resolvedDiagnosis = rec?.diagnosis || meta.title;
+			const resolvedIcd10 = rec?.diagnosisIcd10 || meta.icd10;
 
 			map.set(toothNum, {
 				tooth: toothNum,
 				state: normKey as ToothState,
-				stateTitle: rec?.diagnosis || meta.title,
-				icd10: rec?.diagnosisIcd10 || meta.icd10,
-				diagnosisLabel: `${rec?.diagnosis || meta.title} (${rec?.diagnosisIcd10 || meta.icd10})`,
+				stateTitle: resolvedDiagnosis,
+				icd10: resolvedIcd10,
+				diagnosisLabel: resolvedIcd10 ? `${resolvedDiagnosis} (${resolvedIcd10})` : resolvedDiagnosis,
 				treatmentSummary: rec?.treatmentPlan || meta.treatment,
 				priceKopecks: meta.priceKopecks,
 			});
@@ -169,6 +180,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 				name: `Лечение зуба ${f.tooth}: ${f.stateTitle}`,
 				toothNumber: f.tooth,
 				toothCode: String(f.tooth),
+				priceKopecks: f.priceKopecks,
 				price: kopecksToRubles(f.priceKopecks),
 				unitPriceRub: kopecksToRubles(f.priceKopecks),
 			}));
@@ -183,9 +195,9 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 		}
 
 		// 3. Отправляем в чат Копайлота структурированный отчет
-		const summaryText = `Сформирован комплексный протокол приёма по ${findings.length} зубам (${findings.map((f) => f.tooth).join(", ")}): дневник приёма обновлен, услуги внесены в смету визита.`;
+		const summaryText = `Подготовлен черновик приёма (${formatTeethCountRu(findings.length)}: ${findings.map((f) => f.tooth).join(", ")}). Проверьте дневник и смету перед сохранением.`;
 		onSendMessage(summaryText);
-		showToast(`Оформлен приём по ${findings.length} зубам (Дневник + Смета)`, "success");
+		showToast(`Черновик передан в форму приёма (${formatTeethCountRu(findings.length)})`, "info");
 	};
 
 	// Вставка протокола в дневник приёма
@@ -200,7 +212,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						treatmentPlan: f.treatmentSummary,
 					});
 		}
-		showToast(`Дневник приёма обновлён по ${findings.length} зубам`, "success");
+		showToast(`Черновик дневника передан (${formatTeethCountRu(findings.length)})`, "info");
 	};
 
 	// Вставка позиций в смету
@@ -212,6 +224,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 				name: `Лечение зуба ${f.tooth}: ${f.stateTitle}`,
 				toothNumber: f.tooth,
 				toothCode: String(f.tooth),
+				priceKopecks: f.priceKopecks,
 				price: kopecksToRubles(f.priceKopecks),
 				unitPriceRub: kopecksToRubles(f.priceKopecks),
 			}));
@@ -223,13 +236,13 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						services: billableServices,
 						items: billableServices,
 					});
-			showToast(`Смета пополнена на ${billableServices.length} услуг`, "success");
+			showToast(`Услуги переданы в смету (${billableServices.length})`, "info");
 		}
 	};
 
 	// СЦЕНАРИЙ А: Врач расставил зубы на одонтограмме (2 и более зубов)
 	if (findings.length >= 2) {
-		const totalEstimatedRub = kopecksToRubles(findings.reduce((acc, f) => acc + f.priceKopecks, 0));
+		const totalEstimatedKopecks = findings.reduce((acc, f) => acc + f.priceKopecks, 0);
 
 		return (
 			<div className="copilot-visit-digest-batch p-4 rounded-2xl bg-[var(--paper-soft,#f4f7f6)] border border-[var(--primary)]/25 space-y-3.5" data-testid="copilot-batch-visit-digest">
@@ -240,12 +253,14 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						</div>
 						<div>
 							<h4 className="text-xs font-bold text-[var(--ink)] m-0">Результаты осмотра визита</h4>
-							<p className="text-xs text-[var(--muted)] m-0">На одонтограмме отмечено {findings.length} зуба(ов)</p>
+							<p className="text-xs text-[var(--muted)] m-0">{`На одонтограмме отмечено ${formatTeethCountRu(findings.length)}`}</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
-						~{totalEstimatedRub.toLocaleString("ru-RU")} ₽
-					</span>
+					{totalEstimatedKopecks > 0 && (
+						<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)] dente-money">
+							{`~${formatKopecksToRub(totalEstimatedKopecks)}`}
+						</span>
+					)}
 				</div>
 
 				{/* Список найденных патологий */}
@@ -280,7 +295,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						data-testid="copilot-batch-apply-btn"
 						leftIcon={<Zap size={15} />}
 					>
-						Оформить приём по всем зубам (Дневник и смета)
+						Добавить в дневник и смету
 					</DenteButton>
 
 					<div className="grid grid-cols-2 gap-2">
@@ -323,18 +338,22 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						</div>
 						<div>
 							<h4 className="text-xs font-bold text-[var(--ink)] m-0">{f.stateTitle}</h4>
-							<p className="text-xs text-[var(--muted)] m-0">Диагноз МКБ-10: {f.icd10}</p>
+							<p className="text-xs text-[var(--muted)] m-0">{f.icd10 ? `Диагноз МКБ-10: ${f.icd10}` : "Диагноз не указан"}</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
-						~{kopecksToRubles(f.priceKopecks).toLocaleString("ru-RU")} ₽
-					</span>
+					{f.priceKopecks > 0 && (
+						<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)] dente-money">
+							{`~${formatKopecksToRub(f.priceKopecks)}`}
+						</span>
+					)}
 				</div>
 
-				<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs space-y-1">
-					<div className="text-xs text-[var(--muted)]">Рекомендуемый клинический протокол СтАР:</div>
-					<div className="font-medium text-[var(--ink)] leading-snug">{f.treatmentSummary}</div>
-				</div>
+				{f.treatmentSummary && (
+					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs space-y-1">
+						<div className="text-xs text-[var(--muted)]">Предлагаемый план лечения:</div>
+						<div className="font-medium text-[var(--ink)] leading-snug">{f.treatmentSummary}</div>
+					</div>
+				)}
 
 				<div className="space-y-2 pt-1">
 					<DenteButton
@@ -351,18 +370,20 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 										diagnosisIcd10: f.icd10,
 										treatmentPlan: f.treatmentSummary,
 									});
-							emitClinicEvent("billing:add-services-to-invoice", {
-										patientId: patientId || undefined,
-										toothNumber: f.tooth,
-										services: [{ code: `srv-${f.tooth}`, name: `Лечение зуба ${f.tooth}: ${f.stateTitle}`, toothNumber: f.tooth, price: kopecksToRubles(f.priceKopecks) }],
-									});
-							onSendMessage(`Оформлено лечение зуба ${f.tooth}: ${f.stateTitle} (${f.icd10}). Протокол и смета добавлены.`);
-							showToast(`Зуб ${f.tooth}: протокол и смета применены`, "success");
+							if (f.priceKopecks > 0) {
+								emitClinicEvent("billing:add-services-to-invoice", {
+											patientId: patientId || undefined,
+											toothNumber: f.tooth,
+											services: [{ code: `srv-${f.tooth}`, name: `Лечение зуба ${f.tooth}: ${f.stateTitle}`, toothNumber: f.tooth, priceKopecks: f.priceKopecks, price: kopecksToRubles(f.priceKopecks) }],
+										});
+							}
+							onSendMessage(`Черновик для зуба ${f.tooth}: ${f.stateTitle}${f.icd10 ? ` (${f.icd10})` : ""} передан в форму приёма.`);
+							showToast(`Зуб ${f.tooth}: черновик передан в форму приёма`, "info");
 						}}
 						className="copilot-primary-cta"
 						leftIcon={<Zap size={15} />}
 					>
-						Оформить зуб {f.tooth} (Дневник и смета)
+						Добавить в дневник и смету
 					</DenteButton>
 
 					<div className="grid grid-cols-2 gap-2">

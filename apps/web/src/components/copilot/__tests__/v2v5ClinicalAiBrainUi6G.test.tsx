@@ -246,7 +246,7 @@ describe("UX-V2V5 Clinical AI Brain & Copilot UI (6G)", () => {
 		);
 		assert.ok(cardHtml.includes('data-testid="undo-batch-history-card"'));
 		assert.ok(cardHtml.includes("Отменить шаг"));
-		assert.ok(cardHtml.includes("Счёт оплачен"));
+		assert.ok(cardHtml.includes("Оплата или возврат"));
 		assert.equal(BANNED_8ZG_REGEX.test(extractVisibleText(cardHtml)), false);
 
 		const barHtml = renderToStaticMarkup(

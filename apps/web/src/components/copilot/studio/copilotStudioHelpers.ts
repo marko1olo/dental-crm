@@ -568,7 +568,12 @@ export async function executeCopilotStudioApiTool(params: {
   addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
 }): Promise<void> {
   const { toolKey, payload, patientId, activeThreadId, runtimeMode, addToolLog } = params;
-  const apiRuntimeMode = runtimeMode === "desktop_native" ? "desktop_native" : "web_browser";
+  const apiRuntimeMode: "desktop_native" | "android_capacitor" | "web_browser" =
+    runtimeMode === "desktop_native"
+      ? "desktop_native"
+      : runtimeMode === "android_capacitor"
+        ? "android_capacitor"
+        : "web_browser";
   if (apiRuntimeMode !== "desktop_native" && DESKTOP_ONLY_TOOLS.has(toolKey)) {
     const msg = "Этот инструмент рабочей станции доступен только в десктопном приложении DENTE.";
     addToolLog({

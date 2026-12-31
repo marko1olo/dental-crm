@@ -7,7 +7,8 @@ import { logger } from "../../../utils/logger";
 import {
 	DENTAL_AUDIO_WORKLET_PROCESSOR_NAME,
 	registerDentalAudioWorklet,
-	revokeAudioWorkletBlobUrl,
+	releaseAudioWorkletBlobUrl,
+	retainAudioWorkletBlobUrl,
 } from "../AudioWorkletProcessor";
 import {
 	createAudioContext,
@@ -36,50 +37,79 @@ export async function startAudioStreamCapture(
 	isRunning: () => boolean,
 ): Promise<AudioStreamNodes> {
 	const mediaStream = await requestMicrophoneStream();
-	const audioContext = createAudioContext();
-	if (audioContext.state === "suspended") {
-		await audioContext.resume();
-	}
-
-	const sourceNode = audioContext.createMediaStreamSource(mediaStream);
-	const filterNodes = buildDentalFilterChain(audioContext, sourceNode, config.filterOptions);
-	const analyser = filterNodes.analyserNode;
-	if (!analyser) throw new Error("Failed to initialize analyser node");
-
+	let audioContext: AudioContext | null = null;
+	let sourceNode: MediaStreamAudioSourceNode | null = null;
+	let filterNodes: DentalAudioFilterNodes | null = null;
 	let workletNode: AudioWorkletNode | null = null;
 	let scriptProcessorNode: ScriptProcessorNode | null = null;
 	let muteGainNode: GainNode | null = null;
+	let retainedWorkletUrl = false;
 
-	const workletRegistered = await registerDentalAudioWorklet(audioContext);
-	if (workletRegistered) {
-		try {
-			const worklet = new AudioWorkletNode(audioContext, DENTAL_AUDIO_WORKLET_PROCESSOR_NAME, {
-				processorOptions: {
-					targetSampleRate: config.targetSampleRate,
-					chunkSize: config.chunkSize,
-					rmsThreshold: config.vadOptions.speechThresholdRms,
-				},
-			});
-			worklet.port.onmessage = (event) => {
-				if (isPaused() || !isRunning()) return;
-				const msg = event.data;
-				if (msg?.type === "pcm_chunk") onChunk(msg.pcm, msg.rms);
-			};
-			analyser.connect(worklet);
-			workletNode = worklet;
-		} catch (workletError) {
-			logger.warn("[AudioStream] Worklet failed, using fallback:", workletError);
+	try {
+		audioContext = createAudioContext();
+		if (audioContext.state === "suspended") {
+			await audioContext.resume();
+		}
+
+		sourceNode = audioContext.createMediaStreamSource(mediaStream);
+		filterNodes = buildDentalFilterChain(audioContext, sourceNode, config.filterOptions);
+		const analyser = filterNodes.analyserNode;
+		if (!analyser) throw new Error("Failed to initialize analyser node");
+
+		retainAudioWorkletBlobUrl();
+		retainedWorkletUrl = true;
+		const workletRegistered = await registerDentalAudioWorklet(audioContext);
+		if (workletRegistered) {
+			try {
+				const worklet = new AudioWorkletNode(audioContext, DENTAL_AUDIO_WORKLET_PROCESSOR_NAME, {
+					processorOptions: {
+						targetSampleRate: config.targetSampleRate,
+						chunkSize: config.chunkSize,
+						rmsThreshold: config.vadOptions.speechThresholdRms,
+					},
+				});
+				worklet.port.onmessage = (event) => {
+					if (isPaused() || !isRunning()) return;
+					const msg = event.data;
+					if (msg?.type === "pcm_chunk") onChunk(msg.pcm, msg.rms);
+				};
+				analyser.connect(worklet);
+				workletNode = worklet;
+			} catch (workletError) {
+				logger.warn("[AudioStream] Worklet failed, using fallback:", workletError);
+				const fallback = setupScriptProcessorFallback(analyser, audioContext, config.targetSampleRate, onChunk, isPaused, isRunning);
+				scriptProcessorNode = fallback.scriptProcessorNode;
+				muteGainNode = fallback.muteGainNode;
+			}
+		} else {
 			const fallback = setupScriptProcessorFallback(analyser, audioContext, config.targetSampleRate, onChunk, isPaused, isRunning);
 			scriptProcessorNode = fallback.scriptProcessorNode;
 			muteGainNode = fallback.muteGainNode;
 		}
-	} else {
-		const fallback = setupScriptProcessorFallback(analyser, audioContext, config.targetSampleRate, onChunk, isPaused, isRunning);
-		scriptProcessorNode = fallback.scriptProcessorNode;
-		muteGainNode = fallback.muteGainNode;
-	}
 
-	return { ...filterNodes, audioContext, mediaStream, sourceNode, workletNode, scriptProcessorNode, muteGainNode };
+		return { ...filterNodes, audioContext, mediaStream, sourceNode, workletNode, scriptProcessorNode, muteGainNode };
+	} catch (err) {
+		disposeAudioStreamNodes({
+			workletNode,
+			scriptProcessorNode,
+			muteGainNode,
+			highpassFilter: filterNodes?.highpassFilter ?? null,
+			lowpassFilter: filterNodes?.lowpassFilter ?? null,
+			notchFilter: filterNodes?.notchFilter ?? null,
+			notch2Filter: filterNodes?.notch2Filter ?? null,
+			compressorNode: filterNodes?.compressorNode ?? null,
+			limiterNode: filterNodes?.limiterNode ?? null,
+			gainNode: filterNodes?.gainNode ?? null,
+			analyserNode: filterNodes?.analyserNode ?? null,
+			sourceNode,
+			mediaStream,
+			audioContext,
+		});
+		if (!retainedWorkletUrl) {
+			releaseAudioWorkletBlobUrl();
+		}
+		throw err;
+	}
 }
 
 export function disposeAudioStreamNodes(nodes: {
@@ -111,5 +141,5 @@ export function disposeAudioStreamNodes(nodes: {
 	[nodes.compressorNode, nodes.limiterNode, nodes.gainNode, nodes.analyserNode, nodes.sourceNode].forEach((n) => disconnectNode(n, "node"));
 	if (nodes.mediaStream) stopMediaStreamTracks(nodes.mediaStream);
 	if (nodes.audioContext) closeAudioContext(nodes.audioContext);
-	revokeAudioWorkletBlobUrl();
+	releaseAudioWorkletBlobUrl();
 }

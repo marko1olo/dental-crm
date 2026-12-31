@@ -107,8 +107,8 @@ export const DENTAL_SPEECH_CORRECTION_RULES: readonly DentalSpeechTermRule[] = [
 		fixedBrandCase: true,
 	},
 	{
-		pattern: createWordBoundaryPattern("вертикал"),
-		canonical: "вертипреп / Vertiprep",
+		pattern: /(?<![0-9A-Za-zА-Яа-яЁё])((?:методик[аи]|протокол|техник[аи]|препарировани[ея])\s+)вертикал(?![0-9A-Za-zА-Яа-яЁё])/gi,
+		canonical: "$1вертипреп / Vertiprep",
 		label: "вертикал -> вертипреп / Vertiprep",
 		fixedBrandCase: true,
 	},
@@ -119,8 +119,8 @@ export const DENTAL_SPEECH_CORRECTION_RULES: readonly DentalSpeechTermRule[] = [
 		fixedBrandCase: true,
 	},
 	{
-		pattern: createWordBoundaryPattern("борт"),
-		canonical: "BOPT",
+		pattern: /(?<![0-9A-Za-zА-Яа-яЁё])((?:методик[аи]|протокол|техник[аи]|препарировани[ея])\s+)борт(?![0-9A-Za-zА-Яа-яЁё])/gi,
+		canonical: "$1BOPT",
 		label: "борт -> BOPT",
 		fixedBrandCase: true,
 	},
@@ -413,16 +413,21 @@ export function postProcessDentalSpeech(rawText: string | null | undefined): Den
 	const replacements: DentalSpeechReplacementItem[] = [];
 
 	for (const rule of DENTAL_SPEECH_CORRECTION_RULES) {
-		rule.pattern.lastIndex = 0;
-		if (rule.pattern.test(currentText)) {
-			rule.pattern.lastIndex = 0;
-			currentText = currentText.replace(rule.pattern, (match, offset) => {
-				const replaced = matchCasing(match, rule.canonical, rule.fixedBrandCase);
+		const freshRegex = new RegExp(rule.pattern.source, rule.pattern.flags);
+		if (freshRegex.test(currentText)) {
+			const replaceRegex = new RegExp(rule.pattern.source, rule.pattern.flags);
+			currentText = currentText.replace(replaceRegex, (match, ...args) => {
+				const maybeOffset = args.find((a) => typeof a === "number");
+				const capturePrefix = rule.canonical.includes("$1") && typeof args[0] === "string" ? args[0] : "";
+				const targetTemplate = rule.canonical.includes("$1")
+					? rule.canonical.replace("$1", capturePrefix)
+					: rule.canonical;
+				const replaced = matchCasing(match, targetTemplate, rule.fixedBrandCase);
 				replacements.push({
 					original: match,
 					replaced,
 					label: rule.label,
-					...(typeof offset === "number" ? { index: offset } : {}),
+					...(typeof maybeOffset === "number" ? { index: maybeOffset } : {}),
 				});
 				return replaced;
 			});

@@ -30,6 +30,15 @@ export function formatCopilotUiContextHeader(ctx?: Partial<CopilotUiContext>): s
 		`ActiveDoctor=${doctorVal}`,
 	];
 
+	if (ctx?.patientName) {
+		parts.push(`PatientName='${String(ctx.patientName).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.patientBirthDate) {
+		parts.push(`PatientBirthDate='${String(ctx.patientBirthDate).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.isSoloDoctor !== undefined) {
+		parts.push(`SoloDoctor=${ctx.isSoloDoctor ? "true" : "false"}`);
+	}
 	if (ctx?.selectedTeeth && ctx.selectedTeeth.length > 0) {
 		parts.push(`SelectedTeeth='${JSON.stringify(ctx.selectedTeeth)}'`);
 	}
@@ -51,14 +60,21 @@ export function formatCopilotUiContextHeader(ctx?: Partial<CopilotUiContext>): s
 	if (ctx?.todayScheduleSummary) {
 		parts.push(`Schedule='${String(ctx.todayScheduleSummary).replace(/'/g, "\\'")}'`);
 	}
+	if (ctx?.activeSurfaceSnapshot && Object.keys(ctx.activeSurfaceSnapshot).length > 0) {
+		parts.push(`Surface='${JSON.stringify(ctx.activeSurfaceSnapshot).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.focusedEntity) {
+		parts.push(`Focused='${JSON.stringify(ctx.focusedEntity).replace(/'/g, "\\'")}'`);
+	}
 	if (ctx?.toothFormula && Object.keys(ctx.toothFormula).length > 0) {
 		parts.push(`ToothFormula='${JSON.stringify(ctx.toothFormula).replace(/'/g, "\\'")}'`);
 	}
 	if (ctx?.diagnosesByTooth && Object.keys(ctx.diagnosesByTooth).length > 0) {
 		parts.push(`Diagnoses='${JSON.stringify(ctx.diagnosesByTooth).replace(/'/g, "\\'")}'`);
 	}
-	if (ctx?.clinical043Context && Object.keys(ctx.clinical043Context).length > 0) {
-		parts.push(`Form043='${JSON.stringify(ctx.clinical043Context).replace(/'/g, "\\'")}'`);
+	const clinicalEmk = ctx?.clinicalEmkContext ?? ctx?.clinical043Context;
+	if (clinicalEmk && Object.keys(clinicalEmk).length > 0) {
+		parts.push(`ClinicalEmk='${JSON.stringify(clinicalEmk).replace(/'/g, "\\'")}'`);
 	}
 	if (ctx?.allergies && ctx.allergies.length > 0) {
 		parts.push(`Allergies='${JSON.stringify(ctx.allergies).replace(/'/g, "\\'")}'`);
@@ -111,6 +127,10 @@ export function parseCopilotUiContextHeader(fullText: string): ParsedCopilotMess
 		return raw !== undefined ? raw : undefined;
 	};
 
+	const rawPatientName = extractQuotedField("PatientName")?.replace(/\\'/g, "'");
+	const patientBirthDate = extractQuotedField("PatientBirthDate")?.replace(/\\'/g, "'");
+	const soloDoctorRaw = body.match(/SoloDoctor=(true|false)/i)?.[1];
+	const isSoloDoctor = soloDoctorRaw ? soloDoctorRaw.toLowerCase() === "true" : undefined;
 	const rawSelectedTeeth = extractQuotedField("SelectedTeeth");
 	const selectedTeeth = parseJsonField<number[]>(rawSelectedTeeth);
 	const rawActiveVisitId = extractQuotedField("ActiveVisitId");
@@ -120,16 +140,24 @@ export function parseCopilotUiContextHeader(fullText: string): ParsedCopilotMess
 	const clinicTimezone = extractQuotedField("Timezone")?.replace(/\\'/g, "'");
 	const todayDateKey = extractQuotedField("Today")?.replace(/\\'/g, "'");
 	const todayScheduleSummary = extractQuotedField("Schedule")?.replace(/\\'/g, "'");
+	const activeSurfaceSnapshot = parseJsonField<NonNullable<CopilotUiContext["activeSurfaceSnapshot"]>>(extractQuotedField("Surface"));
+	const focusedEntity = parseJsonField<NonNullable<CopilotUiContext["focusedEntity"]>>(extractQuotedField("Focused"));
 	const toothFormula = parseJsonField<Record<string, string>>(extractQuotedField("ToothFormula"));
 	const diagnosesByTooth = parseJsonField<Record<string, string>>(extractQuotedField("Diagnoses"));
-	const clinical043Context = parseJsonField<Clinical043Snapshot>(extractQuotedField("Form043"));
+	const clinicalEmkContext = parseJsonField<Clinical043Snapshot>(
+		extractQuotedField("ClinicalEmk") ?? extractQuotedField("Form043"),
+	);
 	const allergies = parseJsonField<string[]>(extractQuotedField("Allergies"));
 
 	return {
 		context: {
 			view: canonical.canonicalKey, viewLabel: canonical.labelRu, patientId,
-			patientName: null, allergies, activeTooth, activeDoctor, toothFormula,
-			diagnosesByTooth, clinical043Context,
+			patientName: rawPatientName ?? null, allergies, activeTooth, activeDoctor, toothFormula,
+			diagnosesByTooth, clinicalEmkContext, clinical043Context: clinicalEmkContext,
+			...(patientBirthDate ? { patientBirthDate } : {}),
+			...(isSoloDoctor !== undefined ? { isSoloDoctor } : {}),
+			...(activeSurfaceSnapshot ? { activeSurfaceSnapshot } : {}),
+			...(focusedEntity ? { focusedEntity } : {}),
 			...(selectedTeeth && selectedTeeth.length > 0 ? { selectedTeeth } : {}),
 			...(activeVisitId ? { activeVisitId } : {}),
 			...(userRole ? { userRole } : {}),

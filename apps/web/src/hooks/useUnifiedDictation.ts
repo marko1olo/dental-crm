@@ -21,6 +21,7 @@ import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
 import { fetchSpeechLiveStatusApi } from "../services/systemStatusApi";
+import { globalVoiceOfflineQueue } from "../services/voice/VoiceOfflineQueue";
 import { showToast } from "../components/GlobalToast";
 import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../lib/safeLocalStorage";
@@ -236,7 +237,23 @@ export function useUnifiedDictation(
 		let checkedToken = "";
 
 		const checkSpeechHealth = () => {
-			if (cancelled || !hasClinicalAuthToken()) return;
+			if (cancelled || !hasClinicalAuthToken()) {
+				checkedToken = "";
+				setSpeechHealth((prev) =>
+					prev.checked
+						? {
+								checked: false,
+								cloudReady: false,
+								geminiReady: false,
+								whisperReady: false,
+								onDeviceReady: false,
+								activeProviderLabel: DICTATION_MODE_LABELS[effectivePreferredMode],
+								fallbackReason: null,
+							}
+						: prev,
+				);
+				return;
+			}
 			const currentToken = readDenteStaffToken() || readDenteClinicToken();
 			if (!currentToken || currentToken === checkedToken) return;
 			checkedToken = currentToken;
@@ -267,7 +284,16 @@ export function useUnifiedDictation(
 								}
 							: summary;
 						setSpeechHealth(mergedSummary);
-						if (!mergedSummary.cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
+						if (
+							!mergedSummary.cloudReady &&
+							!options.preferredMode &&
+							options.autoFallback !== false &&
+							clientRef.current &&
+							clientRef.current.getMode() === "gemini_live" &&
+							copilotSpeechEngine !== "whisper" &&
+							copilotSpeechEngine !== "on_device_stt" &&
+							copilotSpeechEngine !== "vosk"
+						) {
 							clientRef.current.setMode("browser_speech");
 						}
 					} else if (liveStatus) {
@@ -304,7 +330,7 @@ export function useUnifiedDictation(
 			window.removeEventListener("dente:auth-updated", checkSpeechHealth);
 			window.removeEventListener("storage", checkSpeechHealth);
 		};
-	}, [options.preferredMode, options.autoFallback]);
+	}, [options.preferredMode, options.autoFallback, effectivePreferredMode, copilotSpeechEngine]);
 
 	const clientRef = useRef<UnifiedAudioClient | null>(null);
 	const fullTranscriptRef = useRef(fullTranscript);
@@ -316,26 +342,41 @@ export function useUnifiedDictation(
 	const onInterimRef = useRef(options.onInterim);
 	onInterimRef.current = options.onInterim;
 
-	const targetOrgId =
-		options.organizationId ?? dashboard?.activeVisit?.organizationId ?? null;
+	const activeClinicOrgId =
+		dashboard?.activeVisit?.organizationId ??
+		dashboard?.clinicSettings?.profile?.organizationId ??
+		(dashboard?.organization && "id" in dashboard.organization && typeof dashboard.organization.id === "string"
+			? dashboard.organization.id
+			: null);
+	const targetOrgId = options.organizationId ?? activeClinicOrgId ?? null;
 	const targetPatientId =
 		options.patientId ?? dashboard?.activeVisit?.patientId ?? null;
 	const targetVisitId = options.visitId ?? dashboard?.activeVisit?.id ?? null;
 
+	const initialOrgIdRef = useRef(targetOrgId);
 	const initialPatientIdRef = useRef(targetPatientId);
 	const initialVisitIdRef = useRef(targetVisitId);
+	const initialModeRef = useRef(effectivePreferredMode);
+	const initialSpecialtyRef = useRef(options.specialty ?? "therapy");
+	const initialSensitivityRef = useRef(copilotSpeechSensitivity);
+	const initialAutoFallbackRef = useRef(options.autoFallback ?? true);
+	const initialContextRef = useRef(options.context ?? "general");
 
-	// Инициализация UnifiedAudioClient (смена patientId/visitId обновляется через updateContext без обрыва записи)
+	// Инициализация UnifiedAudioClient один раз на монтаж (обновление настроек и контекста идёт через updateContext без обрыва активной записи)
 	useEffect(() => {
-		setModeState(effectivePreferredMode);
+		setModeState(initialModeRef.current);
+		if (initialOrgIdRef.current) {
+			globalVoiceOfflineQueue.setActiveOrganizationId(initialOrgIdRef.current);
+		}
 		const clientOptions: UnifiedAudioClientOptions = {
-			preferredMode: effectivePreferredMode,
-			organizationId: targetOrgId,
+			preferredMode: initialModeRef.current,
+			organizationId: initialOrgIdRef.current,
 			patientId: initialPatientIdRef.current,
 			visitId: initialVisitIdRef.current,
-			specialty: options.specialty ?? "therapy",
-			vadOptions: mapSensitivityToVad(copilotSpeechSensitivity),
-			autoFallback: options.autoFallback ?? true,
+			source: initialContextRef.current,
+			specialty: initialSpecialtyRef.current,
+			vadOptions: mapSensitivityToVad(initialSensitivityRef.current),
+			autoFallback: initialAutoFallbackRef.current,
 		};
 
 		const client = new UnifiedAudioClient(clientOptions);
@@ -345,6 +386,21 @@ export function useUnifiedDictation(
 		const initialTranscript = client.getTranscript();
 		if (initialTranscript) {
 			setFullTranscript(initialTranscript);
+		}
+
+		const triggerQueueFlush = () => {
+			if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+			const orgId = initialOrgIdRef.current;
+			if (!orgId) return;
+			globalVoiceOfflineQueue.setActiveOrganizationId(orgId);
+			void globalVoiceOfflineQueue.processQueue(orgId).catch((queueErr: unknown) => {
+				clientLogger.warn("[useUnifiedDictation] Offline voice queue flush failed:", queueErr);
+			});
+		};
+		triggerQueueFlush();
+		const handleFocusFlush = () => triggerQueueFlush();
+		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+			window.addEventListener("focus", handleFocusFlush);
 		}
 
 		const unsubscribe = client.subscribe({
@@ -396,14 +452,50 @@ export function useUnifiedDictation(
 			onError: (err) => {
 				const msg = formatVoiceErrorMessageRu(err);
 				setError(msg);
+				if (typeof err === "string" && /офлайн-очередь|не сохранился локально|не удалось сохранить/i.test(err)) {
+					showToast(msg, "error");
+				}
 			},
 		});
 
 		return () => {
+			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+				window.removeEventListener("focus", handleFocusFlush);
+			}
 			unsubscribe();
 			client.dispose();
 			clientRef.current = null;
 		};
+	}, []);
+
+	// Мягкое обновление настроек клиента без client.dispose() во время активной диктовки
+	useEffect(() => {
+		const prevHydratedOrgId = initialOrgIdRef.current;
+		initialOrgIdRef.current = targetOrgId;
+		initialModeRef.current = effectivePreferredMode;
+		initialSpecialtyRef.current = options.specialty ?? "therapy";
+		initialSensitivityRef.current = copilotSpeechSensitivity;
+		initialAutoFallbackRef.current = options.autoFallback ?? true;
+		if (targetOrgId) {
+			globalVoiceOfflineQueue.setActiveOrganizationId(targetOrgId);
+			if (!prevHydratedOrgId && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+				void globalVoiceOfflineQueue.processQueue(targetOrgId).catch((queueErr: unknown) => {
+					clientLogger.warn("[useUnifiedDictation] Offline voice queue flush after org hydration failed:", queueErr);
+				});
+			}
+		}
+		if (!clientRef.current) return;
+		clientRef.current.updateContext({
+			organizationId: targetOrgId,
+			specialty: options.specialty ?? "therapy",
+			vadOptions: mapSensitivityToVad(copilotSpeechSensitivity),
+			autoFallback: options.autoFallback ?? true,
+		});
+		const clientState = clientRef.current.getState();
+		if (clientState === "idle" && clientRef.current.getMode() !== effectivePreferredMode) {
+			clientRef.current.setMode(effectivePreferredMode);
+			setModeState(effectivePreferredMode);
+		}
 	}, [
 		targetOrgId,
 		effectivePreferredMode,

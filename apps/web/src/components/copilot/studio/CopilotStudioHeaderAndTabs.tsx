@@ -93,7 +93,36 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   onCollapseToHud,
   onClose,
 }) => {
-  const telemetry = useCopilotStore((s) => s.telemetry);
+  const storeTelemetry = useCopilotStore((s) => s.telemetry);
+  const storeActiveThreadId = useCopilotStore((s) => s.activeThreadId);
+  const storeThreads = useCopilotStore((s) => s.threads);
+  const isSsr = typeof window === "undefined";
+  const ssrState = isSsr ? useCopilotStore.getState() : null;
+  const telemetry = ssrState ? ssrState.telemetry : storeTelemetry;
+  const activeThreadId = ssrState ? ssrState.activeThreadId : storeActiveThreadId;
+  const threads = ssrState ? ssrState.threads : storeThreads;
+  const activeThread = threads.find((t) => t.id === activeThreadId);
+  const taintedLabels = activeThread?.taintedLabels ?? [];
+  const isTainted = taintedLabels.length > 0;
+  const isGatewayOffline =
+    telemetry.gatewayStatus === "offline" ||
+    telemetry.gatewayStatus === "error" ||
+    telemetry.gatewayStatus === "unavailable";
+  const statusDotClass = isTainted || isGatewayOffline
+    ? "bg-[var(--warn)]"
+    : "bg-[var(--success)]";
+  const statusLabel = isTainted
+    ? "Ограниченный режим"
+    : isGatewayOffline
+      ? "Нет связи"
+      : isStreaming
+        ? "Отвечаю"
+        : "Готов";
+  const statusTitle = isTainted
+    ? "В диалоге есть внешние данные — важные действия потребуют ручного подтверждения"
+    : isGatewayOffline
+      ? "Нет связи с сервером ассистента"
+      : "Ассистент готов к работе";
   const mobileMaxTokens =
     (typeof telemetry.workingContextBudgetTokens === "number" && telemetry.workingContextBudgetTokens > 0
       ? telemetry.workingContextBudgetTokens
@@ -170,12 +199,13 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 <span className="md:hidden">Ассистент</span>
               </h2>
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-2,var(--muted))] shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] shrink-0"
                 data-testid="copilot-status-badge"
-                title="Ассистент готов к работе"
+                data-status={isTainted ? "tainted" : isGatewayOffline ? "offline" : isStreaming ? "streaming" : "ready"}
+                title={statusTitle}
               >
-                <span className="copilot-pulse-dot w-2 h-2 rounded-full bg-[var(--success)] shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Готов</span>
+                <span className={`copilot-pulse-dot w-2 h-2 rounded-full ${statusDotClass} shrink-0`} aria-hidden="true" />
+                <span className="hidden sm:inline">{statusLabel}</span>
               </span>
             </div>
             <div className="copilot-studio-submeta hidden md:flex items-center gap-1 text-xs text-[var(--muted)]">

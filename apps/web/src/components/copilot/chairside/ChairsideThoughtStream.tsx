@@ -38,7 +38,7 @@ export const ChairsideThoughtStream: React.FC<ChairsideThoughtStreamProps> = ({
           </span>
         ) : (
           <span className="text-xs text-[var(--ok-fg)] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded font-medium">
-            готово
+            Готово
           </span>
         )}
       </div>

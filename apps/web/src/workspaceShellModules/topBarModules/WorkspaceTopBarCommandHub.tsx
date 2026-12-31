@@ -76,7 +76,9 @@ export function WorkspaceTopBarCommandHub() {
 		};
 
 		for (const [trigger, view] of Object.entries(navMap)) {
-			if (text.includes(trigger)) {
+			const escaped = trigger.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			const triggerPattern = new RegExp(`(?<![0-9A-Za-zА-Яа-яЁё])${escaped}(?![0-9A-Za-zА-Яа-яЁё])`, "i");
+			if (triggerPattern.test(text)) {
 				useAppStore.getState().setCurrentView(view);
 				navigateClinicHash({ view, preserveParams: true });
 				return;
@@ -100,11 +102,6 @@ export function WorkspaceTopBarCommandHub() {
 		onResult: (text) => {
 			if (!text.trim()) return;
 			routeVoiceCommand(text);
-		},
-		onInterim: (interim) => {
-			if (interim.trim().length >= 3) {
-				handleOpenCommandHud(interim);
-			}
 		},
 	});
 

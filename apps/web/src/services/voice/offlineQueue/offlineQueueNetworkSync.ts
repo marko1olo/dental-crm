@@ -256,7 +256,11 @@ export async function executeDefaultSyncHandler(
 			patientId,
 			visitId,
 			specialty: record.specialty || "therapy",
-			language: "ru",
+			language:
+				record.language?.trim() ||
+				(typeof record.context?.language === "string" && record.context.language.trim()
+					? record.context.language.trim()
+					: "ru"),
 		};
 
 		const response = await postSpeechTranscribeChunkRaw(JSON.stringify(payload), {

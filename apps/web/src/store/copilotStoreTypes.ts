@@ -98,7 +98,7 @@ export interface CopilotMessage {
 }
 
 export interface ActiveDiff {
-	id: string; callId?: string | undefined; title: string; targetEntity: string; beforeText: string; afterText: string; applied?: boolean | undefined;
+	id: string; callId?: string | undefined; title: string; targetEntity: string; beforeText: string; afterText: string; applied?: boolean | undefined; mode?: "replace" | "overwrite" | undefined;
 }
 
 export interface CopilotUndoBatchRecord {
@@ -110,6 +110,7 @@ export interface CopilotUndoBatchRecord {
 	readonly revertedCount?: number | undefined;
 	readonly skippedCount?: number | undefined;
 	readonly isReverted?: boolean | undefined;
+	readonly isSettled?: boolean | undefined;
 }
 
 export type CopilotActiveDiff = ActiveDiff;

@@ -48,7 +48,8 @@ import {
 export type AiUndoConflictCode =
 	| "UndoStateDiverged"
 	| "VisitSignedLocked"
-	| "InvoicePaymentLocked";
+	| "InvoicePaymentLocked"
+	| "AppointmentHasVisitsLocked";
 
 export class AiUndoConflictError extends HttpResponseError {
 	public readonly code: AiUndoConflictCode;
@@ -73,6 +74,7 @@ const ambientEvidenceListResponseSchema = z.object({
 function toConflictCode(raw: unknown): AiUndoConflictCode {
 	if (raw === "VisitSignedLocked") return "VisitSignedLocked";
 	if (raw === "InvoicePaymentLocked") return "InvoicePaymentLocked";
+	if (raw === "AppointmentHasVisitsLocked") return "AppointmentHasVisitsLocked";
 	return "UndoStateDiverged";
 }
 
@@ -81,7 +83,10 @@ function defaultConflictMessageRu(code: AiUndoConflictCode): string {
 		return "Приём уже подписан — автоматический откат недоступен.";
 	}
 	if (code === "InvoicePaymentLocked") {
-		return "Счёт уже оплачен — позиция защищена от отката.";
+		return "По счёту есть оплата или возврат — позиция защищена от отката.";
+	}
+	if (code === "AppointmentHasVisitsLocked") {
+		return "К записи уже привязан приём — откат заблокирован.";
 	}
 	return "Запись была изменена вручную после действия ассистента — ваш вариант сохранён.";
 }
@@ -175,6 +180,7 @@ export async function executeUndoLedgerItem(
 export async function fetchVisitAmbientEvidence(
 	visitId: string,
 	apiBaseUrl?: string | null,
+	signal?: AbortSignal,
 ): Promise<readonly AmbientEvidenceItemDto[]> {
 	const url = resolveApiUrl(
 		`/api/agent/ambient-evidence?visitId=${encodeURIComponent(visitId)}`,
@@ -184,6 +190,7 @@ export async function fetchVisitAmbientEvidence(
 		method: "GET",
 		credentials: "include",
 		headers: denteClinicalReadHeaders(),
+		...(signal ? { signal } : {}),
 	});
 	const parsed = await parseJsonEnvelope(
 		res,

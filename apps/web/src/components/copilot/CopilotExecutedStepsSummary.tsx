@@ -88,7 +88,7 @@ export const CopilotExecutedStepsSummary: React.FC<CopilotExecutedStepsSummaryPr
 		0,
 	);
 	const totalDurationLabel =
-		totalDurationMs >= 1000 || (showTechnicalKeys && totalDurationMs > 0)
+		showTechnicalKeys && totalDurationMs > 0
 			? formatStepDurationRu(totalDurationMs)
 			: null;
 	const hasErrors = countedSteps.some((s) => s.status === "error");

@@ -57,7 +57,7 @@ export const ActionConfirmHeader: React.FC<ActionConfirmHeaderProps> = ({
                 : 'Операция отменена пользователем.'
               : isDestructive
               ? 'Это действие необратимо меняет медкарту или расписание клиники.'
-              : 'ДЕНТА запрашивает подтверждение операции: проверьте параметры перед утверждением.'}
+              : 'Проверьте параметры и подтвердите действие.'}
           </p>
         </div>
       </div>
@@ -82,7 +82,7 @@ export const ActionConfirmHeader: React.FC<ActionConfirmHeaderProps> = ({
         >
           <AlertTriangle size={16} className="flex-shrink-0 text-[var(--warn-fg)]" />
           <span>
-            <strong>Предупреждение:</strong> {allergyWarningText}. Кнопка «Утвердить» активна — врач принимает окончательное решение.
+            <strong>Предупреждение:</strong> {allergyWarningText}. Кнопка подтверждения активна — окончательное решение за врачом.
           </span>
         </div>
       )}

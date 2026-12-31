@@ -25,6 +25,7 @@ import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/id
 import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
 import { lanMeshReplicationService } from "../services/offline/lanMeshReplicationService.js";
 import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
+import { globalOfflineDictationSpool } from "../services/voice/offlineDictationSpool.js";
 import {
 	loadOfflineDraft,
 	saveOfflineDraft,
@@ -575,6 +576,7 @@ export async function switchChairsideOperator(
 		keepOrganizationId: keepOrgId,
 	});
 	await globalVoiceOfflineQueue.purgeForeignOrganizations(keepOrgId);
+	await globalOfflineDictationSpool.shredAll();
 	useOfflineStore.setState({
 		pendingMutations: [],
 		pendingMutationCount: 0,
@@ -649,12 +651,14 @@ export async function executeStaffLogoutBarrier(options?: {
 		globalVoiceOfflineQueue.setActiveOrganizationId(keepOrgId);
 		await purgeOfflineMutations({ keepOrganizationId: keepOrgId });
 		await globalVoiceOfflineQueue.purgeForeignOrganizations(keepOrgId);
+		await globalOfflineDictationSpool.shredAll();
 	} else {
 		clearInMemoryOfflineStorage();
 		lanMeshReplicationService.resetForOrganizationChange(null);
 		globalVoiceOfflineQueue.setActiveOrganizationId(null);
 		await purgeOfflineMutations();
 		await globalVoiceOfflineQueue.clearAll();
+		await globalOfflineDictationSpool.shredAll();
 		useOfflineStore.setState({
 			pendingMutations: [],
 			pendingMutationCount: 0,

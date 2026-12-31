@@ -6,7 +6,6 @@ import {
   isActionDestructive,
 } from './actionConfirmSSOT';
 import { getClinicalDiff } from './actionConfirmDiff';
-import { syncVisitStoreWithAction } from './actionConfirmStoreSync';
 import { ActionConfirmHeader } from './ActionConfirmHeader';
 import { ActionConfirmDiffBox } from './ActionConfirmDiffBox';
 import { ActionConfirmParamsGrid } from './ActionConfirmParamsGrid';
@@ -50,9 +49,7 @@ export const CopilotActionConfirm: React.FC<CopilotActionConfirmProps> = ({
     const finalArgs = decision === 'confirm' ? (customArgs ?? editedArgs) : undefined;
     const finalReason = decision === 'reject' ? (rejectReason.trim() || undefined) : undefined;
 
-    if (decision === 'confirm' && finalArgs) {
-      syncVisitStoreWithAction(rawName, finalArgs);
-    }
+    // Не мутируем useVisitStore до подтверждения res.ok === true на сервере (синк выполняется в onConfirm / executeCopilotToolSideEffects).
     onConfirm(actualCallId, decision, finalArgs, finalReason);
     setIsEditing(false);
     setRejectReasonPrompt(false);

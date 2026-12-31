@@ -31,6 +31,7 @@ export interface PendingTranscriptionRecord {
 	audioBase64?: string | undefined;
 	rawText?: string | undefined;
 	specialty?: string | undefined;
+	language?: string | undefined;
 	context: OfflineTranscriptionContext;
 	status: OfflineTranscriptionStatus;
 	retryCount: number;
@@ -48,6 +49,7 @@ export interface EnqueueTranscriptionInput {
 	audioBase64?: string | undefined;
 	rawText?: string | undefined;
 	specialty?: string | undefined;
+	language?: string | undefined;
 	context?: OfflineTranscriptionContext | undefined;
 	status?: OfflineTranscriptionStatus | undefined;
 	retryCount?: number | undefined;

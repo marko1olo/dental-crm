@@ -75,7 +75,7 @@ export function extractDoctorScreenContext(
 	const activeDoctorMatch = headerBody.match(/ActiveDoctor=(null|'[^']*')/i);
 	const toothFormulaMatch = headerBody.match(/ToothFormula='([^']*)'/i);
 	const diagnosesMatch = headerBody.match(/Diagnoses='([^']*)'/i);
-	const form043Match = headerBody.match(/Form043='([^']*)'/i);
+	const form043Match = headerBody.match(/(?:ClinicalEmk|Form043)='([^']*)'/i);
 	const allergiesMatch = headerBody.match(/Allergies='([^']*)'/i);
 
 	const rawPatientId = patientIdMatch?.[1];

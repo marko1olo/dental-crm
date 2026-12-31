@@ -214,10 +214,10 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
       {/* Действия: ровно ОДНА Primary CTA кнопка (Мандат 8am, 8e) */}
       <div className="copilot-043-actions">
         {savedStatus ? (
-          <div className="copilot-043-success-box">
-            <CheckCircle2 size={16} className="text-[var(--green,#10b981)]" />
-            <span>Дневник приёма сохранён в медицинскую карту пациента</span>
-          </div>
+        <div className="copilot-043-success-box">
+          <CheckCircle2 size={16} className="text-[var(--green,#10b981)]" />
+          <span>Черновик передан в дневник — проверьте и сохраните приём</span>
+        </div>
         ) : (
           <div style={{ display: "flex", gap: "8px", width: "100%", flexWrap: "wrap" }}>
             {onReject && (

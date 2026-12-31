@@ -137,6 +137,12 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 							</div>
 						) : activeBatch.isReverted ? (
 							<div className="text-[11px] text-[var(--ink-muted)]">Пакет отменён</div>
+						) : activeBatch.isSettled ? (
+							<div className="text-[11px] text-[var(--ink-muted)]">
+								{(activeBatch.revertedCount ?? 0) > 0
+									? "Часть шагов отменена, остальные защищены"
+									: "Изменения защищены от отката"}
+							</div>
 						) : null}
 					</div>
 				</div>
@@ -171,6 +177,10 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 					)}
 					{activeBatch.isReverted ? (
 						<DenteBadge tone="neutral">Отменено</DenteBadge>
+					) : activeBatch.isSettled ? (
+						<DenteBadge tone="warning">
+							{(activeBatch.revertedCount ?? 0) > 0 ? "Частично отменено" : "Защищено"}
+						</DenteBadge>
 					) : (
 						<DenteButton
 							type="button"

@@ -31,15 +31,48 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
 
   const drugsList: PrescriptionData['drugs'] = rawDrugs.map((d: unknown, i: number) => {
     const dObj: Record<string, unknown> = isPlainRecord(d) ? d : {};
+    const mnn = typeof dObj.mnn === 'string' && dObj.mnn.trim()
+      ? dObj.mnn.trim()
+      : typeof dObj.nameRu === 'string' && dObj.nameRu.trim()
+        ? dObj.nameRu.trim()
+        : typeof dObj.tradeName === 'string' && dObj.tradeName.trim()
+          ? dObj.tradeName.trim()
+          : '';
+    const latinName = typeof dObj.latinName === 'string' && dObj.latinName.trim()
+      ? dObj.latinName.trim()
+      : typeof dObj.nameLatin === 'string' && dObj.nameLatin.trim()
+        ? dObj.nameLatin.trim()
+        : typeof dObj.dispenseLatin === 'string' && dObj.dispenseLatin.trim()
+          ? dObj.dispenseLatin.trim()
+          : mnn;
+    const dosageForm = typeof dObj.dosageForm === 'string' && dObj.dosageForm.trim()
+      ? dObj.dosageForm.trim()
+      : typeof dObj.form === 'string' && dObj.form.trim()
+        ? dObj.form.trim()
+        : '';
+    const dosage = typeof dObj.dosage === 'string' && dObj.dosage.trim()
+      ? dObj.dosage.trim()
+      : '';
+    const quantityRaw = dObj.quantity ?? dObj.packageCount;
+    const quantity = typeof quantityRaw === 'string'
+      ? quantityRaw.trim()
+      : typeof quantityRaw === 'number' && Number.isFinite(quantityRaw)
+        ? String(quantityRaw)
+        : '';
+    const signa = typeof dObj.signa === 'string' && dObj.signa.trim()
+      ? dObj.signa.trim()
+      : typeof dObj.signaRussian === 'string' && dObj.signaRussian.trim()
+        ? dObj.signaRussian.trim()
+        : '';
     return {
-      id: String(dObj.id || `drug_${i + 1}`),
-      mnn: String(dObj.mnn || dObj.nameRu || dObj.tradeName || 'Препарат'),
-      tradeName: typeof dObj.tradeName === 'string' ? dObj.tradeName : undefined,
-      latinName: String(dObj.latinName || dObj.nameLatin || dObj.dispenseLatin || dObj.mnn || 'Medicamentum'),
-      dosageForm: String(dObj.dosageForm || dObj.form || 'таблетки'),
-      dosage: String(dObj.dosage || '500 мг'),
-      quantity: String(dObj.quantity || dObj.packageCount || '10 шт'),
-      signa: String(dObj.signa || dObj.signaRussian || 'По 1 таб. 2 раза в день во время еды'),
+      id: typeof dObj.id === 'string' && dObj.id.trim() ? dObj.id.trim() : `drug_${i + 1}`,
+      mnn: mnn || 'Укажите препарат',
+      tradeName: typeof dObj.tradeName === 'string' && dObj.tradeName.trim() ? dObj.tradeName.trim() : undefined,
+      latinName: latinName || 'Укажите наименование',
+      dosageForm,
+      dosage,
+      quantity,
+      signa,
       icd10: typeof dObj.icd10 === 'string' ? dObj.icd10 : undefined,
     };
   });
@@ -63,7 +96,7 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
     patientAgeYears: typeof rawRx.patientAgeYears === 'number' ? rawRx.patientAgeYears : undefined,
     patientAddress: typeof rawRx.patientAddress === 'string' ? rawRx.patientAddress : undefined,
     doctorName: String(rawRx.doctorName || rawRx.doctorFullName || '').trim(),
-    doctorSpecialty: typeof rawRx.doctorSpecialty === 'string' ? rawRx.doctorSpecialty : 'Врач-стоматолог',
+    doctorSpecialty: typeof rawRx.doctorSpecialty === 'string' && rawRx.doctorSpecialty.trim() ? rawRx.doctorSpecialty.trim() : undefined,
     clinicName: typeof rawRx.clinicName === 'string' ? rawRx.clinicName : typeof rawRx.clinicLegalName === 'string' ? rawRx.clinicLegalName : undefined,
     clinicOgrn: typeof rawRx.clinicOgrn === 'string' ? rawRx.clinicOgrn : undefined,
     clinicAddress: typeof rawRx.clinicAddress === 'string' ? rawRx.clinicAddress : undefined,

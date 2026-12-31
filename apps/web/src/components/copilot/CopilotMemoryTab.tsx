@@ -150,7 +150,7 @@ export function CopilotMemoryTab() {
 			<div className="space-y-2">
 				{filteredFacts.length === 0 ? (
 					<div className="p-6 text-center text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
-						<Brain size={24} className="mx-auto mb-2 opacity-40" /><p className="m-0">В этой категории пока нет сохраненных предпочтений</p>
+						<Brain size={24} className="mx-auto mb-2 opacity-40" /><p className="m-0">В этой категории пока пусто. Добавьте правило или материал выше.</p>
 					</div>
 				) : filteredFacts.map((item) => {
 					const meta = CATEGORY_LABELS[item.category] || CATEGORY_LABELS.custom;
@@ -220,7 +220,7 @@ export function CopilotMemoryTab() {
 								size="sm"
 								onClick={() => { clearMemory(); setIsConfirmingClear(false); showToast("Память ассистента очищена", "info"); }}
 							>
-								Да, очистить
+								Очистить память
 							</DenteButton>
 						</div>
 					) : (

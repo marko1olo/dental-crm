@@ -15,6 +15,7 @@ import { useCopilotStore } from "../../../store/copilotStore";
 import { toCleanToothNumber, toCleanUuid } from "../client/copilotStreamClient";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
+import { resolveToolHumanLabel } from "../copilotToolHumanLabels";
 import type {
 	ConfirmUiMessage,
 	CopilotNudge,
@@ -502,7 +503,7 @@ export function useCopilotActions({
 					if (res.undoBatchId) {
 						useCopilotStore.getState().registerUndoBatch({
 							undoBatchId: res.undoBatchId,
-							summaryRu: `Подтверждено: ${actionName}`,
+							summaryRu: `Подтверждено: ${resolveToolHumanLabel(actionName).doneRu}`,
 							...(typeof targetMsg?.args?.patientId === "string"
 								? { patientId: targetMsg.args.patientId }
 								: {}),
@@ -606,21 +607,39 @@ export function useCopilotActions({
 				credentials: "include",
 				headers: denteClinicalReadHeaders(),
 			});
-			if (res.ok) {
-				const rawJson: unknown = await res.json();
-				const rootRec = toPlainRecord(rawJson);
-				const payload = rootRec && "data" in rootRec ? rootRec.data : rawJson;
-				setNudges(extractNudgesList(payload, rootRec));
+			if (!res.ok) {
+				clientLogger.warn("[useCopilotActions] Load nudges HTTP status:", res.status);
+				return;
 			}
+			const rawJson: unknown = await res.json();
+			const rootRec = toPlainRecord(rawJson);
+			const payload = rootRec && "data" in rootRec ? rootRec.data : rawJson;
+			setNudges(extractNudgesList(payload, rootRec));
 		} catch (err) {
-			clientLogger.info("[useCopilotActions] Load nudges offline fallback:", err);
+			clientLogger.warn("[useCopilotActions] Load nudges failed:", err);
 			setNudges([]);
 		}
 	}, [apiBaseUrl, setNudges]);
 
 	const dismissNudge = useCallback(
 		async (id: string) => {
-			setNudges((prev) => prev.filter((n) => n.id !== id));
+			let removed: CopilotNudge | undefined;
+			let removedIndex = -1;
+			setNudges((prev) => {
+				removedIndex = prev.findIndex((n) => n.id === id);
+				removed = removedIndex >= 0 ? prev[removedIndex] : undefined;
+				return prev.filter((n) => n.id !== id);
+			});
+			const restore = () => {
+				if (!removed) return;
+				const item = removed;
+				setNudges((prev) => {
+					if (prev.some((n) => n.id === item.id)) return prev;
+					const next = [...prev];
+					next.splice(Math.max(0, Math.min(removedIndex, next.length)), 0, item);
+					return next;
+				});
+			};
 			try {
 				const res = await fetch(`${apiBaseUrl}/api/agent/dismiss-nudge`, {
 					method: "POST",
@@ -632,10 +651,14 @@ export function useCopilotActions({
 					body: JSON.stringify({ id }),
 				});
 				if (!res.ok) {
+					restore();
 					clientLogger.warn("[useCopilotActions] Dismiss nudge HTTP status:", res.status);
+					showToast("Не удалось скрыть подсказку — попробуйте ещё раз.", "error");
 				}
 			} catch (err) {
-				clientLogger.info("[useCopilotActions] Dismiss nudge offline fallback:", err);
+				restore();
+				clientLogger.warn("[useCopilotActions] Dismiss nudge failed:", err);
+				showToast("Не удалось скрыть подсказку — проверьте связь и повторите.", "error");
 			}
 		},
 		[apiBaseUrl, setNudges],
@@ -725,7 +748,23 @@ export function useCopilotActions({
 
 	const dismissProactiveAlert = useCallback(
 		async (alertId: string) => {
-			setProactiveAlerts((prev) => prev.filter((a) => a.id !== alertId));
+			let removed: ProactiveAlertCardData | undefined;
+			let removedIndex = -1;
+			setProactiveAlerts((prev) => {
+				removedIndex = prev.findIndex((a) => a.id === alertId);
+				removed = removedIndex >= 0 ? prev[removedIndex] : undefined;
+				return prev.filter((a) => a.id !== alertId);
+			});
+			const restore = () => {
+				if (!removed) return;
+				const item = removed;
+				setProactiveAlerts((prev) => {
+					if (prev.some((a) => a.id === item.id)) return prev;
+					const next = [...prev];
+					next.splice(Math.max(0, Math.min(removedIndex, next.length)), 0, item);
+					return next;
+				});
+			};
 			try {
 				const res = await fetch(`${apiBaseUrl}/api/agent/proactive/dismiss-alert`, {
 					method: "POST",
@@ -737,10 +776,14 @@ export function useCopilotActions({
 					body: JSON.stringify({ alertId }),
 				});
 				if (!res.ok) {
+					restore();
 					clientLogger.warn("[useCopilotActions] Dismiss alert HTTP status:", res.status);
+					showToast("Не удалось скрыть уведомление — попробуйте ещё раз.", "error");
 				}
 			} catch (err) {
-				clientLogger.info("[useCopilotActions] Dismiss proactive alert offline fallback:", err);
+				restore();
+				clientLogger.warn("[useCopilotActions] Dismiss proactive alert failed:", err);
+				showToast("Не удалось скрыть уведомление — проверьте связь и повторите.", "error");
 			}
 		},
 		[apiBaseUrl, setProactiveAlerts],

@@ -39,6 +39,8 @@ export type SpoolSpeakerRole = "doctor" | "patient" | "assistant";
 
 export interface EncryptedSpoolChunkRecord {
 	readonly spoolChunkId: string;
+	readonly organizationId?: string | null | undefined;
+	readonly staffId?: string | null | undefined;
 	readonly visitId: string;
 	readonly patientId: string | null;
 	readonly segmentSeq: number;
@@ -74,6 +76,8 @@ export interface DecryptedSpoolChunkPayload {
 }
 
 export interface EnqueueSpoolChunkInput {
+	readonly organizationId?: string | null | undefined;
+	readonly staffId?: string | null | undefined;
 	readonly visitId: string;
 	readonly patientId?: string | null | undefined;
 	readonly segmentSeq: number;
@@ -410,6 +414,8 @@ export class OfflineDictationSpoolManager {
 		const nowMs = Date.now();
 		const record: EncryptedSpoolChunkRecord = {
 			spoolChunkId: generateUuidV7(),
+			organizationId: input.organizationId ?? null,
+			staffId: input.staffId ?? null,
 			visitId: input.visitId,
 			patientId: input.patientId ?? null,
 			segmentSeq: input.segmentSeq,
@@ -588,6 +594,31 @@ export class OfflineDictationSpoolManager {
 		}
 		this.notify();
 		return shreddedCount;
+	}
+
+	public async shredForeignOrganizations(keepOrganizationId?: string | null): Promise<number> {
+		const keepOrg = typeof keepOrganizationId === "string" ? keepOrganizationId.trim() : "";
+		if (!keepOrg) {
+			const all = await this.storage.getAll();
+			await this.shredAll();
+			return all.length;
+		}
+		const all = await this.storage.getAll();
+		let removed = 0;
+		for (const chunk of all) {
+			const chunkOrg = typeof chunk.organizationId === "string" ? chunk.organizationId.trim() : "";
+			if (!chunkOrg || chunkOrg !== keepOrg) {
+				await this.storage.delete(chunk.spoolChunkId);
+				removed += 1;
+			}
+		}
+		const remaining = await this.storage.getAll();
+		if (remaining.length === 0) {
+			this.sessionKey = null;
+			this.keyEpoch = generateUuidV7();
+		}
+		if (removed > 0) this.notify();
+		return removed;
 	}
 
 	public async shredAll(): Promise<void> {

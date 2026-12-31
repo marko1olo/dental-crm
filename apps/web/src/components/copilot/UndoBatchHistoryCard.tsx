@@ -42,7 +42,7 @@ const STATUS_META_RU: Readonly<
 	reverted: { label: "Отменено", tone: "neutral" },
 	skipped_manual_override: { label: "Сохранена правка врача", tone: "warning" },
 	locked_by_sign: { label: "Приём подписан", tone: "warning" },
-	locked_by_payment: { label: "Счёт оплачен", tone: "warning" },
+	locked_by_payment: { label: "Оплата или возврат", tone: "warning" },
 };
 
 function formatTimeShort(iso: string): string {
@@ -93,12 +93,7 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 	const [busyItemId, setBusyItemId] = useState<string | null>(null);
 	const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
-	useEffect(() => {
-		if (initialItems) {
-			setItems(initialItems);
-			setIsLoading(false);
-			return;
-		}
+	const loadBatchItems = useCallback(() => {
 		let cancelled = false;
 		setIsLoading(true);
 		setLoadError(null);
@@ -121,7 +116,16 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [undoBatchId, initialItems, apiBaseUrl, onItemsUpdated]);
+	}, [undoBatchId, apiBaseUrl, onItemsUpdated]);
+
+	useEffect(() => {
+		if (initialItems) {
+			setItems(initialItems);
+			setIsLoading(false);
+			return;
+		}
+		return loadBatchItems();
+	}, [initialItems, loadBatchItems]);
 
 	const handleRevertSingleItem = useCallback(
 		async (item: AiUndoLedgerItemSummary) => {
@@ -133,7 +137,13 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 					apiBaseUrl,
 				});
 				const outcome = res.items.find((x) => x.ledgerItemId === item.id);
-				const nextStatus: AiUndoStatus = outcome?.status ?? "reverted";
+				if (!outcome) {
+					const missingMsg = "Сервер не вернул статус отмены шага — обновите историю.";
+					setConflictMessage(missingMsg);
+					showToast(missingMsg, "warning");
+					return;
+				}
+				const nextStatus: AiUndoStatus = outcome.status;
 				const nextItems = items.map((entry) =>
 					entry.id === item.id
 						? {
@@ -146,13 +156,18 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 				);
 				setItems(nextItems);
 				onItemsUpdated?.(nextItems);
-				invalidateClinicalQueries(item.entityType);
-				showToast(outcome?.messageRu ?? "Шаг отменён", "success");
+				if (nextStatus === "reverted") {
+					invalidateClinicalQueries(item.entityType);
+					showToast(outcome.messageRu || "Шаг отменён", "success");
+				} else {
+					setConflictMessage(outcome.messageRu || STATUS_META_RU[nextStatus].label);
+					showToast(outcome.messageRu || STATUS_META_RU[nextStatus].label, "warning");
+				}
 			} catch (err: unknown) {
 				if (err instanceof AiUndoConflictError) {
 					setConflictMessage(err.message);
 					const lockedStatus: AiUndoStatus =
-						err.code === "VisitSignedLocked"
+						err.code === "VisitSignedLocked" || err.code === "AppointmentHasVisitsLocked"
 							? "locked_by_sign"
 							: err.code === "InvoicePaymentLocked"
 								? "locked_by_payment"
@@ -182,7 +197,7 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 				className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)]"
 				data-testid="undo-batch-loading"
 			>
-				Загружаем список изменений ассистента...
+				Загружаем изменения
 			</div>
 		);
 	}
@@ -190,11 +205,22 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 	if (loadError) {
 		return (
 			<div
-				className="p-3 rounded-xl border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] text-xs text-[var(--bad-fg)] flex items-center gap-2"
+				className="p-3 rounded-xl border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] text-xs text-[var(--bad-fg)] flex flex-wrap items-center justify-between gap-2"
 				data-testid="undo-batch-load-error"
 			>
-				<AlertCircle className="w-4 h-4 shrink-0" />
-				<span>{loadError}</span>
+				<div className="flex items-center gap-2 min-w-0">
+					<AlertCircle className="w-4 h-4 shrink-0" />
+					<span>{loadError}</span>
+				</div>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => loadBatchItems()}
+					className="max-md:min-h-[44px] shrink-0"
+				>
+					Повторить
+				</DenteButton>
 			</div>
 		);
 	}
@@ -267,6 +293,7 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 										size="sm"
 										loading={busyItemId === item.id}
 										onClick={() => void handleRevertSingleItem(item)}
+										className="max-md:min-h-[44px]"
 										data-testid={`undo-step-btn-${item.id}`}
 										leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 									>

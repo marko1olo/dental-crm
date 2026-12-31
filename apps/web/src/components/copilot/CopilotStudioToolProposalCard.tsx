@@ -85,7 +85,7 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
       <div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-xs space-y-1.5">
         <div className="flex items-center gap-2 text-[var(--ink-2,var(--muted))]">
           <span className="text-xs font-medium text-[var(--ink-2,var(--muted))] w-14 shrink-0">Было:</span>
-          <span className="line-through text-[var(--ink-2,var(--muted))]">{proposalTooth ? `Зуб ${proposalTooth}: Без патологии / Интактный` : "Без патологии / Интактный"}</span>
+          <span className="text-[var(--ink-2,var(--muted))]">{proposalTooth ? `Зуб ${proposalTooth}: текущее состояние не указано` : "Текущее состояние не указано"}</span>
         </div>
         <div className="flex items-center gap-2 text-[var(--ink)] font-medium">
           <span className="text-xs font-semibold text-[var(--ink)] w-14 shrink-0">Станет:</span>

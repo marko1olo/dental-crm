@@ -270,12 +270,21 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
   const prevPatientIdRef = useRef<string | undefined>(patientId);
   useEffect(() => {
     if (prevPatientIdRef.current === patientId) return;
+    const prevPatientId = prevPatientIdRef.current;
     prevPatientIdRef.current = patientId;
+    const unsavedText = (manualDraft || fullTranscript).trim();
+    if (unsavedText.length > 0 && prevPatientId) {
+      useCopilotStore.getState().savePendingDictationDraft({
+        patientId: prevPatientId,
+        soapPatch: { objectiveStatus: unsavedText },
+      });
+      showToast("Черновик диктовки сохранён для предыдущего пациента", "info");
+    }
     void stopListening();
     clearTranscript();
     setManualDraft("");
     setIsEditingManually(false);
-  }, [patientId, stopListening, clearTranscript]);
+  }, [patientId, stopListening, clearTranscript, manualDraft, fullTranscript]);
 
   useEffect(() => {
     if (isOpen && !embedded && !wasOpenRef.current) {
@@ -587,10 +596,10 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               size="sm"
               className="max-md:min-h-[44px]"
               onClick={handleSendToSearch}
-              title="Передать текст в глобальный поиск Ctrl+K"
+              title="Передать текст в поиск по клинике"
               leftIcon={<Search size={12} className="text-[var(--primary-text)]" />}
             >
-              В поиск (Ctrl+K)
+              Найти
             </DenteButton>
             <DenteButton
               type="button"
@@ -601,7 +610,7 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               title="Передать текст в окно чата с ассистентом"
               leftIcon={<MessageSquare size={12} className="text-[var(--primary-text)]" />}
             >
-              В чат ИИ
+              Спросить ассистента
             </DenteButton>
           </div>
         )}

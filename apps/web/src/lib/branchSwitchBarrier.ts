@@ -22,6 +22,7 @@ import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/id
 import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
 import { lanMeshReplicationService } from "../services/offline/lanMeshReplicationService.js";
 import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
+import { globalOfflineDictationSpool } from "../services/voice/offlineDictationSpool.js";
 import { logger } from "../utils/logger.js";
 import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
 import { clearPendingLabShadePreset } from "../components/lab/labStorageKeys.js";
@@ -230,6 +231,9 @@ export function isolateBranchScopedClientState(
 		});
 		void globalVoiceOfflineQueue.purgeForeignOrganizations(nextOrgId).catch((err: unknown) => {
 			logger.warn("[BranchSwitchBarrier] Failed to purge foreign-org voice queue on organization switch:", err);
+		});
+		void globalOfflineDictationSpool.shredAll().catch((err: unknown) => {
+			logger.warn("[BranchSwitchBarrier] Failed to shred offline dictation spool on organization switch:", err);
 		});
 		useOfflineStore.setState({
 			pendingMutations: [],

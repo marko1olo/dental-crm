@@ -10,6 +10,7 @@ import {
 	Receipt, Terminal, Wrench, XCircle
 } from "lucide-react";
 import { useCopilotStore, type ToolExecutionLog } from "../../../store/copilotStore";
+import { resolveToolHumanLabel } from "../copilotToolHumanLabels";
 import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotToolLogsViewProps {
@@ -120,14 +121,9 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 								<div className="flex items-center justify-between gap-2">
 									<div className="flex items-center gap-1.5 min-w-0 font-bold text-[var(--ink)]">
 										{getCategoryIcon(log.category)}
-										<span className="font-mono text-xs truncate">{log.toolName}</span>
+										<span className="text-xs truncate">{resolveToolHumanLabel(log.toolName).doneRu}</span>
 									</div>
 									<div className="flex items-center gap-1.5 shrink-0">
-										{log.durationMs !== undefined && (
-											<span className="text-xs font-mono text-[var(--muted)]">
-												{log.durationMs} мс
-											</span>
-										)}
 										{getStatusBadge(log.status)}
 									</div>
 								</div>

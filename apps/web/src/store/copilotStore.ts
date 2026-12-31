@@ -1275,7 +1275,12 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				: rawMode === "android_capacitor"
 					? "android_capacitor"
 					: "web_browser";
-		const isReplace = Boolean(diff.beforeText && !diff.beforeText.startsWith("(") && diff.beforeText.trim().length > 0);
+		const isReplace =
+			diff.mode === "replace"
+				? true
+				: diff.mode === "overwrite"
+					? false
+					: Boolean(diff.beforeText && diff.beforeText.trim().length > 0);
 		const toolName = isReplace ? "replace_file_content" : "write_clinical_file";
 		const args = isReplace
 			? { targetFile: diff.targetEntity, targetContent: diff.beforeText, replacementContent: diff.afterText }
@@ -1299,7 +1304,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				resultSummary: res.ok ? `Применен дифф: ${fileLabel}` : `Сбой диффа: ${res.errorText ?? "ошибка"}`,
 			});
 			showToast(
-				res.ok ? "Изменения файла успешно применены" : `Не удалось применить изменения: ${res.errorText ?? ""}`,
+				res.ok ? "Изменения файла применены" : `Не удалось применить изменения: ${res.errorText ?? ""}`,
 				res.ok ? "success" : "error",
 			);
 			return res.ok;
@@ -1335,6 +1340,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 							revertedCount: outcome.revertedCount,
 							skippedCount: outcome.skippedCount,
 							isReverted: outcome.revertedCount > 0 && outcome.skippedCount === 0,
+							isSettled: true,
 						}
 					: b,
 			),

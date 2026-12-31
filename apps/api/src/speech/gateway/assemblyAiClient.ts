@@ -118,12 +118,19 @@ export function assemblyAiDeleteAttempts(): number {
 /**
  * Пауза между опросами задания.
  */
-export function waitBetweenPolls(ms: number): Promise<void> {
+export function waitBetweenPolls(ms: number, signal?: AbortSignal): Promise<void> {
+	if (signal?.aborted) return Promise.resolve();
 	return new Promise<void>((resolve) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve();
+		};
 		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
 			clearTimeout(timer);
 			resolve();
 		}, ms);
+		signal?.addEventListener("abort", onAbort, { once: true });
 	});
 }
 
@@ -228,6 +235,7 @@ export async function transcribeAssemblyAi(input: {
 	specialty?: DentalSpecialty | null;
 	source?: SpeechChunkUploadInput["source"];
 	logger?: SpeechGatewayLogger | undefined;
+	signal?: AbortSignal | undefined;
 	/**
 	 * Предупреждения о судьбе аудио пишутся в массив вызывающей стороны, а не в
 	 * возвращаемый ProviderTranscript: на отказе распознавания результата нет, а
@@ -247,6 +255,8 @@ export async function transcribeAssemblyAi(input: {
 			},
 			body: new Uint8Array(input.audio),
 		},
+		undefined,
+		input.signal ? { signal: input.signal } : undefined,
 	);
 	const parsedUpload = await parseResponseJsonSafe(uploadResponse, {
 		logger: pinoLogger,
@@ -281,6 +291,8 @@ export async function transcribeAssemblyAi(input: {
 				format_text: true,
 			}),
 		},
+		undefined,
+		input.signal ? { signal: input.signal } : undefined,
 	);
 	const parsedTranscript = await parseResponseJsonSafe(transcriptResponse, {
 		logger: pinoLogger,
@@ -328,11 +340,24 @@ export async function transcribeAssemblyAi(input: {
 	let lastPollFailure: unknown = null;
 	try {
 		while (pollCount < policy.maxAttempts) {
+			if (input.signal?.aborted) {
+				failure = input.signal.reason instanceof Error
+					? input.signal.reason
+					: new DOMException("The operation was aborted.", "AbortError");
+				break;
+			}
 			const elapsedMs = Date.now() - startedAt;
 			if (elapsedMs >= policy.budgetMs) break;
 			await waitBetweenPolls(
 				Math.max(1, Math.min(intervalMs, policy.budgetMs - elapsedMs)),
+				input.signal,
 			);
+			if (input.signal?.aborted) {
+				failure = input.signal.reason instanceof Error
+					? input.signal.reason
+					: new DOMException("The operation was aborted.", "AbortError");
+				break;
+			}
 			intervalMs = Math.min(intervalMs * 2, policy.maxIntervalMs);
 			pollCount += 1;
 
@@ -344,7 +369,7 @@ export async function transcribeAssemblyAi(input: {
 						headers: { Authorization: input.apiKey },
 					},
 					undefined,
-					{ circuitBreaker: false },
+					{ circuitBreaker: false, ...(input.signal ? { signal: input.signal } : {}) },
 				);
 				const parsedPoll = await parseResponseJsonSafe(pollResponse, {
 					logger: pinoLogger,
@@ -380,6 +405,10 @@ export async function transcribeAssemblyAi(input: {
 						: {}),
 				};
 			} catch (pollError) {
+				if (input.signal?.aborted) {
+					failure = pollError;
+					break;
+				}
 				lastPollFailure = pollError;
 				if (!isRecoverablePollFailure(pollError)) {
 					failure = pollError;
