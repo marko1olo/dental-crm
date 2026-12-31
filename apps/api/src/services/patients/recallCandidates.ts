@@ -27,7 +27,7 @@
  * человеку рассылкой не является.
  */
 
-import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
 import {
 	recallBandSchema,
 	recallCandidateSchema,
@@ -38,6 +38,7 @@ import {
 	type RecallCohort,
 	type RecallReport,
 } from "@dental/shared/recalls";
+import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -262,10 +263,8 @@ export async function findRecallCandidates(
 			.from(patients)
 			.where(
 				and(
-					eq(patients.organizationId, organizationId),
-					eq(patients.status, "active"),
-					// Объединённая карточка — это ссылка на другую, звать по ней некого.
-					isNull(patients.mergedIntoPatientId),
+					// Активная, необъединённая карта, не DECEASED и не в чёрном списке.
+					buildContactablePatientWhereClause(organizationId),
 					// Кто уже записан — не «потерянный»: его ждут (но если статус реколла 'scheduled', показываем его в колонке «Записан на приём» Канбана!).
 					or(
 						sql`${futureCount} = 0`,

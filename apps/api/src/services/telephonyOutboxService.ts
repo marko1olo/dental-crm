@@ -15,7 +15,7 @@
  */
 
 import { and, eq, ilike, or, type SQL, sql } from "drizzle-orm";
-import { parseStrictFiniteNumber } from "@dental/shared";
+import { isValidUuid, parseStrictFiniteNumber } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
 import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
@@ -44,7 +44,6 @@ import { TelephonySecretDecryptError,
 	type NormalizedPhone,
 	type TelephonyWebhookPayload,
 	type ValidateSsrfRecordingUrlOptions,
-	UUID_REGEX,
 } from "./telephony/telephonySecurity.js";
 import { wsBroker } from "./websocketBroker.js";
 
@@ -693,12 +692,12 @@ export class TelephonyOutboxService {
 	 */
 	public async purgeDlqCall(eventId: string, organizationId?: string): Promise<boolean> {
 		try {
-			if (!eventId || !UUID_REGEX.test(eventId)) {
+			if (!eventId || !isValidUuid(eventId)) {
 				return false;
 			}
 			let targetOrgId: string | null = null;
 			if (organizationId !== undefined && organizationId !== "") {
-				if (!UUID_REGEX.test(organizationId)) {
+				if (!isValidUuid(organizationId)) {
 					return false;
 				}
 				targetOrgId = organizationId;

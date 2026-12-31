@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { patients } from "../../db/schema.js";
@@ -5,7 +6,6 @@ import { escapeLikePattern } from "../../routes/telephony/types.js";
 import {
 	normalizePhoneNumber,
 	type NormalizedPhone,
-	UUID_REGEX,
 } from "./telephonySecurity.js";
 
 /**
@@ -96,7 +96,7 @@ export async function findActivePatientsByPhoneInTx(
 
 	const searchConditions: SQL<unknown>[] = [];
 
-	if (patientId && UUID_REGEX.test(patientId)) {
+	if (patientId && isValidUuid(patientId)) {
 		searchConditions.push(eq(patients.id, patientId));
 	}
 

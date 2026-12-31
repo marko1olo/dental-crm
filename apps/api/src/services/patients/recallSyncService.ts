@@ -142,7 +142,12 @@ async function fetchPatientClinicalContext(
 	const [implantRow] = await tx
 		.select({ count: sql<number>`count(*)::int` })
 		.from(patientImplantInstallations)
-		.where(eq(patientImplantInstallations.patientId, patientId));
+		.where(
+			and(
+				eq(patientImplantInstallations.organizationId, organizationId),
+				eq(patientImplantInstallations.patientId, patientId),
+			),
+		);
 	const hasImplants = (implantRow?.count ?? 0) > 0;
 
 	return {
@@ -378,7 +383,12 @@ export async function syncRecallOnVisitCompleted(
 				const [diary] = await tx
 					.select({ diagnosisIcd10: visitDiaries.diagnosisIcd10 })
 					.from(visitDiaries)
-					.where(eq(visitDiaries.visitId, v.id))
+					.where(
+						and(
+							eq(visitDiaries.organizationId, organizationId),
+							eq(visitDiaries.visitId, v.id),
+						),
+					)
 					.limit(1);
 				diagnosisMkb10 = diary?.diagnosisIcd10 ?? null;
 			}

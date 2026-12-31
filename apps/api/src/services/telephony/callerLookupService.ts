@@ -34,11 +34,11 @@ import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patient
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	normalizePhoneNumber,
-	UUID_REGEX,
 } from "./telephonySecurity.js";
 import { findActivePatientsByPhoneInTx } from "./telephonyPatientLookup.js";
 import {
 	formatKopecksToRub,
+	isValidUuid,
 	kopecksToRubles,
 	type Kopecks,
 	parseStrictFiniteNumber,
@@ -196,7 +196,7 @@ export class CallerLookupService {
 		};
 
 		const normalized = phone ? normalizePhoneNumber(phone) : null;
-		const validPatientId = patientId && UUID_REGEX.test(patientId) ? patientId : undefined;
+		const validPatientId = patientId && isValidUuid(patientId) ? patientId : undefined;
 
 		if (!validPatientId && (!normalized || !normalized.isValid)) {
 			return defaultEmptyResult;

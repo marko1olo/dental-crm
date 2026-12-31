@@ -12,6 +12,10 @@
  */
 
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import {
+	loadNonContactablePatients,
+	type PatientNonContactableReason,
+} from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { createApiLogger } from "../../observability/logger.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
@@ -38,6 +42,13 @@ import {
 } from "./dispatcher.js";
 
 const careTaskLogger = createApiLogger("dispatchWorker");
+
+const CARE_TASK_NON_CONTACTABLE_REASONS: Readonly<Record<PatientNonContactableReason, string>> = {
+	deceased: "Пациент умер: отправка сообщений запрещена.",
+	merged: "Карта пациента объединена с другой: отправка сообщений запрещена.",
+	blacklisted: "Пациент в чёрном списке: отправка сообщений запрещена.",
+	archived: "Пациент в архиве: отправка сообщений запрещена.",
+};
 
 const VALID_CHANNELS: readonly CommunicationChannelCode[] = [
 	"phone",
@@ -231,10 +242,21 @@ export async function dispatchDueCareTasks(
 
 					const queuedIds: string[] = [];
 					const failedEntries: Array<{ id: string; reason: string }> = [];
+					const nonContactable = await loadNonContactablePatients(
+						tx,
+						orgId,
+						due.map((task) => task.patientId),
+					);
 
 					// Enqueue atomically inside the same tenant TX (no network I/O) so a process crash
 					// between claim and outbox insert can never strand tasks in status='queued'.
 					for (const task of due) {
+						const restriction = nonContactable.get(task.patientId);
+						if (restriction) {
+							const reason = CARE_TASK_NON_CONTACTABLE_REASONS[restriction];
+							failedEntries.push({ id: task.id, reason });
+							continue;
+						}
 						try {
 							const res = await enqueueMessage(
 								{

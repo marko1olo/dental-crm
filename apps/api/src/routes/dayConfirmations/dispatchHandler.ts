@@ -3,6 +3,7 @@ import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
+import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import {
 	appointments,
 	chairs,
@@ -104,9 +105,13 @@ export function registerDayConfirmationDispatchRoutes(
 					.where(and(...apptConditions))
 					.orderBy(asc(appointments.startsAt));
 
-				const patientIds = targetAppointments
-					.map((a) => a.patientId)
-					.filter((id): id is string => typeof id === "string");
+				const patientIds = [
+					...new Set(
+						targetAppointments
+							.map((a) => a.patientId)
+							.filter((id): id is string => typeof id === "string"),
+					),
+				];
 
 				const patientMap = new Map<string, typeof patients.$inferSelect>();
 				const telegramChatMap = new Map<string, string>();
@@ -116,10 +121,11 @@ export function registerDayConfirmationDispatchRoutes(
 						.from(patients)
 						.where(
 							and(
-								eq(patients.organizationId, organizationId),
+								buildContactablePatientWhereClause(organizationId),
 								inArray(patients.id, patientIds),
 							),
-						);
+						)
+						.limit(patientIds.length);
 					const foundTgLinks = await tx
 						.select({
 							subjectId: denteTelegramChatLinks.subjectId,
@@ -194,7 +200,7 @@ export function registerDayConfirmationDispatchRoutes(
 
 				for (const appt of targetAppointments) {
 					const pat = appt.patientId ? patientMap.get(appt.patientId) : null;
-					if (pat?.status === "archived") {
+					if (appt.patientId && !pat) {
 						continue;
 					}
 					const resolvedClinicId = appt.chairId ? chairClinicIdMap.get(appt.chairId) : undefined;
@@ -394,6 +400,8 @@ export function registerDayConfirmationDispatchRoutes(
 						body: bodyText,
 						status: "queued",
 						dedupeKey: candidate.dedupeKey,
+						attributionKind: "appointment",
+						attributionEntityId: candidate.appointmentId,
 						scheduledAt: new Date(),
 						nextAttemptAt: new Date(),
 					});

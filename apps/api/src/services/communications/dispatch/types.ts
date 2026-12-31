@@ -16,6 +16,7 @@ import type {
 	QuietHoursSettings,
 	RetryPolicySettings,
 } from "../deliveryPolicy.js";
+import type { PatientNonContactableReason } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import type { communicationOutbox } from "../../../db/schema.js";
 
 export type CommunicationIntentCode =
@@ -183,6 +184,7 @@ export type ProcessRowContext = {
 	smsQuotaRemaining?: number | undefined;
 	readonly autopilotEnabled?: boolean | undefined;
 	readonly archivedPatientIds?: ReadonlySet<string> | undefined;
+	readonly nonContactablePatients?: ReadonlyMap<string, PatientNonContactableReason> | undefined;
 };
 
 export type MessageChannel = CommunicationChannelCode;

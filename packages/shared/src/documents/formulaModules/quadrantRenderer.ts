@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../utils/strings.js";
 import type { ToothStateData } from "./formulaTypes.js";
 import { normalizeToothStatus } from "./statusNormalizer.js";
 import { renderToothSvg } from "./toothSvgRenderer.js";
@@ -41,7 +42,7 @@ export function renderQuadrantHtml(
           overflow: hidden;
           text-overflow: ellipsis;
         ">
-          ${statusInfo.code}
+          ${escapeHtml(statusInfo.code)}
         </div>
       </div>
     `;

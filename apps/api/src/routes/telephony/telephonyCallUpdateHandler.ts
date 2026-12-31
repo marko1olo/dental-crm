@@ -5,13 +5,13 @@
  * Mandates 8e (Doctor Autonomy), 8x (Domain Purity), 8ba (Disruptive Reality).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
-import { UUID_REGEX } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyCallUpdateBodySchema } from "./types.js";
 
@@ -100,7 +100,7 @@ export async function telephonyCallUpdateHandler(
 	const runInWriteTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
 		ctx?.tx ? fn(ctx.tx) : withTenantWriteCtx(orgId, fn);
 	const updatedCall = await runInWriteTx(async (tx) => {
-		if (UUID_REGEX.test(callId)) {
+		if (isValidUuid(callId)) {
 			const existing = await tx
 				.select({
 					message: communicationEvents.message,

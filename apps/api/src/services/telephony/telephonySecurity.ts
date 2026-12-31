@@ -6,6 +6,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import {
 	getNationalPhoneDigits,
+	isValidUuid,
 	normalizePhoneDigits,
 	normalizePhoneToE164,
 } from "@dental/shared";
@@ -24,9 +25,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export type { TelephonyWebhookPayload };
-
-export const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[89ab0-9][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface OrgTelephonySecrets {
 	webhookSecret?: string | undefined;
@@ -74,7 +72,7 @@ async function resolveVaultStr(
 }
 
 export async function resolveOrgTelephonySecrets(organizationId: string): Promise<OrgTelephonySecrets> {
-	if (!organizationId || !UUID_REGEX.test(organizationId)) {
+	if (!organizationId || !isValidUuid(organizationId)) {
 		return {};
 	}
 	try {

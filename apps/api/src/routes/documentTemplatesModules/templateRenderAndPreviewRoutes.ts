@@ -6,6 +6,7 @@ import {
 	parseKopecks,
 	resolveValidIanaTimeZone,
 	sanitizeClinicLogoUrl,
+	sanitizePrintHtml,
 	type TemplateExecutionContext,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
@@ -48,7 +49,7 @@ function escapeRegExpLiteral(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function renderEscapedDocumentTemplateHtml(
+export function renderEscapedDocumentTemplateHtml(
 	templateHtml: string,
 	varsMap: Record<string, string>,
 	emptyPlaceholder: string,
@@ -63,7 +64,7 @@ function renderEscapedDocumentTemplateHtml(
 				? `<img src="${safeLogoUrl}" alt="Логотип" class="clinic-logo" />`
 				: "";
 		} else if (PRE_RENDERED_HTML_TEMPLATE_TOKENS.has(token)) {
-			htmlVarsMap[token] = value;
+			htmlVarsMap[token] = sanitizePrintHtml(value);
 		} else {
 			htmlVarsMap[token] = escapeHtml(value);
 		}

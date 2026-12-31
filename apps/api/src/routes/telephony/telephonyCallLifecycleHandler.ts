@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -19,7 +20,6 @@ import {
 import {
 	detectMarketingAttribution,
 	normalizePhoneNumber,
-	UUID_REGEX,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -124,7 +124,7 @@ async function executeAnswerCallInTx(params: {
 		);
 
 		let targetPatientId: string | null = null;
-		if (body.patientId && UUID_REGEX.test(body.patientId)) {
+		if (body.patientId && isValidUuid(body.patientId)) {
 			const [patientRow] = await tx
 				.select({ id: patients.id })
 				.from(patients)
@@ -304,7 +304,7 @@ async function executeEndCall(params: {
 
 	const endCallOutcome = await runWriteTx(async (tx) => {
 		let targetPatientId: string | null = null;
-		if (body.patientId && UUID_REGEX.test(body.patientId)) {
+		if (body.patientId && isValidUuid(body.patientId)) {
 			const [patientRow] = await tx
 				.select({ id: patients.id })
 				.from(patients)
@@ -342,7 +342,7 @@ async function executeEndCall(params: {
 					eq(communicationEvents.organizationId, orgId),
 					or(
 						eq(communicationEvents.providerCallId, callId),
-						UUID_REGEX.test(callId) ? eq(communicationEvents.id, callId) : sql`false`,
+						isValidUuid(callId) ? eq(communicationEvents.id, callId) : sql`false`,
 					),
 				),
 			)
@@ -548,7 +548,7 @@ export async function cleanupStaleRingingCalls(
 	externalTx?: TenantDb | undefined,
 ): Promise<{ cleanedCount: number }> {
 	const cutoff = new Date(Date.now() - timeoutSeconds * 1000);
-	const hasTenantOrg = Boolean(organizationId && UUID_REGEX.test(organizationId));
+	const hasTenantOrg = Boolean(organizationId && isValidUuid(organizationId));
 
 	const staleBaseConditions = [
 		eq(communicationEvents.channel, "phone"),

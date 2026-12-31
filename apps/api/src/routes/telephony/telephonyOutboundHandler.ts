@@ -9,7 +9,6 @@ import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
 import {
 	normalizePhoneNumber,
-	UUID_REGEX,
 } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyOutboundCallBodySchema } from "./types.js";
@@ -87,7 +86,7 @@ export async function telephonyOutboundCallHandler(
 	}
 
 	const patientName = body.patientName?.trim() || "";
-	const patientId = body.patientId && UUID_REGEX.test(body.patientId) ? body.patientId : null;
+	const patientId = body.patientId && isValidUuid(body.patientId) ? body.patientId : null;
 	if (patientId) {
 		const patientExists = await withTenantReadCtx(orgId, async (tx) => {
 			const [row] = await tx

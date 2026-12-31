@@ -1,5 +1,6 @@
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
+import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import {
 	type TenantDb,
 	withTenantReadCtx,
@@ -358,10 +359,11 @@ async function scheduleForOrganization(
 						.from(patients)
 						.where(
 							and(
-								eq(patients.organizationId, organizationId),
+								buildContactablePatientWhereClause(organizationId),
 								inArray(patients.id, duePatientIds),
 							),
 						)
+						.limit(duePatientIds.length)
 				: [];
 		const patientById = new Map(patientRows.map((row) => [row.id, row]));
 
@@ -581,6 +583,8 @@ async function enqueueReminderForAppointment(
 					input.hours,
 					input.startsAt,
 				),
+				attributionKind: "appointment",
+				attributionEntityId: input.appointmentId,
 			},
 			tx,
 		);

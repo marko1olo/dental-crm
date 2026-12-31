@@ -10,6 +10,10 @@
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import {
+	loadNonContactablePatients,
+	type PatientNonContactableReason,
+} from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import {
 	getAllTaskTicketsFromDb,
 	setTaskTicketStatusByIdInDb,
 } from "../../../db/patientTaskTicketsQuery.js";
@@ -47,6 +51,13 @@ const READ_ACTIONS = new Set([
 	"list_unmatched_imaging",
 	"list_clinical_tasks",
 ]);
+
+const TOOL_NON_CONTACTABLE_REASONS: Readonly<Record<PatientNonContactableReason, string>> = {
+	deceased: "Пациент умер — отправка сообщений запрещена.",
+	merged: "Карта пациента объединена с другой — отправка сообщений запрещена.",
+	blacklisted: "Пациент в чёрном списке — отправка сообщений запрещена.",
+	archived: "Пациент в архиве — отправка сообщений запрещена.",
+};
 
 const HARD_LOCK_ACTIONS = new Set(["queue_message", "create_campaign", "bind_unmatched_imaging", "delete_study"]);
 
@@ -270,6 +281,12 @@ export async function handleManageCommunications(
 					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 					.limit(1);
 				if (!pat) return buildNotFoundOutcome("Пациент не найден в текущей клинике.");
+
+				const restrictions = await loadNonContactablePatients(tx, orgId, [patientId]);
+				const restriction = restrictions.get(patientId);
+				if (restriction) {
+					return buildConflictOutcome(TOOL_NON_CONTACTABLE_REASONS[restriction]);
+				}
 
 				if (args.scope === "marketing") {
 					const consentMap = await loadConsentsByPatient(orgId, [patientId], tx);

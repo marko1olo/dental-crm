@@ -9,7 +9,7 @@
  */
 
 import type { WaitlistCandidatePool } from "@dental/shared";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { computePatientNoShowRisk } from "../../../db/patientNoShowRiskQuery.js";
 import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
@@ -95,14 +95,17 @@ export async function rankWaitlistCandidatesForOffer(
 		for (const c of existingClaims) excludedPatientIds.add(c.patientId);
 	}
 
-	// Заблокированные пациенты (blacklist / archive)
+	// Заблокированные и умершие пациенты (blacklist / DECEASED)
 	const blockedRows = await tx
 		.select({ patientId: patientArchiveReasonsAndBlacklists.patientId })
 		.from(patientArchiveReasonsAndBlacklists)
 		.where(
 			and(
 				eq(patientArchiveReasonsAndBlacklists.organizationId, params.organizationId),
-				eq(patientArchiveReasonsAndBlacklists.isBlacklisted, true),
+				or(
+					eq(patientArchiveReasonsAndBlacklists.isBlacklisted, true),
+					sql`upper(coalesce(${patientArchiveReasonsAndBlacklists.reasonCode}, '')) = 'DECEASED'`,
+				),
 			),
 		);
 	for (const b of blockedRows) {

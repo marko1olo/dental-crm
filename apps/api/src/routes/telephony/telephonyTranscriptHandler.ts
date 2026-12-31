@@ -1,10 +1,10 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents, uisCallSpeechTranscripts } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
-import { UUID_REGEX } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyTranscriptBodySchema } from "./types.js";
 
@@ -71,7 +71,7 @@ export async function telephonyTranscriptSaveHandler(
 				and(
 					eq(communicationEvents.organizationId, resolvedOrgId),
 					or(
-						UUID_REGEX.test(rawParamId)
+						isValidUuid(rawParamId)
 							? eq(communicationEvents.id, rawParamId)
 							: sql`false`,
 						eq(communicationEvents.providerCallId, rawParamId),

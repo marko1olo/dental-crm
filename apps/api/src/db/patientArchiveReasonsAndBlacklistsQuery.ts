@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "./client.js";
 import { withTenantWriteCtx, type TenantDb } from "./rls.js";
 import { patientArchiveReasonsAndBlacklists, patients } from "./schema.js";
@@ -266,4 +266,114 @@ export async function setPatientArchiveStatusInDb(
 			await execute(ctxTx);
 		});
 	}
+}
+
+export type PatientNonContactableReason =
+	| "archived"
+	| "merged"
+	| "deceased"
+	| "blacklisted";
+
+/**
+ * Единый SSOT SQL-предикат исключения умерших (DECEASED) и пациентов из чёрного списка.
+ * Внешняя таблица квалифицирована явно (`${patients}."id"` / `${patients}."organization_id"`),
+ * чтобы внутри подзапроса ссылка не разрешилась в колонки `pab`.
+ */
+export function sqlPatientNotDeceasedOrBlacklisted(): SQL<unknown> {
+	return sql`NOT EXISTS (
+		SELECT 1 FROM ${patientArchiveReasonsAndBlacklists} pab
+		WHERE pab.organization_id = ${patients}."organization_id"
+		  AND pab.patient_id = ${patients}."id"
+		  AND (
+		    pab.is_blacklisted = true
+		    OR upper(coalesce(pab.reason_code, '')) = 'DECEASED'
+		  )
+	)`;
+}
+
+/**
+ * Единый SSOT WHERE-предикат контактных пациентов:
+ * `status = 'active'`, `merged_into_patient_id IS NULL`, без `DECEASED` и `is_blacklisted = true`.
+ */
+export function buildContactablePatientWhereClause(
+	organizationId: string,
+): SQL<unknown> {
+	const clause = and(
+		eq(patients.organizationId, organizationId),
+		eq(patients.status, "active"),
+		isNull(patients.mergedIntoPatientId),
+		sqlPatientNotDeceasedOrBlacklisted(),
+	);
+	if (!clause) {
+		throw new Error("buildContactablePatientWhereClause: failed to build SQL predicate");
+	}
+	return clause;
+}
+
+/**
+ * Пакетная проверка неконтактных пациентов для очередей сообщений и напоминаний.
+ * Приоритет причины: `deceased` > `merged` > `archived` > `blacklisted`.
+ */
+export async function loadNonContactablePatients(
+	tx: TenantDb,
+	organizationId: string,
+	patientIds: readonly string[],
+): Promise<Map<string, PatientNonContactableReason>> {
+	const result = new Map<string, PatientNonContactableReason>();
+	const uniqueIds = [...new Set(patientIds.filter((id) => id.trim().length > 0))];
+	if (uniqueIds.length === 0) return result;
+
+	const patientRows = await tx
+		.select({
+			id: patients.id,
+			status: patients.status,
+			mergedIntoPatientId: patients.mergedIntoPatientId,
+		})
+		.from(patients)
+		.where(
+			and(
+				eq(patients.organizationId, organizationId),
+				inArray(patients.id, uniqueIds),
+				or(
+					ne(patients.status, "active"),
+					isNotNull(patients.mergedIntoPatientId),
+				),
+			),
+		)
+		.limit(uniqueIds.length);
+	for (const row of patientRows) {
+		if (row.mergedIntoPatientId !== null) {
+			result.set(row.id, "merged");
+		} else if (row.status !== "active") {
+			result.set(row.id, "archived");
+		}
+	}
+
+	const restrictionRows = await tx
+		.select({
+			patientId: patientArchiveReasonsAndBlacklists.patientId,
+			reasonCode: patientArchiveReasonsAndBlacklists.reasonCode,
+			isBlacklisted: patientArchiveReasonsAndBlacklists.isBlacklisted,
+		})
+		.from(patientArchiveReasonsAndBlacklists)
+		.where(
+			and(
+				eq(patientArchiveReasonsAndBlacklists.organizationId, organizationId),
+				inArray(patientArchiveReasonsAndBlacklists.patientId, uniqueIds),
+				or(
+					eq(patientArchiveReasonsAndBlacklists.isBlacklisted, true),
+					sql`upper(coalesce(${patientArchiveReasonsAndBlacklists.reasonCode}, '')) = 'DECEASED'`,
+				),
+			),
+		);
+	for (const row of restrictionRows) {
+		if (!row.patientId) continue;
+		if ((row.reasonCode ?? "").trim().toUpperCase() === "DECEASED") {
+			result.set(row.patientId, "deceased");
+		} else if (row.isBlacklisted && !result.has(row.patientId)) {
+			result.set(row.patientId, "blacklisted");
+		}
+	}
+
+	return result;
 }

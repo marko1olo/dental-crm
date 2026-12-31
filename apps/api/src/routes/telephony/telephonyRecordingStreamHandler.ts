@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
 import * as path from "node:path";
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -11,7 +12,6 @@ import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
-	UUID_REGEX,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
 
@@ -81,7 +81,12 @@ export function getAudioCacheDir(): string {
 }
 
 export function getAudioCachePath(orgId: string, eventId: string): string {
-	if (!UUID_REGEX.test(orgId) || !UUID_REGEX.test(eventId)) {
+	if (
+		!isValidUuid(orgId) ||
+		orgId !== orgId.trim() ||
+		!isValidUuid(eventId) ||
+		eventId !== eventId.trim()
+	) {
 		throw new Error("Invalid audio cache parameters: orgId and eventId must be valid UUIDs to prevent path traversal");
 	}
 	return path.join(getAudioCacheDir(), orgId, `${eventId}.audio`);
@@ -175,7 +180,7 @@ async function executeStreamRecording(params: {
 		});
 	}
 
-	if (!eventId || !UUID_REGEX.test(eventId)) {
+	if (!eventId || !isValidUuid(eventId)) {
 		return reply.status(400).send({ error: "InvalidEventId", message: "Invalid event ID format" });
 	}
 

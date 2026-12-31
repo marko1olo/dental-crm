@@ -4,15 +4,20 @@
  * transactional message enqueueing, outbox batch processing, and CommunicationsDispatcher facade.
  */
 
+import { isValidUuid } from "@dental/shared";
 import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import {
+	loadNonContactablePatients,
+	type PatientNonContactableReason,
+} from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import {
+	appointments,
 	auditEvents,
 	communicationOutbox,
 	communicationTasks,
-	patients,
 } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -58,6 +63,35 @@ import type {
 } from "./types.js";
 
 const logger = createApiLogger("communicationsDispatcherCore");
+
+const APPOINTMENT_REMINDER_DEDUPE_RE =
+	/^reminder:(?:appointment:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):/i;
+const REMINDABLE_APPOINTMENT_STATUSES = new Set(["planned", "confirmed"]);
+const NON_REMINDABLE_STATUS_LABELS: Readonly<Record<string, string>> = {
+	arrived: "пациент уже пришёл",
+	in_treatment: "приём уже идёт",
+	completed: "приём завершён",
+	cancelled: "приём отменён",
+	no_show: "неявка на приём",
+};
+const NON_CONTACTABLE_REASON_LABELS: Readonly<Record<PatientNonContactableReason, string>> = {
+	deceased: "Пациент умер: отправка сообщений запрещена.",
+	merged: "Карта пациента объединена с другой: отправка сообщений запрещена.",
+	blacklisted: "Пациент в чёрном списке: отправка сообщений запрещена.",
+	archived: "Пациент в архиве: отправка сообщений запрещена.",
+};
+
+function extractReminderAppointmentId(row: OutboxRow): string | null {
+	if (
+		row.attributionKind === "appointment" &&
+		row.attributionEntityId &&
+		isValidUuid(row.attributionEntityId)
+	) {
+		return row.attributionEntityId.trim();
+	}
+	const match = row.dedupeKey ? APPOINTMENT_REMINDER_DEDUPE_RE.exec(row.dedupeKey) : null;
+	return match?.[1] ?? null;
+}
 
 function parseTelegramReplyMarkup(raw: unknown): TelegramReplyMarkup | undefined {
 	if (!isPlainRecord(raw)) {
@@ -352,13 +386,24 @@ export async function processRow(
 		return "suppressed";
 	}
 
-	if (row.patientId && context.archivedPatientIds?.has(row.patientId)) {
-		await markSuppressed(
-			row,
-			"Пациент в архиве: отправка сообщений запрещена.",
-			now,
-		);
-		return "suppressed";
+	if (row.patientId) {
+		const restrictionReason = context.nonContactablePatients?.get(row.patientId);
+		if (restrictionReason) {
+			await markSuppressed(
+				row,
+				NON_CONTACTABLE_REASON_LABELS[restrictionReason],
+				now,
+			);
+			return "suppressed";
+		}
+		if (context.archivedPatientIds?.has(row.patientId)) {
+			await markSuppressed(
+				row,
+				NON_CONTACTABLE_REASON_LABELS.archived,
+				now,
+			);
+			return "suppressed";
+		}
 	}
 
 	/*
@@ -449,6 +494,43 @@ export async function processRow(
 			now,
 		);
 		return "suppressed";
+	}
+
+	if (row.intent === "appointment_confirmation") {
+		const appointmentId = extractReminderAppointmentId(row);
+		if (appointmentId) {
+			const appointmentRow = await withTenantReadCtx(row.organizationId, async (tx) => {
+				const [found] = await tx
+					.select({ status: appointments.status })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, row.organizationId),
+							eq(appointments.id, appointmentId),
+						),
+					)
+					.limit(1);
+				return found ?? null;
+			});
+			if (!appointmentRow) {
+				await markSuppressed(
+					row,
+					"Напоминание отменено: запись на приём не найдена.",
+					now,
+				);
+				return "suppressed";
+			}
+			if (!REMINDABLE_APPOINTMENT_STATUSES.has(appointmentRow.status)) {
+				const statusLabel =
+					NON_REMINDABLE_STATUS_LABELS[appointmentRow.status] ?? appointmentRow.status;
+				await markSuppressed(
+					row,
+					`Напоминание отменено: ${statusLabel}.`,
+					now,
+				);
+				return "suppressed";
+			}
+		}
 	}
 
 	const attempt = row.attempts + 1;
@@ -833,22 +915,13 @@ export async function dispatchForOrganization(input: {
 					.filter((id): id is string => Boolean(id)),
 			),
 		];
-		const archivedRows =
+		const nonContactablePatients =
 			patientIds.length > 0
 				? await withTenantReadCtx(organizationId, (tx) =>
-						tx
-							.select({ id: patients.id })
-							.from(patients)
-							.where(
-								and(
-									eq(patients.organizationId, organizationId),
-									inArray(patients.id, patientIds),
-									eq(patients.status, "archived"),
-								),
-							),
+						loadNonContactablePatients(tx, organizationId, patientIds),
 					)
-				: [];
-		const archivedPatientIds = new Set(archivedRows.map((p) => p.id));
+				: new Map<string, PatientNonContactableReason>();
+		const archivedPatientIds = new Set(nonContactablePatients.keys());
 		const consents = await loadConsents(organizationId, patientIds);
 		const sentToday = await countSentToday(organizationId, patientIds, now);
 
@@ -861,6 +934,7 @@ export async function dispatchForOrganization(input: {
 			smsQuotaRemaining: smsQuota.remaining,
 			autopilotEnabled,
 			archivedPatientIds,
+			nonContactablePatients,
 		};
 
 		const unknownFailures = new Map<string, string[]>();

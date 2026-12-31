@@ -1,7 +1,7 @@
+import { isValidUuid } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
-import { UUID_REGEX } from "../../../services/telephony/telephonySecurity.js";
 import { asteriskAmiEventBodySchema } from "../types.js";
 
 function extractOrganizationIdParam(params: unknown): string | undefined {
@@ -17,7 +17,7 @@ export async function handleAsteriskAmiEvent(
 	tx?: TenantDb,
 ) {
 	const rawOrgId = extractOrganizationIdParam(request.params);
-	if (rawOrgId && !UUID_REGEX.test(rawOrgId)) {
+	if (rawOrgId && !isValidUuid(rawOrgId)) {
 		return reply.status(400).send({
 			error: "InvalidOrganizationId",
 			message: "organizationId must be a valid UUID format",

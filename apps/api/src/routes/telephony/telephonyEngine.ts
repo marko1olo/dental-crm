@@ -1,4 +1,4 @@
-import { parseStrictFiniteNumber } from "@dental/shared";
+import { isValidUuid, parseStrictFiniteNumber } from "@dental/shared";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import {
 	organizationExistsInTenantCtx,
@@ -6,7 +6,6 @@ import {
 } from "../../security/publicTokenResolver.js";
 import {
 	type NormalizedPhone,
-	UUID_REGEX,
 } from "../../services/telephony/telephonySecurity.js";
 import type { NormalizedCallAction, TelephonyProvider, TelephonyWebhookPayload } from "./types.js";
 
@@ -88,7 +87,7 @@ export async function resolveWebhookOrgId(
 	routeOrgId: string | undefined,
 	targetPhone: NormalizedPhone,
 ): Promise<string | null> {
-	if (routeOrgId && UUID_REGEX.test(routeOrgId)) {
+	if (routeOrgId && isValidUuid(routeOrgId)) {
 		return organizationExistsInTenantCtx(routeOrgId);
 	}
 	if (!targetPhone.isValid) {

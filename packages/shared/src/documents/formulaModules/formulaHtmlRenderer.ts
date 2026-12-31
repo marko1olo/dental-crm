@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../utils/strings.js";
 import type { GraphicalDentalFormulaOptions } from "./formulaTypes.js";
 import {
 	PERMANENT_UPPER_RIGHT,
@@ -36,7 +37,7 @@ export function renderGraphicalDentalFormulaHtml(options: GraphicalDentalFormula
   <!-- Заголовок схемы -->
   <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px; margin-bottom: 8px;">
     <div style="font-size: 9pt; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.3px;">
-      ${title}
+      ${escapeHtml(title)}
     </div>
     <div style="font-size: 8pt; color: #475569;">
       Индекс КПУ(з): <strong style="color: #0369a1; font-size: 9pt;">${stats.dmftTotal}</strong> (К=${stats.cariesCount + stats.pulpitisCount}, П=${stats.filledCount}, У=${stats.missingCount})

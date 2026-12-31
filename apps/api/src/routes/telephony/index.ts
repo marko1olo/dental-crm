@@ -40,7 +40,6 @@ export * from "./telephonyCallerLookupRoutes.js";
 export * from "./rfVpbxRoutes.js";
 export * from "./mobileCompanionHandler.js";
 export {
-	UUID_REGEX,
 	type NormalizedPhone,
 	normalizePhoneNumber,
 	authenticatePbxWebhook,

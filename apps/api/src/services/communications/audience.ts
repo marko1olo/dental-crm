@@ -30,10 +30,12 @@ import {
 	gte,
 	inArray,
 	isNotNull,
+	isNull,
 	ne,
 	type SQL,
 	sql,
 } from "drizzle-orm";
+import { sqlPatientNotDeceasedOrBlacklisted } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
@@ -471,7 +473,12 @@ export async function resolveAudience(
 			: (input.timeZone ?? null);
 
 		const filters: SQL[] = [eq(patients.organizationId, input.organizationId)];
-		filters.push(eq(patients.status, criteria.status ?? "active"));
+		const targetStatus = criteria.status ?? "active";
+		filters.push(eq(patients.status, targetStatus));
+		if (targetStatus === "active") {
+			filters.push(isNull(patients.mergedIntoPatientId));
+			filters.push(sqlPatientNotDeceasedOrBlacklisted());
+		}
 		if (criteria.patientIds && criteria.patientIds.length > 0) {
 			filters.push(inArray(patients.id, criteria.patientIds));
 		}
