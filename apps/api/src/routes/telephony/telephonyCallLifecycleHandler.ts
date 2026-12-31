@@ -63,7 +63,8 @@ const TELEPHONY_LIFECYCLE_PERMISSION = {
 } as const;
 
 const TELEPHONY_LIFECYCLE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readRawOrgIdParam(params: unknown): string | undefined {

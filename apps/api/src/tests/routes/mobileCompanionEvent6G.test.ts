@@ -18,8 +18,15 @@ import {
 	crmLeads,
 	organizations,
 	patients,
+	users,
 } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -34,8 +41,12 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 	const orgA = fixtureUuid("mobileCompanion6G", 1);
 	const orgB = fixtureUuid("mobileCompanion6G", 2);
 	const patientAId = fixtureUuid("mobileCompanion6G", 3);
+	const ownerAId = fixtureUuid("mobileCompanion6G", 4);
+	const ownerBId = fixtureUuid("mobileCompanion6G", 5);
 	let tokenA: string;
 	let tokenB: string;
+	let staffTokenA: string;
+	let staffTokenB: string;
 	const broadcasted: Array<{ orgId: string; type: string; payload: unknown }> = [];
 	const origBroadcast = wsBroker.broadcastToOrganization.bind(wsBroker);
 
@@ -47,6 +58,15 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 				id: orgA,
 				name: "Клиника А (Zero-ATS)",
 				loginId: `mc-org-a-${Date.now()}`,
+			});
+			await tx.insert(users).values({
+				id: ownerAId,
+				organizationId: orgA,
+				fullName: "Владелец А (Zero-ATS)",
+				email: "owner-mc-a@test.local",
+				role: "owner",
+				isActive: true,
+				isMedicalWorker: false,
 			});
 			await tx.insert(patients).values({
 				id: patientAId,
@@ -63,6 +83,15 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 				name: "Клиника Б (Isolation)",
 				loginId: `mc-org-b-${Date.now()}`,
 			});
+			await tx.insert(users).values({
+				id: ownerBId,
+				organizationId: orgB,
+				fullName: "Владелец Б (Isolation)",
+				email: "owner-mc-b@test.local",
+				role: "owner",
+				isActive: true,
+				isMedicalWorker: false,
+			});
 		});
 
 		tokenA = signToken(
@@ -75,6 +104,28 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 			authTokenSecret(),
 			3600,
 		);
+		staffTokenA = (
+			await issueStaffSession({
+				organizationId: orgA,
+				user: {
+					id: ownerAId,
+					role: "owner",
+					fullName: "Владелец А (Zero-ATS)",
+					isMedicalWorker: false,
+				},
+			})
+		).staffToken;
+		staffTokenB = (
+			await issueStaffSession({
+				organizationId: orgB,
+				user: {
+					id: ownerBId,
+					role: "owner",
+					fullName: "Владелец Б (Isolation)",
+					isMedicalWorker: false,
+				},
+			})
+		).staffToken;
 
 		wsBroker.broadcastToOrganization = ((orgId: string, event: { type: string; payload: unknown }) => {
 			broadcasted.push({ orgId, type: event.type, payload: event.payload });
@@ -88,6 +139,7 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 	after(async () => {
 		wsBroker.broadcastToOrganization = origBroadcast;
 		await app.close();
+		invalidateStaffSessionCache();
 		await purgeFixtureOrganizations([orgA, orgB]);
 	});
 
@@ -99,10 +151,21 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 		});
 		assert.equal(unauth.statusCode, 401);
 
-		const emptyStatus = await app.inject({
+		const bareStatus = await app.inject({
 			method: "GET",
 			url: "/api/telephony/mobile-companion/status",
 			headers: { authorization: `Bearer ${tokenB}` },
+		});
+		assert.equal(bareStatus.statusCode, 401);
+		assert.equal(JSON.parse(bareStatus.body).error, "StaffAuthRequired");
+
+		const emptyStatus = await app.inject({
+			method: "GET",
+			url: "/api/telephony/mobile-companion/status",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: tokenB,
+				[STAFF_TOKEN_HEADER]: staffTokenB,
+			},
 		});
 		assert.equal(emptyStatus.statusCode, 200);
 		const body = JSON.parse(emptyStatus.body);
@@ -230,14 +293,20 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 		const statusB = await app.inject({
 			method: "GET",
 			url: "/api/telephony/mobile-companion/status",
-			headers: { authorization: `Bearer ${tokenB}` },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: tokenB,
+				[STAFF_TOKEN_HEADER]: staffTokenB,
+			},
 		});
 		assert.equal(JSON.parse(statusB.body).totalEvents24h, 0);
 
 		const statusA = await app.inject({
 			method: "GET",
 			url: "/api/telephony/mobile-companion/status",
-			headers: { authorization: `Bearer ${tokenA}` },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: tokenA,
+				[STAFF_TOKEN_HEADER]: staffTokenA,
+			},
 		});
 		const statusABody = JSON.parse(statusA.body);
 		assert.equal(statusABody.connectedDevices.length, 1);
@@ -320,7 +389,10 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 		const statusA = await app.inject({
 			method: "GET",
 			url: "/api/telephony/mobile-companion/status",
-			headers: { authorization: `Bearer ${tokenA}` },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: tokenA,
+				[STAFF_TOKEN_HEADER]: staffTokenA,
+			},
 		});
 		const statusABody = JSON.parse(statusA.body);
 		assert.ok(statusABody.missedCalls24h >= 2);

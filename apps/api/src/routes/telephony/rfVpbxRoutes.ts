@@ -29,7 +29,8 @@ import {
 const logger = createApiLogger("rfVpbxRoutes");
 
 const VPBX_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const providerParamSchema = z

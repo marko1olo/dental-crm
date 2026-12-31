@@ -37,7 +37,8 @@ import { intentSchema } from "../outbox/types.js";
 const logger = createApiLogger("messengerBridgeRoutes");
 
 const BRIDGE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const providerParamSchema = z

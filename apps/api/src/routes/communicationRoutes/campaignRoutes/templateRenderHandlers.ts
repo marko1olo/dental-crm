@@ -10,7 +10,8 @@ export function registerTemplateRenderHandlers(app: FastifyInstance): void {
 		path: "/api/communications/templates/render",
 		permission: { anyOf: ["clinical.read", "communications.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ principal, organizationId, tx, req, reply }) => {
 		const normalizedRole = principal.role.toLowerCase();

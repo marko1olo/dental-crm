@@ -19,7 +19,8 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		path: `${prefix}/:patientId/deduct-materials`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -77,7 +78,8 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		path: `${prefix}/:patientId/stages/advance`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -198,7 +200,8 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		path: `${prefix}/:patientId/rebracket`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,

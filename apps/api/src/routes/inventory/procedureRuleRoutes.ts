@@ -71,11 +71,13 @@ export function resolveRuleUnitCost(row: {
 }
 
 const INVENTORY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 class ProcedureRuleRouteError extends Error {

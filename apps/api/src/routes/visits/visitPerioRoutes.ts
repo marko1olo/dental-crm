@@ -16,7 +16,8 @@ import {
 } from "../../services/periodontogramService.js";
 
 const VISIT_PERIO_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

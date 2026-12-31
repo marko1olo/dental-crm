@@ -5,7 +5,8 @@ import { handleApplyPlanItemsToVisit } from "./visitWorkOrderApplyPlanHandler.js
 import { handleCompleteVisitWorkOrder } from "./visitWorkOrderCompleteHandler.js";
 
 const VISIT_WORK_ORDER_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const workOrderParamsSchema = {

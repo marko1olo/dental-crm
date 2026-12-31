@@ -14,7 +14,8 @@ import { resolveOperationalVaultSecret } from "../../services/settings/clinicSec
 import { connectBotSchema, testVkMessageSchema, verifyBotSchema } from "./schemas.js";
 
 const VK_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function buildSafeVkWebhookUrl(

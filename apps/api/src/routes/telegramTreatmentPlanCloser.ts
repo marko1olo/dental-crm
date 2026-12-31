@@ -62,7 +62,8 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 		path: "/api/telegram/treatment-plans/pending/:patientId",
 		permission: { anyOf: ["clinical.read", "communications.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 
@@ -99,7 +100,8 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 		path: "/api/telegram/treatment-plans/:planId/installment-calc",
 		permission: { anyOf: ["clinical.read", "communications.read", "finance.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 
@@ -172,7 +174,8 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 		path: "/api/telegram/treatment-plans/:planId/send-followup",
 		permission: { anyOf: ["communications.write", "clinical.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 

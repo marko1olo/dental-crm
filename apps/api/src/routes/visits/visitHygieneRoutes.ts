@@ -10,7 +10,8 @@ import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 
 const VISIT_HYGIENE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readVisitParam(rawParams: unknown, key: string): string {

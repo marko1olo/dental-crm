@@ -128,11 +128,13 @@ function readHeaderIdempotencyKey(req: FastifyRequest): string | undefined {
 }
 
 const INVENTORY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function resolveScopedOrgId(req: FastifyRequest, rep: FastifyReply, resolved: string): string | null {

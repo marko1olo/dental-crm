@@ -8,7 +8,8 @@ import {
 } from "../../db/visitsQuery.js";
 
 const VISIT_QUALITY_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const visitQualityControlBodySchema = z

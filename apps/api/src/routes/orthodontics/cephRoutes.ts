@@ -65,7 +65,8 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 			path: "/api/orthodontics/ceph/detect-landmarks",
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		bodyLimit: CEPHA29_MAX_BASE64_CHARS + 256 * 1024,
 		bodySchema: cepha29DetectRequestSchema,
@@ -182,7 +183,8 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 		path: `${prefix}/:patientId/ceph-analysis`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "optional_header",
 		paramsSchema: patientParamsSchema,
@@ -311,7 +313,8 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 		path: `${prefix}/:patientId/ceph-analysis`,
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: patientParamsSchema,
 		validationErrorMessage: "Некорректный идентификатор пациента",

@@ -11,7 +11,8 @@ import { VkApiClient } from "../../services/bots/VkApiClient.js";
 import { connectAccountSchema } from "./schemas.js";
 
 const VK_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export function registerVkAccountRoutes(server: FastifyInstance): void {

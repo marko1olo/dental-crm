@@ -90,7 +90,7 @@ export async function registerOrthoCoursesRoutes(
 		method: "GET",
 		path: "/api/ortho/courses/:patientId",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		paramsSchema: patientIdParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
 			try {
@@ -131,7 +131,7 @@ export async function registerOrthoCoursesRoutes(
 		method: "POST",
 		path: "/api/ortho/courses/:id/terminate-zozpp/preview",
 		permission: "finance.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		paramsSchema: courseIdParamsSchema,
 		bodySchema: terminateOrthoZozppPreviewBodySchema,
 		handler: async ({ tx, organizationId, params, body, reply }) => {

@@ -20,7 +20,8 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 		permission: "communications.write",
 		idempotency: "optional_header",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		onHandlerError: (error, reply) => {
 			if (error instanceof CommunicationTaskNotFoundError) {

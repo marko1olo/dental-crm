@@ -18,7 +18,8 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 		path: `${prefix}/:patientId/archwire-change`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -275,7 +276,8 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 		path: `${prefix}/:patientId/ligatures-activate`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,

@@ -14,7 +14,8 @@ import { inventoryDeductBatchBodySchema, inventoryDeductItemSchema } from "../ty
 import { executeFefoBatchDeduction } from "./writeOffFefoExecution.js";
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const idempotencyKeyFieldSchema = z

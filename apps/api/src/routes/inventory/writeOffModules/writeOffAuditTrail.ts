@@ -20,7 +20,8 @@ import { visitDeductWithOptionalNormsSchema } from "../consumables/types.js";
 import { normalizeVisitDeductionBody } from "./writeOffValidation.js";
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export async function handleDeductVisitRequest(

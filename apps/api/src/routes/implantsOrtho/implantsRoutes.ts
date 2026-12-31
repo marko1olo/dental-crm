@@ -97,7 +97,7 @@ export async function registerImplantPassportRoutes(
 		method: "GET",
 		path: "/api/clinical/implants/:patientId/passports",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		paramsSchema: patientIdParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
 			try {

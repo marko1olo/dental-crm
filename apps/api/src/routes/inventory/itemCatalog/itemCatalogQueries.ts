@@ -16,7 +16,8 @@ import {
 import { ReorderSuggestionService } from "../../../services/reorderSuggestionService.js";
 
 const INVENTORY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export const calculateAlertsFromItems = (

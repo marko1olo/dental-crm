@@ -34,7 +34,13 @@ const MOBILE_COMPANION_PROVIDER = "mobile_companion";
 const MOBILE_COMPANION_CALL_PREFIX = "mc:";
 const DEVICE_TAG_RE = /^\[device:([^\]]{1,80})\]\s*/;
 
-const MOBILE_COMPANION_AUTH = {
+const MOBILE_COMPANION_ADMIN_AUTH = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
+} as const;
+
+// Zero-ATS Android companion bridge uses paired clinic/device token (role: "clinic", pairedDevice).
+const MOBILE_COMPANION_DEVICE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
 
@@ -141,7 +147,7 @@ export const mobileCompanionRoutes: FastifyPluginAsync = async (server) => {
 		permission: {
 			anyOf: ["communications.read", "clinical.read", "settings.read"],
 		},
-		authOptions: MOBILE_COMPANION_AUTH,
+		authOptions: MOBILE_COMPANION_ADMIN_AUTH,
 		handler: async ({ organizationId, tx }) => {
 			const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 			const rows = await tx
@@ -212,7 +218,7 @@ export const mobileCompanionRoutes: FastifyPluginAsync = async (server) => {
 		method: "POST",
 		path: "/mobile-companion/event",
 		permission: { anyOf: ["communications.write", "schedule.write"] },
-		authOptions: MOBILE_COMPANION_AUTH,
+		authOptions: MOBILE_COMPANION_DEVICE_AUTH,
 		idempotency: "optional_header",
 		bodySchema: mobileCompanionEventBodySchema,
 		handler: async ({ organizationId, tx, body, request, reply }) => {

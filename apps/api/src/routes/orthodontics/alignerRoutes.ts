@@ -17,7 +17,8 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 		path: `${prefix}/:patientId/progress`,
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: patientParamsSchema,
 		validationErrorMessage: "Некорректный идентификатор пациента",
@@ -63,7 +64,8 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 		path: `${prefix}/:patientId/aligners/issue-set`,
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,

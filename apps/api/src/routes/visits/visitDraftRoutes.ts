@@ -25,7 +25,8 @@ const visitMutationRouteSchema: Record<string, unknown> = {
 };
 
 const VISIT_DRAFT_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export function registerVisitDraftRoutes(app: FastifyInstance) {

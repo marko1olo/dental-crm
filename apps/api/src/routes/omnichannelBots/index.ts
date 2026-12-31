@@ -43,7 +43,8 @@ import {
 } from "./schemas.js";
 
 const BOTS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const webhookParamsSchema = z.object({

@@ -10,7 +10,8 @@ import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { resolveDefaultChairForCreate } from "../appointments/queries/appointmentDefaults.js";
 
 const VISIT_QUICK_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readRecordString(obj: unknown, key: string): string {

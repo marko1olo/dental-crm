@@ -10,7 +10,8 @@ import { defineTenantQuery } from "../../core/routeFactories.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
 
 const CALLER_LOOKUP_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 };
 
 function readQueryStringField(query: unknown, key: string): string | undefined {

@@ -56,7 +56,8 @@ export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {
 }
 
 const TELEPHONY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 };
 
 export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async (server, options) => {

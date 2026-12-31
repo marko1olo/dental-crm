@@ -21,7 +21,8 @@ import { requireSafeKopecksNumber } from "./procedureRuleRoutes.js";
 import { inventoryStockBodySchema } from "./types.js";
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const stockAdjustParamsSchema = z.object({

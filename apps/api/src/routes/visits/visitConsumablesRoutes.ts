@@ -39,7 +39,8 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { executeFefoBatchDeduction } from "../inventory/writeOffModules/writeOffFefoExecution.js";
 
 const VISIT_CONSUMABLES_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const consumablesItemSchema = z

@@ -86,7 +86,8 @@ export async function registerMediaHandlerRoutes(
 		path: "/api/whatsapp/media/upload",
 		permission: "communications.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		bodyLimit: 24 * 1024 * 1024,
 		schema: {

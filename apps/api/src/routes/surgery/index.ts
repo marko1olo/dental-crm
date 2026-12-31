@@ -142,7 +142,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/surgery/protocols",
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "optional_header",
 		bodySchema: createSurgicalProtocolSchema,
@@ -658,7 +659,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/surgery/materials/quick-deduct",
 		permission: "clinical.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "optional_header",
 		bodySchema: surgicalQuickDeductSchema,
@@ -716,7 +718,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/surgery/materials/overdraft-status",
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		query: async ({ tx, organizationId: orgId }) => {
 			const items = await inventoryQuery.getInventoryItems(orgId, tx);

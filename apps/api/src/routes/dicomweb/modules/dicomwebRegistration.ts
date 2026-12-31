@@ -33,7 +33,8 @@ type FrameParams = {
 };
 
 const DICOM_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function createDicomReadCheck(protectedArea: string) {

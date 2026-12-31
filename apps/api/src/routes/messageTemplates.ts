@@ -91,7 +91,8 @@ export async function registerMessageTemplateRoutes(
 	deps: MessageTemplateRouteDeps = {},
 ) {
 	const templateAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 	const readPermission = {
 		anyOf: ["communications.read", "settings.read"],

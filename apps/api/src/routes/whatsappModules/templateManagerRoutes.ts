@@ -69,7 +69,8 @@ export async function registerTemplateManagerRoutes(
 		path: "/api/whatsapp/templates/sync",
 		permission: "communications.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, reply }) => {

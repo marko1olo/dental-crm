@@ -23,7 +23,8 @@ const chatSendSchema = z
 	.strict();
 
 const CHAT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const CHAT_READ_AUTH = {

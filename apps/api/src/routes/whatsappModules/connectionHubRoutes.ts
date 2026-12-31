@@ -27,7 +27,8 @@ import {
 } from "./types.js";
 
 const WA_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const WA_WRITE_AUTH = {

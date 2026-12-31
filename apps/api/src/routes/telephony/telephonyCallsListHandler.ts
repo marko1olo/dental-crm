@@ -60,7 +60,7 @@ export async function telephonyCallsListHandler(
 			request,
 			reply,
 			{ anyOf: ["communications.read", "clinical.read"] },
-			{ allowClinicTokenWithoutStaff: true },
+			{ requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		);
 		if (!verified) return;
 		orgId = verified.organizationId;

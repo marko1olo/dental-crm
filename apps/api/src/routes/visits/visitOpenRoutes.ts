@@ -10,7 +10,8 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { sendVisitOpenError } from "./visitOpenErrors.js";
 
 const VISIT_OPEN_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const appointmentIdParamsSchema = z.object({

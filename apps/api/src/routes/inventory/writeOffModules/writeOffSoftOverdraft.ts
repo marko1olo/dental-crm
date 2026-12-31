@@ -13,7 +13,8 @@ import { fefoStockService } from "../../../services/inventory/fefoStockService.j
 import { handleDeductRequest } from "./writeOffFefoParties.js";
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export const softOverdraftDeductSchema = z.object({

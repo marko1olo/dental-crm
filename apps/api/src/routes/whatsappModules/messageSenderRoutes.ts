@@ -75,7 +75,8 @@ export async function registerMessageSenderRoutes(
 		path: "/api/whatsapp/send",
 		permission: "communications.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			if (!orgId) {

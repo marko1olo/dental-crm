@@ -10,7 +10,8 @@ export function registerCampaignConsentHandlers(app: FastifyInstance): void {
 		path: "/api/communications/campaigns/consents/:patientId",
 		permission: { anyOf: ["clinical.read", "communications.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ organizationId, tx, request, reply }) => {
 			const paramsParsed = patientIdParamSchema.safeParse(request.params);

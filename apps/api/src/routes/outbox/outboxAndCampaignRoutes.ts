@@ -43,7 +43,8 @@ import {
 } from "./types.js";
 
 const OUTBOX_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const outboxMutationSchema = {
