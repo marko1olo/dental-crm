@@ -1,5 +1,5 @@
 import { CalendarCheck, MoreHorizontal, PhoneCall, PhoneForwarded, UserCheck } from "lucide-react";
-import React from "react";
+import React, { useRef } from "react";
 import { IncomingCallBadgeMoreMenu } from "../IncomingCallBadgeMoreMenu";
 import { initiateOutboundCall } from "../initiateOutboundCall";
 import { DenteButton } from "../../ui/DenteButton";
@@ -37,6 +37,7 @@ export function IncomingCallActionFooter({
 		handleAnswerCall,
 	} = ctrl;
 
+	const moreAnchorRef = useRef<HTMLDivElement | null>(null);
 	if (!currentCall) return null;
 
 	const handleCallback = () => {
@@ -48,7 +49,7 @@ export function IncomingCallActionFooter({
 	};
 
 	return (
-		<div className="flex flex-col gap-2 pt-1.5 border-t border-[var(--line,#e2e8f0)]" data-testid="incoming-call-action-footer">
+		<div className="flex flex-col gap-2 pt-1.5 border-t border-[var(--line)]" data-testid="incoming-call-action-footer">
 			{/* Action Buttons Row: Strictly 1 Primary CTA button (var(--primary)) + neutral secondary actions */}
 			<div className="flex items-center gap-1.5 sm:gap-2">
 				{/* 1. Primary CTA: Single teal button for instant booking */}
@@ -102,12 +103,14 @@ export function IncomingCallActionFooter({
 				</DenteButton>
 
 				{/* 4. More Actions Button */}
-				<div className="relative shrink-0" data-badge-more-container="true">
+				<div ref={moreAnchorRef} className="relative shrink-0" data-badge-more-container="true">
 					<DenteButton
 						variant="secondary"
 						size="md"
 						type="button"
 						onClick={() => setShowBadgeMoreMenu((prev) => !prev)}
+						aria-expanded={showBadgeMoreMenu}
+						aria-haspopup="menu"
 						className="icon-button min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] sm:h-9 sm:w-9 px-0 rounded-xl"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
@@ -118,6 +121,7 @@ export function IncomingCallActionFooter({
 
 					{showBadgeMoreMenu && (
 						<IncomingCallBadgeMoreMenu
+							anchorRef={moreAnchorRef}
 							isKnownPatient={isKnownPatient}
 							callAttribution={callAttribution}
 							currentCall={currentCall}

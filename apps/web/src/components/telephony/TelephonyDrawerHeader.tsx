@@ -1,5 +1,5 @@
 import { Check, MoreHorizontal, User, X } from "lucide-react";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import type { IncomingCallPayload, PatientUpcomingAppointmentSummary } from "../../store/telephonyTypes";
 import type { CallAttribution } from "./telephonyAttribution";
 import { TelephonyDrawerMoreMenu } from "./drawerModules/TelephonyDrawerMoreMenu";
@@ -30,6 +30,7 @@ export function TelephonyDrawerHeader({
 	isCallAnswered, onToggleTransferPanel, onToggleOutcomePanel, onOpenFullPatientView,
 }: TelephonyDrawerHeaderProps) {
 	const [showMoreMenu, setShowMoreMenu] = useState(false);
+	const moreAnchorRef = useRef<HTMLDivElement | null>(null);
 
 	return (
 		<div className="shrink-0 p-4 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--paper-soft)]">
@@ -53,12 +54,14 @@ export function TelephonyDrawerHeader({
 			</div>
 
 			<div className="flex items-center gap-1">
-				<div className="relative">
+				<div ref={moreAnchorRef} className="relative">
 					<DenteButton
 						variant="ghost"
 						size="md"
 						type="button"
 						onClick={() => setShowMoreMenu((prev) => !prev)}
+						aria-expanded={showMoreMenu}
+						aria-haspopup="menu"
 						className="min-h-[44px] min-w-[44px] px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
@@ -66,6 +69,7 @@ export function TelephonyDrawerHeader({
 					/>
 					{showMoreMenu && (
 						<TelephonyDrawerMoreMenu
+							anchorRef={moreAnchorRef}
 							isKnownPatient={isKnownPatient}
 							callAttribution={callAttribution}
 							currentCall={currentCall}

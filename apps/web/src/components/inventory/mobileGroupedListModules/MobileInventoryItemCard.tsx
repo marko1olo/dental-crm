@@ -83,7 +83,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 							<span className="mobile-inventory-stock-highlight whitespace-nowrap">{item.stockQuantity} {formattedUnit}</span>
 						</div>
 						{item.lotNumber && (
-							<div className="text-[11px] font-mono text-[var(--ink-muted)] mt-0.5 break-all">
+							<div className="text-[11px] font-mono text-[var(--ink-muted)] mt-0.5 break-words">
 								{item.lotNumber}
 							</div>
 						)}

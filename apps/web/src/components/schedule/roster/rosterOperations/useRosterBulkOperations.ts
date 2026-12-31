@@ -70,7 +70,7 @@ export function useRosterBulkOperations({
 	const handleApplyPreset = (preset: "five_day" | "two_two" | "morning" | "evening" | "full_day", label: string) => {
 		const filled = generateWeeklyScheduleForStaffAndCabinets(weekStartDateIso, staffList, cabinets, preset);
 		setShifts((prev) => [...prev.filter((s) => s.dateIso < weekStartDateIso || s.dateIso > weekEndDateIso), ...filled]);
-		setNotification({ type: "success", message: `Применен шаблон смен: ${label} (${filled.length} смен)` });
+		setNotification({ type: "success", message: `Применён шаблон смен: ${label} (${filled.length} смен)` });
 		setTimeout(() => setNotification(null), 3000);
 	};
 

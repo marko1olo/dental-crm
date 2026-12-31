@@ -148,7 +148,8 @@ describe("B2B UI Polish — Lab, Mobile Inventory, ChairsidePriceEditor, Sidebar
 				organizationId: "01945000-0000-7000-8000-000000000901",
 			}),
 		);
-		assert.ok(pageHtml.includes("Онлайн-запись на приём"));
+		assert.ok(pageHtml.includes("Запись на приём"));
+		assert.ok(pageHtml.includes("Онлайн-запись в клинику"));
 	});
 
 	it("2. ChairsidePriceEditor renders 0px error noise when valid, and full-width role=alert outside narrow input on invalid value", () => {
@@ -267,7 +268,8 @@ describe("B2B UI Polish — Lab, Mobile Inventory, ChairsidePriceEditor, Sidebar
 		);
 		assert.ok(tableHtml.includes("table-fixed"), "LabOrdersTable must use deterministic table-fixed layout");
 		assert.ok(tableHtml.includes("Припасовка"), "Refitting action button label must be intact");
-		assert.ok(tableHtml.includes("Запись"), "Ready order action button label must be intact");
+		assert.ok(tableHtml.includes("Записать"), "Ready order action button label must be intact");
+		assert.ok(tableHtml.includes("Сдать"), "Install action button label must be intact");
 		assert.ok(tableHtml.includes("Печать"), "Print action button label must be intact");
 		assert.equal(tableHtml.includes("bg-[var(--primary)]"), false, "Table rows must not contain Primary CTA buttons");
 	});

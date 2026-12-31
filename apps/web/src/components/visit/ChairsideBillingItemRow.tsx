@@ -3,7 +3,7 @@
  * Single item row in Chairside Service Billing list with inline price editing.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, ShieldCheck, Trash2 } from "lucide-react";
 import { getServiceBomMaterials, type ServiceBomMaterial } from "./chairsideBomMaterials.js";
 import { ChairsideBomChips } from "./ChairsideBomChips.js";
@@ -33,6 +33,36 @@ export interface ChairsideBillingItemRowProps {
 	hasOverdraftWarning?: boolean;
 }
 
+export interface DelayedRemoveScheduler {
+	readonly schedule: (id: string) => void;
+	readonly cancel: () => void;
+	readonly hasPending: () => boolean;
+}
+
+export function createDelayedRemoveScheduler(
+	onRemove: (id: string) => void,
+	delayMs = 180,
+): DelayedRemoveScheduler {
+	let timerId: ReturnType<typeof setTimeout> | null = null;
+	const cancel = (): void => {
+		if (timerId !== null) {
+			clearTimeout(timerId);
+			timerId = null;
+		}
+	};
+	return {
+		schedule: (id: string): void => {
+			cancel();
+			timerId = setTimeout(() => {
+				timerId = null;
+				onRemove(id);
+			}, delayMs);
+		},
+		cancel,
+		hasPending: (): boolean => timerId !== null,
+	};
+}
+
 export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = ({
 	item, index, isWarranty100, readOnly = false, onToggleWarranty, onQuantityChange, onStepPrice,
 	onPriceChange, onRemoveService, onStornoService, onOpenMaterialDeduction,
@@ -45,6 +75,16 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 	const showOverdraft = Boolean(hasOverdraftWarning || item.isOverdraft || item.hasOverdraft || bomMaterials.some((m) => m.isOverdraft));
 	const [isCollapsing, setIsCollapsing] = useState(false);
 	const [isFittingDone, setIsFittingDone] = useState(Boolean(item.fittingConfirmed));
+	const onRemoveRef = useRef(onRemoveService);
+	onRemoveRef.current = onRemoveService;
+	const removeSchedulerRef = useRef<DelayedRemoveScheduler | null>(null);
+
+	useEffect(() => {
+		return () => {
+			removeSchedulerRef.current?.cancel();
+			removeSchedulerRef.current = null;
+		};
+	}, []);
 
 	const handleRemove = () => {
 		if (isCollapsing) return;
@@ -53,7 +93,10 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 		if (typeof window !== "undefined") {
 			emitClinicEvent("service:storno", { serviceId: item.id, serviceTitle: item.title, code804n: item.code804n, toothCode: item.toothCode, quantity: item.quantity, materials: bomMaterials, timestamp: new Date().toISOString() });
 		}
-		setTimeout(() => onRemoveService(item.id), 180);
+		if (!removeSchedulerRef.current) {
+			removeSchedulerRef.current = createDelayedRemoveScheduler((id) => onRemoveRef.current(id), 180);
+		}
+		removeSchedulerRef.current.schedule(item.id);
 	};
 
 	return (

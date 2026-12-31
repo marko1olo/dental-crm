@@ -374,13 +374,8 @@ describe("Batch 376 — 12 visit/settings/stage/pipeline files zero raw 500/15, 
 				activeAppointment: { stageNumber: 1, durationMinutes: 45 },
 			}),
 		);
-		// VisitPlanStageHandoffChips (sibling outside B376 12-file scope) still holds legacy `text-emerald-600`/`--muted,#64748b`; strip that child nav for banner-only assertions.
-		const handoffBannerOnly = handoffHtml.replace(
-			/<div[^>]*data-testid="handoff-stage-chips-selector"[\s\S]*?<\/div>/,
-			"",
-		);
-		assert.equal(RAW_TW_PALETTE_RE.test(handoffBannerOnly), false);
-		assert.equal(VAR_FALLBACK_RE.test(handoffBannerOnly), false);
+		assert.equal(RAW_TW_PALETTE_RE.test(handoffHtml), false);
+		assert.equal(VAR_FALLBACK_RE.test(handoffHtml), false);
 		assert.ok(
 			handoffHtml.includes(
 				'bg-[var(--paper)] shrink-0"><span data-testid="handoff-stage-completed-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]',
