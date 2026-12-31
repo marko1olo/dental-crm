@@ -1,13 +1,20 @@
-import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { generateUuidV7, multiplyKopecksFractional } from "@dental/shared";
 import { evaluateClinicalRulesInDb } from "../../../../db/clinicalQuery.js";
 import type { TenantDb } from "../../../../db/rls.js";
-import { serviceCatalogItems, treatmentItems, treatmentPlans } from "../../../../db/schema.js";
+import {
+	patientInvoices,
+	payments,
+	serviceCatalogItems,
+	treatmentItems,
+	treatmentPlans,
+} from "../../../../db/schema.js";
 import { chargeLineKopecks, rublesFromKopecks } from "../../../../money/patientDebt.js";
 import {
 	LEDGER_STATUSES_OWNED_BY_PLAN,
 	UUID_SHAPE,
 } from "../../../odontogram/types.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import {
 	batchSyncUpdateTreatmentItems,
 	chunkBatchRows,
@@ -391,7 +398,7 @@ export async function cancelRejectedPlanTierLedgerItems(
 		return 0;
 	}
 
-	// 1. Находим все отвергнутые планы в той же группе
+	// 1. Находим и блокируем все отвергнутые планы в той же группе в детерминированном порядке
 	const siblingPlans = await tx
 		.select({ id: treatmentPlans.id })
 		.from(treatmentPlans)
@@ -402,13 +409,104 @@ export async function cancelRejectedPlanTierLedgerItems(
 				eq(treatmentPlans.planGroupId, planGroupId),
 				ne(treatmentPlans.id, approvedPlanId),
 			),
-		);
+		)
+		.orderBy(asc(treatmentPlans.id))
+		.for("update");
 
 	if (siblingPlans.length === 0) {
 		return 0;
 	}
 
 	const siblingIds = siblingPlans.map((p) => p.id);
+
+	// 1а. Не даём молча отклонить тариф, если по нему уже есть выполненные позиции
+	const completedSiblingItems = await tx
+		.select({ id: treatmentItems.id })
+		.from(treatmentItems)
+		.where(
+			and(
+				eq(treatmentItems.organizationId, organizationId),
+				eq(treatmentItems.patientId, patientId),
+				inArray(treatmentItems.treatmentPlanId, siblingIds),
+				eq(treatmentItems.status, "completed"),
+			),
+		)
+		.limit(1);
+
+	if (completedSiblingItems.length > 0) {
+		throw new TreatmentPlanRouteError(
+			409,
+			"PlanTierHasCompletedItems",
+			"Нельзя переключить тариф: по предыдущему варианту плана уже есть выполненные процедуры. Сначала завершите расчёт или оформите корректировку.",
+		);
+	}
+
+	// 1б. Блокируем переключение при оплаченном счёте старого тарифа; неоплаченные счета старого тарифа аннулируем
+	const siblingInvoices = await tx
+		.select({
+			id: patientInvoices.id,
+			status: patientInvoices.status,
+			paidAt: patientInvoices.paidAt,
+		})
+		.from(patientInvoices)
+		.where(
+			and(
+				eq(patientInvoices.organizationId, organizationId),
+				eq(patientInvoices.patientId, patientId),
+				inArray(patientInvoices.treatmentPlanId, siblingIds),
+				notInArray(patientInvoices.status, ["voided", "cancelled"]),
+			),
+		)
+		.orderBy(asc(patientInvoices.id))
+		.limit(100)
+		.for("update");
+
+	if (siblingInvoices.length > 0) {
+		const siblingInvoiceIds = siblingInvoices.map((inv) => inv.id);
+		const paidRows = await tx
+			.select({ id: payments.id })
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					inArray(payments.invoiceId, siblingInvoiceIds),
+					eq(payments.status, "paid"),
+				),
+			)
+			.limit(1);
+
+		const hasPaidSiblingInvoice =
+			paidRows.length > 0 ||
+			siblingInvoices.some(
+				(inv) =>
+					inv.status === "paid" ||
+					inv.status === "partially_paid" ||
+					inv.paidAt !== null,
+			);
+
+		if (hasPaidSiblingInvoice) {
+			throw new TreatmentPlanRouteError(
+				409,
+				"PlanTierHasPaidInvoice",
+				"Нельзя переключить тариф: по предыдущему варианту плана уже есть оплаченный или частично оплаченный счёт. Сначала оформите возврат или перенос оплаты.",
+			);
+		}
+
+		await tx
+			.update(patientInvoices)
+			.set({
+				status: "voided",
+				updatedAt: new Date(),
+				isSynced: false,
+				version: sql`${patientInvoices.version} + 1`,
+			})
+			.where(
+				and(
+					eq(patientInvoices.organizationId, organizationId),
+					inArray(patientInvoices.id, siblingInvoiceIds),
+				),
+			);
+	}
 
 	// 2. Помечаем отвергнутые альтернативные планы как Rejected
 	await tx

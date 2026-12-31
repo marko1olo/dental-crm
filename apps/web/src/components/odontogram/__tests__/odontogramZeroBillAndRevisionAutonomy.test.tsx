@@ -107,7 +107,7 @@ describe("CLIN-03: Context Radial Menu Boundary Protection Math", () => {
 describe("CLIN-06: TOOTH_STATE_ACTIONS 12-Theme Semantic Token Palette", () => {
 	it("all TOOTH_STATE_ACTIONS specify semantic CSS variable tokens without raw Tailwind palette classes", () => {
 		const rawPaletteRe = /\b(?:rose|blue|amber|slate|indigo|sky|purple)-\d{2,3}\b/;
-		assert.equal(TOOTH_STATE_ACTIONS.length, 17);
+		assert.equal(TOOTH_STATE_ACTIONS.length, 18);
 		for (const action of TOOTH_STATE_ACTIONS) {
 			assert.equal(rawPaletteRe.test(action.className), false, `${action.state} leaked raw Tailwind palette: ${action.className}`);
 			assert.ok(action.className.includes("text-[var(--"), `${action.state} must use semantic text token`);

@@ -334,8 +334,8 @@ describe("Batch391: Odontogram emerald/amber-600 zero, Pediatric nested var zero
 		assert.ok(FRANKL_EXPRESS_ITEMS[3].activeClass.includes("text-[var(--success-ink)]"));
 	});
 
-	it("5. TOOTH_STATE_ACTIONS covers all 17 distinct clinical states using only 12-theme semantic tokens", () => {
-		assert.equal(TOOTH_STATE_ACTIONS.length, 17);
+	it("5. TOOTH_STATE_ACTIONS covers all 18 distinct clinical states using only 12-theme semantic tokens", () => {
+		assert.equal(TOOTH_STATE_ACTIONS.length, 18);
 		const seenStates = new Set<string>();
 		const classByState = new Map<string, string>();
 		for (const action of TOOTH_STATE_ACTIONS) {
@@ -364,6 +364,9 @@ describe("Batch391: Odontogram emerald/amber-600 zero, Pediatric nested var zero
 			["Filled", "Veneer"],
 			["Filled", "Inlay"],
 			["Crown", "Bridge"],
+			["Crown", "Planned_Crown"],
+			["Planned_Crown", "Implant"],
+			["Planned_Crown", "Planned_Implant"],
 			["Crown", "Implant"],
 			["Implant", "Planned_Implant"],
 			["Planned_Implant", "Retained"],

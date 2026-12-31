@@ -462,7 +462,11 @@ describe("Batch 328: var(--success|--success-soft,) sweep (22 files -> 0 outside
 		);
 
 		const runner = createHookRunner(() => useHygieneCalculations());
-		const hygiene = runner.render(undefined);
+		let hygiene = runner.render(undefined);
+		assert.equal(hygiene.silnessResult.score, null);
+		assert.equal(hygiene.silnessResult.ratingText, "Не измерено");
+		hygiene.handleSetIdealSilness();
+		hygiene = runner.rerender();
 		assert.equal(
 			hygiene.silnessResult.badgeClass,
 			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30",

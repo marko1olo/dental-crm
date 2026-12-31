@@ -11,9 +11,9 @@ import {
 import { resolveToothStatusBadge } from "../gate0/ToothStatusBadgeResolver";
 
 describe("Odontogram Clinical State Matrix & Badge Alignment", () => {
-	it("TOOTH_STATE_ACTIONS contains all 17 clinical states with compliant labels and classes", () => {
+	it("TOOTH_STATE_ACTIONS contains all 18 clinical states with compliant labels and classes", () => {
 		const expectedStates = [
-			{ state: "Healthy", label: "Здоров (0)" },
+			{ state: "Healthy", label: "Здоров (Зд)" },
 			{ state: "Caries", label: "Кариес (C)" },
 			{ state: "Defective_Restoration", label: "Дефект пломбы (Дп)" },
 			{ state: "Filled", label: "Пломба (П)" },
@@ -26,13 +26,14 @@ describe("Odontogram Clinical State Matrix & Badge Alignment", () => {
 			{ state: "Implant", label: "Имплантат (Им)" },
 			{ state: "Planned_Implant", label: "Имплант в плане" },
 			{ state: "Crown", label: "Коронка (К)" },
+			{ state: "Planned_Crown", label: "Коронка в плане (Кп)" },
 			{ state: "Bridge", label: "Искусственный (мост) (И)" },
 			{ state: "Veneer", label: "Винир (В)" },
 			{ state: "Inlay", label: "Вкладка (ВК)" },
 			{ state: "Retained", label: "Ретинированный (Р)" },
 		];
 
-		assert.equal(TOOTH_STATE_ACTIONS.length, 17);
+		assert.equal(TOOTH_STATE_ACTIONS.length, 18);
 		for (const exp of expectedStates) {
 			const action = TOOTH_STATE_ACTIONS.find((a) => a.state === exp.state);
 			assert.ok(action, `Action for state ${exp.state} must exist`);

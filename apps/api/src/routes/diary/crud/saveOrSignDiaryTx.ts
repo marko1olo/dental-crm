@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { visitDiaries, visitDiaryRevisions, visits } from "../../../db/schema.js";
+import { visitDiaries, visits } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger } from "../../../observability/index.js";
 import {
@@ -11,6 +11,7 @@ import {
 	runDiarySigningCeremony,
 	syncVisitEmkFromDiarySoap,
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
+import { archiveSignedDiaryRevisionInTx } from "../revisions/diaryReviseTransaction.js";
 import type { z } from "zod";
 import type { diaryUpsertSchema } from "../types.js";
 
@@ -22,6 +23,7 @@ export interface SaveOrSignOutcome {
 	diaryId: string;
 	signing: DiarySigningResult | null;
 	draftHash: string | null;
+	requiresResign: boolean;
 }
 
 export async function executeSaveOrSignDiaryTx(params: {
@@ -67,25 +69,6 @@ export async function executeSaveOrSignDiaryTx(params: {
 		if (existing) {
 			if (existing.isLocked && isSigning) {
 				throw new DiarySigningError("AlreadyLocked", "Дневник уже подписан.");
-			}
-			if (existing.isLocked) {
-				// Автономия врача (Мандат 8e, «Исправленному верить»):
-				// Не кирпичим врача ошибкой AlreadyLocked, а фиксируем ревизию в истории
-				await tx.insert(visitDiaryRevisions).values({
-					organizationId: orgId,
-					diaryId: existing.id,
-					previousComplaint: existing.complaint,
-					previousAnamnesis: existing.anamnesis,
-					previousStatusLocalis: existing.statusLocalis,
-					previousDiagnosisIcd10: existing.diagnosisIcd10,
-					previousDiagnosisTooth: existing.diagnosisTooth,
-					previousTreatmentDescription: existing.treatmentDescription,
-					previousComplications: existing.complications,
-					previousComorbidities: existing.comorbidities,
-					previousInstrumentTrayBarcode: existing.instrumentTrayBarcode,
-					revisionReason: "Клиническое дополнение дневника приёма врачом («Исправленному верить»)",
-					revisedByUserId: userId,
-				});
 			}
 
 			const priorVersion = existing.version ?? 1;
@@ -162,11 +145,17 @@ export async function executeSaveOrSignDiaryTx(params: {
 					: savedRow.diagnosisIcd10,
 			);
 		}
-		if (data.diagnosisIcd10) {
-			const key = targetTooth || "general";
-			toothDiagnosesMap.set(key, targetTooth ? `${data.diagnosisIcd10} (${targetTooth})` : data.diagnosisIcd10);
-		}
-		const consolidatedDiagnosis = Array.from(toothDiagnosesMap.values()).join(", ");
+		const consolidatedDiagnosis =
+			toothDiagnosesMap.size > 1
+				? Array.from(toothDiagnosesMap.values()).join(", ")
+				: "";
+		const singleToothDiagnosis =
+			toothDiagnosesMap.size === 1 ? savedRow.diagnosisTooth : null;
+		const resolvedVisitDiagnosis =
+			consolidatedDiagnosis ||
+			(savedRow.diagnosisIcd10 && singleToothDiagnosis
+				? `${savedRow.diagnosisIcd10} (${singleToothDiagnosis})`
+				: (savedRow.diagnosisIcd10 || data.diagnosisIcd10));
 
 		const rawDraftAutosave: unknown = currentVisit?.draftAutosave;
 		if (rawDraftAutosave !== undefined && rawDraftAutosave !== null && !isPlainRecord(rawDraftAutosave)) {
@@ -210,7 +199,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 				...(data.complaint !== undefined ? { complaint: data.complaint } : {}),
 				...(data.anamnesis !== undefined ? { anamnesis: data.anamnesis } : {}),
 				...(data.statusLocalis !== undefined ? { objectiveStatus: data.statusLocalis } : {}),
-				...(data.diagnosisIcd10 !== undefined ? { diagnosis: consolidatedDiagnosis || data.diagnosisIcd10 } : {}),
+				...(data.diagnosisIcd10 !== undefined ? { diagnosis: resolvedVisitDiagnosis } : {}),
 				...(data.treatmentDescription !== undefined ? { treatmentPlan: data.treatmentDescription } : {}),
 			},
 			baseRevision: currentVisit?.revision ?? null,
@@ -224,12 +213,13 @@ export async function executeSaveOrSignDiaryTx(params: {
 		if (data.complaint !== undefined) visitSyncData.complaint = data.complaint;
 		if (data.anamnesis !== undefined) visitSyncData.anamnesis = data.anamnesis;
 		if (data.statusLocalis !== undefined) visitSyncData.objectiveStatus = data.statusLocalis;
-		if (data.diagnosisIcd10 !== undefined) visitSyncData.diagnosis = consolidatedDiagnosis || data.diagnosisIcd10;
+		if (data.diagnosisIcd10 !== undefined) visitSyncData.diagnosis = resolvedVisitDiagnosis;
 		if (data.treatmentDescription !== undefined) visitSyncData.treatmentPlan = data.treatmentDescription;
 		await tx.update(visits).set(visitSyncData).where(and(eq(visits.id, data.visitId), eq(visits.organizationId, orgId)));
 
 		if (!isSigning) {
-			if (!savedRow) return { diaryId, signing: null, draftHash: null };
+			if (!savedRow) return { diaryId, signing: null, draftHash: null, requiresResign: false };
+			const revisedAt = new Date();
 			const draftHash = computeDiaryHash(
 				savedRow.visitId,
 				savedRow.patientId ?? "",
@@ -242,13 +232,37 @@ export async function executeSaveOrSignDiaryTx(params: {
 				savedRow.complications,
 				savedRow.comorbidities,
 			);
-			await tx.update(visitDiaries).set({ diaryHash: draftHash, updatedAt: new Date() }).where(and(eq(visitDiaries.id, diaryId), eq(visitDiaries.organizationId, orgId)));
+			const editedLockedDiary = Boolean(existing?.isLocked);
+			if (existing && editedLockedDiary) {
+				// Сохраняем криптодоказательство предыдущей подписанной редакции в цепочке ревизий и снимаем старую УКЭП с новой редакции
+				await archiveSignedDiaryRevisionInTx(tx, {
+					existing,
+					orgId,
+					userId,
+					newHash: draftHash,
+					revisionReason: "Клиническое дополнение дневника приёма врачом («Исправленному верить»)",
+					revisedAt,
+				});
+			}
+			await tx
+				.update(visitDiaries)
+				.set({
+					diaryHash: draftHash,
+					...(editedLockedDiary ? { cryptoSignaturePkcs7: null } : {}),
+					updatedAt: revisedAt,
+				})
+				.where(and(eq(visitDiaries.id, diaryId), eq(visitDiaries.organizationId, orgId)));
 			await syncVisitEmkFromDiarySoap(tx, {
-				visitId: savedRow.visitId, organizationId: orgId, complaint: savedRow.complaint, anamnesis: savedRow.anamnesis,
-				statusLocalis: savedRow.statusLocalis, diagnosisIcd10: consolidatedDiagnosis || savedRow.diagnosisIcd10,
-				diagnosisTooth: consolidatedDiagnosis ? null : savedRow.diagnosisTooth, treatmentDescription: savedRow.treatmentDescription,
+				visitId: savedRow.visitId,
+				organizationId: orgId,
+				complaint: savedRow.complaint,
+				anamnesis: savedRow.anamnesis,
+				statusLocalis: savedRow.statusLocalis,
+				diagnosisIcd10: consolidatedDiagnosis || savedRow.diagnosisIcd10,
+				diagnosisTooth: consolidatedDiagnosis ? null : savedRow.diagnosisTooth,
+				treatmentDescription: savedRow.treatmentDescription,
 			});
-			return { diaryId, signing: null, draftHash };
+			return { diaryId, signing: null, draftHash, requiresResign: editedLockedDiary };
 		}
 
 		const resolvedPost = await resolveSignatureForStorage({
@@ -265,7 +279,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 			pkcs7Signature: resolvedPost.stored,
 			confirmIcd10Default: data.confirmIcd10Default === true,
 		});
-		return { diaryId, signing, draftHash: null };
+		return { diaryId, signing, draftHash: null, requiresResign: false };
 	};
 
 	return params.tx

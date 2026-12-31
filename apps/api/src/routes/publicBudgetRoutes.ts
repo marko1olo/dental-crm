@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { kopecksToRubles, safeParseKopecks } from "@dental/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
@@ -6,6 +6,14 @@ import { z } from "zod";
 import { definePublicRoute } from "../core/routeFactories.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { portalBudgetTokens } from "../db/schema.js";
+import {
+	isOriginOrHostAllowed,
+	parseAllowedPublicOrigins,
+	parseHttpOrigin,
+	readFirstHeaderValue,
+} from "../lib/publicOrigin.js";
+import { isTrustProxyEnabled } from "../lib/trustProxy.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { resolveBudgetTokenTenant } from "../security/publicTokenResolver.js";
 import {
 	LOCKOUT_DURATION_MS,
@@ -24,6 +32,7 @@ import {
 	BudgetInvalidSignatureSvgError,
 	completeBudgetSigning,
 } from "../services/budget/budgetSigningService.js";
+import { TreatmentPlanRouteError } from "./treatmentPlan/treatmentPlanRouteError.js";
 import { sanitizeConsentSignatureSvg } from "../utils/signatureSvgSanitize.js";
 import {
 	evaluateBudgetLinkLifecycle,
@@ -76,6 +85,44 @@ function budgetLinkLifecycleGuard(budget: BudgetRow, reply: FastifyReply, now: n
 		return { statusCode: 410 };
 	}
 	return null;
+}
+
+function budgetSessionCookieName(token: string): string {
+	const digest = createHash("sha256").update(token).digest("hex").slice(0, 16);
+	return `pub_bdg_session_${digest}`;
+}
+
+function isCookieOriginAllowed(request: FastifyRequest): boolean {
+	const rawOrigin = readFirstHeaderValue(request.headers.origin);
+	const rawReferer = readFirstHeaderValue(request.headers.referer);
+	const candidateRaw = rawOrigin ?? rawReferer;
+	if (!candidateRaw) {
+		return false;
+	}
+	const candidateOrigin = parseHttpOrigin(candidateRaw);
+	if (!candidateOrigin) {
+		return false;
+	}
+	const trustProxy = isTrustProxyEnabled(process.env, request.log);
+	const reqProtoRaw = trustProxy
+		? readFirstHeaderValue(request.headers["x-forwarded-proto"])
+		: request.protocol;
+	const reqProto = reqProtoRaw?.trim().toLowerCase() === "https" ? "https" : "http";
+	const reqHost =
+		(trustProxy ? readFirstHeaderValue(request.headers["x-forwarded-host"]) : undefined) ??
+		readFirstHeaderValue(request.headers.host);
+	const reqOrigin = reqHost
+		? parseHttpOrigin(`${reqProto}://${reqHost}`, { requireNoPath: true })
+		: null;
+	const allowlist = parseAllowedPublicOrigins([
+		process.env.DENTE_ALLOWED_PUBLIC_ORIGINS,
+		process.env.WEB_ORIGIN,
+		process.env.DENTE_PUBLIC_ORIGIN,
+		process.env.PUBLIC_APP_ORIGIN,
+		process.env.PUBLIC_APP_URL,
+		reqOrigin ?? undefined,
+	]);
+	return isOriginOrHostAllowed(candidateOrigin, allowlist);
 }
 
 function extractCookieValue(cookieHeader: string | undefined, cookieName: string): string | undefined {
@@ -151,7 +198,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			if (!sessionToken) {
 				sessionToken = extractCookieValue(
 					request.headers.cookie,
-					`pub_bdg_session_${token}`,
+					budgetSessionCookieName(token),
 				);
 			}
 
@@ -333,6 +380,13 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		// F41 (R21 P2): гейт срока жизни ссылки (легаси-NULL получает TTL при первом использовании)
 		const viewLifecycleBudget = await applyLegacyBudgetLinkTtl(budget);
 		if (budgetLinkLifecycleGuard(viewLifecycleBudget, reply, Date.now())) return;
+
+		if (budget.status === "accepted") {
+			return reply.code(409).send({
+				error: "AlreadyAccepted",
+				message: "Смета уже согласована и подписана.",
+			});
+		}
 
 		const viewedAt = budget.viewedAt ?? new Date();
 		const nextStatus = budget.status === "sent" ? "viewed" : budget.status;
@@ -570,11 +624,17 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		);
 
 		const sessionToken = createSessionToken(budget.patientId, budget.token);
+		const trustProxy = isTrustProxyEnabled(process.env, request.log);
+		const forwardedProto = trustProxy
+			? readFirstHeaderValue(request.headers["x-forwarded-proto"])?.trim().toLowerCase()
+			: undefined;
 		const isSecureCookie =
-			request.protocol === "https" || process.env.NODE_ENV === "production";
+			request.protocol === "https" ||
+			forwardedProto === "https" ||
+			!namedDevelopmentModeActive();
 		reply.header(
 			"Set-Cookie",
-			`pub_bdg_session_${token}=${sessionToken}; Path=/; HttpOnly; SameSite=Strict${isSecureCookie ? "; Secure" : ""}; Max-Age=1800`,
+			`${budgetSessionCookieName(token)}=${sessionToken}; Path=/; HttpOnly; SameSite=Strict${isSecureCookie ? "; Secure" : ""}; Max-Age=1800`,
 		);
 
 		return reply.code(200).send({
@@ -678,15 +738,18 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			// Проверка сессии при требовании верификации
 			if (budget.authMethod !== "none") {
 				const authHeader = request.headers.authorization;
-				let sessionToken = authHeader?.startsWith("Bearer ")
+				const bearerSessionToken = authHeader?.startsWith("Bearer ")
 					? authHeader.slice("Bearer ".length).trim()
 					: undefined;
+				let sessionToken = bearerSessionToken;
+				let usedCookieAuth = false;
 
 				if (!sessionToken) {
 					sessionToken = extractCookieValue(
 						request.headers.cookie,
-						`pub_bdg_session_${token}`,
+						budgetSessionCookieName(token),
 					);
+					usedCookieAuth = Boolean(sessionToken);
 				}
 
 				const isAuthed = sessionToken
@@ -699,6 +762,28 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 						message: "Необходимо подтвердить номер телефона перед подписанием сметы.",
 					});
 				}
+
+				if (usedCookieAuth && !isCookieOriginAllowed(request)) {
+					return reply.code(403).send({
+						error: "OriginForbidden",
+						message: "Запрос на подписание отклонён проверкой источника.",
+					});
+				}
+			}
+
+			const storedSigIdemKey =
+				isPlainRecord(budget.signature) &&
+				typeof budget.signature.idempotencyKey === "string"
+					? budget.signature.idempotencyKey
+					: undefined;
+			if (
+				budget.status === "accepted" &&
+				!(idempotencyKey && storedSigIdemKey && idempotencyKey === storedSigIdemKey)
+			) {
+				return reply.code(409).send({
+					error: "AlreadyAccepted",
+					message: "Смета уже согласована и подписана.",
+				});
 			}
 
 			const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
@@ -734,6 +819,12 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				if (err instanceof BudgetInvalidSignatureSvgError) {
 					return reply.code(400).send({
 						error: "InvalidSignatureSvg",
+						message: err.message,
+					});
+				}
+				if (err instanceof TreatmentPlanRouteError) {
+					return reply.code(err.statusCode).send({
+						error: err.errorCode,
 						message: err.message,
 					});
 				}

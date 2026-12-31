@@ -55,8 +55,8 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 		useVisitStore.getState().resetVisitToothState();
 	});
 
-	it("covers all 17 clinical states in TOOTH_STATE_ACTIONS without gaps", () => {
-		assert.equal(TOOTH_STATE_ACTIONS.length, 17);
+	it("covers all 17 clinical states in TOOTH_STATE_ACTIONS without gaps (plus Planned_Crown)", () => {
+		assert.equal(TOOTH_STATE_ACTIONS.length, 18);
 		for (const state of ALL_17_CLINICAL_STATES) {
 			const action = TOOTH_STATE_ACTIONS.find((a) => a.state === state);
 			assert.ok(action, `Action for state ${state} must exist in TOOTH_STATE_ACTIONS`);

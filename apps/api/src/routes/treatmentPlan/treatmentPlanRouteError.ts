@@ -4,7 +4,9 @@ export type TreatmentPlanRouteErrorCode =
 	| "ValidationError"
 	| "TreatmentPlanNotFound"
 	| "PatientNotFound"
-	| "StageNotFound";
+	| "StageNotFound"
+	| "PlanTierHasCompletedItems"
+	| "PlanTierHasPaidInvoice";
 
 export interface TreatmentPlanRouteErrorOptions {
 	readonly includeSuccessFalse?: boolean | undefined;
@@ -17,12 +19,12 @@ export interface TreatmentPlanRouteErrorOptions {
  * preventing ROT-058 `404` caching poisoning.
  */
 export class TreatmentPlanRouteError extends Error {
-	readonly statusCode: 400 | 404;
+	readonly statusCode: 400 | 404 | 409;
 	readonly errorCode: TreatmentPlanRouteErrorCode;
 	readonly includeSuccessFalse: boolean;
 
 	constructor(
-		statusCode: 400 | 404,
+		statusCode: 400 | 404 | 409,
 		errorCode: TreatmentPlanRouteErrorCode,
 		message: string,
 		options?: TreatmentPlanRouteErrorOptions,

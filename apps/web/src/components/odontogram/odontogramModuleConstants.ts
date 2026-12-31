@@ -309,7 +309,7 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 }> = [
 	{
 		state: "Healthy",
-		label: "Здоров (0)",
+		label: "Здоров (Зд)",
 		className:
 			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]/35 hover:opacity-90",
 	},
@@ -384,6 +384,12 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 		label: "Коронка (К)",
 		className:
 			"bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] hover:opacity-90",
+	},
+	{
+		state: "Planned_Crown",
+		label: "Коронка в плане (Кп)",
+		className:
+			"bg-[var(--teal-surface)] text-[var(--primary-text)] border-[var(--teal-border)] border-dashed hover:bg-[var(--teal-soft)]",
 	},
 	{
 		state: "Bridge",

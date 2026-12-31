@@ -48,6 +48,7 @@ async function runDiaryUpsertCore(params: {
 		success: true,
 		id: saved.diaryId,
 		hash: saved.signing?.hash ?? saved.draftHash ?? null,
+		requiresResign: saved.requiresResign,
 	};
 }
 

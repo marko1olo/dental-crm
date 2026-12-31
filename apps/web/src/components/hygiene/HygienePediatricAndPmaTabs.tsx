@@ -16,7 +16,7 @@ export const PMA_INDEX_TEETH = [16, 11, 26, 36, 31, 46] as const;
 export interface HygieneFedorovTabProps {
 	readonly fedorovScores: Readonly<Record<number, number>>;
 	readonly fedorovResult: {
-		readonly score: number;
+		readonly score: number | null;
 		readonly ratingText: string;
 	};
 	readonly onSetIdealFedorov: () => void;
@@ -34,9 +34,17 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-bold text-[var(--ink)]">
-						Kср = {fedorovResult.score.toFixed(1)} балла
+						{fedorovResult.score !== null
+							? `Kср = ${fedorovResult.score.toFixed(1)} балла`
+							: "Kср: не измерено"}
 					</span>
-					<span className="text-[11px] px-2 py-0.5 rounded-full font-bold border border-[var(--primary)]/30 bg-[var(--teal-soft)] text-[var(--primary-text)]">
+					<span
+						className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
+							fedorovResult.score !== null
+								? "border-[var(--primary)]/30 bg-[var(--teal-soft)] text-[var(--primary-text)]"
+								: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+						}`}
+					>
 						{fedorovResult.ratingText}
 					</span>
 				</div>
@@ -58,7 +66,7 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
 				{FEDOROV_TEETH.map((t) => {
-					const current = fedorovScores[t] ?? 1;
+					const current = fedorovScores[t];
 					return (
 						<div
 							key={t}
@@ -73,6 +81,7 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 										variant={current === val ? "primary" : "secondary"}
 										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
+										aria-pressed={current === val}
 										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 											current === val ? "shadow-xs" : "hover:bg-[var(--paper-soft)]"
 										}`}
@@ -96,7 +105,7 @@ HygieneFedorovTab.displayName = "HygieneFedorovTab";
 export interface HygienePmaTabProps {
 	readonly pmaScores: Readonly<Record<number, number>>;
 	readonly pmaResult: {
-		readonly pmaPercent: number;
+		readonly pmaPercent: number | null;
 		readonly isHealthy: boolean;
 		readonly ratingText: string;
 	};
@@ -115,13 +124,15 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-bold text-[var(--ink)]">
-						PMA = {pmaResult.pmaPercent}%
+						{pmaResult.pmaPercent !== null ? `PMA = ${pmaResult.pmaPercent}%` : "PMA: не измерено"}
 					</span>
 					<span
 						className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
-							pmaResult.isHealthy
-								? "border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)]"
-								: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
+							pmaResult.pmaPercent === null
+								? "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+								: pmaResult.isHealthy
+									? "border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)]"
+									: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
 						}`}
 					>
 						{pmaResult.ratingText}
@@ -145,7 +156,7 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
 				{PMA_INDEX_TEETH.map((t) => {
-					const current = pmaScores[t] ?? 0;
+					const current = pmaScores[t];
 					return (
 						<div
 							key={t}
@@ -160,6 +171,7 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 										variant="secondary"
 										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
+										aria-pressed={current === val}
 										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 											current === val
 												? "bg-[var(--danger)] hover:bg-[var(--danger)] text-white border-[var(--danger)] shadow-xs"

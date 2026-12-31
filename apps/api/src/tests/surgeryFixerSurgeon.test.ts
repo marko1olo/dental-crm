@@ -22,7 +22,7 @@ import {
 	visits,
 } from "../db/schema.js";
 import { and, eq } from "drizzle-orm";
-import type { DbExecutor } from "../services/treatmentConsumables/types.js";
+import type { TenantDb } from "../db/rls.js";
 import { organizations, users } from "../db/schema.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -91,17 +91,27 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 
 		test("linkBillingAndOdontogram uses exact operationPriceKopecks preserving BIGINT accuracy", async () => {
 			const recordedInserts: { table: string; values: unknown }[] = [];
-			const mockTx: DbExecutor = {
-				select: () => ({
-					from: () => ({
-						where: () => ({
+			const createEmptyWhereResult = () => {
+				const promise = Promise.resolve([]);
+				return Object.assign(promise, {
+					limit: async () => [],
+					orderBy: () =>
+						Object.assign(Promise.resolve([]), {
 							limit: async () => [],
-							orderBy: () => ({
-								limit: async () => [],
-								for: () => ({
+							for: () =>
+								Object.assign(Promise.resolve([]), {
 									limit: async () => [],
 								}),
-							}),
+						}),
+				});
+			};
+			const mockTx: TenantDb = {
+				execute: async () => ({ rows: [] }),
+				select: () => ({
+					from: () => ({
+						where: () => createEmptyWhereResult(),
+						innerJoin: () => ({
+							where: () => createEmptyWhereResult(),
 						}),
 					}),
 				}),
@@ -119,7 +129,7 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 						where: async () => [],
 					}),
 				}),
-			} as unknown as DbExecutor;
+			} as unknown as TenantDb;
 
 			const input = {
 				patientId: "b0000000-0000-0000-0000-000000000002",
@@ -752,22 +762,33 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 						fullName: "Пациент Юнит Б46",
 					});
 
-					const wrapCatalogNullPrice = (baseTx: DbExecutor): DbExecutor =>
+					const wrapCatalogNullPrice = (baseTx: TenantDb): TenantDb =>
 						new Proxy(baseTx, {
 							get(target, prop, receiver) {
 								if (prop === "select") {
 									return () => ({
 										from: (tableObj: unknown) => ({
-											where: () => ({
-												limit: async () =>
-													tableObj === serviceCatalogItems ? [{ id: "svc-null", priceKopecks: null }] : [],
-												orderBy: () => ({
-													limit: async () => [],
-													for: () => ({
-														limit: async () => [],
-													}),
-												}),
+											innerJoin: () => ({
+												where: () => Promise.resolve([]),
 											}),
+											where: () =>
+												Object.assign(
+													Promise.resolve(
+														tableObj === serviceCatalogItems ? [{ id: "svc-null", priceKopecks: null }] : [],
+													),
+													{
+														limit: async () =>
+															tableObj === serviceCatalogItems ? [{ id: "svc-null", priceKopecks: null }] : [],
+														orderBy: () =>
+															Object.assign(Promise.resolve([]), {
+																limit: async () => [],
+																for: () =>
+																	Object.assign(Promise.resolve([]), {
+																		limit: async () => [],
+																	}),
+															}),
+													},
+												),
 										}),
 									});
 								}

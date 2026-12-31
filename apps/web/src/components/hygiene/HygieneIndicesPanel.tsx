@@ -114,13 +114,25 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 	const handleInsertCurrentToProtocol = useCallback(() => {
 		let text = "";
 		if (activeTab === "ohis") {
-			text = `• Индекс гигиены Грина-Вермиллиона (OHI-S): ${ohisResult.score.toFixed(1)} (${ohisResult.label}). Налет DI: ${ohisResult.debris.toFixed(1)}, камень CI: ${ohisResult.calculus.toFixed(1)}. ${ohisResult.statusDescription}`;
+			text =
+				ohisResult.score !== null && ohisResult.debris !== null && ohisResult.calculus !== null
+					? `• Индекс гигиены Грина-Вермиллиона (OHI-S): ${ohisResult.score.toFixed(1)} (${ohisResult.label}). Налет DI: ${ohisResult.debris.toFixed(1)}, камень CI: ${ohisResult.calculus.toFixed(1)}. ${ohisResult.statusDescription}`
+					: "• Индекс гигиены Грина-Вермиллиона (OHI-S): не измерено.";
 		} else if (activeTab === "fedorov") {
-			text = `• Детский индекс гигиены Федорова-Володкиной: ${fedorovResult.score.toFixed(1)} балла (${fedorovResult.ratingText}). Раствор Шиллера-Писарева (зубы 43..33).`;
+			text =
+				fedorovResult.score !== null
+					? `• Детский индекс гигиены Федорова-Володкиной: ${fedorovResult.score.toFixed(1)} балла (${fedorovResult.ratingText}). Раствор Шиллера-Писарева (зубы 43..33).`
+					: "• Детский индекс гигиены Федорова-Володкиной: не измерено.";
 		} else if (activeTab === "silness_loe") {
-			text = `• Индекс зубного налета Silness-Löe: ${silnessResult.score.toFixed(1)} (${silnessResult.ratingText}). Ключевые зубы (16, 12, 24, 36, 32, 44), 4 поверхности.`;
+			text =
+				silnessResult.score !== null
+					? `• Индекс зубного налета Silness-Löe: ${silnessResult.score.toFixed(1)} (${silnessResult.ratingText}). Ключевые зубы (16, 12, 24, 36, 32, 44), 4 поверхности.`
+					: "• Индекс зубного налета Silness-Löe: не измерено.";
 		} else if (activeTab === "pma") {
-			text = `• Папиллярно-маргинально-альвеолярный индекс РМА (Парма): ${pmaResult.pmaPercent}% (${pmaResult.ratingText}).`;
+			text =
+				pmaResult.pmaPercent !== null
+					? `• Папиллярно-маргинально-альвеолярный индекс РМА (Парма): ${pmaResult.pmaPercent}% (${pmaResult.ratingText}).`
+					: "• Папиллярно-маргинально-альвеолярный индекс РМА (Парма): не измерено.";
 		} else {
 			text = createClinicalProHygieneProtocolText();
 		}
@@ -189,7 +201,7 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 					onSetIdealOhis={handleSetIdealOhis}
 					onUpdateTooth={(toothNumber, field, value) => {
 						setOhisTeeth((p) => {
-							const prevEntry = p[toothNumber] ?? { debris: 0, calculus: 0 };
+							const prevEntry = p[toothNumber] ?? {};
 							return { ...p, [toothNumber]: { ...prevEntry, [field]: value } };
 						});
 					}}
@@ -204,7 +216,7 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 					onSetIdealSilness={handleSetIdealSilness}
 					onUpdateSurface={(toothNumber, surface, value) => {
 						setSilnessScores((p) => {
-							const prevTooth = p[toothNumber] ?? { vestibular: 0, oral: 0, mesial: 0, distal: 0 };
+							const prevTooth = p[toothNumber] ?? {};
 							return { ...p, [toothNumber]: { ...prevTooth, [surface]: value } };
 						});
 					}}

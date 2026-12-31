@@ -165,7 +165,11 @@ function buildShift(overrides: Partial<CashShiftRecord> = {}): CashShiftRecord {
 function HygieneCalcProbe() {
 	const calc = useHygieneCalculations();
 	return (
-		<div data-testid="hygiene-calc-probe" data-ohis-score={String(calc.ohisResult.score)} data-silness-badge={calc.silnessResult.badgeClass}>
+		<div
+			data-testid="hygiene-calc-probe"
+			data-ohis-score={calc.ohisResult.score === null ? "unmeasured" : String(calc.ohisResult.score)}
+			data-silness-badge={calc.silnessResult.badgeClass}
+		>
 			{calc.silnessResult.ratingText}
 		</div>
 	);
@@ -298,7 +302,9 @@ describe("Batch388 — Hygiene Amber AA, generalInfo 44px, Shift Tokens & Calm C
 
 		const probeHtml = renderToStaticMarkup(<HygieneCalcProbe />);
 		assert.ok(probeHtml.includes('data-testid="hygiene-calc-probe"'));
-		assert.ok(probeHtml.includes("bg-[var(--ok-bg)] text-[var(--ok-fg)]"));
+		assert.ok(probeHtml.includes('data-ohis-score="unmeasured"'));
+		assert.ok(probeHtml.includes("Не измерено"));
+		assert.equal(probeHtml.includes("Отличная гигиена"), false);
 	});
 
 	it("4. generalInfo AllergyChipsGrid (empty norm & active), DmsPolicyCard, MarketingSourceCard enforce md: height breakpoints & Mandate 8y calm chips", () => {

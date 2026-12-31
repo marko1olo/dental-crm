@@ -30,5 +30,5 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 	{ state: "Filled", label: "Пломба (F)", colorClass: "bg-[var(--primary)] text-[var(--primary-fg)]" },
 	{ state: "Crown", label: "Коронка (Cr)", colorClass: "bg-blue-600 text-white" },
 	{ state: "Implant", label: "Имплант (Im)", colorClass: "bg-indigo-600 text-white" },
-	{ state: "Missing", label: "Удален (R)", colorClass: "bg-slate-600 text-white" },
+	{ state: "Missing", label: "Удалён (0)", colorClass: "bg-slate-600 text-white" },
 ];

@@ -21,9 +21,9 @@ export const SILNESS_SURFACES: readonly { key: SilnessSurface; label: string }[]
 ] as const;
 
 export interface HygieneSilnessLoeTabProps {
-	readonly silnessScores: Readonly<Record<number, Record<SilnessSurface, number>>>;
+	readonly silnessScores: Readonly<Record<number, Partial<Record<SilnessSurface, number>>>>;
 	readonly silnessResult: {
-		readonly score: number;
+		readonly score: number | null;
 		readonly ratingText: string;
 		readonly badgeClass: string;
 	};
@@ -45,7 +45,9 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-bold text-[var(--ink)]">
-						Silness-Löe = {silnessResult.score.toFixed(1)}
+						{silnessResult.score !== null
+							? `Silness-Löe = ${silnessResult.score.toFixed(1)}`
+							: "Silness-Löe: не измерено"}
 					</span>
 					<span className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${silnessResult.badgeClass}`}>
 						{silnessResult.ratingText}
@@ -69,8 +71,16 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
 				{SILNESS_LOE_TEETH.map((t) => {
-					const current = silnessScores[t] ?? { vestibular: 0, oral: 0, mesial: 0, distal: 0 };
-					const toothAvg = ((current.vestibular + current.oral + current.mesial + current.distal) / 4).toFixed(1);
+					const current = silnessScores[t];
+					const measuredValues = current
+						? ([current.vestibular, current.oral, current.mesial, current.distal] as const).filter(
+								(v): v is number => typeof v === "number" && Number.isFinite(v),
+							)
+						: [];
+					const toothAvg =
+						measuredValues.length > 0
+							? (measuredValues.reduce((acc, v) => acc + v, 0) / measuredValues.length).toFixed(1)
+							: "—";
 					return (
 						<div
 							key={t}
@@ -90,16 +100,19 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 											{surf.label}
 										</span>
 										<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
-											{[0, 1, 2, 3].map((val) => (
+											{[0, 1, 2, 3].map((val) => {
+												const isActive = current?.[surf.key] === val;
+												return (
 												<DenteButton
 													key={val}
 													type="button"
-													variant={current[surf.key] === val ? "primary" : "secondary"}
+													variant="secondary"
 													size="sm"
 													onClick={() => onUpdateSurface(t, surf.key, val)}
+													aria-pressed={isActive}
 													className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
-														current[surf.key] === val
-															? ""
+														isActive
+															? "bg-[var(--primary-soft)]! hover:bg-[var(--primary-soft)]! text-[var(--primary-text)]! border-[var(--primary)]! ring-1 ring-[var(--primary)]/35 shadow-2xs"
 															: "border-0 hover:bg-[var(--paper-soft)]"
 													}`}
 													title={`${surf.label}: ${val} (${val === 0 ? "норма" : val === 1 ? "тонкая пленка" : val === 2 ? "умеренно" : "обильно"})`}
@@ -107,7 +120,8 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 												>
 													{val}
 												</DenteButton>
-											))}
+												);
+											})}
 										</div>
 									</div>
 								))}

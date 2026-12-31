@@ -90,7 +90,7 @@ export async function handleDiaryVisitGet({
 					statusLocalis: fallbackObjectiveStatus, diagnosisIcd10: fallbackDiagnosis, diagnosisTooth: "",
 					treatmentDescription: fallbackTreatmentPlan, complications: "", comorbidities: "", content: "",
 					isLocked: false, lockedAt: null, diaryHash: null, instrumentTrayBarcode: null, version: 1,
-					cryptoSignaturePkcs7: null, isSynced: false, createdAt: visitRow.createdAt, updatedAt: visitRow.updatedAt,
+					cryptoSignaturePkcs7: null, requiresResign: false, isSynced: false, createdAt: visitRow.createdAt, updatedAt: visitRow.updatedAt,
 				},
 			});
 		}
@@ -125,6 +125,7 @@ export async function handleDiaryVisitGet({
 		diary: {
 			...diary,
 			cryptoSignaturePkcs7: redactLegacyPinSignature(diary.cryptoSignaturePkcs7),
+			requiresResign: Boolean(diary.isLocked && !diary.cryptoSignaturePkcs7),
 			doctorFullName,
 			doctorSpecialty,
 		},

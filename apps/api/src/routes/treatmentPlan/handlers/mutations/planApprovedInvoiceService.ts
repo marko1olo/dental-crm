@@ -60,6 +60,11 @@ export async function createInvoiceForApprovedPlan(
 		DEFAULT_CLINIC_TIMEZONE,
 	);
 
+	// Сериализуем создание счёта для пары (organizationId, planId), т.к. SELECT ... FOR UPDATE при 0 строках не блокирует конкурентную вставку.
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`plan_approve_invoice:${organizationId}:${planId}`}::text, 0))`,
+	);
+
 	// [W13-BIZ-12] Исключаем voided/cancelled счета при проверке идемпотентности повторного утверждения плана
 	const [existingInvoice] = await tx
 		.select()

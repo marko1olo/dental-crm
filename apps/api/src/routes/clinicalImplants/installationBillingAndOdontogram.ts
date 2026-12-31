@@ -1,4 +1,4 @@
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	kopecksToRubles,
@@ -6,16 +6,16 @@ import {
 	rublesToKopecks,
 	toExactKopecks,
 } from "@dental/shared";
-import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	invoiceItems,
 	patientInvoices,
 	serviceCatalogItems,
-	toothStateHistory,
 	toothStates,
 	treatmentItems,
 } from "../../db/schema.js";
 import { createApiLogger } from "../../observability/logger.js";
+import { applyToothStateMutation } from "../odontogram/odontogramMutationService.js";
 
 const implantBillingLog = createApiLogger("installationBillingAndOdontogram");
 
@@ -43,10 +43,14 @@ export interface ImplantBillingSummary {
 	readonly invoiceId: string | null;
 	readonly invoiceCreated: boolean;
 	readonly billingUnresolved: boolean;
+	readonly duplicateBillingSkipped?: boolean | undefined;
 	readonly marginPercent: number | null;
 	readonly isClientPriceOverride: boolean;
 	readonly messageRu?: string | undefined;
 }
+
+const IMPLANT_DUPLICATE_BILLING_SKIPPED_MESSAGE =
+	"Повторное начисление за имплантацию этого зуба пропущено: позиция уже добавлена в счёт.";
 
 function parseNonNegativeBigIntKopecks(raw: unknown): bigint | null {
 	if (raw === null || raw === undefined) return null;
@@ -80,7 +84,7 @@ function resolveInvoiceTotalKopecks(invoice: {
 }
 
 export async function linkBillingAndOdontogram(
-	tx: DbExecutor,
+	tx: TenantDb,
 	orgId: string,
 	input: InstallationInput,
 	implantCost: number | bigint,
@@ -88,7 +92,13 @@ export async function linkBillingAndOdontogram(
 	effectiveLot: string,
 	isqMean: number | null,
 	protocol: string,
+	actorUserId?: string | null | undefined,
 ): Promise<ImplantBillingSummary> {
+	// Advisory lock prevents concurrent double-billing for the same (org, patient, tooth)
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtext(${orgId}::text), hashtext(${`implant_billing:${input.patientId}:${input.toothNumberFdi}`}::text))`,
+	);
+
 	let operationPriceKopecks: bigint | null = null;
 	let resolvedServiceCatalogItemId: string | null = null;
 	let isClientPriceOverride = false;
@@ -219,7 +229,9 @@ export async function linkBillingAndOdontogram(
 		const netDoctorIncomeKopecks = doctorGrossMarginKopecks > 0n ? doctorGrossMarginKopecks : 0n;
 		const doctorGrossMarginRub = kopecksToRubles(doctorGrossMarginKopecks);
 		const netDoctorIncomeRub = kopecksToRubles(netDoctorIncomeKopecks);
+		const toothCodeStr = String(input.toothNumberFdi);
 
+		let targetExistingInvoice: typeof patientInvoices.$inferSelect | undefined;
 		if (input.invoiceId) {
 			const [existingInvoice] = await tx
 				.select()
@@ -229,7 +241,7 @@ export async function linkBillingAndOdontogram(
 						eq(patientInvoices.id, input.invoiceId),
 						eq(patientInvoices.organizationId, orgId),
 						eq(patientInvoices.patientId, input.patientId),
-						notInArray(patientInvoices.status, ["voided", "paid"]),
+						notInArray(patientInvoices.status, ["voided", "paid", "cancelled"]),
 					),
 				)
 				.orderBy(asc(patientInvoices.id))
@@ -237,24 +249,11 @@ export async function linkBillingAndOdontogram(
 				.limit(1);
 
 			if (existingInvoice) {
-				linkedInvoiceId = existingInvoice.id;
-				const currentTotalKopecks = resolveInvoiceTotalKopecks(existingInvoice);
-				const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
-				await tx
-					.update(patientInvoices)
-					.set({
-						totalPriceKopecks: newTotalKopecks,
-					})
-					.where(
-						and(
-							eq(patientInvoices.id, existingInvoice.id),
-							eq(patientInvoices.organizationId, orgId),
-						),
-					);
+				targetExistingInvoice = existingInvoice;
 			}
 		}
 
-		if (!linkedInvoiceId && input.visitId) {
+		if (!targetExistingInvoice && input.visitId) {
 			const [existing] = await tx
 				.select()
 				.from(patientInvoices)
@@ -263,7 +262,7 @@ export async function linkBillingAndOdontogram(
 						eq(patientInvoices.organizationId, orgId),
 						eq(patientInvoices.visitId, input.visitId),
 						eq(patientInvoices.patientId, input.patientId),
-						notInArray(patientInvoices.status, ["voided", "paid"]),
+						notInArray(patientInvoices.status, ["voided", "paid", "cancelled"]),
 					),
 				)
 				.orderBy(asc(patientInvoices.id))
@@ -271,8 +270,62 @@ export async function linkBillingAndOdontogram(
 				.limit(1);
 
 			if (existing) {
-				linkedInvoiceId = existing.id;
-				const currentTotalKopecks = resolveInvoiceTotalKopecks(existing);
+				targetExistingInvoice = existing;
+			}
+		}
+
+		// Дедупликация повторного биллинга имплантации того же зуба в одном запросе (invoice / visit / открытый неоплаченный счёт)
+		let duplicateInvoiceId: string | null = null;
+		const dupCandidates = await tx
+			.select({
+				invoiceId: invoiceItems.invoiceId,
+				visitId: patientInvoices.visitId,
+				status: patientInvoices.status,
+			})
+			.from(invoiceItems)
+			.innerJoin(
+				patientInvoices,
+				and(
+					eq(patientInvoices.id, invoiceItems.invoiceId),
+					eq(patientInvoices.organizationId, orgId),
+					eq(patientInvoices.patientId, input.patientId),
+					notInArray(patientInvoices.status, ["voided", "cancelled"]),
+				),
+			)
+			.where(
+				and(
+					eq(invoiceItems.organizationId, orgId),
+					eq(invoiceItems.serviceCode, "A16.07.054"),
+					eq(invoiceItems.toothCode, toothCodeStr),
+				),
+			);
+		const matchedDup = dupCandidates.find(
+			(row) =>
+				(targetExistingInvoice && row.invoiceId === targetExistingInvoice.id) ||
+				(Boolean(input.visitId) && row.visitId === input.visitId) ||
+				(!input.visitId && !input.invoiceId && row.status !== "paid"),
+		);
+		if (matchedDup) {
+			duplicateInvoiceId = matchedDup.invoiceId;
+		}
+
+		let duplicateBillingSkipped = false;
+		if (duplicateInvoiceId) {
+			linkedInvoiceId = duplicateInvoiceId;
+			duplicateBillingSkipped = true;
+			implantBillingLog.info(
+				{
+					organizationId: orgId,
+					patientId: input.patientId,
+					toothNumberFdi: input.toothNumberFdi,
+					invoiceId: duplicateInvoiceId,
+				},
+				"[implantBilling] Duplicate implant billing skipped for same tooth/operation",
+			);
+		} else {
+			if (targetExistingInvoice) {
+				linkedInvoiceId = targetExistingInvoice.id;
+				const currentTotalKopecks = resolveInvoiceTotalKopecks(targetExistingInvoice);
 				const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
 				await tx
 					.update(patientInvoices)
@@ -281,60 +334,60 @@ export async function linkBillingAndOdontogram(
 					})
 					.where(
 						and(
-							eq(patientInvoices.id, existing.id),
+							eq(patientInvoices.id, targetExistingInvoice.id),
 							eq(patientInvoices.organizationId, orgId),
 						),
 					);
 			}
-		}
 
-		if (!linkedInvoiceId) {
-			const [newInvoice] = await tx
-				.insert(patientInvoices)
-				.values({
+			if (!linkedInvoiceId) {
+				const [newInvoice] = await tx
+					.insert(patientInvoices)
+					.values({
+						organizationId: orgId,
+						patientId: input.patientId,
+						visitId: input.visitId ?? null,
+						totalPriceKopecks: operationPriceKopecks,
+						status: "issued",
+						issuedAt: new Date(),
+					})
+					.returning();
+				linkedInvoiceId = newInvoice?.id ?? null;
+				invoiceCreated = Boolean(linkedInvoiceId);
+			}
+
+			// Строгая запись позиции в invoiceItems с точными копейками без float-конверсии (Мандат 8bm)
+			if (linkedInvoiceId) {
+				const safeItemKopecks = BigInt(toExactKopecks(operationPriceKopecks));
+				await tx.insert(invoiceItems).values({
 					organizationId: orgId,
-					patientId: input.patientId,
-					visitId: input.visitId ?? null,
-					totalPriceKopecks: operationPriceKopecks,
-					status: "issued",
-					issuedAt: new Date(),
-				})
-				.returning();
-			linkedInvoiceId = newInvoice?.id ?? null;
-			invoiceCreated = Boolean(linkedInvoiceId);
-		}
+					invoiceId: linkedInvoiceId,
+					priceListItemId: resolvedServiceCatalogItemId,
+					name: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
+					quantity: "1",
+					unitPriceKopecks: safeItemKopecks,
+					discountPercent: "0",
+					totalPriceKopecks: safeItemKopecks,
+					serviceCode: "A16.07.054",
+					toothCode: toothCodeStr,
+				});
+			}
 
-		// Строгая запись позиции в invoiceItems с точными копейками без float-конверсии (Мандат 8bm)
-		if (linkedInvoiceId) {
-			const safeItemKopecks = BigInt(toExactKopecks(operationPriceKopecks));
-			await tx.insert(invoiceItems).values({
+			// Создаём позицию в treatmentItems (даже если visitId равен null) только при известной или явно заданной цене (вкл. 0n)
+			await tx.insert(treatmentItems).values({
 				organizationId: orgId,
+				patientId: input.patientId,
+				visitId: input.visitId ?? null,
 				invoiceId: linkedInvoiceId,
-				priceListItemId: resolvedServiceCatalogItemId,
-				name: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
+				toothCode: toothCodeStr,
+				title: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
+				priceKopecks: operationPriceKopecks,
+				unitPriceKopecks: operationPriceKopecks,
 				quantity: "1",
-				unitPriceKopecks: safeItemKopecks,
-				discountPercent: "0",
-				totalPriceKopecks: safeItemKopecks,
-				serviceCode: "A16.07.054",
-				toothCode: String(input.toothNumberFdi),
+				status: "completed",
+				notes: `Установлен имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм. Торк: ${input.finalInsertionTorqueNcm} Н·см.${isqMean !== null ? ` ISQ: ${Math.round(isqMean)}.` : ""}`,
 			});
 		}
-
-		// Создаём позицию в treatmentItems (даже если visitId равен null) только при известной или явно заданной цене (вкл. 0n)
-		await tx.insert(treatmentItems).values({
-			organizationId: orgId,
-			patientId: input.patientId,
-			visitId: input.visitId ?? null,
-			invoiceId: linkedInvoiceId,
-			toothCode: String(input.toothNumberFdi),
-			title: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
-			priceKopecks: operationPriceKopecks,
-			unitPriceKopecks: operationPriceKopecks,
-			quantity: "1",
-			status: "completed",
-			notes: `Установлен имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм. Торк: ${input.finalInsertionTorqueNcm} Н·см.${isqMean !== null ? ` ISQ: ${Math.round(isqMean)}.` : ""}`,
-		});
 
 		const marginTenthsPercent =
 			operationPriceKopecks > 0n
@@ -366,13 +419,23 @@ export async function linkBillingAndOdontogram(
 			invoiceId: linkedInvoiceId,
 			invoiceCreated,
 			billingUnresolved: false,
+			...(duplicateBillingSkipped
+				? {
+						duplicateBillingSkipped: true,
+						messageRu: IMPLANT_DUPLICATE_BILLING_SKIPPED_MESSAGE,
+					}
+				: {}),
 			marginPercent: marginTenthsPercent / 10,
 			isClientPriceOverride,
 		};
 	}
 
 	const [existingTooth] = await tx
-		.select()
+		.select({
+			state: toothStates.state,
+			surfaces: toothStates.surfaces,
+			notes: toothStates.notes,
+		})
 		.from(toothStates)
 		.where(
 			and(
@@ -391,44 +454,27 @@ export async function linkBillingAndOdontogram(
 	const mergedSurfaces = Array.from(new Set([...existingSurfaces, "implant_site"]));
 
 	const newNote = `Имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм (${isqMean !== null ? `ISQ: ${Math.round(isqMean)}, ` : ""}${input.finalInsertionTorqueNcm} Н·см, LOT: ${effectiveLot})`;
-	const mergedNotes = existingTooth?.notes
-		? `${existingTooth.notes}; ${newNote}`
-		: newNote;
+	const existingPlainNotes =
+		existingTooth?.notes && !existingTooth.notes.trim().startsWith("{")
+			? existingTooth.notes
+			: null;
+	const mergedNotes = existingPlainNotes ? `${existingPlainNotes}; ${newNote}` : newNote;
 
-	const now = new Date();
-	await tx
-		.insert(toothStates)
-		.values({
-			organizationId: orgId,
-			patientId: input.patientId,
-			toothNumber: input.toothNumberFdi,
+	await applyToothStateMutation(
+		orgId,
+		input.patientId,
+		actorUserId ?? null,
+		{
+			toothNumbers: [input.toothNumberFdi],
 			state: "Implant",
 			surfaces: mergedSurfaces,
 			notes: mergedNotes,
-			updatedAt: now,
-		})
-		.onConflictDoUpdate({
-			target: [
-				toothStates.organizationId,
-				toothStates.patientId,
-				toothStates.toothNumber,
-			],
-			set: {
-				state: "Implant",
-				surfaces: mergedSurfaces,
-				notes: mergedNotes,
-				updatedAt: now,
-			},
-		});
-
-	await tx.insert(toothStateHistory).values({
-		organizationId: orgId,
-		patientId: input.patientId,
-		toothNumber: input.toothNumberFdi,
-		newState: "Implant",
-		newSurfaces: mergedSurfaces,
-		reason: `Хирургическая установка имплантата ${input.implantBrand}. Протокол: ${protocol}`,
-	});
+			visitId: input.visitId ?? null,
+			reason: `Хирургическая установка имплантата ${input.implantBrand}. Протокол: ${protocol}`,
+		},
+		true,
+		tx,
+	);
 
 	return financialSummary;
 }

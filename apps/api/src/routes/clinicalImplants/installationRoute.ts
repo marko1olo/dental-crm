@@ -643,6 +643,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						screw.effectiveLotNumber,
 						toothIsqMean,
 						toothProtocol,
+						principal.userId ?? null,
 					);
 					if (!batchInvoiceId && financials.invoiceId) {
 						batchInvoiceId = financials.invoiceId;

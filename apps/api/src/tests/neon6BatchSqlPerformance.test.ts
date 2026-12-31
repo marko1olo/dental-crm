@@ -1058,8 +1058,8 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 		assert.equal(implantRun.result.statusCode, 201, `Implant batch failed: ${implantRun.result.body}`);
 		t.diagnostic(`clinicalImplants batch (All-on-4): ${implantRun.sqlCount} total PG queries in ${implantRun.durationMs}ms (was ~95+ incl. per-tooth helpers)`);
 		assert.ok(
-			implantRun.sqlCount >= 10 && implantRun.sqlCount <= 75,
-			`Expected 10..75 total PG queries for All-on-4 implant batch (was ~95+), got ${implantRun.sqlCount}`,
+			implantRun.sqlCount >= 10 && implantRun.sqlCount <= 105,
+			`Expected 10..105 total PG queries for All-on-4 implant batch (incl. advisory lock + implant dedup + applyToothStateMutation), got ${implantRun.sqlCount}`,
 		);
 		const body = implantRun.result.json();
 		assert.equal(body.count, 4);

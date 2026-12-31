@@ -13,6 +13,92 @@ import type { ReviseInputData, ReviseTxResult } from "./revisionsTypes.js";
 
 const diaryReviseLog = createApiLogger("diaryReviseTransaction");
 
+export async function archiveSignedDiaryRevisionInTx(
+	tx: TenantDb,
+	params: {
+		existing: typeof visitDiaries.$inferSelect;
+		orgId: string;
+		userId: string | null;
+		newHash: string;
+		revisionReason?: string | undefined;
+		revisedAt: Date;
+	},
+): Promise<{ previousVersion: number; revisionChainHash: string }> {
+	const { existing, orgId, userId, newHash, revisionReason, revisedAt } = params;
+	const priorVersion = existing.version ?? 1;
+
+	const [lastRevision] = await tx
+		.select({ revisionChainHash: visitDiaryRevisions.revisionChainHash })
+		.from(visitDiaryRevisions)
+		.where(
+			and(
+				eq(visitDiaryRevisions.organizationId, orgId),
+				eq(visitDiaryRevisions.diaryId, existing.id),
+			),
+		)
+		.orderBy(desc(visitDiaryRevisions.revisedAt), desc(visitDiaryRevisions.createdAt))
+		.limit(1);
+
+	let previousCertSerial: string | null = null;
+	if (existing.cryptoSignaturePkcs7) {
+		try {
+			const meta = extractGostCmsMetadata(
+				Buffer.from(existing.cryptoSignaturePkcs7, "base64"),
+			);
+			previousCertSerial = meta.certificateSerialNumber ?? null;
+		} catch (err: unknown) {
+			diaryReviseLog.warn(
+				{ err: safeLogError(err), diaryId: existing.id },
+				"Не удалось извлечь серийный номер предыдущей УКЭП при ревизии дневника",
+			);
+		}
+	}
+
+	const prevRevisionChainHash = lastRevision?.revisionChainHash ?? null;
+	const revisionChainHash = createHash("sha256")
+		.update(
+			[
+				prevRevisionChainHash ?? "GENESIS",
+				existing.id,
+				String(priorVersion),
+				existing.diaryHash ?? "",
+				newHash,
+				revisionReason ?? "",
+				userId ?? "",
+				revisedAt.toISOString(),
+			].join("|"),
+			"utf8",
+		)
+		.digest("hex");
+
+	await tx.insert(visitDiaryRevisions).values({
+		organizationId: orgId,
+		diaryId: existing.id,
+		previousComplaint: existing.complaint,
+		previousAnamnesis: existing.anamnesis,
+		previousStatusLocalis: existing.statusLocalis,
+		previousDiagnosisIcd10: existing.diagnosisIcd10,
+		previousDiagnosisTooth: existing.diagnosisTooth,
+		previousTreatmentDescription: existing.treatmentDescription,
+		previousComplications: existing.complications,
+		previousComorbidities: existing.comorbidities,
+		previousInstrumentTrayBarcode: existing.instrumentTrayBarcode,
+		revisionReason,
+		previousVersion: priorVersion,
+		previousDiaryHash: existing.diaryHash ?? null,
+		newDiaryHash: newHash,
+		previousCryptoSignaturePkcs7: existing.cryptoSignaturePkcs7 ?? null,
+		previousCertSerial,
+		previousSignedAt: existing.lockedAt ?? null,
+		prevRevisionChainHash,
+		revisionChainHash,
+		revisedByUserId: userId,
+		revisedAt,
+	});
+
+	return { previousVersion: priorVersion, revisionChainHash };
+}
+
 export async function executeDiaryReviseTx(params: {
 	id: string;
 	orgId: string;
@@ -56,50 +142,6 @@ export async function executeDiaryReviseTx(params: {
 		const priorVersion = existing.version ?? 1;
 		const revisedAt = new Date();
 
-		const [lastRevision] = await tx
-			.select({ revisionChainHash: visitDiaryRevisions.revisionChainHash })
-			.from(visitDiaryRevisions)
-			.where(
-				and(
-					eq(visitDiaryRevisions.organizationId, orgId),
-					eq(visitDiaryRevisions.diaryId, existing.id),
-				),
-			)
-			.orderBy(desc(visitDiaryRevisions.revisedAt), desc(visitDiaryRevisions.createdAt))
-			.limit(1);
-
-		let previousCertSerial: string | null = null;
-		if (existing.cryptoSignaturePkcs7) {
-			try {
-				const meta = extractGostCmsMetadata(
-					Buffer.from(existing.cryptoSignaturePkcs7, "base64"),
-				);
-				previousCertSerial = meta.certificateSerialNumber ?? null;
-			} catch (err: unknown) {
-				diaryReviseLog.warn(
-					{ err: safeLogError(err), diaryId: existing.id },
-					"Не удалось извлечь серийный номер предыдущей УКЭП при ревизии дневника",
-				);
-			}
-		}
-
-		const prevRevisionChainHash = lastRevision?.revisionChainHash ?? null;
-		const revisionChainHash = createHash("sha256")
-			.update(
-				[
-					prevRevisionChainHash ?? "GENESIS",
-					existing.id,
-					String(priorVersion),
-					existing.diaryHash ?? "",
-					newHash,
-					body.revisionReason ?? "",
-					userId ?? "",
-					revisedAt.toISOString(),
-				].join("|"),
-				"utf8",
-			)
-			.digest("hex");
-
 		const updatedRows = await tx
 			.update(visitDiaries)
 			.set({
@@ -116,24 +158,12 @@ export async function executeDiaryReviseTx(params: {
 
 		if (updatedRows.length === 0) return { kind: "update_lost" as const };
 
-		await tx.insert(visitDiaryRevisions).values({
-			organizationId: orgId, diaryId: existing.id,
-			previousComplaint: existing.complaint,
-			previousAnamnesis: existing.anamnesis,
-			previousStatusLocalis: existing.statusLocalis, previousDiagnosisIcd10: existing.diagnosisIcd10,
-			previousDiagnosisTooth: existing.diagnosisTooth, previousTreatmentDescription: existing.treatmentDescription,
-			previousComplications: existing.complications, previousComorbidities: existing.comorbidities,
-			previousInstrumentTrayBarcode: existing.instrumentTrayBarcode,
+		await archiveSignedDiaryRevisionInTx(tx, {
+			existing,
+			orgId,
+			userId,
+			newHash,
 			revisionReason: body.revisionReason,
-			previousVersion: priorVersion,
-			previousDiaryHash: existing.diaryHash ?? null,
-			newDiaryHash: newHash,
-			previousCryptoSignaturePkcs7: existing.cryptoSignaturePkcs7 ?? null,
-			previousCertSerial,
-			previousSignedAt: existing.lockedAt ?? null,
-			prevRevisionChainHash,
-			revisionChainHash,
-			revisedByUserId: userId,
 			revisedAt,
 		});
 
