@@ -70,8 +70,8 @@ export function PatientSearchResultsDropdown({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-semibold text-[var(--ink)] truncate">{p.fullName}</span>
                   {item.isFuzzy && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1 shrink-0" title="Нечеткое совпадение по опечатке" data-testid="quick-booking-fuzzy-badge">
-                      <Sparkles size={10} className="text-amber-500" />
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] flex items-center gap-1 shrink-0" title="Нечёткое совпадение по опечатке" data-testid="quick-booking-fuzzy-badge">
+                      <Sparkles size={10} className="text-current shrink-0" />
                       <span>Возможно: {item.suggestedName || p.fullName}</span>
                     </span>
                   )}
@@ -83,19 +83,19 @@ export function PatientSearchResultsDropdown({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${itemReliability.reliabilityBadge.badgeClass}`} title={itemReliability.reliabilityBadge.summary}>
-                  {itemReliability.reliabilityBadge.status === "reliable" && <ShieldCheck size={11} className="text-emerald-700 dark:text-emerald-300 shrink-0" />}
-                  {itemReliability.reliabilityBadge.status === "new" && <Sparkles size={11} className="text-sky-700 dark:text-sky-300 shrink-0" />}
-                  {itemReliability.reliabilityBadge.status === "high_risk" && <AlertTriangle size={11} className="text-rose-700 dark:text-rose-300 shrink-0" />}
-                  {itemReliability.reliabilityBadge.status === "attention" && <AlertTriangle size={11} className="text-amber-700 dark:text-amber-300 shrink-0" />}
+                  {itemReliability.reliabilityBadge.status === "reliable" && <ShieldCheck size={11} className="text-current shrink-0" />}
+                  {itemReliability.reliabilityBadge.status === "new" && <Sparkles size={11} className="text-current shrink-0" />}
+                  {itemReliability.reliabilityBadge.status === "high_risk" && <AlertTriangle size={11} className="text-current shrink-0" />}
+                  {itemReliability.reliabilityBadge.status === "attention" && <AlertTriangle size={11} className="text-current shrink-0" />}
                   <span>{itemReliability.reliabilityBadge.shortLabel}</span>
                 </span>
                 {itemReliability.financialBadge.isDebt && (
-                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-500/30 font-sans tabular-nums whitespace-nowrap" title={`Долг: ${itemReliability.financialBadge.formattedAmount}`}>
+                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] font-sans tabular-nums whitespace-nowrap" title={`Долг: ${itemReliability.financialBadge.formattedAmount}`}>
                     -{itemReliability.financialBadge.formattedAmount}
                   </span>
                 )}
                 {itemReliability.financialBadge.isDeposit && (
-                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border border-emerald-500/30 font-sans tabular-nums whitespace-nowrap" title={`Депозит: ${itemReliability.financialBadge.formattedAmount}`}>
+                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] font-sans tabular-nums whitespace-nowrap" title={`Депозит: ${itemReliability.financialBadge.formattedAmount}`}>
                     +{itemReliability.financialBadge.formattedAmount}
                   </span>
                 )}

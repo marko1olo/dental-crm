@@ -70,9 +70,9 @@
 }
 
 .copilot-pp-status-badge.vip {
-  background-color: var(--amber-soft, #fef3c7);
-  color: var(--amber, #d97706);
-  border-color: rgba(217, 119, 6, 0.3);
+  background-color: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
 }
 
 .copilot-pp-status-badge.primary {

@@ -121,8 +121,9 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 
 	const handleCompleteTask = useCallback(async (taskId: string) => {
 		if (completingTaskId === taskId) return;
+		const nextStatus: ClinicalTaskStatus = "completed";
 		setCompletingTaskId(taskId);
-		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: "completed" as ClinicalTaskStatus } : t)));
+		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
 		try {
 			const idempotencyKey = generateUuidV7();
 			const currentAuth = authRef.current;
@@ -138,11 +139,11 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			const res = await fetch(`/api/clinical/tasks/${encodeURIComponent(taskId)}`, {
 				method: "PATCH",
 				headers,
-				body: JSON.stringify({ status: "completed" }),
+				body: JSON.stringify({ status: nextStatus }),
 			});
 			if (res.ok) {
 				showToast("Клиническая задача завершена", "success");
-				if (patientId) updateLocalTaskStatus(patientId, taskId, "completed");
+				if (patientId) updateLocalTaskStatus(patientId, taskId, nextStatus);
 			} else {
 				showToast(actionFailureToast("Не удалось завершить задачу", res.status), "error");
 				await load();

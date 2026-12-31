@@ -40,9 +40,9 @@
 .copilot-pp-allergy-alert {
   padding: 8px 12px;
   border-radius: 8px;
-  background-color: var(--amber-soft, #fef3c7);
-  border: 1px solid rgba(217, 119, 6, 0.3);
-  color: var(--amber, #d97706);
+  background-color: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-fg);
   font-size: 12px;
   font-weight: 600;
   display: flex;
@@ -52,7 +52,7 @@
 
 .copilot-pp-allergy-alert.danger {
   background-color: var(--rust-soft);
-  border-color: rgba(185, 28, 28, 0.3);
+  border-color: var(--bad-line);
   color: var(--rust);
 }
 

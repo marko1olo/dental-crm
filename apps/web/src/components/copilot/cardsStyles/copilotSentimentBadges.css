@@ -20,9 +20,9 @@
 }
 
 .copilot-sentiment-badge.sentiment-anxious {
-  background-color: var(--amber-soft, rgba(217, 119, 6, 0.12));
-  color: var(--amber, #d97706);
-  border-color: var(--amber-soft, rgba(217, 119, 6, 0.3));
+  background-color: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
 }
 
 .copilot-sentiment-badge.sentiment-negative {

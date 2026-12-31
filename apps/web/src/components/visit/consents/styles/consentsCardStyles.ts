@@ -34,14 +34,14 @@ export const CONSENTS_CARD_STYLES = `
 	.vct-card-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 	.vct-badge {
 		display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
-		border-radius: var(--radius-full, 9999px); font-size: 11px; font-weight: 700;
+		border-radius: 9999px; font-size: 11px; font-weight: 700;
 		letter-spacing: 0.02em; box-sizing: border-box;
 	}
 	.vct-badge-signed {
-		background: rgba(5, 150, 105, 0.12); color: var(--emerald, #059669); border: 1px solid rgba(5, 150, 105, 0.3);
+		background: var(--ok-bg); color: var(--ok-fg); border: 1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent);
 	}
 	.vct-badge-required {
-		background: rgba(217, 119, 6, 0.12); color: var(--amber, #d97706); border: 1px solid rgba(217, 119, 6, 0.3);
+		background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border);
 	}
 	.vct-badge-neutral { background: var(--paper-soft); color: var(--muted); border: 1px solid var(--glass-border); }
 	.vct-signed-detail { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }

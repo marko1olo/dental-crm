@@ -74,14 +74,14 @@
 }
 
 .copilot-043-status-pill.saved {
-  background-color: rgba(21, 128, 61, 0.15);
-  color: var(--green, #15803d);
-  border: 1px solid rgba(21, 128, 61, 0.3);
+  background-color: var(--ok-bg);
+  color: var(--ok-fg);
+  border: 1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent);
 }
 .copilot-043-status-pill.editing {
-  background-color: var(--amber-soft, #fef3c7);
-  color: var(--amber, #d97706);
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  background-color: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
 }
 
 .copilot-043-edit-btn {

@@ -36,9 +36,9 @@
 }
 
 .copilot-action-confirm-status-pill.pending {
-  background-color: var(--amber-soft, #fef3c7);
-  color: var(--amber, #d97706);
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  background-color: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
 }
 
 .copilot-action-confirm-status-pill.editing {
