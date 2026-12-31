@@ -5,6 +5,7 @@ import { DirectRvgFdiSelector } from "../DirectRvgFdiSelector";
 import { DirectRvgProjectionSelector } from "../DirectRvgProjectionSelector";
 import { PROJECTION_TYPES } from "../directRvgTypes";
 import type { DirectRvgToothAssignerProps } from "./types";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 import { DenteButton, DenteTextarea } from "../../ui";
 
 const ZONE_SHORT_LABELS: Record<"incisor" | "premolar" | "molar", string> = {
@@ -67,15 +68,20 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 
 	const mischBadgeClass =
 		boneAssessment.mischClass === "D1"
-			? "bg-blue-500/20 text-blue-400 border-blue-500/30"
+			? "bg-[rgba(56,189,248,0.16)] text-[var(--palette-graphite-100)] border-[rgba(56,189,248,0.40)]"
 			: boneAssessment.mischClass === "D2"
-				? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+				? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[rgba(74,222,128,0.40)]"
 				: boneAssessment.mischClass === "D3"
-					? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-					: "bg-rose-500/20 text-rose-400 border-rose-500/30";
+					? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[rgba(251,191,36,0.40)]"
+					: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[rgba(248,113,113,0.40)]";
 
 	return (
-		<div className="rvg-controls-dock" data-testid="rvg-controls-dock">
+		<div
+			className="rvg-controls-dock"
+			data-radiology-darkroom="true"
+			style={DARKROOM_TOKEN_SCOPE}
+			data-testid="rvg-controls-dock"
+		>
 			{/* 1. FDI Tooth Selector Matrix with Adult/Child switch */}
 			<DirectRvgFdiSelector
 				selectedTeeth={selectedTeeth}
@@ -110,7 +116,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Параметры съёмки</span>
 						</span>
-						<span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400">
+						<span className="inline-flex items-center gap-1 text-xs font-normal text-[var(--palette-graphite-300)]">
 							<span>{projectionSummary}</span>
 							<ChevronDown className="w-3.5 h-3.5 shrink-0 rvg-params-chevron" />
 						</span>
@@ -141,7 +147,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 										Тип {boneAssessment.mischClass}
 									</span>
 								) : (
-									<span className="text-[11px] font-medium text-slate-400 shrink-0">
+									<span className="text-[11px] font-medium text-[var(--palette-graphite-300)] shrink-0">
 										По зоне
 									</span>
 								)}

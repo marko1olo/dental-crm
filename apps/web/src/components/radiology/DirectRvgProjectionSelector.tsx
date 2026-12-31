@@ -50,7 +50,7 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 
 			{/* 1. 1-Click Anatomical Zone Presets (Incisor / Premolar / Molar) */}
 			<div className="mb-2">
-				<span className="text-[11px] font-semibold text-[var(--muted,#94a3b8)] block mb-1">Анатомическая группа:</span>
+				<span className="text-[11px] font-semibold text-[var(--muted)] block mb-1">Анатомическая группа:</span>
 				<div className="rvg-zone-presets" data-testid="rvg-anatomical-zone-presets">
 					{ANATOMICAL_ZONES.map((zone) => {
 						const isActive = anatomicalZone === zone.id;
@@ -74,7 +74,7 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 
 			{/* 2. Clinical Projection Angles (Periapical / Bitewing / Occlusal) */}
 			<div className="mb-2.5">
-				<span className="text-[11px] font-semibold text-[var(--muted,#94a3b8)] block mb-1">Угол проекции:</span>
+				<span className="text-[11px] font-semibold text-[var(--muted)] block mb-1">Угол проекции:</span>
 				<div className="rvg-projection-chips" data-testid="rvg-projection-chips">
 					{PROJECTION_TYPES.map((proj) => {
 						const isActive = projectionType === proj.id;

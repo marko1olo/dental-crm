@@ -17,6 +17,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import React from "react";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { DenteButton, DenteTextarea } from "../ui";
 import {
 	CEPHALOMETRIC_LANDMARKS,
@@ -249,11 +250,17 @@ export function CephalometricMobileAccordion({
 	onSelectTargetKey,
 }: CephalometricMobileAccordionProps) {
 	return (
-		<details className="lg:hidden mt-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-100 overflow-hidden group shrink-0">
-			<summary className="px-3.5 py-2.5 bg-slate-800/90 font-bold text-xs flex items-center justify-between cursor-pointer select-none text-slate-200 hover:text-white transition-colors">
+		<details
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+			className="lg:hidden mt-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] overflow-hidden group shrink-0"
+		>
+			<summary className="px-3.5 py-2.5 bg-[var(--paper-soft)] font-bold text-xs flex items-center justify-between cursor-pointer select-none text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors min-h-[44px]">
 				<div className="flex items-center gap-2">
-					<Activity size={14} className="text-[var(--palette-teal-300)]" />
-					<span>Таблица расчетов углов (Steiner, Tweed, Downs, McNamara) & 16 точек</span>
+					<span className="text-[var(--palette-teal-300)] inline-flex shrink-0">
+						<Activity size={14} className="text-current shrink-0" />
+					</span>
+					<span>Таблица расчётов углов (Steiner, Tweed, Downs, McNamara) и 16 точек</span>
 				</div>
 				<span className="text-[11px] font-mono font-bold text-[var(--palette-teal-300)] group-open:rotate-180 transition-transform duration-200">
 					▼
@@ -262,11 +269,11 @@ export function CephalometricMobileAccordion({
 			<div className="p-3 space-y-3 max-h-[320px] overflow-y-auto">
 				<div className="p-2.5 rounded-lg bg-[rgba(94,234,212,0.12)] border border-[rgba(94,234,212,0.35)] text-xs">
 					<div className="font-bold text-[var(--palette-teal-200)]">{analysis.diagnosis.skeletalClassRu}</div>
-					<div className="text-[11px] text-slate-300 mt-0.5">{analysis.diagnosis.summaryRu}</div>
+					<div className="text-[11px] text-[var(--ink-2)] mt-0.5">{analysis.diagnosis.summaryRu}</div>
 				</div>
 
 				<div className="space-y-1.5">
-					<div className="text-[11px] font-bold text-slate-400">
+					<div className="text-[11px] font-bold text-[var(--ink-muted)]">
 						Основные углы и параметры
 					</div>
 					<div className="grid grid-cols-1 gap-1.5">
@@ -277,29 +284,29 @@ export function CephalometricMobileAccordion({
 							return (
 								<div
 									key={m.id}
-									className="p-2 rounded-lg bg-slate-800/60 border border-slate-700/60 flex items-center justify-between text-xs"
+									className="p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between text-xs"
 								>
 									<div className="min-w-0 pr-2">
-										<div className="font-bold text-white truncate">{m.nameRu}</div>
-										<div className="text-[10px] text-slate-400 truncate">
+										<div className="font-bold text-[var(--ink)] truncate">{m.nameRu}</div>
+										<div className="text-[10px] text-[var(--ink-muted)] truncate">
 											{m.clinicalInterpretation} · Норма: {normText}
 										</div>
 									</div>
 									<div className="text-right shrink-0 flex items-center gap-1.5">
-										<span className="font-mono tabular-nums font-black text-xs text-white">
+										<span className="font-mono tabular-nums font-black text-xs text-[var(--ink)]">
 											{isValValid && m.value !== null ? formatCephMeasurementValue(m.value, m.unit) : "—"}
 										</span>
 										<span
 											className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
 												isValValid
 													? m.status === "normal"
-														? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+														? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[rgba(74,222,128,0.4)]"
 														: m.status === "deviation_high"
-															? "bg-rose-950 text-rose-300 border border-rose-500/40"
+															? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[rgba(248,113,113,0.4)]"
 															: m.status === "deviation_low"
-																? "bg-sky-950 text-sky-300 border border-sky-500/40"
-																: "bg-slate-800 text-slate-400"
-													: "bg-slate-800 text-amber-300 border border-amber-500/30"
+																? "bg-[var(--teal-surface)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)]"
+																: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
+													: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[rgba(251,191,36,0.4)]"
 											}`}
 										>
 											{isValValid
@@ -321,8 +328,8 @@ export function CephalometricMobileAccordion({
 					</div>
 				</div>
 
-				<div className="space-y-1.5 pt-1 border-t border-slate-800">
-					<div className="text-[11px] font-bold text-slate-400 flex items-center justify-between">
+				<div className="space-y-1.5 pt-1 border-t border-[var(--line)]">
+					<div className="text-[11px] font-bold text-[var(--ink-muted)] flex items-center justify-between">
 						<span>16 анатомических ориентиров</span>
 						<span className="text-[var(--palette-teal-300)] font-mono font-black">
 							{analysis.placedCount}/16
@@ -343,10 +350,16 @@ export function CephalometricMobileAccordion({
 										isTarget
 											? "bg-[rgba(94,234,212,0.16)] border-[var(--palette-teal-300)] text-[var(--palette-teal-200)] ring-1 ring-[rgba(94,234,212,0.5)] hover:bg-[rgba(94,234,212,0.22)]"
 											: isPlaced
-												? "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800"
-												: "bg-slate-900/40 border-dashed border-slate-700 text-slate-400 hover:bg-slate-900/60"
+												? "bg-[var(--paper-soft)] border-[var(--line-strong)] text-[var(--ink-2)] hover:bg-[var(--palette-graphite-750)]"
+												: "bg-[var(--paper)] border-dashed border-[var(--line)] text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 									}`}
-									rightIcon={isPlaced ? <Check size={11} className="text-emerald-400 shrink-0" /> : undefined}
+									rightIcon={
+										isPlaced ? (
+											<span className="text-[var(--ok-fg)] inline-flex shrink-0">
+												<Check size={11} className="text-current shrink-0" />
+											</span>
+										) : undefined
+									}
 								>
 									<span
 										className="w-5 h-5 rounded flex items-center justify-center font-black text-[10px] shrink-0 text-white"

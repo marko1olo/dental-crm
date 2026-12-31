@@ -227,7 +227,7 @@ export const CbctPanoramicCurvePanel: React.FC<CbctPanoramicCurvePanelProps> = (
 									</div>
 
 									{(abstainReasons.length > 0 || showSmallFovNotice) && (
-										<div className="px-2 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 text-[11px] leading-4 text-[var(--ink)] flex flex-col gap-1" role="status" data-testid="cbct-pano-arch-status-notice">
+										<div className="px-2 py-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[11px] leading-4 text-[var(--warn-fg)] flex flex-col gap-1" role="status" data-testid="cbct-pano-arch-status-notice">
 											{abstainReasons.map((reason, idx) => <span key={idx}>{reason}</span>)}
 											{showSmallFovNotice && <span>Малое поле обзора — проверьте края дуги перед разметкой.</span>}
 										</div>
@@ -266,7 +266,7 @@ export const CbctPanoramicCurvePanel: React.FC<CbctPanoramicCurvePanelProps> = (
 														aria-pressed={isUnsharpActive} data-testid="cbct-pano-unsharp-toggle-btn"
 														title={isUnsharpActive ? "Усиление резкости включено" : "Усилить резкость панорамного снимка"}
 														className={isUnsharpActive ? "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold" : "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs text-[var(--ink-muted)]"}
-														leftIcon={<Sparkles className={`w-3.5 h-3.5 shrink-0 ${isUnsharpActive ? "text-[var(--palette-teal-200)]" : "text-[var(--ink-muted)]"}`} />}
+														leftIcon={<Sparkles className="w-3.5 h-3.5 text-current shrink-0" />}
 													>
 														Резкость
 													</DenteButton>

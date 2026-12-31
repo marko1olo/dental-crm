@@ -14,12 +14,12 @@
 
 .viewer-save-state-queued,
 .viewer-save-state-error {
-	box-shadow: inset 3px 0 0 #f0b44c;
+	box-shadow: inset 3px 0 0 var(--warn-fg);
 	padding-left: 9px;
 }
 
 .viewer-save-state-saved {
-	box-shadow: inset 3px 0 0 #78d09a;
+	box-shadow: inset 3px 0 0 var(--ok-fg);
 	padding-left: 9px;
 }
 
@@ -80,8 +80,8 @@
 }
 
 .viewer-annotation-list article {
-	background: var(--teal-surface, rgba(215, 255, 246, 0.08));
-	border: 1px solid var(--line, rgba(215, 255, 246, 0.18));
+	background: var(--teal-surface);
+	border: 1px solid var(--line);
 	border-left: 3px solid var(--teal);
 	border-radius: 8px;
 	display: grid;

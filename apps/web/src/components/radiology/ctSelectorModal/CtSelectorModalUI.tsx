@@ -53,14 +53,14 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 			headerActions={
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span
-						className="px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30"
+						className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)]"
 						data-testid="badge-ct-3d"
 					>
 						3D КЛКТ
 					</span>
 					{isDesktop ? (
-						<span className="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-							<CheckCircle2 size={12} />
+						<span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] flex items-center gap-1">
+							<CheckCircle2 size={12} className="text-current shrink-0" />
 							<span>DENTE Desktop (.exe)</span>
 						</span>
 					) : (
@@ -72,7 +72,7 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 							data-testid="link-download-desktop-app"
 							title="Открыть страницу загрузки DENTE для Windows"
 						>
-							<HardDrive size={11} />
+							<HardDrive size={11} className="text-current shrink-0" />
 							<span>Версия для Windows</span>
 						</a>
 					)}

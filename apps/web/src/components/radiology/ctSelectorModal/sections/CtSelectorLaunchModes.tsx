@@ -69,7 +69,7 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 								: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>
-						<Activity size={16} />
+						<Activity size={16} className="text-current shrink-0" />
 					</div>
 					<div className="min-w-0">
 						<strong className="block text-xs font-bold text-[var(--ink)]">
@@ -89,25 +89,25 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 					data-testid="mode-standalone-window"
 					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "standalone_window"
-							? "border-cyan-500 bg-cyan-500/10 hover:bg-cyan-500/15 shadow-xs"
-							: "bg-[var(--paper-soft)] hover:border-cyan-500/40 hover:bg-[var(--paper)]"
+							? "border-[var(--info-border)] bg-[var(--info-bg)] hover:brightness-95 shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-[var(--info-border)] hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
 						className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
 							launchMode === "standalone_window"
-								? "bg-cyan-600 text-white"
+								? "bg-[var(--info-fg)] text-[var(--paper)]"
 								: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>
-						<MonitorUp size={16} />
+						<MonitorUp size={16} className="text-current shrink-0" />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5">
 							<strong className="text-xs font-bold text-[var(--ink)]">
 								В отдельном окне
 							</strong>
-							<span className="text-[10px] font-semibold px-1 rounded bg-cyan-500/20 text-cyan-700 dark:text-cyan-300">
+							<span className="text-[10px] font-semibold px-1 rounded bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)]">
 								2-й монитор
 							</span>
 						</div>
@@ -125,25 +125,25 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 					data-testid="mode-external-app"
 					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "external_app"
-							? "border-amber-500 bg-amber-500/10 hover:bg-amber-500/15 shadow-xs"
-							: "bg-[var(--paper-soft)] hover:border-amber-500/40 hover:bg-[var(--paper)]"
+							? "border-[var(--warn-border)] bg-[var(--warn-bg)] hover:brightness-95 shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-[var(--warn-border)] hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
 						className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
 							launchMode === "external_app"
-								? "bg-amber-600 text-white"
+								? "bg-[var(--warn-fg)] text-[var(--paper)]"
 								: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>
-						<ExternalLink size={16} />
+						<ExternalLink size={16} className="text-current shrink-0" />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5">
 							<strong className="text-xs font-bold text-[var(--ink)]">
 								Внешний вьюер
 							</strong>
-							<span className="text-[10px] font-semibold px-1 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200">
+							<span className="text-[10px] font-semibold px-1 rounded bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
 								Romexis/Ez3D/RadiAnt
 							</span>
 						</div>
@@ -158,9 +158,11 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 
 			{/* Выбор внешнего просмотрщика при активном external_app */}
 			{launchMode === "external_app" && (
-				<div className="mt-1 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap text-xs">
+				<div className="mt-1 p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] flex items-center justify-between gap-3 flex-wrap text-xs">
 					<div className="flex items-center gap-2">
-						<Sparkles size={14} className="text-amber-600 shrink-0" />
+						<span className="text-[var(--warn-fg)] inline-flex shrink-0">
+							<Sparkles size={14} className="text-current shrink-0" />
+						</span>
 						<span className="text-[var(--ink)] font-medium">
 							Программа для запуска исследования:
 						</span>

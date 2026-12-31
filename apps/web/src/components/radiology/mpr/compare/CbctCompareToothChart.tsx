@@ -219,11 +219,11 @@ export const CbctCompareToothChart: React.FC<CbctCompareToothChartProps> = ({
 						до 0,8 мм
 					</span>
 					<span className="inline-flex items-center gap-1">
-						<span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+						<span className="w-2 h-2 rounded-full bg-[var(--warn-fg)] inline-block" />
 						0,8–2 мм
 					</span>
 					<span className="inline-flex items-center gap-1">
-						<span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
+						<span className="w-2 h-2 rounded-full bg-[var(--bad-fg)] inline-block" />
 						от 2 мм
 					</span>
 				</div>

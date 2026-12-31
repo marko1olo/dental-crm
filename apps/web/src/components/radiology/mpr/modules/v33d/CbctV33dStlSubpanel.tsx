@@ -314,10 +314,10 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 						<span
 							className={`px-2 py-0.5 rounded-full font-mono font-semibold ${
 								summary.rmsErrorMm <= 0.3
-									? "bg-[var(--success-soft)] text-[var(--success)]"
+									? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 									: summary.rmsErrorMm <= 0.8
-										? "bg-[var(--warning-soft)] text-[var(--warning)]"
-										: "bg-[var(--danger-soft)] text-[var(--danger)]"
+										? "bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+										: "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 							}`}
 						>
 							{summary.rmsErrorMm.toFixed(2)} мм
@@ -329,15 +329,15 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 					</div>
 					<div className="flex items-center gap-2 text-[10px] text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1">
-							<span className="w-2 h-2 rounded-full bg-emerald-500" />
+							<span className="w-2 h-2 rounded-full bg-[var(--ok-fg)]" />
 							&lt;0.3 мм
 						</span>
 						<span className="inline-flex items-center gap-1">
-							<span className="w-2 h-2 rounded-full bg-amber-500" />
+							<span className="w-2 h-2 rounded-full bg-[var(--warn-fg)]" />
 							0.3–0.8 мм
 						</span>
 						<span className="inline-flex items-center gap-1">
-							<span className="w-2 h-2 rounded-full bg-red-500" />
+							<span className="w-2 h-2 rounded-full bg-[var(--bad-fg)]" />
 							&gt;0.8 мм
 						</span>
 					</div>
@@ -364,11 +364,11 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 					className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
 						isRunning
 							? "text-[var(--ink)] bg-[var(--paper-soft)] border-[var(--line)]"
-							: "text-[var(--success)] bg-[var(--success-soft)] border-[var(--success)]/30"
+							: "text-[var(--ok-fg)] bg-[var(--ok-bg)] border-[var(--ok-border)]"
 					}`}
 				>
 					<span className="flex items-center gap-1.5 min-w-0">
-						{!isRunning && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+						{!isRunning && <CheckCircle2 className="w-3.5 h-3.5 text-current shrink-0" />}
 						<span>{statusMsg}</span>
 					</span>
 					{isRunning && (
@@ -386,7 +386,7 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 				</div>
 			)}
 			{errorMsg && (
-				<div className="text-xs text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger)]/30 px-2.5 py-1.5 rounded-lg">
+				<div className="text-xs text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-line)] px-2.5 py-1.5 rounded-lg">
 					{errorMsg}
 				</div>
 			)}

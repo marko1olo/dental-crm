@@ -4,6 +4,7 @@ import { DirectRvgViewportToolbar } from "../DirectRvgViewportToolbar";
 import { RvgFiltersToolbar, DEFAULT_RVG_FILTERS } from "../RvgFiltersToolbar";
 import { PROJECTION_TYPES } from "../directRvgTypes";
 import type { DirectRvgViewportProps } from "./types";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 import { DenteButton } from "../../ui";
 
 export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
@@ -37,7 +38,12 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 	const showHud = Boolean(capturedImage) || selectedTeeth.length > 0;
 
 	return (
-		<div className="rvg-viewport-pane" data-testid="rvg-viewport-pane">
+		<div
+			className="rvg-viewport-pane"
+			data-radiology-darkroom="true"
+			style={DARKROOM_TOKEN_SCOPE}
+			data-testid="rvg-viewport-pane"
+		>
 			{/* Top Float Toolbar with Rotate CW/CCW and Mirror X/Y */}
 			<DirectRvgViewportToolbar
 				zoom={panZoom.zoom}
@@ -117,25 +123,25 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 					>
 						{sensorStatus === "not_detected" ? (
 							<>
-								<div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center mb-3 text-amber-300">
-									<Zap className="w-6 h-6 text-amber-300" />
+								<div className="w-12 h-12 rounded-full bg-[var(--warn-bg)] border border-[rgba(251,191,36,0.40)] flex items-center justify-center mb-3 text-[var(--warn-fg)]">
+									<Zap className="w-6 h-6 text-current shrink-0" />
 								</div>
-								<h3 className="text-base font-semibold text-white mb-1.5">
+								<h3 className="text-base font-semibold text-[var(--palette-graphite-100)] mb-1.5">
 									Нет подключённого датчика
 								</h3>
-								<p className="text-xs max-w-md leading-relaxed text-slate-300 mb-4">
+								<p className="text-xs max-w-md leading-relaxed text-[var(--palette-graphite-200)] mb-4">
 									Подключите визиограф, выберите папку приёма снимков, перетащите файл сюда или вставьте снимок из буфера.
 								</p>
 							</>
 						) : (
 							<>
 								<div className="w-12 h-12 rounded-full bg-[rgba(94,234,212,0.14)] border border-[rgba(94,234,212,0.40)] flex items-center justify-center mb-3 text-[var(--palette-teal-200)]">
-									<Zap className="w-6 h-6 animate-pulse text-[var(--palette-teal-200)]" />
+									<Zap className="w-6 h-6 animate-pulse text-current shrink-0" />
 								</div>
-								<h3 className="text-base font-semibold text-white mb-1.5">
+								<h3 className="text-base font-semibold text-[var(--palette-graphite-100)] mb-1.5">
 									Готов к приёму снимка
 								</h3>
-								<p className="text-xs max-w-md leading-relaxed text-slate-300 mb-4">
+								<p className="text-xs max-w-md leading-relaxed text-[var(--palette-graphite-200)] mb-4">
 									Выполните снимок на аппарате — кадр появится автоматически. Также можно перетащить файл сюда или вставить из буфера.
 								</p>
 							</>

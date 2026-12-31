@@ -143,14 +143,14 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 									<span
 										aria-hidden="true"
 										data-testid="cbct-mobile-tab-trg-fov-dot"
-										className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+										className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-[var(--warn-fg)] shrink-0"
 									/>
 								)}
 								{t.id === "tmj" && isTmjFovLimited && (
 									<span
 										aria-hidden="true"
 										data-testid="cbct-mobile-tab-tmj-fov-dot"
-										className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+										className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-[var(--warn-fg)] shrink-0"
 									/>
 								)}
 							</DenteButton>

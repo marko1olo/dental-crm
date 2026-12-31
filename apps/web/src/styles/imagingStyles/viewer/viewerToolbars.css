@@ -63,7 +63,7 @@
 .viewer-tool-button.active,
 .viewer-tool-button:hover {
 	background: var(--teal-fill);
-	color: var(--on-teal, #ffffff);
+	color: var(--on-teal);
 	border-color: var(--teal);
 }
 

@@ -56,7 +56,7 @@ export const DirectRvgViewportToolbar: React.FC<DirectRvgViewportToolbarProps> =
 					data-testid="rvg-zoom-out-btn"
 					leftIcon={<Minus className="w-4 h-4 shrink-0" />}
 				/>
-				<span className="text-[11px] font-mono font-bold text-slate-300 px-1 min-w-[36px] text-center shrink-0">
+				<span className="text-[11px] font-mono font-bold text-[var(--palette-graphite-200)] px-1 min-w-[36px] text-center shrink-0">
 					{Math.round(zoom * 100)}%
 				</span>
 				<div className="rvg-zoom-divider" aria-hidden="true" />
@@ -128,8 +128,8 @@ export const DirectRvgViewportToolbar: React.FC<DirectRvgViewportToolbarProps> =
 
 			{/* Split compare indicator */}
 			{isSplitCompare && (
-				<div className="rvg-toolbar-glass-cluster text-xs font-semibold text-cyan-300">
-					<Eye className="w-3.5 h-3.5" />
+				<div className="rvg-toolbar-glass-cluster text-xs font-semibold text-[var(--palette-teal-200)]">
+					<Eye className="w-3.5 h-3.5 text-current shrink-0" />
 					<span>Режим сравнения (Оригинал / Фильтр)</span>
 				</div>
 			)}

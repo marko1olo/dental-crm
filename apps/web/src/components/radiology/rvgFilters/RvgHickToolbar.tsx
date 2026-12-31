@@ -77,7 +77,7 @@ export function RvgHickToolbar({
 					</DenteButton>
 				)}
 
-				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onReset} className={`${btnBase} bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:text-rose-400 hover:bg-[var(--paper-soft)]`} title="Сбросить все фильтры" data-testid="rvg-reset-filters-btn" leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}>
+				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onReset} className={`${btnBase} bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] hover:bg-[var(--paper-soft)]`} title="Сбросить все фильтры" data-testid="rvg-reset-filters-btn" leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}>
 					<span>Сброс</span>
 				</DenteButton>
 			</div>

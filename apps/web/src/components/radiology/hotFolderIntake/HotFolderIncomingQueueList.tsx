@@ -16,10 +16,10 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 			{/* Discovered Files List with 1-click thumbnail preview */}
 			<div className="hfi-files-list" data-testid="hfi-files-list">
 				{items.length === 0 ? (
-					<div className="p-6 text-center text-xs text-gray-400 flex flex-col items-center gap-2">
-						<FolderSync className="w-8 h-8 text-[var(--palette-teal-300)]" />
-						<p className="font-semibold text-gray-300">В папке пока нет новых снимков (автозахват)</p>
-						<p className="text-[11px] text-gray-500 max-w-[200px]">
+					<div className="p-6 text-center text-xs text-[var(--ink-muted)] flex flex-col items-center gap-2">
+						<FolderSync className="w-8 h-8 text-[var(--palette-teal-300)] shrink-0" />
+						<p className="font-semibold text-[var(--ink-2)]">В папке пока нет новых снимков (автозахват)</p>
+						<p className="text-[11px] text-[var(--ink-muted)] max-w-[200px]">
 							Экспортируйте снимок из программы визиографа или перетащите файл в область загрузки ниже.
 						</p>
 					</div>
@@ -43,7 +43,7 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 									</span>
 									<div className="flex items-center gap-1">
 										{itemIsFresh && (
-											<span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500/20 text-amber-300 font-medium">
+											<span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[rgba(251,191,36,0.35)] font-medium">
 												Свежий
 											</span>
 										)}
@@ -58,7 +58,7 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 								</div>
 
 								<div className="flex items-start gap-2 mt-1.5">
-									<div className="w-10 h-12 rounded bg-slate-950 border border-slate-700/60 overflow-hidden shrink-0 flex items-center justify-center">
+									<div className="w-10 h-12 rounded bg-[var(--palette-graphite-950)] border border-[var(--line)] overflow-hidden shrink-0 flex items-center justify-center">
 										{item.imageUrl ? (
 											<img
 												src={item.imageUrl}
@@ -68,7 +68,7 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 												decoding="async"
 											/>
 										) : (
-											<Scan className="w-4 h-4 text-slate-500" />
+											<Scan className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 										)}
 									</div>
 									<div className="flex-1 min-w-0">
@@ -83,8 +83,8 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 											<span className="hfi-file-teeth-tag">
 												Зуб FDI: {item.detectedTeeth.join(", ")}
 											</span>
-											<span className="text-[10px] text-gray-400">
-												<Clock className="w-2.5 h-2.5 inline mr-1" />
+											<span className="text-[10px] text-[var(--ink-muted)]">
+												<Clock className="w-2.5 h-2.5 inline mr-1 shrink-0" />
 												{item.relativeTime}
 											</span>
 										</div>
@@ -92,9 +92,9 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 								</div>
 
 								{item.patientMatch && (
-									<div className="mt-1.5 pt-1 border-t border-slate-700/60 flex items-center justify-between text-[10px] text-emerald-400">
+									<div className="mt-1.5 pt-1 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--ok-fg)]">
 										<span className="truncate max-w-[170px] inline-flex items-center gap-1">
-											<Check className="w-3 h-3 shrink-0" />
+											<Check className="w-3 h-3 text-current shrink-0" />
 											<span>{item.patientMatch.patientName}</span>
 										</span>
 										<span className="font-mono font-bold">
