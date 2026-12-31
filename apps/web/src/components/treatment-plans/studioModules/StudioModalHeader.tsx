@@ -169,7 +169,7 @@ export const StudioModalHeaderActions: React.FC<
 						isPriceFrozen
 							? "!bg-[var(--primary-soft)] !text-[var(--primary-text)]"
 							: isPriceFreezeExpired
-								? "!bg-amber-500/15 !text-amber-800 dark:!text-amber-300"
+								? "!bg-[var(--warn-bg)] !text-[var(--warn-fg)]"
 								: ""
 					}`}
 					title={
@@ -354,7 +354,7 @@ export const StudioPriceFreezeBar: React.FC<StudioPriceFreezeBarProps> = ({
 				)}
 
 				{!isActive && isExpired && (
-					<span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold shrink-0">
+					<span className="px-2 py-0.5 rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] font-semibold shrink-0">
 						Срок фиксации истёк {priceFrozenUntilLabel}
 					</span>
 				)}
@@ -392,12 +392,12 @@ export const StudioPriceFreezeBar: React.FC<StudioPriceFreezeBarProps> = ({
 
 			{priceFreezeError && (
 				<div
-					className="flex flex-wrap items-center justify-between gap-2 text-rose-600 dark:text-rose-400"
+					className="flex flex-wrap items-center justify-between gap-2 text-[var(--bad-fg)]"
 					role="alert"
 					data-testid="plan-price-freeze-error"
 				>
 					<span className="inline-flex items-center gap-1.5">
-						<AlertCircle className="w-3.5 h-3.5 shrink-0" />
+						<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" />
 						<span>{priceFreezeError}</span>
 					</span>
 					{hasSavedServerPlan && (
@@ -517,12 +517,12 @@ export const StudioDoctorDiscountBar: React.FC<
 
 			{discountModeError && (
 				<div
-					className="flex flex-wrap items-center justify-between gap-2 text-rose-600 dark:text-rose-400"
+					className="flex flex-wrap items-center justify-between gap-2 text-[var(--bad-fg)]"
 					role="alert"
 					data-testid="discount-mode-error"
 				>
 					<span className="inline-flex items-center gap-1.5">
-						<AlertCircle className="w-3.5 h-3.5 shrink-0" />
+						<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" />
 						<span>{discountModeError}</span>
 					</span>
 					{(onRetryDiscountMode || onChangeDiscountMode) && (

@@ -133,8 +133,9 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		assert.equal(html.includes("Склад пуст — проведите первую приходную накладную"), false);
 		assert.equal(html.includes("Оприходовать накладную"), false);
 		assert.equal(html.includes("В боевом режиме"), false);
-		const primaryButtonsCount = (html.match(/bg-\[var\(--primary\)\] text-white/g) ?? []).length;
-		assert.equal(primaryButtonsCount, 1, `Expected exactly 1 primary button in WarehouseWaybillsTab, got ${primaryButtonsCount}`);
+		const primaryButtons = html.match(/<button\b[^>]*bg-\[var\(--primary\)\][^>]*>/g) ?? [];
+		assert.equal(primaryButtons.length, 1, `Expected exactly 1 primary button in WarehouseWaybillsTab, got ${primaryButtons.length}`);
+		assert.ok(primaryButtons[0]?.includes("text-[var(--primary-fg)]"));
 
 		const expressHtml = renderToStaticMarkup(
 			<ExpressWaybillModal

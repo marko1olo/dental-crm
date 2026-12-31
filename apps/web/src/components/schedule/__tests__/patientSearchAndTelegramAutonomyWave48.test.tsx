@@ -107,7 +107,7 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			assert.equal(waMatch[0].includes("min-w-[44px]"), true);
 		});
 
-		it("1.4. WhatsApp button renders active emerald accent when phone is present", () => {
+		it("1.4. WhatsApp button renders active semantic ok accent when phone is present", () => {
 			const html = renderToString(
 				<PatientSearchModal
 					isOpen={true}
@@ -117,7 +117,7 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			);
 			const waMatch = html.match(/<button[^>]*data-testid="quick-wa-patient-pat-w48-phone"[^>]*>/);
 			assert.ok(waMatch);
-			assert.equal(waMatch[0].includes("bg-emerald-500"), true);
+			assert.equal(waMatch[0].includes("bg-[var(--ok-bg)]"), true);
 		});
 
 		it("1.5. triggering WhatsApp action without phone invokes showToastFn with warning guidance", () => {

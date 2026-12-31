@@ -44,9 +44,9 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 			</div>
 
 			{historyError && (
-				<div className="p-3 rounded-xl border border-[var(--danger-soft)] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-2 text-xs" role="alert">
+				<div className="p-3 rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-fg)] flex items-center justify-between gap-2 text-xs" role="alert">
 					<div className="flex items-center gap-2">
-						<AlertCircle className="w-4 h-4 shrink-0" />
+						<AlertCircle className="w-4 h-4 text-current shrink-0" />
 						<span>{historyError}</span>
 					</div>
 					{onRetryHistory && (
@@ -84,8 +84,8 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 					return (
 						<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--glass-border)] flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap text-xs transition-colors mb-2" data-testid={`deposit-record-${op.id}`}>
 							<div className="flex items-center gap-3 min-w-0">
-								<div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isTopup ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-rose-500/15 text-rose-600 dark:text-rose-400"}`}>
-									{isTopup ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+								<div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${isTopup ? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]" : "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"}`}>
+									{isTopup ? <ArrowUpRight className="w-4 h-4 text-current shrink-0" /> : <ArrowDownRight className="w-4 h-4 text-current shrink-0" />}
 								</div>
 								<div className="min-w-0 flex-1">
 									<div className="flex items-center gap-2 flex-wrap">
@@ -97,7 +97,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 							</div>
 							<div className="flex items-center gap-3 shrink-0 text-right">
 								<div>
-									<span className={`dente-money text-sm font-black block font-sans tabular-nums ${isTopup ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+									<span className={`dente-money text-sm font-black block font-sans tabular-nums ${isTopup ? "text-[var(--ok-fg)]" : "text-[var(--bad-fg)]"}`}>
 										{isTopup ? "+" : "−"}{formatKopecksHumanRu(rublesToKopecks(Math.abs(op.amountRub)))}
 									</span>
 									<span className="text-xs text-[var(--muted)] block">{op.date} • {op.time}</span>

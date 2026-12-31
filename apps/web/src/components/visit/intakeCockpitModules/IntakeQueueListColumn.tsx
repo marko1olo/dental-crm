@@ -32,22 +32,22 @@ export const QUEUE_STATUS_META: Record<
 	in_progress: {
 		label: "В кресле (идёт приём)",
 		badgeClass:
-			"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-		dotColor: "#10b981",
+			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
+		dotColor: "var(--ok-fg)",
 		priority: 1,
 	},
 	checked_in: {
 		label: "Ожидает в холле",
 		badgeClass:
-			"bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-		dotColor: "#f59e0b",
+			"bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		dotColor: "var(--warn-fg)",
 		priority: 2,
 	},
 	arrived: {
 		label: "Ожидает в холле",
 		badgeClass:
-			"bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-		dotColor: "#f59e0b",
+			"bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		dotColor: "var(--warn-fg)",
 		priority: 2,
 	},
 	confirmed: {
@@ -60,15 +60,15 @@ export const QUEUE_STATUS_META: Record<
 	scheduled: {
 		label: "Записан по плану",
 		badgeClass:
-			"bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/25",
-		dotColor: "#64748b",
+			"bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line)]",
+		dotColor: "var(--muted)",
 		priority: 4,
 	},
 	completed: {
 		label: "Приём завершён",
 		badgeClass:
-			"bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20",
-		dotColor: "#94a3b8",
+			"bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]",
+		dotColor: "var(--muted)",
 		priority: 5,
 	},
 };
@@ -278,19 +278,19 @@ export function IntakeQueueListColumn({
 
 										<div className="flex flex-wrap items-center gap-1.5 pt-0.5">
 											{somaticInfo.hasAllergy ? (
-												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-													<ShieldAlert size={11} />
+												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]">
+													<ShieldAlert size={11} className="text-current shrink-0" />
 													Аллергия: {somaticInfo.allergyLabel}
 												</span>
 											) : (
-												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-													<CheckCircle2 size={11} />
+												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
+													<CheckCircle2 size={11} className="text-current shrink-0" />
 													Соматически здоров
 												</span>
 											)}
 											{somaticInfo.hasSomaticWarning && (
-												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-													<Heart size={11} />
+												<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+													<Heart size={11} className="text-current shrink-0" />
 													{somaticInfo.somaticLabel}
 												</span>
 											)}

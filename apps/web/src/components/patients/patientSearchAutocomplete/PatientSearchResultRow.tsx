@@ -40,6 +40,12 @@ export function PatientSearchResultRow({
 	const p = item.patient;
 	const balance = getPatientBalance(p);
 	const cardNumber = getPatientCardNumber(p);
+	const wrapBadgeOnSelected = (badge: React.ReactElement) =>
+		isSelected ? (
+			<span className="inline-flex rounded bg-[var(--paper)] shrink-0">{badge}</span>
+		) : (
+			badge
+		);
 
 	return (
 		<div
@@ -59,7 +65,7 @@ export function PatientSearchResultRow({
 						<span className="font-bold text-xs truncate">
 							<HighlightText parts={item.fullNameHighlights} />
 						</span>
-						{item.isFuzzy && (
+						{item.isFuzzy && wrapBadgeOnSelected(
 							<span
 								className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] inline-flex items-center gap-0.5 shrink-0"
 								title={`Нечёткое совпадение: ${item.suggestedName || p.fullName}`}
@@ -67,9 +73,9 @@ export function PatientSearchResultRow({
 							>
 								<Sparkles size={9} className="text-current shrink-0" />
 								<span>Опечатка?</span>
-							</span>
+							</span>,
 						)}
-						{somaticBadge && (
+						{somaticBadge && wrapBadgeOnSelected(
 							<span
 								className={`px-1.5 py-0.2 rounded text-[10px] font-extrabold inline-flex items-center gap-0.5 shrink-0 ${
 									somaticBadge.isCritical
@@ -80,7 +86,7 @@ export function PatientSearchResultRow({
 							>
 								<AlertOctagon size={10} className="text-current shrink-0" />
 								<span className="truncate max-w-[110px]">{somaticBadge.label}</span>
-							</span>
+							</span>,
 						)}
 					</div>
 
@@ -113,7 +119,7 @@ export function PatientSearchResultRow({
 				</div>
 			</div>
 
-			{balance !== 0 && (
+			{balance !== 0 && wrapBadgeOnSelected(
 				<span
 					className={`dente-money px-1.5 py-0.5 rounded text-[10px] font-sans tabular-nums font-bold shrink-0 border ${
 						balance > 0
@@ -123,7 +129,7 @@ export function PatientSearchResultRow({
 					title={balance > 0 ? "Аванс" : "Долг"}
 				>
 					{balance > 0 ? `Аванс +${balance.toLocaleString("ru-RU")} ₽` : `Долг ${Math.abs(balance).toLocaleString("ru-RU")} ₽`}
-				</span>
+				</span>,
 			)}
 		</div>
 	);

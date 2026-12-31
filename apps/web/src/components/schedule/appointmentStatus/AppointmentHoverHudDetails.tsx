@@ -28,6 +28,7 @@ export function AppointmentHoverHudDetails({
   allergyAlert,
   formatTime,
 }: AppointmentStatusPopupProps) {
+  const hasFiniteBalance = typeof patientBalance === "number" && Number.isFinite(patientBalance);
   return (
     <>
       <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
@@ -35,7 +36,7 @@ export function AppointmentHoverHudDetails({
           <User className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
           {appointmentPatientName || "ФИО не заполнено"}
         </span>
-        {patientBalance !== null ? (
+        {hasFiniteBalance ? (
           <DenteButton
             variant="secondary"
             size="sm"
@@ -49,14 +50,14 @@ export function AppointmentHoverHudDetails({
             }}
             className={`dente-money font-sans tabular-nums shrink-0 ${
               patientBalance > 0
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+                ? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
                 : patientBalance < 0
-                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40"
+                  ? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
                   : ""
             }`}
             title="Касса: расчёт пациента"
             data-testid={`timeline-hover-balance-btn-${appointment.id}`}
-            leftIcon={<CreditCard />}
+            leftIcon={<CreditCard className="text-current shrink-0" />}
           >
             {patientBalance > 0
               ? `Депозит: +${patientBalance.toLocaleString("ru-RU")} ₽`
@@ -65,7 +66,7 @@ export function AppointmentHoverHudDetails({
                 : "Оплата: 0 ₽"}
           </DenteButton>
         ) : (
-          <span className="dente-money text-[11px] text-[var(--ink-muted)] font-sans tabular-nums">Баланс: 0 ₽</span>
+          <span className="text-[11px] text-[var(--muted)] shrink-0">Баланс не рассчитан</span>
         )}
       </div>
 
@@ -94,9 +95,9 @@ export function AppointmentHoverHudDetails({
                 openWhatsAppChat(appointmentPatient.phone, text);
               }
             }}
-            className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/40"
+            className="bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
             title="Открыть чат в WhatsApp"
-            leftIcon={<MessageSquare />}
+            leftIcon={<MessageSquare className="text-current shrink-0" />}
           >
             WhatsApp
           </DenteButton>
@@ -104,8 +105,8 @@ export function AppointmentHoverHudDetails({
       )}
 
       {allergyAlert && (
-        <div className="p-2.5 rounded-xl bg-amber-500/15 border-2 border-amber-500/60 text-amber-900 dark:text-amber-200 text-xs font-black flex items-center gap-2 shadow-xs">
-          <AlertTriangle size={15} className="text-amber-600 shrink-0 animate-bounce" />
+        <div className="p-2.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs font-semibold flex items-center gap-2 shadow-xs">
+          <AlertTriangle size={15} className="text-current shrink-0" />
           <span>{allergyAlert}</span>
         </div>
       )}

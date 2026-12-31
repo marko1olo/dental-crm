@@ -115,7 +115,7 @@ describe("GridAppointmentCard — Связка статуса наряда ЗТ�
 		const labBadge = badges.find((b) => b.id === "lab_order");
 		assert.ok(labBadge, "Lab badge must be present in clinical badges strip");
 		assert.equal(labBadge.labelRu, "В клинике");
-		assert.ok(labBadge.badgeClass.includes("emerald"));
+		assert.ok(labBadge.badgeClass.includes("var(--ok-bg)"));
 	});
 
 	it("resolves overdue status with red badge (rose) and overdue days count", () => {
@@ -142,7 +142,7 @@ describe("GridAppointmentCard — Связка статуса наряда ЗТ�
 		const labBadge = badges.find((b) => b.id === "lab_order");
 		assert.ok(labBadge);
 		assert.equal(labBadge.labelRu, "ЗТЛ: +4д!");
-		assert.ok(labBadge.badgeClass.includes("rose"));
+		assert.ok(labBadge.badgeClass.includes("var(--bad-bg)"));
 	});
 
 	it("resolves in_lab status with yellow badge (amber) when within deadline", () => {
@@ -168,6 +168,6 @@ describe("GridAppointmentCard — Связка статуса наряда ЗТ�
 		const labBadge = badges.find((b) => b.id === "lab_order");
 		assert.ok(labBadge);
 		assert.equal(labBadge.labelRu, "В ЗТЛ");
-		assert.ok(labBadge.badgeClass.includes("amber"));
+		assert.ok(labBadge.badgeClass.includes("var(--warn-bg)"));
 	});
 });

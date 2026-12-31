@@ -220,7 +220,7 @@ describe("Batch 246: warn-bg/bad-bg CSS fallback zero & marketing badge token cl
 			[TARGET_24_CSS_FILES[15], ".sa-badge-risk", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[15], ".sa-allergy-alert", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[16], ".guest-portal-icon-wrapper", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[17], ".clinical-diary__btn--danger, .vde-043__btn--danger", "border-color", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[17], ".clinical-diary__btn--danger, .vde-043__btn--danger", "border-color", "var(--bad-line)"],
 			[TARGET_24_CSS_FILES[17], ".clinical-diary__btn--danger:hover:not(:disabled), .vde-043__btn--danger:hover:not(:disabled)", "background", "var(--bad-bg)"],
 			[TARGET_24_CSS_FILES[18], ".dente-btn-danger", "border-color", "var(--bad-line)"],
 			[TARGET_24_CSS_FILES[18], ".dente-btn-danger:hover:not(:disabled)", "background", "var(--bad-soft)"],

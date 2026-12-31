@@ -1,7 +1,22 @@
 import type { Appointment, AppointmentLabStatusInfo } from "@dental/shared";
 import type { ClinicalBadgeItem, PatientBadgeData } from "./types";
 import { resolveAppointmentLabStatus } from "./labStatusResolver";
-import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+export function resolveLabOrderSemanticBadgeClass(
+	state: AppointmentLabStatusInfo["state"] | null | undefined,
+): string {
+	switch (state) {
+		case "ready_in_clinic":
+			return "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]";
+		case "overdue":
+			return "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]";
+		case "in_transit":
+			return "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]";
+		default:
+			return "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
+	}
+}
 
 function readBadgeProp(obj: unknown, key: string): unknown {
 	return isPlainRecord(obj) ? obj[key] : undefined;
@@ -25,7 +40,7 @@ export function resolveBadgesPart1(
 			icon: "AlertTriangle",
 			labelRu: "Аллергия / Соматика",
 			title: allergyAlert || "Соматический статус или аллергологический анамнез пациента",
-			badgeClass: "bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-500/30",
+			badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]",
 		});
 	}
 
@@ -39,7 +54,7 @@ export function resolveBadgesPart1(
 			icon: "Star",
 			labelRu: "Первичный",
 			title: "Первичный пациент / консультационный приём",
-			badgeClass: "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30",
+			badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 		});
 	}
 
@@ -50,7 +65,7 @@ export function resolveBadgesPart1(
 			icon: "FileText",
 			labelRu: "Договор",
 			title: "Медицинский договор с клиникой подписан",
-			badgeClass: "bg-blue-500/15 text-blue-800 dark:text-blue-200 border-blue-500/30",
+			badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]",
 		});
 	}
 
@@ -65,7 +80,7 @@ export function resolveBadgesPart1(
 			icon: "ClipboardCheck",
 			labelRu: "ИДС",
 			title: "Информированное добровольное согласие (ИДС) подписано",
-			badgeClass: "bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border-cyan-500/30",
+			badgeClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 		});
 	}
 
@@ -76,7 +91,7 @@ export function resolveBadgesPart1(
 			icon: "Wallet",
 			labelRu: `+${balance.toLocaleString("ru-RU")} ₽`,
 			title: `Депозит / аванс на балансе: +${balance.toLocaleString("ru-RU")} ₽`,
-			badgeClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/30",
+			badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
 		});
 	}
 
@@ -87,7 +102,7 @@ export function resolveBadgesPart1(
 			icon: "AlertCircle",
 			labelRu: `Долг ${Math.abs(balance).toLocaleString("ru-RU")} ₽`,
 			title: `Задолженность по счетам: ${Math.abs(balance).toLocaleString("ru-RU")} ₽`,
-			badgeClass: "bg-rose-500/15 text-rose-800 dark:text-rose-200 border-rose-500/30",
+			badgeClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
 		});
 	}
 
@@ -102,7 +117,7 @@ export function resolveBadgesPart1(
 			icon: "Scissors",
 			labelRu: "Рассрочка",
 			title: "Оплата в рассрочку / согласованный график платежей",
-			badgeClass: "bg-purple-500/15 text-purple-800 dark:text-purple-200 border-purple-500/30",
+			badgeClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]",
 		});
 	}
 
@@ -118,7 +133,7 @@ export function resolveBadgesPart1(
 			}${labStatus.colorVita ? `Цвет VITA: ${labStatus.colorVita}. ` : ""}${
 				labStatus.dueDateIso ? `Срок: ${labStatus.dueDateIso.slice(0, 10)}` : ""
 			}`.trim(),
-			badgeClass: labStatus.badgeClass,
+			badgeClass: resolveLabOrderSemanticBadgeClass(labStatus.state),
 		});
 	}
 

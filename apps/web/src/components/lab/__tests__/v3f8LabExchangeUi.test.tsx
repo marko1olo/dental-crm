@@ -564,7 +564,7 @@ describe("Цифровая биржа ЗТЛ: Обезличивание STL, VI
 			/>,
 		);
 		assert.ok(alertHtml.includes("Задержка ЗТЛ (&lt; 24ч)") || alertHtml.includes("Задержка ЗТЛ (< 24ч)"));
-		assert.ok(alertHtml.includes("bg-rose-500/15"));
+		assert.ok(alertHtml.includes("bg-[var(--bad-bg)]"));
 
 		const overdueInfo: AppointmentLabStatusInfo = {
 			...inLabInfo,

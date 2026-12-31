@@ -5,6 +5,7 @@ import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { formatTeethCompactLabel, formatTeethTooltip } from "../appointmentCard/nameFormatters";
+import { resolveLabOrderSemanticBadgeClass } from "../clinicalBadges/clinicalBadgeRulesPart1";
 import { DentalToothIcon } from "../DentalToothIcon";
 import type { AppointmentProcedureBadgeProps } from "./appointmentCardTypes";
 import { isPlainRecord } from "../../../utils/typeGuards";
@@ -30,7 +31,7 @@ export function resolveScheduleLabBadgeDisplay(
 			tone: "danger",
 			icon: "alert",
 			label: "Задержка ЗТЛ (< 24ч)",
-			badgeClass: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40",
+			badgeClass: resolveLabOrderSemanticBadgeClass("overdue"),
 			title: `Задержка ЗТЛ (${labSlaAlert.orderNumber ?? "наряд"}): ${labSlaAlert.labPartnerName ?? "лаборатория"} — ${labSlaAlert.message}. Нажмите для перехода в ЗТЛ`,
 		};
 	}
@@ -40,7 +41,7 @@ export function resolveScheduleLabBadgeDisplay(
 			tone: "danger",
 			icon: "alert",
 			label: `Задержка ЗТЛ: +${labStatusInfo.daysOverdue} дн`,
-			badgeClass: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40",
+			badgeClass: resolveLabOrderSemanticBadgeClass("overdue"),
 			title: `Задержка ЗТЛ: +${labStatusInfo.daysOverdue} дн (${labStatusInfo.orderNumber || "наряд"}). Нажмите для перехода в ЗТЛ`,
 		};
 	}
@@ -50,9 +51,7 @@ export function resolveScheduleLabBadgeDisplay(
 			tone: "success",
 			icon: "check",
 			label: "Коронка в клинике",
-			badgeClass:
-				labStatusInfo.badgeClass ||
-				"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35",
+			badgeClass: resolveLabOrderSemanticBadgeClass("ready_in_clinic"),
 			title: `${labStatusInfo.readinessText || `Коронка в клинике: ${labStatusInfo.workTypeRu || "Конструкция"}${labStatusInfo.toothFdi ? ` зуб ${labStatusInfo.toothFdi}` : ""}`}. Нажмите для перехода в ЗТЛ`,
 		};
 	}
@@ -61,9 +60,7 @@ export function resolveScheduleLabBadgeDisplay(
 		tone: "warning",
 		icon: "clock",
 		label: "В работе (ЗТЛ)",
-		badgeClass:
-			labStatusInfo?.badgeClass ||
-			"bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35",
+		badgeClass: resolveLabOrderSemanticBadgeClass(labStatusInfo?.state),
 		title: `В работе (ЗТЛ): ${labStatusInfo?.labelRu || ""}${
 			labStatusInfo?.workTypeRu ? ` (${labStatusInfo.workTypeRu})` : ""
 		}${labStatusInfo?.colorVita ? ` · ${labStatusInfo.colorVita}` : ""}. Нажмите для перехода в ЗТЛ`,
@@ -185,11 +182,11 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 					{/* Treatment Plan Badge */}
 					{hasTreatmentPlan && (
 						<span
-							className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-bold shrink-0 flex items-center gap-0.5"
+							className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)] font-bold shrink-0 flex items-center gap-0.5"
 							title={`План лечения: ${planBadgeTitle}`}
 							data-testid={`appointment-treatment-plan-badge-${a.id}`}
 						>
-							<FileText size={9} className="shrink-0" />
+							<FileText size={9} className="text-current shrink-0" />
 							<span>План</span>
 						</span>
 					)}
@@ -200,11 +197,11 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 						(a?.reason && /онлайн|виджет|online|сайт/i.test(a.reason))
 					) && (
 						<span
-							className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30 font-bold shrink-0 flex items-center gap-0.5"
+							className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)] font-bold shrink-0 flex items-center gap-0.5"
 							title="Онлайн-запись через сайт"
 							data-testid={`appointment-online-booking-badge-${a.id}`}
 						>
-							<Globe size={9} className="shrink-0 text-cyan-600 dark:text-cyan-400" />
+							<Globe size={9} className="text-current shrink-0" />
 							<span>Онлайн</span>
 						</span>
 					)}
@@ -218,11 +215,11 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 							data-testid={`appointment-lab-badge-${a.id}`}
 						>
 							{labBadge.icon === "alert" ? (
-								<AlertTriangle size={10} className="shrink-0" />
+								<AlertTriangle size={10} className="text-current shrink-0" />
 							) : labBadge.icon === "check" ? (
-								<Check size={10} className="shrink-0 stroke-[3]" />
+								<Check size={10} className="text-current shrink-0 stroke-[3]" />
 							) : (
-								<Clock size={10} className="shrink-0" />
+								<Clock size={10} className="text-current shrink-0" />
 							)}
 							<span className="truncate">{labBadge.label}</span>
 						</span>

@@ -39,12 +39,12 @@ function getTimelineStripeClass(status: string, isCito: boolean): string {
 
 function getTimelineStatusSelectClasses(status: string): string {
 	const s = String(status || "").toLowerCase();
-	if (s === "confirmed") return "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35";
-	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-amber-500/12 text-amber-800 dark:text-amber-200 border-amber-500/35";
+	if (s === "confirmed") return "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]";
+	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
 	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
-	if (s === "completed") return "bg-slate-500/10 text-[var(--muted)] border-[var(--line)]";
-	if (s === "cancelled" || s === "no_show") return "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/35";
-	return "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/35";
+	if (s === "completed") return "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]";
+	if (s === "cancelled" || s === "no_show") return "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]";
+	return "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]";
 }
 
 function getTimelineStatusDotClass(status: string): string {
@@ -249,7 +249,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 				aria-label={`Карточка приёма${cleanPatientName ? `: ${cleanPatientName}` : ""}, ${startTimeText} - ${endTimeText}`}
 				className={`appointment-card-unified-row group relative overflow-hidden rounded-xl border bg-[var(--paper)] shadow-2xs hover:shadow-sm transition-all focus:ring-2 focus:ring-[var(--primary)] focus:outline-none min-w-0 max-w-full min-h-[60px] py-2.5 px-3.5 pl-4 select-none ${
 					isCito
-						? "border-rose-400/70 ring-1 ring-rose-500/20"
+						? "border-[var(--bad-line)] ring-1 ring-[var(--bad-line)]"
 						: "border-[var(--line)] hover:border-[var(--line-strong,var(--line))]"
 				}`}
 			>
@@ -322,7 +322,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 							)}
 							{isCito && (
 								<span
-									className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 shrink-0"
+									className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] shrink-0"
 									data-testid="appointment-cito-badge"
 								>
 									Срочно
@@ -332,8 +332,8 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 								<span
 									className={`dente-money px-1.5 py-0.5 rounded text-[11px] font-sans tabular-nums font-semibold shrink-0 border ${
 										patientBalance < 0
-											? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
-											: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+											? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
+											: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
 									}`}
 								>
 									{patientBalance < 0
@@ -343,26 +343,26 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 							)}
 							{activeScheduleCollision && (
 								<span
-									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/35 shrink-0"
+									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0"
 									data-testid="appointment-collision-badge"
 								>
-									<AlertTriangle size={11} className="shrink-0" />
+									<AlertTriangle size={11} className="text-current shrink-0" />
 									<span>{activeScheduleCollision.message}</span>
 								</span>
 							)}
 							{allergyAlert && (
 								<span
-									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-500/30 shrink-0"
+									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0"
 									title={allergyAlert}
 									data-testid="appointment-card-allergy-badge"
 								>
-									<AlertTriangle size={11} className="shrink-0" />
+									<AlertTriangle size={11} className="text-current shrink-0" />
 									<span className="truncate max-w-[160px]">{allergyAlert}</span>
 								</span>
 							)}
 							{somaticAlert && (
 								<span
-									className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-purple-500/15 text-purple-800 dark:text-purple-200 border border-purple-500/30 shrink-0"
+									className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)] shrink-0"
 									title={somaticAlert}
 									data-testid="appointment-somatic-badge"
 								>
@@ -371,15 +371,16 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 							)}
 							{labReadinessAlert && (
 								<span
-									className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-500/30 shrink-0"
+									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0"
 									title={labReadinessAlert}
 								>
-									⚠️ ЗТЛ
+									<AlertTriangle size={11} className="text-current shrink-0" />
+									<span>ЗТЛ</span>
 								</span>
 							)}
 							{appointmentHasOpenVisit && (
 								<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] shrink-0">
-									<Lock size={10} />
+									<Lock size={10} className="text-current shrink-0" />
 									Приём открыт
 								</span>
 							)}

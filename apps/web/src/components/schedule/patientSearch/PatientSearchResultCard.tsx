@@ -44,6 +44,13 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 	const balance = readOptionalBalance(patient);
 	const cardNum = readOptionalCardNumber(patient);
 
+	const wrapBadgeOnSelected = (badge: React.ReactElement) =>
+		isSelected ? (
+			<span className="inline-flex rounded-lg bg-[var(--paper)] shrink-0">{badge}</span>
+		) : (
+			badge
+		);
+
 	return (
 		<div
 			onClick={onSelect}
@@ -60,20 +67,20 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 						<User className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
 						<RenderHighlightedParts parts={item.fullNameHighlights} />
 					</span>
-					{item.isFuzzy && (
-						<span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0 inline-flex items-center gap-1" title="Возможно опечатка в запросе" data-testid="fuzzy-match-badge">
-							<Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
+					{item.isFuzzy && wrapBadgeOnSelected(
+						<span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0 inline-flex items-center gap-1" title="Возможно опечатка в запросе" data-testid="fuzzy-match-badge">
+							<Sparkles className="w-3 h-3 text-current shrink-0" />
 							<span>Возможно, вы имели в виду: {item.suggestedName || patient.fullName}</span>
-						</span>
+						</span>,
 					)}
-					{balance < 0 ? (
-						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40 shrink-0" title="Задолженность">
+					{balance < 0 ? wrapBadgeOnSelected(
+						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] shrink-0" title="Задолженность">
 							Долг: {Math.abs(balance).toLocaleString("ru-RU")} ₽
-						</span>
-					) : balance > 0 ? (
-						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 shrink-0" title="Аванс">
+						</span>,
+					) : balance > 0 ? wrapBadgeOnSelected(
+						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] shrink-0" title="Аванс">
 							Аванс: {balance.toLocaleString("ru-RU")} ₽
-						</span>
+						</span>,
 					) : null}
 				</div>
 				<div className="flex items-center gap-3 text-xs text-[var(--muted)] flex-wrap">
@@ -99,9 +106,11 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 					size="md"
 					data-testid={`quick-wa-patient-${patient.id}`}
 					onClick={() => triggerPatientQuickWhatsApp(patient, notify)}
-					leftIcon={<MessageSquare className="w-4 h-4" />}
+					leftIcon={<MessageSquare className="w-4 h-4 text-current shrink-0" />}
 					className={`min-h-[44px] min-w-[44px] px-2.5 rounded-xl ${
-						patient.phone ? "border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300" : "border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300"
+						patient.phone
+							? "border-[var(--ok-border)] bg-[var(--ok-bg)] hover:brightness-95 text-[var(--ok-fg)]"
+							: "border-[var(--warn-border)] bg-[var(--warn-bg)] hover:brightness-95 text-[var(--warn-fg)]"
 					}`}
 					title={patient.phone ? "WhatsApp напоминание" : "Номер телефона не указан (нажмите для подсказки)"}
 					aria-label="WhatsApp напоминание"

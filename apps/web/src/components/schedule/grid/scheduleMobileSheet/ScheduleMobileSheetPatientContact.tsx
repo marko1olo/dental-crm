@@ -36,14 +36,14 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 				<span className="font-bold text-[var(--muted)]">
 					Статус оплаты / Баланс:
 				</span>
-				{balance !== null ? (
+				{balance !== null && Number.isFinite(balance) ? (
 					<span
 						className={`dente-money px-2.5 py-1 rounded-lg text-xs font-black font-sans tabular-nums whitespace-nowrap shrink-0 ${
 							balance > 0
-								? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40"
+								? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]"
 								: balance < 0
-									? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40"
-									: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
+									? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]"
+									: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>
 						{balance > 0
@@ -54,7 +54,7 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 					</span>
 				) : (
 					<span className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
-						0 ₽ (Оплачено)
+						Баланс не рассчитан
 					</span>
 				)}
 			</div>

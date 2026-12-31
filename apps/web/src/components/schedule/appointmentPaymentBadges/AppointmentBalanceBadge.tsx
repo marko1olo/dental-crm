@@ -18,8 +18,8 @@ export function AppointmentBalanceBadge({
 			>
 				<DenteBadge
 					tone="danger"
-					icon={<CreditCard className="w-3 h-3 shrink-0" />}
-					className="tabular-nums bg-rose-500/15 border-rose-500/35"
+					icon={<CreditCard className="w-3 h-3 text-current shrink-0" />}
+					className="tabular-nums border-[var(--bad-line)]"
 				>
 					Долг: {absFormatted} ₽
 				</DenteBadge>
@@ -35,7 +35,7 @@ export function AppointmentBalanceBadge({
 			>
 				<DenteBadge
 					tone="success"
-					className="tabular-nums bg-emerald-500/15 border-emerald-500/35"
+					className="tabular-nums border-[var(--ok-border)]"
 				>
 					Аванс: {formatted} ₽
 				</DenteBadge>

@@ -70,7 +70,7 @@
 .clinical-diary__btn--danger,
 .vde-043__btn--danger {
 	color: var(--bad-fg);
-	border-color: var(--bad-bg);
+	border-color: var(--bad-line);
 	background: transparent;
 }
 

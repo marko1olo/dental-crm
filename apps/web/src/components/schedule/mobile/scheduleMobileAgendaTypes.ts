@@ -87,27 +87,27 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<str
     case "in_treatment":
       return {
         stripe: "bg-[var(--primary)]",
-        badgeBg: "bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/40",
+        badgeBg: "bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal-border)]",
         label: "В кресле",
       };
     case "confirmed": {
       const rawConfirmed = labels[status] || "Подтверждён";
       return {
         stripe: "bg-emerald-500",
-        badgeBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40",
+        badgeBg: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]",
         label: rawConfirmed === "Подтвержден" ? "Подтверждён" : rawConfirmed,
       };
     }
     case "arrived":
       return {
         stripe: "bg-amber-500",
-        badgeBg: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40",
+        badgeBg: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]",
         label: "В холле",
       };
     case "completed":
       return {
         stripe: "bg-slate-400 dark:bg-slate-600",
-        badgeBg: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30",
+        badgeBg: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]",
         label: getNormalizedAppointmentStatusLabel("completed", labels),
       };
     case "cancelled":
@@ -115,14 +115,14 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<str
       const rawCancelled = labels[status] || "Отменён";
       return {
         stripe: "bg-rose-500",
-        badgeBg: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40",
+        badgeBg: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]",
         label: rawCancelled === "Отменен" ? "Отменён" : rawCancelled,
       };
     }
     default:
       return {
         stripe: "bg-sky-500",
-        badgeBg: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30",
+        badgeBg: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)]",
         label: labels[status] || "Запланирован",
       };
   }

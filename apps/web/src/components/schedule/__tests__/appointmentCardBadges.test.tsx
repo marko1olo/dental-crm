@@ -15,7 +15,7 @@ describe("AppointmentCard Badges", () => {
 			React.createElement(AppointmentCard, createCardProps(baseAppointment)),
 		);
 		assert.ok(html.includes("Долг: 4 500 ₽") || html.includes("Долг: 4 500 ₽"));
-		assert.ok(html.includes("bg-rose-500/15"));
+		assert.ok(html.includes("bg-[var(--bad-bg)]"));
 	});
 
 	it("renders advance deposit badge when patient balanceRub is positive", () => {
@@ -24,7 +24,7 @@ describe("AppointmentCard Badges", () => {
 			React.createElement(AppointmentCard, createCardProps(advanceApp)),
 		);
 		assert.ok(html.includes("Аванс: 12 000 ₽") || html.includes("Аванс: 12 000 ₽"));
-		assert.ok(html.includes("bg-emerald-500/15"));
+		assert.ok(html.includes("bg-[var(--ok-bg)]"));
 	});
 
 	it("renders amber collision warning badge when doctor has overlapping appointment in another room", () => {

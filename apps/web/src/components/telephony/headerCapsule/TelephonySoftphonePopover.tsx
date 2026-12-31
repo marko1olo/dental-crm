@@ -12,9 +12,9 @@ import { getSharedTelephonyAudioStreamManager } from "../../../store/telephonyMo
 import { useShallow } from "zustand/react/shallow";
 
 const AGENT_STATES = [
-	{ id: "online" as const, label: "Онлайн", dot: "bg-emerald-500", active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40" },
-	{ id: "dnd" as const, label: "Занят", dot: "bg-rose-500", active: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40" },
-	{ id: "pause" as const, label: "Пауза", dot: "bg-amber-500", active: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40" },
+	{ id: "online" as const, label: "Онлайн", dot: "bg-emerald-500", active: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]" },
+	{ id: "dnd" as const, label: "Занят", dot: "bg-rose-500", active: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]" },
+	{ id: "pause" as const, label: "Пауза", dot: "bg-amber-500", active: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]" },
 ];
 
 export interface TelephonySoftphonePopoverProps {
@@ -134,7 +134,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 							onClick={() => {
 								const call = tel.activeCall;
 								const isAnswered = Boolean(
-									call && (call.status === "answered" || call.status === "connected" || (call as { isAnswered?: boolean }).isAnswered)
+									call && (call.status === "answered" || call.status === "connected" || ("isAnswered" in call && Boolean(call.isAnswered)))
 								);
 								if (isAnswered) {
 									tel.endCall();
