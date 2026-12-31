@@ -40,11 +40,11 @@ export function CtPlanningImplantLibraryPanel({
 						multiline
 						style={{
 							background: isSelected
-								? "rgba(119, 215, 199, 0.14)"
-								: "rgba(234, 255, 250, 0.07)",
+								? "color-mix(in srgb, var(--palette-teal-300) 14%, transparent)"
+								: "color-mix(in srgb, var(--palette-graphite-100) 7%, transparent)",
 							borderColor: isSelected
-								? "rgba(119, 215, 199, 0.42)"
-								: "rgba(215, 255, 246, 0.14)",
+								? "color-mix(in srgb, var(--palette-teal-300) 42%, transparent)"
+								: "color-mix(in srgb, var(--palette-graphite-100) 14%, transparent)",
 						}}
 						onClick={() => {
 							setLocalSelectedImplantId(implant.id);

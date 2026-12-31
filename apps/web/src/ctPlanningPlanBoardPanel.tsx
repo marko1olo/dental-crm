@@ -111,7 +111,7 @@ export function CtPlanningPlanBoardPanel({
 							>
 								<span
 									style={{
-										color: "#eafffa",
+										color: "var(--palette-graphite-100)",
 										fontSize: "12px",
 										fontWeight: 800,
 										textTransform: "none",

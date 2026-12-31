@@ -54,9 +54,12 @@ export function CtPlanningArtifactPanel({
 							size="sm"
 							onClick={() => onCreateArtifact?.(item.command)}
 							aria-label={`${item.actionLabel}: ${item.command.title}`}
-							style={{ background: "rgba(119, 215, 199, 0.14)", borderColor: "rgba(119, 215, 199, 0.32)" }}
+							style={{
+								background: "color-mix(in srgb, var(--palette-teal-300) 14%, transparent)",
+								borderColor: "color-mix(in srgb, var(--palette-teal-300) 32%, transparent)",
+							}}
 						>
-							<span style={{ color: "#eafffa", fontSize: "12px", fontWeight: 950, textTransform: "none" }}>
+							<span style={{ color: "var(--palette-graphite-100)", fontSize: "12px", fontWeight: 950, textTransform: "none" }}>
 								{item.actionLabel}
 							</span>
 						</DenteButton>

@@ -34,12 +34,12 @@ export function CtPlanningQuickActionsPanel({
 						multiline
 						style={{
 							background: selected
-								? "rgba(119, 215, 199, 0.14)"
-								: "rgba(234, 255, 250, 0.07)",
+								? "color-mix(in srgb, var(--palette-teal-300) 14%, transparent)"
+								: "color-mix(in srgb, var(--palette-graphite-100) 7%, transparent)",
 							borderColor: selected
-								? "rgba(119, 215, 199, 0.42)"
-								: "rgba(215, 255, 246, 0.14)",
-							borderLeftColor: locked ? "#f0b44b" : "#77d7c7",
+								? "color-mix(in srgb, var(--palette-teal-300) 42%, transparent)"
+								: "color-mix(in srgb, var(--palette-graphite-100) 14%, transparent)",
+							borderLeftColor: locked ? "var(--warn-fg)" : "var(--palette-teal-300)",
 							borderLeftWidth: "3px",
 						}}
 						disabled={locked || !onActivateTool}

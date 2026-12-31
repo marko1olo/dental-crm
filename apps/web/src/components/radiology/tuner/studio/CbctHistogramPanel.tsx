@@ -35,25 +35,25 @@ export const CbctHistogramPanel: React.FC<CbctHistogramPanelProps> = ({
 				className="font-mono text-xs text-zinc-200 bg-black/60 p-2.5 rounded-md border border-zinc-800 break-all leading-relaxed"
 				data-testid="cbct-tuner-hud-string"
 			>
-				<div className="flex justify-between border-b border-zinc-850 pb-1">
+				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] pb-1">
 					<span className="text-zinc-400">Ширина (WW):</span>
 					<span className="font-bold text-cyan-400">{params.windowWidth} HU</span>
 				</div>
-				<div className="flex justify-between border-b border-zinc-850 py-1">
+				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
 					<span className="text-zinc-400">Уровень (WL):</span>
 					<span className="font-bold text-cyan-400">{params.windowLevel} HU</span>
 				</div>
-				<div className="flex justify-between border-b border-zinc-850 py-1">
+				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
 					<span className="text-zinc-400">Гамма:</span>
 					<span className="font-bold text-amber-300">{params.gamma.toFixed(2)}</span>
 				</div>
-				<div className="flex justify-between border-b border-zinc-850 py-1">
+				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
 					<span className="text-zinc-400">Soft-Knee (Эмаль):</span>
 					<span className="font-bold text-emerald-400">
 						{params.useSoftKnee ? `${params.softKneeCeiling}/255` : "ВЫКЛ (Линейно)"}
 					</span>
 				</div>
-				<div className="flex justify-between border-b border-zinc-850 py-1">
+				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
 					<span className="text-zinc-400">Отсечка воздуха:</span>
 					<span className="font-bold text-blue-400">{params.airCutoffHU} HU</span>
 				</div>

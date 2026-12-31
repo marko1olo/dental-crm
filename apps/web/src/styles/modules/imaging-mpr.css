@@ -5,10 +5,11 @@
    Axial, sagittal, coronal MPR views, viewport controls, operator summary.
    ========================================================================== */
 .clinical-mpr-panel {
-	background: #0b2426;
-	border: 1px solid #174b4f;
+	--darkroom-warn: #fbbf24;
+	background: var(--palette-graphite-900);
+	border: 1px solid var(--palette-teal-900);
 	border-radius: 8px;
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	display: grid;
 	gap: 12px;
 	padding: 14px;
@@ -22,14 +23,14 @@
 }
 
 .clinical-mpr-head h3 {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 18px;
 	line-height: 1.2;
 	margin: 0;
 }
 
 .clinical-mpr-head small {
-	color: #b7dcd7;
+	color: var(--palette-graphite-200);
 	display: block;
 	font-weight: 800;
 	margin-top: 5px;
@@ -58,13 +59,13 @@
 }
 
 .clinical-mpr-summary-grid strong {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	line-height: 1.25;
 }
 
 .clinical-mpr-summary-grid span {
-	color: #c4eee8;
+	color: var(--palette-teal-100);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -89,14 +90,14 @@
 
 .mpr-clinical-roadmap-head strong,
 .mpr-clinical-roadmap-head span {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	font-weight: 900;
 	line-height: 1.35;
 }
 
 .mpr-clinical-roadmap-head span {
-	color: #c4eee8;
+	color: var(--palette-teal-100);
 	max-width: 560px;
 	text-align: right;
 }
@@ -110,7 +111,7 @@
 .mpr-clinical-step {
 	background: rgba(0, 0, 0, 0.12);
 	border: 1px solid rgba(215, 255, 246, 0.14);
-	border-left: 3px solid #9fbdb5;
+	border-left: 3px solid var(--palette-graphite-300);
 	border-radius: 6px;
 	display: grid;
 	gap: 5px;
@@ -119,21 +120,21 @@
 }
 
 .mpr-clinical-step.status-ready {
-	border-left-color: #77d7c7;
+	border-left-color: var(--palette-teal-300);
 }
 
 .mpr-clinical-step.status-active {
-	border-left-color: #d8b866;
+	border-left-color: var(--darkroom-warn);
 }
 
 .mpr-clinical-step.status-pending_review {
-	border-left-color: #78958e;
+	border-left-color: color-mix(in srgb, var(--palette-graphite-300) 75%, transparent);
 	opacity: 0.84;
 }
 
 .mpr-clinical-step strong,
 .mpr-clinical-step span {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -141,7 +142,7 @@
 }
 
 .mpr-clinical-step span {
-	color: #b7dcd7;
+	color: var(--palette-graphite-200);
 }
 
 .mpr-operator-summary {
@@ -153,7 +154,7 @@
 .mpr-operator-summary article {
 	background: rgba(234, 255, 250, 0.07);
 	border: 1px solid rgba(215, 255, 246, 0.16);
-	border-left: 3px solid #78958e;
+	border-left: 3px solid color-mix(in srgb, var(--palette-graphite-300) 75%, transparent);
 	border-radius: 8px;
 	display: grid;
 	gap: 5px;
@@ -162,11 +163,11 @@
 }
 
 .mpr-operator-summary article.tone-ready {
-	border-left-color: #77d7c7;
+	border-left-color: var(--palette-teal-300);
 }
 
 .mpr-operator-summary article.tone-attention {
-	border-left-color: #f0b44b;
+	border-left-color: var(--darkroom-warn);
 }
 
 .mpr-operator-summary article.tone-muted {
@@ -174,21 +175,21 @@
 }
 
 .mpr-operator-summary span {
-	color: #b7dcd7;
+	color: var(--palette-graphite-200);
 	font-size: 11px;
 	font-weight: 700;
 	line-height: 1.25;
 }
 
 .mpr-operator-summary strong {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 14px;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
 }
 
 .mpr-operator-summary p {
-	color: #c4eee8;
+	color: var(--palette-teal-100);
 	font-size: 12px;
 	font-weight: 800;
 	line-height: 1.35;

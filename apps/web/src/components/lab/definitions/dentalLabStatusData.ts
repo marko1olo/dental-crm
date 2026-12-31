@@ -65,7 +65,7 @@ export const DENTAL_LAB_STATUSES: Record<DentalLabOrderStatus, DentalLabStatusDe
 		labelRu: "На примерке",
 		shortLabelRu: "Примерка",
 		descriptionRu: "Врач примеряет каркас, проверяет посадку и цвет у кресла.",
-		badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300 border-purple-300 dark:border-purple-700",
+		badgeClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]",
 		colorHex: "#8b5cf6",
 	},
 	delivered_to_patient: {

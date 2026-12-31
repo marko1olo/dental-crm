@@ -20,13 +20,13 @@
 }
 
 .clinical-mpr-advanced summary span {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	font-weight: 700;
 }
 
 .clinical-mpr-advanced summary small {
-	color: #b7dcd7;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 800;
 }
@@ -45,7 +45,7 @@
 	background: rgba(234, 255, 250, 0.08);
 	border: 1px solid rgba(215, 255, 246, 0.16);
 	border-radius: 8px;
-	color: #c4eee8;
+	color: var(--palette-teal-100);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -139,7 +139,7 @@
 }
 
 .dicom-folder-workup-result {
-	background: #0f2828;
+	background: var(--palette-graphite-900);
 	border: 1px solid rgba(119, 215, 199, 0.24);
 	border-left: 4px solid var(--teal);
 	border-radius: 8px;
@@ -156,7 +156,7 @@
 
 .dicom-folder-workup-head strong,
 .dicom-folder-workup-plans strong {
-	color: #eef8f5;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	line-height: 1.25;
 }
@@ -165,7 +165,7 @@
 .dicom-folder-workup-result small,
 .dicom-folder-workup-plans span,
 .dicom-folder-workup-plans small {
-	color: #b7d5d1;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 800;
 	line-height: 1.35;
@@ -181,7 +181,7 @@
 .dicom-folder-workup-plans article {
 	background: rgba(255, 255, 255, 0.06);
 	border: 1px solid rgba(183, 213, 209, 0.2);
-	border-left: 3px solid #77d7c7;
+	border-left: 3px solid var(--palette-teal-300);
 	border-radius: 8px;
 	display: grid;
 	gap: 4px;
@@ -190,18 +190,18 @@
 }
 
 .dicom-folder-workup-plans .workup-downsampled_mpr {
-	border-left-color: #f0b44b;
+	border-left-color: var(--darkroom-warn);
 }
 
 .dicom-folder-workup-plans .workup-external_viewer,
 .dicom-folder-workup-plans .workup-metadata_only {
-	border-left-color: #ff8f8f;
+	border-left-color: var(--darkroom-bad);
 }
 
 .dicom-first-frame-preview {
-	background: #0c2225;
+	background: var(--palette-graphite-900);
 	border: 1px solid rgba(119, 215, 199, 0.22);
-	border-left: 4px solid #77d7c7;
+	border-left: 4px solid var(--palette-teal-300);
 	border-radius: 8px;
 	display: grid;
 	gap: 10px;
@@ -218,14 +218,14 @@
 }
 
 .dicomweb-advanced-actions summary {
-	color: #d7fff6;
+	color: var(--palette-teal-100);
 	cursor: pointer;
 	font-size: 12px;
 	font-weight: 900;
 }
 
 .dicomweb-advanced-actions small {
-	color: #b7d5d1;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 800;
 	overflow-wrap: anywhere;
@@ -233,14 +233,14 @@
 
 .dicom-first-frame-preview.preview-unsupported,
 .dicom-first-frame-preview.preview-not_found {
-	border-left-color: #f0b44b;
+	border-left-color: var(--darkroom-warn);
 }
 
 .dicom-mpr-safety-note {
 	background: rgba(240, 180, 75, 0.12);
 	border: 1px solid rgba(240, 180, 75, 0.22);
 	border-radius: 8px;
-	color: #ffe5b5;
+	color: var(--darkroom-warn-soft);
 	display: block;
 	font-size: 12px;
 	font-weight: 900;
@@ -255,7 +255,7 @@
 }
 
 .dicom-first-frame-head strong {
-	color: #eef8f5;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	line-height: 1.25;
 }
@@ -263,7 +263,7 @@
 .dicom-first-frame-head span,
 .dicom-first-frame-head small,
 .dicom-first-frame-preview > small {
-	color: #b7d5d1;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 800;
 	line-height: 1.35;
@@ -288,7 +288,7 @@
 }
 
 .dicom-first-frame-slice-controls label {
-	color: #d9f4ef;
+	color: var(--palette-teal-100);
 	display: grid;
 	font-size: 12px;
 	font-weight: 900;
@@ -297,7 +297,7 @@
 }
 
 .dicom-first-frame-slice-controls input {
-	accent-color: #77d7c7;
+	accent-color: var(--palette-teal-300);
 	width: 100%;
 }
 
@@ -318,7 +318,7 @@
 	background: rgba(119, 215, 199, 0.09);
 	border: 1px solid rgba(119, 215, 199, 0.2);
 	border-radius: 7px;
-	color: #d9f4ef;
+	color: var(--palette-teal-100);
 	display: flex;
 	flex-direction: column;
 	font-size: 12px;
@@ -336,11 +336,11 @@
 .dicom-first-frame-slice-presets button:focus-visible {
 	background: rgba(119, 215, 199, 0.2);
 	border-color: rgba(119, 215, 199, 0.5);
-	color: #ffffff;
+	color: var(--palette-graphite-100);
 }
 
 .dicom-first-frame-slice-presets small {
-	color: #94cfc5;
+	color: var(--palette-graphite-200);
 	font-size: 10px;
 }
 
@@ -351,7 +351,7 @@
 }
 
 .dicom-first-frame-sliders label {
-	color: #c4eee8;
+	color: var(--palette-teal-100);
 	display: grid;
 	font-size: 12px;
 	font-weight: 900;
@@ -359,13 +359,13 @@
 }
 
 .dicom-first-frame-sliders input {
-	accent-color: #d7fff6;
+	accent-color: var(--palette-teal-100);
 	width: 100%;
 }
 
 .dicom-first-frame-image-wrap {
 	align-items: center;
-	background: #050b0d;
+	background: var(--palette-graphite-950);
 	border: 1px solid rgba(183, 213, 209, 0.16);
 	border-radius: 8px;
 	display: flex;
@@ -393,7 +393,7 @@
 	background: rgba(215, 255, 246, 0.1);
 	border: 1px solid rgba(215, 255, 246, 0.12);
 	border-radius: 999px;
-	color: #d9f4ef;
+	color: var(--palette-teal-100);
 	font-size: 11px;
 	font-weight: 900;
 	padding: 4px 7px;
@@ -467,11 +467,21 @@
 	border-left-color: var(--danger);
 }
 
+.dicom-mpr-workbench,
+.dicom-folder-workup-result,
+.dicom-first-frame-preview {
+	--darkroom-warn: #fbbf24;
+	--darkroom-warn-soft: #fde68a;
+	--darkroom-bad: #fca5a5;
+	--darkroom-ok: #4ade80;
+	--darkroom-info: #7dd3fc;
+}
+
 .dicom-mpr-workbench {
-	background: #0b2426;
-	border: 1px solid #164b4c;
+	background: var(--palette-graphite-900);
+	border: 1px solid var(--palette-teal-900);
 	border-radius: 8px;
-	color: #eef8f5;
+	color: var(--palette-graphite-100);
 	display: grid;
 	gap: 12px;
 	padding: 14px;
