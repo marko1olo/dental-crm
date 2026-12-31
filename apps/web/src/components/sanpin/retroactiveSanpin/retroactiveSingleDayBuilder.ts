@@ -41,9 +41,9 @@ export function buildRetroactiveWorkDay(
 		psoBatchCount: 0,
 		psoSampleCount: 0,
 		psoSampleRequirementRu: "",
-		isAzopyramNegative: true,
-		isPhenolphthaleinNegative: true,
-		isPsoApproved: true,
+		isAzopyramNegative: false,
+		isPhenolphthaleinNegative: false,
+		isPsoApproved: false,
 		psoDetergent: "",
 		autoclaveCyclesCount: cyclesCount,
 		autoclaveRegimeTitle: options.sterilizerModelName.trim()

@@ -1,7 +1,7 @@
 import React from "react";
 import type { DocumentAuditFacts } from "@dental/shared";
 import { Hash } from "lucide-react";
-import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../documentAutonomy";
+import { formatDocumentStatusLabel } from "../../documentAutonomy";
 
 export interface DocumentAuditRequisitesSectionProps {
 	facts: DocumentAuditFacts;
@@ -31,7 +31,7 @@ export const DocumentAuditRequisitesSection: React.FC<DocumentAuditRequisitesSec
 									? "bg-[var(--danger)]/15 text-[var(--danger)] border-[var(--danger)]/30"
 									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"
 						}`}>
-							{documentStatusLabels?.[facts.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[facts.status] ?? facts.status}
+							{formatDocumentStatusLabel(facts.status, documentStatusLabels)}
 						</span>
 						<span className="text-xs text-[var(--muted)]">
 							{facts.issuedAt ? (typeof formatShortDate === "function" ? formatShortDate(facts.issuedAt) : String(facts.issuedAt)) : "не выдан"}

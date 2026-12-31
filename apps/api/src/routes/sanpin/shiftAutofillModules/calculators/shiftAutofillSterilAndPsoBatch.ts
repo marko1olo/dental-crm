@@ -1,6 +1,15 @@
 import crypto from "node:crypto";
+import { wallClockToUtcInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 
-export function generateDailySterilAndPsoRows(dateStr: string, organizationId: string, operatorId: string | null) {
+export function generateDailySterilAndPsoRows(
+	dateStr: string,
+	organizationId: string,
+	operatorId: string | null,
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
+) {
+	const morningTs = wallClockToUtcInTimeZone(dateStr, 9, 30, timeZone) ?? new Date(`${dateStr}T09:30:00Z`);
+	const afternoonTs = wallClockToUtcInTimeZone(dateStr, 14, 30, timeZone) ?? new Date(`${dateStr}T14:30:00Z`);
 	const sterilRows = [
 		{
 			organizationId,
@@ -8,18 +17,19 @@ export function generateDailySterilAndPsoRows(dateStr: string, organizationId: s
 			autoclaveId: "АК-01",
 			cycleNumber: 1,
 			itemsDescription: "Терапевтический инструментарий (зеркала, зонды, пинцеты, стоматологические наконечники)",
-			packagingType: "kraft_heat_sealed",
-			temperatureCelsius: "134",
-			pressureBar: "2.15",
-			durationMin: 5,
+			packagingType: null,
+			temperatureCelsius: null,
+			pressureBar: null,
+			durationMin: null,
 			indicatorType: "class5_integrating",
 			cycleMode: "B",
-			passedIndicator: true,
-			status: "passed" as const,
+			passedIndicator: false,
+			status: "draft" as const,
 			barcode: `DNT-STER-${dateStr.replace(/-/g, "")}-1-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
 			operatorId,
-			notes: "Автопилот месяца: норма СанПиН 3.3686-21, химический контроль пройден",
-			createdAt: new Date(`${dateStr}T09:30:00Z`),
+			notes: "Черновик цикла автоклавирования — укажите фактические параметры и подтвердите оператором",
+			timestamp: morningTs,
+			createdAt: morningTs,
 		},
 		{
 			organizationId,
@@ -27,18 +37,19 @@ export function generateDailySterilAndPsoRows(dateStr: string, organizationId: s
 			autoclaveId: "АК-01",
 			cycleNumber: 2,
 			itemsDescription: "Хирургический инструментарий (щипцы, элеваторы) и эндодонтические файлы",
-			packagingType: "kraft_self_adhesive",
-			temperatureCelsius: "134",
-			pressureBar: "2.15",
-			durationMin: 5,
+			packagingType: null,
+			temperatureCelsius: null,
+			pressureBar: null,
+			durationMin: null,
 			indicatorType: "class5_integrating",
 			cycleMode: "B",
-			passedIndicator: true,
-			status: "passed" as const,
+			passedIndicator: false,
+			status: "draft" as const,
 			barcode: `DNT-STER-${dateStr.replace(/-/g, "")}-2-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
 			operatorId,
-			notes: "Автопилот месяца: норма СанПиН 3.3686-21, химический контроль пройден",
-			createdAt: new Date(`${dateStr}T14:30:00Z`),
+			notes: "Черновик цикла автоклавирования — укажите фактические параметры и подтвердите оператором",
+			timestamp: afternoonTs,
+			createdAt: afternoonTs,
 		},
 	];
 

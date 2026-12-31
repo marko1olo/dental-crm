@@ -99,6 +99,7 @@ export function SterilizerFleetManager({
 }: SterilizerFleetManagerProps) {
 	const [equipments, setEquipments] = useState<SterilizerEquipment[]>([]);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 	const [editingEquipment, setEditingEquipment] = useState<SterilizerEquipment | null>(null);
 	const [decommissionTarget, setDecommissionTarget] = useState<SterilizerEquipment | null>(null);
@@ -107,6 +108,7 @@ export function SterilizerFleetManager({
 
 	const fetchEquipments = useCallback(async () => {
 		setIsLoading(true);
+		setLoadError(null);
 		try {
 			const list = await fetchSterilizerEquipmentsApi();
 			if (list.length > 0) {
@@ -127,6 +129,7 @@ export function SterilizerFleetManager({
 				setEquipments(DEMO_FALLBACK_EQUIPMENT);
 				onEquipmentsChange?.(DEMO_FALLBACK_EQUIPMENT);
 			} else {
+				setLoadError("Не удалось загрузить список стерилизаторов. Проверьте связь с сервером и повторите попытку.");
 				setEquipments([]);
 				onEquipmentsChange?.([]);
 			}
@@ -212,7 +215,31 @@ export function SterilizerFleetManager({
 				</DenteButton>
 			</div>
 
-			{equipments.length === 0 && !isLoading && (
+			{loadError && !isLoading && (
+				<DenteCard
+					className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[var(--bad-fg)]/40 bg-[var(--bad-bg)]"
+					role="alert"
+					data-testid="sterilizer-fleet-error"
+				>
+					<div className="flex items-start gap-2.5 text-[var(--bad-fg)]">
+						<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+						<span className="text-xs leading-snug">{loadError}</span>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={fetchEquipments}
+						leftIcon={<RefreshCw className="w-4 h-4" strokeWidth={1.75} />}
+						className="max-md:min-h-[44px] shrink-0"
+						data-testid="sterilizer-fleet-retry-btn"
+					>
+						Повторить
+					</DenteButton>
+				</DenteCard>
+			)}
+
+			{!loadError && equipments.length === 0 && !isLoading && (
 				<DenteEmptyState
 					icon={<ShieldCheck className="w-10 h-10 opacity-40" strokeWidth={1.5} />}
 					title="Нет зарегистрированных автоклавов в клинике"

@@ -523,10 +523,17 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 		"Пациент (с планом и сметой ознакомлен)",
 	);
 	const txtStampShort = resolvePrintI18nText(tPat, "print.stampShort", "М.П.");
+	const rawClinicBrand =
+		payload.clinicName?.trim() ||
+		branding.clinicLegalName?.trim() ||
+		branding.clinicName?.trim() ||
+		"";
 	const txtQrTitle = resolvePrintI18nText(
 		tPat,
 		"print.qrTitle",
-		"Документ сформирован в DENTE · Электронная верификация подлинности",
+		rawClinicBrand
+			? `Документ сформирован в ${rawClinicBrand} · Электронная верификация подлинности`
+			: "Электронная верификация подлинности документа",
 	);
 
 	const rowsHtml = payload.stages

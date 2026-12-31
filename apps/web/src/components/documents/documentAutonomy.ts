@@ -7,6 +7,8 @@ export {
 	EXTRACT_REC_CHIPS,
 	EXTRACT_TREATMENT_CHIPS,
 	REFUND_REASON_CHIPS,
+	UNKNOWN_DOCUMENT_STATUS_LABEL,
+	formatDocumentStatusLabel,
 } from "./autonomy/documentAutonomyConstants";
 
 export {

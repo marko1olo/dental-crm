@@ -2,7 +2,7 @@ import React from "react";
 import type { DocumentAuditFacts } from "@dental/shared";
 import { ShieldCheck, X } from "lucide-react";
 import { DenteButton } from "../../../ui/index.js";
-import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../documentAutonomy";
+import { formatDocumentStatusLabel } from "../../documentAutonomy";
 
 export interface DocumentAuditModalHeaderProps {
 	facts: DocumentAuditFacts;
@@ -25,7 +25,7 @@ export const DocumentAuditModalHeader: React.FC<DocumentAuditModalHeaderProps> =
 						</h3>
 						<p className="m-0 text-xs text-[var(--ink-muted)]">
 							{documentLabels?.[facts.kind] ?? facts.kind} ·{" "}
-							{documentStatusLabels?.[facts.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[facts.status] ?? facts.status}
+							{formatDocumentStatusLabel(facts.status, documentStatusLabels)}
 						</p>
 					</div>
 				</div>

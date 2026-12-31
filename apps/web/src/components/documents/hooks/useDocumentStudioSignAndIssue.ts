@@ -13,6 +13,7 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOfflineStore } from "../../../store/offlineStore";
 import {
 	printTaxCertificate,
+	generateTaxCertificateHtml,
 	buildTaxCertificateDocumentData,
 	type TaxDeductionCertificateParams,
 	type TaxDeductionPaymentItem,
@@ -28,6 +29,8 @@ import type {
 	PatientRequisites,
 } from "../../consents/consentCatalogData";
 import {
+	escapeHtml,
+	formatShortEntityCode,
 	generateUuidV7,
 	kopecksToRubles,
 	normalizePaymentsForTaxCertificate,
@@ -54,9 +57,99 @@ export interface ClinicRequisitesDto {
 	readonly inn: string;
 	readonly kpp?: string | undefined;
 	readonly ogrn?: string | undefined;
+	readonly taxOfficeCode?: string | undefined;
 	readonly license: string;
 	readonly address: string;
 	readonly phone: string;
+}
+
+const OFFLINE_DRAFT_BANNER_TEXT = "ЧЕРНОВИК — сохранится при появлении сети";
+const UNREGISTERED_PAPER_BANNER_TEXT = "Не сохранено на сервере — бумажный бланк без регистрации";
+
+function injectTopPrintBanner(html: string, bannerText: string): string {
+	const safeBanner = `<div style="margin:0 0 12px;padding:8px 12px;border:1pt solid #92400e;background:#fffbeb;color:#92400e;font-size:11px;font-weight:700;text-align:center;" data-testid="offline-draft-banner">${escapeHtml(bannerText)}</div>`;
+	if (/<body[^>]*>/i.test(html)) {
+		return html.replace(/<body[^>]*>/i, (match) => `${match}${safeBanner}`);
+	}
+	return `${safeBanner}${html}`;
+}
+
+function buildFallbackCertificateNumber(
+	taxYear: number,
+	effectivePatientId: string | undefined,
+	legalDocNumber: string | undefined,
+): string {
+	const trimmedLegal = legalDocNumber?.trim();
+	if (trimmedLegal && !trimmedLegal.endsWith("/001")) {
+		return trimmedLegal;
+	}
+	const shortPatientCode = formatShortEntityCode(effectivePatientId, 6);
+	return shortPatientCode
+		? `СПР-${taxYear}/${shortPatientCode}`
+		: `СПР-${taxYear}/________`;
+}
+
+function printOfflineDraftCopy(
+	options: UseDocumentStudioSignAndIssueOptions,
+	nowStr: string,
+	nowIso: string,
+	bannerText = OFFLINE_DRAFT_BANNER_TEXT,
+): void {
+	if (options.activePackage === "tax_certificate") {
+		const payerFullName = options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName || undefined;
+		const payerInn = options.taxpayer?.inn || options.directPayerInn || options.patient.inn || undefined;
+		const payerBirthDate = options.taxpayer?.birthDate || options.directPayerBirthDate || options.patient.birthDate || undefined;
+		const payerPassport = options.taxpayer?.passport || options.directPayerPassport || undefined;
+		const payerRelationship = options.taxpayer?.relationship || options.directPayerRelationship || "patient";
+
+		const certHtml = generateTaxCertificateHtml(
+			buildTaxCertificateDocumentData({
+				documentNumber: buildFallbackCertificateNumber(
+					options.taxYear,
+					options.effectivePatientId,
+					options.legalContext.documentNumber,
+				),
+				issueDateIso: nowIso,
+				taxYear: options.taxYear,
+				clinicName: options.clinicRequisites.name,
+				clinicInn: options.clinicRequisites.inn,
+				clinicOgrn: options.clinicRequisites.ogrn || "",
+				clinicLicense: options.clinicRequisites.license,
+				clinicAddress: options.clinicRequisites.address,
+				doctorFullName: options.effectiveDoctorName,
+				patient: options.patient,
+				taxpayer: {
+					fullName: payerFullName,
+					inn: payerInn,
+					birthDate: payerBirthDate,
+					passport: payerPassport,
+					relationship: payerRelationship,
+				},
+				receiptsCount: options.taxReceiptItems.length,
+				totalAmountKopecks: options.taxTotalAmountKopecks,
+				code01Kopecks: options.taxCode01Kopecks,
+				code02Kopecks: options.taxCode02Kopecks,
+			}),
+		);
+		printHtmlViaIframe(injectTopPrintBanner(certHtml, bannerText), "fns-tax-certificate-print-iframe");
+		return;
+	}
+
+	const a4Html = generateA4PrintHtml({
+		clinic: options.clinicRequisites,
+		patient: options.patient,
+		doctorFullName: options.effectiveDoctorName,
+		currentDate: options.currentDate,
+		totalAmountKopecks: options.totalAmountKopecks,
+		documentText: options.renderedDocumentText,
+		hasSigned: false,
+		signedAtTimeStr: nowStr,
+		locale: options.patientLocale,
+		direction: options.patientDirection,
+		translatePatient: options.translatePatient,
+		formattedTotalAmount: options.formattedTotalAmount,
+	});
+	printHtmlViaIframe(injectTopPrintBanner(a4Html, bannerText), "dente-docs-studio-print-iframe");
 }
 
 export interface UseDocumentStudioSignAndIssueOptions {
@@ -212,9 +305,12 @@ export async function executeDocumentIssueAndSign(
 					};
 		const statutoryMutationId = generateUuidV7();
 		let serverPrintHtml: string | null = null;
+		let serverSaved = false;
+		let queuedOffline = false;
 		try {
 			const res = await postDocumentMutation(statutoryEndpoint, statutoryBody, statutoryMutationId);
 			if (res.ok) {
+				serverSaved = true;
 				const docRec = toPlainRecord(res.data?.document);
 				if (typeof docRec?.html === "string" && docRec.html.trim().length > 0) {
 					serverPrintHtml = docRec.html;
@@ -225,18 +321,23 @@ export async function executeDocumentIssueAndSign(
 			}
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой записи бланка, ставим в офлайн-очередь:", networkErr);
-			await useOfflineStore.getState().enqueue({
-				mutationId: statutoryMutationId,
-				idempotencyKey: statutoryMutationId,
-				entityType: "DOCUMENT_DRAFT",
-				entityId: options.effectivePatientId,
-				action: "create",
-				endpoint: statutoryEndpoint,
-				payload: statutoryBody,
-			});
+			try {
+				await useOfflineStore.getState().enqueue({
+					mutationId: statutoryMutationId,
+					idempotencyKey: statutoryMutationId,
+					entityType: "DOCUMENT_DRAFT",
+					entityId: options.effectivePatientId,
+					action: "create",
+					endpoint: statutoryEndpoint,
+					payload: statutoryBody,
+				});
+				queuedOffline = true;
+			} catch (queueErr) {
+				clientLogger.error("[useDocumentStudioSignAndIssue] Ошибка записи бланка в офлайн-очередь:", queueErr);
+			}
 		}
 
-		const htmlToPrint =
+		const baseHtml =
 			serverPrintHtml ||
 			generateA4PrintHtml({
 				clinic: options.clinicRequisites,
@@ -245,21 +346,40 @@ export async function executeDocumentIssueAndSign(
 				currentDate: options.currentDate,
 				totalAmountKopecks: 0,
 				documentText: options.renderedDocumentText,
-				hasSigned: true,
+				hasSigned: serverSaved,
 				signedAtTimeStr: nowStr,
 				locale: options.patientLocale,
 				direction: options.patientDirection,
 				translatePatient: options.translatePatient,
 				formattedTotalAmount: options.formattedTotalAmount,
 			});
+		const htmlToPrint = serverSaved
+			? baseHtml
+			: injectTopPrintBanner(
+					baseHtml,
+					queuedOffline ? OFFLINE_DRAFT_BANNER_TEXT : UNREGISTERED_PAPER_BANNER_TEXT,
+				);
 		printHtmlViaIframe(htmlToPrint, "dente-docs-studio-print-iframe");
-		options.showToast(
-			options.activePackage === "pdn_consent"
-				? "Отдельное согласие на обработку данных сформировано и отправлено на печать"
-				: "Официальный отказ от передачи данных в госреестр зафиксирован и отправлен на печать",
-			"success",
-		);
-		return { nowStr, nowIso, isDigital, queuedOffline: false };
+
+		if (serverSaved) {
+			options.showToast(
+				options.activePackage === "pdn_consent"
+					? "Отдельное согласие на обработку данных сформировано и отправлено на печать"
+					: "Официальный отказ от передачи данных в госреестр зафиксирован и отправлен на печать",
+				"success",
+			);
+		} else if (queuedOffline) {
+			options.showToast(
+				"Нет связи с сервером — распечатан бумажный черновик, запись сохранится при появлении сети",
+				"info",
+			);
+		} else {
+			options.showToast(
+				"Не сохранено на сервере — распечатан бумажный бланк без регистрации",
+				"error",
+			);
+		}
+		return { nowStr, nowIso, isDigital, queuedOffline };
 	}
 
 	if (options.effectivePatientId) {
@@ -284,12 +404,14 @@ export async function executeDocumentIssueAndSign(
 		const effectiveDoctor = options.effectiveDoctorName.trim();
 		const effectivePayerName = (options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName).trim();
 
+		const createMutationId = generateUuidV7();
 		let structuredPayload: Record<string, unknown> | undefined;
 
 		if (docKind === "paid_medical_services_contract") {
+			const contractCode = formatShortEntityCode(createMutationId, 6) || "БЛАНК";
 			structuredPayload = {
 				paidMedicalServicesContract: {
-					contractNumber: `ДОГ-${clinicYear}/${(options.patient.fullName.slice(0, 3) || "ПАЦ").toUpperCase()}`,
+					contractNumber: `ДОГ-${clinicYear}/${contractCode}`,
 					contractDate: clinicTodayYmd,
 					serviceStart: clinicTodayYmd,
 					serviceEndOrCondition: "До полного оказания согласованного объема медицинских услуг",
@@ -361,7 +483,6 @@ export async function executeDocumentIssueAndSign(
 		}
 
 		let createdDocId: string | undefined;
-		const createMutationId = generateUuidV7();
 		let docCreateRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 		try {
 			docCreateRes = await createClinicDocumentResult(createPayload, { idempotencyKey: createMutationId });
@@ -376,7 +497,8 @@ export async function executeDocumentIssueAndSign(
 				endpoint: DOCUMENTS_ENDPOINT,
 				payload: createPayload,
 			});
-			options.showToast("Нет связи с сервером: документ сохранён в офлайн-очередь и будет подписан при подключении", "info");
+			printOfflineDraftCopy(options, nowStr, nowIso);
+			options.showToast("Нет связи с сервером: черновик поставлен в очередь и отправлен на печать с пометкой «ЧЕРНОВИК»", "info");
 			return { nowStr, nowIso, isDigital, queuedOffline: true };
 		}
 
@@ -427,7 +549,8 @@ export async function executeDocumentIssueAndSign(
 					endpoint: `/api/documents/${encodeURIComponent(docId)}/issue`,
 					payload: issueBody,
 				});
-				options.showToast("Нет связи с сервером: подписание документа поставлено в офлайн-очередь", "info");
+				printOfflineDraftCopy(options, nowStr, nowIso);
+				options.showToast("Нет связи с сервером: выпуск поставлен в очередь, распечатан черновик", "info");
 				return { nowStr, nowIso, isDigital, queuedOffline: true };
 			}
 
@@ -475,7 +598,8 @@ export async function executeDocumentIssueAndSign(
 				endpoint: consentEndpoint,
 				payload: consentPayload,
 			});
-			options.showToast("Нет связи с сервером: согласие поставлено в офлайн-очередь", "info");
+			printOfflineDraftCopy(options, nowStr, nowIso);
+			options.showToast("Нет связи с сервером: согласие поставлено в очередь, распечатан черновик", "info");
 			return { nowStr, nowIso, isDigital, queuedOffline: true };
 		}
 
@@ -594,7 +718,11 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		const clinicTz = options.legalContext.clinicTimezone;
 
 		return {
-			certificateNumber: `СПР-${options.taxYear}/001`,
+			certificateNumber: buildFallbackCertificateNumber(
+				options.taxYear,
+				options.effectivePatientId,
+				options.legalContext.documentNumber,
+			),
 			issueDateIso: new Date().toISOString(),
 			taxYear: options.taxYear,
 			...(clinicTz ? { clinicTimezone: clinicTz } : {}),
@@ -630,6 +758,8 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		options.taxYear,
 		options.clinicRequisites,
 		options.effectiveDoctorName,
+		options.effectivePatientId,
+		options.legalContext.documentNumber,
 		options.taxReceiptItems,
 		options.legalContext.clinicTimezone,
 	]);
@@ -668,7 +798,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 
 			printTaxCertificate(
 				buildTaxCertificateDocumentData({
-					documentNumber: `БЛ-${options.taxYear}/001`,
+					documentNumber: `БЛ-${options.taxYear}/________`,
 					issueDateIso: new Date().toISOString(),
 					taxYear: options.taxYear,
 					clinicName: options.clinicRequisites.name,
@@ -785,11 +915,17 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				return;
 			}
 
+			const taxInspectionCode = (options.clinicRequisites.taxOfficeCode ?? "").replace(/\D/g, "");
+			if (!/^\d{4}$/.test(taxInspectionCode)) {
+				options.showToast("Укажите 4-значный код ИФНС клиники в настройках перед выгрузкой XML", "error");
+				return;
+			}
+
 			const payload = {
 				documentNumber: certParams.certificateNumber,
 				documentDate: certParams.issueDateIso,
 				taxYear: certParams.taxYear,
-				taxInspectionCode: clinicInn.replace(/\D/g, "").slice(0, 4),
+				taxInspectionCode,
 				certificateKind: "1" as const,
 				correctionNumber: 0,
 				filePrefix,

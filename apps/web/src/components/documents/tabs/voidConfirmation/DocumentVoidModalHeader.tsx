@@ -1,6 +1,6 @@
 import React from "react";
 import type { DocumentKind, DocumentStatus, GeneratedDocument, Patient } from "@dental/shared";
-import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../documentAutonomy";
+import { formatDocumentStatusLabel } from "../../documentAutonomy";
 
 export interface DocumentVoidModalHeaderProps {
 	document: GeneratedDocument;
@@ -21,7 +21,7 @@ export const DocumentVoidModalHeader: React.FC<DocumentVoidModalHeaderProps> = (
 	const patientTitle = typeof patientName === "function"
 		? patientName(patients, document.patientId)
 		: (typeof patientName === "string" ? patientName.trim() : "");
-	const statusTitle = documentStatusLabels?.[document.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[document.status] ?? document.status;
+	const statusTitle = formatDocumentStatusLabel(document.status, documentStatusLabels);
 
 	return (
 		<>

@@ -1,7 +1,7 @@
 import React from "react";
 import type { DocumentKind, DocumentStatus, DocumentVoidAttestation, GeneratedDocument } from "@dental/shared";
 import { DenteInput, DenteSelect, DenteTextarea } from "../../../ui/index.js";
-import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../documentAutonomy";
+import { formatDocumentStatusLabel } from "../../documentAutonomy";
 
 export interface DocumentVoidAttestationGridProps {
 	documentId: string;
@@ -52,7 +52,7 @@ export const DocumentVoidAttestationGrid: React.FC<DocumentVoidAttestationGridPr
 			.filter((doc) => doc.id !== documentId)
 			.map((doc) => ({
 				value: doc.id,
-				label: `${documentLabels?.[doc.kind] ?? doc.kind} · ${documentStatusLabels?.[doc.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}`,
+				label: `${documentLabels?.[doc.kind] ?? doc.kind} · ${formatDocumentStatusLabel(doc.status, documentStatusLabels)}`,
 			})),
 	];
 

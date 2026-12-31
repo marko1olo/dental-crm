@@ -45,11 +45,14 @@ export async function handleAutofillMonth({
 		workingDaysCount: result.workingDaysCount,
 		insertedSterilCount: result.insertedSterilCount,
 		insertedPsoCount: result.insertedPsoCount,
+		skippedExistingDaysCount: result.skippedExistingDaysCount,
+		insertedDates: result.insertedDates,
+		skippedDates: result.skippedDates,
 		summary: {
 			totalSterilizationCycles: result.insertedSterilCount,
 			totalPsoBatches: result.insertedPsoCount,
-			complianceRatePercent: 100,
-			statutoryStatus: "Заполнено",
+			complianceRatePercent: 0,
+			statutoryStatus: "Черновик — ожидает подтверждения",
 		},
 	});
 }

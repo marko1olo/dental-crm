@@ -65,6 +65,9 @@ export async function handleAutofillShift({
 		success: true,
 		date: todayStr,
 		sterilCount: insertedSteril.length,
+		insertedDates: result.insertedDates,
+		skippedDates: result.skippedDates,
+		skippedCount: result.skippedDates.length,
 		summary: {
 			totalSterilizationCycles: insertedSteril.length,
 		},

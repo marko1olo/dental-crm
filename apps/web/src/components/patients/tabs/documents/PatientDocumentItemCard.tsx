@@ -1,7 +1,6 @@
 import React from "react";
 import type { GeneratedDocument, DocumentKind, DocumentStatus } from "@dental/shared";
 import { CheckCircle2, FileSignature, FileText, Printer, ShieldCheck } from "lucide-react";
-import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../../documents/documentAutonomy";
 import { formatLegalSignatureClassLabel } from "../../../../features/medlegal/medlegalCopyHelpers";
 import { DenteButton } from "../../../ui";
 

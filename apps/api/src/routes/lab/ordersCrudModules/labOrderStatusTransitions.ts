@@ -6,8 +6,12 @@ import {
 export function isPermittedLabStatusTransition(
 	currentStatus: LabOrderStatus,
 	targetStatus: LabOrderStatus,
+	options?: { expressMode?: boolean | undefined },
 ): boolean {
 	if (currentStatus === targetStatus) return true;
+	if (currentStatus === "draft" && targetStatus === "completed") {
+		return options?.expressMode === true;
+	}
 	const allowed = LAB_ORDER_CLINIC_TRANSITIONS[currentStatus];
 	if (allowed && allowed.includes(targetStatus)) return true;
 
@@ -33,7 +37,7 @@ export function isPermittedLabStatusTransition(
 		(currentStatus === "sent" &&
 			["in_progress", "shipped", "received", "ready", "ready_in_clinic", "fitting", "refitting", "completed", "cancelled"].includes(targetStatus)) ||
 		(currentStatus === "draft" &&
-			["sent", "in_progress", "fitting", "received", "ready", "ready_in_clinic", "refitting", "completed", "cancelled"].includes(targetStatus)) ||
+			["sent", "in_progress", "fitting", "received", "ready", "ready_in_clinic", "refitting", "cancelled"].includes(targetStatus)) ||
 		(currentStatus === "fitted" &&
 			["completed", "refitting", "cancelled", "rejected_remake"].includes(targetStatus)) ||
 		(currentStatus === "rejected_remake" &&

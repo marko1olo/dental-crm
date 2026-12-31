@@ -6,7 +6,7 @@
 import React from "react";
 import { CheckCircle2, FileSignature, FileText, Loader2, Printer } from "lucide-react";
 import { DenteButton } from "../../../ui/index.js";
-import { CANONICAL_DOCUMENT_STATUS_LABELS, documentRowLifecycleGuidance } from "../../documentAutonomy";
+import { documentRowLifecycleGuidance, formatDocumentStatusLabel } from "../../documentAutonomy";
 import type { DocumentRowProps } from "./documentRegistryTypes";
 import { DocumentRowActionMenu } from "./DocumentRowActionMenu";
 
@@ -43,7 +43,7 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 				<div>
 					<h3>{documentActionLabel}</h3>
 					<p>
-						{documentKindLabel} · {documentStatusLabels?.[document.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[document.status] ?? document.status}
+						{documentKindLabel} · {formatDocumentStatusLabel(document.status, documentStatusLabels)}
 						<span className={(docSourceStatus && documentSourceStatusClassNames?.[docSourceStatus]) ?? "pill-gray"}>
 							{(docSourceStatus && documentSourceStatusLabels?.[docSourceStatus]) ?? "Ручной ввод"}
 						</span>

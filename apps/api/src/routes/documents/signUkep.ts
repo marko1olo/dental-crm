@@ -131,7 +131,8 @@ export async function register(app: FastifyInstance) {
 		path: "/api/documents/:id/sign-ukep",
 		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request: req, reply }) => {
 			const parsedParams = documentUkepSignParamsSchema.safeParse(req.params);
@@ -345,18 +346,21 @@ export async function register(app: FastifyInstance) {
 				}
 				const now = new Date();
 				let certSerial =
-					parsedBody.data.certificateSerialNumber || doc.doctorCertSerial;
+					parsedBody.data.certificateSerialNumber?.trim() || doc.doctorCertSerial?.trim();
 				let certSubject =
-					parsedBody.data.certificateSubject || doc.doctorCertSubject;
+					parsedBody.data.certificateSubject?.trim() || doc.doctorCertSubject?.trim();
 				let cmsValidFrom: string | undefined;
 				let cmsValidTo: string | undefined;
 
-				if (!certSerial || !parsedBody.data.validFrom || !parsedBody.data.validTo) {
+				if (!certSerial || !certSubject || !parsedBody.data.validFrom || !parsedBody.data.validTo) {
 					try {
 						const derBuffer = Buffer.from(pkcs7Signature, "base64");
 						const meta = extractGostCmsMetadata(derBuffer);
 						if (!certSerial && meta.certificateSerialNumber) {
 							certSerial = meta.certificateSerialNumber;
+						}
+						if (!certSubject && meta.certificateSubject) {
+							certSubject = meta.certificateSubject;
 						}
 						if (meta.validFromIso) {
 							cmsValidFrom = meta.validFromIso;
@@ -381,9 +385,14 @@ export async function register(app: FastifyInstance) {
 				}
 
 				if (!certSubject) {
-					certSubject =
-						doc.signatureAttestation?.staffFullName ||
-						(isAccountantDocumentRole(staffRole) ? "Бухгалтер" : "Врач-стоматолог");
+					certSubject = doc.signatureAttestation?.staffFullName?.trim() || undefined;
+				}
+				if (!certSubject) {
+					return reply.code(400).send({
+						error: "MissingCertificateSubject",
+						message:
+							"Не удалось определить владельца сертификата электронной подписи (CN). Выберите действующий сертификат с ФИО и повторите подписание.",
+					});
 				}
 				const signedAtDate = parsedBody.data.signedAt
 					? new Date(parsedBody.data.signedAt)

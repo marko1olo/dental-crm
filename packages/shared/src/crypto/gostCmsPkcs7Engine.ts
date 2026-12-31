@@ -580,10 +580,70 @@ export function validateGostCmsPkcs7Signature(
  * Извлекает криптографические OID, серийный номер и период действия сертификата
  * из структуры ASN.1 DER CMS (PKCS#7) CAdES-BES отсоединенной подписи.
  */
+function decodeDerLength(buf: Buffer, offset: number): { length: number; nextOffset: number } | null {
+	const first = buf[offset];
+	if (first === undefined) return null;
+	if ((first & 0x80) === 0) {
+		return { length: first, nextOffset: offset + 1 };
+	}
+	const numOctets = first & 0x7f;
+	if (numOctets === 0 || numOctets > 4 || offset + 1 + numOctets > buf.length) return null;
+	let length = 0;
+	for (let i = 0; i < numOctets; i++) {
+		const byte = buf[offset + 1 + i];
+		if (byte === undefined) return null;
+		length = (length << 8) | byte;
+	}
+	if (length < 0) return null;
+	return { length, nextOffset: offset + 1 + numOctets };
+}
+
+function extractCertificateCommonName(buf: Buffer, secondUtcIdx: number): string | undefined {
+	// 1. Standard X.509 AttributeTypeAndValue for CN (OID 2.5.4.3 = 06 03 55 04 03)
+	const cnOid = Buffer.from([0x06, 0x03, 0x55, 0x04, 0x03]);
+	let searchFrom = 0;
+	while (searchFrom < buf.length) {
+		const oidIdx = buf.indexOf(cnOid, searchFrom);
+		if (oidIdx === -1) break;
+		const valOffset = oidIdx + cnOid.length;
+		const tag = buf[valOffset];
+		if (tag === 0x0c || tag === 0x13 || tag === 0x14 || tag === 0x16) {
+			const decoded = decodeDerLength(buf, valOffset + 1);
+			if (decoded && decoded.length > 0 && decoded.length <= 512 && decoded.nextOffset + decoded.length <= buf.length) {
+				const raw = buf
+					.subarray(decoded.nextOffset, decoded.nextOffset + decoded.length)
+					.toString(tag === 0x14 ? "latin1" : "utf8")
+					.trim();
+				if (raw.length > 0) return raw;
+			}
+		}
+		searchFrom = valOffset;
+	}
+
+	// 2. Deterministic test container subject OCTET STRING right after validity (second UTCTime)
+	// Skip the validity SEQUENCE end and enter the *subject* Name SEQUENCE (not issuer before validity).
+	if (secondUtcIdx !== -1) {
+		const afterValidity = secondUtcIdx + 15;
+		const scanEnd = Math.min(buf.length, afterValidity + 512);
+		const octIdx = buf.indexOf(0x04, afterValidity);
+		if (octIdx !== -1 && octIdx < scanEnd) {
+			const decoded = decodeDerLength(buf, octIdx + 1);
+			if (decoded && decoded.length > 0 && decoded.length <= 512 && decoded.nextOffset + decoded.length <= buf.length) {
+				const subjectStr = buf.subarray(decoded.nextOffset, decoded.nextOffset + decoded.length).toString("utf8");
+				const cnMatch = subjectStr.match(/(?:^|,\s*)CN=([^,\r\n]{1,200})/);
+				const matchedCn = cnMatch?.[1]?.trim();
+				if (matchedCn) return matchedCn;
+			}
+		}
+	}
+	return undefined;
+}
+
 export function extractGostCmsMetadata(buf: Buffer): {
 	signatureAlgorithmOid: string;
 	digestAlgorithmOid: string;
 	certificateSerialNumber?: string | undefined;
+	certificateSubject?: string | undefined;
 	validFromIso?: string | undefined;
 	validToIso?: string | undefined;
 } {
@@ -646,10 +706,11 @@ export function extractGostCmsMetadata(buf: Buffer): {
 	// 4. Извлечение периода действия сертификата (UTCTime YYMMDDHHMMSSZ)
 	let validFromIso: string | undefined;
 	let validToIso: string | undefined;
+	let secondUtcIdx = -1;
 	const utcTag = Buffer.from([0x17, 0x0d]);
 	const firstUtcIdx = buf.indexOf(utcTag);
 	if (firstUtcIdx !== -1) {
-		const secondUtcIdx = buf.indexOf(utcTag, firstUtcIdx + 15);
+		secondUtcIdx = buf.indexOf(utcTag, firstUtcIdx + 15);
 		if (secondUtcIdx !== -1) {
 			const str1 = buf
 				.subarray(firstUtcIdx + 2, firstUtcIdx + 15)
@@ -662,10 +723,13 @@ export function extractGostCmsMetadata(buf: Buffer): {
 		}
 	}
 
+	const certificateSubject = extractCertificateCommonName(buf, secondUtcIdx);
+
 	return {
 		signatureAlgorithmOid,
 		digestAlgorithmOid,
 		certificateSerialNumber,
+		certificateSubject,
 		validFromIso,
 		validToIso,
 	};

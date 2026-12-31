@@ -1,7 +1,7 @@
-import crypto from "node:crypto";
 import {
 	CANONICAL_PG_LAB_STATUSES,
 	formatDateRu,
+	generateUuidV7,
 	mapStageToCanonicalPgStatus,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
@@ -91,8 +91,8 @@ export async function executeLabOrderPatchTx(
 	// запрещено деструктивно затирать его стоимость и сбрасывать статус!
 	// Исходный наряд остается завершенным, а для гарантийной переделки создается сателлитный наряд-переделка.
 	if (isWarrantyRequest && (currentOrder.status === "completed" || currentOrder.isLockedInstalled)) {
-		const [existingSatellite] = await tx
-			.select()
+		const existingSatellites = await tx
+			.select({ id: labOrders.id })
 			.from(labOrders)
 			.where(
 				and(
@@ -100,11 +100,8 @@ export async function executeLabOrderPatchTx(
 					eq(labOrders.parentLabOrderId, currentOrder.id),
 					eq(labOrders.isWarranty, true),
 				),
-			)
-			.limit(1);
-		if (existingSatellite) {
-			return { kind: "ok", updated: existingSatellite, satelliteOrder: existingSatellite };
-		}
+			);
+		const remakeSeq = existingSatellites.length + 1;
 
 		if (body.fittingAppointmentId) {
 			const [appt] = await tx
@@ -123,7 +120,7 @@ export async function executeLabOrderPatchTx(
 			if (!lab) return { kind: "not_found" };
 		}
 
-		const satelliteOrderId = crypto.randomUUID();
+		const satelliteOrderId = generateUuidV7();
 		const liabilityType = body.warrantyLiabilityType || "clinic_warranty";
 		const remakeReasonText = body.remakeReason || body.notes || "Гарантийная рекламация / переделка";
 		const liabilityLabel = liabilityType === "lab_defect"
@@ -135,7 +132,9 @@ export async function executeLabOrderPatchTx(
 		// Для пациента гарантийная переделка ВСЕГДА бесплатна (0 ₽)
 		// Для ЗТЛ: при браке лаборатории — 0 ₽, при гарантии клиники — стандартная себестоимость ЗТЛ
 		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
-		const satelliteOrderNumber = currentOrder.orderNumber ? `${currentOrder.orderNumber}-РЕМ` : "ЗТЛ-РЕМ";
+		const satelliteOrderNumber = currentOrder.orderNumber
+			? `${currentOrder.orderNumber}-РЕМ-${remakeSeq}`
+			: `ЗТЛ-РЕМ-${remakeSeq}`;
 		const satelliteToken = generateLabGuestPortalToken(satelliteOrderId, orgId, securityDeps);
 
 		const effectiveDueDate = body.dueDate !== undefined ? body.dueDate : body.deliveryDate;
@@ -292,7 +291,7 @@ export async function executeLabOrderPatchTx(
 
 	if (canonicalTarget && canonicalTarget !== currentOrder.status) {
 		const currentStatus = toLabOrderStatus(currentOrder.status) ?? "draft";
-		if (!isPermittedLabStatusTransition(currentStatus, canonicalTarget)) {
+		if (!isPermittedLabStatusTransition(currentStatus, canonicalTarget, { expressMode: body.expressMode })) {
 			return { kind: "invalid_transition", currentStatus, targetStatus: canonicalTarget };
 		}
 	}
@@ -423,10 +422,17 @@ export async function executeLabOrderPatchTx(
 	if (!updated) return { kind: "not_found" };
 
 	const milestone = mapStageOrStatusToMilestone(body.stage || targetStatus || currentOrder.status);
-	const eventNotes =
+	const isExpressDraftClose =
+		currentOrder.status === "draft" &&
+		canonicalTarget === "completed" &&
+		body.expressMode === true;
+	const baseEventNotes =
 		body.notes ||
 		(trialNotes.length > 0 ? trialNotes.join("; ") : undefined) ||
 		`Смена этапа: ${body.stage || targetStatus || ""}`;
+	const eventNotes = isExpressDraftClose
+		? `Экспресс-закрытие из черновика (минуя промежуточные этапы). ${baseEventNotes}`
+		: baseEventNotes;
 	await tx.insert(labOrderEvents).values({
 		organizationId: orgId,
 		labOrderId: currentOrder.id,
