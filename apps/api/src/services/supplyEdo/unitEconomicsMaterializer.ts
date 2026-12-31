@@ -1,5 +1,5 @@
+import { resolveAssistantShiftRateRule } from "../reports/managerReports/assistantPayrollReports.js";
 import {
-	ASSISTANT_SHIFT_RULE,
 	basisPointsFromPercent,
 	computeAcquiringFeeKopecks,
 	computeEstimatedSnoTaxKopecks,
@@ -693,8 +693,25 @@ export async function recomputeVisitUnitEconomics(
 	}
 
 	if (apptRow?.assistantUserId) {
-		const assistantHourlyKop = ASSISTANT_SHIFT_RULE.overtimeHourlyRateKop;
-		payrollCostKopecks += Math.round((assistantHourlyKop * chairMinutes) / 60);
+		const { users } = await import("../../db/schema.js");
+		const [assistantUser] = await tx
+			.select({ uiPreferences: users.uiPreferences })
+			.from(users)
+			.where(
+				and(
+					eq(users.organizationId, organizationId),
+					eq(users.id, apptRow.assistantUserId),
+				),
+			)
+			.limit(1);
+		const assistantRate = resolveAssistantShiftRateRule(assistantUser?.uiPreferences);
+		if (assistantRate.rateConfigured) {
+			const assistantHourlyKop =
+				assistantRate.rule.overtimeHourlyRateKop > 0
+					? assistantRate.rule.overtimeHourlyRateKop
+					: Math.round(assistantRate.rule.baseShiftRateKop / 6);
+			payrollCostKopecks += Math.round((assistantHourlyKop * chairMinutes) / 60);
+		}
 	}
 
 	const deductibleCostsKopecks =

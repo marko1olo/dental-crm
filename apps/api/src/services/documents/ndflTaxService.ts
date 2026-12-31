@@ -458,7 +458,6 @@ export class NdflTaxService {
 							eq(schema.countryFiscalCodes.countryCode, "RU"),
 						),
 					)
-					.limit(500)
 			: [];
 		const ruFiscalCodeMap = new Map<string, "1" | "2">();
 		for (const row of ruFiscalCodeRows) {
@@ -681,6 +680,8 @@ export class NdflTaxService {
 		let excludedDmsCount = 0;
 
 		const receipts: NdflTaxPreviewReceipt[] = [];
+		const validationIssues: FnsPreflightIssue[] = [];
+		const warnedCrossYearParents = new Set<string>();
 
 		for (const pay of periodPayments) {
 			const fallbackReceiptCode = formatShortEntityCode(pay.id, 8);
@@ -828,6 +829,22 @@ export class NdflTaxService {
 					parentPayment !== undefined &&
 					!inPeriodPaymentIds.has(parentId);
 				if (parentInOtherPeriod) {
+					const origYear =
+						parentPayment?.paidAt || parentPayment?.createdAt
+							? formatDateKeyInTimeZone(
+									new Date(parentPayment.paidAt || parentPayment.createdAt),
+									resolvedClinicTimeZone,
+								).slice(0, 4)
+							: "прошлого года";
+					const corrNotice = `Возврат относится к оплате ${origYear} года и не уменьшает услуги ${targetYear} года. Требуется корректирующая справка за ${origYear} год.`;
+					if (parentId && !warnedCrossYearParents.has(parentId)) {
+						warnedCrossYearParents.add(parentId);
+						validationIssues.push({
+							field: "receipts.crossYearRefund",
+							message: corrNotice,
+							severity: "warning",
+						});
+					}
 					receipts.push({
 						id: pay.id,
 						receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
@@ -837,7 +854,7 @@ export class NdflTaxService {
 						deductionCode,
 						amountRub: rublesFromKopecks(rawAmountKop),
 						isExcluded: true,
-						exclusionReason: "Возврат относится к оплате другого налогового периода и не уменьшает услуги текущего года",
+						exclusionReason: corrNotice,
 					});
 					continue;
 				}
@@ -881,6 +898,14 @@ export class NdflTaxService {
 					exclusionReason: "Сумма по чеку полностью возвращена пациенту",
 				});
 				continue;
+			}
+			if (isRefundedStrictlyAfterPeriod && !warnedCrossYearParents.has(pay.id)) {
+				warnedCrossYearParents.add(pay.id);
+				validationIssues.push({
+					field: "receipts.postPeriodRefund",
+					message: `Чек ${pay.fiscalReceiptNumber || fallbackReceiptCode} за ${targetYear} год был возвращён в следующем периоде на сумму ${rublesFromKopecks(toSafeKopecksNumber(postPeriodRefForPayKop)).toFixed(2)} ₽. Подайте корректирующую справку (НомКорр >= 1 или 999) за ${targetYear} год.`,
+					severity: "warning",
+				});
 			}
 
 			const docRefundedKopBi = BigInt(
@@ -949,6 +974,29 @@ export class NdflTaxService {
 					isExcluded: true,
 					exclusionReason:
 						"Оплата подарочным сертификатом или бонусами не подлежит налоговому вычету (ст. 219 НК РФ)",
+				});
+				continue;
+			}
+
+			// Ст. 219 НК РФ: пополнение авансового/семейного депозита до факта оказания медуслуги не включается в вычет
+			// (вычет учитывается один раз при зачёте аванса за оказанные услуги)
+			const frObj = isPlainRecord(pay.fiscalReceipt) ? pay.fiscalReceipt : null;
+			const isAdvanceTopup =
+				frObj?.isPersonalAdvanceTopup === true ||
+				frObj?.calculationMethod === "advance" ||
+				noteLower.includes("внесение аванс");
+			if (isAdvanceTopup) {
+				receipts.push({
+					id: pay.id,
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+					fiscalDocumentNumber: fiscalDocNum,
+					receiptDate,
+					serviceName,
+					deductionCode: "1",
+					amountRub: rublesFromKopecks(amountKop),
+					isExcluded: true,
+					exclusionReason:
+						"Внесение аванса/депозита до оказания услуги не включается повторно — вычет считается при оплате оказанной услуги",
 				});
 				continue;
 			}
@@ -1326,8 +1374,6 @@ export class NdflTaxService {
 		const refund15 = rublesFromKopecks(
 			toStrictSafeKopecks(splitSummary.estimatedRefund15Kopecks, "ndfl.estimatedRefund15Kopecks"),
 		);
-
-		const validationIssues: FnsPreflightIssue[] = [];
 
 		if (isBlocked && blockReason) {
 			validationIssues.push({

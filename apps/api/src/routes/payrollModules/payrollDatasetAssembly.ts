@@ -189,7 +189,7 @@ export function assembleDoctorDataset(params: {
 	for (const ref of refundedPaymentRows) {
 		const flow = classifyPaymentFlowRecord(ref, "flow");
 		if (flow.kind !== "refund" || flow.absKopecks <= 0n) continue;
-		const refKop = Number(flow.absKopecks);
+		const refKop = requireSafeKopecksNumber(flow.absKopecks, "payroll.refundDeductionKop");
 		refundDeductions.push({
 			serviceId: ref.id,
 			serviceNameRu: "Возврат пациенту по чеку",
@@ -234,7 +234,7 @@ export function assembleDoctorDataset(params: {
 	}
 	const paidKopByVisit = new Map<string, number>();
 	for (const [visitId, kopBig] of paidKopBigByVisit.entries()) {
-		paidKopByVisit.set(visitId, Number(kopBig));
+		paidKopByVisit.set(visitId, requireSafeKopecksNumber(kopBig, "payroll.paidKopByVisit"));
 	}
 
 	const salaryRuleByServiceKey = new Map<string, { salaryPriceKop?: number | undefined; customCommissionPercent?: number | undefined }>();
@@ -269,7 +269,8 @@ export function assembleDoctorDataset(params: {
 	let cumulativeYtdGrossBig = 0n;
 
 	if (closedStatements.length > 0) {
-		const currentYear = fromStr.slice(0, 4);
+		// При кросс-годовом диапазоне (например 2025-12..2026-01) НДФЛ считается по году выплаты (toStr)
+		const ytdTaxYear = toStr.slice(0, 4);
 		const currentMonthKey = fromStr.slice(0, 7);
 		const currentExactKey = `${fromStr.slice(0, 10)}..${toStr.slice(0, 10)}`;
 		const closedRanges: { start: number; end: number }[] = [];
@@ -289,12 +290,15 @@ export function assembleDoctorDataset(params: {
 			if (parsed && parsed.end.getTime() < fromDate.getTime()) {
 				if (!foundLatestPrior) {
 					foundLatestPrior = true;
-					const priorCarryKop = Number(cs.negativeCarryOverKopecks ?? 0n);
+					const priorCarryKop = requireSafeKopecksNumber(
+						cs.negativeCarryOverKopecks ?? 0n,
+						"payroll.priorDebtCarryOverKop",
+					);
 					if (priorCarryKop > 0) {
 						priorDebtCarryOverKop = priorCarryKop;
 					}
 				}
-				if (cs.period.slice(0, 4) === currentYear) {
+				if (cs.period.slice(0, 4) === ytdTaxYear) {
 					const accruedKop = cs.totalAccruedKopecks ?? 0n;
 					if (accruedKop > 0n) {
 						cumulativeYtdGrossBig += accruedKop;
@@ -412,11 +416,15 @@ export function assembleDoctorDataset(params: {
 	});
 
 	for (const ab of abonementUsageRows) {
-		const grossKop = Math.max(0, Math.trunc(Number(ab.allocatedRevenueKopecks ?? 0)));
-		const listKop = Math.max(
-			grossKop,
-			Math.trunc(Number(ab.listPriceSnapshotKopecks ?? grossKop)),
+		const grossKop = requireSafeKopecksNumber(
+			ab.allocatedRevenueKopecks ?? 0n,
+			"payroll.abonementAllocatedRevenueKopecks",
 		);
+		const listKopRaw = requireSafeKopecksNumber(
+			ab.listPriceSnapshotKopecks ?? ab.allocatedRevenueKopecks ?? 0n,
+			"payroll.abonementListPriceKopecks",
+		);
+		const listKop = Math.max(grossKop, listKopRaw);
 		const discountKop = Math.max(0, listKop - grossKop);
 		const ruleByCode = ab.serviceCode
 			? salaryRuleByServiceKey.get(`code:${ab.serviceCode.trim().toLowerCase()}`)
@@ -427,7 +435,10 @@ export function assembleDoctorDataset(params: {
 		const matchedRule = ruleByCode ?? ruleByName;
 		const catalogSalaryKop =
 			ab.serviceSalaryPriceKopecks != null && Number(ab.serviceSalaryPriceKopecks) > 0
-				? Number(ab.serviceSalaryPriceKopecks)
+				? requireSafeKopecksNumber(
+						ab.serviceSalaryPriceKopecks,
+						"payroll.abonementSalaryPriceKopecks",
+					)
 				: undefined;
 		const catRaw = (ab.serviceCategory ?? "therapy").toLowerCase();
 		const category: DoctorCompletedServiceItem["category"] =
@@ -439,13 +450,19 @@ export function assembleDoctorDataset(params: {
 			catRaw === "pediatric"
 				? catRaw
 				: "therapy";
+		const abMatCostKop = ab.visitId ? Math.max(0, matCostByVisit.get(ab.visitId) ?? 0) : 0;
+		const abDateIso = formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone);
+		const abServiceName = `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`;
+		const abPatientName = ab.patientName?.trim() || "";
+		const abCardNumber = ab.visitId ? `V-${formatShortEntityCode(ab.visitId, 6)}` : "АБ";
+		const abId = `abonement_usage:${ab.usageId}`;
 
 		builtServices.push({
-			id: `abonement_usage:${ab.usageId}`,
-			dateIso: formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone),
-			patientName: ab.patientName?.trim() || "",
-			medicalCardNumber: ab.visitId ? `V-${formatShortEntityCode(ab.visitId, 6)}` : "АБ",
-			serviceNameRu: `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`,
+			id: abId,
+			dateIso: abDateIso,
+			patientName: abPatientName,
+			medicalCardNumber: abCardNumber,
+			serviceNameRu: abServiceName,
 			category,
 			grossRevenueKop: grossKop,
 			listPriceKop: listKop,
@@ -457,13 +474,34 @@ export function assembleDoctorDataset(params: {
 				? { customCommissionPercent: matchedRule.customCommissionPercent }
 				: {}),
 			labCostKop: 0,
-			materialCostKop: 0,
+			materialCostKop: abMatCostKop,
 			paymentSource: "deposit",
 			isPaid: true,
 			paidAmountKop: grossKop,
 			actuallyPaidGrossKop: grossKop,
 			doctorId: resolvedDocId,
 			performerId: resolvedDocId,
+		});
+		builtOrders.push({
+			id: abId,
+			visitId: ab.visitId ?? null,
+			dateIso: abDateIso,
+			patientName: abPatientName,
+			medicalCardNumber: abCardNumber,
+			serviceNameRu: abServiceName,
+			category,
+			categoryLabelRu: "Абонемент",
+			grossKopecks: grossKop,
+			listPriceKopecks: listKop,
+			discountKopecks: discountKop,
+			...(matchedRule?.salaryPriceKop ?? catalogSalaryKop
+				? { salaryPriceKopecks: matchedRule?.salaryPriceKop ?? catalogSalaryKop }
+				: {}),
+			labCostKopecks: 0,
+			materialCostKopecks: abMatCostKop,
+			isPaid54Fz: true,
+			paidKopecks: grossKop,
+			doctorId: resolvedDocId,
 		});
 	}
 

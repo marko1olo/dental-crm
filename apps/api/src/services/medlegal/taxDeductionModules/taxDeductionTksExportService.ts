@@ -21,7 +21,7 @@ import {
 	outboundCircuitBreakerRegistry,
 } from "../../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord, readResponseTextBounded } from "../../../lib/safeHttpJson.js";
-import { configuredTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
+import { resolveEffectiveTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
 import { enqueueMessage } from "../../communications/dispatcher.js";
 import {
 	assertSafeOutboundWebhookUrl,
@@ -104,6 +104,7 @@ export async function exportTaxSubmissionTksZipOffTx(
 		}
 
 		const settings = await getClinicSettingsFromDb(organizationId, tx);
+		const dbOrEnvTaxOfficeCode = await resolveEffectiveTaxOfficeCode(organizationId, tx);
 		const tksChannel = resolveTksChannel(
 			body.submissionChannel ?? sub.submissionChannel,
 		);
@@ -131,10 +132,10 @@ export async function exportTaxSubmissionTksZipOffTx(
 					.limit(1)
 			: [];
 
-		return { sub, patient, settings, tksChannel, tksSecret, tksEndpointRow };
+		return { sub, patient, settings, dbOrEnvTaxOfficeCode, tksChannel, tksSecret, tksEndpointRow };
 	});
 
-	const { sub, patient, settings, tksChannel, tksSecret } = readSnap;
+	const { sub, patient, settings, dbOrEnvTaxOfficeCode, tksChannel, tksSecret } = readSnap;
 	const basis = isPlainRecord(sub.calculationBasisJson)
 		? sub.calculationBasisJson
 		: {};
@@ -145,7 +146,14 @@ export async function exportTaxSubmissionTksZipOffTx(
 		typeof basis.taxOfficeCode === "string" &&
 		cleanDigits(basis.taxOfficeCode).length === 4
 			? cleanDigits(basis.taxOfficeCode)
-			: cleanDigits(configuredTaxOfficeCode() ?? "");
+			: dbOrEnvTaxOfficeCode ?? "";
+	if (taxOfficeCode.length !== 4) {
+		throw new MedLegalDomainError(
+			409,
+			"TaxOfficeCodeMissing",
+			"Укажите 4-значный код ИФНС (настройка clinic.legal.tax_office_code или переменная окружения DENTE_FNS_TAX_OFFICE_CODE) перед выгрузкой пакета ФНС.",
+		);
+	}
 
 	const certificateKind: "1" | "2" | "3" =
 		sub.correctionNumber >= 999
@@ -163,7 +171,14 @@ export async function exportTaxSubmissionTksZipOffTx(
 	const payerBirthDate =
 		typeof basis.payerBirthDate === "string" && basis.payerBirthDate
 			? basis.payerBirthDate
-			: patient.birthDate ?? "1985-01-01";
+			: patient.birthDate ?? "";
+	if (!payerBirthDate.trim()) {
+		throw new MedLegalDomainError(
+			409,
+			"TaxPayerBirthDateMissing",
+			"Укажите дату рождения налогоплательщика перед выгрузкой XML/ZIP пакета ФНС.",
+		);
+	}
 	const payerIdentityDocument =
 		typeof basis.payerIdentityDocument === "string"
 			? basis.payerIdentityDocument

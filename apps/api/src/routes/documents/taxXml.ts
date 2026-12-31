@@ -29,7 +29,7 @@ import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 import {
 	apiError,
 	buildKnd1151156Xml,
-	configuredTaxOfficeCode,
+	resolveEffectiveTaxOfficeCode,
 	documentIssueChainBlockReason,
 	findIssuedDuplicateTaxCertificate,
 	frozenTaxXmlClinicProfile,
@@ -279,6 +279,7 @@ async function handleGetTaxXml(
 			xmlPatient,
 			xmlClinicProfile,
 			xmlPayments,
+			taxOfficeCode: await resolveEffectiveTaxOfficeCode(orgId, tx),
 		};
 	})();
 
@@ -343,7 +344,7 @@ async function handleGetTaxXml(
 		);
 	}
 
-	const taxOfficeCode = configuredTaxOfficeCode();
+	const taxOfficeCode = prep.taxOfficeCode;
 	const result = buildKnd1151156Xml(prep.xmlDocument, prep.xmlPatient, {
 		clinicProfile: prep.xmlClinicProfile,
 		payments: prep.xmlPayments,

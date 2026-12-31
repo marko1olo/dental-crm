@@ -861,6 +861,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
 						onPrint={handlePrint}
+						isSoloDoctor={isSoloDoctor}
 					/>
 				)}
 

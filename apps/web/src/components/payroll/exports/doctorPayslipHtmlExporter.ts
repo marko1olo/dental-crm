@@ -31,7 +31,7 @@ export function generateDoctorPayslipHtml(
 	const ndflDisplay = formatSignedPayslipMoney(effectiveNdflKop);
 	const netToDocRub = formatKopecksToRublesDisplay(payrollResult.netPayoutToDoctorKop);
 	const netToDocDisplay = commissionRateMissing && payrollResult.netPayoutToDoctorKop === 0 ? "не рассчитано (ставка не задана)" : netToDocRub;
-	const isSelfEmployed = payrollResult.taxRegime === "self_employed" || effectiveNdflKop === 0;
+	const isSelfEmployed = payrollResult.taxRegime === "self_employed";
 	const taxTitle = isSelfEmployed
 		? "НДФЛ (ИП / Самозанятый, налог уплачивается врачом самостоятельно):"
 		: payrollResult.isProgressiveTaxApplied
@@ -49,7 +49,7 @@ export function generateDoctorPayslipHtml(
 
 	const advanceRows = (payrollResult.advancePayoutKop && payrollResult.advancePayoutKop > 0)
 		? `<div class="summary-row" style="color: #64748b;"><span>Выплаченный ранее аванс:</span><span>${formatSignedPayslipMoney(payrollResult.advancePayoutKop)}</span></div>
-		<div class="summary-row total" style="color: #0f766e; font-size: 14pt;"><span>ОСТАТОК К ПЕРЕЧИСЛЕНИЮ:</span><span>${formatKopecksToRublesDisplay(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop))}</span></div>`
+		<div class="summary-row total" style="color: #0f766e; font-size: 14pt;"><span>Остаток к перечислению:</span><span>${formatKopecksToRublesDisplay(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop))}</span></div>`
 		: "";
 
 	const npd6Kop = payrollResult.npd6TaxKop ?? percentageOfKopecks(toExactKopecks(payrollResult.netPayoutToDoctorKop), 600);

@@ -29,7 +29,7 @@ export function buildStagesMetrics(
 			? (stageCounts[prevStageCfg.key] ?? count)
 			: count;
 		const conversionFromPrevPercent =
-			idx === 0 ? 100 : safePercent(count, prevCount);
+			idx === 0 ? (count > 0 ? 100 : 0) : safePercent(count, prevCount);
 		const conversionFromFirstPercent = safePercent(count, totalLeadsCount);
 
 		return {

@@ -15,7 +15,7 @@ import {
 } from "../../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../../db/settingsQuery.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
-import { configuredTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
+import { resolveEffectiveTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
 import { MedLegalDomainError } from "../signingEngine/types.js";
 import {
 	allocateRefundDeductionsPure,
@@ -79,7 +79,7 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 		typeof prevBasis.taxOfficeCode === "string" &&
 		cleanDigits(prevBasis.taxOfficeCode).length === 4
 			? cleanDigits(prevBasis.taxOfficeCode)
-			: cleanDigits(configuredTaxOfficeCode() ?? "7700") || "7700";
+			: (await resolveEffectiveTaxOfficeCode(organizationId, tx)) ?? "";
 
 	let xmlFileName = original.xmlFileName;
 	let xmlSha256 = original.xmlSha256;
@@ -88,6 +88,7 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 
 	if (
 		patient &&
+		taxOfficeCode.length === 4 &&
 		cleanDigits(settings.profile.inn).length >= 10 &&
 		cleanDigits(settings.profile.ogrn).length >= 13
 	) {
@@ -97,7 +98,7 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 		const payerBirthDate =
 			typeof prevBasis.payerBirthDate === "string" && prevBasis.payerBirthDate
 				? prevBasis.payerBirthDate
-				: patient.birthDate ?? "1985-01-01";
+				: patient.birthDate ?? "";
 		const payerIdentityDocument =
 			typeof prevBasis.payerIdentityDocument === "string"
 				? prevBasis.payerIdentityDocument

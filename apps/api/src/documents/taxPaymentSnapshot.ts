@@ -186,10 +186,18 @@ function paymentMatchesDocumentTaxScope(
 	payment: Payment,
 	clinicTimezone?: string | null | undefined,
 ): boolean {
+	const fr = payment.fiscalReceipt;
+	const isAdvanceTopup =
+		(fr !== null &&
+			typeof fr === "object" &&
+			(Reflect.get(fr, "isPersonalAdvanceTopup") === true ||
+				Reflect.get(fr, "calculationMethod") === "advance")) ||
+		(payment.note ?? "").toLowerCase().includes("внесение аванс");
 	return (
 		payment.patientId === document.patientId &&
 		payment.status === "paid" &&
 		paymentAmountKopecks(payment) > 0 &&
+		!isAdvanceTopup &&
 		!isDmsInsurancePayment(payment.method, payment.note ?? undefined) &&
 		!isRetailOrNonMedicalPayment(payment) &&
 		taxPaymentYear(payment, clinicTimezone) === document.taxYear &&

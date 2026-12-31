@@ -15,6 +15,7 @@ export {
 
 export {
 	configuredTaxOfficeCode,
+	resolveEffectiveTaxOfficeCode,
 	findIssuedDuplicateTaxCertificate,
 	frozenTaxXmlClinicProfile,
 	frozenTaxXmlPatient,

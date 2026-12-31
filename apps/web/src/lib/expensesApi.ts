@@ -59,7 +59,10 @@ const fetchExpensesResponseSchema = z
 const expensesSummaryResponseSchema = z
 	.object({
 		data: z
-			.object({ summary: monthlyExpensesSummarySchema, profit: netProfitSummarySchema })
+			.object({
+				summary: monthlyExpensesSummarySchema,
+				profit: netProfitSummarySchema.nullable(),
+			})
 			.passthrough(),
 	})
 	.passthrough();
@@ -93,7 +96,7 @@ export interface ExpensesSummaryParams {
 
 export interface ExpensesSummaryResponse {
 	summary: MonthlyExpensesSummary;
-	profit: NetProfitSummary;
+	profit: NetProfitSummary | null;
 }
 
 export async function createExpense(

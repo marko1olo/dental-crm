@@ -21,54 +21,40 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 	// BOM для UTF-8
 	const bom = "\uFEFF";
 
-	lines.push("ОТЧЕТ СКВОЗНОЙ ВОРОНКИ И МАРКЕТИНГОВОЙ АНАЛИТИКИ CRM ДЕНТЕ");
+	lines.push(joinCsvRow(["Отчёт сквозной воронки и аналитики обращений"]));
 	lines.push(
 		joinCsvRow(["Период:", result.period, "Всего обращений в выборке:", result.filteredLeadsCount]),
 	);
 	lines.push("");
 
 	// 1. Сводные метрики
-	lines.push("1. КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ МАРКЕТИНГА И ПРОДАЖ");
-	lines.push("Показатель;Значение;Единица измерения");
-	lines.push(`Всего обращений (Leads);${result.summary.totalLeads};шт.`);
-	lines.push(`Записано на консультацию;${result.summary.bookedLeads};шт.`);
-	lines.push(`Конверсия в запись;${result.summary.bookingRatePercent}%;%`);
-	lines.push(`Дошли до клиники (состоявшиеся визиты);${result.summary.showUpLeads};шт.`);
-	lines.push(
-		`Доходимость (состоявшиеся визиты);${result.summary.showUpRatePercent}%;%`,
-	);
-	lines.push(`Согласован план лечения;${result.summary.agreedPlanLeads};шт.`);
-	lines.push(
-		`Принятие плана лечения;${result.summary.planAcceptanceRatePercent}%;%`,
-	);
-	lines.push(`Оплатившие клиенты;${result.summary.paidLeads};пациентов`);
-	lines.push(
-		`Итоговая конверсия в оплату;${result.summary.overallConversionPercent}%;%`,
-	);
-	lines.push(
-		`Рекламный бюджет (Маркетинг);${result.summary.totalMarketingSpendRub};руб.`,
-	);
-	lines.push(`Фактическая выручка;${result.summary.totalRevenueRub};руб.`);
-	lines.push(
-		`Чистая прибыль от маркетинга;${result.summary.netMarketingProfitRub};руб.`,
-	);
-	lines.push(
-		`Средний чек первичного пациента;${result.summary.avgBillRub};руб.`,
-	);
-	lines.push(`Стоимость лида (CPL);${result.summary.cplRub};руб.`);
-	lines.push(`Стоимость дошедшего (CPS);${result.summary.cpsRub};руб.`);
-	lines.push(
-		`Стоимость привлечения клиента (CAC);${result.summary.cacRub};руб.`,
-	);
-	lines.push(`Возврат инвестиций (ROMI);${result.summary.romiPercent}%;%`);
-	lines.push(`Фактический LTV;${result.summary.ltvEstimatedRub};руб.`);
-	lines.push(`Отношение LTV / CAC;${result.summary.ltvToCacRatio};x`);
+	lines.push(joinCsvRow(["1. Ключевые показатели привлечения и продаж"]));
+	lines.push(joinCsvRow(["Показатель", "Значение", "Единица измерения"]));
+	lines.push(joinCsvRow(["Всего обращений", result.summary.totalLeads, "шт."]));
+	lines.push(joinCsvRow(["Записано на консультацию", result.summary.bookedLeads, "шт."]));
+	lines.push(joinCsvRow(["Конверсия в запись", `${result.summary.bookingRatePercent}%`, "%"]));
+	lines.push(joinCsvRow(["Дошли до клиники (состоявшиеся визиты)", result.summary.showUpLeads, "шт."]));
+	lines.push(joinCsvRow(["Доходимость (состоявшиеся визиты)", `${result.summary.showUpRatePercent}%`, "%"]));
+	lines.push(joinCsvRow(["Согласован план лечения", result.summary.agreedPlanLeads, "шт."]));
+	lines.push(joinCsvRow(["Принятие плана лечения", `${result.summary.planAcceptanceRatePercent}%`, "%"]));
+	lines.push(joinCsvRow(["Оплатившие пациенты", result.summary.paidLeads, "пациентов"]));
+	lines.push(joinCsvRow(["Итоговая конверсия в оплату", `${result.summary.overallConversionPercent}%`, "%"]));
+	lines.push(joinCsvRow(["Рекламный бюджет", result.summary.totalMarketingSpendRub, "руб."]));
+	lines.push(joinCsvRow(["Фактическая выручка", result.summary.totalRevenueRub, "руб."]));
+	lines.push(joinCsvRow(["Чистая прибыль от продвижения", result.summary.netMarketingProfitRub, "руб."]));
+	lines.push(joinCsvRow(["Средний чек первичного пациента", result.summary.avgBillRub, "руб."]));
+	lines.push(joinCsvRow(["Стоимость обращения", result.summary.cplRub, "руб."]));
+	lines.push(joinCsvRow(["Стоимость дошедшего пациента", result.summary.cpsRub, "руб."]));
+	lines.push(joinCsvRow(["Стоимость привлечения пациента", result.summary.cacRub, "руб."]));
+	lines.push(joinCsvRow(["Окупаемость рекламы", `${result.summary.romiPercent}%`, "%"]));
+	lines.push(joinCsvRow(["Оценочный доход с пациента (по среднему чеку)", result.summary.ltvEstimatedRub, "руб."]));
+	lines.push(joinCsvRow(["Отношение среднего чека к цене привлечения", result.summary.ltvToCacRatio, "x"]));
 	lines.push("");
 
 	// 2. Этапы воронки
-	lines.push("2. ЭТАПЫ СКВОЗНОЙ ВОРОНКИ ПАЦИЕНТОВ");
+	lines.push(joinCsvRow(["2. Этапы сквозной воронки пациентов"]));
 	lines.push(
-		"Этап;Количество;Конверсия от входа (%);Пошаговая конверсия (%);Отвал (Drop-off шт);Отвал (%)",
+		joinCsvRow(["Этап", "Количество", "Конверсия от входа (%)", "Пошаговая конверсия (%)", "Потери (шт.)", "Потери (%)"]),
 	);
 	for (const st of result.stages) {
 		lines.push(
@@ -85,9 +71,9 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 	lines.push("");
 
 	// 3. Маркетинговые каналы
-	lines.push("3. ЭФФЕКТИВНОСТЬ РЕКЛАМНЫХ КАНАЛОВ");
+	lines.push(joinCsvRow(["3. Эффективность рекламных каналов"]));
 	lines.push(
-		"Рекламный канал;Расход (руб);Лидов;Записей;Дошли;Оплатили;Конверсия (%);Выручка (руб);Средний чек (руб);Цена лида (руб);Цена пациента (руб);Окупаемость (%);Оценка;Рекомендация",
+		joinCsvRow(["Рекламный канал", "Расход (руб)", "Обращений", "Записей", "Дошли", "Оплатили", "Конверсия (%)", "Выручка (руб)", "Средний чек (руб)", "Цена обращения (руб)", "Цена пациента (руб)", "Окупаемость (%)", "Оценка", "Рекомендация"]),
 	);
 	for (const ch of result.channels) {
 		lines.push(
@@ -121,17 +107,17 @@ export function exportFunnelReportSummaryText(
 ): string {
 	const s = result.summary;
 	return [
-		`ДАЙДЖЕСТ ВОРОНКИ ПАЦИЕНТОВ CRM ДЕНТЕ (Период: ${result.period})`,
+		`Сводка воронки пациентов (период: ${result.period})`,
 		"--------------------------------------------------",
-		`Лидов получено: ${s.totalLeads} | Записано: ${s.bookedLeads} (${s.bookingRatePercent}%)`,
+		`Обращений получено: ${s.totalLeads} | Записано: ${s.bookedLeads} (${s.bookingRatePercent}%)`,
 		`Дошли до клиники: ${s.showUpLeads} (визиты: ${s.showUpRatePercent}%)`,
 		`Оплатили лечение: ${s.paidLeads} (Итоговая конверсия: ${s.overallConversionPercent}%)`,
 		"--------------------------------------------------",
 		`Расходы на рекламу: ${s.totalMarketingSpendRub.toLocaleString("ru-RU")} ₽`,
 		`Выручка: ${s.totalRevenueRub.toLocaleString("ru-RU")} ₽`,
-		`ROMI: ${s.romiPercent}% | Чистая выгода: ${s.netMarketingProfitRub.toLocaleString("ru-RU")} ₽`,
-		`Средний чек: ${s.avgBillRub.toLocaleString("ru-RU")} ₽ | Цена пациента: ${s.cacRub.toLocaleString("ru-RU")} ₽ | Цена лида: ${s.cplRub.toLocaleString("ru-RU")} ₽`,
-		`Фактический LTV: ${s.ltvEstimatedRub.toLocaleString("ru-RU")} ₽ (LTV/CAC: ${s.ltvToCacRatio}x)`,
+		`Окупаемость рекламы: ${s.romiPercent}% | Чистая выгода: ${s.netMarketingProfitRub.toLocaleString("ru-RU")} ₽`,
+		`Средний чек: ${s.avgBillRub.toLocaleString("ru-RU")} ₽ | Цена пациента: ${s.cacRub.toLocaleString("ru-RU")} ₽ | Цена обращения: ${s.cplRub.toLocaleString("ru-RU")} ₽`,
+		`Оценка дохода с пациента (по среднему чеку): ${s.ltvEstimatedRub.toLocaleString("ru-RU")} ₽ (отношение к цене привлечения: ${s.ltvToCacRatio}x)`,
 		"--------------------------------------------------",
 	].join("\n");
 }

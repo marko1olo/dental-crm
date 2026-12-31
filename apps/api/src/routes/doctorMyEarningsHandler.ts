@@ -181,7 +181,16 @@ export async function handleGetDoctorMyEarnings(
 		clinicTimeZone,
 		docUser,
 		commissionCtx,
-		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
+		dataset: {
+			shiftsCount,
+			orders,
+			completedServices,
+			refundDeductions,
+			unallocatedLabKop,
+			priorDebtCarryOverKop,
+			pendingClawbackKop,
+			cumulativeYtdGrossKop,
+		},
 	} = externalTx
 		? await loadEarnings(externalTx)
 		: await withTenantReadCtx(orgId, loadEarnings);
@@ -219,6 +228,9 @@ export async function handleGetDoctorMyEarnings(
 		q.taxRegime ??
 		(q.payoutModel ? (resolvedPayoutModel === "chair_rental" ? "self_employed" : "employee") : doctorSettings.taxRegime);
 
+	const effectivePriorDebtKop =
+		(priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0);
+
 	const payrollResult = calculateDoctorPeriodPayroll({
 		doctorId: resolvedDocId,
 		doctorName,
@@ -237,7 +249,8 @@ export async function handleGetDoctorMyEarnings(
 		unallocatedLabKop,
 		identSalaryModel,
 		cashAdvancePolicy,
-		priorDebtCarryOverKop,
+		priorDebtCarryOverKop: effectivePriorDebtKop,
+		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 	});
 
 	function computeOrderIdentItem(
@@ -512,6 +525,12 @@ export async function handleGetDoctorMyEarnings(
 		unallocatedLabKop: unallocatedLabKop ?? 0,
 		totalRefundClawbackKop: payrollResult.totalRefundClawbackKop ?? 0,
 		refundDeductionsCount: refundDeductions.length,
+		pendingClawbackKop: pendingClawbackKop ?? 0,
+		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
+		ndflBase13TaxKop: payrollResult.ndfl13TaxKop ?? 0,
+		ndflProgressiveTaxKop: payrollResult.ndfl15TaxKop ?? 0,
+		ndflTaxKop: payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0,
+		isProgressiveTaxApplied: payrollResult.isProgressiveApplied === true,
 		netBaseRevenueRub: kopecksToRubles(netBaseRevenueKop),
 		netBaseRevenueKop,
 		totalDoctorEarnedRub: kopecksToRubles(totalDoctorEarnedKop),

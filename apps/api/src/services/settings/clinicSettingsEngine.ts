@@ -453,7 +453,11 @@ export async function applySettingsBatchUpdate(input: {
 				.limit(1);
 
 			const valueJsonToStore =
-				item.normalizedValue === null ? sql`'null'::jsonb` : item.normalizedValue;
+				item.normalizedValue === null
+					? sql`'null'::jsonb`
+					: typeof item.normalizedValue === "string"
+						? sql`${JSON.stringify(item.normalizedValue)}::jsonb`
+						: item.normalizedValue;
 
 			await tx
 				.insert(clinicSettingsV2)

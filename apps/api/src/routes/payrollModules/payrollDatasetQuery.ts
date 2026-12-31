@@ -4,7 +4,7 @@
  * batch settlement close paths cannot diverge in kopeck calculations.
  */
 
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -319,7 +319,7 @@ export async function fetchDoctorPayrollDataset(params: {
 						eq(serviceCatalogItems.organizationId, orgId),
 					),
 				)
-				.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, visitIds), isNotSandboxTreatmentItemSql()))
+				.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, visitIds), ne(treatmentItems.status, "cancelled"), isNotSandboxTreatmentItemSql()))
 			: [];
 
 		const pricelistRules = await dbClient
@@ -384,7 +384,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				and(
 					eq(payrollClawbackAdjustments.organizationId, orgId),
 					eq(payrollClawbackAdjustments.doctorId, resolvedDocId),
-					eq(payrollClawbackAdjustments.targetPeriodMonth, fromStr.slice(0, 7)),
+					lte(payrollClawbackAdjustments.targetPeriodMonth, toStr.slice(0, 7)),
 					eq(payrollClawbackAdjustments.status, "pending"),
 				),
 			);

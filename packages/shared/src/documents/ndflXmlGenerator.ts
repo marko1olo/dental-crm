@@ -145,10 +145,8 @@ export function mapCertificateParamsToFnsTaxPayload(
 	const docDate = params.issueDateIso.slice(0, 10);
 	const isIp = params.clinic.isSoleProprietor ?? (params.clinic.inn.replace(/\D/g, "").length === 12);
 
-	const cleanClinicInnDigits = params.clinic.inn.replace(/\D/g, "");
-	const derivedTaxOfficeCode =
-		params.taxOfficeCode?.trim() ||
-		(cleanClinicInnDigits.length >= 4 ? cleanClinicInnDigits.slice(0, 4) : "0000");
+	const rawTaxOfficeCode = (params.taxOfficeCode ?? "").replace(/\D/g, "");
+	const derivedTaxOfficeCode = /^\d{4}$/.test(rawTaxOfficeCode) ? rawTaxOfficeCode : "";
 
 	return {
 		filePrefix,

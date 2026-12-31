@@ -115,8 +115,10 @@ export function useEgiszRemdState({
 			relCode === "2" || relCode === "3" || relCode === "4" || relCode === "5"
 				? relCode
 				: "1";
+		const rawTaxOfficeDigits = (p.clinic.taxOfficeCode ?? "").replace(/\D/g, "");
+		const taxInspectionCode = /^\d{4}$/.test(rawTaxOfficeDigits) ? rawTaxOfficeDigits : "";
 		const fnsResult = buildFnsKnd1151156Xml({
-			taxInspectionCode: (p.clinic.taxOfficeCode ?? "").replace(/\D/g, "").slice(0, 4),
+			taxInspectionCode,
 			documentDate: typeof p.documentDate === "string" ? p.documentDate.slice(0, 10) : formatDateIsoInTimeZone(p.documentDate, DEFAULT_CLINIC_TIMEZONE),
 			taxYear: p.taxYear,
 			documentNumber: p.documentNumber,

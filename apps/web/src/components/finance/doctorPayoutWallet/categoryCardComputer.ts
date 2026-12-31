@@ -35,7 +35,6 @@ export function inferServiceCategory(
 		s.includes("паст") ||
 		s.includes("нить") ||
 		s.includes("ополаскивател") ||
-		s.includes("curaprox") ||
 		s.includes("товар") ||
 		s.includes("продаж")
 	) {
@@ -49,7 +48,7 @@ export function inferServiceCategory(
 		s.includes("слепок") ||
 		s.includes("акриловый") ||
 		s.includes("бюгель") ||
-		s.includes("e.max") ||
+		s.includes("керамич") ||
 		s.includes("циркон") ||
 		s.includes("cad/cam")
 	) {
@@ -170,7 +169,7 @@ export function computeCategoryCards(currentDoctor: DoctorPayoutRow | null): rea
 			name: "Лаборатория (ЗТЛ)",
 			iconType: "deduction",
 			badge: "Удержание",
-			ratePct: currentDoctor.labDeductionPct ?? 100,
+			ratePct: currentDoctor.labDeductionPct ?? null,
 			grossRevenueRub: labWithheld,
 			amountRub: labWithheld,
 			isDeduction: true,
@@ -184,7 +183,7 @@ export function computeCategoryCards(currentDoctor: DoctorPayoutRow | null): rea
 			name: "Материалы",
 			iconType: "deduction",
 			badge: "Расходники",
-			ratePct: currentDoctor.materialDeductionPct ?? 0,
+			ratePct: currentDoctor.materialDeductionPct ?? null,
 			grossRevenueRub: currentDoctor.materialCostRub ?? matWithheld,
 			amountRub: matWithheld,
 			isDeduction: true,

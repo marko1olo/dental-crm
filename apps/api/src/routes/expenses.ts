@@ -28,7 +28,10 @@ import {
 	CASHBOX_READ_PERMISSION,
 	CASHBOX_WRITE_PERMISSION,
 	EXPENSE_DELETE_PERMISSION,
+	isSoloCashboxClinicMode,
 } from "../security/cashboxAccessGuard.js";
+import { resolveExecutivePnlWithOverrides } from "../ai/dentalTools/databaseModules/domainToolGuards.js";
+import { fetchRoleMatrixOverrides } from "../security/permissionsModules/permissionGuards.js";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	recordAuditWithMetaInTx,
@@ -40,6 +43,7 @@ import {
 	cashBoxShifts,
 	cashExpenseReasons,
 	cashOperations,
+	organizations,
 	payments,
 	users,
 } from "../db/schema.js";
@@ -79,7 +83,7 @@ function resolveSafeKop(kopecksVal: number | bigint | null | undefined): number 
 	return kopecksVal != null ? Number(kopecksVal) : 0;
 }
 
-function notStornoedExpenseCondition(organizationId: string) {
+export function notStornoedExpenseCondition(organizationId: string) {
 	return sql`NOT EXISTS (
 		SELECT 1 FROM cash_operations AS st
 		WHERE st.organization_id = ${organizationId}
@@ -113,6 +117,7 @@ const listExpensesQuerySchema = z
 		startDate: strictCalendarDateSchema.optional(),
 		endDate: strictCalendarDateSchema.optional(),
 		category: expenseCategorySchema.optional(),
+		limit: z.coerce.number().int().min(1).max(1000).optional(),
 	})
 	.strict();
 
@@ -243,7 +248,8 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					};
 				}
 
-				const { startDate, endDate, category } = parsed.data;
+				const { startDate, endDate, category, limit } = parsed.data;
+				const effectiveLimit = limit ?? 500;
 				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
 
 				const conditions = [
@@ -264,18 +270,18 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				if (endDate) {
 					conditions.push(sql`${expenseDateSql} <= ${endDate}::date`);
 				}
+				if (category) {
+					conditions.push(sql`(${cashOperations.metadata}->>'category') = ${category}`);
+				}
 
 				const rows = await tx
 					.select()
 					.from(cashOperations)
 					.where(and(...conditions))
-					.orderBy(desc(cashOperations.createdAt));
+					.orderBy(desc(cashOperations.createdAt), desc(cashOperations.id))
+					.limit(effectiveLimit);
 
-				let filtered = rows.map((r) => rowToExpenseRecord(r, clinicTz));
-				if (category) {
-					filtered = filtered.filter((e) => e.category === category);
-				}
-
+				const filtered = rows.map((r) => rowToExpenseRecord(r, clinicTz));
 				return { data: filtered, total: filtered.length };
 			},
 	});
@@ -316,13 +322,33 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 
 				// Детерминированный порядок блокировок: cashBoxes -> cashBoxShifts (ORDER BY id ASC FOR UPDATE)
 				const targetType = data.paymentMethod === "cash" || data.paymentMethod === "cash_register" ? "main" : "account";
-				let [targetBox] = await tx
-					.select()
-					.from(cashBoxes)
-					.where(and(eq(cashBoxes.organizationId, organizationId), eq(cashBoxes.type, targetType)))
-					.orderBy(asc(cashBoxes.id))
-					.for("update")
-					.limit(1);
+				let targetBox: typeof cashBoxes.$inferSelect | undefined;
+				if (data.clinicId) {
+					const [branchBox] = await tx
+						.select()
+						.from(cashBoxes)
+						.where(
+							and(
+								eq(cashBoxes.organizationId, organizationId),
+								eq(cashBoxes.type, targetType),
+								eq(cashBoxes.branchId, data.clinicId),
+							),
+						)
+						.orderBy(asc(cashBoxes.id))
+						.for("update")
+						.limit(1);
+					targetBox = branchBox;
+				}
+				if (!targetBox) {
+					const [orgBox] = await tx
+						.select()
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.organizationId, organizationId), eq(cashBoxes.type, targetType)))
+						.orderBy(asc(cashBoxes.id))
+						.for("update")
+						.limit(1);
+					targetBox = orgBox;
+				}
 
 				if (!targetBox) {
 					const [fallback] = await tx
@@ -464,33 +490,130 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 				}
 
 				const { month, revenueKopecks, revenueRub } = parsed.data;
+				const role = (principal.role ?? "").toLowerCase().trim();
+				let canReadPnl = role === "owner" || role === "director";
+				if (!canReadPnl) {
+					const overrides = await fetchRoleMatrixOverrides(organizationId, tx);
+					canReadPnl = resolveExecutivePnlWithOverrides(role, overrides);
+					if (!canReadPnl && role === "doctor") {
+						const [orgRec] = await tx
+							.select({ clinicMode: organizations.clinicMode })
+							.from(organizations)
+							.where(eq(organizations.id, organizationId))
+							.limit(1);
+						canReadPnl = isSoloCashboxClinicMode(orgRec?.clinicMode);
+					}
+				}
+
 				const requestedRevenueKop =
-					revenueKopecks !== undefined && revenueKopecks > 0
+					canReadPnl && revenueKopecks !== undefined && revenueKopecks > 0
 						? revenueKopecks
-						: revenueRub !== undefined && revenueRub > 0
+						: canReadPnl && revenueRub !== undefined && revenueRub > 0
 							? rublesToKopecks(revenueRub)
 							: 0;
 
 				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
 				const validClinicTz = resolveValidIanaTimeZone(clinicTz);
-				const rows = await tx
-					.select()
-					.from(cashOperations)
-					.where(
-						and(
-							eq(cashOperations.organizationId, organizationId),
-							eq(cashOperations.operationType, "expense"),
-							notStornoedExpenseCondition(organizationId),
-							isNotSandboxCashOperationSql(),
-						),
-					)
-					.orderBy(desc(cashOperations.createdAt));
+				const monthMatch = month ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month.trim()) : null;
+				const firstDayYmd = monthMatch ? `${monthMatch[1]}-${monthMatch[2]}-01` : null;
+				const nextFirstDayYmd = firstDayYmd ? addCalendarMonthsYmd(firstDayYmd, 1) : null;
+				const expenseDateSql = expenseDateInClinicTzSql(
+					cashOperations.metadata,
+					cashOperations.createdAt,
+					clinicTz,
+				);
+
+				// Keyset-агрегация расходов с SQL-фильтром месяца (O(1) RAM на 4 ГБ ОЗУ)
+				const EXPENSE_BATCH_SIZE = 500;
+				let lastExpenseId: string | null = null;
+				let totalExpensesKop = 0;
+				let expenseCount = 0;
+				const categoryTotalsKopecks: Record<ExpenseCategory, number> = {
+					rent: 0,
+					salaries: 0,
+					lab_costs: 0,
+					supplies: 0,
+					utilities: 0,
+					taxes_fees: 0,
+					marketing: 0,
+					equipment_lease: 0,
+					insurance: 0,
+					maintenance: 0,
+					license_software: 0,
+					other: 0,
+				};
+				while (true) {
+					const batchRows = await tx
+						.select()
+						.from(cashOperations)
+						.where(
+							and(
+								eq(cashOperations.organizationId, organizationId),
+								eq(cashOperations.operationType, "expense"),
+								notStornoedExpenseCondition(organizationId),
+								isNotSandboxCashOperationSql(),
+								...(firstDayYmd && nextFirstDayYmd
+									? [
+											sql`${expenseDateSql} >= ${firstDayYmd}::date`,
+											sql`${expenseDateSql} < ${nextFirstDayYmd}::date`,
+										]
+									: []),
+								...(lastExpenseId !== null ? [gt(cashOperations.id, lastExpenseId)] : []),
+							),
+						)
+						.orderBy(asc(cashOperations.id))
+						.limit(EXPENSE_BATCH_SIZE);
+
+					if (batchRows.length === 0) break;
+					for (const r of batchRows) {
+						const rec = rowToExpenseRecord(r, clinicTz);
+						if (month && !rec.expenseDate.startsWith(month)) continue;
+						totalExpensesKop += rec.amountKopecks;
+						expenseCount += 1;
+						categoryTotalsKopecks[rec.category] =
+							(categoryTotalsKopecks[rec.category] || 0) + rec.amountKopecks;
+					}
+					if (batchRows.length < EXPENSE_BATCH_SIZE) break;
+					lastExpenseId = batchRows[batchRows.length - 1]?.id ?? null;
+					if (lastExpenseId === null) break;
+				}
+
+				const summary = calculateMonthlyExpensesSummary([]);
+				const aggregatedSummary = {
+					...summary,
+					totalExpensesKopecks: totalExpensesKop,
+					totalExpensesRub: kopecksToRub(totalExpensesKop),
+					categoryTotalsKopecks,
+					categoryTotalsRub: {
+						rent: kopecksToRub(categoryTotalsKopecks.rent),
+						salaries: kopecksToRub(categoryTotalsKopecks.salaries),
+						lab_costs: kopecksToRub(categoryTotalsKopecks.lab_costs),
+						supplies: kopecksToRub(categoryTotalsKopecks.supplies),
+						utilities: kopecksToRub(categoryTotalsKopecks.utilities),
+						taxes_fees: kopecksToRub(categoryTotalsKopecks.taxes_fees),
+						marketing: kopecksToRub(categoryTotalsKopecks.marketing),
+						equipment_lease: kopecksToRub(categoryTotalsKopecks.equipment_lease),
+						insurance: kopecksToRub(categoryTotalsKopecks.insurance),
+						maintenance: kopecksToRub(categoryTotalsKopecks.maintenance),
+						license_software: kopecksToRub(categoryTotalsKopecks.license_software),
+						other: kopecksToRub(categoryTotalsKopecks.other),
+					},
+					expenseCount,
+				};
+
+				// Мандат 8n: выручка, чистая прибыль и маржа отдаются СТРОГО при праве analytics.pnl
+				// (роли finance.read вроде senior_admin/administrator/registrar/curator получают profit: null)
+				if (!canReadPnl) {
+					return {
+						data: {
+							summary: aggregatedSummary,
+							profit: null,
+						},
+					};
+				}
 
 				let monthRevenueKop = 0;
-				const monthMatch = month ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month.trim()) : null;
-				if (requestedRevenueKop === 0 && monthMatch) {
-					const firstDayYmd = `${monthMatch[1]}-${monthMatch[2]}-01`;
-					const nextFirstDayYmd = addCalendarMonthsYmd(firstDayYmd, 1);
+				if (requestedRevenueKop === 0 && firstDayYmd && nextFirstDayYmd) {
 					const monthStartUtc = getClinicDayBoundsUtc(firstDayYmd, validClinicTz).startUtc;
 					const monthEndExclusiveUtc = getClinicDayBoundsUtc(nextFirstDayYmd, validClinicTz).startUtc;
 					const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
@@ -588,22 +711,15 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							: 0;
 				}
 
-				const records = rows.map((r) => rowToExpenseRecord(r, clinicTz));
-				let filtered = records;
-				if (month) {
-					filtered = filtered.filter((e) => e.expenseDate.startsWith(month));
-				}
-
 				const effectiveRevenueKop = requestedRevenueKop > 0 ? requestedRevenueKop : monthRevenueKop;
-				const summary = calculateMonthlyExpensesSummary(filtered);
 				const profit = calculateNetProfitAndMargin(
 					kopecksToRub(effectiveRevenueKop),
-					summary.totalExpensesRub,
+					aggregatedSummary.totalExpensesRub,
 				);
 
 				return {
 					data: {
-						summary,
+						summary: aggregatedSummary,
 						profit,
 					},
 				};

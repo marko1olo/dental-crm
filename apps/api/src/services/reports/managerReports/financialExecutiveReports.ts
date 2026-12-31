@@ -167,23 +167,23 @@ export async function financialExecutiveSummary(
 					when ${methodText} = 'cash' then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitCashKopExpr} 
 					else 0 end)), 0)::bigint`,
-				cashCount: sql<number>`count(case when ${incomePaymentPred} and (${methodText} = 'cash' or (${methodText} = 'split' and ${splitCashKopExpr} > 0)) then 1 end)::int`,
+				cashCount: sql<number>`count(case when ${signExpr} > 0 and (${methodText} = 'cash' or (${methodText} = 'split' and ${splitCashKopExpr} > 0)) then 1 end)::int`,
 				cardKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} = 'card' then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitCardKopExpr}
 					when ${methodText} not in ('cash', 'online', 'sbp', 'deposit', 'advance', 'family_wallet', 'other', 'certificate', 'insurance', 'bank_transfer', 'split') then ${absPaymentKopExpr}
 					else 0 end)), 0)::bigint`,
-				cardCount: sql<number>`count(case when ${incomePaymentPred} and ((${methodText} = 'card' or ${methodText} not in ('cash', 'online', 'sbp', 'deposit', 'advance', 'family_wallet', 'other', 'certificate', 'insurance', 'bank_transfer', 'split')) or (${methodText} = 'split' and ${splitCardKopExpr} > 0)) then 1 end)::int`,
+				cardCount: sql<number>`count(case when ${signExpr} > 0 and ((${methodText} = 'card' or ${methodText} not in ('cash', 'online', 'sbp', 'deposit', 'advance', 'family_wallet', 'other', 'certificate', 'insurance', 'bank_transfer', 'split')) or (${methodText} = 'split' and ${splitCardKopExpr} > 0)) then 1 end)::int`,
 				sbpKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} in ('sbp', 'online') then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitSbpKopExpr} 
 					else 0 end)), 0)::bigint`,
-				sbpCount: sql<number>`count(case when ${incomePaymentPred} and (${methodText} in ('sbp', 'online') or (${methodText} = 'split' and ${splitSbpKopExpr} > 0)) then 1 end)::int`,
+				sbpCount: sql<number>`count(case when ${signExpr} > 0 and (${methodText} in ('sbp', 'online') or (${methodText} = 'split' and ${splitSbpKopExpr} > 0)) then 1 end)::int`,
 				depositKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} in ('deposit', 'advance', 'family_wallet', 'other', 'certificate') then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitAdvanceKopExpr} 
 					else 0 end)), 0)::bigint`,
-				depositCount: sql<number>`count(case when ${incomePaymentPred} and (${methodText} in ('deposit', 'advance', 'family_wallet', 'other', 'certificate') or (${methodText} = 'split' and ${splitAdvanceKopExpr} > 0)) then 1 end)::int`,
+				depositCount: sql<number>`count(case when ${signExpr} > 0 and (${methodText} in ('deposit', 'advance', 'family_wallet', 'other', 'certificate') or (${methodText} = 'split' and ${splitAdvanceKopExpr} > 0)) then 1 end)::int`,
 			})
 			.from(payments)
 			.where(

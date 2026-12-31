@@ -308,6 +308,7 @@ export async function closeSettlementHandler(
 					rkoNumber,
 					markPaid: signedPayoutKopecks > 0 ? effectiveMarkPaid : false,
 					idempotencyKey: idempotencyKey ? `${idempotencyKey}:${doc.id}` : undefined,
+					actorUserId: payoutAccess.userId ?? null,
 				}, tx);
 
 				if (res.statement) {
@@ -560,6 +561,7 @@ export async function closeSettlementHandler(
 			rkoNumber: body.rkoNumber,
 			markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
 			idempotencyKey,
+			actorUserId: payoutAccess.userId ?? null,
 		}, tx);
 
 		if (result.replayed) {
@@ -662,6 +664,7 @@ export async function reopenSettlementHandler(
 		periodKey,
 		externalTx,
 		idempotencyKey ?? undefined,
+		{ userId: payoutAccess.userId ?? null },
 	);
 	if (!reopened) {
 		return reply.code(404).send({

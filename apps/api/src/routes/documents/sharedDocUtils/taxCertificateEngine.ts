@@ -208,7 +208,7 @@ export function taxXmlSourceSnapshotForIssue(
 		? cloneSnapshotValue(clinicProfile)
 		: {
 				organizationId: document.organizationId,
-				clinicName: "Клиника DENTE",
+				clinicName: "",
 				legalName: null,
 				inn: null,
 				kpp: null,
@@ -267,6 +267,38 @@ export function configuredTaxOfficeCode(): string | null {
 		process.env.FNS_TAX_OFFICE_CODE?.trim() ||
 		null
 	);
+}
+
+/**
+ * Единый источник истины для кода ИФНС (4 цифры):
+ * explicitCode -> clinic_settings_v2['clinic.legal.tax_office_code'] -> env DENTE_FNS_TAX_OFFICE_CODE / FNS_TAX_OFFICE_CODE.
+ * Без молчаливых фолбэков "7700"/"7701"/"0000" или inn.slice(0,4).
+ */
+export async function resolveEffectiveTaxOfficeCode(
+	organizationId: string,
+	tx: import("../../../db/rls.js").TenantDb,
+	explicitCode?: string | null | undefined,
+): Promise<string | null> {
+	const cleanExplicit = cleanDigits(explicitCode ?? "");
+	if (cleanExplicit.length === 4) {
+		return cleanExplicit;
+	}
+	const { resolveEffectiveSettings } = await import(
+		"../../../services/settings/clinicSettingsEngine.js"
+	);
+	const settings = await resolveEffectiveSettings(organizationId, {
+		keys: ["clinic.legal.tax_office_code"],
+		tx,
+	});
+	const rawDbValue = settings["clinic.legal.tax_office_code"]?.value;
+	if (typeof rawDbValue === "string") {
+		const cleanDb = cleanDigits(rawDbValue);
+		if (cleanDb.length === 4) {
+			return cleanDb;
+		}
+	}
+	const envCode = cleanDigits(configuredTaxOfficeCode() ?? "");
+	return envCode.length === 4 ? envCode : null;
 }
 
 

@@ -6,15 +6,12 @@
 
 import type { AssistantPayrollResult, AssistantShiftLogItem, AssistantShiftRateRule } from "./payrollPresetTypes.js";
 import { ASSISTANT_SHIFT_RULE } from "./payrollRules.js";
-import {
-	calculatePercentDiscountKopecks,
-	kopecksToRubles,
-	rublesToKopecks,
-	toExactKopecks,
-} from "../../money.js";
+import { calculateProgressiveNdflTax } from "./progressiveNdflCalculator.js";
+import { toExactKopecks } from "../../money.js";
 
 /**
- * Calculates assistant shift pay + piece rate bonuses
+ * Calculates assistant shift pay + piece rate bonuses using exact BigInt arithmetic
+ * and the canonical 5-tier progressive NDFL calculator (13/15/18/20/22%).
  */
 export function calculateAssistantPeriodPayroll(
 	assistantId: string,
@@ -22,11 +19,13 @@ export function calculateAssistantPeriodPayroll(
 	periodLabel: string,
 	shifts: readonly AssistantShiftLogItem[],
 	rules: AssistantShiftRateRule = ASSISTANT_SHIFT_RULE,
+	cumulativeYtdGrossKop: number = 0,
 ): AssistantPayrollResult {
 	let totalShifts = 0;
 	let totalRadiographs = 0;
 	let totalSurgeries = 0;
-	let baseShiftPayout = 0;
+	let baseShiftPayoutBig = 0n;
+	const baseRateBig = BigInt(Math.max(0, Math.trunc(rules.baseShiftRateKop)));
 
 	for (const shift of shifts) {
 		totalShifts += 1;
@@ -34,22 +33,26 @@ export function calculateAssistantPeriodPayroll(
 		totalSurgeries += shift.surgeriesAssistedCount ?? 0;
 
 		if (shift.shiftType === "standard_6h") {
-			baseShiftPayout += rules.baseShiftRateKop;
+			baseShiftPayoutBig += baseRateBig;
 		} else if (shift.shiftType === "full_12h") {
-			baseShiftPayout += rules.baseShiftRateKop * 2;
+			baseShiftPayoutBig += baseRateBig * 2n;
 		} else {
-			baseShiftPayout += Math.round((shift.hoursWorked / 6) * rules.baseShiftRateKop);
+			const hoursMilli = BigInt(Math.max(0, Math.round(shift.hoursWorked * 1000)));
+			baseShiftPayoutBig += (hoursMilli * baseRateBig + 3000n) / 6000n;
 		}
 	}
 
-	const radiographPayout = totalRadiographs * rules.radiographBonusKop;
-	const surgeryPayout = totalSurgeries * rules.surgeryAssistanceBonusKop;
-	const grossTotal = baseShiftPayout + radiographPayout + surgeryPayout;
-	// Округление НДФЛ 13% строго до целых рублей (п. 6 ст. 225 НК РФ)
-	const ndfl13 = rublesToKopecks(
-		Math.round(kopecksToRubles(calculatePercentDiscountKopecks(toExactKopecks(grossTotal), 13))),
-	);
-	const netToAssistant = Math.max(0, grossTotal - ndfl13);
+	const radiographPayoutBig = BigInt(totalRadiographs) * BigInt(Math.max(0, Math.trunc(rules.radiographBonusKop)));
+	const surgeryPayoutBig = BigInt(totalSurgeries) * BigInt(Math.max(0, Math.trunc(rules.surgeryAssistanceBonusKop)));
+	const grossTotalBig = baseShiftPayoutBig + radiographPayoutBig + surgeryPayoutBig;
+
+	const baseShiftPayoutKop = toExactKopecks(baseShiftPayoutBig);
+	const radiographPayoutKop = toExactKopecks(radiographPayoutBig);
+	const surgeryPayoutKop = toExactKopecks(surgeryPayoutBig);
+	const grossTotal = toExactKopecks(grossTotalBig);
+
+	const ndflResult = calculateProgressiveNdflTax(grossTotal, cumulativeYtdGrossKop);
+	const netToAssistant = Math.max(0, grossTotal - ndflResult.ndflTaxKop);
 
 	return {
 		assistantId,
@@ -58,11 +61,14 @@ export function calculateAssistantPeriodPayroll(
 		totalShifts,
 		totalRadiographs,
 		totalSurgeries,
-		baseShiftPayoutKop: baseShiftPayout,
-		radiographPayoutKop: radiographPayout,
-		surgeryPayoutKop: surgeryPayout,
+		baseShiftPayoutKop,
+		radiographPayoutKop,
+		surgeryPayoutKop,
 		totalGrossPayoutKop: grossTotal,
-		ndfl13TaxKop: ndfl13,
+		ndfl13TaxKop: ndflResult.ndfl13TaxKop,
+		ndfl15TaxKop: ndflResult.ndfl15TaxKop,
+		ndflTaxKop: ndflResult.ndflTaxKop,
+		isProgressiveApplied: ndflResult.isProgressiveApplied,
 		netPayoutToAssistantKop: netToAssistant,
 	};
 }

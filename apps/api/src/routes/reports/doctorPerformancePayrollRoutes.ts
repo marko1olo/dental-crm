@@ -203,7 +203,18 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 				logger: request.log,
 			};
 
-			return await assistantPayrollReport(scope, tx);
+			try {
+				return await assistantPayrollReport(scope, tx);
+			} catch (err) {
+				if (err instanceof Error && "statusCode" in err && err.statusCode === 422) {
+					reply.code(422).send({
+						error: "PayrollDatasetTooLarge",
+						message: err.message,
+					});
+					return;
+				}
+				throw err;
+			}
 		},
 	});
 

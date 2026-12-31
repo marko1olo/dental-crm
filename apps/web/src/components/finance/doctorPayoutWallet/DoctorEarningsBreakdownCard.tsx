@@ -48,7 +48,11 @@ export function DoctorEarningsBreakdownCard({ categoryCards }: DoctorEarningsBre
 									{cat.badge && <span className="doctor-wallet-cat-badge">{cat.badge}</span>}
 								</div>
 								<span className="doctor-wallet-cat-rate">
-									{cat.isDeduction ? `Вычет: ${cat.ratePct}%` : `Ставка: ${cat.ratePct !== null ? `${cat.ratePct}%` : "—"}`}
+									{cat.isDeduction
+										? cat.ratePct !== null
+											? `Вычет: ${cat.ratePct}%`
+											: "Удержание"
+										: `Ставка: ${cat.ratePct !== null ? `${cat.ratePct}%` : "—"}`}
 								</span>
 							</div>
 						</div>

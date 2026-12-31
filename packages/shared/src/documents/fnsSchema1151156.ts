@@ -384,7 +384,7 @@ export const fnsTaxPayloadSchema = z.object({
 	certificateNumber: z.string().min(1).optional().nullable(),
 	documentDate: z.union([z.string(), z.date()]),
 	taxYear: z.union([z.number(), z.string()]),
-	taxInspectionCode: z.string().length(4).default("0000"),
+	taxInspectionCode: z.string().regex(/^\d{4}$/, "Укажите 4-значный код налогового органа (ИФНС)"),
 	certificateKind: z.enum(["1", "2", "3"]).default("1"), // 1 = Первичная, 2 = Корректирующая, 3 = Аннулирующая
 	correctionNumber: z.number().int().nonnegative().default(0),
 	filePrefix: z.enum(["NO_MEDOPL", "UT_SVOPLMEDUSL"]).optional().nullable(),

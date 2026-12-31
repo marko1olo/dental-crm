@@ -97,7 +97,8 @@ export function generateFnsFileNameAndId(
 	customUuid?: string,
 	filePrefix: "NO_MEDOPL" | "UT_SVOPLMEDUSL" | string = "NO_MEDOPL",
 ): { fileName: string; fileId: string; uuid: string } {
-	const cleanOffice = cleanDigits(taxOfficeCode).padStart(4, "0").slice(0, 4);
+	const cleanOfficeDigits = cleanDigits(taxOfficeCode);
+	const cleanOffice = /^\d{4}$/.test(cleanOfficeDigits) ? cleanOfficeDigits : cleanOfficeDigits.slice(0, 4);
 	const cleanInn = cleanDigits(senderInn) || "";
 	const cleanKpp = senderKpp ? cleanDigits(senderKpp) : "";
 	const senderId = cleanInn.length === 12 ? cleanInn : (cleanInn ? `${cleanInn}${cleanKpp}` : "");
@@ -306,6 +307,16 @@ export function validateFnsFiscalReceiptsChecksums(
  */
 export function preflightValidatePayload(payload: FnsTaxPayload): FnsPreflightIssue[] {
 	const issues: FnsPreflightIssue[] = [];
+
+	// 0. Проверка кода ИФНС (строго 4 цифры, без фолбэков 0000/7700/ИНН)
+	const cleanTaxOffice = cleanDigits(payload.taxInspectionCode || "");
+	if (!/^\d{4}$/.test(cleanTaxOffice)) {
+		issues.push({
+			field: "taxInspectionCode",
+			message: "Укажите 4-значный код налогового органа (ИФНС) в настройках клиники",
+			severity: "error",
+		});
+	}
 
 	// 1. Проверка клиники
 	if (!payload.clinic.inn || cleanDigits(payload.clinic.inn).length === 0) {

@@ -99,7 +99,7 @@ export function useFnsTaxState(
 			checks,
 		};
 	}, [fnsPayload]);
-	const handleAddTaxPayment = () => setTaxPayments((prev) => [...prev, { id: `PAY-${Date.now()}`, date: getClinicTodayYmd(resolvedTz), serviceCode: "1", serviceDescription: "Терапевтический прием и лечение зуба", amountKopecks: 1000000 }]);
+	const handleAddTaxPayment = () => setTaxPayments((prev) => [...prev, { id: `PAY-${Date.now()}`, date: getClinicTodayYmd(resolvedTz), serviceCode: "1", serviceDescription: "", amountKopecks: 0 }]);
 	const handleRemoveTaxPayment = (index: number) => setTaxPayments((prev) => prev.filter((_, i) => i !== index));
 	const handleUpdateTaxPaymentAmount = (index: number, rublesStr: string) => {
 		const kops = parseRublesToKopecks(rublesStr);

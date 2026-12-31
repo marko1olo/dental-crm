@@ -27,20 +27,27 @@ describe("6. Export Formats (CSV & Text Digest)", () => {
 		const analysis = calculateFunnelAnalysis([sampleLead], "month");
 		const csv = exportFunnelReportCsv(analysis);
 		assert.ok(csv.startsWith("\uFEFF"), "Must start with UTF-8 BOM");
-		assert.ok(csv.includes("ОТЧЕТ СКВОЗНОЙ ВОРОНКИ"));
+		assert.ok(csv.includes("Отчёт сквозной воронки"));
 		assert.ok(csv.includes("Яндекс.Директ"));
 		assert.ok(csv.includes("55000"));
 		assert.ok(csv.includes(";"));
+		assert.equal(csv.includes("ROMI"), false);
+		assert.equal(csv.includes("CPL"), false);
+		assert.equal(csv.includes("CAC"), false);
+		assert.equal(csv.includes("LTV"), false);
+		assert.equal(csv.includes("Drop-off"), false);
 	});
 
-	it("6.2. Generates comprehensive text summary for Telegram / Management", () => {
+	it("6.2. Generates comprehensive text summary for management without marketing jargon", () => {
 		const analysis = calculateFunnelAnalysis([sampleLead], "all");
 		const text = exportFunnelReportSummaryText(analysis);
 		const normalizedText = text.replace(/[\u00A0\u202F]/g, " ");
-		assert.ok(normalizedText.includes("ДАЙДЖЕСТ ВОРОНКИ ПАЦИЕНТОВ CRM ДЕНТЕ"));
-		assert.ok(normalizedText.includes("Лидов получено: 1"));
+		assert.ok(normalizedText.includes("Сводка воронки пациентов"));
+		assert.ok(normalizedText.includes("Обращений получено: 1"));
 		assert.ok(normalizedText.includes("Выручка: 55 000 ₽"));
-		assert.ok(normalizedText.includes("ROMI:"));
+		assert.ok(normalizedText.includes("Окупаемость рекламы:"));
+		assert.equal(normalizedText.includes("CRM ДЕНТЕ"), false);
+		assert.equal(normalizedText.includes("Фактический LTV"), false);
 	});
 });
 

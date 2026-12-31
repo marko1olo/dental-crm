@@ -71,6 +71,7 @@ const assistantPayrollItemSchema = z.object({
 	assistantId: z.string(),
 	assistantName: z.string(),
 	role: z.string().optional().transform((v) => v ?? "Ассистент"),
+	rateConfigured: z.boolean().optional(),
 	appointmentsAssisted: z.number(),
 	shiftsCount: z.number(),
 	hoursWorked: z.number(),
@@ -136,12 +137,14 @@ export interface DoctorPayrollReportProps {
 	readonly period?: string | undefined;
 	readonly onPeriodChange?: ((period: string) => void) | undefined;
 	readonly onPrint?: (() => void) | undefined;
+	readonly isSoloDoctor?: boolean | undefined;
 }
 
 export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 	period = "month",
 	onPeriodChange,
 	onPrint,
+	isSoloDoctor = false,
 }) => {
 	const clinicName = useEffectiveClinicName();
 	const clinicTimezone = useEffectiveClinicTimezone();
@@ -196,10 +199,14 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						headers: denteClinicalReadHeaders(),
 						signal: controller.signal,
 					}),
-					fetch(`/api/reports/assistant-payroll?${new URLSearchParams(periodParams).toString()}`, {
-						headers: denteClinicalReadHeaders(),
-						signal: controller.signal,
-					}),
+					...(isSoloDoctor
+						? []
+						: [
+								fetch(`/api/reports/assistant-payroll?${new URLSearchParams(periodParams).toString()}`, {
+									headers: denteClinicalReadHeaders(),
+									signal: controller.signal,
+								}),
+							]),
 				]);
 
 				if (controller.signal.aborted) return;
@@ -223,19 +230,21 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					);
 				}
 
-				if (asstRes.status === "fulfilled" && asstRes.value.ok) {
-					asstData = await parseJsonEnvelope(
-						asstRes.value,
-						asstPayrollResponseSchema,
-						"Ошибка чтения ведомости ассистентов",
-					);
-				} else {
-					hasFetchError = true;
-					clientLogger.warn(
-						"Failed to fetch assistant payroll report",
-						asstRes.status === "rejected" ? asstRes.reason : { status: asstRes.value.status },
-						{ module: "DoctorPayrollReport" },
-					);
+				if (!isSoloDoctor && asstRes) {
+					if (asstRes.status === "fulfilled" && asstRes.value.ok) {
+						asstData = await parseJsonEnvelope(
+							asstRes.value,
+							asstPayrollResponseSchema,
+							"Ошибка чтения ведомости ассистентов",
+						);
+					} else {
+						hasFetchError = true;
+						clientLogger.warn(
+							"Failed to fetch assistant payroll report",
+							asstRes.status === "rejected" ? asstRes.reason : { status: asstRes.value.status },
+							{ module: "DoctorPayrollReport" },
+						);
+					}
 				}
 
 				if (hasFetchError) {
@@ -315,7 +324,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 				}
 			}
 		},
-		[cashAdvancePolicy, clinicTimezone, identSalaryModel],
+		[cashAdvancePolicy, clinicTimezone, identSalaryModel, isSoloDoctor],
 	);
 
 	useEffect(() => {
@@ -356,19 +365,21 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 		<div className="space-y-6" data-testid="doctor-payroll-report">
 			<div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden">
 				<div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-					<DenteSegmented
-						options={[
-							{ value: "doctors", label: `Врачи (${rows.length})`, testId: "payroll-role-doctors" },
-							{ value: "assistants", label: `Ассистенты (${assistantRows.length})`, testId: "payroll-role-assistants" },
-						]}
-						value={roleTab}
-						onChange={setRoleTab}
-						size="sm"
-						ariaLabel="Категория персонала"
-						className="w-full sm:w-auto shrink-0"
-					/>
+					{!isSoloDoctor && (
+						<DenteSegmented
+							options={[
+								{ value: "doctors", label: `Врачи (${rows.length})`, testId: "payroll-role-doctors" },
+								{ value: "assistants", label: `Ассистенты (${assistantRows.length})`, testId: "payroll-role-assistants" },
+							]}
+							value={roleTab}
+							onChange={setRoleTab}
+							size="sm"
+							ariaLabel="Категория персонала"
+							className="w-full sm:w-auto shrink-0"
+						/>
+					)}
 
-					<div className="h-4 w-px bg-[var(--line)] shrink-0 hidden lg:block" />
+					{!isSoloDoctor && <div className="h-4 w-px bg-[var(--line)] shrink-0 hidden lg:block" />}
 
 					<div className="hidden md:block max-w-full overflow-x-auto">
 						<DenteSegmented
@@ -445,16 +456,17 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						size="sm"
 						onClick={() => setIsStudioOpen(true)}
 						data-testid="payroll-open-studio-cta"
+						aria-label="Расчётная ведомость"
 						clinicalAutonomy
 						leftIcon={<Calculator className="w-3.5 h-3.5" />}
 					>
-						<span className="hidden sm:inline">Расчетная ведомость</span>
-						<span className="sm:hidden">Ведомость</span>
+						<span aria-hidden="true" className="hidden sm:inline">Расчётная ведомость</span>
+						<span aria-hidden="true" className="sm:hidden">Ведомость</span>
 					</DenteButton>
 				</div>
 			</div>
 
-			{roleTab === "doctors" && (
+			{roleTab === "doctors" && !isSoloDoctor && (
 				<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
 					<div className="flex flex-col sm:flex-row sm:items-center gap-1.5 min-w-0">
 						<span className="font-medium text-[var(--ink-muted)] shrink-0">Модель базы:</span>
@@ -505,13 +517,13 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 				</div>
 			)}
 
-			{roleTab === "doctors" ? (
+			{roleTab === "doctors" || isSoloDoctor ? (
 				<div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
 					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Оказано услуг</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={
@@ -532,7 +544,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Списано техкарт</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={
@@ -551,7 +563,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Лаборатория (ЗТЛ)</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={
@@ -569,7 +581,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Чистая выручка</div>
 						<div className="text-xl font-bold text-[var(--ink)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={
@@ -588,7 +600,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Итого к выплате (ФОТ)</div>
 						<div className="text-xl font-bold text-[var(--primary-text)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={
@@ -609,7 +621,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Смен ассистентов</div>
 						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
-							{loading ? "..." : totalAssistantShifts}
+							{loading ? "—" : totalAssistantShifts}
 						</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 							Отработано часов: {totalAssistantHours} ч
@@ -620,7 +632,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Приёмов с врачами</div>
 						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
 							{loading
-								? "..."
+								? "—"
 								: assistantRows.reduce((acc, r) => acc + r.appointmentsAssisted, 0)}
 						</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">Ассистирование у кресла</div>
@@ -629,16 +641,16 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Снимки и хирургия</div>
 						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
-							{loading ? "..." : `${totalAssistantRadiographs} / ${totalAssistantSurgeries}`}
+							{loading ? "—" : `${totalAssistantRadiographs} / ${totalAssistantSurgeries}`}
 						</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">RVG снимки и операции</div>
 					</DenteCard>
 
 					<DenteCard padding="sm">
-						<div className="text-xs text-[var(--ink-muted)] mb-1">НДФЛ 13%</div>
+						<div className="text-xs text-[var(--ink-muted)] mb-1">НДФЛ</div>
 						<div className="text-xl font-bold text-[var(--ink-muted)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney kopecks={totalAssistantNdflKopecks} size="md" emphasize="muted" align="left" />
 							)}
@@ -650,7 +662,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] mb-1">К выплате на руки</div>
 						<div className="text-xl font-bold text-[var(--primary-text)]">
 							{loading ? (
-								"..."
+								"—"
 							) : (
 								<DenteMoney
 									kopecks={totalAssistantPayoutKopecks}
@@ -666,7 +678,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 				</div>
 			)}
 
-			{roleTab === "doctors" ? (
+			{roleTab === "doctors" || isSoloDoctor ? (
 				<DoctorPayrollTable
 					rows={rows}
 					loading={loading}

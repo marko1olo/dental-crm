@@ -108,7 +108,8 @@ export function buildFnsKnd1151156Xml(
 	const preflightIssues = preflightValidatePayload(payload);
 	const isValidForSubmission = !preflightIssues.some((issue) => issue.severity === "error");
 
-	const taxOffice = cleanDigits(payload.taxInspectionCode || "").padStart(4, "0").slice(0, 4);
+	const rawTaxOffice = cleanDigits(payload.taxInspectionCode || "");
+	const taxOffice = /^\d{4}$/.test(rawTaxOffice) ? rawTaxOffice : "";
 	const docDateFormatted = formatFnsRuDate(payload.documentDate);
 	const currentClinicYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
 	const taxYear = String(payload.taxYear || currentClinicYear).slice(0, 4);

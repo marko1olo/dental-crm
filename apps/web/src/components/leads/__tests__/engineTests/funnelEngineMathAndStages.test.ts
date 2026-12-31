@@ -160,6 +160,7 @@ describe("4. End-to-End Funnel Calculation", () => {
 		assert.equal(result.summary.totalLeads, 0);
 		assert.equal(result.summary.paidLeads, 0);
 		assert.equal(result.stages.length, 6);
+		assert.equal(result.stages[0]?.conversionFromPrevPercent, 0);
 	});
 });
 

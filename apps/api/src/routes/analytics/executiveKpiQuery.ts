@@ -6,9 +6,16 @@ import {
 	calculateExecutiveKpisSummary,
 	calculateKopecksSharePercent,
 	calculateMarginPercentFromKopecks,
+	formatDateKeyInTimeZone,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
+import { notStornoedExpenseCondition } from "../expenses.js";
+import {
+	INVENTORY_CONSUMPTION_TX_TYPES,
+	INVENTORY_REVERSAL_TX_TYPES,
+} from "../../services/inventory/inventoryConsumptionSql.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
@@ -321,6 +328,9 @@ export async function queryExecutiveKpiAndFunnel(
 		};
 
 		// 6. Расходы клиники и управленческий P&L (COGS, OPEX, Чистая прибыль) без SQL float * 100
+		const tz = await clinicTimeZone(orgId, tx);
+		const startMonthKey = formatDateKeyInTimeZone(startDate, tz).slice(0, 7);
+		const endMonthKey = formatDateKeyInTimeZone(range.endDate, tz).slice(0, 7);
 		const cashExpenseRows = await tx
 			.select({
 				reasonCode: cashOperations.reasonCode,
@@ -335,6 +345,12 @@ export async function queryExecutiveKpiAndFunnel(
 					gte(cashOperations.createdAt, startDate),
 					lte(cashOperations.createdAt, range.endDate),
 					isNotSandboxCashOperationSql(),
+					sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
+					sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
+					sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
+					sql`${cashOperations.metadata}->>'refundId' IS NULL`,
+					sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
+					notStornoedExpenseCondition(orgId),
 				),
 			)
 			.groupBy(cashOperations.reasonCode);
@@ -408,29 +424,49 @@ export async function queryExecutiveKpiAndFunnel(
 			"executiveKpi.directLabCostKopecks",
 		);
 
+		const consumptionTxSql = sql.join(
+			INVENTORY_CONSUMPTION_TX_TYPES.map((t) => sql`${t}`),
+			sql`, `,
+		);
+		const reversalTxSql = sql.join(
+			INVENTORY_REVERSAL_TX_TYPES.map((t) => sql`${t}`),
+			sql`, `,
+		);
 		const [materialsUsageRow] = await tx
 			.select({
-				exactCostKopecks: sql<number>`coalesce(sum(case when ${inventoryTransactions.unitCostKopecks} is not null then abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * ${inventoryTransactions.unitCostKopecks} else 0 end), 0)::bigint`,
+				exactCostKopecks: sql<number>`coalesce(sum(case
+					when ${inventoryTransactions.unitCostKopecks} is null then 0
+					when ${inventoryTransactions.transactionType} in (${reversalTxSql}) then -abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * ${inventoryTransactions.unitCostKopecks}
+					when ${inventoryTransactions.transactionType} in (${consumptionTxSql}) then abs(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0)) * ${inventoryTransactions.unitCostKopecks}
+					else 0
+				end), 0)::bigint`,
 				legacyCostRub: sql<string>`'0'`,
 			})
 			.from(inventoryTransactions)
 			.where(
 				and(
 					eq(inventoryTransactions.organizationId, orgId),
-					inArray(inventoryTransactions.transactionType, ["usage", "write_off"]),
+					inArray(inventoryTransactions.transactionType, [
+						...INVENTORY_CONSUMPTION_TX_TYPES,
+						...INVENTORY_REVERSAL_TX_TYPES,
+					]),
 					gte(inventoryTransactions.createdAt, startDate),
 					lte(inventoryTransactions.createdAt, range.endDate),
 					isNotSandboxInventoryTransactionSql(),
 				),
 			);
 
+		const rawMaterialsCostBig = parseOptionalKopBig(
+			materialsUsageRow?.exactCostKopecks,
+			"executiveKpi.materialsCostKopecks",
+		);
 		const directMaterialsCostKopecks = requireSafeKopecksNumber(
-			parseOptionalKopBig(materialsUsageRow?.exactCostKopecks, "executiveKpi.materialsCostKopecks") +
+			(rawMaterialsCostBig > 0n ? rawMaterialsCostBig : 0n) +
 				BigInt(rublesToKopecks(Number(materialsUsageRow?.legacyCostRub || 0))),
 			"executiveKpi.directMaterialsCostKopecks",
 		);
 
-		// Начисленная зарплата врачей по ведомостям doctorPayrollStatements (метод начисления P&L)
+		// Начисленная зарплата врачей по закрытым ведомостям doctorPayrollStatements (метод начисления P&L, clinicTimezone)
 		const [accruedPayrollRow] = await tx
 			.select({
 				totalPayrollKopecks: sql<number>`coalesce(sum(coalesce(nullif(${doctorPayrollStatements.totalAccruedKopecks}, 0), ${doctorPayrollStatements.netPayoutKopecks})), 0)::bigint`,
@@ -439,14 +475,9 @@ export async function queryExecutiveKpiAndFunnel(
 			.where(
 				and(
 					eq(doctorPayrollStatements.organizationId, orgId),
-					gte(
-						doctorPayrollStatements.period,
-						sql`to_char(${startDate}::date, 'YYYY-MM')`,
-					),
-					lte(
-						doctorPayrollStatements.period,
-						sql`to_char(${range.endDate}::date, 'YYYY-MM')`,
-					),
+					eq(doctorPayrollStatements.isFinalized, true),
+					gte(doctorPayrollStatements.period, startMonthKey),
+					lte(doctorPayrollStatements.period, endMonthKey),
 				),
 			);
 

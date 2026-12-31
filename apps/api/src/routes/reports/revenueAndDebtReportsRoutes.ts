@@ -23,7 +23,7 @@ import {
 } from "./reportsShared.js";
 
 const EXECUTIVE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const executivePermission = {

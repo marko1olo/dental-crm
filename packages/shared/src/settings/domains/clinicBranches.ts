@@ -93,6 +93,15 @@ export const clinicBranchesSettings: readonly SettingDefinition[] = [
 		readPermission: "settings.read", writePermission: "settings.write", exportableInBranchClone: true,
 	}),
 	defineSetting({
+		key: "clinic.legal.tax_office_code", domain: DOMAIN, section: "clinic", subsection: "Юридические реквизиты",
+		titleRu: "Код налогового органа (ИФНС)",
+		descriptionRu: "Четырёхзначный код инспекции для справок о налоговом вычете и электронных реестров.",
+		keywordsRu: ["ифнс", "код налоговой", "вычет", "справка", "ндфл", "реквизиты"],
+		schema: z.string().trim().refine((v) => v === "" || /^\d{4}$/.test(v), "Укажите 4-значный код ИФНС."),
+		defaultValue: "", allowedScopes: ["org", "branch"], tier: "guided", saveMode: "dirty_save_bar", minRole: "owner",
+		readPermission: "settings.read", writePermission: "settings.write", exportableInBranchClone: false,
+	}),
+	defineSetting({
 		key: "clinic.legal.address", domain: DOMAIN, section: "clinic", subsection: "Юридические реквизиты",
 		titleRu: "Юридический или фактический адрес филиала",
 		descriptionRu: "Адрес оказания медицинских услуг для бланков и напоминаний о визите.",

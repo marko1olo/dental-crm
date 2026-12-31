@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { formatShortEntityCode, rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
@@ -70,6 +70,8 @@ export interface SettlementPeriodCloseParams {
 	readonly markPaid?: boolean | undefined;
 	readonly rkoNumber?: string | undefined;
 	readonly idempotencyKey?: string | undefined;
+	readonly actorUserId?: string | null | undefined;
+	readonly actorName?: string | null | undefined;
 }
 
 function resolveBoxBalanceKopecks(box: {
@@ -291,7 +293,7 @@ export async function closeSettlementPeriodInDb(
 				throw new Error("Не удалось обновить ведомость начисления");
 			}
 		} else {
-			const tempId = crypto.randomUUID();
+			const tempId = generateUuidV7();
 			const rkoNumber = params.rkoNumber || `РКО-${tempId.slice(0, 8).toUpperCase()}`;
 			const inserted = await tx
 				.insert(doctorPayrollStatements)
@@ -329,18 +331,21 @@ export async function closeSettlementPeriodInDb(
 			statementId = statementRow.id;
 		}
 
-		// Отмечаем отложенные удержания (clawback) по возвратам закрытых периодов как применённые к этой ведомости
+		// Отмечаем отложенные удержания (clawback) по возвратам закрытых периодов:
+		// если сработал лимит 20% ст. 137 ТК РФ (laborCode137DeferredKop > 0n), ставим "applied_partial"
+		// (остаток хранится в doctorPayrollStatements.negativeCarryOverKopecks без двойного учёта в следующем месяце).
+		const nextClawbackStatus = laborCode137DeferredKop > 0n ? "applied_partial" : "applied";
 		await tx
 			.update(payrollClawbackAdjustments)
 			.set({
-				status: "applied",
+				status: nextClawbackStatus,
 				appliedStatementId: statementId,
 				updatedAt: now,
 			})
 			.where(
 				and(
 					eq(payrollClawbackAdjustments.organizationId, organizationId),
-					eq(payrollClawbackAdjustments.targetPeriodMonth, periodKey.slice(0, 7)),
+					lte(payrollClawbackAdjustments.targetPeriodMonth, periodKey.slice(0, 7)),
 					eq(payrollClawbackAdjustments.doctorId, doctorId),
 					eq(payrollClawbackAdjustments.status, "pending"),
 				),
@@ -465,8 +470,8 @@ export async function closeSettlementPeriodInDb(
 					reasonText: isStorno
 						? `Сторно корректировки зарплаты по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`
 						: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
-					operatorId: null,
-					operatorName: "Система начисления заработной платы",
+					operatorId: params.actorUserId ?? null,
+					operatorName: params.actorName?.trim() || "Бухгалтерия клиники",
 					metadata: {
 						category: isStorno ? "payroll_storno" : "payroll",
 						...(isStorno ? { isStorno: true } : {}),
@@ -514,6 +519,7 @@ export async function reopenSettlementPeriodInDb(
 	periodKey: string,
 	externalTx?: TenantDb | undefined,
 	idempotencyKey?: string | undefined,
+	actor?: { userId?: string | null | undefined; fullName?: string | null | undefined } | undefined,
 ) {
 	const executeReopen = async (tx: TenantDb) => {
 		await assertAccountingPeriodOpen(tx, orgId, periodKey);
@@ -633,7 +639,12 @@ export async function reopenSettlementPeriodInDb(
 				.for("update")
 				.limit(1);
 
-			if (box) {
+			if (!box) {
+				throw new NoUnlockedCashBoxError(
+					"Касса заблокирована — невозможно выполнить сторно выплаты при переоткрытии ведомости. Разблокируйте кассу и повторите операцию.",
+				);
+			}
+			{
 				const curBalanceKop = resolveBoxBalanceKopecks(box);
 				const newBalanceKop = curBalanceKop + netToRefundKop;
 
@@ -702,8 +713,8 @@ export async function reopenSettlementPeriodInDb(
 					balanceAfterKopecks: newBalanceKop,
 					reasonCode: 1,
 					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || formatShortEntityCode(lastExpenseOp.id, 8)})`,
-					operatorId: null,
-					operatorName: "Система начисления заработной платы",
+					operatorId: actor?.userId ?? null,
+					operatorName: actor?.fullName?.trim() || "Бухгалтерия клиники",
 					metadata: {
 						category: "payroll_storno",
 						isStorno: true,

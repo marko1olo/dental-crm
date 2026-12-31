@@ -7,7 +7,7 @@
  * Инвариант: отсутствие вызовов toISOString (календарные даты передаются на сервер как есть).
  */
 
-import { escapeCsvCell, formatRubles } from "@dental/shared";
+import { escapeCsvCell, formatKopecksToRubles, formatRubles } from "@dental/shared";
 import { fetchPayrollCalculationsRawRequest } from "../payroll/fetchDoctorEarningsApi";
 
 export interface DoctorPayrollItem {
@@ -54,6 +54,7 @@ export interface AssistantPayrollItem {
 	readonly assistantId: string;
 	readonly assistantName: string;
 	readonly role: string;
+	readonly rateConfigured?: boolean | undefined;
 	readonly appointmentsAssisted: number;
 	readonly shiftsCount: number;
 	readonly hoursWorked: number;
@@ -152,12 +153,12 @@ export function exportDoctorPayrollToCsv(
 				row.doctorName,
 				row.specialty,
 				row.appointmentsCompleted,
-				Math.round(row.servicesRenderedRub),
-				Math.round(row.materialsCostRub),
-				Math.round(row.labCostRub || 0),
-				Math.round(row.netRevenueRub),
+				formatKopecksToRubles(row.servicesRenderedKopecks),
+				formatKopecksToRubles(row.materialsCostKopecks),
+				formatKopecksToRubles(row.labCostKopecks || 0),
+				formatKopecksToRubles(row.netRevenueKopecks),
 				`${row.commissionPercent.toFixed(1)}%`,
-				Math.round(row.payoutRub),
+				formatKopecksToRubles(row.payoutKopecks),
 			]),
 		);
 	}
@@ -168,12 +169,12 @@ export function exportDoctorPayrollToCsv(
 				"Итого по клинике",
 				"-",
 				totals.totalAppointmentsCompleted,
-				Math.round(totals.totalServicesRenderedRub),
-				Math.round(totals.totalMaterialsCostRub),
-				Math.round(totals.totalLabCostRub),
-				Math.round(totals.totalNetRevenueRub),
+				formatKopecksToRubles(totals.totalServicesRenderedKopecks),
+				formatKopecksToRubles(totals.totalMaterialsCostKopecks),
+				formatKopecksToRubles(totals.totalLabCostKopecks),
+				formatKopecksToRubles(totals.totalNetRevenueKopecks),
 				"-",
-				Math.round(totals.totalPayoutRub),
+				formatKopecksToRubles(totals.totalPayoutKopecks),
 			]),
 		);
 	}
@@ -198,7 +199,7 @@ export function exportAssistantPayrollToCsv(
 		"Хирургических операций",
 		"Базовая ставка (руб)",
 		"Доплаты (руб)",
-		"НДФЛ 13% (руб)",
+		"НДФЛ (руб)",
 		"К выплате на руки (руб)",
 	];
 
@@ -220,10 +221,10 @@ export function exportAssistantPayrollToCsv(
 				row.appointmentsAssisted,
 				row.radiographCount,
 				row.surgeryCount,
-				Math.round(row.baseShiftPayoutRub),
-				Math.round(row.radiographPayoutRub + row.surgeryPayoutRub),
-				Math.round(row.ndflTaxRub),
-				Math.round(row.payoutRub),
+				formatKopecksToRubles(row.baseShiftPayoutKopecks),
+				formatKopecksToRubles(row.radiographPayoutKopecks + row.surgeryPayoutKopecks),
+				formatKopecksToRubles(row.ndflTaxKopecks),
+				formatKopecksToRubles(row.payoutKopecks),
 			]),
 		);
 	}

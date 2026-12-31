@@ -24,6 +24,7 @@ import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
+import { PayrollDatasetTooLargeError } from "../../../routes/payrollModules/payrollDatasetBatchQuery.js";
 import {
 	appointments,
 	doctorShiftRosters,
@@ -232,10 +233,10 @@ export async function assistantPayrollReport(
 					isNotSandboxAppointmentSql(),
 				),
 			)
-			.limit(MAX_ASSISTANT_APPOINTMENTS_PER_REPORT);
-		if (assistantAppointments.length >= MAX_ASSISTANT_APPOINTMENTS_PER_REPORT) {
-			throw new RangeError(
-				`Слишком большой период для расчёта ассистентов (>${MAX_ASSISTANT_APPOINTMENTS_PER_REPORT} записей) — сузьте диапазон дат`,
+			.limit(MAX_ASSISTANT_APPOINTMENTS_PER_REPORT + 1);
+		if (assistantAppointments.length > MAX_ASSISTANT_APPOINTMENTS_PER_REPORT) {
+			throw new PayrollDatasetTooLargeError(
+				`Слишком большой период для расчёта ассистентов (более ${MAX_ASSISTANT_APPOINTMENTS_PER_REPORT} записей) — сузьте диапазон дат.`,
 			);
 		}
 
@@ -485,7 +486,7 @@ export async function assistantPayrollReport(
 				"assistantPayroll.grossPayoutKopecks",
 			);
 			const ndflTaxKopecks = requireSafeKopecksNumber(
-				calc.ndfl13TaxKop,
+				calc.ndflTaxKop ?? calc.ndfl13TaxKop,
 				"assistantPayroll.ndflTaxKopecks",
 			);
 			const payoutKopecks = requireSafeKopecksNumber(

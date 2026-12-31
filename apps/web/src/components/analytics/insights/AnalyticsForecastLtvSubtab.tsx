@@ -98,12 +98,16 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 			setCohorts(ltvRes.status === "fulfilled" ? ltvRes.value : null);
 			setUnitEcon(ueRes.status === "fulfilled" ? ueRes.value : null);
 
-			if (failures.length === 3) {
+			if (failures.length > 0) {
 				const firstMsg =
 					failures[0]?.reason instanceof Error && failures[0].reason.message
 						? failures[0].reason.message
-						: "Не удалось загрузить прогноз и когорты — нет связи с сервером. Нажмите «Повторить».";
-				setLoadError(firstMsg);
+						: "Не удалось загрузить данные прогноза — проверьте связь с сервером.";
+				setLoadError(
+					failures.length === 3
+						? firstMsg
+						: `Часть блоков прогноза не загрузилась (${failures.length} из 3): ${firstMsg}`,
+				);
 			}
 			setLoading(false);
 		},
@@ -172,7 +176,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 						]}
 					/>
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						clinicalAutonomy
 						loading={recomputing}

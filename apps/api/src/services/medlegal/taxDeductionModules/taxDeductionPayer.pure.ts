@@ -72,7 +72,7 @@ export function resolvePayerAndKinshipPure(params: {
 		params.paymentPayerBirthDate ??
 		params.familyPayerPatient?.birthDate ??
 		params.patientBirthDate ??
-		"1985-01-01";
+		"";
 
 	const payerIdentityDocument =
 		params.explicitPayerIdentityDocument ??

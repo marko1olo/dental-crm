@@ -49,7 +49,7 @@ import {
 	apiError,
 	buildKnd1151156Xml,
 	buildMedicalDocumentReleaseJournalEntry,
-	configuredTaxOfficeCode,
+	resolveEffectiveTaxOfficeCode,
 	documentIssueChainBlockReason,
 	documentIssueValidationMessage,
 	findIssuedDuplicateTaxCertificate,
@@ -302,6 +302,7 @@ export async function register(app: FastifyInstance) {
 					taxPaymentSnapshot,
 					issueCandidate,
 					renderContext,
+					taxOfficeCode: await resolveEffectiveTaxOfficeCode(orgId, tx),
 				};
 			});
 
@@ -309,7 +310,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(prep.status).send(prep.body);
 			}
 
-			const { patient, taxPaymentSnapshot, issueCandidate, renderContext } = prep;
+			const { patient, taxPaymentSnapshot, issueCandidate, renderContext, taxOfficeCode } = prep;
 			const parsedIssueInput = earlyParsedIssueInput;
 
 			const signatureAttestation = repairMojibakeDeep(
@@ -330,7 +331,6 @@ export async function register(app: FastifyInstance) {
 			);
 			let taxXmlSnapshot: TaxXmlSnapshot | null = null;
 			if (issueCandidate.kind === "tax_deduction_certificate" && taxXmlSourceSnapshot) {
-				const taxOfficeCode = configuredTaxOfficeCode();
 				const xmlPatient = frozenTaxXmlPatient(issueCandidate, patient);
 				const xmlClinicProfile = frozenTaxXmlClinicProfile(
 					issueCandidate,

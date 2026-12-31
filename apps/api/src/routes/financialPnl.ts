@@ -35,6 +35,7 @@ import {
 import {
 	INVENTORY_CONSUMPTION_TX_TYPES,
 	INVENTORY_REVERSAL_TX_TYPES,
+	multiplyAbsDecimalQtyByKopecksBigInt,
 } from "../services/inventory/inventoryConsumptionSql.js";
 import {
 	clinicTimeZone,
@@ -103,30 +104,6 @@ function readNonNegReceiptBigInt(receipt: object, key: string): bigint | undefin
 		return BigInt(rounded);
 	}
 	return 0n;
-}
-
-function multiplyAbsDecimalQtyByKopecksBigInt(
-	rawQty: string | number | null | undefined,
-	unitCostKop: bigint,
-): bigint {
-	if (rawQty === null || rawQty === undefined || unitCostKop <= 0n) return 0n;
-	let decimalStr: string;
-	if (typeof rawQty === "number") {
-		if (!Number.isFinite(rawQty) || rawQty === 0) return 0n;
-		decimalStr = Math.abs(rawQty).toFixed(6);
-	} else {
-		const trimmed = rawQty.trim().replace(/^[+-]/, "");
-		if (trimmed.length === 0) return 0n;
-		decimalStr = trimmed;
-	}
-	const match = /^(\d+)(?:\.(\d+))?$/.exec(decimalStr);
-	if (!match) return 0n;
-	const intPart = match[1] ?? "0";
-	const fracPart = match[2] ?? "";
-	const scaledQty = BigInt(`${intPart}${fracPart}`);
-	if (scaledQty === 0n) return 0n;
-	const scale = 10n ** BigInt(fracPart.length);
-	return (unitCostKop * scaledQty + scale / 2n) / scale;
 }
 
 function resolveSplitTenderTenders(

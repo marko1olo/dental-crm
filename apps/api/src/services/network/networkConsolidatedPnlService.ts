@@ -4,11 +4,18 @@ import {
 	type NetworkConsolidatedPnlQuery,
 	type NetworkConsolidatedPnlResponse,
 } from "@dental/shared";
-import { and, asc, eq, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import {
 	findIssuedRefundDocumentPaymentIds,
 	findPairedRefundOriginalPaymentIds,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 } from "../../db/paymentRefundSql.js";
+import {
+	INVENTORY_CONSUMPTION_TX_TYPES,
+	INVENTORY_REVERSAL_TX_TYPES,
+	multiplyAbsDecimalQtyByKopecksBigInt,
+} from "../inventory/inventoryConsumptionSql.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -218,137 +225,165 @@ export async function getNetworkConsolidatedPnlInTx(
 	const unionFrom = new Date(unionMinFromMs);
 	const unionTo = new Date(unionMaxToMs);
 
-	// 1. Платежи и возвраты (строго без тренировочной песочницы)
-	const periodPayments = await tx
-		.select({
-			id: payments.id,
-			clinicId: payments.clinicId,
-			amountKopecks: payments.amountKopecks,
-			status: payments.status,
-			paidAt: payments.paidAt,
-			fiscalReceipt: payments.fiscalReceipt,
-		})
-		.from(payments)
-		.where(
-			and(
-				eq(payments.organizationId, params.organizationId),
-				isNotSandboxPaymentSql(),
-				gte(payments.paidAt, unionFrom),
-				lte(payments.paidAt, unionTo),
-			),
-		);
+	// 1. Платежи и возвраты (keyset-батчи по 500, без песочницы и аннулированных счетов)
+	const PAYMENT_BATCH_SIZE = 500;
+	let lastPaymentId: string | null = null;
+	while (true) {
+		const periodPayments = await tx
+			.select({
+				id: payments.id,
+				clinicId: payments.clinicId,
+				amountKopecks: payments.amountKopecks,
+				status: payments.status,
+				paidAt: payments.paidAt,
+				fiscalReceipt: payments.fiscalReceipt,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, params.organizationId),
+					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(params.organizationId),
+					gte(payments.paidAt, unionFrom),
+					lte(payments.paidAt, unionTo),
+					...(lastPaymentId !== null ? [gt(payments.id, lastPaymentId)] : []),
+				),
+			)
+			.orderBy(asc(payments.id))
+			.limit(PAYMENT_BATCH_SIZE);
 
-	const positiveRefundedCandidateIds = periodPayments
-		.filter(
-			(p) =>
+		if (periodPayments.length === 0) break;
+
+		const positiveRefundedCandidateIds = periodPayments
+			.filter(
+				(p) =>
+					p.status === "refunded" &&
+					toExactIntKopecks(p.amountKopecks) > 0 &&
+					!(
+						p.fiscalReceipt !== null &&
+						typeof p.fiscalReceipt === "object" &&
+						Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+					),
+			)
+			.map((p) => p.id);
+		const pairedRefundParentIds =
+			positiveRefundedCandidateIds.length > 0
+				? await findPairedRefundOriginalPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
+				: new Set<string>();
+		const issuedRefundDocPaymentIds =
+			positiveRefundedCandidateIds.length > 0
+				? await findIssuedRefundDocumentPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
+				: new Set<string>();
+
+		for (const p of periodPayments) {
+			const targetClinicId = p.clinicId ?? primaryClinicId;
+			const acc = branchMap.get(targetClinicId);
+			if (!acc) continue;
+			const paidMs = p.paidAt.getTime();
+			if (paidMs < acc.fromDate.getTime() || paidMs > acc.toDate.getTime()) {
+				continue;
+			}
+			const amountKop = toExactIntKopecks(p.amountKopecks);
+			const isPositiveRefundedCandidate =
 				p.status === "refunded" &&
-				toExactIntKopecks(p.amountKopecks) > 0 &&
+				amountKop > 0 &&
 				!(
 					p.fiscalReceipt !== null &&
 					typeof p.fiscalReceipt === "object" &&
 					Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-				),
-		)
-		.map((p) => p.id);
-	const pairedRefundParentIds =
-		positiveRefundedCandidateIds.length > 0
-			? await findPairedRefundOriginalPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
-			: new Set<string>();
-	const issuedRefundDocPaymentIds =
-		positiveRefundedCandidateIds.length > 0
-			? await findIssuedRefundDocumentPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
-			: new Set<string>();
-
-	for (const p of periodPayments) {
-		const targetClinicId = p.clinicId ?? primaryClinicId;
-		const acc = branchMap.get(targetClinicId);
-		if (!acc) continue;
-		const paidMs = p.paidAt.getTime();
-		if (paidMs < acc.fromDate.getTime() || paidMs > acc.toDate.getTime()) {
-			continue;
-		}
-		const amountKop = toExactIntKopecks(p.amountKopecks);
-		const isPositiveRefundedCandidate =
-			p.status === "refunded" &&
-			amountKop > 0 &&
-			!(
-				p.fiscalReceipt !== null &&
-				typeof p.fiscalReceipt === "object" &&
-				Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-			);
-		const hasInPlaceFlag = isOriginalRefundedInPlace({
-			status: p.status,
-			amountKopecks: amountKop,
-			fiscalReceipt: p.fiscalReceipt,
-		});
-		const flow =
-			isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
-				? {
-						kind: "payment" as const,
-						absKopecks: BigInt(Math.max(0, amountKop)),
-					}
-				: isPositiveRefundedCandidate &&
-					  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+				);
+			const hasInPlaceFlag = isOriginalRefundedInPlace({
+				status: p.status,
+				amountKopecks: amountKop,
+				fiscalReceipt: p.fiscalReceipt,
+			});
+			const flow =
+				isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
 					? {
-							kind: "ignored" as const,
-							absKopecks: 0n,
+							kind: "payment" as const,
+							absKopecks: BigInt(Math.max(0, amountKop)),
 						}
-					: classifyPaymentFlowRecord(
-							{ status: p.status, amountKopecks: amountKop, fiscalReceipt: p.fiscalReceipt },
-							"flow",
-						);
-		if (flow.kind === "ignored") continue;
-		const absKop = Number(flow.absKopecks);
-		if (flow.kind === "refund") {
-			acc.refundTotalKopecks += absKop;
-		} else {
-			acc.grossInflowKopecks += absKop;
+					: isPositiveRefundedCandidate &&
+						  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+						? {
+								kind: "ignored" as const,
+								absKopecks: 0n,
+							}
+						: classifyPaymentFlowRecord(
+								{ status: p.status, amountKopecks: amountKop, fiscalReceipt: p.fiscalReceipt },
+								"flow",
+							);
+			if (flow.kind === "ignored") continue;
+			const absKop = requireSafeKopecksNumber(flow.absKopecks, "networkPnl.paymentAbsKop");
+			if (flow.kind === "refund") {
+				acc.refundTotalKopecks += absKop;
+			} else {
+				acc.grossInflowKopecks += absKop;
+			}
 		}
+
+		if (periodPayments.length < PAYMENT_BATCH_SIZE) break;
+		lastPaymentId = periodPayments[periodPayments.length - 1]?.id ?? null;
+		if (lastPaymentId === null) break;
 	}
 
-	// 2. Кассовые расходы (исключая возвраты, аннулирования, сторно и песочницу)
-	const expenseRows = await tx
-		.select({
-			clinicId: cashOperations.clinicId,
-			amountKopecks: cashOperations.amountKopecks,
-			metadata: cashOperations.metadata,
-			createdAt: cashOperations.createdAt,
-		})
-		.from(cashOperations)
-		.where(
-			and(
-				eq(cashOperations.organizationId, params.organizationId),
-				eq(cashOperations.operationType, "expense"),
-				isNotSandboxCashOperationSql(),
-				sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
-				sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
-				sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
-				sql`${cashOperations.metadata}->>'refundId' IS NULL`,
-				sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
-				sql`NOT EXISTS (
-					SELECT 1 FROM cash_operations AS st
-					WHERE st.organization_id = ${params.organizationId}
-						AND (st.metadata->>'isStorno') = 'true'
-						AND (
-							(st.metadata->>'originalCashOperationId') = "cash_operations"."id"::text
-							OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
-						)
-				)`,
-			),
-		);
+	// 2. Кассовые расходы (keyset-батчи по 500, исключая возвраты, аннулирования, сторно и песочницу)
+	const EXPENSE_BATCH_SIZE = 500;
+	let lastExpenseId: string | null = null;
+	while (true) {
+		const expenseRows = await tx
+			.select({
+				id: cashOperations.id,
+				clinicId: cashOperations.clinicId,
+				amountKopecks: cashOperations.amountKopecks,
+				metadata: cashOperations.metadata,
+				createdAt: cashOperations.createdAt,
+			})
+			.from(cashOperations)
+			.where(
+				and(
+					eq(cashOperations.organizationId, params.organizationId),
+					eq(cashOperations.operationType, "expense"),
+					isNotSandboxCashOperationSql(),
+					sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
+					sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
+					sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
+					sql`${cashOperations.metadata}->>'refundId' IS NULL`,
+					sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
+					sql`NOT EXISTS (
+						SELECT 1 FROM cash_operations AS st
+						WHERE st.organization_id = ${params.organizationId}
+							AND (st.metadata->>'isStorno') = 'true'
+							AND (
+								(st.metadata->>'originalCashOperationId') = "cash_operations"."id"::text
+								OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
+							)
+					)`,
+					...(lastExpenseId !== null ? [gt(cashOperations.id, lastExpenseId)] : []),
+				),
+			)
+			.orderBy(asc(cashOperations.id))
+			.limit(EXPENSE_BATCH_SIZE);
 
-	for (const op of expenseRows) {
-		const targetClinicId = op.clinicId ?? primaryClinicId;
-		const acc = branchMap.get(targetClinicId);
-		if (!acc) continue;
-		const dateIso = extractExpenseDateIso(op.metadata, op.createdAt, acc.timezone);
-		if (dateIso < acc.periodStartDate || dateIso > acc.periodEndDate) {
-			continue;
+		if (expenseRows.length === 0) break;
+
+		for (const op of expenseRows) {
+			const targetClinicId = op.clinicId ?? primaryClinicId;
+			const acc = branchMap.get(targetClinicId);
+			if (!acc) continue;
+			const dateIso = extractExpenseDateIso(op.metadata, op.createdAt, acc.timezone);
+			if (dateIso < acc.periodStartDate || dateIso > acc.periodEndDate) {
+				continue;
+			}
+			acc.operatingExpensesKopecks += toExactIntKopecks(op.amountKopecks);
 		}
-		acc.operatingExpensesKopecks += toExactIntKopecks(op.amountKopecks);
+
+		if (expenseRows.length < EXPENSE_BATCH_SIZE) break;
+		lastExpenseId = expenseRows[expenseRows.length - 1]?.id ?? null;
+		if (lastExpenseId === null) break;
 	}
 
-	// 3. Расход материалов по складам филиалов
+	// 3. Расход материалов по складам филиалов (SSOT типы списаний + storno + BigInt умножение + keyset)
 	const warehouseRows = await tx
 		.select({ id: warehouses.id, clinicId: warehouses.clinicId })
 		.from(warehouses)
@@ -358,48 +393,93 @@ export async function getNetworkConsolidatedPnlInTx(
 		warehouseClinicMap.set(w.id, w.clinicId ?? primaryClinicId);
 	}
 
-	const materialUsages = await tx
-		.select({
-			warehouseId: inventoryTransactions.warehouseId,
-			qty: inventoryTransactions.qty,
-			quantityChanged: inventoryTransactions.quantityChanged,
-			unitCostKopecks: inventoryTransactions.unitCostKopecks,
-			createdAt: inventoryTransactions.createdAt,
-		})
-		.from(inventoryTransactions)
-		.where(
-			and(
-				eq(inventoryTransactions.organizationId, params.organizationId),
-				inArray(inventoryTransactions.transactionType, ["usage", "write_off"]),
-				isNotSandboxInventoryTransactionSql(),
-				gte(inventoryTransactions.createdAt, unionFrom),
-				lte(inventoryTransactions.createdAt, unionTo),
-			),
-		);
+	const netMaterialsByClinicBig = new Map<string, bigint>();
+	const trackedInvTypes = [...INVENTORY_CONSUMPTION_TX_TYPES, ...INVENTORY_REVERSAL_TX_TYPES];
+	const INV_BATCH_SIZE = 500;
+	let lastInvTxId: string | null = null;
+	while (true) {
+		const materialUsages = await tx
+			.select({
+				id: inventoryTransactions.id,
+				warehouseId: inventoryTransactions.warehouseId,
+				transactionType: inventoryTransactions.transactionType,
+				qty: inventoryTransactions.qty,
+				quantityChanged: inventoryTransactions.quantityChanged,
+				unitCostKopecks: inventoryTransactions.unitCostKopecks,
+				createdAt: inventoryTransactions.createdAt,
+			})
+			.from(inventoryTransactions)
+			.where(
+				and(
+					eq(inventoryTransactions.organizationId, params.organizationId),
+					inArray(inventoryTransactions.transactionType, trackedInvTypes),
+					isNotSandboxInventoryTransactionSql(),
+					gte(inventoryTransactions.createdAt, unionFrom),
+					lte(inventoryTransactions.createdAt, unionTo),
+					...(lastInvTxId !== null ? [gt(inventoryTransactions.id, lastInvTxId)] : []),
+				),
+			)
+			.orderBy(asc(inventoryTransactions.id))
+			.limit(INV_BATCH_SIZE);
 
-	for (const txRow of materialUsages) {
-		const targetClinicId =
-			(txRow.warehouseId ? warehouseClinicMap.get(txRow.warehouseId) : undefined) ??
-			primaryClinicId;
-		const acc = branchMap.get(targetClinicId);
-		if (!acc) continue;
-		const txMs = txRow.createdAt.getTime();
-		if (txMs < acc.fromDate.getTime() || txMs > acc.toDate.getTime()) {
-			continue;
+		if (materialUsages.length === 0) break;
+
+		for (const txRow of materialUsages) {
+			const targetClinicId =
+				(txRow.warehouseId ? warehouseClinicMap.get(txRow.warehouseId) : undefined) ??
+				primaryClinicId;
+			const acc = branchMap.get(targetClinicId);
+			if (!acc) continue;
+			const txMs = txRow.createdAt.getTime();
+			if (txMs < acc.fromDate.getTime() || txMs > acc.toDate.getTime()) {
+				continue;
+			}
+			const unitKopBig = BigInt(Math.max(0, toExactIntKopecks(txRow.unitCostKopecks)));
+			const rawQtyStr = String(txRow.qty ?? txRow.quantityChanged ?? "0").replace(",", ".");
+			const rowCostBig = multiplyAbsDecimalQtyByKopecksBigInt(rawQtyStr, unitKopBig);
+			const isReversal = INVENTORY_REVERSAL_TX_TYPES.includes(
+				txRow.transactionType as (typeof INVENTORY_REVERSAL_TX_TYPES)[number],
+			);
+			const signedCostBig = isReversal ? -rowCostBig : rowCostBig;
+			netMaterialsByClinicBig.set(
+				targetClinicId,
+				(netMaterialsByClinicBig.get(targetClinicId) ?? 0n) + signedCostBig,
+			);
 		}
-		const parsedQty = Number.parseFloat(String(txRow.qty ?? txRow.quantityChanged ?? "0").replace(",", "."));
-		const qtyNum = Number.isFinite(parsedQty) ? Math.abs(parsedQty) : 0;
-		const unitKop = toExactIntKopecks(txRow.unitCostKopecks);
-		acc.materialsCostKopecks += Math.round(qtyNum * unitKop);
+
+		if (materialUsages.length < INV_BATCH_SIZE) break;
+		lastInvTxId = materialUsages[materialUsages.length - 1]?.id ?? null;
+		if (lastInvTxId === null) break;
+	}
+	for (const [clinicIdKey, totalBig] of netMaterialsByClinicBig.entries()) {
+		const acc = branchMap.get(clinicIdKey);
+		if (!acc) continue;
+		const nonNegBig = totalBig > 0n ? totalBig : 0n;
+		acc.materialsCostKopecks += requireSafeKopecksNumber(nonNegBig, "networkPnl.materialsCostKopecks");
 	}
 
-	// 4. Неоплаченные через кассу заказы ЗТЛ (относятся к головному филиалу сети)
+	// 4. Неоплаченные через кассу заказы ЗТЛ (распределяем по appointments.chairId -> chairs.clinicId, fallback -> primaryClinicId)
 	const unpaidLabs = await tx
 		.select({
 			labCostKopecks: labOrders.labCostKopecks,
 			createdAt: labOrders.createdAt,
+			chairClinicId: chairs.clinicId,
 		})
 		.from(labOrders)
+		.leftJoin(
+			appointments,
+			and(
+				eq(labOrders.appointmentId, appointments.id),
+				eq(appointments.organizationId, params.organizationId),
+			),
+		)
+		.leftJoin(
+			chairs,
+			and(
+				eq(appointments.chairId, chairs.id),
+				eq(chairs.organizationId, params.organizationId),
+			),
+		)
 		.where(
 			and(
 				eq(labOrders.organizationId, params.organizationId),
@@ -411,16 +491,13 @@ export async function getNetworkConsolidatedPnlInTx(
 				lte(labOrders.createdAt, unionTo),
 			),
 		);
-	const primaryAcc = branchMap.get(primaryClinicId);
-	if (primaryAcc) {
-		for (const lab of unpaidLabs) {
-			const labMs = lab.createdAt.getTime();
-			if (
-				labMs >= primaryAcc.fromDate.getTime() &&
-				labMs <= primaryAcc.toDate.getTime()
-			) {
-				primaryAcc.labCostKopecks += toExactIntKopecks(lab.labCostKopecks);
-			}
+	for (const lab of unpaidLabs) {
+		const targetClinicId = lab.chairClinicId ?? primaryClinicId;
+		const targetAcc = branchMap.get(targetClinicId) ?? branchMap.get(primaryClinicId);
+		if (!targetAcc) continue;
+		const labMs = lab.createdAt.getTime();
+		if (labMs >= targetAcc.fromDate.getTime() && labMs <= targetAcc.toDate.getTime()) {
+			targetAcc.labCostKopecks += toExactIntKopecks(lab.labCostKopecks);
 		}
 	}
 

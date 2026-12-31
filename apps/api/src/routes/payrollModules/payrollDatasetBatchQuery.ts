@@ -9,7 +9,7 @@
  * - `resolveDoctorCommissionContext` priority semantics (`0%` allowed, `fallbackBasePercent = 0`)
  */
 
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -475,7 +475,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 					eq(serviceCatalogItems.organizationId, orgId),
 				),
 			)
-			.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, allVisitIds), isNotSandboxTreatmentItemSql()))
+			.where(and(eq(treatmentItems.organizationId, orgId), inArray(treatmentItems.visitId, allVisitIds), ne(treatmentItems.status, "cancelled"), isNotSandboxTreatmentItemSql()))
 		: [];
 
 	// 9. Pricelist rules (1 org query instead of N)
@@ -545,7 +545,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			and(
 				eq(payrollClawbackAdjustments.organizationId, orgId),
 				inArray(payrollClawbackAdjustments.doctorId, uniqueDoctorIds),
-				eq(payrollClawbackAdjustments.targetPeriodMonth, fromStr.slice(0, 7)),
+				lte(payrollClawbackAdjustments.targetPeriodMonth, toStr.slice(0, 7)),
 				eq(payrollClawbackAdjustments.status, "pending"),
 			),
 		)

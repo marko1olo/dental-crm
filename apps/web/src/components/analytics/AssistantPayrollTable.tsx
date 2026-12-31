@@ -82,12 +82,15 @@ export const AssistantPayrollTable: React.FC<AssistantPayrollTableProps> = ({
 				key: "base",
 				header: "Базовая ставка",
 				align: "right",
-				render: (ast) => (
-					<DenteMoney
-						kopecks={resolveKop(ast.baseShiftPayoutKopecks, ast.baseShiftPayoutRub)}
-						size="sm"
-					/>
-				),
+				render: (ast) =>
+					ast.rateConfigured === false ? (
+						<DenteBadge tone="warning">Ставка не задана</DenteBadge>
+					) : (
+						<DenteMoney
+							kopecks={resolveKop(ast.baseShiftPayoutKopecks, ast.baseShiftPayoutRub)}
+							size="sm"
+						/>
+					),
 			},
 			{
 				key: "bonus",
@@ -106,9 +109,12 @@ export const AssistantPayrollTable: React.FC<AssistantPayrollTableProps> = ({
 			},
 			{
 				key: "ndfl",
-				header: "НДФЛ 13%",
+				header: "НДФЛ",
 				align: "right",
 				render: (ast) => {
+					if (ast.rateConfigured === false) {
+						return <span className="text-xs text-[var(--ink-muted)]">—</span>;
+					}
 					const tax = Math.abs(resolveKop(ast.ndflTaxKopecks, ast.ndflTaxRub));
 					return <DenteMoney kopecks={tax > 0 ? -tax : 0} size="sm" emphasize="muted" />;
 				},
@@ -117,13 +123,16 @@ export const AssistantPayrollTable: React.FC<AssistantPayrollTableProps> = ({
 				key: "payout",
 				header: "К выплате",
 				align: "right",
-				render: (ast) => (
-					<DenteMoney
-						kopecks={resolveKop(ast.payoutKopecks, ast.payoutRub)}
-						size="md"
-						emphasize="positive"
-					/>
-				),
+				render: (ast) =>
+					ast.rateConfigured === false ? (
+						<span className="text-xs font-medium text-[var(--ink-muted)]">Не рассчитано</span>
+					) : (
+						<DenteMoney
+							kopecks={resolveKop(ast.payoutKopecks, ast.payoutRub)}
+							size="md"
+							emphasize="positive"
+						/>
+					),
 			},
 		],
 		[],
@@ -179,21 +188,33 @@ export const AssistantPayrollTable: React.FC<AssistantPayrollTableProps> = ({
 
 						<div className="flex items-center justify-between pt-2 border-t border-[var(--line-subtle)] text-xs">
 							<span className="text-[var(--ink-muted)]">Ставка и доплаты</span>
-							<DenteMoney kopecks={basePlusBonus} size="xs" />
+							{ast.rateConfigured === false ? (
+								<DenteBadge tone="warning">Ставка не задана</DenteBadge>
+							) : (
+								<DenteMoney kopecks={basePlusBonus} size="xs" />
+							)}
 						</div>
 
 						<div className="flex items-center justify-between text-xs">
-							<span className="text-[var(--ink-muted)]">НДФЛ 13%</span>
-							<DenteMoney kopecks={tax > 0 ? -tax : 0} size="xs" emphasize="muted" />
+							<span className="text-[var(--ink-muted)]">НДФЛ</span>
+							{ast.rateConfigured === false ? (
+								<span className="text-[var(--ink-muted)]">—</span>
+							) : (
+								<DenteMoney kopecks={tax > 0 ? -tax : 0} size="xs" emphasize="muted" />
+							)}
 						</div>
 
 						<div className="flex items-center justify-between pt-2 border-t border-[var(--line-subtle)]">
 							<span className="text-xs font-medium text-[var(--ink-muted)]">К выплате на руки</span>
-							<DenteMoney
-								kopecks={resolveKop(ast.payoutKopecks, ast.payoutRub)}
-								size="md"
-								emphasize="positive"
-							/>
+							{ast.rateConfigured === false ? (
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Укажите ставку в настройках</span>
+							) : (
+								<DenteMoney
+									kopecks={resolveKop(ast.payoutKopecks, ast.payoutRub)}
+									size="md"
+									emphasize="positive"
+								/>
+							)}
 						</div>
 					</div>
 				);

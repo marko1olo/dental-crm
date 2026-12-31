@@ -3,6 +3,7 @@ import {
 	calculateNdflRefundEstimateKopecks,
 	cleanDigits,
 	computeKnd1151156MedicalBaseFromAllocations,
+	isDmsInsurancePayment,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 	type TaxBatchPrepareBody,
@@ -13,7 +14,7 @@ import type { TenantDb } from "../../../db/rls.js";
 import { getClinicSettingsFromDb } from "../../../db/settingsQuery.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
-import { configuredTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
+import { resolveEffectiveTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
 import { MedLegalDomainError } from "../signingEngine/types.js";
 import {
 	getCalendarYearInTimezone,
@@ -48,14 +49,13 @@ export async function prepareTaxDeductionBatchInTx(
 	body: TaxBatchPrepareBody,
 ): Promise<PreparedTaxBatchResult> {
 	const settings = await getClinicSettingsFromDb(organizationId, tx);
-	const taxOfficeCode = cleanDigits(
-		body.taxOfficeCode ?? configuredTaxOfficeCode() ?? "",
-	);
+	const taxOfficeCode =
+		(await resolveEffectiveTaxOfficeCode(organizationId, tx, body.taxOfficeCode)) ?? "";
 	if (taxOfficeCode.length !== 4) {
 		throw new MedLegalDomainError(
 			409,
 			"TaxOfficeCodeMissing",
-			"Укажите 4-значный код ИФНС (настройка DENTE_TAX_OFFICE_CODE или параметр taxOfficeCode).",
+			"Укажите 4-значный код ИФНС (настройка clinic.legal.tax_office_code, переменная окружения DENTE_FNS_TAX_OFFICE_CODE или параметр taxOfficeCode).",
 		);
 	}
 
@@ -135,6 +135,37 @@ export async function prepareTaxDeductionBatchInTx(
 					409,
 					"TaxPaymentInvalidStatus",
 					`Платёж ${p.id} имеет статус ${p.status} и сумму ${p.amountKopecks} коп. — включение в справку ФНС запрещено.`,
+				);
+			}
+			const noteLower = (p.note ?? "").toLowerCase();
+			if (isDmsInsurancePayment(p.method, p.note ?? undefined)) {
+				throw new MedLegalDomainError(
+					409,
+					"TaxPaymentDmsExcluded",
+					`Платёж ${p.id} оплачен по договору ДМС страховой компанией — включение в справку ФНС запрещено (ст. 219 НК РФ).`,
+				);
+			}
+			if (
+				p.method === "certificate" ||
+				noteLower.includes("бонус") ||
+				noteLower.includes("подарочн")
+			) {
+				throw new MedLegalDomainError(
+					409,
+					"TaxPaymentNonDeductibleMethod",
+					`Платёж ${p.id} оплачен сертификатом или бонусами — не является расходом налогоплательщика (ст. 219 НК РФ).`,
+				);
+			}
+			const receiptRec = isPlainRecord(p.fiscalReceipt) ? p.fiscalReceipt : null;
+			const isAdvanceTopup =
+				receiptRec?.isPersonalAdvanceTopup === true ||
+				receiptRec?.calculationMethod === "advance" ||
+				noteLower.includes("внесение аванс");
+			if (isAdvanceTopup) {
+				throw new MedLegalDomainError(
+					409,
+					"TaxPaymentAdvanceTopupExcluded",
+					`Платёж ${p.id} является пополнением депозита/аванса до оказания медуслуги — вычет предоставляется один раз при зачёте за оказанное лечение.`,
 				);
 			}
 
