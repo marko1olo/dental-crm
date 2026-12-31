@@ -4,7 +4,6 @@
  */
 
 import {
-	computePayloadHash,
 	OPEN_API_KEY_PREFIX,
 	type OpenApiScope,
 } from "@dental/shared";
@@ -24,6 +23,7 @@ import {
 	acquireIdempotencyLockInTx,
 	buildIdempotencyMemKey,
 	deleteInMemoryIdempotencyRecord,
+	deleteInMemoryIdempotencyRecordIfMatch,
 	finalizeIdempotencyInTx,
 	getInMemoryIdempotencyRecord,
 	setInMemoryIdempotencyRecord,
@@ -31,6 +31,7 @@ import {
 	STALE_LOCK_THRESHOLD_MS,
 } from "../plugins/idempotencyModules/idempotencyStorageEngine.js";
 import {
+	computeRequestIdempotencyPayloadHash,
 	extractIdempotencyKey,
 	isValidUuid,
 } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -865,7 +866,7 @@ export async function executeIdempotentMutationTx<TResult>(
 		reply.code(400).send({
 			error: "InvalidIdempotencyKey",
 			message:
-				"Ключ защиты от повторного сохранения (Idempotency-Key) заполнен неверно. Обновите страницу и повторите действие.",
+				"Не удалось проверить ключ защиты от повторного сохранения. Обновите страницу и повторите действие.",
 		});
 		return undefined;
 	}
@@ -874,7 +875,7 @@ export async function executeIdempotentMutationTx<TResult>(
 		reply.code(400).send({
 			error: "IdempotencyKeyRequired",
 			message:
-				"Idempotency-Key header (UUIDv7) is required for mutating requests",
+				"Не удалось подтвердить уникальность операции. Обновите страницу и повторите действие.",
 		});
 		return undefined;
 	}
@@ -883,7 +884,7 @@ export async function executeIdempotentMutationTx<TResult>(
 		return runDirectMutationWithoutIdempotency(organizationId, reply, execute);
 	}
 
-	const payloadHash = computePayloadHash(request.body ?? {});
+	const payloadHash = computeRequestIdempotencyPayloadHash(request);
 	const useDatabase =
 		process.env.DENTAL_STATE_PERSISTENCE !== "off" &&
 		isValidUuid(organizationId);
@@ -899,20 +900,21 @@ export async function executeIdempotentMutationTx<TResult>(
 		) {
 			deleteInMemoryIdempotencyRecord(memKey);
 		} else {
-			handleCachedRecord(reply, rawKey, payloadHash, existingMem, retryAfter, () =>
-				deleteInMemoryIdempotencyRecord(memKey),
-			);
+			// Never evict a valid cached entry on 409 payload collision.
+			handleCachedRecord(reply, rawKey, payloadHash, existingMem, retryAfter);
 			return undefined;
 		}
 	}
 
+	const inFlightCreatedAt = Date.now();
+	const inFlightMarker = { payloadHash, createdAt: inFlightCreatedAt };
 	setInMemoryIdempotencyRecord(memKey, {
 		idempotencyKey: rawKey,
 		payloadHash,
 		responseStatus: 0,
 		responseJson: null,
 		action: "in_flight",
-		createdAt: Date.now(),
+		createdAt: inFlightCreatedAt,
 	});
 
 	type SingleTxOutcome =
@@ -994,12 +996,12 @@ export async function executeIdempotentMutationTx<TResult>(
 	try {
 		outcome = await withTenantWriteCtx(organizationId, runWithBufferedReply);
 	} catch (err) {
-		deleteInMemoryIdempotencyRecord(memKey);
+		deleteInMemoryIdempotencyRecordIfMatch(memKey, inFlightMarker);
 		throw err;
 	}
 
 	if (outcome.kind === "conflict") {
-		deleteInMemoryIdempotencyRecord(memKey);
+		deleteInMemoryIdempotencyRecordIfMatch(memKey, inFlightMarker);
 		sendConflict(reply, rawKey, outcome.reason, retryAfter);
 		return undefined;
 	}

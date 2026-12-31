@@ -2,7 +2,7 @@
  * idempotencyStorageEngine.ts — Bounded In-Memory & Single-TX PostgreSQL Storage Engine (Layer 2).
  */
 
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { safeJsonStringify } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import {
@@ -41,10 +41,13 @@ export function isLockStale(
 export function shouldEvictIdempotencyStatus(statusCode: number): boolean {
 	return (
 		statusCode >= 500 ||
+		statusCode === 400 ||
 		statusCode === 401 ||
 		statusCode === 403 ||
+		statusCode === 404 ||
 		statusCode === 408 ||
 		statusCode === 409 ||
+		statusCode === 422 ||
 		statusCode === 429
 	);
 }
@@ -102,6 +105,25 @@ export function setInMemoryIdempotencyRecord(
 
 export function deleteInMemoryIdempotencyRecord(memKey: string): void {
 	inMemoryIdempotencyCache.delete(memKey);
+}
+
+/**
+ * Deletes an in-memory entry only when it still matches our temporary in_flight marker,
+ * preventing a 409 collision/conflict or rollback from wiping another request's valid cache entry.
+ */
+export function deleteInMemoryIdempotencyRecordIfMatch(
+	memKey: string,
+	expected: { readonly payloadHash: string; readonly createdAt: number },
+): void {
+	const existing = inMemoryIdempotencyCache.get(memKey);
+	if (
+		existing &&
+		existing.action === "in_flight" &&
+		existing.payloadHash === expected.payloadHash &&
+		existing.createdAt === expected.createdAt
+	) {
+		inMemoryIdempotencyCache.delete(memKey);
+	}
 }
 
 export interface DatabaseLookupResult {
@@ -184,19 +206,29 @@ export async function acquireIdempotencyLockInTx(params: {
 				eq(idempotencyKeys.key, idempotencyKey),
 			),
 		)
+		.for("update")
 		.limit(1);
 
 	if (!existing) {
-		await tx.insert(idempotencyKeys).values({
-			clinicId: organizationId,
-			key: idempotencyKey,
-			status: "in_flight",
-			payloadHash,
-			responseCode: 0,
-			responseBody: null,
-			lockedAt: new Date(),
-		});
-		return { kind: "acquired" };
+		const retried = await tx
+			.insert(idempotencyKeys)
+			.values({
+				clinicId: organizationId,
+				key: idempotencyKey,
+				status: "in_flight",
+				payloadHash,
+				responseCode: 0,
+				responseBody: null,
+				lockedAt: new Date(),
+			})
+			.onConflictDoNothing({
+				target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+			})
+			.returning({ id: idempotencyKeys.id });
+		if (retried.length > 0) {
+			return { kind: "acquired" };
+		}
+		return { kind: "conflict", reason: "in_flight" };
 	}
 
 	if (existing.payloadHash && existing.payloadHash !== payloadHash) {
@@ -205,22 +237,35 @@ export async function acquireIdempotencyLockInTx(params: {
 
 	if (existing.status === "in_flight") {
 		if (isLockStale(existing.lockedAt)) {
-			await tx
-				.update(idempotencyKeys)
-				.set({
-					status: "in_flight",
-					payloadHash,
-					responseCode: 0,
-					responseBody: null,
-					lockedAt: new Date(),
-				})
+			const reclaimed = await reclaimStaleLockInTx(
+				tx,
+				organizationId,
+				idempotencyKey,
+				payloadHash,
+			);
+			if (reclaimed) {
+				return { kind: "acquired" };
+			}
+			const [rechecked] = await tx
+				.select()
+				.from(idempotencyKeys)
 				.where(
 					and(
 						eq(idempotencyKeys.clinicId, organizationId),
 						eq(idempotencyKeys.key, idempotencyKey),
 					),
-				);
-			return { kind: "acquired" };
+				)
+				.limit(1);
+			if (rechecked?.payloadHash && rechecked.payloadHash !== payloadHash) {
+				return { kind: "conflict", reason: "collision" };
+			}
+			if (rechecked && rechecked.status !== "in_flight") {
+				return {
+					kind: "replay",
+					statusCode: rechecked.responseCode ?? 200,
+					responseBody: rechecked.responseBody ?? null,
+				};
+			}
 		}
 		return { kind: "conflict", reason: "in_flight" };
 	}
@@ -290,7 +335,7 @@ export type InsertInFlightResult =
 	| { success: false; isConflict: true }
 	| { success: false; isConflict: false; error: unknown };
 
-async function reclaimStaleLockInTx(
+export async function reclaimStaleLockInTx(
 	tx: TenantDb,
 	tenantId: string,
 	idempotencyKey: string,
@@ -312,6 +357,10 @@ async function reclaimStaleLockInTx(
 				eq(idempotencyKeys.key, idempotencyKey),
 				eq(idempotencyKeys.status, "in_flight"),
 				lt(idempotencyKeys.lockedAt, staleCutoff),
+				or(
+					isNull(idempotencyKeys.payloadHash),
+					eq(idempotencyKeys.payloadHash, payloadHash),
+				),
 			),
 		)
 		.returning({ id: idempotencyKeys.id });

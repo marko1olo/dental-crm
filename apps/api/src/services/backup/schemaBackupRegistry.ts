@@ -171,6 +171,7 @@ export interface BackupTableMeta {
 	readonly deferredNullableColumns: readonly string[];
 	readonly parentChainToOrg: readonly FkJoinStep[];
 	buildSelectPageSql(hasCursor: boolean): string;
+	buildTenantWhereSql(alias: string, paramPlaceholder?: string): string;
 	buildDeleteChildSql(): string;
 	buildClearDeferredSql(): string | null;
 	extractDeferredLinks(
@@ -250,12 +251,13 @@ function buildTenantPredicateSql(
 	sqlName: string,
 	alias: string,
 	parentChain: readonly FkJoinStep[],
+	paramPlaceholder = "$1",
 ): string {
 	if (sqlName === "organizations") {
-		return `${alias}."id" = $1`;
+		return `${alias}."id" = ${paramPlaceholder}`;
 	}
 	if (kind === "TENANT_OWNED_DIRECT") {
-		return `${alias}."organization_id" = $1`;
+		return `${alias}."organization_id" = ${paramPlaceholder}`;
 	}
 	const firstStep = parentChain[0];
 	if (!firstStep) {
@@ -275,8 +277,8 @@ function buildTenantPredicateSql(
 	const rootStep = parentChain[parentChain.length - 1];
 	const rootOrgExpr =
 		rootStep?.parentTable === "organizations"
-			? `${rootAlias}."id" = $1`
-			: `${rootAlias}."organization_id" = $1`;
+			? `${rootAlias}."id" = ${paramPlaceholder}`
+			: `${rootAlias}."organization_id" = ${paramPlaceholder}`;
 
 	return (
 		`EXISTS (SELECT 1 FROM "public".${quoteIdent(firstStep.parentTable)} AS p0 ` +
@@ -706,6 +708,16 @@ export function buildSchemaBackupDag(
 				const tupleRight = `(${raw.pkSqlCols.map((_, idx) => `$${idx + 2}`).join(", ")})`;
 				const limitParam = raw.pkSqlCols.length + 2;
 				return `SELECT t.* FROM "public".${quoteIdent(sqlName)} AS t WHERE ${tenantWhere} AND ${tupleLeft} > ${tupleRight} ORDER BY ${orderBySql} LIMIT $${limitParam}`;
+			},
+
+			buildTenantWhereSql(alias: string, paramPlaceholder = "$1"): string {
+				return buildTenantPredicateSql(
+					kind,
+					sqlName,
+					alias,
+					parentChain,
+					paramPlaceholder,
+				);
 			},
 
 			buildDeleteChildSql(): string {

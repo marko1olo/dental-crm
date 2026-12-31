@@ -24,7 +24,7 @@ export function sendConflict(
 			statusCode: 409,
 			error: "Conflict",
 			message:
-				"Запрос уже обрабатывается (in-flight). Пожалуйста, повторите попытку через секунду.",
+				"Запрос уже обрабатывается. Подождите пару секунд и проверьте результат, прежде чем повторять.",
 		});
 	}
 
@@ -32,7 +32,7 @@ export function sendConflict(
 		statusCode: 409,
 		error: "Conflict",
 		message:
-			"Idempotency-Key collision: same key was previously processed with a different request payload.",
+			"Этот ключ повторной отправки уже использовали с другими параметрами запроса. Обновите страницу и повторите действие.",
 	});
 }
 

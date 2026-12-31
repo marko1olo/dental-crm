@@ -10,8 +10,6 @@
  *     `preHandler` / `onSend` / `onError` against `BoundedTtlMap` and `idempotency_keys`.
  */
 
-import { createHash } from "node:crypto";
-import { computePayloadHash } from "@dental/shared";
 import type {
 	FastifyInstance,
 	FastifyPluginAsync,
@@ -21,6 +19,7 @@ import type {
 import fp from "fastify-plugin";
 import { isAutomatedRun } from "../env/requiredEnv.js";
 import {
+	computeRequestIdempotencyPayloadHash,
 	extractIdempotencyKey,
 	extractPgErrorCode,
 	extractTenantId,
@@ -36,6 +35,7 @@ import {
 	cleanupOnUncaughtError,
 	clearInMemoryIdempotencyCache,
 	deleteInMemoryIdempotencyRecord,
+	deleteInMemoryIdempotencyRecordIfMatch,
 	getInMemoryIdempotencyRecord,
 	IDEMPOTENCY_DB_TTL_MS,
 	IDEMPOTENCY_PURGE_INTERVAL_MS,
@@ -230,33 +230,11 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				return reply.send({
 					error: "IdempotencyKeyRequired",
 					message:
-						"Idempotency-Key header (UUIDv7) is required for mutating requests",
+						"Не удалось подтвердить уникальность операции. Обновите страницу и повторите действие.",
 				});
 			}
 
-			const bodyObj: unknown = request.body;
-			const isStreamPayload =
-				typeof bodyObj === "object" &&
-				bodyObj !== null &&
-				"pipe" in bodyObj &&
-				typeof bodyObj.pipe === "function";
-			// Buffer-тело хешируем ПО ФАКТИЧЕСКИМ БАЙТАМ. БЫЛО: hash(длина + content-type)
-			// — два разных файла одного размера на одном route+tenant+key давали
-			// одинаковый payloadHash, и второй запрос получал replay ОТВЕТА ПЕРВОГО
-			// (exactly-once молча возвращал чужой результат). Буфер уже в памяти —
-			// хеширование байтов не нарушает Zero-Buffer. Для стримов перечитать тело
-			// нельзя — hash по длине остаётся осознанным компромиссом.
-			const payloadHash = Buffer.isBuffer(bodyObj)
-				? `${computePayloadHash({
-						contentType: request.headers["content-type"] ?? "",
-					})}:bin:${createHash("sha256").update(bodyObj).digest("hex")}`
-				: isStreamPayload
-					? computePayloadHash({
-							__streamUpload: true,
-							contentType: request.headers["content-type"] ?? "",
-							contentLength: request.headers["content-length"] ?? "",
-						})
-					: computePayloadHash(bodyObj ?? {});
+			const payloadHash = computeRequestIdempotencyPayloadHash(request);
 			const tenantId = extractTenantId(request);
 			const useDatabase =
 				process.env.DENTAL_STATE_PERSISTENCE !== "off" &&
@@ -276,24 +254,26 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				) {
 					deleteInMemoryIdempotencyRecord(memKey);
 				} else {
+					// Never delete a valid cached entry on 409 payload collision.
 					return handleCachedRecord(
 						reply,
 						idempotencyKey,
 						payloadHash,
 						existingMem,
 						retryAfter,
-						() => deleteInMemoryIdempotencyRecord(memKey),
 					);
 				}
 			}
 
+			const inFlightCreatedAt = Date.now();
+			const inFlightMarker = { payloadHash, createdAt: inFlightCreatedAt };
 			setInMemoryIdempotencyRecord(memKey, {
 				idempotencyKey,
 				payloadHash,
 				responseStatus: 0,
 				responseJson: null,
 				action: "in_flight",
-				createdAt: Date.now(),
+				createdAt: inFlightCreatedAt,
 			});
 
 			if (useDatabase && tenantId) {
@@ -315,7 +295,9 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				if (
 					foundDbRecord &&
 					foundDbRecord.status === "in_flight" &&
-					isLockStale(foundDbRecord.lockedAt)
+					isLockStale(foundDbRecord.lockedAt) &&
+					(!foundDbRecord.payloadHash ||
+						foundDbRecord.payloadHash === payloadHash)
 				) {
 					const reclaimed = await reclaimStaleLock(
 						tenantId,
@@ -345,7 +327,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 						payloadHash,
 						foundDbRecord,
 						retryAfter,
-						() => deleteInMemoryIdempotencyRecord(memKey),
+						() => deleteInMemoryIdempotencyRecordIfMatch(memKey, inFlightMarker),
 						(replayedStatus, replayedBody) => {
 							setInMemoryIdempotencyRecord(memKey, {
 								idempotencyKey,
@@ -367,7 +349,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 					payloadHash,
 				);
 				if (!inFlightRes.success) {
-					deleteInMemoryIdempotencyRecord(memKey);
+					deleteInMemoryIdempotencyRecordIfMatch(memKey, inFlightMarker);
 					if (inFlightRes.isConflict) {
 						return sendConflict(reply, idempotencyKey, "in_flight", retryAfter);
 					}

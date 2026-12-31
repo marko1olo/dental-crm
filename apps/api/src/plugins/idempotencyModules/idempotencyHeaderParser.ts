@@ -2,8 +2,51 @@
  * idempotencyHeaderParser.ts — Pure Request Header & Identity Parsers for Idempotency (Layer 1).
  */
 
+import { createHash } from "node:crypto";
+import { computePayloadHash } from "@dental/shared";
 import type { FastifyRequest } from "fastify";
 import { getRequestIdentity } from "../../security/identity.js";
+
+/**
+ * Computes a deterministic SHA-256 hash covering HTTP method, route/path, params,
+ * query (canonical key order), and body (including raw Buffer bytes and stream metadata).
+ * Prevents reusing the same Idempotency-Key with `{}` across two different endpoints or resources.
+ */
+export function computeRequestIdempotencyPayloadHash(
+	request: FastifyRequest,
+): string {
+	const cleanPath = request.url.split("?")[0] || request.url;
+	const routeUrl = request.routeOptions?.url ?? cleanPath;
+	const bodyObj: unknown = request.body;
+	const isStreamPayload =
+		typeof bodyObj === "object" &&
+		bodyObj !== null &&
+		"pipe" in bodyObj &&
+		typeof bodyObj.pipe === "function";
+
+	const normalizedBody: unknown = Buffer.isBuffer(bodyObj)
+		? {
+				__binaryUpload: true,
+				contentType: request.headers["content-type"] ?? "",
+				sha256: createHash("sha256").update(bodyObj).digest("hex"),
+			}
+		: isStreamPayload
+			? {
+					__streamUpload: true,
+					contentType: request.headers["content-type"] ?? "",
+					contentLength: request.headers["content-length"] ?? "",
+				}
+			: (bodyObj ?? {});
+
+	return computePayloadHash({
+		method: request.method.toUpperCase(),
+		routeUrl,
+		path: cleanPath,
+		params: request.params ?? {},
+		query: request.query ?? {},
+		body: normalizedBody,
+	});
+}
 
 export function isValidUuid(id: string): boolean {
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(

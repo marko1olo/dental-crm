@@ -33,7 +33,12 @@ export type NdjsonSnapshotFrame =
 	| { kind: "table_begin"; table: string; deferredCols?: string[] }
 	| { kind: "rows"; table: string; rows: Array<Record<string, unknown>> }
 	| { kind: "table_end"; table: string; rowCount: number; sha256?: string }
-	| { kind: "footer"; totalTables: number; totalRows: number };
+	| {
+			kind: "footer";
+			totalTables: number;
+			populatedTables?: number;
+			totalRows: number;
+	  };
 
 export interface LivePgMigrationState {
 	readonly hasLedger: boolean;
@@ -155,6 +160,9 @@ export function parseNdjsonSnapshotFrame(line: string): NdjsonSnapshotFrame {
 			return {
 				kind: "footer",
 				totalTables: parsed.totalTables,
+				...(typeof parsed.populatedTables === "number"
+					? { populatedTables: parsed.populatedTables }
+					: {}),
 				totalRows: parsed.totalRows,
 			};
 		}
@@ -235,21 +243,22 @@ export async function clearExistingTenantDataReverseOrder(
 	dag: SchemaBackupDag,
 	expectedOrganizationId: string,
 	nonDeletableTables: ReadonlySet<string>,
+	options?: { readonly preserveDrRestoreFlag?: boolean | undefined },
 ): Promise<void> {
 	// Сначала обнуляем отложенные nullable-ссылки для разрыва циклов/self-FK без SUPERUSER
-	for (const tableMeta of dag.orderedTables) {
-		if (tableMeta.isAppendOnly || nonDeletableTables.has(tableMeta.sqlName)) {
-			continue;
-		}
-		const clearSql = tableMeta.buildClearDeferredSql();
-		if (clearSql) {
-			await pgClient.query(clearSql, [expectedOrganizationId]);
-		}
-	}
-
-	// Удаляем строго в обратном топологическом порядке FK DAG (от листьев к корням)
 	await pgClient.query("SELECT set_config('app.dente_dr_restore', 'on', true)");
 	try {
+		for (const tableMeta of dag.orderedTables) {
+			if (tableMeta.isAppendOnly || nonDeletableTables.has(tableMeta.sqlName)) {
+				continue;
+			}
+			const clearSql = tableMeta.buildClearDeferredSql();
+			if (clearSql) {
+				await pgClient.query(clearSql, [expectedOrganizationId]);
+			}
+		}
+
+		// Удаляем строго в обратном топологическом порядке FK DAG (от листьев к корням)
 		for (const tableMeta of [...dag.orderedTables].reverse()) {
 			if (tableMeta.sqlName === "organizations") continue;
 			if (tableMeta.isAppendOnly || nonDeletableTables.has(tableMeta.sqlName)) {
@@ -275,13 +284,15 @@ export async function clearExistingTenantDataReverseOrder(
 			}
 		}
 	} finally {
-		try {
-			await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
-		} catch (resetErr: unknown) {
-			restorerLogger.debug(
-				{ err: safeLogError(resetErr), expectedOrganizationId },
-				"Не удалось сбросить app.dente_dr_restore в finally (транзакция уже в состоянии ошибки)",
-			);
+		if (!options?.preserveDrRestoreFlag) {
+			try {
+				await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
+			} catch (resetErr: unknown) {
+				restorerLogger.debug(
+					{ err: safeLogError(resetErr), expectedOrganizationId },
+					"Не удалось сбросить app.dente_dr_restore в finally (транзакция уже в состоянии ошибки)",
+				);
+			}
 		}
 	}
 }
@@ -334,14 +345,10 @@ async function flushDeferredUpdateBatch(
 		.map((m, idx) => `t.${quoteIdent(m.sqlName)} = v.pk_${idx}`)
 		.join(" AND ");
 
-	let tenantClause = "";
-	if (tableMeta.sqlName === "organizations") {
-		params.push(expectedOrganizationId);
-		tenantClause = ` AND t."id" = $${params.length}`;
-	} else if (tableMeta.kind === "TENANT_OWNED_DIRECT" && tableMeta.hasOrgIdColumn) {
-		params.push(expectedOrganizationId);
-		tenantClause = ` AND t."organization_id" = $${params.length}`;
-	}
+	// Enforces tenant predicate for organizations, TENANT_OWNED_DIRECT, and TENANT_OWNED_CHILD (EXISTS chain)
+	// so even rolsuper=true / rolbypassrls=true connections cannot touch another tenant's row.
+	params.push(expectedOrganizationId);
+	const tenantClause = ` AND ${tableMeta.buildTenantWhereSql("t", `$${params.length}`)}`;
 
 	const sql =
 		`UPDATE "public".${quoteIdent(tableMeta.sqlName)} AS t ` +

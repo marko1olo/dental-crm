@@ -62,8 +62,13 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 
 	let restoredTables = 0;
 	let restoredRows = 0;
+	let totalFrameRows = 0;
 	let headerSeen = false;
-	let footerSeen = false;
+	let footerFrame: {
+		totalTables: number;
+		populatedTables?: number;
+		totalRows: number;
+	} | null = null;
 	let txStarted = false;
 	let openedHandle: StreamingSnapshotSourceHandle | null = null;
 
@@ -110,6 +115,7 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 
 		const tableHashes = new Map<string, crypto.Hash>();
 		const tableCounts = new Map<string, number>();
+		const seenTableEnds = new Set<string>();
 
 		try {
 			for await (const line of rl) {
@@ -132,8 +138,10 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 
 					await pgClient.query("BEGIN");
 					txStarted = true;
+					// Keep app.dente_dr_restore='on' for the entire restore transaction (clear + Pass 1 + Pass 2 + sequences)
+					// so sync_change_log triggers do not flood during Disaster Recovery.
 					await pgClient.query(
-						"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('plan_cache_mode', 'force_custom_plan', true)",
+						"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true), set_config('plan_cache_mode', 'force_custom_plan', true)",
 						[expectedOrganizationId],
 					);
 
@@ -142,10 +150,24 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 						dag,
 						expectedOrganizationId,
 						nonDeletableTables,
+						{ preserveDrRestoreFlag: true },
 					);
 				} else if (frame.kind === "table_begin") {
 					if (!headerSeen) {
 						throw new Error("Corrupted snapshot: table_begin appeared before header");
+					}
+					if (footerFrame) {
+						throw new Error("Corrupted snapshot: table_begin appeared after footer");
+					}
+					if (!dag.bySqlName.has(frame.table)) {
+						throw new Error(
+							`Incompatible backup archive: unknown table "${frame.table}" is not present in schema DAG`,
+						);
+					}
+					if (seenTableEnds.has(frame.table)) {
+						throw new Error(
+							`Corrupted snapshot: duplicate table_begin for table "${frame.table}"`,
+						);
 					}
 					tableHashes.set(frame.table, crypto.createHash("sha256"));
 					tableCounts.set(frame.table, 0);
@@ -153,12 +175,20 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 					if (!headerSeen) {
 						throw new Error("Corrupted snapshot: rows appeared before header");
 					}
+					if (footerFrame) {
+						throw new Error("Corrupted snapshot: rows appeared after footer");
+					}
+					const meta = dag.bySqlName.get(frame.table);
+					if (!meta) {
+						throw new Error(
+							`Incompatible backup archive: unknown table "${frame.table}" is not present in schema DAG`,
+						);
+					}
 					const hash = tableHashes.get(frame.table);
 					if (hash) {
 						hash.update(`${line}\n`, "utf8");
 					}
-					const meta = dag.bySqlName.get(frame.table);
-					if (!meta || frame.rows.length === 0) continue;
+					if (frame.rows.length === 0) continue;
 
 					const pendingDeferred: DeferredLinkRecord[] = [];
 					for (let i = 0; i < frame.rows.length; i += RESTORE_BATCH_ROWS) {
@@ -182,6 +212,11 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 						await writeDeferredLinkLine(deferredOut, link);
 					}
 				} else if (frame.kind === "table_end") {
+					if (!dag.bySqlName.has(frame.table)) {
+						throw new Error(
+							`Incompatible backup archive: unknown table "${frame.table}" is not present in schema DAG`,
+						);
+					}
 					const expectedCount = tableCounts.get(frame.table) ?? 0;
 					if (expectedCount !== frame.rowCount) {
 						throw new Error(
@@ -196,9 +231,23 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 							);
 						}
 					}
+					seenTableEnds.add(frame.table);
+					totalFrameRows += frame.rowCount;
 					if (frame.rowCount > 0) restoredTables += 1;
 				} else if (frame.kind === "footer") {
-					footerSeen = true;
+					if (!headerSeen) {
+						throw new Error("Corrupted snapshot: footer appeared before header");
+					}
+					if (footerFrame) {
+						throw new Error("Corrupted snapshot: duplicate footer frame");
+					}
+					footerFrame = {
+						totalTables: frame.totalTables,
+						...(frame.populatedTables !== undefined
+							? { populatedTables: frame.populatedTables }
+							: {}),
+						totalRows: frame.totalRows,
+					};
 				}
 			}
 		} finally {
@@ -217,9 +266,28 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 			await verifyCompleted();
 		}
 
-		if (!headerSeen || !footerSeen || !txStarted) {
+		if (!headerSeen || !footerFrame || !txStarted) {
 			throw new Error(
 				"Incomplete backup stream: missing DENTETB2 header or footer before COMMIT",
+			);
+		}
+
+		if (footerFrame.totalTables !== seenTableEnds.size) {
+			throw new Error(
+				`Corrupted backup stream: footer totalTables mismatch (expected ${footerFrame.totalTables}, got ${seenTableEnds.size})`,
+			);
+		}
+		if (
+			footerFrame.populatedTables !== undefined &&
+			footerFrame.populatedTables !== restoredTables
+		) {
+			throw new Error(
+				`Corrupted backup stream: footer populatedTables mismatch (expected ${footerFrame.populatedTables}, got ${restoredTables})`,
+			);
+		}
+		if (footerFrame.totalRows !== totalFrameRows) {
+			throw new Error(
+				`Corrupted backup stream: footer totalRows mismatch (expected ${footerFrame.totalRows}, got ${totalFrameRows})`,
 			);
 		}
 
@@ -236,6 +304,7 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 
 		await syncRestoredSequencesInTx(pgClient, dag);
 
+		await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
 		await pgClient.query("COMMIT");
 		txStarted = false;
 		return { restoredTables, restoredRows };

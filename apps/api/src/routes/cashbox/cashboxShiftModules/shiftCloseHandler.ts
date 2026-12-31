@@ -223,6 +223,9 @@ export async function handleCloseCashShift(
 			};
 		}
 
+		// Check accounting period in Phase 1 BEFORE claiming shifts or calling physical KKT closeShift (no phantom Z-report in closed period).
+		await assertAccountingPeriodOpen(tx, orgId, now);
+
 		const effectiveCashierFullName = await resolveEffectiveCashierFullName(
 			tx,
 			orgId,
@@ -342,10 +345,15 @@ export async function handleCloseCashShift(
 				);
 			}
 
-			const closingShifts =
+			// Global lock order matches cashboxLedgerStage / cashTransferRoutes / advanceRefundOp / acquiringGatewayService:
+			// ALWAYS lock cash_boxes (ORDER BY id ASC FOR UPDATE) BEFORE cash_box_shifts (ORDER BY id ASC FOR UPDATE) to avoid ABBA deadlock 40P01.
+			const candidateShifts =
 				preflight.claimedShiftIds.length > 0
 					? await tx
-							.select()
+							.select({
+								id: cashBoxShifts.id,
+								cashBoxId: cashBoxShifts.cashBoxId,
+							})
 							.from(cashBoxShifts)
 							.where(
 								and(
@@ -355,13 +363,9 @@ export async function handleCloseCashShift(
 								),
 							)
 							.orderBy(asc(cashBoxShifts.id))
-							.for("update")
 					: [];
 
-			const closed: (typeof cashBoxShifts.$inferSelect)[] = [];
-			const now = new Date();
-
-			const boxIds = [...new Set(closingShifts.map((s) => s.cashBoxId))];
+			const boxIds = [...new Set(candidateShifts.map((s) => s.cashBoxId))].sort();
 			const boxes =
 				boxIds.length > 0
 					? await tx
@@ -372,6 +376,36 @@ export async function handleCloseCashShift(
 							.for("update")
 					: [];
 			const boxMap = new Map(boxes.map((b) => [b.id, b]));
+
+			const closingShifts =
+				candidateShifts.length > 0
+					? await tx
+							.select()
+							.from(cashBoxShifts)
+							.where(
+								and(
+									eq(cashBoxShifts.organizationId, orgId),
+									inArray(
+										cashBoxShifts.id,
+										candidateShifts.map((s) => s.id),
+									),
+									eq(cashBoxShifts.status, "closing"),
+								),
+							)
+							.orderBy(asc(cashBoxShifts.id))
+							.for("update")
+					: [];
+
+			for (const shift of closingShifts) {
+				if (!boxMap.has(shift.cashBoxId)) {
+					throw new Error(
+						`CashBoxLockMismatch: shift ${shift.id} references unlocked cash box ${shift.cashBoxId}`,
+					);
+				}
+			}
+
+			const closed: (typeof cashBoxShifts.$inferSelect)[] = [];
+			const now = new Date();
 
 			let primaryResult: Awaited<ReturnType<typeof reconcileSingleShift>> | undefined;
 			await assertAccountingPeriodOpen(tx, orgId, now);

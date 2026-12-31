@@ -541,7 +541,7 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 	await pgClient.query("BEGIN");
 	try {
 		await pgClient.query(
-			"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+			"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('app.dente_dr_restore', 'on', true)",
 			[snapshotOrgId],
 		);
 
@@ -550,6 +550,7 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 			dag,
 			snapshotOrgId,
 			nonDeletableTables,
+			{ preserveDrRestoreFlag: true },
 		);
 
 		for (const tableMeta of dag.orderedTables) {
@@ -591,6 +592,7 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 
 		await syncRestoredSequencesInTx(pgClient, dag);
 
+		await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
 		await pgClient.query("COMMIT");
 		return { restoredTables, restoredRows };
 	} catch (err) {
