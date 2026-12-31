@@ -23,6 +23,7 @@
 
 import { z } from "zod";
 import { kopecksToNumericString } from "../money.js";
+import { formatInClinicTz, resolveClinicTimeZone } from "../time/clinicTime.js";
 import { generateSecureUuid } from "../utils/idGenerators.js";
 
 // ─── 1. Relationship Kinds & Inverse Mapping ──────────────────────────────────
@@ -832,6 +833,7 @@ export interface LegalGuardianConsentA4Params {
 	readonly documentGrounds?: string | null | undefined;
 	readonly scopeOfTreatment?: string | null | undefined;
 	readonly consentDateIso?: string | null | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly doctorFullName?: string | null | undefined;
 	readonly notes?: string | null | undefined;
 }
@@ -868,14 +870,33 @@ export interface DepositDeductionAuthResult {
 	readonly failureReason?: string | undefined;
 }
 
-function formatRelationshipDateRu(dateStr?: string | undefined): string {
+const RELATIONSHIP_YMD_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function formatRelationshipDateRu(
+	dateStr?: string | undefined,
+	clinicTimezone?: string | undefined,
+): string {
 	if (!dateStr) return "Не указана";
-	const date = new Date(dateStr);
+	const trimmed = dateStr.trim();
+	if (!trimmed) return "Не указана";
+	const ymdMatch = RELATIONSHIP_YMD_ONLY_RE.exec(trimmed);
+	if (ymdMatch) {
+		const year = Number.parseInt(ymdMatch[1] ?? "", 10);
+		const month = Number.parseInt(ymdMatch[2] ?? "", 10);
+		const day = Number.parseInt(ymdMatch[3] ?? "", 10);
+		const probe = new Date(Date.UTC(year, month - 1, day));
+		if (
+			probe.getUTCFullYear() === year &&
+			probe.getUTCMonth() === month - 1 &&
+			probe.getUTCDate() === day
+		) {
+			return `${ymdMatch[3]}.${ymdMatch[2]}.${ymdMatch[1]}`;
+		}
+		return dateStr;
+	}
+	const date = new Date(trimmed);
 	if (Number.isNaN(date.getTime())) return dateStr;
-	const day = String(date.getDate()).padStart(2, "0");
-	const month = String(date.getMonth() + 1).padStart(2, "0");
-	const year = date.getFullYear();
-	return `${day}.${month}.${year}`;
+	return formatInClinicTz(date, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
 }
 
 export function isPediatricGuardianRequired(patientAgeYears: number): boolean {
@@ -899,7 +920,10 @@ export function formatLegalGuardianConsentA4Protocol(
 	const scope = (params.scopeOfTreatment || "Оказание первичной медико-санитарной специализированной стоматологической помощи").trim();
 	const doctor = (params.doctorFullName || "Лечащий врач-стоматолог").trim();
 	const relLabel = getRelationshipLabelRu(params.relationshipType);
-	const dateStr = formatRelationshipDateRu(params.consentDateIso || new Date().toISOString());
+	const dateStr = formatRelationshipDateRu(
+		params.consentDateIso || new Date().toISOString(),
+		params.clinicTimezone,
+	);
 
 	const sep = "=".repeat(78);
 	const sub = "-".repeat(78);
@@ -999,6 +1023,8 @@ export function formatKinshipSummaryA4(
 	relationships: PatientRelationship[],
 	patientName: string,
 	clinicName?: string | undefined,
+	clinicTimezone?: string | undefined,
+	referenceDate?: Date | string | undefined,
 ): string {
 	const safeName = typeof patientName === "string" && patientName.trim()
 		? patientName.trim()
@@ -1017,7 +1043,11 @@ export function formatKinshipSummaryA4(
 	lines.push("РЕЕСТР РОДСТВЕННЫХ ОТНОШЕНИЙ, ПРАВ ПОДПИСИ И СОГЛАСИЙ (СТ. 20 № 323-ФЗ, 54-ФЗ)");
 	lines.push(separator);
 	lines.push(`Пациент: ${safeName}`);
-	lines.push(`Дата формирования реестра: ${formatRelationshipDateRu(new Date().toISOString())}`);
+	const generatedAtIso =
+		referenceDate instanceof Date
+			? referenceDate.toISOString()
+			: (referenceDate || new Date().toISOString());
+	lines.push(`Дата формирования реестра: ${formatRelationshipDateRu(generatedAtIso, clinicTimezone)}`);
 	lines.push(`Всего зарегистрировано связей: ${safeList.length}`);
 	lines.push(separator);
 	lines.push("");

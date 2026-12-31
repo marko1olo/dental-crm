@@ -246,7 +246,7 @@ describe("CoreFlow Debt SSOT + UUIDv7 Invoice Numbers", () => {
 			snapshotServiceCategory: null,
 			toothCode: it.toothCode,
 			quantity: 1,
-			unitPriceRub: kopecksToRubles(Number(it.unitPriceKopecks)),
+			unitPriceRub: kopecksToRubles(it.unitPriceKopecks),
 			discountRub: 0,
 			status: it.status,
 			plannedDoctorUserId: null,

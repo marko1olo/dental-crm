@@ -123,6 +123,49 @@ export function formatPassportString(p?: PassportStringPayload | null | undefine
 	return "серия ______ № __________, выдан ____________________________________________________, дата «___» _________ _____ г., код подразделения: _________";
 }
 
+const CITY_MARKER_RE = /(?:^|[,;\s])(?:г\.\s*|(?:г|город)\s+)([^,;]+)/i;
+const REGION_OR_COUNTRY_SEGMENT_RE =
+	/(?:^|[\s.,;-])(?:россия|рф|российская\s+федерация|область|обл|край|республика|респ|р-н|район|автономный\s+округ|ао)(?=$|[\s.,;-])/i;
+const STREET_OR_BUILDING_SEGMENT_RE =
+	/(?:^|[\s.,;-])(?:ул|улица|пр-?кт|пр|проспект|пер|переулок|бул|б-р|бульвар|пл|площадь|ш|шоссе|наб|набережная|проезд|туп|тупик|аллея|линия|микрорайон|мкр|д|дом|к|корп|корпус|стр|строение|кв|оф|офис|пом|помещение|эт|этаж|литера|лит)(?=$|[\s.,;-])/i;
+
+/**
+ * Extracts a bare city/locality name from a free-form Russian/CIS address string
+ * without inventing placeholders or prepending "г. " (returns "" for empty,
+ * bracket placeholders like "[Заполнить]", postal-only, region-only, or street-only inputs).
+ */
+export function extractCityFromAddress(address?: string | null): string {
+	if (typeof address !== "string") return "";
+	const trimmed = address.trim();
+	if (!trimmed || trimmed.startsWith("[")) return "";
+
+	const markerMatch = CITY_MARKER_RE.exec(trimmed);
+	if (markerMatch?.[1]) {
+		const candidate = markerMatch[1].trim();
+		if (
+			candidate &&
+			!candidate.startsWith("[") &&
+			!REGION_OR_COUNTRY_SEGMENT_RE.test(candidate) &&
+			!STREET_OR_BUILDING_SEGMENT_RE.test(candidate) &&
+			/^[\p{L}]/u.test(candidate)
+		) {
+			return candidate;
+		}
+		return "";
+	}
+
+	const parts = trimmed.split(/[,;]+/);
+	for (const rawPart of parts) {
+		const part = rawPart.trim();
+		if (!part || part.startsWith("[")) continue;
+		if (/\d/.test(part) || REGION_OR_COUNTRY_SEGMENT_RE.test(part)) continue;
+		if (STREET_OR_BUILDING_SEGMENT_RE.test(part)) return "";
+		if (!/^[\p{L}]/u.test(part)) continue;
+		return part;
+	}
+	return "";
+}
+
 export function formatAddressString(addr?: string | null): string {
 	if (addr && addr.trim()) return addr.trim();
 	return "____________________________________________________________________________________";

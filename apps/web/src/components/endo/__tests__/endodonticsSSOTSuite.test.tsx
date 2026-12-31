@@ -125,7 +125,7 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 
 			assert.equal(typeof breakdown1Canal.totalKopecks, "bigint", "Total kopecks must be BigInt");
 			assert.ok(breakdown1Canal.totalKopecks > 0n);
-			assert.equal(breakdown1Canal.totalRubles, kopecksToRubles(Number(breakdown1Canal.totalKopecks)));
+			assert.equal(breakdown1Canal.totalRubles, kopecksToRubles(breakdown1Canal.totalKopecks));
 
 			for (const s of breakdown1Canal.services) {
 				assert.equal(typeof s.priceKopecks, "bigint", `Service ${s.code} price must be BigInt`);

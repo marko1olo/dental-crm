@@ -76,6 +76,7 @@ export {
 	formatRubles,
 	formatKopecksToRubles,
 	formatKopecksToRub,
+	formatKopecksForInput,
 	kopecksToNumericString,
 	parseKopecks,
 	assertIntegerKopecks,
@@ -114,6 +115,7 @@ export * from "./omniPlatformAdapter.js";
 export { formatSnils, isValidSnils, normalizeSnils } from "./utils/snils.js";
 export {
 	escapeHtml,
+	extractCityFromAddress,
 	isDangerousPrintUri,
 	sanitizePrintCssText,
 	sanitizePrintHtml,

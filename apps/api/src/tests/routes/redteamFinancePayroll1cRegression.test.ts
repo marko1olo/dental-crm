@@ -161,8 +161,8 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					organizationId: c.organizationId,
 					status: c.status,
 					quantity: c.quantity,
-					unitPriceRub: kopecksToRubles(Number(c.unitPriceKopecks ?? 0)),
-					discountRub: kopecksToRubles(Number(c.discountKopecks ?? 0)),
+					unitPriceRub: kopecksToRubles(c.unitPriceKopecks ?? 0n),
+					discountRub: kopecksToRubles(c.discountKopecks ?? 0n),
 				}));
 				const rawPays = await tx
 					.select()
@@ -170,7 +170,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					.where(eq(payments.patientId, patientId));
 				const pays = rawPays.map((p) => ({
 					...p,
-					amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
+					amountRub: kopecksToRubles(p.amountKopecks ?? 0n),
 				}));
 				return buildPatientLedger(patientId, charges, pays, { organizationId: orgId });
 			});

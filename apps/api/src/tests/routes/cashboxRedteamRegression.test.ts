@@ -424,7 +424,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 
 		// Verify close-shift parity: expected cash in drawer = startBalance + 5000 - 1500
 		const expectedCashRub =
-			kopecksToRub(Number(openMainShift.startBalanceKopecks)) + 5000 - 1500;
+			kopecksToRub(openMainShift.startBalanceKopecks) + 5000 - 1500;
 		const closeRes = await app.inject({
 			method: "POST",
 			url: "/api/cashbox/shift/close",
@@ -551,7 +551,7 @@ describe("Cashbox / Fiscal / Shifts Red Team Regressions", () => {
 		assert.equal(Number(shiftAfterDelete.expenseTotalKopecks), 0);
 
 		// Close shifts with countedCashRub matching mainBox startBalance; cashless shift must not mismatch!
-		const expectedCashRub = kopecksToRub(Number(shiftAfterDelete.startBalanceKopecks));
+		const expectedCashRub = kopecksToRub(shiftAfterDelete.startBalanceKopecks);
 		const closeRes = await app.inject({
 			method: "POST",
 			url: "/api/cashbox/shift/close",

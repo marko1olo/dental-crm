@@ -409,6 +409,32 @@ export function kopecksToNumericString(kopecks: Kopecks | bigint): string {
 	return `${negative ? "-" : ""}${wholeStr}.${fracStr}`;
 }
 
+/**
+ * Formats integer kopecks (`bigint | number`) as an editable plain decimal ruble string
+ * without IEEE-754 float drift or `Number(bigint)` precision loss
+ * (e.g. `150000n -> "1500"`, `150050n -> "1500.5"`, `150055n -> "1500.55"`, `-150000n -> "-1500"`, `0n -> "0"`).
+ * Throws `RangeError` for unsafe `number` inputs (including floats rounding above `Number.MAX_SAFE_INTEGER`)
+ * and `Error` for `NaN`/`Infinity`.
+ */
+export function formatKopecksForInput(kopecks: bigint | number): string {
+	let whole: bigint | Kopecks;
+	if (typeof kopecks === "bigint") {
+		whole = kopecks;
+	} else {
+		if (!Number.isFinite(kopecks)) {
+			throw new Error(
+				`Копейки должны быть конечным числом, получено: ${kopecks}`,
+			);
+		}
+		const rounded = Math.round(kopecks);
+		whole = toExactKopecks(Object.is(rounded, -0) ? 0 : rounded);
+	}
+	const raw = kopecksToNumericString(whole);
+	if (raw.endsWith(".00")) return raw.slice(0, -3);
+	if (raw.endsWith("0")) return raw.slice(0, -1);
+	return raw;
+}
+
 /** Целые рубли из копеек. Бросает, если копейки не делятся на 100 без остатка. */
 export function kopecksToWholeRubles(kopecks: Kopecks | bigint): number {
 	assertWholeKopecks(kopecks);
