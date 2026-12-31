@@ -42,7 +42,8 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
               >
                 <span
                   style={{
-                    background: 'rgba(255, 255, 255, 0.25)',
+                    background: 'var(--primary-strong)',
+                    color: 'var(--primary-fg)',
                     padding: '1px 5px',
                     borderRadius: '3px',
                     fontWeight: 600,
@@ -53,7 +54,8 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
                 {ctx.activeTooth !== null && ctx.activeTooth !== undefined && (
                   <span
                     style={{
-                      background: 'rgba(255, 255, 255, 0.25)',
+                      background: 'var(--primary-strong)',
+                      color: 'var(--primary-fg)',
                       padding: '1px 5px',
                       borderRadius: '3px',
                       fontWeight: 600,
@@ -65,7 +67,8 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
                 {shortPatientCode && (
                   <span
                     style={{
-                      background: 'rgba(255, 255, 255, 0.25)',
+                      background: 'var(--primary-strong)',
+                      color: 'var(--primary-fg)',
                       padding: '1px 5px',
                       borderRadius: '3px',
                     }}

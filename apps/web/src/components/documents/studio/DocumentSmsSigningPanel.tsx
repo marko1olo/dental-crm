@@ -227,7 +227,7 @@ export const DocumentSmsSigningPanel: React.FC<DocumentSmsSigningPanelProps> = (
 
 					{errorText && (
 						<div
-							className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-700 dark:text-rose-300"
+							className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] px-2.5 py-1.5 text-[11px] text-[var(--bad-fg)]"
 							role="alert"
 							data-testid="sms-signing-error"
 						>

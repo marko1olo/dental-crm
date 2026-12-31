@@ -21,7 +21,7 @@ export function MobileDocumentItemStatus({ doc }: { doc: GeneratedDocument }) {
 	if (isDraft) {
 		return (
 			<span
-				className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
+				className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70"
 				title="Черновик, ожидает подписи"
 			>
 				<Clock size={12} aria-hidden="true" />
@@ -31,7 +31,7 @@ export function MobileDocumentItemStatus({ doc }: { doc: GeneratedDocument }) {
 	}
 	if (isVoided) {
 		return (
-			<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+			<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]">
 				<AlertCircle size={12} aria-hidden="true" />
 				<span>Аннулирован</span>
 			</span>

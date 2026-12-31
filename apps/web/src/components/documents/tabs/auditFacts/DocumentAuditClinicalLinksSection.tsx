@@ -60,7 +60,7 @@ export const DocumentAuditClinicalLinksSection: React.FC<DocumentAuditClinicalLi
 				{blockersOrWarnings.length > 0 && (
 					<div className="flex flex-col gap-1.5">
 						{blockersOrWarnings.map((note) => (
-							<div key={String(note)} className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 p-2 px-3 rounded-lg border border-amber-500/30">
+							<div key={String(note)} className="flex items-center gap-2 text-xs text-[var(--warn-fg)] bg-[var(--warn-bg)] p-2 px-3 rounded-lg border border-[var(--warn-fg)]/70">
 								<AlertCircle className="w-3.5 h-3.5 shrink-0" />
 								<span>{humanizeDocumentAuditText(String(note))}</span>
 							</div>

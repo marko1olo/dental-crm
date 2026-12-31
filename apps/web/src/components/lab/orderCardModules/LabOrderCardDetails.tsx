@@ -82,12 +82,12 @@ export function LabOrderCardDetails({
 						</span>
 					)}
 					{isLocked && (
-						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)]/45">
 							Зафиксирован у пациента
 						</span>
 					)}
 					{order.isWarrantyRework && (
-						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 flex items-center gap-1">
+						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] flex items-center gap-1">
 							<AlertOctagon className="w-3 h-3" /> Переделка по гарантии 0 ₽
 						</span>
 					)}

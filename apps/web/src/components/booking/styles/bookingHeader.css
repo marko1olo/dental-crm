@@ -44,8 +44,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	background: rgba(255, 255, 255, 0.22);
-	color: #ffffff;
+	background: var(--primary-strong);
+	color: var(--primary-fg);
 	padding: 2px 8px;
 	border-radius: 9999px;
 	font-size: 0.6875rem;

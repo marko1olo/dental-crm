@@ -27,20 +27,20 @@ export function MobileDocumentItemIcon({ kind }: { kind: DocumentKind }) {
 	}
 	if (kind === "tax_deduction_certificate" || kind === "payment_invoice" || kind === "payment_receipt") {
 		return (
-			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--warn-bg)] text-[var(--warn-fg)]">
 				<Receipt size={18} aria-hidden="true" />
 			</div>
 		);
 	}
 	if (kind === "dental_medical_card_043u" || kind === "orthodontic_medical_card_043_1u") {
 		return (
-			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+			<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--info-bg)] text-[var(--info-fg)]">
 				<DentalForm043 size={18} aria-hidden="true" />
 			</div>
 		);
 	}
 	return (
-		<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-slate-500/10 text-slate-600 dark:text-slate-400">
+		<div className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
 			<FileText size={18} aria-hidden="true" />
 		</div>
 	);

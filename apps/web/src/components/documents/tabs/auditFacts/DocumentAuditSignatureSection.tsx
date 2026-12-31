@@ -64,8 +64,8 @@ export const DocumentAuditSignatureSection: React.FC<DocumentAuditSignatureSecti
 						</div>
 					</div>
 				) : (
-					<div className="p-2.5 px-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-xs text-[var(--ink)]">
-						<AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+					<div className="p-2.5 px-3 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-fg)]/70 flex items-center gap-2 text-xs text-[var(--ink)]">
+						<AlertCircle className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 						<span>Подпись пациента ожидает фиксации. Для завершения выдачи выберите «Выдать на бумаге».</span>
 					</div>
 				)}
