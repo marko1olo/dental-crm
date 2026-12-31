@@ -1,10 +1,24 @@
 # 🛡️ DENTE CRM — Реестр Инквизиции Тестовой Инфраструктуры (Test Suites Inquisition Registry)
 
-> Статус документа: Активный / Single Source of Truth (SSOT) — **обновлён `2026-12-31` (`HEAD = 0b4f8d0325`, `DocsSync-Wave37` / `Batch370`)**
+> Статус документа: Активный / Single Source of Truth (SSOT) — **обновлён `2026-12-31` (`HEAD = 22fb30845f`, `DocsSync-Wave38` / `Batch383`)**
 > Мандаты: Мандат 8a (T.A.R.S. 100% честность), Мандат 8s (CRM против трения), Мандат 8aj (Ось №7: Искоренение regex-тестов исходников), Мандат 8af (Изоляция тестов), Мандат 8d / 8zr (Ноль глотания ошибок).
 > Роль инквизитора: Главный Санитар Тестовой Инфраструктуры и Red Team Инквизитор Тестов (L2 Domain Lead).
 >
-> ### Свежие `6Г`-сьюты `Wave37` (`B347`, `B352..B364`, `2026-12-31`, `HEAD = 0b4f8d0325`)
+> ### Свежие `6Г`-сьюты `Wave38` (`B361`, `B366..B369`, `B371..B374`, `B376`, `B377`, `2026-12-31`, `HEAD = 22fb30845f`)
+> - **✅ `batch377SemanticSoftAlertsPart1AndDocBadges6G.test.tsx`** (`22fb30845f`, `14/14 mut`, `5/5 ×2`, `55/55 regress`) — `bg-(rose|emerald|amber)-50` в `10` экранах + `PatientHeaderDocBadges` + `Ceph` darkroom + `Повторить` в `DentalLabOrdersViewSwitch`.
+> - **✅ `batch376VisitSettingsStagePipelineBadgesZero6G.test.tsx`** (`ef6a3d9151`, `13/13 mut`, `5/5 ×2`, `54/54 regress`) — `0/0` `(emerald|rose|amber)-500/15` вне `schedule/`, `bg-[var(--paper)]` внутри `--teal-surface`, `formatPatientInitials`, `max-md:44px`.
+> - **✅ `batch374TimeseriesBigIntTabularParserSafeJsonField6G.test.ts` + `toothConnectionsAndTimeline6G.test.ts`** (`d537a48410`, `10/10 mut`, `6/6 ×2`, `toothConnections 6/6 PASS`, `withTxLocalRlsTesterRole`) — `BigInt` `financialTimeseriesBuilder`, `Number(formatKopecksToRubles(` `0/0`, `(field: ...)`, миграция с `12` legacy `signToken` на `issueStaffSession`.
+> - **✅ `batch369ShiftBigIntHelpersCuratorPhantom6G.test.ts` + `batch369HeaderBadgeAndHud6G.test.tsx`** (`c7e894d67b`, `10/10 mut`, `5/5+5/5 ×2`) — `requireSafeKopecksNumber`, снятие фантомов кассира/куратора, `PatientHeaderBalanceBadge`/`formatPatientInitials` в `PatientTopHeader`, `HudDetails`.
+> - **✅ `batch373RecallShiftTzOrthoDateLabWarrantyDarkCss6G.test.tsx`** (`fae9abd228`, `10/10 mut`, `7/7 ×2`) — `clinicTimezone` в `recalls/`, ISO `Ortho activationDate`, невалидные `YYYY-MM-DD`, `ActionConfirmDiffBox` CSS `line-clamp-4`.
+> - **✅ `batch372NdflZeroLabTzCitySsot6G.test.ts` + `batch372ConsentCityYoAndPlanUi6G.test.tsx`** (`88c1befc87`, `12/12 mut`, `5/5+4/4 ×2`) — pure-`BigInt` НДФЛ (`kopecksToRub*(Number(` `0/0`), `ROT-037` и 3-TZ в `labScheduleIntegration`, `extractCityFromAddress`, `4` `ё`, `TreatmentPlanStudioModal:487`, `createPortal`.
+> - **✅ `batch371RadDarkroomZeroResidualAndPanoTest6G.test.tsx`** (`51c5b48dbe`, `12/12 mut`, `7/7 PASS`) — `0` смонтированных `bg-(amber|emerald|rose|sky|slate|blue)-(500/15|950|900/90)` в `radiology/`, `DARKROOM_TOKEN_SCOPE` на `CbctTunerPlayground`/мобильный `CbctRightSidebar`, синхронизирован **`cbctPanoramicCurvePanel.test.tsx`**.
+> - **✅ `batch367TicketsAndTasksRouteCallers6G.test.tsx`** (`0095c43a77`, `10/10 mut`, `4/4 ×2`) — `POST /api/patients/:patientId/tickets` + полный `GET/POST/PATCH/DELETE /api/tasks`, `check-route-callers EXIT 0`.
+> - **✅ `batch368DemoGalleryGeneralInfoRefusalTests6G.test.tsx`** (`389d43d5f9`, `11/11 mut`, `61/61 regress`) — `RegistryNotesCard`, `DemoCaseMediaGallery`, `AppointmentRefusalBanner`; **закрыты поломки:** `batch64ImplantPassportCascadeSurgeryYo.test.tsx`, `scheduleGridSSOT.test.tsx`, `scheduleTouchInnovations.test.tsx`, сохранены живые проверки в `patientAnamnesisAutonomyWave50.test.tsx` и `clinicalFrictionKillerWave44.test.tsx`.
+> - **✅ `batch361BundlesClientSchemaAndOdontoFallbacks6G.test.tsx`** (`0dcf01c0e8`, `8/8 mut`, `5/5 ×2`, `17/17 regress`) — nullable overflow DTO, сохранение черновика при `4xx`/overflow, `odontogram/` `var(--*, #hex|rgba) = 0/0`.
+> - **✅ `batch366SemanticBadgesWave2Tailwind6G.test.tsx`** (`1c627e67af`, `18/18 mut`, `5/5 ×2`, `94/94 regress`) — `15` non-rad `500/15` модулей, `JawOcclusionPresetCard` AA (`ocean`/`emerald`).
+> - **🔴 Известный долг инструментов:** `scripts/quality-ratchet.mjs` не поддерживает флаг `--files`; `cbctPanoramicCurvePanel`, `batch64`, `scheduleGridSSOT`, `scheduleTouchInnovations`, `patientAnamnesisAutonomyWave50`, `clinicalFrictionKillerWave44` **закрыты в `B368`/`B371`**.
+>
+> ### Предыдущие `6Г`-сьюты `Wave37` (`B347`, `B352..B364`, `2026-12-31`, `HEAD = 0b4f8d0325`)
 > - **✅ `Batch347` (`0b4f8d0325`, `12` ф., `10/10 PASS`, `HEAD`)** — `apps/web/src` `kopecksToRubles(Number(` `24 → 0`, реэкспорт `formatKopecksForInput` из `@dental/shared`.
 > - **✅ `batch352ApiResidualKopecksAndPdnLeap6G.test.ts`** (`92bf8b4f97`, `15/15 mut`, `7/7 ×2`) — residual API `kopecksToRub*(Number(` → `0/0`, leap-year `pdnComplianceAndLnaService`, discount-wipe `treatmentPlanUpsertSchema`.
 > - **✅ `batch355ClinicalTasksUnifiedCrudRls6G.test.ts` + `batch355ClinicalTasksNoSplitBrainAndEmblem6G.test.tsx`** (`87746ac51f`, `5/5 mut`, `3/3+24/24 ×2`) — единый CRUD `/api/clinical/tasks*` (`FORCE RLS` + `evaluateClinicalAccess` + `idempotency` + `ROT-058 404`) + Unicode эмблема.
@@ -14,7 +28,7 @@
 > - **✅ `batch364RadDarkroomResidualAndViewerCss6G.test.tsx`** (`b543d9f363`, `9/9 mut`, `4/4 ×2`) — `DARKROOM_TOKEN_SCOPE` и `imagingStyles/viewer/` `0` hex/фолбэков.
 > - **✅ `batch363RelTzYoExtractCity6G.test.ts`** (`5337a9f9af`, `13/13 mut`, `5/5 ×2`, `100/100 regress`) — `formatRelationshipDateRu` TZ, `extractCityFromAddress`, `formatKopecksForInput`, `7` `ё`, последние `7` тестовых `kopecksToRub*(Number(` → `0`.
 > - **✅ `batch362PrintBigIntOrthoMonthOrderAndTz6G.test.tsx`** (`4b58956af6`, `10/10 mut`, `7/7 ×2`) — последние `3` `typeof bigint Number()` в печати, инверсия финального месяца `OrthodonticTimeline`, `clinicTimezone` в `recall/warranty/smartBooking`.
-> - **🔴 Известные pre-existing поломки (не скрывать!):** `batch64ImplantPassportCascadeSurgeryYo.test.tsx:320` (`#5eead4` vs `var(--teal-text)`), `scheduleGridSSOT.test.tsx:332`, `scheduleTouchInnovations.test.tsx` (t5), `SomaticAnamnesisCard` (`patientAnamnesisAutonomyWave50.test.tsx`, `clinicalFrictionKillerWave44.test.tsx`), `cbctPanoramicCurvePanel.test.tsx:217,252,464` (в работе `B371`). *(В WT также присутствуют свежие сьюты `batch361`, `batch365..369`.)*
+> - *(Поломки `batch64`, `scheduleGridSSOT`, `scheduleTouchInnovations`, `patientAnamnesisAutonomyWave50`, `clinicalFrictionKillerWave44`, `cbctPanoramicCurvePanel` из `Wave37` закрыты в `B368` `389d43d5f9` и `B371` `51c5b48dbe`.)*
 
 ---
 

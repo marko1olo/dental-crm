@@ -1,6 +1,9 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-31` (`HEAD = 4b58956af6`, `DocsSync-Wave37` / `Batch370` — `B355` ✅ поверх `B350`/`B181`):**
+> **Срез `2026-12-31` (`HEAD = d537a48410`, `DocsSync-Wave38` / `Batch383` — `B367` ✅ поверх `B355`):**
+> - **✅ `0095c43a77` (`B367`, `7` ф., `10/10 mut`, `4/4 ×2`, `AST=0`) — `check-route-callers EXIT 0`:** **`0` внутренних сирот**, **`ZERO_UI = 0/0`**, **`MAX_MULTIPLE_IMPLEMENTATIONS`: `HEAD 224 → WT 222`** (`scripts/check-route-callers.mjs:1053`). Подключены: `POST /api/patients/:patientId/tickets` (`PatientCardTicketsSection.tsx` через `patientsApi.ts`) и полный `GET/POST/PATCH/DELETE /api/tasks` (`CtPlanningTaskBoardPanel.tsx` через `doctorWorkbenchApi.ts`; удалён фантомный `localStorage`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 4b58956af6`, `DocsSync-Wave37` / `Batch370` — `B355` ✅ поверх `B350`/`B181`):*
 > - **✅ `87746ac51f` (`B355`, `12` ф., `5/5 mut`, `3/3+24/24 ×2`, `AST=0`) — P1 Split-Brain `ClinicalTasksPanel` закрыт:** все `5` операций панели сведены на единый контур **`/api/clinical/tasks*`** (`apps/api/src/routes/clinicalRoutes/clinicalTreatmentHandlers.ts:181-182` `GET`, `:224-225` `POST`, `:331-332` `PATCH`, `:344-345` `DELETE`; `evaluateClinicalAccess` + `idempotency` + `ROT-058 404`); клиент в `apps/web/src/services/doctorWorkbenchApi.ts` подключён в `useClinicalTasksState.ts`.
 > - **🟡 Открыто (`B367` в WT):** вскрыты **`3` хвоста `check-route-callers.mjs`** (в работе `batch367TicketsAndTasksRouteCallers6G.test.tsx`).
 >
