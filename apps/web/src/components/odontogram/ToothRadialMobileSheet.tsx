@@ -71,7 +71,7 @@ export const ToothRadialMobileSheet: React.FC<ToothRadialMobileSheetProps> = ({
 			onClick={(e) => e.stopPropagation()}
 		>
 			<div
-				className="w-9 h-[5px] rounded-full bg-[var(--line-strong,rgba(150,150,150,0.4))] mx-auto mb-1 cursor-grab active:cursor-grabbing hover:opacity-100 transition-opacity"
+				className="w-9 h-[5px] rounded-full bg-[var(--line-strong)] mx-auto mb-1 cursor-grab active:cursor-grabbing hover:opacity-100 transition-opacity"
 				title="Потяните вниз для закрытия"
 			/>
 			<ToothRadialHeader

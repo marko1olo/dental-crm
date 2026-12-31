@@ -79,8 +79,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 				}
 			>
 				{scanLoadError ? (
-					<span className="flex items-center gap-1.5 font-semibold text-[var(--warn-fg,#b45309)]">
-						<Camera size={13} className="shrink-0" />
+					<span className="flex items-center gap-1.5 font-semibold text-[var(--warn-fg)]">
+						<Camera size={13} className="shrink-0 text-current" />
 						<span>Снимок · Повторить</span>
 					</span>
 				) : toothScanThumbnail ? (
@@ -90,7 +90,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					</span>
 				) : (
 					<span className="flex items-center gap-1.5 font-semibold">
-						<Camera size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />
+						<Camera size={13} className="shrink-0 text-[var(--ink-muted)]" />
 						<span>Снимок RVG</span>
 					</span>
 				)}
@@ -103,7 +103,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					className={secondaryBtnCls}
 					title={toothNumber !== undefined ? `Заказать в ЗТЛ: зуб ${toothNumber}` : "Заказать в ЗТЛ"}
 					data-testid="radial-menu-footer-order-lab-btn"
-					leftIcon={<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />}
+					leftIcon={<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted)]" />}
 				>
 					<span>Заказать в ЗТЛ</span>
 				</DenteButton>
@@ -121,7 +121,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold text-[var(--teal-text)] hover:bg-[var(--teal-surface)] border-[var(--teal-border)] shadow-2xs"
 					data-testid="radial-menu-footer-surgery-passport-btn"
 					title={toothNumber !== undefined ? `Паспорт имплантата #${toothNumber} / Хирургия` : "Паспорт имплантата / Хирургия"}
-					leftIcon={<DentalImplant size={13} className="shrink-0 text-[var(--teal-text)]" />}
+					leftIcon={<DentalImplant size={13} className="shrink-0 text-current" />}
 				>
 					<span>Паспорт имплантата</span>
 				</DenteButton>
@@ -132,7 +132,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onOpenTherapy(); onClose(); }}
 					className={secondaryBtnCls}
-					leftIcon={<DentalHandpiece size={13} />}
+					leftIcon={<DentalHandpiece size={13} className="shrink-0 text-current" />}
 				>
 					<span>Терапия</span>
 				</DenteButton>
@@ -143,7 +143,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onAddToInvoice(); onClose(); }}
 					className={secondaryBtnCls}
-					leftIcon={<Coins size={13} className="text-[var(--ink-muted,#64748b)]" />}
+					leftIcon={<Coins size={13} className="shrink-0 text-[var(--ink-muted)]" />}
 				>
 					<span>В смету</span>
 				</DenteButton>
@@ -154,7 +154,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onOpenEndo(); onClose(); }}
 					className={secondaryBtnCls}
-					leftIcon={<EndoFileCanal size={13} />}
+					leftIcon={<EndoFileCanal size={13} className="shrink-0 text-current" />}
 				>
 					<span>Каналы</span>
 				</DenteButton>

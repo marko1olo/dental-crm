@@ -46,7 +46,7 @@ export const getToothColors = (
 		fill: enamelHealthy,
 		crownFill: enamelHealthy,
 		rootFill: rootDentin,
-		stroke: "var(--tooth-root-stroke, #94a3b8)",
+		stroke: "var(--tooth-root-stroke)",
 		opacity: "1",
 		badgeColor: "#10b981",
 		badgeBg: "rgba(16, 185, 129, 0.12)",

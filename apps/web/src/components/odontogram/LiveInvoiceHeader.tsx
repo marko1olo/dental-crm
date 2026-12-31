@@ -12,10 +12,10 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 	onClose,
 }) => {
 	return (
-		<div className="flex items-center justify-between p-3.5 border-b border-[var(--border,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
+		<div className="flex items-center justify-between p-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2">
 				<div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-					<Coins size={18} />
+					<Coins size={18} className="shrink-0 text-current" />
 				</div>
 				<div>
 					<h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
@@ -24,7 +24,7 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 							{itemsCount} поз.
 						</span>
 					</h3>
-					<p className="text-xs text-[var(--muted,#64748b)]">
+					<p className="text-xs text-[var(--muted)]">
 						Каталог услуг · Авторасчёт по зубной формуле
 					</p>
 				</div>

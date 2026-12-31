@@ -42,7 +42,7 @@
 	z-index: 10;
 }
 .tooth-svg-wrapper.selected {
-	background-color: var(--teal-soft, rgba(13, 148, 136, 0.14));
+	background-color: var(--teal-soft);
 	outline: 2px solid var(--primary);
 	outline-offset: 2px;
 	box-shadow: 0 0 20px -2px rgba(13, 148, 136, 0.45);

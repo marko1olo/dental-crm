@@ -7,6 +7,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import {
 	formatInClinicTz,
+	formatKopecksToRub,
 	rublesToKopecks,
 	kopecksToRubles,
 	resolveClinicTimeZone,
@@ -34,6 +35,7 @@ import {
 	setPlanDiscountModeApi,
 	updateTreatmentPlanStageApi,
 	updateTreatmentPlanStatusApi,
+	type ApplyClinicalBundleResponse,
 	type PlanPriceFreezeStatusResponse,
 	type TreatmentPlanDiscountMode,
 } from "../../../services/treatmentPlansApi";
@@ -187,6 +189,129 @@ export interface SavedTreatmentPlanOption {
 }
 
 const PLAN_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXACT_INT_KOPECKS_RE = /^-?\d+$/;
+const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+export function formatBundleKopecksDisplay(
+	safeKopecks: number | null | undefined,
+	exactKopecks?: string | undefined,
+): string {
+	if (exactKopecks !== undefined && EXACT_INT_KOPECKS_RE.test(exactKopecks)) {
+		return formatKopecksToRub(BigInt(exactKopecks));
+	}
+	if (typeof safeKopecks === "number" && Number.isSafeInteger(safeKopecks)) {
+		return formatKopecksToRub(safeKopecks);
+	}
+	return "—";
+}
+
+export function resolveAppliedClinicalBundleItems(
+	applied: ApplyClinicalBundleResponse,
+	bundle: ClinicalBundleDefinition,
+	toothNumber?: number | undefined,
+):
+	| {
+			readonly ok: true;
+			readonly items: TreatmentPlanItem[];
+			readonly totalKopecks: number;
+	  }
+	| {
+			readonly ok: false;
+			readonly errorMessage: string;
+			readonly exactTotalDisplay: string;
+	  } {
+	const hasUnsafeItem = applied.items.some(
+		(it) =>
+			it.isSafeExactRub === false ||
+			it.priceKopecks === null ||
+			it.unitPriceKopecks === null,
+	);
+	let exactSumBigInt = 0n;
+	let canSumExact = true;
+	for (const it of applied.items) {
+		const itemExact =
+			it.priceKopecksExact !== undefined && EXACT_INT_KOPECKS_RE.test(it.priceKopecksExact)
+				? BigInt(it.priceKopecksExact)
+				: typeof it.priceKopecks === "number" && Number.isSafeInteger(it.priceKopecks)
+					? BigInt(it.priceKopecks)
+					: null;
+		if (itemExact === null) {
+			canSumExact = false;
+		} else {
+			exactSumBigInt += itemExact;
+		}
+	}
+	const sumOverflowsSafeRange =
+		canSumExact &&
+		(exactSumBigInt < MIN_SAFE_KOPECKS_BIGINT || exactSumBigInt > MAX_SAFE_KOPECKS_BIGINT);
+
+	if (
+		hasUnsafeItem ||
+		applied.isSafeExactRub === false ||
+		applied.totalKopecks === null ||
+		sumOverflowsSafeRange
+	) {
+		const fallbackExact =
+			applied.totalKopecksExact !== undefined && EXACT_INT_KOPECKS_RE.test(applied.totalKopecksExact)
+				? applied.totalKopecksExact
+				: canSumExact
+					? exactSumBigInt.toString()
+					: undefined;
+		const exactTotalDisplay = formatBundleKopecksDisplay(applied.totalKopecks, fallbackExact);
+		const errorMessage =
+			exactTotalDisplay !== "—"
+				? `Сумма пакета (${exactTotalDisplay}) превышает допустимый предел для расчёта в плане лечения. Пакет не добавлен — проверьте цены услуг в прейскуранте.`
+				: "Стоимость позиций пакета превышает допустимый предел для расчёта в плане лечения. Пакет не добавлен — проверьте цены услуг в прейскуранте.";
+		return { ok: false, errorMessage, exactTotalDisplay };
+	}
+
+	const items: TreatmentPlanItem[] = applied.items.map((it, idx) => {
+		const safePriceKopecks = it.priceKopecks;
+		if (safePriceKopecks === null || !Number.isSafeInteger(safePriceKopecks)) {
+			throw new Error("Некорректная сумма позиции клинического пакета.");
+		}
+		const priceRub = kopecksToRubles(safePriceKopecks);
+		const unitPriceRub =
+			typeof it.unitPriceKopecks === "number" && Number.isSafeInteger(it.unitPriceKopecks)
+				? kopecksToRubles(it.unitPriceKopecks)
+				: priceRub;
+		const matchedBundleItem =
+			bundle.items.find(
+				(bItem) =>
+					bItem.serviceCode === it.serviceCode ||
+					(it.code804n && bItem.code804n === it.code804n),
+			) ?? bundle.items[idx];
+		const resolvedTooth = it.toothNumber ?? toothNumber;
+		return {
+			id: it.id,
+			priceId: it.priceId ?? (it.serviceCode || it.code804n),
+			name: it.name,
+			category: it.category || "Общие",
+			code804n: it.code804n || it.serviceCode,
+			serviceCode: it.serviceCode,
+			priceRub,
+			unitPriceRub,
+			amountKopecks: safePriceKopecks,
+			discountRub:
+				it.discountKopecks !== undefined
+					? kopecksToRubles(it.discountKopecks)
+					: 0,
+			quantity: it.quantity || 1,
+			stageKind: "stage_custom",
+			...(resolvedTooth !== undefined ? { toothNumber: resolvedTooth } : {}),
+			...(matchedBundleItem?.materials ? { materials: matchedBundleItem.materials } : {}),
+			...(it.fromCatalog !== undefined ? { fromCatalog: it.fromCatalog } : {}),
+			...(it.isDraft !== undefined ? { isDraft: it.isDraft } : {}),
+			...(it.requiresManualPricing !== undefined
+				? { requiresManualPricing: it.requiresManualPricing }
+				: {}),
+			isCompleted: false,
+		};
+	});
+
+	return { ok: true, items, totalKopecks: Number(exactSumBigInt) };
+}
 
 function normalizeServerPlanStatus(raw: string | null | undefined): ServerTreatmentPlanStatus {
 	if (raw === "Active" || raw === "Approved" || raw === "Completed" || raw === "Rejected") {
@@ -495,12 +620,19 @@ export function useStudioPlanLifecycle({
 		return () => ctrl.abort();
 	}, [isOpen, patientId, teeth]);
 
+	const toMobilityGrade = (raw: number): 0 | 1 | 2 | 3 => {
+		if (raw <= 0) return 0;
+		if (raw === 1) return 1;
+		if (raw === 2) return 2;
+		return 3;
+	};
+
 	const studioTeethData = useMemo<readonly OdontogramToothData[]>(() => {
 		if (teeth && teeth.length > 0) {
 			return teeth.map((t) => ({
 				toothNumber: t.toothNumber,
 				state: toCanonicalToothState(t.state),
-				...(t.mobility !== undefined ? { mobility: t.mobility as 0 | 1 | 2 | 3 } : {}),
+				...(t.mobility !== undefined ? { mobility: toMobilityGrade(t.mobility) } : {}),
 				...(t.boneLossLevel !== undefined ? { boneLossLevel: t.boneLossLevel } : {}),
 			}));
 		}
@@ -1200,10 +1332,10 @@ export function useStudioPlanLifecycle({
 	// 4. Добавление клинического пакета в этапы плана (через POST /api/clinical-bundles/apply)
 	const handleAddBundleToStages = useCallback(
 		async (bundle: ClinicalBundleDefinition, toothNumber?: number) => {
-			setHydratedAlternativeTiers(null);
 			setApprovalErrorMessage(null);
 
 			let serverItems: TreatmentPlanItem[] | null = null;
+			let resolvedServerTotalKopecks: number | null = null;
 			let resolvedTitle = bundle.title;
 			let serverUnresolvedMessage: string | null = null;
 			const validPlanId =
@@ -1219,6 +1351,12 @@ export function useStudioPlanLifecycle({
 						...(validPatientId ? { patientId: validPatientId } : {}),
 						...(validPlanId ? { planId: validPlanId } : {}),
 					});
+					const resolved = resolveAppliedClinicalBundleItems(applied, bundle, toothNumber);
+					if (!resolved.ok) {
+						setApprovalErrorMessage(resolved.errorMessage);
+						showToast(resolved.errorMessage, "error", 5000);
+						return;
+					}
 					resolvedTitle = applied.bundleTitle || bundle.title;
 					if (
 						(applied.requiresManualPricing || (applied.unresolvedServices?.length ?? 0) > 0) &&
@@ -1226,44 +1364,8 @@ export function useStudioPlanLifecycle({
 					) {
 						serverUnresolvedMessage = applied.messageRu.trim();
 					}
-					serverItems = applied.items.map((it, idx) => {
-						const priceRub = kopecksToRubles(it.priceKopecks);
-						const unitPriceRub =
-							it.unitPriceKopecks !== undefined
-								? kopecksToRubles(it.unitPriceKopecks)
-								: priceRub;
-						const matchedBundleItem =
-							bundle.items.find(
-								(bItem) =>
-									bItem.serviceCode === it.serviceCode ||
-									(it.code804n && bItem.code804n === it.code804n),
-							) ?? bundle.items[idx];
-						return {
-							id: it.id,
-							priceId: it.priceId ?? (it.serviceCode || it.code804n),
-							name: it.name,
-							category: it.category || "Общие",
-							code804n: it.code804n || it.serviceCode,
-							serviceCode: it.serviceCode,
-							priceRub,
-							unitPriceRub,
-							amountKopecks: it.priceKopecks,
-							discountRub:
-								it.discountKopecks !== undefined
-									? kopecksToRubles(it.discountKopecks)
-									: 0,
-							quantity: it.quantity || 1,
-							stageKind: "stage_custom",
-							toothNumber: it.toothNumber ?? toothNumber,
-							...(matchedBundleItem?.materials ? { materials: matchedBundleItem.materials } : {}),
-							...(it.fromCatalog !== undefined ? { fromCatalog: it.fromCatalog } : {}),
-							...(it.isDraft !== undefined ? { isDraft: it.isDraft } : {}),
-							...(it.requiresManualPricing !== undefined
-								? { requiresManualPricing: it.requiresManualPricing }
-								: {}),
-							isCompleted: false,
-						};
-					});
+					serverItems = resolved.items;
+					resolvedServerTotalKopecks = resolved.totalKopecks;
 					if (validPlanId) {
 						emitClinicEvent("treatment-plan:updated", {
 							planId: validPlanId,
@@ -1310,16 +1412,20 @@ export function useStudioPlanLifecycle({
 					isCompleted: false,
 				}));
 
-			const stageTotalKopecks = newItems.reduce(
-				(acc, it) =>
-					acc +
-					(typeof it.amountKopecks === "number"
-						? it.amountKopecks
-						: rublesToKopecks(it.priceRub)),
-				0,
-			);
+			const stageTotalKopecks =
+				resolvedServerTotalKopecks !== null
+					? resolvedServerTotalKopecks
+					: newItems.reduce(
+							(acc, it) =>
+								acc +
+								(typeof it.amountKopecks === "number"
+									? it.amountKopecks
+									: rublesToKopecks(it.priceRub)),
+							0,
+						);
 
 			const displayTitle = stripBundleTitlePrefix(resolvedTitle);
+			setHydratedAlternativeTiers(null);
 			setStages((prevStages) => {
 				const stageTitle = `${displayTitle || "Клинический пакет"}${toothNumber ? ` (зуб ${toothNumber})` : ""}`;
 				const newStage: TreatmentPlanStage = {

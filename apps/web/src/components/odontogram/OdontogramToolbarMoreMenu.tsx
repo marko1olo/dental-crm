@@ -99,7 +99,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					{...props}
 					onCloseMenu={() => props.setIsMoreMenuOpen(false)}
 				/>
-				<div className="h-[1px] bg-[var(--line,#e2e8f0)]" />
+				<div className="h-[1px] bg-[var(--line)]" />
 				<MoreMenuDisplayModes
 					showWisdomTeeth={props.showWisdomTeeth}
 					setShowWisdomTeeth={props.setShowWisdomTeeth}

@@ -24,15 +24,15 @@ export const LiveInvoiceItemsList: React.FC<LiveInvoiceItemsListProps> = ({
 	if (baseItems.length === 0) {
 		return (
 			<div className="flex-1 overflow-y-auto p-3 space-y-2 max-h-[380px]">
-				<div className="flex flex-col items-center justify-center py-12 text-center text-[var(--muted,#64748b)]">
+				<div className="flex flex-col items-center justify-center py-12 text-center text-[var(--muted)]">
 					<Calculator
 						size={36}
-						className="mb-2 opacity-40 text-cyan-600 dark:text-cyan-400"
+						className="mb-2 opacity-40 shrink-0 text-cyan-600 dark:text-cyan-400"
 					/>
 					<p className="text-sm font-semibold text-[var(--ink)]">
 						Все зубы интактны (здоровы)
 					</p>
-					<p className="text-xs max-w-xs mt-1 text-[var(--muted,#64748b)]">
+					<p className="text-xs max-w-xs mt-1 text-[var(--muted)]">
 						Отметьте патологии на формуле, чтобы позиции автоматически
 						добавились в смету
 					</p>
@@ -53,8 +53,8 @@ export const LiveInvoiceItemsList: React.FC<LiveInvoiceItemsListProps> = ({
 			))}
 
 			{baseItems.length > visibleItemsLimit && (
-				<div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper-soft,var(--paper,#ffffff))] border border-[var(--border,#cbd5e1)] text-xs">
-					<span className="text-[var(--muted,#64748b)] font-medium">
+				<div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
+					<span className="text-[var(--muted)] font-medium">
 						Показано {visibleBaseItems.length} из {baseItems.length} позиций
 					</span>
 					<div className="flex items-center gap-1.5">

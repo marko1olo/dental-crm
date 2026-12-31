@@ -27,10 +27,10 @@ export const LiveInvoiceSummaryFooter: React.FC<
 	onPrint,
 }) => {
 	return (
-		<div className="p-3.5 border-t border-[var(--border,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] space-y-3">
+		<div className="p-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
 			<div className="space-y-1">
 				{totalDiscountKopecks > 0 && (
-					<div className="flex items-center justify-between text-xs text-[var(--muted,#64748b)] font-medium">
+					<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium">
 						<span>Сумма без скидки:</span>
 						<span className="dente-money line-through font-sans tabular-nums">
 							{grossTotalPrice.toLocaleString("ru-RU")} ₽
@@ -45,7 +45,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 						</span>
 					</div>
 				)}
-				<div className="flex items-center justify-between text-sm font-bold pt-1 border-t border-[var(--border,#cbd5e1)]">
+				<div className="flex items-center justify-between text-sm font-bold pt-1 border-t border-[var(--line)]">
 					<span className="text-[var(--ink)]">Итого к оплате:</span>
 					<span className="dente-money text-lg font-black text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 						{netTotalPrice.toLocaleString("ru-RU")} ₽
@@ -60,7 +60,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onCreateInvoice}
 					title="Создать официальный счёт на оплату в кассу"
-					leftIcon={<Receipt className="w-4 h-4 shrink-0" />}
+					leftIcon={<Receipt className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>В кассу</span>
 				</DenteButton>
@@ -70,7 +70,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onOpenFiscalModal}
 					title="Принять оплату и выдать кассовый чек"
-					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>Кассовый чек</span>
 				</DenteButton>
@@ -80,7 +80,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onExportToPlan}
 					title="Перенести услуги сметы в комплексный план лечения пациента"
-					leftIcon={<Zap className="w-4 h-4 shrink-0" />}
+					leftIcon={<Zap className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>В план</span>
 				</DenteButton>
@@ -90,7 +90,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onPrint}
 					title="Распечатать смету или сохранить в PDF"
-					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>Печать</span>
 				</DenteButton>

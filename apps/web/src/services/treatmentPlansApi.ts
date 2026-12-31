@@ -400,7 +400,9 @@ export async function sendTreatmentPlanTelegramFollowupApi(
 	return { ...(messageId ? { messageId } : {}), message };
 }
 
-const appliedClinicalBundleItemSchema = z
+const exactIntegerKopecksStringSchema = z.string().regex(/^-?\d+$/);
+
+export const appliedClinicalBundleItemSchema = z
 	.object({
 		id: z.string(),
 		bundleId: z.string().optional(),
@@ -410,12 +412,14 @@ const appliedClinicalBundleItemSchema = z
 		name: z.string(),
 		category: z.string().optional(),
 		toothNumber: z.number().nullable().optional(),
-		priceKopecks: z.number(),
-		unitPriceKopecks: z.number().optional(),
-		discountKopecks: z.number().optional(),
-		priceRub: z.number().optional(),
-		unitPriceRub: z.number().optional(),
-		discountRub: z.number().optional(),
+		priceKopecks: z.number().finite().nullable(),
+		unitPriceKopecks: z.number().finite().nullable().optional(),
+		priceKopecksExact: exactIntegerKopecksStringSchema.optional(),
+		discountKopecks: z.number().finite().optional(),
+		priceRub: z.number().finite().nullable().optional(),
+		unitPriceRub: z.number().finite().nullable().optional(),
+		discountRub: z.number().finite().optional(),
+		isSafeExactRub: z.boolean().optional(),
 		quantity: z.number().optional(),
 		phase: z.number().optional(),
 		stageKind: z.string().optional(),
@@ -425,7 +429,30 @@ const appliedClinicalBundleItemSchema = z
 		isDraft: z.boolean().optional(),
 		requiresManualPricing: z.boolean().optional(),
 	})
-	.passthrough();
+	.passthrough()
+	.superRefine((val, ctx) => {
+		if (val.priceKopecks === null && val.priceKopecksExact === undefined) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["priceKopecksExact"],
+				message: "priceKopecksExact is required when priceKopecks is null",
+			});
+		}
+		if (val.unitPriceKopecks === null && val.priceKopecksExact === undefined) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["priceKopecksExact"],
+				message: "priceKopecksExact is required when unitPriceKopecks is null",
+			});
+		}
+		if (val.isSafeExactRub === true && (val.priceKopecks === null || val.priceRub === null)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["isSafeExactRub"],
+				message: "isSafeExactRub cannot be true when safe numeric price fields are null",
+			});
+		}
+	});
 
 const unresolvedClinicalBundleServiceSchema = z
 	.object({
@@ -435,21 +462,49 @@ const unresolvedClinicalBundleServiceSchema = z
 	})
 	.passthrough();
 
-const applyClinicalBundleResponseSchema = z
+export const applyClinicalBundleResponseSchema = z
 	.object({
 		success: z.boolean(),
 		bundleId: z.string(),
 		bundleTitle: z.string(),
 		toothNumber: z.number().nullable().optional(),
-		totalKopecks: z.number(),
-		totalRub: z.number().optional(),
+		totalKopecks: z.number().finite().nullable(),
+		totalRub: z.number().finite().nullable().optional(),
+		totalKopecksExact: exactIntegerKopecksStringSchema.optional(),
+		isSafeExactRub: z.boolean().optional(),
 		itemsCount: z.number(),
 		items: z.array(appliedClinicalBundleItemSchema),
 		requiresManualPricing: z.boolean().optional(),
 		unresolvedServices: z.array(unresolvedClinicalBundleServiceSchema).optional(),
 		messageRu: z.string().optional(),
 	})
-	.passthrough();
+	.passthrough()
+	.superRefine((val, ctx) => {
+		if (val.totalKopecks === null && val.totalKopecksExact === undefined) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["totalKopecksExact"],
+				message: "totalKopecksExact is required when totalKopecks is null",
+			});
+		}
+		if (val.isSafeExactRub === true && (val.totalKopecks === null || val.totalRub === null)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["isSafeExactRub"],
+				message: "isSafeExactRub cannot be true when total numeric fields are null",
+			});
+		}
+		if (
+			val.isSafeExactRub === true &&
+			val.items.some((item) => item.isSafeExactRub === false || item.priceKopecks === null)
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["isSafeExactRub"],
+				message: "isSafeExactRub cannot be true when any item overflows safe range",
+			});
+		}
+	});
 
 export type ApplyClinicalBundleResponse = z.infer<typeof applyClinicalBundleResponseSchema>;
 

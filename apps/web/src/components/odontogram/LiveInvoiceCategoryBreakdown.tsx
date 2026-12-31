@@ -15,9 +15,9 @@ export const LiveInvoiceCategoryBreakdown: React.FC<
 	if (entries.length === 0) return null;
 
 	return (
-		<div className="px-3 py-2 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--border,#cbd5e1)] flex flex-wrap items-center gap-1.5 text-xs">
-			<span className="text-[var(--muted,#64748b)] font-semibold flex items-center gap-1">
-				<Layers size={12} /> Разделы:
+		<div className="px-3 py-2 bg-[var(--paper-soft)] border-b border-[var(--line)] flex flex-wrap items-center gap-1.5 text-xs">
+			<span className="text-[var(--muted)] font-semibold flex items-center gap-1">
+				<Layers size={12} className="shrink-0 text-current" /> Разделы:
 			</span>
 			{entries.map(([cat, stat]) => (
 				<span

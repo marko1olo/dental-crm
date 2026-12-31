@@ -40,7 +40,7 @@ export const Tooth46SingleView: React.FC<Tooth46SingleViewProps> = ({
 	onChangeCariesType,
 	onChangeCariesDepth,
 }) => {
-	const card = "bg-[var(--paper-strong,#f8fafc)] border-[var(--line,#e2e8f0)]";
+	const card = "bg-[var(--paper-strong)] border-[var(--line)]";
 
 	return (
 		<>

@@ -24,7 +24,7 @@ export function getPathologyToothColors(state: string, idPrefix?: string): Tooth
 
 	switch (state) {
 		case "Healthy":
-			return visual(enamelHealthy, enamelHealthy, rootDentin, "var(--tooth-root-stroke, #94a3b8)", "#10b981", "#059669", "rgba(16, 185, 129, 0.12)");
+			return visual(enamelHealthy, enamelHealthy, rootDentin, "var(--tooth-root-stroke)", "#10b981", "#059669", "rgba(16, 185, 129, 0.12)");
 		case "Caries":
 		case "caries":
 			return visual(cariesGrad, cariesGrad, rootDentin, "#d97706", "#f59e0b", "#b45309", "rgba(245, 158, 11, 0.15)");
@@ -45,7 +45,7 @@ export function getPathologyToothColors(state: string, idPrefix?: string): Tooth
 			return visual(titaniumGrad, zirconiaGrad, titaniumGrad, "#64748b", "#64748b", "#475569", "rgba(100, 116, 139, 0.15)", "1", true);
 		case "Missing":
 		case "missing":
-			return { fill: "transparent", crownFill: "none", rootFill: "none", stroke: "var(--tooth-root-stroke, #94a3b8)", opacity: "0.12", isMissing: true, badgeColor: "#64748b", badgeBg: "rgba(100, 116, 139, 0.15)", badgeText: "#475569" };
+			return { fill: "transparent", crownFill: "none", rootFill: "none", stroke: "var(--tooth-root-stroke)", opacity: "0.12", isMissing: true, badgeColor: "#64748b", badgeBg: "rgba(100, 116, 139, 0.15)", badgeText: "#475569" };
 		case "Retained":
 			return visual(enamelHealthy, enamelHealthy, rootDentin, "#8b5cf6", "#8b5cf6", "#7c3aed", "rgba(139, 92, 246, 0.15)", "0.85");
 		case "Root":

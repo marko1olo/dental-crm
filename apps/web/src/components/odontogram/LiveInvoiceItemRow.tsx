@@ -18,16 +18,16 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 	const itemSubtotal = item.price * item.quantity;
 
 	return (
-		<div className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[var(--paper-soft,var(--paper,#ffffff))] border border-[var(--border,#cbd5e1)] hover:border-cyan-500/50 hover:bg-[var(--paper-strong,var(--paper,#ffffff))] transition-all">
+		<div className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:border-cyan-500/50 hover:bg-[var(--paper-strong)] transition-all">
 			<div className="flex flex-col gap-0.5 flex-1 min-w-0">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className="text-xs font-black text-cyan-700 dark:text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20 font-mono">
 						#{item.toothNumber}
 					</span>
-					<span className="text-xs text-[var(--muted,#64748b)] font-mono font-semibold">
+					<span className="text-xs text-[var(--muted)] font-mono font-semibold">
 						{item.code}
 					</span>
-					<span className="text-xs px-1.5 py-0.2 rounded-md bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#64748b)] font-bold border border-[var(--border,#cbd5e1)]">
+					<span className="text-xs px-1.5 py-0.2 rounded-md bg-[var(--paper-strong)] text-[var(--muted)] font-bold border border-[var(--line)]">
 						{item.category}
 					</span>
 				</div>
@@ -35,7 +35,7 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 					{item.title}
 				</span>
 				<div className="flex items-center gap-2 mt-1">
-					<div className="flex items-center gap-1 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--border,#cbd5e1)] rounded-md px-1 py-0.5">
+					<div className="flex items-center gap-1 bg-[var(--paper-strong)] border border-[var(--line)] rounded-md px-1 py-0.5">
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -67,7 +67,7 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 						onClick={() => onExcludeItem(itemKey)}
 						className="text-rose-500 hover:text-rose-600 ml-1"
 						title="Исключить из сметы"
-						leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+						leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0 text-current" />}
 					>
 						<span>Убрать</span>
 					</DenteButton>
@@ -78,7 +78,7 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 					{itemSubtotal.toLocaleString("ru-RU")} ₽
 				</span>
 				{item.quantity > 1 && (
-					<div className="dente-money text-xs text-[var(--muted,#64748b)] font-sans tabular-nums font-semibold">
+					<div className="dente-money text-xs text-[var(--muted)] font-sans tabular-nums font-semibold">
 						{item.price.toLocaleString("ru-RU")} ₽/ед.
 					</div>
 				)}

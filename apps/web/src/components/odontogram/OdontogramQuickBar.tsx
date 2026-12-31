@@ -131,14 +131,14 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								? "odontogram-tools-trigger-btn--active"
 								: ""
 						}`}
-						leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />}
+						leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />}
 						title="Смета приёма и расчёт услуг"
 						data-testid="toolbar-live-invoice-btn"
 						aria-pressed={props.isLiveInvoiceOpen}
 					>
 						<span className="font-bold">Смета</span>
 						{props.liveGrossTotalRub !== undefined && props.liveGrossTotalRub > 0 && (
-							<span className="hidden sm:inline-flex dente-money font-sans tabular-nums text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text,var(--accent-text))]">
+							<span className="hidden sm:inline-flex dente-money font-sans tabular-nums text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)]">
 								{props.liveGrossTotalRub.toLocaleString("ru-RU")} ₽
 							</span>
 						)}

@@ -14,9 +14,9 @@ export const LiveInvoiceDiscountToolbar: React.FC<
 	LiveInvoiceDiscountToolbarProps
 > = ({ discountPercent, isDiscountCustom, onSetQuickDiscount }) => {
 	return (
-		<div className="px-3.5 py-2 bg-[var(--paper-strong,var(--paper,#ffffff))] border-b border-[var(--border,#cbd5e1)] flex items-center justify-between gap-2 text-xs">
-			<span className="text-xs font-semibold text-[var(--muted,#64748b)] flex items-center gap-1">
-				<Percent size={12} /> Скидка:
+		<div className="px-3.5 py-2 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center justify-between gap-2 text-xs">
+			<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1">
+				<Percent size={12} className="shrink-0 text-current" /> Скидка:
 			</span>
 			<div className="flex items-center gap-1 overflow-x-auto pb-0.5">
 				{QUICK_DISCOUNTS.map((pct) => {
@@ -32,7 +32,7 @@ export const LiveInvoiceDiscountToolbar: React.FC<
 								isSelected
 									? pct === 100
 										? "!bg-emerald-600 !text-white !border-emerald-700"
-										: "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--primary))]"
+										: "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text)]"
 									: ""
 							}`}
 							title={
