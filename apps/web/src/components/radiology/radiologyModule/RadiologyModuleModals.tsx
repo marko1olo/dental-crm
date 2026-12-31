@@ -12,9 +12,14 @@ import { HotFolderIntakeModal } from "../HotFolderIntakeModal.js";
 import { CtSelectorModal } from "../CtSelectorModal.js";
 import { RadiologyReferralModal } from "../RadiologyReferralModal.js";
 import { RadiologyPatientSearchModal, DEFAULT_TACTILE_FILTERS, type RadiologyTactileFilterState } from "../RadiologyPatientSearchModal.js";
-import { convertImagingStudyToRadiologyStudy } from "../archive/radiologyStudyAdapter.js";
+import { convertImagingStudyToRadiologyStudy, type AdaptableStudyInput } from "../archive/radiologyStudyAdapter.js";
 import { applyRadiologyProtocolToForm043 } from "../radiologyProtocols.js";
-import type { ImagingStudy, Patient } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
+import type { ImagingStudy } from "@dental/shared";
+
+export function isAdaptableStudyInput(value: unknown): value is AdaptableStudyInput {
+	return isPlainRecord(value) && typeof value.id === "string" && value.id.trim().length > 0;
+}
 
 export interface RadiologyModuleModalsProps {
 	modals: {
@@ -49,7 +54,7 @@ export interface RadiologyModuleModalsProps {
 	docName: string;
 	doctorSpecialty?: string | null | undefined; clinicName?: string | null | undefined;
 	activeToothFdi?: string | number | null | undefined;
-	selectedStudyForStudio: ImagingStudy | null; setSelectedStudyForStudio: (s: ImagingStudy | null) => void;
+	selectedStudyForStudio: AdaptableStudyInput | null; setSelectedStudyForStudio: (s: AdaptableStudyInput | null) => void;
 	selectedStudyForViewer: ImagingStudy | null; setSelectedStudyForViewer: (s: ImagingStudy | null) => void;
 	selectedStudyForSensorViewer: ImagingStudy | null; setSelectedStudyForSensorViewer: (s: ImagingStudy | null) => void;
 }
@@ -134,15 +139,15 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 					patientName={patientName}
 					cardNumber={cardNum}
 					onOpenCbctStudio={(s) => {
-						if (s && typeof s === "object" && "id" in s) {
-							p.setSelectedStudyForStudio(s as ImagingStudy);
+						if (isAdaptableStudyInput(s)) {
+							p.setSelectedStudyForStudio(s);
 						}
 						modals.setShowCtSelector(false);
 						modals.setShow3dStudio(true);
 					}}
 					onImagesLoaded={(_ids, meta) => {
-						if (meta && typeof meta === "object" && "id" in meta) {
-							p.setSelectedStudyForStudio(meta as ImagingStudy);
+						if (isAdaptableStudyInput(meta)) {
+							p.setSelectedStudyForStudio(meta);
 						}
 						modals.setShowCtSelector(false);
 						modals.setShow3dStudio(true);

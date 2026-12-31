@@ -346,3 +346,25 @@ export async function setClinicalTaskStatusInDb(
 	return row !== undefined ? mapClinicalTaskRow(row) : null;
 }
 
+/**
+ * Удаляет клиническую задачу в пределах организации (с проверкой FORCE RLS).
+ * Возвращает false, если задача не найдена или принадлежит другой клинике.
+ */
+export async function deleteClinicalTaskFromDb(
+	organizationId: string,
+	taskId: string,
+	tx?: TenantDb,
+): Promise<boolean> {
+	const runDelete = async (executor: TenantDb) => {
+		const query = sql`
+			DELETE FROM clinical_tasks
+			WHERE organization_id = ${organizationId}::uuid
+			  AND id = ${taskId}::uuid
+			RETURNING id
+		`;
+		return executor.execute(query);
+	};
+	const res = tx ? await runDelete(tx) : await withTenantWriteCtx(organizationId, runDelete);
+	return (res.rows ?? []).length > 0;
+}
+

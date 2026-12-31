@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { applyRadiologyProtocolToForm043, type RadiologyProtocolPreset, RADIOLOGY_STANDARD_PROTOCOLS } from "./radiologyProtocols.js";
 import { RadiologyStudiesArchive } from "./archive/RadiologyStudiesArchive.js";
 import { formatShortEntityCode, type ImagingStudy } from "@dental/shared";
+import type { AdaptableStudyInput } from "./archive/radiologyStudyAdapter.js";
 import { DEFAULT_TACTILE_FILTERS, type RadiologyTactileFilterState } from "./RadiologyPatientSearchModal.js";
 import { RadiologyProtocolsBar, RadiologyHubCards, RadiologyModuleToolbar, RadiologyModuleModals } from "./radiologyModule/index.js";
 import { warmRadiologyPriceCache } from "./radiologyPriceSource";
@@ -44,7 +45,7 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 
 	const [activeView, setActiveView] = useState<"archive" | "hub">("archive");
 	const [showProtocolsBar, setShowProtocolsBar] = useState(false);
-	const [selectedStudyForStudio, setSelectedStudyForStudio] = useState<ImagingStudy | null>(null);
+	const [selectedStudyForStudio, setSelectedStudyForStudio] = useState<AdaptableStudyInput | null>(null);
 	const [selectedStudyForViewer, setSelectedStudyForViewer] = useState<ImagingStudy | null>(null);
 	const [selectedStudyForSensorViewer, setSelectedStudyForSensorViewer] = useState<ImagingStudy | null>(null);
 

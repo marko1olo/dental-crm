@@ -2,6 +2,8 @@ import { type TenantDb } from "../../db/rls.js";
 import {
 	type ClinicalTaskRecord,
 	type ClinicalTaskStatus,
+	type NewClinicalTask,
+	deleteClinicalTaskFromDb,
 	getClinicalTasksFromDb,
 	insertClinicalTaskInDb,
 	setClinicalTaskStatusInDb,
@@ -161,7 +163,16 @@ export class ClinicalRouter {
 		return await getClinicalTasksFromDb(organizationId, patientId, tx);
 	}
 
-	/** Смена статуса клинической задачи (Мандаты 8e, 8k — закрытие в 1 клик). */
+	/** Создаёт произвольную клиническую задачу или задачу по пресету в `clinical_tasks`. */
+	public async createTask(
+		organizationId: string,
+		input: NewClinicalTask,
+		tx?: TenantDb,
+	): Promise<ClinicalTaskRecord> {
+		return await insertClinicalTaskInDb(organizationId, input, tx);
+	}
+
+	/** Смена статуса клинической задачи (Мандаты 8e, 8k — без лишней бюрократии). */
 	public async updateTaskStatus(
 		organizationId: string,
 		taskId: string,
@@ -169,6 +180,15 @@ export class ClinicalRouter {
 		tx?: TenantDb,
 	): Promise<ClinicalTaskRecord | null> {
 		return await setClinicalTaskStatusInDb(organizationId, taskId, status, tx);
+	}
+
+	/** Удаляет клиническую задачу в пределах организации. */
+	public async deleteTask(
+		organizationId: string,
+		taskId: string,
+		tx?: TenantDb,
+	): Promise<boolean> {
+		return await deleteClinicalTaskFromDb(organizationId, taskId, tx);
 	}
 }
 

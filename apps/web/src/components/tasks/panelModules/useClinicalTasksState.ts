@@ -3,14 +3,14 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import {
-	deleteClinicTaskApi,
+	createClinicalTaskApi,
+	deleteClinicalTaskApi,
 	updateClinicalTaskStatusApi,
-	updateClinicTaskStatusApi,
 } from "../../../services/doctorWorkbenchApi";
 import { logger } from "../../../utils/logger";
-import { executeClinicalPresetTaskAutonomy, saveLocalTask, updateLocalTaskStatus } from "../clinicalTasksPresets";
+import { formatMoment, removeLocalTask, updateLocalTaskStatus } from "../clinicalTasksPresets";
 import { OPEN_STATUSES, type ClinicalPhaseCode, type ClinicalTask, type ClinicalTaskPreset, type ClinicalTaskStatus } from "../clinicalTasksTypes";
 import { submitPhaseCompletion } from "./clinicalPhaseTransitionEngine";
 import { useClinicalTasksFetch } from "./useClinicalTasksFetch";
@@ -39,14 +39,23 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 	const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 	const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
 
+	const buildMutationHeaders = useCallback(
+		(idempotencyKey: string, includeJsonContentType = true): Record<string, string> => {
+			const base: Record<string, string> = includeJsonContentType
+				? { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }
+				: { "Idempotency-Key": idempotencyKey };
+			const currentAuth = authRef.current;
+			return currentAuth ? currentAuth.denteClinicalMutationHeaders(base) : base;
+		},
+		[],
+	);
+
 	const completePhase = async (phaseCode: ClinicalPhaseCode) => {
 		if (!patientId) { setActionError("Пациент не выбран — завершить этап нельзя."); return; }
 		setActionError(null); setActionNotice(null); setSubmittingPhase(phaseCode);
 		try {
 			const idempotencyKey = generateUuidV7();
-			const mutationHeaders = auth
-				? auth.denteClinicalMutationHeaders({ "Idempotency-Key": idempotencyKey })
-				: { "Idempotency-Key": idempotencyKey };
+			const mutationHeaders = buildMutationHeaders(idempotencyKey, false);
 			const res = await submitPhaseCompletion({ patientId, phaseCode, notes, treatmentPlanId, assignedDoctorId, headers: mutationHeaders });
 			if (!res.ok) { setActionError(res.errorMessage ?? "Сбой при передаче этапа"); return; }
 			setActionNotice(`Этап зафиксирован: ${res.createdTitle}. Следующий врач увидит задачу в карте.`);
@@ -58,49 +67,64 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 	const createPresetTask = useCallback(async (preset: ClinicalTaskPreset) => {
 		if (!patientId) { setActionError("Пациент не выбран — создать задачу нельзя."); return; }
 		setActionError(null); setActionNotice(null);
-		const { task: newTask, dueFormatted } = await executeClinicalPresetTaskAutonomy({
-			preset, patientId, notes, organizationId: orgId, treatmentPlanId, assignedDoctorId,
-			authUserId: authUserId ?? null, setTasks: (updater) => setTasks(updater), showToastFn: showToast,
-		});
-		setActionNotice(`Создана клиническая задача: «${preset.title}» (срок: ${dueFormatted}).`);
-		if (notes.trim()) setNotes("");
-		const effective = assignedDoctorId || authUserId;
-		if (effective) {
-			try {
-				const idempotencyKey = generateUuidV7();
-				const currentAuth = authRef.current;
-				const headers = currentAuth
-					? currentAuth.denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-					})
-					: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-					};
-				const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/tickets`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ title: preset.title, description: newTask.description, assignedToId: effective, priority: "normal" }),
-				});
-				if (!res.ok) {
-					logger.warn("[ClinicalTasks] Ticket sync failed", { status: res.status });
-					showToast(actionFailureToast("Задача сохранена локально, синхронизация не прошла", res.status), "warning");
-				}
-			} catch (err: unknown) {
-				logger.warn("[ClinicalTasks] Background ticket sync failed:", err);
-				showToast("Задача сохранена локально, сервер недоступен", "warning");
-			}
+		const dueAt = preset.computeDueAt();
+		const trimmedNotes = notes.trim();
+		const description = trimmedNotes
+			? `${preset.defaultDescription} Комментарий врача: ${trimmedNotes}`
+			: preset.defaultDescription;
+		const effectiveDoctorId = assignedDoctorId || authUserId || null;
+		try {
+			const idempotencyKey = generateUuidV7();
+			const created = await createClinicalTaskApi(
+				{
+					patientId,
+					title: preset.title,
+					description,
+					taskType: preset.taskType,
+					treatmentPlanId,
+					assignedDoctorId: effectiveDoctorId,
+					dueAt,
+				},
+				{
+					headers: buildMutationHeaders(idempotencyKey),
+					idempotencyKey,
+				},
+			);
+			const savedTask: ClinicalTask = {
+				id: created.id,
+				organizationId: created.organizationId || orgId,
+				patientId: created.patientId,
+				treatmentPlanId: created.treatmentPlanId,
+				assignedDoctorId: created.assignedDoctorId,
+				taskType: created.taskType,
+				status: created.status,
+				title: created.title,
+				description: created.description,
+				dueAt: created.dueAt,
+				createdAt: created.createdAt,
+			};
+			const dueFormatted = formatMoment(savedTask.dueAt ?? dueAt);
+			setTasks((prev) => [savedTask, ...(prev ?? []).filter((t) => t.id !== savedTask.id)]);
+			setActionNotice(`Создана клиническая задача: «${savedTask.title}» (срок: ${dueFormatted}).`);
+			showToast(`Клиническая задача создана: ${savedTask.title} (срок: ${dueFormatted})`, "success");
+			if (trimmedNotes) setNotes("");
+		} catch (err: unknown) {
+			logger.error("[ClinicalTasks] Preset task creation failed", err);
+			const msg = actionFailureToast("Не удалось создать задачу", getErrorStatus(err));
+			setActionError(msg);
+			showToast(msg, "error");
 		}
-	}, [patientId, notes, orgId, authUserId, treatmentPlanId, assignedDoctorId, setTasks]);
+	}, [patientId, notes, orgId, authUserId, treatmentPlanId, assignedDoctorId, buildMutationHeaders, setTasks]);
 
 	const handleUpdateTaskStatus = useCallback(async (taskId: string, nextStatus: ClinicalTaskStatus) => {
 		if (completingTaskId === taskId) return;
 		setCompletingTaskId(taskId);
 		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
 		try {
-			await updateClinicTaskStatusApi(taskId, nextStatus, {
-				idempotencyKey: generateUuidV7(),
+			const idempotencyKey = generateUuidV7();
+			await updateClinicalTaskStatusApi(taskId, nextStatus, {
+				headers: buildMutationHeaders(idempotencyKey),
+				idempotencyKey,
 			});
 			showToast(
 				nextStatus === "completed"
@@ -113,12 +137,12 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			if (patientId) updateLocalTaskStatus(patientId, taskId, nextStatus);
 		} catch (e) {
 			logger.error("[ClinicalTasks updateStatus]", e);
-			showToast(actionFailureToast("Не удалось обновить статус задачи", null), "error");
+			showToast(actionFailureToast("Не удалось обновить статус задачи", getErrorStatus(e)), "error");
 			await load();
 		} finally {
 			setCompletingTaskId(null);
 		}
-	}, [completingTaskId, patientId, load, setTasks]);
+	}, [completingTaskId, patientId, buildMutationHeaders, load, setTasks]);
 
 	const handleCompleteTask = useCallback(async (taskId: string) => {
 		if (completingTaskId === taskId) return;
@@ -127,15 +151,8 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
 		try {
 			const idempotencyKey = generateUuidV7();
-			const currentAuth = authRef.current;
-			const headers = currentAuth
-				? currentAuth.denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-				})
-				: undefined;
 			await updateClinicalTaskStatusApi(taskId, nextStatus, {
-				headers,
+				headers: buildMutationHeaders(idempotencyKey),
 				idempotencyKey,
 			});
 			showToast("Клиническая задача завершена", "success");
@@ -145,101 +162,81 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			showToast(actionFailureToast("Не удалось завершить задачу", getErrorStatus(e)), "error");
 			await load();
 		} finally { setCompletingTaskId(null); }
-	}, [completingTaskId, patientId, load, setTasks]);
+	}, [completingTaskId, patientId, buildMutationHeaders, load, setTasks]);
 
 	const handleDeleteTask = useCallback(async (taskId: string) => {
 		if (deletingTaskId === taskId) return;
 		setDeletingTaskId(taskId);
-		const previousTasks = tasks;
+		const removedTask = (tasks ?? []).find((t) => t.id === taskId) ?? null;
+		const removedIndex = (tasks ?? []).findIndex((t) => t.id === taskId);
 		setTasks((prev) => (prev ?? []).filter((t) => t.id !== taskId));
 		try {
-			await deleteClinicTaskApi(taskId, {
-				idempotencyKey: generateUuidV7(),
+			const idempotencyKey = generateUuidV7();
+			await deleteClinicalTaskApi(taskId, {
+				headers: buildMutationHeaders(idempotencyKey, false),
+				idempotencyKey,
 			});
+			if (patientId) removeLocalTask(patientId, taskId);
 			showToast("Задача удалена", "info");
 		} catch (e) {
 			logger.error("[ClinicalTasks delete]", e);
-			setTasks(previousTasks);
-			showToast(actionFailureToast("Не удалось удалить задачу", null), "error");
+			if (removedTask) {
+				setTasks((prev) => {
+					const current = prev ?? [];
+					if (current.some((t) => t.id === removedTask.id)) return current;
+					const next = [...current];
+					const insertAt = removedIndex >= 0 ? Math.min(removedIndex, next.length) : 0;
+					next.splice(insertAt, 0, removedTask);
+					return next;
+				});
+			} else {
+				await load();
+			}
+			showToast(actionFailureToast("Не удалось удалить задачу", getErrorStatus(e)), "error");
 		} finally {
 			setDeletingTaskId(null);
 		}
-	}, [deletingTaskId, tasks, setTasks]);
+	}, [deletingTaskId, patientId, tasks, buildMutationHeaders, load, setTasks]);
 
 	const handleAddTask = useCallback(async (taskData: { title: string; description?: string | undefined; dueAt?: string | undefined; taskType?: string | undefined }) => {
 		if (!patientId) return;
-		const optimisticId = generateUuidV7();
-		const newTask: ClinicalTask = {
-			id: optimisticId,
-			organizationId: orgId,
-			patientId,
-			treatmentPlanId,
-			assignedDoctorId,
-			taskType: taskData.taskType ?? "custom_reminder",
-			status: "pending",
-			title: taskData.title,
-			description: taskData.description ?? null,
-			dueAt: taskData.dueAt ?? null,
-			createdAt: new Date().toISOString(),
-		};
 		try {
 			const idempotencyKey = generateUuidV7();
-			const currentAuth = authRef.current;
-			const headers = currentAuth
-				? currentAuth.denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-				})
-				: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-				};
-			const res = await fetch(`/api/tasks`, {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
+			const created = await createClinicalTaskApi(
+				{
 					patientId,
 					title: taskData.title,
 					description: taskData.description ?? null,
-					...(assignedDoctorId ? { assignedToId: assignedDoctorId } : {}),
-					priority: "normal",
 					taskType: taskData.taskType ?? "custom_reminder",
-				}),
-			});
-			if (!res.ok) {
-				let errText = "";
-				try {
-					errText = await res.text();
-				} catch (readErr: unknown) {
-					logger.warn("[ClinicalTasks] Failed to read error response text", readErr);
-				}
-				logger.warn("[ClinicalTasks] POST /api/tasks failed", { status: res.status, errText });
-				showToast(actionFailureToast("Не удалось создать задачу", res.status), "error");
-				return;
-			}
-			let raw: unknown = null;
-			try {
-				raw = await res.json();
-			} catch (jsonErr: unknown) {
-				logger.warn("[ClinicalTasks] POST /api/tasks invalid JSON", jsonErr);
-			}
-			const unwrappedRaw = unwrapApiEnvelope(raw);
-			const createdRecord = isPlainRecord(unwrappedRaw) ? unwrappedRaw : null;
-			const createdId = createdRecord ? Reflect.get(createdRecord, "id") : undefined;
-			const createdAt = createdRecord ? Reflect.get(createdRecord, "createdAt") : undefined;
+					treatmentPlanId,
+					assignedDoctorId,
+					dueAt: taskData.dueAt ?? null,
+				},
+				{
+					headers: buildMutationHeaders(idempotencyKey),
+					idempotencyKey,
+				},
+			);
 			const savedTask: ClinicalTask = {
-				...newTask,
-				...(typeof createdId === "string" && createdId.length > 0 ? { id: createdId } : {}),
-				...(typeof createdAt === "string" && createdAt.length > 0 ? { createdAt } : {}),
+				id: created.id,
+				organizationId: created.organizationId || orgId,
+				patientId: created.patientId,
+				treatmentPlanId: created.treatmentPlanId,
+				assignedDoctorId: created.assignedDoctorId,
+				taskType: created.taskType,
+				status: created.status,
+				title: created.title,
+				description: created.description,
+				dueAt: created.dueAt,
+				createdAt: created.createdAt,
 			};
-			saveLocalTask(patientId, savedTask);
 			setTasks((prev) => [savedTask, ...(prev ?? []).filter((t) => t.id !== savedTask.id)]);
-			showToast(`Задача создана: ${taskData.title}`, "success");
+			showToast(`Задача создана: ${savedTask.title}`, "success");
 		} catch (e) {
-			logger.error("[ClinicalTasks] Create task network error", e);
-			showToast(actionFailureToast("Не удалось создать задачу", null), "error");
+			logger.error("[ClinicalTasks] Create task failed", e);
+			showToast(actionFailureToast("Не удалось создать задачу", getErrorStatus(e)), "error");
 		}
-	}, [patientId, orgId, treatmentPlanId, assignedDoctorId, setTasks]);
+	}, [patientId, orgId, treatmentPlanId, assignedDoctorId, buildMutationHeaders, setTasks]);
 
 	const openTasks = (tasks ?? []).filter((t) => OPEN_STATUSES.has(t.status));
 	const closedTasks = (tasks ?? []).filter((t) => !OPEN_STATUSES.has(t.status));

@@ -22,6 +22,7 @@ export function generateWarrantyCertificateHtml(data: WarrantyCertificateData): 
 	const { patient, doctor, clinic, items, calculation, certificateId, issueDate, qrCodeSvg, integrityHash } = data;
 
 	const clinicName = clinic?.name?.trim() || "";
+	const clinicEmblemLetter = (clinicName.match(/\p{L}/u)?.[0] ?? "").toUpperCase();
 	const clinicLegalName = clinic?.legalName?.trim() || clinicName;
 	const clinicLicenseNumber = clinic?.licenseNumber?.trim() || "";
 	const clinicAddress = clinic?.address?.trim() || "";
@@ -54,7 +55,7 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
     <div class="cert-watermark">ГАРАНТИЯ</div>
     <div class="cert-header">
       <div class="clinic-logo-block">
-        <div class="clinic-emblem">D</div>
+        ${clinicEmblemLetter ? `<div class="clinic-emblem">${escapeHtml(clinicEmblemLetter)}</div>` : ""}
         <div class="clinic-info">
           ${clinicName ? `<h1>${escapeHtml(clinicName)}</h1>` : ""}
           ${legalMeta ? `<div class="legal">${escapeHtml(legalMeta)}</div>` : ""}

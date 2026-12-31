@@ -252,7 +252,7 @@ describe("Batch 337 — Lab success token, clinical task cast, patient dropdown 
 			await runner.getResult().handleCompleteTask("task-337");
 			await flushHookFetch(runner);
 
-			const patchCall = calls.find((c) => c.method === "PATCH" && c.url.includes("task-337"));
+			const patchCall = calls.find((c) => c.method === "PATCH" && c.url.includes("/api/clinical/tasks/task-337"));
 			assert.ok(patchCall, "Expected PATCH /api/clinical/tasks/task-337 call");
 			assert.deepEqual(JSON.parse(patchCall.body ?? "{}"), { status: "completed" });
 			assert.equal(runner.getResult().tasks?.[0]?.status, "completed");

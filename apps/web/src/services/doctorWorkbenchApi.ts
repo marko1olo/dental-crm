@@ -441,10 +441,95 @@ export async function fetchTaskPresetsApi(
 
 const taskMutationResponseSchema = z.record(z.string(), z.unknown());
 
+const clinicalTaskRecordSchema = z
+	.object({
+		id: z.string().min(1),
+		organizationId: z.string(),
+		patientId: z.string().min(1),
+		treatmentPlanId: z.string().nullable(),
+		assignedDoctorId: z.string().nullable(),
+		taskType: z.string(),
+		status: z.enum(["pending", "in_progress", "completed", "cancelled"]),
+		title: z.string(),
+		description: z.string().nullable(),
+		dueAt: z.string().nullable(),
+		completedAt: z.string().nullable().optional(),
+		createdAt: z.string(),
+		updatedAt: z.string().optional(),
+	})
+	.passthrough();
+
+export type ClinicalTaskDto = z.infer<typeof clinicalTaskRecordSchema>;
+
+export interface CreateClinicalTaskInput {
+	readonly patientId: string;
+	readonly title: string;
+	readonly description?: string | null | undefined;
+	readonly taskType?: string | undefined;
+	readonly treatmentPlanId?: string | null | undefined;
+	readonly assignedDoctorId?: string | null | undefined;
+	readonly dueAt?: string | null | undefined;
+}
+
+export interface ClinicalTaskMutationOptions {
+	readonly headers?: HeadersInit | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly idempotencyKey?: string | undefined;
+}
+
+export async function createClinicalTaskApi(
+	input: CreateClinicalTaskInput,
+	options?: ClinicalTaskMutationOptions,
+): Promise<ClinicalTaskDto> {
+	const trimmedPatientId = input.patientId.trim();
+	const trimmedTitle = input.title.trim();
+	if (!trimmedPatientId || !trimmedTitle) {
+		throw new HttpResponseError("Укажите пациента и название задачи.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const bodyPayload = {
+		patientId: trimmedPatientId,
+		title: trimmedTitle,
+		...(input.description !== undefined ? { description: input.description } : {}),
+		...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+		...(input.treatmentPlanId !== undefined ? { treatmentPlanId: input.treatmentPlanId } : {}),
+		...(input.assignedDoctorId !== undefined ? { assignedDoctorId: input.assignedDoctorId } : {}),
+		...(input.dueAt !== undefined ? { dueAt: input.dueAt } : {}),
+	};
+	const res = await fetch("/api/clinical/tasks", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
+		}),
+		body: JSON.stringify(bodyPayload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		clinicalTaskRecordSchema,
+		"doctorWorkbenchApi",
+		"создания клинической задачи",
+		(statusCode) =>
+			statusCode >= 500
+				? "Не удалось создать клиническую задачу из-за сбоя сервера. Повторите попытку позже."
+				: statusCode === 403 || statusCode === 401
+					? "Недостаточно прав для создания клинической задачи."
+					: statusCode === 404
+						? "Пациент, план лечения или врач не найдены в этой клинике."
+						: `Не удалось создать клиническую задачу (ответ ${statusCode}).`,
+	);
+}
+
 export async function updateClinicalTaskStatusApi(
 	taskId: string,
 	status: "pending" | "in_progress" | "completed" | "cancelled",
-	options?: { readonly headers?: HeadersInit | undefined; readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+	options?: ClinicalTaskMutationOptions,
 ): Promise<Record<string, unknown>> {
 	const trimmedId = taskId.trim();
 	if (!trimmedId) {
@@ -471,29 +556,63 @@ export async function updateClinicalTaskStatusApi(
 		"doctorWorkbenchApi",
 		"обновления статуса клинической задачи",
 		(statusCode) =>
-			buildStandardReadErrorMessage(
-				statusCode,
-				"обновления статуса клинической задачи",
-				"Клиническая задача не найдена.",
-			),
+			statusCode >= 500
+				? "Не удалось обновить статус клинической задачи из-за сбоя сервера. Повторите попытку позже."
+				: statusCode === 403 || statusCode === 401
+					? "Недостаточно прав для обновления статуса клинической задачи."
+					: statusCode === 404
+						? "Клиническая задача не найдена."
+						: `Не удалось обновить статус клинической задачи (ответ ${statusCode}).`,
 	);
+}
+
+export async function deleteClinicalTaskApi(
+	taskId: string,
+	options?: ClinicalTaskMutationOptions,
+): Promise<void> {
+	const trimmedId = taskId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const res = await fetch(`/api/clinical/tasks/${encodeURIComponent(trimmedId)}`, {
+		method: "DELETE",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось удалить клиническую задачу");
+		throw new HttpResponseError(msg, res.status);
+	}
 }
 
 export async function updateClinicTaskStatusApi(
 	taskId: string,
 	status: "pending" | "in_progress" | "completed" | "cancelled",
-	options?: { readonly headers?: HeadersInit | undefined; readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+	options?: ClinicalTaskMutationOptions,
 ): Promise<Record<string, unknown>> {
 	const trimmedId = taskId.trim();
 	if (!trimmedId) {
 		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
 	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
 	const res = await fetch(`/api/tasks/${encodeURIComponent(trimmedId)}`, {
 		method: "PATCH",
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
 			"Content-Type": "application/json",
-			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
 		}),
 		body: JSON.stringify({ status }),
 		...(options?.signal ? { signal: options.signal } : {}),
