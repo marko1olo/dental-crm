@@ -39,7 +39,7 @@ export function DoctorClinicalPreferencesSection({
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 min-w-0">
 					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
-						<Stethoscope size={18} />
+						<Stethoscope size={18} className="text-current shrink-0" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
 						<h3 className="m-0 text-base font-bold text-[var(--ink)] leading-snug break-normal">
@@ -50,14 +50,14 @@ export function DoctorClinicalPreferencesSection({
 						</p>
 					</div>
 				</div>
-				<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shrink-0 self-start sm:self-auto">
-					<ShieldCheck size={13} className="text-emerald-600 dark:text-emerald-400" />
+				<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] shrink-0 self-start sm:self-auto">
+					<ShieldCheck size={13} className="text-current shrink-0" aria-hidden="true" />
 					Автосохранение включено
 				</span>
 			</div>
 
 			<div className="space-y-6">
-				{/* 0. Быстрые пресеты по специальности врача (1 клик) */}
+				{/* Быстрые пресеты по специальности врача */}
 				<DoctorSpecialtyPresetsCard />
 
 				{/* 0.1 Параметры КЛКТ по умолчанию и интерактивный тюнер */}

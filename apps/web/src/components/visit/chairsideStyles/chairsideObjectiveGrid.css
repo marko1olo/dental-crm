@@ -7,14 +7,14 @@
 .mobile-chairside-norm-btn {
   width: 100%; min-height: 44px; height: auto; padding: 6px 12px;
   border-radius: 12px; display: flex; align-items: center; justify-content: flex-start;
-  gap: 8px; background: var(--paper, #ffffff);
-  color: var(--ink, #0f172a); font-size: 13px; font-weight: 600;
-  border: 1px solid var(--line, #e2e8f0);
+  gap: 8px; background: var(--paper);
+  color: var(--ink); font-size: 13px; font-weight: 600;
+  border: 1px solid var(--line);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   cursor: pointer; transition: transform 0.15s ease, background-color 0.15s ease; box-sizing: border-box;
 }
 
-.mobile-chairside-norm-btn:active { transform: scale(0.98); background: var(--paper-soft, #f8fafc); }
+.mobile-chairside-norm-btn:active { transform: scale(0.98); background: var(--paper-soft); }
 .mobile-chairside-norm-btn.is-applied {
   background: var(--teal-surface);
   border-color: var(--teal-border);
@@ -24,28 +24,28 @@
 .mobile-chairside-teeth-norm-action {
   width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 12px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  background: color-mix(in srgb, #10b981 12%, var(--paper, #ffffff));
-  border: 1px solid color-mix(in srgb, #10b981 35%, transparent);
-  color: #047857; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  color: var(--ok-fg); font-size: 13.5px; font-weight: 700; cursor: pointer;
   transition: all 0.15s ease; margin-bottom: 8px;
 }
 .mobile-chairside-teeth-norm-action:active {
-  transform: scale(0.98); background: color-mix(in srgb, #10b981 20%, var(--paper, #ffffff));
+  transform: scale(0.98); background: var(--ok-bg); filter: brightness(0.96);
 }
 
 .mobile-quadrant-tabs {
-  display: flex; width: 100%; background: var(--paper-soft, #f1f5f9);
+  display: flex; width: 100%; background: var(--paper-soft);
   padding: 4px; border-radius: 14px; gap: 4px; box-sizing: border-box;
 }
 
 .mobile-quadrant-tab {
   flex: 1; min-height: 44px; padding: 6px 2px; border-radius: 10px;
   font-size: 11.5px; font-weight: 600; white-space: nowrap; letter-spacing: -0.2px;
-  border: none; background: transparent; color: var(--muted, #64748b);
+  border: none; background: transparent; color: var(--muted);
   cursor: pointer; transition: all 0.15s ease;
 }
 .mobile-quadrant-tab.is-active {
-  background: var(--paper, #ffffff); color: var(--ink, #0f172a);
+  background: var(--paper); color: var(--ink);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); font-weight: 700;
 }
 
@@ -64,7 +64,7 @@
 
 .mobile-tooth-tile {
   min-width: 52px; min-height: 58px; flex: 0 0 auto; border-radius: 14px;
-  border: 1px solid var(--line, #e2e8f0); background: var(--paper, #ffffff);
+  border: 1px solid var(--line); background: var(--paper);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; cursor: pointer; transition: all 0.15s ease; box-sizing: border-box;
   scroll-snap-align: start;
@@ -75,7 +75,7 @@
   background: var(--teal-surface);
 }
 
-.mobile-tooth-number { font-size: 15px; font-weight: 800; color: var(--ink, #0f172a); }
+.mobile-tooth-number { font-size: 15px; font-weight: 800; color: var(--ink); }
 .mobile-tooth-status-tag {
   font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
 }
@@ -83,16 +83,16 @@
 /* ── Dark Mode Overrides (neutral canonical tokens, zero navy blue) ── */
 [data-theme="dark"] .mobile-chairside-norm-btn,
 .dark .mobile-chairside-norm-btn {
-  background: var(--paper-soft); border-color: var(--line-strong, var(--line)); color: var(--ink);
+  background: var(--paper-soft); border-color: var(--line-strong); color: var(--ink);
 }
 [data-theme="dark"] .mobile-chairside-norm-btn.is-applied,
 .dark .mobile-chairside-norm-btn.is-applied {
-  background: var(--success-soft); border-color: var(--primary); color: var(--ink);
+  background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-fg);
 }
 
 [data-theme="dark"] .mobile-chairside-teeth-norm-action,
 .dark .mobile-chairside-teeth-norm-action {
-  background: var(--success-soft); border-color: var(--primary); color: var(--ink);
+  background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-fg);
 }
 
 [data-theme="dark"] .mobile-quadrant-tabs,

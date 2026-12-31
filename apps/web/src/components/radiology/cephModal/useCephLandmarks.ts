@@ -523,7 +523,7 @@ export function useCephLandmarks({
 			if (isDemo) {
 				setImageUrl(SAMPLE_TRG_CEPHALOGRAM_URL);
 			} else {
-				showToast("Снимок ТРГ не загружен. Пресет применен к координатам, прикрепите снимок пациента.", "info");
+				showToast("Снимок ТРГ не загружен. Пресет применён к координатам, прикрепите снимок пациента.", "info");
 			}
 		}
 		manualLandmarkKeysRef.current.clear();
@@ -532,7 +532,7 @@ export function useCephLandmarks({
 		setLastRunBackend(null);
 		setLandmarks(preset);
 		setActiveTargetKey(null);
-		showToast(`Применен пресет: ${label}`, "success");
+		showToast(`Применён пресет: ${label}`, "success");
 		void SoundFeedbackService.getInstance().playActionSuccess();
 	}, [imageUrl, patientId]);
 
@@ -628,9 +628,9 @@ export function useCephLandmarks({
 			if (setVisitNoteForm) {
 				setVisitNoteForm((prev) => ({
 					...prev,
-					complaint: prev.complaint ? `${prev.complaint}\n\n[Ортодонтия] Ортодонтический прием (ТРГ)` : "Ортодонтический приём. Жалобы на скученность зубов и прикус.",
+					complaint: prev.complaint ? `${prev.complaint}\n\n[Ортодонтия] Ортодонтический приём (ТРГ)` : "Ортодонтический приём. Жалобы на скученность зубов и прикус.",
 					objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${currentEffectiveProtocolText}` : currentEffectiveProtocolText,
-					treatmentPlan: prev.treatmentPlan ? `${prev.treatmentPlan}\n\n[Ортодонтия] Диагностический протокол ТРГ сохранен: ${analysis.diagnosis.skeletalClassRu}.` : `Ортодонтическое лечение: протокол ТРГ сохранен (${analysis.diagnosis.skeletalClassRu}), согласование аппаратуры.`,
+					treatmentPlan: prev.treatmentPlan ? `${prev.treatmentPlan}\n\n[Ортодонтия] Диагностический протокол ТРГ сохранён: ${analysis.diagnosis.skeletalClassRu}.` : `Ортодонтическое лечение: протокол ТРГ сохранён (${analysis.diagnosis.skeletalClassRu}), согласование аппаратуры.`,
 				}));
 			}
 		} catch (storeErr) {

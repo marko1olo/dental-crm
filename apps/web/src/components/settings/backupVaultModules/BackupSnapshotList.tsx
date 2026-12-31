@@ -110,8 +110,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 	return (
 		<div
 			style={{
-				background: "var(--paper, #ffffff)",
-				border: "1px solid var(--line, #e2e8f0)",
+				background: "var(--paper)",
+				border: "1px solid var(--line)",
 				borderRadius: "12px",
 				padding: "16px 20px",
 				marginBottom: "16px",
@@ -160,7 +160,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							style={{
 								margin: "2px 0 0",
 								fontSize: "12px",
-								color: "var(--muted, #64748b)",
+								color: "var(--muted)",
 							}}
 						>
 							Доступные копии базы с контрольной суммой SHA-256 и экспортом .dentalbackup
@@ -217,8 +217,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 						padding: "32px 16px",
 						textAlign: "center",
 						borderRadius: "8px",
-						background: "var(--paper-soft, #f8fafc)",
-						border: "1px dashed var(--line, #cbd5e1)",
+						background: "var(--paper-soft)",
+						border: "1px dashed var(--line)",
 					}}
 				>
 					<FileArchive
@@ -263,8 +263,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 									gap: "10px",
 									padding: "10px 14px",
 									borderRadius: "8px",
-									background: "var(--paper-soft, #f8fafc)",
-									border: "1px solid var(--line, #e2e8f0)",
+									background: "var(--paper-soft)",
+									border: "1px solid var(--line)",
 									transition: "border-color 0.15s ease",
 								}}
 							>
@@ -295,7 +295,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 												borderRadius: "4px",
 												background: snap.autoSnapshot
 													? "var(--teal-surface)"
-													: "rgba(16, 185, 129, 0.12)",
+													: "var(--ok-bg)",
 												color: snap.autoSnapshot
 													? "var(--teal-text)"
 													: "var(--ok-fg)",
@@ -350,7 +350,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 													style={{
 														color: isVerified.valid
 															? "var(--ok-fg)"
-															: "var(--bad-fg, #ef4444)",
+															: "var(--bad-fg)",
 														fontWeight: 600,
 														display: "inline-flex",
 														alignItems: "center",
@@ -387,8 +387,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										size="sm"
 										onClick={() => handleDownload(snap)}
 										className="touch-manipulation"
-										title="Скачать защищенный файл .dentalbackup"
-										leftIcon={<Download size={14} className="text-[var(--teal-text)]" />}
+										title="Скачать защищённый файл .dentalbackup"
+										leftIcon={<Download size={14} className="text-[var(--teal-text)] shrink-0" />}
 									>
 										<span>Скачать</span>
 									</DenteButton>
@@ -411,7 +411,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										variant="ghost"
 										size="sm"
 										onClick={() => handleDeleteSnapshot(snap.id)}
-										className="touch-manipulation border border-[var(--line)] text-[var(--bad-fg,#ef4444)] px-2"
+										className="touch-manipulation border border-[var(--line)] text-[var(--bad-fg)] px-2"
 										title="Удалить резервную копию"
 										aria-label="Удалить резервную копию"
 									>
@@ -458,7 +458,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 
 				{serverBackupsError && (
 					<div
-						className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-2"
+						className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] px-3 py-2 text-xs text-[var(--bad-fg)] flex flex-wrap items-center justify-between gap-2"
 						role="alert"
 						data-testid="server-backups-error"
 					>
@@ -533,11 +533,11 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 
 									{isConfirming && onRestoreServerBackup && (
 										<div
-											className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2"
+											className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] p-2.5 space-y-2"
 											data-testid={`confirm-restore-server-backup-${item.id}`}
 										>
-											<div className="flex items-start gap-2 text-xs text-[var(--ink)]">
-												<AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+											<div className="flex items-start gap-2 text-xs text-[var(--warn-fg)]">
+												<AlertTriangle size={14} className="text-current shrink-0 mt-0.5" aria-hidden="true" />
 												<span>
 													Текущие данные клиники будут заменены состоянием из «{backupTitle}». Отменить это действие потом нельзя.
 												</span>

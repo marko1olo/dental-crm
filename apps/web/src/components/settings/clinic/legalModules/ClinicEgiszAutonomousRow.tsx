@@ -23,7 +23,7 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 						<span className="text-xs font-bold text-[var(--ink)] block">
 							Автономный режим (без принудительной выгрузки в ЕГИСЗ)
 						</span>
-						<span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--success-soft)] text-[var(--success)] border border-[var(--line)]">
+						<span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
 							Локальный режим
 						</span>
 					</div>
@@ -45,12 +45,12 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 
 			{isAutonomousMode && (
 				<div
-					className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-start gap-2.5"
+					className="p-3 rounded-xl bg-[var(--ok-bg)] border border-[var(--ok-border)] flex items-start gap-2.5 text-[var(--ok-fg)]"
 					data-testid="egisz-autonomous-banner"
 				>
-					<ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+					<ShieldCheck size={16} className="text-current shrink-0 mt-0.5" aria-hidden="true" />
 					<div className="space-y-0.5">
-						<strong className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 block">
+						<strong className="text-xs font-semibold text-[var(--ok-fg)] block">
 							Автономный режим активен: приём без блокировок
 						</strong>
 						<p className="text-xs text-[var(--ink)] m-0 leading-relaxed">

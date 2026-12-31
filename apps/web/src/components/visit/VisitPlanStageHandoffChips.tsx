@@ -21,8 +21,8 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 			data-testid="handoff-stage-chips-selector"
 			className="pt-1.5 border-t border-[var(--teal-border)] flex items-center gap-1.5 flex-wrap"
 		>
-			<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] mr-1 flex items-center gap-1">
-				<Layers size={13} />
+			<span className="text-[11px] font-semibold text-[var(--muted)] mr-1 flex items-center gap-1">
+				<Layers size={13} className="text-current shrink-0" aria-hidden="true" />
 				<span>Этап визита:</span>
 			</span>
 
@@ -44,7 +44,7 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 						{stg.isCompleted && (
 							<span
 								data-testid={`handoff-stage-chip-${stg.stageNumber}-completed`}
-								className={`text-[10px] font-bold ${isSelected ? "text-white" : "text-emerald-600 dark:text-emerald-400"}`}
+								className={`text-[10px] font-bold ${isSelected ? "text-[var(--primary-fg)]" : "text-[var(--ok-fg)]"}`}
 								title="Этап выполнен"
 							>
 								✓
@@ -54,7 +54,7 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 							<span
 								style={{
 									backgroundColor: isSelected
-										? "rgba(255,255,255,0.25)"
+										? "var(--primary-strong)"
 										: "var(--teal-surface)",
 									color: isSelected ? "var(--primary-fg)" : "var(--primary-text)",
 								}}

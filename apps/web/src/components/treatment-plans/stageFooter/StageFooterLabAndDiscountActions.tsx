@@ -62,11 +62,11 @@ export const StageFooterLabAndDiscountActions: React.FC<StageFooterLabAndDiscoun
 						onClose();
 						onOpenInstallment(stage);
 					}}
-					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-emerald-800 dark:!text-emerald-200 hover:!bg-emerald-500/10"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--ok-fg)] hover:!bg-[var(--ok-bg)]"
 					title={`Оформить беспроцентную банковскую рассрочку на этап №${stage.stageNumber}`}
 					data-testid={`stage-${stage.stageNumber}-installment-btn`}
 					role="menuitem"
-					leftIcon={<CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+					leftIcon={<CreditCard className="w-3.5 h-3.5 text-current shrink-0" />}
 				>
 					Рассрочка на этап
 				</DenteButton>
@@ -74,7 +74,7 @@ export const StageFooterLabAndDiscountActions: React.FC<StageFooterLabAndDiscoun
 
 			{onDeleteStage && (
 				<>
-					<div className="my-1 border-t border-[var(--line,var(--border,#cbd5e1))]" />
+					<div className="my-1 border-t border-[var(--line)]" />
 					<DenteButton
 						variant="ghost"
 						size="sm"
@@ -82,11 +82,11 @@ export const StageFooterLabAndDiscountActions: React.FC<StageFooterLabAndDiscoun
 							onClose();
 							onDeleteStage(stage);
 						}}
-						className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-rose-600 dark:!text-rose-400 hover:!bg-rose-500/10"
+						className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--bad-fg)] hover:!bg-[var(--bad-bg)]"
 						title="Удалить этот этап из плана лечения"
 						data-testid={`stage-${stage.stageNumber}-delete-btn`}
 						role="menuitem"
-						leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />}
+						leftIcon={<Trash2 className="w-3.5 h-3.5 text-current shrink-0" />}
 					>
 						Удалить этап
 					</DenteButton>

@@ -78,7 +78,7 @@ export function useDoctorPieceRateCalculator() {
 		setHygieneRub(preset.sampleHygieneRub);
 		setLabCostRub(preset.sampleLabRub);
 		setMaterialCostRub(preset.sampleMaterialRub);
-		showToast(`Применен пресет: «${preset.title}»`, "success");
+		showToast(`Применён пресет: «${preset.title}»`, "success");
 	};
 
 	const handleCopyReport = () => {

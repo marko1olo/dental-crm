@@ -17,7 +17,7 @@ export function applyAnamnesisPreset(
 					...DEFAULT_ANAMNESIS_PROFILE,
 					customChronicNotes: CANONICAL_SOMATIC_HEALTHY_NORM_WITH_INFECTIONS_TEXT,
 				},
-				toastMessage: "Применен шаблон: Соматически здоров / норма (без особенностей)",
+				toastMessage: "Применён шаблон: Соматически здоров / норма (без особенностей)",
 				toastType: "info",
 			};
 		case "cardio":
@@ -28,7 +28,7 @@ export function applyAnamnesisPreset(
 					hasCardiovascularDisease: true,
 					hasPacemakerExs: true,
 				},
-				toastMessage: "Применен шаблон: ЭКС + Гипертоническая болезнь (Запрет УЗ)",
+				toastMessage: "Применён шаблон: ЭКС + Гипертоническая болезнь (Запрет УЗ)",
 				toastType: "warning",
 			};
 		case "anticoag":
@@ -39,7 +39,7 @@ export function applyAnamnesisPreset(
 					anticoagulantName: "Ксарелто 20 мг (Ривароксабан)",
 					hasCardiovascularDisease: true,
 				},
-				toastMessage: "Применен шаблон: Прием антикоагулянтов (Риск кровотечения)",
+				toastMessage: "Применён шаблон: Приём антикоагулянтов (Риск кровотечения)",
 				toastType: "warning",
 			};
 		case "bisphosphonate":
@@ -49,7 +49,7 @@ export function applyAnamnesisPreset(
 					takesBisphosphonates: true,
 					bisphosphonateName: "Акласта (Золедроновая к-та)",
 				},
-				toastMessage: "Применен шаблон: Бисфосфонаты (Риск остеонекроза MRONJ)",
+				toastMessage: "Применён шаблон: Бисфосфонаты (Риск остеонекроза MRONJ)",
 				toastType: "warning",
 			};
 		case "pregnant_2":
@@ -59,7 +59,7 @@ export function applyAnamnesisPreset(
 					pregnancyTrimester: "trimester_2",
 					gestationalWeeks: 20,
 				},
-				toastMessage: "Применен шаблон: Беременность 2 триместр (Безопасное окно)",
+				toastMessage: "Применён шаблон: Беременность 2 триместр (Безопасное окно)",
 				toastType: "info",
 			};
 		case "diabetes":
@@ -69,7 +69,7 @@ export function applyAnamnesisPreset(
 					hasDiabetesMellitus: true,
 					diabetesType: "2",
 				},
-				toastMessage: "Применен шаблон: Сахарный диабет (Контроль гликемии и регенерации)",
+				toastMessage: "Применён шаблон: Сахарный диабет (Контроль гликемии и регенерации)",
 				toastType: "warning",
 			};
 		case "allergy_articaine":
@@ -80,7 +80,7 @@ export function applyAnamnesisPreset(
 					hasBronchialAsthma: true,
 					hasSulfiteAllergy: true,
 				},
-				toastMessage: "Применен шаблон: Аллергия на Артикаин + Астма + Сульфиты",
+				toastMessage: "Применён шаблон: Аллергия на Артикаин + Астма + Сульфиты",
 				toastType: "error",
 			};
 		case "allergy_penicillin":
@@ -89,7 +89,7 @@ export function applyAnamnesisPreset(
 					...current,
 					hasPenicillinAllergy: true,
 				},
-				toastMessage: "Применен пресет: Аллергия на пенициллины (Запрет Амоксиклава)",
+				toastMessage: "Применён пресет: Аллергия на пенициллины (Запрет Амоксиклава)",
 				toastType: "warning",
 			};
 		case "allergy_nsaid":
@@ -98,7 +98,7 @@ export function applyAnamnesisPreset(
 					...current,
 					hasNsaidAllergy: true,
 				},
-				toastMessage: "Применен пресет: Аллергия на НПВП (Запрет Кеторола/Аспирина)",
+				toastMessage: "Применён пресет: Аллергия на НПВП (Запрет Кеторола/Аспирина)",
 				toastType: "warning",
 			};
 		case "allergy_latex":
@@ -107,7 +107,7 @@ export function applyAnamnesisPreset(
 					...current,
 					hasLatexAllergy: true,
 				},
-				toastMessage: "Применен пресет: Аллергия на латекс (Беслатексный режим)",
+				toastMessage: "Применён пресет: Аллергия на латекс (Безлатексный режим)",
 				toastType: "warning",
 			};
 	}

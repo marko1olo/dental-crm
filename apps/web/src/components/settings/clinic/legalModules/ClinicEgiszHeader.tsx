@@ -33,10 +33,10 @@ export const ClinicEgiszHeader: React.FC<ClinicEgiszHeaderProps> = ({
 				<div className="flex items-center gap-2">
 					{isAutonomousMode && (
 						<span
-							className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5"
+							className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] flex items-center gap-1.5"
 							data-testid="badge-egisz-autonomous"
 						>
-							<ShieldCheck size={13} />
+							<ShieldCheck size={13} className="text-current shrink-0" aria-hidden="true" />
 							<span>Автономия врача</span>
 						</span>
 					)}
@@ -50,7 +50,7 @@ export const ClinicEgiszHeader: React.FC<ClinicEgiszHeaderProps> = ({
 					>
 						{isEgiszEnabled ? (
 							<>
-								<ShieldCheck size={13} />
+								<ShieldCheck size={13} className="text-current shrink-0" aria-hidden="true" />
 								<span>Адаптер активен</span>
 							</>
 						) : (

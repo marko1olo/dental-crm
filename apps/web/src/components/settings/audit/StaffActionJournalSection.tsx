@@ -342,7 +342,7 @@ export function StaffActionJournalSection({
 				<div
 					role="alert"
 					data-testid="staff-action-journal-error"
-					className="rounded-lg bg-rose-500/10 px-3 py-2.5 text-xs text-[var(--ink)] flex flex-wrap items-center justify-between gap-2"
+					className="rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-line)] px-3 py-2.5 text-xs text-[var(--bad-fg)] flex flex-wrap items-center justify-between gap-2"
 				>
 					<span>{loadError}</span>
 					<DenteButton
@@ -350,7 +350,7 @@ export function StaffActionJournalSection({
 						size="sm"
 						onClick={() => void loadJournal()}
 						disabled={isLoading}
-						className="min-h-[44px] sm:min-h-0"
+						className="min-h-[32px] max-md:min-h-[44px]"
 					>
 						Повторить
 					</DenteButton>

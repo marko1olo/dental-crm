@@ -452,7 +452,7 @@ export function dispatchPresetSideEffects(result: PresetApplyResult, onInsertToP
 		else if (result.title.toLowerCase().includes("пародонтит")) void deductPeriodontalConsumablesSoftOverdraft("curettage");
 	}
 	if (onInsertToProtocol && protocolText) onInsertToProtocol(protocolText);
-	showToast(`Применен пресет: ${result.title}`, "success");
+	showToast(`Применён пресет: ${result.title}`, "success");
 }
 
 export function generatePerioProtocolText(teeth: readonly PerioToothRecord[]): string {
