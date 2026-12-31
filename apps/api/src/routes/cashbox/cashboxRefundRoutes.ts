@@ -171,6 +171,14 @@ export async function handleCashRefund(
 		});
 	}
 
+	if (result.kind === "family_group_not_found") {
+		return reply.code(409).send({
+			error: "FamilyGroupNotFound",
+			message:
+				"Семейный кошелёк для возврата не найден. Возврат на личный аванс пациента не выполнен.",
+		});
+	}
+
 	if (result.kind === "insufficient_funds") {
 		const availRub = kopecksToNumericString(result.balanceBeforeKop);
 		const reqRub = kopecksToNumericString(result.requestedKop);

@@ -62,6 +62,10 @@ export type CashRefundTxResult =
 			readonly method: string;
 	  }
 	| {
+			readonly kind: "family_group_not_found";
+			readonly patientId?: string | undefined;
+	  }
+	| {
 			readonly kind: "insufficient_funds";
 			readonly balanceBeforeKop: number;
 			readonly requestedKop: number;

@@ -10,7 +10,7 @@ import {
 	parseStrictFiniteNumber,
 	sumKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -44,6 +44,7 @@ export async function getDetailedPatientBalance(
 				eq(advanceDepositTaggings.organizationId, orgId),
 				eq(advanceDepositTaggings.patientId, patientId),
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
+				ne(advanceDepositTaggings.taggedTargetType, "family_wallet_refund"),
 			),
 		);
 

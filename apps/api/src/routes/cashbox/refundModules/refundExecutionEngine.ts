@@ -3,13 +3,15 @@
  * Stage 2: Atomic ACID cashbox refund, deposit restoration, 54-FZ queue & invoice recalculation.
  */
 
-import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
+	isValidUuid,
 	kopecksToNumericString,
 	normalizePaymentMethod,
+	parseStrictFiniteNumber,
 } from "@dental/shared";
 import {
 	advanceDepositTaggings,
@@ -63,6 +65,36 @@ import {
 import type { CashRefundTxResult, ExecuteCashRefundParams } from "./types.js";
 
 const refundLogger = createApiLogger("refundExecutionEngine");
+
+function resolveTreatmentItemNetKopecks(row: {
+	priceKopecks: bigint | null;
+	unitPriceKopecks: bigint | null;
+	discountKopecks: bigint | null;
+	quantity: string | number | null;
+}): bigint {
+	if (row.priceKopecks !== null && row.priceKopecks > 0n) {
+		return row.priceKopecks;
+	}
+	if (row.unitPriceKopecks !== null && row.unitPriceKopecks > 0n) {
+		const parsedQty = parseStrictFiniteNumber(row.quantity);
+		if (parsedQty === null) {
+			throw new RangeError(
+				`Invalid treatment_item quantity during refund reconciliation: ${String(row.quantity)}`,
+			);
+		}
+		if (parsedQty <= 0) {
+			return 0n;
+		}
+		const qtyMilli = BigInt(Math.round(parsedQty * 1000));
+		const gross = (row.unitPriceKopecks * qtyMilli + 500n) / 1000n;
+		const disc =
+			row.discountKopecks !== null && row.discountKopecks > 0n
+				? row.discountKopecks
+				: 0n;
+		return gross > disc ? gross - disc : 0n;
+	}
+	return 0n;
+}
 
 export async function executeCashRefundTransaction(
 	orgId: string,
@@ -238,6 +270,150 @@ export async function executeCashRefundTransaction(
 			};
 		}
 
+		// Предварительно проверяем пациента и семейный кошелёк ДО любых изменений кассы/смен/проводок,
+		// чтобы при отсутствующей семейной группе вернуть 409 без записи в личный аванс пациента.
+		const isFamilyWalletRefund =
+			isDepositRefund && effectivePayment?.method === "family_wallet";
+		let effectivePatientId = patientId || effectivePayment?.patientId || linkedInvoice?.patientId || null;
+		let patientName = "Розничный покупатель";
+		let lockedFamilyGroup: { id: string; balanceKopecks: bigint; balance: string } | null = null;
+
+		if (effectivePatientId) {
+			const [pat] = await tx
+				.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId })
+				.from(patients)
+				.where(and(eq(patients.id, effectivePatientId), eq(patients.organizationId, orgId)))
+				.limit(1);
+			if (pat?.fullName) {
+				patientName = pat.fullName;
+			}
+
+			if (isFamilyWalletRefund) {
+				let targetFamilyGroupId = pat?.familyGroupId || null;
+				if (!targetFamilyGroupId && effectivePayment?.documentId && isValidUuid(effectivePayment.documentId)) {
+					const [docFg] = await tx
+						.select({ id: familyGroups.id })
+						.from(familyGroups)
+						.where(
+							and(
+								eq(familyGroups.id, effectivePayment.documentId),
+								eq(familyGroups.organizationId, orgId),
+							),
+						)
+						.orderBy(asc(familyGroups.id))
+						.for("update")
+						.limit(1);
+					if (docFg) targetFamilyGroupId = docFg.id;
+				}
+				if (!targetFamilyGroupId) {
+					const [headFg] = await tx
+						.select({ id: familyGroups.id })
+						.from(familyGroups)
+						.where(
+							and(
+								or(
+									eq(familyGroups.headPatientId, effectivePatientId),
+									eq(familyGroups.primaryPatientId, effectivePatientId),
+								),
+								eq(familyGroups.organizationId, orgId),
+							),
+						)
+						.orderBy(asc(familyGroups.id))
+						.for("update")
+						.limit(1);
+					if (headFg) targetFamilyGroupId = headFg.id;
+				}
+				if (!targetFamilyGroupId) {
+					const relRows = await tx
+						.select({
+							patientId: patientRelationships.patientId,
+							relatedPatientId: patientRelationships.relatedPatientId,
+						})
+						.from(patientRelationships)
+						.where(
+							and(
+								eq(patientRelationships.organizationId, orgId),
+								eq(patientRelationships.canSpendFamilyWallet, true),
+								or(
+									eq(patientRelationships.patientId, effectivePatientId),
+									eq(patientRelationships.relatedPatientId, effectivePatientId),
+								),
+							),
+						);
+					const otherIds = Array.from(
+						new Set(
+							relRows
+								.map((r) =>
+									r.patientId === effectivePatientId ? r.relatedPatientId : r.patientId,
+								)
+								.filter((id): id is string => Boolean(id)),
+						),
+					);
+					if (otherIds.length > 0) {
+						const [relFg] = await tx
+							.select({ id: familyGroups.id })
+							.from(familyGroups)
+							.where(
+								and(
+									eq(familyGroups.organizationId, orgId),
+									or(
+										inArray(familyGroups.headPatientId, otherIds),
+										inArray(familyGroups.primaryPatientId, otherIds),
+									),
+								),
+							)
+							.orderBy(asc(familyGroups.id))
+							.for("update")
+							.limit(1);
+						if (relFg) {
+							targetFamilyGroupId = relFg.id;
+						} else {
+							const [relPat] = await tx
+								.select({ familyGroupId: patients.familyGroupId })
+								.from(patients)
+								.where(
+									and(
+										eq(patients.organizationId, orgId),
+										inArray(patients.id, otherIds),
+										isNotNull(patients.familyGroupId),
+									),
+								)
+								.orderBy(asc(patients.id))
+								.limit(1);
+							targetFamilyGroupId = relPat?.familyGroupId ?? null;
+						}
+					}
+				}
+
+				if (targetFamilyGroupId) {
+					const [fgRow] = await tx
+						.select({
+							id: familyGroups.id,
+							balanceKopecks: familyGroups.balanceKopecks,
+							balance: familyGroups.balance,
+						})
+						.from(familyGroups)
+						.where(
+							and(
+								eq(familyGroups.id, targetFamilyGroupId),
+								eq(familyGroups.organizationId, orgId),
+							),
+						)
+						.orderBy(asc(familyGroups.id))
+						.for("update")
+						.limit(1);
+					lockedFamilyGroup = fgRow ?? null;
+				}
+			}
+		}
+
+		if (isFamilyWalletRefund && !lockedFamilyGroup) {
+			return {
+				kind: "family_group_not_found",
+				patientId: effectivePatientId ?? undefined,
+			};
+		}
+
 		const [activeShift] = await tx
 			.select()
 			.from(cashBoxShifts)
@@ -360,147 +536,23 @@ export async function executeCashRefundTransaction(
 			})
 			.returning();
 
-		let effectivePatientId = patientId || effectivePayment?.patientId || linkedInvoice?.patientId || null;
-		let patientName = "Розничный покупатель";
-
 		if (effectivePatientId) {
-			const [pat] = await tx
-				.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId })
-				.from(patients)
-				.where(and(eq(patients.id, effectivePatientId), eq(patients.organizationId, orgId)))
-				.limit(1);
-			if (pat?.fullName) {
-				patientName = pat.fullName;
-			}
-
 			if (isDepositRefund) {
-				if (effectivePayment?.method === "family_wallet") {
-					let targetFamilyGroupId = pat?.familyGroupId || null;
-					if (!targetFamilyGroupId) {
-						const [headFg] = await tx
-							.select({ id: familyGroups.id })
-							.from(familyGroups)
-							.where(
-								and(
-									or(
-										eq(familyGroups.headPatientId, effectivePatientId),
-										eq(familyGroups.primaryPatientId, effectivePatientId),
-									),
-									eq(familyGroups.organizationId, orgId),
-								),
-							)
-							.orderBy(asc(familyGroups.id))
-							.for("update")
-							.limit(1);
-						if (headFg) targetFamilyGroupId = headFg.id;
-					}
-					if (!targetFamilyGroupId) {
-						const relRows = await tx
-							.select({
-								patientId: patientRelationships.patientId,
-								relatedPatientId: patientRelationships.relatedPatientId,
-							})
-							.from(patientRelationships)
-							.where(
-								and(
-									eq(patientRelationships.organizationId, orgId),
-									eq(patientRelationships.canSpendFamilyWallet, true),
-									or(
-										eq(patientRelationships.patientId, effectivePatientId),
-										eq(patientRelationships.relatedPatientId, effectivePatientId),
-									),
-								),
-							);
-						const otherIds = Array.from(
-							new Set(
-								relRows
-									.map((r) =>
-										r.patientId === effectivePatientId ? r.relatedPatientId : r.patientId,
-									)
-									.filter((id): id is string => Boolean(id)),
-							),
-						);
-						if (otherIds.length > 0) {
-							const [relFg] = await tx
-								.select({ id: familyGroups.id })
-								.from(familyGroups)
-								.where(
-									and(
-										eq(familyGroups.organizationId, orgId),
-										or(
-											inArray(familyGroups.headPatientId, otherIds),
-											inArray(familyGroups.primaryPatientId, otherIds),
-										),
-									),
-								)
-								.orderBy(asc(familyGroups.id))
-								.for("update")
-								.limit(1);
-							if (relFg) {
-								targetFamilyGroupId = relFg.id;
-							} else {
-								const relPats = await tx
-									.select({ familyGroupId: patients.familyGroupId })
-									.from(patients)
-									.where(
-										and(
-											eq(patients.organizationId, orgId),
-											inArray(patients.id, otherIds),
-										),
-									);
-								targetFamilyGroupId =
-									relPats.find((rp) => Boolean(rp.familyGroupId))?.familyGroupId ?? null;
-							}
-						}
-					}
+				if (isFamilyWalletRefund && lockedFamilyGroup) {
+					const currentKopBig = resolveFamilyBalanceKopecks(lockedFamilyGroup);
+					const newBalanceKopBig = currentKopBig + refundKopBig;
+					const newBalanceRubStr = kopecksToNumericString(
+						toSafeKopecksNumber(newBalanceKopBig),
+					);
 
-					let lockedFg: { id: string; balanceKopecks: bigint; balance: string } | null = null;
-					if (targetFamilyGroupId) {
-						const [fgRow] = await tx
-							.select({
-								id: familyGroups.id,
-								balanceKopecks: familyGroups.balanceKopecks,
-								balance: familyGroups.balance,
-							})
-							.from(familyGroups)
-							.where(
-								and(
-									eq(familyGroups.id, targetFamilyGroupId),
-									eq(familyGroups.organizationId, orgId),
-								),
-							)
-							.orderBy(asc(familyGroups.id))
-							.for("update")
-							.limit(1);
-						lockedFg = fgRow ?? null;
-					}
-
-					if (lockedFg) {
-						const currentKopBig = resolveFamilyBalanceKopecks(lockedFg);
-						const newBalanceKopBig = currentKopBig + refundKopBig;
-						const newBalanceRubStr = kopecksToNumericString(
-							toSafeKopecksNumber(newBalanceKopBig),
-						);
-
-						await tx
-							.update(familyGroups)
-							.set({
-								balanceKopecks: newBalanceKopBig,
-								balance: newBalanceRubStr,
-								updatedAt: new Date(),
-							})
-							.where(and(eq(familyGroups.id, lockedFg.id), eq(familyGroups.organizationId, orgId)));
-					} else {
-						await tx.insert(advanceDepositTaggings).values({
-							organizationId: orgId,
-							patientId: effectivePatientId,
-							patientName,
-							depositAmountKopecks: refundKopBig,
-							taggedTargetType: "family_wallet_refund",
-							taggedTargetName: `Возврат средств на семейный кошелек (${linkedInvoice?.id || effectivePayment?.id || "б/н"})`,
-							allocationStatus: "unallocated",
-						});
-					}
+					await tx
+						.update(familyGroups)
+						.set({
+							balanceKopecks: newBalanceKopBig,
+							balance: newBalanceRubStr,
+							updatedAt: new Date(),
+						})
+						.where(and(eq(familyGroups.id, lockedFamilyGroup.id), eq(familyGroups.organizationId, orgId)));
 				} else {
 					await tx.insert(advanceDepositTaggings).values({
 						organizationId: orgId,
@@ -536,8 +588,6 @@ export async function executeCashRefundTransaction(
 
 		// До подтверждения от ККТ номер ФД строго null
 		const refundReceiptNumber = null;
-		const isFamilyWalletRefund =
-			isDepositRefund && effectivePayment?.method === "family_wallet";
 		const refundMethod = isFamilyWalletRefund
 			? "family_wallet"
 			: isDepositRefund
@@ -862,13 +912,77 @@ export async function executeCashRefundTransaction(
 			} else if (linkedPayment?.visitId) {
 				itemScopeConds.push(eq(treatmentItems.visitId, linkedPayment.visitId));
 			}
-			await tx
-				.update(treatmentItems)
-				.set({
-					status: "approved",
-					version: sql`${treatmentItems.version} + 1`,
+			const candidateItems = await tx
+				.select({
+					id: treatmentItems.id,
+					priceKopecks: treatmentItems.priceKopecks,
+					unitPriceKopecks: treatmentItems.unitPriceKopecks,
+					discountKopecks: treatmentItems.discountKopecks,
+					quantity: treatmentItems.quantity,
 				})
-				.where(and(...itemScopeConds));
+				.from(treatmentItems)
+				.where(and(...itemScopeConds))
+				.orderBy(asc(treatmentItems.id))
+				.for("update");
+
+			if (candidateItems.length > 0) {
+				const selectedIds = candidateItems.map((ci) => ci.id);
+				const selectedTotalKop = candidateItems.reduce(
+					(acc, ci) => acc + resolveTreatmentItemNetKopecks(ci),
+					0n,
+				);
+
+				const refundScopeCond = linkedInvoice
+					? sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`
+					: linkedPayment?.visitId
+						? eq(payments.visitId, linkedPayment.visitId)
+						: attributedPaymentIds.length > 0
+							? inArray(payments.parentPaymentId, attributedPaymentIds)
+							: inArray(
+									payments.id,
+									createdRefundAllocations.map((a) => a.refundPaymentId),
+								);
+				const selectedArraySql = sql`ARRAY[${sql.join(
+					selectedIds.map((id) => sql`${id}::text`),
+					sql`, `,
+				)}]::text[]`;
+				const [coveredAgg] = await tx
+					.select({
+						coveredKopecks: sql<string>`coalesce(sum(abs(${payments.amountKopecks})), 0)::bigint::text`,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							lt(payments.amountKopecks, 0n),
+							refundScopeCond,
+							sql`jsonb_typeof(${payments.fiscalReceipt}->'refundedItemIds') = 'array'`,
+							sql`jsonb_array_length(${payments.fiscalReceipt}->'refundedItemIds') > 0`,
+							sql`NOT EXISTS (
+								SELECT 1
+								FROM jsonb_array_elements_text(${payments.fiscalReceipt}->'refundedItemIds') AS item_ref(id_text)
+								WHERE NOT (item_ref.id_text = ANY(${selectedArraySql}))
+							)`,
+						),
+					);
+				const coveredRefundKop = BigInt(coveredAgg?.coveredKopecks ?? "0");
+
+				if (selectedTotalKop > 0n && coveredRefundKop >= selectedTotalKop) {
+					await tx
+						.update(treatmentItems)
+						.set({
+							status: "approved",
+							version: sql`${treatmentItems.version} + 1`,
+						})
+						.where(
+							and(
+								eq(treatmentItems.organizationId, orgId),
+								inArray(treatmentItems.id, selectedIds),
+								eq(treatmentItems.status, "completed"),
+							),
+						);
+				}
+			}
 		}
 
 		if (!operation || !updatedBox) {
@@ -965,46 +1079,41 @@ export async function executeCashRefundTransaction(
 				...(origPay?.id ? [`paymentId=${origPay.id}`] : []),
 				...(reasonText ? [`reason=${reasonText}`] : []),
 			];
-			try {
-				await recordAuditWithMetaInTx(tx, orgId, {
-					entityType: "payment",
-					entityId: createdAlloc.refundPaymentId,
-					action: "payment_refund",
-					reason: auditReasonParts.join("; "),
-					actorUserId: operatorId ?? null,
-					patientId: effectivePatientId ?? null,
-					meta: {
-						amountKopecks: createdAlloc.amountKopecks,
-						...(origPay?.id
-							? { originalPaymentId: origPay.id }
-							: {}),
-						oldState: origPay
-							? {
-									paymentId: origPay.id,
-									status: origPay.status,
-									method: origPay.method,
-									amountKopecks: serializeAuditMetaKopecks(
-										origPay.amountKopecks,
-									),
-								}
-							: null,
-						newState: {
-							refundPaymentId: createdAlloc.refundPaymentId,
-							status: "refunded",
-							method: refundMethod,
-							amountKopecks: -createdAlloc.amountKopecks,
-							isDepositRefund,
-							isFullPaymentRefund: createdAlloc.isFullPaymentRefund,
-							isOffRegisterCashless,
-						},
+			// Финансовый аудит строго атомарен с возвратом: при сбое записи в audit_events
+			// исключение откатывает всю транзакцию (emergencyRecord уже пишется в auditQuery).
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "payment",
+				entityId: createdAlloc.refundPaymentId,
+				action: "payment_refund",
+				reason: auditReasonParts.join("; "),
+				actorUserId: operatorId ?? null,
+				patientId: effectivePatientId ?? null,
+				meta: {
+					amountKopecks: createdAlloc.amountKopecks,
+					...(origPay?.id
+						? { originalPaymentId: origPay.id }
+						: {}),
+					oldState: origPay
+						? {
+								paymentId: origPay.id,
+								status: origPay.status,
+								method: origPay.method,
+								amountKopecks: serializeAuditMetaKopecks(
+									origPay.amountKopecks,
+								),
+							}
+						: null,
+					newState: {
+						refundPaymentId: createdAlloc.refundPaymentId,
+						status: "refunded",
+						method: refundMethod,
+						amountKopecks: -createdAlloc.amountKopecks,
+						isDepositRefund,
+						isFullPaymentRefund: createdAlloc.isFullPaymentRefund,
+						isOffRegisterCashless,
 					},
-				});
-			} catch (auditErr) {
-				refundLogger.warn(
-					{ err: auditErr, refundPaymentId: createdAlloc.refundPaymentId, orgId },
-					"Failed to record payment_refund audit event",
-				);
-			}
+				},
+			});
 		}
 
 		const refundVisitId = effectivePayment?.visitId ?? linkedInvoice?.visitId ?? null;

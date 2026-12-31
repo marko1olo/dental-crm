@@ -145,10 +145,16 @@ describe("Batch116 — payments.invoice_id coalesce, refunds & FORCE RLS", { con
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withFixtureTenant(ORG_A, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_A,
-				name: "Batch116 Clinic A",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A,
+					name: "Batch116 Clinic A",
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Batch116 Clinic A" },
+				});
 			await tx.insert(clinics).values({
 				id: CLINIC_A,
 				organizationId: ORG_A,
@@ -156,13 +162,19 @@ describe("Batch116 — payments.invoice_id coalesce, refunds & FORCE RLS", { con
 				address: "Test Street 1",
 				timezone: "Europe/Moscow",
 			});
-			await tx.insert(users).values({
-				id: OWNER_A,
-				organizationId: ORG_A,
-				fullName: "Owner A",
-				role: "owner",
-				isActive: true,
-			});
+			await tx
+				.insert(users)
+				.values({
+					id: OWNER_A,
+					organizationId: ORG_A,
+					fullName: "Owner A",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { fullName: "Owner A", role: "owner", isActive: true },
+				});
 			await ensureOrganizationCashBoxes(tx, ORG_A);
 			await tx
 				.update(cashBoxes)
@@ -248,17 +260,29 @@ describe("Batch116 — payments.invoice_id coalesce, refunds & FORCE RLS", { con
 		});
 
 		await withFixtureTenant(ORG_B, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_B,
-				name: "Batch116 Clinic B",
-			});
-			await tx.insert(users).values({
-				id: OWNER_B,
-				organizationId: ORG_B,
-				fullName: "Owner B",
-				role: "owner",
-				isActive: true,
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_B,
+					name: "Batch116 Clinic B",
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Batch116 Clinic B" },
+				});
+			await tx
+				.insert(users)
+				.values({
+					id: OWNER_B,
+					organizationId: ORG_B,
+					fullName: "Owner B",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { fullName: "Owner B", role: "owner", isActive: true },
+				});
 			await tx.insert(patients).values({
 				id: PAT_B1,
 				organizationId: ORG_B,

@@ -5,13 +5,10 @@
  * Governed by Mandate 8e, 8v, 8bm, 8bo (Soft Negative Stock & Clinical Autonomy).
  */
 
-import { and, asc, eq, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import {
-	kopecksToNumericString,
 	normalizePaymentMethod,
-	parseKopecks,
-	rublesToKopecks,
-	sumKopecks,
+	parseStrictFiniteNumber,
 } from "@dental/shared";
 import {
 	advanceDepositTaggings,
@@ -21,8 +18,12 @@ import {
 	treatmentItems,
 	visits,
 } from "../../../db/schema.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../../db/paymentRefundSql.js";
 import { withSavepoint } from "../../../db/rls.js";
-import { chargeLineKopecks } from "../../../money/patientDebt.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { TreatmentConsumablesService } from "../../../services/treatmentConsumables/index.js";
 import { finalizeLoyaltyBonusDeduction } from "./loyaltyBonusStage.js";
 import { finalizeGiftCertificateDeduction } from "./giftCertificateStage.js";
@@ -98,32 +99,44 @@ export async function processSettlementAndBomStage(
 		let isVisitFullySettled = false;
 
 		if (activeTreatmentItems.length > 0) {
-			const chargedVisitKopecks = sumKopecks(
-				activeTreatmentItems.map((item) => {
-					if (item.priceKopecks !== null && item.priceKopecks !== undefined && Number(item.priceKopecks) > 0) {
-						return Number(item.priceKopecks);
+			const chargedVisitKopecksBig = activeTreatmentItems.reduce((acc, item) => {
+				if (item.priceKopecks !== null && item.priceKopecks !== undefined && item.priceKopecks > 0n) {
+					return acc + item.priceKopecks;
+				}
+				if (item.unitPriceKopecks !== null && item.unitPriceKopecks !== undefined && item.unitPriceKopecks > 0n) {
+					const parsedQty = parseStrictFiniteNumber(item.quantity);
+					if (parsedQty === null) {
+						throw new RangeError(
+							`Некорректное количество услуги в визите ${effectiveVisitId}: ${String(item.quantity)}`,
+						);
 					}
-					if (item.unitPriceKopecks !== null && item.unitPriceKopecks !== undefined && Number(item.unitPriceKopecks) > 0) {
-						const qty = Math.max(0, Number(item.quantity || 1));
-						const discKop = item.discountKopecks !== null && item.discountKopecks !== undefined
-							? Number(item.discountKopecks)
-							: 0;
-						return Math.max(0, Math.round(Number(item.unitPriceKopecks) * qty) - discKop);
+					if (parsedQty <= 0) {
+						return acc;
 					}
-					return 0;
-				}),
-			);
+					const qtyMilli = BigInt(Math.round(parsedQty * 1000));
+					const grossLineKop = (item.unitPriceKopecks * qtyMilli + 500n) / 1000n;
+					const discKop =
+						item.discountKopecks !== null && item.discountKopecks !== undefined && item.discountKopecks > 0n
+							? item.discountKopecks
+							: 0n;
+					return acc + (grossLineKop > discKop ? grossLineKop - discKop : 0n);
+				}
+				return acc;
+			}, 0n);
 
-			const existingVisitPayments = await tx
+			// Учёт всех форматов возвратов через SSOT paymentRefundSql + изоляция песочницы и аннулированных счетов
+			const [priorPaidAgg] = await tx
 				.select({
-					amountKopecks: payments.amountKopecks,
+					netPaidKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint::text`,
 				})
 				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
 						eq(payments.visitId, effectiveVisitId),
-						eq(payments.status, "paid"),
+						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 						ctx.createdPaymentIds.length > 0
 							? notInArray(payments.id, ctx.createdPaymentIds)
 							: newPayment?.id
@@ -132,14 +145,12 @@ export async function processSettlementAndBomStage(
 					),
 				);
 
-			const priorPaidKopecks = sumKopecks(
-				existingVisitPayments.map((p) => Number(p.amountKopecks ?? 0)),
-			);
-
-			const remainingVisitKopecks = Math.max(
-				0,
-				chargedVisitKopecks - priorPaidKopecks,
-			);
+			const rawPriorPaidKop = BigInt(priorPaidAgg?.netPaidKopecks ?? "0");
+			const priorPaidKopecksBig = rawPriorPaidKop > 0n ? rawPriorPaidKop : 0n;
+			const remainingVisitKopecksBig =
+				chargedVisitKopecksBig > priorPaidKopecksBig
+					? chargedVisitKopecksBig - priorPaidKopecksBig
+					: 0n;
 
 			const effectivePaidKopecks =
 				ctx.patientCoPayKopecks && ctx.patientCoPayKopecks > 0n
@@ -147,17 +158,33 @@ export async function processSettlementAndBomStage(
 						? totalKopecks - ctx.patientCoPayKopecks
 						: 0n
 					: totalKopecks;
-			const incomingPaymentKopecks = Number(effectivePaidKopecks);
-			if (incomingPaymentKopecks > remainingVisitKopecks) {
-				const overpaymentKopecks = incomingPaymentKopecks - remainingVisitKopecks;
+			if (effectivePaidKopecks > remainingVisitKopecksBig) {
+				const overpaymentKopecksBig = effectivePaidKopecks - remainingVisitKopecksBig;
 				const normMethod = normalizePaymentMethod(body.method);
-				// Устранение хардкодного лимита 500 000 коп. (Мандат 8e): сдача в полном объеме зачисляется на депозит пациента
-				if (normMethod === "cash" && overpaymentKopecks > 0) {
+				const isInvoiceBound = Boolean(body.invoiceId && ctx.lockedInvoice);
+				// Наличная сдача при оплате визита (не пополнение аванса и не оплата счёта с иным итогом)
+				// зачисляется на депозит пациента строго в пределах фактически внесённых наличных (Мандат 8e).
+				const cashPortionKopBig =
+					ctx.resolvedCashKop > 0
+						? BigInt(ctx.resolvedCashKop)
+						: ctx.splitTenderCount <= 1 && normMethod === "cash"
+							? effectivePaidKopecks
+							: 0n;
+				const depositChangeKopBig =
+					overpaymentKopecksBig < cashPortionKopBig
+						? overpaymentKopecksBig
+						: cashPortionKopBig;
+				if (
+					normMethod === "cash" &&
+					!body.isAdvanceDeposit &&
+					!isInvoiceBound &&
+					depositChangeKopBig > 0n
+				) {
 					await tx.insert(advanceDepositTaggings).values({
 						organizationId: orgId,
 						patientId: resolvedPatientId,
 						patientName: patientName?.trim() || "",
-						depositAmountKopecks: BigInt(overpaymentKopecks),
+						depositAmountKopecks: depositChangeKopBig,
 						taggedTargetType: "patient_deposit",
 						taggedTargetName: `Авансовый депозит по приему ${effectiveVisitId}`,
 						allocationStatus: "unallocated",
@@ -165,7 +192,7 @@ export async function processSettlementAndBomStage(
 				}
 			}
 
-			if (incomingPaymentKopecks >= remainingVisitKopecks) {
+			if (effectivePaidKopecks >= remainingVisitKopecksBig) {
 				isVisitFullySettled = true;
 			}
 		} else {

@@ -111,10 +111,24 @@ export function validatePaymentInput(
 	} else if (body.method === "family_wallet") {
 		requiredFamilyDepositKopecks = totalKopecks;
 	} else {
+		// Legacy contract (C2b): when familyGroupId is set without explicit familyDepositAmount*,
+		// depositAmount* targets the family wallet; explicit familyDepositAmount* splits personal vs family.
+		const routeLegacyDepositToFamily =
+			Boolean(body.familyGroupId) &&
+			body.familyDepositAmountKopecks === undefined &&
+			body.familyDepositAmountRub === undefined;
 		if (body.depositAmountKopecks !== undefined && body.depositAmountKopecks > 0) {
-			requiredPersonalDepositKopecks += BigInt(body.depositAmountKopecks);
+			if (routeLegacyDepositToFamily) {
+				requiredFamilyDepositKopecks += BigInt(body.depositAmountKopecks);
+			} else {
+				requiredPersonalDepositKopecks += BigInt(body.depositAmountKopecks);
+			}
 		} else if (body.depositAmountRub !== undefined && body.depositAmountRub > 0) {
-			requiredPersonalDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
+			if (routeLegacyDepositToFamily) {
+				requiredFamilyDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
+			} else {
+				requiredPersonalDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
+			}
 		}
 		if (body.familyDepositAmountKopecks !== undefined && body.familyDepositAmountKopecks > 0) {
 			requiredFamilyDepositKopecks += BigInt(body.familyDepositAmountKopecks);
