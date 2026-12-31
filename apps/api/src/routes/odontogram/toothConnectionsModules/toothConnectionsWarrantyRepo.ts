@@ -1,9 +1,14 @@
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	patientImplantInstallations,
 	warrantyCertificates,
 } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type {
 	ToothConnectionWarranty,
 	ToothHistoryTimelineEvent,
@@ -138,41 +143,43 @@ export async function fetchToothWarrantiesInTx(
 		}
 	}
 
-	for (const imp of implantRows) {
-		const passportNumber = `IMP-PASSPORT-${imp.toothNumberFdi}-${imp.id.slice(0, 8).toUpperCase()}`;
-		const expiresAt = new Date(imp.installedAt.getTime());
-		expiresAt.setFullYear(expiresAt.getFullYear() + 10);
-		const isExpired = expiresAt.getTime() < nowMs;
-		const status = isExpired ? "expired" : "active";
-		const statusRu = isExpired ? "Истекла" : "Действует (паспорт имплантата)";
+	if (implantRows.length > 0) {
+		const implantTz = resolveClinicTimeZone(await clinicTimeZone(orgId, txDb));
+		for (const imp of implantRows) {
+			const passportNumber = `IMP-PASSPORT-${imp.toothNumberFdi}-${imp.id.slice(0, 8).toUpperCase()}`;
+			const expiresAt = addCalendarMonthsInClinicTz(imp.installedAt, 120, implantTz);
+			const isExpired = expiresAt.getTime() < nowMs;
+			const status = isExpired ? "expired" : "active";
+			const statusRu = isExpired ? "Истекла" : "Действует (паспорт имплантата)";
 
-		certSummaries.push({
-			certificateId: imp.id,
-			certificateNumber: passportNumber,
-			source: "implant_passport",
-			status,
-			statusRu,
-			warrantyMonths: 120,
-			serviceLifeMonths: 240,
-			issuedAtIso: imp.installedAt.toISOString(),
-			expiresAtIso: expiresAt.toISOString(),
-			nextRecallDateIso: null,
-			isPrognosticNoWarranty: false,
-		});
-
-		if (!isExternalWork) {
-			events.push({
-				type: "warranty",
-				date: imp.installedAt,
-				description: `Паспорт имплантата ${passportNumber} (${imp.implantBrand} Ø${imp.implantDiameterMm}×${imp.implantLengthMm} мм): ${statusRu}`,
-				authorId: "Имплантология",
-				visitId: imp.visitId ?? null,
-				statusLabel: statusRu,
-				links: {
-					certificateId: imp.id,
-					visitId: imp.visitId ?? null,
-				},
+			certSummaries.push({
+				certificateId: imp.id,
+				certificateNumber: passportNumber,
+				source: "implant_passport",
+				status,
+				statusRu,
+				warrantyMonths: 120,
+				serviceLifeMonths: 240,
+				issuedAtIso: imp.installedAt.toISOString(),
+				expiresAtIso: expiresAt.toISOString(),
+				nextRecallDateIso: null,
+				isPrognosticNoWarranty: false,
 			});
+
+			if (!isExternalWork) {
+				events.push({
+					type: "warranty",
+					date: imp.installedAt,
+					description: `Паспорт имплантата ${passportNumber} (${imp.implantBrand} Ø${imp.implantDiameterMm}×${imp.implantLengthMm} мм): ${statusRu}`,
+					authorId: "Имплантология",
+					visitId: imp.visitId ?? null,
+					statusLabel: statusRu,
+					links: {
+						certificateId: imp.id,
+						visitId: imp.visitId ?? null,
+					},
+				});
+			}
 		}
 	}
 

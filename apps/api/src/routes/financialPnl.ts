@@ -13,14 +13,15 @@ import {
 	formatDateKeyInTimeZone,
 	kopecksToRubles,
 	parseKopecks,
+	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
-	rublesToKopecks,
-	splitKopecks,
 } from "@dental/shared";
 import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
+import { allocateHamiltonBigInt } from "../lib/moneyBigint.js";
 import { requireExecutiveAccess } from "./analytics/executiveAccessGuard.js";
 import { reconcileOrganizationLedgerIntegrityInTx } from "../services/finance/ledgerIntegrityReconciler.js";
 import {
@@ -69,19 +70,65 @@ const pnlQuerySchema = z.object({
 
 type PnlCashBoxType = "main" | "extra" | "cashless" | "dms" | "account" | "expenses";
 
-function readNonNegReceiptInt(receipt: object, key: string): number | undefined {
+function readNonNegReceiptBigInt(receipt: object, key: string): bigint | undefined {
 	if (!(key in receipt)) return undefined;
 	const raw = Reflect.get(receipt, key);
-	if (raw == null) return undefined;
-	const n = Number(raw);
-	return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+	if (raw === null || raw === undefined) return undefined;
+	if (typeof raw === "bigint") return raw > 0n ? raw : 0n;
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || raw <= 0) return 0n;
+		const rounded = Number.isInteger(raw) ? raw : Math.round(raw);
+		if (!Number.isSafeInteger(rounded)) {
+			throw new RangeError(`pnl.fiscalReceipt.${key} out of safe integer range: ${String(raw)}`);
+		}
+		return BigInt(rounded);
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (/^-?\d+$/.test(trimmed)) {
+			const parsed = BigInt(trimmed);
+			return parsed > 0n ? parsed : 0n;
+		}
+		const parsedFloat = parseStrictFiniteNumber(trimmed);
+		if (parsedFloat === null || parsedFloat <= 0) return 0n;
+		const rounded = Math.round(parsedFloat);
+		if (!Number.isSafeInteger(rounded)) {
+			throw new RangeError(`pnl.fiscalReceipt.${key} out of safe integer range: ${trimmed}`);
+		}
+		return BigInt(rounded);
+	}
+	return 0n;
+}
+
+function multiplyAbsDecimalQtyByKopecksBigInt(
+	rawQty: string | number | null | undefined,
+	unitCostKop: bigint,
+): bigint {
+	if (rawQty === null || rawQty === undefined || unitCostKop <= 0n) return 0n;
+	let decimalStr: string;
+	if (typeof rawQty === "number") {
+		if (!Number.isFinite(rawQty) || rawQty === 0) return 0n;
+		decimalStr = Math.abs(rawQty).toFixed(6);
+	} else {
+		const trimmed = rawQty.trim().replace(/^[+-]/, "");
+		if (trimmed.length === 0) return 0n;
+		decimalStr = trimmed;
+	}
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(decimalStr);
+	if (!match) return 0n;
+	const intPart = match[1] ?? "0";
+	const fracPart = match[2] ?? "";
+	const scaledQty = BigInt(`${intPart}${fracPart}`);
+	if (scaledQty === 0n) return 0n;
+	const scale = 10n ** BigInt(fracPart.length);
+	return (unitCostKop * scaledQty + scale / 2n) / scale;
 }
 
 function resolveSplitTenderTenders(
 	method: string,
 	fiscalReceipt: unknown,
-	absPaymentKop: number,
-): Array<{ cashBoxType: PnlCashBoxType; kopecks: number }> {
+	absPaymentKop: bigint,
+): Array<{ cashBoxType: PnlCashBoxType; kopecks: bigint }> {
 	if (method === "cash") return [{ cashBoxType: "main", kopecks: absPaymentKop }];
 	if (method === "insurance") return [{ cashBoxType: "dms", kopecks: absPaymentKop }];
 	if (method === "bank_transfer") return [{ cashBoxType: "account", kopecks: absPaymentKop }];
@@ -98,27 +145,30 @@ function resolveSplitTenderTenders(
 		return [{ cashBoxType: "cashless", kopecks: absPaymentKop }];
 	}
 
-	const cashKop = readNonNegReceiptInt(fiscalReceipt, "cashKopecks") ?? 0;
-	const sbpKop = readNonNegReceiptInt(fiscalReceipt, "sbpKopecks") ?? 0;
+	const cashKop = readNonNegReceiptBigInt(fiscalReceipt, "cashKopecks") ?? 0n;
+	const sbpKop = readNonNegReceiptBigInt(fiscalReceipt, "sbpKopecks") ?? 0n;
 	const advanceKop =
-		readNonNegReceiptInt(fiscalReceipt, "advanceOffsetKopecks") ??
-		readNonNegReceiptInt(fiscalReceipt, "depositKopecks") ??
-		0;
-	const dmsKop = readNonNegReceiptInt(fiscalReceipt, "dmsKopecks") ?? 0;
+		readNonNegReceiptBigInt(fiscalReceipt, "advanceOffsetKopecks") ??
+		readNonNegReceiptBigInt(fiscalReceipt, "depositKopecks") ??
+		0n;
+	const dmsKop = readNonNegReceiptBigInt(fiscalReceipt, "dmsKopecks") ?? 0n;
 	const explicitCardRaw =
-		readNonNegReceiptInt(fiscalReceipt, "cardKopecks") ??
-		readNonNegReceiptInt(fiscalReceipt, "electronicKopecks");
+		readNonNegReceiptBigInt(fiscalReceipt, "cardKopecks") ??
+		readNonNegReceiptBigInt(fiscalReceipt, "electronicKopecks");
+	const nonCardKop = cashKop + sbpKop + advanceKop + dmsKop;
 	const explicitCardKop =
 		explicitCardRaw !== undefined
 			? explicitCardRaw
-			: Math.max(0, absPaymentKop - cashKop - sbpKop - advanceKop - dmsKop);
+			: absPaymentKop > nonCardKop
+				? absPaymentKop - nonCardKop
+				: 0n;
 	const cashlessKop = explicitCardKop + sbpKop;
 
-	const parts: Array<{ cashBoxType: PnlCashBoxType; kopecks: number }> = [];
-	if (cashKop > 0) parts.push({ cashBoxType: "main", kopecks: cashKop });
-	if (cashlessKop > 0) parts.push({ cashBoxType: "cashless", kopecks: cashlessKop });
-	if (advanceKop > 0) parts.push({ cashBoxType: "extra", kopecks: advanceKop });
-	if (dmsKop > 0) parts.push({ cashBoxType: "dms", kopecks: dmsKop });
+	const parts: Array<{ cashBoxType: PnlCashBoxType; kopecks: bigint }> = [];
+	if (cashKop > 0n) parts.push({ cashBoxType: "main", kopecks: cashKop });
+	if (cashlessKop > 0n) parts.push({ cashBoxType: "cashless", kopecks: cashlessKop });
+	if (advanceKop > 0n) parts.push({ cashBoxType: "extra", kopecks: advanceKop });
+	if (dmsKop > 0n) parts.push({ cashBoxType: "dms", kopecks: dmsKop });
 	return parts.length > 0 ? parts : [{ cashBoxType: "cashless", kopecks: absPaymentKop }];
 }
 
@@ -178,15 +228,15 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			// 1-2. Читаем платежи и возвраты периода keyset-батчами (по id ASC LIMIT 1000) без усечения сумм и риска OOM на 4 ГБ ОЗУ.
 			const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
 			const PAYMENTS_KEYSET_BATCH_SIZE = 1000;
-			const visitItemsMap = new Map<string, Array<{ category: string; priceKopecks: number }>>();
+			const visitItemsMap = new Map<string, Array<{ category: string; priceKopecks: bigint }>>();
 
 			// Определяем тип кассового счета, распаковываем split-чеки, сальдируем возвраты
 			const aggregatedPaymentBuckets = new Map<
 				string,
-				{ department: string; cashBoxType: PnlCashBoxType; netKopecks: number }
+				{ department: string; cashBoxType: PnlCashBoxType; netKopecks: bigint }
 			>();
-			const addBucketKopecks = (department: string, cashBoxType: PnlCashBoxType, signedKop: number) => {
-				if (signedKop === 0) return;
+			const addBucketKopecks = (department: string, cashBoxType: PnlCashBoxType, signedKop: bigint) => {
+				if (signedKop === 0n) return;
 				const key = `${department}::${cashBoxType}`;
 				const existing = aggregatedPaymentBuckets.get(key);
 				if (existing) {
@@ -196,8 +246,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				}
 			};
 
-			let grossInflowKopecks = 0;
-			let refundTotalKopecks = 0;
+			let grossInflowKopecks = 0n;
+			let refundTotalKopecks = 0n;
 			let lastPaymentId: string | null = null;
 
 			while (true) {
@@ -265,8 +315,9 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 							if (cat === "pediatric_dentistry") cat = "pediatric";
 							if (cat === "preventive") cat = "hygiene";
 
-							const grossKop = Number(vi.priceKopecks ?? 0);
-							const netKop = Math.max(0, grossKop - Number(vi.discountKopecks ?? 0));
+							const grossKop = vi.priceKopecks;
+							const discKop = vi.discountKopecks;
+							const netKop = grossKop > discKop ? grossKop - discKop : 0n;
 
 							const list = visitItemsMap.get(vi.visitId);
 							if (list) {
@@ -280,7 +331,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					.filter(
 						(p) =>
 							p.status === "refunded" &&
-							Number(p.amountKopecks ?? 0) > 0 &&
+							p.amountKopecks > 0n &&
 							!(
 								p.fiscalReceipt !== null &&
 								typeof p.fiscalReceipt === "object" &&
@@ -300,7 +351,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				for (const p of batch) {
 					const isPositiveRefundedCandidate =
 						p.status === "refunded" &&
-						Number(p.amountKopecks ?? 0) > 0 &&
+						p.amountKopecks > 0n &&
 						!(
 							p.fiscalReceipt !== null &&
 							typeof p.fiscalReceipt === "object" &&
@@ -310,7 +361,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						p.fiscalReceipt !== null &&
 						typeof p.fiscalReceipt === "object" &&
 						Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
-					const originalPosKop = BigInt(Math.max(0, Number(p.amountKopecks ?? 0)));
+					const originalPosKop = p.amountKopecks > 0n ? p.amountKopecks : 0n;
 					const flow =
 						isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
 							? {
@@ -329,49 +380,37 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 									}
 								: classifyPaymentFlowRecord(p, "flow");
 					if (flow.kind === "ignored") continue;
-					const absPaymentKop = Number(flow.absKopecks);
+					const absPaymentKop = flow.absKopecks;
 					if (flow.kind === "refund") {
 						refundTotalKopecks += absPaymentKop;
 					} else {
 						grossInflowKopecks += absPaymentKop;
 					}
-					const sign = flow.kind === "refund" ? -1 : 1;
+					const sign = flow.kind === "refund" ? -1n : 1n;
 					const tenders = resolveSplitTenderTenders(p.method, p.fiscalReceipt, absPaymentKop);
 					const items = p.visitId ? visitItemsMap.get(p.visitId) : undefined;
 
 					for (const tender of tenders) {
 						const totalSignedKop = sign * tender.kopecks;
 						if (items && items.length > 0) {
-							const catTotalsKop = new Map<string, number>();
-							let sumPricesKop = 0;
+							const catTotalsKop = new Map<string, bigint>();
+							let sumPricesKop = 0n;
 							for (const it of items) {
-								catTotalsKop.set(it.category, (catTotalsKop.get(it.category) || 0) + it.priceKopecks);
+								catTotalsKop.set(it.category, (catTotalsKop.get(it.category) ?? 0n) + it.priceKopecks);
 								sumPricesKop += it.priceKopecks;
 							}
 
-							if (sumPricesKop > 0) {
-								let allocatedKop = 0;
-								const entries = Array.from(catTotalsKop.entries());
-								for (let i = 0; i < entries.length; i++) {
-									const entry = entries[i];
-									if (!entry) continue;
-									const [cat, catPriceKop] = entry;
-									const isLast = i === entries.length - 1;
-									const catKop = isLast
-										? totalSignedKop - allocatedKop
-										: Math.round((totalSignedKop * catPriceKop) / sumPricesKop);
-									allocatedKop += catKop;
-									addBucketKopecks(cat, tender.cashBoxType, catKop);
-								}
-							} else {
-								const categories = Array.from(catTotalsKop.keys());
-								const splitParts = splitKopecks(Math.abs(totalSignedKop), categories.length);
-								for (let i = 0; i < categories.length; i++) {
-									const cat = categories[i];
-									const catKop = splitParts[i];
-									if (cat === undefined || catKop === undefined) continue;
-									addBucketKopecks(cat, tender.cashBoxType, sign * catKop);
-								}
+							const entries = Array.from(catTotalsKop.entries());
+							const weights =
+								sumPricesKop > 0n
+									? entries.map(([, catPriceKop]) => catPriceKop)
+									: entries.map(() => 1n);
+							const allocatedParts = allocateHamiltonBigInt(totalSignedKop, weights);
+							for (let i = 0; i < entries.length; i++) {
+								const entry = entries[i];
+								const catKop = allocatedParts[i];
+								if (!entry || catKop === undefined) continue;
+								addBucketKopecks(entry[0], tender.cashBoxType, catKop);
 							}
 						} else {
 							addBucketKopecks("unassigned", tender.cashBoxType, totalSignedKop);
@@ -390,21 +429,30 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				department: string;
 				cashBoxType: PnlCashBoxType;
 			}> = [];
-			let totalNetRevenueKopecks = 0;
-			let negativeNetBucketKopecks = 0;
+			let totalNetRevenueKopecks = 0n;
+			let negativeNetBucketKopecks = 0n;
 			for (const bucket of aggregatedPaymentBuckets.values()) {
 				totalNetRevenueKopecks += bucket.netKopecks;
-				if (bucket.netKopecks !== 0) {
+				if (bucket.netKopecks !== 0n) {
 					paymentRows.push({
-						amountRub: kopecksToRubles(bucket.netKopecks),
+						amountRub: kopecksToRubles(
+							requireSafeKopecksNumber(
+								bucket.netKopecks,
+								`pnl.bucket.${bucket.department}.${bucket.cashBoxType}`,
+							),
+						),
 						department: bucket.department,
 						cashBoxType: bucket.cashBoxType,
 					});
-					if (bucket.netKopecks < 0) {
+					if (bucket.netKopecks < 0n) {
 						negativeNetBucketKopecks += bucket.netKopecks;
 					}
 				}
 			}
+
+			const safeGrossInflowKopecks = requireSafeKopecksNumber(grossInflowKopecks, "pnl.grossInflowKopecks");
+			const safeRefundTotalKopecks = requireSafeKopecksNumber(refundTotalKopecks, "pnl.refundTotalKopecks");
+			const safeNetRevenueKopecks = requireSafeKopecksNumber(totalNetRevenueKopecks, "pnl.netRevenueKopecks");
 
 			// 3. Получаем расходы по кассовым операциям с фильтрацией по expenseDate (исключая возвраты и сторно)
 			const expenseOps = await tx
@@ -437,10 +485,20 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					),
 				);
 
-			const expenseRows = expenseOps.map((e) => ({
-				reasonId: e.reasonCode || 10,
-				amountRub: kopecksToRubles(e.amountKopecks ?? 0n),
-			}));
+			let cashMaterialsKop = 0n;
+			const expenseRows = expenseOps.map((e) => {
+				const reasonId = e.reasonCode || 10;
+				const amountKop = e.amountKopecks;
+				if (amountKop > 0n && (reasonId === 4 || reasonId === 5)) {
+					cashMaterialsKop += amountKop;
+				}
+				return {
+					reasonId,
+					amountRub: kopecksToRubles(
+						requireSafeKopecksNumber(amountKop, "pnl.expense_kopecks"),
+					),
+				};
+			});
 
 			// 3a. Учитываем фактическую себестоимость заказов ЗТЛ (labCostKopecks), не проведенных через кассовую операцию
 			const unpaidLabOrders = await tx
@@ -460,15 +518,19 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					),
 				);
 
-			let unpaidLabKop = 0;
+			let unpaidLabKop = 0n;
 			for (const row of unpaidLabOrders) {
-				unpaidLabKop += Number(row.labCostKopecks ?? 0);
+				if (row.labCostKopecks > 0n) {
+					unpaidLabKop += row.labCostKopecks;
+				}
 			}
 
-			if (unpaidLabKop > 0) {
+			if (unpaidLabKop > 0n) {
 				expenseRows.push({
 					reasonId: 11, // Зуботехническая лаборатория (ЗТЛ)
-					amountRub: kopecksToRubles(unpaidLabKop),
+					amountRub: kopecksToRubles(
+						requireSafeKopecksNumber(unpaidLabKop, "pnl.unpaid_lab_kopecks"),
+					),
 				});
 			}
 
@@ -490,22 +552,24 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					),
 				);
 
-			let actualMaterialsCostKop = 0;
+			let actualMaterialsCostKop = 0n;
 			for (const row of materialsUsage) {
-				const qty = Math.abs(Number(row.qty ?? row.quantityChanged ?? 0));
-				const unitCostKop = Number(row.unitCostKopecks ?? 0);
-				if (qty > 0 && unitCostKop > 0) {
-					actualMaterialsCostKop += Math.round(qty * unitCostKop);
+				const rawQty = row.qty ?? row.quantityChanged;
+				const unitCostKop = row.unitCostKopecks;
+				if (unitCostKop > 0n) {
+					actualMaterialsCostKop += multiplyAbsDecimalQtyByKopecksBigInt(rawQty, unitCostKop);
 				}
 			}
 
-			const cashMaterialsKop = expenseRows
-				.filter((e) => e.reasonId === 4 || e.reasonId === 5)
-				.reduce((acc, e) => acc + rublesToKopecks(Number(e.amountRub || 0)), 0);
 			if (actualMaterialsCostKop > cashMaterialsKop) {
 				expenseRows.push({
 					reasonId: 4, // Стоматологические материалы
-					amountRub: kopecksToRubles(actualMaterialsCostKop - cashMaterialsKop),
+					amountRub: kopecksToRubles(
+						requireSafeKopecksNumber(
+							actualMaterialsCostKop - cashMaterialsKop,
+							"pnl.materials_delta_kopecks",
+						),
+					),
 				});
 			}
 
@@ -596,16 +660,31 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 
 			const pnlReport = calculateManagerialPnl(pnlInput);
 			const adjustedGrossRevenueRub =
-				negativeNetBucketKopecks < 0
-					? kopecksToRubles(parseKopecks(pnlReport.grossRevenueRub) + negativeNetBucketKopecks)
+				negativeNetBucketKopecks < 0n
+					? kopecksToRubles(
+							requireSafeKopecksNumber(
+								BigInt(parseKopecks(pnlReport.grossRevenueRub)) + negativeNetBucketKopecks,
+								"pnl.adjustedGrossRevenueKopecks",
+							),
+						)
 					: pnlReport.grossRevenueRub;
 			const adjustedEbitdaRub =
-				negativeNetBucketKopecks < 0
-					? kopecksToRubles(parseKopecks(pnlReport.ebitdaRub) + negativeNetBucketKopecks)
+				negativeNetBucketKopecks < 0n
+					? kopecksToRubles(
+							requireSafeKopecksNumber(
+								BigInt(parseKopecks(pnlReport.ebitdaRub)) + negativeNetBucketKopecks,
+								"pnl.adjustedEbitdaKopecks",
+							),
+						)
 					: pnlReport.ebitdaRub;
 			const adjustedNetProfitRub =
-				negativeNetBucketKopecks < 0
-					? kopecksToRubles(parseKopecks(pnlReport.netProfitRub) + negativeNetBucketKopecks)
+				negativeNetBucketKopecks < 0n
+					? kopecksToRubles(
+							requireSafeKopecksNumber(
+								BigInt(parseKopecks(pnlReport.netProfitRub)) + negativeNetBucketKopecks,
+								"pnl.adjustedNetProfitKopecks",
+							),
+						)
 					: pnlReport.netProfitRub;
 			const operatingExpensesKopecks = parseKopecks(pnlReport.totalExpensesRub);
 			const seriesRes = await buildFinancialTimeseries(tx, {
@@ -622,9 +701,9 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					grossRevenueRub: adjustedGrossRevenueRub,
 					ebitdaRub: adjustedEbitdaRub,
 					netProfitRub: adjustedNetProfitRub,
-					netRevenueKopecks: totalNetRevenueKopecks,
-					grossInflowKopecks,
-					refundTotalKopecks,
+					netRevenueKopecks: safeNetRevenueKopecks,
+					grossInflowKopecks: safeGrossInflowKopecks,
+					refundTotalKopecks: safeRefundTotalKopecks,
 					operatingExpensesKopecks,
 					payrollDegraded,
 					granularity: seriesRes.granularity,
