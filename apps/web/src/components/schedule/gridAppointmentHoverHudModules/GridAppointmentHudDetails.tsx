@@ -9,6 +9,7 @@ import {
 	resolveAppointmentLabStatus,
 	type LabOrderLookupMaps,
 } from "../appointmentCardHelpers";
+import { resolveLabOrderSemanticBadgeClass } from "../clinicalBadges/clinicalBadgeRulesPart1";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface GridAppointmentHudDoctor {
@@ -98,13 +99,13 @@ export function GridAppointmentHudDetails({
 						</span>
 					)}
 					{vitaShade && (
-						<span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+						<span className="px-1.5 py-0.5 rounded bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[11px] font-bold text-[var(--warn-fg)]">
 							VITA: {vitaShade}
 						</span>
 					)}
 					{labStatus && (
 						<span
-							className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${labStatus.badgeClass}`}
+							className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${resolveLabOrderSemanticBadgeClass(labStatus.state)}`}
 						>
 							{labStatus.labelRu}
 						</span>

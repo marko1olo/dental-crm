@@ -49,10 +49,13 @@ export function buildCuratorQueueItem(
 			: (defaultCurator?.id ?? null);
 	const curatorId = rawCuratorId === "00000000-0000-0000-0000-000000000001" ? null : rawCuratorId;
 
+	const rawAdminCuratorName =
+		typeof adminProf?.curatorFullName === "string" ? adminProf.curatorFullName.trim() : "";
 	const curatorName = curatorId
-		? (typeof adminProf?.curatorFullName === "string" && adminProf.curatorFullName
-			? adminProf.curatorFullName
-			: doctorMap.get(curatorId) || defaultCurator?.fullName || "Куратор клиники")
+		? rawAdminCuratorName ||
+			doctorMap.get(curatorId)?.trim() ||
+			defaultCurator?.fullName?.trim() ||
+			""
 		: "Не назначен";
 
 	const totalPriceKopecksNum =

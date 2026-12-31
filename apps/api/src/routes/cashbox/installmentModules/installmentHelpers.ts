@@ -18,6 +18,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	cashBoxes,
@@ -392,7 +393,7 @@ export function parseHeaderIdempotencyKey(request: FastifyRequest): string | und
 export function resolveSafeKopecks(
 	kopecksVal: number | bigint | null | undefined,
 ): number {
-	return kopecksVal != null ? Number(kopecksVal) : 0;
+	return requireSafeKopecksNumber(kopecksVal, "installment.amountKopecks");
 }
 
 export function resolveCashBoxPaymentMethod(

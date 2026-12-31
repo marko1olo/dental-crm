@@ -2,13 +2,14 @@ import React, { useMemo } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { PatientTopHeaderIdentity } from "./PatientTopHeaderIdentity";
 import { PatientTopHeaderActions } from "./PatientTopHeaderActions";
-import { formatKopecksHumanRu, rublesToKopecks, type Patient } from "@dental/shared";
+import { formatPatientInitials, type Patient } from "@dental/shared";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { PatientHeaderBalanceBadge } from "../headerModules/PatientHeaderBalanceBadge";
 import { formatPatientBirthAndAge, type PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 
 export interface PatientTopHeaderProps {
 	readonly selectedPatient: PatientHeaderRecord | Patient | null | undefined;
-	readonly patientBalance: number;
+	readonly patientBalance: number | null | undefined;
 	readonly patientCoreDraft?: PatientCoreDraft | null | undefined;
 	readonly patientCoreSaveState: string;
 	readonly patientCoreDirty: boolean;
@@ -47,15 +48,9 @@ export function PatientTopHeader({
 
 	if (!selectedPatient) return null;
 
-	const fullName = patientCoreDraft?.fullName || selectedPatient.fullName || "Пациент без имени";
-	const initials =
-		fullName
-			.split(" ")
-			.map((p: string) => p[0])
-			.filter(Boolean)
-			.slice(0, 2)
-			.join("")
-			.toUpperCase() || "П";
+	const rawFullName = patientCoreDraft?.fullName || selectedPatient.fullName || "";
+	const fullName = rawFullName.trim() || "Пациент без имени";
+	const initials = formatPatientInitials(rawFullName);
 
 	const birthDateIso = "birthDateIso" in selectedPatient ? selectedPatient.birthDateIso : undefined;
 	const birthDateStr = formatPatientBirthAndAge(
@@ -90,18 +85,12 @@ export function PatientTopHeader({
 
 			<div className="flex items-center justify-start gap-2 flex-wrap max-w-full">
 				{patientBalance !== 0 && (
-					<div
-						className={`dente-money px-2.5 py-1 rounded-lg border text-xs font-sans tabular-nums font-bold shrink-0 shadow-2xs ${
-							patientBalance < 0
-								? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-								: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-						}`}
-						title={`Баланс пациента: ${patientBalance > 0 ? "+" : patientBalance < 0 ? "−" : ""}${formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}`}
-						data-testid="patient-workspace-balance-badge"
-					>
-						{patientBalance < 0 ? "Долг " : "Аванс +"}
-						{formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}
-					</div>
+					<PatientHeaderBalanceBadge
+						patientId={selectedPatient.id}
+						patientFullName={fullName}
+						balance={patientBalance}
+						testId="patient-workspace-balance-badge"
+					/>
 				)}
 
 				<PatientTopHeaderActions

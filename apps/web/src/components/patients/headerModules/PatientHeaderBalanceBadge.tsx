@@ -10,11 +10,12 @@ export interface PatientHeaderBalanceBadgeProps {
 	readonly patientId?: string | undefined;
 	readonly patientFullName?: string | undefined;
 	readonly balance: number | null | undefined;
+	readonly testId?: string | undefined;
 }
 
 export const PatientHeaderBalanceBadge: React.FC<
 	PatientHeaderBalanceBadgeProps
-> = ({ patientId, patientFullName, balance }) => {
+> = ({ patientId, patientFullName, balance, testId = "header-balance-badge" }) => {
 	const handleQuickFinanceNav = () => {
 		if (patientId) {
 			usePatientStore.getState().setSelectedPatientId(patientId);
@@ -59,7 +60,7 @@ export const PatientHeaderBalanceBadge: React.FC<
 			onClick={handleQuickFinanceNav}
 			className={`dente-money px-3 rounded-xl text-xs font-sans tabular-nums font-bold shrink-0 whitespace-nowrap gap-1.5 shadow-2xs ${badgeColorClasses}`}
 			title={tooltip}
-			data-testid="header-balance-badge"
+			data-testid={testId}
 			leftIcon={<Wallet size={14} className="text-current shrink-0" />}
 		>
 			<span>{balanceText}</span>

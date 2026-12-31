@@ -9,7 +9,8 @@
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { kopecksToRubles as kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles as kopecksToRub } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	defineStreamRoute,
 	defineTenantQuery,
@@ -23,6 +24,7 @@ import {
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	CASHBOX_READ_PERMISSION,
@@ -122,7 +124,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 		}
 		const openedByUserId = resolvedUserId;
 
-		const { shifts: openedShifts, timeZone } = await runWriteTx(async (tx) => {
+		const { shifts: openedShifts, timeZone, cashierFullName } = await runWriteTx(async (tx) => {
 			// Блокируем параллельные гонки открытия смен
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
@@ -198,14 +200,19 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 			}
 
 			const timeZone = await clinicTimeZone(orgId, tx);
-			return { shifts, timeZone };
+			const cashierFullName = await resolveEffectiveCashierFullName(
+				tx,
+				orgId,
+				principal.fullName,
+			);
+			return { shifts, timeZone, cashierFullName };
 		});
 
 		// Аппаратное открытие смены на ККТ строго ВНЕ транзакции PostgreSQL
 		try {
 			await LanKktDriverService.openShift(
 				{
-					cashierName: principal.fullName || "Кассир клиники",
+					cashierName: cashierFullName,
 					shiftNumber: openedShifts[0]?.shiftNumber ?? 1,
 				},
 				timeZone ? { timeZone } : undefined,
@@ -274,18 +281,32 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 				const ofdStatus: "delivered" | "pending" = zData.fiscalDocNumber
 					? "delivered"
 					: "pending";
-				const startBalanceKopecks = Number(shift.startBalanceKopecks ?? 0);
+				const startBalanceKopecks = requireSafeKopecksNumber(
+					shift.startBalanceKopecks,
+					"cash_box_shifts.start_balance_kopecks",
+				);
 				const closingBalanceKopecks =
-					shift.closingBalanceKopecks != null ? Number(shift.closingBalanceKopecks) : null;
-				const incomeTotalKopecks = Number(shift.incomeTotalKopecks ?? 0);
-				const expenseTotalKopecks = Number(shift.expenseTotalKopecks ?? 0);
+					shift.closingBalanceKopecks != null
+						? requireSafeKopecksNumber(
+								shift.closingBalanceKopecks,
+								"cash_box_shifts.closing_balance_kopecks",
+							)
+						: null;
+				const incomeTotalKopecks = requireSafeKopecksNumber(
+					shift.incomeTotalKopecks,
+					"cash_box_shifts.income_total_kopecks",
+				);
+				const expenseTotalKopecks = requireSafeKopecksNumber(
+					shift.expenseTotalKopecks,
+					"cash_box_shifts.expense_total_kopecks",
+				);
 				return {
 					id: shift.id,
 					shiftNumber: shift.shiftNumber,
 					status: normalizeShiftStatus(shift.status),
 					openedAt: shift.openedAt,
 					closedAt: shift.closedAt,
-					cashierName: cashier?.fullName || "Кассир клиники",
+					cashierName: cashier?.fullName?.trim() || "",
 					startBalanceRub: kopecksToRub(startBalanceKopecks),
 					startBalanceKopecks,
 					closingBalanceRub:
@@ -295,12 +316,11 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 					incomeTotalKopecks,
 					expenseTotalRub: kopecksToRub(expenseTotalKopecks),
 					expenseTotalKopecks,
-					incomeCashRub: Number(
+					incomeCashRub:
 						zData.incomeCashRub ?? (shift.status === "open" ? kopecksToRub(incomeTotalKopecks) : 0),
-					),
-					incomeElectronicRub: Number(zData.incomeElectronicRub ?? 0),
-					incomeSbpRub: Number(zData.incomeSbpRub ?? 0),
-					advanceOffsetRub: Number(zData.advanceOffsetRub ?? 0),
+					incomeElectronicRub: zData.incomeElectronicRub ?? 0,
+					incomeSbpRub: zData.incomeSbpRub ?? 0,
+					advanceOffsetRub: zData.advanceOffsetRub ?? 0,
 					ofdStatus,
 					zReportNumber:
 						shift.zReportNumber ||
