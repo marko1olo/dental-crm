@@ -141,6 +141,15 @@ export async function handleCashRefund(
 		});
 	}
 
+	if (result.kind === "refund_in_progress") {
+		return reply.code(409).send({
+			error: "RefundInProgress",
+			message:
+				result.reason ||
+				"По этому платежу уже выполняется возврат в банке или требуется сверка. Дождитесь завершения операции.",
+		});
+	}
+
 	if (result.kind === "invoice_not_found") {
 		return reply.code(404).send({
 			error: "InvoiceNotFound",

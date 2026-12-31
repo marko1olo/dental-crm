@@ -46,6 +46,10 @@ export type CashRefundTxResult =
 			readonly status: string;
 	  }
 	| {
+			readonly kind: "refund_in_progress";
+			readonly reason?: string | undefined;
+	  }
+	| {
 			readonly kind: "invoice_not_found";
 			readonly invoiceId: string;
 	  }

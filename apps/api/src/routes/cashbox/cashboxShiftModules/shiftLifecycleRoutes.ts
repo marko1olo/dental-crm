@@ -71,8 +71,10 @@ function extractZReportData(raw: unknown): Partial<ZReportDataPayload> {
 	};
 }
 
-function normalizeShiftStatus(raw: string): "open" | "closed" {
-	return raw === "closed" ? "closed" : "open";
+function normalizeShiftStatus(raw: string): "open" | "closing" | "closed" {
+	if (raw === "closed") return "closed";
+	if (raw === "closing") return "closing";
+	return "open";
 }
 
 export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
@@ -271,7 +273,10 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 					cashier: users,
 				})
 				.from(cashBoxShifts)
-				.leftJoin(users, eq(cashBoxShifts.openedByUserId, users.id))
+				.leftJoin(
+					users,
+					and(eq(cashBoxShifts.openedByUserId, users.id), eq(users.organizationId, orgId)),
+				)
 				.where(eq(cashBoxShifts.organizationId, orgId))
 				.orderBy(desc(cashBoxShifts.openedAt))
 				.limit(50);
@@ -316,8 +321,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 					incomeTotalKopecks,
 					expenseTotalRub: kopecksToRub(expenseTotalKopecks),
 					expenseTotalKopecks,
-					incomeCashRub:
-						zData.incomeCashRub ?? (shift.status === "open" ? kopecksToRub(incomeTotalKopecks) : 0),
+					incomeCashRub: zData.incomeCashRub ?? 0,
 					incomeElectronicRub: zData.incomeElectronicRub ?? 0,
 					incomeSbpRub: zData.incomeSbpRub ?? 0,
 					advanceOffsetRub: zData.advanceOffsetRub ?? 0,

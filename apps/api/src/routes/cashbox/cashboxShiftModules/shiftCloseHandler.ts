@@ -199,6 +199,31 @@ export async function handleCloseCashShift(
 			currentUserId,
 		);
 
+		// Global lock order: lock cash_boxes (ORDER BY id ASC FOR UPDATE) BEFORE cash_box_shifts
+		// so Phase 1 matches cashboxLedgerStage / advanceRefundOp / Phase 3 (prevents 40P01 ABBA deadlock).
+		const candidateOpenRows = await tx
+			.select({
+				id: cashBoxShifts.id,
+				cashBoxId: cashBoxShifts.cashBoxId,
+			})
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					eq(cashBoxShifts.status, "open"),
+				),
+			)
+			.orderBy(asc(cashBoxShifts.id));
+		const phase1BoxIds = [...new Set(candidateOpenRows.map((s) => s.cashBoxId))].sort();
+		if (phase1BoxIds.length > 0) {
+			await tx
+				.select({ id: cashBoxes.id })
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, phase1BoxIds)))
+				.orderBy(asc(cashBoxes.id))
+				.for("update");
+		}
+
 		const openShifts = await tx
 			.select()
 			.from(cashBoxShifts)
@@ -290,9 +315,28 @@ export async function handleCloseCashShift(
 		});
 	}
 
-	// Phase 2: Physical KKT Z-report strictly OUTSIDE PostgreSQL transactions (zero lock holding on TCP I/O)
+	// Phase 2: Physical KKT Z-report strictly OUTSIDE PostgreSQL transactions (zero lock holding on TCP I/O).
+	// Skip hardware closeShift if a prior attempt already printed Z-report FD/FP on this shift (persisted across Phase 3 rollback).
 	let kktZResult: Awaited<ReturnType<typeof LanKktDriverService.closeShift>> | undefined;
-	if (preflight.claimedShiftIds.length > 0) {
+	let kktWarning: string | undefined;
+	const alreadyPrintedZReport = await withTenantWriteCtx(orgId, async (tx) => {
+		if (preflight.claimedShiftIds.length === 0) return false;
+		const rows = await tx
+			.select({ zReportData: cashBoxShifts.zReportData })
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					inArray(cashBoxShifts.id, [...preflight.claimedShiftIds]),
+				),
+			);
+		return rows.some((r) => {
+			const fd = readZReportStringField(r.zReportData, "fiscalDocNumber");
+			const fp = readZReportStringField(r.zReportData, "fiscalSign");
+			return Boolean(fd && fp);
+		});
+	});
+	if (preflight.claimedShiftIds.length > 0 && !alreadyPrintedZReport) {
 		try {
 			kktZResult = await LanKktDriverService.closeShift(
 				{
@@ -303,6 +347,8 @@ export async function handleCloseCashShift(
 			);
 		} catch (err: unknown) {
 			request.log.warn({ err, orgId, idempotencyKey }, "LanKktDriverService.closeShift non-blocking warning");
+			kktWarning =
+				"Кассовый аппарат не подтвердил печать Z-отчёта. Смена закрыта в учёте — проверьте кассу вручную.";
 		}
 	}
 
@@ -527,6 +573,7 @@ export async function handleCloseCashShift(
 						: `Закрыты все открытые кассовые смены со снятием Z-отчетов (${closed.length}).`,
 				closedShiftsCount: closed.length,
 				shifts: closed,
+				...(kktWarning ? { kktWarning } : {}),
 				...(activeVisitsInChair.length > 0
 					? {
 							unfinishedVisitsWarning: {
@@ -560,18 +607,23 @@ export async function handleCloseCashShift(
 			return response;
 		});
 	} catch (phase3Err: unknown) {
-		// Roll the claim back unconditionally: if Phase 3 failed, the close did not
-		// complete in the DB, so shifts must not sit in "closing" until the 120s
-		// stale-lock timer expires and block the cashbox with 409 ShiftCloseInProgress.
-		// A successful KKT Z-report does not change this — the DB state is the source
-		// of truth and the idempotency key makes the retry safe.
+		// Roll status back to "open" so retry doesn't block for 120s, BUT persist Phase 2 KKT FD/FP
+		// inside zReportData so retry never invokes LanKktDriverService.closeShift a second time.
 		if (preflight.claimedShiftIds.length > 0) {
 			try {
 				await withTenantWriteCtx(orgId, async (tx) => {
+					const hasKktDoc = Boolean(
+						kktZResult?.fiscalDocNumber && kktZResult?.fiscalSign,
+					);
 					await tx
 						.update(cashBoxShifts)
 						.set({
 							status: "open",
+							...(hasKktDoc && kktZResult
+								? {
+										zReportData: sql`jsonb_set(jsonb_set(jsonb_set(coalesce(${cashBoxShifts.zReportData}, '{}'::jsonb), '{kktZReportPrinted}', 'true'::jsonb), '{fiscalDocNumber}', to_jsonb(${String(kktZResult.fiscalDocNumber)}::text)), '{fiscalSign}', to_jsonb(${String(kktZResult.fiscalSign)}::text))`,
+									}
+								: {}),
 							updatedAt: new Date(),
 						})
 						.where(

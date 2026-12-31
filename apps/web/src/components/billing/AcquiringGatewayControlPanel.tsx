@@ -35,16 +35,22 @@ const ACQUIRING_STATUS_LABELS_RU: Readonly<Record<string, string>> = {
 	authorized: "Одобрено банком",
 	pending: "Ожидает оплаты",
 	waiting_for_capture: "Ожидает подтверждения",
+	refund_pending: "Возврат обрабатывается",
 	refunded: "Возвращено",
 	partial_refund: "Частичный возврат",
+	partial_refunded: "Частичный возврат",
 	partially_refunded: "Частичный возврат",
+	expired: "Истёк срок оплаты",
+	rejected: "Отклонено банком",
 	canceled: "Отменено",
 	cancelled: "Отменено",
 	failed: "Ошибка оплаты",
+	needs_manual_reconciliation: "Требуется сверка",
 };
 
 export function formatAcquiringStatusRu(status: string): string {
-	return ACQUIRING_STATUS_LABELS_RU[status] ?? status;
+	const normalized = status.trim().toLowerCase();
+	return ACQUIRING_STATUS_LABELS_RU[normalized] ?? "Неизвестный статус";
 }
 
 function isGatewayProvider(value: string): value is AcquiringProviderCodeClient {
@@ -88,7 +94,19 @@ export const AcquiringGatewayControlPanel: React.FC<
 	const [refundRubInput, setRefundRubInput] = useState("");
 	const [refundReason, setRefundReason] = useState("Возврат по просьбе пациента");
 	const [isRefunding, setIsRefunding] = useState(false);
+	const [fiscalizationOwnerLabel, setFiscalizationOwnerLabel] = useState<string | null>(null);
 	const pendingRefundKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+
+	const handleProviderChange = (val: string) => {
+		if (!isGatewayProvider(val) || val === provider) return;
+		setProvider(val);
+		setProbeResult(null);
+		setPaymentRef("");
+		setPaymentStatus(null);
+		setRefundRubInput("");
+		setFiscalizationOwnerLabel(null);
+		pendingRefundKeyRef.current = null;
+	};
 
 	const handleProbeProvider = async () => {
 		setIsProbing(true);
@@ -170,6 +188,13 @@ export const AcquiringGatewayControlPanel: React.FC<
 			);
 			refundSucceeded = true;
 			pendingRefundKeyRef.current = null;
+			setFiscalizationOwnerLabel(
+				res.fiscalizationOwner === "acquirer_cloud_kkt"
+					? "Чек возврата формирует банк (облачная касса)"
+					: res.fiscalizationOwner === "local_kkt"
+						? "Чек возврата поставлен в локальную кассу клиники"
+						: null,
+			);
 			showToast(
 				`Возврат отправлен в банк (${formatAcquiringStatusRu(res.status)})`,
 				"success",
@@ -218,9 +243,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						<DenteSelect
 							label="Платёжный шлюз"
 							value={provider}
-							onChange={(val) => {
-								if (isGatewayProvider(val)) setProvider(val);
-							}}
+							onChange={handleProviderChange}
 							options={[...ACQUIRING_GATEWAY_OPTIONS]}
 							testId="select-acquiring-gateway-provider"
 						/>
@@ -232,7 +255,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						className="max-md:min-h-[44px]"
 						leftIcon={<Wifi className="w-4 h-4" />}
 						onClick={() => void handleProbeProvider()}
-						disabled={isProbing}
+						loading={isProbing}
 						clinicalAutonomy
 						data-testid="btn-acquiring-probe"
 					>
@@ -251,7 +274,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						label="Номер операции в банке"
 						value={paymentRef}
 						onChange={(e) => setPaymentRef(e.target.value)}
-						placeholder="Например, pay_2026_001"
+						placeholder="Номер из чека или выписки банка"
 						data-testid="input-acquiring-payment-ref"
 					/>
 					<DenteInput
@@ -259,7 +282,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						value={refundRubInput}
 						onChange={(e) => setRefundRubInput(e.target.value)}
 						placeholder="1500"
-						className="text-right font-mono tabular-nums"
+						className="text-right font-sans tabular-nums"
 						data-testid="input-acquiring-refund-rub"
 					/>
 					<DenteInput
@@ -279,7 +302,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						className="max-md:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-4 h-4" />}
 						onClick={() => void handleCheckStatus()}
-						disabled={isCheckingStatus}
+						loading={isCheckingStatus}
 						clinicalAutonomy
 						data-testid="btn-acquiring-check-status"
 					>
@@ -292,13 +315,19 @@ export const AcquiringGatewayControlPanel: React.FC<
 						className="max-md:min-h-[44px]"
 						leftIcon={<RotateCcw className="w-4 h-4" />}
 						onClick={() => void handleRefundPayment()}
-						disabled={isRefunding}
+						loading={isRefunding}
 						clinicalAutonomy
 						data-testid="btn-acquiring-refund"
 					>
 						{isRefunding ? "Оформляем возврат" : "Оформить возврат"}
 					</DenteButton>
 				</div>
+
+				{fiscalizationOwnerLabel && (
+					<p className="text-xs text-[var(--ink-muted)] m-0" data-testid="acquiring-fiscal-owner">
+						{fiscalizationOwnerLabel}
+					</p>
+				)}
 
 				{paymentStatus && (() => {
 					const paidKopecksBigInt = parseSafeWholeKopecksBigInt(paymentStatus.paidKopecks);

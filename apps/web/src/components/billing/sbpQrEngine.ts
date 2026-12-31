@@ -52,6 +52,7 @@ export interface SbpDynamicQrConfig {
 	readonly purpose?: string | undefined;
 	/** Идемпотентный идентификатор операции; генерируется вызывающей стороной (UUIDv7). */
 	readonly operationId?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
 }
 
 export interface SbpDynamicQrPayloadData {
@@ -100,13 +101,9 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 		? config.operationId
 		: generateUuidV7();
 	const rawInvoiceId = config.invoiceId?.trim() || null;
-	const rawOrderId = config.orderId?.trim() || null;
+	// Never copy `orderId` UUID into `invoiceId` — order ids are not invoice ids and fail with 404 InvoiceNotFound.
 	const invoiceIdForBody =
-		rawInvoiceId && SBP_UUID_PATTERN.test(rawInvoiceId)
-			? rawInvoiceId
-			: rawOrderId && SBP_UUID_PATTERN.test(rawOrderId)
-				? rawOrderId
-				: null;
+		rawInvoiceId && SBP_UUID_PATTERN.test(rawInvoiceId) ? rawInvoiceId : null;
 	const rawPatientId = config.patientId?.trim() || null;
 	const patientIdForBody =
 		rawPatientId && SBP_UUID_PATTERN.test(rawPatientId) ? rawPatientId : null;
@@ -133,6 +130,7 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 						? `Оплата стоматологических услуг: ${config.patientName}`
 						: "Оплата стоматологических услуг"),
 			}),
+			...(config.signal ? { signal: config.signal } : {}),
 		});
 		let data: z.infer<typeof sbpQrRawResponseSchema> | null = null;
 		try {

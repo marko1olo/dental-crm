@@ -93,12 +93,52 @@ const logger = createApiLogger("acquiringGatewayService");
 const FISCALIZATION_OWNER_TOKEN_RE =
 	/(?:^|[;\s|])fiscalizationOwner:(acquirer_cloud_kkt|local_kkt)(?=$|[;\s|])/;
 
-const PENDING_REFUND_SAGA_STATES = new Set<string>([
+export const PENDING_REFUND_SAGA_STATES = new Set<string>([
 	"TERMINAL_PENDING",
 	"TERMINAL_APPROVED",
 	"RECONCILING_CRASH",
 	"NEEDS_MANUAL_RECONCILIATION",
 ]);
+
+export interface ParsedAcquiringMutationOrder {
+	readonly compositeOrderId: string;
+	readonly rawOrderId: string;
+	readonly channel: "acquiring" | "sbp";
+}
+
+/** Extracts acquiring or SBP order identifiers from `payments.clientMutationId` for cross-path locking. */
+export function extractAcquiringOrderIdFromClientMutationId(
+	clientMutationId: string | null | undefined,
+): ParsedAcquiringMutationOrder | null {
+	if (!clientMutationId) return null;
+	const trimmed = clientMutationId.trim();
+	if (trimmed.startsWith("acquiring:")) {
+		const rest = trimmed.slice("acquiring:".length);
+		const refundMarkerIdx = rest.indexOf(":refund:");
+		const compositeOrderId = refundMarkerIdx > 0 ? rest.slice(0, refundMarkerIdx) : rest;
+		if (!compositeOrderId) return null;
+		const providerSepIdx = compositeOrderId.indexOf(":");
+		const rawOrderId =
+			providerSepIdx > 0 ? compositeOrderId.slice(providerSepIdx + 1) : compositeOrderId;
+		return {
+			compositeOrderId,
+			rawOrderId: rawOrderId || compositeOrderId,
+			channel: "acquiring",
+		};
+	}
+	if (trimmed.startsWith("sbp:")) {
+		const rest = trimmed.slice("sbp:".length);
+		const refundMarkerIdx = rest.indexOf(":refund:");
+		const opId = refundMarkerIdx > 0 ? rest.slice(0, refundMarkerIdx) : rest;
+		if (!opId) return null;
+		return {
+			compositeOrderId: opId,
+			rawOrderId: opId,
+			channel: "sbp",
+		};
+	}
+	return null;
+}
 
 export function parseFiscalizationOwnerFromSagaLastError(
 	lastError: string | null | undefined,
@@ -138,7 +178,7 @@ export function mergeSagaLastErrorPreservingOwner(
 	return cleanError || null;
 }
 
-function readFiscalizationOwnerFromPaymentReceipt(
+export function readFiscalizationOwnerFromPaymentReceipt(
 	fiscalReceipt: unknown,
 ): FiscalizationOwner | undefined {
 	if (!isPlainRecord(fiscalReceipt)) return undefined;
@@ -157,9 +197,45 @@ function readProviderRefundIdFromPaymentReceipt(
 	return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
 }
 
-function isSaleSagaRow(saga: { readonly operationKind?: string | null | undefined }): boolean {
+export function isSaleSagaRow(saga: {
+	readonly operationKind?: string | null | undefined;
+}): boolean {
 	const kind = saga.operationKind?.trim().toLowerCase();
 	return kind !== "refund" && kind !== "void";
+}
+
+/**
+ * SSOT fiscalization owner resolver:
+ * 1. `payments.fiscalReceipt.fiscalizationOwner`
+ * 2. Deterministic oldest `payment_execution_sagas` row strictly with sale semantics (never refund/void).
+ */
+export async function resolveOriginalPaymentFiscalizationOwnerInTx(
+	tx: TenantDb,
+	organizationId: string,
+	paymentId: string | null | undefined,
+	fiscalReceipt?: unknown,
+): Promise<FiscalizationOwner | undefined> {
+	const fromReceipt = readFiscalizationOwnerFromPaymentReceipt(fiscalReceipt);
+	if (fromReceipt) return fromReceipt;
+	if (!paymentId || !isValidUuid(paymentId)) return undefined;
+	const sagaRows = await tx
+		.select({
+			operationKind: paymentExecutionSagas.operationKind,
+			lastError: paymentExecutionSagas.lastError,
+		})
+		.from(paymentExecutionSagas)
+		.where(
+			and(
+				eq(paymentExecutionSagas.organizationId, organizationId),
+				eq(paymentExecutionSagas.paymentId, paymentId),
+				ne(paymentExecutionSagas.operationKind, "refund"),
+				ne(paymentExecutionSagas.operationKind, "void"),
+			),
+		)
+		.orderBy(asc(paymentExecutionSagas.createdAt), asc(paymentExecutionSagas.id))
+		.limit(5);
+	const saleSaga = sagaRows.find((row) => isSaleSagaRow(row));
+	return parseFiscalizationOwnerFromSagaLastError(saleSaga?.lastError);
 }
 
 async function resolveRefundDoctorIdInTx(
@@ -2559,7 +2635,45 @@ export async function processAcquiringWebhookService(
 					),
 				)
 				.limit(1);
+			const closeMatchingPendingRefundSagasInTx = async (
+				matchedPaymentRowId: string | undefined,
+			): Promise<void> => {
+				const pendingRefundSagas = orderSagas.filter(
+					(s) => s.operationKind === "refund" && PENDING_REFUND_SAGA_STATES.has(s.state),
+				);
+				if (pendingRefundSagas.length === 0) return;
+				const matchedSaga = explicitWebhookRefundId
+					? pendingRefundSagas.find((s) => s.providerTrxId === explicitWebhookRefundId) ??
+						pendingRefundSagas.find(
+							(s) => !s.providerTrxId && toKopecksBigInt(s.amountKopecks) === refundKop,
+						)
+					: pendingRefundSagas.find((s) => toKopecksBigInt(s.amountKopecks) === refundKop);
+				if (!matchedSaga) return;
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: "COMPLETED",
+						...(explicitWebhookRefundId
+							? { providerTrxId: explicitWebhookRefundId }
+							: {}),
+						...(matchedPaymentRowId ? { paymentId: matchedPaymentRowId } : {}),
+						lastError: mergeSagaLastErrorPreservingOwner(
+							matchedSaga.lastError,
+							null,
+							effectiveOwner,
+						),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, organizationId),
+							eq(paymentExecutionSagas.id, matchedSaga.id),
+						),
+					);
+			};
+
 			if (existingWebhookRefund) {
+				await closeMatchingPendingRefundSagasInTx(existingWebhookRefund.id);
 				return {
 					statusCode: 200,
 					body: {
@@ -2587,6 +2701,7 @@ export async function processAcquiringWebhookService(
 					)
 				: undefined;
 			if (priorSummary.matchedRefundRow || matchingCompletedRefundSaga) {
+				await closeMatchingPendingRefundSagasInTx(priorSummary.matchedRefundRow?.id);
 				return {
 					statusCode: 200,
 					body: {
@@ -2800,6 +2915,8 @@ export async function processAcquiringWebhookService(
 					});
 				}
 			}
+
+			await closeMatchingPendingRefundSagasInTx(insertedRefund.id);
 
 			await reconcileAcquiringRefundInDb(tx, organizationId, {
 				invoiceId: lockedTx.invoiceId,

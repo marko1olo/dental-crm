@@ -8,6 +8,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { familyGroups } from "../../db/schema.js";
 import {
 	requireResolvedOrganizationId,
@@ -152,7 +153,10 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 
 			const finalBalKop =
 				result.newBalanceKopecks != null
-					? Number(result.newBalanceKopecks)
+					? requireSafeKopecksNumber(
+							result.newBalanceKopecks,
+							"familyWallet.newBalanceKopecks",
+						)
 					: parseKopecks(result.newBalanceRub);
 			const payPayload = {
 				payment: result.payment,

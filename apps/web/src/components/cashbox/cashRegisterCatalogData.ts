@@ -292,6 +292,7 @@ export function getDemoUnpaidInvoices() {
 
 export interface FiscalTapeOperationItem {
 	readonly id?: string | undefined;
+	readonly sbpOperationId?: string | undefined;
 	readonly operationType?: string | undefined;
 	readonly amountKopecks?: bigint | number | string | undefined;
 	/** @deprecated Legacy ruble fallback */

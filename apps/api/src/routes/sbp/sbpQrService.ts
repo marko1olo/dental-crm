@@ -2,6 +2,7 @@ import {
 	kopecksToRubles,
 	SbpNotConfiguredError,
 	SbpQrEngine,
+	type SbpBankProvider,
 } from "@dental/shared";
 import { z } from "zod";
 import type { SystemClock } from "../../di/types.js";
@@ -9,7 +10,10 @@ import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { explicitProductionModeActive, isDemoShowcaseMode } from "../../security/bypass.js";
-import { parseSbpGatewayJsonText } from "../../services/sbp/sbpBankAdapters.js";
+import {
+	createSbpBankAdapter,
+	parseSbpGatewayJsonText,
+} from "../../services/sbp/sbpBankAdapters.js";
 import { createTelegramQrSvg } from "../../telegramQr.js";
 import type {
 	GenerateQrResponse,
@@ -81,9 +85,17 @@ export function parseSbpQrGatewayResponseText(
 }
 
 export interface SbpProviderGatewayConfig {
+	readonly provider?: SbpBankProvider | undefined;
+	readonly organizationId?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
 	readonly qrcEndpoint?: string | undefined;
 	readonly apiToken?: string | undefined;
 	readonly merchantId?: string | undefined;
+	readonly terminalKey?: string | undefined;
+	readonly secretPassword?: string | undefined;
+	readonly accountId?: string | undefined;
+	readonly bankCode?: string | undefined;
+	readonly accountCode?: string | undefined;
 	readonly bankMemberId?: string | undefined;
 	readonly hasClinicMerchantConfig?: boolean | undefined;
 	readonly allowUnconfiguredFallback?: boolean | undefined;
@@ -118,6 +130,41 @@ export async function generateSbpDynamicQrAsyncService(
 	const cleanBankMemberId =
 		providerConfig.bankMemberId?.trim() ||
 		(input.bankMemberId && input.bankMemberId !== "100000000111" ? input.bankMemberId : undefined);
+
+	if (endpoint && providerConfig.provider && providerConfig.provider !== "stub_manual") {
+		const adapter = createSbpBankAdapter({
+			provider: providerConfig.provider,
+			baseUrl: endpoint,
+			terminalKey: providerConfig.terminalKey ?? process.env.TBANK_TERMINAL_KEY,
+			secretPassword: providerConfig.secretPassword ?? process.env.TBANK_TERMINAL_PASSWORD,
+			bearerToken: token,
+			merchantId: providerConfig.merchantId ?? process.env.SBP_MERCHANT_ID,
+			accountId: providerConfig.accountId ?? process.env.SBP_ACCOUNT_ID,
+			bankCode: providerConfig.bankCode ?? process.env.TOCHKA_BANK_CODE,
+			accountCode: providerConfig.accountCode ?? process.env.TOCHKA_ACCOUNT_CODE,
+		});
+		const issued = await adapter.createDynamicQr({
+			organizationId: providerConfig.organizationId ?? "sbp",
+			orderId: input.operationId,
+			amountKopecks: input.amountKopecks,
+			purpose: input.description ?? "Оплата стоматологических услуг",
+			ttlSeconds: input.ttlSeconds,
+			idempotencyKey: providerConfig.idempotencyKey ?? input.operationId,
+		});
+		const crc16 = SbpQrEngine.computeCrc16Ccitt(issued.qrPayload);
+		return {
+			success: true,
+			payloadUrl: issued.qrPayload,
+			operationId: issued.qrcId || issued.providerOrderId,
+			crc16,
+			amountKopecks: input.amountKopecks,
+			amountRub: kopecksToRubles(input.amountKopecks),
+			currency: input.currency,
+			qrSvg: renderSvgSafely(issued.qrPayload, issued.qrcId || issued.providerOrderId),
+			ttlSeconds: input.ttlSeconds,
+			expiresAt: issued.expiresAt,
+		};
+	}
 
 	if (endpoint) {
 		const res = await outboundCircuitBreakerRegistry.fetchWithCircuit(

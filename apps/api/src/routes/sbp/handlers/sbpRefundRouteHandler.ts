@@ -3,7 +3,7 @@ import {
 	computePayloadHash,
 	SbpNotConfiguredError,
 } from "@dental/shared";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
@@ -25,6 +25,17 @@ import { isLockStale } from "../../../plugins/idempotencyModules/idempotencyStor
 import { namedDevelopmentModeActive } from "../../../security/bypass.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
+import {
+	mergeSagaLastErrorPreservingOwner,
+	PENDING_REFUND_SAGA_STATES,
+	resolveOriginalPaymentFiscalizationOwnerInTx,
+} from "../../../services/acquiring/acquiringGatewayService.js";
+import {
+	isAcquirerFiscalizing,
+	type AcquiringTaxSystem,
+	type FiscalizationOwner,
+} from "../../../services/acquiring/acquiringProviderAdapter.js";
+import { buildTbankFfd12Receipt } from "../../../services/acquiring/tbankEacqAdapter.js";
 import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import {
 	AccountingPeriodClosedError,
@@ -32,10 +43,15 @@ import {
 	createPayrollClawbackAdjustmentForClosedPeriodRefund,
 } from "../../../services/finance/accountingPeriodsService.js";
 import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
+import {
+	resolveClinicTaxProfile,
+	resolvePositionTaxation,
+} from "../../../services/fiscal/taxProfileResolver.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { onPaymentRefundedForTaxInTx } from "../../../services/medlegal/taxDeductionModules/taxDeductionCorrectionService.js";
 import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
 import { createSbpBankAdapter } from "../../../services/sbp/sbpBankAdapters.js";
+import { resolveOperationalVaultSecret } from "../../../services/settings/clinicSecretVaultService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
@@ -72,11 +88,76 @@ function resolveActorUserIdSafe(request: FastifyRequest): string | null {
 	return identity.userId && isValidUuid(identity.userId) ? identity.userId : null;
 }
 
+function mapToAcquiringTaxSystem(raw: string): AcquiringTaxSystem {
+	switch (raw) {
+		case "osn":
+			return "osn";
+		case "usn_income_expense":
+			return "usn_income_expense";
+		case "eshn":
+			return "eshn";
+		case "patent":
+			return "patent";
+		default:
+			return "usn_income";
+	}
+}
+
+class SbpRefundVaultDecryptError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SbpRefundVaultDecryptError";
+	}
+}
+
 async function releaseInFlightRefundClaim(orgId: string, inflightKey: string): Promise<void> {
 	await withTenantWriteCtx(orgId, async (tx) => {
 		await tx
 			.delete(idempotencyKeys)
 			.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)));
+	});
+}
+
+async function markRefundSagaState(params: {
+	orgId: string;
+	sagaId: string | null;
+	state: string;
+	providerTrxId?: string | undefined;
+	errorMessage?: string | null | undefined;
+	explicitOwner?: FiscalizationOwner | undefined;
+	updatedAt: Date;
+}): Promise<void> {
+	const { sagaId } = params;
+	if (!sagaId) return;
+	await withTenantWriteCtx(params.orgId, async (tx) => {
+		const [existing] = await tx
+			.select({ lastError: paymentExecutionSagas.lastError })
+			.from(paymentExecutionSagas)
+			.where(
+				and(
+					eq(paymentExecutionSagas.organizationId, params.orgId),
+					eq(paymentExecutionSagas.id, sagaId),
+				),
+			)
+			.limit(1);
+		await tx
+			.update(paymentExecutionSagas)
+			.set({
+				state: params.state,
+				...(params.providerTrxId ? { providerTrxId: params.providerTrxId } : {}),
+				lastError: mergeSagaLastErrorPreservingOwner(
+					existing?.lastError,
+					params.errorMessage ?? null,
+					params.explicitOwner,
+				),
+				updatedAt: params.updatedAt,
+			})
+			.where(
+				and(
+					eq(paymentExecutionSagas.organizationId, params.orgId),
+					eq(paymentExecutionSagas.id, sagaId),
+				),
+			);
 	});
 }
 
@@ -147,30 +228,10 @@ export async function handleRefundSbpQr(
 		});
 	}
 
-	const bankEndpoint = parsed.data.baseUrl?.trim() || process.env.SBP_BANK_BASE_URL?.trim();
-	const hasBankProviderAndEndpoint = Boolean(parsed.data.provider && bankEndpoint);
+	const requestedBankEndpoint = parsed.data.baseUrl?.trim();
 	const isExplicitManual = Boolean(
 		parsed.data.manualConfirmation && parsed.data.manualBankDocumentNumber,
 	);
-
-	// Fail-closed: specifying a provider without endpoint ALWAYS returns 501;
-	// outside explicitly named dev/test modes, silent stub_manual fake-success is forbidden.
-	if (parsed.data.provider && !bankEndpoint) {
-		return reply.code(501).send({
-			success: false,
-			error: "SbpNotConfiguredError",
-			message: `Шлюз возвратов СБП (${parsed.data.provider}) не настроен: отсутствует URL банковского API.`,
-		});
-	}
-	if (!hasBankProviderAndEndpoint && !isExplicitManual && !namedDevelopmentModeActive()) {
-		return reply.code(501).send({
-			success: false,
-			error: "SbpNotConfiguredError",
-			message:
-				"Платёжный шлюз СБП не настроен для автоматического возврата. Настройте банк в интеграциях или подтвердите возврат по банковской выписке с номером документа.",
-		});
-	}
-
 	const refundDate = new Date();
 	const actorUserId = resolveActorUserIdSafe(request);
 	const replayKey = `sbp_refund_key:${idempotencyKey}`;
@@ -181,175 +242,382 @@ export async function handleRefundSbpQr(
 		body: parsed.data,
 	});
 
-	// Stage 1: Micro-Write PG TX — lock rows, check replay/status/over-refund/period, and claim in-flight lock
+	// Stage 1: Micro-Write PG TX — lock rows, check replay/status/over-refund/period/pending refund sagas,
+	// read clinic vault credentials & T-Bank cloud-KKT Receipt data, and claim saga + in-flight lock
 	// strictly BEFORE calling the external bank API.
-	const preflight = await withTenantWriteCtx(orgId, async (tx) => {
-		await acquireSberTxAdvisoryLock(tx, orgId, operationId);
+	let preflight;
+	try {
+		preflight = await withTenantWriteCtx(orgId, async (tx) => {
+			await acquireSberTxAdvisoryLock(tx, orgId, operationId);
 
-		const [replayRow] = await tx
-			.select()
-			.from(idempotencyKeys)
-			.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, replayKey)))
-			.limit(1);
+			const [replayRow] = await tx
+				.select()
+				.from(idempotencyKeys)
+				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, replayKey)))
+				.limit(1);
 
-		if (replayRow?.status === "completed" && replayRow.responseBody) {
-			if (replayRow.payloadHash && replayRow.payloadHash !== payloadHash) {
+			if (replayRow?.status === "completed" && replayRow.responseBody) {
+				if (replayRow.payloadHash && replayRow.payloadHash !== payloadHash) {
+					return {
+						kind: "error" as const,
+						statusCode: 409 as const,
+						code: "IdempotencyPayloadMismatch",
+						message: "Ключ идемпотентности уже использован с другими параметрами возврата.",
+					};
+				}
 				return {
-					kind: "error" as const,
-					statusCode: 409 as const,
-					code: "IdempotencyPayloadMismatch",
-					message: "Ключ идемпотентности уже использован с другими параметрами возврата.",
+					kind: "replay" as const,
+					statusCode: replayRow.responseCode || 200,
+					body: replayRow.responseBody,
 				};
 			}
-			return {
-				kind: "replay" as const,
-				statusCode: replayRow.responseCode || 200,
-				body: replayRow.responseBody,
-			};
-		}
 
-		const [lockedSberTx] = await tx
-			.select()
-			.from(sberbankTransactions)
-			.where(
-				and(
-					eq(sberbankTransactions.organizationId, orgId),
-					eq(sberbankTransactions.orderId, operationId),
-				),
-			)
-			.orderBy(asc(sberbankTransactions.id))
-			.for("update")
-			.limit(1);
-
-		const [lockedPay] = await tx
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, orgId),
-					or(
-						eq(payments.clientMutationId, `sbp:${operationId}`),
-						eq(payments.clientMutationId, operationId),
+			const [lockedSberTx] = await tx
+				.select()
+				.from(sberbankTransactions)
+				.where(
+					and(
+						eq(sberbankTransactions.organizationId, orgId),
+						eq(sberbankTransactions.orderId, operationId),
 					),
-				),
-			)
-			.orderBy(asc(payments.id))
-			.for("update")
-			.limit(1);
+				)
+				.orderBy(asc(sberbankTransactions.id))
+				.for("update")
+				.limit(1);
 
-		if (!lockedPay && !lockedSberTx) {
-			return {
-				kind: "error" as const,
-				statusCode: 404 as const,
-				code: "PaymentNotFound",
-				message: `Операция СБП '${operationId}' не найдена.`,
-			};
-		}
+			const [lockedPay] = await tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						or(
+							eq(payments.clientMutationId, `sbp:${operationId}`),
+							eq(payments.clientMutationId, operationId),
+						),
+					),
+				)
+				.orderBy(asc(payments.id))
+				.for("update")
+				.limit(1);
 
-		if (lockedPay && lockedPay.status !== "paid") {
-			return {
-				kind: "error" as const,
-				statusCode: 409 as const,
-				code: "PaymentNotRefundable",
-				message: `Платёж находится в статусе '${lockedPay.status}' — возврат возможен только для оплаченного платежа.`,
-			};
-		}
-		if (!lockedPay && lockedSberTx && isSberTerminalRefundedOrReversed(lockedSberTx.status)) {
-			return {
-				kind: "error" as const,
-				statusCode: 409 as const,
-				code: "PaymentNotRefundable",
-				message: `Операция СБП уже находится в статусе '${lockedSberTx.status}'.`,
-			};
-		}
+			if (!lockedPay && !lockedSberTx) {
+				return {
+					kind: "error" as const,
+					statusCode: 404 as const,
+					code: "PaymentNotFound",
+					message: `Операция СБП '${operationId}' не найдена.`,
+				};
+			}
 
-		try {
-			await assertAccountingPeriodOpen(tx, orgId, refundDate);
-		} catch (err: unknown) {
-			if (err instanceof AccountingPeriodClosedError) {
+			if (lockedPay && lockedPay.status !== "paid") {
 				return {
 					kind: "error" as const,
 					statusCode: 409 as const,
-					code: err.code,
-					message: err.message,
+					code: "PaymentNotRefundable",
+					message: `Платёж находится в статусе '${lockedPay.status}' — возврат возможен только для оплаченного платежа.`,
 				};
 			}
-			throw err;
-		}
+			if (!lockedPay && lockedSberTx && isSberTerminalRefundedOrReversed(lockedSberTx.status)) {
+				return {
+					kind: "error" as const,
+					statusCode: 409 as const,
+					code: "PaymentNotRefundable",
+					message: `Операция СБП уже находится в статусе '${lockedSberTx.status}'.`,
+				};
+			}
 
-		const rawFallbackKop =
-			lockedPay?.amountKopecks !== null &&
-			lockedPay?.amountKopecks !== undefined &&
-			lockedPay.amountKopecks > 0n
-				? lockedPay.amountKopecks
-				: BigInt(lockedSberTx?.amountKopecks ?? 0n);
-		const absFallbackKop = rawFallbackKop < 0n ? -rawFallbackKop : rawFallbackKop;
-		const refundAmountKopecks =
-			parsed.data.refundAmountKopecks ??
-			requireSafeKopecksNumber(absFallbackKop, "sbpRefund.refundAmountKopecks");
-		if (!Number.isSafeInteger(refundAmountKopecks) || refundAmountKopecks <= 0) {
-			return {
-				kind: "error" as const,
-				statusCode: 400 as const,
-				code: "InvalidAmount",
-				message: "Сумма возврата СБП должна быть положительным целым числом в копейках.",
+			try {
+				await assertAccountingPeriodOpen(tx, orgId, refundDate);
+			} catch (err: unknown) {
+				if (err instanceof AccountingPeriodClosedError) {
+					return {
+						kind: "error" as const,
+						statusCode: 409 as const,
+						code: err.code,
+						message: err.message,
+					};
+				}
+				throw err;
+			}
+
+			const rawFallbackKop =
+				lockedPay?.amountKopecks !== null &&
+				lockedPay?.amountKopecks !== undefined &&
+				lockedPay.amountKopecks > 0n
+					? lockedPay.amountKopecks
+					: BigInt(lockedSberTx?.amountKopecks ?? 0n);
+			const absFallbackKop = rawFallbackKop < 0n ? -rawFallbackKop : rawFallbackKop;
+			const refundAmountKopecks =
+				parsed.data.refundAmountKopecks ??
+				requireSafeKopecksNumber(absFallbackKop, "sbpRefund.refundAmountKopecks");
+			if (!Number.isSafeInteger(refundAmountKopecks) || refundAmountKopecks <= 0) {
+				return {
+					kind: "error" as const,
+					statusCode: 400 as const,
+					code: "InvalidAmount",
+					message: "Сумма возврата СБП должна быть положительным целым числом в копейках.",
+				};
+			}
+
+			const requestedRefundKop = BigInt(refundAmountKopecks);
+			const alreadyRefundedKop = lockedPay
+				? await computeAlreadyRefundedKop(tx, orgId, lockedPay.id)
+				: 0n;
+			if (absFallbackKop > 0n && alreadyRefundedKop + requestedRefundKop > absFallbackKop) {
+				return {
+					kind: "error" as const,
+					statusCode: 409 as const,
+					code: "RefundExceedsPayment",
+					message: `Сумма возврата превышает доступный остаток: платёж ${absFallbackKop.toString()} коп., уже возвращено ${alreadyRefundedKop.toString()} коп.`,
+				};
+			}
+
+			// Cross-path guard: reject if another SBP/acquiring refund saga is in flight or awaiting reconciliation.
+			const sagaTargetConds = [eq(paymentExecutionSagas.providerOrderId, operationId)];
+			if (lockedPay?.id) {
+				sagaTargetConds.push(eq(paymentExecutionSagas.paymentId, lockedPay.id));
+			}
+			const existingPendingSagas = await tx
+				.select({
+					id: paymentExecutionSagas.id,
+					state: paymentExecutionSagas.state,
+					amountKopecks: paymentExecutionSagas.amountKopecks,
+					providerTrxId: paymentExecutionSagas.providerTrxId,
+				})
+				.from(paymentExecutionSagas)
+				.where(
+					and(
+						eq(paymentExecutionSagas.organizationId, orgId),
+						eq(paymentExecutionSagas.operationKind, "refund"),
+						inArray(paymentExecutionSagas.state, Array.from(PENDING_REFUND_SAGA_STATES)),
+						sagaTargetConds.length === 1 ? sagaTargetConds[0] : or(...sagaTargetConds),
+					),
+				)
+				.orderBy(asc(paymentExecutionSagas.id))
+				.for("update");
+			if (existingPendingSagas.length > 0) {
+				const pending = existingPendingSagas[0];
+				return {
+					kind: "error" as const,
+					statusCode: 409 as const,
+					code:
+						pending?.state === "NEEDS_MANUAL_RECONCILIATION"
+							? "RefundNeedsManualReconciliation"
+							: "RefundInProgress",
+					message:
+						pending?.state === "NEEDS_MANUAL_RECONCILIATION"
+							? "Предыдущая попытка возврата в банке требует ручной сверки. Повторный возврат заблокирован во избежание двойного списания."
+							: "Возврат по этой операции СБП уже выполняется. Дождитесь завершения запроса.",
+				};
+			}
+
+			const [activeClaim] = await tx
+				.select()
+				.from(idempotencyKeys)
+				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)))
+				.limit(1);
+			if (activeClaim && activeClaim.status === "in_flight" && !isLockStale(activeClaim.lockedAt)) {
+				return {
+					kind: "error" as const,
+					statusCode: 409 as const,
+					code: "RefundInProgress",
+					message: "Возврат по этой операции СБП уже выполняется. Дождитесь завершения запроса.",
+				};
+			}
+
+			// Vault-first secret resolution (never silently fall back to env on corrupt vault ciphertext).
+			const readVaultOptional = async (secretKey: string): Promise<string | undefined> => {
+				try {
+					const resolved = await resolveOperationalVaultSecret(orgId, secretKey, { tx });
+					const plain = resolved?.plaintext?.trim();
+					return plain && plain.length > 0 ? plain : undefined;
+				} catch (err: unknown) {
+					request.log.error(
+						{ err: safeLogError(err), organizationId: orgId, secretKey },
+						"[sbpRefundRouteHandler] Failed to decrypt SBP vault secret; refusing env fallback",
+					);
+					throw new SbpRefundVaultDecryptError(
+						"Не удалось расшифровать ключ СБП из хранилища клиники. Сохраните его заново в настройках.",
+					);
+				}
 			};
-		}
+			const vaultBaseUrl = await readVaultOptional("acquiring.sbp.qrc_endpoint");
+			const vaultApiToken = await readVaultOptional("acquiring.sbp.api_token");
+			const vaultMerchantId = await readVaultOptional("acquiring.sbp.merchant_id");
+			const vaultTbankKey = await readVaultOptional("acquiring.tbank.terminal_key");
+			const vaultTbankPassword = await readVaultOptional("acquiring.tbank.password");
+			const vaultTochkaToken = await readVaultOptional("acquiring.tochka.bearer_token");
+			const vaultTochkaBankCode = await readVaultOptional("acquiring.tochka.bank_code");
+			const vaultTochkaAccountCode = await readVaultOptional("acquiring.tochka.account_code");
 
-		const requestedRefundKop = BigInt(refundAmountKopecks);
-		const alreadyRefundedKop = lockedPay
-			? await computeAlreadyRefundedKop(tx, orgId, lockedPay.id)
-			: 0n;
-		if (absFallbackKop > 0n && alreadyRefundedKop + requestedRefundKop > absFallbackKop) {
-			return {
-				kind: "error" as const,
-				statusCode: 409 as const,
-				code: "RefundExceedsPayment",
-				message: `Сумма возврата превышает доступный остаток: платёж ${absFallbackKop.toString()} коп., уже возвращено ${alreadyRefundedKop.toString()} коп.`,
-			};
-		}
+			const resolvedBankEndpoint =
+				requestedBankEndpoint ||
+				vaultBaseUrl ||
+				process.env.SBP_BANK_BASE_URL?.trim() ||
+				undefined;
+			const hasBankProviderAndEndpoint = Boolean(parsed.data.provider && resolvedBankEndpoint);
 
-		const [activeClaim] = await tx
-			.select()
-			.from(idempotencyKeys)
-			.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)))
-			.limit(1);
-		if (activeClaim && activeClaim.status === "in_flight" && !isLockStale(activeClaim.lockedAt)) {
-			return {
-				kind: "error" as const,
-				statusCode: 409 as const,
-				code: "RefundInProgress",
-				message: "Возврат по этой операции СБП уже выполняется. Дождитесь завершения запроса.",
-			};
-		}
+			if (parsed.data.provider && !resolvedBankEndpoint) {
+				return {
+					kind: "error" as const,
+					statusCode: 501 as const,
+					code: "SbpNotConfiguredError",
+					message: `Шлюз возвратов СБП (${parsed.data.provider}) не настроен: отсутствует URL банковского API.`,
+				};
+			}
+			if (!hasBankProviderAndEndpoint && !isExplicitManual && !namedDevelopmentModeActive()) {
+				return {
+					kind: "error" as const,
+					statusCode: 501 as const,
+					code: "SbpNotConfiguredError",
+					message:
+						"Платёжный шлюз СБП не настроен для автоматического возврата. Настройте банк в интеграциях или подтвердите возврат по банковской выписке с номером документа.",
+				};
+			}
 
-		await tx
-			.insert(idempotencyKeys)
-			.values({
-				clinicId: orgId,
-				key: inflightKey,
-				status: "in_flight",
-				payloadHash,
-				responseCode: 102,
-				lockedAt: refundDate,
-			})
-			.onConflictDoUpdate({
-				target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-				set: {
+			const effectiveFiscalOwner = lockedPay
+				? await resolveOriginalPaymentFiscalizationOwnerInTx(
+						tx,
+						orgId,
+						lockedPay.id,
+						lockedPay.fiscalReceipt,
+					)
+				: undefined;
+
+			let tbankReceipt: Record<string, unknown> | undefined;
+			if (
+				hasBankProviderAndEndpoint &&
+				parsed.data.provider === "tbank" &&
+				isAcquirerFiscalizing(effectiveFiscalOwner)
+			) {
+				const taxProfile = await resolveClinicTaxProfile(tx, orgId, lockedPay?.clinicId ?? null);
+				const taxPos = resolvePositionTaxation(taxProfile, {
+					fiscalCategory: "medical_service",
+				});
+				const targetPatientId = lockedPay?.patientId ?? lockedSberTx?.patientId ?? null;
+				let customerEmail: string | undefined;
+				let customerPhone: string | undefined;
+				if (targetPatientId) {
+					const [pat] = await tx
+						.select({ email: patients.email, phone: patients.phone })
+						.from(patients)
+						.where(and(eq(patients.organizationId, orgId), eq(patients.id, targetPatientId)))
+						.limit(1);
+					customerEmail = pat?.email?.trim() || undefined;
+					customerPhone = pat?.phone?.trim() || undefined;
+				}
+				const refundKopBig = BigInt(refundAmountKopecks);
+				tbankReceipt = buildTbankFfd12Receipt({
+					taxSystem: mapToAcquiringTaxSystem(taxProfile.taxSystem),
+					customerEmail,
+					customerPhone,
+					expectedTotalKopecks: refundKopBig,
+					lines: [
+						{
+							lineId: lockedPay?.id ?? operationId,
+							name: (parsed.data.reason?.trim() || "Возврат оплаты через СБП").slice(0, 128),
+							quantity: 1n,
+							unitPriceKopecks: refundKopBig,
+							netKopecks: refundKopBig,
+							vatRate: taxPos.vatRate,
+							paymentSubject: "service",
+							paymentMethod: "full_payment",
+						},
+					],
+				});
+			}
+
+			await tx
+				.insert(idempotencyKeys)
+				.values({
+					clinicId: orgId,
+					key: inflightKey,
 					status: "in_flight",
 					payloadHash,
 					responseCode: 102,
 					lockedAt: refundDate,
-				},
-			});
+				})
+				.onConflictDoUpdate({
+					target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+					set: {
+						status: "in_flight",
+						payloadHash,
+						responseCode: 102,
+						lockedAt: refundDate,
+					},
+				});
 
-		return {
-			kind: "claimed" as const,
-			payId: lockedPay?.id ?? null,
-			sberTxId: lockedSberTx?.id ?? null,
-			refundAmountKopecks,
-		};
-	});
+			let reservedSagaId: string | null = null;
+			const sagaPatientId = lockedPay?.patientId ?? lockedSberTx?.patientId ?? null;
+			if (sagaPatientId && isValidUuid(sagaPatientId)) {
+				const sagaMutId = `sbp_refund_saga:${operationId}:${idempotencyKey}`;
+				const [reservedSaga] = await tx
+					.insert(paymentExecutionSagas)
+					.values({
+						organizationId: orgId,
+						patientId: sagaPatientId,
+						invoiceId: lockedSberTx?.invoiceId ?? lockedPay?.invoiceId ?? null,
+						visitId: lockedPay?.visitId ?? lockedSberTx?.visitId ?? null,
+						clientMutationId: sagaMutId,
+						operationKind: "refund",
+						paymentChannel: parsed.data.provider ? `${parsed.data.provider}_sbp_refund` : "sbp_refund",
+						amountKopecks: BigInt(refundAmountKopecks),
+						state: "TERMINAL_PENDING",
+						providerOrderId: operationId,
+						paymentId: lockedPay?.id ?? null,
+						lastError: mergeSagaLastErrorPreservingOwner(null, null, effectiveFiscalOwner),
+						expiresAt: new Date(refundDate.getTime() + 900_000),
+					})
+					.onConflictDoNothing({
+						target: [
+							paymentExecutionSagas.organizationId,
+							paymentExecutionSagas.clientMutationId,
+						],
+					})
+					.returning({ id: paymentExecutionSagas.id });
+				reservedSagaId = reservedSaga?.id ?? null;
+			}
+
+			return {
+				kind: "claimed" as const,
+				payId: lockedPay?.id ?? null,
+				sberTxId: lockedSberTx?.id ?? null,
+				refundAmountKopecks,
+				reservedSagaId,
+				effectiveFiscalOwner,
+				hasBankProviderAndEndpoint,
+				resolvedBankEndpoint,
+				tbankReceipt,
+				adapterCredentials: {
+					terminalKey: vaultTbankKey ?? process.env.TBANK_TERMINAL_KEY,
+					secretPassword: vaultTbankPassword ?? process.env.TBANK_TERMINAL_PASSWORD,
+					bearerToken:
+						(parsed.data.provider === "tochka" ? vaultTochkaToken : undefined) ??
+						vaultApiToken ??
+						process.env.SBP_API_TOKEN,
+					merchantId: parsed.data.merchantId ?? vaultMerchantId ?? process.env.SBP_MERCHANT_ID,
+					accountId: parsed.data.accountId ?? process.env.SBP_ACCOUNT_ID,
+					bankCode: parsed.data.bankCode ?? vaultTochkaBankCode ?? process.env.TOCHKA_BANK_CODE,
+					accountCode: parsed.data.accountCode ?? vaultTochkaAccountCode ?? process.env.TOCHKA_ACCOUNT_CODE,
+				},
+			};
+		});
+	} catch (err: unknown) {
+		if (err instanceof SbpRefundVaultDecryptError) {
+			request.log.error(
+				{ err, orgId, operationId },
+				"[sbpRefund] Vault secret decrypt failed",
+			);
+			return reply.code(500).send({
+				success: false,
+				error: "SBP_SECRET_DECRYPT_FAILED",
+				message:
+					"Не удалось расшифровать сохранённые реквизиты банка. Проверьте настройки интеграции СБП.",
+			});
+		}
+		throw err;
+	}
 
 	if (preflight.kind === "replay") {
 		return reply.code(preflight.statusCode).send(preflight.body);
@@ -362,7 +630,7 @@ export async function handleRefundSbpQr(
 		});
 	}
 
-	const { refundAmountKopecks } = preflight;
+	const { refundAmountKopecks, reservedSagaId, effectiveFiscalOwner } = preflight;
 
 	// Stage 2: External bank refund HTTP call strictly OUTSIDE any PG transaction.
 	let providerResult: {
@@ -374,18 +642,12 @@ export async function handleRefundSbpQr(
 		manualBankDocumentNumber?: string | undefined;
 	};
 
-	if (hasBankProviderAndEndpoint && parsed.data.provider && bankEndpoint) {
+	if (preflight.hasBankProviderAndEndpoint && parsed.data.provider && preflight.resolvedBankEndpoint) {
 		try {
 			const adapter = createSbpBankAdapter({
 				provider: parsed.data.provider,
-				baseUrl: bankEndpoint,
-				terminalKey: process.env.TBANK_TERMINAL_KEY,
-				secretPassword: process.env.TBANK_TERMINAL_PASSWORD,
-				bearerToken: process.env.SBP_API_TOKEN,
-				merchantId: parsed.data.merchantId ?? process.env.SBP_MERCHANT_ID,
-				accountId: parsed.data.accountId ?? process.env.SBP_ACCOUNT_ID,
-				bankCode: parsed.data.bankCode ?? process.env.TOCHKA_BANK_CODE,
-				accountCode: parsed.data.accountCode ?? process.env.TOCHKA_ACCOUNT_CODE,
+				baseUrl: preflight.resolvedBankEndpoint,
+				...preflight.adapterCredentials,
 			});
 			providerResult = await adapter.createRefund({
 				organizationId: orgId,
@@ -395,10 +657,19 @@ export async function handleRefundSbpQr(
 				refundAmountKopecks,
 				reason: parsed.data.reason,
 				idempotencyKey,
+				...(preflight.tbankReceipt ? { receipt: preflight.tbankReceipt } : {}),
 			});
 		} catch (err: unknown) {
-			await releaseInFlightRefundClaim(orgId, inflightKey);
 			if (err instanceof SbpNotConfiguredError) {
+				await markRefundSagaState({
+					orgId,
+					sagaId: reservedSagaId,
+					state: "TERMINAL_DECLINED",
+					errorMessage: err.message,
+					explicitOwner: effectiveFiscalOwner,
+					updatedAt: new Date(),
+				});
+				await releaseInFlightRefundClaim(orgId, inflightKey);
 				request.log.warn(
 					{ err: safeLogError(err), organizationId: orgId, operationId },
 					"[sbpRefundRouteHandler] SBP adapter is not configured for refund",
@@ -410,15 +681,26 @@ export async function handleRefundSbpQr(
 						"Платёжный шлюз СБП не настроен для возвратов. Заполните параметры банка в настройках клиники.",
 				});
 			}
+			// Ambiguous network/timeout/5xx error: bank MAY have executed the refund already.
+			// Keep refund saga locked in NEEDS_MANUAL_RECONCILIATION so duplicate refunds are blocked!
+			await markRefundSagaState({
+				orgId,
+				sagaId: reservedSagaId,
+				state: "NEEDS_MANUAL_RECONCILIATION",
+				errorMessage: err instanceof Error ? err.message : String(err),
+				explicitOwner: effectiveFiscalOwner,
+				updatedAt: new Date(),
+			});
+			await releaseInFlightRefundClaim(orgId, inflightKey);
 			request.log.warn(
 				{ err: safeLogError(err), organizationId: orgId, operationId },
-				"[sbpRefundRouteHandler] Bank refund call failed; claim released with zero ledger changes",
+				"[sbpRefundRouteHandler] Ambiguous bank refund failure; saga marked NEEDS_MANUAL_RECONCILIATION",
 			);
 			return reply.code(502).send({
 				success: false,
 				error: "SbpGatewayError",
 				message:
-					"Банковский шлюз СБП не смог выполнить возврат. Повторите попытку или проверьте статус операции в банке.",
+					"Не удалось получить подтверждение возврата от банка. Проверьте статус операции в банке — повторная отправка заблокирована до сверки.",
 			});
 		}
 	} else if (isExplicitManual && parsed.data.manualBankDocumentNumber) {
@@ -441,6 +723,15 @@ export async function handleRefundSbpQr(
 	}
 
 	if (providerResult.status === "rejected") {
+		await markRefundSagaState({
+			orgId,
+			sagaId: reservedSagaId,
+			state: "TERMINAL_DECLINED",
+			providerTrxId: providerResult.refundId,
+			errorMessage: providerResult.message,
+			explicitOwner: effectiveFiscalOwner,
+			updatedAt: new Date(),
+		});
 		await releaseInFlightRefundClaim(orgId, inflightKey);
 		return reply.code(422).send({
 			success: false,
@@ -448,6 +739,64 @@ export async function handleRefundSbpQr(
 			operationId,
 			...providerResult,
 		});
+	}
+
+	// Async bank status (e.g. Tochka Initiated / WaitingForClientConfirm):
+	// DO NOT insert negative refund payment, emit income_return receipt, or roll back items yet.
+	if (providerResult.status === "accepted") {
+		const pendingBody: Record<string, unknown> = {
+			success: true,
+			operationId,
+			...providerResult,
+			status: "refund_pending",
+		};
+		await withTenantWriteCtx(orgId, async (tx) => {
+			if (reservedSagaId) {
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: "TERMINAL_PENDING",
+						providerTrxId: providerResult.refundId,
+						lastError: mergeSagaLastErrorPreservingOwner(
+							null,
+							"Awaiting final bank confirmation for SBP refund",
+							effectiveFiscalOwner,
+						),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, orgId),
+							eq(paymentExecutionSagas.id, reservedSagaId),
+						),
+					);
+			}
+			await tx
+				.insert(idempotencyKeys)
+				.values({
+					clinicId: orgId,
+					key: replayKey,
+					status: "completed",
+					payloadHash,
+					responseCode: 202,
+					responseBody: pendingBody,
+					lockedAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+					set: {
+						status: "completed",
+						payloadHash,
+						responseCode: 202,
+						responseBody: pendingBody,
+						lockedAt: new Date(),
+					},
+				});
+			await tx
+				.delete(idempotencyKeys)
+				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)));
+		});
+		return reply.code(202).send(pendingBody);
 	}
 
 	// Stage 3: Micro-Write PG TX — commit canonical refund ledger, tax/attribution/clawback/audit hooks.
@@ -484,14 +833,50 @@ export async function handleRefundSbpQr(
 		}
 
 		if (lockedPay && lockedPay.status !== "paid") {
+			// Bank already approved this refund in Stage 2; NEVER drop trace with bare 409.
+			if (reservedSagaId) {
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: "NEEDS_MANUAL_RECONCILIATION",
+						providerTrxId: providerResult.refundId,
+						lastError: mergeSagaLastErrorPreservingOwner(
+							null,
+							`Payment status changed to '${lockedPay.status}' after bank approved refund`,
+							effectiveFiscalOwner,
+						),
+						updatedAt: refundDate,
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, orgId),
+							eq(paymentExecutionSagas.id, reservedSagaId),
+						),
+					);
+			}
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "payment",
+				entityId: lockedPay.id,
+				action: "payment_refund_needs_reconciliation",
+				reason: `stage3_status_changed=${lockedPay.status}; providerRefundId=${providerResult.refundId}; operationId=${operationId}`,
+				actorUserId,
+				patientId: lockedPay.patientId,
+				meta: {
+					provider: providerResult.provider,
+					providerRefundId: providerResult.refundId,
+					amountKopecks: refundAmountKopecks,
+					paymentStatusAtCommit: lockedPay.status,
+				},
+			});
 			await tx
 				.delete(idempotencyKeys)
 				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)));
 			return {
 				error: {
 					statusCode: 409 as const,
-					code: "PaymentNotRefundable",
-					message: `Платёж находится в статусе '${lockedPay.status}' — возврат возможен только для оплаченного платежа.`,
+					code: "RefundNeedsManualReconciliation",
+					providerRefundId: providerResult.refundId,
+					message: `Банк подтвердил возврат (${providerResult.refundId}), но статус платежа изменился на '${lockedPay.status}'. Операция зафиксирована для ручной сверки.`,
 				},
 			};
 		}
@@ -625,25 +1010,20 @@ export async function handleRefundSbpQr(
 				amountKopecks: requestedRefundKop,
 				paymentMethod: "online",
 				patientId: lockedPay.patientId,
-				paymentId: lockedPay.id,
+				paymentId: effectiveRefundRowId ?? lockedPay.id,
 				invoiceId: resolvedRefundInvoiceId,
 				reasonText: `Возврат оплаты через СБП QR (${operationId})${parsed.data.reason ? `: ${parsed.data.reason}` : ""}`,
 				sourceTag: `sbp-manual-refund:${lockedPay.id}:${idempotencyKey}`,
 			});
 
-			// Guard against duplicate fiscalization when acquiring gateway owns cloud KKT.
-			const [sagaRow] = await tx
-				.select({ lastError: paymentExecutionSagas.lastError })
-				.from(paymentExecutionSagas)
-				.where(
-					and(
-						eq(paymentExecutionSagas.organizationId, orgId),
-						eq(paymentExecutionSagas.paymentId, lockedPay.id),
-					),
-				)
-				.limit(1);
-			const isAcquirerFiscalized =
-				sagaRow?.lastError?.includes("fiscalizationOwner:acquirer_cloud_kkt");
+			// Guard against duplicate fiscalization when acquiring gateway owns cloud KKT (SSOT resolver).
+			const fiscalOwner = await resolveOriginalPaymentFiscalizationOwnerInTx(
+				tx,
+				orgId,
+				lockedPay.id,
+				lockedPay.fiscalReceipt,
+			);
+			const isAcquirerFiscalized = isAcquirerFiscalizing(fiscalOwner);
 
 			if (insertedRefundRow && !isAcquirerFiscalized && (ledgerRefund || requestedRefundKop > 0n)) {
 				const [refundPatient] = await tx
@@ -867,6 +1247,23 @@ export async function handleRefundSbpQr(
 				},
 			});
 
+		if (reservedSagaId) {
+			await tx
+				.update(paymentExecutionSagas)
+				.set({
+					state: "COMPLETED",
+					providerTrxId: providerResult.refundId,
+					lastError: mergeSagaLastErrorPreservingOwner(null, null, effectiveFiscalOwner),
+					updatedAt: refundDate,
+				})
+				.where(
+					and(
+						eq(paymentExecutionSagas.organizationId, orgId),
+						eq(paymentExecutionSagas.id, reservedSagaId),
+					),
+				);
+		}
+
 		await tx
 			.delete(idempotencyKeys)
 			.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, inflightKey)));
@@ -879,6 +1276,9 @@ export async function handleRefundSbpQr(
 			success: false,
 			error: refundOutcome.error.code,
 			message: refundOutcome.error.message,
+			...("providerRefundId" in refundOutcome.error && refundOutcome.error.providerRefundId
+				? { providerRefundId: refundOutcome.error.providerRefundId }
+				: {}),
 		});
 	}
 

@@ -25,6 +25,7 @@ import {
 	rubToKopecks,
 } from "../../cashRegisterCatalogData.js";
 import { SbpDynamicQrCard } from "../../../billing/SbpDynamicQrCard.js";
+import type { SbpPaymentSuccessResult } from "../../../billing/sbp/sbpTypes.js";
 
 export interface CashQuickBillState {
 	readonly cashReceivedKopecks: bigint;
@@ -150,7 +151,7 @@ export interface CheckoutPaymentMethodsProps {
 	readonly setSplitDepositKopecks: (val: bigint) => void;
 	readonly installmentMonths: 3 | 6 | 12;
 	readonly setInstallmentMonths: (val: 3 | 6 | 12) => void;
-	readonly onExecutePayment: () => void;
+	readonly onExecutePayment: (sbpResult?: SbpPaymentSuccessResult) => void;
 	readonly invoiceId?: string | undefined;
 	readonly orderId?: string | undefined;
 	readonly patientId?: string | undefined;
@@ -278,7 +279,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					onOpenSplitPayment?.();
 				}
 			}}
-			className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
+			className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 				method === t.id
 					? "dente-pill-active"
 					: ""
@@ -301,7 +302,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							size="sm"
 							data-testid="link-open-split-payment"
 							onClick={onOpenSplitPayment}
-							className="text-xs text-[var(--primary-text)] font-semibold h-auto min-h-0 max-[769px]:min-h-[44px] px-1.5 py-0.5"
+							className="text-xs text-[var(--primary-text)] font-semibold h-auto min-h-0 max-md:min-h-[44px] px-1.5 py-0.5"
 						>
 							Разделить платёж
 						</DenteButton>
@@ -314,7 +315,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						size="md"
 						data-testid="btn-toggle-more-tenders"
 						onClick={() => setShowMoreMethods((prev) => !prev)}
-						className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
+						className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
 								? "border-[var(--teal-border)] text-[var(--primary-text)]"
 								: "text-[var(--ink-muted)]"
@@ -393,8 +394,8 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						})}
 					</div>
 					<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs gap-2">
-						<span className="text-[var(--ink-muted)]">Банки-партнёры: Т-Банк, Сбербанк, ОТП</span>
-						<span className="text-xs font-semibold text-[var(--primary-text)]">Одобрение онлайн за 2 минуты</span>
+						<span className="text-[var(--ink-muted)]">Условия зависят от подключённого банка</span>
+						<span className="text-xs font-semibold text-[var(--primary-text)]">Оформление онлайн</span>
 					</div>
 				</div>
 			)}
@@ -406,7 +407,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						<span>100% Гарантийная переделка врача</span>
 					</div>
 					<p className="text-xs text-[var(--ink)] leading-relaxed">
-						Сумма счёта составляет <strong>0 ₽</strong> (скидка 100%). При гарантийном приёме фискальный чек не формируется.
+						Сумма счёта составляет <strong>0 ₽</strong> (скидка 100%). При гарантийном приёме чек не пробивается.
 						В медицинской карте и журнале оплат фиксируется отметка о гарантийном приёме без финансовых списаний.
 					</p>
 				</div>
@@ -479,7 +480,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 										setHasManualCashEntry(nextState.hasManualCashEntry);
 										setCashReceivedKopecks(nextState.cashReceivedKopecks);
 									}}
-									className="px-1.5 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
+									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
 								>
 									{isCompactScreen ? `+${nom}` : `+${nom} ₽`}
 								</DenteButton>
@@ -494,7 +495,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									setCashReceivedError(undefined);
 									setCashReceivedKopecks(effectiveTotalKopecks);
 								}}
-								className="px-1.5 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl text-[11px] sm:text-xs font-semibold justify-center [&>span]:overflow-visible"
+								className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl text-[11px] sm:text-xs font-semibold justify-center [&>span]:overflow-visible"
 							>
 								{isCompactScreen ? "Точно" : "Без сдачи"}
 							</DenteButton>

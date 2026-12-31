@@ -295,8 +295,15 @@ export async function handleListInvoices(
 		}
 		const qty = parsedQty;
 		const parsedTooth = item.toothCode ? parseStrictInteger(item.toothCode, 10) : null;
-		const grossKopecks = multiplyKopecksFractional(Number(item.unitPriceKopecks), qty);
-		const discountKopecks = Math.max(0, grossKopecks - Number(item.totalPriceKopecks));
+		const grossKopecks = multiplyKopecksFractional(
+			bigintToSafeKopecks(item.unitPriceKopecks, "invoiceItems.unitPriceKopecks"),
+			qty,
+		);
+		const totalItemKopecks = bigintToSafeKopecks(
+			item.totalPriceKopecks,
+			"invoiceItems.totalPriceKopecks",
+		);
+		const discountKopecks = Math.max(0, grossKopecks - totalItemKopecks);
 		return {
 			id: item.id,
 			serviceId: item.priceListItemId || item.serviceCode || undefined,
@@ -352,7 +359,10 @@ export async function handleListInvoices(
 
 	const pageInvoiceRows = rawFetchedRows.slice(0, limit);
 	const invoices = pageInvoiceRows.map((inv) => {
-		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
+		const totalAmountKopecks = bigintToSafeKopecks(
+			inv.totalPriceKopecks ?? 0n,
+			"patientInvoices.totalPriceKopecks",
+		);
 		const directAgg = aggByInvoiceId.get(inv.id);
 		const legacyAgg =
 			inv.visitId !== null ? aggByVisitPatient.get(`${inv.visitId}:${inv.patientId}`) : undefined;

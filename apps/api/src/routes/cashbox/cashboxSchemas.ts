@@ -176,6 +176,8 @@ export const cashboxPaymentRequestSchema = z.object({
 		(val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
 		z.string().trim().uuid("Некорректный UUID семейного счёта.").optional().nullable(),
 	),
+	/** Explicit source wallet for `depositAmount*` so personal advance never silently routes to family wallet. */
+	depositSource: z.enum(["personal", "family"]).optional(),
 	payerFullName: z.string().trim().max(256).optional().nullable(),
 	payerInn: z.preprocess(
 		(val) => (typeof val === "string" && val.trim() === "" ? null : val),

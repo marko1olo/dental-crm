@@ -557,8 +557,9 @@ export async function reconcileSingleShift(
 	const calculatedTotals = await calculateShiftTenderTotals(tx, orgId, shift, targetBox, now);
 
 	const isPhysicalCashBox = targetBox?.type === "main" || targetBox?.type === "extra";
+	const boxBalanceKopBig = BigInt(targetBox?.balanceKopecks ?? 0n);
 	const boxBalanceRubSafe = kopecksToRub(
-		requireSafeKopecksNumber(targetBox?.balanceKopecks, "cash_boxes.balance_kopecks"),
+		requireSafeKopecksNumber(boxBalanceKopBig, "cash_boxes.balance_kopecks"),
 	);
 	const expectedCash = isPhysicalCashBox
 		? targetBox?.type === "main"
@@ -572,14 +573,17 @@ export async function reconcileSingleShift(
 			? input.countedCashRub
 			: expectedCash;
 
-	const diffKop = rubToKopecks(countedCashRub) - rubToKopecks(expectedCash);
+	const expectedCashKopBig = BigInt(rubToKopecks(expectedCash));
+	const countedCashKopBig = BigInt(rubToKopecks(countedCashRub));
+	const diffKopBig = countedCashKopBig - expectedCashKopBig;
+	const diffKop = requireSafeKopecksNumber(diffKopBig, "shiftReconciliation.diffKop");
 	const differenceRub = kopecksToRub(diffKop);
-	const isBalanced = Math.abs(diffKop) === 0;
+	const isBalanced = diffKopBig === 0n;
 
 	let discrepancyType: "balanced" | "excess" | "shortage" = "balanced";
-	if (diffKop > 0) {
+	if (diffKopBig > 0n) {
 		discrepancyType = "excess";
-	} else if (diffKop < 0) {
+	} else if (diffKopBig < 0n) {
 		discrepancyType = "shortage";
 	}
 
@@ -592,16 +596,29 @@ export async function reconcileSingleShift(
 	const returnTotalRub = calculatedTotals.returnTotalRub;
 	const netRevenueRub = calculatedTotals.netRevenueRub;
 
+	const incomeCashKopBig = BigInt(rubToKopecks(incomeCashRub));
+	const incomeElectronicKopBig = BigInt(rubToKopecks(incomeElectronicRub));
+	const incomeSbpKopBig = BigInt(rubToKopecks(incomeSbpRub));
+	const advanceOffsetKopBig = BigInt(rubToKopecks(advanceOffsetRub));
+	const insuranceTotalKopBig = BigInt(rubToKopecks(insuranceTotalRub));
+	const returnTotalKopBig = BigInt(rubToKopecks(returnTotalRub));
+	const operationalExpenseKopBig = BigInt(rubToKopecks(calculatedTotals.operationalExpenseRub));
+	const netRevenueKopBig = BigInt(rubToKopecks(netRevenueRub));
+	const grossInflowKopBig = netRevenueKopBig + returnTotalKopBig;
+
 	// Gross inflow equals netRevenue + returns; validateTenderParity sums gross positive tenders
-	const grossDueKopecks = Math.max(0, rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub));
+	const grossDueKopecks = requireSafeKopecksNumber(
+		grossInflowKopBig > 0n ? grossInflowKopBig : 0n,
+		"shiftReconciliation.grossDueKopecks",
+	);
 	const parityCheck = validateTenderParity({
 		totalDueKopecks: grossDueKopecks,
-		cashKopecks: rubToKopecks(incomeCashRub),
-		cardKopecks: rubToKopecks(incomeElectronicRub),
-		sbpKopecks: rubToKopecks(incomeSbpRub),
-		depositKopecks: rubToKopecks(advanceOffsetRub),
-		insuranceKopecks: rubToKopecks(insuranceTotalRub),
-		receivedCashKopecks: rubToKopecks(countedCashRub),
+		cashKopecks: requireSafeKopecksNumber(incomeCashKopBig, "incomeCashKopBig"),
+		cardKopecks: requireSafeKopecksNumber(incomeElectronicKopBig, "incomeElectronicKopBig"),
+		sbpKopecks: requireSafeKopecksNumber(incomeSbpKopBig, "incomeSbpKopBig"),
+		depositKopecks: requireSafeKopecksNumber(advanceOffsetKopBig, "advanceOffsetKopBig"),
+		insuranceKopecks: requireSafeKopecksNumber(insuranceTotalKopBig, "insuranceTotalKopBig"),
+		receivedCashKopecks: requireSafeKopecksNumber(countedCashKopBig, "countedCashKopBig"),
 	});
 
 	const tz = await clinicTimeZone(orgId, tx);
@@ -623,9 +640,9 @@ export async function reconcileSingleShift(
 	);
 
 	const finalBalanceRub = boxBalanceRubSafe;
-
+	const combinedExpenseKopBig = returnTotalKopBig + operationalExpenseKopBig;
 	const combinedExpenseRub = kopecksToRub(
-		rubToKopecks(returnTotalRub) + rubToKopecks(calculatedTotals.operationalExpenseRub),
+		requireSafeKopecksNumber(combinedExpenseKopBig, "combinedExpenseKopBig"),
 	);
 
 	const zReportData = buildZReportDataPayload({
@@ -639,8 +656,8 @@ export async function reconcileSingleShift(
 		),
 		finalBalanceRub,
 		incomeTotalRub:
-			netRevenueRub + returnTotalRub > 0
-				? kopecksToRub(rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub))
+			grossInflowKopBig > 0n
+				? kopecksToRub(requireSafeKopecksNumber(grossInflowKopBig, "grossInflowKopBig"))
 				: kopecksToRub(
 						requireSafeKopecksNumber(
 							shift.incomeTotalKopecks,
@@ -648,7 +665,7 @@ export async function reconcileSingleShift(
 						),
 					),
 		expenseTotalRub:
-			combinedExpenseRub > 0
+			combinedExpenseKopBig > 0n
 				? combinedExpenseRub
 				: kopecksToRub(
 						requireSafeKopecksNumber(
@@ -686,13 +703,13 @@ export async function reconcileSingleShift(
 		box: targetBox,
 		totals: calculatedTotals,
 		totalsKopecks: {
-			incomeCashKop: BigInt(rubToKopecks(calculatedTotals.incomeCashRub)),
-			incomeElectronicKop: BigInt(rubToKopecks(calculatedTotals.incomeElectronicRub)),
-			incomeSbpKop: BigInt(rubToKopecks(calculatedTotals.incomeSbpRub)),
-			advanceOffsetKop: BigInt(rubToKopecks(calculatedTotals.advanceOffsetRub)),
-			insuranceTotalKop: BigInt(rubToKopecks(calculatedTotals.insuranceTotalRub)),
-			returnTotalKop: BigInt(rubToKopecks(calculatedTotals.returnTotalRub)),
-			operationalExpenseKop: BigInt(rubToKopecks(calculatedTotals.operationalExpenseRub)),
+			incomeCashKop: incomeCashKopBig,
+			incomeElectronicKop: incomeElectronicKopBig,
+			incomeSbpKop: incomeSbpKopBig,
+			advanceOffsetKop: advanceOffsetKopBig,
+			insuranceTotalKop: insuranceTotalKopBig,
+			returnTotalKop: returnTotalKopBig,
+			operationalExpenseKop: operationalExpenseKopBig,
 		},
 		zReportNumber,
 		zReportData,

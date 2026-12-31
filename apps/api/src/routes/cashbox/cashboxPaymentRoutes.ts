@@ -4,7 +4,7 @@
  * 54-FZ compliant: integer kopecks, idempotency, honest patient attribution.
  */
 
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -26,6 +26,7 @@ import {
 	cashBoxes,
 	cashExpenseReasons,
 	cashOperations,
+	payments,
 } from "../../db/schema.js";
 import {
 	ensureOrganizationCashBoxes,
@@ -33,6 +34,7 @@ import {
 } from "../../db/seeds/seed_cash_and_reasons.js";
 import { FiscalResilienceService } from "../../services/fiscalResilienceService.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
 import { registerCashInstallmentsRoutes } from "./cashInstallmentsRoutes.js";
 import { registerPatientBalanceRoutes } from "./patientBalanceService.js";
 import { registerCashLabPaymentRoutes } from "../lab/index.js";
@@ -261,7 +263,95 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 				.orderBy(desc(cashOperations.createdAt))
 				.limit(100);
 
-			return reply.send({ data: ops, total: ops.length });
+			// Resolve canonical `sbpOperationId` from metadata / linked payments.clientMutationId
+			// so CashRegisterTapeSection never passes `cash_operations.id` to `/api/sbp/qr/:id/refund`.
+			const extractSbpOpFromStr = (raw: unknown): string | null => {
+				if (typeof raw !== "string") return null;
+				const trimmed = raw.trim();
+				if (!trimmed) return null;
+				if (trimmed.startsWith("sbp:")) {
+					const rest = trimmed.slice("sbp:".length);
+					const refIdx = rest.indexOf(":refund:");
+					const opId = refIdx > 0 ? rest.slice(0, refIdx) : rest;
+					return opId.trim() || null;
+				}
+				return null;
+			};
+
+			const clientMutationIdsToLookup = new Set<string>();
+			const paymentIdsToLookup = new Set<string>();
+			for (const op of ops) {
+				const meta = isPlainRecord(op.metadata) ? op.metadata : null;
+				if (!meta) continue;
+				const mutId = meta.clientMutationId;
+				if (typeof mutId === "string" && mutId.trim()) {
+					clientMutationIdsToLookup.add(mutId.trim());
+				}
+				const payId = meta.paymentId ?? meta.originalPaymentId;
+				if (typeof payId === "string" && isValidUuid(payId.trim())) {
+					paymentIdsToLookup.add(payId.trim());
+				}
+			}
+
+			const sbpOpByMutationId = new Map<string, string>();
+			const sbpOpByPaymentId = new Map<string, string>();
+			if (clientMutationIdsToLookup.size > 0 || paymentIdsToLookup.size > 0) {
+				const lookupConds = [];
+				if (clientMutationIdsToLookup.size > 0) {
+					lookupConds.push(
+						inArray(payments.clientMutationId, Array.from(clientMutationIdsToLookup)),
+					);
+				}
+				if (paymentIdsToLookup.size > 0) {
+					lookupConds.push(inArray(payments.id, Array.from(paymentIdsToLookup)));
+				}
+				const linkedPays = await tx
+					.select({
+						id: payments.id,
+						clientMutationId: payments.clientMutationId,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							lookupConds.length === 1 ? lookupConds[0] : or(...lookupConds),
+						),
+					)
+					.limit(200);
+				for (const lp of linkedPays) {
+					const opId = extractSbpOpFromStr(lp.clientMutationId);
+					if (opId) {
+						sbpOpByPaymentId.set(lp.id, opId);
+						if (lp.clientMutationId) {
+							sbpOpByMutationId.set(lp.clientMutationId, opId);
+						}
+					}
+				}
+			}
+
+			const enrichedOps = ops.map((op) => {
+				const meta = isPlainRecord(op.metadata) ? op.metadata : null;
+				const directOpId =
+					(meta && typeof meta.sbpOperationId === "string" && meta.sbpOperationId.trim()) ||
+					(meta && extractSbpOpFromStr(meta.clientMutationId)) ||
+					(meta && extractSbpOpFromStr(meta.acquiringSourceKey)) ||
+					(meta && typeof meta.clientMutationId === "string"
+						? sbpOpByMutationId.get(meta.clientMutationId.trim())
+						: undefined) ||
+					(meta && typeof meta.paymentId === "string"
+						? sbpOpByPaymentId.get(meta.paymentId.trim())
+						: undefined) ||
+					(meta && typeof meta.originalPaymentId === "string"
+						? sbpOpByPaymentId.get(meta.originalPaymentId.trim())
+						: undefined) ||
+					null;
+				return directOpId ? { ...op, sbpOperationId: directOpId } : op;
+			});
+
+			return reply.send({
+				data: serializeBigIntsForJson(enrichedOps),
+				total: enrichedOps.length,
+			});
 		},
 	});
 

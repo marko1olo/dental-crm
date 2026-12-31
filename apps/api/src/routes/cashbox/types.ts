@@ -92,6 +92,7 @@ export interface CloseShiftResponseBody {
 	message: string;
 	closedShiftsCount: number;
 	shifts: CashBoxShiftSelect[];
+	kktWarning?: string | undefined;
 	zReportData?: ZReportDataPayload | undefined;
 	reconciliation?: {
 		countedCashRub: number | null;

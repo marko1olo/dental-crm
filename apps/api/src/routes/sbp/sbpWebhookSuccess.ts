@@ -18,6 +18,7 @@ import {
 } from "../../services/finance/accountingPeriodsService.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
+import { resolveOriginalPaymentFiscalizationOwnerInTx } from "../../services/acquiring/acquiringGatewayService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -135,9 +136,14 @@ export async function handleSbpWebhookSuccess(params: {
 			targetInvoiceId = docAsInvoice.id;
 		}
 	}
+	let resolvedInvoiceClinicId: string | null = null;
 	if (targetInvoiceId && isValidUuid(targetInvoiceId)) {
 		const [invRow] = await tx
-			.select({ id: patientInvoices.id, patientId: patientInvoices.patientId })
+			.select({
+				id: patientInvoices.id,
+				patientId: patientInvoices.patientId,
+				clinicId: patientInvoices.clinicId,
+			})
 			.from(patientInvoices)
 			.where(and(eq(patientInvoices.id, targetInvoiceId), eq(patientInvoices.organizationId, orgId)))
 			.limit(1);
@@ -147,6 +153,7 @@ export async function handleSbpWebhookSuccess(params: {
 				body: { error: "ForbiddenInvoice", message: "Счёт не найден или принадлежит другому пациенту клиники." },
 			};
 		}
+		resolvedInvoiceClinicId = invRow.clinicId ?? null;
 	}
 
 	const settlementDate = new Date();
@@ -167,9 +174,16 @@ export async function handleSbpWebhookSuccess(params: {
 
 	let rawPayloadKop = 0;
 	if (payload.amountKopecks !== undefined && payload.amountKopecks !== null) {
-		const parsedKop = parseStrictFiniteNumber(payload.amountKopecks);
-		if (parsedKop !== null && Number.isSafeInteger(parsedKop) && parsedKop > 0) {
-			rawPayloadKop = parsedKop;
+		if (typeof payload.amountKopecks === "string" && /^\d+$/.test(payload.amountKopecks.trim())) {
+			rawPayloadKop = requireSafeKopecksNumber(
+				BigInt(payload.amountKopecks.trim()),
+				"sbpWebhookSuccess.payload.amountKopecks",
+			);
+		} else {
+			const parsedKop = parseStrictFiniteNumber(payload.amountKopecks);
+			if (parsedKop !== null && Number.isSafeInteger(parsedKop) && parsedKop > 0) {
+				rawPayloadKop = parsedKop;
+			}
 		}
 	}
 	const effectiveAmountKopecks =
@@ -197,6 +211,25 @@ export async function handleSbpWebhookSuccess(params: {
 			},
 		};
 	}
+
+	const resolvedVisitIdForClinic = targetContext.visitId || lockedSberTx?.visitId || null;
+	let resolvedClinicId: string | null = lockedPayment?.clinicId ?? resolvedInvoiceClinicId;
+	if (!resolvedClinicId && resolvedVisitIdForClinic && isValidUuid(resolvedVisitIdForClinic)) {
+		const [visitClinic] = await tx
+			.select({ clinicId: visits.clinicId })
+			.from(visits)
+			.where(and(eq(visits.id, resolvedVisitIdForClinic), eq(visits.organizationId, orgId)))
+			.limit(1);
+		resolvedClinicId = visitClinic?.clinicId ?? null;
+	}
+	const preFiscalOwner = lockedPayment
+		? await resolveOriginalPaymentFiscalizationOwnerInTx(
+				tx,
+				orgId,
+				lockedPayment.id,
+				lockedPayment.fiscalReceipt,
+			)
+		: undefined;
 
 	const resolvedInvoiceId =
 		targetInvoiceId && isValidUuid(targetInvoiceId) ? targetInvoiceId : null;
@@ -253,8 +286,9 @@ export async function handleSbpWebhookSuccess(params: {
 			.insert(payments)
 			.values({
 				organizationId: orgId,
+				clinicId: resolvedClinicId,
 				patientId: effectivePatientId,
-				visitId: targetContext.visitId || lockedSberTx?.visitId || null,
+				visitId: resolvedVisitIdForClinic,
 				documentId: resolvedDocumentId,
 				invoiceId: resolvedInvoiceId,
 				method: "online",
@@ -262,11 +296,38 @@ export async function handleSbpWebhookSuccess(params: {
 				amountKopecks: BigInt(targetAmountKopecks),
 				paidAt: settlementDate,
 				clientMutationId: mutationId,
+				fiscalReceipt: {
+					operationType: "income",
+					provider: "sbp",
+					...(preFiscalOwner ? { fiscalizationOwner: preFiscalOwner } : {}),
+				},
 				note: `Оплата через СБП QR (операция ${operationId})`,
 			})
 			.onConflictDoNothing({ target: [payments.organizationId, payments.clientMutationId] })
 			.returning();
 		settledPayment = insertedPayment;
+		if (!settledPayment) {
+			const [existingPayment] = await tx
+				.select({ id: payments.id })
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						eq(payments.clientMutationId, mutationId),
+					),
+				)
+				.limit(1);
+			return {
+				statusCode: 200,
+				body: {
+					success: true,
+					processed: false,
+					reason: "already_processed",
+					status: "PAID",
+					paymentId: existingPayment?.id ?? undefined,
+				},
+			};
+		}
 	}
 
 	if (lockedSberTx) {
@@ -308,54 +369,64 @@ export async function handleSbpWebhookSuccess(params: {
 			sourceTag: mutationId,
 		});
 
-		const serviceTitle =
-			typeof payload.serviceTitle === "string" && payload.serviceTitle.trim().length > 0
-				? payload.serviceTitle.trim()
-				: "Оплата стоматологических услуг по СБП";
-		// Resolve real staff cashier name for Tag 1021 (never invent a fake placeholder string).
-		const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
-		const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
-			organizationId: orgId,
-			clinicId: settledPayment.clinicId,
-			paymentId: settledPayment.id,
-			invoiceId: targetInvoiceId || null,
-			visitId: targetVisitId || null,
-			patientId: effectivePatientId,
-			clientMutationId: mutationId,
-			cashierFullName,
-			totalKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.totalKopecks"),
-			cashKopecks: 0,
-			cardKopecks: 0,
-			sbpKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.sbpKopecks"),
-			advanceKopecks: 0,
-			fallbackItemName: serviceTitle,
-		});
-		const ffdPayload = mixedFiscal.ffdPayload;
+		const effectiveFiscalOwner = await resolveOriginalPaymentFiscalizationOwnerInTx(
+			tx,
+			orgId,
+			settledPayment.id,
+			settledPayment.fiscalReceipt,
+		);
+		const isAcquirerFiscalized = effectiveFiscalOwner === "acquirer_cloud_kkt";
 
-		await tx
-			.insert(fiscalReceiptQueue)
-			.values({
+		if (!isAcquirerFiscalized) {
+			const serviceTitle =
+				typeof payload.serviceTitle === "string" && payload.serviceTitle.trim().length > 0
+					? payload.serviceTitle.trim()
+					: "Оплата стоматологических услуг по СБП";
+			// Resolve real staff cashier name for Tag 1021 (never invent a fake placeholder string).
+			const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
+			const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
 				organizationId: orgId,
+				clinicId: settledPayment.clinicId,
 				paymentId: settledPayment.id,
-				visitId: targetVisitId ?? undefined,
+				invoiceId: targetInvoiceId || null,
+				visitId: targetVisitId || null,
+				patientId: effectivePatientId,
 				clientMutationId: mutationId,
-				receiptType: "income",
-				status: "pending_print",
-				payloadJson: {
-					...ffdPayload,
-					clientMutationId: mutationId,
-					invoiceId: targetInvoiceId || null,
-					paymentId: settledPayment.id,
-					operationId,
-					amountRub,
-					amountKopecks: targetAmountKopecks,
-					source: "sbp_webhook",
-				},
-				retryCount: 0,
-			})
-			.onConflictDoNothing({
-				target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+				cashierFullName,
+				totalKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.totalKopecks"),
+				cashKopecks: 0,
+				cardKopecks: 0,
+				sbpKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.sbpKopecks"),
+				advanceKopecks: 0,
+				fallbackItemName: serviceTitle,
 			});
+			const ffdPayload = mixedFiscal.ffdPayload;
+
+			await tx
+				.insert(fiscalReceiptQueue)
+				.values({
+					organizationId: orgId,
+					paymentId: settledPayment.id,
+					visitId: targetVisitId ?? undefined,
+					clientMutationId: mutationId,
+					receiptType: "income",
+					status: "pending_print",
+					payloadJson: {
+						...ffdPayload,
+						clientMutationId: mutationId,
+						invoiceId: targetInvoiceId || null,
+						paymentId: settledPayment.id,
+						operationId,
+						amountRub,
+						amountKopecks: targetAmountKopecks,
+						source: "sbp_webhook",
+					},
+					retryCount: 0,
+				})
+				.onConflictDoNothing({
+					target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+				});
+		}
 
 		const attributedPaymentId = settledPayment.id;
 		onTenantTxCommit(() => {

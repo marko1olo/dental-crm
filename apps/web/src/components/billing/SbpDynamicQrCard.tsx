@@ -39,21 +39,33 @@ export const SbpDynamicQrCard: React.FC<SbpDynamicQrCardProps> = (props) => {
 		handleRefreshQr,
 	} = useSbpPolling(props);
 
-	// Enter — быстрое подтверждение кассира (когда карта показывает ожидающий QR).
+	// Enter triggers a safe bank status check (never silent manual confirmation without bank proof)
+	// and never intercepts keyboard activation on focused interactive controls.
 	useEffect(() => {
 		if (hideManualConfirm) return;
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && status === "awaiting") {
-				const activeTag = document.activeElement?.tagName.toLowerCase();
-				if (activeTag === "input" || activeTag === "textarea") return;
+				const activeEl = document.activeElement;
+				const activeTag = activeEl?.tagName.toLowerCase();
+				if (
+					activeTag === "input" ||
+					activeTag === "textarea" ||
+					activeTag === "button" ||
+					activeTag === "a" ||
+					activeTag === "select" ||
+					activeTag === "summary" ||
+					activeEl?.getAttribute("role") === "button"
+				) {
+					return;
+				}
 				e.preventDefault();
-				handleManualConfirmation();
+				void pollSbpStatus(true);
 			}
 		};
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [status, handleManualConfirmation, hideManualConfirm]);
+	}, [status, pollSbpStatus, hideManualConfirm]);
 
 	return (
 		<div

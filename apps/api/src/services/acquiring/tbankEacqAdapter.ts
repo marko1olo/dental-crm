@@ -170,7 +170,7 @@ function mapTbankPaymentObject(
 	}
 }
 
-function buildTbankFfd12Receipt(params: {
+export function buildTbankFfd12Receipt(params: {
 	readonly taxSystem: AcquiringTaxSystem;
 	readonly customerEmail?: string | undefined;
 	readonly customerPhone?: string | undefined;

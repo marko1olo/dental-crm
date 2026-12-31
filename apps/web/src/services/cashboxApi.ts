@@ -875,9 +875,9 @@ export async function reconcileShiftAcquiringApi(
 		"cashboxApi",
 		"сверки терминала оплаты",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"сверки терминала оплаты",
+				"выполнить сверку терминала",
 				"Кассовая смена не найдена.",
 			),
 	);
@@ -939,12 +939,42 @@ export async function resolveAcquiringReconciliationItemApi(
 		"cashboxApi",
 		"урегулирования расхождения сверки",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"урегулирования расхождения сверки",
+				"закрыть расхождение сверки",
 				"Позиция сверки не найдена.",
 			),
 	);
+}
+
+function buildStandardMutationErrorMessage(
+	status: number,
+	actionInfinitiveRu: string,
+	notFoundMessage: string,
+): string {
+	switch (status) {
+		case 400:
+			return `Проверьте данные перед тем, как ${actionInfinitiveRu}.`;
+		case 401:
+			return `Войдите в систему, чтобы ${actionInfinitiveRu}.`;
+		case 403:
+			return `Недостаточно прав, чтобы ${actionInfinitiveRu}.`;
+		case 404:
+			return notFoundMessage;
+		case 409:
+			return `Данные уже изменились — обновите экран и повторите попытку (${actionInfinitiveRu}).`;
+		case 422:
+			return `Банк или сервер отклонил запрос (${actionInfinitiveRu}). Проверьте параметры.`;
+		case 429:
+			return "Слишком много запросов. Подождите немного и попробуйте снова.";
+		case 501:
+			return "Автоматический обмен с банком не настроен. Подтвердите операцию вручную по выписке.";
+		default:
+			if (status >= 500) {
+				return `Не удалось ${actionInfinitiveRu} из-за сбоя сервера. Повторите попытку позже.`;
+			}
+			return `Не удалось ${actionInfinitiveRu}. Повторите попытку.`;
+	}
 }
 
 export async function verifySbpPayloadApi(
@@ -963,7 +993,11 @@ export async function verifySbpPayloadApi(
 		"cashboxApi",
 		"проверки данных СБП",
 		(status) =>
-			buildStandardReadErrorMessage(status, "проверки данных СБП", "Платёж СБП не найден."),
+			buildStandardMutationErrorMessage(
+				status,
+				"проверить ссылку СБП",
+				"Платёж СБП не найден.",
+			),
 	);
 }
 
@@ -988,7 +1022,13 @@ export async function refundSbpQrPaymentApi(
 		"cashboxApi",
 		"возврата оплаты СБП",
 		(status) =>
-			buildStandardReadErrorMessage(status, "возврата оплаты СБП", "Платёж СБП не найден."),
+			status === 501
+				? "Шлюз возвратов СБП не настроен. Если деньги уже вернули по банковской выписке, отметьте ручное подтверждение и укажите номер документа."
+				: buildStandardMutationErrorMessage(
+						status,
+						"оформить возврат оплаты СБП",
+						"Платёж СБП не найден.",
+					),
 	);
 }
 
@@ -1035,9 +1075,9 @@ export async function createSberbankPaymentApi(
 		"cashboxApi",
 		"инициализации оплаты картой",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"инициализации оплаты картой",
+				"начать оплату картой",
 				"Платёжный шлюз недоступен.",
 			),
 	);
@@ -1059,9 +1099,9 @@ export async function cancelOrReconcileSberbankPaymentApi(
 		"cashboxApi",
 		"отмены или сверки оплаты картой",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"отмены или сверки оплаты картой",
+				"отменить или сверить оплату картой",
 				"Транзакция оплаты картой не найдена.",
 			),
 	);
@@ -1210,9 +1250,9 @@ export async function refundAcquiringPaymentApi(
 		"cashboxApi",
 		"возврата оплаты эквайринга",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"возврата оплаты эквайринга",
+				"оформить возврат через банк",
 				"Банковская операция не найдена.",
 			),
 	);
@@ -1234,9 +1274,9 @@ export async function probeAcquiringProviderApi(
 		"cashboxApi",
 		"проверки связи с банком-эквайером",
 		(status) =>
-			buildStandardReadErrorMessage(
+			buildStandardMutationErrorMessage(
 				status,
-				"проверки связи с банком-эквайером",
+				"проверить связь с банком",
 				"Настройки подключения для этого банка ещё не заданы.",
 			),
 	);

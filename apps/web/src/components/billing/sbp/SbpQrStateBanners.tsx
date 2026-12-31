@@ -22,7 +22,7 @@ export const SbpQrPaidBanner: React.FC<SbpQrPaidBannerProps> = ({ sumRub }) => {
 				</div>
 				<div>
 					<div className="text-sm font-bold text-[var(--ink)]">Оплата по СБП принята</div>
-					<div className="text-xs text-[var(--ink-muted)] font-mono flex items-center gap-1">
+					<div className="text-xs text-[var(--ink-muted)] font-sans tabular-nums flex items-center gap-1">
 						<span>Сумма:</span>
 						<DenteMoney kopecks={rublesToKopecks(sumRub)} size="xs" />
 					</div>
@@ -111,12 +111,12 @@ export const SbpQrLoadingState: React.FC<SbpQrLoadingStateProps> = ({ sumRub }) 
 			<div className="flex-1 space-y-1 min-w-0 text-center sm:text-left">
 				<div className="text-[11px] font-bold text-[var(--ink-muted)]">Сумма к оплате</div>
 				<div
-					className="text-3xl font-extrabold font-mono text-[var(--ink)] tracking-tight"
+					className="text-3xl font-extrabold font-sans tabular-nums text-[var(--ink)] tracking-tight"
 					data-testid="sbp-display-amount"
 				>
 					<DenteMoney kopecks={rublesToKopecks(sumRub)} size="hero" align="left" />
 				</div>
-				<div className="text-xs text-[var(--ink-muted)]">Запрашиваем платёжный код у банка-эквайера...</div>
+				<div className="text-xs text-[var(--ink-muted)]">Запрашиваем платёжный код у банка</div>
 			</div>
 		</div>
 	);

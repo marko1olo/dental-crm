@@ -111,6 +111,33 @@ export async function processSbpWebhookTransaction(params: {
 		}
 		const incomingAmountKopecks = parsedIncoming;
 
+		const operation = String(payload.operation ?? "").trim().toLowerCase();
+		// P1-1 (S03): no default-to-success. An HMAC-valid webhook without a
+		// recognizable status must never be treated as a PAID settlement.
+		const rawStatus = String(payload.status ?? payload.operation ?? "").trim().toLowerCase();
+		const isRefundEvent =
+			operation === "refunded" ||
+			operation === "refund" ||
+			rawStatus === "refunded" ||
+			rawStatus === "refund";
+
+		if (isRefundEvent) {
+			const rawRefundId =
+				payload.refundId ?? payload.providerRefundId ?? payload.refund_id;
+			const providerRefundId =
+				typeof rawRefundId === "string" && rawRefundId.trim().length > 0
+					? rawRefundId.trim()
+					: undefined;
+			return await handleSbpWebhookRefund({
+				tx,
+				orgId,
+				lockedSberTx,
+				lockedPayment,
+				incomingAmountKopecks,
+				providerRefundId,
+			});
+		}
+
 		if (
 			incomingAmountKopecks !== null &&
 			targetContext.amountKopecks !== null &&
@@ -131,15 +158,6 @@ export async function processSbpWebhookTransaction(params: {
 				statusCode: 400,
 				body: { error: "AmountMismatch", message: "Сумма в уведомлении СБП не совпадает с суммой зарегистрированной операции. Операция помечена как dispute." },
 			};
-		}
-
-		const operation = String(payload.operation ?? "").trim().toLowerCase();
-		// P1-1 (S03): no default-to-success. An HMAC-valid webhook without a
-		// recognizable status must never be treated as a PAID settlement.
-		const rawStatus = String(payload.status ?? payload.operation ?? "").trim().toLowerCase();
-
-		if (operation === "refunded" || operation === "refund" || rawStatus === "refunded" || rawStatus === "refund") {
-			return await handleSbpWebhookRefund({ tx, orgId, lockedSberTx, lockedPayment });
 		}
 
 		const isSuccess = ["deposited", "paid", "success", "accepted", "2"].includes(rawStatus) || ["deposited", "paid"].includes(operation);

@@ -4,6 +4,8 @@ import {
 	allocateGlobalDiscountCents,
 	basisPointsFromPercent,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
+	parseStrictInteger,
 	percentageOfKopecksBigInt,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
@@ -20,7 +22,7 @@ import { patients } from "../../../db/schema/patients.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { bigintToSafeKopecks } from "../../billingRoutes/invoiceBalanceReconciler.js";
-import { formatCanonicalInvoiceNumber, formatInvoiceNumber } from "../invoiceCalculationHelpers.js";
+import { formatCanonicalInvoiceNumber } from "../helpers/invoiceNumberFormatHelper.js";
 import { createInvoiceSchema, type CreateInvoiceInput } from "../types.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -264,21 +266,27 @@ export async function handleCreateInvoice(
 						),
 					);
 
-				const existingItems = existingItemsRows.map((it) => ({
-					id: it.id,
-					serviceId: it.priceListItemId || it.serviceCode || undefined,
-					serviceCode: it.serviceCode || undefined,
-					code: it.serviceCode || undefined,
-					toothCode: it.toothCode,
-					toothNumber: it.toothCode ? Number(it.toothCode) || undefined : undefined,
-					title: it.name,
-					name: it.name,
-					quantity: Number(it.quantity) || 1,
-					unitPriceRub: kopecksToRubles(it.unitPriceKopecks),
-					priceRub: kopecksToRubles(it.totalPriceKopecks),
-					discountRub: 0,
-					totalAmountRub: kopecksToRubles(it.totalPriceKopecks),
-				}));
+				const existingItems = existingItemsRows.map((it) => {
+					const qty = parseStrictFiniteNumber(it.quantity) ?? 1;
+					const grossKop = it.unitPriceKopecks * BigInt(Math.max(1, Math.round(qty)));
+					const discKop = grossKop > it.totalPriceKopecks ? grossKop - it.totalPriceKopecks : 0n;
+					const toothNum = it.toothCode ? parseStrictInteger(it.toothCode, 10) : null;
+					return {
+						id: it.id,
+						serviceId: it.priceListItemId || it.serviceCode || undefined,
+						serviceCode: it.serviceCode || undefined,
+						code: it.serviceCode || undefined,
+						toothCode: it.toothCode,
+						toothNumber: toothNum !== null && toothNum > 0 ? toothNum : undefined,
+						title: it.name,
+						name: it.name,
+						quantity: qty,
+						unitPriceRub: kopecksToRubles(it.unitPriceKopecks),
+						priceRub: kopecksToRubles(it.totalPriceKopecks),
+						discountRub: kopecksToRubles(discKop),
+						totalAmountRub: kopecksToRubles(it.totalPriceKopecks),
+					};
+				});
 
 				return {
 					kind: "idempotent_existing" as const,
@@ -388,8 +396,7 @@ export async function handleCreateInvoice(
 	}
 
 	const year = getClinicWallClockParts(now, result.tz).year;
-	const generatedNumber = formatInvoiceNumber(data.documentType ?? "invoice", data.patientId);
-	const invoiceNumber = generatedNumber || formatCanonicalInvoiceNumber(invoiceId, year);
+	const invoiceNumber = formatCanonicalInvoiceNumber(invoiceId, year);
 
 	const returnedItems = result.insertedItems.map((it, idx) => {
 		const prep = preparedItems[idx];

@@ -3,18 +3,19 @@
  * Все всплывающие меню рендерятся через DentePopover (createPortal) без обрезки.
  */
 
-import React, { useState } from "react";
-import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
+import React, { useEffect, useRef, useState } from "react";
+import { formatKopecksToRub, generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CalendarClock, FileText, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
-import { parseJsonResponse, readApiErrorMessage } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { parseJsonResponse } from "../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { createPlanBudgetPublicLinkApi } from "../../../services/treatmentPlansApi";
 import { fetchNextFreeAppointmentSlotsApi } from "../../../services/visitApi";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
+import { fetchSbpDynamicQr } from "../../billing/sbpQrEngine";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -114,9 +115,29 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 	const [slotsError, setSlotsError] = useState<string | null>(null);
 
 	const [sbpOpen, setSbpOpen] = useState(false);
-	const [sbpAmountRubInput, setSbpAmountRubInput] = useState("2500");
+	const [sbpAmountRubInput, setSbpAmountRubInput] = useState("");
 	const [sbpLoading, setSbpLoading] = useState(false);
 	const [sbpError, setSbpError] = useState<string | null>(null);
+	const portalAbortRef = useRef<AbortController | null>(null);
+	const sbpAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		portalAbortRef.current?.abort();
+		sbpAbortRef.current?.abort();
+		setFreeSlots([]);
+		setSlotsError(null);
+		setSbpAmountRubInput("");
+		setSbpError(null);
+		setSbpOpen(false);
+		setSlotsOpen(false);
+	}, [patientId]);
+
+	useEffect(() => {
+		return () => {
+			portalAbortRef.current?.abort();
+			sbpAbortRef.current?.abort();
+		};
+	}, []);
 
 	const loadFreeSlots = async () => {
 		setSlotsLoading(true);
@@ -152,10 +173,15 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 			);
 			return;
 		}
+		portalAbortRef.current?.abort();
+		const ac = new AbortController();
+		portalAbortRef.current = ac;
 		try {
 			const portalRes = await fetch(`/api/patients/${encodeURIComponent(patientId)}/portal`, {
-				headers: getDenteAuthHeaders(),
+				headers: denteClinicalReadHeaders(),
+				signal: ac.signal,
 			});
+			if (ac.signal.aborted) return;
 			if (portalRes.ok) {
 				const portalData = await parseJsonResponse<Record<string, unknown>>(
 					portalRes,
@@ -173,11 +199,14 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						return;
 					}
 				}
+			} else {
+				showToast("Не удалось загрузить смету пациента — вставили общий текст.", "warning");
 			}
 			onInsertText(
 				`Подготовили обновлённую смету лечения в 3 вариантах. Можем отправить расчёт и подобрать удобное время визита.`,
 			);
 		} catch (err) {
+			if (ac.signal.aborted) return;
 			clientLogger.warn("QuickClinicalInsertBar estimate link failed", {
 				message: err instanceof Error ? err.message : String(err),
 			});
@@ -200,51 +229,35 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 			return;
 		}
 		const operationId = generateUuidV7();
+		sbpAbortRef.current?.abort();
+		const ac = new AbortController();
+		sbpAbortRef.current = ac;
 		setSbpLoading(true);
 		setSbpError(null);
 		try {
-			const res = await fetch("/api/sbp/generate-qr", {
-				method: "POST",
-				headers: {
-					...getDenteAuthHeaders({ "Content-Type": "application/json" }),
-					"Idempotency-Key": operationId,
-				},
-				body: JSON.stringify({
-					operationId,
-					amountKopecks,
-					patientId: trimmedPatientId,
-					description: "Оплата стоматологических услуг",
-				}),
+			const qrRes = await fetchSbpDynamicQr({
+				operationId,
+				sumRub: kopecksToRubles(amountKopecks),
+				patientId: trimmedPatientId,
+				patientName,
+				purpose: "Оплата стоматологических услуг",
+				signal: ac.signal,
 			});
-			if (!res.ok) {
-				const msg = await readApiErrorMessage(res, "Оплата по СБП не подключена в настройках кассы");
-				setSbpError(msg);
+			if (ac.signal.aborted) return;
+			if (!qrRes.qr?.nspkUrl) {
+				setSbpError(qrRes.errorRu || "Оплата по СБП не подключена в настройках кассы");
 				return;
 			}
-			const okData = await parseJsonResponse<Record<string, unknown>>(
-				res,
-				isPlainRecord,
-				"Не удалось сформировать ссылку СБП",
-			);
-			const payUrl = typeof okData.payloadUrl === "string"
-				? okData.payloadUrl
-				: typeof okData.qrUrl === "string"
-					? okData.qrUrl
-					: typeof okData.paymentUrl === "string"
-						? okData.paymentUrl
-						: null;
-			if (!payUrl) {
-				setSbpError("Платёжная ссылка СБП не получена");
-				return;
-			}
-			onInsertText(`Ссылка для быстрой оплаты по СБП (${formatKopecksToRub(amountKopecks)}): ${payUrl}`);
+			onInsertText(`Ссылка для быстрой оплаты по СБП (${formatKopecksToRub(amountKopecks)}): ${qrRes.qr.nspkUrl}`);
+			setSbpAmountRubInput("");
 			close();
 		} catch (err) {
+			if (ac.signal.aborted) return;
 			const message = err instanceof Error ? err.message : "Сбой при запросе СБП";
 			clientLogger.warn("QuickClinicalInsertBar SBP error", { message });
 			setSbpError(message);
 		} finally {
-			setSbpLoading(false);
+			if (!ac.signal.aborted) setSbpLoading(false);
 		}
 	};
 
@@ -305,7 +318,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						</div>
 						{slotsError && <p className="text-xs text-[var(--bad-fg)]">{slotsError}</p>}
 						{slotsLoading ? (
-							<p className="text-xs text-[var(--ink-muted)] py-2">Подбираем окна в расписании...</p>
+							<p className="text-xs text-[var(--ink-muted)] py-2">Подбираем окна в расписании</p>
 						) : freeSlots.length === 0 ? (
 							<p className="text-xs text-[var(--ink-muted)] py-2">На ближайшие дни свободных окон не найдено.</p>
 						) : (
@@ -379,8 +392,9 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						</div>
 						<DenteInput
 							label="Сумма к оплате, ₽"
-							type="number"
-							min={1}
+							type="text"
+							inputMode="decimal"
+							placeholder="Например, 2 500"
 							value={sbpAmountRubInput}
 							onChange={(e) => setSbpAmountRubInput(e.target.value)}
 						/>

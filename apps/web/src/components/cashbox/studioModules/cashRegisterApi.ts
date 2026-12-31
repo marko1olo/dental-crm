@@ -103,6 +103,7 @@ function extractApiErrorMessage(raw: unknown): string | undefined {
 function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | null {
 	if (!isPlainRecord(rawItem)) return null;
 	const id = readStringField(rawItem, "id");
+	const sbpOperationId = readStringField(rawItem, "sbpOperationId");
 	const operationType = readStringField(rawItem, "operationType");
 	const rawAmountKop = rawItem["amountKopecks"];
 	const amountKopecks =
@@ -118,6 +119,7 @@ function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | n
 	const createdAt = readStringField(rawItem, "createdAt");
 	return {
 		...(id !== undefined ? { id } : {}),
+		...(sbpOperationId !== undefined ? { sbpOperationId } : {}),
 		...(operationType !== undefined ? { operationType } : {}),
 		...(amountKopecks !== undefined ? { amountKopecks } : {}),
 		...(amountRub !== undefined ? { amountRub } : {}),

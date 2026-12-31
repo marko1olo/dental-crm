@@ -27,6 +27,7 @@ import {
 import { useAppStore } from "../../../store/appStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
+import type { SbpPaymentSuccessResult } from "../../billing/sbp/sbpTypes.js";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
 
@@ -87,7 +88,7 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly setFiscalize: (val: boolean) => void;
 	readonly printFormat: string;
 	readonly setPrintFormat: (val: string) => void;
-	readonly onExecutePayment: () => void;
+	readonly onExecutePayment: (sbpResult?: SbpPaymentSuccessResult) => void;
 	readonly certificateNumber?: string | undefined;
 	readonly setCertificateNumber?: ((val: string) => void) | undefined;
 	readonly appliedDmsSplit?: AppliedDmsSplitKopecks | null | undefined;
@@ -169,7 +170,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				cashKopecks: splitCashKopecks,
 				cardKopecks: splitCardKopecks,
 				sbpKopecks: splitSbpKopecks,
-				advanceKopecks: splitDepositKopecks + splitCertKopecks,
+				advanceKopecks: splitDepositKopecks + splitCertKopecks + splitBonusKopecks,
 				creditKopecks: 0n,
 			};
 		}
@@ -183,7 +184,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			return { cashKopecks: 0n, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: effectiveTotalKopecks, creditKopecks: 0n };
 		}
 		return { cashKopecks: 0n, cardKopecks: effectiveTotalKopecks, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n };
-	}, [method, effectiveTotalKopecks, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitCertKopecks]);
+	}, [method, effectiveTotalKopecks, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitCertKopecks, splitBonusKopecks]);
 	const effectivePastDebtKopecks = usePatientPastDebtKopecks({
 		patientId,
 		currentInvoiceId: invoiceId,
@@ -259,7 +260,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 					<div className="text-right space-y-0.5">
 						<div className="text-[var(--ink-muted)]">{serviceTitle || "Приём стоматолога"}</div>
-						{(!patientId || patientId === "pat-walkin") && effectivePastDebtKopecks > 0n && (
+						{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
 							<div className="flex flex-wrap items-center justify-end gap-1.5">
 								<span
 									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
@@ -281,7 +282,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				>
 					<div className="flex flex-wrap items-center gap-2 text-[var(--ink-muted)] min-w-0">
 						<span>Выберите пациента или счёт для расчёта — без выбора оформим свободный чек кассы</span>
-						{effectivePastDebtKopecks > 0n && (
+						{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
 							<span
 								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
 								data-testid="cashbox-past-debt-badge"
@@ -301,7 +302,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								useAppStore.getState().setOmnibarOpen(true);
 							}
 						}}
-						className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
+						className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
 					>
 						Выбрать пациента
 					</DenteButton>
@@ -378,7 +379,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				)}
 				{isWarranty ? (
 					<div className="mt-1 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
-						100% Гарантийный расчёт врача (0 ₽) · Чек не фискализируется
+						100% Гарантийный расчёт врача (0 ₽) · Чек не пробивается
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
 					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-0.5">

@@ -2,8 +2,9 @@ import {
 	computePayloadHash,
 	generateSbpDynamicQrSchema,
 	SbpNotConfiguredError,
+	type SbpBankProvider,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import type { SystemClock } from "../../../di/types.js";
@@ -20,6 +21,7 @@ import { isLockStale } from "../../../plugins/idempotencyModules/idempotencyStor
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { resolveOperationalVaultSecret } from "../../../services/settings/clinicSecretVaultService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { acquireSberTxAdvisoryLock } from "../../sberbankRoutes/sberbankUtils.js";
 import {
 	generateSbpDynamicQrAsyncService,
@@ -158,19 +160,29 @@ export async function handleGenerateQr(
 				readonly resolvedPatientId: string;
 				readonly resolvedVisitId: string | null;
 				readonly providerConfig: {
+					readonly provider: SbpBankProvider | undefined;
 					readonly qrcEndpoint: string | undefined;
 					readonly apiToken: string | undefined;
 					readonly merchantId: string | undefined;
+					readonly terminalKey: string | undefined;
+					readonly secretPassword: string | undefined;
+					readonly accountId: string | undefined;
+					readonly bankCode: string | undefined;
+					readonly accountCode: string | undefined;
 					readonly hasClinicMerchantConfig: boolean;
 				};
 		  };
 	try {
 		preflight = await withTenantWriteCtx(orgId, async (tx) => {
-			// Check idempotency_keys BEFORE calling external bank HTTP gateway.
+			// Serialize idempotency check + in_flight claim so concurrent identical requests never hit bank twice.
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':sbp_qr_idem:' || ${storageKey}))`,
+			);
 			const [existingIdem] = await tx
 				.select()
 				.from(idempotencyKeys)
 				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, storageKey)))
+				.for("update")
 				.limit(1);
 
 			if (existingIdem) {
@@ -207,6 +219,7 @@ export async function handleGenerateQr(
 						patientId: patientInvoices.patientId,
 						visitId: patientInvoices.visitId,
 						status: patientInvoices.status,
+						totalPriceKopecks: patientInvoices.totalPriceKopecks,
 					})
 					.from(patientInvoices)
 					.where(
@@ -238,6 +251,24 @@ export async function handleGenerateQr(
 						statusCode: 409 as const,
 						error: "InvoiceNotPayable",
 						message: `Счёт находится в статусе '${invoice.status}' — выпуск QR-кода оплаты невозможен.`,
+					};
+				}
+				// Prevent issuing SBP QR exceeding remaining unpaid balance on invoice.
+				const invReconciled = await reconcileInvoiceBalanceInDb(tx, orgId, rawInvoiceId);
+				if (invReconciled.remainingKopecks <= 0) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "InvoiceAlreadyPaid",
+						message: "Счёт уже оплачен полностью — выпуск QR-кода не требуется.",
+					};
+				}
+				if (parsed.data.amountKopecks > invReconciled.remainingKopecks) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "InvoiceOverpayment",
+						message: `Сумма QR-кода превышает остаток к оплате по счёту (${invReconciled.remainingKopecks} коп.).`,
 					};
 				}
 				resolvedPatientId = invoice.patientId;
@@ -287,11 +318,24 @@ export async function handleGenerateQr(
 				}
 			};
 			// Sequential awaits keep vault secret lookups serialized on the single PG18 transaction connection (pg v9 safe).
+			const providerSec = await readOptionalSbpSecret("acquiring.sbp.provider");
 			const endpointSec = await readOptionalSbpSecret("acquiring.sbp.qrc_endpoint");
 			const tokenSec = await readOptionalSbpSecret("acquiring.sbp.api_token");
 			const merchantSec = await readOptionalSbpSecret("acquiring.sbp.merchant_id");
+			const tbankKeySec = await readOptionalSbpSecret("acquiring.tbank.terminal_key");
+			const tbankPassSec = await readOptionalSbpSecret("acquiring.tbank.password");
+			const tochkaTokenSec = await readOptionalSbpSecret("acquiring.tochka.bearer_token");
+			const tochkaBankCodeSec = await readOptionalSbpSecret("acquiring.tochka.bank_code");
+			const tochkaAccountCodeSec = await readOptionalSbpSecret("acquiring.tochka.account_code");
 
-			await tx
+			const rawProvider = providerSec?.plaintext?.trim().toLowerCase();
+			const resolvedProvider: SbpBankProvider | undefined =
+				rawProvider === "tbank" || rawProvider === "tochka" || rawProvider === "sber"
+					? rawProvider
+					: undefined;
+
+			// Atomic claim: insert new in_flight OR take over strictly stale in_flight (never overwrite active in_flight).
+			const [claimedRow] = await tx
 				.insert(idempotencyKeys)
 				.values({
 					clinicId: orgId,
@@ -301,15 +345,35 @@ export async function handleGenerateQr(
 					responseCode: 102,
 					lockedAt: now,
 				})
-				.onConflictDoUpdate({
+				.onConflictDoNothing({
 					target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-					set: {
+				})
+				.returning({ key: idempotencyKeys.key });
+
+			if (!claimedRow) {
+				if (!existingIdem || (existingIdem.status === "in_flight" && !isLockStale(existingIdem.lockedAt))) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "IdempotencyInProgress",
+						message: "Генерация QR-кода СБП по этому ключу уже выполняется.",
+					};
+				}
+				await tx
+					.update(idempotencyKeys)
+					.set({
 						status: "in_flight",
 						payloadHash,
 						responseCode: 102,
 						lockedAt: now,
-					},
-				});
+					})
+					.where(
+						and(
+							eq(idempotencyKeys.clinicId, orgId),
+							eq(idempotencyKeys.key, storageKey),
+						),
+					);
+			}
 
 			return {
 				status: "ok" as const,
@@ -317,9 +381,17 @@ export async function handleGenerateQr(
 				resolvedPatientId,
 				resolvedVisitId,
 				providerConfig: {
+					provider: resolvedProvider,
 					qrcEndpoint: endpointSec?.plaintext?.trim(),
-					apiToken: tokenSec?.plaintext?.trim(),
+					apiToken:
+						(resolvedProvider === "tochka" ? tochkaTokenSec?.plaintext?.trim() : undefined) ||
+						tokenSec?.plaintext?.trim(),
 					merchantId: merchantSec?.plaintext?.trim(),
+					terminalKey: tbankKeySec?.plaintext?.trim(),
+					secretPassword: tbankPassSec?.plaintext?.trim(),
+					accountId: undefined,
+					bankCode: tochkaBankCodeSec?.plaintext?.trim(),
+					accountCode: tochkaAccountCodeSec?.plaintext?.trim(),
 					hasClinicMerchantConfig: Boolean(
 						endpointSec?.plaintext?.trim() ||
 							merchantSec?.plaintext?.trim() ||
@@ -354,6 +426,8 @@ export async function handleGenerateQr(
 	try {
 		result = await generateSbpDynamicQrAsyncService(parsed.data, {
 			...preflight.providerConfig,
+			organizationId: orgId,
+			idempotencyKey,
 			allowUnconfiguredFallback:
 				deps?.allowUnconfiguredFallback ??
 				container?.policies.allowUnconfiguredSbpQrFallback,

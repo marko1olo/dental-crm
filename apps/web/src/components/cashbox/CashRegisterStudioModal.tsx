@@ -172,7 +172,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						<div className="flex items-center gap-2 min-w-0">
 							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger)]" />
 							<span className="font-bold shrink-0">Ошибка кассы:</span>
-							<span className="truncate">{state.errorMessage}</span>
+							<span className="break-words">{state.errorMessage}</span>
 						</div>
 						<DenteButton
 							type="button"

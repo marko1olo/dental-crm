@@ -5,6 +5,16 @@
  * Strictly <= 120 lines per Mandate 8b.
  */
 
+export interface SbpPaymentSuccessResult {
+	operationId: string;
+	paymentId: string;
+	sumRub: number;
+	method: "sbp";
+	timestampIso: string;
+	/** True when backend webhook or manual confirm already settled payment & queued receipt. */
+	alreadyRecorded?: boolean | undefined;
+}
+
 export interface SbpDynamicQrCardProps {
 	readonly sumRub: number;
 	readonly orderId?: string | undefined;
@@ -16,13 +26,7 @@ export interface SbpDynamicQrCardProps {
 	readonly ttlSeconds?: number | undefined;
 	/** Спрятать ручное подтверждение (например, внутри сплита — там платёж фиксирует общая кнопка). */
 	readonly hideManualConfirm?: boolean | undefined;
-	readonly onPaymentSuccess?: ((result: {
-		operationId: string;
-		paymentId: string;
-		sumRub: number;
-		method: "sbp";
-		timestampIso: string;
-	}) => void) | undefined;
+	readonly onPaymentSuccess?: ((result: SbpPaymentSuccessResult) => void) | undefined;
 	readonly onCancel?: (() => void) | undefined;
 	readonly compactMode?: boolean | undefined;
 }

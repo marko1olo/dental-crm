@@ -232,12 +232,14 @@ export async function processDepositAndFamilyStage(
 				.where(
 					and(
 						eq(patientRelationships.organizationId, orgId),
+						eq(patientRelationships.canSpendFamilyWallet, true),
 						or(
 							eq(patientRelationships.patientId, resolvedPatientId),
 							eq(patientRelationships.relatedPatientId, resolvedPatientId),
 						),
 					),
 				)
+				.orderBy(asc(familyGroups.id))
 				.limit(1);
 
 			if (relHead) {
@@ -427,6 +429,11 @@ export async function processDepositAndFamilyStage(
 				};
 			}
 
+			// [C2b] Mirror of personal S12-02 pinned in cashboxDepositPaymentIntegrity.test.ts (в):
+			// topup above already credited `total - spend` (re-locked into `familyBalanceKop`),
+			// then spend deducts `effectiveFamilyReqKop`, yielding `prev + credited - spent`.
+			// Note: if business policy forbids charging the wallet for its own pure topup,
+			// coordinate S12-02 + C2b (в) together rather than diverging here.
 			const newFamilyBalKop = familyBalanceKop - effectiveFamilyReqKop;
 			const newFamilyBalStr = kopecksToNumericString(newFamilyBalKop);
 

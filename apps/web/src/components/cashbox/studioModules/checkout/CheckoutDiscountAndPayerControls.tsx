@@ -100,7 +100,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 									setMethod("warranty");
 								}
 							}}
-							className={`px-2 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
+							className={`px-2 sm:px-3 max-md:min-h-[44px] max-md:h-11 md:min-h-[32px] md:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
 								discountPercent === d.percent
 									? "dente-pill-active"
 									: ""
@@ -123,7 +123,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 						variant="secondary"
 						size="sm"
 						onClick={() => setShowExtraDiscounts((prev) => !prev)}
-						className={`px-2 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium ${
+						className={`px-2 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 md:min-h-[32px] md:h-8 rounded-lg text-xs font-medium ${
 							showExtraDiscounts
 								? "dente-pill-active"
 								: ""
@@ -161,7 +161,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("legal_entity")}
-							className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
+							className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
 							data-testid="toggle-corporate-payer"
 						>
 							Организация / ИП
@@ -171,7 +171,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("physical_person")}
-							className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
+							className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
 							data-testid="toggle-physical-payer"
 						>
 							Пациент
@@ -213,8 +213,8 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							inputMode="numeric"
 							label={
 								payerType === "legal_entity"
-									? "ИНН организации (10 цифр для безналичного расчёта):"
-									: "ИНН индивидуального предпринимателя (12 цифр):"
+									? "ИНН организации (10 цифр для безналичного расчёта)"
+									: "ИНН индивидуального предпринимателя (12 цифр)"
 							}
 							value={buyerInn}
 							onChange={(e) => setBuyerInn(e.target.value.replace(/\D/g, ""))}

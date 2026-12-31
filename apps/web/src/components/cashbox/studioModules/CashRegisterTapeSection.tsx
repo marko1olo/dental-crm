@@ -7,8 +7,9 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, QrCode, RotateCcw } from "lucide-react";
-import { formatKopecksToRub, parseStrictRublesToKopecks } from "@dental/shared";
+import { formatInClinicTz, formatKopecksToRub, parseStrictRublesToKopecks } from "@dental/shared";
 import { getErrorStatus, HttpResponseError } from "../../../lib/apiResponseHandler.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import {
 	refundSbpQrPaymentApi,
 	verifySbpPayloadApi,
@@ -93,6 +94,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 	onRetryOperations,
 	recentOperations = [],
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isSbpPanelOpen, setIsSbpPanelOpen] = useState(false);
 	const [sbpPayloadUrl, setSbpPayloadUrl] = useState("");
 	const [sbpQrId, setSbpQrId] = useState("");
@@ -111,6 +113,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 	const sbpOperations = useMemo(
 		() =>
 			recentOperations.filter((op) => {
+				if (op.sbpOperationId) return true;
 				const reason = (op.reasonText ?? "").toLowerCase();
 				return reason.includes("сбп") || reason.includes("sbp") || reason.includes("qr");
 			}),
@@ -272,20 +275,41 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							<div className="text-xs text-[var(--ink-muted)]">Недавние операции СБП в смене:</div>
 							<div className="flex flex-wrap gap-1.5">
 								{sbpOperations.slice(0, 4).map((op, idx) => {
-									const opId = op.id ?? `sbp-op-${idx}`;
+									const chipKey = op.id ?? op.sbpOperationId ?? `sbp-op-${idx}`;
 									const kop = toKopecksBigInt(op.amountKopecks, op.amountRub);
+									const timeLabel = (() => {
+										if (!op.createdAt) return "";
+										const dt = new Date(op.createdAt);
+										if (Number.isNaN(dt.getTime())) return "";
+										return formatInClinicTz(dt, clinicTimezone, "HH:mm");
+									})();
+									const hasCanonicalSbpId = Boolean(op.sbpOperationId?.trim());
 									return (
 										<DenteButton
-											key={opId}
+											key={chipKey}
 											type="button"
 											variant="secondary"
 											size="sm"
 											onClick={() => {
-												if (op.id) setSbpQrId(op.id);
+												if (op.sbpOperationId?.trim()) {
+													setSbpQrId(op.sbpOperationId.trim());
+													setSbpFeedback(null);
+												} else {
+													setSbpFeedback({
+														tone: "warning",
+														message:
+															"У этой операции нет номера СБП — введите его вручную из чека или банковской выписки.",
+													});
+												}
 											}}
-											className="dente-money text-xs font-sans tabular-nums"
+											className="dente-money text-xs font-sans tabular-nums max-md:min-h-[44px]"
+											title={
+												hasCanonicalSbpId
+													? `Выбрать операцию СБП ${op.sbpOperationId}`
+													: "Номер операции СБП не сохранён — потребуется ручной ввод"
+											}
 										>
-											{formatKopecksToRub(kop)}
+											{timeLabel ? `${timeLabel} · ${formatKopecksToRub(kop)}` : formatKopecksToRub(kop)}
 										</DenteButton>
 									);
 								})}
@@ -311,7 +335,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							loading={isVerifyingSbp}
 							onClick={() => void handleVerifySbpPayload()}
 							data-testid="btn-verify-sbp-payload"
-							className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
+							className="max-md:min-h-[44px] max-md:h-11 shrink-0"
 						>
 							Проверить ссылку СБП
 						</DenteButton>
@@ -401,7 +425,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							}
 							variant="destructive"
 							loading={isRefundingSbp}
-							className="max-md:min-h-[44px]"
+							className="w-full sm:w-auto max-md:min-h-[44px]"
 							onConfirm={() => void handleRefundSbp()}
 						/>
 					</div>

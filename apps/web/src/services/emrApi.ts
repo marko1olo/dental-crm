@@ -315,6 +315,8 @@ export function buildStandardReadErrorMessage(
 	}
 }
 
+const PRESERVABLE_ERROR_CODE_RE = /^[A-Za-z][A-Za-z0-9_]{2,63}$/;
+
 export async function buildCleanReadHttpError(
 	res: Response,
 	fallbackErrorFactory: (status: number) => string,
@@ -322,6 +324,13 @@ export async function buildCleanReadHttpError(
 	const payload = await readApiErrorPayload(res);
 	const fallback = fallbackErrorFactory(res.status);
 	if (isPlainRecord(payload)) {
+		const rawCode =
+			typeof payload.error === "string" && PRESERVABLE_ERROR_CODE_RE.test(payload.error.trim())
+				? payload.error.trim()
+				: typeof payload.code === "string" && PRESERVABLE_ERROR_CODE_RE.test(payload.code.trim())
+					? payload.code.trim()
+					: undefined;
+		const errorOpts = rawCode ? { code: rawCode } : undefined;
 		const candidates: readonly unknown[] = [payload.message, payload.error];
 		for (const candidate of candidates) {
 			if (typeof candidate !== "string") continue;
@@ -329,8 +338,11 @@ export async function buildCleanReadHttpError(
 			if (!trimmed || EXTRA_RAW_ERROR_TOKEN_RE.test(trimmed)) continue;
 			const safeDetail = operatorReadableErrorDetail(trimmed);
 			if (safeDetail && !EXTRA_RAW_ERROR_TOKEN_RE.test(safeDetail)) {
-				return new HttpResponseError(safeDetail, res.status);
+				return new HttpResponseError(safeDetail, res.status, errorOpts);
 			}
+		}
+		if (errorOpts) {
+			return new HttpResponseError(fallback, res.status, errorOpts);
 		}
 	}
 	return new HttpResponseError(fallback, res.status);

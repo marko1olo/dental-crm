@@ -4,14 +4,13 @@
  */
 
 import { and, asc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
-import { toSafeKopecksNumber } from "../../../core/safeJson.js";
+import { requireSafeKopecksNumber, toSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
 	isValidUuid,
 	kopecksToNumericString,
 	normalizePaymentMethod,
-	parseStrictFiniteNumber,
 } from "@dental/shared";
 import {
 	advanceDepositTaggings,
@@ -59,12 +58,37 @@ import {
 } from "./refundLookupAndValidation.js";
 import { resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
 import {
+	extractAcquiringOrderIdFromClientMutationId,
+	PENDING_REFUND_SAGA_STATES,
+	resolveOriginalPaymentFiscalizationOwnerInTx,
+} from "../../../services/acquiring/acquiringGatewayService.js";
+import { acquireSberTxAdvisoryLock } from "../../sberbankRoutes/sberbankUtils.js";
+import {
 	reconcileInvoiceBalanceInDb,
 	revertTreatmentItemsOnFullRefundTx,
 } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import type { CashRefundTxResult, ExecuteCashRefundParams } from "./types.js";
 
 const refundLogger = createApiLogger("refundExecutionEngine");
+
+/** Pure BigInt decimal-to-milli parser (rounds half-up at 1e-3 without IEEE-754 float math). */
+function parseDecimalToMilliBigInt(raw: string | number | null): bigint | null {
+	if (raw === null || raw === undefined) return null;
+	const text = typeof raw === "number" ? (Number.isFinite(raw) ? raw.toString() : "") : String(raw).trim();
+	if (!text) return null;
+	if (text.startsWith("-")) return 0n;
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+	if (!match || !match[1]) return null;
+	const whole = BigInt(match[1]);
+	const fracRaw = match[2] ?? "";
+	const fracPadded = fracRaw.padEnd(4, "0");
+	let milli = whole * 1000n + BigInt(fracPadded.slice(0, 3));
+	const roundDigit = Number(fracPadded[3] ?? "0");
+	if (roundDigit >= 5) {
+		milli += 1n;
+	}
+	return milli;
+}
 
 function resolveTreatmentItemNetKopecks(row: {
 	priceKopecks: bigint | null;
@@ -76,16 +100,15 @@ function resolveTreatmentItemNetKopecks(row: {
 		return row.priceKopecks;
 	}
 	if (row.unitPriceKopecks !== null && row.unitPriceKopecks > 0n) {
-		const parsedQty = parseStrictFiniteNumber(row.quantity);
-		if (parsedQty === null) {
+		const qtyMilli = parseDecimalToMilliBigInt(row.quantity);
+		if (qtyMilli === null) {
 			throw new RangeError(
 				`Invalid treatment_item quantity during refund reconciliation: ${String(row.quantity)}`,
 			);
 		}
-		if (parsedQty <= 0) {
+		if (qtyMilli <= 0n) {
 			return 0n;
 		}
-		const qtyMilli = BigInt(Math.round(parsedQty * 1000));
 		const gross = (row.unitPriceKopecks * qtyMilli + 500n) / 1000n;
 		const disc =
 			row.discountKopecks !== null && row.discountKopecks > 0n
@@ -94,6 +117,79 @@ function resolveTreatmentItemNetKopecks(row: {
 		return gross > disc ? gross - disc : 0n;
 	}
 	return 0n;
+}
+
+function allocateAmountAcrossItemsBigInt(
+	items: readonly { readonly id: string; readonly remainingKop: bigint }[],
+	totalKop: bigint,
+): Map<string, bigint> {
+	const result = new Map<string, bigint>();
+	if (totalKop <= 0n || items.length === 0) return result;
+	const eligible = items.filter((item) => item.remainingKop > 0n);
+	if (eligible.length === 0) return result;
+	const totalRemaining = eligible.reduce((acc, item) => acc + item.remainingKop, 0n);
+	if (totalRemaining <= 0n) return result;
+	const cappedTotal = totalKop < totalRemaining ? totalKop : totalRemaining;
+	if (cappedTotal === totalRemaining) {
+		for (const item of eligible) result.set(item.id, item.remainingKop);
+		return result;
+	}
+	const prelim = eligible.map((item, idx) => {
+		const numerator = cappedTotal * item.remainingKop;
+		const floor = numerator / totalRemaining;
+		const rem = numerator % totalRemaining;
+		return { id: item.id, cap: item.remainingKop, floor, rem, idx };
+	});
+	let allocated = 0n;
+	for (const p of prelim) {
+		const safe = p.floor < p.cap ? p.floor : p.cap;
+		if (safe > 0n) result.set(p.id, safe);
+		allocated += safe;
+	}
+	let leftover = cappedTotal - allocated;
+	if (leftover > 0n) {
+		const byRem = [...prelim].sort((a, b) =>
+			a.rem === b.rem ? a.idx - b.idx : a.rem > b.rem ? -1 : 1,
+		);
+		for (const p of byRem) {
+			if (leftover <= 0n) break;
+			const cur = result.get(p.id) ?? 0n;
+			if (cur < p.cap) {
+				result.set(p.id, cur + 1n);
+				leftover -= 1n;
+			}
+		}
+	}
+	return result;
+}
+
+function readRefundedItemAllocations(
+	fiscalReceipt: unknown,
+): Array<{ itemId: string; amountKopecks: bigint }> | null {
+	if (typeof fiscalReceipt !== "object" || fiscalReceipt === null) return null;
+	const raw = Reflect.get(fiscalReceipt, "refundedItemAllocations");
+	if (!Array.isArray(raw) || raw.length === 0) return null;
+	const parsed: Array<{ itemId: string; amountKopecks: bigint }> = [];
+	for (const entry of raw) {
+		if (typeof entry !== "object" || entry === null) return null;
+		const itemId = Reflect.get(entry, "itemId");
+		const amtRaw = Reflect.get(entry, "amountKopecks");
+		if (typeof itemId !== "string" || !itemId) return null;
+		let amtKop = -1n;
+		if (typeof amtRaw === "string" && /^\d+$/.test(amtRaw)) amtKop = BigInt(amtRaw);
+		else if (typeof amtRaw === "number" && Number.isSafeInteger(amtRaw) && amtRaw >= 0) amtKop = BigInt(amtRaw);
+		else if (typeof amtRaw === "bigint" && amtRaw >= 0n) amtKop = amtRaw;
+		if (amtKop < 0n) return null;
+		parsed.push({ itemId, amountKopecks: amtKop });
+	}
+	return parsed;
+}
+
+function readRefundedItemIds(fiscalReceipt: unknown): string[] {
+	if (typeof fiscalReceipt !== "object" || fiscalReceipt === null) return [];
+	const raw = Reflect.get(fiscalReceipt, "refundedItemIds");
+	if (!Array.isArray(raw)) return [];
+	return raw.filter((id): id is string => typeof id === "string" && id.length > 0);
 }
 
 export async function executeCashRefundTransaction(
@@ -139,6 +235,45 @@ export async function executeCashRefundTransaction(
 				: new Date();
 		await assertAccountingPeriodOpen(tx, orgId, refundDate ?? effectiveRefundDate);
 
+		// Acquire acquiring/SBP advisory locks BEFORE locking `payments` rows to match
+		// `acquiringGatewayService` / `sbpRefundRouteHandler` lock ordering (prevents 40P01 ABBA deadlocks).
+		const preLockOrderKeys = new Set<string>();
+		const preLockTargets = paymentId && isValidUuid(paymentId)
+			? await tx
+					.select({
+						id: payments.id,
+						clientMutationId: payments.clientMutationId,
+					})
+					.from(payments)
+					.where(and(eq(payments.organizationId, orgId), eq(payments.id, paymentId)))
+					.limit(1)
+			: invoiceId && isValidUuid(invoiceId)
+				? await tx
+						.select({
+							id: payments.id,
+							clientMutationId: payments.clientMutationId,
+						})
+						.from(payments)
+						.where(
+							and(
+								eq(payments.organizationId, orgId),
+								sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${invoiceId}`,
+								sql`${payments.amountKopecks} > 0`,
+							),
+						)
+						.limit(200)
+				: [];
+		for (const row of preLockTargets) {
+			const parsedOrder = extractAcquiringOrderIdFromClientMutationId(row.clientMutationId);
+			if (parsedOrder) {
+				preLockOrderKeys.add(parsedOrder.compositeOrderId);
+				preLockOrderKeys.add(parsedOrder.rawOrderId);
+			}
+		}
+		for (const lockKey of Array.from(preLockOrderKeys).sort()) {
+			await acquireSberTxAdvisoryLock(tx, orgId, lockKey);
+		}
+
 		const validation = await lockAndValidateRefundTargets(
 			tx,
 			orgId,
@@ -164,6 +299,61 @@ export async function executeCashRefundTransaction(
 		const attributedPaymentIds = refundAllocations
 			.map((a) => a.payment?.id)
 			.filter((id): id is string => typeof id === "string" && id.length > 0);
+
+		// Cross-path guard: acquire any missed acquiring/SBP locks (e.g., if invoice payments differed)
+		// and block manual cashbox refund while an acquiring/SBP refund saga is pending or awaiting reconciliation.
+		const allocOrderIds = new Set<string>();
+		for (const alloc of refundAllocations) {
+			const parsedOrder = extractAcquiringOrderIdFromClientMutationId(alloc.payment?.clientMutationId);
+			if (parsedOrder) {
+				allocOrderIds.add(parsedOrder.compositeOrderId);
+				allocOrderIds.add(parsedOrder.rawOrderId);
+				if (!preLockOrderKeys.has(parsedOrder.compositeOrderId)) {
+					await acquireSberTxAdvisoryLock(tx, orgId, parsedOrder.compositeOrderId);
+				}
+				if (
+					parsedOrder.rawOrderId !== parsedOrder.compositeOrderId &&
+					!preLockOrderKeys.has(parsedOrder.rawOrderId)
+				) {
+					await acquireSberTxAdvisoryLock(tx, orgId, parsedOrder.rawOrderId);
+				}
+			}
+		}
+		if (attributedPaymentIds.length > 0 || allocOrderIds.size > 0) {
+			const sagaTargetConds = [];
+			if (attributedPaymentIds.length > 0) {
+				sagaTargetConds.push(inArray(paymentExecutionSagas.paymentId, attributedPaymentIds));
+			}
+			if (allocOrderIds.size > 0) {
+				sagaTargetConds.push(inArray(paymentExecutionSagas.providerOrderId, Array.from(allocOrderIds)));
+			}
+			const pendingRefundSagas = await tx
+				.select({
+					id: paymentExecutionSagas.id,
+					state: paymentExecutionSagas.state,
+					providerOrderId: paymentExecutionSagas.providerOrderId,
+				})
+				.from(paymentExecutionSagas)
+				.where(
+					and(
+						eq(paymentExecutionSagas.organizationId, orgId),
+						eq(paymentExecutionSagas.operationKind, "refund"),
+						inArray(paymentExecutionSagas.state, Array.from(PENDING_REFUND_SAGA_STATES)),
+						sagaTargetConds.length === 1 ? sagaTargetConds[0] : or(...sagaTargetConds),
+					),
+				)
+				.limit(1);
+			if (pendingRefundSagas.length > 0) {
+				const pending = pendingRefundSagas[0];
+				return {
+					kind: "refund_in_progress",
+					reason:
+						pending?.state === "NEEDS_MANUAL_RECONCILIATION"
+							? "По этому платежу возврат в банке требует ручной сверки. Повторный ручной возврат заблокирован во избежание двойного списания."
+							: "По этому платежу уже выполняется возврат в банке. Дождитесь завершения операции.",
+				};
+			}
+		}
 
 		await ensureOrganizationCashBoxes(tx, orgId);
 
@@ -265,7 +455,7 @@ export async function executeCashRefundTransaction(
 		if (!isDepositRefund && !isNonCashRefundMethod && balanceBeforeKop < refundKopBig) {
 			return {
 				kind: "insufficient_funds",
-				balanceBeforeKop: Number(balanceBeforeKop),
+				balanceBeforeKop: requireSafeKopecksNumber(balanceBeforeKop, "balanceBeforeKop"),
 				requestedKop: refundKop,
 			};
 		}
@@ -541,9 +731,7 @@ export async function executeCashRefundTransaction(
 				if (isFamilyWalletRefund && lockedFamilyGroup) {
 					const currentKopBig = resolveFamilyBalanceKopecks(lockedFamilyGroup);
 					const newBalanceKopBig = currentKopBig + refundKopBig;
-					const newBalanceRubStr = kopecksToNumericString(
-						toSafeKopecksNumber(newBalanceKopBig),
-					);
+					const newBalanceRubStr = kopecksToNumericString(newBalanceKopBig);
 
 					await tx
 						.update(familyGroups)
@@ -630,6 +818,99 @@ export async function executeCashRefundTransaction(
 		let combinedCreditKop = 0;
 
 		if (effectivePatientId) {
+			// Precompute exact per-item refund allocations in BigInt so mixed partial refunds
+			// never falsely revert an under-refunded item (replaces subset-sum `coveredAgg`).
+			const itemPoolForAlloc: Array<{ id: string; remainingKop: bigint }> = [];
+			if (refundedItemIds && refundedItemIds.length > 0) {
+				const selectedItemRows = await tx
+					.select({
+						id: treatmentItems.id,
+						priceKopecks: treatmentItems.priceKopecks,
+						unitPriceKopecks: treatmentItems.unitPriceKopecks,
+						discountKopecks: treatmentItems.discountKopecks,
+						quantity: treatmentItems.quantity,
+					})
+					.from(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, orgId),
+							inArray(treatmentItems.id, [...refundedItemIds]),
+							eq(treatmentItems.status, "completed"),
+						),
+					)
+					.orderBy(asc(treatmentItems.id));
+				if (selectedItemRows.length > 0) {
+					const priorScopeCond = linkedInvoice
+						? sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`
+						: linkedPayment?.visitId
+							? eq(payments.visitId, linkedPayment.visitId)
+							: attributedPaymentIds.length > 0
+								? inArray(payments.parentPaymentId, attributedPaymentIds)
+								: null;
+					const priorRefundRows = priorScopeCond
+						? await tx
+								.select({
+									amountKopecks: payments.amountKopecks,
+									fiscalReceipt: payments.fiscalReceipt,
+								})
+								.from(payments)
+								.where(
+									and(
+										eq(payments.organizationId, orgId),
+										lt(payments.amountKopecks, 0n),
+										priorScopeCond,
+									),
+								)
+								.orderBy(asc(payments.createdAt), asc(payments.id))
+								.limit(500)
+						: [];
+					const netByItem = new Map<string, bigint>();
+					for (const ci of selectedItemRows) {
+						netByItem.set(ci.id, resolveTreatmentItemNetKopecks(ci));
+					}
+					const coveredByItem = new Map<string, bigint>();
+					for (const pr of priorRefundRows) {
+						const absKop = pr.amountKopecks < 0n ? -pr.amountKopecks : pr.amountKopecks;
+						const explicitAllocs = readRefundedItemAllocations(pr.fiscalReceipt);
+						if (explicitAllocs) {
+							for (const ea of explicitAllocs) {
+								if (netByItem.has(ea.itemId)) {
+									coveredByItem.set(
+										ea.itemId,
+										(coveredByItem.get(ea.itemId) ?? 0n) + ea.amountKopecks,
+									);
+								}
+							}
+							continue;
+						}
+						const refIds = readRefundedItemIds(pr.fiscalReceipt);
+						if (refIds.length === 1 && refIds[0] && netByItem.has(refIds[0])) {
+							coveredByItem.set(
+								refIds[0],
+								(coveredByItem.get(refIds[0]) ?? 0n) + absKop,
+							);
+						} else if (refIds.length > 1) {
+							const groupItems = refIds
+								.filter((id) => netByItem.has(id))
+								.map((id) => {
+									const net = netByItem.get(id) ?? 0n;
+									const cov = coveredByItem.get(id) ?? 0n;
+									return { id, remainingKop: net > cov ? net - cov : 0n };
+								});
+							const dist = allocateAmountAcrossItemsBigInt(groupItems, absKop);
+							for (const [id, amt] of dist.entries()) {
+								coveredByItem.set(id, (coveredByItem.get(id) ?? 0n) + amt);
+							}
+						}
+					}
+					for (const ci of selectedItemRows) {
+						const net = netByItem.get(ci.id) ?? 0n;
+						const cov = coveredByItem.get(ci.id) ?? 0n;
+						itemPoolForAlloc.push({ id: ci.id, remainingKop: net > cov ? net - cov : 0n });
+					}
+				}
+			}
+
 			for (let allocIdx = 0; allocIdx < refundAllocations.length; allocIdx += 1) {
 				const alloc = refundAllocations[allocIdx];
 				if (!alloc || alloc.amountKopecks <= 0n) continue;
@@ -640,13 +921,53 @@ export async function executeCashRefundTransaction(
 				const allocTargetPayment = alloc.payment;
 				const canonicalRefundAmounts = buildCanonicalRefundPaymentAmounts(alloc.amountKopecks);
 
+				// Preserve DMS guarantee letter id in fiscalReceipt so invoiceBalanceReconciler can release usage
+				// even when `payments.documentId` points to `linkedInvoice.id`.
+				const origGuaranteeLetterId = (() => {
+					const srcPay = allocTargetPayment ?? effectivePayment;
+					if (srcPay?.method !== "insurance") return null;
+					const fromReceipt =
+						typeof srcPay.fiscalReceipt === "object" && srcPay.fiscalReceipt !== null
+							? Reflect.get(srcPay.fiscalReceipt, "guaranteeLetterId")
+							: undefined;
+					if (typeof fromReceipt === "string" && isValidUuid(fromReceipt) && fromReceipt !== linkedInvoice?.id) {
+						return fromReceipt;
+					}
+					if (srcPay.documentId && isValidUuid(srcPay.documentId) && srcPay.documentId !== linkedInvoice?.id) {
+						return srcPay.documentId;
+					}
+					return null;
+				})();
+
+				const currentItemAllocs =
+					itemPoolForAlloc.length > 0
+						? allocateAmountAcrossItemsBigInt(itemPoolForAlloc, alloc.amountKopecks)
+						: new Map<string, bigint>();
+				if (currentItemAllocs.size > 0) {
+					for (const entry of itemPoolForAlloc) {
+						const used = currentItemAllocs.get(entry.id) ?? 0n;
+						if (used > 0n) {
+							entry.remainingKop = entry.remainingKop > used ? entry.remainingKop - used : 0n;
+						}
+					}
+				}
+				const serializedItemAllocs =
+					currentItemAllocs.size > 0
+						? Array.from(currentItemAllocs.entries()).map(([itemId, amt]) => ({
+								itemId,
+								amountKopecks: amt.toString(),
+							}))
+						: [];
+
 				const [insertedPayment] = await tx
 					.insert(payments)
 					.values({
 						organizationId: orgId,
 						patientId: effectivePatientId,
 						visitId: allocTargetPayment?.visitId || effectivePayment?.visitId || linkedInvoice?.visitId || null,
-						documentId: linkedInvoice?.id || (allocTargetPayment?.documentId ?? effectivePayment?.documentId ?? null),
+						documentId:
+							linkedInvoice?.id ||
+							(allocTargetPayment?.documentId ?? effectivePayment?.documentId ?? null),
 						parentPaymentId: allocTargetPayment?.id ?? null,
 						invoiceId: linkedInvoice?.id ?? allocTargetPayment?.invoiceId ?? effectivePayment?.invoiceId ?? null,
 						installmentContractId: allocTargetPayment?.installmentContractId ?? effectivePayment?.installmentContractId ?? null,
@@ -661,7 +982,11 @@ export async function executeCashRefundTransaction(
 							operationType: "income_return",
 							...(isFamilyWalletRefund ? { isFamilyWallet: true } : {}),
 							...(isDepositRefund && !isFamilyWalletRefund ? { isPersonalAdvanceRefund: true } : {}),
+							...(origGuaranteeLetterId ? { guaranteeLetterId: origGuaranteeLetterId } : {}),
 							...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
+							...(serializedItemAllocs.length > 0
+								? { refundedItemAllocations: serializedItemAllocs }
+								: {}),
 						},
 						payerFullName: allocTargetPayment?.payerFullName ?? effectivePayment?.payerFullName ?? null,
 						note: (() => {
@@ -684,17 +1009,13 @@ export async function executeCashRefundTransaction(
 				// Online acquiring payments owned by acquirer_cloud_kkt MUST NOT enqueue a duplicate local KKT return receipt.
 				let isAcquirerFiscalizedOriginal = false;
 				if (!isDepositRefund && allocTargetPayment?.id) {
-					const [sagaRow] = await tx
-						.select({ lastError: paymentExecutionSagas.lastError })
-						.from(paymentExecutionSagas)
-						.where(
-							and(
-								eq(paymentExecutionSagas.organizationId, orgId),
-								eq(paymentExecutionSagas.paymentId, allocTargetPayment.id),
-							),
-						)
-						.limit(1);
-					if (sagaRow?.lastError?.includes("fiscalizationOwner:acquirer_cloud_kkt")) {
+					const owner = await resolveOriginalPaymentFiscalizationOwnerInTx(
+						tx,
+						orgId,
+						allocTargetPayment.id,
+						allocTargetPayment.fiscalReceipt,
+					);
+					if (owner === "acquirer_cloud_kkt") {
 						isAcquirerFiscalizedOriginal = true;
 					}
 				}
@@ -842,47 +1163,11 @@ export async function executeCashRefundTransaction(
 
 		let didFullItemRevert = false;
 		if (linkedInvoice) {
-			await reconcileInvoiceBalanceInDb(tx, orgId, linkedInvoice.id);
-			const invoiceTotalKop = resolveInvoiceTotalKopecks(linkedInvoice);
-			const [invoiceAgg] = await tx
-				.select({
-					totalPaidKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = 1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
-					totalRefundedKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = -1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
-				})
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, orgId),
-						sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`,
-						isNotSandboxPaymentSql(),
-						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
-					),
-				);
-			const totalPaidKop = BigInt(invoiceAgg?.totalPaidKop ?? "0");
-			const totalRefundedKop = BigInt(invoiceAgg?.totalRefundedKop ?? "0");
-			const netPaidKop = totalPaidKop > totalRefundedKop ? totalPaidKop - totalRefundedKop : 0n;
-			const nextStatus =
-				netPaidKop <= 0n || totalRefundedKop >= invoiceTotalKop ? "refunded" : "partially_refunded";
-			await tx
-				.update(patientInvoices)
-				.set({
-					status: nextStatus,
-					paidAt: null,
-					version: sql`${patientInvoices.version} + 1`,
-				})
-				.where(
-					and(
-						eq(patientInvoices.id, linkedInvoice.id),
-						eq(patientInvoices.organizationId, orgId),
-					),
-				);
-
-			if (netPaidKop <= 0n && totalRefundedKop > 0n) {
+			// Single SSOT balance reconciliation: preserves `paidAt` / `"paid"` if net paid still covers total,
+			// releases DMS guarantee letter limits, reconciles installments, and reverts items on full refund.
+			const reconciled = await reconcileInvoiceBalanceInDb(tx, orgId, linkedInvoice.id);
+			if (reconciled.paidKopecks <= 0) {
 				didFullItemRevert = true;
-				await revertTreatmentItemsOnFullRefundTx(tx, orgId, {
-					invoiceId: linkedInvoice.id,
-					visitId: linkedPayment?.visitId || linkedInvoice.visitId || null,
-				});
 			}
 		} else if (linkedPayment?.visitId && isFullPaymentRefund) {
 			didFullItemRevert = true;
@@ -926,12 +1211,6 @@ export async function executeCashRefundTransaction(
 				.for("update");
 
 			if (candidateItems.length > 0) {
-				const selectedIds = candidateItems.map((ci) => ci.id);
-				const selectedTotalKop = candidateItems.reduce(
-					(acc, ci) => acc + resolveTreatmentItemNetKopecks(ci),
-					0n,
-				);
-
 				const refundScopeCond = linkedInvoice
 					? sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`
 					: linkedPayment?.visitId
@@ -942,13 +1221,10 @@ export async function executeCashRefundTransaction(
 									payments.id,
 									createdRefundAllocations.map((a) => a.refundPaymentId),
 								);
-				const selectedArraySql = sql`ARRAY[${sql.join(
-					selectedIds.map((id) => sql`${id}::text`),
-					sql`, `,
-				)}]::text[]`;
-				const [coveredAgg] = await tx
+				const allScopeRefunds = await tx
 					.select({
-						coveredKopecks: sql<string>`coalesce(sum(abs(${payments.amountKopecks})), 0)::bigint::text`,
+						amountKopecks: payments.amountKopecks,
+						fiscalReceipt: payments.fiscalReceipt,
 					})
 					.from(payments)
 					.where(
@@ -956,18 +1232,60 @@ export async function executeCashRefundTransaction(
 							eq(payments.organizationId, orgId),
 							lt(payments.amountKopecks, 0n),
 							refundScopeCond,
-							sql`jsonb_typeof(${payments.fiscalReceipt}->'refundedItemIds') = 'array'`,
-							sql`jsonb_array_length(${payments.fiscalReceipt}->'refundedItemIds') > 0`,
-							sql`NOT EXISTS (
-								SELECT 1
-								FROM jsonb_array_elements_text(${payments.fiscalReceipt}->'refundedItemIds') AS item_ref(id_text)
-								WHERE NOT (item_ref.id_text = ANY(${selectedArraySql}))
-							)`,
 						),
-					);
-				const coveredRefundKop = BigInt(coveredAgg?.coveredKopecks ?? "0");
+					)
+					.orderBy(asc(payments.createdAt), asc(payments.id))
+					.limit(500);
 
-				if (selectedTotalKop > 0n && coveredRefundKop >= selectedTotalKop) {
+				const candidateNetById = new Map<string, bigint>();
+				for (const ci of candidateItems) {
+					candidateNetById.set(ci.id, resolveTreatmentItemNetKopecks(ci));
+				}
+				const coveredByItem = new Map<string, bigint>();
+				for (const rf of allScopeRefunds) {
+					const absKop = rf.amountKopecks < 0n ? -rf.amountKopecks : rf.amountKopecks;
+					const explicitAllocs = readRefundedItemAllocations(rf.fiscalReceipt);
+					if (explicitAllocs) {
+						for (const ea of explicitAllocs) {
+							if (candidateNetById.has(ea.itemId)) {
+								coveredByItem.set(
+									ea.itemId,
+									(coveredByItem.get(ea.itemId) ?? 0n) + ea.amountKopecks,
+								);
+							}
+						}
+						continue;
+					}
+					const refIds = readRefundedItemIds(rf.fiscalReceipt);
+					if (refIds.length === 1 && refIds[0] && candidateNetById.has(refIds[0])) {
+						coveredByItem.set(
+							refIds[0],
+							(coveredByItem.get(refIds[0]) ?? 0n) + absKop,
+						);
+					} else if (refIds.length > 1) {
+						const groupItems = refIds
+							.filter((id) => candidateNetById.has(id))
+							.map((id) => {
+								const net = candidateNetById.get(id) ?? 0n;
+								const cov = coveredByItem.get(id) ?? 0n;
+								return { id, remainingKop: net > cov ? net - cov : 0n };
+							});
+						const dist = allocateAmountAcrossItemsBigInt(groupItems, absKop);
+						for (const [id, amt] of dist.entries()) {
+							coveredByItem.set(id, (coveredByItem.get(id) ?? 0n) + amt);
+						}
+					}
+				}
+
+				const idsToRevert = candidateItems
+					.filter((ci) => {
+						const net = candidateNetById.get(ci.id) ?? 0n;
+						const cov = coveredByItem.get(ci.id) ?? 0n;
+						return net > 0n && cov >= net;
+					})
+					.map((ci) => ci.id);
+
+				if (idsToRevert.length > 0) {
 					await tx
 						.update(treatmentItems)
 						.set({
@@ -977,7 +1295,7 @@ export async function executeCashRefundTransaction(
 						.where(
 							and(
 								eq(treatmentItems.organizationId, orgId),
-								inArray(treatmentItems.id, selectedIds),
+								inArray(treatmentItems.id, idsToRevert),
 								eq(treatmentItems.status, "completed"),
 							),
 						);

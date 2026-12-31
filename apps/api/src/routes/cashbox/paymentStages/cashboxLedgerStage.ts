@@ -18,7 +18,7 @@ import {
 } from "../../../db/schema.js";
 import { withSavepoint } from "../../../db/rls.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
-import { serializeBigIntValue } from "../../../core/safeJson.js";
+import { requireSafeKopecksNumber, serializeBigIntValue } from "../../../core/safeJson.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import type { PaymentProcessingContext, StageStepResult, TenantDb } from "./types.js";
 
@@ -159,11 +159,8 @@ export async function processCashboxLedgerStage(
 				: 0n;
 
 	const targetShiftsToCheck = new Set<typeof cashBoxShifts.$inferSelect>();
-	const needsCashDeskShift =
-		resolvedCashKopBig > 0n ||
-		requiredDepositKopecks > 0n ||
-		requiredBonusKopecks > 0n ||
-		requiredCertificateKopecks > 0n;
+	// Physical cash desk shift expiration check applies strictly when cash touches the physical drawer.
+	const needsCashDeskShift = resolvedCashKopBig > 0n;
 	if (needsCashDeskShift && cashDeskShift) targetShiftsToCheck.add(cashDeskShift);
 	if (resolvedCardKopBig > 0n && cashlessShift) targetShiftsToCheck.add(cashlessShift);
 	if (resolvedSbpKopBig > 0n && sbpShift) targetShiftsToCheck.add(sbpShift);
@@ -292,7 +289,7 @@ export async function processCashboxLedgerStage(
 				operatorName,
 				metadata: {
 					clientMutationId: effectiveMutationId,
-					electronicCardKopecks: Number(resolvedCardKopBig),
+					electronicCardKopecks: requireSafeKopecksNumber(resolvedCardKopBig, "resolvedCardKopBig"),
 				},
 			});
 
@@ -337,7 +334,7 @@ export async function processCashboxLedgerStage(
 				metadata: {
 					clientMutationId: effectiveMutationId,
 					tenderType: "sbp",
-					sbpKopecks: Number(resolvedSbpKopBig),
+					sbpKopecks: requireSafeKopecksNumber(resolvedSbpKopBig, "resolvedSbpKopBig"),
 				},
 			});
 

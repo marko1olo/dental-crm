@@ -2,9 +2,10 @@
  * receiptSbpStatusHandlers.ts — SBP Dynamic QR Status & Manual Confirmation Handler.
  */
 
-import { formatShortEntityCode, kopecksToRub, parseKopecks } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRub } from "@dental/shared";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
@@ -20,8 +21,13 @@ import {
 	patients,
 	payments,
 	sberbankTransactions,
+	users,
 } from "../../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+} from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
@@ -56,6 +62,7 @@ async function settleManualSbpPaymentInTx(params: {
 	clientMutationId: string | undefined;
 	sourceTag: string;
 	note: string;
+	actorCashierName?: string | undefined;
 	now: Date;
 }): Promise<{
 	paymentId: string | null;
@@ -73,6 +80,7 @@ async function settleManualSbpPaymentInTx(params: {
 		clientMutationId,
 		sourceTag,
 		note,
+		actorCashierName,
 		now,
 	} = params;
 
@@ -158,7 +166,7 @@ async function settleManualSbpPaymentInTx(params: {
 		: "Оплата медицинских услуг по СБП";
 	// S04 P1-1: taxation from the clinic tax profile — never a hardcoded usn_income/vat_none.
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
-	const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
+	const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId, actorCashierName ?? "");
 	const sbpFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
@@ -282,6 +290,29 @@ export async function handleSbpStatus(
 	}
 
 	const runSbpStatus = async (tx: TenantDb) => {
+		let actorCashierName = "";
+		if (isConfirmManual && ctx.userId && isValidUuid(ctx.userId)) {
+			const [actorRow] = await tx
+				.select({ fullName: users.fullName })
+				.from(users)
+				.where(and(eq(users.id, ctx.userId), eq(users.organizationId, orgId)))
+				.limit(1);
+			actorCashierName = actorRow?.fullName?.trim() ?? "";
+		}
+		if (isConfirmManual) {
+			try {
+				await assertAccountingPeriodOpen(tx, orgId, new Date());
+			} catch (err: unknown) {
+				if (err instanceof AccountingPeriodClosedError) {
+					return reply.code(409).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				throw err;
+			}
+		}
+
 		let isPaid = false;
 		let resolvedOrderId = orderId || qrId || invoiceId || null;
 		let resolvedPaymentId: string | null = paymentId || null;
@@ -344,7 +375,10 @@ export async function handleSbpStatus(
 							),
 						);
 
-					const sbAmountKop = Number(sbTx.amountKopecks);
+					const sbAmountKop = requireSafeKopecksNumber(
+						sbTx.amountKopecks,
+						"receiptSbpStatus.sbTx.amountKopecks",
+					);
 					const settlement = await settleManualSbpPaymentInTx({
 						tx,
 						orgId,
@@ -360,6 +394,7 @@ export async function handleSbpStatus(
 						note: sbTx.invoiceId
 							? `Ручное подтверждение оплаты СБП по счёту ${sbTx.invoiceId} (${sbTx.orderId})`
 							: `Ручное подтверждение оплаты СБП (${sbTx.orderId})`,
+						actorCashierName,
 						now,
 					});
 					if (settlement.paymentId) {
@@ -374,13 +409,15 @@ export async function handleSbpStatus(
 			}
 		}
 
-		// 2. Check payments table
+		// 2. Check payments table using exact mutation keys (never loose substring strpos(note, orderId))
 		if (!isPaid && (paymentId || orderId || clientMutationId)) {
 			const isUuid = Boolean(paymentId && isValidUuid(paymentId));
 			const paymentConds = [
 				isUuid && paymentId ? eq(payments.id, paymentId) : undefined,
 				clientMutationId ? eq(payments.clientMutationId, clientMutationId) : undefined,
-				orderId ? sql`strpos(coalesce(${payments.note}, ''), ${orderId}) > 0` : undefined,
+				orderId ? eq(payments.clientMutationId, `sbp:${orderId}`) : undefined,
+				orderId ? eq(payments.clientMutationId, orderId) : undefined,
+				orderId ? sql`strpos(coalesce(${payments.note}, ''), ${`(${orderId})`}) > 0` : undefined,
 			].filter((c): c is NonNullable<typeof c> => Boolean(c));
 
 			const paymentRows =
@@ -398,7 +435,10 @@ export async function handleSbpStatus(
 				if (p.status === "paid") {
 					isPaid = true;
 					paidAtIso = p.paidAt ? p.paidAt.toISOString() : p.createdAt.toISOString();
-					amountKopecks = Number(p.amountKopecks ?? 0);
+					amountKopecks =
+						p.amountKopecks !== null && p.amountKopecks !== undefined
+							? requireSafeKopecksNumber(p.amountKopecks, "receiptSbpStatus.payment.amountKopecks")
+							: null;
 					if (p.fiscalReceiptNumber) {
 						resolvedFiscalReceiptId = p.fiscalReceiptNumber;
 					}
@@ -423,7 +463,10 @@ export async function handleSbpStatus(
 
 				const inv = invRows[0];
 				if (inv) {
-					const invKop = Number(inv.totalPriceKopecks ?? 0);
+					const invKop = requireSafeKopecksNumber(
+						inv.totalPriceKopecks ?? 0n,
+						"receiptSbpStatus.invoice.totalPriceKopecks",
+					);
 					amountKopecks = invKop;
 
 					if (inv.status === "paid") {
@@ -436,27 +479,36 @@ export async function handleSbpStatus(
 								message: "Учебные счета песочницы нельзя подтверждать как реальную оплату СБП.",
 							});
 						}
-						const now = new Date();
-						const settlement = await settleManualSbpPaymentInTx({
-							tx,
-							orgId,
-							patientId: inv.patientId,
-							visitId: inv.visitId ?? null,
-							invoiceId: inv.id,
-							amountKopecks: invKop,
-							clientMutationId,
-							sourceTag: clientMutationId || `sbp-invoice:${inv.id}`,
-							note: `Ручное подтверждение оплаты СБП по счёту ${inv.id}`,
-							now,
-						});
-						if (settlement.paymentId) {
-							resolvedPaymentId = settlement.paymentId;
+						// Compute exact remaining balance so partially_paid invoices are never double-charged.
+						const invBal = await reconcileInvoiceBalanceInDb(tx, orgId, inv.id);
+						if (invBal.remainingKopecks <= 0) {
+							isPaid = true;
+							paidAtIso = inv.paidAt ? inv.paidAt.toISOString() : new Date().toISOString();
+						} else {
+							amountKopecks = invBal.remainingKopecks;
+							const now = new Date();
+							const settlement = await settleManualSbpPaymentInTx({
+								tx,
+								orgId,
+								patientId: inv.patientId,
+								visitId: inv.visitId ?? null,
+								invoiceId: inv.id,
+								amountKopecks: invBal.remainingKopecks,
+								clientMutationId,
+								sourceTag: clientMutationId || `sbp-invoice:${inv.id}`,
+								note: `Ручное подтверждение оплаты СБП по счёту ${inv.id}`,
+								actorCashierName,
+								now,
+							});
+							if (settlement.paymentId) {
+								resolvedPaymentId = settlement.paymentId;
+							}
+							if (settlement.fiscalReceiptId) {
+								resolvedFiscalReceiptId = settlement.fiscalReceiptId;
+							}
+							isPaid = settlement.isPaid;
+							paidAtIso = settlement.paidAtIso;
 						}
-						if (settlement.fiscalReceiptId) {
-							resolvedFiscalReceiptId = settlement.fiscalReceiptId;
-						}
-						isPaid = settlement.isPaid;
-						paidAtIso = settlement.paidAtIso;
 					}
 				}
 			}

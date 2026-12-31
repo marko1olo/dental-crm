@@ -36,7 +36,7 @@ export const SbpQrControls: React.FC<SbpQrControlsProps> = ({
 			<div className="space-y-1">
 				<div className="text-[11px] font-bold text-[var(--ink-muted)]">Сумма к оплате</div>
 				<div
-					className="text-3xl font-extrabold font-mono text-[var(--ink)] tracking-tight"
+					className="text-3xl font-extrabold font-sans tabular-nums text-[var(--ink)] tracking-tight"
 					data-testid="sbp-display-amount"
 				>
 					<DenteMoney kopecks={rublesToKopecks(sumRub)} size="hero" align="left" />
@@ -50,46 +50,45 @@ export const SbpQrControls: React.FC<SbpQrControlsProps> = ({
 				<div className="text-[11px] font-medium text-[var(--ink-muted)]">{sbpCheckMessage}</div>
 			)}
 
-			<div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+			<div className="flex flex-col sm:flex-row flex-wrap items-center gap-2 pt-1">
+				<DenteButton
+					variant="primary"
+					size="md"
+					onClick={onPollStatus}
+					clinicalAutonomy
+					loading={isCheckingSbp}
+					className="w-full sm:flex-1 max-md:min-h-[44px]"
+					data-testid="btn-check-sbp-status"
+					title="Проверить поступление денег от банка. Быстрая проверка — клавишей Enter"
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isCheckingSbp ? "animate-spin" : ""}`} />}
+				>
+					<span>{isCheckingSbp ? "Проверяем оплату" : "Проверить оплату"}</span>
+					<kbd className="hidden md:inline-block ml-1 px-1 py-0.5 text-[9px] font-sans bg-black/25 rounded border border-white/30">
+						Enter
+					</kbd>
+				</DenteButton>
+
 				{!hideManualConfirm && (
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="md"
 						onClick={onManualConfirm}
 						clinicalAutonomy
-						className="w-full sm:flex-1"
+						className="w-full sm:w-auto max-md:min-h-[44px]"
 						data-testid="btn-confirm-sbp-payment"
-						title="Проверить зачисление средств банком и подтвердить оплату. Быстрая проверка — клавишей Enter"
+						title="Отметить оплату вручную, если деньги уже видны в приложении банка"
 						leftIcon={<Check className="w-4 h-4" />}
 					>
-						<span className="truncate">
-							{isCheckingSbp ? "Проверяем поступление..." : "Проверить и подтвердить оплату"}
-						</span>
-						<kbd className="hidden md:inline-block ml-1 px-1 py-0.5 text-[9px] font-mono bg-black/25 rounded border border-white/30">
-							Enter
-						</kbd>
+						Подтвердить вручную
 					</DenteButton>
 				)}
 
 				<DenteButton
 					variant="secondary"
 					size="md"
-					onClick={onPollStatus}
-					clinicalAutonomy
-					className="w-full sm:w-auto"
-					data-testid="btn-check-sbp-status"
-					title="Проверить зачисление через сервер кассы"
-					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isCheckingSbp ? "animate-spin" : ""}`} />}
-				>
-					Проверить зачисление
-				</DenteButton>
-
-				<DenteButton
-					variant="secondary"
-					size="md"
 					onClick={onCopyLink}
 					clinicalAutonomy
-					className="w-full sm:w-auto"
+					className="w-full sm:w-auto max-md:min-h-[44px]"
 					data-testid="btn-copy-sbp-link"
 					title="Скопировать ссылку СБП"
 					leftIcon={

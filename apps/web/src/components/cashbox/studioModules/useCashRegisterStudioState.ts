@@ -27,6 +27,7 @@ import {
 	generateFiscalTapeText,
 } from "../cashRegisterCatalogData.js";
 import type { CashRegisterStudioModalProps } from "../CashRegisterStudioModal.js";
+import type { SbpPaymentSuccessResult } from "../../billing/sbp/sbpTypes.js";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus.js";
 import { extractStaffTokenClaims } from "../../../lib/denteRequestHeaders.js";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage.js";
@@ -726,13 +727,41 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		handleClose();
 	}, [props, handleClose]);
 
-	const handleExecutePayment = useCallback(async () => {
+	const handleExecutePayment = useCallback(async (sbpResult?: SbpPaymentSuccessResult) => {
 		if (isSubmitting) return;
-		setIsSubmitting(true);
 		setErrorMessage(null);
 
+		// When webhook or `/api/fiscal/sbp-status` (`confirm_manual`) already settled the SBP payment,
+		// NEVER fire a second `POST /api/cashbox/payments` (prevents double charge & false 409 invoice_already_paid).
+		if (sbpResult?.alreadyRecorded) {
+			const safeEffectiveTotalKop = isWarranty || effectiveTotalKopecks === 0n
+				? 0
+				: requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks");
+			emitClinicEvent("cashbox:refresh");
+			showToast(
+				`Оплата ${formatKopecksToRub(effectiveTotalKopecks)} по СБП получена, чек в очереди`,
+				"success",
+			);
+			notifyPaymentSuccess({
+				success: true,
+				alreadyRecorded: true,
+				paymentId: sbpResult.paymentId,
+				operationId: sbpResult.operationId,
+				amountKopecks: safeEffectiveTotalKop,
+				effectiveTotalRub: kopecksToRubles(safeEffectiveTotalKop),
+				method: "sbp",
+				clientMutationId: `sbp:${sbpResult.operationId}`,
+				visitId: propVisitId || props.visitId || undefined,
+			});
+			return;
+		}
+
+		setIsSubmitting(true);
+
 		const isWarrantyCaseFinal = isWarranty || effectiveTotalKopecks === 0n;
-		const clientMutationId = generateUuidV7();
+		const clientMutationId = sbpResult?.operationId
+			? `sbp:${sbpResult.operationId}`
+			: generateUuidV7();
 		const effectiveVisitId = propVisitId || props.visitId || undefined;
 		const isRetailSale = !props.patientId || props.patientId === "pat-walkin";
 

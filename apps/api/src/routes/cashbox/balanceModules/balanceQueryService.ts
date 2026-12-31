@@ -10,8 +10,8 @@ import {
 	parseStrictFiniteNumber,
 	sumKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, ne, or } from "drizzle-orm";
-import { toSafeKopecksNumber } from "../../../core/safeJson.js";
+import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
+import { requireSafeKopecksNumber, toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -97,7 +97,7 @@ export async function getDetailedPatientBalance(
 		familyName = family.name ?? family.groupName ?? "Семья";
 		familyBalanceKopecks =
 			family.balanceKopecks != null &&
-			(family.balanceKopecks !== 0n || Number(family.balance || 0) === 0)
+			(family.balanceKopecks !== 0n || parseKopecks(family.balance || "0.00") === 0)
 				? toSafeKopecksNumber(family.balanceKopecks)
 				: parseKopecks(family.balance || "0.00");
 
@@ -113,13 +113,17 @@ export async function getDetailedPatientBalance(
 				.where(
 					and(
 						eq(patientRelationships.organizationId, orgId),
-						eq(patientRelationships.canSpendFamilyWallet, true),
+						or(
+							eq(patientRelationships.canSpendFamilyWallet, true),
+							eq(patientRelationships.isLegalRepresentative, true),
+						),
 						or(
 							eq(patientRelationships.patientId, patient.id),
 							eq(patientRelationships.relatedPatientId, patient.id),
 						),
 					),
-				);
+				)
+				.orderBy(asc(patientRelationships.id));
 
 			const preferredRel =
 				headOrPrimaryIds.length > 0
@@ -134,7 +138,10 @@ export async function getDetailedPatientBalance(
 				canSpend = true;
 				spendLimitKopecks =
 					preferredRel.spendLimitKopecks != null
-						? Number(preferredRel.spendLimitKopecks)
+						? requireSafeKopecksNumber(
+								preferredRel.spendLimitKopecks,
+								"patientRelationships.spendLimitKopecks",
+							)
 						: null;
 			}
 		}

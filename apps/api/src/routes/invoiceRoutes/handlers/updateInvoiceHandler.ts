@@ -1,6 +1,7 @@
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { patientInvoices } from "../../../db/schema/billing.js";
 import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
@@ -12,8 +13,27 @@ function readInvoiceIdParam(params: unknown): string {
 	return typeof raw === "string" ? raw.trim() : "";
 }
 
+const IMMUTABLE_INVOICE_STATUSES = new Set([
+	"paid",
+	"paid_warranty",
+	"partially_paid",
+	"refunded",
+	"partially_refunded",
+	"voided",
+	"cancelled",
+	"canceled",
+]);
+
+const ALLOWED_MANUAL_INVOICE_TRANSITIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+	draft: new Set(["draft", "issued", "voided", "cancelled"]),
+	issued: new Set(["issued", "voided", "cancelled"]),
+};
+
 function serializeInvoiceSnapshot(row: typeof patientInvoices.$inferSelect) {
-	const totalKopecks = Number(row.totalPriceKopecks ?? 0);
+	const totalKopecks = requireSafeKopecksNumber(
+		row.totalPriceKopecks ?? 0n,
+		"patientInvoices.totalPriceKopecks",
+	);
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
@@ -104,11 +124,21 @@ export async function handleUpdateInvoice(
 			}
 		}
 
-		if (currentRow.status === "paid" || currentRow.status === "refunded") {
+		if (IMMUTABLE_INVOICE_STATUSES.has((currentRow.status ?? "").trim().toLowerCase())) {
 			return {
 				kind: "immutable" as const,
-				message: "Нельзя изменять уже оплаченный или возвращённый счёт.",
+				message: "Нельзя изменять оплаченный, частично оплаченный, возвращённый или отменённый счёт.",
 			};
+		}
+
+		if (body.status !== undefined && body.status !== currentRow.status) {
+			const allowedNext = ALLOWED_MANUAL_INVOICE_TRANSITIONS[currentRow.status];
+			if (!allowedNext || !allowedNext.has(body.status)) {
+				return {
+					kind: "immutable" as const,
+					message: `Переход статуса счёта из '${currentRow.status}' в '${body.status}' вручную запрещён — используйте кассовые операции.`,
+				};
+			}
 		}
 
 		if (

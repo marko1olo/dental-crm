@@ -7,7 +7,8 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -15,7 +16,9 @@ import {
 	cashBoxShifts,
 	cashOperations,
 	fiscalReceiptQueue,
+	patients,
 	payments,
+	users,
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
@@ -85,6 +88,7 @@ export async function refundPersonalAdvanceOp(
 				eq(advanceDepositTaggings.organizationId, organizationId),
 				eq(advanceDepositTaggings.patientId, patientId),
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
+				ne(advanceDepositTaggings.taggedTargetType, "family_wallet_refund"),
 			),
 		)
 		.orderBy(asc(advanceDepositTaggings.id))
@@ -96,7 +100,7 @@ export async function refundPersonalAdvanceOp(
 	});
 
 	const lockedPersonalAdvanceKop = advanceRows.reduce((acc, row) => {
-		const kop = Number(row.depositAmountKopecks ?? 0n);
+		const kop = toSafeKopecksNumber(row.depositAmountKopecks ?? 0n);
 		return acc + Math.max(0, kop);
 	}, 0);
 
@@ -170,6 +174,24 @@ export async function refundPersonalAdvanceOp(
 
 	const note = reasonText?.trim() || "Возврат неиспользованного аванса пациенту";
 
+	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
+	let operatorDisplayName: string | null = cashierFullName || null;
+	if (operatorId) {
+		const [opUser] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, operatorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (opUser?.fullName?.trim()) operatorDisplayName = opUser.fullName.trim();
+	}
+	const [patContactRow] = await tx
+		.select({ phone: patients.phone, email: patients.email })
+		.from(patients)
+		.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)))
+		.limit(1);
+	const customerContact =
+		patContactRow?.phone?.trim() || patContactRow?.email?.trim() || "";
+
 	const [cashOp] = await tx
 		.insert(cashOperations)
 		.values({
@@ -183,6 +205,7 @@ export async function refundPersonalAdvanceOp(
 			reasonText: note,
 			patientId,
 			operatorId: operatorId ?? null,
+			operatorName: operatorDisplayName,
 			metadata: { idempotencyKey, type: "advance_refund", isDepositRefund: false },
 		})
 		.returning();
@@ -217,13 +240,12 @@ export async function refundPersonalAdvanceOp(
 	}
 
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
-	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 	const refundAdvanceFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income_return",
 		taxationSystem: taxation.taxationSystem,
-		cashierFullName,
-		customerContact: "",
+		cashierFullName: operatorDisplayName || cashierFullName,
+		customerContact,
 		customerName: balance.patientFullName,
 		totalKopecks: amountKopecks,
 		cashKopecks: refundMethod === "cash" ? amountKopecks : 0,
@@ -264,7 +286,7 @@ export async function refundPersonalAdvanceOp(
 	let refundAcc = amountKopecks;
 	for (const row of advanceRows) {
 		if (refundAcc <= 0) break;
-		const rowKop = Number(row.depositAmountKopecks ?? 0);
+		const rowKop = toSafeKopecksNumber(row.depositAmountKopecks ?? 0n);
 		if (rowKop <= refundAcc) {
 			await tx
 				.update(advanceDepositTaggings)

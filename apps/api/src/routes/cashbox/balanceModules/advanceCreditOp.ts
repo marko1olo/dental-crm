@@ -17,6 +17,7 @@ import {
 	fiscalReceiptQueue,
 	patients,
 	payments,
+	users,
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
@@ -174,6 +175,18 @@ export async function creditPersonalAdvanceOp(
 		throw new Error("Не удалось зафиксировать авансовый депозит.");
 	}
 
+	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
+	let operatorDisplayName: string | null = cashierFullName || null;
+	if (operatorId) {
+		const [opUser] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, operatorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (opUser?.fullName?.trim()) operatorDisplayName = opUser.fullName.trim();
+	}
+	const customerContact = patient.phone?.trim() || patient.email?.trim() || "";
+
 	let cashOp: typeof cashOperations.$inferSelect | undefined;
 	if (lockedBox) {
 		const beforeKop = BigInt(lockedBox.balanceKopecks ?? 0n);
@@ -228,6 +241,7 @@ export async function creditPersonalAdvanceOp(
 				reasonText: operationNote,
 				patientId,
 				operatorId: operatorId ?? null,
+				operatorName: operatorDisplayName,
 				metadata: {
 					idempotencyKey,
 					depositTagId: depositTag.id,
@@ -240,13 +254,12 @@ export async function creditPersonalAdvanceOp(
 	}
 
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
-	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 	const creditFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
 		taxationSystem: taxation.taxationSystem,
-		cashierFullName,
-		customerContact: "",
+		cashierFullName: operatorDisplayName || cashierFullName,
+		customerContact,
 		customerName: patientName,
 		totalKopecks: amountKopecks,
 		cashKopecks: statutoryMethod === "cash" ? amountKopecks : 0,

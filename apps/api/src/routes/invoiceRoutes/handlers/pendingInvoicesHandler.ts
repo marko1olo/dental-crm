@@ -118,7 +118,10 @@ export async function handlePendingInvoices(
 	});
 
 	const pendingInvoices = invoiceRows.map((inv) => {
-		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
+		const totalAmountKopecks = bigintToSafeKopecks(
+			inv.totalPriceKopecks ?? 0n,
+			"patientInvoices.totalPriceKopecks",
+		);
 		const matchingPayments = paidRows.filter((p) => {
 			const targetInvId = p.invoiceId ?? p.documentId;
 			if (targetInvId !== null) {

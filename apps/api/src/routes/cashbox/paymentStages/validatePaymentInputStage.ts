@@ -111,12 +111,14 @@ export function validatePaymentInput(
 	} else if (body.method === "family_wallet") {
 		requiredFamilyDepositKopecks = totalKopecks;
 	} else {
-		// Legacy contract (C2b): when familyGroupId is set without explicit familyDepositAmount*,
-		// depositAmount* targets the family wallet; explicit familyDepositAmount* splits personal vs family.
+		// Explicit `depositSource: "personal"` strictly prevents silent rerouting into the family wallet;
+		// when omitted (legacy C2b contract), familyGroupId without familyDepositAmount* targets family wallet.
 		const routeLegacyDepositToFamily =
-			Boolean(body.familyGroupId) &&
-			body.familyDepositAmountKopecks === undefined &&
-			body.familyDepositAmountRub === undefined;
+			body.depositSource === "family" ||
+			(body.depositSource !== "personal" &&
+				Boolean(body.familyGroupId) &&
+				body.familyDepositAmountKopecks === undefined &&
+				body.familyDepositAmountRub === undefined);
 		if (body.depositAmountKopecks !== undefined && body.depositAmountKopecks > 0) {
 			if (routeLegacyDepositToFamily) {
 				requiredFamilyDepositKopecks += BigInt(body.depositAmountKopecks);
@@ -159,7 +161,7 @@ export function validatePaymentInput(
 					rawMethod === "личный" ||
 					rawMethod === "личный_аванс" ||
 					rawMethod === "депозит" ||
-					(norm === "family_wallet" && !isFamilyTender);
+					(norm === "other" && rawMethod === "personal_deposit");
 				if (isFamilyTender || isPersonalTender) {
 					const tk =
 						tender.amountKopecks !== undefined
@@ -354,9 +356,9 @@ export function validatePaymentInput(
 						error: "SplitTenderSumMismatch",
 						message: "Сумма сплит-платежей не совпадает с суммой счета",
 						details: {
-							totalKopecks: Number(totalKopecks),
-							sumSplitKopecks: Number(sumSplitKopecks),
-							diffKopecks: Number(totalKopecks - sumSplitKopecks),
+							totalKopecks: requireSafeKopecksNumber(totalKopecks, "totalKopecks"),
+							sumSplitKopecks: requireSafeKopecksNumber(sumSplitKopecks, "sumSplitKopecks"),
+							diffKopecks: requireSafeKopecksNumber(totalKopecks - sumSplitKopecks, "diffKopecks"),
 						},
 					},
 				},
@@ -378,9 +380,9 @@ export function validatePaymentInput(
 					message:
 						"Сумма комбинированных списаний (депозит, бонусы, сертификат, ДМС) превышает итог к оплате",
 					details: {
-						totalKopecks: Number(totalKopecks),
-						sumSplitKopecks: Number(combinedNonCashKopecks),
-						diffKopecks: Number(totalKopecks - combinedNonCashKopecks),
+						totalKopecks: requireSafeKopecksNumber(totalKopecks, "totalKopecks"),
+						sumSplitKopecks: requireSafeKopecksNumber(combinedNonCashKopecks, "combinedNonCashKopecks"),
+						diffKopecks: requireSafeKopecksNumber(totalKopecks - combinedNonCashKopecks, "diffKopecks"),
 					},
 				},
 			},
