@@ -109,7 +109,7 @@ export function getClinicalDiff(
   // 8. Desktop Native File write (write_clinical_file)
   if (name.includes('write_clinical_file') || name.includes('write_file')) {
     const path = String(args.path || args.filePath || 'Новый файл на ПК');
-    const content = typeof args.content === 'string' ? (args.content.length > 120 ? args.content.slice(0, 120) + '...' : args.content) : 'Запись данных';
+    const content = typeof args.content === 'string' && args.content.length > 0 ? args.content : 'Запись данных';
     return { target: `Файл: ${path}`, from: 'Файл отсутствует / перезапись', to: content, badge: 'Файловая система ОС' };
   }
 

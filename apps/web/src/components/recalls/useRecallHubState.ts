@@ -25,7 +25,10 @@ function optionalNumber(rec: Record<string, unknown>, key: string): number | nul
 	return typeof v === "number" ? v : v === null ? null : undefined;
 }
 
-function mapRawRecallCandidate(rawItem: unknown): PatientRecallRecord | null {
+function mapRawRecallCandidate(
+	rawItem: unknown,
+	clinicTimezone?: string | null | undefined,
+): PatientRecallRecord | null {
 	if (!isPlainRecord(rawItem)) return null;
 	const rawLastCompleted = rawItem.lastCompletedAt;
 	const lastCompletedAt =
@@ -56,7 +59,7 @@ function mapRawRecallCandidate(rawItem: unknown): PatientRecallRecord | null {
 		historicalRevenueRub: optionalNumber(rawItem, "historicalRevenueRub"),
 		dueDate: optionalString(rawItem, "dueDate"),
 		daysOverdue: optionalNumber(rawItem, "daysOverdue"),
-	});
+	}, clinicTimezone);
 }
 
 export interface RecallCandidatesLoadParams {
@@ -64,6 +67,7 @@ export interface RecallCandidatesLoadParams {
 	readonly force?: boolean | undefined;
 	readonly buildHeaders: () => Record<string, string>;
 	readonly fetchImpl?: typeof fetch | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export type RecallCandidatesLoadResult =
@@ -102,7 +106,7 @@ export function createRecallCandidatesLoader(): RecallCandidatesLoader {
 	};
 
 	const load = async (params: RecallCandidatesLoadParams): Promise<RecallCandidatesLoadResult> => {
-		const { scopeKey, force = false, buildHeaders, fetchImpl = fetch } = params;
+		const { scopeKey, force = false, buildHeaders, fetchImpl = fetch, clinicTimezone } = params;
 		if (!force && (scopeKey === inFlightScopeKey || scopeKey === loadedScopeKey || scopeKey === failedScopeKey)) {
 			return { status: "skipped" };
 		}
@@ -138,7 +142,7 @@ export function createRecallCandidatesLoader(): RecallCandidatesLoader {
 				? unwrapped.candidates
 				: [];
 			const candidates = rawList
-				.map(mapRawRecallCandidate)
+				.map((item) => mapRawRecallCandidate(item, clinicTimezone))
 				.filter((item): item is PatientRecallRecord => item !== null);
 			loadedScopeKey = scopeKey;
 			failedScopeKey = null;
@@ -187,6 +191,8 @@ export function useRecallHubState(
 	}
 	const orgScope = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
 	const clinicTimezone = appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null;
+	const clinicTimezoneRef = useRef<string | null>(clinicTimezone);
+	clinicTimezoneRef.current = clinicTimezone;
 	const headersBuilder = () => {
 		const currentAuth = authRef.current;
 		if (!currentAuth || typeof currentAuth.denteClinicalReadHeaders !== "function") {
@@ -227,6 +233,7 @@ export function useRecallHubState(
 		const result = await loader.load({
 			scopeKey,
 			force,
+			clinicTimezone: clinicTimezoneRef.current,
 			buildHeaders: () => {
 				const currentAuth = authRef.current;
 				if (!currentAuth || typeof currentAuth.denteClinicalReadHeaders !== "function") {
@@ -311,6 +318,7 @@ export function useRecallHubState(
 		bookingSlot,
 		setBookingSlot,
 		uniqueDoctors,
+		clinicTimezone,
 		filteredCandidates,
 		loadCandidates,
 	};

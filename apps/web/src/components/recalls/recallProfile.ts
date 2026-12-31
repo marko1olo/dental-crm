@@ -1,7 +1,5 @@
 import {
 	addCalendarMonthsYmd,
-	formatDateKeyInTimeZone,
-	normalizeDateOnlyString,
 	resolveClinicTimeZone,
 } from "@dental/shared";
 import type { RecallCycleType, RecallPeriodFilter, RecallUrgencyStatus } from "./recallCycleTypes";
@@ -13,6 +11,7 @@ import {
 	calculateImplantRecallMilestones,
 	formatIsoDateOnly,
 	resolveUrgencyStatus,
+	toRecallCalendarYmd,
 } from "./recallDateMath";
 
 export * from "./recallCycleSuggestion";
@@ -29,20 +28,6 @@ export function isPatientEligibleForRecall(candidate: {
 	return true;
 }
 
-const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function toClinicYmd(input: Date | string, clinicTimezone: string): string | null {
-	if (typeof input === "string") {
-		const trimmed = input.trim();
-		if (YMD_ONLY_RE.test(trimmed)) {
-			return normalizeDateOnlyString(trimmed);
-		}
-	}
-	const parsed = typeof input === "string" ? new Date(input) : new Date(input.getTime());
-	if (Number.isNaN(parsed.getTime())) return null;
-	return formatDateKeyInTimeZone(parsed, clinicTimezone);
-}
-
 function ymdToUtcDayMs(ymd: string): number {
 	const [y = 0, m = 1, d = 1] = ymd.split("-").map(Number);
 	return Date.UTC(y, m - 1, d);
@@ -56,8 +41,8 @@ export function isDateInPeriod(
 ): boolean {
 	if (period === "all") return true;
 	const tz = resolveClinicTimeZone(clinicTimezone);
-	const dueYmd = toClinicYmd(dueDateStr, tz);
-	const refYmd = toClinicYmd(referenceDate, tz);
+	const dueYmd = toRecallCalendarYmd(dueDateStr, tz);
+	const refYmd = toRecallCalendarYmd(referenceDate, tz);
 	if (!dueYmd || !refYmd) return true;
 	const diffDays = Math.floor((ymdToUtcDayMs(refYmd) - ymdToUtcDayMs(dueYmd)) / 86_400_000);
 
@@ -79,6 +64,7 @@ export function calculateRecallProfile(params: {
 	readonly referenceDate?: (Date | string) | undefined;
 	readonly isCompleted?: boolean | undefined;
 	readonly implantSurgeryDate?: (Date | string) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }): {
 	readonly dueDate: Date;
 	readonly formattedDueDate: string;
@@ -87,6 +73,7 @@ export function calculateRecallProfile(params: {
 	readonly intervalDescription: string;
 	readonly intervalMonths: number;
 } {
+	const tz = params.clinicTimezone;
 	const refDate = params.referenceDate ?? new Date();
 	const cycleDef = RECALL_CYCLE_CATALOG[params.cycleType];
 	const rawCustom = params.customIntervalValue ?? params.customIntervalMonths;
@@ -96,31 +83,31 @@ export function calculateRecallProfile(params: {
 
 	if (params.cycleType === "orthodontic_braces") {
 		const weeks = rawCustom && rawCustom > 0 ? rawCustom : 4;
-		dueDate = addWeeksSafe(params.lastVisitDate, weeks);
+		dueDate = addWeeksSafe(params.lastVisitDate, weeks, tz);
 		intervalDescription = `${weeks} нед.`;
 		intervalMonths = Math.max(1, Math.round((weeks * 7) / 30));
 	} else if (params.cycleType === "orthodontic_aligners") {
 		const weeks = rawCustom && rawCustom > 0 ? rawCustom : 6;
-		dueDate = addWeeksSafe(params.lastVisitDate, weeks);
+		dueDate = addWeeksSafe(params.lastVisitDate, weeks, tz);
 		intervalDescription = `${weeks} нед.`;
 		intervalMonths = Math.max(1, Math.round((weeks * 7) / 30));
 	} else if (params.cycleType === "implant_monitoring" && params.implantSurgeryDate) {
-		const implantCalc = calculateImplantRecallMilestones(params.implantSurgeryDate, refDate);
+		const implantCalc = calculateImplantRecallMilestones(params.implantSurgeryDate, refDate, tz);
 		dueDate = implantCalc.nextDueDate;
 		intervalDescription = `${implantCalc.nextMilestoneMonth} мес. с операции`;
 		intervalMonths = implantCalc.nextMilestoneMonth;
 	} else {
 		const months = rawCustom && rawCustom > 0 ? rawCustom : (cycleDef?.defaultIntervalMonths ?? cycleDef?.defaultIntervalValue ?? 6);
-		dueDate = addCalendarMonthsSafe(params.lastVisitDate, months);
+		dueDate = addCalendarMonthsSafe(params.lastVisitDate, months, tz);
 		intervalDescription = `${months} мес.`;
 		intervalMonths = months;
 	}
 
 	return {
 		dueDate,
-		formattedDueDate: formatIsoDateOnly(dueDate),
-		daysOverdue: calculateDaysOverdue(dueDate, refDate),
-		urgencyStatus: resolveUrgencyStatus(dueDate, refDate, params.isCompleted),
+		formattedDueDate: formatIsoDateOnly(dueDate, tz),
+		daysOverdue: calculateDaysOverdue(dueDate, refDate, tz),
+		urgencyStatus: resolveUrgencyStatus(dueDate, refDate, params.isCompleted, tz),
 		intervalDescription,
 		intervalMonths,
 	};

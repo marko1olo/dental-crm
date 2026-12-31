@@ -1,5 +1,5 @@
 import type { RecallCandidate } from "@dental/shared";
-import { addCalendarMonthsSafe, formatIsoDateOnly } from "./recallDateMath";
+import { addCalendarMonthsSafe, formatIsoDateOnly, toRecallCalendarYmd } from "./recallDateMath";
 import type { PatientRecallRecord } from "./recallRecordTypes";
 import type { RecallChannel, RecallContactStatus, RecallCycleType, RecallUrgencyStatus } from "./recallCycleTypes";
 
@@ -49,7 +49,7 @@ export function mapRecallCandidateToRecord(candidate: {
 	historicalRevenueRub?: number | null | undefined;
 	dueDate?: string | null | undefined;
 	daysOverdue?: number | null | undefined;
-}): PatientRecallRecord {
+}, clinicTimezone?: string | null | undefined): PatientRecallRecord {
 	const patientId = candidate.patientId || candidate.id || "pat_unknown";
 	const fullName = candidate.fullName?.trim() || "";
 	const months = candidate.monthsSinceLastVisit ?? 6;
@@ -67,15 +67,17 @@ export function mapRecallCandidateToRecord(candidate: {
 	}
 
 	const lastVisitDate = candidate.lastCompletedAt
-		? formatIsoDateOnly(new Date(candidate.lastCompletedAt))
-		: formatIsoDateOnly(addCalendarMonthsSafe(new Date(), -months));
+		? (toRecallCalendarYmd(candidate.lastCompletedAt, clinicTimezone) ?? formatIsoDateOnly(new Date(), clinicTimezone))
+		: formatIsoDateOnly(addCalendarMonthsSafe(new Date(), -months, clinicTimezone), clinicTimezone);
 
-	const dueDateTime = candidate.dueDate
-		? new Date(candidate.dueDate)
-		: (candidate.lastCompletedAt
-			? addCalendarMonthsSafe(new Date(candidate.lastCompletedAt), interval)
-			: new Date());
-	const dueDate = candidate.dueDate ?? formatIsoDateOnly(dueDateTime);
+	const dueDate = candidate.dueDate
+		? candidate.dueDate
+		: formatIsoDateOnly(
+			candidate.lastCompletedAt
+				? addCalendarMonthsSafe(candidate.lastCompletedAt, interval, clinicTimezone)
+				: new Date(),
+			clinicTimezone,
+		);
 
 	let cycleType: RecallCycleType = "standard_prophylaxis";
 	const cohortOrCycle = candidate.cohortType || candidate.cycleType;

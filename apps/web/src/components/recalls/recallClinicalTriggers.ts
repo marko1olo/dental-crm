@@ -51,6 +51,7 @@ export interface PatientClinicalStatusInput {
 	readonly customPediatricMonths?: number | undefined;
 	readonly customImplantMonths?: number | undefined;
 	readonly referenceDate?: (Date | string) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface MultiRecallEvaluationResult {
@@ -181,61 +182,77 @@ export function calculateEndodonticRecallTrigger(lastProcedureDate: Date | strin
 	};
 }
 
-export function calculatePeriodontalRecallTrigger(lastProcedureDate: Date | string, customMonths = 3): ClinicalRecallTriggerInfo {
+export function calculatePeriodontalRecallTrigger(
+	lastProcedureDate: Date | string,
+	customMonths = 3,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const months = customMonths > 0 ? customMonths : 3;
-	const nextDueDate = addCalendarMonthsSafe(lastProcedureDate, months);
+	const nextDueDate = addCalendarMonthsSafe(lastProcedureDate, months, clinicTimezone);
 	return {
 		triggerType: "periodontal_3m",
 		title: `Поддерживающая пародонтальная терапия (SPT) и контроль карманов (${months} мес.)`,
 		shortTitle: `Пародонтология ${months} мес.`,
 		intervalMonths: months,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Хронический пародонтит, глубина карманов >= 4 мм, кровоточивость BOP. Поддерживающая терапия каждые 3–4 месяца.",
 		mappedCycleType: "periodontal_maintenance",
 	};
 }
 
-export function calculateHygieneRecallTrigger(lastCleaningDate: Date | string, customMonths = 6): ClinicalRecallTriggerInfo {
+export function calculateHygieneRecallTrigger(
+	lastCleaningDate: Date | string,
+	customMonths = 6,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const months = customMonths > 0 ? customMonths : 6;
-	const nextDueDate = addCalendarMonthsSafe(lastCleaningDate, months);
+	const nextDueDate = addCalendarMonthsSafe(lastCleaningDate, months, clinicTimezone);
 	return {
 		triggerType: "hygiene_6m",
 		title: "Плановый осмотр и профессиональная гигиена полости рта",
 		shortTitle: "Профгигиена 6 мес.",
 		intervalMonths: months,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Снятие зубных отложений (ультразвук и воздушно-абразивная чистка), онкоскрининг слизистой и сохранение гарантийных обязательств через 6 месяцев после последней чистки.",
 		mappedCycleType: "standard_prophylaxis",
 	};
 }
 
-export function calculateImplantMonitoringRecallTrigger(lastSurgeryDate: Date | string, customMonths = 6): ClinicalRecallTriggerInfo {
+export function calculateImplantMonitoringRecallTrigger(
+	lastSurgeryDate: Date | string,
+	customMonths = 6,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const months = customMonths > 0 ? customMonths : 6;
-	const nextDueDate = addCalendarMonthsSafe(lastSurgeryDate, months);
+	const nextDueDate = addCalendarMonthsSafe(lastSurgeryDate, months, clinicTimezone);
 	return {
 		triggerType: "implant_monitoring_6m",
 		title: "Контрольный осмотр и приживление имплантатов",
 		shortTitle: "Контроль имплантации 6 мес.",
 		intervalMonths: months,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Рентген-контроль остеоинтеграции имплантатов, стабильности десневой манжетки и состояния абатментов через 6 месяцев после операции.",
 		mappedCycleType: "implant_monitoring",
 	};
 }
 
-export function calculateImplantProstheticRecallTrigger(lastProcedureDate: Date | string, customMonths = 12): ClinicalRecallTriggerInfo {
+export function calculateImplantProstheticRecallTrigger(
+	lastProcedureDate: Date | string,
+	customMonths = 12,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const months = customMonths > 0 ? customMonths : 12;
-	const nextDueDate = addCalendarMonthsSafe(lastProcedureDate, months);
+	const nextDueDate = addCalendarMonthsSafe(lastProcedureDate, months, clinicTimezone);
 	return {
 		triggerType: "implant_prosthetic_12m",
 		title: "Годовой контрольный осмотр после имплантации и протезирования",
 		shortTitle: "Импланты/Ортопедия 12 мес.",
 		intervalMonths: months,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Годовой рентген-контроль остеоинтеграции имплантатов по клиническому протоколу СтАР/ITI, ревизия окклюзионного баланса и краевого прилегания ортопедии.",
 		mappedCycleType: "implant_monitoring",
 	};
@@ -243,9 +260,13 @@ export function calculateImplantProstheticRecallTrigger(lastProcedureDate: Date 
 
 export const calculateProstheticRecallTrigger = calculateImplantProstheticRecallTrigger;
 
-export function calculateOrthoActivationRecallTrigger(lastActivationDate: Date | string, customWeeks = 4): ClinicalRecallTriggerInfo {
+export function calculateOrthoActivationRecallTrigger(
+	lastActivationDate: Date | string,
+	customWeeks = 4,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const weeks = customWeeks > 0 ? customWeeks : 4;
-	const nextDueDate = addWeeksSafe(lastActivationDate, weeks);
+	const nextDueDate = addWeeksSafe(lastActivationDate, weeks, clinicTimezone);
 	return {
 		triggerType: "ortho_activation_1m",
 		title: "Ортодонтический контроль: плановая активация и замена дуг",
@@ -253,22 +274,26 @@ export function calculateOrthoActivationRecallTrigger(lastActivationDate: Date |
 		intervalMonths: 1,
 		intervalWeeks: weeks,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Плановая смена и активация ортодонтических дуг каждые 4 недели (28 дней) для непрерывного перемещения зубов.",
 		mappedCycleType: "orthodontic_braces",
 	};
 }
 
-export function calculatePediatricRecallTrigger(lastVisitDate: Date | string, intervalMonths: 3 | 4 = 3): ClinicalRecallTriggerInfo {
+export function calculatePediatricRecallTrigger(
+	lastVisitDate: Date | string,
+	intervalMonths: 3 | 4 = 3,
+	clinicTimezone?: string | null | undefined,
+): ClinicalRecallTriggerInfo {
 	const months = intervalMonths === 4 ? 4 : 3;
-	const nextDueDate = addCalendarMonthsSafe(lastVisitDate, months);
+	const nextDueDate = addCalendarMonthsSafe(lastVisitDate, months, clinicTimezone);
 	return {
 		triggerType: "pediatric_3_4m",
 		title: `Детский профилактический осмотр и минерализация эмали (${months} мес.)`,
 		shortTitle: `Детский осмотр ${months} мес.`,
 		intervalMonths: months,
 		nextDueDate,
-		formattedDueDate: formatIsoDateOnly(nextDueDate),
+		formattedDueDate: formatIsoDateOnly(nextDueDate, clinicTimezone),
 		clinicalRationale: "Высокая скорость деминерализации незрелой эмали временных и сменных зубов у детей требует контрольного осмотра гигиены, фторирования и герметизации фиссур каждые 3–4 месяца.",
 		mappedCycleType: "pediatric_fluoridation",
 	};
@@ -305,6 +330,7 @@ export function evaluateClinicalRecallTrigger(clinicalData: {
 // ============================================================================
 
 export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusInput): MultiRecallEvaluationResult {
+	const tz = clinicalData.clinicTimezone;
 	const lastDate = clinicalData.lastVisitDate ?? new Date();
 	const triggers: (ReturnType<typeof calculateHygieneRecallTrigger> & { channelId: ClinicalRecallChannelId })[] = [];
 	const activeChannels: ClinicalRecallChannelId[] = [];
@@ -313,8 +339,8 @@ export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusI
 	const cleaningDate = clinicalData.lastCleaningDate ?? lastDate;
 
 	const hygieneTrigger: ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId } = isPeriodontal
-		? { ...calculatePeriodontalRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 3), channelId: "hygiene_periodontal" }
-		: { ...calculateHygieneRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 6), channelId: "hygiene_periodontal" };
+		? { ...calculatePeriodontalRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 3, tz), channelId: "hygiene_periodontal" }
+		: { ...calculateHygieneRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 6, tz), channelId: "hygiene_periodontal" };
 	triggers.push(hygieneTrigger);
 	activeChannels.push("hygiene_periodontal");
 
@@ -322,7 +348,7 @@ export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusI
 	let implantTrigger: (ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId }) | undefined;
 	if (hasImplants || clinicalData.hasCrownsOrVeneers || clinicalData.hasProsthetics) {
 		implantTrigger = {
-			...calculateImplantProstheticRecallTrigger(clinicalData.implantSurgeryDate ?? lastDate, clinicalData.customImplantMonths ?? (hasImplants ? 6 : 12)),
+			...calculateImplantProstheticRecallTrigger(clinicalData.implantSurgeryDate ?? lastDate, clinicalData.customImplantMonths ?? (hasImplants ? 6 : 12), tz),
 			channelId: "implant_monitoring",
 		};
 		triggers.push(implantTrigger);
@@ -333,7 +359,7 @@ export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusI
 	let orthoTrigger: (ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId }) | undefined;
 	if (hasOrtho) {
 		orthoTrigger = {
-			...calculateOrthoActivationRecallTrigger(clinicalData.lastOrthoAdjustmentDate ?? lastDate, clinicalData.customOrthoWeeks ?? (clinicalData.hasAligners ? 6 : 4)),
+			...calculateOrthoActivationRecallTrigger(clinicalData.lastOrthoAdjustmentDate ?? lastDate, clinicalData.customOrthoWeeks ?? (clinicalData.hasAligners ? 6 : 4), tz),
 			channelId: "orthodontic_activation",
 		};
 		triggers.push(orthoTrigger);
@@ -345,7 +371,7 @@ export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusI
 	if (isChild) {
 		const pediatricInterval: 3 | 4 = clinicalData.customPediatricMonths === 4 ? 4 : 3;
 		pediatricTrigger = {
-			...calculatePediatricRecallTrigger(clinicalData.lastPediatricVisitDate ?? lastDate, pediatricInterval),
+			...calculatePediatricRecallTrigger(clinicalData.lastPediatricVisitDate ?? lastDate, pediatricInterval, tz),
 			channelId: "pediatric_prophylaxis",
 		};
 		triggers.push(pediatricTrigger);

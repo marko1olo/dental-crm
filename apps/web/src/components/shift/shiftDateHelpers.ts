@@ -1,7 +1,10 @@
+import { normalizeDateOnlyString } from "@dental/shared";
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
+
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function localCalendarDateString(
 	date: Date = new Date(),
@@ -15,7 +18,12 @@ export function calendarDateOfInstant(
 	timeZone?: string | null | undefined,
 ): string | null {
 	if (typeof value !== "string" || !value) return null;
-	const parsed = new Date(value);
+	const trimmed = value.trim();
+	if (!trimmed) return null;
+	if (YMD_ONLY_RE.test(trimmed)) {
+		return normalizeDateOnlyString(trimmed);
+	}
+	const parsed = new Date(trimmed);
 	return Number.isNaN(parsed.getTime()) ? null : localCalendarDateString(parsed, timeZone);
 }
 

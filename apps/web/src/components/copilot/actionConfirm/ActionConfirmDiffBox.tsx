@@ -25,14 +25,14 @@ export const ActionConfirmDiffBox: React.FC<ActionConfirmDiffBoxProps> = ({
       <div className="copilot-action-confirm-diff-grid">
         <div className="copilot-action-confirm-diff-box from">
           <span className="copilot-action-confirm-diff-tag">Было</span>
-          <span className="copilot-action-confirm-diff-text">{clinicalDiff.from}</span>
+          <span className="copilot-action-confirm-diff-text break-words">{clinicalDiff.from}</span>
         </div>
         <div className="copilot-action-confirm-diff-arrow" aria-hidden="true">
           <ArrowRight size={14} />
         </div>
         <div className="copilot-action-confirm-diff-box to">
           <span className="copilot-action-confirm-diff-tag highlight">Будет изменено</span>
-          <span className="copilot-action-confirm-diff-text highlight">{clinicalDiff.to}</span>
+          <span className="copilot-action-confirm-diff-text highlight break-words line-clamp-4">{clinicalDiff.to}</span>
         </div>
       </div>
 
@@ -40,11 +40,11 @@ export const ActionConfirmDiffBox: React.FC<ActionConfirmDiffBoxProps> = ({
       <div className="copilot-contiguous-diff mt-2 p-2 rounded-lg bg-[var(--paper-soft,#f4f7f6)] border border-[var(--line,rgba(15,118,110,0.15))] font-mono text-[11px] space-y-1">
         <div className="diff-line diff-del flex items-center gap-1.5 text-[var(--danger,#ef4444)] bg-[var(--danger-soft)] px-2 py-0.5 rounded">
           <span className="font-bold select-none">-</span>
-          <span className="line-through opacity-85">{clinicalDiff.from}</span>
+          <span className="line-through opacity-85 break-words min-w-0">{clinicalDiff.from}</span>
         </div>
         <div className="diff-line diff-add flex items-center gap-1.5 text-[var(--teal-text)] bg-[var(--teal-soft)] px-2 py-0.5 rounded font-medium">
           <span className="font-bold select-none">+</span>
-          <span>{clinicalDiff.to}</span>
+          <span className="break-words min-w-0 line-clamp-4">{clinicalDiff.to}</span>
         </div>
       </div>
     </div>

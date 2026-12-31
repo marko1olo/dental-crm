@@ -105,6 +105,7 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 					onCopySms={actions.handleCopySms}
 					onInviteCheckup={actions.handleInviteCheckup}
 					onStatusUpdate={actions.handleStatusUpdate}
+					clinicTimezone={hub.clinicTimezone}
 				/>
 			</main>
 		</div>

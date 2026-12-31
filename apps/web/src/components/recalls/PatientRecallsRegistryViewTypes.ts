@@ -31,4 +31,5 @@ export interface PatientRecallsRegistryViewProps {
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
 	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }

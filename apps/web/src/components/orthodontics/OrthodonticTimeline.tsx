@@ -11,6 +11,7 @@ import { normalizeDateOnlyString } from "@dental/shared";
 import {
 	addCalendarMonthsInClinicTz,
 	addCalendarMonthsYmd,
+	formatInClinicTz,
 	getClinicDayBoundsUtc,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
@@ -43,6 +44,24 @@ export interface OrthodonticTimelineProps {
 }
 
 const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Formats an orthodontic activation date as YYYY-MM-DD without shifting ISO timestamps
+ * across UTC boundaries or mutating pure YYYY-MM-DD calendar dates.
+ */
+export function formatOrthoActivationDate(
+	activationDate: string,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const trimmed = activationDate.trim();
+	if (!trimmed) return "—";
+	if (YMD_ONLY_RE.test(trimmed)) {
+		return normalizeDateOnlyString(trimmed) ?? trimmed;
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return trimmed.slice(0, 10);
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "YYYY-MM-DD");
+}
 
 export function formatPlannedStageDate(
 	startDateIso: string | undefined,
@@ -398,7 +417,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 									{act.notes ? ` · ${act.notes}` : ""}
 								</span>
 								<span className="text-[var(--ink-muted)] font-mono shrink-0">
-									{act.activationDate.slice(0, 10)}
+									{formatOrthoActivationDate(act.activationDate, clinicTimezone)}
 								</span>
 							</li>
 						))}

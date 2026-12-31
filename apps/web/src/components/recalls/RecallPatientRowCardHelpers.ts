@@ -1,4 +1,6 @@
-import { clientLogger } from "../../services/logging/clientLogger";
+import { formatInClinicTz, normalizeDateOnlyString, resolveClinicTimeZone } from "@dental/shared";
+
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function getRecommendedProcedureTitle(cycleType: string): string {
 	switch (cycleType) {
@@ -20,14 +22,20 @@ export function getRecommendedProcedureTitle(cycleType: string): string {
 	}
 }
 
-export function formatVisitDate(dateStr?: string): string {
+export function formatVisitDate(
+	dateStr?: string,
+	clinicTimezone?: string | null | undefined,
+): string {
 	if (!dateStr) return "не указан";
-	try {
-		const d = new Date(dateStr);
-		if (Number.isNaN(d.getTime())) return dateStr;
-		return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
-	} catch (err) {
-		clientLogger.warn("Failed to format recall visit date", err, { module: "RecallPatientRowCardHelpers" });
-		return dateStr;
+	const trimmed = dateStr.trim();
+	if (!trimmed) return "не указан";
+	if (YMD_ONLY_RE.test(trimmed)) {
+		const ymd = normalizeDateOnlyString(trimmed);
+		if (!ymd) return dateStr;
+		const [y = "", m = "", d = ""] = ymd.split("-");
+		return `${d}.${m}.${y}`;
 	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return dateStr;
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
 }

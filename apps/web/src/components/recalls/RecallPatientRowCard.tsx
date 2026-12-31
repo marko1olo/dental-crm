@@ -22,6 +22,7 @@ export interface RecallPatientRowCardProps {
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
 	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
@@ -35,6 +36,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 	onCopySms,
 	onInviteCheckup,
 	onStatusUpdate,
+	clinicTimezone,
 }) => {
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType];
 	const badge = formatHumanRecallBadge({
@@ -70,7 +72,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 					</span>
 					<span className="recall-patient-card__divider" aria-hidden="true">•</span>
 					<span className="recall-patient-card__last-visit">
-						Прошлый визит: {formatVisitDate(candidate.lastVisitDate)}
+						Прошлый визит: {formatVisitDate(candidate.lastVisitDate, clinicTimezone)}
 					</span>
 					{candidate.attendingDoctorName && (
 						<>
