@@ -808,13 +808,13 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 								}}
 								aria-label={phoneDictation.isRecording ? "Остановить диктовку телефона" : "Продиктовать телефон"}
 								title={phoneDictation.isRecording ? "Остановить диктовку" : "Продиктовать телефон"}
-								className={`!w-7 !h-7 max-md:!w-10 max-md:!h-10 !px-0 rounded-md ${
+								className={`!w-7 !h-7 max-md:!w-11 max-md:!h-11 max-md:!min-w-[44px] max-md:!min-h-[44px] !px-0 rounded-md ${
 									phoneDictation.isRecording
-										? "bg-rose-500/15 text-[var(--bad-fg)] animate-pulse"
+										? "!bg-[var(--bad-bg)] !text-[var(--bad-fg)] border !border-[var(--bad-line)]"
 										: "text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
 								}`}
 							>
-								{phoneDictation.isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+								{phoneDictation.isRecording ? <MicOff className="w-4 h-4 text-current shrink-0" /> : <Mic className="w-4 h-4 text-current shrink-0" />}
 							</DenteButton>
 						}
 						data-testid="cito-patient-phone-input"

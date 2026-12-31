@@ -36,7 +36,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 			<div className="flex items-center justify-between gap-3 flex-wrap">
 				<div className="flex items-start gap-2.5 min-w-0 flex-1">
 					<div className="p-1.5 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] shrink-0 mt-0.5">
-						<ShieldCheck size={18} />
+						<ShieldCheck size={18} className="w-[18px] h-[18px] text-current shrink-0" />
 					</div>
 
 					<div className="flex flex-col min-w-0 gap-0.5">
@@ -57,28 +57,30 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 							</span>
 
 							{h.activeStage?.isCompleted && (
-								<span data-testid="handoff-stage-completed-badge" className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-									<CheckCircle2 size={11} />
-									<span>Этап завершён</span>
+								<span className="inline-flex rounded-full bg-[var(--paper)] shrink-0">
+									<span data-testid="handoff-stage-completed-badge" className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] flex items-center gap-1">
+										<CheckCircle2 size={11} className="w-3 h-3 text-current shrink-0" />
+										<span>Этап завершён</span>
+									</span>
 								</span>
 							)}
 
 							{h.appointmentStageTarget.durationMinutes && h.isTargetedFromAppointment && (
 								<span data-testid="handoff-stage-duration-badge" className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)] flex items-center gap-1">
-									<Clock size={11} />
+									<Clock size={11} className="w-3 h-3 text-current shrink-0" />
 									<span>{h.appointmentStageTarget.durationMinutes} мин</span>
 								</span>
 							)}
 						</div>
 
-						<div className="flex items-center gap-2 text-[11px] text-[var(--muted,#64748b)] flex-wrap">
+						<div className="flex items-center gap-2 text-[11px] text-[var(--muted)] flex-wrap">
 							<span>{h.selectedItems.length} {h.selectedItems.length === 1 ? "услуга" : h.selectedItems.length < 5 ? "услуги" : "услуг"}</span>
 							<span>•</span>
-							<span className="font-semibold text-[var(--ink,#0f172a)]">{Number(h.selectedTotalRub || 0).toLocaleString("ru-RU")} ₽</span>
+							<span className="font-semibold text-[var(--ink)] dente-money tabular-nums">{Number(h.selectedTotalRub || 0).toLocaleString("ru-RU")} ₽</span>
 							{h.hasMultipleStages && h.selectedStageKey !== "all" && (
 								<>
-									<span className="text-[var(--muted,#94a3b8)]">/ из общего плана:</span>
-									<span className="text-[var(--muted,#64748b)]">{Number(h.totalPlanPriceRub || 0).toLocaleString("ru-RU")} ₽</span>
+									<span className="text-[var(--muted)]">/ из общего плана:</span>
+									<span className="text-[var(--muted)] dente-money tabular-nums">{Number(h.totalPlanPriceRub || 0).toLocaleString("ru-RU")} ₽</span>
 								</>
 							)}
 						</div>

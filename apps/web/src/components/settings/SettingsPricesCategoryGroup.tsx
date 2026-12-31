@@ -143,11 +143,11 @@ export const SettingsPricesCategoryGroup: React.FC<
 									<span className="badge-tax">Вычет</span>
 								)}
 								{item.vatRate === "vat_20" ? (
-									<span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+									<span className="px-2 py-0.5 rounded text-xs font-semibold !bg-[var(--warn-bg)] !text-[var(--warn-fg)] border !border-[var(--warn-border)]">
 										НДС 20%
 									</span>
 								) : (
-									<span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
+									<span className="px-2 py-0.5 rounded text-xs font-medium !bg-[var(--ok-bg)] !text-[var(--ok-fg)] border !border-[var(--ok-border)]">
 										Без НДС (ст.149)
 									</span>
 								)}

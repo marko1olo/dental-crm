@@ -93,25 +93,25 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
       {
         id: "therapy",
         title: "Терапия и профилактика",
-        icon: <Stethoscope size={15} className="text-emerald-600 dark:text-emerald-400" />,
+        icon: <Stethoscope size={15} className="text-[var(--ok-fg)] shrink-0" />,
         items: therapyItems,
       },
       {
         id: "endo",
         title: "Эндодонтия и корни",
-        icon: <Zap size={15} className="text-rose-600 dark:text-rose-400" />,
+        icon: <Zap size={15} className="text-[var(--bad-fg)] shrink-0" />,
         items: endoItems,
       },
       {
         id: "orthopedics",
         title: "Ортопедия и реставрация",
-        icon: <Crown size={15} className="text-blue-600 dark:text-blue-400" />,
+        icon: <Crown size={15} className="text-[var(--info-fg)] shrink-0" />,
         items: orthoItems,
       },
       {
         id: "surgery",
         title: "Хирургия и имплантация",
-        icon: <Syringe size={15} className="text-indigo-600 dark:text-indigo-400" />,
+        icon: <Syringe size={15} className="text-[var(--violet-700)] shrink-0" />,
         items: surgeryItems,
       },
     ];
@@ -137,9 +137,9 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
             onSelectStatus("Healthy", healthyItem);
           }
         }}
-        className="flex-1 min-h-[50px] h-[50px] rounded-xl bg-emerald-500/15 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm"
+        className="flex-1 min-h-[50px] h-[50px] rounded-xl !bg-[var(--ok-bg)] hover:!bg-[var(--ok-bg)] hover:opacity-90 !border-[var(--ok-border)] !text-[var(--ok-fg)] font-bold text-sm"
         data-testid={`${testId}-healthy-norm-btn`}
-      	leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
+      	leftIcon={<ShieldCheck className="w-4 h-4 text-current shrink-0" />}
       >
         <span>Здоров / Интактный (Норма)</span>
       </DenteButton>

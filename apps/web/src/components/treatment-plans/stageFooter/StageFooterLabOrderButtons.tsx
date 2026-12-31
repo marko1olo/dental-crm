@@ -66,11 +66,11 @@ export const StageFooterLabOrderButtons: React.FC<StageFooterLabOrderButtonsProp
 						onClose();
 						onOneClickLabOrder(stageTeeth.length > 0 ? stageTeeth : undefined);
 					}}
-					className="!w-full !justify-start !px-2.5 text-xs font-bold !text-amber-900 dark:!text-amber-200 hover:!bg-amber-500/15"
+					className="!w-full !justify-start !px-2.5 text-xs font-bold !text-[var(--warn-fg)] hover:!bg-[var(--warn-bg)]"
 					title="Оформить наряд в ЗТЛ (диоксид циркония или прессованная керамика, цвет VITA A2, +7 раб. дней)"
 					data-testid={`stage-${stage.stageNumber}-lab-order-one-click-btn`}
 					role="menuitem"
-					leftIcon={<Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
+					leftIcon={<Zap className="w-3.5 h-3.5 text-current shrink-0" />}
 				>
 					Наряд ЗТЛ (Цирконий A2)
 				</DenteButton>

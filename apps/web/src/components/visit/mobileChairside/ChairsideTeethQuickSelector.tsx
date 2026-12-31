@@ -112,7 +112,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
             data-testid={`${testId}-teeth-norm-btn`}
           >
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-current shrink-0" />
               <span className="font-bold text-[14px]">Норма (интактный ряд)</span>
             </span>
             <span className="text-[12px] opacity-80 font-medium">{isPrimary ? "Все 20" : "Все 32"}</span>
@@ -194,15 +194,29 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
                 >
                   <span className="flex flex-col items-center justify-center w-full text-center">
                     <span className="mobile-tooth-number">{tooth}</span>
-                    <span
-                      className={`mobile-tooth-status-tag ${
-                        isHealthy
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                      }`}
-                    >
-                      {status === "Healthy" ? "✓" : status}
-                    </span>
+                    {selectedToothModal === tooth ? (
+                      <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+                        <span
+                          className={`mobile-tooth-status-tag border ${
+                            isHealthy
+                              ? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
+                              : "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
+                          }`}
+                        >
+                          {status === "Healthy" ? "✓" : status}
+                        </span>
+                      </span>
+                    ) : (
+                      <span
+                        className={`mobile-tooth-status-tag border ${
+                          isHealthy
+                            ? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
+                            : "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
+                        }`}
+                      >
+                        {status === "Healthy" ? "✓" : status}
+                      </span>
+                    )}
                   </span>
                 </DenteButton>
               );

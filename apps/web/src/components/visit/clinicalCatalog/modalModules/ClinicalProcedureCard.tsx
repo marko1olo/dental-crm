@@ -30,7 +30,7 @@ export function ClinicalProcedureCard({
 						{proc.categoryName}
 					</span>
 					{proc.matchedIcd10 && (
-						<span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/40">
+						<span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
 							{proc.matchedIcd10.split(" ")[0]}
 						</span>
 					)}
@@ -63,10 +63,10 @@ export function ClinicalProcedureCard({
 			</div>
 
 			<div className="flex items-center gap-1.5 pt-2 border-t border-[var(--glass-border)] mt-auto">
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="dark:bg-white/5 flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`} leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`} leftIcon={<Zap className="w-3.5 h-3.5 text-current shrink-0" />}>
 					<span>Применить</span>
 				</DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"} rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"} rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-current shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 text-current shrink-0" />}>
 					<span>{isExpanded ? "Свернуть" : "Детали"}</span>
 				</DenteButton>
 			</div>

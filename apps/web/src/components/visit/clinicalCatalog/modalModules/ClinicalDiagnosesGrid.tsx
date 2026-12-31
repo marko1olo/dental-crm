@@ -38,7 +38,7 @@ export function ClinicalDiagnosesGrid({
 						<div className="space-y-1 min-w-0 flex-1">
 							<div className="flex items-center gap-2">
 								{diag.icd10 && (
-									<span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/40 shrink-0">
+									<span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-md bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] shrink-0">
 										{diag.icd10}
 									</span>
 								)}
@@ -53,9 +53,9 @@ export function ClinicalDiagnosesGrid({
 							variant="secondary"
 							size="sm"
 							onClick={() => onApplyDiagnosis(diag)}
-							className="dark:bg-white/5 shrink-0"
+							className="shrink-0"
 							title="Установить этот диагноз в карту приёма"
-							leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
+							leftIcon={<Check className="w-3.5 h-3.5 text-current shrink-0" />}
 						>
 							<span>Выбрать</span>
 						</DenteButton>

@@ -33,11 +33,11 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 			{/* Dropout Banner Alert */}
 			{dropoutMessage && (
 				<div
-					className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-2xl flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200"
+					className="p-3 bg-[var(--warn-bg)] border border-[var(--warn-border)] rounded-2xl flex items-center justify-between gap-3 text-xs text-[var(--warn-fg)]"
 					data-testid="pipeline-dropout-alert-banner"
 				>
 					<div className="flex items-center gap-2">
-						<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+						<CheckCircle2 className="w-4 h-4 text-current shrink-0" />
 						<span className="font-medium">{dropoutMessage}</span>
 					</div>
 					<DenteButton
@@ -46,6 +46,7 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						onClick={onDismissDropoutMessage}
 						title="Скрыть уведомление"
 						aria-label="Скрыть уведомление"
+						className="!text-[var(--warn-fg)] hover:!bg-transparent hover:opacity-80"
 						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 					/>
 				</div>
@@ -73,7 +74,7 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 							variant="secondary"
 							size="sm"
 							onClick={onResetStageFilter}
-							className="bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30"
+							className="!bg-[var(--primary-soft)] !text-[var(--primary-text)] !border-[var(--teal-border)]"
 							title="Сбросить фильтр этапа"
 							data-testid="pipeline-stage-filter-reset"
 							rightIcon={<X className="w-3.5 h-3.5 shrink-0" />}
