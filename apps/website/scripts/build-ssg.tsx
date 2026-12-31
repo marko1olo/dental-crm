@@ -358,7 +358,7 @@ async function runBuild(): Promise<void> {
 			title: "Партнёрская программа DENTE CRM — 20% с каждого продления",
 			description:
 				"Партнёрство для дилеров оборудования, сисадминов клиник, инженеров кассовых центров, зубных техников и учебных центров.",
-			needsIslands: false,
+			needsIslands: true,
 			element: <PartnerPage />,
 		},
 	];

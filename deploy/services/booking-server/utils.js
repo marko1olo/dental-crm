@@ -34,11 +34,7 @@ export function timingSafeStringEqual(a, b) {
 }
 
 export function generateSecureOtp() {
-  for (let i = 0; i < 8; i += 1) {
-    const candidate = String(crypto.randomInt(1000, 10000));
-    if (candidate !== "1234") return candidate;
-  }
-  return String(crypto.randomInt(2000, 9999));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export function normalizePhoneDigits(rawPhone) {
@@ -64,7 +60,70 @@ export function normalizeRelayApiPath(rawPath) {
   return trimmed.length > 1 ? trimmed.replace(/\/+$/, "") : trimmed;
 }
 
-export function normalizeRelayBaseUrl(rawUrl) {
+function parseIpv4Octets(rawHost) {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(rawHost);
+  if (!match) return null;
+  const octets = [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])];
+  return octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? octets : null;
+}
+
+function extractIpv4FromHost(hostname) {
+  const direct = parseIpv4Octets(hostname);
+  if (direct) return direct;
+  if (!hostname.startsWith("::ffff:")) return null;
+  const tail = hostname.slice(7);
+  const dotted = parseIpv4Octets(tail);
+  if (dotted) return dotted;
+  const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail);
+  if (!hexMatch) return null;
+  const high = Number.parseInt(hexMatch[1], 16);
+  const low = Number.parseInt(hexMatch[2], 16);
+  return [(high >> 8) & 255, high & 255, (low >> 8) & 255, low & 255];
+}
+
+function isLoopbackHostname(hostname) {
+  if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "::1") {
+    return true;
+  }
+  const octets = extractIpv4FromHost(hostname);
+  return Boolean(octets && octets[0] === 127);
+}
+
+function isForbiddenSsrfHostname(hostname) {
+  if (!hostname) return true;
+  if (
+    hostname === "metadata.google.internal" ||
+    hostname === "metadata.goog" ||
+    hostname === "metadata" ||
+    hostname === "::"
+  ) {
+    return true;
+  }
+  const ipv4 = extractIpv4FromHost(hostname);
+  if (ipv4) {
+    const [a, b] = ipv4;
+    if (a === 127) return false;
+    if (a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 10) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (hostname.includes(":")) {
+    if (hostname === "::1") return false;
+    if (hostname.startsWith("fe8") || hostname.startsWith("fe9") || hostname.startsWith("fea") || hostname.startsWith("feb")) {
+      return true;
+    }
+    if (hostname.startsWith("fc") || hostname.startsWith("fd")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function normalizeRelayBaseUrl(rawUrl, options = {}) {
   if (typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
   if (!trimmed) return "";
@@ -76,7 +135,16 @@ export function normalizeRelayBaseUrl(rawUrl) {
     return "";
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+  const isProduction = typeof options.isProduction === "boolean"
+    ? options.isProduction
+    : process.env.NODE_ENV?.trim().toLowerCase() === "production";
+  if (isProduction && parsed.protocol !== "https:") return "";
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!isLoopbackHostname(hostname) && isForbiddenSsrfHostname(hostname)) {
+    return "";
+  }
+  if (hostname === "0.0.0.0" || hostname === "::") return "";
   const pathname = parsed.pathname && parsed.pathname !== "/"
     ? normalizeRelayApiPath(parsed.pathname)
     : "";
@@ -262,64 +330,161 @@ export function redactSecrets(raw, secrets = []) {
   return out;
 }
 
-export function renderLandingHtml(clinicName, domain) {
+function normalizePublicServiceUrl(rawUrl, fallbackSubdomain, safeDomainHost) {
+  const candidate = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      if (
+        (parsed.protocol === "https:" || (parsed.protocol === "http:" && isLoopbackHostname(host))) &&
+        !parsed.username &&
+        !parsed.password
+      ) {
+        return parsed.toString().replace(/\/+$/, "");
+      }
+    } catch {
+      return "";
+    }
+    return "";
+  }
+  if (!safeDomainHost) return "";
+  return `https://${fallbackSubdomain}.${safeDomainHost}`;
+}
+
+export function renderLandingHtml(clinicName, domain, options = {}) {
+  const env = options.env ?? process.env;
   const safeClinicName = escapeHtml(clinicName || "Онлайн-запись клиники");
-  const safeDomain = escapeHtml(domain);
+  const rawDomain = typeof domain === "string" ? domain.trim().toLowerCase() : "";
+  const safeDomainHost = /^[a-z0-9.-]+$/.test(rawDomain) && rawDomain.includes(".") && !rawDomain.includes("..")
+    ? rawDomain
+    : "";
+
+  const bookingHref = normalizePublicServiceUrl(
+    options.bookingUrl ?? env.BOOKING_PUBLIC_URL,
+    "booking",
+    safeDomainHost,
+  );
+  const patientHref = normalizePublicServiceUrl(
+    options.patientUrl ?? env.PATIENT_PORTAL_PUBLIC_URL,
+    "my",
+    safeDomainHost,
+  );
+  const labHref = normalizePublicServiceUrl(
+    options.labUrl ?? env.LAB_PORTAL_PUBLIC_URL,
+    "lab",
+    safeDomainHost,
+  );
+
+  const calendarIcon = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>`;
+  const portalIcon = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>`;
+  const labIcon = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/></svg>`;
+
+  const cards = [
+    bookingHref
+      ? {
+          href: bookingHref,
+          icon: calendarIcon,
+          title: "Онлайн-запись на приём",
+          desc: "Выбор врача, даты и удобного времени визита",
+        }
+      : null,
+    patientHref
+      ? {
+          href: patientHref,
+          icon: portalIcon,
+          title: "Личный кабинет пациента",
+          desc: "Визиты, планы лечения, кассовые чеки и справки для налогового вычета",
+        }
+      : null,
+    labHref
+      ? {
+          href: labHref,
+          icon: labIcon,
+          title: "Портал зуботехнической лаборатории",
+          desc: "Наряды, 3D-сканы и статусы изготовления работ",
+        }
+      : null,
+  ].filter(Boolean);
+
+  const cardsHtml = cards
+    .map(
+      (card) => `
+            <a class="card" href="${escapeHtml(card.href)}">
+              <div class="icon">${card.icon}</div>
+              <div class="info">
+                <div class="title">${escapeHtml(card.title)}</div>
+                <div class="desc">${escapeHtml(card.desc)}</div>
+              </div>
+            </a>`,
+    )
+    .join("");
+
   return `
       <!DOCTYPE html>
       <html lang="ru">
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${safeClinicName} — Облачные сервисы</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+        <title>${safeClinicName} — Онлайн-сервисы</title>
         <style>
-          :root { --primary: #0284c7; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
-          .container { max-width: 600px; width: 100%; text-align: center; }
-          h1 { font-size: 26px; margin-bottom: 8px; font-weight: 700; }
-          p.lead { color: var(--muted); margin-bottom: 32px; font-size: 15px; }
-          .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
-          .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; text-decoration: none; color: inherit; display: flex; align-items: center; gap: 16px; transition: transform 0.15s, border-color 0.15s; }
-          .card:hover { transform: translateY(-2px); border-color: var(--primary); }
-          .icon { font-size: 32px; width: 48px; text-align: center; }
-          .info { text-align: left; }
-          .title { font-weight: 600; font-size: 17px; margin-bottom: 4px; }
-          .desc { font-size: 13px; color: var(--muted); }
-          .status { margin-top: 32px; font-size: 12px; color: #10b981; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; background: rgba(16, 185, 129, 0.1); }
-          .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+          :root {
+            color-scheme: light dark;
+            --primary: #0d9488;
+            --primary-hover: #0f766e;
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --card-soft: #f0f5f3;
+            --border: #dbe5e1;
+            --text: #0f1e1b;
+            --muted: #526762;
+            --accent-text: #0f766e;
+            --ok-fg: #15803d;
+            --ok-bg: #dcfce7;
+          }
+          @media (prefers-color-scheme: dark) {
+            :root {
+              --bg: #0b1110;
+              --card: #111918;
+              --card-soft: #172220;
+              --border: #243531;
+              --text: #e9f2ef;
+              --muted: #9eb3ad;
+              --accent-text: #5eead4;
+              --ok-fg: #4ade80;
+              --ok-bg: rgba(34, 197, 94, 0.16);
+            }
+          }
+          * { box-sizing: border-box; }
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100dvh; margin: 0; padding: 20px; overflow-x: clip; }
+          .container { max-width: 560px; width: 100%; text-align: center; }
+          .brand-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--primary); color: #ffffff; font-weight: 700; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+          h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; font-weight: 700; }
+          p.lead { color: var(--muted); margin: 0 0 28px; font-size: 14px; }
+          .grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+          .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; min-height: 68px; text-decoration: none; color: inherit; display: flex; align-items: center; gap: 14px; transition: border-color 0.15s ease, background-color 0.15s ease; }
+          .card:hover, .card:focus-visible { border-color: var(--primary); background: var(--card-soft); outline: none; }
+          .icon { width: 40px; height: 40px; border-radius: 10px; background: var(--card-soft); border: 1px solid var(--border); color: var(--accent-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+          .info { text-align: left; min-width: 0; }
+          .title { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+          .desc { font-size: 13px; color: var(--muted); line-height: 1.4; }
+          .empty { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; font-size: 14px; color: var(--muted); }
+          .status { margin-top: 24px; font-size: 12px; color: var(--ok-fg); display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 9999px; background: var(--ok-bg); }
+          .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-fg); }
         </style>
       </head>
       <body>
-        <div class="container">
+        <main class="container">
+          <div class="brand-mark" aria-hidden="true">D</div>
           <h1>${safeClinicName}</h1>
-          <p class="lead">Облачный шлюз 24/7 DENTE Dental CRM</p>
+          <p class="lead">Онлайн-сервисы клиники DENTE</p>
           <div class="grid">
-            <a class="card" href="https://booking.${safeDomain}">
-              <div class="icon">📅</div>
-              <div class="info">
-                <div class="title">Онлайн-запись на приём</div>
-                <div class="desc">Публичный виджет для сайта клиники и Telegram WebApp</div>
-              </div>
-            </a>
-            <a class="card" href="https://my.${safeDomain}">
-              <div class="icon">📱</div>
-              <div class="info">
-                <div class="title">Личный кабинет пациента (PWA)</div>
-                <div class="desc">Визиты, планы лечения, кассовые чеки и справки для налоговой</div>
-              </div>
-            </a>
-            <a class="card" href="https://lab.${safeDomain}">
-              <div class="icon">🔬</div>
-              <div class="info">
-                <div class="title">Портал зуботехнической лаборатории</div>
-                <div class="desc">Наряды ЗТЛ, 3D сканы, статусы изготовления коронок</div>
-              </div>
-            </a>
+            ${cardsHtml || `<div class="empty">Адреса онлайн-сервисов ещё не настроены. Обратитесь в клинику для записи на приём.</div>`}
           </div>
           <div class="status">
-            <span class="dot"></span> Сервер работает в штатном режиме 24/7
+            <span class="dot" aria-hidden="true"></span> Шлюз работает
           </div>
-        </div>
+        </main>
       </body>
       </html>
     `;

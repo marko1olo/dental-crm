@@ -6,6 +6,7 @@ import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
 import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
 import { IslandSlot } from "../layouts/BaseLayout";
 import { CompetitorTcoIsland } from "../islands/CompetitorTcoIsland";
+import { PartnerCabinetIsland } from "../islands/PartnerCabinetIsland";
 import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
 import { buildLiveDemoUrl } from "../lib/demoLinks";
 
@@ -343,6 +344,12 @@ export const PartnerPage: React.FC = () => {
 				))}
 			</div>
 
+			<div id="partner-register" className="scroll-mt-20">
+				<IslandSlot name="PartnerCabinetIsland" hydrate="visible">
+					<PartnerCabinetIsland />
+				</IslandSlot>
+			</div>
+
 			<div className="dente-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 				<div className="space-y-1">
 					<h2 className="text-lg font-bold text-[var(--ink)]">
@@ -352,7 +359,7 @@ export const PartnerPage: React.FC = () => {
 						Пример расчёта при ставке 20%: при подключении 10 клиник на тарифе «Клиника Про» (7 900 ₽/мес) начисление составит 15 800 ₽ в месяц (1 580 ₽ с клиники).
 					</p>
 				</div>
-				<a href="/tariffs#checkout" className="dente-btn-primary">
+				<a href="/tariffs#checkout" className="dente-btn-secondary">
 					<span>Указать код партнёра в расчёте</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>

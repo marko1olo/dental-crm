@@ -90,6 +90,11 @@ async function mountIsland(el: Element): Promise<void> {
 			hydrateRoot(el, <SelfServiceCheckoutIsland initialTariff={initialTariff} />);
 			return;
 		}
+		if (name === "PartnerCabinetIsland") {
+			const { PartnerCabinetIsland } = await import("./PartnerCabinetIsland");
+			hydrateRoot(el, <PartnerCabinetIsland />);
+			return;
+		}
 		if (name === "VoiceDiaryDemoIsland") {
 			const { VoiceDiaryDemoIsland } = await import("./VoiceDiaryDemoIsland");
 			const initialScenario = isVoiceScenario(props.initialScenario) ? props.initialScenario : undefined;

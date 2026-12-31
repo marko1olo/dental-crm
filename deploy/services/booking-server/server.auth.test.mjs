@@ -371,18 +371,18 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			await waitForRedisReady(handle.port);
 			const phone = "+79997654321";
 			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
-			stub.store.set(otpKey, "5839");
+			stub.store.set(otpKey, "583942");
 
 			for (let attempt = 0; attempt < 5; attempt += 1) {
 				const bad = await postJson(handle.port, "/api/portal/auth/verify-otp", {
 					phone,
-					code: "0000",
+					code: "000000",
 				});
 				assert.strictEqual(bad.status, 400);
 			}
 			const locked = await postJson(handle.port, "/api/portal/auth/verify-otp", {
 				phone,
-				code: "0000",
+				code: "000000",
 			});
 			assert.strictEqual(locked.status, 429);
 		} finally {

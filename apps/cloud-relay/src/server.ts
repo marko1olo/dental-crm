@@ -846,14 +846,45 @@ export class CloudRelayServer {
 
 	private async handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
 		const rawUrl = req.url || "/";
-		if (req.method === "GET" && rawUrl === "/health") {
-			sendJson(res, 200, {
+		const pathOnly = rawUrl.split("?")[0] ?? "/";
+		if (req.method === "GET" && pathOnly === "/health") {
+			let parsedHealthUrl: URL;
+			try {
+				parsedHealthUrl = new URL(rawUrl, "http://relay.local");
+			} catch {
+				sendJson(res, 400, { ok: false, error: "INVALID_HEALTH_QUERY" });
+				return;
+			}
+			const baseHealth: Record<string, unknown> = {
 				ok: true,
 				service: "dente-cloud-relay",
 				activeClinics: this.registry.clinics.size,
 				pendingStreams: this.registry.pendingStreams.size,
 				chunkSizeBytes: RELAY_CHUNK_SIZE_BYTES,
-			});
+			};
+			if (parsedHealthUrl.searchParams.has("clinicId")) {
+				const values = parsedHealthUrl.searchParams.getAll("clinicId");
+				const requestedClinicId = values.length === 1 ? (values[0] ?? "").trim() : "";
+				if (
+					values.length !== 1 ||
+					!SAFE_SEGMENT_RE.test(requestedClinicId) ||
+					requestedClinicId.includes("..")
+				) {
+					sendJson(res, 400, {
+						ok: false,
+						error: "INVALID_CLINIC_ID",
+						message: "Некорректный идентификатор клиники.",
+					});
+					return;
+				}
+				const clinicConn = this.registry.clinics.get(requestedClinicId);
+				const clinicConnected = Boolean(
+					clinicConn && clinicConn.ws.readyState === clinicConn.ws.OPEN,
+				);
+				baseHealth.clinicId = requestedClinicId;
+				baseHealth.clinicConnected = clinicConnected;
+			}
+			sendJson(res, 200, baseHealth);
 			return;
 		}
 
@@ -862,7 +893,6 @@ export class CloudRelayServer {
 			return;
 		}
 
-		const pathOnly = rawUrl.split("?")[0] ?? "/";
 		if (pathOnly === "/api/marketing/event") {
 			await this.handleMarketingEventHttpRequest(req, res);
 			return;
