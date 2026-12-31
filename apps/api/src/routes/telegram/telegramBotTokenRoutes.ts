@@ -3,8 +3,9 @@ import { defineTenantQuery } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 
 const TELEGRAM_BOT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 	// Канонические двери: POST /api/telegram/bot/connect, GET /api/telegram/bot/status,

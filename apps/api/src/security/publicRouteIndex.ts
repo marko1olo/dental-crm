@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import { dbRaw } from "../db/client.js";
+import { dbRaw, tenantAlsStorage, transactionStorage } from "../db/client.js";
 import { publicRouteIndex } from "../db/schema.js";
 import { createApiLogger } from "../observability/logger.js";
 import {
@@ -10,6 +10,27 @@ import {
 } from "./keyRing.js";
 
 const publicRouteIndexLog = createApiLogger("publicRouteIndex");
+
+export class PublicRouteIndexNestedTxError extends Error {
+	readonly code = "PUBLIC_ROUTE_INDEX_NESTED_TX";
+	constructor(operation: string) {
+		super(
+			`publicRouteIndex.${operation} must not be called inside an open database transaction (risk of pg.Pool exhaustion on max:5/10). Resolve public_route_index before opening a tenant TX.`,
+		);
+		this.name = "PublicRouteIndexNestedTxError";
+	}
+}
+
+function assertNotInsideOpenTransaction(operation: string): void {
+	if (tenantAlsStorage.getStore() || transactionStorage.getStore()) {
+		const err = new PublicRouteIndexNestedTxError(operation);
+		publicRouteIndexLog.error(
+			{ operation, code: err.code },
+			"[publicRouteIndex] Blocked nested dbRaw.transaction inside open ALS transaction",
+		);
+		throw err;
+	}
+}
 const PUBLIC_ROUTE_PEPPER_PURPOSE = "public_route_index";
 const PUBLIC_ROUTE_PEPPER_SCOPE = "v1";
 const PUBLIC_ROUTE_PEPPER_ENV_NAMES = ["DENTE_PUBLIC_ROUTE_PEPPER"] as const;
@@ -172,6 +193,7 @@ export async function resolvePublicRouteIndex(
 ): Promise<PublicRouteIndexLookupResult> {
 	const clean = rawToken.trim();
 	if (!clean) return { status: "not_found" };
+	assertNotInsideOpenTransaction("resolvePublicRouteIndex");
 
 	const peppers = resolvePublicRoutePepperCandidates();
 	const hmacCandidates = peppers.map((pepper) =>
@@ -255,6 +277,7 @@ export async function upsertPublicRouteIndex(input: {
 }): Promise<void> {
 	const clean = input.rawToken.trim();
 	if (!clean || !input.organizationId) return;
+	assertNotInsideOpenTransaction("upsertPublicRouteIndex");
 	const metadataJsonStr = JSON.stringify(input.metadataJson ?? {});
 	const pepperSetting = getActivePublicRoutePepperSetting();
 	await dbRaw.transaction(
@@ -280,6 +303,7 @@ export async function deletePublicRouteIndex(
 ): Promise<void> {
 	const clean = rawToken.trim();
 	if (!clean || !organizationId) return;
+	assertNotInsideOpenTransaction("deletePublicRouteIndex");
 	const pepperSetting = getActivePublicRoutePepperSetting();
 	const previousHashes = resolvePublicRoutePepperCandidates()
 		.slice(1)
@@ -321,6 +345,7 @@ export async function listPublicRouteIndexEntries(
 	}>
 > {
 	const limit = Math.max(1, Math.min(1000, options.limit ?? 100));
+	assertNotInsideOpenTransaction("listPublicRouteIndexEntries");
 	const conditions = [eq(publicRouteIndex.kind, kind)];
 	if (options.expiresAfter) {
 		conditions.push(gt(publicRouteIndex.expiresAt, options.expiresAfter));

@@ -79,7 +79,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/warranty/certificates/:id/cycles",
 		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: idParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
 			try {
@@ -95,7 +95,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/warranty/cycles/:cycleId/send-notice",
 		permission: "communications.write",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: cycleIdParamsSchema,
 		bodySchema: checkupCycleNoticeBodySchema,
@@ -112,7 +112,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/warranty/cycles/:cycleId/complete",
 		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: cycleIdParamsSchema,
 		bodySchema: checkupCycleCompleteBodySchema,
@@ -129,7 +129,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/warranty/cycles/:cycleId/evaluate-miss",
 		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: cycleIdParamsSchema,
 		bodySchema: evaluateWarrantyMissBodySchema,
@@ -147,7 +147,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/warranty/claims",
 		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createWarrantyClaimBodySchema,
 		onHandlerError: handleMedLegalError,
@@ -166,7 +166,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/warranty/claims",
 		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const rows = await tx
@@ -191,7 +191,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/vkk-invitation",
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
 		bodySchema: vkkInvitationBodySchema,
@@ -209,7 +209,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/formal-response",
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
 		bodySchema: formalResponseBodySchema,
@@ -227,7 +227,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/vkk-protocol",
 		permission: MEDLEGAL_PERMISSIONS.vkkProtocolIssue,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
 		bodySchema: vkkProtocolGenerateBodySchema,
@@ -245,7 +245,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/medical-extract",
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
 		bodySchema: medicalExtractIssueBodySchema,
@@ -263,7 +263,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/public-review-reply",
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
 		bodySchema: publicReviewReplyBodySchema,
@@ -282,7 +282,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/orthodontics/handover-acts",
 		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createOrthodonticHandoverActBodySchema,
 		onHandlerError: handleMedLegalError,
@@ -301,7 +301,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/orthodontics/handover-acts",
 		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
 			acts: await listOrthodonticHandoverActsInTx(
@@ -317,7 +317,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/emk-copy-requests",
 		permission: MEDLEGAL_PERMISSIONS.emkCopyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createEmkCopyRequestBodySchema,
 		onHandlerError: handleMedLegalError,
@@ -336,7 +336,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/emk-copy-requests",
 		permission: MEDLEGAL_PERMISSIONS.emkCopyRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
 			requests: await listEmkCopyRequestsInTx(
@@ -351,7 +351,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/emk-copy-requests/:id/issue",
 		permission: MEDLEGAL_PERMISSIONS.emkCopyWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({
 			organizationId,
 			principal,
@@ -407,7 +407,7 @@ export async function registerL3MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/judicial-dossier",
 		permission: MEDLEGAL_PERMISSIONS.judicialVaultBuild,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({
 			organizationId,
 			principal,
@@ -468,7 +468,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/judicial-dossier",
 		permission: MEDLEGAL_PERMISSIONS.judicialVaultRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
 			dossiers: await listJudicialDossiersInTx(
@@ -483,7 +483,7 @@ export async function registerL3MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/judicial-dossier/:id/download",
 		permission: MEDLEGAL_PERMISSIONS.judicialVaultRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({ organizationId, runReadTx, request, reply }) => {
 			const parsed = idParamsSchema.safeParse(request.params);
 			if (!parsed.success) {

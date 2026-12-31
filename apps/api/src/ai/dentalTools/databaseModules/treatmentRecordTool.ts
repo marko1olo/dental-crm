@@ -13,6 +13,7 @@ import {
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { kopecksToRub, withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 
 export const treatmentRecordSchema = z.object({
 	patientId: z.string().uuid("Некорректный UUID пациента").describe("ID пациента"),
@@ -43,7 +44,14 @@ export interface TreatmentRecordResult {
 	readonly message: string;
 }
 
-export async function handleTreatmentRecord(args: TreatmentRecordInput, context: DentalToolContext): Promise<TreatmentRecordResult> {
+export async function handleTreatmentRecord(
+	args: TreatmentRecordInput,
+	context: DentalToolContext,
+): Promise<TreatmentRecordResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "clinical.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 	const qty = Math.max(1, Math.round(args.quantity ?? 1));
 	const unitKopecks =

@@ -404,9 +404,10 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					doctors: [{ fullName: "Врач Тест", specialty: "therapist" }],
 					dryRun: true,
 				},
-				{ organizationId: EMPTY_TZ_ORG_ID, db: tx },
+				{ organizationId: EMPTY_TZ_ORG_ID, userRole: "owner", db: tx },
 			),
 		);
+		assert.ok("timezone" in emptyRes);
 		assert.equal(emptyRes.timezone, "Europe/Moscow");
 
 		const invalidTzRes = await withTenantWriteCtx(EMPTY_TZ_ORG_ID, (tx) =>
@@ -418,9 +419,10 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					schedule: { timezone: "Mars/Olympus" },
 					dryRun: true,
 				},
-				{ organizationId: EMPTY_TZ_ORG_ID, db: tx },
+				{ organizationId: EMPTY_TZ_ORG_ID, userRole: "owner", db: tx },
 			),
 		);
+		assert.ok("timezone" in invalidTzRes);
 		assert.equal(invalidTzRes.timezone, "Europe/Moscow");
 
 		const existingSamaraRes = await withTenantWriteCtx(SAMARA_TZ_ORG_ID, (tx) =>
@@ -431,9 +433,10 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					doctors: [{ fullName: "Врач Самара", specialty: "therapist" }],
 					dryRun: true,
 				},
-				{ organizationId: SAMARA_TZ_ORG_ID, db: tx },
+				{ organizationId: SAMARA_TZ_ORG_ID, userRole: "owner", db: tx },
 			),
 		);
+		assert.ok("timezone" in existingSamaraRes);
 		assert.equal(existingSamaraRes.timezone, "Europe/Samara");
 
 		const emptyClinicsAfter = await withTenantWriteCtx(EMPTY_TZ_ORG_ID, (tx) =>

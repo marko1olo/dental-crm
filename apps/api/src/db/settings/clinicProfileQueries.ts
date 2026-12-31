@@ -225,15 +225,7 @@ export async function getClinicSettingsFromDb(
 		};
 
 		const mode = narrowClinicMode(org.clinicMode);
-		const activeDoctors = staff.filter(
-			(s) => s.isActive && (s.role === "doctor" || narrowStaffRole(s.role) === "doctor"),
-		);
-		const activeChairs = chairs.filter((c) => c.isActive);
-		const isSoloDoctor =
-			mode === "solo_doctor" ||
-			mode === "one_chair" ||
-			activeChairs.length <= 1 ||
-			activeDoctors.length <= 1;
+		const isSoloDoctor = mode === "solo_doctor";
 
 		return {
 			profile,

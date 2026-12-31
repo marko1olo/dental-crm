@@ -21,6 +21,7 @@ import {
 import { STANDARD_INITIAL_SERVICES } from "./clinicSetupServices.js";
 import { type ConfigureClinicSetupInput, configureClinicSetupSchema } from "./clinicSetupTypes.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkOwnerOrAdminPermission } from "./domainToolGuards.js";
 
 export * from "./clinicSetupTypes.js";
 export * from "./clinicSetupServices.js";
@@ -52,6 +53,8 @@ function toCanonicalClinicSchedule(schedule: {
 
 export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput, context: DentalToolContext) {
 	const parsedArgs = configureClinicSetupSchema.parse(args);
+	const denied = checkOwnerOrAdminPermission(context, "Настройка клиники");
+	if (denied) return denied;
 	const orgId = context.organizationId;
 	const now = new Date();
 

@@ -11,7 +11,8 @@ export function registerInboxSendHandlers(app: FastifyInstance): void {
 		path: "/api/communications/inbox/:patientId/send",
 		permission: { anyOf: ["communications.write", "clinical.write", "patients.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			if (principal.role === "marketer" || principal.role === "marketing") {

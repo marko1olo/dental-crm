@@ -15,8 +15,14 @@ import {
 	treatmentPlans,
 	visits,
 } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import {
+	checkToolPermissionWithOverrides,
+	isNonSoloDoctorRole,
+	type ToolErrorOutcome,
+} from "./domainToolGuards.js";
 
 export const getPatientEmrSchema = z.object({
 	patientId: z.string().uuid("Некорректный UUID пациента").optional().describe("Идентификатор пациента в CRM (если опущен, берётся активный пациент из контекста)"),
@@ -77,7 +83,14 @@ export interface GetPatientEmrResult {
 	}[];
 }
 
-export async function handleGetPatientEmr(args: GetPatientEmrInput, context: DentalToolContext): Promise<GetPatientEmrResult> {
+export async function handleGetPatientEmr(
+	args: GetPatientEmrInput,
+	context: DentalToolContext,
+): Promise<GetPatientEmrResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "clinical.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 	const resolvedPatientId = args.patientId || (!args.query ? context.patientId : undefined);
 	if (!resolvedPatientId && !args.query) {
@@ -92,7 +105,7 @@ export async function handleGetPatientEmr(args: GetPatientEmrInput, context: Den
 				const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, resolvedPatientId))).limit(1);
 				targetPatient = rows[0];
 			} else if (args.query) {
-				const searchPattern = `%${args.query.trim()}%`;
+				const searchPattern = `%${escapeLikePattern(args.query.trim())}%`;
 				const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), or(ilike(patients.fullName, searchPattern), ilike(patients.phone, searchPattern)))).limit(1);
 				targetPatient = rows[0];
 			}
@@ -139,15 +152,24 @@ export async function handleGetPatientEmr(args: GetPatientEmrInput, context: Den
 				.orderBy(desc(imagingStudies.capturedAt))
 				.limit(5);
 
-			const openInvoices = invoiceRows
-				.filter((inv) => inv.status !== "paid" && inv.status !== "refunded" && inv.status !== "cancelled")
-				.map((inv) => ({
-					id: inv.id,
-					status: inv.status,
-					totalPriceKopecks: inv.totalPriceKopecks.toString(),
-					totalPriceFormatted: formatKopecksToRub(inv.totalPriceKopecks),
-					createdAt: inv.createdAt,
-				}));
+			const hideInvoices = isNonSoloDoctorRole(context);
+			const openInvoices = hideInvoices
+				? []
+				: invoiceRows
+						.filter(
+							(inv) =>
+								inv.status !== "paid" &&
+								inv.status !== "refunded" &&
+								inv.status !== "cancelled" &&
+								inv.status !== "voided",
+						)
+						.map((inv) => ({
+							id: inv.id,
+							status: inv.status,
+							totalPriceKopecks: inv.totalPriceKopecks.toString(),
+							totalPriceFormatted: formatKopecksToRub(inv.totalPriceKopecks),
+							createdAt: inv.createdAt,
+						}));
 
 			const allergiesFormatted = allergiesRows.map((a) => ({
 				allergenGroup: a.allergenGroup,

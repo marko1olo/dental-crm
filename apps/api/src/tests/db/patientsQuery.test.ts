@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import test, { afterEach, beforeEach, describe } from "node:test";
-import { db } from "../../db/client.js";
+import { db as apiDb, type TenantDb } from "../../db/client.js";
 import {
 	createPatientInDb,
 	getPatientsFromDb,
@@ -8,6 +8,17 @@ import {
 	updatePatientAdministrativeProfileInDb,
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
+
+function wrapMockTx(overrides: Record<string, unknown>): TenantDb {
+	return new Proxy(apiDb, {
+		get(target, prop, receiver) {
+			if (typeof prop === "string" && prop in overrides) {
+				return overrides[prop];
+			}
+			return Reflect.get(target, prop, receiver);
+		},
+	});
+}
 
 /**
  * Сбой базы не должен выглядеть как успешная работа.
@@ -47,7 +58,7 @@ describe("patientsQuery: сбой базы не подменяется памя�
 		else process.env.DENTAL_STATE_PERSISTENCE = savedPersistence;
 	});
 
-	test("getPatientsFromDb передаёт ошибку наружу, а не отдаёт массив-образец", async (t) => {
+	test("getPatientsFromDb передаёт ошибку наружу, а не отдаёт массив-образец", async () => {
 		const failingQuery = {
 			orderBy: () => failingQuery,
 			limit: () => failingQuery,
@@ -56,83 +67,91 @@ describe("patientsQuery: сбой базы не подменяется памя�
 				onRejected?: (reason: unknown) => unknown,
 			) => Promise.reject(DB_DOWN).then(undefined, onRejected),
 		};
-		t.mock.method(db, "select", () => ({
-			from: () => ({
-				where: () => ({
-					$dynamic: () => failingQuery,
+		const mockTx = wrapMockTx({
+			select: () => ({
+				from: () => ({
+					where: () => ({
+						$dynamic: () => failingQuery,
+					}),
 				}),
 			}),
-		}));
+		});
 
 		await assert.rejects(
-			() => getPatientsFromDb(ORG),
+			() => getPatientsFromDb(ORG, {}, mockTx),
 			/сбой соединения с базой/,
 		);
 	});
 
-	test("createPatientInDb передаёт ошибку наружу, а не выдаёт несуществующий идентификатор", async (t) => {
-		t.mock.method(db, "insert", () => ({
-			values: () => ({
-				returning: async () => {
-					throw DB_DOWN;
-				},
-			}),
-		}));
-
-		await assert.rejects(
-			() => createPatientInDb(ORG, { fullName: "Проба Проверочная" } as never),
-			/сбой соединения с базой/,
-		);
-	});
-
-	test("updatePatientInDb передаёт ошибку наружу, а не отвечает успехом", async (t) => {
-		t.mock.method(db, "update", () => ({
-			set: () => ({
-				where: () => ({
+	test("createPatientInDb передаёт ошибку наружу, а не выдаёт несуществующий идентификатор", async () => {
+		const mockTx = wrapMockTx({
+			insert: () => ({
+				values: () => ({
 					returning: async () => {
 						throw DB_DOWN;
 					},
 				}),
 			}),
-		}));
+		});
+
+		await assert.rejects(
+			() => createPatientInDb(ORG, { fullName: "Проба Проверочная" } as never, mockTx),
+			/сбой соединения с базой/,
+		);
+	});
+
+	test("updatePatientInDb передаёт ошибку наружу, а не отвечает успехом", async () => {
+		const mockTx = wrapMockTx({
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => {
+							throw DB_DOWN;
+						},
+					}),
+				}),
+			}),
+		});
 
 		await assert.rejects(
 			() =>
 				updatePatientInDb(ORG, PATIENT, {
 					fullName: "Проба Проверочная",
-				} as never),
+				} as never, mockTx),
 			/сбой соединения с базой/,
 		);
 	});
 
-	test("updatePatientAdministrativeProfileInDb передаёт ошибку наружу", async (t) => {
-		t.mock.method(db, "select", () => ({
-			from: () => ({
-				where: () => ({
-					limit: async () => [{ administrativeProfile: null }],
+	test("updatePatientAdministrativeProfileInDb передаёт ошибку наружу", async () => {
+		const mockTx = wrapMockTx({
+			select: () => ({
+				from: () => ({
+					where: () => ({
+						limit: async () => [{ administrativeProfile: null }],
+					}),
 				}),
 			}),
-		}));
-		t.mock.method(db, "update", () => ({
-			set: () => ({
-				where: () => ({
-					returning: async () => {
-						throw DB_DOWN;
-					},
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => {
+							throw DB_DOWN;
+						},
+					}),
 				}),
 			}),
-		}));
+		});
 
 		await assert.rejects(
 			() =>
 				updatePatientAdministrativeProfileInDb(ORG, PATIENT, {
 					vipStatus: true,
-				} as never),
+				} as never, mockTx),
 			/сбой соединения с базой/,
 		);
 	});
 
-	test("контроль: при исправной базе список пациентов возвращается как есть", async (t) => {
+	test("контроль: при исправной базе список пациентов возвращается как есть", async () => {
 		const rows = [
 			{
 				id: PATIENT,
@@ -155,65 +174,76 @@ describe("patientsQuery: сбой базы не подменяется памя�
 			then: (onFulfilled: (value: typeof rows) => unknown) =>
 				Promise.resolve(rows).then(onFulfilled),
 		};
-		t.mock.method(db, "select", () => {
-			const idx = selectCall++;
-			return {
-				from: () => ({
-					where: () =>
-						idx === 0 ? { $dynamic: () => okQuery } : Promise.resolve([]),
-				}),
-			};
+		const mockTx = wrapMockTx({
+			select: () => {
+				const idx = selectCall++;
+				return {
+					from: () => ({
+						where: () =>
+							idx === 0 ? { $dynamic: () => okQuery } : Promise.resolve([]),
+					}),
+				};
+			},
 		});
 
-		const patients = await getPatientsFromDb(ORG);
+		const patients = await getPatientsFromDb(ORG, {}, mockTx);
 		assert.equal(patients.length, 1);
 		assert.equal(patients[0]?.fullName, "Иванов Иван Иванович");
 		assert.equal(patients[0]?.id, PATIENT);
 	});
 
-	test("контроль: обновление возвращает изменённую строку, когда база отвечает", async (t) => {
-		t.mock.method(db, "update", () => ({
-			set: () => ({
-				where: () => ({
-					returning: async () => [
-						{
-							id: PATIENT,
-							organizationId: ORG,
-							fullName: "Петров Пётр Петрович",
-							birthDate: null,
-							phone: null,
-							email: null,
-							notes: null,
-							administrativeProfile: null,
-							status: "active",
-							createdAt: new Date("2026-01-01T00:00:00.000Z"),
-							updatedAt: new Date("2026-01-02T00:00:00.000Z"),
-						},
-					],
+	test("контроль: обновление возвращает изменённую строку, когда база отвечает", async () => {
+		const mockTx = wrapMockTx({
+			select: () => ({
+				from: () => ({
+					where: async () => [],
 				}),
 			}),
-		}));
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [
+							{
+								id: PATIENT,
+								organizationId: ORG,
+								fullName: "Петров Пётр Петрович",
+								birthDate: null,
+								phone: null,
+								email: null,
+								notes: null,
+								administrativeProfile: null,
+								status: "active",
+								createdAt: new Date("2026-01-01T00:00:00.000Z"),
+								updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+							},
+						],
+					}),
+				}),
+			}),
+		});
 
 		const patient = await updatePatientInDb(ORG, PATIENT, {
 			fullName: "Петров Пётр Петрович",
-		} as never);
+		} as never, mockTx);
 		assert.equal(patient?.fullName, "Петров Пётр Петрович");
 	});
 
-	test("обновление чужой карточки возвращает null: строка не найдена в своей организации", async (t) => {
+	test("обновление чужой карточки возвращает null: строка не найдена в своей организации", async () => {
 		// Условие WHERE теперь содержит organizationId, поэтому чужая строка
 		// не попадает под обновление и returning() пуст.
-		t.mock.method(db, "update", () => ({
-			set: () => ({
-				where: () => ({
-					returning: async () => [],
+		const mockTx = wrapMockTx({
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [],
+					}),
 				}),
 			}),
-		}));
+		});
 
 		const patient = await updatePatientInDb(ORG, PATIENT, {
 			fullName: "Чужой",
-		} as never);
+		} as never, mockTx);
 		assert.equal(patient, null);
 	});
 });

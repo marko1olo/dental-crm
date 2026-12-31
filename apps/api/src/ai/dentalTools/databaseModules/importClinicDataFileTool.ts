@@ -13,6 +13,7 @@ import { aiLogger } from "../../aiLogger.js";
 import { isPathSafeAsync } from "../desktopSystemTools.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides } from "./domainToolGuards.js";
 import { importPatientsRows, importPricelistRows } from "./importDataHelpers.js";
 
 export * from "./csvParser.js";
@@ -102,6 +103,12 @@ export async function handleImportClinicDataFile(args: ImportClinicDataFileInput
 	}
 
 	const parsedArgs = importClinicDataFileSchema.parse(args);
+	const denied = await checkToolPermissionWithOverrides(
+		context,
+		parsedArgs.entityType === "pricelist" ? "settings.write" : "patients.write",
+		{ allowSoloDoctorOverride: true },
+	);
+	if (denied) return denied;
 	const normalizedPath = path.normalize(parsedArgs.filePath);
 
 	if (!(await isPathSafeAsync(normalizedPath))) {

@@ -291,7 +291,7 @@ function normalizeRole(rawRole: string | null | undefined): string {
 }
 
 function isSoloClinicMode(clinicMode: string | null | undefined): boolean {
-	return clinicMode === "solo_doctor" || clinicMode === "one_chair";
+	return clinicMode === "solo_doctor";
 }
 
 function canUseRoleMatrixPermission(

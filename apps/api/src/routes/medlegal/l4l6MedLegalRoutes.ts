@@ -66,7 +66,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/tax-deductions",
 		permission: MEDLEGAL_PERMISSIONS.taxRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: taxSubmissionsListQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
 			submissions: await listTaxDeductionSubmissionsInTx(
@@ -81,7 +81,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/batch-prepare",
 		permission: MEDLEGAL_PERMISSIONS.taxWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: taxBatchPrepareBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
@@ -99,7 +99,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/:id/correct",
 		permission: MEDLEGAL_PERMISSIONS.taxWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: issueTaxCorrectionBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -119,7 +119,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/:id/export-tks-zip",
 		permission: MEDLEGAL_PERMISSIONS.taxWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: exportTksZipBodySchema,
 		handler: async ({ organizationId, principal, params, body, reply }) => {
@@ -165,7 +165,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/egisz/sla-monitor",
 		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: egiszSlaMonitorQuerySchema,
 		handler: async ({ tx, organizationId, query }) =>
 			listEgiszSlaMonitorInTx(tx, organizationId, query),
@@ -175,7 +175,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/egisz/batch-sign-mo",
 		permission: MEDLEGAL_PERMISSIONS.egiszMoSign,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: egiszBatchSignMoBodySchema,
 		handler: async ({ organizationId, principal, body, reply }) => {
 			if (
@@ -208,7 +208,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/mdlp/batch-route",
 		permission: MEDLEGAL_PERMISSIONS.mdlpWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: mdlpBatchRouteBodySchema,
 		handler: async ({
 			organizationId,
@@ -248,7 +248,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/pdn-compliance",
 		permission: MEDLEGAL_PERMISSIONS.pdnRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({ tx, organizationId }) =>
 			getPdnComplianceOverviewInTx(tx, organizationId),
 	});
@@ -257,7 +257,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/generate-lna",
 		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: generatePdnLnaBundleBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
@@ -275,7 +275,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/incidents",
 		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: createPdnIncidentBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
@@ -293,7 +293,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "PATCH",
 		path: "/api/medlegal/pdn-compliance/incidents/:id",
 		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: updatePdnIncidentBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -313,7 +313,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/destruction-acts",
 		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: createPdnDestructionActBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
@@ -331,7 +331,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "GET",
 		path: "/api/medlegal/vkk-audits",
 		permission: MEDLEGAL_PERMISSIONS.vkkAuditRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({ tx, organizationId }) => ({
 			audits: await listVkkQualityAuditsInTx(tx, organizationId),
 		}),
@@ -341,7 +341,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/vkk-audits/generate",
 		permission: MEDLEGAL_PERMISSIONS.vkkAuditWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		bodySchema: generateVkkAuditBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
@@ -359,7 +359,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/dms-registries/:id/preflight-legal",
 		permission: MEDLEGAL_PERMISSIONS.dmsPreflightWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: dmsPreflightLegalBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),

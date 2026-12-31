@@ -9,6 +9,7 @@ import {
 	parseMeshLeaseHeartbeatPacket,
 } from "@dental/shared";
 import type { LanMeshLeaseHealthResult, LanMeshLogger } from "./lanMesh.types.js";
+import { isPrivateIpv4 } from "../lanDiscoveryService.js";
 import {
 	broadcastMeshUdpPacket,
 	type MeshUdpSocketState,
@@ -92,7 +93,7 @@ export function routeIncomingMeshUdpPacket(params: {
 	const lease = parseMeshLeaseHeartbeatPacket(params.msgBuffer);
 	if (lease) {
 		if (lease.masterNodeId !== params.nodeId) {
-			params.topologyManager.processMasterLeaseHeartbeat(lease, params.leaseSecret);
+			params.topologyManager.processMasterLeaseHeartbeat(lease, params.leaseSecret, Date.now());
 		}
 		return;
 	}
@@ -101,9 +102,9 @@ export function routeIncomingMeshUdpPacket(params: {
 	if (!beacon || beacon.nodeId === params.nodeId) return;
 
 	const isNew = !params.topologyManager.getPeer(beacon.nodeId);
-	params.topologyManager.processIncomingBeacon(beacon);
+	const accepted = params.topologyManager.processIncomingBeacon(beacon);
 
-	if (isNew) {
+	if (accepted && isNew && isPrivateIpv4(beacon.ip)) {
 		params.onNewPeerDiscovered(beacon.ip, beacon.port);
 	}
 }

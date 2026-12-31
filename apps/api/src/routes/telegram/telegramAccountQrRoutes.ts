@@ -7,8 +7,9 @@ import { clinics } from "../../db/schema.js";
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
 
 const TELEGRAM_ACCOUNT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

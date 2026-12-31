@@ -238,6 +238,40 @@ export async function queryNonDeletableTables(
 	return nonDeletable;
 }
 
+async function buildUserRestrictGuardClauses(
+	pgClient: pg.Client,
+): Promise<string[]> {
+	const res = await pgClient.query<{
+		src_table: string;
+		src_col: string;
+	}>(`
+		SELECT
+			src_cls.relname::text AS src_table,
+			src_att.attname::text AS src_col
+		FROM pg_constraint c
+		JOIN pg_class src_cls ON src_cls.oid = c.conrelid
+		JOIN pg_namespace src_ns ON src_ns.oid = src_cls.relnamespace
+		JOIN pg_attribute src_att ON src_att.attrelid = c.conrelid AND src_att.attnum = c.conkey[1]
+		WHERE c.contype = 'f'
+			AND c.confrelid = 'public.users'::regclass
+			AND c.confdeltype IN ('r', 'a')
+			AND array_length(c.conkey, 1) = 1
+			AND src_ns.nspname = 'public'
+			AND src_cls.relname <> 'users'
+			AND has_table_privilege(current_user, format('%I.%I', src_ns.nspname, src_cls.relname), 'SELECT')
+		ORDER BY src_cls.relname ASC, src_att.attname ASC
+	`);
+	if (res.rows.length === 0) {
+		return [
+			`NOT EXISTS (SELECT 1 FROM "public"."audit_events" AS fk_ref WHERE fk_ref."actor_user_id" = u."id")`,
+		];
+	}
+	return res.rows.map(
+		(row) =>
+			`NOT EXISTS (SELECT 1 FROM "public".${quoteIdent(row.src_table)} AS fk_ref WHERE fk_ref.${quoteIdent(row.src_col)} = u."id")`,
+	);
+}
+
 export async function clearExistingTenantDataReverseOrder(
 	pgClient: pg.Client,
 	dag: SchemaBackupDag,
@@ -265,9 +299,11 @@ export async function clearExistingTenantDataReverseOrder(
 				continue;
 			}
 			if (tableMeta.sqlName === "users") {
-				// Сохраняем пользователей, на которых ссылается WORM audit_events; поля обновятся через ON CONFLICT DO UPDATE.
+				// Сохраняем пользователей, на которых ссылаются RESTRICT/NO ACTION FK (audit_events,
+				// clinical_audit_logs, auth_recovery_tokens и любые nonDeletableTables); поля обновятся через ON CONFLICT DO UPDATE.
+				const userGuardClauses = await buildUserRestrictGuardClauses(pgClient);
 				await pgClient.query(
-					`DELETE FROM "public"."users" AS u WHERE u."organization_id" = $1 AND NOT EXISTS (SELECT 1 FROM "public"."audit_events" AS ae WHERE ae."actor_user_id" = u."id")`,
+					`DELETE FROM "public"."users" AS u WHERE u."organization_id" = $1 AND ${userGuardClauses.join(" AND ")}`,
 					[expectedOrganizationId],
 				);
 				continue;

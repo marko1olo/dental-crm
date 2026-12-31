@@ -188,7 +188,7 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 				state: "caries",
 				confirmed: false,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 		);
 
 		assert.strictEqual(res.success, false);
@@ -205,7 +205,7 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 				durationMinutes: 45,
 				confirmed: false,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 		);
 
 		assert.strictEqual(res.success, false);
@@ -221,11 +221,12 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 				discountRub: 500,
 				confirmed: false,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 		);
 
 		assert.strictEqual(res.success, false);
 		assert.strictEqual(res.status, "confirmation_required");
+		assert.ok("totalAmountRub" in res);
 		assert.strictEqual(res.totalAmountRub, 3500);
 		assert.strictEqual(res.amountKopecks, 350000);
 	});
@@ -239,11 +240,12 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 				quantity: 1,
 				confirmed: false,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 		);
 
 		assert.strictEqual(res.success, false);
 		assert.strictEqual(res.status, "confirmation_required");
+		assert.ok("totalPriceRub" in res);
 		assert.strictEqual(res.totalPriceRub, 4500);
 		assert.strictEqual(res.amountKopecks, 450000);
 	});
@@ -301,9 +303,10 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 				state: "healthy",
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, patientId: "context-pat-123", db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", patientId: "context-pat-123", db: mockDb },
 		);
 		assert.strictEqual(res.success, true);
+		assert.ok("toothNumber" in res);
 		assert.strictEqual(res.toothNumber, 21);
 	});
 
@@ -315,7 +318,7 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 					state: "healthy",
 					confirmed: true,
 				},
-				{ organizationId: TEST_ORG_ID, db: mockDb },
+				{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 			),
 			/MISSING_PATIENT_CONTEXT/,
 		);
@@ -328,9 +331,10 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 				durationMinutes: 30,
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, patientId: "33333333-3333-3333-3333-333333333333", doctorId: "44444444-4444-4444-4444-444444444444", db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", patientId: "33333333-3333-3333-3333-333333333333", doctorId: "44444444-4444-4444-4444-444444444444", db: mockDb },
 		);
 		assert.strictEqual(res.success, true);
+		assert.ok("patientId" in res);
 		assert.strictEqual(res.patientId, "33333333-3333-3333-3333-333333333333");
 		assert.strictEqual(res.doctorId, "44444444-4444-4444-4444-444444444444");
 	});
@@ -343,7 +347,7 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 					durationMinutes: 30,
 					confirmed: true,
 				},
-				{ organizationId: TEST_ORG_ID, doctorId: "context-doc-456", db: mockDb },
+				{ organizationId: TEST_ORG_ID, userRole: "owner", doctorId: "context-doc-456", db: mockDb },
 			),
 			/MISSING_PATIENT_CONTEXT/,
 		);
@@ -352,6 +356,7 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 
 describe("CRM Database AI Tools — AI-REV-10: Расчет сметы строго в целочисленных копейках (Мандат 8n)", () => {
 	const mockDb = makeToolDb({
+		select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: "pat-ok" }] }) }) }),
 		insert: () => ({ values: () => ({ returning: async () => [{ id: "inv-test-id" }] }) }),
 	});
 
@@ -366,10 +371,11 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 				discountRub: 100.50,
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb },
 		);
 
 		assert.strictEqual(res.success, true);
+		assert.ok("itemsCount" in res);
 		assert.strictEqual(res.itemsCount, 2);
 		assert.strictEqual(res.subtotalRub, 3883.66);
 		assert.strictEqual(res.discountRub, 100.50);
@@ -384,9 +390,10 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 				discountRub: 0,
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, patientId: "context-pat-inv", db: mockDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", patientId: "context-pat-inv", db: mockDb },
 		);
 		assert.strictEqual(res.success, true);
+		assert.ok("patientId" in res);
 		assert.strictEqual(res.patientId, "context-pat-inv");
 		assert.strictEqual(res.amountKopecks, 150000);
 	});
@@ -438,9 +445,10 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 				state: "caries",
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockToothDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockToothDb },
 		);
 		assert.strictEqual(res1.success, true);
+		assert.ok("surfaces" in res1);
 		assert.deepStrictEqual(res1.surfaces, ["M", "O"]);
 		assert.deepStrictEqual(updatedSurfaces, ["M", "O"]);
 
@@ -453,9 +461,10 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 				surfaces: ["D"],
 				confirmed: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockToothDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockToothDb },
 		);
 		assert.strictEqual(res2.success, true);
+		assert.ok("surfaces" in res2);
 		assert.deepStrictEqual(res2.surfaces, ["M", "O", "D"]);
 		assert.deepStrictEqual(updatedSurfaces, ["M", "O", "D"]);
 	});
@@ -481,7 +490,8 @@ describe("CRM Database AI Tools — Поиск пациентов и парси�
 			}),
 		});
 
-		const res = await handlePatientSearch({ query: "Иванов", limit: 10 }, { organizationId: TEST_ORG_ID, db: mockDb });
+		const res = await handlePatientSearch({ query: "Иванов", limit: 10 }, { organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb });
+		assert.ok("found" in res);
 		assert.strictEqual(res.found, true);
 		assert.strictEqual(res.totalCount, 1);
 		assert.strictEqual(res.patients[0]?.fullName, "Иванов Иван Иванович");
@@ -568,8 +578,9 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 		});
 		const fallbackResult = await handleSearchServices(
 			{ codeOrName: "A16.07.002", category: "all" },
-			{ organizationId: TEST_ORG_ID, db: emptyClinicDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: emptyClinicDb },
 		);
+		assert.ok("found" in fallbackResult);
 		assert.strictEqual(fallbackResult.found, true);
 		assert.ok(fallbackResult.totalCount >= 1);
 		assert.strictEqual(fallbackResult.results[0]?.source, "standard_catalog");
@@ -594,8 +605,9 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 		});
 		const clinicResult = await handleSearchServices(
 			{ codeOrName: "кариес", category: "therapy" },
-			{ organizationId: TEST_ORG_ID, db: clinicDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: clinicDb },
 		);
+		assert.ok("found" in clinicResult);
 		assert.strictEqual(clinicResult.found, true);
 		assert.strictEqual(clinicResult.results[0]?.source, "clinic_pricelist");
 		assert.strictEqual(clinicResult.results[0]?.priceKopecks, 450000);
@@ -628,14 +640,16 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 			}),
 		});
 
-		const emptyEmr = await handleGetPatientEmr({}, { organizationId: TEST_ORG_ID, db: emrDb });
+		const emptyEmr = await handleGetPatientEmr({}, { organizationId: TEST_ORG_ID, userRole: "owner", db: emrDb });
+		assert.ok("found" in emptyEmr);
 		assert.strictEqual(emptyEmr.found, false);
 		assert.ok(emptyEmr.message?.includes("patientId"));
 
 		const emr = await handleGetPatientEmr(
 			{ patientId: "22222222-2222-2222-2222-222222222222" },
-			{ organizationId: TEST_ORG_ID, db: emrDb },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: emrDb },
 		);
+		assert.ok("found" in emr);
 		assert.strictEqual(emr.found, true);
 		assert.strictEqual(emr.patient?.fullName, "Петрова Анна Сергеевна");
 		assert.strictEqual(emr.toothStates?.length, 1);

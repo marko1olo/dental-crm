@@ -27,7 +27,7 @@ import {
 	updatePatientAdministrativeProfile as updatePatientAdministrativeProfileInMemory,
 	updatePatient as updatePatientInMemory,
 } from "../../sampleData.js";
-import { dbRaw, type TenantDb, transactionStorage } from "../client.js";
+import { type TenantDb, transactionStorage } from "../client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { patientAccountBalancesRub } from "./patientBalanceAndDebtsQuery.js";
@@ -42,15 +42,6 @@ export function useInMemory(): boolean {
 	return !explicitProductionModeActive() && process.env.DENTAL_STATE_PERSISTENCE === "off";
 }
 
-function hasDirectDbMocks(): boolean {
-	return (
-		Object.hasOwn(dbRaw, "select") ||
-		Object.hasOwn(dbRaw, "insert") ||
-		Object.hasOwn(dbRaw, "update") ||
-		Object.hasOwn(dbRaw, "delete")
-	);
-}
-
 async function withPatientTenantExecutor<T>(
 	organizationId: string,
 	mode: "read" | "write",
@@ -60,7 +51,6 @@ async function withPatientTenantExecutor<T>(
 	if (tx) return fn(tx);
 	const activeTx = transactionStorage.getStore();
 	if (activeTx) return fn(activeTx);
-	if (hasDirectDbMocks()) return fn(dbRaw);
 	return mode === "read"
 		? withTenantReadCtx(organizationId, fn)
 		: withTenantWriteCtx(organizationId, fn);

@@ -6,7 +6,8 @@
  * - create_clinic_follow_up_task: создание задачи напоминания/обзвона по пациенту в PG18 (2-фазный Guard).
  */
 
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksToRub, resolveValidIanaTimeZone } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, inArray, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -24,6 +25,13 @@ import {
 	type DentalToolEntry,
 } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import {
+	buildForbiddenOutcome,
+	checkCashboxStaffAllowed,
+	checkToolPermissionWithOverrides,
+	effectiveUserRole,
+	type ToolErrorOutcome,
+} from "./domainToolGuards.js";
 
 export const getPatientBillingSchema = z
 	.object({
@@ -67,7 +75,13 @@ export interface PatientBillingResult {
 export async function handleGetPatientBilling(
 	args: GetPatientBillingInput,
 	context: DentalToolContext,
-): Promise<PatientBillingResult> {
+): Promise<PatientBillingResult | ToolErrorOutcome> {
+	const staffDenied = checkCashboxStaffAllowed(context, "счета и баланс пациента");
+	if (staffDenied) return staffDenied;
+	const permDenied = await checkToolPermissionWithOverrides(context, "finance.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const patientId = args.patientId || context.patientId;
 	if (!patientId) {
 		throw new Error(
@@ -116,7 +130,7 @@ export async function handleGetPatientBilling(
 
 			let totalInvoicedKop = 0n;
 			for (const inv of invoiceRows) {
-				if (inv.status !== "cancelled" && inv.status !== "refunded") {
+				if (inv.status !== "cancelled" && inv.status !== "refunded" && inv.status !== "voided") {
 					totalInvoicedKop += inv.totalPriceKopecks;
 				}
 			}
@@ -239,14 +253,43 @@ export interface ClinicOpsSnapshotResult {
 export async function handleGetClinicOpsSnapshot(
 	args: GetClinicOpsSnapshotInput,
 	context: DentalToolContext,
-): Promise<ClinicOpsSnapshotResult> {
+): Promise<ClinicOpsSnapshotResult | ToolErrorOutcome> {
+	if (!effectiveUserRole(context)) {
+		return buildForbiddenOutcome("Роль сотрудника не определена. Авторизуйтесь для просмотра сводки клиники.");
+	}
 	const orgId = context.organizationId;
 	const limit = args.limitPerSection ?? 10;
-	const enabled = new Set(
+	const requested =
 		args.sections && args.sections.length > 0
 			? args.sections
-			: (["lab_orders", "low_stock", "tasks", "alerts"] as const),
-	);
+			: (["lab_orders", "low_stock", "tasks", "alerts"] as const);
+	const enabled = new Set<string>();
+	let firstDenied: ToolErrorOutcome | null = null;
+	const clinDenied =
+		requested.includes("lab_orders") || requested.includes("alerts")
+			? await checkToolPermissionWithOverrides(context, "clinical.read", { allowSoloDoctorOverride: true })
+			: null;
+	const invDenied = requested.includes("low_stock")
+		? await checkToolPermissionWithOverrides(context, "inventory.read", { allowSoloDoctorOverride: true })
+		: null;
+	const commDenied = requested.includes("tasks")
+		? await checkToolPermissionWithOverrides(context, "communications.read", { allowSoloDoctorOverride: true })
+		: null;
+	for (const sec of requested) {
+		if (sec === "lab_orders" || sec === "alerts") {
+			if (clinDenied) firstDenied = firstDenied ?? clinDenied;
+			else enabled.add(sec);
+		} else if (sec === "low_stock") {
+			if (invDenied) firstDenied = firstDenied ?? invDenied;
+			else enabled.add(sec);
+		} else if (sec === "tasks") {
+			if (commDenied) firstDenied = firstDenied ?? commDenied;
+			else enabled.add(sec);
+		}
+	}
+	if (enabled.size === 0) {
+		return firstDenied ?? buildForbiddenOutcome("Нет прав на просмотр запрошенных разделов сводки клиники.");
+	}
 
 	return withToolTenantDb(
 		context,
@@ -453,7 +496,11 @@ export interface CreateClinicFollowUpTaskResult {
 export async function handleCreateClinicFollowUpTask(
 	args: CreateClinicFollowUpTaskInput,
 	context: DentalToolContext,
-): Promise<CreateClinicFollowUpTaskResult> {
+): Promise<CreateClinicFollowUpTaskResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "communications.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const patientId = args.patientId || context.patientId;
 	if (!patientId) {
 		throw new Error(
@@ -466,6 +513,9 @@ export async function handleCreateClinicFollowUpTask(
 	}
 
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
+		const tz = resolveValidIanaTimeZone(
+			context.clinicTimezone ?? context.uiContext?.clinicTimezone,
+		);
 		return {
 			success: false,
 			taskId: "",
@@ -473,7 +523,7 @@ export async function handleCreateClinicFollowUpTask(
 			title: args.title,
 			dueAt: dueDate.toISOString(),
 			status: "confirmation_required",
-			message: `Требуется подтверждение создания задачи «${args.title}» со сроком ${dueDate.toLocaleString("ru-RU")}.`,
+			message: `Требуется подтверждение создания задачи «${args.title}» со сроком ${formatInClinicTz(dueDate, tz, "DD.MM.YYYY HH:mm")} (${tz}).`,
 		};
 	}
 

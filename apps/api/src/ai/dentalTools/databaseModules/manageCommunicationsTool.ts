@@ -294,7 +294,7 @@ export async function handleManageCommunications(
 					const optedIn = records.some(
 						(r) =>
 							r.scope === "marketing" &&
-							(r.channel === args.channel || r.channel === "sms") &&
+							r.channel === args.channel &&
 							r.state === "granted",
 					);
 					if (!optedIn) {

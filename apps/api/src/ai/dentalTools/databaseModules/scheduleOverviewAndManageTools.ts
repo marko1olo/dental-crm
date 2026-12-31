@@ -11,6 +11,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { appointments, chairs, patients, users } from "../../../db/schema.js";
@@ -25,6 +26,7 @@ import {
 	type DentalToolEntry,
 } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 
 const APPOINTMENT_STATUS_VALUES = [
 	"planned",
@@ -109,7 +111,11 @@ export interface GetScheduleOverviewResult {
 export async function handleGetScheduleOverview(
 	args: GetScheduleOverviewInput,
 	context: DentalToolContext,
-): Promise<GetScheduleOverviewResult> {
+): Promise<GetScheduleOverviewResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 	const daysAhead = args.daysAhead ?? 1;
 
@@ -269,7 +275,11 @@ export interface UpdateAppointmentResult {
 export async function handleUpdateAppointment(
 	args: UpdateAppointmentInput,
 	context: DentalToolContext,
-): Promise<UpdateAppointmentResult> {
+): Promise<UpdateAppointmentResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "schedule.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 
 	if (!args.status && !args.newStartTime && args.comment === undefined) {
@@ -285,9 +295,12 @@ export async function handleUpdateAppointment(
 	}
 
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
+		const fallbackTz = resolveValidIanaTimeZone(
+			context.clinicTimezone ?? context.uiContext?.clinicTimezone,
+		);
 		const changeParts: string[] = [];
 		if (args.status) changeParts.push(`статус «${STATUS_LABELS_RU[args.status]}»`);
-		if (parsedNewStart) changeParts.push(`перенос на ${parsedNewStart.toLocaleString("ru-RU")}`);
+		if (parsedNewStart) changeParts.push(`перенос на ${formatInClinicTz(parsedNewStart, fallbackTz, "DD.MM.YYYY HH:mm")} (${fallbackTz})`);
 		if (args.comment !== undefined) changeParts.push("обновление комментария");
 		return {
 			success: false,
@@ -301,6 +314,9 @@ export async function handleUpdateAppointment(
 	}
 
 	return withToolTenantDb(context, async (tx) => {
+		const tz = resolveValidIanaTimeZone(
+			context.clinicTimezone ?? (await clinicTimeZone(orgId, tx)),
+		);
 		const [existing] = await tx
 			.select()
 			.from(appointments)
@@ -379,7 +395,7 @@ export async function handleUpdateAppointment(
 			status: updated.status,
 			startsAt: updated.startsAt.toISOString(),
 			endsAt: updated.endsAt.toISOString(),
-			message: `Запись обновлена: статус «${STATUS_LABELS_RU[updated.status as AppointmentStatusValue] ?? updated.status}», время ${updated.startsAt.toLocaleString("ru-RU")}.`,
+			message: `Запись обновлена: статус «${STATUS_LABELS_RU[updated.status as AppointmentStatusValue] ?? updated.status}», время ${formatInClinicTz(updated.startsAt, tz, "DD.MM.YYYY HH:mm")} (${tz}).`,
 		};
 	});
 }

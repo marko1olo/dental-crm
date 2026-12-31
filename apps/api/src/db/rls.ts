@@ -144,6 +144,20 @@ export function onTenantTxCommit(fn: PostCommitHook): void {
 	}
 }
 
+export async function runDetachedWithoutTx<T>(
+	callback: () => Promise<T>,
+): Promise<T> {
+	return bypassScope.run(false, () =>
+		strictUnscopedDbTrapStorage.run(false, () =>
+			tenantAlsStorage.run(undefined, () =>
+				postCommitStorage.run(undefined, () =>
+					transactionStorage.run(undefined, callback),
+				),
+			),
+		),
+	);
+}
+
 /**
  * Executes `callback` in a completely detached PostgreSQL transaction and clean
  * AsyncLocalStorage scope (`transactionStorage`, `postCommitStorage`, `bypassScope`
@@ -210,10 +224,10 @@ export async function withSavepoint<T>(
  * The transaction guarantees that set_config and all subsequent queries
  * share the same pg connection — making RLS policies effective.
  *
- * REENTRANCY. `server.ts` installs an `onRoute` hook that auto-wraps EVERY
- * route handler in withTenantCtx whenever `request.tenantId` is set, so a
- * handler that also calls withTenantCtx explicitly (or calls a service that
- * does) nests. Without the guard below each nested call would open a SECOND
+ * REENTRANCY. Route handlers registered through `routeFactories.ts` (note: the
+ * legacy global `onRoute` auto-wrapper was removed in `lifecycleHooks.ts:241-242`)
+ * wrap tenant requests in `withTenantReadCtx`/`withTenantWriteCtx`; calling a
+ * service that also enters `withTenant*Ctx` nests. Without the guard below each nested call would open a SECOND
  * transaction, checking out a second connection from a pool of 10 while the
  * outer one is still held — halving effective capacity and, once the pool is
  * saturated, deadlocking: every held connection waits for a connection that

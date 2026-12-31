@@ -252,6 +252,12 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
 		title: "Проведение возвратов денежных средств",
 		description: "Операции возврата прихода и коррекции ошибочно пробитых чеков.",
 	},
+	{
+		key: "billing.discounts_unlimited",
+		module: "finance_cashier",
+		title: "Скидки врача до 100%",
+		description: "Право назначать скидку при приёме без дополнительного согласования.",
+	},
 	// Финансовая аналитика и отчетность
 	{
 		key: "finance.reports_pnl",
@@ -350,6 +356,7 @@ export const GRANULAR_ROLE_MATRIX: Record<
 		"patients.manage": "full",
 		"finance.cashier_operations": "full",
 		"finance.refunds": "full",
+		"billing.discounts_unlimited": "full",
 		"finance.reports_pnl": "full",
 		"finance.tariffs_manage": "full",
 		"payroll.view_own": "full",
@@ -374,6 +381,7 @@ export const GRANULAR_ROLE_MATRIX: Record<
 		"patients.manage": "full",
 		"finance.cashier_operations": "read",
 		"finance.refunds": "none",
+		"billing.discounts_unlimited": "full",
 		"finance.reports_pnl": "read",
 		"finance.tariffs_manage": "read",
 		"payroll.view_own": "full",
@@ -398,6 +406,7 @@ export const GRANULAR_ROLE_MATRIX: Record<
 		"patients.manage": "read",
 		"finance.cashier_operations": "none",
 		"finance.refunds": "none",
+		"billing.discounts_unlimited": "full",
 		"finance.reports_pnl": "none", // Строгая изоляция финансов клиники!
 		"finance.tariffs_manage": "read",
 		"payroll.view_own": "own", // Видит только свою сдельную выработку
@@ -518,6 +527,7 @@ export const GRANULAR_ROLE_MATRIX: Record<
 		"patients.manage": "read",
 		"finance.cashier_operations": "full",
 		"finance.refunds": "full",
+		"billing.discounts_unlimited": "none",
 		"finance.reports_pnl": "full",
 		"finance.tariffs_manage": "full",
 		"payroll.view_own": "full",

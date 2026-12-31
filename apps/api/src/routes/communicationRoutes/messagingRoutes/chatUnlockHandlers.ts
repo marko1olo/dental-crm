@@ -5,7 +5,8 @@ import { ChatLockService } from "../../../services/communications/ChatLockServic
 import { chatIdParamSchema, unlockChatBodySchema } from "../types.js";
 
 const CHAT_UNLOCK_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 export function registerChatUnlockHandlers(app: FastifyInstance): void {

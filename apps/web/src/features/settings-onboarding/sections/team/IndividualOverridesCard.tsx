@@ -14,11 +14,11 @@ const OVERRIDABLE_PERMISSION_KEYS: readonly string[] = [
 	"clinical.treatment_plans.manage",
 	"billing.discounts_unlimited",
 	"patients.pii_full",
-	"billing.cashbox",
+	"finance.cashier_operations",
 	"finance.reports_pnl",
 	"payroll.view_all_staff",
 	"payroll.manage_rates",
-	"settings.manage",
+	"settings.clinic_manage",
 ];
 
 export interface IndividualOverridesCardProps {

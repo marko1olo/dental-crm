@@ -23,9 +23,17 @@ const SCRATCH_IMPORT_DIR = path.join(process.cwd(), "scratch", "test_clinic_impo
 
 const DESKTOP_CTX: DentalToolContext = {
 	organizationId: TEST_ORG_ID,
+	userRole: "owner",
 	runtimeMode: "desktop_native",
 	allowLocalExecution: true,
 };
+
+type SetupResult = Awaited<ReturnType<typeof handleConfigureClinicSetup>>;
+type SetupSuccess = Extract<SetupResult, { clinicName: string }>;
+function assertSetupSuccess(res: SetupResult): asserts res is SetupSuccess {
+	assert.strictEqual(res.success, true);
+	assert.ok("clinicName" in res, `Expected setup success result, got: ${JSON.stringify(res)}`);
+}
 
 /**
  * Вспомогательный мок-генератор базы данных PostgreSQL Drizzle ORM для тестов configure_clinic_setup и import_clinic_data_file
@@ -159,10 +167,10 @@ describe("Инструмент configure_clinic_setup — Автономная �
 					defaultPort: "USB/COM2",
 				},
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertSetupSuccess(res);
 		assert.strictEqual(res.clinicName, "Стоматология Доктора Смирнова");
 		assert.strictEqual(res.clinicMode, "solo_doctor");
 		assert.strictEqual(res.chairsConfigured, 1);
@@ -201,10 +209,10 @@ describe("Инструмент configure_clinic_setup — Автономная �
 				doctors: [{ fullName: "Врач Превью", specialty: "therapist" }],
 				dryRun: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertSetupSuccess(res);
 		assert.strictEqual(res.dryRun, true);
 		assert.strictEqual(res.timezone, "Europe/Samara");
 		assert.strictEqual(mockDb.store.organizationsUpdated.length, 0);
@@ -234,10 +242,10 @@ describe("Инструмент configure_clinic_setup — Автономная �
 				},
 				activateStandardPricelist: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertSetupSuccess(res);
 		assert.strictEqual(res.clinicMode, "small_clinic");
 		assert.strictEqual(res.chairsConfigured, 3);
 		assert.strictEqual(res.doctorsRegistered, 3);
@@ -260,7 +268,7 @@ describe("Инструмент configure_clinic_setup — Автономная �
 				chairsCount: 2,
 				doctors: [{ fullName: "Врач Новый", specialty: "universal" }],
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 		const res2 = await handleConfigureClinicSetup(
 			{
@@ -268,11 +276,11 @@ describe("Инструмент configure_clinic_setup — Автономная �
 				chairsCount: 2,
 				doctors: [{ fullName: "Врач Новый", specialty: "universal" }],
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
-		assert.strictEqual(res1.success, true);
-		assert.strictEqual(res2.success, true);
+		assertSetupSuccess(res1);
+		assertSetupSuccess(res2);
 		assert.strictEqual(res2.timezone, "Asia/Yekaterinburg");
 		assert.strictEqual(res2.shiftsScheduled, 0);
 		assert.strictEqual(res2.servicesActivated, 0);
@@ -391,7 +399,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				entityType: "pricelist",
 				fileFormat: "csv",
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);
@@ -414,7 +422,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				filePath: csvPricelistSemi,
 				entityType: "pricelist",
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);
@@ -433,7 +441,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				filePath: jsonPricelist,
 				entityType: "pricelist",
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);
@@ -456,7 +464,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				filePath: csvPatients,
 				entityType: "patients",
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);
@@ -476,7 +484,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				filePath: jsonPatients,
 				entityType: "patients",
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);
@@ -494,7 +502,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 				entityType: "pricelist",
 				dryRun: true,
 			},
-			{ organizationId: TEST_ORG_ID, db: mockDb as any },
+			{ organizationId: TEST_ORG_ID, userRole: "owner", db: mockDb as any },
 		);
 
 		assertImportSuccess(res);

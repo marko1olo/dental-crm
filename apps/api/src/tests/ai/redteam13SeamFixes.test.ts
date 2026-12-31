@@ -381,9 +381,10 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 				serviceTitle: "Осмотр",
 				confirmed: true,
 			},
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, undoBatchId },
+			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, userRole: "owner", undoBatchId },
 		);
 		assert.equal(createdAppt.success, true);
+		assert.ok("appointmentId" in createdAppt);
 
 		const apptCallId = `call_appt_${generateUuidV7().slice(0, 8)}`;
 		manager.registerPending(
@@ -650,8 +651,9 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 			baseCtx,
 		);
 		assert.equal(invRes.success, true);
+		assert.ok("invoiceId" in invRes);
 
-		// Verify 3 distinct entity types in undo ledger
+		// Verify 4 distinct entity types in undo ledger (tooth_states, visits, patient_invoices, treatment_items)
 		const ledgerBefore = await withTenantReadCtx(ORG_ID, (tx) =>
 			listUndoItemsForBatch(tx, ORG_ID, undoBatchId),
 		);
@@ -659,12 +661,13 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 		assert.equal(entityTypes.has("tooth_states"), true);
 		assert.equal(entityTypes.has("visits"), true);
 		assert.equal(entityTypes.has("patient_invoices"), true);
+		assert.equal(entityTypes.has("treatment_items"), true);
 
 		// Execute single batch undo
 		const undoRes = await withTenantWriteCtx(ORG_ID, (tx) =>
 			executeBatchUndo(tx, ORG_ID, DOCTOR_ID, undoBatchId, "batch_strict"),
 		);
-		assert.equal(undoRes.revertedCount, 3, `Expected 3 reverted items, got ${JSON.stringify(undoRes)}`);
+		assert.equal(undoRes.revertedCount, 4, `Expected 4 reverted items, got ${JSON.stringify(undoRes)}`);
 		assert.equal(undoRes.skippedCount, 0);
 
 		// Verify PG18 state restored cleanly
@@ -712,9 +715,10 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 				quantity: 1,
 				confirmed: true,
 			},
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID },
+			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, userRole: "owner" },
 		);
 		assert.equal(recRes.success, true);
+		assert.ok("unitPriceKopecks" in recRes);
 		assert.equal(recRes.unitPriceKopecks, 123456);
 		assert.equal(recRes.totalPriceKopecks, 123456);
 		assert.equal(recRes.totalPriceFormatted, formatKopecksToRub(123456n));
@@ -768,12 +772,15 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 		const apptUndoBatch = generateUuidV7();
 		const created = await handleCreateAppointment(
 			{ patientId: PATIENT_ID, doctorId: DOCTOR_ID, startTime: "2026-12-27T11:00:00Z", durationMinutes: 30, confirmed: true },
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID },
+			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, userRole: "owner" },
 		);
-		await handleUpdateAppointment(
+		assert.equal(created.success, true);
+		assert.ok("appointmentId" in created);
+		const updRes = await handleUpdateAppointment(
 			{ appointmentId: created.appointmentId, status: "arrived", newStartTime: "2026-12-27T13:30:00Z", confirmed: true },
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, undoBatchId: apptUndoBatch },
+			{ organizationId: ORG_ID, userId: DOCTOR_ID, doctorId: DOCTOR_ID, userRole: "owner", undoBatchId: apptUndoBatch },
 		);
+		assert.equal(updRes.success, true);
 		await withTenantWriteCtx(ORG_ID, (tx) => executeBatchUndo(tx, ORG_ID, DOCTOR_ID, apptUndoBatch, "batch_strict"));
 		const [revertedAppt] = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx.select().from(appointments).where(and(eq(appointments.organizationId, ORG_ID), eq(appointments.id, created.appointmentId))),

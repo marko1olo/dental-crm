@@ -17,7 +17,7 @@
 
 import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { findConflictingTimeReservation } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
-import { onTenantTxCommit, runDetachedInTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, runDetachedWithoutTx, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { appointments } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
@@ -265,9 +265,7 @@ export function scheduleOnAppointmentSlotFreedInTx(
 		return;
 	}
 	onTenantTxCommit(() => {
-		void runDetachedInTenantCtx(input.organizationId, async () =>
-			runAppointmentSlotFreed(input),
-		).catch((err: unknown) => {
+		void runDetachedWithoutTx(() => runAppointmentSlotFreed(input)).catch((err: unknown) => {
 			logger.warn(
 				{ err: safeLogError(err), organizationId: input.organizationId, appointmentId: input.appointmentId },
 				"[scheduleOnAppointmentSlotFreedInTx] Detached execution failed",

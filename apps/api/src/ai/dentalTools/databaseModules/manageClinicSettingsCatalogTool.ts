@@ -8,6 +8,8 @@
 
 import fsPromises from "node:fs/promises";
 import path from "node:path";
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -31,6 +33,7 @@ import {
 	backupsDirectory,
 	createTenantEncryptedBackup,
 } from "../../../services/backupWorker.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	applySettingsDiffBatch,
 	searchClinicSettingsForActor,
@@ -42,6 +45,7 @@ import {
 	type DentalToolEntry,
 } from "../types.js";
 import {
+	buildConflictOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkOwnerOrAdminPermission,
@@ -507,21 +511,8 @@ export async function handleManageClinicSettingsCatalog(
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;
-			const startIso = args.startTime
-				? new Date(args.startTime).toISOString()
-				: args.date
-					? `${args.date}T00:00:00.000Z`
-					: "";
-			const endIso = args.endTime
-				? new Date(args.endTime).toISOString()
-				: args.date
-					? `${args.date}T23:59:59.000Z`
-					: "";
-			if (!startIso || !endIso || Number.isNaN(Date.parse(startIso)) || Number.isNaN(Date.parse(endIso))) {
+			if (!args.date && (!args.startTime || !args.endTime)) {
 				return buildValidationOutcome("Укажите date (YYYY-MM-DD) или пару startTime/endTime.");
-			}
-			if (Date.parse(endIso) <= Date.parse(startIso)) {
-				return buildValidationOutcome("Время окончания резерва должно быть позже времени начала.");
 			}
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -530,6 +521,24 @@ export async function handleManageClinicSettingsCatalog(
 			);
 			if (guard) return guard;
 			return withTenantWriteCtx(orgId, async (tx) => {
+				const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+				const dayBounds = args.date ? getClinicDayBoundsUtc(args.date, tz) : null;
+				const startIso = args.startTime
+					? new Date(args.startTime).toISOString()
+					: dayBounds
+						? dayBounds.startUtc.toISOString()
+						: "";
+				const endIso = args.endTime
+					? new Date(args.endTime).toISOString()
+					: dayBounds
+						? new Date(dayBounds.endUtc.getTime() - 1).toISOString()
+						: "";
+				if (!startIso || !endIso || Number.isNaN(Date.parse(startIso)) || Number.isNaN(Date.parse(endIso))) {
+					return buildValidationOutcome("Укажите date (YYYY-MM-DD) или пару startTime/endTime.");
+				}
+				if (Date.parse(endIso) <= Date.parse(startIso)) {
+					return buildValidationOutcome("Время окончания резерва должно быть позже времени начала.");
+				}
 				const [created] = await tx
 					.insert(scheduleTimeReservations)
 					.values({
@@ -550,6 +559,7 @@ export async function handleManageClinicSettingsCatalog(
 					success: true,
 					reservationId: created.id,
 					chairName: created.chairName,
+					timezone: tz,
 					startTime: created.startTime,
 					endTime: created.endTime,
 					note: created.note,
@@ -707,12 +717,18 @@ export async function handleManageClinicSettingsCatalog(
 			const backups: Array<{ filename: string; sizeBytes: number; updatedAt: string }> = [];
 			try {
 				const entries = await fsPromises.readdir(backupDir);
-				const tenantToken = orgId.toLowerCase();
+				const expectedPrefix = `org_${orgId.toLowerCase()}_`;
 				for (const name of entries) {
-					if (!name.endsWith(".enc") && !name.endsWith(".dentetb2") && !name.endsWith(".json.gz")) {
+					const lower = name.toLowerCase();
+					if (
+						!lower.endsWith(".dentalbackup") &&
+						!lower.endsWith(".enc") &&
+						!lower.endsWith(".dentetb2") &&
+						!lower.endsWith(".json.gz")
+					) {
 						continue;
 					}
-					if (name.includes("org_") && !name.toLowerCase().includes(tenantToken)) {
+					if (!lower.startsWith(expectedPrefix)) {
 						continue;
 					}
 					const st = await fsPromises.stat(path.join(backupDir, name));
@@ -753,7 +769,12 @@ export async function handleManageClinicSettingsCatalog(
 			const backupRes = await createTenantEncryptedBackup(orgId, {
 				sanitizeForSupport: args.sanitizeForSupport,
 			});
-			const createdFilename = backupRes.filePath ? path.basename(backupRes.filePath) : "backup.enc";
+			if (!backupRes.success) {
+				return buildConflictOutcome(
+					`Не удалось создать резервную копию: ${backupRes.error ?? "проверьте ключ шифрования и доступ к базе"}.`,
+				);
+			}
+			const createdFilename = backupRes.filePath ? path.basename(backupRes.filePath) : "backup.dentalbackup";
 			return {
 				success: true,
 				mode: "create",

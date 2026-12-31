@@ -39,17 +39,8 @@ export function isLockStale(
 }
 
 export function shouldEvictIdempotencyStatus(statusCode: number): boolean {
-	return (
-		statusCode >= 500 ||
-		statusCode === 400 ||
-		statusCode === 401 ||
-		statusCode === 403 ||
-		statusCode === 404 ||
-		statusCode === 408 ||
-		statusCode === 409 ||
-		statusCode === 422 ||
-		statusCode === 429
-	);
+	// Cache strictly 2xx responses; never cache 4xx (incl. 412/413/415/423/451) or 5xx/3xx for 24h.
+	return statusCode < 200 || statusCode >= 300;
 }
 
 // Bounded TTL + LRU cache for intra-process fast-path deduplication

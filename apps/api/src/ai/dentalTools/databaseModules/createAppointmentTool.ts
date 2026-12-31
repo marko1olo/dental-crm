@@ -16,6 +16,7 @@ import {
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 
 export const createAppointmentSchema = z.object({
 	patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
@@ -43,7 +44,14 @@ export interface CreateAppointmentResult {
 	readonly message: string;
 }
 
-export async function handleCreateAppointment(args: CreateAppointmentInput, context: DentalToolContext): Promise<CreateAppointmentResult> {
+export async function handleCreateAppointment(
+	args: CreateAppointmentInput,
+	context: DentalToolContext,
+): Promise<CreateAppointmentResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "schedule.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const patientId = args.patientId || context.patientId;
 	if (!patientId) {
 		throw new Error("MISSING_PATIENT_CONTEXT: Не указан пациент (patientId отсутствует в аргументах и контексте)");

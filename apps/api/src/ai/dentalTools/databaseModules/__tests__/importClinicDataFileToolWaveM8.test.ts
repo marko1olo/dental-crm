@@ -27,6 +27,7 @@ const TMP_DIR = path.join(process.cwd(), "scratch", "test_import_m8");
 
 const DESKTOP_CTX: DentalToolContext = {
 	organizationId: TEST_ORG_ID,
+	userRole: "owner",
 	runtimeMode: "desktop_native",
 	allowLocalExecution: true,
 };

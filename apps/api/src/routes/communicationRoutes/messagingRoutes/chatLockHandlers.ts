@@ -7,7 +7,8 @@ import { ChatLockService } from "../../../services/communications/ChatLockServic
 import { chatIdParamSchema, lockChatBodySchema } from "../types.js";
 
 const CHAT_LOCK_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 async function resolveOperatorAgentName(

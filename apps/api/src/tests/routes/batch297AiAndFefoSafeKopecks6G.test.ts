@@ -710,6 +710,7 @@ describe("Batch297: AI tools & FEFO requireSafeKopecksNumber fail-closed (PG18 +
 			},
 			ctxOk,
 		);
+		assert.ok("unitPriceKopecks" in okRec);
 		assert.equal(okRec.unitPriceKopecks, 300_025);
 		assert.equal(okRec.totalPriceKopecks, 600_050);
 		assert.equal(okRec.amountKopecks, 600_050);
@@ -743,12 +744,13 @@ describe("Batch297: AI tools & FEFO requireSafeKopecksNumber fail-closed (PG18 +
 			RangeError,
 		);
 
-		const labPaidOk = (await handleManageInventoryLab(
+		// Fake comment-only payment on bare labOrderId must be rejected cleanly
+		const labPaidRefused = (await handleManageInventoryLab(
 			{ action: "pay_order", labOrderId: LAB_OK, note: "Безнал", confirmed: true },
 			ctxOk,
-		)) as { success: boolean; amountKopecks?: string };
-		assert.equal(labPaidOk.success, true);
-		assert.equal(labPaidOk.amountKopecks, "350000");
+		)) as { success: boolean; code?: string };
+		assert.equal(labPaidRefused.success, false);
+		assert.equal(labPaidRefused.code, "CONFLICT");
 
 		const ctxOvf = makeCtx(ORG_OVF, USER_OVF, PAT_OVF);
 		await assert.rejects(

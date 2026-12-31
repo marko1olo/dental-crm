@@ -4,8 +4,9 @@ import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactori
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 
 const TELEGRAM_BOT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {

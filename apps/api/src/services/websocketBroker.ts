@@ -10,17 +10,26 @@ import {
 } from "../db/client.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
 import {
 	type ClinicalAccessExtra,
 	evaluateClinicalAccess,
 	stripDiagnosisPayload,
 } from "../security/medicalSecrecyWarden.js";
+import { invalidateRoleMatrixCache } from "../security/permissionsModules/permissionGuards.js";
 import { ValkeyPubSubBridge } from "./valkeyPubSubBridge.js";
 
 const logger = createApiLogger("wsBroker");
 
 const PG_CHANNEL_REALTIME = "dente_realtime_events";
 const PG_CHANNEL_SESSION_REVOKED = "dente_session_revoked";
+const PG_CHANNEL_SETTINGS_CHANGED = "dente_settings_changed";
+
+const pgSettingsChangedSchema = z.object({
+	organizationId: z.string().min(1),
+	batchId: z.string().optional(),
+	keys: z.array(z.string()).optional(),
+});
 const MAX_PG_NOTIFY_BYTES = 7500;
 const PRESENCE_TTL_MS = 45_000;
 
@@ -92,7 +101,7 @@ export function resolveWsPubSubConfig(
 			mode: "degraded_pgbouncer_no_direct",
 			transport: "none",
 			warning:
-				"PGBOUNCER_TRANSACTION_MODE=1 is active without DATABASE_DIRECT_URL or VALKEY_URL; cross-replica WebSocket Pub/Sub disabled (configure DATABASE_DIRECT_URL or VALKEY_URL)",
+				"PGBOUNCER_TRANSACTION_MODE=1 is active without DATABASE_DIRECT_URL or VALKEY_URL; cross-replica realtime Pub/Sub disabled (configure DATABASE_DIRECT_URL or VALKEY_URL)",
 		};
 	}
 
@@ -360,7 +369,7 @@ export class WebsocketBrokerInstance {
 			this.pubSubMode = "valkey_pubsub";
 			const bridge = new ValkeyPubSubBridge({
 				url: config.connectionString,
-				channels: [PG_CHANNEL_REALTIME, PG_CHANNEL_SESSION_REVOKED],
+				channels: [PG_CHANNEL_REALTIME, PG_CHANNEL_SESSION_REVOKED, PG_CHANNEL_SETTINGS_CHANGED],
 				onMessage: (channel, payload) => {
 					this.handlePgNotification(channel, payload);
 				},
@@ -450,6 +459,7 @@ export class WebsocketBrokerInstance {
 				await client.connect();
 				await client.query(`LISTEN "${PG_CHANNEL_REALTIME}"`);
 				await client.query(`LISTEN "${PG_CHANNEL_SESSION_REVOKED}"`);
+				await client.query(`LISTEN "${PG_CHANNEL_SETTINGS_CHANGED}"`);
 				if (!this.pgBridgeWanted) {
 					await client.end().catch((err: unknown) => {
 						logger.debug({ err: safeLogError(err) }, "WS PG bridge stopped during connect");
@@ -539,12 +549,36 @@ export class WebsocketBrokerInstance {
 		if (channel === PG_CHANNEL_SESSION_REVOKED) {
 			const parsed = pgSessionRevokedSchema.safeParse(rawJson);
 			if (!parsed.success) return;
+			// Always bust replica-local staffSessionCache (30s TTL) on cross-process revocation.
+			invalidateStaffSessionCache(
+				parsed.data.userId ?? null,
+				parsed.data.organizationId,
+			);
 			if (parsed.data.sourceBrokerId === this.brokerInstanceId) return;
 			this.disconnectUserLocal(
 				parsed.data.organizationId,
 				parsed.data.userId,
 				parsed.data.reason,
 			);
+			return;
+		}
+
+		if (channel === PG_CHANNEL_SETTINGS_CHANGED) {
+			const parsed = pgSettingsChangedSchema.safeParse(rawJson);
+			if (!parsed.success) return;
+			invalidateRoleMatrixCache(parsed.data.organizationId);
+			const touchesRbac =
+				!parsed.data.keys ||
+				parsed.data.keys.some(
+					(key) =>
+						key.includes("rbac") ||
+						key.includes("role_matrix") ||
+						key.includes("roleMatrix") ||
+						key.includes("permission"),
+				);
+			if (touchesRbac) {
+				invalidateStaffSessionCache(undefined, parsed.data.organizationId);
+			}
 			return;
 		}
 

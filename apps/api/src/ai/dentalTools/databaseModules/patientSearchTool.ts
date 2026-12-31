@@ -6,8 +6,10 @@
 import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { patients } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 
 export const patientSearchSchema = z.object({
 	query: z.string().min(1, "Поисковый запрос обязателен").describe("ФИО, номер телефона или номер карты пациента"),
@@ -29,9 +31,16 @@ export interface PatientSearchResult {
 	}[];
 }
 
-export async function handlePatientSearch(args: PatientSearchInput, context: DentalToolContext): Promise<PatientSearchResult> {
+export async function handlePatientSearch(
+	args: PatientSearchInput,
+	context: DentalToolContext,
+): Promise<PatientSearchResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "patients.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
-	const searchPattern = `%${args.query.trim()}%`;
+	const searchPattern = `%${escapeLikePattern(args.query.trim())}%`;
 	const limit = args.limit ?? 10;
 
 	const rows = await withToolTenantDb(context, async (activeDb) =>

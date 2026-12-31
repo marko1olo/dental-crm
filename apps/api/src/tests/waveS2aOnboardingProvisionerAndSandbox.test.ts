@@ -300,10 +300,11 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 				selectedServiceCodes: ["B01.065.001"],
 				dryRun: true,
 			},
-			{ organizationId: ORG_AI_ID },
+			{ organizationId: ORG_AI_ID, userRole: "owner" },
 		);
 
 		assert.strictEqual(dryRes.success, true);
+		assert.ok("dryRun" in dryRes);
 		assert.strictEqual(dryRes.dryRun, true);
 		assert.strictEqual(dryRes.timezone, "Asia/Yekaterinburg");
 		assert.strictEqual(dryRes.servicesActivated, 1);
@@ -333,10 +334,11 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 				selectedServiceCodes: ["B01.065.001"],
 				dryRun: false,
 			},
-			{ organizationId: ORG_AI_ID },
+			{ organizationId: ORG_AI_ID, userRole: "owner" },
 		);
 
 		assert.strictEqual(applyRes.success, true);
+		assert.ok("dryRun" in applyRes);
 		assert.strictEqual(applyRes.dryRun, false);
 		assert.strictEqual(applyRes.timezone, "Asia/Yekaterinburg");
 		assert.ok(applyRes.shiftsScheduled >= 20 && applyRes.shiftsScheduled <= 23);
@@ -352,8 +354,9 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 				selectedServiceCodes: ["B01.065.001"],
 				dryRun: false,
 			},
-			{ organizationId: ORG_AI_ID },
+			{ organizationId: ORG_AI_ID, userRole: "owner" },
 		);
+		assert.ok("shiftsScheduled" in secondRes);
 		assert.strictEqual(secondRes.shiftsScheduled, 0);
 		assert.strictEqual(secondRes.servicesActivated, 0);
 

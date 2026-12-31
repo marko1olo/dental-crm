@@ -14,7 +14,6 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../../core/routeFactories.js";
-import { dbRaw } from "../../../db/client.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -113,7 +112,7 @@ export async function registerProdoctorovRouteEndpoints(
 			handler: async ({ runTenantReadTx, request, reply }) => {
 				const clinicExternalId = readStringProp(request.query, "clinicExternalId");
 				if (clinicExternalId) {
-					const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+					const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 					if (!integration || !integration.isActive) {
 						reply.status(404).send({
 							error: "ClinicIntegrationNotFound",
@@ -157,7 +156,7 @@ export async function registerProdoctorovRouteEndpoints(
 					return;
 				}
 
-				const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+				const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 				if (!integration || !integration.isActive) {
 					reply.status(404).send({
 						error: "ClinicIntegrationNotFound",
@@ -192,7 +191,7 @@ export async function registerProdoctorovRouteEndpoints(
 
 				const clinicExternalId = readStringProp(request.query, "clinicExternalId");
 				if (clinicExternalId) {
-					const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+					const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 					if (!integration || !integration.isActive) {
 						reply.status(404).send({
 							error: "ClinicIntegrationNotFound",
@@ -249,7 +248,7 @@ export async function registerProdoctorovRouteEndpoints(
 					return;
 				}
 
-				const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+				const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 				if (!integration || !integration.isActive) {
 					reply.status(404).send({
 						error: "ClinicIntegrationNotFound",
@@ -292,7 +291,7 @@ export async function registerProdoctorovRouteEndpoints(
 		const payload = parsedPayload.data;
 		const clinicExternalId = payload.clinicExternalId;
 		if (clinicExternalId) {
-			const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+			const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 			if (!integration || !integration.isActive) {
 				reply.status(404).send({
 					error: "ClinicIntegrationNotFound",
@@ -358,7 +357,7 @@ export async function registerProdoctorovRouteEndpoints(
 			return;
 		}
 
-		const integration = await findIntegrationByClinicExternalId(dbRaw, clinicExternalId);
+		const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
 		if (!integration || !integration.isActive) {
 			reply.status(404).send({
 				error: "ClinicIntegrationNotFound",

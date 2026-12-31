@@ -4,8 +4,9 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
 
 const TELEGRAM_ACCOUNT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 const disconnectAccountBodySchema = z
 	.object({

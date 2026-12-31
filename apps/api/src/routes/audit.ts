@@ -167,7 +167,7 @@ async function isSoloDoctorOrganization(organizationId: string): Promise<boolean
 			.where(eq(organizations.id, organizationId))
 			.limit(1),
 	);
-	return org?.clinicMode === "solo_doctor" || org?.clinicMode === "one_chair";
+	return org?.clinicMode === "solo_doctor";
 }
 
 async function resolveAuditReadAllowed(

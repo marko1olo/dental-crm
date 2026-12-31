@@ -300,18 +300,27 @@ export class LanMeshTopologyManager {
 		lease: MasterLeaseHeartbeat,
 		secret?: string | undefined,
 		now?: number | undefined,
+		peerEndpoint?: { readonly ip: string; readonly port: number } | undefined,
 	): { accepted: boolean; reason?: string | undefined } {
+		const effectiveNow = now ?? Date.now();
 		const verification = verifyMasterLeaseHeartbeat(lease, {
 			secret: secret || this.leaseSecret,
 			expectedClinicId: this.clinicId,
-			now: now ?? lease.issuedAt,
+			now: effectiveNow,
 		});
 
 		if (!verification.valid) {
 			return { accepted: false, reason: verification.reason };
 		}
 
-		this.lastMasterHeartbeatAt = lease.issuedAt || Date.now();
+		if (lease.term < this.currentTerm) {
+			return {
+				accepted: false,
+				reason: `Stale lease term ${lease.term} < current term ${this.currentTerm}`,
+			};
+		}
+
+		this.lastMasterHeartbeatAt = lease.issuedAt || effectiveNow;
 		this.consecutiveMissedHeartbeats = 0;
 		this.activeLease = lease;
 
@@ -326,23 +335,23 @@ export class LanMeshTopologyManager {
 		}
 		this.activeMasterId = lease.masterNodeId;
 
-		// Ensure master is registered in peer table as online
+		// Ensure master is registered in peer table as online without fabricating a loopback address.
 		const existingPeer = this.peers.get(lease.masterNodeId);
 		if (existingPeer) {
 			this.peers.set(lease.masterNodeId, {
 				...existingPeer,
 				status: "online",
-				lastSeen: lease.issuedAt || Date.now(),
+				lastSeen: lease.issuedAt || effectiveNow,
 			});
-		} else {
+		} else if (peerEndpoint) {
 			this.peers.set(lease.masterNodeId, {
 				nodeId: lease.masterNodeId,
 				role: "master",
-				ip: "127.0.0.1",
-				port: 4100,
+				ip: peerEndpoint.ip,
+				port: peerEndpoint.port,
 				appVersion: lease.appVersion,
 				schemaVersion: lease.schemaVersion,
-				lastSeen: lease.issuedAt || Date.now(),
+				lastSeen: lease.issuedAt || effectiveNow,
 				status: "online",
 			});
 		}

@@ -88,7 +88,7 @@ export interface DoctorMappingItemDto {
  * Категорический запрет на утечку мульти-тенантности: если не найдено, возвращает null.
  */
 export async function findIntegrationByClinicExternalId(
-	_tx: TenantDb,
+	_tx: TenantDb | undefined,
 	clinicExternalId: string,
 ): Promise<MedflexIntegration | null> {
 	if (!clinicExternalId || typeof clinicExternalId !== "string") {

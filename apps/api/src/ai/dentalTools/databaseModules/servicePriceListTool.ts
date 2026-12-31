@@ -8,8 +8,10 @@ import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 import { STANDARD_SERVICE_CATALOG, standardServiceCatalog } from "./serviceCatalogData.js";
 
 export * from "./serviceCatalogData.js";
@@ -40,10 +42,17 @@ export interface SearchServicesResult {
 	}[];
 }
 
-export async function handleSearchServices(args: SearchServicesInput, context: DentalToolContext): Promise<SearchServicesResult> {
+export async function handleSearchServices(
+	args: SearchServicesInput,
+	context: DentalToolContext,
+): Promise<SearchServicesResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "patients.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 	const query = args.codeOrName.trim();
-	const searchPattern = `%${query}%`;
+	const searchPattern = `%${escapeLikePattern(query)}%`;
 
 	// 1. Поиск в прейскуранте клиники (serviceCatalogItems) с обязательным RLS-контекстом
 	const clinicItems = await withToolTenantDb(context, async (activeDb) =>

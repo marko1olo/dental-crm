@@ -4,15 +4,23 @@
  */
 
 import { allocateGlobalDiscountCents, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
-import { invoiceItems, patientInvoices, treatmentItems } from "../../../db/schema.js";
+import { invoiceItems, patientInvoices, patients, treatmentItems } from "../../../db/schema.js";
 import {
 	projectPatientInvoiceSnapshot,
+	projectTreatmentItemSnapshot,
 	recordAiActionUndoEntry,
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { kopecksToRub, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
+import {
+	buildForbiddenOutcome,
+	checkToolPermissionWithOverrides,
+	effectiveUserRole,
+	type ToolErrorOutcome,
+} from "./domainToolGuards.js";
 
 export const createInvoiceDraftSchema = z
 	.object({
@@ -59,7 +67,25 @@ export interface CreateInvoiceDraftResult {
 	readonly message: string;
 }
 
-export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, context: DentalToolContext): Promise<CreateInvoiceDraftResult> {
+export async function handleCreateInvoiceDraft(
+	args: CreateInvoiceDraftInput,
+	context: DentalToolContext,
+): Promise<CreateInvoiceDraftResult | ToolErrorOutcome> {
+	const role = effectiveUserRole(context);
+	if (!role) {
+		return buildForbiddenOutcome("Роль сотрудника не определена. Авторизуйтесь для формирования счёта.");
+	}
+	const clinicalDenied = await checkToolPermissionWithOverrides(context, "clinical.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (clinicalDenied) {
+		const financeDenied = await checkToolPermissionWithOverrides(context, "finance.write", {
+			allowSoloDoctorOverride: true,
+		});
+		if (financeDenied) {
+			return financeDenied;
+		}
+	}
 	const orgId = context.organizationId;
 	const patientId = args.patientId || context.patientId;
 	if (!patientId) {
@@ -128,6 +154,15 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			throw new Error("MISSING_PATIENT_CONTEXT: Не указан пациент");
 		}
 
+		const [pat] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.limit(1);
+		if (!pat) {
+			throw new Error("PATIENT_NOT_FOUND_IN_ORG: Пациент не найден в текущей клинике.");
+		}
+
 		const [inserted] = await tx
 			.insert(patientInvoices)
 			.values({
@@ -135,7 +170,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				patientId,
 				visitId: args.visitId ?? null,
 				totalPriceKopecks: totalKopecks,
-				status: "pending",
+				status: "draft",
 			})
 			.returning();
 
@@ -147,6 +182,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			processedItems.map((item, idx) => ({ id: String(idx), amountCents: item.lineKopecks })),
 			discountKopecks,
 		);
+		const insertedTreatItems: Array<typeof treatmentItems.$inferSelect> = [];
 
 		for (let i = 0; i < processedItems.length; i++) {
 			const item = processedItems[i];
@@ -173,23 +209,46 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			});
 
 			// Сохраняем черновик позиции плана без пометки факта оказания услуги
-			await tx.insert(treatmentItems).values({
-				organizationId: orgId,
-				patientId,
-				visitId: args.visitId ?? null,
-				invoiceId: inserted.id,
-				title: item.title,
-				toothCode: item.toothCode ?? null,
-				quantity: String(item.qtyNumber),
-				priceKopecks: netLineKopecks,
-				unitPriceKopecks: item.unitKopecks,
-				discountKopecks: itemDiscountKop,
-				status: "proposed",
-			});
+			const [createdTreat] = await tx
+				.insert(treatmentItems)
+				.values({
+					organizationId: orgId,
+					patientId,
+					visitId: args.visitId ?? null,
+					invoiceId: inserted.id,
+					title: item.title,
+					toothCode: item.toothCode ?? null,
+					quantity: String(item.qtyNumber),
+					priceKopecks: netLineKopecks,
+					unitPriceKopecks: item.unitKopecks,
+					discountKopecks: itemDiscountKop,
+					status: "proposed",
+				})
+				.returning();
+			if (createdTreat) {
+				insertedTreatItems.push(createdTreat);
+			}
 		}
 
 		const effectiveDoctorId = context.doctorId || context.userId;
 		if (context.undoBatchId && effectiveDoctorId && !context.db) {
+			for (const createdTreat of insertedTreatItems) {
+				await recordAiActionUndoEntry(tx, {
+					organizationId: orgId,
+					undoBatchId: context.undoBatchId,
+					copilotSessionId: context.copilotSessionId ?? null,
+					visitId: args.visitId ?? context.activeVisitId ?? null,
+					patientId,
+					doctorId: effectiveDoctorId,
+					toolName: "create_invoice_draft",
+					actionSummaryRu: `Позиция черновика счёта: ${createdTreat.title}`,
+					entityType: "treatment_items",
+					entityId: createdTreat.id,
+					operationKind: "insert",
+					beforeSnapshot: null,
+					afterSnapshot: projectTreatmentItemSnapshot(createdTreat),
+				});
+			}
 			await recordAiActionUndoEntry(tx, {
 				organizationId: orgId,
 				undoBatchId: context.undoBatchId,

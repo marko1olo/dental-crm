@@ -583,10 +583,11 @@ describe("Helium-198 Copilot, Voice, Portal, Kiosk & Budget Security Suite (PG18
 					discountKopecks: 1000,
 					confirmed: true,
 				},
-				{ organizationId: ORG_A, db: tx },
+				{ organizationId: ORG_A, userRole: "owner", db: tx },
 			),
 		);
 		assert.equal(res.success, true);
+		assert.ok("invoiceId" in res);
 
 		const [invRow, itemsRows, treatRows] = await withFixtureTenant(ORG_A, async (tx) => {
 			const [inv] = await tx

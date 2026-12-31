@@ -11,8 +11,12 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
+import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
+	cashBoxes,
+	cashBoxShifts,
+	cashOperations,
 	inventoryItems,
 	inventorySuppliers,
 	labOrders,
@@ -24,6 +28,7 @@ import {
 	sterilizationLogs,
 	stockBatches,
 } from "../../../db/schema.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { saveShiftAutoclaveRecords } from "../../../routes/sanpin/regulatoryExportModules/shiftCloseAutoclaveSaver.js";
 import { fefoStockService } from "../../../services/inventory/fefoStockService.js";
 import { reconcileLabSettlementActPayment } from "../../../services/labExchange/labSettlementService.js";
@@ -188,6 +193,7 @@ export const manageInventoryLabSchema = z.discriminatedUnion("action", [
 		actId: z.string().uuid().optional(),
 		labOrderId: z.string().uuid().optional(),
 		bankStatementTxId: z.string().uuid().optional(),
+		cashBoxId: z.string().uuid().optional(),
 		amountKopecks: z.number().int().positive().optional(),
 		note: z.string().trim().max(400).optional(),
 		confirmed: z.boolean().optional(),
@@ -689,16 +695,17 @@ export async function handleManageInventoryLab(
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
 				context,
-				`оплата лаборатории (${args.actId ?? args.labOrderId})`,
+				args.actId ? "оплата акта сверки лаборатории" : "оплата наряда лаборатории",
 			);
 			if (guard) return guard;
+			const operatorId = context.userId ?? context.doctorId ?? null;
 			return withTenantWriteCtx(orgId, async (tx) => {
 				if (args.actId && args.bankStatementTxId) {
 					const reconciled = await reconcileLabSettlementActPayment(
 						tx,
 						orgId,
 						args.actId,
-						context.userId ?? context.doctorId ?? null,
+						operatorId,
 						{
 							bankStatementTxId: args.bankStatementTxId,
 						},
@@ -713,6 +720,8 @@ export async function handleManageInventoryLab(
 					};
 				}
 				if (args.actId) {
+					const now = new Date();
+					const openPeriod = await assertAccountingPeriodOpen(tx, orgId, now);
 					const [act] = await tx
 						.select()
 						.from(labSettlementActs)
@@ -727,25 +736,128 @@ export async function handleManageInventoryLab(
 						return buildConflictOutcome("Акт сверки лаборатории уже оплачен.");
 					}
 					if (act.status !== "approved") {
-						return buildConflictOutcome("Оплатить можно только утверждённый акт сверки (approved).");
+						return buildConflictOutcome("Оплатить можно только утверждённый акт сверки.");
+					}
+					if (!args.cashBoxId) {
+						return buildValidationOutcome(
+							"Укажите bankStatementTxId (строка банковской выписки) или cashBoxId (счёт списания) для реальной проводки оплаты акта.",
+						);
+					}
+					if (args.amountKopecks === undefined) {
+						return buildValidationOutcome(
+							"Укажите amountKopecks, точно совпадающий с суммой к оплате по акту сверки.",
+						);
+					}
+					const netPayableKop = BigInt(
+						requireSafeKopecksNumber(act.netPayableKopecks, "netPayableKopecks"),
+					);
+					const requestedKop = BigInt(
+						requireSafeKopecksNumber(args.amountKopecks, "amountKopecks"),
+					);
+					if (requestedKop !== netPayableKop) {
+						return buildConflictOutcome(
+							`Сумма оплаты (${formatMoney(requestedKop).formatted}) не совпадает с суммой акта (${formatMoney(netPayableKop).formatted}).`,
+						);
+					}
+					// Lock cash_boxes before cash_box_shifts (canonical lock order)
+					const [box] = await tx
+						.select()
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.id, args.cashBoxId), eq(cashBoxes.organizationId, orgId)))
+						.orderBy(asc(cashBoxes.id))
+						.for("update")
+						.limit(1);
+					if (!box) {
+						return buildNotFoundOutcome("Указанный кассовый счёт списания не найден.");
+					}
+					if (box.balanceKopecks < netPayableKop) {
+						return buildConflictOutcome(
+							`Недостаточно средств на счёте «${box.name}»: доступно ${formatMoney(box.balanceKopecks).formatted}.`,
+						);
+					}
+					const [activeShift] = await tx
+						.select()
+						.from(cashBoxShifts)
+						.where(
+							and(
+								eq(cashBoxShifts.organizationId, orgId),
+								eq(cashBoxShifts.cashBoxId, box.id),
+								eq(cashBoxShifts.status, "open"),
+							),
+						)
+						.orderBy(asc(cashBoxShifts.id))
+						.for("update")
+						.limit(1);
+					const nextBalance = box.balanceKopecks - netPayableKop;
+					await tx
+						.update(cashBoxes)
+						.set({ balanceKopecks: nextBalance, updatedAt: now })
+						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, orgId)));
+					if (activeShift) {
+						await tx
+							.update(cashBoxShifts)
+							.set({
+								expenseTotalKopecks: activeShift.expenseTotalKopecks + netPayableKop,
+								updatedAt: now,
+							})
+							.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
+					}
+					const [cashOp] = await tx
+						.insert(cashOperations)
+						.values({
+							organizationId: orgId,
+							cashBoxId: box.id,
+							shiftId: activeShift?.id ?? null,
+							operationType: "expense",
+							amountKopecks: netPayableKop,
+							balanceBeforeKopecks: box.balanceKopecks,
+							balanceAfterKopecks: nextBalance,
+							reasonId: null,
+							reasonCode: 10,
+							reasonText: `Оплата акта лаборатории №${act.actNumber}${args.note ? `: ${args.note}` : ""}`,
+							operatorId,
+							metadata: {
+								source: "assistant",
+								labSettlementActId: act.id,
+								actNumber: act.actNumber,
+								...(args.note ? { note: args.note } : {}),
+							},
+						})
+						.returning({ id: cashOperations.id });
+					if (!cashOp) {
+						return buildConflictOutcome("Не удалось провести расходную операцию по кассе.");
 					}
 					const [updated] = await tx
 						.update(labSettlementActs)
 						.set({
 							status: "paid",
-							paidAt: new Date(),
+							postingPeriodYm: openPeriod.periodMonth,
+							paidAt: now,
 							notes: args.note ? `${act.notes ? `${act.notes}\n` : ""}${args.note}` : act.notes,
-							updatedAt: new Date(),
+							updatedAt: now,
 						})
 						.where(and(eq(labSettlementActs.id, act.id), eq(labSettlementActs.organizationId, orgId)))
 						.returning();
+					await recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "lab_settlement_act",
+							entityId: act.id,
+							action: "pay_order",
+							actorUserId: operatorId,
+							reason: `cashOp=${cashOp.id}:cashBox=${box.id}:amount=${netPayableKop.toString()}`,
+						},
+						tx,
+					);
 					return {
 						success: true,
 						actId: updated?.id ?? act.id,
+						cashOperationId: cashOp.id,
+						cashBoxId: box.id,
 						status: updated?.status ?? "paid",
-						netPayableKopecks: act.netPayableKopecks.toString(),
-						netPayableFormatted: formatMoney(act.netPayableKopecks).formatted,
-						message: `Акт сверки №${act.actNumber} на сумму ${formatMoney(act.netPayableKopecks).formatted} отмечен оплаченным.`,
+						netPayableKopecks: netPayableKop.toString(),
+						netPayableFormatted: formatMoney(netPayableKop).formatted,
+						message: `Акт сверки №${act.actNumber} оплачен на сумму ${formatMoney(netPayableKop).formatted} со счёта «${box.name}».`,
 					};
 				}
 				const orderId = args.labOrderId ?? "";
@@ -759,27 +871,18 @@ export async function handleManageInventoryLab(
 				if (!order) {
 					return buildNotFoundOutcome("Зуботехнический наряд не найден.");
 				}
-				const paidKop =
-					args.amountKopecks !== undefined
-						? BigInt(requireSafeKopecksNumber(args.amountKopecks, "amountKopecks"))
-						: BigInt(requireSafeKopecksNumber(order.labCostKopecks, "labCostKopecks"));
-				const [updatedOrder] = await tx
-					.update(labOrders)
-					.set({
-						labComments: args.note
-							? `${order.labComments ? `${order.labComments}\n` : ""}Оплачено: ${args.note}`
-							: `${order.labComments ? `${order.labComments}\n` : ""}Оплата зафиксирована`,
-						updatedAt: new Date(),
-					})
-					.where(and(eq(labOrders.id, order.id), eq(labOrders.organizationId, orgId)))
-					.returning();
-				return {
-					success: true,
-					labOrderId: updatedOrder?.id ?? order.id,
-					amountKopecks: paidKop.toString(),
-					amountFormatted: formatMoney(paidKop).formatted,
-					message: `Оплата по наряду ${order.id} (${formatMoney(paidKop).formatted}) зафиксирована.`,
-				};
+				// Validate safe integer kopecks bounds before returning domain conflict
+				if (args.amountKopecks !== undefined) {
+					requireSafeKopecksNumber(args.amountKopecks, "amountKopecks");
+				} else {
+					requireSafeKopecksNumber(order.labCostKopecks, "labCostKopecks");
+				}
+				if (order.status === "cancelled") {
+					return buildConflictOutcome("Нельзя оплатить отменённый зуботехнический наряд.");
+				}
+				return buildConflictOutcome(
+					"Прямая отметка оплаты наряда в комментарии отключена. Утвердите акт сверки лаборатории и оплатите его по actId с банковской выпиской (bankStatementTxId) или кассовым счётом (cashBoxId).",
+				);
 			});
 		}
 	}

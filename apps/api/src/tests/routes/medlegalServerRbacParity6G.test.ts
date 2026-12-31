@@ -1393,7 +1393,9 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 			invalidateRoleMatrixCache(ORG_SMALL);
 		}
 
-		// one_chair mode grants full solo doctor parity
+		// Fail-closed parity (Audit14 / DEFAULT_CLINIC_MODE='one_chair'):
+		// one_chair must NOT escalate a hired doctor to solo_doctor on tax-deductions;
+		// explicit solo_doctor continues to grant access.
 		try {
 			await withFixtureTenant(ORG_SOLO, async (tx) => {
 				await tx
@@ -1406,7 +1408,7 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 				url: "/api/medlegal/tax-deductions",
 				headers: soloDoctorHeaders,
 			});
-			assert.equal(oneChairTax.statusCode, 200, "one_chair solo doctor must access tax-deductions");
+			assert.equal(oneChairTax.statusCode, 403, "one_chair must stay fail-closed for doctor on tax-deductions");
 		} finally {
 			await withFixtureTenant(ORG_SOLO, async (tx) => {
 				await tx
@@ -1415,6 +1417,12 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 					.where(eq(organizations.id, ORG_SOLO));
 			});
 		}
+		const explicitSoloTax = await app.inject({
+			method: "GET",
+			url: "/api/medlegal/tax-deductions",
+			headers: soloDoctorHeaders,
+		});
+		assert.equal(explicitSoloTax.statusCode, 200, "explicit solo_doctor must access tax-deductions");
 	});
 
 	it("6. Enforces visit ownership for non-solo doctors (evidence-score, signing-packets, CDA, EGISZ send), splits clinic EGISZ settings/bulk ops from single-visit CDA, and blocks call_center from PEP signing", async () => {

@@ -100,7 +100,7 @@ export class LanP2PDispatcher {
 		recordSeenMessage(this.seenMessageIds, m.messageId);
 		let ok = broadcastViaChannel(this.broadcastChannel, m);
 		if (sendViaWebSocket(this.wsManager.webSocket, m)) ok = true;
-		if (relayMessageToPeers(m, this.nodeId, this.customFetch)) ok = true;
+		if (relayMessageToPeers(m, this.nodeId, this.customFetch, this.organizationId)) ok = true;
 		return ok;
 	}
 

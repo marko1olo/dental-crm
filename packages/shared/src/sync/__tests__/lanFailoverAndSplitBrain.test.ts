@@ -199,7 +199,7 @@ describe("1. Dynamic Master Lease & Heartbeat Failover", () => {
 			secret: leaseSecret,
 			issuedAt: t0,
 		});
-		doctor1.processMasterLeaseHeartbeat(initialLease, leaseSecret);
+		doctor1.processMasterLeaseHeartbeat(initialLease, leaseSecret, t0);
 
 		// Add Doctor 2 peer
 		doctor1.processIncomingBeacon({
@@ -266,7 +266,10 @@ describe("1. Dynamic Master Lease & Heartbeat Failover", () => {
 			secret: leaseSecret,
 			issuedAt: t0,
 		});
-		doctor2.processMasterLeaseHeartbeat(receptionLease, leaseSecret);
+		doctor2.processMasterLeaseHeartbeat(receptionLease, leaseSecret, t0, {
+			ip: "192.168.1.10",
+			port: 4100,
+		});
 
 		// Reception goes silent for 11 seconds
 		doctor2.checkMasterLeaseHealth(t0 + 11000);
@@ -282,7 +285,7 @@ describe("1. Dynamic Master Lease & Heartbeat Failover", () => {
 			secret: leaseSecret,
 			issuedAt: t0 + 20000,
 		});
-		const result = doctor2.processMasterLeaseHeartbeat(returningLease, leaseSecret);
+		const result = doctor2.processMasterLeaseHeartbeat(returningLease, leaseSecret, t0 + 20000);
 		assert.strictEqual(result.accepted, true);
 
 		// Doctor 2 relinquished temporary master back to Reception
@@ -724,8 +727,14 @@ describe("4. End-to-End Multi-PC Clinic Partition & Split-Brain Healing Simulati
 
 		// Initial lease emitted by Reception Server
 		const lease1 = receptionTopology.createLeaseHeartbeat(simTime);
-		doctor1Topology.processMasterLeaseHeartbeat(lease1, leaseSecret);
-		doctor2Topology.processMasterLeaseHeartbeat(lease1, leaseSecret);
+		doctor1Topology.processMasterLeaseHeartbeat(lease1, leaseSecret, simTime, {
+			ip: "192.168.1.10",
+			port: 4100,
+		});
+		doctor2Topology.processMasterLeaseHeartbeat(lease1, leaseSecret, simTime, {
+			ip: "192.168.1.10",
+			port: 4100,
+		});
 
 		// Discovery beacons exchanged
 		doctor1Topology.processIncomingBeacon({
@@ -808,10 +817,18 @@ describe("4. End-to-End Multi-PC Clinic Partition & Split-Brain Healing Simulati
 
 		// ── STEP 4: RECEPTION SERVER RECOVERS & RECONVERGENCE EXECUTES ─────────────
 		simTime += 5000;
-		// Reception returns with Term 2 lease
-		const returningLease = receptionTopology.createLeaseHeartbeat(simTime);
-		doctor1Topology.processMasterLeaseHeartbeat(returningLease, leaseSecret);
-		doctor2Topology.processMasterLeaseHeartbeat(returningLease, leaseSecret);
+		// Reception returns with Term 2 lease (fresh returning master topology at next term)
+		const returningMasterLease = createMasterLeaseHeartbeat({
+			masterNodeId: "reception-server",
+			clinicId,
+			term: 2,
+			schemaVersion: 182,
+			appVersion: "2.4.0",
+			secret: leaseSecret,
+			issuedAt: simTime,
+		});
+		doctor1Topology.processMasterLeaseHeartbeat(returningMasterLease, leaseSecret, simTime);
+		doctor2Topology.processMasterLeaseHeartbeat(returningMasterLease, leaseSecret, simTime);
 
 		// Temporary Master role relinquished
 		assert.strictEqual(doctor2Topology.isTemporaryMasterActive(), false);

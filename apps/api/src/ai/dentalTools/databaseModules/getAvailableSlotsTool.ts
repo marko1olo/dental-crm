@@ -15,6 +15,7 @@ import { appointments } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+import { checkToolPermissionWithOverrides, type ToolErrorOutcome } from "./domainToolGuards.js";
 
 export const getAvailableSlotsSchema = z.object({
 	date: z.string().optional().describe("Дата для поиска свободных слотов (ГГГГ-ММ-ДД или ISO строка). По умолчанию сегодня."),
@@ -44,7 +45,11 @@ export interface GetAvailableSlotsResult {
 export async function handleGetAvailableSlots(
 	args: GetAvailableSlotsInput,
 	context: DentalToolContext,
-): Promise<GetAvailableSlotsResult> {
+): Promise<GetAvailableSlotsResult | ToolErrorOutcome> {
+	const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) return permDenied;
 	const orgId = context.organizationId;
 	const doctorId = args.doctorId || context.doctorId || undefined;
 	const duration = args.durationMinutes ?? 30;

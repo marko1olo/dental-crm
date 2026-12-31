@@ -4,8 +4,9 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
 
 const TELEGRAM_ACCOUNT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 export function registerTelegramAccountVerifyCodeRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {

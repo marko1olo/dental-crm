@@ -155,9 +155,13 @@ export const HUMAN_PERM_TITLES: Readonly<
 		title: "Скидки врача до 100%",
 		desc: "Право назначать скидку при приёме без дополнительного согласования.",
 	},
-	"billing.cashbox": {
+	"finance.cashier_operations": {
 		title: "Приём оплат и выдача чеков",
-		desc: "Проведение оплат на кассе, оформление возвратов и чеков пациентам.",
+		desc: "Проведение наличных, безналичных оплат, использование депозитов и выдача фискальных чеков.",
+	},
+	"settings.clinic_manage": {
+		title: "Настройки клиники и безопасности",
+		desc: "Изменение реквизитов, интеграций, прав доступа и журналов аудита.",
 	},
 };
 
@@ -187,7 +191,7 @@ export const SUPER_PERMISSIONS_MAP: Record<string, SuperPermissionInfo> = {
 		hint: "Позволяет врачу назначать любые скидки на приёме без согласования.",
 		isCritical: false,
 	},
-	"settings.manage": {
+	"settings.clinic_manage": {
 		badge: "Настройки безопасности",
 		hint: "Изменение реквизитов, прав доступа и журналов аудита.",
 		isCritical: true,
@@ -207,12 +211,12 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"patients.pii_full": "none",
 		"finance.reports_pnl": "none",
 		"finance.tariffs_manage": "read",
-		"billing.cashbox": "none",
+		"finance.cashier_operations": "none",
 		"billing.discounts_unlimited": "none",
 		"payroll.view_own": "own",
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
-		"settings.manage": "none",
+		"settings.clinic_manage": "none",
 	},
 	lab_technician: {
 		"clinical.records.view": "own",
@@ -224,12 +228,12 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"patients.pii_full": "none",
 		"finance.reports_pnl": "none",
 		"finance.tariffs_manage": "none",
-		"billing.cashbox": "none",
+		"finance.cashier_operations": "none",
 		"billing.discounts_unlimited": "none",
 		"payroll.view_own": "own",
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
-		"settings.manage": "none",
+		"settings.clinic_manage": "none",
 	},
 	system_admin: {
 		"clinical.records.view": "none",
@@ -241,12 +245,12 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"patients.pii_full": "none",
 		"finance.reports_pnl": "none",
 		"finance.tariffs_manage": "read",
-		"billing.cashbox": "none",
+		"finance.cashier_operations": "none",
 		"billing.discounts_unlimited": "none",
 		"payroll.view_own": "own",
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
-		"settings.manage": "full",
+		"settings.clinic_manage": "full",
 	},
 };
 
@@ -336,7 +340,7 @@ export function buildPresetOverrides(
 		}),
 		assistant: restrictedMap(base.assistant, {
 			"patients.pii_full": "none",
-			"billing.cashbox": "none",
+			"finance.cashier_operations": "none",
 		}),
 		marketer: restrictedMap(base.marketer, {
 			"patients.pii_full": "none",

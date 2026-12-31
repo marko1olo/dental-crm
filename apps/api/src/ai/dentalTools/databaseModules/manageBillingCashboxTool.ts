@@ -11,10 +11,15 @@
  * - Payment, refund, shift close, and expense recording are HARD_LOCK actions (2-phase confirm).
  */
 
-import { calculatePercentDiscountKopecksBigInt, kopecksToRubles } from "@dental/shared";
+import {
+	allocateGlobalDiscountCents,
+	calculatePercentDiscountKopecksBigInt,
+	kopecksToRubles,
+} from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
+import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -28,14 +33,18 @@ import {
 	installmentContracts,
 	installmentTranches,
 	insuranceContracts,
+	invoiceItems,
 	patientInvoices,
 	patients,
+	treatmentItems,
 } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import { reconcileSingleShift } from "../../../routes/cashbox/cashboxShiftModules/shiftReconciliationEngine.js";
 import { executeCashRefundTransaction } from "../../../routes/cashbox/refundModules/refundExecutionEngine.js";
 import { checkAndAutoCloseExpiredShifts } from "../../../routes/shifts/shiftAutoCloseService.js";
+import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -73,6 +82,29 @@ const HARD_LOCK_ACTIONS = new Set([
 	"issue_invoice",
 	"void_invoice",
 ]);
+
+function parseQuantityMilliBigInt(raw: string | number | null): bigint {
+	if (raw === null || raw === undefined) return 1000n;
+	const text = typeof raw === "number" ? (Number.isFinite(raw) ? raw.toString() : "1") : String(raw).trim();
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+	if (!match || !match[1]) return 1000n;
+	const whole = BigInt(match[1]);
+	const fracPadded = (match[2] ?? "").padEnd(4, "0");
+	let milli = whole * 1000n + BigInt(fracPadded.slice(0, 3));
+	if (Number(fracPadded[3] ?? "0") >= 5) {
+		milli += 1n;
+	}
+	return milli > 0n ? milli : 0n;
+}
+
+function formatDiscountPercentStr(grossKop: bigint, newNetKop: bigint): string {
+	if (grossKop <= 0n) return "0";
+	const effectiveDisc = grossKop > newNetKop ? grossKop - newNetKop : 0n;
+	const rawBps = (effectiveDisc * 10000n) / grossKop;
+	const clampedBps = rawBps > 10000n ? 10000n : rawBps;
+	if (clampedBps === 0n) return "0";
+	return `${(clampedBps / 100n).toString()}.${(clampedBps % 100n).toString().padStart(2, "0")}`;
+}
 
 export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 	z.object({ action: z.literal("list_cashboxes") }).strict(),
@@ -134,6 +166,7 @@ export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 		action: z.literal("record_expense"),
 		amountKopecks: z.number().int().positive(),
 		paymentMethod: z.enum(["cash", "bank_transfer"]).default("cash"),
+		cashBoxId: z.string().uuid().optional(),
 		reasonCode: z.number().int().min(1).max(999).default(10),
 		reasonText: z.string().trim().min(2).max(400),
 		idempotencyKey: z.string().uuid().optional(),
@@ -304,7 +337,9 @@ export async function handleManageBillingCashbox(
 				const boxes = await tx
 					.select()
 					.from(cashBoxes)
-					.where(eq(cashBoxes.organizationId, orgId));
+					.where(eq(cashBoxes.organizationId, orgId))
+					.orderBy(asc(cashBoxes.id))
+					.for("update");
 				const boxIds = boxes.map((b) => b.id);
 				const openShifts =
 					boxIds.length > 0
@@ -378,14 +413,59 @@ export async function handleManageBillingCashbox(
 			);
 			if (guard) return guard;
 			const operatorId = context.userId ?? context.doctorId ?? null;
+			const explicitCloseKey = args.idempotencyKey?.trim() || undefined;
+			const closeIdempKey = createMutationIdempotencyKey(explicitCloseKey);
 			return withTenantWriteCtx(orgId, async (tx) => {
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_shifts_lock'))`,
 				);
+				if (explicitCloseKey) {
+					const replayedShifts = await tx
+						.select({
+							id: cashBoxShifts.id,
+							cashBoxId: cashBoxShifts.cashBoxId,
+							zReportNumber: cashBoxShifts.zReportNumber,
+						})
+						.from(cashBoxShifts)
+						.where(
+							and(
+								eq(cashBoxShifts.organizationId, orgId),
+								eq(cashBoxShifts.status, "closed"),
+								sql`${cashBoxShifts.zReportData}->>'closeIdempotencyKey' = ${explicitCloseKey}`,
+							),
+						)
+						.orderBy(asc(cashBoxShifts.id));
+					if (replayedShifts.length > 0) {
+						return {
+							success: true,
+							idempotentReplay: true,
+							closedShiftsCount: replayedShifts.length,
+							closedShiftIds: replayedShifts.map((s) => s.id),
+							reconciliation: replayedShifts.map((s) => ({
+								id: s.id,
+								cashBoxId: s.cashBoxId,
+								zReportNumber: s.zReportNumber ?? "",
+							})),
+							message: `Смена уже была закрыта ранее (повторный запрос по ключу: ${replayedShifts.length} счетов).`,
+						};
+					}
+				}
+				const now = new Date();
+				await assertAccountingPeriodOpen(tx, orgId, now);
+				// Lock cash_boxes strictly BEFORE cash_box_shifts (canonical lock order)
+				const boxes = await tx
+					.select()
+					.from(cashBoxes)
+					.where(eq(cashBoxes.organizationId, orgId))
+					.orderBy(asc(cashBoxes.id))
+					.for("update");
+				const boxById = new Map(boxes.map((b) => [b.id, b]));
 				const openShifts = await tx
 					.select()
 					.from(cashBoxShifts)
-					.where(and(eq(cashBoxShifts.organizationId, orgId), eq(cashBoxShifts.status, "open")));
+					.where(and(eq(cashBoxShifts.organizationId, orgId), eq(cashBoxShifts.status, "open")))
+					.orderBy(asc(cashBoxShifts.id))
+					.for("update");
 				if (openShifts.length === 0) {
 					return {
 						success: true,
@@ -393,21 +473,11 @@ export async function handleManageBillingCashbox(
 						message: "Открытых кассовых смен нет.",
 					};
 				}
-				const boxes = await tx
-					.select()
-					.from(cashBoxes)
-					.where(eq(cashBoxes.organizationId, orgId));
-				const boxById = new Map(boxes.map((b) => [b.id, b]));
-				const now = new Date();
-				const closedSummaries: Array<{
-					id: string;
-					cashBoxId: string;
-					zReportNumber: string;
-					isBalanced: boolean;
-					incomeCashKopecks: string;
-					incomeElectronicKopecks: string;
-					incomeSbpKopecks: string;
-					returnTotalKopecks: string;
+				// Pass 1: reconcile ALL open shifts before mutating any status to "closed"
+				const reconciledEntries: Array<{
+					shift: typeof cashBoxShifts.$inferSelect;
+					box: typeof cashBoxes.$inferSelect | undefined;
+					reconciled: Awaited<ReturnType<typeof reconcileSingleShift>>;
 				}> = [];
 				for (const shift of openShifts) {
 					const box = boxById.get(shift.cashBoxId);
@@ -424,10 +494,21 @@ export async function handleManageBillingCashbox(
 						operatorId,
 						now,
 					);
-					const closingBal =
-						box?.type === "main" && args.countedCashKopecks !== undefined
-							? BigInt(args.countedCashKopecks)
-							: (box?.balanceKopecks ?? shift.startBalanceKopecks);
+					reconciledEntries.push({ shift, box, reconciled });
+				}
+				// Pass 2: persist closed shifts keeping drawer book balance intact
+				const closedSummaries: Array<{
+					id: string;
+					cashBoxId: string;
+					zReportNumber: string;
+					isBalanced: boolean;
+					incomeCashKopecks: string;
+					incomeElectronicKopecks: string;
+					incomeSbpKopecks: string;
+					returnTotalKopecks: string;
+				}> = [];
+				for (const { shift, box, reconciled } of reconciledEntries) {
+					const closingBal = box?.balanceKopecks ?? shift.startBalanceKopecks;
 					const totalIncomeKop =
 						reconciled.totalsKopecks.incomeCashKop +
 						reconciled.totalsKopecks.incomeElectronicKop +
@@ -449,6 +530,7 @@ export async function handleManageBillingCashbox(
 							zReportNumber: reconciled.zReportNumber,
 							zReportData: {
 								...reconciled.zReportData,
+								closeIdempotencyKey: closeIdempKey,
 								...(args.note ? { note: args.note } : {}),
 								closedVia: "assistant",
 							},
@@ -470,6 +552,7 @@ export async function handleManageBillingCashbox(
 					success: true,
 					closedShiftsCount: closedSummaries.length,
 					closedShiftIds: closedSummaries.map((s) => s.id),
+					closeIdempotencyKey: closeIdempKey,
 					reconciliation: closedSummaries,
 					message: `Закрыто кассовых смен: ${closedSummaries.length}. Итоги сверены по кассовой книге без блокировок.`,
 				};
@@ -529,6 +612,9 @@ export async function handleManageBillingCashbox(
 			);
 			if (guard) return guard;
 			const idempKey = createMutationIdempotencyKey(args.idempotencyKey);
+			const cashierFullName = await withTenantReadCtx(orgId, (tx) =>
+				resolveEffectiveCashierFullName(tx, orgId, ""),
+			);
 			const refundRes = await executeCashRefundTransaction(orgId, {
 				cashBoxId: args.cashBoxId,
 				refundKop: args.amountKopecks,
@@ -536,6 +622,7 @@ export async function handleManageBillingCashbox(
 				method: args.method,
 				reasonText: args.reasonText,
 				operatorId: context.userId ?? context.doctorId,
+				...(cashierFullName ? { cashierFullName } : {}),
 				invoiceId: args.invoiceId,
 				paymentId: args.paymentId,
 				patientId: resolvePatientId(args.patientId, context) ?? undefined,
@@ -543,7 +630,27 @@ export async function handleManageBillingCashbox(
 				effectiveMutationId: idempKey,
 			});
 			if (refundRes.kind !== "ok" && refundRes.kind !== "replay") {
-				return buildConflictOutcome(`Возврат не выполнен (${refundRes.kind}). Проверьте остаток и счёт списания.`);
+				let detail = "Проверьте остаток, счёт списания и статус исходного платежа.";
+				if (refundRes.kind === "over_refund_forbidden") {
+					detail = `Доступно к возврату: ${refundRes.availableRub} ₽, запрошено: ${refundRes.requestedRub} ₽.`;
+				} else if (refundRes.kind === "insufficient_funds") {
+					detail = `Недостаточно средств на счёте списания: доступно ${formatMoney(refundRes.balanceBeforeKop).formatted}, запрошено ${formatMoney(refundRes.requestedKop).formatted}.`;
+				} else if (refundRes.kind === "invalid_payment_status") {
+					detail = `Исходный платёж в неподходящем статусе: «${refundRes.status}».`;
+				} else if (refundRes.kind === "payment_not_found") {
+					detail = "Исходный платёж не найден в текущей клинике.";
+				} else if (refundRes.kind === "invoice_not_found") {
+					detail = "Указанный счёт не найден в текущей клинике.";
+				} else if (refundRes.kind === "box_not_found") {
+					detail = "Счёт списания не найден.";
+				} else if (refundRes.kind === "invalid_cashbox_for_method") {
+					detail = `Выбранный счёт не подходит для способа возврата «${refundRes.method}».`;
+				} else if (refundRes.kind === "family_group_not_found") {
+					detail = "Семейный депозитный счёт пациента не найден.";
+				} else if (refundRes.kind === "refund_in_progress") {
+					detail = refundRes.reason ?? "Возврат по этому платежу уже выполняется.";
+				}
+				return buildConflictOutcome(`Возврат не выполнен. ${detail}`);
 			}
 			return {
 				success: true,
@@ -554,7 +661,7 @@ export async function handleManageBillingCashbox(
 				amountFormatted: money.formatted,
 				cashBoxId: refundRes.cashBox?.id,
 				cashBoxType: refundRes.cashBox?.type,
-				message: `Возврат ${money.formatted} выполнен в статусе refunded.`,
+				message: `Возврат ${money.formatted} оформлен и проведён по кассе.`,
 			};
 		}
 
@@ -596,17 +703,53 @@ export async function handleManageBillingCashbox(
 				`внесение расхода ${money.formatted} («${args.reasonText}»)`,
 			);
 			if (guard) return guard;
-			const idempKey = createMutationIdempotencyKey(args.idempotencyKey);
+			const isCashExpense = args.paymentMethod === "cash";
+			if (!isCashExpense && !args.cashBoxId) {
+				return buildValidationOutcome(
+					"Для безналичного расхода обязательно укажите cashBoxId (конкретный расчётный счёт списания).",
+				);
+			}
+			const explicitIdempKey = args.idempotencyKey?.trim() || undefined;
+			const idempKey = createMutationIdempotencyKey(explicitIdempKey);
 			return withTenantWriteCtx(orgId, async (tx) => {
+				if (explicitIdempKey) {
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_expense:' || ${explicitIdempKey}))`,
+					);
+					const [existingOp] = await tx
+						.select()
+						.from(cashOperations)
+						.where(
+							and(
+								eq(cashOperations.organizationId, orgId),
+								eq(cashOperations.operationType, "expense"),
+								sql`${cashOperations.metadata}->>'idempotencyKey' = ${explicitIdempKey}`,
+							),
+						)
+						.limit(1);
+					if (existingOp) {
+						return {
+							success: true,
+							idempotentReplay: true,
+							operationId: existingOp.id,
+							cashBoxId: existingOp.cashBoxId,
+							amountKopecks: existingOp.amountKopecks.toString(),
+							amountFormatted: formatMoney(existingOp.amountKopecks).formatted,
+							balanceAfterKopecks: existingOp.balanceAfterKopecks.toString(),
+							message: `Расход ${formatMoney(existingOp.amountKopecks).formatted} уже проведён ранее (повторный запрос).`,
+						};
+					}
+				}
+				const now = new Date();
+				await assertAccountingPeriodOpen(tx, orgId, now);
 				await ensureOrganizationCashBoxes(tx, orgId);
-				const isCashExpense = args.paymentMethod === "cash";
 				const [box] = await tx
 					.select()
 					.from(cashBoxes)
 					.where(
-						isCashExpense
-							? and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main"))
-							: and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.isCashless, true)),
+						args.cashBoxId
+							? and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.id, args.cashBoxId))
+							: and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")),
 					)
 					.orderBy(asc(cashBoxes.id))
 					.for("update")
@@ -617,6 +760,12 @@ export async function handleManageBillingCashbox(
 							? "Наличная касса не найдена."
 							: "Безналичный расчётный счёт не найден.",
 					);
+				}
+				if (isCashExpense && box.isCashless) {
+					return buildValidationOutcome("Для наличного расхода выберите наличную кассу, а не безналичный счёт.");
+				}
+				if (!isCashExpense && !box.isCashless) {
+					return buildValidationOutcome("Для безналичного расхода выберите безналичный расчётный счёт.");
 				}
 				const expKop = BigInt(args.amountKopecks);
 				if (box.balanceKopecks < expKop) {
@@ -647,17 +796,17 @@ export async function handleManageBillingCashbox(
 					.orderBy(asc(cashBoxShifts.id))
 					.for("update")
 					.limit(1);
-				const nextBalance = box.balanceKopecks >= expKop ? box.balanceKopecks - expKop : 0n;
+				const nextBalance = box.balanceKopecks - expKop;
 				await tx
 					.update(cashBoxes)
-					.set({ balanceKopecks: nextBalance, updatedAt: new Date() })
+					.set({ balanceKopecks: nextBalance, updatedAt: now })
 					.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, orgId)));
 				if (activeShift) {
 					await tx
 						.update(cashBoxShifts)
 						.set({
 							expenseTotalKopecks: activeShift.expenseTotalKopecks + expKop,
-							updatedAt: new Date(),
+							updatedAt: now,
 						})
 						.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
 				}
@@ -683,6 +832,7 @@ export async function handleManageBillingCashbox(
 					success: true,
 					operationId: op.id,
 					cashBoxId: box.id,
+					idempotencyKey: idempKey,
 					amountKopecks: money.kopecks,
 					amountFormatted: money.formatted,
 					balanceAfterKopecks: nextBalance.toString(),
@@ -848,12 +998,13 @@ export async function handleManageBillingCashbox(
 				}
 				const clampedDiscount = discountKop > originalKop ? originalKop : discountKop;
 				const nextTotalKop = originalKop - clampedDiscount;
+				const now = new Date();
 				await tx
 					.update(patientInvoices)
 					.set({
 						totalPriceKopecks: nextTotalKop,
 						version: sql`${patientInvoices.version} + 1`,
-						updatedAt: new Date(),
+						updatedAt: now,
 					})
 					.where(
 						and(
@@ -861,6 +1012,90 @@ export async function handleManageBillingCashbox(
 							eq(patientInvoices.organizationId, orgId),
 						),
 					);
+				const invItems = await tx
+					.select()
+					.from(invoiceItems)
+					.where(
+						and(
+							eq(invoiceItems.organizationId, orgId),
+							eq(invoiceItems.invoiceId, inv.id),
+						),
+					)
+					.orderBy(asc(invoiceItems.id))
+					.for("update");
+				if (invItems.length > 0 && clampedDiscount > 0n) {
+					const allocatedInv = allocateGlobalDiscountCents(
+						invItems.map((item) => ({ id: item.id, amountCents: item.totalPriceKopecks })),
+						clampedDiscount,
+					);
+					for (const item of invItems) {
+						const itemDiscKop = allocatedInv.get(item.id) ?? 0n;
+						if (itemDiscKop <= 0n) continue;
+						const newItemTotalKop =
+							item.totalPriceKopecks > itemDiscKop ? item.totalPriceKopecks - itemDiscKop : 0n;
+						const qtyMilli = parseQuantityMilliBigInt(item.quantity);
+						const grossKop = (item.unitPriceKopecks * qtyMilli + 500n) / 1000n;
+						const discountPercentStr = formatDiscountPercentStr(grossKop, newItemTotalKop);
+						await tx
+							.update(invoiceItems)
+							.set({
+								totalPriceKopecks: newItemTotalKop,
+								discountPercent: discountPercentStr,
+							})
+							.where(
+								and(
+									eq(invoiceItems.id, item.id),
+									eq(invoiceItems.organizationId, orgId),
+								),
+							);
+					}
+				}
+				const linkedTreatItems = await tx
+					.select()
+					.from(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, orgId),
+							eq(treatmentItems.invoiceId, inv.id),
+						),
+					)
+					.orderBy(asc(treatmentItems.id))
+					.for("update");
+				if (linkedTreatItems.length > 0 && clampedDiscount > 0n) {
+					const allocatedTreat = allocateGlobalDiscountCents(
+						linkedTreatItems.map((row) => ({ id: row.id, amountCents: row.priceKopecks })),
+						clampedDiscount,
+					);
+					for (const row of linkedTreatItems) {
+						const rowDiscKop = allocatedTreat.get(row.id) ?? 0n;
+						if (rowDiscKop <= 0n) continue;
+						const nextPriceKop = row.priceKopecks > rowDiscKop ? row.priceKopecks - rowDiscKop : 0n;
+						await tx
+							.update(treatmentItems)
+							.set({
+								priceKopecks: nextPriceKop,
+								discountKopecks: row.discountKopecks + rowDiscKop,
+								updatedAt: now,
+							})
+							.where(
+								and(
+									eq(treatmentItems.id, row.id),
+									eq(treatmentItems.organizationId, orgId),
+								),
+							);
+					}
+				}
+				await recordAuditEventInDb(
+					orgId,
+					{
+						entityType: "patient_invoices",
+						entityId: inv.id,
+						action: "INVOICE_DISCOUNT_APPLIED",
+						actorUserId: context.userId ?? context.doctorId ?? null,
+						reason: `${args.reason} (скидка ${clampedDiscount.toString()} коп., было ${originalKop.toString()}, стало ${nextTotalKop.toString()})`,
+					},
+					tx,
+				);
 				return {
 					success: true,
 					invoiceId: inv.id,
@@ -895,8 +1130,14 @@ export async function handleManageBillingCashbox(
 					.for("update")
 					.limit(1);
 				if (!inv) return buildNotFoundOutcome("Счёт пациента не найден в текущей клинике.");
-				if (inv.status === "paid" || inv.status === "refunded" || inv.status === "voided") {
-					return buildConflictOutcome(`Счёт уже в финальном статусе «${inv.status}».`);
+				if (
+					inv.status === "paid" ||
+					inv.status === "refunded" ||
+					inv.status === "voided" ||
+					inv.status === "cancelled" ||
+					inv.status === "partially_paid"
+				) {
+					return buildConflictOutcome(`Нельзя выставить счёт в статусе «${inv.status}».`);
 				}
 				if (inv.status === "issued") {
 					return {
@@ -922,6 +1163,17 @@ export async function handleManageBillingCashbox(
 							eq(patientInvoices.organizationId, orgId),
 						),
 					);
+				await recordAuditEventInDb(
+					orgId,
+					{
+						entityType: "patient_invoices",
+						entityId: inv.id,
+						action: "INVOICE_ISSUED",
+						actorUserId: context.userId ?? context.doctorId ?? null,
+						reason: `Счёт выставлен через ассистента (${inv.totalPriceKopecks.toString()} коп.)`,
+					},
+					tx,
+				);
 				return {
 					success: true,
 					invoiceId: inv.id,
@@ -1008,7 +1260,7 @@ export async function handleManageBillingCashbox(
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
 				context,
-				`аннулирование счёта ${args.invoiceId} (${args.reason})`,
+				`аннулирование счёта (${args.reason})`,
 			);
 			if (guard) return guard;
 			return withTenantWriteCtx(orgId, async (tx) => {
@@ -1027,20 +1279,21 @@ export async function handleManageBillingCashbox(
 				if (!existing) {
 					return buildNotFoundOutcome("Счёт не найден в текущей клинике.");
 				}
-				if (existing.status === "voided") {
-					return buildConflictOutcome("Счёт уже аннулирован.");
+				if (existing.status === "voided" || existing.status === "cancelled") {
+					return buildConflictOutcome("Счёт уже аннулирован или отменён.");
 				}
-				if (existing.status === "paid" || existing.status === "refunded") {
+				if (existing.status === "paid" || existing.status === "refunded" || existing.status === "partially_paid") {
 					return buildConflictOutcome(
-						"Оплаченный счёт нельзя аннулировать напрямую. Сначала оформите возврат платежа в кассе.",
+						"Оплаченный или частично оплаченный счёт нельзя аннулировать напрямую. Сначала оформите возврат платежа в кассе.",
 					);
 				}
+				const now = new Date();
 				const [updated] = await tx
 					.update(patientInvoices)
 					.set({
 						status: "voided",
 						version: sql`${patientInvoices.version} + 1`,
-						updatedAt: new Date(),
+						updatedAt: now,
 					})
 					.where(
 						and(
@@ -1052,6 +1305,17 @@ export async function handleManageBillingCashbox(
 				if (!updated) {
 					return buildConflictOutcome("Не удалось аннулировать счёт.");
 				}
+				await recordAuditEventInDb(
+					orgId,
+					{
+						entityType: "patient_invoices",
+						entityId: updated.id,
+						action: "INVOICE_VOIDED",
+						actorUserId: context.userId ?? context.doctorId ?? null,
+						reason: args.reason,
+					},
+					tx,
+				);
 				return {
 					success: true,
 					invoiceId: updated.id,
@@ -1060,7 +1324,7 @@ export async function handleManageBillingCashbox(
 					reason: args.reason,
 					totalPriceKopecks: updated.totalPriceKopecks.toString(),
 					totalPriceFormatted: formatMoney(updated.totalPriceKopecks).formatted,
-					message: `Счёт ${updated.id} на сумму ${formatMoney(updated.totalPriceKopecks).formatted} аннулирован.`,
+					message: `Счёт на сумму ${formatMoney(updated.totalPriceKopecks).formatted} аннулирован.`,
 				};
 			});
 		}
