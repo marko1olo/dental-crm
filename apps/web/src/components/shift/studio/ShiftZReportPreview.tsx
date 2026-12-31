@@ -33,7 +33,7 @@ function getOfdDisplayMeta(status: OfdDeliveryStatus): {
 		return {
 			shortLabel: "ОФД: Доставлен ✓",
 			footerLabel: "Смена закрыта • Z-отчёт принят ОФД",
-			className: "text-emerald-600 dark:text-emerald-400",
+			className: "text-[var(--ok-fg)]",
 			icon: "delivered",
 		};
 	}
@@ -41,7 +41,7 @@ function getOfdDisplayMeta(status: OfdDeliveryStatus): {
 		return {
 			shortLabel: "ОФД: Ошибка отправки",
 			footerLabel: "Ошибка передачи Z-отчёта в ОФД — повторите отправку",
-			className: "text-[var(--danger)]",
+			className: "text-[var(--bad-fg)]",
 			icon: "error",
 		};
 	}
@@ -56,7 +56,7 @@ function getOfdDisplayMeta(status: OfdDeliveryStatus): {
 	return {
 		shortLabel: "ОФД: Ожидает",
 		footerLabel: "Z-отчёт ожидает подтверждения от ОФД",
-		className: "text-amber-600 dark:text-amber-400",
+		className: "text-[var(--warn-fg)]",
 		icon: "pending",
 	};
 }

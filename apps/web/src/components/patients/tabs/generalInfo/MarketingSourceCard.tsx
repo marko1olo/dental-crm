@@ -33,7 +33,7 @@ export const MarketingSourceCard: React.FC<MarketingSourceCardProps> = ({
 					return (
 						<DenteButton
 							key={src.channel} type="button" variant={isSelected ? "primary" : "secondary"} size="sm" data-testid={`chip-marketing-${src.channel}`}
-							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
+							className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
 								isSelected ? "shadow-2xs font-bold" : "hover:border-[var(--teal)]"
 							}`}
 							onClick={() => {

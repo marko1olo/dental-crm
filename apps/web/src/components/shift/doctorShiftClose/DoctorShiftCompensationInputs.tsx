@@ -61,8 +61,8 @@ const PercentRow: React.FC<{
 	};
 
 	return (
-		<div className="p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-2">
-			<span className="text-[var(--muted,#64748b)]">{label}</span>
+		<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between gap-2">
+			<span className="text-[var(--muted)]">{label}</span>
 			<div className="flex items-center gap-1">
 				<DenteInput
 					type="text"
@@ -75,7 +75,7 @@ const PercentRow: React.FC<{
 					className="text-right font-bold"
 					aria-label={ariaLabel}
 				/>
-				<span className="text-[var(--muted,#64748b)]">%</span>
+				<span className="text-[var(--muted)]">%</span>
 			</div>
 		</div>
 	);
@@ -84,8 +84,8 @@ const PercentRow: React.FC<{
 const Row: React.FC<{ label: string; value: number; onChange: (v: number) => void; unit: "₽"; width?: string; ariaLabel: string }> = ({
 	label, value, onChange, unit, width = "w-20", ariaLabel,
 }) => (
-	<div className="p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-2">
-		<span className="text-[var(--muted,#64748b)]">{label}</span>
+	<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between gap-2">
+		<span className="text-[var(--muted)]">{label}</span>
 		<div className="flex items-center gap-1">
 			<StrictNumericDraftInput
 				mode="rubles"
@@ -95,7 +95,7 @@ const Row: React.FC<{ label: string; value: number; onChange: (v: number) => voi
 				className="text-right font-bold"
 				aria-label={ariaLabel}
 			/>
-			<span className="text-[var(--muted,#64748b)]">{unit}</span>
+			<span className="text-[var(--muted)]">{unit}</span>
 		</div>
 	</div>
 );

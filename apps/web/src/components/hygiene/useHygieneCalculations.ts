@@ -84,11 +84,11 @@ export function useHygieneCalculations() {
 		} else if (avg <= 1.9) {
 			evaluation = "moderate";
 			ratingText = "Удовлетворительная (умеренный налет)";
-			badgeClass = "bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30";
+			badgeClass = "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]";
 		} else {
 			evaluation = "poor";
 			ratingText = "Плохая гигиена (обильные отложения)";
-			badgeClass = "bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/40";
+			badgeClass = "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]";
 		}
 		return { score: avg, ratingText, evaluation, badgeClass, isOptimal: avg === 0 };
 	}, [silnessScores]);

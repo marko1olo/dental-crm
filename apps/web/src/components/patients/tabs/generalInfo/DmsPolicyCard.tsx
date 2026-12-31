@@ -80,7 +80,7 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 						if (onOpenDmsLetters) onOpenDmsLetters();
 						else useModalOrchestratorStore.getState().openStudio({ kind: "dms" });
 					}}
-					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary-text)] border-[var(--primary)]"
+					className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary-text)] border-[var(--primary)]"
 					title="Открыть гарантийные письма и согласованные услуги по ДМС" data-testid="btn-open-dms-letters-tab"
 					leftIcon={<Shield className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 				>
@@ -111,7 +111,7 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 									variant={isSelected ? "primary" : "secondary"}
 									size="sm"
 									onClick={() => handleSelectCompany(chip.name, chip.id)}
-									className="min-h-[44px] sm:min-h-[28px] h-7 text-xs px-2.5 font-semibold"
+									className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] text-xs px-2.5 font-semibold"
 								>
 									{chip.name}
 								</DenteButton>

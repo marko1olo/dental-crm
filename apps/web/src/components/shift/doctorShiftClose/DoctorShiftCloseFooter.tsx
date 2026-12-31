@@ -18,7 +18,7 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 	onConfirmClose,
 }) => {
 	return (
-		<div className="p-3.5 sm:p-4 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] shrink-0">
+		<div className="p-3.5 sm:p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
 			{/* Desktop / Tablet Actions Bar */}
 			<div className="hidden sm:flex items-center justify-between gap-3">
 				<div className="flex items-center gap-2">

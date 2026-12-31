@@ -49,7 +49,7 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-ohis"
 					onClick={onSetIdealOhis}
-					className="px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90"
+					className="max-md:min-h-[44px] px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
 					✓ Идеальная гигиена (все 0.0)
 				</DenteButton>
@@ -78,7 +78,8 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 											variant={current.debris === val ? "primary" : "secondary"}
 											size="sm"
 											onClick={() => onUpdateTooth(t.toothNumber, "debris", val)}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+											aria-pressed={current.debris === val}
+											className={`h-auto! min-h-[44px] md:h-6! md:min-h-[24px] px-0 text-xs md:text-[10px] font-bold rounded ${
 												current.debris === val
 													? ""
 													: "border-0 hover:bg-[var(--paper-soft)]"
@@ -103,9 +104,10 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 											variant="secondary"
 											size="sm"
 											onClick={() => onUpdateTooth(t.toothNumber, "calculus", val)}
-											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+											aria-pressed={current.calculus === val}
+											className={`h-auto! min-h-[44px] md:h-6! md:min-h-[24px] px-0 text-xs md:text-[10px] font-bold rounded ${
 												current.calculus === val
-													? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
+													? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! ring-1 ring-[var(--warn-fg)]/35 shadow-2xs"
 													: "border-0 hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}

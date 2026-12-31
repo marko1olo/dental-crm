@@ -47,8 +47,8 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 						<b>{formatKopecksToRub(shift.initialChangeFundKopecks)}</b>
 					</span>
 					<span>•</span>
-					<span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
-						<CheckCircle2 className="w-3.5 h-3.5" />
+					<span className="text-[var(--ok-fg)] font-semibold flex items-center gap-1">
+						<CheckCircle2 className="w-3.5 h-3.5 text-current shrink-0" />
 						{shift.status === "open" ? "Смена открыта" : "Смена закрыта"}
 					</span>
 				</div>
@@ -58,7 +58,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 			<div className="shift-tenders-grid">
 				<div className="shift-tender-card">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-						<Banknote className="w-4 h-4 text-[var(--primary-text)]" />
+						<Banknote className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span>Наличные</span>
 					</div>
 					<span className="text-sm font-bold text-[var(--ink)]">
@@ -68,7 +68,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 
 				<div className="shift-tender-card">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-						<CreditCard className="w-4 h-4 text-sky-600" />
+						<CreditCard className="w-4 h-4 text-[var(--info-fg)] shrink-0" />
 						<span>Безнал / карта</span>
 					</div>
 					<span className="text-sm font-bold text-[var(--ink)]">
@@ -78,7 +78,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 
 				<div className="shift-tender-card">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-						<QrCode className="w-4 h-4 text-amber-600" />
+						<QrCode className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 						<span>QR СБП</span>
 					</div>
 					<span className="text-sm font-bold text-[var(--ink)]">
@@ -88,7 +88,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 
 				<div className="shift-tender-card">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-						<Wallet className="w-4 h-4 text-indigo-600" />
+						<Wallet className="w-4 h-4 text-[var(--violet-700)] shrink-0" />
 						<span>Зачёт аванса</span>
 					</div>
 					<span className="text-sm font-bold text-[var(--ink)]">
@@ -102,7 +102,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 				<div className="shift-card space-y-2.5">
 					<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
 						<span className="flex items-center gap-1.5">
-							<Users className="w-4 h-4 text-[var(--primary-text)]" />
+							<Users className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							Начисления врачам за смену (Net Revenue)
 						</span>
 						<span className="text-xs text-[var(--muted)]">
@@ -125,7 +125,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 									</div>
 								</div>
 								<div className="text-right shrink-0">
-									<div className="font-bold text-emerald-700 dark:text-emerald-400">
+									<div className="font-bold text-[var(--ok-fg)]">
 										{formatKopecksToRub(doc.wagePayableKopecks)}
 									</div>
 									<div className="text-[11px] text-[var(--muted)]">

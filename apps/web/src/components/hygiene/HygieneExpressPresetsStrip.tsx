@@ -126,7 +126,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-poor"
 					>
 						<div className="flex items-center gap-1">
-							<AlertTriangle size={14} className="text-amber-500 shrink-0" />
+							<AlertTriangle size={14} className="text-[var(--warn-fg)] shrink-0" />
 							<span>Удовл.</span>
 						</div>
 						<span className="text-[11px] font-mono text-[var(--muted)] shrink-0">1.8</span>
@@ -159,12 +159,12 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						onClick={() => toggleSubPanel("diagnoses")}
 						className={`secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium gap-1 shadow-2xs ${
 							activeSubPanel === "diagnoses"
-								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary-text)] border-[var(--primary)]"
+								? "bg-[var(--paper-strong)] text-[var(--primary-text)] border-[var(--primary)]"
 								: "text-[var(--foreground)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Клинические диагнозы пародонта"
 					>
-						<Zap size={13} className="text-amber-500 shrink-0" />
+						<Zap size={13} className="text-[var(--warn-fg)] shrink-0" />
 						<span className="hidden md:inline">Диагнозы пародонта</span>
 						<span className="md:hidden">Диагнозы</span>
 						{activeSubPanel === "diagnoses" ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -177,7 +177,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						onClick={() => toggleSubPanel("procedures")}
 						className={`secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium gap-1 shadow-2xs ${
 							activeSubPanel === "procedures"
-								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary-text)] border-[var(--primary)]"
+								? "bg-[var(--paper-strong)] text-[var(--primary-text)] border-[var(--primary)]"
 								: "text-[var(--foreground)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Комплексная гигиена и клинические протоколы со списанием со склада"
@@ -193,7 +193,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 			{/* ─── ВТОРИЧНАЯ ПАНЕЛЬ: ДИАГНОЗЫ ПАРОДОНТА (ПО ТРЕБОВАНИЮ) ─── */}
 			<div className={activeSubPanel === "diagnoses" ? "flex flex-col gap-1.5 pt-2 border-t border-[var(--line)] animate-in fade-in duration-150" : "hidden"}>
 				<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
-					<Zap size={14} className="text-amber-500 shrink-0" />
+					<Zap size={14} className="text-[var(--warn-fg)] shrink-0" />
 					<span>Клинические диагнозы пародонта:</span>
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
@@ -202,7 +202,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetPeriodontalNorm}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-norm"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
@@ -217,11 +217,11 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetCatarrhalGingivitis}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-gingivitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
-							<Activity size={13} className="text-amber-500 shrink-0" />
+							<Activity size={13} className="text-[var(--warn-fg)] shrink-0" />
 							<span className="truncate">Катаральный гингивит</span>
 						</div>
 						<span className="text-[10px] text-[var(--muted)] truncate">отек сосочков, BOP+</span>
@@ -232,11 +232,11 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetMildPeriodontitis}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-mild-periodontitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
-							<AlertTriangle size={13} className="text-amber-500 shrink-0" />
+							<AlertTriangle size={13} className="text-[var(--warn-fg)] shrink-0" />
 							<span className="truncate">Пародонтит легкий</span>
 						</div>
 						<span className="text-[10px] text-[var(--muted)] truncate">карманы 3–4 мм, BOP+</span>
@@ -247,7 +247,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetModeratePeriodontitis}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-periodontitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
@@ -262,7 +262,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetSeverePeriodontitis}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-severe-periodontitis"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
@@ -289,7 +289,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetProHygieneDone}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-pro-hygiene"
 					>
 						<div className="flex items-center justify-between gap-1 font-semibold">
@@ -303,7 +303,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetDeepFluoridation}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-deep-fluoridation"
 					>
 						<div className="flex items-center justify-between gap-1 font-semibold">
@@ -317,7 +317,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={handleRemin}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-tooth-mousse"
 					>
 						<div className="flex items-center justify-between gap-1 font-semibold">
@@ -331,7 +331,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						variant="secondary"
 						size="md"
 						onClick={onPresetPerioAntiseptic}
-						className="secondary-button min-h-[44px] sm:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
+						className="secondary-button min-h-[44px] md:min-h-[40px] h-auto p-2 rounded-lg text-[var(--foreground)] text-xs font-medium flex-col items-stretch justify-center text-left"
 						data-testid="hygiene-preset-perio-antiseptic"
 					>
 						<div className="flex items-center justify-between gap-1 font-semibold">

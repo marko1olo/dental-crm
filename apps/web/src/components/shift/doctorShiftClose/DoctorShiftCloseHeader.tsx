@@ -16,11 +16,11 @@ export const DoctorShiftCloseHeader: React.FC<DoctorShiftCloseHeaderProps> = ({
 	onClose,
 }) => {
 	return (
-		<div className="shrink-0 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]">
+		<div className="shrink-0 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 			{/* Mobile Drag Handle (Apple HIG Bottom Sheet standard: 36x5px) */}
 			<div className="sm:hidden flex items-center justify-center pt-2.5 pb-1">
 				<div
-					className="w-9 h-1.25 rounded-full bg-[var(--line,#cbd5e1)] opacity-70"
+					className="w-9 h-1.25 rounded-full bg-[var(--line)] opacity-70"
 					aria-hidden="true"
 				/>
 			</div>
@@ -37,7 +37,7 @@ export const DoctorShiftCloseHeader: React.FC<DoctorShiftCloseHeaderProps> = ({
 						>
 							Завершение рабочей смены врача
 						</h2>
-						<p className="text-xs text-[var(--muted,#64748b)] mt-0.5 truncate">
+						<p className="text-xs text-[var(--muted)] mt-0.5 truncate">
 							{[doctorFullName.trim(), doctorSpecialtyRu.trim(), todayLabel.trim()].filter(Boolean).join(" · ")}
 						</p>
 					</div>

@@ -13,7 +13,7 @@ interface AllergyChipsGridProps {
 export const AllergyChipsGrid: React.FC<AllergyChipsGridProps> = ({
 	currentProfile, disabled = false, onToggleAllergy, variant = "full",
 }) => {
-	const minH = variant === "full" ? "min-h-[44px] sm:min-h-[32px] px-3" : "min-h-[44px] sm:min-h-[30px] h-7.5 px-3";
+	const minH = variant === "full" ? "h-auto! min-h-[44px] md:h-8! md:min-h-[32px] px-3" : "h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-3";
 
 	return (
 		<div className="flex items-center gap-2 flex-wrap mt-1">

@@ -45,14 +45,18 @@ export function ClinicControlPillView({
 				title={activeCall ? t("nav.ccPbxTooltipActive") : t("nav.ccPbxTooltipState", { state: agentStateLabel })}
 			>
 				{activeCall ? (
-					<PhoneCall size={12} className="text-emerald-500 animate-bounce" />
+					<span className="inline-flex items-center justify-center rounded-full bg-[var(--paper)] ring-1 ring-[var(--ok-fg)]/45 p-0.5 shrink-0">
+						<PhoneCall size={12} className="text-[var(--ok-fg)] shrink-0" />
+					</span>
 				) : (
-					<Phone size={12} className="opacity-80" />
+					<Phone size={12} className="text-current opacity-80 shrink-0" />
 				)}
 				<span className="hidden 2xl:inline">{t("nav.ccPbxShort")}</span>
 				{activeCall ? (
-					<span className="hidden sm:inline-block px-1 py-0.2 rounded text-[9px] font-bold bg-emerald-500 text-white animate-pulse">
-						{t("nav.ccPbxCallActive")}
+					<span className="hidden sm:inline-block rounded bg-[var(--paper)]">
+						<span className="inline-block px-1.5 py-0.5 rounded text-[10px] leading-none font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/35">
+							{t("nav.ccPbxCallActive")}
+						</span>
 					</span>
 				) : (
 					<>
@@ -77,7 +81,9 @@ export function ClinicControlPillView({
 				className="dnt-pill-segment"
 				title={isShiftOpen ? t("nav.ccCashboxTitleOpen", { time: formattedShiftTime }) : t("nav.ccCashboxTitleClosed")}
 			>
-				<ShieldCheck size={12} className={isShiftOpen ? "text-emerald-500 shrink-0" : "text-amber-500 shrink-0"} />
+				<span className="inline-flex items-center justify-center rounded-full bg-[var(--paper)] p-0.5 shrink-0">
+					<ShieldCheck size={12} className={isShiftOpen ? "text-[var(--ok-fg)] shrink-0" : "text-[var(--warn-fg)] shrink-0"} />
+				</span>
 				<span className="hidden 2xl:inline">{t("nav.billing")}</span>
 				<span className={`dnt-pill-dot ${isShiftOpen ? "dnt-pill-dot--online" : "dnt-pill-dot--pause"}`} />
 				<span className="font-mono text-[10px] opacity-90 hidden 2xl:inline">
@@ -92,10 +98,16 @@ export function ClinicControlPillView({
 				className="dnt-pill-segment hidden sm:flex"
 				title={t("nav.ccServerTooltip", { status: connectionLabel, latency: latencyLabel, count: pendingMutationCount })}
 			>
-				<Zap
-					size={12}
-					className={`${isSyncing ? "animate-spin text-amber-400" : isOnline ? "text-emerald-500" : isReconnecting ? "animate-pulse text-amber-500" : "text-rose-500"}`}
-				/>
+				<span
+					className={`inline-flex items-center justify-center rounded-full bg-[var(--paper)] p-0.5 shrink-0 ${
+						!isOnline && isReconnecting && !isSyncing ? "ring-1 ring-[var(--warn-fg)]/45" : ""
+					}`}
+				>
+					<Zap
+						size={12}
+						className={`${isSyncing ? "animate-spin text-[var(--warn-fg)] shrink-0" : isOnline ? "text-[var(--ok-fg)] shrink-0" : isReconnecting ? "text-[var(--warn-fg)] shrink-0" : "text-[var(--bad-fg)] shrink-0"}`}
+					/>
+				</span>
 				<span className="hidden 2xl:inline">
 					{isOnline ? t("nav.ccNetworkLabel") : isReconnecting ? t("nav.ccReconnectShort") : t("common.offline")}
 				</span>
@@ -108,8 +120,10 @@ export function ClinicControlPillView({
 					</span>
 				)}
 				{pendingMutationCount > 0 && (
-					<span className="font-mono text-[9px] font-bold text-amber-500 bg-amber-500/10 px-1 py-0.5 rounded ml-0.5">
-						{pendingMutationCount}
+					<span className="inline-flex rounded bg-[var(--paper)] ml-0.5">
+						<span className="font-mono text-[10px] leading-none font-bold text-[var(--warn-fg)] bg-[var(--warn-bg)] border border-[var(--warn-fg)]/35 px-1 py-0.5 rounded">
+							{pendingMutationCount}
+						</span>
 					</span>
 				)}
 				<span
@@ -124,7 +138,7 @@ export function ClinicControlPillView({
 
 			<ChevronDown
 				size={12}
-				className={`opacity-60 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+				className={`text-current opacity-60 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
 			/>
 		</DenteButton>
 	);

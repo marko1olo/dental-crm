@@ -48,7 +48,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					size="sm"
 					data-testid="hygiene-btn-ideal-ohis-studio"
 					onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
-					className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-bold rounded-lg border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90"
+					className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-bold rounded-lg border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
 					✓ Идеальная гигиена (все 0.0)
 				</DenteButton>
@@ -108,7 +108,8 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
 											})}
-											className={`h-11 sm:h-7 min-h-[44px] sm:min-h-[28px] min-w-[28px] px-0 text-xs sm:text-[11px] font-bold rounded ${
+											aria-pressed={current.debris === val}
+											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
 												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
@@ -134,8 +135,9 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
 												return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
 											})}
-											className={`h-11 sm:h-7 min-h-[44px] sm:min-h-[28px] min-w-[28px] px-0 text-xs sm:text-[11px] font-bold rounded ${
-												current.calculus === val ? "bg-[var(--warning,#f59e0b)] hover:bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)]" : "hover:bg-[var(--paper-soft)]"
+											aria-pressed={current.calculus === val}
+											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
+												current.calculus === val ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! ring-1 ring-[var(--warn-fg)]/35 shadow-2xs" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
 										>
@@ -170,7 +172,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 							}
 						}}
-						className="w-full sm:w-auto min-h-[44px] sm:min-h-[28px] h-auto px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-xs sm:text-[11px] shrink-0 text-center leading-tight"
+						className="w-full sm:w-auto h-auto! min-h-[44px] md:min-h-[28px] px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-xs md:text-[11px] shrink-0 text-center leading-tight"
 					>
 						<span className="hidden sm:inline">{preset.label}</span>
 						<span className="sm:hidden">

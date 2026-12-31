@@ -38,10 +38,12 @@ export function SidebarClinicControlPillView({
 				leftIcon={
 					<span className="inline-flex items-center justify-center gap-1 px-0.5">
 						<span
-							className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline ? "bg-emerald-500" : isReconnecting ? "bg-amber-500" : "bg-rose-500"}`}
+							className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOnline ? "bg-[var(--ok-fg)]" : isReconnecting ? "bg-[var(--warn-fg)] ring-1 ring-[var(--warn-fg)]/45" : "bg-[var(--bad-fg)]"}`}
 						/>
 						{activeCall ? (
-							<PhoneCall size={13} className="text-current animate-bounce shrink-0" />
+							<span className="inline-flex items-center justify-center rounded-full bg-[var(--paper)] ring-1 ring-[var(--ok-fg)]/45 p-0.5 shrink-0">
+								<PhoneCall size={12} className="text-[var(--ok-fg)] shrink-0" />
+							</span>
 						) : (
 							<ShieldCheck size={13} className="text-current shrink-0" />
 						)}
@@ -67,7 +69,7 @@ export function SidebarClinicControlPillView({
 			<div className="sidebar-pill-info flex items-center gap-2 min-w-0">
 				<span
 					className={`sidebar-pill-dot w-2 h-2 rounded-full shrink-0 ${
-						isOnline ? "bg-emerald-500" : isReconnecting ? "bg-amber-500 animate-pulse" : "bg-rose-500"
+						isOnline ? "bg-[var(--ok-fg)]" : isReconnecting ? "bg-[var(--warn-fg)] ring-2 ring-[var(--warn-bg)]" : "bg-[var(--bad-fg)]"
 					}`}
 					title={connectionLabel}
 				/>
@@ -77,7 +79,9 @@ export function SidebarClinicControlPillView({
 			</div>
 			<div className="sidebar-pill-badges flex items-center gap-1.5 shrink-0 text-xs text-[var(--ink-muted)]">
 				{activeCall ? (
-					<PhoneCall size={12} className="text-current animate-bounce shrink-0" />
+					<span className="inline-flex items-center justify-center rounded-full bg-[var(--paper)] ring-1 ring-[var(--ok-fg)]/45 p-0.5 shrink-0">
+						<PhoneCall size={12} className="text-[var(--ok-fg)] shrink-0" />
+					</span>
 				) : (
 					<span
 						title={isShiftOpen ? t("nav.ccCashboxTitleOpen", { time: formattedShiftTime }) : t("nav.ccCashboxTitleClosed")}
