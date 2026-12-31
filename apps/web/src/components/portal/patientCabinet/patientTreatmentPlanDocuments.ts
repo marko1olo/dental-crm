@@ -197,7 +197,7 @@ export function generateTreatmentPlanEstimateHtml(
     <div class="header">
       <div class="header-top">
         <div class="header-clinic">
-          <h1>${escapeHtml(clinicName)}</h1>
+          ${clinicName ? `<h1>${escapeHtml(clinicName)}</h1>` : ""}
           ${legalParts.length > 0 ? `<p>${legalParts.join(" &bull; ")}</p>` : ""}
           ${contactParts.length > 0 ? `<p>${contactParts.join(" &bull; ")}</p>` : ""}
         </div>
@@ -236,7 +236,7 @@ export function generateTreatmentPlanEstimateHtml(
 
     <div class="all-inclusive-box">
       <div class="all-inclusive-title">
-        СТАНДАРТ ЧЕСТНОЙ ЦЕНЫ DENTE — ВСЁ ВКЛЮЧЕНО
+        СТАНДАРТ ЧЕСТНОЙ ЦЕНЫ — ВСЁ ВКЛЮЧЕНО
       </div>
       <div>
         Местная анестезия современным препаратом, прицельная радиовизиография и изоляция рабочего поля включены в стоимость каждого этапа без дополнительных доплат (0 ₽).
@@ -261,7 +261,7 @@ export function generateTreatmentPlanEstimateHtml(
     </div>
 
     <div class="legal-notice">
-      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях ${escapeHtml(clinicName)}.
+      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях${clinicName ? ` ${escapeHtml(clinicName)}` : " клиники"}.
     </div>
 
     ${pepStampHtml}

@@ -40,21 +40,21 @@ export function resolveClinicDocumentMeta(
 	const infoRec = isPlainRecord(info) ? info : null;
 
 	const clinicName =
-		info?.legalName ||
-		info?.nameRu ||
-		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicFullName : "Стоматологическая клиника");
+		info?.legalName?.trim() ||
+		info?.nameRu?.trim() ||
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicFullName : "");
 
-	const clinicInn = info?.inn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicInn : "");
+	const clinicInn = info?.inn?.trim() || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicInn : "");
 	const clinicKpp =
-		info?.kpp || (isDemo ? (DEMO_CLINIC_LEGAL_REQUISITES.clinicKpp ?? "") : "");
-	const clinicOgrn = info?.ogrn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
+		info?.kpp?.trim() || (isDemo ? (DEMO_CLINIC_LEGAL_REQUISITES.clinicKpp ?? "") : "");
+	const clinicOgrn = info?.ogrn?.trim() || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
 	const clinicLicense =
-		info?.licenseNumber ||
+		info?.licenseNumber?.trim() ||
 		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber : "");
 	const clinicAddress =
-		info?.address || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress : "");
+		info?.address?.trim() || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress : "");
 	const clinicPhone =
-		info?.phone || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
+		info?.phone?.trim() || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
 
 	const directorName =
 		getOptionalString(infoRec, "directorName") ||

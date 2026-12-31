@@ -3,7 +3,8 @@
  */
 
 import { shiftCalendarDay } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../../lib/effectiveClinicTimezone";
 import type { CabinetDefinition, StaffMember, DoctorChairRosterTemplateId } from "../doctorShiftRosterPresets";
 import { DOCTOR_CHAIR_ROSTER_TEMPLATES } from "../doctorShiftRosterPresets";
 import { generatePrintableRosterHtml, type DoctorShift } from "../doctorShiftRosterEngine";
@@ -40,18 +41,26 @@ export function useRosterBulkOperations({
 	const handlePrevWeek = () => {
 		const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDateIso.trim())
 			? weekStartDateIso.trim()
-			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+			: getClinicTodayYmd(getEffectiveClinicTimezoneFromStore());
 		setWeekStartDateIso(shiftCalendarDay(baseYmd, -7));
 	};
 	const handleNextWeek = () => {
 		const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDateIso.trim())
 			? weekStartDateIso.trim()
-			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+			: getClinicTodayYmd(getEffectiveClinicTimezoneFromStore());
 		setWeekStartDateIso(shiftCalendarDay(baseYmd, 7));
 	};
 
 	const handlePrintSchedule = () => {
-		const html = generatePrintableRosterHtml(shifts, weekStartDateIso, weekEndDateIso, clinicName, cabinets);
+		const clinicTimezone = getEffectiveClinicTimezoneFromStore();
+		const html = generatePrintableRosterHtml(
+			shifts,
+			weekStartDateIso,
+			weekEndDateIso,
+			clinicName,
+			cabinets,
+			clinicTimezone,
+		);
 		DentePrintEngine.printHtml(html, {
 			title: "График смен врачей",
 			printDelayMs: 120,

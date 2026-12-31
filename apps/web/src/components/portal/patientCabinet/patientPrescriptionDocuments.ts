@@ -94,7 +94,7 @@ export function generatePrescription107PrintHtml(
     <!-- Штамп медорганизации -->
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
       <div class="org-stamp-box">
-        <strong>${clinicName}</strong>${stampLines.length > 0 ? `<br>${stampLines.join("<br>")}` : ""}
+        ${[clinicName ? `<strong>${clinicName}</strong>` : "", ...stampLines].filter(Boolean).join("<br>") || "________________"}
       </div>
       <div style="text-align: right; font-size: 9.5px; color: #475569;">
         Министерство здравоохранения РФ<br>
@@ -144,7 +144,7 @@ export function generatePrescription107PrintHtml(
       <div>
         <strong style="font-size: 10.5px; color: #0f172a;">Электронная верификация рецепта (63-ФЗ ПЭП)</strong>
         <p style="margin: 2px 0 0 0; color: #64748b;">Проверка подлинности рецепта фармацевтом в ЕГИСЗ / МИС клиники.</p>
-        <span style="font-size: 9px; color: #0f766e;">ИД: ${safeRxId} &bull; Цифровой реестр DENTE</span>
+        <span style="font-size: 9px; color: #0f766e;">ИД: ${safeRxId}</span>
       </div>
       <div style="flex-shrink: 0; margin-left: 12px;">
         ${qrCodeSvg}
@@ -164,7 +164,7 @@ export function generatePrescription107PrintHtml(
       </div>
 
       <div class="clinic-rx-stamp">
-        <span>${clinicName}</span>
+        ${clinicName ? `<span>${clinicName}</span>` : ""}
         <span style="font-size: 8px; margin: 3px 0; border-top: 1px solid #1e3a8a; border-bottom: 1px solid #1e3a8a; padding: 1px 0;">Для рецептов</span>
         ${clinicInn ? `<span style="font-size: 6.5px;">ИНН ${clinicInn}</span>` : ""}
       </div>

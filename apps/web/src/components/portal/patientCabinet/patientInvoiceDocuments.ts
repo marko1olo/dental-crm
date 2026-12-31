@@ -170,7 +170,7 @@ export function generatePaymentInvoiceHtml(
       <tr>
         <td colspan="2">
           <div>Получатель:</div>
-          <div style="font-weight: 700; margin-top: 2px;">${escapeHtml(clinicName)}</div>
+          ${clinicName ? `<div style="font-weight: 700; margin-top: 2px;">${escapeHtml(clinicName)}</div>` : `<div style="margin-top: 2px;">________________________________________</div>`}
         </td>
       </tr>
     </table>` : ""}
@@ -181,7 +181,7 @@ export function generatePaymentInvoiceHtml(
 
     <div class="parties-grid">
       <div class="parties-label">Исполнитель:</div>
-      <div class="parties-value">${escapeHtml(executorDetails)}</div>
+      <div class="parties-value">${escapeHtml(executorDetails) || "________________________________________"}</div>
 
       <div class="parties-label">Заказчик:</div>
       <div class="parties-value">${escapeHtml(data.fullName)}${data.cardNumber ? `, Медицинская карта № ${escapeHtml(data.cardNumber)}` : ""}${data.phone ? `, тел: ${escapeHtml(data.phone)}` : ""}</div>

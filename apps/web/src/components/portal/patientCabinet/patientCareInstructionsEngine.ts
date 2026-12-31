@@ -245,7 +245,7 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	const preset = CARE_PRESETS_MAP[detectedType] || CARIES_CARE_PRESET;
 
 	const procedureName = input.procedureName || preset.defaultProcedureName;
-	const clinicName = input.clinicName || "Стоматологическая клиника";
+	const clinicName = input.clinicName?.trim() || "";
 	const clinicPhone = input.clinicPhone || "";
 	const clinicEmergencyPhone = input.clinicEmergencyPhone || "";
 	const { cleanName: doctorName, cleanSpecialty: doctorSpecialty } =
@@ -272,10 +272,18 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 
 	// Генерация текста для WhatsApp («{Имя}, рекомендации после лечения зуба {Зуб}: ...»)
 	const whatsAppToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
+	const headerActorLine =
+		doctorName && clinicName
+			? `Врач: ${doctorName} • ${clinicName}`
+			: doctorName
+				? `Врач: ${doctorName}`
+				: clinicName
+					? `Клиника: ${clinicName}`
+					: "";
 	const whatsAppLines: string[] = [
 		`${input.patientName}, рекомендации после лечения${whatsAppToothPart}:`,
 		"",
-		doctorName ? `Врач: ${doctorName} • ${clinicName}` : `Клиника: ${clinicName}`,
+		...(headerActorLine ? [headerActorLine] : []),
 		`Процедура: ${procedureName}`,
 		"",
 	];
@@ -314,9 +322,10 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	const memoUrl = portalBaseUrl ? `${portalBaseUrl}/m/${encodedMemoId}` : null;
 	const smsToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
 	const emergencyPart = clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : "";
+	const smsClinicPrefix = clinicName ? `${clinicName}: ` : "";
 	const smsText = memoUrl
-		? `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}): ${memoUrl}${emergencyPart}`
-		: `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}).${emergencyPart}`;
+		? `${smsClinicPrefix}Памятка после лечения${smsToothPart} (${procedureName}): ${memoUrl}${emergencyPart}`
+		: `${smsClinicPrefix}Памятка после лечения${smsToothPart} (${procedureName}).${emergencyPart}`;
 	const smsDeepLink = buildSmsLink(patientPhone, smsText);
 
 	// Генерация QR-кода: при наличии реального адреса портала — ссылка, иначе текстовая карточка памятки без чужого домена
@@ -327,7 +336,7 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 		procedureName,
 		...(toothFdi ? [`зуб ${toothFdi}`] : []),
 		...(clinicEmergencyPhone ? [`тел. ${clinicEmergencyPhone}`] : clinicPhone ? [`тел. ${clinicPhone}`] : []),
-	].join(" | ");
+	].filter(Boolean).join(" | ");
 	const qrPayload = portalBaseUrl
 		? `${portalBaseUrl}/memo/${encodedMemoId}?patient=${encodeURIComponent(input.patientName)}${qrToothParam}&phone=${cleanPhone}`
 		: qrFallbackSummary;
@@ -500,7 +509,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Памятка пациента — ${safePatientName} — ${safeClinicName}</title>
+  <title>Памятка пациента — ${safePatientName}${safeClinicName ? ` — ${safeClinicName}` : ""}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
@@ -523,7 +532,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
   <div class="memo-container">
     <div class="header">
       <div>
-        <h1 class="clinic-title">${safeClinicName}</h1>
+        ${safeClinicName ? `<h1 class="clinic-title">${safeClinicName}</h1>` : ""}
         ${memo.clinicPhone ? `<div class="clinic-sub">Телефон: ${safeClinicPhone}</div>` : ""}
         ${memo.clinicEmergencyPhone ? `<div class="clinic-sub" style="font-weight: 800; color: #b91c1c;">Горячая линия дежурного врача (круглосуточно): ${safeClinicEmergencyPhone}</div>` : ""}
       </div>

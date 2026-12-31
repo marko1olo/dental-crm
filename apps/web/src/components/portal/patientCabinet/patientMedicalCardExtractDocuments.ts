@@ -226,11 +226,13 @@ export function generateMedicalCardExtractHtml(
     <!-- Шапка и реквизиты лицензированной клиники -->
     <div class="top-minzdrav-header">
       <div class="clinic-legal-info">
-        <strong>${clinicLegalName}</strong>
-        ${clinicLicense ? `<br>Лицензия: ${clinicLicense}` : ""}
-        ${clinicOgrn || clinicInn ? `<br>${[clinicOgrn ? `ОГРН: ${clinicOgrn}` : "", clinicInn ? `ИНН: ${clinicInn}` : ""].filter(Boolean).join(" &bull; ")}` : ""}
-        ${clinicAddress ? `<br>Адрес: ${clinicAddress}` : ""}
-        ${clinicPhone ? `<br>Телефон: ${clinicPhone}` : ""}
+        ${[
+					clinicLegalName ? `<strong>${clinicLegalName}</strong>` : "",
+					clinicLicense ? `Лицензия: ${clinicLicense}` : "",
+					clinicOgrn || clinicInn ? [clinicOgrn ? `ОГРН: ${clinicOgrn}` : "", clinicInn ? `ИНН: ${clinicInn}` : ""].filter(Boolean).join(" &bull; ") : "",
+					clinicAddress ? `Адрес: ${clinicAddress}` : "",
+					clinicPhone ? `Телефон: ${clinicPhone}` : "",
+				].filter(Boolean).join("<br>")}
       </div>
       <div class="minzdrav-form-box">
         Медицинская документация<br>
@@ -343,7 +345,7 @@ export function generateMedicalCardExtractHtml(
       </div>
 
       <div class="clinic-stamp-circle">
-        <span>${clinicLegalName}</span>
+        ${clinicLegalName ? `<span>${clinicLegalName}</span>` : ""}
         <span style="font-size: 7.5px; margin: 2px 0;">Для медицинских документов</span>
         ${clinicOgrn ? `<span style="font-size: 7px;">ОГРН ${clinicOgrn}</span>` : ""}
         ${clinicInn ? `<span style="font-size: 6.5px;">ИНН ${clinicInn}</span>` : ""}

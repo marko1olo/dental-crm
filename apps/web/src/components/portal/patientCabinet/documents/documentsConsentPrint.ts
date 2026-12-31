@@ -59,7 +59,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <body>
 <div class="consent-container">
   <div class="header">
-    <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${escapeHtml(clinicName)}</h1>
+    ${clinicName ? `<h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${escapeHtml(clinicName)}</h1>` : ""}
     ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${escapeHtml(requisitesLine)}</p>` : ""}
     <h2 style="font-size:13px; margin:8px 0 2px; color:#0f766e;">${escapeHtml(consent.titleRu)}</h2>
     <p style="font-weight:600; color:#475569; font-size:10.5px;">Правовая основа: ${escapeHtml(consent.statutoryBasis)} • Код: ${escapeHtml(consent.code)}</p>

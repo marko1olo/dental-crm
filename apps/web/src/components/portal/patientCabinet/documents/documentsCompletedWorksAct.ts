@@ -51,7 +51,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
 <body>
 <div class="act-container">
   <div class="header">
-    <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
+    ${clinicName ? `<h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${clinicName}</h1>` : ""}
     ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
     <h2 style="font-size:13px; margin:8px 0 0; color:#0f766e;">АКТ ВЫПОЛНЕННЫХ РАБОТ (ОКАЗАННЫХ УСЛУГ) № ${actNumber}</h2>
     <p style="font-weight:600; color:#0f172a;">от ${actDate} г.</p>
@@ -77,7 +77,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
     Медицинские услуги оказаны надлежащим образом, в полном объеме и установленные сроки. Заказчик (Пациент) подтверждает приемку оказанных услуг и отсутствие претензий.
   </div>
   <div class="signatures">
-    <div><strong>Исполнитель:</strong>${doctor ? `<div>Врач: ${doctor}</div>` : ""}<div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${clinicName}</div></div>
+    <div><strong>Исполнитель:</strong>${doctor ? `<div>Врач: ${doctor}</div>` : ""}<div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">${clinicName ? `М.П. ${clinicName}` : "М.П."}</div></div>
     <div><strong>Заказчик (Пациент):</strong><div>${safePatientName}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
   </div>
 </div>

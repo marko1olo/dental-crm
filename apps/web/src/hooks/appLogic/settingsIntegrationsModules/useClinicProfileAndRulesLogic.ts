@@ -125,13 +125,21 @@ export function useClinicProfileAndRulesLogic({
 
 	const saveClinicProfileFromDraft = useCallback(
 		async function saveClinicProfileFromDraft(): Promise<boolean> {
+			const resolvedClinicName =
+				clinicProfileDraft.clinicName?.trim() ||
+				dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+				clinicProfileDraft.legalName?.trim() ||
+				"";
+			if (!resolvedClinicName) {
+				const message = "Укажите название клиники или юридическое наименование.";
+				setClinicProfileSaveState("error");
+				setError(message);
+				showToast(message, "warning");
+				return false;
+			}
 			const effectiveDraft: ClinicProfileDraft = {
 				...clinicProfileDraft,
-				clinicName:
-					clinicProfileDraft.clinicName?.trim() ||
-					dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
-					clinicProfileDraft.legalName?.trim() ||
-					"Клиника DENTE",
+				clinicName: resolvedClinicName,
 			};
 			const payload = buildClinicProfileUpdatePayload(effectiveDraft);
 			const expectedSignature = clinicProfileDraftSignature(clinicProfileDraft);
@@ -179,7 +187,7 @@ export function useClinicProfileAndRulesLogic({
 				showToast(
 					actionFailureToast(
 						"Профиль клиники не сохранен",
-						(saveError as { status?: number })?.status ?? null,
+						getErrorStatus(saveError),
 					),
 					"error",
 				);
@@ -254,7 +262,7 @@ export function useClinicProfileAndRulesLogic({
 			showToast(
 				actionFailureToast(
 					"Прайс-лист не разобран",
-					(analysisError as { status?: number })?.status ?? null,
+					getErrorStatus(analysisError),
 				),
 				"error",
 			);
