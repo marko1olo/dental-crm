@@ -43,7 +43,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 	const meta = CLINICAL_TASK_CALL_BY_TYPE[taskType];
 	const telHref = sanitizeTelHref(candidate.phone);
 	const btnSecondary =
-		"recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium rounded-lg px-3.5 h-9 min-h-[36px] sm:min-h-[36px] text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-2xs transition-colors";
+		"recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium rounded-lg px-3.5 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-2xs transition-colors";
 
 	return (
 		<div

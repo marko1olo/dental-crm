@@ -17,7 +17,7 @@
 import React, { useState, useEffect, useId, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRub, parseStrictFiniteNumber, rubToKopecks } from "@dental/shared";
 import { closeCashboxShiftRequest, fetchCashboxShiftRawRequest } from "../../services/cashboxApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
@@ -107,18 +107,128 @@ interface ApiJournalShiftRow {
 	status: "open" | "closed";
 	openedAt: string;
 	closedAt?: string | null;
-	cashierName?: string;
-	startBalanceRub?: number;
-	startBalanceKopecks?: number;
+	cashierName?: string | null;
+	startBalanceRub?: number | null;
+	startBalanceKopecks?: number | null;
 	closingBalanceRub?: number | null;
-	incomeTotalRub?: number;
-	incomeTotalKopecks?: number;
-	incomeCashRub?: number;
-	incomeElectronicRub?: number;
-	incomeSbpRub?: number;
-	advanceOffsetRub?: number;
+	incomeTotalRub?: number | null;
+	incomeTotalKopecks?: number | null;
+	incomeCashRub?: number | null;
+	incomeElectronicRub?: number | null;
+	incomeSbpRub?: number | null;
+	advanceOffsetRub?: number | null;
 	ofdStatus?: "delivered" | "pending" | "error" | "not_fiscalized";
 	zReportNumber?: string | null;
+}
+
+export function parseShiftApiMoneyKopecks(
+	kopecksField: number | null | undefined,
+	rubField: number | null | undefined,
+	fieldLabel: string,
+): number {
+	if (kopecksField !== undefined && kopecksField !== null) {
+		const parsedKop = parseStrictFiniteNumber(kopecksField);
+		if (parsedKop === null || !Number.isInteger(parsedKop) || !Number.isSafeInteger(parsedKop)) {
+			throw new RangeError(`Некорректное значение копеек (${fieldLabel}): ${String(kopecksField)}`);
+		}
+		return parsedKop;
+	}
+	if (rubField === undefined) {
+		return 0;
+	}
+	if (rubField === null) {
+		throw new RangeError(`Отсутствует сумма (${fieldLabel}): null`);
+	}
+	const parsedRub = parseStrictFiniteNumber(rubField);
+	if (parsedRub === null) {
+		throw new RangeError(`Некорректная сумма (${fieldLabel}): ${String(rubField)}`);
+	}
+	return rubToKopecks(parsedRub);
+}
+
+export function mapApiReconciliationSnapshotToShift(
+	snap: ApiReconciliationSnapshot,
+	base: CashShiftRecord = createEmptyLiveShift(),
+): CashShiftRecord {
+	const startKop = parseShiftApiMoneyKopecks(undefined, snap.startingBalanceRub, "startingBalanceRub");
+	const cashKop = parseShiftApiMoneyKopecks(undefined, snap.incomeCashRub, "incomeCashRub");
+	const cardKop = parseShiftApiMoneyKopecks(undefined, snap.incomeElectronicRub, "incomeElectronicRub");
+	const sbpKop = parseShiftApiMoneyKopecks(undefined, snap.incomeSbpRub, "incomeSbpRub");
+	const depKop = parseShiftApiMoneyKopecks(undefined, snap.advanceOffsetRub, "advanceOffsetRub");
+	const expectedKop =
+		snap.expectedCashInDrawerRub !== undefined && snap.expectedCashInDrawerRub !== null
+			? parseShiftApiMoneyKopecks(undefined, snap.expectedCashInDrawerRub, "expectedCashInDrawerRub")
+			: startKop + cashKop;
+	const totalKop =
+		snap.netRevenueRub !== undefined && snap.netRevenueRub !== null
+			? parseShiftApiMoneyKopecks(undefined, snap.netRevenueRub, "netRevenueRub")
+			: cashKop + cardKop + sbpKop + depKop;
+
+	return {
+		...base,
+		id: snap.shiftId || "live-shift",
+		shiftNumber: snap.shiftNumber || 1,
+		status: "open",
+		openedAt: snap.openedAt || new Date().toISOString(),
+		cashierId: snap.cashierId || "",
+		initialChangeFundKopecks: startKop,
+		revenue: {
+			cashKopecks: cashKop,
+			cardKopecks: cardKop,
+			sbpKopecks: sbpKop,
+			depositKopecks: depKop,
+		},
+		totalRevenueKopecks: totalKop,
+		countedCashKopecks: expectedKop,
+		expectedCashInDrawerKopecks: expectedKop,
+		retainedChangeFundKopecks: startKop,
+		encashmentKopecks: Math.max(0, expectedKop - startKop),
+	};
+}
+
+export function mapApiJournalShiftRowToRecord(
+	r: ApiJournalShiftRow,
+	base: CashShiftRecord = createEmptyLiveShift(),
+): CashShiftRecord {
+	const startKop = parseShiftApiMoneyKopecks(
+		r.startBalanceKopecks,
+		r.startBalanceRub,
+		"startBalance",
+	);
+	const cashKop = parseShiftApiMoneyKopecks(undefined, r.incomeCashRub, "incomeCashRub");
+	const cardKop = parseShiftApiMoneyKopecks(undefined, r.incomeElectronicRub, "incomeElectronicRub");
+	const sbpKop = parseShiftApiMoneyKopecks(undefined, r.incomeSbpRub, "incomeSbpRub");
+	const depKop = parseShiftApiMoneyKopecks(undefined, r.advanceOffsetRub, "advanceOffsetRub");
+	const totalKop =
+		r.incomeTotalKopecks !== undefined
+			? parseShiftApiMoneyKopecks(r.incomeTotalKopecks, undefined, "incomeTotalKopecks")
+			: cashKop + cardKop + sbpKop + depKop;
+	const closingKop =
+		r.closingBalanceRub !== null && r.closingBalanceRub !== undefined
+			? parseShiftApiMoneyKopecks(undefined, r.closingBalanceRub, "closingBalanceRub")
+			: startKop + cashKop;
+	return {
+		...base,
+		id: r.id,
+		shiftNumber: r.shiftNumber,
+		status: r.status,
+		openedAt: r.openedAt,
+		closedAt: r.closedAt ?? null,
+		cashierFullName: typeof r.cashierName === "string" ? r.cashierName.trim() : "",
+		initialChangeFundKopecks: startKop,
+		revenue: {
+			cashKopecks: cashKop,
+			cardKopecks: cardKop,
+			sbpKopecks: sbpKop,
+			depositKopecks: depKop,
+		},
+		totalRevenueKopecks: totalKop,
+		countedCashKopecks: closingKop,
+		expectedCashInDrawerKopecks: startKop + cashKop,
+		retainedChangeFundKopecks: startKop,
+		ofdStatus: r.ofdStatus || "pending",
+		zReportNumber: r.zReportNumber ?? null,
+	};
 }
 
 export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
@@ -232,41 +342,10 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 					) as ApiReconciliationSnapshot | null;
 
 					if (snap && snap.hasOpenShift) {
-						const startKop = rubToKopecks(Number(snap.startingBalanceRub || 0));
-						const cashKop = rubToKopecks(Number(snap.incomeCashRub || 0));
-						const cardKop = rubToKopecks(Number(snap.incomeElectronicRub || 0));
-						const sbpKop = rubToKopecks(Number(snap.incomeSbpRub || 0));
-						const depKop = rubToKopecks(Number(snap.advanceOffsetRub || 0));
-						const expectedKop = snap.expectedCashInDrawerRub != null
-							? rubToKopecks(Number(snap.expectedCashInDrawerRub))
-							: startKop + cashKop;
-						const totalKop = snap.netRevenueRub != null
-							? rubToKopecks(Number(snap.netRevenueRub))
-							: cashKop + cardKop + sbpKop + depKop;
-
-						const hydrated: CashShiftRecord = {
-							...createEmptyLiveShift(),
-							id: snap.shiftId || "live-shift",
-							shiftNumber: snap.shiftNumber || 1,
-							status: "open",
-							openedAt: snap.openedAt || new Date().toISOString(),
-							cashierId: snap.cashierId || "",
-							initialChangeFundKopecks: startKop,
-							revenue: {
-								cashKopecks: cashKop,
-								cardKopecks: cardKop,
-								sbpKopecks: sbpKop,
-								depositKopecks: depKop,
-							},
-							totalRevenueKopecks: totalKop,
-							countedCashKopecks: expectedKop,
-							expectedCashInDrawerKopecks: expectedKop,
-							retainedChangeFundKopecks: startKop,
-							encashmentKopecks: Math.max(0, expectedKop - startKop),
-						};
+						const hydrated = mapApiReconciliationSnapshotToShift(snap);
 						setCurrentShift(hydrated);
-						setCountedCashRub(kopecksToRub(expectedKop));
-						setRetainedChangeRub(kopecksToRub(startKop));
+						setCountedCashRub(kopecksToRub(hydrated.expectedCashInDrawerKopecks));
+						setRetainedChangeRub(kopecksToRub(hydrated.retainedChangeFundKopecks));
 					} else if (snap && snap.hasOpenShift === false) {
 						setCurrentShift({ ...createEmptyLiveShift(), status: "closed" });
 						setCountedCashRub(0);
@@ -294,39 +373,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 					) as ApiJournalShiftRow[] | null;
 
 					if (Array.isArray(rows)) {
-						setShiftsJournal(
-							rows.map((r) => {
-								const startKop = r.startBalanceKopecks ?? rubToKopecks(Number(r.startBalanceRub || 0));
-								const cashKop = rubToKopecks(Number(r.incomeCashRub || 0));
-								const cardKop = rubToKopecks(Number(r.incomeElectronicRub || 0));
-								const sbpKop = rubToKopecks(Number(r.incomeSbpRub || 0));
-								const depKop = rubToKopecks(Number(r.advanceOffsetRub || 0));
-								const totalKop = r.incomeTotalKopecks ?? (cashKop + cardKop + sbpKop + depKop);
-								const closingKop = r.closingBalanceRub != null ? rubToKopecks(Number(r.closingBalanceRub)) : startKop + cashKop;
-								return {
-									...createEmptyLiveShift(),
-									id: r.id,
-									shiftNumber: r.shiftNumber,
-									status: r.status,
-									openedAt: r.openedAt,
-									closedAt: r.closedAt ?? null,
-									cashierFullName: r.cashierName || "Кассир клиники",
-									initialChangeFundKopecks: startKop,
-									revenue: {
-										cashKopecks: cashKop,
-										cardKopecks: cardKop,
-										sbpKopecks: sbpKop,
-										depositKopecks: depKop,
-									},
-									totalRevenueKopecks: totalKop,
-									countedCashKopecks: closingKop,
-									expectedCashInDrawerKopecks: startKop + cashKop,
-									retainedChangeFundKopecks: startKop,
-									ofdStatus: r.ofdStatus || "pending",
-									zReportNumber: r.zReportNumber ?? null,
-								};
-							}),
-						);
+						setShiftsJournal(rows.map((r) => mapApiJournalShiftRowToRecord(r)));
 					}
 				}
 			} catch (err: unknown) {
@@ -520,7 +567,13 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 								Студия кассовой смены и Z-отчёт
 							</h2>
 							<p className="text-xs text-[var(--muted)]">
-								{`Смена №${currentShift.shiftNumber} • ${currentShift.cashierFullName} • ${currentShift.clinicLegalName}`}
+								{[
+									`Смена №${currentShift.shiftNumber}`,
+									currentShift.cashierFullName.trim(),
+									currentShift.clinicLegalName.trim(),
+								]
+									.filter(Boolean)
+									.join(" • ")}
 							</p>
 						</div>
 					</div>

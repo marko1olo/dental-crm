@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { History } from "lucide-react";
 import React, { useRef, useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
@@ -13,7 +14,7 @@ import { PatientDuplicateMergeQueuesWidget } from "../crm/PatientDuplicateMergeQ
 
 export interface PatientOverviewTabProps {
 	readonly showHeaderCard?: boolean | undefined;
-	readonly patientBalance?: number | undefined;
+	readonly patientBalance?: number | null | undefined;
 }
 
 export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
@@ -37,7 +38,13 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 
 	if (!selectedPatientId || !selectedPatient) return null;
 
-	const effectiveBalance = props.patientBalance ?? Number(selectedPatient.balanceRub ?? 0);
+	const rawSelectedBalance = selectedPatient.balanceRub;
+	const fallbackBalance =
+		rawSelectedBalance === null || rawSelectedBalance === undefined
+			? null
+			: parseStrictFiniteNumber(rawSelectedBalance);
+	const effectiveBalance: number | null =
+		props.patientBalance !== undefined ? props.patientBalance : fallbackBalance;
 
 	return (
 		<div data-testid="patient-overview-tab" className="flex flex-col gap-3">

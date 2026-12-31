@@ -6,6 +6,7 @@
 import {
 	classifyPaymentFlowRecord,
 	formatDateKeyInTimeZone,
+	isValidDateParts,
 } from "@dental/shared";
 import { and, asc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
@@ -17,6 +18,7 @@ import {
 import type { TenantDb } from "../../../db/rls.js";
 import { cashOperations, payments } from "../../../db/schema.js";
 import { isNotSandboxPaymentSql } from "../../finance/trainingSandboxIsolation.js";
+import { expenseDateInClinicTzSql } from "./timezone.js";
 
 export type FinancialTimeseriesGranularity = "day" | "week" | "month";
 
@@ -92,8 +94,14 @@ function addMonthsToYm(ym: string, months: number): string {
 	return `${y}-${m}`;
 }
 
-const PURE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PURE_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TZ_ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+function isValidIsoCalendarDate(raw: string): boolean {
+	const m = PURE_ISO_DATE_RE.exec(raw);
+	if (!m) return false;
+	return isValidDateParts(Number(m[1]), Number(m[2]), Number(m[3]));
+}
 
 function resolveExpenseDateIso(
 	metadata: unknown,
@@ -106,7 +114,7 @@ function resolveExpenseDateIso(
 			: undefined;
 	if (typeof metaDate === "string") {
 		const trimmed = metaDate.trim();
-		if (PURE_ISO_DATE_RE.test(trimmed)) {
+		if (isValidIsoCalendarDate(trimmed)) {
 			return trimmed;
 		}
 		if (TZ_ISO_TIMESTAMP_RE.test(trimmed)) {
@@ -115,7 +123,10 @@ function resolveExpenseDateIso(
 				return formatDateKeyInTimeZone(parsed, timeZone);
 			}
 		} else if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-			return trimmed.slice(0, 10);
+			const prefix = trimmed.slice(0, 10);
+			if (isValidIsoCalendarDate(prefix)) {
+				return prefix;
+			}
 		}
 	}
 	return formatDateKeyInTimeZone(createdAt, timeZone);
@@ -254,15 +265,11 @@ export async function buildFinancialTimeseries(
 
 	const currentBucketKeys = enumerateBuckets(fromIso, toIso, granularity);
 	const previousBucketKeys = enumerateBuckets(prevFromIso, prevToIso, granularity);
-	const expenseDateSql = sql`CASE
-		WHEN (${cashOperations.metadata}->>'expenseDate') ~ '^\\d{4}-\\d{2}-\\d{2}$'
-			THEN (${cashOperations.metadata}->>'expenseDate')::date
-		WHEN (${cashOperations.metadata}->>'expenseDate') ~* '^\\d{4}-\\d{2}-\\d{2}T.*(Z|[+-]\\d{2}:?\\d{2})$'
-			THEN ((${cashOperations.metadata}->>'expenseDate')::timestamptz AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date
-		WHEN (${cashOperations.metadata}->>'expenseDate') ~ '^\\d{4}-\\d{2}-\\d{2}'
-			THEN left(${cashOperations.metadata}->>'expenseDate', 10)::date
-		ELSE (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date
-	END`;
+	const expenseDateSql = expenseDateInClinicTzSql(
+		cashOperations.metadata,
+		cashOperations.createdAt,
+		timeZone,
+	);
 	const allExpenses = await tx
 		.select({
 			amountKopecks: cashOperations.amountKopecks,

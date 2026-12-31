@@ -4,7 +4,10 @@
  * Канонический источник истины clinicTimeZone и postgresKnowsTimeZone.
  */
 
-import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
@@ -124,4 +127,34 @@ export async function postgresKnowsTimeZone(
 		);
 		return null;
 	}
+}
+
+/**
+ * SSOT SQL expression for resolving `cash_operations.metadata->>'expenseDate'` into a calendar
+ * `date` in the clinic IANA timezone:
+ * - Pure valid `YYYY-MM-DD` stays untouched (no TZ shift).
+ * - Full ISO timestamp with `Z`/`±HH:MM` offset converts via `timestamptz AT TIME ZONE`.
+ * - Malformed/non-existent legacy strings (e.g. `2026-02-30`, `2026-13-45`) never crash PG with
+ *   22008/22007 — `pg_input_is_valid` guards the cast and falls back to `created_at` in clinic TZ.
+ */
+export function expenseDateInClinicTzSql(
+	metadataCol: unknown,
+	createdAtCol: unknown,
+	timeZone: string | null | undefined,
+) {
+	const candidate = timeZone?.trim();
+	const tz =
+		candidate && TIME_ZONE_NAME_SHAPE.test(candidate) && isValidIanaTimeZone(candidate)
+			? candidate
+			: DEFAULT_CLINIC_TIMEZONE;
+	const trimmed = sql`NULLIF(btrim(${metadataCol}->>'expenseDate'), '')`;
+	return sql`CASE
+		WHEN ${trimmed} ~ '^\\d{4}-\\d{2}-\\d{2}$' AND pg_input_is_valid(${trimmed}, 'date')
+			THEN (${trimmed})::date
+		WHEN ${trimmed} ~* '^\\d{4}-\\d{2}-\\d{2}T.*(Z|[+-]\\d{2}:?\\d{2})$' AND pg_input_is_valid(${trimmed}, 'timestamptz')
+			THEN ((${trimmed})::timestamptz AT TIME ZONE ${tz})::date
+		WHEN ${trimmed} ~ '^\\d{4}-\\d{2}-\\d{2}' AND pg_input_is_valid(left(${trimmed}, 10), 'date')
+			THEN left(${trimmed}, 10)::date
+		ELSE (${createdAtCol} AT TIME ZONE ${tz})::date
+	END`;
 }

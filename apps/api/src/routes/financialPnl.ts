@@ -35,6 +35,7 @@ import {
 import {
 	clinicTimeZone,
 	currentMonthPeriod,
+	expenseDateInClinicTzSql,
 } from "../services/reports/managerReports.js";
 import { doctorPayrollReport } from "../services/reports/managerReports/financialExecutiveReports.js";
 import { buildFinancialTimeseries } from "../services/reports/managerReports/financialTimeseriesBuilder.js";
@@ -197,15 +198,21 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			}
 
 			const orgTimeZone = await clinicTimeZone(orgId, tx);
+			const resolvedTz = resolveValidIanaTimeZone(orgTimeZone);
 			const defaultPeriod = currentMonthPeriod(new Date(), orgTimeZone);
 			const fromDate = parsed.data.from
-				? resolvePeriodBoundary(parsed.data.from, "from", orgTimeZone) ?? defaultPeriod.from
+				? resolvePeriodBoundary(parsed.data.from, "from", orgTimeZone)
 				: defaultPeriod.from;
 			const toDate = parsed.data.to
-				? resolvePeriodBoundary(parsed.data.to, "to", orgTimeZone) ?? defaultPeriod.to
+				? resolvePeriodBoundary(parsed.data.to, "to", orgTimeZone)
 				: defaultPeriod.to;
+			if (fromDate === null || toDate === null) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Указана несуществующая календарная дата периода отчета P&L",
+				});
+			}
 
-			const resolvedTz = resolveValidIanaTimeZone(orgTimeZone);
 			const fromDateStr = parsed.data.from && CALENDAR_DATE_PATTERN.test(parsed.data.from)
 				? parsed.data.from
 				: formatDateKeyInTimeZone(fromDate, resolvedTz);
@@ -455,6 +462,11 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			const safeNetRevenueKopecks = requireSafeKopecksNumber(totalNetRevenueKopecks, "pnl.netRevenueKopecks");
 
 			// 3. Получаем расходы по кассовым операциям с фильтрацией по expenseDate (исключая возвраты и сторно)
+			const expenseDateSql = expenseDateInClinicTzSql(
+				cashOperations.metadata,
+				cashOperations.createdAt,
+				resolvedTz,
+			);
 			const expenseOps = await tx
 				.select({
 					amountKopecks: cashOperations.amountKopecks,
@@ -480,8 +492,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 									OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
 								)
 						)`,
-						sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${orgTimeZone}, 'Europe/Moscow'))::date) >= ${fromDateStr}::date`,
-						sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${orgTimeZone}, 'Europe/Moscow'))::date) <= ${toDateStr}::date`,
+						sql`${expenseDateSql} >= ${fromDateStr}::date`,
+						sql`${expenseDateSql} <= ${toDateStr}::date`,
 					),
 				);
 

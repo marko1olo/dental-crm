@@ -1,4 +1,5 @@
 import React from "react";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { PatientTopHeader } from "./header/PatientTopHeader";
 import { PatientMobileBackHeader } from "./details/PatientMobileBackHeader";
 import { PatientPassportCollapsible } from "./details/PatientPassportCollapsible";
@@ -32,7 +33,11 @@ export function PatientDetailsPanel({
 	executePatientSomaticNorm,
 	executeBookAppointment,
 }: PatientDetailsPanelProps) {
-	const patientBalance = Number(selectedPatient?.balanceRub ?? 0);
+	const rawPatientBalance = selectedPatient?.balanceRub;
+	const patientBalance: number | null =
+		rawPatientBalance === null || rawPatientBalance === undefined
+			? null
+			: parseStrictFiniteNumber(rawPatientBalance);
 
 	return (
 		<section className="patient-admin-panel w-full min-w-0 flex flex-col gap-3.5 pb-6" aria-label="Карточка активного пациента">

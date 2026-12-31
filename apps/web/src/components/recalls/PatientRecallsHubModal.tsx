@@ -25,6 +25,21 @@ export interface PatientRecallsHubModalProps {
 	readonly embedded?: boolean;
 }
 
+export function resolveRecallClinicName(params: {
+	readonly clinicName?: string | undefined;
+	readonly profileClinicName?: string | undefined;
+	readonly dashboardClinicName?: string | undefined;
+	readonly isDemo?: boolean | undefined;
+}): string {
+	const demo = params.isDemo ?? isDemoShowcaseMode();
+	return (
+		params.clinicName?.trim() ||
+		params.profileClinicName?.trim() ||
+		params.dashboardClinicName?.trim() ||
+		(demo ? "Клиника ДЕНТЕ" : "")
+	);
+}
+
 export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 	isOpen = true,
 	onClose,
@@ -37,11 +52,11 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 	embedded = false,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
-	const effectiveClinicName =
-		clinicName ||
-		appLogic?.dashboard?.clinicSettings?.profile?.clinicName ||
-		appLogic?.dashboard?.clinicName ||
-		(isDemoShowcaseMode() ? "Клиника ДЕНТЕ" : "Стоматологическая клиника");
+	const effectiveClinicName = resolveRecallClinicName({
+		clinicName,
+		profileClinicName: appLogic?.dashboard?.clinicSettings?.profile?.clinicName,
+		dashboardClinicName: appLogic?.dashboard?.clinicName,
+	});
 	const hub = useRecallHubState(isOpen, initialCandidates ?? []);
 	const actions = useRecallHubActions({
 		clinicName: effectiveClinicName,

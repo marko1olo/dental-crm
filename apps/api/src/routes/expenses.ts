@@ -12,6 +12,7 @@ import {
 	expensePeriodicitySchema,
 	type ExpenseCategory,
 	type ExpenseRecord,
+	isValidDateParts,
 	kopecksToNumericString,
 	kopecksToRub,
 	kopecksToRubles,
@@ -48,6 +49,47 @@ import {
 	resolveClinicTimeZone,
 } from "./payrollModules/payrollTypesAndQueries.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
+import { expenseDateInClinicTzSql } from "../services/reports/managerReports/timezone.js";
+
+const PURE_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TZ_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+export function isValidExpenseCalendarDate(raw: string): boolean {
+	const match = PURE_CALENDAR_DATE_RE.exec(raw);
+	if (!match) return false;
+	return isValidDateParts(
+		Number(match[1]),
+		Number(match[2]),
+		Number(match[3]),
+	);
+}
+
+const strictCalendarDateSchema = z
+	.string()
+	.regex(PURE_CALENDAR_DATE_RE, "Ожидается дата в формате YYYY-MM-DD.")
+	.refine(isValidExpenseCalendarDate, {
+		message: "Указана несуществующая календарная дата.",
+	});
+
+function resolveExpenseDateInTz(
+	rawMetaDate: string | undefined,
+	createdAt: Date,
+	clinicTz: string,
+): string {
+	if (typeof rawMetaDate === "string") {
+		const trimmed = rawMetaDate.trim();
+		if (isValidExpenseCalendarDate(trimmed)) {
+			return trimmed;
+		}
+		if (ISO_TZ_TIMESTAMP_RE.test(trimmed)) {
+			const parsed = new Date(trimmed);
+			if (!Number.isNaN(parsed.getTime())) {
+				return formatDateIsoInTimeZone(parsed, clinicTz);
+			}
+		}
+	}
+	return formatDateIsoInTimeZone(createdAt, clinicTz);
+}
 
 function resolveSafeKop(kopecksVal: number | bigint | null | undefined): number {
 	return kopecksVal != null ? Number(kopecksVal) : 0;
@@ -71,7 +113,7 @@ const createExpenseBodySchema = z
 		clinicId: z.string().uuid().optional().nullable(),
 		category: expenseCategorySchema,
 		amountKopecks: z.number().int().positive(),
-		expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+		expenseDate: strictCalendarDateSchema,
 		description: z.string().max(2000).optional().nullable(),
 		vendorName: z.string().max(255).optional().nullable(),
 		periodicity: expensePeriodicitySchema.default("one_time"),
@@ -84,8 +126,8 @@ const createExpenseBodySchema = z
 const listExpensesQuerySchema = z
 	.object({
 		organizationId: z.string().optional(),
-		startDate: z.string().optional(),
-		endDate: z.string().optional(),
+		startDate: strictCalendarDateSchema.optional(),
+		endDate: strictCalendarDateSchema.optional(),
 		category: expenseCategorySchema.optional(),
 	})
 	.strict();
@@ -170,9 +212,11 @@ function rowToExpenseRecord(
 ): ExpenseRecord {
 	const parsedMeta = expenseMetadataSchema.safeParse(row.metadata);
 	const meta: ExpenseMetadata = parsedMeta.success ? parsedMeta.data : {};
-	const dateStr =
-		meta.expenseDate ||
-		formatDateIsoInTimeZone(row.createdAt ?? new Date(), clinicTimeZone);
+	const dateStr = resolveExpenseDateInTz(
+		meta.expenseDate,
+		row.createdAt ?? new Date(),
+		clinicTimeZone,
+	);
 	const category = meta.category || mapReasonCodeToCategory(row.reasonCode);
 	const createdIso = row.createdAt ? row.createdAt.toISOString() : new Date().toISOString();
 
@@ -224,15 +268,16 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					notStornoedExpenseCondition(organizationId),
 				];
 
+				const expenseDateSql = expenseDateInClinicTzSql(
+					cashOperations.metadata,
+					cashOperations.createdAt,
+					clinicTz,
+				);
 				if (startDate) {
-					conditions.push(
-						sql`COALESCE(${cashOperations.metadata}->>'expenseDate', to_char(${cashOperations.createdAt} AT TIME ZONE ${clinicTz}, 'YYYY-MM-DD')) >= ${startDate}`,
-					);
+					conditions.push(sql`${expenseDateSql} >= ${startDate}::date`);
 				}
 				if (endDate) {
-					conditions.push(
-						sql`COALESCE(${cashOperations.metadata}->>'expenseDate', to_char(${cashOperations.createdAt} AT TIME ZONE ${clinicTz}, 'YYYY-MM-DD')) <= ${endDate}`,
-					);
+					conditions.push(sql`${expenseDateSql} <= ${endDate}::date`);
 				}
 
 				const rows = await tx
