@@ -1,7 +1,12 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B208` + `B200` + `B197` + `B191` ✅):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 487e12fc01`, `DocsSync-Wave34` / `Batch340` — `B317`, `B325`, `B323`, `B327`, `B328` ✅):**
+> - **✅ `4b672721c6` (`B317`, `16` ф., `10/10 mut`, `4/4 ×2`) · `48931dc012` (`B325`, `6/6 mut`, `6/6 ×2`):** **`#0f151b|#1e2933|#090d11` в `apps/web/src` прод → `0/0`** (`radiology/` `14f/25h → 0/0`, далее последние `3` `#090d11` и `8` зелёных Darkroom hex-файлов `imaging/` переведены на `DARKROOM_TOKEN_SCOPE` + `--palette-graphite-*`).
+> - **✅ `d488bcdaba` (`B323`, `18` ф., `10/10 mut`, `5/5 ×2`) · `0048780df1` (`B327`, `11` ф., `8/8 mut`, `4/4 ×2`) · `e87d4c3d86` (`B328`, `10/10 mut`):** заменены `7` ghost-токенов `odontogramCatalogData.ts` (11-theme AA + уникальные оттенки), очищены `14` hex-фолбэков `JawOcclusion*`/`odontogramStyles/*`, снят `var(--success|--success-soft,)` с `22` файлов (`HEAD 2f/2h`: `DentalLabOrdersKanbanBoard.tsx:45`, `ViewerCanvasViewport.tsx:135`; в WT `0/0`).
+> - **🟡 Открыто / WT (`НЕ запушено` на `HEAD = 487e12fc01`):** `rgba(30,41,59)` (`5f/5h` `odontogram/gate0/*` only), `rgba(51,65,85)` (`6f/7h`), `var(--amber-surface|--emerald-surface)` (`HEAD 6f/7h`, `WT 0/0`, `B336` staged), `B333` (green Darkroom hex); `cbctCoronalSagittalBuffer.test.ts` выходит `EXIT=0` без `--test-force-exit` (`B322`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B208` + `B200` + `B197` + `B191` ✅):*
 > - **✅ `6cba656f25` (`B208`, `8/8 mut`, `5/5 ×2`):** очищены `15` семантических `fg/ok` CSS-фолбэков в `odontogram{CariesShaders,EndoShaders,Restorations}.css` + `4` в `shadowAnalyst*` (**`19/5 → 0/0`**) без изменения художественных шейдеров и геометрии Wheeler 2.5D.
 > - **✅ `fcfc60ad44` (`B200`, `8/8 mut`) · `8d0a0574d9` (`B197`, `8/8 mut`) · `12fab89831` (`B191`, `9/9 mut`):** `/decomposer` `cbctNiftiIo.ts` (`839L → 95L` + `4` DAG), `cbctMetaNrrdIo.ts` (`1050L → 206L` + `4` DAG), `dicomMultiFrameParser.ts` (`762L → 212L` + `4` DAG). *Остаток:* `CbctMprImplantStudioModal.tsx` (`1148L`), `cbctTools3DActions.ts` (`1490L`), `pdfEmbeddedImageExtractor.ts` (`1163L`).
 >

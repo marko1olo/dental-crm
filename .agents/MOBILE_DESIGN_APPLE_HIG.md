@@ -1,6 +1,10 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = 4b672721c6`, `DocsSync-Wave32` — `B310`, `B313`, `B317` ✅):**
+> **Срез `2026-12-31` (`HEAD = 487e12fc01`, `DocsSync-Wave34` / `Batch340` — `B323`, `B325`, `B327`, `B328`, `B330` ✅):**
+> - **✅ `e87d4c3d86` (`B328`, `10/10 mut`, `4/4 ×2`) · `0048780df1` (`B327`, `8/8 mut`, `4/4 ×2`) · `d488bcdaba` (`B323`, `10/10 mut`, `5/5 ×2`) · `48931dc012` (`B325`, `6/6 mut`, `6/6 ×2`) · `93b890930c` (`B330`, `6/6 mut`):** фикс `ocean` `4.10:1` в `selfCheckinSignaturePreview.css` и тёмной иконки `GuestLabPortalHeader.tsx`; `SelfCheckinSignatureCanvas` на SSOT `PublicBudgetSignaturePad` + `MutationObserver`, `AbortController` в `PublicConsentSignPage`; `ClinicalTasks*` (incl. `ClinicalTasksMobileCards`/`ClinicalTasksMobileCardItem`) переведены на `clinicTimezone`, **`var(--info,) → 0/0`**; **`#0f151b|#1e2933|#090d11` прод → `0/0`** + `bookingStreamlined.css` на `--warn-border`/`--bad-line`; честный `webcalUrl: null` в `3` календарных UI.
+> - **🟡 Открыто / WT (`НЕ запушено` на `HEAD = 487e12fc01`):** `var(--success|--success-soft,)` (`HEAD 2f/2h`, `WT 0/0`), `var(--amber-surface|--emerald-surface)` (`HEAD 6f/7h`, `WT 0/0`), `web_4tok` (`HEAD 47f/52h`, `WT 46f/55h`), `web_stomat_nondemo` (`HEAD 44f/51h`, `WT 41f/49h`). *(Все свежие UI-правки ждут `4-State PNG` `1440×900` + `390×844` Light/Dark.)*
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 4b672721c6`, `DocsSync-Wave32` — `B310`, `B313`, `B317` ✅):*
 > - **✅ `4b672721c6` (`B317`, `10/10 mut`, `4/4 ×2`):** `mobileRadiology.css` переведён на `--palette-graphite-*` (с сохранением `--bad-line: rgba(248, 113, 113, 0.5)`), `MobilePatientShowcaseOverlay.tsx` обёрнут в `DARKROOM_TOKEN_SCOPE`; **`radiology/` синие Darkroom hex → `0/0`**.
 > - **✅ `cc482d558c` (`B313`, `11/11 mut`, `4/4 ×2`):** `sanpinMobileCards.css` и `sanpin.css` (`rgba(51,65,85)` → `var(--line)`, общий срез **`8/11 → 6/7`**), dark-контраст `bookingRoot.css` `--dbw-*-light` и `payloadInventoryFields.css`, `4-token` CSS **`70/107 → 55/68`**.
 > - **✅ `eabea4e95e` (`B310`, `11/11 mut`):** `ClinicalTasksTable.css` dark WCAG, `SelectedPatientCard.tsx:49`, `--warning-strong/--rose-surface/--rose-ink → 0/0`.
