@@ -32,8 +32,8 @@ export function SettingsBpmnTab() {
 						type="button"
 						variant="secondary"
 						onClick={handleAddStandard}
-						className="min-h-[44px] sm:min-h-[36px]"
-						leftIcon={<Sparkles size={14} className="text-amber-500" />}
+						className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
+						leftIcon={<Sparkles size={14} className="text-[var(--warn-fg)] shrink-0" />}
 					>
 						<span>Подключить стандартные</span>
 					</DenteButton>

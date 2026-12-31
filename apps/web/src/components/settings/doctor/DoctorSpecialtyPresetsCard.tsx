@@ -71,7 +71,7 @@ export function DoctorSpecialtyPresetsCard({
 							size="sm"
 							variant="secondary"
 							onClick={() => handleSelectPreset(spec.key, spec.label)}
-							className={`h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-2 sm:px-2.5 max-md:px-2 max-md:text-xs text-xs whitespace-nowrap min-w-0 ${
+							className={`h-11 min-h-[44px] md:h-9 md:min-h-[36px] px-2 sm:px-2.5 max-md:px-2 max-md:text-xs text-xs whitespace-nowrap min-w-0 ${
 								isSelected
 									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold shadow-2xs"
 									: "bg-[var(--paper-card)] text-[var(--ink)] font-medium"

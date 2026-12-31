@@ -187,7 +187,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 						variant="primary"
 						onClick={() => void handleSave()}
 						loading={isSaving}
-						className="min-h-[44px] sm:min-h-[36px]"
+						className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 						leftIcon={<Save size={14} />}
 					>
 						<span>Сохранить настройки</span>

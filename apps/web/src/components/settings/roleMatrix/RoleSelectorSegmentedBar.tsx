@@ -135,7 +135,7 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 									role="tab"
 									aria-selected={active}
 									onClick={() => onChangeCategory(cat.id)}
-									className={`min-h-[44px] sm:min-h-[34px] text-xs font-semibold flex-1 sm:flex-initial ${
+									className={`h-11 min-h-[44px] md:h-auto md:min-h-[34px] text-xs font-semibold flex-1 sm:flex-initial ${
 										active
 											? "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
 											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -159,7 +159,7 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 									role="tab"
 									aria-selected={active}
 									onClick={() => onSelectRole(roleKey)}
-									className={`min-h-[44px] sm:min-h-[36px] text-xs font-semibold ${
+									className={`h-11 min-h-[44px] md:h-9 md:min-h-[36px] text-xs font-semibold ${
 										active
 											? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] shadow-xs"
 											: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--line-strong)]"

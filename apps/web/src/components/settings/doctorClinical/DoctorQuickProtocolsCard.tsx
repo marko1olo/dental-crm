@@ -40,7 +40,7 @@ export function DoctorQuickProtocolsCard() {
 							variant="secondary"
 							multiline
 							onClick={() => handleProtocolToggle(p.id)}
-							className={`p-2.5 h-auto rounded-xl border text-left text-xs min-h-[44px] sm:min-h-[36px] ${
+							className={`p-2.5 h-auto! rounded-xl border text-left text-xs min-h-[44px] md:min-h-[36px] ${
 								isChecked
 									? "border-[var(--primary)] text-[var(--ink)] font-semibold shadow-2xs"
 									: "border-[var(--line)] text-[var(--ink-muted)] hover:border-[var(--line-strong)]"

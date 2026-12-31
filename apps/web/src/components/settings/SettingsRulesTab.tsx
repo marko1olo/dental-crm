@@ -358,7 +358,7 @@ export function SettingsRulesTab() {
 
 					<div className="rules-builder-group full-width rules-service-grid">
 						<div className="rules-service-item">
-							<span className="flex items-center gap-1.5"><Flame size={14} className="text-amber-500 shrink-0" /> Услуга-триггер</span>
+							<span className="flex items-center gap-1.5"><Flame size={14} className="text-[var(--warn-fg)] shrink-0" /> Услуга-триггер</span>
 							<DenteInput
 								type="text"
 								list="trigger-services"
@@ -396,7 +396,7 @@ export function SettingsRulesTab() {
 							/>
 						</div>
 						<div className="rules-service-item">
-							<span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> Должно быть завершено</span>
+							<span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[var(--ok-fg)] shrink-0" /> Должно быть завершено</span>
 							<DenteInput
 								type="text"
 								list="comp-services"
@@ -415,7 +415,7 @@ export function SettingsRulesTab() {
 							/>
 						</div>
 						<div className="rules-service-item">
-							<span className="flex items-center gap-1.5"><Ban size={14} className="text-rose-500 shrink-0" /> Блокировать услугу</span>
+							<span className="flex items-center gap-1.5"><Ban size={14} className="text-[var(--bad-fg)] shrink-0" /> Блокировать услугу</span>
 							<DenteInput
 								type="text"
 								list="block-services"
@@ -515,7 +515,7 @@ export function SettingsRulesTab() {
 						<DenteButton
 							variant="primary"
 							clinicalAutonomy={false}
-							className="self-start px-6 min-h-[44px] sm:min-h-[36px]"
+							className="self-start px-6 h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 							type="button"
 							onClick={createClinicalRuleFromSettings}
 							disabled={isClinicalRuleSaving}
@@ -569,7 +569,7 @@ export function SettingsRulesTab() {
 								<div className="premium-rule-conditions">
 									{(rule.triggerServiceIds ?? []).map((serviceId) => (
 										<span key={`${rule.id}-t-${serviceId}`}>
-											<Flame size={12} className="inline mr-1 text-amber-500 shrink-0" /> Если: {serviceTitle ? serviceTitle(serviceId) : serviceId}
+											<Flame size={12} className="inline mr-1 text-[var(--warn-fg)] shrink-0" /> Если: {serviceTitle ? serviceTitle(serviceId) : serviceId}
 										</span>
 									))}
 									{(rule.requiredServiceIds ?? []).map((serviceId) => (
@@ -579,12 +579,12 @@ export function SettingsRulesTab() {
 									))}
 									{(rule.requiresCompletedServiceIds ?? []).map((serviceId) => (
 										<span key={`${rule.id}-c-${serviceId}`}>
-											<CheckCircle2 size={12} className="inline mr-1 text-emerald-500 shrink-0" /> Нужно: {serviceTitle ? serviceTitle(serviceId) : serviceId}
+											<CheckCircle2 size={12} className="inline mr-1 text-[var(--ok-fg)] shrink-0" /> Нужно: {serviceTitle ? serviceTitle(serviceId) : serviceId}
 										</span>
 									))}
 									{(rule.blockedServiceIds ?? []).map((serviceId) => (
 										<span className="blocked" key={`${rule.id}-b-${serviceId}`}>
-											<Ban size={12} className="inline mr-1 text-rose-500 shrink-0" /> Блок: {serviceTitle ? serviceTitle(serviceId) : serviceId}
+											<Ban size={12} className="inline mr-1 text-[var(--bad-fg)] shrink-0" /> Блок: {serviceTitle ? serviceTitle(serviceId) : serviceId}
 										</span>
 									))}
 								</div>

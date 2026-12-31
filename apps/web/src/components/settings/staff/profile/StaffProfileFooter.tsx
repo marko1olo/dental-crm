@@ -12,7 +12,7 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 	return (
 		<div className="flex items-center justify-end sm:justify-between flex-wrap gap-2 w-full">
 			<div className="staff-profile-footer-left hidden sm:flex items-center gap-1.5 text-xs text-[var(--muted)]">
-				<Shield className="w-4 h-4 text-emerald-500" />
+				<Shield className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
 				<span>Защита персональных данных и аудит сессий активны</span>
 			</div>
 
@@ -21,7 +21,7 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 					type="button"
 					variant="secondary"
 					onClick={onClose}
-					className="min-h-[44px] sm:min-h-[36px]"
+					className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 				>
 					Отмена
 				</DenteButton>
@@ -31,7 +31,7 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 					clinicalAutonomy={false}
 					onClick={onSave}
 					disabled={isSaving}
-					className="min-h-[44px] sm:min-h-[36px]"
+					className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 					leftIcon={isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
 				>
 					<span>Сохранить карточку</span>

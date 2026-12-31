@@ -40,7 +40,7 @@ export const RoleActionButtons: React.FC<RoleActionButtonsProps> = ({
 					{blockedCount} закрыто
 				</span>
 				{hasUnsavedChanges && (
-					<span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold hidden sm:inline">
+					<span className="text-[11px] text-[var(--warn-fg)] font-semibold hidden sm:inline">
 						• Несохранённые изменения
 					</span>
 				)}
@@ -51,7 +51,7 @@ export const RoleActionButtons: React.FC<RoleActionButtonsProps> = ({
 					type="button"
 					variant="secondary"
 					onClick={onReset}
-					className="min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 rounded-xl sm:rounded-lg sm:whitespace-nowrap shrink-0 touch-manipulation"
+					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 rounded-xl md:rounded-lg md:whitespace-nowrap shrink-0 touch-manipulation"
 					title="Сбросить права выбранной роли к заводскому стандарту DENTE"
 					leftIcon={<RotateCcw className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
 				>
@@ -63,7 +63,7 @@ export const RoleActionButtons: React.FC<RoleActionButtonsProps> = ({
 					type="button"
 					variant="primary"
 					onClick={onSave}
-					className="min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 rounded-xl sm:rounded-lg sm:whitespace-nowrap shrink-0 touch-manipulation"
+					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 rounded-xl md:rounded-lg md:whitespace-nowrap shrink-0 touch-manipulation"
 					data-testid="save-role-permissions-button"
 					leftIcon={<Save className="w-4 h-4 shrink-0" />}
 				>

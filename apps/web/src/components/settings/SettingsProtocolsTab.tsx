@@ -324,7 +324,7 @@ export function SettingsProtocolsTab() {
 								type="button"
 								onClick={handleSeedStandardProtocols}
 								disabled={loading}
-								className="min-h-[44px] sm:min-h-[36px]"
+								className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 								leftIcon={<Sparkles size={16} />}
 							>
 								<span>Подключить базовые протоколы клиники</span>
@@ -333,7 +333,7 @@ export function SettingsProtocolsTab() {
 								variant="secondary"
 								type="button"
 								onClick={handleCreateNew}
-								className="min-h-[44px] sm:min-h-[36px]"
+								className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 								leftIcon={<Plus size={16} />}
 							>
 								<span>Добавить вручную</span>
@@ -455,7 +455,7 @@ export function SettingsProtocolsTab() {
 											variant="secondary"
 											size="sm"
 											type="button"
-											className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
+											className="w-11 h-11 min-w-[44px] min-h-[44px] md:w-9 md:h-9 md:min-w-[36px] md:min-h-[36px]"
 											onClick={() => handleEdit(template)}
 											title="Редактировать"
 											aria-label={`Редактировать шаблон «${template.title}»`}
@@ -465,7 +465,7 @@ export function SettingsProtocolsTab() {
 											variant="destructive"
 											size="sm"
 											type="button"
-											className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
+											className="w-11 h-11 min-w-[44px] min-h-[44px] md:w-9 md:h-9 md:min-w-[36px] md:min-h-[36px]"
 											onClick={() => handleDelete(template.id)}
 											title="Удалить"
 											aria-label={`Удалить шаблон «${template.title}»`}

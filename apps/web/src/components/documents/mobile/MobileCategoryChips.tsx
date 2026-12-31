@@ -43,13 +43,13 @@ export function MobileCategoryChips({
 	const renderCategoryIcon = (iconName: string) => {
 		switch (iconName) {
 			case "contract":
-				return <FileText size={14} className="shrink-0 text-blue-500" aria-hidden="true" />;
+				return <FileText size={14} className="shrink-0 text-[var(--info-fg)]" aria-hidden="true" />;
 			case "shield":
 				return <ShieldCheck size={14} className="shrink-0 text-[var(--primary-text)]" aria-hidden="true" />;
 			case "act":
 				return <FileCheck size={14} className="shrink-0 text-[var(--ok-fg)]" aria-hidden="true" />;
 			case "fns":
-				return <Receipt size={14} className="shrink-0 text-amber-500" aria-hidden="true" />;
+				return <Receipt size={14} className="shrink-0 text-[var(--warn-fg)]" aria-hidden="true" />;
 			case "clinical":
 				return <DentalForm043 size={14} className="shrink-0 text-[var(--primary-text)]" aria-hidden="true" />;
 			default:
