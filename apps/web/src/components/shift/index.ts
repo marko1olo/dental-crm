@@ -2,7 +2,7 @@
  * apps/web/src/components/shift/index.ts
  *
  * Implements Mandate 8s (Law of Single Indivisible Authority) & SSOT:
- * Unifies doctor shift control bar, ShiftStudioModal, DirectShiftLauncher,
+ * Unifies doctor shift control bar, ShiftStudioModal,
  * and canonical cash register shift closing & Z-report views.
  */
 

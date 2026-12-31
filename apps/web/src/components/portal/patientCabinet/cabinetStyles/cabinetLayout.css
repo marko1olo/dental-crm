@@ -1,6 +1,6 @@
 /* cabinetLayout.css — Patient Cabinet Core Grid, Header & Modal Shell (Mandate 8b <= 120 lines) */
 .patient-cabinet-backdrop {
-	position: fixed; inset: 0; background: var(--pc-backdrop, #eef2f6);
+	position: fixed; inset: 0; background: var(--bg);
 	z-index: 100; display: flex; align-items: center; justify-content: center;
 	padding: 8px; box-sizing: border-box;
 }

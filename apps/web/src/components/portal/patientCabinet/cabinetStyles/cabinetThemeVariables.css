@@ -9,7 +9,7 @@
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background: #eef2f6;
+	background: var(--bg);
 	display: flex;
 	align-items: center;
 	justify-content: center;

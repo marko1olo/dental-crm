@@ -2,7 +2,7 @@
  * apps/web/src/components/sanpin/index.ts
  *
  * Канонический фасад СанПиН, стерилизации и автоклавирования DENTE CRM.
- * Единая точка входа SSOT: SanpinStudioModal и DirectSanpinLauncher.
+ * Единая точка входа SSOT: SanpinStudioModal.
  */
 
 export {

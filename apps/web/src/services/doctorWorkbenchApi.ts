@@ -36,6 +36,7 @@ import {
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "../services/logging/clientLogger";
 import type {
@@ -439,6 +440,44 @@ export async function fetchTaskPresetsApi(
 }
 
 const taskMutationResponseSchema = z.record(z.string(), z.unknown());
+
+export async function updateClinicalTaskStatusApi(
+	taskId: string,
+	status: "pending" | "in_progress" | "completed" | "cancelled",
+	options?: { readonly headers?: HeadersInit | undefined; readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+): Promise<Record<string, unknown>> {
+	const trimmedId = taskId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const res = await fetch(`/api/clinical/tasks/${encodeURIComponent(trimmedId)}`, {
+		method: "PATCH",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...cleanedHeaders,
+			"Idempotency-Key":
+				options?.idempotencyKey?.trim() ||
+				cleanedHeaders["Idempotency-Key"]?.trim() ||
+				generateUuidV7(),
+		}),
+		body: JSON.stringify({ status }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		taskMutationResponseSchema,
+		"doctorWorkbenchApi",
+		"обновления статуса клинической задачи",
+		(statusCode) =>
+			buildStandardReadErrorMessage(
+				statusCode,
+				"обновления статуса клинической задачи",
+				"Клиническая задача не найдена.",
+			),
+	);
+}
 
 export async function updateClinicTaskStatusApi(
 	taskId: string,

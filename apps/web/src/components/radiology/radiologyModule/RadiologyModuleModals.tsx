@@ -85,7 +85,15 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 					className="fixed inset-0 z-50 bg-[var(--palette-graphite-950)] flex flex-col"
 				>
-					<SensorStudyViewer onClose={() => { modals.setShowSensorViewer(false); p.setSelectedStudyForSensorViewer(null); }} study={p.selectedStudyForSensorViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForSensorViewer) : undefined} patientName={p.selectedStudyForSensorViewer?.patientFullName || patientName} medicalCardNumber={cardNum} patientBirthDate={patient?.birthDate || undefined} toothFdiCode={p.selectedStudyForSensorViewer?.toothCode || (activeToothFdi ? String(activeToothFdi) : undefined)} />
+					<SensorStudyViewer
+						onClose={() => { modals.setShowSensorViewer(false); p.setSelectedStudyForSensorViewer(null); }}
+						onConnectRvg={() => { modals.setShowSensorViewer(false); p.setSelectedStudyForSensorViewer(null); modals.setShowRvgCapture(true); }}
+						study={p.selectedStudyForSensorViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForSensorViewer) : undefined}
+						patientName={p.selectedStudyForSensorViewer?.patientFullName || patientName}
+						medicalCardNumber={cardNum}
+						patientBirthDate={patient?.birthDate || undefined}
+						toothFdiCode={p.selectedStudyForSensorViewer?.toothCode || (activeToothFdi ? String(activeToothFdi) : undefined)}
+					/>
 				</div>,
 				document.body
 			)}

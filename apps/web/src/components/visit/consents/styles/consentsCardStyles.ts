@@ -11,8 +11,8 @@ export const CONSENTS_CARD_STYLES = `
 		overflow: visible; position: relative;
 	}
 	.vct-consent-card:hover { border-color: var(--glass-border); box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.05); }
-	.vct-consent-card.highlight-required { border-left: 3px solid var(--amber, #d97706); }
-	.vct-consent-card.highlight-signed { border-left: 3px solid var(--emerald, #059669); }
+	.vct-consent-card.highlight-required { border-left: 3px solid var(--warn-fg); }
+	.vct-consent-card.highlight-signed { border-left: 3px solid var(--ok-fg); }
 
 	.vct-card-summary-row {
 		display: flex; align-items: center; justify-content: space-between;

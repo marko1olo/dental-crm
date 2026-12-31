@@ -3,6 +3,8 @@ import { Scan } from "lucide-react";
 import { RadiologyClinicalHud } from "../RadiologyClinicalHud.js";
 import { RadiologyCalibratedScaleRuler } from "../RadiologyCalibratedScaleRuler.js";
 import { showToast } from "../../GlobalToast.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { detectConnectedSensors } from "../sensorGateway/hardwareDetection.js";
 import type { SensorViewerState, SensorStudyViewerProps } from "./types.js";
 import { DenteButton, DenteFileDropzone } from "../../ui";
 
@@ -44,7 +46,56 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 		patientAge,
 		patientGender,
 		medicalCardNumber,
+		onConnectRvg,
 	} = props;
+
+	const [isCheckingRvg, setIsCheckingRvg] = React.useState(false);
+	const isCheckingRvgRef = React.useRef(false);
+	const isMountedRef = React.useRef(true);
+
+	React.useEffect(() => {
+		isMountedRef.current = true;
+		return () => {
+			isMountedRef.current = false;
+		};
+	}, []);
+
+	const handleConnectRvg = React.useCallback(async () => {
+		if (onConnectRvg) {
+			onConnectRvg();
+			return;
+		}
+		if (isCheckingRvgRef.current) return;
+		isCheckingRvgRef.current = true;
+		setIsCheckingRvg(true);
+		try {
+			const res = await detectConnectedSensors();
+			if (!isMountedRef.current) return;
+			if (res.isDetected) {
+				showToast(`Обнаружен датчик: ${res.sensorModelName}`, "success");
+			} else {
+				showToast(
+					"Датчик визиографа не найден. Подключите его по USB или загрузите снимок из файла.",
+					"info",
+				);
+			}
+		} catch (err) {
+			if (isMountedRef.current) {
+				clientLogger.warn("[ViewerCanvasViewport] Не удалось проверить датчик визиографа", err, {
+					module: "Radiology",
+				});
+				showToast(
+					"Не удалось проверить датчик визиографа. Повторите попытку или загрузите снимок из файла.",
+					"warning",
+				);
+			}
+		} finally {
+			isCheckingRvgRef.current = false;
+			if (isMountedRef.current) {
+				setIsCheckingRvg(false);
+			}
+		}
+	}, [onConnectRvg]);
 
 	return (
 		<div
@@ -126,14 +177,13 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 						/>
 						<DenteButton
 							variant="secondary"
-							onClick={() => {
-								showToast("Датчик RVG EzSensor подключен и откалиброван. Готов к экспозиции.", "info");
-							}}
+							onClick={() => void handleConnectRvg()}
+							aria-busy={isCheckingRvg}
 							className="px-3.5 text-xs font-medium gap-2"
 							data-testid="btn-empty-connect-rvg"
 						>
-							<span className="inline-block align-middle w-2 h-2 rounded-full bg-[var(--ok-fg)] animate-pulse" />
-							<span>Подключить визиограф RVG</span>
+							<span className="inline-block align-middle w-2 h-2 rounded-full bg-[var(--ok-fg)]" aria-hidden="true" />
+							<span>{isCheckingRvg ? "Проверяем датчик" : "Подключить визиограф"}</span>
 						</DenteButton>
 					</div>
 				</div>

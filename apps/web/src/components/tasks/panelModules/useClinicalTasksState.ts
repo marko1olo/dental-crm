@@ -3,9 +3,10 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import {
 	deleteClinicTaskApi,
+	updateClinicalTaskStatusApi,
 	updateClinicTaskStatusApi,
 } from "../../../services/doctorWorkbenchApi";
 import { logger } from "../../../utils/logger";
@@ -132,25 +133,16 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,
 				})
-				: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-				};
-			const res = await fetch(`/api/clinical/tasks/${encodeURIComponent(taskId)}`, {
-				method: "PATCH",
+				: undefined;
+			await updateClinicalTaskStatusApi(taskId, nextStatus, {
 				headers,
-				body: JSON.stringify({ status: nextStatus }),
+				idempotencyKey,
 			});
-			if (res.ok) {
-				showToast("Клиническая задача завершена", "success");
-				if (patientId) updateLocalTaskStatus(patientId, taskId, nextStatus);
-			} else {
-				showToast(actionFailureToast("Не удалось завершить задачу", res.status), "error");
-				await load();
-			}
+			showToast("Клиническая задача завершена", "success");
+			if (patientId) updateLocalTaskStatus(patientId, taskId, nextStatus);
 		} catch (e) {
 			logger.error("[ClinicalTasks complete]", e);
-			showToast(actionFailureToast("Не удалось завершить задачу", null), "error");
+			showToast(actionFailureToast("Не удалось завершить задачу", getErrorStatus(e)), "error");
 			await load();
 		} finally { setCompletingTaskId(null); }
 	}, [completingTaskId, patientId, load, setTasks]);

@@ -89,6 +89,10 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 					<SensorStudyViewer
 						patientName={patientName ?? ""}
 						toothFdiCode={activeTooth}
+						onConnectRvg={() => {
+							setIsViewerOpen(false);
+							setIsRvgOpen(true);
+						}}
 						onClose={() => setIsViewerOpen(false)}
 					/>
 				</div>

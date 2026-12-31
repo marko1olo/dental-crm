@@ -566,7 +566,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 						</div>
 						<div>
 							<span className="text-[11px] font-bold text-[var(--primary-text)] tracking-wider block">
-								Гарантийный сертификат качества DENTE
+								{effectiveClinicName ? `Гарантийный сертификат · ${effectiveClinicName}` : "Гарантийный сертификат"}
 							</span>
 							<h3 className="text-base sm:text-lg font-black text-[var(--ink)] m-0 flex items-center gap-1.5">
 								{activeTier.isRecommended && <ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
@@ -597,7 +597,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 								data-testid="register-warranty-cert-btn"
 								leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 ${isRegistering ? "animate-spin" : ""}`} />}
 							>
-								{isRegistering ? "Регистрация..." : "Зарегистрировать в БД"}
+								{isRegistering ? "Сохраняем" : "Сохранить в реестр"}
 							</DenteButton>
 						)}
 

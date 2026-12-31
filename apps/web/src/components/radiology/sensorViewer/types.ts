@@ -24,6 +24,7 @@ export interface SensorStudyViewerProps {
 	readonly toothFdiCode?: string | undefined;
 	readonly onSelectStudy?: ((study: RadiologyStudy | RadiologyFilmstripItem) => void) | undefined;
 	readonly onInsertToProtocol?: ((text: string) => void) | undefined;
+	readonly onConnectRvg?: (() => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
 	readonly className?: string;
 }

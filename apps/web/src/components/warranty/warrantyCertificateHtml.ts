@@ -51,7 +51,7 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
 </head>
 <body>
   <div class="cert-container">
-    <div class="cert-watermark">DENTE • ГАРАНТИЯ</div>
+    <div class="cert-watermark">ГАРАНТИЯ</div>
     <div class="cert-header">
       <div class="clinic-logo-block">
         <div class="clinic-emblem">D</div>
