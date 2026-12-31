@@ -78,65 +78,9 @@ export function createIdealOhiSTeethScores(): Record<number, { debris: number; c
 }
 
 export function computeCanonicalOhiS(
-	teeth: Readonly<Record<number, { debris?: number; calculus?: number }>>
-): OhiSPreset {
-	const sharedInput: Record<number, { debrisScore?: number; calculusScore?: number }> = {};
-	for (const t of CANONICAL_OHI_S_TEETH) {
-		const rec = teeth[t.toothNumber];
-		sharedInput[t.toothNumber] = {
-			debrisScore: rec?.debris ?? 0,
-			calculusScore: rec?.calculus ?? 0,
-		};
-	}
-
-	const sharedResult = calculateOhiSScore(sharedInput);
-	const score = sharedResult.totalScore ?? 0;
-	const debrisAvg = sharedResult.debrisScore ?? 0;
-	const calculusAvg = sharedResult.calculusScore ?? 0;
-
-	let id: OhiSLevel = "ideal";
-	let label = "Идеальная (0.0)";
-	let statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
-	let colorHex = "#0f766e";
-	let badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
-
-	if (score === 0.0) {
-		id = "ideal";
-		label = "Идеальная (0.0)";
-		statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
-		colorHex = "#0f766e";
-		badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
-	} else if (score <= 1.2) {
-		id = "fair";
-		label = `Хорошая (${score.toFixed(1)})`;
-		statusDescription = "Незначительный мягкий налет, наддесневой камень минимален.";
-		colorHex = "#0ea5e9";
-		badgeClass = "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-fg)]/30";
-	} else if (score <= 3.0) {
-		id = "poor";
-		label = `Удовлетворительная (${score.toFixed(1)})`;
-		statusDescription = "Умеренный зубной налет до 1/2 коронки, наддесневой зубной камень.";
-		colorHex = "#f59e0b";
-		badgeClass = "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
-	} else {
-		id = "severe";
-		label = `Неудовлетворительная (${score.toFixed(1)})`;
-		statusDescription = "Обильный зубной налет, массивный над- и поддесневой камень.";
-		colorHex = "#ef4444";
-		badgeClass = "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]";
-	}
-
-	return {
-		id,
-		score,
-		debris: debrisAvg,
-		calculus: calculusAvg,
-		label,
-		statusDescription,
-		colorHex,
-		badgeClass,
-		ratingText: `OHI-S: ${score.toFixed(1)} (${label})`,
-	};
+	teeth: Readonly<Record<number, { debris?: number | undefined; calculus?: number | undefined }>>,
+): HygieneOhiSDisplayState {
+	return computeMeasuredOhiSOrNull(teeth);
 }
 
 export const OHI_S_PRESETS: readonly OhiSPreset[] = [

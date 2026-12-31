@@ -58,6 +58,7 @@ export interface RecordDiariesTabProps {
 	readonly onOpenProtocolGenerator?: (() => void) | undefined;
 	readonly onOpenInternalProtocolGenerator: (tooth?: string | number) => void;
 	readonly onAddDiary?: ((entry: ClinicalVisitDiaryEntry) => void) | undefined;
+	readonly onUpdateDiary?: ((index: number, entry: ClinicalVisitDiaryEntry) => void) | undefined;
 	readonly onDeleteDiary?: ((index: number) => void) | undefined;
 }
 
@@ -80,6 +81,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		onOpenProtocolGenerator,
 		onOpenInternalProtocolGenerator,
 		onAddDiary,
+		onUpdateDiary,
 	}) {
 		const storeTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 		const resolvedClinicTimezone = useMemo(() => {
@@ -88,7 +90,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 				? candidate
 				: DEFAULT_CLINIC_TIMEZONE;
 		}, [clinicTimezone, storeTimezone]);
-		const cardKey = formData.passport.medicalCardNumber || formData.passport.patientFullName || "common";
+		const cardKey = patientId?.trim() || formData.passport.medicalCardNumber?.trim() || "common";
 		const draftStorageKey = `dente:record_diary_draft:${cardKey}`;
 		useCatalogQuery("anesthetics", {
 			enabled: typeof window !== "undefined",
@@ -126,8 +128,17 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 		const copiedTimerRef = useRef<number | null>(null);
 
-		// Восстановление черновика при монтировании (Zero Keystroke Loss)
+		// Сброс и восстановление черновика при смене ключа пациента (Zero-Leak Draft, Мандаты 8zq/8bn)
 		useEffect(() => {
+			setSubjective("");
+			setObjective("");
+			setDiagnosisText("");
+			setIcd10Code("");
+			setProtocol("");
+			setAnesthesia("");
+			setMaterials("");
+			setSelectedTooth(defaultTooth);
+			setEditingDiaryIndex(null);
 			try {
 				if (typeof sessionStorage !== "undefined") {
 					const saved = sessionStorage.getItem(draftStorageKey);
@@ -143,12 +154,14 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 							if (typeof parsed.materials === "string" && parsed.materials) setMaterials(parsed.materials);
 							if (typeof parsed.selectedTooth === "string" && parsed.selectedTooth) setSelectedTooth(parsed.selectedTooth);
 							setIsFormOpen(true);
+							return;
 						}
 					}
 				}
 			} catch (error) {
 				clientLogger.warn("Не удалось восстановить черновик из sessionStorage", error, { module: "RecordDiariesTab" });
 			}
+			setIsFormOpen(formData.visitDiaries.length === 0);
 		}, [draftStorageKey]);
 
 		// Debounced автосохранение черновика на лету
@@ -261,12 +274,12 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					void (async () => {
 						try {
 							const rawRes = await reviseDiaryEntryApi(existing.id, {
-								complaint: subjective || existing.subjectiveComplaints || "Жалоб нет",
-								anamnesis: existing.assessmentDiagnosisText || "Соматически здоров. Аллергоанамнез не отягощен.",
-								statusLocalis: objective || existing.objectiveStatusLocalis || "Статус без патологии",
+								complaint: subjective || existing.subjectiveComplaints || "",
+								anamnesis: existing.assessmentDiagnosisText || formData.anamnesis.historyOfPresentIllness || "",
+								statusLocalis: objective || existing.objectiveStatusLocalis || "",
 								diagnosisIcd10: icd10Code || existing.assessmentIcd10Code || undefined,
 								diagnosisTooth: selectedTooth ? String(selectedTooth) : (existing.toothNumber ?? undefined),
-								treatmentDescription: protocol || existing.procedureProtocol || "Проведен осмотр",
+								treatmentDescription: protocol || existing.procedureProtocol || "",
 								revisionReason: "Исправленному верить",
 							});
 							const outcome = parseDiarySaveOutcome(rawRes);
@@ -306,7 +319,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 							void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
 							void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
 
-							formData.visitDiaries[editingDiaryIndex] = updatedEntry;
+							onUpdateDiary?.(editingDiaryIndex, updatedEntry);
 							setEditingDiaryIndex(null);
 							handleClearDraft();
 							setIsFormOpen(false);
@@ -331,7 +344,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					return;
 				}
 
-				formData.visitDiaries[editingDiaryIndex] = revisedEntry;
+				onUpdateDiary?.(editingDiaryIndex, revisedEntry);
 				setEditingDiaryIndex(null);
 			} else {
 				const newEntry: ClinicalVisitDiaryEntry = {
@@ -340,21 +353,17 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					entryTime,
 					toothNumber: selectedTooth ? String(selectedTooth) : defaultTooth,
 					doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(),
-					doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Врач-стоматолог-терапевт",
-					subjectiveComplaints: subjective || "Жалоб нет",
-					objectiveStatusLocalis: objective || "Статус без патологии",
-					assessmentDiagnosisText: diagnosisText || "Клинический осмотр",
+					doctorSpecialty: formData.passport.attendingDoctorSpecialty || "",
+					subjectiveComplaints: subjective || "",
+					objectiveStatusLocalis: objective || "",
+					assessmentDiagnosisText: diagnosisText || "",
 					assessmentIcd10Code: icd10Code.trim(),
-					procedureProtocol: protocol || "Проведен осмотр",
+					procedureProtocol: protocol || "",
 					anesthesiaDetails: anesthesia || undefined,
 					appliedMaterials: materials || undefined,
 				};
 
-				if (onAddDiary) {
-					onAddDiary(newEntry);
-				} else {
-					formData.visitDiaries.unshift(newEntry);
-				}
+				onAddDiary?.(newEntry);
 			}
 
 			handleClearDraft();
@@ -371,6 +380,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 			materials,
 			editingDiaryIndex,
 			onAddDiary,
+			onUpdateDiary,
 			onDiaryRequiresResign,
 			handleClearDraft,
 			defaultTooth,
@@ -554,7 +564,8 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 							const matchesExternalResign =
 								requiresResign &&
 								!wasCleared &&
-								(hasMatchingResignId ? diary.id === resignDiaryId : index === 0);
+								hasMatchingResignId &&
+								diary.id === resignDiaryId;
 						const isCardAwaitingResign = Boolean(localResign || matchesExternalResign);
 						const targetResignId =
 							diary.id && isValidUuid(diary.id)
@@ -606,7 +617,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 											title="Скопировать текст дневника"
 											data-testid={`btn-copy-diary-${index}`}
 										>
-											{copiedIndex === index ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+											{copiedIndex === index ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
 										</DenteButton>
 									</div>
 								</div>

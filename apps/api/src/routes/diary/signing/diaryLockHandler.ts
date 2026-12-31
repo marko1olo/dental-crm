@@ -53,7 +53,11 @@ export async function handleDiaryLockPost({
 	const userId: string | null = principal.userId ?? null;
 	const role: string = principal.role ?? "assistant";
 
-	if (!isDoctorOrClinicalSigner(role)) {
+	if (!isDoctorOrClinicalSigner(role, {
+		clinicalRole: principal.clinicalRole ?? null,
+		canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal.isMedicalWorker,
+	})) {
 		return reply.code(403).send({ error: "OnlyDoctorsCanLock", message: DIARY_SIGNING_ROLE_MESSAGE });
 	}
 

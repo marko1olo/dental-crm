@@ -16,14 +16,14 @@ import { Tooth46PeriapicalShaders } from "./Tooth46PeriapicalShaders";
 import { Tooth46RestorationShaders } from "./Tooth46RestorationShaders";
 
 export interface Tooth46ShaderDefsProps {
-	readonly toothNumber?: number | undefined;
+	readonly toothNumber: number;
 }
 
 export const Tooth46ShaderDefs: React.FC<Tooth46ShaderDefsProps> = ({ toothNumber }) => {
 	const hasGlobalSharedDefs = useOdontogramSharedDefs();
 	const archPrefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(archPrefix, id);
-	const prefix = toothNumber === 36 ? "tooth36" : `tooth${toothNumber ?? 46}`;
+	const prefix = `tooth${toothNumber}`;
 	if (hasGlobalSharedDefs) {
 		if (toothNumber !== 46 && toothNumber !== 36) {
 			return null;

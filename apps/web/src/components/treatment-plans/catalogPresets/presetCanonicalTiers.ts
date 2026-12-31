@@ -19,6 +19,7 @@ export interface CanonicalStagesOptions {
 	}[] | undefined;
 	readonly includeSurgery?: boolean | undefined;
 	readonly includeProsthetics?: boolean | undefined;
+	readonly includeHygiene?: boolean | undefined;
 }
 
 /** 4 канонических клинических этапа комплексного плана без прибитых зубов */
@@ -37,7 +38,7 @@ export const CANONICAL_CLINICAL_STAGES: readonly TreatmentPlanStage[] = [
 		status: "draft",
 		items: [
 			{ id: "proc-1-1", code804n: "A16.07.051", name: "Комплексная профессиональная гигиена полости рта (воздушно-абразивная чистка + ультразвук)", priceRub: 4500, unitPriceRub: 4500, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
-			{ id: "proc-1-2", code804n: "A11.07.024", name: "Глубокое фторирование эмали и реминерализующая терапия", priceRub: 3000, unitPriceRub: 3000, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
+			{ id: "proc-1-2", code804n: "A11.07.012", name: "Глубокое фторирование эмали зуба", priceRub: 3000, unitPriceRub: 3000, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
 		],
 	},
 	{
@@ -116,7 +117,7 @@ export function buildAdaptiveCanonicalStages(
 			)
 		: true;
 
-	// Определяем необходимость хирургии/имплантации
+	// Определяем необходимость хирургии/имплантации по каноническим состояниям одонтограммы
 	const needsSurgery =
 		options.includeSurgery ??
 		(hasSpecificPathologies
@@ -124,12 +125,14 @@ export function buildAdaptiveCanonicalStages(
 					(p) =>
 						p.hasMissingTooth === true ||
 						p.state === "Missing" ||
-						p.state === "ToExtract" ||
+						p.state === "Extracted" ||
+						p.state === "Root" ||
+						p.state === "Planned_Implant" ||
 						(typeof p.mobility === "number" && p.mobility >= 3),
 				)
 			: true);
 
-	// Определяем необходимость ортопедии/коронок
+	// Определяем необходимость ортопедии/коронок (не плодим вторую коронку на уже стоящую "Crown")
 	const needsProsthetics =
 		options.includeProsthetics ??
 		(hasSpecificPathologies
@@ -138,14 +141,18 @@ export function buildAdaptiveCanonicalStages(
 						p.hasCrownNeed === true ||
 						p.hasMissingTooth === true ||
 						p.state === "Missing" ||
-						p.state === "Crown" ||
-						p.state === "PostAndCore" ||
-						p.state === "Periodontitis",
+						p.state === "Extracted" ||
+						p.state === "Planned_Implant" ||
+						p.state === "Planned_Crown",
 				)
 			: true);
 
+	const shouldIncludeHygiene = options.includeHygiene ?? !hasSpecificPathologies;
+
 	const selectedStages: TreatmentPlanStage[] = [];
-	if (CANONICAL_CLINICAL_STAGES[0]) selectedStages.push(CANONICAL_CLINICAL_STAGES[0]);
+	if (shouldIncludeHygiene && CANONICAL_CLINICAL_STAGES[0]) {
+		selectedStages.push(CANONICAL_CLINICAL_STAGES[0]);
+	}
 	if (needsTherapy && CANONICAL_CLINICAL_STAGES[1]) {
 		selectedStages.push(CANONICAL_CLINICAL_STAGES[1]);
 	}
@@ -338,7 +345,7 @@ export const INTACT_PREVENTION_STAGES_OPTIMUM: readonly TreatmentPlanStage[] = [
 		[
 			// Федеральный код Приказа Минздрава РФ № 804н: A16.07.051 (https://zdravmedinform.ru/nmu/ — профессиональная гигиена полости рта и зубов)
 			mkItem("it-prev-opt-1", undefined, "A16.07.051", "Комплексная профессиональная гигиена полости рта (ультразвук + воздушно-абразивная чистка)", 5500, 5500, 1, "stage_1_therapy", "Гигиена и профилактика"),
-			mkItem("it-prev-opt-2", undefined, "A11.07.024", "Глубокое фторирование и реминерализация эмали зубов", 1000, 1000, 1, "stage_1_therapy", "Гигиена и профилактика"),
+			mkItem("it-prev-opt-2", undefined, "A11.07.012", "Глубокое фторирование эмали зуба", 1000, 1000, 1, "stage_1_therapy", "Гигиена и профилактика"),
 		],
 	),
 ];
@@ -356,7 +363,7 @@ export const INTACT_PREVENTION_STAGES_PREMIUM: readonly TreatmentPlanStage[] = [
 		[
 			// Федеральные коды Приказа Минздрава РФ № 804н: A16.07.051 и A11.07.024 (субкоды .002 / .001 в базе не каноничны)
 			mkItem("it-prev-pr-1", undefined, "A16.07.051", "Бережная профессиональная гигиена полости рта с индикацией налёта", 7500, 7500, 1, "stage_1_therapy", "Гигиена и профилактика"),
-			mkItem("it-prev-pr-2", undefined, "A11.07.024", "Глубокое фторирование и реминерализирующая защита эмали", 2000, 2000, 1, "stage_1_therapy", "Гигиена и профилактика"),
+			mkItem("it-prev-pr-2", undefined, "A11.07.012", "Глубокое фторирование эмали зуба", 2000, 2000, 1, "stage_1_therapy", "Гигиена и профилактика"),
 		],
 	),
 ];

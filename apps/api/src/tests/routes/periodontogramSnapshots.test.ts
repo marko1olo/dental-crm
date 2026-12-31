@@ -52,13 +52,13 @@ describe("Periodontogram Clinical Indices & SEPA Calculator (ADR 0013)", () => {
 		const indices = computeSnapshotIndices(teeth, sites);
 		assert.equal(indices.total_teeth_examined, 0);
 		assert.equal(indices.total_sites_probed, 0);
-		assert.equal(indices.bop_pct, 0);
-		assert.equal(indices.pi_pct, 0);
-		assert.equal(indices.cal_mean_mm, 0);
+		assert.equal(indices.bop_pct, null);
+		assert.equal(indices.pi_pct, null);
+		assert.equal(indices.cal_mean_mm, null);
 		assert.equal(indices.deep_pockets_count, 0);
 		assert.equal(indices.ohi_s, null);
 		assert.equal(indices.pma, null);
-		assert.equal(indices.psr, 0);
+		assert.equal(indices.psr, null);
 	});
 
 	it("accurately computes SEPA BOP %, Plaque %, CAL Mean, and Deep Pockets", () => {

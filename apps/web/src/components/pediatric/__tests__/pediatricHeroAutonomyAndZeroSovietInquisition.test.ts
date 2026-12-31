@@ -24,31 +24,8 @@ import {
 	PediatricTeethChart,
 } from "../PediatricTeethChart";
 
-import {
-	PediatricWeightQuickChips,
-	PEDIATRIC_WEIGHT_PRESETS,
-} from "../PediatricWeightQuickChips";
-
 describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () => {
-	describe("1. Pediatric Doctor Autonomy (Mandate 8e: Weight Presets & Zero Disabled Buttons)", () => {
-		it("provides weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
-			const html = renderToString(
-				createElement(PediatricWeightQuickChips, {
-					weightKg: 18,
-					onWeightChange: () => {},
-					patientAgeYears: 5,
-				}),
-			);
-
-			for (const preset of PEDIATRIC_WEIGHT_PRESETS) {
-				assert.ok(html.includes(`data-testid="btn-weight-preset-${preset.weight}"`), `Must render chip for ${preset.label}`);
-			}
-			assert.ok(html.includes("data-testid=\"pediatric-weight-input\""), "Must allow direct weight input without blocking");
-			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Weight chips must NOT have disabled buttons (Mandate 8e)");
-		});
-	});
-
-	describe("2. Primary Dentition Physiological Norm (FDI 51-85)", () => {
+	describe("1. Primary Dentition Physiological Norm (FDI 51-85)", () => {
 		it("renders all 20 deciduous teeth in primary chart and physiological norm preset", () => {
 			assert.strictEqual(ALL_PRIMARY_TEETH.length, 20, "Must be exactly 20 primary teeth");
 			for (const tooth of ALL_PRIMARY_TEETH) {

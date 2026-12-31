@@ -409,7 +409,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
 					</div>
 					<h3 className="text-sm font-bold text-[var(--ink)] mb-1">
-						Загрузка планов лечения...
+						Загружаем планы лечения
 					</h3>
 					<p className="text-xs text-[var(--muted)]">
 						Синхронизация с историей приёма и базой данных
@@ -473,7 +473,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						data-testid="btn-create-treatment-plan"
 						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 					>
-						<span>+ Составить план лечения</span>
+						<span>Составить план лечения</span>
 					</DenteButton>
 				</div>
 			);

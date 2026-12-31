@@ -211,13 +211,12 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const [formData, setFormData] = useState<MedicalRecordData>(buildInitialFormData);
 		const isDirtyRef = useRef<boolean>(false);
 
-		// Async IndexedDB Draft Hydration: восстановление при сбое браузера / Ctrl+W / OOM
+		// Async IndexedDB Draft Hydration: не затираем свежий ввод врача при позднем ответе IDB
 		useEffect(() => {
 			if (!effectivePatientId) return;
 			let cancelled = false;
 			void loadOfflineDraft<Partial<MedicalRecordData>>(`draft:emk:${effectivePatientId}`).then((idbDraft) => {
-				if (!cancelled && idbDraft?.data) {
-					isDirtyRef.current = false;
+				if (!cancelled && !isDirtyRef.current && idbDraft?.data) {
 					setFormData((prev) => mergeRecordSections(prev, idbDraft.data));
 				}
 			});
@@ -279,7 +278,12 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 			const controller = new AbortController();
 			void fetchVisitDiaryByVisitIdApi(visitId, { signal: controller.signal })
 				.then((diary) => {
-					if (controller.signal.aborted || !diary) return;
+					if (controller.signal.aborted) return;
+					if (!diary) {
+						setDiaryRequiresResign(false);
+						setResignDiaryMeta(null);
+						return;
+					}
 					if (typeof diary.requiresResign === "boolean") {
 						setDiaryRequiresResign(diary.requiresResign);
 					}
@@ -414,6 +418,14 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const handleUpdatePassport = useCallback((patch: Partial<ClinicalPassportData>) => applyFormUpdate((p) => ({ ...p, passport: { ...p.passport, ...patch } })), [applyFormUpdate]);
 		const handleUpdateAnamnesis = useCallback((patch: Partial<ClinicalAnamnesisData>) => applyFormUpdate((p) => ({ ...p, anamnesis: { ...p.anamnesis, ...patch } })), [applyFormUpdate]);
 		const handleAddDiary = useCallback((newDiary: ClinicalVisitDiaryEntry) => applyFormUpdate((p) => ({ ...p, visitDiaries: [newDiary, ...p.visitDiaries] })), [applyFormUpdate]);
+		const handleUpdateDiary = useCallback(
+			(index: number, updatedDiary: ClinicalVisitDiaryEntry) =>
+				applyFormUpdate((p) => ({
+					...p,
+					visitDiaries: p.visitDiaries.map((entry, idx) => (idx === index ? updatedDiary : entry)),
+				})),
+			[applyFormUpdate],
+		);
 		const handleDeleteDiary = useCallback((index: number) => applyFormUpdate((p) => ({ ...p, visitDiaries: p.visitDiaries.filter((_, i) => i !== index) })), [applyFormUpdate]);
 
 		if (!isOpen) return null;
@@ -696,6 +708,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									onOpenProtocolGenerator={onOpenProtocolGenerator}
 									onOpenInternalProtocolGenerator={handleOpenProtocolGenerator}
 									onAddDiary={handleAddDiary}
+									onUpdateDiary={handleUpdateDiary}
 									onDeleteDiary={handleDeleteDiary}
 								/>
 							)}

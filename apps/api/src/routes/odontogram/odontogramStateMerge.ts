@@ -471,7 +471,10 @@ export function resolveMergedToothState(params: {
 		const prevConditions = Array.isArray(prevClinical?.conditions)
 			? prevClinical.conditions.filter((c): c is string => typeof c === "string")
 			: [];
-		const cured = [...prevConditions];
+		const prevCured = Array.isArray(prevClinical?.curedConditions)
+			? prevClinical.curedConditions.filter((c): c is string => typeof c === "string")
+			: [];
+		const cured = Array.from(new Set([...prevCured, ...prevConditions]));
 		if (
 			isFillingState(incomingLower) &&
 			combinedDefectSurfaces.length === 0 &&
@@ -522,10 +525,10 @@ export function resolveMergedToothState(params: {
 		const prevConditions = Array.isArray(prevClinical?.conditions)
 			? prevClinical.conditions.filter((c): c is string => typeof c === "string")
 			: [];
-		const cured = [...prevConditions];
-		if (prevStateRaw && isPathologyState(prevStateLower) && !cured.includes(prevStateRaw)) {
-			cured.push(prevStateRaw);
-		}
+		const prevCured = Array.isArray(prevClinical?.curedConditions)
+			? prevClinical.curedConditions.filter((c): c is string => typeof c === "string")
+			: [];
+		const cured = Array.from(new Set([...prevCured, ...prevConditions]));
 		if (Array.isArray(prevClinical?.concurrentLayers)) {
 			for (const layer of prevClinical.concurrentLayers) {
 				if (
@@ -540,6 +543,24 @@ export function resolveMergedToothState(params: {
 				}
 			}
 		}
+		if (prevStateRaw && isPathologyState(prevStateLower) && !cured.includes(prevStateRaw)) {
+			cured.push(prevStateRaw);
+		}
+
+		const prevLayersForClean = Array.isArray(prevClinical?.concurrentLayers)
+			? prevClinical.concurrentLayers.filter(
+					(l): l is ToothConcurrentLayer =>
+						typeof l === "object" &&
+						l !== null &&
+						"state" in l &&
+						typeof l.state === "string",
+				)
+			: [];
+		const remainingLayers = prevLayersForClean.filter(
+			(layer) => !isPathologyState(layer.state.toLowerCase()),
+		);
+		const hadImplant =
+			Boolean(prevClinical?.hasImplant) || prevStateLower === "implant";
 
 		effectiveClinicalData = {
 			...(prevClinical || {}),
@@ -548,8 +569,11 @@ export function resolveMergedToothState(params: {
 			hasCrown: incomingLower === "crown",
 			hasImplant:
 				incomingLower === "implant" ||
-				(incomingLower === "crown" &&
-					(Boolean(prevClinical?.hasImplant) || prevStateLower === "implant")),
+				(hadImplant &&
+					(incomingLower === "crown" ||
+						incomingLower === "veneer" ||
+						incomingLower === "inlay" ||
+						incomingLower === "filled")),
 			hasFilling: incomingLower === "filled",
 			hasCaries: false,
 			hasSecondaryCaries: false,
@@ -557,6 +581,17 @@ export function resolveMergedToothState(params: {
 			condition: "adequate",
 			compositeCondition: "adequate",
 			conditions: [],
+			concurrentLayers: remainingLayers.some(
+				(l) => l.state.toLowerCase() === incomingLower,
+			)
+				? remainingLayers
+				: [
+						...remainingLayers,
+						{
+							state: data.state,
+							...(incomingSurfaces.length > 0 ? { surfaces: incomingSurfaces } : {}),
+						},
+					],
 			curedConditions: cured,
 			restoredAt: incomingUpdatedAt.toISOString(),
 			fillingSurfaces:

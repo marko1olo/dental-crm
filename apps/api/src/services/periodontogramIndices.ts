@@ -39,15 +39,15 @@ export interface SiteRow {
 }
 
 export interface ComputedPeriodontogramIndices {
-	bop_pct: number;
-	pi_pct: number;
-	cal_mean_mm: number;
-	probed_cal_mean_mm: number;
+	bop_pct: number | null;
+	pi_pct: number | null;
+	cal_mean_mm: number | null;
+	probed_cal_mean_mm: number | null;
 	actual_probed_sites_count: number;
 	deep_pockets_count: number;
 	ohi_s: number | null;
 	pma: number | null;
-	psr: number;
+	psr: number | null;
 	total_teeth_examined: number;
 	total_sites_probed: number;
 	psrData?: Record<string, unknown> | undefined;
@@ -84,15 +84,15 @@ export function computeSnapshotIndices(
 
 	if (denominator === 0) {
 		return {
-			bop_pct: 0,
-			pi_pct: 0,
-			cal_mean_mm: 0,
-			probed_cal_mean_mm: 0,
+			bop_pct: null,
+			pi_pct: null,
+			cal_mean_mm: null,
+			probed_cal_mean_mm: null,
 			actual_probed_sites_count: 0,
 			deep_pockets_count: 0,
 			ohi_s: null,
 			pma: null,
-			psr: 0,
+			psr: null,
 			total_teeth_examined: 0,
 			total_sites_probed: 0,
 		};
@@ -120,17 +120,15 @@ export function computeSnapshotIndices(
 	}
 
 	// Клинический расчет CAL, BOP % и PI % (ADR 0013 / Mandate 8e):
-	// Нормализация знаменателя по фактически зондированным сайтам (actualProbedSitesCount),
-	// исключая занижение тяжести локализованного пародонтита и маскировку воспаления делением на неисследованные зубы
+	// При 0 зондированных сайтов отдаём null (День 1 — не измерено), исключая ложный «0% / норма».
 	const actualProbedSitesCount = totalProbed > 0 ? totalProbed : Math.max(bopCount, plaqueCount);
-	const effectiveDenominator = actualProbedSitesCount > 0 ? actualProbedSitesCount : denominator;
 
-	const bop_pct = effectiveDenominator > 0 ? calculateIndexPercentTenths(bopCount, effectiveDenominator) : 0;
-	const pi_pct = effectiveDenominator > 0 ? calculateIndexPercentTenths(plaqueCount, effectiveDenominator) : 0;
+	const bop_pct = actualProbedSitesCount > 0 ? calculateIndexPercentTenths(bopCount, actualProbedSitesCount) : null;
+	const pi_pct = actualProbedSitesCount > 0 ? calculateIndexPercentTenths(plaqueCount, actualProbedSitesCount) : null;
 
 	const probed_cal_mean_mm = actualProbedSitesCount > 0
 		? Math.round((calSum * 100) / actualProbedSitesCount) / 100
-		: 0;
+		: null;
 	const cal_mean_mm = probed_cal_mean_mm;
 
 	// Deep pockets count: distinct teeth with at least one pocket >= 5 mm
@@ -149,6 +147,7 @@ export function computeSnapshotIndices(
 	for (const toothNum of GREEN_VERMILLION_INDEX_TEETH) {
 		if (!presentTeethNumbers.has(toothNum)) continue;
 		const tSites = sitesByTooth.get(toothNum) ?? [];
+		if (tSites.length === 0) continue;
 		let toothPlaque = 0;
 		let toothCalculus = 0;
 		let maxPd = 0;
@@ -180,18 +179,17 @@ export function computeSnapshotIndices(
 	const ohi_s = ohiResult.totalScore;
 	const pma = pmaResult.pmaPercent;
 
-	// PSR: Sextant assessment (highest code across sextants: 0..4)
-	let maxPsr = 0;
+	// PSR: Sextant assessment (highest code across sextants: 0..4, or null when no site measured)
+	let maxPsr: number | null = null;
 	for (const sextant of PSR_SEXTANTS) {
 		for (const toothNum of sextant) {
 			if (!presentTeethNumbers.has(toothNum)) continue;
 			const tSites = sitesByTooth.get(toothNum) ?? [];
 			for (const s of tSites) {
+				if (s.probingDepthMm === null && !s.calculus && !s.bleedingOnProbing && !s.plaque) continue;
 				const pd = s.probingDepthMm ?? 0;
-				if (pd >= 6) maxPsr = Math.max(maxPsr, 4);
-				else if (pd >= 4) maxPsr = Math.max(maxPsr, 3);
-				else if (s.calculus) maxPsr = Math.max(maxPsr, 2);
-				else if (s.bleedingOnProbing) maxPsr = Math.max(maxPsr, 1);
+				const sitePsr = pd >= 6 ? 4 : pd >= 4 ? 3 : s.calculus ? 2 : s.bleedingOnProbing ? 1 : 0;
+				maxPsr = maxPsr === null ? sitePsr : Math.max(maxPsr, sitePsr);
 			}
 		}
 	}

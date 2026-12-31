@@ -58,25 +58,51 @@ describe("AnatomicalTooth - Full 32 Dentition & Bilateral Symmetry", () => {
 	});
 
 	it("renders two simultaneous WheelerToothArch instances with 0 duplicate SVG IDs and 0 unresolved url(#...) refs", () => {
-		const conditions: Record<number, Record<string, unknown>> = {};
-		const presets = [
-			{ caries: true, cariesType: "class2_mod", cariesDepth: "profunda", hasComposite: true },
-			{ endoCondition: "adequate", showEndo: true, hasCrown: true, crownMaterial: "zirconia", periapical: "cyst" },
-			{ isImplant: true, implantStage: "crown_screw", periapical: "granuloma", calculus: true },
-			{ endoCondition: "broken_file", showEndo: true, abfraction: true, crack: true },
+		const teethData = [
+			...ALL_32_TEETH.map((n, idx) => {
+				const states = ["Caries", "Periodontitis", "Implant", "Root_Canal_Treated"] as const;
+				const state = states[idx % states.length] ?? "Caries";
+				return {
+					toothNumber: n,
+					number: n,
+					state,
+					surfaces: state === "Caries" ? ["M", "O", "D"] : [],
+					clinicalData:
+						state === "Periodontitis"
+							? { periapical: "cyst", hasCrown: true, crownMaterial: "zirconia" }
+							: state === "Implant"
+								? { implantStage: "crown_screw", hasImplant: true }
+								: state === "Root_Canal_Treated"
+									? { canalCondition: "broken_file", abfraction: true, crack: true }
+									: { cariesType: "class2_mod", cariesDepth: "profunda" },
+				};
+			}),
+			{ toothNumber: 55, number: 55, state: "Caries" as const, surfaces: ["O"] },
+			{ toothNumber: 65, number: 65, state: "Filled" as const, surfaces: ["O"] },
 		];
-		ALL_32_TEETH.forEach((n, idx) => {
-			const preset = presets[idx % presets.length];
-			if (preset) conditions[n] = preset;
-		});
 		const html = renderToString(
 			React.createElement(
 				"div",
 				null,
-				React.createElement(WheelerToothArch, { conditions, selectedTeeth: [11, 46], isDark: false, showPediatrics: true }),
-				React.createElement(WheelerToothArch, { conditions, selectedTeeth: [21, 36], isDark: true, showPediatrics: true }),
+				React.createElement(WheelerToothArch, {
+					teethData,
+					selectedTeeth: [11, 46],
+					isDark: false,
+					dentitionMode: "mixed",
+					renderMode: "vector25d",
+				}),
+				React.createElement(WheelerToothArch, {
+					teethData,
+					selectedTeeth: [21, 36],
+					isDark: true,
+					dentitionMode: "mixed",
+					renderMode: "vector25d",
+				}),
 			),
 		);
+		// Verify pathologies and mixed primary dentition ACTUALLY rendered (not intact defaults!)
+		assert.ok(html.includes('data-testid="anatomical-tooth-cell-55"') || html.includes(">55<"), "Mixed dentition tooth 55 must render");
+		assert.ok(html.includes("broken_file") || html.includes("caries") || html.includes("implant"), "Pathology SVG markers must render");
 		const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? "");
 		const seen = new Set<string>();
 		const dupes: string[] = [];

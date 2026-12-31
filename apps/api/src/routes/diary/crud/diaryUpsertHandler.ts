@@ -13,16 +13,21 @@ import {
 	diaryUpsertSchema,
 	isDoctorOrClinicalSigner,
 } from "../types.js";
-import { type DiaryUpsertData, executeSaveOrSignDiaryTx } from "./saveOrSignDiaryTx.js";
+import {
+	DiaryLockedUseReviseError,
+	type DiaryUpsertData,
+	executeSaveOrSignDiaryTx,
+} from "./saveOrSignDiaryTx.js";
 
 async function runDiaryUpsertCore(params: {
 	tx: TenantDb;
 	orgId: string;
 	userId: string | null;
 	data: DiaryUpsertData;
+	signerAuthorized: boolean;
 	reply: FastifyReply;
 }): Promise<Record<string, unknown> | undefined> {
-	const { tx, orgId, userId, data, reply } = params;
+	const { tx, orgId, userId, data, signerAuthorized, reply } = params;
 	const [visitForDiary] = await tx
 		.select({ id: visits.id, patientId: visits.patientId })
 		.from(visits)
@@ -43,7 +48,14 @@ async function runDiaryUpsertCore(params: {
 		return undefined;
 	}
 
-	const saved = await executeSaveOrSignDiaryTx({ data, orgId, userId, tx });
+	const saved = await executeSaveOrSignDiaryTx({
+		data,
+		orgId,
+		userId,
+		tx,
+		signerAuthorized,
+		redirectLockedDraftToRevise: true,
+	});
 	return {
 		success: true,
 		id: saved.diaryId,
@@ -53,9 +65,22 @@ async function runDiaryUpsertCore(params: {
 }
 
 async function handleDiarySigningErrorReply(err: unknown, reply: FastifyReply): Promise<boolean> {
+	if (err instanceof DiaryLockedUseReviseError) {
+		reply.code(409).send({
+			error: "DiaryLockedUseRevise",
+			diaryId: err.diaryId,
+			revisePath: `/api/diaries/${err.diaryId}/revise`,
+			message: err.message,
+		});
+		return true;
+	}
 	if (err instanceof DiarySigningError) {
 		if (err.code === "AlreadyLocked") {
 			reply.code(403).send({ error: "DiaryLocked", message: err.message });
+			return true;
+		}
+		if (err.code === "DoctorOrClinicalSignerRequired") {
+			reply.code(403).send({ error: "DoctorOrClinicalSignerRequired", message: err.message });
 			return true;
 		}
 		if (
@@ -138,7 +163,13 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 			const role = principal.role || "assistant";
 			data.organizationId = orgId;
 
-			if (data.status === "signed" && !isDoctorOrClinicalSigner(role)) {
+			const signerAuthorized = isDoctorOrClinicalSigner(role, {
+				clinicalRole: principal.clinicalRole ?? null,
+				canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal.isMedicalWorker,
+			});
+
+			if (data.status === "signed" && !signerAuthorized) {
 				reply.code(403).send({
 					error: "OnlyDoctorsCanSign",
 					message: DIARY_SIGNING_ROLE_MESSAGE,
@@ -146,7 +177,7 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 				return undefined;
 			}
 
-			return await runDiaryUpsertCore({ tx, orgId, userId, data, reply });
+			return await runDiaryUpsertCore({ tx, orgId, userId, data, signerAuthorized, reply });
 		},
 	});
 }

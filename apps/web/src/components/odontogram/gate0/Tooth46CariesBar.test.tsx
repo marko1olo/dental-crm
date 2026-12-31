@@ -18,7 +18,8 @@ describe("Gate 0 — Tooth46CariesBar (Caries Class & WHO Depth Quick Picker)", 
 		const html = renderToString(React.createElement(Tooth46CariesBar, {
 			layers: { ...DEFAULT_TOOTH46_LAYERS, caries: true, cariesType: "class1", cariesDepth: "media" },
 		}));
-		assert.ok(html.includes('id="tooth46-caries-quick-bar"'));
+		assert.ok(html.includes('data-testid="tooth46-caries-quick-bar"'));
+		assert.ok(/id="tooth46-caries-quick-bar-[^"]+"/.test(html), "Quick bar id must be scoped via useId()");
 		for (const cls of ["O", "M", "D", "MO", "DO", "MOD", "V"]) {
 			assert.ok(html.includes(`data-caries-class="${cls}"`), `Missing class button ${cls}`);
 		}
@@ -48,13 +49,13 @@ describe("Gate 0 — Tooth46CariesBar (Caries Class & WHO Depth Quick Picker)", 
 			onSelectPreset: () => {},
 			onToggle: () => {},
 		}));
-		assert.ok(withCaries.includes('id="tooth46-caries-quick-bar"'));
+		assert.ok(withCaries.includes('data-testid="tooth46-caries-quick-bar"'));
 
 		const withoutCaries = renderToString(React.createElement(Tooth46StandToggles, {
 			layers: { ...DEFAULT_TOOTH46_LAYERS, caries: false },
 			onSelectPreset: () => {},
 			onToggle: () => {},
 		}));
-		assert.ok(!withoutCaries.includes('id="tooth46-caries-quick-bar"'));
+		assert.ok(!withoutCaries.includes('data-testid="tooth46-caries-quick-bar"'));
 	});
 });

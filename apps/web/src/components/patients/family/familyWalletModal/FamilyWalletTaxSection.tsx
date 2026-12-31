@@ -14,7 +14,7 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } from "lucide-react";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { money } from "../../../../AppHelpers";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
@@ -261,13 +261,22 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 		const [loading, setLoading] = useState(false);
 		const [error, setError] = useState<string | null>(null);
 		const [certificates, setCertificates] = useState<readonly FamilyTaxCertificateItem[]>([]);
+		const requestSeqRef = useRef(0);
+
+		useEffect(() => {
+			if (!availableTaxYears.includes(selectedYear)) {
+				setSelectedYear(availableTaxYears[0]);
+			}
+		}, [availableTaxYears, selectedYear]);
 
 		const loadCertificates = useCallback(async (year: number) => {
 			if (!familyData?.id) return;
+			const seq = ++requestSeqRef.current;
 			setLoading(true);
 			setError(null);
 			try {
 				const rawList = await fetchFamilyTaxCertificatesApi(familyData.id, year);
+				if (seq !== requestSeqRef.current) return;
 				const parsed = rawList.filter(
 					(item): item is FamilyTaxCertificateItem =>
 						isPlainRecord(item) &&
@@ -276,15 +285,21 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 				);
 				setCertificates(parsed);
 			} catch (err: unknown) {
+				if (seq !== requestSeqRef.current) return;
 				const msg = err instanceof Error ? err.message : "Не удалось загрузить справки";
 				setError(msg);
 			} finally {
-				setLoading(false);
+				if (seq === requestSeqRef.current) {
+					setLoading(false);
+				}
 			}
 		}, [familyData?.id]);
 
 		useEffect(() => {
-			loadCertificates(selectedYear);
+			void loadCertificates(selectedYear);
+			return () => {
+				requestSeqRef.current += 1;
+			};
 		}, [loadCertificates, selectedYear]);
 
 		const { totalCode01, totalCode02, totalGrand, totalRefund13 } = useMemo(
@@ -457,8 +472,9 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 												size="sm"
 												data-testid={`btn-download-xml-${cert.patientId}`}
 												onClick={() => downloadXmlPayload(cert.xmlPayload, cert.xmlFileName)}
-												className="font-semibold"
+												className="font-semibold max-md:min-h-[44px] max-md:min-w-[44px]"
 												title="Скачать официальный XML-файл для отправки в налоговую"
+												aria-label={`Скачать XML-справку для ${cert.patientFullName}`}
 												leftIcon={<Download className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 											>
 												<span className="hidden sm:inline">XML</span>
@@ -475,8 +491,9 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 														timezone: effectiveTimezone,
 													})
 												}
-												className="font-semibold"
+												className="font-semibold max-md:min-h-[44px] max-md:min-w-[44px]"
 												title="Печать справки об оплате медицинских услуг"
+												aria-label={`Распечатать справку для ${cert.patientFullName}`}
 												leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 											>
 												<span className="hidden sm:inline">Печать</span>

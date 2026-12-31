@@ -109,7 +109,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	{ code: "A16.07.020", serviceCode: "A16.07.020", regulatoryCode: "A16.07.020", title: "Ультразвуковое удаление наддесневых и поддесневых зубных отложений", category: "hygiene", standardDurationMin: 30 },
 	{ code: "A16.07.051", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена полости рта и зубов (воздушно-абразивная чистка)", category: "hygiene", standardDurationMin: 30 },
 	{ code: "A16.07.025", serviceCode: "A16.07.025", regulatoryCode: "A16.07.025", title: "Шлифовка и полировка зубов профессиональными абразивными пастами", category: "hygiene", standardDurationMin: 15 },
-	{ code: "A11.07.024", serviceCode: "A11.07.024", regulatoryCode: "A11.07.024", title: "Местное применение реминерализующих препаратов (глубокое фторирование эмали)", category: "hygiene", standardDurationMin: 15 },
+	{ code: "A11.07.012", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Глубокое фторирование эмали зуба", category: "hygiene", standardDurationMin: 15 },
 	{ code: "A16.07.039", serviceCode: "A16.07.039", regulatoryCode: "A16.07.039", title: "Закрытый кюретаж при заболеваниях пародонта в области зуба", category: "hygiene", standardDurationMin: 20 },
 
 	// 8. Ортодонтия
@@ -154,7 +154,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 			{ id: "uz_scaling", serviceCode: "A16.07.020", regulatoryCode: "A16.07.020", title: "Ультразвуковое удаление зубных отложений (скейлинг)", category: "Гигиена", defaultPriceRub: 2500, defaultSelected: true },
 			{ id: "airflow", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена: воздушно-абразивная чистка", category: "Гигиена", defaultPriceRub: 2200, defaultSelected: true },
 			{ id: "polishing", serviceCode: "A16.07.025", regulatoryCode: "A16.07.025", title: "Полировка зубов профессиональными пастами", category: "Гигиена", defaultPriceRub: 800, defaultSelected: true },
-			{ id: "fluoridation", serviceCode: "A11.07.024", regulatoryCode: "A11.07.024", title: "Глубокое фторирование эмали и ремотерапия", category: "Гигиена", defaultPriceRub: 1000, defaultSelected: true },
+			{ id: "fluoridation", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Глубокое фторирование эмали зуба", category: "Гигиена", defaultPriceRub: 1000, defaultSelected: true },
 		],
 	},
 	{

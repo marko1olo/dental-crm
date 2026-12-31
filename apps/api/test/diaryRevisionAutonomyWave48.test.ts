@@ -212,7 +212,6 @@ describe("Wave 48 (Feature 230): Doctor Autonomy & Lock Revision Parity (Mandate
 		}
 
 		const leadershipRoles = [
-			"admin",
 			"owner",
 			"head_doctor",
 			"chief_doctor",
@@ -226,6 +225,12 @@ describe("Wave 48 (Feature 230): Doctor Autonomy & Lock Revision Parity (Mandate
 				`Role ${role} must be authorized to revise diaries`,
 			);
 		}
+		assert.equal(isDoctorOrClinicalSigner("admin"), false, "Bare non-clinical admin must not revise diaries");
+		assert.equal(
+			isDoctorOrClinicalSigner("admin", { canSignMedicalRecords: true }),
+			true,
+			"Clinical admin with canSignMedicalRecords must be authorized to revise diaries",
+		);
 
 		const nonSigners = [
 			"receptionist",

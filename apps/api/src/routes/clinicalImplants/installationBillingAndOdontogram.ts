@@ -1,4 +1,4 @@
-import { and, asc, eq, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	kopecksToRubles,
@@ -49,6 +49,8 @@ export interface ImplantBillingSummary {
 	readonly messageRu?: string | undefined;
 }
 
+const IMPLANT_PLACEMENT_SERVICE_CODES = ["A16.07.054", "A16.07.054.001"] as const;
+
 const IMPLANT_DUPLICATE_BILLING_SKIPPED_MESSAGE =
 	"Повторное начисление за имплантацию этого зуба пропущено: позиция уже добавлена в счёт.";
 
@@ -96,7 +98,7 @@ export async function linkBillingAndOdontogram(
 ): Promise<ImplantBillingSummary> {
 	// Advisory lock prevents concurrent double-billing for the same (org, patient, tooth)
 	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock(hashtext(${orgId}::text), hashtext(${`implant_billing:${input.patientId}:${input.toothNumberFdi}`}::text))`,
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:implant_billing:${input.patientId}:${input.toothNumberFdi}`}::text, 0))`,
 	);
 
 	let operationPriceKopecks: bigint | null = null;
@@ -133,9 +135,10 @@ export async function linkBillingAndOdontogram(
 				and(
 					eq(serviceCatalogItems.organizationId, orgId),
 					eq(serviceCatalogItems.isActive, true),
-					eq(serviceCatalogItems.code, "A16.07.054"),
+					inArray(serviceCatalogItems.code, [...IMPLANT_PLACEMENT_SERVICE_CODES]),
 				),
 			)
+			.orderBy(asc(serviceCatalogItems.code))
 			.limit(1);
 		if (implantService) {
 			const implantPrice = resolveCatalogPriceKopecks(implantService);
@@ -274,7 +277,8 @@ export async function linkBillingAndOdontogram(
 			}
 		}
 
-		// Дедупликация повторного биллинга имплантации того же зуба в одном запросе (invoice / visit / открытый неоплаченный счёт)
+		// Дедупликация повторного биллинга имплантации того же зуба по семейству A16.07.054 / A16.07.054.001
+		// (включая уже оплаченные счета для того же имплантата/зуба).
 		let duplicateInvoiceId: string | null = null;
 		const dupCandidates = await tx
 			.select({
@@ -295,7 +299,7 @@ export async function linkBillingAndOdontogram(
 			.where(
 				and(
 					eq(invoiceItems.organizationId, orgId),
-					eq(invoiceItems.serviceCode, "A16.07.054"),
+					inArray(invoiceItems.serviceCode, [...IMPLANT_PLACEMENT_SERVICE_CODES]),
 					eq(invoiceItems.toothCode, toothCodeStr),
 				),
 			);
@@ -303,7 +307,8 @@ export async function linkBillingAndOdontogram(
 			(row) =>
 				(targetExistingInvoice && row.invoiceId === targetExistingInvoice.id) ||
 				(Boolean(input.visitId) && row.visitId === input.visitId) ||
-				(!input.visitId && !input.invoiceId && row.status !== "paid"),
+				(!input.visitId && !input.invoiceId) ||
+				row.status === "paid",
 		);
 		if (matchedDup) {
 			duplicateInvoiceId = matchedDup.invoiceId;

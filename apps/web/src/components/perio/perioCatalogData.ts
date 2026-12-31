@@ -74,26 +74,42 @@ export interface DetailedPerioTooth {
 	distoLingual: PerioSiteDetail; midLingual: PerioSiteDetail; mesioLingual: PerioSiteDetail;
 }
 export const PSR_ASTERISK_DESCRIPTION = "Символ *: вовлечение фуркаций корней, подвижность II–III степени, рецессия десны >= 3.5 мм";
-export interface PsrSextantState { code: PsrCode; asterisk?: boolean; }
+export interface PsrSextantState { code: PsrCode | null; asterisk?: boolean; }
 export type PsrScreeningMap = Record<PsrSextantId, PsrSextantState>;
 
 export interface PerioScreeningSummary {
-	maxPsrCode: PsrCode; hasAsterisk: boolean; psrFormula: string;
+	maxPsrCode: PsrCode | null; hasAsterisk: boolean; psrFormula: string;
 	suggestedDiagnosisRu: string; icd10Code: string; hygienePlanRu: string;
 	requiresDetailedCharting: boolean;
 }
 
 export function computePsrSummary(screeningMap: PsrScreeningMap): PerioScreeningSummary {
-	let maxCode: PsrCode = 0;
+	let maxCode: PsrCode | null = null;
 	let hasAsterisk = false;
 	const codes: string[] = [];
 	for (const sextant of PSR_SEXTANTS_CATALOG) {
-		const s = screeningMap[sextant.id] ?? { code: 0, asterisk: false };
-		if (s.code > maxCode) maxCode = s.code;
+		const s = screeningMap[sextant.id];
+		if (!s || s.code === null) {
+			if (s?.asterisk) hasAsterisk = true;
+			codes.push(`—${s?.asterisk ? "*" : ""}`);
+			continue;
+		}
+		if (maxCode === null || s.code > maxCode) maxCode = s.code;
 		if (s.asterisk) hasAsterisk = true;
 		codes.push(`${s.code}${s.asterisk ? "*" : ""}`);
 	}
 	const psrFormula = `PSR: ${codes.join(" / ")}`;
+	if (maxCode === null) {
+		return {
+			maxPsrCode: null,
+			hasAsterisk,
+			psrFormula,
+			suggestedDiagnosisRu: "Экспресс-скрининг не выполнен",
+			icd10Code: "",
+			hygienePlanRu: "Оцените 6 секстантов или нажмите «Все интактны (0)» после осмотра.",
+			requiresDetailedCharting: false,
+		};
+	}
 	const defaultDiag = { diag: "Здоров (клинически интактный пародонт)", icd: "Z01.2", plan: "Профилактический осмотр через 6 месяцев. Индивидуальная гигиена в норме.", req: false };
 	const diagMap: Record<number, { diag: string; icd: string; plan: string; req: boolean }> = {
 		0: defaultDiag,
@@ -468,11 +484,11 @@ export function generatePsrDiaryProtocol(presetId: string, customPsrSummary?: st
 	return text;
 }
 
-export function getPsrMaxCode(psr: Record<string, { code: PsrCode }>): PsrCode {
-	let maxCode: PsrCode = 0;
+export function getPsrMaxCode(psr: Record<string, { code: PsrCode | null }>): PsrCode | null {
+	let maxCode: PsrCode | null = null;
 	for (const key of Object.keys(psr)) {
 		const item = psr[key];
-		if (item && item.code > maxCode) maxCode = item.code;
+		if (item && item.code !== null && (maxCode === null || item.code > maxCode)) maxCode = item.code;
 	}
 	return maxCode;
 }

@@ -125,7 +125,7 @@ export function VisitEmkModals({
 		completionResult?.totalNetKop ??
 		rublesToKopecks(completionResult?.totalNetRub ?? 0);
 	const totalNetRub = kopecksToRubles(totalNetKopecks);
-	const receiptNumber = completionResult?.receiptNumber ?? "00001";
+	const receiptNumber = completionResult?.receiptNumber ?? "";
 	const patientName = activePatient?.fullName?.trim() || "";
 	const doctorFullName =
 		activeDoctor?.fullName?.trim() || dashboard?.activeDoctor?.fullName?.trim() || "";
@@ -155,39 +155,29 @@ export function VisitEmkModals({
 					title="Оплата через СБП (QR-код)"
 					testId="visit-sbp-qr-modal"
 					footer={
-						<>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								onClick={() => setIsSbpQrModalOpen(false)}
-								className="min-h-[44px]"
-							>
-								Закрыть
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="primary"
-								onClick={() => {
-									setIsSbpQrModalOpen(false);
-									if (typeof window !== "undefined") {
-										emitClinicEvent("cashbox:open", {
-											mode: "checkout",
-											amountKopecks: totalNetKopecks,
-											amountRub: totalNetRub,
-											patientId: activePatient?.id,
-											patientName: patientName,
-											patientPhone: activePatient?.phone ?? undefined,
-										});
-									}
-									showToast("Переход в кассовую студию для чекаута", "info", 3000);
-								}}
-								className="flex-1 min-h-[48px]"
-								data-testid="btn-confirm-sbp-paid"
-								leftIcon={<Check className="w-4 h-4 shrink-0" />}
-							>
-								<span>Подтвердить оплату в кассе</span>
-							</DenteButton>
-						</>
+						<DenteButton
+							type="button"
+							variant="primary"
+							onClick={() => {
+								setIsSbpQrModalOpen(false);
+								if (typeof window !== "undefined") {
+									emitClinicEvent("cashbox:open", {
+										mode: "checkout",
+										amountKopecks: totalNetKopecks,
+										amountRub: totalNetRub,
+										patientId: activePatient?.id,
+										patientName: patientName,
+										patientPhone: activePatient?.phone ?? undefined,
+									});
+								}
+								showToast("Переход в кассовую студию для чекаута", "info", 3000);
+							}}
+							className="w-full min-h-[48px]"
+							data-testid="btn-confirm-sbp-paid"
+							leftIcon={<Check className="w-4 h-4 shrink-0" />}
+						>
+							<span>Подтвердить оплату в кассе</span>
+						</DenteButton>
 					}
 				>
 					<div className="space-y-4 text-center">

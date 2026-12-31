@@ -51,6 +51,7 @@ export async function createInvoiceForApprovedPlan(
 		planDiscountRub?: number | null | undefined;
 		planDiscountKopecks?: bigint | number | null | undefined;
 		totalPriceKopecks?: bigint | number | null | undefined;
+		planDiscountDistributed?: boolean | undefined;
 	},
 ): Promise<CreatedInvoiceSummary> {
 	const { organizationId, patientId, planId, planName, planTotalPriceRub } = params;
@@ -215,8 +216,14 @@ export async function createInvoiceForApprovedPlan(
 		});
 
 		const sumOfLinesKopecks = sumKopecks(rawLineData.map((l) => l.lineBaseKopecks));
-		// Не вычитаем скидку второй раз, если planDiscountKopecks уже распределён по строкам (discountKopecks).
-		const hasLineDiscountsAlreadyApplied = sumOfLineDiscountsKopecks > 0;
+		// Если вызывающий код явно указал planDiscountDistributed, верим ему.
+		// Иначе не вычитаем скидку второй раз, только когда totalPriceKopecks уже равен сумме строк после построчной скидки.
+		const hasLineDiscountsAlreadyApplied =
+			params.planDiscountDistributed === true ||
+			(params.planDiscountDistributed !== false &&
+				sumOfLineDiscountsKopecks > 0 &&
+				params.totalPriceKopecks != null &&
+				Number(params.totalPriceKopecks) === sumOfLinesKopecks);
 		const effectiveDiscount = hasLineDiscountsAlreadyApplied
 			? { discountKopecks: 0, finalTotalKopecks: sumOfLinesKopecks }
 			: calculateEffectivePlanDiscount({

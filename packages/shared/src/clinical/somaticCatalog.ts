@@ -435,12 +435,39 @@ export function isNegativeAllergyOrSomaticStatement(text?: string | string[] | n
 		lower.includes("артикаин") ||
 		lower.includes("ультракаин") ||
 		lower.includes("лидокаин") ||
+		lower.includes("ксилокаин") ||
 		lower.includes("мепивакаин") ||
 		lower.includes("скандонест") ||
 		lower.includes("новокаин") ||
+		lower.includes("прокаин") ||
+		lower.includes("дикаин") ||
+		lower.includes("тетракаин") ||
+		lower.includes("бензокаин") ||
 		lower.includes("пенициллин") ||
 		lower.includes("амоксиклав") ||
 		lower.includes("аугментин") ||
+		lower.includes("макролид") ||
+		lower.includes("азитромицин") ||
+		lower.includes("кларитромицин") ||
+		lower.includes("клиндамицин") ||
+		lower.includes("линкомицин") ||
+		lower.includes("йод") ||
+		lower.includes("латекс") ||
+		lower.includes("никель") ||
+		lower.includes("нпвп") ||
+		lower.includes("нпвс") ||
+		lower.includes("аспирин") ||
+		lower.includes("кеторол") ||
+		lower.includes("ибупрофен") ||
+		lower.includes("нимесил") ||
+		lower.includes("диклофенак") ||
+		lower.includes("сульфит") ||
+		lower.includes("метабисульфит") ||
+		lower.includes("астм") ||
+		lower.includes("диабет") ||
+		lower.includes("эпилепси") ||
+		lower.includes("гепатит") ||
+		lower.includes("вич") ||
 		lower.includes("гипертонический криз") ||
 		lower.includes("инфаркт") ||
 		lower.includes("варфарин") ||
@@ -502,11 +529,22 @@ export function isSomaticTextPhysiologicalNorm(text?: string | null): boolean {
 		lower.includes("патологий не заявлено") ||
 		lower.includes("аллергоанамнез не отягощен");
 
+	const hasAllergyNegation =
+		lower.includes("отрицает") ||
+		lower.includes("не отягощен") ||
+		lower.includes("не отягощён") ||
+		lower.includes("не отмечен") ||
+		lower.includes("нет аллергии") ||
+		lower.includes("аллергии нет") ||
+		lower.includes("аллергий нет");
+
+	const hasConditionNegation =
+		lower.includes("отрицает") ||
+		lower.includes("не выявлено") ||
+		lower.includes("без особенностей");
+
 	const hasActiveContraindication =
-		(lower.includes("аллергия") &&
-			!lower.includes("отрицает") &&
-			!lower.includes("не отягощен") &&
-			!lower.includes("не отмечен")) ||
+		(lower.includes("аллергия") && !hasAllergyNegation) ||
 		lower.includes("кардиостимулятор") ||
 		(lower.includes("антикоагулянт") &&
 			!lower.includes("не принимает") &&
@@ -514,6 +552,17 @@ export function isSomaticTextPhysiologicalNorm(text?: string | null): boolean {
 		(lower.includes("бисфосфонат") &&
 			!lower.includes("не принимает") &&
 			!lower.includes("отрицает")) ||
+		((lower.includes("астм") ||
+			lower.includes("диабет") ||
+			lower.includes("эпилепси")) &&
+			!hasConditionNegation) ||
+		((lower.includes("йод") ||
+			lower.includes("латекс") ||
+			lower.includes("нпвп") ||
+			lower.includes("нпвс") ||
+			lower.includes("аспирин") ||
+			lower.includes("ибупрофен")) &&
+			!hasAllergyNegation) ||
 		lower.includes("сахарный диабет декомпенсированный");
 
 	return hasNormIndicator && !hasActiveContraindication;
@@ -524,7 +573,14 @@ export function isSomaticTextPhysiologicalNorm(text?: string | null): boolean {
  * never displayed in UI labels). Centralized in @dental/shared per Mandate 8x/8ap.
  */
 export const PROCEDURE_SAFETY_INPUT_TRIGGERS = {
-	pacemakerUltrasonicKeywords: ["ультразвук", "скейлинг", "чистк"],
+	pacemakerUltrasonicKeywords: [
+		"ультразвук",
+		"скейлинг",
+		"профессиональная чистка",
+		"профчистк",
+		"ультразвуковая чистка",
+		"пьезо",
+	],
 	pacemakerAirAbrasiveRegex: /(?<![\p{L}\p{N}_])air[\s-]*flow(?![\p{L}\p{N}_])/iu,
 	epinephrineBrandKeywords: ["ультракаин д-с", "ультракаин форте", "убистезин", "септанест"],
 	articaineSulfiteKeywords: ["ультракаин", "убистезин", "септанест"],

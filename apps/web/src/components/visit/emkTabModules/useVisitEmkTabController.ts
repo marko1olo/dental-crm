@@ -186,12 +186,19 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 
 	React.useEffect(() => {
 		if (!resolvedRealVisitId || !isValidUuid(resolvedRealVisitId)) {
+			setDiaryRequiresResign(false);
+			setResignDiaryMeta(null);
 			return;
 		}
 		const controller = new AbortController();
 		void fetchVisitDiaryByVisitIdApi(resolvedRealVisitId, { signal: controller.signal })
 			.then((diary) => {
-				if (controller.signal.aborted || !diary) return;
+				if (controller.signal.aborted) return;
+				if (!diary) {
+					setDiaryRequiresResign(false);
+					setResignDiaryMeta(null);
+					return;
+				}
 				if (typeof diary.requiresResign === "boolean") {
 					setDiaryRequiresResign(diary.requiresResign);
 				}

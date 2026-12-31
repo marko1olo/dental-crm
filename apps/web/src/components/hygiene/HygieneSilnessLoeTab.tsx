@@ -110,7 +110,7 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 													size="sm"
 													onClick={() => onUpdateSurface(t, surf.key, val)}
 													aria-pressed={isActive}
-													className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+													className={`h-11 md:h-6 min-h-[44px] md:min-h-[24px] px-0 text-xs md:text-[10px] font-bold rounded ${
 														isActive
 															? "bg-[var(--primary-soft)]! hover:bg-[var(--primary-soft)]! text-[var(--primary-text)]! border-[var(--primary)]! ring-1 ring-[var(--primary)]/35 shadow-2xs"
 															: "border-0 hover:bg-[var(--paper-soft)]"

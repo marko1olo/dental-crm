@@ -196,7 +196,7 @@ describe("Batch421 Web: Clinical Bundles, Presets, Live Invoice, Ortho Lower-12 
 		assert.equal(missingFromCatalogBundle[0]?.issue?.kind, "not_in_catalog");
 	});
 
-	it("2. presetCanonicalTiers: hygiene warrantyYears=0, no banned brands/SPA/star, unified A11.07.024, adaptive stages, honest 0-year warranty text", () => {
+	it("2. presetCanonicalTiers: hygiene warrantyYears=0, no banned brands/SPA/star, unified A11.07.012, adaptive stages, honest 0-year warranty text", () => {
 		for (const tier of INTACT_PREVENTION_TIERS) {
 			assert.equal(tier.warrantyYears, 0, `Hygiene tier ${tier.tierId} must have warrantyYears=0`);
 			assert.equal(tier.title.includes("★"), false);
@@ -220,12 +220,12 @@ describe("Batch421 Web: Clinical Bundles, Presets, Live Invoice, Ortho Lower-12 
 			"Швейцарские имплант",
 			"Швейцарская имплант",
 			"материалы РФ",
-			"A11.07.012",
+			"A11.07.024",
 			"★ Оптимум",
 		]) {
 			assert.equal(serialized.includes(banned), false, `Found banned text/code: ${banned}`);
 		}
-		assert.ok(serialized.includes("A11.07.024"));
+		assert.ok(serialized.includes("A11.07.012"));
 
 		const healthyOnlyStages = buildAdaptiveCanonicalStages({
 			pathologies: [{ toothNumber: 11, state: "Healthy" }],
@@ -345,7 +345,7 @@ describe("Batch421 Web: Clinical Bundles, Presets, Live Invoice, Ortho Lower-12 
 			const parsed = JSON.parse(sentBody) as {
 				items: Array<{ discountRub: number; totalRub: number; priceKopecks: number }>;
 			};
-			assert.equal(parsed.items[0]?.priceKopecks, 100001 - Number(expectedDiscBig));
+			assert.equal(parsed.items[0]?.priceKopecks, 100001, "priceKopecks must be UNIT price before discount (createInvoiceHandler subtracts discountRub)");
 			assert.equal(parsed.items[0]?.discountRub, Number(expectedDiscBig) / 100);
 			assert.equal(parsed.items[0]?.totalRub, (100001 - Number(expectedDiscBig)) / 100);
 		} finally {

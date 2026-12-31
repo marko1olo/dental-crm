@@ -133,7 +133,7 @@ export function PatientTopHeaderIdentity({
 									disabled={isRevealingPhone}
 									onClick={() => void handleToggleRevealPhone()}
 									data-testid="btn-reveal-patient-phone"
-									className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
+									className="max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] md:w-7 md:h-7 md:min-w-0 md:min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 									title={revealedPhone ? "Скрыть раскрытый номер" : "Показать номер телефона"}
 									aria-label={revealedPhone ? "Скрыть раскрытый номер" : "Показать номер телефона"}
 									leftIcon={
@@ -150,7 +150,7 @@ export function PatientTopHeaderIdentity({
 								variant="ghost"
 								size="sm"
 								onClick={handleCopyPhone}
-								className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
+								className="max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] md:w-7 md:h-7 md:min-w-0 md:min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 								title="Скопировать телефон"
 								aria-label="Скопировать телефон"
 								leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}

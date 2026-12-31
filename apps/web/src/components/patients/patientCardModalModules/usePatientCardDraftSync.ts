@@ -43,6 +43,8 @@ export function usePatientCardDraftSync({
 	onSavePatient,
 }: PatientCardDraftSyncProps) {
 	const inFlightRef = useRef(false);
+	const isDirtyRef = useRef(isDirty);
+	isDirtyRef.current = isDirty;
 
 	// Restore draft from unified IndexedDB / L1 RAM draft storage on modal open (Zero Keystroke Loss)
 	useEffect(() => {
@@ -52,7 +54,7 @@ export function usePatientCardDraftSync({
 
 		void loadOfflineDraft<PatientCardDraftPayload>(draftKey)
 			.then((draft) => {
-				if (cancelled) return;
+				if (cancelled || isDirtyRef.current) return;
 				const parsed = draft?.data;
 				if (parsed?.patientData) {
 					setPatientData((prev) => ({ ...prev, ...parsed.patientData }));

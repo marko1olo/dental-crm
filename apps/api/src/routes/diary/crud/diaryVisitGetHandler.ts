@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { TenantQueryContext } from "../../../core/routeFactories.js";
 import { users, visitDiaries, visits } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
@@ -62,10 +62,19 @@ export async function handleDiaryVisitGet({
 		});
 	}
 
-	const [diary] = await tx
+	const allDiaries = await tx
 		.select()
 		.from(visitDiaries)
-		.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, orgId)));
+		.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, orgId)))
+		.orderBy(desc(visitDiaries.isLocked), desc(visitDiaries.updatedAt), asc(visitDiaries.id));
+
+	const queryObj = isPlainRecord(req.query) ? req.query : null;
+	const requestedTooth = queryObj && typeof queryObj.tooth === "string" ? queryObj.tooth.trim() : "";
+	const requestedDiaryId = queryObj && typeof queryObj.diaryId === "string" ? queryObj.diaryId.trim() : "";
+	const diary =
+		(requestedDiaryId ? allDiaries.find((d) => d.id === requestedDiaryId) : undefined) ??
+		(requestedTooth ? allDiaries.find((d) => (d.diagnosisTooth ?? "").trim() === requestedTooth) : undefined) ??
+		allDiaries[0];
 
 	const autosaveObj = isPlainRecord(visitRow.draftAutosave)
 		? visitRow.draftAutosave
@@ -121,6 +130,13 @@ export async function handleDiaryVisitGet({
 		}
 	}
 
+	const serializedDiaries = allDiaries.map((row) => ({
+		...row,
+		cryptoSignaturePkcs7: redactLegacyPinSignature(row.cryptoSignaturePkcs7),
+		requiresResign: Boolean(row.isLocked && !row.cryptoSignaturePkcs7),
+	}));
+	const hasRequiresResign = serializedDiaries.some((row) => row.requiresResign);
+
 	return reply.send({
 		diary: {
 			...diary,
@@ -129,5 +145,7 @@ export async function handleDiaryVisitGet({
 			doctorFullName,
 			doctorSpecialty,
 		},
+		diaries: serializedDiaries,
+		hasRequiresResign,
 	});
 }

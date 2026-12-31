@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { DenteButton } from "../../ui";
 import type { CariesDepth, CariesType, Tooth46LayerFlags } from "./tooth46Types";
 
@@ -44,6 +44,7 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 	onChangeCariesDepth,
 	className = "",
 }) => {
+	const barId = useId().replace(/:/g, "");
 	if (!layers.caries) return null;
 	const isAnterior = toothNumber !== undefined && [1, 2, 3].includes(toothNumber % 10);
 	const locs = isAnterior ? ANTERIOR_LOCS : POSTERIOR_LOCS;
@@ -52,7 +53,7 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 
 	return (
 		<div
-			id="tooth46-caries-quick-bar"
+			id={`tooth46-caries-quick-bar-${barId}`}
 			data-testid="tooth46-caries-quick-bar"
 			className={`w-full flex flex-wrap items-center justify-center gap-3 py-2 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] backdrop-blur-xs text-xs ${className}`}
 		>

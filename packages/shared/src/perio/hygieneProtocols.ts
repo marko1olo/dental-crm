@@ -37,7 +37,7 @@ export function calculateCombinedHygieneReport(
 		`• Комплексный периодонтальный индекс (КПИ Леуса): ${kpi.ratingText}.`,
 	];
 
-	if (ohiS.totalScore === null || pma.pmaPercent === null) {
+	if (ohiS.totalScore === null || pma.pmaPercent === null || kpi.kpiScore === null) {
 		lines.push(`Заключение: Индексы гигиены не измерены — оцените индексные зубы при осмотре.`);
 	} else if (ohiS.totalScore <= 0.6 && pma.pmaPercent === 0 && kpi.kpiScore === 0) {
 		lines.push(`Заключение: Гигиеническое состояние полости рта оптимальное, ткани пародонта интактны.`);

@@ -27,9 +27,9 @@ export const HYGIENE_PRESETS = [
       },
       {
         id: "srv-h2",
-        serviceCode: "A11.07.024",
-        regulatoryCode: "A11.07.024",
-        title: "Местное применение реминерализующих препаратов (фторирование)",
+        serviceCode: "A11.07.012",
+        regulatoryCode: "A11.07.012",
+        title: "Глубокое фторирование эмали зуба",
         quantity: 1,
         priceKopecks: 150000,
         priceRub: 1500,

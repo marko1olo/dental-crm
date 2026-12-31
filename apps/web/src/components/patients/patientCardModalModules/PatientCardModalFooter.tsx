@@ -32,7 +32,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 		const statusHint = isCreateMode
 			? "Карта пациента • Быстрое оформление без лишних полей"
 			: saveState === "saving"
-				? "Сохранение изменений..."
+				? "Сохраняем изменения"
 				: saveState === "error"
 					? "Ошибка сохранения — повторите попытку"
 					: saveState === "saved"
@@ -107,7 +107,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							leftIcon={<Plus size={16} aria-hidden="true" />}
 						>
 							<span data-testid="patient-studio-primary-cta">
-								{creationForm.isPatientCreating ? "Создание..." : "Создать пациента"}
+								{creationForm.isPatientCreating ? "Создаём" : "Создать пациента"}
 							</span>
 						</DenteButton>
 					</div>
@@ -131,7 +131,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							className="flex-1 sm:flex-none min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-6 text-xs md:text-sm rounded-xl md:rounded-lg shadow-sm whitespace-nowrap min-w-[130px]"
 						>
 							<span data-testid="patient-studio-primary-cta">
-								{saveState === "saving" ? "Сохранение..." : "Сохранить"}
+								{saveState === "saving" ? "Сохраняем" : "Сохранить"}
 							</span>
 						</DenteButton>
 					</div>

@@ -145,8 +145,8 @@ export function VisitEmkCompletionSection({
 				/>
 			)}
 
-			{/* Баннер ревизии закрытого дневника («Исправленному верить») */}
-			{isSignedVisit && (
+			{/* Баннер ревизии закрытого дневника («Исправленному верить») — не конфликтует с баннером переподписи */}
+			{isSignedVisit && !diaryRequiresResign && (
 				<div
 					className={`mt-2.5 p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors ${
 						isRevisingVisitNote
@@ -250,11 +250,11 @@ export function VisitEmkCompletionSection({
 
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant={completionResult ? "secondary" : "primary"}
 					onClick={handleCompleteVisitAndGenerateReceipt}
 					loading={isCompletingVisit}
 					aria-busy={isCompletingVisit}
-					className="primary-button"
+					className={completionResult ? "secondary-button" : "primary-button"}
 					data-testid="btn-complete-visit-emk"
 					leftIcon={!isCompletingVisit ? <Check className="w-4 h-4 shrink-0" /> : undefined}
 				>

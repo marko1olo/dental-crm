@@ -82,13 +82,13 @@ describe("Batch89: Visit Day-1 addService, Ortho Context Props, Ortho OCR & Tier
 		assert.equal(roServices.length, 0);
 	});
 
-	it("2. INTACT_PREVENTION_STAGES optimum/premium align with federal Order 804n A16.07.051 & A11.07.024", () => {
+	it("2. INTACT_PREVENTION_STAGES optimum/premium align with federal Order 804n A16.07.051 & A11.07.012", () => {
 		const optItems = INTACT_PREVENTION_STAGES_OPTIMUM[0]?.items ?? [];
 		const premItems = INTACT_PREVENTION_STAGES_PREMIUM[0]?.items ?? [];
 		assert.equal(optItems[0]?.code804n, "A16.07.051");
-		assert.equal(optItems[1]?.code804n, "A11.07.024");
+		assert.equal(optItems[1]?.code804n, "A11.07.012");
 		assert.equal(premItems[0]?.code804n, "A16.07.051");
-		assert.equal(premItems[1]?.code804n, "A11.07.024");
+		assert.equal(premItems[1]?.code804n, "A11.07.012");
 
 		for (const item of [...optItems, ...premItems]) {
 			assert.equal(/A16\.07\.051\.00[12]|A11\.07\.024\.001/.test(item.code804n ?? ""), false);

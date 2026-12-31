@@ -6,6 +6,10 @@ const CT_XRAY_RE = /(?<![\p{L}\p{N}_])(?:кт|клкт|оптг|панорам\p
 const IODINE_RE = /(?<![\p{L}\p{N}_])йод\p{L}*/iu;
 const ADRENALINE_RE = /(?<![\p{L}\p{N}_])(?:адреналин\p{L}*|эпинефрин\p{L}*)/iu;
 const RETRACTION_RE = /(?<![\p{L}\p{N}_])ретракцион\p{L}*/iu;
+const ADRENALINE_FREE_RE = /(?<![\p{L}\p{N}_])(?:безадреналин\p{L}*|без\s+(?:адреналин|эпинефрин|вазоконстриктор)\p{L}*)/iu;
+const AMIDE_TOPICAL_RE = /(?<![\p{L}\p{N}_])(?:лидокаин\p{L}*|ксилокаин\p{L}*|артикаин\p{L}*|мепивакаин\p{L}*)/iu;
+const ESTER_TOPICAL_RE = /(?<![\p{L}\p{N}_])(?:бензокаин\p{L}*|анестезин\p{L}*|новокаин\p{L}*|прокаин\p{L}*|дикаин\p{L}*|тетракаин\p{L}*|hurricaine|dispodent)/iu;
+const ENDO_CLEANING_ONLY_RE = /(?<![\p{L}\p{N}_])(?:очистк\p{L}*\s+канал|чистк\p{L}*\s+(?:канал|пломб))/iu;
 
 export function checkProcedureSafety(
 	procedureName: string,
@@ -33,15 +37,17 @@ export function checkProcedureSafety(
 		}
 	};
 
+	const hasAdrenalineFreeQualifier = ADRENALINE_FREE_RE.test(pLower);
+	const hasPacemakerUnsafeUltrasound =
+		!ENDO_CLEANING_ONLY_RE.test(pLower) &&
+		(PACEMAKER_US_RE.test(pLower) ||
+			PROCEDURE_SAFETY_INPUT_TRIGGERS.pacemakerUltrasonicKeywords.some((kw) => pLower.includes(kw)));
+
+	// Пневматический Air-Flow (воздух + вода + порошок) не создаёт ЭМИ и не запрещён при ЭКС.
 	check(
-		Boolean(
-			profile.hasPacemakerExs &&
-				(PACEMAKER_US_RE.test(pLower) ||
-					PROCEDURE_SAFETY_INPUT_TRIGGERS.pacemakerAirAbrasiveRegex.test(pLower) ||
-					PROCEDURE_SAFETY_INPUT_TRIGGERS.pacemakerUltrasonicKeywords.some((kw) => pLower.includes(kw))),
-		),
-		"Ультразвуковой скейлинг абсолютно запрещен при наличии электрокардиостимулятора (ЭКС) из-за риска срыва ритма!",
-		"Провести профессиональную гигиену ручными кюретами Грейси (Gracey) и полировочными пастами.",
+		Boolean(profile.hasPacemakerExs && hasPacemakerUnsafeUltrasound),
+		"Ультразвуковой скейлинг противопоказан при наличии электрокардиостимулятора (ЭКС) из-за риска электромагнитных помех.",
+		"Провести профессиональную гигиену ручными кюретами Грейси (Gracey), пневматической полировкой и полировочными пастами.",
 	);
 	check(
 		Boolean(profile.hasPacemakerExs && (pLower.includes("электрокоагуляц") || pLower.includes("коагуляц") || pLower.includes("электронож"))),
@@ -65,9 +71,15 @@ export function checkProcedureSafety(
 		"Отложить до 2-го триместра либо при острой боли выполнить прицельный снимок на визиографе с двойным свинцовым фартуком.",
 	);
 	check(
-		Boolean(profile.hasEsterAnestheticsAllergy && (pLower.includes("бензокаин") || pLower.includes("анестезин") || pLower.includes("новокаин") || pLower.includes("дикаин") || pLower.includes("hurricaine") || pLower.includes("dispodent") || (pLower.includes("аппликацион") && (pLower.includes("гель") || pLower.includes("спрей"))))),
-		"Аппликационные гели на основе бензокаина (Hurricaine, Dispodent) и новокаин категорически запрещены при аллергии на эфирные анестетики!",
-		"Использовать аппликационный Лидокаин-гель 2–5% (при отсутствии аллергии на лидокаин) либо контактное охлаждение.",
+		Boolean(
+			profile.hasEsterAnestheticsAllergy &&
+				(ESTER_TOPICAL_RE.test(pLower) ||
+					(pLower.includes("аппликацион") &&
+						(pLower.includes("гель") || pLower.includes("спрей")) &&
+						!AMIDE_TOPICAL_RE.test(pLower))),
+		),
+		"Аппликационные гели на основе бензокаина и эфирные анестетики противопоказаны при аллергии на сложные эфиры ПАБК.",
+		"Использовать аппликационный лидокаин-гель 2–5% (при отсутствии аллергии на лидокаин) либо контактное охлаждение.",
 	);
 	check(
 		Boolean(profile.hasIodineAllergy && (IODINE_RE.test(pLower) || pLower.includes("бетадин") || pLower.includes("метапекс") || pLower.includes("альвожил"))),
@@ -77,25 +89,27 @@ export function checkProcedureSafety(
 	check(
 		Boolean(
 			profile.hasPheochromocytoma &&
+				!hasAdrenalineFreeQualifier &&
 				(ADRENALINE_RE.test(pLower) ||
 					pLower.includes("1:100") ||
 					pLower.includes("1:200") ||
 					pLower.includes(PROCEDURE_SAFETY_INPUT_TRIGGERS.epinephrineBrandKeywords[0]) ||
 					RETRACTION_RE.test(pLower)),
 		),
-		"Анестетики и ретракционные нити с адреналином/эпинефрином абсолютно противопоказаны при феохромоцитоме (угроза смертельного криза)!",
+		"Анестетики и ретракционные нити с адреналином/эпинефрином противопоказаны при феохромоцитоме.",
 		"Использовать мепивакаин 3% без вазоконстриктора и безадреналиновые ретракционные нити.",
 	);
 	check(
 		Boolean(
 			(profile.hasSevereHypertensionStage3 || profile.hasThyrotoxicosis || profile.takesBetaBlockers) &&
+				!hasAdrenalineFreeQualifier &&
 				(ADRENALINE_RE.test(pLower) ||
 					pLower.includes("1:100") ||
 					pLower.includes("1:200") ||
 					PROCEDURE_SAFETY_INPUT_TRIGGERS.epinephrineBrandKeywords.some((kw) => pLower.includes(kw)) ||
 					(RETRACTION_RE.test(pLower) && pLower.includes("нить"))),
 		),
-		"Препараты и ретракционные нити с адреналином абсолютно противопоказаны при кризовом АД, тиреотоксикозе или терапии бета-блокаторами!",
+		"Препараты и ретракционные нити с адреналином противопоказаны при кризовом АД, тиреотоксикозе или терапии бета-блокаторами.",
 		"Препарат выбора: мепивакаин 3% без вазоконстриктора. Безадреналиновые ретракционные нити.",
 	);
 	check(

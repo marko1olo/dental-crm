@@ -5,6 +5,7 @@
  */
 
 import React, { createContext, useContext } from "react";
+import { isLowSpecFilterDisabled } from "../chart/types/toothNumberConstants";
 import { TOOTH_NATURAL_PALETTE, type GradientStopSpec } from "./toothNaturalPalette";
 import { ToothAnteriorShaders } from "./ToothAnteriorShaders";
 import { Tooth46CariesShaders } from "./Tooth46CariesShaders";
@@ -172,14 +173,19 @@ export const OdontogramBaseToothShaders: React.FC = () => {
 const Raster3dSharedShaders: React.FC = () => {
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
+	const skipFilters = isLowSpecFilterDisabled();
 	return (
 		<>
-			<filter id={sid("r3d-soft")} x="-30%" y="-30%" width="160%" height="160%">
-				<feGaussianBlur stdDeviation="5" />
-			</filter>
-			<filter id={sid("r3d-soft2")} x="-30%" y="-30%" width="160%" height="160%">
-				<feGaussianBlur stdDeviation="2.2" />
-			</filter>
+			{!skipFilters && (
+				<>
+					<filter id={sid("r3d-soft")} x="-30%" y="-30%" width="160%" height="160%">
+						<feGaussianBlur stdDeviation="5" />
+					</filter>
+					<filter id={sid("r3d-soft2")} x="-30%" y="-30%" width="160%" height="160%">
+						<feGaussianBlur stdDeviation="2.2" />
+					</filter>
+				</>
+			)}
 			<radialGradient id={sid("r3d-caries")}>
 				<stop offset="0%" stopColor="#3a1f0c" stopOpacity="0.95" />
 				<stop offset="55%" stopColor="#6b3d1a" stopOpacity="0.75" />

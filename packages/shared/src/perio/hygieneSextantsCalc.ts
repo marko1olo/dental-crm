@@ -49,18 +49,31 @@ export function calculateSextantHygieneIndices(
 
 	for (const def of WHO_HYGIENE_SEXTANTS) {
 		const a = teethMap.get(def.indexToothNumber);
-		const debris = a && typeof a.debrisScore === "number" && Number.isFinite(a.debrisScore) ? Math.max(0, Math.min(3, a.debrisScore)) : 0;
-		const calculus = a && typeof a.calculusScore === "number" && Number.isFinite(a.calculusScore) ? Math.max(0, Math.min(3, a.calculusScore)) : 0;
-		const pma = a && typeof a.pmaScore === "number" && Number.isFinite(a.pmaScore) ? Math.max(0, Math.min(3, a.pmaScore)) : 0;
-		const kpi = a && typeof a.kpiScore === "number" && Number.isFinite(a.kpiScore) ? Math.max(0, Math.min(4, a.kpiScore)) : 0;
+		const hasDebris = Boolean(a && typeof a.debrisScore === "number" && Number.isFinite(a.debrisScore));
+		const hasCalculus = Boolean(a && typeof a.calculusScore === "number" && Number.isFinite(a.calculusScore));
+		const hasPma = Boolean(a && typeof a.pmaScore === "number" && Number.isFinite(a.pmaScore));
+		const hasKpi = Boolean(a && typeof a.kpiScore === "number" && Number.isFinite(a.kpiScore));
+		const hasAnyScore = Boolean(a && !a.isMissing && (hasDebris || hasCalculus || hasPma || hasKpi));
+
+		if (!hasAnyScore || !a) {
+			sextantsByKey.set(def.sextant, {
+				sextant: def.sextant, indexToothNumber: def.indexToothNumber,
+				debrisScore: null, calculusScore: null, totalOhiScore: null,
+				pmaScore: null, pmaPercent: null, kpiScore: null, isHealthy: false,
+				summaryText: `${def.sextant} (зуб ${def.indexToothNumber}): не измерено`,
+			});
+			continue;
+		}
+
+		const debris = hasDebris && typeof a.debrisScore === "number" ? Math.max(0, Math.min(3, a.debrisScore)) : 0;
+		const calculus = hasCalculus && typeof a.calculusScore === "number" ? Math.max(0, Math.min(3, a.calculusScore)) : 0;
+		const pma = hasPma && typeof a.pmaScore === "number" ? Math.max(0, Math.min(3, a.pmaScore)) : 0;
+		const kpi = hasKpi && typeof a.kpiScore === "number" ? Math.max(0, Math.min(4, a.kpiScore)) : 0;
 
 		const totalOhi = debris + calculus;
 		const pmaPercent = Math.round((pma / 3) * 1000) / 10;
 		const isHealthy = totalOhi === 0 && pma === 0 && kpi === 0;
-
-		if (a && (a.debrisScore !== undefined || a.calculusScore !== undefined || a.pmaScore !== undefined || a.kpiScore !== undefined)) {
-			assessedCount++;
-		}
+		assessedCount++;
 
 		sextantsByKey.set(def.sextant, {
 			sextant: def.sextant, indexToothNumber: def.indexToothNumber,
@@ -76,14 +89,14 @@ export function calculateSextantHygieneIndices(
 	): HygieneSextantAssessment => ({
 		sextant,
 		indexToothNumber,
-		debrisScore: 0,
-		calculusScore: 0,
-		totalOhiScore: 0,
-		pmaScore: 0,
-		pmaPercent: 0,
-		kpiScore: 0,
-		isHealthy: true,
-		summaryText: "",
+		debrisScore: null,
+		calculusScore: null,
+		totalOhiScore: null,
+		pmaScore: null,
+		pmaPercent: null,
+		kpiScore: null,
+		isHealthy: false,
+		summaryText: `${sextant} (зуб ${indexToothNumber}): не измерено`,
 	});
 
 	const sextantsMap: Record<HygieneSextantKey, HygieneSextantAssessment> = {

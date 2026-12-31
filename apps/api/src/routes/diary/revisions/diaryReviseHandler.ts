@@ -1,4 +1,5 @@
 import type { TenantMutationContext } from "../../../core/routeFactories.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import {
 	DIARY_NOT_FOUND_REVISE_MESSAGE,
 	diaryIdParamsSchema,
@@ -15,14 +16,7 @@ export async function handleDiaryRevisePost({
 	request: req,
 	reply,
 }: TenantMutationContext): Promise<void> {
-	const rawBody = req.body;
-	const bodyKey =
-		rawBody && typeof rawBody === "object"
-			? ("idempotencyKey" in rawBody ? rawBody.idempotencyKey : undefined) ??
-				("clientMutationId" in rawBody ? rawBody.clientMutationId : undefined)
-			: undefined;
-	const rawIdempotencyKey = req.headers["idempotency-key"] || req.headers["x-idempotency-key"] || bodyKey;
-	const idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : undefined;
+	const idempotencyKey = extractIdempotencyKey(req);
 	if (idempotencyKey) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
@@ -46,11 +40,16 @@ export async function handleDiaryRevisePost({
 	const userId: string | null = principal.userId ?? null;
 	const role: string = principal.role ?? "assistant";
 
-	if (!isDoctorOrClinicalSigner(role)) {
+	const signerExtra = {
+		clinicalRole: principal.clinicalRole ?? null,
+		canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal.isMedicalWorker,
+	};
+	if (!isDoctorOrClinicalSigner(role, signerExtra)) {
 		return reply.code(403).send({
 			error: "DoctorOrClinicalSignerRequired",
 			message:
-				"Исправить уже подписанный дневник приёма может лечащий врач или администратор клиники. Обратитесь к лечащему врачу или администратору клиники — он внесёт правку с пометкой «Исправленному верить», а прежний текст надёжно сохранится в истории версий.",
+				"Исправить уже подписанный дневник приёма может лечащий врач или администратор с правом подписи. Обратитесь к лечащему врачу — он внесёт правку с пометкой «Исправленному верить», а прежний текст надёжно сохранится в истории версий.",
 		});
 	}
 
@@ -67,7 +66,7 @@ export async function handleDiaryRevisePost({
 		revisionReason: typeof parsedReviseBody.data.revisionReason === "string" ? parsedReviseBody.data.revisionReason : undefined,
 	};
 
-	const reviseResult = await executeDiaryReviseTx({ id, orgId, userId, role, body, tx });
+	const reviseResult = await executeDiaryReviseTx({ id, orgId, userId, role, body, tx, signerExtra });
 
 	if (reviseResult.kind === "not_found") {
 		return reply.code(404).send({ error: "NotFound", message: DIARY_NOT_FOUND_REVISE_MESSAGE });
@@ -93,6 +92,7 @@ export async function handleDiaryRevisePost({
 		hash: reviseResult.hash,
 		revisionCount: reviseResult.revisionCount,
 		cryptoSignatureAttached: false,
+		requiresResign: true,
 	};
 
 	return reply.send(responsePayload);

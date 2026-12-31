@@ -19,7 +19,11 @@ export async function registerSigningRoutes(app: FastifyInstance): Promise<void>
 		permission: {
 			customCheck: (principal, _request, reply) => {
 				const role = principal.role ?? "assistant";
-				if (!isDoctorOrClinicalSigner(role)) {
+				if (!isDoctorOrClinicalSigner(role, {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				})) {
 					reply.code(403).send({
 						error: "OnlyDoctorsCanLock",
 						message: DIARY_SIGNING_ROLE_MESSAGE,

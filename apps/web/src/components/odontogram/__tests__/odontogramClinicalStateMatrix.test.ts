@@ -76,11 +76,15 @@ describe("Odontogram Clinical State Matrix & Badge Alignment", () => {
 	});
 
 	it("TOOTH_STATUS_MATRIX contains all clinical badges with compliant codes and titles", () => {
-		assert.equal(TOOTH_STATUS_MATRIX.abfraction?.code, "Кд");
+		assert.equal(TOOTH_STATUS_MATRIX.abfraction?.code, "Абф");
 		assert.ok(TOOTH_STATUS_MATRIX.abfraction?.title.includes("K03.1"));
 
 		assert.equal(TOOTH_STATUS_MATRIX.treated_canals?.code, "Кл");
-		assert.equal(TOOTH_STATUS_MATRIX.bridge_pontic?.code, "И");
+		assert.equal(TOOTH_STATUS_MATRIX.bridge_pontic?.code, "Мст");
+		assert.equal(TOOTH_STATUS_MATRIX.implant?.code, "И");
+		assert.equal(TOOTH_STATUS_MATRIX.implant_temporary?.code, "Ивр");
+		assert.equal(TOOTH_STATUS_MATRIX.canal_ledge?.code, "Стп");
+		assert.equal(TOOTH_STATUS_MATRIX.Planned_Crown?.code, "Кп");
 		assert.equal(TOOTH_STATUS_MATRIX.defective_filling?.code, "Дп");
 		assert.equal(TOOTH_STATUS_MATRIX.calculus?.code, "Зк");
 		assert.equal(TOOTH_STATUS_MATRIX.veneer?.code, "В");
@@ -90,11 +94,14 @@ describe("Odontogram Clinical State Matrix & Badge Alignment", () => {
 	it("resolveToothStatusBadge maps both direct codes and layer flags", () => {
 		assert.equal(resolveToothStatusBadge("Кл").code, "Кл");
 		assert.equal(resolveToothStatusBadge("Дп").code, "Дп");
+		assert.equal(resolveToothStatusBadge("Мст").code, "Мст");
 		assert.equal(resolveToothStatusBadge("И").code, "И");
 		assert.equal(resolveToothStatusBadge("Зк").code, "Зк");
 		assert.equal(resolveToothStatusBadge("В").code, "В");
 		assert.equal(resolveToothStatusBadge("ВК").code, "ВК");
+		assert.equal(resolveToothStatusBadge("Абф").code, "Абф");
 		assert.equal(resolveToothStatusBadge("Кд").code, "Кд");
+		assert.equal(resolveToothStatusBadge("Planned_Crown").code, "Кп");
 
 		// guttaPercha returns treated_canals (Кл)
 		const guttaBadge = resolveToothStatusBadge(undefined, { guttaPercha: true });

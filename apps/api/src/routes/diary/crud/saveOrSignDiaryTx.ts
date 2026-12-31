@@ -26,13 +26,25 @@ export interface SaveOrSignOutcome {
 	requiresResign: boolean;
 }
 
+export class DiaryLockedUseReviseError extends Error {
+	constructor(
+		readonly diaryId: string,
+		message: string,
+	) {
+		super(message);
+		this.name = "DiaryLockedUseReviseError";
+	}
+}
+
 export async function executeSaveOrSignDiaryTx(params: {
 	data: DiaryUpsertData;
 	orgId: string;
 	userId: string | null;
 	tx?: TenantDb;
+	signerAuthorized?: boolean | undefined;
+	redirectLockedDraftToRevise?: boolean | undefined;
 }): Promise<SaveOrSignOutcome> {
-	const { data, orgId, userId } = params;
+	const { data, orgId, userId, signerAuthorized, redirectLockedDraftToRevise } = params;
 	const isSigning = data.status === "signed";
 
 	const runInTx = async (tx: TenantDb): Promise<SaveOrSignOutcome> => {
@@ -59,7 +71,6 @@ export async function executeSaveOrSignDiaryTx(params: {
 		} else {
 			existing =
 				candidateDiaries.find((d) => d.diagnosisTooth === null) ??
-				candidateDiaries.find((d) => d.isLocked) ??
 				(candidateDiaries.length === 1 ? candidateDiaries[0] : undefined) ??
 				candidateDiaries.find((d) => !d.diagnosisTooth && !d.isLocked);
 		}
@@ -69,6 +80,18 @@ export async function executeSaveOrSignDiaryTx(params: {
 		if (existing) {
 			if (existing.isLocked && isSigning) {
 				throw new DiarySigningError("AlreadyLocked", "Дневник уже подписан.");
+			}
+			if (existing.isLocked && !isSigning && signerAuthorized === false) {
+				throw new DiarySigningError(
+					"DoctorOrClinicalSignerRequired",
+					"Изменить уже подписанный дневник приёма может только лечащий врач или уполномоченный руководитель с правом подписи.",
+				);
+			}
+			if (existing.isLocked && !isSigning && redirectLockedDraftToRevise === true) {
+				throw new DiaryLockedUseReviseError(
+					existing.id,
+					"Дневник приёма уже подписан. Для внесения правки с пометкой «Исправленному верить» используйте маршрут ревизии.",
+				);
 			}
 
 			const priorVersion = existing.version ?? 1;

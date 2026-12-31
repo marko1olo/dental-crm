@@ -10,10 +10,10 @@ import type { HygieneToothAssessment } from "./hygieneConfig.js";
 export type KpiSeverityGrade = "healthy" | "risk" | "mild" | "moderate" | "severe";
 
 export interface KpiResult {
-	readonly kpiScore: number;
+	readonly kpiScore: number | null;
 	readonly totalPoints: number;
 	readonly assessedTeethCount: number;
-	readonly severity: KpiSeverityGrade;
+	readonly severity: KpiSeverityGrade | "unmeasured";
 	readonly ratingText: string;
 	readonly isHealthy: boolean;
 }
@@ -37,8 +37,8 @@ export function calculateKpiScore(
 
 	if (assessedTeethCount === 0) {
 		return {
-			kpiScore: 0, totalPoints: 0, assessedTeethCount: 0,
-			severity: "healthy", ratingText: "КПИ = 0.0 (Здоровый периодонт)", isHealthy: true,
+			kpiScore: null, totalPoints: 0, assessedTeethCount: 0,
+			severity: "unmeasured", ratingText: "КПИ: не измерено", isHealthy: false,
 		};
 	}
 

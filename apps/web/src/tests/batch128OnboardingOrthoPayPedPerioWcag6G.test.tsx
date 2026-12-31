@@ -42,7 +42,6 @@ import { BankInstallmentProviderSelector } from "../components/payments/bankInst
 import { BankInstallmentQrView } from "../components/payments/bankInstallmentModules/BankInstallmentQrView";
 import { BankInstallmentBreakdownCard } from "../components/payments/bankInstallmentModules/BankInstallmentBreakdownCard";
 import { BankInstallmentFooter } from "../components/payments/bankInstallmentModules/BankInstallmentFooter";
-import { PediatricWeightQuickChips } from "../components/pediatric/PediatricWeightQuickChips";
 import { BRAVERY_DIPLOMA_THEMES } from "../components/pediatric/diploma/diplomaThemes";
 import { FranklStrategiesCard } from "../components/pediatric/frankl/FranklStrategiesCard";
 import { PediatricParentMemoFranklSelect } from "../components/pediatric/parentMemo/PediatricParentMemoFranklSelect";
@@ -489,7 +488,6 @@ describe("Batch128 — Onboarding, Orthopedics, Payments, Pediatric, Perio WCAG 
 		assert.equal(orthoNormHtml.includes("100%"), false, "Ortho norm header must not display fake (100%)");
 
 		const cases: ReadonlyArray<[string, string]> = [
-			["PediatricWeightQuickChips", renderToStaticMarkup(<PediatricWeightQuickChips weightKg={18} onWeightChange={noop} />)],
 			["FranklStrategiesCard", renderToStaticMarkup(<FranklStrategiesCard rating={3} activeDef={getFranklDefinition(3)} onChange={noop} />)],
 			["PediatricParentMemoFranklSelect", renderToStaticMarkup(<PediatricParentMemoFranklSelect frankl={3} setFrankl={noop} />)],
 			["PediatricMaterialsCard", renderToStaticMarkup(<PediatricMaterialsCard activePreset={preset} selectedMaterial={preset.defaultMaterial} onSelectMaterial={noop} />)],

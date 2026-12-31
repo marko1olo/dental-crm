@@ -25,9 +25,8 @@ describe("Diary Clinical Roles & Doctor Autonomy (Mandates 8e, 8n)", () => {
 		}
 	});
 
-	it("allows clinic leadership and administrative authorities to sign diaries", () => {
+	it("allows clinic leadership with medical signing authority and rejects bare non-clinical admin", () => {
 		const leadershipRoles = [
-			"admin",
 			"owner",
 			"head_doctor",
 			"chief_doctor",
@@ -42,13 +41,39 @@ describe("Diary Clinical Roles & Doctor Autonomy (Mandates 8e, 8n)", () => {
 				`Leadership role «${role}» must be permitted to sign diaries`,
 			);
 		}
+		assert.equal(
+			isDoctorOrClinicalSigner("admin"),
+			false,
+			"Bare «admin» without clinicalRole or canSignMedicalRecords must NOT be allowed to sign diaries",
+		);
+		assert.equal(
+			isDoctorOrClinicalSigner("admin", { canSignMedicalRecords: true }),
+			true,
+			"Clinical admin with canSignMedicalRecords must be permitted",
+		);
+		assert.equal(
+			isDoctorOrClinicalSigner("admin", { clinicalRole: "therapist" }),
+			true,
+			"Admin with clinicalRole=therapist must be permitted",
+		);
+		assert.equal(
+			isDoctorOrClinicalSigner("admin", { canSignMedicalRecords: true, isMedicalWorker: false }),
+			false,
+			"isMedicalWorker=false must fail-closed even for admin with canSignMedicalRecords",
+		);
+		assert.equal(
+			isDoctorOrClinicalSigner("doctor", { isMedicalWorker: false }),
+			false,
+			"isMedicalWorker=false must fail-closed",
+		);
 	});
 
 	it("handles case-insensitive role names gracefully", () => {
 		assert.equal(isDoctorOrClinicalSigner("Doctor"), true);
 		assert.equal(isDoctorOrClinicalSigner("SURGEON"), true);
 		assert.equal(isDoctorOrClinicalSigner("Chief_Doctor"), true);
-		assert.equal(isDoctorOrClinicalSigner("ADMIN"), true);
+		assert.equal(isDoctorOrClinicalSigner("ADMIN"), false);
+		assert.equal(isDoctorOrClinicalSigner("ADMIN", { canSignMedicalRecords: true }), true);
 	});
 
 	it("forbids non-doctor/non-clinical-signer roles from signing medical diaries", () => {

@@ -5,20 +5,8 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { PediatricQuickProtocols } from "../../../odontogram/pediatricModal/PediatricQuickProtocols";
 import { PediatricTeethChart } from "../../PediatricTeethChart";
-import { PediatricWeightQuickChips, PEDIATRIC_WEIGHT_PRESETS } from "../../PediatricWeightQuickChips";
 
-describe("Pediatric Doctor Autonomy (Mandate 8e: Weight Presets & Primary Dentition)", () => {
-	it("provides weight preset chips (12-15 kg, 16-20 kg, 21-25 kg) with zero disabled buttons", () => {
-		const html = renderToString(createElement(PediatricWeightQuickChips, {
-			weightKg: 18, onWeightChange: () => {}, patientAgeYears: 5,
-		}));
-		for (const preset of PEDIATRIC_WEIGHT_PRESETS) {
-			assert.ok(html.includes(`data-testid="btn-weight-preset-${preset.weight}"`));
-		}
-		assert.ok(html.includes('data-testid="pediatric-weight-input"'));
-		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Weight chips must NOT have disabled buttons (Mandate 8e)");
-	});
-
+describe("Pediatric Doctor Autonomy (Mandate 8e: Primary Dentition)", () => {
 	it("renders physiological primary dentition norm preset and all 20 deciduous teeth (51-85)", () => {
 		assert.strictEqual(ALL_PRIMARY_TEETH.length, 20, "ALL_PRIMARY_TEETH must have exactly 20 primary teeth");
 		for (const tooth of ALL_PRIMARY_TEETH) {

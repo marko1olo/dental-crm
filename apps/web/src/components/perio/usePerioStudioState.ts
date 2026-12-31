@@ -15,10 +15,12 @@ import type { FurcationGrade, MobilityGrade, PerioChartSummary, PerioSiteMeasure
 import {
 	calculateOlearyFromPerioTeeth, calculateOhiSScore, calculatePerioIndices, calculatePmaScore,
 	convertPerioDentitionToSepa, convertSepaDentitionToPerio, deriveHygieneFromPerioTeeth,
-	generateComprehensivePerioProtocolText, generateFullMouthProbingSequence, generateUuidV7,
+	escapeHtml, generateComprehensivePerioProtocolText, generateFullMouthProbingSequence, generateUuidV7,
 	isValidFdiToothNumber,
 	PERIO_SITE_KEYS,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useVisitStore } from "../../store/visitStore";
@@ -82,8 +84,8 @@ export function convertPsrResultsToScreeningMap(
 }
 
 const DEFAULT_SEXTANTS_MAP: PsrScreeningMap = {
-	S1: { code: 0, asterisk: false }, S2: { code: 0, asterisk: false }, S3: { code: 0, asterisk: false },
-	S4: { code: 0, asterisk: false }, S5: { code: 0, asterisk: false }, S6: { code: 0, asterisk: false },
+	S1: { code: null, asterisk: false }, S2: { code: null, asterisk: false }, S3: { code: null, asterisk: false },
+	S4: { code: null, asterisk: false }, S5: { code: null, asterisk: false }, S6: { code: null, asterisk: false },
 };
 
 function isPerioPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -392,6 +394,7 @@ export function usePerioStudioState({
 	const [showIndicesPanel, setShowIndicesPanel] = useState<boolean>(false);
 
 	const [teeth, setTeeth] = useState<PerioToothRecord[]>(() => normalizePerioDentition(initialTeeth));
+	const effectiveClinicTimezone = useEffectiveClinicTimezone();
 	const [screeningMap, setScreeningMap] = useState<PsrScreeningMap>(() => ({ ...DEFAULT_SEXTANTS_MAP }));
 	const activePatientIdRef = useRef<string | undefined>(patientId?.trim());
 	const hydratedPatientIdRef = useRef<string | null>(null);
@@ -702,14 +705,24 @@ export function usePerioStudioState({
 
 	const handlePrintProtocol = useCallback(() => {
 		if (typeof window === "undefined") return;
+		const safePatient = escapeHtml(patientName || "—");
+		const safeDoctor = escapeHtml(doctorName || "—");
+		const safePsrFormula = escapeHtml(psrSummary.psrFormula);
+		const safeDiagnosis = escapeHtml(psrSummary.suggestedDiagnosisRu);
+		const safeIcd = escapeHtml(psrSummary.icd10Code || "—");
+		const safeDate = escapeHtml(formatInClinicTz(new Date(), effectiveClinicTimezone, "DD.MM.YYYY"));
 		const bodyHtml = `
 			<div style="font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.5;">
 				<h2 style="margin: 0 0 8px;">Пародонтологическая карта приёма</h2>
-				<p style="margin: 0 0 12px;"><strong>Пациент:</strong> ${patientName || "—"}</p>
-				<p style="margin: 0 0 8px;"><strong>Индекс PSR:</strong> ${psrSummary.psrFormula} · <strong>Диагноз:</strong> ${psrSummary.suggestedDiagnosisRu} (${psrSummary.icd10Code})</p>
-				<p style="margin: 0 0 8px;"><strong>Кровоточивость (BOP):</strong> ${summary.fmbsPercent}% · <strong>Налёт:</strong> ${summary.fmpsPercent}% · <strong>Карманы 5 мм и глубже:</strong> ${summary.deepPocketsCount}</p>
-				<p style="margin: 0 0 12px;"><strong>Врач:</strong> ${doctorName || "—"}</p>
-				<p style="margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 8px;">Подпись врача: ________________________</p>
+				<p style="margin: 0 0 8px;"><strong>Дата:</strong> ${safeDate}</p>
+				<p style="margin: 0 0 12px;"><strong>Пациент:</strong> ${safePatient}</p>
+				<p style="margin: 0 0 8px;"><strong>Индекс PSR:</strong> ${safePsrFormula} · <strong>Диагноз:</strong> ${safeDiagnosis} (${safeIcd})</p>
+				<p style="margin: 0 0 8px;"><strong>Кровоточивость (BOP):</strong> ${escapeHtml(summary.fmbsPercent)}% · <strong>Налёт:</strong> ${escapeHtml(summary.fmpsPercent)}% · <strong>Карманы 5 мм и глубже:</strong> ${escapeHtml(summary.deepPocketsCount)}</p>
+				<p style="margin: 0 0 12px;"><strong>Врач:</strong> ${safeDoctor}</p>
+				<div style="margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 8px; display: flex; justify-content: space-between; align-items: flex-end;">
+					<span>Подпись врача</span>
+					<span style="display: inline-block; width: 180px; border-bottom: 1px solid #334155;"></span>
+				</div>
 			</div>
 		`;
 		const html = buildSwissPrintHtml({
@@ -718,7 +731,7 @@ export function usePerioStudioState({
 		});
 		printHtmlViaDenteEngine(html, { title: "Пародонтологическая карта приёма" });
 		showToast("Пародонтологический протокол подготовлен к печати", "info");
-	}, [doctorName, patientName, psrSummary.icd10Code, psrSummary.psrFormula, psrSummary.suggestedDiagnosisRu, summary.deepPocketsCount, summary.fmbsPercent, summary.fmpsPercent]);
+	}, [doctorName, effectiveClinicTimezone, patientName, psrSummary.icd10Code, psrSummary.psrFormula, psrSummary.suggestedDiagnosisRu, summary.deepPocketsCount, summary.fmbsPercent, summary.fmpsPercent]);
 
 	const bumpHealingRefresh = useCallback(() => {
 		setHealingRefreshToken((prev) => prev + 1);

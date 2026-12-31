@@ -98,10 +98,11 @@ describe("Gate 0 ToothStatusBadge — 36 Black x Depth Clinical Matrix", () => {
 		assert.equal(resolveToothStatusBadge("Дп").code, "Дп");
 		assert.equal(resolveToothStatusBadge("defective_filling").code, "Дп");
 
-		// Bridge pontic
+		// Bridge pontic vs implant (disambiguated codes)
+		assert.equal(resolveToothStatusBadge("Мст").code, "Мст");
+		assert.equal(resolveToothStatusBadge("bridge").code, "Мст");
+		assert.equal(resolveToothStatusBadge("bridge_pontic").code, "Мст");
 		assert.equal(resolveToothStatusBadge("И").code, "И");
-		assert.equal(resolveToothStatusBadge("bridge").code, "И");
-		assert.equal(resolveToothStatusBadge("bridge_pontic").code, "И");
 
 		// Calculus
 		assert.equal(resolveToothStatusBadge("Зк").code, "Зк");
@@ -113,15 +114,16 @@ describe("Gate 0 ToothStatusBadge — 36 Black x Depth Clinical Matrix", () => {
 		assert.equal(resolveToothStatusBadge("ВК").code, "ВК");
 		assert.equal(resolveToothStatusBadge("inlay").code, "ВК");
 
-		// Abfraction
+		// Abfraction vs crown_defective (disambiguated codes)
+		assert.equal(resolveToothStatusBadge("Абф").code, "Абф");
+		assert.equal(resolveToothStatusBadge("abfraction").code, "Абф");
+		assert.equal(resolveToothStatusBadge(undefined, { abfraction: true }).code, "Абф");
 		assert.equal(resolveToothStatusBadge("Кд").code, "Кд");
-		assert.equal(resolveToothStatusBadge("abfraction").code, "Кд");
-		assert.equal(resolveToothStatusBadge(undefined, { abfraction: true }).code, "Кд");
 
 		// layers.statusBadge override
 		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "Кл" }).code, "Кл");
 		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "defective_filling" }).code, "Дп");
-		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "bridge_pontic" }).code, "И");
+		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "bridge_pontic" }).code, "Мст");
 		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "veneer" }).code, "В");
 		assert.equal(resolveToothStatusBadge(undefined, { statusBadge: "inlay" }).code, "ВК");
 	});

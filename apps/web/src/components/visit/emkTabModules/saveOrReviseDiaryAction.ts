@@ -5,7 +5,7 @@
  * Автономия врача («Исправленному верить», Мандаты 8e, 8n).
  */
 
-import { isValidUuid } from "@dental/shared";
+import { generateUuidV7, isValidUuid } from "@dental/shared";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -70,10 +70,7 @@ export async function executeSaveOrReviseDiary(
 				? String(visitNoteForm.diagnosisTooth)
 				: undefined;
 
-		const idempotencyKey =
-			typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-				? crypto.randomUUID()
-				: undefined;
+		const idempotencyKey = generateUuidV7();
 
 		if (isSignedVisit && isRevisingVisitNote) {
 			let targetDiaryId: string | null =
@@ -134,35 +131,12 @@ export async function executeSaveOrReviseDiary(
 					return false;
 				}
 			} else {
-				try {
-					const rawCreateRes = await createDiaryEntryApi(
-						{
-							visitId: effectiveVisitId,
-							patientId: effectivePatientId,
-							complaint: complaintText,
-							anamnesis: anamnesisText,
-							statusLocalis: statusLocalisText,
-							diagnosisIcd10: diagnosisIcd10Code || undefined,
-							diagnosisTooth: toothRaw,
-							treatmentDescription: treatmentText,
-							status: "signed",
-						},
-						...(idempotencyKey ? [{ idempotencyKey }] : []),
-					);
-					outcome = parseDiarySaveOutcome(rawCreateRes);
-				} catch (createErr: unknown) {
-					const errorMsg =
-						createErr instanceof Error && createErr.message
-							? createErr.message
-							: "Ошибка сохранения ревизии дневника приёма";
-					clientLogger.warn(
-						"saveOrReviseDiaryAction: ошибка сохранения ревизии дневника по visitId",
-						createErr,
-						{ module: "saveOrReviseDiaryAction" },
-					);
-					showToast(errorMsg, "error", 5000);
-					return false;
-				}
+				showToast(
+					"Не удалось найти подписанную запись приёма для исправления. Обновите страницу и повторите попытку.",
+					"error",
+					5000,
+				);
+				return false;
 			}
 
 			onOutcome?.(outcome);

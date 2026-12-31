@@ -1,15 +1,6 @@
 import type { CrownMaterial } from "./tooth46Types";
 import { scopeOdontogramId } from "./OdontogramSharedDefsContext";
 
-export const CROWN_FILL_MAP: Record<CrownMaterial, string> = {
-	zirconia: "url(#dente-zirconia-ceramic)",
-	pfm: "url(#dente-crown-pfm)",
-	emax: "url(#dente-crown-emax)",
-	gold: "url(#dente-crown-gold)",
-	metal: "url(#dente-crown-metal)",
-	pmma: "url(#dente-crown-pmma)",
-};
-
 const CROWN_GRADIENT_ID_MAP: Record<CrownMaterial, string> = {
 	zirconia: "dente-zirconia-ceramic",
 	pfm: "dente-crown-pfm",

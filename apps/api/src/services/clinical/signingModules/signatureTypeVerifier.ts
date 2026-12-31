@@ -45,7 +45,8 @@ export type DiarySigningFailureCode =
 	| "NotFound" | "NotSaved" | "AlreadyLocked" | "InsufficientStock"
 	| "Icd10Required" | "Icd10Invalid" | "ToothRequired" | "ToothInvalid"
 	| "SoapIncomplete"
-	| "PinRejected" | "PepDoctorForbidden";
+	| "PinRejected" | "PepDoctorForbidden"
+	| "DoctorOrClinicalSignerRequired";
 
 export class DiarySigningError extends Error {
 	constructor(readonly code: DiarySigningFailureCode, message: string) {

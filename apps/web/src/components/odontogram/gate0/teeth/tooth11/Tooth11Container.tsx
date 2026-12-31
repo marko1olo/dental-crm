@@ -88,7 +88,7 @@ export const Tooth11Container: React.FC<Tooth11ContainerProps> = ({
 					)}
 					{a.caries && !noCrown && (
 						<Tooth11CariesOverlay
-							cariesType={a.cariesType ?? "class1"}
+							cariesType={a.cariesType ?? "class3"}
 							cariesDepth={a.cariesDepth ?? "media"}
 							cariesSurface={a.cariesSurface}
 							chronicity={a.cariesChronicity}

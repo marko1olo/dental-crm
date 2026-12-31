@@ -84,7 +84,9 @@ export function formatSextantHygieneSummary(result: {
 		.map((sKey) => {
 			const s = result.sextants[sKey];
 			if (!s) return `${sKey}: —`;
-			return `${sKey}(#${s.indexToothNumber}): OHI ${s.totalOhiScore}/PMA ${s.pmaScore}`;
+			const ohiStr = s.totalOhiScore !== null ? String(s.totalOhiScore) : "—";
+			const pmaStr = s.pmaScore !== null ? String(s.pmaScore) : "—";
+			return `${sKey}(#${s.indexToothNumber}): OHI ${ohiStr}/PMA ${pmaStr}`;
 		})
 		.join(" | ");
 }

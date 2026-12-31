@@ -158,20 +158,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const handleCommit = useCallback(async () => {
 		setIsSubmitting(true);
 		try {
-			if (!warehouseIdempotencyKeyRef.current) {
-				warehouseIdempotencyKeyRef.current = generateUuidV7();
-			}
-			commitHygieneVisitProtocol({
-				ohiS: selectedOhiS,
-				protocol: selectedProtocol,
-				carePlan: selectedCarePlan,
-				patientId,
-				visitId,
-				patientName,
-				doctorName,
-				warehouseIdempotencyKey: warehouseIdempotencyKeyRef.current,
-			});
-
+			// Сначала сохраняем индексы на сервере, и только после подтверждения однократно пишем SOAP/счёт/склад.
 			if (visitId?.trim() && selectedOhiS.score !== null) {
 				try {
 					if (!commitIdempotencyKeyRef.current) {
@@ -196,15 +183,30 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 					});
 					if (!res.ok) {
 						clientLogger.warn("Failed to persist hygiene indices on server", { status: res.status, statusText: res.statusText }, { module: "HygieneStudioModal" });
-						showToast(`Не удалось сохранить индексы гигиены на сервере (${res.status}). Повторите попытку.`, "error", 4000);
+						showToast(`Не удалось сохранить индексы гигиены на сервере (${res.status}). Повторите попытку.`, "error", 4500);
 						return;
 					}
 					commitIdempotencyKeyRef.current = null;
 				} catch (netErr) {
-					clientLogger.warn("Network/offline persistence fallback", netErr, { module: "HygieneStudioModal" });
-					showToast("Индексы гигиены зафиксированы в локальной карте приёма", "info", 3000);
+					clientLogger.warn("Network error while persisting hygiene indices", netErr, { module: "HygieneStudioModal" });
+					showToast("Нет связи с сервером — индексы гигиены не сохранены. Проверьте сеть и повторите попытку.", "error", 5000);
+					return;
 				}
 			}
+
+			if (!warehouseIdempotencyKeyRef.current) {
+				warehouseIdempotencyKeyRef.current = generateUuidV7();
+			}
+			commitHygieneVisitProtocol({
+				ohiS: selectedOhiS,
+				protocol: selectedProtocol,
+				carePlan: selectedCarePlan,
+				patientId,
+				visitId,
+				patientName,
+				doctorName,
+				warehouseIdempotencyKey: warehouseIdempotencyKeyRef.current,
+			});
 			warehouseIdempotencyKeyRef.current = null;
 			handleCloseModal();
 		} finally {

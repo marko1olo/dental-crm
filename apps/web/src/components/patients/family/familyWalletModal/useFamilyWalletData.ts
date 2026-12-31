@@ -142,20 +142,11 @@ function parseFamilyGroupDetails(raw: unknown): FamilyGroupDetails | null {
 	};
 }
 
-async function readErrorJsonMessage(res: Response, warnContext: string): Promise<string | undefined> {
-	try {
-		const raw: unknown = await res.json();
-		return isPlainRecord(raw) && typeof raw.message === "string" ? raw.message : undefined;
-	} catch (parseErr) {
-		logger.warn(warnContext, parseErr);
-		return undefined;
-	}
-}
-
 export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	const { isOpen, patientId, familyData: initialFamilyData } = props;
 	const [loading, setLoading] = useState(false);
 	const [savingPermissions, setSavingPermissions] = useState(false);
+	const [permissionsLoadFailed, setPermissionsLoadFailed] = useState(false);
 	const [familyData, setFamilyData] = useState<FamilyGroupDetails | null>(
 		initialFamilyData ?? null,
 	);
@@ -195,9 +186,13 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			if (reqSeq !== loadSeqRef.current) return;
 
 			let activeRels: RelationshipRecord[] = [];
-			if (isPlainRecord(relData) && Array.isArray(relData.relationships)) {
+			const relLoadOk = isPlainRecord(relData) && Array.isArray(relData.relationships);
+			setPermissionsLoadFailed(!relLoadOk);
+			if (relLoadOk) {
 				activeRels = parseRelationships(relData);
 				setRelationships(activeRels);
+			} else {
+				showToast("Не удалось загрузить права распоряжения семейным авансом — проверьте связь и обновите.", "warning", 4500);
 			}
 
 			if (!famOutcome.notFound) {
@@ -218,7 +213,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 									(r.patientId === m.id || r.relatedPatientId === m.id) &&
 									(r.patientId === patientId || r.relatedPatientId === patientId),
 							);
-							next[m.id] = rel ? rel.canSpendFamilyWallet : m.canSpendFromPool !== false;
+							next[m.id] = rel ? rel.canSpendFamilyWallet : (relLoadOk ? m.canSpendFromPool === true : false);
 						}
 					}
 					return next;
@@ -433,7 +428,12 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 						(r.patientId === patientId || r.relatedPatientId === patientId),
 				);
 				if (matchingRel) {
-					await deletePatientRelationshipApi(patientId, matchingRel.id);
+					try {
+						await deletePatientRelationshipApi(patientId, matchingRel.id);
+					} catch (relErr) {
+						logger.warn("Failed to remove linked patient relationship after family removal", relErr);
+						showToast("Пациент исключён из группы, но связь не удалена — обновите страницу.", "warning", 5000);
+					}
 				}
 
 				showToast("Пациент исключен из семейной группы", "success");
@@ -562,6 +562,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	return {
 		loading,
 		savingPermissions,
+		permissionsLoadFailed,
 		familyData,
 		setFamilyData,
 		spendingPermissions,

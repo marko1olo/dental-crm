@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { PatientTopHeaderIdentity } from "./PatientTopHeaderIdentity";
 import { PatientTopHeaderActions } from "./PatientTopHeaderActions";
-import { formatPatientInitials, type Patient } from "@dental/shared";
+import { formatPatientInitials, isNegativeAllergyOrSomaticStatement, type Patient } from "@dental/shared";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { PatientHeaderBalanceBadge } from "../headerModules/PatientHeaderBalanceBadge";
 import { formatPatientBirthAndAge, type PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
@@ -42,8 +42,9 @@ export function PatientTopHeader({
 		if (!selectedPatient) return null;
 		const anamnesisAllergies = "anamnesis" in selectedPatient && selectedPatient.anamnesis ? selectedPatient.anamnesis.allergies : undefined;
 		const raw = selectedPatient.allergies || anamnesisAllergies || "";
-		const str = Array.isArray(raw) ? raw.join(", ") : String(raw || "");
-		return str.trim() && !str.toLowerCase().includes("нет") ? str.trim() : null;
+		if (isNegativeAllergyOrSomaticStatement(raw)) return null;
+		const str = Array.isArray(raw) ? raw.map((item) => String(item).trim()).filter(Boolean).join(", ") : String(raw || "").trim();
+		return str || null;
 	}, [selectedPatient]);
 
 	if (!selectedPatient) return null;

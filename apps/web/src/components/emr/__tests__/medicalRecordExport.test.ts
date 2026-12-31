@@ -240,10 +240,14 @@ describe("EMR 043/u Math and Clinical Indices", () => {
 		assert.equal(severe.treatmentNeedCategory, "3_complex_periodontal");
 	});
 
-	it("calculates OHI-S hygiene index with correct ratings", () => {
+	it("calculates OHI-S hygiene index with correct ratings and null on empty input", () => {
+		const empty = calculateOhiSScore([], []);
+		assert.equal(empty.totalScore, null);
+		assert.equal(empty.clinicalEvaluation, "unmeasured");
+
 		const good = calculateOhiSScore([0.3, 0.3], [0.1, 0.2]);
 		assert.equal(good.clinicalEvaluation, "good");
-		assert.ok(good.totalScore <= 0.6);
+		assert.ok(good.totalScore !== null && good.totalScore <= 0.6);
 
 		const satisfactory = calculateOhiSScore([0.6, 0.8], [0.3, 0.3]);
 		assert.equal(satisfactory.clinicalEvaluation, "satisfactory");

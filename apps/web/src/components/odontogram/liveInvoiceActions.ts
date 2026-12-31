@@ -1,8 +1,7 @@
 import { showToast } from "../GlobalToast";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { readApiErrorMessage } from "../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { createLiveInvoiceApi } from "./liveInvoiceApi";
 import type {
 	ClinicServiceCatalogEntry,
 	LiveInvoiceCashierExport,
@@ -19,7 +18,7 @@ export interface UseLiveInvoiceStateParams {
 		| ((items: LiveInvoiceItem[]) => void)
 		| undefined;
 	readonly onCreateInvoice?:
-		| ((invoice: LiveInvoiceCashierExport) => void)
+		| ((invoice: LiveInvoiceCashierExport) => boolean | void | Promise<boolean | void>)
 		| undefined;
 }
 
@@ -35,7 +34,7 @@ export interface LiveInvoiceExportParams {
 		| ((items: LiveInvoiceItem[]) => void)
 		| undefined;
 	readonly onCreateInvoice?:
-		| ((invoice: LiveInvoiceCashierExport) => void)
+		| ((invoice: LiveInvoiceCashierExport) => boolean | void | Promise<boolean | void>)
 		| undefined;
 }
 
@@ -88,76 +87,101 @@ export async function exportLiveInvoiceToCashier({
 	};
 
 	if (onCreateInvoice) {
-		onCreateInvoice(invoiceData);
-		showToast(
-			`Счет на ${netTotalPrice.toLocaleString("ru-RU")} ₽ выставлен кассиру!`,
-			"success",
-			5000,
-		);
+		try {
+			const res = await onCreateInvoice(invoiceData);
+			if (res === false) {
+				showToast("Не удалось выставить счёт. Проверьте данные и повторите попытку.", "error", 5000);
+				return;
+			}
+			showToast(
+				`Счёт на ${netTotalPrice.toLocaleString("ru-RU")} ₽ выставлен кассиру`,
+				"success",
+				5000,
+			);
+		} catch (err) {
+			clientLogger.warn("[liveInvoiceActions] onCreateInvoice failed", err, {
+				module: "Odontogram",
+			});
+			const errMsg = err instanceof Error ? err.message : String(err);
+			showToast(`Не удалось выставить счёт: ${errMsg}`, "error", 5000);
+		}
 		return;
 	}
 
 	if (patientId) {
 		try {
+			const unpricedItem = baseItems.find(
+				(item) =>
+					item.priceMissing === true ||
+					typeof item.price !== "number" ||
+					!Number.isFinite(item.price) ||
+					item.price < 0,
+			);
+			if (unpricedItem) {
+				showToast(
+					`Не указана цена для услуги «${unpricedItem.title}». Укажите цену в прейскуранте и повторите попытку.`,
+					"warning",
+					5000,
+				);
+				return;
+			}
+
 			const mutationId = generateUuidV7();
+			const preparedItems = baseItems.map((item) => {
+				const qty = Math.max(1, Math.round(item.quantity));
+				const unitRub = typeof item.price === "number" && Number.isFinite(item.price) ? item.price : -1;
+				if (unitRub < 0) {
+					throw new Error(`Некорректная цена услуги «${item.title}»`);
+				}
+				const unitKop = rublesToKopecks(unitRub);
+				const grossKop =
+					typeof item.grossAmountKopecks === "number" && Number.isSafeInteger(item.grossAmountKopecks)
+						? item.grossAmountKopecks
+						: unitKop * qty;
+				const discKop =
+					typeof item.discountKopecks === "number" && Number.isSafeInteger(item.discountKopecks)
+						? item.discountKopecks
+						: rublesToKopecks(item.discountRub ?? 0);
+				const netKop =
+					typeof item.amountKopecks === "number" && Number.isSafeInteger(item.amountKopecks)
+						? item.amountKopecks
+						: Math.max(0, grossKop - discKop);
+				return {
+					nameRu: item.title,
+					title: item.title,
+					code804n: item.code,
+					toothNumber: item.toothNumber,
+					toothCode: String(item.toothNumber),
+					// createInvoiceHandler трактует priceKopecks как цену ЗА ЕДИНИЦУ до скидки,
+					// умножает на quantity и вычитает ровно одну скидку (discountRub без дублирования discountPercent).
+					priceKopecks: unitKop,
+					priceRub: unitRub,
+					unitPriceRub: unitRub,
+					quantity: qty,
+					discountRub: kopecksToRubles(discKop),
+					totalRub: kopecksToRubles(netKop),
+					_netKop: netKop,
+					_discKop: discKop,
+				};
+			});
+
+			const computedNetKop = preparedItems.reduce((sum, it) => sum + it._netKop, 0);
+			const computedDiscKop = preparedItems.reduce((sum, it) => sum + it._discKop, 0);
 			const invoicePayload = {
 				patientId,
-				totalAmountRub: netTotalPrice,
-				totalAmountKopecks: rublesToKopecks(netTotalPrice),
-				discountRub: totalDiscountRub,
+				totalAmountRub: kopecksToRubles(computedNetKop),
+				totalAmountKopecks: computedNetKop,
+				discountRub: kopecksToRubles(computedDiscKop),
 				discountPercent,
 				clientMutationId: mutationId,
-				items: baseItems.map((item) => {
-					const unitRub = typeof item.price === "number" && Number.isFinite(item.price) ? item.price : 0;
-					const grossKop =
-						typeof item.grossAmountKopecks === "number" && Number.isSafeInteger(item.grossAmountKopecks)
-							? item.grossAmountKopecks
-							: rublesToKopecks(unitRub) * Math.max(1, Math.round(item.quantity));
-					const discKop =
-						typeof item.discountKopecks === "number" && Number.isSafeInteger(item.discountKopecks)
-							? item.discountKopecks
-							: rublesToKopecks(item.discountRub ?? 0);
-					const netKop =
-						typeof item.amountKopecks === "number" && Number.isSafeInteger(item.amountKopecks)
-							? item.amountKopecks
-							: Math.max(0, grossKop - discKop);
-					return {
-						nameRu: item.title,
-						title: item.title,
-						code804n: item.code,
-						toothNumber: item.toothNumber,
-						toothCode: String(item.toothNumber),
-						priceKopecks: netKop,
-						priceRub: unitRub,
-						unitPriceRub: unitRub,
-						quantity: item.quantity,
-						discountRub: kopecksToRubles(discKop),
-						discountPercent,
-						totalRub: kopecksToRubles(netKop),
-					};
-				}),
+				items: preparedItems.map(({ _netKop: _n, _discKop: _d, ...rest }) => rest),
 				notes: `Живая смета одонтограммы (${baseItems.length} поз.)`,
 			};
 
-			const response = await fetch("/api/invoices", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": mutationId,
-				}),
-				body: JSON.stringify(invoicePayload),
-			});
-
-			if (!response.ok) {
-				const errorMessage = await readApiErrorMessage(
-					response,
-					`Ошибка сервера: ${response.status}`,
-				);
-				throw new Error(errorMessage);
-			}
+			await createLiveInvoiceApi(invoicePayload, mutationId);
 
 			showToast(
-				`Счет на ${netTotalPrice.toLocaleString("ru-RU")} ₽ выставлен в кассу и сохранен в базе!`,
+				`Счёт на ${kopecksToRubles(computedNetKop).toLocaleString("ru-RU")} ₽ выставлен в кассу и сохранён в базе`,
 				"success",
 				5000,
 			);

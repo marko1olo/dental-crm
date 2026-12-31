@@ -6,14 +6,15 @@
  * с клиентским Idempotency-Key (UUIDv7), реактивной гидратацией и тостами (Мандаты 8e, 8n, 8am).
  */
 
-import { useCallback, useState } from "react";
-import { resolveDentalSpecialty } from "@dental/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isValidUuid, resolveDentalSpecialty } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	createDiaryEntryApi,
 	parseDiarySaveOutcome,
 	patchPatientEmrRecordApi,
+	reviseDiaryEntryApi,
 } from "../../../services/emrApi";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { invalidateClinicDomains } from "../../../lib/query/useClinicDomainInvalidation";
@@ -37,6 +38,18 @@ export interface UseMedicalRecordSaveParams {
 	onRequiresResignDetected?: ((info: { id: string | null; hash: string | null; requiresResign: boolean }) => void) | undefined;
 }
 
+function serializeDiarySnapshot(diary: MedicalRecordData["visitDiaries"][number]): string {
+	return JSON.stringify({
+		id: diary.id ?? "",
+		tooth: diary.toothNumber ?? "",
+		complaint: diary.subjectiveComplaints ?? "",
+		objective: diary.objectiveStatusLocalis ?? "",
+		icd: diary.assessmentIcd10Code ?? "",
+		diagnosis: diary.assessmentDiagnosisText ?? "",
+		protocol: diary.procedureProtocol ?? "",
+	});
+}
+
 export function useMedicalRecordSave({
 	formData,
 	onSave,
@@ -47,6 +60,20 @@ export function useMedicalRecordSave({
 	onRequiresResignDetected,
 }: UseMedicalRecordSaveParams) {
 	const [isSaving, setIsSaving] = useState(false);
+	const initialSnapshotsRef = useRef<Map<string, string>>(new Map());
+	const lastSnapshotScopeRef = useRef<string>("");
+
+	useEffect(() => {
+		const scope = `${patientId ?? ""}:${visitId ?? ""}`;
+		if (lastSnapshotScopeRef.current !== scope) {
+			lastSnapshotScopeRef.current = scope;
+			const map = new Map<string, string>();
+			for (const diary of formData.visitDiaries) {
+				if (diary.id) map.set(diary.id, serializeDiarySnapshot(diary));
+			}
+			initialSnapshotsRef.current = map;
+		}
+	}, [patientId, visitId, formData.visitDiaries]);
 
 	const handleSaveForm = useCallback(async () => {
 		if (isSaving) return;
@@ -83,13 +110,19 @@ export function useMedicalRecordSave({
 				// DEF-EMR-01: Сохранение и персистентность в PostgreSQL 18 через POST /api/diaries (visit_diaries и visit_diary_revisions)
 				const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 				if (isUuid(effectiveVisitId) && isUuid(effectivePatientId)) {
-					const diariesToPersist = formData.visitDiaries.length > 0 ? formData.visitDiaries : [undefined];
+					const dirtyDiaries = formData.visitDiaries.filter((diary) => {
+						if (!diary.id) return true;
+						const baseline = initialSnapshotsRef.current.get(diary.id);
+						return baseline === undefined || baseline !== serializeDiarySnapshot(diary);
+					});
+					const diariesToPersist =
+						formData.visitDiaries.length === 0 ? [undefined] : dirtyDiaries;
 					let anyDiaryFailed = false;
 					let anyRequiresResign = false;
 					let resignedDiaryId: string | null = null;
 					let resignedDiaryHash: string | null = null;
 					try {
-						// Последовательное сохранение всех дневников приёма (Multi-Tooth SOAP Loop, Мандаты 8e, 8n)
+						// Сохраняем ТОЛЬКО изменённые дневники, не снимая подпись с соседних нетронутых зубов.
 						for (const diary of diariesToPersist) {
 							const diaryComplaint = diary?.subjectiveComplaints || formData.anamnesis.chiefComplaint || complaint;
 							const diaryAnamnesis = formData.anamnesis.historyOfPresentIllness || anamnesis;
@@ -98,21 +131,40 @@ export function useMedicalRecordSave({
 							const diaryTreatmentDescription = diary?.procedureProtocol || formData.generalTreatmentPlan || treatmentDescription;
 							const diaryTooth = diary?.toothNumber ? String(diary.toothNumber).trim() : undefined;
 
-							const rawDiaryRes = await createDiaryEntryApi({
-								visitId: effectiveVisitId,
-								patientId: effectivePatientId,
-								complaint: diaryComplaint,
-								anamnesis: diaryAnamnesis,
-								statusLocalis: diaryStatusLocalis,
-								diagnosisIcd10: diaryDiagnosisIcd10 || undefined,
-								diagnosisTooth: diaryTooth,
-								treatmentDescription: diaryTreatmentDescription,
-								status: effectiveIsDraft ? "draft" : "signed",
-							});
+							const isLockedServerDiary = Boolean(
+								diary?.id &&
+								isValidUuid(diary.id) &&
+								(diary.digitalSignatureHash || initialRecord?.isLocked === true),
+							);
+							const rawDiaryRes =
+								isLockedServerDiary && diary?.id
+									? await reviseDiaryEntryApi(diary.id, {
+											complaint: diaryComplaint,
+											anamnesis: diaryAnamnesis,
+											statusLocalis: diaryStatusLocalis,
+											diagnosisIcd10: diaryDiagnosisIcd10 || undefined,
+											diagnosisTooth: diaryTooth,
+											treatmentDescription: diaryTreatmentDescription,
+											revisionReason: "Исправленному верить",
+									  })
+									: await createDiaryEntryApi({
+											visitId: effectiveVisitId,
+											patientId: effectivePatientId,
+											complaint: diaryComplaint,
+											anamnesis: diaryAnamnesis,
+											statusLocalis: diaryStatusLocalis,
+											diagnosisIcd10: diaryDiagnosisIcd10 || undefined,
+											diagnosisTooth: diaryTooth,
+											treatmentDescription: diaryTreatmentDescription,
+											status: effectiveIsDraft ? "draft" : "signed",
+									  });
 							const outcome = parseDiarySaveOutcome(rawDiaryRes);
-							if (outcome.requiresResign === true) {
+							if (diary?.id) {
+								initialSnapshotsRef.current.set(diary.id, serializeDiarySnapshot(diary));
+							}
+							if (outcome.requiresResign === true || outcome.cryptoSignatureAttached === false) {
 								anyRequiresResign = true;
-								resignedDiaryId = outcome.id ?? resignedDiaryId;
+								resignedDiaryId = outcome.id ?? diary?.id ?? resignedDiaryId;
 								resignedDiaryHash = outcome.hash ?? resignedDiaryHash;
 							}
 						}

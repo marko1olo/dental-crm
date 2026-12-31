@@ -8,7 +8,7 @@ import {
 	computeDiaryHash,
 	syncVisitEmkFromDiarySoap,
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
-import { isDoctorOrClinicalSigner } from "../types.js";
+import { type DiarySignerPrincipalExtra, isDoctorOrClinicalSigner } from "../types.js";
 import type { ReviseInputData, ReviseTxResult } from "./revisionsTypes.js";
 
 const diaryReviseLog = createApiLogger("diaryReviseTransaction");
@@ -106,8 +106,9 @@ export async function executeDiaryReviseTx(params: {
 	role: string;
 	body: ReviseInputData;
 	tx?: TenantDb;
+	signerExtra?: DiarySignerPrincipalExtra | undefined;
 }): Promise<ReviseTxResult> {
-	const { id, orgId, userId, role, body, tx: externalTx } = params;
+	const { id, orgId, userId, role, body, tx: externalTx, signerExtra } = params;
 
 	const runWrite = async (tx: TenantDb): Promise<ReviseTxResult> => {
 		const [existing] = await tx
@@ -121,7 +122,7 @@ export async function executeDiaryReviseTx(params: {
 		if (!existing.isLocked) return { kind: "not_locked" as const };
 
 		const isAuthorized =
-			isDoctorOrClinicalSigner(role) ||
+			isDoctorOrClinicalSigner(role, signerExtra) ||
 			(Boolean(userId) && (existing.doctorId === userId || existing.authorId === userId || existing.lockedByUserId === userId));
 		if (!isAuthorized) return { kind: "forbidden" as const };
 

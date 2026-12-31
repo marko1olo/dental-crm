@@ -62,12 +62,12 @@ export interface HygieneToothAssessment {
 export interface HygieneSextantAssessment {
 	readonly sextant: HygieneSextantKey;
 	readonly indexToothNumber: HygieneIndexToothNumber;
-	readonly debrisScore: number;
-	readonly calculusScore: number;
-	readonly totalOhiScore: number;
-	readonly pmaScore: number;
-	readonly pmaPercent: number;
-	readonly kpiScore: number;
+	readonly debrisScore: number | null;
+	readonly calculusScore: number | null;
+	readonly totalOhiScore: number | null;
+	readonly pmaScore: number | null;
+	readonly pmaPercent: number | null;
+	readonly kpiScore: number | null;
 	readonly isHealthy: boolean;
 	readonly summaryText: string;
 }

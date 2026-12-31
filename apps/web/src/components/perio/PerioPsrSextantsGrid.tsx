@@ -34,8 +34,9 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 
 	const hasAnyAbnormality = PSR_SEXTANTS_CATALOG.some((s) => {
 		const cur = screeningMap[s.id];
-		return cur && (cur.code > 0 || cur.asterisk);
+		return cur && ((cur.code !== null && cur.code > 0) || cur.asterisk);
 	});
+	const hasAnyMeasured = PSR_SEXTANTS_CATALOG.some((s) => screeningMap[s.id]?.code !== null);
 	const isExpanded = manualExpanded || hasAnyAbnormality;
 
 	return (
@@ -46,7 +47,9 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 					<span className="font-medium text-[var(--ink)]">
 						{hasAnyAbnormality
 							? "Экспресс-оценка дёсен по 6 сегментам (есть отклонения)"
-							: "Все 6 сегментов дёсен в норме (код 0)"}
+							: hasAnyMeasured
+								? "Все 6 сегментов дёсен в норме (код 0)"
+								: "Экспресс-оценка дёсен не выполнена"}
 					</span>
 				</div>
 				<DenteButton
@@ -86,15 +89,15 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 							}`}
 						>
 							<span className="font-mono text-[10.5px]">{s.id}</span>
-							<span className="text-[10.5px] font-bold text-[var(--primary-text)]">{cur.code}</span>
+							<span className="text-[10.5px] font-bold text-[var(--primary-text)]">{cur.code ?? "—"}</span>
 						</DenteButton>
 					);
 				})}
 			</div>
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 perio-psr-grid">
 			{PSR_SEXTANTS_CATALOG.map((s) => {
-				const cur = screeningMap[s.id] ?? { code: 0, asterisk: false };
-				const meta = PSR_CODES_CATALOG[cur.code];
+				const cur = screeningMap[s.id] ?? { code: null, asterisk: false };
+				const meta = cur.code !== null ? PSR_CODES_CATALOG[cur.code] : null;
 				const isMobileActive = mobileActiveSextant === s.id;
 				return (
 					<div
@@ -143,8 +146,8 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 								</DenteButton>
 							))}
 						</div>
-						<div className="text-[11px] text-[var(--muted)] leading-tight pt-0.5" title={meta.criteriaRu}>
-							{meta.labelRu}
+						<div className="text-[11px] text-[var(--muted)] leading-tight pt-0.5" title={meta?.criteriaRu ?? "Оценка не выполнена"}>
+							{meta?.labelRu ?? "Не измерено"}
 						</div>
 					</div>
 				);

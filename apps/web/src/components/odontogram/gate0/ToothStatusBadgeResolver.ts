@@ -7,7 +7,8 @@ const BADGE_KEY_ALIASES: Record<string, string> = {
 	root_canal_treated: "treated_canals",
 	"Дп": "defective_filling",
 	defective_filling: "defective_filling",
-	"И": "bridge_pontic",
+	"И": "implant",
+	"Мст": "bridge_pontic",
 	bridge: "bridge_pontic",
 	bridge_pontic: "bridge_pontic",
 	"Зк": "calculus",
@@ -16,7 +17,8 @@ const BADGE_KEY_ALIASES: Record<string, string> = {
 	veneer: "veneer",
 	"ВК": "inlay",
 	inlay: "inlay",
-	"Кд": "abfraction",
+	"Абф": "abfraction",
+	"Кд": "crown_defective",
 	abfraction: "abfraction",
 };
 

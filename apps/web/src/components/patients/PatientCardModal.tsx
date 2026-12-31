@@ -403,7 +403,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							data-testid="patient-card-tabs-bar"
 							className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)] shrink-0 print:hidden"
 						>
-							<div className="sm:hidden flex-1 min-w-0">
+							<div className="md:hidden flex-1 min-w-0">
 								<DenteSelect
 									ariaLabel="Раздел карты пациента"
 									testId="patient-card-mobile-tab-select"
@@ -420,7 +420,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							</div>
 							<div
 								ref={tabsBarInnerRef}
-								className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 relative overflow-x-clip"
+								className="hidden md:flex items-center gap-1.5 flex-1 min-w-0 relative overflow-x-clip"
 							>
 								{/* Скрытая измерительная полоса точной ширины всех вкладок (0px в потоке, без клиппинга слов) */}
 								<div
@@ -548,7 +548,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							<TreatmentPlansTab
 								patient={patientData}
 								patientId={patientData.id ?? undefined}
-								onOpenPlanPresenter={() => {
+								onOpenPlanPresenter={(planId, tierId) => {
 									if (patientData.id) {
 										usePatientStore.getState().setSelectedPatientId(patientData.id);
 									}
@@ -556,6 +556,8 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 									emitClinicEvent("workspace:navigate", {
 										view: "treatment_plans",
 										entityId: patientData.id ?? undefined,
+										planId,
+										tierId,
 									});
 									useAppStore.getState().setCurrentView("pipeline");
 									onClose();

@@ -58,7 +58,7 @@ export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 	resorcinol_formalin: { code: "РФ", title: "Резорцин-формалиновый зуб", bg: "#e11d48", border: "#9f1239", text: "#ffffff" },
 	calcium_hydroxide: { code: "Са", title: "Временный гидроксид кальция Ca(OH)2", bg: "#06b6d4", border: "#0891b2", text: "#ffffff" },
 	root_perforation: { code: "Пр", title: "Перфорация корня / бифуркации", bg: "#ef4444", border: "#7f1d1d", text: "#ffffff" },
-	canal_ledge: { code: "Ст", title: "Ступенька в корневом канале", bg: "#f59e0b", border: "#b45309", text: "#0f172a" },
+	canal_ledge: { code: "Стп", title: "Ступенька в корневом канале", bg: "#f59e0b", border: "#b45309", text: "#0f172a" },
 	vertical_root_fracture: { code: "Тк", title: "Вертикальная трещина корня (VRF)", bg: "#ef4444", border: "#450a0a", text: "#ffffff" },
 
 	// 6. Ортопедия
@@ -74,7 +74,9 @@ export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 	crown_metal_defective: { code: "Meд", title: "Металлическая коронка со сквозным истиранием", bg: "#64748b", border: "#dc2626", text: "#ffffff" },
 	crown_pmma: { code: "Кв", title: "Временная пластмассовая коронка PMMA", bg: "#d97706", border: "#fbbf24", text: "#ffffff" },
 	crown_pmma_defective: { code: "Квд", title: "Временная коронка (трещина / скол)", bg: "#d97706", border: "#dc2626", text: "#ffffff" },
-	bridge_pontic: { code: "И", title: "Искусственный зуб / понтик моста", bg: "#d97706", border: "#b45309", text: "#ffffff" },
+	Planned_Crown: { code: "Кп", title: "Коронка в плане (Кп)", bg: "#7c3aed", border: "#6d28d9", text: "#ffffff" },
+	planned_crown: { code: "Кп", title: "Коронка в плане (Кп)", bg: "#7c3aed", border: "#6d28d9", text: "#ffffff" },
+	bridge_pontic: { code: "Мст", title: "Искусственный зуб / понтик моста", bg: "#d97706", border: "#b45309", text: "#ffffff" },
 	veneer: { code: "В", title: "Керамический винир", bg: "#0284c7", border: "#38bdf8", text: "#ffffff" },
 	postCore: { code: "СВШ", title: "Стекловолоконный штифт с билдапом", bg: "#0284c7", border: "#38bdf8", text: "#ffffff" },
 	postCore_cast: { code: "КШВ", title: "Литая культевая вкладка", bg: "#475569", border: "#64748b", text: "#ffffff" },
@@ -84,10 +86,10 @@ export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 	implant_healing_abutment: { code: "ФД", title: "Формирователь десны", bg: "#6366f1", border: "#818cf8", text: "#ffffff" },
 	implant_crown: { code: "Ик", title: "Коронка на имплантате", bg: "#6366f1", border: "#d97706", text: "#ffffff" },
 	implant_crown_screw: { code: "Ив", title: "Винтовая фиксация на имплантате", bg: "#6366f1", border: "#c026d3", text: "#ffffff" },
-	implant_temporary: { code: "Ив", title: "Временная коронка на имплантате", bg: "#6366f1", border: "#f59e0b", text: "#ffffff" },
+	implant_temporary: { code: "Ивр", title: "Временная коронка на имплантате", bg: "#6366f1", border: "#f59e0b", text: "#ffffff" },
 
 	// 8. Некариозные и пародонтология
-	abfraction: { code: "Кд", title: "Клиновидный дефект (K03.1)", bg: "#854d0e", border: "#a16207", text: "#ffffff" },
+	abfraction: { code: "Абф", title: "Клиновидный дефект (K03.1)", bg: "#854d0e", border: "#a16207", text: "#ffffff" },
 	pathological_attrition: { code: "Ст", title: "Патологическая стираемость эмали и дентина", bg: "#854d0e", border: "#a16207", text: "#ffffff" },
 	calculus: { code: "Зк", title: "Зубной камень и отложения", bg: "#78350f", border: "#92400e", text: "#ffffff" },
 	crack: { code: "Тр", title: "Трещина эмали (Infraction)", bg: "#dc2626", border: "#b91c1c", text: "#ffffff" },
@@ -99,8 +101,10 @@ export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 	"Зк": { code: "Зк", title: "Зубной камень и отложения", bg: "#78350f", border: "#92400e", text: "#ffffff" },
 	"В": { code: "В", title: "Керамический винир", bg: "#0284c7", border: "#38bdf8", text: "#ffffff" },
 	"ВК": { code: "ВК", title: "Керамическая вкладка Inlay", bg: "#0284c7", border: "#38bdf8", text: "#ffffff" },
-	"Кд": { code: "Кд", title: "Клиновидный дефект (K03.1)", bg: "#854d0e", border: "#a16207", text: "#ffffff" },
-	bridge: { code: "И", title: "Искусственный зуб / понтик моста", bg: "#d97706", border: "#b45309", text: "#ffffff" },
+	"Кд": { code: "Кд", title: "Коронка дефектная (скол керамики)", bg: "#d97706", border: "#dc2626", text: "#ffffff" },
+	"Абф": { code: "Абф", title: "Клиновидный дефект (K03.1)", bg: "#854d0e", border: "#a16207", text: "#ffffff" },
+	"Мст": { code: "Мст", title: "Искусственный зуб / понтик моста", bg: "#d97706", border: "#b45309", text: "#ffffff" },
+	bridge: { code: "Мст", title: "Искусственный зуб / понтик моста", bg: "#d97706", border: "#b45309", text: "#ffffff" },
 };
 
 export const INTACT_BADGE: ToothStatusBadgeInfo = {
