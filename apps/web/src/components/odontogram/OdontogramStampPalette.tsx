@@ -692,7 +692,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							size="sm"
 							onClick={handleResetStamp}
 							className="text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
-							leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />}
+							leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
 							title="Режим стандартного осмотра и выделения зубов"
 							data-testid="clear-active-stamp-btn"
 						>

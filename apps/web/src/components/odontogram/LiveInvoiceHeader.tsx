@@ -14,13 +14,13 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 	return (
 		<div className="flex items-center justify-between p-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2">
-				<div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+				<div className="p-2 rounded-lg bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]/30">
 					<Coins size={18} className="shrink-0 text-current" />
 				</div>
 				<div>
 					<h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<span>Живая смета лечения</span>
-						<span className="text-xs px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-mono font-bold border border-cyan-500/20">
+						<span className="text-xs px-1.5 py-0.5 rounded bg-[var(--info-bg)] text-[var(--info-fg)] font-mono font-bold border border-[var(--info-border)]/30">
 							{itemsCount} поз.
 						</span>
 					</h3>

@@ -40,7 +40,7 @@ export const ClinicalPlanningButtons: React.FC<
 					className={itemCls}
 					title="Оформить наряд в ЗТЛ"
 					data-testid="selected-teeth-lab-order-btn"
-					leftIcon={<FlaskConical className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+					leftIcon={<FlaskConical className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 				>
 					<div className="flex flex-col min-w-0">
 						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -67,7 +67,7 @@ export const ClinicalPlanningButtons: React.FC<
 				className={itemCls}
 				title="Сформировать черновой план лечения по МКБ-10"
 				data-testid="more-menu-plan-from-pathologies"
-				leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+				leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<div className="flex flex-col min-w-0">
 					<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -91,7 +91,7 @@ export const ClinicalPlanningButtons: React.FC<
 					className={`${itemCls} ${isEstimatorOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40" : ""}`}
 					title="Смета плана лечения"
 					data-testid="btn-toggle-treatment-estimator"
-					leftIcon={<Calculator className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+					leftIcon={<Calculator className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 				>
 					<div className="flex flex-col min-w-0">
 						<span className="font-bold text-xs leading-tight text-[var(--ink)]">

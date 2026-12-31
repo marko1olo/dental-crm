@@ -38,7 +38,10 @@ describe("Odontogram Clinical State Matrix & Badge Alignment", () => {
 			assert.ok(action, `Action for state ${exp.state} must exist`);
 			assert.equal(action.label, exp.label, `Label for state ${exp.state} must match`);
 			assert.ok(action.className.includes("text-"), `Action for ${exp.state} must have text class`);
-			assert.ok(action.className.includes("dark:text-"), `Action for ${exp.state} must have dark text class`);
+			assert.ok(
+				action.className.includes("dark:text-") || action.className.includes("text-[var(--"),
+				`Action for ${exp.state} must have dark-safe or semantic token text class`,
+			);
 		}
 	});
 

@@ -48,7 +48,7 @@ export const MobileQuadrantTopBar: React.FC<MobileQuadrantTopBarProps> = memo(
 						onClick={() => onSelectQuadrant("all")}
 						className={`mobile-quadrant-all-btn ${
 							currentQuadrant === "all"
-								? "active !bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--primary))]"
+								? "active !bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text)]"
 								: ""
 						}`}
 						title="Показать полную зубную дугу"

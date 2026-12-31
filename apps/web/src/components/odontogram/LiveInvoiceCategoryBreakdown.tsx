@@ -25,7 +25,7 @@ export const LiveInvoiceCategoryBreakdown: React.FC<
 					className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] font-medium"
 				>
 					<span>{cat}:</span>
-					<strong className="dente-money text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
+					<strong className="dente-money text-[var(--ok-fg)] font-sans tabular-nums">
 						{stat.subtotal.toLocaleString("ru-RU")} ₽
 					</strong>
 				</span>

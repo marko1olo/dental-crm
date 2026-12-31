@@ -376,7 +376,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 							<span>Пролеченные (анамнез)</span>
 						</span>
 						<span className="flex items-center gap-1">
-							<span className="w-2.5 h-2.5 rounded-sm border border-dashed border-[var(--line-strong,var(--line))] inline-block" />
+							<span className="w-2.5 h-2.5 rounded-sm border border-dashed border-[var(--line-strong)] inline-block" />
 							<span>Отсутствующие</span>
 						</span>
 					</div>

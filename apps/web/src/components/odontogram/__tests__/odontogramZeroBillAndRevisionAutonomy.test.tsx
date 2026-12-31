@@ -112,7 +112,7 @@ describe("CLIN-06: TOOTH_STATE_ACTIONS WCAG AAA High-Contrast Palette", () => {
 		const crownAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Crown");
 		assert.ok(crownAction?.className.includes("text-blue-600") && crownAction.className.includes("dark:text-blue-400"));
 		const healthyAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Healthy");
-		assert.ok(healthyAction?.className.includes("text-emerald-600") && healthyAction.className.includes("dark:text-emerald-400"));
+		assert.ok(healthyAction?.className.includes("text-[var(--ok-fg)]") && healthyAction.className.includes("bg-[var(--ok-bg)]"));
 	});
 });
 

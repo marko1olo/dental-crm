@@ -29,7 +29,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 	const cardBtnCls = "!h-auto min-h-[44px] sm:min-h-[36px] !px-3 !py-2 !rounded-xl !justify-between !text-left !whitespace-normal";
 
 	return (
-		<div className="p-3 sm:p-4 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-2.5 shadow-2xs">
+		<div className="p-3 sm:p-4 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-2.5 shadow-2xs">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
 					<Zap className="w-4 h-4 text-[var(--primary-text)] shrink-0" />

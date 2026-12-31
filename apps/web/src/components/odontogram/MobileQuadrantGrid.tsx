@@ -42,7 +42,7 @@ export const MobileQuadrantGrid: React.FC<MobileQuadrantGridProps> = memo(
 								className={`text-[11px] font-bold font-mono px-1.5 py-0.5 rounded-md shrink-0 ${
 									isActive
 										? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
-										: "bg-[var(--odontogram-surface,var(--paper-soft))] text-[var(--odontogram-ink-muted)] border border-[var(--odontogram-border-subtle,var(--line))]"
+										: "bg-[var(--odontogram-surface)] text-[var(--odontogram-ink-muted)] border border-[var(--odontogram-border-subtle)]"
 								}`}
 							>
 								{quad.teethRange}

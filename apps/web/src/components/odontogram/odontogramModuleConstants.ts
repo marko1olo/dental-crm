@@ -311,7 +311,7 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 		state: "Healthy",
 		label: "Здоров (0)",
 		className:
-			"bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20",
+			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]/35 hover:opacity-90",
 	},
 	{
 		state: "Caries",
@@ -353,7 +353,7 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 		state: "Root_Canal_Treated",
 		label: "Лечены каналы (Кл)",
 		className:
-			"bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20",
+			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]/35 hover:opacity-90",
 	},
 	{
 		state: "Root",

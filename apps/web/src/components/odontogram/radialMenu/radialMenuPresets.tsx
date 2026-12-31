@@ -29,8 +29,8 @@ export function buildPrimaryRadialItems(isPrimary: boolean): RadialMenuItem[] {
 	return [
 		{
 			id: "healthy", label: "Здоров / Интактный (0)", shortLabel: "Здоров", state: "Healthy",
-			icon: isPrimary ? <ToothDeciduous size={18} className="text-emerald-500 shrink-0" /> : <ToothMolar size={18} className="text-emerald-500 shrink-0" />,
-			color: "text-emerald-600 dark:text-emerald-400", bgGradient: "", hotkey: "0",
+			icon: isPrimary ? <ToothDeciduous size={18} className="text-current shrink-0" /> : <ToothMolar size={18} className="text-current shrink-0" />,
+			color: "text-[var(--ok-fg)]", bgGradient: "", hotkey: "0",
 		},
 		{
 			id: "caries", label: "Кариес (C)", shortLabel: "Кариес", state: "Caries",

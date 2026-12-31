@@ -18,10 +18,10 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 	const itemSubtotal = item.price * item.quantity;
 
 	return (
-		<div className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:border-cyan-500/50 hover:bg-[var(--paper-strong)] transition-all">
+		<div className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--info-border)]/60 hover:bg-[var(--paper-strong)] transition-all">
 			<div className="flex flex-col gap-0.5 flex-1 min-w-0">
 				<div className="flex items-center gap-1.5 flex-wrap">
-					<span className="text-xs font-black text-cyan-700 dark:text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20 font-mono">
+					<span className="text-xs font-black text-[var(--info-fg)] bg-[var(--info-bg)] px-1.5 py-0.5 rounded border border-[var(--info-border)]/30 font-mono">
 						#{item.toothNumber}
 					</span>
 					<span className="text-xs text-[var(--muted)] font-mono font-semibold">

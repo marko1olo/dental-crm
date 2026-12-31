@@ -71,7 +71,7 @@ export const ToothRadialResorptionBar: React.FC<ToothRadialResorptionBarProps> =
 				</div>
 			)}
 			{showIropz && (
-				<div className="flex items-center gap-1.5 bg-[var(--warning-soft)] text-[var(--warning-ink,var(--ink))] px-2.5 py-1.5 rounded-xl border border-[var(--warning-line,var(--line))] text-[10px] font-medium">
+				<div className="flex items-center gap-1.5 bg-[var(--warning-soft)] text-[var(--warning-ink)] px-2.5 py-1.5 rounded-xl border border-[var(--warning-line)] text-[10px] font-medium">
 					<AlertTriangle size={13} className="text-[var(--warning)] shrink-0" />
 					<span>ИРОПЗ &gt; 0.6: Рекомендована коронка (Z51.8)</span>
 				</div>

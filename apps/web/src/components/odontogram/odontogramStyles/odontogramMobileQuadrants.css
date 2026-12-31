@@ -37,9 +37,9 @@
 	user-select: none;
 	touch-action: manipulation;
 	transition: all 0.15s ease;
-	border: 1px solid var(--odontogram-border-subtle, var(--line));
-	background: var(--odontogram-paper, var(--paper));
-	color: var(--odontogram-ink, var(--ink));
+	border: 1px solid var(--odontogram-border-subtle);
+	background: var(--odontogram-paper);
+	color: var(--odontogram-ink);
 }
 
 @media (max-width: 768px) {

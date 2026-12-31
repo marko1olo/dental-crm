@@ -88,7 +88,7 @@ export const Tooth46StandToggles: React.FC<Tooth46StandTogglesProps> = ({
 							onClick={() => onToggle(key)}
 							className={
 								active
-									? "!bg-[var(--teal-surface)] !border-[var(--primary)]/50 !text-[var(--primary-text,var(--primary))]"
+									? "!bg-[var(--teal-surface)] !border-[var(--primary)]/50 !text-[var(--primary-text)]"
 									: "opacity-75 hover:opacity-100"
 							}
 						>

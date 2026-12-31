@@ -42,13 +42,13 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 	return (
 		<div className="space-y-6 animate-in fade-in duration-200">
 			{/* Age Slider & Preset Bar */}
-			<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
+			<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div>
 						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--primary-text)]">
 							Калькулятор смены зубов
 						</span>
-						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink,var(--ink))]">
+						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink)]">
 							Возраст ребенка:{" "}
 							<span className="text-[var(--primary-text)] font-bold">
 								{selectedAge.toFixed(1)} лет ({Math.round(selectedAge * 12)} мес.)
@@ -82,13 +82,13 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 									className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none flex flex-col justify-between ${
 										isSelected
 											? "border-[var(--primary)] bg-[var(--teal-soft)] shadow-2xs ring-2 ring-[var(--primary)]/20"
-											: "border-[var(--odontogram-border-subtle,var(--line))] bg-[var(--odontogram-paper,var(--paper))] hover:border-[var(--primary)]/50 hover:bg-[var(--odontogram-surface-hover,var(--paper-strong))]"
+											: "border-[var(--odontogram-border-subtle)] bg-[var(--odontogram-paper)] hover:border-[var(--primary)]/50 hover:bg-[var(--odontogram-surface-hover)]"
 									}`}
 									data-testid={`pediatric-timeline-card-${preset.id}`}
 								>
 									<div>
 										<div className="flex items-center justify-between gap-1 mb-1">
-											<span className="text-xs sm:text-sm font-black text-[var(--odontogram-ink,var(--ink))]">
+											<span className="text-xs sm:text-sm font-black text-[var(--odontogram-ink)]">
 												{preset.labelRu}
 											</span>
 											<span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)]">
@@ -100,7 +100,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 										</p>
 									</div>
 
-									<div className="mt-2.5 pt-2 border-t border-[var(--odontogram-border-subtle,var(--line))]/60 flex items-center justify-between gap-2">
+									<div className="mt-2.5 pt-2 border-t border-[var(--odontogram-border-subtle)]/60 flex items-center justify-between gap-2">
 										<span className="text-[11px] font-mono font-bold text-[var(--primary-text)]">
 											{preset.targetAge.toFixed(1)} лет
 										</span>
@@ -195,7 +195,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 									<div className="text-sm font-bold text-[var(--warning)]">
 										{alert.titleRu}
 									</div>
-									<div className="text-xs sm:text-sm text-[var(--odontogram-ink,var(--ink))]/85 leading-relaxed font-medium">
+									<div className="text-xs sm:text-sm text-[var(--odontogram-ink)]/85 leading-relaxed font-medium">
 										{alert.textRu}
 									</div>
 								</div>
@@ -221,7 +221,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 							key: "primary",
 							header: "Молочный зуб",
 							render: (st) => (
-								<span className="font-mono font-bold text-[var(--primary-text,var(--accent-text))]">
+								<span className="font-mono font-bold text-[var(--primary-text)]">
 									Зуб {st.predecessorPrimaryFdi}
 								</span>
 							),

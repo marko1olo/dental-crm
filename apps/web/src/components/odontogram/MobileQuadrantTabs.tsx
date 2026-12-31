@@ -48,7 +48,7 @@ export const MobileQuadrantTabs: React.FC<MobileQuadrantTabsProps> = memo(
 
 		return (
 			<div
-				className={`mobile-quadrant-tabs-container w-full flex flex-col gap-1.5 p-1.5 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] shadow-2xs select-none ${className}`.trim()}
+				className={`mobile-quadrant-tabs-container w-full flex flex-col gap-1.5 p-1.5 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] shadow-2xs select-none ${className}`.trim()}
 				data-testid="mobile-quadrant-tabs"
 			>
 				<MobileQuadrantTopBar

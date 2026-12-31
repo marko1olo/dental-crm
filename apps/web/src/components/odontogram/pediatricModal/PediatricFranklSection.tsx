@@ -23,13 +23,13 @@ export const PediatricFranklSection: React.FC<PediatricFranklSectionProps> = ({
 				showStrategies={true}
 			/>
 
-			<div className="p-5 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
+			<div className="p-5 sm:p-6 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div>
 						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--primary-text)]">
 							Рекомендации родителям
 						</span>
-						<h4 className="text-base font-extrabold text-[var(--odontogram-ink,var(--ink))]">
+						<h4 className="text-base font-extrabold text-[var(--odontogram-ink)]">
 							Формирование памятки по детским процедурам
 						</h4>
 						<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted)] font-medium mt-1">

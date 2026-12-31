@@ -46,7 +46,7 @@ export const AiAnalysisImagingButtons: React.FC<
 					className={`${itemCls} ${isSmartOpgOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40" : ""}`}
 					title="Умный анализ ОПТГ: разметка 32 зубов, детекция патологий"
 					data-testid="btn-open-smart-opg"
-					leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+					leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 				>
 					<div className="flex flex-col min-w-0">
 						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -70,7 +70,7 @@ export const AiAnalysisImagingButtons: React.FC<
 				className={`${itemCls} ${isOrthoCephOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/40" : ""}`}
 				title="Цефалометрия ТРГ: анализ Штайнера, Твида, Wits"
 				data-testid="btn-open-ortho-ceph"
-				leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+				leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<div className="flex flex-col min-w-0">
 					<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -93,7 +93,7 @@ export const AiAnalysisImagingButtons: React.FC<
 				className={itemCls}
 				title="Распечатать графическую одонтограмму на лист A4"
 				data-testid="print-odontogram-a4-btn"
-				leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0" />}
+				leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<div className="flex flex-col min-w-0">
 					<span className="font-bold text-xs leading-tight text-[var(--ink)]">

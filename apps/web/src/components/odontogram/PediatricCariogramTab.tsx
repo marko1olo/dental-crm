@@ -47,7 +47,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 			{pediatricIndicesError ? (
 				<div
 					data-testid="pediatric-indices-error"
-					className="p-3.5 rounded-2xl border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]"
+					className="p-3.5 rounded-2xl border border-[var(--danger-line)] bg-[var(--danger-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--danger-ink)]"
 				>
 					<span>{pediatricIndicesError}</span>
 					{onRetryPediatricIndices ? (
@@ -66,10 +66,10 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 			{pediatricIndices ? (
 				<div
 					data-testid="pediatric-indices-summary-card"
-					className="p-4 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-2.5"
+					className="p-4 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-2.5"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-sm font-bold text-[var(--odontogram-ink,var(--ink))]">
+						<span className="text-sm font-bold text-[var(--odontogram-ink)]">
 							Индексы кариеса и гигиены из карты
 						</span>
 						<span className="text-xs text-[var(--odontogram-ink-muted)]">
@@ -82,27 +82,27 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						</span>
 					</div>
 					<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)]">
 							<div className="text-[var(--odontogram-ink-muted)]">кп (молочные)</div>
-							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink)]">
 								{pediatricIndices.indices.primary.kp}
 							</div>
 						</div>
-						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)]">
 							<div className="text-[var(--odontogram-ink-muted)]">КПУ(з)</div>
-							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink)]">
 								{pediatricIndices.indices.permanent.kpuZ}
 							</div>
 						</div>
-						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)]">
 							<div className="text-[var(--odontogram-ink-muted)]">Суммарный</div>
-							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink)]">
 								{pediatricIndices.indices.totalMixedIndex}
 							</div>
 						</div>
-						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)]">
 							<div className="text-[var(--odontogram-ink-muted)]">Фёдоров–Володкина</div>
-							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink)]">
 								{pediatricIndices.indices.fedorovVolodkina.score} ({pediatricIndices.indices.fedorovVolodkina.ratingText})
 							</div>
 						</div>
@@ -111,10 +111,10 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 			) : null}
 
 			{/* 1-Click 3-State Risk Selector */}
-			<div className="p-6 rounded-3xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
+			<div className="p-6 rounded-3xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-4">
 				<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
 					<div>
-						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink,var(--ink))]">
+						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink)]">
 							Клиническая оценка риска кариеса
 						</h3>
 						<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted)] font-medium">
@@ -143,7 +143,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "low"
 								? "bg-[var(--success-soft)] border-[var(--success)] ring-2 ring-[var(--success)]/30 text-[var(--success)] font-bold"
-								: "bg-[var(--odontogram-paper,var(--paper))] border-[var(--odontogram-border-subtle,var(--line))] hover:border-[var(--success)]/50 text-[var(--odontogram-ink,var(--ink))]"
+								: "bg-[var(--odontogram-paper)] border-[var(--odontogram-border-subtle)] hover:border-[var(--success)]/50 text-[var(--odontogram-ink)]"
 						}`}
 						rightIcon={currentLevel === "low" ? <Check className="w-5 h-5 text-[var(--success)] shrink-0" /> : undefined}
 					>
@@ -169,7 +169,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "moderate"
 								? "bg-[var(--warning-soft)] border-[var(--warning)] ring-2 ring-[var(--warning)]/30 text-[var(--warning)] font-bold"
-								: "bg-[var(--odontogram-paper,var(--paper))] border-[var(--odontogram-border-subtle,var(--line))] hover:border-[var(--warning)]/50 text-[var(--odontogram-ink,var(--ink))]"
+								: "bg-[var(--odontogram-paper)] border-[var(--odontogram-border-subtle)] hover:border-[var(--warning)]/50 text-[var(--odontogram-ink)]"
 						}`}
 						rightIcon={currentLevel === "moderate" ? <Check className="w-5 h-5 text-[var(--warning)] shrink-0" /> : undefined}
 					>
@@ -195,7 +195,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						className={`relative p-4 rounded-2xl border text-left transition-all min-h-[56px] h-auto cursor-pointer flex items-center justify-between gap-3 ${
 							currentLevel === "high"
 								? "bg-[var(--danger-soft)] border-[var(--danger)] ring-2 ring-[var(--danger)]/30 text-[var(--danger)] font-bold"
-								: "bg-[var(--odontogram-paper,var(--paper))] border-[var(--odontogram-border-subtle,var(--line))] hover:border-[var(--danger)]/50 text-[var(--odontogram-ink,var(--ink))]"
+								: "bg-[var(--odontogram-paper)] border-[var(--odontogram-border-subtle)] hover:border-[var(--danger)]/50 text-[var(--odontogram-ink)]"
 						}`}
 						rightIcon={currentLevel === "high" ? <Check className="w-5 h-5 text-[var(--danger)] shrink-0" /> : undefined}
 					>
@@ -215,7 +215,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 			</div>
 
 			{/* Preventive Program Summary */}
-			<div className="p-6 rounded-3xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
+			<div className="p-6 rounded-3xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-4">
 				<div className="flex items-center justify-between">
 					<h4 className="text-sm font-black tracking-wider text-[var(--odontogram-ink-muted)]">
 						Индивидуальный план детской профилактики
@@ -225,35 +225,35 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 					</span>
 				</div>
 
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm text-[var(--odontogram-ink,var(--ink))] font-medium">
-					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))] flex items-start gap-3 shadow-xs">
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm text-[var(--odontogram-ink)] font-medium">
+					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)] flex items-start gap-3 shadow-xs">
 						<ShieldCheck className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5" />
 						<div>
-							<div className="font-bold text-[var(--odontogram-ink,var(--ink))]">Профессиональная гигиена</div>
+							<div className="font-bold text-[var(--odontogram-ink)]">Профессиональная гигиена</div>
 							<div className="text-[var(--odontogram-ink-muted)]">{cariogramResult.preventiveProgram.professionalHygieneRu}</div>
 						</div>
 					</div>
 
-					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))] flex items-start gap-3 shadow-xs">
+					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)] flex items-start gap-3 shadow-xs">
 						<Sparkles className="w-5 h-5 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<div>
-							<div className="font-bold text-[var(--odontogram-ink,var(--ink))]">Фторирование и реминерализация</div>
+							<div className="font-bold text-[var(--odontogram-ink)]">Фторирование и реминерализация</div>
 							<div className="text-[var(--odontogram-ink-muted)]">{cariogramResult.preventiveProgram.fluorideVarnishProtocolRu}</div>
 						</div>
 					</div>
 
-					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))] flex items-start gap-3 shadow-xs">
+					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)] flex items-start gap-3 shadow-xs">
 						<Activity className="w-5 h-5 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<div>
-							<div className="font-bold text-[var(--odontogram-ink,var(--ink))]">Домашний уход</div>
+							<div className="font-bold text-[var(--odontogram-ink)]">Домашний уход</div>
 							<div className="text-[var(--odontogram-ink-muted)]">{cariogramResult.preventiveProgram.homeCareProtocolRu}</div>
 						</div>
 					</div>
 
-					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))] flex items-start gap-3 shadow-xs">
+					<div className="p-3.5 rounded-xl bg-[var(--odontogram-paper)] border border-[var(--odontogram-border-subtle)] flex items-start gap-3 shadow-xs">
 						<Info className="w-5 h-5 text-[var(--warning)] shrink-0 mt-0.5" />
 						<div>
-							<div className="font-bold text-[var(--odontogram-ink,var(--ink))]">Диета и питание</div>
+							<div className="font-bold text-[var(--odontogram-ink)]">Диета и питание</div>
 							<div className="text-[var(--odontogram-ink-muted)]">{cariogramResult.preventiveProgram.dietaryGuidanceRu}</div>
 						</div>
 					</div>

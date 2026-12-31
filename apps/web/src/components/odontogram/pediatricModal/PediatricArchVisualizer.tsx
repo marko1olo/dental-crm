@@ -24,7 +24,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 	onApplyAgeArch,
 }) => {
 	return (
-		<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
+		<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface)] border border-[var(--odontogram-border-subtle)] space-y-4">
 			<div className="flex items-center justify-between">
 				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted)]">
 					Ожидаемая зубная формула в {selectedAge.toFixed(1)} лет

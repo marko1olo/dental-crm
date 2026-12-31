@@ -27,7 +27,7 @@ export const LiveInvoiceItemsList: React.FC<LiveInvoiceItemsListProps> = ({
 				<div className="flex flex-col items-center justify-center py-12 text-center text-[var(--muted)]">
 					<Calculator
 						size={36}
-						className="mb-2 opacity-40 shrink-0 text-cyan-600 dark:text-cyan-400"
+						className="mb-2 opacity-60 shrink-0 text-[var(--info-fg)]"
 					/>
 					<p className="text-sm font-semibold text-[var(--ink)]">
 						Все зубы интактны (здоровы)
