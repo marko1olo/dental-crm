@@ -100,22 +100,24 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span className="font-bold text-xs text-[var(--ink)]">OHI-S (Грин-Вермиллион)</span>
 						<span
 							className={`font-extrabold text-sm ${
-								ohiResult.totalScore <= 0.6
-									? "text-[var(--ok-fg)]"
-									: ohiResult.totalScore <= 1.6
-										? "text-[var(--warning)]"
-										: "text-[var(--danger)]"
+								ohiResult.totalScore === null
+									? "text-[var(--ink-muted)]"
+									: ohiResult.totalScore <= 0.6
+										? "text-[var(--ok-fg)]"
+										: ohiResult.totalScore <= 1.6
+											? "text-[var(--warn-fg)]"
+											: "text-[var(--bad-fg)]"
 							}`}
 						>
-							{ohiResult.totalScore.toFixed(1)}
+							{ohiResult.totalScore !== null ? ohiResult.totalScore.toFixed(1) : "—"}
 						</span>
 					</div>
 					<div className="text-[11px] text-[var(--muted)] leading-tight">
 						{ohiResult.ratingText}
 					</div>
 					<div className="text-[10px] text-[var(--muted)] mt-1 pt-1 border-t border-[var(--line)] flex items-center justify-between">
-						<span>Налёт DI-S: {ohiResult.debrisScore.toFixed(1)}</span>
-						<span>Камень CI-S: {ohiResult.calculusScore.toFixed(1)}</span>
+						<span>Налёт DI-S: {ohiResult.debrisScore !== null ? ohiResult.debrisScore.toFixed(1) : "—"}</span>
+						<span>Камень CI-S: {ohiResult.calculusScore !== null ? ohiResult.calculusScore.toFixed(1) : "—"}</span>
 					</div>
 				</div>
 
@@ -125,14 +127,16 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span className="font-bold text-xs text-[var(--ink)]">PMA (Воспаление)</span>
 						<span
 							className={`font-extrabold text-sm ${
-								pmaResult.pmaPercent === 0
-									? "text-[var(--ok-fg)]"
-									: pmaResult.pmaPercent <= 25
-										? "text-[var(--warning)]"
-										: "text-[var(--danger)]"
+								pmaResult.pmaPercent === null
+									? "text-[var(--ink-muted)]"
+									: pmaResult.pmaPercent === 0
+										? "text-[var(--ok-fg)]"
+										: pmaResult.pmaPercent <= 25
+											? "text-[var(--warn-fg)]"
+											: "text-[var(--bad-fg)]"
 							}`}
 						>
-							{pmaResult.pmaPercent}%
+							{pmaResult.pmaPercent !== null ? `${pmaResult.pmaPercent}%` : "—"}
 						</span>
 					</div>
 					<div className="text-[11px] text-[var(--muted)] leading-tight">

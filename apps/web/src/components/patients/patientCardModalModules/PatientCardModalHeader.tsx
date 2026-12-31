@@ -91,7 +91,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 					onCloseMenu();
 					onPrintPatientCard();
 				}}
-				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 				leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 			>
 				<span>Печать карты</span>
@@ -106,7 +106,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 					onCloseMenu();
 					emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
 				}}
-				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 				leftIcon={<CalendarCheck className="w-4 h-4 shrink-0" />}
 			>
 				<span>Профосмотры</span>
@@ -121,7 +121,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 					onCloseMenu();
 					onOpenPhotoModal();
 				}}
-				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 				leftIcon={<Camera className="w-4 h-4 shrink-0" />}
 			>
 				<span>Фотопротокол</span>
@@ -136,7 +136,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 					onCloseMenu();
 					handleOpenTax();
 				}}
-				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 				leftIcon={<FileCheck className="w-4 h-4 shrink-0" />}
 			>
 				<span>Справка для вычета (13%)</span>
@@ -152,7 +152,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 						onCloseMenu();
 						onOpenDiplomaModal();
 					}}
-					className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+					className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 					leftIcon={<Award className="w-4 h-4 shrink-0" />}
 				>
 					<span>Диплом за храбрость</span>
@@ -171,7 +171,7 @@ export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> =
 						useAppStore.getState().setCurrentView("patients");
 						onClose();
 					}}
-					className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
+					className="w-full min-h-[44px] md:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
 					leftIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
 				>
 					<span>Открыть в «Пациентах»</span>
@@ -303,7 +303,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 								aria-expanded={isMoreOpen}
 								aria-haspopup="menu"
 								aria-label="Ещё действия с картой пациента"
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-2.5 md:px-3 rounded-xl md:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 								title="Дополнительные действия с картой пациента"
 								leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 							>
@@ -333,7 +333,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							variant="secondary"
 							data-testid="patient-creation-print-blank-contract-btn"
 							onClick={onPrintBlankContract}
-							className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+							className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3 md:px-3.5 rounded-xl md:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
 							title="Распечатать чистый бланк договора"
 							aria-label="Распечатать чистый бланк договора"
 							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
@@ -346,7 +346,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							type="button"
 							variant="secondary"
 							onClick={() => onSetActiveMode("view")}
-							className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium shrink-0"
+							className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3.5 rounded-xl md:rounded-lg text-sm font-medium shrink-0"
 						>
 							Отмена
 						</DenteButton>
@@ -359,7 +359,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 						variant="secondary"
 						data-testid="btn-close-patient-card-modal"
 						onClick={onClose}
-						className="text-[var(--ink-muted)] hover:text-[var(--ink)] h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-xl sm:rounded-lg shrink-0"
+						className="text-[var(--ink-muted)] hover:text-[var(--ink)] h-11 w-11 md:h-9 md:w-9 p-0 rounded-xl md:rounded-lg shrink-0"
 						aria-label="Закрыть окно"
 						leftIcon={
 							<span data-testid="patient-studio-close-btn" className="inline-flex items-center justify-center">
@@ -505,7 +505,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 					variant="secondary"
 					data-testid="btn-close-patient-card-modal"
 					onClick={onClose}
-					className="order-2 sm:order-3 text-[var(--ink-muted)] hover:text-[var(--ink)] h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-xl sm:rounded-lg shrink-0"
+					className="order-2 sm:order-3 text-[var(--ink-muted)] hover:text-[var(--ink)] h-11 w-11 md:h-9 md:w-9 p-0 rounded-xl md:rounded-lg shrink-0"
 					aria-label="Закрыть окно"
 					leftIcon={
 						<span data-testid="patient-studio-close-btn" className="inline-flex items-center justify-center">
@@ -546,7 +546,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="btn-patient-open-emr-studio"
 								onClick={onOpenMedicalRecordStudio}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 shadow-xs"
+								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3 md:px-3.5 rounded-xl md:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 shadow-xs"
 								title="Открыть электронную карту (ЭМК)"
 								leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
 							>
@@ -558,7 +558,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="patient-studio-new-btn"
 								onClick={() => onSetActiveMode("create")}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
+								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3 md:px-3.5 rounded-xl md:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
 								title="Регистрация нового пациента"
 								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 							>
@@ -574,7 +574,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 									aria-expanded={isMoreOpen}
 									aria-haspopup="menu"
 									aria-label="Ещё действия с картой пациента"
-									className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+									className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-2.5 md:px-3 rounded-xl md:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 									title="Дополнительные действия с картой пациента"
 									leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 								>
@@ -603,7 +603,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="patient-creation-print-blank-contract-btn"
 								onClick={onPrintBlankContract}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
+								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3 md:px-3.5 rounded-xl md:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
 								title="Распечатать чистый бланк договора"
 								aria-label="Распечатать чистый бланк договора"
 								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
@@ -615,7 +615,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								type="button"
 								variant="secondary"
 								onClick={() => onSetActiveMode("view")}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium shrink-0"
+								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3.5 rounded-xl md:rounded-lg text-sm font-medium shrink-0"
 							>
 								Отмена
 							</DenteButton>

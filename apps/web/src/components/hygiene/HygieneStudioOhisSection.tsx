@@ -11,13 +11,13 @@ import {
 	OHI_S_PRESETS,
 	CANONICAL_OHI_S_TEETH,
 	createIdealOhiSTeethScores,
-	type OhiSPreset,
+	type HygieneOhiSDisplayState,
 } from "./hygieneCatalogData";
 
 export interface HygieneStudioOhisSectionProps {
-	readonly ohisTeeth: Record<number, { debris: number; calculus: number }>;
-	readonly setOhisTeeth: React.Dispatch<React.SetStateAction<Record<number, { debris: number; calculus: number }>>>;
-	readonly selectedOhiS: OhiSPreset;
+	readonly ohisTeeth: Record<number, { debris?: number | undefined; calculus?: number | undefined }>;
+	readonly setOhisTeeth: React.Dispatch<React.SetStateAction<Record<number, { debris?: number | undefined; calculus?: number | undefined }>>>;
+	readonly selectedOhiS: HygieneOhiSDisplayState;
 }
 
 export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> = ({
@@ -37,9 +37,11 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					<span className={`text-xs px-2 py-0.5 rounded-full border font-bold ${selectedOhiS.badgeClass}`}>
 						{selectedOhiS.ratingText}
 					</span>
-					<span className="text-xs text-[var(--ink-muted)]">
-						(DI: {selectedOhiS.debris.toFixed(1)}, CI: {selectedOhiS.calculus.toFixed(1)})
-					</span>
+					{selectedOhiS.debris !== null && selectedOhiS.calculus !== null && (
+						<span className="text-xs text-[var(--ink-muted)]">
+							(DI: {selectedOhiS.debris.toFixed(1)}, CI: {selectedOhiS.calculus.toFixed(1)})
+						</span>
+					)}
 				</div>
 
 				<DenteButton
@@ -50,15 +52,17 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
 					className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-bold rounded-lg border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
-					✓ Идеальная гигиена (все 0.0)
+					✓ Норма (0.0)
 				</DenteButton>
 			</div>
 
 			{/* Мобильный переключатель индексных зубов */}
 			<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Индексные зубы OHI-S">
 				{CANONICAL_OHI_S_TEETH.map((t) => {
-					const cur = ohisTeeth[t.toothNumber] ?? { debris: 0, calculus: 0 };
+					const cur = ohisTeeth[t.toothNumber];
 					const isSelected = mobileActiveTooth === t.toothNumber;
+					const displayDebris = cur?.debris !== undefined ? String(cur.debris) : "—";
+					const displayCalculus = cur?.calculus !== undefined ? String(cur.calculus) : "—";
 					return (
 						<DenteButton
 							key={t.toothNumber}
@@ -75,7 +79,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 							}`}
 						>
 							<span className="font-mono text-[11px]">{t.toothNumber}</span>
-							<span className="text-[11px] text-[var(--primary-text)] leading-tight">{cur.debris}/{cur.calculus}</span>
+							<span className="text-[11px] text-[var(--primary-text)] leading-tight">{displayDebris}/{displayCalculus}</span>
 						</DenteButton>
 					);
 				})}
@@ -84,7 +88,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 			{/* Сетка 6 индексных зубов: компактно на мобильном через селектор, 3 на sm, 6 на lg */}
 			<div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
 				{CANONICAL_OHI_S_TEETH.map((t) => {
-					const current = ohisTeeth[t.toothNumber] ?? { debris: 0, calculus: 0 };
+					const current = ohisTeeth[t.toothNumber];
 					const isMobileActive = mobileActiveTooth === t.toothNumber;
 					return (
 						<div
@@ -105,12 +109,12 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 											variant="secondary"
 											size="sm"
 											onClick={() => setOhisTeeth((p) => {
-												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
+												const prevEntry = p[t.toothNumber] ?? {};
 												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
 											})}
-											aria-pressed={current.debris === val}
+											aria-pressed={current?.debris === val}
 											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
-												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
+												current?.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
 										>
@@ -132,12 +136,12 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 											variant="secondary"
 											size="sm"
 											onClick={() => setOhisTeeth((p) => {
-												const prevEntry = p[t.toothNumber] ?? { debris: 0, calculus: 0 };
+												const prevEntry = p[t.toothNumber] ?? {};
 												return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
 											})}
-											aria-pressed={current.calculus === val}
+											aria-pressed={current?.calculus === val}
 											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
-												current.calculus === val ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! ring-1 ring-[var(--warn-fg)]/35 shadow-2xs" : "hover:bg-[var(--paper-soft)]"
+												current?.calculus === val ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! ring-1 ring-[var(--warn-fg)]/35 shadow-2xs" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
 										>

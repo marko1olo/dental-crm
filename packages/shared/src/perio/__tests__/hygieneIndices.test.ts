@@ -172,11 +172,34 @@ describe("Dental Hygiene Indices Engine (OHI-S, PMA, KPI Leus)", () => {
 		assert.ok(report.summaryText043?.includes("интактны"));
 	});
 
+	it("returns honest null for empty inputs in OHI-S, PMA, Silness-Löe, Fedorov-Volodkina, and PHP", () => {
+		const emptyOhi = calculateOhiSScore({});
+		assert.equal(emptyOhi.totalScore, null);
+		assert.equal(emptyOhi.debrisScore, null);
+		assert.equal(emptyOhi.calculusScore, null);
+		assert.equal(emptyOhi.clinicalEvaluation, "unmeasured");
+		assert.equal(emptyOhi.isOptimal, false);
+		assert.ok(emptyOhi.ratingText.includes("не измерено"));
+
+		const emptyPma = calculatePmaScore({});
+		assert.equal(emptyPma.pmaPercent, null);
+		assert.equal(emptyPma.severity, "unmeasured");
+		assert.equal(emptyPma.isHealthy, false);
+		assert.ok(emptyPma.ratingText.includes("не измерено"));
+
+		const emptyReport = calculateCombinedHygieneReport([]);
+		assert.equal(emptyReport.ohiS.totalScore, null);
+		assert.equal(emptyReport.pma.pmaPercent, null);
+		assert.ok(emptyReport.clinicalProtocolSummaryRu.includes("не измерены"));
+		assert.equal(emptyReport.clinicalProtocolSummaryRu.includes("интактны"), false);
+	});
+
 	it("calculates Silness-Löe cervical plaque index (0.0..3.0)", () => {
-		const healthy = calculateSilnessLoeScore({});
-		assert.equal(healthy.score, 0);
-		assert.equal(healthy.evaluation, "excellent");
-		assert.equal(healthy.isOptimal, true);
+		const unmeasured = calculateSilnessLoeScore({});
+		assert.equal(unmeasured.score, null);
+		assert.equal(unmeasured.evaluation, "unmeasured");
+		assert.equal(unmeasured.isOptimal, false);
+		assert.ok(unmeasured.ratingText.includes("не измерено"));
 
 		const moderate = calculateSilnessLoeScore([
 			{ toothNumber: 16, silnessScore: 1 },
@@ -192,10 +215,11 @@ describe("Dental Hygiene Indices Engine (OHI-S, PMA, KPI Leus)", () => {
 	});
 
 	it("calculates Fedorov-Volodkina staining index (1.0..5.0)", () => {
-		const healthy = calculateFedorovVolodkinaScore({});
-		assert.equal(healthy.score, 1.0);
-		assert.equal(healthy.evaluation, "good");
-		assert.equal(healthy.isOptimal, true);
+		const unmeasured = calculateFedorovVolodkinaScore({});
+		assert.equal(unmeasured.score, null);
+		assert.equal(unmeasured.evaluation, "unmeasured");
+		assert.equal(unmeasured.isOptimal, false);
+		assert.ok(unmeasured.ratingText.includes("не измерено"));
 
 		const poor = calculateFedorovVolodkinaScore([
 			{ toothNumber: 43, fedorovScore: 2 },
@@ -211,10 +235,11 @@ describe("Dental Hygiene Indices Engine (OHI-S, PMA, KPI Leus)", () => {
 	});
 
 	it("calculates Podshadley-Haley PHP index (0.0..5.0)", () => {
-		const healthy = calculatePhpScore({});
-		assert.equal(healthy.score, 0);
-		assert.equal(healthy.evaluation, "excellent");
-		assert.equal(healthy.isOptimal, true);
+		const unmeasured = calculatePhpScore({});
+		assert.equal(unmeasured.score, null);
+		assert.equal(unmeasured.evaluation, "unmeasured");
+		assert.equal(unmeasured.isOptimal, false);
+		assert.ok(unmeasured.ratingText.includes("не измерено"));
 
 		const moderate = calculatePhpScore([
 			{ toothNumber: 16, phpScore: 1 },

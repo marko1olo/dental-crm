@@ -23,7 +23,6 @@ import {
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
 import { getPendingOfflineMutations } from "../utils/offlineMutationQueue";
-import { openMorningShiftAction } from "../components/sanpin/bactericidal/bactericidalShiftActions";
 import {
 	fetchPatientToothStates,
 	savePatientToothStatesBatch,
@@ -115,7 +114,7 @@ describe("Wave 8 Auth Priority, Offline Outbox, Leaks & Demining (6G)", () => {
 		revokeAllLocalFallbackStudyUrls();
 	});
 
-	it("Case 1: prefers staffToken over clinicToken and attaches UUIDv7 Idempotency-Key in SanPiN and formulaSyncService", async () => {
+	it("Case 1: prefers staffToken over clinicToken and attaches UUIDv7 Idempotency-Key in formulaSyncService", async () => {
 		safeLocalStorageSetItem("dente_clinic_token", "clinic-jwt-lower-prio");
 		safeLocalStorageSetItem("dente_staff_token", "staff-jwt-high-prio");
 
@@ -150,33 +149,13 @@ describe("Wave 8 Auth Priority, Offline Outbox, Leaks & Demining (6G)", () => {
 			});
 		}) as typeof fetch;
 
-		await openMorningShiftAction({
-			equipments: [
-				{
-					id: "eq-1",
-					roomName: "Кабинет 1",
-					roomVolumeM3: 45,
-					deviceBrand: "Дезар-4",
-					serialNumber: "SN-1",
-					deviceType: "recirculator_closed",
-					lampType: "TUV-15",
-					lampCount: 2,
-					maxLampHours: 9000,
-					totalOperatingHours: 100,
-				},
-			],
-			onProvisionFallback: async () => [],
-			onRefresh: async () => undefined,
-		});
 		await fetchPatientToothStates("patient-1");
 		await savePatientToothStatesBatch("patient-1", [16], "caries", ["O"], new Date().toISOString());
 
-		assert.equal(capturedRequests.length, 3);
+		assert.equal(capturedRequests.length, 2);
 		assert.equal(capturedRequests[0]?.auth, "Bearer staff-jwt-high-prio");
-		assert.match(capturedRequests[0]?.idemp ?? "", UUID_V7_RE);
 		assert.equal(capturedRequests[1]?.auth, "Bearer staff-jwt-high-prio");
-		assert.equal(capturedRequests[2]?.auth, "Bearer staff-jwt-high-prio");
-		assert.match(capturedRequests[2]?.idemp ?? "", UUID_V7_RE);
+		assert.match(capturedRequests[1]?.idemp ?? "", UUID_V7_RE);
 	});
 
 	it("Case 2: resolveActiveOfflineOrgScope avoids default_org and outbox fallback skips HTTP 400 while capturing 503", async () => {

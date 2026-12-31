@@ -286,7 +286,8 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.ok(html.includes("data-testid=\"hygiene-studio-modal\""));
 			assert.ok(html.includes("data-testid=\"hygiene-commit-protocol-btn\""));
 			assert.ok(html.includes("data-testid=\"hygiene-print-memo-btn\""));
-			assert.ok(html.includes("data-testid=\"ohi-s-dynamics-banner\""));
+			assert.equal(html.includes("data-testid=\"ohi-s-dynamics-banner\""), false);
+			assert.ok(html.includes("OHI-S: не измерено"));
 		});
 
 		it("Mandate 8e: ZERO disabled buttons across the entire studio", () => {
@@ -377,8 +378,8 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.equal(html.includes("СанПиН"), false, "Must not display raw SanPiN in visible modal text");
 		});
 
-		it("renders OHI-S dynamics comparison banner honestly comparing previousOhiS with real current score and zero arrow/emoji glyphs", () => {
-			const html = renderToStaticMarkup(
+		it("renders OHI-S dynamics comparison banner hidden on unmeasured Day 1 and honest when measured", () => {
+			const unmeasuredHtml = renderToStaticMarkup(
 				createElement(HygieneStudioModal, {
 					isOpen: true,
 					onClose: () => {},
@@ -386,14 +387,12 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				}),
 			);
 
-			assert.ok(html.includes('data-testid="ohi-s-dynamics-banner"'));
-			assert.ok(html.includes("Было: 2.4"));
-			assert.ok(html.includes("Текущий OHI-S: 0.0"));
-			assert.ok(html.includes("Улучшение на 100%"));
-			assert.equal(html.includes("➔"), false, "Must not render decorative arrow glyph ➔");
-			assert.equal(html.includes("🟢"), false, "Must not render cartoon emoji 🟢");
-			assert.equal(html.includes("⚠️"), false, "Must not render cartoon emoji ⚠️");
-			assert.ok(html.includes("text-[var(--ok-fg)]"), "Positive delta must use accessible semantic success token");
+			assert.equal(unmeasuredHtml.includes('data-testid="ohi-s-dynamics-banner"'), false, "Must NOT fabricate 100% improvement on unmeasured Day 1");
+			assert.equal(unmeasuredHtml.includes("Улучшение на 100%"), false, "Must NOT show fake 100% improvement before measurement");
+			assert.ok(unmeasuredHtml.includes("OHI-S: не измерено"), "Day 1 must display honest unmeasured status");
+			assert.equal(unmeasuredHtml.includes("➔"), false, "Must not render decorative arrow glyph ➔");
+			assert.equal(unmeasuredHtml.includes("🟢"), false, "Must not render cartoon emoji 🟢");
+			assert.equal(unmeasuredHtml.includes("⚠️"), false, "Must not render cartoon emoji ⚠️");
 		});
 
 		it("exposes hygiene-copy-memo-btn and print button on mobile (<640px) with >=44px touch targets and zero hidden wrapper", () => {

@@ -20,7 +20,7 @@ export interface FamilyWalletNavTabsProps {
 }
 
 const TAB_BTN_BASE =
-	"min-h-[44px] sm:min-h-[34px] h-9 px-3 text-xs font-semibold rounded-lg gap-1.5 shrink-0 whitespace-nowrap";
+	"min-h-[44px] md:min-h-[34px] h-11 md:h-9 px-3 text-xs font-semibold rounded-lg gap-1.5 shrink-0 whitespace-nowrap";
 const TAB_ACTIVE =
 	"bg-[var(--paper)] text-[var(--ink)] border border-[var(--primary)]/40 shadow-xs";
 const TAB_INACTIVE =

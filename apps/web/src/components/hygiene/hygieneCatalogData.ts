@@ -31,6 +31,32 @@ export interface OhiSPreset {
 	readonly ratingText: string;
 }
 
+export interface UnmeasuredOhiSState {
+	readonly id: "unmeasured";
+	readonly score: null;
+	readonly debris: null;
+	readonly calculus: null;
+	readonly label: string;
+	readonly statusDescription: string;
+	readonly colorHex: string;
+	readonly badgeClass: string;
+	readonly ratingText: string;
+}
+
+export type HygieneOhiSDisplayState = OhiSPreset | UnmeasuredOhiSState;
+
+export const UNMEASURED_OHI_S_STATE: UnmeasuredOhiSState = {
+	id: "unmeasured",
+	score: null,
+	debris: null,
+	calculus: null,
+	label: "Не измерено",
+	statusDescription: "Оцените налёт и камень на индексных зубах или нажмите «Норма (0.0)».",
+	colorHex: "var(--muted)",
+	badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]",
+	ratingText: "OHI-S: не измерено",
+};
+
 export const CANONICAL_OHI_S_TEETH = [
 	{ toothNumber: 16, surfaceAspect: "vestibular", surfaceLabelRu: "16 щечная" },
 	{ toothNumber: 11, surfaceAspect: "vestibular", surfaceLabelRu: "11 губная" },
@@ -64,9 +90,9 @@ export function computeCanonicalOhiS(
 	}
 
 	const sharedResult = calculateOhiSScore(sharedInput);
-	const score = sharedResult.totalScore;
-	const debrisAvg = sharedResult.debrisScore;
-	const calculusAvg = sharedResult.calculusScore;
+	const score = sharedResult.totalScore ?? 0;
+	const debrisAvg = sharedResult.debrisScore ?? 0;
+	const calculusAvg = sharedResult.calculusScore ?? 0;
 
 	let id: OhiSLevel = "ideal";
 	let label = "Идеальная (0.0)";
@@ -367,8 +393,90 @@ export function dispatchHygieneInvoiceAndServices(protocol: CleaningProtocol): v
 	}
 }
 
+export function computeMeasuredOhiSOrNull(
+	teeth: Readonly<Record<number, { debris?: number | undefined; calculus?: number | undefined }>>,
+): HygieneOhiSDisplayState {
+	const hasMeasurement = CANONICAL_OHI_S_TEETH.some((t) => {
+		const rec = teeth[t.toothNumber];
+		return (
+			(typeof rec?.debris === "number" && Number.isFinite(rec.debris)) ||
+			(typeof rec?.calculus === "number" && Number.isFinite(rec.calculus))
+		);
+	});
+	if (!hasMeasurement) return UNMEASURED_OHI_S_STATE;
+
+	const sharedInput: Record<number, { debrisScore?: number | undefined; calculusScore?: number | undefined }> = {};
+	for (const t of CANONICAL_OHI_S_TEETH) {
+		const rec = teeth[t.toothNumber];
+		if (!rec) continue;
+		const debrisVal = typeof rec.debris === "number" && Number.isFinite(rec.debris) ? rec.debris : undefined;
+		const calculusVal = typeof rec.calculus === "number" && Number.isFinite(rec.calculus) ? rec.calculus : undefined;
+		if (debrisVal !== undefined || calculusVal !== undefined) {
+			sharedInput[t.toothNumber] = {
+				...(debrisVal !== undefined ? { debrisScore: debrisVal } : {}),
+				...(calculusVal !== undefined ? { calculusScore: calculusVal } : {}),
+			};
+		}
+	}
+	const sharedResult = calculateOhiSScore(sharedInput);
+	if (sharedResult.totalScore === null || sharedResult.debrisScore === null || sharedResult.calculusScore === null) {
+		return UNMEASURED_OHI_S_STATE;
+	}
+	return computeCanonicalOhiSFromScores(sharedResult.totalScore, sharedResult.debrisScore, sharedResult.calculusScore);
+}
+
+function computeCanonicalOhiSFromScores(
+	score: number,
+	debrisAvg: number,
+	calculusAvg: number,
+): OhiSPreset {
+	let id: OhiSLevel = "ideal";
+	let label = "Идеальная (0.0)";
+	let statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
+	let colorHex = "#0f766e";
+	let badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
+
+	if (score === 0.0) {
+		id = "ideal";
+		label = "Идеальная (0.0)";
+		statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
+		colorHex = "#0f766e";
+		badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
+	} else if (score <= 1.2) {
+		id = "fair";
+		label = `Хорошая (${score.toFixed(1)})`;
+		statusDescription = "Незначительный мягкий налет, наддесневой камень минимален.";
+		colorHex = "#0ea5e9";
+		badgeClass = "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-fg)]/30";
+	} else if (score <= 3.0) {
+		id = "poor";
+		label = `Удовлетворительная (${score.toFixed(1)})`;
+		statusDescription = "Умеренный зубной налет до 1/2 коронки, наддесневой зубной камень.";
+		colorHex = "#f59e0b";
+		badgeClass = "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
+	} else {
+		id = "severe";
+		label = `Неудовлетворительная (${score.toFixed(1)})`;
+		statusDescription = "Обильный зубной налет, массивный над- и поддесневой камень.";
+		colorHex = "#ef4444";
+		badgeClass = "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]";
+	}
+
+	return {
+		id,
+		score,
+		debris: debrisAvg,
+		calculus: calculusAvg,
+		label,
+		statusDescription,
+		colorHex,
+		badgeClass,
+		ratingText: `OHI-S: ${score.toFixed(1)} (${label})`,
+	};
+}
+
 export interface CommitHygieneProtocolParams {
-	readonly ohiS: OhiSPreset;
+	readonly ohiS: HygieneOhiSDisplayState;
 	readonly protocol?: CleaningProtocol | undefined;
 	readonly cleaningProtocol?: CleaningProtocol | undefined;
 	readonly carePlan?: HomeCarePlan | undefined;
@@ -385,14 +493,19 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 	const activeProtocol = params.protocol ?? params.cleaningProtocol ?? CLEANING_PROTOCOLS[0];
 	const activeCarePlan = params.carePlan ?? params.homeCarePlan ?? HOME_CARE_PLANS[0];
 
-	const ohiSData = {
-		ohi_s: params.ohiS.score,
-		debris: params.ohiS.debris,
-		calculus: params.ohiS.calculus,
-		date: new Date().toISOString(),
-	};
+	const ohiSData = params.ohiS.score !== null
+		? {
+			ohi_s: params.ohiS.score,
+			debris: params.ohiS.debris,
+			calculus: params.ohiS.calculus,
+			date: new Date().toISOString(),
+		}
+		: null;
+	const ohiSLine = params.ohiS.score !== null
+		? `• Индекс гигиены Грина-Вермиллиона OHI-S: ${params.ohiS.score} (${params.ohiS.label}).`
+		: "• Индекс гигиены Грина-Вермиллиона OHI-S: не измерено.";
 	const fullSoapText = [
-		`• Индекс гигиены Грина-Вермиллиона OHI-S: ${params.ohiS.score} (${params.ohiS.label}).`,
+		ohiSLine,
 		`• Статус полости рта: ${params.ohiS.statusDescription}`,
 		`• Проведённая процедура: ${activeProtocol.title}. ${activeProtocol.clinicalDiaryTemplate}`,
 		`• Рекомендован домашний уход (${activeCarePlan.label}): щетка ${activeCarePlan.toothbrush}; ${activeCarePlan.monotuft}; ${activeCarePlan.interdental}; паста ${activeCarePlan.toothpaste}; ${activeCarePlan.irrigator}. Контрольный осмотр через ${activeCarePlan.recallMonths} мес.`,
@@ -402,7 +515,7 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 	useVisitStore.getState().setVisitNoteForm((prev) => ({
 		...prev,
 		objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${fullSoapText}` : fullSoapText,
-		hygieneIndices: ohiSData,
+		...(ohiSData !== null ? { hygieneIndices: ohiSData } : {}),
 	}));
 	emitClinicEvent("soap:apply-protocol", {
 			soap: { objectiveStatus: fullSoapText },
@@ -431,13 +544,13 @@ export function buildHygieneHomeCareMemoHtml(params: {
 	readonly patientName: string;
 	readonly doctorName: string;
 	readonly carePlan: HomeCarePlan;
-	readonly ohiS: OhiSPreset;
+	readonly ohiS: HygieneOhiSDisplayState;
 }): string {
 	const cleanPatientName = params.patientName.trim();
 	const cleanDoctorName = params.doctorName.trim();
 	const safePatientName = escapeHtml(cleanPatientName);
 	const safeDoctorName = escapeHtml(cleanDoctorName);
-	const safeOhiSScore = escapeHtml(params.ohiS.score);
+	const safeOhiSScore = params.ohiS.score !== null ? escapeHtml(params.ohiS.score) : "не измерено";
 	const safeOhiSLabel = escapeHtml(params.ohiS.label);
 	const safeOhiSDescription = escapeHtml(params.ohiS.statusDescription);
 	const safeToothbrush = escapeHtml(params.carePlan.toothbrush);
@@ -491,7 +604,7 @@ export function printHygieneHomeCareMemo(params: {
 	readonly patientName: string;
 	readonly doctorName: string;
 	readonly carePlan: HomeCarePlan;
-	readonly ohiS: OhiSPreset;
+	readonly ohiS: HygieneOhiSDisplayState;
 }): void {
 	if (typeof window === "undefined") return;
 	printHtmlViaIframe(buildHygieneHomeCareMemoHtml(params));

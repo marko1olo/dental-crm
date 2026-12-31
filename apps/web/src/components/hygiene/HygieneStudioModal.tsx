@@ -11,9 +11,8 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	CLEANING_PROTOCOLS,
 	HOME_CARE_PLANS,
-	createIdealOhiSTeethScores,
-	computeCanonicalOhiS,
-	type OhiSPreset,
+	computeMeasuredOhiSOrNull,
+	type HygieneOhiSDisplayState,
 	type CleaningProtocol,
 	type HomeCarePlan,
 	commitHygieneVisitProtocol,
@@ -87,16 +86,10 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 
 	const effectivePreviousOhiS = previousOhiS !== undefined ? previousOhiS : dynamicPreviousOhiS;
 
-	// Начальный расчет OHI-S: честная физиологическая норма (0.0) без симуляций
-	const [ohisTeeth, setOhisTeeth] = useState<Record<number, { debris: number; calculus: number }>>(() => {
-		return createIdealOhiSTeethScores();
-	});
-	const calculatedOhiS = useMemo(() => computeCanonicalOhiS(ohisTeeth), [ohisTeeth]);
-	const [selectedOhiS, setSelectedOhiS] = useState<OhiSPreset>(calculatedOhiS);
-
-	useEffect(() => {
-		setSelectedOhiS(calculatedOhiS);
-	}, [calculatedOhiS]);
+	// День 1 (8bi / ROT-034): стартуем с неизмеренного состояния — норму 0.0 врач ставит осознанной кнопкой
+	const [ohisTeeth, setOhisTeeth] = useState<Record<number, { debris?: number | undefined; calculus?: number | undefined }>>({});
+	const calculatedOhiS = useMemo<HygieneOhiSDisplayState>(() => computeMeasuredOhiSOrNull(ohisTeeth), [ohisTeeth]);
+	const selectedOhiS = calculatedOhiS;
 
 	const [selectedProtocol, setSelectedProtocol] = useState<CleaningProtocol>(CLEANING_PROTOCOLS[0]);
 	const [selectedCarePlan, setSelectedCarePlan] = useState<HomeCarePlan>(HOME_CARE_PLANS[0]);
@@ -107,7 +100,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const warehouseIdempotencyKeyRef = useRef<string | null>(null);
 
 	const resetDraft = useCallback(() => {
-		setOhisTeeth(createIdealOhiSTeethScores());
+		setOhisTeeth({});
 		setSelectedProtocol(CLEANING_PROTOCOLS[0]);
 		setSelectedCarePlan(HOME_CARE_PLANS[0]);
 		setActiveSection("protocol");
@@ -135,7 +128,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	}, [effectivePreviousOhiS]);
 
 	const dynamicsInfo = useMemo(() => {
-		if (previousScore === null) return null;
+		if (previousScore === null || selectedOhiS.score === null) return null;
 		const diff = previousScore - selectedOhiS.score;
 		if (diff > 0) {
 			const pct = previousScore > 0 ? Math.round((diff / previousScore) * 100) : 0;
@@ -179,7 +172,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				warehouseIdempotencyKey: warehouseIdempotencyKeyRef.current,
 			});
 
-			if (visitId?.trim()) {
+			if (visitId?.trim() && selectedOhiS.score !== null) {
 				try {
 					if (!commitIdempotencyKeyRef.current) {
 						commitIdempotencyKeyRef.current = generateUuidV7();
@@ -231,7 +224,9 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const handleCopyMemo = useCallback(() => {
 		const text = [
 			`Рекомендации по домашнему уходу — ${patientName}`,
-			`Индекс гигиены OHI-S: ${selectedOhiS.score} (${selectedOhiS.label})`,
+			selectedOhiS.score !== null
+				? `Индекс гигиены OHI-S: ${selectedOhiS.score} (${selectedOhiS.label})`
+				: "Индекс гигиены OHI-S: не измерено",
 			`1. Основная щетка: ${selectedCarePlan.toothbrush}`,
 			`2. Монопучковая: ${selectedCarePlan.monotuft}`,
 			`3. Ершики: ${selectedCarePlan.interdental}`,

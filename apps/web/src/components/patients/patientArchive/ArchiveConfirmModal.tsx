@@ -63,7 +63,7 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 				variant="secondary"
 				onClick={onCancel}
 				title="Отмена"
-				className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-sm sm:text-xs font-semibold justify-center"
+				className="w-full sm:w-auto min-w-0 min-h-[44px] md:min-h-[36px] px-4 rounded-xl text-sm md:text-xs font-semibold justify-center"
 			>
 				Отмена
 			</DenteButton>
@@ -74,7 +74,7 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 				loading={isApplying}
 				clinicalAutonomy
 				data-testid={hasPreconditionWarning ? "btn-force-archive-patient" : "btn-confirm-archive-patient"}
-				className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-sm sm:text-xs font-bold justify-center"
+				className="w-full sm:w-auto min-w-0 min-h-[44px] md:min-h-[36px] px-4 rounded-xl text-sm md:text-xs font-bold justify-center"
 			>
 				{isApplying
 					? "Сохраняем"

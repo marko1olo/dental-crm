@@ -66,7 +66,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm"
+							className="rounded-xl md:rounded-lg px-4 min-h-[44px] h-11 md:min-h-[36px] md:h-9 text-xs md:text-sm"
 							onClick={onClose}
 						>
 							Отмена
@@ -74,7 +74,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm gap-1.5"
+							className="rounded-xl md:rounded-lg px-4 min-h-[44px] h-11 md:min-h-[36px] md:h-9 text-xs md:text-sm gap-1.5"
 							onClick={() => void creationForm.handleCreateAndBook()}
 							disabled={false}
 							data-testid="patient-creation-submit-and-book-btn"
@@ -86,7 +86,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm gap-1.5"
+							className="rounded-xl md:rounded-lg px-4 min-h-[44px] h-11 md:min-h-[36px] md:h-9 text-xs md:text-sm gap-1.5"
 							onClick={() => void creationForm.handleCreateAndOpenVisit()}
 							disabled={false}
 							data-testid="patient-creation-submit-and-visit-btn"
@@ -99,7 +99,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						<DenteButton
 							type="button"
 							variant="primary"
-							className="min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-5 text-sm rounded-xl sm:rounded-lg shadow-sm gap-1.5 whitespace-nowrap"
+							className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-5 text-sm rounded-xl md:rounded-lg shadow-sm gap-1.5 whitespace-nowrap"
 							onClick={() => void creationForm.handleCreate()}
 							disabled={false}
 							data-testid="patient-creation-submit-btn"
@@ -117,7 +117,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							type="button"
 							variant="secondary"
 							onClick={onClose}
-							className="flex-1 sm:flex-none rounded-xl sm:rounded-lg px-5 shadow-xs min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm whitespace-nowrap min-w-[100px]"
+							className="flex-1 sm:flex-none rounded-xl md:rounded-lg px-5 shadow-xs min-h-[44px] h-11 md:min-h-[36px] md:h-9 text-xs md:text-sm whitespace-nowrap min-w-[100px]"
 						>
 							Отмена
 						</DenteButton>
@@ -128,7 +128,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							data-testid="btn-save-patient-card"
 							onClick={onSave}
 							disabled={false}
-							className="flex-1 sm:flex-none min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-6 text-xs sm:text-sm rounded-xl sm:rounded-lg shadow-sm whitespace-nowrap min-w-[130px]"
+							className="flex-1 sm:flex-none min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-6 text-xs md:text-sm rounded-xl md:rounded-lg shadow-sm whitespace-nowrap min-w-[130px]"
 						>
 							<span data-testid="patient-studio-primary-cta">
 								{saveState === "saving" ? "Сохранение..." : "Сохранить"}

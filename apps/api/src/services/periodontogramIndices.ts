@@ -45,8 +45,8 @@ export interface ComputedPeriodontogramIndices {
 	probed_cal_mean_mm: number;
 	actual_probed_sites_count: number;
 	deep_pockets_count: number;
-	ohi_s: number;
-	pma: number;
+	ohi_s: number | null;
+	pma: number | null;
 	psr: number;
 	total_teeth_examined: number;
 	total_sites_probed: number;
@@ -90,8 +90,8 @@ export function computeSnapshotIndices(
 			probed_cal_mean_mm: 0,
 			actual_probed_sites_count: 0,
 			deep_pockets_count: 0,
-			ohi_s: 0,
-			pma: 0,
+			ohi_s: null,
+			pma: null,
 			psr: 0,
 			total_teeth_examined: 0,
 			total_sites_probed: 0,

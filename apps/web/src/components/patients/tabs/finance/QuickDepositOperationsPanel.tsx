@@ -91,7 +91,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 							aria-pressed={targetWallet === "personal"}
 							data-testid="btn-target-personal"
 							onClick={() => setTargetWallet("personal")}
-							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
+							className={`flex-1 min-w-fit min-h-[44px] md:min-h-[36px] px-3 rounded-xl md:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
 								targetWallet === "personal"
 									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
 									: ""
@@ -107,7 +107,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 							aria-pressed={targetWallet === "family"}
 							data-testid="btn-target-family"
 							onClick={() => setTargetWallet("family")}
-							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
+							className={`flex-1 min-w-fit min-h-[44px] md:min-h-[36px] px-3 rounded-xl md:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
 								targetWallet === "family"
 									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
 									: ""
@@ -129,7 +129,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 							aria-pressed={paymentMethod === "card"}
 							data-testid="btn-method-card"
 							onClick={() => setPaymentMethod("card")}
-							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+							className={`flex-1 min-w-fit min-h-[44px] md:min-h-[36px] px-2.5 rounded-xl md:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
 								paymentMethod === "card"
 									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
 									: ""
@@ -145,7 +145,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 							aria-pressed={paymentMethod === "cash"}
 							data-testid="btn-method-cash"
 							onClick={() => setPaymentMethod("cash")}
-							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+							className={`flex-1 min-w-fit min-h-[44px] md:min-h-[36px] px-2.5 rounded-xl md:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
 								paymentMethod === "cash"
 									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
 									: ""
@@ -161,7 +161,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 							aria-pressed={paymentMethod === "sbp"}
 							data-testid="btn-method-sbp"
 							onClick={() => setPaymentMethod("sbp")}
-							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+							className={`flex-1 min-w-fit min-h-[44px] md:min-h-[36px] px-2.5 rounded-xl md:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
 								paymentMethod === "sbp"
 									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
 									: ""
@@ -178,17 +178,17 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<span className="text-xs font-medium text-[var(--ink-muted)]">{activeMode === "topup" ? "Сумма пополнения" : "Сумма списания"}</span>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
-						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}>
+						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}>
 							<span>{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
 						</DenteButton>
 					)) : (
 						<>
 							{PRESET_CHARGE_AMOUNTS.map((amt) => (
-								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
+								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
 									<span>−{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
 								</DenteButton>
 							))}
-							<DenteButton key="all" type="button" variant="secondary" multiline data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs [&>span:last-child]:w-auto">
+							<DenteButton key="all" type="button" variant="secondary" multiline data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="min-h-[44px] md:min-h-[36px] px-3 rounded-xl md:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs [&>span:last-child]:w-auto">
 								Весь аванс ({formatKopecksHumanRu(rublesToKopecks(personalBalance))})
 							</DenteButton>
 						</>
@@ -212,7 +212,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 					containerClassName="flex-1 min-w-[200px]"
 					className="font-sans tabular-nums font-medium"
 				/>
-				<DenteButton type="submit" variant="secondary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="w-full sm:w-auto min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium gap-2 shadow-xs whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
+				<DenteButton type="submit" variant="secondary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="w-full sm:w-auto min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-4 rounded-xl md:rounded-lg text-sm font-medium gap-2 shadow-xs whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
 					<span>{activeMode === "topup" ? "Внести на счёт" : "Списать со счёта"}</span>
 				</DenteButton>
 			</form>

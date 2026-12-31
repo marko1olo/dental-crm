@@ -25,7 +25,7 @@ export const EmergencyCareAlertBanner: React.FC = () => {
 							"info",
 						);
 					}}
-					className="min-h-[44px] sm:min-h-[32px] px-3 bg-[var(--paper)]! hover:bg-[var(--paper-soft)]! border-[var(--warn-border)]! text-[var(--warn-fg)]! font-bold text-xs gap-1.5 shadow-xs"
+					className="min-h-[44px] md:min-h-[32px] px-3 bg-[var(--paper)]! hover:bg-[var(--paper-soft)]! border-[var(--warn-border)]! text-[var(--warn-fg)]! font-bold text-xs gap-1.5 shadow-xs"
 					title="Разрешить запись пациента с острой болью"
 					leftIcon={<Zap size={14} className="text-current shrink-0" aria-hidden="true" />}
 				>

@@ -518,3 +518,14 @@ export function isSomaticTextPhysiologicalNorm(text?: string | null): boolean {
 
 	return hasNormIndicator && !hasActiveContraindication;
 }
+
+/**
+ * Class-A input-matcher triggers (matching clinician-typed procedure strings,
+ * never displayed in UI labels). Centralized in @dental/shared per Mandate 8x/8ap.
+ */
+export const PROCEDURE_SAFETY_INPUT_TRIGGERS = {
+	pacemakerUltrasonicKeywords: ["ультразвук", "скейлинг", "чистк"],
+	pacemakerAirAbrasiveRegex: /(?<![\p{L}\p{N}_])air[\s-]*flow(?![\p{L}\p{N}_])/iu,
+	epinephrineBrandKeywords: ["ультракаин д-с", "ультракаин форте", "убистезин", "септанест"],
+	articaineSulfiteKeywords: ["ультракаин", "убистезин", "септанест"],
+} as const;

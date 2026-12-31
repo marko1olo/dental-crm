@@ -1,4 +1,11 @@
+import { PROCEDURE_SAFETY_INPUT_TRIGGERS } from "@dental/shared";
 import type { ClinicalSafetySeverity, PatientClinicalSafetyProfile } from "../safetyMath";
+
+const PACEMAKER_US_RE = /(?<![\p{L}\p{N}_])уз[-–\s]/iu;
+const CT_XRAY_RE = /(?<![\p{L}\p{N}_])(?:кт|клкт|оптг|панорам\p{L}*)(?![\p{L}\p{N}_])/iu;
+const IODINE_RE = /(?<![\p{L}\p{N}_])йод\p{L}*/iu;
+const ADRENALINE_RE = /(?<![\p{L}\p{N}_])(?:адреналин\p{L}*|эпинефрин\p{L}*)/iu;
+const RETRACTION_RE = /(?<![\p{L}\p{N}_])ретракцион\p{L}*/iu;
 
 export function checkProcedureSafety(
 	procedureName: string,
@@ -27,7 +34,12 @@ export function checkProcedureSafety(
 	};
 
 	check(
-		Boolean(profile.hasPacemakerExs && (pLower.includes("ультразвук") || pLower.includes("уз-") || pLower.includes("скейлинг") || pLower.includes("air-flow") || pLower.includes("чистк"))),
+		Boolean(
+			profile.hasPacemakerExs &&
+				(PACEMAKER_US_RE.test(pLower) ||
+					PROCEDURE_SAFETY_INPUT_TRIGGERS.pacemakerAirAbrasiveRegex.test(pLower) ||
+					PROCEDURE_SAFETY_INPUT_TRIGGERS.pacemakerUltrasonicKeywords.some((kw) => pLower.includes(kw))),
+		),
 		"Ультразвуковой скейлинг абсолютно запрещен при наличии электрокардиостимулятора (ЭКС) из-за риска срыва ритма!",
 		"Провести профессиональную гигиену ручными кюретами Грейси (Gracey) и полировочными пастами.",
 	);
@@ -48,7 +60,7 @@ export function checkProcedureSafety(
 		false,
 	);
 	check(
-		Boolean(profile.pregnancyTrimester === "trimester_1" && (pLower.includes("кт") || pLower.includes("клкт") || pLower.includes("панорам") || pLower.includes("оптг"))),
+		Boolean(profile.pregnancyTrimester === "trimester_1" && CT_XRAY_RE.test(pLower)),
 		"Компьютерная томография (КТ/ОПТГ) в 1-м триместре беременности несет тератогенный риск и запрещена!",
 		"Отложить до 2-го триместра либо при острой боли выполнить прицельный снимок на визиографе с двойным свинцовым фартуком.",
 	);
@@ -58,17 +70,31 @@ export function checkProcedureSafety(
 		"Использовать аппликационный Лидокаин-гель 2–5% (при отсутствии аллергии на лидокаин) либо контактное охлаждение.",
 	);
 	check(
-		Boolean(profile.hasIodineAllergy && (pLower.includes("йод") || pLower.includes("бетадин") || pLower.includes("метапекс") || pLower.includes("альвожил") || pLower.includes("йодинол") || pLower.includes("йодоформ"))),
+		Boolean(profile.hasIodineAllergy && (IODINE_RE.test(pLower) || pLower.includes("бетадин") || pLower.includes("метапекс") || pLower.includes("альвожил"))),
 		"Препараты йода, йодоформные пасты и антисептические альвеолярные повязки противопоказаны при аллергии на йод.",
 		"Использовать Хлоргексидин 0.05–0.2%, Мирамистин 0.01%, чистый гидроксид кальция без йодоформа.",
 	);
 	check(
-		Boolean(profile.hasPheochromocytoma && (pLower.includes("адреналин") || pLower.includes("эпинефрин") || pLower.includes("1:100") || pLower.includes("1:200") || pLower.includes("ультракаин д-с") || pLower.includes("ретракцион"))),
+		Boolean(
+			profile.hasPheochromocytoma &&
+				(ADRENALINE_RE.test(pLower) ||
+					pLower.includes("1:100") ||
+					pLower.includes("1:200") ||
+					pLower.includes(PROCEDURE_SAFETY_INPUT_TRIGGERS.epinephrineBrandKeywords[0]) ||
+					RETRACTION_RE.test(pLower)),
+		),
 		"Анестетики и ретракционные нити с адреналином/эпинефрином абсолютно противопоказаны при феохромоцитоме (угроза смертельного криза)!",
 		"Использовать мепивакаин 3% без вазоконстриктора и безадреналиновые ретракционные нити.",
 	);
 	check(
-		Boolean((profile.hasSevereHypertensionStage3 || profile.hasThyrotoxicosis || profile.takesBetaBlockers) && (pLower.includes("адреналин") || pLower.includes("эпинефрин") || pLower.includes("1:100") || pLower.includes("1:200") || pLower.includes("ультракаин д-с") || pLower.includes("ультракаин форте") || pLower.includes("убистезин") || pLower.includes("септанест") || (pLower.includes("ретракцион") && pLower.includes("нить")))),
+		Boolean(
+			(profile.hasSevereHypertensionStage3 || profile.hasThyrotoxicosis || profile.takesBetaBlockers) &&
+				(ADRENALINE_RE.test(pLower) ||
+					pLower.includes("1:100") ||
+					pLower.includes("1:200") ||
+					PROCEDURE_SAFETY_INPUT_TRIGGERS.epinephrineBrandKeywords.some((kw) => pLower.includes(kw)) ||
+					(RETRACTION_RE.test(pLower) && pLower.includes("нить"))),
+		),
 		"Препараты и ретракционные нити с адреналином абсолютно противопоказаны при кризовом АД, тиреотоксикозе или терапии бета-блокаторами!",
 		"Препарат выбора: мепивакаин 3% без вазоконстриктора. Безадреналиновые ретракционные нити.",
 	);
@@ -83,7 +109,11 @@ export function checkProcedureSafety(
 		"Использовать артикаин при отсутствии аллергии на артикаин и сульфиты.",
 	);
 	check(
-		Boolean((profile.hasSulfiteAllergy || profile.hasSulfitesAllergy) && (pLower.includes("ультракаин") || pLower.includes("убистезин") || pLower.includes("септанест") || pLower.includes("адреналин") || pLower.includes("эпинефрин"))),
+		Boolean(
+			(profile.hasSulfiteAllergy || profile.hasSulfitesAllergy) &&
+				(PROCEDURE_SAFETY_INPUT_TRIGGERS.articaineSulfiteKeywords.some((kw) => pLower.includes(kw)) ||
+					ADRENALINE_RE.test(pLower)),
+		),
 		"Анестетики с адреналином содержат сульфиты (метабисульфит) в качестве антиоксиданта и противопоказаны при аллергии на сульфиты!",
 		"Препарат выбора: мепивакаин 3% без вазоконстриктора и сульфитов.",
 	);

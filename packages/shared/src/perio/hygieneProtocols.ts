@@ -32,12 +32,14 @@ export function calculateCombinedHygieneReport(
 
 	const lines: string[] = [
 		`КЛИНИЧЕСКИЕ ИНДЕКСЫ ГИГИЕНЫ И СОСТОЯНИЯ ПАРОДОНТА:`,
-		`• Индекс гигиены Грина-Вермиллиона: ${ohiS.ratingText} (налет DI-S: ${ohiS.debrisScore}, камень CI-S: ${ohiS.calculusScore}).`,
+		`• Индекс гигиены Грина-Вермиллиона: ${ohiS.ratingText}${ohiS.debrisScore !== null && ohiS.calculusScore !== null ? ` (налет DI-S: ${ohiS.debrisScore}, камень CI-S: ${ohiS.calculusScore})` : ""}.`,
 		`• Индекс воспаления десны PMA (Парма): ${pma.ratingText}.`,
 		`• Комплексный периодонтальный индекс (КПИ Леуса): ${kpi.ratingText}.`,
 	];
 
-	if (ohiS.totalScore <= 0.6 && pma.pmaPercent === 0 && kpi.kpiScore === 0) {
+	if (ohiS.totalScore === null || pma.pmaPercent === null) {
+		lines.push(`Заключение: Индексы гигиены не измерены — оцените индексные зубы при осмотре.`);
+	} else if (ohiS.totalScore <= 0.6 && pma.pmaPercent === 0 && kpi.kpiScore === 0) {
 		lines.push(`Заключение: Гигиеническое состояние полости рта оптимальное, ткани пародонта интактны.`);
 	} else {
 		lines.push(`Рекомендовано: Проведение контролируемой индивидуальной гигиены, обучение технике чистки зубов Bass/Stillman, курс противовоспалительной терапии.`);

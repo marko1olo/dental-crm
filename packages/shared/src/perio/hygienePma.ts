@@ -10,11 +10,11 @@ import type { HygieneToothAssessment } from "./hygieneConfig.js";
 export type PmaSeverityGrade = "intact" | "mild" | "moderate" | "severe";
 
 export interface PmaResult {
-	readonly pmaPercent: number;
+	readonly pmaPercent: number | null;
 	readonly totalPoints: number;
 	readonly maxPossiblePoints: number;
 	readonly assessedTeethCount: number;
-	readonly severity: PmaSeverityGrade;
+	readonly severity: PmaSeverityGrade | "unmeasured";
 	readonly ratingText: string;
 	readonly isHealthy: boolean;
 }
@@ -38,9 +38,9 @@ export function calculatePmaScore(
 
 	if (assessedTeethCount === 0) {
 		return {
-			pmaPercent: 0, totalPoints: 0, maxPossiblePoints: 0,
-			assessedTeethCount: 0, severity: "intact",
-			ratingText: "PMA = 0% (Десна здорова, воспаление отсутствует)", isHealthy: true,
+			pmaPercent: null, totalPoints: 0, maxPossiblePoints: 0,
+			assessedTeethCount: 0, severity: "unmeasured",
+			ratingText: "PMA: не измерено", isHealthy: false,
 		};
 	}
 

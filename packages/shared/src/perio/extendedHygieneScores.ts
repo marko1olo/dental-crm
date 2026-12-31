@@ -35,7 +35,10 @@ export function calculateSilnessLoeScore(
 		}
 	}
 
-	const avg = count > 0 ? Math.round((total * 10) / count) / 10 : 0;
+	if (count === 0) {
+		return { score: null, ratingText: "Silness-Löe: не измерено", evaluation: "unmeasured", isOptimal: false };
+	}
+	const avg = Math.round((total * 10) / count) / 10;
 	let evaluation: "excellent" | "good" | "moderate" | "poor" = "excellent";
 	let ratingText = "Silness-Löe = 0.0 (Налет отсутствует / норма)";
 
@@ -72,7 +75,10 @@ export function calculateFedorovVolodkinaScore(
 		}
 	}
 
-	const avg = count > 0 ? Math.round((total * 10) / count) / 10 : 1.0;
+	if (count === 0) {
+		return { score: null, ratingText: "Федорова-Володкиной: не измерено", evaluation: "unmeasured", isOptimal: false };
+	}
+	const avg = Math.round((total * 10) / count) / 10;
 	let evaluation: "good" | "moderate" | "poor" | "bad" | "severe" = "good";
 	let ratingText = "Федорова-Володкиной = 1.0 (Хорошая гигиена / норма)";
 
@@ -104,7 +110,10 @@ export function calculatePhpScore(
 		}
 	}
 
-	const avg = count > 0 ? Math.round((total * 10) / count) / 10 : 0.0;
+	if (count === 0) {
+		return { score: null, ratingText: "PHP: не измерено", evaluation: "unmeasured", isOptimal: false };
+	}
+	const avg = Math.round((total * 10) / count) / 10;
 	let evaluation: "excellent" | "good" | "moderate" | "poor" = "excellent";
 	let ratingText = "PHP = 0.0 (Отличная гигиена / норма)";
 

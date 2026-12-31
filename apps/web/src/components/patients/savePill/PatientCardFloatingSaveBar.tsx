@@ -82,7 +82,7 @@ export const PatientCardFloatingSaveBar: React.FC<PatientCardFloatingSaveBarProp
 					type="button"
 					variant="primary"
 					onClick={handleSaveClick}
-					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
+					className="min-h-[44px] md:min-h-[36px] h-11 md:h-9 px-4 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
 					data-testid="patient-card-save-floating-btn"
 					leftIcon={<Save size={14} className="shrink-0" />}
 				>

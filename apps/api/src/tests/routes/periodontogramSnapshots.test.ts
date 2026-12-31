@@ -56,8 +56,8 @@ describe("Periodontogram Clinical Indices & SEPA Calculator (ADR 0013)", () => {
 		assert.equal(indices.pi_pct, 0);
 		assert.equal(indices.cal_mean_mm, 0);
 		assert.equal(indices.deep_pockets_count, 0);
-		assert.equal(indices.ohi_s, 0);
-		assert.equal(indices.pma, 0);
+		assert.equal(indices.ohi_s, null);
+		assert.equal(indices.pma, null);
 		assert.equal(indices.psr, 0);
 	});
 

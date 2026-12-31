@@ -10,11 +10,11 @@ import type { HygieneToothAssessment } from "./hygieneConfig.js";
 export type OhiSGrade = "excellent" | "good" | "moderate" | "poor" | "severe";
 
 export interface OhiSResult {
-	readonly debrisScore: number;
-	readonly calculusScore: number;
-	readonly totalScore: number;
+	readonly debrisScore: number | null;
+	readonly calculusScore: number | null;
+	readonly totalScore: number | null;
 	readonly ratingText: string;
-	readonly clinicalEvaluation: OhiSGrade;
+	readonly clinicalEvaluation: OhiSGrade | "unmeasured";
 	readonly assessedTeethCount: number;
 	readonly isOptimal: boolean;
 }
@@ -45,9 +45,9 @@ export function calculateOhiSScore(
 	const assessedTeethCount = Math.max(debrisCount, calculusCount);
 	if (assessedTeethCount === 0) {
 		return {
-			debrisScore: 0, calculusScore: 0, totalScore: 0,
-			ratingText: "OHI-S = 0 (Норма / осмотр не проводился)",
-			clinicalEvaluation: "excellent", assessedTeethCount: 0, isOptimal: true,
+			debrisScore: null, calculusScore: null, totalScore: null,
+			ratingText: "OHI-S: не измерено",
+			clinicalEvaluation: "unmeasured", assessedTeethCount: 0, isOptimal: false,
 		};
 	}
 

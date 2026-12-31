@@ -54,7 +54,7 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-fedorov"
 					onClick={onSetIdealFedorov}
-					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90"
+					className="max-md:min-h-[44px] h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--ok-fg)]/30! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
 					✓ Окрашивания нет (1.0)
 				</DenteButton>
@@ -82,7 +82,7 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
 										aria-pressed={current === val}
-										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+										className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-0 text-xs md:text-[10px] font-bold rounded ${
 											current === val ? "shadow-xs" : "hover:bg-[var(--paper-soft)]"
 										}`}
 										title={`${val} балл: ${val === 1 ? "нет" : val === 2 ? "1/4" : val === 3 ? "1/2" : val === 4 ? "3/4" : "вся"}`}
@@ -131,8 +131,8 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 							pmaResult.pmaPercent === null
 								? "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 								: pmaResult.isHealthy
-									? "border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)]"
-									: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
+									? "border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+									: "border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 						}`}
 					>
 						{pmaResult.ratingText}
@@ -144,7 +144,7 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-pma"
 					onClick={onSetIdealPma}
-					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)] hover:opacity-90"
+					className="max-md:min-h-[44px] h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--ok-fg)]/30! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
 					✓ Десна здорова (0%)
 				</DenteButton>
@@ -172,9 +172,9 @@ export const HygienePmaTab: React.FC<HygienePmaTabProps> = ({
 										size="sm"
 										onClick={() => onUpdateTooth(t, val)}
 										aria-pressed={current === val}
-										className={`h-10 sm:h-7 min-h-[44px] sm:min-h-[28px] px-0 text-xs sm:text-[10px] font-bold rounded ${
+										className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-0 text-xs md:text-[10px] font-bold rounded ${
 											current === val
-												? "bg-[var(--danger)] hover:bg-[var(--danger)] text-white border-[var(--danger)] shadow-xs"
+												? "bg-[var(--bad-bg)]! hover:bg-[var(--bad-bg)]! text-[var(--bad-fg)]! border-[var(--bad-fg)]/70! ring-1 ring-[var(--bad-fg)]/35 shadow-2xs"
 												: "hover:bg-[var(--paper-soft)]"
 										}`}
 										aria-label={`Зуб ${t} воспаление ${val}`}

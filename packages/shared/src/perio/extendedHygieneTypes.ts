@@ -14,22 +14,22 @@ export interface ExtendedToothAssessment extends HygieneToothAssessment {
 }
 
 export interface SilnessLoeResult {
-	readonly score: number;
+	readonly score: number | null;
 	readonly ratingText: string;
-	readonly evaluation: "excellent" | "good" | "moderate" | "poor";
+	readonly evaluation: "excellent" | "good" | "moderate" | "poor" | "unmeasured";
 	readonly isOptimal: boolean;
 }
 
 export interface FedorovVolodkinaResult {
-	readonly score: number;
+	readonly score: number | null;
 	readonly ratingText: string;
-	readonly evaluation: "good" | "moderate" | "poor" | "bad" | "severe";
+	readonly evaluation: "good" | "moderate" | "poor" | "bad" | "severe" | "unmeasured";
 	readonly isOptimal: boolean;
 }
 
 export interface PhpResult {
-	readonly score: number;
+	readonly score: number | null;
 	readonly ratingText: string;
-	readonly evaluation: "excellent" | "good" | "moderate" | "poor";
+	readonly evaluation: "excellent" | "good" | "moderate" | "poor" | "unmeasured";
 	readonly isOptimal: boolean;
 }
