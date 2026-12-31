@@ -29,15 +29,17 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
       <div className="flex items-center justify-between gap-1 border-b border-[var(--line)] pb-2">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <span className="font-extrabold text-[13px] text-[var(--ink)] font-mono flex items-center gap-1">
-            <Clock size={13} className="text-sky-600 dark:text-sky-400 shrink-0" />
+            <Clock size={13} className="text-[var(--info-fg)] shrink-0" aria-hidden="true" />
             <span>{`${aStart} – ${aEnd}`}</span>
           </span>
           <span className="text-[11px] font-medium text-[var(--muted)]">
             {`(${durationMin} мин)`}
           </span>
           {isCito && (
-            <span className="text-[11px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-extrabold">
-              СРОЧНО
+            <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] font-bold">
+                Срочно
+              </span>
             </span>
           )}
         </div>
@@ -57,14 +59,14 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
       <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2 text-[11px]">
           <span className="text-[var(--muted)] flex items-center gap-1 shrink-0 pt-0.5">
-            <Armchair size={12} className="text-[var(--primary-text)] shrink-0" />
+            <Armchair size={12} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
             <span>Кабинет / Кресло:</span>
           </span>
           <span className="font-bold text-[var(--ink)] text-right leading-snug">{chairName}</span>
         </div>
         <div className="flex items-center justify-between gap-1 text-[11px]">
           <span className="text-[var(--muted)] flex items-center gap-1">
-            <User size={12} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <User size={12} className="text-[var(--violet-700)] shrink-0" aria-hidden="true" />
             <span>Лечащий врач:</span>
           </span>
           <span className="font-bold text-[var(--ink)] truncate max-w-[170px]" title={docName}>

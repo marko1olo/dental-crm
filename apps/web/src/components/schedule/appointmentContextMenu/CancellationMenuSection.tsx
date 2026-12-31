@@ -203,25 +203,27 @@ export function CancellationMenuSection({
 				Отменить приём
 			</DenteButton>
 			{isRefusalReasonsOpen && (
-				<div className="p-1 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-0.5 my-1 max-h-[190px] overflow-y-auto [scrollbar-width:thin]" data-testid="appointment-card-refusal-reasons-dropdown">
-					<div className="text-[11px] font-semibold text-rose-800 dark:text-rose-200 px-1">Причины отмены:</div>
-					{APPOINTMENT_REFUSAL_REASONS_CATALOG.map((refuse) => (
-						<DenteButton
-							key={refuse.id}
-							variant="ghost"
-							size="sm"
-							fullWidth
-							onClick={() => {
-								const statusToSet = refuse.code.startsWith("no_show") ? "no_show" : "cancelled";
-								void runCancellationWithWaitlistOffer(statusToSet, `[Отмена: ${refuse.nameRu}]`);
-							}}
-							className="justify-start text-[11px] text-[var(--ink)]"
-							data-testid={`appointment-card-refusal-reason-${refuse.code}`}
-							title={`${refuse.nameRu} (${refuse.responsibility === "clinic" ? "Клиника" : refuse.responsibility === "patient" ? "Пациент" : "Система"})`}
-						>
-							{refuse.nameRu}
-						</DenteButton>
-					))}
+				<div className="rounded-xl bg-[var(--paper)] my-1">
+					<div className="p-1 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] space-y-0.5 max-h-[190px] overflow-y-auto [scrollbar-width:thin]" data-testid="appointment-card-refusal-reasons-dropdown">
+						<div className="text-[11px] font-semibold text-[var(--bad-fg)] px-1">Причины отмены:</div>
+						{APPOINTMENT_REFUSAL_REASONS_CATALOG.map((refuse) => (
+							<DenteButton
+								key={refuse.id}
+								variant="ghost"
+								size="sm"
+								fullWidth
+								onClick={() => {
+									const statusToSet = refuse.code.startsWith("no_show") ? "no_show" : "cancelled";
+									void runCancellationWithWaitlistOffer(statusToSet, `[Отмена: ${refuse.nameRu}]`);
+								}}
+								className="justify-start text-[11px] text-[var(--ink)]"
+								data-testid={`appointment-card-refusal-reason-${refuse.code}`}
+								title={`${refuse.nameRu} (${refuse.responsibility === "clinic" ? "Клиника" : refuse.responsibility === "patient" ? "Пациент" : "Система"})`}
+							>
+								{refuse.nameRu}
+							</DenteButton>
+						))}
+					</div>
 				</div>
 			)}
 			<DenteButton

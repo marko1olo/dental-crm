@@ -53,16 +53,20 @@ export function checkQuantumQuanta(
         if (isCito || allowCitoOverbooking) {
           return { hasCollision: true, isCitoOverbooking: true, conflictType: "doctor", conflictingEntity: docAppt, message: `Острая боль (CITO): наложение приёма врача ${doctorName} допустимо` };
         }
-        const docTitle = doctorName && doctorName !== "Врач" ? `Врач ${doctorName}` : "Врач";
-        return { hasCollision: true, conflictType: "doctor", conflictingEntity: docAppt, message: `${docTitle} уже ведет прием (занят) в ${formatMinutesToTime(q)}.` };
+        const trimmedDocName = doctorName.trim();
+        const docTitle = trimmedDocName && trimmedDocName !== "Врач" ? `Врач ${trimmedDocName}` : "Врач";
+        return { hasCollision: true, conflictType: "doctor", conflictingEntity: docAppt, message: `${docTitle} уже ведёт приём в ${formatMinutesToTime(q)}.` };
       }
     }
 
     if (patientId) {
       const patAppt = patientOccupancy.get(patientId)?.get(q);
       if (patAppt && (!excludeAppointmentId || patAppt.id !== excludeAppointmentId)) {
-        const patTitle = patientName.trim() ? `Пациент ${patientName.trim()}` : "Выбранный пациент";
-        return { hasCollision: true, conflictType: "patient", conflictingEntity: patAppt, message: `${patTitle} уже записан(а) на прием в ${formatMinutesToTime(q)}.` };
+        const trimmedPatientName = patientName.trim();
+        const message = trimmedPatientName
+          ? `Пациент ${trimmedPatientName} — уже есть запись на приём в ${formatMinutesToTime(q)}.`
+          : `Пациент уже записан на приём в ${formatMinutesToTime(q)}.`;
+        return { hasCollision: true, conflictType: "patient", conflictingEntity: patAppt, message };
       }
     }
   }

@@ -37,36 +37,36 @@ export function DoctorCalendarSyncTokenRotation({
 					</DenteButton>
 				</div>
 			) : (
-				<div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2.5 animate-in fade-in duration-100">
-					<div className="flex items-start gap-2.5">
-						<AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-						<div className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
-							<span className="font-bold">Внимание:</span> все ранее
-							подключенные устройства и календари потеряют доступ к расписанию
-							до тех пор, пока вы не вставите в них новую ссылку.
+				<div className="rounded-2xl bg-[var(--paper)]">
+					<div className="p-3.5 rounded-2xl bg-[var(--bad-bg)] border border-[var(--bad-line)] space-y-2.5 animate-in fade-in duration-100">
+						<div className="flex items-start gap-2.5">
+							<AlertTriangle className="w-4 h-4 text-[var(--bad-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+							<div className="text-xs text-[var(--bad-fg)] leading-relaxed">
+								Старая ссылка перестанет работать сразу — обновите её в подключённых календарях после выпуска новой.
+							</div>
 						</div>
-					</div>
-					<div className="flex justify-end gap-2 flex-wrap">
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							onClick={() => setShowWarning(false)}
-							disabled={isRotating}
-						>
-							Отмена
-						</DenteButton>
-						<DenteButton
-							variant="destructive"
-							size="sm"
-							loading={isRotating}
-							onClick={async () => {
-								await onRotateToken();
-								setShowWarning(false);
-							}}
-							leftIcon={<Key />}
-						>
-							Подтвердить отзыв и выпустить новый ключ
-						</DenteButton>
+						<div className="flex justify-end gap-2 flex-wrap">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={() => setShowWarning(false)}
+								disabled={isRotating}
+							>
+								Отмена
+							</DenteButton>
+							<DenteButton
+								variant="destructive"
+								size="sm"
+								loading={isRotating}
+								onClick={async () => {
+									await onRotateToken();
+									setShowWarning(false);
+								}}
+								leftIcon={<Key className="text-current shrink-0" />}
+							>
+								Выпустить новую ссылку
+							</DenteButton>
+						</div>
 					</div>
 				</div>
 			)}

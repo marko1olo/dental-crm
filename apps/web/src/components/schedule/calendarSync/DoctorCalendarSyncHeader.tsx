@@ -10,20 +10,22 @@ export function DoctorCalendarSyncHeader({
 	onClose,
 }: DoctorCalendarSyncHeaderProps) {
 	return (
-		<div className="p-4 sm:p-5 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between">
-			<div className="flex items-center gap-3">
-				<div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
-					<Calendar className="w-5 h-5" aria-hidden="true" />
+		<div className="p-4 sm:p-5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3">
+			<div className="flex items-center gap-3 min-w-0">
+				<div className="rounded-2xl bg-[var(--paper)] shrink-0">
+					<div className="w-10 h-10 rounded-2xl bg-[var(--warn-bg)] text-[var(--warn-fg)] flex items-center justify-center border border-[var(--warn-border)]">
+						<Calendar className="w-5 h-5 text-current shrink-0" aria-hidden="true" />
+					</div>
 				</div>
-				<div>
+				<div className="min-w-0">
 					<h2
 						id="calendar-sync-modal-title"
 						className="text-base sm:text-lg font-bold text-[var(--ink)] leading-tight"
 					>
 						Синхронизация расписания (iCal / CalDAV)
 					</h2>
-					<p className="text-xs text-[var(--muted,#64748b)] mt-0.5">
-						Яндекс Календарь • Apple Calendar (iPhone/Mac) • Google Календарь
+					<p className="text-xs text-[var(--muted)] mt-0.5">
+						Яндекс Календарь · Apple Calendar (iPhone/Mac) · Google Календарь
 					</p>
 				</div>
 			</div>
@@ -32,10 +34,9 @@ export function DoctorCalendarSyncHeader({
 				variant="ghost"
 				size="md"
 				onClick={onClose}
-				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink)]"
-				style={{ width: "44px", height: "44px", minWidth: "44px", minHeight: "44px" }}
+				className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-[var(--muted)] hover:border-[var(--line)] hover:bg-[var(--paper)] hover:text-[var(--ink)] shrink-0"
 				aria-label="Закрыть окно"
-				leftIcon={<X className="h-5 w-5" />}
+				leftIcon={<X className="h-5 w-5 text-current shrink-0" />}
 			/>
 		</div>
 	);

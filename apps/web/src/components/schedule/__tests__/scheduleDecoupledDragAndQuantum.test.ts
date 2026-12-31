@@ -160,7 +160,7 @@ describe("Schedule Quantum Time Engine & O(1) Collision Index", () => {
       assert.equal(check.hasCollision, true);
       assert.equal(check.conflictType, "doctor");
       assert.equal(check.conflictingEntity?.id, "appt-1");
-      assert.match(check.message ?? "", /Врач уже ведет прием/);
+      assert.match(check.message ?? "", /Врач уже ведёт приём в 09:30\./);
     });
 
     it("detects patient overlap in O(1)", () => {

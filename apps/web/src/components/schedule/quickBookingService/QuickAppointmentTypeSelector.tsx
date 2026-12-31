@@ -15,15 +15,17 @@ export function QuickAppointmentTypeSelector({
     <div className="space-y-1" data-testid="quick-booking-type-selector">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
-          <Sparkles size={14} className="text-[var(--teal-text)]" />
+          <Sparkles size={14} className="text-[var(--teal-text)] shrink-0" aria-hidden="true" />
           <span>Тип приёма</span>
         </span>
         {appointmentType === "emergency" && (
-          <span
-            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold tracking-normal"
-            data-testid="cito-slot-priority-badge-secondary"
-          >
-            Приоритетный слот
+          <span className="inline-flex rounded-md bg-[var(--paper)] shrink-0">
+            <span
+              className="px-2 py-0.5 rounded-md bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] text-xs font-bold tracking-normal"
+              data-testid="cito-slot-priority-badge-secondary"
+            >
+              Приоритетный слот
+            </span>
           </span>
         )}
       </div>
@@ -36,35 +38,39 @@ export function QuickAppointmentTypeSelector({
           const isSelected = appointmentType === preset.type;
           const isEm = preset.isEmergency;
           return (
-            <DenteButton
+            <span
               key={preset.type}
-              type="button"
-              variant={isSelected ? (isEm ? "destructive" : "secondary") : "ghost"}
-              size="sm"
-              fullWidth
-              onClick={() => handleSelectAppointmentType(preset.type)}
-              className={`select-none active:scale-[0.99] ${
-                isSelected
-                  ? isEm
-                    ? "font-semibold text-rose-700 dark:text-rose-200"
-                    : "border-transparent font-semibold text-[var(--ink)] shadow-xs"
-                  : isEm
-                    ? "text-rose-700 hover:bg-rose-500/10 dark:text-rose-200"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-              }`}
-              data-testid={`quick-booking-type-${preset.type}`}
-              aria-pressed={isSelected}
-              title={preset.description}
-              leftIcon={
-                isEm ? (
-                  <Flame size={14} className="shrink-0 text-rose-600 dark:text-rose-300" />
-                ) : isSelected ? (
-                  <Check size={14} className="shrink-0 stroke-[2.5] text-[var(--primary-text)]" />
-                ) : undefined
-              }
+              className={`flex min-w-0 rounded-lg max-md:rounded-xl ${isSelected && isEm ? "bg-[var(--paper)]" : ""}`}
             >
-              {preset.label}
-            </DenteButton>
+              <DenteButton
+                type="button"
+                variant={isSelected ? (isEm ? "destructive" : "secondary") : "ghost"}
+                size="sm"
+                fullWidth
+                onClick={() => handleSelectAppointmentType(preset.type)}
+                className={`select-none active:scale-[0.99] ${
+                  isSelected
+                    ? isEm
+                      ? "font-semibold border-[var(--bad-line)]"
+                      : "border-transparent font-semibold text-[var(--ink)] shadow-xs"
+                    : isEm
+                      ? "text-[var(--bad-fg)] hover:bg-[var(--bad-bg)] hover:border-[var(--bad-line)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                }`}
+                data-testid={`quick-booking-type-${preset.type}`}
+                aria-pressed={isSelected}
+                title={preset.description}
+                leftIcon={
+                  isEm ? (
+                    <Flame size={14} className="shrink-0 text-current" aria-hidden="true" />
+                  ) : isSelected ? (
+                    <Check size={14} className="shrink-0 stroke-[2.5] text-[var(--primary-text)]" aria-hidden="true" />
+                  ) : undefined
+                }
+              >
+                {preset.label}
+              </DenteButton>
+            </span>
           );
         })}
       </div>

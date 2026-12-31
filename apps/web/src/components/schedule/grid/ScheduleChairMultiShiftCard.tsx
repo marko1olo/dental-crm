@@ -82,13 +82,13 @@ export function ScheduleChairMultiShiftCard({
             <div className="flex items-center gap-1 min-w-0 flex-1">
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isMornOnDuty ? "bg-emerald-500" : "bg-[var(--ink-muted)]/40"
+                  isMornOnDuty ? "bg-[var(--ok-fg)]" : "bg-[var(--ink-muted)]/40"
                 }`}
                 title={isMornOnDuty ? "На смене" : "Не на смене"}
               />
               <Sun
                 size={12}
-                className="text-amber-500 shrink-0"
+                className="text-[var(--warn-fg)] shrink-0"
                 aria-hidden="true"
               />
               <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
@@ -105,12 +105,14 @@ export function ScheduleChairMultiShiftCard({
                 <span className="@[250px]:hidden" aria-hidden="true">{mornCompactHours}</span>
               </span>
               {isMornOnDuty && (
-                <span
-                  className="text-[10px] leading-none text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 shrink-0"
-                  data-testid={`chair-duty-morning-badge-${chair.id}`}
-                >
-                  <span className="sr-only">● На смене</span>
-                  На смене
+                <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+                  <span
+                    className="text-[10px] leading-none text-[var(--ok-fg)] font-semibold px-1 py-0.5 rounded bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 shrink-0"
+                    data-testid={`chair-duty-morning-badge-${chair.id}`}
+                  >
+                    <span className="sr-only">● На смене</span>
+                    На смене
+                  </span>
                 </span>
               )}
             </div>
@@ -124,13 +126,13 @@ export function ScheduleChairMultiShiftCard({
             <div className="flex items-center gap-1 min-w-0 flex-1">
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isEveOnDuty ? "bg-emerald-500" : "bg-[var(--ink-muted)]/40"
+                  isEveOnDuty ? "bg-[var(--ok-fg)]" : "bg-[var(--ink-muted)]/40"
                 }`}
                 title={isEveOnDuty ? "На смене" : "Не на смене"}
               />
               <Moon
                 size={12}
-                className="text-indigo-400 shrink-0"
+                className="text-[var(--violet-700)] shrink-0"
                 aria-hidden="true"
               />
               <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
@@ -147,12 +149,14 @@ export function ScheduleChairMultiShiftCard({
                 <span className="@[250px]:hidden" aria-hidden="true">{eveCompactHours}</span>
               </span>
               {isEveOnDuty && (
-                <span
-                  className="text-[10px] leading-none text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 shrink-0"
-                  data-testid={`chair-duty-evening-badge-${chair.id}`}
-                >
-                  <span className="sr-only">● На смене</span>
-                  На смене
+                <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+                  <span
+                    className="text-[10px] leading-none text-[var(--ok-fg)] font-semibold px-1 py-0.5 rounded bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 shrink-0"
+                    data-testid={`chair-duty-evening-badge-${chair.id}`}
+                  >
+                    <span className="sr-only">● На смене</span>
+                    На смене
+                  </span>
                 </span>
               )}
             </div>

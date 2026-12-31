@@ -52,7 +52,7 @@ export const ScheduleMobileSheetHeader: React.FC<
 			}`}
 		>
 			{inChair && (
-				<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary-fg)] animate-ping shrink-0" />
+				<span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
 			)}
 			<span>{statusLabel}</span>
 		</span>

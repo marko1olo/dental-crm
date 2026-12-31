@@ -56,7 +56,7 @@ export function ScheduleSwapPreviewModal({
 						size="md"
 						loading={isSubmitting}
 						onClick={onConfirm}
-						leftIcon={<ArrowLeftRight size={15} />}
+						leftIcon={<ArrowLeftRight size={15} className="text-current shrink-0" aria-hidden="true" />}
 						data-testid="schedule-swap-confirm-btn"
 					>
 						Поменять местами
@@ -94,12 +94,14 @@ export function ScheduleSwapPreviewModal({
 				</div>
 
 				{conflictWarning && (
-					<div
-						className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2"
-						role="alert"
-					>
-						<AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-600" />
-						<span>{conflictWarning}</span>
+					<div className="rounded-xl bg-[var(--paper)]">
+						<div
+							className="p-2.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-xs text-[var(--warn-fg)] flex items-start gap-2"
+							role="alert"
+						>
+							<AlertTriangle size={15} className="shrink-0 mt-0.5 text-current" aria-hidden="true" />
+							<span>{conflictWarning}</span>
+						</div>
 					</div>
 				)}
 			</div>
