@@ -8,6 +8,7 @@ import {
 	formatDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	findIssuedRefundDocumentPaymentIds,
 	findPairedRefundOriginalPaymentIds,
@@ -89,6 +90,51 @@ function addMonthsToYm(ym: string, months: number): string {
 	const y = dt.getUTCFullYear();
 	const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
 	return `${y}-${m}`;
+}
+
+const PURE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TZ_ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+function resolveExpenseDateIso(
+	metadata: unknown,
+	createdAt: Date,
+	timeZone: string,
+): string {
+	const metaDate =
+		metadata && typeof metadata === "object"
+			? Reflect.get(metadata, "expenseDate")
+			: undefined;
+	if (typeof metaDate === "string") {
+		const trimmed = metaDate.trim();
+		if (PURE_ISO_DATE_RE.test(trimmed)) {
+			return trimmed;
+		}
+		if (TZ_ISO_TIMESTAMP_RE.test(trimmed)) {
+			const parsed = new Date(trimmed);
+			if (!Number.isNaN(parsed.getTime())) {
+				return formatDateKeyInTimeZone(parsed, timeZone);
+			}
+		} else if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+			return trimmed.slice(0, 10);
+		}
+	}
+	return formatDateKeyInTimeZone(createdAt, timeZone);
+}
+
+function isPositiveRefundedCandidateRow(p: {
+	status: string;
+	amountKopecks: bigint | null;
+	fiscalReceipt: unknown;
+}): boolean {
+	return (
+		p.status === "refunded" &&
+		(p.amountKopecks ?? 0n) > 0n &&
+		!(
+			p.fiscalReceipt !== null &&
+			typeof p.fiscalReceipt === "object" &&
+			Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+		)
+	);
 }
 
 function enumerateBuckets(
@@ -208,6 +254,15 @@ export async function buildFinancialTimeseries(
 
 	const currentBucketKeys = enumerateBuckets(fromIso, toIso, granularity);
 	const previousBucketKeys = enumerateBuckets(prevFromIso, prevToIso, granularity);
+	const expenseDateSql = sql`CASE
+		WHEN (${cashOperations.metadata}->>'expenseDate') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+			THEN (${cashOperations.metadata}->>'expenseDate')::date
+		WHEN (${cashOperations.metadata}->>'expenseDate') ~* '^\\d{4}-\\d{2}-\\d{2}T.*(Z|[+-]\\d{2}:?\\d{2})$'
+			THEN ((${cashOperations.metadata}->>'expenseDate')::timestamptz AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date
+		WHEN (${cashOperations.metadata}->>'expenseDate') ~ '^\\d{4}-\\d{2}-\\d{2}'
+			THEN left(${cashOperations.metadata}->>'expenseDate', 10)::date
+		ELSE (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date
+	END`;
 	const allExpenses = await tx
 		.select({
 			amountKopecks: cashOperations.amountKopecks,
@@ -233,32 +288,32 @@ export async function buildFinancialTimeseries(
 							OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
 						)
 				)`,
-				sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) >= ${prevFromIso}::date`,
-				sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) <= ${toIso}::date`,
+				sql`${expenseDateSql} >= ${prevFromIso}::date`,
+				sql`${expenseDateSql} <= ${toIso}::date`,
 			),
 		);
 
 	type MutableBucket = {
-		revenueKopecks: number;
-		cashInflowKopecks: number;
-		depositRealizedKopecks: number;
-		expensesKopecks: number;
+		revenueKopecks: bigint;
+		cashInflowKopecks: bigint;
+		depositRealizedKopecks: bigint;
+		expensesKopecks: bigint;
 		paymentsCount: number;
 	};
 
 	const currentMap = new Map<string, MutableBucket>();
 	for (const k of currentBucketKeys) {
 		currentMap.set(k, {
-			revenueKopecks: 0,
-			cashInflowKopecks: 0,
-			depositRealizedKopecks: 0,
-			expensesKopecks: 0,
+			revenueKopecks: 0n,
+			cashInflowKopecks: 0n,
+			depositRealizedKopecks: 0n,
+			expensesKopecks: 0n,
 			paymentsCount: 0,
 		});
 	}
-	const prevRevenueMap = new Map<string, number>();
+	const prevRevenueMap = new Map<string, bigint>();
 	for (const k of previousBucketKeys) {
-		prevRevenueMap.set(k, 0);
+		prevRevenueMap.set(k, 0n);
 	}
 
 	// Читаем платежи keyset-батчами (по id ASC LIMIT 1000) без усечения сумм и риска OOM на 4 ГБ ОЗУ.
@@ -293,16 +348,7 @@ export async function buildFinancialTimeseries(
 		if (batch.length === 0) break;
 
 		const positiveRefundedCandidateIds = batch
-			.filter(
-				(p) =>
-					p.status === "refunded" &&
-					Number(p.amountKopecks ?? 0) > 0 &&
-					!(
-						p.fiscalReceipt !== null &&
-						typeof p.fiscalReceipt === "object" &&
-						Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-					),
-			)
+			.filter((p) => isPositiveRefundedCandidateRow(p))
 			.map((p) => p.id);
 		const pairedRefundParentIds =
 			positiveRefundedCandidateIds.length > 0
@@ -322,14 +368,8 @@ export async function buildFinancialTimeseries(
 				(Reflect.get(p.fiscalReceipt, "calculationMethod") === "advance" ||
 					Reflect.get(p.fiscalReceipt, "isPersonalAdvanceTopup") === true);
 
-			const isPositiveRefundedCandidate =
-				p.status === "refunded" &&
-				Number(p.amountKopecks ?? 0) > 0 &&
-				!(
-					p.fiscalReceipt !== null &&
-					typeof p.fiscalReceipt === "object" &&
-					Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-				);
+			const rawAmountKop = p.amountKopecks ?? 0n;
+			const isPositiveRefundedCandidate = isPositiveRefundedCandidateRow(p);
 			const hasInPlaceFlag =
 				p.fiscalReceipt !== null &&
 				typeof p.fiscalReceipt === "object" &&
@@ -339,7 +379,7 @@ export async function buildFinancialTimeseries(
 				isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
 					? {
 							kind: "payment" as const,
-							signedKopecks: BigInt(Math.max(0, Number(p.amountKopecks ?? 0))),
+							signedKopecks: rawAmountKop > 0n ? rawAmountKop : 0n,
 						}
 					: isPositiveRefundedCandidate &&
 						  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
@@ -350,7 +390,7 @@ export async function buildFinancialTimeseries(
 						: classifyPaymentFlowRecord(p, "flow");
 			if (flow.kind === "ignored") continue;
 
-			const signedKop = Number(flow.signedKopecks);
+			const signedKop = flow.signedKopecks;
 			const isDepositMethod =
 				p.method === "family_wallet" ||
 				p.method === "certificate" ||
@@ -363,10 +403,10 @@ export async function buildFinancialTimeseries(
 				let acc = currentMap.get(bucketKey);
 				if (!acc) {
 					acc = {
-						revenueKopecks: 0,
-						cashInflowKopecks: 0,
-						depositRealizedKopecks: 0,
-						expensesKopecks: 0,
+						revenueKopecks: 0n,
+						cashInflowKopecks: 0n,
+						depositRealizedKopecks: 0n,
+						expensesKopecks: 0n,
 						paymentsCount: 0,
 					};
 					currentMap.set(bucketKey, acc);
@@ -388,7 +428,7 @@ export async function buildFinancialTimeseries(
 				}
 			} else if (dateIso >= prevFromIso && dateIso <= prevToIso) {
 				if (!isAdvanceTopup) {
-					prevRevenueMap.set(bucketKey, (prevRevenueMap.get(bucketKey) ?? 0) + signedKop);
+					prevRevenueMap.set(bucketKey, (prevRevenueMap.get(bucketKey) ?? 0n) + signedKop);
 				}
 			}
 		}
@@ -400,41 +440,47 @@ export async function buildFinancialTimeseries(
 	}
 
 	for (const exp of allExpenses) {
-		const metaDate =
-			exp.metadata && typeof exp.metadata === "object"
-				? Reflect.get(exp.metadata, "expenseDate")
-				: undefined;
-		const dateIso =
-			typeof metaDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(metaDate)
-				? metaDate.slice(0, 10)
-				: formatDateKeyInTimeZone(exp.createdAt, timeZone);
+		const dateIso = resolveExpenseDateIso(exp.metadata, exp.createdAt, timeZone);
 		if (dateIso < fromIso || dateIso > toIso) continue;
 		const bucketKey = resolveBucketKey(dateIso, granularity);
 		const acc = currentMap.get(bucketKey);
-		if (acc) {
-			acc.expensesKopecks += Math.max(0, Number(exp.amountKopecks ?? 0));
+		const rawExpKop = exp.amountKopecks ?? 0n;
+		if (acc && rawExpKop > 0n) {
+			acc.expensesKopecks += rawExpKop;
 		}
 	}
 
 	const timeseries: FinancialTimeseriesPoint[] = currentBucketKeys.map((bucketKey, idx) => {
 		const acc = currentMap.get(bucketKey) ?? {
-			revenueKopecks: 0,
-			cashInflowKopecks: 0,
-			depositRealizedKopecks: 0,
-			expensesKopecks: 0,
+			revenueKopecks: 0n,
+			cashInflowKopecks: 0n,
+			depositRealizedKopecks: 0n,
+			expensesKopecks: 0n,
 			paymentsCount: 0,
 		};
 		const prevKey = previousBucketKeys[idx];
-		const previousPeriodKopecks = prevKey ? (prevRevenueMap.get(prevKey) ?? 0) : 0;
+		const previousPeriodBigInt = prevKey ? (prevRevenueMap.get(prevKey) ?? 0n) : 0n;
 		return {
 			bucketKey,
 			label: formatBucketLabel(bucketKey, granularity),
-			revenueKopecks: acc.revenueKopecks,
-			cashInflowKopecks: acc.cashInflowKopecks,
-			depositRealizedKopecks: acc.depositRealizedKopecks,
-			expensesKopecks: acc.expensesKopecks,
-			netProfitKopecks: acc.revenueKopecks - acc.expensesKopecks,
-			previousPeriodKopecks,
+			revenueKopecks: requireSafeKopecksNumber(acc.revenueKopecks, "timeseries.revenueKopecks"),
+			cashInflowKopecks: requireSafeKopecksNumber(
+				acc.cashInflowKopecks,
+				"timeseries.cashInflowKopecks",
+			),
+			depositRealizedKopecks: requireSafeKopecksNumber(
+				acc.depositRealizedKopecks,
+				"timeseries.depositRealizedKopecks",
+			),
+			expensesKopecks: requireSafeKopecksNumber(acc.expensesKopecks, "timeseries.expensesKopecks"),
+			netProfitKopecks: requireSafeKopecksNumber(
+				acc.revenueKopecks - acc.expensesKopecks,
+				"timeseries.netProfitKopecks",
+			),
+			previousPeriodKopecks: requireSafeKopecksNumber(
+				previousPeriodBigInt,
+				"timeseries.previousPeriodKopecks",
+			),
 			paymentsCount: acc.paymentsCount,
 		};
 	});

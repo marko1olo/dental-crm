@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import {
 	imagingStudies,
@@ -10,6 +11,7 @@ import {
 	patients,
 	payments,
 	serviceCatalogItems,
+	staffSessions,
 	toothStates,
 	treatmentItems,
 	treatmentPlanItemsNew,
@@ -20,21 +22,36 @@ import {
 	warrantyCertificates,
 	xrayScans,
 } from "../../../db/schema.js";
-import { authTokenSecret } from "../../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../../security/identity.js";
+import { signTokenWithKeyRing } from "../../../security/keyRing.js";
+import {
+	hashSessionToken,
+	issueStaffSession,
+} from "../../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../../tests/support/rlsTesterRole.js";
 import { createTenantTestApp } from "../../../tests/support/tenantTestApp.js";
-import { signToken } from "../../../utils/cryptoHelper.js";
 import { registerOdontogramRoutes } from "../index.js";
 import { fetchToothConnectionsAndTimeline } from "../toothHistoryTimeline.js";
 
 const FIXTURE = "toothConnectionsAndTimeline6G";
 const ORG_ID = fixtureUuid(FIXTURE, 1);
+const FOREIGN_ORG_ID = fixtureUuid(FIXTURE, 777);
 const PATIENT_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const PLAIN_CURATOR_ID = fixtureUuid(FIXTURE, 91);
+const CLINICAL_CURATOR_ID = fixtureUuid(FIXTURE, 92);
+const SIGNING_CURATOR_ID = fixtureUuid(FIXTURE, 93);
+const NON_MED_OWNER_ID = fixtureUuid(FIXTURE, 94);
+const SOLO_OWNER_ID = fixtureUuid(FIXTURE, 95);
+const ASSISTANT_ID = fixtureUuid(FIXTURE, 96);
+const RECEPTIONIST_ID = fixtureUuid(FIXTURE, 97);
+const ACCOUNTANT_ID = fixtureUuid(FIXTURE, 98);
+const MARKETER_ID = fixtureUuid(FIXTURE, 99);
 const SERVICE_ID = fixtureUuid(FIXTURE, 4);
 const PLAN_ID = fixtureUuid(FIXTURE, 5);
 const PLAN_ITEM_ID = fixtureUuid(FIXTURE, 6);
@@ -54,26 +71,17 @@ const TREATMENT_ITEM_16_PROPOSED = fixtureUuid(FIXTURE, 19);
 const TREATMENT_ITEM_17_COMPLETED = fixtureUuid(FIXTURE, 20);
 
 describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)", () => {
-	const secret = authTokenSecret();
-	const doctorToken = signToken(
-		{
-			organizationId: ORG_ID,
-			userId: DOCTOR_ID,
-			role: "doctor",
-			fullName: "Доктор Соколова Анна",
-		},
-		secret,
-	);
-	const marketerToken = signToken(
-		{
-			organizationId: ORG_ID,
-			userId: fixtureUuid(FIXTURE, 99),
-			role: "marketer",
-			fullName: "Маркетолог Петров",
-		},
-		secret,
-	);
-	const clinicToken = signToken({ organizationId: ORG_ID }, secret);
+	let clinicToken = "";
+	let doctorToken = "";
+	let marketerToken = "";
+	let plainCuratorToken = "";
+	let clinicalCuratorToken = "";
+	let signingCuratorToken = "";
+	let nonMedicalOwnerToken = "";
+	let soloOwnerToken = "";
+	let assistantToken = "";
+	let receptionistToken = "";
+	let accountantToken = "";
 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
@@ -89,14 +97,93 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 
 			await tx
 				.insert(users)
-				.values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Соколова Анна Викторовна",
-					email: "sokolova.h49@test.local",
-					role: "doctor",
-					isActive: true,
-				})
+				.values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Соколова Анна Викторовна",
+						email: "sokolova.h49@test.local",
+						role: "doctor",
+						isActive: true,
+					},
+					{
+						id: MARKETER_ID,
+						organizationId: ORG_ID,
+						fullName: "Маркетолог Петров",
+						email: "marketer.h49@test.local",
+						role: "marketer",
+						isActive: true,
+					},
+					{
+						id: PLAIN_CURATOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Куратор без медквалификации",
+						email: "curator.plain.h49@test.local",
+						role: "curator",
+						canSignMedicalRecords: false,
+						isActive: true,
+					},
+					{
+						id: CLINICAL_CURATOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Куратор-врач",
+						email: "curator.clinical.h49@test.local",
+						role: "curator",
+						canSignMedicalRecords: false,
+						isActive: true,
+					},
+					{
+						id: SIGNING_CURATOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Куратор с правом подписи ЭМК",
+						email: "curator.signer.h49@test.local",
+						role: "curator",
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+					{
+						id: NON_MED_OWNER_ID,
+						organizationId: ORG_ID,
+						fullName: "Владелец-инвестор",
+						email: "owner.investor.h49@test.local",
+						role: "owner",
+						isMedicalWorker: false,
+						isActive: true,
+					},
+					{
+						id: SOLO_OWNER_ID,
+						organizationId: ORG_ID,
+						fullName: "Соло-врач владелец",
+						email: "owner.solo.h49@test.local",
+						role: "owner",
+						isMedicalWorker: true,
+						isActive: true,
+					},
+					{
+						id: ASSISTANT_ID,
+						organizationId: ORG_ID,
+						fullName: "Ассистент стоматолога",
+						email: "assistant.h49@test.local",
+						role: "assistant",
+						isActive: true,
+					},
+					{
+						id: RECEPTIONIST_ID,
+						organizationId: ORG_ID,
+						fullName: "Администратор ресепшена",
+						email: "receptionist.h49@test.local",
+						role: "receptionist",
+						isActive: true,
+					},
+					{
+						id: ACCOUNTANT_ID,
+						organizationId: ORG_ID,
+						fullName: "Бухгалтер клиники",
+						email: "accountant.h49@test.local",
+						role: "accountant",
+						isActive: true,
+					},
+				])
 				.onConflictDoNothing();
 
 			await tx
@@ -428,9 +515,113 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 				},
 			]);
 		});
+
+		clinicToken = signTokenWithKeyRing({ organizationId: ORG_ID, type: "clinic" }, 3600).token;
+		doctorToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: DOCTOR_ID, role: "doctor", fullName: "Доктор Соколова Анна" },
+			})
+		).staffToken;
+		marketerToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: MARKETER_ID, role: "marketer", fullName: "Маркетолог Петров" },
+			})
+		).staffToken;
+		plainCuratorToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: PLAIN_CURATOR_ID, role: "curator", fullName: "Куратор без медквалификации" },
+			})
+		).staffToken;
+		signingCuratorToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: SIGNING_CURATOR_ID,
+					role: "curator",
+					canSignMedicalRecords: true,
+					fullName: "Куратор с правом подписи ЭМК",
+				},
+			})
+		).staffToken;
+		nonMedicalOwnerToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: NON_MED_OWNER_ID,
+					role: "owner",
+					isMedicalWorker: false,
+					fullName: "Владелец-инвестор",
+				},
+			})
+		).staffToken;
+		soloOwnerToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: SOLO_OWNER_ID,
+					role: "owner",
+					isMedicalWorker: true,
+					fullName: "Соло-врач владелец",
+				},
+			})
+		).staffToken;
+		assistantToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: ASSISTANT_ID, role: "assistant", fullName: "Ассистент стоматолога" },
+			})
+		).staffToken;
+		receptionistToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: RECEPTIONIST_ID, role: "receptionist", fullName: "Администратор ресепшена" },
+			})
+		).staffToken;
+		accountantToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: ACCOUNTANT_ID, role: "accountant", fullName: "Бухгалтер клиники" },
+			})
+		).staffToken;
+
+		// issueStaffSession does not emit the legacy clinicalRole claim; seed a live PG18
+		// staff_sessions row so verifyActiveStaffSession passes while testing clinicalRole=doctor.
+		const clinicalCuratorSessionId = crypto.randomUUID();
+		const signedClinicalCurator = signTokenWithKeyRing(
+			{
+				organizationId: ORG_ID,
+				userId: CLINICAL_CURATOR_ID,
+				role: "curator",
+				clinicalRole: "doctor",
+				fullName: "Куратор-врач",
+				sessionId: clinicalCuratorSessionId,
+			},
+			3600,
+		);
+		const now = new Date();
+		const expiresAt = new Date(now.getTime() + 3600 * 1000);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(staffSessions)
+				.values({
+					organizationId: ORG_ID,
+					userId: CLINICAL_CURATOR_ID,
+					sessionKey: clinicalCuratorSessionId,
+					tokenHash: hashSessionToken(signedClinicalCurator.token),
+					keyId: signedClinicalCurator.keyId,
+					expiresAt,
+					lastSeenAt: now,
+				});
+		});
+		invalidateStaffSessionCache(CLINICAL_CURATOR_ID, ORG_ID);
+		clinicalCuratorToken = signedClinicalCurator.token;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(null, ORG_ID);
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
@@ -620,82 +811,6 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 	});
 
 	test("HTTP historyRoutes enforce clinicalRole, canSignMedicalRecords & isMedicalWorker on all 3 history endpoints", async () => {
-		const plainCuratorToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 91),
-				role: "curator",
-				fullName: "Куратор без медквалификации",
-			},
-			secret,
-		);
-		const clinicalCuratorToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 92),
-				role: "curator",
-				clinicalRole: "doctor",
-				fullName: "Куратор-врач",
-			},
-			secret,
-		);
-		const signingCuratorToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 93),
-				role: "curator",
-				canSignMedicalRecords: true,
-				fullName: "Куратор с правом подписи ЭМК",
-			},
-			secret,
-		);
-		const nonMedicalOwnerToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 94),
-				role: "owner",
-				isMedicalWorker: false,
-				fullName: "Владелец-инвестор",
-			},
-			secret,
-		);
-		const soloOwnerToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 95),
-				role: "owner",
-				fullName: "Соло-врач владелец",
-			},
-			secret,
-		);
-		const assistantToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 96),
-				role: "assistant",
-				fullName: "Ассистент стоматолога",
-			},
-			secret,
-		);
-		const receptionistToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 97),
-				role: "receptionist",
-				fullName: "Администратор ресепшена",
-			},
-			secret,
-		);
-		const accountantToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: fixtureUuid(FIXTURE, 98),
-				role: "accountant",
-				fullName: "Бухгалтер клиники",
-			},
-			secret,
-		);
-
 		const endpoints = [
 			`/api/patients/${PATIENT_ID}/tooth-states/16/history`,
 			`/api/patients/${PATIENT_ID}/tooth-states/history`,
@@ -743,5 +858,27 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 		} finally {
 			await app.close();
 		}
+	});
+
+	test("FORCE RLS isolates tooth connections under NOSUPERUSER NOBYPASSRLS role", async () => {
+		const crossTenant = await withTxLocalRlsTesterRole(
+			{ tenantId: FOREIGN_ORG_ID },
+			(tx) => fetchToothConnectionsAndTimeline(ORG_ID, PATIENT_ID, 16, undefined, tx),
+		);
+		assert.equal(crossTenant.connections.diaries.length, 0);
+		assert.equal(crossTenant.connections.invoices.length, 0);
+		assert.equal(crossTenant.connections.scans.length, 0);
+		assert.equal(crossTenant.connections.labOrders.length, 0);
+		assert.equal(crossTenant.connections.warranty.hasActiveWarranty, false);
+
+		const ownTenant = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID },
+			(tx) => fetchToothConnectionsAndTimeline(ORG_ID, PATIENT_ID, 16, undefined, tx),
+		);
+		assert.equal(ownTenant.connections.diaries.length, 1);
+		assert.equal(ownTenant.connections.invoices.length, 2);
+		assert.equal(ownTenant.connections.scans.length, 2);
+		assert.equal(ownTenant.connections.labOrders.length, 1);
+		assert.equal(ownTenant.connections.warranty.hasActiveWarranty, true);
 	});
 });

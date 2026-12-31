@@ -56,5 +56,10 @@ export function requireSafeKopecksNumber(
 	if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
 		throw new RangeError(`${field} out of safe integer range: ${String(raw)}`);
 	}
+	if (typeof raw === "bigint" && (raw < MIN_SAFE_BIGINT || raw > MAX_SAFE_BIGINT)) {
+		throw new RangeError(
+			`Kopecks bigint out of safe integer range: ${raw.toString()} (field: ${field})`,
+		);
+	}
 	return toSafeKopecksNumber(raw, Number.NaN);
 }

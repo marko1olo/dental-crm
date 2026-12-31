@@ -3,7 +3,7 @@
  * Layer 1: Pure Tabular & Document Text Parsing (0 side effects)
  */
 
-import { formatKopecksToRubles, parseKopecks, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, parseKopecks, rublesToKopecks } from "@dental/shared";
 import type { PriceListIngestSourceType, ExtractedPriceInfo } from "./types.js";
 
 const MIN_VALID_PRICE_KOPECKS = rublesToKopecks(50);
@@ -111,7 +111,7 @@ export function extractPriceAndTitleFromLine(rawLine: string): ExtractedPriceInf
 			const kopecks = parseKopecks(rawDigits);
 			if (kopecks > 0 && kopecks <= MAX_VALID_PRICE_KOPECKS) {
 				priceKopecks = kopecks;
-				priceRub = Number(formatKopecksToRubles(kopecks));
+				priceRub = kopecksToRubles(kopecks);
 				rawPriceString = (match1[0] ?? "").trim();
 				cleanTitle = match1.index !== undefined ? line.slice(0, match1.index).trim() : cleanTitle;
 			}
@@ -144,7 +144,7 @@ export function extractPriceAndTitleFromLine(rawLine: string): ExtractedPriceInf
 				const kopecks = parseKopecks(rawDigits);
 				if (kopecks >= MIN_VALID_PRICE_KOPECKS && kopecks <= MAX_VALID_PRICE_KOPECKS) {
 					priceKopecks = kopecks;
-					priceRub = Number(formatKopecksToRubles(kopecks));
+					priceRub = kopecksToRubles(kopecks);
 					rawPriceString = rawMatch3.trim();
 					cleanTitle = match3.index !== undefined ? line.slice(0, match3.index).trim() : cleanTitle;
 				}

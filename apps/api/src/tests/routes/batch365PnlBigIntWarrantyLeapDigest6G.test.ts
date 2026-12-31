@@ -877,7 +877,10 @@ describe("Batch365: financialPnl BigInt, implant warranty leap-year TZ, digest R
 		assert.equal(netRes.statusCode, 500);
 		const netJson = netRes.json<{ error: string; message: string }>();
 		assert.equal(netJson.error, "RangeError");
-		assert.equal(netJson.message, `Kopecks bigint out of safe integer range: ${MAX_SAFE + 2n}`);
+		assert.equal(
+			netJson.message,
+			`Kopecks bigint out of safe integer range: ${MAX_SAFE + 2n} (field: pnl.grossInflowKopecks)`,
+		);
 
 		const labRes = await app.inject({
 			method: "GET",
@@ -990,7 +993,7 @@ describe("Batch365: financialPnl BigInt, implant warranty leap-year TZ, digest R
 		assert.equal(ownTenantRls.warrantySummary.certificates[0]?.expiresAtIso, "2034-02-27T15:30:00.000Z");
 	});
 
-	it("4. digestRepo throws RangeError with exact value from toSafeKopecksNumber (matching batch346 contract)", async () => {
+	it("4. digestRepo throws RangeError with exact value and field name from requireSafeKopecksNumber", async () => {
 		await assert.rejects(
 			() =>
 				withTenantReadCtx(ORG_DIGEST_OVER, (tx) =>
@@ -1001,7 +1004,8 @@ describe("Batch365: financialPnl BigInt, implant warranty leap-year TZ, digest R
 				),
 			(err: unknown) =>
 				err instanceof RangeError &&
-				err.message === `Kopecks bigint out of safe integer range: ${OVER_SAFE_ODD}`,
+				err.message ===
+					`Kopecks bigint out of safe integer range: ${OVER_SAFE_ODD} (field: digest.metrics.total_revenue_kopecks)`,
 		);
 	});
 });
