@@ -1,6 +1,6 @@
 # DENTE Dental CRM — Technical Specification (`llms-full.txt`)
 
-> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2026-12-26, `main` @ `0190c7af2e`).
+> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2026-12-31, `main` @ `83f0579719`, `B402` `5db37cbecb`, `B403` `b9540f5fe1`, `B399` `83f0579719`).
 > Repository: https://github.com/marko1olo/dental-crm
 > Showcase: https://marko1olo.github.io/dental-crm/
 > License: Source-Available Commercial License (`LICENSE.md`). Only `packages/n8n-nodes-dente` is distributed under `MIT` for the community-node registry.
@@ -25,16 +25,16 @@
 
 ---
 
-## 2. Verified Repository Scale (2026-12-26)
+## 2. Verified Repository Scale (2026-12-31; baseline snapshot 2026-12-26)
 
 | Layer | Verified Numbers | Gate / Source |
 | :--- | :--- | :--- |
-| **PostgreSQL 18 & Drizzle ORM** | `326` Drizzle tables / `327` DDL tables (`18` partitions), `5 136` columns, `49` enums, `105` schema files, `39` active SQL migrations (`0000..0356`) | `check:migration-drift = 0`, `check:superuser-bypass = 0` |
-| **Fastify 5 API & OpenAPI 3.1** | `1 598` operations across `1 389` paths (`apps/api/openapi.generated.json`), `1 184` non-test route files, `1 591` factory calls (`Query=463`, `Mutation=568`, `Stream=295`, `Public=226`, `Webhook=39`) | `check:backend-rot = 0`, `check:doors = 0`, `check:route-factories = 0` |
-| **AI Harness v2** | `24` web / `25` android / `38` desktop Frozen Core tools, `18` CRM domains, `156` lazy-discovered actions | `frozenCoreContract.ts`, `domainCatalog.ts` |
-| **Monorepo Files** | `10 404` tracked web TS/TSX, `3 847` tracked API TS, `1 533` tracked shared TS, `3 211` tracked test files (`41 560` tracked files total) | `check:ratchet -- --no-tighten = 0`, `test-safety = 0/0` |
-| **Encoding & Scripts** | `21 142` UTF-8 files without BOM, `132` top-level scripts in `scripts/` | `check:encoding = 0` |
-| **API Caller Hygiene** | `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI (*Api*.ts) = 0 / 1 134` across `91` files | `check:route-callers = 0` |
+| **PostgreSQL 18 & Drizzle ORM** | `105` schema files, `47` top-level + `302` archived = `349` SQL migrations (`0000..0364`, `109` journal entries, next free `0365`); `2026-12-26` baseline: `326` Drizzle / `327` DDL tables (`18` partitions), `5 136` columns, `49` enums | `check:migration-drift = 0`, `check:superuser-bypass = 0` |
+| **Fastify 5 API & OpenAPI 3.1** | 5 tenant-safe `routeFactories` (global `onRoute` removed in `lifecycleHooks.ts:241-242`); `2026-12-26` baseline: `1 598` operations across `1 389` paths (`apps/api/openapi.generated.json`) | `check:backend-rot = 0`, `check:doors = 0`, `check:route-factories = 0` |
+| **AI Harness v2** | Server-driven Frozen Core tools and lazy CRM discovery (`GET /api/ai/model-manifest`, `crm_discover` — zero hardcoded tool/domain counts) | `frozenCoreContract.ts`, `domainCatalog.ts` |
+| **Monorepo Files** | `10 404` tracked web TS/TSX, `3 847` tracked API TS, `1 533` tracked shared TS, `3 211` tracked test files (`41 560` tracked files total — `2026-12-26` snapshot) | `check:ratchet -- --no-tighten = 0`, `test-safety = 0/0` |
+| **Encoding & Scripts** | Strict UTF-8 without BOM across repository, `205/205` scripts budget | `check:encoding = 0` |
+| **API Caller Hygiene** | `0` internal uncalled routes (`05C`), `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0` | `check:route-callers = 0` |
 | **Public SSG Website** | `77` HTML files, `39` static routes (`35` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), `0` broken internal links, `0` external CDN refs, `0` inline executable scripts | `apps/website/dist` live audit |
 
 ---

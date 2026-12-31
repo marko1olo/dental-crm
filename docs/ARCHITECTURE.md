@@ -38,7 +38,7 @@ graph TD
 
     subgraph Storage_Layer ["Слой данных (Native PostgreSQL 18.4)"]
         PG["PostgreSQL 18.4 (127.0.0.1:5432 / :5438)"]
-        Tables["323 таблицы (5081 колонка) с FORCE RLS"]
+        Tables["105 файлов схемы / 349 SQL (до DDL 0364) с FORCE RLS"]
     end
 
     UI --> Zustand
@@ -212,7 +212,7 @@ DENTE полностью адаптирована под актуальные т
 ## 8. Архитектура базы данных и изоляция данных организаций (PostgreSQL 18)
 
 - Версия базы данных: Нативный PostgreSQL 18.4, запущенный на `127.0.0.1:5432` (каталог `.data/pg18` в режиме разработки, `Application Support` на macOS или `ProgramData` на Windows в проде).
-- Схема Drizzle ORM: Реляционная схема состоит из 323 таблиц (105 файлов схем), сгруппированных по предметным доменам (`auth`, `patients`, `schedule`, `clinical`, `billing`, `inventory`, `imaging`, `documents`, `system`).
+- Схема Drizzle ORM: Реляционная схема состоит из **105 файлов схем** (`47` top-level + `302` в `_archive/` = `349` SQL миграций до `0364_sync_tombstone_seq_trigger_and_hot_fks.sql`, `109` записей `_journal.json`, следующий свободный слот `0365`; актуальные счётчики таблиц сверять по `DATABASE.md` и `npm run check:migration-drift`), сгруппированных по предметным доменам (`auth`, `patients`, `schedule`, `clinical`, `billing`, `inventory`, `imaging`, `documents`, `system`).
 - Изоляция организаций (Row-Level Security): Каждая таблица с клиническими или финансовыми данными содержит колонку `organization_id`. Контекст арендатора передается через `AsyncLocalStorage` (`withTenantCtx`), инициализирующий сессионную переменную `SET LOCAL app.current_tenant = organizationId`. Прямой доступ к данным чужой клиники блокируется на уровне ядра СУБД.
 - Идемпотентность финансовых транзакций: Все финансовые и кассовые операции сопровождаются уникальным клиентским идентификатором `clientMutationId` на базе стандарта UUIDv7 (временная метка с монотонным инкрементом), исключая повторные списания при сетевых сбоях.
 
@@ -271,8 +271,7 @@ DENTE полностью адаптирована под актуальные т
     - `useAppRoutingEvents.ts` (105 стр.): обработка глобальных событий браузера, `hashchange`, `online`/`offline` и хоткеев (`Alt+I`).
     - `useAppSessionAuth.ts` (113 стр.): логика StaffPinPad, LAN P2P pairing, локальная блокировка и Privacy Shield.
     - `AppBootScreens.tsx` (98 стр.): экраны первичного входа `AuthHub`, `StaffPinPad`, `AppUnlockState` и прелоадера `AppLoadingState`.
-    - `AppDirectModals.tsx` (88 стр.): прямые модалки рецептов, паспортов имплантатов, гарантий и отзывов.
-    - `AppDirectSpecialtyModals.tsx` (64 стр.): узкоспециализированные модалки фотопротоколов, ортодонтии, контекста зуба и клинических задач.
+    - *(Актуализация `2026-12-31`, `Batch412`):* прежние файлы `AppDirectModals.tsx` и `AppDirectSpecialtyModals.tsx` **отсутствуют на диске** — единой точкой монтирования оверлеев/студий является `WorkspaceStudioOverlayHost.tsx` → `ModalOrchestrator.tsx` (`routeResolver.ts`).
     - `AppModalsContainer.tsx` (46 стр.): агрегатор базовых модалок `appLayout` и прямых модалок.
     - `AppNavigationShell.tsx` (98 стр.): сайдбар, топбар, маршрутизатор представлений, нижний мобильный таббар и виджеты телефонии.
     - `AppSessionProviders.tsx` (27 стр.): иерархия контекстных провайдеров (`AppLogicProvider`, `AuthProvider`).

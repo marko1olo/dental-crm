@@ -33,7 +33,7 @@ DENTE is a TypeScript monorepo built around a simple clinical rule: **solo pract
 | **Local-First Sovereignty** | Runs on clinic hardware (Windows, macOS, Linux, or Docker) backed by native **PostgreSQL 18** with `FORCE ROW LEVEL SECURITY` and `5` tenant-safe `routeFactories`. Client-side IndexedDB outbox, `sync_tombstones`, and LAN Warm Standby (`dente.local:4443` TLS) keep reception and chairside charting alive when internet drops. |
 | **Doctor Autonomy** | Primary actions (*Save*, *Print*, *Complete Visit*, *Checkout*) never lock behind secondary form fields. Physiological norms populate immediately, clinical diaries autosave on change, and warranty discounts up to 100% never block on admin PIN prompts. |
 | **Integer-Exact Ledger** | Invoices, split payments (cash, card terminal, SBP QR, family deposit, installments), refunds ledger (`refunded` status, non-cash bypasses drawer), mixed VAT receipts, and doctor payroll run in integer minor units (`BIGINT` kopecks — zero float rounding drift). |
-| **AI Harness v2 &amp; Multi-Runtime** | One context-aware copilot spans Web/PWA, Electron 35 Desktop (`dente-hw-agent` TLS loopback), and Capacitor 8 Android: **24 / 25 / 38** Frozen Core tools plus lazy discovery across **18 domains (156 actions)**, backed by Gemini Live BiDi voice dictation with offline STT fallback. |
+| **AI Harness v2 &amp; Multi-Runtime** | One context-aware copilot spans Web/PWA, Electron 35 Desktop (`dente-hw-agent` TLS loopback), and Capacitor 8 Android: server-driven Frozen Core tools plus dynamic lazy discovery (`GET /api/ai/model-manifest`, `crm_discover`), backed by Gemini Live BiDi voice dictation with offline STT fallback. |
 
 <div align="center">
   <img src="assets/readme-care-path.svg" alt="DENTE End-to-End Connected Clinic Workflow" width="100%" />
@@ -54,16 +54,16 @@ DENTE is a TypeScript monorepo built around a simple clinical rule: **solo pract
 
 ## Verified Scale
 
-Every number below was measured directly from repository files and live gate runs on **2026-12-26** (`main` @ `6d24ce8906`). No estimated metrics or fabricated usage claims.
+Every baseline number below was measured directly on **2026-12-26** (`main` @ `6d24ce8906`); the **2026-12-31** live delta (`main` @ `83f0579719`, `DDL 0364`, `0` internal uncalled routes) appears below the table. No estimated metrics or fabricated usage claims.
 
-| Layer | Verified Numbers (`2026-12-26`) | Live Proof / Gate |
+| Layer | Verified Numbers (`2026-12-26` baseline; see `2026-12-31` delta below) | Live Proof / Gate |
 | :--- | :--- | :--- |
-| **PostgreSQL 18 &amp; Drizzle ORM** | **`326`** Drizzle tables / **`327`** DDL tables (`18` partitions), **`5 136`** columns, **`49`** enums (`106` tracked schema files), **`39`** SQL migrations (`0000`..`0356`) | `check:migration-drift = 0`, `check:superuser-bypass = 0` (`sqlChecked=39`, `sqlRls=0`) |
+| **PostgreSQL 18 &amp; Drizzle ORM** | **`326`** Drizzle tables / **`327`** DDL tables (`18` partitions), **`5 136`** columns, **`49`** enums (`106` tracked schema files), **`39`** SQL migrations (`0000`..`0356`); live **`2026-12-31`**: **`105`** schema files, **`47`** top-level + **`302`** archived = **`349`** SQL (`0000..0364`, `109` journal entries) | `check:migration-drift = 0`, `check:superuser-bypass = 0` |
 | **Fastify 5 API &amp; OpenAPI 3.1** | **`1 598`** operations across **`1 389`** paths (`openapi.generated.json`), **`1 184`** non-test route files, **`1 591`** factory calls in `routes/` (`Query=463`, `Mutation=568`, `Stream=295`, `Public=226`, `Webhook=39`) | `check:backend-rot = 0`, `check:doors = 0`, `check:route-factories = 0` |
-| **AI Harness v2** | **`24`** web / **`25`** android / **`38`** desktop Frozen Core tools, **`18`** CRM domains, **`156`** lazy-discovered actions | `frozenCoreContract.ts`, `domainCatalog.ts` |
+| **AI Harness v2** | Server-driven Frozen Core tools and dynamic CRM discovery across Web, Android, and Desktop (`GET /api/ai/model-manifest`, `crm_discover`; zero hardcoded counts in clients/prompts) | `frozenCoreContract.ts`, `domainCatalog.ts` |
 | **Monorepo Code &amp; Ratchet** | **`10 404`** tracked web TS/TSX, **`3 848`** tracked API TS, **`1 534`** tracked shared TS; **`3 261`** tracked test files (`41 566` tracked files total) | `check:ratchet -- --no-tighten = 0`, `check:test-safety = 0/0` across `3 132` test files, `16` new AST/staged guards (`9919555c12`) |
 | **UI Purity &amp; Scripts Budget** | Strict UTF-8 without BOM across the repository; **`205 / 205`** scripts budget (`130` top-level scripts in `scripts/`, `0` disposable) | `check:encoding = 0`, `check:scripts-budget = 205/205`, `check:copy-slop = 0/0` on `apps/website/src` |
-| **API Caller Hygiene** | `ZERO_UI_CALLER_API_EXPORTS (services)`: **`0`** · `OUTSIDE_SERVICES_ZERO_UI (*Api*.ts)`: **`0 / 1 134`** across **`91`** files (`1 053` direct + `81` transitive) | `check:route-callers = 0` (`17` internal uncalled routes, `246` multi-caller routes, `17` dynamic `fetch(url)`) |
+| **API Caller Hygiene** | `ZERO_UI_CALLER_API_EXPORTS (services)`: **`0`** · `OUTSIDE_SERVICES_ZERO_UI (*Api*.ts)`: **`0 / 1 134`** across **`91`** files (`1 053` direct + `81` transitive) | `check:route-callers = 0` (`2026-12-31`: **`0`** internal uncalled routes per `05C`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`) |
 | **Public SSG Website &amp; DR** | **`77`** SSG HTML files, **`39`** static routes (`35` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), **`0`** broken internal links, **`0`** external CDN refs, **`0`** inline executable scripts; wired into blocking `ci.yml` | `apps/website/dist` live audit (`favicon.svg`, `site.webmanifest`, `og-preview.svg`); `DENTETB2` `AES-256-GCM` 2-pass FK-DAG DR + `BIP-39` |
 
 ---
@@ -134,7 +134,7 @@ Synchronized Axial, Coronal, and Sagittal MPR slices, 3D volume view, curved OPG
 
 <br />
 
-- **`08S` · Universal Agent Harness v2 (`DDL 0354`):** Byte-frozen core (`24` web / `25` android / `38` desktop tools), lazy discovery across `18` domains (`156` actions), cross-device `copilot_event_log`, 4-layer step transparency (`reason_ru`, `step_note`, `stepOutcome`, `CopilotTurnSummaryCard`), and opt-in PHI masking (`maskPatientPhi = false` by default).
+- **`08S` · Universal Agent Harness v2 (`DDL 0354`):** Byte-frozen core with dynamic server-driven manifest (`GET /api/ai/model-manifest`) and lazy CRM discovery (`crm_discover`), cross-device `copilot_event_log`, 4-layer step transparency (`reason_ru`, `step_note`, `stepOutcome`, `CopilotTurnSummaryCard`), and opt-in PHI masking (`maskPatientPhi = false` by default).
 - **`08T` &amp; `08U` · Onboarding 2.0, Lazy KB &amp; Chart System 2.0:** Role-based onboarding tracks, lazy-loaded knowledge base, decomposed `DenteRechartsImpl` charting suite, and upgraded `DenteStatTile` / `DenteRingGauge` / `DenteProgressBar` primitives.
 - **`08V` · Clinic Topology, LAN Warm Standby &amp; Offsite DR:** 4 explicit operating modes (`solo_local` / `server_host` / `client_workstation` / `cloud_saas`), `dente.local:4443` TLS with DHCP auto-rebind and split-brain fencing, `AES-256-GCM` `DENTETB2` offsite backup + BIP-39 12-word recovery, and an 8-check LAN health watchdog.
 - **`08W` · Auth Hardening, Sessions &amp; Recovery (`DDL 0355`):** `auth_recovery_tokens` (`FORCE RLS` + `initPlan`), printable A4 12-word BIP-39 owner recovery sheet, PIN unlock, active device session manager, `ReauthOverlay`, and cross-tab logout/branch sync.
@@ -209,7 +209,7 @@ docker compose up -d --build
 | Directory | Package / Role | Verified Contents |
 | :--- | :--- | :--- |
 | [`apps/web`](apps/web/README.md) | `@dental/web` | React 19.2 + Vite 6.3 + Tailwind v4.3 + Zustand 5 + Cornerstone3D SPA (`10 404` tracked TS/TSX) |
-| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5.3 + Drizzle ORM 0.45 (`326` Drizzle / `327` DDL tables, `106` tracked schema files, `39` SQL migrations `0000..0356`) |
+| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5.3 + Drizzle ORM 0.45 (`105` schema files, `47` top-level + `302` archived = `349` SQL migrations `0000..0364`, `109` journal entries; next free `0365`) |
 | [`apps/website`](apps/website/README.md) | `@dental/website` | Public SSG site (`77` HTML, `39` routes, `0` external CDN, `0` inline executable JS, CI-gated, [launch checklist](apps/website/PLACEHOLDERS_CHECKLIST.md)) |
 | [`apps/cloud-relay`](apps/cloud-relay/README.md) | `@dental/cloud-relay` | Zero-PHI WebSocket relay connecting on-prem clinic servers with public portals |
 | [`apps/control-plane`](apps/control-plane/package.json) | `@dental/control-plane` | Separate Zero-PHI SaaS licensing (`Ed25519 LicenseTokenV2`), billing, and fleet telemetry |
@@ -247,9 +247,9 @@ Defined in [`GEMINI.md`](GEMINI.md) and [`package.json`](package.json) (`npm run
 | 14 | Governance sync | Update `.agents/`, `SYSTEMIC_ROT_RATCHET.md`, and `v2-horizon/*.md` trackers |
 | 15 | File-scoped `--only` commit &amp; push | `main`-only history with Conventional Commits |
 
-> **Post-`2026-12-26` delta (`2026-12-29`, `main` @ `d7f513ded5`):** Baseline numbers above reflect the `2026-12-26` full gate snapshot (`DDL 0356`); current live `HEAD` has advanced to **`DDL 0364 APPLIED`** (next free `0365`), added **`08AA`** (`Oraxis CT 0.4.9–0.4.12` benchmark & X-Ray waves `W0..W8`), unified **`34` canonical baseline services** in `@dental/shared` (`Batch34` `0cb698353b`, `0` duplicates across `50` presets), hardened Electron IPC (`Batch32` `2d89e376a4`, default-on `requireTrustedSender` on `87/88` `dente:*` + `5/5` `stt:*`), removed prod hardcoded surgery prices on Day 1 (`Batch33` `d7f513ded5`), swept WCAG AA primary text tokens (`Batch36` `6eabe3c947`), and closed RFC 5545 UID / anon export / 503 seed loop / ortho Day-1 nulls (`B24/B30/B38`). See [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md) and [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) for live counters.
+> **Post-`2026-12-26` delta (`2026-12-31`, `main` @ `83f0579719`):** Baseline table counts above reflect the `2026-12-26` full gate snapshot (`DDL 0356`); current live `HEAD` has advanced to **`DDL 0364`** (`0364_sync_tombstone_seq_trigger_and_hot_fks.sql`, next free **`0365`**, global `onRoute` removed in `lifecycleHooks.ts:241-242` with all HTTP routes on the 5 `routeFactories`), **`0` internal uncalled routes** (`check:route-callers`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI = 0/0`), `animate-bounce = 0/0`, `bg-(rose|emerald|amber)-50 = 0/0`, `odontogram/` `var(--*, ...)` = `0/0`, `Batch400` (`29fc213464`), `Batch402` (`5db37cbecb`), `Batch404` (`ca8bd3398c`), `Batch401` (`cb8a86cb03`), `Batch403` (`b9540f5fe1`), and `Batch399` (`83f0579719`) AA/P&L/2FP/touch sweeps, plus the consolidated `Audit01..Audit10` remediation queue tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md) and [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md).
 
-> **Honest status note (`2026-12-26`):** `@dental/shared` and `@dental/api` pass typecheck cleanly; `check:route-callers` passes at `17` internal uncalled routes and `246` multi-caller routes (`ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0/1 134`). Full-repo `typecheck:raw`, the remaining `17` internal uncalled routes, and `type-assertion` burn are tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md).
+> **Honest status note (`2026-12-31`):** `check:route-callers` passes at **`0` internal uncalled routes** (`MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0`). Active `Audit01..Audit10` P0/P1 findings (incl. `PatientCardModal` hooks, `/#lounge-display`, auth/SBP/payroll/imaging/AI hardening) and `DDL 0365+` items are tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md).
 
 ---
 

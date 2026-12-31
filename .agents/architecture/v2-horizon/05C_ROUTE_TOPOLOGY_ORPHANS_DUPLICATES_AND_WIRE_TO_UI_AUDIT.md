@@ -1,6 +1,10 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B381` ✅ поверх `B367`):**
+> **Срез `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit10` `READ-ONLY`):**
+> - **✅ `check-route-callers`:** `0` внутренних сирот, `ZERO_UI = 0/0`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222` (`scripts/check-route-callers.mjs:1053`).
+> - **🔴 Новые роут-находки UI-роутера (`Audit10`):** **`[P0]` `/#lounge-display` битая ссылка** (`ClinicBrandingAndSaveBar.tsx:55`, `SettingsClinicTab.tsx:266` → нет в `main.tsx:58-64` и `routeResolver.ts:810-816`, открывает `#shift`; `waitingLoungeSignage.test.ts:112` консервирует баг!); **`[P1]` `ROT-AUX-DISPLAY-PARSER-SPLIT`** (`main.tsx:50-67` vs `routeResolver.ts:801-828`); **`[P1]` `ROT-MARKETING-SUBTAB-CLOBBER`** (`routeResolver.ts:261-262` затирает `#marketing?subTab=romi` на `"marketing_view"`); **`[P1]` `ROT-DOUBLE-HASH-SETTINGS-SYNC`** (`App.tsx:168-190` vs `useAppNavigationSync.ts:41-51`); **`[P2]` `ROT-URL-CLEAR-FLAGS-INCOMPLETE`** (`EXTRA_URL_PARAMS_TO_CLEAR` `routeResolver.ts:914-926` не чистит `ct-selector`/`visiograph`/`rvg`/`direct-rvg`/`imaging-export`/`lab-create`/`tooth-drawer`/`tasks`/`doctor-portal`/`rapid-onboarding`/`shift-journal`/`shift-closing`/`z-report`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B381` ✅ поверх `B367`):**
 > - **✅ `25c52460bd` (`B381`, `23` ф., `12/12 mut`):** потолок **`MAX_MULTIPLE_IMPLEMENTATIONS` официально затянут в `HEAD` `224 → 222`** (`scripts/check-route-callers.mjs:1053`; в `Wave38` был только в WT).
 >
 > *Предыдущий срез `2026-12-31` (`HEAD = d537a48410`, `DocsSync-Wave38` / `Batch383` — `B367` ✅ поверх `B355`):*
