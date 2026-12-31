@@ -30,7 +30,21 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-31 schema_files=105 pg_tables=313 pg_enums=49 ddl_top_sql=47 ddl_archive_sql=302 ddl_total_sql=349 ddl_max=0364 -->
 
-> **Срез синхронизации БД `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B410` `297cf81545` ✅, `B413` `adf6da6f53` ✅, `B415` `aa770b9d9b` ✅, `B422` `d3b10d678a` ✅ + `Audit11`):**
+> **Срез синхронизации БД `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B423` `e0849a7426` ✅, `B424` `f459b7e121` ✅, `B425` `6d5187e039` ✅, `B433` `7d9972d529` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> - **✅ Закрыто в `Wave43`:** `B424` (3-TZ `expenses/summary` с keyset `LIMIT 500` и вычетом песочницы/возвратов); `B421` (атомарный DICOM-инжест с `realpath`/symlink-гардом и очередью превью); `B423` (`DISTINCT` tenant kill-switch, канонический DPA SHA-256 — подтверждён чистым в `B433`, `wal-g v3.0.5` SHA-256); `B433` (`autoBackupVaultRunner` проверка URL + redirect error, `SyncNetworkWatcher` org scope).
+> - **🔴 Открыто из `Audit09-Full-RO` (`93.1 KB`, волны `B435–B437` в работе, `НЕ DONE`):**
+>   - `agentChatRoutes.ts:706,809` (`copilotMessages` без `eq(organizationId)` + `deletedAt IS NULL` + `isForeignUserSession`);
+>   - `agentSessionRoutes.ts:269-280` (курсор `(updatedAt, id)` без `pinned` теряет незакреплённые диалоги при `ORDER BY pinned DESC, updatedAt DESC, id DESC`);
+>   - `agentC1C4Routes.ts:90,206,311-314` (вызов `searchClinicSettingsForActor`/`routeTier0DeterministicWithDb` без передачи `tx` внутри `defineTenantQuery`);
+>   - `aiUndoLedgerService.ts:423,446,643,673,708` (`DELETE treatmentItems` при откате счёта вместо `SET invoice_id = NULL`, пропуск `partially_paid`/`issued`/`refunded`, `DELETE appointments` без `syncTombstones` и проверки `visits`);
+>   - `syncStreamTransport.ts:649-656,690-750` (`changedVectors`/`changedTombstones` без верхней границы `pageMaxSeq` при пагинации);
+>   - `syncClinicalHandlers.ts:420-430,570,685` и `syncAdministrativeHandlers.ts:103,268,440,476,604` (перезапись подписанных `visits`/`visit_diaries`, проигравший LWW пишет `toothStateHistory.newState`, тихие `0n`/`*Rub`, откат `partially_paid`/`refunded` счетов, неизвестный `method → "card"`, пустой `fullName`).
+> - **🔒 Новые DDL-пробелы (`0365+` / `control-plane`):**
+>   - `apps/api/src/db/schema/imaging.ts:218-272` — **`imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)`** (сейчас только не-уникальные `index()`);
+>   - `apps/control-plane/drizzle/` — отсутствует **`0003_*` kill-switch audit DDL** (на диске только `0001_control_plane_baseline.sql` и `0002_fleet_releases.sql`).
+> - **🔴 Остаток `Audit11`:** `migrate.ts:389-422` (тихий checksum drift `CANONICAL_BASELINE_FILE`), `dente-wal-push.sh:10-25`, `docker-compose.prod.yml:310` (`pgbouncer || nc -z`). **DDL:** `47` top-level + `302` `_archive` = `349` SQL до `0364`, `109` journal entries, следующий свободный **`0365`**.
+>
+> *Предыдущий срез синхронизации БД `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B410` `297cf81545` ✅, `B413` `adf6da6f53` ✅, `B415` `aa770b9d9b` ✅, `B422` `d3b10d678a` ✅ + `Audit11`):*
 > - **✅ `297cf81545` (`B410`, `16/16 mut`) · `adf6da6f53` (`B413`, `14/14 mut`) · `aa770b9d9b` (`B415`, `15/15 mut`) · `d3b10d678a` (`B422`, `20/20 mut`):** хэш `method+path+query+Buffer` в `idempotency_keys` + `stale in_flight reclaim` + вытеснение `400/404/422`; порядок локов `cash_boxes → shifts` (ABBA); флаг `DENTETB2 dr_restore` + проверка footer + `EXISTS tenantClause`; advisory locks против двойных счетов; запрещён тихий `23505 DELETE` в `patientMergeExecutor`; `DATABASE_MIGRATE_URL` и Valkey `noeviction`.
 > - **🔴 Остаток `Audit11`:** `migrate.ts:389-422` (тихий checksum drift `CANONICAL_BASELINE_FILE`), `dente-wal-push.sh:10-25` (отсутствие маркера считается нормой), `docker-compose.prod.yml:310` (`pgbouncer || nc -z`). **DDL:** `47` top-level + `302` `_archive` = `349` SQL до `0364`, `109` journal entries, следующий свободный **`0365`**.
 >

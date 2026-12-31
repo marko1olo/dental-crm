@@ -1,6 +1,10 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B406` `036636fcd5` ✅ + `B410` `297cf81545` ✅ + `Audit11`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B423` `e0849a7426` ✅, `B425` `6d5187e039` ✅, `B433` `7d9972d529` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> - **✅ Закрыто в `Wave43`:** `B423` (`DenteSecureStorage` multi-org wipe в `offlineStorageBridge.ts`); `B425` (Ed25519 в `branchCacheLeaseDaemon.cjs` + `DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM`, AES-256-GCM `DENTECV1` кэш в `branchCacheNodeDaemon.cjs`); **`B433` (`7d9972d529`, `13/13 mut`: org scope в тесте `SyncNetworkWatcher`)**.
+> - **🔴 Открыто из `Audit09-Full-RO` (`B435–B437` в работе, `НЕ DONE`):** `syncStreamTransport.ts:649-656,690-750` (нет верхней границы `pageMaxSeq`); `syncClinicalHandlers.ts:420-430,570,685` и `syncAdministrativeHandlers.ts:103,268,440,476,604` (перезапись подписанных дневников, искажение `toothStateHistory`, тихие `0n`, откат `partially_paid`/`refunded`, неизвестный `method → "card"`, пустой `fullName`); **`lanMeshReplicationService.ts` + `clearSyncedOfflineMutations()` без `orgId`**; **`offlineQueueNetworkSync.ts` потеря `wavBlob`/`pcmChunks`**; `syncServiceCore.ts:20,57` (побочный эффект при импорте, `errors: []`); `capacitor.config.json:6-16,40-58` vs `capacitor.plugins.json:1-38`.
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B406` `036636fcd5` ✅ + `B410` `297cf81545` ✅ + `Audit11`):*
 > - **✅ `036636fcd5` (`B406`, `13/13 mut`):** fail-closed `organizationId`, полный межарендаторный вайп IDB/голоса, `syncTombstones` и курсор `changedVectors`.
 > - **✅ `297cf81545` (`B410`, `16/16 mut`):** `DENTETB2 dr_restore` flag, проверка footer и `EXISTS tenantClause`.
 > - **🔴 Остаток `Audit11`:** `offlineStorageBridge.ts:69-88,167-218` (`Preferences` вместо `DenteSecureStorage` и неполный logout wipe по всем `orgId`), `branchCacheLeaseDaemon.cjs:163,234-243` (без проверки Ed25519), `branchCacheNodeDaemon.cjs:190-219` (открытый PHI JSON на диске).

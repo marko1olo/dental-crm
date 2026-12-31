@@ -1,6 +1,11 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B418` `f310d100e9` ✅, `B411` `4964ce9987` ✅, `B409` `1e70494c89` ✅ + `B417` ожидает коммита + `Audit12`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B429` `8794e7c7ea` ✅ + `B417` ожидает коммита):**
+> - **✅ Закрыто в `Wave43`:** **`B429` (`8794e7c7ea`, `10/10 mut`)** смонтировал **`DiaryRequiresResignBanner`** в `VisitEmkTab`/`VisitEmkCompletionSection`, `MedicalRecordStudioModal`, `RecordDiariesTab` и `CryptoProSigner` (закрыт UI-пробел `requiresResign` из `B413`!) и выровнял прогрессивный НДФЛ в `doctorPayslipHtmlExporter.ts`; **`B424`** пробросил `taxOfficeCode` в `useDocumentsStudioModel.ts`, `useFnsTaxState.ts`, `useEgiszRemdState.ts`, `familyTaxBatchEngine.ts`; **`B421`** перевёл `forms043_1u.ts` на `Missing → []` и `BigInt`.
+> - **🔴 Открыто (`taxOfficeCode` Layer-0 PG18 gap):** `taxDeductionPrepareService.ts:51-58` (`409 TaxOfficeCodeMissing`), `packages/shared/src/documents/ndflXmlGenerator.ts:149-151` (`cleanClinicInnDigits.slice(0, 4) : "0000"`), `taxDeductionCorrectionService.ts:78-82` (`"7700"`).
+> - **🟡 Ожидает коммита:** **`B417`** (`signUkep`, `DentePrintEngine`/`signingAndEvidenceRoutes`, `useDocumentStudioSignAndIssue`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B418` `f310d100e9` ✅, `B411` `4964ce9987` ✅, `B409` `1e70494c89` ✅ + `B417` ожидает коммита + `Audit12`):*
 > - **✅ Закрыто в `Wave42`:** `B418` (`DocumentsView` CSS/офлайн-очередь/i18n); `B411` (экранирование HTML формулы и `sanitizePrintHtml`); `B409` (CryptoPro preflight `403`/SNILS/`0o700`).
 > - **🟡 Ожидает коммита:** **`B417`** (`signUkep`, `DentePrintEngine`/`signingAndEvidenceRoutes`, `useDocumentStudioSignAndIssue`).
 > - **🔴 Открыто `Audit12` + хвосты:** `ROT-RBAC-CLINIC-TOKEN` в `documents/void.ts:44,76-114`, `documents/taxXml.ts:63,115-160`, `documents/signature.ts:166-205` (SMS ПЭП на любой `phone`), `cryptoProNativeRoutes.ts:305,309,461-505`; `ROT-MEDLEGAL-OTP` (`signingAndEvidenceRoutes.ts:698-775`); `ROT-NDFL-XARY` (`ndflTaxService.ts:622,812,829-838`); `taxOfficeCode` в `useDocumentsStudioModel.ts`.

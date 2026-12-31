@@ -9,7 +9,9 @@
 > 4. При необходимости вычистить прежние коммиты из истории Git (по согласованию владельца).
 
 > СТАТУС: Санитизированный шаблон топологии (без реальных секретов и адресов).
-> ПОСЛЕДНЯЯ ПРАВКА: `2026-12-30` (P0 санитария утечки учётных данных).
+> ПОСЛЕДНЯЯ ПРАВКА: `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43`: `B423` `e0849a7426` ✅, `B425` `6d5187e039` ✅, `B432` `9abc0bebd2` ✅, `B433` `7d9972d529` ✅).
+> - **✅ Сетевые и TLS-обновления `Wave43`:** `B423` (строгий allowlist `relay.dentecrm.ru`, порт `4050`/edge SSOT + `deploy/rf-prod/coredns/*`, `deploy/Caddyfile.telegram-bot`, pinned `wal-g v3.0.5` SHA-256); `B425` (`lanTlsAndDiscovery.cjs` X.509 `keyUsage`+`EKU`, строгие IPC-схемы + 64-hex CA fingerprint, `DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM` в `electron/main.cjs` и `ipcHandlers.cjs`); `B432` (`GET /health?clinicId=<id>` с `clinicConnected`); **`B433` (`lanConnectionHelpers.ts` требует 64-hex `caFingerprintSha256` перед IPC `trustLanCaCertificate`, `?clinicId=` в `booking-server/relayClient.js:77`, валидация URL + redirect error в `autoBackupVaultRunner.cjs`)**.
+> - **🔴 Открыто:** `apps/cloud-relay/src/server.ts:1566-1584,1605-1620` (`GET /api/control-plane/{checkout,partner}` без `isControlPlaneRateLimited`). *(Санитария утечки учётных данных из `2026-12-30` остаётся в силе — плейсхолдеры не заменять реальными адресами/паролями.)*
 > **СВЯЗАННЫЕ ДОКУМЕНТЫ:** [`.agents/INDEX.md`](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [`.agents/ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [`THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)
 
 ---

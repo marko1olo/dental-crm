@@ -1,6 +1,11 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B417` ожидает коммита + хвосты):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B424` `f459b7e121` ✅, `B429` `8794e7c7ea` ✅ + `B417` ожидает коммита):**
+> - **✅ Закрыто в `Wave43`:** `B424` (`9/9 mut`: черновики СанПиН в `executeShiftAutofillTransaction.ts`, `shiftAutofillDefaults.ts`, `useSanpinRegistersLogic.ts`, плюс чистка `branchSwitchIsolation 8/8`); **`B429` (`8794e7c7ea`, `10/10 mut`: мобильные цели `sm: → md:44px` в `lab/` — `LabOrderCard`, `DentalLabKanbanCardMenuItem`, `LabOrderCardActions`, `DentalLab3dMasterGrid`, `DentalLabClassicalGrid`, `DentalLabShadeHeader`, `LabTrackingPipelineStages`)**.
+> - **🔴 Открыто:** **`useSanPinBatchActions.ts:30-72`** (хардкод `kraft_pouch`, `134°C`, `2.15`, `5 мин`, `chemicalIndicatorControlPassed: true`); **`sanpinFixerSurgeon.test.ts:358,372`** (`"Melag Vacuklav 23B+"` и `assert.match(..., /Idempotency-Key/i)`).
+> - **🟡 В сдаче / ожидает коммита:** **`B417`** (`Audit07`: `executeMonthAutofillTransaction` симулятор, `retroactiveSingleDayBuilder`, `SterilizerFleetManager`, `labOrderStatusTransitions`/`labOrderPatchDb`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B417` ожидает коммита + хвосты):*
 > - **🟡 В сдаче / ожидает коммита:** **`B417`** (`Audit07`: `executeMonthAutofillTransaction` симулятор, `retroactiveSingleDayBuilder`, `SterilizerFleetManager`, `labOrderStatusTransitions`/`labOrderPatchDb`).
 > - **🔴 Открытые хвосты:** `wave8OfflineAuthLeakDemining.test.ts` (отсутствует `bactericidalShiftActions`); `4` чужих `silent-catch` (`mcpFiscalHandlers.ts:515,632,758`, `modelManifestSyncService.ts:429`).
 >

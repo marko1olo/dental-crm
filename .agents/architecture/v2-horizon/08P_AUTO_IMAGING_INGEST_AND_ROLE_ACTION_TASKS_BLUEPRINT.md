@@ -1,6 +1,10 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B414` `bd1ab3ad6b` ✅ + `Audit12` `ROT-DICOM-LAN-RACE`):**
+> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B426` `aad1a8953b` ✅):**
+> - **✅ Закрыто в `Wave43`:** **`B421` (`13/14 mut, 1 equiv`)** — атомарный DICOM-инжест с `realpath`/symlink-гардом и очередью превью (`studyIngestCore.ts`), SCP `127.0.0.1` + allowlist Calling AE без `generated.sop.*` (`scpServerEngine.ts`); **`B424`** — чистка брендов/`SsrfBlocked`/`AbortSignal` в `useCockpitActions.ts` и TZ в `HardwareDevicesList.tsx`; **`B426`** — UX `.7z`/`.rar` в `ctViewerBridge.cjs`.
+> - **🔴 Новый DDL-пробел (`0365+`):** **`apps/api/src/db/schema/imaging.ts:218-272` — `imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)`** (сейчас только не-уникальные `index()`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B414` `bd1ab3ad6b` ✅ + `Audit12` `ROT-DICOM-LAN-RACE`):**
 > - **✅ `bd1ab3ad6b` (`B414`, `15/15 mut`):** сняты vision/soap redlines (`0/3326`, `MINE-10`), подтянуты `emrSavior` и `daemonScheduler`, усилены `actionTaskMaterializer` и `imagingStudyBinding`/`dicomRoutes`.
 > - **🔴 Новое `Audit12` (P0/P1, `ROT-DICOM-LAN-RACE`):** `studyIngestCore.ts:124,244-257,453-456,486-490,545-555,901,950,1027-1030` (`isDuplicate` unlink-гонка удаляет `.dcm` победителя, нет temp+rename и `onConflictDoNothing`), `:612-637,710-725,957-975,1009` (`realpath` после проверки пути, нет `enqueuePreviewGenerationTask` в `ingestSeriesFolder`); `scpServerEngine.ts:126-152,249-253,742-770,785,832-842` (`C-STORE` без IP/AE allowlist, `0.0.0.0` bind, `MWL` доверяет всем RFC1918, `generated.sop.*`), `:311-319,541,681,897-904,941` (UTC MWL, `pause/resume` race, `O(n²)` `Buffer.concat`).
 >

@@ -1,6 +1,10 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B405` `21a2a9ced4` ✅, `B418` `f310d100e9` ✅ + `Audit12`):**
+> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B429` `8794e7c7ea` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> - **✅ Закрыто в `Wave43`:** `B421` (`ScheduleMobileBottomBar.tsx`, `ScheduleMobileAgendaView.tsx`, `ScheduleMobileTimelineRow.tsx`, `agendaBottomBar.css` — `44px` и клавиатурная навигация); **`B429` (`8794e7c7ea`, `10/10 mut`: `12` файлов `lab/`+`telephony/` переведены с `sm:` на `md:44px`, `PnlMobileCards.tsx` раскрывает список свыше `6` строк)**.
+> - **🔴 Открыто (`Audit09-Full-RO`, `B435–B437` в работе, `НЕ DONE`):** **`capacitor.config.json:6-16,40-58` vs `capacitor.plugins.json:1-38`** (`PushNotifications`, `LocalNotifications`, `BluetoothLe` не подключены в `includePlugins`); `<44px` на мобильных в `CopilotVoiceStenographer.tsx` (`size="sm"` кнопки без `max-md:min-h-[44px]`, `contentEditable` без `role="textbox"`) и `AiActionUndoBar.tsx:29,132` (`batches[0]` only, `<44px`); **`deploy/services/booking-server/public/patient/manifest.json:6-8`** (`#0f172a` / `#0284c7` / `"54-ФЗ"`, корень `manifest.json:7-8` `#0b1220`/`#0ea5e9`). *(Ожидает `4-State PNG` `1440×900` + `390×844` Light/Dark.)*
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B405` `21a2a9ced4` ✅, `B418` `f310d100e9` ✅ + `Audit12`):*
 > - **✅ `21a2a9ced4` (`B405`, `14/14 mut`) · `f310d100e9` (`B418`, `16/16 mut`):** `PatientCardModal` хуки выше early return, `PatientSomaticNormCard` AA (`1.34→4.57:1`), `PatientTimelineZoomBar` Darkroom (`6.99:1`), `13` файлов `patients/` и `5` карточек `settings/` на `md:/max-md:44px`, Darkroom `--elev` (`5.87:1`).
 > - **🔴 Открыто `Audit12` + хвосты:** `ScheduleMobileBottomBar.tsx:21` (`56 vs 68px`), `ScheduleMobileAgendaView.tsx:167,214`, `ScheduleMobileTimelineRow.tsx:124,207-221,249,314` (`labBadge h-5`, оптимистичный тост), `InvoicesToolbar.tsx:136-156,252,261`, `OrthodonticsTabsContent.tsx` (`!h-8`, нет `max-sm:min-h-[44px]`), `patients/` `sm:` tail.
 >

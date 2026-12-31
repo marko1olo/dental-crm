@@ -1,6 +1,15 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit10` `READ-ONLY`):**
+> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B407` `75070b2510` ✅, `B432` `9abc0bebd2` ✅, `B433` `7d9972d529` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> - **✅ Закрыто поверх `Audit10`:** в `B407` (`75070b2510`, `15/15 mut`) закрыта утечка `/#lounge-display → #reception-board`, `main.tsx` переведён на `parseTopLevelSurface`, сохранены `marketing` subTab и `STUDIO_QUERY_FLAGS`; в `B432` (`9abc0bebd2`) добавлен `GET /health?clinicId=<id>`; в `B433` (`7d9972d529`) `booking-server/relayClient.js:77` передаёт `?clinicId=`.
+> - **🔴 Новые роут-находки `Audit09-Full-RO` (`B435–B437` в работе, `НЕ DONE`) + `Wave43`:**
+>   - `aiModelsSyncRoutes.ts:80,86,98` (`POST /api/ai/models/network-online` закрыт `agent.read` вместо `agent.write`, произвольный `manifestEndpointUrl`);
+>   - `agentSessionRoutes.ts:108-127,269-280,338` (мёртвые test-only `fallbackSessions`/`fallbackMessages` в прод-файле, курсор без `pinned`, `"Одонтограмма"`);
+>   - `speechLive.ts:216,302,646,752,1016` (обрезка старта речи до `bridge = activeBridge`, фейковый `available: true`, пропуск RBAC на `clinicToken`);
+>   - **`allowClinicTokenWithoutStaff: true`** в `agentSessionRoutes.ts` (все 8 роутов), `agentChatRoutes.ts:840`, `agentC1C4Routes.ts:90`, `agentV2V5BrainRoutes.ts:30`, `speech.ts` (все 10 роутов), `speechLive.ts`;
+>   - `apps/cloud-relay/src/server.ts:1566-1584,1605-1620` (`GET /api/control-plane/{checkout,partner}` без `isControlPlaneRateLimited`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit10` `READ-ONLY`):**
 > - **✅ `check-route-callers`:** `0` внутренних сирот, `ZERO_UI = 0/0`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222` (`scripts/check-route-callers.mjs:1053`).
 > - **🔴 Новые роут-находки UI-роутера (`Audit10`):** **`[P0]` `/#lounge-display` битая ссылка** (`ClinicBrandingAndSaveBar.tsx:55`, `SettingsClinicTab.tsx:266` → нет в `main.tsx:58-64` и `routeResolver.ts:810-816`, открывает `#shift`; `waitingLoungeSignage.test.ts:112` консервирует баг!); **`[P1]` `ROT-AUX-DISPLAY-PARSER-SPLIT`** (`main.tsx:50-67` vs `routeResolver.ts:801-828`); **`[P1]` `ROT-MARKETING-SUBTAB-CLOBBER`** (`routeResolver.ts:261-262` затирает `#marketing?subTab=romi` на `"marketing_view"`); **`[P1]` `ROT-DOUBLE-HASH-SETTINGS-SYNC`** (`App.tsx:168-190` vs `useAppNavigationSync.ts:41-51`); **`[P2]` `ROT-URL-CLEAR-FLAGS-INCOMPLETE`** (`EXTRA_URL_PARAMS_TO_CLEAR` `routeResolver.ts:914-926` не чистит `ct-selector`/`visiograph`/`rvg`/`direct-rvg`/`imaging-export`/`lab-create`/`tooth-drawer`/`tasks`/`doctor-portal`/`rapid-onboarding`/`shift-journal`/`shift-closing`/`z-report`).
 >

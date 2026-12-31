@@ -1,6 +1,10 @@
 # 📦 Том `08M` — Эшелон XIII (`W61 → W65`): Безопасность экспортов, Клинический UI/Доступность, Расписание 2.0 + Перерывы, Склад `⇄ У кресел`, Зарплата/Налоги клиники & Усиление Одонтограммы/Карты
 
-> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B416` `3e2f496476` ✅, `B419` `ddf11ecbb9` ✅ + `B417` ожидает коммита + `Audit12`):**
+> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B429` `8794e7c7ea` ✅ + `B417` ожидает коммита):**
+> - **✅ Закрыто в `Wave43`:** `B424` (3-TZ `expenses/summary` с keyset `LIMIT 500`, черновики СанПиН в `executeShiftAutofillTransaction`/`shiftAutofillDefaults`/`useSanpinRegistersLogic`, `taxOfficeCode` проброшен по UI); `B421` (`Missing → []`, `BigInt` live invoice null prices, `BOLTON_NORMS`/`bio-lower-12`, `ScheduleMobileBottomBar 44px`); **`B429` (`8794e7c7ea`: `DiaryRequiresResignBanner`, `12` ф. `lab/`+`telephony/` `md:44px`, прогрессивный НДФЛ, без `LTV`/`?? 0`, раскрытие `PnlMobileCards >6`)**.
+> - **🔴 Открыто (`Wave43`):** `useSanPinBatchActions.ts:30-72` (`kraft_pouch`/`134°C`/`2.15`/`5 мин`/`chemicalIndicatorControlPassed: true`), `sanpinFixerSurgeon.test.ts:358,372`, **`taxOfficeCode` Layer-0 PG18 gap** (`taxDeductionPrepareService.ts:51-58`, `ndflXmlGenerator.ts:149-151`, `taxDeductionCorrectionService.ts:78-82`), **RBAC drift** (`billing.discounts_unlimited`, `billing.cashbox`, `settings.manage`, `team.rbac.*_overrides` = `0` читателей в API).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B416` `3e2f496476` ✅, `B419` `ddf11ecbb9` ✅ + `B417` ожидает коммита + `Audit12`):**
 > - **✅ `3e2f496476` (`B416`, `16/16 mut`):** уволенные врачи с активностью в ЗП (aliased `users.id` subquery), вычет pending `clawback` (потолок 20% ТК), `advancePayoutKopecks` и YTD НДФЛ 15%+, строгий парсинг копеек, откат locked cashbox `409`, CSV `9 vs 10`, HTML гарантии и переключение филиала.
 > - **✅ `ddf11ecbb9` (`B419`, `14/14 mut`):** FIFO-возвраты по счетам с `409` status guard, тег `1021`, `reconcileInvoiceBalance`, `sbp → sbpBox`.
 > - **🟡 В сдаче / ожидает коммита:** **`B417`** (`Audit07`: `executeMonthAutofillTransaction` симулятор, `retroactiveSingleDayBuilder`, `SterilizerFleetManager`, `signUkep`, `labOrderStatusTransitions`/`labOrderPatchDb`).
