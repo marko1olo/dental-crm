@@ -286,6 +286,7 @@ describe(
 					tx,
 				);
 				assert.equal(written.totalMaterialsCostKopecks, EXACT_BIG_SUM.toString());
+				assert.equal(written.totalMaterialsCostRub, null);
 				assert.equal(written.isSafeExactRub, false);
 				assert.equal(written.items[0]?.costKopecks, HALF_BIG_1.toString());
 				assert.equal(written.items[0]?.isSafeExactRub, true);
@@ -317,8 +318,10 @@ describe(
 					tx,
 				);
 				assert.equal(singleOverflow.items[0]?.costKopecks, EXACT_SINGLE_LINE_TRIPLE.toString());
+				assert.equal(singleOverflow.items[0]?.costRub, undefined);
 				assert.equal(singleOverflow.items[0]?.isSafeExactRub, false);
 				assert.equal(singleOverflow.totalMaterialsCostKopecks, EXACT_SINGLE_LINE_TRIPLE.toString());
+				assert.equal(singleOverflow.totalMaterialsCostRub, null);
 				assert.equal(singleOverflow.isSafeExactRub, false);
 
 				// Exactly MAX_SAFE_INTEGER -> isSafeExactRub === true
@@ -385,12 +388,14 @@ describe(
 			const putJson = JSON.parse(putRes.body) as {
 				success: boolean;
 				bom: {
+					totalMaterialsCostRub: number | null;
 					totalMaterialsCostKopecks: string;
 					isSafeExactRub: boolean;
-					items: Array<{ costKopecks?: string; isSafeExactRub?: boolean }>;
+					items: Array<{ costRub?: number; costKopecks?: string; isSafeExactRub?: boolean }>;
 				};
 			};
 			assert.equal(putJson.success, true);
+			assert.equal(putJson.bom.totalMaterialsCostRub, null);
 			assert.equal(putJson.bom.totalMaterialsCostKopecks, "10000000000000003");
 			assert.equal(putJson.bom.isSafeExactRub, false);
 			assert.equal(putJson.bom.items[0]?.costKopecks, "5000000000000001");
@@ -402,6 +407,7 @@ describe(
 			});
 			assert.equal(getRes.statusCode, 200, getRes.body);
 			const getJson = JSON.parse(getRes.body) as typeof putJson;
+			assert.equal(getJson.bom.totalMaterialsCostRub, null);
 			assert.equal(getJson.bom.totalMaterialsCostKopecks, "10000000000000003");
 			assert.equal(getJson.bom.isSafeExactRub, false);
 

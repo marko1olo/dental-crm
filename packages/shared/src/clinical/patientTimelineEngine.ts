@@ -698,6 +698,7 @@ export function formatTimelineA4Summary(
 	events: PatientTimelineEvent[],
 	patientName: string,
 	patientBirthDate?: string,
+	clinicName?: string | undefined,
 ): string {
 	const safeName = typeof patientName === "string" && patientName.trim()
 		? patientName.trim()
@@ -772,8 +773,13 @@ export function formatTimelineA4Summary(
 		lines.push("");
 	}
 
+	const safeClinicName = typeof clinicName === "string" ? clinicName.trim() : "";
 	lines.push(separator);
-	lines.push("Документ сформирован в медицинской информационной системе DENTE Dental CRM.");
+	lines.push(
+		safeClinicName
+			? `Документ сформирован в медицинской информационной системе (${safeClinicName}).`
+			: "Документ сформирован в медицинской информационной системе.",
+	);
 	lines.push("Подпись лечащего врача / ответственного лица: ____________________ / ____________________");
 	lines.push("М.П. (Место печати медицинской организации)");
 	lines.push(separator);

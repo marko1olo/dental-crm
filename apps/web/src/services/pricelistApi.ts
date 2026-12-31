@@ -60,7 +60,7 @@ export const serviceBomDetailsSchema = z
 		status: z.string(),
 		description: z.string().nullable().optional(),
 		items: z.array(serviceBomItemSchema),
-		totalMaterialsCostRub: z.number(),
+		totalMaterialsCostRub: z.number().nullable(),
 		totalMaterialsCostKopecks: z.string().optional(),
 		isSafeExactRub: z.boolean().optional(),
 	})

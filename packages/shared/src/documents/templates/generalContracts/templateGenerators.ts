@@ -350,12 +350,12 @@ export const DIRECTOR_AI_REPORT_TEMPLATE = `
 <head><meta charset="utf-8"/><title>AI-заключение для директора</title>${SHARED_DOCUMENT_CSS}</head>
 <body>
 <div class="doc-wrapper">
-  ${renderDocHeader("Аналитика DENTE")}
+  ${renderDocHeader("Аналитика клиники")}
   <div class="doc-title">AI-ЗАКЛЮЧЕНИЕ И КЛИНИЧЕСКИЙ АУДИТ ДЛЯ РУКОВОДИТЕЛЯ КЛИНИКИ</div>
-  <div class="doc-section-title">СВОДНЫЕ ПОКАЗАТЕЛИ ПРИЕМА</div>
+  <div class="doc-section-title">СВОДНЫЕ ПОКАЗАТЕЛИ ПРИЁМА</div>
   <p class="doc-paragraph">Пациент: {{Пациент.ФИО}}, лечащий врач: {{АктивныйВрач.ФИО}}.</p>
   <p class="doc-paragraph">Анализ соответствия клиническим рекомендациям СтАР, санитарным нормам и полноте медкарты приёма.</p>
-  ${renderSignaturesBlock("AI Ассистент DENTE", "Генеральный директор")}
+  ${renderSignaturesBlock("ИИ-ассистент клиники", "Генеральный директор")}
 </div>
 </body>
 </html>

@@ -383,10 +383,11 @@ describe("Batch332: Cashbox paymentStages & advanceDebitOp safe bigint conversio
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("1. confirms current kopecksToRubles(bigint) silently drops precision (money.ts:364-366) while requireSafeKopecksNumber throws RangeError", () => {
-		// Documented money.ts:364-366 defect (B329 stop-zone): raw bigint branch bypasses assertIntegerKopecks
-		assert.equal(kopecksToRubles(OVER_SAFE_A), 90071992547409.92);
-		assert.equal(kopecksToRubles(OVER_SAFE_B), 90071992547409.95);
+	it("1. confirms kopecksToRubles(bigint) and requireSafeKopecksNumber both throw RangeError on unsafe BigInt", () => {
+		// Batch343 fixed money.ts:364-379: unsafe bigint values now throw RangeError instead of silently rounding
+		assert.throws(() => kopecksToRubles(OVER_SAFE_A), RangeError);
+		assert.throws(() => kopecksToRubles(OVER_SAFE_B), RangeError);
+		assert.throws(() => kopecksToRubles(NEG_OVER_SAFE), RangeError);
 		assert.throws(() => kopecksToRubles(Number(OVER_SAFE_B)), RangeError);
 
 		// Safe guard catches BOTH 2^53+1 (which Number() rounds into safe range) AND 2^53+3 AND negatives

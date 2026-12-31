@@ -38,7 +38,7 @@ export interface ServiceBomDetails {
 	readonly status: string;
 	readonly description?: string | null | undefined;
 	readonly items: ServiceBomItemPayload[];
-	readonly totalMaterialsCostRub: number;
+	readonly totalMaterialsCostRub: number | null;
 	readonly totalMaterialsCostKopecks: string;
 	readonly isSafeExactRub: boolean;
 }
@@ -64,14 +64,15 @@ function isSafeExactKopecks(kopecks: bigint): boolean {
 }
 
 function buildBomLineCostFields(lineCostKopecks: bigint): {
-	readonly costRub: number;
+	readonly costRub?: number | undefined;
 	readonly costKopecks: string;
 	readonly isSafeExactRub: boolean;
 } {
+	const safe = isSafeExactKopecks(lineCostKopecks);
 	return {
-		costRub: kopecksToRubles(lineCostKopecks),
+		...(safe ? { costRub: kopecksToRubles(lineCostKopecks) } : {}),
 		costKopecks: lineCostKopecks.toString(),
-		isSafeExactRub: isSafeExactKopecks(lineCostKopecks),
+		isSafeExactRub: safe,
 	};
 }
 
@@ -79,15 +80,16 @@ function buildBomTotalCostFields(
 	totalCostKopecks: bigint,
 	items: readonly ServiceBomItemPayload[],
 ): {
-	readonly totalMaterialsCostRub: number;
+	readonly totalMaterialsCostRub: number | null;
 	readonly totalMaterialsCostKopecks: string;
 	readonly isSafeExactRub: boolean;
 } {
 	const allItemsExact = items.every((item) => item.isSafeExactRub !== false);
+	const safe = isSafeExactKopecks(totalCostKopecks);
 	return {
-		totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
+		totalMaterialsCostRub: safe ? kopecksToRubles(totalCostKopecks) : null,
 		totalMaterialsCostKopecks: totalCostKopecks.toString(),
-		isSafeExactRub: isSafeExactKopecks(totalCostKopecks) && allItemsExact,
+		isSafeExactRub: safe && allItemsExact,
 	};
 }
 

@@ -80,9 +80,13 @@ describe("Batch283 — exact BigInt sumKopecks, safe-range kopecksToRubles, null
 		}
 	});
 
-	it("kopecksToRubles rejects unsafe finite numbers with RangeError and preserves NaN/Infinity and bigint compat contracts", () => {
+	it("kopecksToRubles rejects unsafe finite numbers AND unsafe bigints with RangeError and preserves NaN/Infinity", () => {
 		assert.throws(() => kopecksToRubles(Number.MAX_SAFE_INTEGER + 1), RangeError);
 		assert.throws(() => kopecksToRubles(Number.MIN_SAFE_INTEGER - 1), RangeError);
+		assert.throws(() => kopecksToRubles(BigInt(Number.MAX_SAFE_INTEGER) + 1n), RangeError);
+		assert.throws(() => kopecksToRubles(BigInt(Number.MIN_SAFE_INTEGER) - 1n), RangeError);
+		assert.throws(() => kopecksToRubles(10_000_000_000_000_003n), RangeError);
+		assert.throws(() => kopecksToRubles(-9_007_199_254_740_993n), RangeError);
 		assert.equal(kopecksToRubles(Number.MAX_SAFE_INTEGER), 90_071_992_547_409.91);
 		assert.equal(kopecksToRubles(BigInt(Number.MIN_SAFE_INTEGER)), -90_071_992_547_409.91);
 		assert.equal(kopecksToRubles(15050), 150.5);
@@ -91,8 +95,6 @@ describe("Batch283 — exact BigInt sumKopecks, safe-range kopecksToRubles, null
 		assert.equal(kopecksToRubles(Number.NaN), 0);
 		assert.equal(kopecksToRubles(Number.POSITIVE_INFINITY), 0);
 		assert.equal(kopecksToRubles(Number.NEGATIVE_INFINITY), 0);
-		// Existing compat: pricelistBomQueries.ts:442 passes PG18 bigint > MAX_SAFE_INTEGER (batch256)
-		assert.equal(Number.isFinite(kopecksToRubles(10_000_000_000_000_003n)), true);
 	});
 
 	it("PatientFinancialSummary accepts uncalculated balanceRub/debtRub: null alongside calculatePatientFinancialStatus output", () => {

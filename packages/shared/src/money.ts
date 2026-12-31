@@ -370,12 +370,17 @@ const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
 
 /**
  * Преобразование целочисленных копеек в число рублей с плавающей точкой (округление до 2 знаков).
- * Для NaN/Infinity сохраняет контракт (возвращает 0); для bigint сохраняет совместимость с
- * существующими callers (например pricelistBomQueries.ts:442); для небезопасных конечных number
- * вне диапазона Number.isSafeInteger бросает RangeError.
+ * Для NaN/Infinity сохраняет контракт (возвращает 0); для значений number И bigint
+ * вне безопасного диапазона ±Number.MAX_SAFE_INTEGER бросает RangeError (исключая тихую
+ * потерю копеек вроде 9007199254740993n → 90071992547409.92).
  */
 export function kopecksToRubles(kopecks: number | bigint): number {
 	if (typeof kopecks === "bigint") {
+		if (kopecks > MAX_SAFE_KOPECKS_BIGINT || kopecks < MIN_SAFE_KOPECKS_BIGINT) {
+			throw new RangeError(
+				`Сумма ${kopecks} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+			);
+		}
 		return Number(kopecks) / KOPECKS_IN_RUBLE;
 	}
 	if (typeof kopecks !== "number" || !Number.isFinite(kopecks) || Number.isNaN(kopecks)) return 0;
