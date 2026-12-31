@@ -21,7 +21,7 @@ export const DoctorPrescriptions107Card: React.FC<
 		<div className="p-4 rounded-xl bg-[var(--paper-card)] border border-[var(--line)] space-y-3">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
 				<div className="flex items-center gap-2">
-					<FileText size={16} className="text-[var(--teal-text)]" />
+					<FileText size={16} className="text-[var(--teal-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)]">
 						{currentMed.mnn !== currentMed.tradeName
 							? `Рецептурный бланк: ${currentMed.tradeName} (${currentMed.mnn})`
@@ -36,7 +36,7 @@ export const DoctorPrescriptions107Card: React.FC<
 					onClick={onCopyLatin}
 					className="self-start sm:self-auto"
 					title="Скопировать латинскую пропись"
-					leftIcon={<Copy size={12} className="text-[var(--teal-text)]" />}
+					leftIcon={<Copy size={12} className="text-current shrink-0" />}
 				>
 					<span>Копировать Rp.:</span>
 				</DenteButton>
@@ -49,7 +49,7 @@ export const DoctorPrescriptions107Card: React.FC<
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
 				<div className="p-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--teal-text)]">
-						<ShieldCheck size={14} />
+						<ShieldCheck size={14} className="text-current shrink-0" />
 						<span>Предельная суточная дозировка:</span>
 					</div>
 					<p className="m-0 text-[var(--ink)] font-semibold">
@@ -65,9 +65,9 @@ export const DoctorPrescriptions107Card: React.FC<
 					</span>
 				</div>
 
-				<div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
-					<div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
-						<AlertTriangle size={14} />
+				<div className="p-3 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-border)] text-xs space-y-1">
+					<div className="flex items-center gap-1.5 font-bold text-[var(--warn-fg)]">
+						<AlertTriangle size={14} className="text-current shrink-0" />
 						<span>Важные ограничения:</span>
 					</div>
 					<p className="m-0 text-[var(--ink)] text-[11px] leading-relaxed">

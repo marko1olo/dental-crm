@@ -55,7 +55,7 @@ export function PriceImportModal({
 					<div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
 						<div className="flex items-center gap-2">
 							<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
-								<Sparkles size={16} />
+								<Sparkles size={16} className="text-current shrink-0" />
 							</div>
 							<div>
 								<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug">
@@ -75,7 +75,7 @@ export function PriceImportModal({
 							title="Скрыть зону импорта"
 							aria-label="Скрыть зону импорта"
 						>
-							<X size={15} />
+							<X size={15} className="text-current shrink-0" />
 						</DenteButton>
 					</div>
 
@@ -179,7 +179,7 @@ export function PriceImportModal({
 												});
 											}}
 											className="flex-1 sm:flex-initial"
-											leftIcon={<Sparkles size={13} />}
+											leftIcon={<Sparkles size={13} className="text-current shrink-0" />}
 										>
 											<span>
 												{isCommittingImport
@@ -229,7 +229,7 @@ export function PriceImportModal({
 											filename: "pricelist_text.csv",
 										});
 									}}
-									leftIcon={<Sparkles size={13} />}
+									leftIcon={<Sparkles size={13} className="text-current shrink-0" />}
 								>
 									<span>
 										{isCommittingImport
@@ -256,14 +256,17 @@ export function PriceImportModal({
 
 					{isScanningPricelist && (
 						<div className="text-center py-2 flex items-center justify-center gap-2 text-xs text-[var(--teal-text)] font-semibold">
-							<RefreshCw size={14} className="animate-spin" />
+							<RefreshCw size={14} className="animate-spin text-current shrink-0" />
 							<span>Разбираем строки прайса и подбираем категории услуг</span>
 						</div>
 					)}
 
 					{scannerError && (
-						<div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2 font-medium">
-							<AlertTriangle size={14} className="shrink-0" />
+						<div
+							role="alert"
+							className="p-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] text-xs flex items-center gap-2 font-medium"
+						>
+							<AlertTriangle size={14} className="text-current shrink-0" />
 							<span>{scannerError}</span>
 						</div>
 					)}

@@ -35,7 +35,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 		<article className="settings-card" data-testid="staff-add-form-card">
 			<div className="settings-card-header mb-3">
 				<h4 className="flex items-center gap-2 m-0 text-sm font-semibold text-[var(--ink)]">
-					<UserPlus size={18} className="text-[var(--teal-text)]" /> Добавить сотрудника
+					<UserPlus size={18} className="text-[var(--teal-text)] shrink-0" /> Добавить сотрудника
 				</h4>
 			</div>
 			<form noValidate onSubmit={handleSubmit} className="settings-card-body space-y-3">
@@ -79,7 +79,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 				)}
 				{duplicateWarning && (
 					<div
-						className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-[var(--ink)]"
+						className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--ink)]"
 						role="alert"
 						data-testid="staff-duplicate-warning"
 					>
@@ -103,10 +103,10 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 					<DenteButton
 						variant="primary"
 						clinicalAutonomy={false}
-						className="w-full min-h-[44px] sm:min-h-[36px]"
+						className="w-full min-h-[44px] md:min-h-[36px]"
 						type="submit"
 						disabled={loading}
-						leftIcon={<ShieldCheck size={16} />}
+						leftIcon={<ShieldCheck size={16} className="text-current shrink-0" />}
 					>
 						<span>Создать сотрудника</span>
 					</DenteButton>

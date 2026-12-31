@@ -209,7 +209,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 			<div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-3 min-w-0">
 					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center">
-						<Calendar className="w-4 h-4" aria-hidden="true" />
+						<Calendar className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
 						<h3 className="text-sm font-bold text-[var(--ink)] m-0">
@@ -229,7 +229,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 						variant="ghost"
 						size="sm"
 						onClick={() => void loadCalendarState()}
-						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-current shrink-0 ${isLoading ? "animate-spin" : ""}`} />}
 					>
 						Обновить
 					</DenteButton>
@@ -278,7 +278,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 							size="sm"
 							onClick={handleCopyFeed}
 							onBlur={() => setCopied(false)}
-							leftIcon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+							leftIcon={copied ? <Check className="w-3.5 h-3.5 text-current shrink-0" /> : <Copy className="w-3.5 h-3.5 text-current shrink-0" />}
 						>
 							{copied ? "Скопировано" : "Копировать"}
 						</DenteButton>
@@ -288,7 +288,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 								variant="ghost"
 								size="sm"
 								onClick={() => setConfirmRotateOpen(true)}
-								leftIcon={<Key className="w-3.5 h-3.5" />}
+								leftIcon={<Key className="w-3.5 h-3.5 text-current shrink-0" />}
 								data-testid="calendar-sync-rotate-btn"
 							>
 								Обновить ссылку
@@ -296,7 +296,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 						) : null}
 					</div>
 					{confirmRotateOpen ? (
-						<div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs space-y-2">
+						<div className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] p-2.5 text-xs space-y-2">
 							<p className="m-0 text-[var(--ink)]">
 								Старая ссылка перестанет работать на всех устройствах. После обновления вставьте новую ссылку в приложение календаря.
 							</p>
@@ -376,7 +376,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 					size="sm"
 					loading={busyKey === "save"}
 					onClick={handleSaveConfig}
-					leftIcon={<Save className="w-3.5 h-3.5" />}
+					leftIcon={<Save className="w-3.5 h-3.5 text-current shrink-0" />}
 					data-testid="calendar-sync-save-btn"
 				>
 					Сохранить настройки
@@ -387,7 +387,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 					size="sm"
 					loading={busyKey === "probe"}
 					onClick={handleProbe}
-					leftIcon={<Wifi className="w-3.5 h-3.5" />}
+					leftIcon={<Wifi className="w-3.5 h-3.5 text-current shrink-0" />}
 					data-testid="calendar-sync-probe-btn"
 				>
 					Проверить подключение

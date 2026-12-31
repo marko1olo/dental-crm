@@ -7,14 +7,14 @@ export const DoctorSnilsResultBadge: React.FC<{
 }> = ({ result }) => {
 	const isOk = result.ok;
 	const icon = isOk ? (
-		<CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+		<CheckCircle2 className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 	) : (
-		<AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+		<AlertCircle className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 	);
 
 	const bgClass = isOk
-		? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
-		: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30";
+		? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
+		: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
 
 	return (
 		<div className={`flex items-start gap-2 text-xs p-2.5 rounded-lg border ${bgClass}`}>
@@ -22,7 +22,7 @@ export const DoctorSnilsResultBadge: React.FC<{
 			<div className="min-w-0 flex-1">
 				<p className="font-medium m-0 leading-snug">{result.message}</p>
 				{result.formatted ? (
-					<p className="text-[11px] opacity-90 mt-1 m-0">
+					<p className="text-[11px] mt-1 m-0">
 						Форматированный СНИЛС:{" "}
 						<code className="font-mono bg-[var(--paper)] px-1.5 py-0.5 rounded border border-[var(--line)] text-[var(--ink)]">
 							{result.formatted}

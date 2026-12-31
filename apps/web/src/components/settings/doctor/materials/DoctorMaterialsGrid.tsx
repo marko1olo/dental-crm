@@ -36,7 +36,7 @@ export function DoctorMaterialsGrid({
 							<span className="flex items-start justify-between gap-1.5 w-full min-w-0">
 								<span className="min-w-0 flex-1">
 									<span className="flex items-center gap-1.5 flex-wrap">
-										<span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0">
+										<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0">
 											#{mat.popularityRank}
 										</span>
 										<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
@@ -52,7 +52,7 @@ export function DoctorMaterialsGrid({
 										className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0"
 										title="Выбран по умолчанию"
 									>
-										<Check size={12} className="stroke-[3]" />
+										<Check size={12} className="stroke-[3] text-current shrink-0" />
 									</span>
 								) : (
 									<span
@@ -71,7 +71,7 @@ export function DoctorMaterialsGrid({
 									{mat.category || mat.generation || mat.badge || "Стандарт"}
 								</span>
 								{selected && (
-									<span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-1.5 py-0.2 rounded">
+									<span className="text-[10px] font-bold text-[var(--ok-fg)] bg-[var(--ok-bg)] border border-[var(--ok-border)] px-1.5 py-0.5 rounded">
 										Выбран для медкарты
 									</span>
 								)}

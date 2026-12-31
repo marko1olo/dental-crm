@@ -299,7 +299,7 @@ export const ServiceBomEditorSection: React.FC<ServiceBomEditorSectionProps> = (
 											variant="ghost"
 											size="sm"
 											aria-label="Удалить материал"
-											leftIcon={<Trash2 size={13} />}
+											leftIcon={<Trash2 size={13} className="text-current shrink-0" />}
 											onClick={() => handleRemoveRow(row.key)}
 										/>
 									</div>
@@ -394,7 +394,7 @@ export const ServiceBomEditorSection: React.FC<ServiceBomEditorSectionProps> = (
 							size="sm"
 							onClick={handleAddRow}
 							data-testid="btn-add-bom-row"
-							leftIcon={<Plus size={13} />}
+							leftIcon={<Plus size={13} className="text-current shrink-0" />}
 						>
 							Добавить
 						</DenteButton>
@@ -402,7 +402,7 @@ export const ServiceBomEditorSection: React.FC<ServiceBomEditorSectionProps> = (
 
 					{errorText && (
 						<div
-							className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-300"
+							className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] px-2.5 py-1.5 text-xs text-[var(--bad-fg)]"
 							role="alert"
 						>
 							{errorText}
@@ -419,7 +419,7 @@ export const ServiceBomEditorSection: React.FC<ServiceBomEditorSectionProps> = (
 								void handleSaveBom();
 							}}
 							data-testid="btn-save-service-bom"
-							leftIcon={<Save size={13} />}
+							leftIcon={<Save size={13} className="text-current shrink-0" />}
 						>
 							<span>{isSaving ? "Сохраняем" : "Сохранить техкарту"}</span>
 						</DenteButton>

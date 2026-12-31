@@ -345,12 +345,12 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 					size="sm"
 					onClick={handleToggleActive}
 					disabled={isToggling}
-					className={`min-h-[44px] sm:min-h-[36px] shrink-0 ${
+					className={`min-h-[44px] md:min-h-[36px] shrink-0 ${
 						isActive
-							? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-							: "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+							? "!border-[var(--ok-border)] !bg-[var(--ok-bg)] !text-[var(--ok-fg)] hover:!bg-[var(--ok-bg)] hover:opacity-90"
+							: "!border-[var(--bad-line)] !bg-[var(--bad-bg)] !text-[var(--bad-fg)] hover:!bg-[var(--bad-bg)] hover:opacity-90"
 					}`}
-					leftIcon={isActive ? <UserCheck size={14} /> : <UserX size={14} />}
+					leftIcon={isActive ? <UserCheck size={14} className="text-current shrink-0" /> : <UserX size={14} className="text-current shrink-0" />}
 				>
 					<span>{isActive ? "Активен" : "Заблокирован"}</span>
 				</DenteButton>
@@ -385,8 +385,8 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 								size="sm"
 								loading={sessionsLoading}
 								onClick={() => void loadStaffSessions()}
-								className="min-h-[44px] sm:min-h-[36px]"
-								leftIcon={<RefreshCw size={13} />}
+								className="min-h-[44px] md:min-h-[36px]"
+								leftIcon={<RefreshCw size={13} className="text-current shrink-0" />}
 							>
 								Обновить
 							</DenteButton>
@@ -397,8 +397,8 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 								multiline={true}
 								onClick={handleTerminateSessions}
 								disabled={isLoggingOut}
-								className="min-h-[44px] sm:min-h-[36px] max-sm:flex-1"
-								leftIcon={<LogOut size={13} />}
+								className="min-h-[44px] md:min-h-[36px] max-md:flex-1"
+								leftIcon={<LogOut size={13} className="text-current shrink-0" />}
 								data-testid="btn-staff-terminate-all-sessions"
 							>
 								<span>Завершить все сессии</span>
@@ -416,10 +416,10 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 				{sessionsError ? (
 					<div
 						role="alert"
-						className="rounded-lg border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
+						className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
 					>
 						<span className="inline-flex items-center gap-1.5 min-w-0">
-							<AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+							<AlertCircle size={14} className="text-current shrink-0" aria-hidden="true" />
 							<span className="break-words">{sessionsError}</span>
 						</span>
 						<DenteButton
@@ -427,7 +427,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => void loadStaffSessions()}
-							className="min-h-[44px] sm:min-h-[36px]"
+							className="min-h-[44px] md:min-h-[36px]"
 						>
 							Повторить
 						</DenteButton>
@@ -485,7 +485,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 											loading={isRowBusy}
 											disabled={isRowBusy || isLoggingOut}
 											onClick={() => void handleRevokeOneSession(session)}
-											className="min-h-[44px] sm:min-h-[32px] w-full sm:w-auto shrink-0"
+											className="min-h-[44px] md:min-h-[32px] w-full sm:w-auto shrink-0"
 											data-testid={`btn-revoke-staff-session-${session.sessionId}`}
 										>
 											Завершить

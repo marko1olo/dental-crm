@@ -51,8 +51,8 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 		<div className="border border-[var(--line)] bg-[var(--paper-card)] rounded-xl p-3.5 flex flex-col gap-3 shadow-xs">
 			<div className="flex items-center gap-3">
 				<div
-					className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg text-white shrink-0"
-					style={{ backgroundColor: member.color || "var(--accent, #3b82f6)" }}
+					className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg text-[var(--primary-fg)] shrink-0"
+					style={{ backgroundColor: member.color || "var(--primary)" }}
 				>
 					{member.fullName ? member.fullName.charAt(0) : "S"}
 				</div>
@@ -79,7 +79,7 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 			<div className="pt-2.5 border-t border-[var(--line-subtle)]">
 				{confirmDeleteOpen && onDeleteStaff ? (
 					<div
-						className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 space-y-2"
+						className="rounded-lg border border-[var(--bad-line)] bg-[var(--bad-bg)] p-2.5 space-y-2"
 						data-testid={`staff-delete-confirm-${member.id}`}
 					>
 						<p className="m-0 text-xs text-[var(--ink)]">

@@ -11,6 +11,13 @@ import type React from "react";
 import { DenteButton } from "../../ui";
 import { HUMAN_PERM_TITLES, SUPER_PERMISSIONS_MAP } from "./roleMatrixConstants";
 
+const ACCESS_LEVEL_BADGE_CLASSES: Readonly<Record<AccessLevel, string>> = {
+	full: "!bg-[var(--ok-bg)] !text-[var(--ok-fg)] !border-[var(--ok-border)] hover:!bg-[var(--ok-bg)] hover:opacity-90",
+	read: "!bg-[var(--info-bg)] !text-[var(--info-fg)] !border-[var(--info-border)] hover:!bg-[var(--info-bg)] hover:opacity-90",
+	own: "!bg-[var(--warn-bg)] !text-[var(--warn-fg)] !border-[var(--warn-border)] hover:!bg-[var(--warn-bg)] hover:opacity-90",
+	none: "!bg-[var(--paper-soft)] !text-[var(--ink-2)] !border-[var(--line)] hover:!bg-[var(--paper-soft)] hover:opacity-90",
+};
+
 interface PermissionRowItemProps {
 	readonly permission: PermissionDefinition;
 	readonly level: AccessLevel;
@@ -41,14 +48,14 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 					<span className="font-bold text-xs text-[var(--ink)] leading-snug">{title}</span>
 					{superInfo && (
 						<span
-							className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold ${
+							className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold border ${
 								superInfo.isCritical
-									? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-									: "bg-amber-500/10 text-amber-800 dark:text-amber-300"
+									? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
+									: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 							}`}
 							title={superInfo.hint}
 						>
-							<AlertTriangle size={10} className="shrink-0" />
+							<AlertTriangle size={10} className="text-current shrink-0" />
 							<span>{superInfo.badge}</span>
 						</span>
 					)}
@@ -62,10 +69,10 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={() => onCycleLevel(permission.key)}
-					className={`text-[11px] font-bold touch-manipulation ${badge.badgeClass} ${badge.borderClass}`}
+					className={`text-[11px] font-bold touch-manipulation ${ACCESS_LEVEL_BADGE_CLASSES[level]}`}
 					data-testid={`perm-badge-${permission.key}-${level}`}
 					title="Нажмите для смены уровня доступа (Чтение / Полный / Закрыто)"
-					leftIcon={isGranted ? <Check size={12} className="stroke-[3]" /> : <Lock size={12} />}
+					leftIcon={isGranted ? <Check size={12} className="stroke-[3] text-current shrink-0" /> : <Lock size={12} className="text-current shrink-0" />}
 				>
 					<span>{badge.label}</span>
 				</DenteButton>
@@ -84,12 +91,16 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 				>
 					<div
 						className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 ease-in-out flex items-center ${
-							level === "full" ? "bg-emerald-500 justify-end" :
-							level === "read" ? "bg-sky-500 justify-center" :
-							level === "own" ? "bg-amber-500 justify-center" : "bg-[var(--line)] justify-start"
+							level === "full" ? "bg-[var(--ok-fg)] justify-end" :
+							level === "read" ? "bg-[var(--info-fg)] justify-center" :
+							level === "own" ? "bg-[var(--warn-fg)] justify-center" : "bg-[var(--paper-soft)] border border-[var(--line-strong)] justify-start"
 						}`}
 					>
-						<div className="w-5 h-5 rounded-full bg-[var(--paper)] shadow-xs pointer-events-none" />
+						<div
+							className={`w-5 h-5 rounded-full shadow-xs pointer-events-none ${
+								isGranted ? "bg-[var(--paper)]" : "bg-[var(--ink-2)]"
+							}`}
+						/>
 					</div>
 				</DenteButton>
 			</div>
