@@ -42,7 +42,11 @@ export function TelephonyHeaderCapsule({
 
 	const storeActiveCall = useTelephonyStore((s) => s.activeCall);
 	const activeCall = propActiveCall !== undefined ? propActiveCall : storeActiveCall;
-	const agentState = useTelephonyStore((s) => s.agentState);
+	const storeAgentState = useTelephonyStore((s) => s.agentState);
+	const agentState =
+		typeof window === "undefined"
+			? useTelephonyStore.getState().agentState
+			: storeAgentState;
 	const activeLineId = useTelephonyStore((s) => s.activeLineId);
 	const answerCall = useTelephonyStore((s) => s.answerCall);
 	const rejectCall = useTelephonyStore((s) => s.rejectCall);
@@ -107,6 +111,10 @@ export function TelephonyHeaderCapsule({
 	// Binds directly to reactive Zustand store without fragile DOM MutationObserver cargo cult.
 	// Keep all hooks unconditional before any early return (React 19 Rules of Hooks / W15-UI-01).
 	const isStorePopupExpanded = useTelephonyStore((s) => s.isIncomingCallPopupExpanded);
+	const resolvedStorePopupExpanded =
+		typeof window === "undefined"
+			? useTelephonyStore.getState().isIncomingCallPopupExpanded
+			: isStorePopupExpanded;
 
 	// Mandate 8v & 8e: Doctor sterile zone & chairside chart immunity.
 	// Telephony is completely silent and hidden for doctor role or during clinical visit screens.
@@ -123,19 +131,25 @@ export function TelephonyHeaderCapsule({
 	const isRinging = activeCall?.status === "ringing";
 	const isAnswered = Boolean(activeCall && activeCall.status !== "ringing");
 	const durationSeconds = activeCall?.callStartedAt ? Math.floor((Date.now() - activeCall.callStartedAt) / 1000) : 0;
-	const isFullBannerActive = propIsPopupExpanded !== undefined ? propIsPopupExpanded : isStorePopupExpanded;
+	const isFullBannerActive = propIsPopupExpanded !== undefined ? propIsPopupExpanded : resolvedStorePopupExpanded;
 	const shouldShowActionButtons = isRinging && !isFullBannerActive;
 
 	const dotClass = activeCall
-		? isRinging ? "bg-emerald-400 animate-ping" : "bg-[var(--palette-teal-400)] animate-pulse"
-		: agentState === "online" ? "bg-emerald-500" : agentState === "dnd" ? "bg-rose-500" : "bg-amber-500";
+		? isRinging
+			? "bg-[var(--ok-fg)]"
+			: "bg-[var(--primary-text)]"
+		: agentState === "online"
+			? "bg-[var(--ok-fg)]"
+			: agentState === "dnd"
+				? "bg-[var(--bad-fg)]"
+				: "bg-[var(--warn-fg)]";
 
 	const buttonStyle = activeCall
-		? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium shadow-xs"
+		? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-fg)] font-medium shadow-xs"
 		: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]";
 
 	return (
-		<div className="relative inline-flex items-center" ref={capsuleRef}>
+		<div className="relative inline-flex items-center rounded-lg bg-[var(--paper)]" ref={capsuleRef}>
 			<div
 				id={id}
 				data-testid="topbar-chairside-telephony-btn"
@@ -158,12 +172,11 @@ export function TelephonyHeaderCapsule({
 					leftIcon={
 						<span className="inline-flex items-center gap-1.5 shrink-0">
 							<span className="relative flex h-2 w-2 shrink-0">
-								{isRinging && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />}
 								<span className={`relative inline-flex rounded-full h-2 w-2 ${dotClass}`} />
 							</span>
 							{activeCall ? (
 								isRinging ? (
-									<PhoneIncoming className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" aria-hidden="true" />
+									<PhoneIncoming className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 								) : (
 									<PhoneCall className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								)
@@ -215,8 +228,8 @@ export function TelephonyHeaderCapsule({
 								rejectCall();
 							}}
 							data-testid="header-capsule-reject-btn"
-							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
-							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
+							leftIcon={<PhoneOff className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-[var(--bad-fg)] hover:bg-[var(--bad-bg)]"
 							title={t("nav.topbarPhoneRejectTitle")}
 							aria-label={t("nav.topbarPhoneRejectTitle")}
 						/>
@@ -234,8 +247,8 @@ export function TelephonyHeaderCapsule({
 								endCall();
 							}}
 							data-testid="header-capsule-end-btn"
-							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
-							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
+							leftIcon={<PhoneOff className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-[var(--bad-fg)] hover:bg-[var(--bad-bg)]"
 							title={t("nav.topbarPhoneEndTitle")}
 							aria-label={t("nav.topbarPhoneEndTitle")}
 						/>

@@ -12,7 +12,7 @@
  * - Solid `bg-[var(--paper)]` wrapper around nested badges inside `bg-[var(--teal-surface)]`
  *   (`VisitPlanStageHandoffBanner`, `ChairsideTeethQuickSelector`) lifting `emerald/--paper-strong`
  *   above WCAG 2.1 AA (`>= 4.5:1`) instead of `4.12:1` / `4.46:1`.
- * - `DoctorCbctModalHeader` tokens resolve with `>= 4.5:1` across both 11 light/dark themes AND `DARKROOM_TOKEN_SCOPE`.
+ * - `DoctorCbctSettingsModal` canonical/custom header tokens resolve with `>= 4.5:1` across both 11 light/dark themes AND `DARKROOM_TOKEN_SCOPE` (`B403` removed dead `DoctorCbctModalHeader.tsx`).
  * - `getPatientInitials` delegates to `formatPatientInitials` (ROT-051: no `"+("` leakage).
  * - All `readFileSync` calls stay strictly at module scope (`B344`).
  */
@@ -34,7 +34,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { DARKROOM_TOKEN_SCOPE } from "../components/imaging/darkroomTokens.js";
 import { SettingsPricesCategoryGroup } from "../components/settings/SettingsPricesCategoryGroup.js";
-import { DoctorCbctModalHeader } from "../components/settings/cbct/DoctorCbctModalHeader.js";
+import { DoctorCbctSettingsModal } from "../components/settings/DoctorCbctSettingsModal.js";
 import { PieceRateSummaryCard } from "../components/settings/owner/pieceRateModules/PieceRateSummaryCard.js";
 import { StageFooterLabOrderButtons } from "../components/treatment-plans/stageFooter/StageFooterLabOrderButtons.js";
 import type { TreatmentPlanStage } from "../components/treatment-plans/types/planStageTypes.js";
@@ -68,7 +68,7 @@ const PARSED_TOKENS = parseTokensCss(TOKENS_RAW);
 
 const TARGET_12_FILES = [
 	"components/settings/SettingsPricesCategoryGroup.tsx",
-	"components/settings/cbct/DoctorCbctModalHeader.tsx",
+	"components/settings/DoctorCbctSettingsModal.tsx",
 	"components/settings/owner/pieceRateModules/PieceRateSummaryCard.tsx",
 	"components/treatment-plans/stageFooter/StageFooterLabOrderButtons.tsx",
 	"components/visit/CitoEmergencyIntakeModal.tsx",
@@ -229,7 +229,7 @@ describe("Batch 376 — 12 visit/settings/stage/pipeline files zero raw 500/15, 
 		);
 	});
 
-	it("2. SettingsPricesCategoryGroup, DoctorCbctModalHeader, PieceRateSummaryCard & StageFooterLabOrderButtons emit semantic tokens", () => {
+	it("2. SettingsPricesCategoryGroup, DoctorCbctSettingsModal, PieceRateSummaryCard & StageFooterLabOrderButtons emit semantic tokens", () => {
 		const vatItem: ServiceCatalogItem = {
 			id: "svc-vat",
 			organizationId: "org-376",
@@ -273,17 +273,19 @@ describe("Batch 376 — 12 visit/settings/stage/pipeline files zero raw 500/15, 
 		assert.ok(pricesHtml.includes("!bg-[var(--warn-bg)] !text-[var(--warn-fg)] border !border-[var(--warn-border)]"));
 		assert.ok(pricesHtml.includes("!bg-[var(--ok-bg)] !text-[var(--ok-fg)] border !border-[var(--ok-border)]"));
 
-		const cbctCanonHtml = renderToStaticMarkup(
-			React.createElement(DoctorCbctModalHeader, { titleId: "t-canon", isCanonical: true, onClose: NOOP }),
+		const cbctModalHtml = renderToStaticMarkup(
+			React.createElement(DoctorCbctSettingsModal, { isOpen: true, onClose: NOOP }),
 		);
-		const cbctCustomHtml = renderToStaticMarkup(
-			React.createElement(DoctorCbctModalHeader, { titleId: "t-custom", isCanonical: false, onClose: NOOP }),
-		);
-		assert.equal(RAW_TW_PALETTE_RE.test(cbctCanonHtml), false);
-		assert.equal(RAW_TW_PALETTE_RE.test(cbctCustomHtml), false);
-		assert.ok(cbctCanonHtml.includes("bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]"));
-		assert.ok(cbctCustomHtml.includes("bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"));
-		assertIconsHaveCurrentShrink("DoctorCbctModalHeader", cbctCanonHtml);
+		// Verify the live modal header (replacing dead DoctorCbctModalHeader) without pulling in overlay backdrop or darkroom canvas child presets.
+		const cbctHeaderStart = cbctModalHtml.indexOf("min-h-14 py-2.5");
+		const cbctHeaderEnd = cbctModalHtml.indexOf('data-dente-modal-body="true"');
+		assert.ok(cbctHeaderStart > -1 && cbctHeaderEnd > cbctHeaderStart, "Expected live ResponsiveModalSurface header");
+		const cbctHeaderHtml = cbctModalHtml.slice(cbctHeaderStart, cbctHeaderEnd);
+		assert.equal(RAW_TW_PALETTE_RE.test(cbctHeaderHtml), false, `Header leaked raw palette: ${cbctHeaderHtml}`);
+		assert.ok(cbctModalHtml.includes('data-testid="doctor-cbct-settings-modal"'));
+		assert.ok(cbctHeaderHtml.includes("bg-[var(--success-soft)] text-[var(--ok-fg)]"));
+		assert.ok(cbctHeaderHtml.includes("Интерактивный тюнер КЛКТ"));
+		assert.ok(cbctHeaderHtml.includes("shrink-0"), "Close icon must keep shrink-0");
 
 		const calc: DoctorPieceRatePayoutResult = {
 			totalRevenueKopecks: 10000000,
@@ -581,21 +583,21 @@ describe("Batch 376 — 12 visit/settings/stage/pipeline files zero raw 500/15, 
 		}
 		assert.deepEqual(failures, [], `WCAG AA failures:\n${failures.join("\n")}`);
 
-		// Darkroom scope for DoctorCbctModalHeader badges
+		// Darkroom scope for DoctorCbctSettingsModal badges
 		const g950 = resolveDarkroomColor("var(--palette-graphite-950)");
 		assert.ok(
 			contrastRatio(
 				resolveDarkroomColor("var(--ok-fg)"),
 				alphaOver(resolveDarkroomColor("var(--ok-bg)"), g950),
 			) >= 4.5,
-			"Darkroom DoctorCbctModalHeader canonical badge must pass AA",
+			"Darkroom DoctorCbctSettingsModal canonical badge must pass AA",
 		);
 		assert.ok(
 			contrastRatio(
 				resolveDarkroomColor("var(--primary-text)"),
 				alphaOver(resolveDarkroomColor("var(--teal-soft)"), g950),
 			) >= 4.5,
-			"Darkroom DoctorCbctModalHeader custom profile badge must pass AA",
+			"Darkroom DoctorCbctSettingsModal custom profile badge must pass AA",
 		);
 
 		// Negative proof: why solid bg-[var(--paper)] wrapper is mandatory inside bg-[var(--teal-surface)]

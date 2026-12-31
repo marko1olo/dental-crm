@@ -40,8 +40,8 @@ export function TelephonyDrawerHeader({
 					<h2 className="text-sm font-bold text-[var(--ink)] leading-none">Карточка звонящего</h2>
 					{upcomingAppointment ? (
 						<div className="flex items-center gap-1.5 mt-1">
-							<span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-800 px-1.5 py-0.5 rounded-full inline-flex items-center gap-1">
-								<Check size={10} />
+							<span className="text-[10px] font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] px-1.5 py-0.5 rounded-full inline-flex items-center gap-1">
+								<Check size={10} className="shrink-0 text-current" aria-hidden="true" />
 								Запись: {upcomingAppointment.formattedDate ? `${upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime}` : "Визит запланирован"}
 							</span>
 						</div>

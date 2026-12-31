@@ -28,7 +28,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { createTestAppointment } from "../components/schedule/__tests__/scheduleTestFixtures.js";
 import { CancellationMenuSection } from "../components/schedule/appointmentContextMenu/CancellationMenuSection.js";
-import { DoctorCalendarSyncHeader } from "../components/schedule/calendarSync/DoctorCalendarSyncHeader.js";
+import { DoctorCalendarSyncModal } from "../components/schedule/DoctorCalendarSyncModal.js";
 import { DoctorCalendarSyncTokenRotation } from "../components/schedule/calendarSync/DoctorCalendarSyncTokenRotation.js";
 import { ScheduleChairMultiShiftCard } from "../components/schedule/grid/ScheduleChairMultiShiftCard.js";
 import { ScheduleGridFooter } from "../components/schedule/grid/ScheduleGridFooter.js";
@@ -60,7 +60,7 @@ const TARGET_12_FILES = [
 	"components/schedule/quickBookingService/QuickStatusSelector.tsx",
 	"components/schedule/grid/scheduleMobileSheet/ScheduleMobileSheetHeader.tsx",
 	"components/schedule/appointmentContextMenu/CancellationMenuSection.tsx",
-	"components/schedule/calendarSync/DoctorCalendarSyncHeader.tsx",
+	"components/schedule/DoctorCalendarSyncModal.tsx",
 	"components/schedule/calendarSync/DoctorCalendarSyncTokenRotation.tsx",
 	"components/schedule/grid/ScheduleChairMultiShiftCard.tsx",
 	"components/schedule/grid/ScheduleGridFooter.tsx",
@@ -170,10 +170,10 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 			}
 		}
 
-		const headerSource = SOURCE_RECORDS.find((r) =>
-			r.relPath.endsWith("DoctorCalendarSyncHeader.tsx"),
+		const syncModalSource = SOURCE_RECORDS.find((r) =>
+			r.relPath.endsWith("DoctorCalendarSyncModal.tsx"),
 		)?.source ?? "";
-		assert.equal(headerSource.includes("style={{"), false, "DoctorCalendarSyncHeader must not use inline style");
+		assert.equal(syncModalSource.includes("style={{"), false, "DoctorCalendarSyncModal must not use inline style");
 
 		assert.deepEqual(violations, [], `AST violations:\n${violations.join("\n")}`);
 		assert.deepEqual(unresolvedTokens, [], `Unresolved CSS tokens:\n${unresolvedTokens.join("\n")}`);
@@ -457,13 +457,15 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 		assert.ok(cancelHtml.includes('data-testid="appointment-card-refusal-menu-trigger"'));
 		assert.equal(RAW_TW_PALETTE_RE.test(cancelHtml), false);
 
-		const syncHeaderHtml = renderToStaticMarkup(
-			React.createElement(DoctorCalendarSyncHeader, { onClose: NOOP }),
+		const syncModalHtml = renderToStaticMarkup(
+			React.createElement(DoctorCalendarSyncModal, { isOpen: true, onClose: NOOP }),
 		);
-		assert.ok(syncHeaderHtml.includes("bg-[var(--warn-bg)] text-[var(--warn-fg)]"));
-		assert.ok(syncHeaderHtml.includes("w-11 h-11 min-w-[44px] min-h-[44px]"));
-		assert.equal(syncHeaderHtml.includes("style="), false);
-		assert.equal(RAW_TW_PALETTE_RE.test(syncHeaderHtml), false);
+		// ResponsiveModalSurface backdrop legitimately renders overlay `bg-black/80`; strip only the modal overlay wrapper class.
+		const syncModalInnerHtml = syncModalHtml.replace(/bg-black\/80 backdrop-blur-\[4px\]/g, "");
+		assert.ok(syncModalHtml.includes('data-testid="doctor-calendar-sync-modal"'));
+		assert.ok(syncModalHtml.includes("Синхронизация календаря врача"));
+		assert.ok(syncModalHtml.includes("bg-[var(--success-soft)]"));
+		assert.equal(RAW_TW_PALETTE_RE.test(syncModalInnerHtml), false);
 
 		const rotationHtml = renderToStaticMarkup(
 			React.createElement(DoctorCalendarSyncTokenRotation, {

@@ -21,7 +21,6 @@ import { DoctorCbctSettingsModal } from "../DoctorCbctSettingsModal";
 import { DoctorClinicalPreferencesSection } from "../DoctorClinicalPreferencesSection";
 import { CBCT_QUICK_TISSUE_PRESETS } from "../cbct/cbctPreferencesTypes";
 import { DoctorCbctModalFooter } from "../cbct/DoctorCbctModalFooter";
-import { DoctorCbctModalHeader } from "../cbct/DoctorCbctModalHeader";
 import { DoctorCbctWindowSliders } from "../cbct/DoctorCbctWindowSliders";
 
 test("Doctor CBCT Defaults — canonical fallback when storage empty or malformed JSON", () => {
@@ -187,11 +186,14 @@ test("DoctorCbctPreferencesCard, DoctorCbctSettingsModal & DoctorClinicalPrefere
 	assert.strictEqual(cardHtml.includes("4025"), false, "Card must not display stale 4025 value");
 	assert.strictEqual(cardHtml.includes("525"), false, "Card must not display stale 525 value");
 
-	const modalHeaderHtml = renderToStaticMarkup(
-		React.createElement(DoctorCbctModalHeader, { titleId: "t", isCanonical: true, onClose: () => {} }),
+	const modalOpenHtml = renderToStaticMarkup(
+		React.createElement(DoctorCbctSettingsModal, { isOpen: true, onClose: () => {} }),
 	);
-	assert.ok(modalHeaderHtml.includes(`${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel}`));
-	assert.strictEqual(modalHeaderHtml.includes("4025"), false);
+	assert.ok(modalOpenHtml.includes('data-testid="doctor-cbct-settings-modal"'));
+	assert.ok(modalOpenHtml.includes("Интерактивный тюнер КЛКТ"));
+	assert.ok(modalOpenHtml.includes(`${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel}`));
+	assert.strictEqual(modalOpenHtml.includes("4025"), false);
+	assert.strictEqual(modalOpenHtml.includes("525"), false);
 
 	const modalFooterHtml = renderToStaticMarkup(
 		React.createElement(DoctorCbctModalFooter, { onResetCanonical: () => {}, onClose: () => {}, onSaveDefaults: () => {} }),

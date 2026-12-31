@@ -51,9 +51,9 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 	return (
 		<div className={`space-y-2 ${className}`}>
 			{/* Top Bar: Caller Identity */}
-			<div className="flex items-center gap-3 p-2 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)]">
+			<div className="flex items-center gap-3 p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 				<div
-					className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center text-sm font-black shrink-0 shadow-xs border border-[var(--line-strong,var(--line,#e2e8f0))]"
+					className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center text-sm font-black shrink-0 shadow-xs border border-[var(--line-strong)]"
 					style={{ backgroundColor: avatarColors.bg, color: avatarColors.text }}
 					title={callerName}
 				>
@@ -95,15 +95,15 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 			<div className={`grid ${showFinancialTile ? "grid-cols-2" : "grid-cols-1"} gap-2 text-xs`}>
 				{/* Tile 1: Financial Balance & Insurance (0px visual noise for 99% norm when no debt/advance/DMS) */}
 				{showFinancialTile && (
-					<div className="p-2.5 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex flex-col justify-between gap-1 shadow-xs">
+					<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col justify-between gap-1 shadow-xs">
 						<div className="flex items-center justify-between gap-1">
-							<span className="text-[10px] font-semibold text-[var(--muted,#64748b)] flex items-center gap-1">
+							<span className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1">
 								<Wallet size={11} className="text-[var(--primary-text)] shrink-0" />
 								Баланс
 							</span>
 							{hasDms && (
-								<span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info-soft)] flex items-center gap-0.5 shrink-0">
-									<Shield size={9} className="text-[var(--info)]" /> ДМС
+								<span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)] flex items-center gap-0.5 shrink-0">
+									<Shield size={9} className="shrink-0 text-current" aria-hidden="true" /> ДМС
 								</span>
 							)}
 						</div>
@@ -116,7 +116,7 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 									Не рассчитан
 								</span>
 							) : hasDebt ? (
-								<span className="text-xs font-bold text-[var(--danger)]">
+								<span className="text-xs font-bold text-[var(--bad-fg)]">
 									Долг:{" "}
 									{financialSummary.formattedDebt ||
 										(financialSummary.debtRub !== null && financialSummary.debtRub > 0
@@ -124,7 +124,7 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 											: "уточните в карте")}
 								</span>
 							) : financialSummary.balanceRub !== null && financialSummary.balanceRub > 0 ? (
-								<span className="text-xs font-bold text-[var(--success)]">
+								<span className="text-xs font-bold text-[var(--ok-fg)]">
 									Аванс: {financialSummary.formattedBalance || `+${financialSummary.balanceRub} ₽`}
 								</span>
 							) : (
@@ -137,9 +137,9 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 				)}
 
 				{/* Tile 2: Appointment / Last Visit */}
-				<div className="p-2.5 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex flex-col justify-between gap-1 shadow-xs">
+				<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col justify-between gap-1 shadow-xs">
 					<div className="flex items-center justify-between gap-1">
-						<span className="text-[10px] font-semibold text-[var(--muted,#64748b)] flex items-center gap-1">
+						<span className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1">
 							{upcomingAppointment ? (
 								<>
 									<Calendar size={11} className="text-[var(--primary-text)] shrink-0" />
@@ -179,7 +179,7 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 									lastVisitSummary.formattedLastVisit}
 							</span>
 						) : (
-							<span className="text-[var(--muted,#64748b)] font-normal">Нет записей</span>
+							<span className="text-[var(--muted)] font-normal">Нет записей</span>
 						)}
 					</div>
 				</div>
@@ -192,7 +192,7 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 					data-testid="incoming-call-active-plan-badge"
 				>
 					<div className="flex items-center gap-1.5 min-w-0">
-						<Sparkles size={13} className="text-amber-500 shrink-0" />
+						<Sparkles size={13} className="text-[var(--warn-fg)] shrink-0" aria-hidden="true" />
 						<span className="text-xs font-bold text-[var(--primary-text)] truncate">
 							{activeTreatmentPlan.planTitle}
 						</span>
@@ -205,15 +205,15 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 
 			{/* Urgent Somatic Alerts */}
 			{allergyAlerts.length > 0 && (
-				<div className="p-2 rounded-xl border border-[var(--danger-soft)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-bold flex items-center gap-2">
-					<AlertTriangle size={14} className="text-[var(--danger)] shrink-0" />
+				<div className="p-2 rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-fg)] text-xs font-bold flex items-center gap-2">
+					<AlertTriangle size={14} className="shrink-0 text-current" aria-hidden="true" />
 					<span>В карте отмечена аллергия — уточните препараты</span>
 				</div>
 			)}
 
 			{acutePainAlerts.length > 0 && (
-				<div className="p-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-bold flex items-center gap-2">
-					<Zap size={14} className="text-[var(--danger)] shrink-0" />
+				<div className="p-2 rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] text-[var(--bad-fg)] text-xs font-bold flex items-center gap-2">
+					<Zap size={14} className="shrink-0 text-current" aria-hidden="true" />
 					<span>Острая боль — предложите ближайший внеочередной приём</span>
 				</div>
 			)}

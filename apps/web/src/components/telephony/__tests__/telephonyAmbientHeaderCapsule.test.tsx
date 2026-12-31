@@ -17,7 +17,8 @@ describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 
 		const html = renderToString(<TelephonyHeaderCapsule />);
 		assert.ok(html.includes('data-testid="topbar-chairside-telephony-btn"'), "Must render header telephony button");
 		assert.ok(html.includes("h-8") && html.includes("min-h-[32px]"), "Must enforce discreet 32px height");
-		assert.ok(html.includes("bg-emerald-500"), "Must show green online status dot");
+		assert.ok(html.includes("bg-[var(--ok-fg)]"), "Must show semantic online status dot");
+		assert.equal(html.includes("bg-emerald-500"), false, "Must not use raw emerald dot class");
 		assert.ok(html.includes("Телефон"), "Must display calm clinical phone label");
 		assert.ok(!html.includes("Линия 1"), "Must not expose PBX line dev-jargon in TopBar");
 	});
@@ -28,8 +29,10 @@ describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 
 			status: "answered" as const, callStartedAt: Date.now() - 35000,
 		};
 		const html = renderToString(<TelephonyHeaderCapsule activeCall={mockCall} />);
-		assert.ok(html.includes("border-emerald-500"), "Must show call highlight styling");
-		assert.ok(html.includes("00:35") || html.includes("Иванов") || html.includes("animate-pulse"), "Must show active call duration or info");
+		assert.ok(html.includes("border-[var(--ok-border)]") && html.includes("bg-[var(--ok-bg)]") && html.includes("text-[var(--ok-fg)]"), "Must show semantic call highlight styling");
+		assert.ok(html.includes("bg-[var(--paper)]"), "Must sit on opaque paper backing for warm_sand WCAG AA");
+		assert.equal(html.includes("animate-ping") || html.includes("animate-pulse"), false, "Must stay calm without pulsing/pinging animations");
+		assert.ok(html.includes("00:35") || html.includes("Иванов"), "Must show active call duration or info");
 		assert.ok(html.includes('data-testid="header-capsule-end-btn"'), "Must provide 1-click end call button when answered");
 	});
 

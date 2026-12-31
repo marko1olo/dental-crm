@@ -201,7 +201,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 							{order.patientName?.trim() || "—"}
 						</span>
 						{order.stageNumber ? (
-							<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
+							<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)] shrink-0">
 								Этап {order.stageNumber}
 							</span>
 						) : null}
@@ -253,7 +253,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 					return order.colorVita ? (
 						<span className="inline-flex items-center gap-1 font-bold text-xs whitespace-nowrap">
-							<span className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: swatchBg }} />
+							<span className="w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] shrink-0" style={{ backgroundColor: swatchBg }} />
 							<span>{order.colorVita}</span>
 						</span>
 					) : (

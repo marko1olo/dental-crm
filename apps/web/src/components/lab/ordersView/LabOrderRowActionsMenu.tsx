@@ -121,7 +121,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 						fullWidth
 						onClick={() => { close(); onClose(); onAttachBitePhoto(order); }}
 						className="justify-start px-2.5 h-8 text-[11px] font-normal"
-						leftIcon={<Camera className="w-3.5 h-3.5 text-sky-500" />}
+						leftIcon={<Camera className="w-3.5 h-3.5 shrink-0 text-[var(--info-fg)]" aria-hidden="true" />}
 					>
 						Прикрепить фото прикуса
 					</DenteButton>
@@ -132,7 +132,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 						fullWidth
 						onClick={() => { close(); onClose(); onTechnicianComment(order); }}
 						className="justify-start px-2.5 h-8 text-[11px] font-normal"
-						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-amber-500" />}
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 shrink-0 text-[var(--warn-fg)]" aria-hidden="true" />}
 					>
 						Комментарий технику
 					</DenteButton>
