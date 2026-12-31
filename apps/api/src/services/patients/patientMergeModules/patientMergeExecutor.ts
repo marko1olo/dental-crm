@@ -16,6 +16,7 @@ import {
 import {
 	mergeBonusBalances,
 	type PatientRecord,
+	reconcileCommunicationConsents,
 	reconcileFamilyGroups,
 	reconcilePatientProfiles,
 	reconcilePeriodontogramDrafts,
@@ -23,6 +24,27 @@ import {
 	removeSelfReferralLoops,
 	resolveUniqueConflicts,
 } from "./patientMergeReconciliation.js";
+
+/**
+ * Явный allowlist таблиц, для которых допустимо удаление строки дубликата при `23505`.
+ * Клинические, юридические и финансовые таблицы (`patient_consents`, `generated_documents`,
+ * `payments`, `patient_invoices`, `imaging_studies`, `appointments`, `visits`,
+ * `patient_communication_consents`, `patient_archive_reasons_and_blacklists` и все прочие)
+ * НЕ имеют права удаляться молча — конфликт вызывает откат транзакции слияния.
+ */
+export const SAFE_23505_DROP_TABLES: ReadonlySet<string> = new Set([
+	"patient_bonus_balances",
+	"patient_referral_codes",
+	"patient_referrals",
+	"corporate_contract_members",
+	"waitlist_slot_offer_claims",
+	"patient_relationships",
+	"tooth_states",
+]);
+
+export function isSafe23505DropTable(tableName: string): boolean {
+	return SAFE_23505_DROP_TABLES.has(tableName);
+}
 
 export type MergeResult =
 	| {
@@ -213,6 +235,57 @@ export async function mergePatients(
 				}
 			}
 
+			// 4б-2. Согласия на коммуникации: при конфликте отзыв (`revoked`) побеждает `granted` (152-ФЗ / ФЗ-38)
+			if (availableReferenceColumns.has("patient_communication_consents.patient_id")) {
+				const droppedConsents = await reconcileCommunicationConsents(
+					tx,
+					input.primaryPatientId,
+					input.duplicatePatientId,
+					input.organizationId,
+				);
+				if (droppedConsents > 0) {
+					droppedConflicts.patient_communication_consents = droppedConsents;
+				}
+			}
+
+			// 4б-3. Фиксируем чёрный список / запрет записи / смерть на дубле ДО переноса строк в шаге 7
+			const dupArchiveRows = availableReferenceColumns.has(
+				"patient_archive_reasons_and_blacklists.patient_id",
+			)
+				? await tx
+						.select({
+							reasonCode: patientArchiveReasonsAndBlacklists.reasonCode,
+							isBlacklisted: patientArchiveReasonsAndBlacklists.isBlacklisted,
+							isBookingBlocked: patientArchiveReasonsAndBlacklists.isBookingBlocked,
+						})
+						.from(patientArchiveReasonsAndBlacklists)
+						.where(
+							and(
+								eq(
+									patientArchiveReasonsAndBlacklists.organizationId,
+									input.organizationId,
+								),
+								eq(
+									patientArchiveReasonsAndBlacklists.patientId,
+									input.duplicatePatientId,
+								),
+							),
+						)
+				: [];
+			const dupIsDeceased = dupArchiveRows.some(
+				(row) => row.reasonCode === "DECEASED",
+			);
+			const dupIsBlacklisted = dupArchiveRows.some(
+				(row) => row.isBlacklisted === true,
+			);
+			const dupIsBookingBlocked = dupArchiveRows.some(
+				(row) =>
+					row.isBookingBlocked === true &&
+					row.reasonCode !== "DUPLICATE_CARD_MERGED",
+			);
+			const shouldBlockPrimaryInCache =
+				dupIsDeceased || dupIsBlacklisted || dupIsBookingBlocked;
+
 			// 4в. Защита partial unique index черновиков пародонтограммы
 			if (availableReferenceColumns.has("periodontogram_snapshots.patient_id")) {
 				await reconcilePeriodontogramDrafts(
@@ -288,6 +361,11 @@ export async function mergePatients(
 							if (extractPgErrorCode(rowErr) !== "23505") {
 								throw rowErr;
 							}
+							if (!isSafe23505DropTable(column.tableName)) {
+								throw new Error(
+									`Невозможно безопасно объединить конфликт в таблице «${column.tableName}» (${refKey}) — слияние отменено, данные не удалены.`,
+								);
+							}
 							await withSavepoint(tx, async (sp) => {
 								await sp.execute(sql`
 									delete from ${sql.identifier(column.tableName)}
@@ -324,10 +402,23 @@ export async function mergePatients(
 				fill.familyGroupId = familyGroupId;
 			}
 
-			// 10. Обновление основной карточки
+			// 10. Обновление основной карточки (при DECEASED на дубле основная карта не остаётся active)
+			if (dupIsDeceased && primary.status !== "archived") {
+				filledFields.push("статус (архив: смерть пациента)");
+			}
+			if (dupIsBlacklisted) {
+				filledFields.push("чёрный список");
+			} else if (dupIsBookingBlocked && !dupIsDeceased) {
+				filledFields.push("запрет записи");
+			}
 			await tx
 				.update(patients)
-				.set({ ...fill, notes: nextNotes, updatedAt: new Date() })
+				.set({
+					...fill,
+					...(dupIsDeceased ? { status: "archived" as const } : {}),
+					notes: nextNotes,
+					updatedAt: new Date(),
+				})
 				.where(
 					and(
 						eq(patients.id, input.primaryPatientId),
@@ -413,6 +504,11 @@ export async function mergePatients(
 				inMemoryBlacklist.add(
 					`${input.organizationId}:${input.duplicatePatientId}`,
 				);
+				if (shouldBlockPrimaryInCache) {
+					inMemoryBlacklist.add(
+						`${input.organizationId}:${input.primaryPatientId}`,
+					);
+				}
 			});
 
 			// 13. Решение о слиянии фиксируется в реестре дубликатов

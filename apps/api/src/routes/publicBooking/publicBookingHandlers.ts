@@ -224,11 +224,19 @@ export const registerPublicBookingRoutes = async (
 		);
 
 		if (!result.allowed) {
-			return reply.status(result.errorClass === "not_configured" ? 503 : result.errorClass === "delivery_failed" ? 502 : 429).send({
-				error: result.message,
-				...(result.errorClass !== undefined ? { errorClass: result.errorClass } : {}),
-				cooldownSeconds: result.cooldownSeconds,
-			});
+			return reply
+				.status(
+					result.errorClass === "not_configured" || result.errorClass === "db_unavailable"
+						? 503
+						: result.errorClass === "delivery_failed"
+							? 502
+							: 429,
+				)
+				.send({
+					error: result.message,
+					...(result.errorClass !== undefined ? { errorClass: result.errorClass } : {}),
+					cooldownSeconds: result.cooldownSeconds,
+				});
 		}
 
 		return reply.send({

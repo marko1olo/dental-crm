@@ -4,6 +4,7 @@ import type { TenantDb } from "../../../db/rls.js";
 import {
 	familyGroups,
 	patientBonusBalances,
+	patientCommunicationConsents,
 	patientReferrals,
 	patientRelationships,
 	patients,
@@ -87,8 +88,12 @@ export async function resolveUniqueConflicts(
 	const droppedConflicts: Record<string, number> = {};
 
 	for (const conflict of existingConflictTables) {
-		if (conflict.table === "tooth_states") {
-			// Конфликты tooth_states бережно разбирает reconcileToothStates.
+		if (
+			conflict.table === "tooth_states" ||
+			conflict.table === "patient_communication_consents"
+		) {
+			// Конфликты tooth_states разбирает reconcileToothStates,
+			// а согласия (revoked > granted) — reconcileCommunicationConsents.
 			continue;
 		}
 		const scopeMatch =
@@ -127,6 +132,86 @@ export async function resolveUniqueConflicts(
 	}
 
 	return droppedConflicts;
+}
+
+/**
+ * Бережное слияние согласий на коммуникации (`patient_communication_consents`, 152-ФЗ / ФЗ-38):
+ * при конфликте по (organization_id, channel, scope) отзыв (`revoked`) всегда
+ * побеждает разрешение (`granted`). При двух отзывах сохраняются более свежие данные отзыва.
+ */
+export async function reconcileCommunicationConsents(
+	inner: TenantDb,
+	primaryPatientId: string,
+	duplicatePatientId: string,
+	organizationId: string,
+): Promise<number> {
+	const rows = await inner
+		.select()
+		.from(patientCommunicationConsents)
+		.where(
+			and(
+				eq(patientCommunicationConsents.organizationId, organizationId),
+				inArray(patientCommunicationConsents.patientId, [
+					primaryPatientId,
+					duplicatePatientId,
+				]),
+			),
+		)
+		.orderBy(asc(patientCommunicationConsents.id))
+		.for("update");
+
+	const primaryByKey = new Map<string, (typeof rows)[number]>();
+	const duplicateByKey = new Map<string, (typeof rows)[number]>();
+	for (const row of rows) {
+		const key = `${row.channel}:${row.scope}`;
+		if (row.patientId === primaryPatientId) {
+			primaryByKey.set(key, row);
+		} else if (row.patientId === duplicatePatientId) {
+			duplicateByKey.set(key, row);
+		}
+	}
+
+	let droppedCount = 0;
+	for (const [key, dupRow] of duplicateByKey.entries()) {
+		const primRow = primaryByKey.get(key);
+		if (!primRow) continue;
+
+		const shouldPromoteRevoked =
+			dupRow.state === "revoked" &&
+			(primRow.state !== "revoked" ||
+				dupRow.decidedAt.getTime() > primRow.decidedAt.getTime());
+
+		if (shouldPromoteRevoked) {
+			await inner
+				.update(patientCommunicationConsents)
+				.set({
+					state: "revoked",
+					source: dupRow.source,
+					evidence: dupRow.evidence ?? primRow.evidence,
+					decidedAt: dupRow.decidedAt,
+					decidedByUserId: dupRow.decidedByUserId ?? primRow.decidedByUserId,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(patientCommunicationConsents.id, primRow.id),
+						eq(patientCommunicationConsents.organizationId, organizationId),
+					),
+				);
+		}
+
+		await inner
+			.delete(patientCommunicationConsents)
+			.where(
+				and(
+					eq(patientCommunicationConsents.id, dupRow.id),
+					eq(patientCommunicationConsents.organizationId, organizationId),
+				),
+			);
+		droppedCount += 1;
+	}
+
+	return droppedCount;
 }
 
 /**

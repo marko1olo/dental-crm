@@ -1,6 +1,12 @@
 import type { Appointment } from "@dental/shared";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
-import { QUANTUM_MINUTES, parseTimeToMinutes, formatMinutesToTime, snapMinutesTo15Min } from "./quantumTimeUtils";
+import {
+  QUANTUM_MINUTES,
+  parseTimeToMinutes,
+  formatMinutesToTime,
+  snapMinutesTo15Min,
+  type SnapMinutesBounds,
+} from "./quantumTimeUtils";
 import { type QuantumCollisionResult, type QuantumCollisionParams, isMaintenanceBlock } from "./quantumEngineTypes";
 
 export function checkQuantumQuanta(
@@ -9,6 +15,10 @@ export function checkQuantumQuanta(
   patientOccupancy: Map<string, Map<number, Appointment>>,
   inactiveChairIds: Set<string>,
   params: QuantumCollisionParams,
+  options?: {
+    readonly timezone?: string | null | undefined;
+    readonly bounds?: SnapMinutesBounds | undefined;
+  },
 ): QuantumCollisionResult {
   const {
     chairId, doctorUserId, patientId, slotHour, startsAt, endsAt, durationMinutes,
@@ -20,8 +30,14 @@ export function checkQuantumQuanta(
     return { hasCollision: true, conflictType: "chair", conflictingEntity: null, message: `Кресло «${chairName}» заблокировано (отключено в настройках).` };
   }
 
-  const effectiveSlotHour = slotHour ?? (startsAt ? startsAt.slice(11, 16) : "08:00");
-  const startMin = snapMinutesTo15Min(parseTimeToMinutes(effectiveSlotHour));
+  const startMin = snapMinutesTo15Min(
+    slotHour
+      ? parseTimeToMinutes(slotHour, options?.timezone)
+      : startsAt
+        ? parseTimeToMinutes(startsAt, options?.timezone)
+        : parseTimeToMinutes("08:00"),
+    options?.bounds,
+  );
   let effectiveDuration = durationMinutes;
   if (!effectiveDuration && startsAt && endsAt) {
     const diffMs = Date.parse(endsAt) - Date.parse(startsAt);

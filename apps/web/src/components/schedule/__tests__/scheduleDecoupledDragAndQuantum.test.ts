@@ -58,11 +58,19 @@ describe("Schedule Quantum Time Engine & O(1) Collision Index", () => {
       assert.equal(snapMinutesTo15Min(607), 600);
     });
 
-    it("clamps snapping within clinic opening hours [08:00, 20:45]", () => {
-      // Early morning before 08:00 clamps to 08:00 (480)
-      assert.equal(snapMinutesTo15Min(300), CLINIC_DAY_START_MINUTES);
-      // Late night after 21:00 clamps to last slot 20:45 (1245)
-      assert.equal(snapMinutesTo15Min(1350), CLINIC_DAY_END_MINUTES - QUANTUM_MINUTES);
+    it("clamps snapping to full-day [0, 1440] by default and respects optional workday bounds", () => {
+      // Full-day default: late evening slots 21:30 and 22:00 stay distinct (no false 20:45 collision)
+      assert.equal(snapMinutesTo15Min(1290), 1290);
+      assert.equal(snapMinutesTo15Min(1320), 1320);
+      assert.equal(snapMinutesTo15Min(-30), 0);
+      assert.equal(snapMinutesTo15Min(1500), 1440);
+      // Explicit clinic bounds clamp to [08:00, 20:45]
+      const bounds = {
+        workdayStartMinutes: CLINIC_DAY_START_MINUTES,
+        workdayEndMinutes: CLINIC_DAY_END_MINUTES,
+      };
+      assert.equal(snapMinutesTo15Min(300, bounds), CLINIC_DAY_START_MINUTES);
+      assert.equal(snapMinutesTo15Min(1350, bounds), CLINIC_DAY_END_MINUTES - QUANTUM_MINUTES);
     });
 
     it("snapSlotHourTo15Min quantizes time strings", () => {
@@ -116,6 +124,7 @@ describe("Schedule Quantum Time Engine & O(1) Collision Index", () => {
       dateKey: testDate,
       appointments: [apptChair1, apptChair2],
       chairMaintenanceBlocks: [maintenanceBlock],
+      timezone: "UTC",
       chairs: [
         { id: "chair-alpha", name: "Кабинет 1", active: true },
         { id: "chair-beta", name: "Кабинет 2", active: true },
@@ -223,6 +232,7 @@ describe("Schedule Quantum Time Engine & O(1) Collision Index", () => {
     const index = new ScheduleQuantumCollisionIndex({
       dateKey: testDate,
       appointments: [standardAppt],
+      timezone: "UTC",
     });
 
     it("allows CITO appointment to overbook slot without blocking", () => {
@@ -278,7 +288,16 @@ describe("Schedule Quantum Time Engine & O(1) Collision Index", () => {
     });
 
     it("finds next free 30-minute slot at 09:30 (correctly zoned to UTC without 3-hour shift)", () => {
-      const alt = index.findNextFreeSlot({
+      // 08:00..09:30 MSK (UTC+3) = 05:00..06:30 UTC
+      const mskIndex = new ScheduleQuantumCollisionIndex({
+        dateKey: testDate,
+        appointments: [
+          { ...appt1, startsAt: `${testDate}T05:00:00.000Z`, endsAt: `${testDate}T06:00:00.000Z` },
+          { ...appt2, startsAt: `${testDate}T06:00:00.000Z`, endsAt: `${testDate}T06:30:00.000Z` },
+        ],
+        timezone: "Europe/Moscow",
+      });
+      const alt = mskIndex.findNextFreeSlot({
         chairId: "chair-1",
         durationMinutes: 30,
         preferredStartHour: "08:00",

@@ -2,12 +2,15 @@ import type { Appointment } from "@dental/shared";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import {
   QUANTUM_MINUTES,
+  DAY_START_MINUTES,
+  DAY_END_MINUTES,
   CLINIC_DAY_START_MINUTES,
   CLINIC_DAY_END_MINUTES,
   parseTimeToMinutes,
   formatMinutesToTime,
   snapMinutesTo15Min,
   snapSlotHourTo15Min,
+  type SnapMinutesBounds,
 } from "./quantumTimeUtils";
 import {
   type QuantumCollisionResult,
@@ -21,12 +24,15 @@ import { safeBuildSlotIso } from "./gridSlotMath";
 
 export {
   QUANTUM_MINUTES,
+  DAY_START_MINUTES,
+  DAY_END_MINUTES,
   CLINIC_DAY_START_MINUTES,
   CLINIC_DAY_END_MINUTES,
   parseTimeToMinutes,
   formatMinutesToTime,
   snapMinutesTo15Min,
   snapSlotHourTo15Min,
+  type SnapMinutesBounds,
   type QuantumCollisionResult,
   type QuantumSlotAlternative,
   type QuantumCollisionParams,
@@ -39,12 +45,17 @@ export function findQuantumFreeWindow(
   startingHour: string,
   durationMinutes: number,
   timezone = "Europe/Moscow",
+  bounds?: SnapMinutesBounds | undefined,
 ): QuantumSlotAlternative | null {
-  const startMin = snapMinutesTo15Min(parseTimeToMinutes(startingHour));
+  const startMin = snapMinutesTo15Min(parseTimeToMinutes(startingHour, timezone), bounds);
+  const endLimit =
+    bounds?.workdayEndMinutes !== undefined && Number.isFinite(bounds.workdayEndMinutes)
+      ? Math.max(startMin, Math.min(DAY_END_MINUTES, bounds.workdayEndMinutes))
+      : DAY_END_MINUTES;
 
   for (
     let candidateMin = startMin;
-    candidateMin + durationMinutes <= CLINIC_DAY_END_MINUTES;
+    candidateMin + durationMinutes <= endLimit;
     candidateMin += QUANTUM_MINUTES
   ) {
     const candHour = formatMinutesToTime(candidateMin);
@@ -78,17 +89,27 @@ export class ScheduleQuantumCollisionIndex {
 
   public readonly dateKey: string;
   public readonly timezone: string;
+  private readonly bounds: SnapMinutesBounds | undefined;
 
   constructor(options: {
     dateKey: string;
-    appointments?: readonly Appointment[] | null;
-    chairMaintenanceBlocks?: readonly ChairMaintenanceBlock[] | null;
-    chairs?: ReadonlyArray<{ id: string; name?: string; active?: boolean }> | null;
-    timezone?: string;
-    toDateTimeLocalValue?: (iso: string, tz?: string | null) => string;
+    appointments?: readonly Appointment[] | null | undefined;
+    chairMaintenanceBlocks?: readonly ChairMaintenanceBlock[] | null | undefined;
+    chairs?: ReadonlyArray<{ id: string; name?: string; active?: boolean }> | null | undefined;
+    timezone?: string | undefined;
+    toDateTimeLocalValue?: ((iso: string, tz?: string | null) => string) | undefined;
+    workdayStartMinutes?: number | undefined;
+    workdayEndMinutes?: number | undefined;
   }) {
     this.dateKey = options.dateKey;
     this.timezone = options.timezone ?? "Europe/Moscow";
+    this.bounds =
+      options.workdayStartMinutes !== undefined || options.workdayEndMinutes !== undefined
+        ? {
+            workdayStartMinutes: options.workdayStartMinutes,
+            workdayEndMinutes: options.workdayEndMinutes,
+          }
+        : undefined;
 
     const buckets = buildQuantumBuckets(this.dateKey, this.timezone, options);
     this.chairOccupancy = buckets.chairOccupancy;
@@ -99,8 +120,12 @@ export class ScheduleQuantumCollisionIndex {
 
   public checkCollision(params: QuantumCollisionParams): QuantumCollisionResult {
     return checkQuantumQuanta(
-      this.chairOccupancy, this.doctorOccupancy, this.patientOccupancy,
-      this.inactiveChairIds, params,
+      this.chairOccupancy,
+      this.doctorOccupancy,
+      this.patientOccupancy,
+      this.inactiveChairIds,
+      params,
+      { timezone: this.timezone, bounds: this.bounds },
     );
   }
 
@@ -122,6 +147,7 @@ export class ScheduleQuantumCollisionIndex {
       params.startingHour,
       params.durationMinutes,
       this.timezone,
+      this.bounds,
     );
   }
 

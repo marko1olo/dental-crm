@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -14,12 +14,12 @@ import {
 	crmLeads,
 	crmLeadStageHistory,
 	organizations,
-	patients,
 	users,
 } from "../../../db/schema.js";
 import { FREED_APPOINTMENT_STATUSES } from "../../appointmentErrors.js";
 import { resolvePublicBookingPolicyInTx } from "./publicBookingPolicyService.js";
 import { syncRecallOnAppointmentCreated } from "../../../services/patients/recallSyncService.js";
+import { findActivePatientsByPhoneInTx } from "../../../services/telephony/telephonyPatientLookup.js";
 import { TelegramReferralLoyaltyService } from "../../../services/telegram/TelegramReferralLoyaltyService.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import {
@@ -396,25 +396,13 @@ export async function handleBookAppointment(
 			await tenantTx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:phone-limit:${last10PhoneDigits}`}))`,
 			);
-			const matchedPatients = await tenantTx
-				.select({ id: patients.id, phone: patients.phone })
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, organizationId),
-						or(
-							eq(patients.phone, patientPhone),
-							ilike(patients.phone, `%${last10PhoneDigits}%`),
-						),
-					),
-				)
-				.limit(10);
-			const matchingPatientIds = matchedPatients
-				.filter((p) => {
-					const d = normalizePhoneDigits(p.phone ?? "");
-					return (d.length >= 10 ? d.slice(-10) : d) === last10PhoneDigits;
-				})
-				.map((p) => p.id);
+			const matchedPatients = await findActivePatientsByPhoneInTx(tenantTx, {
+				organizationId,
+				phone: patientPhone,
+				limit: 50,
+				includeLegalRepresentativePhone: false,
+			});
+			const matchingPatientIds = matchedPatients.map((p) => p.id);
 			if (matchingPatientIds.length > 0) {
 				const existingActive = await tenantTx
 					.select({ id: appointments.id, startsAt: appointments.startsAt })

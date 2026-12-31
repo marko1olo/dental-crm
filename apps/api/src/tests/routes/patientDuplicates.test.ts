@@ -548,7 +548,7 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(body.summary.includes("Перенесено записей"), body.summary);
 	});
 
-	test("конфликт согласий разобран в пользу основной карточки", async () => {
+	test("конфликт согласий разобран в пользу отзыва (revoked > granted, 152-ФЗ / ФЗ-38)", async () => {
 		const consents = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({ state: patientCommunicationConsents.state })
@@ -562,7 +562,7 @@ describe("поиск и слияние дублей", () => {
 				),
 		);
 		assert.equal(consents.length, 1, JSON.stringify(consents));
-		assert.equal(consents[0]?.state, "granted");
+		assert.equal(consents[0]?.state, "revoked");
 	});
 
 	test("карточка не удалена, а стала архивной ссылкой", async () => {

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, lt, ne, notInArray, or } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import {
@@ -7,7 +7,13 @@ import {
 	findConflictingTimeReservation,
 } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { isPatientBookingBlocked } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
+import {
+	onTenantTxCommit,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+	type TenantDb,
+} from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -17,8 +23,15 @@ import {
 	scheduleSlotLeases,
 	users,
 } from "../../db/schema.js";
-import { FREED_APPOINTMENT_STATUSES } from "../appointmentErrors.js";
+import {
+	extractExclusionConstraintMessage,
+	FREED_APPOINTMENT_STATUSES,
+} from "../appointmentErrors.js";
+import { enqueuePushSlotDelta } from "../../services/bookingHub/slotLeaseAndBookingService.js";
 import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
+import { reverseAbonementUsageOnVisitCancel } from "../../services/loyalty/abonementService.js";
+import { scheduleOnAppointmentSlotFreedInTx } from "../../services/revenue/gapFiller/onAppointmentSlotFreed.js";
+import { wsBroker } from "../../services/websocketBroker.js";
 import { resolveClinicTimeZone } from "../payrollModules/payrollTypesAndQueries.js";
 import { loadDoctorRosterIntervalsForDate } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
 import {
@@ -459,6 +472,24 @@ async function lockAndSelectPortalChair(
 	};
 }
 
+export function handlePortalSlotExclusionError(
+	err: unknown,
+	reply: FastifyReply,
+): { error: "SlotConflict"; message: string } | null {
+	const pgCode = getPgErrorCode(err);
+	const exclusionMessage = extractExclusionConstraintMessage(err);
+	if (pgCode === "23P01" || exclusionMessage !== null) {
+		reply.status(409);
+		return {
+			error: "SlotConflict",
+			message:
+				exclusionMessage ??
+				"Выбранное время уже занято другой записью. Пожалуйста, выберите другой интервал.",
+		};
+	}
+	return null;
+}
+
 export async function registerPortalAppointmentsRoutes(server: FastifyInstance): Promise<void> {
 	// 17. Get Patient Appointments (Protected)
 	definePublicRoute(server, {
@@ -599,9 +630,10 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				comment: comment ?? null,
 			});
 
-			return withTenantWriteCtx(auth.organizationId, async (tx) => {
-				// 0. Check idempotency key inside the same PG TX
-				const apptIdempKey = idempotencyKey ? `portal-appt:${idempotencyKey}` : null;
+			try {
+				return await withTenantWriteCtx(auth.organizationId, async (tx) => {
+					// 0. Check idempotency key inside the same PG TX
+					const apptIdempKey = idempotencyKey ? `portal-appt:${idempotencyKey}` : null;
 				if (apptIdempKey) {
 					const [existingIdemp] = await tx
 						.select({
@@ -785,13 +817,18 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						});
 				}
 
-				reply.status(201);
-				if (idempotencyKey) {
-					reply.header("Idempotency-Key", idempotencyKey);
-					reply.header("X-Idempotency-Key", idempotencyKey);
-				}
-				return { success: true, appointment: created };
-			});
+					reply.status(201);
+					if (idempotencyKey) {
+						reply.header("Idempotency-Key", idempotencyKey);
+						reply.header("X-Idempotency-Key", idempotencyKey);
+					}
+					return { success: true, appointment: created };
+				});
+			} catch (err: unknown) {
+				const conflict = handlePortalSlotExclusionError(err, reply);
+				if (conflict) return conflict;
+				throw err;
+			}
 		},
 	});
 
@@ -900,6 +937,40 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					tx,
 				);
 
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(auth.organizationId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId,
+							status: "cancelled",
+							source: "portal_cancel",
+						},
+					});
+					if (updated) {
+						void enqueuePushSlotDelta(auth.organizationId, {
+							appointmentId,
+							doctorUserId: updated.doctorUserId ?? null,
+							chairId: updated.chairId ?? null,
+							startsAt: updated.startsAt.toISOString(),
+							endsAt: updated.endsAt.toISOString(),
+							event: "cancelled",
+						});
+					}
+				});
+
+				scheduleOnAppointmentSlotFreedInTx({
+					organizationId: auth.organizationId,
+					appointmentId,
+					previousStatus: appRow.status,
+					nextStatus: "cancelled",
+					source: "public_action",
+				});
+
+				await reverseAbonementUsageOnVisitCancel(tx, auth.organizationId, {
+					appointmentId,
+					reason: "portal_appointment_cancelled",
+				});
+
 				return { success: true, appointment: updated };
 			});
 		},
@@ -979,9 +1050,10 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 			const rescheduleReason =
 				parsedBody.data.reason?.trim() || "Перенос пациентом через личный кабинет";
 
-			return withTenantWriteCtx(auth.organizationId, async (tx) => {
-				// Read appointment first without row lock — canonical lock order is Chair -> Doctor -> Patient -> Appointment
-				const [appRow] = await tx
+			try {
+				return await withTenantWriteCtx(auth.organizationId, async (tx) => {
+					// Read appointment first without row lock — canonical lock order is Chair -> Doctor -> Patient -> Appointment
+					const [appRow] = await tx
 					.select()
 					.from(appointments)
 					.where(
@@ -1190,15 +1262,41 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					)
 					.returning();
 
-				await invalidateAppointmentReminders(
-					auth.organizationId,
-					appointmentId,
-					"Приём перенесён пациентом в личном кабинете",
-					tx,
-				);
+					await invalidateAppointmentReminders(
+						auth.organizationId,
+						appointmentId,
+						"Приём перенесён пациентом в личном кабинете",
+						tx,
+					);
 
-				return { success: true, appointment: updated };
-			});
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(auth.organizationId, {
+							type: "APPOINTMENT_UPDATED",
+							payload: {
+								appointmentId,
+								status: updated?.status ?? appRow.status,
+								source: "portal_reschedule",
+							},
+						});
+						if (updated) {
+							void enqueuePushSlotDelta(auth.organizationId, {
+								appointmentId,
+								doctorUserId: updated.doctorUserId ?? null,
+								chairId: updated.chairId ?? null,
+								startsAt: updated.startsAt.toISOString(),
+								endsAt: updated.endsAt.toISOString(),
+								event: "rescheduled",
+							});
+						}
+					});
+
+					return { success: true, appointment: updated };
+				});
+			} catch (err: unknown) {
+				const conflict = handlePortalSlotExclusionError(err, reply);
+				if (conflict) return conflict;
+				throw err;
+			}
 		},
 	});
 

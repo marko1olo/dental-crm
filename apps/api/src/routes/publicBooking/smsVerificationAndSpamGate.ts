@@ -7,11 +7,11 @@
 
 import { randomInt, randomUUID } from "node:crypto";
 import { isValidUuid } from "@dental/shared";
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { organizationExistsInTenantCtx } from "../../security/publicTokenResolver.js";
-import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
+import { clinics, organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { hashCredential, verifyCredential } from "../../utils/cryptoHelper.js";
@@ -70,8 +70,113 @@ export function resetRateLimitsForTesting(): void {
 	bookingVerificationEngine.clearChallengesForTesting();
 }
 
+export interface BookingOtpPersistenceResult {
+	readonly id: string;
+	readonly clinicLabel: string;
+}
+
+export interface BookingVerificationEngineDeps {
+	readonly resolveOrganizationId?: ((organizationId?: string) => Promise<string | null>) | undefined;
+	readonly persistOtpChallenge?: ((params: {
+		organizationId: string;
+		phone: string;
+		cleanPhone: string;
+		code: string;
+		method: "sms" | "flash_call";
+		expiresAt: Date;
+	}) => Promise<BookingOtpPersistenceResult | null>) | undefined;
+	readonly resolveCredentials?: typeof resolveChannelCredentials | undefined;
+	readonly sendSms?: typeof sendThroughChannel | undefined;
+	readonly updateDeliveryStatus?: ((params: {
+		organizationId: string;
+		otpId: string;
+		status: "sent" | "failed";
+	}) => Promise<void>) | undefined;
+}
+
+export type RequestPhoneVerificationErrorClass =
+	| "not_configured"
+	| "delivery_failed"
+	| "db_unavailable";
+
+async function defaultPersistOtpChallenge(params: {
+	organizationId: string;
+	phone: string;
+	cleanPhone: string;
+	code: string;
+	method: "sms" | "flash_call";
+	expiresAt: Date;
+}): Promise<BookingOtpPersistenceResult | null> {
+	return withTenantWriteCtx(params.organizationId, async (tx) => {
+		const [pt] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, params.organizationId),
+					or(eq(patients.phone, params.phone), eq(patients.phone, params.cleanPhone)),
+				),
+			)
+			.limit(1);
+
+		const [clinicRow] = await tx
+			.select({ name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, params.organizationId))
+			.orderBy(asc(clinics.createdAt), asc(clinics.id))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
+
+		const hashed = await hashCredential(params.code);
+		const [row] = await tx
+			.insert(portalOtpCodes)
+			.values({
+				organizationId: params.organizationId,
+				patientId: pt?.id ?? null,
+				phone: params.cleanPhone,
+				codeHash: hashed,
+				channel: params.method,
+				deliveryStatus: "pending",
+				expiresAt: params.expiresAt,
+			})
+			.returning({ id: portalOtpCodes.id });
+
+		if (!row?.id) return null;
+		const clinicLabel = clinicRow?.name?.trim() || orgRow?.name?.trim() || "";
+		return { id: row.id, clinicLabel };
+	});
+}
+
+async function defaultUpdateOtpDeliveryStatus(params: {
+	organizationId: string;
+	otpId: string;
+	status: "sent" | "failed";
+}): Promise<void> {
+	await withTenantWriteCtx(params.organizationId, async (tx) => {
+		await tx
+			.update(portalOtpCodes)
+			.set({ deliveryStatus: params.status })
+			.where(
+				and(
+					eq(portalOtpCodes.id, params.otpId),
+					eq(portalOtpCodes.organizationId, params.organizationId),
+				),
+			);
+	});
+}
+
 // 2. Specialized OTP Rate Limiter & Engine
 export class BookingVerificationEngine {
+	private readonly deps: BookingVerificationEngineDeps;
+
+	constructor(deps: BookingVerificationEngineDeps = {}) {
+		this.deps = deps;
+	}
+
 	private otpChallenges = new BoundedTtlMap<string, OtpChallenge>({
 		maxEntries: 10_000,
 		ttlMs: OTP_PHONE_WINDOW_MS,
@@ -162,7 +267,7 @@ export class BookingVerificationEngine {
 		method: "sms" | "flash_call" = "sms",
 		clientIp: string = "unknown",
 		organizationId?: string,
-	): Promise<{ allowed: boolean; message: string; cooldownSeconds?: number; challengeId?: string; developerCode?: string; errorClass?: "not_configured" | "delivery_failed" }> {
+	): Promise<{ allowed: boolean; message: string; cooldownSeconds?: number; challengeId?: string; developerCode?: string; errorClass?: RequestPhoneVerificationErrorClass }> {
 		const cleanPhone = normalizePhoneDigits(phone);
 		if (cleanPhone.length < 10) {
 			return { allowed: false, message: "Некорректный номер телефона" };
@@ -191,8 +296,62 @@ export class BookingVerificationEngine {
 			};
 		}
 
+		if (!organizationId || !organizationId.trim()) {
+			return {
+				allowed: false,
+				errorClass: "db_unavailable",
+				message: "Не определена клиника для отправки кода подтверждения.",
+			};
+		}
+
 		const code = randomInt(100000, 1000000).toString();
 		const challengeId = randomUUID();
+		const resolveOrg = this.deps.resolveOrganizationId ?? resolveDefaultOrganizationId;
+		const persistOtp = this.deps.persistOtpChallenge ?? defaultPersistOtpChallenge;
+		const resolveCredentials = this.deps.resolveCredentials ?? resolveChannelCredentials;
+		const sendSms = this.deps.sendSms ?? sendThroughChannel;
+		const updateStatus = this.deps.updateDeliveryStatus ?? defaultUpdateOtpDeliveryStatus;
+
+		let targetOrgId: string | null = null;
+		let insertedOtp: BookingOtpPersistenceResult | null = null;
+		try {
+			targetOrgId = await resolveOrg(organizationId);
+			if (!targetOrgId) {
+				this.otpChallenges.delete(challengeKey);
+				return {
+					allowed: false,
+					errorClass: "db_unavailable",
+					message: "Клиника для отправки кода подтверждения не найдена.",
+				};
+			}
+			insertedOtp = await persistOtp({
+				organizationId: targetOrgId,
+				phone,
+				cleanPhone,
+				code,
+				method,
+				expiresAt: new Date(now + OTP_TTL_MS),
+			});
+			if (!insertedOtp?.id) {
+				this.otpChallenges.delete(challengeKey);
+				return {
+					allowed: false,
+					errorClass: "db_unavailable",
+					message: "Не удалось сохранить код подтверждения. Повторите попытку через минуту.",
+				};
+			}
+		} catch (dbErr) {
+			this.otpChallenges.delete(challengeKey);
+			logger.warn(
+				{ err: safeLogError(dbErr), organizationId },
+				"Failed to persist public booking OTP challenge to DB; refusing to send unverifiable SMS",
+			);
+			return {
+				allowed: false,
+				errorClass: "db_unavailable",
+				message: "Не удалось сохранить код подтверждения. Повторите попытку через минуту.",
+			};
+		}
 
 		this.otpChallenges.set(challengeKey, {
 			phone: cleanPhone,
@@ -203,149 +362,94 @@ export class BookingVerificationEngine {
 			sendCountInWindow: existing ? existing.sendCountInWindow : 1,
 			windowStart: existing ? existing.windowStart : now,
 			failedAttempts: 0,
-			organizationId,
+			organizationId: targetOrgId,
 		});
 
-		try {
-			const targetOrgId = organizationId ? await resolveDefaultOrganizationId(organizationId) : null;
-			if (targetOrgId) {
-				const insertedOtp = await withTenantWriteCtx(targetOrgId, async (tx) => {
-					const [pt] = await tx
-						.select({ id: patients.id })
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, targetOrgId),
-								or(eq(patients.phone, phone), eq(patients.phone, cleanPhone)),
-							),
-						)
-						.limit(1);
-
-					const hashed = await hashCredential(code);
-					const [row] = await tx
-						.insert(portalOtpCodes)
-						.values({
-							organizationId: targetOrgId,
-							patientId: pt?.id ?? null,
-							phone: cleanPhone,
-							codeHash: hashed,
-							channel: method,
-							deliveryStatus: "pending",
-							expiresAt: new Date(now + OTP_TTL_MS),
-						})
-						.returning({ id: portalOtpCodes.id });
-					return row;
-				});
-
-				// Real SMS provider dispatch via resolveChannelCredentials and sendThroughChannel (DEF-PB-02)
-				if (method === "sms") {
-					const isDevOrTest = namedDevelopmentModeActive();
-					try {
-						const credentials = await resolveChannelCredentials(targetOrgId);
-						if (!credentials?.sms) {
-							if (insertedOtp?.id) {
-								await withTenantWriteCtx(targetOrgId, async (tx) => {
-									await tx
-										.update(portalOtpCodes)
-										.set({ deliveryStatus: "failed" })
-										.where(
-											and(
-												eq(portalOtpCodes.id, insertedOtp.id),
-												eq(portalOtpCodes.organizationId, targetOrgId),
-											),
-										);
-								}).catch((statusErr) => {
-									logger.warn(
-										{ err: safeLogError(statusErr), organizationId: targetOrgId, otpId: insertedOtp.id },
-										"Failed to mark unconfigured public booking OTP deliveryStatus",
-									);
-								});
-							}
-							if (!isDevOrTest) {
-								this.otpChallenges.delete(challengeKey);
-								return {
-									allowed: false,
-									errorClass: "not_configured",
-									message: "Отправка SMS временно недоступна: клиника не подключила SMS-шлюз.",
-								};
-							}
-						} else {
-							const recipient = cleanPhone.startsWith("+") ? cleanPhone : `+${cleanPhone}`;
-							const delivery = await sendThroughChannel(
-								{
-									channel: "sms",
-									recipientAddress: recipient,
-									subject: null,
-									body: `Код подтверждения онлайн-записи: ${code}. DENTE`,
-									idempotencyKey: `booking-otp:${challengeId}`,
-								},
-								credentials,
-							);
-							if (insertedOtp?.id) {
-								await withTenantWriteCtx(targetOrgId, async (tx) => {
-									await tx
-										.update(portalOtpCodes)
-										.set({ deliveryStatus: delivery.ok ? "sent" : "failed" })
-										.where(
-											and(
-												eq(portalOtpCodes.id, insertedOtp.id),
-												eq(portalOtpCodes.organizationId, targetOrgId),
-											),
-										);
-								});
-							}
-							if (!delivery.ok && !isDevOrTest) {
-								this.otpChallenges.delete(challengeKey);
-								return {
-									allowed: false,
-									errorClass: "delivery_failed",
-									message: "Не удалось отправить SMS-код. Повторите попытку позже или позвоните в клинику.",
-								};
-							}
-						}
-					} catch (smsErr) {
-						if (insertedOtp?.id) {
-							await withTenantWriteCtx(targetOrgId, async (tx) => {
-								await tx
-									.update(portalOtpCodes)
-									.set({ deliveryStatus: "failed" })
-									.where(
-										and(
-											eq(portalOtpCodes.id, insertedOtp.id),
-											eq(portalOtpCodes.organizationId, targetOrgId),
-										),
-									);
-							}).catch((statusErr) => {
-								logger.warn(
-									{ err: safeLogError(statusErr), organizationId: targetOrgId, otpId: insertedOtp.id },
-									"Failed to mark public booking OTP deliveryStatus as failed",
-								);
-							});
-						}
+		const isDevOrTest = namedDevelopmentModeActive();
+		// Real SMS provider dispatch runs STRICTLY after DB insert succeeded (DEF-PB-02 / Batch415)
+		if (method === "sms") {
+			try {
+				const credentials = await resolveCredentials(targetOrgId);
+				if (!credentials?.sms) {
+					await updateStatus({
+						organizationId: targetOrgId,
+						otpId: insertedOtp.id,
+						status: "failed",
+					}).catch((statusErr) => {
 						logger.warn(
-							{ err: safeLogError(smsErr), organizationId: targetOrgId, challengeId },
-							"Public booking SMS dispatch failed",
+							{ err: safeLogError(statusErr), organizationId: targetOrgId, otpId: insertedOtp.id },
+							"Failed to mark unconfigured public booking OTP deliveryStatus",
 						);
-						if (!isDevOrTest) {
-							this.otpChallenges.delete(challengeKey);
-							return {
-								allowed: false,
-								errorClass: "delivery_failed",
-								message: "Не удалось отправить SMS-код. Повторите попытку позже.",
-							};
-						}
+					});
+					if (!isDevOrTest) {
+						this.otpChallenges.delete(challengeKey);
+						return {
+							allowed: false,
+							errorClass: "not_configured",
+							message: "Отправка SMS временно недоступна: клиника не подключила SMS-шлюз.",
+						};
+					}
+				} else {
+					const recipient = cleanPhone.startsWith("+") ? cleanPhone : `+${cleanPhone}`;
+					const smsBody = insertedOtp.clinicLabel
+						? `Код подтверждения онлайн-записи: ${code}. ${insertedOtp.clinicLabel}`
+						: `Код подтверждения онлайн-записи: ${code}`;
+					const delivery = await sendSms(
+						{
+							channel: "sms",
+							recipientAddress: recipient,
+							subject: null,
+							body: smsBody,
+							idempotencyKey: `booking-otp:${challengeId}`,
+						},
+						credentials,
+					);
+					await updateStatus({
+						organizationId: targetOrgId,
+						otpId: insertedOtp.id,
+						status: delivery.ok ? "sent" : "failed",
+					}).catch((statusErr) => {
+						logger.warn(
+							{ err: safeLogError(statusErr), organizationId: targetOrgId, otpId: insertedOtp.id },
+							"Failed to update public booking OTP deliveryStatus after dispatch",
+						);
+					});
+					if (!delivery.ok && !isDevOrTest) {
+						this.otpChallenges.delete(challengeKey);
+						return {
+							allowed: false,
+							errorClass: "delivery_failed",
+							message: "Не удалось отправить SMS-код. Повторите попытку позже или позвоните в клинику.",
+						};
 					}
 				}
+			} catch (smsErr) {
+				await updateStatus({
+					organizationId: targetOrgId,
+					otpId: insertedOtp.id,
+					status: "failed",
+				}).catch((statusErr) => {
+					logger.warn(
+						{ err: safeLogError(statusErr), organizationId: targetOrgId, otpId: insertedOtp.id },
+						"Failed to mark public booking OTP deliveryStatus as failed",
+					);
+				});
+				logger.warn(
+					{ err: safeLogError(smsErr), organizationId: targetOrgId, challengeId },
+					"Public booking SMS dispatch failed",
+				);
+				if (!isDevOrTest) {
+					this.otpChallenges.delete(challengeKey);
+					return {
+						allowed: false,
+						errorClass: "delivery_failed",
+						message: "Не удалось отправить SMS-код. Повторите попытку позже.",
+					};
+				}
 			}
-		} catch (dbErr) {
-			logger.warn(
-				{ err: safeLogError(dbErr), organizationId },
-				"Failed to persist public booking OTP challenge to DB; in-memory challenge remains active",
-			);
 		}
 
-		const message = method === "sms" ? "SMS-код успешно отправлен" : "Заказ звонка-сброса выполнен (введите 6 цифр)";
-		const isDevOrTest = namedDevelopmentModeActive();
+		const message = method === "sms" ? "Код отправлен по SMS" : "Заказ звонка-сброса выполнен (введите 6 цифр)";
 		return {
 			allowed: true,
 			message,

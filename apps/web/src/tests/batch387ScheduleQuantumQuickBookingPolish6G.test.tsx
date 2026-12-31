@@ -273,6 +273,7 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 		const btbIndex = new ScheduleQuantumCollisionIndex({
 			dateKey: baseDate,
 			appointments: [btbAppt],
+			timezone: "UTC",
 			chairs: [
 				{ id: "chair-1", name: "Кабинет 1", active: true },
 				{ id: "chair-off", name: "Резерв", active: false },
@@ -336,8 +337,12 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 			}).conflictType,
 			"chair",
 		);
-		// Different timezones (Moscow / Samara / Vladivostok) on findNextFreeSlot
-		for (const tz of ["Europe/Moscow", "Europe/Samara", "Asia/Vladivostok"] as const) {
+		// Different timezones (Moscow +3 / Samara +4 / Vladivostok +10) convert 10:00Z honestly via Intl
+		for (const { tz, startHour, expectedNext } of [
+			{ tz: "Europe/Moscow", startHour: "13:00", expectedNext: "13:30" },
+			{ tz: "Europe/Samara", startHour: "14:00", expectedNext: "14:30" },
+			{ tz: "Asia/Vladivostok", startHour: "20:00", expectedNext: "20:30" },
+		] as const) {
 			const tzIndex = new ScheduleQuantumCollisionIndex({
 				dateKey: baseDate,
 				appointments: [btbAppt],
@@ -346,14 +351,38 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 			const nextSlot = tzIndex.findNextFreeSlot({
 				chairId: "chair-1",
 				durationMinutes: 30,
-				preferredStartHour: "10:00",
+				preferredStartHour: startHour,
 			});
 			assert.ok(nextSlot !== null, `findNextFreeSlot must return a slot for ${tz}`);
-			assert.equal(nextSlot.timeDisplay, "10:30", `Next free slot after 10:00-10:30 in ${tz}`);
+			assert.equal(nextSlot.timeDisplay, expectedNext, `Next free slot after ${startHour} in ${tz}`);
 		}
-		// Exact last quantum of day (20:45 -> 21:00)
+		// Full-day [0, 1440] default allows 20:45 (30m -> 21:15) and stops at 23:45 (15m -> 24:00)
 		assert.equal(
 			btbIndex.findNextFreeSlot({
+				chairId: "chair-1",
+				durationMinutes: 15,
+				preferredStartHour: "23:45",
+			})?.timeDisplay,
+			"23:45",
+		);
+		assert.equal(
+			btbIndex.findNextFreeSlot({
+				chairId: "chair-1",
+				durationMinutes: 30,
+				preferredStartHour: "23:45",
+			}),
+			null,
+		);
+		// Explicit workday bounds [08:00, 21:00] clamp last 30m slot before 20:45
+		const boundedIndex = new ScheduleQuantumCollisionIndex({
+			dateKey: baseDate,
+			appointments: [btbAppt],
+			timezone: "UTC",
+			workdayStartMinutes: 8 * 60,
+			workdayEndMinutes: 21 * 60,
+		});
+		assert.equal(
+			boundedIndex.findNextFreeSlot({
 				chairId: "chair-1",
 				durationMinutes: 15,
 				preferredStartHour: "20:45",
@@ -361,7 +390,7 @@ describe("Batch 387 — Schedule quantum copy, quickBookingService & top-7 seman
 			"20:45",
 		);
 		assert.equal(
-			btbIndex.findNextFreeSlot({
+			boundedIndex.findNextFreeSlot({
 				chairId: "chair-1",
 				durationMinutes: 30,
 				preferredStartHour: "20:45",
