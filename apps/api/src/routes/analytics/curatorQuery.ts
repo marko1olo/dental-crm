@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isNotVoidedOrCancelledInvoicePaymentSql,
@@ -8,6 +9,7 @@ import {
 import { installmentContracts, patients, payments, treatmentPlans, users } from "../../db/schema.js";
 import { calculateCuratorMetrics, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { buildCuratorQueueItem } from "./curatorQueueBuilder.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import type { CuratorStaffUser } from "./curatorTypes.js";
 import {
 	isNotSandboxPatientSql,
@@ -103,23 +105,38 @@ export async function fetchCuratorAnalyticsPayload(
 		.filter((u) => ["curator", "administrator", "manager", "admin", "owner"].includes(u.role))
 		.map((u) => ({ id: u.id, fullName: u.fullName, role: u.role }));
 
-	const planPaymentKopecksMap = new Map<string, number>();
+	const planPaymentKopecksBigMap = new Map<string, bigint>();
 	for (const p of directPlanPayments) {
 		if (p.planId) {
-			const kop = Number(p.exactNetKopecks || 0) + rublesToKopecks(Number(p.legacyNetRub || 0));
-			planPaymentKopecksMap.set(p.planId, Math.max(0, (planPaymentKopecksMap.get(p.planId) || 0) + kop));
+			const exactKop =
+				p.exactNetKopecks == null
+					? 0n
+					: parseStrictBigIntKopecks(p.exactNetKopecks, "curator.directExactNetKopecks");
+			const legacyKop = BigInt(rublesToKopecks(Number(p.legacyNetRub || 0)));
+			const next = (planPaymentKopecksBigMap.get(p.planId) ?? 0n) + exactKop + legacyKop;
+			planPaymentKopecksBigMap.set(p.planId, next > 0n ? next : 0n);
 		}
 	}
 	for (const p of installmentPlanPayments) {
 		if (p.planId) {
-			const kop = Number(p.exactPaidKopecks || 0) + rublesToKopecks(Number(p.legacyPaidRub || 0));
-			planPaymentKopecksMap.set(p.planId, (planPaymentKopecksMap.get(p.planId) || 0) + kop);
+			const exactKop =
+				p.exactPaidKopecks == null
+					? 0n
+					: parseStrictBigIntKopecks(p.exactPaidKopecks, "curator.installmentExactPaidKopecks");
+			const legacyKop = BigInt(rublesToKopecks(Number(p.legacyPaidRub || 0)));
+			planPaymentKopecksBigMap.set(
+				p.planId,
+				(planPaymentKopecksBigMap.get(p.planId) ?? 0n) + exactKop + legacyKop,
+			);
 		}
 	}
 
+	const planPaymentKopecksMap = new Map<string, number>();
 	const planPaymentMap = new Map<string, number>();
-	for (const [planId, kop] of planPaymentKopecksMap) {
-		planPaymentMap.set(planId, kopecksToRubles(kop));
+	for (const [planId, kopBig] of planPaymentKopecksBigMap) {
+		const safeKop = requireSafeKopecksNumber(kopBig, "curator.planPaymentKopecks");
+		planPaymentKopecksMap.set(planId, safeKop);
+		planPaymentMap.set(planId, kopecksToRubles(safeKop));
 	}
 
 	const doctorMap = new Map(staffList.map((u) => [u.id, u.fullName]));

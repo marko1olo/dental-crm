@@ -160,7 +160,7 @@ export async function acquireLockAndResolvePatient(
 		}
 		ctx.patientRow = found;
 		ctx.resolvedPatientId = found.id;
-		ctx.patientName = found.fullName || "Пациент клиники";
+		ctx.patientName = found.fullName?.trim() || "";
 	} else {
 		const [existingRetail] = await tx
 			.select({

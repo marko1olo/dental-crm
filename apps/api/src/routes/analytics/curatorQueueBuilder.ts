@@ -6,7 +6,9 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { CuratorStaffUser } from "./curatorTypes.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 
 export interface RawCuratorPlanRecord {
 	readonly id: string;
@@ -54,7 +56,12 @@ export function buildCuratorQueueItem(
 		: "Не назначен";
 
 	const totalPriceKopecksNum =
-		plan.totalPriceKopecks != null ? Number(plan.totalPriceKopecks) : 0;
+		plan.totalPriceKopecks != null
+			? requireSafeKopecksNumber(
+					parseStrictBigIntKopecks(plan.totalPriceKopecks, "treatmentPlans.totalPriceKopecks"),
+					"treatmentPlans.totalPriceKopecks",
+				)
+			: 0;
 	const planTotalKopecks =
 		totalPriceKopecksNum > 0
 			? totalPriceKopecksNum
@@ -107,7 +114,7 @@ export function buildCuratorQueueItem(
 
 	return {
 		patientId: plan.patientId,
-		patientFullName: plan.patientFullName || "Пациент клиники",
+		patientFullName: plan.patientFullName?.trim() || "",
 		patientPhone: plan.patientPhone,
 		patientEmail: plan.patientEmail,
 		treatmentPlanId: plan.id,

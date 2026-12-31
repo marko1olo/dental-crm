@@ -76,6 +76,33 @@ const orgSlugCacheIndex = new BoundedTtlMap<string, Set<string>>({
 	ttlMs: YML_CACHE_TTL_MS,
 });
 
+const NON_CITY_SEGMENT_RE =
+	/(?:^|[\s.,;-])(?:ул|улица|пр|пр-кт|проспект|пер|переулок|ш|шоссе|б-р|бульвар|пл|площадь|наб|набережная|д|дом|к|корп|стр|оф|обл|область|край|респ|республика|р-н|район|пгт|пос|посёлок|поселок|с|село|дер|деревня|мкр|микрорайон)(?=$|[\s.,;-])/i;
+
+/**
+ * Извлекает город из адреса клиники для YML-фида (с префиксом «г. »/«город » или без него).
+ */
+export function extractCityFromAddress(addr: string | null | undefined): string {
+	if (!addr || typeof addr !== "string") return "";
+	const trimmed = addr.trim();
+	if (!trimmed || trimmed.startsWith("[")) return "";
+	const explicitMatch = /(?:^|[,;\s])(?:г\.|(?:г|город)\s+)\s*([^,;]+)/i.exec(trimmed);
+	if (explicitMatch?.[1]) {
+		const city = explicitMatch[1].trim();
+		return city ? `г. ${city}` : "";
+	}
+	const segments = trimmed.split(/[,;]/);
+	for (const rawSeg of segments) {
+		const seg = rawSeg.trim();
+		if (!seg || /^\d{5,6}$/.test(seg)) continue;
+		if (/\d/.test(seg) || !/^[\p{L}]/u.test(seg) || NON_CITY_SEGMENT_RE.test(seg)) {
+			return "";
+		}
+		return `г. ${seg}`;
+	}
+	return "";
+}
+
 export function invalidateYandexMedicineYmlCache(organizationId: string): void {
 	const keys = orgSlugCacheIndex.get(organizationId);
 	if (keys) {
@@ -212,12 +239,6 @@ export async function generateYandexMedicineYmlFeed(
 		return slug;
 	};
 
-	const extractCityFromAddress = (addr: string | null | undefined): string => {
-		if (!addr) return "";
-		const trimmed = addr.trim();
-		const cityMatch = /^(?:г\.?\s*)([^,;]+)/i.exec(trimmed);
-		return cityMatch?.[1] ? `г. ${cityMatch[1].trim()}` : "";
-	};
 	const clinicAddress = clinic?.address?.trim() ?? "";
 	const clinicCity = extractCityFromAddress(clinicAddress);
 

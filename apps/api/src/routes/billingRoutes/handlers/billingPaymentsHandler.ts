@@ -1,4 +1,5 @@
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	assertValidIanaTimeZone,
@@ -151,7 +152,10 @@ export async function handleGetBillingPayments(
 		: await withTenantReadCtx(orgId, queryPayments);
 
 	const data = rows.map((row) => {
-		const amountKopecks = Number(row.amountKopecks ?? 0);
+		const amountKopecks = requireSafeKopecksNumber(
+			row.amountKopecks,
+			"payments.amountKopecks",
+		);
 		return {
 			id: row.id,
 			amountRub: kopecksToRubles(amountKopecks),

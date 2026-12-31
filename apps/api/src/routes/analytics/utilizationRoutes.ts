@@ -7,6 +7,7 @@ import {
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
@@ -29,6 +30,7 @@ import {
 	calculateDoctorProfitability,
 } from "./doctorProfitabilityCalculator.js";
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import {
 	calculateWorkingMinutesInPeriod,
 	resolveClinicScheduleWorkHours,
@@ -211,19 +213,19 @@ function sumExpenseCategoryKopecks(
 	}>,
 ) {
 	const totals = {
-		rentKopecks: 0,
-		utilitiesKopecks: 0,
-		payrollKopecks: 0,
-		depreciationKopecks: 0,
-		sanpinKopecks: 0,
-		marketingKopecks: 0,
+		rentKopecks: 0n,
+		utilitiesKopecks: 0n,
+		payrollKopecks: 0n,
+		depreciationKopecks: 0n,
+		sanpinKopecks: 0n,
+		marketingKopecks: 0n,
 	};
 
 	for (const row of rows) {
 		const kopecks =
 			row.amountKopecks != null
-				? Number(row.amountKopecks)
-				: rublesToKopecks(Number(row.amountRub || 0));
+				? parseStrictBigIntKopecks(row.amountKopecks, "utilization.expense.amountKopecks")
+				: BigInt(rublesToKopecks(Number(row.amountRub || 0)));
 		const meta = toPlainRecordOrNull(row.metadata);
 		const category = typeof meta?.category === "string" ? meta.category : null;
 		const reasonCode = row.reasonCode;
@@ -236,7 +238,14 @@ function sumExpenseCategoryKopecks(
 		if (category === "marketing" || reasonCode === 6) totals.marketingKopecks += kopecks;
 	}
 
-	return totals;
+	return {
+		rentKopecks: requireSafeKopecksNumber(totals.rentKopecks, "utilization.rentKopecks"),
+		utilitiesKopecks: requireSafeKopecksNumber(totals.utilitiesKopecks, "utilization.utilitiesKopecks"),
+		payrollKopecks: requireSafeKopecksNumber(totals.payrollKopecks, "utilization.payrollKopecks"),
+		depreciationKopecks: requireSafeKopecksNumber(totals.depreciationKopecks, "utilization.depreciationKopecks"),
+		sanpinKopecks: requireSafeKopecksNumber(totals.sanpinKopecks, "utilization.sanpinKopecks"),
+		marketingKopecks: requireSafeKopecksNumber(totals.marketingKopecks, "utilization.marketingKopecks"),
+	};
 }
 
 const parseOptionalRubParam = (raw: string | number | undefined, fallbackKopecks: number): { ok: true; value: number } | { ok: false } => {
@@ -396,6 +405,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					data,
 				};
 			} catch (e) {
+				if (e instanceof RangeError) throw e;
 				request.log.error({ err: e }, "Не удалось рассчитать загрузку кресел");
 				return reply.code(503).send({
 					success: false,

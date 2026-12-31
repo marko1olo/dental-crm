@@ -9,8 +9,8 @@
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
@@ -75,18 +75,6 @@ function buildInitialZReportStub(
 		closingStartedAt: nowIso,
 		reconciliation: null,
 	};
-}
-
-function resolveSafeKopecks(
-	kopecksVal: number | bigint | null | undefined,
-	rubVal: number | string | null | undefined,
-): number {
-	const kop = kopecksVal != null ? Number(kopecksVal) : 0;
-	const rub = Number(rubVal || 0);
-	if (kop !== 0 || rub === 0) {
-		return kop;
-	}
-	return rublesToKopecks(rub);
 }
 
 export async function handleCloseCashShift(
@@ -414,7 +402,10 @@ export async function handleCloseCashShift(
 			}
 
 			for (const { shift, box, reconciliationResult } of reconciledEntries) {
-				const closingBalanceKop = Number(box?.balanceKopecks ?? 0);
+				const closingBalanceKop = requireSafeKopecksNumber(
+					box?.balanceKopecks,
+					"cash_boxes.balance_kopecks",
+				);
 
 				reconciliationResult.zReportData.closeIdempotencyKey = idempotencyKey;
 
@@ -439,15 +430,27 @@ export async function handleCloseCashShift(
 					reconciliationResult.totalsKopecks.insuranceTotalKop;
 				const incomeTotalKop =
 					grossShiftIncomeKop > 0n
-						? Number(grossShiftIncomeKop)
-						: Number(shift.incomeTotalKopecks ?? 0);
+						? requireSafeKopecksNumber(
+								grossShiftIncomeKop,
+								"cash_box_shifts.income_total_kopecks",
+							)
+						: requireSafeKopecksNumber(
+								shift.incomeTotalKopecks,
+								"cash_box_shifts.income_total_kopecks",
+							);
 				const combinedExpenseKop =
 					reconciliationResult.totalsKopecks.returnTotalKop +
 					reconciliationResult.totalsKopecks.operationalExpenseKop;
 				const expenseTotalKop =
 					combinedExpenseKop > 0n
-						? Number(combinedExpenseKop)
-						: Number(shift.expenseTotalKopecks ?? 0);
+						? requireSafeKopecksNumber(
+								combinedExpenseKop,
+								"cash_box_shifts.expense_total_kopecks",
+							)
+						: requireSafeKopecksNumber(
+								shift.expenseTotalKopecks,
+								"cash_box_shifts.expense_total_kopecks",
+							);
 
 				const [updatedShift] = await tx
 					.update(cashBoxShifts)

@@ -8,7 +8,8 @@
  */
 
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
-import { kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { kopecksToRub } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -179,7 +180,10 @@ export async function checkAndAutoCloseExpiredShifts(
 					: "max_duration_exceeded";
 
 		const box = boxMap.get(shift.cashBoxId);
-		const closingBalKop = Number(box?.balanceKopecks ?? 0);
+		const closingBalKop = requireSafeKopecksNumber(
+			box?.balanceKopecks,
+			"cash_boxes.balance_kopecks",
+		);
 		const reconciliationResult = await reconcileSingleShift(
 			tx,
 			orgId,

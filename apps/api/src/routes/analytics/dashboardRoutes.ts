@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray, lte, sql, type Column } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	isIncomePaymentRowSql,
@@ -30,6 +31,7 @@ import {
 import { resolvePeriod } from "../reports/reportsShared.js";
 import { calculateCohortLtv } from "./cohortLtvCalculator.js";
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import type { TierKey } from "./types.js";
 import {
 	calculateChairUtilization,
@@ -287,6 +289,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					label: string;
 					totalPlans: number;
 					acceptedPlans: number;
+					totalKopecksBig: bigint;
 					totalKopecks: number;
 					totalRub: number;
 				}
@@ -295,6 +298,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					label: "Базовый (эконом)",
 					totalPlans: 0,
 					acceptedPlans: 0,
+					totalKopecksBig: 0n,
 					totalKopecks: 0,
 					totalRub: 0,
 				},
@@ -302,6 +306,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					label: "Оптимальный (стандарт)",
 					totalPlans: 0,
 					acceptedPlans: 0,
+					totalKopecksBig: 0n,
 					totalKopecks: 0,
 					totalRub: 0,
 				},
@@ -309,6 +314,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					label: "Премиум (комплексный)",
 					totalPlans: 0,
 					acceptedPlans: 0,
+					totalKopecksBig: 0n,
 					totalKopecks: 0,
 					totalRub: 0,
 				},
@@ -318,7 +324,10 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			let totalPlansCount = 0;
 			for (const aggRow of planTierAggRows) {
 				const rowCount = Number(aggRow.count ?? 0);
-				const priceKopecks = Number(aggRow.totalKopecks ?? 0);
+				const priceKopBig =
+					aggRow.totalKopecks == null
+						? 0n
+						: parseStrictBigIntKopecks(aggRow.totalKopecks, "dashboard.tier.totalKopecks");
 				const rawTier = (aggRow.alternativeTier || "").toLowerCase().trim();
 				let tier: TierKey = "optimum";
 				if (rawTier === "premium" || rawTier === "vip") {
@@ -341,8 +350,13 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					aggRow.status === "Completed";
 				if (isAccepted) {
 					tierGroups[tier].acceptedPlans += rowCount;
-					tierGroups[tier].totalKopecks += priceKopecks;
-					tierGroups[tier].totalRub = kopecksToRubles(tierGroups[tier].totalKopecks);
+					tierGroups[tier].totalKopecksBig += priceKopBig;
+					const safeTierKop = requireSafeKopecksNumber(
+						tierGroups[tier].totalKopecksBig,
+						`dashboard.tier.${tier}.totalKopecks`,
+					);
+					tierGroups[tier].totalKopecks = safeTierKop;
+					tierGroups[tier].totalRub = kopecksToRubles(safeTierKop);
 				}
 			}
 
@@ -400,14 +414,16 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const repeatCount = Number(repeatPayingPatientRow?.count ?? 0);
 			const primaryCount = Math.max(0, totalPayingPatients - repeatCount);
 			const totalRegisteredPatients = Number(patientCountRow?.count ?? 0);
-			const totalRevenueKopecks = Number(revenueRow?.totalKopecks ?? 0);
-			const cashKopecks = Number(revenueRow?.cashKopecks ?? 0);
-			const cardKopecks = Number(revenueRow?.cardKopecks ?? 0);
-			const advanceKopecks = Number(revenueRow?.advanceKopecks ?? 0);
-			const sbpKopecks = Number(revenueRow?.sbpKopecks ?? 0);
-			const bankTransferKopecks = Number(revenueRow?.bankTransferKopecks ?? 0);
+			const parseRevKop = (raw: number | bigint | string | null | undefined, field: string): number =>
+				raw == null ? 0 : requireSafeKopecksNumber(parseStrictBigIntKopecks(raw, field), field);
+			const totalRevenueKopecks = parseRevKop(revenueRow?.totalKopecks, "dashboard.totalRevenueKopecks");
+			const cashKopecks = parseRevKop(revenueRow?.cashKopecks, "dashboard.cashKopecks");
+			const cardKopecks = parseRevKop(revenueRow?.cardKopecks, "dashboard.cardKopecks");
+			const advanceKopecks = parseRevKop(revenueRow?.advanceKopecks, "dashboard.advanceKopecks");
+			const sbpKopecks = parseRevKop(revenueRow?.sbpKopecks, "dashboard.sbpKopecks");
+			const bankTransferKopecks = parseRevKop(revenueRow?.bankTransferKopecks, "dashboard.bankTransferKopecks");
 			const cashlessKopecks = bankTransferKopecks;
-			const insuranceKopecks = Number(revenueRow?.insuranceKopecks ?? 0);
+			const insuranceKopecks = parseRevKop(revenueRow?.insuranceKopecks, "dashboard.insuranceKopecks");
 
 			const avgCheckKopecks =
 				totalPayingPatients > 0
@@ -459,13 +475,14 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						totalPlansCount === 0 &&
 						noShowHeatmap.totalCancelled === 0 &&
 						noShowHeatmap.totalNoShow === 0 &&
-						Number(revenueRow?.totalKopecks ?? 0) === 0 &&
+						totalRevenueKopecks === 0 &&
 						Number(apptCountRow?.count ?? 0) === 0,
 				};
 			})();
 
 			return { success: true, data };
 			} catch (e) {
+				if (e instanceof RangeError) throw e;
 				request.log.error({ err: e }, "Не удалось построить аналитику");
 				return reply.code(503).send({
 					success: false,

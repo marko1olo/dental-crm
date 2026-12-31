@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, wallClockToUtcInTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isNotVoidedOrCancelledInvoicePaymentSql,
@@ -13,6 +14,7 @@ import {
 	inClinicZone,
 	postgresKnowsTimeZone,
 } from "../../services/reports/managerReports.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import { RU_MONTHS } from "./types.js";
 import {
 	isNotSandboxPatientSql,
@@ -100,16 +102,18 @@ export async function calculateCohortLtv(
 		? await runInTx(executor)
 		: await withTenantReadCtx(orgId, runInTx);
 
-	const paymentsMap = new Map<string, number>();
+	const paymentsMap = new Map<string, bigint>();
 	for (const row of cohortPaymentsRaw) {
 		const cm = row.cohortMonth;
 		if (!cm) continue;
 		const offset = Number(row.monthOffset || 0);
 		const key = `${cm}:${offset}`;
-		const netKopecks =
-			Number(row.exactNetKopecks || 0) +
-			rublesToKopecks(Number(row.legacyNetRub || 0));
-		paymentsMap.set(key, netKopecks);
+		const exactKopBig =
+			row.exactNetKopecks == null
+				? 0n
+				: parseStrictBigIntKopecks(row.exactNetKopecks, "cohortLtv.exactNetKopecks");
+		const legacyKopBig = BigInt(rublesToKopecks(Number(row.legacyNetRub || 0)));
+		paymentsMap.set(key, exactKopBig + legacyKopBig);
 	}
 
 	const cohortLtvJson: CohortLtvItem[] = cohortPatientsRaw
@@ -137,12 +141,16 @@ export async function calculateCohortLtv(
 			};
 
 			// Заполняем накопительный LTV ТОЛЬКО для фактически наступивших месяцев
-			let cumulativeKopecks = 0;
+			let cumulativeKopecks = 0n;
 			for (let m = 1; m <= maxMaturedMonth; m++) {
 				const offset = m - 1;
-				const periodKopecks = paymentsMap.get(`${key}:${offset}`) || 0;
+				const periodKopecks = paymentsMap.get(`${key}:${offset}`) ?? 0n;
 				cumulativeKopecks += periodKopecks;
-				const avgKopecks = Math.round(cumulativeKopecks / patientCount);
+				const safeCumulativeKop = requireSafeKopecksNumber(
+					cumulativeKopecks,
+					"cohortLtv.cumulativeKopecks",
+				);
+				const avgKopecks = Math.round(safeCumulativeKop / patientCount);
 				const ltvRub = kopecksToRubles(avgKopecks);
 				item[`Month ${m}`] = ltvRub;
 			}

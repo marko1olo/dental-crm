@@ -10,6 +10,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
@@ -33,6 +34,7 @@ import {
 	radiologyAiReports,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import {
 	CASH_EXPENSE_REASON_CODES,
 	type CashExpenseReasonCode,
@@ -192,26 +194,39 @@ export async function queryExecutiveKpiAndFunnel(
 			)
 			.groupBy(treatmentPlans.status);
 
+		const parseOptionalKopBig = (raw: unknown, field: string): bigint =>
+			raw == null ? 0n : parseStrictBigIntKopecks(raw, field);
+		const parseOptionalSafeKop = (raw: unknown, field: string): number =>
+			requireSafeKopecksNumber(parseOptionalKopBig(raw, field), field);
+
 		let plansPresentedCount = 0;
-		let plansPresentedVolumeKopecks = 0;
+		let plansPresentedVolumeKopBig = 0n;
 		let plansApprovedCount = 0;
-		let plansApprovedVolumeKopecks = 0;
+		let plansApprovedVolumeKopBig = 0n;
 		let sanitationCompletedCount = 0;
 
 		for (const row of planStats) {
 			const count = Number(row.count || 0);
-			const volKop = Number(row.totalPriceKopecks || 0);
+			const volKopBig = parseOptionalKopBig(row.totalPriceKopecks, "executiveKpi.planTotalPriceKopecks");
 			plansPresentedCount += count;
-			plansPresentedVolumeKopecks += volKop;
+			plansPresentedVolumeKopBig += volKopBig;
 
 			if (row.status === "Approved" || row.status === "Active" || row.status === "Completed") {
 				plansApprovedCount += count;
-				plansApprovedVolumeKopecks += volKop;
+				plansApprovedVolumeKopBig += volKopBig;
 			}
 			if (row.status === "Completed") {
 				sanitationCompletedCount += count;
 			}
 		}
+		const plansPresentedVolumeKopecks = requireSafeKopecksNumber(
+			plansPresentedVolumeKopBig,
+			"executiveKpi.plansPresentedVolumeKopecks",
+		);
+		const plansApprovedVolumeKopecks = requireSafeKopecksNumber(
+			plansApprovedVolumeKopBig,
+			"executiveKpi.plansApprovedVolumeKopecks",
+		);
 
 		// 5. Выручка и платежи (честный приход paid минус возвраты refunded строго по времени проведения платежа, исключая аннулированные счета)
 		// (Мандат 8bm: прямое суммирование копеек без float-дрейфа)
@@ -237,9 +252,12 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const paidKopecks = Number(paymentsSummary?.paidRevenueKopecks || 0);
-		const refundedKopecks = Number(paymentsSummary?.refundedRevenueKopecks || 0);
-		const totalRevenueKopecks = paidKopecks - refundedKopecks;
+		const paidKopBig = parseOptionalKopBig(paymentsSummary?.paidRevenueKopecks, "executiveKpi.paidRevenueKopecks");
+		const refundedKopBig = parseOptionalKopBig(paymentsSummary?.refundedRevenueKopecks, "executiveKpi.refundedRevenueKopecks");
+		const totalRevenueKopecks = requireSafeKopecksNumber(
+			paidKopBig - refundedKopBig,
+			"executiveKpi.totalRevenueKopecks",
+		);
 		const payingPatients = Number(paymentsSummary?.payingPatientsCount || 0);
 
 		// 5b. Честное распределение по способам оплат (Касса наличные / Карты и ДМС / СБП QR / Депозиты)
@@ -268,12 +286,23 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const cashKopecks = Math.max(0, Number(paymentMethodsRow?.cashKopecks || 0));
-		const cardDmsKopecks = Math.max(0, Number(paymentMethodsRow?.cardDmsKopecks || 0));
-		const sbpKopecks = Math.max(0, Number(paymentMethodsRow?.sbpKopecks || 0));
-		const depositKopecks = Math.max(0, Number(paymentMethodsRow?.depositKopecks || 0));
+		const cashKopRawBig = parseOptionalKopBig(paymentMethodsRow?.cashKopecks, "executiveKpi.cashKopecks");
+		const cardDmsKopRawBig = parseOptionalKopBig(paymentMethodsRow?.cardDmsKopecks, "executiveKpi.cardDmsKopecks");
+		const sbpKopRawBig = parseOptionalKopBig(paymentMethodsRow?.sbpKopecks, "executiveKpi.sbpKopecks");
+		const depositKopRawBig = parseOptionalKopBig(paymentMethodsRow?.depositKopecks, "executiveKpi.depositKopecks");
+		const cashKopBig = cashKopRawBig > 0n ? cashKopRawBig : 0n;
+		const cardDmsKopBig = cardDmsKopRawBig > 0n ? cardDmsKopRawBig : 0n;
+		const sbpKopBig = sbpKopRawBig > 0n ? sbpKopRawBig : 0n;
+		const depositKopBig = depositKopRawBig > 0n ? depositKopRawBig : 0n;
+		const cashKopecks = requireSafeKopecksNumber(cashKopBig, "executiveKpi.cashKopecks");
+		const cardDmsKopecks = requireSafeKopecksNumber(cardDmsKopBig, "executiveKpi.cardDmsKopecks");
+		const sbpKopecks = requireSafeKopecksNumber(sbpKopBig, "executiveKpi.sbpKopecks");
+		const depositKopecks = requireSafeKopecksNumber(depositKopBig, "executiveKpi.depositKopecks");
 
-		const totalMethodsKopecks = cashKopecks + cardDmsKopecks + sbpKopecks + depositKopecks;
+		const totalMethodsKopecks = requireSafeKopecksNumber(
+			cashKopBig + cardDmsKopBig + sbpKopBig + depositKopBig,
+			"executiveKpi.totalMethodsKopecks",
+		);
 		const paymentBreakdown = {
 			cashRub: kopecksToRubles(cashKopecks),
 			cashPercent: calculateKopecksSharePercent(cashKopecks, totalMethodsKopecks, 1),
@@ -310,35 +339,53 @@ export async function queryExecutiveKpiAndFunnel(
 			)
 			.groupBy(cashOperations.reasonCode);
 
-		let cashLabExpensesKopecks = 0;
-		let cashMaterialsExpensesKopecks = 0;
-		let cashPayrollExpensesKopecks = 0;
-		let cashMarketingExpensesKopecks = 0;
-		let cashRentExpensesKopecks = 0;
-		let cashOtherOpexExpensesKopecks = 0;
+		let cashLabExpensesKopBig = 0n;
+		let cashMaterialsExpensesKopBig = 0n;
+		let cashPayrollExpensesKopBig = 0n;
+		let cashMarketingExpensesKopBig = 0n;
+		let cashRentExpensesKopBig = 0n;
+		let cashOtherOpexExpensesKopBig = 0n;
 
 		for (const exp of cashExpenseRows) {
 			const code = exp.reasonCode ?? CASH_EXPENSE_REASON_CODES.UTILITIES;
-			const amtKop =
-				Number(exp.exactKopecks || 0) +
-				rublesToKopecks(Number(exp.legacyRub || 0));
+			const amtKopBig =
+				parseOptionalKopBig(exp.exactKopecks, "executiveKpi.cashExpenseKopecks") +
+				BigInt(rublesToKopecks(Number(exp.legacyRub || 0)));
 			if (code === CASH_EXPENSE_REASON_CODES.DENTAL_LAB_COSTS) {
-				cashLabExpensesKopecks += amtKop;
+				cashLabExpensesKopBig += amtKopBig;
 			} else if (
 				code === CASH_EXPENSE_REASON_CODES.SUPPLIES_MATERIALS ||
 				code === CASH_EXPENSE_REASON_CODES.EQUIPMENT_LEASE
 			) {
-				cashMaterialsExpensesKopecks += amtKop;
+				cashMaterialsExpensesKopBig += amtKopBig;
 			} else if (code === CASH_EXPENSE_REASON_CODES.SALARIES_PAYROLL) {
-				cashPayrollExpensesKopecks += amtKop;
+				cashPayrollExpensesKopBig += amtKopBig;
 			} else if (code === CASH_EXPENSE_REASON_CODES.MARKETING_ADVERTISING) {
-				cashMarketingExpensesKopecks += amtKop;
+				cashMarketingExpensesKopBig += amtKopBig;
 			} else if (code === CASH_EXPENSE_REASON_CODES.CLINIC_RENT) {
-				cashRentExpensesKopecks += amtKop;
+				cashRentExpensesKopBig += amtKopBig;
 			} else {
-				cashOtherOpexExpensesKopecks += amtKop;
+				cashOtherOpexExpensesKopBig += amtKopBig;
 			}
 		}
+		const cashPayrollExpensesKopecks = requireSafeKopecksNumber(
+			cashPayrollExpensesKopBig,
+			"executiveKpi.cashPayrollExpensesKopecks",
+		);
+		const cashMarketingExpensesKopecks = requireSafeKopecksNumber(
+			cashMarketingExpensesKopBig,
+			"executiveKpi.cashMarketingExpensesKopecks",
+		);
+		const cashRentExpensesKopecks = requireSafeKopecksNumber(
+			cashRentExpensesKopBig,
+			"executiveKpi.cashRentExpensesKopecks",
+		);
+		const cashOtherOpexExpensesKopecks = requireSafeKopecksNumber(
+			cashOtherOpexExpensesKopBig,
+			"executiveKpi.cashOtherOpexExpensesKopecks",
+		);
+		void cashLabExpensesKopBig;
+		void cashMaterialsExpensesKopBig;
 
 		const [labOrdersRow] = await tx
 			.select({
@@ -356,7 +403,10 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const directLabCostKopecks = Number(labOrdersRow?.totalCostKopecks ?? 0);
+		const directLabCostKopecks = parseOptionalSafeKop(
+			labOrdersRow?.totalCostKopecks,
+			"executiveKpi.directLabCostKopecks",
+		);
 
 		const [materialsUsageRow] = await tx
 			.select({
@@ -374,9 +424,11 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const directMaterialsCostKopecks =
-			Number(materialsUsageRow?.exactCostKopecks || 0) +
-			rublesToKopecks(Number(materialsUsageRow?.legacyCostRub || 0));
+		const directMaterialsCostKopecks = requireSafeKopecksNumber(
+			parseOptionalKopBig(materialsUsageRow?.exactCostKopecks, "executiveKpi.materialsCostKopecks") +
+				BigInt(rublesToKopecks(Number(materialsUsageRow?.legacyCostRub || 0))),
+			"executiveKpi.directMaterialsCostKopecks",
+		);
 
 		// Начисленная зарплата врачей по ведомостям doctorPayrollStatements (метод начисления P&L)
 		const [accruedPayrollRow] = await tx
@@ -398,22 +450,32 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const accruedPayrollKopecks = Number(accruedPayrollRow?.totalPayrollKopecks || 0);
+		const accruedPayrollKopecks = parseOptionalSafeKop(
+			accruedPayrollRow?.totalPayrollKopecks,
+			"executiveKpi.accruedPayrollKopecks",
+		);
 		const effectiveDoctorPayrollKopecks =
 			accruedPayrollKopecks > 0 ? accruedPayrollKopecks : cashPayrollExpensesKopecks;
 
-		const totalCogsKopecks =
-			directLabCostKopecks +
-			directMaterialsCostKopecks +
-			effectiveDoctorPayrollKopecks;
+		const totalCogsKopecks = requireSafeKopecksNumber(
+			BigInt(directLabCostKopecks) +
+				BigInt(directMaterialsCostKopecks) +
+				BigInt(effectiveDoctorPayrollKopecks),
+			"executiveKpi.totalCogsKopecks",
+		);
 
 		const totalMarketingSpendKopecks = cashMarketingExpensesKopecks;
-		const totalOpexKopecks =
-			totalMarketingSpendKopecks +
-			cashRentExpensesKopecks +
-			cashOtherOpexExpensesKopecks;
+		const totalOpexKopecks = requireSafeKopecksNumber(
+			BigInt(totalMarketingSpendKopecks) +
+				BigInt(cashRentExpensesKopecks) +
+				BigInt(cashOtherOpexExpensesKopecks),
+			"executiveKpi.totalOpexKopecks",
+		);
 
-		const netProfitKopecks = Math.round(totalRevenueKopecks - totalCogsKopecks - totalOpexKopecks);
+		const netProfitKopecks = requireSafeKopecksNumber(
+			BigInt(totalRevenueKopecks) - BigInt(totalCogsKopecks) - BigInt(totalOpexKopecks),
+			"executiveKpi.netProfitKopecks",
+		);
 		const netMarginPercent = calculateMarginPercentFromKopecks(
 			netProfitKopecks,
 			totalRevenueKopecks,
@@ -462,7 +524,10 @@ export async function queryExecutiveKpiAndFunnel(
 			);
 
 		const histPayingPatients = Number(historicalLtvRow?.payingPatientsCount || 0);
-		const histTotalRevenueKop = Number(historicalLtvRow?.totalRevenueKopecks || 0);
+		const histTotalRevenueKop = parseOptionalSafeKop(
+			historicalLtvRow?.totalRevenueKopecks,
+			"executiveKpi.historicalTotalRevenueKopecks",
+		);
 		const historicalCohortLtvKopecks =
 			histPayingPatients > 0 ? Math.round(histTotalRevenueKop / histPayingPatients) : 0;
 
@@ -516,8 +581,14 @@ export async function queryExecutiveKpiAndFunnel(
 			period: execPeriod,
 			totalRevenueKopecks,
 			totalRevenuePlanKopecks,
-			primaryRevenueKopecks: Number(primaryRevenueRow?.totalRevenueKopecks || 0),
-			repeatRevenueKopecks: Number(repeatRevenueRow?.totalRevenueKopecks || 0),
+			primaryRevenueKopecks: parseOptionalSafeKop(
+				primaryRevenueRow?.totalRevenueKopecks,
+				"executiveKpi.primaryRevenueKopecks",
+			),
+			repeatRevenueKopecks: parseOptionalSafeKop(
+				repeatRevenueRow?.totalRevenueKopecks,
+				"executiveKpi.repeatRevenueKopecks",
+			),
 			primaryPatientsCount: Number(primaryRevenueRow?.patientsCount || 0),
 			repeatPatientsCount: Number(repeatRevenueRow?.patientsCount || 0),
 			totalMarketingSpendKopecks,

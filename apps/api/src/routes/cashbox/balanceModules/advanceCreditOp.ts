@@ -156,12 +156,13 @@ export async function creditPersonalAdvanceOp(
 		throw new Error("Не удалось создать платёж аванса.");
 	}
 
+	const patientName = patient.fullName?.trim() ?? "";
 	const [depositTag] = await tx
 		.insert(advanceDepositTaggings)
 		.values({
 			organizationId,
 			patientId,
-			patientName: patient.fullName || "Пациент клиники",
+			patientName,
 			depositAmountKopecks: BigInt(amountKopecks),
 			taggedTargetType: "deposit",
 			taggedTargetName: "Аванс на лечение",
@@ -246,7 +247,7 @@ export async function creditPersonalAdvanceOp(
 		taxationSystem: taxation.taxationSystem,
 		cashierFullName,
 		customerContact: "",
-		customerName: patient.fullName || "Пациент клиники",
+		customerName: patientName,
 		totalKopecks: amountKopecks,
 		cashKopecks: statutoryMethod === "cash" ? amountKopecks : 0,
 		electronicCardKopecks:
@@ -278,7 +279,7 @@ export async function creditPersonalAdvanceOp(
 			clientMutationId: idempotencyKey,
 			method: statutoryMethod,
 			patientId,
-			patientName: patient.fullName || "Пациент клиники",
+			patientName,
 			note: operationNote,
 		},
 		retryCount: 0,

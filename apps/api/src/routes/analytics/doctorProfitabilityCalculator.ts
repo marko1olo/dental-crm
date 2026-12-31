@@ -9,6 +9,7 @@ import {
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isNotVoidedOrCancelledInvoicePaymentSql,
@@ -28,6 +29,7 @@ import {
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
+import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	isNotSandboxAppointmentSql,
@@ -118,7 +120,12 @@ export async function calculateDoctorProfitability(
 
 		const docRevenueKopecksMap = new Map<string, number>();
 		for (const row of docProfRes) {
-			const revKop = Number(row.exactRevenueKopecks || 0) + rublesToKopecks(Number(row.legacyRevenueRub || 0));
+			const exactKop =
+				row.exactRevenueKopecks == null
+					? 0n
+					: parseStrictBigIntKopecks(row.exactRevenueKopecks, "doctorProfitability.exactRevenueKopecks");
+			const legacyKop = BigInt(rublesToKopecks(Number(row.legacyRevenueRub || 0)));
+			const revKop = requireSafeKopecksNumber(exactKop + legacyKop, "doctorProfitability.revenueKopecks");
 			docRevenueKopecksMap.set(row.doctorId ?? "unassigned", revKop);
 		}
 
@@ -188,7 +195,12 @@ export async function calculateDoctorProfitability(
 		const docLabCostKopecksMap = new Map(
 			docLabRes.map((l) => [
 				l.doctorId ?? "unassigned",
-				Number(l.labOrdersCostKopecks ?? 0),
+				l.labOrdersCostKopecks == null
+					? 0
+					: requireSafeKopecksNumber(
+							parseStrictBigIntKopecks(l.labOrdersCostKopecks, "doctorProfitability.labOrdersCostKopecks"),
+							"doctorProfitability.labOrdersCostKopecks",
+						),
 			]),
 		);
 
@@ -217,14 +229,31 @@ export async function calculateDoctorProfitability(
 
 		const finalizedPayrollKopMap = new Map<string, number>();
 		const draftPayrollKopMap = new Map<string, number>();
+		const finalizedPayrollKopBigMap = new Map<string, bigint>();
+		const draftPayrollKopBigMap = new Map<string, bigint>();
 
 		for (const p of docPayrollRes) {
-			const kop = Number(p.payrollKopecks || 0);
+			const kop =
+				p.payrollKopecks == null
+					? 0n
+					: parseStrictBigIntKopecks(p.payrollKopecks, "doctorProfitability.payrollKopecks");
 			if (p.isFinalized) {
-				finalizedPayrollKopMap.set(p.doctorId, (finalizedPayrollKopMap.get(p.doctorId) || 0) + kop);
+				finalizedPayrollKopBigMap.set(p.doctorId, (finalizedPayrollKopBigMap.get(p.doctorId) ?? 0n) + kop);
 			} else {
-				draftPayrollKopMap.set(p.doctorId, (draftPayrollKopMap.get(p.doctorId) || 0) + kop);
+				draftPayrollKopBigMap.set(p.doctorId, (draftPayrollKopBigMap.get(p.doctorId) ?? 0n) + kop);
 			}
+		}
+		for (const [docId, kopBig] of finalizedPayrollKopBigMap) {
+			finalizedPayrollKopMap.set(
+				docId,
+				requireSafeKopecksNumber(kopBig, "doctorProfitability.finalizedPayrollKopecks"),
+			);
+		}
+		for (const [docId, kopBig] of draftPayrollKopBigMap) {
+			draftPayrollKopMap.set(
+				docId,
+				requireSafeKopecksNumber(kopBig, "doctorProfitability.draftPayrollKopecks"),
+			);
 		}
 
 		// Читаем индивидуальные ставки врачей из doctorCommissions для точного оперативного расчета
@@ -284,10 +313,20 @@ export async function calculateDoctorProfitability(
 			)
 			.groupBy(appointments.doctorUserId);
 		const docMaterialsKopecksMap = new Map(
-			docMaterialsRes.map((m) => [
-				m.doctorId ?? "unassigned",
-				Number(m.exactMaterialsCostKopecks || 0) + rublesToKopecks(Number(m.legacyMaterialsCostRub || 0)),
-			]),
+			docMaterialsRes.map((m) => {
+				const exactKop =
+					m.exactMaterialsCostKopecks == null
+						? 0n
+						: parseStrictBigIntKopecks(
+								m.exactMaterialsCostKopecks,
+								"doctorProfitability.exactMaterialsCostKopecks",
+							);
+				const legacyKop = BigInt(rublesToKopecks(Number(m.legacyMaterialsCostRub || 0)));
+				return [
+					m.doctorId ?? "unassigned",
+					requireSafeKopecksNumber(exactKop + legacyKop, "doctorProfitability.materialsCostKopecks"),
+				];
+			}),
 		);
 
 		const allDoctorIds = Array.from(
@@ -412,7 +451,13 @@ export async function calculateDoctorProfitability(
 					: 0;
 				const doctorPayrollRub = kopecksToRubles(doctorPayrollKopecks);
 				const clinicMarginKopecks = revenueKopecks > 0
-					? revenueKopecks - labOrdersCostKopecks - doctorPayrollKopecks - materialsCostKopecks
+					? requireSafeKopecksNumber(
+							BigInt(revenueKopecks) -
+								BigInt(labOrdersCostKopecks) -
+								BigInt(doctorPayrollKopecks) -
+								BigInt(materialsCostKopecks),
+							"doctorProfitability.clinicMarginKopecks",
+						)
 					: 0;
 				const clinicMarginRub = kopecksToRubles(clinicMarginKopecks);
 				const margin = revenueKopecks > 0

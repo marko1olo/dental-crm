@@ -159,7 +159,7 @@ export async function recordPatientConsentEntry(
 			throw new PatientNotFoundError(`Пациент с ID ${patientId} не найден в организации ${orgId}.`);
 		}
 
-		const patientFullName = existingPatient.fullName || "Пациент клиники";
+		const patientFullName = existingPatient.fullName?.trim() || "";
 
 		// 2. Если documentId не передан, создаем юридическую запись в generatedDocuments
 		if (!effectiveDocId) {
