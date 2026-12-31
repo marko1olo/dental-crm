@@ -2,7 +2,8 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B384`, `B381` ✅ поверх `Wave36`):**
+> - **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B413` `adf6da6f53` ✅, `B418` `f310d100e9` ✅, `B405` `21a2a9ced4` ✅):** merge `curedConditions+hasImplant`, ярлыки `(0)/(R)` и `Planned_Crown`; Darkroom `--elev` (`5.87:1`); `PatientTimelineZoomBar` Darkroom (`6.99:1`). Открыто `Audit12`: `odontogramLiveInvoiceCalculations.ts`, `treatmentEstimatorBundles.ts`.
+> - *Предыдущий срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B384`, `B381` ✅ поверх `Wave36`):*
 >   * **✅ `feeb35900c` (`B384`, `28` ф., `12/12 mut`, `27/27 regress`):** **`odontogram/` `var(--*,var(--*))` `18f/60h → 0/0`** (`PediatricCariogramTab`, `PediatricResorptionTimeline`, `MobileQuadrant*`, `odontogramMobileQuadrants.css`, `ToothRadialResorptionBar`), `LiveInvoice*` и пресеты мигрированы с `emerald`/`cyan` на 12-темные `--ok`/`--info` токены, проверено `8e` состояние загрузки `AiAnalysisMenuButtons.tsx`.
 >   * **✅ `25c52460bd` (`B381`, `23` ф., `12/12 mut`):** очищены `36` хитов `bg-zinc/cyan/purple` в смонтированной `radiology/` и `37` сырых hex в `ctPlanning/*.css` через Darkroom-токены (`ctPlanningLayout.css:10,12` держит `2` Darkroom vars; `8` остальных `0` hex).
 >   * **🟡 Открыто (`Wave40`):** остаток `emerald` в `odontogram/` `3f/4h` (`LiveInvoiceDiscountToolbar.tsx:34`, `Tooth46ProstheticBar.tsx:58,80`, `OdontogramPrintTable.tsx:26`), `TOOTH_STATE_ACTIONS` (`odontogramModuleConstants.ts:305-410`), `pediatric/` `var(--*,var(--*))` (`3f/17h`), `rgba(30,41,59)` (`5f/5h` `odontogram/gate0/*` only), `rgba(51,65,85)` (`6f/7h`).

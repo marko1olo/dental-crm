@@ -1,6 +1,10 @@
 # 🔐 DENTE CRM — ТОМ `08W`: Пароли, PIN-коды, «Забыл пароль», Токены, Мульти-сессии и Управление доступом
 
-> **Срез синхронизации `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B406` `036636fcd5` ✅, `B415` `aa770b9d9b` ✅, `B409` `1e70494c89` ✅ + `Audit11`/`Audit12`):**
+> - **✅ `036636fcd5` (`B406`) · `aa770b9d9b` (`B415`) · `1e70494c89` (`B409`):** полный межарендаторный вайп IDB/голоса; fail-closed OTP DB `503` без SMS; `evaluateClinicalAccess`, `recoveryRoutes` (GCM leak), scoped PIN rate-limit reset.
+> - **🔴 Открыто `Audit11`/`Audit12`:** **`ROT-RBAC-CLINIC-TOKEN` (P0)** — `unifiedAuthPerimeter.ts:266-271,672-691` + **`allowClinicTokenWithoutStaff: true` (`221` ф. / `316` хитов в `routes/`, `225/321` в `apps/api/src/`; `Audit12`: `226/321`)** (дыры: `documents/{void,taxXml,signature}`, `telegramAccountVerify2faRoute`, `cryptoProNativeRoutes`, `workstationsRoutes`, `commissionAndAuthorityRoutes GET`, `invoiceCrudHandlers GET`); `booking-server/server.js:390-405,436-484` (4-значный OTP и сброс fail-счётчика).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):*
 > - **✅ `8d73db0ca5` (`B312`, `10/10 mut`, `6/6 ×2`):** дедуп `budget getSecretKey`, строгий `assertNonBannedSecret` в `budgetTokenManager.ts`, `lanMeshAutoJoinService.ts` и `lanMeshOrchestrator.ts`.
 > - **🟡 Открыто / WT (`не запушено`):** в WT `B318` (`batch318YandexVkHostAndWebhook6G.test.ts`) переводит `yandexCalendar.ts` и `vk/botRoutes.ts` на `resolveSafePublicOrigin` (`webcal://` → **`0/0`** в WT) и fail-closed `VK_CONFIRMATION_TOKEN`; живые остатки в `apps/api/src`: `2` legacy fallback `process.env.AUTH_SECRET` (`labPortalTokenSecurity.ts:62`, `labScanDirectUpload.ts:102`), `43f/95h` `createHmac` в прод-коде, `actorUserId: null` в `telegramCareRequestsAndCallbacks.ts:165,205`.
 > - **Hard Locks:** `senior_admin` invites, `accountant` `/accounting-periods`, `DEFAULT_CLINIC_MODE`, `clinicalWorkloadReportsRoutes`, `DDL 0365`, `DeepSeek 4.1`, `MINE-11`, `backups/`, **plaintext GitHub PAT rotation**, **`gitleaks MISSING` в `PATH`**.

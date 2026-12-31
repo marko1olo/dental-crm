@@ -1,6 +1,12 @@
 # ⚙️ Том 08F — Глубокие Технические Контракты, Низкоуровневые Протоколы, Броня Масштабирования PG18/PgBouncer, Карта Распила Zustand v5 и Железо Клиники 2026/2027
 
-> **Срез `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit01`, `Audit02`, `Audit06`, `Audit08` `READ-ONLY`):**
+> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B410` `297cf81545` ✅, `B406` `036636fcd5` ✅, `B422` `d3b10d678a` ✅ + `Audit11`):**
+> - **✅ `297cf81545` (`B410`, `16/16 mut`):** хэш `method+path+query+Buffer` в `idempotency_keys` + `stale in_flight reclaim` + вытеснение `400/404/422`, порядок локов `cash_boxes → shifts` (ABBA), флаг `DENTETB2 dr_restore` + проверка footer + `EXISTS tenantClause`.
+> - **✅ `036636fcd5` (`B406`, `13/13 mut`):** `syncTombstones` и курсор `changedVectors`.
+> - **✅ `d3b10d678a` (`B422`, `20/20 mut`):** `DATABASE_MIGRATE_URL`, Valkey `noeviction`, `denteHwAgentServer` `95s`/origin/KKT SSRF.
+> - **🔴 Остаток `Audit11`:** `dente-wal-push.sh:10-25` (отсутствие маркера считается нормой), `docker-compose.prod.yml:310` (`pgbouncer || nc -z`), `migrate.ts:389-422` (тихий checksum drift), `coredns-lan` Corefile.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit01`, `Audit02`, `Audit06`, `Audit08` `READ-ONLY`):*
 > - **Факт-коррекция `Audit01`:** глобальный `onRoute` в `lifecycleHooks.ts:241-242` уже снят (5 `routeFactories`, 2 WS-хендлера). **Новые контракты/риски `P0/P1`:** `idempotency_keys` (`payloadHash` без method/url/params/query/Buffer, `stale lock reclaim` без `FOR UPDATE`, кэш `400/404/422` на 24ч); ABBA deadlock `shiftCloseHandler.ts:358-372` (`cash_box_shifts → cash_boxes`); `DENTETB2` `pgRestorerSchemaAndDag.ts:242,273` (`app.dente_dr_restore='off'` ДО Pass 1 → шторм `0364` `sync_change_log`, нет `tenantClause` в `flushDeferredUpdateBatch`); `agent_scheduled_tasks.*_kopecks` `integer → bigint`; `idempotency_keys.clinic_id` (хранит `organization_id`); `planApprovedInvoiceService` / `UNIQUE` против двойного счёта; `archiveInspector.ts` (`.part-*`, без ZIP64/pre-unpack SHA-256); `4` ГБ OOM (`scannerZipExtractor`, `stowStreamWriter`, `hardwareDiscoveryService` `execFileSync`). **Hard Locks / `DDL 0365+`:** см. `DATABASE.md` и `SYSTEMIC_ROT_RATCHET.md` (`105` schema files, `349` SQL до `0364`, `109` journal entries; dev-роль `dental` `rolsuper=true`).
 >
 > *Предыдущий срез `2026-12-31` (`HEAD = 0b4f8d0325`, `DocsSync-Wave37` / `Batch370` — `B352`, `B355`, `B360`, `B363`, `B362`, `B347` ✅ поверх `Wave33`):*

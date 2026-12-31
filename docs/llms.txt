@@ -1,31 +1,33 @@
 # DENTE Dental CRM & Clinical Diagnostic Suite — LLM Search Index
 # https://llmstxt.org/
 
-> Production-grade, HIPAA-compliant Dental Practice Management Platform featuring interactive FDI odontogram mapping, GPU-accelerated 3D DICOM volume rendering, ICD-10 diagnostic coding, and kopeck-exact financial accounting.
+> Local-first clinical MIS, 3D CBCT/DICOM workstation, and AI Copilot for private dentistry, built with 152-FZ controls, PostgreSQL 18 `FORCE RLS`, interactive FDI odontogram mapping, ICD-10 diagnostic coding, and integer kopeck-exact accounting.
 
 ## Project Identification
-- Name: DENTE Dental CRM (dental-crm)
-- Lead Architect: Adolf Petushkov (marko1olo)
-- Live Production Demo: https://marko1olo.github.io/dental-crm/
+- Name: DENTE Dental CRM (`dental-crm`)
+- Maintainer: `marko1olo`
+- Live Showcase: https://marko1olo.github.io/dental-crm/
 - GitHub Repository: https://github.com/marko1olo/dental-crm
-- Architecture Blueprint: https://marko1olo.github.io/dental-crm/Docs/ARCHITECTURE.md
+- Verified Snapshot: 2026-12-31 (`main` @ `1e70494c89`, `DDL 0364`, next free `0365`)
+- License: Source-Available Commercial License (`LICENSE.md`; `packages/n8n-nodes-dente` is `MIT`)
 
 ## Technical Stack & Engineering Invariants
-- Backend: Fastify 5.2 (Node.js/TypeScript), Zod schema validation on every route boundary
-- Database: PostgreSQL 18 with connection pooling (`drizzle-orm/node-postgres`), strict multi-tenant schema isolation (`organization_id`)
-- Frontend: React 19, TypeScript 5.8, Vanilla CSS (Zero-Tailwind, zero layout shift)
-- Imaging: WebGL 2.0 3D DICOM volumetric ray-marching and orthogonal MPR slices (Axial, Coronal, Sagittal)
-- Accounting: Fixed-point integer math (100 kopecks = 1 RUB) eliminating floating-point rounding errors
+- Backend: Fastify 5.3 (Node.js/TypeScript), Zod validation on route boundaries, 5 tenant-safe `routeFactories` (global `onRoute` removed in `lifecycleHooks.ts:241-242`)
+- Database: PostgreSQL 18 (`drizzle-orm/node-postgres`, `105` schema files, `47` top-level + `302` `_archive` = `349` SQL migrations, `109` journal entries), `FORCE ROW LEVEL SECURITY` scoped by `organization_id`
+- Frontend: React 19.2, Vite 6.3, TypeScript 5.8, Tailwind CSS v4.3, Zustand 5, TanStack Query 5
+- Desktop & Mobile: Electron 35 (`dente-hw-agent` loopback) and Capacitor 8.6 Android (`ru.dente.crm`)
+- Imaging: WebGL 2.0 / Cornerstone3D CBCT MPR reconstruction (Axial, Coronal, Sagittal, curved OPG) and 2D RVG viewer
+- Accounting: Integer `BIGINT` minor units (`*Kopecks`, `100 kopecks = 1 RUB`) in `packages/shared/src/money.ts`
 
 ## Core Clinical Modules
 1. **Interactive FDI Odontogram (Adult 11-48 & Pediatric 51-85)**:
-   - 5-surface anatomical tooth mapping (Occlusal, Mesial, Distal, Vestibular, Lingual).
-   - Real-time diagnostic state machine: Healthy, Caries (C1-C4), Pulpitis, Periodontitis, Crown, Implant, Missing.
-2. **3D DICOM Imaging Suite**:
-   - Hardware-accelerated Hounsfield Unit (HU) windowing for bone/soft-tissue contrast.
-   - Cross-hair synchronized 3-plane MPR view and 3D volume reconstructor.
+   - 5-surface anatomical tooth mapping (Occlusal, Mesial, Distal, Vestibular, Lingual) with Wheeler 2.5D and 3D-hybrid layers.
+   - Real-time diagnostic states: Healthy, Caries, Pulpitis, Periodontitis, Crown, Implant, Missing.
+2. **3D CBCT / DICOM Imaging Suite**:
+   - Hounsfield Unit (HU) windowing for bone and soft tissue contrast.
+   - Synchronized 3-plane MPR view, curved panoramic reconstruction, and implant planning tools.
 3. **Clinical Treatment Plans & ICD-10 Mapping**:
-   - Automated ICD-10 (K02.0 - K08.9) auto-completion and protocol validation.
-   - Staged treatment estimates with doctor commission calculation.
-4. **Universal Command Palette (`Ctrl + K`)**:
-   - Client-side instant navigation between Patients, Appointments, Finance, and Analytics.
+   - Structured visit diaries with debounced autosave and ICD-10 coding (`K02.0 - K08.9`).
+   - Three-tier treatment estimates (Economy / Optimum / Premium) and doctor payroll models.
+4. **Canonical Documentation**:
+   - See `llms.txt`, `llms-full.txt`, `README.md`, and `SYSTEMIC_ROT_RATCHET.md` in the repository root.

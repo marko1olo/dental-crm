@@ -11,7 +11,11 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit05` `READ-ONLY`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B411` `4964ce9987` ✅, `B422` `d3b10d678a` ✅ + `Audit11`/`Audit12`):**
+> - **✅ `4964ce9987` (`B411`, `15/15 mut`) · `d3b10d678a` (`B422`, `20/20 mut`):** `DECEASED`/`blacklist`/`merged` SSOT на `8` каналах коммуникаций + перепроверка статуса приёма, `isValidUuid` в `11` файлах; `booking-server` Zero-PHI Telegram (убрана передача ФИО/телефона пациента в Telegram).
+> - **🔴 Открыто `Audit12` + хвосты:** `telegramAccountVerify2faRoute.ts:10-40` (`allowClinicTokenWithoutStaff: true`), `UUID_REGEX` (`68` ф. / `228` хитов в `apps/api/src/`), `deploy/telegram-bot.service:11-30` (запускает монолит `apps/api/dist/server.js` на открытом интерфейсе).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = cb8a86cb03`, `DocsSync-Wave41` / `Batch412` — `Audit05` `READ-ONLY`):*
 > - **🔴 Открыто (`P0/P1`):** **`ROT-COMM-BLACKLIST-DECEASED-SENT` (`P0`)** — `dispatcherCore.ts:822-835`, `appointmentReminders.ts:346-356`, `recallCandidates.ts:269-280`, `dispatchWorker.ts:223-244` не проверяют `is_blacklisted=true`/`DECEASED`/`merged_into_patient_id IS NOT NULL` при `status='active'`, нет перепроверки `appointments.status` в `processRow`; **`ROT-INBOX-DEDUPE-AND-SCOPE` (`P1`)** — `inboxMessageSender.ts:165-176,201-208` хардкодит `scope:"service"` (риск 38-ФЗ, мимо `resolveEffectiveOutboxScope`) и вставляет дубль `communication_events` при `duplicate: true`; `deliveryPolicy.ts:292-308` игнорирует `429 Retry-After`; `planHunterEngine.ts:467-494,540-563` бесконечный `snoozed`; `telegram/webhookIngress.ts:726` `content-length` против chunked. **`DDL 0365+`:** `communication_tasks_scheduled_due_idx` и `autopilot_sequences_snoozed_idx` (`r2r3RevenueAutopilot.ts`/`campaignsSchema.ts` Drizzle-дрейф vs `0325`/`0000`).
 >
 > *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 54e0e3bfa2`, `DocsSync-Wave33` — `B318` ✅):*

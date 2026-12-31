@@ -1,6 +1,10 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-31` (`HEAD = 83f0579719`, `DocsSync-Wave41` / `Batch412` — `B404` `ca8bd3398c` + `B401` `cb8a86cb03` + `B403` `b9540f5fe1` + `Audit05/06/10`):**
+> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B405` `21a2a9ced4` ✅, `B418` `f310d100e9` ✅ + `Audit12`):**
+> - **✅ `21a2a9ced4` (`B405`, `14/14 mut`) · `f310d100e9` (`B418`, `16/16 mut`):** `PatientCardModal` хуки выше early return, `PatientSomaticNormCard` AA (`1.34→4.57:1`), `PatientTimelineZoomBar` Darkroom (`6.99:1`), `13` файлов `patients/` и `5` карточек `settings/` на `md:/max-md:44px`, Darkroom `--elev` (`5.87:1`).
+> - **🔴 Открыто `Audit12` + хвосты:** `ScheduleMobileBottomBar.tsx:21` (`56 vs 68px`), `ScheduleMobileAgendaView.tsx:167,214`, `ScheduleMobileTimelineRow.tsx:124,207-221,249,314` (`labBadge h-5`, оптимистичный тост), `InvoicesToolbar.tsx:136-156,252,261`, `OrthodonticsTabsContent.tsx` (`!h-8`, нет `max-sm:min-h-[44px]`), `patients/` `sm:` tail.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 83f0579719`, `DocsSync-Wave41` / `Batch412` — `B404` `ca8bd3398c` + `B401` `cb8a86cb03` + `B403` `b9540f5fe1` + `Audit05/06/10`):**
 > - **✅ `ca8bd3398c` (`B404`, `12/12 mut`, `168/168 PASS`) · `cb8a86cb03` (`B401`, `14/14 mut`) · `b9540f5fe1` (`B403`, `13/13 mut`):** `9` модулей `settings/` выровнены на `md:36px / max-md:44px` (`640–767px`), `MobileCategoryChips` на 11-темных AA-токенах (`min 4.57:1`), `10` модулей amber/warning (`min 4.56:1`), 2FP удалены `DoctorCbctModalHeader`/`DoctorCalendarSyncHeader`.
 > - **🔴 Открытые мобильные/CSS хвосты (`B401`/`B404`/`Audit05/06/10`):** `5` остаточных `settings/` `640–767px`; `PerioDetailedProbeSection`/`CbctNerveTracingHud`/`CbctTools3DMenu` `<44px`; **`ROT-DARKROOM-ELEV`** (`mobileRadiology.css` не переопределяет `--elev`); `RecallPatientRowCardActions.tsx:55` (`sm:min-h-[36px]`); `LeadCardContactBar.tsx:45` (`32×32px`); `TreatmentPipelineMobileStages.tsx:25-60` (`flex-wrap` 5 этапов); `scannerCockpit.css` (`8× max-width: 768px` неслойно); `100vh` (14 файлов); `GlobalToast.tsx:81-91,173-195` (перекрытие шапок/баров); `ResponsiveModalSurface.tsx:302` (нет `onTouchCancel`). *(Подтверждено `[ПРОВЕРЕНО: ЧИСТО]`: `PatientRecallsTaskCallCard.tsx:48` `44px`, `ResponsiveModalSurface` `max-h-[88dvh]`/портал.)*
 >

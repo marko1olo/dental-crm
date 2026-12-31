@@ -1,7 +1,12 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B384`, `B381` ✅ поверх `Wave38`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B413` `adf6da6f53` ✅, `B418` `f310d100e9` ✅ + `Audit12`):**
+> - **✅ `adf6da6f53` (`B413`, `14/14 mut`):** merge `curedConditions+hasImplant`, исправлены ярлыки `(0)/(R)` и `Planned_Crown`, advisory lock и дедуп против двойных счетов.
+> - **✅ `f310d100e9` (`B418`, `16/16 mut`):** исправлен контраст Darkroom `--elev` (`5.87:1`).
+> - **🔴 Открыто `Audit12` (P1):** `odontogramLiveInvoiceCalculations.ts:59-292,457,477-504,555-604` (float `Number`, unclamped discount, fallback-цены на Дне 1), `treatmentEstimatorBundles.ts:85..383` (`Date.now()`, `case "Missing"` → удаление, игнор `canalsCount`/`isDeciduous`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B384`, `B381` ✅ поверх `Wave38`):*
 > - **✅ `feeb35900c` (`B384`, `28` ф., `12/12 mut`, `27/27 regress`):** **`odontogram/` `var(--*, var(--*))` `18f/60h → 0/0`** (`PediatricCariogramTab`, `PediatricResorptionTimeline`, `MobileQuadrant*`, `odontogramMobileQuadrants.css`, `ToothRadialResorptionBar`), `LiveInvoice*` и пресеты мигрированы с `emerald`/`cyan` на `--ok`/`--info` (12 тем), проверено `8e` состояние загрузки `AiAnalysisMenuButtons.tsx`.
 > - **✅ `25c52460bd` (`B381`, `23` ф., `12/12 mut`):** очищены `36` хитов `bg-zinc/cyan/purple` в смонтированной `radiology/` и `37` сырых hex в `ctPlanning/*.css` через Darkroom-токены (`ctPlanningLayout.css:10,12` держит `2` Darkroom vars; `8` соседних `0` hex).
 > - **🟡 Открыто (`Wave40`):** остаток `emerald` в `odontogram/` `3f/4h` (`LiveInvoiceDiscountToolbar.tsx:34`, `Tooth46ProstheticBar.tsx:58,80`, `OdontogramPrintTable.tsx:26`), `TOOTH_STATE_ACTIONS` (`odontogramModuleConstants.ts:305-410`), `pediatric/` `var(--*,var(--*))` (`3f/17h`), `CbctTunerPlayground.tsx:115` (`bg-zinc-700`), non-mounted `implantCorticalAndSleeveEngine.ts:54,71,85,98`, `imaging-mpr.css:8`/`dicom-capabilities.css:473-477`/`dicom-workstation.css`, `rgba(30,41,59)` (`5f/5h` `odontogram/gate0/*` only), `rgba(51,65,85)` (`6f/7h`).

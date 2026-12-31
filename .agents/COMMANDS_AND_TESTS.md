@@ -1,6 +1,10 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B375`, `B378`, `B381`, `B384`, `B385` ✅ поверх `Wave34`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `+13` коммитов `B405..B422`, `B409..B419` ✅ + тестовые хвосты):**
+> - **✅ Свои мутационные доказательства `Wave42` (`5f66c64d36..1e70494c89`):** `B405` (`14/14`), `B415` (`15/15`), `B407` (`15/15`), `B414` (`15/15`), `B410` (`16/16`), `B418` (`16/16`), `B406` (`13/13`), `B413` (`14/14`), `B411` (`15/15`), `B416` (`16/16`), `B419` (`14/14`), `B422` (`20/20`), `B409` (`15/15`).
+> - **🔴 Открытые тестовые хвосты:** `branchSwitchIsolationAndIntegrationsHealth6G.test.tsx` (мок `put`, в сдаче `B424`); `wave8OfflineAuthLeakDemining.test.ts` (отсутствует `bactericidalShiftActions`); `wave8ApiRoutesDeepHardening.test.ts` hang (`B409` хвост); `batch116PaymentsInvoiceIdCoalesce6G.test.ts` (залипший PG18 fixture `dce70000-...-0001`); `neon6` #7 (`98 <= 105`); `gitleaks MISSING` в `PATH`.
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B375`, `B378`, `B381`, `B384`, `B385` ✅ поверх `Wave34`):*
 > - **✅ Новые 6Г-тесты `Wave39` (`22fb30845f..92c845d5c4`, `origin/main`):**
 >   * **Web (`apps/web/src/tests/`, с `--import ./apps/web/testCssStub.mjs`):** `batch375ScheduleSemanticBadgesZero6G.test.tsx` (`B375`, `16/16 mut`, `6/6 ×2`, `66/66 regress`), `batch378SemanticSoftAlertsPart2MobileChip6G.test.tsx` (`B378`, `12/12 mut`, `330/330 AA`), `batch381RadZincCtPlanningCssZeroAndYo6G.test.tsx` (`B381`, `12/12 mut`; **`MAX_MULTIPLE_IMPLEMENTATIONS` затянут `224 → 222`** в `scripts/check-route-callers.mjs:1053`), `batch384OdontogramTokenFallbacksAndLiveInvoiceSemantic6G.test.tsx` (`B384`, `12/12 mut`, `27/27 regress`), `batch385HandoffChipsStageFooterCssYoSettings6G.test.tsx` (`B385`, `16/16 mut`, `11/11 suites`, `HEAD`).
 >   * **CLI-флаги сторожей (`проверено по коду`):** `scripts/check-encoding.mjs` **поддерживает `--files`** (`:376,385,463-467,710`); `scripts/check-staged-safety.mjs` **поддерживает `--files`** (`:142-160,7440-7488`); `scripts/quality-ratchet.mjs` по-прежнему без `--files`.

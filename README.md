@@ -54,7 +54,7 @@ DENTE is a TypeScript monorepo built around a simple clinical rule: **solo pract
 
 ## Verified Scale
 
-Every baseline number below was measured directly on **2026-12-26** (`main` @ `6d24ce8906`); the **2026-12-31** live delta (`main` @ `83f0579719`, `DDL 0364`, `0` internal uncalled routes) appears below the table. No estimated metrics or fabricated usage claims.
+Every baseline number below was measured directly on **2026-12-26** (`main` @ `6d24ce8906`); the **2026-12-31** live delta (`main` @ `1e70494c89`, `DDL 0364`, `0` internal uncalled routes) appears below the table. No estimated metrics or fabricated usage claims.
 
 | Layer | Verified Numbers (`2026-12-26` baseline; see `2026-12-31` delta below) | Live Proof / Gate |
 | :--- | :--- | :--- |
@@ -247,9 +247,9 @@ Defined in [`GEMINI.md`](GEMINI.md) and [`package.json`](package.json) (`npm run
 | 14 | Governance sync | Update `.agents/`, `SYSTEMIC_ROT_RATCHET.md`, and `v2-horizon/*.md` trackers |
 | 15 | File-scoped `--only` commit &amp; push | `main`-only history with Conventional Commits |
 
-> **Post-`2026-12-26` delta (`2026-12-31`, `main` @ `83f0579719`):** Baseline table counts above reflect the `2026-12-26` full gate snapshot (`DDL 0356`); current live `HEAD` has advanced to **`DDL 0364`** (`0364_sync_tombstone_seq_trigger_and_hot_fks.sql`, next free **`0365`**, global `onRoute` removed in `lifecycleHooks.ts:241-242` with all HTTP routes on the 5 `routeFactories`), **`0` internal uncalled routes** (`check:route-callers`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI = 0/0`), `animate-bounce = 0/0`, `bg-(rose|emerald|amber)-50 = 0/0`, `odontogram/` `var(--*, ...)` = `0/0`, `Batch400` (`29fc213464`), `Batch402` (`5db37cbecb`), `Batch404` (`ca8bd3398c`), `Batch401` (`cb8a86cb03`), `Batch403` (`b9540f5fe1`), and `Batch399` (`83f0579719`) AA/P&L/2FP/touch sweeps, plus the consolidated `Audit01..Audit10` remediation queue tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md) and [`00_MASTER_EXECUTION_ORDER.md`](.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md).
+> **Post-`2026-12-26` delta (`2026-12-31`, `main` @ `1e70494c89`):** Baseline table counts above reflect the `2026-12-26` full gate snapshot (`DDL 0356`); current live `HEAD` has advanced to **`DDL 0364`** (`0364_sync_tombstone_seq_trigger_and_hot_fks.sql`, next free **`0365`**, `47` top-level + `302` `_archive` = `349` SQL, `109` journal entries; global `onRoute` removed in `lifecycleHooks.ts:241-242` with HTTP routes on the 5 `routeFactories`), **`0` internal uncalled routes** (`check:route-callers`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI = 0/0`), plus `Wave42` P0/P1 remediation commits (`B405` `21a2a9ced4`, `B415` `aa770b9d9b`, `B407` `75070b2510`, `B414` `bd1ab3ad6b`, `B410` `297cf81545`, `B418` `f310d100e9`, `B406` `036636fcd5`, `B413` `adf6da6f53`, `B411` `4964ce9987`, `B416` `3e2f496476`, `B419` `ddf11ecbb9`, `B422` `d3b10d678a`, `B409` `1e70494c89`). Pending commit: `B417`, `B424`.
 
-> **Honest status note (`2026-12-31`):** `check:route-callers` passes at **`0` internal uncalled routes** (`MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0`). Active `Audit01..Audit10` P0/P1 findings (incl. `PatientCardModal` hooks, `/#lounge-display`, auth/SBP/payroll/imaging/AI hardening) and `DDL 0365+` items are tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md).
+> **Honest status note (`2026-12-31`):** `check:route-callers` passes at **`0` internal uncalled routes** (`MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0`). Active `Audit01..Audit12` findings (incl. `allowClinicTokenWithoutStaff: true` = `221` route files / `316` hits, `225/321` in `apps/api/src/`, acquiring TOCTOU/YooKassa refunds, cross-year NDFL, DICOM SCP allowlist, and remaining `Audit11` P1/P2 items) and `DDL 0365+` items are tracked live in [`SYSTEMIC_ROT_RATCHET.md`](SYSTEMIC_ROT_RATCHET.md).
 
 ---
 
