@@ -397,8 +397,10 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 		// Spoofed x-agent-runtime: desktop_native WITHOUT IS_DESKTOP_EXE/WORKSTATION_MODE must stay web_browser (P0-1)
 		const prevDesktopExe = process.env.IS_DESKTOP_EXE;
 		const prevWorkstation = process.env.WORKSTATION_MODE;
+		const prevAttestSecret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET;
 		delete process.env.IS_DESKTOP_EXE;
 		delete process.env.WORKSTATION_MODE;
+		delete process.env.DENTE_DESKTOP_ATTESTATION_SECRET;
 		try {
 			const spoofRes = await app.inject({
 				method: "GET",
@@ -413,14 +415,33 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 			assert.equal(spoofJson.runtimeMode, "web_browser");
 			assert.equal(spoofJson.count, expectedWebCount);
 
-			// Trusted workstation flag enables desktop_native on loopback IP
+			// IS_DESKTOP_EXE without DENTE_DESKTOP_ATTESTATION_SECRET must fail closed to web_browser (Batch435)
 			process.env.IS_DESKTOP_EXE = "true";
-			const nativeRes = await app.inject({
+			const unattestedRes = await app.inject({
 				method: "GET",
 				url: "/api/agent/tools",
+				remoteAddress: "127.0.0.1",
 				headers: {
 					[CLINIC_TOKEN_HEADER]: validClinicToken,
 					"x-agent-runtime": "desktop_native",
+				},
+			});
+			assert.equal(unattestedRes.statusCode, 200);
+			const unattestedJson = unattestedRes.json();
+			assert.equal(unattestedJson.runtimeMode, "web_browser");
+			assert.equal(unattestedJson.count, expectedWebCount);
+
+			// Trusted workstation flag + valid loopback attestation secret enables desktop_native
+			const testSecret = "agent-harness-test-attest-secret-012345";
+			process.env.DENTE_DESKTOP_ATTESTATION_SECRET = testSecret;
+			const nativeRes = await app.inject({
+				method: "GET",
+				url: "/api/agent/tools",
+				remoteAddress: "127.0.0.1",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: validClinicToken,
+					"x-agent-runtime": "desktop_native",
+					"x-dente-loopback-attest": testSecret,
 				},
 			});
 
@@ -434,6 +455,8 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 			else delete process.env.IS_DESKTOP_EXE;
 			if (prevWorkstation !== undefined) process.env.WORKSTATION_MODE = prevWorkstation;
 			else delete process.env.WORKSTATION_MODE;
+			if (prevAttestSecret !== undefined) process.env.DENTE_DESKTOP_ATTESTATION_SECRET = prevAttestSecret;
+			else delete process.env.DENTE_DESKTOP_ATTESTATION_SECRET;
 		}
 
 		await app.close();

@@ -118,17 +118,38 @@ const syncState: SyncRuntimeState = {
 	lastSyncedAt: null,
 	lastAttemptAt: null,
 	clockOffsetMs: 0,
-	signatureVerified: true,
+	signatureVerified: false,
 	warnings: [],
 	inFlightSync: null,
 	autoSyncTimer: null,
 };
 
+function isManifestSignatureRequiredByEnv(
+	explicitRequire?: boolean | undefined,
+): boolean {
+	if (explicitRequire === true) return true;
+	if (process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true") return true;
+	if (process.env.DENTE_APP_ENV?.trim().toLowerCase() === "production") return true;
+	if (
+		process.env.NODE_ENV?.trim().toLowerCase() === "production" &&
+		explicitRequire !== false
+	) {
+		return true;
+	}
+	return false;
+}
+
 export function resolveDefaultManifestCachePath(): string {
-	const dataDir =
-		process.env.DENTE_DATA_DIR?.trim() ||
-		path.join(os.tmpdir(), "dente-crm-runtime");
-	return path.join(dataDir, "model-manifest-v2.cache.json");
+	const dataDir = process.env.DENTE_DATA_DIR?.trim();
+	if (dataDir) {
+		return path.join(dataDir, "model-manifest-v2.cache.json");
+	}
+	const localAppData = process.env.LOCALAPPDATA?.trim();
+	const baseDir =
+		process.platform === "win32" && localAppData
+			? path.join(localAppData, "DENTE", "cache")
+			: path.join(os.homedir(), ".dente-crm", "cache");
+	return path.join(baseDir, "model-manifest-v2.cache.json");
 }
 
 function stripAnySecretsFromRawManifest(raw: unknown): Record<string, unknown> | null {
@@ -263,11 +284,47 @@ async function writeAtomicManifestDiskCache(
 	manifest: ModelManifestV2,
 ): Promise<void> {
 	const dir = path.dirname(cacheFilePath);
-	await fs.mkdir(dir, { recursive: true });
+	await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+	try {
+		const existingStat = await fs.lstat(cacheFilePath);
+		if (existingStat.isSymbolicLink() || !existingStat.isFile()) {
+			throw new Error("MANIFEST_CACHE_SYMLINK_REFUSED");
+		}
+	} catch (statErr: unknown) {
+		const code =
+			statErr && typeof statErr === "object" && "code" in statErr
+				? String(statErr.code)
+				: "";
+		if (code !== "ENOENT") {
+			throw statErr;
+		}
+	}
 	const sanitized = stripAnySecretsFromRawManifest(manifest) ?? manifest;
+	const serialized = JSON.stringify(sanitized, null, 2);
+	if (Buffer.byteLength(serialized, "utf8") > MAX_MANIFEST_BYTES) {
+		throw new Error("MANIFEST_TOO_LARGE");
+	}
 	const tmpPath = `${cacheFilePath}.${process.pid}.${Date.now()}.tmp`;
-	await fs.writeFile(tmpPath, JSON.stringify(sanitized, null, 2), "utf8");
-	await fs.rename(tmpPath, cacheFilePath);
+	try {
+		await fs.writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
+		await fs.rename(tmpPath, cacheFilePath);
+	} catch (writeErr: unknown) {
+		try {
+			await fs.unlink(tmpPath);
+		} catch (unlinkErr: unknown) {
+			const code =
+				unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr
+					? String(unlinkErr.code)
+					: "";
+			if (code !== "ENOENT") {
+				logger.warn(
+					{ err: safeLogError(unlinkErr), tmpPath },
+					"[modelManifestSync] Failed to clean up temp manifest cache file",
+				);
+			}
+		}
+		throw writeErr;
+	}
 }
 
 export async function loadManifestFromDiskCache(
@@ -279,6 +336,21 @@ export async function loadManifestFromDiskCache(
 ): Promise<{ readonly loaded: boolean; readonly manifest: ModelManifestV2 | null }> {
 	const cachePath = options?.cacheFilePath ?? resolveDefaultManifestCachePath();
 	try {
+		const stat = await fs.lstat(cachePath);
+		if (stat.isSymbolicLink() || !stat.isFile()) {
+			logger.warn(
+				{ cachePath },
+				"[modelManifestSync] Refusing symlink or non-regular manifest cache file",
+			);
+			return { loaded: false, manifest: null };
+		}
+		if (stat.size > MAX_MANIFEST_BYTES) {
+			logger.warn(
+				{ cachePath, sizeBytes: stat.size },
+				"[modelManifestSync] Cached manifest exceeds maximum byte limit",
+			);
+			return { loaded: false, manifest: null };
+		}
 		const rawText = await fs.readFile(cachePath, "utf8");
 		const parsedJson: unknown = JSON.parse(rawText);
 		const sanitized = stripAnySecretsFromRawManifest(parsedJson);
@@ -286,11 +358,17 @@ export async function loadManifestFromDiskCache(
 		if (!validated.success) {
 			return { loaded: false, manifest: null };
 		}
+		const effectivePublicKey =
+			options?.publicKeyPem?.trim() ||
+			process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim() ||
+			undefined;
+		const mustRequireSignature = isManifestSignatureRequiredByEnv(options?.requireSignature);
 		const applied = applyModelManifestV2(validated.data, {
-			publicKeyPem: options?.publicKeyPem ?? process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim(),
-			requireSignature: options?.requireSignature,
+			publicKeyPem: effectivePublicKey,
+			requireSignature: mustRequireSignature,
 		});
 		syncState.syncSource = "disk_cache";
+		syncState.signatureVerified = Boolean(effectivePublicKey);
 		return { loaded: true, manifest: applied };
 	} catch (err: unknown) {
 		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
@@ -312,7 +390,20 @@ export async function syncModelManifestNow(
 		return syncState.inFlightSync;
 	}
 
-	const task = executeManifestSync(options, trigger);
+	const previousInFlight = syncState.inFlightSync;
+	const task = (async (): Promise<ModelManifestSyncResult> => {
+		if (previousInFlight) {
+			try {
+				await previousInFlight;
+			} catch (prevErr: unknown) {
+				logger.warn(
+					{ err: safeLogError(prevErr) },
+					"[modelManifestSync] Prior in-flight sync ended with error before queued force sync",
+				);
+			}
+		}
+		return executeManifestSync(options, trigger);
+	})();
 	syncState.inFlightSync = task;
 	try {
 		return await task;
@@ -556,10 +647,9 @@ async function executeManifestSync(
 			undefined;
 		const isEndpointOverride = Boolean(options.manifestEndpointUrl?.trim());
 		const mustRequireSignature = Boolean(
-			options.requireSignature ||
+			isManifestSignatureRequiredByEnv(options.requireSignature) ||
 				isEndpointOverride ||
-				publicKeyPem ||
-				process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true",
+				publicKeyPem,
 		);
 		if (mustRequireSignature && !publicKeyPem) {
 			const errorMessage = isEndpointOverride
@@ -639,7 +729,47 @@ async function executeManifestSync(
 		}
 
 		const verifiedWithPublicKey = Boolean(publicKeyPem);
-		await writeAtomicManifestDiskCache(cachePath, applied);
+		try {
+			await writeAtomicManifestDiskCache(cachePath, applied);
+		} catch (diskErr: unknown) {
+			const diskMsg = diskErr instanceof Error ? diskErr.message : String(diskErr);
+			logger.warn(
+				{ err: safeLogError(diskErr), cachePath },
+				"[modelManifestSync] Remote manifest applied in memory, but failed to persist disk cache",
+			);
+			syncState.syncSource = "remote_network";
+			syncState.onlineState = "online";
+			syncState.lastSyncedAt = new Date().toISOString();
+			syncState.signatureVerified = verifiedWithPublicKey;
+			syncState.warnings = [
+				"Конфигурация получена по сети, но не сохранена в локальный кэш.",
+			];
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: "online",
+				syncSource: "remote_network",
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs,
+				signatureVerified: verifiedWithPublicKey,
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: "remote_network",
+				trigger,
+				manifestSeq: applied.manifestSeq,
+				previousSeq,
+				signatureVerified: verifiedWithPublicKey,
+				antiRollbackPassed: true,
+				clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode: "disk_cache_error",
+				errorMessage: diskMsg,
+				summary,
+			};
+		}
 		syncState.syncSource = "remote_network";
 		syncState.onlineState = "online";
 		syncState.lastSyncedAt = new Date().toISOString();
@@ -697,23 +827,30 @@ async function executeManifestSync(
 	} catch (err: unknown) {
 		await loadManifestFromDiskCache({
 			cacheFilePath: cachePath,
-			publicKeyPem: options.publicKeyPem,
-			requireSignature:
-				options.requireSignature ||
-				process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true",
+			publicKeyPem:
+				options.publicKeyPem?.trim() ||
+				process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim() ||
+				undefined,
+			requireSignature: isManifestSignatureRequiredByEnv(options.requireSignature),
 		});
-		syncState.onlineState = "offline";
+		const isLocalSchemaOrDiskError =
+			err instanceof SyntaxError ||
+			(err instanceof Error &&
+				/MANIFEST_CACHE_|MANIFEST_TOO_LARGE|EACCES|EPERM|ENOSPC|EISDIR/i.test(err.message));
+		syncState.onlineState = isLocalSchemaOrDiskError ? "degraded" : "offline";
 		const msg = err instanceof Error ? err.message : String(err);
-		syncState.warnings = [
-			"Нет подключения к серверу обновлений моделей — используется локальная конфигурация",
-		];
+		syncState.warnings = isLocalSchemaOrDiskError
+			? ["Ошибка локальной проверки или кэша конфигурации моделей."]
+			: ["Нет подключения к серверу обновлений моделей — используется локальная конфигурация"];
 		logger.warn(
-			{ err: safeLogError(err), trigger, endpointUrl },
-			"[modelManifestSync] Network sync failed; using cached/seed manifest",
+			{ err: safeLogError(err), trigger, endpointUrl, isLocalSchemaOrDiskError },
+			isLocalSchemaOrDiskError
+				? "[modelManifestSync] Local schema/cache error during manifest sync"
+				: "[modelManifestSync] Network sync failed; using cached/seed manifest",
 		);
 		const summary = buildModelAvailabilitySummary({
 			privacyMode: options.privacyMode,
-			onlineState: "offline",
+			onlineState: syncState.onlineState,
 			syncSource: syncState.syncSource,
 			lastSyncedAt: syncState.lastSyncedAt,
 			clockOffsetMs: syncState.clockOffsetMs,
@@ -732,7 +869,7 @@ async function executeManifestSync(
 			antiRollbackPassed: true,
 			clockOffsetMs: syncState.clockOffsetMs,
 			modelsUpdated: 0,
-			errorCode: "network_offline",
+			errorCode: isLocalSchemaOrDiskError ? "disk_cache_error" : "network_offline",
 			errorMessage: msg,
 			summary,
 		};
@@ -752,14 +889,23 @@ export async function notifyNetworkOnlineRecovered(
 export async function initializeModelManifestSync(
 	options: SyncModelManifestOptions = {},
 ): Promise<void> {
+	const publicKeyPem =
+		options.publicKeyPem?.trim() ||
+		process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim() ||
+		undefined;
+	const requireSignature = isManifestSignatureRequiredByEnv(options.requireSignature);
 	await loadManifestFromDiskCache({
 		cacheFilePath: options.cacheFilePath,
-		publicKeyPem: options.publicKeyPem,
-		requireSignature: options.requireSignature,
+		publicKeyPem,
+		requireSignature,
 	});
 	if (options.autoStart && !syncState.autoSyncTimer) {
 		const timer = setInterval(() => {
-			void syncModelManifestNow({ trigger: "ttl_expired" }).catch((err: unknown) => {
+			void syncModelManifestNow({
+				trigger: "ttl_expired",
+				publicKeyPem,
+				requireSignature,
+			}).catch((err: unknown) => {
 				logger.warn(
 					{ err: safeLogError(err) },
 					"[modelManifestSync] Periodic TTL manifest sync failed",
@@ -770,7 +916,12 @@ export async function initializeModelManifestSync(
 		syncState.autoSyncTimer = timer;
 	}
 	if (options.autoStart || options.manifestEndpointUrl || options.fetchFn) {
-		void syncModelManifestNow({ ...options, trigger: "startup" }).catch((err: unknown) => {
+		void syncModelManifestNow({
+			...options,
+			publicKeyPem,
+			requireSignature,
+			trigger: "startup",
+		}).catch((err: unknown) => {
 			logger.warn(
 				{ err: safeLogError(err) },
 				"[modelManifestSync] Startup manifest sync failed",
@@ -798,7 +949,7 @@ export function resetModelManifestSyncStateForTest(): void {
 	syncState.lastSyncedAt = null;
 	syncState.lastAttemptAt = null;
 	syncState.clockOffsetMs = 0;
-	syncState.signatureVerified = true;
+	syncState.signatureVerified = false;
 	syncState.warnings = [];
 	syncState.inFlightSync = null;
 }

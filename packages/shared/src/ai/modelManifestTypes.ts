@@ -157,6 +157,18 @@ export const ModelCapabilitiesMapSchema = z.record(
 
 export type ModelCapabilitiesMap = z.infer<typeof ModelCapabilitiesMapSchema>;
 
+export const ModelPricingKopecksEntrySchema = z
+	.object({
+		inputPer1M: z.number().finite().nonnegative(),
+		cachedInputPer1M: z.number().finite().nonnegative(),
+		outputPer1M: z.number().finite().nonnegative(),
+	})
+	.strict();
+
+export type ModelPricingKopecksEntry = z.infer<
+	typeof ModelPricingKopecksEntrySchema
+>;
+
 export const ModelManifestV2Schema = z
 	.object({
 		manifestVersion: z.literal(2),
@@ -172,7 +184,12 @@ export const ModelManifestV2Schema = z
 		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
 		thirdPartyStt: ThirdPartySttModelsSchema.optional(),
 		providerDefaults: ModelProviderDefaultsSchema.optional(),
+		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
+		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
 		modelCapabilities: ModelCapabilitiesMapSchema.optional(),
+		pricingKopecksPer1M: z
+			.record(z.string().min(1).max(160), ModelPricingKopecksEntrySchema)
+			.optional(),
 		slots: z
 			.object({
 				chairside_fast: ModelManifestSlotEntrySchema,
@@ -193,6 +210,58 @@ export const ModelManifestV2Schema = z
 	.strict();
 
 export type ModelManifestV2Payload = z.infer<typeof ModelManifestV2Schema>;
+
+/**
+ * Forward-compatible client response parser: accepts unknown future fields added by
+ * newer servers while preserving strict validation on known fields and mutations.
+ */
+const ModelManifestSlotResponseSchema = ModelManifestSlotEntrySchema.passthrough();
+
+export const ModelManifestV2ResponseSchema = ModelManifestV2Schema.extend({
+	thirdPartyStt: ThirdPartySttModelsSchema.passthrough().optional(),
+	providerDefaults: ModelProviderDefaultsSchema.passthrough().optional(),
+	slots: z
+		.object({
+			chairside_fast: ModelManifestSlotResponseSchema,
+			clinical_reasoning: ModelManifestSlotResponseSchema,
+			clinical_vision: ModelManifestSlotResponseSchema,
+			flagship_vision_critic: ModelManifestSlotResponseSchema,
+			photo_triage_vision: ModelManifestSlotResponseSchema.optional(),
+			rf_chairside_fast: ModelManifestSlotResponseSchema,
+			rf_clinical_vision: ModelManifestSlotResponseSchema,
+			stt_cloud_live: ModelManifestSlotResponseSchema.optional(),
+			stt_local_on_device: ModelManifestSlotResponseSchema.optional(),
+			tts_cloud: ModelManifestSlotResponseSchema.optional(),
+			stt_live_translate: ModelManifestSlotResponseSchema.optional(),
+		})
+		.passthrough(),
+}).passthrough();
+
+function sortJsonValueDeep(value: unknown): unknown {
+	if (Array.isArray(value)) {
+		return value.map(sortJsonValueDeep);
+	}
+	if (value && typeof value === "object") {
+		const sorted: Record<string, unknown> = {};
+		const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+		entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+		for (const [k, v] of entries) {
+			sorted[k] = sortJsonValueDeep(v);
+		}
+		return sorted;
+	}
+	return value;
+}
+
+/**
+ * Deterministic canonical JSON serializer for Ed25519 manifest signing/verification.
+ * Recursively sorts object keys and omits `ed25519SignatureBase64` so JSON key reordering
+ * by intermediaries never breaks valid signatures.
+ */
+export function canonicalizeManifestJson(manifest: Record<string, unknown>): string {
+	const { ed25519SignatureBase64: _sig, ...unsigned } = manifest;
+	return JSON.stringify(sortJsonValueDeep(unsigned));
+}
 
 export const SignedManifestEnvelopeSchema = ModelManifestV2Schema.extend({
 	serverNowIso: z.string().min(10),

@@ -225,6 +225,10 @@ const liveAvailabilityLooseSchema = z
 	})
 	.passthrough();
 
+function isVoiceOrSpeechSlot(slotKey: string): boolean {
+	return slotKey.startsWith("stt_") || slotKey.startsWith("tts_");
+}
+
 function formatSlotNote(slotKey: string, existing?: string): string {
 	const mapped = SLOT_HUMAN_NOTES[slotKey];
 	if (mapped) return mapped;
@@ -256,7 +260,7 @@ export function extractManifestModelOptions(
 				}
 			}
 			for (const entry of parsedAvail.data.activeSlots ?? []) {
-				if (entry.slot === "stt_local_on_device" || entry.slot === "stt_cloud_live") continue;
+				if (isVoiceOrSpeechSlot(entry.slot)) continue;
 				const key = `${entry.provider}::${entry.modelId}`;
 				if (seen.has(key) || deprecatedByModel.has(key)) continue;
 				seen.add(key);
@@ -275,7 +279,7 @@ export function extractManifestModelOptions(
 		const parsedManifest = liveModelManifestLooseSchema.safeParse(manifest);
 		if (parsedManifest.success && parsedManifest.data.slots) {
 			for (const [slotKey, slotDef] of Object.entries(parsedManifest.data.slots)) {
-				if (slotKey === "stt_local_on_device" || slotKey === "stt_cloud_live") continue;
+				if (isVoiceOrSpeechSlot(slotKey)) continue;
 				const slotDeprecated = new Set(slotDef.deprecatedModels ?? []);
 				for (const modelId of slotDef.models) {
 					const key = `${slotDef.provider}::${modelId}`;
@@ -380,8 +384,11 @@ export interface ParsedLiveModelManifest {
 	readonly sttProviders: readonly LiveSttProviderOption[];
 }
 
-export function parseLiveModelManifestResponse(rawJson: unknown): ParsedLiveModelManifest {
-	const unwrapped = unwrapApiEnvelope(rawJson);
+export function parseLiveModelManifestResponse(
+	rawJson: unknown,
+	options?: { readonly alreadyUnwrapped?: boolean | undefined },
+): ParsedLiveModelManifest {
+	const unwrapped = options?.alreadyUnwrapped ? rawJson : unwrapApiEnvelope(rawJson);
 	const unwrappedRec =
 		unwrapped && typeof unwrapped === "object" && !Array.isArray(unwrapped)
 			? Object.fromEntries(Object.entries(unwrapped))
@@ -481,7 +488,7 @@ export async function fetchSanitizedModelManifest(options?: {
 		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapApiEnvelope(rawJson);
-		const parsed = parseLiveModelManifestResponse(unwrapped);
+		const parsed = parseLiveModelManifestResponse(unwrapped, { alreadyUnwrapped: true });
 		return {
 			ok: parsed.ok,
 			etag,
@@ -573,17 +580,19 @@ export async function requestPhotoTriageClassification(input: {
 	}
 }
 
-let onlineListenerRegistered = false;
+let onlineWatcherRefCount = 0;
+let onlineWatcherHandler: (() => void) | null = null;
 let desktopOnlineUnsubscribe: (() => void) | null = null;
 
 export function ensureBrowserOnlineManifestSyncWatcher(): () => void {
 	if (typeof window === "undefined") {
 		return () => {};
 	}
-	const handler = () => {
-		void notifyClientOnlineRecovered();
-	};
-	if (!onlineListenerRegistered) {
+	if (onlineWatcherRefCount === 0) {
+		const handler = () => {
+			void notifyClientOnlineRecovered();
+		};
+		onlineWatcherHandler = handler;
 		window.addEventListener("online", handler);
 		const desktopBridge = Reflect.get(window, "denteDesktopNative");
 		if (desktopBridge && typeof desktopBridge === "object") {
@@ -597,12 +606,20 @@ export function ensureBrowserOnlineManifestSyncWatcher(): () => void {
 				}
 			}
 		}
-		onlineListenerRegistered = true;
 	}
+	onlineWatcherRefCount += 1;
+	let disposed = false;
 	return () => {
-		window.removeEventListener("online", handler);
-		desktopOnlineUnsubscribe?.();
-		desktopOnlineUnsubscribe = null;
-		onlineListenerRegistered = false;
+		if (disposed) return;
+		disposed = true;
+		onlineWatcherRefCount = Math.max(0, onlineWatcherRefCount - 1);
+		if (onlineWatcherRefCount === 0) {
+			if (onlineWatcherHandler) {
+				window.removeEventListener("online", onlineWatcherHandler);
+				onlineWatcherHandler = null;
+			}
+			desktopOnlineUnsubscribe?.();
+			desktopOnlineUnsubscribe = null;
+		}
 	};
 }

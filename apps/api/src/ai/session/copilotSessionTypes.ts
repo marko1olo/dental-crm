@@ -118,6 +118,16 @@ export function normalizeOptionalRuntimeMode(raw: unknown): RuntimeMode | null {
 	return normalizeLegacyRuntimeMode(raw);
 }
 
+export function isForeignUserSession(
+	sessionOwnerUserId: string | null | undefined,
+	principalUserId: string | null | undefined,
+): boolean {
+	if (!sessionOwnerUserId) {
+		return false;
+	}
+	return sessionOwnerUserId !== (principalUserId ?? null);
+}
+
 export function normalizeStoredTaintedLabels(raw: unknown): string[] {
 	if (!Array.isArray(raw)) return [];
 	const unique = new Set<string>();

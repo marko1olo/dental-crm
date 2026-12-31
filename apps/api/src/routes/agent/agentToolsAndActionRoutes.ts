@@ -6,10 +6,11 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import { clinics, organizations } from "../../db/schema/auth.js";
+import { copilotSessions } from "../../db/schema/copilot.js";
 import {
 	getDentalTools,
 	getDentalToolEntry,
@@ -23,6 +24,7 @@ import { schemaAcceptsKey } from "../../ai/dentalTools/crmCoreMetaTools.js";
 import {
 	isSessionUntrustedTainted,
 	isTaintLockedToolAction,
+	markSessionUntrustedTainted,
 } from "../../ai/c1c4/untrustedDataGuard.js";
 import { findCrmActionSpec } from "../../ai/harness/discovery/index.js";
 import {
@@ -31,7 +33,11 @@ import {
 } from "../../ai/harness/toolDispatcher.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { listUndoItemsForBatch } from "../../ai/harness/aiUndoLedgerService.js";
-import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
+import {
+	ensureValidUuid,
+	isForeignUserSession,
+	UUID_REGEX,
+} from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import { generateUuidV7 } from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import { isDesktopAttested, resolveRuntimeMode } from "./agentChatRoutes.js";
@@ -79,6 +85,19 @@ function resolveActionErrorStatusCode(
 		}
 	}
 	return 400;
+}
+
+export function isActionToolResultSuccess(
+	toolResult: Record<string, unknown> | null,
+): boolean {
+	if (!toolResult) return true;
+	return (
+		toolResult.success !== false &&
+		toolResult.ok !== false &&
+		toolResult.status !== "failed" &&
+		toolResult.status !== "error" &&
+		typeof toolResult.error !== "string"
+	);
 }
 
 export async function registerAgentToolsAndActionRoutes(
@@ -137,12 +156,52 @@ export async function registerAgentToolsAndActionRoutes(
 				}
 
 				const body = parsedBody.data;
-				const sessionId = ensureValidUuid(body.sessionId);
+				const rawSessionId = body.sessionId?.trim();
+				const hasExplicitValidSessionId = Boolean(rawSessionId && UUID_REGEX.test(rawSessionId));
+				const sessionId = ensureValidUuid(rawSessionId);
 				const runtimeMode = resolveRuntimeMode(request, body.runtimeMode);
 				const desktopAttested = isDesktopAttested(request);
-				const sessionTainted = isSessionUntrustedTainted(sessionId);
 				const allowLocalExecution = runtimeMode === "desktop_native" && desktopAttested;
 				const callId = body.callId;
+				const readSessionSecurityState = async (
+					targetSessionId: string,
+				): Promise<{ readonly tainted: boolean; readonly foreignOwner: boolean }> => {
+					let tainted = isSessionUntrustedTainted(targetSessionId);
+					let foreignOwner = false;
+					if (!UUID_REGEX.test(targetSessionId)) {
+						return { tainted, foreignOwner };
+					}
+					const [sessionRow] = await runReadTx((tx) =>
+						tx
+							.select({
+								userId: copilotSessions.userId,
+								taintedLabels: copilotSessions.taintedLabels,
+							})
+							.from(copilotSessions)
+							.where(
+								and(
+									eq(copilotSessions.id, targetSessionId),
+									eq(copilotSessions.organizationId, organizationId),
+									isNull(copilotSessions.deletedAt),
+								),
+							)
+							.limit(1),
+					);
+					if (sessionRow) {
+						if (isForeignUserSession(sessionRow.userId, userId)) {
+							foreignOwner = true;
+						}
+						if (Array.isArray(sessionRow.taintedLabels)) {
+							for (const label of sessionRow.taintedLabels) {
+								if (typeof label === "string" && label.trim().length > 0) {
+									markSessionUntrustedTainted(targetSessionId, label.trim());
+									tainted = true;
+								}
+							}
+						}
+					}
+					return { tainted, foreignOwner };
+				};
 				const rawIdempotencyHeader = request.headers["idempotency-key"];
 				const requestIdempotencyKey =
 					typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length >= 8
@@ -188,6 +247,20 @@ export async function registerAgentToolsAndActionRoutes(
 					const decision = body.decision ?? (body.confirmed !== false ? "confirm" : "reject");
 
 					if (decision === "confirm") {
+						const pendingAction = await defaultCopilotActionManager.resolvePending(
+							callId,
+							organizationId,
+							runReadTx,
+						);
+						const effectivePendingSessionId = pendingAction?.sessionId ?? sessionId;
+						const pendingSessionState = await readSessionSecurityState(effectivePendingSessionId);
+						if (pendingSessionState.foreignOwner) {
+							return reply.code(403).send({
+								ok: false,
+								error: "Forbidden",
+								message: "Нет доступа к диалогу другого сотрудника",
+							});
+						}
 						const confirmUndoBatchId = generateUuidV7();
 						const result = await defaultCopilotActionManager.confirmAction(
 							{
@@ -195,12 +268,12 @@ export async function registerAgentToolsAndActionRoutes(
 								clinicId: organizationId,
 								userId,
 								role: principal.role,
-								sessionId,
+								sessionId: effectivePendingSessionId,
 								mode: "autonomous",
 								metadata: {
 									runtimeMode,
 									desktopAttested,
-									untrustedDataTainted: sessionTainted,
+									untrustedDataTainted: pendingSessionState.tainted,
 									clinicMode,
 									clinicTimezone,
 									patientId: body.patientId,
@@ -314,11 +387,38 @@ export async function registerAgentToolsAndActionRoutes(
 						crmSpec !== undefined
 							? crmSpec.riskLevel !== "read"
 							: isDestructiveDentalTool(canonicalTool, effectiveArgs);
-					const isTaintLocked =
-						sessionTainted &&
-						(crmSpec !== undefined
+					const requiresTaintGuard =
+						crmSpec !== undefined
 							? crmSpec.taintLocked
-							: isTaintLockedToolAction(canonicalTool, effectiveArgs) || isDestructive);
+							: isTaintLockedToolAction(canonicalTool, effectiveArgs);
+					if ((requiresTaintGuard || isDestructive) && rawSessionId !== undefined && !hasExplicitValidSessionId) {
+						return reply.code(400).send({
+							ok: false,
+							error: "ValidationError",
+							message: "Некорректный идентификатор сессии для проверки безопасности действия",
+						});
+					}
+					if (requiresTaintGuard && !hasExplicitValidSessionId) {
+						return reply.code(400).send({
+							ok: false,
+							code: "SESSION_ID_REQUIRED",
+							error: "ValidationError",
+							message: "Укажите корректный идентификатор сессии для выполнения чувствительного действия",
+						});
+					}
+					const directSessionState = hasExplicitValidSessionId
+						? await readSessionSecurityState(sessionId)
+						: { tainted: isSessionUntrustedTainted(sessionId), foreignOwner: false };
+					if (directSessionState.foreignOwner) {
+						return reply.code(403).send({
+							ok: false,
+							error: "Forbidden",
+							message: "Нет доступа к диалогу другого сотрудника",
+						});
+					}
+					const sessionTainted = directSessionState.tainted;
+					const isTaintLocked =
+						sessionTainted && (requiresTaintGuard || isDestructive);
 					if (isTaintLocked) {
 						return reply.code(403).send({
 							ok: false,
@@ -404,17 +504,18 @@ export async function registerAgentToolsAndActionRoutes(
 					try {
 						const rawToolResult = await executeDentalTool(canonicalTool, effectiveArgs, dentalContext);
 						const toolResult = isPlainRecord(rawToolResult) ? rawToolResult : null;
-						const isSuccess = toolResult ? toolResult.success !== false : true;
-						const toolCode = typeof toolResult?.code === "string" ? toolResult.code : undefined;
 						const toolError = typeof toolResult?.error === "string" ? toolResult.error : undefined;
+						const toolCode = typeof toolResult?.code === "string" ? toolResult.code : undefined;
+						const toolMessage = typeof toolResult?.message === "string" ? toolResult.message : undefined;
+						const isSuccess = isActionToolResultSuccess(toolResult);
 
 						if (!isSuccess) {
-							const errorStatusCode = resolveActionErrorStatusCode(toolCode, toolError);
+							const errorStatusCode = resolveActionErrorStatusCode(toolCode, toolError ?? toolMessage);
 							return reply.code(errorStatusCode).send({
 								ok: false,
 								result: rawToolResult,
 								data: rawToolResult,
-								error: toolError ?? "Ошибка выполнения инструмента",
+								error: toolError ?? toolMessage ?? "Ошибка выполнения инструмента",
 							});
 						}
 

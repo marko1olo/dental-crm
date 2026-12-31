@@ -416,7 +416,7 @@ export class CopilotActionManager {
 				process.env.WORKSTATION_MODE === "true";
 			const attestationSecret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET?.trim();
 			const desktopAttestedOk =
-				!attestationSecret || ctx.metadata?.desktopAttested === true;
+				Boolean(attestationSecret) && ctx.metadata?.desktopAttested === true;
 			const requestedRuntimeMode = ctx.metadata?.runtimeMode;
 			const resolvedRuntimeMode: DentalToolContext["runtimeMode"] =
 				requestedRuntimeMode === "android_capacitor"

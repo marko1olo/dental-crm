@@ -285,19 +285,53 @@ const WIN32_WORKER_SCRIPT = [
 	"}",
 ].join("\n");
 
-function ensureWorkerScriptFile(tmpDir = os.tmpdir()) {
-	const hash = crypto
-		.createHash("sha256")
-		.update(WIN32_WORKER_SCRIPT, "utf8")
-		.digest("hex")
-		.slice(0, 16);
-	const scriptPath = path.join(tmpDir, `dente-win32-worker-${hash}.ps1`);
+function resolveDefaultWorkerScriptDir() {
+	const explicitUserData = process.env.DENTE_USER_DATA_DIR?.trim();
+	if (explicitUserData) {
+		return path.join(explicitUserData, "win32-worker");
+	}
+	const localAppData = process.env.LOCALAPPDATA?.trim();
+	if (process.platform === "win32" && localAppData) {
+		return path.join(localAppData, "DENTE", "win32-worker");
+	}
+	return path.join(os.homedir(), ".dente-desktop", "win32-worker");
+}
+
+function fileMatchesExpectedSha256(filePath, expectedBytes, expectedSha256) {
+	const stat = fs.lstatSync(filePath);
+	if (stat.isSymbolicLink() || !stat.isFile()) {
+		throw new Error(`Refusing to execute or overwrite symlink/non-regular Win32 worker script: ${filePath}`);
+	}
+	if (stat.size !== expectedBytes) {
+		return false;
+	}
+	const existingBytes = fs.readFileSync(filePath);
+	const actualSha256 = crypto.createHash("sha256").update(existingBytes).digest("hex");
+	return actualSha256 === expectedSha256;
+}
+
+function ensureWorkerScriptFile(targetDir = resolveDefaultWorkerScriptDir()) {
 	const payload = `\uFEFF${WIN32_WORKER_SCRIPT}`;
-	const expectedBytes = Buffer.byteLength(payload, "utf8");
-	let existingStat = null;
+	const payloadBytes = Buffer.from(payload, "utf8");
+	const expectedBytes = payloadBytes.byteLength;
+	const expectedSha256 = crypto.createHash("sha256").update(payloadBytes).digest("hex");
+	const hash = expectedSha256.slice(0, 16);
+
+	fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+	const dirStat = fs.lstatSync(targetDir);
+	if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+		throw new Error(`Refusing symlink/non-directory Win32 worker directory: ${targetDir}`);
+	}
+
+	const scriptPath = path.join(targetDir, `dente-win32-worker-${hash}.ps1`);
 	try {
-		existingStat = fs.lstatSync(scriptPath);
+		if (fileMatchesExpectedSha256(scriptPath, expectedBytes, expectedSha256)) {
+			return scriptPath;
+		}
 	} catch (statErr) {
+		if (statErr instanceof Error && statErr.message.includes("symlink/non-regular")) {
+			throw statErr;
+		}
 		const code = statErr && typeof statErr === "object" && "code" in statErr ? String(statErr.code) : "";
 		if (code !== "ENOENT") {
 			logger.debug("Rewriting unreadable cached Win32 worker script file", {
@@ -306,22 +340,16 @@ function ensureWorkerScriptFile(tmpDir = os.tmpdir()) {
 			});
 		}
 	}
-	if (existingStat) {
-		if (existingStat.isSymbolicLink() || !existingStat.isFile()) {
-			throw new Error(`Refusing to execute or overwrite symlink/non-regular Win32 worker script: ${scriptPath}`);
-		}
-		if (existingStat.size === expectedBytes) {
-			return scriptPath;
-		}
-	}
 	try {
 		// PowerShell 5.1 reads .ps1 without BOM as Windows-1251; write UTF-8 BOM atomically.
 		writeBufferDurableSync(scriptPath, payload, { mode: 0o600, encoding: "utf8" });
+		if (!fileMatchesExpectedSha256(scriptPath, expectedBytes, expectedSha256)) {
+			throw new Error(`Win32 worker script SHA-256 verification failed after write: ${scriptPath}`);
+		}
 	} catch (err) {
 		let validExisting = false;
 		try {
-			const stat = fs.lstatSync(scriptPath);
-			validExisting = stat.isFile() && !stat.isSymbolicLink() && stat.size === expectedBytes;
+			validExisting = fileMatchesExpectedSha256(scriptPath, expectedBytes, expectedSha256);
 		} catch (statErr) {
 			logger.debug("No valid Win32 worker script present after write error", {
 				scriptPath,

@@ -88,6 +88,20 @@ export function isTaintLockedToolAction(canonicalToolName: string, args?: unknow
 	return TAINT_LOCKED_MUTATION_TOOLS.has(canonicalToolName);
 }
 
+const UNTRUSTED_DATA_MARKER_NEEDLES = [
+	"<<<untrusted_data_",
+	"<<<end_untrusted_data_",
+	"<untrusted_data",
+	"taint_locked",
+	"[tainted]",
+] as const;
+
+export function hasUntrustedDataMarker(text: string): boolean {
+	if (!text) return false;
+	const lower = text.toLowerCase();
+	return UNTRUSTED_DATA_MARKER_NEEDLES.some((needle) => lower.includes(needle));
+}
+
 export function generateUntrustedNonce(): string {
 	return crypto.randomBytes(8).toString("hex");
 }

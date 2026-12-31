@@ -8,6 +8,7 @@
  */
 
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import test, { afterEach, beforeEach, describe } from "node:test";
 import {
 	handleManageTask,
@@ -94,11 +95,12 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 		}
 	});
 
-	test("run_workstation_command: синхронное выполнение быстрой команды", async () => {
+	test("run_workstation_command: синхронное выполнение разрешённой диагностической команды (shell: false)", async () => {
+		const cmd = process.platform === "win32" ? "ping -n 1 127.0.0.1" : "ping -c 1 127.0.0.1";
 		const res = expectObject(
 			await handleRunWorkstationCommand(
 				{
-					commandLine: "node -e \"console.log('DENTE_HARNESS_SYNCHRONOUS_PASS')\"",
+					commandLine: cmd,
 					diagnosticTarget: "custom",
 					waitMsBeforeAsync: 5000,
 					isDaemon: false,
@@ -108,16 +110,16 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 			"run_workstation_command.sync",
 		);
 
-		assert.strictEqual(res.success, true, "СЛОМАНО: быстрая безопасная команда node -e не выполнилась синхронно.");
+		assert.strictEqual(res.success, true, "СЛОМАНО: разрешённая диагностическая команда ping не выполнилась синхронно.");
 		assert.strictEqual(res.status, "completed", `СЛОМАНО: ожидался status='completed', получено ${JSON.stringify(res.status)}.`);
 		assert.strictEqual(res.exitCode, 0, `СЛОМАНО: команда завершилась с ненулевым exitCode=${String(res.exitCode)}.`);
 		assert.ok(
-			getString(res, "stdout", "run_workstation_command.sync").includes("DENTE_HARNESS_SYNCHRONOUS_PASS"),
-			"СЛОМАНО: stdout не содержит ожидаемый маркер DENTE_HARNESS_SYNCHRONOUS_PASS.",
+			getString(res, "stdout", "run_workstation_command.sync").includes("127.0.0.1"),
+			"СЛОМАНО: stdout не содержит адрес 127.0.0.1.",
 		);
 	});
 
-	test("run_workstation_command: блокирует деструктивные команды и пустой ввод", async () => {
+	test("run_workstation_command: блокирует деструктивные команды, интерпретаторы (node -e / cmd / powershell) и пустой ввод", async () => {
 		const emptyRes = expectObject(
 			await handleRunWorkstationCommand(
 				{ commandLine: "", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
@@ -127,26 +129,35 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 		);
 		assert.strictEqual(emptyRes.success, false, "СЛОМАНО: пустая команда не была отклонена.");
 
-		const destructiveRes = expectObject(
-			await handleRunWorkstationCommand(
-				{ commandLine: "rm -rf /", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
-				DESKTOP_CTX,
-			),
-			"run_workstation_command.destructive",
-		);
-		assert.strictEqual(
-			destructiveRes.success,
-			false,
-			"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА БЕЗОПАСНОСТИ): деструктивная команда 'rm -rf /' прошла Red Team Guard! Проверь isCommandSafe в desktopSecurity.ts.",
-		);
-		assert.ok(
-			getString(destructiveRes, "error", "run_workstation_command.destructive").includes("Отказ безопасности"),
-			"СЛОМАНО: блокировка опасной команды вернула сообщение без метки 'Отказ безопасности'.",
-		);
+		for (const blocked of [
+			"rm -rf /",
+			"node -e \"console.log('RCE')\"",
+			"cmd /c whoami",
+			"powershell -Command \"Get-Date\"",
+			"ping 127.0.0.1 & whoami",
+			"C:\\Windows\\System32\\ping.exe 127.0.0.1",
+		]) {
+			const destructiveRes = expectObject(
+				await handleRunWorkstationCommand(
+					{ commandLine: blocked, diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
+					DESKTOP_CTX,
+				),
+				`run_workstation_command.blocked.${blocked}`,
+			);
+			assert.strictEqual(
+				destructiveRes.success,
+				false,
+				`СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА БЕЗОПАСНОСТИ): команда '${blocked}' прошла Red Team Guard!`,
+			);
+			assert.ok(
+				getString(destructiveRes, "error", "run_workstation_command.blocked").includes("Отказ безопасности"),
+				`СЛОМАНО: блокировка '${blocked}' вернула сообщение без метки 'Отказ безопасности'.`,
+			);
+		}
 
 		const deniedFlagRes = expectObject(
 			await handleRunWorkstationCommand(
-				{ commandLine: "node -v", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
+				{ commandLine: "whoami", diagnosticTarget: "custom", waitMsBeforeAsync: 1000, isDaemon: false },
 				{ ...DESKTOP_CTX, allowLocalExecution: false },
 			),
 			"run_workstation_command.allowLocalExecution_false",
@@ -159,12 +170,13 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 	});
 
 	test("run_workstation_command: авто-переход в фоновый режим по таймауту WaitMsBeforeAsync", async () => {
+		const cmd = process.platform === "win32" ? "ping -n 4 127.0.0.1" : "ping -c 4 127.0.0.1";
 		const res = expectObject(
 			await handleRunWorkstationCommand(
 				{
-					commandLine: "node -e \"setTimeout(() => console.log('LATE_LOG'), 1500)\"",
+					commandLine: cmd,
 					diagnosticTarget: "custom",
-					waitMsBeforeAsync: 250,
+					waitMsBeforeAsync: 200,
 					isDaemon: false,
 				},
 				DESKTOP_CTX,
@@ -199,20 +211,13 @@ describe("Desktop Agent Harness — Процессы и Менеджер Зад�
 		);
 		assert.strictEqual(unknownTask.success, false, "СЛОМАНО: запрос несуществующей задачи вернул успех.");
 
-		const startRes = expectObject(
-			await handleRunWorkstationCommand(
-				{
-					commandLine:
-						"node -e \"process.stdin.on('data', d => { if (d.toString().trim() === 'exit') process.exit(0); }); setInterval(() => {}, 1000);\"",
-					waitMsBeforeAsync: 200,
-					isDaemon: true,
-				},
-				DESKTOP_CTX,
-			),
-			"manage_task.start_daemon",
+		const daemonChild = spawn(
+			process.execPath,
+			["-e", "process.stdin.on('data', d => { if (d.toString().trim() === 'exit') process.exit(0); }); setInterval(() => {}, 1000);"],
+			{ shell: false, windowsHide: true },
 		);
-		assert.strictEqual(startRes.success, true, "СЛОМАНО: не удалось запустить фоновый демон для теста manage_task.");
-		const taskId = getString(startRes, "taskId", "manage_task.start_daemon");
+		const registered = workstationTasks.register("test-stdin-daemon", process.cwd(), daemonChild, true);
+		const taskId = registered.taskId;
 
 		const listRes = expectObject(
 			await handleManageTask({ action: "list" }, DESKTOP_CTX),

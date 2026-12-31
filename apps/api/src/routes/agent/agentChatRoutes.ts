@@ -6,7 +6,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { TenantDb } from "../../db/client.js";
@@ -49,6 +49,7 @@ import { getDoctorClinicalStyleProfile, getDoctorStylePromptHintForHarness } fro
 import { readClinicMaterialStackLayers } from "../../services/settings/clinicMaterialStackService.js";
 import {
 	ensureValidUuid,
+	isForeignUserSession,
 	normalizeOptionalRuntimeMode,
 	UUID_REGEX,
 } from "../../ai/session/copilotSessionTypes.js";
@@ -208,10 +209,13 @@ function isLoopbackIp(ip: string | undefined): boolean {
 	);
 }
 
-export function isDesktopAttested(request: FastifyRequest): boolean {
+export function isDesktopAttested(
+	request: FastifyRequest,
+	options?: { readonly allowUnattestedDevDesktop?: boolean | undefined },
+): boolean {
 	const secret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET?.trim();
 	if (!secret) {
-		return true;
+		return options?.allowUnattestedDevDesktop === true;
 	}
 	const rawHeader = request.headers["x-dente-loopback-attest"];
 	const provided = typeof rawHeader === "string" ? rawHeader.trim() : "";
@@ -405,6 +409,8 @@ export async function loadAgentChatContextFromDb(params: {
 	defaultLocalDropzonePath: string | undefined;
 	doctorStylePrompt: string | undefined;
 	taintedLabels: string[];
+	sessionAccessDenied?: boolean | undefined;
+	sessionDeleted?: boolean | undefined;
 }> {
 	const result: {
 		mergedMessages: AgentRouterChatMessage[];
@@ -435,6 +441,8 @@ export async function loadAgentChatContextFromDb(params: {
 		defaultLocalDropzonePath: string | undefined;
 		doctorStylePrompt: string | undefined;
 		taintedLabels: string[];
+		sessionAccessDenied?: boolean | undefined;
+		sessionDeleted?: boolean | undefined;
 	} = {
 		mergedMessages: params.incomingMessages,
 		initialSummary: undefined,
@@ -668,6 +676,8 @@ export async function loadAgentChatContextFromDb(params: {
 				const [existingSession] = await tx
 					.select({
 						id: copilotSessions.id,
+						userId: copilotSessions.userId,
+						deletedAt: copilotSessions.deletedAt,
 						summary: copilotSessions.summary,
 						lastRuntimeMode: copilotSessions.lastRuntimeMode,
 						taintedLabels: copilotSessions.taintedLabels,
@@ -682,6 +692,14 @@ export async function loadAgentChatContextFromDb(params: {
 					.limit(1);
 
 				if (existingSession) {
+					if (isForeignUserSession(existingSession.userId, params.doctorId)) {
+						result.sessionAccessDenied = true;
+						return;
+					}
+					if (existingSession.deletedAt !== null) {
+						result.sessionDeleted = true;
+						return;
+					}
 					if (existingSession.summary) {
 						result.initialSummary = existingSession.summary;
 					}
@@ -703,7 +721,12 @@ export async function loadAgentChatContextFromDb(params: {
 								runtimeMode: copilotMessages.runtimeMode,
 							})
 							.from(copilotMessages)
-							.where(eq(copilotMessages.sessionId, params.sessionId))
+							.where(
+								and(
+									eq(copilotMessages.sessionId, params.sessionId),
+									eq(copilotMessages.organizationId, params.organizationId),
+								),
+							)
 							.orderBy(desc(copilotMessages.createdAt))
 							.limit(60);
 
@@ -806,7 +829,12 @@ export async function loadAgentChatContextFromDb(params: {
 						const recentModeRows = await tx
 							.select({ runtimeMode: copilotMessages.runtimeMode })
 							.from(copilotMessages)
-							.where(eq(copilotMessages.sessionId, params.sessionId))
+							.where(
+								and(
+									eq(copilotMessages.sessionId, params.sessionId),
+									eq(copilotMessages.organizationId, params.organizationId),
+								),
+							)
 							.orderBy(desc(copilotMessages.createdAt))
 							.limit(8);
 						for (const row of recentModeRows) {
@@ -876,6 +904,18 @@ export async function registerAgentChatRoutes(
 				logger: request.log,
 				runReadTx,
 			});
+			if (hydratedContext.sessionAccessDenied) {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message: "Нет доступа к диалогу другого сотрудника",
+				});
+			}
+			if (hydratedContext.sessionDeleted) {
+				return reply.code(404).send({
+					error: "NotFound",
+					message: "Диалог был удалён",
+				});
+			}
 			if (hydratedContext.legacyByokToMigrate) {
 				await migrateLegacyCopilotByokToVault({
 					organizationId,
@@ -1035,6 +1075,7 @@ export async function registerAgentChatRoutes(
 								and(
 									eq(copilotSessions.id, effectiveSessionId),
 									eq(copilotSessions.organizationId, organizationId),
+									isNull(copilotSessions.deletedAt),
 								),
 							);
 						await appendCopilotEventInTx(tx, {
@@ -1096,6 +1137,7 @@ export async function registerAgentChatRoutes(
 								and(
 									eq(copilotSessions.id, effectiveSessionId),
 									eq(copilotSessions.organizationId, organizationId),
+									isNull(copilotSessions.deletedAt),
 								),
 							)
 							.orderBy(asc(copilotSessions.id))
@@ -1123,6 +1165,7 @@ export async function registerAgentChatRoutes(
 								and(
 									eq(copilotSessions.id, effectiveSessionId),
 									eq(copilotSessions.organizationId, organizationId),
+									isNull(copilotSessions.deletedAt),
 								),
 							);
 						if (params.status === "cancelled") {

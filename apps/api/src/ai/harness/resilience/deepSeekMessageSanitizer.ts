@@ -13,6 +13,7 @@
  */
 
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { hasUntrustedDataMarker } from "../../c1c4/untrustedDataGuard.js";
 import type { AgentRouterChatMessage } from "../../router/routerTypes.js";
 
 const logger = createApiLogger("deepSeekMessageSanitizer");
@@ -166,12 +167,7 @@ function summarizeFoldedToolOutput(rawContent: string | null | undefined): {
 		return { text: "выполнено ранее", tainted: false, failed: false };
 	}
 	const trimmed = rawContent.trim();
-	const lowerRaw = trimmed.toLowerCase();
-	let tainted =
-		lowerRaw.includes("<untrusted_data") ||
-		lowerRaw.includes("<<<untrusted_data_") ||
-		lowerRaw.includes("[tainted]") ||
-		lowerRaw.includes("taint_locked");
+	let tainted = hasUntrustedDataMarker(trimmed);
 	let failed = false;
 	let errorCode: string | undefined;
 	let candidate = trimmed;

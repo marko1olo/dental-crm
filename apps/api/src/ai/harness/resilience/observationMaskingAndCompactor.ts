@@ -18,6 +18,7 @@
 import { isStrictFdiToothNumber, isValidStrictFdiToothInput } from "@dental/shared";
 import { estimateTextTokens, extractEntitiesFromDialogue } from "@dental/shared/ai";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { hasUntrustedDataMarker } from "../../c1c4/untrustedDataGuard.js";
 import type { AgentRouterChatMessage } from "../../router/routerTypes.js";
 
 const logger = createApiLogger("observationMasking");
@@ -251,7 +252,7 @@ export function extractSafetyAnchor(
 				acc.kopeckAmounts.add(`${kopMatch[1]}=${kopMatch[2]}`);
 			}
 		}
-		if (content.includes("<untrusted_data>") || content.includes("TAINT_LOCKED")) {
+		if (hasUntrustedDataMarker(content)) {
 			if (acc.taintedLabels.size < MAX_ANCHOR_TAINTED) {
 				acc.taintedLabels.add("untrusted_external_data");
 			}
@@ -334,7 +335,7 @@ function inspectToolOutputMeta(rawContent: string): {
 	let ok = true;
 	let code: string | undefined = undefined;
 	let tainted =
-		rawLower.includes("<untrusted_data>") ||
+		hasUntrustedDataMarker(rawContent) ||
 		rawLower.includes("tainted_labels") ||
 		rawLower.includes('"tainted":true');
 	let rows = 0;

@@ -18,8 +18,8 @@ import {
 	isCommandSafe,
 } from "./desktopSecurity.js";
 import {
-	executeCommandWithTimeout,
-	resolveDiagnosticCommand,
+	executeCommandArgvWithTimeout,
+	resolveDiagnosticCommandSpec,
 } from "./processExecutionHelper.js";
 import { workstationTasks } from "./taskManager.js";
 
@@ -55,21 +55,26 @@ export async function handleRunWorkstationCommand(
 	context: DentalToolContext,
 ) {
 	if (!checkIsLocalWorkstation(context)) return DESKTOP_DENIED_RESPONSE;
-	const command = resolveDiagnosticCommand(args);
-	if (!command) {
-		return { success: false, error: "Команда не указана или неверный хост." };
-	}
-	if (!isCommandSafe(command)) {
+	if (args.diagnosticTarget === "custom" && args.commandLine && !isCommandSafe(args.commandLine)) {
 		return {
 			success: false,
 			error: "Отказ безопасности: команда содержит потенциально деструктивные конструкции и заблокирована (Red Team Guard).",
 		};
 	}
+	const resolved = resolveDiagnosticCommandSpec(args);
+	if (!resolved.ok) {
+		return { success: false, error: resolved.error };
+	}
+	const { spec } = resolved;
 	const workingDir = args.cwd || process.env.DENTE_DATA_DIR || os.homedir();
 	if (args.isDaemon) {
 		try {
-			const child = spawn(command, { shell: true, cwd: workingDir, windowsHide: true });
-			const task = workstationTasks.register(command, workingDir, child, true);
+			const child = spawn(spec.file, [...spec.args], {
+				shell: false,
+				cwd: workingDir,
+				windowsHide: true,
+			});
+			const task = workstationTasks.register(spec.displayCommand, workingDir, child, true);
 			return {
 				success: true,
 				status: "background",
@@ -84,7 +89,7 @@ export async function handleRunWorkstationCommand(
 		}
 	}
 
-	return await executeCommandWithTimeout(command, workingDir, args.waitMsBeforeAsync ?? 5000);
+	return await executeCommandArgvWithTimeout(spec, workingDir, args.waitMsBeforeAsync ?? 5000);
 }
 
 export const runWorkstationCommandTool: DentalToolEntry<typeof runWorkstationCommandSchema> = {

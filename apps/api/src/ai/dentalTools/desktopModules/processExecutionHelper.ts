@@ -4,12 +4,200 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
+import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { aiLogger } from "../../aiLogger.js";
 import type { RunWorkstationCommandInput } from "./processExecutionTools.js";
+import { ALLOWED_CUSTOM_DIAGNOSTIC_BINARIES } from "./securityConstants.js";
 import { workstationTasks } from "./taskManager.js";
 
 const UTF8_PS_PREFIX = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ";
+
+export interface ResolvedDiagnosticCommandSpec {
+	readonly file: string;
+	readonly args: readonly string[];
+	readonly displayCommand: string;
+}
+
+function tokenizeCommandLine(raw: string): string[] | null {
+	if (!raw || raw.includes("\0") || /[\r\n]/.test(raw)) return null;
+	const tokens: string[] = [];
+	let current = "";
+	let quote: "'" | '"' | null = null;
+	let hasToken = false;
+
+	for (let i = 0; i < raw.length; i += 1) {
+		const ch = raw[i];
+		if (ch === undefined) break;
+		if (quote) {
+			if (ch === quote) {
+				quote = null;
+			} else {
+				current += ch;
+			}
+			continue;
+		}
+		if (ch === '"' || ch === "'") {
+			quote = ch;
+			hasToken = true;
+			continue;
+		}
+		if (ch === ";" || ch === "|" || ch === "&" || ch === "<" || ch === ">" || ch === "`" || ch === "$") {
+			return null;
+		}
+		if (ch === " " || ch === "\t") {
+			if (hasToken) {
+				tokens.push(current);
+				current = "";
+				hasToken = false;
+			}
+			continue;
+		}
+		current += ch;
+		hasToken = true;
+	}
+	if (quote !== null) return null;
+	if (hasToken) tokens.push(current);
+	return tokens.length > 0 ? tokens : null;
+}
+
+export function resolveDiagnosticCommandSpec(
+	args: RunWorkstationCommandInput,
+	platform: NodeJS.Platform = process.platform,
+): { readonly ok: true; readonly spec: ResolvedDiagnosticCommandSpec } | { readonly ok: false; readonly error: string } {
+	const isWin = platform === "win32";
+	const isMac = platform === "darwin";
+
+	if (args.diagnosticTarget === "com_ports") {
+		if (isWin) {
+			const psCmd = `${UTF8_PS_PREFIX}Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description`;
+			return {
+				ok: true,
+				spec: {
+					file: "powershell.exe",
+					args: ["-NoProfile", "-NonInteractive", "-Command", psCmd],
+					displayCommand: `powershell.exe -NoProfile -NonInteractive -Command "${psCmd}"`,
+				},
+			};
+		}
+		const findArgs = isMac
+			? ["/dev", "-maxdepth", "1", "(", "-name", "cu.*", "-o", "-name", "tty.*", ")"]
+			: ["/dev", "-maxdepth", "1", "(", "-name", "ttyUSB*", "-o", "-name", "ttyACM*", ")"];
+		return {
+			ok: true,
+			spec: { file: "find", args: findArgs, displayCommand: `find ${findArgs.join(" ")}` },
+		};
+	}
+
+	if (args.diagnosticTarget === "kkt_service_status") {
+		if (isWin) {
+			const psCmd = `${UTF8_PS_PREFIX}Get-Service -Name *atol*, *kkt*, *shtrih* -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType`;
+			return {
+				ok: true,
+				spec: {
+					file: "powershell.exe",
+					args: ["-NoProfile", "-NonInteractive", "-Command", psCmd],
+					displayCommand: `powershell.exe -NoProfile -NonInteractive -Command "${psCmd}"`,
+				},
+			};
+		}
+		return isMac
+			? { ok: true, spec: { file: "launchctl", args: ["list"], displayCommand: "launchctl list" } }
+			: {
+					ok: true,
+					spec: {
+						file: "systemctl",
+						args: ["list-units", "--type=service", "--all"],
+						displayCommand: "systemctl list-units --type=service --all",
+					},
+			  };
+	}
+
+	if (args.diagnosticTarget === "xray_device_status") {
+		if (isWin) {
+			const psCmd = `${UTF8_PS_PREFIX}Get-PnpDevice -Class USB, Camera -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'vatech|sensor|dental|camera' } | Select-Object FriendlyName, Status, InstanceId`;
+			return {
+				ok: true,
+				spec: {
+					file: "powershell.exe",
+					args: ["-NoProfile", "-NonInteractive", "-Command", psCmd],
+					displayCommand: `powershell.exe -NoProfile -NonInteractive -Command "${psCmd}"`,
+				},
+			};
+		}
+		return isMac
+			? {
+					ok: true,
+					spec: { file: "system_profiler", args: ["SPUSBDataType"], displayCommand: "system_profiler SPUSBDataType" },
+			  }
+			: { ok: true, spec: { file: "lsusb", args: [], displayCommand: "lsusb" } };
+	}
+
+	if (args.diagnosticTarget === "twain_devices") {
+		if (isWin) {
+			const psCmd = `${UTF8_PS_PREFIX}Get-PnpDevice -Class Image -Status OK -ErrorAction SilentlyContinue | Select-Object FriendlyName, Status, InstanceId`;
+			return {
+				ok: true,
+				spec: {
+					file: "powershell.exe",
+					args: ["-NoProfile", "-NonInteractive", "-Command", psCmd],
+					displayCommand: `powershell.exe -NoProfile -NonInteractive -Command "${psCmd}"`,
+				},
+			};
+		}
+		return isMac
+			? {
+					ok: true,
+					spec: {
+						file: "system_profiler",
+						args: ["SPImageCaptureDataType", "SPUSBDataType"],
+						displayCommand: "system_profiler SPImageCaptureDataType SPUSBDataType",
+					},
+			  }
+			: { ok: true, spec: { file: "scanimage", args: ["-L"], displayCommand: "scanimage -L" } };
+	}
+
+	if (args.diagnosticTarget === "ping_printer") {
+		const host = (args.targetHostOrPort || "127.0.0.1").trim();
+		if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(host)) {
+			return { ok: false, error: "Команда не указана или неверный хост." };
+		}
+		const pingArgs = isWin ? ["-n", "2", host] : ["-c", "2", host];
+		const pingBin = isWin ? "ping.exe" : "ping";
+		return {
+			ok: true,
+			spec: { file: pingBin, args: pingArgs, displayCommand: `${pingBin} ${pingArgs.join(" ")}` },
+		};
+	}
+
+	const rawCustom = (args.commandLine || "").trim();
+	if (!rawCustom) {
+		return { ok: false, error: "Команда не указана или неверный хост." };
+	}
+	const tokens = tokenizeCommandLine(rawCustom);
+	if (!tokens || !tokens[0]) {
+		return {
+			ok: false,
+			error: "Отказ безопасности: команда содержит запрещённые символы оболочки или незакрытые кавычки.",
+		};
+	}
+	const fileToken = tokens[0];
+	const baseName = path.basename(fileToken).toLowerCase();
+	if (fileToken !== baseName || !ALLOWED_CUSTOM_DIAGNOSTIC_BINARIES.has(baseName)) {
+		return {
+			ok: false,
+			error: `Отказ безопасности: утилита "${baseName}" не входит в разрешённый список диагностики.`,
+		};
+	}
+	return {
+		ok: true,
+		spec: {
+			file: baseName,
+			args: tokens.slice(1),
+			displayCommand: tokens.join(" "),
+		},
+	};
+}
 
 export function ensureWin32Utf8Command(
 	command: string,
@@ -128,6 +316,24 @@ export type CommandExecutionResult =
 			rawOutput: string;
 	  };
 
+export function executeCommandArgvWithTimeout(
+	spec: ResolvedDiagnosticCommandSpec,
+	workingDir: string,
+	waitMs: number,
+	options?: {
+		signal?: AbortSignal | undefined;
+		hardTimeoutMs?: number | undefined;
+	},
+): Promise<CommandExecutionResult> {
+	return runSpawnedProcessWithTimeout(
+		() => spawn(spec.file, [...spec.args], { shell: false, cwd: workingDir, windowsHide: true }),
+		spec.displayCommand,
+		workingDir,
+		waitMs,
+		options,
+	);
+}
+
 export function executeCommandWithTimeout(
 	command: string,
 	workingDir: string,
@@ -137,12 +343,31 @@ export function executeCommandWithTimeout(
 		hardTimeoutMs?: number | undefined;
 	},
 ): Promise<CommandExecutionResult> {
-	const startTime = Date.now();
 	const effectiveCommand = ensureWin32Utf8Command(command);
+	return runSpawnedProcessWithTimeout(
+		() => spawn(effectiveCommand, { shell: true, cwd: workingDir, windowsHide: true }),
+		effectiveCommand,
+		workingDir,
+		waitMs,
+		options,
+	);
+}
+
+function runSpawnedProcessWithTimeout(
+	spawnProcess: () => ChildProcess,
+	effectiveCommand: string,
+	workingDir: string,
+	waitMs: number,
+	options?: {
+		signal?: AbortSignal | undefined;
+		hardTimeoutMs?: number | undefined;
+	},
+): Promise<CommandExecutionResult> {
+	const startTime = Date.now();
 	return new Promise((resolve) => {
 		let child: ChildProcess;
 		try {
-			child = spawn(effectiveCommand, { shell: true, cwd: workingDir, windowsHide: true });
+			child = spawnProcess();
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			aiLogger.warn("ProcessExecutionHelper", "Failed to spawn workstation command", err, { workingDir });

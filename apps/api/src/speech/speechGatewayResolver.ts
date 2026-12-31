@@ -8,7 +8,7 @@
  */
 
 import { getActiveModelManifestV2 } from "../ai/modelManifestV2.js";
-import { AiPrivacyBlockedError, type AiPrivacyMode } from "../ai/privacy/index.js";
+import { AiPrivacyBlockedError, isRfOrLocalUrl, type AiPrivacyMode } from "../ai/privacy/index.js";
 import { resolveActiveCloudflareWhisperModel } from "../ai/router/manifestCascadeHelper.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
@@ -61,20 +61,111 @@ export function buildSealedSpeechAuthHeaders(
 	return headers;
 }
 
-export function isDirectGoogleHost(rawUrl: string): boolean {
+const ALLOWED_GATEWAY_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
+const ALLOWED_HTTP_PROTOCOLS = new Set(["http:", "https:"]);
+const ALLOWED_WS_PROTOCOLS = new Set(["ws:", "wss:"]);
+
+function parseAllowedUrl(rawUrl: string, allowedProtocols: ReadonlySet<string>): URL | null {
 	try {
-		const host = new URL(rawUrl).hostname.toLowerCase();
-		return (
-			host === "generativelanguage.googleapis.com" ||
-			host.endsWith(".googleapis.com")
-		);
+		const parsed = new URL(rawUrl.trim());
+		if (!allowedProtocols.has(parsed.protocol)) {
+			return null;
+		}
+		return parsed;
 	} catch (err: unknown) {
 		logger.debug(
 			{ err: safeLogError(err) },
-			"Failed to parse URL while checking direct Google host",
+			"Failed to parse URL while validating speech endpoint",
 		);
-		return false;
+		return null;
 	}
+}
+
+function isKnownDirectPolishHost(rawUrl: string): boolean {
+	const parsed = parseAllowedUrl(rawUrl, ALLOWED_HTTP_PROTOCOLS);
+	if (!parsed) return false;
+	const host = parsed.hostname.toLowerCase();
+	return (
+		host === "api.openai.com" ||
+		host === "api.groq.com" ||
+		host === "generativelanguage.googleapis.com" ||
+		host.endsWith(".googleapis.com")
+	);
+}
+
+function resolveTrustedGatewayOrigins(
+	privacyMode?: AiPrivacyMode | undefined,
+): {
+	readonly httpOrigins: Set<string>;
+	readonly wsOrigins: Set<string>;
+	readonly rfHttpOrigins: Set<string>;
+	readonly rfWsOrigins: Set<string>;
+} {
+	const httpOrigins = new Set<string>();
+	const wsOrigins = new Set<string>();
+	const rfHttpOrigins = new Set<string>();
+	const rfWsOrigins = new Set<string>();
+	const manifest = getActiveModelManifestV2();
+
+	const addCandidate = (raw: string | null | undefined, isRf: boolean): void => {
+		const trimmed = raw?.trim();
+		if (!trimmed) return;
+		try {
+			const parsed = parseGatewayBaseUrl(trimmed);
+			if (isRf) {
+				rfHttpOrigins.add(parsed.origin);
+				rfWsOrigins.add(parsed.wsOrigin);
+			}
+			if (privacyMode !== "rf_only" || isRf) {
+				httpOrigins.add(parsed.origin);
+				wsOrigins.add(parsed.wsOrigin);
+			}
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err) },
+				"Ignoring invalid trusted gateway URL candidate",
+			);
+		}
+	};
+
+	addCandidate(process.env.DENTE_RF_AI_GATEWAY_URL, true);
+	addCandidate(process.env.DENTE_RF_GATEWAY_URL, true);
+	addCandidate(manifest.rfRelayBaseUrl, true);
+	addCandidate(process.env.DENTE_AI_GATEWAY_URL, false);
+	addCandidate(manifest.sealedRelayBaseUrl, false);
+
+	return { httpOrigins, wsOrigins, rfHttpOrigins, rfWsOrigins };
+}
+
+function matchTrustedSealedGatewayOrigin(
+	rawUrl: string,
+	channel: "http" | "ws",
+	privacyMode?: AiPrivacyMode | undefined,
+): "sealed_gateway" | "rf_gateway" | null {
+	const allowedProtocols = channel === "ws" ? ALLOWED_WS_PROTOCOLS : ALLOWED_HTTP_PROTOCOLS;
+	const parsed = parseAllowedUrl(rawUrl, allowedProtocols);
+	if (!parsed || parsed.username || parsed.password) {
+		return null;
+	}
+	const trusted = resolveTrustedGatewayOrigins(privacyMode);
+	if (channel === "ws") {
+		if (trusted.rfWsOrigins.has(parsed.origin)) return "rf_gateway";
+		if (trusted.wsOrigins.has(parsed.origin)) return "sealed_gateway";
+		return null;
+	}
+	if (trusted.rfHttpOrigins.has(parsed.origin)) return "rf_gateway";
+	if (trusted.httpOrigins.has(parsed.origin)) return "sealed_gateway";
+	return null;
+}
+
+export function isDirectGoogleHost(rawUrl: string): boolean {
+	const parsed = parseAllowedUrl(rawUrl, ALLOWED_GATEWAY_PROTOCOLS);
+	if (!parsed) return false;
+	const host = parsed.hostname.toLowerCase();
+	return (
+		host === "generativelanguage.googleapis.com" ||
+		host.endsWith(".googleapis.com")
+	);
 }
 
 export function parseGatewayBaseUrl(rawBaseUrl: string): {
@@ -83,6 +174,9 @@ export function parseGatewayBaseUrl(rawBaseUrl: string): {
 	readonly prefix: string;
 } {
 	const parsed = new URL(rawBaseUrl.trim());
+	if (!ALLOWED_GATEWAY_PROTOCOLS.has(parsed.protocol)) {
+		throw new Error(`UNSUPPORTED_GATEWAY_PROTOCOL: ${parsed.protocol}`);
+	}
 	const wsProtocol =
 		parsed.protocol === "http:" || parsed.protocol === "ws:" ? "ws:" : "wss:";
 	const wsOrigin = `${wsProtocol}//${parsed.host}`;
@@ -164,15 +258,46 @@ export function resolveSpeechGeminiLiveWsEndpoint(options?: {
 	const directAllowed = shouldUseDirectEndpoint(options);
 
 	if (explicit) {
+		const parsedExplicit = parseAllowedUrl(explicit, ALLOWED_WS_PROTOCOLS);
+		if (!parsedExplicit) {
+			throw new Error("UNSUPPORTED_SPEECH_WS_PROTOCOL");
+		}
 		const isDirectGoogle = isDirectGoogleHost(explicit);
-		if (!isDirectGoogle || directAllowed) {
-			const isSealed = !isDirectGoogle;
+		if (isDirectGoogle) {
+			if (directAllowed) {
+				return {
+					url: explicit,
+					mode: "direct",
+					usesSealedGateway: false,
+					allowsQueryApiKey: true,
+					providerHost: parsedExplicit.hostname.toLowerCase(),
+				};
+			}
+		} else {
+			const trustedMode = matchTrustedSealedGatewayOrigin(
+				explicit,
+				"ws",
+				options?.privacyMode,
+			);
+			if (trustedMode !== null) {
+				return {
+					url: explicit,
+					mode: trustedMode,
+					usesSealedGateway: true,
+					allowsQueryApiKey: false,
+					providerHost: parsedExplicit.hostname.toLowerCase(),
+				};
+			}
+			// Never leak DENTE_AI_GATEWAY_TOKEN to arbitrary explicit WebSocket endpoints.
+			if (!directAllowed) {
+				throw new Error("UNTRUSTED_SPEECH_GATEWAY_ENDPOINT");
+			}
 			return {
 				url: explicit,
-				mode: isSealed ? "sealed_gateway" : "direct",
-				usesSealedGateway: isSealed,
-				allowsQueryApiKey: isDirectGoogle && directAllowed,
-				providerHost: safeHostname(explicit),
+				mode: "direct",
+				usesSealedGateway: false,
+				allowsQueryApiKey: false,
+				providerHost: parsedExplicit.hostname.toLowerCase(),
 			};
 		}
 	}
@@ -307,6 +432,9 @@ export function resolveSpeechAudioTranscriptionsEndpoint(options: {
 			};
 		}
 		const accountId = (options.cloudflareAccountId ?? "").trim();
+		if (!accountId) {
+			throw new Error("CLOUDFLARE_ACCOUNT_ID_REQUIRED");
+		}
 		const model = (
 			options.cloudflareModel?.trim() || resolveActiveCloudflareWhisperModel()
 		).trim();
@@ -350,26 +478,39 @@ export function resolveSpeechPolishBaseUrl(options: {
 	}
 	const explicit = options.explicitBaseUrl?.trim().replace(/\/+$/, "");
 	if (explicit) {
-		const isDirectKnown =
-			explicit.includes("api.openai.com") ||
-			explicit.includes("api.groq.com") ||
-			explicit.includes("generativelanguage.googleapis.com");
-		if (isDirectKnown && options.privacyMode === "rf_only") {
+		const parsedExplicit = parseAllowedUrl(explicit, ALLOWED_HTTP_PROTOCOLS);
+		if (!parsedExplicit) {
+			throw new Error("UNSUPPORTED_SPEECH_POLISH_PROTOCOL");
+		}
+		const isDirectKnown = isKnownDirectPolishHost(explicit);
+		const trustedMode = isDirectKnown
+			? null
+			: matchTrustedSealedGatewayOrigin(explicit, "http", options.privacyMode);
+		if (options.privacyMode === "rf_only" && (isDirectKnown || (trustedMode === null && !isRfOrLocalUrl(explicit)))) {
 			throw new AiPrivacyBlockedError(
 				"AI_PRIVACY_RF_ONLY_BLOCKED",
-				`Прямой адрес "${safeHostname(explicit) ?? "unknown"}" запрещён в режиме хранения данных в РФ.`,
+				`Прямой адрес "${parsedExplicit.hostname.toLowerCase()}" запрещён в режиме хранения данных в РФ.`,
 				"rf_only",
 				options.provider,
 			);
 		}
 		const directAllowed = shouldUseDirectEndpoint(options);
+		if (trustedMode !== null) {
+			return {
+				url: explicit,
+				mode: trustedMode,
+				usesSealedGateway: true,
+				allowsQueryApiKey: false,
+				providerHost: parsedExplicit.hostname.toLowerCase(),
+			};
+		}
 		if (!isDirectKnown || directAllowed) {
 			return {
 				url: explicit,
-				mode: isDirectKnown ? "direct" : "sealed_gateway",
-				usesSealedGateway: !isDirectKnown,
+				mode: "direct",
+				usesSealedGateway: false,
 				allowsQueryApiKey: false,
-				providerHost: safeHostname(explicit),
+				providerHost: parsedExplicit.hostname.toLowerCase(),
 			};
 		}
 	}

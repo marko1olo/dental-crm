@@ -2,12 +2,7 @@ import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify
 import { z } from "zod";
 import {
 	DEFAULT_STT_PACKAGES_2026,
-	ModelManifestLlmRouteSchema,
 	ModelManifestSlotEntrySchema,
-	ModelProviderDefaultsSchema,
-	SttPackageManifestEntrySchema,
-	ThirdPartySttModelsSchema,
-	modelEndpointDescriptorSchema,
 	type ModelAvailabilityEntry,
 	type ModelAvailabilityStatus,
 	type ModelAvailabilitySummary,
@@ -18,8 +13,11 @@ import {
 } from "@dental/shared";
 import {
 	ModelCapabilitiesEntrySchema,
-	ModelCapabilitiesMapSchema,
+	ModelManifestV2Schema,
+	ModelPricingKopecksEntrySchema,
+	canonicalizeManifestJson,
 	type ModelCapabilitiesEntry,
+	type ModelPricingKopecksEntry,
 } from "@dental/shared/ai";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
@@ -34,17 +32,9 @@ import { AiByokKeyRequiredError } from "./privacy/aiQuotaService.js";
 
 const logger = createApiLogger("modelManifestV2");
 
-export const modelPricingKopecksEntrySchema = z
-	.object({
-		inputPer1M: z.number().finite().nonnegative(),
-		cachedInputPer1M: z.number().finite().nonnegative(),
-		outputPer1M: z.number().finite().nonnegative(),
-	})
-	.strict();
+export const modelPricingKopecksEntrySchema = ModelPricingKopecksEntrySchema;
 
-export type ModelPricingKopecksEntry = z.infer<
-	typeof modelPricingKopecksEntrySchema
->;
+export type { ModelPricingKopecksEntry };
 
 export const modelCapabilitiesEntrySchema = ModelCapabilitiesEntrySchema;
 
@@ -52,45 +42,7 @@ export type { ModelCapabilitiesEntry };
 
 export const modelManifestSlotSchema = ModelManifestSlotEntrySchema;
 
-export const modelManifestV2Schema = z
-	.object({
-		manifestVersion: z.literal(2),
-		manifestSeq: z.number().int().min(1),
-		issuedAtIso: z.string().min(10),
-		serverNowIso: z.string().min(10).nullable().optional(),
-		validUntilIso: z.string().min(10).nullable().optional(),
-		expiresAtIso: z.string().min(10).nullable().optional(),
-		sealedRelayBaseUrl: z.string().url().nullable().optional(),
-		rfRelayBaseUrl: z.string().url().nullable().optional(),
-		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
-		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
-		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
-		thirdPartyStt: ThirdPartySttModelsSchema.optional(),
-		providerDefaults: ModelProviderDefaultsSchema.optional(),
-		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
-		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
-		modelCapabilities: ModelCapabilitiesMapSchema.optional(),
-		pricingKopecksPer1M: z
-			.record(z.string().min(1).max(160), modelPricingKopecksEntrySchema)
-			.optional(),
-		slots: z
-			.object({
-				chairside_fast: modelManifestSlotSchema,
-				clinical_reasoning: modelManifestSlotSchema,
-				clinical_vision: modelManifestSlotSchema,
-				flagship_vision_critic: modelManifestSlotSchema,
-				photo_triage_vision: modelManifestSlotSchema.optional(),
-				rf_chairside_fast: modelManifestSlotSchema,
-				rf_clinical_vision: modelManifestSlotSchema,
-				stt_cloud_live: modelManifestSlotSchema.optional(),
-				stt_local_on_device: modelManifestSlotSchema.optional(),
-				tts_cloud: modelManifestSlotSchema.optional(),
-				stt_live_translate: modelManifestSlotSchema.optional(),
-			})
-			.strict(),
-		ed25519SignatureBase64: z.string().optional(),
-	})
-	.strict();
+export const modelManifestV2Schema = ModelManifestV2Schema;
 
 export type ModelManifestV2 = z.infer<typeof modelManifestV2Schema>;
 export type ModelManifestSlotKey = keyof ModelManifestV2["slots"];
@@ -338,10 +290,24 @@ const manifestCache = new BoundedTtlMap<string, ModelManifestV2>({
 });
 
 const DEFAULT_MANIFEST_CACHE_KEY = "active_manifest_v2";
+const manifestHashCache = new BoundedTtlMap<string, string>({
+	maxEntries: 8,
+	ttlMs: 6 * 60 * 60_000,
+});
 
 function canonicalManifestPayload(manifest: Record<string, unknown>): string {
+	return canonicalizeManifestJson(manifest);
+}
+
+function legacyUnsortedManifestPayload(manifest: Record<string, unknown>): string {
 	const { ed25519SignatureBase64: _sig, ...unsigned } = manifest;
 	return JSON.stringify(unsigned);
+}
+
+function computeCanonicalManifestSha256(manifest: ModelManifestV2): string {
+	return createHash("sha256")
+		.update(canonicalManifestPayload({ ...manifest }), "utf8")
+		.digest("hex");
 }
 
 export function verifyModelManifestV2Signature(
@@ -361,16 +327,24 @@ export function verifyModelManifestV2Signature(
 		const pubKey = createPublicKey(publicKeyPem);
 		const sigBytes = Buffer.from(manifest.ed25519SignatureBase64, "base64");
 		if (rawCandidate && typeof rawCandidate === "object" && !Array.isArray(rawCandidate)) {
-			const rawBytes = Buffer.from(
-				canonicalManifestPayload({ ...rawCandidate }),
-				"utf8",
-			);
-			if (verify(null, rawBytes, pubKey, sigBytes)) {
+			const rawRecord = { ...rawCandidate };
+			const sortedRawBytes = Buffer.from(canonicalManifestPayload(rawRecord), "utf8");
+			if (verify(null, sortedRawBytes, pubKey, sigBytes)) {
+				return true;
+			}
+			// Backwards compatibility for signed wire payloads emitted before recursive key sorting
+			// (e.g. cloud-relay manifestSigner). Still cryptographically authenticates exact received bytes.
+			const legacyRawBytes = Buffer.from(legacyUnsortedManifestPayload(rawRecord), "utf8");
+			if (verify(null, legacyRawBytes, pubKey, sigBytes)) {
 				return true;
 			}
 		}
-		const payloadBytes = Buffer.from(canonicalManifestPayload({ ...manifest }), "utf8");
-		return verify(null, payloadBytes, pubKey, sigBytes);
+		const sortedManifestBytes = Buffer.from(canonicalManifestPayload({ ...manifest }), "utf8");
+		if (verify(null, sortedManifestBytes, pubKey, sigBytes)) {
+			return true;
+		}
+		const legacyManifestBytes = Buffer.from(legacyUnsortedManifestPayload({ ...manifest }), "utf8");
+		return verify(null, legacyManifestBytes, pubKey, sigBytes);
 	} catch (err: unknown) {
 		// Fail closed on malformed keys/signatures
 		logger.warn(
@@ -391,20 +365,33 @@ export function applyModelManifestV2(
 	},
 ): ModelManifestV2 {
 	const parsed = modelManifestV2Schema.parse(rawManifest);
+	const mustVerify = Boolean(options?.publicKeyPem || options?.requireSignature);
 	if (options?.requireSignature && !parsed.ed25519SignatureBase64) {
 		throw new Error("MANIFEST_SIGNATURE_REQUIRED");
 	}
-	if (
-		(options?.publicKeyPem || options?.requireSignature) &&
-		!verifyModelManifestV2Signature(parsed, options?.publicKeyPem, rawManifest)
-	) {
+	const signatureVerified = mustVerify
+		? verifyModelManifestV2Signature(parsed, options?.publicKeyPem, rawManifest)
+		: false;
+	if (mustVerify && !signatureVerified) {
 		throw new Error("MANIFEST_SIGNATURE_INVALID");
 	}
-	const current = getActiveModelManifestV2();
+	const cachedActive = manifestCache.get(DEFAULT_MANIFEST_CACHE_KEY);
+	const current = cachedActive ?? SEED_MODEL_MANIFEST_V2;
+	const nextHash = computeCanonicalManifestSha256(parsed);
 	if (parsed.manifestSeq < current.manifestSeq) {
 		throw new Error(
 			`MANIFEST_ROLLBACK_BLOCKED: seq ${parsed.manifestSeq} < active ${current.manifestSeq}`,
 		);
+	}
+	if (cachedActive && parsed.manifestSeq === cachedActive.manifestSeq) {
+		const activeHash =
+			manifestHashCache.get(DEFAULT_MANIFEST_CACHE_KEY) ??
+			computeCanonicalManifestSha256(cachedActive);
+		if (nextHash !== activeHash) {
+			throw new Error(
+				`MANIFEST_ROLLBACK_BLOCKED: same seq ${parsed.manifestSeq} with conflicting payload hash`,
+			);
+		}
 	}
 	if (parsed.expiresAtIso) {
 		const expiresMs = Date.parse(parsed.expiresAtIso);
@@ -417,8 +404,11 @@ export function applyModelManifestV2(
 		}
 	}
 	manifestCache.set(DEFAULT_MANIFEST_CACHE_KEY, parsed);
-	registerSealedRelayUrl(parsed.sealedRelayBaseUrl);
-	registerSealedRelayUrl(parsed.rfRelayBaseUrl);
+	manifestHashCache.set(DEFAULT_MANIFEST_CACHE_KEY, nextHash);
+	if (signatureVerified) {
+		registerSealedRelayUrl(parsed.sealedRelayBaseUrl);
+		registerSealedRelayUrl(parsed.rfRelayBaseUrl);
+	}
 	return parsed;
 }
 
@@ -792,7 +782,7 @@ export function buildModelAvailabilitySummary(input: {
 		syncSource: input.syncSource ?? "seed_fallback",
 		onlineState,
 		clockOffsetMs: Math.trunc(input.clockOffsetMs ?? 0),
-		signatureVerified: input.signatureVerified ?? true,
+		signatureVerified: input.signatureVerified ?? false,
 		sealedKeysConfigured: input.sealedKeysConfigured ?? false,
 		byokKeysConfigured: input.byokKeysConfigured ?? false,
 		sealedRelayBaseUrl:
@@ -940,6 +930,7 @@ export function resolveDefaultRfModelFromManifest(
 
 export function resetModelManifestV2Cache(): void {
 	manifestCache.delete(DEFAULT_MANIFEST_CACHE_KEY);
+	manifestHashCache.delete(DEFAULT_MANIFEST_CACHE_KEY);
 }
 
 export interface SealedAiGatewayRouteInput {
