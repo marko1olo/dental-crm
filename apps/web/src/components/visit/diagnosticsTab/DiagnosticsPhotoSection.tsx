@@ -1,5 +1,5 @@
 import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
-import { Camera, Loader2, Plus, QrCode, RefreshCw, Save } from "lucide-react";
+import { AlertCircle, Camera, Loader2, Plus, QrCode, RefreshCw, Save } from "lucide-react";
 import React from "react";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard } from "./DiagnosticsStudyCard";
@@ -130,9 +130,12 @@ export function DiagnosticsPhotoSection({
 					<div
 						role="alert"
 						data-testid="visit-photo-protocol-error"
-						className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+						className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-line)] text-xs text-[var(--bad-fg)]"
 					>
-						<span>{photoProtocolError}</span>
+						<span className="min-w-0 flex-1 flex items-center gap-1.5">
+							<AlertCircle className="w-4 h-4 text-current shrink-0" />
+							<span>{photoProtocolError}</span>
+						</span>
 						{onRetryLoadPhotoProtocol && (
 							<DenteButton
 								type="button"

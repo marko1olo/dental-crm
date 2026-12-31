@@ -52,31 +52,31 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 		hasNonNormSomaticText(activePat?.somaticNotes) ||
 		hasNonNormSomaticText(activePat?.concomitantDiseases);
 	const iconBg = totalCriticalAlerts
-		? "bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/40"
+		? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
 		: hasAlerts
-			? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700"
-			: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
+			? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
+			: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]";
 
 	return (
 		<>
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[var(--line,#e2e8f0)] dark:border-slate-800">
+			<div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-[var(--line)]">
 				<div className="flex items-center gap-3">
-					<div className={`flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl border shrink-0 transition-colors ${iconBg}`}>
+					<div className={`flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl border shrink-0 transition-colors ${iconBg}`}>
 						{!hasAlerts ? (
-							<ShieldCheck className="w-5 h-5" />
+							<ShieldCheck className="w-5 h-5 text-current shrink-0" />
 						) : totalCriticalAlerts ? (
-							<ShieldAlert className="w-5 h-5" />
+							<ShieldAlert className="w-5 h-5 text-current shrink-0" />
 						) : (
-							<Stethoscope className="w-5 h-5" />
+							<Stethoscope className="w-5 h-5 text-current shrink-0" />
 						)}
 					</div>
 					<div className="min-w-0">
-						<h3 className="text-sm sm:text-base font-bold text-[var(--ink,#0f172a)] dark:text-white m-0">
+						<h3 className="text-sm md:text-base font-bold text-[var(--ink)] m-0">
 							Клинический анамнез и безопасность пациента
 						</h3>
-						<p className="text-xs text-[var(--muted,#64748b)] m-0">
+						<p className="text-xs text-[var(--muted)] m-0">
 							{activePat?.fullName ? `${activePat.fullName} • ` : ""}
-							Медицинская карта: аллергены, соматические стоп-факторы, переносимость анестезии
+							Медицинская карта: аллергены, соматические особенности, переносимость анестезии
 						</p>
 					</div>
 				</div>
@@ -91,7 +91,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						data-testid="btn-open-stomt-templates-anamnesis"
 						title="Открыть каталог клинических шаблонов (терапия, ортопедия, хирургия, имплантология, пародонтология)"
 						data-catalog-source="Клинические шаблоны DENTE"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-current" />}
 					>
 						<span>{`Шаблоны (${CLINICAL_TEMPLATES_COUNT_LABEL})`}</span>
 					</DenteButton>
@@ -108,7 +108,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 								? "Заполнить осмотр по норме — сохранённые аллергии и особенности останутся в карте"
 								: "Зафиксировать физиологическую норму: соматически здоров, аллергоанамнез не отягощён"
 						}
-						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
+						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-current" />}
 					>
 						<span>Норма</span>
 					</DenteButton>
@@ -121,7 +121,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						className="anamnesis-top-btn anamnesis-top-btn--secondary max-md:min-h-[44px]"
 						data-testid="btn-apply-anamnesis-to-diary"
 						title="Перенести данные в дневник приёма и синхронизировать с ЭМК"
-						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-400" />}
+						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-current" />}
 					>
 						<span>В дневник приёма</span>
 					</DenteButton>

@@ -276,7 +276,7 @@ export function EmkServicesSection({
 					<div className="pt-2.5 border-t border-[var(--line)]">
 						<div className="flex items-center justify-between gap-1 mb-1.5">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-								<Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+								<Zap className="w-3.5 h-3.5 text-[var(--warn-fg)] shrink-0" />
 								Стандартные клинические пакеты:
 							</span>
 							<span className="text-[10px] text-[var(--ink-muted)]">Каталог услуг</span>
@@ -331,7 +331,7 @@ export function EmkServicesSection({
 						<Boxes size={14} className="text-[var(--teal-text)] shrink-0" />
 						<span>Списание материалов по услуге</span>
 					</div>
-					<span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 font-semibold">
+					<span className="text-[10px] font-sans px-2 py-0.5 rounded-md bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] font-semibold whitespace-nowrap shrink-0">
 						Автосписание материалов
 					</span>
 				</div>

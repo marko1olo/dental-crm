@@ -28,18 +28,18 @@ export const SomaticSafetyBanner: React.FC<SomaticSafetyBannerProps> = ({
 
 		return (
 			<div
-				className="flex items-center gap-3 p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--ink)] text-xs shadow-xs select-none"
+				className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] text-xs shadow-xs"
 				data-testid="visit-anamnesis-critical-alert"
-				role="alert"
-				title="Клинические стоп-факторы безопасности у кресла (Медицинская карта приёма)"
+				role="status"
+				title="Записи об аллергиях и соматических особенностях из медицинской карты"
 			>
-				<AlertOctagon className="w-5 h-5 text-[var(--danger)] shrink-0" />
+				<AlertOctagon className="w-5 h-5 text-current shrink-0" />
 				<div className="flex flex-col gap-0.5 min-w-0">
-					<span className="font-bold text-[var(--danger)]">
-						Клинические стоп-факторы безопасности у кресла:
+					<span className="font-semibold text-[var(--bad-fg)]">
+						В карте отмечены особенности:
 					</span>
-					<span className="text-[11.5px] text-[var(--ink-muted)]">
-						{allergyStr}{risksStr}Обязательна коррекция местного анестетика, профилактика анафилаксии, оценка риска кровотечения и остеонекроза челюсти (БОНЧ).
+					<span className="text-[11.5px] text-[var(--ink-2)]">
+						{allergyStr}{risksStr}Учтите при выборе анестетика и плана лечения.
 					</span>
 				</div>
 			</div>
@@ -50,12 +50,12 @@ export const SomaticSafetyBanner: React.FC<SomaticSafetyBannerProps> = ({
 		const allergySuffix = selectedAllergyCount > 0 ? `; Аллергии: ${Object.keys(selectedAllergies).join(", ")}` : "";
 		return (
 			<div
-				className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 text-xs font-semibold"
+				className="flex items-center gap-2.5 p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs font-medium"
 				data-testid="visit-anamnesis-alert-banner"
 			>
-				<AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-				<span>
-					Отмечены соматические особенности: {selectedRisks.join(", ")}{allergySuffix}. Учитывать при премедикации и выборе концентрации вазоконстриктора.
+				<AlertCircle className="w-4 h-4 text-current shrink-0" />
+				<span className="min-w-0">
+					Отмечены особенности: {selectedRisks.join(", ")}{allergySuffix}. Учитывайте при выборе анестетика и плана лечения.
 				</span>
 			</div>
 		);

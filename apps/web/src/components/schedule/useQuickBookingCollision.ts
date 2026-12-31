@@ -5,8 +5,9 @@ import {
   formatShortEntityCode,
   getPatientActiveLabStatus,
   type MinimalLabOrderForSchedule,
-  resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { useAppStore } from "../../store/appStore";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import { checkAppointmentResourceCollision } from "../../utils/scheduleCollisionUtils";
 import { fetchPatientLabOrdersForSchedule } from "../../services/scheduleApi";
@@ -60,6 +61,12 @@ export function useQuickBookingCollision({
   toLocal,
 }: UseQuickBookingCollisionParams) {
   const [fetchedPatientLabOrders, setFetchedPatientLabOrders] = useState<readonly MinimalLabOrderForSchedule[]>([]);
+  const activeClinicId = useAppStore((s) => s.activeClinicId);
+  const clinicTimezone = useEffectiveClinicTimezone(
+    activeClinicId && activeClinicId !== "all"
+      ? undefined
+      : dashboard?.clinicSettings?.profile?.timezone,
+  );
 
   useEffect(() => {
     if (!patientId || !UUID_REGEX.test(patientId) || isDemoShowcaseMode()) {
@@ -180,6 +187,7 @@ export function useQuickBookingCollision({
         labOrders,
         patientId,
         startsAtIso,
+        clinicTimezone,
       );
       if (
         activeLabStatus &&
@@ -188,10 +196,6 @@ export function useQuickBookingCollision({
       ) {
         const dueMs = Date.parse(activeLabStatus.dueDateIso);
         if (Number.isFinite(dueMs) && startMs < dueMs) {
-          const clinicTimezone = resolveValidIanaTimeZone(
-            dashboard?.clinicSettings?.profile?.timezone,
-            "Europe/Moscow",
-          );
           const dueYmd = /^\d{4}-\d{2}-\d{2}$/.test(activeLabStatus.dueDateIso.trim())
             ? activeLabStatus.dueDateIso.trim()
             : formatDateKeyInTimeZone(dueMs, clinicTimezone);
@@ -235,7 +239,7 @@ export function useQuickBookingCollision({
     dashboard?.clinicSettings?.chairs,
     dashboard?.patients,
     dashboard?.labOrders,
-    dashboard?.clinicSettings?.profile?.timezone,
+    clinicTimezone,
     fetchedPatientLabOrders,
   ]);
 

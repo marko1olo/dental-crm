@@ -63,13 +63,13 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 		<div
 			className={`p-4 rounded-xl border transition-all ${
 				isVisitPaid
-					? "border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/20"
+					? "border-[var(--ok-border)] bg-[var(--ok-bg)]"
 					: "border-[var(--line)] bg-[var(--paper-soft)]"
 			}`}
 			data-testid="chairside-pos-block"
 		>
 			<div
-				className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+				className={`flex flex-col md:flex-row md:items-center justify-between gap-3 ${
 					isVisitPaid || showChairsidePaymentControls || (!isVisitPaid && consumablesReconciliation?.hasUnbilled)
 						? "pb-3 border-b border-[var(--line)]"
 						: ""
@@ -77,23 +77,23 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 			>
 				<div className="flex items-center gap-3">
 					<div
-						className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0 ${
+						className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0 border ${
 							isVisitPaid
-								? "bg-emerald-600 text-white shadow-xs"
-								: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--line)]"
+								? "bg-[var(--paper)] text-[var(--ok-fg)] border-[var(--ok-border)] shadow-xs"
+								: "bg-[var(--teal-surface)] text-[var(--teal-text)] border-[var(--line)]"
 						}`}
 					>
-						{isVisitPaid ? <CheckCircle2 className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />}
+						{isVisitPaid ? <CheckCircle2 className="w-5 h-5 text-current shrink-0" /> : <CreditCard className="w-5 h-5 text-current shrink-0" />}
 					</div>
 					<div>
-						<h4 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
+						<h4 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2 flex-wrap">
 							{sectionTitle}
 							{isVisitPaid && (
 								<span
-									className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white"
+									className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--paper)] text-[var(--ok-fg)] border border-[var(--ok-border)] whitespace-nowrap"
 									data-testid="chairside-paid-badge"
 								>
-									<Check className="w-3 h-3 stroke-[3]" />
+									<Check className="w-3 h-3 stroke-[3] text-current shrink-0" />
 									Чек выдан
 								</span>
 							)}
@@ -102,7 +102,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 					</div>
 				</div>
 
-				<div className="flex items-baseline sm:items-end flex-col">
+				<div className="flex items-baseline md:items-end flex-col">
 					<span className="text-xs text-[var(--muted)] font-medium">
 						{isVisitPaid
 							? "Оплаченная сумма:"
@@ -111,8 +111,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 								: "Сумма по смете:"}
 					</span>
 					<span
-						className={`dente-money text-xl sm:text-2xl font-black ${
-							isVisitPaid ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--ink)]"
+						className={`dente-money text-xl md:text-2xl font-black ${
+							isVisitPaid ? "text-[var(--ok-fg)]" : "text-[var(--ink)]"
 						}`}
 						data-testid="chairside-total-due"
 					>
@@ -124,13 +124,13 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 			{/* Детектив расходников (Leak-Proof Billing & Consumables Detective) */}
 			{!isVisitPaid && consumablesReconciliation?.hasUnbilled && (
 				<div
-					className="mt-3 p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 dark:bg-amber-950/20 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-in fade-in duration-150"
+					className="mt-3 p-3 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] text-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 animate-in fade-in duration-150"
 					data-testid="unbilled-consumables-alert"
 				>
-					<div className="flex items-start sm:items-center gap-2 min-w-0">
-						<Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+					<div className="flex items-start md:items-center gap-2 min-w-0">
+						<Lightbulb className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5 md:mt-0" />
 						<div className="text-[var(--ink)] leading-snug">
-							<span className="font-semibold text-amber-700 dark:text-amber-300">
+							<span className="font-semibold text-[var(--warn-fg)]">
 								В дневнике зафиксировано, но не включено в счёт:
 							</span>{" "}
 							<span className="text-[var(--ink)]">
@@ -159,8 +159,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 
 			{isVisitPaid ? (
 				<div className="mt-3 flex items-center justify-between flex-wrap gap-2 pt-1 text-xs">
-					<div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
-						<CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+					<div className="flex items-center gap-2 text-[var(--ok-fg)] font-semibold">
+						<CheckCircle2 className="w-4 h-4 text-current shrink-0" />
 						<span>Оплата приёма принята · Чек сформирован и выдан</span>
 					</div>
 					{canUseChairsidePos && (

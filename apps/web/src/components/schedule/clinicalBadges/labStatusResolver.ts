@@ -61,6 +61,7 @@ export function resolveAppointmentLabStatus(
 	appointment?: Appointment | null,
 	explicitLabOrder?: AppointmentLabStatusInfo | Record<string, unknown> | null | undefined,
 	referenceDate: Date | string = new Date(),
+	clinicTimezone?: string | undefined,
 ): AppointmentLabStatusInfo | null {
 	if (!appointment && !explicitLabOrder) return null;
 
@@ -104,7 +105,7 @@ export function resolveAppointmentLabStatus(
 			: null);
 
 	if (candidate) {
-		return evaluateAppointmentLabStatus(candidate, referenceDate);
+		return evaluateAppointmentLabStatus(candidate, referenceDate, clinicTimezone);
 	}
 
 	return null;

@@ -233,7 +233,7 @@ export function PatientMemoPrintModal({
 		>
 			<div className="space-y-4">
 				{/* 3 Memo Selector Tabs */}
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					{POST_OP_PATIENT_MEMOS.map((memo) => {
 						const isSelected = selectedMemoId === memo.id;
 						const MemoIcon =
@@ -338,16 +338,16 @@ export function PatientMemoPrintModal({
 							</div>
 						</div>
 
-						<div className="p-3 rounded-xl bg-rose-500/10 print:bg-rose-50 border border-rose-500/30 print:border-rose-200 space-y-1.5 text-[var(--ink)] print:text-slate-900">
-							<div className="text-xs font-extrabold text-rose-600 dark:text-rose-300 print:text-rose-900 flex items-center gap-1.5">
-								<AlertTriangle size={15} className="text-rose-500 print:text-rose-600" />
+						<div className="p-3 rounded-xl bg-[var(--bad-bg)] print:bg-[#fff1f2] border border-[var(--bad-line)] print:border-[#fecdd3] space-y-1.5 text-[var(--bad-fg)] print:text-[#0f172a]">
+							<div className="text-xs font-extrabold text-[var(--bad-fg)] print:text-[#9f1239] flex items-center gap-1.5">
+								<AlertTriangle size={15} className="text-current shrink-0" />
 								<span>
 									{resolvedClinicPhone
 										? `Срочно связаться с клиникой (${resolvedClinicPhone}) при:`
 										: "Срочно связаться с клиникой при:"}
 								</span>
 							</div>
-							<ul className="m-0 pl-4 text-xs text-rose-700 dark:text-rose-200 print:text-rose-900 space-y-1 font-medium">
+							<ul className="m-0 pl-4 text-xs text-[var(--bad-fg)] print:text-[#881337] space-y-1 font-medium">
 								{(activeMemo?.urgentTriggers ?? []).map((t, idx) => (
 									<li key={idx}>• {t}</li>
 								))}

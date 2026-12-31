@@ -5,7 +5,6 @@ import {
   formatShortEntityCode,
   generateUuidV7,
   getVitaShadeHex,
-  resolveValidIanaTimeZone,
 } from "@dental/shared";
 import {
   AlertTriangle,
@@ -29,6 +28,8 @@ import {
   resolveAppointmentLabStatus,
 } from "./appointmentCardHelpers";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { fromDateTimeLocalValue } from "../../utils/dateTimeUtils";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 
 export interface ActiveLabOrderInput extends MinimalLabOrderForSchedule {
@@ -64,12 +65,13 @@ export function normalizeAppointmentLabItems(
   appointment: Appointment,
   activeLabOrders: readonly ActiveLabOrderInput[] = [],
   referenceDate: Date,
+  clinicTimezone?: string | undefined,
 ): NormalizedLabItem[] {
   const items: NormalizedLabItem[] = [];
 
   if (Array.isArray(activeLabOrders) && activeLabOrders.length > 0) {
     for (const lo of activeLabOrders) {
-      const statusInfo = evaluateAppointmentLabStatus(lo, referenceDate);
+      const statusInfo = evaluateAppointmentLabStatus(lo, referenceDate, clinicTimezone);
       if (!statusInfo) continue;
       const rawTooth = lo.toothFdi ?? lo.toothNumber;
       const toothFdi = rawTooth !== undefined && rawTooth !== null ? String(rawTooth) : null;
@@ -102,6 +104,7 @@ export function normalizeAppointmentLabItems(
       appointment,
       undefined,
       referenceDate,
+      clinicTimezone,
     );
     if (apptLabInfo) {
       const realOrderId = readOptionalStringProp(appointment, "labOrderId") || appointment.labOrder?.id || "";
@@ -157,15 +160,22 @@ export function AppointmentModalLabSection({
   onClose,
 }: AppointmentModalLabSectionProps) {
   const { hasDentalLab } = useWorkspaceProfile();
-  const clinicTimezone = useAppStore(
-    (s) => s.dashboard?.clinicSettings?.profile?.timezone,
-  );
-  const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+  const resolvedTz = useEffectiveClinicTimezone();
   if (hasDentalLab === false && !isDemoShowcaseMode()) {
     return null;
   }
-  const referenceDate = startsAtLocal ? new Date(startsAtLocal) : new Date();
-  const items = normalizeAppointmentLabItems(appointment, activeLabOrders, referenceDate);
+  const parsedReferenceDate = startsAtLocal
+    ? new Date(fromDateTimeLocalValue(startsAtLocal, resolvedTz))
+    : new Date();
+  const referenceDate = Number.isNaN(parsedReferenceDate.getTime())
+    ? new Date()
+    : parsedReferenceDate;
+  const items = normalizeAppointmentLabItems(
+    appointment,
+    activeLabOrders,
+    referenceDate,
+    resolvedTz,
+  );
 
   const handleNavigateToLab = (orderNumber?: string) => {
     onClose?.();
@@ -264,8 +274,9 @@ export function AppointmentModalLabSection({
         const [dueYear = "", dueMonth = "", dueDay = ""] = dueYmd.split("-");
         const isBeforeLab =
           dueDateObj &&
+          !Number.isNaN(dueDateObj.getTime()) &&
           startsAtLocal &&
-          new Date(startsAtLocal).getTime() < dueDateObj.getTime();
+          referenceDate.getTime() < dueDateObj.getTime();
         const dueDayMonthRu = dueMonth && dueDay ? `${dueDay}.${dueMonth}` : "";
         const hexColor = item.colorVita ? getVitaShadeHex(item.colorVita) : null;
 
@@ -416,7 +427,7 @@ export function AppointmentModalLabSection({
                     <span>
                       Срок готовности:{" "}
                       <strong className="text-[var(--ink)]">
-                        {dueDateObj?.toLocaleDateString("ru-RU")}
+                        {dueYear && dueMonth && dueDay ? `${dueDay}.${dueMonth}.${dueYear}` : ""}
                       </strong>
                     </span>
                     {isBeforeLab && (
