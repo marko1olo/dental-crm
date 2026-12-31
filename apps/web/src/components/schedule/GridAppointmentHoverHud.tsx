@@ -30,6 +30,7 @@ export interface GridAppointmentHoverHudProps {
 	dashboard: Dashboard;
 	staffLookupMap: Map<string, User>;
 	labOrderLookupMap?: LabOrderLookupMaps | undefined;
+	timezone?: string | null | undefined;
 	anchorRef?: React.RefObject<HTMLElement | null> | undefined;
 	onKeepHovered: (apptId: string) => void;
 	onMouseLeave: () => void;
@@ -60,6 +61,7 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 		isNearBottom,
 		dashboard,
 		labOrderLookupMap,
+		timezone,
 		anchorRef,
 		onKeepHovered,
 		onMouseLeave,
@@ -145,6 +147,7 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 				aEnd={aEnd}
 				dashboard={dashboard}
 				labOrderLookupMap={labOrderLookupMap}
+				timezone={timezone}
 			/>
 
 			<GridAppointmentHudStatusActions

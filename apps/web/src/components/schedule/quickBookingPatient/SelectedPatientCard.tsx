@@ -69,11 +69,11 @@ export function SelectedPatientCard({
               )}
               {allergyAlert && (
                 <span
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded-md border border-amber-500/20"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--warn-fg)] bg-[var(--warn-bg)] px-1.5 py-0.5 rounded-md border border-[var(--warn-fg)]/70"
                   data-testid="selected-patient-allergy-alert"
                   title={allergyAlert}
                 >
-                  <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                  <AlertTriangle size={12} className="text-current shrink-0" />
                   <span className="truncate max-w-[200px]">{allergyAlert.replace(/^Внимание:\s*/, "")}</span>
                 </span>
               )}
@@ -139,12 +139,12 @@ export function SelectedPatientCard({
       )}
 
       {hasActivePatientVisit && (
-        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-100 text-xs flex items-start gap-2" data-testid="quick-booking-active-visit-warning">
+        <div className="p-2.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-fg)]/70 text-[var(--warn-fg)] text-xs flex items-start gap-2" data-testid="quick-booking-active-visit-warning">
           <div data-testid="appointment-open-visit-warning" className="contents">
-            <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <AlertCircle size={15} className="text-current shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <p className="m-0 font-bold">У пациента сейчас идёт приём в кресле</p>
-              <p className="m-0 font-normal text-[11px] text-[var(--muted)]">Новую запись можно создать сразу — текущий приём не мешает.</p>
+              <p className="m-0 font-bold text-[var(--ink)]">У пациента сейчас идёт приём в кресле</p>
+              <p className="m-0 font-normal text-[11px] text-[var(--ink-2)]">Новую запись можно создать сразу — текущий приём не мешает.</p>
             </div>
           </div>
         </div>

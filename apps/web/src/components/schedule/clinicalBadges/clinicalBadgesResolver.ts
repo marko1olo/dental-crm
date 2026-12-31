@@ -13,6 +13,8 @@ export function resolveAppointmentClinicalBadges(
 	balance?: number | null,
 	allergyAlert?: string | null,
 	explicitLabOrder?: AppointmentLabStatusInfo | Record<string, unknown> | null,
+	clinicTimezone?: string | undefined,
+	referenceDate?: Date | string | undefined,
 ): ClinicalBadgeItem[] {
 	if (!appointment) return [];
 	const part1 = resolveBadgesPart1(
@@ -21,6 +23,8 @@ export function resolveAppointmentClinicalBadges(
 		balance,
 		allergyAlert,
 		explicitLabOrder,
+		clinicTimezone,
+		referenceDate,
 	);
 	const part2 = resolveBadgesPart2(appointment, patient);
 	const part3 = resolveBadgesPart3(appointment, patient);

@@ -22,20 +22,20 @@ export function TodayQueueHeader({ summary }: { summary: PatientShiftQueueResult
       <div className="flex items-center gap-1.5 text-xs">
         {summary.waitingOvertimeCount > 0 && (
           <div
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--warn-fg)]/70 bg-[var(--warn-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--warn-fg)]"
             title={`Пациенты ждут вызова дольше 15 мин: ${summary.waitingOvertimeCount}`}
           >
-            <AlertCircle size={13} className="shrink-0" />
+            <AlertCircle size={13} className="text-current shrink-0" />
             <span>Задержка в холле: {summary.waitingOvertimeCount}</span>
           </div>
         )}
         {summary.inChairOvertimeCount > 0 && (
           <div
-            className="inline-flex items-center gap-1 rounded-xl border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300"
-            title={`Прием в кресле превысил план: ${summary.inChairOvertimeCount}`}
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--bad-fg)]"
+            title={`Приём в кресле превысил план: ${summary.inChairOvertimeCount}`}
           >
-            <AlertCircle size={13} className="shrink-0" />
-            <span>Превышение времени приема: {summary.inChairOvertimeCount}</span>
+            <AlertCircle size={13} className="text-current shrink-0" />
+            <span>Превышение времени приёма: {summary.inChairOvertimeCount}</span>
           </div>
         )}
         {summary.averageWaitMinutes > 0 && (

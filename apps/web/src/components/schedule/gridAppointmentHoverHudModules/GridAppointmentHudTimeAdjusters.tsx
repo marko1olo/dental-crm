@@ -70,7 +70,7 @@ export function GridAppointmentHudTimeAdjusters({
 						e.stopPropagation();
 						onShiftLateness(a, 15);
 					}}
-					className="shrink-0 bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
+					className="shrink-0 bg-[var(--warn-bg)] border-[var(--warn-fg)]/70 text-[var(--warn-fg)] max-md:min-h-[44px]"
 					title="Пациент опаздывает: сдвинуть начало на 15 минут вперед"
 					leftIcon={<FastForward />}
 				>

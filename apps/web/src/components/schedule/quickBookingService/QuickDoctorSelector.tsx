@@ -125,7 +125,7 @@ export function QuickDoctorSelector({
       )}
       {allDoctorsOffShift && (
         <div
-          className="mt-1.5 p-2 rounded-lg text-xs bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--line)]"
+          className="mt-1.5 p-2 rounded-lg text-xs bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70"
           data-testid="all-doctors-off-shift-note"
         >
           На выбранную дату все врачи {offShiftSuffix} — записать всё равно можно, выберите специалиста вручную.
@@ -144,12 +144,12 @@ export function QuickDoctorSelector({
       )}
       {dutyDoc && doctorUserId && doctorUserId !== dutyDoc.id && (
         <div
-          className="mt-2 p-2 rounded-lg text-xs bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+          className="mt-2 p-2 rounded-lg text-xs bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70"
           data-testid="duty-doctor-override-note"
           title="Назначить врача на приём"
         >
           <span>
-            На кресле «{currentChair?.name || "Кресло"}» дежурит {formatDoctorShortName(dutyDoc.fullName)}. Запись создается к выбранному врачу (не блокируется).
+            На кресле «{currentChair?.name || "Кресло"}» дежурит {formatDoctorShortName(dutyDoc.fullName)}. Запись создаётся к выбранному врачу (не блокируется).
           </span>
         </div>
       )}

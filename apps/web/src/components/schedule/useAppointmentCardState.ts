@@ -15,6 +15,8 @@ import type { AppointmentCardProps } from "./AppointmentCardTypes";
 import { extractTeethList } from "./appointmentCardModules/AppointmentCardTeethList";
 import { useAppointmentCardActions } from "./useAppointmentCardActions";
 import { useAppointmentCardDrag } from "./useAppointmentCardDrag";
+import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 
 function readStateProp(obj: unknown, key: string): unknown {
@@ -189,9 +191,21 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 		return buildLabOrderLookupMaps(dashboard?.labOrders);
 	}, [dashboard?.labOrders]);
 
+	const activeClinicId =
+		useAppStore((s) => s.activeClinicId) ?? useAppStore.getState().activeClinicId;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(
+		activeClinicId && activeClinicId !== "all"
+			? undefined
+			: dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const labReadinessAlert = useMemo(() => {
 		const matchedLabOrder = findLabOrderO1(labOrdersLookup, appointment?.id, undefined, appointment?.patientId);
-		const labStatus = resolveAppointmentLabStatus(appointment, matchedLabOrder);
+		const labStatus = resolveAppointmentLabStatus(
+			appointment,
+			matchedLabOrder,
+			appointment?.startsAt ? new Date(appointment.startsAt) : new Date(),
+			effectiveClinicTimezone,
+		);
 		if (labStatus?.state === "ready_in_clinic") {
 			return (
 				labStatus.readinessText ||
@@ -199,7 +213,7 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 			);
 		}
 		return null;
-	}, [appointment, labOrdersLookup]);
+	}, [appointment, labOrdersLookup, effectiveClinicTimezone]);
 
 	const {
 		isQuickStatusUpdating, optimisticStatus, setOptimisticStatus,

@@ -212,6 +212,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 							labOrderLookup={labOrderLookup}
 							slaAlertLookup={slaAlertLookup}
 							showLabBadges={hasDentalLab}
+							timezone={props.timezone}
 						/>
 					)}
 				</div>

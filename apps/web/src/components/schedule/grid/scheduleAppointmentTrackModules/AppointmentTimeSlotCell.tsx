@@ -428,13 +428,13 @@ export const AppointmentTimeSlotCell = memo(function AppointmentTimeSlotCell({
               reason: "Острая боль (Срочный резерв)",
             })
           }
-          className="h-full min-h-[30px] w-full border-dashed border-amber-500/70 bg-amber-500/10 px-2 text-amber-900 shadow-2xs dark:text-amber-200 sm:min-h-[32px] hover:bg-amber-500/20"
+          className="h-full min-h-[30px] w-full border-dashed border-[var(--warn-fg)]/70 bg-[var(--warn-bg)] px-2 text-[var(--warn-fg)] shadow-2xs max-md:min-h-[44px] md:min-h-[32px] hover:bg-[var(--warn-bg)]/85"
           style={{ height: "100%", width: "100%" }}
           title={`Экстренный резерв (срочно): ${hour} (${chair.name}). Буфер 30 мин для пациентов с острой болью`}
           aria-label={`Экстренный резерв на ${hour}, кресло ${chair.name}. Буфер 30 минут для пациентов с острой болью`}
           data-testid="schedule-emergency-buffer-slot"
           leftIcon={
-            <Zap size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <Zap size={13} className="shrink-0 text-current" />
           }
         >
           <span className="shrink-0 font-bold whitespace-nowrap">
@@ -460,7 +460,7 @@ export const AppointmentTimeSlotCell = memo(function AppointmentTimeSlotCell({
               durationMinutes: 30,
             })
           }
-          className="schedule-slot-hatched schedule-slot--off-duty h-full min-h-[30px] w-full border-dashed bg-[var(--paper-soft)]/40 px-2 hover:bg-[var(--paper-soft)] sm:min-h-[32px]"
+          className="schedule-slot-hatched schedule-slot--off-duty h-full min-h-[30px] w-full border-dashed bg-[var(--paper-soft)]/40 px-2 hover:bg-[var(--paper-soft)] max-md:min-h-[44px] md:min-h-[32px]"
           style={{ borderColor: "var(--line)", height: "100%", width: "100%" }}
           title={`Вне графика смены врача на ${hour} (${chair.name}). Нажмите для записи`}
           aria-label={`Вне графика врача на ${hour}, кресло ${chair.name}`}

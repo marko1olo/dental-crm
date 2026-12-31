@@ -10,6 +10,8 @@ import {
 	type LabOrderLookupMaps,
 } from "../appointmentCardHelpers";
 import { resolveLabOrderSemanticBadgeClass } from "../clinicalBadges/clinicalBadgeRulesPart1";
+import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface GridAppointmentHudDoctor {
@@ -36,6 +38,7 @@ interface GridAppointmentHudDetailsProps {
 	aEnd: string;
 	dashboard: Dashboard;
 	labOrderLookupMap?: LabOrderLookupMaps | undefined;
+	timezone?: string | null | undefined;
 }
 
 export function GridAppointmentHudDetails({
@@ -46,7 +49,16 @@ export function GridAppointmentHudDetails({
 	aEnd,
 	dashboard,
 	labOrderLookupMap,
+	timezone,
 }: GridAppointmentHudDetailsProps) {
+	const activeClinicId =
+		useAppStore((s) => s.activeClinicId) ?? useAppStore.getState().activeClinicId;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(
+		timezone ??
+			(activeClinicId && activeClinicId !== "all"
+				? undefined
+				: dashboard.clinicSettings?.profile?.timezone),
+	);
 	const { procedureLabel: hudProcedureLabel, teethList: teeth, compactTeethBadge } = formatProcedureAndTeethDisplay(a);
 	const labOrders = dashboard.labOrders;
 	const fallbackLabMap = useMemo(
@@ -57,7 +69,12 @@ export function GridAppointmentHudDetails({
 	const matchedLabOrder = effectiveLabMap
 		? findLabOrderO1(effectiveLabMap, a.id, undefined, a.patientId)
 		: null;
-	const labStatus = resolveAppointmentLabStatus(a, matchedLabOrder);
+	const labStatus = resolveAppointmentLabStatus(
+		a,
+		matchedLabOrder,
+		a.startsAt ? new Date(a.startsAt) : new Date(),
+		effectiveClinicTimezone,
+	);
 	const vitaShade = readOptionalStringProp(a, "vitaShade");
 
 	return (

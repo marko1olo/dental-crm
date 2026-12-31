@@ -108,7 +108,7 @@ export function DoctorPopoverExtendedShifts({
 					if (sub) handleQuickSubstituteDoctor(chair.id, sub.id);
 					onClose();
 				}}
-				className="justify-start border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+				className="justify-start border-[var(--warn-fg)]/70 bg-[var(--warn-bg)] text-[var(--warn-fg)] max-md:min-h-[44px]"
 				data-testid={`chair-popover-substitute-${chair.id}`}
 				leftIcon={<UserCheck />}
 			>

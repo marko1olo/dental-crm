@@ -39,6 +39,7 @@ import {
 import { resolveAppointmentLabStatus } from "../clinicalBadges/labStatusResolver";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import {
 	getStatusTheme,
@@ -73,6 +74,7 @@ export interface ScheduleMobileTimelineRowProps {
 	labOrderLookup?: LabOrderLookupMaps | undefined;
 	matchedSlaAlert?: LabSlaAlertDto | null | undefined;
 	showLabBadges?: boolean | undefined;
+	timezone?: string | null | undefined;
 }
 
 /**
@@ -97,7 +99,18 @@ export const ScheduleMobileTimelineRow: React.FC<
 	labOrderLookup,
 	matchedSlaAlert = null,
 	showLabBadges = true,
+	timezone,
 }) {
+	const activeClinicId =
+		useAppStore((s) => s.activeClinicId) ?? useAppStore.getState().activeClinicId;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(
+		timezone ??
+			(activeClinicId && activeClinicId !== "all"
+				? undefined
+				: (dashboard.clinicSettings && "profile" in dashboard.clinicSettings
+						? dashboard.clinicSettings.profile?.timezone
+						: undefined)),
+	);
 	if (item.type === "gap") {
 		return (
 			<div
@@ -174,7 +187,8 @@ export const ScheduleMobileTimelineRow: React.FC<
 		? resolveAppointmentLabStatus(
 				appt,
 				matchedLabOrder,
-				effectiveDateKey || new Date(),
+				effectiveDateKey || (appt.startsAt ? new Date(appt.startsAt) : new Date()),
+				effectiveClinicTimezone,
 			)
 		: null;
 	const labBadge = showLabBadges

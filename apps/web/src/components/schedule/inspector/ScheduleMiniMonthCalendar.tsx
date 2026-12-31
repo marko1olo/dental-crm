@@ -218,7 +218,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
           <span
             key={wd}
             className={`text-[11px] leading-snug font-bold ${
-              i >= 5 ? "text-rose-500/80 dark:text-rose-400/80" : "text-[var(--muted)]"
+              i >= 5 ? "text-[var(--bad-fg)]" : "text-[var(--muted)]"
             }`}
           >
             {wd}
@@ -233,18 +233,18 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
             cell.isSelected
               ? "bg-[var(--primary-fg)]"
               : cell.loadLevel === "high"
-                ? "bg-[var(--danger)]"
+                ? "bg-[var(--bad-fg)]"
                 : cell.loadLevel === "medium"
-                  ? "bg-amber-500"
+                  ? "bg-[var(--warn-fg)]"
                   : "bg-[var(--primary)]";
           const loadTintClass =
             showClinicLoad && !cell.isSelected && cell.isCurrentMonth
               ? cell.loadLevel === "high"
-                ? "bg-[var(--danger-soft)]/50"
+                ? "bg-[var(--bad-bg)]"
                 : cell.loadLevel === "medium"
-                  ? "bg-amber-500/10"
+                  ? "bg-[var(--warn-bg)] border border-[var(--warn-fg)]/70"
                   : cell.loadLevel === "low"
-                    ? "bg-[var(--primary-soft)]/40"
+                    ? "bg-[var(--teal-surface)]"
                     : ""
               : "";
           return (
@@ -292,11 +292,11 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
               мало
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-1 rounded-full bg-amber-500" />
+              <span className="w-2 h-1 rounded-full bg-[var(--warn-fg)]" />
               средне
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-1 rounded-full bg-[var(--danger)]" />
+              <span className="w-2 h-1 rounded-full bg-[var(--bad-fg)]" />
               плотно
             </span>
           </div>

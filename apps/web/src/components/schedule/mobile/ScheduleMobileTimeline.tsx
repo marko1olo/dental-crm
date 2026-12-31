@@ -28,6 +28,7 @@ export interface ScheduleMobileTimelineProps {
   labOrderLookup?: LabOrderLookupMaps | undefined;
   slaAlertLookup?: LabSlaAlertLookupMaps | undefined;
   showLabBadges?: boolean | undefined;
+  timezone?: string | null | undefined;
 }
 
 export const ScheduleMobileTimeline: React.FC<ScheduleMobileTimelineProps> = ({
@@ -46,6 +47,7 @@ export const ScheduleMobileTimeline: React.FC<ScheduleMobileTimelineProps> = ({
   labOrderLookup,
   slaAlertLookup,
   showLabBadges = true,
+  timezone,
 }) => {
   const labOrdersRaw =
     showLabBadges && "labOrders" in dashboard && Array.isArray(dashboard.labOrders)
@@ -93,6 +95,7 @@ export const ScheduleMobileTimeline: React.FC<ScheduleMobileTimelineProps> = ({
               labOrderLookup={resolvedLabOrderLookup}
               matchedSlaAlert={matchedSlaAlert}
               showLabBadges={showLabBadges}
+              timezone={timezone}
             />
           );
         })

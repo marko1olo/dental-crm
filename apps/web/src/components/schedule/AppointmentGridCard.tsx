@@ -59,6 +59,7 @@ import {
 } from "./appointmentCardModules/AppointmentCardChips";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 
 export * from "./appointmentCardHelpers";
@@ -290,14 +291,23 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const matchedLabOrder = effectiveLabMap
 		? findLabOrderO1(effectiveLabMap, a.id, explicitLabOrderId, undefined)
 		: undefined;
+	const activeClinicId =
+		useAppStore((s) => s.activeClinicId) ?? useAppStore.getState().activeClinicId;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(
+		timezone ??
+			(activeClinicId && activeClinicId !== "all"
+				? undefined
+				: dashboard?.clinicSettings?.profile?.timezone),
+	);
 	const labStatus = useMemo(
 		() =>
 			resolveAppointmentLabStatus(
 				a,
 				matchedLabOrder,
 				a.startsAt ? new Date(a.startsAt) : new Date(),
+				effectiveClinicTimezone,
 			),
-		[a, matchedLabOrder],
+		[a, matchedLabOrder, effectiveClinicTimezone],
 	);
 
 	const rawDuration = readCardProp(a, "durationMinutes");
@@ -471,6 +481,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					docTheme={docTheme} pAllergyAlert={pAllergyAlert} chair={chair} aStart={aStart} aEnd={aEnd}
 					appointmentLabels={appointmentLabels} isNearRightEdge={isNearRightEdge} isNearBottom={isNearBottom}
 					dashboard={dashboard} staffLookupMap={staffLookupMap} labOrderLookupMap={effectiveLabMap ?? undefined}
+					timezone={effectiveClinicTimezone}
 					anchorRef={cardRef} onKeepHovered={onKeepHovered}
 					onMouseLeave={onMouseLeave} onQuickStatusChange={onQuickStatusChange} onAdjustDuration={onAdjustDuration}
 					onShiftLateness={onShiftLateness} onFreeSlotToWaitlist={onFreeSlotToWaitlist}

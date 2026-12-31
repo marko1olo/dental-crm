@@ -28,6 +28,8 @@ export function resolveBadgesPart1(
 	balance: number | null | undefined,
 	allergyAlert: string | null | undefined,
 	explicitLabOrder?: AppointmentLabStatusInfo | Record<string, unknown> | null | undefined,
+	clinicTimezone?: string | undefined,
+	referenceDate?: Date | string | undefined,
 ): ClinicalBadgeItem[] {
 	const badges: ClinicalBadgeItem[] = [];
 	const reason = (appointment?.reason || "").toLowerCase();
@@ -121,7 +123,12 @@ export function resolveBadgesPart1(
 		});
 	}
 
-	const labStatus = resolveAppointmentLabStatus(appointment, explicitLabOrder);
+	const labStatus = resolveAppointmentLabStatus(
+		appointment,
+		explicitLabOrder,
+		referenceDate,
+		clinicTimezone,
+	);
 	if (labStatus) {
 		badges.push({
 			id: "lab_order",

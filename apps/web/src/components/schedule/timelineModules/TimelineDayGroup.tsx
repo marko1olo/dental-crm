@@ -53,11 +53,11 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 					return (
 						<div
 							key={`overlap-${group.dateKey}-${row.withAppointmentId}`}
-							className="schedule-day-overlap my-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2"
+							className="schedule-day-overlap my-2 p-3 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] text-xs font-semibold flex items-center gap-2"
 							data-testid="schedule-day-overlap"
 							role="alert"
 						>
-							<AlertTriangle size={16} className="text-rose-600 dark:text-rose-400 shrink-0" />
+							<AlertTriangle size={16} className="text-current shrink-0" />
 							<span>Две записи на одно время ({overlapReason}), пересечение {formatMinutesForHumans(row.minutes)}. Кого-то придётся перенести.</span>
 						</div>
 					);
