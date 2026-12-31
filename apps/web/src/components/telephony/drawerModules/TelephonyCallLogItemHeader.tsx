@@ -30,16 +30,16 @@ export function TelephonyCallLogItemHeader({
 				<div
 					className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border mt-0.5 ${
 						kind === "missed"
-							? "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400"
+							? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)]"
 							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary-text)]"
 					}`}
 				>
 					{kind === "missed" ? (
-						<PhoneMissed size={14} />
+						<PhoneMissed size={14} className="shrink-0 text-current" />
 					) : kind === "outgoing" ? (
-						<PhoneOutgoing size={14} />
+						<PhoneOutgoing size={14} className="shrink-0 text-current" />
 					) : (
-						<PhoneIncoming size={14} />
+						<PhoneIncoming size={14} className="shrink-0 text-current" />
 					)}
 				</div>
 				<div className="min-w-0">
@@ -75,14 +75,14 @@ export function TelephonyCallLogItemHeader({
 				<span
 					className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 border ${
 						sla.status === "overdue_sla"
-							? "bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+							? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)]"
 							: sla.status === "pending_within_sla"
-								? "bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+								? "bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-fg)]"
 								: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--muted)]"
 					}`}
 					data-testid="call-log-sla-badge"
 				>
-					<Clock size={10} />
+					<Clock size={10} className="shrink-0 text-current" />
 					<span className="font-mono">
 						{sla.status === "pending_within_sla" ? `SLA ${sla.formattedCountdown}` : sla.formattedCountdown}
 					</span>

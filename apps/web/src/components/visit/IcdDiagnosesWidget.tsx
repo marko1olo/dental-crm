@@ -85,7 +85,7 @@ export function IcdDiagnosesWidget({ patientId }: { patientId?: string }) {
 		<div className="pt-2.5 mt-2.5 border-t border-[var(--line)] space-y-2 text-xs" data-testid="icd-diagnoses-widget">
 			<div className="flex items-center justify-between">
 				<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<Stethoscope className="w-3.5 h-3.5 text-[var(--teal,var(--brand-primary))]" />
+					<Stethoscope className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 					Диагнозы МКБ-10 (Медицинская карта)
 				</span>
 				<DenteButton
@@ -98,25 +98,42 @@ export function IcdDiagnosesWidget({ patientId }: { patientId?: string }) {
 					title="Обновить реестр диагнозов МКБ-10"
 					aria-label="Обновить реестр диагнозов"
 				>
-					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} />
+					<RefreshCw className={`w-3.5 h-3.5 shrink-0 text-current ${loading ? "animate-spin" : ""}`} />
 				</DenteButton>
 			</div>
 
 			{loading ? (
-				<p className="text-[var(--muted)] italic text-xs py-1">Загрузка реестра диагнозов МКБ-10...</p>
+				<p className="text-[var(--muted)] italic text-xs py-1">Загружаем реестр диагнозов МКБ-10</p>
 			) : error ? (
-				<div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200 dark:border-rose-800 text-xs">
-					<AlertCircle className="w-4 h-4 shrink-0" />
-					<span>{error}</span>
+				<div
+					role="alert"
+					data-testid="icd-diagnoses-error"
+					className="flex flex-wrap items-center justify-between gap-2 text-[var(--bad-fg)] bg-[var(--bad-bg)] p-2.5 rounded-lg border border-[var(--bad-line)] text-xs"
+				>
+					<div className="flex items-center gap-1.5 min-w-0">
+						<AlertCircle className="w-4 h-4 shrink-0 text-current" />
+						<span>{error}</span>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={loadDiagnoses}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0 text-current" />}
+						className="bg-[var(--paper)] border-[var(--bad-line)] text-[var(--bad-fg)] hover:bg-[var(--paper-soft)] max-md:min-h-[44px] max-md:h-11 shrink-0"
+						data-testid="icd-diagnoses-retry-btn"
+					>
+						Повторить
+					</DenteButton>
 				</div>
 			) : items.length === 0 ? (
-				<p className="text-[var(--muted)] text-xs py-1">Нет зарегистрированных сопутствующих диагнозов.</p>
+				<p className="text-[var(--muted)] text-xs py-1">Сопутствующих диагнозов в карте пока нет.</p>
 			) : (
 				<ul className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
 					{items.map((item) => (
 						<li key={item.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
 							<div className="flex items-center gap-2">
-								<span className="font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--teal,var(--brand-primary))] border border-[var(--teal-soft)]">
+								<span className="font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 									{item.icdCode}
 								</span>
 								<span className="text-[var(--ink)] font-medium">{item.icdName}</span>

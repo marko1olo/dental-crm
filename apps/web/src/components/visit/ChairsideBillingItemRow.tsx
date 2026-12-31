@@ -58,7 +58,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 
 	return (
 		<div
-			className={`p-3 rounded-xl border transition-all ${isCollapsing ? "animate-collapse" : ""} ${isItemWarranty ? "border-emerald-500/30 bg-emerald-500/5" : "border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]"}`}
+			className={`p-3 rounded-xl border transition-all ${isCollapsing ? "animate-collapse" : ""} ${isItemWarranty ? "border-[var(--ok-border)] border-l-[3px] border-l-[var(--ok-fg)] bg-[var(--paper)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}
 			data-testid={`chairside-service-row-${item.id}`}
 		>
 			<div className="flex items-start justify-between gap-3 flex-wrap xl:flex-nowrap">
@@ -67,37 +67,30 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 					<div className="flex items-center gap-2 pt-0.5 flex-wrap">
 						<DenteButton
 							type="button"
-							variant={item.isWarranty ? "primary" : "secondary"}
+							variant="secondary"
 							size="sm"
 							onClick={() => onToggleWarranty(item.id)}
 							title="Оформить по 100% гарантии (0 ₽)"
-							className={`h-7 px-2.5 text-xs font-bold max-md:h-11 ${item.isWarranty ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
+							aria-pressed={Boolean(item.isWarranty)}
+							className={`h-7 px-2.5 text-xs font-bold max-md:h-11 max-md:min-h-[44px] ${item.isWarranty ? "bg-[var(--ok-bg)] hover:opacity-90 text-[var(--ok-fg)] border-[var(--ok-border)] shadow-2xs" : "bg-[var(--paper)] hover:border-[var(--ok-border)] text-[var(--ok-fg)] border-[var(--line)]"}`}
 							data-testid={`btn-warranty-toggle-${item.id}`}
-							leftIcon={<ShieldCheck className="w-3 h-3 shrink-0" />}
+							leftIcon={<ShieldCheck className="w-3 h-3 shrink-0 text-current" />}
 						>
 							<span>{item.isWarranty ? "Гарантия 100% (0 ₽)" : "По гарантии"}</span>
 						</DenteButton>
 						{(item.labOrderNumber || item.code804n?.startsWith("A16.07.004")) && (
 							<DenteButton
 								type="button"
-								variant={isFittingDone ? "primary" : "secondary"}
+								variant="secondary"
 								size="sm"
 								onClick={() => setIsFittingDone((p) => !p)}
-								className={`h-7 px-2.5 text-xs font-bold max-md:h-11 ${isFittingDone ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
+								aria-pressed={isFittingDone}
+								className={`h-7 px-2.5 text-xs font-bold max-md:h-11 max-md:min-h-[44px] ${isFittingDone ? "bg-[var(--ok-bg)] hover:opacity-90 text-[var(--ok-fg)] border-[var(--ok-border)] shadow-2xs" : "bg-[var(--paper)] text-[var(--ok-fg)] border-[var(--ok-border)] hover:bg-[var(--ok-bg)]"}`}
 								data-testid={`chairside-confirm-fitting-btn-${item.id}`}
-								leftIcon={<Check className="w-3 h-3 shrink-0" />}
+								leftIcon={<Check className="w-3 h-3 shrink-0 text-current" />}
 							>
-								<span>{isFittingDone ? "✓ Примерка выполнена" : "Подтвердить примерку"}</span>
+								<span>{isFittingDone ? "Примерка выполнена" : "Подтвердить примерку"}</span>
 							</DenteButton>
-						)}
-						{item.labCostRub != null && item.labCostRub > 0 && (
-							<span
-								className="text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-md"
-								data-testid={`lab-cost-chip-${item.id}`}
-								title="Себестоимость изготовления в зуботехнической лаборатории"
-							>
-								ЗТЛ: {item.labCostRub.toLocaleString("ru-RU")} ₽
-							</span>
 						)}
 					</div>
 					<ChairsideBomChips
@@ -116,7 +109,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 					<ChairsidePriceEditor item={item} onQuantityChange={onQuantityChange} onStepPrice={onStepPrice} onPriceChange={onPriceChange} />
 					<div className="w-20 sm:w-24 text-right">
 						{item.isWarranty || isWarranty100 ? (
-							<div className="dente-money text-xs font-bold font-sans tabular-nums text-emerald-600 dark:text-emerald-400">0 ₽<div className="text-xs font-normal text-emerald-700 dark:text-emerald-500">Гарантия</div></div>
+							<div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ok-fg)]">0 ₽<div className="text-xs font-normal text-[var(--ok-fg)]">Гарантия</div></div>
 						) : item.requiresManualPricing && rowDueRub === 0 ? (
 							<div
 								className="dente-money text-xs font-semibold font-sans tabular-nums text-[var(--muted)]"
@@ -136,7 +129,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							onClick={handleRemove}
 							title="Удалить услугу из визита"
 							aria-label="Удалить услугу из визита"
-							className="w-7 h-7 px-0 max-md:w-11 max-md:h-11 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+							className="w-7 h-7 px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] hover:bg-[var(--bad-bg)]"
 							data-testid={`btn-remove-service-${item.id}`}
 							leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0 text-current" />}
 						/>

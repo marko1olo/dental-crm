@@ -86,26 +86,26 @@ export function getGridAppointmentCardContainerClasses(
 	const base =
 		"border border-[var(--line)] border-l-[3px] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)]";
 	if (collision) {
-		return `${base} bg-amber-50/70 dark:bg-amber-950/25 hover:bg-amber-50 dark:hover:bg-amber-950/35 border-l-amber-500`;
+		return `${base} bg-[var(--warn-bg)] hover:border-[var(--warn-border)] border-l-[var(--warn-fg)]`;
 	}
 	if (isCito) {
-		return `${base} bg-rose-50/65 dark:bg-rose-950/25 hover:bg-rose-50 dark:hover:bg-rose-950/35 border-l-rose-500`;
+		return `${base} bg-[var(--bad-bg)] hover:border-[var(--bad-line)] border-l-[var(--bad-fg)]`;
 	}
 	if (isAppointmentInChair(status)) {
 		return `${base} bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] border-l-[var(--primary)]`;
 	}
 	const s = String(status || "").toLowerCase();
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") {
-		return `${base} bg-amber-50/55 dark:bg-amber-950/20 hover:bg-amber-50/85 dark:hover:bg-amber-950/30 border-l-amber-500`;
+		return `${base} bg-[var(--warn-bg)] hover:border-[var(--warn-border)] border-l-amber-500`;
 	}
 	if (s === "completed") {
-		return `${base} bg-[var(--paper-soft)]/80 hover:bg-[var(--paper-soft)] border-l-slate-400 text-[var(--ink-soft,var(--ink))]`;
+		return `${base} bg-[var(--paper-soft)] hover:bg-[var(--paper-soft)] border-l-[var(--line-strong)] text-[var(--ink-2)]`;
 	}
 	if (s === "cancelled" || s === "no_show") {
-		return "bg-[var(--paper-soft)] border border-[var(--line)] border-l-[3px] border-l-slate-300 dark:border-l-slate-600 text-[var(--muted)] opacity-75";
+		return "bg-[var(--paper-soft)] border border-[var(--line)] border-l-[3px] border-l-[var(--line-strong)] text-[var(--muted)] opacity-75";
 	}
 	if (s === "confirmed") {
-		return `${base} bg-emerald-50/45 dark:bg-emerald-950/20 hover:bg-emerald-50/75 dark:hover:bg-emerald-950/30 border-l-emerald-500`;
+		return `${base} bg-[var(--ok-bg)] hover:border-[var(--ok-border)] border-l-[var(--ok-fg)]`;
 	}
-	return `${base} bg-[var(--paper)] hover:bg-[var(--paper-soft)]/70 border-l-sky-500`;
+	return `${base} bg-[var(--paper)] hover:bg-[var(--paper-soft)] border-l-[var(--info-fg)]`;
 }

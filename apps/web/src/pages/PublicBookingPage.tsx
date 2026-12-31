@@ -1,9 +1,11 @@
 import type React from "react";
 import { useEffect, useState, useRef } from "react";
 import {
+	AlertCircle,
 	Calendar,
 	User,
 	ArrowRight,
+	RefreshCw,
 	ShieldCheck,
 	Phone,
 	KeyRound,
@@ -304,7 +306,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			if (res.ok || res.status === 202) {
 				setOtpSent(true);
 			} else {
-				let errMessage = "Не удалось отправить SMS-код подтверждения";
+				let errMessage = "Не удалось отправить код подтверждения. Проверьте номер и нажмите «Повторить».";
 				try {
 					const errRaw: unknown = await res.json();
 					const unwrappedErr = unwrapApiEnvelope(errRaw);
@@ -314,7 +316,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							: errRaw;
 					errMessage = extractErrorMessageFromPayload(
 						payloadForMsg,
-						"Не удалось отправить SMS-код подтверждения",
+						"Не удалось отправить код подтверждения. Проверьте номер и нажмите «Повторить».",
 						res.status,
 					);
 				} catch (parseErr) {
@@ -333,7 +335,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			clientLogger.warn("[PublicBookingPage] Network error sending OTP", err, {
 				module: "PublicBookingPage",
 			});
-			setAuthError("Сетевая ошибка при отправке SMS-кода");
+			setAuthError("Нет связи с сервером — код не отправился. Номер сохранился, нажмите «Повторить».");
 		} finally {
 			setIsLoading(false);
 		}
@@ -373,13 +375,13 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					return;
 				}
 			}
-			let errMessage = "Неверный или просроченный SMS-код";
+			let errMessage = "Код не подошёл или истёк. Проверьте цифры или запросите новый код.";
 			if (!res.ok) {
 				try {
 					const errRaw: unknown = await res.json();
 					errMessage = extractErrorMessageFromPayload(
 						errRaw,
-						"Неверный или просроченный SMS-код",
+						"Код не подошёл или истёк. Проверьте цифры или запросите новый код.",
 						res.status,
 					);
 				} catch (parseErr) {
@@ -398,7 +400,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			clientLogger.warn("[PublicBookingPage] Network error verifying OTP", err, {
 				module: "PublicBookingPage",
 			});
-			setAuthError("Сетевая ошибка при проверке SMS-кода");
+			setAuthError("Нет связи с сервером — код не проверился. Введённые цифры сохранились, нажмите «Повторить».");
 		} finally {
 			setIsLoading(false);
 		}
@@ -409,7 +411,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			<div className="flex flex-col items-center justify-center min-h-screen bg-[var(--paper)] text-[var(--ink)] p-6 text-center">
 				<div className="w-8 h-8 border-3 border-[var(--primary)] border-t-transparent rounded-full animate-spin mb-3" />
 				<p className="text-sm text-[var(--ink-muted)]">
-					Загрузка расписания клиники...
+					Загружаем расписание клиники
 				</p>
 			</div>
 		);
@@ -422,9 +424,8 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					Запись по этой ссылке не открывается
 				</h2>
 				<p className="text-[var(--ink-muted)] max-w-sm">
-					В ссылке не указана клиника, поэтому расписание загрузить не из чего.
-					Откройте запись заново с сайта клиники или позвоните в клинику — там
-					запишут на приём.
+					В ссылке не указана клиника, поэтому расписание не открылось.
+					Перейдите к записи с сайта клиники или позвоните администратору.
 				</p>
 			</div>
 		);
@@ -510,7 +511,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						>
 							{/* Бренд клиники */}
 							<div className="flex items-center gap-3.5">
-								<div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft,rgba(13,148,136,0.12))] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center font-bold text-xl tracking-tight shadow-sm shrink-0 overflow-hidden">
+								<div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-[var(--primary-text)] flex items-center justify-center font-bold text-xl tracking-tight shadow-sm shrink-0 overflow-hidden">
 									{clinicBranding?.showClinicLogo && clinicBranding.logoUrl ? (
 										<img
 											src={clinicBranding.logoUrl}
@@ -527,7 +528,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									</h2>
 									{displaySlogan && (
 										<p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1">
-											<Sparkles className="w-3 h-3 text-[var(--primary)] shrink-0" />
+											<Sparkles className="w-3 h-3 text-[var(--primary-text)] shrink-0" />
 											<span>{displaySlogan}</span>
 										</p>
 									)}
@@ -537,7 +538,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							{/* Реальная лицензия клиники (показываем только если заполнена в профиле) */}
 							{clinicInfo.license && (
 								<div className="flex items-center gap-2.5 p-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)]">
-									<ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+									<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 									<div className="flex flex-col min-w-0">
 										<span className="font-semibold text-[var(--ink)]">
 											Лицензия № {clinicInfo.license}
@@ -586,7 +587,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 													{clinicTelHref ? (
 														<a
 															href={clinicTelHref}
-															className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
+															className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent)] hover:underline font-semibold leading-relaxed mt-0.5"
 														>
 															{clinicInfo.phone}
 														</a>
@@ -608,11 +609,11 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									Как проходит запись
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
-									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+									<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>Точный приём по времени без очередей</span>
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
-									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+									<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>Подтвердим запись заранее и перенесём при необходимости</span>
 								</div>
 							</div>
@@ -647,13 +648,13 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									</div>
 									{clinicInfo.address && (
 										<div className="flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
-											<MapPin className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" aria-hidden="true" />
+											<MapPin className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-text)]" aria-hidden="true" />
 											<span className="leading-relaxed">{clinicInfo.address}</span>
 										</div>
 									)}
 									{clinicInfo.workHours && (
 										<div className="flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
-											<Clock className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" aria-hidden="true" />
+											<Clock className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-text)]" aria-hidden="true" />
 											<span className="leading-relaxed">{clinicInfo.workHours}</span>
 										</div>
 									)}
@@ -663,9 +664,9 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											<a
 												href={mobileTelHref}
 												data-testid="clinic-mobile-phone-link"
-												className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
+												className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--brand-ink-accent)] hover:underline"
 											>
-												<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+												<Phone className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 												<span>{clinicInfo.phone}</span>
 											</a>
 										) : (
@@ -688,8 +689,8 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				{activeMode === "cabinet" && !isCabinetModalOpen && (
 					<div className="w-full max-w-md PublicBookingWidget-glass-card rounded-3xl p-6 sm:p-8 shadow-xl border border-[var(--line)] bg-[var(--paper)]/95 text-[var(--ink)] animate-in fade-in zoom-in-95 duration-200">
 						<div className="text-center mb-6">
-							<div className="w-16 h-16 bg-[var(--primary-soft,rgba(13,148,136,0.1))] text-[var(--primary)] rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
-								<ShieldCheck className="w-8 h-8" />
+							<div className="w-16 h-16 bg-[var(--primary-soft)] text-[var(--primary-text)] rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+								<ShieldCheck className="w-8 h-8 shrink-0 text-current" />
 							</div>
 							<h2 className="text-xl font-bold">Личный кабинет пациента</h2>
 							<p className="text-sm text-[var(--ink-muted)] mt-1">
@@ -698,14 +699,35 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						</div>
 
 						{authError && (
-							<div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
-								{authError}
+							<div
+								role="alert"
+								data-testid="public-booking-auth-error"
+								className="mb-4 p-3 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] text-sm space-y-2.5"
+							>
+								<div className="flex items-start gap-2">
+									<AlertCircle className="w-4 h-4 shrink-0 text-current mt-0.5" aria-hidden="true" />
+									<span className="leading-relaxed">{authError}</span>
+								</div>
+								{Boolean(effectiveOrgId) && (otpSent ? otpCode.trim().length > 0 : loginPhone.trim().length > 0) && (
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										type="button"
+										onClick={() => void (otpSent ? handleVerifyOtp() : handleSendOtp())}
+										loading={isLoading}
+										leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0 text-current" />}
+										className="bg-[var(--paper)] border-[var(--bad-line)] text-[var(--bad-fg)] hover:bg-[var(--paper-soft)] max-md:min-h-[44px] max-md:h-11 max-md:w-full"
+										data-testid="public-booking-auth-retry-btn"
+									>
+										Повторить
+									</DenteButton>
+								)}
 							</div>
 						)}
 
 						{portalToken ? (
 							<div className="space-y-4">
-								<div className="p-4 rounded-xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-sm text-teal-900 dark:text-teal-200 text-center">
+								<div className="p-4 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal-border)] text-sm text-[var(--primary-text)] text-center font-medium">
 									Сессия личного кабинета активна
 								</div>
 								<CabinetPrimarySubmitButton
@@ -736,7 +758,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											value={loginPhone}
 											onChange={(e) => setLoginPhone(e.target.value)}
 											placeholder="+7 (999) 000-00-00"
-											className="w-full pl-10 pr-4 py-3 max-sm:min-h-[44px] bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 focus:ring-2 focus:ring-[var(--primary)] outline-none"
+											className="w-full pl-10 pr-4 py-3 max-md:min-h-[44px] bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 focus:ring-2 focus:ring-[var(--primary)] outline-none"
 										/>
 									</div>
 								</div>
@@ -763,12 +785,12 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							</div>
 						) : (
 							<div className="space-y-4">
-								<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 text-xs text-[var(--primary)]">
+								<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--teal-border)] text-xs text-[var(--primary-text)] font-medium">
 									Код подтверждения отправлен на {loginPhone}
 								</div>
 								<div>
 									<label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5">
-										Одноразовый SMS/Telegram-код
+										Одноразовый код из SMS или Telegram
 									</label>
 									<div className="relative">
 										<DenteInput
@@ -778,7 +800,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											value={otpCode}
 											onChange={(e) => setOtpCode(e.target.value)}
 											placeholder="000000"
-											className="w-full pl-10 pr-4 py-3 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-base tracking-widest font-mono font-bold text-center text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
+											className="w-full pl-10 pr-4 py-3 max-md:min-h-[44px] bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-base tracking-widest font-mono font-bold text-center text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
 											containerClassName="min-w-0"
 										/>
 									</div>

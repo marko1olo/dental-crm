@@ -37,20 +37,20 @@ export function TelephonyDrawerMoreMenu({
 					type="button"
 					onClick={() => { onCaptureLead(); onClose(); }}
 					aria-busy={isCapturingLead}
-					leftIcon={currentCall?.isLeadCaptured ? <Check size={14} className="text-emerald-500 shrink-0" /> : <UserPlus size={14} className="text-[var(--primary-text)] shrink-0" />}
+					leftIcon={currentCall?.isLeadCaptured ? <Check size={14} className="shrink-0 text-[var(--ok-fg)]" /> : <UserPlus size={14} className="shrink-0 text-[var(--primary-text)]" />}
 					className="w-full justify-start text-left bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold border-[var(--teal-border)] mb-1"
 					data-testid="drawer-more-action-capture-lead"
 					title={`Захват в лиды с авторазметкой канала (${callAttribution.channelLabel})`}
 				>
-					{currentCall?.isLeadCaptured ? "Лид захвачен" : isCapturingLead ? "Захват лида..." : `В лиды: ${callAttribution.channelLabel}`}
+					{currentCall?.isLeadCaptured ? "Лид захвачен" : isCapturingLead ? "Сохраняем лид" : `В лиды: ${callAttribution.channelLabel}`}
 				</DenteButton>
 			)}
 			{upcomingAppointment && (
 				<>
-					<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onSendWhatsApp(); onClose(); }} leftIcon={<Send size={13} className="text-emerald-600" />} className="w-full justify-start text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium">
+					<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onSendWhatsApp(); onClose(); }} leftIcon={<Send size={13} className="shrink-0 text-current" />} className="w-full justify-start text-left hover:bg-[var(--ok-bg)] text-[var(--ok-fg)] font-medium">
 						WhatsApp
 					</DenteButton>
-					<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onCopySms(); onClose(); }} leftIcon={smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className="text-[var(--muted)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+					<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onCopySms(); onClose(); }} leftIcon={smsCopied ? <Check size={13} className="shrink-0 text-[var(--ok-fg)]" /> : <Copy size={13} className="shrink-0 text-[var(--muted)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 						{smsCopied ? "SMS скопировано" : "Скопировать SMS"}
 					</DenteButton>
 				</>
@@ -71,21 +71,21 @@ export function TelephonyDrawerMoreMenu({
 					}
 					onClose();
 				}}
-				leftIcon={<Copy size={13} className="text-[var(--muted)]" />}
+				leftIcon={<Copy size={13} className="shrink-0 text-[var(--muted)]" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				Копировать номер
 			</DenteButton>
 			{isCallAnswered && (
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} leftIcon={<PhoneForwarded size={13} className="text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} leftIcon={<PhoneForwarded size={13} className="shrink-0 text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 					Перевод на врача
 				</DenteButton>
 			)}
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} leftIcon={<Check size={13} className="text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} leftIcon={<Check size={13} className="shrink-0 text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 				Фиксация исхода
 			</DenteButton>
 			<div className="my-1 border-t border-[var(--line)]" />
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} leftIcon={<ExternalLink size={13} />} className="w-full justify-start text-left text-[var(--primary-text)] font-medium">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} leftIcon={<ExternalLink size={13} className="shrink-0 text-current" />} className="w-full justify-start text-left text-[var(--primary-text)] font-medium">
 				Открыть в общем списке
 			</DenteButton>
 		</div>

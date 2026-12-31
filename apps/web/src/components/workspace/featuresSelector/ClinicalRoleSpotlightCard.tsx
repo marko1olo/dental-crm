@@ -39,19 +39,19 @@ export function ClinicalRoleSpotlightCard({
 						>
 							{activePreset.badge}
 						</span>
-						<h4 className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
+						<h4 className="text-base font-bold text-[var(--ink)] m-0">
 							{activePreset.title}
 						</h4>
 						{currentDoctorSpecialty === activePreset.key && (
-							<span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-								<CheckCircle2 size={13} /> Активна
+							<span className="text-xs text-[var(--ok-fg)] font-semibold flex items-center gap-1">
+								<CheckCircle2 size={13} className="shrink-0 text-current" /> Активна
 							</span>
 						)}
 					</div>
-					<p className="m-0 text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+					<p className="m-0 text-xs text-[var(--ink-2)] leading-relaxed max-w-2xl">
 						{activePreset.description}
 					</p>
-					<p className="m-0 mt-1.5 text-xs text-slate-500 dark:text-slate-400 italic">
+					<p className="m-0 mt-1.5 text-xs text-[var(--muted)] italic">
 						Фокус: {activePreset.clinicalFocus}
 					</p>
 				</div>
@@ -61,7 +61,7 @@ export function ClinicalRoleSpotlightCard({
 					variant="primary"
 					size="lg"
 					loading={applyingPreset}
-					leftIcon={<Zap size={16} />}
+					leftIcon={<Zap size={16} className="shrink-0 text-current" />}
 					data-testid="apply-clinical-role-preset-btn"
 					onClick={() => onApplyPreset(activePreset)}
 					className="shrink-0 self-start sm:self-center"
@@ -74,9 +74,9 @@ export function ClinicalRoleSpotlightCard({
 			{presetFeedback && (
 				<div
 					data-testid="role-preset-feedback"
-					className="p-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium"
+					className="p-2 px-3 rounded-lg bg-[var(--ok-bg)] border border-[var(--ok-border)] text-xs text-[var(--ok-fg)] flex items-center gap-2 font-medium"
 				>
-					<CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+					<CheckCircle2 size={14} className="shrink-0 text-current" />
 					<span>{presetFeedback}</span>
 				</div>
 			)}
@@ -84,9 +84,9 @@ export function ClinicalRoleSpotlightCard({
 			{failureText && (
 				<div
 					role="alert"
-					className="p-2 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 font-medium"
+					className="p-2 px-3 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-line)] text-xs text-[var(--bad-fg)] flex items-center gap-2 font-medium"
 				>
-					<XCircle size={14} className="shrink-0 text-rose-500" />
+					<XCircle size={14} className="shrink-0 text-current" />
 					<span>{failureText}</span>
 				</div>
 			)}

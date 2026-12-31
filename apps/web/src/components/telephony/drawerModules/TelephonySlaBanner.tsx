@@ -13,6 +13,15 @@ export interface TelephonySlaBannerProps {
 	onFilterChange: (filter: TelephonyCallLogFilter) => void;
 }
 
+function formatCallsWord(count: number): string {
+	const mod100 = Math.abs(count) % 100;
+	const mod10 = mod100 % 10;
+	if (mod100 >= 11 && mod100 <= 14) return "вызовов";
+	if (mod10 === 1) return "вызов";
+	if (mod10 >= 2 && mod10 <= 4) return "вызова";
+	return "вызовов";
+}
+
 export function TelephonySlaBanner({
 	slaSummary,
 	activeFilter,
@@ -26,8 +35,8 @@ export function TelephonySlaBanner({
 			className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-colors ${
 				hasUnhandled
 					? hasOverdue
-						? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
-						: "bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/50"
+						? "bg-[var(--bad-bg)] border-[var(--bad-line)]"
+						: "bg-[var(--warn-bg)] border-[var(--warn-border)]"
 					: "bg-[var(--paper-soft)] border-[var(--line)]"
 			}`}
 			data-testid="telephony-sla-status-banner"
@@ -37,12 +46,16 @@ export function TelephonySlaBanner({
 					className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
 						hasUnhandled
 							? hasOverdue
-								? "bg-rose-100 dark:bg-rose-900/50 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300"
-								: "bg-amber-100 dark:bg-amber-900/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300"
+								? "bg-[var(--paper)] border-[var(--bad-line)] text-[var(--bad-fg)]"
+								: "bg-[var(--paper)] border-[var(--warn-border)] text-[var(--warn-fg)]"
 							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary-text)]"
 					}`}
 				>
-					{hasUnhandled ? <PhoneMissed size={15} /> : <CheckCircle2 size={15} />}
+					{hasUnhandled ? (
+						<PhoneMissed size={15} className="shrink-0 text-current" />
+					) : (
+						<CheckCircle2 size={15} className="shrink-0 text-current" />
+					)}
 				</div>
 				<div className="min-w-0">
 					<div className="text-xs font-bold text-[var(--ink)] truncate">
@@ -50,10 +63,10 @@ export function TelephonySlaBanner({
 							? `Ждут перезвона: ${slaSummary.totalUnhandledCount}`
 							: "Пропущенных без ответа нет"}
 					</div>
-					<div className="text-[11px] text-[var(--muted)] truncate">
+					<div className="text-[11px] text-[var(--ink-2)] truncate">
 						{hasUnhandled
 							? hasOverdue
-								? `Нарушен SLA 15 мин: ${slaSummary.overdueCount} вызов(а)`
+								? `Просрочен срок 15 мин: ${slaSummary.overdueCount} ${formatCallsWord(slaSummary.overdueCount)}`
 								: "Регламент клиники: перезвон за 15 минут"
 							: "Все входящие обращения обработаны"}
 					</div>
