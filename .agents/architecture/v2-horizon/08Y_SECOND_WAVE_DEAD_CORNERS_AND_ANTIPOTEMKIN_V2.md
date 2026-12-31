@@ -1,6 +1,15 @@
 # 🕳️ DENTE CRM — ТОМ `08Y`: Вторая Волна Забытых Углов, Анти-Потёмкин v2 и Сценарии «Дня 2+»
 
-> **Срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `+13` коммитов `B405..B422`, `B409..B419` ✅ + `Audit11`/`Audit12`):**
+> **Срез `2026-12-31` (`HEAD = 60bf0c3d8e`, `DocsSync-Wave44` — `+11` коммитов `B420..B438` + `B417` + `Audit24-RO`, фиксер `Batch449`):**
+> - **🔴 Новые потёмкинские углы и риски «Дня 1 / Дня 2+» (`Audit24-RO`, `65.1 KB`):**
+>   * **`ROT-DEAD-AMBIENT-AND-PLAN-COPILOT`:** `ambientMusic*` (`ambientAudioEngine.ts` `1 059L+`, `ambientAudioDuckingBus` `0` подписчиков, `ambientMusicRoutes.ts`) и `5` мёртвых файлов `treatmentPlanCopilot*` (`economyPrice = 16000`, `code804n`, `0` runtime UI-вызовов) — 2FP-кандидаты (`git rm` или монтаж в реальный UI).
+>   * **`ROT-ROUTE-TOPOLOGY-CLIENT-BLIND`:** `route-topology.mjs:4564` пропускает `*Client.ts` (`modelManifestClient.ts:29,84,526` `3` zero-UI функции) и мёртвый `ambientAudioEngine.ts`.
+>   * **`ROT-MARKETING-DAY1-AUTOSEED`:** `marketingPromoDefaults.ts:13-170,185-211` обходит `isDemoShowcaseMode()`, воскрешая `4` просроченные акции (`31.10`/`15.12.2026`) при удалении последней; `MarketingNewPromoForm.tsx:48` (`useState(3000)`); `MarketingCampaignDetail.tsx:29-33,91`; `MarketingCampaignAnalytics.tsx:20,218`.
+>   * **`ROT-BANK-INSTALLMENT-WEBTRUTH-PII`:** `bankInstallmentEngine.ts:294-319` (`4` неподтверждённых URL банков + утечка `patientId`/`clientPhone`/`stage`/`clinicInn` в query string).
+>   * **`ROT-LOYALTY-HARDCODES-AND-UUID-UX`:** `3` ручных UUID-инпута (`LoyaltyReferralActionsCard`, `LoyaltyAdvancedBonusPanel`), `slice(0,4/10)` теряют `50 000 ₽` и 11-й+ сертификат, `staff[0]`, `16000`/`4500`, `5% vs 7%`.
+> - **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit24-RO`):** `isStandaloneActive`/`Direct*Launcher` `0` прод, `onClick/onChange={() => {}}` `0` прод, `console.log(` `0` прод, `DEFAULT_PATIENT_SEGMENTS` `count: 0`, `roleOnboardingCatalog.ts` `0` слопа/шифров.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `+13` коммитов `B405..B422`, `B409..B419` ✅ + `Audit11`/`Audit12`):*
 > - **✅ Закрыто (`5f66c64d36..1e70494c89`):** `B405` (`21a2a9ced4`), `B415` (`aa770b9d9b`), `B407` (`75070b2510`), `B414` (`bd1ab3ad6b`), `B410` (`297cf81545`), `B418` (`f310d100e9`), `B406` (`036636fcd5`), `B413` (`adf6da6f53`), `B411` (`4964ce9987`), `B416` (`3e2f496476`), `B419` (`ddf11ecbb9`), `B422` (`d3b10d678a`), `B409` (`1e70494c89`).
 > - **🟡 Ожидают коммита:** `B417` (`Audit07`), `B424` (`branchSwitchIsolationAndIntegrationsHealth6G.test.tsx`).
 > - **🔴 Хвосты `Wave42`:** `PediatricWeightQuickChips.tsx:13-43` (`8y`, `0` прод-вызывающих), `neon6` #7 (`98 <= 105`), `wave8OfflineAuthLeakDemining.test.ts` (отсутствует `bactericidalShiftActions`), `wave8ApiRoutesDeepHardening.test.ts` hang, `batch116PaymentsInvoiceIdCoalesce6G.test.ts` fixture (`dce70000-...-0001`), `requiresResign` (`0` UI-вызовов в `apps/web/src`), `publicBudgetRoutes.ts:268-270,422` (`4× Number(*Kopecks)`). Подробный список — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
