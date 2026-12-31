@@ -326,7 +326,8 @@ describe("Expo26 Schedule Innovations Suite", () => {
     const htmlTreatment = renderToStaticMarkup(<GridAppointmentCard {...baseProps} appointment={apptTreatment} />);
     assert.match(htmlTreatment, /data-testid="dente-quick-complete-appt-bar-1"/);
     assert.match(htmlTreatment, /Завершить/);
-    assert.match(htmlTreatment, /border-l-\[var\(--primary,#0d9488\)\]/);
+    assert.match(htmlTreatment, /border-l-\[var\(--primary\)\]/);
+    assert.doesNotMatch(htmlTreatment, /border-l-\[var\(--primary,/);
 
     // 4. Stage "completed": кнопка [💳 Касса]
     const apptCompleted = { ...baseAppt, status: "completed" as const };

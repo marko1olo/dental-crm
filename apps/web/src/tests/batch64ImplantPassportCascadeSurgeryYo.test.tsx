@@ -63,7 +63,6 @@ const ALL_11_THEMES = [
 	"cyber_xray",
 	"warm_sand",
 ] as const;
-const LIGHT_THEMES = ["light", "calm_teal", "contrast", "sakura", "warm_sand"] as const;
 const DARK_THEMES = ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"] as const;
 
 function parseCss(relPath: string): Root {
@@ -317,22 +316,26 @@ describe("Batch64: ImplantPassport WCAG AA, CSS Cascade, Audit/Cabinet tokens, a
 			(s) => s.includes('[data-theme="cyber_xray"] .patient-cabinet-modal'),
 		)[0]?.decls.get("--pc-accent-text")?.value;
 		assert.equal(baseAccent, "#0f766e");
-		assert.equal(darkAccent, "#5eead4");
+		assert.equal(darkAccent, "var(--teal-text)");
 		assert.equal(cyberAccentDecl, "var(--teal-text)");
 
-		for (const theme of LIGHT_THEMES) {
-			const fg = parseColor(baseAccent!);
+		for (const theme of ALL_11_THEMES) {
+			const themeAccent = findMatchingRules(
+				overridesRoot,
+				(s) => s.includes(`[data-theme="${theme}"] .patient-cabinet-modal`),
+			)[0]?.decls.get("--pc-accent-text")?.value;
+			assert.equal(
+				themeAccent,
+				"var(--teal-text)",
+				`${theme} .patient-cabinet-modal must bind --pc-accent-text to var(--teal-text)`,
+			);
+			const fg = resolveColor("--teal-text", theme);
 			for (const surfaceTok of ["--paper", "--paper-soft"] as const) {
 				const ratio = contrastRatio(fg, resolveColor(surfaceTok, theme));
 				assert.ok(ratio >= 4.5, `${theme} .pc-btn-outline on ${surfaceTok} = ${ratio.toFixed(2)}:1 < 4.5:1`);
 			}
 		}
 		for (const theme of DARK_THEMES) {
-			const fg = theme === "cyber_xray" ? resolveColor("--teal-text", theme) : parseColor(darkAccent!);
-			for (const surfaceTok of ["--paper", "--paper-soft"] as const) {
-				const ratio = contrastRatio(fg, resolveColor(surfaceTok, theme));
-				assert.ok(ratio >= 4.5, `${theme} .pc-btn-outline on ${surfaceTok} = ${ratio.toFixed(2)}:1 < 4.5:1`);
-			}
 			assert.ok(
 				contrastRatio(resolveColor("--primary", theme), resolveColor("--paper", theme)) < 4.5,
 				`Regression guard: --pc-primary fails AA as text on ${theme} --paper`,

@@ -327,9 +327,12 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			assert.equal(theme.label, "В холле");
 		});
 
-		it("in_treatment status maps to canonical teal chair tones", () => {
+		it("in_treatment status maps to canonical primary/teal chair tones", () => {
 			const theme = getStatusTheme("in_treatment", appointmentLabels);
-			assert.ok(theme.stripe.includes("teal"), "In-treatment stripe must be teal");
+			assert.equal(theme.stripe, "bg-[var(--primary)]", "In-treatment stripe must use --primary");
+			assert.ok(theme.badgeBg.includes("var(--teal-soft)"), "In-treatment badge must use --teal-soft");
+			assert.ok(theme.badgeBg.includes("var(--teal-text)"), "In-treatment badge must use --teal-text");
+			assert.ok(theme.badgeBg.includes("var(--teal-border)"), "In-treatment badge must use --teal-border");
 			assert.equal(theme.label, "В кресле");
 		});
 

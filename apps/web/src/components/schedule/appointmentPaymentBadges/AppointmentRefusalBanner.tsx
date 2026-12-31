@@ -32,19 +32,31 @@ export function AppointmentRefusalBanner({
 		<div
 			className={`mt-1.5 p-2 rounded-xl border text-xs flex flex-col gap-1.5 ${
 				appointment.status === "cancelled"
-					? "border-rose-500/25 bg-rose-500/10 text-[var(--ink)]"
-					: "border-amber-500/25 bg-amber-500/10 text-[var(--ink)]"
+					? "border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--ink)]"
+					: "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--ink)]"
 			}`}
 			data-testid="appointment-card-refusal-banner"
 		>
 			<div className="flex items-center justify-between gap-1 flex-wrap">
-				<span className="font-semibold text-xs text-[var(--danger-ink)]">
+				<span
+					className={`font-semibold text-xs ${
+						appointment.status === "cancelled"
+							? "text-[var(--bad-fg)]"
+							: "text-[var(--warn-fg)]"
+					}`}
+				>
 					{appointment.status === "cancelled"
 						? "Запись отменена"
 						: "Пациент не явился"}
 				</span>
 				{match && match[1] && (
-					<span className="font-medium text-xs text-rose-800 dark:text-rose-200 bg-rose-100 dark:bg-rose-950/60 px-1.5 py-0.5 rounded-md border border-rose-200 dark:border-rose-800/40">
+					<span
+						className={`font-medium text-xs bg-[var(--paper)] px-1.5 py-0.5 rounded-md border ${
+							appointment.status === "cancelled"
+								? "text-[var(--bad-fg)] border-[var(--bad-line)]"
+								: "text-[var(--warn-fg)] border-[var(--warn-border)]"
+						}`}
+					>
 						{match[1]}
 					</span>
 				)}
@@ -64,7 +76,11 @@ export function AppointmentRefusalBanner({
 							variant="secondary"
 							size="sm"
 							disabled={isQuickStatusUpdating || appointmentHasOpenVisit}
-							className="active:scale-95 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+							className={`active:scale-95 ${
+								appointment.status === "cancelled"
+									? "hover:border-[var(--bad-line)]! hover:bg-[var(--bad-bg)]!"
+									: "hover:border-[var(--warn-border)]! hover:bg-[var(--warn-bg)]!"
+							}`}
 							data-testid={`appointment-card-refusal-chip-${refuse.code}`}
 							onClick={(e) => {
 								e.stopPropagation();

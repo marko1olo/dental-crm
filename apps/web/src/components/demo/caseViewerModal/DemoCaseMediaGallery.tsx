@@ -39,10 +39,10 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 				style={{
 					padding: "24px",
 					textAlign: "center",
-					color: "var(--muted, #64748b)",
+					color: "var(--muted)",
 				}}
 			>
-				Медиа-материалы для данного кейса отсутствуют.
+				Снимки и фото для этого кейса пока не добавлены.
 			</div>
 		);
 	}
@@ -75,7 +75,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								}}
 								className={
 									isSelected
-										? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--accent-text))] font-semibold"
+										? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text)] font-semibold"
 										: "border border-[var(--line)]"
 								}
 								leftIcon={
@@ -104,7 +104,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						size="sm"
 						onClick={() => setViewMode("split")}
 						title="Сплит-шторка"
-						className={viewMode === "split" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
+						className={viewMode === "split" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}
 						leftIcon={<Split className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
 						Сплит
@@ -116,7 +116,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						size="sm"
 						onClick={() => setViewMode("side")}
 						title="Бок о бок"
-						className={viewMode === "side" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
+						className={viewMode === "side" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}
 						leftIcon={<Columns className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
 						Бок о бок
@@ -131,7 +131,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							setShowAfterOnly(!showAfterOnly);
 						}}
 						title="Переключение До и После"
-						className={viewMode === "toggle" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
+						className={viewMode === "toggle" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}
 					>
 						{showAfterOnly ? "После" : "До"}
 					</DenteButton>
@@ -142,8 +142,8 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 			<div
 				data-testid="demo-photo-compare"
 				style={{
-					background: "var(--paper-strong, #ffffff)",
-					border: "1px solid var(--line, #e2e8f0)",
+					background: "var(--paper-strong)",
+					border: "1px solid var(--line)",
 					borderRadius: "10px",
 					padding: "16px",
 					display: "flex",
@@ -186,9 +186,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							>
 								<div
 									style={{
-										background: "rgba(239, 68, 68, 0.2)",
-										border: "1px solid #ef4444",
-										color: "#fca5a5",
+										background: "var(--bad-bg)",
+										border: "1px solid var(--bad-line)",
+										color: "var(--bad-fg)",
 										padding: "3px 8px",
 										borderRadius: "4px",
 										fontSize: "11px",
@@ -198,7 +198,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								>
 									ДО: {activeItem.beforeLabel}
 								</div>
-								<div style={{ fontSize: "12px", color: "#94a3b8" }}>
+								<div style={{ fontSize: "12px", color: "var(--muted)" }}>
 									{activeItem.beforeDesc}
 								</div>
 							</div>
@@ -269,7 +269,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								marginTop: "10px",
 							}}
 						>
-							<span style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>
+							<span style={{ fontSize: "11px", color: "var(--muted)" }}>
 								До (0%)
 							</span>
 							<DenteSlider
@@ -281,7 +281,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								ariaLabel="Разделение До и После"
 								className="flex-1"
 							/>
-							<span style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>
+							<span style={{ fontSize: "11px", color: "var(--muted)" }}>
 								После (100%)
 							</span>
 						</div>
@@ -312,9 +312,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						>
 							<div
 								style={{
-									background: "rgba(239, 68, 68, 0.2)",
-									border: "1px solid #ef4444",
-									color: "#fca5a5",
+									background: "var(--bad-bg)",
+									border: "1px solid var(--bad-line)",
+									color: "var(--bad-fg)",
 									padding: "2px 8px",
 									borderRadius: "4px",
 									fontSize: "11px",
@@ -324,7 +324,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							>
 								ДО: {activeItem.beforeLabel}
 							</div>
-							<div style={{ fontSize: "12px", color: "#94a3b8" }}>
+							<div style={{ fontSize: "12px", color: "var(--muted)" }}>
 								{activeItem.beforeDesc}
 							</div>
 						</div>
@@ -382,10 +382,10 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						<div
 							style={{
 								background: showAfterOnly
-									? "rgba(16, 185, 129, 0.2)"
-									: "rgba(239, 68, 68, 0.2)",
-								border: `1px solid ${showAfterOnly ? "#10b981" : "#ef4444"}`,
-								color: showAfterOnly ? "#6ee7b7" : "#fca5a5",
+									? "var(--ok-bg)"
+									: "var(--bad-bg)",
+								border: `1px solid ${showAfterOnly ? "var(--ok-border)" : "var(--bad-line)"}`,
+								color: showAfterOnly ? "var(--ok-fg)" : "var(--bad-fg)",
 								padding: "4px 10px",
 								borderRadius: "4px",
 								fontSize: "12px",
@@ -407,9 +407,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						data-testid="demo-slice-slider"
 						style={{
 							padding: "10px 14px",
-							background: "var(--paper, #f8fafc)",
+							background: "var(--paper)",
 							borderRadius: "8px",
-							border: "1px solid var(--line, #e2e8f0)",
+							border: "1px solid var(--line)",
 							display: "flex",
 							flexDirection: "column",
 							gap: "8px",
@@ -430,8 +430,8 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								<span
 									style={{
 										fontSize: "11px",
-										background: "rgba(13, 148, 136, 0.1)",
-										color: "var(--teal, #0d9488)",
+										background: "var(--teal-surface)",
+										color: "var(--teal-text)",
 										padding: "2px 6px",
 										borderRadius: "4px",
 										fontWeight: 600,
@@ -442,8 +442,8 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								<span
 									style={{
 										fontSize: "11px",
-										background: "var(--line-subtle, #f1f5f9)",
-										color: "var(--muted, #64748b)",
+										background: "var(--paper-soft)",
+										color: "var(--muted)",
 										padding: "2px 6px",
 										borderRadius: "4px",
 									}}

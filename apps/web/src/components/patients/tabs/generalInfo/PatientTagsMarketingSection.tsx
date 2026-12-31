@@ -34,8 +34,8 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 					aria-expanded={isOpen}
 				>
 					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center shrink-0">
-							<Tag className="w-4 h-4" />
+						<div className="w-8 h-8 rounded-lg bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] flex items-center justify-center shrink-0">
+							<Tag className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 						</div>
 						<div className="min-w-0">
 							<span className="text-xs sm:text-sm font-bold text-[var(--ink)] block leading-snug whitespace-normal">
@@ -51,7 +51,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 							className={`px-2.5 py-0.5 rounded-full text-xs font-semibold hidden sm:inline-block whitespace-normal text-right leading-snug max-w-[440px] transition-colors ${
 								summary === "Заметок нет"
 									? "bg-[var(--paper-soft)] border border-[var(--glass-border)] text-[var(--muted)]"
-									: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-bold"
+									: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] font-bold"
 							}`}
 						>
 							{summary}

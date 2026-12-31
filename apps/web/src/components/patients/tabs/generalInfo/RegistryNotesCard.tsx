@@ -18,7 +18,7 @@ export const RegistryNotesCard: React.FC<RegistryNotesCardProps> = ({
 		<div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--glass-border)] shadow-2xs flex flex-col gap-2.5">
 			<div className="flex items-center justify-between gap-1 flex-wrap">
 				<div className="flex items-center gap-1.5">
-					<Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+					<Tag className="w-3.5 h-3.5 text-[var(--warn-fg)] shrink-0" aria-hidden="true" />
 					<span className="text-xs font-bold text-[var(--ink)]">Служебная заметка для регистратуры:</span>
 				</div>
 				<span className="text-[10px] text-[var(--muted)] font-medium">Администраторы</span>
@@ -29,9 +29,9 @@ export const RegistryNotesCard: React.FC<RegistryNotesCardProps> = ({
 					const active = Array.isArray(patient?.serviceAlertTags) && patient.serviceAlertTags.includes(tag);
 					return (
 						<DenteButton
-							key={tag} type="button" variant="secondary" size="sm"
-							className={`min-h-[44px] sm:min-h-[28px] h-7 text-[11px] px-2 font-semibold gap-1 ${
-								active ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-2xs font-bold" : ""
+							key={tag} type="button" variant="secondary" size="sm" aria-pressed={active}
+							className={`h-auto! min-h-[44px] sm:h-7! sm:min-h-[28px] text-[11px] px-2 font-semibold gap-1 ${
+								active ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-border)]! shadow-2xs font-bold" : ""
 							}`}
 							onClick={() => onToggleServiceTag(tag)} data-testid={`chip-service-tag-${tag}`} disabled={disabled}
 						>

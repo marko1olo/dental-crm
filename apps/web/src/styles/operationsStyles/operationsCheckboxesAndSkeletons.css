@@ -99,7 +99,7 @@
 }
 
 .quick-chip--phi {
-	border-color: var(--bad-bg);
+	border-color: var(--bad-line);
 	color: var(--bad-fg);
 }
 

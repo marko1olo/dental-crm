@@ -4,7 +4,6 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { AllergyChipsGrid } from "../tabs/generalInfo/AllergyChipsGrid.js";
 import { PatientSafetyBannerCompact } from "../tabs/generalInfo/PatientSafetyBannerCompact.js";
-import { SomaticAnamnesisCard } from "../../clinical/SomaticAnamnesisCard.js";
 import { evaluatePatientSafetyFlags, type PatientClinicalSafetyProfile } from "../safetyMath.js";
 
 describe("3. Somatic Anamnesis & Allergy Presets / Toggles (Canonical SSOT)", () => {
@@ -82,19 +81,6 @@ describe("3. Somatic Anamnesis & Allergy Presets / Toggles (Canonical SSOT)", ()
 		assert.ok(html.includes("НПВП / Аспирин"));
 		assert.ok(html.includes('data-testid="toggle-allergy-latex"'));
 		assert.ok(html.includes("Латекс"));
-	});
-
-	it("3.4. renders SomaticAnamnesisCard with canonical testid and physiological norm CTA", () => {
-		const html = renderToString(
-			React.createElement(SomaticAnamnesisCard, {
-				patientId: "test-pat-50",
-				patientName: "Смирнова Елена Дмитриевна",
-			}),
-		);
-
-		assert.ok(html.includes('data-testid="somatic-anamnesis-card"'));
-		assert.ok(html.includes('data-testid="mark-somatic-norm-btn"'));
-		assert.ok(html.includes("Соматически здоров (норма)"));
 	});
 
 	it("3.5. PatientSafetyBannerCompact hides 3 duplicate (Норма) chips when norm is active and expands when allergy exists", () => {
