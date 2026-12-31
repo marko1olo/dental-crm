@@ -16,7 +16,7 @@ export const CANONICAL_5_CLINICAL_LAB_STATUSES: readonly Canonical5LabStatusItem
 		labelRu: "1. Слепок или скан — отправлен",
 		shortLabelRu: "Слепок/Скан",
 		descRu: "Передали слепок или 3D-скан и задание в лабораторию",
-		badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300",
+		badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/25",
 	},
 	{
 		id: "in_progress",
@@ -24,7 +24,7 @@ export const CANONICAL_5_CLINICAL_LAB_STATUSES: readonly Canonical5LabStatusItem
 		labelRu: "2. В работе у техника",
 		shortLabelRu: "Каркас/Примерка",
 		descRu: "Техник моделирует и фрезерует каркас или наносит керамику",
-		badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300",
+		badgeClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)]",
 	},
 	{
 		id: "fitting",
@@ -68,7 +68,7 @@ export const CANONICAL_MANUFACTURING_5_STAGES: readonly CanonicalManufacturing5S
 		labelRu: "1. Слепок / Скан",
 		shortLabelRu: "Слепок/Скан",
 		descRu: "Отправили слепок или 3D-скан в лабораторию",
-		badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300",
+		badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/25",
 	},
 	{
 		id: "framework_fitting",
@@ -76,7 +76,7 @@ export const CANONICAL_MANUFACTURING_5_STAGES: readonly CanonicalManufacturing5S
 		labelRu: "2. Каркас / Примерка",
 		shortLabelRu: "Каркас/Примерка",
 		descRu: "Техник фрезерует или отливает каркас и проверяет посадку",
-		badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300",
+		badgeClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)]",
 	},
 	{
 		id: "ceramic_layering",
@@ -141,16 +141,16 @@ export const LAB_ORDER_STAGES = [
 		name: "1. Слепок / Скан",
 		desc: "Передали слепок или скан и заказ в лабораторию",
 		step: 1,
-		color: "text-blue-600 bg-blue-50 border-blue-200 dark:bg-blue-900/30 dark:border-blue-700 dark:text-blue-300",
-		badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300",
+		color: "text-[var(--info-fg)] bg-[var(--info-bg)] border-[var(--info-fg)]/25",
+		badgeColor: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/25",
 	},
 	{
 		id: "in_progress" as const,
 		name: "2. В работе у техника",
 		desc: "Техник моделирует и фрезерует каркас или наносит керамику",
 		step: 2,
-		color: "text-indigo-600 bg-indigo-50 border-indigo-200 dark:bg-indigo-900/30 dark:border-indigo-700 dark:text-indigo-300",
-		badgeColor: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300",
+		color: "text-[var(--violet-700)] bg-[var(--violet-50)] border-[var(--violet-200)]",
+		badgeColor: "bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)]",
 	},
 	{
 		id: "fitting" as const,

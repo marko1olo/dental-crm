@@ -63,34 +63,38 @@ export function DentalLabFinancialGateBanner({
 			</div>
 
 			{hasOverride ? (
-				<span
-					className="px-2.5 py-1 rounded-lg bg-[var(--success-soft)] border border-[var(--success-line)] text-[var(--success-ink)] font-semibold text-xs inline-flex items-center gap-1.5"
-					data-testid="lab-override-active-badge"
-				>
-					<Check size={14} className="shrink-0" />
-					<span>Наряд отправлен в лабораторию</span>
+				<span className="inline-flex rounded-lg bg-[var(--paper)] shrink-0">
+					<span
+						className="px-2.5 py-1 rounded-lg bg-[var(--success-soft)] border border-[var(--success-line)] text-[var(--success-ink)] font-semibold text-xs inline-flex items-center gap-1.5"
+						data-testid="lab-override-active-badge"
+					>
+						<Check size={14} className="shrink-0" />
+						<span>Наряд отправлен в лабораторию</span>
+					</span>
 				</span>
 			) : (
 				!isPaid && onConfirmOverride && (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() =>
-							onConfirmOverride({
-								authorized: true,
-								doctorName: doctorName?.trim() || "",
-								timestampIso: new Date().toISOString(),
-								reason: "Клиническое решение лечащего врача",
-							})
-						}
-						className="border-[var(--primary)]/40 bg-[var(--teal-soft)] hover:bg-[var(--teal-surface)] text-[var(--primary-text)]"
-						data-testid="btn-lab-override-financial-gate"
-						title="Отправить наряд в лабораторию — клиническое решение лечащего врача"
-						leftIcon={<Check className="w-3.5 h-3.5" />}
-					>
-						Отправить в лабораторию
-					</DenteButton>
+					<div className="rounded-lg bg-[var(--paper)] shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() =>
+								onConfirmOverride({
+									authorized: true,
+									doctorName: doctorName?.trim() || "",
+									timestampIso: new Date().toISOString(),
+									reason: "Клиническое решение лечащего врача",
+								})
+							}
+							className="border-[var(--primary)]/40 bg-[var(--teal-soft)] hover:bg-[var(--teal-surface)] text-[var(--primary-text)]"
+							data-testid="btn-lab-override-financial-gate"
+							title="Отправить наряд в лабораторию — клиническое решение лечащего врача"
+							leftIcon={<Check className="w-3.5 h-3.5" />}
+						>
+							Отправить в лабораторию
+						</DenteButton>
+					</div>
 				)
 			)}
 		</div>

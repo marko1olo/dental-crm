@@ -384,7 +384,7 @@ describe("Batch 313: 4-token CSS fallback Wave 2 (15 files / 39 hits), scheduleC
 				renderToStaticMarkup(
 					React.createElement(SbpQrHeader, { status: "awaiting", secondsLeft: 5 }),
 				),
-				["bg-[var(--warning-soft)]", "border-[var(--warning)]/30", "text-[var(--warning)]"],
+				["bg-[var(--warning-soft)]", "border-[var(--warning-line)]", "text-[var(--warning-ink)]"],
 			],
 			[
 				"ActiveDiffCard",

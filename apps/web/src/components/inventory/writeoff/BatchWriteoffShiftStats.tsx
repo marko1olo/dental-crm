@@ -7,7 +7,7 @@
 
 import React from "react";
 import { AlertTriangle, Calendar, ShoppingCart } from "lucide-react";
-import { DenteButton, DenteStatusBanner } from "../../ui/index.js";
+import { DenteButton } from "../../ui/index.js";
 import { showToast } from "../../GlobalToast.js";
 
 export interface BatchWriteoffShiftStatsProps {
@@ -31,7 +31,7 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 		if (onGenerateSupplierOrder) {
 			onGenerateSupplierOrder();
 		} else {
-			showToast("Заказ поставщику сформирован", "info");
+			showToast("Формирование заказа недоступно в этом окне — откройте раздел «Склад → Закупки».", "warning");
 		}
 	};
 
@@ -76,28 +76,30 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 
 			{/* Пассивное предупреждение о мягком овердрафте (Мандат 8n: ноль блокировок врачебной работы) */}
 			{hasOverdraft && (
-				<div className="p-3 sm:p-3.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning)] text-xs flex flex-col gap-2.5">
-					<div className="flex items-start gap-2.5">
-						<AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--warning)]" />
-						<div>
-							<div className="font-semibold text-[var(--ink)]">
-								Списание прошло в минус
+				<div className="rounded-xl bg-[var(--paper)]">
+					<div className="p-3 sm:p-3.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning)] text-xs flex flex-col gap-2.5">
+						<div className="flex items-start gap-2.5">
+							<AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--warning)]" aria-hidden="true" />
+							<div>
+								<div className="font-semibold text-[var(--ink)]">
+									Списание прошло в минус
+								</div>
+								<p className="mt-0.5 text-[var(--ink-2)] leading-relaxed">
+									Недостающие позиции списаны в минус — накладная в пути, приём не останавливается. Приход закроет дефицит автоматически.
+								</p>
 							</div>
-							<p className="mt-0.5 text-[var(--muted)] leading-relaxed">
-								Недостающие позиции списаны в минус — накладная в пути, приём не останавливается. Приход закроет дефицит автоматически.
-							</p>
 						</div>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="btn-generate-supplier-order"
+							onClick={handleOrderClick}
+							leftIcon={<ShoppingCart className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
+						>
+							Сформировать заказ поставщику при дефиците
+						</DenteButton>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-testid="btn-generate-supplier-order"
-						onClick={handleOrderClick}
-						leftIcon={<ShoppingCart className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
-					>
-						Сформировать заказ поставщику при дефиците
-					</DenteButton>
 				</div>
 			)}
 		</div>

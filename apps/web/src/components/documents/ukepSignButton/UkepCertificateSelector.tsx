@@ -1,5 +1,7 @@
 import React from "react";
 import { AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteSelect } from "../../ui/index.js";
 import type { CryptoProCertificate } from "../../../utils/cryptoPro";
 
@@ -22,8 +24,13 @@ export function UkepCertificateSelector({
 	isSelectedCertExpired,
 	isSelectedCertNonGost,
 }: UkepCertificateSelectorProps) {
+	const clinicTimezone = useEffectiveClinicTimezone();
+	const formatCertDate = (raw: string): string => {
+		const d = new Date(raw);
+		return Number.isNaN(d.getTime()) ? "—" : formatInClinicTz(d, clinicTimezone, "DD.MM.YYYY");
+	};
 	const certOptions = certificates.map((cert) => {
-		const expiry = new Date(cert.validTo).toLocaleDateString("ru-RU");
+		const expiry = formatCertDate(cert.validTo);
 		const cleanSubject =
 			cert.subjectName
 				.split(",")
@@ -56,7 +63,7 @@ export function UkepCertificateSelector({
 					<AlertCircle size={14} className="shrink-0 mt-0.5" />
 					<div>
 						<strong>Срок действия сертификата истёк:</strong>{" "}
-						{selectedCert?.validTo ? new Date(selectedCert.validTo).toLocaleDateString("ru-RU") : "—"}
+						{selectedCert?.validTo ? formatCertDate(selectedCert.validTo) : "—"}
 						. Подписание недействительно, продлите сертификат.
 					</div>
 				</div>
@@ -68,15 +75,15 @@ export function UkepCertificateSelector({
 						Для медицинских документов требуется квалифицированный сертификат ГОСТ Р 34.10-2012.
 					</div>
 				</div>
-			) : (
+			) : selectedCert ? (
 				<div className="mb-2.5 text-[11px] text-[var(--primary-text)] flex items-center gap-1.5">
 					<CheckCircle2 size={12} className="shrink-0" />
 					<span>
 						Сертификат ГОСТ Р 34.10-2012 действителен до{" "}
-						{selectedCert?.validTo ? new Date(selectedCert.validTo).toLocaleDateString("ru-RU") : "—"}
+						{formatCertDate(selectedCert.validTo)}
 					</span>
 				</div>
-			)}
+			) : null}
 		</>
 	);
 }

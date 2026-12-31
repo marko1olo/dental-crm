@@ -24,24 +24,26 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 		<div className="mobile-chat-messages-area" data-testid="mobile-chat-messages-area">
 			{/* Баннер перехвата диалога, если диалог ещё у бота */}
 			{!isCurrentMobileIntercepted && (
-				<div
-					className="mx-3 mt-2 mb-1 p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200"
-					data-testid="mobile-chat-bot-banner"
-				>
-					<div className="flex items-center gap-1.5 min-w-0">
-						<Bot size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
-						<span className="truncate">Диалог ведёт Telegram / VK бот</span>
-					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={onTakeover}
-						className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
-						data-testid="btn-mobile-banner-takeover"
+				<div className="mx-3 mt-2 mb-1 rounded-xl bg-[var(--paper)]">
+					<div
+						className="p-2 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning-line)] flex items-center justify-between gap-2 text-xs text-[var(--warning-ink)]"
+						data-testid="mobile-chat-bot-banner"
 					>
-						Перехватить
-					</DenteButton>
+						<div className="flex items-center gap-1.5 min-w-0">
+							<Bot size={15} className="text-[var(--warning-ink)] shrink-0" aria-hidden="true" />
+							<span className="truncate">Диалог ведёт Telegram / VK бот</span>
+						</div>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onTakeover}
+							className="shrink-0 bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line-strong)]"
+							data-testid="btn-mobile-banner-takeover"
+						>
+							Перехватить
+						</DenteButton>
+					</div>
 				</div>
 			)}
 
@@ -72,20 +74,20 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 							{/* Time & Delivery Checkmarks */}
 							<div
 								className={`flex items-center justify-end gap-1 mt-1 text-[10px] font-mono ${
-									isClinic ? "text-white/90" : "text-[var(--muted)]"
+									isClinic ? "text-[var(--primary-fg)]" : "text-[var(--muted)]"
 								}`}
 							>
 								<span>{timeStr}</span>
 								{isClinic && (
 									<span className="inline-flex items-center">
 										{msg.status === "read" ? (
-											<CheckCheck size={13} className="text-cyan-300" />
+											<CheckCheck size={13} className="text-[var(--primary-fg)]" aria-label="Прочитано" />
 										) : msg.status === "delivered" ? (
-											<CheckCheck size={13} className="opacity-80" />
+											<CheckCheck size={13} className="text-[var(--primary-fg)]" aria-label="Доставлено" />
 										) : msg.status === "failed" ? (
-											<AlertCircle size={13} className="text-rose-300" />
+											<AlertCircle size={13} className="text-[var(--primary-fg)]" aria-label="Ошибка отправки" />
 										) : (
-											<Check size={13} className="opacity-80" />
+											<Check size={13} className="text-[var(--primary-fg)]" aria-label="Отправлено" />
 										)}
 									</span>
 								)}

@@ -29,6 +29,21 @@ export interface BookingDoctorsSectionProps {
 	onRetryDoctors?: (() => void) | undefined;
 }
 
+function formatExperienceYearsRu(years: number): string {
+	const abs = Math.abs(Math.trunc(years));
+	const mod100 = abs % 100;
+	const mod10 = abs % 10;
+	const word =
+		mod100 >= 11 && mod100 <= 14
+			? "лет"
+			: mod10 === 1
+				? "год"
+				: mod10 >= 2 && mod10 <= 4
+					? "года"
+					: "лет";
+	return `Опыт ${abs} ${word}`;
+}
+
 export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	isSoloDoctor,
 	selectedDoctor,
@@ -98,13 +113,13 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 					{clinicTelHref ? (
 						<a
 							href={clinicTelHref}
-							className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--primary-text)] hover:underline rounded-lg"
+							className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 text-sm font-semibold text-[var(--primary-text)] hover:underline rounded-lg"
 							data-testid="booking-doctors-error-phone"
 						>
 							{cleanedPhone}
 						</a>
 					) : cleanedPhone ? (
-						<span className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--ink)]" data-testid="booking-doctors-error-phone">
+						<span className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 text-sm font-semibold text-[var(--ink)]" data-testid="booking-doctors-error-phone">
 							{cleanedPhone}
 						</span>
 					) : null}
@@ -192,7 +207,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 								const metaParts = [
 									specialtyLabels.join(", "),
 									showDoctorExperience && selectedDoctor.experienceYears
-										? `Опыт ${selectedDoctor.experienceYears} лет`
+										? formatExperienceYearsRu(selectedDoctor.experienceYears)
 										: "",
 								].filter(Boolean);
 								return metaParts.length > 0 ? (
@@ -201,7 +216,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 							})()}
 							{selectedDoctor.rating > 0 && (
 								<span className="dbw-badge-rating text-[11px] font-bold py-0.5 px-1.5 rounded inline-flex items-center gap-0.5 shrink-0">
-									<Star size={11} fill="#b45309" aria-hidden="true" />
+									<Star size={11} fill="currentColor" aria-hidden="true" />
 									{selectedDoctor.rating.toFixed(1)}
 								</span>
 							)}

@@ -446,10 +446,11 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								onClick={handleSaveForm}
 								data-testid="btn-emr-save-card"
 								title="Сохранить и подписать медицинскую карту приёма"
+								aria-label={isSaving ? "Сохраняем" : "Сохранить и подписать"}
 								leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}
 							>
-								<span className="hidden sm:inline">{isSaving ? "Сохранение..." : "Сохранить и подписать"}</span>
-								<span className="sm:hidden">{isSaving ? "Сохранение..." : "Сохранить"}</span>
+								<span className="hidden sm:inline" aria-hidden="true">{isSaving ? "Сохраняем" : "Сохранить и подписать"}</span>
+								<span className="sm:hidden" aria-hidden="true">{isSaving ? "Сохраняем" : "Сохранить"}</span>
 							</DenteButton>
 
 							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen !p-0 !gap-0" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"} aria-label={isFullscreen ? "Свернуть" : "На весь экран"} leftIcon={isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0 text-current" /> : <Maximize2 className="w-4 h-4 shrink-0 text-current" />} />
@@ -554,7 +555,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								<span>Норма</span>
 							</DenteButton>
 							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2] max-md:min-h-[44px] max-md:h-11" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
-								<span>{isSaving ? "Сохранение..." : "Подписать карту"}</span>
+								<span>{isSaving ? "Сохраняем" : "Подписать карту"}</span>
 							</DenteButton>
 						</footer>
 					)}

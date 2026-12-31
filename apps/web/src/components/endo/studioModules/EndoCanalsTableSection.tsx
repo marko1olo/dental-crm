@@ -40,6 +40,21 @@ function formatMobileCanalLengthLabel(canal: EndoCanalData): string {
 	return `${canal.workingLengthMm} мм`;
 }
 
+function formatCanalsCountRu(count: number): string {
+	const abs = Math.abs(Math.trunc(count));
+	const mod100 = abs % 100;
+	const mod10 = abs % 10;
+	const word =
+		mod100 >= 11 && mod100 <= 14
+			? "каналов"
+			: mod10 === 1
+				? "канал"
+				: mod10 >= 2 && mod10 <= 4
+					? "канала"
+					: "каналов";
+	return `${abs} ${word}`;
+}
+
 export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 	const {
 		activeTooth,
@@ -248,7 +263,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 						<span className="sm:hidden">Каналы #{activeTooth}</span>
 						<span className="hidden sm:inline">Корневые каналы зуба #{activeTooth}</span>
 					</span>
-					<span className="text-[11px] text-[var(--muted)] shrink-0">({canals.length} {canals.length === 1 ? "канал" : "канала"})</span>
+					<span className="text-[11px] text-[var(--muted)] shrink-0">({formatCanalsCountRu(canals.length)})</span>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
 					<DenteButton
@@ -267,7 +282,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 
 			{/* Анатомическая подсказка топологии Wheeler */}
 			{hasAnatomicalVariation && (
-				<div className="p-2.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning,var(--line))] text-xs text-[var(--ink)] flex items-center gap-2" data-testid="endo-anatomical-variation-hint">
+				<div className="p-2.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning-line)] text-xs text-[var(--ink)] flex items-center gap-2" data-testid="endo-anatomical-variation-hint">
 					<AlertTriangle size={15} className="text-[var(--warning)] shrink-0" />
 					<span>
 						<strong className="font-semibold">Редкая анатомическая вариация:</strong> для {toothGroup} характерно {expectedCanalsText}. Проверьте КЛКТ.

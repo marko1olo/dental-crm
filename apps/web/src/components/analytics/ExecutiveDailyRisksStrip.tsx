@@ -131,7 +131,7 @@ export const ExecutiveDailyRisksStrip: React.FC<ExecutiveDailyRisksStripProps> =
 									size="sm"
 									clinicalAutonomy
 									onClick={onOpenFraudAudit}
-									className="h-7 px-2 text-xs sm:text-sm font-normal text-[var(--ink)] hover:text-[var(--primary-text)] max-sm:min-h-[36px] max-sm:bg-[var(--paper)]/70 max-sm:border max-sm:border-[var(--line)] max-sm:rounded-lg"
+									className="md:h-8 px-2 text-xs sm:text-sm font-normal text-[var(--ink)] hover:text-[var(--primary-text)] max-md:min-h-[44px] max-md:bg-[var(--paper)] max-md:border max-md:border-[var(--line)] max-md:rounded-lg"
 									data-testid={`daily-risk-counter-${item.ruleCode}`}
 								>
 									{item.label}
@@ -151,7 +151,7 @@ export const ExecutiveDailyRisksStrip: React.FC<ExecutiveDailyRisksStripProps> =
 									size="sm"
 									clinicalAutonomy
 									onClick={onOpenFraudAudit}
-									className="h-7 px-2 text-xs sm:text-sm font-normal text-[var(--ink-muted)] hover:text-[var(--primary-text)] max-sm:min-h-[36px] max-sm:bg-[var(--paper)]/70 max-sm:border max-sm:border-[var(--line)] max-sm:rounded-lg"
+									className="md:h-8 px-2 text-xs sm:text-sm font-normal text-[var(--ink-2)] hover:text-[var(--primary-text)] max-md:min-h-[44px] max-md:bg-[var(--paper)] max-md:border max-md:border-[var(--line)] max-md:rounded-lg"
 								>
 									ещё {summary.extraCount}
 								</DenteButton>
