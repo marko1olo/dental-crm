@@ -158,7 +158,6 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
                 role: "assistant",
                 text: found.previewText,
                 timestamp: found.updatedAt,
-                citation: "Клинический протокол СтАР",
               }]);
             }
             void hydrateSession(tId);

@@ -468,6 +468,16 @@ export class SyncStreamTransport {
 					pageLogs.length > 0
 						? Number(pageLogs[pageLogs.length - 1]?.seqId ?? explicitSinceSeq ?? 0)
 						: (explicitSinceSeq ?? latestSeqId);
+				let pageMaxChangedAt: Date | null = null;
+				for (const logRow of pageLogs) {
+					if (
+						logRow.changedAt instanceof Date &&
+						!Number.isNaN(logRow.changedAt.getTime()) &&
+						(pageMaxChangedAt === null || logRow.changedAt.getTime() > pageMaxChangedAt.getTime())
+					) {
+						pageMaxChangedAt = logRow.changedAt;
+					}
+				}
 
 				const latestOpByEntity = new Map<string, { kind: string; id: string; op: "upsert" | "delete" }>();
 				for (const entry of pageLogs) {
@@ -698,7 +708,12 @@ export class SyncStreamTransport {
 									eq(syncEntityVectors.organizationId, organizationId),
 									or(
 										inArray(syncEntityVectors.entityId, changedEntityIds),
-										gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+										hasMore && pageMaxChangedAt !== null
+											? and(
+													gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+													lte(syncEntityVectors.updatedAt, pageMaxChangedAt),
+												)
+											: gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
 									),
 								)
 							: changedEntityIds.length > 0
@@ -707,15 +722,27 @@ export class SyncStreamTransport {
 										inArray(syncEntityVectors.entityId, changedEntityIds),
 									)
 								: explicitSinceSeq === 0 && legacyNullSeqCutoff !== null
-									? and(
-											eq(syncEntityVectors.organizationId, organizationId),
-											gte(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
-										)
-									: legacyNullSeqCutoff !== null
+									? hasMore && pageMaxChangedAt !== null
 										? and(
 												eq(syncEntityVectors.organizationId, organizationId),
-												gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+												gte(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+												lte(syncEntityVectors.updatedAt, pageMaxChangedAt),
 											)
+										: and(
+												eq(syncEntityVectors.organizationId, organizationId),
+												gte(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+											)
+									: legacyNullSeqCutoff !== null
+										? hasMore && pageMaxChangedAt !== null
+											? and(
+													eq(syncEntityVectors.organizationId, organizationId),
+													gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+													lte(syncEntityVectors.updatedAt, pageMaxChangedAt),
+												)
+											: and(
+													eq(syncEntityVectors.organizationId, organizationId),
+													gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+												)
 										: and(
 												eq(syncEntityVectors.organizationId, organizationId),
 												gte(syncEntityVectors.updatedAt, since),
@@ -734,9 +761,17 @@ export class SyncStreamTransport {
 
 				// Prefer non-null monotonic seq_id rows first (idx_sync_tombstones_org_seq); fall back to
 				// bounded deleted_at cutoff for legacy seq_id IS NULL tombstones (sync_tombstones_org_deleted_id_idx).
+				// Bound upper range by (pageMaxSeq / pageMaxChangedAt) whenever hasMore=true so future-page
+				// tombstones do not bleed into the current page cursor window.
 				const changedTombstones =
 					explicitSinceSeq !== undefined
 						? await (async () => {
+								const tombSeqWindow = hasMore
+									? and(
+											gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+											lte(syncTombstones.seqId, BigInt(pageMaxSeq)),
+										)
+									: gt(syncTombstones.seqId, BigInt(explicitSinceSeq));
 								const directTombstones = await tx
 									.select()
 									.from(syncTombstones)
@@ -746,12 +781,12 @@ export class SyncStreamTransport {
 													eq(syncTombstones.organizationId, organizationId),
 													or(
 														inArray(syncTombstones.entityId, deletedIds),
-														gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+														tombSeqWindow,
 													),
 												)
 											: and(
 													eq(syncTombstones.organizationId, organizationId),
-													gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+													tombSeqWindow,
 												),
 									)
 									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
@@ -766,11 +801,18 @@ export class SyncStreamTransport {
 									.select()
 									.from(syncTombstones)
 									.where(
-										and(
-											eq(syncTombstones.organizationId, organizationId),
-											isNull(syncTombstones.seqId),
-											gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
-										),
+										hasMore && pageMaxChangedAt !== null
+											? and(
+													eq(syncTombstones.organizationId, organizationId),
+													isNull(syncTombstones.seqId),
+													gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+													lte(syncTombstones.deletedAt, pageMaxChangedAt),
+												)
+											: and(
+													eq(syncTombstones.organizationId, organizationId),
+													isNull(syncTombstones.seqId),
+													gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+												),
 									)
 									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
 									.limit(remaining);

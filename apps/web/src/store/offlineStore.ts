@@ -258,7 +258,7 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 					}
 				}
 
-				await clearSyncedOfflineMutations();
+				await clearSyncedOfflineMutations(effectiveOrgId);
 			} else {
 				const drainResult = await OfflineSyncService.getInstance().drainOutbox(
 					activeOrganizationId ? { organizationId: activeOrganizationId } : undefined,
@@ -442,7 +442,7 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 
 	clearSynced: async () => {
 		const orgId = get().activeOrganizationId ?? resolveActiveOfflineOrgScope();
-		const count = await clearSyncedOfflineMutations();
+		const count = await clearSyncedOfflineMutations(orgId);
 		const remaining = await getPendingOfflineMutations({ organizationId: orgId });
 		const metrics = await getOfflineQueueMetrics();
 		set({

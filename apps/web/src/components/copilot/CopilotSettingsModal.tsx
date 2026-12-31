@@ -5,13 +5,14 @@
  * Auto device detection, and Clinical Ergonomics (Mandate 8b <= 350 lines).
  */
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, HardDrive, Mic, Sliders } from "lucide-react";
 import {
 	useCopilotStore,
 	type AiSpeedMode,
 	type AiTrustLevel,
 	type ClinicalSpecialization,
+	type CopilotSettings,
 	type DiaryTemplate,
 	type SpeechEngine,
 	type WebSpeechSensitivity,
@@ -27,21 +28,64 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 
+function resolveDesktopRadiologyPresets(): {
+	readonly isWindows: boolean;
+	readonly defaultPath: string;
+	readonly cbctPath: string;
+	readonly rvgPath: string;
+} {
+	if (typeof window === "undefined") {
+		return { isWindows: false, defaultPath: "", cbctPath: "", rvgPath: "" };
+	}
+	const desktopBridge = Reflect.get(window, "denteDesktopNative");
+	const bridgePlatform =
+		desktopBridge && typeof desktopBridge === "object"
+			? String(Reflect.get(desktopBridge, "platform") ?? "").toLowerCase()
+			: "";
+	const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "").toLowerCase() : "";
+	const isWindows = bridgePlatform === "win32" || (!bridgePlatform && ua.includes("windows"));
+	if (isWindows) {
+		return {
+			isWindows: true,
+			defaultPath: "C:\\Radiology\\Export",
+			cbctPath: "C:\\CBCT\\Export",
+			rvgPath: "C:\\RVG\\Export",
+		};
+	}
+	return {
+		isWindows: false,
+		defaultPath: "~/Radiology/Export",
+		cbctPath: "~/CBCT/Export",
+		rvgPath: "~/RVG/Export",
+	};
+}
+
 export interface CopilotSettingsModalProps {
 	isOpen: boolean;
 	embedded?: boolean | undefined;
 	initialTab?: SettingsTab | undefined;
+	/** Optional explicit runtime environment override (defaults to store settings.runtimeMode). */
+	runtimeModeOverride?: CopilotSettings["runtimeMode"] | undefined;
 	onClose: () => void;
 	onOpenMemoryTab?: () => void;
 }
 
 export type SettingsTab = "style" | "voice" | "radiology";
 
-export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "style", onClose }: CopilotSettingsModalProps) {
+export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "style", runtimeModeOverride, onClose }: CopilotSettingsModalProps) {
 	const settings = useCopilotStore((s) => s.settings);
 	const updateSettings = useCopilotStore((s) => s.updateSettings);
 
-	const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+	const effectiveRuntimeMode = runtimeModeOverride ?? settings.runtimeMode;
+	const isDesktopNative = effectiveRuntimeMode === "desktop_native";
+	const radiologyPresets = useMemo(() => resolveDesktopRadiologyPresets(), []);
+
+	const [activeTab, setActiveTab] = useState<SettingsTab>(
+		initialTab === "radiology" && !isDesktopNative ? "style" : initialTab,
+	);
+	const [isSaving, setIsSaving] = useState(false);
+	const [healthRetryNonce, setHealthRetryNonce] = useState(0);
+	const [saveError, setSaveError] = useState<string | null>(null);
 	const [trustLevel, setTrustLevelState] = useState<AiTrustLevel>(settings.trustLevel);
 	const [speedMode, setSpeedModeState] = useState<AiSpeedMode>(settings.speedMode);
 	const [showThinkingProcess, setShowThinkingState] = useState<boolean>(settings.showThinkingProcess);
@@ -64,8 +108,20 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 	const [autoMicOnAppointmentOpen, setAutoMic] = useState<boolean>(settings.autoMicOnAppointmentOpen ?? false);
 	const [ttsAutoSpeak, setTtsAutoSpeak] = useState<boolean>(settings.ttsAutoSpeak ?? false);
 	const [globalDictationHotkey, setGlobalHotkey] = useState<string>(settings.globalDictationHotkey || "F9");
-	const [localDropzonePath, setLocalDropzonePath] = useState<string>(settings.localDropzonePath || "C:\\Radiology\\Export");
+	const [localDropzonePath, setLocalDropzonePath] = useState<string>(
+		settings.localDropzonePath && (radiologyPresets.isWindows || !/^[a-z]:\\/i.test(settings.localDropzonePath))
+			? settings.localDropzonePath
+			: radiologyPresets.defaultPath,
+	);
 	const [voiceGatewayStatus, setVoiceGatewayStatus] = useState<VoiceGatewayUiStatus | undefined>(undefined);
+
+	useEffect(() => {
+		setActiveTab(initialTab === "radiology" && !isDesktopNative ? "style" : initialTab);
+	}, [initialTab, isDesktopNative]);
+
+	const handleRetryVoiceGateway = useCallback(() => {
+		setHealthRetryNonce((n) => n + 1);
+	}, []);
 
 	React.useEffect(() => {
 		if (!isOpen || typeof window === "undefined") return;
@@ -74,7 +130,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 
 		const loadHealth = () => {
 			if (!hasClinicalAuthToken()) return;
-			const currentToken = denteClinicalReadHeaders().Authorization ?? "authed";
+			const currentToken = `${denteClinicalReadHeaders().Authorization ?? "authed"}#${healthRetryNonce}`;
 			if (currentToken === checkedToken) return;
 			checkedToken = currentToken;
 			controller?.abort();
@@ -169,7 +225,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 			window.removeEventListener("dente:auth-updated", loadHealth);
 			window.removeEventListener("storage", loadHealth);
 		};
-	}, [isOpen]);
+	}, [isOpen, healthRetryNonce]);
 
 	React.useEffect(() => {
 		if (!isOpen) return;
@@ -194,8 +250,13 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 		setAutoMic(settings.autoMicOnAppointmentOpen ?? false);
 		setTtsAutoSpeak(settings.ttsAutoSpeak ?? false);
 		setGlobalHotkey(settings.globalDictationHotkey || "F9");
-		setLocalDropzonePath(settings.localDropzonePath || "C:\\Radiology\\Export");
-	}, [isOpen, settings]);
+		setLocalDropzonePath(
+			settings.localDropzonePath && (radiologyPresets.isWindows || !/^[a-z]:\\/i.test(settings.localDropzonePath))
+				? settings.localDropzonePath
+				: radiologyPresets.defaultPath,
+		);
+		setSaveError(null);
+	}, [isOpen, settings, radiologyPresets]);
 
 	useOverlayEscapeStack({
 		id: "copilot-settings-embedded",
@@ -206,31 +267,63 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 
 	if (!isOpen) return null;
 
-	const handleSave = () => {
-		updateSettings({
-			trustLevel,
-			speedMode,
-			showThinkingProcess,
-			showTypingAnimation,
-			clinicalSpecialization,
-			diaryTemplate,
-			customDoctorInstructions,
-			granularPermissions,
-			speechEngine,
-			autoSaveDrafts,
-			webSpeechSensitivity,
-			maskPhiData,
-			globalDictationHotkey,
-			localDropzonePath,
-			gloveModeTouchTarget: settings.gloveModeTouchTarget ?? true,
-			screenWakeLock: settings.screenWakeLock ?? true,
-			hapticFeedbackEnabled: settings.hapticFeedbackEnabled ?? true,
-			autoMicOnAppointmentOpen,
-			ttsAutoSpeak,
-		});
-		showToast("Настройки ассистента сохранены", "success");
-		onClose();
+	const handleSave = async () => {
+		if (isSaving) return;
+		setIsSaving(true);
+		setSaveError(null);
+		try {
+			const ok = await updateSettings({
+				trustLevel,
+				speedMode,
+				showThinkingProcess,
+				showTypingAnimation,
+				clinicalSpecialization,
+				diaryTemplate,
+				customDoctorInstructions,
+				granularPermissions,
+				speechEngine,
+				autoSaveDrafts,
+				webSpeechSensitivity,
+				maskPhiData,
+				globalDictationHotkey,
+				...(isDesktopNative ? { localDropzonePath } : {}),
+				gloveModeTouchTarget: settings.gloveModeTouchTarget ?? true,
+				screenWakeLock: settings.screenWakeLock ?? true,
+				hapticFeedbackEnabled: settings.hapticFeedbackEnabled ?? true,
+				autoMicOnAppointmentOpen,
+				ttsAutoSpeak,
+			});
+			if (ok) {
+				showToast("Настройки ассистента сохранены", "success");
+				onClose();
+			} else {
+				const msg = "Не удалось сохранить настройки на сервере. Изменения остались в окне — нажмите «Повторить».";
+				setSaveError(msg);
+				showToast(msg, "error", 6000, {
+					label: "Повторить",
+					onAction: () => { void handleSave(); },
+				});
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[CopilotSettingsModal] Failed to save settings:", err);
+			const msg = "Не удалось сохранить настройки ассистента. Изменения остались в окне.";
+			setSaveError(msg);
+			showToast(msg, "error", 6000, {
+				label: "Повторить",
+				onAction: () => { void handleSave(); },
+			});
+		} finally {
+			setIsSaving(false);
+		}
 	};
+
+	const tabOptions: Array<{ value: SettingsTab; label: string; icon?: React.ReactNode }> = [
+		{ value: "style", label: "Стиль и ответы", icon: <Sliders size={13} className="shrink-0" /> },
+		{ value: "voice", label: "Голос и микрофон", icon: <Mic size={13} className="shrink-0" /> },
+		...(isDesktopNative
+			? [{ value: "radiology" as const, label: "Папка КЛКТ на ПК", icon: <HardDrive size={13} className="shrink-0" /> }]
+			: []),
+	];
 
 	const tabControl = (
 		<>
@@ -240,11 +333,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 					onChange={setActiveTab}
 					fullWidth
 					ariaLabel="Разделы настроек ассистента"
-					options={[
-						{ value: "style", label: "Стиль и ответы", icon: <Sliders size={13} className="shrink-0" /> },
-						{ value: "voice", label: "Голос и микрофон", icon: <Mic size={13} className="shrink-0" /> },
-						{ value: "radiology", label: "Папка КЛКТ на ПК", icon: <HardDrive size={13} className="shrink-0" /> },
-					]}
+					options={tabOptions}
 				/>
 			</div>
 			<div className="sm:hidden">
@@ -253,15 +342,11 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 					testId="copilot-settings-section-select"
 					value={activeTab}
 					onChange={(val) => {
-						if (val === "style" || val === "voice" || val === "radiology") {
+						if (val === "style" || val === "voice" || (val === "radiology" && isDesktopNative)) {
 							setActiveTab(val);
 						}
 					}}
-					options={[
-						{ value: "style", label: "Стиль и ответы" },
-						{ value: "voice", label: "Голос и микрофон" },
-						{ value: "radiology", label: "Папка КЛКТ на ПК" },
-					]}
+					options={tabOptions.map(({ value, label }) => ({ value, label }))}
 				/>
 			</div>
 		</>
@@ -316,16 +401,17 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 					globalDictationHotkey={globalDictationHotkey}
 					setGlobalHotkey={setGlobalHotkey}
 					voiceGatewayStatus={voiceGatewayStatus}
+					onRetryVoiceGateway={handleRetryVoiceGateway}
 				/>
 			)}
-			{activeTab === "radiology" && (
+			{activeTab === "radiology" && isDesktopNative && (
 				<section className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5" data-testid="copilot-settings-radiology-tab">
 					<div className="flex items-start gap-2.5">
 						<HardDrive size={16} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<div className="min-w-0">
 							<div className="font-bold text-[var(--ink)]">Папка снимков и КЛКТ на компьютере</div>
 							<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-								Укажите папку, куда томограф или визиограф сохраняет исследования в приложении для ПК. В веб-версии снимки загружаются вручную.
+								Укажите папку, куда томограф или визиограф сохраняет исследования в приложении для ПК.
 							</p>
 						</div>
 					</div>
@@ -333,25 +419,43 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 						type="text"
 						value={localDropzonePath}
 						onChange={(e) => setLocalDropzonePath(e.target.value)}
-						placeholder="C:\Radiology\Export"
+						placeholder={radiologyPresets.defaultPath}
 						data-testid="copilot-dropzone-path-input"
 						aria-label="Путь к папке снимков и КЛКТ"
 						className="font-mono text-xs"
 					/>
 					<div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--muted)]">
 						<span>Быстрые пути:</span>
-						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\Radiology\\Export")}>
-							C:\Radiology\Export
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath(radiologyPresets.defaultPath)}>
+							{radiologyPresets.defaultPath}
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\CBCT\\Export")}>
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath(radiologyPresets.cbctPath)}>
 							Аппарат КЛКТ
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath("C:\\RVG\\Export")}>
+						<DenteButton variant="secondary" size="sm" className="max-md:min-h-[44px]" onClick={() => setLocalDropzonePath(radiologyPresets.rvgPath)}>
 							Визиограф
 						</DenteButton>
 					</div>
 				</section>
 			)}
+			{saveError ? (
+				<div
+					className="p-3 rounded-xl border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] text-[var(--bad-fg)] text-xs flex items-center justify-between gap-2"
+					role="alert"
+					data-testid="copilot-settings-save-error"
+				>
+					<span>{saveError}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="shrink-0 max-md:min-h-[44px]"
+						onClick={() => void handleSave()}
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
 		</div>
 	);
 
@@ -387,7 +491,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 					<DenteButton type="button" variant="secondary" size="md" className="max-md:min-h-[44px]" onClick={onClose}>
 						Отмена
 					</DenteButton>
-					<DenteButton type="button" variant="primary" size="md" className="max-md:min-h-[44px]" onClick={handleSave}>
+					<DenteButton type="button" variant="primary" size="md" loading={isSaving} className="max-md:min-h-[44px]" onClick={() => void handleSave()}>
 						Сохранить настройки
 					</DenteButton>
 				</footer>
@@ -400,12 +504,13 @@ export function CopilotSettingsModal({ isOpen, embedded = false, initialTab = "s
 			open={isOpen}
 			onClose={onClose}
 			title="Настройки ассистента"
-			subtitle="Стиль работы, диктовка и папка снимков на ПК"
+			subtitle={isDesktopNative ? "Стиль работы, диктовка и папка снимков на ПК" : "Стиль работы и диктовка"}
 			size="lg"
 			cancelLabel="Отмена"
 			primaryAction={{
 				label: "Сохранить настройки",
-				onClick: handleSave,
+				loading: isSaving,
+				onClick: () => { void handleSave(); },
 				variant: "primary",
 			}}
 			testId="copilot-settings-modal"

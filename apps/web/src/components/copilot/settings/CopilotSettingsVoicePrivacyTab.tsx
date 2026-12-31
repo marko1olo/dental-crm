@@ -6,9 +6,9 @@
  */
 
 import React from "react";
-import { Command, Mic, Radio, Shield, Volume2 } from "lucide-react";
+import { Radio, Shield, Volume2, Command, Mic, RotateCcw } from "lucide-react";
 import type { SpeechEngine, WebSpeechSensitivity } from "../../../store/copilotStore";
-import { DenteCheckbox, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
 
 export type VoiceGatewayUiStatus = "checking" | "ready" | "rate_limited" | "unconfigured" | "unavailable";
 
@@ -31,6 +31,7 @@ export interface CopilotSettingsVoicePrivacyTabProps {
 	setLocalDropzonePath?: (v: string) => void;
 	voiceGatewayStatus?: VoiceGatewayUiStatus | undefined;
 	voiceGatewayDetail?: string | undefined;
+	onRetryVoiceGateway?: (() => void) | undefined;
 }
 
 function isWebSpeechSensitivity(val: string): val is WebSpeechSensitivity {
@@ -54,6 +55,7 @@ export function CopilotSettingsVoicePrivacyTab({
 	setGlobalHotkey,
 	voiceGatewayStatus,
 	voiceGatewayDetail,
+	onRetryVoiceGateway,
 }: CopilotSettingsVoicePrivacyTabProps) {
 	const isWarnStatus =
 		voiceGatewayStatus === "rate_limited" ||
@@ -90,12 +92,25 @@ export function CopilotSettingsVoicePrivacyTab({
 					size={18}
 					className={isWarnStatus ? "text-[var(--warn)] shrink-0 mt-0.5" : "text-[var(--primary-text)] shrink-0 mt-0.5"}
 				/>
-				<div>
+				<div className="min-w-0 flex-1">
 					<div className="font-bold text-[var(--ink)]">Голосовое управление и безопасность данных</div>
 					<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
 						{voiceGatewayDetail || voiceStatusText}
 					</p>
 				</div>
+				{onRetryVoiceGateway && (voiceGatewayStatus === "unavailable" || voiceGatewayStatus === "rate_limited") ? (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="shrink-0 max-md:min-h-[44px]"
+						data-testid="copilot-voice-gateway-retry-btn"
+						onClick={onRetryVoiceGateway}
+						leftIcon={<RotateCcw size={13} className="shrink-0" />}
+					>
+						Повторить
+					</DenteButton>
+				) : null}
 			</div>
 
 			{setSpeechEngine && (

@@ -138,11 +138,18 @@
 
 /* VU Meter Equalizer Wave */
 .copilot-stenographer-vu-meter {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.copilot-stenographer-vu-bars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 3px;
-  height: 20px;
-  padding: 0 6px;
+  height: 22px;
 }
 
 .copilot-vu-bar {

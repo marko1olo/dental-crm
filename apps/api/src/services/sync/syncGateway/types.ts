@@ -6,9 +6,60 @@ import {
 	type SyncMutationStatus,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
+	assertIntegerKopecks,
 	mutationVectorSchema,
 } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+
+const STRICT_KOPECKS_INT_RE = /^-?\d+$/;
+
+export type StrictSyncKopecksResult =
+	| { readonly ok: true; readonly value: bigint }
+	| { readonly ok: false; readonly error: string };
+
+/**
+ * Parses integer kopecks from sync payloads strictly without silent `0n` fallback,
+ * float coercion, or raw `BigInt()` SyntaxError.
+ */
+export function parseStrictSyncKopecks(raw: unknown, fieldName: string): StrictSyncKopecksResult {
+	if (raw === undefined || raw === null) {
+		return { ok: false, error: `Отсутствует целочисленное значение в копейках (${fieldName})` };
+	}
+	if (typeof raw === "bigint") {
+		try {
+			assertIntegerKopecks(raw);
+			return { ok: true, value: raw };
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				error: `Некорректное значение в копейках (${fieldName}): ${err instanceof Error ? err.message : String(err)}`,
+			};
+		}
+	}
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || !Number.isSafeInteger(raw)) {
+			return { ok: false, error: `Сумма ${fieldName} должна быть целым числом копеек` };
+		}
+		return { ok: true, value: BigInt(raw) };
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!STRICT_KOPECKS_INT_RE.test(trimmed)) {
+			return { ok: false, error: `Сумма ${fieldName} должна быть целым числом копеек без дробной части` };
+		}
+		const parsed = BigInt(trimmed);
+		try {
+			assertIntegerKopecks(parsed);
+			return { ok: true, value: parsed };
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				error: `Некорректное значение в копейках (${fieldName}): ${err instanceof Error ? err.message : String(err)}`,
+			};
+		}
+	}
+	return { ok: false, error: `Недопустимый тип поля ${fieldName} (ожидалось целое число копеек)` };
+}
 
 export type {
 	FieldConflictDetail,

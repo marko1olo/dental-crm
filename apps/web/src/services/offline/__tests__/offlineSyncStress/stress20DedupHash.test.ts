@@ -42,6 +42,6 @@ describe("STRESS 20: Rapid double-click deduplication", () => {
 
 		await updateOfflineMutationStatus(m1.mutationId, "synced");
 		await updateOfflineMutationStatus(mModified.mutationId, "synced");
-		await clearSyncedOfflineMutations();
+		await clearSyncedOfflineMutations(orgId);
 	});
 });

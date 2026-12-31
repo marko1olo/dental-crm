@@ -5,7 +5,7 @@
  */
 
 import React, { useCallback, useState } from "react";
-import { ChevronDown, ChevronUp, History, RotateCcw, ShieldAlert } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, History, RotateCcw, ShieldAlert } from "lucide-react";
 import type { AiUndoLedgerItemSummary } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { invalidateClinicDomainQueries } from "../../lib/query/clinicQueryKeys";
@@ -34,17 +34,30 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 }) => {
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [isUndoing, setIsUndoing] = useState(false);
+	const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
 	const [statusNote, setStatusNote] = useState<string | null>(null);
 	const [conflictText, setConflictText] = useState<string | null>(null);
 	const [localItems, setLocalItems] = useState<readonly AiUndoLedgerItemSummary[] | undefined>(
 		undefined,
 	);
 
-	const activeBatch = batches[0] ?? null;
+	const activeIndex = selectedBatchId
+		? Math.max(0, batches.findIndex((b) => b.undoBatchId === selectedBatchId))
+		: 0;
+	const activeBatch = batches[activeIndex] ?? batches[0] ?? null;
 	const activeBatchId = activeBatch?.undoBatchId ?? null;
 	const resolvedInitialItems = activeBatch
 		? localItems ?? initialItemsByBatch?.[activeBatch.undoBatchId]
 		: undefined;
+
+	const handleSelectBatchIndex = (nextIndex: number) => {
+		const target = batches[nextIndex];
+		if (!target) return;
+		setSelectedBatchId(target.undoBatchId);
+		setLocalItems(undefined);
+		setConflictText(null);
+		setStatusNote(null);
+	};
 
 	const handleUndoBatch = useCallback(async () => {
 		if (!activeBatchId) return;
@@ -128,7 +141,34 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1.5 shrink-0">
+				<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+					{batches.length > 1 && (
+						<div className="flex items-center gap-1" data-testid="ai-undo-batch-switcher">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="max-md:min-h-[44px] max-md:min-w-[44px] px-1.5"
+								aria-label="Предыдущий пакет"
+								disabled={activeIndex >= batches.length - 1}
+								onClick={() => handleSelectBatchIndex(activeIndex + 1)}
+								leftIcon={<ChevronLeft className="w-3.5 h-3.5 shrink-0" />}
+							/>
+							<span className="text-[11px] text-[var(--ink-muted)] tabular-nums" data-testid="ai-undo-batch-counter">
+								{`${activeIndex + 1} / ${batches.length}`}
+							</span>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="max-md:min-h-[44px] max-md:min-w-[44px] px-1.5"
+								aria-label="Следующий пакет"
+								disabled={activeIndex <= 0}
+								onClick={() => handleSelectBatchIndex(activeIndex - 1)}
+								leftIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+							/>
+						</div>
+					)}
 					{activeBatch.isReverted ? (
 						<DenteBadge tone="neutral">Отменено</DenteBadge>
 					) : (
@@ -137,6 +177,7 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 							variant="secondary"
 							size="sm"
 							loading={isUndoing}
+							className="max-md:min-h-[44px]"
 							onClick={() => void handleUndoBatch()}
 							data-testid="ai-undo-batch-btn"
 							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
@@ -149,6 +190,7 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 						type="button"
 						variant="ghost"
 						size="sm"
+						className="max-md:min-h-[44px]"
 						onClick={() => setIsExpanded((prev) => !prev)}
 						aria-expanded={isExpanded}
 						data-testid="ai-undo-details-toggle"

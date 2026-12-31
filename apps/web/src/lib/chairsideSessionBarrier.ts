@@ -23,6 +23,7 @@ import { syncEngine } from "../services/sync/syncEngine.js";
 import { clearOfflineClinicCaches, cacheActiveStaffUser, getCachedActiveStaffUser } from "../services/offline/storage/idbClinicDashboard.js";
 import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
 import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
+import { lanMeshReplicationService } from "../services/offline/lanMeshReplicationService.js";
 import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
 import {
 	loadOfflineDraft,
@@ -568,6 +569,7 @@ export async function switchChairsideOperator(
 	// 2b. Очистка OPFS-кэша КЛКТ, чужих офлайн-мутаций и голосовой очереди при смене врача/организации (152-ФЗ)
 	await purgeAllCbctOpfsCaches();
 	const keepOrgId = organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId;
+	lanMeshReplicationService.resetForOrganizationChange(keepOrgId);
 	globalVoiceOfflineQueue.setActiveOrganizationId(keepOrgId);
 	await purgeOfflineMutations({
 		keepOrganizationId: keepOrgId,
@@ -643,11 +645,13 @@ export async function executeStaffLogoutBarrier(options?: {
 	syncEngine.resetCursors(organizationId);
 	if (options?.preserveClinicToken) {
 		const keepOrgId = organizationId === UNSCOPED_OFFLINE_ORG_SCOPE ? null : organizationId;
+		lanMeshReplicationService.resetForOrganizationChange(keepOrgId);
 		globalVoiceOfflineQueue.setActiveOrganizationId(keepOrgId);
 		await purgeOfflineMutations({ keepOrganizationId: keepOrgId });
 		await globalVoiceOfflineQueue.purgeForeignOrganizations(keepOrgId);
 	} else {
 		clearInMemoryOfflineStorage();
+		lanMeshReplicationService.resetForOrganizationChange(null);
 		globalVoiceOfflineQueue.setActiveOrganizationId(null);
 		await purgeOfflineMutations();
 		await globalVoiceOfflineQueue.clearAll();

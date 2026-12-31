@@ -465,8 +465,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   voiceStopRef.current = unifiedVoice.isRecording ? unifiedVoice.stopDictation : null;
 
   useEffect(() => {
-    baseDraftRef.current = inputText;
-    if (!voice.isListening) voice.clearTranscript();
+    baseDraftRef.current = inputTextRef.current;
   }, [voice.isListening]);
 
   useEffect(() => {
@@ -581,7 +580,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     if (!opts?.preserveDraft) {
       setInputText("");
       baseDraftRef.current = "";
-      safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), "");
+      safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgIdRef.current), "");
       voice.clearTranscript();
     }
     setCurrentThought("");
@@ -756,7 +755,6 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         },
         modelRoutingMode: settings.modelRoutingMode,
         byokProvider: settings.byokProvider,
-        byokApiKey: settings.byokApiKey,
         byokModel: settings.byokModel,
         byokBaseUrl: settings.byokBaseUrl,
         signal: abortController.signal,
@@ -764,14 +762,19 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       });
       if (!streamResult.ok && !abortedByUserRef.current) {
         streamFailed = true;
-        if (shouldForceCompact) {
-          showToast("Не удалось сжать контекст — повторите попытку позже.", "error", 5000, {
-            label: "Повторить",
-            onAction: () => {
+        const failMessage = shouldForceCompact
+          ? "Не удалось сжать контекст — повторите попытку позже."
+          : "Не удалось получить ответ от ассистента — проверьте связь и повторите попытку.";
+        showToast(failMessage, "error", 6000, {
+          label: "Повторить",
+          onAction: () => {
+            if (shouldForceCompact) {
               void handleSendMessage("/compact", { forceCompact: true, preserveDraft: true });
-            },
-          });
-        }
+            } else {
+              void handleSendMessage(query);
+            }
+          },
+        });
       }
     } catch (err) {
       const isUserAbort =
@@ -935,7 +938,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         },
       });
     },
-    [ctxSnapshot, messages, appliedActionIds, activeThreadId, runtimeMode, addToolLog, isStreaming],
+    [ctxSnapshot, messages, appliedActionIds, activeThreadId, runtimeMode, addToolLog, registerUndoBatch, isStreaming],
   );
 
   const handleApplyBatchActions = useCallback(

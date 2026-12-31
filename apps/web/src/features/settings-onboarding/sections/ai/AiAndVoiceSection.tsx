@@ -160,8 +160,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 }) => {
 	const isMobile = useIsMobile(768);
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
-	const [dictationStatusLabel, setDictationStatusLabel] = useState<string>("Диктовка готова");
-	const [dictationReadyTone, setDictationReadyTone] = useState<"success" | "neutral">("success");
+	const [dictationStatusLabel, setDictationStatusLabel] = useState<string>("Проверяю диктовку…");
+	const [dictationReadyTone, setDictationReadyTone] = useState<"success" | "neutral">("neutral");
+	const [dictationCheckFailed, setDictationCheckFailed] = useState<boolean>(false);
+	const [dictationRetryNonce, setDictationRetryNonce] = useState<number>(0);
 	const [manifestSttProviders, setManifestSttProviders] = useState<readonly LiveSttProviderOption[]>(
 		initialSttProviders ?? EMPTY_STT_PROVIDERS,
 	);
@@ -193,15 +195,20 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	useEffect(() => {
 		if (typeof fetch !== "function") return;
 		const controller = new AbortController();
+		setDictationStatusLabel("Проверяю диктовку…");
+		setDictationReadyTone("neutral");
+		setDictationCheckFailed(false);
 		void fetchSpeechLiveStatusApi({ signal: controller.signal })
 			.then((status) => {
 				if (controller.signal.aborted) return;
 				if (status.ok && (status.available ?? status.keyPool.availableKeyCount > 0)) {
 					setDictationStatusLabel("Диктовка готова");
 					setDictationReadyTone("success");
+					setDictationCheckFailed(false);
 				} else {
 					setDictationStatusLabel("Требуется ключ диктовки");
 					setDictationReadyTone("neutral");
+					setDictationCheckFailed(false);
 				}
 			})
 			.catch((err: unknown) => {
@@ -210,9 +217,12 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 				clientLogger.warn("[AiAndVoiceSection] Speech live status check skipped", err, {
 					module: "AiAndVoiceSection",
 				});
+				setDictationStatusLabel("Связь не проверена");
+				setDictationReadyTone("neutral");
+				setDictationCheckFailed(true);
 			});
 		return () => controller.abort();
-	}, []);
+	}, [dictationRetryNonce]);
 
 	const trustLevel = useCopilotStore((s) => s.settings.trustLevel);
 	const setTrustLevel = useCopilotStore((s) => s.setTrustLevel);
@@ -464,9 +474,23 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 									Голосовая диктовка и собственные ключи клиники
 								</h4>
 							</div>
-							<DenteBadge tone={dictationReadyTone} data-testid="ai-voice-live-status-badge">
-								{dictationStatusLabel}
-							</DenteBadge>
+							<div className="flex items-center gap-2 flex-wrap">
+								<DenteBadge tone={dictationReadyTone} data-testid="ai-voice-live-status-badge">
+									{dictationStatusLabel}
+								</DenteBadge>
+								{dictationCheckFailed ? (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="max-md:min-h-[44px]"
+										data-testid="ai-voice-live-status-retry-btn"
+										onClick={() => setDictationRetryNonce((n) => n + 1)}
+									>
+										Повторить
+									</DenteButton>
+								) : null}
+							</div>
 						</div>
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -500,7 +524,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 										Месячный лимит запросов клиники
 									</div>
 									<div className="text-sm font-semibold text-[var(--ink)] mt-0.5">
-										{monthlyQuota.toLocaleString("ru-RU")} единиц
+										{monthlyQuota.toLocaleString("ru-RU")} токенов
 									</div>
 								</div>
 								<DenteBadge tone="success">Активно</DenteBadge>

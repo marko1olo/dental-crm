@@ -147,6 +147,7 @@ describe("Helium-182 Web offline recovery, LAN mesh auth, org isolation & backof
 			nodeId: "peer-1",
 			role: "primary_server" as const,
 			name: "Primary",
+			organizationId: "org-mesh",
 			baseUrl: "http://127.0.0.1:4100",
 			ipAddresses: ["127.0.0.1"],
 			port: 4100,

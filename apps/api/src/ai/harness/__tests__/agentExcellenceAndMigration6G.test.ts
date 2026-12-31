@@ -706,7 +706,6 @@ describe("Block 2.6 — executeBatchUndo FK reverse order + BOLA + repeat-click 
 			},
 		];
 
-		let selectStep = 0;
 		const makeChain = (rows: unknown[]) => {
 			const p = Promise.resolve(rows);
 			const chain: Record<string, unknown> = {
@@ -720,16 +719,29 @@ describe("Block 2.6 — executeBatchUndo FK reverse order + BOLA + repeat-click 
 			return chain;
 		};
 		const fakeTx = {
-			select: () => {
-				selectStep += 1;
-				if (selectStep === 1) return makeChain(fakeRows);
-				if (selectStep === 2) {
-					revertedOrder.push("patient_invoices");
-					return makeChain([{ id: "zzz-inv", patientId: PATIENT_1, visitId: null, totalPriceKopecks: 500000n, status: "draft", paidAt: null }]);
-				}
-				revertedOrder.push("tooth_states");
-				return makeChain([{ id: "aaa-tooth", patientId: PATIENT_1, toothNumber: 36, state: "caries", surfaces: null, notes: null, clinicalData: null, canalMeasurements: null }]);
-			},
+			select: () => ({
+				from: (table: unknown) => {
+					const tableName =
+						table && typeof table === "object"
+							? String(Reflect.get(table, Symbol.for("drizzle:Name")) ?? "")
+							: "";
+					if (tableName === "ai_action_undo_ledger") {
+						return makeChain(fakeRows);
+					}
+					if (tableName === "patient_invoices") {
+						revertedOrder.push("patient_invoices");
+						return makeChain([{ id: "zzz-inv", patientId: PATIENT_1, visitId: null, totalPriceKopecks: 500000n, status: "draft", paidAt: null }]);
+					}
+					if (tableName === "payments" || tableName === "treatment_items" || tableName === "visits") {
+						return makeChain([]);
+					}
+					if (tableName === "tooth_states") {
+						revertedOrder.push("tooth_states");
+						return makeChain([{ id: "aaa-tooth", patientId: PATIENT_1, toothNumber: 36, state: "caries", surfaces: null, notes: null, clinicalData: null, canalMeasurements: null }]);
+					}
+					return makeChain([]);
+				},
+			}),
 			delete: () => ({ where: async () => [] }),
 			insert: () => ({ values: async () => [] }),
 			update: () => ({ set: () => ({ where: async () => [] }) }),

@@ -20,6 +20,7 @@ import { clearClinicScopedLocalStorage } from "./safeLocalStorage.js";
 import { clearOfflineClinicCaches } from "../services/offline/storage/idbClinicDashboard.js";
 import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
 import { purgeOfflineMutations } from "../services/offline/storage/syncQueue/idbMutationCrud.js";
+import { lanMeshReplicationService } from "../services/offline/lanMeshReplicationService.js";
 import { globalVoiceOfflineQueue } from "../services/voice/offlineQueue/voiceOfflineQueueCore.js";
 import { logger } from "../utils/logger.js";
 import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
@@ -219,6 +220,7 @@ export function isolateBranchScopedClientState(
 	});
 	if (organizationChanged) {
 		clearOfflineClinicCaches();
+		lanMeshReplicationService.resetForOrganizationChange(nextOrgId);
 		globalVoiceOfflineQueue.setActiveOrganizationId(nextOrgId);
 		void purgePatientClinicalCacheFromIdb().catch((err: unknown) => {
 			logger.warn("[BranchSwitchBarrier] Failed to wipe offline PHI cache on organization switch:", err);

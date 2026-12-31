@@ -161,7 +161,7 @@ export interface CopilotStoreState {
 	pendingLaunchPrompt: CopilotPendingLaunchPrompt | null;
 
 	// Actions
-	updateSettings: (patch: Partial<CopilotSettings>) => void;
+	updateSettings: (patch: Partial<CopilotSettings>) => Promise<boolean>;
 	setTrustLevel: (level: AiTrustLevel) => void;
 	setRuntimeMode: (mode: CopilotRuntimeEnvironment) => void;
 	refreshRuntimeEnvironment: () => CopilotRuntimeEnvironment;

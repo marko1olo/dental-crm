@@ -38,8 +38,7 @@ export function useCopilotContextBuilder({
 		if (
 			lowerDiag.includes("пульпит") ||
 			lowerDiag.includes("k04.0") ||
-			lowerDiag.includes("pulpitis") ||
-			state === "treatment"
+			lowerDiag.includes("pulpitis")
 		) {
 			const pulpitisNudge: CopilotNudge = {
 				id: nudgeId,
@@ -47,17 +46,17 @@ export function useCopilotContextBuilder({
 				created_at: new Date().toISOString(),
 				payload: {
 					tooth: activeTooth,
-					title: `Клинический протокол: зуб #${activeTooth} (пульпит K04.0)`,
+					title: `Шаблон дневника: зуб #${activeTooth} (пульпит K04.0)`,
 					icd10: "K04.0",
-					description: "Подготовить черновик дневника приёма по эндодонтическому протоколу?",
-					actionPrompt: `Заполни дневник приёма для зуба #${activeTooth} по протоколу эндодонтического лечения пульпита K04.0.`,
-					form043: {
+					description: "Подготовить пустой шаблон дневника приёма для осмотра зуба?",
+					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (диагноз пульпит K04.0, поля жалоб и осмотра оставь для врача).`,
+					visitDraft: {
 						tooth: activeTooth,
 						diagnosis: `K04.0 Пульпит зуба #${activeTooth}`,
-						complaint: `Самопроизвольная боль в зубе #${activeTooth}, усиливающаяся от температурных раздражителей.`,
-						anamnesis: `Жалобы со слов пациента; ранее зуб лечен по поводу кариеса.`,
-						objectiveStatus: `На поверхности зуба #${activeTooth} глубокая кариозная полость. Осмотр и перкуссия зафиксированы врачом.`,
-						treatmentPlan: `Инфильтрационная/проводниковая анестезия по показаниям. Эндодонтическая обработка корневых каналов, временная обтурация и герметичная повязка.`,
+						complaint: "",
+						anamnesis: "",
+						objectiveStatus: "",
+						treatmentPlan: "",
 					},
 				},
 			};
@@ -67,24 +66,24 @@ export function useCopilotContextBuilder({
 					? prev
 					: [pulpitisNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
 			);
-		} else if (lowerDiag.includes("кариес") || lowerDiag.includes("k02") || state === "watch") {
+		} else if (lowerDiag.includes("кариес") || lowerDiag.includes("k02") || state === "caries") {
 			const cariesNudge: CopilotNudge = {
 				id: nudgeId,
 				kind: "clinical_tooth_protocol",
 				created_at: new Date().toISOString(),
 				payload: {
 					tooth: activeTooth,
-					title: `Клинический протокол: зуб #${activeTooth} (кариес K02.1)`,
-					icd10: "K02.1",
-					description: "Подготовить черновик дневника приёма для прямой композитной реставрации?",
-					actionPrompt: `Заполни дневник приёма для зуба #${activeTooth} по протоколу лечения кариеса дентина K02.1.`,
-					form043: {
+					title: `Шаблон дневника: зуб #${activeTooth} (кариес)`,
+					icd10: extractIcd10Code(diag) ?? "",
+					description: "Подготовить пустой шаблон дневника приёма для осмотра зуба?",
+					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (поля жалоб и осмотра оставь для врача).`,
+					visitDraft: {
 						tooth: activeTooth,
-						diagnosis: `K02.1 Кариес дентина зуба #${activeTooth}`,
-						complaint: `Кратковременные боли от холодного и сладкого в зубе #${activeTooth}.`,
-						anamnesis: `Жалобы выявлены при осмотре.`,
-						objectiveStatus: `Кариозная полость средней глубины в зубе #${activeTooth}. Перкуссия безболезненна.`,
-						treatmentPlan: `Анестезия по показаниям. Препарирование кариозной полости, адгезивный протокол, послойная композитная реставрация, шлифовка и полировка.`,
+						diagnosis: diag.trim() || `Кариес зуба #${activeTooth}`,
+						complaint: "",
+						anamnesis: "",
+						objectiveStatus: "",
+						treatmentPlan: "",
 					},
 				},
 			};
@@ -95,7 +94,7 @@ export function useCopilotContextBuilder({
 					: [cariesNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
 			);
 		} else {
-			// Healthy or unset tooth: zero proactive pathology noise (8y / 8ba)
+			// Healthy, unset, or generic "treatment" tooth without explicit diagnosis: zero phantom pathology noise (8y / 8ba / 8bi)
 			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
 		}
 	}, [activeTooth, visitToothStateByCode, visitAiDiagnosesByCode, setNudges]);

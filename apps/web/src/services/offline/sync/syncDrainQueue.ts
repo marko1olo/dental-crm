@@ -205,7 +205,7 @@ export async function executeDrainOutbox(
 			}
 		}
 
-		await clearSyncedOfflineMutations();
+		await clearSyncedOfflineMutations(effectiveOrganizationId);
 		emit("complete", totalResult);
 		return totalResult;
 	}
@@ -362,7 +362,7 @@ export async function executeDrainOutbox(
 		}
 	}
 
-	await clearSyncedOfflineMutations();
+	await clearSyncedOfflineMutations(effectiveOrganizationId);
 
 	emit("complete", totalResult);
 	return totalResult;

@@ -669,9 +669,18 @@ export async function purgeOfflineMutations(
 	return removedCount;
 }
 
-export async function clearSyncedOfflineMutations(): Promise<number> {
+export async function clearSyncedOfflineMutations(
+	organizationId?: string | null,
+): Promise<number> {
+	const requiredOrgId = normalizeRequiredOrganizationId(organizationId);
+	if (!requiredOrgId) {
+		return 0;
+	}
+	const isScopedSynced = (item: OfflineMutation): boolean =>
+		item.status === "synced" && normalizeRequiredOrganizationId(item.organizationId) === requiredOrgId;
+
 	for (const [id, m] of inMemoryMutationsMap.entries()) {
-		if (m.status === "synced") inMemoryMutationsMap.delete(id);
+		if (isScopedSynced(m)) inMemoryMutationsMap.delete(id);
 	}
 	try {
 		return await withIdbTransactionRetry(async (db) => new Promise<number>((res, rej) => {
@@ -685,12 +694,14 @@ export async function clearSyncedOfflineMutations(): Promise<number> {
 				req.onsuccess = () => {
 					const cursor = req.result;
 					if (!cursor) return;
-					if (typeof cursor.delete === "function") {
-						cursor.delete();
-					} else if (isOfflineMutation(cursor.value)) {
-						store.delete(cursor.value.mutationId);
+					if (isOfflineMutation(cursor.value) && isScopedSynced(cursor.value)) {
+						if (typeof cursor.delete === "function") {
+							cursor.delete();
+						} else {
+							store.delete(cursor.value.mutationId);
+						}
+						removedCount++;
 					}
-					removedCount++;
 					cursor.continue();
 				};
 				req.onerror = () => rej(req.error ?? new Error("Failed to scan synced mutations cursor"));
@@ -699,7 +710,7 @@ export async function clearSyncedOfflineMutations(): Promise<number> {
 				req.onsuccess = () => {
 					const cursor = req.result;
 					if (!cursor) return;
-					if (isOfflineMutation(cursor.value) && cursor.value.status === "synced") {
+					if (isOfflineMutation(cursor.value) && isScopedSynced(cursor.value)) {
 						if (typeof cursor.delete === "function") {
 							cursor.delete();
 						} else {
@@ -715,7 +726,7 @@ export async function clearSyncedOfflineMutations(): Promise<number> {
 				req.onsuccess = () => {
 					const all = Array.isArray(req.result) ? req.result.filter(isOfflineMutation) : [];
 					for (const item of all) {
-						if (item.status === "synced") {
+						if (isScopedSynced(item)) {
 							removedCount++;
 							store.delete(item.mutationId);
 						}
@@ -731,7 +742,7 @@ export async function clearSyncedOfflineMutations(): Promise<number> {
 	} catch (err: unknown) {
 		logger.debug("[OfflineStorage] clearSyncedOfflineMutations IDB clear fell back to localStorage:", err);
 		const list = getLocalStorageMutations();
-		const remaining = list.filter((m) => m.status !== "synced");
+		const remaining = list.filter((m) => !isScopedSynced(m));
 		const removed = list.length - remaining.length;
 		saveLocalStorageMutations(remaining);
 		return removed;

@@ -573,7 +573,7 @@ export function useCopilotActions({
 
 	const applyNudgeProtocol = useCallback(
 		(nudge: CopilotNudge) => {
-			const f043 = parseForm043Note(nudge.payload?.form043);
+			const f043 = parseForm043Note(nudge.payload?.visitDraft ?? nudge.payload?.form043);
 
 			if (f043) {
 				useVisitStore.getState().setVisitNoteForm((prev) => {

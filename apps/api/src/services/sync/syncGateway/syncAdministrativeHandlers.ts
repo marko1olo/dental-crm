@@ -3,9 +3,7 @@ import {
 	type PatientAdministrativeProfile,
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
-	assertIntegerKopecks,
 	isValidUuid as isPgUuid,
-	parseKopecks,
 	patientAdministrativeProfileBaseSchema,
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
@@ -35,6 +33,7 @@ import {
 	type EntityMutationHandlerResult,
 	type SyncProcessOptions,
 	ensureEntityRecord,
+	parseStrictSyncKopecks,
 	toEntityRecord,
 	toMutationVector,
 } from "./types.js";
@@ -71,7 +70,7 @@ function isFastifyBaseLogger(logger: SyncProcessOptions["logger"]): logger is Fa
 	return Boolean(logger && typeof logger === "object" && "child" in logger && typeof logger.child === "function");
 }
 
-function normalizeSyncCashboxMethod(rawMethod: unknown):
+type SyncCashboxMethod =
 	| "card"
 	| "cash"
 	| "sbp"
@@ -82,8 +81,12 @@ function normalizeSyncCashboxMethod(rawMethod: unknown):
 	| "warranty"
 	| "online"
 	| "insurance"
-	| "certificate" {
-	const raw = typeof rawMethod === "string" ? rawMethod.trim().toLowerCase() : "card";
+	| "certificate";
+
+function normalizeSyncCashboxMethod(rawMethod: unknown): SyncCashboxMethod | null {
+	if (typeof rawMethod !== "string") return null;
+	const raw = rawMethod.trim().toLowerCase();
+	if (!raw) return null;
 	if (
 		raw === "card" ||
 		raw === "cash" ||
@@ -100,7 +103,7 @@ function normalizeSyncCashboxMethod(rawMethod: unknown):
 		return raw;
 	}
 	if (raw === "bank_transfer") return "online";
-	return "card";
+	return null;
 }
 
 async function insertClinicalTaskCompat(
@@ -142,7 +145,7 @@ function buildCashboxPayloadFromSync(
 	payload: Record<string, unknown>,
 	patientId: string,
 	amountKopecks: bigint,
-	method: ReturnType<typeof normalizeSyncCashboxMethod>,
+	method: SyncCashboxMethod,
 	clientMutationId: string,
 ): Record<string, unknown> {
 	const out: Record<string, unknown> = {
@@ -254,23 +257,18 @@ export class SyncAdministrativeHandlers {
 			};
 		}
 
-		let amountKopecks: bigint | null = null;
-		if (payload.amountKopecks !== undefined && payload.amountKopecks !== null) {
-			const rawStr = String(payload.amountKopecks).trim();
-			if (/^-?\d+$/.test(rawStr)) {
-				const rawKopecks = BigInt(rawStr);
-				assertIntegerKopecks(rawKopecks);
-				amountKopecks = rawKopecks;
-			}
+		const parsedAmount = parseStrictSyncKopecks(payload.amountKopecks, "amountKopecks");
+		if (!parsedAmount.ok) {
+			return {
+				status: "rejected",
+				entity: {
+					id: mutation.entityId,
+					errorCode: "INVALID_AMOUNT_KOPECKS",
+					error: parsedAmount.error,
+				},
+			};
 		}
-
-		if (amountKopecks === null) {
-			const fallbackRub =
-				typeof payload.amountRub === "number" || typeof payload.amountRub === "string"
-					? payload.amountRub
-					: 0;
-			amountKopecks = BigInt(parseKopecks(fallbackRub));
-		}
+		const amountKopecks = parsedAmount.value;
 
 		if (!isValidUuid(payload.patientId)) {
 			throw new Error(
@@ -281,6 +279,16 @@ export class SyncAdministrativeHandlers {
 		const normalizedMethod = normalizeSyncCashboxMethod(
 			payload.paymentMethod ?? payload.method,
 		);
+		if (normalizedMethod === null) {
+			return {
+				status: "rejected",
+				entity: {
+					id: mutation.entityId,
+					errorCode: "INVALID_PAYMENT_METHOD",
+					error: `Неизвестный способ оплаты в офлайн-платеже: ${String(payload.paymentMethod ?? payload.method ?? "")}`,
+				},
+			};
+		}
 		const isOfflineRefund =
 			payload.isRefund === true ||
 			payload.action === "refund" ||
@@ -420,31 +428,24 @@ export class SyncAdministrativeHandlers {
 			return { status: "rejected", entity: invoiceTombstone.entity };
 		}
 
-		let totalPriceKopecks: bigint | null = null;
 		const rawKopecksInput =
 			payload.totalPriceKopecks !== undefined && payload.totalPriceKopecks !== null
 				? payload.totalPriceKopecks
 				: payload.amountKopecks !== undefined && payload.amountKopecks !== null
 					? payload.amountKopecks
-					: null;
-		if (rawKopecksInput !== null) {
-			const rawStr = String(rawKopecksInput).trim();
-			if (/^-?\d+$/.test(rawStr)) {
-				const rawKopecks = BigInt(rawStr);
-				assertIntegerKopecks(rawKopecks);
-				totalPriceKopecks = rawKopecks;
-			}
+					: undefined;
+		const parsedTotalKopecks = parseStrictSyncKopecks(rawKopecksInput, "totalPriceKopecks");
+		if (!parsedTotalKopecks.ok) {
+			return {
+				status: "rejected",
+				entity: {
+					id: mutation.entityId,
+					errorCode: "INVALID_AMOUNT_KOPECKS",
+					error: parsedTotalKopecks.error,
+				},
+			};
 		}
-
-		if (totalPriceKopecks === null) {
-			const fallbackRub =
-				typeof payload.totalAmountRub === "number" || typeof payload.totalAmountRub === "string"
-					? payload.totalAmountRub
-					: typeof payload.totalRub === "number" || typeof payload.totalRub === "string"
-						? payload.totalRub
-						: 0;
-			totalPriceKopecks = BigInt(parseKopecks(fallbackRub));
-		}
+		const totalPriceKopecks = parsedTotalKopecks.value;
 
 		const patientId = String(payload.patientId);
 		const treatmentPlanId = isValidUuid(payload.treatmentPlanId)
@@ -473,13 +474,30 @@ export class SyncAdministrativeHandlers {
 			: undefined;
 
 		if (existingInvoice) {
-			if (existingInvoice.status === "paid" && status !== "paid") {
+			if (
+				existingInvoice.status === "paid" &&
+				(status !== "paid" || totalPriceKopecks !== existingInvoice.totalPriceKopecks)
+			) {
 				return {
 					status: "rejected",
 					entity: {
 						...ensureEntityRecord(existingInvoice),
 						errorCode: "INVOICE_ALREADY_PAID",
-						error: "Cannot overwrite an already paid invoice from offline sync",
+						error: "Оплаченный счёт защищён от перезаписи при офлайн-синхронизации",
+					},
+				};
+			}
+			const lockedStatuses = new Set(["partially_paid", "refunded", "voided", "cancelled"]);
+			if (
+				lockedStatuses.has(existingInvoice.status) &&
+				(status !== existingInvoice.status || totalPriceKopecks !== existingInvoice.totalPriceKopecks)
+			) {
+				return {
+					status: "rejected",
+					entity: {
+						...ensureEntityRecord(existingInvoice),
+						errorCode: "INVOICE_LOCKED_STATUS",
+						error: `Счёт в статусе «${existingInvoice.status}» защищён от отката или изменения суммы при офлайн-синхронизации`,
 					},
 				};
 			}
@@ -593,6 +611,17 @@ export class SyncAdministrativeHandlers {
 
 		if (!serverPatient) {
 			const newPatientPayload = mergeResult.mergedEntity;
+			const trimmedFullName = String(newPatientPayload.fullName ?? "").trim();
+			if (!trimmedFullName) {
+				return {
+					status: "rejected",
+					entity: {
+						id: mutation.entityId,
+						errorCode: "PATIENT_FULL_NAME_REQUIRED",
+						error: "ФИО пациента обязательно для создания карточки",
+					},
+				};
+			}
 			const patientId = isValidUuid(mutation.entityId)
 				? mutation.entityId
 				: crypto.randomUUID();
@@ -601,7 +630,7 @@ export class SyncAdministrativeHandlers {
 				.values({
 					id: patientId,
 					organizationId,
-					fullName: String(newPatientPayload.fullName || "").trim(),
+					fullName: trimmedFullName,
 					phone: newPatientPayload.phone
 						? String(newPatientPayload.phone)
 						: null,
@@ -640,7 +669,20 @@ export class SyncAdministrativeHandlers {
 			updatedAt: new Date(),
 		};
 
-		if ("fullName" in merged) updateData.fullName = merged.fullName;
+		if ("fullName" in merged) {
+			const trimmedUpdatedName = String(merged.fullName ?? "").trim();
+			if (!trimmedUpdatedName) {
+				return {
+					status: "rejected",
+					entity: {
+						...ensureEntityRecord(serverPatient),
+						errorCode: "PATIENT_FULL_NAME_REQUIRED",
+						error: "Нельзя очистить ФИО пациента при офлайн-синхронизации",
+					},
+				};
+			}
+			updateData.fullName = trimmedUpdatedName;
+		}
 		if ("phone" in merged) updateData.phone = merged.phone;
 		if ("birthDate" in merged) updateData.birthDate = merged.birthDate;
 		if ("email" in merged) updateData.email = merged.email;

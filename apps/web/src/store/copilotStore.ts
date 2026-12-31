@@ -650,26 +650,30 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	},
 	clearUnconfirmedDraft: () => { set({ unconfirmedDraft: null }); },
 
-	updateSettings: (patch) => {
+	updateSettings: async (patch) => {
+		let nextSettings: CopilotSettings | null = null;
 		set((state) => {
 			const next = { ...state.settings, ...patch };
+			nextSettings = next;
 			safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(next));
-			if (!isDemoShowcaseMode()) {
-				const remotePayload = buildRemoteSettingsPayload(next);
-				const rawByokKey = typeof patch.byokApiKey === "string" ? patch.byokApiKey.trim() : "";
-				const runtimeMode = normalizeLegacyRuntimeMode(next.runtimeMode);
-				if (rawByokKey.length > 0 && next.modelRoutingMode === "custom_byok") {
-					// Security (08S §5.3): never enqueue raw BYOK secret into persistent offline outbox
-					void saveRemoteSettings({ ...remotePayload, byokApiKey: rawByokKey }, { runtimeMode });
-				} else {
-					void dispatchOrQueueCopilotMutation(
-						{ kind: "save_settings", settings: remotePayload },
-						{ runtimeMode },
-					);
-				}
-			}
 			return { settings: next };
 		});
+		if (isDemoShowcaseMode() || !nextSettings) {
+			return true;
+		}
+		const resolved: CopilotSettings = nextSettings;
+		const remotePayload = buildRemoteSettingsPayload(resolved);
+		const rawByokKey = typeof patch.byokApiKey === "string" ? patch.byokApiKey.trim() : "";
+		const runtimeMode = normalizeLegacyRuntimeMode(resolved.runtimeMode);
+		if (rawByokKey.length > 0 && resolved.modelRoutingMode === "custom_byok") {
+			// Security (08S §5.3): never enqueue raw BYOK secret into persistent offline outbox
+			return saveRemoteSettings({ ...remotePayload, byokApiKey: rawByokKey }, { runtimeMode, silentToast: true });
+		}
+		const syncRes = await dispatchOrQueueCopilotMutation(
+			{ kind: "save_settings", settings: remotePayload },
+			{ runtimeMode },
+		);
+		return syncRes.sent;
 	},
 
 	setTrustLevel: (level) => { get().updateSettings({ trustLevel: level }); },

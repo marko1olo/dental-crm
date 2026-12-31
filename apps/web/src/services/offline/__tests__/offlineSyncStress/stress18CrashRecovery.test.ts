@@ -77,6 +77,6 @@ describe("STRESS 18: Unsaved Form 043/u clinical draft crash recovery", () => {
 		assert.strictEqual(pending.length, 1);
 
 		await updateOfflineMutationStatus(finalMutation.mutationId, "synced");
-		await clearSyncedOfflineMutations();
+		await clearSyncedOfflineMutations(orgId);
 	});
 });

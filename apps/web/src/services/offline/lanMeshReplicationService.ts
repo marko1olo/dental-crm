@@ -30,6 +30,8 @@ import {
 } from "@dental/shared";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { buildOrgScopedStorageKey, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope";
+import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
 import {
 	type DiscoveredLanServer,
@@ -77,6 +79,68 @@ export type MeshEventListener = (event: {
 
 const MAX_KNOWN_MESH_PEERS = 64;
 const MESH_EXCHANGE_FETCH_TIMEOUT_MS = 10_000;
+const MESH_VECTOR_CLOCK_STORAGE_KEY = "dente_lan_mesh_vector_clock_v1";
+
+function normalizeMeshOrgId(raw: string | null | undefined): string | undefined {
+	if (typeof raw !== "string") return undefined;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === UNSCOPED_OFFLINE_ORG_SCOPE) return undefined;
+	return trimmed;
+}
+
+function isPrivateOrLocalHostname(hostname: string): boolean {
+	const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+	if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local")) {
+		return true;
+	}
+	const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+	if (!ipv4Match) return false;
+	const a = Number(ipv4Match[1]);
+	const b = Number(ipv4Match[2]);
+	const c = Number(ipv4Match[3]);
+	const d = Number(ipv4Match[4]);
+	if ([a, b, c, d].some((oct) => !Number.isInteger(oct) || oct < 0 || oct > 255)) {
+		return false;
+	}
+	if (a === 10 || a === 127) return true;
+	if (a === 192 && b === 168) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 169 && b === 254) return true;
+	return false;
+}
+
+export function isAllowedLanMeshBaseUrl(rawUrl: string): boolean {
+	try {
+		const parsed = new URL(rawUrl);
+		if (parsed.username || parsed.password) return false;
+		if (parsed.protocol === "https:") return true;
+		if (parsed.protocol === "http:") {
+			return isPrivateOrLocalHostname(parsed.hostname);
+		}
+		return false;
+	} catch (err: unknown) {
+		logger.warn("[LanMeshReplicationService] Invalid peer baseUrl rejected:", err);
+		return false;
+	}
+}
+
+function isValidVectorClock(value: unknown): value is VectorClock {
+	if (!isPlainRecord(value)) return false;
+	for (const v of Object.values(value)) {
+		if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return false;
+	}
+	return true;
+}
+
+function loadPersistedMeshVectorClock(orgId: string | undefined, nodeId: string): VectorClock {
+	if (!orgId) return createVectorClock(nodeId, 1);
+	const key = buildOrgScopedStorageKey(MESH_VECTOR_CLOCK_STORAGE_KEY, orgId);
+	const stored = safeLocalStorageGetJson<unknown>(key, null);
+	if (stored && isValidVectorClock(stored) && Object.keys(stored).length > 0) {
+		return { ...stored };
+	}
+	return createVectorClock(nodeId, 1);
+}
 
 function isMeshSyncExchangeResponse(value: unknown): value is MeshSyncExchangeResponse {
 	return (
@@ -98,9 +162,8 @@ export class LanMeshReplicationService {
 	private knownPeers = new Map<string, LanMeshNode>();
 	private activeTier: SyncTierMode = "autonomous_offline";
 	private isReplicating = false;
-	private pollIntervalMs = 15000;
 	private listeners = new Set<MeshEventListener>();
-	private organizationId?: string;
+	private organizationId: string | undefined = undefined;
 	private lastReplicationIso: string | null = null;
 	private replicatedMutationsCount = 0;
 
@@ -116,14 +179,36 @@ export class LanMeshReplicationService {
 		return LanMeshReplicationService.instance;
 	}
 
+	private persistLocalVectorClock(): void {
+		if (!this.organizationId) return;
+		const key = buildOrgScopedStorageKey(MESH_VECTOR_CLOCK_STORAGE_KEY, this.organizationId);
+		safeLocalStorageSetJson(key, this.localVectorClock);
+	}
+
+	/**
+	 * Resets peer registry, metrics, and org-scoped vector clock on logout or clinic switch.
+	 */
+	public resetForOrganizationChange(nextOrganizationId?: string | null): void {
+		const nextOrg = normalizeMeshOrgId(nextOrganizationId);
+		this.knownPeers.clear();
+		this.lastReplicationIso = null;
+		this.replicatedMutationsCount = 0;
+		this.organizationId = nextOrg;
+		this.localVectorClock = loadPersistedMeshVectorClock(nextOrg, this.nodeId);
+	}
+
 	/**
 	 * Configures current workstation / tablet mesh identity.
 	 */
 	public configure(options: MeshReplicationOptions): void {
 		if (options.nodeRole) this.nodeRole = options.nodeRole;
 		if (options.nodeName) this.nodeName = options.nodeName;
-		if (options.organizationId) this.organizationId = options.organizationId;
-		if (options.pollIntervalMs) this.pollIntervalMs = options.pollIntervalMs;
+		if ("organizationId" in options) {
+			const nextOrg = normalizeMeshOrgId(options.organizationId);
+			if (nextOrg !== this.organizationId) {
+				this.resetForOrganizationChange(nextOrg ?? null);
+			}
+		}
 	}
 
 	public getNodeId(): string {
@@ -192,6 +277,19 @@ export class LanMeshReplicationService {
 	 * Registers a newly discovered or probed peer node in local mesh registry.
 	 */
 	public registerPeerNode(node: LanMeshNode): void {
+		if (!isAllowedLanMeshBaseUrl(node.baseUrl)) {
+			logger.warn(
+				`[LanMeshReplicationService] Rejected peer with unsafe baseUrl: ${node.name}`,
+			);
+			return;
+		}
+		const peerOrgId = normalizeMeshOrgId(node.organizationId);
+		if (this.organizationId && (!peerOrgId || peerOrgId !== this.organizationId)) {
+			logger.warn(
+				`[LanMeshReplicationService] Rejected foreign or unscoped peer: ${node.name}`,
+			);
+			return;
+		}
 		const existing = this.knownPeers.get(node.nodeId);
 		if (existing) {
 			this.knownPeers.delete(node.nodeId);
@@ -277,10 +375,25 @@ export class LanMeshReplicationService {
 		const fetcher = options.fetchImpl || (typeof fetch !== "undefined" ? fetch : undefined);
 		if (!fetcher) return null;
 
-		try {
-			const pending = await getPendingOfflineMutations(
-				this.organizationId !== undefined ? { organizationId: this.organizationId } : undefined,
+		const activeOrgId = normalizeMeshOrgId(this.organizationId);
+		const peerOrgId = normalizeMeshOrgId(targetPeer.organizationId);
+		if (!activeOrgId || !peerOrgId || peerOrgId !== activeOrgId) {
+			logger.warn(
+				`[LanMeshReplicationService] Blocked peer replication due to organization mismatch for ${targetPeer.name}`,
 			);
+			this.emit("error", { peer: targetPeer, error: "PeerOrganizationMismatch" });
+			return null;
+		}
+		if (!isAllowedLanMeshBaseUrl(targetPeer.baseUrl)) {
+			logger.warn(
+				`[LanMeshReplicationService] Blocked peer replication to disallowed URL for ${targetPeer.name}`,
+			);
+			this.emit("error", { peer: targetPeer, error: "UnsafePeerBaseUrl" });
+			return null;
+		}
+
+		try {
+			const pending = await getPendingOfflineMutations({ organizationId: activeOrgId });
 			const envelopes = this.buildOutboxEnvelopes(pending);
 
 			const nextVectorClock = incrementVectorClock(this.localVectorClock, this.nodeId);
@@ -292,7 +405,7 @@ export class LanMeshReplicationService {
 				senderVectorClock: { ...nextVectorClock },
 				mutations: envelopes,
 				sentAt: nowIsoWithMs(),
-				...(this.organizationId !== undefined ? { organizationId: this.organizationId } : {}),
+				organizationId: activeOrgId,
 			};
 
 			const targetUrl = `${targetPeer.baseUrl.replace(/\/+$/, "")}/api/sync/mesh/exchange`;
@@ -350,6 +463,7 @@ export class LanMeshReplicationService {
 				nextVectorClock,
 				responseData.responderVectorClock,
 			);
+			this.persistLocalVectorClock();
 
 			// Update local outbox mutations according to every SyncMutationStatus returned by peer
 			for (const result of responseData.results) {
@@ -375,7 +489,7 @@ export class LanMeshReplicationService {
 				}
 			}
 
-			await clearSyncedOfflineMutations();
+			await clearSyncedOfflineMutations(activeOrgId);
 
 			this.lastReplicationIso = new Date().toISOString();
 			this.replicatedMutationsCount += responseData.appliedMutationsCount + responseData.mergedMutationsCount;
@@ -405,8 +519,14 @@ export class LanMeshReplicationService {
 
 		let totalReplicated = 0;
 		try {
+			const activeOrgId = normalizeMeshOrgId(this.organizationId);
+			if (!activeOrgId) return 0;
 			const onlinePeers = Array.from(this.knownPeers.values()).filter(
-				(p) => p.status === "online" && p.nodeId !== this.nodeId,
+				(p) =>
+					p.status === "online" &&
+					p.nodeId !== this.nodeId &&
+					normalizeMeshOrgId(p.organizationId) === activeOrgId &&
+					isAllowedLanMeshBaseUrl(p.baseUrl),
 			);
 
 			for (const peer of onlinePeers) {

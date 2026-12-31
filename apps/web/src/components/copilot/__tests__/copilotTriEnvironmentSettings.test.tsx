@@ -152,11 +152,25 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(htmlDesk.includes("var(--paper-soft)"));
 	});
 
-	it("7. CopilotSettingsModal рендерит 3 спокойные клинические вкладки без дев-жаргона (Token Budget/BYOK/Температура/Матрица)", () => {
+	it("7. CopilotSettingsModal скрывает папку КЛКТ в web_browser и показывает 3 спокойные клинические вкладки в desktop_native без дев-жаргона", () => {
+		const webHtml = renderToString(
+			<CopilotSettingsModal
+				isOpen={true}
+				embedded={true}
+				onClose={() => {}}
+			/>
+		);
+
+		assert.ok(webHtml.includes("Настройки ассистента"));
+		assert.ok(webHtml.includes("Стиль и ответы"));
+		assert.ok(webHtml.includes("Голос и микрофон"));
+		assert.equal(webHtml.includes("Папка КЛКТ на ПК"), false, "Web-режим не должен показывать вкладку папки КЛКТ на ПК");
+
 		const html = renderToString(
 			<CopilotSettingsModal
 				isOpen={true}
 				embedded={true}
+				runtimeModeOverride="desktop_native"
 				onClose={() => {}}
 			/>
 		);

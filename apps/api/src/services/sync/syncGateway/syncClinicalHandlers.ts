@@ -3,11 +3,8 @@ import {
 	HLC_MAX_DRIFT_MS,
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
-	assertIntegerKopecks,
 	clampIsoWithHlc,
 	isValidUuid as isPgUuid,
-	kopecksToRubles,
-	parseKopecks,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
@@ -31,6 +28,7 @@ import { SyncQueueManager } from "./syncQueueManager.js";
 import {
 	type EntityMutationHandlerResult,
 	ensureEntityRecord,
+	parseStrictSyncKopecks,
 	toEntityRecord,
 	toMutationVector,
 } from "./types.js";
@@ -87,6 +85,48 @@ export class SyncClinicalHandlers {
 			});
 			if (diaryTombstone) {
 				return { status: "rejected", entity: diaryTombstone.entity };
+			}
+
+			if (
+				serverDiary &&
+				(serverDiary.isLocked ||
+					serverDiary.lockedAt !== null ||
+					Boolean(serverDiary.cryptoSignaturePkcs7))
+			) {
+				return {
+					status: "rejected",
+					entity: {
+						...ensureEntityRecord(serverDiary),
+						errorCode: "VISIT_SIGNED_LOCKED",
+						error: "Дневник визита подписан и защищён от перезаписи при офлайн-синхронизации",
+					},
+				};
+			}
+
+			const diaryParentVisitId =
+				serverDiary?.visitId ??
+				(isValidUuid(mutation.payload.visitId) ? String(mutation.payload.visitId) : null);
+			if (diaryParentVisitId) {
+				const [parentVisit] = await tx
+					.select({ id: visits.id, status: visits.status, signedAt: visits.signedAt })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.organizationId, organizationId),
+							eq(visits.id, diaryParentVisitId),
+						),
+					)
+					.limit(1);
+				if (parentVisit && (parentVisit.status === "signed" || parentVisit.signedAt !== null)) {
+					return {
+						status: "rejected",
+						entity: {
+							...(serverDiary ? ensureEntityRecord(serverDiary) : { id: mutation.entityId, visitId: diaryParentVisitId }),
+							errorCode: "VISIT_SIGNED_LOCKED",
+							error: "Родительский визит подписан и защищён от изменения дневника при офлайн-синхронизации",
+						},
+					};
+				}
 			}
 
 			const [vectorRow] = await tx
@@ -242,6 +282,17 @@ export class SyncClinicalHandlers {
 		});
 		if (visitTombstone) {
 			return { status: "rejected", entity: visitTombstone.entity };
+		}
+
+		if (serverVisit && (serverVisit.status === "signed" || serverVisit.signedAt !== null)) {
+			return {
+				status: "rejected",
+				entity: {
+					...ensureEntityRecord(serverVisit),
+					errorCode: "VISIT_SIGNED_LOCKED",
+					error: "Визит подписан и защищён от перезаписи при офлайн-синхронизации",
+				},
+			};
 		}
 
 		const [vectorRow] = await tx
@@ -562,12 +613,19 @@ export class SyncClinicalHandlers {
 					patientId,
 					visitId: toothItem.visitId ?? null,
 					toothNumber: toothItem.toothNumber,
-					previousState: null,
-					newState: toothItem.state,
-					previousSurfaces: null,
-					newSurfaces: toothItem.surfaces ?? null,
+					previousState: serverTooth?.state ?? null,
+					newState: serverTooth?.state ?? toothItem.state,
+					previousSurfaces: serverTooth?.surfaces ?? null,
+					newSurfaces: serverTooth?.surfaces ?? null,
+					clinicalData: {
+						lwwRejectedProposal: {
+							state: toothItem.state,
+							surfaces: toothItem.surfaces ?? null,
+							notes: toothItem.notes ?? null,
+						},
+					},
 					changedByUserId: effectiveAuthorId,
-					reason: "Оффлайн-синхронизация (LWW архив)",
+					reason: `Отклонённое офлайн-предложение (LWW): ${toothItem.state}${toothItem.notes ? ` (${toothItem.notes})` : ""}`,
 					changedAt: incomingDate,
 				});
 
@@ -682,23 +740,18 @@ export class SyncClinicalHandlers {
 			authorUserId: authorUserId || mutation.authorUserId,
 		});
 
-		const resolveKopecksValue = (
+		const parseOptionalKopecksStrict = (
 			kopecksRaw: unknown,
-			rubRaw: unknown,
-			fallbackKopecks: number | bigint,
-		): bigint => {
-			if (kopecksRaw !== undefined && kopecksRaw !== null) {
-				const k = BigInt(String(kopecksRaw));
-				assertIntegerKopecks(k);
-				return k;
+			fieldName: string,
+		): bigint | null => {
+			if (kopecksRaw === undefined || kopecksRaw === null) {
+				return null;
 			}
-			if (
-				typeof rubRaw === "number" ||
-				typeof rubRaw === "string"
-			) {
-				return BigInt(parseKopecks(rubRaw));
+			const parsed = parseStrictSyncKopecks(kopecksRaw, fieldName);
+			if (!parsed.ok) {
+				throw new Error(parsed.error);
 			}
-			return BigInt(fallbackKopecks);
+			return parsed.value;
 		};
 
 		const normalizeItemStatus = (
@@ -750,21 +803,17 @@ export class SyncClinicalHandlers {
 				throw new Error("Treatment item title is required");
 			}
 
-			const unitPriceKopecks = resolveKopecksValue(
-				merged.unitPriceKopecks,
-				merged.unitPriceRub,
-				resolveKopecksValue(merged.priceKopecks, merged.priceRub, 0n),
-			);
-			const priceKopecks = resolveKopecksValue(
-				merged.priceKopecks,
-				merged.priceRub,
-				unitPriceKopecks,
-			);
-			const discountKopecks = resolveKopecksValue(
-				merged.discountKopecks,
-				merged.discountRub,
-				0n,
-			);
+			const parsedUnitK = parseOptionalKopecksStrict(merged.unitPriceKopecks, "unitPriceKopecks");
+			const parsedPriceK = parseOptionalKopecksStrict(merged.priceKopecks, "priceKopecks");
+			if (parsedUnitK === null && parsedPriceK === null) {
+				throw new Error("Отсутствует обязательная целочисленная цена в копейках (unitPriceKopecks или priceKopecks)");
+			}
+			const unitPriceKopecks = parsedUnitK ?? parsedPriceK ?? 0n;
+			const priceKopecks = parsedPriceK ?? parsedUnitK ?? 0n;
+			const discountKopecks =
+				merged.discountKopecks !== undefined && merged.discountKopecks !== null
+					? (parseOptionalKopecksStrict(merged.discountKopecks, "discountKopecks") ?? 0n)
+					: 0n;
 
 			const [inserted] = await tx
 				.insert(treatmentItems)
@@ -836,29 +885,17 @@ export class SyncClinicalHandlers {
 		if ("notes" in merged) {
 			updateData.notes = merged.notes ? String(merged.notes) : null;
 		}
-		if ("unitPriceKopecks" in merged || "unitPriceRub" in merged) {
-			const unitK = resolveKopecksValue(
-				merged.unitPriceKopecks,
-				merged.unitPriceRub,
-				serverItem.unitPriceKopecks,
-			);
-			updateData.unitPriceKopecks = unitK;
+		if ("unitPriceKopecks" in merged) {
+			const unitK = parseOptionalKopecksStrict(merged.unitPriceKopecks, "unitPriceKopecks");
+			if (unitK !== null) updateData.unitPriceKopecks = unitK;
 		}
-		if ("priceKopecks" in merged || "priceRub" in merged) {
-			const priceK = resolveKopecksValue(
-				merged.priceKopecks,
-				merged.priceRub,
-				serverItem.priceKopecks,
-			);
-			updateData.priceKopecks = priceK;
+		if ("priceKopecks" in merged) {
+			const priceK = parseOptionalKopecksStrict(merged.priceKopecks, "priceKopecks");
+			if (priceK !== null) updateData.priceKopecks = priceK;
 		}
-		if ("discountKopecks" in merged || "discountRub" in merged) {
-			const discK = resolveKopecksValue(
-				merged.discountKopecks,
-				merged.discountRub,
-				serverItem.discountKopecks,
-			);
-			updateData.discountKopecks = discK;
+		if ("discountKopecks" in merged) {
+			const discK = parseOptionalKopecksStrict(merged.discountKopecks, "discountKopecks");
+			if (discK !== null) updateData.discountKopecks = discK;
 		}
 
 		const [updated] = await tx

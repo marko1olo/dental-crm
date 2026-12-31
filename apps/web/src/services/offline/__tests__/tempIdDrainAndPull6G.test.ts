@@ -443,7 +443,7 @@ describe("Web Offline TempIdResolver FIFO Chain, Delta Pull (sinceSeq + tombston
 		assert.ok((drainRes.quarantinedCount ?? 0) >= 2);
 
 		// Quarantined items are NOT cleared from outbox
-		await clearSyncedOfflineMutations();
+		await clearSyncedOfflineMutations(orgId);
 		const patAfter = await getOfflineMutationById(patMut.mutationId);
 		const visitAfter = await getOfflineMutationById(visitMut.mutationId);
 		assert.equal(patAfter?.status, "quarantined");

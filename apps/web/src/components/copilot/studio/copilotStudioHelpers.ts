@@ -594,7 +594,6 @@ export async function executeCopilotStudioApiTool(params: {
       body: JSON.stringify({
         toolName: toolKey,
         args: payload,
-        confirmed: true,
         patientId: patientId || undefined,
         sessionId: activeThreadId || undefined,
         runtimeMode: apiRuntimeMode,
@@ -608,11 +607,37 @@ export async function executeCopilotStudioApiTool(params: {
     }
     const unwrapped = isPlainRecord(rawJson) && "data" in rawJson ? rawJson.data : rawJson;
     const data = parseJsonResponse(unwrapped);
+    const rootErrorCode =
+      isPlainRecord(rawJson) && typeof rawJson.error === "string"
+        ? rawJson.error
+        : typeof data?.error === "string"
+          ? data.error
+          : "";
+    const serverMessage =
+      isPlainRecord(rawJson) && typeof rawJson.message === "string"
+        ? rawJson.message
+        : typeof data?.message === "string"
+          ? data.message
+          : "";
     const ok = res.ok && data.ok !== false;
+    const resolve403Message = (code: string, msg: string): string => {
+      switch (code.trim().toUpperCase()) {
+        case "DESKTOP_DENIED":
+          return "Доступно только в десктопном приложении DENTE";
+        case "CONFIRMATION_REQUIRED":
+          return "Требуется подтверждение врача в карточке действия";
+        case "TAINT_LOCKED":
+          return "Действие заблокировано после чтения внешних данных — подтвердите вручную";
+        case "FORBIDDEN_ROLE":
+          return "Недостаточно прав вашей роли для этого действия";
+        default:
+          return msg || "Недостаточно прав или действие запрещено в текущем режиме";
+      }
+    };
     const errDetail =
       res.status === 403
-        ? "Доступно только в десктопном приложении DENTE"
-        : data?.error || res.statusText;
+        ? resolve403Message(rootErrorCode, serverMessage)
+        : serverMessage || rootErrorCode || res.statusText;
     addToolLog({
       toolName: toolKey,
       category: DESKTOP_ONLY_TOOLS.has(toolKey) ? "workstation" : "clinical",
@@ -622,7 +647,7 @@ export async function executeCopilotStudioApiTool(params: {
       resultSummary: ok ? `Выполнен инструмент ${toolKey}` : `Сбой ${toolKey}: ${errDetail}`,
     });
     showToast(
-      ok ? "Действие успешно выполнено в системе" : `Сбой ${toolKey}: ${errDetail}`,
+      ok ? "Действие выполнено" : `Не удалось выполнить: ${errDetail}`,
       ok ? "success" : "error",
     );
   } catch (err) {

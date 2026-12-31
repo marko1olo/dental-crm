@@ -31,6 +31,7 @@ import {
 	setBoundedInMemoryMap,
 } from "./idbMemory";
 import { clearSyncedOfflineMutations } from "./idbSyncQueue";
+import { resolveActiveOfflineOrgScope } from "./constants";
 import { ensureOfflineStorageQuotaProtectionOnce } from "../storageQuotaGuard";
 import type {
 	CachedActiveSchedule,
@@ -438,7 +439,7 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 /**
  * 1-клик очистка синхронизированных черновиков и устаревшего кэша (> 7 дней)
  */
-export async function purgeSyncedDraftsAndOldCache(): Promise<{
+export async function purgeSyncedDraftsAndOldCache(organizationId?: string): Promise<{
 	purgedDrafts: number;
 	purgedCache: number;
 }> {
@@ -447,7 +448,9 @@ export async function purgeSyncedDraftsAndOldCache(): Promise<{
 
 	// 1. Очистка уже синхронизированных мутаций из очереди
 	try {
-		purgedDrafts = await clearSyncedOfflineMutations();
+		purgedDrafts = await clearSyncedOfflineMutations(
+			organizationId ?? resolveActiveOfflineOrgScope(),
+		);
 	} catch (err) {
 		logger.warn("[OfflineStorage] clearSyncedOfflineMutations failed during purge", err);
 	}

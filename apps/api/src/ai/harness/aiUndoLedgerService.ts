@@ -8,6 +8,7 @@ import type {
 	AiUndoResponse,
 } from "@dental/shared";
 import { patientInvoices, invoiceItems } from "../../db/schema/billingModules/billingInvoicesSchema.js";
+import { payments } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { toothStateHistory, toothStates } from "../../db/schema/clinical/odontogramSchema.js";
 import { treatmentItems } from "../../db/schema/clinical/treatmentPlans/treatmentPlanItemsTable.js";
 import { visits } from "../../db/schema/clinical/visitsSchema.js";
@@ -20,14 +21,21 @@ import {
 } from "../../db/schema/v2v5ClinicalAiBrain.js";
 import type { TenantDb } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
+
+export type UndoConflictCode =
+	| "UndoStateDiverged"
+	| "VisitSignedLocked"
+	| "InvoicePaymentLocked"
+	| "AppointmentHasVisitsLocked";
 
 export class UndoConflictError extends Error {
 	readonly statusCode = 409;
-	readonly code: "UndoStateDiverged" | "VisitSignedLocked" | "InvoicePaymentLocked";
+	readonly code: UndoConflictCode;
 	readonly details?: unknown;
 
 	constructor(
-		code: "UndoStateDiverged" | "VisitSignedLocked" | "InvoicePaymentLocked",
+		code: UndoConflictCode,
 		message: string,
 		details?: unknown,
 	) {
@@ -288,12 +296,51 @@ function parseKopecksBigIntOrThrow(val: unknown, fieldName: string, entityId: st
 	);
 }
 
+const UNLOCKED_DRAFT_INVOICE_STATUSES = new Set(["draft", "pending"]);
+
+async function isInvoiceLockedForUndo(
+	tx: TenantDb,
+	organizationId: string,
+	invoiceId: string,
+	knownInvoice?: { readonly status: string; readonly paidAt: Date | null },
+): Promise<boolean> {
+	let inv = knownInvoice;
+	if (!inv) {
+		const invRows = await tx
+			.select({ status: patientInvoices.status, paidAt: patientInvoices.paidAt })
+			.from(patientInvoices)
+			.where(
+				and(
+					eq(patientInvoices.organizationId, organizationId),
+					eq(patientInvoices.id, invoiceId),
+				),
+			)
+			.limit(1);
+		inv = invRows[0];
+	}
+	if (inv && (!UNLOCKED_DRAFT_INVOICE_STATUSES.has(inv.status) || inv.paidAt !== null)) {
+		return true;
+	}
+	const paymentRows = await tx
+		.select({ id: payments.id })
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, organizationId),
+				eq(payments.invoiceId, invoiceId),
+			),
+		)
+		.limit(1);
+	return paymentRows.length > 0;
+}
+
 async function applySingleLedgerItemUndo(
 	tx: TenantDb,
 	organizationId: string,
 	doctorId: string,
 	item: typeof aiActionUndoLedger.$inferSelect,
 	mode: AiUndoMode,
+	executionScope: "batch" | "single" = "batch",
 ): Promise<AiUndoItemOutcome> {
 	if (item.status === "reverted") {
 		return {
@@ -409,20 +456,7 @@ async function applySingleLedgerItemUndo(
 			const row = rows[0];
 			if (row) {
 				if (row.invoiceId) {
-					const invRows = await tx
-						.select({ status: patientInvoices.status, paidAt: patientInvoices.paidAt })
-						.from(patientInvoices)
-						.where(
-							and(
-								eq(patientInvoices.organizationId, organizationId),
-								eq(patientInvoices.id, row.invoiceId),
-							),
-						)
-						.limit(1);
-					const inv = invRows[0];
-					if (inv && (inv.status === "paid" || inv.paidAt !== null)) {
-						paymentLocked = true;
-					}
+					paymentLocked = await isInvoiceLockedForUndo(tx, organizationId, row.invoiceId);
 				}
 				currentSnapshot = projectTreatmentItemSnapshot(row);
 			}
@@ -443,9 +477,10 @@ async function applySingleLedgerItemUndo(
 				.for("update");
 			const row = rows[0];
 			if (row) {
-				if (row.status === "paid" || row.paidAt !== null) {
-					paymentLocked = true;
-				}
+				paymentLocked = await isInvoiceLockedForUndo(tx, organizationId, row.id, {
+					status: row.status,
+					paidAt: row.paidAt,
+				});
 				currentSnapshot = projectPatientInvoiceSnapshot(row);
 			}
 			break;
@@ -465,6 +500,43 @@ async function applySingleLedgerItemUndo(
 				.for("update");
 			const row = rows[0];
 			if (row) {
+				if (item.operationKind === "insert" || !item.beforeSnapshotJson) {
+					const linkedVisits = await tx
+						.select({ id: visits.id })
+						.from(visits)
+						.where(
+							and(
+								eq(visits.organizationId, organizationId),
+								eq(visits.appointmentId, item.entityId),
+							),
+						)
+						.limit(1);
+					if (linkedVisits.length > 0) {
+						if (mode === "batch_strict") {
+							throw new UndoConflictError(
+								"AppointmentHasVisitsLocked",
+								"К записи привязан визит — удаление записи отменено.",
+								{ ledgerItemId: item.id, entityId: item.entityId, visitId: linkedVisits[0]?.id },
+							);
+						}
+						await tx
+							.update(aiActionUndoLedger)
+							.set({ status: "locked_by_sign" })
+							.where(
+								and(
+									eq(aiActionUndoLedger.id, item.id),
+									eq(aiActionUndoLedger.organizationId, organizationId),
+								),
+							);
+						return {
+							ledgerItemId: item.id,
+							entityType: item.entityType,
+							entityId: item.entityId,
+							status: "locked_by_sign",
+							messageRu: "К записи уже привязан визит — удаление записи остановлено.",
+						};
+					}
+				}
 				currentSnapshot = projectAppointmentSnapshot(row);
 			}
 			break;
@@ -648,11 +720,19 @@ async function applySingleLedgerItemUndo(
 						),
 					);
 			} else {
+				const prevTitle = asNullableString(before.title);
+				if (!prevTitle || !prevTitle.trim()) {
+					throw new UndoConflictError(
+						"UndoStateDiverged",
+						"В снимке отката отсутствует название услуги — проверьте позицию вручную.",
+						{ ledgerItemId: item.id, entityId: item.entityId },
+					);
+				}
 				await tx
 					.update(treatmentItems)
 					.set({
 						toothCode: asNullableString(before.toothCode),
-						title: asNullableString(before.title) ?? "Услуга",
+						title: prevTitle.trim(),
 						priceKopecks: parseKopecksBigIntOrThrow(before.priceKopecks, "priceKopecks", item.entityId),
 						unitPriceKopecks: parseKopecksBigIntOrThrow(before.unitPriceKopecks, "unitPriceKopecks", item.entityId),
 						discountKopecks: parseKopecksBigIntOrThrow(before.discountKopecks, "discountKopecks", item.entityId),
@@ -669,14 +749,70 @@ async function applySingleLedgerItemUndo(
 		}
 		case "patient_invoices": {
 			if (item.operationKind === "insert" || !before) {
-				await tx
-					.delete(treatmentItems)
+				const linkedItems = await tx
+					.select()
+					.from(treatmentItems)
 					.where(
 						and(
 							eq(treatmentItems.organizationId, organizationId),
 							eq(treatmentItems.invoiceId, item.entityId),
 						),
 					);
+				// Always unlink pre-existing treatmentItems instead of deleting them.
+				if (linkedItems.length > 0) {
+					await tx
+						.update(treatmentItems)
+						.set({ invoiceId: null })
+						.where(
+							and(
+								eq(treatmentItems.organizationId, organizationId),
+								eq(treatmentItems.invoiceId, item.entityId),
+							),
+						);
+				}
+				// In single-item undo, delete only treatmentItems created in this exact undoBatchId
+				// whose snapshot still matches expectedAfterHash. In batch undo, rank 20 handles them.
+				if (executionScope === "single" && linkedItems.length > 0) {
+					const linkedIds = linkedItems.map((row) => row.id);
+					const sameBatchLedgerRows = await tx
+						.select()
+						.from(aiActionUndoLedger)
+						.where(
+							and(
+								eq(aiActionUndoLedger.organizationId, organizationId),
+								eq(aiActionUndoLedger.undoBatchId, item.undoBatchId),
+								eq(aiActionUndoLedger.entityType, "treatment_items"),
+								eq(aiActionUndoLedger.operationKind, "insert"),
+								eq(aiActionUndoLedger.status, "applied"),
+								inArray(aiActionUndoLedger.entityId, linkedIds),
+							),
+						);
+					const linkedById = new Map(linkedItems.map((row) => [row.id, row]));
+					const nowReverted = new Date();
+					for (const batchItemRow of sameBatchLedgerRows) {
+						const treatmentRow = linkedById.get(batchItemRow.entityId);
+						if (!treatmentRow) continue;
+						const rowHash = computeUndoSnapshotHash(projectTreatmentItemSnapshot(treatmentRow));
+						if (rowHash !== batchItemRow.expectedAfterHash) continue;
+						await tx
+							.delete(treatmentItems)
+							.where(
+								and(
+									eq(treatmentItems.organizationId, organizationId),
+									eq(treatmentItems.id, batchItemRow.entityId),
+								),
+							);
+						await tx
+							.update(aiActionUndoLedger)
+							.set({ status: "reverted", revertedAt: nowReverted, revertedBy: doctorId })
+							.where(
+								and(
+									eq(aiActionUndoLedger.id, batchItemRow.id),
+									eq(aiActionUndoLedger.organizationId, organizationId),
+								),
+							);
+					}
+				}
 				await tx
 					.delete(invoiceItems)
 					.where(
@@ -704,6 +840,22 @@ async function applySingleLedgerItemUndo(
 		}
 		case "appointments": {
 			if (item.operationKind === "insert" || !before) {
+				const changeLogRow = await SyncQueueManager.recordSyncChangeLog({
+					tx,
+					organizationId,
+					entityKind: "appointment",
+					entityId: item.entityId,
+					op: "delete",
+				});
+				await SyncQueueManager.recordEntityTombstone({
+					tx,
+					organizationId,
+					entityKind: "appointment",
+					entityId: item.entityId,
+					seqId: changeLogRow.seqId > 0 ? BigInt(changeLogRow.seqId) : null,
+					deletedByUserId: doctorId,
+					reason: "Откат действия ассистента",
+				});
 				await tx
 					.delete(appointments)
 					.where(
@@ -914,6 +1066,7 @@ export async function executeSingleItemUndo(
 		doctorId,
 		row,
 		mode,
+		"single",
 	);
 
 	const status: AiUndoStatus = outcome.status;
