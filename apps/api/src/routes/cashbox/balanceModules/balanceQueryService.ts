@@ -167,7 +167,7 @@ export async function getDetailedPatientBalance(
 
 	return {
 		patientId,
-		patientFullName: patient.fullName || "Пациент клиники",
+		patientFullName: patient.fullName?.trim() ?? "",
 		personalAdvanceKopecks,
 		personalAdvanceRub: kopecksToRubles(personalAdvanceKopecks),
 		familyWallet: {

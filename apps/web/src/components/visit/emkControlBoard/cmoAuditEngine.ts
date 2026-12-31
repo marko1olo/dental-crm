@@ -310,7 +310,7 @@ export function buildCmoApprovalPayload(
 		visitId,
 		cmoUserId,
 		cmoName,
-		approvalNote: approvalNote || "ЭМК проверена и соответствует клиническим рекомендациям СтАР и Приказу № 834н.",
+		approvalNote: approvalNote?.trim() || "Медкарта проверена и соответствует клиническим рекомендациям СтАР.",
 		approvedAtIso: new Date().toISOString(),
 	};
 }

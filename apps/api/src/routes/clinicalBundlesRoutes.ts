@@ -12,6 +12,7 @@ import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, type VerifiedPrincipal } from "../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
 import type { TenantDb } from "../db/rls.js";
 import {
 	serviceCatalogItems,
@@ -48,6 +49,32 @@ export interface BundleCatalogLookup {
 	readonly byCode: ReadonlyMap<string, BundleCatalogPriceRow>;
 	readonly byOrder804n: ReadonlyMap<string, BundleCatalogPriceRow>;
 	readonly byTitle: ReadonlyMap<string, BundleCatalogPriceRow>;
+}
+
+const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function buildSafeKopecksDtoFields(
+	kopecks: bigint,
+	field: string,
+): {
+	readonly safeKopecks: number | null;
+	readonly safeRub: number | null;
+	readonly isSafeExactRub: boolean;
+} {
+	if (kopecks < MIN_SAFE_KOPECKS_BIGINT || kopecks > MAX_SAFE_KOPECKS_BIGINT) {
+		return {
+			safeKopecks: null,
+			safeRub: null,
+			isSafeExactRub: false,
+		};
+	}
+	const safeKopecks = requireSafeKopecksNumber(kopecks, field);
+	return {
+		safeKopecks,
+		safeRub: kopecksToRubles(safeKopecks),
+		isSafeExactRub: true,
+	};
 }
 
 const normalizeCodeKey = (raw: string | null | undefined): string =>
@@ -269,9 +296,11 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 				const constructedItems = selectedItems.map((it) => {
 					const resolvedPricing = resolveBundleItemPricing(it, catalogLookup, isDemo);
 					totalKopecksBigInt += resolvedPricing.priceKopecks;
-					const itemKopecks = Number(resolvedPricing.priceKopecks);
+					const itemPriceDto = buildSafeKopecksDtoFields(
+						resolvedPricing.priceKopecks,
+						"bundleItem.priceKopecks",
+					);
 					const toothPrefix = effectiveTooth ? `[Зуб ${effectiveTooth}] ` : "";
-					const itemRub = kopecksToRubles(resolvedPricing.priceKopecks);
 					const code804n = it.code804n || it.serviceCode;
 					if (resolvedPricing.requiresManualPricing) {
 						unresolvedServices.push({
@@ -289,13 +318,15 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						name: `${toothPrefix}${it.name}`,
 						category: it.category,
 						toothNumber: effectiveTooth ?? null,
-						priceKopecks: itemKopecks,
-						unitPriceKopecks: itemKopecks,
+						priceKopecks: itemPriceDto.safeKopecks,
+						unitPriceKopecks: itemPriceDto.safeKopecks,
+						priceKopecksExact: resolvedPricing.priceKopecks.toString(),
 						priceKopecksBigInt: resolvedPricing.priceKopecks,
 						discountKopecks: 0,
-						priceRub: itemRub,
-						unitPriceRub: itemRub,
+						priceRub: itemPriceDto.safeRub,
+						unitPriceRub: itemPriceDto.safeRub,
 						discountRub: 0,
+						isSafeExactRub: itemPriceDto.isSafeExactRub,
 						quantity: 1,
 						phase: targetBundle.stageNumber,
 						stageKind: targetBundle.stageKind,
@@ -306,8 +337,10 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						requiresManualPricing: resolvedPricing.requiresManualPricing,
 					};
 				});
-				const totalKopecks = Number(totalKopecksBigInt);
-				const totalRub = kopecksToRubles(totalKopecksBigInt);
+				const totalPriceDto = buildSafeKopecksDtoFields(
+					totalKopecksBigInt,
+					"bundleTotal.totalKopecks",
+				);
 
 				const targetPlanId = data.planId;
 				if (targetPlanId) {
@@ -418,13 +451,16 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 				const responseItems = constructedItems.map(
 					({ priceKopecksBigInt: _dropBigInt, ...rest }) => rest,
 				);
+				const allItemsExact = responseItems.every((item) => item.isSafeExactRub);
 				return {
 					success: true,
 					bundleId: targetBundle.id,
 					bundleTitle: targetBundle.title,
 					toothNumber: effectiveTooth ?? null,
-					totalKopecks,
-					totalRub,
+					totalKopecks: totalPriceDto.safeKopecks,
+					totalRub: totalPriceDto.safeRub,
+					totalKopecksExact: totalKopecksBigInt.toString(),
+					isSafeExactRub: totalPriceDto.isSafeExactRub && allItemsExact,
 					itemsCount: responseItems.length,
 					items: responseItems,
 					requiresManualPricing: hasUnresolvedServices,

@@ -12,6 +12,7 @@ import { validate54FzBuyerInn } from "../../finance/cashboxInnValidation.js";
 import { process100PercentDiscountCheckout } from "../../cashbox/cashRegisterCatalogData.js";
 import { CryptoProSigner } from "../CryptoProSigner";
 import { EmkControlBoard } from "../EmkControlBoard";
+import { buildCmoApprovalPayload } from "../emkControlBoard/cmoAuditEngine";
 import { PatientCommunicationConsentsPanel } from "../../patients/PatientCommunicationConsentsPanel";
 import { CheckoutDiscountAndPayerControls } from "../../cashbox/studioModules/checkout/CheckoutDiscountAndPayerControls";
 import { PatientAdministrativeForm } from "../../patients/PatientAdministrativeForm";
@@ -99,5 +100,24 @@ describe("Subagent 3: Doctor Autonomy & Reception Friction-Killer (Mandates 8e &
 		assert.ok(html.includes("Печать бланка договора"));
 		assert.ok(html.includes("Печать бланка согласия"));
 		assert.equal(html.includes('data-testid="admin-form-print-blank-contract-btn" disabled'), false);
+	});
+
+	it("6. buildCmoApprovalPayload omits bare order 834n and trims custom notes", () => {
+		const defaultPayload = buildCmoApprovalPayload("visit-1", "doc-1", "Главврач");
+		assert.equal(
+			defaultPayload.approvalNote,
+			"Медкарта проверена и соответствует клиническим рекомендациям СтАР.",
+		);
+		assert.equal(defaultPayload.approvalNote?.includes("834н"), false);
+		assert.equal(defaultPayload.approvalNote?.includes("Приказ"), false);
+
+		const wsPayload = buildCmoApprovalPayload("visit-1", "doc-1", "Главврач", "   ");
+		assert.equal(
+			wsPayload.approvalNote,
+			"Медкарта проверена и соответствует клиническим рекомендациям СтАР.",
+		);
+
+		const customPayload = buildCmoApprovalPayload("visit-1", "doc-1", "Главврач", "  Замечаний нет  ");
+		assert.equal(customPayload.approvalNote, "Замечаний нет");
 	});
 });

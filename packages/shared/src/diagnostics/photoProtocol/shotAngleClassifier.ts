@@ -175,7 +175,7 @@ export const ANGLE_CLASS_LABELS_RU: Record<AngleClass, string> = {
 
 export const SMILE_ARC_LABELS_RU: Record<SmileArcType, string> = {
 	consonant: "Консонантная (Параллельна кривизне нижней губы — эстетический идеал)",
-	flat: "Уплощенная (Прямая линия режущих краев)",
+	flat: "Уплощённая (Прямая линия режущих краёв)",
 	reverse: "Реверсивная (Инвертированная кривизна — эстетический дефект)",
 };
 

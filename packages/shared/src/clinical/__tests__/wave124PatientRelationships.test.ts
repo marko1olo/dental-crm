@@ -535,7 +535,8 @@ describe("Wave 124: Patient Relationships & Kinship Graph Engine", () => {
 
 			// Official signatures & stamp line
 			assert.ok(summary.includes("М.П. (Место печати медицинской организации)"));
-			assert.ok(summary.includes("DENTE Dental CRM"));
+			assert.ok(summary.includes("Документ сформирован в медицинской информационной системе."));
+			assert.equal(summary.includes("DENTE"), false);
 		});
 
 		it("handles empty relationship list cleanly without emojis", () => {

@@ -18,7 +18,9 @@ import { z } from "zod";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
+	formatInClinicTz,
 	isValidIanaTimeZone,
+	resolveClinicTimeZone,
 } from "../time/clinicTime.js";
 import { generateSecureUuid } from "../utils/idGenerators.js";
 
@@ -660,18 +662,12 @@ export function filterAndPaginateTimeline(
 // 4. PRINTABLE A4 SUMMARY EXPORT (MANDATE 8d ITEM 7: ZERO EMOJIS)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function formatDateTimeRu(isoString: string): string {
+function formatDateTimeRu(isoString: string, clinicTimezone?: string | undefined): string {
 	const d = new Date(isoString);
 	if (Number.isNaN(d.getTime())) {
 		return isoString || "Не указано";
 	}
-	const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-	const day = pad(d.getDate());
-	const month = pad(d.getMonth() + 1);
-	const year = d.getFullYear();
-	const hours = pad(d.getHours());
-	const minutes = pad(d.getMinutes());
-	return `${day}.${month}.${year} ${hours}:${minutes}`;
+	return formatInClinicTz(d, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY HH:mm");
 }
 
 const CATEGORY_TAG_LABELS_RU: Record<TimelineCategory, string> = {
@@ -699,7 +695,9 @@ export function formatTimelineA4Summary(
 	patientName: string,
 	patientBirthDate?: string,
 	clinicName?: string | undefined,
+	clinicTimezone?: string | undefined,
 ): string {
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
 	const safeName = typeof patientName === "string" && patientName.trim()
 		? patientName.trim()
 		: "Пациент не указан";
@@ -732,7 +730,7 @@ export function formatTimelineA4Summary(
 	lines.push(separator);
 	lines.push(`Пациент: ${safeName}`);
 	lines.push(`Дата рождения: ${safeBirthDate}`);
-	lines.push(`Дата формирования реестра: ${formatDateTimeRu(new Date().toISOString())}`);
+	lines.push(`Дата формирования реестра: ${formatDateTimeRu(new Date().toISOString(), resolvedTz)}`);
 	lines.push(`Всего записей в хронологии: ${sorted.length}`);
 	lines.push(separator);
 	lines.push("");
@@ -747,7 +745,7 @@ export function formatTimelineA4Summary(
 				continue;
 			}
 			const indexStr = String(i + 1).padStart(3, "0");
-			const timeFormatted = formatDateTimeRu(event.occurredAt);
+			const timeFormatted = formatDateTimeRu(event.occurredAt, resolvedTz);
 			const categoryTag = CATEGORY_TAG_LABELS_RU[event.category] || "СОБЫТИЕ";
 			const criticalTag = event.isCritical ? " [КРИТИЧЕСКИЙ СТАТУС / ВАЖНО]" : "";
 
