@@ -261,9 +261,17 @@ function resolvePrimaryViewFromToken(
 				entityId,
 			};
 		// ROT-028: точный #marketing — отдельный экран MarketingView (App.tsx синк
-		// по subTab marketing_view); аналитика-секция marketing живёт на #analytics/marketing и #campaigns.
-		case "marketing":
-			return { view: "analytics", subTab: "marketing_view", entityId };
+		// по subTab marketing_view или marketing:*); аналитика-секция marketing живёт на #analytics/marketing и #campaigns.
+		case "marketing": {
+			const cleanSubTab = subTab?.trim().toLowerCase();
+			if (!cleanSubTab || cleanSubTab === "marketing_view") {
+				return { view: "analytics", subTab: "marketing_view", entityId };
+			}
+			const normalizedMarketingSubTab = cleanSubTab.startsWith("marketing:")
+				? cleanSubTab
+				: `marketing:${cleanSubTab}`;
+			return { view: "analytics", subTab: normalizedMarketingSubTab, entityId };
+		}
 		case "pricelist":
 		case "prices":
 		case "services-catalog":
@@ -807,6 +815,8 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 	if (
 		pathname === "/reception-board" ||
 		token === "reception-board" ||
+		token === "lounge-display" ||
+		token === "waiting-lounge" ||
 		isTruthyParam(params, "reception-board", "reception_board")
 	) {
 		return { surface: "aux_display", kind: "reception_board" };
@@ -847,7 +857,11 @@ export function primaryViewToAppView(view: PrimaryWorkspaceView): AppView {
  * AppView-экранами (scanner/marketing) во всех подписчиках и routeUtils.viewFromHash.
  */
 export function resolvedClinicRouteToAppView(resolved: ResolvedClinicRoute): AppView {
-	if (resolved.view === "analytics" && resolved.subTab === "marketing_view") {
+	if (
+		resolved.view === "analytics" &&
+		(resolved.subTab === "marketing_view" ||
+			(typeof resolved.subTab === "string" && resolved.subTab.startsWith("marketing:")))
+	) {
 		return "marketing";
 	}
 	if (
@@ -920,12 +934,11 @@ export function buildClinicHashUrl(route: {
 }
 
 /**
- * E3a (S2-1): параметры, удаляемые из URL при закрытии оркестрированной студии.
- * Живёт здесь (SSOT маршрутизации), чтобы `clearStudioFromBrowserUrl` делал ту же
- * точечную чистку, что и `clearOrchestratedUrlParams` в modalOrchestratorStore.
- * Все прочие query- и hash-query-параметры (subTab, patientId, кастомные) сохраняются.
+ * Единая таблица query/hash-флагов, открывающих оркестрированную студию или оверлей.
+ * Используется и при разборе URL, и при очистке в `clearStudioFromBrowserUrl`,
+ * чтобы закрытая крестиком модалка не воскресала на F5 или `hashchange`.
  */
-export const EXTRA_URL_PARAMS_TO_CLEAR = [
+export const STUDIO_QUERY_FLAGS = [
 	"consent",
 	"egisz",
 	"remd",
@@ -937,8 +950,34 @@ export const EXTRA_URL_PARAMS_TO_CLEAR = [
 	"cbct",
 	"wallet",
 	"doctor_wallet",
+	"doctor-wallet",
 	"payout",
+	"ct-selector",
+	"ct_selector",
+	"visiograph",
+	"rvg",
+	"direct-rvg",
+	"imaging-export",
+	"lab-create",
+	"tooth-drawer",
+	"tooth-card",
+	"tasks",
+	"clinical-tasks",
+	"doctor-portal",
+	"mobile-shift",
+	"rapid-onboarding",
+	"shift-journal",
+	"shift-closing",
+	"z-report",
+	"zreport",
 ] as const;
+
+/**
+ * E3a (S2-1): параметры, удаляемые из URL при закрытии оркестрированной студии.
+ * Алиас SSOT-таблицы `STUDIO_QUERY_FLAGS`.
+ * Все прочие query- и hash-query-параметры (subTab, patientId, кастомные) сохраняются.
+ */
+export const EXTRA_URL_PARAMS_TO_CLEAR = STUDIO_QUERY_FLAGS;
 
 export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "shift"): void {
 	if (typeof window === "undefined" || !window.location || !window.history?.replaceState) return;
@@ -946,11 +985,15 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 	const rawSearch = window.location.search ?? "";
 	const rawHash = window.location.hash ?? "";
 	const current = resolveClinicRoute(rawSearch, rawHash);
-	const nextView = current.view || fallbackView;
+	const resolvedAppView = resolvedClinicRouteToAppView(current);
+	const nextViewToken =
+		resolvedAppView === "marketing" && !current.studio
+			? "marketing"
+			: (current.view || fallbackView).replace(/_/g, "-");
 
 	// Точечная чистка search: удаляются только целевые параметры, остальной query сохраняется.
 	const searchParams = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
-	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) searchParams.delete(key);
+	for (const key of STUDIO_QUERY_FLAGS) searchParams.delete(key);
 	const searchQs = searchParams.toString();
 
 	// Hash-роутинг: "#<token>?<query>" — токен студии заменяется базовым view,
@@ -959,10 +1002,10 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 	const cleanedHash = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
 	const qIndex = cleanedHash.indexOf("?");
 	const hashParams = new URLSearchParams(qIndex >= 0 ? cleanedHash.slice(qIndex + 1) : "");
-	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) hashParams.delete(key);
+	for (const key of STUDIO_QUERY_FLAGS) hashParams.delete(key);
 	hashParams.delete("view");
 	const hashQs = hashParams.toString();
 
-	const nextHash = `#${nextView.replace(/_/g, "-")}${hashQs ? `?${hashQs}` : ""}`;
+	const nextHash = `#${nextViewToken}${hashQs ? `?${hashQs}` : ""}`;
 	window.history.replaceState(null, "", `${pathname}${searchQs ? `?${searchQs}` : ""}${nextHash}`);
 }

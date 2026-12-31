@@ -101,7 +101,7 @@ test("152-ФЗ: BillboardCabinetRow и WaitingLoungeSignage никогда не 
 	assert.equal(htmlWithRawFio.includes("№482"), true);
 });
 
-test("в настройках реквизитов клиники рендерится ссылка на табло зоны ожидания", () => {
+test("в настройках реквизитов клиники ссылка ведёт на канонический /#reception-board и проходит round-trip в aux_display/reception_board", () => {
 	const html = renderToStaticMarkup(
 		React.createElement(ClinicBrandingAndSaveBar, {
 			clinicProfileDraft: {},
@@ -109,6 +109,33 @@ test("в настройках реквизитов клиники рендери
 			saveClinicProfileFromDraft: () => {},
 		}),
 	);
-	assert.equal(html.includes('href="/#lounge-display"'), true);
+	assert.equal(html.includes('href="/#lounge-display"'), false);
+	const hrefMatch = /href="([^"]+)"/.exec(html);
+	assert.ok(hrefMatch?.[1], "В ClinicBrandingAndSaveBar должна рендериться ссылка href на ТВ-табло");
+	const parsedUrl = new URL(hrefMatch[1], "https://crm.local");
+	assert.equal(hrefMatch[1], "/#reception-board");
+	assert.deepEqual(
+		parseTopLevelSurface({
+			pathname: parsedUrl.pathname,
+			search: parsedUrl.search,
+			hash: parsedUrl.hash,
+		}),
+		{
+			surface: "aux_display",
+			kind: "reception_board",
+		},
+	);
+	assert.deepEqual(parseTopLevelSurface({ hash: "#lounge-display" }), {
+		surface: "aux_display",
+		kind: "reception_board",
+	});
+	assert.deepEqual(parseTopLevelSurface({ hash: "#waiting-lounge" }), {
+		surface: "aux_display",
+		kind: "reception_board",
+	});
+	assert.equal(
+		parseTopLevelSurface({ pathname: "/", search: "?next=reception-board", hash: "" }).surface,
+		"clinic_workspace",
+	);
 	assert.equal(html.includes("Открыть ТВ-табло зоны ожидания"), true);
 });

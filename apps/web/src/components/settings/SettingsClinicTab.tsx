@@ -262,10 +262,6 @@ export function SettingsClinicTab({
 				showToast={showToast}
 			/>
 
-			<div className="sr-only" aria-hidden="true">
-				<a href="/#lounge-display">Открыть ТВ-табло зоны ожидания (/lounge-display)</a>
-			</div>
-
 			{/* 4. Team, CBCT & Chairs Grid */}
 			<ClinicChairsAndCabinetsSection
 				typedStaffMembers={typedStaffMembers}

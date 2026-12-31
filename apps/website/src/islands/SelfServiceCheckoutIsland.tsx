@@ -43,8 +43,10 @@ const PLAN_QUERY_ALIAS: Readonly<Record<string, TariffCode>> = {
 	network: "network_enterprise",
 };
 
+export const MAX_CHECKOUT_CHAIRS = 200;
+
 /**
- * Подбирает минимальный подходящий платный тариф под число кресел (1..30).
+ * Подбирает минимальный подходящий платный тариф под число кресел (1..200).
  */
 export function recommendTariffForChairs(chairsCount: number): Exclude<TariffCode, "start_free"> {
 	if (chairsCount <= 3) return "solo_1_3";
@@ -53,7 +55,7 @@ export function recommendTariffForChairs(chairsCount: number): Exclude<TariffCod
 }
 
 /**
- * Разбирает параметры `?chairs=N` (целое 1..30) и `?plan=...` из URL.
+ * Разбирает параметры `?chairs=N` (целое 1..200) и `?plan=...` из URL.
  * Невалидные значения (`0`, `999`, `abc`, дробные, отрицательные) безопасно игнорируются.
  * Если запрошенное число кресел превышает `maxChairs` выбранного тарифа, автоматически подбирается старший тариф.
  */
@@ -65,7 +67,7 @@ export function parseCheckoutDeepLinkParams(
 	const fallbackPlan = getTariffPlan(fallbackTariff);
 	const safeFallbackChairs = Math.max(
 		fallbackPlan.minChairs,
-		Math.min(Math.min(30, fallbackPlan.maxChairs), Math.round(fallbackChairs)),
+		Math.min(Math.min(MAX_CHECKOUT_CHAIRS, fallbackPlan.maxChairs), Math.round(fallbackChairs)),
 	);
 
 	const params = new URLSearchParams(search);
@@ -76,7 +78,7 @@ export function parseCheckoutDeepLinkParams(
 	let parsedChairs: number | undefined;
 	if (/^\d+$/.test(rawChairs)) {
 		const candidate = Number.parseInt(rawChairs, 10);
-		if (Number.isInteger(candidate) && candidate >= 1 && candidate <= 30) {
+		if (Number.isInteger(candidate) && candidate >= 1 && candidate <= MAX_CHECKOUT_CHAIRS) {
 			parsedChairs = candidate;
 		}
 	}
@@ -110,7 +112,10 @@ export function parseCheckoutDeepLinkParams(
 				chairsCount: parsedChairs,
 			};
 		}
-		const clamped = Math.max(chosenPlan.minChairs, Math.min(Math.min(30, chosenPlan.maxChairs), parsedChairs));
+		const clamped = Math.max(
+			chosenPlan.minChairs,
+			Math.min(Math.min(MAX_CHECKOUT_CHAIRS, chosenPlan.maxChairs), parsedChairs),
+		);
 		return {
 			applied: true,
 			tariffCode: chosenTariff,
@@ -120,7 +125,7 @@ export function parseCheckoutDeepLinkParams(
 
 	const clampedForPlan = Math.max(
 		chosenPlan.minChairs,
-		Math.min(Math.min(30, chosenPlan.maxChairs), safeFallbackChairs),
+		Math.min(Math.min(MAX_CHECKOUT_CHAIRS, chosenPlan.maxChairs), safeFallbackChairs),
 	);
 	return {
 		applied: true,
@@ -457,7 +462,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							<input
 								type="range"
 								min={activePlan.minChairs}
-								max={Math.min(30, activePlan.maxChairs)}
+								max={Math.min(MAX_CHECKOUT_CHAIRS, activePlan.maxChairs)}
 								value={quote.chairsCount}
 								onChange={(e) => setChairsCount(Number(e.target.value))}
 								aria-label="Количество кресел"
@@ -799,7 +804,9 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									<a href="/legal/consent-comms" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										новости об обновлениях и акции
 									</a>
-									.
+									<span className="block text-[11px] text-[var(--ink-muted)] mt-0.5">
+										Подключение рассылок откроется после публикации реквизитов оператора — отметка сейчас не отправляется на сервер.
+									</span>
 								</span>
 							</label>
 						</fieldset>

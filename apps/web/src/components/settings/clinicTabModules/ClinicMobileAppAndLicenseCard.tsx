@@ -194,11 +194,31 @@ export function resolveMobileAppBrandColors(
 	};
 }
 
+export interface ClinicMobileAppSaveGuardResult {
+	readonly allowed: boolean;
+	readonly warningMessage?: string | undefined;
+}
+
+export function canPersistMobileAppDraft(params: {
+	readonly appConfig: ClinicMobileAppSettingsDto | null;
+	readonly mobileAppLoadError: string | null;
+}): ClinicMobileAppSaveGuardResult {
+	if (params.mobileAppLoadError || !params.appConfig) {
+		return {
+			allowed: false,
+			warningMessage:
+				"Сначала загрузите текущие настройки приложения, чтобы не перезаписать их пустыми полями.",
+		};
+	}
+	return { allowed: true };
+}
+
 export interface ClinicMobileAppAndLicenseCardProps {
 	readonly roleOverride?: string | undefined;
 	readonly clinicModeOverride?: string | undefined;
 	readonly initialLicense?: ClinicLicenseStatusDto | null | undefined;
 	readonly initialLicenseError?: string | null | undefined;
+	readonly initialMobileAppError?: string | null | undefined;
 	readonly defaultCertSectionOpen?: boolean | undefined;
 }
 
@@ -207,6 +227,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 	clinicModeOverride,
 	initialLicense = null,
 	initialLicenseError = null,
+	initialMobileAppError = null,
 	defaultCertSectionOpen = false,
 } = {}) => {
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
@@ -225,6 +246,8 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 	const canManageOfflineLicense = canManageOfflineLicenseRole(effectiveRole, profileMode);
 
 	const [appConfig, setAppConfig] = useState<ClinicMobileAppSettingsDto | null>(null);
+	const [mobileAppLoadError, setMobileAppLoadError] = useState<string | null>(initialMobileAppError);
+	const [isReloadingMobileApp, setIsReloadingMobileApp] = useState(false);
 	const [license, setLicense] = useState<ClinicLicenseStatusDto | null>(initialLicense);
 	const [licenseLoadError, setLicenseLoadError] = useState<string | null>(initialLicenseError);
 	const [isReloadingLicense, setIsReloadingLicense] = useState(false);
@@ -260,15 +283,24 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		if (canReadMobileApp) {
 			if (appRes.status === "fulfilled" && appRes.value) {
 				setAppConfig(appRes.value);
+				setMobileAppLoadError(null);
 				setAppName(appRes.value.appName);
 				setShortName(buildSmartMobileShortName(appRes.value.appName, appRes.value.shortName));
 				setClinicSlug(appRes.value.clinicSlug);
 				setAndroidPackageId(appRes.value.androidPackageId ?? "");
 				setIsEnabled(appRes.value.isEnabled);
 			} else if (appRes.status === "rejected") {
-				clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить настройки приложения", appRes.reason, {
-					module: "Settings",
-				});
+				const isAbort = appRes.reason instanceof Error && appRes.reason.name === "AbortError";
+				if (!isAbort) {
+					clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить настройки приложения", appRes.reason, {
+						module: "Settings",
+					});
+					const message =
+						appRes.reason instanceof Error && appRes.reason.message.trim()
+							? appRes.reason.message.trim()
+							: "Не удалось загрузить настройки мобильного приложения клиники.";
+					setMobileAppLoadError(message);
+				}
 			}
 		}
 
@@ -289,6 +321,32 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 			}
 		}
 	}, [canReadMobileApp]);
+
+	const handleReloadMobileApp = useCallback(async () => {
+		if (isReloadingMobileApp || !canReadMobileApp) return;
+		setIsReloadingMobileApp(true);
+		setMobileAppLoadError(null);
+		try {
+			const refreshed = await fetchClinicMobileAppSettingsApi();
+			setAppConfig(refreshed);
+			setAppName(refreshed.appName);
+			setShortName(buildSmartMobileShortName(refreshed.appName, refreshed.shortName));
+			setClinicSlug(refreshed.clinicSlug);
+			setAndroidPackageId(refreshed.androidPackageId ?? "");
+			setIsEnabled(refreshed.isEnabled);
+		} catch (err: unknown) {
+			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Ошибка повторной загрузки настроек приложения", err, {
+				module: "Settings",
+			});
+			setMobileAppLoadError(
+				err instanceof Error && err.message.trim()
+					? err.message.trim()
+					: "Не удалось загрузить настройки мобильного приложения клиники.",
+			);
+		} finally {
+			setIsReloadingMobileApp(false);
+		}
+	}, [isReloadingMobileApp, canReadMobileApp]);
 
 	const handleReloadLicense = useCallback(async () => {
 		if (isReloadingLicense) return;
@@ -320,6 +378,15 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 
 	const handleSaveMobileApp = useCallback(async () => {
 		if (isSaving) return;
+		const saveGuard = canPersistMobileAppDraft({ appConfig, mobileAppLoadError });
+		if (!saveGuard.allowed) {
+			showToast(
+				saveGuard.warningMessage ??
+					"Сначала загрузите текущие настройки приложения, чтобы не перезаписать их пустыми полями.",
+				"warning",
+			);
+			return;
+		}
 		const trimmedName = appName.trim();
 		const trimmedShort = buildSmartMobileShortName(trimmedName, shortName);
 		if (!trimmedName) {
@@ -355,7 +422,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		} finally {
 			setIsSaving(false);
 		}
-	}, [isSaving, appName, shortName, clinicSlug, androidPackageId, appConfig, isEnabled]);
+	}, [isSaving, mobileAppLoadError, appName, shortName, clinicSlug, androidPackageId, appConfig, isEnabled]);
 
 	const handleSelectSigningKeyFiles = useCallback(async (files: File[]) => {
 		const file = files[0];
@@ -564,6 +631,28 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				</div>
 			) : null}
 
+			{canReadMobileApp && mobileAppLoadError ? (
+				<div
+					className="text-xs text-[var(--bad-fg)] px-3 py-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-fg)]/20 flex flex-wrap items-center justify-between gap-2"
+					role="alert"
+					data-testid="clinic-mobile-app-load-error"
+				>
+					<span className="flex-1 min-w-0">
+						{mobileAppLoadError} Сохранение отключено до успешной загрузки, чтобы не перезаписать настройки пустыми полями.
+					</span>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						loading={isReloadingMobileApp}
+						onClick={() => void handleReloadMobileApp()}
+						data-testid="clinic-mobile-app-load-retry-btn"
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
+
 			{canReadMobileApp ? (
 				<>
 					<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1.15fr)_minmax(0,1fr)] gap-3 min-w-0">
@@ -761,7 +850,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 
 					{androidActionError ? (
 						<div
-							className="text-xs text-[var(--danger)] px-3 py-2 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/20 flex items-center justify-between gap-2"
+							className="text-xs text-[var(--bad-fg)] px-3 py-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-fg)]/20 flex items-center justify-between gap-2"
 							data-testid="clinic-mobile-app-android-error"
 						>
 							<span>{androidActionError}</span>

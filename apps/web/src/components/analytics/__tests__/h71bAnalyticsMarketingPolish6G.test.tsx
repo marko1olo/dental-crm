@@ -296,8 +296,20 @@ describe("H-71B Analytics & Marketing Polish (08K / ZG-NEON-07)", () => {
 		const analyticsHash = buildMarketingTabHash("analytics");
 		assert.equal(romiHash, "#marketing?subTab=romi");
 		assert.equal(analyticsHash, "#marketing?subTab=analytics");
-		assert.equal(buildMarketingTabHash("promos"), "#marketing");
 		assert.deepEqual(resolveClinicRoute("", romiHash), {
+			view: "analytics",
+			subTab: "marketing:romi",
+			entityId: undefined,
+			studio: null,
+		});
+		assert.deepEqual(resolveClinicRoute("", analyticsHash), {
+			view: "analytics",
+			subTab: "marketing:analytics",
+			entityId: undefined,
+			studio: null,
+		});
+		assert.equal(buildMarketingTabHash("promos"), "#marketing");
+		assert.deepEqual(resolveClinicRoute("", "#marketing"), {
 			view: "analytics",
 			subTab: "marketing_view",
 			entityId: undefined,

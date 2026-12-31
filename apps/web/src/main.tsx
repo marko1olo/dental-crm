@@ -16,6 +16,7 @@ import { applyThemeToRoot, resolveTheme } from "./lib/themeClasses";
 import { initHardwareCapabilities } from "./lib/hardwareCapabilities";
 import { isPatientPresentationRoute } from "./components/photography/presentationSyncProtocol";
 import { AuxDisplayPopoutRouter, PublicSurfaceRouter, type AuxDisplayMode } from "./router/TopLevelSurfaceRouters";
+import { parseTopLevelSurface } from "./router/routeResolver";
 import { useThemeStore } from "./store/themeStore";
 import { parseCbctStudioRoute, parseCephStudioRoute } from "./utils/runtimeRouterModules/auxStudioRouteParsers";
 import { logger } from "./utils/logger";
@@ -54,14 +55,8 @@ function resolveAuxDisplay(): AuxDisplayMode | null {
 	const ceph = parseCephStudioRoute();
 	if (ceph.isCephStudio) return { kind: "ceph", route: ceph };
 	if (isPatientPresentationRoute()) return { kind: "presentation" };
-	const lHash = hash.toLowerCase();
-	const lSearch = search.toLowerCase();
-	if (
-		pathname === "/reception-board" ||
-		lHash.includes("reception-board") ||
-		lHash.includes("waiting-lounge") ||
-		lSearch.includes("reception-board")
-	) {
+	const topLevel = parseTopLevelSurface({ pathname, search, hash });
+	if (topLevel.surface === "aux_display" && topLevel.kind === "reception_board") {
 		return { kind: "lounge" };
 	}
 	return null;

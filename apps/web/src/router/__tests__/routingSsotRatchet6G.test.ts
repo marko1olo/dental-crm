@@ -276,7 +276,7 @@ describe("W69 / S2-01 (a): 100% согласованность routeResolver.ts 
 		{ hash: "#stock", expectedView: "inventory" },
 		{ hash: "#mdlp", expectedView: "inventory", expectedSubTab: "mdlp" },
 		{ hash: "#marketing", expectedView: "marketing", expectedSubTab: "marketing_view" },
-		{ hash: "#marketing?subTab=romi", expectedView: "marketing", expectedSubTab: "marketing_view" },
+		{ hash: "#marketing?subTab=romi", expectedView: "marketing", expectedSubTab: "marketing:romi" },
 		{ hash: "#analytics", expectedView: "analytics" },
 		{ hash: "#analytics/marketing", expectedView: "analytics", expectedSubTab: "marketing" },
 		{ hash: "#campaigns", expectedView: "analytics", expectedSubTab: "marketing" },

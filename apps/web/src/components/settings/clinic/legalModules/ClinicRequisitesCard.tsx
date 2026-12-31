@@ -36,7 +36,14 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 			: "";
 
 	const innValidation = validateInn(inn);
-	const isIp = innValidation.type === "physical" || inn.length === 12;
+	const cleanInnDigits = inn.trim().replace(/[^\d]/g, "");
+	const isIp = innValidation.type === "physical" || cleanInnDigits.length === 12;
+	const hasLegalForm = cleanInnDigits.length === 10 || isIp;
+	const legalFormLabel = isIp
+		? "Форма: ИП (Соло-врач)"
+		: cleanInnDigits.length === 10
+			? "Форма: Юрлицо (ООО/АО)"
+			: "Форма не определена";
 
 	return (
 		<article
@@ -59,7 +66,7 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 				</div>
 				<div className="flex items-center gap-1.5">
 					<span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
-						{isIp ? "Форма: ИП (Соло-врач)" : "Форма: Юрлицо (ООО/АО)"}
+						{legalFormLabel}
 					</span>
 				</div>
 			</div>
@@ -83,7 +90,7 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 			<ClinicSignatoryInputs
 				clinicProfileDraft={clinicProfileDraft}
 				updateClinicProfileDraft={updateClinicProfileDraft}
-				isIp={isIp}
+				isIp={hasLegalForm && isIp}
 			/>
 		</article>
 	);

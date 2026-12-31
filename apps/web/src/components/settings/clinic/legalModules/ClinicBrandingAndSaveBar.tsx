@@ -52,7 +52,7 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 					/>
 					<div className="lg:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-2 min-w-0">
 						<a
-							href="/#lounge-display"
+							href="/#reception-board"
 							target="_blank"
 							rel="noreferrer"
 							className="inline-flex items-center gap-2 px-3 py-2 max-md:min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] text-xs font-medium max-w-full break-words whitespace-normal transition-colors"

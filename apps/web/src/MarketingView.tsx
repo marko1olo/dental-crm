@@ -41,17 +41,23 @@ export function buildMarketingTabHash(tab: MarketingTab): string {
 	});
 }
 
-function resolveMarketingTabFromLocation(
+export function resolveMarketingTabFromLocation(
 	fallback: MarketingTab,
 	paramsOverride?: URLSearchParams,
 ): MarketingTab {
 	if (!paramsOverride && typeof window === "undefined") return fallback;
 	const params = paramsOverride ?? getClinicHashRouteSnapshot().params;
 	const subTab = (params.get("subTab") || "").trim().toLowerCase();
-	if (subTab === "promos" || subTab === "recalls" || subTab === "romi" || subTab === "analytics") {
-		return subTab;
+	const normalizedSubTab = subTab.startsWith("marketing:") ? subTab.slice("marketing:".length) : subTab;
+	if (
+		normalizedSubTab === "promos" ||
+		normalizedSubTab === "recalls" ||
+		normalizedSubTab === "romi" ||
+		normalizedSubTab === "analytics"
+	) {
+		return normalizedSubTab;
 	}
-	if (subTab === "sources" || subTab === "segments") {
+	if (normalizedSubTab === "sources" || normalizedSubTab === "segments") {
 		return "analytics";
 	}
 	return fallback;

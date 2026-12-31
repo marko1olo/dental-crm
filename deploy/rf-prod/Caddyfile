@@ -192,6 +192,13 @@ app.dentecrm.ru {
 		}
 	}
 
+	# Public patient portal / PWA / payment acquiring redirects & Telegram Mini App — zero COEP/COOP
+	@app_portal_paths path /p /p/* /portal /portal/* /booking /booking/* /consent-sign /consent-sign/* /tgapp /tgapp/*
+	handle @app_portal_paths {
+		encode zstd gzip
+		reverse_proxy dente-web:80
+	}
+
 	# Public embeddable booking widgets (/embed, /embed/*) — zero COEP/COOP, frame-ancestors unlocked
 	@app_embed_paths path /embed /embed/*
 	handle @app_embed_paths {

@@ -156,12 +156,14 @@ export function executeNavigateCrmUiAction(
 			appStore.setSettingsTab(normalizedSubTab);
 		}
 		const effectiveSubTab =
-			normalizedSubTab ??
-			(rawTargetView === "marketing"
-				? "marketing_view"
-				: rawTargetView === "scanner"
-					? "sterilization"
-					: undefined);
+			rawTargetView === "marketing"
+				? normalizedSubTab && normalizedSubTab !== "marketing_view"
+					? normalizedSubTab.startsWith("marketing:")
+						? normalizedSubTab
+						: `marketing:${normalizedSubTab}`
+					: "marketing_view"
+				: normalizedSubTab ??
+					(rawTargetView === "scanner" ? "sterilization" : undefined);
 		navigateClinicHash({
 			view: rawTargetView,
 			...(effectiveSubTab ? { subTab: effectiveSubTab } : {}),

@@ -399,5 +399,47 @@ describe("BL-1..BL-3 Branding Quick Wins & Iframe Unblock (6G)", () => {
 		assert.ok(report.caddyAppSiteBlock.includes("import dente_embed_security_headers"));
 		assert.ok(report.caddyPortalSiteBlock.includes("import dente_embed_security_headers"));
 		assert.ok(report.caddyDemoSiteBlock.includes("import dente_demo_embed_security_headers"));
+
+		// Batch407: app.dentecrm.ru omits COEP/COOP for portal/payment/tgapp paths before catch-all SPA
+		const portalHandlerIdx = report.caddyAppHandlers.findIndex(
+			(h) => h.matcher === "handle @app_portal_paths",
+		);
+		const spaHandlerIdx = report.caddyAppHandlers.findIndex((h) => h.matcher === "handle");
+		assert.ok(portalHandlerIdx >= 0, "app.dentecrm.ru must define @app_portal_paths handler");
+		assert.ok(
+			spaHandlerIdx > portalHandlerIdx,
+			"@app_portal_paths must run before catch-all COEP SPA handler",
+		);
+		const portalHandler = report.caddyAppHandlers[portalHandlerIdx];
+		assert.ok(portalHandler, "missing portal handler");
+		assert.equal(
+			portalHandler.body.includes("dente_cbct_cross_origin_isolation"),
+			false,
+			"portal handler must NOT import COEP/COOP",
+		);
+		for (const requiredPath of [
+			"/p",
+			"/p/*",
+			"/portal",
+			"/portal/*",
+			"/booking",
+			"/booking/*",
+			"/consent-sign",
+			"/consent-sign/*",
+			"/tgapp",
+			"/tgapp/*",
+		]) {
+			assert.ok(
+				report.caddyAppPortalPaths.includes(requiredPath),
+				`Caddyfile @app_portal_paths missing ${requiredPath}`,
+			);
+		}
+
+		// Batch407: nginx.conf disables buffering for SSE endpoints before generic /api/
+		assert.ok(report.nginxSseBeforeApi, "SSE location must appear before generic /api/ location");
+		assert.ok(report.nginxSseBlock.includes("proxy_buffering off;"));
+		assert.ok(report.nginxSseBlock.includes("proxy_request_buffering off;"));
+		assert.ok(report.nginxSseBlock.includes("proxy_read_timeout 300s;"));
+		assert.ok(report.nginxSseBlock.includes("proxy_pass http://api:4100;"));
 	});
 });

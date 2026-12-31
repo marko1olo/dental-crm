@@ -14,10 +14,10 @@ import type { DsdAnalysisData, PrimaryWorkspaceView, WorkspaceOverlayStudio } fr
 import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
 import {
 	clearStudioFromBrowserUrl,
-	EXTRA_URL_PARAMS_TO_CLEAR,
 	extractPatientIdFromLocation,
 	parseTopLevelSurface,
 	resolveClinicRoute,
+	STUDIO_QUERY_FLAGS,
 } from "../router/routeResolver.js";
 import { hasLocationToken, isCbctDirectActive } from "../appModules/appRoutingHelpers.js";
 import { usePatientStore } from "./patientStore.js";
@@ -183,7 +183,7 @@ function clearOrchestratedUrlParams(): void {
 	if (typeof window === "undefined" || !window.location?.href) return;
 	const url = new URL(window.location.href);
 	let changed = false;
-	for (const key of EXTRA_URL_PARAMS_TO_CLEAR) {
+	for (const key of STUDIO_QUERY_FLAGS) {
 		if (url.searchParams.has(key)) {
 			url.searchParams.delete(key);
 			changed = true;
