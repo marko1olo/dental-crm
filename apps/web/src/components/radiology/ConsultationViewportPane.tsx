@@ -45,12 +45,12 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 	const isAtlas = splitMode === "atlas";
 
 	// Status badge configuration
-	const badgeColor = isLeft ? "#10b981" : isAtlas ? "#06b6d4" : "#38bdf8";
+	const badgeColor = isLeft ? "var(--ok-fg)" : isAtlas ? "var(--palette-teal-300)" : "var(--info-fg)";
 	const badgeBg = isLeft
-		? "bg-emerald-950/80 text-emerald-400 border-emerald-800/60"
+		? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[rgba(74,222,128,0.45)]"
 		: isAtlas
-			? "bg-cyan-950/80 text-cyan-400 border-cyan-800/60"
-			: "bg-sky-950/80 text-sky-400 border-sky-800/60";
+			? "bg-[var(--teal-soft)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)]"
+			: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[rgba(56,189,248,0.45)]";
 	const badgeLabel = isLeft
 		? "До лечения"
 		: isAtlas
@@ -66,7 +66,7 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 				position: "relative",
 				borderRadius: "8px",
 				overflow: "hidden",
-				backgroundColor: "#070b14",
+				backgroundColor: "var(--palette-graphite-950)",
 				border: isActive ? "3px solid var(--teal, #0d9488)" : "1px solid var(--line, #1e293b)",
 				boxShadow: isActive ? "0 0 16px rgba(0, 200, 83, 0.4)" : "none",
 			}}
@@ -75,46 +75,37 @@ export const ConsultationViewportPane: React.FC<ConsultationViewportPaneProps> =
 			{/* Top Header Floating Telemetry Pill */}
 			<div
 				style={{
-					backgroundColor: "rgba(7, 11, 20, 0.94)",
-					borderColor: "#334155",
-					color: "#f8fafc",
+					backgroundColor: "color-mix(in srgb, var(--palette-graphite-950) 94%, transparent)",
+					borderColor: "var(--line-strong)",
+					color: "var(--palette-graphite-100)",
 					boxShadow: "0 2px 8px rgba(0, 0, 0, 0.5)",
 				}}
-				className="absolute top-2 left-2 z-10 flex items-center gap-2 px-2.5 py-1 rounded border border-slate-700 select-none"
+				className="absolute top-2 left-2 z-10 flex items-center gap-2 px-2.5 py-1 rounded border border-[var(--line-strong)] select-none"
 			>
 				<span
 					style={{ backgroundColor: badgeColor }}
 					className="w-2.5 h-2.5 rounded-full animate-pulse"
 				/>
 				<span
-					style={{
-						backgroundColor: isLeft
-							? "rgba(6, 78, 59, 0.85)"
-							: isAtlas
-								? "rgba(22, 78, 99, 0.85)"
-								: "rgba(12, 74, 110, 0.85)",
-						color: isLeft ? "#34d399" : isAtlas ? "#22d3ee" : "#38bdf8",
-						borderColor: isLeft ? "#059669" : isAtlas ? "#0891b2" : "#0284c7",
-					}}
 					className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeBg}`}
 				>
 					{badgeLabel}
 				</span>
-				<span style={{ color: "#f8fafc" }} className="text-[11px] font-bold max-w-[260px] truncate">
+				<span className="text-[11px] font-bold max-w-[260px] truncate text-[var(--palette-graphite-100)]">
 					{state.title}
 				</span>
 				{state.toothCode && (
 					<span
 						style={{
-							backgroundColor: isLeft ? "#00C853" : "#06b6d4",
-							color: isLeft ? "#022c15" : "#042f2e",
+							backgroundColor: isLeft ? "var(--ok-fg)" : "var(--palette-teal-300)",
+							color: "var(--palette-graphite-950)",
 						}}
 						className="text-[10px] font-mono font-bold px-1 rounded"
 					>
 						#{state.toothCode}
 					</span>
 				)}
-				<span style={{ color: "#94a3b8" }} className="text-[10px] font-mono">{state.subtitle}</span>
+				<span className="text-[10px] font-mono text-[var(--palette-graphite-300)]">{state.subtitle}</span>
 			</div>
 
 			{/* HTML5 Diagnostic Canvas */}

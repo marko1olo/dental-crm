@@ -22,6 +22,30 @@ import {
 } from "../../workspaces/panoramicGrid/MultiCrossSectionCard";
 import { formatCrossSectionCardLabelRu } from "../../workspaces/panoramicGrid/multiCrossSectionExtractor";
 import { CbctPanoProjectionModeSwitch } from "../../workspaces/PanoramicWorkspace";
+import { resolveToken, parseTokensCss, parseColor, contrastRatio } from "../../../../../tests/helpers/cssTokenContrast";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const TOKENS_CSS_PATH = path.resolve(
+	path.dirname(fileURLToPath(import.meta.url)),
+	"../../../../../styles/layers/01-tokens.css",
+);
+const PARSED_TOKENS = parseTokensCss(readFileSync(TOKENS_CSS_PATH, "utf8"));
+const PRIMARY_CTA_RE = /bg-\[var\(--primary\)\][^"]*text-\[var\(--primary-fg\)\]/g;
+const ALL_THEMES = [
+	"light",
+	"dark",
+	"night",
+	"oled",
+	"calm_teal",
+	"contrast",
+	"sakura",
+	"ocean",
+	"emerald",
+	"cyber_xray",
+	"warm_sand",
+] as const;
 
 function makeValidArchCurve(overrides: Partial<DentalArchCurve> = {}): DentalArchCurve {
 	return {
@@ -214,10 +238,17 @@ describe("08AA-W1 CbctPanoramicCurvePanel honesty & zero dead controls", () => {
 		for (const idAttr of forbiddenIds) {
 			assert.equal(html.includes(idAttr), false, `Dead control ${idAttr} must NOT render without handler`);
 		}
-		assert.equal((html.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? []).length, 0);
+		assert.equal((html.match(PRIMARY_CTA_RE) ?? []).length, 0);
 	});
 
 	it("renders all 6 controls, 1 Primary CTA, status notices, adaptive О/У hint, and tabs with real values", () => {
+		for (const theme of ALL_THEMES) {
+			const bgTok = resolveToken(PARSED_TOKENS, "--primary", theme);
+			const fgTok = resolveToken(PARSED_TOKENS, "--primary-fg", theme);
+			assert.ok(bgTok && fgTok, `Missing --primary/--primary-fg in theme ${theme}`);
+			const ratio = contrastRatio(parseColor(fgTok.value), parseColor(bgTok.value));
+			assert.ok(ratio >= 4.5, `DenteButton primary contrast in ${theme} is ${ratio.toFixed(2)}:1 (< 4.5:1)`);
+		}
 		const fullProps = makeBasePanelProps({
 			archCurve: makeValidArchCurve({
 				isSmallFov: true,
@@ -249,7 +280,7 @@ describe("08AA-W1 CbctPanoramicCurvePanel honesty & zero dead controls", () => {
 		});
 
 		const html = renderToStaticMarkup(React.createElement(CbctPanoramicCurvePanel, fullProps));
-		assert.equal((html.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? []).length, 1);
+		assert.equal((html.match(PRIMARY_CTA_RE) ?? []).length, 1);
 		assert.ok(html.includes("Найти автоматически"));
 		assert.ok(html.includes("Нарисовать"));
 		assert.ok(html.includes("Очистить"));
@@ -461,7 +492,7 @@ describe("08AA-W1 PanoramicCrossSectionGrid Я/Щ labels & dynamic 20 мм scale
 		assert.ok(wsHtml.includes('data-testid="cbct-panoramic-curve-panel"'));
 		assert.ok(wsHtml.includes("lg:w-[270px]"));
 		assert.ok(wsHtml.includes("Точек: 3, длина 200,0 мм"));
-		assert.equal((wsHtml.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? []).length, 1);
+		assert.equal((wsHtml.match(PRIMARY_CTA_RE) ?? []).length, 1);
 
 		const emptyWsHtml = renderToStaticMarkup(
 			React.createElement(PanoramicWorkspace, makeWorkspaceProps({ archCurve: makeEmptyArchCurve() })),

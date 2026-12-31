@@ -8,6 +8,13 @@ import React from "react";
 import type { TunerParams, TunerProjectionMode } from "../cbctTunerTypes";
 import { DenteButton, DenteCheckbox, DenteSlider } from "../../../ui";
 
+const PROJECTION_MODES: readonly TunerProjectionMode[] = [
+	"native",
+	"average",
+	"mip",
+	"ray_sum",
+];
+
 export interface CbctSlidersPanelProps {
 	readonly params: TunerParams;
 	readonly onSetParams: React.Dispatch<React.SetStateAction<TunerParams>>;
@@ -128,7 +135,7 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 				<div className="flex flex-col gap-1 mt-1">
 					<span className="text-[11px] text-zinc-400 font-semibold">Режим проекции пласта:</span>
 					<div className="grid grid-cols-2 gap-1.5">
-						{(["native", "average", "mip", "ray_sum"] as TunerProjectionMode[]).map((mode) => (
+						{PROJECTION_MODES.map((mode) => (
 							<DenteButton
 								key={mode}
 								variant={params.projectionMode === mode ? "primary" : "secondary"}
@@ -158,8 +165,8 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 					onClick={() => onSetParams((p) => ({ ...p, invert: !p.invert }))}
 					className={`px-3 py-2 h-auto min-h-[44px] rounded-md text-xs font-bold ${
 						params.invert
-							? "bg-amber-950/70 text-amber-300 border-amber-500/80 shadow-[0_0_8px_rgba(245,158,11,0.3)] hover:bg-amber-950"
-							: "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200 hover:bg-zinc-700"
+							? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)] shadow-[0_0_8px_rgba(245,158,11,0.3)] hover:bg-[var(--warn-bg)]"
+							: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 					}`}
 					data-testid="cbct-tuner-invert-btn"
 				>

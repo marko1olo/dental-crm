@@ -116,7 +116,7 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 
 	if (!frame) {
 		return (
-			<div className="flex-1 flex items-center justify-center rounded-xl border border-white/10 bg-[#070a0d] text-xs text-slate-400 p-4 text-center">
+			<div className="flex-1 flex items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] text-xs text-[var(--palette-graphite-300)] p-4 text-center">
 				Проекция формируется после загрузки объёма КТ
 			</div>
 		);
@@ -129,12 +129,12 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 
 	return (
 		<section
-			className="flex-1 min-w-0 min-h-[220px] flex flex-col rounded-xl border border-white/10 bg-[#06090c] overflow-hidden"
+			className="flex-1 min-w-0 min-h-[220px] flex flex-col rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-950)] overflow-hidden"
 			data-testid={`cbct-trg-viewport-${frame.view}`}
 			aria-label={frame.titleRu}
 		>
-			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/10 bg-[#0e141a]">
-				<span className="text-xs font-semibold text-slate-100 truncate">{frame.titleRu}</span>
+			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--palette-graphite-850)]">
+				<span className="text-xs font-semibold text-[var(--palette-graphite-100)] truncate">{frame.titleRu}</span>
 				<span className="font-mono text-[11px] font-semibold text-[var(--palette-teal-300)] shrink-0">
 					{frame.orientation.sideBadgeRu}
 				</span>
@@ -150,16 +150,16 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 					data-testid={`cbct-trg-canvas-${frame.view}`}
 				/>
 
-				<span className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+				<span className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--palette-graphite-950)_78%,transparent)] font-mono text-[10px] font-semibold text-[var(--palette-graphite-200)]">
 					{frame.orientation.top}
 				</span>
-				<span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+				<span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--palette-graphite-950)_78%,transparent)] font-mono text-[10px] font-semibold text-[var(--palette-graphite-200)]">
 					{frame.orientation.bottom}
 				</span>
-				<span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+				<span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--palette-graphite-950)_78%,transparent)] font-mono text-[10px] font-semibold text-[var(--palette-graphite-200)]">
 					{frame.orientation.left}
 				</span>
-				<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+				<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--palette-graphite-950)_78%,transparent)] font-mono text-[10px] font-semibold text-[var(--palette-graphite-200)]">
 					{frame.orientation.right}
 				</span>
 
@@ -169,15 +169,15 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 						style={{ width: `${scaleWidthPct.toFixed(1)}%`, minWidth: "42px" }}
 						data-testid={`cbct-trg-scale-bar-${frame.view}`}
 					>
-						<span className="font-mono text-[10px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] whitespace-nowrap">
+						<span className="font-mono text-[10px] font-semibold text-[var(--palette-graphite-100)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] whitespace-nowrap">
 							{frame.scaleBar.labelRu}
 						</span>
-						<div className="w-full h-1.5 border-x border-b-2 border-white shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
+						<div className="w-full h-1.5 border-x border-b-2 border-[var(--palette-graphite-100)] shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
 					</div>
 				)}
 			</div>
 
-			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 border-t border-white/10 bg-[#0b1015] text-[11px] text-slate-400">
+			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 border-t border-[var(--line)] bg-[var(--palette-graphite-900)] text-[11px] text-[var(--palette-graphite-300)]">
 				<span className="truncate">{frame.slabRangeLabelRu}</span>
 				<span className="font-mono tabular-nums shrink-0">
 					{formatRuNumber(frame.physicalWidthMm, 0)}×{formatRuNumber(frame.physicalHeightMm, 0)} мм
@@ -417,12 +417,12 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 	if (!hasVolume) {
 		return (
 			<div
-				className="flex-1 flex flex-col items-center justify-center bg-[#0b0f12] text-slate-200 p-6 text-center gap-2"
+				className="flex-1 flex flex-col items-center justify-center bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] p-6 text-center gap-2"
 				data-testid="cbct-workspace-trg-empty"
 			>
 				<Crosshair className="w-8 h-8 text-[var(--palette-teal-300)]" />
 				<h3 className="text-sm font-semibold">ТРГ из КТ пока недоступна</h3>
-				<p className="text-xs text-slate-400 max-w-sm">
+				<p className="text-xs text-[var(--palette-graphite-300)] max-w-sm">
 					Загрузите исследование КЛКТ, чтобы построить боковые и прямую проекции черепа с калиброванной линейкой 10 мм.
 				</p>
 			</div>
@@ -431,7 +431,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 
 	return (
 		<div
-			className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 w-full h-full bg-[#0b0f12] text-slate-100 overflow-x-clip overflow-y-auto md:overflow-hidden"
+			className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 w-full h-full bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] overflow-x-clip overflow-y-auto md:overflow-hidden"
 			data-testid="cbct-workspace-trg-root"
 		>
 			{/* Левая основная зона проекций (>= 70% ширины на ПК) */}
@@ -447,7 +447,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 						/>
 					</div>
 
-					<span className="text-[11px] text-slate-400 hidden sm:inline">
+					<span className="text-[11px] text-[var(--palette-graphite-300)] hidden sm:inline">
 						Ортографическая суммарная проекция с выделением контуров кости
 					</span>
 				</div>
@@ -456,9 +456,9 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 					<div
 						role="status"
 						data-testid="cbct-trg-fov-warning"
-						className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-950/35 text-xs text-amber-200"
+						className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] text-xs text-[var(--warn-fg)]"
 					>
-						<AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+						<AlertCircle className="w-4 h-4 text-current shrink-0" />
 						<span>{fovEval.bannerRu}</span>
 					</div>
 				)}

@@ -27,7 +27,7 @@ export const CbctViewportOrientationLabels: React.FC<CbctViewportOrientationLabe
 	);
 	const leftOffsetClass = viewportType === "panoramic" ? "left-8" : "left-2.5";
 	const badgeClass =
-		"font-mono font-bold text-[11px] leading-none text-zinc-100 bg-slate-950/70 px-1.5 py-0.5 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none select-none";
+		"font-mono font-bold text-[11px] leading-none text-[var(--palette-graphite-100)] bg-[color-mix(in_srgb,var(--palette-graphite-950)_75%,transparent)] px-1.5 py-0.5 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none select-none";
 
 	return (
 		<div

@@ -26,12 +26,12 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 	return (
 		<div
 			data-testid="consultation-participants-bar"
-			className="h-8 px-3 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between text-xs select-none"
+			className="min-h-[32px] max-md:min-h-[44px] px-3 py-1 border-b border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-2 text-xs select-none"
 		>
 			{/* Left: Consilium participants chips */}
-			<div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
-				<div className="flex items-center gap-1.5 text-slate-400 font-medium text-[11px] pr-1.5 border-r border-slate-800">
-					<Users className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
+			<div className="flex items-center gap-2 overflow-x-auto scrollbar-none min-w-0">
+				<div className="flex items-center gap-1.5 text-[var(--ink-muted)] font-medium text-[11px] pr-1.5 border-r border-[var(--line)] shrink-0">
+					<Users className="w-3.5 h-3.5 text-current shrink-0" />
 					<span>Консилиум ({participants.length}):</span>
 				</div>
 
@@ -40,17 +40,17 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 					return (
 						<div
 							key={p.id}
-							className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300"
-							title={`${p.name} — ${p.roleLabel} (${isOnline ? "В сети" : "Синхронизация..."})`}
+							className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] text-[var(--ink-2)] shrink-0"
+							title={`${p.name} — ${p.roleLabel} (${isOnline ? "В сети" : "Синхронизация"})`}
 						>
 							<span
-								className="w-1.5 h-1.5 rounded-full"
+								className="w-1.5 h-1.5 rounded-full shrink-0"
 								style={{ backgroundColor: p.color }}
 							/>
-							<span className="font-medium text-slate-200">{p.name}</span>
-							<span className="text-[10px] text-slate-400 font-normal">({p.roleLabel})</span>
+							<span className="font-medium text-[var(--ink)]">{p.name}</span>
+							<span className="text-[10px] text-[var(--ink-muted)] font-normal">({p.roleLabel})</span>
 							{p.status === "syncing" && (
-								<Radio className="w-2.5 h-2.5 text-amber-400 animate-pulse ml-0.5" />
+								<Radio className="w-2.5 h-2.5 text-[var(--warn-fg)] animate-pulse ml-0.5 shrink-0" />
 							)}
 						</div>
 					);
@@ -61,11 +61,11 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 			<div className="flex items-center gap-2.5 flex-shrink-0">
 				<div
 					className={`inline-flex items-center gap-1 text-[11px] font-mono ${
-						isSyncNav ? "text-emerald-400" : "text-slate-400"
+						isSyncNav ? "text-[var(--ok-fg)]" : "text-[var(--ink-muted)]"
 					}`}
 					title={isSyncNav ? "Камеры и зум синхронизированы" : "Независимая навигация"}
 				>
-					<Wifi className="w-3 h-3" />
+					<Wifi className="w-3 h-3 text-current shrink-0" />
 					<span>{isSyncNav ? "Синхронно" : "Независимо"}</span>
 				</div>
 
@@ -73,12 +73,12 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 					variant="secondary"
 					size="sm"
 					onClick={onToggleNotesPanel}
-					className="h-6 min-h-0 px-2 py-0.5 rounded text-[11px] font-medium gap-1"
+					className="h-6 min-h-0 max-md:h-11 max-md:min-h-[44px] px-2 py-0.5 rounded text-[11px] font-medium gap-1"
 					title="Открыть протокол и заметки консилиума"
 				>
 					<span>Заметки</span>
 					{notesCount > 0 && (
-						<span className="px-1 rounded-full text-[9px] bg-[var(--palette-teal-700)] text-white font-mono">
+						<span className="px-1 rounded-full text-[9px] bg-[var(--primary)] text-[var(--primary-fg)] font-mono">
 							{notesCount}
 						</span>
 					)}

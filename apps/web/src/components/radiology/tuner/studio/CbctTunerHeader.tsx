@@ -137,14 +137,14 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 				<DenteButton
 					variant="secondary"
 					onClick={onCopyParams}
-					className={`p-1.5 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold gap-1.5 min-w-[36px] ${
+					className={`p-1.5 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold gap-1.5 min-w-[36px] max-md:min-w-[44px] max-md:min-h-[44px] ${
 						copiedFeedback
-							? "bg-emerald-950/70 text-emerald-200 border-emerald-500/50 shadow-xs hover:bg-emerald-950"
-							: "bg-zinc-900 text-zinc-300 border-zinc-700 hover:text-zinc-100 hover:border-zinc-500 hover:bg-zinc-800"
+							? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-fg)] shadow-xs hover:bg-[var(--ok-bg)]"
+							: "bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--line-strong)] hover:bg-[var(--paper)]"
 					}`}
 					data-testid="cbct-tuner-copy-params-btn"
 					title="Скопировать параметры калибровки"
-					leftIcon={copiedFeedback ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />}
+					leftIcon={copiedFeedback ? <Check className="w-3.5 h-3.5 text-current shrink-0" /> : <Copy className="w-3.5 h-3.5 text-current shrink-0" />}
 				>
 					<span className="hidden sm:inline">
 						{copiedFeedback ? "Скопировано!" : "Калибровка"}

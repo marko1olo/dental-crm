@@ -15,6 +15,7 @@ import { CbctViewportControls } from "./studio/CbctViewportControls";
 import { CbctDensityPresetSelector } from "./studio/CbctDensityPresetSelector";
 import { CbctHistogramPanel } from "./studio/CbctHistogramPanel";
 import { CbctSlidersPanel } from "./studio/CbctSlidersPanel";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 import "./cbctTunerStyles.css";
 
 export interface CbctTunerPlaygroundProps {
@@ -48,7 +49,7 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 			data-radiology-darkroom="true"
 			data-cbct-cockpit="true"
 			data-theme="dark"
-			style={{ colorScheme: "dark" }}
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			className="fixed inset-0 z-[100] flex flex-col bg-black text-zinc-100 select-none overflow-hidden font-sans cbct-dark-cockpit"
 		>
 			<CbctTunerHeader

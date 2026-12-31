@@ -23,6 +23,7 @@ import { ImplantPoseControls } from "./workspaces/modules/implant/ImplantPoseCon
 import { IMPLANT_BRANDS } from "./workspaces/modules/implant/implantWorkspaceTypes";
 import { auditSurgicalSleeveCollisions } from "../implantCorticalAndSleeveEngine";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
 import "./sidebar/cbctSidebarMobileSheet.css";
 
@@ -490,7 +491,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 
 					{sleeveCollisionAudit.hasCollision && sleeveCollisionAudit.collisions[0] && (
 						<div
-							className="rounded-lg border border-amber-500/50 bg-amber-950/40 px-2 py-1 text-[11px] text-amber-200 leading-snug"
+							className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2 py-1 text-[11px] text-[var(--warn-fg)] leading-snug"
 							data-testid="cbct-sleeve-collision-warning"
 							role="status"
 						>
@@ -825,31 +826,37 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 
 	if (isMobileViewport) {
 		return (
-			<MobileBottomSheet
-				isOpen={isSidebarOpen}
-				onClose={() => setIsSidebarOpen(false)}
-				title={
-					activeSection === "plan" && isEndoMode && syncedToothFdiNum !== null
-						? `Эндодонтия · Зуб #${syncedToothFdiNum}`
-						: sidebarTitle
-				}
-				testId="cbct-mobile-analysis-sheet"
-				footer={
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						onClick={isEndoMode || isMeasurementsTab ? handleExportToEmr : primaryFinanceAction}
-						className="w-full min-h-[48px] bg-[var(--primary)] text-[var(--primary-fg)] rounded-xl font-semibold shadow-md"
-						data-testid="cbct-mobile-sheet-sticky-cta"
-					>
-						<span>{primaryDesktopCtaLabel}</span>
-					</DenteButton>
-				}
+			<div
+				data-radiology-darkroom="true"
+				data-theme="dark"
+				style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			>
-				<div className="mb-3">{inspectorSwitcher}</div>
-				{sidebarBody}
-			</MobileBottomSheet>
+				<MobileBottomSheet
+					isOpen={isSidebarOpen}
+					onClose={() => setIsSidebarOpen(false)}
+					title={
+						activeSection === "plan" && isEndoMode && syncedToothFdiNum !== null
+							? `Эндодонтия · Зуб #${syncedToothFdiNum}`
+							: sidebarTitle
+					}
+					testId="cbct-mobile-analysis-sheet"
+					footer={
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={isEndoMode || isMeasurementsTab ? handleExportToEmr : primaryFinanceAction}
+							className="w-full min-h-[48px] bg-[var(--primary)] text-[var(--primary-fg)] rounded-xl font-semibold shadow-md"
+							data-testid="cbct-mobile-sheet-sticky-cta"
+						>
+							<span>{primaryDesktopCtaLabel}</span>
+						</DenteButton>
+					}
+				>
+					<div className="mb-3">{inspectorSwitcher}</div>
+					{sidebarBody}
+				</MobileBottomSheet>
+			</div>
 		);
 	}
 

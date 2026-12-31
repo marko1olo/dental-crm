@@ -182,8 +182,8 @@ describe("Batch180 — Radiology isToday TZ, Arrow Label Wrap & EMR Protocol Dia
 		);
 		const oct3MskChunk = mskHtml.slice(mskHtml.indexOf('data-testid="visit-item-visit-oct3"') - 220, mskHtml.indexOf('data-testid="visit-item-visit-oct3"'));
 		const dec31MskChunk = mskHtml.slice(mskHtml.indexOf('data-testid="visit-item-visit-dec31"') - 220, mskHtml.indexOf('data-testid="visit-item-visit-dec31"'));
-		assert.equal(oct3MskChunk.includes("bg-emerald-50/60"), false, "2026-10-03 must never be highlighted as today");
-		assert.equal(dec31MskChunk.includes("bg-emerald-50/60"), false, "2026-12-31 is still tomorrow in Europe/Moscow");
+		assert.equal(oct3MskChunk.includes('data-is-today="true"'), false, "2026-10-03 must never be highlighted as today");
+		assert.equal(dec31MskChunk.includes('data-is-today="true"'), false, "2026-12-31 is still tomorrow in Europe/Moscow");
 		assert.ok(mskHtml.includes("1 RVG снимок"));
 		assert.ok(mskHtml.includes("5 RVG снимков"));
 
@@ -198,8 +198,8 @@ describe("Batch180 — Radiology isToday TZ, Arrow Label Wrap & EMR Protocol Dia
 		);
 		const oct3VdkChunk = vdkHtml.slice(vdkHtml.indexOf('data-testid="visit-item-visit-oct3"') - 220, vdkHtml.indexOf('data-testid="visit-item-visit-oct3"'));
 		const dec31VdkChunk = vdkHtml.slice(vdkHtml.indexOf('data-testid="visit-item-visit-dec31"') - 220, vdkHtml.indexOf('data-testid="visit-item-visit-dec31"'));
-		assert.equal(oct3VdkChunk.includes("bg-emerald-50/60"), false, "2026-10-03 must never be highlighted as today in Vladivostok");
-		assert.equal(dec31VdkChunk.includes("bg-emerald-50/60"), true, "2026-12-31 IS today in Asia/Vladivostok at 20:30Z");
+		assert.equal(oct3VdkChunk.includes('data-is-today="true"'), false, "2026-10-03 must never be highlighted as today in Vladivostok");
+		assert.equal(dec31VdkChunk.includes('data-is-today="true"'), true, "2026-12-31 IS today in Asia/Vladivostok at 20:30Z");
 	});
 
 	it("2. RadiologyPatientResultsList empty state uses Secondary button (no duplicate Primary CTA inside modal)", () => {

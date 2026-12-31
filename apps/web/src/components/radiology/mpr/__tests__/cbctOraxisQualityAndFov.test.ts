@@ -1337,7 +1337,10 @@ describe("Oraxis Slab Ray-Sum & Per-Viewport Window Scope", () => {
 		for (const [vp, [t, b, l, r]] of expectedPairs) {
 			const html = renderToStaticMarkup(React.createElement(CbctViewportOrientationLabels, { viewportType: vp }));
 			assert.ok(html.includes(`data-testid="cbct-viewport-orientation-${vp}"`));
-			assert.ok(html.includes("bg-slate-950/70"), "Orientation badges must carry contrast backdrop");
+			assert.ok(
+				html.includes("bg-[color-mix(in_srgb,var(--palette-graphite-950)_75%,transparent)]"),
+				"Orientation badges must carry Darkroom contrast backdrop token",
+			);
 			assert.ok(html.includes("pointer-events-none"));
 			assert.ok(html.includes(`data-testid="cbct-orient-${vp}-top">${t}<`));
 			assert.ok(html.includes(`data-testid="cbct-orient-${vp}-bottom">${b}<`));

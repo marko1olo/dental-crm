@@ -614,8 +614,8 @@ export function CephalometricLandmarksList({
 					>
 						<div className="flex items-center gap-3 min-w-0">
 							<div
-								className="w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 text-white shadow-sm"
-								style={{ backgroundColor: isImageLoaded ? lm.color : "#475569" }}
+								className="w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 text-[var(--primary-fg)] shadow-sm"
+								style={{ backgroundColor: isImageLoaded ? lm.color : "var(--muted)" }}
 							>
 								{lm.code}
 							</div>

@@ -186,12 +186,12 @@ export const CbctCompareViewportPanel: React.FC<CbctCompareViewportPanelProps> =
 										ref={beforeCanvasRef}
 										className="max-w-full max-h-full w-auto h-full object-contain"
 									/>
-									<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-medium text-sky-300">
+									<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-medium text-[var(--info-fg)]">
 										До
 									</span>
 									<span
 										data-testid="cbct-compare-rmse-badge-before"
-										className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-sans tabular-nums font-semibold text-slate-100"
+										className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-sans tabular-nums font-semibold text-[var(--palette-graphite-100)]"
 									>
 										{rmseBadgeText}
 									</span>
@@ -204,12 +204,12 @@ export const CbctCompareViewportPanel: React.FC<CbctCompareViewportPanelProps> =
 										ref={afterCanvasRef}
 										className="max-w-full max-h-full w-auto h-full object-contain"
 									/>
-									<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-medium text-amber-300">
+									<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-medium text-[var(--warn-fg)]">
 										{afterLabel ? `После · ${afterLabel}` : "После"}
 									</span>
 									<span
 										data-testid="cbct-compare-rmse-badge-after"
-										className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-sans tabular-nums font-semibold text-slate-100"
+										className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-sans tabular-nums font-semibold text-[var(--palette-graphite-100)]"
 									>
 										{rmseBadgeText}
 									</span>
@@ -224,7 +224,7 @@ export const CbctCompareViewportPanel: React.FC<CbctCompareViewportPanelProps> =
 									ref={compositeCanvasRef}
 									className="max-w-full max-h-full w-auto h-full object-contain"
 								/>
-								<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-medium text-slate-100">
+								<span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-medium text-[var(--palette-graphite-100)]">
 									{viewMode === "flicker"
 										? flickerPhase === "before"
 											? "По очереди: до"
@@ -235,18 +235,18 @@ export const CbctCompareViewportPanel: React.FC<CbctCompareViewportPanelProps> =
 								</span>
 								<span
 									data-testid="cbct-compare-rmse-badge-composite"
-									className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[11px] font-sans tabular-nums font-semibold text-slate-100"
+									className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-sans tabular-nums font-semibold text-[var(--palette-graphite-100)]"
 								>
 									{rmseBadgeText}
 								</span>
 								{viewMode === "overlay" && (
-									<div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap items-center gap-2 px-2 py-1 rounded-md bg-slate-950/80 border border-white/10 text-[11px] text-slate-200">
+									<div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap items-center gap-2 px-2 py-1 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] text-[var(--palette-graphite-200)]">
 										<span className="inline-flex items-center gap-1">
-											<span className="w-2 h-2 rounded-full bg-sky-400 inline-block" />
+											<span className="w-2 h-2 rounded-full bg-[var(--info-fg)] inline-block" />
 											До
 										</span>
 										<span className="inline-flex items-center gap-1">
-											<span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
+											<span className="w-2 h-2 rounded-full bg-[var(--warn-fg)] inline-block" />
 											После
 										</span>
 										<span className="inline-flex items-center gap-1">
@@ -256,7 +256,7 @@ export const CbctCompareViewportPanel: React.FC<CbctCompareViewportPanelProps> =
 									</div>
 								)}
 								{sliceDiffMetrics && Number.isFinite(sliceDiffMetrics.rmseMm) && (
-									<div className="pointer-events-none absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-950/80 border border-white/10 text-[11px] font-sans tabular-nums text-slate-200">
+									<div className="pointer-events-none absolute bottom-2 right-2 px-2 py-1 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-950)_82%,transparent)] border border-[var(--line)] text-[11px] font-sans tabular-nums text-[var(--palette-graphite-200)]">
 										Прирост +{sliceDiffMetrics.maxGainMm.toFixed(1).replace(".", ",")} мм · Убыль{" "}
 										{sliceDiffMetrics.maxResorptionMm.toFixed(1).replace(".", ",")} мм
 									</div>
