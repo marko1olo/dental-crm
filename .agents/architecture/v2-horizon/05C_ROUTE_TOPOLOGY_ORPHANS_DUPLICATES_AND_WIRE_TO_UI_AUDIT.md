@@ -1,6 +1,10 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-30` (`HEAD = 734960a86f`, `DocsSync-Wave20`: `B181` + `B170` + `B175` + `B177` ✅):**
+> **Срез `2026-12-31` (`HEAD = 4b58956af6`, `DocsSync-Wave37` / `Batch370` — `B355` ✅ поверх `B350`/`B181`):**
+> - **✅ `87746ac51f` (`B355`, `12` ф., `5/5 mut`, `3/3+24/24 ×2`, `AST=0`) — P1 Split-Brain `ClinicalTasksPanel` закрыт:** все `5` операций панели сведены на единый контур **`/api/clinical/tasks*`** (`apps/api/src/routes/clinicalRoutes/clinicalTreatmentHandlers.ts:181-182` `GET`, `:224-225` `POST`, `:331-332` `PATCH`, `:344-345` `DELETE`; `evaluateClinicalAccess` + `idempotency` + `ROT-058 404`); клиент в `apps/web/src/services/doctorWorkbenchApi.ts` подключён в `useClinicalTasksState.ts`.
+> - **🟡 Открыто (`B367` в WT):** вскрыты **`3` хвоста `check-route-callers.mjs`** (в работе `batch367TicketsAndTasksRouteCallers6G.test.tsx`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 734960a86f`, `DocsSync-Wave20`: `B181` + `B170` + `B175` + `B177` ✅):*
 > - **✅ `734960a86f` (`B181`, `19` ф., `16/16 mut`, `2× PASS`):** `0` оставшихся легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` (`16 → 0`; `FORCE RLS` spoof-тест + `n3EmptyKey`).
 > - **✅ `d721ba2f0d` (`B170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` (`1050L → 51L` / `46` non-empty фасад + `5` DAG-модулей в `apps/api/src/routes/portal/payments/`, состав `4` маршрутов без изменений, макс. `cognitive 180 → 41`). *`11` находок в работе `B185`.*
 > - **✅ `f8405ae013` (`B175`, `9/9 mut`, `5/5 ×2`):** **`DayConfirmationsPanel` больше не сирота** — подключена в `ScheduleOptionsMenu.tsx:455-466` (`+[X]` и `Escape`). *В работе `B189`:* `onToggleFreedSlots`/`onToggleClipboard` (`toolbarTypes.ts:83,87`, `ScheduleViewFilterStripSection.tsx:108,110`).

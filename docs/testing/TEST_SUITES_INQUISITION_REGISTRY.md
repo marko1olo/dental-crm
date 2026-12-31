@@ -1,8 +1,20 @@
 # 🛡️ DENTE CRM — Реестр Инквизиции Тестовой Инфраструктуры (Test Suites Inquisition Registry)
 
-> Статус документа: Активный / Single Source of Truth (SSOT)  
-> Мандаты: Мандат 8a (T.A.R.S. 100% честность), Мандат 8s (CRM против трения), Мандат 8aj (Ось №7: Искоренение regex-тестов исходников), Мандат 8af (Изоляция тестов), Мандат 8d / 8zr (Ноль глотания ошибок).  
+> Статус документа: Активный / Single Source of Truth (SSOT) — **обновлён `2026-12-31` (`HEAD = 0b4f8d0325`, `DocsSync-Wave37` / `Batch370`)**
+> Мандаты: Мандат 8a (T.A.R.S. 100% честность), Мандат 8s (CRM против трения), Мандат 8aj (Ось №7: Искоренение regex-тестов исходников), Мандат 8af (Изоляция тестов), Мандат 8d / 8zr (Ноль глотания ошибок).
 > Роль инквизитора: Главный Санитар Тестовой Инфраструктуры и Red Team Инквизитор Тестов (L2 Domain Lead).
+>
+> ### Свежие `6Г`-сьюты `Wave37` (`B347`, `B352..B364`, `2026-12-31`, `HEAD = 0b4f8d0325`)
+> - **✅ `Batch347` (`0b4f8d0325`, `12` ф., `10/10 PASS`, `HEAD`)** — `apps/web/src` `kopecksToRubles(Number(` `24 → 0`, реэкспорт `formatKopecksForInput` из `@dental/shared`.
+> - **✅ `batch352ApiResidualKopecksAndPdnLeap6G.test.ts`** (`92bf8b4f97`, `15/15 mut`, `7/7 ×2`) — residual API `kopecksToRub*(Number(` → `0/0`, leap-year `pdnComplianceAndLnaService`, discount-wipe `treatmentPlanUpsertSchema`.
+> - **✅ `batch355ClinicalTasksUnifiedCrudRls6G.test.ts` + `batch355ClinicalTasksNoSplitBrainAndEmblem6G.test.tsx`** (`87746ac51f`, `5/5 mut`, `3/3+24/24 ×2`) — единый CRUD `/api/clinical/tasks*` (`FORCE RLS` + `evaluateClinicalAccess` + `idempotency` + `ROT-058 404`) + Unicode эмблема.
+> - **✅ `batch359CabinetFinalPediatricSafetyDemo6G.test.tsx`** (`189210500e`, `11/11 mut`, `4/4 ×2`) — `cabinetStyles/` `40/40 CSS 0/0`, `pediatric/`, `SafetyStatusBadge`/`PatientSafetyBanner`, `DemoCase*`.
+> - **✅ `batch357ScheduleBadgesAndDiaryBadLine6G.test.tsx`** (`9facf263bf`, `12/12 mut`, `23/23 ×2`) — `12` non-rad Tailwind `500/15`, `clinicalDiarySomaticNorm:73 --bad-line`, `ocean` AA (`4.50 → 6.37:1`), `warehouseSuite:137`.
+> - **✅ `batch360ShiftCloseAnalyticsBigIntAndPhantomApi6G.test.ts`** (`009d50b3bf`, `3/6 mut killed + 3 equiv B343/B346 barriers`, `6/6 ×2`) — `shift`/`billing` + `7` `analytics` BigInt, `6` фантомных меток пациента, YML city parsing.
+> - **✅ `batch364RadDarkroomResidualAndViewerCss6G.test.tsx`** (`b543d9f363`, `9/9 mut`, `4/4 ×2`) — `DARKROOM_TOKEN_SCOPE` и `imagingStyles/viewer/` `0` hex/фолбэков.
+> - **✅ `batch363RelTzYoExtractCity6G.test.ts`** (`5337a9f9af`, `13/13 mut`, `5/5 ×2`, `100/100 regress`) — `formatRelationshipDateRu` TZ, `extractCityFromAddress`, `formatKopecksForInput`, `7` `ё`, последние `7` тестовых `kopecksToRub*(Number(` → `0`.
+> - **✅ `batch362PrintBigIntOrthoMonthOrderAndTz6G.test.tsx`** (`4b58956af6`, `10/10 mut`, `7/7 ×2`) — последние `3` `typeof bigint Number()` в печати, инверсия финального месяца `OrthodonticTimeline`, `clinicTimezone` в `recall/warranty/smartBooking`.
+> - **🔴 Известные pre-existing поломки (не скрывать!):** `batch64ImplantPassportCascadeSurgeryYo.test.tsx:320` (`#5eead4` vs `var(--teal-text)`), `scheduleGridSSOT.test.tsx:332`, `scheduleTouchInnovations.test.tsx` (t5), `SomaticAnamnesisCard` (`patientAnamnesisAutonomyWave50.test.tsx`, `clinicalFrictionKillerWave44.test.tsx`), `cbctPanoramicCurvePanel.test.tsx:217,252,464` (в работе `B371`). *(В WT также присутствуют свежие сьюты `batch361`, `batch365..369`.)*
 
 ---
 
