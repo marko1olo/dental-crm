@@ -15,8 +15,20 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { exportOneTimeRecoveryKey } = require("./desktopSecretVault.cjs");
+const { isHttpsOrLoopbackPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { discoverLocalCrms } = require("./migrationLocalBridge.cjs");
 const { writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+
+function isBlockedMetadataHostUrl(rawUrl) {
+	try {
+		const host = new URL(rawUrl).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+		if (host === "metadata.google.internal" || host === "metadata.goog") return true;
+		const normalized = host.startsWith("::ffff:") ? host.slice(7) : host;
+		return /^169\.254\./.test(normalized);
+	} catch {
+		return true;
+	}
+}
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("WorkstationIdentityBridge");
@@ -289,10 +301,32 @@ async function saveWorkstationLocalConfig(patch = {}, deps = {}) {
 		next.chairId = typeof patch.chairId === "string" && patch.chairId.trim() ? patch.chairId.trim() : null;
 	}
 	if ("clinicServerUrl" in patch) {
-		next.clinicServerUrl =
-			typeof patch.clinicServerUrl === "string" && patch.clinicServerUrl.trim()
-				? patch.clinicServerUrl.trim()
-				: null;
+		if (patch.clinicServerUrl === null || patch.clinicServerUrl === "") {
+			next.clinicServerUrl = null;
+		} else if (typeof patch.clinicServerUrl === "string") {
+			const trimmedUrl = patch.clinicServerUrl.trim();
+			if (!trimmedUrl) {
+				next.clinicServerUrl = null;
+			} else if (
+				trimmedUrl.length <= 512 &&
+				isHttpsOrLoopbackPrivateUrl(trimmedUrl) &&
+				!isBlockedMetadataHostUrl(trimmedUrl)
+			) {
+				next.clinicServerUrl = trimmedUrl;
+			} else {
+				return {
+					ok: false,
+					code: "INVALID_CLINIC_SERVER_URL",
+					error: "clinicServerUrl допускает только https:// или loopback/приватный http:// без логина, пароля и metadata-адресов.",
+				};
+			}
+		} else {
+			return {
+				ok: false,
+				code: "INVALID_CLINIC_SERVER_URL",
+				error: "clinicServerUrl должен быть строкой или null.",
+			};
+		}
 	}
 	if ("peripherals" in patch && patch.peripherals && typeof patch.peripherals === "object" && !Array.isArray(patch.peripherals)) {
 		next.peripherals = patch.peripherals;

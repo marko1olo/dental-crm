@@ -4,7 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { createBranchCacheLeaseDaemon } from "../src/branchCacheLeaseDaemon.cjs";
+import {
+	buildCanonicalLeaseSigningPayload,
+	createBranchCacheLeaseDaemon,
+} from "../src/branchCacheLeaseDaemon.cjs";
 import {
 	ensureEmbeddedBackendStarted,
 	ensureManagedApiStarted,
@@ -316,6 +319,8 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 	it("5. BranchCacheLeaseDaemon refreshes 0334 lease, enforces Cross-INN & quota offline, and settles idempotently on WAN reconnect", async () => {
 		const userDataDir = makeTempDir("dente-hyb-branch-");
+		const { privateKey: leasePrivKey, publicKey: leasePubKey } = crypto.generateKeyPairSync("ed25519");
+		const leasePublicKeyPem = leasePubKey.export({ type: "spki", format: "pem" }).toString();
 		let wanOnline = true;
 		const receivedSettlePayloads = [];
 		const futureExpiry = new Date(Date.now() + 6 * 3600_000).toISOString();
@@ -326,28 +331,40 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 			}
 			const parsedBody = init?.body ? JSON.parse(init.body) : {};
 			if (url.endsWith("/api/sync/branch-lease/refresh")) {
+				const leaseBase = {
+					leaseId: "lease-0334-branch-1",
+					leaseEpoch: 3,
+					organizationId: "org-hyb-1",
+					clinicId: parsedBody.clinicId,
+					deviceId: parsedBody.deviceId,
+					legalInn: parsedBody.legalInn,
+					issuedAtIso: new Date().toISOString(),
+					expiresAtIso: futureExpiry,
+					maxOfflineReceipts: 100,
+					escrowReserves: [
+						{
+							walletSourceType: "family_deposit",
+							walletId: "fam-wallet-1",
+							sourceLegalInn: "7701234567",
+							reservedKopecks: 500_000,
+							spentOfflineKopecks: 0,
+						},
+					],
+				};
+				const canonicalPayload = buildCanonicalLeaseSigningPayload(leaseBase);
+				const signatureEd25519 = crypto
+					.sign(null, Buffer.from(canonicalPayload, "utf8"), leasePrivKey)
+					.toString("base64");
 				return {
 					ok: true,
 					status: 200,
 					async json() {
 						return {
+							canonicalPayload,
 							lease: {
-								leaseId: "lease-0334-branch-1",
-								leaseEpoch: 3,
-								clinicId: parsedBody.clinicId,
-								deviceId: parsedBody.deviceId,
-								legalInn: parsedBody.legalInn,
+								...leaseBase,
 								expiresAt: futureExpiry,
-								signatureEd25519: "ed25519-sig-valid-test",
-								escrowReserves: [
-									{
-										walletSourceType: "family_deposit",
-										walletId: "fam-wallet-1",
-										sourceLegalInn: "7701234567",
-										reservedKopecks: 500_000,
-										spentOfflineKopecks: 0,
-									},
-								],
+								signatureEd25519,
 							},
 						};
 					},
@@ -373,6 +390,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 			deviceId: "dev-branch-01",
 			legalInn: "7701234567",
 			authToken: "staff-jwt-branch",
+			leasePublicKeyPem,
 			fetchFn: mockFetch,
 		});
 

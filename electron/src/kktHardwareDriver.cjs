@@ -515,8 +515,28 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 	return framing.parseKktTcpResponse("shtrih", closeRes.frame || Buffer.alloc(0), payload);
 }
 
+const ALLOWED_STATUS_KKT_PROTOCOLS = new Set(["atol", "atol_v3", "shtrih"]);
+const ALLOWED_RECEIPT_KKT_PROTOCOLS = new Set(["atol", "shtrih"]);
+
+function normalizeKktProtocol(protocol) {
+	if (typeof protocol !== "string") return "";
+	return protocol.trim().toLowerCase();
+}
+
 function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 2000 } = {}) {
 	return new Promise((resolve) => {
+		const normProtocol = normalizeKktProtocol(protocol);
+		if (!ALLOWED_STATUS_KKT_PROTOCOLS.has(normProtocol)) {
+			return resolve({
+				...framing.makeUnreachableStatus({
+					latencyMs: 0,
+					status: "invalid_config",
+					protocolError: true,
+					error: `Неподдерживаемый протокол ККТ: ${String(protocol)}`,
+				}),
+				errorCode: "UNSUPPORTED_KKT_PROTOCOL",
+			});
+		}
 		if (!host || !port) {
 			return resolve(
 				framing.makeUnreachableStatus({
@@ -554,9 +574,9 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 
 		socket.connect(port, host, () => {
 			const packet =
-				protocol === "shtrih"
+				normProtocol === "shtrih"
 					? framing.buildShtrikhMCommandPacket(0x11, Buffer.alloc(0), 30)
-					: protocol === "atol_v3"
+					: normProtocol === "atol_v3"
 						? framing.buildAtolV3StatusPacket()
 						: framing.buildAtolStatusHttpRequest(host, port);
 			socket.write(packet);
@@ -577,20 +597,20 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 				return;
 			}
 			responseData = Buffer.concat([responseData, bufChunk]);
-			if (framing.isKktTcpResponseComplete(protocol, responseData)) {
-				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
+			if (framing.isKktTcpResponseComplete(normProtocol, responseData)) {
+				finish(framing.parseKktStatusFrame(normProtocol, responseData, Date.now() - startTime));
 			}
 		});
 
 		socket.on("end", () => {
 			if (!resolved) {
-				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
+				finish(framing.parseKktStatusFrame(normProtocol, responseData, Date.now() - startTime));
 			}
 		});
 
 		socket.on("close", () => {
 			if (!resolved) {
-				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
+				finish(framing.parseKktStatusFrame(normProtocol, responseData, Date.now() - startTime));
 			}
 		});
 
@@ -607,6 +627,15 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 }
 
 async function printFiscalReceiptTcpSocket({ host, port, protocol = "atol", timeoutMs = 3000, payloadJson } = {}) {
+	const normProtocol = normalizeKktProtocol(protocol);
+	if (!ALLOWED_RECEIPT_KKT_PROTOCOLS.has(normProtocol)) {
+		return {
+			success: false,
+			status: "invalid_config",
+			errorCode: "UNSUPPORTED_KKT_PROTOCOL",
+			error: `Неподдерживаемый протокол печати чека ККТ: ${String(protocol)}`,
+		};
+	}
 	if (!host || !port) {
 		return {
 			success: false,
@@ -639,7 +668,7 @@ async function printFiscalReceiptTcpSocket({ host, port, protocol = "atol", time
 	}
 
 	try {
-		if (protocol === "shtrih") {
+		if (normProtocol === "shtrih") {
 			return await dispatchShtrihReceipt({ host, port, timeoutMs, payload });
 		}
 		return await dispatchAtolV2Receipt({ host, port, timeoutMs, payload });

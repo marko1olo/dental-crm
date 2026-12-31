@@ -68,16 +68,200 @@ function decodeCp1251Buffer(buf) {
 	return out;
 }
 
-function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
+function sanitizeIniValue(value) {
+	return String(value ?? "").replace(/[\x00-\x1f\x7f]/g, "");
+}
+
+function sanitizeCliPatientValue(value) {
+	return String(value ?? "")
+		.replace(/[\x00-\x1f\x7f"]/g, "")
+		.trim()
+		.replace(/^[-/]+/, "");
+}
+
+const ALLOWED_IMAGING_EXE_BASENAMES = new Set([
+	"vte2loader32.exe",
+	"ezdent-i.exe",
+	"ezdenti.exe",
+	"easydent.exe",
+	"ez3d-i.exe",
+	"ez3di.exe",
+	"sidexis.exe",
+	"sidexis4.exe",
+	"sidexisxg.exe",
+	"romexis.exe",
+	"romexislauncher.exe",
+	"csimaging.exe",
+	"cs3dimaging.exe",
+	"vixwin.exe",
+	"cliniview.exe",
+	"op3d.exe",
+	"ondemand3d.exe",
+	"ondemand3dapp.exe",
+	"isensor.exe",
+	"nanopix.exe",
+	"quickvision.exe",
+	"xvsensor.exe",
+	"handydentist.exe",
+	"iview.exe",
+	"deepview.exe",
+	"nnt.exe",
+	"irys.exe",
+	"idixel.exe",
+	"realscan.exe",
+	"triana.exe",
+	"papaya.exe",
+	"meditlink.exe",
+	"3shape.exe",
+	"dentaldesktop.exe",
+	"aoralscan.exe",
+	"pandascan.exe",
+	"alliedstar.exe",
+	"runyes.exe",
+	"eosutility.exe",
+	"imagingedge.exe",
+	"digora.exe",
+	"dfwin.exe",
+	"patdatimport.exe",
+	"patdat.exe",
+]);
+
+const FORBIDDEN_SHELL_BASENAMES = new Set([
+	"cmd.exe",
+	"powershell.exe",
+	"pwsh.exe",
+	"wscript.exe",
+	"cscript.exe",
+	"mshta.exe",
+	"rundll32.exe",
+	"regsvr32.exe",
+	"certutil.exe",
+	"bitsadmin.exe",
+	"node.exe",
+	"node",
+	"python.exe",
+	"python3.exe",
+	"python",
+	"python3",
+	"bash.exe",
+	"bash",
+	"sh.exe",
+	"sh",
+	"zsh",
+	"wsl.exe",
+	"msiexec.exe",
+	"conhost.exe",
+	"explorer.exe",
+]);
+
+function hasUncOrTraversalPath(rawPath) {
+	if (typeof rawPath !== "string" || !rawPath.trim()) return true;
+	const trimmed = rawPath.trim();
+	if (/[\r\n\0]/.test(trimmed)) return true;
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return true;
+	const segments = trimmed.split(/[\\/]+/);
+	return segments.includes("..");
+}
+
+function assertNoSymlinkInExistingPath(targetPath, label = "imaging bridge path") {
+	if (hasUncOrTraversalPath(targetPath)) {
+		throw new Error(`Invalid or unsafe ${label}: ${targetPath}`);
+	}
+	const resolved = path.resolve(targetPath);
+	const parsed = path.parse(resolved);
+	let current = parsed.root;
+	const relParts = resolved.slice(parsed.root.length).split(path.sep).filter(Boolean);
+	let deepestExisting = parsed.root;
+	for (const part of relParts) {
+		current = path.join(current, part);
+		let st;
+		try {
+			st = fs.lstatSync(current);
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if (code === "ENOENT") {
+				break;
+			}
+			throw err;
+		}
+		if (st.isSymbolicLink()) {
+			throw new Error(`SYMLINK_IN_IMAGING_PATH: Refusing symlink component in ${label}: ${current}`);
+		}
+		deepestExisting = current;
+	}
 	try {
-		const stat = fs.lstatSync(filePath);
-		if (stat.isSymbolicLink() || !stat.isFile()) {
-			throw new Error(`Refusing to overwrite symlink or non-regular imaging bridge file: ${filePath}`);
+		const targetStat = fs.lstatSync(resolved);
+		if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
+			throw new Error(`Refusing to overwrite symlink or non-regular ${label}: ${resolved}`);
 		}
 	} catch (err) {
 		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
 		if (code !== "ENOENT") throw err;
 	}
+	return { resolved, deepestExisting };
+}
+
+function validateImagingExecutablePath(rawExe, deps = {}) {
+	const platform = deps.platform || process.platform;
+	if (!rawExe || typeof rawExe !== "string" || !rawExe.trim()) {
+		return { ok: false, code: "EXECUTABLE_PATH_REQUIRED", error: "Не указан путь к исполняемому файлу рентген-ПО." };
+	}
+	const trimmed = rawExe.trim();
+	if (/[\r\n\0]/.test(trimmed)) {
+		return { ok: false, code: "INVALID_EXECUTABLE_PATH", error: "Недопустимые символы в пути к исполняемому файлу." };
+	}
+	if (hasUncOrTraversalPath(trimmed) || !path.isAbsolute(trimmed)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: "Путь к рентген-ПО должен быть локальным абсолютным путём без сетевых шар (UNC) и '..'.",
+		};
+	}
+	const resolvedExe = path.resolve(trimmed);
+	const baseLower = path.basename(resolvedExe).toLowerCase();
+	const extLower = path.extname(resolvedExe).toLowerCase();
+	const explicitAllowlist = Array.isArray(deps.allowedExecutables)
+		? new Set(deps.allowedExecutables.map((p) => (platform === "win32" ? path.resolve(String(p)).toLowerCase() : path.resolve(String(p)))))
+		: null;
+	const normalizedResolved = platform === "win32" ? resolvedExe.toLowerCase() : resolvedExe;
+	const explicitlyAllowed = Boolean(explicitAllowlist && explicitAllowlist.has(normalizedResolved));
+	if (!explicitlyAllowed) {
+		if (FORBIDDEN_SHELL_BASENAMES.has(baseLower)) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: `Запуск системного интерпретатора запрещён: ${path.basename(resolvedExe)}.`,
+			};
+		}
+		if (platform === "win32" && extLower !== ".exe") {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: "На Windows разрешён запуск только исполняемых файлов .exe рентген-ПО.",
+			};
+		}
+		if (!ALLOWED_IMAGING_EXE_BASENAMES.has(baseLower)) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: `Программа '${path.basename(resolvedExe)}' не входит в список разрешённого рентген-ПО.`,
+			};
+		}
+	}
+	try {
+		assertNoSymlinkInExistingPath(resolvedExe, "imaging executable");
+	} catch (err) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+	return { ok: true, resolvedExe };
+}
+
+function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
+	assertNoSymlinkInExistingPath(filePath, "imaging bridge file");
 	if (String(encoding).toLowerCase() === "utf8") {
 		writeBufferDurableSync(filePath, content, { mode: 0o600, encoding: "utf8" });
 		return;
@@ -87,6 +271,7 @@ function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
 
 function escapeXmlAttr(value) {
 	return String(value ?? "")
+		.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
 		.replace(/&/g, "&amp;")
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;")
@@ -149,18 +334,18 @@ function parseSifiledbIni(iniContent) {
 function generateSlidaSiominSdxContent(patient) {
 	const birthDate = formatBirthDdMmYyyy(patient?.birthDate, ".");
 	const genderCode = patient?.gender === "F" ? "F" : "M";
-	const action = patient?.command || "OpenPatient";
+	const action = sanitizeIniValue(patient?.command || "OpenPatient");
 	const lines = [
 		"[U]",
-		`PatNum=${patient?.patientId || "P-001"}`,
-		`LastName=${patient?.lastName || ""}`,
-		`FirstName=${patient?.firstName || ""}`,
+		`PatNum=${sanitizeIniValue(patient?.patientId || "P-001")}`,
+		`LastName=${sanitizeIniValue(patient?.lastName || "")}`,
+		`FirstName=${sanitizeIniValue(patient?.firstName || "")}`,
 		`BirthDate=${birthDate}`,
 		`Sex=${genderCode}`,
 		`Action=${action}`,
 	];
-	if (patient?.toothCode) lines.push(`Tooth=${patient.toothCode}`);
-	if (patient?.modality) lines.push(`Modality=${patient.modality}`);
+	if (patient?.toothCode) lines.push(`Tooth=${sanitizeIniValue(patient.toothCode)}`);
+	if (patient?.modality) lines.push(`Modality=${sanitizeIniValue(patient.modality)}`);
 	return `${lines.join("\r\n")}\r\n`;
 }
 
@@ -171,13 +356,13 @@ function generateVddsPatIniContent(patient) {
 	const lines = [
 		"[PATIENT]",
 		`PATID=${patId}`,
-		`NAME=${patient?.lastName || "Пациент"}`,
-		`VORNAME=${patient?.firstName || ""}`,
+		`NAME=${sanitizeIniValue(patient?.lastName || "Пациент")}`,
+		`VORNAME=${sanitizeIniValue(patient?.firstName || "")}`,
 		`GEBDAT=${formattedBirth}`,
 		`GESCHLECHT=${genderCode}`,
 		"READY=0",
 	];
-	if (patient?.toothCode) lines.push(`ZAHN=${patient.toothCode}`);
+	if (patient?.toothCode) lines.push(`ZAHN=${sanitizeIniValue(patient.toothCode)}`);
 	return `${lines.join("\r\n")}\r\n`;
 }
 
@@ -227,9 +412,9 @@ function generateCarestreamFileDataContent(patient) {
 	const rawBirth = String(patient?.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
 	return [
 		"[Patient file]",
-		`NUMERO=${patient?.patientId || "P-001"}`,
-		`NOM=${patient?.lastName || ""}`,
-		`PRENOM=${patient?.firstName || ""}`,
+		`NUMERO=${sanitizeIniValue(patient?.patientId || "P-001")}`,
+		`NOM=${sanitizeIniValue(patient?.lastName || "")}`,
+		`PRENOM=${sanitizeIniValue(patient?.firstName || "")}`,
 		`DATE=${rawBirth || "19800101"}`,
 		"",
 	].join("\r\n");
@@ -241,9 +426,9 @@ function generateGenorayImportIniContent(patient) {
 	return [
 		"[TRIANA]",
 		"EXECUTE=3",
-		`PATIENTID=${patient?.patientId || "P-001"}`,
-		`FIRSTNAME=${patient?.firstName || ""}`,
-		`LASTNAME=${patient?.lastName || ""}`,
+		`PATIENTID=${sanitizeIniValue(patient?.patientId || "P-001")}`,
+		`FIRSTNAME=${sanitizeIniValue(patient?.firstName || "")}`,
+		`LASTNAME=${sanitizeIniValue(patient?.lastName || "")}`,
 		`BIRTHDAY=${rawBirth || "19800101"}`,
 		`GENDER=${genderCode}`,
 		"",
@@ -251,9 +436,9 @@ function generateGenorayImportIniContent(patient) {
 }
 
 function generateDigoraClipboardCommand(patient) {
-	const last = String(patient?.lastName || "").replace(/"/g, "");
-	const first = String(patient?.firstName || "").replace(/"/g, "");
-	const patId = String(patient?.patientId || "P-001").replace(/"/g, "");
+	const last = sanitizeIniValue(patient?.lastName || "").replace(/"/g, "");
+	const first = sanitizeIniValue(patient?.firstName || "").replace(/"/g, "");
+	const patId = sanitizeIniValue(patient?.patientId || "P-001").replace(/"/g, "");
 	return `$$DFWIN$$ OPEN -n"${last}, ${first}" -c"${patId}" -r -a`;
 }
 
@@ -314,17 +499,17 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 
 	if (vendor === "vatech") {
 		fileName = "Link.ini";
-		const fullName = [patient?.lastName, patient?.firstName, patient?.middleName].filter(Boolean).join(" ");
+		const fullName = sanitizeIniValue([patient?.lastName, patient?.firstName, patient?.middleName].filter(Boolean).join(" "));
 		content = `${[
 			"[Patient]",
-			`ChartNo=${patient?.patientId || "P-001"}`,
+			`ChartNo=${sanitizeIniValue(patient?.patientId || "P-001")}`,
 			`Name=${fullName || "Пациент"}`,
 			`BirthDay=${birthDate}`,
 			`Gender=${genderCode}`,
 			"",
 			"[Command]",
 			"Execute=PatientView",
-			patient?.toothCode ? `ToothNo=${patient.toothCode}` : "",
+			patient?.toothCode ? `ToothNo=${sanitizeIniValue(patient.toothCode)}` : "",
 		].filter(Boolean).join("\r\n")}\r\n`;
 
 		xmlContent = generateVatechLinkageXml(patient);
@@ -334,34 +519,34 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 		fileName = "RomexisLink.xml";
 		content = `<?xml version="1.0" encoding="UTF-8"?>
 <SlidaRequest version="1.0">
-  <Patient id="${patient?.patientId || "P-001"}">
-    <LastName>${patient?.lastName || ""}</LastName>
-    <FirstName>${patient?.firstName || ""}</FirstName>
-    <BirthDate>${birthDate}</BirthDate>
-    <Sex>${genderCode}</Sex>
+  <Patient id="${escapeXmlAttr(patient?.patientId || "P-001")}">
+    <LastName>${escapeXmlAttr(patient?.lastName || "")}</LastName>
+    <FirstName>${escapeXmlAttr(patient?.firstName || "")}</FirstName>
+    <BirthDate>${escapeXmlAttr(birthDate)}</BirthDate>
+    <Sex>${escapeXmlAttr(genderCode)}</Sex>
   </Patient>
-  <Command action="${action}" />
+  <Command action="${escapeXmlAttr(action)}" />
 </SlidaRequest>
 `;
 	} else {
 		fileName = "sidexis.ini";
 		const lines = [
 			"[Patient]",
-			`Id=${patient?.patientId || "P-001"}`,
-			`LastName=${patient?.lastName || ""}`,
-			`FirstName=${patient?.firstName || ""}`,
-			`MiddleName=${patient?.middleName || ""}`,
+			`Id=${sanitizeIniValue(patient?.patientId || "P-001")}`,
+			`LastName=${sanitizeIniValue(patient?.lastName || "")}`,
+			`FirstName=${sanitizeIniValue(patient?.firstName || "")}`,
+			`MiddleName=${sanitizeIniValue(patient?.middleName || "")}`,
 			`BirthDate=${birthDate}`,
 			`Sex=${genderCode}`,
 			"",
 			"[Destination]",
 			"Application=Sidexis",
-			`Action=${action}`,
+			`Action=${sanitizeIniValue(action)}`,
 		];
 		if (patient?.toothCode) {
-			lines.push("", "[Picture]", `Tooth=${patient.toothCode}`);
+			lines.push("", "[Picture]", `Tooth=${sanitizeIniValue(patient.toothCode)}`);
 			if (patient?.modality) {
-				lines.push(`Modality=${patient.modality}`);
+				lines.push(`Modality=${sanitizeIniValue(patient.modality)}`);
 			}
 		}
 		content = `${lines.join("\r\n")}\r\n`;
@@ -375,8 +560,23 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 			const sifiledbCfg = parseSifiledbIni(readFileSyncFn(candidateSifiledb, "utf8"));
 			sifiledbConnected = sifiledbCfg.offManConnected;
 			if (sifiledbCfg.siominFilePath) {
-				sdxPath = sifiledbCfg.siominFilePath;
-				fs.mkdirSync(path.dirname(sdxPath), { recursive: true });
+				const rawSdx = sifiledbCfg.siominFilePath.trim();
+				const sdxExt = path.extname(rawSdx).toLowerCase();
+				if (hasUncOrTraversalPath(rawSdx) || !path.isAbsolute(rawSdx) || (sdxExt !== ".sdx" && sdxExt !== ".ini")) {
+					throw new Error(`UNSAFE_SIOMIN_PATH: Refusing unsafe siomin file path from sifiledb.ini: ${rawSdx}`);
+				}
+				const { resolved: safeSdxPath, deepestExisting } = assertNoSymlinkInExistingPath(rawSdx, "siomin.sdx");
+				const realDeepest = fs.realpathSync(deepestExisting);
+				const expectedParent = path.dirname(safeSdxPath);
+				if (
+					deepestExisting !== parsedRootOf(safeSdxPath) &&
+					!isCanonicalPrefixMatch(realDeepest, deepestExisting, process.platform)
+				) {
+					throw new Error(`SYMLINK_IN_IMAGING_PATH: Canonical realpath mismatch for ${safeSdxPath}`);
+				}
+				sdxPath = safeSdxPath;
+				fs.mkdirSync(expectedParent, { recursive: true });
+				assertNoSymlinkInExistingPath(sdxPath, "siomin.sdx");
 			}
 		}
 		if (!sdxPath) {
@@ -489,16 +689,16 @@ function parseSlidaResponse(content) {
 }
 
 function generateVddsMediaContent(patient, options = {}) {
-	const version = patient?.version || "5.0";
-	const returnFile = options.returnFilePath || patient?.returnFilePath || path.join(os.tmpdir(), "dente_vdds_return.ini");
-	const action = patient?.action || (patient?.command === "NewImage" ? "ACQUIRE" : "SHOW");
+	const version = sanitizeIniValue(patient?.version || "5.0");
+	const returnFile = sanitizeIniValue(options.returnFilePath || patient?.returnFilePath || path.join(os.tmpdir(), "dente_vdds_return.ini"));
+	const action = sanitizeIniValue(patient?.action || (patient?.command === "NewImage" ? "ACQUIRE" : "SHOW"));
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	let formattedBirth = "01.01.1980";
 	if (rawBirth.length === 8) {
 		formattedBirth = `${rawBirth.slice(6, 8)}.${rawBirth.slice(4, 6)}.${rawBirth.slice(0, 4)}`;
 	}
 	const genderCode = patient?.gender === "F" ? "2" : patient?.gender === "M" ? "1" : "0";
-	const modalityCode = patient?.modality || "IO";
+	const modalityCode = sanitizeIniValue(patient?.modality || "IO");
 
 	const lines = [
 		"[VDDS]",
@@ -506,9 +706,9 @@ function generateVddsMediaContent(patient, options = {}) {
 		"ProgramName=DENTE Dental CRM",
 		"",
 		"[Patient]",
-		`ID=${patient?.patientId || "P-001"}`,
-		`NAME=${patient?.lastName || "Пациент"}`,
-		`VORNAME=${patient?.firstName || ""}`,
+		`ID=${sanitizeIniValue(patient?.patientId || "P-001")}`,
+		`NAME=${sanitizeIniValue(patient?.lastName || "Пациент")}`,
+		`VORNAME=${sanitizeIniValue(patient?.firstName || "")}`,
 		`GEBDAT=${formattedBirth}`,
 		`GESCHL=${genderCode}`,
 		"",
@@ -519,7 +719,7 @@ function generateVddsMediaContent(patient, options = {}) {
 	];
 
 	if (patient?.toothCode) {
-		lines.push(`ZAHN=${patient.toothCode}`);
+		lines.push(`ZAHN=${sanitizeIniValue(patient.toothCode)}`);
 	}
 
 	return `${lines.join("\r\n")}\r\n`;
@@ -605,9 +805,12 @@ function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath
 		let patdatError;
 
 		if (mmiInfo.found && mmiInfo.patdatImportExe) {
+			const patdatVerdict = validateImagingExecutablePath(mmiInfo.patdatImportExe, deps);
 			const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
 			const spawnFn = typeof deps.spawnFn === "function" ? deps.spawnFn : spawn;
-			if (existsSyncFn(mmiInfo.patdatImportExe)) {
+			if (!patdatVerdict.ok) {
+				patdatError = patdatVerdict.error;
+			} else if (existsSyncFn(patdatVerdict.resolvedExe)) {
 				const launchRes = await new Promise((resolve) => {
 					let settled = false;
 					const settle = (val) => {
@@ -616,7 +819,7 @@ function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath
 						resolve(val);
 					};
 					try {
-						const child = spawnFn(mmiInfo.patdatImportExe, [vddsPatIniPath], {
+						const child = spawnFn(patdatVerdict.resolvedExe, [vddsPatIniPath], {
 							detached: true,
 							stdio: "ignore",
 							shell: false,
@@ -705,6 +908,18 @@ async function copyDigoraCommandToClipboard(commandStr, deps = {}) {
 	return { copied: false };
 }
 
+function parsedRootOf(filePath) {
+	return path.parse(path.resolve(filePath)).root;
+}
+
+function isCanonicalPrefixMatch(realPath, resolvedPath, platform) {
+	const normA = platform === "win32" ? path.resolve(realPath).toLowerCase() : path.resolve(realPath);
+	const normB = platform === "win32" ? path.resolve(resolvedPath).toLowerCase() : path.resolve(resolvedPath);
+	if (normA === normB) return true;
+	// Allow Windows 8.3 short-path normalization (e.g. ADMINI~1 -> Admin) only when no symlink was hit by lstatSync.
+	return platform === "win32" && /~\d/.test(resolvedPath);
+}
+
 function formatCommandLineBridge(template, patient, options = {}) {
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	const birthDate = rawBirth.slice(0, 8);
@@ -713,20 +928,21 @@ function formatCommandLineBridge(template, patient, options = {}) {
 	const outputDir = options.outputDir || "C:\\Scans";
 	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
 	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
-	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, patient?.patientId || "P-001");
+	const safeCarestreamId = sanitizeVddsPatId(patient?.patientId || "P-001");
+	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, safeCarestreamId);
 
 	let result = template
 		.replace(/\{exePath\}/g, exePath)
-		.replace(/\{patientId\}/g, patient?.patientId || "")
-		.replace(/\{lastName\}/g, patient?.lastName || "")
-		.replace(/\{firstName\}/g, patient?.firstName || "")
-		.replace(/\{middleName\}/g, patient?.middleName || "")
+		.replace(/\{patientId\}/g, sanitizeCliPatientValue(patient?.patientId || ""))
+		.replace(/\{lastName\}/g, sanitizeCliPatientValue(patient?.lastName || ""))
+		.replace(/\{firstName\}/g, sanitizeCliPatientValue(patient?.firstName || ""))
+		.replace(/\{middleName\}/g, sanitizeCliPatientValue(patient?.middleName || ""))
 		.replace(/\{birthDateRaw\}/g, rawBirth)
 		.replace(/\{birthDate\}/g, birthDate)
 		.replace(/\{birthDateComma\}/g, birthDateComma)
-		.replace(/\{gender\}/g, patient?.gender || "U")
-		.replace(/\{toothCode\}/g, patient?.toothCode || "")
-		.replace(/\{modality\}/g, patient?.modality || "IO")
+		.replace(/\{gender\}/g, sanitizeCliPatientValue(patient?.gender || "U"))
+		.replace(/\{toothCode\}/g, sanitizeCliPatientValue(patient?.toothCode || ""))
+		.replace(/\{modality\}/g, sanitizeCliPatientValue(patient?.modality || "IO"))
 		.replace(/\{outputDir\}/g, outputDir)
 		.replace(/\{linkageXmlPath\}/g, linkageXmlPath)
 		.replace(/\{importIniPath\}/g, importIniPath)
@@ -771,21 +987,22 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 	const outputDir = options.outputDir || "C:\\Scans";
 	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
 	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
-	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, patient?.patientId || "P-001");
+	const safeCarestreamId = sanitizeVddsPatId(patient?.patientId || "P-001");
+	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, safeCarestreamId);
 
 	const substituted = template
 		.replace(/^"\{exePath\}"\s*/i, "")
 		.replace(/^\{exePath\}\s*/i, "")
-		.replace(/\{patientId\}/g, String(patient?.patientId || ""))
-		.replace(/\{lastName\}/g, String(patient?.lastName || ""))
-		.replace(/\{firstName\}/g, String(patient?.firstName || ""))
-		.replace(/\{middleName\}/g, String(patient?.middleName || ""))
+		.replace(/\{patientId\}/g, sanitizeCliPatientValue(patient?.patientId || ""))
+		.replace(/\{lastName\}/g, sanitizeCliPatientValue(patient?.lastName || ""))
+		.replace(/\{firstName\}/g, sanitizeCliPatientValue(patient?.firstName || ""))
+		.replace(/\{middleName\}/g, sanitizeCliPatientValue(patient?.middleName || ""))
 		.replace(/\{birthDateRaw\}/g, rawBirth)
 		.replace(/\{birthDate\}/g, birthDate)
 		.replace(/\{birthDateComma\}/g, birthDateComma)
-		.replace(/\{gender\}/g, String(patient?.gender || "U"))
-		.replace(/\{toothCode\}/g, String(patient?.toothCode || ""))
-		.replace(/\{modality\}/g, String(patient?.modality || "IO"))
+		.replace(/\{gender\}/g, sanitizeCliPatientValue(patient?.gender || "U"))
+		.replace(/\{toothCode\}/g, sanitizeCliPatientValue(patient?.toothCode || ""))
+		.replace(/\{modality\}/g, sanitizeCliPatientValue(patient?.modality || "IO"))
 		.replace(/\{outputDir\}/g, String(outputDir))
 		.replace(/\{linkageXmlPath\}/g, String(linkageXmlPath))
 		.replace(/\{importIniPath\}/g, String(importIniPath))
@@ -823,9 +1040,39 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 		};
 	}
 
+	const exeVerdict = validateImagingExecutablePath(exePath, deps);
+	if (!exeVerdict.ok) {
+		const template = getVendorCliTemplate(activeVendor);
+		const commandLine = formatCommandLineBridge(template, patientPayload, { exePath, outputDir, extraArgs });
+		return {
+			success: false,
+			code: exeVerdict.code,
+			error: exeVerdict.error,
+			commandLine,
+			vendor: activeVendor,
+		};
+	}
+
+	const resolvedExe = exeVerdict.resolvedExe;
+	const fileExists = typeof deps.existsSyncFn === "function"
+		? deps.existsSyncFn(resolvedExe)
+		: fs.existsSync(resolvedExe);
+	if (!fileExists) {
+		const template = getVendorCliTemplate(activeVendor);
+		const commandLine = formatCommandLineBridge(template, patientPayload, { exePath: resolvedExe, outputDir, extraArgs });
+		return {
+			success: false,
+			code: "EXECUTABLE_NOT_FOUND",
+			error: `Исполняемый файл рентген-ПО не найден: ${resolvedExe}`,
+			exePath: resolvedExe,
+			commandLine,
+			vendor: activeVendor,
+		};
+	}
+
 	const defaultVatechDir =
-		activeVendor === "vatech" && typeof exePath === "string" && exePath.trim()
-			? path.dirname(path.resolve(exePath.trim()))
+		activeVendor === "vatech"
+			? path.dirname(resolvedExe)
 			: null;
 	const bridgeWorkDir =
 		outputDir ||
@@ -844,7 +1091,8 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 		importIniPath = path.join(bridgeWorkDir, "import.ini");
 		writeBridgeTextFile(importIniPath, generateGenorayImportIniContent(patientPayload), encoding);
 	} else if (activeVendor === "carestream") {
-		carestreamPatientDir = path.join(bridgeWorkDir, String(patientPayload.patientId || "P-001"));
+		const safePatientDirName = sanitizeVddsPatId(patientPayload.patientId || "P-001");
+		carestreamPatientDir = path.join(bridgeWorkDir, safePatientDirName);
 		fs.mkdirSync(carestreamPatientDir, { recursive: true });
 		writeBridgeTextFile(
 			path.join(carestreamPatientDir, "FILEDATA.txt"),
@@ -854,44 +1102,8 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 	}
 
 	const template = getVendorCliTemplate(activeVendor);
-	const formatOpts = { exePath, outputDir: bridgeWorkDir, linkageXmlPath, importIniPath, carestreamPatientDir, extraArgs };
+	const formatOpts = { exePath: resolvedExe, outputDir: bridgeWorkDir, linkageXmlPath, importIniPath, carestreamPatientDir, extraArgs };
 	const commandLine = formatCommandLineBridge(template, patientPayload, formatOpts);
-
-	if (!exePath || typeof exePath !== "string" || !exePath.trim()) {
-		return {
-			success: false,
-			code: "EXECUTABLE_PATH_REQUIRED",
-			error: "Не указан путь к исполняемому файлу рентген-ПО.",
-			commandLine,
-			vendor: activeVendor,
-		};
-	}
-
-	const rawExe = exePath.trim();
-	if (/[\r\n\0]/.test(rawExe)) {
-		return {
-			success: false,
-			code: "INVALID_EXECUTABLE_PATH",
-			error: "Недопустимые символы в пути к исполняемому файлу.",
-			commandLine,
-			vendor: activeVendor,
-		};
-	}
-
-	const resolvedExe = path.resolve(rawExe);
-	const fileExists = typeof deps.existsSyncFn === "function"
-		? deps.existsSyncFn(resolvedExe)
-		: fs.existsSync(resolvedExe);
-	if (!fileExists) {
-		return {
-			success: false,
-			code: "EXECUTABLE_NOT_FOUND",
-			error: `Исполняемый файл рентген-ПО не найден: ${resolvedExe}`,
-			exePath: resolvedExe,
-			commandLine,
-			vendor: activeVendor,
-		};
-	}
 
 	const args = buildCliArgsFromTemplate(template, patientPayload, formatOpts);
 	const spawnFn = typeof deps.spawnFn === "function" ? deps.spawnFn : spawn;
@@ -977,7 +1189,12 @@ module.exports = {
 	encodeCp1251Buffer,
 	decodeCp1251Buffer,
 	VENDOR_CLI_TEMPLATES,
+	ALLOWED_IMAGING_EXE_BASENAMES,
 	sanitizeVddsPatId,
+	sanitizeIniValue,
+	sanitizeCliPatientValue,
+	escapeXmlAttr,
+	validateImagingExecutablePath,
 	generateVddsPatIniContent,
 	parseVddsMmiIni,
 	readVddsMmiIni,
@@ -997,5 +1214,6 @@ module.exports = {
 	launchVddsExport,
 	getVendorCliTemplate,
 	formatCommandLineBridge,
+	buildCliArgsFromTemplate,
 	launchCliBridge,
 };

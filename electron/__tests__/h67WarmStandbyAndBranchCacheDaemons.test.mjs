@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { buildCanonicalLeaseSigningPayload } from "../src/branchCacheLeaseDaemon.cjs";
 import { createBranchCacheNodeDaemon } from "../src/daemons/branchCacheNodeDaemon.cjs";
 import {
 	computeBackoffDelayMs,
@@ -243,6 +244,9 @@ describe("H-67 Electron Daemons: WarmLanStandbyDaemon & BranchCacheNodeDaemon", 
 
 	it("2. BranchCacheNodeDaemon replicates paginated sync_change_log via sinceSeq, deletes tombstones, monitors 0334 lease TTL, and handles 410 full-snapshot reset", async () => {
 		const userDataDir = makeTempDir("dente-h67-branch-");
+		const { privateKey: leasePrivKey, publicKey: leasePubKey } = crypto.generateKeyPairSync("ed25519");
+		const leasePublicKeyPem = leasePubKey.export({ type: "spki", format: "pem" }).toString();
+		const cacheEncryptionKey = crypto.randomBytes(32);
 		let leaseCallCount = 0;
 		let return410Once = false;
 		let nextExpiresAtIso = new Date(Date.now() + 10 * 60_000).toISOString(); // within 30m warning threshold!
@@ -320,26 +324,38 @@ describe("H-67 Electron Daemons: WarmLanStandbyDaemon & BranchCacheNodeDaemon", 
 			if (req.method === "POST" && url.pathname === "/api/sync/branch-lease/refresh") {
 				const parsed = rawBody ? JSON.parse(rawBody) : {};
 				leaseCallCount += 1;
+				const leaseBase = {
+					leaseId: `lease-0334-${leaseCallCount}`,
+					leaseEpoch: leaseCallCount,
+					organizationId: "org-h67-1",
+					clinicId: parsed.clinicId,
+					deviceId: parsed.deviceId,
+					legalInn: parsed.legalInn,
+					issuedAtIso: new Date().toISOString(),
+					expiresAtIso: nextExpiresAtIso,
+					maxOfflineReceipts: 50,
+					escrowReserves: [
+						{
+							walletSourceType: "family_deposit",
+							walletId: "fam-1",
+							sourceLegalInn: "7701234567",
+							reservedKopecks: 200_000,
+							spentOfflineKopecks: 0,
+						},
+					],
+				};
+				const canonicalPayload = buildCanonicalLeaseSigningPayload(leaseBase);
+				const signatureEd25519 = crypto
+					.sign(null, Buffer.from(canonicalPayload, "utf8"), leasePrivKey)
+					.toString("base64");
 				res.writeHead(200, { "Content-Type": "application/json" });
 				res.end(
 					JSON.stringify({
+						canonicalPayload,
 						lease: {
-							leaseId: `lease-0334-${leaseCallCount}`,
-							leaseEpoch: leaseCallCount,
-							clinicId: parsed.clinicId,
-							deviceId: parsed.deviceId,
-							legalInn: parsed.legalInn,
+							...leaseBase,
 							expiresAt: nextExpiresAtIso,
-							signatureEd25519: "ed25519-branch-sig",
-							escrowReserves: [
-								{
-									walletSourceType: "family_deposit",
-									walletId: "fam-1",
-									sourceLegalInn: "7701234567",
-									reservedKopecks: 200_000,
-									spentOfflineKopecks: 0,
-								},
-							],
+							signatureEd25519,
 						},
 					}),
 				);
@@ -364,6 +380,8 @@ describe("H-67 Electron Daemons: WarmLanStandbyDaemon & BranchCacheNodeDaemon", 
 			deviceId: "branch-node-01",
 			legalInn: "7701234567",
 			authToken: "staff-token-branch",
+			leasePublicKeyPem,
+			cacheEncryptionKey,
 			leaseWarningThresholdMs: 30 * 60_000,
 			allowShortIntervalForTest: true,
 			pullIntervalMs: 80,

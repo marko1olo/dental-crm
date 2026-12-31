@@ -441,6 +441,9 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			},
 		);
 		ctx.supervisorState.apiChildProcess = child;
+		if (Number.isInteger(child.pid) && child.pid > 0) {
+			process.env.DENTE_API_PID = String(child.pid);
+		}
 
 		if (child.stderr && typeof child.stderr.on === "function") {
 			child.stderr.on("data", (chunk) => {
@@ -456,6 +459,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			child.on("exit", (code, signal) => {
 				if (ctx.supervisorState.apiChildProcess === child) {
 					ctx.supervisorState.apiChildProcess = null;
+					delete process.env.DENTE_API_PID;
 				}
 				earlyExitInfo = `exited (code=${code ?? "null"}, signal=${signal ?? "null"})`;
 				logger.info("Managed API process stopped", { code, signal });
@@ -499,6 +503,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 
 		if (ctx.supervisorState.apiChildProcess === child) {
 			ctx.supervisorState.apiChildProcess = null;
+			delete process.env.DENTE_API_PID;
 		}
 		if (!earlyExitInfo) {
 			await ctx.jobGuard.terminateProcessTree(child, { gracefulTimeoutMs: 2000 });
@@ -525,6 +530,7 @@ async function stopManagedServicesLifecycle(ctx) {
 	const child = ctx.supervisorState.apiChildProcess;
 	if (child) {
 		ctx.supervisorState.apiChildProcess = null;
+		delete process.env.DENTE_API_PID;
 		await ctx.jobGuard.terminateProcessTree(child, { gracefulTimeoutMs: 5000 });
 	}
 	if (ctx.supervisorState.managedPg) {

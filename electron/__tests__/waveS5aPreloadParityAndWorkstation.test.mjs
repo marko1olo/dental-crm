@@ -407,21 +407,41 @@ test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real bin
 
 		const missingBinRes = await launchCliBridge({
 			vendor: "vatech",
-			exePath: path.join(tmpDir, "nonexistent.exe"),
+			exePath: path.join(tmpDir, "VTE2Loader32.exe"),
 			patient: { patientId: "P-99" },
 		});
 		assert.equal(missingBinRes.success, false);
 		assert.equal(missingBinRes.code, "EXECUTABLE_NOT_FOUND");
 
-		// Real process spawn via node executable running a short no-op script
+		const untrustedBinRes = await launchCliBridge({
+			vendor: "vatech",
+			exePath: path.join(tmpDir, "nonexistent.exe"),
+			patient: { patientId: "P-99" },
+		});
+		assert.equal(untrustedBinRes.success, false);
+		assert.equal(untrustedBinRes.code, "UNTRUSTED_EXECUTABLE_PATH");
+
+		// Real process spawn via DI-allowlisted node executable running a short no-op script
 		const helperScript = path.join(tmpDir, "noop-viewer.cjs");
 		fs.writeFileSync(helperScript, "process.exit(0);\n", "utf8");
-		const realSpawnRes = await launchCliBridge({
+		const blockedNodeRes = await launchCliBridge({
 			vendor: "generic",
 			exePath: process.execPath,
 			extraArgs: [helperScript],
 			patient: { patientId: "P-77" },
 		});
+		assert.equal(blockedNodeRes.success, false);
+		assert.equal(blockedNodeRes.code, "UNTRUSTED_EXECUTABLE_PATH");
+
+		const realSpawnRes = await launchCliBridge(
+			{
+				vendor: "generic",
+				exePath: process.execPath,
+				extraArgs: [helperScript],
+				patient: { patientId: "P-77" },
+			},
+			{ allowedExecutables: [process.execPath] },
+		);
 		assert.equal(realSpawnRes.success, true, realSpawnRes.error);
 		assert.ok(typeof realSpawnRes.pid === "number" && realSpawnRes.pid > 0);
 	} finally {

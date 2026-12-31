@@ -218,6 +218,7 @@ function registerIpcHandlers({
 		if (injected) return injected;
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		if (!fallbackBranchLeaseDaemon || overrides.cloudApiBaseUrl) {
+			const leasePublicKeyPem = process.env.DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM?.trim() || undefined;
 			fallbackBranchLeaseDaemon = createBranchCacheNodeDaemon({
 				userDataDir,
 				cloudApiBaseUrl: overrides.cloudApiBaseUrl || "",
@@ -225,6 +226,7 @@ function registerIpcHandlers({
 				deviceId: overrides.deviceId || null,
 				legalInn: overrides.legalInn || "",
 				authToken: overrides.authToken || "",
+				...(leasePublicKeyPem ? { leasePublicKeyPem } : {}),
 			});
 		}
 		return fallbackBranchLeaseDaemon;
@@ -993,11 +995,22 @@ function registerIpcHandlers({
 		"dente:trust-lan-ca",
 		ipcSchemas["dente:trust-lan-ca"],
 		async (params) => {
+		const expectedFp =
+			typeof params?.expectedFingerprintSha256 === "string"
+				? params.expectedFingerprintSha256.trim().toLowerCase()
+				: "";
+		if (!/^[a-f0-9]{64}$/.test(expectedFp)) {
+			return {
+				ok: false,
+				code: "CA_FINGERPRINT_REQUIRED",
+				error: "Требуется 64-символьный SHA-256 отпечаток корневого сертификата клиники.",
+			};
+		}
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const res = saveTrustedLanCaCert({
 			userDataDir,
 			caCertPem: params.caCertPem,
-			expectedFingerprintSha256: params.expectedFingerprintSha256 ?? null,
+			expectedFingerprintSha256: expectedFp,
 		});
 		if (res.ok) {
 			setTrustedLanCaPem(res.caCertPem);

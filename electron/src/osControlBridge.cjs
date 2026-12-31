@@ -76,7 +76,10 @@ function createOsControlBridge(deps = {}) {
 	const platform = deps.platform || process.platform;
 	const worker = deps.worker || new Win32DesktopWorker({ platform, spawnFn: deps.spawnFn });
 	const getElectron = () => loadElectronModule(deps.electronApi);
+	// Callers hosting embedded API must supply `getProtectedPids` (returning `apiChildProcess.pid`)
+	// or set `process.env.DENTE_API_PID`; generic `node` is intentionally not blanket-protected.
 	const getProtectedPids = typeof deps.getProtectedPids === "function" ? deps.getProtectedPids : () => [];
+	const getApiPid = typeof deps.getApiPid === "function" ? deps.getApiPid : () => null;
 	const getMainWindow = typeof deps.getMainWindow === "function" ? deps.getMainWindow : () => null;
 	const getCapturesDir = () =>
 		deps.capturesDir ||
@@ -148,6 +151,8 @@ function createOsControlBridge(deps = {}) {
 		const pgDataDir = deps.pgDataDir || process.env.DENTE_PGDATA || null;
 		const postmasterPid = pgDataDir ? readPostmasterPid(pgDataDir) : null;
 		if (Number.isInteger(postmasterPid) && postmasterPid > 0) set.add(postmasterPid);
+		const injectedApiPid = Number(getApiPid());
+		if (Number.isInteger(injectedApiPid) && injectedApiPid > 0) set.add(injectedApiPid);
 		for (const pid of getProtectedPids() || []) {
 			if (Number.isInteger(pid) && pid > 0) set.add(pid);
 		}

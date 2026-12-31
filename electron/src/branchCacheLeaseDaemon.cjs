@@ -11,6 +11,7 @@
  *   executes `POST /api/sync/branch-lease/settle` + re-refresh as soon as WAN connectivity returns.
  */
 
+const crypto = require("node:crypto");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isHttpsOrStrictLoopbackUrl } = require("./lanBeaconDesktopBridge.cjs");
@@ -77,7 +78,14 @@ function normalizeEscrowReserves(rawReserves) {
 		const walletId = String(item.walletId || item.wallet_id || "").trim();
 		const walletSourceType = String(item.walletSourceType || item.wallet_source_type || "family_deposit").trim();
 		const sourceLegalInn = String(item.sourceLegalInn || item.source_legal_inn || "").trim();
-		const reservedKopecks = toSafeKopecksInt(item.reservedKopecks ?? item.reserved_kopecks);
+		const reservedKopecks = toSafeKopecksInt(
+			item.reservedKopecks ??
+				item.reserved_kopecks ??
+				item.reserveKopecks ??
+				item.reserve_kopecks ??
+				item.offlineSpendReserveKopecks ??
+				item.offline_spend_reserve_kopecks,
+		);
 		const spentOfflineKopecks = toSafeKopecksInt(item.spentOfflineKopecks ?? item.spent_offline_kopecks ?? 0);
 		if (!walletId || reservedKopecks === null || spentOfflineKopecks === null) continue;
 		normalized.push({
@@ -89,6 +97,109 @@ function normalizeEscrowReserves(rawReserves) {
 		});
 	}
 	return normalized;
+}
+
+/**
+ * Canonical JSON payload mirroring `apps/api/src/services/fiscal/hybridBranchLeaseService.ts`.
+ */
+function buildCanonicalLeaseSigningPayload(lease) {
+	return JSON.stringify({
+		leaseId: lease.leaseId,
+		organizationId: lease.organizationId || "",
+		clinicId: lease.clinicId,
+		deviceId: lease.deviceId,
+		legalInn: lease.legalInn,
+		leaseEpoch: lease.leaseEpoch,
+		issuedAtIso: lease.issuedAtIso || "",
+		expiresAtIso: lease.expiresAtIso,
+		maxOfflineReceipts: Number.isInteger(lease.maxOfflineReceipts) ? lease.maxOfflineReceipts : 0,
+		escrowReserves: (lease.escrowReserves || []).map((r) => ({
+			walletSourceType: r.walletSourceType,
+			walletId: r.walletId,
+			reserveKopecks: r.reservedKopecks,
+		})),
+	});
+}
+
+function verifyBranchLeaseEd25519Signature({
+	canonicalPayload,
+	signatureB64,
+	publicKeyPem,
+	expectedLease,
+}) {
+	if (typeof publicKeyPem !== "string" || !publicKeyPem.trim()) {
+		return { valid: false, code: "LEASE_PUBLIC_KEY_MISSING", error: "Не настроен закреплённый публичный ключ Ed25519 для проверки офлайн-аренды." };
+	}
+	if (typeof signatureB64 !== "string" || !signatureB64.trim()) {
+		return { valid: false, code: "LEASE_SIGNATURE_MISSING", error: "В ответе сервера отсутствует Ed25519-подпись офлайн-аренды." };
+	}
+	if (typeof canonicalPayload !== "string" || !canonicalPayload) {
+		return { valid: false, code: "LEASE_PAYLOAD_MISSING", error: "Отсутствует канонический payload офлайн-аренды." };
+	}
+	const sigBytes = Buffer.from(signatureB64.trim(), "base64");
+	if (sigBytes.length !== 64) {
+		return { valid: false, code: "LEASE_SIGNATURE_INVALID", error: "Некорректная длина Ed25519-подписи офлайн-аренды." };
+	}
+	let pubKey;
+	try {
+		pubKey = crypto.createPublicKey(publicKeyPem.trim());
+	} catch (err) {
+		return {
+			valid: false,
+			code: "LEASE_PUBLIC_KEY_INVALID",
+			error: `Некорректный публичный ключ Ed25519: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	}
+	if (pubKey.asymmetricKeyType !== "ed25519") {
+		return { valid: false, code: "LEASE_PUBLIC_KEY_INVALID", error: "Закреплённый ключ не является ключом Ed25519." };
+	}
+	let verified = false;
+	try {
+		verified = crypto.verify(null, Buffer.from(canonicalPayload, "utf8"), pubKey, sigBytes);
+	} catch {
+		verified = false;
+	}
+	if (!verified) {
+		return { valid: false, code: "LEASE_SIGNATURE_INVALID", error: "Ed25519-подпись офлайн-аренды недействительна." };
+	}
+	if (expectedLease) {
+		let parsed;
+		try {
+			parsed = JSON.parse(canonicalPayload);
+		} catch {
+			return { valid: false, code: "LEASE_PAYLOAD_MALFORMED", error: "Канонический payload офлайн-аренды не является JSON." };
+		}
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return { valid: false, code: "LEASE_PAYLOAD_MALFORMED", error: "Канонический payload офлайн-аренды должен быть объектом." };
+		}
+		const fieldsMatch =
+			parsed.leaseId === expectedLease.leaseId &&
+			parsed.clinicId === expectedLease.clinicId &&
+			parsed.deviceId === expectedLease.deviceId &&
+			parsed.legalInn === expectedLease.legalInn &&
+			Number(parsed.leaseEpoch) === Number(expectedLease.leaseEpoch) &&
+			parsed.expiresAtIso === expectedLease.expiresAtIso;
+		if (!fieldsMatch) {
+			return { valid: false, code: "LEASE_PAYLOAD_MISMATCH", error: "Поля офлайн-аренды не совпадают с подписанным payload." };
+		}
+		const signedReserves = Array.isArray(parsed.escrowReserves) ? parsed.escrowReserves : null;
+		if (!signedReserves || signedReserves.length !== expectedLease.escrowReserves.length) {
+			return { valid: false, code: "LEASE_PAYLOAD_MISMATCH", error: "Список резервов не совпадает с подписанным payload." };
+		}
+		for (let i = 0; i < signedReserves.length; i += 1) {
+			const s = signedReserves[i];
+			const e = expectedLease.escrowReserves[i];
+			if (
+				!s ||
+				s.walletSourceType !== e.walletSourceType ||
+				s.walletId !== e.walletId ||
+				toSafeKopecksInt(s.reserveKopecks) !== e.reservedKopecks
+			) {
+				return { valid: false, code: "LEASE_PAYLOAD_MISMATCH", error: "Квоты депозитов не совпадают с подписанным payload." };
+			}
+		}
+	}
+	return { valid: true };
 }
 
 function createBranchCacheLeaseDaemon(options = {}) {
@@ -112,6 +223,12 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		deviceId: typeof options.deviceId === "function" ? options.deviceId() : options.deviceId || null,
 		legalInn: typeof options.legalInn === "function" ? options.legalInn() : options.legalInn || "",
 	});
+	const getLeasePublicKeyPem = () => {
+		const raw = typeof options.leasePublicKeyPem === "function"
+			? options.leasePublicKeyPem()
+			: options.leasePublicKeyPem;
+		return typeof raw === "string" ? raw.trim() : "";
+	};
 
 	let state = readJsonDurableSync(statePath) || buildInitialLeaseState();
 	let timer = null;
@@ -174,6 +291,7 @@ function createBranchCacheLeaseDaemon(options = {}) {
 			expiresAtIso: lease?.expiresAtIso || null,
 			remainingMs,
 			signatureEd25519Present: Boolean(lease?.signatureEd25519),
+			signatureEd25519Verified: Boolean(lease?.signatureVerifiedAtIso),
 			escrowReserves: reservesWithAvailable,
 			pendingSettlementsCount: state.pendingSettlements.length,
 			lastRefreshAtIso: state.lastRefreshAtIso,
@@ -245,16 +363,66 @@ function createBranchCacheLeaseDaemon(options = {}) {
 				throw new Error(`Stale lease_epoch received (${leaseEpoch} < ${currentEpoch})`);
 			}
 
-			const reserves = normalizeEscrowReserves(leaseData.escrowReserves || leaseData.escrow_reserves || []);
-			const activeLease = {
+			const rawReserves = payload?.reserves || leaseData.escrowReserves || leaseData.escrow_reserves || [];
+			const reserves = normalizeEscrowReserves(rawReserves);
+			const issuedAtIso = String(leaseData.issuedAtIso || leaseData.issuedAt || leaseData.issued_at || "").trim();
+			const organizationId = String(leaseData.organizationId || leaseData.organization_id || "").trim();
+			const maxOfflineReceipts = Number.isInteger(Number(leaseData.maxOfflineReceipts ?? leaseData.max_offline_receipts))
+				? Number(leaseData.maxOfflineReceipts ?? leaseData.max_offline_receipts)
+				: 0;
+			const signatureEd25519 = String(
+				leaseData.ed25519SignatureB64 ||
+					leaseData.ed25519_signature_b64 ||
+					leaseData.signatureEd25519 ||
+					leaseData.signature_ed25519 ||
+					"",
+			).trim();
+			const activeLeaseCandidate = {
 				leaseId,
 				leaseEpoch,
+				organizationId,
 				clinicId: String(leaseData.clinicId || leaseData.clinic_id || identity.clinicId),
 				deviceId: String(leaseData.deviceId || leaseData.device_id || identity.deviceId),
 				legalInn: String(leaseData.legalInn || leaseData.legal_inn || identity.legalInn),
+				issuedAtIso,
 				expiresAtIso,
-				signatureEd25519: String(leaseData.signatureEd25519 || leaseData.signature_ed25519 || ""),
+				maxOfflineReceipts,
+				signatureEd25519,
 				escrowReserves: reserves,
+			};
+			const canonicalPayload =
+				typeof payload?.canonicalPayload === "string" && payload.canonicalPayload
+					? payload.canonicalPayload
+					: typeof leaseData.canonicalPayload === "string" && leaseData.canonicalPayload
+						? leaseData.canonicalPayload
+						: buildCanonicalLeaseSigningPayload(activeLeaseCandidate);
+			const pinnedPubKeyPem =
+				(typeof overrides.leasePublicKeyPem === "string" && overrides.leasePublicKeyPem.trim()) ||
+				getLeasePublicKeyPem();
+			const sigCheck = verifyBranchLeaseEd25519Signature({
+				canonicalPayload,
+				signatureB64: signatureEd25519,
+				publicKeyPem: pinnedPubKeyPem,
+				expectedLease: activeLeaseCandidate,
+			});
+			if (!sigCheck.valid) {
+				persistState({ wanOnline: true, lastError: sigCheck.code });
+				logger.warn("Rejected unverified branch offline lease (fail-closed)", {
+					code: sigCheck.code,
+					leaseId,
+				});
+				return {
+					ok: false,
+					code: sigCheck.code,
+					error: sigCheck.error,
+					status: getLeaseStatus(),
+				};
+			}
+
+			const activeLease = {
+				...activeLeaseCandidate,
+				canonicalPayload,
+				signatureVerifiedAtIso: new Date().toISOString(),
 			};
 
 			persistState({
@@ -534,5 +702,7 @@ module.exports = {
 	DEFAULT_LEASE_REFRESH_INTERVAL_MS,
 	DEFAULT_MAX_LEASE_TTL_MS,
 	toSafeKopecksInt,
+	buildCanonicalLeaseSigningPayload,
+	verifyBranchLeaseEd25519Signature,
 	createBranchCacheLeaseDaemon,
 };

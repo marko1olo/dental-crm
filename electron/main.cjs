@@ -200,12 +200,14 @@ function startRoleBasedBackgroundServices({
 	}
 
 	if (nodeRole === "branch_cache" && userDataDir) {
+		const leasePublicKeyPem = env.DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM?.trim() || undefined;
 		const branchNode = createBranchCacheFn({
 			userDataDir,
 			cloudApiBaseUrl: () => wsIdentity.clinicServerUrl || env.DENTE_CLOUD_API_URL || "",
 			clinicId: wsIdentity.clinicId,
 			deviceId: wsIdentity.deviceFingerprint,
 			authToken: () => env.DENTE_STAFF_TOKEN || "",
+			...(leasePublicKeyPem ? { leasePublicKeyPem } : {}),
 		});
 		branchNode.start();
 		handles.branchLeaseDaemon = branchNode;

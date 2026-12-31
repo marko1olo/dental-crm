@@ -66,13 +66,26 @@ const httpsOrStrictLoopbackUrl = z
 		"must be an https:// URL or loopback http:// URL without credentials",
 	);
 
-/** HTTPS URL or loopback/RFC1918 private HTTP URL without embedded credentials. */
+/** HTTPS URL or loopback/RFC1918 private HTTP URL without embedded credentials or cloud metadata hosts. */
+function isSafeMigrationProbeUrl(rawUrl) {
+	if (!isHttpsOrLoopbackPrivateUrl(rawUrl)) return false;
+	try {
+		const host = new URL(rawUrl).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+		if (host === "metadata.google.internal" || host === "metadata.goog") return false;
+		const normalized = host.startsWith("::ffff:") ? host.slice(7) : host;
+		if (/^169\.254\./.test(normalized)) return false;
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 const httpsOrLoopbackPrivateUrl = z
 	.string()
 	.max(2048)
 	.refine(
-		(v) => isHttpsOrLoopbackPrivateUrl(v),
-		"must be an https:// URL or loopback/private http:// URL without credentials",
+		(v) => isSafeMigrationProbeUrl(v),
+		"must be an https:// URL or loopback/private http:// URL without credentials or metadata hosts",
 	);
 
 /** Same-origin relative API path or safe HTTPS / loopback-private HTTP endpoint URL. */
@@ -389,15 +402,23 @@ const ipcSchemas = {
 	"dente:migration-probe-connection": z
 		.object({
 			connectorKind: stringy.optional(),
+			server: z.string().max(253).optional(),
+			instanceName: z.string().max(128).optional(),
 			host: z.string().max(253).optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			user: z.string().max(256).optional(),
 			password: z.string().max(4096).optional(),
+			token: z.string().max(4096).optional(),
 			database: z.string().max(256).optional(),
+			charset: z.enum(["WIN1251", "UTF8"]).optional(),
+			encrypt: z.boolean().optional(),
+			trustServerCertificate: z.boolean().optional(),
+			timeoutMs: z.number().int().positive().max(60_000).optional(),
+			requestTimeoutMs: z.number().int().positive().max(60_000).optional(),
 			filePath: safePath.optional(),
-			baseUrl: httpUrl.optional(),
+			baseUrl: httpsOrLoopbackPrivateUrl.optional(),
 		})
-		.passthrough(),
+		.strict(),
 	"dente:migration-restore-bak-localdb": z
 		.object({
 			bakPath: safePath,
@@ -584,7 +605,10 @@ const ipcSchemas = {
 		.optional(),
 	"dente:trust-lan-ca": z.object({
 		caCertPem: z.string().min(64).max(32_768),
-		expectedFingerprintSha256: z.string().max(128).nullable().optional(),
+		expectedFingerprintSha256: z
+			.string()
+			.trim()
+			.regex(/^[a-fA-F0-9]{64}$/, "expectedFingerprintSha256 must be exactly 64 hex characters"),
 		serverOrigin: httpUrl.nullable().optional(),
 	}),
 	"dente:warm-standby-status": z.undefined(),

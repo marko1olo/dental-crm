@@ -14,6 +14,7 @@
  *   structured `desktopLogger` diagnostics (zero silent catches).
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -24,12 +25,71 @@ const {
 } = require("../branchCacheLeaseDaemon.cjs");
 const { createDesktopLogger } = require("../desktopLogger.cjs");
 const {
+	getCachedDesktopSecrets,
+	loadOrCreateDesktopSecrets,
+} = require("../desktopSecretVault.cjs");
+const {
 	readJsonDurableSync,
+	writeBufferDurableSync,
 	writeJsonDurableSync,
 } = require("../zeroBrickFleetGuard.cjs");
 const { computeBackoffDelayMs } = require("./warmLanStandbyDaemon.cjs");
 
 const logger = createDesktopLogger("BranchCacheNodeDaemon");
+const ENTITIES_CACHE_MAGIC = Buffer.from("DENTECV1", "ascii");
+const ENTITIES_CACHE_VERSION = 0x01;
+const ENTITIES_CACHE_AAD = Buffer.from("DENTE_BRANCH_CACHE_V1", "ascii");
+const GCM_IV_BYTES = 12;
+const GCM_TAG_BYTES = 16;
+
+function deriveCacheAesKey(rawSecret) {
+	if (Buffer.isBuffer(rawSecret)) {
+		if (rawSecret.length < 32) return null;
+		return crypto.createHash("sha256").update(rawSecret).update(":branch-cache-v1").digest();
+	}
+	if (typeof rawSecret === "string") {
+		const trimmed = rawSecret.trim();
+		if (trimmed.length < 32) return null;
+		return crypto.createHash("sha256").update(trimmed, "utf8").update(":branch-cache-v1").digest();
+	}
+	return null;
+}
+
+function sealEntitiesCacheBuffer(cacheObj, aesKey) {
+	const plaintext = Buffer.from(JSON.stringify(cacheObj), "utf8");
+	const iv = crypto.randomBytes(GCM_IV_BYTES);
+	const cipher = crypto.createCipheriv("aes-256-gcm", aesKey, iv);
+	cipher.setAAD(ENTITIES_CACHE_AAD);
+	const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+	const tag = cipher.getAuthTag();
+	return Buffer.concat([ENTITIES_CACHE_MAGIC, Buffer.from([ENTITIES_CACHE_VERSION]), iv, tag, ciphertext]);
+}
+
+function unsealEntitiesCacheBuffer(fileBuf, aesKey) {
+	const minLen = ENTITIES_CACHE_MAGIC.length + 1 + GCM_IV_BYTES + GCM_TAG_BYTES + 1;
+	if (!Buffer.isBuffer(fileBuf) || fileBuf.length < minLen) {
+		throw new Error("Encrypted entities cache is truncated or malformed");
+	}
+	if (!fileBuf.subarray(0, ENTITIES_CACHE_MAGIC.length).equals(ENTITIES_CACHE_MAGIC)) {
+		throw new Error("Invalid entities cache header magic");
+	}
+	if (fileBuf[ENTITIES_CACHE_MAGIC.length] !== ENTITIES_CACHE_VERSION) {
+		throw new Error("Unsupported entities cache format version");
+	}
+	const offset = ENTITIES_CACHE_MAGIC.length + 1;
+	const iv = fileBuf.subarray(offset, offset + GCM_IV_BYTES);
+	const tag = fileBuf.subarray(offset + GCM_IV_BYTES, offset + GCM_IV_BYTES + GCM_TAG_BYTES);
+	const ciphertext = fileBuf.subarray(offset + GCM_IV_BYTES + GCM_TAG_BYTES);
+	const decipher = crypto.createDecipheriv("aes-256-gcm", aesKey, iv);
+	decipher.setAAD(ENTITIES_CACHE_AAD);
+	decipher.setAuthTag(tag);
+	const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+	const parsed = JSON.parse(plaintext);
+	if (!parsed || typeof parsed !== "object" || !parsed.entries || typeof parsed.entries !== "object") {
+		throw new Error("Decrypted entities cache has invalid shape");
+	}
+	return parsed;
+}
 
 const DEFAULT_PULL_INTERVAL_MS = 15_000;
 const DEFAULT_PULL_PAGE_LIMIT = 200;
@@ -139,8 +199,93 @@ function createBranchCacheNodeDaemon(options = {}) {
 		return typeof raw === "string" ? raw.trim() : "";
 	};
 
+	function resolveCacheAesKey() {
+		const injected = resolveOptionalValue(options.cacheEncryptionKey);
+		const derivedInjected = deriveCacheAesKey(injected);
+		if (derivedInjected) return derivedInjected;
+		const cached = getCachedDesktopSecrets(options.userDataDir);
+		const derivedCached = deriveCacheAesKey(cached?.clinicEncryptionKey);
+		if (derivedCached) return derivedCached;
+		try {
+			const loaded = loadOrCreateDesktopSecrets({
+				userDataDir: options.userDataDir,
+				safeStorage: options.safeStorage,
+				cryptoBackend: options.cryptoBackend,
+			});
+			return deriveCacheAesKey(loaded?.secrets?.clinicEncryptionKey);
+		} catch (err) {
+			logger.warn("DesktopSecretVault unavailable for branch entities cache encryption (fail-closed: no plaintext disk writes)", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return null;
+		}
+	}
+
+	let cacheEncryptedAtRest = false;
+	let cacheEncryptionError = null;
+
+	function loadInitialEntitiesCache() {
+		if (!fs.existsSync(entitiesCachePath)) {
+			cacheEncryptedAtRest = Boolean(resolveCacheAesKey());
+			return buildInitialEntitiesCache();
+		}
+		let rawBuf;
+		try {
+			rawBuf = fs.readFileSync(entitiesCachePath);
+		} catch (err) {
+			cacheEncryptionError = "CACHE_READ_FAILED";
+			logger.warn("Failed to read branch entities cache file", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return buildInitialEntitiesCache();
+		}
+		const aesKey = resolveCacheAesKey();
+		if (rawBuf.length >= ENTITIES_CACHE_MAGIC.length && rawBuf.subarray(0, ENTITIES_CACHE_MAGIC.length).equals(ENTITIES_CACHE_MAGIC)) {
+			if (!aesKey) {
+				cacheEncryptedAtRest = false;
+				cacheEncryptionError = "CACHE_ENCRYPTION_KEY_UNAVAILABLE";
+				return buildInitialEntitiesCache();
+			}
+			try {
+				const decrypted = unsealEntitiesCacheBuffer(rawBuf, aesKey);
+				cacheEncryptedAtRest = true;
+				cacheEncryptionError = null;
+				return decrypted;
+			} catch (err) {
+				cacheEncryptedAtRest = false;
+				cacheEncryptionError = "CACHE_DECRYPT_FAILED";
+				logger.warn("Failed to decrypt branch entities cache (fail-closed reset)", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+				return buildInitialEntitiesCache();
+			}
+		}
+		// Legacy plaintext JSON detected on disk: migrate immediately to AES-256-GCM or wipe without retaining plaintext PHI
+		const legacy = readJsonDurableSync(entitiesCachePath);
+		if (legacy && legacy.entries && typeof legacy.entries === "object" && aesKey) {
+			try {
+				writeBufferDurableSync(entitiesCachePath, sealEntitiesCacheBuffer(legacy, aesKey), { mode: 0o600 });
+				cacheEncryptedAtRest = true;
+				cacheEncryptionError = null;
+				logger.info("Migrated legacy plaintext entities-cache.json to AES-256-GCM");
+				return legacy;
+			} catch (err) {
+				cacheEncryptedAtRest = false;
+				cacheEncryptionError = "CACHE_MIGRATION_ENCRYPT_FAILED";
+				logger.warn("Failed to migrate legacy plaintext entities cache to AES-256-GCM", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+				return buildInitialEntitiesCache();
+			}
+		}
+		cacheEncryptedAtRest = false;
+		cacheEncryptionError = "LEGACY_PLAINTEXT_CACHE_BLOCKED";
+		logger.warn("Refusing unencrypted legacy entities-cache.json without vault encryption key");
+		return buildInitialEntitiesCache();
+	}
+
 	let syncState = readJsonDurableSync(syncStatePath) || buildInitialSyncState();
-	let entitiesCache = readJsonDurableSync(entitiesCachePath) || buildInitialEntitiesCache();
+	let entitiesCache = loadInitialEntitiesCache();
 	if (!entitiesCache.entries || typeof entitiesCache.entries !== "object") {
 		entitiesCache = buildInitialEntitiesCache();
 	}
@@ -173,7 +318,18 @@ function createBranchCacheNodeDaemon(options = {}) {
 			}
 		}
 		entitiesCache.updatedAtIso = new Date().toISOString();
-		writeJsonDurableSync(entitiesCachePath, entitiesCache);
+		const aesKey = resolveCacheAesKey();
+		if (!aesKey) {
+			cacheEncryptedAtRest = false;
+			cacheEncryptionError = "CACHE_ENCRYPTION_KEY_UNAVAILABLE";
+			logger.warn("Skipped persisting branch entities cache because AES-256-GCM vault key is unavailable (no plaintext PHI written)");
+			return false;
+		}
+		const sealed = sealEntitiesCacheBuffer(entitiesCache, aesKey);
+		writeBufferDurableSync(entitiesCachePath, sealed, { mode: 0o600 });
+		cacheEncryptedAtRest = true;
+		cacheEncryptionError = null;
+		return true;
 	}
 
 	function applyPullPayloadToCache(payload) {
@@ -536,6 +692,8 @@ function createBranchCacheNodeDaemon(options = {}) {
 			cacheDir,
 			syncStatePath,
 			entitiesCachePath,
+			cacheEncryptedAtRest,
+			cacheEncryptionError,
 			cachedEntitiesCount: Object.keys(entitiesCache.entries).length,
 			replication: {
 				...syncState,
@@ -563,6 +721,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 }
 
 module.exports = {
+	ENTITIES_CACHE_MAGIC,
 	DEFAULT_PULL_INTERVAL_MS,
 	DEFAULT_PULL_PAGE_LIMIT,
 	DEFAULT_LEASE_WARNING_THRESHOLD_MS,

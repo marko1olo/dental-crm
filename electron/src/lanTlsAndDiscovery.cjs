@@ -194,7 +194,24 @@ function buildSignedX509Cert({
 				isCa ? derSeq([derWrap(0x01, Buffer.from([0xff]))]) : derSeq([]),
 			),
 		]),
+		derSeq([
+			derOid("2.5.29.15"), // keyUsage (RFC 5280 §4.2.1.3)
+			derWrap(0x01, Buffer.from([0xff])), // critical: TRUE
+			derOctetString(
+				isCa
+					? derWrap(0x03, Buffer.from([0x01, 0x06])) // keyCertSign (bit 5) + cRLSign (bit 6), 1 unused bit
+					: derWrap(0x03, Buffer.from([0x05, 0xa0])), // digitalSignature (bit 0) + keyEncipherment (bit 2), 5 unused bits
+			),
+		]),
 	];
+	if (!isCa) {
+		extensions.push(
+			derSeq([
+				derOid("2.5.29.37"), // extKeyUsage
+				derOctetString(derSeq([derOid("1.3.6.1.5.5.7.3.1")])), // id-kp-serverAuth
+			]),
+		);
+	}
 	if (dnsNames.length > 0 || ipAddresses.length > 0) {
 		extensions.push(buildSanExtension(dnsNames, ipAddresses));
 	}
