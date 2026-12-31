@@ -50,7 +50,6 @@ body,
 	.app-shell.dente-redesign {
 		max-width: 100%;
 		overflow-x: clip !important;
-		overflow-x: hidden !important;
 	}
 
 	.app-shell.dente-redesign .workspace,

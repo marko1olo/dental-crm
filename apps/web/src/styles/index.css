@@ -39,11 +39,11 @@
 /* ── 4. COMPONENTS (UI KIT & DATAVIZ) ─────────────────────────────────────── */
 @import "../components/ui/uiPrimitives.css" layer(components);
 @import "../components/ui/charts/chartsTokens.css" layer(components);
-@import "../i18n/rtlLogical.css";
+@import "../i18n/rtlLogical.css" layer(components);
 @import "../components/schedule/roster/doctorShiftRoster.css" layer(components);
 @import "../components/schedule/chairSchedule.css" layer(components);
 @import "../components/catalog/pricelist/servicePricelist.css" layer(components);
-@import "../components/copilot/styles/copilotLiveAgent.css";
+@import "../components/copilot/styles/copilotLiveAgent.css" layer(components);
 
 /* ── 5. UTILITIES (TAILWIND v4) ───────────────────────────────────────────── */
 @import "./tailwind.css";

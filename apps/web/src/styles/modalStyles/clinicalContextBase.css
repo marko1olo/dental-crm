@@ -55,7 +55,7 @@
 
 @media (max-height: 800px) {
 	._ccm-content {
-		max-height: calc(100vh - 40px);
+		max-height: min(440px, 88dvh);
 		width: 95%;
 	}
 	._ccm-body {

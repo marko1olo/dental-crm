@@ -213,7 +213,7 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 				const req = https.request(
 					{
 						hostname: parsed.hostname,
-						port: parsed.port ? Number(parsed.port) : 4443,
+						port: parsed.port ? Number(parsed.port) : (parsed.protocol === "https:" ? 443 : 80),
 						path: `${parsed.pathname}${parsed.search}`,
 						method: "POST",
 						ca: caCertPem,
@@ -819,7 +819,7 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 					const req = https.request(
 						{
 							hostname: parsed.hostname,
-							port: parsed.port ? Number(parsed.port) : 4443,
+							port: parsed.port ? Number(parsed.port) : (parsed.protocol === "https:" ? 443 : 80),
 							path: `${parsed.pathname}${parsed.search}`,
 							method: "POST",
 							ca: caCertPem,

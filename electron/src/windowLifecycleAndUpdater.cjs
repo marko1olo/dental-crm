@@ -10,7 +10,7 @@ const { Readable } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
-const { writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+const { evaluateUpdateSafetyGate, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
 const {
 	ensureEmbeddedBackendStarted,
 	probeApiHealth,
@@ -645,6 +645,34 @@ async function installDesktopUpdate(options = {}) {
 	const pgDataDir = options.pgDataDir || (userDataDir ? path.join(userDataDir, "pgdata") : null);
 
 	try {
+		const safetyGate = evaluateUpdateSafetyGate({
+			freeDiskBytes:
+				typeof options.freeDiskBytes === "number" && Number.isFinite(options.freeDiskBytes)
+					? options.freeDiskBytes
+					: Number.MAX_SAFE_INTEGER,
+			pgdataSizeBytes:
+				typeof options.pgdataSizeBytes === "number" && Number.isFinite(options.pgdataSizeBytes)
+					? options.pgdataSizeBytes
+					: 0,
+			activeFiscalSagasCount:
+				typeof options.activeFiscalSagasCount === "number" ? options.activeFiscalSagasCount : 0,
+			activeKktPrintsCount:
+				typeof options.activeKktPrintsCount === "number" ? options.activeKktPrintsCount : 0,
+			activeOfflineLeasesCount:
+				typeof options.activeOfflineLeasesCount === "number" ? options.activeOfflineLeasesCount : 0,
+			targetVersion,
+			quarantinedVersions: Array.isArray(options.quarantinedVersions) ? options.quarantinedVersions : [],
+			bootStateCorrupted: options.bootStateCorrupted === true,
+		});
+		if (!safetyGate.allowed) {
+			return {
+				success: false,
+				stage: "safety_gate",
+				errorCode: safetyGate.code,
+				error: safetyGate.reason,
+			};
+		}
+
 		const backupFn =
 			typeof options.runPreUpdateBackup === "function"
 				? options.runPreUpdateBackup
@@ -1011,7 +1039,7 @@ async function downloadUpdateArtifactWithResume({
 			}
 		}
 
-		const response = await fetchImpl(url, { method: "GET", headers });
+		const response = await fetchImpl(url, { method: "GET", headers, redirect: "error" });
 		const responseEtag = response.headers?.get?.("etag")?.trim() || null;
 
 		if (response.status === 416 && existingBytes > 0 && attempt === 1) {

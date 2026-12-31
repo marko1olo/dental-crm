@@ -212,10 +212,13 @@
 	gap: 4px;
 	position: sticky;
 	top: 80px;
-	max-height: calc(100vh - 120px);
+	max-height: calc(100dvh - 120px);
 	overflow-y: auto;
 	scrollbar-width: thin;
 	padding-right: 4px;
+}
+.settings-catalogue-sidebar > * {
+	flex-shrink: 0;
 }
 
 .settings-catalogue-group,

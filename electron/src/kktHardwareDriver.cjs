@@ -501,7 +501,7 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 	const prepaidKop = Number(pay?.prepaidKopecks ?? 0);
 	const finalElecKop = cashKop + elecKop + prepaidKop > 0 ? elecKop : totalKop;
 
-	// Note: 0x85 extended tail (discount + tax1..4 + text 40B) is not appended until verified byte-by-byte against official Shtrikh-M PDF / fr_drv_ng.
+	// [ЗАКРЫТАЯ СПЕКА — WebTruth]: хвост команды 0x85 ШТРИХ-М (скидка + налоги 1..4 + текст 40Б) не дописывается без официальной раскладки ШТРИХ-М PDF / fr_drv_ng.
 	const closePayload = Buffer.concat([
 		framing.encodeUIntLE40(cashKop),
 		framing.encodeUIntLE40(finalElecKop),

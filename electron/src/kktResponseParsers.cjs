@@ -67,9 +67,36 @@ function tryExtractJsonFromKktBuffer(buf) {
 	}
 }
 
-function build54FzQrString({ fnSerial, fiscalDocNum, fiscalSign, totalRub, operationType }) {
+function formatQrTimestampInTimezone(date, clinicTimezone) {
+	if (typeof clinicTimezone === "string" && clinicTimezone.trim()) {
+		try {
+			const parts = new Intl.DateTimeFormat("en-GB", {
+				timeZone: clinicTimezone.trim(),
+				year: "numeric",
+				month: "2-digit",
+				day: "2-digit",
+				hour: "2-digit",
+				minute: "2-digit",
+				second: "2-digit",
+				hourCycle: "h23",
+			}).formatToParts(date);
+			const getPart = (type) => parts.find((p) => p.type === type)?.value || "00";
+			return `${getPart("year")}${getPart("month")}${getPart("day")}T${getPart("hour")}${getPart("minute")}${getPart("second")}`;
+		} catch (err) {
+			logger.warn("Invalid clinicTimezone for 54-FZ QR timestamp; falling back to UTC", {
+				clinicTimezone,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return date.toISOString().replace(/[-:]/g, "").slice(0, 15);
+}
+
+function build54FzQrString({ fnSerial, fiscalDocNum, fiscalSign, totalRub, operationType, clinicTimezone, issuedAt }) {
 	if (!fnSerial || !fiscalDocNum || !fiscalSign) return undefined;
-	const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+	const dateObj = issuedAt instanceof Date ? issuedAt : issuedAt ? new Date(issuedAt) : new Date();
+	const safeDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
+	const ts = formatQrTimestampInTimezone(safeDate, clinicTimezone);
 	const sum = typeof totalRub === "number" && Number.isFinite(totalRub) ? totalRub.toFixed(2) : "0.00";
 	const n = operationType === "income_return" || operationType === 2 ? 2 : 1;
 	return `t=${ts}&s=${sum}&fn=${fnSerial}&i=${fiscalDocNum}&fp=${fiscalSign}&n=${n}`;
@@ -87,7 +114,8 @@ function isKktTcpResponseComplete(protocol, responseData) {
 	if (responseData[0] === 0x02) {
 		if (responseData.length < 4) return false;
 		const frameLen = responseData[1];
-		if (frameLen >= 2) return responseData.length >= frameLen + 2;
+		// SHTRIH-M frame layout: STX (1) + LEN (1) + DATA (LEN) + CRC (1) = LEN + 3
+		if (frameLen >= 2) return responseData.length >= frameLen + 3;
 		return responseData.length >= 4;
 	}
 	if (responseData[0] === 0x06 && protocol !== "shtrih") return true;
@@ -188,7 +216,8 @@ function parseKktStatusFrame(protocol, responseData, latencyMs) {
 	}
 
 	const frameLen = responseData[1];
-	const expectedTotalLen = frameLen + 2;
+	// STX (1) + LEN (1) + DATA (LEN) + CRC (1) = LEN + 3
+	const expectedTotalLen = frameLen + 3;
 	if (frameLen < 2 || responseData.length < expectedTotalLen) {
 		return makeUnreachableStatus({
 			latencyMs,
@@ -305,7 +334,14 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 			? fiscalParams.qrString
 			: typeof jsonObj.qrString === "string" && jsonObj.qrString.length > 0
 				? jsonObj.qrString
-				: build54FzQrString({ fnSerial, fiscalDocNum, fiscalSign, totalRub: requestPayload?.totalRub, operationType: requestPayload?.operationType });
+				: build54FzQrString({
+						fnSerial,
+						fiscalDocNum,
+						fiscalSign,
+						totalRub: requestPayload?.totalRub,
+						operationType: requestPayload?.operationType,
+						clinicTimezone: requestPayload?.clinicTimezone,
+					});
 
 		return {
 			success: true,

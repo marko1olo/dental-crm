@@ -27,6 +27,7 @@ export const warmStandbyNodeRecordSchema = z
 		fencingEpoch: z.number().int().nonnegative(),
 		lastHeartbeatAt: z.string().min(1),
 		lastSyncedSeqId: z.number().int().nonnegative(),
+		lastMediaVaultMtimeMs: z.number().int().nonnegative().optional(),
 		lastSnapshotAt: z.string().nullable().optional(),
 		snapshotSizeBytes: z.number().int().nonnegative().nullable().optional(),
 		registeredAt: z.string().min(1),
@@ -93,6 +94,7 @@ export const warmStandbyRegisterRequestSchema = z
 		displayName: z.string().trim().min(1).max(120),
 		lanOrigin: z.string().trim().min(1).max(255),
 		role: z.enum(["primary", "warm_standby"]),
+		expectedFencingEpoch: z.number().int().positive().optional(),
 		lastSyncedSeqId: z.number().int().nonnegative().optional(),
 	})
 	.strict();
@@ -104,6 +106,7 @@ export const warmStandbyHeartbeatRequestSchema = z
 		nodeId: z.string().trim().min(2).max(128),
 		fencingEpoch: z.number().int().positive(),
 		lastSyncedSeqId: z.number().int().nonnegative(),
+		lastMediaVaultMtimeMs: z.number().int().nonnegative().optional(),
 		lanOrigin: z.string().trim().min(1).max(255).optional(),
 		lastSnapshotAt: z.string().datetime().nullable().optional(),
 		snapshotSizeBytes: z.number().int().nonnegative().nullable().optional(),
@@ -142,11 +145,15 @@ export function evaluateWarmStandbyClusterHealth(params: {
 		const deltaSec = Number.isFinite(hbMs)
 			? Math.max(0, Math.floor((nowMs - hbMs) / 1000))
 			: timeoutSec + 1;
+		const isLegacyTimestampSeq =
+			node.lastSyncedSeqId >= 1_000_000_000_000 && headSeq < 1_000_000_000_000;
 		return {
 			...node,
 			secondsSinceHeartbeat: deltaSec,
 			isAlive: deltaSec <= timeoutSec && node.fencingEpoch === params.state.fencingEpoch,
-			replicationLagSeq: Math.max(0, headSeq - node.lastSyncedSeqId),
+			replicationLagSeq: isLegacyTimestampSeq
+				? headSeq
+				: Math.max(0, headSeq - node.lastSyncedSeqId),
 		};
 	};
 

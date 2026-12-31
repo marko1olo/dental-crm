@@ -34,7 +34,7 @@
 #payment-checkout-bar,
 .payment-checkout-bar {
 	position: fixed !important;
-	bottom: 0 !important;
+	bottom: 0;
 	left: var(--sidebar-width, 200px) !important;
 	right: 0 !important;
 	width: auto !important;
@@ -77,7 +77,7 @@
 	#payment-checkout-bar,
 	.payment-checkout-bar {
 		left: 0 !important;
-		bottom: calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px)) !important;
+		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
 		z-index: 45 !important;
 	}
 }

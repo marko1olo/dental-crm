@@ -32,7 +32,7 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 	/^https:\/\/(?:[a-z0-9-]+\.)+lan\.dentecrm\.ru(?::\d+)?$/i,
 ];
 
-const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "atol_v3", "shtrih"]);
+const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "shtrih"]);
 
 function isPrivateOrLoopbackIpv4(ip) {
 	const parts = ip.split(".").map((p) => Number(p));
@@ -511,6 +511,20 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-escpos") {
 				const body = await readJsonBody(req);
+				if (!isPlainObject(body)) {
+					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin);
+					return;
+				}
+				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
+					if (!isAllowedKktHost(String(body.host))) {
+						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
+						return;
+					}
+					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
+						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+						return;
+					}
+				}
 				const result = await activePrinterBridge.printEscPosReceipt(body);
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
@@ -518,6 +532,20 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-label") {
 				const body = await readJsonBody(req);
+				if (!isPlainObject(body)) {
+					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin);
+					return;
+				}
+				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
+					if (!isAllowedKktHost(String(body.host))) {
+						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
+						return;
+					}
+					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
+						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+						return;
+					}
+				}
 				const rawBytes = body.rawBase64
 					? Buffer.from(String(body.rawBase64), "base64")
 					: undefined;

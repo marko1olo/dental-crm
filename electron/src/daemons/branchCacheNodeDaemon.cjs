@@ -272,15 +272,29 @@ function createBranchCacheNodeDaemon(options = {}) {
 			} catch (err) {
 				cacheEncryptedAtRest = false;
 				cacheEncryptionError = "CACHE_MIGRATION_ENCRYPT_FAILED";
-				logger.warn("Failed to migrate legacy plaintext entities cache to AES-256-GCM", {
+				try {
+					fs.unlinkSync(entitiesCachePath);
+				} catch (unlinkErr) {
+					logger.warn("Failed to remove legacy plaintext entities-cache.json after encrypt failure", {
+						error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+					});
+				}
+				logger.warn("Failed to migrate legacy plaintext entities cache to AES-256-GCM; plaintext file removed", {
 					error: err instanceof Error ? err.message : String(err),
 				});
 				return buildInitialEntitiesCache();
 			}
 		}
+		try {
+			fs.unlinkSync(entitiesCachePath);
+		} catch (unlinkErr) {
+			logger.warn("Failed to wipe unencrypted legacy entities-cache.json", {
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
+		}
 		cacheEncryptedAtRest = false;
 		cacheEncryptionError = "LEGACY_PLAINTEXT_CACHE_BLOCKED";
-		logger.warn("Refusing unencrypted legacy entities-cache.json without vault encryption key");
+		logger.warn("Removed unencrypted legacy entities-cache.json because vault encryption key is unavailable");
 		return buildInitialEntitiesCache();
 	}
 

@@ -137,7 +137,7 @@
 		width: 100% !important;
 		-webkit-overflow-scrolling: touch !important;
 		overscroll-behavior-y: contain !important;
-		padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px) !important;
+		padding-bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 4px);
 	}
 	.app-shell.dente-redesign .workspace > *,
 	.work-grid,

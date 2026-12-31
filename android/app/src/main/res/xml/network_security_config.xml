@@ -23,11 +23,10 @@
         </trust-anchors>
     </domain-config>
 
-    <!-- Allow HTTP strictly for local loopbacks (never LAN hostnames in release) -->
+    <!-- Allow HTTP strictly for local loopbacks (emulator 10.0.2.2 is isolated in src/debug/res/xml/network_security_config.xml) -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
     </domain-config>
 
     <!-- User-installed CAs are trusted ONLY when android:debuggable is true.

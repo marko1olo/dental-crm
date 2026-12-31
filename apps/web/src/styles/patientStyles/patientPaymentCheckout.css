@@ -21,7 +21,7 @@
 	#payment-checkout-bar,
 	.payment-checkout-bar {
 		position: fixed !important;
-		bottom: calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px)) !important;
+		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
 		left: 0 !important;
 		right: 0 !important;
 		z-index: 45 !important;

@@ -70,13 +70,25 @@ function buildInitialLeaseState() {
 	};
 }
 
-function normalizeEscrowReserves(rawReserves) {
+const CANONICAL_WALLET_SOURCE_TYPES = new Set(["family_group", "patient_advance"]);
+
+function normalizeWalletSourceType(rawType, { allowLegacyAlias = false } = {}) {
+	const cleaned = String(rawType || "").trim();
+	if (CANONICAL_WALLET_SOURCE_TYPES.has(cleaned)) return cleaned;
+	if (allowLegacyAlias && cleaned === "family_deposit") return "family_group";
+	return null;
+}
+
+function normalizeEscrowReserves(rawReserves, options = {}) {
 	if (!Array.isArray(rawReserves)) return [];
 	const normalized = [];
 	for (const item of rawReserves) {
 		if (!item || typeof item !== "object") continue;
 		const walletId = String(item.walletId || item.wallet_id || "").trim();
-		const walletSourceType = String(item.walletSourceType || item.wallet_source_type || "family_deposit").trim();
+		const walletSourceType = normalizeWalletSourceType(
+			item.walletSourceType || item.wallet_source_type || "family_group",
+			options,
+		);
 		const sourceLegalInn = String(item.sourceLegalInn || item.source_legal_inn || "").trim();
 		const reservedKopecks = toSafeKopecksInt(
 			item.reservedKopecks ??
@@ -87,7 +99,7 @@ function normalizeEscrowReserves(rawReserves) {
 				item.offline_spend_reserve_kopecks,
 		);
 		const spentOfflineKopecks = toSafeKopecksInt(item.spentOfflineKopecks ?? item.spent_offline_kopecks ?? 0);
-		if (!walletId || reservedKopecks === null || spentOfflineKopecks === null) continue;
+		if (!walletId || !walletSourceType || reservedKopecks === null || spentOfflineKopecks === null) continue;
 		normalized.push({
 			walletSourceType,
 			walletId,
@@ -97,6 +109,20 @@ function normalizeEscrowReserves(rawReserves) {
 		});
 	}
 	return normalized;
+}
+
+function normalizeEscrowRequests(rawRequests) {
+	if (!Array.isArray(rawRequests)) return [];
+	const out = [];
+	for (const item of rawRequests) {
+		if (!item || typeof item !== "object") continue;
+		const walletSourceType = normalizeWalletSourceType(item.walletSourceType);
+		const walletId = String(item.walletId || "").trim();
+		const requestedReserveKopecks = toSafeKopecksInt(item.requestedReserveKopecks ?? item.reserveKopecks);
+		if (!walletSourceType || !walletId || requestedReserveKopecks === null) continue;
+		out.push({ walletSourceType, walletId, requestedReserveKopecks });
+	}
+	return out;
 }
 
 /**
@@ -231,6 +257,27 @@ function createBranchCacheLeaseDaemon(options = {}) {
 	};
 
 	let state = readJsonDurableSync(statePath) || buildInitialLeaseState();
+	if (state.activeLease && Array.isArray(state.activeLease.escrowReserves)) {
+		state = {
+			...state,
+			activeLease: {
+				...state.activeLease,
+				escrowReserves: normalizeEscrowReserves(state.activeLease.escrowReserves, { allowLegacyAlias: true }),
+			},
+		};
+	}
+	if (Array.isArray(state.pendingSettlements)) {
+		state = {
+			...state,
+			pendingSettlements: state.pendingSettlements
+				.map((entry) => {
+					const walletSourceType = normalizeWalletSourceType(entry?.walletSourceType, { allowLegacyAlias: true });
+					if (!walletSourceType) return null;
+					return { ...entry, walletSourceType };
+				})
+				.filter(Boolean),
+		};
+	}
 	let timer = null;
 	let isBusy = false;
 	let stopped = false;
@@ -332,14 +379,28 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		if (typeof timeout.unref === "function") timeout.unref();
 
 		try {
+			const rawTtlMinutes =
+				overrides.ttlMinutes ??
+				options.ttlMinutes ??
+				Math.floor(DEFAULT_MAX_LEASE_TTL_MS / 60_000);
+			const ttlMinutes = Math.min(1440, Math.max(15, Math.round(Number(rawTtlMinutes) || 240)));
+			const rawMaxReceipts = overrides.maxOfflineReceipts ?? options.maxOfflineReceipts ?? 500;
+			const requestedMaxOfflineReceipts = Math.min(5000, Math.max(1, Math.round(Number(rawMaxReceipts) || 500)));
+			const rawEscrowRequests =
+				overrides.escrowRequests ??
+				(typeof options.escrowRequests === "function" ? options.escrowRequests() : options.escrowRequests) ??
+				[];
+			const escrowRequests = normalizeEscrowRequests(rawEscrowRequests);
+
 			const res = await fetchFn(`${baseUrl}/api/sync/branch-lease/refresh`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
 					clinicId: identity.clinicId,
 					deviceId: identity.deviceId,
-					legalInn: identity.legalInn,
-					requestedTtlSeconds: Math.floor(DEFAULT_MAX_LEASE_TTL_MS / 1000),
+					ttlMinutes,
+					maxOfflineReceipts: requestedMaxOfflineReceipts,
+					escrowRequests,
 				}),
 				signal: controller.signal,
 			});
@@ -449,13 +510,21 @@ function createBranchCacheLeaseDaemon(options = {}) {
 	 * Never blocks cash/card checkout if quota is exhausted; returns honest `ESCROW_QUOTA_EXCEEDED`.
 	 */
 	function consumeOfflineEscrow({
-		walletSourceType = "family_deposit",
+		walletSourceType = "family_group",
 		walletId,
 		sourceLegalInn,
 		amountKopecks,
 		clientMutationId,
 		nowMs = Date.now(),
 	}) {
+		const canonicalSourceType = normalizeWalletSourceType(walletSourceType);
+		if (!canonicalSourceType) {
+			return {
+				ok: false,
+				code: "INVALID_WALLET_SOURCE_TYPE",
+				error: "Поддерживаются только кошельки family_group и patient_advance.",
+			};
+		}
 		const safeAmount = toSafeKopecksInt(amountKopecks);
 		if (!safeAmount || safeAmount <= 0) {
 			return { ok: false, code: "INVALID_AMOUNT_KOPECKS", error: "Сумма списания должна быть положительным целым числом копеек." };
@@ -490,7 +559,7 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		}
 
 		const targetIdx = lease.escrowReserves.findIndex(
-			(r) => r.walletId === walletId && r.walletSourceType === walletSourceType,
+			(r) => r.walletId === walletId && r.walletSourceType === canonicalSourceType,
 		);
 		if (targetIdx === -1) {
 			return {
@@ -526,7 +595,7 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		);
 		const settlementEntry = {
 			clientMutationId: cleanMutationId,
-			walletSourceType,
+			walletSourceType: canonicalSourceType,
 			walletId,
 			sourceLegalInn: reserve.sourceLegalInn || lease.legalInn,
 			amountKopecks: safeAmount,
@@ -577,16 +646,25 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		if (typeof timeout.unref === "function") timeout.unref();
 
 		try {
+			const mutations = batch.map((s) => {
+				const canonicalType = normalizeWalletSourceType(s.walletSourceType, { allowLegacyAlias: true });
+				if (!canonicalType) {
+					throw new Error(`Invalid walletSourceType for offline lease settle: ${String(s.walletSourceType)}`);
+				}
+				return {
+					mutationId: s.clientMutationId,
+					walletSourceType: canonicalType,
+					walletId: s.walletId,
+					spentKopecks: s.amountKopecks,
+				};
+			});
 			const res = await fetchFn(`${baseUrl}/api/sync/branch-lease/settle`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
 					leaseId: state.activeLease.leaseId,
-					leaseEpoch: state.activeLease.leaseEpoch,
-					clinicId: state.activeLease.clinicId,
-					deviceId: state.activeLease.deviceId,
-					settledMutationIds: mutationIds,
-					settlements: batch,
+					mutations,
+					releaseUnusedEscrow: overrides.releaseUnusedEscrow !== false,
 				}),
 				signal: controller.signal,
 			});

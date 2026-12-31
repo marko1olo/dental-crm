@@ -21,14 +21,22 @@ import {
 	branchDepositEscrowReserves,
 	branchOfflineLeases,
 } from "../../db/schema/v3F1F2FiscalAndFleet.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 
-interface LeaseKeypairBundle {
+export interface LeaseKeypairBundle {
 	readonly keyId: string;
 	readonly privateKey: KeyObject;
 	readonly publicKeyPem: string;
 }
 
 let cachedKeypair: LeaseKeypairBundle | null = null;
+
+/**
+ * Explicit DI hook for lease Ed25519 keypair provisioning (or reset in tests).
+ */
+export function configureLeaseSigningBundle(bundle: LeaseKeypairBundle | null): void {
+	cachedKeypair = bundle;
+}
 
 function getLeaseSigningBundle(): LeaseKeypairBundle {
 	if (cachedKeypair) return cachedKeypair;
@@ -44,6 +52,14 @@ function getLeaseSigningBundle(): LeaseKeypairBundle {
 		}).toString();
 		cachedKeypair = { keyId: envKeyId, privateKey, publicKeyPem };
 		return cachedKeypair;
+	}
+
+	if (!namedDevelopmentModeActive()) {
+		throw new HybridBranchLeaseError(
+			"LEASE_SIGNING_PRIVATE_KEY_MISSING",
+			"Не настроен приватный ключ Ed25519 для подписи офлайн-аренды филиалов (DENTE_LEASE_SIGNING_PRIVATE_KEY_PEM).",
+			503,
+		);
 	}
 
 	const pair = generateKeyPairSync("ed25519");

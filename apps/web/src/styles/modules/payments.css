@@ -1,7 +1,7 @@
 /* apps/web/src/styles/modules/payments.css
  * DENTE Dental CRM — Cashier & Payment Capture Ergonomics (Mandates 8c, 8e, 8n)
  * Provides 2-level payment panel styling, desktop 32-36px density,
- * and 40-44px mobile touch ergonomics.
+ * and 48px mobile touch ergonomics.
  */
 
 .payment-methods-toolbar {
@@ -60,30 +60,32 @@
 	color: var(--ink);
 }
 
-/* Mobile Cashier Ergonomics (pointer: coarse / max-width: 640px) */
+/* Mobile Cashier Ergonomics (max-width: 640px, Apple HIG >=48px targets) */
 @media (max-width: 640px) {
 	.payment-methods-toolbar {
-		grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-		gap: 4px !important;
-		margin-bottom: 6px !important;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		margin-bottom: 8px;
 	}
 
 	.payment-methods-toolbar .quick-chip {
-		min-height: 42px !important;
-		height: 42px !important;
-		padding: 2px 4px !important;
-		font-size: 11px !important;
-		border-radius: 8px !important;
+		min-height: 48px;
+		height: auto;
+		padding: 8px 10px;
+		font-size: 14px;
+		line-height: 1.25;
+		white-space: normal;
+		border-radius: 10px;
 	}
 
 	.payment-options-accordion {
-		padding: 6px 10px !important;
-		margin-top: 4px !important;
-		margin-bottom: 4px !important;
+		padding: 8px 12px;
+		margin-top: 6px;
+		margin-bottom: 6px;
 	}
 
 	.payment-options-summary {
-		min-height: 36px;
-		font-size: 11.5px;
+		min-height: 44px;
+		font-size: 13px;
 	}
 }

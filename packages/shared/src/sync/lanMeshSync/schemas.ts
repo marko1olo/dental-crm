@@ -4,7 +4,7 @@ import { z } from "zod";
 // 1. Zod Schemas & Domain Types (Layer 0)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const lanMeshRoleSchema = z.enum(["master", "doctor", "reception", "admin"]);
+export const lanMeshRoleSchema = z.enum(["master", "doctor", "assistant", "reception", "admin"]);
 export type LanMeshRole = z.infer<typeof lanMeshRoleSchema>;
 
 export const lanMeshNodeStatusSchema = z.enum([

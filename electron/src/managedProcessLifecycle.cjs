@@ -361,6 +361,15 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		ctx.supervisorState.managedPg?.pgDataDir ||
 		(options.userDataDir ? path.join(options.userDataDir, "pgdata") : null);
 	const pgPostmasterPid = pgDataDirForPid ? readPostmasterPid(pgDataDirForPid) : null;
+	const leaseSigningPublicKeyPem = String(
+		options.leaseSigningPublicKeyPem || baseEnv.DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM || "",
+	).trim();
+	const leaseSigningPrivateKeyPem = String(
+		options.leaseSigningPrivateKeyPem || baseEnv.DENTE_LEASE_SIGNING_PRIVATE_KEY_PEM || "",
+	).trim();
+	const snapshotPublicKeyPem = String(
+		options.snapshotPublicKeyPem || baseEnv.DENTE_SNAPSHOT_PUBLIC_KEY_PEM || "",
+	).trim();
 	const childEnv = {
 		...baseEnv,
 		ELECTRON_RUN_AS_NODE: "1",
@@ -375,6 +384,9 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		...(pgPostmasterPid ? { DENTE_PG_PID: String(pgPostmasterPid) } : {}),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
 		DENTE_DESKTOP_ATTESTATION_SECRET: desktopAttestationSecret,
+		...(leaseSigningPublicKeyPem ? { DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM: leaseSigningPublicKeyPem } : {}),
+		...(leaseSigningPrivateKeyPem ? { DENTE_LEASE_SIGNING_PRIVATE_KEY_PEM: leaseSigningPrivateKeyPem } : {}),
+		...(snapshotPublicKeyPem ? { DENTE_SNAPSHOT_PUBLIC_KEY_PEM: snapshotPublicKeyPem } : {}),
 		...(hwAgentBaseUrl ? { DENTE_HW_AGENT_URL: hwAgentBaseUrl } : {}),
 		...(hwAgentToken ? { DENTE_HW_AGENT_TOKEN: hwAgentToken } : {}),
 		...(defaultDropzonePath ? { DENTAL_DROPZONE_PATH: defaultDropzonePath } : {}),

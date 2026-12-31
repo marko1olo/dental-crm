@@ -70,6 +70,7 @@ const warmStandbyNodeViewDtoSchema = z.object({
 	fencingEpoch: z.number(),
 	lastHeartbeatAt: z.string(),
 	lastSyncedSeqId: z.number(),
+	lastMediaVaultMtimeMs: z.number().optional(),
 	lastSnapshotAt: z.string().nullable().optional(),
 	snapshotSizeBytes: z.number().nullable().optional(),
 	registeredAt: z.string(),

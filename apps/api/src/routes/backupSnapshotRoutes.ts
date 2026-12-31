@@ -2,9 +2,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { warmStandbyClusterPersistedStateSchema } from "@dental/shared";
 import { definePublicRoute } from "../core/routeFactories.js";
+import { withTenantReadCtx } from "../db/rls.js";
+import { clinicSettingsV2, syncChangeLog } from "../db/schema/index.js";
+import { WARM_STANDBY_SETTING_KEY } from "../services/sync/warmLanStandbyService.js";
 import { backupsDirectory } from "../services/backup/backupCryptoUtils.js";
 import {
 	getMediaManifestPathForArchive,
@@ -42,10 +47,58 @@ const logger = createApiLogger("backupSnapshotRoutes");
 const STANDBY_PULL_TOKEN_ENV = "DENTE_WARM_STANDBY_PULL_TOKEN";
 const STANDBY_ORG_ID_ENV = "DENTE_WARM_STANDBY_ORGANIZATION_ID";
 const SNAPSHOT_SIGNING_KEY_ENV = "DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM";
-const PRIMARY_FENCING_EPOCH = 1;
 const MIN_PULL_TOKEN_LENGTH = 24;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const MAX_MEDIA_MANIFEST_BYTES = 64 * 1024 * 1024;
+
+interface StandbyClusterMeta {
+	readonly ok: true;
+	readonly fencingEpoch: number;
+	readonly dbChangeLogSeqId: number;
+}
+
+async function readStandbyClusterSnapshotMeta(
+	organizationId: string,
+): Promise<StandbyClusterMeta | { readonly ok: false; readonly code: string; readonly message: string }> {
+	return await withTenantReadCtx(organizationId, async (tx) => {
+		const [settingsRow] = await tx
+			.select({ valueJson: clinicSettingsV2.valueJson })
+			.from(clinicSettingsV2)
+			.where(
+				and(
+					eq(clinicSettingsV2.organizationId, organizationId),
+					eq(clinicSettingsV2.scopeType, "org"),
+					eq(clinicSettingsV2.scopeId, organizationId),
+					eq(clinicSettingsV2.settingKey, WARM_STANDBY_SETTING_KEY),
+				),
+			)
+			.limit(1);
+
+		let fencingEpoch = 1;
+		if (settingsRow?.valueJson) {
+			const parsed = warmStandbyClusterPersistedStateSchema.safeParse(settingsRow.valueJson);
+			if (!parsed.success) {
+				return {
+					ok: false as const,
+					code: "STANDBY_STATE_CORRUPTED",
+					message: "Состояние кластера резервирования повреждено — выдача снапшота остановлена (fail closed).",
+				};
+			}
+			fencingEpoch = parsed.data.fencingEpoch;
+		}
+
+		const [seqRow] = await tx
+			.select({
+				headSeq: sql<string>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::text`,
+			})
+			.from(syncChangeLog)
+			.where(eq(syncChangeLog.organizationId, organizationId));
+		const parsedSeq = Number.parseInt(seqRow?.headSeq ?? "0", 10);
+		const dbChangeLogSeqId = Number.isFinite(parsedSeq) && parsedSeq >= 0 ? parsedSeq : 0;
+
+		return { ok: true as const, fencingEpoch, dbChangeLogSeqId };
+	});
+}
 
 const deltaQuerySchema = z
 	.object({
@@ -278,10 +331,20 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
+			const clusterMeta = await readStandbyClusterSnapshotMeta(organizationId);
+			if (!clusterMeta.ok) {
+				return reply.code(503).send({
+					ok: false,
+					error: clusterMeta.code,
+					message: clusterMeta.message,
+				});
+			}
+
 			const snapshotSha256 = result.sha256 ?? (await sha256FileStreaming(result.filePath));
 			reply.header("content-type", "application/octet-stream");
 			reply.header("x-dente-snapshot-sha256", snapshotSha256);
-			reply.header("x-dente-fencing-epoch", String(PRIMARY_FENCING_EPOCH));
+			reply.header("x-dente-fencing-epoch", String(clusterMeta.fencingEpoch));
+			reply.header("x-dente-db-change-log-seq-id", String(clusterMeta.dbChangeLogSeqId));
 
 			if (signingKeyResult.status === "ready") {
 				// Клиент (warmLanStandbyDaemon.cjs) проверяет Ed25519-подпись
@@ -398,16 +461,27 @@ export function registerBackupSnapshotRoutes(
 				relativePath: entry.relativePath,
 				downloadUrl: `/api/backup/media-vault/chunks/${entry.sha256}`,
 			}));
-			const nextSeqId = selectedEntries.reduce(
+			const nextMediaVaultMtimeMs = selectedEntries.reduce(
 				(max, entry) => Math.max(max, Math.trunc(entry.mtimeMs)),
 				sinceSeq,
 			);
+			const clusterMeta = await readStandbyClusterSnapshotMeta(organizationId);
+			if (!clusterMeta.ok) {
+				return reply.code(503).send({
+					ok: false,
+					error: clusterMeta.code,
+					message: clusterMeta.message,
+				});
+			}
 
 			return reply.code(200).send({
 				ok: true,
 				organizationId,
 				sinceSeq,
-				nextSeqId,
+				nextSeqId: nextMediaVaultMtimeMs,
+				nextMediaVaultMtimeMs,
+				currentDbChangeLogSeqId: clusterMeta.dbChangeLogSeqId,
+				fencingEpoch: clusterMeta.fencingEpoch,
 				hasMore: selectedEntries.length < pendingEntries.length,
 				items,
 			});

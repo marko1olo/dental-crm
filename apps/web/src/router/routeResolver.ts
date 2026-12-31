@@ -85,13 +85,24 @@ function extractTokenAndParams(rawSearch: string, rawHash: string): {
 		});
 	}
 	if (decodedSubFromPath) {
-		const isPatientPathId =
-			(token === "patients" || token === "patients-list") &&
-			!decodedSubFromPath.includes("/") &&
-			!KNOWN_PATIENT_SUBTABS.has(subFromPathLower);
-		if (isPatientPathId) {
-			if (!params.has("patientId") && !params.has("patient_id") && !params.has("id")) {
-				params.set("patientId", decodedSubFromPath);
+		const isPatientsToken = token === "patients" || token === "patients-list";
+		if (isPatientsToken) {
+			const segments = decodedSubFromPath.split("/").filter(Boolean);
+			const firstSeg = segments[0] ?? "";
+			const firstLower = firstSeg.toLowerCase();
+			if (segments.length >= 2 && !KNOWN_PATIENT_SUBTABS.has(firstLower)) {
+				if (!params.has("patientId") && !params.has("patient_id") && !params.has("id")) {
+					params.set("patientId", firstSeg);
+				}
+				if (!params.has("subTab")) {
+					params.set("subTab", segments.slice(1).join("/").toLowerCase());
+				}
+			} else if (segments.length === 1 && !KNOWN_PATIENT_SUBTABS.has(firstLower)) {
+				if (!params.has("patientId") && !params.has("patient_id") && !params.has("id")) {
+					params.set("patientId", firstSeg);
+				}
+			} else if (!params.has("subTab")) {
+				params.set("subTab", subFromPathLower);
 			}
 		} else if (!params.has("subTab")) {
 			params.set("subTab", subFromPathLower);
@@ -276,7 +287,7 @@ function resolvePrimaryViewFromToken(
 		case "prices":
 		case "services-catalog":
 		case "catalog":
-			return { view: "pricelist", subTab, entityId };
+			return { view: "pricelist", subTab: subTab ?? "prices", entityId };
 		case "settings":
 		case "access":
 		case "rbac":
@@ -917,6 +928,13 @@ export function buildClinicHashUrl(route: {
 	readonly toothFdi?: number | undefined;
 	readonly dentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
 	readonly studio?: WorkspaceOverlayStudio["kind"] | null | undefined;
+	readonly invoiceId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly docId?: string | undefined;
+	readonly shiftId?: string | undefined;
+	readonly initialTab?: string | undefined;
+	readonly amountRub?: number | undefined;
+	readonly studioParams?: Readonly<Record<string, string | number | boolean | undefined>> | undefined;
 }): string {
 	const hashBase = route.studio ? `#${route.studio.replace(/_/g, "-")}` : `#${route.view.replace(/_/g, "-")}`;
 	const params = new URLSearchParams();
@@ -929,6 +947,20 @@ export function buildClinicHashUrl(route: {
 	if (route.dentitionMode && route.dentitionMode !== "adult") {
 		params.set("dentition", route.dentitionMode);
 	}
+	if (route.invoiceId) params.set("invoiceId", route.invoiceId);
+	if (route.visitId) params.set("visitId", route.visitId);
+	if (route.docId) params.set("docId", route.docId);
+	if (route.shiftId) params.set("shiftId", route.shiftId);
+	if (route.initialTab) params.set("initialTab", route.initialTab);
+	if (typeof route.amountRub === "number" && Number.isFinite(route.amountRub)) {
+		params.set("amountRub", String(route.amountRub));
+	}
+	if (route.studioParams) {
+		for (const [k, v] of Object.entries(route.studioParams)) {
+			if (v === undefined || v === "" || params.has(k)) continue;
+			params.set(k, String(v));
+		}
+	}
 	const qs = params.toString();
 	return qs ? `${hashBase}?${qs}` : hashBase;
 }
@@ -939,12 +971,91 @@ export function buildClinicHashUrl(route: {
  * чтобы закрытая крестиком модалка не воскресала на F5 или `hashchange`.
  */
 export const STUDIO_QUERY_FLAGS = [
+	"patientCard",
+	"patient_card",
+	"cashbox",
+	"cashbox_ssot",
+	"checkout",
+	"kassa",
+	"cashier",
+	"quickBooking",
+	"quick_booking",
+	"outpatient_card",
+	"emr_record",
+	"odontogram",
+	"perio",
+	"psr",
+	"endo",
+	"endodontics",
+	"root_canals",
+	"surgery",
+	"implant",
+	"orthopedics",
+	"crowns",
+	"ortho",
+	"orthodontics",
+	"ortho-inbox",
+	"dsd",
+	"dsd2",
+	"smile-design",
+	"gnathology",
+	"tmj",
+	"hygiene",
+	"cleaning",
+	"pediatric",
+	"children",
+	"diploma",
+	"bravery",
+	"photo",
+	"photo-protocol",
+	"photo-qr",
+	"rvg-capture",
 	"consent",
+	"consents",
+	"ukep",
+	"cryptopro",
 	"egisz",
 	"remd",
 	"semd",
 	"certificates",
 	"egisz-certificates",
+	"egisz_certificates",
+	"insurance",
+	"dms",
+	"loyalty",
+	"bonuses",
+	"sanpin",
+	"sterilization",
+	"autoclave",
+	"telephony",
+	"calls",
+	"softphone",
+	"incoming",
+	"recalls",
+	"rx",
+	"prescriptions",
+	"prescription",
+	"warranty",
+	"warranty-passport",
+	"warranty_passport",
+	"knowledge_base",
+	"knowledge-base",
+	"help",
+	"waitlist-matches",
+	"waitlist_matches",
+	"tomorrow-reminders",
+	"reminders",
+	"clinical-bundles",
+	"clinical_bundles",
+	"payroll",
+	"doctor-payroll",
+	"doctor_payroll",
+	"executive_payroll",
+	"booking",
+	"online_booking",
+	"public_booking",
+	"demo_case",
+	"demo-case",
 	"emergency",
 	"antishock",
 	"cbct",
@@ -968,8 +1079,12 @@ export const STUDIO_QUERY_FLAGS = [
 	"rapid-onboarding",
 	"shift-journal",
 	"shift-closing",
+	"shift_close",
+	"shift_closing",
 	"z-report",
+	"z_report",
 	"zreport",
+	"copilot",
 ] as const;
 
 /**
@@ -1004,6 +1119,25 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 	const hashParams = new URLSearchParams(qIndex >= 0 ? cleanedHash.slice(qIndex + 1) : "");
 	for (const key of STUDIO_QUERY_FLAGS) hashParams.delete(key);
 	hashParams.delete("view");
+	if (
+		current.entityId &&
+		!hashParams.has("patientId") &&
+		!hashParams.has("patient_id") &&
+		!hashParams.has("id") &&
+		!searchParams.has("patientId") &&
+		!searchParams.has("patient_id") &&
+		!searchParams.has("id")
+	) {
+		hashParams.set("patientId", current.entityId);
+	}
+	if (
+		current.subTab &&
+		!hashParams.has("subTab") &&
+		!searchParams.has("subTab") &&
+		nextViewToken !== "marketing"
+	) {
+		hashParams.set("subTab", current.subTab);
+	}
 	const hashQs = hashParams.toString();
 
 	const nextHash = `#${nextViewToken}${hashQs ? `?${hashQs}` : ""}`;

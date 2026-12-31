@@ -450,24 +450,26 @@
 		flex-shrink: 0 !important;
 	}
 	.payment-methods-toolbar {
-		margin-bottom: 6px !important;
-		display: grid !important;
-		grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-		gap: 4px !important;
+		margin-bottom: 8px;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
 	}
 	.payment-methods-toolbar .quick-chip {
-		min-height: 42px !important;
-		height: 42px !important;
-		padding: 2px 4px !important;
-		font-size: 11px !important;
-		justify-content: center !important;
-		text-align: center !important;
+		min-height: 48px;
+		height: auto;
+		padding: 8px 10px;
+		font-size: 14px;
+		line-height: 1.25;
+		white-space: normal;
+		justify-content: center;
+		text-align: center;
 	}
 	#payment-capture #payment-checkout-bar,
 	#payment-checkout-bar,
 	.payment-checkout-bar {
 		position: fixed !important;
-		bottom: calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px)) !important;
+		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
 		left: 0 !important;
 		right: 0 !important;
 		background: var(--paper) !important;

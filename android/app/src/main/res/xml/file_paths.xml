@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="dente_external_files" path="." />
-    <cache-path name="dente_cache_files" path="." />
-    <files-path name="dente_internal_files" path="." />
+    <external-path name="dente_external_exports" path="exports/" />
+    <external-path name="dente_external_camera" path="camera/" />
+    <cache-path name="dente_cache_exports" path="exports/" />
+    <cache-path name="dente_cache_camera" path="camera/" />
+    <files-path name="dente_shared_files" path="shared/" />
 </paths>

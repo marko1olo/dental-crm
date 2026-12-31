@@ -526,34 +526,52 @@ export async function submitAutoJoinPin(
 				};
 			}
 
-			let caTrusted = false;
-			if (
-				caCertPem &&
+			const hasDesktopCaTrustBridge =
 				typeof window !== "undefined" &&
 				window.denteDesktopNative &&
-				typeof window.denteDesktopNative.trustLanCaCertificate === "function"
-			) {
-				if (!/^[0-9a-f]{64}$/i.test(caFingerprintSha256)) {
-					return {
-						ok: false,
-						message:
-							"Главный компьютер не передал контрольный отпечаток сертификата — обновите код подключения и повторите.",
-					};
+				typeof window.denteDesktopNative.trustLanCaCertificate === "function";
+			const isHttpsOrigin = /^https:\/\//i.test(candidate);
+
+			let caTrusted = false;
+			if (hasDesktopCaTrustBridge) {
+				if (!caCertPem) {
+					if (isHttpsOrigin) {
+						return {
+							ok: false,
+							message:
+								"Главный компьютер не передал сертификат безопасности локальной сети — обновите код подключения и повторите.",
+						};
+					}
+					logger.warn("[lanConnectionHelpers] Auto-join succeeded over non-HTTPS origin without LAN CA cert", {
+						candidate,
+					});
+				} else {
+					if (!/^[0-9a-f]{64}$/i.test(caFingerprintSha256)) {
+						return {
+							ok: false,
+							message:
+								"Главный компьютер не передал контрольный отпечаток сертификата — обновите код подключения и повторите.",
+						};
+					}
+					const trustRes = await window.denteDesktopNative.trustLanCaCertificate({
+						caCertPem,
+						expectedFingerprintSha256: caFingerprintSha256,
+						serverOrigin: candidate,
+					});
+					if (!trustRes.ok) {
+						return {
+							ok: false,
+							message:
+								trustRes.error ||
+								"Не удалось проверить сертификат главного компьютера клиники.",
+						};
+					}
+					caTrusted = true;
 				}
-				const trustRes = await window.denteDesktopNative.trustLanCaCertificate({
-					caCertPem,
-					expectedFingerprintSha256: caFingerprintSha256,
-					serverOrigin: candidate,
+			} else if (isHttpsOrigin && !caCertPem) {
+				logger.warn("[lanConnectionHelpers] Auto-join over HTTPS completed without caCertPem payload", {
+					candidate,
 				});
-				if (!trustRes.ok) {
-					return {
-						ok: false,
-						message:
-							trustRes.error ||
-							"Не удалось проверить сертификат главного компьютера клиники.",
-					};
-				}
-				caTrusted = true;
 			}
 
 			safeLocalStorageSetItem("dente_clinic_token", token, true);

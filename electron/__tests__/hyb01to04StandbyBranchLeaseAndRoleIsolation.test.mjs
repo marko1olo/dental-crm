@@ -218,6 +218,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 					headers: new Headers({
 						"x-dente-snapshot-sha256": corruptSnapshotMode ? "0".repeat(64) : snapshotSha,
 						"x-dente-fencing-epoch": "1",
+						"x-dente-db-change-log-seq-id": "12",
 					}),
 					body: snapshotPayload,
 				};
@@ -230,6 +231,8 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 					async json() {
 						return {
 							nextSeqId: 42,
+							nextMediaVaultMtimeMs: 42,
+							currentDbChangeLogSeqId: 12,
 							items: [{ sha256: mediaChunkSha }],
 						};
 					},
@@ -273,7 +276,9 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 		assert.equal(syncRes.ok, true);
 		assert.equal(syncRes.snapshotSha256, snapshotSha);
 		assert.equal(syncRes.mediaChunksSynced, 1);
-		assert.equal(syncRes.lastSeqId, 42);
+		assert.equal(syncRes.lastSeqId, 12);
+		assert.equal(syncRes.lastDbChangeLogSeqId, 12);
+		assert.equal(syncRes.lastMediaVaultMtimeMs, 42);
 		assert.equal(syncRes.status.canPromote, true);
 
 		// Corrupt SHA-256 must fail honestly without crashing
@@ -331,19 +336,24 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 			}
 			const parsedBody = init?.body ? JSON.parse(init.body) : {};
 			if (url.endsWith("/api/sync/branch-lease/refresh")) {
+				assert.equal("legalInn" in parsedBody, false);
+				assert.equal("requestedTtlSeconds" in parsedBody, false);
+				assert.equal(typeof parsedBody.ttlMinutes, "number");
+				assert.equal(typeof parsedBody.maxOfflineReceipts, "number");
+				assert.equal(Array.isArray(parsedBody.escrowRequests), true);
 				const leaseBase = {
 					leaseId: "lease-0334-branch-1",
 					leaseEpoch: 3,
 					organizationId: "org-hyb-1",
 					clinicId: parsedBody.clinicId,
 					deviceId: parsedBody.deviceId,
-					legalInn: parsedBody.legalInn,
+					legalInn: "7701234567",
 					issuedAtIso: new Date().toISOString(),
 					expiresAtIso: futureExpiry,
 					maxOfflineReceipts: 100,
 					escrowReserves: [
 						{
-							walletSourceType: "family_deposit",
+							walletSourceType: "family_group",
 							walletId: "fam-wallet-1",
 							sourceLegalInn: "7701234567",
 							reservedKopecks: 500_000,
@@ -371,12 +381,15 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 				};
 			}
 			if (url.endsWith("/api/sync/branch-lease/settle")) {
+				assert.equal("settledMutationIds" in parsedBody, false);
+				assert.equal("settlements" in parsedBody, false);
+				assert.equal(Array.isArray(parsedBody.mutations), true);
 				receivedSettlePayloads.push(parsedBody);
 				return {
 					ok: true,
 					status: 200,
 					async json() {
-						return { ok: true, settled: parsedBody.settledMutationIds.length };
+						return { ok: true, settled: parsedBody.mutations.length };
 					},
 				};
 			}
@@ -408,7 +421,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 		// Cross-INN 54-ФЗ Shield MUST reject deposit from another legal INN
 		const crossInn = daemon.consumeOfflineEscrow({
-			walletSourceType: "family_deposit",
+			walletSourceType: "family_group",
 			walletId: "fam-wallet-1",
 			sourceLegalInn: "7809999999",
 			amountKopecks: 100_000,
@@ -419,7 +432,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 		// Valid offline spend within quota
 		const spend1 = daemon.consumeOfflineEscrow({
-			walletSourceType: "family_deposit",
+			walletSourceType: "family_group",
 			walletId: "fam-wallet-1",
 			sourceLegalInn: "7701234567",
 			amountKopecks: 300_000,
@@ -430,7 +443,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 		// Idempotent replay with same clientMutationId does not double-spend
 		const spend1Dup = daemon.consumeOfflineEscrow({
-			walletSourceType: "family_deposit",
+			walletSourceType: "family_group",
 			walletId: "fam-wallet-1",
 			sourceLegalInn: "7701234567",
 			amountKopecks: 300_000,
@@ -442,7 +455,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 		// Over-quota spend is cleanly rejected with remaining availableKopecks
 		const overQuota = daemon.consumeOfflineEscrow({
-			walletSourceType: "family_deposit",
+			walletSourceType: "family_group",
 			walletId: "fam-wallet-1",
 			sourceLegalInn: "7701234567",
 			amountKopecks: 250_000,
@@ -454,7 +467,7 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 
 		// Expired lease rejects offline escrow
 		const expiredSpend = daemon.consumeOfflineEscrow({
-			walletSourceType: "family_deposit",
+			walletSourceType: "family_group",
 			walletId: "fam-wallet-1",
 			sourceLegalInn: "7701234567",
 			amountKopecks: 50_000,
@@ -470,7 +483,13 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 		assert.equal(recovRes.ok, true);
 		assert.equal(recovRes.settleResult.settledCount, 1);
 		assert.equal(receivedSettlePayloads.length, 1);
-		assert.deepEqual(receivedSettlePayloads[0].settledMutationIds, ["mut-spend-001"]);
+		assert.deepEqual(
+			receivedSettlePayloads[0].mutations.map((m) => m.mutationId),
+			["mut-spend-001"],
+		);
+		assert.equal(receivedSettlePayloads[0].mutations[0].walletSourceType, "family_group");
+		assert.equal(receivedSettlePayloads[0].mutations[0].spentKopecks, 300_000);
+		assert.equal(receivedSettlePayloads[0].releaseUnusedEscrow, true);
 		assert.equal(daemon.getLeaseStatus().pendingSettlementsCount, 0);
 	});
 

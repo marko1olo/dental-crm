@@ -103,6 +103,7 @@ function createWarmLanStandbyDaemon(options = {}) {
 	const jitterRatio = options.jitterRatio !== undefined ? Number(options.jitterRatio) : 0.15;
 
 	let fencedByCluster = false;
+	let clusterRegistered = false;
 	let lastHeartbeatAtIso = null;
 	let lastHeartbeatError = null;
 	let lastSignatureVerifiedAtIso = null;
@@ -170,6 +171,42 @@ function createWarmLanStandbyDaemon(options = {}) {
 		fetchFn: signatureAwareFetch,
 	});
 
+	async function registerNode({ primaryUrl, nodeId, token, status, signal, overrides = {} }) {
+		const displayName = String(overrides.displayName || resolveOptionalValue(options.displayName) || nodeId).trim().slice(0, 120);
+		const lanOrigin = String(overrides.standbyLanOrigin || resolveOptionalValue(options.standbyLanOrigin) || primaryUrl).trim().replace(/\/+$/, "");
+		const headers = {
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		};
+		if (token) headers.Authorization = `Bearer ${token}`;
+		try {
+			const res = await rawFetch(`${primaryUrl}/api/network/lan-standby/register`, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({
+					nodeId,
+					displayName,
+					lanOrigin,
+					role: "warm_standby",
+					lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
+				}),
+				signal,
+			});
+			if (res.ok) {
+				clusterRegistered = true;
+				return { ok: true, statusCode: res.status };
+			}
+			logger.warn("Warm LAN standby register returned non-OK status", { status: res.status, nodeId });
+			return { ok: false, statusCode: res.status };
+		} catch (err) {
+			logger.warn("Warm LAN standby register request failed", {
+				nodeId,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return { ok: false, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
+
 	async function sendHeartbeat(syncResult, overrides = {}) {
 		const nodeId = String(overrides.nodeId || getNodeId()).trim();
 		const primaryUrl = String(overrides.primaryServerUrl || getPrimaryUrl() || baseDaemon.getStatus().primaryServerUrl || "")
@@ -188,25 +225,62 @@ function createWarmLanStandbyDaemon(options = {}) {
 
 		try {
 			const status = baseDaemon.getStatus();
-			const headers = {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			};
 			const token = overrides.authToken || getAuthToken();
-			if (token) headers.Authorization = `Bearer ${token}`;
-
-			const res = await rawFetch(`${primaryUrl}/api/network/lan-standby/heartbeat`, {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
+			if (!clusterRegistered && options.autoRegister !== false) {
+				await registerNode({
+					primaryUrl,
 					nodeId,
-					fencingEpoch: status.fencingEpoch,
-					lastSyncedSeqId: status.lastSeqId,
-					lastSnapshotAt: status.lastSnapshotAtIso,
-					snapshotSizeBytes: syncResult?.snapshotBytes ?? status.lastSnapshotBytes ?? null,
-				}),
-				signal: controller.signal,
-			});
+					token,
+					status,
+					signal: controller.signal,
+					overrides,
+				});
+			}
+
+			const postHeartbeat = () => {
+				const headers = {
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				};
+				if (token) headers.Authorization = `Bearer ${token}`;
+				return rawFetch(`${primaryUrl}/api/network/lan-standby/heartbeat`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						nodeId,
+						fencingEpoch: status.fencingEpoch,
+						lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
+						lastMediaVaultMtimeMs: status.lastMediaVaultMtimeMs ?? 0,
+						lastSnapshotAt: status.lastSnapshotAtIso,
+						snapshotSizeBytes: syncResult?.snapshotBytes ?? status.lastSnapshotBytes ?? null,
+					}),
+					signal: controller.signal,
+				});
+			};
+
+			let res = await postHeartbeat();
+			if (res.status === 404 && options.autoRegister !== false) {
+				let errBody = null;
+				try {
+					errBody = await res.json();
+				} catch {
+					errBody = null;
+				}
+				if (!errBody || errBody.error === "NODE_NOT_FOUND") {
+					clusterRegistered = false;
+					const regRes = await registerNode({
+						primaryUrl,
+						nodeId,
+						token,
+						status,
+						signal: controller.signal,
+						overrides,
+					});
+					if (regRes.ok) {
+						res = await postHeartbeat();
+					}
+				}
+			}
 
 			if (res.status === 409) {
 				fencedByCluster = true;

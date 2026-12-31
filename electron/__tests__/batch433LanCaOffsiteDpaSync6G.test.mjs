@@ -143,16 +143,17 @@ describe("Batch433 6G — LAN CA Fingerprint Guard, Offsite Backup URL Validatio
 		assert.equal(trustedCalls[0].serverOrigin, "https://192.168.1.50:4443");
 		assert.equal(safeLocalStorageGetItem("dente_clinic_token"), "tok-clinic-batch433");
 
-		// Whitespace-only caCertPem does not trigger IPC trust call
+		// Whitespace-only caCertPem on HTTPS in Electron MUST fail closed (Audit23 F-03) and never persist tokens
 		trustedCalls = [];
 		clearInMemoryStorageCache();
 		mockLs.map.clear();
 		globalThis.fetch = async () =>
 			makeAutoJoinResponse({ caCertPem: "   \n  ", caFingerprintSha256: undefined });
 		const blankPemRes = await submitAutoJoinPin("https://192.168.1.50:4443", "482910", "doctor");
-		assert.equal(blankPemRes.ok, true);
-		assert.equal(blankPemRes.caTrusted, false);
+		assert.equal(blankPemRes.ok, false);
 		assert.equal(trustedCalls.length, 0);
+		assert.equal(safeLocalStorageGetItem("dente_clinic_token"), null);
+		assert.equal(safeLocalStorageGetItem("dente_lan_server_url"), null);
 	});
 
 	it("3. isSafeOffsiteBackupBaseUrl enforces https for remote hosts and blocks metadata, userinfo, wildcard, link-local, query/hash", () => {

@@ -56,7 +56,11 @@ function buildInitialStandbyState(primaryServerUrl = null) {
 		roleStatus: "standby_idle",
 		primaryServerUrl: primaryServerUrl ? String(primaryServerUrl).replace(/\/+$/, "") : null,
 		fencingEpoch: 1,
+		fencedByPeerEpoch: null,
+		splitBrainDetectedAtIso: null,
 		lastSeqId: 0,
+		lastDbChangeLogSeqId: 0,
+		lastMediaVaultMtimeMs: 0,
 		lastSnapshotPath: null,
 		lastSnapshotSha256: null,
 		lastSnapshotBytes: 0,
@@ -70,6 +74,33 @@ function buildInitialStandbyState(primaryServerUrl = null) {
 		promoteReason: null,
 		lastError: null,
 		updatedAtIso: new Date().toISOString(),
+	};
+}
+
+function normalizeLoadedStandbyState(loaded, primaryServerUrl) {
+	if (!loaded || typeof loaded !== "object") return buildInitialStandbyState(primaryServerUrl);
+	const rawLastSeq = Number.isInteger(loaded.lastSeqId) && loaded.lastSeqId >= 0 ? loaded.lastSeqId : 0;
+	const hasExplicitMedia =
+		Number.isInteger(loaded.lastMediaVaultMtimeMs) && loaded.lastMediaVaultMtimeMs >= 0;
+	const hasExplicitDb =
+		Number.isInteger(loaded.lastDbChangeLogSeqId) && loaded.lastDbChangeLogSeqId >= 0;
+	const looksLikeLegacyMtimeMs = !hasExplicitMedia && !hasExplicitDb && rawLastSeq >= 1_000_000_000_000;
+	const lastMediaVaultMtimeMs = hasExplicitMedia
+		? loaded.lastMediaVaultMtimeMs
+		: looksLikeLegacyMtimeMs
+			? rawLastSeq
+			: 0;
+	const lastDbChangeLogSeqId = hasExplicitDb
+		? loaded.lastDbChangeLogSeqId
+		: looksLikeLegacyMtimeMs
+			? 0
+			: rawLastSeq;
+	return {
+		...buildInitialStandbyState(primaryServerUrl),
+		...loaded,
+		lastMediaVaultMtimeMs,
+		lastDbChangeLogSeqId,
+		lastSeqId: lastDbChangeLogSeqId,
 	};
 }
 
@@ -321,7 +352,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 		return typeof raw === "string" ? raw.trim() : "";
 	};
 
-	let state = readJsonDurableSync(statePath) || buildInitialStandbyState(getPrimaryServerUrl());
+	let state = normalizeLoadedStandbyState(readJsonDurableSync(statePath), getPrimaryServerUrl());
 	let timer = null;
 	let loopRunning = false;
 	let isSyncing = false;
@@ -430,7 +461,41 @@ function createWarmStandbySyncDaemon(options = {}) {
 				const peerEpoch = Number.parseInt(peerEpochHeader, 10);
 				const epochCheck = checkFencingEpochConflict(state.fencingEpoch, peerEpoch);
 				if (epochCheck.fenced) {
-					persistState({ fencingEpoch: peerEpoch });
+					const localEpoch = state.fencingEpoch;
+					if (snapRes.body && typeof snapRes.body.cancel === "function") {
+						await snapRes.body.cancel().catch((cancelErr) => {
+							logger.warn("Failed to cancel snapshot stream after split-brain fence", {
+								error: cancelErr instanceof Error ? cancelErr.message : String(cancelErr),
+							});
+						});
+					}
+					persistState({
+						roleStatus: "standby_reconcile",
+						fencedByPeerEpoch: peerEpoch,
+						splitBrainDetectedAtIso: new Date().toISOString(),
+						lastError: "SPLIT_BRAIN_FENCED",
+					});
+					logger.warn("Split-brain epoch mismatch detected; refusing silent epoch overwrite", {
+						localEpoch,
+						peerEpoch,
+					});
+					return {
+						ok: false,
+						fenced: true,
+						code: "SPLIT_BRAIN_FENCED",
+						localEpoch,
+						peerEpoch,
+						status: getStatus(),
+					};
+				}
+			}
+
+			const dbSeqHeader = snapRes.headers?.get?.("x-dente-db-change-log-seq-id");
+			let nextDbChangeLogSeqId = Number.isInteger(state.lastDbChangeLogSeqId) ? state.lastDbChangeLogSeqId : 0;
+			if (dbSeqHeader && /^\d+$/.test(dbSeqHeader.trim())) {
+				const parsedDbSeq = Number.parseInt(dbSeqHeader.trim(), 10);
+				if (Number.isSafeInteger(parsedDbSeq) && parsedDbSeq > nextDbChangeLogSeqId) {
+					nextDbChangeLogSeqId = parsedDbSeq;
 				}
 			}
 
@@ -450,14 +515,14 @@ function createWarmStandbySyncDaemon(options = {}) {
 
 			// Pull incremental DENTEMV1 media vault delta manifest & chunks (bounded hasMore pagination)
 			let mediaChunksSynced = state.mediaChunksSynced;
-			let nextSeqId = state.lastSeqId;
+			let nextMediaVaultMtimeMs = Number.isInteger(state.lastMediaVaultMtimeMs) ? state.lastMediaVaultMtimeMs : 0;
 			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
 			let deltaPagesFetched = 0;
 			let deltaHasMore = false;
 			const maxDeltaPages = resolveMaxDeltaPages(overrides.maxDeltaPages ?? options.maxDeltaPages);
 			let deltaEndpoint = buildMediaVaultDeltaUrl({
 				primaryUrl,
-				sinceSeq: state.lastSeqId,
+				sinceSeq: nextMediaVaultMtimeMs,
 				rawEndpoint: overrides.mediaDeltaEndpoint,
 				limit: overrides.deltaLimit ?? options.deltaLimit,
 			});
@@ -466,7 +531,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 					if (evictedByHigherPriority || abortController.signal.aborted) {
 						throw new Error("WARM_STANDBY_DELTA_ABORTED");
 					}
-					const pageStartSeq = nextSeqId;
+					const pageStartMediaSeq = nextMediaVaultMtimeMs;
 					const deltaRes = await fetchWithLinkedTimeout(
 						fetchFn,
 						deltaEndpoint,
@@ -478,7 +543,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 						logger.warn("DENTEMV1 media delta request failed", {
 							status: deltaRes.status,
 							page,
-							sinceSeq: pageStartSeq,
+							sinceSeq: pageStartMediaSeq,
 						});
 						break;
 					}
@@ -522,9 +587,16 @@ function createWarmStandbySyncDaemon(options = {}) {
 						});
 						mediaChunksSynced += 1;
 					}
-					const candidateNextSeq = Number.isInteger(deltaJson?.nextSeqId) ? deltaJson.nextSeqId : null;
-					if (candidateNextSeq !== null && candidateNextSeq >= nextSeqId) {
-						nextSeqId = candidateNextSeq;
+					const candidateDbSeq = Number.isInteger(deltaJson?.currentDbChangeLogSeqId)
+						? deltaJson.currentDbChangeLogSeqId
+						: null;
+					if (candidateDbSeq !== null && candidateDbSeq > nextDbChangeLogSeqId) {
+						nextDbChangeLogSeqId = candidateDbSeq;
+					}
+					const rawCandidateMediaSeq = deltaJson?.nextMediaVaultMtimeMs ?? deltaJson?.nextSeqId;
+					const candidateNextMediaSeq = Number.isInteger(rawCandidateMediaSeq) ? rawCandidateMediaSeq : null;
+					if (candidateNextMediaSeq !== null && candidateNextMediaSeq >= nextMediaVaultMtimeMs) {
+						nextMediaVaultMtimeMs = candidateNextMediaSeq;
 					}
 					mediaSyncedAtIso = new Date().toISOString();
 					deltaPagesFetched += 1;
@@ -533,24 +605,24 @@ function createWarmStandbySyncDaemon(options = {}) {
 						break;
 					}
 					deltaHasMore = true;
-					if (candidateNextSeq === null || candidateNextSeq <= pageStartSeq) {
+					if (candidateNextMediaSeq === null || candidateNextMediaSeq <= pageStartMediaSeq) {
 						logger.warn("DENTEMV1 media delta cursor did not advance; stopping pagination", {
 							page,
-							pageStartSeq,
-							reportedNextSeqId: deltaJson?.nextSeqId ?? null,
+							pageStartSeq: pageStartMediaSeq,
+							reportedNextSeqId: rawCandidateMediaSeq ?? null,
 						});
 						break;
 					}
 					if (page === maxDeltaPages - 1) {
 						logger.warn("DENTEMV1 media delta reached maxDeltaPages cap for this sync cycle", {
 							maxDeltaPages,
-							lastSeqId: nextSeqId,
+							lastMediaVaultMtimeMs: nextMediaVaultMtimeMs,
 						});
 						break;
 					}
 					deltaEndpoint = buildMediaVaultDeltaUrl({
 						primaryUrl,
-						sinceSeq: nextSeqId,
+						sinceSeq: nextMediaVaultMtimeMs,
 						rawEndpoint: deltaEndpoint,
 						overwriteSinceSeq: true,
 					});
@@ -572,7 +644,9 @@ function createWarmStandbySyncDaemon(options = {}) {
 				lastSnapshotAtIso: new Date().toISOString(),
 				lastMediaVaultSyncAtIso: mediaSyncedAtIso,
 				mediaChunksSynced,
-				lastSeqId: nextSeqId,
+				lastDbChangeLogSeqId: nextDbChangeLogSeqId,
+				lastMediaVaultMtimeMs: nextMediaVaultMtimeMs,
+				lastSeqId: nextDbChangeLogSeqId,
 				primaryReachable: true,
 				consecutivePrimaryFailures: 0,
 				primaryUnreachableSinceIso: null,
@@ -584,7 +658,9 @@ function createWarmStandbySyncDaemon(options = {}) {
 				snapshotBytes: streamed.bytes,
 				snapshotSha256: streamed.sha256,
 				mediaChunksSynced,
-				lastSeqId: nextSeqId,
+				lastSeqId: nextDbChangeLogSeqId,
+				lastDbChangeLogSeqId: nextDbChangeLogSeqId,
+				lastMediaVaultMtimeMs: nextMediaVaultMtimeMs,
 				deltaPagesFetched,
 				deltaHasMore,
 				status: getStatus(),

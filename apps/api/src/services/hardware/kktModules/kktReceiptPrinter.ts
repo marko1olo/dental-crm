@@ -160,7 +160,7 @@ async function printViaShtrikhMTcp(
 	}
 
 	// 3. Close receipt (0x85 or FFD 1.2 0xFF 0x45) with cash + electronic + advance totals
-	// Note: 0x85 extended tail (discount + tax1..4 + text 40B) is not appended until verified against official Shtrikh-M PDF / fr_drv_ng.
+	// [ЗАКРЫТАЯ СПЕКА — WebTruth]: хвост команды 0x85 ШТРИХ-М (скидка + налоги 1..4 + текст 40Б) не дописывается без официальной раскладки ШТРИХ-М PDF / fr_drv_ng.
 	const closePayload = Buffer.concat([
 		encodeUIntLE40(receipt.payments.cashKopecks),
 		encodeUIntLE40(receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks),

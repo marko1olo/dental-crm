@@ -3,7 +3,7 @@
 @media (max-width: 640px) {
 	.auth-modal {
 		max-width: calc(100% - 24px);
-		max-height: calc(100dvh - 20px);
+		max-height: 88dvh;
 		padding: 16px 16px;
 		margin: 10px auto;
 		border-radius: 20px;
