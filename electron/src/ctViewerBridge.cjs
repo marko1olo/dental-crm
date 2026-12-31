@@ -540,7 +540,7 @@ async function launchExternalCtViewer({
 		return {
 			success: false,
 			viewerName: viewerId || "Неизвестный просмотрщик",
-			error: "Не указан исполняемый файл или просмотрщик КТ не найден на данном компьютере",
+			error: "Не указан исполняемый файл или просмотрщик КТ не найден на этом компьютере",
 			canFallbackToInternalStudio: true,
 		};
 	}
@@ -587,7 +587,7 @@ async function launchExternalCtViewer({
 			success: false,
 			code: "SYMLINK_VIEWER_PATH_BLOCKED",
 			viewerName: path.basename(targetExe),
-			error: "Символическая ссылка не допускается как исполняемый файл просмотрщика КТ.",
+			error: "Символическую ссылку нельзя использовать как программу для просмотра КТ.",
 			canFallbackToInternalStudio: true,
 		};
 	}
@@ -618,7 +618,7 @@ async function launchExternalCtViewer({
 				success: false,
 				code: "SYMLINK_STUDY_PATH_BLOCKED",
 				viewerName: path.basename(targetExe),
-				error: "Символическая ссылка не допускается в качестве пути исследования.",
+				error: "Символическую ссылку нельзя указать как путь к исследованию.",
 				canFallbackToInternalStudio: true,
 			};
 		}
@@ -640,7 +640,7 @@ async function launchExternalCtViewer({
 				code: "UNSUPPORTED_EXTERNAL_ARCHIVE_FORMAT",
 				archiveFormat: archiveExt,
 				viewerName: path.basename(targetExe),
-				error: `Внешний просмотрщик не открывает архивы ${archiveExt} напрямую. Распакуйте папку исследования и повторите запуск или откройте снимок во встроенной 3D-студии КТ.`,
+				error: `Внешний просмотрщик не открывает архивы ${archiveExt} напрямую. Распакуйте архив и повторите запуск, добавьте его в папку импорта снимков или откройте исследование во встроенной 3D-студии КТ.`,
 				canFallbackToInternalStudio: true,
 			};
 		}

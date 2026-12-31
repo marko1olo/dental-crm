@@ -6,13 +6,49 @@ import {
 
 const RETRY_AFTER_SECONDS = "30";
 
-function relayHealthIndicatesOnline(health) {
-  if (!health || typeof health !== "object") return false;
-  if (health.clinicConnected === true) return true;
-  if (health.ok === true && typeof health.activeClinics === "number" && health.activeClinics > 0) {
-    return true;
+export function relayHealthIndicatesOnline(health, expectedClinicId) {
+  if (!health || typeof health !== "object" || health.ok === false) {
+    return { online: false, reason: "clinic_offline" };
   }
-  return false;
+  const clinicId = typeof expectedClinicId === "string" ? expectedClinicId.trim() : "";
+  if (!clinicId) {
+    return { online: false, reason: "clinic_id_missing" };
+  }
+  if (typeof health.clinicConnected === "boolean") {
+    if (!health.clinicConnected) {
+      return { online: false, reason: "clinic_offline" };
+    }
+    if (typeof health.clinicId === "string" && health.clinicId.trim().length > 0) {
+      return health.clinicId.trim() === clinicId
+        ? { online: true }
+        : { online: false, reason: "clinic_offline" };
+    }
+    return { online: true };
+  }
+  if (Array.isArray(health.connectedClinicIds)) {
+    return health.connectedClinicIds.includes(clinicId)
+      ? { online: true }
+      : { online: false, reason: "clinic_offline" };
+  }
+  if (Array.isArray(health.clinicIds)) {
+    return health.clinicIds.includes(clinicId)
+      ? { online: true }
+      : { online: false, reason: "clinic_offline" };
+  }
+  if (health.clinics && typeof health.clinics === "object" && !Array.isArray(health.clinics)) {
+    return Object.prototype.hasOwnProperty.call(health.clinics, clinicId) &&
+      health.clinics[clinicId] === true
+      ? { online: true }
+      : { online: false, reason: "clinic_offline" };
+  }
+  // Contract gap: apps/cloud-relay/src/server.ts GET /health currently returns only
+  // aggregate { ok, service, activeClinics, pendingStreams, chunkSizeBytes } with exact
+  // rawUrl === "/health" matching (no ?clinicId= query and no clinic list).
+  // Fail closed instead of falsely claiming a specific clinic is online.
+  if (health.ok === true && typeof health.activeClinics === "number") {
+    return { online: false, reason: "relay_missing_per_clinic_status" };
+  }
+  return { online: false, reason: "clinic_offline" };
 }
 
 export function sendRelayUnavailable(reply, message) {
@@ -45,9 +81,19 @@ export function createRelayClient({ config, fetchImpl, logWarn }) {
     if (!healthRes.ok) {
       return { online: false, statusCode: healthRes.status, reason: "relay_health_unavailable" };
     }
-    const health = await healthRes.json();
-    if (!relayHealthIndicatesOnline(health)) {
-      return { online: false, reason: "clinic_offline" };
+    let health;
+    try {
+      health = await healthRes.json();
+    } catch (err) {
+      logWarn("[BookingServer:Relay] Invalid JSON from relay /health:", err);
+      return { online: false, statusCode: healthRes.status, reason: "relay_health_invalid_json" };
+    }
+    const check = relayHealthIndicatesOnline(health, config.relayClinicId);
+    if (!check.online) {
+      if (check.reason === "relay_missing_per_clinic_status") {
+        logWarn("[BookingServer:Relay] /health omitted per-clinic status for clinicId; failing closed (do not trust global activeClinics).");
+      }
+      return { online: false, reason: check.reason };
     }
     return { online: true };
   }

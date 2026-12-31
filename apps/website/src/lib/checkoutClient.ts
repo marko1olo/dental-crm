@@ -5,6 +5,8 @@ import type { BillingPeriodMonths, DeploymentMode, TariffCode } from "../data/ta
 
 export const CHECKOUT_ENDPOINT = "/api/control-plane/checkout";
 export const CHECKOUT_TIMEOUT_MS = 15_000;
+export const CHECKOUT_ORDER_STORAGE_KEY = "dente_last_checkout_order_v1";
+const UNROUTED_PAYMENT_HOSTS: ReadonlySet<string> = new Set(["pay.dentecrm.ru"]);
 
 export type ControlPlanePlanCode = "solo" | "clinic" | "network";
 export type ControlPlanePaymentMethod = "sbp" | "invoice_inn";
@@ -74,10 +76,41 @@ const CheckoutErrorEnvelopeSchema = z.object({
 
 export type ConfirmedCheckoutOrder = z.infer<typeof ServerOrderSchema>;
 
+export const SavedCheckoutOrderAccessSchema = z.object({
+	orderId: z.string().min(1).max(128),
+	orderAccessToken: z.string().min(1).max(512),
+	invoiceNumber: z.string().min(1).max(128).nullable().optional(),
+});
+
+export type SavedCheckoutOrderAccess = z.infer<typeof SavedCheckoutOrderAccessSchema>;
+
+const OrderStatusSuccessEnvelopeSchema = z.object({
+	ok: z.literal(true),
+	data: ServerOrderSchema.extend({
+		paidAt: z.string().nullable().optional(),
+	}),
+});
+
+export type CheckoutOrderStatusSnapshot = z.infer<typeof OrderStatusSuccessEnvelopeSchema>["data"];
+
+export type CheckoutOrderStatusResult =
+	| {
+			readonly ok: true;
+			readonly order: CheckoutOrderStatusSnapshot;
+			readonly safePaymentUrl: string | null;
+	  }
+	| {
+			readonly ok: false;
+			readonly code: string;
+			readonly message: string;
+			readonly retryable: boolean;
+	  };
+
 export type CheckoutSubmitResult =
 	| {
 			readonly ok: true;
 			readonly order: ConfirmedCheckoutOrder;
+			readonly orderAccessToken: string | null;
 			readonly safePaymentUrl: string | null;
 			readonly idempotentReplay: boolean;
 			readonly idempotencyKey: string;
@@ -196,12 +229,101 @@ export function toSafeHttpsUrl(raw: string | null): string | null {
 	try {
 		const parsed = new URL(trimmed);
 		if (parsed.protocol !== "https:") return null;
+		if (parsed.username || parsed.password) return null;
 		return parsed.toString();
 	} catch (urlErr) {
 		console.warn("[dente-website] rejected invalid paymentUrl from server", {
 			reason: urlErr instanceof Error ? urlErr.message : String(urlErr),
 		});
 		return null;
+	}
+}
+
+/**
+ * Returns an HTTPS payment URL safe to expose as a live CTA button,
+ * suppressing unrouted placeholder hosts until acquiring is live in Caddy.
+ */
+export function toDisplayablePaymentUrl(raw: string | null): string | null {
+	const safe = toSafeHttpsUrl(raw);
+	if (!safe) return null;
+	try {
+		const host = new URL(safe).hostname.toLowerCase();
+		if (UNROUTED_PAYMENT_HOSTS.has(host)) {
+			return null;
+		}
+		return safe;
+	} catch (urlErr) {
+		console.warn("[dente-website] rejected paymentUrl host check", {
+			reason: urlErr instanceof Error ? urlErr.message : String(urlErr),
+		});
+		return null;
+	}
+}
+
+export function formatCheckoutOrderStatusRu(
+	status: ConfirmedCheckoutOrder["status"],
+): string {
+	switch (status) {
+		case "paid":
+			return "Оплачено";
+		case "pending_payment":
+			return "Ожидает оплату";
+		case "failed":
+			return "Не оплачено";
+		case "refunded":
+			return "Возврат";
+	}
+}
+
+function getDefaultSessionStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | null {
+	try {
+		return typeof sessionStorage !== "undefined" ? sessionStorage : null;
+	} catch (storageErr) {
+		console.warn("[dente-website] sessionStorage unavailable", storageErr);
+		return null;
+	}
+}
+
+export function saveCheckoutOrderAccess(
+	access: SavedCheckoutOrderAccess,
+	storage: Pick<Storage, "setItem"> | null = getDefaultSessionStorage(),
+): boolean {
+	if (!storage) return false;
+	const parsed = SavedCheckoutOrderAccessSchema.safeParse(access);
+	if (!parsed.success) return false;
+	try {
+		storage.setItem(CHECKOUT_ORDER_STORAGE_KEY, JSON.stringify(parsed.data));
+		return true;
+	} catch (err) {
+		console.warn("[dente-website] failed to persist checkout order access in sessionStorage", err);
+		return false;
+	}
+}
+
+export function readSavedCheckoutOrderAccess(
+	storage: Pick<Storage, "getItem"> | null = getDefaultSessionStorage(),
+): SavedCheckoutOrderAccess | null {
+	if (!storage) return null;
+	try {
+		const raw = storage.getItem(CHECKOUT_ORDER_STORAGE_KEY);
+		if (!raw) return null;
+		const parsedJson: unknown = JSON.parse(raw);
+		const parsed = SavedCheckoutOrderAccessSchema.safeParse(parsedJson);
+		return parsed.success ? parsed.data : null;
+	} catch (err) {
+		console.warn("[dente-website] failed to read checkout order access from sessionStorage", err);
+		return null;
+	}
+}
+
+export function clearSavedCheckoutOrderAccess(
+	storage: Pick<Storage, "removeItem"> | null = getDefaultSessionStorage(),
+): void {
+	if (!storage) return;
+	try {
+		storage.removeItem(CHECKOUT_ORDER_STORAGE_KEY);
+	} catch (err) {
+		console.warn("[dente-website] failed to clear checkout order access from sessionStorage", err);
 	}
 }
 
@@ -403,10 +525,12 @@ export async function submitControlPlaneCheckout(params: {
 			};
 		}
 
+		const rawToken = successBody.data.data.orderAccessToken.trim();
 		return {
 			ok: true,
 			order: successBody.data.data.order,
-			safePaymentUrl: toSafeHttpsUrl(successBody.data.data.order.paymentUrl),
+			orderAccessToken: rawToken.length > 0 ? rawToken : null,
+			safePaymentUrl: toDisplayablePaymentUrl(successBody.data.data.order.paymentUrl),
 			idempotentReplay: Boolean(successBody.data.data.idempotentReplay),
 			idempotencyKey,
 		};
@@ -423,6 +547,131 @@ export async function submitControlPlaneCheckout(params: {
 				: "Нет связи с сервером оформления заказов. Деньги не списаны, данные формы сохранены — проверьте интернет и нажмите «Повторить».",
 			retryable: true,
 			idempotencyKey,
+		};
+	} finally {
+		if (timeoutId !== null) {
+			clearTimeout(timeoutId);
+		}
+	}
+}
+
+export async function fetchControlPlaneOrderStatus(params: {
+	readonly orderId: string;
+	readonly orderAccessToken: string;
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly endpointBase?: string | undefined;
+}): Promise<CheckoutOrderStatusResult> {
+	const orderId = params.orderId.trim();
+	const token = params.orderAccessToken.trim();
+	if (!orderId || !token) {
+		return {
+			ok: false,
+			code: "MISSING_ACCESS",
+			message: "Недостаточно данных, чтобы проверить статус заказа. Оформите заказ заново или проверьте почту.",
+			retryable: false,
+		};
+	}
+
+	const fetchImpl = params.fetchFn ?? fetch;
+	const base = (params.endpointBase ?? CHECKOUT_ENDPOINT).replace(/\/+$/, "");
+	const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+	const timeoutId = controller
+		? setTimeout(() => {
+				controller.abort();
+			}, CHECKOUT_TIMEOUT_MS)
+		: null;
+
+	try {
+		const res = await fetchImpl(`${base}/${encodeURIComponent(orderId)}`, {
+			method: "GET",
+			headers: {
+				"x-control-plane-access-token": token,
+			},
+			...(controller ? { signal: controller.signal } : {}),
+		});
+
+		const rawText = await res.text();
+		let parsedJson: unknown = null;
+		if (rawText.trim().length > 0) {
+			try {
+				parsedJson = JSON.parse(rawText);
+			} catch (parseErr) {
+				console.warn("[dente-website] order status non-JSON response", {
+					status: res.status,
+					error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+				});
+				return {
+					ok: false,
+					code: "INVALID_RESPONSE",
+					message: "Сервер ответил в неожиданном формате. Статус не обновился — нажмите «Повторить» чуть позже.",
+					retryable: true,
+				};
+			}
+		}
+
+		if (!res.ok) {
+			const errorBody = CheckoutErrorEnvelopeSchema.safeParse(parsedJson);
+			const errCode = errorBody.success ? errorBody.data.error : undefined;
+			if (res.status === 403) {
+				return {
+					ok: false,
+					code: errCode ?? "FORBIDDEN",
+					message: "Не удалось подтвердить доступ к этому заказу. Проверьте письмо со счётом или оформите новый заказ.",
+					retryable: false,
+				};
+			}
+			if (res.status === 404) {
+				return {
+					ok: false,
+					code: errCode ?? "ORDER_NOT_FOUND",
+					message: "Заказ не найден на сервере. Возможно, ссылка устарела — проверьте почту или оформите заказ заново.",
+					retryable: false,
+				};
+			}
+			if (res.status === 429) {
+				return {
+					ok: false,
+					code: errCode ?? "RATE_LIMIT_EXCEEDED",
+					message: "Слишком много проверок подряд. Подождите минуту и нажмите «Повторить».",
+					retryable: true,
+				};
+			}
+			return {
+				ok: false,
+				code: errCode ?? `HTTP_${res.status}`,
+				message: "Не удалось получить статус заказа. Нажмите «Повторить» через пару секунд.",
+				retryable: true,
+			};
+		}
+
+		const statusBody = OrderStatusSuccessEnvelopeSchema.safeParse(parsedJson);
+		if (!statusBody.success) {
+			console.warn("[dente-website] order status envelope mismatch", statusBody.error.issues);
+			return {
+				ok: false,
+				code: "INVALID_ENVELOPE",
+				message: "Ответ сервера не содержит статус заказа. Попробуйте проверить позже.",
+				retryable: true,
+			};
+		}
+
+		return {
+			ok: true,
+			order: statusBody.data.data,
+			safePaymentUrl: toDisplayablePaymentUrl(statusBody.data.data.paymentUrl),
+		};
+	} catch (networkErr) {
+		const isAbort = networkErr instanceof Error && networkErr.name === "AbortError";
+		console.warn("[dente-website] order status check failed", {
+			reason: networkErr instanceof Error ? networkErr.message : String(networkErr),
+		});
+		return {
+			ok: false,
+			code: isAbort ? "TIMEOUT" : "NETWORK_ERROR",
+			message: isAbort
+				? "Сервер не ответил вовремя. Нажмите «Повторить», чтобы проверить статус снова."
+				: "Нет связи с сервером. Проверьте интернет и нажмите «Повторить».",
+			retryable: true,
 		};
 	} finally {
 		if (timeoutId !== null) {

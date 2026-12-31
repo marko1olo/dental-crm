@@ -1,5 +1,8 @@
 [Unit]
-Description=DENTE Dental CRM — Autonomous Telegram Bot & Intercom Gateway Service
+# NOTE: There is no standalone Telegram bot worker binary yet. This unit runs the
+# full @dental/api Fastify server (apps/api/dist/server.js) in clinic_owned_bot mode
+# on loopback only; put it behind a TLS reverse proxy (Caddy/nginx).
+Description=DENTE Dental CRM — API Server (Telegram clinic_owned_bot mode, loopback only)
 Documentation=https://github.com/marko1olo/dental-crm
 After=network.target network-online.target postgresql.service redis.service
 Wants=network-online.target
@@ -14,7 +17,7 @@ WorkingDirectory=/var/www/dental-crm/apps/api
 EnvironmentFile=-/etc/dente/telegram-bot.env
 Environment=NODE_ENV=production
 Environment=PORT=4000
-Environment=HOST=0.0.0.0
+Environment=HOST=127.0.0.1
 Environment=DENTE_TELEGRAM_BOT_MODE=clinic_owned_bot
 
 # Node process launch with production memory allocation
@@ -25,6 +28,22 @@ Restart=always
 RestartSec=5s
 StartLimitIntervalSec=120
 StartLimitBurst=5
+
+# Systemd sandboxing & privilege hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+StateDirectory=dente-telegram-bot
+ReadWritePaths=-/var/www/dental-crm/apps/api/uploads -/var/www/dental-crm/apps/api/data
 
 # Linux process security & file limits
 LimitNOFILE=65536

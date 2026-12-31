@@ -11,14 +11,61 @@ const MAX_QUEUE_ATTEMPTS = 200;
 const MAX_DEAD_LETTER_ITEMS = 500;
 const REDIS_QUEUE_KEY = "dente:booking_queue";
 
+function fsyncParentDirBestEffort(dir) {
+  let dirFd = null;
+  try {
+    dirFd = fs.openSync(dir, "r");
+    fs.fsyncSync(dirFd);
+  } catch (err) {
+    const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+    if (code !== "EINVAL" && code !== "EPERM" && code !== "EBADF" && code !== "EISDIR" && code !== "EACCES") {
+      console.warn("[BookingServer] Parent directory fsync warning:", err instanceof Error ? err.message : String(err));
+    }
+  } finally {
+    if (dirFd !== null) {
+      try {
+        fs.closeSync(dirFd);
+      } catch (closeErr) {
+        console.warn("[BookingServer] Parent directory fd close warning:", closeErr instanceof Error ? closeErr.message : String(closeErr));
+      }
+    }
+  }
+}
+
 function atomicWriteJson(filePath, data) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
-  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
-  fs.renameSync(tmpPath, filePath);
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  const payload = JSON.stringify(data, null, 2);
+  let fd = null;
+  let renamed = false;
+  try {
+    fd = fs.openSync(tmpPath, "wx", 0o600);
+    fs.writeFileSync(fd, payload, "utf8");
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpPath, filePath);
+    renamed = true;
+    fsyncParentDirBestEffort(dir);
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch (closeErr) {
+        console.warn("[BookingServer] Temp queue fd close warning:", closeErr instanceof Error ? closeErr.message : String(closeErr));
+      }
+    }
+    if (!renamed && fs.existsSync(tmpPath)) {
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch (unlinkErr) {
+        console.warn("[BookingServer] Temp queue cleanup warning:", unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr));
+      }
+    }
+  }
 }
 
 function readJsonArray(filePath) {
@@ -38,7 +85,7 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
   const queueFile = path.join(config.dataDir, "pending_bookings.json");
   const deadLetterFile = path.join(config.dataDir, "dead_letter_bookings.json");
   if (!fs.existsSync(config.dataDir)) {
-    fs.mkdirSync(config.dataDir, { recursive: true });
+    fs.mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   }
 
   // Serializes local queue read-modify-write ops so concurrent enqueueBooking cannot lose writes.
@@ -81,9 +128,38 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
   async function syncRedisQueue(items) {
     const redis = getRedis();
     if (!redis || redis.status !== "ready") return;
-    await redis.del(REDIS_QUEUE_KEY);
-    if (items.length > 0) {
-      await redis.rpush(REDIS_QUEUE_KEY, ...items.map((r) => JSON.stringify(r)));
+    if (items.length === 0) {
+      await redis.del(REDIS_QUEUE_KEY);
+      return;
+    }
+    if (typeof redis.multi !== "function") {
+      throw new Error("Redis client does not support atomic multi() queue sync");
+    }
+    const tmpKey = `${REDIS_QUEUE_KEY}:tmp:${process.pid}:${crypto.randomBytes(6).toString("hex")}`;
+    const serialized = items.map((r) => JSON.stringify(r));
+    try {
+      const multi = redis.multi();
+      multi.del(tmpKey);
+      multi.rpush(tmpKey, ...serialized);
+      multi.rename(tmpKey, REDIS_QUEUE_KEY);
+      const execResults = await multi.exec();
+      if (!Array.isArray(execResults)) {
+        throw new Error("Redis atomic queue sync transaction aborted");
+      }
+      for (const entry of execResults) {
+        if (Array.isArray(entry) && entry[0]) {
+          throw entry[0];
+        }
+      }
+    } catch (err) {
+      if (typeof redis.del === "function") {
+        try {
+          await redis.del(tmpKey);
+        } catch (cleanupErr) {
+          logError("[BookingServer:Redis] Failed to clean up temporary Redis queue key:", cleanupErr);
+        }
+      }
+      throw err;
     }
   }
 
@@ -147,7 +223,16 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
           timezone: config.clinicInfo.timezone,
         });
         if (!built.ok) {
-          remaining.push(item);
+          const invalidAttempts = Number.isInteger(item?.attempts) ? item.attempts + 1 : 1;
+          const invalidReason = sanitizeSingleLine(built.reason || "invalid_booking_payload", 240);
+          logError(`[QueueFlusher] Moving unbuildable booking ${item?.id ?? "unknown"} to dead-letter (reason=${invalidReason}, attempts=${invalidAttempts}).`);
+          deadLettered.push({
+            ...item,
+            attempts: invalidAttempts,
+            lastStatus: null,
+            lastError: invalidReason,
+            deadLetteredAt: new Date().toISOString(),
+          });
           continue;
         }
         const attempts = Number.isInteger(item?.attempts) ? item.attempts + 1 : 1;

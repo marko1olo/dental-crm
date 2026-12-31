@@ -108,7 +108,7 @@ export interface RelayModelManifestV2 {
 		readonly rf_chairside_fast: RelayManifestSlotDescriptor;
 		readonly rf_clinical_vision: RelayManifestSlotDescriptor;
 		readonly stt_cloud_live: RelayManifestSlotDescriptor;
-		readonly stt_local_on_device: RelayManifestSlotDescriptor;
+		readonly stt_local_on_device?: RelayManifestSlotDescriptor | undefined;
 		readonly tts_cloud?: RelayManifestSlotDescriptor | undefined;
 		readonly stt_live_translate?: RelayManifestSlotDescriptor | undefined;
 	};
@@ -155,6 +155,8 @@ export type FailoverModelAliases = z.infer<typeof failoverModelAliasesSchema>;
 export interface ManifestSignerConfig {
 	readonly privateKeyPem?: string | undefined;
 	readonly publicKeyPem?: string | undefined;
+	readonly requirePersistentKey?: boolean | undefined;
+	readonly excludePendingSttPackages?: boolean | undefined;
 	readonly initialManifestSeq?: number | undefined;
 	readonly validDurationMs?: number | undefined;
 	readonly sealedRelayBaseUrl?: string | undefined;
@@ -632,6 +634,7 @@ export function verifySignedManifestPayload(
 export class ManifestSignerService {
 	private readonly privateKey: KeyObject;
 	private readonly publicKeyPem: string;
+	private readonly excludePendingSttPackages: boolean;
 	private readonly validDurationMs: number;
 	private readonly sealedRelayBaseUrl: string;
 	private readonly rfRelayBaseUrl: string;
@@ -653,6 +656,10 @@ export class ManifestSignerService {
 	} | null = null;
 
 	constructor(config: ManifestSignerConfig = {}) {
+		const requirePersistentKey =
+			config.requirePersistentKey ??
+			(process.env.NODE_ENV?.trim().toLowerCase() === "production" ||
+				process.env.RELAY_REQUIRE_PERSISTENT_MANIFEST_KEY?.trim().toLowerCase() === "true");
 		const envPrivateKey = process.env.RELAY_MANIFEST_ED25519_PRIVATE_KEY?.trim();
 		const privPem = config.privateKeyPem?.trim() || envPrivateKey;
 		if (privPem) {
@@ -662,10 +669,17 @@ export class ManifestSignerService {
 				process.env.RELAY_MANIFEST_ED25519_PUBLIC_KEY?.trim() ||
 				"";
 		} else {
+			if (requirePersistentKey) {
+				throw new Error(
+					"RELAY_MANIFEST_ED25519_PRIVATE_KEY is required in production (refusing to generate ephemeral manifest signing key)",
+				);
+			}
 			const ephemeral = generateEd25519KeyPair();
 			this.privateKey = parseEd25519PrivateKey(ephemeral.privateKeyPem);
 			this.publicKeyPem = ephemeral.publicKeyPem;
 		}
+		this.excludePendingSttPackages =
+			config.excludePendingSttPackages ?? requirePersistentKey;
 		this.manifestSeq = Math.max(1, Math.trunc(config.initialManifestSeq ?? 2));
 		this.validDurationMs = Math.max(60_000, config.validDurationMs ?? 24 * 60 * 60_000);
 		this.sealedRelayBaseUrl =
@@ -847,6 +861,13 @@ export class ManifestSignerService {
 			.map((pkg) => pkg.id);
 	}
 
+	public getPublishedSttPackages(): readonly RelaySttPackageDescriptor[] {
+		if (!this.excludePendingSttPackages) {
+			return this.sttPackages;
+		}
+		return this.sttPackages.filter((pkg) => !isPendingReleaseSha256(pkg.sha256));
+	}
+
 	public bumpManifestSeq(nextSeq?: number): number {
 		if (typeof nextSeq === "number" && Number.isInteger(nextSeq) && nextSeq > this.manifestSeq) {
 			this.manifestSeq = nextSeq;
@@ -1018,6 +1039,7 @@ export class ManifestSignerService {
 		const serverNowIso = new Date(nowMs).toISOString();
 		const validUntilIso = new Date(nowMs + this.validDurationMs).toISOString();
 		const disabledModelIds = this.getDisabledModelIds();
+		const publishedSttPackages = this.getPublishedSttPackages();
 
 		const unsignedManifest: Omit<RelayModelManifestV2, "ed25519SignatureBase64"> = {
 			manifestVersion: 2,
@@ -1045,7 +1067,7 @@ export class ManifestSignerService {
 				},
 			],
 			llmRoutes: this.llmRoutes,
-			sttPackages: this.sttPackages,
+			sttPackages: publishedSttPackages,
 			...(this.thirdPartyStt ? { thirdPartyStt: this.thirdPartyStt } : {}),
 			...(this.providerDefaults ? { providerDefaults: this.providerDefaults } : {}),
 			...(this.modelCapabilities ? { modelCapabilities: this.modelCapabilities } : {}),
@@ -1082,11 +1104,15 @@ export class ManifestSignerService {
 					DEFAULT_RELAY_SLOT_SPECS.stt_cloud_live,
 					disabledModelIds,
 				),
-				stt_local_on_device: {
-					models: this.sttPackages.map((pkg) => pkg.id),
-					provider: "on_device_stt",
-					maxOutputTokens: 2048,
-				},
+				...(publishedSttPackages.length > 0
+					? {
+							stt_local_on_device: {
+								models: publishedSttPackages.map((pkg) => pkg.id),
+								provider: "on_device_stt",
+								maxOutputTokens: 2048,
+							},
+						}
+					: {}),
 				...(this.ttsCloudSlot ? { tts_cloud: this.ttsCloudSlot } : {}),
 				...(this.sttLiveTranslateSlot
 					? { stt_live_translate: this.sttLiveTranslateSlot }

@@ -281,7 +281,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
     const mockFetch = async (url, init = {}) => {
       const urlStr = String(url);
       if (urlStr.endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, activeClinics: 1 }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
       }
       captured.push({ url: urlStr, headers: init.headers, body: init.body });
       if (mode === "ok") return new Response(JSON.stringify({ success: true }), { status: 200 });
@@ -394,7 +394,7 @@ describe("booking-server queue flusher resilience (4xx -> dead_letter, 5xx -> re
       const urlStr = String(url);
       calledUrls.push(urlStr);
       if (urlStr.endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, activeClinics: 1 }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
       }
       const parsed = JSON.parse(String(init.body));
       const status = responsesByDoctor.get(parsed.doctorId) ?? 500;
@@ -466,7 +466,7 @@ describe("booking-server queue flusher resilience (4xx -> dead_letter, 5xx -> re
     let triggerConcurrent;
     const mockFetch = async (url) => {
       if (String(url).endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, activeClinics: 1 }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
       }
       if (triggerConcurrent) {
         const fn = triggerConcurrent;

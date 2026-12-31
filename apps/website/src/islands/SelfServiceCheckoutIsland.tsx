@@ -11,15 +11,23 @@ import {
 } from "../data/tariffsConfig";
 import { formatChairsNominative } from "../data/lossCalculator";
 import {
+	type CheckoutOrderStatusSnapshot,
 	type ConfirmedCheckoutOrder,
+	type SavedCheckoutOrderAccess,
 	buildCheckoutPayloadSignature,
 	buildControlPlaneCheckoutPayload,
+	clearSavedCheckoutOrderAccess,
 	createCheckoutIdempotencyKey,
+	fetchControlPlaneOrderStatus,
+	formatCheckoutOrderStatusRu,
 	mapDeploymentModeToControlPlane,
 	mapPaymentMethodToControlPlane,
 	mapTariffToControlPlanePlan,
+	readSavedCheckoutOrderAccess,
 	readStoredCheckoutAttribution,
+	saveCheckoutOrderAccess,
 	submitControlPlaneCheckout,
+	toDisplayablePaymentUrl,
 } from "../lib/checkoutClient";
 import { buildLiveDemoUrl } from "../lib/demoLinks";
 import { formatWebsiteRubles, rublesToKopecks } from "../lib/money";
@@ -256,6 +264,16 @@ interface ConfirmedCheckoutState {
 	readonly idempotentReplay: boolean;
 }
 
+type OrderStatusCheckState =
+	| { readonly kind: "idle" }
+	| { readonly kind: "loading" }
+	| {
+			readonly kind: "loaded";
+			readonly order: CheckoutOrderStatusSnapshot;
+			readonly safePaymentUrl: string | null;
+	  }
+	| { readonly kind: "error"; readonly message: string; readonly retryable: boolean };
+
 export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps> = ({
 	initialTariff = "clinic_pro",
 }) => {
@@ -279,17 +297,28 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 	const [acceptedOffer, setAcceptedOffer] = useState<boolean>(false);
 	const [acceptedPdn, setAcceptedPdn] = useState<boolean>(false);
 	const [acceptedDpa, setAcceptedDpa] = useState<boolean>(false);
-	const [acceptedMarketing, setAcceptedMarketing] = useState<boolean>(false);
 
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
 	const [confirmed, setConfirmed] = useState<ConfirmedCheckoutState | null>(null);
+	const [savedOrder, setSavedOrder] = useState<SavedCheckoutOrderAccess | null>(null);
+	const [orderStatusState, setOrderStatusState] = useState<OrderStatusCheckState>({ kind: "idle" });
 
 	const inFlightRef = useRef<boolean>(false);
+	const statusInFlightRef = useRef<boolean>(false);
 	const idemRef = useRef<{ signature: string; key: string } | null>(null);
 
-	// Гидратация параметров `?chairs=N` и `?plan=...` строго после монтирования (без расхождения SSR/клиента)
+	const invalidateConfirmed = () => {
+		setConfirmed(null);
+		setErrorMsg(null);
+	};
+
+	// Гидратация параметров `?chairs=N` и `?plan=...` и сохранённого заказа из sessionStorage строго после монтирования
 	useEffect(() => {
+		const saved = readSavedCheckoutOrderAccess();
+		if (saved) {
+			setSavedOrder(saved);
+		}
 		if (typeof window === "undefined" || !window.location?.search) return;
 		const parsed = parseCheckoutDeepLinkParams(window.location.search, initialTariff, 3);
 		if (!parsed.applied) return;
@@ -320,8 +349,40 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 		setTariffCode(nextCode);
 		const plan = getTariffPlan(nextCode);
 		setChairsCount((prev) => Math.max(plan.minChairs, Math.min(plan.maxChairs, prev)));
-		setConfirmed(null);
-		setErrorMsg(null);
+		invalidateConfirmed();
+	};
+
+	const handleCheckOrderStatus = async () => {
+		if (!savedOrder || statusInFlightRef.current) return;
+		statusInFlightRef.current = true;
+		setOrderStatusState({ kind: "loading" });
+		try {
+			const res = await fetchControlPlaneOrderStatus({
+				orderId: savedOrder.orderId,
+				orderAccessToken: savedOrder.orderAccessToken,
+			});
+			if (!res.ok) {
+				setOrderStatusState({
+					kind: "error",
+					message: res.message,
+					retryable: res.retryable,
+				});
+				return;
+			}
+			setOrderStatusState({
+				kind: "loaded",
+				order: res.order,
+				safePaymentUrl: toDisplayablePaymentUrl(res.safePaymentUrl),
+			});
+		} finally {
+			statusInFlightRef.current = false;
+		}
+	};
+
+	const handleClearSavedOrder = () => {
+		clearSavedCheckoutOrderAccess();
+		setSavedOrder(null);
+		setOrderStatusState({ kind: "idle" });
 	};
 
 	const executeCheckout = async () => {
@@ -400,9 +461,20 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				return;
 			}
 
+			if (result.orderAccessToken) {
+				const accessRef: SavedCheckoutOrderAccess = {
+					orderId: result.order.id,
+					orderAccessToken: result.orderAccessToken,
+					...(result.order.invoiceNumber ? { invoiceNumber: result.order.invoiceNumber } : {}),
+				};
+				saveCheckoutOrderAccess(accessRef);
+				setSavedOrder(accessRef);
+				setOrderStatusState({ kind: "idle" });
+			}
+
 			setConfirmed({
 				order: result.order,
-				safePaymentUrl: result.safePaymentUrl,
+				safePaymentUrl: toDisplayablePaymentUrl(result.safePaymentUrl),
 				idempotentReplay: result.idempotentReplay,
 			});
 		} finally {
@@ -464,7 +536,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								min={activePlan.minChairs}
 								max={Math.min(MAX_CHECKOUT_CHAIRS, activePlan.maxChairs)}
 								value={quote.chairsCount}
-								onChange={(e) => setChairsCount(Number(e.target.value))}
+								onChange={(e) => {
+									setChairsCount(Number(e.target.value));
+									invalidateConfirmed();
+								}}
 								aria-label="Количество кресел"
 								className="w-full accent-[#0d9488] h-11 md:h-6"
 							/>
@@ -481,7 +556,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										aria-pressed={periodMonths === m}
 										onClick={() => {
 											setPeriodMonths(m);
-											setConfirmed(null);
+											invalidateConfirmed();
 										}}
 									>
 										{m === 1 ? "1 мес" : m === 6 ? "6 мес" : "12 мес (-15%)"}
@@ -508,7 +583,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									className="dente-segmented-btn flex-1 text-xs"
 									aria-pressed={deploymentMode === mode.id}
-									onClick={() => setDeploymentMode(mode.id)}
+									onClick={() => {
+										setDeploymentMode(mode.id);
+										invalidateConfirmed();
+									}}
 								>
 									{mode.label}
 								</button>
@@ -524,6 +602,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								onChange={(e) => {
 									setTradeInVendor(e.target.value);
 									if (e.target.value === "none") setTradeInProofRef("");
+									invalidateConfirmed();
 								}}
 								aria-label="Текущая программа для зачёта"
 								className="dente-input"
@@ -548,7 +627,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							type="text"
 							maxLength={128}
 							value={tradeInProofRef}
-							onChange={(e) => setTradeInProofRef(e.target.value)}
+							onChange={(e) => {
+								setTradeInProofRef(e.target.value);
+								invalidateConfirmed();
+							}}
 							placeholder="Например: Счёт № 1245 от 10.10.2026"
 							className="dente-input"
 						/>
@@ -563,7 +645,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								type="text"
 								maxLength={160}
 								value={clinicName}
-								onChange={(e) => setClinicName(e.target.value)}
+								onChange={(e) => {
+									setClinicName(e.target.value);
+									invalidateConfirmed();
+								}}
 								placeholder="Стоматология или ФИО ИП"
 								className="dente-input"
 								data-testid="checkout-clinic-name"
@@ -576,7 +661,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								inputMode="numeric"
 								maxLength={12}
 								value={clinicInn}
-								onChange={(e) => setClinicInn(e.target.value.replace(/\D/g, ""))}
+								onChange={(e) => {
+									setClinicInn(e.target.value.replace(/\D/g, ""));
+									invalidateConfirmed();
+								}}
 								placeholder="10 или 12 цифр"
 								className="dente-input"
 								data-testid="checkout-inn"
@@ -588,7 +676,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								type="email"
 								maxLength={160}
 								value={contactEmail}
-								onChange={(e) => setContactEmail(e.target.value)}
+								onChange={(e) => {
+									setContactEmail(e.target.value);
+									invalidateConfirmed();
+								}}
 								placeholder="clinic@example.ru"
 								className="dente-input"
 								data-testid="checkout-email"
@@ -600,7 +691,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								type="tel"
 								maxLength={32}
 								value={contactPhone}
-								onChange={(e) => setContactPhone(e.target.value)}
+								onChange={(e) => {
+									setContactPhone(e.target.value);
+									invalidateConfirmed();
+								}}
 								placeholder="+7 900 000-00-00"
 								className="dente-input"
 								data-testid="checkout-phone"
@@ -612,7 +706,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								type="text"
 								maxLength={32}
 								value={partnerCode}
-								onChange={(e) => setPartnerCode(e.target.value)}
+								onChange={(e) => {
+									setPartnerCode(e.target.value);
+									invalidateConfirmed();
+								}}
 								placeholder="Например: PARTNER-01"
 								className="dente-input"
 							/>
@@ -716,7 +813,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									className="dente-segmented-btn flex-1 text-xs"
 									aria-pressed={paymentMethod === "invoice_b2b"}
-									onClick={() => setPaymentMethod("invoice_b2b")}
+									onClick={() => {
+										setPaymentMethod("invoice_b2b");
+										invalidateConfirmed();
+									}}
 								>
 									Счёт по ИНН
 								</button>
@@ -724,23 +824,29 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									className="dente-segmented-btn flex-1 text-xs"
 									aria-pressed={paymentMethod === "sbp"}
-									onClick={() => setPaymentMethod("sbp")}
+									onClick={() => {
+										setPaymentMethod("sbp");
+										invalidateConfirmed();
+									}}
 								>
-									СБП или карта
+									СБП
 								</button>
 							</div>
 						</div>
 
 						<fieldset className="flex flex-col gap-2 text-xs text-[var(--ink-2)] border-0 p-0 m-0">
 							<legend className="font-medium text-[var(--ink)] mb-1">
-								Документы и согласия · отметьте нужные пункты
+								Документы и согласия
 							</legend>
 
 							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
 								<input
 									type="checkbox"
 									checked={acceptedOffer}
-									onChange={(e) => setAcceptedOffer(e.target.checked)}
+									onChange={(e) => {
+										setAcceptedOffer(e.target.checked);
+										invalidateConfirmed();
+									}}
 									data-testid="consent-offer"
 									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
@@ -757,7 +863,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								<input
 									type="checkbox"
 									checked={acceptedPdn}
-									onChange={(e) => setAcceptedPdn(e.target.checked)}
+									onChange={(e) => {
+										setAcceptedPdn(e.target.checked);
+										invalidateConfirmed();
+									}}
 									data-testid="consent-pdn"
 									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
@@ -778,7 +887,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								<input
 									type="checkbox"
 									checked={acceptedDpa}
-									onChange={(e) => setAcceptedDpa(e.target.checked)}
+									onChange={(e) => {
+										setAcceptedDpa(e.target.checked);
+										invalidateConfirmed();
+									}}
 									data-testid="consent-dpa"
 									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
@@ -788,25 +900,6 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										поручения на обработку персональных данных
 									</a>{" "}
 									для работы программы (ч. 3 ст. 6 152-ФЗ).
-								</span>
-							</label>
-
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
-								<input
-									type="checkbox"
-									checked={acceptedMarketing}
-									onChange={(e) => setAcceptedMarketing(e.target.checked)}
-									data-testid="consent-marketing"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
-								/>
-								<span>
-									По желанию: согласен получать{" "}
-									<a href="/legal/consent-comms" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
-										новости об обновлениях и акции
-									</a>
-									<span className="block text-[11px] text-[var(--ink-muted)] mt-0.5">
-										Подключение рассылок откроется после публикации реквизитов оператора — отметка сейчас не отправляется на сервер.
-									</span>
 								</span>
 							</label>
 						</fieldset>
@@ -852,15 +945,19 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										</div>
 									</div>
 								</div>
-								{confirmed.safePaymentUrl && (
+								{confirmed.safePaymentUrl ? (
 									<a
 										href={confirmed.safePaymentUrl}
 										rel="noopener noreferrer"
-										className="dente-btn-primary md:!h-9 text-xs w-fit"
+										className="dente-btn-secondary md:!h-9 text-xs w-fit"
 									>
 										Перейти к оплате
 									</a>
-								)}
+								) : !confirmed.order.invoiceNumber ? (
+									<p className="text-[11px] leading-snug">
+										Ссылка на оплату по СБП появится после подключения платёжного шлюза. Статус заказа можно проверить кнопкой ниже.
+									</p>
+								) : null}
 							</div>
 						)}
 
@@ -876,9 +973,85 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									? "Отправляем заказ"
 									: paymentMethod === "invoice_b2b"
 									? "Выставить счёт на клинику"
-									: "Оформить заказ и перейти к оплате"}
+									: "Оформить заказ"}
 							</span>
 						</button>
+
+						{savedOrder && (
+							<div
+								className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-xs text-[var(--ink-2)] flex flex-col gap-2"
+								data-testid="checkout-status-check-panel"
+							>
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<span className="font-medium text-[var(--ink)]">
+										{savedOrder.invoiceNumber
+											? `Сохранён счёт ${savedOrder.invoiceNumber}`
+											: "Сохранён последний заказ в этой вкладке"}
+									</span>
+									<button
+										type="button"
+										onClick={handleClearSavedOrder}
+										data-testid="checkout-clear-saved-btn"
+										className="dente-btn-ghost md:!h-7 !px-2 text-[11px]"
+									>
+										Убрать
+									</button>
+								</div>
+
+								{orderStatusState.kind === "loaded" && (
+									<div
+										className="rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] px-2.5 py-2 space-y-1.5"
+										data-testid="checkout-order-status-result"
+									>
+										<div className="flex items-center justify-between gap-2">
+											<span className="font-semibold text-[var(--ink)]">
+												{formatCheckoutOrderStatusRu(orderStatusState.order.status)}
+											</span>
+											<span className="dente-money font-semibold text-[var(--ink)]">
+												{formatWebsiteRubles(orderStatusState.order.netAmountKopecks)}
+											</span>
+										</div>
+										<div className="text-[11px] text-[var(--ink-muted)]">
+											{formatChairsNominative(orderStatusState.order.chairsCount)} · {orderStatusState.order.months} мес.
+											{orderStatusState.order.invoiceNumber ? ` · счёт ${orderStatusState.order.invoiceNumber}` : ""}
+										</div>
+										{orderStatusState.safePaymentUrl && orderStatusState.order.status === "pending_payment" && (
+											<a
+												href={orderStatusState.safePaymentUrl}
+												rel="noopener noreferrer"
+												className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
+											>
+												Перейти к оплате
+											</a>
+										)}
+									</div>
+								)}
+
+								{orderStatusState.kind === "error" && (
+									<div
+										role="alert"
+										data-testid="checkout-order-status-error"
+										className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2.5 py-2 text-[var(--danger-fg)]"
+									>
+										{orderStatusState.message}
+									</div>
+								)}
+
+								<button
+									type="button"
+									onClick={() => void handleCheckOrderStatus()}
+									disabled={orderStatusState.kind === "loading"}
+									data-testid="checkout-check-status-btn"
+									className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
+								>
+									{orderStatusState.kind === "loading"
+										? "Проверяем статус"
+										: orderStatusState.kind === "error" && orderStatusState.retryable
+										? "Повторить"
+										: "Проверить статус заказа"}
+								</button>
+							</div>
+						)}
 					</>
 				)}
 

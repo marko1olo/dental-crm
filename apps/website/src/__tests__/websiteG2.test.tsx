@@ -332,19 +332,22 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.ok(!/пульпит|удаление|имплант/i.test(html));
 	});
 
-	it("5. Checkout renders 4 separate unchecked 152-FZ consents linking to /legal/* pages", () => {
+	it("5. Checkout renders 3 separate unchecked 152-FZ consents linking to /legal/* pages (zero dead marketing checkbox) and honest СБП label", () => {
 		const html = renderToStaticMarkup(<SelfServiceCheckoutIsland initialTariff="clinic_pro" />);
-		for (const testId of ["consent-offer", "consent-pdn", "consent-dpa", "consent-marketing"]) {
+		for (const testId of ["consent-offer", "consent-pdn", "consent-dpa"]) {
 			const inputMatch = new RegExp(`<input[^>]*data-testid="${testId}"[^>]*>`).exec(html);
 			assert.ok(inputMatch?.[0], `Отсутствует отдельный чекбокс ${testId}`);
 			assert.equal(/\bchecked\b/.test(inputMatch[0]), false, `Чекбокс ${testId} не должен быть отмечен по умолчанию`);
 		}
+		assert.equal(html.includes('data-testid="consent-marketing"'), false, "Мёртвый чекбокс acceptedMarketing должен быть удалён");
+		assert.equal(html.includes("не отправляется на сервер"), false);
+		assert.equal(html.includes("СБП или карта"), false, "Недопустимо обещать оплату картой до подключения эквайринга");
+		assert.ok(html.includes(">СБП<"), "Кнопка должна честно называться «СБП»");
 		for (const href of [
 			"/legal/offer",
 			"/legal/pdn-consent",
 			"/legal/privacy",
 			"/legal/dpa",
-			"/legal/consent-comms",
 		]) {
 			assert.ok(html.includes(`href="${href}"`), `Отсутствует ссылка на ${href}`);
 		}
@@ -1030,8 +1033,8 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		);
 		assert.equal(
 			(checkoutTouchHtml.match(/<label[^>]*min-h-\[44px\][^>]*>/g) ?? []).length,
-			4,
-			"Все 4 строки согласий в чекауте должны иметь min-h-[44px]",
+			3,
+			"Все 3 строки согласий в чекауте должны иметь min-h-[44px]",
 		);
 
 		// OG raster preview metadata in BaseLayout
