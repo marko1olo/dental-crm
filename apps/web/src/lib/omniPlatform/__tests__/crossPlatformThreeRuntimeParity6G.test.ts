@@ -664,6 +664,44 @@ describe("Cross-Platform 3-Runtime Parity (Web Browser / Electron LAN / Android 
 		});
 
 		let drainTriggered = 0;
+		const triggerSwSync = () => {
+			for (const fn of swListeners) {
+				fn({ data: { type: "DENTE_BACKGROUND_SYNC_TRIGGER", tag: "dente-outbox-sync" } } as MessageEvent);
+			}
+		};
+
+		// Fail-closed cross-tenant guard (batch406): unscoped session must NOT wake drain
+		const unscopedWatcher = new SyncNetworkWatcher({ debounceMs: 5 });
+		const cleanupUnscoped = unscopedWatcher.initLifecycle(
+			async () => {
+				drainTriggered += 1;
+			},
+			() => false,
+		);
+		assert.equal(swListeners.size, 1);
+		triggerSwSync();
+		await new Promise((r) => setTimeout(r, 40));
+		assert.equal(drainTriggered, 0);
+		cleanupUnscoped();
+		assert.equal(swListeners.size, 0, "cleanup MUST detach Service Worker message listener");
+
+		// Fail-closed cross-tenant guard: different active org must NOT wake drain for org-sw-sync
+		mockLs.setItem("dente_organization_id", "org-other");
+		const wrongOrgWatcher = new SyncNetworkWatcher({ debounceMs: 5 });
+		const cleanupWrongOrg = wrongOrgWatcher.initLifecycle(
+			async () => {
+				drainTriggered += 1;
+			},
+			() => false,
+		);
+		triggerSwSync();
+		await new Promise((r) => setTimeout(r, 40));
+		assert.equal(drainTriggered, 0);
+		cleanupWrongOrg();
+		assert.equal(swListeners.size, 0, "cleanup MUST detach Service Worker message listener");
+
+		// Matching active org wakes drain on DENTE_BACKGROUND_SYNC_TRIGGER and cleans up listener
+		mockLs.setItem("dente_organization_id", "org-sw-sync");
 		const watcher = new SyncNetworkWatcher({ debounceMs: 5 });
 		const cleanup = watcher.initLifecycle(
 			async () => {
@@ -672,9 +710,7 @@ describe("Cross-Platform 3-Runtime Parity (Web Browser / Electron LAN / Android 
 			() => false,
 		);
 		assert.equal(swListeners.size, 1);
-		for (const fn of swListeners) {
-			fn({ data: { type: "DENTE_BACKGROUND_SYNC_TRIGGER", tag: "dente-outbox-sync" } } as MessageEvent);
-		}
+		triggerSwSync();
 		await new Promise((r) => setTimeout(r, 40));
 		assert.equal(drainTriggered, 1);
 

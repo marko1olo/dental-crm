@@ -280,8 +280,8 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
     const captured = [];
     const mockFetch = async (url, init = {}) => {
       const urlStr = String(url);
-      if (urlStr.endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
+      if (urlStr === `http://relay.local:4000/health?clinicId=${encodeURIComponent(ORG_ID)}`) {
+        return new Response(JSON.stringify({ ok: true, clinicId: ORG_ID, clinicConnected: true }), { status: 200 });
       }
       captured.push({ url: urlStr, headers: init.headers, body: init.body });
       if (mode === "ok") return new Response(JSON.stringify({ success: true }), { status: 200 });
@@ -393,8 +393,8 @@ describe("booking-server queue flusher resilience (4xx -> dead_letter, 5xx -> re
     const mockFetch = async (url, init = {}) => {
       const urlStr = String(url);
       calledUrls.push(urlStr);
-      if (urlStr.endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
+      if (urlStr === `http://relay.local:4000/health?clinicId=${encodeURIComponent(ORG_ID)}`) {
+        return new Response(JSON.stringify({ ok: true, clinicId: ORG_ID, clinicConnected: true }), { status: 200 });
       }
       const parsed = JSON.parse(String(init.body));
       const status = responsesByDoctor.get(parsed.doctorId) ?? 500;
@@ -465,8 +465,8 @@ describe("booking-server queue flusher resilience (4xx -> dead_letter, 5xx -> re
     const dataDir = makeTempDir();
     let triggerConcurrent;
     const mockFetch = async (url) => {
-      if (String(url).endsWith("/health")) {
-        return new Response(JSON.stringify({ ok: true, connectedClinicIds: [ORG_ID] }), { status: 200 });
+      if (String(url) === `http://relay.local:4000/health?clinicId=${encodeURIComponent(ORG_ID)}`) {
+        return new Response(JSON.stringify({ ok: true, clinicId: ORG_ID, clinicConnected: true }), { status: 200 });
       }
       if (triggerConcurrent) {
         const fn = triggerConcurrent;

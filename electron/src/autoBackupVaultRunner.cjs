@@ -15,7 +15,10 @@ const { Writable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
-const { isLoopbackOrPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
+const {
+	isHttpsOrLoopbackPrivateUrl,
+	isLoopbackOrPrivateUrl,
+} = require("./lanBeaconDesktopBridge.cjs");
 const { resolvePg18BinPaths } = require("./pg18ProcessManager.cjs");
 const {
 	DEFAULT_HDD_THROTTLE_BPS,
@@ -38,6 +41,39 @@ const offsitePushInFlightKeys = new Set();
 
 function isMasterOffsiteBackupRole(nodeRole) {
 	return typeof nodeRole === "string" && MASTER_OFFSITE_BACKUP_ROLES.has(nodeRole.trim());
+}
+
+/**
+ * Validates offsite backup/delta push base URLs:
+ * allows `https://` remote hosts or `http://` strictly on loopback/RFC1918 private hosts,
+ * blocking embedded userinfo, query/fragment injection, wildcard bind hosts, and cloud metadata endpoints.
+ */
+function isSafeOffsiteBackupBaseUrl(rawUrl) {
+	if (!isHttpsOrLoopbackPrivateUrl(rawUrl)) return false;
+	try {
+		const url = new URL(rawUrl);
+		if (url.search || url.hash) return false;
+		const host = url.hostname
+			.toLowerCase()
+			.replace(/^\[|\]$/g, "")
+			.replace(/\.+$/, "");
+		if (
+			host === "metadata.google.internal" ||
+			host === "metadata.goog" ||
+			host.endsWith(".metadata.google.internal")
+		) {
+			return false;
+		}
+		if (host === "0.0.0.0" || host === "::" || /^fe[89ab][0-9a-f]:/.test(host)) {
+			return false;
+		}
+		const normalized = host.startsWith("::ffff:") ? host.slice(7) : host;
+		if (/^169\.254\./.test(normalized)) return false;
+		if (/^a9fe:[0-9a-f]{1,4}$/.test(normalized)) return false;
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 function resolveOptionStringOrFn(value) {
@@ -662,7 +698,17 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 		};
 	}
 
-	const lockKey = `${String(resolvedBaseUrl).replace(/\/+$/, "")}::${String(options.nodeId || "master")}`;
+	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
+	if (!isSafeOffsiteBackupBaseUrl(cleanBase)) {
+		logger.warn("Blocked triggerOffsiteBackupAndDeltaPush to untrusted apiBaseUrl");
+		return {
+			ok: false,
+			skipped: true,
+			reason: "untrusted_api_base_url",
+		};
+	}
+
+	const lockKey = `${cleanBase}::${String(options.nodeId || "master")}`;
 	if (offsitePushInFlightKeys.has(lockKey)) {
 		return {
 			ok: true,
@@ -747,7 +793,6 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 			: {}),
 	};
 	const payloadJson = JSON.stringify(bodyObj);
-	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
 	const caCertPem =
 		typeof options.caCertPem === "function"
 			? options.caCertPem()
@@ -852,6 +897,7 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 					"Idempotency-Key": idempotencyKey,
 				},
 				body: payloadJson,
+				redirect: "error",
 				signal: abortController.signal,
 			});
 			if (!res.ok) {
@@ -939,6 +985,7 @@ module.exports = {
 	triggerApiBackup,
 	triggerOffsiteBackupAndDeltaPush,
 	isMasterOffsiteBackupRole,
+	isSafeOffsiteBackupBaseUrl,
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
 	createPreUpdateBackupSnapshot,

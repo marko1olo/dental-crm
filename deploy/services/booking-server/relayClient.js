@@ -41,10 +41,8 @@ export function relayHealthIndicatesOnline(health, expectedClinicId) {
       ? { online: true }
       : { online: false, reason: "clinic_offline" };
   }
-  // Contract gap: apps/cloud-relay/src/server.ts GET /health currently returns only
-  // aggregate { ok, service, activeClinics, pendingStreams, chunkSizeBytes } with exact
-  // rawUrl === "/health" matching (no ?clinicId= query and no clinic list).
-  // Fail closed instead of falsely claiming a specific clinic is online.
+  // Fail closed if an older/misconfigured relay returns only aggregate activeClinics
+  // without per-clinic status (e.g. omitting clinicConnected for ?clinicId=).
   if (health.ok === true && typeof health.activeClinics === "number") {
     return { online: false, reason: "relay_missing_per_clinic_status" };
   }
@@ -75,9 +73,16 @@ export function createRelayClient({ config, fetchImpl, logWarn }) {
   }
 
   async function isClinicOnline() {
-    const healthRes = await fetchImpl(`${config.cloudRelayUrl}/health`, {
-      signal: AbortSignal.timeout(2000),
-    });
+    const clinicId = typeof config.relayClinicId === "string" ? config.relayClinicId.trim() : "";
+    if (!clinicId || !SAFE_PATH_SEGMENT_REGEX.test(clinicId)) {
+      return { online: false, reason: "clinic_id_missing" };
+    }
+    const healthRes = await fetchImpl(
+      `${config.cloudRelayUrl}/health?clinicId=${encodeURIComponent(clinicId)}`,
+      {
+        signal: AbortSignal.timeout(2000),
+      },
+    );
     if (!healthRes.ok) {
       return { online: false, statusCode: healthRes.status, reason: "relay_health_unavailable" };
     }

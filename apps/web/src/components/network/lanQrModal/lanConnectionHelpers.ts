@@ -507,9 +507,14 @@ export async function submitAutoJoinPin(
 			const clinicToken = data && typeof data.clinicToken === "string" ? data.clinicToken : undefined;
 			const joinClinicToken = joinObj && typeof joinObj.clinicToken === "string" ? joinObj.clinicToken : undefined;
 			const meshToken = joinObj && typeof joinObj.meshToken === "string" ? joinObj.meshToken : undefined;
-			const caCertPem = data && typeof data.caCertPem === "string" ? data.caCertPem : undefined;
+			const caCertPem =
+				data && typeof data.caCertPem === "string" && data.caCertPem.trim()
+					? data.caCertPem
+					: undefined;
 			const caFingerprintSha256 =
-				data && typeof data.caFingerprintSha256 === "string" ? data.caFingerprintSha256 : undefined;
+				data && typeof data.caFingerprintSha256 === "string"
+					? data.caFingerprintSha256.trim().toLowerCase()
+					: "";
 			const message = data && typeof data.message === "string" ? data.message : undefined;
 			const token = clinicToken || joinClinicToken;
 			if (!res.ok || !token) {
@@ -528,9 +533,16 @@ export async function submitAutoJoinPin(
 				window.denteDesktopNative &&
 				typeof window.denteDesktopNative.trustLanCaCertificate === "function"
 			) {
+				if (!/^[0-9a-f]{64}$/i.test(caFingerprintSha256)) {
+					return {
+						ok: false,
+						message:
+							"Главный компьютер не передал контрольный отпечаток сертификата — обновите код подключения и повторите.",
+					};
+				}
 				const trustRes = await window.denteDesktopNative.trustLanCaCertificate({
 					caCertPem,
-					expectedFingerprintSha256: caFingerprintSha256 ?? null,
+					expectedFingerprintSha256: caFingerprintSha256,
 					serverOrigin: candidate,
 				});
 				if (!trustRes.ok) {
