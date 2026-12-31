@@ -17,12 +17,12 @@ export function LabPromptHeader({
 }: LabPromptHeaderProps) {
 	return (
 		<div
-			className={`flex items-center justify-between px-4 py-3 border-b border-[var(--line)] ${isDanger ? "bg-rose-500/10" : "bg-[var(--paper-soft)]"}`}
+			className={`flex items-center justify-between px-4 py-3 border-b border-[var(--line)] ${isDanger ? "bg-[var(--bad-bg)] text-[var(--bad-fg)]" : "bg-[var(--paper-soft)]"}`}
 		>
 			<div className="flex items-center gap-2.5 min-w-0">
 				{icon && (
 					<div
-						className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${isDanger ? "bg-rose-500/15 border-rose-500/30 text-[var(--bad-fg)]" : "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)]"}`}
+						className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${isDanger ? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)]" : "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)]"}`}
 					>
 						{icon}
 					</div>
@@ -75,7 +75,7 @@ export function LabPromptQuickPresets({
 						onClick={() => onSelect(preset)}
 						className={`text-[11px] text-left ${
 							value === preset
-								? "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300 font-bold"
+								? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)] font-bold"
 								: ""
 						}`}
 					>

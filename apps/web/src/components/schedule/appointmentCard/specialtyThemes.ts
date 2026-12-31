@@ -34,7 +34,7 @@ export function getDoctorSpecialtyTheme(rawSpecialty?: string | null): DoctorSpe
 			cardBgClass: "bg-rose-500/10 dark:bg-rose-950/30",
 			borderClass: "border-rose-500/30 dark:border-rose-500/40",
 			textClass: "text-rose-900 dark:text-rose-200",
-			badgeClass: "bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30",
+			badgeClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
 			label: "Хирургия",
 		};
 	}
@@ -44,7 +44,7 @@ export function getDoctorSpecialtyTheme(rawSpecialty?: string | null): DoctorSpe
 			cardBgClass: "bg-emerald-500/10 dark:bg-emerald-950/30",
 			borderClass: "border-emerald-500/30 dark:border-emerald-500/40",
 			textClass: "text-emerald-900 dark:text-emerald-200",
-			badgeClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
+			badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
 			label: "Ортодонтия",
 		};
 	}
@@ -64,7 +64,7 @@ export function getDoctorSpecialtyTheme(rawSpecialty?: string | null): DoctorSpe
 			cardBgClass: "bg-amber-500/10 dark:bg-amber-950/30",
 			borderClass: "border-amber-500/30 dark:border-amber-500/40",
 			textClass: "text-amber-900 dark:text-amber-200",
-			badgeClass: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+			badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 			label: "Детская",
 		};
 	}

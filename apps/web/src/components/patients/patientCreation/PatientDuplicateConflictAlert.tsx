@@ -22,19 +22,19 @@ export function PatientDuplicateConflictAlert({
 
 	return (
 		<div
-			className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/50 text-amber-950 dark:text-amber-100 text-xs space-y-2 mt-2 animate-in fade-in"
+			className="p-3.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs space-y-2 mt-2 animate-in fade-in"
 			data-testid="duplicate-conflict-banner"
 			role="alert"
 		>
 			<div className="flex items-start gap-2">
-				<AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+				<AlertTriangle size={16} className="text-current shrink-0 mt-0.5" />
 				<div className="space-y-0.5">
-					<p className="font-bold m-0 text-amber-900 dark:text-amber-200">
+					<p className="font-bold m-0 text-[var(--warn-fg)]">
 						{duplicateConflict.isNameOnlyDuplicate
 							? "В базе уже есть пациент с таким ФИО (возможный тёзка)"
 							: "Пациент с такими данными уже зарегистрирован"}
 					</p>
-					<p className="m-0 text-[var(--muted)]">
+					<p className="m-0 text-[var(--ink)]">
 						{duplicateConflict.message ||
 							"Проверьте существующую карту, чтобы не создать дубликат. Если это другой человек, создайте новую карту."}
 					</p>
@@ -47,9 +47,9 @@ export function PatientDuplicateConflictAlert({
 						variant="secondary"
 						size="sm"
 						onClick={onCreateAsNewDuplicate}
-						className="px-3 text-xs font-bold border-amber-600/40 bg-amber-500/15 text-amber-900 dark:text-amber-100 hover:bg-amber-500/25 shadow-sm gap-1.5"
+						className="px-3 text-xs font-bold border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-fg)] hover:brightness-95 shadow-sm gap-1.5"
 						data-testid="allow-duplicate-create-btn"
-						leftIcon={<Users size={14} />}
+						leftIcon={<Users size={14} className="text-current shrink-0" />}
 					>
 						<span>Это другой человек (однофамилец) — Создать новую карту</span>
 					</DenteButton>

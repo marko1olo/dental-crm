@@ -61,11 +61,11 @@ export function PatientSearchResultRow({
 						</span>
 						{item.isFuzzy && (
 							<span
-								className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 inline-flex items-center gap-0.5 shrink-0"
-								title={`Нечеткое совпадение: ${item.suggestedName || p.fullName}`}
+								className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] inline-flex items-center gap-0.5 shrink-0"
+								title={`Нечёткое совпадение: ${item.suggestedName || p.fullName}`}
 								data-testid="patient-search-fuzzy-badge"
 							>
-								<Sparkles size={9} className="text-amber-500 shrink-0" />
+								<Sparkles size={9} className="text-current shrink-0" />
 								<span>Опечатка?</span>
 							</span>
 						)}
@@ -73,12 +73,12 @@ export function PatientSearchResultRow({
 							<span
 								className={`px-1.5 py-0.2 rounded text-[10px] font-extrabold inline-flex items-center gap-0.5 shrink-0 ${
 									somaticBadge.isCritical
-										? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
-										: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+										? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]"
+										: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]"
 								}`}
 								title={`Клинический стоп-фактор: ${somaticBadge.label}`}
 							>
-								<AlertOctagon size={10} className="shrink-0" />
+								<AlertOctagon size={10} className="text-current shrink-0" />
 								<span className="truncate max-w-[110px]">{somaticBadge.label}</span>
 							</span>
 						)}
@@ -117,8 +117,8 @@ export function PatientSearchResultRow({
 				<span
 					className={`dente-money px-1.5 py-0.5 rounded text-[10px] font-sans tabular-nums font-bold shrink-0 border ${
 						balance > 0
-							? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-							: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"
+							? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
+							: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
 					}`}
 					title={balance > 0 ? "Аванс" : "Долг"}
 				>

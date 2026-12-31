@@ -76,7 +76,7 @@ export function getExpiryTrafficLight(
 			status: "expired", color: "rose", daysLeft, isBlocked: true,
 			labelRu: daysLeft === 0 ? `Истекает сегодня (${readable})` : `Просрочено на ${overdueDays} дн. (${readable})`,
 			badgeTextRu: "Просрочено — отпуск заблокирован",
-			className: "text-rose-700 dark:text-rose-300 bg-rose-500/15 border-rose-500/40",
+			className: "text-[var(--bad-fg)] bg-[var(--bad-bg)] border-[var(--bad-line)]",
 		};
 	}
 
@@ -85,7 +85,7 @@ export function getExpiryTrafficLight(
 			status: "warning_soon", color: "amber", daysLeft, isBlocked: false,
 			labelRu: `Истекает через ${daysLeft} дн. (${readable}) — первоочередной отпуск`,
 			badgeTextRu: "Истекает скоро",
-			className: "text-amber-700 dark:text-amber-300 bg-amber-500/15 border-amber-500/40",
+			className: "text-[var(--warn-fg)] bg-[var(--warn-bg)] border-[var(--warn-border)]",
 		};
 	}
 
@@ -94,7 +94,7 @@ export function getExpiryTrafficLight(
 			status: "good", color: "emerald", daysLeft, isBlocked: false,
 			labelRu: `Годен до ${readable}`,
 			badgeTextRu: "Срок в норме (> 6 мес)",
-			className: "text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border-emerald-500/30",
+			className: "text-[var(--ok-fg)] bg-[var(--ok-bg)] border-[var(--ok-border)]",
 		};
 	}
 
@@ -120,9 +120,9 @@ export function getFefoTrafficLight(
 			badgeText: "Срок не указан",
 			className: "",
 			dotColor: "#94a3b8",
-			bgClass: "bg-slate-500/10 dark:bg-slate-900/40",
-			textClass: "text-slate-600 dark:text-slate-400",
-			borderClass: "border-slate-300 dark:border-slate-700",
+			bgClass: "bg-[var(--paper-soft)]",
+			textClass: "text-[var(--muted)]",
+			borderClass: "border-[var(--line)]",
 			tooltip: "Срок годности не указан",
 		};
 	}
@@ -161,9 +161,9 @@ export function getFefoTrafficLight(
 			badgeText: "Срок не указан",
 			className: "",
 			dotColor: "#94a3b8",
-			bgClass: "bg-slate-500/10 dark:bg-slate-900/40",
-			textClass: "text-slate-600 dark:text-slate-400",
-			borderClass: "border-slate-300 dark:border-slate-700",
+			bgClass: "bg-[var(--paper-soft)]",
+			textClass: "text-[var(--muted)]",
+			borderClass: "border-[var(--line)]",
 			tooltip: "Некорректный формат срока годности",
 		};
 	}
@@ -180,8 +180,8 @@ export function getFefoTrafficLight(
 		return {
 			status: "red", tone: "danger", daysLeft, label: `Просрочен с ${readable}`, badgeText: "Просрочен",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
-			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
-			borderClass: "border-rose-500/30", tooltip: "Срок годности истек — запрещено использовать на пациентах! Подлежит списанию в утиль (Класс Б, СанПиН 3.3686-21)",
+			bgClass: "bg-[var(--bad-bg)]", textClass: "text-[var(--bad-fg)]",
+			borderClass: "border-[var(--bad-line)]", tooltip: "Срок годности истек — запрещено использовать на пациентах! Подлежит списанию в утиль (Класс Б, СанПиН 3.3686-21)",
 		};
 	}
 
@@ -189,8 +189,8 @@ export function getFefoTrafficLight(
 		return {
 			status: "red", tone: "danger", daysLeft: 0, label: `Истекает сегодня, ${readable}`, badgeText: "Истекает сегодня",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
-			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
-			borderClass: "border-rose-500/30", tooltip: "Срок годности истекает сегодня — критично! Использовать сегодня или списать в утиль",
+			bgClass: "bg-[var(--bad-bg)]", textClass: "text-[var(--bad-fg)]",
+			borderClass: "border-[var(--bad-line)]", tooltip: "Срок годности истекает сегодня — критично! Использовать сегодня или списать в утиль",
 		};
 	}
 
@@ -198,8 +198,8 @@ export function getFefoTrafficLight(
 		return {
 			status: "red", tone: "danger", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Критический срок (≤30 дн)",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
-			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
-			borderClass: "border-rose-500/30", tooltip: `Критический остаточный срок (${daysLabel(daysLeft)}) — приоритетная утилизация или отпуск в первую очередь`,
+			bgClass: "bg-[var(--bad-bg)]", textClass: "text-[var(--bad-fg)]",
+			borderClass: "border-[var(--bad-line)]", tooltip: `Критический остаточный срок (${daysLabel(daysLeft)}) — приоритетная утилизация или отпуск в первую очередь`,
 		};
 	}
 
@@ -207,15 +207,15 @@ export function getFefoTrafficLight(
 		return {
 			status: "yellow", tone: "warning", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Ближайший срок",
 			className: "inventory-expiry-soon", dotColor: "#f59e0b",
-			bgClass: "bg-amber-500/10 dark:bg-amber-950/40", textClass: "text-amber-800 dark:text-amber-300",
-			borderClass: "border-amber-500/30", tooltip: `Истекает скоро (${daysLabel(daysLeft)}) — расходовать в первую очередь`,
+			bgClass: "bg-[var(--warn-bg)]", textClass: "text-[var(--warn-fg)]",
+			borderClass: "border-[var(--warn-border)]", tooltip: `Истекает скоро (${daysLabel(daysLeft)}) — расходовать в первую очередь`,
 		};
 	}
 
 	return {
 		status: "green", tone: "success", daysLeft, label: `Годен до ${readable}`, badgeText: "Срок в норме",
-		className: "", dotColor: "#10b981", bgClass: "bg-emerald-500/10 dark:bg-emerald-950/40",
-		textClass: "text-emerald-700 dark:text-emerald-300", borderClass: "border-emerald-500/30",
+		className: "", dotColor: "#10b981", bgClass: "bg-[var(--ok-bg)]",
+		textClass: "text-[var(--ok-fg)]", borderClass: "border-[var(--ok-border)]",
 		tooltip: `Срок годности в норме (осталось ${daysLeft} дн.)`,
 	};
 }

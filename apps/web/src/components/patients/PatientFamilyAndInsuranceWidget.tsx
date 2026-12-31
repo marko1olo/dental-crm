@@ -43,19 +43,19 @@ export function PatientFamilyAndInsuranceWidget({
 					variant="secondary"
 					size="sm"
 					onClick={handleOpenFinance}
-					leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" aria-hidden="true" />}
+					leftIcon={<Wallet className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 					data-testid="patient-card-finance-btn"
 					title="Перейти к счетам и кассе"
 					className="shrink-0"
 				>
 					<span>Касса и оплата</span>
-					{patientBalance !== 0 && (
+					{patientBalance !== null && patientBalance !== undefined && Number.isFinite(patientBalance) && patientBalance !== 0 && (
 						<span
 							data-testid="patient-quick-balance-btn"
 							className={`dente-money font-sans tabular-nums font-bold px-1.5 py-0.2 rounded ${
 								patientBalance > 0
-									? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-									: "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+									? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+									: "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 							}`}
 						>
 							{patientBalance > 0

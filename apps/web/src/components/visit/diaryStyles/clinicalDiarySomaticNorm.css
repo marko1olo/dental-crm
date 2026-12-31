@@ -56,15 +56,15 @@
 
 .clinical-diary__btn--amber,
 .vde-043__btn--amber {
-	color: var(--amber, #b45309);
-	border-color: var(--amber-soft, rgba(217, 119, 6, 0.35));
+	color: var(--warn-fg);
+	border-color: var(--warn-border);
 	background: transparent;
 }
 
 .clinical-diary__btn--amber:hover:not(:disabled),
 .vde-043__btn--amber:hover:not(:disabled) {
-	background: var(--amber-soft, rgba(217, 119, 6, 0.2));
-	color: var(--amber, #b45309);
+	background: var(--warn-bg);
+	color: var(--warn-fg);
 }
 
 .clinical-diary__btn--danger,

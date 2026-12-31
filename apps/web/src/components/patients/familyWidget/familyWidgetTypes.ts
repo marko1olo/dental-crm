@@ -2,7 +2,7 @@ import type { Patient } from "@dental/shared";
 
 export interface PatientFamilyAndInsuranceWidgetProps {
 	readonly patient: Patient;
-	readonly patientBalance: number;
+	readonly patientBalance: number | null | undefined;
 	readonly insurancePolicyNumber?: string | undefined;
 	readonly onUpdateInsurancePolicy?: (policy: string) => void;
 }

@@ -12,13 +12,13 @@ export const WarehouseStockAlertBadges: React.FC<
 	<div className="flex items-center gap-2 flex-wrap min-w-0">
 		{metrics.overdraftCount > 0 && (
 			<div
-				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
+				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] shrink-0"
 				title="Недостаточно остатков на складе — списание прошло в минус, работу врача можно продолжать. Примите накладную, чтобы закрыть минус."
 				data-testid="alert-overdraft-badge"
 			>
 				<ShieldAlert
 					size={15}
-					className="text-amber-600 dark:text-amber-400 shrink-0"
+					className="text-current shrink-0"
 				/>
 				<span>
 					Ожидается поставка (дефицит: {metrics.overdraftCount} поз.)
@@ -27,13 +27,13 @@ export const WarehouseStockAlertBadges: React.FC<
 		)}
 		{metrics.zeroStockCount > 0 && (
 			<div
-				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
+				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] shrink-0"
 				title="Остаток на нуле при заданном мин. запасе — списание пройдёт в минус, приём не блокируется. Примите накладную, чтобы пополнить запас."
 				data-testid="alert-zero-stock-badge"
 			>
 				<AlertTriangle
 					size={15}
-					className="text-amber-600 dark:text-amber-400 shrink-0"
+					className="text-current shrink-0"
 				/>
 				<span>Дефицит: {metrics.zeroStockCount} поз.</span>
 			</div>
@@ -46,20 +46,20 @@ export const WarehouseStockAlertBadges: React.FC<
 			>
 				<Info
 					size={15}
-					className="text-[var(--ink-muted)] shrink-0"
+					className="text-current shrink-0"
 				/>
 				<span>Нулевой остаток без порога: {metrics.zeroStockNoThresholdCount} поз.</span>
 			</div>
 		)}
 		{metrics.lowStockCount > 0 && (
 			<div
-				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-500/15 border border-orange-500/30 text-orange-900 dark:text-orange-200 shrink-0"
+				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] shrink-0"
 				title="Остаток на складе ниже критического порога. Рекомендуется сформировать заказ поставщику."
 				data-testid="alert-low-stock-badge"
 			>
 				<AlertTriangle
 					size={15}
-					className="text-orange-600 dark:text-orange-400 shrink-0"
+					className="text-current shrink-0"
 				/>
 				<span>Заканчивается: {metrics.lowStockCount} поз.</span>
 			</div>
@@ -68,19 +68,15 @@ export const WarehouseStockAlertBadges: React.FC<
 			<div
 				className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border shrink-0 ${
 					metrics.expiredCount > 0
-						? "bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-200"
-						: "bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200"
+						? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)]"
+						: "bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-fg)]"
 				}`}
 				title="Контроль сроков годности"
 				data-testid="alert-fefo-expiry-badge"
 			>
 				<Clock
 					size={15}
-					className={
-						metrics.expiredCount > 0
-							? "text-rose-600 dark:text-rose-400 shrink-0"
-							: "text-amber-600 dark:text-amber-400 shrink-0"
-					}
+					className="text-current shrink-0"
 				/>
 				<span>
 					{metrics.expiredCount > 0

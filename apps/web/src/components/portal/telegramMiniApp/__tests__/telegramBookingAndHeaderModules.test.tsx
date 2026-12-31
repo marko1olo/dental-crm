@@ -34,7 +34,7 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 		assert.strictEqual(formatPatientBirthAndAge(null), "");
 	});
 
-	it("PatientHeaderBalanceBadge renders positive balance with deposit styling and 54-FZ label", () => {
+	it("PatientHeaderBalanceBadge renders positive balance with semantic deposit tokens", () => {
 		const html = renderToString(
 			<PatientHeaderBalanceBadge
 				patientId="p-100"
@@ -44,10 +44,12 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 		);
 		assert.match(html, /\+15[\s\u00A0]000\s?₽/);
 		assert.ok(html.includes("header-balance-badge"));
-		assert.ok(html.includes("text-emerald-800"));
+		assert.ok(html.includes("bg-[var(--ok-bg)] text-[var(--ok-fg)]"));
+		assert.ok(html.includes("dente-money"));
+		assert.ok(html.includes("text-current shrink-0"));
 	});
 
-	it("PatientHeaderBalanceBadge renders debt balance with warning classes", () => {
+	it("PatientHeaderBalanceBadge renders debt balance with semantic danger tokens and distinguishes null from 0", () => {
 		const html = renderToString(
 			<PatientHeaderBalanceBadge
 				patientId="p-101"
@@ -56,7 +58,19 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 			/>,
 		);
 		assert.match(html, /Долг\s4[\s\u00A0]500\s?₽/);
-		assert.ok(html.includes("text-rose-800"));
+		assert.ok(html.includes("bg-[var(--bad-bg)] text-[var(--bad-fg)]"));
+
+		const unknownHtml = renderToString(
+			<PatientHeaderBalanceBadge
+				patientId="p-102"
+				patientFullName="Сидоров Олег"
+				balance={null}
+			/>,
+		);
+		assert.ok(unknownHtml.includes("Баланс не рассчитан"));
+		assert.equal(unknownHtml.includes("0 ₽"), false);
+		assert.equal(unknownHtml.includes("bg-[var(--ok-bg)]"), false);
+		assert.equal(unknownHtml.includes("bg-[var(--bad-bg)]"), false);
 	});
 
 	it("PatientHeaderAllergiesAlert renders critical allergy alert and somatic status flags", () => {

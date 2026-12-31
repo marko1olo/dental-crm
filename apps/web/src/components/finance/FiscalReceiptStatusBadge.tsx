@@ -15,7 +15,6 @@ import {
 	ShieldCheck,
 	RotateCcw,
 	Layers,
-	FileText,
 } from "lucide-react";
 
 export type FiscalReceiptStatusCode =
@@ -51,49 +50,49 @@ export const FiscalReceiptStatusBadge: React.FC<FiscalReceiptStatusBadgeProps> =
 	const config = {
 		fiscalized: {
 			labelRu: "Фискализирован в ОФД",
-			bgClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
+			bgClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
 			icon: CheckCircle2,
 			title: "Кассовый чек передан в ОФД и зарегистрирован в налоговой",
 		},
 		pending: {
 			labelRu: "В очереди ОФД",
-			bgClass: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+			bgClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 			icon: Clock,
 			title: "Чек ожидает отправки оператору фискальных данных",
 		},
 		pending_fiscal_sync: {
 			labelRu: "Оплачено (Ожидает фискализации в очереди)",
-			bgClass: "bg-blue-500/15 text-blue-800 dark:text-blue-300 border-blue-500/30",
+			bgClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]",
 			icon: Clock,
 			title: "Оплата зафиксирована в CRM, чек поставлен в очередь отложенной фискализации",
 		},
 		offline_buffered: {
 			labelRu: "Офлайн-буфер кассы",
-			bgClass: "bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/30",
+			bgClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]",
 			icon: Layers,
 			title: "Чек сохранён в локальном буфере кассы при отсутствии интернета",
 		},
 		refund: {
 			labelRu: "Возврат прихода (чек)",
-			bgClass: "bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30",
+			bgClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
 			icon: RotateCcw,
 			title: "Оформлен фискальный чек возврата денежных средств пациенту",
 		},
 		correction: {
 			labelRu: "Чек коррекции",
-			bgClass: "bg-amber-600/15 text-amber-900 dark:text-amber-200 border-amber-600/30",
+			bgClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 			icon: ShieldCheck,
 			title: "Фискальный чек коррекции по предписанию ФНС или самостоятельно",
 		},
 		error: {
 			labelRu: "Ошибка кассы",
-			bgClass: "bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30",
+			bgClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
 			icon: AlertTriangle,
 			title: "Ошибка связи с кассовым аппаратом или исчерпан ресурс ФН",
 		},
 	}[status] ?? {
 		labelRu: "Фискализация",
-		bgClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
+		bgClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
 		icon: CheckCircle2,
 		title: "Кассовый чек фискализирован",
 	};
@@ -106,10 +105,10 @@ export const FiscalReceiptStatusBadge: React.FC<FiscalReceiptStatusBadgeProps> =
 				className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold transition-all select-none ${config.bgClass}`}
 				title={config.title}
 			>
-				<Icon className="w-3.5 h-3.5 shrink-0" />
+				<Icon className="w-3.5 h-3.5 text-current shrink-0" />
 				<span>{config.labelRu}</span>
 				{receiptNumber && (
-					<span className="font-mono text-[11px] opacity-80 border-l border-current/20 pl-1.5 ml-0.5">
+					<span className="font-mono text-[11px] text-current border-l border-current/25 pl-1.5 ml-0.5">
 						{receiptNumber}
 					</span>
 				)}
