@@ -10,7 +10,11 @@ import { useCallback, useState } from "react";
 import { resolveDentalSpecialty } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { createDiaryEntryApi, patchPatientEmrRecordApi } from "../../../services/emrApi";
+import {
+	createDiaryEntryApi,
+	parseDiarySaveOutcome,
+	patchPatientEmrRecordApi,
+} from "../../../services/emrApi";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { invalidateClinicDomains } from "../../../lib/query/useClinicDomainInvalidation";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
@@ -30,6 +34,7 @@ export interface UseMedicalRecordSaveParams {
 	patientId?: string | undefined;
 	initialData?: object | null | undefined;
 	effectiveIsDraft: boolean;
+	onRequiresResignDetected?: ((info: { id: string | null; hash: string | null; requiresResign: boolean }) => void) | undefined;
 }
 
 export function useMedicalRecordSave({
@@ -39,6 +44,7 @@ export function useMedicalRecordSave({
 	patientId,
 	initialData,
 	effectiveIsDraft,
+	onRequiresResignDetected,
 }: UseMedicalRecordSaveParams) {
 	const [isSaving, setIsSaving] = useState(false);
 
@@ -79,6 +85,9 @@ export function useMedicalRecordSave({
 				if (isUuid(effectiveVisitId) && isUuid(effectivePatientId)) {
 					const diariesToPersist = formData.visitDiaries.length > 0 ? formData.visitDiaries : [undefined];
 					let anyDiaryFailed = false;
+					let anyRequiresResign = false;
+					let resignedDiaryId: string | null = null;
+					let resignedDiaryHash: string | null = null;
 					try {
 						// Последовательное сохранение всех дневников приёма (Multi-Tooth SOAP Loop, Мандаты 8e, 8n)
 						for (const diary of diariesToPersist) {
@@ -89,7 +98,7 @@ export function useMedicalRecordSave({
 							const diaryTreatmentDescription = diary?.procedureProtocol || formData.generalTreatmentPlan || treatmentDescription;
 							const diaryTooth = diary?.toothNumber ? String(diary.toothNumber).trim() : undefined;
 
-							await createDiaryEntryApi({
+							const rawDiaryRes = await createDiaryEntryApi({
 								visitId: effectiveVisitId,
 								patientId: effectivePatientId,
 								complaint: diaryComplaint,
@@ -100,6 +109,12 @@ export function useMedicalRecordSave({
 								treatmentDescription: diaryTreatmentDescription,
 								status: effectiveIsDraft ? "draft" : "signed",
 							});
+							const outcome = parseDiarySaveOutcome(rawDiaryRes);
+							if (outcome.requiresResign === true) {
+								anyRequiresResign = true;
+								resignedDiaryId = outcome.id ?? resignedDiaryId;
+								resignedDiaryHash = outcome.hash ?? resignedDiaryHash;
+							}
 						}
 					} catch (diaryPersistErr) {
 						anyDiaryFailed = true;
@@ -132,12 +147,29 @@ export function useMedicalRecordSave({
 							void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 						}
 						void invalidateClinicDomains(denteQueryClient, ["visit", "patients", "dashboard"]);
+						onRequiresResignDetected?.({
+							id: resignedDiaryId,
+							hash: resignedDiaryHash,
+							requiresResign: anyRequiresResign,
+						});
 						if (typeof window !== "undefined") {
-							emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+							emitClinicEvent("diary:saved", {
+								visitId: effectiveVisitId,
+								patientId: effectivePatientId,
+								requiresResign: anyRequiresResign,
+							});
 							emitClinicEvent("emk:updated", formData);
 							emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 						}
-						showToast("Медицинская карта приёма сохранена в базу данных", "success", 4000);
+						if (anyRequiresResign) {
+							showToast(
+								"Карта сохранена, но прежняя подпись сброшена — подпишите запись заново.",
+								"warning",
+								6000,
+							);
+						} else {
+							showToast("Медицинская карта приёма сохранена в базу данных", "success", 4000);
+						}
 					}
 				}
 			} else if (effectivePatientId) {
@@ -209,7 +241,7 @@ export function useMedicalRecordSave({
 		} finally {
 			setIsSaving(false);
 		}
-	}, [formData, onSave, visitId, patientId, initialData, effectiveIsDraft, isSaving]);
+	}, [formData, onSave, visitId, patientId, initialData, effectiveIsDraft, isSaving, onRequiresResignDetected]);
 
 	return { isSaving, handleSaveForm };
 }

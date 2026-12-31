@@ -62,6 +62,10 @@ export function VisitEmkTab(props: VisitEmkTabProps) {
 		recentVisits,
 		handleCopyRecentVisit,
 		isSignedVisit,
+		diaryRequiresResign,
+		resignDiaryMeta,
+		ensureDiaryForResign,
+		handleResignDiary,
 		isLocked,
 		selectedInlineTooth: _selectedInlineTooth,
 		setSelectedInlineTooth: _setSelectedInlineTooth,
@@ -199,6 +203,10 @@ export function VisitEmkTab(props: VisitEmkTabProps) {
 
 			<VisitEmkCompletionSection
 				isSignedVisit={isSignedVisit}
+				diaryRequiresResign={diaryRequiresResign}
+				resignDiaryMeta={resignDiaryMeta}
+				ensureDiaryForResign={ensureDiaryForResign}
+				onResignDiary={handleResignDiary}
 				isRevisingVisitNote={isRevisingVisitNote}
 				setIsRevisingVisitNote={setIsRevisingVisitNote}
 				handleSaveVisitNote={handleSaveVisitNote}
@@ -238,6 +246,8 @@ export function VisitEmkTab(props: VisitEmkTabProps) {
 				visitNoteForm={visitNoteForm}
 				updateVisitNoteField={updateVisitNoteField}
 				isSignedVisit={isSignedVisit}
+				diaryRequiresResign={diaryRequiresResign}
+				resignDiaryMeta={resignDiaryMeta}
 				dashboard={dashboard}
 				onApplyCatalogPatch={handleApplyCatalogPatch}
 			/>

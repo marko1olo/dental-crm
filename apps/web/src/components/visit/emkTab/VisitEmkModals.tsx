@@ -99,6 +99,8 @@ export function VisitEmkModals({
 	visitNoteForm,
 	updateVisitNoteField,
 	isSignedVisit,
+	diaryRequiresResign,
+	resignDiaryMeta,
 	dashboard,
 	onApplyCatalogPatch,
 }: VisitEmkModalsProps) {
@@ -341,6 +343,8 @@ export function VisitEmkModals({
 					showToast("Медицинская карта приёма синхронизирована с приёмом", "success", 3000);
 				}}
 				initialData={{
+					...(diaryRequiresResign ? { requiresResign: true } : {}),
+					...(resignDiaryMeta?.id ? { diaryId: resignDiaryMeta.id, diaryHash: resignDiaryMeta.hash } : {}),
 					...(activePatient
 						? (() => {
 								const extra = isPlainRecord(activePatient) ? activePatient : null;

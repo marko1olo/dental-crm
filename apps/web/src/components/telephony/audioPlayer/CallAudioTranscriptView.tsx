@@ -23,7 +23,7 @@ export function CallAudioTranscriptView({
 					onClick={onToggleShowTranscript}
 					data-testid="audio-transcript-toggle"
 					leftIcon={<Sparkles size={14} className="text-[var(--warning,#f59e0b)]" />}
-					className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)]"
+					className="min-h-[44px] md:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)]"
 					aria-expanded={showTranscript}
 				>
 					{showTranscript
@@ -38,7 +38,7 @@ export function CallAudioTranscriptView({
 						type="button"
 						onClick={onCopyTranscript}
 						leftIcon={copiedTranscript ? <Check size={14} className="text-[var(--primary-text)]" /> : <Copy size={14} />}
-						className="min-h-[44px] sm:min-h-[32px] text-xs font-bold"
+						className="min-h-[44px] md:min-h-[32px] text-xs font-bold"
 						title="Скопировать текст диалога"
 					>
 						{copiedTranscript ? "Скопировано" : "Копировать"}

@@ -216,7 +216,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
 						) : (
 							<DenteMoney
-								kopecks={forecast?.openingCashBalanceKopecks ?? 0}
+								kopecks={forecast?.openingCashBalanceKopecks ?? null}
 								size="md"
 								align="left"
 								className="!text-xl !font-bold"
@@ -227,7 +227,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-						<span>Ожидаем поступлений</span>
+						<span>Ожидаемые поступления</span>
 						<TrendingUp className="w-4 h-4 text-[var(--success)] shrink-0" />
 					</div>
 					<div className="mt-2">
@@ -235,7 +235,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
 						) : (
 							<DenteMoney
-								kopecks={forecast?.totalExpectedInflowKopecks ?? 0}
+								kopecks={forecast?.totalExpectedInflowKopecks ?? null}
 								size="md"
 								align="left"
 								className="!text-xl !font-bold"
@@ -254,7 +254,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
 						) : (
 							<DenteMoney
-								kopecks={forecast?.totalExpectedOutflowKopecks ?? 0}
+								kopecks={forecast?.totalExpectedOutflowKopecks ?? null}
 								size="md"
 								align="left"
 								className="!text-xl !font-bold"
@@ -273,7 +273,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
 						) : (
 							<DenteMoney
-								kopecks={forecast?.projectedClosingBalanceKopecks ?? 0}
+								kopecks={forecast?.projectedClosingBalanceKopecks ?? null}
 								size="md"
 								align="left"
 								className="!text-xl !font-bold"
@@ -446,16 +446,16 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 			<DenteCard padding="md">
 				<div className="flex flex-wrap items-center justify-between gap-2 mb-3">
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-						Когорты пациентов и накопленная ценность (LTV)
+						Когорты и доход на пациента
 					</h4>
 					<span className="text-xs text-[var(--ink-muted)]">
-						Когорт: {cohorts?.cohorts.length ?? 0}
+						Когорт: {cohorts ? cohorts.cohorts.length : "—"}
 					</span>
 				</div>
 
 				{cohorts && cohorts.cohorts.length > 0 ? (
 					<DenteVirtualTable
-						ariaLabel="Когорты пациентов и накопленная ценность"
+						ariaLabel="Когорты и доход на пациента"
 						rows={cohorts.cohorts}
 						getRowKey={(row) => row.cohortYm}
 						rowHeightPx={42}

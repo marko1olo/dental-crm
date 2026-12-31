@@ -30,7 +30,7 @@ export function DentalLabClassicalGrid({
 						size="sm"
 						onClick={() => setSelectedGroupFilter(null)}
 						data-testid="vita-group-btn-all"
-						className={`min-h-[44px] sm:min-h-[32px] ${
+						className={`min-h-[44px] md:min-h-[32px] ${
 							selectedGroupFilter === null
 								? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-bold"
 								: ""
@@ -50,7 +50,7 @@ export function DentalLabClassicalGrid({
 								data-testid={`vita-group-btn-${grp.id}`}
 								aria-label={`Группа ${grp.id}`}
 								title={`Группа ${grp.id}: ${grp.shades.join(", ")}`}
-								className={`min-h-[44px] sm:min-h-[32px] min-w-[40px] max-sm:min-w-[44px] font-mono font-bold ${
+								className={`min-h-[44px] md:min-h-[32px] min-w-[44px] md:min-w-[40px] font-mono font-bold ${
 									isSelectedGroup
 										? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-extrabold ring-1 ring-[var(--primary)]"
 										: ""
@@ -75,7 +75,7 @@ export function DentalLabClassicalGrid({
 						size="sm"
 						onClick={() => setSelectedGroupFilter(selectedGroupFilter === grp.id ? null : grp.id)}
 						data-testid={`vita-group-header-btn-${grp.id}`}
-						className="text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] w-16 justify-start px-1 min-h-[44px] sm:min-h-[32px]"
+						className="text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] w-16 justify-start px-1 min-h-[44px] md:min-h-[32px]"
 						title={`Фильтр по группе ${grp.id}`}
 					>
 						Гр. {grp.id}:

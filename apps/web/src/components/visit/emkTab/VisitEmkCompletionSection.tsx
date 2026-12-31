@@ -2,6 +2,8 @@ import React from "react";
 import { formatKopecksToRub } from "@dental/shared";
 import { AlertTriangle, Check, ChevronRight, FileCheck, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
+import { DiaryRequiresResignBanner } from "../../emr/record/DiaryRequiresResignBanner";
+import { CryptoProSigner } from "../CryptoProSigner";
 import { DenteButton } from "../../ui";
 import type { VisitEmkCompletionSectionProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -9,6 +11,10 @@ import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 export function VisitEmkCompletionSection({
 	isSignedVisit,
+	diaryRequiresResign = false,
+	resignDiaryMeta,
+	ensureDiaryForResign,
+	onResignDiary,
 	isRevisingVisitNote,
 	setIsRevisingVisitNote,
 	handleSaveVisitNote,
@@ -116,6 +122,27 @@ export function VisitEmkCompletionSection({
 						<span>Повторить расчёт сметы</span>
 					</DenteButton>
 				</div>
+			)}
+
+			{/* Баннер повторного подписания после изменения подписанного дневника */}
+			{diaryRequiresResign && (
+				<DiaryRequiresResignBanner
+					testId="visit-diary-requires-resign-banner"
+					className="mt-2.5"
+					actionNode={
+						ensureDiaryForResign && onResignDiary ? (
+							<CryptoProSigner
+								diaryHash={resignDiaryMeta?.hash ?? null}
+								isLocked={false}
+								lockedAt={resignDiaryMeta?.lockedAt ?? null}
+								ensureDraftSaved={ensureDiaryForResign}
+								onLock={onResignDiary}
+								buttonLabel="Подписать заново"
+								buttonTestId="btn-visit-diary-resign"
+							/>
+						) : undefined
+					}
+				/>
 			)}
 
 			{/* Баннер ревизии закрытого дневника («Исправленному верить») */}

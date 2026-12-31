@@ -45,7 +45,7 @@ export function TelephonyPopoverDialer({
 					onChange={(e) => onDialNumberChange(e.target.value)}
 					placeholder="+7 (___) ___-__-__"
 					containerClassName="flex-1 min-w-0"
-					className="bg-transparent border-transparent font-mono font-bold shadow-none min-h-[48px] max-md:min-h-[48px] sm:min-h-[36px]"
+					className="bg-transparent border-transparent font-mono font-bold shadow-none min-h-[48px] md:min-h-[36px]"
 					aria-label="Номер телефона для набора"
 				/>
 				{dialNumber && (
@@ -55,7 +55,7 @@ export function TelephonyPopoverDialer({
 						type="button"
 						onClick={handleBackspace}
 						leftIcon={<Delete size={16} />}
-						className="min-h-[48px] min-w-[48px] sm:min-h-[36px] sm:min-w-[36px] px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
+						className="min-h-[48px] min-w-[48px] md:min-h-[36px] md:min-w-[36px] px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
 						title="Стереть"
 						aria-label="Стереть цифру"
 					/>
@@ -70,7 +70,7 @@ export function TelephonyPopoverDialer({
 						size="lg"
 						type="button"
 						onClick={() => handleDigit(digit)}
-						className="min-h-[52px] h-[52px] sm:min-h-[40px] sm:h-auto rounded-xl flex-col py-1.5 group"
+						className="min-h-[52px] h-[52px] md:min-h-[40px] md:h-auto rounded-xl flex-col py-1.5 group"
 					>
 						<span className="text-sm font-bold text-[var(--ink)] group-hover:text-[var(--primary-text)]">{digit}</span>
 						{sub && <span className="text-[9px] font-mono text-[var(--ink-muted)] -mt-0.5 leading-none">{sub}</span>}
@@ -84,7 +84,7 @@ export function TelephonyPopoverDialer({
 				type="submit"
 				data-testid="btn-start-outgoing-call"
 				leftIcon={<PhoneCall size={15} />}
-				className="primary-button min-h-[48px] sm:min-h-[40px] w-full rounded-xl text-xs font-bold shadow-md mt-0.5"
+				className="primary-button min-h-[48px] md:min-h-[40px] w-full rounded-xl text-xs font-bold shadow-md mt-0.5"
 				title="Позвонить"
 			>
 				Вызов

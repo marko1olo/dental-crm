@@ -58,7 +58,7 @@ export function IncomingCallActionFooter({
 					size="md"
 					type="button"
 					onClick={() => handleQuickBook("today_standard")}
-					className="primary-button flex-1 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-bold"
+					className="primary-button flex-1 min-h-[44px] md:min-h-[38px] text-xs md:text-sm font-bold"
 					title={
 						isKnownPatient
 							? "Записать пациента на приём"
@@ -76,7 +76,7 @@ export function IncomingCallActionFooter({
 					size="md"
 					type="button"
 					onClick={handleCallback}
-					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] text-xs font-bold shrink-0"
+					className="secondary-button min-h-[44px] min-w-[44px] md:min-h-[38px] text-xs font-bold shrink-0"
 					title="Перезвонить пациенту"
 					data-testid="badge-action-callback"
 				>
@@ -93,7 +93,7 @@ export function IncomingCallActionFooter({
 					size="md"
 					type="button"
 					onClick={handleToggleCardDrawer}
-					className="secondary-button min-h-[44px] min-w-[44px] sm:min-h-[38px] text-xs font-bold shrink-0"
+					className="secondary-button min-h-[44px] min-w-[44px] md:min-h-[38px] text-xs font-bold shrink-0"
 					title={isKnownPatient ? "Открыть карту пациента" : "Создать карту пациента"}
 					aria-label={isKnownPatient ? "Открыть карту пациента" : "Создать карту пациента"}
 					data-testid="badge-action-card"
@@ -111,7 +111,7 @@ export function IncomingCallActionFooter({
 						onClick={() => setShowBadgeMoreMenu((prev) => !prev)}
 						aria-expanded={showBadgeMoreMenu}
 						aria-haspopup="menu"
-						className="icon-button min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] sm:h-9 sm:w-9 px-0 rounded-xl"
+						className="icon-button min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] md:h-9 md:w-9 px-0 rounded-xl"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
 						data-testid="badge-more-menu-btn"

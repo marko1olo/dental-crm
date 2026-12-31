@@ -28,9 +28,14 @@ import {
 import {
 	validateMedicalRecordCompleteness, formatPatientAge, calculateDmftIndex, calculateCpitnIndex, generateMedicalRecordPrintHtml,
 } from "./clinicalDiaryMath";
-import { generateUuidV7, isValidFdiToothNumber, sanitizePrintHtml, todayDateKeyInTimeZone } from "@dental/shared";
+import { generateUuidV7, isValidFdiToothNumber, isValidUuid, sanitizePrintHtml, todayDateKeyInTimeZone } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { denteQueryClient } from "../../lib/queryClient";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { fetchVisitDiaryByVisitIdApi, lockDiaryEntryApi } from "../../services/emrApi";
+import { showToast } from "../GlobalToast";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import {
 	getSynchronousDraft,
@@ -41,6 +46,8 @@ import { useRecordExports } from "./record/useRecordExports";
 import { useMedicalRecordSave } from "./record/useMedicalRecordSave";
 import { RecordHeaderMoreMenu } from "./record/RecordHeaderMoreMenu";
 import { EmrVerificationStatusBadge } from "./record/EmrVerificationStatusBadge";
+import { DiaryRequiresResignBanner } from "./record/DiaryRequiresResignBanner";
+import { CryptoProSigner } from "../visit/CryptoProSigner";
 import { DenteButton, DenteSelect } from "../ui";
 import { ClinicalProtocolsCatalogModal } from "../visit/clinicalCatalog/ClinicalProtocolsCatalogModal";
 import { RecordPassportTab } from "./record/tabs/RecordPassportTab";
@@ -237,6 +244,61 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const [protocolGeneratorTooth, setProtocolGeneratorTooth] = useState<number | null>(() =>
 			parseOptionalFdiTooth(activeTooth),
 		);
+		const [diaryRequiresResign, setDiaryRequiresResign] = useState<boolean>(() => {
+			return isPlainRecord(initialData) && initialData.requiresResign === true;
+		});
+		const [resignDiaryMeta, setResignDiaryMeta] = useState<{
+			readonly id: string;
+			readonly hash: string | null;
+			readonly lockedAt: string | null;
+		} | null>(() => {
+			if (!isPlainRecord(initialData)) return null;
+			const rawId = initialData.diaryId;
+			if (typeof rawId !== "string" || !isValidUuid(rawId)) return null;
+			return {
+				id: rawId,
+				hash: typeof initialData.diaryHash === "string" ? initialData.diaryHash : null,
+				lockedAt: typeof initialData.lockedAt === "string" ? initialData.lockedAt : null,
+			};
+		});
+
+		useEffect(() => {
+			if (!isOpen) return;
+			const initialNeedsResign = isPlainRecord(initialData) && initialData.requiresResign === true;
+			setDiaryRequiresResign(initialNeedsResign);
+			if (isPlainRecord(initialData) && typeof initialData.diaryId === "string" && isValidUuid(initialData.diaryId)) {
+				setResignDiaryMeta({
+					id: initialData.diaryId,
+					hash: typeof initialData.diaryHash === "string" ? initialData.diaryHash : null,
+					lockedAt: typeof initialData.lockedAt === "string" ? initialData.lockedAt : null,
+				});
+			} else {
+				setResignDiaryMeta(null);
+			}
+			if (!visitId || !isValidUuid(visitId)) return;
+			const controller = new AbortController();
+			void fetchVisitDiaryByVisitIdApi(visitId, { signal: controller.signal })
+				.then((diary) => {
+					if (controller.signal.aborted || !diary) return;
+					if (typeof diary.requiresResign === "boolean") {
+						setDiaryRequiresResign(diary.requiresResign);
+					}
+					setResignDiaryMeta({
+						id: diary.id,
+						hash: diary.diaryHash ?? null,
+						lockedAt: diary.lockedAt ?? null,
+					});
+				})
+				.catch((err: unknown) => {
+					if (err instanceof DOMException && err.name === "AbortError") return;
+					clientLogger.debug(
+						"[MedicalRecordStudioModal] Не удалось проверить статус повторной подписи дневника",
+						err,
+						{ module: "MedicalRecordStudioModal", visitId },
+					);
+				});
+			return () => controller.abort();
+		}, [isOpen, visitId, effectivePatientId, initialData]);
 
 		const handleOpenProtocolGenerator = useCallback((tooth?: string | number) => {
 			setProtocolGeneratorTooth(
@@ -325,7 +387,24 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		});
 
 		const { handlePrint, handleExportXml, handleExportJson, handleCopyText } = useRecordExports({ formData, effectiveIsDraft, setCopiedToast });
-		const { isSaving, handleSaveForm } = useMedicalRecordSave({ formData, onSave, visitId, patientId: effectivePatientId, initialData, effectiveIsDraft });
+		const { isSaving, handleSaveForm } = useMedicalRecordSave({
+			formData,
+			onSave,
+			visitId,
+			patientId: effectivePatientId,
+			initialData,
+			effectiveIsDraft: effectiveIsDraft || diaryRequiresResign,
+			onRequiresResignDetected: (info) => {
+				setDiaryRequiresResign(info.requiresResign);
+				if (info.id && isValidUuid(info.id)) {
+					setResignDiaryMeta((prev) => ({
+						id: info.id ?? prev?.id ?? "",
+						hash: info.hash ?? prev?.hash ?? null,
+						lockedAt: prev?.lockedAt ?? null,
+					}));
+				}
+			},
+		});
 
 		const applyFormUpdate = useCallback((updater: (prev: MedicalRecordData) => MedicalRecordData) => {
 			isDirtyRef.current = true;
@@ -372,14 +451,34 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										data-testid="badge-emr-draft-status"
 										data-legacy-testid="badge-emr-draft-status"
 										className={`px-2 py-0.5 rounded border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
-											effectiveIsDraft
-												? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
-												: "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
+											diaryRequiresResign
+												? "border-[var(--warn-fg)]/45 bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+												: effectiveIsDraft
+													? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+													: "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
 										}`}
 									>
-										{effectiveIsDraft ? <FileText className="w-3 h-3 text-current shrink-0" /> : <Check className="w-3 h-3 text-current shrink-0" />}
-										<span className="max-md:hidden">{effectiveIsDraft ? "Черновик (приём не закрыт)" : "Подписано врачом"}</span>
-										<span className="md:hidden">{effectiveIsDraft ? "Черновик" : "Подписано"}</span>
+										{diaryRequiresResign ? (
+											<FileText className="w-3 h-3 text-current shrink-0" />
+										) : effectiveIsDraft ? (
+											<FileText className="w-3 h-3 text-current shrink-0" />
+										) : (
+											<Check className="w-3 h-3 text-current shrink-0" />
+										)}
+										<span className="max-md:hidden">
+											{diaryRequiresResign
+												? "Требуется повторная подпись"
+												: effectiveIsDraft
+													? "Черновик (приём не закрыт)"
+													: "Подписано врачом"}
+										</span>
+										<span className="md:hidden">
+											{diaryRequiresResign
+												? "Нужна подпись"
+												: effectiveIsDraft
+													? "Черновик"
+													: "Подписано"}
+										</span>
 									</span>
 									<span
 										data-testid="badge-emr-completeness"
@@ -503,6 +602,54 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									}))}
 								/>
 							</div>
+							{diaryRequiresResign && (activeTab !== "diaries" || formData.visitDiaries.length === 0) && (
+								<DiaryRequiresResignBanner
+									testId="emr-modal-requires-resign-banner"
+									className="mb-3"
+									actionLabel="Перейти к подписи"
+									onResignClick={
+										activeTab !== "diaries"
+											? () => setActiveTab("diaries")
+											: undefined
+									}
+									actionNode={
+										activeTab === "diaries" && resignDiaryMeta?.id ? (
+											<CryptoProSigner
+												diaryHash={resignDiaryMeta.hash}
+												isLocked={false}
+												lockedAt={resignDiaryMeta.lockedAt}
+												buttonLabel="Подписать заново"
+												buttonTestId="btn-emr-diary-resign"
+												ensureDraftSaved={async () => ({
+													id: resignDiaryMeta.id,
+													hash: resignDiaryMeta.hash,
+												})}
+												onLock={async (_thumb, signature, alreadySavedId) => {
+													const targetId =
+														alreadySavedId && isValidUuid(alreadySavedId)
+															? alreadySavedId
+															: resignDiaryMeta.id;
+													await lockDiaryEntryApi(targetId, {
+														pkcs7Signature: signature,
+													});
+													setDiaryRequiresResign(false);
+													void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
+													void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
+													void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
+													if (typeof window !== "undefined") {
+														emitClinicEvent("diary:saved", {
+															visitId: visitId ?? "",
+															patientId: effectivePatientId ?? "",
+															requiresResign: false,
+														});
+													}
+													showToast("Обновлённая запись подписана.", "success", 3500);
+												}}
+											/>
+										) : undefined
+									}
+								/>
+							)}
 							{activeTab === "overview" && (
 								<div className="emr-studio-preview-container flex flex-col items-center">
 									<div
@@ -525,7 +672,33 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							{activeTab === "passport" && <RecordPassportTab formData={formData} ageText={ageText} onUpdatePassport={handleUpdatePassport} />}
 							{activeTab === "anamnesis" && <RecordAnamnesisTab formData={formData} onApplyNorm={handleApplyNorm} onUpdateAnamnesis={handleUpdateAnamnesis} />}
 							{activeTab === "odontogram" && <RecordOdontogramTab formData={formData} dmft={dmft} cpitn={cpitn} onApplyNorm={handleApplyNorm} />}
-							{activeTab === "diaries" && <RecordDiariesTab formData={formData} patientId={effectivePatientId} activeTooth={activeTooth} clinicTimezone={effectiveClinicTimezone} onOpenProtocolGenerator={onOpenProtocolGenerator} onOpenInternalProtocolGenerator={handleOpenProtocolGenerator} onAddDiary={handleAddDiary} onDeleteDiary={handleDeleteDiary} />}
+							{activeTab === "diaries" && (
+								<RecordDiariesTab
+									formData={formData}
+									patientId={effectivePatientId}
+									activeTooth={activeTooth}
+									clinicTimezone={effectiveClinicTimezone}
+									requiresResign={diaryRequiresResign}
+									resignDiaryId={resignDiaryMeta?.id}
+									resignDiaryHash={resignDiaryMeta?.hash}
+									resignDiaryLockedAt={resignDiaryMeta?.lockedAt}
+									onDiaryRequiresResign={(info) => {
+										setDiaryRequiresResign(info.requiresResign);
+										setResignDiaryMeta((prev) => ({
+											id: info.id,
+											hash: info.hash,
+											lockedAt: prev?.lockedAt ?? null,
+										}));
+									}}
+									onResignDiaryComplete={() => {
+										setDiaryRequiresResign(false);
+									}}
+									onOpenProtocolGenerator={onOpenProtocolGenerator}
+									onOpenInternalProtocolGenerator={handleOpenProtocolGenerator}
+									onAddDiary={handleAddDiary}
+									onDeleteDiary={handleDeleteDiary}
+								/>
+							)}
 							{activeTab === "epicrisis" && <RecordEpicrisisTab formData={formData} />}
 						</main>
 

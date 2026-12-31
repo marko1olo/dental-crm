@@ -80,10 +80,89 @@ export async function ensureClinicalResponseOk(
 	}
 }
 
+export interface VisitDiaryLookupResult {
+	id: string;
+	isLocked?: boolean | undefined;
+	requiresResign?: boolean | undefined;
+	diaryHash?: string | null | undefined;
+	lockedAt?: string | null | undefined;
+}
+
+export interface DiarySaveOutcome {
+	id?: string | undefined;
+	hash?: string | null | undefined;
+	requiresResign?: boolean | undefined;
+	cryptoSignatureAttached?: boolean | undefined;
+}
+
+const diarySaveOutcomeRecordSchema = z
+	.object({
+		id: z.string().optional(),
+		hash: z.string().nullable().optional(),
+		diaryHash: z.string().nullable().optional(),
+		digitalSignatureHash: z.string().optional(),
+		requiresResign: z.boolean().optional(),
+		cryptoSignatureAttached: z.boolean().optional(),
+		diary: z
+			.object({
+				id: z.string().optional(),
+				isLocked: z.boolean().optional(),
+				diaryHash: z.string().nullable().optional(),
+				requiresResign: z.boolean().optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
+
+export function parseDiarySaveOutcome(raw: unknown): DiarySaveOutcome {
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
+	const parsed = diarySaveOutcomeRecordSchema.safeParse(candidate);
+	if (!parsed.success) {
+		clientLogger.warn(
+			"[emrApi] Неожиданный формат ответа сохранения дневника",
+			{ issues: parsed.error.issues },
+			{ module: "emrApi" },
+		);
+		return {};
+	}
+	const data = parsed.data;
+	const nestedDiary = data.diary;
+	const resolvedId =
+		typeof data.id === "string" && data.id.trim().length > 0
+			? data.id.trim()
+			: nestedDiary && typeof nestedDiary.id === "string" && nestedDiary.id.trim().length > 0
+				? nestedDiary.id.trim()
+				: undefined;
+	const resolvedHash =
+		data.hash !== undefined
+			? data.hash
+			: data.diaryHash !== undefined
+				? data.diaryHash
+				: data.digitalSignatureHash !== undefined
+					? data.digitalSignatureHash
+					: nestedDiary?.diaryHash;
+	const resolvedRequiresResign =
+		typeof data.requiresResign === "boolean"
+			? data.requiresResign
+			: typeof nestedDiary?.requiresResign === "boolean"
+				? nestedDiary.requiresResign
+				: undefined;
+	return {
+		...(resolvedId !== undefined ? { id: resolvedId } : {}),
+		...(resolvedHash !== undefined ? { hash: resolvedHash } : {}),
+		...(resolvedRequiresResign !== undefined ? { requiresResign: resolvedRequiresResign } : {}),
+		...(typeof data.cryptoSignatureAttached === "boolean"
+			? { cryptoSignatureAttached: data.cryptoSignatureAttached }
+			: {}),
+	};
+}
+
 export async function fetchVisitDiaryByVisitIdApi(
 	visitId: string,
 	options?: ClinicalRequestOptions,
-): Promise<{ id: string; isLocked?: boolean | undefined } | null> {
+): Promise<VisitDiaryLookupResult | null> {
 	const res = await fetch(resolveApiUrl(`/api/diaries/visit/${encodeURIComponent(visitId)}`), {
 		method: "GET",
 		headers: buildClinicalReadHeaders(options?.headers),
@@ -98,9 +177,20 @@ export async function fetchVisitDiaryByVisitIdApi(
 	const root = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	const diaryObj = root && isPlainRecord(root.diary) ? root.diary : root;
 	if (diaryObj && typeof diaryObj.id === "string" && diaryObj.id.trim().length > 0) {
+		const rawDiaryHash = diaryObj.diaryHash;
+		const rawLockedAt = diaryObj.lockedAt;
 		return {
 			id: diaryObj.id,
 			...(typeof diaryObj.isLocked === "boolean" ? { isLocked: diaryObj.isLocked } : {}),
+			...(typeof diaryObj.requiresResign === "boolean"
+				? { requiresResign: diaryObj.requiresResign }
+				: {}),
+			...(typeof rawDiaryHash === "string" || rawDiaryHash === null
+				? { diaryHash: rawDiaryHash }
+				: {}),
+			...(typeof rawLockedAt === "string" || rawLockedAt === null
+				? { lockedAt: rawLockedAt }
+				: {}),
 		};
 	}
 	return null;

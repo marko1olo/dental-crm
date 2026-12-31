@@ -83,7 +83,7 @@ export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
 			? [
 					{
 						value: "forecast" as const,
-						label: "Прогноз и LTV",
+						label: "Прогноз и доход",
 						icon: <TrendingUp className="w-4 h-4" />,
 						testId: "insights-subtab-forecast",
 					},

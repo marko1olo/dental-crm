@@ -9,6 +9,8 @@ export interface CryptoProSignerProps {
 		alreadySavedId?: string | null,
 	) => Promise<void>;
 	onPrintDraft?: () => void;
+	buttonLabel?: string | undefined;
+	buttonTestId?: string | undefined;
 }
 
 export const CRYPTO_SIGNING_UNAVAILABLE_TEXT =

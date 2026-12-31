@@ -29,7 +29,7 @@ export function DentalLabKanbanCardMenuItem({
 			role="menuitem"
 			data-testid={testId}
 			style={{ color: textColor }}
-			className="justify-start px-2.5 text-xs font-medium min-h-[44px] sm:min-h-[36px]"
+			className="justify-start px-2.5 text-xs font-medium min-h-[44px] md:min-h-[36px]"
 			leftIcon={icon}
 		>
 			<span className="truncate">{label}</span>

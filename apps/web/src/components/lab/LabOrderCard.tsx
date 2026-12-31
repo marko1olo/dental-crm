@@ -26,7 +26,7 @@ export interface LabOrderCardProps {
 
 /**
  * Карточка заказ-наряда зуботехнической лаборатории (Мандат 8b: <= 120 строк).
- * Эргономика: кнопки min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 для тача у кресла и плотного десктопа.
+ * Эргономика: кнопки min-h-[44px] md:min-h-[32px] h-11 md:h-8 для тача у кресла и плотного десктопа.
  */
 export function LabOrderCard(props: LabOrderCardProps): React.JSX.Element {
 	const {

@@ -6,8 +6,15 @@
  */
 
 import React from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, isValidUuid } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { denteQueryClient } from "../../../lib/queryClient";
+import {
+	fetchVisitDiaryByVisitIdApi,
+	lockDiaryEntryApi,
+	type DiarySaveOutcome,
+} from "../../../services/emrApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { executeSaveOrReviseDiary } from "./saveOrReviseDiaryAction";
 import { useVisitChairsideHabits } from "./visitChairsideHabitsApi";
 import {
@@ -83,6 +90,24 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 	const [isConsentModalOpen, setIsConsentModalOpen] = React.useState(false);
 	const [isSoapTemplatesModalOpen, setIsSoapTemplatesModalOpen] = React.useState(false);
 	const [isRevisingVisitNote, setIsRevisingVisitNote] = React.useState(false);
+	const [diaryRequiresResign, setDiaryRequiresResign] = React.useState<boolean>(
+		() => visitNoteForm?.requiresResign === true,
+	);
+	const [resignDiaryMeta, setResignDiaryMeta] = React.useState<{
+		readonly id: string;
+		readonly hash: string | null;
+		readonly lockedAt: string | null;
+	} | null>(() => {
+		const id = typeof visitNoteForm?.diaryId === "string" && isValidUuid(visitNoteForm.diaryId)
+			? visitNoteForm.diaryId
+			: null;
+		if (!id) return null;
+		return {
+			id,
+			hash: typeof visitNoteForm?.diaryHash === "string" ? visitNoteForm.diaryHash : null,
+			lockedAt: typeof visitNoteForm?.lockedAt === "string" ? visitNoteForm.lockedAt : null,
+		};
+	});
 	const [isOdontogramCollapsed, setIsOdontogramCollapsed] = React.useState<boolean>(true);
 	const [isSpecialtyCollapsed, setIsSpecialtyCollapsed] = React.useState<boolean>(true);
 
@@ -152,6 +177,102 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			? dashboard.activeVisit.id
 			: undefined;
 	const resolvedRealVisitId = matchedActiveVisitId ?? openVisitId;
+
+	React.useEffect(() => {
+		if (typeof visitNoteForm?.requiresResign === "boolean") {
+			setDiaryRequiresResign(visitNoteForm.requiresResign);
+		}
+	}, [visitNoteForm?.requiresResign]);
+
+	React.useEffect(() => {
+		if (!resolvedRealVisitId || !isValidUuid(resolvedRealVisitId)) {
+			return;
+		}
+		const controller = new AbortController();
+		void fetchVisitDiaryByVisitIdApi(resolvedRealVisitId, { signal: controller.signal })
+			.then((diary) => {
+				if (controller.signal.aborted || !diary) return;
+				if (typeof diary.requiresResign === "boolean") {
+					setDiaryRequiresResign(diary.requiresResign);
+				}
+				setResignDiaryMeta({
+					id: diary.id,
+					hash: diary.diaryHash ?? null,
+					lockedAt: diary.lockedAt ?? null,
+				});
+			})
+			.catch((err: unknown) => {
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.debug(
+					"[useVisitEmkTabController] Не удалось проверить статус повторной подписи дневника",
+					err,
+					{ module: "useVisitEmkTabController", visitId: resolvedRealVisitId },
+				);
+			});
+		return () => controller.abort();
+	}, [resolvedRealVisitId]);
+
+	const ensureDiaryForResign = React.useCallback(async (): Promise<{
+		id: string;
+		hash: string | null;
+	} | null> => {
+		if (resignDiaryMeta?.id && isValidUuid(resignDiaryMeta.id)) {
+			return { id: resignDiaryMeta.id, hash: resignDiaryMeta.hash };
+		}
+		if (!resolvedRealVisitId || !isValidUuid(resolvedRealVisitId)) {
+			return null;
+		}
+		const found = await fetchVisitDiaryByVisitIdApi(resolvedRealVisitId);
+		if (!found || !isValidUuid(found.id)) return null;
+		setResignDiaryMeta({
+			id: found.id,
+			hash: found.diaryHash ?? null,
+			lockedAt: found.lockedAt ?? null,
+		});
+		return { id: found.id, hash: found.diaryHash ?? null };
+	}, [resignDiaryMeta, resolvedRealVisitId]);
+
+	const handleResignDiary = React.useCallback(
+		async (_certThumbprint: string, signature: string, alreadySavedId?: string | null) => {
+			let targetDiaryId =
+				alreadySavedId && isValidUuid(alreadySavedId)
+					? alreadySavedId
+					: resignDiaryMeta?.id && isValidUuid(resignDiaryMeta.id)
+						? resignDiaryMeta.id
+						: null;
+			if (!targetDiaryId && resolvedRealVisitId && isValidUuid(resolvedRealVisitId)) {
+				const found = await fetchVisitDiaryByVisitIdApi(resolvedRealVisitId);
+				if (found && isValidUuid(found.id)) {
+					targetDiaryId = found.id;
+				}
+			}
+			if (!targetDiaryId) {
+				throw new Error("Не найден сохранённый дневник для повторного подписания.");
+			}
+			await lockDiaryEntryApi(targetDiaryId, { pkcs7Signature: signature });
+			setDiaryRequiresResign(false);
+			updateVisitNoteField("requiresResign", false);
+			void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
+			if (typeof window !== "undefined") {
+				emitClinicEvent("diary:saved", {
+					visitId: resolvedRealVisitId ?? "",
+					patientId: activePatient?.id ?? dashboard?.activeVisit?.patientId ?? "",
+					requiresResign: false,
+				});
+			}
+			showToast("Обновлённый дневник подписан.", "success", 3500);
+		},
+		[
+			activePatient?.id,
+			dashboard?.activeVisit?.patientId,
+			resignDiaryMeta?.id,
+			resolvedRealVisitId,
+			updateVisitNoteField,
+		],
+	);
+
 	const autosaveVisitId = resolvePersistableAutosaveVisitId({
 		activeVisit: dashboard?.activeVisit,
 		appointments: dashboard?.appointments,
@@ -356,6 +477,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			return;
 		}
 
+		let lastSaveOutcome: DiarySaveOutcome = {};
 		const saveOk = await executeSaveOrReviseDiary({
 			effectiveVisitId,
 			effectivePatientId,
@@ -363,9 +485,27 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			effectiveActiveTooth,
 			isSignedVisit,
 			isRevisingVisitNote,
+			onOutcome: (outcome) => {
+				lastSaveOutcome = outcome;
+			},
 		});
 
 		if (!saveOk) return;
+
+		if (lastSaveOutcome.requiresResign === true) {
+			setDiaryRequiresResign(true);
+			updateVisitNoteField("requiresResign", true);
+			if (lastSaveOutcome.id && isValidUuid(lastSaveOutcome.id)) {
+				setResignDiaryMeta((prev) => ({
+					id: lastSaveOutcome.id ?? prev?.id ?? "",
+					hash: lastSaveOutcome.hash ?? prev?.hash ?? null,
+					lockedAt: prev?.lockedAt ?? null,
+				}));
+			}
+		} else if (lastSaveOutcome.requiresResign === false) {
+			setDiaryRequiresResign(false);
+			updateVisitNoteField("requiresResign", false);
+		}
 
 		if (typeof onSaveVisitNote === "function") {
 			await (onSaveVisitNote as () => Promise<void> | void)();
@@ -374,13 +514,21 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		if (isRevisingVisitNote) {
 			setIsRevisingVisitNote(false);
 		}
-		showToast(
-			wasRevising
-				? "Исправление в дневнике приёма сохранено («Исправленному верить»)"
-				: "Запись приёма сохранена в ЭМК",
-			"success",
-			3000,
-		);
+		if (lastSaveOutcome.requiresResign === true) {
+			showToast(
+				"Запись сохранена, но прежняя подпись сброшена — подпишите обновлённую редакцию.",
+				"warning",
+				6000,
+			);
+		} else {
+			showToast(
+				wasRevising
+					? "Исправление в дневнике приёма сохранено («Исправленному верить»)"
+					: "Запись приёма сохранена в ЭМК",
+				"success",
+				3000,
+			);
+		}
 	}, [
 		activePatient?.id,
 		dashboard?.activeVisit?.id,
@@ -478,6 +626,10 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		recentVisits,
 		handleCopyRecentVisit,
 		isSignedVisit,
+		diaryRequiresResign,
+		resignDiaryMeta,
+		ensureDiaryForResign,
+		handleResignDiary,
 		isLocked,
 		selectedInlineTooth,
 		setSelectedInlineTooth,

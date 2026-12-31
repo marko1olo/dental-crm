@@ -101,12 +101,18 @@ export interface VisitEmkModalsProps {
 	visitNoteForm: Record<string, unknown>;
 	updateVisitNoteField: (field: string, value: unknown) => void;
 	isSignedVisit: boolean;
+	diaryRequiresResign?: boolean | undefined;
+	resignDiaryMeta?: { readonly id: string; readonly hash: string | null; readonly lockedAt: string | null } | null | undefined;
 	dashboard?: (Dashboard & VisitEmkDashboardEntity) | null | undefined;
 	onApplyCatalogPatch: (patch: VisitNoteFieldsPatch, successMessage: string) => void;
 }
 
 export interface VisitEmkCompletionSectionProps {
 	isSignedVisit: boolean;
+	diaryRequiresResign?: boolean | undefined;
+	resignDiaryMeta?: { readonly id: string; readonly hash: string | null; readonly lockedAt: string | null } | null | undefined;
+	ensureDiaryForResign?: (() => Promise<{ id: string; hash: string | null } | null>) | undefined;
+	onResignDiary?: ((certThumbprint: string, signature: string, alreadySavedId?: string | null) => Promise<void>) | undefined;
 	isRevisingVisitNote: boolean;
 	setIsRevisingVisitNote: (revising: boolean) => void;
 	handleSaveVisitNote: () => Promise<void>;

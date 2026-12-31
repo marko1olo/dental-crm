@@ -42,7 +42,7 @@ export function LabOrderCardActions({
 					variant="secondary"
 					size="sm"
 					onClick={() => handleOpenReadyInClinicPrompt(order)}
-					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 text-[var(--primary-text)] border-[var(--primary)]/30"
+					className="flex-1 min-h-[44px] md:min-h-[32px] h-11 md:h-8 text-[var(--primary-text)] border-[var(--primary)]/30"
 					title="Конструкция доставлена курьером в клинику"
 					data-testid={`lab-order-ready-in-clinic-btn-${order.id}`}
 					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
@@ -55,7 +55,7 @@ export function LabOrderCardActions({
 					variant="secondary"
 					size="sm"
 					onClick={() => handleOpenPrintOrder(order)}
-					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8"
+					className="flex-1 min-h-[44px] md:min-h-[32px] h-11 md:h-8"
 					title="Распечатать наряд в лабораторию"
 					data-testid={`lab-order-print-ztl1-btn-${order.id}`}
 					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
@@ -68,7 +68,7 @@ export function LabOrderCardActions({
 					variant="secondary"
 					size="sm"
 					onClick={() => handleOpenTracking(order)}
-					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8"
+					className="flex-1 min-h-[44px] md:min-h-[32px] h-11 md:h-8"
 					title="Сменить этап или статус изготовления"
 					data-testid={`lab-order-stage-status-btn-${order.id}`}
 					leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
@@ -89,7 +89,7 @@ export function LabOrderCardActions({
 						type="button"
 						variant="secondary"
 						size="sm"
-						className="icon-button w-11 sm:w-8 h-11 sm:h-8 min-w-[44px] sm:min-w-[32px] min-h-[44px] sm:min-h-[32px] px-0"
+						className="icon-button w-11 md:w-8 h-11 md:h-8 min-w-[44px] md:min-w-[32px] min-h-[44px] md:min-h-[32px] px-0"
 						aria-label="Вторичные действия с нарядом ЗТЛ"
 						leftIcon={<MoreHorizontal className="w-4 h-4" />}
 					/>

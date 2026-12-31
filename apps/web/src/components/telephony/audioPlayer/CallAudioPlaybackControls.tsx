@@ -84,7 +84,7 @@ export function CallAudioPlaybackControls({
 					size="md"
 					type="button"
 					onClick={onTogglePlay}
-					className="dnt-player-play-btn min-h-[44px] min-w-[44px] w-11 h-11 sm:min-h-[36px] sm:min-w-[36px] sm:w-9 sm:h-9 rounded-xl px-0 touch-manipulation"
+					className="dnt-player-play-btn min-h-[44px] min-w-[44px] w-11 h-11 md:min-h-[36px] md:min-w-[36px] md:w-9 md:h-9 rounded-xl px-0 touch-manipulation"
 					title={isPlaying ? "Пауза" : "Воспроизвести запись"}
 					aria-label={isPlaying ? "Пауза" : "Воспроизвести запись"}
 					data-testid="call-audio-player-toggle"
@@ -103,7 +103,7 @@ export function CallAudioPlaybackControls({
 					size="sm"
 					type="button"
 					onClick={() => onSkip(-10)}
-					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
+					className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] h-11 w-11 md:h-8 md:w-8 px-0 rounded-xl"
 					title="Назад на 10 сек"
 					aria-label="Назад на 10 секунд"
 					leftIcon={<RotateCcw size={16} className="shrink-0 text-current" />}
@@ -113,7 +113,7 @@ export function CallAudioPlaybackControls({
 					size="sm"
 					type="button"
 					onClick={() => onSkip(10)}
-					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
+					className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] h-11 w-11 md:h-8 md:w-8 px-0 rounded-xl"
 					title="Вперед на 10 сек"
 					aria-label="Вперед на 10 секунд"
 					leftIcon={<RotateCw size={16} className="shrink-0 text-current" />}
@@ -133,7 +133,7 @@ export function CallAudioPlaybackControls({
 							size="sm"
 							type="button"
 							onClick={() => onSetPlaybackSpeed(s)}
-							className={`dente-segmented-item min-h-[32px] sm:min-h-[28px] h-auto px-2.5 py-1 text-xs font-bold ${
+							className={`dente-segmented-item min-h-[44px] md:min-h-[28px] h-auto px-2.5 py-1 text-xs font-bold ${
 								playbackSpeed === s ? "is-active active" : ""
 							}`}
 							title={`Скорость ${s}x`}
@@ -147,7 +147,7 @@ export function CallAudioPlaybackControls({
 					size="sm"
 					type="button"
 					onClick={onToggleMute}
-					className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
+					className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] h-11 w-11 md:h-8 md:w-8 px-0 rounded-xl"
 					title={isMuted ? "Включить звук" : "Выключить звук"}
 					aria-label={isMuted ? "Включить звук" : "Выключить звук"}
 					leftIcon={
@@ -165,7 +165,7 @@ export function CallAudioPlaybackControls({
 						type="button"
 						onClick={handleDownload}
 						disabled={isDownloading}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-11 w-11 sm:h-8 sm:w-8 px-0 rounded-xl"
+						className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] h-11 w-11 md:h-8 md:w-8 px-0 rounded-xl"
 						title="Скачать запись разговора (MP3)"
 						aria-label="Скачать запись разговора"
 						leftIcon={<Download size={16} className="shrink-0 text-current" />}

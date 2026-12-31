@@ -42,7 +42,7 @@ export function LabTrackingPipelineStages({
 								onClick={() => {
 									handleAdvanceStage(item.id);
 								}}
-								className={`p-2 sm:p-1.5 min-h-[44px] sm:min-h-[38px] h-auto flex-col justify-center ${
+								className={`p-2 md:p-1.5 min-h-[44px] md:min-h-[38px] h-auto flex-col justify-center ${
 									item.step === 5 ? "col-span-2 sm:col-span-1" : ""
 								} ${isCurrent ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] font-bold ring-1 ring-[var(--primary)]" : isPassed ? "bg-[var(--teal-soft)] border-[var(--primary)]/30 text-[var(--primary-text)] font-semibold" : ""}`}
 								data-testid={`drawer-5stage-step-${item.id}`}

@@ -28,7 +28,13 @@ export { CRYPTO_SIGNING_UNAVAILABLE_TEXT };
  * без клинической причины.
  */
 export const CryptoProSigner: React.FC<CryptoProSignerProps> = (props) => {
-	const { isLocked, lockedAt, onPrintDraft } = props;
+	const {
+		isLocked,
+		lockedAt,
+		onPrintDraft,
+		buttonLabel = "Подписать ЭЦП",
+		buttonTestId = "crypto-pro-sign-btn",
+	} = props;
 	const state = useCryptoProSignerState(props);
 	const { lockInProgress } = state;
 
@@ -43,17 +49,17 @@ export const CryptoProSigner: React.FC<CryptoProSignerProps> = (props) => {
 				variant="secondary"
 				size="md"
 				id="crypto-pro-sign-btn"
-				data-testid="crypto-pro-sign-btn"
+				data-testid={buttonTestId}
 				disabled={lockInProgress}
 				onClick={() => {
 					state.setFailureText(null);
 					state.setShowPinDialog(true);
 				}}
-				className="rounded-xl shadow-2xs min-h-[44px]"
+				className="rounded-xl shadow-2xs min-h-[44px] md:min-h-[36px]"
 				title="Добровольное подписание дневника приёма ЭЦП (КЭП / ГОСТ)"
 				leftIcon={<Lock className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 			>
-				<span>Подписать ЭЦП</span>
+				<span>{buttonLabel}</span>
 			</DenteButton>
 
 			<CryptoProSignerModal state={state} onPrintDraft={onPrintDraft} />

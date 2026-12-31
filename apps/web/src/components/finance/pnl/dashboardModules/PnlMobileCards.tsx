@@ -1,7 +1,7 @@
-import type React from "react";
+import React, { useState } from "react";
 import { PieChart, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { DEPARTMENT_METADATA_RU, rublesToKopecks } from "@dental/shared";
-import { DenteBadge, DenteMoney } from "../../../ui";
+import { DenteBadge, DenteButton, DenteMoney } from "../../../ui";
 import { PnlWaterfallChartCard } from "./PnlRevenueSection";
 import {
 	buildPnlCashBoxKopecksRows,
@@ -14,11 +14,18 @@ export interface PnlMobileCardsProps {
 	readonly report: ManagerialPnlReportPayload;
 }
 
+const INITIAL_EXPENSES_LIMIT = 6;
+
 export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
+	const [showAllExpenses, setShowAllExpenses] = useState(false);
 	const be = report.breakEven;
 	const grossRevKop = rublesToKopecks(report.grossRevenueRub);
 	const departmentRows = buildPnlDepartmentKopecksRows(report);
 	const cashBoxRows = buildPnlCashBoxKopecksRows(report);
+	const hiddenExpensesCount = Math.max(0, report.statutoryExpenses.length - INITIAL_EXPENSES_LIMIT);
+	const visibleExpenses = showAllExpenses
+		? report.statutoryExpenses
+		: report.statutoryExpenses.slice(0, INITIAL_EXPENSES_LIMIT);
 
 	return (
 		<div className="pnl-mobile-view" data-testid="pnl-mobile-cards">
@@ -89,7 +96,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 					<span>Статьи расходов ({report.statutoryExpenses.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">
-					{report.statutoryExpenses.slice(0, 6).map((exp) => (
+					{visibleExpenses.map((exp) => (
 						<div key={exp.reasonId} className="pnl-mobile-card">
 							<div className="pnl-mobile-card-row">
 								<span className="pnl-mobile-card-title">{exp.titleRu}</span>
@@ -111,6 +118,27 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 							</div>
 						</div>
 					))}
+					{hiddenExpensesCount > 0 && (
+						<div className="flex flex-col gap-1.5 pt-1">
+							{!showAllExpenses && (
+								<span className="text-xs text-[var(--ink-muted)] px-1">
+									Показано {INITIAL_EXPENSES_LIMIT} из {report.statutoryExpenses.length} · скрыто ещё {hiddenExpensesCount}
+								</span>
+							)}
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setShowAllExpenses((prev) => !prev)}
+								data-testid="pnl-mobile-toggle-all-expenses"
+								className="w-full min-h-[44px] md:min-h-[36px]"
+							>
+								{showAllExpenses
+									? "Свернуть список"
+									: `Показать все ${report.statutoryExpenses.length}`}
+							</DenteButton>
+						</div>
+					)}
 				</div>
 			</div>
 

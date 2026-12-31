@@ -59,7 +59,7 @@ export function TelephonyPopoverHistory({
 								size="sm"
 								type="button"
 								onClick={() => onRedial(call.phone)}
-								className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] px-0 rounded-lg text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
+								className="min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] px-0 rounded-lg text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 								title={`Набрать ${call.phone}`}
 								aria-label={`Перезвонить на ${call.phone}`}
 							>
@@ -75,7 +75,7 @@ export function TelephonyPopoverHistory({
 				size="sm"
 				type="button"
 				onClick={onOpenDrawer}
-				className="secondary-button min-h-[44px] sm:min-h-[34px] w-full text-xs font-medium rounded-xl mt-1"
+				className="secondary-button min-h-[44px] md:min-h-[34px] w-full text-xs font-medium rounded-xl mt-1"
 			>
 				<span>Открыть полный журнал</span>
 			</DenteButton>

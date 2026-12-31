@@ -27,12 +27,20 @@ import {
 import type { MedicalRecordData, ClinicalVisitDiaryEntry } from "../../types/recordDataTypes";
 import { showToast } from "../../../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { isValidUuid } from "@dental/shared";
 import { denteQueryClient } from "../../../../lib/queryClient";
+import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { useCatalogQuery } from "../../../../lib/query/index";
 import { useAppStore } from "../../../../store/appStore";
-import { reviseDiaryEntryApi } from "../../../../services/emrApi";
+import {
+	lockDiaryEntryApi,
+	parseDiarySaveOutcome,
+	reviseDiaryEntryApi,
+} from "../../../../services/emrApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
+import { CryptoProSigner } from "../../../visit/CryptoProSigner";
+import { DiaryRequiresResignBanner } from "../DiaryRequiresResignBanner";
 import { EmrCatalogPickerPanel } from "./EmrCatalogPickerPanel";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 
@@ -41,6 +49,12 @@ export interface RecordDiariesTabProps {
 	readonly patientId?: string | null | undefined;
 	readonly activeTooth?: number | string | null | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly requiresResign?: boolean | undefined;
+	readonly resignDiaryId?: string | null | undefined;
+	readonly resignDiaryHash?: string | null | undefined;
+	readonly resignDiaryLockedAt?: string | null | undefined;
+	readonly onDiaryRequiresResign?: ((info: { id: string; hash: string | null; requiresResign: boolean }) => void) | undefined;
+	readonly onResignDiaryComplete?: ((diaryId: string) => void) | undefined;
 	readonly onOpenProtocolGenerator?: (() => void) | undefined;
 	readonly onOpenInternalProtocolGenerator: (tooth?: string | number) => void;
 	readonly onAddDiary?: ((entry: ClinicalVisitDiaryEntry) => void) | undefined;
@@ -57,6 +71,12 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		patientId,
 		activeTooth,
 		clinicTimezone,
+		requiresResign = false,
+		resignDiaryId,
+		resignDiaryHash,
+		resignDiaryLockedAt,
+		onDiaryRequiresResign,
+		onResignDiaryComplete,
 		onOpenProtocolGenerator,
 		onOpenInternalProtocolGenerator,
 		onAddDiary,
@@ -97,6 +117,10 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const [isFormOpen, setIsFormOpen] = useState<boolean>(() => formData.visitDiaries.length === 0);
 		const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 		const [editingDiaryIndex, setEditingDiaryIndex] = useState<number | null>(null);
+		const [resignStateByDiaryId, setResignStateByDiaryId] = useState<
+			Record<string, { readonly hash: string | null; readonly lockedAt: string | null }>
+		>({});
+		const [clearedResignDiaryIds, setClearedResignDiaryIds] = useState<Record<string, boolean>>({});
 
 		const COPY_FEEDBACK_RESET_MS = 2000;
 		const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -245,6 +269,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 								treatmentDescription: protocol || existing.procedureProtocol || "Проведен осмотр",
 								revisionReason: "Исправленному верить",
 							});
+							const outcome = parseDiarySaveOutcome(rawRes);
 							const unwrapped = unwrapApiEnvelope(rawRes);
 							const payload = isPlainRecord(unwrapped)
 								? unwrapped
@@ -252,22 +277,48 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 									? rawRes
 									: null;
 							const sigHash =
-								(payload && typeof payload.hash === "string" && payload.hash) ||
-								(payload && typeof payload.digitalSignatureHash === "string" && payload.digitalSignatureHash) ||
-								undefined;
-							if (sigHash) {
-								revisedEntry.digitalSignatureHash = sigHash;
+								outcome.hash ??
+								((payload && typeof payload.hash === "string" && payload.hash) ||
+									(payload && typeof payload.digitalSignatureHash === "string" && payload.digitalSignatureHash) ||
+									undefined);
+							const needsResign =
+								outcome.requiresResign === true || outcome.cryptoSignatureAttached === false;
+							const updatedEntry: ClinicalVisitDiaryEntry = needsResign
+								? (({ digitalSignatureHash: _dropped, ...rest }) => rest)(revisedEntry)
+								: sigHash
+									? { ...revisedEntry, digitalSignatureHash: sigHash }
+									: revisedEntry;
+
+							if (needsResign) {
+								setClearedResignDiaryIds((prev) => ({ ...prev, [existing.id]: false }));
+								setResignStateByDiaryId((prev) => ({
+									...prev,
+									[existing.id]: { hash: sigHash ?? null, lockedAt: null },
+								}));
+								onDiaryRequiresResign?.({
+									id: existing.id,
+									hash: sigHash ?? null,
+									requiresResign: true,
+								});
 							}
 
 							void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
 							void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
 							void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
 
-							formData.visitDiaries[editingDiaryIndex] = revisedEntry;
+							formData.visitDiaries[editingDiaryIndex] = updatedEntry;
 							setEditingDiaryIndex(null);
 							handleClearDraft();
 							setIsFormOpen(false);
-							showToast("Исправление в дневнике приёма сохранено («Исправленному верить»)", "success", 3000);
+							if (needsResign) {
+								showToast(
+									"Изменение сохранено — прежняя версия в архиве. Требуется повторная подпись.",
+									"warning",
+									6000,
+								);
+							} else {
+								showToast("Исправление в дневнике приёма сохранено («Исправленному верить»)", "success", 3000);
+							}
 						} catch (reviseErr: unknown) {
 							const errorMsg =
 								reviseErr instanceof Error && reviseErr.message
@@ -320,6 +371,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 			materials,
 			editingDiaryIndex,
 			onAddDiary,
+			onDiaryRequiresResign,
 			handleClearDraft,
 			defaultTooth,
 			resolvedClinicTimezone,
@@ -492,76 +544,157 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 					)}
 
 					{/* Список уже существующих записей визитов */}
-					{formData.visitDiaries.map((diary, index) => (
-						<div key={diary.id || index} className="emr-studio-diary-card">
-							<div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-[var(--glass-border,#e2e8f0)] flex-wrap gap-2">
-								<div className="flex items-center gap-2 flex-wrap">
-									<span className="emr-studio-diary-badge">Визит #{formData.visitDiaries.length - index}</span>
-									<strong>{diary.entryDate}</strong> {diary.entryTime ? `в ${diary.entryTime}` : ""}
-									{diary.toothNumber && (
-										<span className="inline-flex items-center gap-1 font-semibold text-[var(--primary-text)] text-xs ml-1">
-											<Tag className="w-3 h-3" />
-											Зуб FDI № {diary.toothNumber}
+					{(() => {
+						const hasMatchingResignId = Boolean(
+							resignDiaryId && formData.visitDiaries.some((item) => item.id === resignDiaryId),
+						);
+						return formData.visitDiaries.map((diary, index) => {
+							const localResign = diary.id ? resignStateByDiaryId[diary.id] : undefined;
+							const wasCleared = diary.id ? Boolean(clearedResignDiaryIds[diary.id]) : false;
+							const matchesExternalResign =
+								requiresResign &&
+								!wasCleared &&
+								(hasMatchingResignId ? diary.id === resignDiaryId : index === 0);
+						const isCardAwaitingResign = Boolean(localResign || matchesExternalResign);
+						const targetResignId =
+							diary.id && isValidUuid(diary.id)
+								? diary.id
+								: resignDiaryId && isValidUuid(resignDiaryId)
+									? resignDiaryId
+									: null;
+						const targetResignHash =
+							localResign?.hash ??
+							resignDiaryHash ??
+							diary.digitalSignatureHash ??
+							null;
+						const targetResignLockedAt =
+							localResign?.lockedAt ?? resignDiaryLockedAt ?? null;
+
+						return (
+							<div key={diary.id || index} className="emr-studio-diary-card">
+								<div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-[var(--glass-border,#e2e8f0)] flex-wrap gap-2">
+									<div className="flex items-center gap-2 flex-wrap">
+										<span className="emr-studio-diary-badge">Визит #{formData.visitDiaries.length - index}</span>
+										<strong>{diary.entryDate}</strong> {diary.entryTime ? `в ${diary.entryTime}` : ""}
+										{diary.toothNumber && (
+											<span className="inline-flex items-center gap-1 font-semibold text-[var(--primary-text)] text-xs ml-1">
+												<Tag className="w-3 h-3" />
+												Зуб FDI № {diary.toothNumber}
+											</span>
+										)}
+									</div>
+									<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)]">
+										<span>Врач: <strong>{diary.doctorFullName}</strong></span>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => handleStartEditDiary(diary, index)}
+											className="dente-btn dente-btn-secondary text-xs"
+											title="Внести исправление в протокол («Исправленному верить»)"
+											data-testid={`btn-revise-diary-${index}`}
+											leftIcon={<Edit3 className="w-3.5 h-3.5" />}
+										>
+											<span>Исправить</span>
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => handleCopyDiaryText(diary, index)}
+											className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+											title="Скопировать текст дневника"
+											data-testid={`btn-copy-diary-${index}`}
+										>
+											{copiedIndex === index ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+										</DenteButton>
+									</div>
+								</div>
+								<div className="mb-1.5 text-xs">
+									<span className="font-bold text-[var(--primary-text)]">Жалобы:</span> {diary.subjectiveComplaints}
+								</div>
+								<div className="mb-1.5 text-xs">
+									<span className="font-bold text-[var(--primary-text)]">Осмотр:</span> {diary.objectiveStatusLocalis}
+									{diary.eodMicroamperes ? ` [ЭОД: ${diary.eodMicroamperes} мкА]` : ""}
+								</div>
+								<div className="mb-1.5 text-xs">
+									<span className="font-bold text-[var(--primary-text)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong>{diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
+								</div>
+								<div className="mb-1.5 text-xs">
+									<span className="font-bold text-[var(--primary-text)]">Протокол лечения:</span> {diary.procedureProtocol}
+								</div>
+								{diary.anesthesiaDetails && (
+									<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Анестезия: {diary.anesthesiaDetails}</div>
+								)}
+								{diary.appliedMaterials && (
+									<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Материалы: {diary.appliedMaterials}</div>
+								)}
+								{diary.digitalSignatureHash && !isCardAwaitingResign && (
+									<div className="mt-2 text-[11px] text-[var(--ok-fg)] flex items-center gap-1 min-w-0">
+										<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+										<span className="truncate font-mono select-all" title={diary.digitalSignatureHash}>
+											Заверено УКЭП: {diary.digitalSignatureHash}
 										</span>
-									)}
-								</div>
-								<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)]">
-									<span>Врач: <strong>{diary.doctorFullName}</strong></span>
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => handleStartEditDiary(diary, index)}
-										className="dente-btn dente-btn-secondary text-xs"
-										title="Внести исправление в протокол («Исправленному верить»)"
-										data-testid={`btn-revise-diary-${index}`}
-										leftIcon={<Edit3 className="w-3.5 h-3.5" />}
-									>
-										<span>Исправить</span>
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => handleCopyDiaryText(diary, index)}
-										className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
-										title="Скопировать текст дневника"
-										data-testid={`btn-copy-diary-${index}`}
-									>
-										{copiedIndex === index ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-									</DenteButton>
-								</div>
+									</div>
+								)}
+								{isCardAwaitingResign && (
+									<DiaryRequiresResignBanner
+										compact
+										testId={`diary-requires-resign-banner-${index}`}
+										className="mt-2"
+										actionNode={
+											targetResignId ? (
+												<CryptoProSigner
+													diaryHash={targetResignHash}
+													isLocked={false}
+													lockedAt={targetResignLockedAt}
+													buttonLabel="Подписать заново"
+													buttonTestId={`btn-resign-diary-${index}`}
+													ensureDraftSaved={async () => ({
+														id: targetResignId,
+														hash: targetResignHash,
+													})}
+													onLock={async (_thumb, signature, alreadySavedId) => {
+														const effectiveId =
+															alreadySavedId && isValidUuid(alreadySavedId)
+																? alreadySavedId
+																: targetResignId;
+														await lockDiaryEntryApi(effectiveId, {
+															pkcs7Signature: signature,
+														});
+														setClearedResignDiaryIds((prev) => ({
+															...prev,
+															...(diary.id ? { [diary.id]: true } : {}),
+															[effectiveId]: true,
+														}));
+														setResignStateByDiaryId((prev) => {
+															const next = { ...prev };
+															if (diary.id) delete next[diary.id];
+															delete next[effectiveId];
+															return next;
+														});
+														void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
+														void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
+														void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
+														if (typeof window !== "undefined") {
+															emitClinicEvent("diary:saved", {
+																patientId: patientId ?? "",
+																requiresResign: false,
+															});
+														}
+														onResignDiaryComplete?.(effectiveId);
+														showToast("Обновлённая запись подписана.", "success", 3500);
+													}}
+												/>
+											) : undefined
+										}
+									/>
+								)}
+								{diary.id ? <DiaryRevisionHistoryPanel diaryId={diary.id} /> : null}
 							</div>
-							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--primary-text)]">Жалобы:</span> {diary.subjectiveComplaints}
-							</div>
-							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--primary-text)]">Осмотр:</span> {diary.objectiveStatusLocalis}
-								{diary.eodMicroamperes ? ` [ЭОД: ${diary.eodMicroamperes} мкА]` : ""}
-							</div>
-							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--primary-text)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong>{diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
-							</div>
-							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--primary-text)]">Протокол лечения:</span> {diary.procedureProtocol}
-							</div>
-							{diary.anesthesiaDetails && (
-								<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Анестезия: {diary.anesthesiaDetails}</div>
-							)}
-							{diary.appliedMaterials && (
-								<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Материалы: {diary.appliedMaterials}</div>
-							)}
-							{diary.digitalSignatureHash && (
-								<div className="mt-2 text-[11px] text-[var(--ok-fg)] flex items-center gap-1 min-w-0">
-									<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-									<span className="truncate font-mono select-all" title={diary.digitalSignatureHash}>
-										Заверено УКЭП: {diary.digitalSignatureHash}
-									</span>
-								</div>
-							)}
-							{diary.id ? <DiaryRevisionHistoryPanel diaryId={diary.id} /> : null}
-						</div>
-					))}
+						);
+						});
+					})()}
 
 					{formData.visitDiaries.length === 0 && !isFormOpen && (
 						<div className="p-8 text-center text-xs text-[var(--muted)] rounded-xl border border-dashed border-[var(--line)]">

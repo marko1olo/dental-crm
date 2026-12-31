@@ -103,7 +103,7 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 				getStatusBadge: () => React.createElement("span", null, "В работе"),
 			}),
 		);
-		assert.ok(cardHtml.includes("min-h-[44px] sm:min-h-[32px] h-11 sm:h-8"));
+		assert.ok(cardHtml.includes("min-h-[44px] md:min-h-[32px] h-11 md:h-8"));
 
 		const drawerHtml = renderToString(
 			React.createElement(LabTrackingDrawer, {
@@ -118,7 +118,7 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 			}),
 		);
 		assert.ok(drawerHtml.includes("grid-cols-2 sm:grid-cols-5"));
-		assert.ok(drawerHtml.includes("min-h-[44px] sm:min-h-[38px]"));
+		assert.ok(drawerHtml.includes("min-h-[44px] md:min-h-[38px]"));
 	});
 
 	it("4. Printable workflow HTML enforces @media print and break-inside: avoid", () => {

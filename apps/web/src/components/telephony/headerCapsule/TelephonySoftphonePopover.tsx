@@ -73,7 +73,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					<span className="text-xs font-bold text-[var(--ink)]">{`АТС · Л${tel.activeLineId}`}</span>
 				</div>
 				<div className="flex items-center gap-1">
-					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-[36px] sm:h-8 sm:w-auto px-2.5 py-0.5 text-[11px] font-mono shrink-0" title="Переключить линию">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-[36px] md:h-8 md:w-auto px-2.5 py-0.5 text-[11px] font-mono shrink-0" title="Переключить линию">
 						Л{tel.activeLineId}
 					</DenteButton>
 					<DenteButton
@@ -82,7 +82,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 						type="button"
 						onClick={tel.toggleMute}
 						leftIcon={tel.isMuted ? <VolumeX size={14} className="text-[var(--danger)]" /> : <Volume2 size={14} />}
-						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0"
+						className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 px-0"
 						title={tel.isMuted ? "Включить звук" : "Выключить звук"}
 						aria-label={tel.isMuted ? "Включить звук" : "Выключить звук"}
 					/>
@@ -92,7 +92,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 						type="button"
 						onClick={onClose}
 						leftIcon={<X size={16} />}
-						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]"
+						className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 px-0 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]"
 						title="Закрыть софтфон"
 						aria-label="Закрыть"
 					/>
@@ -108,7 +108,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 						type="button"
 						onClick={() => tel.setAgentState(st.id)}
 						leftIcon={<span className={`w-2 h-2 rounded-full ${st.dot}`} />}
-						className={`min-h-[48px] sm:min-h-[32px] px-2 py-1 text-xs font-bold ${
+						className={`min-h-[48px] md:min-h-[32px] px-2 py-1 text-xs font-bold ${
 							tel.agentState === st.id
 								? st.active
 								: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
@@ -143,7 +143,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 								}
 								showToast("Вызов завершен", "info");
 							}}
-							className="min-h-[44px] sm:min-h-[32px] px-3 bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs font-bold shrink-0"
+							className="min-h-[44px] md:min-h-[32px] px-3 bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs font-bold shrink-0"
 							title="Завершить звонок"
 							aria-label="Завершить звонок"
 						>
@@ -160,7 +160,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					size="sm"
 					type="button"
 					onClick={() => setActiveTab("dialer")}
-					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
+					className={`flex-1 min-h-[44px] md:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "dialer"
 							? "border-[var(--primary)] text-[var(--primary-text)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -173,7 +173,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					size="sm"
 					type="button"
 					onClick={() => setActiveTab("history")}
-					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
+					className={`flex-1 min-h-[44px] md:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "history"
 							? "border-[var(--primary)] text-[var(--primary-text)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"

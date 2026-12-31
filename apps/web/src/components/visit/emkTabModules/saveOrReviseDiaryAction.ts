@@ -12,7 +12,9 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	createDiaryEntryApi,
 	fetchVisitDiaryByVisitIdApi,
+	parseDiarySaveOutcome,
 	reviseDiaryEntryApi,
+	type DiarySaveOutcome,
 } from "../../../services/emrApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -23,6 +25,7 @@ export interface SaveOrReviseDiaryParams {
 	readonly effectiveActiveTooth: number | null;
 	readonly isSignedVisit: boolean;
 	readonly isRevisingVisitNote: boolean;
+	readonly onOutcome?: ((outcome: DiarySaveOutcome) => void) | undefined;
 }
 
 const isUuid = (val: unknown): val is string =>
@@ -40,6 +43,7 @@ export async function executeSaveOrReviseDiary(
 		effectiveActiveTooth,
 		isSignedVisit,
 		isRevisingVisitNote,
+		onOutcome,
 	} = params;
 
 	if (!isUuid(effectiveVisitId) || !isUuid(effectivePatientId)) {
@@ -92,9 +96,10 @@ export async function executeSaveOrReviseDiary(
 				}
 			}
 
+			let outcome: DiarySaveOutcome = {};
 			if (targetDiaryId) {
 				try {
-					await reviseDiaryEntryApi(
+					const rawReviseRes = await reviseDiaryEntryApi(
 						targetDiaryId,
 						{
 							complaint: complaintText,
@@ -107,6 +112,14 @@ export async function executeSaveOrReviseDiary(
 						},
 						...(idempotencyKey ? [{ idempotencyKey }] : []),
 					);
+					const parsed = parseDiarySaveOutcome(rawReviseRes);
+					outcome = {
+						...parsed,
+						id: parsed.id ?? targetDiaryId,
+						...(parsed.requiresResign === true || parsed.cryptoSignatureAttached === false
+							? { requiresResign: true }
+							: {}),
+					};
 				} catch (reviseErr: unknown) {
 					const errorMsg =
 						reviseErr instanceof Error && reviseErr.message
@@ -122,7 +135,7 @@ export async function executeSaveOrReviseDiary(
 				}
 			} else {
 				try {
-					await createDiaryEntryApi(
+					const rawCreateRes = await createDiaryEntryApi(
 						{
 							visitId: effectiveVisitId,
 							patientId: effectivePatientId,
@@ -136,6 +149,7 @@ export async function executeSaveOrReviseDiary(
 						},
 						...(idempotencyKey ? [{ idempotencyKey }] : []),
 					);
+					outcome = parseDiarySaveOutcome(rawCreateRes);
 				} catch (createErr: unknown) {
 					const errorMsg =
 						createErr instanceof Error && createErr.message
@@ -151,13 +165,18 @@ export async function executeSaveOrReviseDiary(
 				}
 			}
 
+			onOutcome?.(outcome);
 			void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
 			void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
 			void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
 			void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 
 			if (typeof window !== "undefined") {
-				emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+				emitClinicEvent("diary:saved", {
+					visitId: effectiveVisitId,
+					patientId: effectivePatientId,
+					...(outcome.requiresResign !== undefined ? { requiresResign: outcome.requiresResign } : {}),
+				});
 				emitClinicEvent("emk:updated", { visitId: effectiveVisitId, patientId: effectivePatientId });
 				emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 			}
@@ -165,8 +184,9 @@ export async function executeSaveOrReviseDiary(
 			return true;
 		}
 
+		let saveOutcome: DiarySaveOutcome = {};
 		try {
-			await createDiaryEntryApi(
+			const rawSaveRes = await createDiaryEntryApi(
 				{
 					visitId: effectiveVisitId,
 					patientId: effectivePatientId,
@@ -180,6 +200,7 @@ export async function executeSaveOrReviseDiary(
 				},
 				...(idempotencyKey ? [{ idempotencyKey }] : []),
 			);
+			saveOutcome = parseDiarySaveOutcome(rawSaveRes);
 		} catch (diaryErr: unknown) {
 			const errorMsg =
 				diaryErr instanceof Error && diaryErr.message
@@ -194,13 +215,18 @@ export async function executeSaveOrReviseDiary(
 			return false;
 		}
 
+		onOutcome?.(saveOutcome);
 		void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
 		void denteQueryClient.invalidateQueries({ queryKey: ["visit_diaries"] });
 		void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
 		void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 
 		if (typeof window !== "undefined") {
-			emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
+			emitClinicEvent("diary:saved", {
+				visitId: effectiveVisitId,
+				patientId: effectivePatientId,
+				...(saveOutcome.requiresResign !== undefined ? { requiresResign: saveOutcome.requiresResign } : {}),
+			});
 			emitClinicEvent("emk:updated", { visitId: effectiveVisitId, patientId: effectivePatientId });
 			emitClinicEvent("visit:updated", { visitId: effectiveVisitId });
 		}
