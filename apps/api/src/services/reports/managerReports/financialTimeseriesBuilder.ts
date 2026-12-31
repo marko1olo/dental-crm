@@ -17,7 +17,10 @@ import {
 } from "../../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashOperations, payments } from "../../../db/schema.js";
-import { isNotSandboxPaymentSql } from "../../finance/trainingSandboxIsolation.js";
+import {
+	isNotSandboxCashOperationSql,
+	isNotSandboxPaymentSql,
+} from "../../finance/trainingSandboxIsolation.js";
 import { expenseDateInClinicTzSql } from "./timezone.js";
 
 export type FinancialTimeseriesGranularity = "day" | "week" | "month";
@@ -281,6 +284,7 @@ export async function buildFinancialTimeseries(
 			and(
 				eq(cashOperations.organizationId, organizationId),
 				eq(cashOperations.operationType, "expense"),
+				isNotSandboxCashOperationSql(),
 				sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
 				sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
 				sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,

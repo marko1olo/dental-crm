@@ -25,6 +25,7 @@ export function generateStaffPayrollLedgerHtml(summary: ConsolidatedStaffPayroll
 					r.earnedRetailCommissionKop +
 					r.comprehensivePlanBonusKop +
 					r.revenueKpiBonusKop +
+					(r.guaranteeTopUpKop ?? 0) +
 					r.manualAdjustmentKop;
 				bonusRub = formatKopecksToRubles(bonusesKop);
 			} else if (r.role === "assistant") {

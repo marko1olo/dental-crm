@@ -150,6 +150,28 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 	const orders: PayrollOrderDto[] = [];
 	const completedServices: DoctorCompletedServiceItem[] = [];
 	const proportionalPaidByItemId = allocateVisitPaidProportional(treats, totalGrossByVisit, paidKopByVisit);
+	const apptById = new Map<string, PayrollAppointmentRow>();
+	for (const a of appts) {
+		apptById.set(a.id, a);
+	}
+	const labOrdersByPatient = new Map<
+		string,
+		Array<{ order: TrackedDoctorLabOrder; teeth: Set<string> }>
+	>();
+	for (const lo of trackedLabOrders) {
+		if (lo.remainingCostKop <= 0) continue;
+		const teeth = new Set(
+			lo.toothFdi
+				? lo.toothFdi.split(/[\s,;-]+/).map((s) => s.trim()).filter(Boolean)
+				: [],
+		);
+		const bucket = labOrdersByPatient.get(lo.patientId);
+		if (bucket) {
+			bucket.push({ order: lo, teeth });
+		} else {
+			labOrdersByPatient.set(lo.patientId, [{ order: lo, teeth }]);
+		}
+	}
 
 	for (const t of treats) {
 		const pricing = getTreatmentItemPricingKopecks(t);
@@ -197,7 +219,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 		const isPaid54Fz = Boolean(receiptNum) && actuallyPaidGrossKop > 0;
 
 		const linkedApptId = t.visitId ? visitToAppt.get(t.visitId) : undefined;
-		const appt = appts.find((a) => a.id === linkedApptId);
+		const appt = linkedApptId ? apptById.get(linkedApptId) : undefined;
 		const patientId = appt?.patientId;
 
 		const cat = normalizeClinicalCategory(t.category, t.specialty);
@@ -210,20 +232,26 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 		// Себестоимость ЗТЛ вычитается строго из ортопедических услуг или услуг с совпадающим номером зуба
 		let labKop = 0;
 		if (patientId) {
-			const candidateOrder = trackedLabOrders.find((lo) => {
-				if (lo.patientId !== patientId || lo.remainingCostKop <= 0) return false;
-				const targetTooth = t.toothCode?.trim();
-				const toothList = lo.toothFdi
-					? lo.toothFdi.split(/[\s,;-]+/).map((s) => s.trim()).filter(Boolean)
-					: [];
-				if (targetTooth && toothList.includes(targetTooth)) {
-					return true;
+			const patientLabEntries = labOrdersByPatient.get(patientId);
+			const targetTooth = t.toothCode?.trim();
+			let candidateOrder: TrackedDoctorLabOrder | undefined;
+			if (patientLabEntries) {
+				for (const entry of patientLabEntries) {
+					if (entry.order.remainingCostKop <= 0) continue;
+					if (targetTooth && entry.teeth.has(targetTooth)) {
+						candidateOrder = entry.order;
+						break;
+					}
+					if (entry.order.appointmentId && entry.order.appointmentId === linkedApptId && isOrthoService) {
+						candidateOrder = entry.order;
+						break;
+					}
+					if (isOrthoService) {
+						candidateOrder = entry.order;
+						break;
+					}
 				}
-				if (lo.appointmentId && lo.appointmentId === linkedApptId && isOrthoService) {
-					return true;
-				}
-				return isOrthoService;
-			});
+			}
 
 			if (candidateOrder) {
 				labKop = Math.min(candidateOrder.remainingCostKop, grossKop);
@@ -301,6 +329,10 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 	);
 
 	if (remainingUnallocatedLabKop > 0) {
+		const orderById = new Map<string, PayrollOrderDto>();
+		for (const o of orders) {
+			orderById.set(o.id, o);
+		}
 		for (let i = 0; i < completedServices.length && remainingUnallocatedLabKop > 0; i++) {
 			const cs = completedServices[i];
 			if (!cs) continue;
@@ -316,7 +348,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 						...cs,
 						labCostKop: updatedLabKop,
 					};
-					const ord = orders.find((o) => o.id === cs.id);
+					const ord = orderById.get(cs.id);
 					if (ord) ord.labCostKopecks = updatedLabKop;
 					remainingUnallocatedLabKop -= toDeduct;
 				}
@@ -333,7 +365,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 						...cs,
 						labCostKop: updatedLabKop,
 					};
-					const ord = orders.find((o) => o.id === cs.id);
+					const ord = orderById.get(cs.id);
 					if (ord) ord.labCostKopecks = updatedLabKop;
 					remainingUnallocatedLabKop = 0;
 					break;

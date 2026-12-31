@@ -10,6 +10,7 @@
  */
 
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -24,6 +25,7 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	payrollClawbackAdjustments,
 	pricelistDoctorPayrolls,
 	serviceCatalogItems,
 	treatmentItems,
@@ -513,13 +515,14 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			),
 		);
 
-	// 11. Closed statements (for ZTL deduplication and priorDebtCarryOverKop)
+	// 11. Closed statements (for ZTL deduplication, priorDebtCarryOverKop, and YTD progressive NDFL)
 	const closedStatements = await tx
 		.select({
 			doctorId: doctorPayrollStatements.doctorId,
 			period: doctorPayrollStatements.period,
 			netPayoutKopecks: doctorPayrollStatements.netPayoutKopecks,
 			negativeCarryOverKopecks: doctorPayrollStatements.negativeCarryOverKopecks,
+			totalAccruedKopecks: doctorPayrollStatements.totalAccruedKopecks,
 			createdAt: doctorPayrollStatements.createdAt,
 		})
 		.from(doctorPayrollStatements)
@@ -531,6 +534,30 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			),
 		)
 		.orderBy(sql`${doctorPayrollStatements.period} desc, ${doctorPayrollStatements.createdAt} desc`);
+
+	const clawbackRows = await tx
+		.select({
+			doctorId: payrollClawbackAdjustments.doctorId,
+			totalKopecks: sql<bigint>`coalesce(sum(greatest(0, ${payrollClawbackAdjustments.clawbackAmountKopecks})), 0)::bigint`,
+		})
+		.from(payrollClawbackAdjustments)
+		.where(
+			and(
+				eq(payrollClawbackAdjustments.organizationId, orgId),
+				inArray(payrollClawbackAdjustments.doctorId, uniqueDoctorIds),
+				eq(payrollClawbackAdjustments.targetPeriodMonth, fromStr.slice(0, 7)),
+				eq(payrollClawbackAdjustments.status, "pending"),
+			),
+		)
+		.groupBy(payrollClawbackAdjustments.doctorId);
+	const pendingClawbackByDoctor = new Map<string, number>();
+	for (const row of clawbackRows) {
+		if (!row.doctorId) continue;
+		pendingClawbackByDoctor.set(
+			row.doctorId,
+			requireSafeKopecksNumber(BigInt(row.totalKopecks ?? 0n), "payroll.pendingClawbackKop"),
+		);
+	}
 
 	// 12. Inventory deductions
 	const invDeductions = allVisitIds.length > 0
@@ -656,6 +683,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				closedStatements: [],
 				invDeductions: [],
 				abonementUsageRows: [],
+				pendingClawbackKop: pendingClawbackByDoctor.get(docId) ?? 0,
 			};
 			rawByDoctor.set(docId, raw);
 		}
@@ -749,6 +777,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			period: cs.period,
 			netPayoutKopecks: cs.netPayoutKopecks,
 			negativeCarryOverKopecks: cs.negativeCarryOverKopecks,
+			totalAccruedKopecks: cs.totalAccruedKopecks,
 			createdAt: cs.createdAt,
 		});
 	}

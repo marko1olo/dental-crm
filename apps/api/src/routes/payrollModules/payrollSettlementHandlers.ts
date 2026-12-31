@@ -88,6 +88,14 @@ export async function closeSettlementHandler(
 				message: "Врач не может самостоятельно начислять премию к своей ведомости",
 			});
 		}
+		if (body.advancePayoutKopecks !== undefined && body.advancePayoutKopecks > 0) {
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "payroll.read",
+				role: payoutAccess.role,
+				message: "Врач не может самостоятельно указывать удержание аванса",
+			});
+		}
 		if (
 			body.payoutModel !== undefined ||
 			body.categoryPercent !== undefined ||
@@ -107,6 +115,12 @@ export async function closeSettlementHandler(
 		return reply.code(400).send({
 			error: "ValidationError",
 			message: "Индивидуальную премию нельзя начислить пакетом всем врачам сразу — укажите конкретного врача",
+		});
+	}
+	if (body.doctorId === "all" && body.advancePayoutKopecks !== undefined && body.advancePayoutKopecks > 0) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Индивидуальный аванс нельзя удержать пакетом со всех врачей сразу — укажите конкретного врача",
 		});
 	}
 
@@ -190,7 +204,12 @@ export async function closeSettlementHandler(
 				)
 				.orderBy(asc(payments.id))
 				.for("update");
-			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx);
+			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
+				includeInactiveWithActivity: true,
+				fromDate,
+				toDate,
+				periodMonth: body.periodStart.slice(0, 7),
+			});
 			const batch = await fetchDoctorPayrollDatasetBatch({
 				orgId,
 				doctorIds: activeDoctors.map((doc) => doc.id),
@@ -206,14 +225,23 @@ export async function closeSettlementHandler(
 					pricelistRows: batch.pricelistRules,
 					resolvedDocId: doc.id,
 				});
-				const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } =
-					batch.byDoctor.get(doc.id) ?? {
-						shiftsCount: 0,
-						completedServices: [],
-						refundDeductions: [],
-						unallocatedLabKop: 0,
-						priorDebtCarryOverKop: 0,
-					};
+				const {
+					shiftsCount,
+					completedServices,
+					refundDeductions,
+					unallocatedLabKop,
+					priorDebtCarryOverKop,
+					pendingClawbackKop,
+					cumulativeYtdGrossKop,
+				} = batch.byDoctor.get(doc.id) ?? {
+					shiftsCount: 0,
+					completedServices: [],
+					refundDeductions: [],
+					unallocatedLabKop: 0,
+					priorDebtCarryOverKop: 0,
+					pendingClawbackKop: 0,
+					cumulativeYtdGrossKop: 0,
+				};
 
 				const enrichedServices = completedServices.map((cs) => ({
 					...cs,
@@ -245,7 +273,8 @@ export async function closeSettlementHandler(
 					unallocatedLabKop,
 					identSalaryModel: body.identSalaryModel,
 					cashAdvancePolicy: body.cashAdvancePolicy,
-					priorDebtCarryOverKop,
+					priorDebtCarryOverKop: (priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0),
+					cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 				});
 
 				const signedPayoutKopecks = payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
@@ -414,7 +443,15 @@ export async function closeSettlementHandler(
 			? body.categoryPercent
 			: commCtx.basePercent;
 
-		const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
+		const {
+			shiftsCount,
+			completedServices,
+			refundDeductions,
+			unallocatedLabKop,
+			priorDebtCarryOverKop,
+			pendingClawbackKop,
+			cumulativeYtdGrossKop,
+		} = await fetchDoctorPayrollDataset({
 			orgId,
 			resolvedDocId,
 			fromStr: body.periodStart,
@@ -436,6 +473,9 @@ export async function closeSettlementHandler(
 		const manualBonusKop = !isOwnDoctor && body.bonusesTotalKopecks !== undefined
 			? body.bonusesTotalKopecks
 			: 0;
+		const advancePayoutKop = !isOwnDoctor && body.advancePayoutKopecks !== undefined
+			? body.advancePayoutKopecks
+			: 0;
 
 		const payrollResult = calculateDoctorPeriodPayroll({
 			doctorId: resolvedDocId,
@@ -449,14 +489,15 @@ export async function closeSettlementHandler(
 			...(isOwnDoctor || body.categoryPercent === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
 			payoutModel: docPayoutModel,
 			chairRentalKop: isRental ? shiftsCount * doctorSettings.defaultShiftRateKop : 0,
-			advancePayoutKop: 0,
+			advancePayoutKop,
 			taxRegime: doctorSettings.taxRegime,
 			...(manualBonusKop > 0 ? { manualAdjustmentKop: manualBonusKop } : {}),
 			refundDeductions,
 			unallocatedLabKop,
 			identSalaryModel: isOwnDoctor ? undefined : body.identSalaryModel,
 			cashAdvancePolicy: isOwnDoctor ? undefined : body.cashAdvancePolicy,
-			priorDebtCarryOverKop,
+			priorDebtCarryOverKop: (priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0),
+			cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 		});
 
 		// Сервер никогда не принимает клиентские вычисленные суммы на веру — расчёт строго по БД в целых копейках.
@@ -531,6 +572,9 @@ export async function closeSettlementHandler(
 			serverRecalculated: true,
 			clientMismatchDetected,
 			statementId: result.statementId,
+			advancePayoutKopecks: advancePayoutKop,
+			pendingClawbackKopecks: pendingClawbackKop ?? 0,
+			cumulativeYtdGrossKopecks: cumulativeYtdGrossKop ?? 0,
 			statement: result.statement
 				? {
 						...result.statement,

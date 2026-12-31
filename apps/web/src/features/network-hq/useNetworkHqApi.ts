@@ -4,16 +4,17 @@
  */
 
 import { useMemo } from "react";
+import { showToast } from "../../components/GlobalToast.js";
+import { switchActiveBranchWithIsolation } from "../../lib/branchSwitchBarrier.js";
 import { resolveEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope.js";
 import { useAppStore } from "../../store/appStore.js";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities.js";
-import { emitClinicEvent } from "../../lib/clinicEventBus.js";
 import { hasAuthenticatedSession } from "../../lib/denteRequestHeaders.js";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 } from "../../lib/query/clinicQueryKeys.js";
-import { invalidateClinicDomains } from "../../lib/query/useClinicDomainInvalidation.js";
 import { useClinicQuery } from "../../lib/query/useClinicQuery.js";
 import { useClinicMutation } from "../../lib/query/useClinicMutation.js";
 import { denteQueryClient } from "../../lib/queryClient.js";
@@ -103,7 +104,6 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 	);
 	const selectedRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const activeClinicId = useAppStore((s) => s.activeClinicId);
-	const setActiveClinicId = useAppStore((s) => s.setActiveClinicId);
 	const { isSoloDoctor } = useClinicCapabilities(profileMode);
 
 	const orgId = resolveActiveClinicQueryOrgId();
@@ -132,21 +132,28 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 	const selectActiveClinic = (nextClinicId: string | null) => {
 		const normalized =
 			nextClinicId && nextClinicId !== "all" ? nextClinicId : null;
-		setActiveClinicId(normalized);
-		const branchName =
-			branches.find((b) => b.id === normalized)?.name ?? "Все филиалы (HQ)";
-		emitClinicEvent("branch:changed", {
-			branchId: normalized ?? "all",
+		const targetBranch = normalized
+			? branches.find((b) => b.id === normalized)
+			: undefined;
+		const branchName = targetBranch?.name ?? "Все филиалы (HQ)";
+		const dashboardOrgId =
+			useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId ?? null;
+		const fallbackOrgId =
+			dashboardOrgId && dashboardOrgId.trim() !== ""
+				? dashboardOrgId.trim()
+				: orgId && orgId !== UNSCOPED_OFFLINE_ORG_SCOPE
+					? orgId
+					: null;
+		const result = switchActiveBranchWithIsolation({
+			nextBranchId: normalized,
 			branchName,
+			queryClient: denteQueryClient,
+			prevOrganizationId: activeBranch?.organizationId ?? fallbackOrgId,
+			nextOrganizationId: targetBranch?.organizationId ?? fallbackOrgId,
 		});
-		void invalidateClinicDomains(
-			denteQueryClient,
-			["schedule", "dashboard", "billing"],
-			orgId,
-		);
-		void denteQueryClient.invalidateQueries({
-			queryKey: clinicQueryKeys.network.all(orgId),
-		});
+		if (result.blockedByDirtyDraft && result.warningMessage) {
+			showToast(result.warningMessage, "warning", 5000);
+		}
 	};
 
 	return {

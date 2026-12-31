@@ -3,15 +3,28 @@
  * Decomposed in modular refactoring.
  */
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
+	appointments,
 	clinics,
 	doctorCommissions,
 	doctorPayrollStatements,
+	labOrders,
+	patientAbonementUsages,
+	patientInvoices,
+	payments,
+	payrollClawbackAdjustments,
 	pricelistDoctorPayrolls,
+	treatmentPlans,
 	users,
+	visits,
 } from "../../db/schema.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxPaymentSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
@@ -65,6 +78,7 @@ export interface DoctorPayrollProfileDto {
 	minGuaranteeMonthlyKop: number;
 	taxRegime: "employee" | "self_employed";
 	categoryRates?: Partial<Record<string, number>> | undefined;
+	isActive?: boolean | undefined;
 }
 
 export interface ClosedPayrollPeriodDto {
@@ -89,6 +103,8 @@ export interface DoctorPayrollDatasetResult {
 	refundDeductions: DoctorRefundDeductionItem[];
 	unallocatedLabKop?: number;
 	priorDebtCarryOverKop?: number;
+	pendingClawbackKop?: number | undefined;
+	cumulativeYtdGrossKop?: number | undefined;
 }
 
 export interface TreatmentItemPricingKopecks {
@@ -458,13 +474,118 @@ export async function resolveDoctorCommissionContext(
 	};
 }
 
+export interface FetchDoctorProfilesOptions {
+	readonly includeInactiveWithActivity?: boolean | undefined;
+	readonly fromDate?: Date | undefined;
+	readonly toDate?: Date | undefined;
+	readonly periodMonth?: string | undefined;
+}
+
 /**
- * */
+ * Loads doctor payroll profiles. When `includeInactiveWithActivity` is true, also includes
+ * deactivated/offboarded doctors with period payments/refunds, pending clawbacks, open statements,
+ * active carried-over debt, appointments, completed lab orders, or abonement usages.
+ */
 export async function fetchActiveDoctorProfiles(
 	orgId: string,
 	tx?: TenantDb,
+	options?: FetchDoctorProfilesOptions,
 ): Promise<DoctorPayrollProfileDto[]> {
 	const run = async (dbClient: TenantDb): Promise<DoctorPayrollProfileDto[]> => {
+		const includeInactive = options?.includeInactiveWithActivity === true;
+		const fromDate = options?.fromDate;
+		const toDate = options?.toDate;
+		const periodMonth = options?.periodMonth?.trim().slice(0, 7) || undefined;
+
+		const paymentTimeFilter =
+			fromDate && toDate
+				? sql`and ((${payments.paidAt} >= ${fromDate} and ${payments.paidAt} <= ${toDate}) or (coalesce(${payments.updatedAt}, ${payments.paidAt}) >= ${fromDate} and coalesce(${payments.updatedAt}, ${payments.paidAt}) <= ${toDate}))`
+				: sql``;
+		const apptTimeFilter =
+			fromDate && toDate
+				? sql`and ${appointments.startsAt} >= ${fromDate} and ${appointments.startsAt} <= ${toDate}`
+				: sql``;
+		const labTimeFilter =
+			fromDate && toDate
+				? sql`and coalesce(${labOrders.completedAt}, ${labOrders.createdAt}) >= ${fromDate} and coalesce(${labOrders.completedAt}, ${labOrders.createdAt}) <= ${toDate}`
+				: sql``;
+		const abonementTimeFilter =
+			fromDate && toDate
+				? sql`and ${patientAbonementUsages.redeemedAt} >= ${fromDate} and ${patientAbonementUsages.redeemedAt} <= ${toDate}`
+				: sql``;
+		const clawbackPeriodFilter = periodMonth
+			? sql`and ${payrollClawbackAdjustments.targetPeriodMonth} = ${periodMonth}`
+			: sql``;
+		const statementPeriodFilter = periodMonth
+			? sql`or ${doctorPayrollStatements.period} = ${periodMonth}`
+			: sql``;
+
+		const usersTableRef = sql.raw('"users"."id"');
+		const inactiveActivityPredicate = sql`(
+			exists (
+				select 1 from ${payments}
+				left join ${patientInvoices} on ${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId}) and ${patientInvoices.organizationId} = ${orgId}
+				left join ${visits} on ${visits.id} = coalesce(${payments.visitId}, ${patientInvoices.visitId}) and ${visits.organizationId} = ${orgId}
+				left join ${appointments} on ${appointments.id} = ${visits.appointmentId} and ${appointments.organizationId} = ${orgId}
+				left join ${treatmentPlans} on ${treatmentPlans.id} = ${patientInvoices.treatmentPlanId} and ${treatmentPlans.organizationId} = ${orgId}
+				where ${payments.organizationId} = ${orgId}
+					and (${appointments.doctorUserId} = ${usersTableRef} or ${treatmentPlans.doctorId} = ${usersTableRef})
+					and ${inArray(payments.status, ["paid", "refunded"])}
+					and ${isNotSandboxPaymentSql()}
+					${paymentTimeFilter}
+			)
+			or exists (
+				select 1 from ${payrollClawbackAdjustments}
+				where ${payrollClawbackAdjustments.organizationId} = ${orgId}
+					and ${payrollClawbackAdjustments.doctorId} = ${usersTableRef}
+					and ${payrollClawbackAdjustments.status} = 'pending'
+					${clawbackPeriodFilter}
+			)
+			or exists (
+				select 1 from ${doctorPayrollStatements}
+				where ${doctorPayrollStatements.organizationId} = ${orgId}
+					and ${doctorPayrollStatements.doctorId} = ${usersTableRef}
+					and (
+						${doctorPayrollStatements.isFinalized} = false
+						${statementPeriodFilter}
+						or (
+							${doctorPayrollStatements.negativeCarryOverKopecks} > 0
+							and ${doctorPayrollStatements.id} = (
+								select dps_last.id from doctor_payroll_statements dps_last
+								where dps_last.organization_id = ${orgId}
+									and dps_last.doctor_id = ${usersTableRef}
+									and dps_last.is_finalized = true
+								order by dps_last.period desc, dps_last.created_at desc
+								limit 1
+							)
+						)
+					)
+			)
+			or exists (
+				select 1 from ${appointments}
+				where ${appointments.organizationId} = ${orgId}
+					and ${appointments.doctorUserId} = ${usersTableRef}
+					and ${isNotSandboxAppointmentSql()}
+					${apptTimeFilter}
+			)
+			or exists (
+				select 1 from ${labOrders}
+				where ${labOrders.organizationId} = ${orgId}
+					and ${labOrders.doctorId} = ${usersTableRef}
+					and ${labOrders.isWarranty} = false
+					and ${isNotSandboxLabOrderSql()}
+					and ${inArray(labOrders.status, ["received", "ready", "ready_in_clinic", "fitted", "completed", "installed"])}
+					${labTimeFilter}
+			)
+			or exists (
+				select 1 from ${patientAbonementUsages}
+				where ${patientAbonementUsages.organizationId} = ${orgId}
+					and ${patientAbonementUsages.doctorUserId} = ${usersTableRef}
+					and ${patientAbonementUsages.isReversed} = false
+					${abonementTimeFilter}
+			)
+		)`;
+
 		const docUsers = await dbClient
 			.select({
 				id: users.id,
@@ -472,12 +593,15 @@ export async function fetchActiveDoctorProfiles(
 				specialties: users.specialties,
 				role: users.role,
 				uiPreferences: users.uiPreferences,
+				isActive: users.isActive,
 			})
 			.from(users)
 			.where(
 				and(
 					eq(users.organizationId, orgId),
-					eq(users.isActive, true),
+					includeInactive
+						? or(eq(users.isActive, true), inactiveActivityPredicate)
+						: eq(users.isActive, true),
 					or(eq(users.role, "doctor"), eq(users.role, "owner")),
 				),
 			);
@@ -552,6 +676,7 @@ export async function fetchActiveDoctorProfiles(
 				defaultShiftRateKop: settings.defaultShiftRateKop,
 				minGuaranteeMonthlyKop: settings.minGuaranteeMonthlyKop,
 				taxRegime: settings.taxRegime,
+				isActive: u.isActive,
 				...(categoryRates ? { categoryRates } : {}),
 			};
 		});
@@ -645,6 +770,7 @@ export async function resolveClinicTimeZone(
 		.select({ timezone: clinics.timezone })
 		.from(clinics)
 		.where(eq(clinics.organizationId, orgId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 	return clinicRow?.timezone?.trim() || DEFAULT_PAYROLL_TIMEZONE;
 }

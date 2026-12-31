@@ -11,6 +11,7 @@
 
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
@@ -41,6 +42,7 @@ import {
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
+	resolveDoctorCommissionContext,
 } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
 import {
 	isNotSandboxAppointmentSql,
@@ -161,23 +163,23 @@ export async function financialExecutiveSummary(
 
 		const [paymentTotals] = await tx
 			.select({
-				cashKopecks: sql<number>`coalesce(sum(${signExpr} * (case 
+				cashKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} = 'cash' then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitCashKopExpr} 
 					else 0 end)), 0)::bigint`,
 				cashCount: sql<number>`count(case when ${incomePaymentPred} and (${methodText} = 'cash' or (${methodText} = 'split' and ${splitCashKopExpr} > 0)) then 1 end)::int`,
-				cardKopecks: sql<number>`coalesce(sum(${signExpr} * (case 
+				cardKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} = 'card' then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitCardKopExpr}
 					when ${methodText} not in ('cash', 'online', 'sbp', 'deposit', 'advance', 'family_wallet', 'other', 'certificate', 'insurance', 'bank_transfer', 'split') then ${absPaymentKopExpr}
 					else 0 end)), 0)::bigint`,
 				cardCount: sql<number>`count(case when ${incomePaymentPred} and ((${methodText} = 'card' or ${methodText} not in ('cash', 'online', 'sbp', 'deposit', 'advance', 'family_wallet', 'other', 'certificate', 'insurance', 'bank_transfer', 'split')) or (${methodText} = 'split' and ${splitCardKopExpr} > 0)) then 1 end)::int`,
-				sbpKopecks: sql<number>`coalesce(sum(${signExpr} * (case 
+				sbpKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} in ('sbp', 'online') then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitSbpKopExpr} 
 					else 0 end)), 0)::bigint`,
 				sbpCount: sql<number>`count(case when ${incomePaymentPred} and (${methodText} in ('sbp', 'online') or (${methodText} = 'split' and ${splitSbpKopExpr} > 0)) then 1 end)::int`,
-				depositKopecks: sql<number>`coalesce(sum(${signExpr} * (case 
+				depositKopecks: sql<bigint>`coalesce(sum(${signExpr} * (case 
 					when ${methodText} in ('deposit', 'advance', 'family_wallet', 'other', 'certificate') then ${absPaymentKopExpr} 
 					when ${methodText} = 'split' then ${splitAdvanceKopExpr} 
 					else 0 end)), 0)::bigint`,
@@ -195,10 +197,22 @@ export async function financialExecutiveSummary(
 				),
 			);
 
-		const cashKopecks = Math.max(0, Number(paymentTotals?.cashKopecks || 0));
-		const cardKopecks = Math.max(0, Number(paymentTotals?.cardKopecks || 0));
-		const sbpKopecks = Math.max(0, Number(paymentTotals?.sbpKopecks || 0));
-		const depositKopecks = Math.max(0, Number(paymentTotals?.depositKopecks || 0));
+		const cashKopecks = requireSafeKopecksNumber(
+			paymentTotals?.cashKopecks,
+			"financialExecutiveSummary.cashKopecks",
+		);
+		const cardKopecks = requireSafeKopecksNumber(
+			paymentTotals?.cardKopecks,
+			"financialExecutiveSummary.cardKopecks",
+		);
+		const sbpKopecks = requireSafeKopecksNumber(
+			paymentTotals?.sbpKopecks,
+			"financialExecutiveSummary.sbpKopecks",
+		);
+		const depositKopecks = requireSafeKopecksNumber(
+			paymentTotals?.depositKopecks,
+			"financialExecutiveSummary.depositKopecks",
+		);
 
 		const cashCount = Number(paymentTotals?.cashCount || 0);
 		const cardCount = Number(paymentTotals?.cardCount || 0);
@@ -369,13 +383,18 @@ export async function doctorPayrollReport(
 	const identSalaryModel: IdentSalaryModel = options?.identSalaryModel ?? "net_proportional_discount";
 	const cashAdvancePolicy: CashAdvanceAllocationPolicy = options?.cashAdvancePolicy ?? "proportional";
 	const runReport = async (tx: TenantDb): Promise<DoctorPayrollReportData> => {
-		let activeDoctors = await fetchActiveDoctorProfiles(scope.organizationId, tx);
-		if (filterDoctorId) {
-			activeDoctors = activeDoctors.filter((doc) => doc.id === filterDoctorId);
-		}
 		const clinicTimeZone = await resolveClinicTimeZone(tx, scope.organizationId);
 		const fromStr = formatDateIsoInTimeZone(scope.from, clinicTimeZone);
 		const toStr = formatDateIsoInTimeZone(scope.to, clinicTimeZone);
+		let activeDoctors = await fetchActiveDoctorProfiles(scope.organizationId, tx, {
+			includeInactiveWithActivity: true,
+			fromDate: scope.from,
+			toDate: scope.to,
+			periodMonth: fromStr.slice(0, 7),
+		});
+		if (filterDoctorId) {
+			activeDoctors = activeDoctors.filter((doc) => doc.id === filterDoctorId);
+		}
 
 		const rows: DoctorPayrollRow[] = [];
 		let totalServicesRenderedKopecks = 0;
@@ -386,7 +405,17 @@ export async function doctorPayrollReport(
 		let totalAppointmentsCompleted = 0;
 
 		for (const doc of activeDoctors) {
-			const { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
+			const commCtx = await resolveDoctorCommissionContext(tx, scope.organizationId, doc.id);
+			const {
+				shiftsCount,
+				orders,
+				completedServices,
+				refundDeductions,
+				unallocatedLabKop,
+				priorDebtCarryOverKop,
+				pendingClawbackKop,
+				cumulativeYtdGrossKop,
+			} = await fetchDoctorPayrollDataset({
 				orgId: scope.organizationId,
 				resolvedDocId: doc.id,
 				fromStr,
@@ -396,9 +425,23 @@ export async function doctorPayrollReport(
 				tx,
 			});
 
+			const enrichedServices = completedServices.map((cs) => ({
+				...cs,
+				customCommissionPercent: commCtx.resolveServiceCommissionPercent(
+					cs.category,
+					cs.serviceNameRu,
+					cs.serviceCode,
+				),
+			}));
+
 			const docPayoutModel: "percentage" | "chair_rental" =
 				doc.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 			const isRental = docPayoutModel === "chair_rental";
+			const effectiveCommissionPercent = commCtx.rateConfigured
+				? commCtx.basePercent
+				: doc.commissionPercent;
+			const effectivePriorDebtKop =
+				(priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0);
 
 			const payrollResult = calculateDoctorPeriodPayroll({
 				doctorId: doc.id,
@@ -406,8 +449,10 @@ export async function doctorPayrollReport(
 				specialtyId: doc.specialtyId,
 				periodStartIso: fromStr,
 				periodEndIso: toStr,
-				services: completedServices,
-				customBasePercentage: doc.commissionPercent,
+				clinicTimezone: clinicTimeZone,
+				services: enrichedServices,
+				customBasePercentage: effectiveCommissionPercent,
+				categoryRates: commCtx.categoryRatesMap,
 				payoutModel: docPayoutModel,
 				chairRentalKop: isRental ? shiftsCount * doc.defaultShiftRateKop : 0,
 				advancePayoutKop: 0,
@@ -416,7 +461,8 @@ export async function doctorPayrollReport(
 				unallocatedLabKop,
 				identSalaryModel,
 				cashAdvancePolicy,
-				priorDebtCarryOverKop,
+				priorDebtCarryOverKop: effectivePriorDebtKop,
+				cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 			});
 
 			const servicesRenderedKopecks = payrollResult.totalGrossRevenueKop;
@@ -456,11 +502,11 @@ export async function doctorPayrollReport(
 				labCostKopecks,
 				netRevenueRub,
 				netRevenueKopecks,
-				commissionPercent: doc.commissionPercent,
+				commissionPercent: effectiveCommissionPercent,
 				payoutModel: docPayoutModel,
 				payoutRub,
 				payoutKopecks,
-				priorDebtCarryOverKop,
+				priorDebtCarryOverKop: effectivePriorDebtKop,
 				priorDebtDeductedKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 				negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 				appointmentsCompleted: orders.length,

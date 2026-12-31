@@ -161,7 +161,12 @@ export async function getPayrollCalculationsHandler(
 				formatDateIsoInTimeZone(new Date(), clinicTimeZone);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, clinicTimeZone);
 
-			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx);
+			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
+				includeInactiveWithActivity: true,
+				fromDate,
+				toDate,
+				periodMonth: fromStr.slice(0, 7),
+			});
 			const allOrders: PayrollOrderDto[] = [];
 			const allClosedPeriods: ClosedPayrollPeriodDto[] = [];
 			let totalClinicShifts = 0;
@@ -174,6 +179,7 @@ export async function getPayrollCalculationsHandler(
 			let totalClinicNdflKop = 0;
 			let totalClinicPriorDebtDeductedKop = 0;
 			let totalClinicNegativeCarryOverKop = 0;
+			let totalClinicPendingClawbackKop = 0;
 			let totalClinicPayoutKop = 0;
 
 			const doctorSummaries: Record<string, { payoutStatus: "paid_rko" | "accrued"; [key: string]: unknown }> = {};
@@ -190,7 +196,16 @@ export async function getPayrollCalculationsHandler(
 						? rawOverridePct
 						: undefined;
 				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, overridePct);
-				const { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
+				const {
+					shiftsCount,
+					orders,
+					completedServices,
+					refundDeductions,
+					unallocatedLabKop,
+					priorDebtCarryOverKop,
+					pendingClawbackKop,
+					cumulativeYtdGrossKop,
+				} = await fetchDoctorPayrollDataset({
 					orgId,
 					resolvedDocId: doc.id,
 					fromStr,
@@ -212,6 +227,8 @@ export async function getPayrollCalculationsHandler(
 				const docPayoutModel: "percentage" | "chair_rental" =
 					doc.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 				const isRental = docPayoutModel === "chair_rental";
+				const effectivePriorDebtKop =
+					(manualCarryOverKop ?? priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0);
 
 				const payrollResult = calculateDoctorPeriodPayroll({
 					doctorId: doc.id,
@@ -231,13 +248,15 @@ export async function getPayrollCalculationsHandler(
 					unallocatedLabKop,
 					identSalaryModel,
 					cashAdvancePolicy,
-					priorDebtCarryOverKop: manualCarryOverKop ?? priorDebtCarryOverKop,
+					priorDebtCarryOverKop: effectivePriorDebtKop,
+					cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 				});
 
 				const { closedPeriods, statements } = await fetchClosedPayrollStatements(orgId, doc.id, doc.name, tx);
 				allClosedPeriods.push(...closedPeriods);
 				allOrders.push(...orders);
 
+				const docNdflTotalKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
 				totalClinicShifts += shiftsCount;
 				totalClinicGrossKop += payrollResult.totalGrossRevenueKop;
 				totalClinicLabKop += payrollResult.totalLabDeductionsKop;
@@ -245,9 +264,10 @@ export async function getPayrollCalculationsHandler(
 				totalClinicNetBaseKop += payrollResult.totalNetBaseKop;
 				totalClinicAccruedKop += payrollResult.grossPayoutBeforeTaxKop;
 				totalClinicChairRentalKop += payrollResult.chairRentalKop || 0;
-				totalClinicNdflKop += payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
+				totalClinicNdflKop += docNdflTotalKop;
 				totalClinicPriorDebtDeductedKop += payrollResult.priorDebtDeductedKop ?? 0;
 				totalClinicNegativeCarryOverKop += payrollResult.negativeCarryOverKop ?? 0;
+				totalClinicPendingClawbackKop += pendingClawbackKop ?? 0;
 				totalClinicPayoutKop += (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
 
 				const isDocPaidRko = Boolean(statements.length > 0 && statements[0]?.isFinalized);
@@ -258,6 +278,7 @@ export async function getPayrollCalculationsHandler(
 				doctorSummaries[doc.id] = {
 					doctorId: doc.id,
 					doctorName: doc.name,
+					isActive: doc.isActive !== false,
 					schemeType: isRental ? "chair_rental" : "net_percentage",
 					commissionPercent: docCommissionPercent,
 					commissionRateConfigured: docCommissionRateConfigured,
@@ -271,7 +292,13 @@ export async function getPayrollCalculationsHandler(
 					doctorAccruedKopecks: payrollResult.grossPayoutBeforeTaxKop,
 					chairRentalKopecks: payrollResult.chairRentalKop || 0,
 					advanceKopecks: payrollResult.advancePayoutKop || 0,
-					ndfl13TaxKopecks: payrollResult.ndfl13TaxKop || 0,
+					ndfl13TaxKopecks: docNdflTotalKop,
+					ndflBase13TaxKopecks: payrollResult.ndfl13TaxKop ?? 0,
+					ndfl15TaxKopecks: payrollResult.ndfl15TaxKop ?? 0,
+					ndflTaxKopecks: docNdflTotalKop,
+					cumulativeYtdGrossKopecks: cumulativeYtdGrossKop ?? 0,
+					isProgressiveTaxApplied: payrollResult.isProgressiveTaxApplied === true,
+					pendingClawbackKopecks: pendingClawbackKop ?? 0,
 					priorDebtDeductedKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 					signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
@@ -306,6 +333,8 @@ export async function getPayrollCalculationsHandler(
 					chairRentalKopecks: totalClinicChairRentalKop,
 					advanceKopecks: 0,
 					ndfl13TaxKopecks: totalClinicNdflKop,
+					ndflTaxKopecks: totalClinicNdflKop,
+					pendingClawbackKopecks: totalClinicPendingClawbackKop,
 					priorDebtDeductedKopecks: totalClinicPriorDebtDeductedKop,
 					negativeCarryOverKopecks: totalClinicNegativeCarryOverKop,
 					payoutKopecks: totalClinicPayoutKop,
@@ -388,7 +417,16 @@ export async function getPayrollCalculationsHandler(
 				? Number(q.shiftRateKop)
 				: doctorSettings.defaultShiftRateKop;
 
-		const { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
+		const {
+			shiftsCount,
+			orders,
+			completedServices,
+			refundDeductions,
+			unallocatedLabKop,
+			priorDebtCarryOverKop,
+			pendingClawbackKop,
+			cumulativeYtdGrossKop,
+		} = await fetchDoctorPayrollDataset({
 			orgId,
 			resolvedDocId,
 			fromStr,
@@ -406,6 +444,9 @@ export async function getPayrollCalculationsHandler(
 				cs.serviceCode,
 			),
 		}));
+
+		const effectivePriorDebtKop =
+			(manualCarryOverKop ?? priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0);
 
 		const payrollResult = calculateDoctorPeriodPayroll({
 			doctorId: resolvedDocId,
@@ -432,7 +473,8 @@ export async function getPayrollCalculationsHandler(
 			unallocatedLabKop,
 			identSalaryModel,
 			cashAdvancePolicy,
-			priorDebtCarryOverKop: manualCarryOverKop ?? priorDebtCarryOverKop,
+			priorDebtCarryOverKop: effectivePriorDebtKop,
+			cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 		});
 
 		const { closedPeriods, statements } = await fetchClosedPayrollStatements(orgId, resolvedDocId, doctorName, tx);
@@ -440,6 +482,7 @@ export async function getPayrollCalculationsHandler(
 		const docCommissionPercent = docCommissionRateConfigured
 			? (validCustomRate ?? commCtx.basePercent)
 			: null;
+		const docNdflTotalKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
 
 		return {
 			ok: true,
@@ -460,7 +503,13 @@ export async function getPayrollCalculationsHandler(
 				doctorAccruedKopecks: payrollResult.grossPayoutBeforeTaxKop,
 				chairRentalKopecks: payrollResult.chairRentalKop || 0,
 				advanceKopecks: payrollResult.advancePayoutKop || 0,
-				ndfl13TaxKopecks: payrollResult.ndfl13TaxKop || 0,
+				ndfl13TaxKopecks: docNdflTotalKop,
+				ndflBase13TaxKopecks: payrollResult.ndfl13TaxKop ?? 0,
+				ndfl15TaxKopecks: payrollResult.ndfl15TaxKop ?? 0,
+				ndflTaxKopecks: docNdflTotalKop,
+				cumulativeYtdGrossKopecks: cumulativeYtdGrossKop ?? 0,
+				isProgressiveTaxApplied: payrollResult.isProgressiveTaxApplied === true,
+				pendingClawbackKopecks: pendingClawbackKop ?? 0,
 				priorDebtDeductedKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 				negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 				signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),

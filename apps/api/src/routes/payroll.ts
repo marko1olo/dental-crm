@@ -23,6 +23,7 @@ import {
 	closeSettlementHandler,
 	reopenSettlementHandler,
 } from "./payrollModules/payrollSettlementHandlers.js";
+import { NoUnlockedCashBoxError } from "./payrollSettlementDbQueries.js";
 
 export { payrollCalculationsQuerySchema, type PayrollCalculationsQuery };
 
@@ -57,6 +58,16 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
+		onHandlerError: async (err, reply) => {
+			if (err instanceof NoUnlockedCashBoxError) {
+				await reply.code(409).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
 	});
 

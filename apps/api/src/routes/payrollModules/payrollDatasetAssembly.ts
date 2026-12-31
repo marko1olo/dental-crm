@@ -12,6 +12,7 @@ import {
 	formatShortEntityCode,
 	multiplyKopecksFractional,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import {
 	buildPayrollServicesAndAllocateLabOrders,
 	type PayrollAppointmentRow,
@@ -106,6 +107,7 @@ export interface ClosedStatementRawRow {
 	period: string;
 	netPayoutKopecks: bigint | null;
 	negativeCarryOverKopecks: bigint | null;
+	totalAccruedKopecks?: bigint | null | undefined;
 	createdAt: Date;
 }
 
@@ -145,6 +147,7 @@ export interface DoctorPayrollRawRows {
 	closedStatements: ClosedStatementRawRow[];
 	invDeductions: InvDeductionRawRow[];
 	abonementUsageRows: AbonementUsageRawRow[];
+	pendingClawbackKop?: number | undefined;
 }
 
 function toBuilderApptRow(a: ApptRawRow): PayrollAppointmentRow {
@@ -263,8 +266,10 @@ export function assembleDoctorDataset(params: {
 
 	let eligibleLabOrders = docLabOrders;
 	let priorDebtCarryOverKop = 0;
+	let cumulativeYtdGrossBig = 0n;
 
 	if (closedStatements.length > 0) {
+		const currentYear = fromStr.slice(0, 4);
 		const currentMonthKey = fromStr.slice(0, 7);
 		const currentExactKey = `${fromStr.slice(0, 10)}..${toStr.slice(0, 10)}`;
 		const closedRanges: { start: number; end: number }[] = [];
@@ -281,11 +286,19 @@ export function assembleDoctorDataset(params: {
 				continue;
 			}
 			const parsed = parseClosedPeriodRange(cs.period, clinicTimeZone);
-			if (!foundLatestPrior && parsed && parsed.end.getTime() < fromDate.getTime()) {
-				foundLatestPrior = true;
-				const priorCarryKop = Number(cs.negativeCarryOverKopecks ?? 0n);
-				if (priorCarryKop > 0) {
-					priorDebtCarryOverKop = priorCarryKop;
+			if (parsed && parsed.end.getTime() < fromDate.getTime()) {
+				if (!foundLatestPrior) {
+					foundLatestPrior = true;
+					const priorCarryKop = Number(cs.negativeCarryOverKopecks ?? 0n);
+					if (priorCarryKop > 0) {
+						priorDebtCarryOverKop = priorCarryKop;
+					}
+				}
+				if (cs.period.slice(0, 4) === currentYear) {
+					const accruedKop = cs.totalAccruedKopecks ?? 0n;
+					if (accruedKop > 0n) {
+						cumulativeYtdGrossBig += accruedKop;
+					}
 				}
 			}
 			if (parsed) {
@@ -455,6 +468,11 @@ export function assembleDoctorDataset(params: {
 	}
 
 	const orders: PayrollOrderDto[] = builtOrders;
+	const pendingClawbackKop = Math.max(0, Math.trunc(raw.pendingClawbackKop ?? 0));
+	const cumulativeYtdGrossKop = requireSafeKopecksNumber(
+		cumulativeYtdGrossBig,
+		"payroll.cumulativeYtdGrossKop",
+	);
 	return {
 		shiftsCount,
 		orders,
@@ -462,5 +480,7 @@ export function assembleDoctorDataset(params: {
 		refundDeductions,
 		unallocatedLabKop,
 		priorDebtCarryOverKop,
+		pendingClawbackKop,
+		cumulativeYtdGrossKop,
 	};
 }

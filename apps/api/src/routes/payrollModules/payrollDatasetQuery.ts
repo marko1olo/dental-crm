@@ -5,6 +5,7 @@
  */
 
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -18,6 +19,7 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	payrollClawbackAdjustments,
 	pricelistDoctorPayrolls,
 	serviceCatalogItems,
 	treatmentItems,
@@ -354,12 +356,13 @@ export async function fetchDoctorPayrollDataset(params: {
 				),
 			);
 
-		// Защита от повторного списания ЗТЛ и учет переносимого долга по закрытым ведомостям врача
+		// Защита от повторного списания ЗТЛ, учет переносимого долга и накопленного годового дохода (НДФЛ 13-22%)
 		const closedStatements = await dbClient
 			.select({
 				period: doctorPayrollStatements.period,
 				netPayoutKopecks: doctorPayrollStatements.netPayoutKopecks,
 				negativeCarryOverKopecks: doctorPayrollStatements.negativeCarryOverKopecks,
+				totalAccruedKopecks: doctorPayrollStatements.totalAccruedKopecks,
 				createdAt: doctorPayrollStatements.createdAt,
 			})
 			.from(doctorPayrollStatements)
@@ -371,6 +374,24 @@ export async function fetchDoctorPayrollDataset(params: {
 				),
 			)
 			.orderBy(sql`${doctorPayrollStatements.period} desc, ${doctorPayrollStatements.createdAt} desc`);
+
+		const [clawbackRow] = await dbClient
+			.select({
+				totalKopecks: sql<bigint>`coalesce(sum(greatest(0, ${payrollClawbackAdjustments.clawbackAmountKopecks})), 0)::bigint`,
+			})
+			.from(payrollClawbackAdjustments)
+			.where(
+				and(
+					eq(payrollClawbackAdjustments.organizationId, orgId),
+					eq(payrollClawbackAdjustments.doctorId, resolvedDocId),
+					eq(payrollClawbackAdjustments.targetPeriodMonth, fromStr.slice(0, 7)),
+					eq(payrollClawbackAdjustments.status, "pending"),
+				),
+			);
+		const pendingClawbackKop = requireSafeKopecksNumber(
+			BigInt(clawbackRow?.totalKopecks ?? 0n),
+			"payroll.pendingClawbackKop",
+		);
 
 		const invDeductions = visitIds.length > 0
 			? await dbClient
@@ -488,6 +509,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				closedStatements,
 				invDeductions,
 				abonementUsageRows,
+				pendingClawbackKop,
 			},
 		});
 	};

@@ -21,6 +21,18 @@ import { createApiLogger } from "../observability/logger.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
 import { toBigIntKopecks } from "../lib/moneyBigint.js";
 
+export class NoUnlockedCashBoxError extends Error {
+	readonly code = "NoUnlockedCashBox";
+	readonly statusCode = 409;
+
+	constructor(
+		message = "Все кассы заблокированы — невозможно провести выплату зарплаты. Разблокируйте кассу или закройте период без выплаты.",
+	) {
+		super(message);
+		this.name = "NoUnlockedCashBoxError";
+	}
+}
+
 export interface SettlementPeriodCloseParams {
 	readonly organizationId: string;
 	readonly doctorId: string;
@@ -386,83 +398,85 @@ export async function closeSettlementPeriodInDb(
 						.limit(1)
 						.for("update");
 
-				if (box) {
-					const curBalanceKop = resolveBoxBalanceKopecks(box);
-					const newBalanceKop = curBalanceKop - deltaKop;
-					if (newBalanceKop < 0n) {
-						throw new Error(
-							`Недостаточно средств в кассе «${box.name}» для выплаты зарплаты (доступно ${kopecksToRubles(curBalanceKop)} ₽, требуется ${kopecksToRubles(deltaKop)} ₽)`,
-						);
-					}
+				if (!box) {
+					throw new NoUnlockedCashBoxError();
+				}
 
-					const preferredShiftId = existingCashOps[0]?.shiftId;
-					const [activeShift] = await tx
-						.select()
-						.from(cashBoxShifts)
-						.where(
-							preferredShiftId
-								? and(
-									eq(cashBoxShifts.id, preferredShiftId),
-									eq(cashBoxShifts.organizationId, organizationId),
-									eq(cashBoxShifts.status, "open"),
-								)
-								: and(
-									eq(cashBoxShifts.organizationId, organizationId),
-									eq(cashBoxShifts.cashBoxId, box.id),
-									eq(cashBoxShifts.status, "open"),
-								),
-						)
-						.orderBy(asc(cashBoxShifts.id))
-						.for("update")
-						.limit(1);
+				const curBalanceKop = resolveBoxBalanceKopecks(box);
+				const newBalanceKop = curBalanceKop - deltaKop;
+				if (newBalanceKop < 0n) {
+					throw new Error(
+						`Недостаточно средств в кассе «${box.name}» для выплаты зарплаты (доступно ${kopecksToRubles(curBalanceKop)} ₽, требуется ${kopecksToRubles(deltaKop)} ₽)`,
+					);
+				}
 
+				const preferredShiftId = existingCashOps[0]?.shiftId;
+				const [activeShift] = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(
+						preferredShiftId
+							? and(
+								eq(cashBoxShifts.id, preferredShiftId),
+								eq(cashBoxShifts.organizationId, organizationId),
+								eq(cashBoxShifts.status, "open"),
+							)
+							: and(
+								eq(cashBoxShifts.organizationId, organizationId),
+								eq(cashBoxShifts.cashBoxId, box.id),
+								eq(cashBoxShifts.status, "open"),
+							),
+					)
+					.orderBy(asc(cashBoxShifts.id))
+					.for("update")
+					.limit(1);
+
+				await tx
+					.update(cashBoxes)
+					.set({
+						balanceKopecks: newBalanceKop,
+						updatedAt: now,
+					})
+					.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, organizationId)));
+
+				if (activeShift) {
+					const prevExpenseKop = resolveShiftExpenseKopecks(activeShift);
+					const rawNextExpense = prevExpenseKop + deltaKop;
+					const nextExpenseKop = rawNextExpense > 0n ? rawNextExpense : 0n;
 					await tx
-						.update(cashBoxes)
+						.update(cashBoxShifts)
 						.set({
-							balanceKopecks: newBalanceKop,
+							expenseTotalKopecks: nextExpenseKop,
 							updatedAt: now,
 						})
-						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, organizationId)));
-
-					if (activeShift) {
-						const prevExpenseKop = resolveShiftExpenseKopecks(activeShift);
-						const rawNextExpense = prevExpenseKop + deltaKop;
-						const nextExpenseKop = rawNextExpense > 0n ? rawNextExpense : 0n;
-						await tx
-							.update(cashBoxShifts)
-							.set({
-								expenseTotalKopecks: nextExpenseKop,
-								updatedAt: now,
-							})
-							.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
-					}
-
-					const isStorno = deltaKop < 0n;
-					await tx.insert(cashOperations).values({
-						organizationId,
-						cashBoxId: box.id,
-						shiftId: activeShift?.id ?? null,
-						operationType: isStorno ? "introduction" : "expense",
-						amountKopecks: deltaKop < 0n ? -deltaKop : deltaKop,
-						balanceBeforeKopecks: curBalanceKop,
-						balanceAfterKopecks: newBalanceKop,
-						reasonCode: 1, // Зарплата персонала
-						reasonText: isStorno
-							? `Сторно корректировки зарплаты по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`
-							: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
-						operatorId: null,
-						operatorName: "Система начисления заработной платы",
-						metadata: {
-							category: isStorno ? "payroll_storno" : "payroll",
-							...(isStorno ? { isStorno: true } : {}),
-							statementId: statementId,
-							rkoNumber: effectiveRkoNumber,
-							doctorId: doctorId,
-							period: periodKey,
-							...(effectiveIdemKey ? { idempotencyKey: effectiveIdemKey } : {}),
-						},
-					});
+						.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
 				}
+
+				const isStorno = deltaKop < 0n;
+				await tx.insert(cashOperations).values({
+					organizationId,
+					cashBoxId: box.id,
+					shiftId: activeShift?.id ?? null,
+					operationType: isStorno ? "introduction" : "expense",
+					amountKopecks: deltaKop < 0n ? -deltaKop : deltaKop,
+					balanceBeforeKopecks: curBalanceKop,
+					balanceAfterKopecks: newBalanceKop,
+					reasonCode: 1, // Зарплата персонала
+					reasonText: isStorno
+						? `Сторно корректировки зарплаты по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`
+						: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
+					operatorId: null,
+					operatorName: "Система начисления заработной платы",
+					metadata: {
+						category: isStorno ? "payroll_storno" : "payroll",
+						...(isStorno ? { isStorno: true } : {}),
+						statementId: statementId,
+						rkoNumber: effectiveRkoNumber,
+						doctorId: doctorId,
+						period: periodKey,
+						...(effectiveIdemKey ? { idempotencyKey: effectiveIdemKey } : {}),
+					},
+				});
 			}
 		}
 
@@ -520,6 +534,29 @@ export async function reopenSettlementPeriodInDb(
 
 		if (existingStatements.length === 0) {
 			return null;
+		}
+
+		const firstExisting = existingStatements[0];
+		const effectiveIdemKey = idempotencyKey?.trim() || undefined;
+		const hasFinalized = existingStatements.some((st) => st.isFinalized);
+		if (effectiveIdemKey && firstExisting && !hasFinalized) {
+			const existingStornoForKey = await tx
+				.select({ id: cashOperations.id })
+				.from(cashOperations)
+				.where(
+					and(
+						eq(cashOperations.organizationId, orgId),
+						sql`${cashOperations.metadata}->>'idempotencyKey' = ${effectiveIdemKey}`,
+						sql`${cashOperations.metadata}->>'isStorno' = 'true'`,
+					),
+				)
+				.limit(1);
+			if (existingStornoForKey.length > 0) {
+				return firstExisting;
+			}
+		}
+		if (firstExisting && !hasFinalized) {
+			return firstExisting;
 		}
 
 		const updated = await tx
@@ -580,24 +617,6 @@ export async function reopenSettlementPeriodInDb(
 		}, 0n);
 
 		const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
-
-		const effectiveIdemKey = idempotencyKey?.trim() || undefined;
-		if (effectiveIdemKey) {
-			const existingStornoForKey = await tx
-				.select({ id: cashOperations.id })
-				.from(cashOperations)
-				.where(
-					and(
-						eq(cashOperations.organizationId, orgId),
-						sql`${cashOperations.metadata}->>'idempotencyKey' = ${effectiveIdemKey}`,
-						sql`${cashOperations.metadata}->>'isStorno' = 'true'`,
-					),
-				)
-				.limit(1);
-			if (existingStornoForKey.length > 0 && existingStatements[0] && !existingStatements[0].isFinalized) {
-				return existingStatements[0];
-			}
-		}
 
 		if (netToRefundKop > 0n && lastExpenseOp) {
 			const [box] = await tx
