@@ -7,18 +7,18 @@
 
 ## 1. РЕЗЮМЕ ИЗВЛЕЧЕННЫХ АКТИВОВ И ИСТОЧНИКОВ ДАННЫХ
 
-В результате разведки и прямого подключения к рабочей станции клиники (`10.77.0.10`, `DESKTOP-I8AG2U8`) по защищенному каналу WireGuard (`hades-wg-11`) полностью извлечены, верифицированы и сохранены на локальном диске (`C:\Users\Admin\Desktop\_runyes_extract\`):
+В результате разведки и прямого подключения к рабочей станции клиники (`<VPS_OR_VPN_IP>`, `<HOST>`) по защищенному каналу WireGuard (`<WG_IFACE>`) полностью извлечены, проверены и сохранены на локальном диске (`<USER_HOME>\_runyes_extract\`):
 
 | Актив / Файл | Размер | Тип | Назначение в CRM |
 |---|---|---|---|
-| [`workspace2.0.db`](file:///C:/Users/Admin/Desktop/_runyes_extract/core/workspace2.0.db) | 536 КБ | SQLite 3 | База данных ортопедических заказов, пациентов (76 чел.) и зубных карт |
-| [`xvsensor_XPECT.Mammo.db`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/clinical_data/databases/xvsensor_XPECT.Mammo.db) | 3.25 МБ | SQLite 3 | База данных визиографа: 139 пациентов, 151 исследование, 341 снимок DICOM |
-| [`AssbinTool.exe`](file:///C:/Users/Admin/Desktop/_runyes_extract/cli_tools/AssbinTool.exe) | 26 КБ | Windows CLI | Консольный декодер проприетарных сканов Runyes `.ro` в открытый `.stl`/`.ply` |
-| [`MeshSimplify.exe`](file:///C:/Users/Admin/Desktop/_runyes_extract/cli_tools/MeshSimplify.exe) | 341 КБ | Windows CLI | Оптимизатор полигональной сетки (децимация меша 500k $\to$ 50k для Three.js WebGL) |
-| [`aiserver.exe`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/logic_and_code/aiserver_executable/aiserver.exe) | 31.4 МБ | PyTorch/CUDA | Нейросетевой AI-сервер сегментации челюстей и детекции уступа (Margin Line) |
-| [`dental_domain_models.cs`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/logic_and_code/dental_domain_models.cs) | 49 КБ (1829 строк) | C# Domain | Полная реляционная модель Runyes CoreData и визиографа XPect |
-| [`dental_enums.json`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/logic_and_code/dental_enums.json) | 39 КБ | JSON | Карта Enums: номера зубов FDI (11–48), материалы, типы реставраций, шкала Vita |
-| [`sample_3d_patient`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/clinical_data/sample_3d_patient/11111111/) | 52.4 МБ | 3D Assets | Боевой клинический кейс: цветные `.ply`, текстурированные `.obj`, прикус `.stl`, PDF-наряд |
+| `workspace2.0.db` (`<USER_HOME>\_runyes_extract\core\workspace2.0.db`) | 536 КБ | SQLite 3 | База данных ортопедических заказов, пациентов (76 чел.) и зубных карт |
+| `xvsensor_XPECT.Mammo.db` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\clinical_data\databases\xvsensor_XPECT.Mammo.db`) | 3.25 МБ | SQLite 3 | База данных визиографа: 139 пациентов, 151 исследование, 341 снимок DICOM |
+| `AssbinTool.exe` (`<USER_HOME>\_runyes_extract\cli_tools\AssbinTool.exe`) | 26 КБ | Windows CLI | Консольный декодер проприетарных сканов Runyes `.ro` в открытый `.stl`/`.ply` |
+| `MeshSimplify.exe` (`<USER_HOME>\_runyes_extract\cli_tools\MeshSimplify.exe`) | 341 КБ | Windows CLI | Оптимизатор полигональной сетки (децимация меша 500k $\to$ 50k для Three.js WebGL) |
+| `aiserver.exe` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\logic_and_code\aiserver_executable\aiserver.exe`) | 31.4 МБ | PyTorch/CUDA | Нейросетевой AI-сервер сегментации челюстей и детекции уступа (Margin Line) |
+| `dental_domain_models.cs` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\logic_and_code\dental_domain_models.cs`) | 49 КБ (1829 строк) | C# Domain | Полная реляционная модель Runyes CoreData и визиографа XPect |
+| `dental_enums.json` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\logic_and_code\dental_enums.json`) | 39 КБ | JSON | Карта Enums: номера зубов FDI (11–48), материалы, типы реставраций, шкала Vita |
+| `sample_3d_patient` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\clinical_data\sample_3d_patient\11111111\`) | 52.4 МБ | 3D Assets | Боевой клинический кейс: цветные `.ply`, текстурированные `.obj`, прикус `.stl`, PDF-наряд |
 | 7 томов документации | ~40 КБ | Markdown | Архитектура, словарь данных, оптика калибровки, ZeroMQ IPC, PACS, облачная синхронизация |
 
 ---
@@ -47,7 +47,7 @@ export const intraoralScanSessions = pgTable("intraoral_scan_sessions", {
   id: text("id").primaryKey(), // UUIDv7
   patientId: text("patient_id").notNull().references(() => patients.id),
   visitId: text("visit_id").references(() => visits.id),
-  deviceSerial: text("device_serial").default("RS14488"), // Серийный номер оптической трубки
+  deviceSerial: text("device_serial").default("<DEVICE_SERIAL>"), // Серийный номер оптической трубки
   scannerType: text("scanner_type").default("c1"),        // c1, f1, d1, ios11
   diagnoseDate: timestamp("diagnose_date", { withTimezone: true }).notNull(),
   doctorName: text("doctor_name").notNull(),
@@ -390,8 +390,8 @@ export const DentalJawViewer: React.FC<DentalJawViewerProps> = ({
 ## 7. ФОНОВЫЙ ДЕМОН АВТО-ЗАХВАТА СКАНИРОВАНИЙ (ETL WATCHER)
 
 Для автоматического приёма файлов без участия администратора запускается сервис:
-- Исходник: [`crm_ingest_watcher.py`](file:///C:/Users/Admin/Desktop/_runyes_extract/Dental_Clinic_Extract/crm_ready_modules/crm_ingest_watcher.py)
-- Работает по событию создания `.zip` в папке рабочего стола `C:\Users\Dentalia\Desktop\Сканы пациентов\`
+- Исходник: `crm_ingest_watcher.py` (`<USER_HOME>\_runyes_extract\Dental_Clinic_Extract\crm_ready_modules\crm_ingest_watcher.py`)
+- Работает по событию создания `.zip` в папке рабочего стола `<USER_HOME>\Desktop\Сканы пациентов\`
 - Парсит `profile.json`, читает 5 ракурсов картинок в base64 и отправляет на серверный роут:
   `POST http://localhost:3000/api/v1/clinical/scans/ingest`
 - Автоматически создает визит и привязывает 3D-модели к зубной формуле пациента.

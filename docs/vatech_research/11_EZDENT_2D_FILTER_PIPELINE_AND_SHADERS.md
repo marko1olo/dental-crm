@@ -4,10 +4,10 @@
 Дата инспекции: Октябрь 2026  
 Объекты препарации:
 1. Бинарные модули дистрибутива Vatech:
-   - `C:\Users\Admin\Desktop\VATECH_DISTRIB\02_EZDENT_PROGRAMS\EzDent-i\Plugins\VT2DViewer32.dll`
+   - `<USER_HOME>\Desktop\VATECH_DISTRIB\02_EZDENT_PROGRAMS\EzDent-i\Plugins\VT2DViewer32.dll`
    - `C:\Ez3D2009\Bin\MyDib.dll`
    - `C:\Ez3D2009\Bin\Image.dll`
-   - `C:\Users\Admin\Desktop\VATECH_DISTRIB\04_EZSENSOR_CALIBRATION\VACAL.dll`
+   - `<USER_HOME>\Desktop\VATECH_DISTRIB\04_EZSENSOR_CALIBRATION\VACAL.dll`
    - Конфигурации калибровки `EzSensor.ini` (`[IP1]` ... `[IP303]`)
 2. Реальные клинические снимки визиографа и интерфейса EzDent-i:
    - `Снимок экрана (22).png` — Сайдбар «УПРАВЛЕНИЕ ОКНАМИ» (Яркость, Контраст, 4 чекбокса фильтров)
@@ -64,7 +64,7 @@
 ```
 
 #### Ключевой сюрприз реверс-инжиниринга:
-Чекбокс `[ ] Эффект псевдо...` из интерфейса EzDent-i на самом деле внутри `MyDib.dll` инстанциирует класс **`CChBumpMap`** (размер 56 байт, vtable `0x10077C70`). В терминологии Vatech этот фильтр также зовется `Film Effect` (эффект традиционной рентгеновской пленки на просвет с рельефом) или `Pseudo-3D Relief`.
+Чекбокс `[ ] Эффект псевдо...` из интерфейса EzDent-i внутри `MyDib.dll` инстанциирует класс **`CChBumpMap`** (размер 56 байт, vtable `0x10077C70`). В терминологии Vatech этот фильтр также зовется `Film Effect` (эффект традиционной рентгеновской пленки на просвет с рельефом) или `Pseudo-3D Relief`.
 
 ---
 
@@ -85,7 +85,7 @@
 
 ### 2.3. Анатомия `EzSensor.ini` и аппаратных профилей
 
-В калибровочном файле `C:\Users\Admin\Desktop\VATECH_DISTRIB\04_EZSENSOR_CALIBRATION\EzSensor.ini` секции `[IP1]` ... `[IP303]` содержат аппаратные параметры многомасштабных фильтров нерезкого маскирования:
+В калибровочном файле `<USER_HOME>\Desktop\VATECH_DISTRIB\04_EZSENSOR_CALIBRATION\EzSensor.ini` секции `[IP1]` ... `[IP303]` содержат аппаратные параметры многомасштабных фильтров нерезкого маскирования:
 - `USM_NumSteps = 6` (до 11 уровней пирамиды размытия).
 - `HistEquThreshold = 80` (порог отсечения гистограммы CLAHE в 12-битном пространстве $[0..4095]$, что в нормализованном виде дает $\tau = 80 / 4095 \approx 0.0195 \approx 0.02$).
 - `AFUMask` (Adaptive Frequency Unsharp Masking) с весами: $R_1=7, R_3=5, R_4=50$, $W_3=3.5, W_4=0.8$.

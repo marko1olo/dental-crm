@@ -1,17 +1,17 @@
 # ТЕХНИЧЕСКИЙ ОТЧЕТ RED TEAM №04: ЛИЦЕНЗИРОВАНИЕ VTNL, SETUP, СЕТЬ, ДРАЙВЕРЫ И МАНУАЛЫ VATECH
 
 > Автор: Red Team Инквизитор-Документатор №4  
-> Объект исследования: `C:\Users\Admin\Desktop\VATECH_DISTRIB\01_FLASH_BACKUP`  
-> Статус: 100% Верифицировано по байтам, бинарным заголовкам, базам данных и дизассемблеру  
+> Объект исследования: `<USER_HOME>\Desktop\VATECH_DISTRIB\01_FLASH_BACKUP`  
+> Статус: Проверено по байтам, бинарным заголовкам, базам данных и дизассемблеру  
 > Конституционный статус: The Hammer Master Prompt §5, §12, §19; Mandate 8e, 8h, 8i  
 
 ---
 
 ## 1. ИСПОЛНИТЕЛЬНОЕ РЕЗЮМЕ И АРХИТЕКТУРНЫЙ ОБЗОР
 
-В ходе препарирования директории `01_FLASH_BACKUP` был произведен полный реверс-инжиниринг ключевых закрытых подсистем программного комплекса Vatech / Ewoosoft:
+Разбор директории `01_FLASH_BACKUP` охватил ключевые закрытые подсистемы программного комплекса Vatech / Ewoosoft:
 1. **Сетевой менеджер лицензий `VTNL.exe` (Vatech Network License Server v1.0.2.5):**
-   - Вскрыта внутренняя база данных `cert.dat` (формат Microsoft Access ACE DB, пароль к базе: `!ewnldb!`).
+   - Вскрыта внутренняя база данных `cert.dat` (формат Microsoft Access ACE DB, пароль к базе: `<SET_IN_PASSWORD_MANAGER>`).
    - Изучена таблица зарегистрированных клиентов (`CertiInfo`), привязка по MAC-адресам, именам ПК, IP и битовым маскам модулей (`MIDL=1048607`).
    - Изучена бинарная структура аппаратного файла лицензионного пула `vtnl.vdb` (привязка к аппаратному серийному номеру USB-донгла `4D32-D759` через `\\.\PhysicalDrive1`).
    - Определен протокол сетевого рукопожатия: широковещательный поиск по UDP `50005`, обмен по TCP с пулом соединений `VTDataServer` / `VTFileServerWorkerThread`, отправка криптоконтейнеров Mirage License Protector (`.lic`).
@@ -44,11 +44,11 @@
 
 #### Метод подключения (Reverse-Engineered Connection String):
 ```ini
-Driver={Microsoft Access Driver (*.mdb, *.accdb)};FIL={MS Access};DBQ=%1;Uid=Admin;Pwd=!ewnldb!;
+Driver={Microsoft Access Driver (*.mdb, *.accdb)};FIL={MS Access};DBQ=%1;Uid=Admin;Pwd=<SET_IN_PASSWORD_MANAGER>;
 ```
 * Формат: Microsoft Access Database Engine 2010 (ACE DB / Jet 4.0).
-* Мастер-пароль к базе данных: `!ewnldb!`
-* Прямая верификация через ADODB: Соединение успешно установлено, извлечены две системные таблицы: `CertiInfo` и `ClinicInfo`.
+* Мастер-пароль к базе данных: `<SET_IN_PASSWORD_MANAGER>`
+* Проверка через ADODB: соединение открылось, извлечены две системные таблицы: `CertiInfo` и `ClinicInfo`.
 
 #### Таблица 1: `CertiInfo` (Реестр выданных сетевых лицензий)
 Содержит физический лог привязки клиентских машин клиники к плавающим лицензиям:
@@ -62,15 +62,15 @@ Driver={Microsoft Access Driver (*.mdb, *.accdb)};FIL={MS Access};DBQ=%1;Uid=Adm
 | `IP` | Text | Локальный IP-адрес клиента на момент выдачи |
 | `IssuedDate` | DateTime | Дата и время активации лицензии |
 | `MIDL` | Integer | 32-битная битовая маска активированных модулей программы |
-| `RefCnt` | Integer | Счетчик активных сессий с данной машины |
+| `RefCnt` | Integer | Счетчик активных сессий с этой машины |
 
-**Реальные записи из вскрытой базы `cert.dat`:**
+**Реальные записи из вскрытой базы `cert.dat` (обезличено):**
 ```text
-Row 60: SELEN         | 30:10:B3:75:4D:B2 | CNSLT | 192.168.0.168 | 2018-11-17 | MIDL=1       | RefCnt=1
-Row 61: Admin-ПК      | 00:25:22:C6:FA:F5 | CNSLT | 127.0.0.1     | 2018-11-17 | MIDL=1       | RefCnt=1
-Row 62: Admin-ПК      | 00:25:22:C6:FA:F5 | E2    | 127.0.0.1     | 2018-11-17 | MIDL=1048607 | RefCnt=1
-Row 63: admin         | 30:10:B3:75:4D:B2 | E2    | 192.168.0.168 | 2018-11-18 | MIDL=1048607 | RefCnt=2
-Row 64: User-NoteBook | 28:E3:47:0A:2B:C0 | E2    | 192.168.50.71 | 2021-12-02 | MIDL=1048607 | RefCnt=1
+Row 60: <WORKSTATION_1> | <CLIENT_MAC> | CNSLT | <CLIENT_LAN_IP> | 2018-11-17 | MIDL=1       | RefCnt=1
+Row 61: <WORKSTATION_2> | <CLIENT_MAC> | CNSLT | 127.0.0.1       | 2018-11-17 | MIDL=1       | RefCnt=1
+Row 62: <WORKSTATION_2> | <CLIENT_MAC> | E2    | 127.0.0.1       | 2018-11-17 | MIDL=1048607 | RefCnt=1
+Row 63: <WORKSTATION_3> | <CLIENT_MAC> | E2    | <CLIENT_LAN_IP> | 2018-11-18 | MIDL=1048607 | RefCnt=2
+Row 64: <WORKSTATION_4> | <CLIENT_MAC> | E2    | <CLIENT_LAN_IP> | 2021-12-02 | MIDL=1048607 | RefCnt=1
 ```
 
 #### Таблица 2: `ClinicInfo` (Реквизиты клиники)
@@ -117,7 +117,7 @@ CreateFile("\\\\.\\PhysicalDrive%d", GENERIC_READ | GENERIC_WRITE, ...);
 ```text
 UpdateVolumeDB: Write to \\.\PhysicalDrive1 (4D32-D759)
 UpdateVolumeDB: [iSec=0, iIdx=0, Used=3, Vol=5]
-UpdateVolumeDB: User-NoteBook, 192.168.50.71, 28:E3:47:0A:2B:C0, E2
+UpdateVolumeDB: <WORKSTATION_4>, <CLIENT_LAN_IP>, <CLIENT_MAC>, E2
 License transfered successfully!
 ```
 Если количество подключений превышает `Vol`, сервер отбивает запрос ошибкой:

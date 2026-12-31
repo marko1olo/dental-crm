@@ -1,23 +1,36 @@
 # 🛠️ ПОЛНЫЙ РЕЕСТР ИНСТРУМЕНТОВ ИИ-АССИСТЕНТА DENTE (AI ASSISTANT TOOL REGISTRY)
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [📜 Конституция Правил ИИ (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🏛️ Спецификация Харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [🏗️ Общая Архитектура (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [🖥️ Десктопный Харнесс и MCP (.agents/AI_ASSISTANT_DESKTOP_MCP.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)  
-> **⚠️ Архивный статус (`2026-12-30`, `DocsSync-Wave22`):** снимок ниже отражает исторический срез `2026-11-22` (`29` инструментов, включая удалённый по `8y` `calculate_anesthesia`). Живой реестр инструментов — `apps/api/src/ai/dentalTools/index.ts` и [`08S_AGENT_TOOL_MANUAL_AND_ANY_LLM_HARNESS.md`](./architecture/v2-horizon/08S_AGENT_TOOL_MANUAL_AND_ANY_LLM_HARNESS.md) + `GET /api/ai/model-manifest`.
-> Канонический статус: Официальный технический реестр, схемы валидации Zod, спецификации параметров JSON Schema, контракты ответов и матрица прав доступа для всех 29 инструментов стоматологического агентного харнесса DENTE Dental CRM (`apps/api/src/ai/dentalTools/`).  
-> Стандарты качества: 100% строгая типизация Zod, отсутствие мокапов, честные SQL-транзакции PostgreSQL 18, разделение профилей рантайма (`web_browser` vs `desktop_native`) и двухфазный Guard подтверждения деструктивных действий (Мандат 8e).
+> **⚠️ Актуальный статус (`2026-12-30`, `Batch341`):** срез живого каталога `apps/api/src/ai/dentalTools/` на `2026-12-30` насчитывает `90` файлов (`85` прод-файлов, `67` уникальных `snake_case` `name:` литералов в прод-файлах) + мета-инструменты `crm_discover`/`crm_call`/`crm_call_batch`/`mcp_gateway`/`mobile_ops` (`crmCoreMetaTools.ts`), `taskPlanTools.ts`, `configuratorTools/` и `c1c4/`. **Контракт Part 20:** точный состав и счётчики инструментов не хардкодятся — живой источник истины: [`apps/api/src/ai/dentalTools/index.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/index.ts), [`08S_AGENT_TOOL_MANUAL_AND_ANY_LLM_HARNESS.md`](./architecture/v2-horizon/08S_AGENT_TOOL_MANUAL_AND_ANY_LLM_HARNESS.md) и `GET /api/ai/model-manifest`. Таблица ниже — исторический срез `2026-11-22` (с пометками удалённых/переименованных позиций); вынесенные схемы удалённых по `8y` инструментов лежат в [`_archive/AI_ASSISTANT_TOOL_REGISTRY_ARCHIVE.md`](./_archive/AI_ASSISTANT_TOOL_REGISTRY_ARCHIVE.md).
+> Стандарты качества: строгая типизация Zod, отсутствие мокапов, честные SQL-транзакции PostgreSQL 18, разделение профилей рантайма (`web_browser` vs `desktop_native` vs `android_capacitor`) и двухфазный Guard подтверждения деструктивных действий (Мандат 8e).
 
 ---
 
-## 📊 СВОДНАЯ МАТРИЦА ИНСТРУМЕНТОВ (29 ИНСТРУМЕНТОВ)
+## 🧭 ЖИВАЯ СТРУКТУРА РЕЕСТРА (СРЕЗ `2026-12-30`)
 
-| № | Системное имя (`toolName`) | Категория | Среда выполнения | Деструктивный (Мутация) | Краткое назначение |
+| Модуль / путь | Роль | Примечание |
+|---|---|---|
+| `apps/api/src/ai/dentalTools/index.ts` | Главный реестр `dentalToolsRegistry`, `normalizeToolName`, `executeDentalTool` | Единая точка сборки и маршрутизации |
+| `apps/api/src/ai/dentalTools/calculatorModules/` | Клинические инструменты (`generate_clinical_protocol_entry`, `multidisciplinary_concilium`, `translate_patient_complaint`, `compare_dental_materials`) | `clinicalCalculators.ts` — 6-строчный фасад |
+| `apps/api/src/ai/dentalTools/databaseModules/` | CRM-операции с БД PG18 (пациенты, расписание, касса, планы, склад, ЗТЛ, документы, настройки, миграция, `agentExcellenceTools`) | `crmDatabaseTools.ts` — 6-строчный фасад |
+| `apps/api/src/ai/dentalTools/desktopModules/` | Десктопные инструменты рабочей станции (`desktopSystemTools`: файлы, поиск, процессы, таймеры, экраны, локальные MCP, окна/буфер/UIA) | `desktopSystemTools.ts` — 6-строчный фасад |
+| `apps/api/src/ai/dentalTools/crmCoreMetaTools.ts` | `crm_discover`, `crm_call`, `crm_call_batch`, `mcp_gateway`, `mobile_ops` | Доступ по запросу к доменам CRM, внешним MCP и Android |
+| `apps/api/src/ai/dentalTools/taskPlanTools.ts` | `manage_task_plan` | Планирование многошаговых задач |
+| `apps/api/src/ai/configuratorTools/` + `apps/api/src/ai/c1c4/` | `configuratorToolsRegistry`, `c1c4ToolsRegistry` | Автоконфигуратор, навыки, правила, хуки, MCP |
+
+---
+
+## 📊 ИСТОРИЧЕСКАЯ МАТРИЦА (СРЕЗ `2026-11-22`, СВЕРКА `2026-12-30`)
+
+| № | Системное имя (`toolName`) | Категория | Среда выполнения | Статус на `2026-12-30` | Краткое назначение |
 |---|---|---|---|---|---|
-| 1 | `calculate_anesthesia` | Клинический расчет | Web / Desktop | ⚪ Нет (Read-Only) | Расчет доз артикаина/мепивакаина по массе и соматике |
-| 2 | `check_somatic_risks` | Клинический скрининг | Web / Desktop | ⚪ Нет (Read-Only) | Скрининг антикоагулянтов, бисфосфонатов (MRONJ), аллергий |
-| 3 | `get_patient_emr_and_odontogram` | Клинические данные | Web / Desktop | ⚪ Нет (Read-Only) | Запрос ЭМК, аллергостатуса и зубной формулы FDI из БД |
-| 4 | `search_clinic_services_and_prices` | Прейскурант / Сметы | Web / Desktop | ⚪ Нет (Read-Only) | Поиск услуг в прейскуранте клиники и каталоге базовых услуг |
-| 5 | `generate_form_043_entry` | Клиническая документация| Web / Desktop | ⚪ Нет (Read-Only) | Синтез записи дневника приёма в амбулаторной карте по SOAP |
-| 6 | `multidisciplinary_concilium` | Клинический консилиум | Web / Desktop | ⚪ Нет (Read-Only) | Консилиум специалистов (терапевт, ортопед, хирург) |
-| 7 | `chairside_emergency_rescue` | Экстренная помощь | Web / Desktop | ⚪ Нет (Read-Only) | Алгоритмы помощи у кресла (анафилаксия, гипохлорит, облом) |
+| 1 | `calculate_anesthesia` | Клинический расчет | — | ⛔ Удалён (`8y`, в `_archive/`) | Расчет доз артикаина/мепивакаина по массе и соматике |
+| 2 | `check_somatic_risks` | Клинический скрининг | — | ⛔ Удалён (в `_archive/`) | Скрининг антикоагулянтов, бисфосфонатов (MRONJ), аллергий |
+| 3 | `get_patient_emr_and_odontogram` | Клинические данные | Web / Desktop | ⚪ Read-Only (`live`) | Запрос ЭМК, аллергостатуса и зубной формулы FDI из БД |
+| 4 | `search_clinic_services_and_prices` | Прейскурант / Сметы | Web / Desktop | ⚪ Read-Only (`live`) | Поиск услуг в прейскуранте клиники и каталоге базовых услуг |
+| 5 | `generate_form_043_entry` | Клиническая документация| Web / Desktop | ↪ Алиас → `generate_clinical_protocol_entry` | Синтез записи дневника приёма (`normalizeToolName`) |
+| 6 | `multidisciplinary_concilium` | Клинический консилиум | Web / Desktop | ⚪ Read-Only (`live`) | Консилиум специалистов (терапевт, ортопед, хирург) |
+| 7 | `chairside_emergency_rescue` | Экстренная помощь | — | ⛔ Удалён (в `_archive/`) | Алгоритмы помощи у кресла (анафилаксия, гипохлорит, облом) |
 | 8 | `translate_patient_complaint` | Клинический NLP | Web / Desktop | ⚪ Нет (Read-Only) | Перевод обывательской жалобы в гипотезы МКБ-10 |
 | 9 | `compare_dental_materials` | Материаловедение | Web / Desktop | ⚪ Нет (Read-Only) | Сравнение композитов, адгезивов, цементов и костных графтов |
 | 10 | `update_tooth_status` | CRM Транзакция | Web / Desktop | 🔴 **ДА (Подтверждение)** | Обновление статуса зуба в БД с аудитом в историю |
@@ -45,79 +58,18 @@
 
 ### 🚦 СВЯЗЬ ИНСТРУМЕНТАРНОГО ХАРНЕССА С 7-GATES CLINICAL TRIAGE ENGINE
 Каждый входящий запрос предварительно классифицируется через `evaluateClinicalTriage(query)` (`packages/shared/src/ai/clinicalTriageEngine.ts`), активируя профильный шлюз и рекомендуемый набор инструментов:
-- Gate 2: Emergency SOS $\rightarrow$ `chairside_emergency_rescue` (анафилаксия, LAST-синдром, NaOCl авария, поломка файла bypass, перфорация).
+- Gate 2: Emergency / Urgent → *(ранее `chairside_emergency_rescue`, снят с живого реестра; см. `_archive/AI_ASSISTANT_TOOL_REGISTRY_ARCHIVE.md`)*.
 - Gate 3: Hot Path Direct Action $\rightarrow$ `update_tooth_status`, `create_appointment`, `create_invoice_draft`, `print_document` (мутации с 2-фазным Guard при подтверждении).
 - Gate 4: Material & Technical Protocol $\rightarrow$ `compare_dental_materials`, `search_clinic_services_and_prices` (физико-химия, протоколы адгезии, эндомотор).
 - Gate 5: Ambiguity & Clinical Dilemma $\rightarrow$ `multidisciplinary_concilium`, `translate_patient_complaint` (дифдиагноз «пульпит vs глубокий кариес», Сценарий А / Б).
-- Gate 6: Evidence & Pediatric Safety $\rightarrow$ `calculate_anesthesia`, `check_somatic_risks` (потолок анестезии детям $\le 5$ мг/кг, соматика, аллергии).
+- Gate 6: Evidence & Context $\rightarrow$ `get_patient_emr_and_odontogram` *(ранее `calculate_anesthesia`/`check_somatic_risks` — сняты с живого реестра по `8y`, см. `_archive/`)*.
 - Gate 7: Output Polish & Sanitizer $\rightarrow$ `sanitizeClinicalAiOutput` (выкос сервильной слизи, судейских ярлыков и замена канцелярита по Мандату 8x).
 
 ---
 
-## 🩺 РАЗДЕЛ I: КЛИНИЧЕСКИЕ КАЛЬКУЛЯТОРЫ И ПРОТОКОЛЫ (9 ИНСТРУМЕНТОВ)
+## 🩺 РАЗДЕЛ I: ИСТОРИЧЕСКИЕ СПЕЦИФИКАЦИИ КЛИНИЧЕСКИХ ИНСТРУМЕНТОВ (СРЕЗ `2026-11-22`)
 
-### 1. `calculate_anesthesia`
-- Файл реализации: [`apps/api/src/ai/dentalTools/clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts#L20-L170)
-- Назначение: Расчет предельно допустимой дозы местного анестетика (артикаин 4% 1:100 000, артикаин 4% 1:200 000, мепивакаин 3% без вазоконстриктора) по массе тела с учетом кардио-рисков и беременности по протоколам СтАР / Malamed.
-- Входная Zod-схема:
-  ```typescript
-  z.object({
-    patientWeightKg: z.number().min(5).max(300).describe("Масса тела пациента в кг"),
-    anestheticType: z.enum(["articaine_1_100000", "articaine_1_200000", "mepivacaine_3_plain", "auto"]).default("auto"),
-    hasCardiovascularRisk: z.boolean().default(false),
-    isPregnancy: z.boolean().default(false),
-    plannedCarpules: z.number().min(0.5).max(15).default(1),
-  })
-  ```
-- Схема ответа:
-  ```typescript
-  {
-    drugName: string;
-    tradeNameSample: string;
-    maxDoseMg: number;
-    mgPerCarpule: number;
-    maxCarpulesByAnesthetic: number;
-    maxCarpulesByEpinephrine: number;
-    absoluteMaxCarpules: number;
-    recommendedCarpules: number;
-    plannedCarpules: number;
-    totalEpinephrineMcg: number;
-    maxSafeEpinephrineMcg: number;
-    warnings: string[];
-    safeToProceed: boolean;
-    clinicalProtocolSummary: string;
-  }
-  ```
-
----
-
-### 2. `check_somatic_risks`
-- Файл реализации: [`apps/api/src/ai/dentalTools/clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts#L175-L330)
-- Назначение: Скрининг соматических стоп-факторов: прием антикоагулянтов (варфарин, ксарелто) перед удалением зуба, риск остеонекроза челюсти (MRONJ) при терапии бисфосфонатами/деносумабом, аллергия на бета-лактамы, декомпенсированный диабет (HbA1c > 7.5%) перед имплантацией.
-- Входная Zod-схема:
-  ```typescript
-  z.object({
-    plannedProcedure: z.enum(["extraction", "implantation", "endodontics", "hygiene", "orthodontics", "prosthetics"]),
-    knownDiagnoses: z.array(z.string()).default([]),
-    currentMedications: z.array(z.string()).default([]),
-    knownAllergies: z.array(z.string()).default([]),
-    hba1cPercent: z.number().min(4).max(18).optional(),
-  })
-  ```
-- Схема ответа:
-  ```typescript
-  {
-    procedure: string;
-    riskLevel: "low" | "moderate" | "high" | "critical_contraindication";
-    canProceed: boolean;
-    contraindications: string[];
-    warnings: string[];
-    recommendedActions: string[];
-    safeAlternatives: string[];
-  }
-  ```
-
----
+> Снятые с живого реестра позиции `#1 calculate_anesthesia`, `#2 check_somatic_risks` и `#7 chairside_emergency_rescue` перенесены 1:1 в [`_archive/AI_ASSISTANT_TOOL_REGISTRY_ARCHIVE.md`](./_archive/AI_ASSISTANT_TOOL_REGISTRY_ARCHIVE.md). В живом коде `clinicalCalculators.ts`, `crmDatabaseTools.ts` и `desktopSystemTools.ts` — 6-строчные фасады реэкспорта из `./calculatorModules/`, `./databaseModules/` и `./desktopModules/`.
 
 ### 3. `get_patient_emr_and_odontogram`
 - Файл реализации: [`apps/api/src/ai/dentalTools/crmDatabaseTools.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/crmDatabaseTools.ts#L28-L170)
@@ -163,8 +115,8 @@
 
 ---
 
-### 5. `generate_form_043_entry`
-- Файл реализации: [`apps/api/src/ai/dentalTools/clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts#L335-L540)
+### 5. `generate_form_043_entry` *(алиас → `generate_clinical_protocol_entry`)*
+- Файл реализации (актуально на `2026-12-30`): `apps/api/src/ai/dentalTools/calculatorModules/clinicalProtocolTool.ts` (фасад [`clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts)); старое имя сведено в `normalizeToolName` (`apps/api/src/ai/dentalTools/index.ts`).
 - Назначение: Синтез записи дневника приёма в амбулаторной карте по международному стандарту SOAP (Subjective, Objective, Assessment, Plan) на основе клинических рекомендаций СтАР. Поддерживает физиологическую норму в 1 клик (автономия врача).
 - Входная Zod-схема:
   ```typescript
@@ -207,28 +159,7 @@
 
 ---
 
-### 7. `chairside_emergency_rescue`
-- Файл реализации: [`apps/api/src/ai/dentalTools/clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts#L715-L895)
-- Назначение: Экстренные протоколы у стоматологического кресла: анафилактический шок (адреналин 0.5 мг в/м в бедро), гипохлоритная авария (промывание физраствором, дексаметазон, холод), облом инструмента в корневом канале, перфорация корня/бифуркации (МТА/Биодентин), токсичность местных анестетиков (интралипид 20%).
-- Входная Zod-схема:
-  ```typescript
-  z.object({
-    emergencyType: z.enum([
-      "anaphylactic_shock",
-      "hypochlorite_accident",
-      "broken_instrument_in_canal",
-      "root_canal_perforation",
-      "local_anesthetic_toxicity",
-      "vasovagal_syncope",
-      "hypertensive_crisis"
-    ]),
-    patientWeightKg: z.number().min(5).max(250).optional(),
-  })
-  ```
-
----
-
-### 8. `translate_patient_complaint`
+### 8. `translate_patient_complaint` *(№7 `chairside_emergency_rescue` вынесен в `_archive/`)*
 - Файл реализации: [`apps/api/src/ai/dentalTools/clinicalCalculators.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/clinicalCalculators.ts#L900-L1010)
 - Назначение: Семантический парсер естественной речи пациента («ноет от сладкого», «пульсирует ночью в ухо», «больно накусывать на горячее») в клинические гипотезы МКБ-10 с дифференциально-диагностическими критериями.
 - Входная Zod-схема:

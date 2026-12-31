@@ -3,7 +3,7 @@
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [📜 Конституция ИИ-Правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🏛️ Архитектура ИИ (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [🖥️ Десктопный Харнесс и MCP (.agents/AI_ASSISTANT_DESKTOP_MCP.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md) | [🩺 Клинические Правила (.agents/CLINICAL_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md) | [🎨 Стандарты UI (.agents/UI_STANDARDS.md)](file:///C:/Clinic_MVP/dental-crm/.agents/UI_STANDARDS.md)  
 > Канонический статус: Центральный нормативно-технический документ подсистемы речевого ввода, грамматического разбора одонтограммы FDI (11–48 / 51–85), синтеза дневников приёма (ЭМК) по стандарту SOAP и фонового клинического стража безопасности Chairside Sentinel в CRM-системе DENTE.  
 > Философия и высший мандат: 100% честность, 0% симуляций и моков, суверенитет автономии врача (Мандат 8e) и приоритет соло-практики (Мандат 8n).
-> **Актуализация (`2026-12-30`, `HEAD = 1f9a74d5df`, `DocsSync-Wave23`):** (1) **Соблюдение Мандата `8y`:** упоминания предупреждений о дозировках анестетика ниже относятся к историческому срезу `2026-11-22` — калькуляторы токсичности анестетика и блокирующие попапы запрещены; (2) маскировка секретов ИИ-ошибок сведена в SSOT `scrubSecretErrorText` (`apps/api/src/ai/router/keyPoolManager.ts:106`, `B215 3423bb5d44`), приоритет явного провайдера в `photoTriageVisionService.ts` (`B223 3d1ffcc4c9`); (3) Privacy Shield CSS (`chairside-ergonomics.css`, `Alt+H`) подключён в `B211 1824a20daf` (общий ключ `DENTE_PRIVACY_SHIELD_LOCKED_KEY` с PIN-локом отмечен в `SYSTEMIC_ROT_RATCHET.md`).
+> **Актуализация (`2026-12-30`, `Batch341`):** (1) **Соблюдение Мандата `8y`:** упоминания предупреждений о дозировках анестетика и §6 ниже относятся к историческому срезу `2026-11-22` — калькуляторы токсичности анестетика и блокирующие попапы запрещены, а прежние `packages/shared/src/ai/anesthesiaEngine.ts` и `apps/api/src/services/agent/chairsideSentinel/` **удалены** и на диске отсутствуют; (2) маскировка секретов ИИ-ошибок сведена в SSOT `scrubSecretErrorText` (`apps/api/src/ai/router/keyPoolManager.ts`, строка 106, `B215 3423bb5d44`), приоритет явного провайдера в `apps/api/src/ai/vision/photoTriageVisionService.ts` (`B223 3d1ffcc4c9`); (3) Privacy Shield CSS (`apps/web/src/styles/modules/chairside-ergonomics.css`, `Alt+H`) подключён в `B211 1824a20daf` (общий ключ `DENTE_PRIVACY_SHIELD_LOCKED_KEY` с PIN-локом отмечен в `SYSTEMIC_ROT_RATCHET.md`).
 
 ---
 
@@ -92,7 +92,7 @@ flowchart TD
 ```
 
 ### ⚡ Инварианты освобождения аудиоресурсов (Mandate 8k):
-При закрытии или размонтировании модального окна диктовки (`VoiceDictationAssistantModal.tsx`):
+При закрытии или размонтировании оверлея диктовки (`apps/web/src/components/odontogram/VoiceDictationOverlay.tsx`, `apps/web/src/hooks/useUnifiedDictation.ts`; прежний файл `VoiceDictationAssistantModal.tsx` отсутствует на диске):
 - `MediaStreamTrack.stop()` вызывается для каждого трека захвата, гарантируя физическое отключение индикатора микрофона в ОС/браузере.
 - `AudioContext.close()` освобождает системный аудиодескриптор.
 - Обнуляются таймеры и сбрасываются буферы воспроизведения (`audioRef.current.src = ""; audioRef.current.load();`).
@@ -185,9 +185,9 @@ flowchart TD
 
 ---
 
-## 🛡️ 6. СТРАЖ КЛИНИЧЕСКОЙ БЕЗОПАСНОСТИ (CHAIRSIDE SENTINEL ENGINE)
+## 🛡️ 6. ИСТОРИЧЕСКИЙ РАЗДЕЛ: СТРАЖ ДОЗИРОВОК АНЕСТЕЗИИ (СРЕЗ `2026-11-22` — УДАЛЁН ПО `8y`)
 
-Модули: `packages/shared/src/ai/anesthesiaEngine.ts` и `apps/api/src/services/agent/chairsideSentinel/`.
+> **Сверка `2026-12-30`:** прежние модули `anesthesiaEngine.ts` и `chairsideSentinel/` **удалены** и на диске отсутствуют (соблюдение Мандата `8y`: калькуляторы токсичности анестетика и блокирующие алерты запрещены). Текст раздела ниже сохранён исключительно как историческая справка; активных вызовов в кодовой базе нет.
 
 ### 1. Детерминированный калькулятор дозировок анестезии:
 Расчёт предельных карпул базируется на массе тела пациента с двойным ограничением (расчётная доза против абсолютного токсического потолка):
@@ -246,12 +246,14 @@ $$\text{SafeCarpules} = \left\lfloor \frac{\text{Dose}_{\text{calc}}}{\text{MgPe
 │ • updateToothStatusTool (Одонтограмма)   │ • readClinicalFileTool (Локальные DICOM/XML)│
 │ • createAppointmentTool (Расписание)     │ • writeClinicalFileTool (Выписки, бланки)   │
 │ • createInvoiceDraftTool (Касса и чеки)  │ • openPatientDropzoneFolderTool (Проводник) │
-│ • clinicalProtocolTool (Дневник SOAP)    │ • runWorkstationCommandTool (OS скрипты)    │
-│ • printDocumentTool (Печать ИДС)         │ • manageTaskTool (Фоновые тяжелые процессы) │
-│ • searchServicesTool (Прейскурант)       │ • scheduleTool (Внутренние таймеры и cron)  │
-│ • calculateAnesthesiaTool (Дозировки)    │ • launchWorkstationAppTool (Romexis, Ez3D)  │
-│ • checkSomaticRisksTool (Аллергии)       │ • captureWorkstationScreenTool (ROI датчика)│
-│ • chairsideEmergencyTool (Реанимация)    │ • callLocalMcpToolTool (Атол / Штрих-М / USB)│
+│ • clinicalProtocolTool (generate_clinical│ • runWorkstationCommandTool (OS скрипты)    │
+│   _protocol_entry)                       │ • manageTaskTool (Фоновые тяжелые процессы) │
+│ • printDocumentTool (Печать ИДС)         │ • scheduleTool (Внутренние таймеры и cron)  │
+│ • searchServicesTool (Прейскурант)       │ • launchWorkstationAppTool (Romexis, Ez3D)  │
+│ • *(удалены по 8y / нет на диске:*       │ • captureWorkstationScreenTool (ROI датчика)│
+│   *calculateAnesthesia, checkSomatic,*   │ • callLocalMcpToolTool (Атол / Штрих-М / USB)│
+│   *chairsideEmergency)*                  │ • crm_discover / crm_call / crm_call_batch  │
+│                                          │ • mcp_gateway / mobile_ops (Android)        │
 └──────────────────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
