@@ -217,10 +217,18 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 									targetUser.organizationId,
 								)
 							: process.env.DENTE_TELEGRAM_BOT_TOKEN?.trim() || null;
-						const chatId =
-							decryptTelegramChatId(tgLink.chatTransportRef) ??
-							tgLink.chatTransportRef;
-						if (botToken && chatId) {
+						const chatId = decryptTelegramChatId(tgLink.chatTransportRef);
+						if (!chatId) {
+							request.log.warn(
+								{
+									organizationId: targetUser.organizationId,
+									userId: targetUser.id,
+								},
+								"Skipping Telegram recovery delivery: chatTransportRef decryption failed",
+							);
+							return null;
+						}
+						if (botToken) {
 							return { botToken, chatId };
 						}
 					}

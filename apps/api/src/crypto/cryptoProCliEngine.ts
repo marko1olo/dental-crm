@@ -213,8 +213,8 @@ export async function getCryptoProCliStatus(): Promise<{
 }
 
 /**
- * Генерирует гарантированно изолированные пути временных файлов в os.tmpdir()
- * для защиты от гонок (race-condition isolation) при параллельных запросах подписания.
+ * Генерирует гарантированно изолированные пути временных файлов в отдельной
+ * поддиректории (без создания файлов на диске — для синхронной генерации и тестов).
  */
 export function buildIsolatedTempSignPaths(requestId?: string): {
 	tmpDir: string;
@@ -224,9 +224,31 @@ export function buildIsolatedTempSignPaths(requestId?: string): {
 } {
 	const cleanReq = (requestId ?? "").replace(/[^a-z0-9]/gi, "").slice(0, 48);
 	const uniqueNonce = crypto.randomBytes(6).toString("hex");
-	const fileTag = cleanReq.length > 0 ? `-${cleanReq}-${uniqueNonce}` : `-${uniqueNonce}`;
-	const tmpDir = os.tmpdir();
-	const tmpFile = path.join(tmpDir, `dente-sign${fileTag}.dat`);
+	const dirTag = cleanReq.length > 0 ? `-${cleanReq}-${uniqueNonce}` : `-${uniqueNonce}`;
+	const tmpDir = path.join(os.tmpdir(), `dente-sign${dirTag}`);
+	const tmpFile = path.join(tmpDir, "payload.dat");
+	return {
+		tmpDir,
+		tmpFile,
+		sgnFile: `${tmpFile}.sgn`,
+		sigFile: `${tmpFile}.sig`,
+	};
+}
+
+/**
+ * Создаёт приватную временную директорию (mkdtemp, mode 0o700) для файлов подписания.
+ */
+export async function createIsolatedTempSignDir(requestId?: string): Promise<{
+	tmpDir: string;
+	tmpFile: string;
+	sgnFile: string;
+	sigFile: string;
+}> {
+	const cleanReq = (requestId ?? "").replace(/[^a-z0-9]/gi, "").slice(0, 48);
+	const prefix = cleanReq.length > 0 ? `dente-sign-${cleanReq}-` : "dente-sign-";
+	const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), prefix));
+	await fs.promises.chmod(tmpDir, 0o700);
+	const tmpFile = path.join(tmpDir, "payload.dat");
 	return {
 		tmpDir,
 		tmpFile,
@@ -629,26 +651,25 @@ export async function signDetachedGost(
 		);
 	}
 
-	// Защита от параллельных гонок (race-condition isolation через уникальные временные файлы в os.tmpdir())
-	const { tmpDir, tmpFile, sgnFile, sigFile } = buildIsolatedTempSignPaths(options?.requestId);
+	// Защита от параллельных гонок и утечки медданных: приватная директория mkdtemp (0o700) + файл 0o600
+	const { tmpDir, tmpFile, sgnFile, sigFile } = await createIsolatedTempSignDir(
+		options?.requestId,
+	);
 
 	const cleanup = async () => {
-		for (const filePath of [tmpFile, sgnFile, sigFile]) {
-			if (!fs.existsSync(filePath)) continue;
-			try {
-				await fs.promises.unlink(filePath);
-			} catch (unlinkErr) {
-				logger.warn(
-					{ err: safeLogError(unlinkErr), filePath },
-					"[cryptoProCliEngine] Failed to remove temporary signing file",
-				);
-			}
+		try {
+			await fs.promises.rm(tmpDir, { recursive: true, force: true });
+		} catch (rmErr) {
+			logger.warn(
+				{ err: safeLogError(rmErr), tmpDir },
+				"[cryptoProCliEngine] Failed to remove temporary signing directory",
+			);
 		}
 	};
 
 	try {
-		// Записываем исходный буфер во временный файл
-		await fs.promises.writeFile(tmpFile, dataBuffer);
+		// Записываем исходный буфер во временный файл с правами 0o600
+		await fs.promises.writeFile(tmpFile, dataBuffer, { mode: 0o600 });
 
 		// Выбираем бинарник: prefer csptest или cryptcp
 		const execBin = paths.csptest ?? paths.cryptcp;
@@ -672,6 +693,8 @@ export async function signDetachedGost(
 			cleanThumbprint,
 		];
 
+		// Утилиты csptest (-sfsign) и cryptcp не поддерживают передачу PIN через stdin или env;
+		// флаг оставлен для программных контейнеров (зафиксировано в реестре рисков RATCHET).
 		if (cleanPin.length > 0) {
 			if (paths.csptest && execBin === paths.csptest) {
 				args.push("-password", cleanPin);

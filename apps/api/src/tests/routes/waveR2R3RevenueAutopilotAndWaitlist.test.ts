@@ -621,14 +621,26 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 		assert.equal(offerBeforeRace?.status, "open");
 		assert.equal(offerBeforeRace?.bookedAppointmentId, null);
 
-		// 2c. Promise.all: 10 concurrent claims race for the 1 freed slot
+		// 2c. Promise.all: 10 concurrent claims with real CSRF nonces race for the 1 freed slot
+		const claimNonces = await Promise.all(
+			shortCodes.map(async (code) => {
+				const previewRes = await app.inject({
+					method: "GET",
+					url: `/api/g/${code}`,
+				});
+				assert.equal(previewRes.statusCode, 200);
+				const nonceMatch = previewRes.body.match(/name="nonce"\s+value="([^"]+)"/);
+				assert.ok(nonceMatch?.[1], `Expected CSRF nonce for ${code}`);
+				return { code, nonce: nonceMatch[1] };
+			}),
+		);
 		const responses = await Promise.all(
-			shortCodes.map((code) =>
+			claimNonces.map(({ code, nonce }) =>
 				app.inject({
 					method: "POST",
 					url: `/api/g/${code}/claim`,
 					headers: { accept: "application/json", "content-type": "application/json" },
-					payload: { action: "claim" },
+					payload: { action: "claim", nonce },
 				}),
 			),
 		);

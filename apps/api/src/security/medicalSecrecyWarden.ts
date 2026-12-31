@@ -173,6 +173,22 @@ export interface ClinicalAccessExtra {
 	isMedicalWorker?: boolean | undefined;
 }
 
+function hasAllowedClinicalSpecialty(
+	specialties: readonly string[] | null | undefined,
+): boolean {
+	if (!Array.isArray(specialties)) return false;
+	return specialties.some((raw) => {
+		if (typeof raw !== "string") return false;
+		const normalized = raw.trim().toLowerCase();
+		return (
+			normalized.length > 0 &&
+			normalized !== "admin" &&
+			normalized !== "owner" &&
+			CLINICAL_STAFF_ROLES.has(normalized)
+		);
+	});
+}
+
 /**
  * Проверяет наличие клинического права доступа к врачебной тайне.
  */
@@ -220,13 +236,23 @@ export function evaluateClinicalAccess(
 		};
 	}
 
+	// Fail-closed: явный признак isMedicalWorker: false закрывает доступ к врачебной тайне
+	// для любых неклинических ролей (admin, curator, manager и др.) независимо от specialties/canSignMedicalRecords.
+	if (extra?.isMedicalWorker === false) {
+		return {
+			hasClinicalAccess: false,
+			normalizedRole: role,
+			reason: `Сотрудник с ролью «${role}» без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)`,
+		};
+	}
+
 	// Системный администратор (admin)
 	if (role === "admin") {
 		const clinicalRole = extra?.clinicalRole?.trim().toLowerCase();
 		const isClinicalAdmin =
 			(clinicalRole && CLINICAL_STAFF_ROLES.has(clinicalRole)) ||
 			extra?.canSignMedicalRecords === true ||
-			(Array.isArray(extra?.specialties) && extra.specialties.length > 0);
+			hasAllowedClinicalSpecialty(extra?.specialties);
 
 		if (isClinicalAdmin) {
 			return {
@@ -269,7 +295,7 @@ export function evaluateClinicalAccess(
 		const isClinicalCurator =
 			(clinicalRole && CLINICAL_STAFF_ROLES.has(clinicalRole)) ||
 			extra?.canSignMedicalRecords === true ||
-			(Array.isArray(extra?.specialties) && extra.specialties.length > 0);
+			hasAllowedClinicalSpecialty(extra?.specialties);
 
 		if (isClinicalCurator) {
 			return {
@@ -294,7 +320,7 @@ export function evaluateClinicalAccess(
 		const isClinicalManager =
 			(clinicalRole && CLINICAL_STAFF_ROLES.has(clinicalRole)) ||
 			extra?.canSignMedicalRecords === true ||
-			(Array.isArray(extra?.specialties) && extra.specialties.length > 0);
+			hasAllowedClinicalSpecialty(extra?.specialties);
 
 		if (isClinicalManager) {
 			return {

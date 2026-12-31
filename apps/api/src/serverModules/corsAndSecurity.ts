@@ -3,7 +3,10 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import type { FastifyInstance } from "fastify";
 import { authTokenSecret } from "../security/authSecret.js";
-import { namedDevelopmentModeActive } from "../security/bypass.js";
+import {
+	namedDevelopmentModeActive,
+	unguardedBypassAllowed,
+} from "../security/bypass.js";
 import { getProxyAgent } from "../speech/keyPool.js";
 import { ensureSshTunnel } from "../speech/tunnel.js";
 
@@ -186,6 +189,8 @@ export function resolveWebOrigins(): (string | RegExp)[] {
 export async function registerCorsAndSecurity(app: FastifyInstance) {
 	const webOrigins = resolveWebOrigins();
 
+	const allowDevHeaderOrg = unguardedBypassAllowed("DENTE_DEV_ALLOW_HEADER_ORG");
+
 	await app.register(cors, {
 		origin: webOrigins,
 		// Заголовки авторизации и correlation-id должны явно проходить преflight-проверку.
@@ -195,7 +200,7 @@ export async function registerCorsAndSecurity(app: FastifyInstance) {
 			"x-dente-clinic-token",
 			"x-dente-staff-token",
 			"x-dente-client-version",
-			"x-organization-id",
+			...(allowDevHeaderOrg ? ["x-organization-id"] : []),
 			"x-requested-with",
 			"x-correlation-id",
 			"x-request-id",

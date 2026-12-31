@@ -757,7 +757,9 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					tx,
 				});
 				onTenantTxCommit(() => {
-					resetAllPinRateLimitsForUser(user.organizationId, user.id);
+					resetAllPinRateLimitsForUser(user.organizationId, user.id, {
+						clearTrackedIps: false,
+					});
 				});
 			});
 

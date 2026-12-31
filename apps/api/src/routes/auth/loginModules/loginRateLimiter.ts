@@ -263,34 +263,29 @@ export function recordStaffPinFailureForUser(
 }
 
 /**
- * Снимает все активные PIN-блокировки для указанного сотрудника в организации:
- * `userKey` + все IP-ключи этой организации (`pin:${orgId}:*`), чтобы общий планшет
- * в кабинете/на ресепшене мгновенно разблокировался без 5-минутного ожидания у кресла.
+ * Снимает активные PIN-блокировки указанного сотрудника в организации:
+ * `userKey` и (при `clearTrackedIps !== false`) только те IP-ключи, которые были
+ * записаны именно для этого `userId`. Остальные IP-блокировки организации не затрагиваются.
  */
 export function resetAllPinRateLimitsForUser(
 	orgId: string,
 	userId: string,
+	options?: { readonly clearTrackedIps?: boolean | undefined },
 ): number {
 	const userKey = getStaffPinUserRateLimitKey(orgId, userId);
-	const orgIpPrefix = `pin:${orgId}:`;
 	let cleared = 0;
 	if (pinRateLimitMap.delete(userKey)) {
 		cleared += 1;
 	}
-	const trackedIps = pinUserIpKeysMap.get(userKey);
-	if (trackedIps) {
-		for (const ipKey of trackedIps) {
-			if (pinRateLimitMap.delete(ipKey)) {
-				cleared += 1;
+	if (options?.clearTrackedIps !== false) {
+		const trackedIps = pinUserIpKeysMap.get(userKey);
+		if (trackedIps) {
+			for (const ipKey of trackedIps) {
+				if (pinRateLimitMap.delete(ipKey)) {
+					cleared += 1;
+				}
 			}
-		}
-		pinUserIpKeysMap.delete(userKey);
-	}
-	for (const key of Array.from(pinRateLimitMap.keys())) {
-		if (key.startsWith(orgIpPrefix)) {
-			if (pinRateLimitMap.delete(key)) {
-				cleared += 1;
-			}
+			pinUserIpKeysMap.delete(userKey);
 		}
 	}
 	return cleared;

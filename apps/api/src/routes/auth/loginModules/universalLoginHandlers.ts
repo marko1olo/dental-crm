@@ -498,7 +498,7 @@ export async function handleUniversalLogin(
 		return replySessionIssueFailure(request, reply, sessErr);
 	}
 
-	resetAllPinRateLimitsForUser(userOrgId, user.id);
+	resetAllPinRateLimitsForUser(userOrgId, user.id, { clearTrackedIps: false });
 
 	const { token: clinicToken } = signTokenWithKeyRing(
 		{

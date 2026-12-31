@@ -7,6 +7,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../audit.js";
@@ -14,6 +15,8 @@ import { defineStreamRoute, type StreamRouteContext } from "../core/routeFactori
 import { getDocumentById } from "../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../db/patientsQuery.js";
 import { withTenantReadCtx } from "../db/rls.js";
+import { users } from "../db/schema.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	CryptoProCertInfo,
 	CryptoProCliError,
@@ -106,9 +109,14 @@ export async function getTenantCryptoContext(
 	}
 
 	try {
-		const settings = await withTenantReadCtx(targetOrgId, (tx) =>
-			getClinicSettingsFromDb(targetOrgId, tx),
-		);
+		const { settings, staffSnilsRows } = await withTenantReadCtx(targetOrgId, async (tx) => {
+			const loadedSettings = await getClinicSettingsFromDb(targetOrgId, tx);
+			const snilsRows = await tx
+				.select({ snils: users.snils })
+				.from(users)
+				.where(and(eq(users.organizationId, targetOrgId), eq(users.isActive, true)));
+			return { settings: loadedSettings, staffSnilsRows: snilsRows };
+		});
 		if (settings?.profile) {
 			clinicInn = settings.profile.inn?.trim() || null;
 			clinicOgrn = settings.profile.ogrn?.trim() || null;
@@ -117,9 +125,15 @@ export async function getTenantCryptoContext(
 		}
 		if (settings?.staff && Array.isArray(settings.staff)) {
 			for (const staffMember of settings.staff) {
-				if (staffMember.fullName) {
+				if (staffMember.active !== false && staffMember.fullName) {
 					allowedDoctorNames.add(staffMember.fullName.trim().toLowerCase());
 				}
+			}
+		}
+		for (const row of staffSnilsRows) {
+			const cleanSnils = row.snils?.replace(/\D/g, "") ?? "";
+			if (cleanSnils.length > 0) {
+				allowedSnils.add(cleanSnils);
 			}
 		}
 	} catch (err: unknown) {
@@ -184,31 +198,13 @@ export function isCertificateAllowedForTenant(
 		}
 	}
 
-	// 4. Совпадение по ФИО врача (точное совпадение или фамилия + инициал имени при длине фамилии >= 2)
+	// 4. Точное нормализованное совпадение по ФИО врача (без матчинга по 1 букве имени — защита от коллизии однофамильцев)
 	if (cert.doctorFullName && context.allowedDoctorNames.length > 0) {
 		const certNameClean = cert.doctorFullName.trim().toLowerCase().replace(/\s+/g, " ");
-		const certParts = certNameClean.split(" ").filter(Boolean);
-		const certSurname = certParts[0];
-		const certGiven = certParts[1];
 
 		for (const allowedName of context.allowedDoctorNames) {
 			const allowedNameClean = allowedName.trim().toLowerCase().replace(/\s+/g, " ");
 			if (certNameClean === allowedNameClean) return true;
-
-			const allowedParts = allowedNameClean.split(" ").filter(Boolean);
-			const allowedSurname = allowedParts[0];
-			const allowedGiven = allowedParts[1];
-			if (
-				certSurname &&
-				certGiven &&
-				allowedSurname &&
-				allowedGiven &&
-				certSurname.length >= 2 &&
-				certSurname === allowedSurname &&
-				certGiven.charAt(0) === allowedGiven.charAt(0)
-			) {
-				return true;
-			}
 		}
 	}
 
@@ -430,54 +426,28 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 		}
 		const identity: VerifiedPrincipal = principal;
 		const requestIdentity = getRequestIdentity(request);
+		const rawBody = isPlainRecord(request.body) ? request.body : null;
+		const preflightDocumentId =
+			rawBody && typeof rawBody.documentId === "string" && isValidUuid(rawBody.documentId.trim())
+				? rawBody.documentId.trim()
+				: undefined;
+		const preflightDocumentKind =
+			rawBody && typeof rawBody.documentKind === "string" && rawBody.documentKind.trim().length > 0
+				? rawBody.documentKind.trim()
+				: undefined;
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.status(400).send({
-				success: false,
-				code: "INVALID_IDEMPOTENCY_KEY",
-				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
+		const access = evaluateClinicalAccess(identity.role, {
+			clinicalRole: identity.clinicalRole ?? null,
+			canSignMedicalRecords:
+				identity.canSignMedicalRecords ?? requestIdentity.canSignMedicalRecords ?? false,
+			isMedicalWorker: identity.isMedicalWorker ?? requestIdentity.isMedicalWorker,
+			specialties: identity.specialties ?? requestIdentity.specialties ?? null,
+		});
 
-		const installed = await isCryptoProInstalled();
-		if (!installed) {
-			return reply.status(503).send({
-				success: false,
-				code: "CSP_NOT_INSTALLED",
-				paperFallbackAvailable: true,
-				message:
-					"КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.",
-			});
-		}
-
-		const parsed = signPayloadBodySchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.status(400).send({
-				success: false,
-				code: "VALIDATION_ERROR",
-				message: "Некорректные параметры запроса на подписание",
-				errors: parsed.error.issues,
-			});
-		}
-
-		const { data, dataEncoding, thumbprint, pin, requestId, documentId, documentKind } = parsed.data;
-		const cleanThumbprint = thumbprint.replace(/[\s:-]/g, "").toUpperCase();
-
-		if (!/^[A-F0-9]{40}$/i.test(cleanThumbprint)) {
-			return reply.status(400).send({
-				success: false,
-				code: "INVALID_THUMBPRINT",
-				message: "Некорректный отпечаток сертификата: ожидается 40-значный шестнадцатеричный SHA-1 отпечаток",
-			});
-		}
-
-		if (documentId) {
+		// RBAC и принадлежность документа проверяются СТРОГО ДО isCryptoProInstalled() и разбора крипто-полей.
+		if (preflightDocumentId) {
 			const docPreflightRejection = await runReadTx(async (tx) => {
-				const doc = await getDocumentById(organizationId, documentId, tx);
+				const doc = await getDocumentById(organizationId, preflightDocumentId, tx);
 				if (!doc) {
 					return {
 						status: 404 as const,
@@ -488,11 +458,6 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 						},
 					};
 				}
-				const access = evaluateClinicalAccess(identity.role, {
-					clinicalRole: identity.clinicalRole ?? null,
-					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-					specialties: requestIdentity.specialties ?? null,
-				});
 				if (
 					clinicalDocKinds.has(doc.kind) &&
 					!access.hasClinicalAccess &&
@@ -523,6 +488,60 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 			if (docPreflightRejection) {
 				return reply.status(docPreflightRejection.status).send(docPreflightRejection.body);
 			}
+		} else if (
+			preflightDocumentKind &&
+			clinicalDocKinds.has(preflightDocumentKind) &&
+			!access.hasClinicalAccess &&
+			!isReceptionistAllowedPrimaryDoc(preflightDocumentKind, identity.role)
+		) {
+			return reply.status(403).send({
+				success: false,
+				code: "PermissionDenied",
+				message: "Подписание клинического документа недоступно для вашей роли",
+			});
+		}
+
+		const idempotencyKey = extractIdempotencyKey(request);
+		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+			return reply.status(400).send({
+				success: false,
+				code: "INVALID_IDEMPOTENCY_KEY",
+				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+			});
+		}
+		if (idempotencyKey) {
+			reply.header("Idempotency-Key", idempotencyKey);
+		}
+
+		const parsed = signPayloadBodySchema.safeParse(request.body);
+		if (!parsed.success) {
+			return reply.status(400).send({
+				success: false,
+				code: "VALIDATION_ERROR",
+				message: "Некорректные параметры запроса на подписание",
+			});
+		}
+
+		const { data, dataEncoding, thumbprint, pin, requestId, documentId, documentKind } = parsed.data;
+		const cleanThumbprint = thumbprint.replace(/[\s:-]/g, "").toUpperCase();
+
+		if (!/^[A-F0-9]{40}$/i.test(cleanThumbprint)) {
+			return reply.status(400).send({
+				success: false,
+				code: "INVALID_THUMBPRINT",
+				message: "Некорректный отпечаток сертификата: ожидается 40-значный шестнадцатеричный SHA-1 отпечаток",
+			});
+		}
+
+		const installed = await isCryptoProInstalled();
+		if (!installed) {
+			return reply.status(503).send({
+				success: false,
+				code: "CSP_NOT_INSTALLED",
+				paperFallbackAvailable: true,
+				message:
+					"КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.",
+			});
 		}
 
 		// Преобразуем входящие данные в байтовый Buffer
@@ -687,15 +706,6 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 					success: false,
 					code: "AUTH_REQUIRED",
 					message: "Требуется авторизация организации",
-				});
-			}
-			const parsedBody = signPayloadBodySchema.safeParse(request.body);
-			if (!parsedBody.success) {
-				return reply.status(400).send({
-					success: false,
-					code: "VALIDATION_ERROR",
-					message: "Некорректные параметры запроса на подписание",
-					errors: parsedBody.error.issues,
 				});
 			}
 			return handleSign({

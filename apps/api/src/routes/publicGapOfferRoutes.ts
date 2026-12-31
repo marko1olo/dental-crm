@@ -13,6 +13,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
+	isOriginOrHostAllowed,
+	parseAllowedPublicOrigins,
+	parseHttpOrigin,
+	readFirstHeaderValue,
+} from "../lib/publicOrigin.js";
+import { isTrustProxyEnabled } from "../lib/trustProxy.js";
+import {
 	claimWaitlistSlotOffer,
 	loadGapOfferPreviewByShortCode,
 	type AlternativeSlotSuggestion,
@@ -90,6 +97,38 @@ function prefersJson(request: FastifyRequest): boolean {
 	const accept = String(request.headers.accept ?? "").toLowerCase();
 	const contentType = String(request.headers["content-type"] ?? "").toLowerCase();
 	return accept.includes("application/json") || contentType.includes("application/json");
+}
+
+function isGapOfferOriginAllowed(request: FastifyRequest): boolean {
+	const rawOrigin = readFirstHeaderValue(request.headers.origin);
+	if (!rawOrigin) {
+		return true;
+	}
+	const candidateOrigin = parseHttpOrigin(rawOrigin);
+	if (!candidateOrigin) {
+		return false;
+	}
+	const trustProxy = isTrustProxyEnabled(process.env, request.log);
+	const reqProtoRaw = trustProxy
+		? readFirstHeaderValue(request.headers["x-forwarded-proto"])
+		: request.protocol;
+	const reqProto = reqProtoRaw?.trim().toLowerCase() === "https" ? "https" : "http";
+	const reqHost =
+		(trustProxy ? readFirstHeaderValue(request.headers["x-forwarded-host"]) : undefined) ??
+		readFirstHeaderValue(request.headers.host);
+	const reqOrigin = reqHost
+		? parseHttpOrigin(`${reqProto}://${reqHost}`, { requireNoPath: true })
+		: null;
+	const allowlist = parseAllowedPublicOrigins([
+		process.env.DENTE_ALLOWED_PUBLIC_ORIGINS,
+		process.env.WEB_ORIGIN,
+		process.env.DENTE_PUBLIC_ORIGIN,
+		process.env.DENTE_PUBLIC_BASE_URL,
+		process.env.PUBLIC_APP_ORIGIN,
+		process.env.PUBLIC_APP_URL,
+		reqOrigin ?? undefined,
+	]);
+	return isOriginOrHostAllowed(candidateOrigin, allowlist);
 }
 
 function readShortCode(request: FastifyRequest): string | null {
@@ -202,6 +241,14 @@ export async function registerPublicGapOfferRoutes(
 			});
 		}
 
+		if (!isGapOfferOriginAllowed(request)) {
+			return reply.code(403).send({
+				success: false,
+				error: "OriginForbidden",
+				message: "Запрос отклонён проверкой источника.",
+			});
+		}
+
 		const parsedBody = gapOfferClaimRequestSchema.safeParse(request.body ?? {});
 		if (!parsedBody.success) {
 			return reply.code(400).send({
@@ -211,12 +258,11 @@ export async function registerPublicGapOfferRoutes(
 			});
 		}
 
-		const requireNonce = Boolean(parsedBody.data.nonce);
 		const result = await claimWaitlistSlotOffer({
 			shortCode,
 			action: parsedBody.data.action,
 			csrfNonce: parsedBody.data.nonce,
-			requireCsrfNonce: requireNonce,
+			requireCsrfNonce: true,
 		});
 
 		if (result.outcome === "won") {
