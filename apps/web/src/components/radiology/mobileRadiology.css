@@ -267,7 +267,7 @@
 	gap: 4px;
 	padding: 8px 6px max(12px, env(safe-area-inset-bottom, 12px));
 	overflow-x: clip;
-	background: color-mix(in srgb, #090d0c 94%, transparent);
+	background: color-mix(in srgb, var(--palette-graphite-950) 94%, transparent);
 	backdrop-filter: blur(24px);
 	-webkit-backdrop-filter: blur(24px);
 	border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -492,7 +492,7 @@
 /* Darkroom stays dark even when clinic global theme is light */
 html[data-theme="light"] .mobile-radiology-container,
 [data-theme="light"] .mobile-radiology-container {
-	background-color: #090d0c;
+	background-color: var(--palette-graphite-950);
 	color: #f8fafc;
 }
 

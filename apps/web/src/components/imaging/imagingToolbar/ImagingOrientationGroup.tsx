@@ -1,6 +1,7 @@
 import React from "react";
 import { FlipHorizontal, RotateCcw, RotateCw } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 import type { ImagingViewerState } from "../types.js";
 
 export interface ImagingOrientationGroupProps {
@@ -16,11 +17,17 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 	const isFlipped = Boolean(imagingViewerState.flipHorizontal);
 
 	return (
-		<div className="inline-flex items-center rounded-xl border border-[#26332f] bg-[#141c19] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Ориентация и поворот">
+		<div
+			className="inline-flex items-center rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] p-0.5 shadow-2xs shrink-0 gap-0.5"
+			role="group"
+			aria-label="Ориентация и поворот"
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+		>
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824]`}
+				className={`${btnBase} text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]`}
 				type="button"
 				title="Повернуть влево"
 				aria-label="Повернуть снимок влево"
@@ -30,7 +37,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824]`}
+				className={`${btnBase} text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]`}
 				type="button"
 				title="Повернуть вправо"
 				aria-label="Повернуть снимок вправо"
@@ -40,7 +47,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} ${isFlipped ? "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
+				className={`${btnBase} ${isFlipped ? "border border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)] shadow-2xs" : "text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"}`}
 				type="button"
 				title="Зеркально"
 				aria-label="Зеркально отразить снимок"
@@ -51,7 +58,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1d2824]`}
+				className={`${btnBase} text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]`}
 				type="button"
 				title="Повернуть на 180°"
 				aria-label="Повернуть снимок на 180 градусов"

@@ -251,14 +251,14 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 				)}
 				{isContextLost && (
 					<div
-						className="absolute inset-0 z-30 flex items-center justify-center bg-[#090d0c]/90 p-4"
+						className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--palette-graphite-950)]/90 p-4"
 						data-testid="cbct-webgl-recovery-banner"
 						role="status"
 						aria-live="polite"
 					>
-						<div className="rounded-xl border border-[#24312d] bg-[#111715] px-4 py-3 text-center max-w-xs shadow-xl">
-							<p className="text-xs font-semibold text-[#f1f5f9]">Восстановление видеопамяти...</p>
-							<p className="mt-1 text-[11px] text-[#94a3b8]">Текущий срез и расставленные метки сохранены.</p>
+						<div className="rounded-xl border border-[var(--palette-graphite-750)] bg-[var(--palette-graphite-900)] px-4 py-3 text-center max-w-xs shadow-xl">
+							<p className="text-xs font-semibold text-[var(--palette-graphite-100)]">Восстановление видеопамяти...</p>
+							<p className="mt-1 text-[11px] text-[var(--palette-graphite-300)]">Текущий срез и расставленные метки сохранены.</p>
 						</div>
 					</div>
 				)}

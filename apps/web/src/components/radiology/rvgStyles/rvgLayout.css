@@ -12,7 +12,7 @@
 	display: flex;
 	align-items: stretch;
 	justify-content: center;
-	background: #090d0c;
+	background: var(--palette-graphite-950);
 	padding: 0;
 	overflow: hidden;
 	animation: rvgFadeIn 0.2s ease-out;
@@ -29,7 +29,7 @@
 	max-width: 100%;
 	height: 100dvh;
 	max-height: 100dvh;
-	background: #0b1114;
+	background: var(--palette-graphite-950);
 	color: #f1f5f9;
 	border: none;
 	border-radius: 0;
@@ -39,7 +39,7 @@
 }
 .rvg-capture-header {
 	display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 1rem;
-	background: #0d1418; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+	background: var(--palette-graphite-900); border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 	gap: 0.75rem; flex-shrink: 0; min-height: 56px; min-width: 0;
 }
 .rvg-header-title-group { display: flex; align-items: center; gap: 0.625rem; flex: 1 1 auto; min-width: 0; }
@@ -68,12 +68,12 @@
 .rvg-capture-body { display: flex; flex-direction: row; flex: 1 1 0%; min-height: 0; min-width: 0; overflow: hidden; }
 .rvg-viewport-pane {
 	display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0; min-height: 0;
-	background: #0b1114; background-image: none; color: #f8fafc; position: relative; overflow: hidden;
+	background: var(--palette-graphite-950); background-image: none; color: #f8fafc; position: relative; overflow: hidden;
 }
 .rvg-canvas-container {
 	position: relative; flex: 1 1 0%; width: 100%; min-height: 0; display: flex; align-items: center;
 	justify-content: center; cursor: grab; user-select: none; touch-action: none; overflow: hidden;
-	background: #0b1114;
+	background: var(--palette-graphite-950);
 }
 .rvg-canvas-container.grabbing { cursor: grabbing; }
 .rvg-canvas-container.dragover { border: 2px dashed #14b8a6; }
@@ -84,7 +84,7 @@
 .rvg-hud-overlay {
 	flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
 	padding: 0.5rem 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.08);
-	background: #0d1418; pointer-events: none; font-family: var(--font-mono, monospace); font-size: 0.75rem;
+	background: var(--palette-graphite-900); pointer-events: none; font-family: var(--font-mono, monospace); font-size: 0.75rem;
 }
 .rvg-hud-card {
 	padding: 0.25rem 0.5rem; background: rgba(255, 255, 255, 0.06);
@@ -93,7 +93,7 @@
 }
 .rvg-controls-dock {
 	display: flex; flex-direction: column; width: 380px; min-width: 356px; max-width: 400px; flex-shrink: 0;
-	background: #0d1418; border-left: 1px solid rgba(255, 255, 255, 0.12);
+	background: var(--palette-graphite-900); border-left: 1px solid rgba(255, 255, 255, 0.12);
 	overflow-y: auto; overflow-x: clip; min-height: 0; color: #f1f5f9; padding-bottom: 1.25rem;
 }
 .rvg-dock-section { padding: 0.75rem 0.875rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -110,7 +110,7 @@
 .rvg-section-header-title { display: flex; align-items: center; gap: 0.375rem; color: #5eead4; min-width: 0; }
 .rvg-capture-footer {
 	position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0.625rem 1.25rem;
-	background: #0d1418; border-top: 1px solid rgba(255, 255, 255, 0.12);
+	background: var(--palette-graphite-900); border-top: 1px solid rgba(255, 255, 255, 0.12);
 	gap: 0.75rem; flex-wrap: nowrap; flex-shrink: 0; color: #f8fafc; min-height: 64px;
 }
 .rvg-footer-left-info { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #94a3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

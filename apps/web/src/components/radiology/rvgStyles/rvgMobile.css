@@ -72,7 +72,7 @@
 	.rvg-hud-card { font-size: 0.6875rem; }
 	.rvg-mobile-tools-accordion {
 		display: block; padding: 0.5rem 0.875rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-		background: #0d1418;
+		background: var(--palette-graphite-900);
 	}
 	.rvg-fdi-jaw-row { display: flex; flex-direction: column; gap: 0.5rem; }
 	.rvg-fdi-quadrant {
@@ -86,7 +86,7 @@
 	.rvg-capture-footer {
 		position: relative; z-index: 20; padding: 0.5rem 0.75rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 		gap: 0.375rem; flex-direction: column; align-items: stretch; flex-wrap: nowrap; flex-shrink: 0;
-		background: #0d1418;
+		background: var(--palette-graphite-900);
 	}
 	.rvg-footer-left-info { display: none; }
 	.rvg-footer-actions-group { width: 100%; display: flex; flex-wrap: wrap; gap: 0.5rem; }

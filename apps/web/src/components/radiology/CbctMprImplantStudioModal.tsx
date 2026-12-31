@@ -298,7 +298,7 @@ export const CbctMprImplantStudioModal: React.FC<
 		>
 			<div
 				ref={modalContainerRef}
-				className="flex-1 flex flex-col w-full h-full min-h-0 bg-[#0b100e] overflow-hidden relative"
+				className="flex-1 flex flex-col w-full h-full min-h-0 bg-[var(--palette-graphite-950)] overflow-hidden relative"
 				onDragOver={(e) => {
 					e.preventDefault();
 					ctrl.dicomLoader.setIsDragOverWindow(true);

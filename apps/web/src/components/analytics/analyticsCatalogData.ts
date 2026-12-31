@@ -532,7 +532,7 @@ export function exportAnalyticsToCsv(
 		cells.map((c) => escapeCsvCell(c, { delimiter: "," })).join(",");
 
 	const lines: string[] = [
-		row([`${resolvedClinicName} — Управленческая аналитика и финансовый отчет`]),
+		row([`${resolvedClinicName} — Управленческая аналитика и финансовый отчёт`]),
 		row(["Период:", data.periodLabel]),
 		row([
 			"Дата выгрузки:",
@@ -543,7 +543,7 @@ export function exportAnalyticsToCsv(
 		row(["Загрузка кресел (%):", data.chairOccupancyPercent]),
 		row(["Повторная явка пациентов (%):", data.rebookingRatePercent]),
 		row(["Всего визитов:", data.totalVisitsCount]),
-		row(["Завершенных приёмов:", data.completedVisitsCount]),
+		row(["Завершённых приёмов:", data.completedVisitsCount]),
 		row(["Неявок (No-Show):", data.noShowVisitsCount]),
 		"",
 		row(["Структура оплат (касса)"]),

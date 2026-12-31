@@ -1,6 +1,7 @@
 import React from "react";
 import { Contrast, Ruler, Sparkles } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 import type { ImagingViewerState, ViewerRulerMeasurement } from "../types.js";
 
 export interface ImagingFilterRulerGroupProps {
@@ -31,11 +32,17 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 	const isBoneActive = Math.abs((imagingViewerState.contrast ?? 1) - 1.45) < 0.05 && Math.abs((imagingViewerState.brightness ?? 1) - 1.10) < 0.05;
 	const isEndoActive = Math.abs((imagingViewerState.contrast ?? 1) - 1.60) < 0.05 && Math.abs((imagingViewerState.brightness ?? 1) - 1.15) < 0.05;
 
-	const activeToggleCls = "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs font-bold";
-	const idleToggleCls = "text-[#e2e8f0] hover:bg-[#1d2824]";
+	const activeToggleCls = "border border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)] shadow-2xs font-bold";
+	const idleToggleCls = "text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]";
 
 	return (
-		<div className="inline-flex items-center rounded-xl border border-[#26332f] bg-[#141c19] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Фильтры контраста и измерения">
+		<div
+			className="inline-flex items-center rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] p-0.5 shadow-2xs shrink-0 gap-0.5"
+			role="group"
+			aria-label="Фильтры контраста и измерения"
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+		>
 			<DenteButton
 				variant="ghost"
 				size="sm"
@@ -123,7 +130,7 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 					variant="ghost"
 					size="sm"
 					type="button"
-					className="h-8 px-2 rounded-lg text-xs text-[#94a3b8] hover:text-rose-400 hover:bg-[#1d2824] font-semibold"
+					className="h-8 px-2 rounded-lg text-xs text-[var(--palette-graphite-300)] hover:text-rose-400 hover:bg-[var(--palette-graphite-750)] font-semibold"
 					title="Удалить все измерения линейки"
 					onClick={() => setRulerMeasurements([])}
 				>

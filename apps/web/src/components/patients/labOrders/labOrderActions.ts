@@ -25,10 +25,10 @@ export async function transitionLabOrderStatus(orderId: string, targetStatus: Ca
 			completed: "Сдан пациенту",
 			installed: "Установлен",
 			refitting: "На переделке",
-			cancelled: "Отменен",
+			cancelled: "Отменён",
 		};
 		const statusLabel = labelMap[targetStatus] || targetStatus;
-		showToast(`Статус наряда изменен: ${statusLabel}`, "success");
+		showToast(`Статус наряда изменён: ${statusLabel}`, "success");
 		onDone();
 	} catch (err) {
 		if (err instanceof HttpResponseError) {
@@ -102,12 +102,18 @@ export async function copyLabOrderPortalLink(token: string): Promise<boolean> {
 export async function deleteLabOrder(id: string, onDone: () => void) {
 	try {
 		await deleteLabOrderApi(id);
-		showToast("Заказ ЗТЛ удален", "success");
+		showToast("Заказ ЗТЛ удалён", "success");
 		onDone();
 	} catch (err) {
 		if (err instanceof HttpResponseError) {
 			if (err.status === 409) {
-				showToast(err.message || "Невозможно удалить завершенный или заблокированный наряд", "error");
+				const hasServerMessage = err.message.trim().length > 0 && !/^Ошибка удаления \(\d+\)/.test(err.message);
+				showToast(
+					hasServerMessage
+						? err.message
+						: "Невозможно удалить завершённый или заблокированный наряд",
+					"error",
+				);
 			} else if (err.status === 403) {
 				showToast(err.message || "Недостаточно прав для удаления наряда", "error");
 			} else {

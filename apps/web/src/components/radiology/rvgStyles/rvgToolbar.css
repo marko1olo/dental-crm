@@ -4,7 +4,7 @@
  */
 .rvg-viewport-top-toolbar {
 	flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
-	gap: 0.5rem; padding: 0.5rem 0.75rem; background: #0d1418;
+	gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--palette-graphite-900);
 	border-bottom: 1px solid rgba(255, 255, 255, 0.08); min-width: 0; flex-wrap: wrap;
 }
 .rvg-toolbar-glass-cluster {
@@ -77,7 +77,7 @@
 	border: 1px solid rgba(45, 212, 191, 0.3); white-space: nowrap; flex-shrink: 0;
 }
 .rvg-acquiring-overlay {
-	position: absolute; inset: 0; z-index: 30; background: rgba(11, 17, 20, 0.92); backdrop-filter: blur(4px);
+	position: absolute; inset: 0; z-index: 30; background: color-mix(in srgb, var(--palette-graphite-950) 92%, transparent); backdrop-filter: blur(4px);
 	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; color: #5eead4;
 }
 .low-spec-mode .rvg-acquiring-overlay { backdrop-filter: none; }
@@ -88,7 +88,7 @@
 @keyframes rvgScanMove { 0% { transform: translateY(-80px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(80px); opacity: 0; } }
 .rvg-drop-overlay {
 	position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
-	align-items: center; justify-content: center; gap: 0.75rem; background: rgba(11, 17, 20, 0.94); backdrop-filter: blur(4px);
+	align-items: center; justify-content: center; gap: 0.75rem; background: color-mix(in srgb, var(--palette-graphite-950) 94%, transparent); backdrop-filter: blur(4px);
 }
 .low-spec-mode .rvg-drop-overlay { backdrop-filter: none; }
 .rvg-empty-btn-secondary {

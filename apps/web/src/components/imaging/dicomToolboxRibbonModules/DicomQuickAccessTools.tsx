@@ -29,7 +29,7 @@ export const DicomQuickAccessTools: React.FC<DicomQuickAccessToolsProps> = ({
 }) => {
 	const isDock = layout === "dock";
 
-	const activeToolClass = "border-[var(--primary)] bg-[#143d38] text-[#5eead4]";
+	const activeToolClass = "border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)]";
 
 	if (isDock) {
 		return (

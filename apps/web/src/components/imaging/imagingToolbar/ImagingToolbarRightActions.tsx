@@ -6,6 +6,7 @@
 import React from "react";
 import { Download, Printer, RefreshCw } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 import type { ImagingStudy } from "../types.js";
 import { ImagingToothVisitGroup } from "./ImagingToothVisitGroup.js";
 import { downloadStudyImageAsJpg, printStudyForPatient } from "../imagingExportPrintHelper.js";
@@ -60,10 +61,14 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 	};
 
 	const actionBtnClass =
-		"h-8 px-2.5 rounded-xl border border-[#26332f] bg-[#141c19] text-[#f1f5f9] hover:bg-[#1d2824] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs";
+		"h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs";
 
 	return (
-		<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+		<div
+			className="flex items-center gap-1.5 shrink-0 flex-wrap"
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+		>
 			<ImagingToothVisitGroup
 				selectedImagingStudy={selectedImagingStudy}
 				activeAppointment={activeAppointment}
@@ -103,7 +108,7 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 			<DenteButton
 				variant="secondary"
 				size="sm"
-				className="viewer-tool-button h-8 px-3 rounded-xl border border-[#26332f] bg-[#141c19] text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2824]"
+				className="viewer-tool-button h-8 px-3 rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"
 				type="button"
 				title="Сбросить все параметры просмотра"
 				aria-label="Сбросить настройки снимка"

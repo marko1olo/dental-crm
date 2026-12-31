@@ -45,7 +45,7 @@ function getStatusMeta(status: string): StatusMeta {
 	const s = (status || "").toLowerCase().trim();
 	if (s === "cancelled") {
 		return {
-			label: "Отменен",
+			label: "Отменён",
 			className: "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger-soft)]",
 		};
 	}
