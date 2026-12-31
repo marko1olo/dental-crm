@@ -39,7 +39,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					<Glasses size={13} className="text-[var(--teal-text)]" />
 					<span>{t("nav.ccA11yScaleSection")}</span>
 				</span>
-				<fieldset className="flex items-center gap-1 bg-[var(--paper-soft,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line,#cbd5e1)] m-0" aria-label={t("nav.ccFontSizeAria")}>
+				<fieldset className="flex items-center gap-1 bg-[var(--paper-soft)] p-0.5 rounded-lg border border-[var(--line)] m-0" aria-label={t("nav.ccFontSizeAria")}>
 					{fontSizes.map((btn) => (
 						<DenteButton
 							key={btn.size}
@@ -50,7 +50,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 							className={`!h-7 !min-h-[28px] max-md:!min-h-[44px] min-w-[32px] px-2 text-xs font-bold ${
 								theme.a11yFontSize === btn.size
 									? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)] shadow-xs"
-									: "!bg-transparent !border-transparent text-[var(--muted,#64748b)]"
+									: "!bg-transparent !border-transparent text-[var(--muted)]"
 							}`}
 							title={btn.title}
 							aria-pressed={theme.a11yFontSize === btn.size}
@@ -72,13 +72,13 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 						{
 							value: "light",
 							label: t("common.themeLight"),
-							icon: <Sun className="w-3.5 h-3.5 text-amber-500" />,
+							icon: <Sun className="w-3.5 h-3.5 text-[var(--warn-fg)]" aria-hidden="true" />,
 							testId: "header-theme-toggle-light",
 						},
 						{
 							value: "dark",
 							label: t("common.themeDark"),
-							icon: <Moon className="w-3.5 h-3.5 text-sky-400" />,
+							icon: <Moon className="w-3.5 h-3.5 text-[var(--info-fg)]" aria-hidden="true" />,
 							testId: "header-theme-toggle-dark",
 						},
 					]}

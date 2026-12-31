@@ -26,7 +26,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 					<Headphones size={13} className="text-[var(--teal-text)] shrink-0" />
 					<span>{t("nav.ccTelephonySection")}</span>
 				</span>
-				<span className="text-[10px] font-mono text-[var(--muted,#475569)] shrink-0">
+				<span className="text-[10px] font-mono text-[var(--muted)] shrink-0">
 					{t("nav.ccPbxLineBadge", { line: activeLineId })}
 					{isTelephonyConnected === false ? ` · ${t("common.offline")}` : ""}
 				</span>
@@ -44,7 +44,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 						className={`font-bold ${
 							agentState === st.id
 								? `${st.color} shadow-xs`
-								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#475569)]"
+								: "bg-[var(--paper-strong)] text-[var(--muted)]"
 						}`}
 						leftIcon={<span className={`w-2 h-2 rounded-full ${st.dot}`} />}
 					>
@@ -54,7 +54,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 			</div>
 
 			{/* Telephony Controls */}
-			<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line,#e2e8f0)]">
+			<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]">
 				<div className="flex items-center gap-1">
 					<DenteButton
 						type="button"
@@ -75,7 +75,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 						className="dnt-cc-btn dnt-cc-btn--secondary w-8 px-0 max-md:w-11"
 						title={isMuted ? t("nav.ccRingUnmute") : t("nav.ccRingMute")}
 						aria-label={isMuted ? t("nav.ccRingUnmute") : t("nav.ccRingMute")}
-						leftIcon={isMuted ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
+						leftIcon={isMuted ? <VolumeX className="w-4 h-4 text-[var(--bad-fg)]" aria-hidden="true" /> : <Volume2 className="w-4 h-4" aria-hidden="true" />}
 					/>
 				</div>
 
@@ -89,7 +89,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 					}}
 					className="dnt-cc-btn dnt-cc-btn--secondary"
 					title={t("nav.ccCallsTitle")}
-					leftIcon={<PhoneCall className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+					leftIcon={<PhoneCall className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />}
 				>
 					{t("nav.ccCallsBtn")}
 				</DenteButton>

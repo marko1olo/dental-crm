@@ -464,9 +464,24 @@ describe("Batch92 — Shell/Omnibar/Header/Leads/Comms/Diagnostics/Imaging WCAG 
 		const dropzoneHtml = renderToStaticMarkup(
 			<ClinicalEmptyDropzone imageLoadError={false} containerRef={{ current: null }} />,
 		);
+		const { rootDefaults: dzRootDefaults, themes: dzThemes } = parseTokensByTheme(TOKENS_CSS_PATH);
+		const dzHeading = parseColor(resolveCssVar("--palette-graphite-100", dzThemes.light ?? {}, dzRootDefaults));
+		const dzCanvas = parseColor(resolveCssVar("--palette-graphite-950", dzThemes.light ?? {}, dzRootDefaults));
+		const dzLightInk = parseColor(resolveCssVar("--ink", dzThemes.light ?? {}, dzRootDefaults));
+		assert.ok(dzHeading && dzCanvas && dzLightInk, "Darkroom dropzone palette tokens must resolve");
+		assert.ok(
+			contrastRatio([dzHeading[0], dzHeading[1], dzHeading[2]], [dzCanvas[0], dzCanvas[1], dzCanvas[2]]) >= 7.0,
+			"Darkroom dropzone heading must keep AAA brightness (>= 7:1) on --palette-graphite-950",
+		);
+		assert.ok(
+			contrastRatio([dzLightInk[0], dzLightInk[1], dzLightInk[2]], [dzCanvas[0], dzCanvas[1], dzCanvas[2]]) < 4.5,
+			"Light --ink must fail contrast on Darkroom canvas",
+		);
+		assert.ok(dropzoneHtml.includes('data-radiology-darkroom="true"'));
+		assert.ok(dropzoneHtml.includes("bg-[var(--palette-graphite-950)]"));
 		assert.ok(dropzoneHtml.includes("text-[var(--palette-teal-300)]"));
-		assert.ok(dropzoneHtml.includes("text-[#f1f5f9]"), "Darkroom dropzone heading must stay bright in Light theme");
-		assert.equal(dropzoneHtml.includes("text-[var(--ink)]"), false, "Must not paint dark --ink text onto #090d0c darkroom canvas");
+		assert.ok(dropzoneHtml.includes("text-[var(--palette-graphite-100)]"), "Darkroom dropzone heading must stay bright in Light theme");
+		assert.equal(dropzoneHtml.includes("text-[var(--ink)]"), false, "Must not paint dark --ink text onto darkroom canvas");
 
 		const measHtml = renderToStaticMarkup(
 			<ImagingMeasurements

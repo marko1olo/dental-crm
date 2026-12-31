@@ -74,6 +74,7 @@ function getJournalOfdMeta(status: CashShiftOfdStatus): {
 	readonly label: string;
 	readonly printLabel: string;
 	readonly className: string;
+	readonly printClassName: string;
 	readonly icon: "delivered" | "pending" | "error" | "none";
 } {
 	if (status === "delivered") {
@@ -81,6 +82,7 @@ function getJournalOfdMeta(status: CashShiftOfdStatus): {
 			label: "ОФД: Доставлен ✓",
 			printLabel: "Смена закрыта · Z-отчёт передан в ОФД",
 			className: "text-[var(--success-ink)]",
+			printClassName: "text-[#15803d]",
 			icon: "delivered",
 		};
 	}
@@ -89,6 +91,7 @@ function getJournalOfdMeta(status: CashShiftOfdStatus): {
 			label: "ОФД: Ошибка",
 			printLabel: "Ошибка передачи Z-отчёта в ОФД",
 			className: "text-[var(--danger)]",
+			printClassName: "text-[#b91c1c]",
 			icon: "error",
 		};
 	}
@@ -97,13 +100,15 @@ function getJournalOfdMeta(status: CashShiftOfdStatus): {
 			label: "Не фискализировано",
 			printLabel: "Сформирован без передачи в ОФД",
 			className: "text-[var(--ink-muted)]",
+			printClassName: "text-slate-600",
 			icon: "none",
 		};
 	}
 	return {
 		label: "ОФД: Ожидает",
 		printLabel: "Z-отчёт ожидает подтверждения ОФД",
-		className: "text-amber-600 dark:text-amber-400",
+		className: "text-[var(--warn-fg)]",
+		printClassName: "text-[#92400e]",
 		icon: "pending",
 	};
 }
@@ -581,7 +586,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 								{(() => {
 									const ofdMeta = getJournalOfdMeta(activeShiftForPrint.shift.ofdStatus);
 									return (
-										<div className={`pt-2 text-center text-xs flex items-center justify-center gap-1 ${activeShiftForPrint.type === "Z" ? ofdMeta.className : "text-slate-600"}`}>
+										<div className={`pt-2 text-center text-xs flex items-center justify-center gap-1 ${activeShiftForPrint.type === "Z" ? ofdMeta.printClassName : "text-slate-600"}`}>
 											{activeShiftForPrint.type === "Z" ? (
 												ofdMeta.icon === "delivered" ? (
 													<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

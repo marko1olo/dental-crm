@@ -240,12 +240,12 @@ export function DicomServerConfigPanel({
 	const statusIsConnected = pingState.status === "connected";
 	const statusIsError = pingState.status === "error";
 	const badgeBorderColor = statusIsConnected
-		? "var(--primary)"
+		? "var(--primary-text)"
 		: statusIsError
 			? "var(--bad-fg)"
 			: "var(--line)";
 	const badgeTextColor = statusIsConnected
-		? "var(--primary)"
+		? "var(--primary-text)"
 		: statusIsError
 			? "var(--bad-fg)"
 			: "var(--muted)";

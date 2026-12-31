@@ -22,44 +22,44 @@ export const CbctHistogramPanel: React.FC<CbctHistogramPanelProps> = ({
 	return (
 		<div className="p-2.5 rounded-lg bg-[color-mix(in_srgb,var(--palette-graphite-900)_90%,transparent)] border border-[var(--palette-teal-400)]/30 flex flex-col gap-2 shadow-lg shrink-0">
 			{/* Header */}
-			<div className="flex items-center justify-between text-xs font-bold text-cyan-300">
+			<div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--palette-teal-300)]">
 				<span className="flex items-center gap-1.5">
-					<Activity className="w-3.5 h-3.5 text-cyan-400" />
-					ПАРАМЕТРЫ КЛКТ
+					<Activity className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" aria-hidden="true" />
+					Параметры КЛКТ
 				</span>
-				<span className="text-[10px] font-mono text-zinc-400">REALTIME</span>
+				<span className="text-[10px] font-mono font-normal text-[var(--palette-graphite-300)]">В реальном времени</span>
 			</div>
 
 			{/* Telemetry Key-Value String */}
 			<div
-				className="font-mono text-xs text-zinc-200 bg-black/60 p-2.5 rounded-md border border-zinc-800 break-all leading-relaxed"
+				className="font-mono text-xs text-[var(--palette-graphite-100)] bg-[var(--palette-graphite-950)]/80 p-2.5 rounded-md border border-[var(--palette-graphite-750)] break-all leading-relaxed"
 				data-testid="cbct-tuner-hud-string"
 			>
 				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] pb-1">
-					<span className="text-zinc-400">Ширина (WW):</span>
-					<span className="font-bold text-cyan-400">{params.windowWidth} HU</span>
+					<span className="text-[var(--palette-graphite-300)]">Ширина (WW):</span>
+					<span className="font-bold text-[var(--palette-teal-300)]">{params.windowWidth} HU</span>
 				</div>
 				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
-					<span className="text-zinc-400">Уровень (WL):</span>
-					<span className="font-bold text-cyan-400">{params.windowLevel} HU</span>
+					<span className="text-[var(--palette-graphite-300)]">Уровень (WL):</span>
+					<span className="font-bold text-[var(--palette-teal-300)]">{params.windowLevel} HU</span>
 				</div>
 				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
-					<span className="text-zinc-400">Гамма:</span>
-					<span className="font-bold text-amber-300">{params.gamma.toFixed(2)}</span>
+					<span className="text-[var(--palette-graphite-300)]">Гамма:</span>
+					<span className="font-bold text-[var(--darkroom-warn)]">{params.gamma.toFixed(2)}</span>
 				</div>
 				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
-					<span className="text-zinc-400">Soft-Knee (Эмаль):</span>
-					<span className="font-bold text-emerald-400">
-						{params.useSoftKnee ? `${params.softKneeCeiling}/255` : "ВЫКЛ (Линейно)"}
+					<span className="text-[var(--palette-graphite-300)]">Soft-Knee (эмаль):</span>
+					<span className="font-bold text-[var(--darkroom-ok)]">
+						{params.useSoftKnee ? `${params.softKneeCeiling}/255` : "Выкл. (линейно)"}
 					</span>
 				</div>
 				<div className="flex justify-between border-b border-[var(--palette-graphite-800)] py-1">
-					<span className="text-zinc-400">Отсечка воздуха:</span>
-					<span className="font-bold text-blue-400">{params.airCutoffHU} HU</span>
+					<span className="text-[var(--palette-graphite-300)]">Отсечка воздуха:</span>
+					<span className="font-bold text-[var(--darkroom-info)]">{params.airCutoffHU} HU</span>
 				</div>
 				<div className="flex justify-between pt-1">
-					<span className="text-zinc-400">Толщина среза:</span>
-					<span className="font-bold text-purple-400">
+					<span className="text-[var(--palette-graphite-300)]">Толщина среза:</span>
+					<span className="font-bold text-[var(--darkroom-violet)]">
 						{params.sliceThicknessMm <= 0.01
 							? "0.0 мм (нативный)"
 							: `${params.sliceThicknessMm.toFixed(1)} мм (${params.projectionMode})`}
@@ -70,8 +70,8 @@ export const CbctHistogramPanel: React.FC<CbctHistogramPanelProps> = ({
 			{/* Misch Bone Density Live Indicator */}
 			{densityInfo && (
 				<div className="p-2 rounded-md bg-[var(--palette-graphite-950)] border border-[var(--line)] flex items-center justify-between text-xs font-mono">
-					<span className="text-zinc-400 flex items-center gap-1">
-						<Gauge className="w-3.5 h-3.5 text-cyan-400" />
+					<span className="text-[var(--palette-graphite-300)] flex items-center gap-1">
+						<Gauge className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" aria-hidden="true" />
 						Курсор:
 					</span>
 					<span className={`font-bold ${densityInfo.colorClass}`}>
