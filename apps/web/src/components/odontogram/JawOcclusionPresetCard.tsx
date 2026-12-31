@@ -18,9 +18,9 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 			onClick={() => onSelect(preset.id)}
 			className={`p-3.5 rounded-xl border transition-all cursor-pointer select-none flex flex-col gap-1.5 touch-manipulation ${
 				isSelected
-					? "bg-indigo-500/10 dark:bg-indigo-950/40 border-indigo-500 ring-2 ring-indigo-500/30 shadow-xs"
+					? "bg-[var(--primary-soft)] border-[var(--primary)] ring-2 ring-[var(--primary-ring)] shadow-xs"
 					: preset.isNorm
-						? "bg-emerald-500/5 hover:bg-emerald-500/10 border-emerald-500/30"
+						? "bg-[var(--odontogram-paper)] hover:bg-[var(--odontogram-surface-hover)] border-[var(--ok-border)]"
 						: "bg-[var(--odontogram-paper)] hover:bg-[var(--odontogram-surface-hover)] border-[var(--odontogram-border-subtle)]"
 			}`}
 			data-testid={`jaw-preset-${preset.id}`}
@@ -30,13 +30,13 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 					<div
 						className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
 							isSelected
-								? "bg-indigo-600 border-indigo-600 text-white"
+								? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 								: preset.isNorm
-									? "border-emerald-500 text-emerald-600"
+									? "border-[var(--ok-border)] text-[var(--ok-fg)]"
 									: "border-[var(--odontogram-border)] text-transparent"
 						}`}
 					>
-						<Check size={12} />
+						<Check size={12} className="text-current shrink-0" />
 					</div>
 					<span className="text-sm font-black text-[var(--odontogram-ink)] truncate">
 						{preset.titleRu}
@@ -50,8 +50,10 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 						</span>
 					)}
 					{preset.isNorm && (
-						<span className="text-[11px] font-black px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-							Норма
+						<span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+							<span className="text-[11px] font-black px-2 py-0.5 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
+								Норма
+							</span>
 						</span>
 					)}
 				</div>

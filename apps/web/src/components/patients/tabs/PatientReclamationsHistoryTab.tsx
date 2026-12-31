@@ -296,8 +296,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				{/* Шапка раздела рекламаций */}
 				<div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap pb-3 border-b border-[var(--line)]">
 					<div className="flex items-center gap-3 min-w-0">
-						<div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-							<ShieldAlert className="w-5 h-5" />
+						<div className="w-10 h-10 rounded-xl bg-[var(--warn-bg)] text-[var(--warn-fg)] flex items-center justify-center shrink-0 border border-[var(--warn-border)]">
+							<ShieldAlert className="w-5 h-5 text-current shrink-0" />
 						</div>
 						<div className="min-w-0">
 							<div className="flex items-center gap-2 flex-wrap">
@@ -363,14 +363,14 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5">
 							<span className="text-[11px] font-semibold text-[var(--muted)]">На рассмотрении</span>
 							<div className="flex items-center gap-1.5">
-								<AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+								<AlertCircle className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 								<span className="text-sm font-black text-[var(--ink)]">{underReviewCount}</span>
 							</div>
 						</div>
 						<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5">
 							<span className="text-[11px] font-semibold text-[var(--muted)]">Урегулировано (0 ₽)</span>
 							<div className="flex items-center gap-1.5">
-								<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+								<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
 								<span className="text-sm font-black text-[var(--ink)]">{resolvedCount}</span>
 							</div>
 						</div>
@@ -387,11 +387,11 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				{isCreateFormOpen && (
 					<form
 						onSubmit={(e) => void handleCreateReclamation(e)}
-						className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-amber-500/40 shadow-xs flex flex-col gap-3 animate-in fade-in duration-150"
+						className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--warn-border)] shadow-xs flex flex-col gap-3 animate-in fade-in duration-150"
 					>
 						<div className="flex items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
-								<ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+								<ShieldAlert className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 								<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0">
 									Новая запись в реестр рекламаций и осложнений
 								</h4>
@@ -490,9 +490,9 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 
 				{/* Ошибка загрузки с кнопкой повтора */}
 				{loadError && (
-					<div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-950 dark:text-rose-100 flex items-center justify-between gap-3">
+					<div className="p-3.5 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] flex items-center justify-between gap-3">
 						<div className="flex items-center gap-2 min-w-0">
-							<AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+							<AlertTriangle className="w-4 h-4 text-current shrink-0" />
 							<span className="text-xs font-medium">{loadError}</span>
 						</div>
 						<DenteButton
@@ -500,7 +500,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							variant="secondary"
 							size="sm"
 							onClick={() => void fetchReclamations()}
-							className="border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+							className="border-[var(--bad-line)] text-[var(--bad-fg)] shrink-0"
 						>
 							Повторить
 						</DenteButton>
@@ -518,8 +518,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				{/* Пустой стейт: претензий нет */}
 				{!isLoading && !loadError && reclamations.length === 0 && (
 					<div className="py-8 px-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-center flex flex-col items-center gap-2.5">
-						<div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-							<ShieldCheck size={24} />
+						<div className="w-12 h-12 rounded-2xl bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center justify-center border border-[var(--ok-border)]">
+							<ShieldCheck size={24} className="text-current shrink-0" />
 						</div>
 						<h4 className="text-sm font-bold text-[var(--ink)] m-0">
 							Претензий и рекламаций по качеству не зафиксировано
@@ -543,15 +543,15 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 									className={`p-3.5 rounded-xl border transition-all ${
 										isResolved
 											? "bg-[var(--paper)] border-[var(--line)] opacity-90"
-											: "bg-amber-500/5 dark:bg-amber-950/10 border-amber-500/30 shadow-2xs"
+											: "bg-[var(--paper)] border-[var(--warn-border)] shadow-2xs"
 									}`}
 								>
 									<div className="flex items-start justify-between gap-2.5 flex-wrap sm:flex-nowrap">
 										<div className="flex items-start gap-2.5 min-w-0 flex-1">
 											{isResolved ? (
-												<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+												<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0 mt-0.5" />
 											) : (
-												<AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+												<AlertCircle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" />
 											)}
 											<div className="min-w-0 flex-1">
 												<div className="flex items-center gap-2 flex-wrap">
@@ -571,8 +571,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 													<span
 														className={`text-[10.5px] font-bold px-2 py-0.2 rounded-full border ${
 															isResolved
-																? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-																: "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40"
+																? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
+																: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 														}`}
 													>
 														{isResolved ? "Урегулировано" : "На рассмотрении"}
@@ -607,7 +607,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 													isResolved ? (
 														<RotateCcw className="w-3 h-3 shrink-0" />
 													) : (
-														<CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" />
+														<CheckCircle2 className="w-3 h-3 text-current shrink-0" />
 													)
 												}
 											>

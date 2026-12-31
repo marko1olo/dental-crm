@@ -33,8 +33,8 @@ export const PatientHeaderIdentity: React.FC<PatientHeaderIdentityProps> = ({
 				<div className="flex items-center gap-1.5 flex-wrap min-w-0">
 					<h2 className="text-sm sm:text-base font-bold text-[var(--ink)] leading-tight">{fullName}</h2>
 					{isActiveVisit && (
-						<span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold inline-flex items-center gap-1 shrink-0" title="Пациент сейчас на приёме">
-							<span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+						<span className="px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] text-xs font-semibold inline-flex items-center gap-1 shrink-0" title="Пациент сейчас на приёме">
+							<span className="w-1.5 h-1.5 rounded-full bg-[var(--ok-fg)] shrink-0" />
 							В клинике
 						</span>
 					)}

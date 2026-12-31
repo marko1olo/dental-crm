@@ -51,15 +51,15 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 							isTopup
 								? "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 								: isSpend
-									? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-									: "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+									? "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
+									: "bg-[var(--info-bg)] text-[var(--info-fg)]"
 						}`}
 					>
-						{isTopup && <ArrowUpRight className="w-4 h-4" />}
-						{isSpend && <ArrowDownRight className="w-4 h-4" />}
-						{isTransfer && <ArrowRightLeft className="w-4 h-4" />}
+						{isTopup && <ArrowUpRight className="w-4 h-4 text-current shrink-0" />}
+						{isSpend && <ArrowDownRight className="w-4 h-4 text-current shrink-0" />}
+						{isTransfer && <ArrowRightLeft className="w-4 h-4 text-current shrink-0" />}
 						{!isTopup && !isSpend && !isTransfer && (
-							<Receipt className="w-4 h-4" />
+							<Receipt className="w-4 h-4 text-current shrink-0" />
 						)}
 					</div>
 
@@ -82,11 +82,11 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 
 				<div className="text-left sm:text-right shrink-0">
 					<span
-						className={`text-sm font-bold block ${
+						className={`dente-money tabular-nums text-sm font-bold block ${
 							isTopup
 								? "text-[var(--teal-text)]"
 								: isSpend
-									? "text-rose-600 dark:text-rose-400"
+									? "text-[var(--bad-fg)]"
 									: "text-[var(--ink)]"
 						}`}
 					>

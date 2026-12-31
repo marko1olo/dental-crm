@@ -62,8 +62,8 @@ export const RepresentativeRelationshipChips: React.FC<RepresentativeRelationshi
 								<span
 									className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
 										isSelected
-											? "bg-white/20 text-white"
-											: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+											? "bg-[var(--primary-strong)] text-[var(--primary-fg)]"
+											: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]"
 									}`}
 								>
 									согласие

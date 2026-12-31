@@ -60,23 +60,34 @@ test("YandexCalendarSyncsWidget — readSyncItems handles empty, valid, and unre
 test("YandexCalendarSyncsWidget — syncStatusBadge maps statuses with design tokens and zero raw hex", () => {
 	const synced = syncStatusBadge("synced");
 	assert.equal(synced.label, "Синхронизировано");
-	assert.ok(synced.className.includes("emerald"));
+	assert.ok(synced.className.includes("var(--ok-bg)"));
+	assert.ok(synced.className.includes("var(--ok-fg)"));
+	assert.ok(synced.className.includes("var(--ok-border)"));
+	assert.equal(/emerald|rose|amber/.test(synced.className), false);
 
 	const error = syncStatusBadge("error");
 	assert.equal(error.label, "Ошибка синхронизации");
-	assert.ok(error.className.includes("rose"));
+	assert.ok(error.className.includes("var(--bad-bg)"));
+	assert.ok(error.className.includes("var(--bad-fg)"));
+	assert.ok(error.className.includes("var(--bad-line)"));
+	assert.equal(/emerald|rose|amber/.test(error.className), false);
 
 	const pending = syncStatusBadge("pending");
 	assert.equal(pending.label, "Ожидает синхронизации");
-	assert.ok(pending.className.includes("amber"));
+	assert.ok(pending.className.includes("var(--warn-bg)"));
+	assert.ok(pending.className.includes("var(--warn-fg)"));
+	assert.ok(pending.className.includes("var(--warn-border)"));
+	assert.equal(/emerald|rose|amber/.test(pending.className), false);
 
 	const unknown = syncStatusBadge("wat");
 	assert.equal(unknown.label, "Статус неизвестен");
+	assert.equal(/var\(--[\w-]+\s*,/.test(unknown.className), false);
 
 	const notConfigured = syncStatusBadge("not_configured");
 	assert.equal(notConfigured.label, "Не настроено");
-	assert.ok(!notConfigured.className.includes("emerald"));
-	assert.ok(!notConfigured.className.includes("rose"));
+	assert.equal(notConfigured.className.includes("var(--ok-bg)"), false);
+	assert.equal(notConfigured.className.includes("var(--bad-bg)"), false);
+	assert.equal(/emerald|rose|amber/.test(notConfigured.className), false);
 });
 
 test("YandexCalendarSyncsWidget — parseYandexNotConfiguredPayload parses 501 auth/sync responses and scrubs env names", () => {

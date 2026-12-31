@@ -57,13 +57,13 @@ export function TimelineHeader({ order, collision, clinicTimezone, onClose }: Ti
 
 			{collision.hasCollision && (
 				<div
-					className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-start gap-2 text-xs text-amber-950 dark:text-amber-100"
+					className="p-2.5 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-border)] flex items-start gap-2 text-xs text-[var(--warn-fg)]"
 					data-testid="timeline-fitting-collision-alert"
 				>
-					<AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+					<AlertTriangle className="w-4 h-4 text-current shrink-0 mt-0.5" />
 					<div className="min-w-0">
 						<div className="font-bold text-xs">Коллизия в расписании визитов</div>
-						<div className="text-[11px] text-amber-900/80 dark:text-amber-300/80">
+						<div className="text-[11px] text-[var(--ink)]">
 							{collision.warningRu || "Визит на примерку назначен раньше расчетной готовности работы в лаборатории."}
 						</div>
 					</div>

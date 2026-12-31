@@ -37,7 +37,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 				</div>
 				<div className="flex flex-wrap items-center gap-2 shrink-0">
 					{state.dirty && (
-						<span className="text-xs px-2.5 py-1 rounded-lg border border-amber-600/30 dark:border-amber-400/30 bg-amber-500/15 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 font-semibold">
+						<span className="text-xs px-2.5 py-1 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-fg)] font-semibold">
 							Есть изменения
 						</span>
 					)}
@@ -89,7 +89,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 			) : null}
 
 			{state.error && (
-				<p className="mb-3 text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+				<p className="mb-3 text-xs text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-line)] rounded-xl px-3 py-2">
 					{state.error}
 				</p>
 			)}

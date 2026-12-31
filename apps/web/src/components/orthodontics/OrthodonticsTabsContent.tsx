@@ -31,6 +31,7 @@ import { CephCollageStudioPanel } from "./CephCollageStudioPanel";
 import { OrthoRemoteInboxView } from "./OrthoRemoteInboxView";
 import { OrthoPhotoTimelapseStudio } from "./OrthoPhotoTimelapseStudio";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -782,7 +783,8 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										{isTemplateLandmarks ? (
 											<span
 												data-testid="ceph-template-mode-badge"
-												className="inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 whitespace-nowrap"
+												style={DARKROOM_TOKEN_SCOPE}
+												className="inline-flex items-center rounded-md border border-[var(--warn-border)] bg-[var(--warn-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warn-fg)] whitespace-nowrap"
 											>
 												Шаблонная разметка (укажите точки)
 											</span>

@@ -78,14 +78,14 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 										<Clock size={13} className="text-[var(--teal-text)]" />
 										<span>{dateStr} в {timeStr}</span>
 									</div>
-									<span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${appt.status === "completed" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30" : appt.status === "in_treatment" ? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)] animate-pulse" : "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]"}`}>
+									<span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${appt.status === "completed" ? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]" : appt.status === "in_treatment" ? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)]" : "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]"}`}>
 										{statusRu}
 									</span>
 								</div>
 
 								{appt.reason && <p className="text-xs text-[var(--ink)] m-0 font-medium line-clamp-2">{appt.reason}</p>}
 
-								<div className="flex items-center justify-between pt-1 border-t border-[var(--line-subtle,#f1f5f9)] text-xs">
+								<div className="flex items-center justify-between pt-1 border-t border-[var(--line-subtle)] text-xs">
 									{appt.doctorFullName?.trim() ? <span className="text-[var(--muted)] text-[11px]">Врач: {appt.doctorFullName.trim()}</span> : <span />}
 									<DenteButton
 										type="button"

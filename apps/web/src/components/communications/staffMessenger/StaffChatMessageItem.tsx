@@ -37,13 +37,13 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 					) : null}
 					{isPing && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-[var(--teal-soft)] text-[var(--teal-text)]">Интерком</span>}
 					{isUrgent && (
-						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center gap-1">
-							<AlertTriangle size={10} /> Срочно
+						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] inline-flex items-center gap-1">
+							<AlertTriangle size={10} className="text-current shrink-0" /> Срочно
 						</span>
 					)}
 					{isCritical && (
-						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-rose-500/30 text-rose-800 dark:text-rose-200 flex items-center gap-1">
-							<ShieldAlert size={10} /> Экстренно
+						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] inline-flex items-center gap-1">
+							<ShieldAlert size={10} className="text-current shrink-0" /> Экстренно
 						</span>
 					)}
 				</div>
@@ -69,11 +69,11 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 							<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 								<span>{m.patientAttachment.fullName}</span>
 								{m.patientAttachment.hasAllergyAlert && (
-									<span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-800 dark:text-rose-300 font-bold">Аллергия</span>
+									<span className="text-[9px] px-1 py-0.2 rounded bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] font-bold">Аллергия</span>
 								)}
 							</div>
 							{(m.patientAttachment.cabinetNumber || m.patientAttachment.doctorName) && (
-								<div className="text-[10px] text-slate-500 dark:text-slate-400">
+								<div className="text-[10px] text-[var(--ink-muted)]">
 									{m.patientAttachment.cabinetNumber && (
 										<span>
 											{m.patientAttachment.cabinetNumber}
@@ -109,9 +109,9 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 							{m.intercomAcks.map((ack, idx) => (
 								<span
 									key={idx}
-									className="inline-flex items-center gap-1 text-[11px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md font-semibold"
+									className="inline-flex items-center gap-1 text-[11px] bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-fg)] px-2 py-0.5 rounded-md font-semibold"
 								>
-									<CheckCheck size={12} />
+									<CheckCheck size={12} className="text-current shrink-0" />
 									<span>
 										{ack.staffName.trim() ? `${ack.staffName}: ` : ""}
 										{ack.ackType === "on_my_way" ? "Иду! (1 мин)" : "Буду через 3-5 мин"}

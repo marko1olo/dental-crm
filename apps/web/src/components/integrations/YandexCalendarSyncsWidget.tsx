@@ -325,7 +325,7 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Требуется переподключение",
 			className:
-				"bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/40",
+				"bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]",
 			needsReauth: true,
 		};
 	}
@@ -333,7 +333,7 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Нет связи с сервисом",
 			className:
-				"bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+				"bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]",
 			retryable: true,
 		};
 	}
@@ -347,7 +347,7 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Синхронизировано",
 			className:
-				"bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
+				"bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]",
 		};
 	}
 	if (
@@ -358,7 +358,7 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Ошибка синхронизации",
 			className:
-				"bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+				"bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]",
 			retryable: true,
 		};
 	}
@@ -370,7 +370,7 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Ожидает синхронизации",
 			className:
-				"bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+				"bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]",
 		};
 	}
 	if (
@@ -380,13 +380,13 @@ export function syncStatusBadge(status: string): {
 		return {
 			label: "Не настроено",
 			className:
-				"bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink-muted,#64748b)] border border-[var(--line,#e2e8f0)]",
+				"bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]",
 		};
 	}
 	return {
 		label: "Статус неизвестен",
 		className:
-			"bg-[var(--paper-soft,#f1f5f9)] text-[var(--muted,#64748b)] border border-[var(--line,#e2e8f0)]",
+			"bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]",
 	};
 }
 
@@ -517,18 +517,18 @@ export function stateCopy(state: YandexLoadState): {
 }
 
 const TONE_ICON: Record<"neutral" | "info" | "warning" | "danger", string> = {
-	neutral: "text-[var(--muted,#64748b)]",
-	info: "text-sky-500",
-	warning: "text-amber-500",
-	danger: "text-rose-500",
+	neutral: "text-[var(--ink-muted)]",
+	info: "text-[var(--info-fg)]",
+	warning: "text-[var(--warn-fg)]",
+	danger: "text-[var(--bad-fg)]",
 };
 
 const TONE_HEADLINE: Record<"neutral" | "info" | "warning" | "danger", string> =
 	{
 		neutral: "text-[var(--ink)]",
 		info: "text-[var(--ink)]",
-		warning: "text-amber-800 dark:text-amber-300",
-		danger: "text-rose-800 dark:text-rose-300",
+		warning: "text-[var(--warn-fg)]",
+		danger: "text-[var(--bad-fg)]",
 	};
 
 export interface YandexCalendarSyncsWidgetProps {
@@ -959,14 +959,14 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					>
 						{copy.headline}
 					</p>
-					<p className="m-0 mt-1 text-xs text-[var(--muted,#64748b)] break-words">
+					<p className="m-0 mt-1 text-xs text-[var(--ink-muted)] break-words">
 						{copy.detail}
 					</p>
 				</div>
 			</div>
 
 			{/* Панель настроек синхронизации (горизонт 8 дней, таймзоны, коллизии) */}
-			<div className="mt-3.5 pt-3 border-t border-[var(--line,#e2e8f0)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+			<div className="mt-3.5 pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
 				<div className="flex items-center gap-2 flex-wrap">
 					{/* Переключатель часового пояса */}
 					<DenteSegmented<"MSK" | "local">
@@ -994,7 +994,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 							data-testid="yandex-calendar-export-only-chip"
 							className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center shrink-0 bg-[var(--paper-soft)] text-[var(--ink)]"
 						>
-							<Info className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />
+							<Info className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
 							<span>Только выгрузка из DENTE</span>
 						</span>
 					) : (
@@ -1006,13 +1006,13 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 							onClick={() => setCollisionGuardEnabled((prev) => !prev)}
 							className={
 								collisionGuardEnabled
-									? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+									? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"
 									: ""
 							}
 							title="Исключение перекрывающихся слотов расписания перед выгрузкой"
 							leftIcon={
 								<ShieldCheck
-									className={`w-4 h-4 shrink-0 ${collisionGuardEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`}
+									className="w-4 h-4 text-current shrink-0"
 								/>
 							}
 						>
@@ -1086,13 +1086,13 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 			{showIcsFallback && (
 				<div
 					data-testid="yandex-calendar-ics-banner"
-					className="mt-3 rounded-lg bg-[var(--paper-soft,#f8fafc)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+					className="mt-3 rounded-lg bg-[var(--paper-soft)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
 				>
 					<div className="min-w-0">
 						<div className="font-semibold text-[var(--ink)]">
 							Подписка по ссылке
 						</div>
-						<p className="m-0 mt-0.5 text-[var(--muted,#64748b)]">
+						<p className="m-0 mt-0.5 text-[var(--ink-muted)]">
 							Добавьте ссылку в Яндекс Календарь, чтобы видеть время приёмов без данных о лечении.
 						</p>
 					</div>
@@ -1157,7 +1157,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 
 			{/* Плоский список подключённых календарей (БЕЗ МАТРЁШЕК, глубина <= 1) */}
 			{items.length > 0 && (
-				<div className="divide-y divide-[var(--line,#e2e8f0)] border-t border-[var(--line,#e2e8f0)] mt-3">
+				<div className="divide-y divide-[var(--line)] border-t border-[var(--line)] mt-3">
 					{items.map((item) => {
 						const itemNeedsReauth = isItemReauthRequired(item);
 						const badge = syncStatusBadge(itemNeedsReauth ? "reauth_required" : item.syncStatus);
@@ -1170,9 +1170,9 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 									<div className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-tight">
 										{item.doctorName}
 									</div>
-									<div className="text-[11px] text-[var(--muted,#64748b)] mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
+									<div className="text-[11px] text-[var(--ink-muted)] mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
 										<span>
-											Календарь: <span className="font-mono text-amber-700 dark:text-amber-300 font-semibold">{item.yandexCalendarId}</span>
+											Календарь: <span className="font-mono text-[var(--warn-fg)] font-semibold">{item.yandexCalendarId}</span>
 										</span>
 										<span>Слоты: 8 дней (наложения исключены)</span>
 										{item.lastSyncedAt && (
@@ -1182,7 +1182,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 										)}
 									</div>
 									{itemNeedsReauth && (
-										<p className="m-0 mt-1 text-xs text-amber-800 dark:text-amber-300">
+										<p className="m-0 mt-1 text-xs text-[var(--warn-fg)]">
 											{item.statusMessageRu ??
 												"Срок доступа к календарю истёк. Подключите его заново, чтобы расписание снова обновлялось."}
 										</p>

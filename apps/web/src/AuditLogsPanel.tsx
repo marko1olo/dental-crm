@@ -412,8 +412,8 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ visibility }) =>
 								<span
 									className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap ${
 										isHighDiscount
-											? "text-rose-800 dark:text-rose-200 bg-rose-500/10 border-rose-500/30"
-											: "text-[var(--primary-text)] bg-teal-500/10 border-teal-500/30"
+											? "text-[var(--bad-fg)] bg-[var(--bad-bg)] border-[var(--bad-line)]"
+											: "text-[var(--primary-text)] bg-[var(--teal-surface)] border-[var(--teal-border)]"
 									}`}
 								>
 									Скидка {event.discountPercent}%
@@ -469,7 +469,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ visibility }) =>
 					>
 						{event.oldState ? (
 							<div className="text-[var(--ink)]">
-								<span className="font-semibold text-rose-700 dark:text-rose-300">
+								<span className="font-semibold text-[var(--bad-fg)]">
 									Было:{" "}
 								</span>
 								<span>{formatStateSummary(event.oldState)}</span>
@@ -587,7 +587,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ visibility }) =>
 						data-testid="audit-logs-discount-50-chip"
 						className={`rounded-full max-md:min-h-[44px] px-3 whitespace-nowrap ${
 							highDiscountActive
-								? "border-rose-500/60 bg-rose-500/15 text-rose-800 dark:text-rose-200"
+								? "border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 								: ""
 						}`}
 					>

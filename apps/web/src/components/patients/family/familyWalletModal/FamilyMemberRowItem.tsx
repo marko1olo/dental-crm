@@ -43,7 +43,7 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 								{member.fullName}
 							</span>
 							{isHead && (
-								<span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300">
+								<span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
 									Глава
 								</span>
 							)}
@@ -92,10 +92,10 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 						aria-label={`Переключить права списания для ${member.fullName}`}
 						className={`rounded-xl whitespace-nowrap ${
 							canSpend
-								? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+								? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90"
 								: "text-[var(--muted)]"
 						}`}
-						leftIcon={canSpend ? <UserCheck className="w-3.5 h-3.5 shrink-0" /> : <UserX className="w-3.5 h-3.5 shrink-0" />}
+						leftIcon={canSpend ? <UserCheck className="w-3.5 h-3.5 text-current shrink-0" /> : <UserX className="w-3.5 h-3.5 text-current shrink-0" />}
 					>
 						<span>{canSpend ? "Списание разрешено" : "Списание закрыто"}</span>
 					</DenteButton>
@@ -108,9 +108,9 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 							onClick={() => onRemoveMember(member.id)}
 							title={`Исключить ${member.fullName} из семьи`}
 							aria-label={`Исключить ${member.fullName} из семьи`}
-							className="h-8 w-8 p-0 rounded-xl text-[var(--muted)] hover:text-rose-600 hover:border-rose-500/30 shrink-0"
+							className="h-8 w-8 p-0 rounded-xl text-[var(--muted)] hover:text-[var(--bad-fg)] hover:border-[var(--bad-line)] shrink-0"
 							data-testid={`btn-remove-family-member-${member.id}`}
-							leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+							leftIcon={<Trash2 className="w-3.5 h-3.5 text-current shrink-0" />}
 						/>
 					)}
 				</div>

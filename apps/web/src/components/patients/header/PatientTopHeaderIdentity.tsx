@@ -103,17 +103,17 @@ export function PatientTopHeaderIdentity({
 						{fullName}
 					</h2>
 					{isActiveVisit && (
-						<span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0">
-							<span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+						<span className="px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0">
+							<span className="w-1.5 h-1.5 rounded-full bg-[var(--ok-fg)] shrink-0" />
 							В клинике
 						</span>
 					)}
 					{allergyText ? (
 						<span
-							className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold inline-flex items-center gap-1 max-w-full min-w-0 break-words whitespace-normal leading-snug"
+							className="px-2 py-0.5 rounded-md bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] text-xs font-semibold inline-flex items-center gap-1 max-w-full min-w-0 break-words whitespace-normal leading-snug"
 							title={`Аллергический статус: ${allergyText}`}
 						>
-							<ShieldAlert size={12} className="shrink-0" />
+							<ShieldAlert size={12} className="text-current shrink-0" />
 							<span className="min-w-0 break-words">{allergyText}</span>
 						</span>
 					) : null}
