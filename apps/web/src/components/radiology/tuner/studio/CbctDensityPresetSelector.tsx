@@ -31,8 +31,8 @@ export const CbctDensityPresetSelector: React.FC<CbctDensityPresetSelectorProps>
 				onClick={() => onApplyPreset(p.id)}
 				className={`p-2 h-auto min-h-[44px] flex-col items-stretch justify-center text-left text-xs font-semibold gap-0 ${
 					isSelected
-						? "bg-cyan-950/80 text-cyan-200 border-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.3)] font-bold hover:bg-cyan-950"
-						: "bg-zinc-900 text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:bg-zinc-800"
+						? "bg-[var(--teal-soft)] text-[var(--palette-teal-200)] border-[var(--palette-teal-400)] shadow-[0_0_8px_rgba(45,212,191,0.25)] font-bold hover:bg-[var(--teal-soft)]"
+						: "bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-200)] border-[var(--line)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
 				}`}
 				data-testid={`cbct-preset-btn-${p.id}`}
 				title={p.description}

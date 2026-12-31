@@ -25,7 +25,7 @@
 }
 
 .ct-planning-export-missing p {
-	color: #ffd1d0;
+	color: var(--bad-fg);
 }
 
 .ct-planning-implant-fit-card.selected {
@@ -43,7 +43,7 @@
 	background: rgba(215, 255, 246, 0.08);
 	border: 1px solid rgba(215, 255, 246, 0.14);
 	border-radius: 999px;
-	color: #d7fff6;
+	color: var(--palette-teal-100);
 	font-size: 11px;
 	font-style: normal;
 	font-weight: 850;

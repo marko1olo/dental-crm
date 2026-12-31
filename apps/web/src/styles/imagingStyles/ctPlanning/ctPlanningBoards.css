@@ -50,13 +50,13 @@
 }
 
 .ct-planning-plan-board article {
-	border-left: 3px solid #77d7c7;
+	border-left: 3px solid var(--palette-teal-300);
 }
 
 .ct-planning-workflow strong,
 .ct-planning-plan-board strong,
 .ct-planning-metric-grid strong {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	line-height: 1.25;
 }
@@ -67,7 +67,7 @@
 .ct-planning-plan-board p,
 .ct-planning-metric-grid p,
 .ct-planning-metric-grid small {
-	color: #c4eee8;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 800;
 	line-height: 1.35;
@@ -77,7 +77,7 @@
 
 .ct-planning-plan-board span,
 .ct-planning-metric-grid span {
-	color: #9fd8d0;
+	color: var(--palette-teal-300);
 	font-size: 11px;
 	font-weight: 950;
 }

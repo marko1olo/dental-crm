@@ -21,7 +21,7 @@
 .ct-planning-workflow-issues em {
 	border: 1px solid rgba(215, 255, 246, 0.14);
 	border-radius: 999px;
-	color: #d7fff6;
+	color: var(--palette-teal-100);
 	font-size: 11px;
 	font-style: normal;
 	font-weight: 900;
@@ -32,20 +32,20 @@
 .ct-planning-active-artifact-chips em.blocked,
 .ct-planning-export-scenario-artifacts em.blocked {
 	border-color: rgba(240, 180, 75, 0.42);
-	color: #ffe2a8;
+	color: var(--warn-fg);
 }
 
 .ct-planning-active-artifact-chips em.draft,
 .ct-planning-export-scenario-artifacts em.draft {
 	border-color: rgba(119, 215, 199, 0.34);
-	color: #c4eee8;
+	color: var(--palette-graphite-200);
 }
 
 .ct-planning-active-action-artifacts button {
 	background: rgba(119, 215, 199, 0.12);
 	border: 1px solid rgba(119, 215, 199, 0.4);
 	border-radius: 8px;
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	cursor: pointer;
 	font-size: 12px;
 	font-weight: 950;

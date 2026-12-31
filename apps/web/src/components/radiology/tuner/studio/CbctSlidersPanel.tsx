@@ -69,7 +69,7 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 			/>
 
 			{/* 4. Soft-Knee Enamel Compression */}
-			<div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
+			<div className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-[var(--palette-graphite-900)] border border-[var(--line)]">
 				<div className="flex items-center justify-between text-xs gap-2">
 					<DenteCheckbox
 						label="Потолок эмали (Soft-Knee)"
@@ -115,7 +115,7 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 			/>
 
 			{/* 6. Slice Thickness & Projection Mode */}
-			<div className="flex flex-col gap-2 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
+			<div className="flex flex-col gap-2 p-2.5 rounded-lg bg-[var(--palette-graphite-900)] border border-[var(--line)]">
 				<DenteSlider
 					label="Толщина среза / Слой ОПТГ"
 					min={1.0}
@@ -142,8 +142,8 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 								onClick={() => onSetParams((p) => ({ ...p, projectionMode: mode }))}
 								className={`py-2 px-2 h-auto min-h-[44px] rounded-md text-[11px] font-semibold ${
 									params.projectionMode === mode
-										? "bg-purple-950/70 text-purple-200 border-purple-400 font-bold shadow-[0_0_8px_rgba(168,85,247,0.3)] hover:bg-purple-950"
-										: "bg-zinc-800/80 text-zinc-400 border-zinc-750 hover:text-zinc-200 hover:bg-zinc-800"
+										? "bg-[var(--teal-soft)] text-[var(--palette-teal-200)] border-[var(--palette-teal-400)] font-bold shadow-[0_0_8px_rgba(45,212,191,0.25)] hover:bg-[var(--teal-soft)]"
+										: "bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-300)] border-[var(--line)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"
 								}`}
 								data-testid={`cbct-tuner-mode-${mode}`}
 							>
@@ -158,7 +158,7 @@ export const CbctSlidersPanel: React.FC<CbctSlidersPanelProps> = ({
 			</div>
 
 			{/* 7. Invert Colors (X-ray Negative) */}
-			<div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
+			<div className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--palette-graphite-900)] border border-[var(--line)]">
 				<span className="text-xs text-zinc-300 font-semibold">Инверсия цвета (Рентген):</span>
 				<DenteButton
 					variant="secondary"

@@ -27,7 +27,7 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 					variant="ghost"
 					size="sm"
 					onClick={(e) => { e.stopPropagation(); onToggleMaximize(); }}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-900)_90%,transparent)] backdrop-blur-sm hover:bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-300)] hover:text-[var(--palette-teal-300)] hover:border-[var(--palette-teal-400)]/50 border border-[var(--line-strong)] shadow-xs"
 					title={isMaximized ? "Свернуть квадрант в сетку (двойной клик)" : "Развернуть квадрант на весь экран (двойной клик)"}
 					data-testid={isMaximized ? `btn-viewport-collapse-${viewportType}` : `btn-viewport-expand-${viewportType}`}
 					data-legacy-testid={`cbct-maximize-${viewportType}-btn`}
@@ -49,7 +49,7 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 					variant="ghost"
 					size="sm"
 					onClick={(e) => { e.stopPropagation(); onResetView(); }}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-zinc-900/90 backdrop-blur-sm hover:bg-zinc-800 text-zinc-400 hover:text-cyan-300 hover:border-cyan-500/50 border border-zinc-700/80 shadow-xs"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] max-w-[28px] max-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-900)_90%,transparent)] backdrop-blur-sm hover:bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-300)] hover:text-[var(--palette-teal-300)] hover:border-[var(--palette-teal-400)]/50 border border-[var(--line-strong)] shadow-xs"
 					title="Сбросить позицию среза: поворот 0.0°, масштаб 1.0x, перекрестие по центру"
 					data-testid={`cbct-reset-view-${viewportType}-btn`}
 					aria-label="Сбросить позицию среза"
@@ -64,12 +64,12 @@ export const ViewportTopRightControls: React.FC<ViewportTopRightControlsProps> =
 					variant="ghost"
 					size="sm"
 					onClick={(e) => { e.stopPropagation(); onResetAngle?.(); }}
-					className={`h-7 min-h-[28px] max-h-[28px] max-md:h-11 max-md:max-h-[44px] px-2 py-0.5 rounded-md bg-zinc-900/95 hover:bg-zinc-800 backdrop-blur-sm text-xs font-mono font-bold border ${
+					className={`h-7 min-h-[28px] max-h-[28px] max-md:h-11 max-md:max-h-[44px] px-2 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--palette-graphite-900)_95%,transparent)] hover:bg-[var(--palette-graphite-800)] backdrop-blur-sm text-xs font-mono font-bold border ${
 						isRotating
-							? "border-cyan-400 text-cyan-200 ring-1 ring-cyan-400/50 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.4)]"
+							? "border-[var(--palette-teal-400)] text-[var(--palette-teal-200)] ring-1 ring-[var(--palette-teal-400)]/50 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.4)]"
 							: isHandleHovered
-								? "border-cyan-400 text-cyan-400 shadow-cyan-950/40"
-								: "border-cyan-500/50 hover:border-cyan-400 text-cyan-400 hover:text-cyan-200"
+								? "border-[var(--palette-teal-400)] text-[var(--palette-teal-300)] shadow-md"
+								: "border-[var(--palette-teal-400)]/50 hover:border-[var(--palette-teal-400)] text-[var(--palette-teal-300)] hover:text-[var(--palette-teal-200)]"
 					} shadow-md gap-1`}
 					title={`Угол поворота: ${obliqueAngleDeg > 0 ? "+" : ""}${obliqueAngleDeg.toFixed(1)}° (Нажмите для сброса в 0.0°)`}
 					data-testid={`cbct-reset-angle-badge-${viewportType}`}

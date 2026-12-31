@@ -17,7 +17,7 @@ import { CbctColormapFlyout } from "../CbctColormapFlyout";
 import { CbctViewportRulerToolbar } from "../mpr/CbctViewportRulerToolbar";
 
 describe("CBCT Dark Cockpit & Anti-Blinding UI Inquisition", () => {
-	it("1. CbctTunerPlayground renders dark cockpit container and all 6 colored sliders without bg-zinc-800 blocks", () => {
+	it("1. CbctTunerPlayground renders dark cockpit container and all 6 colored sliders without raw slate/zinc slider blocks", () => {
 		const html = renderToStaticMarkup(React.createElement(CbctTunerPlayground, { isOpen: true }));
 
 		assert.ok(html.includes("cbct-dark-cockpit"));

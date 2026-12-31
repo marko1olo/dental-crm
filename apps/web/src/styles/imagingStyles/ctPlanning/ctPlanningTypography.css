@@ -20,7 +20,7 @@
 	.ct-planning-export-missing, .ct-planning-artifact-summary,
 	.ct-planning-artifact-card
 ) span {
-	color: #9fd8d0;
+	color: var(--palette-teal-300);
 	font-size: 11px;
 	font-weight: 950;
 	line-height: 1.2;
@@ -40,13 +40,13 @@
 	.ct-planning-export-card, .ct-planning-artifact-summary,
 	.ct-planning-artifact-card
 ) strong {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	line-height: 1.25;
 }
 
 .ct-planning-export-card b {
-	color: #77d7c7;
+	color: var(--teal-text);
 	font-size: 12px;
 	line-height: 1.25;
 }
@@ -56,7 +56,7 @@
 	background: rgba(119, 215, 199, 0.14);
 	border: 1px solid rgba(119, 215, 199, 0.32);
 	border-radius: 8px;
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	cursor: pointer;
 	display: inline-flex;
 	font-size: 12px;
@@ -88,7 +88,7 @@
 	.ct-planning-export-missing, .ct-planning-artifact-summary,
 	.ct-planning-artifact-card
 ) :is(p, small, em) {
-	color: #c4eee8;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-style: normal;
 	font-weight: 800;
@@ -98,5 +98,5 @@
 }
 
 .ct-planning-task em {
-	color: #ffe5aa;
+	color: var(--warn-fg);
 }

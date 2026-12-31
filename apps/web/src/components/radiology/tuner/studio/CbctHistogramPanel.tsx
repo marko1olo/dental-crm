@@ -20,7 +20,7 @@ export const CbctHistogramPanel: React.FC<CbctHistogramPanelProps> = ({
 	const densityInfo = cursorHU !== null ? classifyBoneDensityMisch(cursorHU) : null;
 
 	return (
-		<div className="p-2.5 rounded-lg bg-zinc-900/90 border border-cyan-500/30 flex flex-col gap-2 shadow-lg shrink-0">
+		<div className="p-2.5 rounded-lg bg-[color-mix(in_srgb,var(--palette-graphite-900)_90%,transparent)] border border-[var(--palette-teal-400)]/30 flex flex-col gap-2 shadow-lg shrink-0">
 			{/* Header */}
 			<div className="flex items-center justify-between text-xs font-bold text-cyan-300">
 				<span className="flex items-center gap-1.5">
@@ -69,7 +69,7 @@ export const CbctHistogramPanel: React.FC<CbctHistogramPanelProps> = ({
 
 			{/* Misch Bone Density Live Indicator */}
 			{densityInfo && (
-				<div className="p-2 rounded-md bg-zinc-950 border border-zinc-800 flex items-center justify-between text-xs font-mono">
+				<div className="p-2 rounded-md bg-[var(--palette-graphite-950)] border border-[var(--line)] flex items-center justify-between text-xs font-mono">
 					<span className="text-zinc-400 flex items-center gap-1">
 						<Gauge className="w-3.5 h-3.5 text-cyan-400" />
 						Курсор:

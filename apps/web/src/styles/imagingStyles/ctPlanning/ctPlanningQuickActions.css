@@ -18,7 +18,7 @@
 .ct-planning-quick-action {
 	background: rgba(234, 255, 250, 0.07);
 	border: 1px solid rgba(215, 255, 246, 0.14);
-	border-left: 3px solid #77d7c7;
+	border-left: 3px solid var(--palette-teal-300);
 	border-radius: 8px;
 	color: inherit;
 	cursor: pointer;
@@ -40,13 +40,13 @@
 
 .ct-planning-quick-action.locked,
 .ct-planning-quick-action:disabled {
-	border-left-color: #f0b44b;
+	border-left-color: var(--warn-fg);
 	cursor: not-allowed;
 	opacity: 0.72;
 }
 
 .ct-planning-quick-action span {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 13px;
 	font-weight: 900;
 	line-height: 1.2;
@@ -55,7 +55,7 @@
 
 .ct-planning-quick-action strong,
 .ct-planning-quick-action small {
-	color: #b7dcd7;
+	color: var(--palette-graphite-200);
 	font-size: 11px;
 	font-weight: 850;
 	line-height: 1.3;

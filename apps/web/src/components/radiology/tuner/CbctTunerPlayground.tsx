@@ -50,7 +50,7 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 			data-cbct-cockpit="true"
 			data-theme="dark"
 			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
-			className="fixed inset-0 z-[100] flex flex-col bg-black text-zinc-100 select-none overflow-hidden font-sans cbct-dark-cockpit"
+			className="fixed inset-0 z-[100] flex flex-col bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] select-none overflow-hidden font-sans cbct-dark-cockpit"
 		>
 			<CbctTunerHeader
 				patients={state.patients}
@@ -108,7 +108,7 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 						state.mobileSection === "controls"
 							? "flex fixed inset-x-0 bottom-0 top-12 z-30 lg:static lg:top-0 lg:z-auto"
 							: "hidden lg:flex"
-					} w-full lg:w-96 bg-zinc-950 border-t lg:border-t-0 lg:border-l border-zinc-800 flex-col shrink-0 overflow-y-auto p-3 gap-3`}
+					} w-full lg:w-96 bg-[var(--palette-graphite-950)] border-t lg:border-t-0 lg:border-l border-[var(--line)] flex-col shrink-0 overflow-y-auto p-3 gap-3`}
 				>
 					{/* Mobile Sheet Drag Handle Indicator (Apple HIG) */}
 					<div className="flex lg:hidden flex-col items-center pt-1 pb-2 shrink-0">

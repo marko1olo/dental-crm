@@ -4,6 +4,13 @@
    Mandate 8b: Strictly <= 120 lines. Root suite, head, ready/locked badges.
    ========================================================================== */
 .ct-planning-suite {
+	--teal-text: var(--palette-teal-300);
+	--teal-soft: rgba(45, 212, 191, 0.16);
+	--teal-surface: rgba(45, 212, 191, 0.1);
+	--warn-fg: #fbbf24;
+	--warn-bg: rgba(251, 191, 36, 0.14);
+	--bad-fg: #fca5a5;
+	--bad-bg: rgba(248, 113, 113, 0.15);
 	background: rgba(234, 255, 250, 0.06);
 	border: 1px solid rgba(215, 255, 246, 0.16);
 	border-radius: 8px;
@@ -13,7 +20,7 @@
 }
 
 .ct-planning-suite.compact {
-	background: #102a2b;
+	background: var(--palette-graphite-850);
 }
 
 .ct-planning-suite-head {
@@ -30,13 +37,13 @@
 }
 
 .ct-planning-suite-head strong {
-	color: #eafffa;
+	color: var(--palette-graphite-100);
 	font-size: 14px;
 	line-height: 1.2;
 }
 
 .ct-planning-suite-head span {
-	color: #c4eee8;
+	color: var(--palette-graphite-200);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -52,11 +59,11 @@
 }
 
 .ct-planning-suite-head > span.ready {
-	background: rgba(119, 215, 199, 0.18);
-	color: #ddfff8;
+	background: var(--teal-soft);
+	color: var(--palette-teal-200);
 }
 
 .ct-planning-suite-head > span.locked {
-	background: rgba(240, 180, 75, 0.16);
-	color: #ffe5aa;
+	background: var(--warn-bg);
+	color: var(--warn-fg);
 }

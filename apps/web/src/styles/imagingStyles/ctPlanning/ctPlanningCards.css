@@ -22,7 +22,7 @@
 ) {
 	background: rgba(0, 0, 0, 0.14);
 	border: 1px solid rgba(215, 255, 246, 0.14);
-	border-left: 3px solid #77d7c7;
+	border-left: 3px solid var(--palette-teal-300);
 	border-radius: 8px;
 	display: grid;
 	gap: 5px;
@@ -43,7 +43,7 @@
 	.ct-planning-export-fit.warning, .ct-planning-export-fact.warning,
 	.ct-planning-export-card.warning, .ct-planning-artifact-card.draft
 ) {
-	border-left-color: #f0b44b;
+	border-left-color: var(--warn-fg);
 }
 
 :is(
@@ -61,7 +61,7 @@
 	.ct-planning-export-card.blocked, .ct-planning-export-missing,
 	.ct-planning-artifact-card.blocked
 ) {
-	border-left-color: #ef6f6c;
+	border-left-color: var(--bad-fg);
 }
 
 :is(
@@ -76,7 +76,7 @@
 	.ct-planning-export-fact.ready, .ct-planning-export-card.ready,
 	.ct-planning-artifact-card.ready
 ) {
-	border-left-color: #77d7c7;
+	border-left-color: var(--palette-teal-300);
 }
 
 :is(

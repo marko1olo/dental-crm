@@ -59,10 +59,10 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 				: "Выберите снимок КЛКТ";
 
 	return (
-		<header className="h-12 border-b border-zinc-800 bg-zinc-950/95 px-2 sm:px-3 flex items-center justify-between shrink-0 backdrop-blur-md gap-1.5 z-20">
+		<header className="h-12 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--palette-graphite-950)_95%,transparent)] px-2 sm:px-3 flex items-center justify-between shrink-0 backdrop-blur-md gap-1.5 z-20">
 			{/* Left: 3D Badge + Patient Selector */}
 			<div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-				<span className="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold shrink-0">
+				<span className="px-2 py-0.5 rounded bg-[var(--teal-soft)] border border-[var(--palette-teal-400)]/40 text-[var(--palette-teal-200)] text-[10px] font-bold shrink-0">
 					3D КЛКТ
 				</span>
 				<span className="hidden xl:inline text-cyan-400 font-bold text-xs tracking-wide shrink-0">
@@ -86,7 +86,7 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 
 			{/* Center: Mobile View Switcher (<= 1024px) */}
 			<div
-				className="flex lg:hidden items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 gap-0.5 shrink-0"
+				className="flex lg:hidden items-center bg-[var(--palette-graphite-900)] border border-[var(--line)] rounded-lg p-0.5 gap-0.5 shrink-0"
 				data-testid="cbct-tuner-mobile-section-switch"
 			>
 				<DenteButton
@@ -94,11 +94,11 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					onClick={() => onSetMobileSection("slices")}
 					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold min-h-[36px] min-w-[44px] gap-1 ${
 						mobileSection === "slices"
-							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs hover:bg-cyan-950"
-							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							? "bg-[var(--teal-soft)] text-[var(--palette-teal-200)] border border-[var(--palette-teal-400)] font-bold shadow-xs hover:bg-[var(--teal-soft)]"
+							: "text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
 					}`}
 					data-testid="cbct-tuner-tab-slices"
-					leftIcon={<Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+					leftIcon={<Eye className="w-3.5 h-3.5 text-current shrink-0" />}
 				>
 					<span>Срезы</span>
 				</DenteButton>
@@ -107,11 +107,11 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					onClick={() => onSetMobileSection("controls")}
 					className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold min-h-[36px] min-w-[44px] gap-1 ${
 						mobileSection === "controls"
-							? "bg-cyan-950 text-cyan-300 border border-cyan-400 font-bold shadow-xs hover:bg-cyan-950"
-							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							? "bg-[var(--teal-soft)] text-[var(--palette-teal-200)] border border-[var(--palette-teal-400)] font-bold shadow-xs hover:bg-[var(--teal-soft)]"
+							: "text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
 					}`}
 					data-testid="cbct-tuner-tab-controls"
-					leftIcon={<Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+					leftIcon={<Sliders className="w-3.5 h-3.5 text-current shrink-0" />}
 				>
 					<span>Настройки</span>
 				</DenteButton>
@@ -123,7 +123,7 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 				<DenteButton
 					variant="secondary"
 					onClick={onToggleViewLayout}
-					className="hidden md:flex px-2 py-1.5 rounded-md text-xs font-semibold gap-1.5 bg-zinc-900 border-zinc-700 text-zinc-300 hover:text-zinc-200 hover:border-cyan-400 hover:bg-zinc-800"
+					className="hidden md:flex px-2 py-1.5 rounded-md text-xs font-semibold gap-1.5 bg-[var(--palette-graphite-900)] border-[var(--line-strong)] text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] hover:border-[var(--palette-teal-400)] hover:bg-[var(--palette-graphite-800)]"
 					data-testid="cbct-tuner-layout-toggle"
 					title="Переключить компоновку: ОПТГ снизу во всю ширину или две колонки рядом"
 					leftIcon={<Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
@@ -174,7 +174,7 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					<DenteButton
 						variant="ghost"
 						onClick={onClose}
-						className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 min-w-[36px]"
+						className="p-1.5 rounded-md hover:bg-[var(--palette-graphite-800)] text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] min-w-[36px]"
 						data-testid="cbct-tuner-close-btn"
 						title="Закрыть окно просмотра"
 						aria-label="Закрыть окно просмотра"

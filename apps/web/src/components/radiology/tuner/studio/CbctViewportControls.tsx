@@ -64,7 +64,7 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 					viewLayout === "stacked"
 						? "flex-[4] min-h-[170px] sm:min-h-[230px]"
 						: "flex-1"
-				} flex flex-col bg-zinc-950 rounded-lg border border-zinc-900 overflow-hidden relative group min-h-0 shadow-inner`}
+				} flex flex-col bg-[var(--palette-graphite-950)] rounded-lg border border-[var(--line)] overflow-hidden relative group min-h-0 shadow-inner`}
 			>
 				{/* Axial Metadata Overlay */}
 				<div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 bg-black/85 px-2.5 py-1 rounded-md border border-zinc-800 text-[10px] sm:text-[11px] font-mono text-cyan-300 backdrop-blur-md pointer-events-none shadow-md">
@@ -104,8 +104,8 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 								<DenteButton
 									variant="secondary"
 									onClick={onRetry}
-									className="bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800"
-									leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+									className="bg-[var(--palette-graphite-900)] border-[var(--line-strong)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
+									leftIcon={<RefreshCw className="w-4 h-4 text-current shrink-0" />}
 									data-testid="cbct-tuner-retry-btn"
 								>
 									<span>Повторить</span>
@@ -128,8 +128,8 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 								<DenteButton
 									variant="secondary"
 									onClick={onRetry}
-									className="bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800"
-									leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+									className="bg-[var(--palette-graphite-900)] border-[var(--line-strong)] text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-800)]"
+									leftIcon={<RefreshCw className="w-4 h-4 text-current shrink-0" />}
 									data-testid="cbct-tuner-refresh-btn"
 								>
 									<span>Обновить список</span>
@@ -148,7 +148,7 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 				</div>
 
 				{/* Axial Z-Scrubbing Slider Bar */}
-				<div className="bg-zinc-950/95 border-t border-zinc-900 px-3 py-1.5 flex items-center gap-2.5 shrink-0">
+				<div className="bg-[color-mix(in_srgb,var(--palette-graphite-950)_95%,transparent)] border-t border-[var(--line)] px-3 py-1.5 flex items-center gap-2.5 shrink-0">
 					<DenteSlider
 						ariaLabel="Высота среза Z"
 						label="Z-срез"
@@ -172,7 +172,7 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 					viewLayout === "stacked"
 						? "flex-[5] min-h-[190px] sm:min-h-[250px]"
 						: "flex-1"
-				} flex flex-col bg-zinc-950 rounded-lg border border-zinc-900 overflow-hidden relative min-h-0 shadow-inner`}
+				} flex flex-col bg-[var(--palette-graphite-950)] rounded-lg border border-[var(--line)] overflow-hidden relative min-h-0 shadow-inner`}
 			>
 				{/* Panorama Metadata Overlay */}
 				<div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-black/85 px-2.5 py-1 rounded-md border border-zinc-800 text-[10px] sm:text-[11px] font-mono text-emerald-300 backdrop-blur-md pointer-events-none shadow-md">
