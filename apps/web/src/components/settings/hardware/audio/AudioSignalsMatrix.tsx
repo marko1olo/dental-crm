@@ -67,7 +67,7 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 									onClick={() => onTestSignal(signalKey)}
 									className={`font-bold ${isPlaying ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]" : ""}`}
 									data-testid={`hw-audio-btn-test-${signalKey}`}
-									leftIcon={<Volume2 size={13} className={isPlaying ? "animate-bounce" : ""} />}
+									leftIcon={<Volume2 size={13} className="shrink-0" aria-hidden="true" />}
 								>
 									<span>Воспроизвести</span>
 								</DenteButton>

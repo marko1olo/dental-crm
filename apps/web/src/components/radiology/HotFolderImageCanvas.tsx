@@ -218,7 +218,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 						className="hfi-viewport-drop-overlay absolute inset-0 z-30 flex flex-col items-center justify-center bg-[rgba(94,234,212,0.14)] backdrop-blur-xs pointer-events-none"
 						data-testid="hfi-viewport-drop-overlay"
 					>
-						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-200)] animate-bounce" />
+						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-200)] shrink-0" aria-hidden="true" />
 						<p className="text-sm font-bold text-[var(--palette-graphite-100)] mt-2">
 							Отпустите снимок для автозахвата (DICOM, TIFF, PNG, JPG, BMP)
 						</p>

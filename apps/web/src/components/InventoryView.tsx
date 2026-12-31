@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useMemo, useState } from "react";
 import type { Chair } from "@dental/shared";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
@@ -8,7 +8,8 @@ import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
 import { useAppStore } from "../store/appStore.js";
 import { parseStrictFiniteNumber } from "../utils/strictNumberParsing.js";
 import { useInventoryLogic } from "./inventory/useInventoryLogic.js";
-import type { InventorySubTab } from "./inventory/useInventoryRules.js";
+import { navigateClinicHash } from "../router/hashRouteBus.js";
+import { parseInventorySubTab, type InventorySubTab } from "./inventory/useInventoryRules.js";
 import { InventoryTopToolbar } from "./inventory/InventoryTopToolbar.js";
 import {
 	useInventoryViewCategories, INVENTORY_CATEGORIES, type InventoryCategoryFilter,
@@ -123,6 +124,11 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		chairs: clinicChairs,
 		isSoloDoctor,
 	});
+
+	const handleOpenSupply = useCallback(() => {
+		setActiveSubTab("supply");
+		navigateClinicHash({ view: "inventory", subTab: "supply", preserveParams: true });
+	}, [setActiveSubTab]);
 
 	const { auditInitialDoc, handleApplyInventoryAudit } = useInventoryViewAudit(organizationId, items, getHeaders, fetchItems);
 	const { selectedCategory, setSelectedCategory, setDisplayLimit, categoryFilteredItems, inventorySlice } = useInventoryViewCategories(locationScopedItems, searchQuery, activeSubTab);
@@ -262,7 +268,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				isShiftDeductionOpen={isBatchWriteoffOpen}
 				setIsShiftDeductionOpen={setIsBatchWriteoffOpen}
 				onOpenShiftDeduction={() => setIsBatchWriteoffOpen(true)}
-				onOpenSupply={() => setActiveSubTab("supply")}
+				onOpenSupply={handleOpenSupply}
 				onOpenStorno={
 					items.length > 0
 						? () => {
@@ -299,19 +305,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		{ value: "transfers", label: "Перемещения" },
 	];
 
-	const parseInventorySubTab = (val: string): InventorySubTab => {
-		if (
-			val === "inventory" ||
-			val === "supply" ||
-			val === "waybills" ||
-			val === "audit" ||
-			val === "rules" ||
-			val === "transfers"
-		) {
-			return val;
-		}
-		return "inventory";
-	};
+	const handleSelectSubTab = (val: string): InventorySubTab => parseInventorySubTab(val) ?? "inventory";
 
 	return (
 		<div className="w-full h-full flex flex-col overflow-hidden bg-[var(--paper)] text-[var(--ink)] max-w-full overflow-x-clip">
@@ -335,7 +329,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 						<DenteSelect
 							ariaLabel="Раздел склада"
 							value={activeSubTab}
-							onChange={(val) => setActiveSubTab(parseInventorySubTab(val))}
+							onChange={(val) => setActiveSubTab(handleSelectSubTab(val))}
 							options={[...MOBILE_SUBTAB_OPTIONS]}
 							testId="mobile-inventory-subtab-select"
 						/>
@@ -471,6 +465,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				setIsInboundWaybillOpen={setIsInboundWaybillOpen}
 				isBatchWriteoffOpen={isBatchWriteoffOpen}
 				setIsBatchWriteoffOpen={setIsBatchWriteoffOpen}
+				onOpenSupply={handleOpenSupply}
 			/>
 
 			{isSterilizationCycleOpen && (

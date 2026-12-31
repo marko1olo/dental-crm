@@ -29,7 +29,7 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 		handleSaveItem, isSavingItem, adjustingItem, setAdjustingItem, adjustType, setAdjustType,
 		adjustAmount, setAdjustAmount, adjustReason, setAdjustReason, adjustError, handleAdjustStock, isAdjustingStock, confirmDialog, setConfirmDialog,
 		auditInitialDoc, externalModalsProps, isConsumablesDeductionOpen, stockMap, fetchItems,
-		getHeaders, handleQuickWriteoffCarpules,
+		getHeaders, handleQuickWriteoffCarpules, onOpenSupply,
 	} = props;
 
 	const { isWaybillOpen, handleCloseWaybill } = computeWaybillState(props);
@@ -83,6 +83,14 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 						procedureTitle={isConsumablesDeductionOpen ? "Препарирование и пломба светового отверждения" : undefined}
 						serviceCode={isConsumablesDeductionOpen ? "A16.07.002.011" : undefined}
 						getHeaders={getHeaders}
+						onGenerateSupplierOrder={
+							onOpenSupply
+								? () => {
+										handleCloseBatchWriteoff();
+										onOpenSupply();
+									}
+								: undefined
+						}
 					/>
 				</Suspense>
 			)}

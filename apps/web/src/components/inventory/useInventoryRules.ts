@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
+import { useClinicEvent } from "../../lib/clinicEventBus.js";
+import {
+	getClinicHashRouteSnapshot,
+	subscribeClinicHashRoute,
+} from "../../router/hashRouteBus.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
@@ -24,12 +29,60 @@ export interface UseInventoryRulesParams {
 
 export type InventorySubTab = "inventory" | "waybills" | "audit" | "rules" | "transfers" | "supply";
 
+export function parseInventorySubTab(raw: string | null | undefined): InventorySubTab | null {
+	if (
+		raw === "inventory" ||
+		raw === "waybills" ||
+		raw === "audit" ||
+		raw === "rules" ||
+		raw === "transfers" ||
+		raw === "supply"
+	) {
+		return raw;
+	}
+	return null;
+}
+
+export function readInventorySubTabFromLocation(locationOverride?: {
+	readonly search?: string | undefined;
+	readonly hash?: string | undefined;
+}): InventorySubTab {
+	if (!locationOverride && typeof window === "undefined") {
+		return "inventory";
+	}
+	const snapshot = getClinicHashRouteSnapshot(locationOverride);
+	if (snapshot.appView !== "inventory") {
+		return "inventory";
+	}
+	return parseInventorySubTab(snapshot.route.subTab) ?? "inventory";
+}
+
 export function useInventoryRules({
 	organizationId,
 	getHeaders,
 	setConfirmDialog,
 }: UseInventoryRulesParams) {
-	const [activeSubTab, setActiveSubTab] = useState<InventorySubTab>("inventory");
+	const [activeSubTab, setActiveSubTab] = useState<InventorySubTab>(() =>
+		readInventorySubTabFromLocation(),
+	);
+
+	useEffect(() => {
+		return subscribeClinicHashRoute((snapshot) => {
+			if (snapshot.appView !== "inventory") return;
+			const nextTab = parseInventorySubTab(snapshot.route.subTab);
+			if (nextTab) {
+				setActiveSubTab(nextTab);
+			}
+		});
+	}, []);
+
+	useClinicEvent("workspace:navigate", (payload) => {
+		if (payload.view !== "warehouse") return;
+		const nextTab = parseInventorySubTab(payload.subTab);
+		if (nextTab) {
+			setActiveSubTab(nextTab);
+		}
+	});
 	const [selectedServiceId, setSelectedServiceId] = useState<string>("");
 	const [rulesList, setRulesList] = useState<ProcedureMaterialRuleViewItem[]>(() =>
 		isDemoShowcaseMode() ? buildCanonicalFallbackBomRules() : [],

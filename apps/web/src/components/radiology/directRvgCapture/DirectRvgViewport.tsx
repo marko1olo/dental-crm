@@ -109,7 +109,7 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 			>
 				{isDragOver && (
 					<div className="rvg-drop-overlay" data-testid="rvg-drop-overlay">
-						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] animate-bounce" />
+						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] shrink-0" aria-hidden="true" />
 						<span className="text-sm font-bold text-[var(--palette-teal-200)]">
 							Отпустите файл для загрузки снимка (DICOM, TIFF, PNG, JPG)
 						</span>

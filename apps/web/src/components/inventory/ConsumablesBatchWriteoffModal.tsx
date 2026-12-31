@@ -13,6 +13,7 @@
 
 import React from "react";
 import { ResponsiveModalSurface } from "../ui/index.js";
+import { emitClinicEvent } from "../../lib/clinicEventBus.js";
 import { ClinicalWriteoffQuickStrip } from "./writeoff/ClinicalWriteoffQuickStrip.js";
 import {
 	type ShiftConsumableItem,
@@ -73,6 +74,19 @@ export interface ConsumablesBatchWriteoffModalProps {
 	readonly confirmTestId?: string | undefined;
 	readonly confirmLabel?: string | undefined;
 	readonly initialShiftData?: ShiftBatchWriteoffData | undefined;
+	readonly onGenerateSupplierOrder?: (() => void) | undefined;
+}
+
+export function navigateToInventorySupply(
+	onClose: () => void,
+	customHandler?: (() => void) | undefined,
+): void {
+	if (customHandler) {
+		customHandler();
+		return;
+	}
+	onClose();
+	emitClinicEvent("workspace:navigate", { view: "warehouse", subTab: "supply" });
 }
 
 export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffModalProps> = ({
@@ -100,6 +114,7 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 	confirmTestId,
 	confirmLabel,
 	initialShiftData,
+	onGenerateSupplierOrder,
 }) => {
 	const effectiveDoctor = doctorFullName || doctorName;
 	const firstService = Array.isArray(initialServices) && initialServices.length > 0 ? initialServices[0] : null;
@@ -212,6 +227,7 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 							date={data.date}
 							shiftStats={data.shiftStats}
 							hasOverdraft={hasOverdraft}
+							onGenerateSupplierOrder={() => navigateToInventorySupply(onClose, onGenerateSupplierOrder)}
 						/>
 
 						{/* Таблица списываемых материалов */}

@@ -52,6 +52,7 @@ export interface InventoryViewModalsContainerProps {
 	readonly setIsInboundWaybillOpen?: ((b: boolean) => void) | undefined;
 	readonly isBatchWriteoffOpen?: boolean | undefined;
 	readonly setIsBatchWriteoffOpen?: ((b: boolean) => void) | undefined;
+	readonly onOpenSupply?: (() => void) | undefined;
 }
 
 export function computeWaybillState(props: InventoryViewModalsContainerProps) {

@@ -171,6 +171,14 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 						isOpen={isBatchActive} onClose={handleCloseBatch}
 						organizationId={organizationId} warehouseItems={items} onDeductionComplete={fetchItems}
 						getHeaders={getHeaders}
+						onGenerateSupplierOrder={
+							onOpenSupply
+								? () => {
+										handleCloseBatch();
+										onOpenSupply();
+									}
+								: undefined
+						}
 					/>
 				</Suspense>
 			)}

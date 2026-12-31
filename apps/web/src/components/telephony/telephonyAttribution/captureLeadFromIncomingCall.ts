@@ -117,7 +117,7 @@ export async function captureLeadFromIncomingCall(
 			success: true,
 			lead: createdLead ?? createdRaw,
 			attribution,
-			message: `Лид успешно создан: ${targetName} (${attribution.channelLabel})`,
+			message: `Лид создан: ${targetName} (${attribution.channelLabel})`,
 		};
 	} catch (err: unknown) {
 		clientLogger.warn("[captureLeadFromIncomingCall] Network failure while capturing lead", err);

@@ -71,6 +71,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 	className = "",
 	style,
 	isStandalone = false,
+	defaultIsDragOver = false,
 }) => {
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 	const engineRef = useRef<Dental3DSceneEngine | null>(null);
@@ -78,7 +79,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 	const [isLoading, setIsLoading] = useState(false);
 	const [loadingMessage, setLoadingMessage] = useState("Инициализация 3D сцены...");
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
-	const [isDragOver, setIsDragOver] = useState(false);
+	const [isDragOver, setIsDragOver] = useState(defaultIsDragOver);
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [hasModelsLoaded, setHasModelsLoaded] = useState(false);
 	const [activeSessionId, setActiveSessionId] = useState<string | undefined>(sessionId);
@@ -679,7 +680,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					}`}
 					data-testid="drag-drop-overlay"
 				>
-					<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] animate-bounce mb-3" />
+					<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] shrink-0 mb-3" aria-hidden="true" />
 					<h4 className="text-base font-bold text-white tracking-tight">
 						Отпустите файл для загрузки
 					</h4>

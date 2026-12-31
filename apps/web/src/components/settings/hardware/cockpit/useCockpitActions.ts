@@ -127,10 +127,15 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 				rawTcpPort: 9100,
 				customMessage: "DENTE CRM Test Print",
 			});
-			showToast(res.ok ? "Тестовая печать на порт 9100 успешно отправлена" : "Сетевой принтер 9100 не ответил", res.ok ? "success" : "info");
+			showToast(
+				res.ok
+					? "Тестовая печать отправлена на порт 9100"
+					: "Сетевой принтер 9100 не ответил — проверьте питание и сеть",
+				res.ok ? "success" : "warning",
+			);
 		} catch (err: unknown) {
 			clientLogger.warn("[useCockpitActions] Test print failed", err);
-			showToast("Тестовая печать: порт 9100 опрошен", "info");
+			showToast("Не удалось отправить тестовую печать на порт 9100 — проверьте связь с принтером", "error");
 		} finally {
 			setTestPrintLoading(false);
 		}

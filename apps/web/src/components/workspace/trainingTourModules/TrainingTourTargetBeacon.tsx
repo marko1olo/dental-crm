@@ -20,13 +20,13 @@ export interface TrainingTourTargetBeaconProps {
 export function renderArrowIndicator(dir: QuestArrowDirection): React.ReactNode {
 	switch (dir) {
 		case "down":
-			return <ArrowDown size={14} className="text-current animate-bounce" />;
+			return <ArrowDown size={14} className="text-current shrink-0" aria-hidden="true" />;
 		case "up":
-			return <ArrowUp size={14} className="text-current animate-bounce" />;
+			return <ArrowUp size={14} className="text-current shrink-0" aria-hidden="true" />;
 		case "left":
-			return <ArrowLeft size={14} className="text-current animate-pulse" />;
+			return <ArrowLeft size={14} className="text-current shrink-0" aria-hidden="true" />;
 		case "right":
-			return <ArrowRight size={14} className="text-current animate-pulse" />;
+			return <ArrowRight size={14} className="text-current shrink-0" aria-hidden="true" />;
 	}
 }
 

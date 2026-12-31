@@ -77,6 +77,8 @@ export interface DentalUniversal3DViewerProps {
 	readonly style?: React.CSSProperties | undefined;
 	/** Whether the viewer runs in standalone popout window mode */
 	readonly isStandalone?: boolean | undefined;
+	/** Initial drag-over state (for deterministic overlay testing) */
+	readonly defaultIsDragOver?: boolean | undefined;
 }
 
 export interface LayerVisibilityState {

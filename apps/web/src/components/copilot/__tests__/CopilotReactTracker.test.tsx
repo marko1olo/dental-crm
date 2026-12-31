@@ -23,6 +23,7 @@ describe('Copilot ReAct Agentic Loop & Tracker', () => {
 
   it('renders completed state with success banner', () => {
     const html = renderToString(<CopilotReactTracker isComplete={true} />);
-    assert.ok(html.includes('Все шаги клинического рассуждения успешно завершены'));
+    assert.ok(html.includes('Все шаги выполнены'));
+    assert.equal(html.includes('успешно'), false);
   });
 });

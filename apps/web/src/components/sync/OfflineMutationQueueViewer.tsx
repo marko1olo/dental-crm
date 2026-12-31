@@ -262,6 +262,19 @@ export function extractHumanReadableMutationSummary(
 	};
 }
 
+export function resolveRetryMutationToast(res: {
+	readonly synced: boolean;
+	readonly error?: string | undefined;
+}): { readonly text: string; readonly type: "success" | "warning" } {
+	if (res.synced) {
+		return { text: "Запись отправлена на сервер", type: "success" };
+	}
+	return {
+		text: res.error ?? "Сервер пока не принял запись — она осталась в очереди. Нажмите «Повторить».",
+		type: "warning",
+	};
+}
+
 export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProps> = ({
 	className = "",
 	maxHeight = "380px",
@@ -334,14 +347,8 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 				} else {
 					const res = await retryMutation(mut.mutationId);
 					await refresh();
-					if (res.synced) {
-						showToast("Запись успешно отправлена на сервер", "success");
-					} else {
-						showToast(
-							res.error ?? "Сервер пока не принял запись, попробуйте позже",
-							"warning",
-						);
-					}
+					const toast = resolveRetryMutationToast(res);
+					showToast(toast.text, toast.type);
 				}
 			} catch (err: unknown) {
 				const msg = err instanceof Error ? err.message : "Ошибка отправки";
