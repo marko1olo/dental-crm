@@ -6,6 +6,7 @@ import { PnlWaterfallChartCard } from "./PnlRevenueSection";
 import {
 	buildPnlCashBoxKopecksRows,
 	buildPnlDepartmentKopecksRows,
+	formatPnlPercentOrDash,
 	type ManagerialPnlReportPayload,
 } from "./pnlRevenueModel";
 
@@ -15,6 +16,7 @@ export interface PnlMobileCardsProps {
 
 export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 	const be = report.breakEven;
+	const grossRevKop = rublesToKopecks(report.grossRevenueRub);
 	const departmentRows = buildPnlDepartmentKopecksRows(report);
 	const cashBoxRows = buildPnlCashBoxKopecksRows(report);
 
@@ -40,11 +42,11 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 								<div className="pnl-progress-bar-bg">
 									<div
 										className="pnl-progress-bar-fill"
-										style={{ width: `${dept.sharePct}%`, background: color }}
+										style={{ width: `${Math.max(0, Math.min(100, dept.sharePct ?? 0))}%`, background: color }}
 									/>
 								</div>
 								<div className="pnl-mobile-card-details">
-									<span>Доля: {dept.sharePct}%</span>
+									<span>Доля: {formatPnlPercentOrDash(dept.sharePct)}</span>
 									<span className="inline-flex items-center gap-1 text-[var(--ok-fg)]">
 										Маржа: <DenteMoney kopecks={dept.marginKopecks} size="xs" emphasize="positive" />
 									</span>
@@ -73,7 +75,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 							</div>
 							<div className="pnl-mobile-card-details">
 								<DenteBadge tone="neutral">{box.boxTypeLabelRu}</DenteBadge>
-								<span className="font-mono tabular-nums">Доля: {box.sharePct}%</span>
+								<span className="font-mono tabular-nums">Доля: {formatPnlPercentOrDash(box.sharePct)}</span>
 							</div>
 						</div>
 					))}
@@ -98,7 +100,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 								/>
 							</div>
 							<div className="pnl-mobile-card-details">
-								<span>Доля: {exp.shareOfExpensesPct}%</span>
+								<span>Доля: {formatPnlPercentOrDash(exp.shareOfExpensesPct)}</span>
 								<span>
 									{exp.costNature === "direct_cogs"
 										? "Себестоимость"
@@ -119,26 +121,42 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 						<TrendingUp className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
 						<span>
 							Точка безубыточности:{" "}
-							{be.isBreakEvenReached ? "Достигнута" : "Зона риска"}
+							{be.breakEvenRevenueRub === null
+								? grossRevKop <= 0
+									? "Нет выручки"
+									: be.contributionMarginRatio !== null && be.contributionMarginRatio < 0
+										? "Маржа в минусе"
+										: "Нулевая маржа"
+								: be.isBreakEvenReached
+									? "Достигнута"
+									: "Зона риска"}
 						</span>
 					</div>
 					<div className="pnl-mobile-card">
 						<div className="pnl-mobile-card-row">
 							<span>Точка безубыточности:</span>
-							<DenteMoney kopecks={rublesToKopecks(be.breakEvenRevenueRub)} size="sm" />
+							{be.breakEvenRevenueRub !== null ? (
+								<DenteMoney kopecks={rublesToKopecks(be.breakEvenRevenueRub)} size="sm" />
+							) : (
+								<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 						</div>
 						<div className="pnl-mobile-card-row">
 							<span>Запас безопасности:</span>
-							<span className="inline-flex items-center gap-1.5 font-semibold">
-								<DenteMoney
-									kopecks={rublesToKopecks(be.marginOfSafetyRub)}
-									size="sm"
-									emphasize={be.isBreakEvenReached ? "positive" : "debt"}
-								/>
-								<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
-									({be.marginOfSafetyPct}%)
+							{be.breakEvenRevenueRub !== null ? (
+								<span className="inline-flex items-center gap-1.5 font-semibold">
+									<DenteMoney
+										kopecks={rublesToKopecks(be.marginOfSafetyRub)}
+										size="sm"
+										emphasize={be.isBreakEvenReached ? "positive" : "debt"}
+									/>
+									<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
+										({formatPnlPercentOrDash(be.marginOfSafetyPct)})
+									</span>
 								</span>
-							</span>
+							) : (
+								<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 						</div>
 					</div>
 				</div>

@@ -6,6 +6,7 @@ import {
 	formatDateKeyInTimeZone,
 	formatKopecksToRub,
 	resolveValidIanaTimeZone,
+	rublesToKopecks,
 	type ManagerialPnlReport,
 } from "@dental/shared";
 import type { LedgerIntegrityReport } from "../../../../lib/managerialPnlApi";
@@ -13,6 +14,17 @@ import { useEffectiveClinicName } from "../../../../lib/effectiveClinicName";
 import { exportManagerialPnlPdf } from "../../shared/financialReportPdfExporter";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DentePopover } from "../../../ui";
+import { formatPnlPercentOrDash } from "./pnlRevenueModel";
+
+const COST_NATURE_LABELS_RU: Readonly<Record<ManagerialPnlReport["statutoryExpenses"][number]["costNature"], string>> = {
+	direct_cogs: "Прямая себестоимость",
+	opex: "Операционные расходы",
+	taxes: "Налоги и сборы",
+};
+
+function formatRublesCsvRu(rub: number): string {
+	return formatKopecksToRub(rublesToKopecks(rub)).replace(/,00(?=\u00a0?₽)/, "");
+}
 
 const UUID_INLINE_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -99,19 +111,19 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			["Период", `${report.period.from} — ${report.period.to}`],
 			...(effectiveClinicName ? [["Клиника", effectiveClinicName]] : []),
 			[],
-			["КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ", "Сумма (₽)", "Доля / Примечание"],
-			["Валовая выручка", String(report.grossRevenueRub), "100%"],
-			["Себестоимость COGS", String(report.totalCogsRub), `ЗТЛ: ${report.directLabCostRub} ₽`],
-			["Валовая прибыль", String(report.grossProfitRub), `Маржинальность: ${report.grossMarginPct}%`],
-			["Расходы клиники OPEX", String(report.totalOpexRub), ""],
-			["EBITDA", String(report.ebitdaRub), `Рентабельность: ${report.ebitdaMarginPct}%`],
-			["Чистая прибыль Net", String(report.netProfitRub), `Рентабельность: ${report.netMarginPct}%`],
+			["КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ", "Сумма", "Доля / Примечание"],
+			["Валовая выручка", formatRublesCsvRu(report.grossRevenueRub), report.grossRevenueRub > 0 ? "100%" : "—"],
+			["Себестоимость COGS", formatRublesCsvRu(report.totalCogsRub), `ЗТЛ: ${formatRublesCsvRu(report.directLabCostRub)}`],
+			["Валовая прибыль", formatRublesCsvRu(report.grossProfitRub), `Маржинальность: ${formatPnlPercentOrDash(report.grossMarginPct)}`],
+			["Расходы клиники OPEX", formatRublesCsvRu(report.totalOpexRub), ""],
+			["EBITDA", formatRublesCsvRu(report.ebitdaRub), `Рентабельность: ${formatPnlPercentOrDash(report.ebitdaMarginPct)}`],
+			["Чистая прибыль Net", formatRublesCsvRu(report.netProfitRub), `Рентабельность: ${formatPnlPercentOrDash(report.netMarginPct)}`],
 			[],
-			["ВЫРУЧКА ПО ОТДЕЛЕНИЯМ", "Выручка (₽)", "Доля (%)", "Маржа (₽)"],
-			...report.departmentRevenue.map((d) => [d.titleRu, String(d.revenueRub), `${d.sharePct}%`, String(d.marginRub)]),
+			["ВЫРУЧКА ПО ОТДЕЛЕНИЯМ", "Выручка", "Доля (%)", "Маржа"],
+			...report.departmentRevenue.map((d) => [d.titleRu, formatRublesCsvRu(d.revenueRub), formatPnlPercentOrDash(d.sharePct), formatRublesCsvRu(d.marginRub)]),
 			[],
-			["РАСХОДЫ ПО СТАТЬЯМ", "Категория", "Сумма (₽)", "Доля (%)"],
-			...report.statutoryExpenses.map((e) => [e.titleRu, e.costNature, String(e.amountRub), `${e.shareOfExpensesPct}%`]),
+			["РАСХОДЫ ПО СТАТЬЯМ", "Категория", "Сумма", "Доля (%)"],
+			...report.statutoryExpenses.map((e) => [e.titleRu, COST_NATURE_LABELS_RU[e.costNature], formatRublesCsvRu(e.amountRub), formatPnlPercentOrDash(e.shareOfExpensesPct)]),
 		];
 
 		const csvContent = rows.map((r) => r.map((c) => escapeCsvCell(c)).join(";")).join("\r\n");

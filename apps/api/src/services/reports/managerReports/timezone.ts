@@ -4,6 +4,7 @@
  * Канонический источник истины clinicTimeZone и postgresKnowsTimeZone.
  */
 
+import { formatDateKeyInTimeZone, isValidDateParts } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	isValidIanaTimeZone,
@@ -127,6 +128,49 @@ export async function postgresKnowsTimeZone(
 		);
 		return null;
 	}
+}
+
+export const PURE_EXPENSE_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+export const ISO_EXPENSE_TIMESTAMP_TZ_RE = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+export function isValidExpenseCalendarDate(raw: string): boolean {
+	const match = PURE_EXPENSE_CALENDAR_DATE_RE.exec(raw);
+	if (!match) return false;
+	return isValidDateParts(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+/**
+ * SSOT JS resolver for `cash_operations.metadata->>'expenseDate'` matching `expenseDateInClinicTzSql`:
+ * - Pure valid `YYYY-MM-DD` stays untouched (no TZ shift).
+ * - Full ISO timestamp with `Z`/`±HH:MM` and valid calendar date prefix converts to clinic IANA TZ.
+ * - Malformed/non-existent dates (e.g. `2026-02-30`, `2026-02-30T20:30:00Z`) fall back to `createdAt` in clinic TZ.
+ */
+export function resolveExpenseDateInClinicTz(
+	rawExpenseDate: unknown,
+	createdAt: Date,
+	timeZone: string | null | undefined,
+): string {
+	const candidate = timeZone?.trim();
+	const tz =
+		candidate && TIME_ZONE_NAME_SHAPE.test(candidate) && isValidIanaTimeZone(candidate)
+			? candidate
+			: DEFAULT_CLINIC_TIMEZONE;
+	if (typeof rawExpenseDate === "string") {
+		const trimmed = rawExpenseDate.trim();
+		if (isValidExpenseCalendarDate(trimmed)) {
+			return trimmed;
+		}
+		if (
+			ISO_EXPENSE_TIMESTAMP_TZ_RE.test(trimmed) &&
+			isValidExpenseCalendarDate(trimmed.slice(0, 10))
+		) {
+			const parsed = new Date(trimmed);
+			if (!Number.isNaN(parsed.getTime())) {
+				return formatDateKeyInTimeZone(parsed, tz);
+			}
+		}
+	}
+	return formatDateKeyInTimeZone(createdAt, tz);
 }
 
 /**

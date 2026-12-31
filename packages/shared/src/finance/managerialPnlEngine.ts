@@ -14,6 +14,7 @@
 
 import { z } from "zod";
 import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { calculateKopecksSharePercent } from "../money.js";
 
 export type ClinicalSpecialtyDepartment =
 	| "therapy"
@@ -43,12 +44,12 @@ export interface DepartmentRevenueItem {
 	department: ClinicalSpecialtyDepartment;
 	titleRu: string;
 	revenueRub: number;
-	sharePct: number; // Доля в выручке %
+	sharePct: number | null; // Доля в выручке % (null при нулевой выручке)
 	servicesCount: number;
 	averageBillRub: number;
 	directCostsRub: number; // Прямая себестоимость направления (материалы, ЗТЛ, ФОТ)
 	marginRub: number;      // Маржинальный доход (выручка - прямые затраты)
-	marginPct: number;      // Маржинальность направления (%)
+	marginPct: number | null; // Маржинальность направления (%) (null при нулевой выручке)
 }
 
 export interface StatutoryExpenseRow {
@@ -56,7 +57,7 @@ export interface StatutoryExpenseRow {
 	titleRu: string;
 	isLocked: boolean; // 1 = Зарплата, 8 = Подотчет, 11 = Лаборатория
 	amountRub: number;
-	shareOfExpensesPct: number; // Доля в расходах %
+	shareOfExpensesPct: number | null; // Доля в расходах % (null при нулевых расходах)
 	costNature: "direct_cogs" | "opex" | "taxes";
 }
 
@@ -67,7 +68,7 @@ export interface CashBoxRevenueItem {
 	boxName: string;
 	boxType: CashBoxKind;
 	revenueRub: number;
-	sharePct: number;
+	sharePct: number | null;
 	paymentsCount: number;
 }
 
@@ -75,15 +76,15 @@ export interface CashBoxRevenueItem {
  * Точка безубыточности стоматологической практики (CVP Break-Even Analysis).
  */
 export interface BreakEvenAnalysis {
-	fixedCostsRub: number;           // Постоянные расходы (Аренда, оклады, коммуналка, связь, амортизация)
-	variableCostsRub: number;        // Переменные расходы (Материалы, ЗТЛ, сдельная оплата врачей)
-	contributionMarginRub: number;   // Маржинальная прибыль (Выручка - Переменные расходы)
-	contributionMarginRatio: number; // Коэффициент маржинального дохода (CM / Revenue)
-	breakEvenRevenueRub: number;     // Точка безубыточности в деньгах: FixedCosts / CMRatio
-	breakEvenVisitsCount: number;    // Точка безубыточности в визитах/пациентах
-	marginOfSafetyRub: number;       // Запас финансовой прочности в рублях
-	marginOfSafetyPct: number;       // Запас финансовой прочности в %
-	isBreakEvenReached: boolean;     // Достигнута ли точка безубыточности
+	fixedCostsRub: number;                  // Постоянные расходы (Аренда, оклады, коммуналка, связь, амортизация)
+	variableCostsRub: number;               // Переменные расходы (Материалы, ЗТЛ, сдельная оплата врачей)
+	contributionMarginRub: number;          // Маржинальная прибыль (Выручка - Переменные расходы)
+	contributionMarginRatio: number | null; // Коэффициент маржинального дохода (CM / Revenue; null при нулевой выручке)
+	breakEvenRevenueRub: number | null;     // Точка безубыточности в деньгах: FixedCosts / CMRatio (null при CMRatio <= 0)
+	breakEvenVisitsCount: number | null;    // Точка безубыточности в визитах/пациентах (null при недостижимой ТБ)
+	marginOfSafetyRub: number;              // Запас финансовой прочности в рублях
+	marginOfSafetyPct: number | null;       // Запас финансовой прочности в % (null при нулевой выручке или CMRatio <= 0)
+	isBreakEvenReached: boolean;            // Достигнута ли точка безубыточности
 }
 
 /**
@@ -110,7 +111,7 @@ export interface ChairEconomicsSummary {
 	totalOccupiedHours: number;
 	chairOccupancyRatePct: number;
 	costPerAvailableChairHourRub: number;
-	costPerOccupiedChairHourRub: number;
+	costPerOccupiedChairHourRub: number | null;
 	revenuePerChairRub: number;
 	profitPerChairRub: number;
 	chairs: ChairUnitEconomicsItem[];
@@ -134,7 +135,7 @@ export interface ManagerialPnlReport {
 	directDoctorPieceRateRub: number; // Сдельный ФОТ врачей от выручки
 	totalCogsRub: number;
 	grossProfitRub: number;
-	grossMarginPct: number;
+	grossMarginPct: number | null;
 
 	// 3. Операционные расходы (OPEX)
 	adminStaffPayrollRub: number; // Оклады административного и управленческого персонала (OPEX)
@@ -143,10 +144,10 @@ export interface ManagerialPnlReport {
 
 	// 4. Финансовые итоги
 	ebitdaRub: number;
-	ebitdaMarginPct: number;
+	ebitdaMarginPct: number | null;
 	taxesRub: number; // Статья 2 (Налоги)
 	netProfitRub: number;
-	netMarginPct: number;
+	netMarginPct: number | null;
 
 	isProfitable: boolean;
 	totalExpensesRub: number;
@@ -248,8 +249,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	let grossRevenueKop = 0;
 
 	for (const p of input.payments) {
-		const amtRub = Math.max(0, p.amountRub);
-		const amtKop = rubToKopecks(amtRub);
+		const amtKop = rubToKopecks(p.amountRub);
 		grossRevenueKop += amtKop;
 
 		// Направление: если не указано или некорректно — относим в неразмеченные (unassigned)
@@ -338,7 +338,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 			titleRu: meta.name,
 			isLocked: meta.isLocked,
 			amountRub: amtRub,
-			shareOfExpensesPct: totalExpensesKop > 0 ? Number(((amtKop / totalExpensesKop) * 100).toFixed(1)) : 0,
+			shareOfExpensesPct: totalExpensesKop > 0 ? calculateKopecksSharePercent(amtKop, totalExpensesKop) : null,
 			costNature,
 		};
 	});
@@ -356,8 +356,8 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	const grossProfitKop = grossRevenueKop - totalCogsKop;
 	const grossProfitRub = kopecksToRub(grossProfitKop);
 	const grossMarginPct = grossRevenueKop > 0
-		? Number(((grossProfitKop / grossRevenueKop) * 100).toFixed(1))
-		: 0;
+		? calculateKopecksSharePercent(grossProfitKop, grossRevenueKop)
+		: null;
 
 	// Маржинальность направлений (Specialty Margins)
 	const departmentRevenue: DepartmentRevenueItem[] = CLINICAL_SPECIALTY_DEPARTMENTS.map((dept) => {
@@ -378,14 +378,14 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		const deptMarginKop = info.sumKop - deptDirectCostsKop;
 		const deptMarginRub = kopecksToRub(deptMarginKop);
 		const deptMarginPct = info.sumKop > 0
-			? Number(((deptMarginKop / info.sumKop) * 100).toFixed(1))
-			: 0;
+			? calculateKopecksSharePercent(deptMarginKop, info.sumKop)
+			: null;
 
 		return {
 			department: dept,
 			titleRu: DEPARTMENT_METADATA_RU[dept].label,
 			revenueRub: sumRub,
-			sharePct: grossRevenueKop > 0 ? Number(((info.sumKop / grossRevenueKop) * 100).toFixed(1)) : 0,
+			sharePct: grossRevenueKop > 0 ? calculateKopecksSharePercent(info.sumKop, grossRevenueKop) : null,
 			servicesCount: info.count,
 			averageBillRub: info.count > 0 ? Math.round(sumRub / info.count) : 0,
 			directCostsRub: deptDirectCostsRub,
@@ -401,7 +401,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 			boxName: b.name,
 			boxType: b.type,
 			revenueRub: sumRub,
-			sharePct: grossRevenueKop > 0 ? Number(((b.sumKop / grossRevenueKop) * 100).toFixed(1)) : 0,
+			sharePct: grossRevenueKop > 0 ? calculateKopecksSharePercent(b.sumKop, grossRevenueKop) : null,
 			paymentsCount: b.count,
 		};
 	});
@@ -417,8 +417,8 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	const ebitdaKop = grossProfitKop - totalOpexKop;
 	const ebitdaRub = kopecksToRub(ebitdaKop);
 	const ebitdaMarginPct = grossRevenueKop > 0
-		? Number(((ebitdaKop / grossRevenueKop) * 100).toFixed(1))
-		: 0;
+		? calculateKopecksSharePercent(ebitdaKop, grossRevenueKop)
+		: null;
 
 	const taxesKop = expenseSumsKop[2] || 0;
 	const taxesRub = kopecksToRub(taxesKop);
@@ -426,43 +426,61 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	const netProfitKop = ebitdaKop - taxesKop;
 	const netProfitRub = kopecksToRub(netProfitKop);
 	const netMarginPct = grossRevenueKop > 0
-		? Number(((netProfitKop / grossRevenueKop) * 100).toFixed(1))
-		: 0;
+		? calculateKopecksSharePercent(netProfitKop, grossRevenueKop)
+		: null;
 
 	// 6. CVP Анализ точки безубыточности (Break-Even Analysis)
 	const fixedCostsKop = totalOpexKop + taxesKop; // Постоянные расходы клиники
 	const variableCostsKop = totalCogsKop;          // Переменные расходы (COGS)
 	const contributionMarginKop = grossRevenueKop - variableCostsKop; // Маржинальный доход (Gross Profit)
-	const contributionMarginRatio = grossRevenueKop > 0
+	const rawContributionMarginRatio = grossRevenueKop > 0
 		? contributionMarginKop / grossRevenueKop
-		: 0;
+		: null;
+	const contributionMarginRatio = rawContributionMarginRatio === null
+		? null
+		: (() => {
+				const rounded = Number(rawContributionMarginRatio.toFixed(3));
+				return Object.is(rounded, -0) ? 0 : rounded;
+			})();
 
-	let breakEvenRevenueKop = 0;
-	if (contributionMarginRatio > 0 && fixedCostsKop > 0) {
-		breakEvenRevenueKop = Math.round(fixedCostsKop / contributionMarginRatio);
+	let breakEvenRevenueKop: number | null = null;
+	if (
+		contributionMarginRatio !== null &&
+		contributionMarginRatio > 0 &&
+		rawContributionMarginRatio !== null &&
+		rawContributionMarginRatio > 0
+	) {
+		breakEvenRevenueKop = fixedCostsKop > 0 ? Math.round(fixedCostsKop / rawContributionMarginRatio) : 0;
 	}
-	const breakEvenRevenueRub = kopecksToRub(breakEvenRevenueKop);
+	const breakEvenRevenueRub = breakEvenRevenueKop !== null ? kopecksToRub(breakEvenRevenueKop) : null;
 
 	const totalPaymentsCount = input.payments.length;
 	const avgVisitBillKop = totalPaymentsCount > 0 ? Math.round(grossRevenueKop / totalPaymentsCount) : 0;
-	const breakEvenVisitsCount = avgVisitBillKop > 0 ? Math.ceil(breakEvenRevenueKop / avgVisitBillKop) : 0;
+	const breakEvenVisitsCount = breakEvenRevenueKop !== null && avgVisitBillKop > 0
+		? Math.ceil(breakEvenRevenueKop / avgVisitBillKop)
+		: null;
 
-	const marginOfSafetyKop = Math.max(0, grossRevenueKop - breakEvenRevenueKop);
-	const marginOfSafetyRub = kopecksToRub(marginOfSafetyKop);
-	const marginOfSafetyPct = grossRevenueKop > 0
-		? Number(((marginOfSafetyKop / grossRevenueKop) * 100).toFixed(1))
+	const marginOfSafetyKop = breakEvenRevenueKop !== null
+		? Math.max(0, grossRevenueKop - breakEvenRevenueKop)
 		: 0;
+	const marginOfSafetyRub = kopecksToRub(marginOfSafetyKop);
+	const marginOfSafetyPct = grossRevenueKop > 0 && breakEvenRevenueKop !== null
+		? calculateKopecksSharePercent(marginOfSafetyKop, grossRevenueKop)
+		: null;
 
 	const breakEven: BreakEvenAnalysis = {
 		fixedCostsRub: kopecksToRub(fixedCostsKop),
 		variableCostsRub: kopecksToRub(variableCostsKop),
 		contributionMarginRub: kopecksToRub(contributionMarginKop),
-		contributionMarginRatio: Number(contributionMarginRatio.toFixed(3)),
+		contributionMarginRatio,
 		breakEvenRevenueRub,
 		breakEvenVisitsCount,
 		marginOfSafetyRub,
 		marginOfSafetyPct,
-		isBreakEvenReached: grossRevenueKop >= breakEvenRevenueKop && breakEvenRevenueKop > 0,
+		isBreakEvenReached:
+			breakEvenRevenueKop !== null &&
+			breakEvenRevenueKop > 0 &&
+			grossRevenueKop >= breakEvenRevenueKop,
 	};
 
 	// 7. Юнит-экономика стоматологических кресел (Chair Unit Economics)
@@ -528,7 +546,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		: 0;
 	const costPerOccupiedChairHourRub = totalOccupiedHours > 0
 		? Math.round(totalExpensesRub / totalOccupiedHours)
-		: 0;
+		: null;
 	const revenuePerChairRub = Math.round(grossRevenueRub / activeChairsCount);
 	const profitPerChairRub = Math.round(netProfitRub / activeChairsCount);
 	const chairOccupancyRatePct = totalOperatingHours > 0

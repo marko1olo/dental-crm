@@ -19,6 +19,7 @@ import {
 	buildPnlCashBoxKopecksRows,
 	buildPnlDepartmentKopecksRows,
 	buildPnlWaterfallSteps,
+	formatPnlPercentOrDash,
 	type ManagerialPnlReportPayload,
 	type PnlCashBoxKopecksRow,
 	type PnlDepartmentKopecksRow,
@@ -48,7 +49,7 @@ const DEPT_COLUMNS: readonly DenteVirtualColumn<PnlDepartmentKopecksRow>[] = [
 					<div className="pnl-progress-bar-bg">
 						<div
 							className="pnl-progress-bar-fill"
-							style={{ width: `${dept.sharePct}%`, background: color }}
+							style={{ width: `${Math.max(0, Math.min(100, dept.sharePct ?? 0))}%`, background: color }}
 						/>
 					</div>
 				</div>
@@ -65,7 +66,7 @@ const DEPT_COLUMNS: readonly DenteVirtualColumn<PnlDepartmentKopecksRow>[] = [
 		key: "share",
 		header: "Доля",
 		align: "right",
-		render: (dept) => <span className="font-mono tabular-nums">{dept.sharePct}%</span>,
+		render: (dept) => <span className="font-mono tabular-nums">{formatPnlPercentOrDash(dept.sharePct)}</span>,
 	},
 	{
 		key: "cogs",
@@ -88,7 +89,7 @@ const DEPT_COLUMNS: readonly DenteVirtualColumn<PnlDepartmentKopecksRow>[] = [
 		header: "Маржа %",
 		align: "right",
 		render: (dept) => (
-			<span className="font-mono tabular-nums font-semibold">{dept.marginPct}%</span>
+			<span className="font-mono tabular-nums font-semibold">{formatPnlPercentOrDash(dept.marginPct)}</span>
 		),
 	},
 	{
@@ -125,7 +126,7 @@ const CASHBOX_COLUMNS: readonly DenteVirtualColumn<PnlCashBoxKopecksRow>[] = [
 		key: "sharePct",
 		header: "Доля",
 		align: "right",
-		render: (box) => <span className="font-mono tabular-nums">{box.sharePct}%</span>,
+		render: (box) => <span className="font-mono tabular-nums">{formatPnlPercentOrDash(box.sharePct)}</span>,
 	},
 ];
 
@@ -140,7 +141,7 @@ export const PnlWaterfallChartCard: React.FC<PnlRevenueSectionProps> = ({ report
 		<DenteChartCard
 			title="Движение выручки к чистой прибыли"
 			subtitle="Пошаговый расчёт от валовой выручки через себестоимость и расходы клиники"
-			primaryMetricFormatted={`Рентабельность ${report.netMarginPct}%`}
+			primaryMetricFormatted={`Рентабельность ${formatPnlPercentOrDash(report.netMarginPct)}`}
 			legend={WATERFALL_LEGEND}
 			isEmpty={isEmpty}
 			emptyState={{
@@ -187,10 +188,10 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 						footerCells={[
 							<span key="label">Итого выручка</span>,
 							<DenteMoney key="rev" kopecks={grossRevenueKopecks} size="xs" />,
-							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">100%</span>,
+							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">{grossRevenueKopecks > 0 ? "100%" : "—"}</span>,
 							<DenteMoney key="cogs" kopecks={directCostsKopecks} size="xs" emphasize="debt" />,
 							<DenteMoney key="margin" kopecks={grossProfitKopecks} size="xs" emphasize="positive" />,
-							<span key="pct" className="font-mono tabular-nums text-[var(--ink-muted)]">{report.grossMarginPct}%</span>,
+							<span key="pct" className="font-mono tabular-nums text-[var(--ink-muted)]">{formatPnlPercentOrDash(report.grossMarginPct)}</span>,
 							<span key="avg" className="text-[var(--ink-muted)]">—</span>,
 						]}
 						mobileFooter={
@@ -199,7 +200,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 								<div className="flex items-center gap-3">
 									<DenteMoney kopecks={grossRevenueKopecks} size="xs" />
 									<DenteMoney kopecks={grossProfitKopecks} size="xs" emphasize="positive" />
-									<span className="font-mono tabular-nums text-[var(--ink-muted)]">{report.grossMarginPct}%</span>
+									<span className="font-mono tabular-nums text-[var(--ink-muted)]">{formatPnlPercentOrDash(report.grossMarginPct)}</span>
 								</div>
 							</div>
 						}
@@ -210,7 +211,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 									<DenteMoney kopecks={dept.revenueKopecks} size="sm" />
 								</div>
 								<div className="flex items-center justify-between text-[var(--ink-muted)]">
-									<span>Маржа: {dept.marginPct}%</span>
+									<span>Маржа: {formatPnlPercentOrDash(dept.marginPct)}</span>
 									<DenteMoney
 										kopecks={dept.marginKopecks}
 										size="xs"
@@ -242,7 +243,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 							<span key="label">Итого по кассам</span>,
 							<span key="type" />,
 							<DenteMoney key="rev" kopecks={grossRevenueKopecks} size="xs" />,
-							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">100%</span>,
+							<span key="share" className="font-mono tabular-nums text-[var(--ink-muted)]">{grossRevenueKopecks > 0 ? "100%" : "—"}</span>,
 						]}
 						mobileFooter={
 							<div className="flex items-center justify-between gap-2 text-xs font-bold">
@@ -263,7 +264,7 @@ export const PnlRevenueSection: React.FC<PnlRevenueSectionProps> = ({ report }) 
 									<div className="font-semibold text-[var(--ink)]">{box.boxName}</div>
 									<div className="flex items-center gap-2 text-[var(--ink-muted)]">
 										<DenteBadge tone="neutral">{box.boxTypeLabelRu}</DenteBadge>
-										<span className="font-mono tabular-nums">{box.sharePct}%</span>
+										<span className="font-mono tabular-nums">{formatPnlPercentOrDash(box.sharePct)}</span>
 									</div>
 								</div>
 								<DenteMoney kopecks={box.revenueKopecks} size="sm" />

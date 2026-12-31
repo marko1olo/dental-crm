@@ -58,14 +58,18 @@ describe("Financial P&L API Routes", () => {
 		assert.ok(Array.isArray(report.departmentRevenue));
 		assert.ok(Array.isArray(report.cashBoxRevenue));
 
-		// Check specialty margins in departmentRevenue
+		// Check specialty margins in departmentRevenue (marginPct is null when department revenue is 0)
 		assert.ok(report.departmentRevenue.length >= 7);
 		for (const dept of report.departmentRevenue) {
 			assert.ok(dept.department);
 			assert.equal(typeof dept.revenueRub, "number");
 			assert.equal(typeof dept.directCostsRub, "number");
 			assert.equal(typeof dept.marginRub, "number");
-			assert.equal(typeof dept.marginPct, "number");
+			if (dept.revenueRub > 0) {
+				assert.equal(typeof dept.marginPct, "number");
+			} else {
+				assert.equal(dept.marginPct, null);
+			}
 		}
 
 		// COGS
@@ -85,16 +89,28 @@ describe("Financial P&L API Routes", () => {
 		assert.equal(typeof report.netProfitRub, "number");
 		assert.equal(typeof report.isProfitable, "boolean");
 
-		// Break-Even Point (CVP)
+		// Break-Even Point (CVP — nullable ratios/targets when revenue is 0 or margin <= 0)
 		assert.ok(report.breakEven);
 		assert.equal(typeof report.breakEven.fixedCostsRub, "number");
 		assert.equal(typeof report.breakEven.variableCostsRub, "number");
 		assert.equal(typeof report.breakEven.contributionMarginRub, "number");
-		assert.equal(typeof report.breakEven.contributionMarginRatio, "number");
-		assert.equal(typeof report.breakEven.breakEvenRevenueRub, "number");
-		assert.equal(typeof report.breakEven.breakEvenVisitsCount, "number");
+		assert.ok(
+			report.breakEven.contributionMarginRatio === null ||
+				typeof report.breakEven.contributionMarginRatio === "number",
+		);
+		assert.ok(
+			report.breakEven.breakEvenRevenueRub === null ||
+				typeof report.breakEven.breakEvenRevenueRub === "number",
+		);
+		assert.ok(
+			report.breakEven.breakEvenVisitsCount === null ||
+				typeof report.breakEven.breakEvenVisitsCount === "number",
+		);
 		assert.equal(typeof report.breakEven.marginOfSafetyRub, "number");
-		assert.equal(typeof report.breakEven.marginOfSafetyPct, "number");
+		assert.ok(
+			report.breakEven.marginOfSafetyPct === null ||
+				typeof report.breakEven.marginOfSafetyPct === "number",
+		);
 		assert.equal(typeof report.breakEven.isBreakEvenReached, "boolean");
 
 		// Chair Unit Economics
@@ -105,7 +121,11 @@ describe("Financial P&L API Routes", () => {
 		assert.equal(typeof report.chairEconomics.totalOccupiedHours, "number");
 		assert.equal(typeof report.chairEconomics.chairOccupancyRatePct, "number");
 		assert.equal(typeof report.chairEconomics.costPerAvailableChairHourRub, "number");
-		assert.equal(typeof report.chairEconomics.costPerOccupiedChairHourRub, "number");
+		if (report.chairEconomics.totalOccupiedHours > 0) {
+			assert.equal(typeof report.chairEconomics.costPerOccupiedChairHourRub, "number");
+		} else {
+			assert.equal(report.chairEconomics.costPerOccupiedChairHourRub, null);
+		}
 		assert.equal(typeof report.chairEconomics.revenuePerChairRub, "number");
 		assert.equal(typeof report.chairEconomics.profitPerChairRub, "number");
 		assert.ok(Array.isArray(report.chairEconomics.chairs));

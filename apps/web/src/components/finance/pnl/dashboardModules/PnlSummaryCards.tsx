@@ -2,6 +2,7 @@ import type React from "react";
 import { type ManagerialPnlReport, rublesToKopecks } from "@dental/shared";
 import { countLabel } from "../../../../lib/russianPlural";
 import { DenteMoney } from "../../../ui";
+import { formatPnlPercentOrDash } from "./pnlRevenueModel";
 
 export interface PnlSummaryCardsProps {
 	readonly report: ManagerialPnlReport;
@@ -39,7 +40,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 				<span className="pnl-kpi-val profit">
 					<DenteMoney kopecks={rublesToKopecks(report.grossProfitRub)} size="md" align="left" emphasize="positive" className="!text-[19px] !font-extrabold" />
 				</span>
-				<span className="pnl-kpi-sub">Маржинальность: {report.grossMarginPct}%</span>
+				<span className="pnl-kpi-sub">Маржинальность: {formatPnlPercentOrDash(report.grossMarginPct)}</span>
 			</div>
 
 			<div className="pnl-kpi-card">
@@ -55,7 +56,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 				<span className="pnl-kpi-val ebitda">
 					<DenteMoney kopecks={rublesToKopecks(report.ebitdaRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--info-fg)]" />
 				</span>
-				<span className="pnl-kpi-sub">Рентабельность: {report.ebitdaMarginPct}%</span>
+				<span className="pnl-kpi-sub">Рентабельность: {formatPnlPercentOrDash(report.ebitdaMarginPct)}</span>
 			</div>
 
 			<div className="pnl-kpi-card">
@@ -69,7 +70,7 @@ export const PnlSummaryCards: React.FC<PnlSummaryCardsProps> = ({ report }) => {
 						className="!text-[19px] !font-extrabold"
 					/>
 				</span>
-				<span className="pnl-kpi-sub">Рентабельность: {report.netMarginPct}%</span>
+				<span className="pnl-kpi-sub">Рентабельность: {formatPnlPercentOrDash(report.netMarginPct)}</span>
 			</div>
 		</div>
 	);

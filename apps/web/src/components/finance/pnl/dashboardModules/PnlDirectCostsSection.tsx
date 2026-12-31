@@ -2,6 +2,7 @@ import type React from "react";
 import { TrendingDown } from "lucide-react";
 import { rublesToKopecks, type ManagerialPnlReport } from "@dental/shared";
 import { DenteBadge, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui";
+import { formatPnlPercentOrDash } from "./pnlRevenueModel";
 
 export interface PnlDirectCostsSectionProps {
 	readonly report: ManagerialPnlReport;
@@ -52,7 +53,7 @@ const EXPENSE_COLUMNS: readonly DenteVirtualColumn<ExpenseRow>[] = [
 		key: "share",
 		header: "Доля",
 		align: "right",
-		render: (exp) => <span className="font-mono tabular-nums">{exp.shareOfExpensesPct}%</span>,
+		render: (exp) => <span className="font-mono tabular-nums">{formatPnlPercentOrDash(exp.shareOfExpensesPct)}</span>,
 	},
 ];
 
@@ -77,7 +78,7 @@ export const PnlDirectCostsSection: React.FC<PnlDirectCostsSectionProps> = ({ re
 							<DenteMoney kopecks={rublesToKopecks(exp.amountRub)} size="sm" />
 						</div>
 						<div className="flex items-center justify-between gap-2 text-[var(--muted)]">
-							<span>Доля: {exp.shareOfExpensesPct}%</span>
+							<span>Доля: {formatPnlPercentOrDash(exp.shareOfExpensesPct)}</span>
 							{exp.isLocked && <DenteBadge tone="neutral">Системная</DenteBadge>}
 						</div>
 					</div>
@@ -87,7 +88,7 @@ export const PnlDirectCostsSection: React.FC<PnlDirectCostsSectionProps> = ({ re
 				<span className="text-[var(--ink)]">Итого расходов клиники</span>
 				<div className="flex items-center gap-4">
 					<DenteMoney kopecks={rublesToKopecks(report.totalExpensesRub)} size="sm" />
-					<span className="font-mono text-[var(--muted)]">100%</span>
+					<span className="font-mono text-[var(--muted)]">{report.totalExpensesRub > 0 ? "100%" : "—"}</span>
 				</div>
 			</div>
 		</div>

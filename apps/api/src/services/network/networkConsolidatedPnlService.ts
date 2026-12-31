@@ -29,7 +29,10 @@ import {
 	isNotSandboxLabOrderSql,
 	isNotSandboxPaymentSql,
 } from "../finance/trainingSandboxIsolation.js";
-import { DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
+import {
+	DEFAULT_CLINIC_TIME_ZONE,
+	resolveExpenseDateInClinicTz,
+} from "../reports/managerReports/timezone.js";
 import {
 	computeShareBps,
 	NetworkDomainError,
@@ -81,21 +84,11 @@ function extractExpenseDateIso(
 	createdAt: Date,
 	branchTz: string,
 ): string {
-	if (metadata !== null && typeof metadata === "object") {
-		const rawExpenseDate = Reflect.get(metadata, "expenseDate");
-		if (
-			typeof rawExpenseDate === "string" &&
-			/^\d{4}-\d{2}-\d{2}$/.test(rawExpenseDate.trim())
-		) {
-			return rawExpenseDate.trim();
-		}
-	}
-	return new Intl.DateTimeFormat("en-CA", {
-		timeZone: branchTz,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-	}).format(createdAt);
+	const rawExpenseDate =
+		metadata !== null && typeof metadata === "object"
+			? Reflect.get(metadata, "expenseDate")
+			: undefined;
+	return resolveExpenseDateInClinicTz(rawExpenseDate, createdAt, branchTz);
 }
 
 export async function getNetworkConsolidatedPnlInTx(

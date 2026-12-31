@@ -18,12 +18,12 @@ export interface PnlDepartmentKopecksRow {
 	readonly department: ManagerialPnlReport["departmentRevenue"][number]["department"];
 	readonly titleRu: string;
 	readonly revenueKopecks: number;
-	readonly sharePct: number;
+	readonly sharePct: number | null;
 	readonly servicesCount: number;
 	readonly averageBillKopecks: number;
 	readonly directCostsKopecks: number;
 	readonly marginKopecks: number;
-	readonly marginPct: number;
+	readonly marginPct: number | null;
 }
 
 export interface PnlCashBoxKopecksRow {
@@ -32,8 +32,21 @@ export interface PnlCashBoxKopecksRow {
 	readonly boxType: CashBoxKind;
 	readonly boxTypeLabelRu: string;
 	readonly revenueKopecks: number;
-	readonly sharePct: number;
+	readonly sharePct: number | null;
 	readonly paymentsCount: number;
+}
+
+/**
+ * Formats an optional percentage cleanly for Day 1 / empty periods without leaking `null%`, `NaN%`, or fake `0%`.
+ */
+export function formatPnlPercentOrDash(value: number | null | undefined): string {
+	if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+	return `${value}%`;
+}
+
+export function formatPnlRatioPercentOrDash(ratio: number | null | undefined): string {
+	if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return "—";
+	return `${(ratio * 100).toFixed(1)}%`;
 }
 
 const CASH_BOX_TYPE_LABELS_RU: Readonly<Record<CashBoxKind, string>> = {
@@ -179,9 +192,13 @@ export function buildPnlDepartmentKopecksRows(
 				rows[existingIdx] = {
 					...prev,
 					revenueKopecks: nextRevenue,
-					sharePct: calculateKopecksSharePercent(nextRevenue, grossRevenueKopecks),
+					sharePct: grossRevenueKopecks > 0
+						? calculateKopecksSharePercent(nextRevenue, grossRevenueKopecks)
+						: null,
 					marginKopecks: nextMargin,
-					marginPct: calculateMarginPercentFromKopecks(nextMargin, nextRevenue),
+					marginPct: nextRevenue > 0
+						? calculateMarginPercentFromKopecks(nextMargin, nextRevenue)
+						: null,
 				};
 			}
 		} else {

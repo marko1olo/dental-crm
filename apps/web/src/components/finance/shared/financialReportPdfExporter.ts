@@ -768,25 +768,32 @@ export function exportManagerialPnlPdf(
 	periodLabel?: string | undefined,
 ): Uint8Array {
 	const resolvedPeriod = periodLabel || `${report.period.from} — ${report.period.to}`;
+	const fmtPctPdf = (val: number | null | undefined): string =>
+		val === null || val === undefined || !Number.isFinite(val) ? "—" : `${String(val).replace(".", ",")}%`;
+	const costNatureLabelsRu: Readonly<Record<ManagerialPnlReport["statutoryExpenses"][number]["costNature"], string>> = {
+		direct_cogs: "Прямая себестоимость",
+		opex: "Операционные расходы",
+		taxes: "Налоги и сборы",
+	};
 	const rows: FinancialPdfTableRow[] = [
 		{ cells: ["Доходы клиники", "", ""], isSection: true },
-		{ cells: ["Валовая выручка", "100%", moneyRubPdf(report.grossRevenueRub)] },
+		{ cells: ["Валовая выручка", report.grossRevenueRub > 0 ? "100%" : "—", moneyRubPdf(report.grossRevenueRub)] },
 		...report.departmentRevenue.map((d) => ({
-			cells: [`  • ${d.titleRu}`, `${d.sharePct}% (маржа ${moneyRubPdf(d.marginRub)})`, moneyRubPdf(d.revenueRub)],
+			cells: [`  • ${d.titleRu}`, `${fmtPctPdf(d.sharePct)} (маржа ${moneyRubPdf(d.marginRub)})`, moneyRubPdf(d.revenueRub)],
 		})),
 		{ cells: ["Прямая себестоимость и расходы", "", ""], isSection: true },
 		{ cells: ["Зуботехническая лаборатория", "", moneyRubPdf(report.directLabCostRub)] },
 		{ cells: ["Расходные материалы", "", moneyRubPdf(report.directMaterialsCostRub)] },
 		{ cells: ["Сдельный ФОТ врачей", "", moneyRubPdf(report.directDoctorPieceRateRub)] },
 		{ cells: ["Итого прямая себестоимость", "", moneyRubPdf(report.totalCogsRub)], isTotal: true },
-		{ cells: ["Валовая прибыль", `Маржа ${report.grossMarginPct}%`, moneyRubPdf(report.grossProfitRub)], isTotal: true },
+		{ cells: ["Валовая прибыль", `Маржа ${fmtPctPdf(report.grossMarginPct)}`, moneyRubPdf(report.grossProfitRub)], isTotal: true },
 		{ cells: ["Операционные расходы (OPEX) и налоги", "", ""], isSection: true },
 		{ cells: ["ФОТ административного персонала", "", moneyRubPdf(report.adminStaffPayrollRub)] },
 		...report.statutoryExpenses.map((e) => ({
-			cells: [`  • ${e.titleRu}`, `${e.costNature} (${e.shareOfExpensesPct}%)`, moneyRubPdf(e.amountRub)],
+			cells: [`  • ${e.titleRu}`, `${costNatureLabelsRu[e.costNature]} (${fmtPctPdf(e.shareOfExpensesPct)})`, moneyRubPdf(e.amountRub)],
 		})),
 		{ cells: ["Налоги клиники", "", moneyRubPdf(report.taxesRub)] },
-		{ cells: ["Чистая прибыль (Net)", `Маржа ${report.netMarginPct}%`, moneyRubPdf(report.netProfitRub)], isTotal: true },
+		{ cells: ["Чистая прибыль (Net)", `Маржа ${fmtPctPdf(report.netMarginPct)}`, moneyRubPdf(report.netProfitRub)], isTotal: true },
 	];
 
 	return downloadFinancialReportPdf({

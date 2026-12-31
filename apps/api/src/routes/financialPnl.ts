@@ -33,6 +33,10 @@ import {
 	isNotSandboxTreatmentItemSql,
 } from "../services/finance/trainingSandboxIsolation.js";
 import {
+	INVENTORY_CONSUMPTION_TX_TYPES,
+	INVENTORY_REVERSAL_TX_TYPES,
+} from "../services/inventory/inventoryConsumptionSql.js";
+import {
 	clinicTimeZone,
 	currentMonthPeriod,
 	expenseDateInClinicTzSql,
@@ -546,31 +550,55 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				});
 			}
 
-			// 3b. Учитываем фактические списания материалов (inventoryTransactions)
-			const materialsUsage = await tx
-				.select({
-					qty: inventoryTransactions.qty,
-					quantityChanged: inventoryTransactions.quantityChanged,
-					unitCostKopecks: inventoryTransactions.unitCostKopecks,
-				})
-				.from(inventoryTransactions)
-				.where(
-					and(
-						eq(inventoryTransactions.organizationId, orgId),
-						inArray(inventoryTransactions.transactionType, ["usage", "write_off"]),
-						isNotSandboxInventoryTransactionSql(),
-						gte(inventoryTransactions.createdAt, fromDate),
-						lte(inventoryTransactions.createdAt, toDate),
-					),
-				);
-
+			// 3b. Учитываем фактические списания материалов (inventoryTransactions) по SSOT-типам с вычетом сторно keyset-батчами (4 ГБ ОЗУ / HDD)
+			const reversalTxTypes: ReadonlySet<string> = new Set(INVENTORY_REVERSAL_TX_TYPES);
+			const MATERIALS_KEYSET_BATCH_SIZE = 1000;
 			let actualMaterialsCostKop = 0n;
-			for (const row of materialsUsage) {
-				const rawQty = row.qty ?? row.quantityChanged;
-				const unitCostKop = row.unitCostKopecks;
-				if (unitCostKop > 0n) {
-					actualMaterialsCostKop += multiplyAbsDecimalQtyByKopecksBigInt(rawQty, unitCostKop);
+			let lastInvTxId: string | null = null;
+			while (true) {
+				const materialsUsage = await tx
+					.select({
+						id: inventoryTransactions.id,
+						transactionType: inventoryTransactions.transactionType,
+						qty: inventoryTransactions.qty,
+						quantityChanged: inventoryTransactions.quantityChanged,
+						unitCostKopecks: inventoryTransactions.unitCostKopecks,
+					})
+					.from(inventoryTransactions)
+					.where(
+						and(
+							eq(inventoryTransactions.organizationId, orgId),
+							inArray(inventoryTransactions.transactionType, [
+								...INVENTORY_CONSUMPTION_TX_TYPES,
+								...INVENTORY_REVERSAL_TX_TYPES,
+							]),
+							isNotSandboxInventoryTransactionSql(),
+							gte(inventoryTransactions.createdAt, fromDate),
+							lte(inventoryTransactions.createdAt, toDate),
+							lastInvTxId ? gt(inventoryTransactions.id, lastInvTxId) : sql`true`,
+						),
+					)
+					.orderBy(asc(inventoryTransactions.id))
+					.limit(MATERIALS_KEYSET_BATCH_SIZE);
+
+				if (materialsUsage.length === 0) break;
+				for (const row of materialsUsage) {
+					const rawQty = row.qty ?? row.quantityChanged;
+					const unitCostKop = row.unitCostKopecks;
+					if (unitCostKop > 0n) {
+						const rowCostKop = multiplyAbsDecimalQtyByKopecksBigInt(rawQty, unitCostKop);
+						actualMaterialsCostKop += reversalTxTypes.has(row.transactionType)
+							? -rowCostKop
+							: rowCostKop;
+					}
 				}
+				if (materialsUsage.length < MATERIALS_KEYSET_BATCH_SIZE) break;
+				const lastInvRow = materialsUsage[materialsUsage.length - 1];
+				if (!lastInvRow) break;
+				lastInvTxId = lastInvRow.id;
+			}
+			if (actualMaterialsCostKop < 0n) {
+				actualMaterialsCostKop = 0n;
 			}
 
 			if (actualMaterialsCostKop > cashMaterialsKop) {
@@ -698,6 +726,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 							),
 						)
 					: pnlReport.netProfitRub;
+			const adjustedGrossRevKop = BigInt(parseKopecks(adjustedGrossRevenueRub));
+			const hasNegativeZeroedRevenue = negativeNetBucketKopecks < 0n && adjustedGrossRevKop <= 0n;
 			const operatingExpensesKopecks = parseKopecks(pnlReport.totalExpensesRub);
 			const seriesRes = await buildFinancialTimeseries(tx, {
 				organizationId: orgId,
@@ -713,6 +743,21 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					grossRevenueRub: adjustedGrossRevenueRub,
 					ebitdaRub: adjustedEbitdaRub,
 					netProfitRub: adjustedNetProfitRub,
+					...(hasNegativeZeroedRevenue
+						? {
+								grossMarginPct: null,
+								ebitdaMarginPct: null,
+								netMarginPct: null,
+								breakEven: {
+									...pnlReport.breakEven,
+									contributionMarginRatio: null,
+									breakEvenRevenueRub: null,
+									breakEvenVisitsCount: null,
+									marginOfSafetyPct: null,
+									isBreakEvenReached: false,
+								},
+							}
+						: {}),
 					netRevenueKopecks: safeNetRevenueKopecks,
 					grossInflowKopecks: safeGrossInflowKopecks,
 					refundTotalKopecks: safeRefundTotalKopecks,

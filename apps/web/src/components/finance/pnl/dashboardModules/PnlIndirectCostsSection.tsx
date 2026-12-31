@@ -4,6 +4,7 @@ import { rublesToKopecks, type ManagerialPnlReport } from "@dental/shared";
 import { countLabel } from "../../../../lib/russianPlural";
 import { DenteBadge, DenteMoney } from "../../../ui";
 import { PnlChairEconomicsTable } from "./PnlChairEconomicsTable";
+import { formatPnlPercentOrDash, formatPnlRatioPercentOrDash } from "./pnlRevenueModel";
 
 export function formatHoursRu(value: number): string {
 	if (!Number.isFinite(value)) return "0";
@@ -22,8 +23,28 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 	const be = report.breakEven;
 	const ce = report.chairEconomics;
 	const grossRevKop = rublesToKopecks(report.grossRevenueRub);
-	const breakEvenKop = be ? rublesToKopecks(be.breakEvenRevenueRub) : 0;
-	const diffKop = Math.abs(grossRevKop - breakEvenKop);
+	const breakEvenKop = be && be.breakEvenRevenueRub !== null
+		? rublesToKopecks(be.breakEvenRevenueRub)
+		: null;
+	const diffKop = breakEvenKop !== null ? Math.abs(grossRevKop - breakEvenKop) : null;
+	const unavailableReason =
+		grossRevKop <= 0
+			? "Нет выручки"
+			: be?.contributionMarginRatio !== null && be.contributionMarginRatio < 0
+				? "Отрицательная маржа"
+				: "Нулевая маржа";
+	const unavailableBadgeLabel =
+		grossRevKop <= 0
+			? "Нет выручки"
+			: be?.contributionMarginRatio !== null && be.contributionMarginRatio < 0
+				? "Маржа в минусе"
+				: "Нулевая маржа";
+	const unavailableSubLabel =
+		grossRevKop <= 0
+			? "Недостаточно данных"
+			: be?.contributionMarginRatio !== null && be.contributionMarginRatio < 0
+				? "Себестоимость выше выручки"
+				: "Себестоимость равна выручке";
 
 	return (
 		<>
@@ -36,8 +57,16 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 					<div className="pnl-breakeven-grid">
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Точка безубыточности</span>
-							<DenteMoney kopecks={breakEvenKop} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
-							<span className="pnl-kpi-sub">Требуется визитов: <b>{be.breakEvenVisitsCount}</b></span>
+							{breakEvenKop !== null ? (
+								<DenteMoney kopecks={breakEvenKop} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
+							<span className="pnl-kpi-sub">
+								{be.breakEvenVisitsCount !== null
+									? <>Требуется визитов: <b>{be.breakEvenVisitsCount}</b></>
+									: "Недостаточно данных"}
+							</span>
 						</div>
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Постоянные расходы</span>
@@ -51,7 +80,7 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Коэффициент марж. дохода</span>
-							<span className="pnl-kpi-val profit font-mono tabular-nums">{(be.contributionMarginRatio * 100).toFixed(1)}%</span>
+							<span className="pnl-kpi-val profit font-mono tabular-nums">{formatPnlRatioPercentOrDash(be.contributionMarginRatio)}</span>
 							<span className="pnl-kpi-sub inline-flex items-center gap-1">
 								<span>Марж. доход:</span>
 								<DenteMoney kopecks={rublesToKopecks(be.contributionMarginRub)} size="xs" align="left" emphasize="muted" />
@@ -59,26 +88,46 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Запас фин. прочности</span>
-							<DenteMoney
-								kopecks={rublesToKopecks(be.marginOfSafetyRub)}
-								size="md"
-								align="left"
-								emphasize={be.isBreakEvenReached ? "positive" : "debt"}
-								className="!text-[19px] !font-extrabold"
-							/>
-							<span className="pnl-kpi-sub">{be.isBreakEvenReached ? `Запас безопасности: +${be.marginOfSafetyPct}%` : "Ниже точки безубыточности"}</span>
+							{breakEvenKop !== null ? (
+								<DenteMoney
+									kopecks={rublesToKopecks(be.marginOfSafetyRub)}
+									size="md"
+									align="left"
+									emphasize={be.isBreakEvenReached ? "positive" : "debt"}
+									className="!text-[19px] !font-extrabold"
+								/>
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
+							<span className="pnl-kpi-sub">
+								{breakEvenKop === null
+									? unavailableReason
+									: be.isBreakEvenReached
+										? `Запас безопасности: +${formatPnlPercentOrDash(be.marginOfSafetyPct)}`
+										: "Ниже точки безубыточности"}
+							</span>
 						</div>
 						<div className="pnl-breakeven-card">
 							<span className="pnl-kpi-label">Статус безубыточности</span>
 							<div className="mt-1">
-								<DenteBadge tone={be.isBreakEvenReached ? "success" : "danger"}>
-									{be.isBreakEvenReached ? "Безубыточность достигнута" : "Зона риска"}
-								</DenteBadge>
+								{breakEvenKop === null ? (
+									<DenteBadge tone={grossRevKop <= 0 ? "neutral" : "danger"}>
+										{unavailableBadgeLabel}
+									</DenteBadge>
+								) : (
+									<DenteBadge tone={be.isBreakEvenReached ? "success" : "danger"}>
+										{be.isBreakEvenReached ? "Безубыточность достигнута" : "Зона риска"}
+									</DenteBadge>
+								)}
 							</div>
-							<span className="pnl-kpi-sub mt-1 inline-flex items-center gap-1">
-								<span>{grossRevKop >= breakEvenKop ? "Превышение:" : "Дефицит:"}</span>
-								<DenteMoney kopecks={diffKop} size="xs" align="left" emphasize={grossRevKop >= breakEvenKop ? "positive" : "debt"} />
-							</span>
+							{diffKop !== null && breakEvenKop !== null ? (
+								<span className="pnl-kpi-sub mt-1 inline-flex items-center gap-1">
+									<span>{grossRevKop >= breakEvenKop ? "Превышение:" : "Дефицит:"}</span>
+									<DenteMoney kopecks={diffKop} size="xs" align="left" emphasize={grossRevKop >= breakEvenKop ? "positive" : "debt"} />
+								</span>
+							) : (
+								<span className="pnl-kpi-sub mt-1">{unavailableSubLabel}</span>
+							)}
 						</div>
 					</div>
 				</div>
@@ -111,10 +160,14 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Себестоимость часа приёма</span>
-							<span className="inline-flex items-baseline gap-1">
-								<DenteMoney kopecks={rublesToKopecks(ce.costPerOccupiedChairHourRub)} size="md" align="left" emphasize="debt" className="!text-[19px] !font-extrabold" />
-								<span className="text-xs text-[var(--ink-muted)]">/ч</span>
-							</span>
+							{ce.costPerOccupiedChairHourRub !== null ? (
+								<span className="inline-flex items-baseline gap-1">
+									<DenteMoney kopecks={rublesToKopecks(ce.costPerOccupiedChairHourRub)} size="md" align="left" emphasize="debt" className="!text-[19px] !font-extrabold" />
+									<span className="text-xs text-[var(--ink-muted)]">/ч</span>
+								</span>
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 							<span className="pnl-kpi-sub">Все расходы / занятые часы</span>
 						</div>
 						<div className="pnl-kpi-card">

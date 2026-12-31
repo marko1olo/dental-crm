@@ -12,7 +12,6 @@ import {
 	expensePeriodicitySchema,
 	type ExpenseCategory,
 	type ExpenseRecord,
-	isValidDateParts,
 	kopecksToNumericString,
 	kopecksToRub,
 	kopecksToRubles,
@@ -44,52 +43,23 @@ import {
 	ensureOrganizationCashBoxes,
 	ensureOrganizationExpenseReasons,
 } from "../db/seeds/seed_cash_and_reasons.js";
-import {
-	formatDateIsoInTimeZone,
-	resolveClinicTimeZone,
-} from "./payrollModules/payrollTypesAndQueries.js";
+import { resolveClinicTimeZone } from "./payrollModules/payrollTypesAndQueries.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
-import { expenseDateInClinicTzSql } from "../services/reports/managerReports/timezone.js";
+import {
+	expenseDateInClinicTzSql,
+	isValidExpenseCalendarDate,
+	PURE_EXPENSE_CALENDAR_DATE_RE,
+	resolveExpenseDateInClinicTz,
+} from "../services/reports/managerReports/timezone.js";
 
-const PURE_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_TZ_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
-
-export function isValidExpenseCalendarDate(raw: string): boolean {
-	const match = PURE_CALENDAR_DATE_RE.exec(raw);
-	if (!match) return false;
-	return isValidDateParts(
-		Number(match[1]),
-		Number(match[2]),
-		Number(match[3]),
-	);
-}
+export { isValidExpenseCalendarDate };
 
 const strictCalendarDateSchema = z
 	.string()
-	.regex(PURE_CALENDAR_DATE_RE, "Ожидается дата в формате YYYY-MM-DD.")
+	.regex(PURE_EXPENSE_CALENDAR_DATE_RE, "Ожидается дата в формате YYYY-MM-DD.")
 	.refine(isValidExpenseCalendarDate, {
 		message: "Указана несуществующая календарная дата.",
 	});
-
-function resolveExpenseDateInTz(
-	rawMetaDate: string | undefined,
-	createdAt: Date,
-	clinicTz: string,
-): string {
-	if (typeof rawMetaDate === "string") {
-		const trimmed = rawMetaDate.trim();
-		if (isValidExpenseCalendarDate(trimmed)) {
-			return trimmed;
-		}
-		if (ISO_TZ_TIMESTAMP_RE.test(trimmed)) {
-			const parsed = new Date(trimmed);
-			if (!Number.isNaN(parsed.getTime())) {
-				return formatDateIsoInTimeZone(parsed, clinicTz);
-			}
-		}
-	}
-	return formatDateIsoInTimeZone(createdAt, clinicTz);
-}
 
 function resolveSafeKop(kopecksVal: number | bigint | null | undefined): number {
 	return kopecksVal != null ? Number(kopecksVal) : 0;
@@ -212,7 +182,7 @@ function rowToExpenseRecord(
 ): ExpenseRecord {
 	const parsedMeta = expenseMetadataSchema.safeParse(row.metadata);
 	const meta: ExpenseMetadata = parsedMeta.success ? parsedMeta.data : {};
-	const dateStr = resolveExpenseDateInTz(
+	const dateStr = resolveExpenseDateInClinicTz(
 		meta.expenseDate,
 		row.createdAt ?? new Date(),
 		clinicTimeZone,
@@ -604,12 +574,14 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					};
 				}
 
+				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
 				const opMeta = toPlainRecord(op.metadata);
-				const expenseDateToCheck =
-					typeof opMeta.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(opMeta.expenseDate)
-						? opMeta.expenseDate
-						: op.createdAt;
-				await assertAccountingPeriodOpen(tx, organizationId, expenseDateToCheck);
+				const expenseDateToCheck = resolveExpenseDateInClinicTz(
+					opMeta.expenseDate,
+					op.createdAt ?? new Date(),
+					clinicTz,
+				);
+				await assertAccountingPeriodOpen(tx, organizationId, expenseDateToCheck, clinicTz);
 
 				// Детерминированный порядок блокировок: cashBoxes -> cashBoxShifts
 				const [box] = await tx
