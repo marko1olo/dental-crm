@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema/schedule.js";
 import { patientRecalls } from "../../db/schema/patientsSchema/patientMedicalData.js";
@@ -6,8 +7,10 @@ import { visits, visitDiaries } from "../../db/schema/clinical/visitsSchema.js";
 import { patients } from "../../db/schema/patients.js";
 import { doctorPreferences } from "../../db/schema/doctorPreferences.js";
 import { patientImplantInstallations } from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { wsBroker } from "../websocketBroker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { ageFromBirthDate } from "./birthDateAge.js";
 
 const logger = createApiLogger("recallSyncService");
 
@@ -36,18 +39,13 @@ export function resolveClinicalRecallCohort(params: {
 	readonly diagnosisMkb10?: string | null | undefined;
 	readonly hasImplants?: boolean | undefined;
 	readonly referenceDate?: Date | undefined;
+	readonly timeZone?: string | null | undefined;
 }): ClinicalCohortResolution {
 	const now = params.referenceDate ?? new Date();
 
 	// 1. Детская когорта (возраст < 14 или специальность pediatric)
-	let isChild = false;
-	if (params.birthDate) {
-		const bDate = new Date(params.birthDate);
-		if (!Number.isNaN(bDate.getTime())) {
-			const age = Math.floor((now.getTime() - bDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
-			if (age < 14) isChild = true;
-		}
-	}
+	const age = ageFromBirthDate(params.birthDate, now, params.timeZone);
+	const isChild = age !== null && age < 14;
 	if (isChild || params.doctorSpecialty === "pediatric") {
 		const intervalDays = 90; // 3 месяца
 		return {
@@ -120,12 +118,23 @@ async function fetchPatientClinicalContext(
 	doctorId?: string | null,
 	explicitDiagnosisMkb10?: string | null,
 ) {
-	// 1. Пациент (дата рождения)
+	// 1. Проверяем, что пациент контактен (active, не merged, не DECEASED, не в чёрном списке)
 	const [patientRow] = await tx
 		.select({ birthDate: patients.birthDate })
 		.from(patients)
-		.where(and(eq(patients.organizationId, organizationId), eq(patients.id, patientId)))
+		.where(
+			and(
+				eq(patients.id, patientId),
+				buildContactablePatientWhereClause(organizationId),
+			),
+		)
 		.limit(1);
+
+	if (!patientRow) {
+		return null;
+	}
+
+	const timeZone = await clinicTimeZone(organizationId, tx);
 
 	// 2. Врач (специальность)
 	let doctorSpecialty: string | null = null;
@@ -151,10 +160,11 @@ async function fetchPatientClinicalContext(
 	const hasImplants = (implantRow?.count ?? 0) > 0;
 
 	return {
-		birthDate: patientRow?.birthDate ?? null,
+		birthDate: patientRow.birthDate ?? null,
 		doctorSpecialty,
 		diagnosisMkb10: explicitDiagnosisMkb10 ?? null,
 		hasImplants,
+		timeZone,
 	};
 }
 
@@ -172,6 +182,19 @@ export async function syncRecallOnAppointmentCreated(
 
 	try {
 		await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
+			// Пропускаем архивных, слитых, умерших и заблокированных пациентов
+			const [contactablePatient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, patientId),
+						buildContactablePatientWhereClause(organizationId),
+					),
+				)
+				.limit(1);
+			if (!contactablePatient) return;
+
 			// Ищем открытый незавершенный recall
 			const [pendingRecall] = await tx
 				.select({ id: patientRecalls.id })
@@ -259,6 +282,7 @@ export async function syncRecallOnAppointmentCompleted(
 				appt.doctorUserId,
 				appt.diagnosisMkb10,
 			);
+			if (!clinicalCtx) return;
 			const cohortPlan = resolveClinicalRecallCohort({
 				...clinicalCtx,
 				referenceDate: now,
@@ -401,6 +425,7 @@ export async function syncRecallOnVisitCompleted(
 				doctorUserId,
 				diagnosisMkb10,
 			);
+			if (!clinicalCtx) return;
 			const cohortPlan = resolveClinicalRecallCohort({
 				...clinicalCtx,
 				referenceDate: now,

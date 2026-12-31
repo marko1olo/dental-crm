@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, or, sql } from "drizzle-orm";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
+import {
+	loadNonContactablePatients,
+	type PatientNonContactableReason,
+} from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
-import { communicationEvents, patients } from "../../../db/schema.js";
+import { communicationEvents } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { CommunicationChannelCode } from "../../../services/communications/channelRouter.js";
+import { resolveEffectiveOutboxScope } from "../../../services/communications/deliveryPolicy.js";
 import { enqueueMessage } from "../../../services/communications/dispatch/dispatcherCore.js";
 import type {
 	CommunicationIntentCode,
@@ -89,7 +94,8 @@ export async function processSendMessage(
 	const intentCode: CommunicationIntentCode = resolveCommunicationIntentCode(data.intent);
 
 	let duplicateEvent: { id: string; createdAt: Date | null } | undefined;
-	let patientArchived = false;
+	let nonContactableReason: PatientNonContactableReason | undefined;
+	let outboxDuplicate = false;
 	let enqueueRes: EnqueueMessageResult | undefined;
 	let insertedEvent: typeof communicationEvents.$inferSelect | undefined;
 	let failedEvent: typeof communicationEvents.$inferSelect | undefined;
@@ -98,13 +104,9 @@ export async function processSendMessage(
 	const writeTx: TenantTxRunner =
 		runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
 	await writeTx(async (tx) => {
-		const [patientRow] = await tx
-			.select({ status: patients.status })
-			.from(patients)
-			.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
-			.limit(1);
-		if (patientRow?.status === "archived") {
-			patientArchived = true;
+		const nonContactableMap = await loadNonContactablePatients(tx, orgId, [patientId]);
+		nonContactableReason = nonContactableMap.get(patientId);
+		if (nonContactableReason) {
 			return;
 		}
 		const lockKey = `${orgId}:${patientId}:${resolvedChannel}`;
@@ -172,13 +174,15 @@ export async function processSendMessage(
 			idempotencyKey ||
 			`inbox:${orgId}:${patientId}:${resolvedChannel}:${dayBucket}:${contentHash}`;
 
+		const effectiveScope = resolveEffectiveOutboxScope(data.scope, intentCode);
+
 		enqueueRes = await enqueueMessage(
 			{
 				organizationId: orgId,
 				patientId,
 				channel: resolvedChannelCode,
 				intent: intentCode,
-				scope: "service",
+				scope: effectiveScope,
 				recipientAddress: recipient.address,
 				body: messageToSend,
 				dedupeKey,
@@ -200,6 +204,11 @@ export async function processSendMessage(
 				})
 				.returning();
 			failedEvent = failed;
+			return;
+		}
+
+		if (enqueueRes.duplicate) {
+			outboxDuplicate = true;
 			return;
 		}
 
@@ -238,12 +247,23 @@ export async function processSendMessage(
 		}
 	});
 
-	if (patientArchived) {
+	if (nonContactableReason) {
+		const reasonLabel =
+			nonContactableReason === "deceased"
+				? "Карта пациента закрыта (смерть пациента)"
+				: nonContactableReason === "blacklisted"
+					? "Пациент внесён в чёрный список"
+					: nonContactableReason === "merged"
+						? "Карта пациента объединена с другой картой"
+						: "Карта пациента находится в архиве";
 		return {
 			success: false,
 			status: 403,
-			error: "ArchivedPatientForbidden",
-			message: "Отправка сообщений архивному пациенту запрещена.",
+			error:
+				nonContactableReason === "archived"
+					? "ArchivedPatientForbidden"
+					: "NonContactablePatientForbidden",
+			message: `Отправка сообщений недоступна: ${reasonLabel}.`,
 			warning,
 			hasMedicalSecrecyWarning: Boolean(warning),
 		};
@@ -255,6 +275,17 @@ export async function processSendMessage(
 			duplicate: true,
 			event: duplicateEvent,
 			message: "Сообщение уже отправлено (защита от повторной отправки)",
+			warning,
+			hasMedicalSecrecyWarning: Boolean(warning),
+		};
+	}
+
+	if (outboxDuplicate && enqueueRes?.ok) {
+		return {
+			success: true,
+			duplicate: true,
+			outboxId: enqueueRes.outboxId,
+			message: "Сообщение уже поставлено в очередь (защита от повторной отправки)",
 			warning,
 			hasMedicalSecrecyWarning: Boolean(warning),
 		};

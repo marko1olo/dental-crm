@@ -43,8 +43,9 @@ import {
 	payments,
 	treatmentItems,
 } from "../../db/schema.js";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { isValidEmailAddress } from "../../emailTransport.js";
-import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { normalizeRussianMsisdn } from "../../smsTransport.js";
 import { normalizeWhatsappRecipient } from "../../whatsappTransport.js";
 /*
@@ -64,7 +65,10 @@ import type {
 	CommunicationChannelCode,
 	CommunicationConsentScope,
 } from "./channelRouter.js";
-import { resolveTelegramChatId } from "./channelRouter.js";
+import {
+	resolveTelegramChatIds,
+} from "./channelRouter.js";
+import { ageFromBirthDate, calendarPartsInTimeZone } from "../patients/birthDateAge.js";
 import { loadConsentsByPatient } from "./consentLoader.js";
 import { type ConsentRecord, decideConsent } from "./deliveryPolicy.js";
 import { describeSmsPayload } from "./templateEngine/templateRenderer.js";
@@ -181,61 +185,6 @@ export function estimateAudienceCost(
  * превращается в «Москва»: подставленный пояс сдвинул бы поздравления у той
  * клиники, про которую мы как раз ничего не знаем.
  */
-function calendarPartsIn(
-	timeZone: string | null,
-	at: Date,
-): { year: number; month: number; day: number } {
-	if (timeZone) {
-		try {
-			const parts = new Map(
-				new Intl.DateTimeFormat("en-CA", {
-					timeZone,
-					year: "numeric",
-					month: "2-digit",
-					day: "2-digit",
-				})
-					.formatToParts(at)
-					.map((part) => [part.type, part.value]),
-			);
-			const year = Number(parts.get("year"));
-			const month = Number(parts.get("month"));
-			const day = Number(parts.get("day"));
-			if (
-				Number.isFinite(year) &&
-				Number.isFinite(month) &&
-				Number.isFinite(day)
-			) {
-				return { year, month: month - 1, day };
-			}
-		} catch (err: unknown) {
-			// Имени пояса не существует — это не повод не отобрать получателей.
-			logger.debug({ err: safeLogError(err), timeZone }, "Invalid clinic timeZone in audience filter");
-		}
-	}
-	return {
-		year: at.getUTCFullYear(),
-		month: at.getUTCMonth(),
-		day: at.getUTCDate(),
-	};
-}
-
-/** Возраст в полных годах по дате рождения в виде «ГГГГ-ММ-ДД». */
-function ageFromBirthDate(
-	birthDate: string | null,
-	now: Date,
-	timeZone: string | null,
-): number | null {
-	if (!birthDate) return null;
-	const parsed = new Date(birthDate);
-	if (Number.isNaN(parsed.getTime())) return null;
-	const today = calendarPartsIn(timeZone, now);
-	let age = today.year - parsed.getUTCFullYear();
-	const monthDelta = today.month - parsed.getUTCMonth();
-	if (monthDelta < 0 || (monthDelta === 0 && today.day < parsed.getUTCDate()))
-		age -= 1;
-	return age >= 0 && age < 130 ? age : null;
-}
-
 /**
  * Через сколько дней день рождения. Считается по дню и месяцу, поэтому 29
  * февраля у невисокосного года попадает на 1 марта — так же, как это делает
@@ -255,7 +204,7 @@ function daysUntilBirthday(
 	const parsed = new Date(birthDate);
 	if (Number.isNaN(parsed.getTime())) return null;
 
-	const today = calendarPartsIn(timeZone, now);
+	const today = calendarPartsInTimeZone(timeZone, now);
 	const todayUtc = Date.UTC(today.year, today.month, today.day);
 	for (let yearOffset = 0; yearOffset <= 1; yearOffset += 1) {
 		const candidate = Date.UTC(
@@ -417,11 +366,16 @@ async function debtByPatient(
 		: await withTenantReadCtx(organizationId, run);
 
 	const paid = new Map(
-		paidRows.map((row) => [row.patientId, Number(row.totalKopecks ?? 0)]),
+		paidRows.map((row) => [
+			row.patientId,
+			toSafeKopecksNumber(row.totalKopecks ?? 0, "audience.debtByPatient.paid"),
+		]),
 	);
 	const debts = new Map<string, number>();
 	for (const row of plannedRows) {
-		const debtKopecks = Number(row.totalKopecks ?? 0) - (paid.get(row.patientId) ?? 0);
+		const debtKopecks =
+			toSafeKopecksNumber(row.totalKopecks ?? 0, "audience.debtByPatient.planned") -
+			(paid.get(row.patientId) ?? 0);
 		if (debtKopecks > 0) debts.set(row.patientId, kopecksToRubles(debtKopecks));
 	}
 	return debts;
@@ -591,13 +545,16 @@ export async function resolveAudience(
 			matchedById.set(row.id, row);
 		}
 
-		// Согласия читаются одним запросом на всю выборку: по одному на пациента —
-		// это тысяча запросов на тысячную рассылку.
+		// Согласия и Telegram chatId читаются пакетно внутри той же read TX (0 N+1 и 0 утечек соединений пула).
 		const consentsByPatient = await loadConsents(
 			input.organizationId,
 			matchedIds,
 			tx,
 		);
+		const telegramChatIdsByPatient =
+			input.channel === "telegram"
+				? await resolveTelegramChatIds(input.organizationId, matchedIds, tx)
+				: new Map<string, string>();
 
 		const candidates: AudienceCandidate[] = [];
 		for (const patientId of matchedIds) {
@@ -615,10 +572,10 @@ export async function resolveAudience(
 				continue;
 			}
 
-			const address = await recipientAddressFor(
-				input.organizationId,
+			const address = recipientAddressFor(
 				input.channel,
 				row,
+				telegramChatIdsByPatient,
 			);
 			if (!address) {
 				excluded.no_contact += 1;
@@ -677,13 +634,13 @@ async function loadConsents(
 	return loadConsentsByPatient(organizationId, patientIds, tx);
 }
 
-async function recipientAddressFor(
-	organizationId: string,
+function recipientAddressFor(
 	channel: CommunicationChannelCode,
 	row: { id: string; phone: string | null; email: string | null },
-): Promise<string | null> {
+	telegramChatIdsByPatient: ReadonlyMap<string, string>,
+): string | null {
 	if (channel === "telegram")
-		return resolveTelegramChatId(organizationId, row.id);
+		return telegramChatIdsByPatient.get(row.id) ?? null;
 	if (channel === "email") {
 		const email = row.email?.trim() ?? "";
 		return isValidEmailAddress(email) ? email : null;

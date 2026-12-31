@@ -1,7 +1,9 @@
 import {
 	checkPatientBookingBlockDetails,
 	isPatientBookingBlocked,
+	loadNonContactablePatients,
 } from "../patientArchiveReasonsAndBlacklistsQuery.js";
+import type { TenantDb } from "../rls.js";
 
 export function useInMemory() {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
@@ -26,19 +28,20 @@ export function isEmergencyBookingOverride(input: {
 	isCito?: boolean | null | undefined;
 	cito?: boolean | null | undefined;
 }): boolean {
+	// Клинический приоритет ("urgent" / cito) не равен праву обходить чёрный список,
+	// архив и занятость слота: обход включается только явными флагами администратора
+	// либо экстренным режимом "emergency".
 	return Boolean(
 		input?.allowEmergencyOverride ||
 			input?.allowOverbooking ||
-			input?.urgency === "urgent" ||
-			input?.urgency === "emergency" ||
-			input?.isCito ||
-			input?.cito,
+			input?.urgency === "emergency",
 	);
 }
 
 /**
  * Валидация блокировок пациента (архив / черный список) с учетом исключения для острой боли.
- * Ст. 124 УК РФ (Неоказание помощи больному): экстренная запись не блокируется.
+ * Ст. 124 УК РФ (Неоказание помощи больному): экстренная запись живого пациента не блокируется,
+ * НО статус DECEASED (смерть пациента) не обходится никогда — даже при allowEmergencyOverride.
  */
 export async function assertPatientNotBlocked(
 	organizationId: string,
@@ -47,6 +50,19 @@ export async function assertPatientNotBlocked(
 	isEmergencyOverride = false,
 	tx?: Parameters<typeof checkPatientBookingBlockDetails>[2],
 ): Promise<void> {
+	if (tx) {
+		const nonContactable = await loadNonContactablePatients(
+			tx as TenantDb,
+			organizationId,
+			[patientId],
+		);
+		if (nonContactable.get(patientId) === "deceased") {
+			throw new Error(
+				"Карта пациента закрыта в связи со смертью. Запись на приём невозможна даже в экстренном порядке.",
+			);
+		}
+	}
+
 	if (isEmergencyOverride) {
 		return;
 	}

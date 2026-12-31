@@ -23,7 +23,7 @@ export interface ScheduleMobileTimelineProps {
   onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
   onSelectMobileAppt: (appt: Appointment) => void;
   onAddAppointment: () => void;
-  onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => void) | undefined;
+  onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => Promise<boolean> | boolean | void) | undefined;
   onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
   labOrderLookup?: LabOrderLookupMaps | undefined;
   slaAlertLookup?: LabSlaAlertLookupMaps | undefined;

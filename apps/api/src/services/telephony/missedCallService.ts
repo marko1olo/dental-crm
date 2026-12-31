@@ -10,6 +10,7 @@
 
 import { and, desc, eq, gt, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
+import { loadNonContactablePatients } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
@@ -163,6 +164,7 @@ export class MissedCallService {
 			let taskId: string | undefined = undefined;
 			let leadId: string | undefined = undefined;
 			let duplicateSuppression = false;
+			let nonContactableReason: string | undefined = undefined;
 
 			const sixtySecondsAgo = new Date(Date.now() - 60 * 1000);
 
@@ -170,6 +172,18 @@ export class MissedCallService {
 				patientId = matchedPatient.id;
 				patientDisplayName =
 					matchedPatient.fullName.trim() || `Пациент (${callerPhoneE164})`;
+				const nonContactableMap = await loadNonContactablePatients(tx, organizationId, [
+					matchedPatient.id,
+				]);
+				nonContactableReason = nonContactableMap.get(matchedPatient.id);
+				if (nonContactableReason) {
+					// Сохраняем запись в журнале звонков (communication_events ниже), но не создаём
+					// срочную задачу перезвона, лид или автопилот-перехват для DECEASED / blacklist / merged / archived.
+					duplicateSuppression = true;
+				}
+			}
+
+			if (matchedPatient && !nonContactableReason) {
 
 				// Check existing lead for constant patient — update lastContactedAt without creating duplicates
 				try {
@@ -274,7 +288,7 @@ export class MissedCallService {
 						.returning();
 					taskId = createdTask?.id;
 				}
-			} else {
+			} else if (!nonContactableReason) {
 				// SANE DOMAIN RULE: DO NOT POLLUTE PATIENTS TABLE WITH UNKNOWN CALLERS!
 				// Unknown callers create/update crmLeads only (taskId remains undefined; leadId carries the lead UUID).
 				isNewLead = true;
@@ -380,7 +394,9 @@ export class MissedCallService {
 						channel: "phone",
 						direction: "inbound",
 						status: "needs_call",
-						message: `Пропущенный звонок от ${callerPhoneE164}`,
+						message: nonContactableReason
+							? `Пропущенный звонок от ${callerPhoneE164} (контакт ограничен: ${nonContactableReason})`
+							: `Пропущенный звонок от ${callerPhoneE164}`,
 						durationSeconds: 0,
 					})
 					.onConflictDoNothing({
@@ -396,7 +412,9 @@ export class MissedCallService {
 					channel: "phone",
 					direction: "inbound",
 					status: "needs_call",
-					message: `Пропущенный звонок от ${callerPhoneE164}`,
+					message: nonContactableReason
+						? `Пропущенный звонок от ${callerPhoneE164} (контакт ограничен: ${nonContactableReason})`
+						: `Пропущенный звонок от ${callerPhoneE164}`,
 					durationSeconds: 0,
 				});
 			}

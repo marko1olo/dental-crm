@@ -1,3 +1,4 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	APPOINTMENT_STATUS_ALIASES,
@@ -11,7 +12,7 @@ import type {
 } from "./types.js";
 
 const logger = createApiLogger("appointmentsHelpers");
-export const DEFAULT_SCHEDULE_TIMEZONE = "Europe/Moscow";
+export const DEFAULT_SCHEDULE_TIMEZONE = resolveValidIanaTimeZone(undefined);
 
 export function getTimeZoneOffsetString(
 	date: Date,
@@ -43,8 +44,15 @@ export function getTimeZoneOffsetString(
 		const offsetMins = String(absMinutes % 60).padStart(2, "0");
 		return `${sign}${offsetHours}:${offsetMins}`;
 	} catch (err: unknown) {
-		logger.debug({ err: safeLogError(err), timeZone }, "Invalid timezone offset lookup; falling back to +03:00");
-		return "+03:00";
+		const fallbackZone = resolveValidIanaTimeZone(undefined);
+		logger.debug(
+			{ err: safeLogError(err), timeZone, fallbackZone },
+			"Invalid timezone offset lookup; falling back to default clinic timezone",
+		);
+		if (timeZone !== fallbackZone) {
+			return getTimeZoneOffsetString(date, fallbackZone);
+		}
+		return "+00:00";
 	}
 }
 

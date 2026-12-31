@@ -31,7 +31,7 @@ export interface ScheduleMobileGridModeProps {
 	onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
 	onQuickBooking?: (() => void) | undefined;
 	onSelectMobileAppt: (appt: Appointment) => void;
-	onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => void) | undefined;
+	onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => Promise<boolean> | boolean | void) | undefined;
 	onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
 }
 
@@ -239,11 +239,17 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 																variant="secondary"
 																size="sm"
 																className="schedule-mobile-chair-action-btn btn-chair"
-																onClick={(e) => {
+																onClick={async (e) => {
 																	e.stopPropagation();
-																	onQuickStatusChange?.(a.id, "arrived");
-																	playIntercomChime("urgent");
-																	showToast(`Пациент «${formattedPatName}» прибыл в холл`, "info");
+																	try {
+																		const result = await onQuickStatusChange?.(a.id, "arrived");
+																		if (result === false) return;
+																		playIntercomChime("urgent");
+																		showToast(`Пациент «${formattedPatName}» прибыл в холл`, "info");
+																	} catch (err) {
+																		const msg = err instanceof Error ? err.message : "Проверьте связь и попробуйте снова";
+																		showToast(`Не удалось отметить приход: ${msg}`, "error");
+																	}
 																}}
 																title={quickAction.title}
 																data-testid={`mobile-grid-chair-btn-${a.id}`}
@@ -258,13 +264,19 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 																className="schedule-mobile-chair-action-btn btn-chair"
 																onClick={async (e) => {
 																	e.stopPropagation();
-																	onQuickStatusChange?.(a.id, "in_treatment");
-																	await openVisitWithBackendSync(
-																		a,
-																		patObj,
-																		onOpenVisit ? () => onOpenVisit(a) : undefined,
-																	);
-																	showToast(`Пациент «${formattedPatName}» в кресле: открыта медкарта`, "success");
+																	try {
+																		const result = await onQuickStatusChange?.(a.id, "in_treatment");
+																		if (result === false) return;
+																		await openVisitWithBackendSync(
+																			a,
+																			patObj,
+																			onOpenVisit ? () => onOpenVisit(a) : undefined,
+																		);
+																		showToast(`Пациент «${formattedPatName}» в кресле: открыта медкарта`, "success");
+																	} catch (err) {
+																		const msg = err instanceof Error ? err.message : "Проверьте связь и попробуйте снова";
+																		showToast(`Не удалось перевести приём в кресло: ${msg}`, "error");
+																	}
 																}}
 																title={quickAction.title}
 																data-testid={`mobile-grid-chair-btn-${a.id}`}

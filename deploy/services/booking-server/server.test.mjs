@@ -23,11 +23,19 @@ function makeTempDir() {
 }
 
 function makePatientToken(phone = "79991112233") {
-  return jwt.sign({ phone, role: "patient" }, JWT_SECRET, { algorithm: "HS256" });
+  return jwt.sign({ phone, role: "patient", jti: "test-jti-1" }, JWT_SECRET, {
+    algorithm: "HS256",
+    issuer: "dente-booking-server",
+    audience: "dente-portal",
+  });
 }
 
 function makeLabToken() {
-  return jwt.sign({ role: "lab", labId: "lab-1" }, JWT_SECRET, { algorithm: "HS256" });
+  return jwt.sign({ role: "lab", labId: "lab-1", jti: "test-lab-jti-1" }, JWT_SECRET, {
+    algorithm: "HS256",
+    issuer: "dente-booking-server",
+    audience: "dente-portal",
+  });
 }
 
 describe("booking-server fail-closed data endpoints (no hardcoded PII/finance/ZTL mocks)", () => {
@@ -218,6 +226,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
       jwtSecret: JWT_SECRET,
       telegramBotToken: "123456:synthetic-bot-token",
       telegramChatId: "-1001234567890",
+      doctors: [{ id: DOCTOR_ID, name: "Врач Тест", specialty: "Терапевт" }],
       dataDir,
       flushIntervalMs: 0,
       redisUrl: "",
@@ -249,6 +258,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
         payload: {
           patientName: evilName,
           phone: "+7 (999) 111-22-33",
+          doctorId: DOCTOR_ID,
           date: "2026-12-26",
           time: "14:30",
           comment: "Зуб [16] _болит_ *сильно*",

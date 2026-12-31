@@ -38,8 +38,13 @@ describe("Emergency booking override via structural flags only", () => {
 		);
 	});
 
-	test("urgency urgent/emergency enables override", () => {
-		assert.equal(isEmergencyBookingOverride({ urgency: "urgent" }), true);
+	test("urgency urgent and cito tags do not bypass blacklist and overlap checks", () => {
+		assert.equal(isEmergencyBookingOverride({ urgency: "urgent" }), false);
+		assert.equal(isEmergencyBookingOverride({ isCito: true }), false);
+		assert.equal(isEmergencyBookingOverride({ cito: true }), false);
+	});
+
+	test("explicit urgency emergency enables override", () => {
 		assert.equal(isEmergencyBookingOverride({ urgency: "emergency" }), true);
 	});
 });

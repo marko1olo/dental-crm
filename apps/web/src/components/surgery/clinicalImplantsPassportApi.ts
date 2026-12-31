@@ -599,6 +599,7 @@ export const publicImplantPassportDtoSchema = z.object({
 	explantedAt: z.string().nullable(),
 	status: implantPassportStatusSchema,
 	clinicDisplayName: z.string(),
+	clinicTimezone: z.string().min(1).optional(),
 	checkpoints: z.array(publicImplantCheckpointDtoSchema),
 });
 

@@ -91,6 +91,7 @@ export const sendMessageSchema = z
 		sanitize: z.boolean().optional(),
 		templateName: z.string().optional(),
 		intent: z.string().optional(),
+		scope: z.enum(["service", "marketing"]).optional(),
 		languageCode: z.string().optional(),
 		templateParameters: z.array(z.string()).optional(),
 	})

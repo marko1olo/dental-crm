@@ -877,6 +877,10 @@ export class CloudRelayServer {
 					});
 					return;
 				}
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
+					return;
+				}
 				const clinicConn = this.registry.clinics.get(requestedClinicId);
 				const clinicConnected = Boolean(
 					clinicConn && clinicConn.ws.readyState === clinicConn.ws.OPEN,
@@ -1564,6 +1568,10 @@ export class CloudRelayServer {
 
 			const orderGetMatch = /^\/api\/control-plane\/checkout\/([^/]+)$/.exec(pathOnly);
 			if (req.method === "GET" && orderGetMatch?.[1]) {
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
+					return;
+				}
 				const orderId = orderGetMatch[1];
 				const authorized =
 					this.isControlPlaneAdminAuthorized(req) ||
@@ -1604,6 +1612,10 @@ export class CloudRelayServer {
 
 			const partnerDashMatch = /^\/api\/control-plane\/partner\/([^/]+)$/.exec(pathOnly);
 			if (req.method === "GET" && partnerDashMatch?.[1]) {
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
+					return;
+				}
 				const partnerCode = partnerDashMatch[1];
 				const authorized =
 					this.isControlPlaneAdminAuthorized(req) ||

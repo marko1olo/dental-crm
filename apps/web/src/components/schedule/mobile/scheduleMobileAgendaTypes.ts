@@ -12,8 +12,8 @@ export interface ScheduleMobileAgendaViewProps {
   onDateChange: (newDateKey: string) => void;
   onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
   onAppointmentClick?: ((appointment: Appointment) => void) | undefined;
-  onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => void) | undefined;
-  onAppointmentMove?: ((appointmentId: string, updates: { startsAt?: string | undefined; endsAt?: string | undefined; chairId?: string | undefined; doctorUserId?: string | undefined; allowOverbooking?: boolean | undefined; status?: Appointment["status"] | undefined }) => void | Promise<unknown>) | undefined;
+  onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => Promise<boolean> | boolean | void) | undefined;
+  onAppointmentMove?: ((appointmentId: string, updates: { startsAt?: string | undefined; endsAt?: string | undefined; chairId?: string | null | undefined; doctorUserId?: string | null | undefined; allowOverbooking?: boolean | undefined; status?: Appointment["status"] | undefined }) => void | Promise<unknown>) | undefined;
   patientName: (patients: Dashboard["patients"], id: string | null) => string;
   formatTime: (iso: string) => string;
   toDateTimeLocalValue: (iso: string, timezone?: string | null) => string;

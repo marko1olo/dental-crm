@@ -35,6 +35,7 @@
  * образцах из документации.
  */
 
+import { parseRetryAfterSeconds } from "./smsTransport.js";
 import { createApiLogger } from "./observability/logger.js";
 import { isPlainRecord } from "./lib/safeHttpJson.js";
 import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
@@ -62,6 +63,7 @@ export type MaxTransportResult =
 			readonly errorCode: number | null;
 			readonly errorClass: DeliveryErrorClass;
 			readonly errorMessage: string;
+			readonly retryAfterSeconds?: number | null | undefined;
 	  };
 
 /**
@@ -208,12 +210,14 @@ export async function sendMaxTextMessage(
 		});
 
 		if (!response.ok) {
+			const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
 			return {
 				ok: false,
 				providerMessageId: null,
 				errorCode: response.status,
 				errorClass: classifyMaxStatus(response.status),
 				errorMessage: readErrorMessage(payload, response.status),
+				...(retryAfterSeconds !== null ? { retryAfterSeconds } : {}),
 			};
 		}
 

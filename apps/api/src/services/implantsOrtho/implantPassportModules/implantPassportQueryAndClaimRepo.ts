@@ -12,6 +12,7 @@ import {
 	type PatientImplantPassport,
 	patientImplantPassports,
 } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { ImplantOrthoDomainError } from "../implantOrthoErrors.js";
 import {
 	serializeCheckpoint,
@@ -290,6 +291,8 @@ export async function loadPublicPassportBundleInTx(
 		.where(eq(organizations.id, orgId))
 		.limit(1);
 
+	const resolvedClinicTimezone = await clinicTimeZone(orgId, tx);
+
 	const checkpoints = await tx
 		.select({
 			milestoneType: implantOsseointegrationCheckpoints.milestoneType,
@@ -306,9 +309,12 @@ export async function loadPublicPassportBundleInTx(
 		)
 		.orderBy(asc(implantOsseointegrationCheckpoints.dueDate));
 
-	return serializePublicImplantPassport({
-		passport,
-		clinicDisplayName: orgRow?.name?.trim() ?? "",
-		checkpoints,
-	});
+	return {
+		...serializePublicImplantPassport({
+			passport,
+			clinicDisplayName: orgRow?.name?.trim() ?? "",
+			checkpoints,
+		}),
+		clinicTimezone: resolvedClinicTimezone ?? undefined,
+	};
 }

@@ -64,6 +64,22 @@ type SmsErrorClass =
 	| "server"
 	| "unknown";
 
+export function parseRetryAfterSeconds(headerValue: string | null | undefined): number | null {
+	if (!headerValue) return null;
+	const trimmed = headerValue.trim();
+	if (!trimmed) return null;
+	if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+		const seconds = Number(trimmed);
+		return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+	}
+	const dateMs = Date.parse(trimmed);
+	if (!Number.isNaN(dateMs)) {
+		const deltaSec = Math.ceil((dateMs - Date.now()) / 1000);
+		return deltaSec > 0 ? deltaSec : null;
+	}
+	return null;
+}
+
 export type SmsTransportResult =
 	| {
 			ok: true;
@@ -81,6 +97,7 @@ export type SmsTransportResult =
 			errorCode: number | null;
 			errorClass: SmsErrorClass;
 			errorMessage: string;
+			retryAfterSeconds?: number | null | undefined;
 	  };
 
 export type SmsCredentials = {
@@ -333,13 +350,20 @@ async function sendViaSmsRu(
 		);
 
 		if (!response.ok) {
+			const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
 			return {
 				ok: false,
 				providerMessageId: null,
 				segments: null,
 				errorCode: response.status,
-				errorClass: response.status >= 500 ? "server" : "bad_request",
+				errorClass:
+					response.status === 429
+						? "rate_limited"
+						: response.status >= 500
+							? "server"
+							: "bad_request",
 				errorMessage: `Шлюз SMS.RU ответил ${response.status}`,
+				...(retryAfterSeconds !== null ? { retryAfterSeconds } : {}),
 			};
 		}
 
@@ -430,13 +454,20 @@ async function sendViaSmsc(
 		);
 
 		if (!response.ok) {
+			const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
 			return {
 				ok: false,
 				providerMessageId: null,
 				segments: null,
 				errorCode: response.status,
-				errorClass: response.status >= 500 ? "server" : "bad_request",
+				errorClass:
+					response.status === 429
+						? "rate_limited"
+						: response.status >= 500
+							? "server"
+							: "bad_request",
 				errorMessage: `Шлюз SMSC ответил ${response.status}`,
+				...(retryAfterSeconds !== null ? { retryAfterSeconds } : {}),
 			};
 		}
 

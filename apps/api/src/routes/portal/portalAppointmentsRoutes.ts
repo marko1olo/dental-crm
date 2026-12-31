@@ -865,6 +865,103 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				parsedBody.data.reason?.trim() || "Отменено пациентом через личный кабинет";
 
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
+				// 1. Read snapshot without FOR UPDATE to align lock order with book/reschedule/CRM update
+				// (Advisory -> Chair -> Doctor -> Patient -> Appointment) and prevent 40P01 deadlocks.
+				const [initialAppRow] = await tx
+					.select()
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.id, appointmentId),
+							eq(appointments.patientId, auth.patientId),
+							eq(appointments.organizationId, auth.organizationId),
+						),
+					)
+					.limit(1);
+
+				if (!initialAppRow) {
+					reply.status(404);
+					return {
+						error: "AppointmentNotFound",
+						message: "Запись на приём не найдена.",
+					};
+				}
+
+				const [orgScheduleRow] = await tx
+					.select({ clinicSchedule: organizations.clinicSchedule })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+				const clinicTz = resolveValidIanaTimeZone(
+					await resolveClinicTimeZone(tx, auth.organizationId),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
+				const cutoffHours = extractCancellationCutoffHours(orgScheduleRow?.clinicSchedule);
+				const initialCancelRejection = checkPortalAppointmentMutable({
+					status: initialAppRow.status,
+					startsAt: initialAppRow.startsAt,
+					nowMs: Date.now(),
+					cutoffHours,
+					clinicTz,
+					action: "cancel",
+				});
+				if (initialCancelRejection) {
+					reply.status(initialCancelRejection.status);
+					return {
+						error: initialCancelRejection.error,
+						message: initialCancelRejection.message,
+					};
+				}
+
+				// 2. Canonical lock order: Advisory -> Chair -> Doctor -> Patient -> Appointment
+				await acquireCanonicalScheduleAdvisoryLocks(tx, auth.organizationId, {
+					chairIds: initialAppRow.chairId ? [initialAppRow.chairId] : [],
+					doctorUserId: initialAppRow.doctorUserId,
+					startsAt: initialAppRow.startsAt,
+					endsAt: initialAppRow.endsAt,
+					timeZone: clinicTz,
+				});
+				if (initialAppRow.chairId) {
+					await tx
+						.select({ id: chairs.id })
+						.from(chairs)
+						.where(
+							and(
+								eq(chairs.id, initialAppRow.chairId),
+								eq(chairs.organizationId, auth.organizationId),
+							),
+						)
+						.orderBy(asc(chairs.id))
+						.limit(1)
+						.for("no key update");
+				}
+				if (initialAppRow.doctorUserId) {
+					await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(
+							and(
+								eq(users.id, initialAppRow.doctorUserId),
+								eq(users.organizationId, auth.organizationId),
+							),
+						)
+						.orderBy(asc(users.id))
+						.limit(1)
+						.for("no key update");
+				}
+				await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, auth.patientId),
+							eq(patients.organizationId, auth.organizationId),
+						),
+					)
+					.orderBy(asc(patients.id))
+					.limit(1)
+					.for("no key update");
+
 				const [appRow] = await tx
 					.select()
 					.from(appointments)
@@ -887,16 +984,6 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					};
 				}
 
-				const [orgScheduleRow] = await tx
-					.select({ clinicSchedule: organizations.clinicSchedule })
-					.from(organizations)
-					.where(eq(organizations.id, auth.organizationId))
-					.limit(1);
-				const clinicTz = resolveValidIanaTimeZone(
-					await resolveClinicTimeZone(tx, auth.organizationId),
-					DEFAULT_CLINIC_TIMEZONE,
-				);
-				const cutoffHours = extractCancellationCutoffHours(orgScheduleRow?.clinicSchedule);
 				const cancelRejection = checkPortalAppointmentMutable({
 					status: appRow.status,
 					startsAt: appRow.startsAt,

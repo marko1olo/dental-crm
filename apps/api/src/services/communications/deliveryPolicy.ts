@@ -303,6 +303,7 @@ export function computeRetryDelaySeconds(
 	errorClass: DeliveryErrorClass,
 	settings: RetryPolicySettings,
 	jitterSeed = "",
+	retryAfterSeconds?: number | null | undefined,
 ): number {
 	const base = Math.max(1, settings.retryBaseSeconds);
 	const ceiling = Math.max(base, settings.retryMaxSeconds);
@@ -313,6 +314,13 @@ export function computeRetryDelaySeconds(
 	let delay = Math.min(raw, ceiling);
 	if (errorClass === "insufficient_funds") {
 		delay = Math.max(delay, INSUFFICIENT_FUNDS_FLOOR_SECONDS);
+	}
+	if (
+		typeof retryAfterSeconds === "number" &&
+		Number.isFinite(retryAfterSeconds) &&
+		retryAfterSeconds > 0
+	) {
+		delay = Math.max(delay, Math.min(ceiling, Math.ceil(retryAfterSeconds)));
 	}
 	return Math.max(
 		1,
@@ -357,6 +365,7 @@ export function decideAfterFailure(input: {
 	readonly errorMessage: string;
 	readonly settings: RetryPolicySettings;
 	readonly jitterSeed?: string;
+	readonly retryAfterSeconds?: number | null | undefined;
 }): FailureOutcome {
 	if (isSuppressingErrorClass(input.errorClass)) {
 		return {
@@ -382,6 +391,7 @@ export function decideAfterFailure(input: {
 			input.errorClass,
 			input.settings,
 			input.jitterSeed ?? "",
+			input.retryAfterSeconds,
 		),
 		errorClass: input.errorClass,
 		errorMessage: input.errorMessage,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
+import { validateRussianInn } from "../../../../packages/shared/src/finance/tax/validators";
 import { ArrowRight, CheckCircle2, FileText, ShieldCheck } from "../components/Icons";
 import {
 	type BillingPeriodMonths,
@@ -181,25 +182,7 @@ export function buildCheckoutPaybackNote(
  * Отсекает опечатки в цифрах и нулевые заглушки до выставления счёта.
  */
 export function isValidRussianInn(raw: string): boolean {
-	const clean = raw.trim();
-	if (!/^\d{10}$|^\d{12}$/.test(clean)) return false;
-	if (/^0+$/.test(clean)) return false;
-
-	const digits = Array.from(clean, (ch) => Number.parseInt(ch, 10));
-	const calcCheck = (weights: readonly number[]): number => {
-		let sum = 0;
-		for (let i = 0; i < weights.length; i += 1) {
-			sum += (digits[i] ?? 0) * (weights[i] ?? 0);
-		}
-		return (sum % 11) % 10;
-	};
-
-	if (digits.length === 10) {
-		return calcCheck([2, 4, 10, 3, 5, 9, 4, 6, 8]) === digits[9];
-	}
-	const c11 = calcCheck([7, 2, 4, 10, 3, 5, 9, 4, 6, 8]);
-	const c12 = calcCheck([3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8]);
-	return c11 === digits[10] && c12 === digits[11];
+	return validateRussianInn(raw).isValid;
 }
 
 /**
@@ -839,8 +822,9 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								Документы и согласия
 							</legend>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
 								<input
+									id="checkout-consent-offer"
 									type="checkbox"
 									checked={acceptedOffer}
 									onChange={(e) => {
@@ -848,19 +832,22 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-offer"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
 								<span>
-									Принимаю условия{" "}
+									<label htmlFor="checkout-consent-offer" className="cursor-pointer select-none">
+										Принимаю условия
+									</label>{" "}
 									<a href="/legal/offer" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										лицензионного договора-оферты
 									</a>
 									.
 								</span>
-							</label>
+							</div>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
 								<input
+									id="checkout-consent-pdn"
 									type="checkbox"
 									checked={acceptedPdn}
 									onChange={(e) => {
@@ -868,10 +855,12 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-pdn"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
 								<span>
-									Даю отдельное{" "}
+									<label htmlFor="checkout-consent-pdn" className="cursor-pointer select-none">
+										Даю отдельное
+									</label>{" "}
 									<a href="/legal/pdn-consent" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										согласие на обработку персональных данных
 									</a>{" "}
@@ -881,10 +870,11 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									</a>
 									.
 								</span>
-							</label>
+							</div>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
 								<input
+									id="checkout-consent-dpa"
 									type="checkbox"
 									checked={acceptedDpa}
 									onChange={(e) => {
@@ -892,16 +882,18 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-dpa"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
 								<span>
-									Принимаю условия{" "}
+									<label htmlFor="checkout-consent-dpa" className="cursor-pointer select-none">
+										Принимаю условия
+									</label>{" "}
 									<a href="/legal/dpa" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										поручения на обработку персональных данных
 									</a>{" "}
 									для работы программы (ч. 3 ст. 6 152-ФЗ).
 								</span>
-							</label>
+							</div>
 						</fieldset>
 
 						{errorMsg && (

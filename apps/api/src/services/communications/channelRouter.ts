@@ -90,6 +90,7 @@ export type ChannelSendResult =
 			readonly ok: false;
 			readonly errorClass: DeliveryErrorClass;
 			readonly errorMessage: string;
+			readonly retryAfterSeconds?: number | null | undefined;
 	  };
 
 export type SmsConfigErrorCode =
@@ -515,27 +516,49 @@ export async function resolveChannelCredentials(
  * ключа шифрования отправка невозможна — и это должно быть видно как
  * `not_configured`, а не как молчаливый пропуск.
  */
+export async function resolveTelegramChatIds(
+	organizationId: string,
+	patientIds: readonly string[],
+	externalTx?: TenantDb | undefined,
+): Promise<Map<string, string>> {
+	const uniqueIds = [...new Set(patientIds.filter((id) => id.trim().length > 0))];
+	const result = new Map<string, string>();
+	if (uniqueIds.length === 0) return result;
+
+	const run = async (tx: TenantDb) => {
+		const links = await tx
+			.select({
+				subjectId: denteTelegramChatLinks.subjectId,
+				chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+			})
+			.from(denteTelegramChatLinks)
+			.where(
+				and(
+					eq(denteTelegramChatLinks.organizationId, organizationId),
+					inArray(denteTelegramChatLinks.subjectId, uniqueIds),
+					eq(denteTelegramChatLinks.status, "active"),
+				),
+			);
+
+		for (const link of links) {
+			if (!link.subjectId || result.has(link.subjectId)) continue;
+			const chatId = decryptTelegramChatId(link.chatTransportRef ?? null);
+			if (chatId) {
+				result.set(link.subjectId, chatId);
+			}
+		}
+		return result;
+	};
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
+}
+
 export async function resolveTelegramChatId(
 	organizationId: string,
 	patientId: string,
 	externalTx?: TenantDb | undefined,
 ): Promise<string | null> {
-	const run = async (tx: TenantDb) => {
-		const [link] = await tx
-			.select({ chatTransportRef: denteTelegramChatLinks.chatTransportRef })
-			.from(denteTelegramChatLinks)
-			.where(
-				and(
-					eq(denteTelegramChatLinks.organizationId, organizationId),
-					eq(denteTelegramChatLinks.subjectId, patientId),
-					eq(denteTelegramChatLinks.status, "active"),
-				),
-			)
-			.limit(1);
-
-		return decryptTelegramChatId(link?.chatTransportRef ?? null);
-	};
-	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
+	const map = await resolveTelegramChatIds(organizationId, [patientId], externalTx);
+	return map.get(patientId) ?? null;
 }
 
 export type ChannelSendRequest = {
@@ -629,6 +652,9 @@ export async function sendThroughChannel(
 							ok: false,
 							errorClass: result.errorClass,
 							errorMessage: result.errorMessage,
+							...(result.retryAfterSeconds !== undefined
+								? { retryAfterSeconds: result.retryAfterSeconds }
+								: {}),
 						};
 			});
 		}
@@ -754,6 +780,9 @@ export async function sendThroughChannel(
 							ok: false,
 							errorClass: result.errorClass,
 							errorMessage: result.errorMessage,
+							...(result.retryAfterSeconds !== undefined
+								? { retryAfterSeconds: result.retryAfterSeconds }
+								: {}),
 						};
 			});
 		}
@@ -786,6 +815,9 @@ export async function sendThroughChannel(
 							errorMessage:
 								result.details ??
 								`Telegram ответил ${result.errorCode ?? "без кода"} (${result.errorClass}).`,
+							...(result.retryAfterSeconds !== null
+								? { retryAfterSeconds: result.retryAfterSeconds }
+								: {}),
 						};
 			});
 		}
@@ -824,6 +856,9 @@ export async function sendThroughChannel(
 							ok: false,
 							errorClass: result.errorClass,
 							errorMessage: result.errorMessage,
+							...(result.retryAfterSeconds !== undefined
+								? { retryAfterSeconds: result.retryAfterSeconds }
+								: {}),
 						};
 			});
 		}

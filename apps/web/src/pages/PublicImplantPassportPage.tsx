@@ -292,25 +292,27 @@ export const PublicImplantPassportContent: React.FC<PublicImplantPassportContent
 						passport.diameterMm,
 						passport.lengthMm,
 					);
+					const effectiveClinicTimeZone =
+						passport.clinicTimezone ?? clinicTimeZone;
 					const installedDateLabel = formatPublicPassportDateRu(
 						passport.installedAt,
-						clinicTimeZone,
+						effectiveClinicTimeZone,
 					);
 					const expectedLoadingLabel = formatPublicPassportDateRu(
 						passport.expectedLoadingDate,
-						clinicTimeZone,
+						effectiveClinicTimeZone,
 					);
 					const loadedDateLabel = formatPublicPassportDateRu(
 						passport.loadedAt,
-						clinicTimeZone,
+						effectiveClinicTimeZone,
 					);
 					const explantedDateLabel = formatPublicPassportDateRu(
 						passport.explantedAt,
-						clinicTimeZone,
+						effectiveClinicTimeZone,
 					);
 					const expiryDateLabel = formatPublicPassportDateRu(
 						passport.expiryDate,
-						clinicTimeZone,
+						effectiveClinicTimeZone,
 					);
 					const serialNumber = passport.serialNumber?.trim() || null;
 					const catalogArticle = passport.catalogArticle?.trim() || null;
@@ -496,11 +498,11 @@ export const PublicImplantPassportContent: React.FC<PublicImplantPassportContent
 											{passport.checkpoints.map((cp, index) => {
 												const completedLabel = formatPublicPassportDateRu(
 													cp.completedAt,
-													clinicTimeZone,
+													effectiveClinicTimeZone,
 												);
 												const dueLabel = formatPublicPassportDateRu(
 													cp.dueDate,
-													clinicTimeZone,
+													effectiveClinicTimeZone,
 												);
 												return (
 													<li

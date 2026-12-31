@@ -141,6 +141,15 @@ export function normalizeRelayBaseUrl(rawUrl, options = {}) {
   if (isProduction && parsed.protocol !== "https:") return "";
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
   const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const allowedHostsRaw = options.allowedHosts ?? process.env.CLOUD_RELAY_ALLOWED_HOSTS ?? "";
+  if (typeof allowedHostsRaw === "string" && allowedHostsRaw.trim()) {
+    const allowedSet = new Set(
+      allowedHostsRaw.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+    );
+    if (allowedSet.size > 0 && !allowedSet.has(hostname)) {
+      return "";
+    }
+  }
   if (!isLoopbackHostname(hostname) && isForbiddenSsrfHostname(hostname)) {
     return "";
   }

@@ -4,7 +4,7 @@ interface MobileAppointmentActionParams {
   onAppointmentMove?:
     | ((
         id: string,
-        patch: { startsAt?: string | undefined; endsAt?: string | undefined; chairId?: string | undefined; doctorUserId?: string | undefined; allowOverbooking?: boolean | undefined; status?: Appointment["status"] | undefined },
+        patch: { startsAt?: string | undefined; endsAt?: string | undefined; chairId?: string | null | undefined; doctorUserId?: string | null | undefined; allowOverbooking?: boolean | undefined; status?: Appointment["status"] | undefined },
       ) => Promise<unknown> | void)
     | undefined;
 }
@@ -31,7 +31,7 @@ export function useMobileAppointmentActions({ onAppointmentMove }: MobileAppoint
 
   const handleReassignChair = async (appt: Appointment, chairId: string | null) => {
     if (!onAppointmentMove) return;
-    await onAppointmentMove(appt.id, chairId ? { chairId } : {});
+    await onAppointmentMove(appt.id, { chairId: chairId ?? null });
   };
 
   const handleReassignDoctor = async (appt: Appointment, doctorUserId: string) => {

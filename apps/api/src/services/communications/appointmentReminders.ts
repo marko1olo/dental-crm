@@ -1,5 +1,5 @@
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import {
 	type TenantDb,
@@ -144,6 +144,47 @@ export async function invalidateAppointmentReminders(
 			"info",
 			{ removedCount: removed.length, appointmentId, reason },
 			`[reminders] снято напоминаний: ${removed.length}, приём ${appointmentId}, причина: ${reason}`,
+		);
+	}
+	return removed.length;
+}
+
+/**
+ * Пакетная отмена напоминаний для списка записей (один SQL-запрос вместо N+1).
+ */
+export async function invalidateAppointmentsRemindersBatch(
+	organizationId: string,
+	appointmentIds: readonly string[],
+	reason: string,
+	tx?: TenantDb,
+): Promise<number> {
+	const uniqueIds = [...new Set(appointmentIds.filter((id) => id.trim().length > 0))];
+	if (uniqueIds.length === 0) return 0;
+
+	const prefixConds = uniqueIds.map((id) =>
+		like(communicationOutbox.dedupeKey, `reminder:${id}:%`),
+	);
+	const run = (tenantTx: TenantDb) =>
+		tenantTx
+			.delete(communicationOutbox)
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, organizationId),
+					eq(communicationOutbox.status, "queued"),
+					or(...prefixConds),
+				),
+			)
+			.returning({ id: communicationOutbox.id });
+
+	const removed = tx
+		? await run(tx)
+		: await withTenantWriteCtx(organizationId, run);
+
+	if (removed.length > 0) {
+		logStructured(
+			"info",
+			{ removedCount: removed.length, appointmentsCount: uniqueIds.length, reason },
+			`[reminders] пакетно снято напоминаний: ${removed.length} для ${uniqueIds.length} приёмов, причина: ${reason}`,
 		);
 	}
 	return removed.length;

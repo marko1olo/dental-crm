@@ -47,9 +47,11 @@ function renderPage(
 ): string {
 	const accent =
 		tone === "ok" ? "#0f766e" : tone === "warn" ? "#b45309" : "#b91c1c";
+	const accentDark =
+		tone === "ok" ? "#5eead4" : tone === "warn" ? "#fbbf24" : "#f87171";
 	const formHtml = confirmForm
 		? `<form method="POST" action="${escapeHtml(confirmForm.actionPath)}" enctype="text/plain" style="margin-top: 20px;">
-<button type="submit" style="width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #0f766e; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;">${escapeHtml(confirmForm.buttonLabel)}</button>
+<button type="submit" class="action-btn">${escapeHtml(confirmForm.buttonLabel)}</button>
 </form>`
 		: "";
 	return `<!doctype html>
@@ -60,12 +62,35 @@ function renderPage(
 <meta name="robots" content="noindex, nofollow">
 <title>${escapeHtml(title)}</title>
 <style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --line: #e2e8f0;
+    --shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
+    --accent: ${accent};
+    --btn-bg: #0f766e;
+    --btn-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419;
+      --surface: #161d24;
+      --text: #f3f6f9;
+      --line: #2a3542;
+      --shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
+      --accent: ${accentDark};
+      --btn-bg: #0d9488;
+      --btn-text: #ffffff;
+    }
+  }
   body { margin: 0; padding: 32px 20px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background: #f8fafc; color: #0f172a; line-height: 1.5; }
-  main { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 28px 24px;
-         box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08); }
-  h1 { margin: 0 0 12px; font-size: 20px; color: ${accent}; }
+         background: var(--bg); color: var(--text); line-height: 1.5; }
+  main { max-width: 480px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px;
+         box-shadow: var(--shadow); }
+  h1 { margin: 0 0 12px; font-size: 20px; color: var(--accent); }
   p { margin: 0; font-size: 16px; }
+  .action-btn { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--btn-bg); color: var(--btn-text); font-size: 16px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${formHtml}</main></body>

@@ -45,7 +45,7 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
                 day.isSelected
                   ? "bg-[var(--primary)] text-[var(--primary-fg)]"
                   : day.isToday
-                    ? "border border-[var(--primary)] text-[var(--primary-text,var(--primary))]"
+                    ? "border border-[var(--primary)] text-[var(--primary-text)]"
                     : ""
               }`}
             >

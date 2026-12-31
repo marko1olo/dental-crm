@@ -8,6 +8,7 @@ import {
 	patientImplantPassports,
 	patients,
 } from "../../db/schema.js";
+import { sqlPatientNotDeceasedOrBlacklisted } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { MessageTemplateEngine } from "../communications/MessageTemplateEngine.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,6 +116,7 @@ export async function enrollClinicalLoopsInTx(
 				eq(labOrders.organizationId, organizationId),
 				eq(patients.status, "active"),
 				isNull(patients.mergedIntoPatientId),
+				sqlPatientNotDeceasedOrBlacklisted(),
 				eq(labOrders.isLockedInstalled, false),
 				or(
 					inArray(labOrders.status, ["received", "ready", "ready_in_clinic"]),
@@ -169,6 +171,7 @@ export async function enrollClinicalLoopsInTx(
 				eq(patientImplantInstallations.organizationId, organizationId),
 				eq(patients.status, "active"),
 				isNull(patients.mergedIntoPatientId),
+				sqlPatientNotDeceasedOrBlacklisted(),
 				eq(patientImplantInstallations.isArchived, false),
 				ne(patientImplantInstallations.initialProtocol, "immediate_loading"),
 			),
@@ -198,6 +201,7 @@ export async function enrollClinicalLoopsInTx(
 				eq(patientImplantPassports.organizationId, organizationId),
 				eq(patients.status, "active"),
 				isNull(patients.mergedIntoPatientId),
+				sqlPatientNotDeceasedOrBlacklisted(),
 				sql`coalesce(${patientImplantPassports.status}, 'active') NOT IN ('explanted', 'prosthetic_loaded', 'completed')`,
 			),
 		)

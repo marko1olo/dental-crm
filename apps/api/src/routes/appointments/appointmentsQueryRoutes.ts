@@ -161,11 +161,10 @@ export async function handleGetAppointments(
 		cleanDateToResolve = trimmedDate;
 	}
 
-	const cardNumSql = sql<string>`coalesce(
-		${patients.administrativeProfile}->>'cardNumber',
-		${patients.administrativeProfile}->>'chartNumber',
-		${patients.administrativeProfile}->>'medicalCardNumber',
-		'К-' || substring(${appointments.id}::text, 1, 8)
+	const cardNumSql = sql<string | null>`coalesce(
+		nullif(btrim(${patients.administrativeProfile}->>'cardNumber'), ''),
+		nullif(btrim(${patients.administrativeProfile}->>'chartNumber'), ''),
+		nullif(btrim(${patients.administrativeProfile}->>'medicalCardNumber'), '')
 	)`;
 
 	const runQuery = async (tx: TenantDb) => {

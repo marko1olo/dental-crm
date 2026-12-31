@@ -2,7 +2,8 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
-import { onTenantTxCommit, runDetachedInTenantCtx, withSavepoint } from "../../db/rls.js";
+import { loadNonContactablePatients } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import { onTenantTxCommit, runDetachedWithoutTx, withSavepoint } from "../../db/rls.js";
 import { appointments, auditEvents, denteTelegramBotConfigs, visits } from "../../db/schema.js";
 import { resolveEffectiveSettings } from "../../services/settings/clinicSettingsEngine.js";
 import {
@@ -245,38 +246,45 @@ export async function applyAppointmentStatusTransitions(
 				}
 				const npsScheduledFor = new Date(Date.now() + reviewDelayHours * 3600_000);
 				const patientIdForPostOp = apptRow?.patientId ?? null;
+				const nonContactableReason = patientIdForPostOp
+					? (await loadNonContactablePatients(tx as TenantDb, orgId, [patientIdForPostOp])).get(
+							patientIdForPostOp,
+						)
+					: undefined;
 
-				onTenantTxCommit(() => {
-					void runDetachedInTenantCtx(orgId, async () => {
-						await syncRecallOnAppointmentCompleted(orgId, appointmentId);
-						await TaskQueueService.enqueue({
-							organizationId: orgId,
-							queueName: "revenue_autopilot",
-							taskName: "revenue.nps_prompt_dispatch",
-							payload: {
+				if (!nonContactableReason) {
+					onTenantTxCommit(() => {
+						void runDetachedWithoutTx(async () => {
+							await syncRecallOnAppointmentCompleted(orgId, appointmentId);
+							await TaskQueueService.enqueue({
 								organizationId: orgId,
-								appointmentId,
-								...(patientIdForPostOp ? { patientId: patientIdForPostOp } : {}),
-							},
-							scheduledFor: npsScheduledFor,
-							idempotencyKey: `nps_prompt:${orgId}:${appointmentId}`,
-						});
-						if (patientIdForPostOp && surgeryInfo.isSurgery) {
-							await schedulePostOpCareForCompletedAppointment({
-								organizationId: orgId,
-								appointmentId,
-								patientId: patientIdForPostOp,
-								isSurgery: surgeryInfo.isSurgery,
-								hasSutures: surgeryInfo.hasSutures,
+								queueName: "revenue_autopilot",
+								taskName: "revenue.nps_prompt_dispatch",
+								payload: {
+									organizationId: orgId,
+									appointmentId,
+									...(patientIdForPostOp ? { patientId: patientIdForPostOp } : {}),
+								},
+								scheduledFor: npsScheduledFor,
+								idempotencyKey: `nps_prompt:${orgId}:${appointmentId}`,
 							});
-						}
-					}).catch((err) => {
-						request.log.warn(
-							{ err, appointmentId, orgId },
-							"[scheduleRoutes] Фоновая синхронизация recall/NPS завершилась с ошибкой",
-						);
+							if (patientIdForPostOp && surgeryInfo.isSurgery) {
+								await schedulePostOpCareForCompletedAppointment({
+									organizationId: orgId,
+									appointmentId,
+									patientId: patientIdForPostOp,
+									isSurgery: surgeryInfo.isSurgery,
+									hasSutures: surgeryInfo.hasSutures,
+								});
+							}
+						}).catch((err) => {
+							request.log.warn(
+								{ err, appointmentId, orgId },
+								"[scheduleRoutes] Фоновая синхронизация recall/NPS завершилась с ошибкой",
+							);
+						});
 					});
-				});
+				}
 			}
 
 			const targetVisits =

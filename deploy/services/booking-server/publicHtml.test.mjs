@@ -561,15 +561,110 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
     await phoneInput.dispatch("input");
     assert.equal(phoneInput.value, "+7 (999) 123-45-67");
 
+    // 503 offline picker must NOT silently preselect "10:00"
     run.document.getElementById("patientName").value = "Анна Смирнова";
-    await run.document.getElementById("submitBookingBtn").dispatch("click");
+    const presetSlotBtn = run.document.getElementById("offlinePresetSlots").findAll((el) => el.getAttribute("data-time") === "14:00")[0];
+    assert.ok(presetSlotBtn, "Offline preset slot 14:00 must exist");
+    await run.document.getElementById("contactForm").dispatch("submit");
+    await flushMicrotasks();
+    assert.equal(submittedPayload, null, "Submit without choosing time must show notice instead of auto-booking 10:00");
+    assert.equal(run.document.getElementById("formNotice").classList.contains("hidden"), false);
+
+    await presetSlotBtn.dispatch("click");
+    await run.document.getElementById("contactForm").dispatch("submit");
     await flushMicrotasks();
 
     assert.ok(submittedPayload, "Booking must be submitted to /api/booking/book even when slots returned 503");
     assert.equal(submittedPayload.patientName, "Анна Смирнова");
     assert.equal(submittedPayload.doctorId, "doc-1");
-    assert.match(submittedPayload.time, /^\d{2}:\d{2}$/);
+    assert.equal(submittedPayload.time, "14:00");
     assert.equal(run.document.getElementById("successView").classList.contains("hidden"), false);
     assert.equal(run.document.getElementById("bookedIdDisplay").textContent, "DNT-20261226-123456");
+
+    // Clicking #newBookingBtn must NOT throw ReferenceError (clearNotice) and must reset notices/view
+    await run.document.getElementById("newBookingBtn").dispatch("click");
+    await flushMicrotasks();
+    assert.equal(run.document.getElementById("successView").classList.contains("hidden"), true);
+    assert.equal(run.document.getElementById("bookingForm").classList.contains("hidden"), false);
+    assert.equal(run.document.getElementById("formNotice").classList.contains("hidden"), true);
+  });
+
+  it("booking/index.html getDaysList uses clinicInfo.timezone (20:00 MSK = next day in Asia/Vladivostok) and sw.js skips /api/* PHI", async () => {
+    const RealDate = Date;
+    const FixedInstant = new RealDate("2026-12-31T17:00:00.000Z"); // 20:00 MSK (Dec 31), 03:00 VVO (Jan 1 2027)
+    function FakeDate(...args) {
+      if (args.length === 0) return new RealDate(FixedInstant.getTime());
+      return new RealDate(...args);
+    }
+    FakeDate.UTC = RealDate.UTC.bind(RealDate);
+    FakeDate.parse = RealDate.parse.bind(RealDate);
+    FakeDate.now = () => FixedInstant.getTime();
+    FakeDate.prototype = RealDate.prototype;
+
+    const origDate = globalThis.Date;
+    globalThis.Date = FakeDate;
+    try {
+      const vvoRun = runPageScript("booking", {
+        fetchHandler: async (url) => {
+          if (url === "/api/booking/clinic") {
+            return createJsonResponse(200, {
+              name: "Клиника Владивосток",
+              timezone: "Asia/Vladivostok",
+            });
+          }
+          if (url === "/api/booking/doctors") return createJsonResponse(200, []);
+          return createJsonResponse(200, { slots: [] });
+        },
+      });
+      await flushMicrotasks();
+      const firstDateChip = vvoRun.document.getElementById("datesContainer").children[0];
+      assert.ok(firstDateChip, "Date chips must render");
+      assert.equal(firstDateChip.getAttribute("data-date"), "2027-01-01");
+    } finally {
+      globalThis.Date = origDate;
+    }
+
+    // Verify patient/sw.js NEVER caches /api/portal/data PHI
+    const swCode = fs.readFileSync(new URL("./public/patient/sw.js", import.meta.url), "utf8");
+    const handlers = new Map();
+    const putCalls = [];
+    const deletedKeys = [];
+    const fakeCache = {
+      async addAll() {},
+      async put(req) { putCalls.push(req.url); },
+      async keys() { return [{ url: "https://my.dente.pro/api/portal/data" }, { url: "https://my.dente.pro/" }]; },
+      async delete(req) { deletedKeys.push(typeof req === "string" ? req : req.url); },
+    };
+    const swSandbox = {
+      URL,
+      self: {
+        location: { origin: "https://my.dente.pro" },
+        skipWaiting() {},
+        clients: { claim() {} },
+        addEventListener(name, fn) { handlers.set(name, fn); },
+      },
+      caches: {
+        async open() { return fakeCache; },
+        async keys() { return ["dente-patient-cache-v1", "dente-patient-cache-v2"]; },
+        async delete(k) { deletedKeys.push(k); },
+        async match() { return null; },
+      },
+      fetch: async (req) => ({ ok: true, type: "basic", clone() { return { url: req.url }; } }),
+    };
+    new vm.Script(swCode, { filename: "patient/sw.js" }).runInNewContext(swSandbox);
+
+    let apiResponded = false;
+    await handlers.get("fetch")({
+      request: { method: "GET", url: "https://my.dente.pro/api/portal/data" },
+      respondWith() { apiResponded = true; },
+    });
+    assert.equal(apiResponded, false, "sw.js must NOT intercept/cache /api/portal/data");
+    assert.equal(putCalls.length, 0);
+
+    let activatePromise = null;
+    handlers.get("activate")({ waitUntil(p) { activatePromise = p; } });
+    await activatePromise;
+    assert.equal(deletedKeys.includes("dente-patient-cache-v1"), true, "sw.js activate must purge old v1 cache");
+    assert.equal(deletedKeys.includes("https://my.dente.pro/api/portal/data"), true, "sw.js activate must purge /api/* entries");
   });
 });

@@ -8,6 +8,7 @@
     :root {
       --primary: #0d9488;
       --primary-hover: #0f766e;
+      --accent-text: #5eead4;
       --primary-soft: rgba(13, 148, 136, 0.14);
       --bg: #0f1419;
       --paper: #161d24;
@@ -25,6 +26,7 @@
     }
     @media (prefers-color-scheme: light) {
       :root {
+        --accent-text: #0f766e;
         --bg: #f4f7f8;
         --paper: #ffffff;
         --paper-soft: #eef3f5;
@@ -78,7 +80,7 @@
     .orders-grid { display: grid; gap: 14px; }
     .order-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-    .order-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; color: var(--primary); font-weight: 700; }
+    .order-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; color: var(--accent-text); font-weight: 700; }
     .order-patient { font-size: 13px; color: var(--text-muted); margin-left: 8px; }
     .order-deadline { font-size: 13px; color: var(--warning); font-weight: 600; }
     .order-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; font-size: 14px; }

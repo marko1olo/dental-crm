@@ -801,6 +801,14 @@ export const createNextStageAppointmentHandler = async (
 		}
 
 		onTenantTxCommit(() => {
+			const startsAtIso =
+				created.startsAt instanceof Date
+					? created.startsAt.toISOString()
+					: String(created.startsAt);
+			const endsAtIso =
+				created.endsAt instanceof Date
+					? created.endsAt.toISOString()
+					: String(created.endsAt);
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "APPOINTMENT_CREATED",
 				payload: {
@@ -817,6 +825,19 @@ export const createNextStageAppointmentHandler = async (
 					treatmentPlanId: created.treatmentPlanId ?? undefined,
 					stageId: created.stageId ?? undefined,
 				},
+			});
+			void enqueuePushSlotDelta(orgId, {
+				appointmentId: created.id,
+				doctorUserId: created.doctorUserId ?? null,
+				chairId: created.chairId ?? null,
+				startsAt: startsAtIso,
+				endsAt: endsAtIso,
+				event: "booked",
+			}).catch((deltaErr: unknown) => {
+				request.log.warn(
+					{ err: deltaErr, appointmentId: created.id, orgId },
+					"[appointments] Не удалось поставить дельту слота для следующего этапа приёма",
+				);
 			});
 		});
 

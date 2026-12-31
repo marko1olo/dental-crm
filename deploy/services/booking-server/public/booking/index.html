@@ -9,6 +9,7 @@
     :root {
       --primary: #0d9488;
       --primary-hover: #0f766e;
+      --accent-text: #5eead4;
       --primary-soft: rgba(13, 148, 136, 0.14);
       --bg: #0f1419;
       --paper: #161d24;
@@ -26,6 +27,7 @@
     }
     @media (prefers-color-scheme: light) {
       :root {
+        --accent-text: #0f766e;
         --bg: #f4f7f8;
         --paper: #ffffff;
         --paper-soft: #eef3f5;
@@ -46,7 +48,7 @@
     .header { text-align: center; margin-bottom: 20px; }
     .header h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
     .header p { color: var(--text-muted); font-size: 14px; }
-    .clinic-phone-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px; margin-top: 8px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .clinic-phone-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px; margin-top: 8px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--accent-text); font-size: 14px; font-weight: 600; text-decoration: none; }
     .clinic-phone-link:hover { border-color: var(--primary); }
 
     .step-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
@@ -57,7 +59,7 @@
     .doctor-item:last-child { margin-bottom: 0; }
     .doctor-item:hover { border-color: var(--primary); }
     .doctor-item.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
-    .doctor-avatar { font-size: 15px; font-weight: 700; width: 40px; height: 40px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .doctor-avatar { font-size: 15px; font-weight: 700; width: 40px; height: 40px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); color: var(--accent-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .doctor-info { flex: 1; min-width: 0; }
     .doctor-name { font-weight: 600; font-size: 15px; }
     .doctor-spec { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
@@ -101,7 +103,7 @@
     .success-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--success-soft); color: var(--success); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; margin-bottom: 14px; }
     .success-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
     .success-desc { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
-    .booking-id-badge { display: inline-block; padding: 6px 14px; background: var(--paper-soft); border: 1px solid var(--line); border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--primary); }
+    .booking-id-badge { display: inline-block; padding: 6px 14px; background: var(--paper-soft); border: 1px solid var(--line); border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--accent-text); }
     .info-footer { font-size: 12px; color: var(--text-muted); text-align: center; margin-top: 12px; }
     .muted-state { padding: 12px 4px; color: var(--text-muted); font-size: 14px; text-align: center; }
     .hidden { display: none !important; }
@@ -145,7 +147,7 @@
         </div>
       </section>
 
-      <section class="step-card">
+      <form id="contactForm" class="step-card" novalidate>
         <div class="step-title"><span class="step-num">3</span> Контакты для подтверждения</div>
         <div id="formNotice" class="notice notice-error hidden" role="alert"></div>
 
@@ -162,8 +164,8 @@
           <input type="text" id="patientComment" class="form-input" placeholder="Осмотр, острая боль, профессиональная чистка">
         </div>
 
-        <button type="button" id="submitBookingBtn" class="submit-btn">Записаться на приём</button>
-      </section>
+        <button type="submit" id="submitBookingBtn" class="submit-btn">Записаться на приём</button>
+      </form>
     </div>
 
     <section id="successView" class="step-card success-card hidden">
@@ -188,23 +190,53 @@
       let selectedDate = null;
       let selectedTime = null;
       let doctors = [];
-      let clinicInfo = { name: "", phone: "", address: "", workHours: "" };
+      let clinicInfo = { name: "", phone: "", address: "", workHours: "", timezone: "Europe/Moscow" };
       let isSubmitting = false;
 
-      function getDaysList() {
+      function getClinicTodayYmd(timeZone, nowDate) {
+        const tz = timeZone || "Europe/Moscow";
+        try {
+          const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: tz,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+          }).formatToParts(nowDate);
+          const map = {};
+          for (const part of parts) {
+            if (part.type !== "literal") map[part.type] = part.value;
+          }
+          if (map.year && map.month && map.day) {
+            return {
+              year: Number(map.year),
+              month: Number(map.month),
+              day: Number(map.day)
+            };
+          }
+        } catch (err) {
+          console.warn("[BookingWidget] Invalid clinic timezone:", tz, err);
+        }
+        return {
+          year: nowDate.getUTCFullYear(),
+          month: nowDate.getUTCMonth() + 1,
+          day: nowDate.getUTCDate()
+        };
+      }
+
+      function getDaysList(referenceNow) {
         const days = [];
-        const now = new Date();
+        const baseNow = referenceNow instanceof Date ? referenceNow : new Date();
+        const today = getClinicTodayYmd(clinicInfo.timezone, baseNow);
         const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
         for (let i = 0; i < 14; i += 1) {
-          const d = new Date(now);
-          d.setDate(now.getDate() + i);
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth() + 1).padStart(2, "0");
-          const dd = String(d.getDate()).padStart(2, "0");
+          const d = new Date(Date.UTC(today.year, today.month - 1, today.day + i));
+          const yyyy = d.getUTCFullYear();
+          const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+          const dd = String(d.getUTCDate()).padStart(2, "0");
           days.push({
             dateStr: yyyy + "-" + mm + "-" + dd,
-            dayName: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dayNames[d.getDay()],
-            dayNum: String(d.getDate())
+            dayName: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dayNames[d.getUTCDay()],
+            dayNum: String(d.getUTCDate())
           });
         }
         return days;
@@ -327,7 +359,7 @@
 
           const nameEl = document.createElement("div");
           nameEl.className = "doctor-name";
-          nameEl.textContent = doc.name ? String(doc.name) : "Дежурный врач";
+          nameEl.textContent = doc.name ? String(doc.name) : "Специалист клиники";
 
           const specParts = [];
           if (doc.specialty) specParts.push(String(doc.specialty));
@@ -431,9 +463,6 @@
           presetsContainer.appendChild(btn);
         }
 
-        if (!selectedTime) {
-          selectTime("10:00");
-        }
         offlineBox.classList.remove("hidden");
       }
 
@@ -519,7 +548,8 @@
             name: typeof data.name === "string" ? data.name.trim() : "",
             phone: typeof data.phone === "string" ? data.phone.trim() : "",
             address: typeof data.address === "string" ? data.address.trim() : "",
-            workHours: typeof data.workHours === "string" ? data.workHours.trim() : ""
+            workHours: typeof data.workHours === "string" ? data.workHours.trim() : "",
+            timezone: typeof data.timezone === "string" && data.timezone.trim() ? data.timezone.trim() : "Europe/Moscow"
           };
           if (clinicInfo.name) {
             document.getElementById("clinicName").textContent = clinicInfo.name;
@@ -650,14 +680,21 @@
           selectTime(val);
         }
       });
-      document.getElementById("submitBookingBtn").addEventListener("click", submitBooking);
+      const contactFormEl = document.getElementById("contactForm");
+      if (contactFormEl) {
+        contactFormEl.addEventListener("submit", function (event) {
+          event.preventDefault();
+          void submitBooking();
+        });
+      }
       document.getElementById("newBookingBtn").addEventListener("click", function () {
         document.getElementById("patientName").value = "";
         document.getElementById("patientPhone").value = "";
         document.getElementById("patientComment").value = "";
         document.getElementById("customTimeInput").value = "";
         selectedTime = null;
-        clearNotice(formNotice);
+        hideNotice(document.getElementById("formNotice"));
+        hideNotice(document.getElementById("slotsNotice"));
         document.getElementById("successView").classList.add("hidden");
         document.getElementById("bookingForm").classList.remove("hidden");
         void loadSlots();

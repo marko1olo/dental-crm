@@ -144,7 +144,28 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 	const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(organizationId);
 	const [isResolvingClinic, setIsResolvingClinic] = useState(!organizationId);
 
-	const handleLogout = () => {
+	const handleLogout = async () => {
+		const tokenToRevoke = portalToken;
+		if (tokenToRevoke) {
+			const controller = new AbortController();
+			const timeoutId = window.setTimeout(() => controller.abort(), 5_000);
+			try {
+				const res = await fetch("/api/portal/auth/logout", {
+					method: "POST",
+					headers: { Authorization: `Bearer ${tokenToRevoke}` },
+					signal: controller.signal,
+				});
+				if (!res.ok) {
+					clientLogger.warn("[PublicBookingPage] Server portal logout returned non-OK status", {
+						status: res.status,
+					});
+				}
+			} catch (err: unknown) {
+				clientLogger.warn("[PublicBookingPage] Failed to revoke portal session on logout", err);
+			} finally {
+				window.clearTimeout(timeoutId);
+			}
+		}
 		if (typeof window !== "undefined") {
 			localStorage.removeItem("dente_portal_token");
 		}
@@ -790,12 +811,14 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 								</div>
 								<div>
 									<label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5">
-										Одноразовый код из SMS или Telegram
+										Одноразовый код из SMS
 									</label>
 									<div className="relative">
 										<DenteInput
 											leftIcon={<KeyRound className="w-4 h-4" aria-hidden="true" />}
 											type="text"
+											inputMode="numeric"
+											autoComplete="one-time-code"
 											maxLength={6}
 											value={otpCode}
 											onChange={(e) => setOtpCode(e.target.value)}

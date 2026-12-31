@@ -60,14 +60,14 @@
 }
 
 .schedule-mobile-chair-action-btn.btn-pay {
-  background: color-mix(in srgb, #10b981 15%, var(--paper, #ffffff));
-  border-color: color-mix(in srgb, #10b981 40%, transparent);
-  color: #047857;
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-fg);
 }
 
 [data-theme="dark"] .schedule-mobile-chair-action-btn.btn-pay,
 .dark .schedule-mobile-chair-action-btn.btn-pay {
-  background: rgba(16, 185, 129, 0.2);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #34d399;
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-fg);
 }

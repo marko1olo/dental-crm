@@ -115,6 +115,17 @@ function createStubRedis() {
 			socket.write(":1\r\n");
 			return;
 		}
+		if (name === "INCR") {
+			const key = String(args[1]);
+			const next = (Number(store.get(key)) || 0) + 1;
+			store.set(key, String(next));
+			socket.write(`:${next}\r\n`);
+			return;
+		}
+		if (name === "EXPIRE") {
+			socket.write(":1\r\n");
+			return;
+		}
 		socket.write("+OK\r\n");
 	}
 

@@ -87,7 +87,14 @@ export async function executeBookingTransaction(
 		comment,
 	} = params;
 
-	// 0. DB-backed idempotency replay (replaces fragile comment marker)
+	// 0. DB-backed idempotency replay with strict payloadHash verification
+	const phoneDigits = normalizePhoneDigits(patientPhone);
+	const requestPayloadHash = computePayloadHash({
+		doctorId,
+		startsAt: startDate.toISOString(),
+		endsAt: endDate.toISOString(),
+		patientPhone: phoneDigits,
+	});
 	const idempotencyDbKey = params.idempotencyKey
 		? `public-booking:${params.idempotencyKey}`
 		: null;
@@ -95,6 +102,7 @@ export async function executeBookingTransaction(
 		const [existingIdemp] = await tx
 			.select({
 				status: idempotencyKeys.status,
+				payloadHash: idempotencyKeys.payloadHash,
 				responseBody: idempotencyKeys.responseBody,
 			})
 			.from(idempotencyKeys)
@@ -105,6 +113,21 @@ export async function executeBookingTransaction(
 				),
 			)
 			.limit(1);
+
+		if (
+			existingIdemp?.status === "completed" &&
+			existingIdemp.payloadHash &&
+			existingIdemp.payloadHash !== requestPayloadHash
+		) {
+			return {
+				conflict: false as const,
+				blocked: true as const,
+				status: 409,
+				error: "IdempotencyConflict",
+				message:
+					"Этот ключ запроса уже использован для другой записи. Обновите форму и попробуйте снова.",
+			};
+		}
 
 		const cachedApptId =
 			existingIdemp?.status === "completed" &&
@@ -132,6 +155,81 @@ export async function executeBookingTransaction(
 				};
 			}
 		}
+	}
+
+	// 0b. Perform O(N) fuzzy blacklist / archive name checks BEFORE acquiring chair advisory locks.
+	// Also scan archived patients without an arbitrary LIMIT 100 truncation so archive bypass via
+	// phone change is caught deterministically across the entire clinic archive.
+	const normalizedIncomingName = patientName.trim().toLowerCase();
+	const incomingNameKey = nameKey(patientName);
+
+	const blockedEntries = await tx
+		.select({
+			id: patientArchiveReasonsAndBlacklists.id,
+			patientName: patientArchiveReasonsAndBlacklists.patientName,
+		})
+		.from(patientArchiveReasonsAndBlacklists)
+		.where(
+			and(
+				eq(patientArchiveReasonsAndBlacklists.organizationId, organizationId),
+				eq(patientArchiveReasonsAndBlacklists.isBookingBlocked, true),
+			),
+		);
+
+	const nameBlocked = blockedEntries.find((entry) => {
+		if (!entry.patientName) return false;
+		if (entry.patientName.trim().toLowerCase() === normalizedIncomingName) return true;
+		if (nameKey(entry.patientName) === incomingNameKey) return true;
+		return nameFuzzySimilarity(entry.patientName, patientName) >= 0.85;
+	});
+	if (nameBlocked) {
+		return {
+			conflict: false as const,
+			blocked: true as const,
+			status: 403,
+			error: "BookingBlocked",
+			message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
+		};
+	}
+
+	const ARCHIVE_SCAN_BATCH_SIZE = 500;
+	let lastArchivedId: string | null = null;
+	while (true) {
+		const archivedRows = await tx
+			.select({ id: patients.id, fullName: patients.fullName })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					eq(patients.status, "archived"),
+					...(lastArchivedId ? [gt(patients.id, lastArchivedId)] : []),
+				),
+			)
+			.orderBy(asc(patients.id))
+			.limit(ARCHIVE_SCAN_BATCH_SIZE);
+
+		if (archivedRows.length === 0) break;
+
+		const archivedNameMatch = archivedRows.find((p) => {
+			if (!p.fullName) return false;
+			if (p.fullName.trim().toLowerCase() === normalizedIncomingName) return true;
+			if (nameKey(p.fullName) === incomingNameKey) return true;
+			return nameFuzzySimilarity(p.fullName, patientName) >= 0.85;
+		});
+		if (archivedNameMatch) {
+			return {
+				conflict: false as const,
+				blocked: true as const,
+				status: 403,
+				error: "PatientArchived",
+				message:
+					"Запись невозможна: карта пациента находится в архиве. Пожалуйста, обратитесь в клинику по телефону.",
+			};
+		}
+
+		if (archivedRows.length < ARCHIVE_SCAN_BATCH_SIZE) break;
+		lastArchivedId = archivedRows[archivedRows.length - 1]?.id ?? null;
+		if (!lastArchivedId) break;
 	}
 
 	// 1. Canonical Resource Lock Hierarchy: Advisory -> Chairs (all active, sorted) -> Doctor -> Patient
@@ -245,7 +343,6 @@ export async function executeBookingTransaction(
 	// 2. Identify and lock/create patient
 	let patientId = params.patientId;
 	let patientStatus: string | undefined;
-	const phoneDigits = normalizePhoneDigits(patientPhone);
 
 	if (patientId) {
 		const [p] = await tx
@@ -335,69 +432,6 @@ export async function executeBookingTransaction(
 				message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
 			};
 		}
-	}
-
-	// Также проверяем, не внесено ли ФИО в чёрный список по организации (с защитой от опечаток, гомоглифов и смены регистра)
-	const blockedEntries = await tx
-		.select({
-			id: patientArchiveReasonsAndBlacklists.id,
-			patientName: patientArchiveReasonsAndBlacklists.patientName,
-		})
-		.from(patientArchiveReasonsAndBlacklists)
-		.where(
-			and(
-				eq(
-					patientArchiveReasonsAndBlacklists.organizationId,
-					organizationId,
-				),
-				eq(patientArchiveReasonsAndBlacklists.isBookingBlocked, true),
-			),
-		);
-
-	const nameBlocked = blockedEntries.find((entry) => {
-		if (!entry.patientName) return false;
-		if (entry.patientName.trim().toLowerCase() === patientName.trim().toLowerCase()) return true;
-		if (nameKey(entry.patientName) === nameKey(patientName)) return true;
-		return nameFuzzySimilarity(entry.patientName, patientName) >= 0.85;
-	});
-
-	if (nameBlocked) {
-		return {
-			conflict: false as const,
-			blocked: true as const,
-			status: 403,
-			error: "BookingBlocked",
-			message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
-		};
-	}
-
-	// Также проверяем, нет ли среди архивных пациентов совпадения по ФИО (защита от обхода архива через смену номера телефона)
-	const archivedRows = await tx
-		.select({ id: patients.id, fullName: patients.fullName })
-		.from(patients)
-		.where(
-			and(
-				eq(patients.organizationId, organizationId),
-				eq(patients.status, "archived"),
-			),
-		)
-		.limit(100);
-
-	const archivedNameMatch = archivedRows.find((p) => {
-		if (!p.fullName) return false;
-		if (p.fullName.trim().toLowerCase() === patientName.trim().toLowerCase()) return true;
-		if (nameKey(p.fullName) === nameKey(patientName)) return true;
-		return nameFuzzySimilarity(p.fullName, patientName) >= 0.85;
-	});
-
-	if (archivedNameMatch) {
-		return {
-			conflict: false as const,
-			blocked: true as const,
-			status: 403,
-			error: "PatientArchived",
-			message: "Запись невозможна: карта пациента находится в архиве. Пожалуйста, обратитесь в клинику по телефону.",
-		};
 	}
 
 	// 3. Acquire Doctor (Level 2) -> Patient (Level 3) locks (all active chairs already locked at Level 1)
@@ -636,12 +670,7 @@ export async function executeBookingTransaction(
 				clinicId: organizationId,
 				key: idempotencyDbKey,
 				status: "completed",
-				payloadHash: computePayloadHash({
-					doctorId,
-					startsAt: startDate.toISOString(),
-					endsAt: endDate.toISOString(),
-					patientPhone: phoneDigits,
-				}),
+				payloadHash: requestPayloadHash,
 				responseBody: { appointmentId: created.id },
 				responseCode: 200,
 			})

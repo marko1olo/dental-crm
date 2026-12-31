@@ -40,6 +40,8 @@ import {
 } from "@dental/shared/recalls";
 import { buildContactablePatientWhereClause } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+import { ageFromBirthDate } from "./birthDateAge.js";
 import {
 	appointments,
 	doctorPreferences,
@@ -313,10 +315,11 @@ export async function findRecallCandidates(
 						)
 				: [];
 
-		return { rows, doctorRows, doctorPrefRows };
+		const resolvedTz = await clinicTimeZone(organizationId, client);
+		return { rows, doctorRows, doctorPrefRows, resolvedTz };
 	};
 
-	const { rows, doctorRows, doctorPrefRows } = tx
+	const { rows, doctorRows, doctorPrefRows, resolvedTz } = tx
 		? await runWithDb(tx)
 		: await withTenantReadCtx(organizationId, async (tenantTx) => runWithDb(tenantTx));
 	const doctorById = new Map(doctorRows.map((d) => [d.id, d.fullName]));
@@ -343,15 +346,9 @@ export async function findRecallCandidates(
 		const doctorSpecialty = row.lastDoctorId ? (doctorSpecialtyById.get(row.lastDoctorId) ?? null) : null;
 		const mkb = (row.lastDiagnosisMkb ?? "").toUpperCase();
 
-		// Проверяем детский возраст (< 14 лет)
-		let isChildUnder14 = false;
-		if (row.birthDate) {
-			const bDate = new Date(row.birthDate);
-			if (!Number.isNaN(bDate.getTime())) {
-				const age = Math.floor((now.getTime() - bDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
-				if (age < 14) isChildUnder14 = true;
-			}
-		}
+		// Проверяем детский возраст (< 14 лет) в часовом поясе клиники
+		const age = ageFromBirthDate(row.birthDate, now, resolvedTz);
+		const isChildUnder14 = age !== null && age < 14;
 
 		const isSurgical =
 			row.lastRecallCohortType === "surgical_suture_removal" ||

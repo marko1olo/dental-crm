@@ -11,8 +11,8 @@ import {
 import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
+	assertPatientNotBlocked,
 	isEmergencyBookingOverride,
-	isPatientBookingBlocked,
 	useInMemory,
 } from "./emergencyBookingCheck.js";
 import {
@@ -124,18 +124,16 @@ export async function updateAppointmentInDb(
 				.limit(1);
 
 			// Ст. 124 УК РФ (Неоказание помощи больному): при острой боли перенос/запись
-			// не блокируются — только по явному структурному флагу (SSOT:
-			// isEmergencyBookingOverride), без разбора свободного текста причины.
+			// живого пациента не блокируются — только по явному структурному флагу (SSOT:
+			// isEmergencyBookingOverride). Карта со статусом DECEASED не обходится никогда.
 			const isEmergencyOverride = isEmergencyBookingOverride(input);
-
-			if (!isEmergencyOverride) {
-				if (patient?.status === "archived") {
-					throw new Error("Пациент находится в архиве. Запись заблокирована.");
-				}
-				if (await isPatientBookingBlocked(organizationId, newPatientId, tx)) {
-					throw new Error("Пациент внесен в черный список. Запись заблокирована.");
-				}
-			}
+			await assertPatientNotBlocked(
+				organizationId,
+				newPatientId,
+				patient?.status,
+				isEmergencyOverride,
+				tx,
+			);
 		}
 
 		const isEmergencyOverrideOverall = isEmergencyBookingOverride(input);

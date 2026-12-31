@@ -3,9 +3,9 @@
   "short_name": "DENTE Пациент",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0284c7",
-  "description": "Медицинская карта, планы лечения, электронные чеки 54-ФЗ и справки для налоговой",
+  "background_color": "#0b1315",
+  "theme_color": "#0f766e",
+  "description": "Медицинская карта, планы лечения, электронные чеки и справки для налоговой",
   "icons": [
     {
       "src": "/static/patient/icon-192.png",

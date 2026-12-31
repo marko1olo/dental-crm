@@ -219,7 +219,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 		e.stopPropagation();
 		try {
 			if (onQuickStatusChange) {
-				await onQuickStatusChange(appt.id, "arrived");
+				const result = await onQuickStatusChange(appt.id, "arrived");
+				if (result === false) {
+					return;
+				}
 			}
 			playIntercomChime("urgent");
 			showToast(`Пациент «${pName}» прибыл в холл`, "info");
@@ -233,7 +236,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 		e.stopPropagation();
 		try {
 			if (onQuickStatusChange) {
-				await onQuickStatusChange(appt.id, "in_treatment");
+				const result = await onQuickStatusChange(appt.id, "in_treatment");
+				if (result === false) {
+					return;
+				}
 			}
 			await openVisitWithBackendSync(
 				appt,

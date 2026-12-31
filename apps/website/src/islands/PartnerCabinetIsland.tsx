@@ -65,6 +65,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 	const [isRegistering, setIsRegistering] = useState<boolean>(false);
 	const [registerError, setRegisterError] = useState<string | null>(null);
 	const [registered, setRegistered] = useState<RegisteredPartnerState | null>(null);
+	const [copyFeedback, setCopyFeedback] = useState<"idle" | "copied" | "error">("idle");
 
 	const [lookupCode, setLookupCode] = useState<string>("");
 	const [lookupKey, setLookupKey] = useState<string>("");
@@ -85,6 +86,29 @@ export const PartnerCabinetIsland: React.FC = () => {
 	const clearRegisterFeedback = () => {
 		setRegisterError(null);
 		setRegistered(null);
+		setCopyFeedback("idle");
+	};
+
+	const handleCopyAccessKey = async () => {
+		if (!registered?.partnerAccessToken) return;
+		try {
+			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+				await navigator.clipboard.writeText(registered.partnerAccessToken);
+				setCopyFeedback("copied");
+				return;
+			}
+		} catch (copyErr: unknown) {
+			console.warn("[PartnerCabinet] Clipboard write failed; falling back to input selection", copyErr);
+			// Fallback below marks field selected so the user can copy manually.
+		}
+		const el = typeof document !== "undefined"
+			? document.querySelector<HTMLInputElement>('[data-testid="partner-issued-access-key"]')
+			: null;
+		if (el) {
+			el.focus();
+			el.select();
+		}
+		setCopyFeedback("error");
 	};
 
 	const executeRegister = async () => {
@@ -289,14 +313,28 @@ export const PartnerCabinetIsland: React.FC = () => {
 						</div>
 						<label className="flex flex-col gap-1">
 							<span className="font-medium text-[var(--ink)]">Ключ доступа к кабинету партнёра</span>
-							<input
-								type="text"
-								readOnly
-								value={registered.partnerAccessToken}
-								onFocus={(e) => e.currentTarget.select()}
-								className="dente-input dente-money text-xs"
-								data-testid="partner-issued-access-key"
-							/>
+							<div className="flex flex-col sm:flex-row gap-2">
+								<input
+									type="text"
+									readOnly
+									value={registered.partnerAccessToken}
+									onFocus={(e) => e.currentTarget.select()}
+									className="dente-input dente-money text-xs flex-1 min-w-0"
+									data-testid="partner-issued-access-key"
+								/>
+								<button
+									type="button"
+									onClick={() => void handleCopyAccessKey()}
+									className="dente-btn-secondary shrink-0"
+									data-testid="partner-copy-access-key-btn"
+								>
+									{copyFeedback === "copied"
+										? "Ключ скопирован"
+										: copyFeedback === "error"
+											? "Выделено — скопируйте"
+											: "Скопировать ключ"}
+								</button>
+							</div>
 						</label>
 					</div>
 				)}

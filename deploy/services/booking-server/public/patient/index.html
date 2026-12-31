@@ -112,24 +112,24 @@
 
       <div id="authNotice" class="notice notice-error hidden" role="alert"></div>
 
-      <div id="phoneStep">
+      <form id="phoneStep">
         <div class="field-group">
           <label class="field-label" for="loginPhone">Телефон</label>
           <input type="tel" id="loginPhone" class="input-field" placeholder="+7 999 123-45-67" autocomplete="tel">
         </div>
-        <button type="button" id="sendOtpBtn" class="primary-btn">Получить код</button>
-      </div>
+        <button type="submit" id="sendOtpBtn" class="primary-btn">Получить код</button>
+      </form>
 
-      <div id="codeStep" class="hidden">
+      <form id="codeStep" class="hidden">
         <div class="field-group">
           <label class="field-label" for="loginOtp">Код из SMS</label>
-          <input type="text" id="loginOtp" class="input-field" inputmode="numeric" autocomplete="one-time-code" placeholder="4 или 6 цифр" maxlength="6">
+          <input type="text" id="loginOtp" class="input-field" inputmode="numeric" autocomplete="one-time-code" placeholder="6 цифр из SMS" maxlength="6">
         </div>
         <div class="btn-row">
-          <button type="button" id="verifyOtpBtn" class="primary-btn">Войти в кабинет</button>
+          <button type="submit" id="verifyOtpBtn" class="primary-btn">Войти в кабинет</button>
           <button type="button" id="changePhoneBtn" class="secondary-btn">Изменить номер телефона</button>
         </div>
-      </div>
+      </form>
     </section>
 
     <section id="portalSection" class="hidden">
@@ -605,15 +605,35 @@
       document.getElementById("loginPhone").addEventListener("input", function (event) {
         event.target.value = formatRuPhone(event.target.value);
       });
-      document.getElementById("sendOtpBtn").addEventListener("click", sendOtp);
-      document.getElementById("verifyOtpBtn").addEventListener("click", verifyOtp);
+      document.getElementById("phoneStep").addEventListener("submit", function (event) {
+        event.preventDefault();
+        void sendOtp();
+      });
+      document.getElementById("codeStep").addEventListener("submit", function (event) {
+        event.preventDefault();
+        void verifyOtp();
+      });
       document.getElementById("changePhoneBtn").addEventListener("click", function () {
         document.getElementById("codeStep").classList.add("hidden");
         document.getElementById("phoneStep").classList.remove("hidden");
         document.getElementById("loginOtp").value = "";
         hideNotice(document.getElementById("authNotice"));
       });
-      document.getElementById("logoutBtn").addEventListener("click", function () {
+      document.getElementById("logoutBtn").addEventListener("click", async function () {
+        const tokenToRevoke = authToken;
+        if (tokenToRevoke) {
+          try {
+            await fetch("/api/portal/auth/logout", {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + tokenToRevoke }
+            });
+          } catch (err) {
+            console.warn("[PatientPortal] Server logout failed:", err);
+          }
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: "CLEAR_PORTAL_CACHE" });
+        }
         resetToAuth("");
       });
       document.querySelectorAll(".tab-btn").forEach(function (btn) {

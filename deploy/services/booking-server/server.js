@@ -57,8 +57,14 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
   const clinicOrgId = (overrides.clinicOrgId ?? env.CLINIC_ORG_ID ?? "").trim();
   const relayClinicId = (overrides.relayClinicId ?? env.CLINIC_RELAY_CLINIC_ID ?? clinicOrgId).trim();
   const cloudRelayUrl = normalizeRelayBaseUrl(
-    overrides.cloudRelayUrl ?? env.CLOUD_RELAY_URL ?? "http://cloud-relay:4000",
+    overrides.cloudRelayUrl ?? env.CLOUD_RELAY_URL ?? "http://cloud-relay:4050",
   );
+  const rawTimezone = (overrides.clinicInfo?.timezone ?? env.CLINIC_TIMEZONE ?? "Europe/Moscow").trim() || "Europe/Moscow";
+  try {
+    Intl.DateTimeFormat("en-CA", { timeZone: rawTimezone }).format(new Date());
+  } catch {
+    throw new Error(`Invalid CLINIC_TIMEZONE "${rawTimezone}". Expected a valid IANA time zone (e.g. Europe/Moscow, Asia/Vladivostok).`);
+  }
   const bookingIntakePath = normalizeRelayApiPath(
     overrides.bookingIntakePath ?? env.CLINIC_BOOKING_INTAKE_PATH ?? "/api/public/booking/create",
   );
@@ -88,7 +94,7 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
       phone: env.CLINIC_PHONE?.trim() || "",
       address: env.CLINIC_ADDRESS?.trim() || "",
       workHours: env.CLINIC_WORK_HOURS?.trim() || "",
-      timezone: env.CLINIC_TIMEZONE?.trim() || "Europe/Moscow",
+      timezone: rawTimezone,
       website: env.CLINIC_WEBSITE?.trim() || `https://${domain}`,
     },
     doctors: overrides.doctors ?? loadConfiguredDoctors(env.CLINIC_DOCTORS_JSON),
@@ -192,11 +198,57 @@ export async function createBookingServer(options = {}) {
     return token.length > 0 ? token : null;
   };
 
+  const JWT_ISSUER = "dente-booking-server";
+  const JWT_AUDIENCE = "dente-portal";
+  const revokedTokensMem = new Map();
+  const inFlightAlerts = new Set();
+
+  const isTokenRevoked = async (jti) => {
+    if (!jti) return false;
+    const now = Date.now();
+    const memExp = revokedTokensMem.get(jti);
+    if (memExp && memExp > now) return true;
+    if (memExp) revokedTokensMem.delete(jti);
+    if (redis && redis.status === "ready") {
+      try {
+        const hit = await redis.get(`dente:jwt:revoked:${jti}`);
+        if (hit) return true;
+      } catch (err) {
+        logWarn("[BookingServer:Redis] Revocation check failed:", err);
+      }
+    }
+    return false;
+  };
+
+  const revokeToken = async (decoded) => {
+    if (!decoded || typeof decoded !== "object" || typeof decoded.jti !== "string" || !decoded.jti) return;
+    const expSec = typeof decoded.exp === "number" ? decoded.exp : Math.floor(Date.now() / 1000) + 30 * 86400;
+    const ttlSec = Math.max(1, expSec - Math.floor(Date.now() / 1000));
+    revokedTokensMem.set(decoded.jti, Date.now() + ttlSec * 1000);
+    if (revokedTokensMem.size > 10_000) {
+      const now = Date.now();
+      for (const [k, expMs] of revokedTokensMem.entries()) {
+        if (expMs <= now) revokedTokensMem.delete(k);
+      }
+    }
+    if (redis && redis.status === "ready") {
+      try {
+        await redis.setex(`dente:jwt:revoked:${decoded.jti}`, ttlSec, "1");
+      } catch (err) {
+        logWarn("[BookingServer:Redis] Revocation write failed:", err);
+      }
+    }
+  };
+
   const verifyJwtForRoles = (req, allowedRoles) => {
     const token = extractBearerToken(req);
     if (!token) return null;
     try {
-      const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+      const decoded = jwt.verify(token, config.jwtSecret, {
+        algorithms: ["HS256"],
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+      });
       if (decoded && typeof decoded === "object" && allowedRoles.includes(decoded.role)) {
         return decoded;
       }
@@ -353,13 +405,20 @@ export async function createBookingServer(options = {}) {
     if (requestedDoctorId && config.doctors.length > 0 && !doctor) {
       return reply.status(400).send({ error: "InvalidDoctor", message: "Выбранный врач не найден в списке клиники." });
     }
+    const resolvedDoctorId = doctor ? doctor.id : requestedDoctorId;
+    if (!resolvedDoctorId || !UUID_REGEX.test(resolvedDoctorId)) {
+      return reply.status(503).send({
+        error: "DoctorNotConfigured",
+        message: "Онлайн-запись временно недоступна — расписание врачей ещё не настроено. Позвоните в клинику для записи.",
+      });
+    }
 
     const bookingRecord = {
       id: `DNT-${date.replace(/-/g, "")}-${crypto.randomInt(100000, 1000000)}`,
       idempotencyKey: crypto.randomUUID(),
       patientName: patientNameRaw.slice(0, 120),
       phone: phoneDigits,
-      doctorId: doctor ? doctor.id : requestedDoctorId,
+      doctorId: resolvedDoctorId,
       doctorName: doctor ? doctor.name : "",
       specialty: doctor ? doctor.specialty : "",
       date,
@@ -400,16 +459,26 @@ export async function createBookingServer(options = {}) {
 
     if (config.telegramBotToken && config.telegramChatId) {
       const text = formatTelegramBookingText(bookingRecord, forwardedDirectly);
+      const alertController = new AbortController();
+      const alertEntry = { controller: alertController };
+      inFlightAlerts.add(alertEntry);
       fetchImpl(`https://api.telegram.org/bot${config.telegramBotToken}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: config.telegramChatId, text }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.any([alertController.signal, AbortSignal.timeout(5000)]),
       })
         .then((tgRes) => {
           if (!tgRes.ok) logWarn("[TelegramAlert] Failed to send booking notification:", `HTTP ${tgRes.status}`);
         })
-        .catch((tgErr) => logWarn("[TelegramAlert] Failed to send:", tgErr));
+        .catch((tgErr) => {
+          if (tgErr?.name !== "AbortError" && tgErr?.name !== "TimeoutError") {
+            logWarn("[TelegramAlert] Failed to send:", tgErr);
+          }
+        })
+        .finally(() => {
+          inFlightAlerts.delete(alertEntry);
+        });
     }
 
     return {
@@ -476,12 +545,23 @@ export async function createBookingServer(options = {}) {
       return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
     }
     const verifyFailKey = `otp-verify-fail:${clean}`;
-    const failEntry = rateLimitStore.get(verifyFailKey);
-    if (failEntry && failEntry.resetAt > Date.now() && failEntry.count >= 5) {
-      return reply.status(429).send({
-        error: "TooManyAttempts",
-        message: "Превышено число неверных попыток. Запросите новый код из SMS.",
-      });
+    const verifyFailRedisKey = `dente:otp:fail:${clean}`;
+    if (redis && redis.status === "ready") {
+      const redisFails = Number((await redis.get(verifyFailRedisKey)) ?? 0);
+      if (Number.isFinite(redisFails) && redisFails >= 5) {
+        return reply.status(429).send({
+          error: "TooManyAttempts",
+          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+        });
+      }
+    } else {
+      const failEntry = rateLimitStore.get(verifyFailKey);
+      if (failEntry && failEntry.resetAt > Date.now() && failEntry.count >= 5) {
+        return reply.status(429).send({
+          error: "TooManyAttempts",
+          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+        });
+      }
     }
 
     let valid = false;
@@ -490,13 +570,26 @@ export async function createBookingServer(options = {}) {
       if (saved && timingSafeStringEqual(saved, String(code ?? "").trim())) {
         valid = true;
         await redis.del(`dente:otp:${clean}`);
+        await redis.del(verifyFailRedisKey);
         rateLimitStore.delete(verifyFailKey);
       }
     }
     if (!valid) {
-      const failRes = consumeRateLimit(verifyFailKey, 5, 300_000);
-      if (!failRes.allowed) {
-        if (redis && redis.status === "ready") await redis.del(`dente:otp:${clean}`);
+      let lockedOut = false;
+      if (redis && redis.status === "ready") {
+        const nextCount = await redis.incr(verifyFailRedisKey);
+        if (nextCount === 1) await redis.expire(verifyFailRedisKey, 300);
+        if (nextCount > 5) {
+          lockedOut = true;
+          await redis.del(`dente:otp:${clean}`);
+        } else if (nextCount === 5) {
+          await redis.del(`dente:otp:${clean}`);
+        }
+      } else {
+        const failRes = consumeRateLimit(verifyFailKey, 5, 300_000);
+        if (!failRes.allowed) lockedOut = true;
+      }
+      if (lockedOut) {
         return reply.status(429).send({
           error: "TooManyAttempts",
           message: "Превышено число неверных попыток. Запросите новый код из SMS.",
@@ -505,15 +598,30 @@ export async function createBookingServer(options = {}) {
       return reply.status(400).send({ error: "InvalidCode", message: "Неверный или просроченный код из SMS" });
     }
 
-    const token = jwt.sign({ phone: clean, role: "patient" }, config.jwtSecret, {
-      algorithm: "HS256",
-      expiresIn: "30d",
-    });
+    const token = jwt.sign(
+      { phone: clean, role: "patient", jti: crypto.randomUUID() },
+      config.jwtSecret,
+      {
+        algorithm: "HS256",
+        expiresIn: "30d",
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+      },
+    );
     return { success: true, token, patient: { phone: `+${clean}`, name: "" } };
   });
 
+  app.post("/api/portal/auth/logout", async (req, reply) => {
+    const decoded = verifyJwtForRoles(req, ["patient"]);
+    if (decoded) {
+      await revokeToken(decoded);
+    }
+    return reply.send({ success: true });
+  });
+
   app.get("/api/portal/data", async (req, reply) => {
-    if (!verifyJwtForRoles(req, ["patient"])) {
+    const decoded = verifyJwtForRoles(req, ["patient"]);
+    if (!decoded || (await isTokenRevoked(decoded.jti))) {
       return reply.status(401).send({ error: "Unauthorized", message: "Требуется авторизация пациента по SMS-коду." });
     }
     return relayClient.proxyJsonViaRelay({
@@ -572,6 +680,10 @@ export async function createBookingServer(options = {}) {
 
   async function close() {
     if (queueFlusherTimer) clearInterval(queueFlusherTimer);
+    for (const entry of inFlightAlerts) {
+      entry.controller.abort();
+    }
+    inFlightAlerts.clear();
     try {
       await app.close();
     } catch (err) {

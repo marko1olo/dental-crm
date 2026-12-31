@@ -23,6 +23,7 @@
 import { createHmac } from "node:crypto";
 import { OmnichannelTokenVault } from "./services/bots/OmnichannelTokenVault.js";
 import { MessageTemplateEngine } from "./services/communications/MessageTemplateEngine.js";
+import { parseRetryAfterSeconds } from "./smsTransport.js";
 import { createApiLogger } from "./observability/logger.js";
 import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
 
@@ -58,6 +59,7 @@ export type WhatsappTransportResult =
 				| "server"
 				| "unknown";
 			errorMessage: string;
+			retryAfterSeconds?: number | null | undefined;
 	  };
 
 export interface WhatsappCredentials {
@@ -271,12 +273,14 @@ export async function sendWhatsappTextMessage(
 					? "Окно 24 часов Meta Cloud API закрыто: требуется утвержденный сервисный HSM-шаблон для возобновления диалога (код 131047)."
 					: providerErrorMessage;
 
+			const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
 			return {
 				ok: false,
 				providerMessageId: null,
 				errorCode: providerCode ?? response.status,
 				errorClass,
 				errorMessage,
+				...(retryAfterSeconds !== null ? { retryAfterSeconds } : {}),
 			};
 		}
 

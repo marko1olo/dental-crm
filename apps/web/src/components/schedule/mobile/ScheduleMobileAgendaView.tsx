@@ -225,7 +225,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 					/>
 				)}
 
-				{/* 4. Apple HIG Thumb-Zone Bottom CTA Bar (in-flow shrink-0, zero card overlap) */}
+				{/* 4. Apple HIG Thumb-Zone Floating Bottom CTA Bar (fixed overlay above TabBar) */}
 				<ScheduleMobileBottomBar
 					isVisible={!selectedMobileAppt}
 					onAction={handleCreateBooking}

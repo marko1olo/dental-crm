@@ -609,6 +609,9 @@ export async function processRow(
 		errorMessage: result.errorMessage,
 		settings,
 		jitterSeed: row.id,
+		...(result.retryAfterSeconds !== undefined
+			? { retryAfterSeconds: result.retryAfterSeconds }
+			: {}),
 	});
 
 	if (outcome.kind === "retry") {

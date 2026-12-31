@@ -161,8 +161,8 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
   const handleQuickStatusChangeWithWaitlistAutoFill = async (
     appointmentId: string,
     status: Appointment["status"],
-  ) => {
-    if (inFlightStatusChangeRef.current[appointmentId]) return;
+  ): Promise<boolean> => {
+    if (inFlightStatusChangeRef.current[appointmentId]) return false;
     inFlightStatusChangeRef.current[appointmentId] = true;
     try {
       updateAppointmentScheduleDraft(appointmentId, "status", status);
@@ -198,6 +198,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
           }
         }
       }
+      return success;
     } finally {
       inFlightStatusChangeRef.current[appointmentId] = false;
     }
@@ -311,6 +312,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
         selectedChairId={scheduleChairFilterId}
         onSelectChair={setScheduleChairFilterId}
         selectedDoctorId={scheduleDoctorFilterId}
+        onSelectDoctor={setScheduleDoctorFilterId}
         chairDoctorAssignments={
           savedDoctorShifts.length > 0 ||
           Object.keys(computedChairDoctorAssignments).length > 0
