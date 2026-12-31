@@ -9,6 +9,7 @@ import {
 	formatShortEntityCode,
 	generateProstheticWarrantyPassport,
 	generateUuidV7,
+	isValidUuid,
 	LAB_WORK_TYPE_LABELS_RU,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
@@ -56,8 +57,6 @@ const ALLOWED_PASSPORT_ROLES = new Set([
 	"curator",
 ]);
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function resolvePassportRequestParams(
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -91,7 +90,7 @@ export async function resolvePassportRequestParams(
 			? request.params.id
 			: undefined;
 	const id = typeof rawId === "string" ? rawId : "";
-	if (!id || !UUID_REGEX.test(id)) {
+	if (!id || id !== id.trim() || !isValidUuid(id)) {
 		reply.code(400).send({
 			error: "ValidationError",
 			message: "Идентификатор заказа ЗТЛ должен быть валидным UUID.",

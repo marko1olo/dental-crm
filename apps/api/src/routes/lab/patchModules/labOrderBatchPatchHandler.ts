@@ -7,6 +7,7 @@
 import {
 	CANONICAL_PG_LAB_STATUSES,
 	formatDateRu,
+	isValidUuid,
 	mapStageToCanonicalPgStatus,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
@@ -82,9 +83,8 @@ export async function batchPatchLabOrdersHandler(
 
 	const rawIdempotencyKey = request.headers["idempotency-key"];
 	const idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : null;
-	const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 	if (idempotencyKey) {
-		if (!UUID_REGEX.test(idempotencyKey)) {
+		if (!isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
 				error: "ValidationError",
 				message: "Некорректный заголовок Idempotency-Key (ожидается UUID).",

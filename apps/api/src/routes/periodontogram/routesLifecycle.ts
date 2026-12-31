@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -16,11 +17,10 @@ const PERIO_AUTH = {
 };
 const PERIO_WRITE_PERMISSION = "clinical.write" as const;
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const snapshotIdParamSchema = z.object({
-	id: z.string().regex(UUID_REGEX, "Некорректный идентификатор осмотра"),
+	id: z
+		.string()
+		.refine((v) => v === v.trim() && isValidUuid(v), "Некорректный идентификатор осмотра"),
 });
 
 export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance) {
@@ -47,7 +47,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 			const rawIdemHeader = req.headers["idempotency-key"] ?? req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdemHeader === "string" ? rawIdemHeader : undefined;
 			if (idempotencyKey) {
-				if (!UUID_REGEX.test(idempotencyKey)) {
+				if (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey)) {
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",

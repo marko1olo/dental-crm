@@ -1,4 +1,4 @@
-import { isValidFdiToothNumber, SEPA_SITE_CODES } from "@dental/shared";
+import { isValidFdiToothNumber, isValidUuid, SEPA_SITE_CODES } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -43,16 +43,13 @@ export function ensurePeriodontogramClinicalAccess(
 
 const SEPA_SITE_CODE_SET: ReadonlySet<string> = new Set(SEPA_SITE_CODES);
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function findDraftSnapshotOrSendError(
 	id: string,
 	orgId: string,
 	reply: FastifyReply,
 	txDb: TenantDb,
 ) {
-	if (!UUID_REGEX.test(id)) {
+	if (id !== id.trim() || !isValidUuid(id)) {
 		reply.code(400).send({
 			error: "InvalidSnapshotId",
 			message: "Некорректный идентификатор осмотра",
@@ -113,7 +110,7 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 					? rawParams.id
 					: "";
 
-			if (!UUID_REGEX.test(id)) {
+			if (id !== id.trim() || !isValidUuid(id)) {
 				reply.code(400);
 				return {
 					error: "InvalidSnapshotId",
@@ -123,7 +120,7 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
-			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
+			if (idempotencyKey && (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey))) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
@@ -191,7 +188,7 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
-			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
+			if (idempotencyKey && (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey))) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
@@ -207,7 +204,8 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 				rawSiteCode === "DB" ? "DV" : rawSiteCode;
 
 			if (
-				!UUID_REGEX.test(id) ||
+				id !== id.trim() ||
+				!isValidUuid(id) ||
 				!isValidFdiToothNumber(toothNumber) ||
 				!SEPA_SITE_CODE_SET.has(normalizedSiteCode)
 			) {

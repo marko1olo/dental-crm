@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import {
 	buildTemplateVariablesMap,
 	escapeHtml,
+	isValidUuid,
 	kopecksToRubles,
 	parseKopecks,
 	resolveValidIanaTimeZone,
@@ -32,7 +33,6 @@ import {
 } from "./defaultStatutoryTemplates.js";
 import {
 	renderDocumentBodySchema,
-	UUID_REGEX,
 } from "./typesAndSchemas.js";
 
 const PRE_RENDERED_HTML_TEMPLATE_TOKENS = new Set<string>([
@@ -217,7 +217,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 			const hasClinicalAccess = clinicalAccess.hasClinicalAccess;
 
 			let org: typeof organizations.$inferSelect | undefined;
-			if (UUID_REGEX.test(organizationId)) {
+			if (organizationId === organizationId.trim() && isValidUuid(organizationId)) {
 				const [foundOrg] = await tx
 					.select()
 					.from(organizations)
@@ -259,7 +259,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 
 				// 2. Поиск шаблона с учетом изоляции тенанта (системные либо принадлежащие данной клинике)
 				const templateConditions: SQL[] = [];
-				if (UUID_REGEX.test(identifier)) {
+				if (isValidUuid(identifier)) {
 					templateConditions.push(eq(documentTemplates.id, identifier));
 				} else if (/^\d+$/.test(identifier)) {
 					templateConditions.push(
@@ -317,7 +317,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							}
 						: undefined;
 
-				if (body.patientId && UUID_REGEX.test(body.patientId)) {
+				if (body.patientId && isValidUuid(body.patientId)) {
 					const [patientRecord] = await tx
 						.select()
 						.from(patients)
@@ -471,7 +471,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						? readOptDentalFormula(body.dentalFormula)
 						: undefined;
 
-				if (body.visitId && UUID_REGEX.test(body.visitId)) {
+				if (body.visitId && isValidUuid(body.visitId)) {
 					const [visitRecord] = await tx
 						.select()
 						.from(visits)
@@ -529,7 +529,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							}
 						}
 					}
-				} else if (body.appointmentId && UUID_REGEX.test(body.appointmentId)) {
+				} else if (body.appointmentId && isValidUuid(body.appointmentId)) {
 					const [appRecord] = await tx
 						.select()
 						.from(appointments)
@@ -567,7 +567,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				// Финансовый контекст (сумма, договор, акт, счет)
 				let financialContextData: TemplateExecutionContext["financial"] =
 					body.financial;
-				if (!financialContextData && body.visitId && UUID_REGEX.test(body.visitId)) {
+				if (!financialContextData && body.visitId && isValidUuid(body.visitId)) {
 					const visitPayments = await tx
 						.select()
 						.from(payments)
@@ -607,7 +607,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					specialty: "",
 				};
 
-				if (body.doctorId && UUID_REGEX.test(body.doctorId)) {
+				if (body.doctorId && isValidUuid(body.doctorId)) {
 					const [docUser] = await tx
 						.select()
 						.from(users)
@@ -631,7 +631,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				// Данные администратора клиники
 				let administratorContextData: TemplateExecutionContext["administrator"] =
 					undefined;
-				if (body.administratorId && UUID_REGEX.test(body.administratorId)) {
+				if (body.administratorId && isValidUuid(body.administratorId)) {
 					const [adminUser] = await tx
 						.select()
 						.from(users)

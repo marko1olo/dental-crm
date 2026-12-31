@@ -1,5 +1,6 @@
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
+	isValidUuid,
 	kopecksToNumericString,
 	parseKopecks,
 	resolveValidIanaTimeZone,
@@ -27,9 +28,6 @@ import { generateFnsTaxCertificatesForFamilyLogic } from "../../services/familyW
 import type { FnsClinicInfo } from "@dental/shared";
 import { getFamilyHistoryRecords } from "./familyBalanceService.js";
 import { familyPaymentSchema } from "./familyFinanceTypes.js";
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const familyGroupParamsSchema = z
 	.object({
@@ -76,7 +74,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 			if (familyGroupId === "patient" || familyGroupId === "pay" || familyGroupId === "topup" || familyGroupId === "refund") {
 				return reply.code(404).send({ error: "Family group not found" });
 			}
-			if (!UUID_REGEX.test(familyGroupId)) {
+			if (!isValidUuid(familyGroupId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор семейной группы (ожидается UUID)",
@@ -182,7 +180,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 			if (!organizationId) return;
 
 			const paramsParsed = familyGroupParamsSchema.safeParse(req.params);
-			if (!paramsParsed.success || !UUID_REGEX.test(paramsParsed.data.familyGroupId)) {
+			if (!paramsParsed.success || !isValidUuid(paramsParsed.data.familyGroupId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор семейной группы (ожидается UUID)",
@@ -209,7 +207,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 				});
 			}
 			const payerPatientId = query.payerPatientId;
-			if (payerPatientId && !UUID_REGEX.test(payerPatientId)) {
+			if (payerPatientId && !isValidUuid(payerPatientId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор плательщика payerPatientId (ожидается UUID)",

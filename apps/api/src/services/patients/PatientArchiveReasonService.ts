@@ -1,6 +1,7 @@
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
-import { and, asc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
 import {
@@ -17,6 +18,14 @@ import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { enqueuePushSlotDelta } from "../bookingHub/slotLeaseAndBookingService.js";
+import { invalidateAppointmentReminders } from "../communications/appointmentReminders.js";
+import { reverseAbonementUsageOnVisitCancel } from "../loyalty/abonementService.js";
+import { scheduleOnAppointmentSlotFreedInTx } from "../revenue/gapFiller/onAppointmentSlotFreed.js";
+import { wsBroker } from "../websocketBroker.js";
+
+const archiveLogger = createApiLogger("PatientArchiveReasonService");
 
 const ACTIVE_UPCOMING_APPOINTMENT_STATUSES = [
 	"planned",
@@ -24,6 +33,14 @@ const ACTIVE_UPCOMING_APPOINTMENT_STATUSES = [
 	"arrived",
 	"in_treatment",
 ] as const;
+
+const DECEASED_CANCELLABLE_APPOINTMENT_STATUSES = [
+	"planned",
+	"confirmed",
+	"arrived",
+] as const;
+
+const DECEASED_CANCEL_BATCH_SIZE = 200;
 
 export interface PatientArchivePreconditions {
 	readonly activeUpcomingAppointmentsCount: number;
@@ -545,6 +562,137 @@ export class PatientArchiveReasonService {
 		};
 	}
 
+	private static async cancelFutureAppointmentsForDeceasedInTx(
+		tx: TenantDb,
+		organizationId: string,
+		patientId: string,
+		actorUserId: string | null | undefined,
+		now: Date,
+	): Promise<number> {
+		const cancelTag = "[Отмена: смерть пациента]";
+		let totalCancelled = 0;
+
+		while (true) {
+			const rowsToCancel = await tx
+				.select({
+					id: appointments.id,
+					status: appointments.status,
+					doctorUserId: appointments.doctorUserId,
+					chairId: appointments.chairId,
+					startsAt: appointments.startsAt,
+					endsAt: appointments.endsAt,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						eq(appointments.patientId, patientId),
+						inArray(appointments.status, [...DECEASED_CANCELLABLE_APPOINTMENT_STATUSES]),
+						gt(appointments.startsAt, now),
+					),
+				)
+				.orderBy(asc(appointments.id))
+				.limit(DECEASED_CANCEL_BATCH_SIZE)
+				.for("update");
+
+			if (rowsToCancel.length === 0) {
+				break;
+			}
+
+			const cancelIds = rowsToCancel.map((row) => row.id);
+			await tx
+				.update(appointments)
+				.set({
+					status: "cancelled",
+					updatedAt: now,
+					comment: sql`CASE WHEN ${appointments.comment} IS NULL OR ${appointments.comment} = '' THEN ${cancelTag} ELSE ${appointments.comment} || ' | ' || ${cancelTag} END`,
+				})
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						eq(appointments.patientId, patientId),
+						inArray(appointments.id, cancelIds),
+					),
+				);
+
+			for (const appt of rowsToCancel) {
+				await recordAuditWithMetaInTx(tx, organizationId, {
+					entityType: "appointment",
+					entityId: appt.id,
+					patientId,
+					action: "appointment_cancel",
+					reason: "patient_deceased",
+					actorUserId: actorUserId ?? null,
+					meta: {
+						oldState: {
+							status: appt.status,
+							startsAt: appt.startsAt.toISOString(),
+							endsAt: appt.endsAt.toISOString(),
+						},
+						newState: {
+							status: "cancelled",
+							reasonCode: "DECEASED",
+						},
+					},
+				});
+
+				await invalidateAppointmentReminders(
+					organizationId,
+					appt.id,
+					"Приём отменён: смерть пациента",
+					tx,
+				);
+
+				await reverseAbonementUsageOnVisitCancel(tx, organizationId, {
+					appointmentId: appt.id,
+					reason: "patient_deceased",
+				});
+
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(organizationId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId: appt.id,
+							patientId,
+							status: "cancelled",
+							reason: "patient_deceased",
+							source: "patient_archive_deceased",
+						},
+					});
+					void enqueuePushSlotDelta(organizationId, {
+						appointmentId: appt.id,
+						doctorUserId: appt.doctorUserId ?? null,
+						chairId: appt.chairId ?? null,
+						startsAt: appt.startsAt.toISOString(),
+						endsAt: appt.endsAt.toISOString(),
+						event: "cancelled",
+					}).catch((err: unknown) => {
+						archiveLogger.warn(
+							{ err: safeLogError(err), organizationId, appointmentId: appt.id },
+							"[archivePatient] Не удалось поставить дельту слота при отмене приёма умершего пациента",
+						);
+					});
+				});
+
+				scheduleOnAppointmentSlotFreedInTx({
+					organizationId,
+					appointmentId: appt.id,
+					previousStatus: appt.status,
+					nextStatus: "cancelled",
+					source: "crm_mutation",
+					now,
+				});
+			}
+
+			totalCancelled += rowsToCancel.length;
+			if (rowsToCancel.length < DECEASED_CANCEL_BATCH_SIZE) {
+				break;
+			}
+		}
+
+		return totalCancelled;
+	}
+
 	/**
 	 * Списание карты пациента в архив с фиксацией правового обоснования по 323-ФЗ
 	 * и проверкой будущих записей, долга и депозита.
@@ -568,6 +716,7 @@ export class PatientArchiveReasonService {
 		legalBasis: string;
 		reasonName: string;
 		preconditions: PatientArchivePreconditions;
+		cancelledAppointmentsCount: number;
 	}> {
 		const run = async (tx: TenantDb) => {
 			await this.ensureDefaultReasons(organizationId, tx);
@@ -608,13 +757,14 @@ export class PatientArchiveReasonService {
 				);
 			}
 
-			// 2. Ищем причину по коду или fallback
+			// 2. Ищем причину по нормализованному коду или fallback
+			const normalizedReasonCode = input.reasonCode?.trim().toUpperCase();
 			let reason: ArchiveReasonDto | null = null;
-			if (input.reasonCode) {
-				reason = await this.getReasonByCode(organizationId, input.reasonCode, tx);
+			if (normalizedReasonCode) {
+				reason = await this.getReasonByCode(organizationId, normalizedReasonCode, tx);
 			}
 
-			const reasonCode = reason?.code ?? input.reasonCode ?? "OTHER";
+			const reasonCode = reason?.code ?? normalizedReasonCode ?? "OTHER";
 			const reasonName =
 				reason?.name ?? input.archiveReason ?? "Списание в архив";
 			const legalBasis =
@@ -622,17 +772,30 @@ export class PatientArchiveReasonService {
 				"Федеральный закон от 21.11.2011 № 323-ФЗ (Архивное хранение медицинской документации)";
 			const isBookingBlocked =
 				(reason?.isBookingBlocked ?? true) || Boolean(input.isBlacklisted);
+			const now = new Date();
 
 			// 3. Обновляем статус пациента
 			await tx
 				.update(patients)
-				.set({ status: "archived", updatedAt: new Date() })
+				.set({ status: "archived", updatedAt: now })
 				.where(
 					and(
 						eq(patients.id, input.patientId),
 						eq(patients.organizationId, organizationId),
 					),
 				);
+
+			// 3б. При фиксации смерти отменяем будущие незавершённые приёмы (с сохранением истории и completed/in_treatment)
+			const cancelledAppointmentsCount =
+				reasonCode.trim().toUpperCase() === "DECEASED"
+					? await this.cancelFutureAppointmentsForDeceasedInTx(
+							tx,
+							organizationId,
+							input.patientId,
+							input.actorUserId,
+							now,
+						)
+					: 0;
 
 			// 4. Фиксируем запись в журнале архива и черных списков
 			await tx.insert(patientArchiveReasonsAndBlacklists).values({
@@ -666,6 +829,7 @@ export class PatientArchiveReasonService {
 				legalBasis,
 				reasonName,
 				preconditions,
+				cancelledAppointmentsCount,
 			};
 		};
 		return input.tx ? run(input.tx) : withTenantWriteCtx(organizationId, run);

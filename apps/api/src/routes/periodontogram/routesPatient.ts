@@ -1,4 +1,4 @@
-import { scheduleSptRecallBodySchema } from "@dental/shared";
+import { isValidUuid, scheduleSptRecallBodySchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -29,9 +29,6 @@ const PERIO_READ_PERMISSION = {
 	anyOf: ["clinical.read", "patients.read"],
 } as const;
 const PERIO_WRITE_PERMISSION = "clinical.write" as const;
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const patientParamsSchema = z.object({
 	patientId: z.string().trim().min(1),
@@ -188,7 +185,7 @@ export async function registerPatientPeriodontogramRoutes(
 		const rawIdemHeader = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
 		const idempotencyKey = typeof rawIdemHeader === "string" ? rawIdemHeader : undefined;
 		if (idempotencyKey) {
-			if (!UUID_REGEX.test(idempotencyKey)) {
+			if (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",

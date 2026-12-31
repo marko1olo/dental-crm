@@ -1,4 +1,4 @@
-import { isValidFdiToothNumber } from "@dental/shared";
+import { isValidFdiToothNumber, isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -12,9 +12,6 @@ import {
 	ensurePeriodontogramClinicalAccess,
 	findDraftSnapshotOrSendError,
 } from "./routesMutationsSites.js";
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function registerToothMutationRoutes(app: FastifyInstance) {
 	/**
@@ -43,7 +40,7 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 					? rawParams.toothNumber
 					: "";
 			const toothNumber = /^\d{2}$/.test(rawTn) ? Number(rawTn) : Number.NaN;
-			if (!UUID_REGEX.test(id) || !isValidFdiToothNumber(toothNumber)) {
+			if (id !== id.trim() || !isValidUuid(id) || !isValidFdiToothNumber(toothNumber)) {
 				reply.code(400);
 				return {
 					error: "InvalidParameters",
@@ -52,7 +49,7 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 			}
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
-			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
+			if (idempotencyKey && (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey))) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
@@ -130,7 +127,7 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 					: undefined;
 			const id = typeof rawId === "string" ? rawId : "";
 
-			if (!UUID_REGEX.test(id)) {
+			if (id !== id.trim() || !isValidUuid(id)) {
 				reply.code(400);
 				return {
 					error: "InvalidSnapshotId",
@@ -140,7 +137,7 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 
 			const rawIdem = req.headers["idempotency-key"] || req.headers["x-idempotency-key"];
 			const idempotencyKey = typeof rawIdem === "string" ? rawIdem : undefined;
-			if (idempotencyKey && !UUID_REGEX.test(idempotencyKey)) {
+			if (idempotencyKey && (idempotencyKey !== idempotencyKey.trim() || !isValidUuid(idempotencyKey))) {
 				reply.code(400);
 				return {
 					error: "ValidationError",

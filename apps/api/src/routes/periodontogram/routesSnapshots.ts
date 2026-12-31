@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -26,15 +27,14 @@ const PERIO_READ_PERMISSION = {
 } as const;
 const PERIO_WRITE_PERMISSION = "clinical.write" as const;
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const patientIdParamSchema = z.object({
 	patientId: z.string().trim().min(1),
 });
 
 const snapshotIdParamSchema = z.object({
-	id: z.string().regex(UUID_REGEX, "Некорректный идентификатор осмотра"),
+	id: z
+		.string()
+		.refine((v) => v === v.trim() && isValidUuid(v), "Некорректный идентификатор осмотра"),
 });
 
 function readPerioErrorInfo(err: unknown): {

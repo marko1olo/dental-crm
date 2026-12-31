@@ -60,6 +60,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { endPool } from "../support/poolTeardown.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const ORG_A = fixtureUuid("wave8ApiRoutesDeepHardening", 1);
@@ -130,6 +131,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		resetRateLimitsForTesting();
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		process.env = originalEnv;
+		await endPool();
 	});
 
 	test("[D1] publicBooking: .strict() schemas, UUID checks, cross-org OTP isolation, and waitlist patientId BOLA", async () => {
@@ -314,14 +316,16 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			});
 		});
 		registerEgiszOutboxRoutes(routeApp);
-		// 5 canonical routes remain after removing duplicate aliases (/api/clinical/egisz/outbox, /api/egisz/journal) in commit 36214c67d1 (ROT-061 W2)
-		assert.equal(registeredRoutes.length, 5);
+		// 6 canonical routes: 5 after removing duplicate aliases in commit 36214c67d1 (ROT-061 W2)
+		// + POST /api/egisz/outbox/:outboxId/retry added in commit 2d997337c6 (batch160)
+		assert.equal(registeredRoutes.length, 6);
 		assert.deepEqual(
 			registeredRoutes.map((r) => `${r.method} ${r.url}`).sort(),
 			[
 				"GET /api/egisz/outbox",
 				"GET /api/egisz/outbox/:outboxId/receipt",
 				"GET /api/egisz/outbox/status",
+				"POST /api/egisz/outbox/:outboxId/retry",
 				"POST /api/egisz/outbox/dispatch",
 				"POST /api/egisz/outbox/sync-status",
 			],
@@ -712,7 +716,13 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 	});
 
 	test("[D11] auth: /api/auth/demo/seed enforces .strict() schema and both /login & /demo/seed enforce rateLimit", async () => {
-		const app = await createDenteApiApp({ startTelegramWorker: false });
+		const app = await createDenteApiApp({
+			startTelegramWorker: false,
+			startCommunicationWorker: false,
+			startMigrationWorker: false,
+			startDaemonScheduler: false,
+			startEgiszWorker: false,
+		});
 		try {
 			const invalidSeedBody = await app.inject({
 				method: "POST",

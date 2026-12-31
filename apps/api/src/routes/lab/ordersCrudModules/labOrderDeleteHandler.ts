@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -41,9 +41,7 @@ export async function deleteLabOrderHandler(
 			? request.params.id
 			: undefined;
 	const id = typeof rawId === "string" ? rawId : "";
-	const UUID_REGEX =
-		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-	if (!id || !UUID_REGEX.test(id)) {
+	if (!id || id !== id.trim() || !isValidUuid(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",
 			message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
@@ -54,7 +52,7 @@ export async function deleteLabOrderHandler(
 	let idempotencyKey = typeof rawIdempotencyKey === "string" ? rawIdempotencyKey.trim() : null;
 	if (!idempotencyKey) {
 		idempotencyKey = generateUuidV7();
-	} else if (!UUID_REGEX.test(idempotencyKey)) {
+	} else if (!isValidUuid(idempotencyKey)) {
 		return reply.code(400).send({
 			error: "ValidationError",
 			message: "Некорректный заголовок Idempotency-Key (ожидается UUID/UUIDv7).",

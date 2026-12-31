@@ -8,7 +8,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { clinicalTaskStatusSchema } from "@dental/shared";
+import { clinicalTaskStatusSchema, isValidUuid } from "@dental/shared";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
@@ -21,9 +21,6 @@ import {
 	type PatientTaskTicketStatus,
 	setTaskTicketStatusByIdInDb,
 } from "../db/patientTaskTicketsQuery.js";
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type TaskPresetDto = {
 	id: string;
@@ -98,10 +95,12 @@ const createTaskBodySchema = z
 	.object({
 		title: z.string().min(1, "Название задачи обязательно"),
 		description: z.string().nullable().optional(),
-		patientId: z.string().regex(UUID_REGEX, "patientId должен быть UUID"),
+		patientId: z
+			.string()
+			.refine((v) => v === v.trim() && isValidUuid(v), "patientId должен быть UUID"),
 		assignedToId: z
 			.string()
-			.regex(UUID_REGEX, "assignedToId должен быть UUID")
+			.refine((v) => v === v.trim() && isValidUuid(v), "assignedToId должен быть UUID")
 			.nullable()
 			.optional(),
 		priority: z
@@ -128,7 +127,7 @@ const getTasksQuerySchema = z
 
 const taskIdParamSchema = z
 	.object({
-		id: z.string().regex(UUID_REGEX),
+		id: z.string().refine((v) => v === v.trim() && isValidUuid(v)),
 	})
 	.strict();
 
@@ -166,11 +165,13 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		validationErrorMessage: "Некорректные параметры фильтрации задач.",
 		handler: async ({ tx, organizationId: orgId, query }) => {
 			const patientId =
-				query.patientId && UUID_REGEX.test(query.patientId)
+				query.patientId && query.patientId === query.patientId.trim() && isValidUuid(query.patientId)
 					? query.patientId
 					: undefined;
 			const assignedToId =
-				query.assignedToId && UUID_REGEX.test(query.assignedToId)
+				query.assignedToId &&
+				query.assignedToId === query.assignedToId.trim() &&
+				isValidUuid(query.assignedToId)
 					? query.assignedToId
 					: undefined;
 			const statusParsed = clinicalTaskStatusSchema.safeParse(query.status);
@@ -213,7 +214,9 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 			const currentUserId = principal.userId ?? request.user?.id;
 			const effectiveAssignedToId =
 				body.assignedToId ??
-				(currentUserId && UUID_REGEX.test(currentUserId) ? currentUserId : null);
+				(currentUserId && currentUserId === currentUserId.trim() && isValidUuid(currentUserId)
+					? currentUserId
+					: null);
 
 			const task = await createPatientTaskTicketInDb(
 				orgId,

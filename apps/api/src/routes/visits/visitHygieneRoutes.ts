@@ -9,9 +9,6 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const VISIT_HYGIENE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
@@ -30,7 +27,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 		authOptions: VISIT_HYGIENE_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) => {
 			const patientId = readVisitParam(request.params, "patientId");
-			if (!UUID_REGEX.test(patientId)) {
+			if (patientId !== patientId.trim() || !isValidUuid(patientId)) {
 				reply.code(400);
 				return {
 					error: "InvalidPatientId",
@@ -75,7 +72,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 		authOptions: VISIT_HYGIENE_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, req, reply }) => {
 			const visitId = readVisitParam(req.params, "visitId");
-			if (!UUID_REGEX.test(visitId)) {
+			if (visitId !== visitId.trim() || !isValidUuid(visitId)) {
 				return reply.code(400).send({
 					error: "InvalidVisitId",
 					message: "Некорректный идентификатор приёма",

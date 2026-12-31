@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -8,9 +9,6 @@ import {
 	familyGroupForOrganization,
 	familyMembersForOrganization,
 } from "./familyBalanceService.js";
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const familySearchQuerySchema = z
 	.object({
@@ -99,7 +97,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 		},
 		handler: async ({ tx, organizationId, request: req, reply }) => {
 			const paramsParsed = familyPatientParamsSchema.safeParse(req.params);
-			if (!paramsParsed.success || !UUID_REGEX.test(paramsParsed.data.patientId)) {
+			if (!paramsParsed.success || !isValidUuid(paramsParsed.data.patientId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор пациента (ожидается UUID)",
@@ -151,7 +149,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			if (familyGroupId === "patient" || familyGroupId === "pay" || familyGroupId === "topup") {
 				return reply.code(404).send({ error: "Family group not found" });
 			}
-			if (!UUID_REGEX.test(familyGroupId)) {
+			if (!isValidUuid(familyGroupId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор семейной группы (ожидается UUID)",

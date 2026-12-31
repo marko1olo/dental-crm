@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { portalBudgetTokens } from "../db/schema.js";
 import {
@@ -244,7 +245,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 							: null;
 					const priceKopecks =
 						typeof rawEntry.priceKopecks === "number" || typeof rawEntry.priceKopecks === "bigint"
-							? Number(rawEntry.priceKopecks)
+							? requireSafeKopecksNumber(rawEntry.priceKopecks, "portalBudgetTokens.items.priceKopecks")
 							: (safeParseKopecks(rawPriceRub) ?? 0);
 					const rawDiscountRub =
 						typeof rawEntry.discountRub === "string" || typeof rawEntry.discountRub === "number"
@@ -252,7 +253,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 							: null;
 					const discountKopecks =
 						typeof rawEntry.discountKopecks === "number" || typeof rawEntry.discountKopecks === "bigint"
-							? Number(rawEntry.discountKopecks)
+							? requireSafeKopecksNumber(rawEntry.discountKopecks, "portalBudgetTokens.items.discountKopecks")
 							: (safeParseKopecks(rawDiscountRub) ?? 0);
 					rawItems.push({
 						...rawEntry,
@@ -265,9 +266,18 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				}
 			}
 
-			const totalPriceKopecks = Number(budget.totalPriceKopecks ?? 0);
-			const discountKopecks = Number(budget.discountKopecks ?? 0);
-			const netTotalKopecks = Number(budget.netTotalKopecks ?? 0);
+			const totalPriceKopecks = requireSafeKopecksNumber(
+				budget.totalPriceKopecks,
+				"portalBudgetTokens.totalPriceKopecks",
+			);
+			const discountKopecks = requireSafeKopecksNumber(
+				budget.discountKopecks,
+				"portalBudgetTokens.discountKopecks",
+			);
+			const netTotalKopecks = requireSafeKopecksNumber(
+				budget.netTotalKopecks,
+				"portalBudgetTokens.netTotalKopecks",
+			);
 
 			const [{ tiersSummary, selectedTierId }, showcase] = await withTenantReadCtx(
 				budget.organizationId,
@@ -391,6 +401,10 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		const viewedAt = budget.viewedAt ?? new Date();
 		const nextStatus = budget.status === "sent" ? "viewed" : budget.status;
 		if (!budget.viewedAt) {
+			const viewedNetTotalKopecks = requireSafeKopecksNumber(
+				budget.netTotalKopecks,
+				"portalBudgetTokens.netTotalKopecks",
+			);
 			await withTenantWriteCtx(budget.organizationId, async (tx) => {
 				const updated = await tx
 					.update(portalBudgetTokens)
@@ -419,7 +433,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 								patientFirstName: budget.patientFirstName,
 								clinicName: budget.clinicName,
 								viewedAt: viewedAt.toISOString(),
-								netTotalKopecks: Number(budget.netTotalKopecks ?? 0),
+								netTotalKopecks: viewedNetTotalKopecks,
 							},
 						});
 					});

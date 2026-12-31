@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { type SQL, and, asc, eq, ilike, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
@@ -18,7 +19,6 @@ import {
 	resolveFallbackStatutoryTemplateByIdentifier,
 } from "./defaultStatutoryTemplates.js";
 import {
-	UUID_REGEX,
 	documentTemplateIdParamsSchema,
 	documentTemplatesCatalogQuerySchema,
 } from "./typesAndSchemas.js";
@@ -273,7 +273,7 @@ export async function registerTemplateCrudRoutes(
 			}
 
 			const conditions: SQL[] = [];
-			if (UUID_REGEX.test(identifier)) {
+			if (isValidUuid(identifier)) {
 				conditions.push(eq(documentTemplates.id, identifier));
 			} else if (/^\d+$/.test(identifier)) {
 				conditions.push(
