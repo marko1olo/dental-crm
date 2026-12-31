@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { generateUuidV7, SbpQrEngine, createFiscalReceiptPayloadSchema } from "@dental/shared";
 import Fastify from "fastify";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { organizations } from "../../db/schema.js";
+import { organizations, patients } from "../../db/schema.js";
 import { clinicEncryptedSecrets } from "../../db/schema/settingsV2.js";
 import { handleGenerateQr } from "../../routes/sbp/handlers/sbpQrRouteHandlers.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -142,6 +142,7 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 
 	it("fails closed with 500 SBP_SECRET_DECRYPT_FAILED when vaulted SBP secret is corrupted (no fallback to organizations.sbpWebhookSecret)", async () => {
 		const orgId = fixtureUuid("sbpQrVaultFailClosedW4", 1);
+		const patientCorruptId = fixtureUuid("sbpQrVaultFailClosedW4", 11);
 		const legacySecret = "legacy-sbp-secret-must-not-fallback";
 		const app = Fastify({ logger: false });
 		app.post("/api/sbp/generate-qr", (req, reply) =>
@@ -156,6 +157,11 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 					id: orgId,
 					name: "Клиника битого ключа СБП",
 					sbpWebhookSecret: legacySecret,
+				});
+				await tx.insert(patients).values({
+					id: patientCorruptId,
+					organizationId: orgId,
+					fullName: "Пациент битого ключа СБП",
 				});
 				await tx.insert(clinicEncryptedSecrets).values({
 					organizationId: orgId,
@@ -183,6 +189,7 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 				},
 				payload: {
 					operationId: `sbp-w4-${orgId.slice(0, 8)}`,
+					patientId: patientCorruptId,
 					amountKopecks: 150_000,
 				},
 			});
@@ -193,7 +200,9 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 
 			// Missing Vault row (org without secret) -> honest 501 (not 500), valid Vault row -> 201
 			const orgMissing = fixtureUuid("sbpQrVaultFailClosedW4", 2);
+			const patientMissingId = fixtureUuid("sbpQrVaultFailClosedW4", 12);
 			const orgValid = fixtureUuid("sbpQrVaultFailClosedW4", 3);
+			const patientValidId = fixtureUuid("sbpQrVaultFailClosedW4", 13);
 			await purgeFixtureOrganizations([orgMissing, orgValid]);
 			const strictApp = Fastify({ logger: false });
 			strictApp.post("/api/sbp/generate-qr", (req, reply) =>
@@ -205,6 +214,11 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 					await tx.insert(organizations).values({
 						id: orgMissing,
 						name: "Клиника без ключей СБП",
+					});
+					await tx.insert(patients).values({
+						id: patientMissingId,
+						organizationId: orgMissing,
+						fullName: "Пациент без ключей СБП",
 					});
 				});
 				const missingRes = await strictApp.inject({
@@ -220,6 +234,7 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 					},
 					payload: {
 						operationId: `sbp-missing-${orgMissing.slice(0, 8)}`,
+						patientId: patientMissingId,
 						amountKopecks: 150_000,
 					},
 				});
@@ -229,6 +244,11 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 					await tx.insert(organizations).values({
 						id: orgValid,
 						name: "Клиника с валидным ключом СБП",
+					});
+					await tx.insert(patients).values({
+						id: patientValidId,
+						organizationId: orgValid,
+						fullName: "Пациент с валидным ключом СБП",
 					});
 					await upsertClinicSecret({
 						organizationId: orgValid,
@@ -254,6 +274,7 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 					},
 					payload: {
 						operationId: `sbp-valid-${orgValid.slice(0, 8)}`,
+						patientId: patientValidId,
 						amountKopecks: 150_000,
 					},
 				});

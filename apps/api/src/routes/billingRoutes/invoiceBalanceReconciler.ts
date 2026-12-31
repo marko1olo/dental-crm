@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { sumPaymentFlowBigInt } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../db/rls.js";
 import {
 	dmsGuaranteeLetters,
@@ -17,11 +18,9 @@ import { reverseVisitConsumablesTx } from "../inventory/storno/stornoOperationHa
 
 const reconcilerLogger = createApiLogger("invoiceBalanceReconciler");
 
-/** BigInt kopecks -> number, clamped to MAX_SAFE_INTEGER (canonical: never lose kopecks via Number(bigint)). */
-export function bigintToSafeKopecks(value: bigint): number {
-	if (value > BigInt(Number.MAX_SAFE_INTEGER)) return Number.MAX_SAFE_INTEGER;
-	if (value < -BigInt(Number.MAX_SAFE_INTEGER)) return -Number.MAX_SAFE_INTEGER;
-	return Number(value);
+/** BigInt kopecks -> safe JS integer via SSOT `requireSafeKopecksNumber` (throws RangeError on overflow). */
+export function bigintToSafeKopecks(value: bigint, field = "kopecks"): number {
+	return requireSafeKopecksNumber(value, field);
 }
 
 /**
@@ -269,8 +268,10 @@ export async function reconcileInvoiceBalanceInDb(
 	const linkScope =
 		linkConditions.length === 1 ? linkConditions[0] : or(...linkConditions);
 
+	const INVOICE_PAYMENTS_HARD_LIMIT = 1000;
 	const invoicePayments = await tx
 		.select({
+			id: payments.id,
 			amountKopecks: payments.amountKopecks,
 			status: payments.status,
 			method: payments.method,
@@ -285,7 +286,15 @@ export async function reconcileInvoiceBalanceInDb(
 				or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
 				linkScope,
 			),
+		)
+		.orderBy(asc(payments.id))
+		.limit(INVOICE_PAYMENTS_HARD_LIMIT)
+		.for("update");
+	if (invoicePayments.length >= INVOICE_PAYMENTS_HARD_LIMIT) {
+		throw new RangeError(
+			`Invoice ${invoiceId} exceeds max reconcilable payment rows (${INVOICE_PAYMENTS_HARD_LIMIT})`,
 		);
+	}
 
 	const flowSummary = sumPaymentFlowBigInt(invoicePayments, "ledger");
 	const fullFlowSummary = sumPaymentFlowBigInt(invoicePayments, "flow");
@@ -337,10 +346,13 @@ export async function reconcileInvoiceBalanceInDb(
 		}
 	}
 
-	// If DMS/insurance payments on this invoice were refunded, release only the refunded DMS share back to its guarantee letter
-	// (never release patient card/cash refunds into DMS limit, and never drive used_amount_kopecks < 0n).
+	// Release refunded DMS/insurance delta back to its guarantee letter idempotently
+	// by comparing total refundable kopecks for each row against `fiscalReceipt.dmsCoverageReleasedKopecks`
+	// (fallback to `abs(amountKopecks)` when legacy stamp has only `dmsCoverageReleasedAt`).
+	// Handles repeat reconciles, concurrent reconciles (`FOR UPDATE`), AND growing in-place partial refund amounts.
 	if (hasAnyRefund) {
 		const dmsRefundByLetter = new Map<string, bigint>();
+		const dmsRowsToStamp: Array<{ id: string; cumulativeReleasedKopecks: bigint }> = [];
 		for (const row of invoicePayments) {
 			if (row.method !== "insurance") continue;
 			if (!row.documentId || !isValidUuid(row.documentId) || row.documentId === invoice.id) {
@@ -348,25 +360,44 @@ export async function reconcileInvoiceBalanceInDb(
 			}
 			const amt = BigInt(row.amountKopecks ?? 0n);
 			const statusLower = (row.status ?? "").trim().toLowerCase();
-			let refundedDmsKop = 0n;
+			let refundableDmsKop = 0n;
 			if (amt < 0n) {
-				refundedDmsKop = -amt;
+				refundableDmsKop = -amt;
 			} else if (statusLower === "refunded" && amt > 0n) {
 				const isInPlace =
 					typeof row.fiscalReceipt === "object" &&
 					row.fiscalReceipt !== null &&
 					Reflect.get(row.fiscalReceipt, "refundedInPlace") === true;
 				if (!isInPlace) {
-					refundedDmsKop = amt;
+					refundableDmsKop = amt;
 				}
 			}
-			if (refundedDmsKop > 0n) {
+			if (refundableDmsKop <= 0n) {
+				continue;
+			}
+
+			let prevReleasedKop = 0n;
+			if (typeof row.fiscalReceipt === "object" && row.fiscalReceipt !== null) {
+				const rawPrev = Reflect.get(row.fiscalReceipt, "dmsCoverageReleasedKopecks");
+				if (typeof rawPrev === "string" && /^\d+$/.test(rawPrev.trim())) {
+					prevReleasedKop = BigInt(rawPrev.trim());
+				} else if (typeof rawPrev === "number" && Number.isSafeInteger(rawPrev) && rawPrev >= 0) {
+					prevReleasedKop = BigInt(rawPrev);
+				} else if (Reflect.get(row.fiscalReceipt, "dmsCoverageReleasedAt")) {
+					prevReleasedKop = refundableDmsKop;
+				}
+			}
+			const deltaToReleaseKop =
+				refundableDmsKop > prevReleasedKop ? refundableDmsKop - prevReleasedKop : 0n;
+			if (deltaToReleaseKop > 0n) {
 				dmsRefundByLetter.set(
 					row.documentId,
-					(dmsRefundByLetter.get(row.documentId) ?? 0n) + refundedDmsKop,
+					(dmsRefundByLetter.get(row.documentId) ?? 0n) + deltaToReleaseKop,
 				);
+				dmsRowsToStamp.push({ id: row.id, cumulativeReleasedKopecks: refundableDmsKop });
 			}
 		}
+		const releasedLetterIds = new Set<string>();
 		for (const [letterId, refundDmsKop] of dmsRefundByLetter.entries()) {
 			const [letterExists] = await tx
 				.select({ id: dmsGuaranteeLetters.id })
@@ -384,7 +415,24 @@ export async function reconcileInvoiceBalanceInDb(
 					letterId,
 					releaseKopecks: refundDmsKop,
 				});
+				releasedLetterIds.add(letterId);
 			}
+		}
+		const stampedAtIso = new Date().toISOString();
+		const letterByRowId = new Map<string, string>();
+		for (const row of invoicePayments) {
+			if (row.documentId) letterByRowId.set(row.id, row.documentId);
+		}
+		for (const entry of dmsRowsToStamp) {
+			const letterId = letterByRowId.get(entry.id);
+			if (!letterId || !releasedLetterIds.has(letterId)) continue;
+			await tx
+				.update(payments)
+				.set({
+					fiscalReceipt: sql`jsonb_set(jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{dmsCoverageReleasedAt}', to_jsonb(${stampedAtIso}::text)), '{dmsCoverageReleasedKopecks}', to_jsonb(${entry.cumulativeReleasedKopecks.toString()}::text))`,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(payments.organizationId, organizationId), eq(payments.id, entry.id)));
 		}
 	}
 
@@ -396,9 +444,9 @@ export async function reconcileInvoiceBalanceInDb(
 	}
 
 	return {
-		invoiceTotalKopecks: bigintToSafeKopecks(invoiceTotalKop),
-		paidKopecks: bigintToSafeKopecks(netPaidKop),
-		remainingKopecks: bigintToSafeKopecks(remainingKop),
+		invoiceTotalKopecks: bigintToSafeKopecks(invoiceTotalKop, "invoiceTotalKopecks"),
+		paidKopecks: bigintToSafeKopecks(netPaidKop, "paidKopecks"),
+		remainingKopecks: bigintToSafeKopecks(remainingKop, "remainingKopecks"),
 		isFullyPaid,
 	};
 }

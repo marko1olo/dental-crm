@@ -18,12 +18,10 @@ test("bigintToSafeKopecks passes safe values through exactly", () => {
 	assert.equal(bigintToSafeKopecks(-BigInt(Number.MAX_SAFE_INTEGER)), -Number.MAX_SAFE_INTEGER);
 });
 
-test("bigintToSafeKopecks clamps beyond MAX_SAFE_INTEGER instead of losing kopecks", () => {
+test("bigintToSafeKopecks throws RangeError beyond MAX_SAFE_INTEGER instead of silently clamping", () => {
 	const huge = BigInt(Number.MAX_SAFE_INTEGER) * 100n;
-	assert.equal(bigintToSafeKopecks(huge), Number.MAX_SAFE_INTEGER);
-	assert.equal(bigintToSafeKopecks(-huge), -Number.MAX_SAFE_INTEGER);
-	// Contrast with the naive conversion this replaces:
-	assert.notEqual(Number(huge), huge);
+	assert.throws(() => bigintToSafeKopecks(huge, "hugePos"), RangeError);
+	assert.throws(() => bigintToSafeKopecks(-huge, "hugeNeg"), RangeError);
 });
 
 test("ledger mode treats in-place refunds (positive rows, status refunded) as zero contribution", () => {

@@ -35,6 +35,7 @@ import {
 
 const TEST_ORG_ID = fixtureUuid("cashboxFixerSurgeon", 1);
 const TEST_OWNER_ID = fixtureUuid("cashboxFixerSurgeon", 2);
+const TEST_PATIENT_ID = fixtureUuid("cashboxFixerSurgeon", 3);
 
 describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 	const originalAuthSecret = process.env.AUTH_TOKEN_SECRET;
@@ -63,6 +64,14 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 					fullName: "Владелец Тест Кассы",
 					role: "owner",
 					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(schema.patients)
+				.values({
+					id: TEST_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Пациент Тест Кассы",
 				})
 				.onConflictDoNothing();
 		});
@@ -530,6 +539,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				},
 				payload: {
 					operationId: "10000000-0000-0000-0000-000000000001",
+					patientId: TEST_PATIENT_ID,
 					bankMemberId: "100000000111",
 					amountKopecks: 500000,
 					currency: "RUB",

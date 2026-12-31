@@ -609,10 +609,17 @@ describe("Batch116 — payments.invoice_id coalesce, refunds & FORCE RLS", { con
 		await withFixtureTenant(ORG_A, async (tx) => {
 			const [invMid] = await tx.select().from(patientInvoices).where(eq(patientInvoices.id, invManualRef));
 			assert.equal(invMid?.status, "partially_refunded");
+			const [refundRow] = await tx
+				.select()
+				.from(payments)
+				.where(and(eq(payments.organizationId, ORG_A), eq(payments.parentPaymentId, payManualRefId)));
+			assert.ok(refundRow, "Negative refund row must exist");
+			assert.equal(refundRow.status, "refunded");
 			const [qManual] = await tx
 				.select()
 				.from(fiscalReceiptQueue)
-				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A), eq(fiscalReceiptQueue.paymentId, payManualRefId)));
+				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A), eq(fiscalReceiptQueue.paymentId, refundRow.id)));
+			assert.ok(qManual, "Return receipt must reference refundRow.id");
 			assert.equal(readPayloadInvoiceId(qManual?.payloadJson), invManualRef);
 		});
 

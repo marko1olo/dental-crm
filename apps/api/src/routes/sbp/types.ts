@@ -102,7 +102,7 @@ export interface FiscalReceiptResponse {
 export interface SbpWebhookResult {
 	readonly success: boolean;
 	readonly processed: boolean;
-	readonly status: "PAID" | "REFUNDED" | "FAILED";
+	readonly status: "PAID" | "REFUNDED" | "FAILED" | "PENDING";
 	readonly reason?: string | undefined;
 	readonly paymentId?: string | undefined;
 	readonly amount?: number | undefined;

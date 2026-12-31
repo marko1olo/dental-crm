@@ -1,6 +1,7 @@
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { TenantDb } from "../../db/rls.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
 	generatedDocuments,
@@ -10,12 +11,22 @@ import {
 	sberbankTransactions,
 	visits,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+} from "../../services/finance/accountingPeriodsService.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../services/fiscal/invoiceMixedFiscalBuilder.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../payments/sberWebhook/paymentStateTransition.js";
 import type { ProcessSbpWebhookResult } from "./sbpWebhookTypes.js";
 import type { SbpWebhookTargetContext } from "./types.js";
+
+const webhookSuccessLogger = createApiLogger("sbpWebhookSuccess");
 
 /** Handles successful SBP payment settlement */
 export async function handleSbpWebhookSuccess(params: {
@@ -138,28 +149,46 @@ export async function handleSbpWebhookSuccess(params: {
 		}
 	}
 
-	if (lockedSberTx) {
-		await tx
-			.update(sberbankTransactions)
-			.set({ status: "success", updatedAt: new Date() })
-			.where(and(eq(sberbankTransactions.id, lockedSberTx.id), eq(sberbankTransactions.organizationId, orgId)));
+	const settlementDate = new Date();
+	try {
+		await assertAccountingPeriodOpen(tx, orgId, settlementDate);
+	} catch (err: unknown) {
+		if (err instanceof AccountingPeriodClosedError) {
+			return {
+				statusCode: 409,
+				body: {
+					error: err.code,
+					message: err.message,
+				},
+			};
+		}
+		throw err;
 	}
 
+	let rawPayloadKop = 0;
+	if (payload.amountKopecks !== undefined && payload.amountKopecks !== null) {
+		const parsedKop = parseStrictFiniteNumber(payload.amountKopecks);
+		if (parsedKop !== null && Number.isSafeInteger(parsedKop) && parsedKop > 0) {
+			rawPayloadKop = parsedKop;
+		}
+	}
 	const effectiveAmountKopecks =
 		targetContext.amountKopecks ??
 		incomingAmountKopecks ??
-		(payload.amountKopecks !== undefined && payload.amountKopecks !== null
-			? Number(payload.amountKopecks)
-			: 0);
+		rawPayloadKop;
+	const parsedAmountRub =
+		payload.amountRub !== undefined && payload.amountRub !== null
+			? parseStrictFiniteNumber(payload.amountRub)
+			: null;
 	const amountRub =
 		effectiveAmountKopecks > 0
 			? kopecksToRubles(effectiveAmountKopecks)
-			: payload.amountRub !== undefined && payload.amountRub !== null && Number.isFinite(Number(payload.amountRub))
-				? Number(payload.amountRub)
+			: parsedAmountRub !== null && parsedAmountRub > 0
+				? parsedAmountRub
 				: 0;
 	const targetAmountKopecks =
 		effectiveAmountKopecks > 0 ? effectiveAmountKopecks : rublesToKopecks(amountRub);
-	if (!Number.isInteger(targetAmountKopecks) || targetAmountKopecks <= 0) {
+	if (!Number.isSafeInteger(targetAmountKopecks) || targetAmountKopecks <= 0) {
 		return {
 			statusCode: 400,
 			body: {
@@ -185,12 +214,12 @@ export async function handleSbpWebhookSuccess(params: {
 		if (
 			existingAmount !== null &&
 			existingAmount !== undefined &&
-			Number(existingAmount) !== targetAmountKopecks
+			existingAmount !== BigInt(targetAmountKopecks)
 		) {
 			if (lockedSberTx) {
 				await tx
 					.update(sberbankTransactions)
-					.set({ status: "dispute", updatedAt: new Date() })
+					.set({ status: "dispute", updatedAt: settlementDate })
 					.where(eq(sberbankTransactions.id, lockedSberTx.id));
 			}
 			return {
@@ -205,11 +234,11 @@ export async function handleSbpWebhookSuccess(params: {
 			.update(payments)
 			.set({
 				status: "paid",
-				paidAt: new Date(),
+				paidAt: settlementDate,
 				...(existingAmount === null || existingAmount === undefined
 					? { amountKopecks: BigInt(targetAmountKopecks) }
 					: {}),
-				updatedAt: new Date(),
+				updatedAt: settlementDate,
 			})
 			.where(
 				and(
@@ -231,7 +260,7 @@ export async function handleSbpWebhookSuccess(params: {
 				method: "online",
 				status: "paid",
 				amountKopecks: BigInt(targetAmountKopecks),
-				paidAt: new Date(),
+				paidAt: settlementDate,
 				clientMutationId: mutationId,
 				note: `Оплата через СБП QR (операция ${operationId})`,
 			})
@@ -240,17 +269,24 @@ export async function handleSbpWebhookSuccess(params: {
 		settledPayment = insertedPayment;
 	}
 
+	if (lockedSberTx) {
+		await tx
+			.update(sberbankTransactions)
+			.set({ status: "success", updatedAt: settlementDate })
+			.where(and(eq(sberbankTransactions.id, lockedSberTx.id), eq(sberbankTransactions.organizationId, orgId)));
+	}
+
 	const targetDocId = targetContext.documentId || lockedSberTx?.documentId;
 	if (targetDocId) {
 		await tx
 			.update(generatedDocuments)
-			.set({ status: "issued", issuedAt: new Date() })
+			.set({ status: "issued", issuedAt: settlementDate })
 			.where(and(eq(generatedDocuments.id, targetDocId), eq(generatedDocuments.organizationId, orgId), eq(generatedDocuments.status, "draft")));
 	}
 
 	const targetVisitId = targetContext.visitId || lockedSberTx?.visitId;
 	if (targetVisitId) {
-		await tx.update(visits).set({ updatedAt: new Date() }).where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)));
+		await tx.update(visits).set({ updatedAt: settlementDate }).where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)));
 	}
 
 	if (targetInvoiceId && isValidUuid(targetInvoiceId)) {
@@ -276,6 +312,8 @@ export async function handleSbpWebhookSuccess(params: {
 			typeof payload.serviceTitle === "string" && payload.serviceTitle.trim().length > 0
 				? payload.serviceTitle.trim()
 				: "Оплата стоматологических услуг по СБП";
+		// Resolve real staff cashier name for Tag 1021 (never invent a fake placeholder string).
+		const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
 		const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
 			organizationId: orgId,
 			clinicId: settledPayment.clinicId,
@@ -284,11 +322,11 @@ export async function handleSbpWebhookSuccess(params: {
 			visitId: targetVisitId || null,
 			patientId: effectivePatientId,
 			clientMutationId: mutationId,
-			cashierFullName: "Система быстрых платежей (СБП)",
-			totalKopecks: targetAmountKopecks,
+			cashierFullName,
+			totalKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.totalKopecks"),
 			cashKopecks: 0,
 			cardKopecks: 0,
-			sbpKopecks: targetAmountKopecks,
+			sbpKopecks: requireSafeKopecksNumber(targetAmountKopecks, "sbpWebhookSuccess.sbpKopecks"),
 			advanceKopecks: 0,
 			fallbackItemName: serviceTitle,
 		});
@@ -318,6 +356,40 @@ export async function handleSbpWebhookSuccess(params: {
 			.onConflictDoNothing({
 				target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
 			});
+
+		const attributedPaymentId = settledPayment.id;
+		onTenantTxCommit(() => {
+			void TaskQueueService.enqueue({
+				organizationId: orgId,
+				queueName: "revenue_autopilot",
+				taskName: "revenue.attribute_payment",
+				payload: {
+					organizationId: orgId,
+					paymentId: attributedPaymentId,
+				},
+				idempotencyKey: `revenue_attr:${orgId}:${attributedPaymentId}`,
+			}).catch((err: unknown) => {
+				webhookSuccessLogger.warn(
+					{ err: safeLogError(err), organizationId: orgId, paymentId: attributedPaymentId },
+					"Failed to enqueue revenue attribution after SBP webhook settlement",
+				);
+			});
+		});
+		if (targetVisitId) {
+			const visitIdForMargin = targetVisitId;
+			onTenantTxCommit(() => {
+				void enqueueVisitUnitMarginRecompute(
+					orgId,
+					visitIdForMargin,
+					`sbp_webhook:${attributedPaymentId}`,
+				).catch((err: unknown) => {
+					webhookSuccessLogger.warn(
+						{ err: safeLogError(err), organizationId: orgId, visitId: visitIdForMargin },
+						"Failed to enqueue unit margin recompute after SBP webhook settlement",
+					);
+				});
+			});
+		}
 	}
 
 	return {

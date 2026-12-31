@@ -1,12 +1,23 @@
-import { generateSbpDynamicQrSchema, SbpNotConfiguredError } from "@dental/shared";
+import {
+	computePayloadHash,
+	generateSbpDynamicQrSchema,
+	SbpNotConfiguredError,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import type { SystemClock } from "../../../di/types.js";
-import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { organizations, patientInvoices, sberbankTransactions } from "../../../db/schema.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	idempotencyKeys,
+	organizations,
+	patientInvoices,
+	patients,
+	sberbankTransactions,
+} from "../../../db/schema.js";
 import { safeLogError } from "../../../observability/logger.js";
+import { isLockStale } from "../../../plugins/idempotencyModules/idempotencyStorageEngine.js";
+import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { resolveOperationalVaultSecret } from "../../../services/settings/clinicSecretVaultService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { acquireSberTxAdvisoryLock } from "../../sberbankRoutes/sberbankUtils.js";
@@ -16,8 +27,17 @@ import {
 } from "../sbpPaymentService.js";
 import { verifyPayloadBodySchema } from "../types.js";
 
+const NON_PAYABLE_INVOICE_STATUSES = new Set([
+	"paid",
+	"paid_warranty",
+	"refunded",
+	"voided",
+	"cancelled",
+	"canceled",
+]);
+
 /**
- * 1. POST /api/billing/sbp/generate-qr
+ * 1. POST /api/sbp/generate-qr
  * Генерация полезной нагрузки НСПК СБП (B2C Dynamic QR) с вычислением CRC16
  * и получением векторного SVG-изображения для отображения на кассе/в счёте.
  */
@@ -35,6 +55,14 @@ export class SbpSecretDecryptError extends Error {
 		super(message);
 		this.name = "SbpSecretDecryptError";
 	}
+}
+
+async function releaseInFlightQrKey(orgId: string, storageKey: string): Promise<void> {
+	await withTenantWriteCtx(orgId, async (tx) => {
+		await tx
+			.delete(idempotencyKeys)
+			.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, storageKey)));
+	});
 }
 
 export async function handleGenerateQr(
@@ -87,12 +115,47 @@ export async function handleGenerateQr(
 		});
 	}
 
+	const rawPatientId = parsed.data.patientId?.trim() || null;
+	if (rawPatientId && !isValidUuid(rawPatientId)) {
+		return reply.code(400).send({
+			error: "SbpQrValidationError",
+			message: "Некорректный формат UUID пациента (patientId).",
+		});
+	}
+
+	// sberbank_transactions.patient_id is NOT NULL: refusing orphan QR generation
+	// guarantees every emitted QR can be matched when the bank webhook arrives.
+	if (!rawInvoiceId && !rawPatientId) {
+		return reply.code(400).send({
+			error: "MissingPatientOrInvoice",
+			message: "Для генерации QR-кода СБП укажите patientId или invoiceId.",
+		});
+	}
+
+	const storageKey = `sbp_qr:${idempotencyKey}`;
+	const payloadHash = computePayloadHash({
+		method: "POST",
+		path: "/api/sbp/generate-qr",
+		body: parsed.data,
+	});
+	const now = new Date();
+
 	let preflight:
-		| { readonly status: "invoice_not_found" }
+		| {
+				readonly status: "replay";
+				readonly statusCode: number;
+				readonly body: Record<string, unknown>;
+		  }
+		| {
+				readonly status: "error";
+				readonly statusCode: 404 | 409;
+				readonly error: string;
+				readonly message: string;
+		  }
 		| {
 				readonly status: "ok";
 				readonly validInvoiceId: string | null;
-				readonly resolvedPatientId: string | null;
+				readonly resolvedPatientId: string;
 				readonly resolvedVisitId: string | null;
 				readonly providerConfig: {
 					readonly qrcEndpoint: string | undefined;
@@ -102,34 +165,106 @@ export async function handleGenerateQr(
 				};
 		  };
 	try {
-		preflight = await withTenantReadCtx(orgId, async (tx) => {
-			const bodyPatientId =
-				parsed.data.patientId && isValidUuid(parsed.data.patientId)
-					? parsed.data.patientId
-					: null;
-			const validInvoiceId = rawInvoiceId;
+		preflight = await withTenantWriteCtx(orgId, async (tx) => {
+			// Check idempotency_keys BEFORE calling external bank HTTP gateway.
+			const [existingIdem] = await tx
+				.select()
+				.from(idempotencyKeys)
+				.where(and(eq(idempotencyKeys.clinicId, orgId), eq(idempotencyKeys.key, storageKey)))
+				.limit(1);
 
-			let resolvedPatientId = bodyPatientId;
+			if (existingIdem) {
+				if (existingIdem.status === "completed" && existingIdem.responseBody) {
+					if (existingIdem.payloadHash && existingIdem.payloadHash !== payloadHash) {
+						return {
+							status: "error" as const,
+							statusCode: 409 as const,
+							error: "IdempotencyPayloadMismatch",
+							message: "Ключ идемпотентности уже использован с другими параметрами QR-кода СБП.",
+						};
+					}
+					return {
+						status: "replay" as const,
+						statusCode: existingIdem.responseCode || 201,
+						body: existingIdem.responseBody,
+					};
+				}
+				if (existingIdem.status === "in_flight" && !isLockStale(existingIdem.lockedAt)) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "IdempotencyInProgress",
+						message: "Генерация QR-кода СБП по этому ключу уже выполняется.",
+					};
+				}
+			}
+
+			let resolvedPatientId: string | null = rawPatientId;
 			let resolvedVisitId: string | null = null;
-			if (validInvoiceId) {
+			if (rawInvoiceId) {
 				const [invoice] = await tx
 					.select({
 						patientId: patientInvoices.patientId,
 						visitId: patientInvoices.visitId,
+						status: patientInvoices.status,
 					})
 					.from(patientInvoices)
 					.where(
 						and(
-							eq(patientInvoices.id, validInvoiceId),
+							eq(patientInvoices.id, rawInvoiceId),
 							eq(patientInvoices.organizationId, orgId),
 						),
 					)
 					.limit(1);
 				if (!invoice) {
-					return { status: "invoice_not_found" as const };
+					return {
+						status: "error" as const,
+						statusCode: 404 as const,
+						error: "InvoiceNotFound",
+						message: "Счёт не найден в этой клинике.",
+					};
 				}
-				resolvedPatientId = resolvedPatientId ?? invoice.patientId;
+				if (rawPatientId && rawPatientId !== invoice.patientId) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "PatientInvoiceMismatch",
+						message: "Указанный пациент не совпадает с пациентом счёта.",
+					};
+				}
+				if (NON_PAYABLE_INVOICE_STATUSES.has((invoice.status ?? "").trim().toLowerCase())) {
+					return {
+						status: "error" as const,
+						statusCode: 409 as const,
+						error: "InvoiceNotPayable",
+						message: `Счёт находится в статусе '${invoice.status}' — выпуск QR-кода оплаты невозможен.`,
+					};
+				}
+				resolvedPatientId = invoice.patientId;
 				resolvedVisitId = invoice.visitId ?? null;
+			}
+
+			if (!resolvedPatientId) {
+				return {
+					status: "error" as const,
+					statusCode: 404 as const,
+					error: "PatientNotFound",
+					message: "Пациент не найден в этой клинике.",
+				};
+			}
+
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.id, resolvedPatientId), eq(patients.organizationId, orgId)))
+				.limit(1);
+			if (!patientRow) {
+				return {
+					status: "error" as const,
+					statusCode: 404 as const,
+					error: "PatientNotFound",
+					message: "Пациент не найден в этой клинике.",
+				};
 			}
 
 			const [orgRow] = await tx
@@ -156,9 +291,29 @@ export async function handleGenerateQr(
 			const tokenSec = await readOptionalSbpSecret("acquiring.sbp.api_token");
 			const merchantSec = await readOptionalSbpSecret("acquiring.sbp.merchant_id");
 
+			await tx
+				.insert(idempotencyKeys)
+				.values({
+					clinicId: orgId,
+					key: storageKey,
+					status: "in_flight",
+					payloadHash,
+					responseCode: 102,
+					lockedAt: now,
+				})
+				.onConflictDoUpdate({
+					target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+					set: {
+						status: "in_flight",
+						payloadHash,
+						responseCode: 102,
+						lockedAt: now,
+					},
+				});
+
 			return {
 				status: "ok" as const,
-				validInvoiceId,
+				validInvoiceId: rawInvoiceId,
 				resolvedPatientId,
 				resolvedVisitId,
 				providerConfig: {
@@ -183,10 +338,15 @@ export async function handleGenerateQr(
 		throw err;
 	}
 
-	if (preflight.status === "invoice_not_found") {
-		return reply.code(404).send({
-			error: "InvoiceNotFound",
-			message: "Счёт не найден в этой клинике.",
+	if (preflight.status === "replay") {
+		reply.header("Idempotency-Key", idempotencyKey);
+		reply.header("X-Idempotency-Key", idempotencyKey);
+		return reply.code(preflight.statusCode).send(preflight.body);
+	}
+	if (preflight.status === "error") {
+		return reply.code(preflight.statusCode).send({
+			error: preflight.error,
+			message: preflight.message,
 		});
 	}
 
@@ -200,6 +360,7 @@ export async function handleGenerateQr(
 			clock: deps?.clock ?? container?.clock,
 		});
 	} catch (err: unknown) {
+		await releaseInFlightQrKey(orgId, storageKey);
 		if (err instanceof SbpNotConfiguredError) {
 			return reply.code(501).send({
 				error: "SbpNotConfiguredError",
@@ -213,30 +374,49 @@ export async function handleGenerateQr(
 		});
 	}
 
-	if (preflight.resolvedPatientId) {
-		const patientIdToSave = preflight.resolvedPatientId;
-		await withTenantWriteCtx(orgId, async (tx) => {
-			await acquireSberTxAdvisoryLock(tx, orgId, result.operationId);
-			await tx
-				.insert(sberbankTransactions)
-				.values({
-					organizationId: orgId,
-					patientId: patientIdToSave,
-					visitId: preflight.resolvedVisitId,
-					documentId: preflight.validInvoiceId,
-					invoiceId: preflight.validInvoiceId,
-					orderId: result.operationId,
-					amountKopecks: BigInt(parsed.data.amountKopecks),
-					status: "pending",
-				})
-				.onConflictDoNothing({
-					target: [
-						sberbankTransactions.organizationId,
-						sberbankTransactions.orderId,
-					],
-				});
-		});
-	}
+	await withTenantWriteCtx(orgId, async (tx) => {
+		await acquireSberTxAdvisoryLock(tx, orgId, result.operationId);
+		await tx
+			.insert(sberbankTransactions)
+			.values({
+				organizationId: orgId,
+				patientId: preflight.resolvedPatientId,
+				visitId: preflight.resolvedVisitId,
+				documentId: preflight.validInvoiceId,
+				invoiceId: preflight.validInvoiceId,
+				orderId: result.operationId,
+				amountKopecks: BigInt(parsed.data.amountKopecks),
+				status: "pending",
+			})
+			.onConflictDoNothing({
+				target: [
+					sberbankTransactions.organizationId,
+					sberbankTransactions.orderId,
+				],
+			});
+
+		await tx
+			.insert(idempotencyKeys)
+			.values({
+				clinicId: orgId,
+				key: storageKey,
+				status: "completed",
+				payloadHash,
+				responseCode: 201,
+				responseBody: { ...result },
+				lockedAt: new Date(),
+			})
+			.onConflictDoUpdate({
+				target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+				set: {
+					status: "completed",
+					payloadHash,
+					responseCode: 201,
+					responseBody: { ...result },
+					lockedAt: new Date(),
+				},
+			});
+	});
 
 	reply.header("Idempotency-Key", idempotencyKey);
 	reply.header("X-Idempotency-Key", idempotencyKey);

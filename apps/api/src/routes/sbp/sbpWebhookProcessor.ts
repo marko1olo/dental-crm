@@ -1,4 +1,5 @@
 import { and, asc, eq, or } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { payments, sberbankTransactions } from "../../db/schema.js";
 import { acquireSberTxAdvisoryLock } from "../sberbankRoutes/sberbankUtils.js";
@@ -6,6 +7,54 @@ import { handleSbpWebhookRefund } from "./sbpWebhookRefund.js";
 import { handleSbpWebhookSuccess } from "./sbpWebhookSuccess.js";
 import type { ProcessSbpWebhookResult } from "./sbpWebhookTypes.js";
 import type { SbpWebhookTargetContext } from "./types.js";
+
+const TERMINAL_FAILURE_STATUSES = new Set([
+	"failed",
+	"rejected",
+	"expired",
+	"canceled",
+	"cancelled",
+	"declined",
+	"rjct",
+	"deadline_expired",
+	"timeout",
+]);
+
+const INTERMEDIATE_PENDING_STATUSES = new Set([
+	"pending",
+	"created",
+	"new",
+	"processing",
+	"in_progress",
+	"wait",
+	"waiting",
+	"initiated",
+	"authorized",
+	"waiting_for_confirm",
+	"waiting_for_client_confirm",
+	"waiting_for_accept",
+]);
+
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function parseStrictIncomingKopecks(raw: unknown): number | "invalid" {
+	if (typeof raw === "number") {
+		if (!Number.isSafeInteger(raw) || raw <= 0) return "invalid";
+		return raw;
+	}
+	if (typeof raw === "bigint") {
+		if (raw <= 0n || raw > MAX_SAFE_KOPECKS_BIGINT) return "invalid";
+		return requireSafeKopecksNumber(raw, "sbp.webhook.amountKopecks");
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!/^\d+$/.test(trimmed)) return "invalid";
+		const parsedBig = BigInt(trimmed);
+		if (parsedBig <= 0n || parsedBig > MAX_SAFE_KOPECKS_BIGINT) return "invalid";
+		return requireSafeKopecksNumber(parsedBig, "sbp.webhook.amountKopecks");
+	}
+	return "invalid";
+}
 
 /** Processes incoming SBP webhook payment within organization tenant boundary */
 export async function processSbpWebhookTransaction(params: {
@@ -48,13 +97,10 @@ export async function processSbpWebhookTransaction(params: {
 					: payload.sum !== undefined && payload.sum !== null
 						? payload.sum
 						: null;
-		const incomingAmountKopecks =
-			rawIncomingAmount !== null ? Number(rawIncomingAmount) : null;
+		const parsedIncoming =
+			rawIncomingAmount !== null ? parseStrictIncomingKopecks(rawIncomingAmount) : null;
 
-		if (
-			incomingAmountKopecks !== null &&
-			(!Number.isFinite(incomingAmountKopecks) || !Number.isInteger(incomingAmountKopecks) || incomingAmountKopecks <= 0)
-		) {
+		if (parsedIncoming === "invalid") {
 			return {
 				statusCode: 400,
 				body: {
@@ -62,7 +108,10 @@ export async function processSbpWebhookTransaction(params: {
 					message: "Сумма операции СБП должна быть положительным целым числом в копейках",
 				},
 			};
-		}		if (
+		}
+		const incomingAmountKopecks = parsedIncoming;
+
+		if (
 			incomingAmountKopecks !== null &&
 			targetContext.amountKopecks !== null &&
 			incomingAmountKopecks !== targetContext.amountKopecks
@@ -84,10 +133,10 @@ export async function processSbpWebhookTransaction(params: {
 			};
 		}
 
-		const operation = String(payload.operation ?? "").toLowerCase();
+		const operation = String(payload.operation ?? "").trim().toLowerCase();
 		// P1-1 (S03): no default-to-success. An HMAC-valid webhook without a
 		// recognizable status must never be treated as a PAID settlement.
-		const rawStatus = String(payload.status ?? payload.operation ?? "").toLowerCase();
+		const rawStatus = String(payload.status ?? payload.operation ?? "").trim().toLowerCase();
 
 		if (operation === "refunded" || operation === "refund" || rawStatus === "refunded" || rawStatus === "refund") {
 			return await handleSbpWebhookRefund({ tx, orgId, lockedSberTx, lockedPayment });
@@ -108,13 +157,6 @@ export async function processSbpWebhookTransaction(params: {
 			});
 		}
 
-		// Unknown/truncated webhook payload: fail honestly (never a fake success).
-		if (logWarn) {
-			logWarn({ operationId, rawStatus, operation }, "[SbpWebhook] Unrecognized webhook status; treating as non-success");
-		}
-
-
-
 		const currentTxStatus = lockedSberTx?.status?.toLowerCase();
 		if (
 			currentTxStatus === "refunded" ||
@@ -133,16 +175,55 @@ export async function processSbpWebhookTransaction(params: {
 			};
 		}
 
-		if (lockedSberTx && lockedSberTx.status !== "success") {
-			await tx
-				.update(sberbankTransactions)
-				.set({ status: "failed", updatedAt: new Date() })
-				.where(eq(sberbankTransactions.id, lockedSberTx.id));
+		if (currentTxStatus === "success" || lockedPayment?.status === "paid") {
+			return {
+				statusCode: 200,
+				body: {
+					success: true,
+					processed: false,
+					reason: "already_processed",
+					status: "PAID",
+					paymentId: lockedPayment?.id ?? undefined,
+				},
+			};
+		}
+
+		const isTerminalFailure =
+			TERMINAL_FAILURE_STATUSES.has(rawStatus) || TERMINAL_FAILURE_STATUSES.has(operation);
+		if (isTerminalFailure) {
+			if (lockedSberTx) {
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: "failed", updatedAt: new Date() })
+					.where(eq(sberbankTransactions.id, lockedSberTx.id));
+			}
+
+			return {
+				statusCode: 200,
+				body: { success: true, processed: true, status: "FAILED" },
+			};
+		}
+
+		const isIntermediate =
+			INTERMEDIATE_PENDING_STATUSES.has(rawStatus) ||
+			INTERMEDIATE_PENDING_STATUSES.has(operation);
+		// Intermediate or unrecognized webhook status MUST NOT transition the transaction
+		// to terminal "failed", otherwise a subsequent real "paid" webhook would be dropped!
+		if (!isIntermediate && logWarn) {
+			logWarn(
+				{ operationId, rawStatus, operation },
+				"[SbpWebhook] Unrecognized webhook status; leaving transaction pending for manual reconciliation",
+			);
 		}
 
 		return {
 			statusCode: 200,
-			body: { success: true, processed: true, status: "FAILED" },
+			body: {
+				success: true,
+				processed: false,
+				reason: isIntermediate ? "pending_intermediate" : "unrecognized_status",
+				status: "PENDING",
+			},
 		};
 	});
 }

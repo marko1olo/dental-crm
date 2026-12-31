@@ -6,16 +6,19 @@
  */
 
 import crypto from "node:crypto";
-import type {
-	SbpBankAdapter,
-	SbpBankProvider,
-	SbpCreateQrRequest,
-	SbpPaymentStatus,
-	SbpPollStatusRequest,
-	SbpQrIssued,
-	SbpRefundRequest,
-	SbpRefundResult,
+import {
+	kopecksToNumericString,
+	SbpNotConfiguredError,
+	type SbpBankAdapter,
+	type SbpBankProvider,
+	type SbpCreateQrRequest,
+	type SbpPaymentStatus,
+	type SbpPollStatusRequest,
+	type SbpQrIssued,
+	type SbpRefundRequest,
+	type SbpRefundResult,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { createApiLogger } from "../../observability/index.js";
 
 const logger = createApiLogger("sbpBankAdapters");
@@ -28,7 +31,36 @@ export interface SbpBankAdapterConfig {
 	readonly bearerToken?: string | undefined;
 	readonly merchantId?: string | undefined;
 	readonly accountId?: string | undefined;
+	/** Bank BIC for Tochka SBP Start Refund (`Data.bankCode`). Required in Tochka createRefund. */
+	readonly bankCode?: string | undefined;
+	/** Account identifier for Tochka SBP Start Refund (`Data.accountCode`). Required in Tochka createRefund. */
+	readonly accountCode?: string | undefined;
 	readonly timeoutMs?: number | undefined;
+}
+
+function requireConfiguredField(value: string | undefined, message: string): string {
+	const trimmed = value?.trim();
+	if (!trimmed) {
+		throw new SbpNotConfiguredError(message);
+	}
+	return trimmed;
+}
+
+/**
+ * Converts positive integer kopecks to exact JSON ruble number using BigInt decimal splitting
+ * (never `kopecks / 100` float division).
+ */
+function kopecksToExactRubleNumber(kopecks: number, field: string): number {
+	const safeKop = requireSafeKopecksNumber(kopecks, field);
+	if (safeKop <= 0) {
+		throw new RangeError(`${field} must be a positive integer kopecks value, got ${safeKop}`);
+	}
+	const decimalStr = kopecksToNumericString(BigInt(safeKop));
+	const parsed = Number(decimalStr);
+	if (!Number.isFinite(parsed) || parsed <= 0) {
+		throw new RangeError(`${field} produced invalid ruble amount: ${decimalStr}`);
+	}
+	return parsed;
 }
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
@@ -157,8 +189,14 @@ export class TBankSbpAdapter implements SbpBankAdapter {
 
 	async createDynamicQr(req: SbpCreateQrRequest): Promise<SbpQrIssued> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
-		const terminalKey = this.cfg.terminalKey || "DENTE_TERMINAL";
-		const password = this.cfg.secretPassword || "";
+		const terminalKey = requireConfiguredField(
+			this.cfg.terminalKey,
+			"Т-Банк СБП не настроен: отсутствует terminalKey.",
+		);
+		const password = requireConfiguredField(
+			this.cfg.secretPassword,
+			"Т-Банк СБП не настроен: отсутствует secretPassword.",
+		);
 		const timeoutMs = this.cfg.timeoutMs ?? 8000;
 
 		const initFields = {
@@ -211,8 +249,14 @@ export class TBankSbpAdapter implements SbpBankAdapter {
 
 	async pollStatus(req: SbpPollStatusRequest): Promise<SbpPaymentStatus> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
-		const terminalKey = this.cfg.terminalKey || "DENTE_TERMINAL";
-		const password = this.cfg.secretPassword || "";
+		const terminalKey = requireConfiguredField(
+			this.cfg.terminalKey,
+			"Т-Банк СБП не настроен: отсутствует terminalKey.",
+		);
+		const password = requireConfiguredField(
+			this.cfg.secretPassword,
+			"Т-Банк СБП не настроен: отсутствует secretPassword.",
+		);
 		const timeoutMs = this.cfg.timeoutMs ?? 5000;
 
 		const fields = {
@@ -265,8 +309,14 @@ export class TBankSbpAdapter implements SbpBankAdapter {
 
 	async createRefund(req: SbpRefundRequest): Promise<SbpRefundResult> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
-		const terminalKey = this.cfg.terminalKey || "DENTE_TERMINAL";
-		const password = this.cfg.secretPassword || "";
+		const terminalKey = requireConfiguredField(
+			this.cfg.terminalKey,
+			"Т-Банк СБП не настроен: отсутствует terminalKey.",
+		);
+		const password = requireConfiguredField(
+			this.cfg.secretPassword,
+			"Т-Банк СБП не настроен: отсутствует secretPassword.",
+		);
 		const timeoutMs = this.cfg.timeoutMs ?? 8000;
 
 		const fields = {
@@ -310,6 +360,10 @@ export class SberSbpAdapter implements SbpBankAdapter {
 
 	async createDynamicQr(req: SbpCreateQrRequest): Promise<SbpQrIssued> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
+		const merchantId = requireConfiguredField(
+			this.cfg.merchantId,
+			"Сбер СБП не настроен: отсутствует merchantId.",
+		);
 		const res = await postJson(
 			`${base}/api/v2/qr/creation`,
 			{
@@ -318,7 +372,7 @@ export class SberSbpAdapter implements SbpBankAdapter {
 				order_sum: req.amountKopecks,
 				currency: "643",
 				description: req.purpose.slice(0, 140),
-				member_id: this.cfg.merchantId || "SBER_CLINIC",
+				member_id: merchantId,
 			},
 			this.authHeaders(req.idempotencyKey),
 			this.cfg.timeoutMs ?? 8000,
@@ -402,13 +456,22 @@ export class TochkaSbpAdapter implements SbpBankAdapter {
 
 	async createDynamicQr(req: SbpCreateQrRequest): Promise<SbpQrIssued> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
-		const merchantId = encodeURIComponent(this.cfg.merchantId || "MB0001");
-		const accountId = encodeURIComponent(this.cfg.accountId || "40702810");
+		const rawMerchantId = requireConfiguredField(
+			this.cfg.merchantId,
+			"Точка Банк СБП не настроен: отсутствует merchantId.",
+		);
+		const rawAccountId = requireConfiguredField(
+			this.cfg.accountId,
+			"Точка Банк СБП не настроен: отсутствует accountId.",
+		);
+		const merchantId = encodeURIComponent(rawMerchantId);
+		const accountId = encodeURIComponent(rawAccountId);
+		// Official Tochka Register QR Code API accepts `amount` in kopecks (integer) for dynamic QR (qrcType: "02").
 		const res = await postJson(
 			`${base}/sbp/v1.0/qr-code/merchant/${merchantId}/${accountId}`,
 			{
 				Data: {
-					amount: req.amountKopecks,
+					amount: requireSafeKopecksNumber(req.amountKopecks, "tochka.qr.amountKopecks"),
 					currency: "RUB",
 					paymentPurpose: req.purpose.slice(0, 140),
 					qrcType: "02",
@@ -442,6 +505,9 @@ export class TochkaSbpAdapter implements SbpBankAdapter {
 			this.authHeaders(),
 			this.cfg.timeoutMs ?? 5000,
 		);
+		if (!res.ok) {
+			throw new Error(`Tochka SBP payment-status error HTTP ${res.status}`);
+		}
 		const dataObj = isPlainRecord(res.data.Data) ? res.data.Data : res.data;
 		const status = mapProviderStatus(dataObj.status);
 		return {
@@ -456,31 +522,74 @@ export class TochkaSbpAdapter implements SbpBankAdapter {
 		};
 	}
 
+	/**
+	 * Tochka Bank SBP Start Refund (`POST {baseUrl}/sbp/v1.0/refund`, docs.tochka.com):
+	 * - Full URL in production: `https://enter.tochka.com/uapi/sbp/v1.0/refund` (permission `EditSBPData`).
+	 * - `Data.amount` is strictly in RUBLES (number, e.g. `150` or `150.5`), unlike Register QR which uses kopecks!
+	 * - Required fields: `bankCode`, `accountCode`, `amount`, `qrcId`, and `refTransactionId` (or `trxId`).
+	 * - Statuses per `GET /uapi/sbp/v1.0/refund/{request_id}`: `Initiated`, `WaitingForClientConfirm`,
+	 *   `WaitingForConfirm`, `Confirmed`, `WaitingForAccept`, `Accepted`, `Rejected`.
+	 */
 	async createRefund(req: SbpRefundRequest): Promise<SbpRefundResult> {
 		const base = this.cfg.baseUrl.replace(/\/+$/, "");
+		const bankCode = requireConfiguredField(
+			this.cfg.bankCode,
+			"Точка Банк СБП не настроен для возвратов: отсутствует bankCode (БИК банка).",
+		);
+		const accountCode = requireConfiguredField(
+			this.cfg.accountCode,
+			"Точка Банк СБП не настроен для возвратов: отсутствует accountCode (идентификатор счёта списания).",
+		);
+		const refTransactionId = req.originalTrxId.trim();
+		if (!refTransactionId) {
+			throw new Error("Точка Банк Start Refund требует непустой refTransactionId исходной транзакции.");
+		}
+		const amountRubles = kopecksToExactRubleNumber(
+			req.refundAmountKopecks,
+			"tochka.refund.refundAmountKopecks",
+		);
 		const res = await postJson(
 			`${base}/sbp/v1.0/refund`,
 			{
 				Data: {
-					bankCode: "044525104",
-					amount: req.refundAmountKopecks,
-					currency: "RUB",
+					bankCode,
+					accountCode,
+					amount: amountRubles,
 					qrcId: req.qrcId,
-					purpose: req.reason || "Возврат оплаты",
-					originalTrxId: req.originalTrxId,
+					refTransactionId,
+					...(req.reason?.trim() ? { purpose: req.reason.trim().slice(0, 140) } : {}),
 				},
 			},
 			this.authHeaders(),
 			this.cfg.timeoutMs ?? 8000,
 		);
 		const dataObj = isPlainRecord(res.data.Data) ? res.data.Data : res.data;
-		const ok = res.ok && String(dataObj.status ?? "Accepted") !== "Rejected";
+		const rawStatus =
+			typeof dataObj.status === "string" ? dataObj.status.trim().toUpperCase() : "";
+		const isRejected = !res.ok || rawStatus === "REJECTED";
+		const status: SbpRefundResult["status"] = isRejected
+			? "rejected"
+			: rawStatus === "ACCEPTED"
+				? "completed"
+				: "accepted";
+		const refundId =
+			typeof dataObj.requestId === "string" && dataObj.requestId.trim()
+				? dataObj.requestId.trim()
+				: req.idempotencyKey;
+		const statusDescription =
+			typeof dataObj.statusDescription === "string" && dataObj.statusDescription.trim()
+				? dataObj.statusDescription.trim()
+				: undefined;
 		return {
 			provider: "tochka",
-			refundId: String(dataObj.requestId ?? req.idempotencyKey),
-			status: ok ? "completed" : "rejected",
+			refundId,
+			status,
 			refundAmountKopecks: req.refundAmountKopecks,
-			message: ok ? "Возврат СБП выполнен в Точка Банк" : `HTTP ${res.status}`,
+			message: isRejected
+				? statusDescription || `Ошибка возврата Точка Банк HTTP ${res.status}`
+				: status === "completed"
+					? "Возврат СБП выполнен в Точка Банк"
+					: "Запрос на возврат СБП принят Точка Банком",
 		};
 	}
 }

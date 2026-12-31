@@ -1,9 +1,29 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { TenantDb } from "../../db/rls.js";
-import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "../../db/schema.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import { recordAuditWithMetaInTx, serializeAuditMetaKopecks } from "../../db/auditQuery.js";
+import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
+import {
+	appointments,
+	fiscalReceiptQueue,
+	patients,
+	paymentExecutionSagas,
+	payments,
+	sberbankTransactions,
+	treatmentItems,
+	visits,
+} from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { resolveDuplicatePaymentAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+	createPayrollClawbackAdjustmentForClosedPeriodRefund,
+} from "../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
+import { onPaymentRefundedForTaxInTx } from "../../services/medlegal/taxDeductionModules/taxDeductionCorrectionService.js";
+import { syncRefundToAttributionInTx } from "../../services/revenue/attribution/revenueAttributionEngine.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import {
 	resolveAcquiringFiscalTaxationInTx,
@@ -12,7 +32,9 @@ import {
 	isSberTerminalRefundedOrReversed,
 	reconcileAcquiringRefundInDb,
 } from "../sberbankRoutes/sberbankUtils.js";
-import type { SbpWebhookResult } from "./types.js";
+import type { ProcessSbpWebhookResult } from "./sbpWebhookTypes.js";
+
+const webhookRefundLogger = createApiLogger("sbpWebhookRefund");
 
 /** Handles refund operation in SBP webhook */
 export async function handleSbpWebhookRefund(params: {
@@ -20,12 +42,40 @@ export async function handleSbpWebhookRefund(params: {
 	orgId: string;
 	lockedSberTx?: typeof sberbankTransactions.$inferSelect | undefined;
 	lockedPayment?: typeof payments.$inferSelect | undefined;
-}): Promise<{ statusCode: 200; body: SbpWebhookResult }> {
+}): Promise<ProcessSbpWebhookResult> {
 	const { tx, orgId, lockedSberTx, lockedPayment } = params;
+	const refundDate = new Date();
+
+	const txAlreadyRefunded = Boolean(
+		lockedSberTx && isSberTerminalRefundedOrReversed(lockedSberTx.status),
+	);
+	const paymentAlreadyRefunded = lockedPayment?.status === "refunded";
+
+	// Sync sberbankTransactions if payment was already refunded manually while bank TX stayed "paid"/"success".
+	if (paymentAlreadyRefunded && lockedSberTx && !txAlreadyRefunded) {
+		await tx
+			.update(sberbankTransactions)
+			.set({ status: "refunded", updatedAt: refundDate })
+			.where(
+				and(
+					eq(sberbankTransactions.id, lockedSberTx.id),
+					eq(sberbankTransactions.organizationId, orgId),
+				),
+			);
+		return {
+			statusCode: 200,
+			body: {
+				success: true,
+				processed: true,
+				reason: "sber_tx_synced",
+				status: "REFUNDED",
+				paymentId: lockedPayment.id,
+			},
+		};
+	}
 
 	if (
-		((lockedSberTx && isSberTerminalRefundedOrReversed(lockedSberTx.status)) ||
-			lockedPayment?.status === "refunded") &&
+		(txAlreadyRefunded || paymentAlreadyRefunded) &&
 		lockedPayment?.status !== "paid"
 	) {
 		return {
@@ -40,10 +90,27 @@ export async function handleSbpWebhookRefund(params: {
 		};
 	}
 
+	if (lockedPayment?.status === "paid") {
+		try {
+			await assertAccountingPeriodOpen(tx, orgId, refundDate);
+		} catch (err: unknown) {
+			if (err instanceof AccountingPeriodClosedError) {
+				return {
+					statusCode: 409,
+					body: {
+						error: err.code,
+						message: err.message,
+					},
+				};
+			}
+			throw err;
+		}
+	}
+
 	if (lockedSberTx) {
 		await tx
 			.update(sberbankTransactions)
-			.set({ status: "refunded", updatedAt: new Date() })
+			.set({ status: "refunded", updatedAt: refundDate })
 			.where(
 				and(
 					eq(sberbankTransactions.id, lockedSberTx.id),
@@ -57,6 +124,7 @@ export async function handleSbpWebhookRefund(params: {
 		lockedPayment?.invoiceId ??
 		lockedPayment?.documentId ??
 		null;
+	const visitIdToReconcile = lockedPayment?.visitId ?? lockedSberTx?.visitId ?? null;
 
 	if (lockedPayment) {
 		await tx
@@ -64,7 +132,7 @@ export async function handleSbpWebhookRefund(params: {
 			.set({
 				status: "refunded",
 				fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
-				updatedAt: new Date(),
+				updatedAt: refundDate,
 			})
 			.where(
 				and(
@@ -74,17 +142,20 @@ export async function handleSbpWebhookRefund(params: {
 			);
 
 		if (lockedPayment.status === "paid") {
-			const refundKopecks =
+			const refundKopBig =
 				lockedPayment.amountKopecks !== null && lockedPayment.amountKopecks > 0n
-					? Number(lockedPayment.amountKopecks)
-					: Number(lockedSberTx?.amountKopecks ?? 0);
+					? lockedPayment.amountKopecks
+					: (lockedSberTx?.amountKopecks ?? 0n);
+			const refundKopecks = requireSafeKopecksNumber(
+				refundKopBig,
+				"sbpWebhookRefund.refundKopecks",
+			);
 			if (refundKopecks > 0) {
-				// S04 P1-1: taxation from the clinic tax profile, never a hardcoded usn_income.
-				const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
+				const refundReceiptMutId = `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`;
 				await applyAcquiringCashboxLedgerInTx(tx, {
 					organizationId: orgId,
 					direction: "refund",
-					amountKopecks: refundKopecks,
+					amountKopecks: refundKopBig,
 					paymentMethod: "online",
 					patientId: lockedPayment.patientId,
 					paymentId: lockedPayment.id,
@@ -93,65 +164,192 @@ export async function handleSbpWebhookRefund(params: {
 					sourceTag: lockedPayment.clientMutationId ?? `sbp:${lockedPayment.id}`,
 				});
 
-				const [refundPatient] = await tx
-					.select({ phone: patients.phone, email: patients.email })
-					.from(patients)
+				// Respect acquirer_cloud_kkt ownership so we never emit a duplicate local KKT return receipt.
+				const [sagaRow] = await tx
+					.select({ lastError: paymentExecutionSagas.lastError })
+					.from(paymentExecutionSagas)
 					.where(
 						and(
-							eq(patients.organizationId, orgId),
-							eq(patients.id, lockedPayment.patientId),
+							eq(paymentExecutionSagas.organizationId, orgId),
+							eq(paymentExecutionSagas.paymentId, lockedPayment.id),
 						),
 					)
 					.limit(1);
-				const resolvedContact =
-					refundPatient?.phone?.trim() || refundPatient?.email?.trim() || null;
+				const isAcquirerFiscalized =
+					sagaRow?.lastError?.includes("fiscalizationOwner:acquirer_cloud_kkt");
 
-				const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
-					patientId: lockedPayment.patientId,
-					visitId: lockedPayment.visitId ?? lockedSberTx?.visitId ?? undefined,
-					invoiceId: resolvedRefundInvoiceId ?? undefined,
-					clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
-					operationType: "income_return",
-					taxationSystem: taxation.taxationSystem,
-					cashierFullName: (await resolveEffectiveCashierFullName(tx, orgId)) || "Автоматическая оплата (банк)",
-					customerContact: resolvedContact,
-					sbpKopecks: refundKopecks,
-					totalKopecks: refundKopecks,
-					items: [
-						{
-							name: "Возврат оплаты через СБП QR",
-							priceKopecks: refundKopecks,
-							quantity: 1,
-							amountKopecks: refundKopecks,
-							subject: "service",
-							method: "full_payment",
-							vatRate: taxation.vatRate,
-							measure: "piece",
-						},
-					],
+				if (!isAcquirerFiscalized) {
+					const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
+					const [refundPatient] = await tx
+						.select({ phone: patients.phone, email: patients.email })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.organizationId, orgId),
+								eq(patients.id, lockedPayment.patientId),
+							),
+						)
+						.limit(1);
+					const resolvedContact =
+						refundPatient?.phone?.trim() || refundPatient?.email?.trim() || null;
+					const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
+
+					const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
+						patientId: lockedPayment.patientId,
+						visitId: lockedPayment.visitId ?? lockedSberTx?.visitId ?? undefined,
+						invoiceId: resolvedRefundInvoiceId ?? undefined,
+						clientMutationId: refundReceiptMutId,
+						operationType: "income_return",
+						taxationSystem: taxation.taxationSystem,
+						cashierFullName,
+						customerContact: resolvedContact,
+						sbpKopecks: refundKopecks,
+						totalKopecks: refundKopecks,
+						items: [
+							{
+								name: "Возврат оплаты через СБП QR",
+								priceKopecks: refundKopecks,
+								quantity: 1,
+								amountKopecks: refundKopecks,
+								subject: "service",
+								method: "full_payment",
+								vatRate: taxation.vatRate,
+								measure: "piece",
+							},
+						],
+					});
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId: orgId,
+							paymentId: lockedPayment.id,
+							visitId: lockedPayment.visitId ?? lockedSberTx?.visitId ?? null,
+							clientMutationId: refundReceiptMutId,
+							receiptType: "income_return",
+							status: "pending_print",
+							payloadJson: {
+								...ffdRefundPayload,
+								clientMutationId: refundReceiptMutId,
+								originalPaymentId: lockedPayment.id,
+								invoiceId: resolvedRefundInvoiceId,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [
+								fiscalReceiptQueue.organizationId,
+								fiscalReceiptQueue.clientMutationId,
+							],
+						});
+				}
+
+				await syncRefundToAttributionInTx(tx, orgId, {
+					originalPaymentId: lockedPayment.id,
+					refundAmountKopecks: refundKopecks,
 				});
-				await tx.insert(fiscalReceiptQueue).values({
+				await onPaymentRefundedForTaxInTx(tx, {
 					organizationId: orgId,
-					paymentId: lockedPayment.id,
-					visitId: lockedPayment.visitId ?? lockedSberTx?.visitId ?? null,
-					receiptType: "income_return",
-					status: "pending_print",
-					payloadJson: {
-						...ffdRefundPayload,
-						clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
-						originalPaymentId: lockedPayment.id,
-						invoiceId: resolvedRefundInvoiceId,
-					},
-					retryCount: 0,
+					originalPaymentId: lockedPayment.id,
+					refundPaymentId: lockedPayment.id,
+					refundAmountKopecks: refundKopecks,
+					actorUserId: null,
+					reason: `Автоматическая корректировка при возврате СБП (${lockedSberTx?.orderId ?? lockedPayment.id})`,
 				});
+
+				if (lockedPayment.paidAt) {
+					let resolvedDoctorId: string | null = null;
+					if (visitIdToReconcile) {
+						const [visitRow] = await tx
+							.select({ appointmentId: visits.appointmentId })
+							.from(visits)
+							.where(and(eq(visits.id, visitIdToReconcile), eq(visits.organizationId, orgId)))
+							.limit(1);
+						if (visitRow?.appointmentId) {
+							const [apptRow] = await tx
+								.select({ doctorUserId: appointments.doctorUserId })
+								.from(appointments)
+								.where(
+									and(
+										eq(appointments.id, visitRow.appointmentId),
+										eq(appointments.organizationId, orgId),
+									),
+								)
+								.limit(1);
+							resolvedDoctorId = apptRow?.doctorUserId ?? null;
+						}
+					}
+					if (!resolvedDoctorId && resolvedRefundInvoiceId) {
+						const [tiRow] = await tx
+							.select({ doctorId: treatmentItems.plannedDoctorUserId })
+							.from(treatmentItems)
+							.where(
+								and(
+									eq(treatmentItems.organizationId, orgId),
+									eq(treatmentItems.invoiceId, resolvedRefundInvoiceId),
+								),
+							)
+							.limit(1);
+						resolvedDoctorId = tiRow?.doctorId ?? null;
+					}
+					await createPayrollClawbackAdjustmentForClosedPeriodRefund(tx, {
+						organizationId: orgId,
+						originalPaymentId: lockedPayment.id,
+						refundPaymentId: lockedPayment.id,
+						invoiceId: resolvedRefundInvoiceId,
+						doctorId: resolvedDoctorId,
+						originalPaidAt: new Date(lockedPayment.paidAt),
+						refundDate,
+						refundAmountKopecks: refundKopecks,
+						reason: `Корректировка удержания комиссии при возврате СБП (${lockedSberTx?.orderId ?? lockedPayment.id})`,
+					});
+				}
+
+				await recordAuditWithMetaInTx(tx, orgId, {
+					entityType: "payment",
+					entityId: lockedPayment.id,
+					action: "payment_refund",
+					reason: `sbp_webhook_refund; amountKopecks=${refundKopecks}`,
+					actorUserId: null,
+					patientId: lockedPayment.patientId,
+					meta: {
+						source: "sbp_webhook",
+						amountKopecks: refundKopecks,
+						oldState: {
+							paymentId: lockedPayment.id,
+							status: lockedPayment.status,
+							amountKopecks: serializeAuditMetaKopecks(lockedPayment.amountKopecks),
+						},
+						newState: {
+							paymentId: lockedPayment.id,
+							status: "refunded",
+							refundedInPlace: true,
+							sberTxStatus: lockedSberTx ? "refunded" : null,
+							acquirerFiscalizedSkippedLocalKkt: isAcquirerFiscalized,
+						},
+					},
+				});
+
+				if (visitIdToReconcile) {
+					const visitIdForMargin = visitIdToReconcile;
+					onTenantTxCommit(() => {
+						void enqueueVisitUnitMarginRecompute(
+							orgId,
+							visitIdForMargin,
+							`sbp_webhook_refund:${lockedPayment.id}`,
+						).catch((err: unknown) => {
+							webhookRefundLogger.warn(
+								{ err: safeLogError(err), organizationId: orgId, visitId: visitIdForMargin },
+								"Failed to enqueue unit margin recompute after SBP webhook refund",
+							);
+						});
+					});
+				}
 			}
 		}
 	}
 
-	const invoiceIdToReconcile = resolvedRefundInvoiceId;
-	const visitIdToReconcile = lockedPayment?.visitId ?? lockedSberTx?.visitId ?? null;
 	await reconcileAcquiringRefundInDb(tx, orgId, {
-		invoiceId: invoiceIdToReconcile,
+		invoiceId: resolvedRefundInvoiceId,
 		visitId: visitIdToReconcile,
 	});
 
