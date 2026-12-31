@@ -8,6 +8,7 @@
  */
 
 import {
+	formatKopecksForInput,
 	kopecksToRubles,
 	safeParseKopecks,
 	type Kopecks,
@@ -69,12 +70,50 @@ export function parseStrictRublesToKopecks(
 
 /**
  * Strictly parses a ruble input into exact `bigint` kopecks, or `null` when empty/invalid.
+ * Supports huge integer amounts above `Number.MAX_SAFE_INTEGER` without IEEE-754 rounding.
  */
 export function parseStrictRublesToKopecksBigInt(
 	value: string | number | null | undefined,
 ): bigint | null {
+	if (typeof value === "string") {
+		const normalized = normalizeNumericToken(value).replace(/^\+/, "");
+		if (normalized.length === 0) return null;
+		const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
+		if (!match) return null;
+		const [, sign, whole = "0", frac = ""] = match;
+		const kop = BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
+		return sign ? -kop : kop;
+	}
 	const kop = parseStrictRublesToKopecks(value);
 	return kop === null ? null : BigInt(kop);
+}
+
+export { formatKopecksForInput };
+
+/**
+ * Safely converts integer kopecks (`bigint | number`) to a JS `number` of kopecks
+ * without silently losing precision above `Number.MAX_SAFE_INTEGER`.
+ */
+export function requireSafeKopecksNumber(
+	kopecks: bigint | number,
+	field: string,
+): number {
+	const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+	const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
+	if (typeof kopecks === "bigint") {
+		if (kopecks > maxSafe || kopecks < minSafe) {
+			throw new RangeError(
+				`${field} (${kopecks.toString()}) exceeds safe integer kopecks range`,
+			);
+		}
+		return Number(kopecks);
+	}
+	if (!Number.isSafeInteger(kopecks)) {
+		throw new RangeError(
+			`${field} (${String(kopecks)}) exceeds safe integer kopecks range`,
+		);
+	}
+	return kopecks;
 }
 
 /**
@@ -120,11 +159,13 @@ export type NonNegativeRublesDraftResult =
  */
 export function parseNonNegativeRublesDraft(raw: string): NonNegativeRublesDraftResult {
 	if (raw.trim() === "") return { kind: "empty" };
-	const kop = parseStrictRublesToKopecks(raw);
-	if (kop === null || kop < 0) return { kind: "invalid" };
+	const kopecks = parseStrictRublesToKopecksBigInt(raw);
+	if (kopecks === null || kopecks < 0n) return { kind: "invalid" };
+	const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+	if (kopecks > maxSafe) return { kind: "invalid" };
 	return {
 		kind: "valid",
-		kopecks: BigInt(kop),
-		rubles: kopecksToRubles(kop),
+		kopecks,
+		rubles: kopecksToRubles(kopecks),
 	};
 }

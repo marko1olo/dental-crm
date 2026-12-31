@@ -8,7 +8,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Edit3, History, PackagePlus, Plus, RefreshCw, Save, X } from "lucide-react";
-import { formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { formatKopecksForInput } from "../../../utils/strictNumberParsing";
 import {
 	createLabOrderEventApi,
 	createLabOrderItemApi,
@@ -504,7 +505,7 @@ export function LabOrderDetailsAndEventsPanel({
 												onClick={() => {
 													setEditingItemId(item.id);
 													setEditShade(item.shadeFinal);
-													setEditPriceRub(String(kopecksToRubles(Number(kop))));
+													setEditPriceRub(formatKopecksForInput(kop));
 												}}
 												aria-label="Изменить позицию"
 												leftIcon={<Edit3 className="w-3.5 h-3.5 shrink-0" />}

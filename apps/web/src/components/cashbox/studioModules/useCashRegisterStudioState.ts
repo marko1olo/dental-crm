@@ -6,6 +6,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks, rublesToKopecks } from "@dental/shared";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
+import { formatKopecksForInput, requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -467,7 +468,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const [cashReceivedKopecks, setCashReceivedKopecks] = useState<bigint>(baseDueKopecks);
 	const [fiscalize, setFiscalize] = useState<boolean>(true);
 	const [printFormat, setPrintFormat] = useState<string>(initialPrintFormat);
-	const [countedCashInput, setCountedCashInput] = useState<string>(String(kopecksToRubles(Number(initialCashDrawerKopecks))));
+	const [countedCashInput, setCountedCashInput] = useState<string>(() => formatKopecksForInput(initialCashDrawerKopecks));
 	const [installmentMonths, setInstallmentMonths] = useState<3 | 6 | 12>(6);
 	const [certificateNumber, setCertificateNumber] = useState<string>("");
 
@@ -494,7 +495,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		setCashReceivedKopecks(rawBaseDueKopecks);
 		setFiscalize(true);
 		setPrintFormat(initialPrintFormat);
-		setCountedCashInput(String(kopecksToRubles(Number(initialCashDrawerKopecks))));
+		setCountedCashInput(formatKopecksForInput(initialCashDrawerKopecks));
 		setInstallmentMonths(6);
 		setCertificateNumber("");
 		setSplitCashKopecks(0n);
@@ -774,9 +775,10 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 					effectiveTotalKopecks, installmentMonths, clientMutationId,
 				});
 				showToast(`Договор рассрочки ${contract?.contractNumber || ""} на ${installmentMonths} мес. оформлен`, "success");
+				const safeEffectiveTotalKop = requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks");
 				notifyPaymentSuccess({
-					success: true, amountKopecks: Number(effectiveTotalKopecks),
-					effectiveTotalRub: kopecksToRubles(Number(effectiveTotalKopecks)),
+					success: true, amountKopecks: safeEffectiveTotalKop,
+					effectiveTotalRub: kopecksToRubles(safeEffectiveTotalKop),
 					method: "installment", clientMutationId, visitId: effectiveVisitId, contract,
 				});
 				return;
@@ -799,11 +801,14 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		});
 
 		try {
+			const safeEffectiveTotalKop = isWarrantyCaseFinal
+				? 0
+				: requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks");
 			const paymentResult = await submitCashboxPaymentApi({
 				payload, clientMutationId,
 				fallbackResult: {
-					success: true, amountKopecks: isWarrantyCaseFinal ? 0 : Number(effectiveTotalKopecks),
-					effectiveTotalRub: isWarrantyCaseFinal ? 0 : kopecksToRubles(Number(effectiveTotalKopecks)),
+					success: true, amountKopecks: safeEffectiveTotalKop,
+					effectiveTotalRub: isWarrantyCaseFinal ? 0 : kopecksToRubles(safeEffectiveTotalKop),
 					method, clientMutationId, visitId: effectiveVisitId,
 				},
 			});

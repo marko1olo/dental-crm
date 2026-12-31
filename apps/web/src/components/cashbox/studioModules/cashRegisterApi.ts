@@ -5,6 +5,7 @@
 
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
 import {
 	closeCashboxShiftRequest,
 	createCashboxPaymentRawRequest,
@@ -210,27 +211,30 @@ export async function queuePaymentOfflineFallback(params: {
 	fiscalize: boolean;
 	clientMutationId: string;
 }) {
+	const safeEffectiveTotalKop = params.isWarrantyCaseFinal
+		? 0
+		: requireSafeKopecksNumber(params.effectiveTotalKopecks, "effectiveTotalKopecks");
 	const queuedItem = await enqueueOfflinePayment({
 		patientId: params.patientId && params.patientId !== "pat-walkin" ? params.patientId : "pat-walkin",
 		patientName: params.patientName || "Пациент клиники",
 		visitId: params.visitId,
 		invoiceId: params.invoiceId || undefined,
-		totalKopecks: params.isWarrantyCaseFinal ? 0 : Number(params.effectiveTotalKopecks),
+		totalKopecks: safeEffectiveTotalKop,
 		paymentType: resolveOfflinePaymentType(params.method, params.isWarrantyCaseFinal),
 		splitDetails: params.method === "split" && !params.isWarrantyCaseFinal
 			? {
-				cashKopecks: Number(params.splitCashKopecks),
-				cardKopecks: Number(params.splitCardKopecks),
-				sbpKopecks: Number(params.splitSbpKopecks),
-				depositKopecks: Number(params.splitDepositKopecks),
-				bonusKopecks: Number(params.splitBonusKopecks),
-				certificateKopecks: Number(params.splitCertKopecks),
+				cashKopecks: requireSafeKopecksNumber(params.splitCashKopecks, "splitCashKopecks"),
+				cardKopecks: requireSafeKopecksNumber(params.splitCardKopecks, "splitCardKopecks"),
+				sbpKopecks: requireSafeKopecksNumber(params.splitSbpKopecks, "splitSbpKopecks"),
+				depositKopecks: requireSafeKopecksNumber(params.splitDepositKopecks, "splitDepositKopecks"),
+				bonusKopecks: requireSafeKopecksNumber(params.splitBonusKopecks, "splitBonusKopecks"),
+				certificateKopecks: requireSafeKopecksNumber(params.splitCertKopecks, "splitCertKopecks"),
 				certificateNumber: params.certificateNumber.trim() || undefined,
 			}
 			: undefined,
 		items: [{
 			name: params.serviceTitle || "Стоматологические услуги",
-			priceKopecks: params.isWarrantyCaseFinal ? 0 : Number(params.effectiveTotalKopecks),
+			priceKopecks: safeEffectiveTotalKop,
 			quantity: 1,
 		}],
 		cashierName: params.cashierFullName,
@@ -241,8 +245,8 @@ export async function queuePaymentOfflineFallback(params: {
 	});
 	return {
 		success: true,
-		amountKopecks: params.isWarrantyCaseFinal ? 0 : Number(params.effectiveTotalKopecks),
-		effectiveTotalRub: params.isWarrantyCaseFinal ? 0 : kopecksToRubles(Number(params.effectiveTotalKopecks)),
+		amountKopecks: safeEffectiveTotalKop,
+		effectiveTotalRub: params.isWarrantyCaseFinal ? 0 : kopecksToRubles(safeEffectiveTotalKop),
 		method: params.method,
 		clientMutationId: params.clientMutationId,
 		visitId: params.visitId,
@@ -261,12 +265,16 @@ export async function submitInstallmentContractApi(params: {
 	installmentMonths: 3 | 6 | 12;
 	clientMutationId: string;
 }): Promise<{ contract?: { contractNumber?: string } | undefined }> {
+	const safeEffectiveTotalKop = requireSafeKopecksNumber(
+		params.effectiveTotalKopecks,
+		"effectiveTotalKopecks",
+	);
 	const res = await createInstallmentContractRawRequest(
 		{
 			patientId: params.patientId,
 			invoiceId: params.invoiceId || undefined,
 			visitId: params.visitId,
-			totalAmountRub: kopecksToRubles(Number(params.effectiveTotalKopecks)),
+			totalAmountRub: kopecksToRubles(safeEffectiveTotalKop),
 			downPaymentRub: 0,
 			monthsCount: params.installmentMonths,
 			notes: `Внутренняя рассрочка клиники 0% на ${params.installmentMonths} мес. (счёт ${params.invoiceId || "б/н"})`,
@@ -365,14 +373,17 @@ export function buildPaymentPayload(params: {
 	dmsKopecks?: bigint | undefined;
 	dmsLetterId?: string | undefined;
 }): Record<string, unknown> {
-	const effectiveTotalRubDisplay = params.isWarrantyCaseFinal ? 0 : kopecksToRubles(Number(params.effectiveTotalKopecks));
+	const safeEffectiveTotalKop = params.isWarrantyCaseFinal
+		? 0
+		: requireSafeKopecksNumber(params.effectiveTotalKopecks, "effectiveTotalKopecks");
+	const effectiveTotalRubDisplay = params.isWarrantyCaseFinal ? 0 : kopecksToRubles(safeEffectiveTotalKop);
 	const trimmedCashier = params.cashierFullName?.trim() || "";
 	const payload: Record<string, unknown> = {
 		patientId: !params.isRetailSale ? params.patientId : undefined,
 		isRetailSale: params.isRetailSale,
 		visitId: params.visitId,
 		invoiceId: params.invoiceId || undefined,
-		amountKopecks: params.isWarrantyCaseFinal ? 0 : Number(params.effectiveTotalKopecks),
+		amountKopecks: safeEffectiveTotalKop,
 		amountRub: effectiveTotalRubDisplay,
 		method: params.isWarrantyCaseFinal ? "warranty" : params.method,
 		isWarranty: params.isWarrantyCaseFinal,
@@ -385,23 +396,36 @@ export function buildPaymentPayload(params: {
 	};
 
 	if (params.dmsKopecks && params.dmsKopecks > 0n) {
+		const safeDmsKop = requireSafeKopecksNumber(params.dmsKopecks, "dmsKopecks");
 		if (params.dmsLetterId) payload.guaranteeLetterId = params.dmsLetterId;
-		payload.dmsAmountKopecks = Number(params.dmsKopecks);
-		payload.dmsAmountRub = kopecksToRubles(Number(params.dmsKopecks));
+		payload.dmsAmountKopecks = safeDmsKop;
+		payload.dmsAmountRub = kopecksToRubles(safeDmsKop);
 	}
 
 	if (params.method === "split" && !params.isWarrantyCaseFinal) {
-		payload.cashAmountKopecks = Number(params.splitCashKopecks);
-		payload.electronicAmountKopecks = Number(params.splitCardKopecks + params.splitSbpKopecks);
-		payload.depositAmountKopecks = Number(params.splitDepositKopecks);
-		payload.bonusAmountKopecks = Number(params.splitBonusKopecks);
-		payload.certificateAmountKopecks = Number(params.splitCertKopecks);
+		const safeCashKop = requireSafeKopecksNumber(params.splitCashKopecks, "splitCashKopecks");
+		const safeCardKop = requireSafeKopecksNumber(params.splitCardKopecks, "splitCardKopecks");
+		const safeSbpKop = requireSafeKopecksNumber(params.splitSbpKopecks, "splitSbpKopecks");
+		const safeDepositKop = requireSafeKopecksNumber(params.splitDepositKopecks, "splitDepositKopecks");
+		const safeBonusKop = requireSafeKopecksNumber(params.splitBonusKopecks, "splitBonusKopecks");
+		const safeCertKop = requireSafeKopecksNumber(params.splitCertKopecks, "splitCertKopecks");
+		payload.cashAmountKopecks = safeCashKop;
+		payload.electronicAmountKopecks = requireSafeKopecksNumber(
+			params.splitCardKopecks + params.splitSbpKopecks,
+			"electronicAmountKopecks",
+		);
+		payload.depositAmountKopecks = safeDepositKop;
+		payload.bonusAmountKopecks = safeBonusKop;
+		payload.certificateAmountKopecks = safeCertKop;
 		if (params.splitCertKopecks > 0n && params.certificateNumber.trim()) {
 			payload.certificateNumber = params.certificateNumber.trim();
 		}
 		const tenders: Array<{ method: string; amountKopecks: number; amountRub?: number | undefined; guaranteeLetterId?: string | undefined; certificateNumber?: string | undefined }> = [];
 		const pushTender = (m: string, kop: bigint, extra?: { guaranteeLetterId?: string; certificateNumber?: string }) => {
-			if (kop > 0n) tenders.push({ method: m, amountKopecks: Number(kop), amountRub: kopecksToRubles(Number(kop)), ...extra });
+			if (kop > 0n) {
+				const safeKop = requireSafeKopecksNumber(kop, `splitTender.${m}`);
+				tenders.push({ method: m, amountKopecks: safeKop, amountRub: kopecksToRubles(safeKop), ...extra });
+			}
 		};
 		pushTender("cash", params.splitCashKopecks);
 		pushTender("card", params.splitCardKopecks);
@@ -417,7 +441,7 @@ export function buildPaymentPayload(params: {
 
 	if (params.method === "certificate" && !params.isWarrantyCaseFinal) {
 		payload.certificateNumber = params.certificateNumber.trim() || undefined;
-		payload.certificateAmountKopecks = Number(params.effectiveTotalKopecks);
+		payload.certificateAmountKopecks = safeEffectiveTotalKop;
 		payload.certificateAmountRub = effectiveTotalRubDisplay;
 	}
 

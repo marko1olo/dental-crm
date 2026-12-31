@@ -8,7 +8,8 @@ import {
   Loader2, CheckCircle2, XCircle, AlertCircle, ChevronDown,
   Activity, FileText, Receipt, Calendar, Camera, Wrench, Check, X, Zap
 } from 'lucide-react';
-import { formatCurrency, formatKopecksToRub, kopecksToRubles } from '@dental/shared';
+import { formatCurrency, formatKopecksCompactSpacedRu } from '@dental/shared';
+import { parseStrictKopecksBigInt } from '../../../utils/strictNumberParsing.js';
 import type { CopilotUiMessage, SelectIdHandler, BookSlotHandler, ConfirmHandler } from '../copilotTypes';
 import { CopilotResultCard } from '../CopilotResultCard';
 import { resolveActionDiff } from '../actionConfirm/actionConfirmDiff';
@@ -39,8 +40,17 @@ function resolveToolMeta(toolName: string, args?: Record<string, unknown>) {
   } else if (lower.includes('invoice') || lower.includes('billing') || lower.includes('estimate')) {
     Icon = Receipt;
     cleanName = 'createInvoiceDraftTool';
-    if (args?.amountKopecks) paramHint = formatCurrency(kopecksToRubles(Number(args.amountKopecks))).replace(/\u00A0/g, ' ');
-    else if (args?.amount_rub) paramHint = formatCurrency(Number(args.amount_rub)).replace(/\u00A0/g, ' ');
+    if (args?.amountKopecks !== undefined && args?.amountKopecks !== null) {
+      const rawKop = args.amountKopecks;
+      const parsedKop =
+        typeof rawKop === 'bigint' || typeof rawKop === 'number' || typeof rawKop === 'string'
+          ? parseStrictKopecksBigInt(rawKop)
+          : null;
+      if (parsedKop !== null && parsedKop !== 0n) paramHint = formatKopecksCompactSpacedRu(parsedKop).replace(/\u00A0/g, ' ');
+    } else if (args?.amount_rub !== undefined && args?.amount_rub !== null) {
+      const rawRub = Number(args.amount_rub);
+      if (Number.isFinite(rawRub) && rawRub !== 0) paramHint = formatCurrency(rawRub).replace(/\u00A0/g, ' ');
+    }
   } else if (lower.includes('appointment') || lower.includes('slot') || lower.includes('agenda')) {
     Icon = Calendar;
     cleanName = 'createAppointmentTool';

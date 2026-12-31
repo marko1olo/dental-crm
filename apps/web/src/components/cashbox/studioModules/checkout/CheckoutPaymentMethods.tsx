@@ -9,7 +9,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import { useIsMobile } from "../../../../hooks/useIsMobile.js";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
+import {
+	formatKopecksForInput,
+	parseNonNegativeRublesDraft,
+	requireSafeKopecksNumber,
+} from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import { scrollElementIntoLocalContainer } from "../../../../utils/localScroll";
@@ -187,7 +191,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
 	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
 	const [hasManualCashEntry, setHasManualCashEntry] = useState<boolean>(false);
-	const cashReceivedDisplay = cashReceivedDraft ?? String(kopecksToRubles(Number(cashReceivedKopecks)));
+	const cashReceivedDisplay = cashReceivedDraft ?? formatKopecksForInput(cashReceivedKopecks);
 	const cashPanelRef = useRef<HTMLDivElement | null>(null);
 	const isSecondaryMethod = method !== "cash" && method !== "card" && method !== "sbp";
 	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
@@ -341,7 +345,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			{method === "sbp" && (
 				<div className="space-y-2" data-testid="sbp-qr-embedded-container">
 					<SbpDynamicQrCard
-						sumRub={kopecksToRubles(Number(effectiveTotalKopecks))}
+						sumRub={kopecksToRubles(requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks"))}
 						invoiceId={invoiceId}
 						orderId={orderId}
 						patientName={patientName}

@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useState } from "react";
-import { kopecksToRubles } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
@@ -49,7 +48,10 @@ function parseMarketingSpendRubles(
 		});
 		return null;
 	}
-	return Math.round(kopecksToRubles(Number(kopecks)));
+	const isNegative = kopecks < 0n;
+	const absKopecks = isNegative ? -kopecks : kopecks;
+	const roundedAbsRub = (absKopecks + 50n) / 100n;
+	return isNegative ? -Number(roundedAbsRub) : Number(roundedAbsRub);
 }
 
 export function mapMarketingAttributionToLiveSpends(

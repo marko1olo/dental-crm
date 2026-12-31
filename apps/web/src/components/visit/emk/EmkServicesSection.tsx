@@ -3,6 +3,7 @@ import { Boxes, ChevronDown, Search, Tag, Zap } from "lucide-react";
 import { kopecksToRubles, type ServiceCatalogItem } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { requireSafeKopecksNumber } from "../../../utils/strictNumberParsing";
 import {
 	type ClinicalServiceBundle,
 	CompletedServicesChecklist,
@@ -91,18 +92,20 @@ export function EmkServicesSection({
 					: undefined;
 			if (match) {
 				const rawRub = Number(match.basePriceRub ?? match.priceRub);
+				let kopecksRub: number | null = null;
+				if (typeof match.priceKopecks === "bigint" && match.priceKopecks > 0n) {
+					kopecksRub = kopecksToRubles(
+						requireSafeKopecksNumber(match.priceKopecks, "serviceCatalog.priceKopecks"),
+					);
+				} else if (
+					typeof match.priceKopecks === "number" &&
+					Number.isFinite(match.priceKopecks) &&
+					match.priceKopecks > 0
+				) {
+					kopecksRub = kopecksToRubles(Math.round(match.priceKopecks));
+				}
 				const liveRub =
-					Number.isFinite(rawRub) && rawRub > 0
-						? rawRub
-						: typeof match.priceKopecks === "bigint"
-							? match.priceKopecks > 0n
-								? kopecksToRubles(Number(match.priceKopecks))
-								: null
-							: typeof match.priceKopecks === "number" &&
-								  Number.isFinite(match.priceKopecks) &&
-								  match.priceKopecks > 0
-								? kopecksToRubles(Math.round(match.priceKopecks))
-								: null;
+					Number.isFinite(rawRub) && rawRub > 0 ? rawRub : kopecksRub;
 				if (liveRub !== null && liveRub > 0) {
 					return {
 						...srv,

@@ -5,9 +5,13 @@
 
 import React, { useMemo, useState } from "react";
 import { Scale } from "lucide-react";
-import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { formatKopecksToRub } from "@dental/shared";
 import { recordShiftHandoverDiscrepancyApi } from "../../../../services/cashboxApi.js";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
+import {
+	formatKopecksForInput,
+	parseNonNegativeRublesDraft,
+	requireSafeKopecksNumber,
+} from "../../../../utils/strictNumberParsing.js";
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
@@ -35,6 +39,32 @@ const RESOLUTION_OPTIONS: readonly { readonly value: HandoverResolutionMode; rea
 	{ value: "found_next_shift", label: "Найдено в следующей смене" },
 ];
 
+export type ShiftHandoverDeltaState =
+	| { readonly kind: "uncounted" }
+	| { readonly kind: "invalid" }
+	| { readonly kind: "exact"; readonly deltaKopecks: 0n }
+	| { readonly kind: "surplus"; readonly deltaKopecks: bigint }
+	| { readonly kind: "shortage"; readonly deltaKopecks: bigint };
+
+export function computeShiftHandoverDelta(
+	countedInput: string,
+	expectedInput: string,
+	fallbackExpectedKopecks: bigint,
+): ShiftHandoverDeltaState {
+	const parsedCounted = parseNonNegativeRublesDraft(countedInput);
+	const parsedExpected = parseNonNegativeRublesDraft(expectedInput);
+	if (parsedCounted.kind === "empty") return { kind: "uncounted" };
+	if (parsedCounted.kind === "invalid" || parsedExpected.kind === "invalid") {
+		return { kind: "invalid" };
+	}
+	const exp = parsedExpected.kind === "valid" ? parsedExpected.kopecks : fallbackExpectedKopecks;
+	const diff = parsedCounted.kopecks - exp;
+	if (diff === 0n) return { kind: "exact", deltaKopecks: 0n };
+	return diff > 0n
+		? { kind: "surplus", deltaKopecks: diff }
+		: { kind: "shortage", deltaKopecks: diff };
+}
+
 export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabProps> = ({
 	shiftId,
 	cashBoxId,
@@ -42,7 +72,7 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 }) => {
 	const [countedInput, setCountedInput] = useState("");
 	const [expectedInput, setExpectedInput] = useState(() =>
-		String(kopecksToRubles(Number(expectedCashKopecks))),
+		formatKopecksForInput(expectedCashKopecks),
 	);
 	const [resolutionMode, setResolutionMode] = useState<HandoverResolutionMode>("pending_review");
 	const [commentInput, setCommentInput] = useState("");
@@ -53,11 +83,14 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 	const parsedCounted = useMemo(() => parseNonNegativeRublesDraft(countedInput), [countedInput]);
 	const parsedExpected = useMemo(() => parseNonNegativeRublesDraft(expectedInput), [expectedInput]);
 
-	const deltaKopecks = useMemo(() => {
-		if (parsedCounted.kind !== "valid") return null;
-		const exp = parsedExpected.kind === "valid" ? parsedExpected.kopecks : expectedCashKopecks;
-		return parsedCounted.kopecks - exp;
-	}, [parsedCounted, parsedExpected, expectedCashKopecks]);
+	const deltaState = useMemo(
+		() => computeShiftHandoverDelta(countedInput, expectedInput, expectedCashKopecks),
+		[countedInput, expectedInput, expectedCashKopecks],
+	);
+	const deltaKopecks =
+		deltaState.kind === "exact" || deltaState.kind === "surplus" || deltaState.kind === "shortage"
+			? deltaState.deltaKopecks
+			: null;
 
 	const handleSubmit = async () => {
 		setErrorMessage(null);
@@ -86,8 +119,8 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 		try {
 			await recordShiftHandoverDiscrepancyApi(trimmedShiftId, {
 				...(cashBoxId ? { cashBoxId } : {}),
-				countedCashKopecks: Number(parsedCounted.kopecks),
-				expectedCashKopecks: Number(expKopecks),
+				countedCashKopecks: requireSafeKopecksNumber(parsedCounted.kopecks, "countedCashKopecks"),
+				expectedCashKopecks: requireSafeKopecksNumber(expKopecks, "expectedCashKopecks"),
 				resolutionMode,
 				...(commentInput.trim() ? { comment: commentInput.trim() } : {}),
 			});
@@ -138,23 +171,27 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 						<Scale className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 						<span>Акт расхождения при передаче смены</span>
 					</div>
-					{deltaKopecks !== null ? (
+					{deltaState.kind === "uncounted" ? (
+						<DenteBadge tone="neutral">Ещё не пересчитано</DenteBadge>
+					) : deltaState.kind === "invalid" ? (
+						<DenteBadge tone="warning">Проверьте сумму</DenteBadge>
+					) : (
 						<DenteBadge
 							tone={
-								deltaKopecks === 0n
+								deltaState.kind === "exact"
 									? "success"
-									: deltaKopecks > 0n
+									: deltaState.kind === "surplus"
 										? "accent"
 										: "warning"
 							}
 						>
-							{deltaKopecks === 0n
+							{deltaState.kind === "exact"
 								? "Расхождения нет"
-								: deltaKopecks > 0n
+								: deltaState.kind === "surplus"
 									? `Излишек +${formatKopecksToRub(absDelta)}`
 									: `Недостача −${formatKopecksToRub(absDelta)}`}
 						</DenteBadge>
-					) : null}
+					)}
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

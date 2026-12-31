@@ -15,7 +15,10 @@ import {
 	type FiscalXReportResponse,
 } from "../../../services/cashboxApi.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
+import {
+	formatKopecksForInput,
+	parseNonNegativeRublesDraft,
+} from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
@@ -28,7 +31,6 @@ import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
 	formatKopecksToRub,
-	kopecksToRubles,
 } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterShiftSectionProps {
@@ -112,9 +114,13 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	const trimmedCashierName = cashierFullName.trim();
 	const countedCashParsed = parseNonNegativeRublesDraft(countedCashInput);
 	const isCountedCashInvalid = countedCashParsed.kind === "invalid";
+	const isCountedCashEmpty = countedCashParsed.kind === "empty";
 	const parsedCountedKopecks =
 		countedCashParsed.kind === "valid" ? countedCashParsed.kopecks : 0n;
-	const drawerDiffKopecks = isCountedCashInvalid ? null : parsedCountedKopecks - initialCashDrawerKopecks;
+	const drawerDiffKopecks =
+		isCountedCashInvalid || isCountedCashEmpty
+			? null
+			: parsedCountedKopecks - initialCashDrawerKopecks;
 	const absDrawerDiffKopecks =
 		drawerDiffKopecks === null
 			? 0n
@@ -500,14 +506,18 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								variant="secondary"
 								size="md"
 								data-testid="btn-match-drawer-cash"
-								onClick={() => setCountedCashInput(String(kopecksToRubles(Number(initialCashDrawerKopecks))))}
+								onClick={() => setCountedCashInput(formatKopecksForInput(initialCashDrawerKopecks))}
 								className="px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl text-xs font-semibold shrink-0"
 							>
 								{isCompactScreen ? "Совпадает" : "Совпадает с кассой"}
 							</DenteButton>
-							{drawerDiffKopecks === null ? (
+							{isCountedCashInvalid ? (
 								<span className="text-[var(--danger-ink)] text-xs font-medium shrink-0">
 									Проверьте сумму
+								</span>
+							) : isCountedCashEmpty ? (
+								<span className="text-[var(--ink-muted)] text-xs font-medium shrink-0">
+									Ещё не пересчитано
 								</span>
 							) : drawerDiffKopecks === 0n ? (
 								<span className="text-[var(--success-ink)] text-xs font-bold shrink-0">Сходится ✓</span>

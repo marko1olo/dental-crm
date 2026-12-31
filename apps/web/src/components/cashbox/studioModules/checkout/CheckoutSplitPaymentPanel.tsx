@@ -7,8 +7,11 @@
 
 import React, { useState } from "react";
 import { CreditCard, QrCode, Split, Banknote, Wallet, Gift, Sparkles } from "lucide-react";
-import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
+import { formatKopecksToRub } from "@dental/shared";
+import {
+	formatKopecksForInput,
+	parseNonNegativeRublesDraft,
+} from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
@@ -130,13 +133,13 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 		setFieldErrors((prev) => ({ ...prev, [field]: INVALID_MONEY_MSG }));
 	};
 
-	const splitCardDisplay = draftInputs.card ?? (splitCardKopecks > 0n ? String(kopecksToRubles(Number(splitCardKopecks))) : "");
-	const splitCashDisplay = draftInputs.cash ?? (splitCashKopecks > 0n ? String(kopecksToRubles(Number(splitCashKopecks))) : "");
-	const splitSbpDisplay = draftInputs.sbp ?? (splitSbpKopecks > 0n ? String(kopecksToRubles(Number(splitSbpKopecks))) : "");
-	const splitDepositDisplay = draftInputs.deposit ?? (splitDepositKopecks > 0n ? String(kopecksToRubles(Number(splitDepositKopecks))) : "");
-	const splitCertDisplay = draftInputs.certificate ?? (splitCertificateKopecks > 0n ? String(kopecksToRubles(Number(splitCertificateKopecks))) : "");
-	const splitBonusDisplay = draftInputs.bonus ?? (splitBonusKopecks > 0n ? String(kopecksToRubles(Number(splitBonusKopecks))) : "");
-	const splitCashReceivedDisplay = draftInputs.cashReceived ?? String(kopecksToRubles(Number(splitCashReceivedKopecks)));
+	const splitCardDisplay = draftInputs.card ?? (splitCardKopecks > 0n ? formatKopecksForInput(splitCardKopecks) : "");
+	const splitCashDisplay = draftInputs.cash ?? (splitCashKopecks > 0n ? formatKopecksForInput(splitCashKopecks) : "");
+	const splitSbpDisplay = draftInputs.sbp ?? (splitSbpKopecks > 0n ? formatKopecksForInput(splitSbpKopecks) : "");
+	const splitDepositDisplay = draftInputs.deposit ?? (splitDepositKopecks > 0n ? formatKopecksForInput(splitDepositKopecks) : "");
+	const splitCertDisplay = draftInputs.certificate ?? (splitCertificateKopecks > 0n ? formatKopecksForInput(splitCertificateKopecks) : "");
+	const splitBonusDisplay = draftInputs.bonus ?? (splitBonusKopecks > 0n ? formatKopecksForInput(splitBonusKopecks) : "");
+	const splitCashReceivedDisplay = draftInputs.cashReceived ?? formatKopecksForInput(splitCashReceivedKopecks);
 
 	return (
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3" data-testid="split-tender-panel">
