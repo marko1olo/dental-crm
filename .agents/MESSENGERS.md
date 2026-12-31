@@ -11,7 +11,12 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-31` (`HEAD = 7459eb43dd`, `DocsSync-Wave44` — `B434` `d90f4e5777` ✅ + `Audit21`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B442` `4d62d01a86` ✅ + `B453` WT + `Audit25-RO`):**
+> - **✅ Закрыто в `Wave45` (`B442` `4d62d01a86`):** `DECEASED` закрывает tasks/autopilot/outbox (`stopped_manual`/`skipped` по `CHECK`, батч `205`), `Retry-After` & TZ; **`telephonyPatientLookup.ts:194`** опровергнут `T.A.R.S.` (вызывает мн. ч. `findActivePatientsByPhoneInTx` `:83`, рекурсии не было!).
+> - **🟡 `communicationRoutes/**` (`allowClinicTokenWithoutStaff: true`):** в `HEAD = 58209cc9f0` `9/9` ещё `true`; в WT (**`B453`** в работе) **`4` закрыты (`false`)** (`chatUnlockHandlers`, `inboxOverviewHandlers`, `inboxSendHandlers`, `inboxThreadHandlers`) и **`5` остаются `true`** (`campaignConsentHandlers`, `templateRenderHandlers`, `chatLockHandlers`, `communicationTasksHandlers`, `messengerBridgeRoutes`).
+> - **🔴 Новое из `Audit25-RO` (`→ B451` WT):** `SettingsTelegramTab.tsx:39-41,66` создаёт module-scope `new QueryClient()` в обход `denteQueryClient` (риск утечки кэша при смене орг.) и зашивает `4 500 ₽` в `DEFAULT_TELEGRAM_PREVIEW_PATIENT:6-12`.
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 7459eb43dd`, `DocsSync-Wave44` — `B434` `d90f4e5777` ✅ + `Audit21`):**
 > - **✅ Закрыто в `Wave44` (`B434`, `18/18 mut`):** `Audit02 F-12` — rawBody HMAC верификация, Telegram `256KB` `bodyLimit`, VK SHA-256 replay skip.
 > - **🔴 Открыто из `Audit21`:** `inboxMessageSender.ts:103,182,193-208` (нет проверки `DECEASED`, хардкод `scope: "service"`, дубль события при `duplicate: true`); `9` файлов `communicationRoutes/**` с `allowClinicTokenWithoutStaff: true`; `audience.ts:575-642` (N+1 `resolveTelegramChatId` вне read TX); `deliveryPolicy.ts:292-310` (игнор `429 Retry-After`); `telephonyPatientLookup.ts:194` (см. `TELEPHONY_AND_PORTAL.md`, `B442`).
 >

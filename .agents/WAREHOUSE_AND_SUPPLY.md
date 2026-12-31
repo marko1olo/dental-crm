@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 7459eb43dd`, `DocsSync-Wave44` — `B417` `ebb07e337f` ✅ + `Audit22` `78.2 KB`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B443` `58209cc9f0` ✅ + `Audit25-RO` `All-on-4` N+1):**
+> - **✅ Закрыто в `Wave45` (`B443` `58209cc9f0`, `37` ф., `4/4 mut`, `HEAD`):** выжжены фейковые дефолты `134°C`/`2.15`/`passed`/`АК-01` в СанПиН + PG18 fleet, waybill advisory lock & BigInt НДС, `outerTx` `storno EXISTS`, BOM non-returnable refund + DMS `guaranteeLetterId` fallback, `actionTaskMaterializer` `maxPerDomain` guard. **`DDL 0365+` из `B443`:** `stock_batches.expiration_date NULLABLE`, `lab_orders.treatment_item_id`.
+> - **🔴 Новое из `Audit25-RO` (`ROT-IMPLANT-ALLON4-98-SQL`, `→ B454`):** `deductImplantScrew.ts:108` + `fefoDeductionCore.ts:22,70,111` дают `28` SQL из `~94–98` (дубль `FOR UPDATE` на `inventory_items`, `5× clinicTimeZone`, повторный `SELECT stock_batches`) → группировать по `inventoryItemId` и передавать `clinicTz` (цель `<=30–35` SQL суммарно).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 7459eb43dd`, `DocsSync-Wave44` — `B417` `ebb07e337f` ✅ + `Audit22` `78.2 KB`):*
 > - **✅ Закрыто в `Wave44` (`B417` `ebb07e337f`, `14/14 mut`, запушено в `origin/main`!):** автозаполнение СанПиН переведено на черновики с advisory lock и дедупом (вместо `"passed"`/`134°C`), `Lab FSM expressMode` + UUIDv7 + `-REM-seq`. *(Хвосты `B417` SanPiN/signing → **`B443`**; **новый UX-хвост из сдачи `B417`:** в **`RetroactiveBatchTable`** после перевода автозаполнения месяца на `draft` оператору нужна пакетная кнопка «Подтвердить параметры цикла»!)*
 > - **🔴 Открыто из `Audit22` (Склад/BOM, ЗТЛ, СанПиН):**
 >   - **Critical:** `useSanPinBatchActions.ts:41-69,122,144-160,171` + `createAutoclaveBatchCycleHandler.ts:116-117` + `shiftCloseAutoclaveSaver.ts:56-62` (живой симулятор `"passed"`/`134°C`/`2.15`/`5`/`kraft_pouch`); `inventorySupplierInvoicesTable.ts:48-55` (нет `UNIQUE(organization_id, invoice_number, supplier_name)` в `DDL 0365+`!) + `invoiceStatusAndApproval.ts:86-98,507-513` (нет advisory lock, рассинхрон НДС).

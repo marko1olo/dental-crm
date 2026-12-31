@@ -1,6 +1,10 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `Audit22` `78.2 KB`):**
+> **Срез `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B443` `58209cc9f0` ✅, `B448` `da5cd24a94` ✅ + `Audit25-RO`):**
+> - **✅ Закрыто в `Wave45`:** `B443` (`58209cc9f0`: потоковый `yauzl` ZIP64 + Zip-Slip abort, `hashtextextended` & `16 MB` preview, `actionTaskMaterializer` `maxPerDomain` guard); `B448` (`da5cd24a94`: снят `clinicToken` с роутов `imaging*`/`fileModules*`, остаток тест `diagnocatIntegration.test.ts:32`).
+> - **🔴 Открыто (`B443` + `Audit25-RO`):** **`DDL 0365+`** (`unmatched_imaging_inbox`, `clinical_ops_tasks`, `imaging_instances UNIQUE`); подключение **`requestPhotoTriageClassification`** (`modelManifestClient.ts:526` → живой `aiModelsSyncRoutes.ts:112`) + готового **`PhotoTriageBadge.tsx:1-130`** в `ClinicalPhotoProtocolModal.tsx` (`→ B452`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `Audit22` `78.2 KB`):*
 > - **🔴 Открыто из `Audit22`:** **`imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)`** (DDL `0365+`); `actionTaskMaterializer` (при `>100` авто-закрывает лишние, только `4/12+` детекторов); `archiveInspector` (нет ZIP64 + `finishOk()` при ошибке); `studyIngestCore` (32 МБ превью).
 > - **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit22`):** `scpServerEngine.ts`, `directoryWatcher.ts`, `nonZipArchiveInspector.ts`, `ingestPipeline.ts`, `fioMatcher.ts`, `actionTaskMaterializer` scheduling, `0` `readFileSync` и `0` `autoCreateDraftIfNotFound: true` в прод `dicom/`+`imaging/`.
 >
