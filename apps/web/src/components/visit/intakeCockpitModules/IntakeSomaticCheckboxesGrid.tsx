@@ -195,8 +195,8 @@ export function IntakeSomaticCheckboxesGrid({
 						size={16}
 						className={
 							state.isHealthyNorm
-								? "text-emerald-600 dark:text-emerald-400 shrink-0"
-								: "text-amber-600 dark:text-amber-400 shrink-0"
+								? "text-[var(--ok-fg)] shrink-0"
+								: "text-[var(--warn-fg)] shrink-0"
 						}
 					/>
 					<span className="text-xs font-bold text-[var(--ink)]">
@@ -207,14 +207,15 @@ export function IntakeSomaticCheckboxesGrid({
 				<DenteButton
 					type="button"
 					variant="secondary"
+					aria-pressed={state.isHealthyNorm}
 					onClick={onApplyHealthyNorm}
 					className={`max-md:min-h-[44px] ${
 						state.isHealthyNorm
-							? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700"
-							: "text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+							? "bg-[var(--ok-bg)] hover:opacity-90 text-[var(--ok-fg)] border-[var(--ok-fg)]/70"
+							: "bg-[var(--paper)] text-[var(--ok-fg)] border-[var(--ok-fg)]/45"
 					}`}
 					data-testid="btn-intake-somatic-norm-one-click"
-					leftIcon={<Check className="w-4 h-4 shrink-0" />}
+					leftIcon={<Check className="w-4 h-4 shrink-0 text-current" />}
 				>
 					<span>Соматически здоров / Норма</span>
 				</DenteButton>
@@ -234,12 +235,13 @@ export function IntakeSomaticCheckboxesGrid({
 							type="button"
 							variant="secondary"
 							multiline
+							aria-pressed={isSelected}
 							onClick={() => onToggleQuickChip(chip.id)}
 							className={`max-md:min-h-[44px] py-2 px-3 text-xs justify-between text-left ${
 								isSelected
 									? chip.riskLevel === "critical"
-										? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700"
-										: "bg-amber-600 hover:bg-amber-700 text-white border-amber-700"
+										? "bg-[var(--bad-bg)] hover:opacity-90 text-[var(--bad-fg)] border-[var(--bad-fg)]/70"
+										: "bg-[var(--warn-bg)] hover:opacity-90 text-[var(--warn-fg)] border-[var(--warn-fg)]/70"
 									: "bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`intake-somatic-toggle-${chip.id}`}
@@ -248,7 +250,7 @@ export function IntakeSomaticCheckboxesGrid({
 							<span className="flex items-center justify-between gap-2 w-full min-w-0">
 								<span className="leading-tight break-words">{chip.label}</span>
 								{isSelected ? (
-									<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+									<AlertTriangle className="w-3.5 h-3.5 shrink-0 text-current" />
 								) : (
 									<span className="w-3.5 h-3.5 rounded border border-[var(--line)] shrink-0" />
 								)}
@@ -268,15 +270,16 @@ export function IntakeSomaticCheckboxesGrid({
 							type="button"
 							variant="secondary"
 							size="sm"
+							aria-pressed={isSelected}
 							onClick={() => onToggleAllergen(allergen.id)}
-							className={`max-md:min-h-[44px] text-[11px] ${
+							className={`max-md:min-h-[44px] text-xs ${
 								isSelected
-									? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700"
+									? "bg-[var(--bad-bg)] hover:opacity-90 text-[var(--bad-fg)] border-[var(--bad-fg)]/70"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid={`intake-allergen-toggle-${allergen.id}`}
 							title={allergen.tradeNamesHint || allergen.name}
-							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0" /> : undefined}
+							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0 text-current" /> : undefined}
 						>
 							<span>{allergen.name}</span>
 						</DenteButton>
@@ -291,15 +294,16 @@ export function IntakeSomaticCheckboxesGrid({
 							type="button"
 							variant="secondary"
 							size="sm"
+							aria-pressed={isSelected}
 							onClick={() => onToggleStopFactor(factor.id)}
-							className={`max-md:min-h-[44px] text-[11px] ${
+							className={`max-md:min-h-[44px] text-xs ${
 								isSelected
-									? "bg-amber-600 hover:bg-amber-700 text-white border-amber-700"
+									? "bg-[var(--warn-bg)] hover:opacity-90 text-[var(--warn-fg)] border-[var(--warn-fg)]/70"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid={`intake-stop-factor-toggle-${factor.id}`}
 							title={factor.hint || factor.label}
-							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0" /> : undefined}
+							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0 text-current" /> : undefined}
 						>
 							<span>{factor.shortBadge || factor.label}</span>
 						</DenteButton>

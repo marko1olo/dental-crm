@@ -84,17 +84,17 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 			}}
 			className={`radiology-clinical-hud flex flex-col font-sans transition-all duration-200 ${className}`}
 		>
-			{/* HUD Header Banner (EzDent-i Green/Jade Badge) */}
+			{/* HUD Header Banner (Darkroom high-contrast jade badge) */}
 			<div
 				style={{
-					backgroundColor: "rgba(16, 185, 129, 0.92)",
-					border: "1px solid rgba(5, 150, 105, 0.8)",
+					backgroundColor: "var(--palette-teal-700)",
+					border: "1px solid var(--palette-teal-800)",
 					boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
 				}}
 				className="flex items-center justify-between px-2.5 py-1 rounded-t-md text-white font-bold text-[11px]"
 			>
 				<div className="flex items-center gap-1.5">
-					<Activity size={13} className="text-white" />
+					<Activity size={13} className="text-current shrink-0" />
 					<span data-testid="hud-modality-label">{modalityLabel}</span>
 				</div>
 
@@ -103,12 +103,12 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={() => setIsCollapsed((prev) => !prev)}
-						className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white"
+						className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-[var(--palette-teal-800)] hover:text-white"
 						title={isCollapsed ? "Развернуть телеметрию" : "Свернуть телеметрию"}
 						aria-label={isCollapsed ? "Развернуть телеметрию" : "Свернуть телеметрию"}
 						data-testid="hud-collapse-btn"
 					>
-						{isCollapsed ? <ChevronDown size={13} className="shrink-0" /> : <ChevronUp size={13} className="shrink-0" />}
+						{isCollapsed ? <ChevronDown size={13} className="text-current shrink-0" /> : <ChevronUp size={13} className="text-current shrink-0" />}
 					</DenteButton>
 
 					{onToggleFullscreen && (
@@ -116,12 +116,12 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onToggleFullscreen}
-							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white ml-0.5"
+							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-[var(--palette-teal-800)] hover:text-white ml-0.5"
 							title={isFullscreen ? "Выйти из полноэкранного режима (Esc)" : "Полноэкранный режим (F)"}
 							aria-label={isFullscreen ? "Выйти из полноэкранного режима" : "Полноэкранный режим"}
 							data-testid="hud-fullscreen-btn"
 						>
-							{isFullscreen ? <Minimize2 size={13} className="shrink-0" /> : <Maximize2 size={13} className="shrink-0" />}
+							{isFullscreen ? <Minimize2 size={13} className="text-current shrink-0" /> : <Maximize2 size={13} className="text-current shrink-0" />}
 						</DenteButton>
 					)}
 
@@ -130,12 +130,12 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onClose}
-							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-emerald-600 hover:text-white ml-0.5"
+							className="h-5 min-h-0 px-1 py-0.5 rounded text-white hover:bg-[var(--palette-teal-800)] hover:text-white ml-0.5"
 							title="Закрыть (Esc)"
 							aria-label="Закрыть телеметрию"
 							data-testid="hud-close-btn"
 						>
-							<X size={13} className="shrink-0" />
+							<X size={13} className="text-current shrink-0" />
 						</DenteButton>
 					)}
 				</div>

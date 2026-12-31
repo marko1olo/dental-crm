@@ -72,9 +72,9 @@ export function ConsentScopeMismatchBanner({
 					size="sm"
 					onClick={onFormAddendumConsent}
 					data-testid="btn-create-addendum-consent"
-					className="vct-btn vct-btn-primary bg-amber-600 hover:bg-amber-700 border-amber-700 text-white font-bold"
+					className="vct-btn vct-btn-primary font-bold"
 					title="Сформировать дополнительное согласие на новые процедуры и отправить на печать"
-					leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
+					leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-current" />}
 				>
 					<span>{mismatch.suggestedActionLabel}</span>
 				</DenteButton>

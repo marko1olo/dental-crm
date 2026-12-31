@@ -32,10 +32,10 @@ export function DeliveryTemplateVariables({
 					data-testid={`comm-template-var-${v.key}`}
 					title={v.phi ? `${v.label} · пример: ${v.example} · медицинские данные` : `${v.label} · пример: ${v.example}`}
 					onClick={() => insertTemplateVariable(v.key)}
-					className={v.phi ? "border-amber-500/40 bg-amber-500/10" : ""}
+					className={v.phi ? "border-[var(--warn-fg)]/70 bg-[var(--warn-bg)] text-[var(--warn-fg)]" : ""}
 				>
 					<span>{`{${v.key}}`}</span>
-					<span className="quick-chip__label text-[var(--ink-muted)]">
+					<span className={`quick-chip__label ${v.phi ? "text-[var(--warn-fg)]" : "text-[var(--ink-muted)]"}`}>
 						{v.label}
 						{v.phi ? " · мед." : ""}
 					</span>

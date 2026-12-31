@@ -19,8 +19,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
 	VisitServiceBillingWidget,
 	DEFAULT_CHAIRSIDE_SERVICES,
+	DOCTOR_DISCOUNT_PRESETS,
 	type VisitBillingServiceItem,
 } from "../VisitServiceBillingWidget.js";
+import { DoctorDiscountPresetsList } from "../billing/DoctorDiscountPresetsList.js";
 import {
 	validateBuyerInn54Fz,
 	validate54FzBuyerInn,
@@ -93,20 +95,31 @@ describe("VisitServiceBillingWidget — Chairside Billing & Inline Price Editing
 		assert.ok(html.includes('data-testid="input-unit-price-serv-test-1"'), "Must have price input");
 	});
 
-	it("renders doctor autonomy discount bar with 1-click presets", () => {
+	it("renders doctor autonomy discount bar with preset buttons in popover content", () => {
 		const html = renderToStaticMarkup(
 			createElement(VisitServiceBillingWidget, {
 				doctorName: "Д-р Петров В.И.",
 			})
 		);
 
-		assert.ok(html.includes("Свобода скидок врача"), "Must render doctor discount bar");
-		assert.ok(html.includes("100% Гарантия / Переделка"), "Must have 100% warranty preset");
-		assert.ok(html.includes("50% Персонал"), "Must have 50% staff preset");
-		assert.ok(html.includes("20% Партнёр"), "Must have 20% partner preset");
-		assert.ok(html.includes("10% Постоянный"), "Must have 10% regular patient preset");
-		assert.ok(html.includes("5% Пенс/Утро"), "Must have 5% morning/pensioner preset");
-		assert.ok(html.includes("0% Без скидки"), "Must have 0% reset preset");
+		assert.ok(html.includes('data-testid="chip-doctor-discount"'), "Must render doctor discount popover trigger");
+		assert.ok(html.includes("Скидка: 0%"), "Must render default discount trigger label");
+
+		const presetsHtml = renderToStaticMarkup(
+			createElement(DoctorDiscountPresetsList, {
+				isGlobalWarranty100: false,
+				globalDiscountPercent: 0,
+				onSelectPreset: () => undefined,
+			})
+		);
+
+		assert.ok(presetsHtml.includes("100% Гарантия / Переделка"), "Must have 100% warranty preset");
+		assert.ok(presetsHtml.includes("50% Персонал"), "Must have 50% staff preset");
+		assert.ok(presetsHtml.includes("20% Партнёр"), "Must have 20% partner preset");
+		assert.ok(presetsHtml.includes("10% Постоянный"), "Must have 10% regular patient preset");
+		assert.ok(presetsHtml.includes("5% Пенс/Утро"), "Must have 5% morning/pensioner preset");
+		assert.ok(presetsHtml.includes("0% Без скидки"), "Must have 0% reset preset");
+		assert.equal(DOCTOR_DISCOUNT_PRESETS.some((p) => p.percent === 100), true, "Preset catalog must include 100% warranty");
 	});
 
 	it("renders per-service warranty toggle button", () => {

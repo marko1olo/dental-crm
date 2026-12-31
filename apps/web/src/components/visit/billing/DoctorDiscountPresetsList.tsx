@@ -32,20 +32,21 @@ export const DoctorDiscountPresetsList: React.FC<DoctorDiscountPresetsListProps>
 						type="button"
 						variant={isSelected ? "primary" : "secondary"}
 						size="sm"
+						aria-pressed={isSelected}
 						onClick={() => onSelectPreset(preset.percent, preset.reason)}
 						title={preset.reason ? `Применить скидку: ${preset.reason}` : "Сбросить скидку"}
-						className={`h-7 px-2.5 justify-between w-full text-left whitespace-nowrap ${
+						className={`px-2.5 justify-between w-full text-left whitespace-nowrap ${
 							isSelected
 								? preset.percent === 100
-									? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
-									: "bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
+									? "bg-[var(--ok-bg)] hover:opacity-90 border-[var(--ok-fg)]/70 text-[var(--ok-fg)] shadow-2xs"
+									: "bg-[var(--warn-bg)] hover:opacity-90 border-[var(--warn-fg)]/70 text-[var(--warn-fg)] shadow-2xs"
 								: "bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
 						}`}
 						data-testid={`btn-discount-preset-${preset.percent}`}
-						rightIcon={isSelected ? <Check className="w-3 h-3 shrink-0" /> : undefined}
+						rightIcon={isSelected ? <Check className="w-3 h-3 shrink-0 text-current" /> : undefined}
 					>
 						<span className="flex items-center gap-1.5">
-							{preset.percent === 100 ? <ShieldCheck className="w-3 h-3 shrink-0" /> : <Zap className="w-3 h-3 shrink-0" />}
+							{preset.percent === 100 ? <ShieldCheck className="w-3 h-3 shrink-0 text-current" /> : <Zap className="w-3 h-3 shrink-0 text-current" />}
 							<span>{preset.label}</span>
 						</span>
 					</DenteButton>

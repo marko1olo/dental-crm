@@ -17,15 +17,15 @@ export const WarehousePackageResultAlert: React.FC<WarehousePackageResultAlertPr
 		<div
 			className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 min-w-0 ${
 				lastResult.isOverdraft
-					? "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
-					: "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+					? "bg-[var(--warn-bg)] border-[var(--warn-fg)]/45 text-[var(--warn-fg)]"
+					: "bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ok-fg)]"
 			}`}
 			data-testid="warehouse-writeoff-last-result"
 		>
 			{lastResult.isOverdraft ? (
-				<AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+				<AlertTriangle size={15} className="text-current shrink-0" />
 			) : (
-				<CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+				<CheckCircle2 size={15} className="text-current shrink-0" />
 			)}
 			<span className="font-semibold truncate min-w-0">{lastResult.toastMessage}</span>
 		</div>

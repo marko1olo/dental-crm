@@ -9,6 +9,7 @@ export interface PatientRecallsTaskCallCardProps {
 	readonly candidate: PatientRecallRecord;
 	readonly taskType: ClinicalTaskCallType;
 	readonly isScriptActive: boolean;
+	readonly initialMenuOpen?: boolean | undefined;
 	readonly onToggleScript: () => void;
 	readonly onWhatsApp: (candidate: PatientRecallRecord) => void;
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
@@ -20,13 +21,14 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 	candidate,
 	taskType,
 	isScriptActive,
+	initialMenuOpen = false,
 	onToggleScript,
 	onWhatsApp,
 	onTelegram,
 	onBook,
 	onStatusUpdate,
 }) => {
-	const [isMenuOpen, setIsMenuOpen] = useState(false);
+	const [isMenuOpen, setIsMenuOpen] = useState(initialMenuOpen);
 	const menuRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -141,7 +143,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 									void onWhatsApp(candidate);
 								}}
 								data-testid={`btn-call-wa-${candidate.id}`}
-								leftIcon={<MessageCircle size={15} className="text-[var(--success-ink,#10b981)] shrink-0" />}
+								leftIcon={<MessageCircle size={15} className="text-[var(--ok-fg)] shrink-0" />}
 							>
 								WhatsApp сообщение
 							</DenteButton>
@@ -158,7 +160,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 									void onTelegram(candidate);
 								}}
 								data-testid={`btn-call-tg-${candidate.id}`}
-								leftIcon={<Send size={15} className="text-[var(--info-ink,#0284c7)] shrink-0" />}
+								leftIcon={<Send size={15} className="text-[var(--info-fg)] shrink-0" />}
 							>
 								Telegram сообщение
 							</DenteButton>
@@ -175,7 +177,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 									onToggleScript();
 								}}
 								data-testid={`btn-call-script-${candidate.id}`}
-								leftIcon={<Lightbulb size={15} className="text-[var(--warning-ink,#f59e0b)] shrink-0" />}
+								leftIcon={<Lightbulb size={15} className="text-[var(--warn-fg)] shrink-0" />}
 							>
 								{isScriptActive ? "Скрыть скрипт" : "Речевой скрипт"}
 							</DenteButton>
@@ -188,7 +190,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 								size="sm"
 								role="menuitem"
 								fullWidth
-								className="justify-start text-left px-3 py-2 font-medium text-[var(--success-ink,#10b981)]"
+								className="justify-start text-left px-3 py-2 font-medium text-[var(--ok-fg)]"
 								onClick={() => {
 									setIsMenuOpen(false);
 									onStatusUpdate(candidate.id, "scheduled");

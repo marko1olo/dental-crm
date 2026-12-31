@@ -5,7 +5,7 @@
 
 import { CheckSquare, MessageSquare, Square } from "lucide-react";
 import React from "react";
-import { formatWhatsAppUrl, rublesToKopecks, sanitizeTelHref } from "@dental/shared";
+import { formatWhatsAppUrl, parseStrictRublesToKopecks, sanitizeTelHref } from "@dental/shared";
 import type { Lead } from "../../../store/leadsStore";
 import { useAppStore } from "../../../store/appStore";
 import { formatLeadWhatsAppMessage } from "../card/leadCardFormatters";
@@ -138,7 +138,7 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 			render: (lead) => (
 				<div className="expanded-focus-table-notes" title={lead.notes || ""}>
 					{lead.status === "trash" && lead.dropReason && (
-						<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/30 mr-1 shrink-0">
+						<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/40 mr-1 shrink-0">
 							Срыв: {lead.dropReason}
 						</span>
 					)}
@@ -182,16 +182,20 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 			key: "revenue",
 			header: "Выручка",
 			align: "right",
-			render: (lead) =>
-				lead.expectedRevenue ? (
+			render: (lead) => {
+				const kopecks = lead.expectedRevenue !== undefined && lead.expectedRevenue !== null && lead.expectedRevenue !== ""
+					? parseStrictRublesToKopecks(lead.expectedRevenue)
+					: null;
+				return kopecks !== null ? (
 					<DenteMoney
-						kopecks={rublesToKopecks(Number(lead.expectedRevenue))}
+						kopecks={kopecks}
 						size="xs"
 						className="font-semibold"
 					/>
 				) : (
 					<span className="text-[var(--muted)]">—</span>
-				),
+				);
+			},
 		},
 		{
 			key: "actions",

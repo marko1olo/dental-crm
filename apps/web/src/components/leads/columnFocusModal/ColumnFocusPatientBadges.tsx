@@ -46,7 +46,7 @@ export const ColumnFocusPatientBadges: React.FC<
 				</div>
 			)}
 			{lead.status === "trash" && dropReasonMatch && (
-				<div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-500 bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 rounded">
+				<div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--bad-fg)] bg-[var(--bad-bg)] border border-[var(--bad-fg)]/40 px-1.5 py-0.5 rounded">
 					<span>Срыв: {dropReasonMatch}</span>
 				</div>
 			)}

@@ -605,7 +605,7 @@ export function PatientNotificationCenter({
 								Центр уведомлений
 							</h3>
 							{unreadCount > 0 && (
-								<span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-rose-500 text-white shrink-0">
+								<span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/40 shrink-0">
 									{unreadCount}
 								</span>
 							)}
@@ -778,17 +778,17 @@ export function PatientNotificationCenter({
 								<div
 									className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
 										item.priority === "critical"
-											? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25"
+											? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/30"
 											: item.category === "patient_reply"
 												? item.priority === "urgent"
 													? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/25"
 													: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/25"
 												: item.category === "call"
-													? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25"
+													? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/30"
 													: item.category === "whatsapp"
-														? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+														? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30"
 														: item.category === "financial"
-															? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25"
+															? "bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)]"
 															: "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-ring)]"
 									}`}
 								>

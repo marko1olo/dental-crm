@@ -36,14 +36,15 @@ export const MobileShowcaseBottomActions: React.FC<
 				<DenteButton
 					type="button"
 					variant="secondary"
+					aria-pressed={attachedTo043}
 					onClick={onToggleAttach}
 					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs ${
 						attachedTo043
-							? "bg-emerald-600 text-white shadow-md border-emerald-400 hover:bg-emerald-600"
+							? "bg-[var(--ok-bg)] text-[var(--ok-fg)] shadow-md border-[var(--ok-fg)]/70 hover:opacity-90"
 							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-attach-protocol-043"
-					leftIcon={attachedTo043 ? <Check size={16} /> : <FileText size={16} />}
+					leftIcon={attachedTo043 ? <Check size={16} className="text-current shrink-0" /> : <FileText size={16} className="text-current shrink-0" />}
 				>
 					<span>
 						{attachedTo043 ? "В медкарте приёма" : "+ В медкарту приёма"}
