@@ -119,6 +119,7 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 ];
 
 const STAFF_REQUIRED_WRITE_PROBES: readonly RouteProbe[] = [
+	{ label: "telegram account verify-2fa", method: "POST", url: "/api/telegram/account/verify-2fa", payload: {} },
 	{ label: "lab orders create", method: "POST", url: "/api/lab/orders", payload: {} },
 	{ label: "lab orders put", method: "PUT", url: `/api/lab/orders/${DUMMY_UUID}`, payload: {} },
 	{ label: "lab orders delete", method: "DELETE", url: `/api/lab/orders/${DUMMY_UUID}` },

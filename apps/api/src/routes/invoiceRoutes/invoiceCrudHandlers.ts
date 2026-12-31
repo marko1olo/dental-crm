@@ -16,7 +16,8 @@ export {
 };
 
 const INVOICE_CRUD_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const INVOICE_CRUD_WRITE_AUTH_OPTIONS = {

@@ -161,9 +161,27 @@ const verifyPepSmsSchema = z
 	})
 	.strict();
 
+function canonicalPhoneDigitsForMatch(raw: string): string {
+	const digits = raw.replace(/\D/g, "");
+	if (digits.length === 11 && digits.startsWith("8")) {
+		return `7${digits.slice(1)}`;
+	}
+	return digits;
+}
+
+class PepSmsRouteError extends Error {
+	constructor(
+		public readonly statusCode: 400 | 403 | 404,
+		public readonly body: Record<string, unknown>,
+	) {
+		super(String(body.message ?? "PEP SMS error"));
+	}
+}
+
 export async function register(app: FastifyInstance) {
 	const signatureAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 	const signaturePermission = { anyOf: ["clinical.write", "patients.write"] } as const;
 
@@ -177,26 +195,49 @@ export async function register(app: FastifyInstance) {
 		permission: signaturePermission,
 		idempotency: "optional_header",
 		authOptions: signatureAuthOptions,
+		onHandlerError: (err, reply) => {
+			if (err instanceof PepSmsRouteError) {
+				void reply.code(err.statusCode).send(err.body);
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
 			const parseResult = sendPepSmsSchema.safeParse(req.body);
 			if (!parseResult.success) {
-				return reply.code(400).send(apiError("Некорректные параметры запроса СМС-кода"));
+				throw new PepSmsRouteError(400, apiError("Некорректные параметры запроса СМС-кода"));
 			}
 
 			const { patientId, phone, documentId } = parseResult.data;
 			const cleanPhone = normalizeOtpPhone(phone);
 			if (cleanPhone.replace(/\D/g, "").length < 6) {
-				return reply.code(400).send(apiError("Некорректный номер телефона пациента"));
+				throw new PepSmsRouteError(400, apiError("Некорректный номер телефона пациента"));
 			}
 
 			const patient = await getPatientByIdFromDb(orgId, patientId, tx);
 			if (!patient) {
-				return reply.code(404).send(apiError("Пациент не найден"));
+				throw new PepSmsRouteError(404, apiError("Пациент не найден"));
 			}
+			const storedPatientPhone = patient.phone?.trim() ?? "";
+			const storedPhoneDigits = canonicalPhoneDigitsForMatch(storedPatientPhone);
+			const requestedPhoneDigits = canonicalPhoneDigitsForMatch(cleanPhone);
+			if (storedPhoneDigits.length < 6) {
+				throw new PepSmsRouteError(
+					400,
+					apiError("В карте пациента не указан номер телефона для отправки СМС-кода ПЭП."),
+				);
+			}
+			if (requestedPhoneDigits !== storedPhoneDigits) {
+				throw new PepSmsRouteError(403, {
+					error: "PhoneMismatch",
+					message: "Номер телефона не совпадает с номером в карте пациента.",
+				});
+			}
+			const verifiedPatientPhone = normalizeOtpPhone(storedPatientPhone);
 			if (documentId) {
 				const doc = await getDocumentById(orgId, documentId, tx);
 				if (!doc || doc.patientId !== patientId) {
-					return reply.code(404).send(apiError("Документ пациента не найден"));
+					throw new PepSmsRouteError(404, apiError("Документ пациента не найден"));
 				}
 			}
 
@@ -205,7 +246,7 @@ export async function register(app: FastifyInstance) {
 				tx,
 				organizationId: orgId,
 				patientId,
-				phone: cleanPhone,
+				phone: verifiedPatientPhone,
 				clinicId: undefined,
 				documentId,
 				dedupeScopeKey: documentId || patientId,

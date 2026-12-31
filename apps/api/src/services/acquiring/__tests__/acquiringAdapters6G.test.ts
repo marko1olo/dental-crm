@@ -381,7 +381,13 @@ function createInMemoryTxHarness(
 					buildChain(rows.filter((r) => evalDrizzlePredicate(cond, r)), projection),
 				orderBy: () => chain,
 				for: () => chain,
-				limit: (n: number) => Promise.resolve(projectRows(rows, projection).slice(0, n)),
+				limit: (n: number) => {
+					const limitedChain = Object.assign(
+						Promise.resolve(projectRows(rows, projection).slice(0, n)),
+						{ for: () => Promise.resolve(projectRows(rows, projection).slice(0, n)) },
+					);
+					return limitedChain;
+				},
 				then: (
 					resolve: (val: Array<Record<string, unknown>>) => unknown,
 					reject?: (err: unknown) => unknown,

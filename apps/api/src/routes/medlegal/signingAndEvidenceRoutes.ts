@@ -22,6 +22,7 @@ import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	generatedDocuments,
+	organizations,
 	patients,
 	signingPackets,
 } from "../../db/schema.js";
@@ -56,6 +57,14 @@ const documentIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
 const publicTokenParamsSchema = z
 	.object({ token: z.string().trim().min(8).max(256) })
 	.strict();
+
+const REMOTE_OTP_REQUIRED_CHANNELS = new Set<string>([
+	"sms_link",
+	"vk_miniapp",
+	"telegram_miniapp",
+	"max_miniapp",
+	"patient_portal",
+]);
 
 function handleMedLegalError(err: unknown, reply: FastifyReply): boolean {
 	if (err instanceof MedLegalDomainError) {
@@ -557,6 +566,13 @@ export async function registerSigningAndEvidenceRoutes(
 						return { kind: "missing_phone" as const };
 					}
 
+					const [orgRow] = await tx
+						.select({ name: organizations.name })
+						.from(organizations)
+						.where(eq(organizations.id, routeRes.organizationId))
+						.limit(1);
+					const clinicBrand = orgRow?.name?.trim() || "";
+
 					const otpRes = await issuePepSmsOtpInTx({
 						tx,
 						organizationId: routeRes.organizationId,
@@ -569,7 +585,9 @@ export async function registerSigningAndEvidenceRoutes(
 						purpose: "pep_sign_packet",
 						enforceCooldown: true,
 						smsBody: (code) =>
-							`Код подтверждения пакета документов DENTE: ${code}. Действителен 10 минут.`,
+							clinicBrand
+								? `Код подтверждения пакета документов ${clinicBrand}: ${code}. Действителен 10 минут.`
+								: `Код подтверждения пакета документов: ${code}. Действителен 10 минут.`,
 					});
 
 					if (otpRes.status === "rate_limited") {
@@ -710,17 +728,23 @@ export async function registerSigningAndEvidenceRoutes(
 
 					if (!patient) return { kind: "not_found" as const };
 
+					const trimmedOtpCode = parsedBody.data.otpCode?.trim() || "";
+					const requiresRemoteOtp = REMOTE_OTP_REQUIRED_CHANNELS.has(packet.channel);
+					if (requiresRemoteOtp && !trimmedOtpCode) {
+						return { kind: "otp_required" as const };
+					}
+
 					let otpId: string | null = null;
 					let otpOutboxId: string | null = null;
 					let otpPhone: string | null = patient.phone ?? null;
 					let otpCodeHash: string | null = null;
 
-					if (parsedBody.data.otpCode) {
+					if (trimmedOtpCode) {
 						const otpOutcome = await verifyPepOtpInTx({
 							tx,
 							organizationId: routeRes.organizationId,
 							patientId: packet.patientId,
-							enteredCode: parsedBody.data.otpCode,
+							enteredCode: trimmedOtpCode,
 							targetEntityType: "signing_packet",
 							targetEntityId: packet.id,
 							consume: true,
@@ -736,6 +760,47 @@ export async function registerSigningAndEvidenceRoutes(
 						return { kind: "missing_proof" as const };
 					}
 
+					const expectedDocIds = [...new Set(packet.documentIdsJson)];
+					if (expectedDocIds.length === 0) {
+						return {
+							kind: "invalid_documents" as const,
+							message: "Пакет подписания не содержит документов.",
+						};
+					}
+					const docs = await tx
+						.select()
+						.from(generatedDocuments)
+						.where(
+							and(
+								eq(generatedDocuments.organizationId, routeRes.organizationId),
+								inArray(generatedDocuments.id, expectedDocIds),
+							),
+						)
+						.orderBy(asc(generatedDocuments.id))
+						.for("update");
+
+					if (docs.length !== expectedDocIds.length) {
+						return {
+							kind: "invalid_documents" as const,
+							message: "Один или несколько документов пакета не найдены.",
+						};
+					}
+					const blockedDoc = docs.find(
+						(d) =>
+							d.patientId !== packet.patientId ||
+							d.status === "voided" ||
+							d.status === "cancelled",
+					);
+					if (blockedDoc) {
+						return {
+							kind: "invalid_documents" as const,
+							message:
+								blockedDoc.patientId !== packet.patientId
+									? "Документ в пакете относится к другому пациенту."
+									: "Аннулированный или отменённый документ нельзя подписать.",
+						};
+					}
+
 					const signerRole =
 						packet.signerRole === "legal_representative"
 							? ("legal_representative" as const)
@@ -747,11 +812,15 @@ export async function registerSigningAndEvidenceRoutes(
 						signerRole,
 					);
 
-					if (
+					const isInPersonChannel =
+						packet.channel === "in_clinic_kiosk" ||
+						packet.channel === "paper_scan";
+					const canEstablishAgreement =
 						!agreement &&
 						parsedBody.data.acceptPepAgreement &&
-						otpPhone
-					) {
+						Boolean(otpPhone) &&
+						(isInPersonChannel || Boolean(otpId));
+					if (canEstablishAgreement && otpPhone) {
 						agreement = await createOrGetPepAgreementInTx(tx, {
 							organizationId: routeRes.organizationId,
 							body: {
@@ -759,31 +828,14 @@ export async function registerSigningAndEvidenceRoutes(
 								representativeId: packet.representativeId ?? null,
 								signerRole,
 								trustedPhoneE164: otpPhone,
-								establishedVia:
-									packet.channel === "patient_portal"
-										? "portal_confirmed"
-										: "in_clinic_passport",
+								establishedVia: isInPersonChannel
+									? "in_clinic_passport"
+									: "portal_confirmed",
 								agreementVersion:
 									parsedBody.data.pepAgreementVersion ?? "v1.0-63fz",
 							},
 						});
 					}
-
-					const docs =
-						packet.documentIdsJson.length > 0
-							? await tx
-									.select()
-									.from(generatedDocuments)
-									.where(
-										and(
-											eq(
-												generatedDocuments.organizationId,
-												routeRes.organizationId,
-											),
-											inArray(generatedDocuments.id, packet.documentIdsJson),
-										),
-									)
-							: [];
 
 					const now = new Date();
 					const signedAtIso = now.toISOString();
@@ -879,6 +931,18 @@ export async function registerSigningAndEvidenceRoutes(
 				return reply.code(409).send({
 					error: "SigningPacketUnavailable",
 					message: `Пакет уже обработан или истёк (статус: ${signedResult.status}).`,
+				});
+			}
+			if (signedResult.kind === "otp_required") {
+				return reply.code(400).send({
+					error: "OtpRequiredForRemoteChannel",
+					message: "Для дистанционного подписания пакета документов требуется подтверждение по SMS-коду ПЭП.",
+				});
+			}
+			if (signedResult.kind === "invalid_documents") {
+				return reply.code(409).send({
+					error: "InvalidSigningPacketDocuments",
+					message: signedResult.message,
 				});
 			}
 			if (signedResult.kind === "missing_proof") {

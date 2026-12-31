@@ -283,6 +283,10 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 
 	test("NODE_ENV=production: clinicToken + x-dente-admin-secret without staffToken never grants admin_secret bypass on staff-required routes", async () => {
 		const staffRequired: readonly RouteProbe[] = [
+			{ label: "documents void", method: "POST", url: `/api/documents/${DUMMY_UUID}/void`, payload: {} },
+			{ label: "documents pep-sms send", method: "POST", url: "/api/documents/pep-sms/send", payload: {} },
+			{ label: "documents pep-sms verify", method: "POST", url: "/api/documents/pep-sms/verify", payload: {} },
+			{ label: "documents signature", method: "POST", url: `/api/documents/${DUMMY_UUID}/signature`, payload: {} },
 			{ label: "staff commissions", method: "GET", url: "/api/settings/staff/commissions" },
 			{ label: "staff create", method: "POST", url: "/api/settings/staff", payload: {} },
 			{ label: "staff credentials", method: "POST", url: `/api/settings/staff/${DUMMY_UUID}/credentials`, payload: {} },

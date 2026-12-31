@@ -60,7 +60,8 @@ export async function register(app: FastifyInstance) {
 		paramsSchema: documentIdParamsSchema,
 		querySchema: taxXmlQuerySchema,
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleGetTaxXml(organizationId, tx, request, reply),

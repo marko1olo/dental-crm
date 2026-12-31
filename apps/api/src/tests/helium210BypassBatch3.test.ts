@@ -145,6 +145,7 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 ];
 
 const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
+	{ label: "documents tax-xml", method: "GET", url: `/api/documents/${DUMMY_UUID}/tax-xml` },
 	{ label: "branches create", method: "POST", url: "/api/branches", payload: {} },
 	{ label: "branches patch", method: "PATCH", url: `/api/branches/${DUMMY_UUID}`, payload: {} },
 	{ label: "branding patch", method: "PATCH", url: "/api/settings/branding", payload: {} },

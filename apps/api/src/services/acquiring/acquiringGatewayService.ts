@@ -20,6 +20,7 @@ import type { Ffd12TaxationSystem } from "@dental/shared";
 import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
+	appointments,
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
@@ -32,6 +33,7 @@ import {
 	payments,
 	sberbankTransactions,
 	serviceCatalogItems,
+	treatmentItems,
 	visits,
 } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
@@ -46,6 +48,11 @@ import {
 } from "../../routes/sberbankRoutes/sberbankUtils.js";
 import { resolveSberOrderOrganizationId } from "../../security/publicTokenResolver.js";
 import { resolveDuplicatePaymentAlertInTx } from "../daemons/proactiveAlertsRepository.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+	createPayrollClawbackAdjustmentForClosedPeriodRefund,
+} from "../finance/accountingPeriodsService.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../fiscal/invoiceMixedFiscalBuilder.js";
 import {
 	resolveClinicTaxProfile,
@@ -82,6 +89,215 @@ import {
 } from "./acquiringProviderAdapter.js";
 
 const logger = createApiLogger("acquiringGatewayService");
+
+const FISCALIZATION_OWNER_TOKEN_RE =
+	/(?:^|[;\s|])fiscalizationOwner:(acquirer_cloud_kkt|local_kkt)(?=$|[;\s|])/;
+
+const PENDING_REFUND_SAGA_STATES = new Set<string>([
+	"TERMINAL_PENDING",
+	"TERMINAL_APPROVED",
+	"RECONCILING_CRASH",
+	"NEEDS_MANUAL_RECONCILIATION",
+]);
+
+export function parseFiscalizationOwnerFromSagaLastError(
+	lastError: string | null | undefined,
+): FiscalizationOwner | undefined {
+	if (!lastError) return undefined;
+	const trimmed = lastError.trim();
+	if (trimmed.startsWith("fiscalizationOwner:")) {
+		const candidate = trimmed.slice("fiscalizationOwner:".length).split(/[;\s|]/, 1)[0];
+		if (candidate === "acquirer_cloud_kkt" || candidate === "local_kkt") {
+			return candidate;
+		}
+		return normalizeFiscalizationOwner(candidate);
+	}
+	const match = FISCALIZATION_OWNER_TOKEN_RE.exec(trimmed);
+	if (match?.[1]) {
+		return normalizeFiscalizationOwner(match[1]);
+	}
+	return undefined;
+}
+
+export function mergeSagaLastErrorPreservingOwner(
+	existingLastError: string | null | undefined,
+	newErrorMessage: string | null | undefined,
+	explicitOwner?: FiscalizationOwner,
+): string | null {
+	const owner = explicitOwner ?? parseFiscalizationOwnerFromSagaLastError(existingLastError);
+	const cleanError = newErrorMessage
+		?.replace(/(?:^|[;\s|])fiscalizationOwner:(?:acquirer_cloud_kkt|local_kkt)(?=$|[;\s|])/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	if (owner && cleanError) {
+		return `fiscalizationOwner:${owner};error:${cleanError}`;
+	}
+	if (owner) {
+		return `fiscalizationOwner:${owner}`;
+	}
+	return cleanError || null;
+}
+
+function readFiscalizationOwnerFromPaymentReceipt(
+	fiscalReceipt: unknown,
+): FiscalizationOwner | undefined {
+	if (!isPlainRecord(fiscalReceipt)) return undefined;
+	const raw = fiscalReceipt.fiscalizationOwner;
+	if (raw === "acquirer_cloud_kkt" || raw === "local_kkt") {
+		return raw;
+	}
+	return undefined;
+}
+
+function readProviderRefundIdFromPaymentReceipt(
+	fiscalReceipt: unknown,
+): string | undefined {
+	if (!isPlainRecord(fiscalReceipt)) return undefined;
+	const raw = fiscalReceipt.providerRefundId;
+	return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+}
+
+function isSaleSagaRow(saga: { readonly operationKind?: string | null | undefined }): boolean {
+	const kind = saga.operationKind?.trim().toLowerCase();
+	return kind !== "refund" && kind !== "void";
+}
+
+async function resolveRefundDoctorIdInTx(
+	tx: TenantDb,
+	organizationId: string,
+	visitId: string | null,
+	invoiceId: string | null,
+): Promise<string | null> {
+	if (visitId && isValidUuid(visitId)) {
+		const [visitRow] = await tx
+			.select({ appointmentId: visits.appointmentId })
+			.from(visits)
+			.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+			.limit(1);
+		if (visitRow?.appointmentId) {
+			const [apptRow] = await tx
+				.select({ doctorUserId: appointments.doctorUserId })
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.id, visitRow.appointmentId),
+						eq(appointments.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+			if (apptRow?.doctorUserId) return apptRow.doctorUserId;
+		}
+	}
+	if (invoiceId && isValidUuid(invoiceId)) {
+		const [tiRow] = await tx
+			.select({ doctorId: treatmentItems.plannedDoctorUserId })
+			.from(treatmentItems)
+			.where(
+				and(
+					eq(treatmentItems.organizationId, organizationId),
+					eq(treatmentItems.invoiceId, invoiceId),
+				),
+			)
+			.limit(1);
+		return tiRow?.doctorId ?? null;
+	}
+	return null;
+}
+
+interface AcquiringPriorRefundSummary {
+	readonly alreadyRefundedKop: bigint;
+	readonly matchedRefundRow:
+		| {
+				readonly id: string;
+				readonly clientMutationId: string | null;
+				readonly amountKopecks: bigint;
+		  }
+		| undefined;
+}
+
+async function sumAlreadyRefundedKopecksInTx(
+	tx: TenantDb,
+	params: {
+		readonly organizationId: string;
+		readonly compositeOrderId: string;
+		readonly origPaymentId: string | null | undefined;
+		readonly targetProviderRefundId?: string | undefined;
+		readonly targetClientMutationId?: string | undefined;
+	},
+): Promise<AcquiringPriorRefundSummary> {
+	const mutationPrefix = `acquiring:${params.compositeOrderId}:`;
+	const candidateRows = await tx
+		.select({
+			id: payments.id,
+			amountKopecks: payments.amountKopecks,
+			status: payments.status,
+			parentPaymentId: payments.parentPaymentId,
+			note: payments.note,
+			clientMutationId: payments.clientMutationId,
+			fiscalReceipt: payments.fiscalReceipt,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, params.organizationId),
+				sql`${payments.amountKopecks} < 0`,
+				params.origPaymentId
+					? or(
+							eq(payments.parentPaymentId, params.origPaymentId),
+							sql`${payments.note} like ${`%[ref:${params.origPaymentId}]%`}`,
+							sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`,
+						)
+					: sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`,
+			),
+		)
+		.limit(500);
+
+	let alreadyRefundedKop = 0n;
+	let matchedRefundRow: AcquiringPriorRefundSummary["matchedRefundRow"];
+	const refTag = params.origPaymentId ? `[ref:${params.origPaymentId}]` : "";
+	const normalizedTargetRefundId = params.targetProviderRefundId?.trim() || undefined;
+
+	for (const row of candidateRows) {
+		const statusLower = String(row.status ?? "").trim().toLowerCase();
+		if (statusLower !== "refunded" && statusLower !== "paid") continue;
+		const amtKop = toKopecksBigInt(row.amountKopecks);
+		if (amtKop >= 0n) continue;
+
+		const matchesParent = Boolean(
+			params.origPaymentId && row.parentPaymentId === params.origPaymentId,
+		);
+		const matchesRefTag = Boolean(
+			refTag && typeof row.note === "string" && row.note.includes(refTag),
+		);
+		const matchesOrderMutation = Boolean(
+			typeof row.clientMutationId === "string" &&
+				row.clientMutationId.startsWith(mutationPrefix) &&
+				row.clientMutationId.includes("refund"),
+		);
+		if (!matchesParent && !matchesRefTag && !matchesOrderMutation) continue;
+
+		alreadyRefundedKop += -amtKop;
+		if (!matchedRefundRow) {
+			const rowRefundId = readProviderRefundIdFromPaymentReceipt(row.fiscalReceipt);
+			const matchedByRefundId = Boolean(
+				normalizedTargetRefundId && rowRefundId === normalizedTargetRefundId,
+			);
+			const matchedByMutation = Boolean(
+				params.targetClientMutationId &&
+					row.clientMutationId === params.targetClientMutationId,
+			);
+			if (matchedByRefundId || matchedByMutation) {
+				matchedRefundRow = {
+					id: row.id,
+					clientMutationId: row.clientMutationId,
+					amountKopecks: amtKop,
+				};
+			}
+		}
+	}
+
+	return { alreadyRefundedKop, matchedRefundRow };
+}
 
 export interface AcquiringTxRunner {
 	readonly runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
@@ -1001,7 +1217,11 @@ export async function createAcquiringPaymentLinkService(
 				providerOrderId: createdOrder.providerPaymentId,
 				qrcId: createdOrder.qrcId ?? null,
 				slipText: createdOrder.confirmationUrl,
-				lastError: `fiscalizationOwner:${preflight.clinicCtx.fiscalizationOwner}`,
+				lastError: mergeSagaLastErrorPreservingOwner(
+					null,
+					null,
+					preflight.clinicCtx.fiscalizationOwner,
+				),
 				expiresAt: createdOrder.expiresAtIso
 					? new Date(createdOrder.expiresAtIso)
 					: new Date(Date.now() + 900_000),
@@ -1106,9 +1326,13 @@ export async function refundAcquiringPaymentService(
 	);
 	const compositeOrderId = buildCompositeOrderId(input.provider, rawPaymentId);
 	const paymentMutationId = `acquiring:${compositeOrderId}`;
+	const refundClientMutationId = `acquiring:${compositeOrderId}:refund:${input.idempotencyKeyUuidV7}`;
+	const refundDate = new Date();
 
-	// 1. Short READ ONLY TX: resolve payment, already refunded sum, tax profile & fiscalizationOwner
-	const preflight = await txRunner.runReadTx(async (tx) => {
+	// 1. Short WRITE TX: lock order, verify open period (B3-B), check alreadyRefunded + pending sagas, reserve pending refund saga
+	const preflight = await txRunner.runWriteTx(async (tx) => {
+		await acquireSberTxAdvisoryLock(tx, input.organizationId, compositeOrderId);
+
 		const [txRow] = await tx
 			.select()
 			.from(sberbankTransactions)
@@ -1118,6 +1342,8 @@ export async function refundAcquiringPaymentService(
 					eq(sberbankTransactions.orderId, compositeOrderId),
 				),
 			)
+			.orderBy(asc(sberbankTransactions.id))
+			.for("update")
 			.limit(1);
 
 		const [origPayment] = await tx
@@ -1129,9 +1355,11 @@ export async function refundAcquiringPaymentService(
 					eq(payments.clientMutationId, paymentMutationId),
 				),
 			)
+			.orderBy(asc(payments.id))
+			.for("update")
 			.limit(1);
 
-		const [sagaRow] = await tx
+		const orderSagas = await tx
 			.select()
 			.from(paymentExecutionSagas)
 			.where(
@@ -1140,7 +1368,9 @@ export async function refundAcquiringPaymentService(
 					eq(paymentExecutionSagas.providerOrderId, rawPaymentId),
 				),
 			)
-			.limit(1);
+			.orderBy(asc(paymentExecutionSagas.id))
+			.for("update");
+		const sagaRow = orderSagas.find((s) => isSaleSagaRow(s));
 
 		if (!txRow && !origPayment) {
 			throw new AcquiringGatewayError(
@@ -1151,11 +1381,24 @@ export async function refundAcquiringPaymentService(
 			);
 		}
 
-		const sagaOwnerHint = sagaRow?.lastError?.startsWith("fiscalizationOwner:")
-			? normalizeFiscalizationOwner(
-					sagaRow.lastError.slice("fiscalizationOwner:".length),
-				)
-			: undefined;
+		try {
+			await assertAccountingPeriodOpen(tx, input.organizationId, refundDate);
+		} catch (err: unknown) {
+			if (err instanceof AccountingPeriodClosedError) {
+				throw new AcquiringGatewayError(
+					input.provider,
+					"ACQUIRING_PERIOD_CLOSED",
+					err.message,
+					409,
+					false,
+				);
+			}
+			throw err;
+		}
+
+		const sagaOwnerHint =
+			readFiscalizationOwnerFromPaymentReceipt(origPayment?.fiscalReceipt) ??
+			parseFiscalizationOwnerFromSagaLastError(sagaRow?.lastError);
 
 		const clinicCtx = deps.resolveClinicContext
 			? await deps.resolveClinicContext(
@@ -1175,7 +1418,7 @@ export async function refundAcquiringPaymentService(
 					},
 				);
 
-		const origAmountKop = BigInt(
+		const origAmountKop = toKopecksBigInt(
 			origPayment?.amountKopecks ?? txRow?.amountKopecks ?? 0,
 		);
 		if (origAmountKop <= 0n) {
@@ -1187,26 +1430,19 @@ export async function refundAcquiringPaymentService(
 			);
 		}
 
-		let alreadyRefundedKop = 0n;
-		if (origPayment) {
-			const [priorRefundAgg] = await tx
-				.select({
-					totalRefundKop: sql<string>`coalesce(sum(abs(coalesce(${payments.amountKopecks}, 0))::bigint), 0)::text`,
-				})
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, input.organizationId),
-						or(eq(payments.status, "refunded"), eq(payments.status, "paid")),
-						sql`${payments.amountKopecks} < 0`,
-						or(
-							eq(payments.parentPaymentId, origPayment.id),
-							sql`${payments.note} like ${`%[ref:${origPayment.id}]%`}`,
-						),
-					),
-				);
-			alreadyRefundedKop = BigInt(priorRefundAgg?.totalRefundKop ?? "0");
-		}
+		const existingSameKeySaga = orderSagas.find(
+			(s) =>
+				s.operationKind === "refund" &&
+				s.clientMutationId === refundClientMutationId,
+		);
+
+		const { alreadyRefundedKop: rawAlreadyRefundedKop } =
+			await sumAlreadyRefundedKopecksInTx(tx, {
+				organizationId: input.organizationId,
+				compositeOrderId,
+				origPaymentId: origPayment?.id,
+			});
+		let alreadyRefundedKop = rawAlreadyRefundedKop;
 		if (
 			alreadyRefundedKop === 0n &&
 			(origPayment?.status === "refunded" ||
@@ -1215,12 +1451,65 @@ export async function refundAcquiringPaymentService(
 			alreadyRefundedKop = origAmountKop;
 		}
 
-		const remainingKop = origAmountKop - alreadyRefundedKop;
+		if (existingSameKeySaga) {
+			if (
+				existingSameKeySaga.state === "COMPLETED" ||
+				existingSameKeySaga.state === "LEDGER_COMMITTED"
+			) {
+				return {
+					kind: "deduplicated" as const,
+					providerRefundId:
+						existingSameKeySaga.providerTrxId ?? input.idempotencyKeyUuidV7,
+					isFullRefund: alreadyRefundedKop >= origAmountKop,
+					fiscalizationOwner: clinicCtx.fiscalizationOwner,
+					fiscalReceiptTransmittedToProvider: isAcquirerFiscalizing(
+						clinicCtx.fiscalizationOwner,
+					),
+				};
+			}
+			if (existingSameKeySaga.state === "TERMINAL_DECLINED") {
+				throw new AcquiringGatewayError(
+					input.provider,
+					"ACQUIRING_HTTP_ERROR",
+					"Предыдущая попытка возврата по этому ключу была отклонена банком. Создайте новую попытку.",
+					409,
+					false,
+				);
+			}
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_AMOUNT_MISMATCH",
+				"Возврат по этому запросу уже выполняется или ожидает сверки с банком.",
+				409,
+				true,
+			);
+		}
+
+		let pendingRefundKop = 0n;
+		for (const s of orderSagas) {
+			if (s.operationKind !== "refund") continue;
+			if (!PENDING_REFUND_SAGA_STATES.has(s.state)) continue;
+			pendingRefundKop += toKopecksBigInt(s.amountKopecks);
+		}
+
+		const remainingKop = origAmountKop - alreadyRefundedKop - pendingRefundKop;
 		if (remainingKop <= 0n || input.refundKopecks > remainingKop) {
 			throw new AcquiringGatewayError(
 				input.provider,
 				"ACQUIRING_AMOUNT_MISMATCH",
-				`Сумма возврата (${input.refundKopecks.toString()}) превышает доступный остаток (${remainingKop.toString()}).`,
+				pendingRefundKop > 0n
+					? `Сумма возврата (${input.refundKopecks.toString()}) превышает доступный остаток (${remainingKop.toString()}) с учётом выполняемых возвратов (${pendingRefundKop.toString()}).`
+					: `Сумма возврата (${input.refundKopecks.toString()}) превышает доступный остаток (${remainingKop.toString()}).`,
+				409,
+			);
+		}
+
+		const patientId = origPayment?.patientId ?? txRow?.patientId ?? "";
+		if (!patientId) {
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_INVALID_RESPONSE",
+				"Не найден пациент исходного платежа для резервирования возврата.",
 				409,
 			);
 		}
@@ -1266,17 +1555,16 @@ export async function refundAcquiringPaymentService(
 			}),
 		);
 
-		const preflightPatientId = origPayment?.patientId ?? txRow?.patientId ?? "";
 		let customerEmail: string | undefined;
 		let customerPhone: string | undefined;
-		if (preflightPatientId && isAcquirerFiscalizing(clinicCtx.fiscalizationOwner)) {
+		if (isAcquirerFiscalizing(clinicCtx.fiscalizationOwner)) {
 			const [patientContact] = await tx
 				.select({ email: patients.email, phone: patients.phone })
 				.from(patients)
 				.where(
 					and(
 						eq(patients.organizationId, input.organizationId),
-						eq(patients.id, preflightPatientId),
+						eq(patients.id, patientId),
 					),
 				)
 				.limit(1);
@@ -1284,7 +1572,49 @@ export async function refundAcquiringPaymentService(
 			customerPhone = patientContact?.phone?.trim() || undefined;
 		}
 
+		const [reservedSaga] = await tx
+			.insert(paymentExecutionSagas)
+			.values({
+				organizationId: input.organizationId,
+				patientId,
+				invoiceId: origPayment?.invoiceId ?? txRow?.invoiceId ?? null,
+				visitId: origPayment?.visitId ?? txRow?.visitId ?? null,
+				clientMutationId: refundClientMutationId,
+				operationKind: "refund",
+				paymentChannel: `${input.provider}_refund`,
+				amountKopecks: input.refundKopecks,
+				state: "TERMINAL_PENDING",
+				providerOrderId: rawPaymentId,
+				paymentId: origPayment?.id ?? null,
+				lastError: mergeSagaLastErrorPreservingOwner(
+					sagaRow?.lastError,
+					null,
+					clinicCtx.fiscalizationOwner,
+				),
+				expiresAt: new Date(refundDate.getTime() + 900_000),
+			})
+			.onConflictDoNothing({
+				target: [
+					paymentExecutionSagas.organizationId,
+					paymentExecutionSagas.clientMutationId,
+				],
+			})
+			.returning({ id: paymentExecutionSagas.id });
+
+		if (!reservedSaga) {
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_AMOUNT_MISMATCH",
+				"Параллельный запрос уже зарезервировал возврат по этому ключу.",
+				409,
+				true,
+			);
+		}
+
 		return {
+			kind: "ready" as const,
+			reservedSagaId: reservedSaga.id,
+			patientId,
 			txRow,
 			origPayment,
 			sagaRow,
@@ -1299,26 +1629,99 @@ export async function refundAcquiringPaymentService(
 		};
 	});
 
-	// 2. External HTTP call strictly OUTSIDE PG TX
+	if (preflight.kind === "deduplicated") {
+		return {
+			provider: input.provider,
+			providerPaymentId: rawPaymentId,
+			providerRefundId: preflight.providerRefundId,
+			status: "succeeded",
+			refundKopecks: input.refundKopecks,
+			isFullRefund: preflight.isFullRefund,
+			fiscalizationOwner: preflight.fiscalizationOwner,
+			fiscalReceiptTransmittedToProvider:
+				preflight.fiscalReceiptTransmittedToProvider,
+		};
+	}
+
+	const markRefundSagaState = async (
+		nextState: "TERMINAL_DECLINED" | "NEEDS_MANUAL_RECONCILIATION",
+		errorMessage: string,
+		providerTrxId?: string,
+	): Promise<void> => {
+		try {
+			await txRunner.runWriteTx(async (tx) => {
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: nextState,
+						...(providerTrxId ? { providerTrxId } : {}),
+						lastError: mergeSagaLastErrorPreservingOwner(
+							preflight.sagaRow?.lastError,
+							errorMessage,
+							preflight.clinicCtx.fiscalizationOwner,
+						),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, input.organizationId),
+							eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+						),
+					);
+			});
+		} catch (sagaErr: unknown) {
+			logger.warn(
+				{
+					organizationId: input.organizationId,
+					reservedSagaId: preflight.reservedSagaId,
+					err: safeLogError(sagaErr),
+				},
+				"Failed to update acquiring refund saga status after bank error",
+			);
+		}
+	};
+
+	// 2. External HTTP call strictly OUTSIDE PG TX with the same idempotencyKeyUuidV7
 	const adapter = resolveAdapterFromDeps(preflight.clinicCtx, deps);
-	const refundRes = await adapter.refundPayment({
-		organizationId: input.organizationId,
-		providerPaymentId: rawPaymentId,
-		idempotencyKeyUuidV7: input.idempotencyKeyUuidV7,
-		refundKopecks: input.refundKopecks,
-		originalAmountKopecks: preflight.origAmountKop,
-		currencyCode: "RUB",
-		fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
-		taxSystem: preflight.taxSystem,
-		...(preflight.customerEmail ? { customerEmail: preflight.customerEmail } : {}),
-		...(preflight.customerPhone ? { customerPhone: preflight.customerPhone } : {}),
-		refundItems: preflight.refundLines,
-		reason: input.reason,
-		qrcId: preflight.sagaRow?.qrcId ?? undefined,
-		originalTrxId: preflight.sagaRow?.providerTrxId ?? rawPaymentId,
-	});
+	let refundRes;
+	try {
+		refundRes = await adapter.refundPayment({
+			organizationId: input.organizationId,
+			providerPaymentId: rawPaymentId,
+			idempotencyKeyUuidV7: input.idempotencyKeyUuidV7,
+			refundKopecks: input.refundKopecks,
+			originalAmountKopecks: preflight.origAmountKop,
+			currencyCode: "RUB",
+			fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
+			taxSystem: preflight.taxSystem,
+			...(preflight.customerEmail ? { customerEmail: preflight.customerEmail } : {}),
+			...(preflight.customerPhone ? { customerPhone: preflight.customerPhone } : {}),
+			refundItems: preflight.refundLines,
+			reason: input.reason,
+			qrcId: preflight.sagaRow?.qrcId ?? undefined,
+			originalTrxId: preflight.sagaRow?.providerTrxId ?? rawPaymentId,
+		});
+	} catch (err: unknown) {
+		const isDefinitiveClientReject =
+			err instanceof AcquiringGatewayError &&
+			err.statusCode >= 400 &&
+			err.statusCode < 500 &&
+			!err.retryable;
+		await markRefundSagaState(
+			isDefinitiveClientReject
+				? "TERMINAL_DECLINED"
+				: "NEEDS_MANUAL_RECONCILIATION",
+			err instanceof Error ? err.message : String(err),
+		);
+		throw err;
+	}
 
 	if (refundRes.status === "rejected") {
+		await markRefundSagaState(
+			"TERMINAL_DECLINED",
+			refundRes.message,
+			refundRes.providerRefundId,
+		);
 		throw new AcquiringGatewayError(
 			input.provider,
 			"ACQUIRING_HTTP_ERROR",
@@ -1327,37 +1730,203 @@ export async function refundAcquiringPaymentService(
 		);
 	}
 
-	const isFullRefund =
-		preflight.alreadyRefundedKop + input.refundKopecks >= preflight.origAmountKop;
-
-	// 3. Short WRITE TX: commit refund row (status: "refunded"), update cashless box (no "main"!), enqueue KKT only if local_kkt
-	await txRunner.runWriteTx(async (tx) => {
+	// 3. Short WRITE TX: re-lock, re-check cumulative sum & providerRefundId dedup, recompute isFullRefund, commit atomically
+	const commitResult = await txRunner.runWriteTx(async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, input.organizationId, compositeOrderId);
 
-		const patientId =
-			preflight.origPayment?.patientId ?? preflight.txRow?.patientId ?? "";
-		const visitId =
-			preflight.origPayment?.visitId ?? preflight.txRow?.visitId ?? null;
-		const invoiceId =
-			preflight.origPayment?.invoiceId ?? preflight.txRow?.invoiceId ?? null;
-		const paymentMethod =
-			preflight.origPayment?.method === "online" ? "online" : "card";
+		const [lockedTx] = await tx
+			.select()
+			.from(sberbankTransactions)
+			.where(
+				and(
+					eq(sberbankTransactions.organizationId, input.organizationId),
+					eq(sberbankTransactions.orderId, compositeOrderId),
+				),
+			)
+			.orderBy(asc(sberbankTransactions.id))
+			.for("update")
+			.limit(1);
 
-		if (isFullRefund && preflight.txRow) {
+		const [lockedOrigPayment] = await tx
+			.select()
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, input.organizationId),
+					eq(payments.clientMutationId, paymentMutationId),
+				),
+			)
+			.orderBy(asc(payments.id))
+			.for("update")
+			.limit(1);
+
+		const effectiveTx = lockedTx ?? preflight.txRow;
+		const effectiveOrigPayment = lockedOrigPayment ?? preflight.origPayment;
+		const patientId =
+			effectiveOrigPayment?.patientId ?? effectiveTx?.patientId ?? preflight.patientId;
+		const visitId =
+			effectiveOrigPayment?.visitId ?? effectiveTx?.visitId ?? null;
+		const invoiceId =
+			effectiveOrigPayment?.invoiceId ?? effectiveTx?.invoiceId ?? null;
+		const paymentMethod =
+			effectiveOrigPayment?.method === "online" ? "online" : "card";
+
+		const priorSummary = await sumAlreadyRefundedKopecksInTx(tx, {
+			organizationId: input.organizationId,
+			compositeOrderId,
+			origPaymentId: effectiveOrigPayment?.id,
+			targetProviderRefundId: refundRes.providerRefundId,
+			targetClientMutationId: refundClientMutationId,
+		});
+
+		if (priorSummary.matchedRefundRow) {
 			await tx
-				.update(sberbankTransactions)
-				.set({ status: "refunded", updatedAt: new Date() })
+				.update(paymentExecutionSagas)
+				.set({
+					state: "COMPLETED",
+					providerTrxId: refundRes.providerRefundId,
+					paymentId: priorSummary.matchedRefundRow.id,
+					lastError: mergeSagaLastErrorPreservingOwner(
+						preflight.sagaRow?.lastError,
+						null,
+						preflight.clinicCtx.fiscalizationOwner,
+					),
+					updatedAt: refundDate,
+				})
 				.where(
 					and(
-						eq(sberbankTransactions.id, preflight.txRow.id),
+						eq(paymentExecutionSagas.organizationId, input.organizationId),
+						eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+					),
+				);
+			const dedupIsFull = priorSummary.alreadyRefundedKop >= preflight.origAmountKop;
+			if (dedupIsFull && refundRes.status === "succeeded") {
+				if (effectiveTx) {
+					await tx
+						.update(sberbankTransactions)
+						.set({ status: "refunded", updatedAt: refundDate })
+						.where(
+							and(
+								eq(sberbankTransactions.id, effectiveTx.id),
+								eq(sberbankTransactions.organizationId, input.organizationId),
+							),
+						);
+				}
+				if (effectiveOrigPayment) {
+					await tx
+						.update(payments)
+						.set({
+							status: "refunded",
+							fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+							updatedAt: refundDate,
+						})
+						.where(
+							and(
+								eq(payments.id, effectiveOrigPayment.id),
+								eq(payments.organizationId, input.organizationId),
+							),
+						);
+				}
+				const resolvedOrderIds = [compositeOrderId, rawPaymentId];
+				if (effectiveTx?.orderId) resolvedOrderIds.push(effectiveTx.orderId);
+				if (effectiveTx?.id) resolvedOrderIds.push(effectiveTx.id);
+				await resolveDuplicatePaymentAlertInTx(tx, {
+					organizationId: input.organizationId,
+					invoiceId,
+					orderIds: resolvedOrderIds,
+					resolutionNote: `Полный возврат эквайринга (${input.provider}) подтверждён — задача закрыта (${rawPaymentId})`,
+				});
+			}
+			return {
+				isFullRefund: dedupIsFull,
+			};
+		}
+
+		let alreadyRefundedNowKop = priorSummary.alreadyRefundedKop;
+		if (
+			alreadyRefundedNowKop === 0n &&
+			(effectiveOrigPayment?.status === "refunded" ||
+				effectiveTx?.status.toLowerCase() === "refunded")
+		) {
+			alreadyRefundedNowKop = preflight.origAmountKop;
+		}
+		if (alreadyRefundedNowKop + input.refundKopecks > preflight.origAmountKop) {
+			await tx
+				.update(paymentExecutionSagas)
+				.set({
+					state: "NEEDS_MANUAL_RECONCILIATION",
+					providerTrxId: refundRes.providerRefundId,
+					lastError: mergeSagaLastErrorPreservingOwner(
+						preflight.sagaRow?.lastError,
+						`Cumulative refund overflow on commit: already=${alreadyRefundedNowKop.toString()}, new=${input.refundKopecks.toString()}, orig=${preflight.origAmountKop.toString()}`,
+						preflight.clinicCtx.fiscalizationOwner,
+					),
+					updatedAt: refundDate,
+				})
+				.where(
+					and(
+						eq(paymentExecutionSagas.organizationId, input.organizationId),
+						eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+					),
+				);
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_AMOUNT_MISMATCH",
+				`Сумма возврата (${input.refundKopecks.toString()}) превышает остаток (${(preflight.origAmountKop - alreadyRefundedNowKop).toString()}) после параллельной операции.`,
+				409,
+			);
+		}
+
+		try {
+			await assertAccountingPeriodOpen(tx, input.organizationId, refundDate);
+		} catch (err: unknown) {
+			if (err instanceof AccountingPeriodClosedError) {
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: "NEEDS_MANUAL_RECONCILIATION",
+						providerTrxId: refundRes.providerRefundId,
+						lastError: mergeSagaLastErrorPreservingOwner(
+							preflight.sagaRow?.lastError,
+							err.message,
+							preflight.clinicCtx.fiscalizationOwner,
+						),
+						updatedAt: refundDate,
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, input.organizationId),
+							eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+						),
+					);
+				throw new AcquiringGatewayError(
+					input.provider,
+					"ACQUIRING_PERIOD_CLOSED",
+					err.message,
+					409,
+					false,
+				);
+			}
+			throw err;
+		}
+
+		const isFullRefund =
+			alreadyRefundedNowKop + input.refundKopecks >= preflight.origAmountKop;
+
+		if (isFullRefund && effectiveTx) {
+			await tx
+				.update(sberbankTransactions)
+				.set({ status: "refunded", updatedAt: refundDate })
+				.where(
+					and(
+						eq(sberbankTransactions.id, effectiveTx.id),
 						eq(sberbankTransactions.organizationId, input.organizationId),
 					),
 				);
 		}
 
-		const refundClientMutationId = `acquiring:${compositeOrderId}:refund:${input.idempotencyKeyUuidV7}`;
-		const refTag = preflight.origPayment
-			? `[ref:${preflight.origPayment.id}]`
+		const refTag = effectiveOrigPayment
+			? `[ref:${effectiveOrigPayment.id}]`
 			: "";
 
 		const [insertedRefund] = patientId
@@ -1367,18 +1936,21 @@ export async function refundAcquiringPaymentService(
 						organizationId: input.organizationId,
 						patientId,
 						visitId,
-						documentId: invoiceId ?? preflight.txRow?.documentId ?? null,
-						parentPaymentId: preflight.origPayment?.id ?? null,
+						documentId: invoiceId ?? effectiveTx?.documentId ?? null,
+						parentPaymentId: effectiveOrigPayment?.id ?? null,
 						invoiceId: invoiceId && isValidUuid(invoiceId) ? invoiceId : null,
 						method: paymentMethod,
 						status: "refunded",
 						amountKopecks: -input.refundKopecks,
-						paidAt: new Date(),
+						paidAt: refundDate,
 						clientMutationId: refundClientMutationId,
 						fiscalReceipt: {
 							operationType: "income_return",
 							calculationMethod: "full_payment",
 							calculationSubject: "service",
+							provider: input.provider,
+							providerRefundId: refundRes.providerRefundId,
+							fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
 						},
 						note: `Возврат эквайринга ${input.provider} (${rawPaymentId}): ${input.reason} ${refTag}`.trim(),
 					})
@@ -1388,21 +1960,41 @@ export async function refundAcquiringPaymentService(
 					.returning()
 			: [undefined];
 
-		if (isFullRefund && preflight.origPayment) {
+		if (isFullRefund && effectiveOrigPayment) {
 			await tx
 				.update(payments)
 				.set({
 					status: "refunded",
 					fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
-					updatedAt: new Date(),
+					updatedAt: refundDate,
 				})
 				.where(
 					and(
-						eq(payments.id, preflight.origPayment.id),
+						eq(payments.id, effectiveOrigPayment.id),
 						eq(payments.organizationId, input.organizationId),
 					),
 				);
 		}
+
+		await tx
+			.update(paymentExecutionSagas)
+			.set({
+				state: "COMPLETED",
+				providerTrxId: refundRes.providerRefundId,
+				paymentId: insertedRefund?.id ?? effectiveOrigPayment?.id ?? null,
+				lastError: mergeSagaLastErrorPreservingOwner(
+					preflight.sagaRow?.lastError,
+					null,
+					preflight.clinicCtx.fiscalizationOwner,
+				),
+				updatedAt: refundDate,
+			})
+			.where(
+				and(
+					eq(paymentExecutionSagas.organizationId, input.organizationId),
+					eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+				),
+			);
 
 		if (insertedRefund && patientId) {
 			await applyCashlessAcquiringBoxOnlyInTx(tx, {
@@ -1463,12 +2055,36 @@ export async function refundAcquiringPaymentService(
 							clientMutationId: refundClientMutationId,
 							provider: input.provider,
 							providerPaymentId: rawPaymentId,
+							providerRefundId: refundRes.providerRefundId,
 						},
 						retryCount: 0,
 					})
 					.onConflictDoNothing({
 						target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
 					});
+			}
+
+			if (effectiveOrigPayment?.paidAt) {
+				const doctorId = await resolveRefundDoctorIdInTx(
+					tx,
+					input.organizationId,
+					visitId,
+					invoiceId,
+				);
+				await createPayrollClawbackAdjustmentForClosedPeriodRefund(tx, {
+					organizationId: input.organizationId,
+					originalPaymentId: effectiveOrigPayment.id,
+					refundPaymentId: insertedRefund.id,
+					invoiceId,
+					doctorId,
+					originalPaidAt: new Date(effectiveOrigPayment.paidAt),
+					refundDate,
+					refundAmountKopecks: safeBigIntToNumber(
+						input.refundKopecks,
+						"refundKopecks",
+					),
+					reason: `Корректировка удержания комиссии при возврате эквайринга ${input.provider} (${rawPaymentId})`,
+				});
 			}
 		}
 
@@ -1479,8 +2095,8 @@ export async function refundAcquiringPaymentService(
 
 		if (isFullRefund && refundRes.status === "succeeded") {
 			const resolvedOrderIds = [compositeOrderId, rawPaymentId];
-			if (preflight.txRow?.orderId) resolvedOrderIds.push(preflight.txRow.orderId);
-			if (preflight.txRow?.id) resolvedOrderIds.push(preflight.txRow.id);
+			if (effectiveTx?.orderId) resolvedOrderIds.push(effectiveTx.orderId);
+			if (effectiveTx?.id) resolvedOrderIds.push(effectiveTx.id);
 			await resolveDuplicatePaymentAlertInTx(tx, {
 				organizationId: input.organizationId,
 				invoiceId,
@@ -1488,6 +2104,8 @@ export async function refundAcquiringPaymentService(
 				resolutionNote: `Полный возврат эквайринга (${input.provider}) подтверждён — задача закрыта (${rawPaymentId})`,
 			});
 		}
+
+		return { isFullRefund };
 	});
 
 	return {
@@ -1496,7 +2114,7 @@ export async function refundAcquiringPaymentService(
 		providerRefundId: refundRes.providerRefundId,
 		status: refundRes.status,
 		refundKopecks: input.refundKopecks,
-		isFullRefund,
+		isFullRefund: commitResult.isFullRefund,
 		fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
 		fiscalReceiptTransmittedToProvider:
 			refundRes.fiscalReceiptTransmittedToProvider,
@@ -1679,8 +2297,11 @@ export async function processAcquiringWebhookService(
 
 	// 1. Short READ ONLY TX: resolve credentials & fiscalizationOwner before external verification
 	const { clinicCtx, effectiveOwner } = await txRunner.runReadTx(async (tx) => {
-		const [sagaRow] = await tx
-			.select({ lastError: paymentExecutionSagas.lastError })
+		const orderSagas = await tx
+			.select({
+				operationKind: paymentExecutionSagas.operationKind,
+				lastError: paymentExecutionSagas.lastError,
+			})
 			.from(paymentExecutionSagas)
 			.where(
 				and(
@@ -1688,13 +2309,23 @@ export async function processAcquiringWebhookService(
 					eq(paymentExecutionSagas.providerOrderId, candidatePaymentId),
 				),
 			)
+			.orderBy(asc(paymentExecutionSagas.id));
+		const sagaRow = orderSagas.find((s) => isSaleSagaRow(s));
+
+		const [existingOrigPayment] = await tx
+			.select({ fiscalReceipt: payments.fiscalReceipt })
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					eq(payments.clientMutationId, `acquiring:${compositeCandidate}`),
+				),
+			)
 			.limit(1);
 
-		const ownerFromSaga = sagaRow?.lastError?.startsWith("fiscalizationOwner:")
-			? normalizeFiscalizationOwner(
-					sagaRow.lastError.slice("fiscalizationOwner:".length),
-				)
-			: undefined;
+		const ownerFromSaga =
+			readFiscalizationOwnerFromPaymentReceipt(existingOrigPayment?.fiscalReceipt) ??
+			parseFiscalizationOwnerFromSagaLastError(sagaRow?.lastError);
 
 		const ctx = deps.resolveClinicContext
 			? await deps.resolveClinicContext(
@@ -1788,7 +2419,7 @@ export async function processAcquiringWebhookService(
 			};
 		}
 
-		const [lockedSaga] = await tx
+		const orderSagas = await tx
 			.select()
 			.from(paymentExecutionSagas)
 			.where(
@@ -1801,8 +2432,8 @@ export async function processAcquiringWebhookService(
 				),
 			)
 			.orderBy(asc(paymentExecutionSagas.id))
-			.for("update")
-			.limit(1);
+			.for("update");
+		const lockedSaga = orderSagas.find((s) => isSaleSagaRow(s));
 
 		const [lockedPayment] = await tx
 			.select()
@@ -1917,6 +2548,7 @@ export async function processAcquiringWebhookService(
 				parsedBody: input.parsedBody,
 				headers: input.headers,
 			});
+			const explicitWebhookRefundId = verifiedEvent.providerRefundId?.trim() || undefined;
 			const [existingWebhookRefund] = await tx
 				.select({ id: payments.id })
 				.from(payments)
@@ -1939,29 +2571,34 @@ export async function processAcquiringWebhookService(
 				};
 			}
 
-			const priorRefundRows = await tx
-				.select({ amountKopecks: payments.amountKopecks })
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, organizationId),
-						eq(payments.status, "refunded"),
-						lockedPayment
-							? or(
-									eq(payments.parentPaymentId, lockedPayment.id),
-									sql`${payments.note} like ${`%[ref:${lockedPayment.id}]%`}`,
-									sql`${payments.clientMutationId} like ${`acquiring:${compositeOrderId}:%refund%`}`,
-								)
-							: sql`${payments.clientMutationId} like ${`acquiring:${compositeOrderId}:%refund%`}`,
-					),
-				);
-			let alreadyRefundedKop = 0n;
-			for (const row of priorRefundRows) {
-				const val = BigInt(row.amountKopecks ?? 0);
-				if (val < 0n) {
-					alreadyRefundedKop += -val;
-				}
+			const priorSummary = await sumAlreadyRefundedKopecksInTx(tx, {
+				organizationId,
+				compositeOrderId,
+				origPaymentId: lockedPayment?.id,
+				targetProviderRefundId: explicitWebhookRefundId,
+				targetClientMutationId: refundMutationId,
+			});
+			const matchingCompletedRefundSaga = explicitWebhookRefundId
+				? orderSagas.find(
+						(s) =>
+							s.operationKind === "refund" &&
+							s.providerTrxId === explicitWebhookRefundId &&
+							(s.state === "COMPLETED" || s.state === "LEDGER_COMMITTED"),
+					)
+				: undefined;
+			if (priorSummary.matchedRefundRow || matchingCompletedRefundSaga) {
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status: lockedTx.status,
+					},
+				};
 			}
+
+			const alreadyRefundedKop = priorSummary.alreadyRefundedKop;
 			if (alreadyRefundedKop + refundKop > expectedKop) {
 				logger.warn(
 					{
@@ -1983,12 +2620,28 @@ export async function processAcquiringWebhookService(
 				};
 			}
 
+			const webhookNow = new Date();
+			try {
+				await assertAccountingPeriodOpen(tx, organizationId, webhookNow);
+			} catch (err: unknown) {
+				if (err instanceof AccountingPeriodClosedError) {
+					return {
+						statusCode: 409,
+						body: {
+							error: err.code,
+							message: err.message,
+						},
+					};
+				}
+				throw err;
+			}
+
 			const isFull = alreadyRefundedKop + refundKop >= expectedKop;
 
 			if (isFull) {
 				await tx
 					.update(sberbankTransactions)
-					.set({ status: "refunded", updatedAt: new Date() })
+					.set({ status: "refunded", updatedAt: webhookNow })
 					.where(
 						and(
 							eq(sberbankTransactions.id, lockedTx.id),
@@ -2001,7 +2654,7 @@ export async function processAcquiringWebhookService(
 						.set({
 							status: "refunded",
 							fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
-							updatedAt: new Date(),
+							updatedAt: webhookNow,
 						})
 						.where(
 							and(
@@ -2027,12 +2680,17 @@ export async function processAcquiringWebhookService(
 					method: paymentMethod,
 					status: "refunded",
 					amountKopecks: -BigInt(refundKop),
-					paidAt: new Date(),
+					paidAt: webhookNow,
 					clientMutationId: refundMutationId,
 					fiscalReceipt: {
 						operationType: "income_return",
 						calculationMethod: "full_payment",
 						calculationSubject: "service",
+						provider: input.provider,
+						...(explicitWebhookRefundId
+							? { providerRefundId: explicitWebhookRefundId }
+							: {}),
+						fiscalizationOwner: effectiveOwner,
 					},
 					note: `Возврат эквайринга ${input.provider} (${verifiedEvent.providerPaymentId}) ${lockedPayment ? `[ref:${lockedPayment.id}]` : ""}`.trim(),
 				})
@@ -2111,12 +2769,35 @@ export async function processAcquiringWebhookService(
 								...refundPayload,
 								clientMutationId: refundMutationId,
 								provider: input.provider,
+								...(explicitWebhookRefundId
+									? { providerRefundId: explicitWebhookRefundId }
+									: {}),
 							},
 							retryCount: 0,
 						})
 						.onConflictDoNothing({
 							target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
 						});
+				}
+
+				if (lockedPayment?.paidAt) {
+					const doctorId = await resolveRefundDoctorIdInTx(
+						tx,
+						organizationId,
+						lockedTx.visitId ?? null,
+						lockedTx.invoiceId ?? null,
+					);
+					await createPayrollClawbackAdjustmentForClosedPeriodRefund(tx, {
+						organizationId,
+						originalPaymentId: lockedPayment.id,
+						refundPaymentId: insertedRefund.id,
+						invoiceId: lockedTx.invoiceId ?? null,
+						doctorId,
+						originalPaidAt: new Date(lockedPayment.paidAt),
+						refundDate: webhookNow,
+						refundAmountKopecks: safeBigIntToNumber(refundKop, "refundKop"),
+						reason: `Корректировка удержания комиссии при возврате эквайринга ${input.provider} (${verifiedEvent.providerPaymentId})`,
+					});
 				}
 			}
 
@@ -2193,9 +2874,25 @@ export async function processAcquiringWebhookService(
 				};
 			}
 
+			const succeededNow = new Date();
+			try {
+				await assertAccountingPeriodOpen(tx, organizationId, succeededNow);
+			} catch (err: unknown) {
+				if (err instanceof AccountingPeriodClosedError) {
+					return {
+						statusCode: 409,
+						body: {
+							error: err.code,
+							message: err.message,
+						},
+					};
+				}
+				throw err;
+			}
+
 			await tx
 				.update(sberbankTransactions)
-				.set({ status: "success", updatedAt: new Date() })
+				.set({ status: "success", updatedAt: succeededNow })
 				.where(
 					and(
 						eq(sberbankTransactions.id, lockedTx.id),
@@ -2219,12 +2916,14 @@ export async function processAcquiringWebhookService(
 					method: paymentMethod,
 					status: "paid",
 					amountKopecks: expectedKop,
-					paidAt: new Date(),
+					paidAt: succeededNow,
 					clientMutationId: paymentMutationId,
 					fiscalReceipt: {
 						operationType: "income",
 						calculationMethod: "full_payment",
 						calculationSubject: "service",
+						provider: input.provider,
+						fiscalizationOwner: effectiveOwner,
 					},
 					note: `Оплата через ${input.provider} (${verifiedEvent.providerPaymentId})`,
 				})
@@ -2243,7 +2942,12 @@ export async function processAcquiringWebhookService(
 						paymentId: effectivePaymentId,
 						rrn: verifiedEvent.rrn ?? lockedSaga.rrn,
 						authCode: verifiedEvent.authCode ?? lockedSaga.authCode,
-						updatedAt: new Date(),
+						lastError: mergeSagaLastErrorPreservingOwner(
+							lockedSaga.lastError,
+							null,
+							effectiveOwner,
+						),
+						updatedAt: succeededNow,
 					})
 					.where(
 						and(

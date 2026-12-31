@@ -208,7 +208,7 @@ function makeStubAcquiringAdapter(params: {
 		},
 		refundPayment: async (req) => ({
 			providerCode: "tbank",
-			providerRefundId: `ref-${req.idempotencyKeyUuidV7.slice(0, 8)}`,
+			providerRefundId: `ref-${req.idempotencyKeyUuidV7}`,
 			status: params.refundStatus(),
 			refundKopecks: req.refundKopecks,
 			fiscalReceiptTransmittedToProvider: true,

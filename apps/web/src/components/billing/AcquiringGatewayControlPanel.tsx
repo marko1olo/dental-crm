@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import React, { useRef, useState } from "react";
+import { generateUuidV7, parseStrictRublesToKopecks } from "@dental/shared";
 import { RefreshCw, RotateCcw, Wifi } from "lucide-react";
 import {
 	fetchAcquiringPaymentStatusApi,
@@ -51,6 +51,18 @@ function isGatewayProvider(value: string): value is AcquiringProviderCodeClient 
 	return ACQUIRING_GATEWAY_OPTIONS.some((opt) => opt.value === value);
 }
 
+function parseSafeWholeKopecksBigInt(value: unknown): bigint | null {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number") {
+		return Number.isSafeInteger(value) ? BigInt(value) : null;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		return /^-?\d+$/.test(trimmed) ? BigInt(trimmed) : null;
+	}
+	return null;
+}
+
 export interface AcquiringGatewayControlPanelProps {
 	readonly initialBankProvider?: string | undefined;
 }
@@ -76,6 +88,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 	const [refundRubInput, setRefundRubInput] = useState("");
 	const [refundReason, setRefundReason] = useState("Возврат по просьбе пациента");
 	const [isRefunding, setIsRefunding] = useState(false);
+	const pendingRefundKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
 	const handleProbeProvider = async () => {
 		setIsProbing(true);
@@ -130,28 +143,37 @@ export const AcquiringGatewayControlPanel: React.FC<
 			showToast("Укажите номер банковской операции для возврата", "warning");
 			return;
 		}
-		const normalized = Number(refundRubInput.replace(/\s+/g, "").replace(",", "."));
-		if (!Number.isFinite(normalized) || normalized <= 0) {
-			showToast("Введите сумму возврата больше нуля", "warning");
+		const refundKopecks = parseStrictRublesToKopecks(refundRubInput);
+		if (refundKopecks === null || refundKopecks <= 0) {
+			showToast("Введите сумму возврата больше нуля (не более двух знаков после запятой)", "warning");
 			return;
 		}
-		const refundKopecks = rublesToKopecks(normalized);
-		if (refundKopecks <= 0) {
-			showToast("Введите сумму возврата больше нуля", "warning");
-			return;
-		}
+		const normalizedReason = refundReason.trim() || "Возврат по просьбе пациента";
+		const attemptFingerprint = `${provider}:${trimmed}:${refundKopecks}:${normalizedReason}`;
+		const idempotencyKey =
+			pendingRefundKeyRef.current?.fingerprint === attemptFingerprint
+				? pendingRefundKeyRef.current.key
+				: generateUuidV7();
+		pendingRefundKeyRef.current = { fingerprint: attemptFingerprint, key: idempotencyKey };
+
 		setIsRefunding(true);
+		let refundSucceeded = false;
 		try {
-			const res = await refundAcquiringPaymentApi(provider, trimmed, {
-				refundKopecks,
-				reason: refundReason.trim() || "Возврат по просьбе пациента",
-			});
+			const res = await refundAcquiringPaymentApi(
+				provider,
+				trimmed,
+				{
+					refundKopecks,
+					reason: normalizedReason,
+				},
+				{ idempotencyKey },
+			);
+			refundSucceeded = true;
+			pendingRefundKeyRef.current = null;
 			showToast(
-				`Возврат ${res.providerRefundId} отправлен в банк (${formatAcquiringStatusRu(res.status)})`,
+				`Возврат отправлен в банк (${formatAcquiringStatusRu(res.status)})`,
 				"success",
 			);
-			const refreshed = await fetchAcquiringPaymentStatusApi(provider, trimmed);
-			setPaymentStatus(refreshed);
 		} catch (err) {
 			showToast(
 				err instanceof Error ? err.message : "Не удалось оформить возврат через банк",
@@ -159,6 +181,20 @@ export const AcquiringGatewayControlPanel: React.FC<
 			);
 		} finally {
 			setIsRefunding(false);
+		}
+
+		if (!refundSucceeded) return;
+
+		try {
+			const refreshed = await fetchAcquiringPaymentStatusApi(provider, trimmed);
+			setPaymentStatus(refreshed);
+		} catch (refreshErr) {
+			showToast(
+				refreshErr instanceof Error
+					? `Возврат проведён, но статус не обновился: ${refreshErr.message}. Нажмите «Проверить статус».`
+					: "Возврат проведён, но не удалось обновить статус операции. Нажмите «Проверить статус».",
+				"warning",
+			);
 		}
 	};
 
@@ -193,6 +229,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						variant="secondary"
 						size="md"
 						type="button"
+						className="max-md:min-h-[44px]"
 						leftIcon={<Wifi className="w-4 h-4" />}
 						onClick={() => void handleProbeProvider()}
 						disabled={isProbing}
@@ -239,6 +276,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						variant="secondary"
 						size="md"
 						type="button"
+						className="max-md:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-4 h-4" />}
 						onClick={() => void handleCheckStatus()}
 						disabled={isCheckingStatus}
@@ -251,6 +289,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						variant="secondary"
 						size="md"
 						type="button"
+						className="max-md:min-h-[44px]"
 						leftIcon={<RotateCcw className="w-4 h-4" />}
 						onClick={() => void handleRefundPayment()}
 						disabled={isRefunding}
@@ -261,22 +300,29 @@ export const AcquiringGatewayControlPanel: React.FC<
 					</DenteButton>
 				</div>
 
-				{paymentStatus && (
-					<div
-						className="px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs"
-						data-testid="acquiring-status-result"
-					>
-						<span className="text-[var(--ink)]">
-							Операция {paymentStatus.providerPaymentId} · статус:{" "}
-							<strong>{formatAcquiringStatusRu(paymentStatus.status)}</strong>
-						</span>
-						<DenteMoney
-							kopecks={BigInt(String(paymentStatus.paidKopecks))}
-							showKopecks
-							size="sm"
-						/>
-					</div>
-				)}
+				{paymentStatus && (() => {
+					const paidKopecksBigInt = parseSafeWholeKopecksBigInt(paymentStatus.paidKopecks);
+					return (
+						<div
+							className="px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs"
+							data-testid="acquiring-status-result"
+						>
+							<span className="text-[var(--ink)]">
+								Операция {paymentStatus.providerPaymentId} · статус:{" "}
+								<strong>{formatAcquiringStatusRu(paymentStatus.status)}</strong>
+							</span>
+							{paidKopecksBigInt !== null ? (
+								<DenteMoney
+									kopecks={paidKopecksBigInt}
+									showKopecks
+									size="sm"
+								/>
+							) : (
+								<span className="text-[var(--ink-muted)]">—</span>
+							)}
+						</div>
+					);
+				})()}
 			</div>
 		</details>
 	);

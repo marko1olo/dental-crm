@@ -617,26 +617,58 @@ export class NdflTaxService {
 		};
 
 		const paymentById = new Map(allPayments.map((p) => [p.id, p]));
+		const inPeriodPaymentIds = new Set(periodPayments.map((p) => p.id));
 		const inPeriodRefundedParentIds = new Set<string>();
-		const linkedCashboxRefundKopByParentId = new Map<string, bigint>();
+		const inPeriodCashboxRefundKopByParentId = new Map<string, bigint>();
+		const postPeriodCashboxRefundKopByParentId = new Map<string, bigint>();
+		for (const p of allPayments) {
+			const amtBi = readRawAmountKopBi(p);
+			if (amtBi >= 0n) continue;
+			const parentId = resolveParentPaymentId(p);
+			if (!parentId) continue;
+			const refDate = p.paidAt || p.createdAt;
+			const refTime = refDate ? new Date(refDate).getTime() : Number.NaN;
+			if (Number.isNaN(refTime)) continue;
+			if (refTime >= start.getTime() && refTime < endExclusive.getTime()) {
+				inPeriodCashboxRefundKopByParentId.set(
+					parentId,
+					(inPeriodCashboxRefundKopByParentId.get(parentId) ?? 0n) + -amtBi,
+				);
+			} else if (refTime >= endExclusive.getTime()) {
+				postPeriodCashboxRefundKopByParentId.set(
+					parentId,
+					(postPeriodCashboxRefundKopByParentId.get(parentId) ?? 0n) + -amtBi,
+				);
+			}
+		}
 		for (const p of periodPayments) {
 			const amtBi = readRawAmountKopBi(p);
 			if (amtBi > 0n && p.status === "refunded") {
-				inPeriodRefundedParentIds.add(p.id);
-			}
-		}
-		for (const p of periodPayments) {
-			const amtBi = readRawAmountKopBi(p);
-			if (amtBi < 0n) {
-				const parentId = resolveParentPaymentId(p);
-				if (parentId && !inPeriodRefundedParentIds.has(parentId)) {
-					linkedCashboxRefundKopByParentId.set(
-						parentId,
-						(linkedCashboxRefundKopByParentId.get(parentId) ?? 0n) + -amtBi,
-					);
+				const inPeriodRefKop = inPeriodCashboxRefundKopByParentId.get(p.id) ?? 0n;
+				const postPeriodRefKop = postPeriodCashboxRefundKopByParentId.get(p.id) ?? 0n;
+				const refundedOnlyAfterPeriod = postPeriodRefKop > 0n && inPeriodRefKop < amtBi;
+				if (!refundedOnlyAfterPeriod) {
+					inPeriodRefundedParentIds.add(p.id);
 				}
 			}
 		}
+		const linkedCashboxRefundKopByParentId = new Map<string, bigint>();
+		for (const [parentId, refKop] of inPeriodCashboxRefundKopByParentId.entries()) {
+			if (!inPeriodRefundedParentIds.has(parentId)) {
+				linkedCashboxRefundKopByParentId.set(parentId, refKop);
+			}
+		}
+		const periodPatientDocuments = patientDocuments.filter((doc) => {
+			if (doc.kind !== "payment_refund_correction_request") return true;
+			const docDateRaw = doc.issuedAt || doc.createdAt;
+			if (docDateRaw) {
+				const docTime = new Date(docDateRaw).getTime();
+				if (!Number.isNaN(docTime)) {
+					return docTime >= start.getTime() && docTime < endExclusive.getTime();
+				}
+			}
+			return doc.taxYear != null ? doc.taxYear === targetYear : false;
+		});
 
 		const splitLines: Array<{
 			amountKopecks: bigint;
@@ -791,6 +823,24 @@ export class NdflTaxService {
 					}
 					continue;
 				}
+				const parentInOtherPeriod =
+					parentId !== null &&
+					parentPayment !== undefined &&
+					!inPeriodPaymentIds.has(parentId);
+				if (parentInOtherPeriod) {
+					receipts.push({
+						id: pay.id,
+						receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+						fiscalDocumentNumber: fiscalDocNum,
+						receiptDate,
+						serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
+						deductionCode,
+						amountRub: rublesFromKopecks(rawAmountKop),
+						isExcluded: true,
+						exclusionReason: "Возврат относится к оплате другого налогового периода и не уменьшает услуги текущего года",
+					});
+					continue;
+				}
 				splitLines.push({
 					amountKopecks: absRefundKopBi,
 					deductionCode,
@@ -809,8 +859,16 @@ export class NdflTaxService {
 				continue;
 			}
 
-			// Положительные платежи со статусом 'refunded' или refundedInPlace всегда исключаются
-			if (pay.status === "refunded" || isReturnOrRefundedReceipt(pay.fiscalReceipt)) {
+			// Положительные платежи со статусом 'refunded' или refundedInPlace исключаются,
+			// кроме случаев, когда возврат фактически произошёл в более позднем налоговом периоде
+			const inPeriodRefForPayKop = inPeriodCashboxRefundKopByParentId.get(pay.id) ?? 0n;
+			const postPeriodRefForPayKop = postPeriodCashboxRefundKopByParentId.get(pay.id) ?? 0n;
+			const isRefundedStrictlyAfterPeriod =
+				postPeriodRefForPayKop > 0n && inPeriodRefForPayKop < rawAmountKopBi;
+			if (
+				(pay.status === "refunded" || isReturnOrRefundedReceipt(pay.fiscalReceipt)) &&
+				!isRefundedStrictlyAfterPeriod
+			) {
 				receipts.push({
 					id: pay.id,
 					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
@@ -826,7 +884,7 @@ export class NdflTaxService {
 			}
 
 			const docRefundedKopBi = BigInt(
-				alreadyRefundedKopecksForPayment(pay.id, patientDocuments),
+				alreadyRefundedKopecksForPayment(pay.id, periodPatientDocuments),
 			);
 			const linkedCashboxRefundKopBi = linkedCashboxRefundKopByParentId.get(pay.id) ?? 0n;
 			const extraDocRefundKopBi =
@@ -1064,10 +1122,50 @@ export class NdflTaxService {
 					}
 				} else if (c1Explicit !== undefined) {
 					splitCode1KopBi = c1RawBi < amountKopBi ? c1RawBi : amountKopBi;
-					splitCode2KopBi = amountKopBi > splitCode1KopBi ? amountKopBi - splitCode1KopBi : 0n;
+					const unclassifiedRemainderKopBi =
+						amountKopBi > splitCode1KopBi ? amountKopBi - splitCode1KopBi : 0n;
+					if (unclassifiedRemainderKopBi > 0n) {
+						receipts.push({
+							id: `${pay.id}-unclassified`,
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: `${serviceName} (недетализированный остаток чека)`,
+							deductionCode: "1",
+							amountRub: rublesFromKopecks(
+								toStrictSafeKopecks(
+									unclassifiedRemainderKopBi,
+									"ndfl.unclassifiedRemainderKopecks",
+								),
+							),
+							isExcluded: true,
+							exclusionReason:
+								"Остаток чека не детализирован по кодам вычета (Код 1 / Код 2 / сопутствующие товары)",
+						});
+					}
 				} else {
 					splitCode2KopBi = c2RawBi < amountKopBi ? c2RawBi : amountKopBi;
-					splitCode1KopBi = amountKopBi > splitCode2KopBi ? amountKopBi - splitCode2KopBi : 0n;
+					const unclassifiedRemainderKopBi =
+						amountKopBi > splitCode2KopBi ? amountKopBi - splitCode2KopBi : 0n;
+					if (unclassifiedRemainderKopBi > 0n) {
+						receipts.push({
+							id: `${pay.id}-unclassified`,
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: `${serviceName} (недетализированный остаток чека)`,
+							deductionCode: "1",
+							amountRub: rublesFromKopecks(
+								toStrictSafeKopecks(
+									unclassifiedRemainderKopBi,
+									"ndfl.unclassifiedRemainderKopecks",
+								),
+							),
+							isExcluded: true,
+							exclusionReason:
+								"Остаток чека не детализирован по видам медуслуг (Код 1 / сопутствующие товары)",
+						});
+					}
 				}
 
 				if (splitCode1KopBi > 0n) {
