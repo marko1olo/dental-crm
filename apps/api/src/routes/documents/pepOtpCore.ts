@@ -1,5 +1,5 @@
 import crypto, { randomInt } from "node:crypto";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { hashCredential, verifyCredential } from "../../utils/cryptoHelper.js";
@@ -74,18 +74,29 @@ export async function issuePepSmsOtpInTx(
 
 	const cleanPhone = normalizeOtpPhone(phone);
 
+	const resolvedTargetType =
+		targetEntityType ?? (documentId ? "document" : null);
+	const resolvedTargetId = targetEntityId ?? documentId ?? null;
+	const resolvedPurpose =
+		purpose ?? (documentId ? "pep_sign_document" : "pep_sign_consent");
+
 	if (enforceCooldown && cooldownMs > 0) {
 		const cooldownThreshold = new Date(now.getTime() - cooldownMs);
+		const cooldownConditions = [
+			eq(schema.portalOtpCodes.organizationId, organizationId),
+			eq(schema.portalOtpCodes.patientId, patientId),
+			gte(schema.portalOtpCodes.createdAt, cooldownThreshold),
+		];
+		if (resolvedTargetType && resolvedTargetId) {
+			cooldownConditions.push(eq(schema.portalOtpCodes.targetEntityType, resolvedTargetType));
+			cooldownConditions.push(eq(schema.portalOtpCodes.targetEntityId, resolvedTargetId));
+		} else {
+			cooldownConditions.push(isNull(schema.portalOtpCodes.targetEntityId));
+		}
 		const [recentOtp] = await tx
 			.select({ createdAt: schema.portalOtpCodes.createdAt })
 			.from(schema.portalOtpCodes)
-			.where(
-				and(
-					eq(schema.portalOtpCodes.organizationId, organizationId),
-					eq(schema.portalOtpCodes.patientId, patientId),
-					gte(schema.portalOtpCodes.createdAt, cooldownThreshold),
-				),
-			)
+			.where(and(...cooldownConditions))
 			.orderBy(desc(schema.portalOtpCodes.createdAt))
 			.limit(1);
 
@@ -96,25 +107,26 @@ export async function issuePepSmsOtpInTx(
 		}
 	}
 
+	// Scope invalidation to the same target entity so concurrent OTPs for different docs/packets do not kill each other
+	const consumeConditions = [
+		eq(schema.portalOtpCodes.organizationId, organizationId),
+		eq(schema.portalOtpCodes.patientId, patientId),
+		isNull(schema.portalOtpCodes.consumedAt),
+	];
+	if (resolvedTargetType && resolvedTargetId) {
+		consumeConditions.push(eq(schema.portalOtpCodes.targetEntityType, resolvedTargetType));
+		consumeConditions.push(eq(schema.portalOtpCodes.targetEntityId, resolvedTargetId));
+	} else {
+		consumeConditions.push(isNull(schema.portalOtpCodes.targetEntityId));
+	}
 	await tx
 		.update(schema.portalOtpCodes)
 		.set({ consumedAt: now })
-		.where(
-			and(
-				eq(schema.portalOtpCodes.organizationId, organizationId),
-				eq(schema.portalOtpCodes.patientId, patientId),
-				isNull(schema.portalOtpCodes.consumedAt),
-			),
-		);
+		.where(and(...consumeConditions));
 
 	const otpCode = randomInt(100000, 1000000).toString();
 	const codeHash = await hashCredential(otpCode);
 	const expiresAt = new Date(now.getTime() + ttlMs);
-	const resolvedTargetType =
-		targetEntityType ?? (documentId ? "document" : null);
-	const resolvedTargetId = targetEntityId ?? documentId ?? null;
-	const resolvedPurpose =
-		purpose ?? (documentId ? "pep_sign_document" : "pep_sign_consent");
 
 	const dedupeKey = `pep:otp:${dedupeScopeKey}:${now.getTime()}:${crypto.randomUUID().slice(0, 8)}`;
 	const [outboxRow] = await tx
@@ -201,32 +213,65 @@ export async function verifyPepOtpInTx(
 		now = new Date(),
 	} = params;
 
-	const [latestOtp] = await tx
-		.select({
-			id: schema.portalOtpCodes.id,
-			codeHash: schema.portalOtpCodes.codeHash,
-			phone: schema.portalOtpCodes.phone,
-			attemptCount: schema.portalOtpCodes.attemptCount,
-			deliveryStatus: schema.portalOtpCodes.deliveryStatus,
-			deliveryErrorClass: schema.portalOtpCodes.deliveryErrorClass,
-			targetEntityType: schema.portalOtpCodes.targetEntityType,
-			targetEntityId: schema.portalOtpCodes.targetEntityId,
-			outboxMessageId: schema.portalOtpCodes.outboxMessageId,
-			verifiedAt: schema.portalOtpCodes.verifiedAt,
-		})
+	const effectiveTargetType = targetEntityType ?? (documentId ? "document" : null);
+	const effectiveTargetId = targetEntityId ?? documentId ?? null;
+
+	const baseConditions = [
+		eq(schema.portalOtpCodes.organizationId, organizationId),
+		eq(schema.portalOtpCodes.patientId, patientId),
+		eq(schema.portalOtpCodes.deliveryStatus, "sent"),
+		isNull(schema.portalOtpCodes.consumedAt),
+		gte(schema.portalOtpCodes.expiresAt, now),
+	];
+
+	const selectOtpFields = {
+		id: schema.portalOtpCodes.id,
+		codeHash: schema.portalOtpCodes.codeHash,
+		phone: schema.portalOtpCodes.phone,
+		attemptCount: schema.portalOtpCodes.attemptCount,
+		deliveryStatus: schema.portalOtpCodes.deliveryStatus,
+		deliveryErrorClass: schema.portalOtpCodes.deliveryErrorClass,
+		targetEntityType: schema.portalOtpCodes.targetEntityType,
+		targetEntityId: schema.portalOtpCodes.targetEntityId,
+		outboxMessageId: schema.portalOtpCodes.outboxMessageId,
+		verifiedAt: schema.portalOtpCodes.verifiedAt,
+	};
+
+	const scopedFilter =
+		effectiveTargetType && effectiveTargetId
+			? or(
+					and(
+						eq(schema.portalOtpCodes.targetEntityType, effectiveTargetType),
+						eq(schema.portalOtpCodes.targetEntityId, effectiveTargetId),
+					),
+					isNull(schema.portalOtpCodes.targetEntityId),
+				)
+			: undefined;
+
+	let [latestOtp] = await tx
+		.select(selectOtpFields)
 		.from(schema.portalOtpCodes)
-		.where(
-			and(
-				eq(schema.portalOtpCodes.organizationId, organizationId),
-				eq(schema.portalOtpCodes.patientId, patientId),
-				eq(schema.portalOtpCodes.deliveryStatus, "sent"),
-				isNull(schema.portalOtpCodes.consumedAt),
-				gte(schema.portalOtpCodes.expiresAt, now),
-			),
-		)
+		.where(scopedFilter ? and(...baseConditions, scopedFilter) : and(...baseConditions))
 		.orderBy(desc(schema.portalOtpCodes.createdAt))
 		.limit(1)
 		.for("update");
+
+	if (!latestOtp && effectiveTargetType && effectiveTargetId) {
+		const [otherTargetOtp] = await tx
+			.select({ attemptCount: schema.portalOtpCodes.attemptCount })
+			.from(schema.portalOtpCodes)
+			.where(and(...baseConditions))
+			.orderBy(desc(schema.portalOtpCodes.createdAt))
+			.limit(1);
+		if (otherTargetOtp) {
+			return {
+				ok: false,
+				reason: "wrong_document",
+				attemptCount: otherTargetOtp.attemptCount,
+				maxAttempts: PEP_OTP_MAX_ATTEMPTS,
+			};
+		}
+	}
 
 	if (!latestOtp) {
 		return {

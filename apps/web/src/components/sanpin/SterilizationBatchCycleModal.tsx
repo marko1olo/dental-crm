@@ -10,11 +10,10 @@
  * - Размер строго 250–350 строк (Мандат 8b Sweet Spot).
  */
 
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { ShieldCheck, User, CheckCircle2 } from "lucide-react";
 import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -39,7 +38,7 @@ export interface SterilizationBatchCycleModalProps {
 	readonly defaultAutoclaveName?: string;
 	readonly defaultOperatorName?: string;
 	readonly defaultBatchSize?: number;
-	readonly clinicDevices?: readonly { id: string; brandModelRu: string }[] | undefined;
+	readonly clinicDevices?: readonly { id: string; code?: string | undefined; brandModelRu: string }[] | undefined;
 	readonly organizationId?: string;
 }
 
@@ -63,7 +62,7 @@ function formatPackagesLabelRu(count: number): string {
 
 export function SterilizationBatchCycleModal({
 	isOpen, onClose, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated,
-	defaultAutoclaveName = "Основной автоклав клиники (23 л)",
+	defaultAutoclaveName = "",
 	defaultOperatorName, defaultBatchSize = 8, clinicDevices,
 	operatorName: propOperatorName, initialTab: _initialTab, isDemo,
 }: SterilizationBatchCycleModalProps) {
@@ -94,8 +93,11 @@ export function SterilizationBatchCycleModal({
 		);
 	}, [propOperatorName, defaultOperatorName, activeSessionStaff, appLogic]);
 
-	const [deviceName, setDeviceName] = useState(defaultAutoclaveName);
-	const [autoclaveId, setAutoclaveId] = useState("АК-01");
+	const firstClinicDevice = clinicDevices?.[0];
+	const [deviceName, setDeviceName] = useState(
+		firstClinicDevice?.brandModelRu || defaultAutoclaveName,
+	);
+	const [autoclaveId, setAutoclaveId] = useState(firstClinicDevice?.id ?? "");
 	const [regime, setRegime] = useState<"standard_134" | "delicate_121" | "prion_134" | "quick_134">("standard_134");
 	const [packagesCount, setPackagesCount] = useState<number>(defaultBatchSize);
 	const [operatorName, setOperatorName] = useState(resolvedOperator);
@@ -108,24 +110,41 @@ export function SterilizationBatchCycleModal({
 	const [itemsDescription, setItemsDescription] = useState<string>("");
 	const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 	const [indicatorClass, setIndicatorClass] = useState<"4" | "5">("5");
-	const [psoStatus, setPsoStatus] = useState<"unchecked" | "passed" | "failed">("unchecked");
 	const [indicatorStatus, setIndicatorStatus] = useState<"unchecked" | "passed" | "failed">("unchecked");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 	const [activeSectionTab, setActiveSectionTab] = useState<"cycle" | "import">(
 		_initialTab === "import" ? "import" : "cycle",
 	);
+	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) {
+				clearTimeout(closeTimerRef.current);
+				closeTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		if (!isOpen) {
+			if (closeTimerRef.current !== null) {
+				clearTimeout(closeTimerRef.current);
+				closeTimerRef.current = null;
+			}
 			setFeedbackToast(null);
 			setSelectedTemplateId("");
 			setItemsDescription("");
 			setPackagesCount(defaultBatchSize);
-			setPsoStatus("unchecked");
 			setIndicatorStatus("unchecked");
+			setIndicatorClass("5");
+			setRegime("standard_134");
+			setAutoclaveId(clinicDevices?.[0]?.id ?? "");
+			setDeviceName(clinicDevices?.[0]?.brandModelRu || defaultAutoclaveName);
+			setOperatorName(resolvedOperator);
 		}
-	}, [isOpen, defaultBatchSize]);
+	}, [isOpen, defaultBatchSize, defaultAutoclaveName, clinicDevices, resolvedOperator]);
 
 	const isStandard = regime === "standard_134";
 	const isDelicate = regime === "delicate_121";
@@ -151,72 +170,81 @@ export function SterilizationBatchCycleModal({
 	const handleLaunchCycle = useCallback(async () => {
 		setIsSubmitting(true);
 		setFeedbackToast(null);
-		const tempCelsius = isDelicate ? 121 : 134;
-		const pressureBar = isDelicate ? 1.15 : 2.1;
-		const durationMin = isDelicate ? 20 : isPrion ? 18 : regime === "quick_134" ? 3 : 5;
 		const indicatorSuffix =
 			indicatorStatus === "failed"
 				? " | Индикатор: брак"
 				: indicatorStatus === "passed"
 					? " | Индикатор: норма"
 					: "";
-		const psoSuffix =
-			psoStatus === "failed"
-				? " | Очистка: отклонение"
-				: psoStatus === "passed"
-					? " | Очистка: пробы (−)"
-					: "";
 		const effectiveItemsDescription =
-			`${itemsDescription || `Партия стерилизации (${formatPackagesLabelRu(packagesCount)})`}${psoSuffix}${indicatorSuffix}`.trim();
+			`${itemsDescription || `Партия стерилизации (${formatPackagesLabelRu(packagesCount)})`}${indicatorSuffix}`.trim();
+		const explicitPassedIndicator =
+			indicatorStatus === "passed" ? true : indicatorStatus === "failed" ? false : undefined;
+		const trimmedAutoclaveId = autoclaveId.trim();
+		const trimmedDeviceName = deviceName.trim();
 		const apiPayload = {
 			regime,
 			packagesCount,
 			batchSize: packagesCount,
-			deviceName,
-			autoclaveId,
-			temperatureCelsius: tempCelsius,
-			pressureBar,
-			durationMin,
-			packagingType: isStandard ? "kraft_self_adhesive" : "kraft_heat_sealed",
+			...(trimmedDeviceName ? { deviceName: trimmedDeviceName } : {}),
+			...(trimmedAutoclaveId ? { autoclaveId: trimmedAutoclaveId } : {}),
 			cycleName: isPrion ? "Антиприонный цикл 134°C (18 мин)" : isStandard ? "Стандартный цикл 134°C (5 мин)" : isDelicate ? "Деликатный цикл 121°C (20 мин)" : "Экспресс цикл 134°C",
 			itemsDescription: effectiveItemsDescription,
 			indicatorClass,
 			indicatorType: indicatorClass === "4" ? "class4_multivariable" : "class5_integrating",
+			...(explicitPassedIndicator !== undefined ? { passedIndicator: explicitPassedIndicator } : {}),
 		};
 		const callbackPayload = {
 			...apiPayload,
 			operatorName,
-			passedIndicator: indicatorStatus !== "failed",
+			passedIndicator: explicitPassedIndicator ?? null,
 			indicatorStatus,
-			psoStatus,
+		};
+		const scheduleClose = () => {
+			if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
+			closeTimerRef.current = setTimeout(() => {
+				closeTimerRef.current = null;
+				onSuccess?.();
+				onCycleApproved?.(callbackPayload);
+				onCycleCompleted?.(callbackPayload);
+				onCycleCreated?.(callbackPayload);
+				onClose();
+			}, 250);
 		};
 		try {
 			const idempotencyKey = generateUuidV7();
 			await createSterilizationQuickNormApi(apiPayload, { idempotencyKey });
-			setFeedbackToast(`Цикл стерилизации сохранён: ${packagesCount} пакетов списано со склада`);
-			setTimeout(() => { onSuccess?.(); onCycleApproved?.(callbackPayload); onCycleCompleted?.(callbackPayload); onCycleCreated?.(callbackPayload); onClose(); }, 250);
+			setFeedbackToast(
+				indicatorStatus === "unchecked"
+					? `Черновик цикла сохранён (${formatPackagesLabelRu(packagesCount)}) — подтвердите параметры и индикатор в журнале`
+					: `Цикл стерилизации сохранён: ${formatPackagesLabelRu(packagesCount)} списано со склада`,
+			);
+			scheduleClose();
 		} catch (err) {
 			clientLogger.error("[SanPiN] Error on cycle submission:", err);
 			if (isDemoMode) {
-				setFeedbackToast(`Цикл стерилизации показан в демо-режиме: ${packagesCount} пакетов`);
-				setTimeout(() => { onSuccess?.(); onCycleApproved?.(callbackPayload); onCycleCompleted?.(callbackPayload); onCycleCreated?.(callbackPayload); onClose(); }, 250);
+				setFeedbackToast(`Цикл стерилизации показан в демо-режиме: ${formatPackagesLabelRu(packagesCount)}`);
+				scheduleClose();
 			} else {
 				showToast(err instanceof Error ? err.message : "Не удалось сохранить цикл стерилизации", "error");
 			}
 		} finally {
 			setIsSubmitting(false);
 		}
-	}, [regime, packagesCount, deviceName, autoclaveId, operatorName, indicatorClass, indicatorStatus, psoStatus, isStandard, isDelicate, isPrion, itemsDescription, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated, onClose, isDemoMode]);
+	}, [regime, packagesCount, deviceName, autoclaveId, operatorName, indicatorClass, indicatorStatus, isStandard, isDelicate, isPrion, itemsDescription, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated, onClose, isDemoMode]);
 
 	if (!isOpen) return null;
 
-	const autoclaveOptions = [
-		{ value: "АК-01", label: "АК-01 • Основной автоклав клиники (23 л)" },
-		{ value: "АК-02", label: "АК-02 • Автоклав (17 л)" },
-		{ value: "АК-03", label: "АК-03 • Автоклав (18 л)" },
-		{ value: "АК-04", label: "АК-04 • Комбинированный автоклав" },
-		{ value: "АК-05", label: "АК-05 • Воздушный стерилизатор (40 л)" },
-	];
+	const autoclaveOptions =
+		clinicDevices && clinicDevices.length > 0
+			? clinicDevices.map((dev) => ({
+					value: dev.id,
+					label:
+						dev.code && dev.brandModelRu && dev.code !== dev.brandModelRu
+							? `${dev.code} • ${dev.brandModelRu}`
+							: dev.brandModelRu || dev.code || "Автоклав",
+				}))
+			: [{ value: "", label: "Не выбран (добавьте в разделе «Оборудование»)" }];
 
 	return (
 		<ResponsiveModalSurface
@@ -319,20 +347,8 @@ export function SterilizationBatchCycleModal({
 						value={autoclaveId}
 						onChange={(val) => {
 							setAutoclaveId(val);
-							if (clinicDevices?.length) {
-								const dev = clinicDevices.find((d) => d.id === val);
-								if (dev) setDeviceName(dev.brandModelRu);
-							} else if (val === "АК-01") {
-								setDeviceName("Основной автоклав клиники (23 л)");
-							} else if (val === "АК-02") {
-								setDeviceName("Автоклав клиники (17 л)");
-							} else if (val === "АК-03") {
-								setDeviceName("Автоклав клиники (18 л)");
-							} else if (val === "АК-04") {
-								setDeviceName("Комбинированный автоклав");
-							} else {
-								setDeviceName("Воздушный стерилизатор (40 л)");
-							}
+							const dev = clinicDevices?.find((d) => d.id === val);
+							setDeviceName(dev ? dev.brandModelRu : "");
 						}}
 						options={autoclaveOptions}
 					/>

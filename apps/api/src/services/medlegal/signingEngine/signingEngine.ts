@@ -32,6 +32,14 @@ import {
 	resolveSmsDeliveryReceiptInTx,
 } from "./pepAgreementAndOtpGate.js";
 
+const REMOTE_SMS_ALLOWED_CHANNELS = new Set<string>([
+	"sms_link",
+	"vk_miniapp",
+	"telegram_miniapp",
+	"max_miniapp",
+	"patient_portal",
+]);
+
 function sha256Hex(value: string): string {
 	return createHash("sha256").update(value, "utf8").digest("hex");
 }
@@ -168,6 +176,13 @@ export async function createSigningPacketInTx(
 	);
 
 	const expiresAt = new Date(Date.now() + params.body.ttlHours * 3600_000);
+	if (params.body.sendSmsLink && !REMOTE_SMS_ALLOWED_CHANNELS.has(params.body.channel)) {
+		throw new MedLegalDomainError(
+			400,
+			"RemoteSmsLinkRequiresRemoteChannel",
+			"Отправка SMS-ссылки на подписание доступна только для дистанционных каналов с обязательным подтверждением OTP.",
+		);
+	}
 	const initialStatus = params.body.sendSmsLink ? "sent" : "draft";
 	const now = new Date();
 

@@ -57,6 +57,30 @@ export interface ReverseVisitConsumablesParams {
 	reason?: string | undefined;
 	notes?: string | undefined;
 	idempotencyKey?: string | undefined;
+	excludeNonReturnableOnRefund?: boolean | undefined;
+}
+
+const NON_RETURNABLE_CATEGORIES = new Set([
+	"anesthesia",
+	"anesthetic",
+	"ppe",
+	"disposable",
+	"disposables",
+	"single_use",
+	"waste",
+]);
+
+const NON_RETURNABLE_NAME_RE =
+	/(?:перчатк|салфетк|валик|слюноотсос|пылесос|(?:^|[\s,.;:()\/-])маск[аи](?:$|[\s,.;:()\/-])|бахил|шапочк|шприц|игл[аы](?:$|[\s,.;:()\/-])|карпул|артикаин|мепивакаин|лидокаин|септанест|анестетик|ватн|коффердам|раббердам|платок)/iu;
+
+export function isNonReturnableRefundConsumable(item: {
+	readonly category?: string | null | undefined;
+	readonly name?: string | null | undefined;
+}): boolean {
+	const cat = (item.category ?? "").trim().toLowerCase();
+	if (cat && NON_RETURNABLE_CATEGORIES.has(cat)) return true;
+	const name = (item.name ?? "").trim();
+	return name.length > 0 && NON_RETURNABLE_NAME_RE.test(name);
 }
 
 async function executeStornoMaterialsTx(
@@ -70,6 +94,7 @@ async function executeStornoMaterialsTx(
 		reason?: string | undefined;
 		notes?: string | undefined;
 		idempotencyKey?: string | undefined;
+		excludeNonReturnableOnRefund?: boolean | undefined;
 		initialMaterials: StornoMaterialTarget[];
 	},
 ): Promise<{ restoredItems: RestoredStornoItem[]; alreadyProcessed: boolean }> {
@@ -82,6 +107,7 @@ async function executeStornoMaterialsTx(
 		reason,
 		notes,
 		idempotencyKey,
+		excludeNonReturnableOnRefund = false,
 		initialMaterials,
 	} = params;
 
@@ -202,8 +228,24 @@ async function executeStornoMaterialsTx(
 	const restoredItems: RestoredStornoItem[] = [];
 	for (const material of sortedMaterials) {
 		if (!material.quantity || material.quantity <= 0) continue;
+		if (excludeNonReturnableOnRefund) {
+			const candidate = material.inventoryItemId
+				? prelockedMap.get(material.inventoryItemId)
+				: undefined;
+			if (
+				isNonReturnableRefundConsumable({
+					category: candidate?.category,
+					name: candidate?.name ?? material.name,
+				})
+			) {
+				continue;
+			}
+		}
 		const targetItem = await findOrCreateStornoTargetItem(tx, organizationId, material, prelockedMap);
 		if (!targetItem) continue;
+		if (excludeNonReturnableOnRefund && isNonReturnableRefundConsumable(targetItem)) {
+			continue;
+		}
 
 		const restored = await restoreStockAndBatchesForMaterial(tx, {
 			organizationId,
@@ -269,6 +311,7 @@ export async function reverseVisitConsumablesTx(
 		reason: params.reason,
 		notes: params.notes,
 		idempotencyKey: params.idempotencyKey,
+		excludeNonReturnableOnRefund: params.excludeNonReturnableOnRefund,
 		initialMaterials: [],
 	});
 }

@@ -157,10 +157,13 @@ export async function getTenantCryptoContext(
 			}
 		}
 	} catch (err: unknown) {
-		// При отсутствии БД или настроек фильтруем по identity
-		request.log.debug(
+		request.log.warn(
 			{ err, organizationId: targetOrgId },
 			"[CryptoPro] Не удалось загрузить настройки клиники для контекста УКЭП",
+		);
+		throw new CryptoProCliError(
+			"CRYPTO_CONTEXT_UNAVAILABLE",
+			"Не удалось загрузить настройки клиники для проверки сертификата. Повторите попытку позже.",
 		);
 	}
 
@@ -258,7 +261,7 @@ export function mapCryptoErrorToHttpStatus(err: unknown): {
 } {
 	if (err instanceof CryptoProCliError) {
 		let statusCode = 422;
-		if (err.code === "CSP_NOT_INSTALLED") {
+		if (err.code === "CSP_NOT_INSTALLED" || err.code === "CRYPTO_CONTEXT_UNAVAILABLE") {
 			statusCode = 503;
 		} else if (
 			err.code === "HARDWARE_TOKEN_NOT_FOUND" ||
@@ -341,11 +344,13 @@ export async function registerCryptoProNativeRoutes(
 	const signDetached = deps?.signDetached ?? signDetachedGost;
 
 	const cryptoReadAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	const cryptoWriteAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	const handleStatus = async (reply: FastifyReply) => {

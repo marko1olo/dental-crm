@@ -85,7 +85,7 @@ export async function registerSigningAndEvidenceRoutes(
 		method: "GET",
 		path: "/api/medlegal/visits/:visitId/evidence-score",
 		permission: MEDLEGAL_PERMISSIONS.visitEvidenceRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		paramsSchema: visitIdParamsSchema,
 		handler: async ({ tx, organizationId, principal, params, reply }) => {
 			try {
@@ -124,7 +124,7 @@ export async function registerSigningAndEvidenceRoutes(
 		method: "GET",
 		path: "/api/medlegal/digest/daily",
 		permission: MEDLEGAL_PERMISSIONS.dailyDigestRead,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: dailyEvidenceDigestQuerySchema,
 		handler: async ({ tx, organizationId, query, reply }) => {
 			try {
@@ -144,7 +144,7 @@ export async function registerSigningAndEvidenceRoutes(
 		method: "POST",
 		path: "/api/medlegal/pep-agreement",
 		permission: MEDLEGAL_PERMISSIONS.signingWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createPepAgreementBodySchema,
 		onHandlerError: handleMedLegalError,
@@ -163,7 +163,7 @@ export async function registerSigningAndEvidenceRoutes(
 		method: "POST",
 		path: "/api/medlegal/signing-packets",
 		permission: MEDLEGAL_PERMISSIONS.signingWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createSigningPacketBodySchema,
 		onHandlerError: handleMedLegalError,
@@ -258,7 +258,7 @@ export async function registerSigningAndEvidenceRoutes(
 		method: "POST",
 		path: "/api/medlegal/documents/:id/freeze",
 		permission: MEDLEGAL_PERMISSIONS.signingWrite,
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({
 			principal,
 			organizationId,
@@ -729,6 +729,12 @@ export async function registerSigningAndEvidenceRoutes(
 					if (!patient) return { kind: "not_found" as const };
 
 					const trimmedOtpCode = parsedBody.data.otpCode?.trim() || "";
+					if (
+						parsedBody.data.channel !== undefined &&
+						parsedBody.data.channel !== packet.channel
+					) {
+						return { kind: "channel_mismatch" as const };
+					}
 					const requiresRemoteOtp = REMOTE_OTP_REQUIRED_CHANNELS.has(packet.channel);
 					if (requiresRemoteOtp && !trimmedOtpCode) {
 						return { kind: "otp_required" as const };
@@ -845,7 +851,7 @@ export async function registerSigningAndEvidenceRoutes(
 					const verificationLevel = otpCodeHash
 						? ("verified_sms_otp" as const)
 						: ("advisory_vector_only" as const);
-					const channelOrigin = parsedBody.data.channel ?? (
+					const channelOrigin =
 						packet.channel === "patient_portal" ||
 						packet.channel === "sms_link" ||
 						packet.channel === "vk_miniapp" ||
@@ -854,8 +860,7 @@ export async function registerSigningAndEvidenceRoutes(
 						packet.channel === "paper_scan" ||
 						packet.channel === "in_clinic_kiosk"
 							? packet.channel
-							: "sms_link"
-					);
+							: "sms_link";
 
 					const signatureIds: string[] = [];
 					for (const doc of docs) {
@@ -937,6 +942,12 @@ export async function registerSigningAndEvidenceRoutes(
 				return reply.code(400).send({
 					error: "OtpRequiredForRemoteChannel",
 					message: "Для дистанционного подписания пакета документов требуется подтверждение по SMS-коду ПЭП.",
+				});
+			}
+			if (signedResult.kind === "channel_mismatch") {
+				return reply.code(400).send({
+					error: "SigningChannelMismatch",
+					message: "Канал подписания не совпадает с каналом, для которого создан пакет документов.",
 				});
 			}
 			if (signedResult.kind === "invalid_documents") {

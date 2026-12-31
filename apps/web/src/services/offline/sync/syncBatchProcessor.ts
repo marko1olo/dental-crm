@@ -78,6 +78,117 @@ function hasPermanentHttpStatusCode(errText: string): boolean {
 	return code >= 400 && code < 500 && code !== 408 && code !== 429;
 }
 
+const ALLOWED_DIRECT_DOCUMENT_ENDPOINT_RE =
+	/^\/api\/(?:documents(?:\/statutory\/(?:pdn-consent|egisz-refusal)\/[0-9a-fA-F-]+|\/[0-9a-fA-F-]+\/issue)?|patients\/[0-9a-fA-F-]+\/consents)$/;
+
+function isSafeDirectDocumentReplay(mut: OfflineMutation): string | null {
+	if (mut.entityType !== "DOCUMENT_DRAFT") return null;
+	if (typeof mut.endpoint !== "string") return null;
+	const trimmed = mut.endpoint.trim();
+	if (!trimmed.startsWith("/api/") || trimmed.includes("..") || trimmed.includes("\\")) {
+		return null;
+	}
+	return ALLOWED_DIRECT_DOCUMENT_ENDPOINT_RE.test(trimmed) ? trimmed : null;
+}
+
+async function replayDirectDocumentBatch(params: BatchProcessOptions): Promise<SyncBatchDrainResult> {
+	const { batch, headers, timeoutMs = DEFAULT_SYNC_FETCH_TIMEOUT_MS, fetchImpl, signal, emit } = params;
+	const result: SyncBatchDrainResult = {
+		processedCount: batch.length,
+		appliedCount: 0,
+		duplicateCount: 0,
+		mergedCount: 0,
+		rejectedCount: 0,
+		quarantinedCount: 0,
+		failedCount: 0,
+		conflicts: [],
+		errors: [],
+		resolvedTempIds: {},
+	};
+	for (const mut of batch) {
+		const endpoint = isSafeDirectDocumentReplay(mut);
+		if (!endpoint) {
+			const msg = "DOCUMENT_DRAFT mutation lacks an allowed replay endpoint";
+			await updateOfflineMutationStatus(mut.mutationId, "quarantined", msg);
+			result.rejectedCount += 1;
+			result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
+			result.errors.push({ mutationId: mut.mutationId, error: msg });
+			continue;
+		}
+		if (signal?.aborted) {
+			await updateOfflineMutationStatus(mut.mutationId, "pending");
+			result.failedCount += 1;
+			result.errors.push({ mutationId: mut.mutationId, error: "Sync aborted" });
+			continue;
+		}
+		if (!fetchImpl) {
+			const msg = "Fetch implementation is not available in environment";
+			await updateOfflineMutationStatus(mut.mutationId, "failed", msg);
+			result.failedCount += 1;
+			result.errors.push({ mutationId: mut.mutationId, error: msg });
+			continue;
+		}
+		const payload: Record<string, unknown> = isPlainRecord(mut.payload) ? mut.payload : { value: mut.payload };
+		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+		let abortTimer: ReturnType<typeof setTimeout> | null = null;
+		let onParentAbort: (() => void) | null = null;
+		try {
+			if (controller && signal) {
+				onParentAbort = () => controller.abort(signal.reason);
+				signal.addEventListener("abort", onParentAbort, { once: true });
+			}
+			if (controller && timeoutMs > 0) {
+				abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+				unrefTimerIfSupported(abortTimer);
+			}
+			const idemKey = mut.idempotencyKey?.trim() || mut.mutationId;
+			const res = await fetchImpl(endpoint, {
+				method: "POST",
+				headers: { "Content-Type": "application/json", ...headers, "Idempotency-Key": idemKey },
+				body: JSON.stringify(payload),
+				...(controller ? { signal: controller.signal } : {}),
+			});
+			if (res.ok || res.status === 409) {
+				await updateOfflineMutationStatus(mut.mutationId, "synced");
+				if (res.ok) result.appliedCount += 1;
+				else result.duplicateCount += 1;
+				continue;
+			}
+			const errText = `HTTP ${res.status}: ${res.statusText}`;
+			if (res.status === 401 || res.status === 403) {
+				result.authRequired = true;
+				await updateOfflineMutationStatus(mut.mutationId, "pending", errText);
+				result.failedCount += 1;
+				result.errors.push({ mutationId: mut.mutationId, error: errText });
+				emit("error", { status: res.status, authRequired: true, error: errText });
+				for (const remaining of batch.slice(batch.indexOf(mut) + 1)) {
+					await updateOfflineMutationStatus(remaining.mutationId, "pending");
+				}
+				break;
+			}
+			if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+				await updateOfflineMutationStatus(mut.mutationId, "quarantined", errText);
+				result.rejectedCount += 1;
+				result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
+				result.errors.push({ mutationId: mut.mutationId, error: errText });
+				continue;
+			}
+			await updateOfflineMutationStatus(mut.mutationId, "failed", errText);
+			result.failedCount += 1;
+			result.errors.push({ mutationId: mut.mutationId, error: errText });
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			await updateOfflineMutationStatus(mut.mutationId, "failed", msg);
+			result.failedCount += 1;
+			result.errors.push({ mutationId: mut.mutationId, error: msg });
+		} finally {
+			if (controller && signal && onParentAbort) signal.removeEventListener("abort", onParentAbort);
+			if (abortTimer) clearTimeout(abortTimer);
+		}
+	}
+	return result;
+}
+
 export async function processBatchWithRetry(params: BatchProcessOptions): Promise<SyncBatchDrainResult> {
 	const {
 		batch,
@@ -93,6 +204,39 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 		signal,
 		emit,
 	} = params;
+
+	const directDocItems = batch.filter((m) => m.entityType === "DOCUMENT_DRAFT");
+	if (directDocItems.length > 0) {
+		for (const mut of batch) await updateOfflineMutationStatus(mut.mutationId, "syncing");
+		const gatewayItems = batch.filter((m) => m.entityType !== "DOCUMENT_DRAFT");
+		const docResult = await replayDirectDocumentBatch({ ...params, batch: directDocItems });
+		if (gatewayItems.length === 0 || docResult.authRequired) {
+			if (docResult.authRequired && gatewayItems.length > 0) {
+				for (const gwMut of gatewayItems) {
+					await updateOfflineMutationStatus(gwMut.mutationId, "pending");
+				}
+			}
+			return docResult;
+		}
+		const restResult = await processBatchWithRetry({ ...params, batch: gatewayItems });
+		return {
+			processedCount: docResult.processedCount + restResult.processedCount,
+			appliedCount: docResult.appliedCount + restResult.appliedCount,
+			duplicateCount: docResult.duplicateCount + restResult.duplicateCount,
+			mergedCount: docResult.mergedCount + restResult.mergedCount,
+			rejectedCount: docResult.rejectedCount + restResult.rejectedCount,
+			quarantinedCount: (docResult.quarantinedCount ?? 0) + (restResult.quarantinedCount ?? 0),
+			failedCount: docResult.failedCount + restResult.failedCount,
+			conflicts: [...docResult.conflicts, ...restResult.conflicts],
+			errors: [...docResult.errors, ...restResult.errors],
+			...(restResult.authRequired ? { authRequired: true } : {}),
+			...(restResult.serverTime ? { serverTime: restResult.serverTime } : {}),
+			resolvedTempIds: {
+				...(docResult.resolvedTempIds ?? {}),
+				...(restResult.resolvedTempIds ?? {}),
+			},
+		};
+	}
 	const result: SyncBatchDrainResult = {
 		processedCount: batch.length,
 		appliedCount: 0,

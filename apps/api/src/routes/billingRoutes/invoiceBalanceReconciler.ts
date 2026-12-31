@@ -115,7 +115,8 @@ export async function revertTreatmentItemsOnFullRefundTx(
 						visitId,
 						userId: null,
 						reason: "full_refund",
-						notes: "Авто-сторно расходников при полном возврате оплаты визита",
+						notes: "Авто-сторно возвратных расходников при полном возврате оплаты визита",
+						excludeNonReturnableOnRefund: true,
 					});
 				});
 			} catch (stornoErr: unknown) {
@@ -144,7 +145,7 @@ export async function revertTreatmentItemsOnFullRefundTx(
 								reason: "full_refund_storno_failed",
 								errorMessage,
 							},
-							idempotencyKey: `warehouse_reconcile:${organizationId}:${visitId}`,
+							idempotencyKey: `warehouse_reconcile:${organizationId}:${visitId}:${invoiceId ?? "visit"}`,
 						});
 					} catch (enqueueErr: unknown) {
 						reconcilerLogger.warn(
@@ -349,15 +350,33 @@ export async function reconcileInvoiceBalanceInDb(
 	// Release refunded DMS/insurance delta back to its guarantee letter idempotently
 	// by comparing total refundable kopecks for each row against `fiscalReceipt.dmsCoverageReleasedKopecks`
 	// (fallback to `abs(amountKopecks)` when legacy stamp has only `dmsCoverageReleasedAt`).
-	// Handles repeat reconciles, concurrent reconciles (`FOR UPDATE`), AND growing in-place partial refund amounts.
+	// Also reads `fiscalReceipt.guaranteeLetterId` when `refundExecutionEngine` stored `invoice.id` in `documentId`.
 	if (hasAnyRefund) {
+		const resolveDmsLetterId = (row: {
+			documentId: string | null;
+			fiscalReceipt: unknown;
+		}): string | null => {
+			if (row.documentId && isValidUuid(row.documentId) && row.documentId !== invoice.id) {
+				return row.documentId;
+			}
+			if (typeof row.fiscalReceipt === "object" && row.fiscalReceipt !== null) {
+				const rawLetterId = Reflect.get(row.fiscalReceipt, "guaranteeLetterId");
+				if (typeof rawLetterId === "string" && isValidUuid(rawLetterId) && rawLetterId !== invoice.id) {
+					return rawLetterId;
+				}
+			}
+			return null;
+		};
 		const dmsRefundByLetter = new Map<string, bigint>();
 		const dmsRowsToStamp: Array<{ id: string; cumulativeReleasedKopecks: bigint }> = [];
+		const letterByRowId = new Map<string, string>();
 		for (const row of invoicePayments) {
 			if (row.method !== "insurance") continue;
-			if (!row.documentId || !isValidUuid(row.documentId) || row.documentId === invoice.id) {
+			const resolvedLetterId = resolveDmsLetterId(row);
+			if (!resolvedLetterId) {
 				continue;
 			}
+			letterByRowId.set(row.id, resolvedLetterId);
 			const amt = BigInt(row.amountKopecks ?? 0n);
 			const statusLower = (row.status ?? "").trim().toLowerCase();
 			let refundableDmsKop = 0n;
@@ -391,8 +410,8 @@ export async function reconcileInvoiceBalanceInDb(
 				refundableDmsKop > prevReleasedKop ? refundableDmsKop - prevReleasedKop : 0n;
 			if (deltaToReleaseKop > 0n) {
 				dmsRefundByLetter.set(
-					row.documentId,
-					(dmsRefundByLetter.get(row.documentId) ?? 0n) + deltaToReleaseKop,
+					resolvedLetterId,
+					(dmsRefundByLetter.get(resolvedLetterId) ?? 0n) + deltaToReleaseKop,
 				);
 				dmsRowsToStamp.push({ id: row.id, cumulativeReleasedKopecks: refundableDmsKop });
 			}
@@ -419,10 +438,6 @@ export async function reconcileInvoiceBalanceInDb(
 			}
 		}
 		const stampedAtIso = new Date().toISOString();
-		const letterByRowId = new Map<string, string>();
-		for (const row of invoicePayments) {
-			if (row.documentId) letterByRowId.set(row.id, row.documentId);
-		}
 		for (const entry of dmsRowsToStamp) {
 			const letterId = letterByRowId.get(entry.id);
 			if (!letterId || !releasedLetterIds.has(letterId)) continue;

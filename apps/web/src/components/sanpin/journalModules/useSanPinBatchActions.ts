@@ -42,31 +42,15 @@ export function buildShiftAutofillRequestBody(params: {
 				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
 				...(autoId ? { sterilizerId: autoId } : {}),
 				cycleNumber: 1,
-				temperatureC: 134,
-				actualTemperatureCelsius: "134",
-				pressureBar: 2.15,
-				actualPressureBar: "2.15",
-				exposureMinutes: 5,
-				actualExposureMinutes: 5,
-				packagingType: "kraft_pouch",
-				itemsDescriptionRu: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-				itemsDescription: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-				chemicalIndicatorControlPassed: true,
+				itemsDescriptionRu: "Терапевтический инструментарий смены (черновик)",
+				itemsDescription: "Терапевтический инструментарий смены (черновик)",
 			},
 			{
 				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
 				...(autoId ? { sterilizerId: autoId } : {}),
 				cycleNumber: 2,
-				temperatureC: 134,
-				actualTemperatureCelsius: "134",
-				pressureBar: 2.15,
-				actualPressureBar: "2.15",
-				exposureMinutes: 5,
-				actualExposureMinutes: 5,
-				packagingType: "kraft_pouch",
-				itemsDescriptionRu: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-				itemsDescription: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-				chemicalIndicatorControlPassed: true,
+				itemsDescriptionRu: "Хирургический инструментарий смены (черновик)",
+				itemsDescription: "Хирургический инструментарий смены (черновик)",
 			},
 		],
 	};
@@ -121,7 +105,12 @@ export function useSanPinBatchActions(
 			}
 
 			if (res && res.ok) {
-				showToast("Журнал стерилизации заполнен по нормам: 134°C / 2.1 бар, индикатор 5 класса", "success");
+				showToast(
+					isMonth
+						? "Черновики журнала за месяц созданы — внесите фактические параметры циклов"
+						: "Черновик смены создан — внесите фактические параметры и индикатор в журнале",
+					"success",
+				);
 				await fetchCyclesFromDb(period);
 			} else {
 				showToast("Не удалось сохранить смену в базе данных — журнал не изменён", "error");
@@ -138,8 +127,6 @@ export function useSanPinBatchActions(
 		try {
 			setIsAutofilling(true);
 			const isDelicate = regime === "121";
-			const tempC = isDelicate ? 121.0 : 134.0;
-			const pressBar = isDelicate ? 1.15 : 2.15;
 			const targetBatch = isDelicate ? 15 : batchSize;
 			const selectedDevice = devices.find((dv) => dv?.id === selectedAutoclave) ?? devices[0];
 			const autoId = selectedDevice?.id?.trim() || "";
@@ -155,9 +142,12 @@ export function useSanPinBatchActions(
 				: `${cycleLabel} автоклавирования: ${targetBatch} наборов`;
 
 			const payload = {
-				regime: isDelicate ? "delicate_121" : "standard_134", batchSize: targetBatch, cycleName: cycleLabel,
-				temperatureCelsius: tempC, durationMin: isDelicate ? 20 : 5, pressureBar: pressBar, deviceName: devName,
-				autoclaveId: autoId, itemsDescription: itemsDesc, packagingType: isDelicate ? "kraft_heat_sealed" : "kraft_self_adhesive",
+				regime: isDelicate ? "delicate_121" : "standard_134",
+				batchSize: targetBatch,
+				cycleName: cycleLabel,
+				deviceName: devName,
+				autoclaveId: autoId,
+				itemsDescription: itemsDesc,
 			};
 
 			const idempotencyKey = generateUuidV7();
@@ -173,7 +163,8 @@ export function useSanPinBatchActions(
 			}
 
 			if (ok) {
-				showToast(`${cycleLabel} проведён (${autoId}): ${tempC}°C / ${pressBar} бар, списано`, "success");
+				const labelDevice = devName || "автоклав";
+				showToast(`${cycleLabel}: черновик сохранён (${labelDevice}) — подтвердите параметры и индикатор`, "success");
 				await fetchCyclesFromDb(period);
 			}
 		} finally {

@@ -51,6 +51,8 @@ import {
 	hasRequiredDicomUids,
 } from "../dicomIngestMetadataParser.js";
 
+const MAX_PREVIEW_SOURCE_BYTES = 16 * 1024 * 1024;
+
 function isNodeErrorWithCode(err: unknown, code: string): boolean {
 	return typeof err === "object" && err !== null && "code" in err && err.code === code;
 }
@@ -238,7 +240,7 @@ export class DicomStudyIngestService {
 				);
 
 				const seriesLockKey = `dente_dicom_series:${organizationId}:${currentSeriesId}`;
-				await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+				await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${seriesLockKey}, 0))`);
 
 				const [existingInstance] = await tx
 					.select()
@@ -378,7 +380,7 @@ export class DicomStudyIngestService {
 
 		void enqueuePreviewGenerationTask(async () => {
 			const fileStat = await fs.lstat(fullFilePath);
-			if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > 32 * 1024 * 1024) {
+			if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > MAX_PREVIEW_SOURCE_BYTES) {
 				dicomIngestLogger.warn(
 					`Превью пропущено для небезопасного или слишком большого DICOM-файла (${fileStat.size} байт): ${fullFilePath}`,
 				);
@@ -615,7 +617,7 @@ export class DicomStudyIngestService {
 
 				if (newInstancesRows.length > 0) {
 					const seriesLockKey = `dente_dicom_series:${organizationId}:${preflight.currentSeriesId}`;
-					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${seriesLockKey}, 0))`);
 
 					const candidateUids = newInstancesRows.map((row) => row.dicomSopInstanceUid);
 					const alreadyPresent = await tx
@@ -1043,7 +1045,7 @@ export class DicomStudyIngestService {
 
 				if (newInstancesRows.length > 0) {
 					const seriesLockKey = `dente_dicom_series:${organizationId}:${preflight.currentSeriesId}`;
-					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${seriesLockKey}, 0))`);
 
 					const candidateUids = newInstancesRows.map((row) => row.dicomSopInstanceUid);
 					const alreadyPresent = await tx
@@ -1165,7 +1167,7 @@ export class DicomStudyIngestService {
 			);
 			void enqueuePreviewGenerationTask(async () => {
 				const fileStat = await fs.lstat(centralStoredPath);
-				if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > 32 * 1024 * 1024) {
+				if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > MAX_PREVIEW_SOURCE_BYTES) {
 					dicomIngestLogger.warn(
 						`Превью пропущено для небезопасного или слишком большого DICOM-файла (${fileStat.size} байт): ${centralStoredPath}`,
 					);

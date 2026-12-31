@@ -6,10 +6,11 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useAppStore } from "../../../store/appStore";
-import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
+import { fetchSterilizerEquipmentsApi } from "../sterilizerEquipment/sterilizerEquipmentFormApi";
+import type { ClinicAutoclaveDeviceLike } from "../autoclaveMonthlyJournalPrint.js";
 import type { SanPinJournalPeriod } from "./sanpinJournalTypes";
 import { useSanPinCyclesFetch } from "./useSanPinCyclesFetch";
 import { useSanPinBatchActions } from "./useSanPinBatchActions";
@@ -28,16 +29,33 @@ export function useSanPinJournalLogic({
 	const [selectedAutoclave, setSelectedAutoclave] = useState<string>(initialFilterAutoclave);
 	const [searchQuery, setSearchQuery] = useState("");
 	const organizationId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
+	const [devices, setDevices] = useState<ClinicAutoclaveDeviceLike[]>([]);
 
-	const devices = useMemo(() => {
-		try {
-			return loadSavedClinicAutoclaves(organizationId);
-		} catch (err) {
-			clientLogger.warn("Ошибка загрузки списка автоклавов СанПиН", err, {
-				module: "useSanPinJournalLogic",
-			});
-			return [];
-		}
+	useEffect(() => {
+		const controller = new AbortController();
+		void (async () => {
+			try {
+				const list = await fetchSterilizerEquipmentsApi({ signal: controller.signal });
+				if (controller.signal.aborted) return;
+				const mapped: ClinicAutoclaveDeviceLike[] = list
+					.filter((eq) => eq.status !== "decommissioned")
+					.map((eq) => ({
+						id: eq.id,
+						code: eq.inventoryNumber?.trim() || eq.name,
+						brandModelRu: eq.brandModel?.trim() || eq.name,
+						serialNumber: eq.serialNumber ?? "",
+						chamberVolumeLiters: eq.chamberVolumeLiters,
+					}));
+				setDevices(mapped);
+			} catch (err: unknown) {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("Ошибка загрузки автоклавов с сервера", err, {
+					module: "useSanPinJournalLogic",
+				});
+				setDevices([]);
+			}
+		})();
+		return () => controller.abort();
 	}, [organizationId]);
 
 	const { cycles, setCycles, isLoading, loadError, fetchCyclesFromDb } = useSanPinCyclesFetch(period, clinicTimezone);

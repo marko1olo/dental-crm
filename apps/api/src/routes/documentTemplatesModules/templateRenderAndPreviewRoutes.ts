@@ -829,7 +829,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						: undefined,
 					currentDate: new Date(),
 					document: {
-						number: `БЛ-${randomInt(1000, 10000)}`,
+						number: "",
 						createdAt: new Date(),
 					},
 				};

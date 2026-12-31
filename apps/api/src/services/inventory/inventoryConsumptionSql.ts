@@ -15,6 +15,7 @@
 
 import { parseStrictFiniteNumber } from "@dental/shared";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	inventorySuppliers,
@@ -28,6 +29,30 @@ import { createApiLogger } from "../../observability/logger.js";
 const logger = createApiLogger("inventoryConsumptionSql");
 
 export const DEFAULT_LEAD_TIME_DAYS = 5;
+
+export function multiplyAbsDecimalQtyByKopecksBigInt(
+	rawQty: string | number | null | undefined,
+	unitCostKop: bigint,
+): bigint {
+	if (rawQty === null || rawQty === undefined || unitCostKop <= 0n) return 0n;
+	let decimalStr: string;
+	if (typeof rawQty === "number") {
+		if (!Number.isFinite(rawQty) || rawQty === 0) return 0n;
+		decimalStr = Math.abs(rawQty).toFixed(6);
+	} else {
+		const trimmed = rawQty.trim().replace(/^[+-]/, "");
+		if (trimmed.length === 0) return 0n;
+		decimalStr = trimmed;
+	}
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(decimalStr);
+	if (!match) return 0n;
+	const intPart = match[1] ?? "0";
+	const fracPart = match[2] ?? "";
+	const scaledQty = BigInt(`${intPart}${fracPart}`);
+	if (scaledQty === 0n) return 0n;
+	const scale = 10n ** BigInt(fracPart.length);
+	return (unitCostKop * scaledQty + scale / 2n) / scale;
+}
 
 export const INVENTORY_CONSUMPTION_TX_TYPES = [
 	"auto_deduct",
@@ -111,8 +136,9 @@ export async function aggregateNetInventoryConsumption(
 	},
 ): Promise<AggregatedInventoryConsumption> {
 	const maxItems = params.maxItems ?? 5000;
-	const itemIdExpr = sql<string>`coalesce(${inventoryTransactions.inventoryItemId}, ${inventoryTransactions.itemId})`;
-	const signedQtyExpr = sql`cast(coalesce(${inventoryTransactions.quantityChanged}, ${inventoryTransactions.qty}, 0) as numeric)`;
+	const outerTx = alias(inventoryTransactions, "tx_outer");
+	const itemIdExpr = sql<string>`coalesce(${outerTx.inventoryItemId}, ${outerTx.itemId})`;
+	const signedQtyExpr = sql`cast(coalesce(${outerTx.quantityChanged}, ${outerTx.qty}, 0) as numeric)`;
 	const reversalSqlList = sql.join(
 		INVENTORY_REVERSAL_TX_TYPES.map((t) => sql`${t}`),
 		sql`, `,
@@ -126,29 +152,42 @@ export async function aggregateNetInventoryConsumption(
 		sql`, `,
 	);
 
-	const deltaCaseExpr = sql`CASE
-		WHEN ${inventoryTransactions.transactionType} IN (${reversalSqlList}) THEN -ABS(${signedQtyExpr})
-		WHEN ${inventoryTransactions.transactionType} IN (${consumptionSqlList}) OR ${signedQtyExpr} < 0 THEN ABS(${signedQtyExpr})
+	const buildDeltaCaseExpr = (cutoffDate: Date) => sql`CASE
+		WHEN ${outerTx.transactionType} IN (${reversalSqlList}) THEN
+			CASE
+				WHEN ${outerTx.visitId} IS NULL OR EXISTS (
+					SELECT 1 FROM inventory_transactions AS orig
+					WHERE orig.organization_id = ${organizationId}::uuid
+						AND orig.visit_id = "tx_outer"."visit_id"
+						AND coalesce(orig.inventory_item_id, orig.item_id) = coalesce("tx_outer"."inventory_item_id", "tx_outer"."item_id")
+						AND orig.created_at >= ${cutoffDate}
+						AND orig.transaction_type NOT IN (${reversalSqlList})
+						AND (orig.transaction_type IN (${consumptionSqlList}) OR cast(coalesce(orig.quantity_changed, orig.qty, 0) as numeric) < 0)
+				) THEN -ABS(${signedQtyExpr})
+				ELSE 0
+			END
+		WHEN ${outerTx.transactionType} IN (${consumptionSqlList}) OR ${signedQtyExpr} < 0 THEN ABS(${signedQtyExpr})
 		ELSE 0
 	END`;
 
+	const primaryDeltaCaseExpr = buildDeltaCaseExpr(params.primaryCutoffDate);
 	const secondaryExpr = params.secondaryCutoffDate
-		? sql<string | null>`COALESCE(SUM(${deltaCaseExpr}) FILTER (WHERE ${inventoryTransactions.createdAt} >= ${params.secondaryCutoffDate}), 0)::text`
+		? sql<string | null>`COALESCE(SUM(${buildDeltaCaseExpr(params.secondaryCutoffDate)}) FILTER (WHERE ${outerTx.createdAt} >= ${params.secondaryCutoffDate}), 0)::text`
 		: sql<string | null>`NULL`;
 
 	const rows = await tx
 		.select({
 			targetItemId: itemIdExpr,
-			primaryNet: sql<string>`COALESCE(SUM(${deltaCaseExpr}), 0)::text`,
+			primaryNet: sql<string>`COALESCE(SUM(${primaryDeltaCaseExpr}), 0)::text`,
 			secondaryNet: secondaryExpr,
 		})
-		.from(inventoryTransactions)
+		.from(outerTx)
 		.where(
 			and(
-				eq(inventoryTransactions.organizationId, organizationId),
-				gte(inventoryTransactions.createdAt, params.primaryCutoffDate),
+				eq(outerTx.organizationId, organizationId),
+				gte(outerTx.createdAt, params.primaryCutoffDate),
 				sql`${itemIdExpr} IS NOT NULL`,
-				sql`(${signedQtyExpr} < 0 OR ${inventoryTransactions.transactionType} IN (${relevantSqlList}))`,
+				sql`(${signedQtyExpr} < 0 OR ${outerTx.transactionType} IN (${relevantSqlList}))`,
 			),
 		)
 		.groupBy(itemIdExpr)

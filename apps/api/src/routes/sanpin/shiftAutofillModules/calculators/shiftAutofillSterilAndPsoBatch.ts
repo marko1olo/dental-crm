@@ -14,7 +14,7 @@ export function generateDailySterilAndPsoRows(
 		{
 			organizationId,
 			deviceName: "Паровой автоклав класса B",
-			autoclaveId: "АК-01",
+			autoclaveId: null,
 			cycleNumber: 1,
 			itemsDescription: "Терапевтический инструментарий (зеркала, зонды, пинцеты, стоматологические наконечники)",
 			packagingType: null,
@@ -34,7 +34,7 @@ export function generateDailySterilAndPsoRows(
 		{
 			organizationId,
 			deviceName: "Паровой автоклав класса B",
-			autoclaveId: "АК-01",
+			autoclaveId: null,
 			cycleNumber: 2,
 			itemsDescription: "Хирургический инструментарий (щипцы, элеваторы) и эндодонтические файлы",
 			packagingType: null,

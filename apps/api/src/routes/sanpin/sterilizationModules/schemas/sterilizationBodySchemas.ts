@@ -17,6 +17,8 @@ export const quickNormCycleSchema = z
 		shiftCycleName: z.string().optional(),
 		indicatorType: z.string().optional(),
 		indicatorClass: z.string().optional(),
+		passedIndicator: z.boolean().optional(),
+		biologicalTestResult: z.string().optional(),
 		operatorId: z.string().nullable().optional(),
 	})
 	.strict();

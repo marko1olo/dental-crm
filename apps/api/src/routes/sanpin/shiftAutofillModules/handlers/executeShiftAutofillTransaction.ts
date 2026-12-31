@@ -148,7 +148,7 @@ export async function executeShiftAutofillTransaction(
 					? rawPoints5 !== false && rawChemInd !== false
 					: false;
 				const bioResult = readProp(d, "biologicalTestResult");
-				const hasMeasuredParams = tempRaw !== null && durRaw !== null && hasExplicitIndicator;
+				const hasMeasuredParams = tempRaw !== null && pressRaw !== null && durRaw !== null && hasExplicitIndicator;
 				const cycleStatus: "draft" | "passed" | "failed" = hasMeasuredParams
 					? evaluateAutoclaveCycle({
 							temperatureCelsius: tempRaw,
@@ -157,7 +157,9 @@ export async function executeShiftAutofillTransaction(
 							passedIndicator: passedInd,
 							...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
 						}).status
-					: "draft";
+					: hasExplicitIndicator && !passedInd
+						? "failed"
+						: "draft";
 				const rawPackaging = readProp(d, "packagingType");
 				const explicitAutoclaveId = typeof body.autoclaveId === "string" && body.autoclaveId.trim() ? body.autoclaveId.trim() : null;
 				for (let c = 1; c <= cyclesCount; c++) {
@@ -175,7 +177,7 @@ export async function executeShiftAutofillTransaction(
 								: null,
 						temperatureCelsius: tempRaw !== null ? String(tempRaw) : null,
 						pressureBar: pressRaw !== null ? String(pressRaw) : null,
-						durationMin: durRaw,
+						durationMin: durRaw !== null ? Math.round(durRaw) : null,
 						indicatorType: "class5_integrating",
 						cycleMode: "B",
 						passedIndicator: passedInd,
@@ -246,7 +248,7 @@ export async function executeShiftAutofillTransaction(
 								? rawInd5 !== false && rawIndCtrl !== false && rawPassedInd !== false
 								: false;
 							const bioResult = readProp(f, "biologicalTestResult");
-							const hasMeasuredParams = tempRaw !== null && durRaw !== null && hasExplicitIndicator;
+							const hasMeasuredParams = tempRaw !== null && pressRaw !== null && durRaw !== null && hasExplicitIndicator;
 							const cycleStatus: "draft" | "passed" | "failed" = hasMeasuredParams
 								? evaluateAutoclaveCycle({
 										temperatureCelsius: tempRaw,
@@ -255,7 +257,9 @@ export async function executeShiftAutofillTransaction(
 										passedIndicator: passedInd,
 										...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
 									}).status
-								: "draft";
+								: hasExplicitIndicator && !passedInd
+									? "failed"
+									: "draft";
 							const explicitAutoclaveId =
 								typeof f.sterilizerId === "string" && f.sterilizerId.trim()
 									? f.sterilizerId.trim()
@@ -276,7 +280,7 @@ export async function executeShiftAutofillTransaction(
 										: null,
 								temperatureCelsius: tempRaw !== null ? String(tempRaw) : null,
 								pressureBar: pressRaw !== null ? String(pressRaw) : null,
-								durationMin: durRaw,
+								durationMin: durRaw !== null ? Math.round(durRaw) : null,
 								indicatorType: "class5_integrating",
 								cycleMode: "B",
 								passedIndicator: passedInd,

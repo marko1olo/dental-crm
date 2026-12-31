@@ -74,6 +74,9 @@ export async function findOrCreateStornoTargetItem(
 
 	if (!targetItem && m.name?.trim()) {
 		const searchName = m.name.trim();
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:inventory_item:${searchName.toLowerCase()}`}, 0))`,
+		);
 		const [foundByName] = await tx
 			.select()
 			.from(inventoryItems)
@@ -87,22 +90,6 @@ export async function findOrCreateStornoTargetItem(
 			.limit(1)
 			.for("update");
 		targetItem = foundByName;
-
-		if (!targetItem) {
-			const [partial] = await tx
-				.select()
-				.from(inventoryItems)
-				.where(
-					and(
-						eq(inventoryItems.organizationId, organizationId),
-						sql`lower(${inventoryItems.name}) LIKE lower(${`%${searchName}%`}) OR lower(${searchName}) LIKE ('%' || lower(${inventoryItems.name}) || '%')`,
-					),
-				)
-				.orderBy(asc(inventoryItems.id))
-				.limit(1)
-				.for("update");
-			targetItem = partial;
-		}
 	}
 
 	if (!targetItem) {
@@ -113,7 +100,7 @@ export async function findOrCreateStornoTargetItem(
 				name: m.name?.trim() || "Сторнированный материал",
 				stockQuantity: "0",
 				currentQty: "0",
-				criticalThreshold: "0",
+				criticalThreshold: null,
 				unitCostKopecks: 0n,
 				pricePerUnitKopecks: 0n,
 			})

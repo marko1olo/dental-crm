@@ -83,6 +83,12 @@ export const handleAcceptanceWaybillRequest = async (
 
 	try {
 		const runAccept = async (tx: TenantDb) => {
+			// Детерминированная блокировка по (org, supplier, invoiceNumber) исключает гонку двойного прихода
+			if (data.waybillNumber && data.supplierName) {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${targetOrgId}:waybill:${data.supplierName}:${data.waybillNumber}`}, 0))`,
+				);
+			}
 			// Дедупликация по номеру накладной и поставщику (идемпотентность HTTP обеспечивается idempotencyPlugin)
 			let existingInvoice: Array<typeof inventorySupplierInvoices.$inferSelect> = [];
 			if (data.waybillNumber && data.supplierName) {
@@ -142,10 +148,16 @@ export const handleAcceptanceWaybillRequest = async (
 				overdraftExtinguished: boolean;
 				clearedDeficit: number;
 			}> = [];
-			let totalCostKopecks = 0;
-			let totalVatKopecks = 0;
+			let totalCostKopecksBig = 0n;
+			let totalVatKopecksBig = 0n;
 			let totalQuantity = 0;
 			let overdraftResolvedCount = 0;
+			const computedInvoiceLines: Array<{
+				quantity: number;
+				unitPriceKopecks: number;
+				vatRate: number;
+				lineTotalKopecksBig: bigint;
+			}> = [];
 
 			// Часовой пояс клиники и момент прихода запрашиваем один раз на накладную (без N+1 в цикле)
 			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
@@ -213,16 +225,28 @@ export const handleAcceptanceWaybillRequest = async (
 				const priceKopecks = unitPriceKopecks;
 				const pricePerUnitRub = kopecksToRubles(priceKopecks);
 
-				const itemSubtotalKopecks = Math.round(item.quantity * priceKopecks);
+				const itemQtyScaled = BigInt(Math.round(item.quantity * 10_000));
+				const itemSubtotalKopecksBig = (itemQtyScaled * BigInt(priceKopecks) + 5_000n) / 10_000n;
+				const itemSubtotalKopecks = requireSafeKopecksNumber(
+					itemSubtotalKopecksBig,
+					"acceptanceWaybill.itemSubtotalKopecks",
+				);
 				const vatRate = item.vatRate ?? 0;
 				const itemVatKopecks = percentageOfKopecks(itemSubtotalKopecks, basisPointsFromPercent(vatRate));
-				const itemTotalKopecks = itemSubtotalKopecks + itemVatKopecks;
+				const itemVatKopecksBig = BigInt(itemVatKopecks);
+				const itemTotalKopecksBig = itemSubtotalKopecksBig + itemVatKopecksBig;
 				const effectiveUnitPriceKopecks =
 					multiplier > 0 ? Math.round(unitPriceKopecks / multiplier) : unitPriceKopecks;
 				const effectivePricePerUnitRub = kopecksToRubles(effectiveUnitPriceKopecks);
 
-				totalCostKopecks += itemTotalKopecks;
-				totalVatKopecks += itemVatKopecks;
+				totalCostKopecksBig += itemTotalKopecksBig;
+				totalVatKopecksBig += itemVatKopecksBig;
+				computedInvoiceLines.push({
+					quantity: item.quantity,
+					unitPriceKopecks,
+					vatRate,
+					lineTotalKopecksBig: itemTotalKopecksBig,
+				});
 
 				const explicitBatchNumber =
 					(item.batchNumber || item.lotNumber || "").trim() || null;
@@ -414,6 +438,14 @@ export const handleAcceptanceWaybillRequest = async (
 				});
 			}
 
+			const totalCostKopecks = requireSafeKopecksNumber(
+				totalCostKopecksBig,
+				"inventorySupplierInvoices.totalAmountKopecks",
+			);
+			const totalVatKopecks = requireSafeKopecksNumber(
+				totalVatKopecksBig,
+				"inventorySupplierInvoices.vatAmountKopecks",
+			);
 			const [createdInvoice] = await tx
 				.insert(inventorySupplierInvoices)
 				.values({
@@ -424,8 +456,8 @@ export const handleAcceptanceWaybillRequest = async (
 					invoiceDate: data.receiptDate,
 					status: "posted",
 					warehouseId: data.warehouseId ?? null,
-					totalAmountKopecks: BigInt(totalCostKopecks),
-					vatAmountKopecks: BigInt(totalVatKopecks),
+					totalAmountKopecks: totalCostKopecksBig,
+					vatAmountKopecks: totalVatKopecksBig,
 					notes: `Приходная накладная №${data.waybillNumber} от ${data.supplierName}`,
 					createdBy: effectiveUserId,
 				})
@@ -434,21 +466,20 @@ export const handleAcceptanceWaybillRequest = async (
 			if (createdInvoice) {
 				const invoiceItemInserts = data.items.map((it, idx) => {
 					const processed = processedItems[idx];
-					const unitKopecks =
-						it.unitPriceKopecks ??
-						it.purchasePriceKopecks ??
-						(it.purchasePricePerUnit != null ? rublesToKopecks(it.purchasePricePerUnit) : 0);
-					const lineCost = Math.round((it.quantity || 1) * unitKopecks);
+					const line = computedInvoiceLines[idx];
+					if (!line) {
+						throw new Error(`Отсутствует расчёт строки накладной №${idx + 1}`);
+					}
 					return {
 						invoiceId: createdInvoice.id,
 						inventoryItemId: processed?.inventoryItemId ?? null,
 						itemName: it.name,
 						category: it.category ?? null,
 						unit: it.unit || "шт",
-						quantity: String(it.quantity || 1),
-						unitPriceKopecks: BigInt(unitKopecks),
-						vatRate: it.vatRate || 0,
-						lineTotalKopecks: BigInt(lineCost),
+						quantity: String(line.quantity),
+						unitPriceKopecks: BigInt(line.unitPriceKopecks),
+						vatRate: line.vatRate,
+						lineTotalKopecks: line.lineTotalKopecksBig,
 						batchNumber:
 							(processed?.batchNumber || "").trim() ||
 							(it.batchNumber || it.lotNumber || "").trim() ||

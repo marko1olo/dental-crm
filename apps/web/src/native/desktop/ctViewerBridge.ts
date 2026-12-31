@@ -3,7 +3,9 @@
  * Standards: DICOM Part 3, Mandate 8b (<= 120 lines).
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
 import { getDesktopNativeApi } from "./platformDetection";
 import type { LaunchCtViewerParams, LaunchCtViewerResult } from "./types";
@@ -71,7 +73,10 @@ export async function launchExternalCtViewer(params: LaunchCtViewerParams): Prom
 		try {
 			const res = await fetch("/api/imaging/launch-external-viewer", {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify(params),
 			});
 			if (res.ok) {
@@ -81,7 +86,17 @@ export async function launchExternalCtViewer(params: LaunchCtViewerParams): Prom
 				}
 				return {
 					success: false,
-					error: parsed?.error || "Просмотрщик КТ не найден на данном компьютере",
+					error: parsed?.error || "Просмотрщик КТ не найден на этом компьютере",
+					canFallbackToInternalStudio: true,
+				};
+			}
+			if (res.status === 401 || res.status === 403) {
+				return {
+					success: false,
+					error:
+						res.status === 401
+							? "Войдите в аккаунт сотрудника, чтобы запустить внешний просмотрщик КТ."
+							: "Недостаточно прав для запуска внешнего просмотрщика КТ.",
 					canFallbackToInternalStudio: true,
 				};
 			}

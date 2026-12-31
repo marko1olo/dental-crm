@@ -53,31 +53,43 @@ export async function saveShiftAutoclaveRecords(
 	const dateCompact = dateStr.replace(/-/g, "");
 	const prepared = autoclaveRecords.map((f, idx: number) => {
 		const sensors = toPlainRecordOrNull(f.sensors);
-		const rawTemp = f.targetTemperatureC ?? f.actualTemperatureCelsius ?? sensors?.actualTemperatureCelsius ?? "134.4";
-		const rawPressure = f.targetPressureBar ?? f.actualPressureBar ?? sensors?.actualPressureBar ?? "2.15";
-		const rawDuration = f.exposureTimeMinutes ?? f.actualExposureMinutes ?? sensors?.actualExposureMinutes ?? 5;
+		const rawTemp = f.targetTemperatureC ?? f.actualTemperatureCelsius ?? sensors?.actualTemperatureCelsius;
+		const rawPressure = f.targetPressureBar ?? f.actualPressureBar ?? sensors?.actualPressureBar;
+		const rawDuration = f.exposureTimeMinutes ?? f.actualExposureMinutes ?? sensors?.actualExposureMinutes;
 		const tempNum = parseStrictFiniteNumber(rawTemp);
 		const pressNum = parseStrictFiniteNumber(rawPressure);
 		const durNum = parseStrictFiniteNumber(rawDuration);
-		const safeDuration = durNum ?? 5;
-		const passedIndicator = f.chemicalIndicator5Verified != null ? Boolean(f.chemicalIndicator5Verified) : true;
+		const hasExplicitIndicator =
+			typeof f.chemicalIndicator5Verified === "boolean" || typeof f.passedIndicator === "boolean";
+		const passedIndicator = hasExplicitIndicator
+			? f.chemicalIndicator5Verified !== false && f.passedIndicator !== false
+			: false;
 		const bioTestResult = typeof f.biologicalTestResult === "string" ? f.biologicalTestResult : undefined;
-		const evaluation = evaluateAutoclaveCycle({
-			temperatureCelsius: tempNum ?? 0,
-			pressureBar: pressNum,
-			durationMin: safeDuration,
-			passedIndicator,
-			...(bioTestResult !== undefined ? { biologicalTestResult: bioTestResult } : {}),
-		});
+		const hasCompleteTelemetry =
+			tempNum !== null && pressNum !== null && durNum !== null && hasExplicitIndicator;
+		const cycleStatus: "draft" | "passed" | "failed" = hasCompleteTelemetry
+			? evaluateAutoclaveCycle({
+					temperatureCelsius: tempNum,
+					pressureBar: pressNum,
+					durationMin: durNum,
+					passedIndicator,
+					...(bioTestResult !== undefined ? { biologicalTestResult: bioTestResult } : {}),
+				}).status
+			: hasExplicitIndicator && !passedIndicator
+				? "failed"
+				: "draft";
 		const cycleNum = Number.isFinite(Number(f.cycleNumber)) && Number(f.cycleNumber) > 0 ? Number(f.cycleNumber) : idx + 1;
 		const barcode =
 			typeof f.pouchBatchNumber === "string" && f.pouchBatchNumber.trim().length > 0
 				? f.pouchBatchNumber.trim()
 				: `DNT-STER-${dateCompact}-${cycleNum}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-		const packagingType = resolvePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined);
+		const rawPackaging = typeof f.packagingType === "string" && f.packagingType.trim().length > 0 ? f.packagingType.trim() : undefined;
+		const packagingType = rawPackaging ? resolvePackagingType(rawPackaging) : null;
 		const rawCount = f.packagedItemsCount ?? f.count ?? body.packagedItemsCount;
 		const numericCount = Number(rawCount);
 		const packsCount = Number.isFinite(numericCount) && numericCount > 0 ? numericCount : 1;
+		const explicitAutoclaveId =
+			String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "").trim() || null;
 
 		return {
 			cycleNum,
@@ -86,8 +98,8 @@ export async function saveShiftAutoclaveRecords(
 			packsCount,
 			insertRow: {
 				organizationId,
-				deviceName: String(f.sterilizerBrandModel || f.deviceName || "Автоклав класс B"),
-				autoclaveId: String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "АК-01"),
+				deviceName: String(f.sterilizerBrandModel || f.deviceName || "Паровой автоклав"),
+				autoclaveId: explicitAutoclaveId,
 				cycleNumber: cycleNum,
 				itemsDescription: String(
 					f.itemsDescriptionRu ||
@@ -98,12 +110,12 @@ export async function saveShiftAutoclaveRecords(
 				),
 				packagingType,
 				cycleMode: resolveCycleMode(typeof (f.sterilizationProgram || f.cycleMode) === "string" ? String(f.sterilizationProgram || f.cycleMode) : undefined),
-				temperatureCelsius: tempNum !== null ? String(tempNum) : "0",
+				temperatureCelsius: tempNum !== null ? String(tempNum) : null,
 				pressureBar: pressNum !== null ? String(pressNum) : null,
-				durationMin: safeDuration,
+				durationMin: durNum !== null ? Math.round(durNum) : null,
 				indicatorType: "class5_integrating",
 				passedIndicator,
-				status: evaluation.status,
+				status: cycleStatus,
 				barcode,
 				operatorId,
 			},
@@ -117,7 +129,7 @@ export async function saveShiftAutoclaveRecords(
 			organizationId,
 			userId: operatorId,
 			count: p.packsCount,
-			packagingType: p.packagingType,
+			packagingType: p.packagingType ?? "laminated_heat_sealed",
 			indicatorType: "class5_integrating",
 			cycleNumber: p.cycleNum,
 			barcode: p.barcode,

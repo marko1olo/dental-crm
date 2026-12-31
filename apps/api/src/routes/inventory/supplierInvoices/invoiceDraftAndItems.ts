@@ -1,7 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	parseStrictFiniteNumber,
+	percentageOfKopecks,
+} from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import {
@@ -177,16 +182,17 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 									r.unitPriceKopecks,
 									"inventorySupplierInvoiceItems.unitPriceKopecks",
 								);
-								const lineTotal =
+								const storedLineTotal =
 									r.lineTotalKopecks === null || r.lineTotalKopecks === undefined
 										? requireSafeKopecksNumber(
-												Math.round(qty * unitPriceKopecks),
+												(BigInt(Math.round(qty * 10_000)) * BigInt(unitPriceKopecks) + 5_000n) / 10_000n,
 												"inventorySupplierInvoiceItems.lineTotalKopecks",
 											)
 										: requireSafeKopecksNumber(
 												r.lineTotalKopecks,
 												"inventorySupplierInvoiceItems.lineTotalKopecks",
 											);
+								const vatRate = r.vatRate || 0;
 
 								doc.items.push({
 									id: r.itemId,
@@ -198,10 +204,10 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 									expirationDate: r.expirationDate?.trim() || "",
 									quantity: qty,
 									unitPriceKopecks,
-									vatRate: r.vatRate || 0,
-									lineSubtotalKopecks: lineTotal,
+									vatRate,
+									lineSubtotalKopecks: storedLineTotal,
 									vatKopecks: 0,
-									lineTotalKopecks: lineTotal,
+									lineTotalKopecks: storedLineTotal,
 								});
 							}
 						}
@@ -209,12 +215,60 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 
 					const waybills = Array.from(map.values()).map((wb) => {
 						let totalQuantity = 0;
-						let subtotalKopecks = 0;
+						let rawLineSum = 0;
 						for (const it of wb.items) {
 							totalQuantity += it.quantity;
-							subtotalKopecks += it.lineTotalKopecks;
+							rawLineSum += it.lineTotalKopecks;
 						}
-						const finalCost = wb.totalAmountKopecks > 0 ? wb.totalAmountKopecks : subtotalKopecks;
+						// Historical invoices stored pre-VAT lineTotalKopecks while header stored subtotal + VAT;
+						// current invoices store gross VAT-inclusive lineTotalKopecks.
+						const isLegacyPreVatRows =
+							wb.vatAmountKopecks > 0 &&
+							rawLineSum + wb.vatAmountKopecks === wb.totalAmountKopecks;
+						let subtotalKopecks = 0;
+						let totalVatFromLines = 0;
+						let grossFromLines = 0;
+						const normalizedItems = wb.items.map((it) => {
+							const bp = basisPointsFromPercent(it.vatRate);
+							if (bp <= 0) {
+								subtotalKopecks += it.lineTotalKopecks;
+								grossFromLines += it.lineTotalKopecks;
+								return it;
+							}
+							if (isLegacyPreVatRows) {
+								const lineSubtotal = it.lineTotalKopecks;
+								const lineVat = percentageOfKopecks(lineSubtotal, bp);
+								const lineGross = lineSubtotal + lineVat;
+								subtotalKopecks += lineSubtotal;
+								totalVatFromLines += lineVat;
+								grossFromLines += lineGross;
+								return {
+									...it,
+									lineSubtotalKopecks: lineSubtotal,
+									vatKopecks: lineVat,
+									lineTotalKopecks: lineGross,
+								};
+							}
+							const denom = BigInt(10_000 + bp);
+							const lineSubtotalBig = (BigInt(it.lineTotalKopecks) * 10_000n + denom / 2n) / denom;
+							const lineSubtotal = requireSafeKopecksNumber(
+								lineSubtotalBig,
+								"inventorySupplierInvoiceItems.lineSubtotalKopecks",
+							);
+							const lineVat = it.lineTotalKopecks - lineSubtotal;
+							subtotalKopecks += lineSubtotal;
+							totalVatFromLines += lineVat;
+							grossFromLines += it.lineTotalKopecks;
+							return {
+								...it,
+								lineSubtotalKopecks: lineSubtotal,
+								vatKopecks: lineVat,
+							};
+						});
+						const finalCost = wb.totalAmountKopecks > 0 ? wb.totalAmountKopecks : grossFromLines;
+						const finalVat = wb.vatAmountKopecks > 0 ? wb.vatAmountKopecks : totalVatFromLines;
+						const finalSubtotal =
+							normalizedItems.length > 0 ? subtotalKopecks : Math.max(0, finalCost - finalVat);
 
 						return {
 							id: wb.id,
@@ -223,15 +277,15 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							supplier: wb.supplier,
 							warehouseName: wb.warehouseName,
 							status: wb.status,
-							items: wb.items,
+							items: normalizedItems,
 							totals: {
-								totalPositions: wb.items.length,
+								totalPositions: normalizedItems.length,
 								totalQuantity: Number(totalQuantity.toFixed(3)),
-								subtotalKopecks: finalCost,
-								totalVatKopecks: wb.vatAmountKopecks,
+								subtotalKopecks: finalSubtotal,
+								totalVatKopecks: finalVat,
 								totalCostKopecks: finalCost,
-								subtotalRubles: kopecksToRubles(finalCost),
-								totalVatRubles: kopecksToRubles(wb.vatAmountKopecks),
+								subtotalRubles: kopecksToRubles(finalSubtotal),
+								totalVatRubles: kopecksToRubles(finalVat),
 								totalCostRubles: kopecksToRubles(finalCost),
 							},
 							receiverFullName: wb.receiverFullName,

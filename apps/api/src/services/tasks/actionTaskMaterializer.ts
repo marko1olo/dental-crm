@@ -37,11 +37,14 @@ import {
 	visits,
 	type ProactiveClinicalAlertSeverity,
 } from "../../db/schema.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	classifyZtlLookAheadUrgency,
 	LAB_ORDER_STATUS_RU_MAP,
 } from "../daemons/ztlLookAheadDaemon.js";
+
+const taskMaterializerLogger = createApiLogger("actionTaskMaterializer");
 
 export type ActionTaskCode =
 	| "UNMATCHED_IMAGING"
@@ -524,14 +527,22 @@ export async function materializeActionTasksInTx(
 			now,
 		);
 	}
-	const resolvedImaging = await resolveMissingAlertsByPrefixInTx(
-		tx,
-		organizationId,
-		"unmatched_imaging",
-		"study:",
-		activeImagingKeys,
-		now,
-	);
+	let resolvedImaging = 0;
+	if (pendingStudies.length < maxPerDomain) {
+		resolvedImaging = await resolveMissingAlertsByPrefixInTx(
+			tx,
+			organizationId,
+			"unmatched_imaging",
+			"study:",
+			activeImagingKeys,
+			now,
+		);
+	} else {
+		taskMaterializerLogger.warn(
+			{ organizationId, maxPerDomain, count: pendingStudies.length },
+			"[actionTaskMaterializer] unmatched_imaging hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+		);
+	}
 
 	// ─── 2. MISSING_EMR_DIARY (incl. >24h overdue escalation) ────────────────
 	const emrLookbackStartUtc = new Date(startUtc.getTime() - EMR_DIARY_LOOKBACK_DAYS * MS_PER_DAY);
@@ -633,14 +644,22 @@ export async function materializeActionTasksInTx(
 		);
 		emrUpserted += 1;
 	}
-	const resolvedEmr = await resolveMissingAlertsByPrefixInTx(
-		tx,
-		organizationId,
-		"emr_savior",
-		"emr_savior_",
-		activeEmrKeys,
-		now,
-	);
+	let resolvedEmr = 0;
+	if (draftVisits.length < maxPerDomain) {
+		resolvedEmr = await resolveMissingAlertsByPrefixInTx(
+			tx,
+			organizationId,
+			"emr_savior",
+			"emr_savior_",
+			activeEmrKeys,
+			now,
+		);
+	} else {
+		taskMaterializerLogger.warn(
+			{ organizationId, maxPerDomain, count: draftVisits.length },
+			"[actionTaskMaterializer] emr_savior hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+		);
+	}
 
 	// ─── 3. UNBILLED_COMPLETED_VISIT ─────────────────────────────────────────
 	const completedAppts = await tx
@@ -737,7 +756,7 @@ export async function materializeActionTasksInTx(
 		for (const item of itemRows) {
 			if (!item.visitId) continue;
 			hasAnyItemVisitIds.add(item.visitId);
-			if (Number(item.priceKopecks) > 0) {
+			if (BigInt(item.priceKopecks ?? 0n) > 0n) {
 				pricedVisitIds.add(item.visitId);
 			}
 		}
@@ -795,14 +814,22 @@ export async function materializeActionTasksInTx(
 		);
 		unbilledUpserted += 1;
 	}
-	const resolvedUnbilled = await resolveMissingAlertsByPrefixInTx(
-		tx,
-		organizationId,
-		"emr_savior",
-		"unbilled_appt_",
-		activeUnbilledKeys,
-		now,
-	);
+	let resolvedUnbilled = 0;
+	if (completedAppts.length < maxPerDomain) {
+		resolvedUnbilled = await resolveMissingAlertsByPrefixInTx(
+			tx,
+			organizationId,
+			"emr_savior",
+			"unbilled_appt_",
+			activeUnbilledKeys,
+			now,
+		);
+	} else {
+		taskMaterializerLogger.warn(
+			{ organizationId, maxPerDomain, count: completedAppts.length },
+			"[actionTaskMaterializer] unbilled_appt hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+		);
+	}
 
 	// ─── 4. ZTL_OVERDUE / LOOKAHEAD ──────────────────────────────────────────
 	const windowEnd = new Date(now.getTime() + lookAheadHours * 60 * 60_000);
@@ -939,14 +966,22 @@ export async function materializeActionTasksInTx(
 		}
 	}
 
-	const resolvedZtl = await resolveMissingAlertsByPrefixInTx(
-		tx,
-		organizationId,
-		"ztl_lookahead",
-		"ztl_alert_",
-		activeZtlKeys,
-		now,
-	);
+	let resolvedZtl = 0;
+	if (upcomingAppts.length < maxPerDomain) {
+		resolvedZtl = await resolveMissingAlertsByPrefixInTx(
+			tx,
+			organizationId,
+			"ztl_lookahead",
+			"ztl_alert_",
+			activeZtlKeys,
+			now,
+		);
+	} else {
+		taskMaterializerLogger.warn(
+			{ organizationId, maxPerDomain, count: upcomingAppts.length },
+			"[actionTaskMaterializer] ztl_alert hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+		);
+	}
 
 	// 4b. Overdue lab orders even without an appointment inside the 48h window
 	const overdueOrders = await tx
@@ -1008,14 +1043,22 @@ export async function materializeActionTasksInTx(
 		ztlUpserted += 1;
 	}
 
-	const resolvedOverdue = await resolveMissingAlertsByPrefixInTx(
-		tx,
-		organizationId,
-		"ztl_lookahead",
-		"ztl_overdue_",
-		activeOverdueKeys,
-		now,
-	);
+	let resolvedOverdue = 0;
+	if (overdueOrders.length < maxPerDomain) {
+		resolvedOverdue = await resolveMissingAlertsByPrefixInTx(
+			tx,
+			organizationId,
+			"ztl_lookahead",
+			"ztl_overdue_",
+			activeOverdueKeys,
+			now,
+		);
+	} else {
+		taskMaterializerLogger.warn(
+			{ organizationId, maxPerDomain, count: overdueOrders.length },
+			"[actionTaskMaterializer] ztl_overdue hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+		);
+	}
 
 	return {
 		organizationId,

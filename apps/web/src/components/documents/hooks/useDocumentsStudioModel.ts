@@ -59,6 +59,7 @@ export interface UseDocumentsStudioModelOptions {
 	readonly directPatientInn?: string | undefined;
 	readonly directDoctorName?: string | undefined;
 	readonly directDoctorFullName?: string | undefined;
+	readonly directDoctorSpecialty?: string | undefined;
 	readonly taxpayer?: {
 		readonly inn?: string | undefined;
 		readonly passport?: string | undefined;
@@ -132,6 +133,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		directPatientInn,
 		directDoctorName,
 		directDoctorFullName,
+		directDoctorSpecialty,
 		taxpayer,
 		directPayerPassport,
 		payments,
@@ -160,16 +162,20 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	const storeDoctorName = useAppStore((s) => s.activeDoctorName);
 	const dashboardClinicSettings = useAppStore((s) => s.dashboard?.clinicSettings);
 	const resolvedClinicTz = useEffectiveClinicTimezone();
-	const bridgedDoctorName = useAppSessionBridgeStore(
-		(s) => s.session?.sessionAuth?.activeStaffUser?.fullName,
+	const bridgedStaffUser = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser,
 	);
+	const bridgedDoctorName = bridgedStaffUser?.fullName;
 	const dashboardSettingsObj = asPlainObject(dashboardClinicSettings);
 	const dashboardLicense =
 		readStrField(dashboardSettingsObj, "medicalLicenseNumber") ||
 		readStrField(dashboardSettingsObj, "licenseNumber");
 	const dashboardStaffList = Reflect.get(dashboardSettingsObj, "staff");
-	const firstDashboardStaffName = Array.isArray(dashboardStaffList)
-		? readStrField(asPlainObject(dashboardStaffList[0]), "fullName")
+	const firstDashboardStaff = Array.isArray(dashboardStaffList)
+		? asPlainObject(dashboardStaffList[0])
+		: undefined;
+	const firstDashboardStaffName = firstDashboardStaff
+		? readStrField(firstDashboardStaff, "fullName")
 		: undefined;
 	const formatBirthDateDmy = (raw: string): string => {
 		const trimmed = raw.trim();
@@ -398,25 +404,11 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 				taxTotalAmountKopecks: yearSummary.totalKopecks,
 			};
 		}
-		// Fallback if receipts had non-matching/empty dates
-		let c1Bi = 0n;
-		let c2Bi = 0n;
-		for (const p of taxReceiptItems) {
-			const rawKop = p.amountKopecks ?? rublesToKopecks(p.amountRub);
-			const signedBi =
-				p.isRefund && rawKop > 0 ? -BigInt(Math.round(rawKop)) : BigInt(Math.round(rawKop));
-			if (p.taxCode === "2") {
-				c2Bi += signedBi;
-			} else {
-				c1Bi += signedBi;
-			}
-		}
-		const netC1 = c1Bi > 0n ? Number(c1Bi) : 0;
-		const netC2 = c2Bi > 0n ? Number(c2Bi) : 0;
+		// Не подмешиваем платежи другого налогового года при отсутствии оплат за выбранный год
 		return {
-			taxCode01Kopecks: netC1,
-			taxCode02Kopecks: netC2,
-			taxTotalAmountKopecks: netC1 + netC2,
+			taxCode01Kopecks: 0,
+			taxCode02Kopecks: 0,
+			taxTotalAmountKopecks: 0,
 		};
 	}, [taxReceiptItems, resolvedClinicTz, taxYear]);
 
@@ -427,15 +419,30 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	}), [diagnosisRu, anamnesisRu, epicrisisRu, isDemo]);
 
 	const currentYear = getCurrentClinicTaxYear(resolvedClinicTz);
+	const matchedStaff = Array.isArray(dashboardStaffList)
+		? dashboardStaffList
+				.map((s) => asPlainObject(s))
+				.find((s) => {
+					const fn = readStrField(s, "fullName")?.trim();
+					return fn && effectiveDoctorName && fn.toLowerCase() === effectiveDoctorName.trim().toLowerCase();
+				})
+		: undefined;
+	const bridgedSpecialty =
+		bridgedStaffUser && "specialty" in bridgedStaffUser && typeof bridgedStaffUser.specialty === "string"
+			? bridgedStaffUser.specialty.trim()
+			: undefined;
+	const matchedSpecialty = matchedStaff ? readStrField(matchedStaff, "specialty")?.trim() : undefined;
+	const effectiveDoctorSpecialty =
+		directDoctorSpecialty?.trim() || bridgedSpecialty || matchedSpecialty || "";
 	const legalContext: DocumentLegalContext = useMemo(() => ({
 		clinic: clinicRequisites,
 		patient,
-		doctor: { fullName: effectiveDoctorName, specialty: "Врач-стоматолог терапевт" },
+		doctor: { fullName: effectiveDoctorName, specialty: effectiveDoctorSpecialty },
 		documentNumber: isDemo
 			? `КЛ-${currentYear}/894`
 			: (() => {
 					const shortPatientCode = formatShortEntityCode(effectivePatientId, 6);
-					return shortPatientCode ? `Д-${currentYear}/${shortPatientCode}` : `БЛ-${currentYear}/001`;
+					return shortPatientCode ? `Д-${currentYear}/${shortPatientCode}` : `БЛ-${currentYear}/________`;
 				})(),
 		documentDate: currentDate,
 		taxYear,
@@ -446,7 +453,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		anamnesisRu: clinicalTexts.anamnesis,
 		epicrisisRu: clinicalTexts.epicrisis,
 		consentSubKind: activeConsentSubKind,
-	}), [clinicRequisites, patient, effectiveDoctorName, isDemo, effectivePatientId, currentDate, taxYear, effectiveServices, totalAmountKopecks, clinicalTexts, activeConsentSubKind]);
+	}), [clinicRequisites, patient, effectiveDoctorName, effectiveDoctorSpecialty, isDemo, effectivePatientId, currentDate, taxYear, effectiveServices, totalAmountKopecks, clinicalTexts, activeConsentSubKind]);
 
 	const hasNoConfirmedPayments = activePackage === "tax_certificate"
 		? taxReceiptItems.length === 0 || taxTotalAmountKopecks <= 0

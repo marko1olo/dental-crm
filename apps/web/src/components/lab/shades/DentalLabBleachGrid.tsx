@@ -13,7 +13,7 @@ export function DentalLabBleachGrid({
 }: DentalLabBleachGridProps) {
 	return (
 		<div className="space-y-2">
-			<div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+			<div className="flex flex-col md:flex-row md:items-center gap-1.5">
 				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-28 shrink-0">
 					3D Bleach:
 				</span>
@@ -35,7 +35,7 @@ export function DentalLabBleachGrid({
 										? `${shade}: ${swatch.desc}`
 										: `Выбрать оттенок ${shade}`
 								}
-								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
+								className={`min-h-[44px] min-w-[56px] md:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
 										? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
 										: ""
@@ -45,8 +45,8 @@ export function DentalLabBleachGrid({
 								<span
 									className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20 dark:border-white/30 shadow-2xs"
 									style={{
-										backgroundColor: swatch?.bg || "#ffffff",
-										borderColor: swatch?.border || "#ded9cc",
+										backgroundColor: swatch?.bg || "var(--paper)",
+										borderColor: swatch?.border || "var(--line)",
 									}}
 									aria-hidden="true"
 								/>
@@ -57,7 +57,7 @@ export function DentalLabBleachGrid({
 				</div>
 			</div>
 
-			<div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+			<div className="flex flex-col md:flex-row md:items-center gap-1.5">
 				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-28 shrink-0">
 					Bleach (BL1–BL4):
 				</span>
@@ -79,7 +79,7 @@ export function DentalLabBleachGrid({
 										? `${shade}: ${swatch.desc}`
 										: `Выбрать оттенок ${shade}`
 								}
-								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
+								className={`min-h-[44px] min-w-[56px] md:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
 										? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
 										: ""
@@ -89,8 +89,8 @@ export function DentalLabBleachGrid({
 								<span
 									className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20 dark:border-white/30 shadow-2xs"
 									style={{
-										backgroundColor: swatch?.bg || "#ffffff",
-										borderColor: swatch?.border || "#ded9cc",
+										backgroundColor: swatch?.bg || "var(--paper)",
+										borderColor: swatch?.border || "var(--line)",
 									}}
 									aria-hidden="true"
 								/>

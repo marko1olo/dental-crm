@@ -241,6 +241,13 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
+			const [orgRow] = await tx
+				.select({ name: schema.organizations.name })
+				.from(schema.organizations)
+				.where(eq(schema.organizations.id, orgId))
+				.limit(1);
+			const clinicBrand = orgRow?.name?.trim() || "";
+
 			const now = new Date();
 			const sendOutcome = await issuePepSmsOtpInTx({
 				tx,
@@ -255,7 +262,9 @@ export async function register(app: FastifyInstance) {
 				ttlMs: 180_000,
 				now,
 				smsBody: (otpCode) =>
-					`Код ПЭП DENTE для подписания документа: ${otpCode}. Действителен 3 минуты.`,
+					clinicBrand
+						? `Код ПЭП ${clinicBrand} для подписания документа: ${otpCode}. Действителен 3 минуты.`
+						: `Код ПЭП для подписания документа: ${otpCode}. Действителен 3 минуты.`,
 			});
 
 			if (sendOutcome.status === "rate_limited") {

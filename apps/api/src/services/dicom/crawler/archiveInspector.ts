@@ -4,7 +4,7 @@
  */
 
 import { createWriteStream } from "node:fs";
-import { open, mkdir, lstat, writeFile, rename, unlink, chmod } from "node:fs/promises";
+import { lstat, mkdir, rename, unlink, writeFile, chmod } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -52,7 +52,6 @@ function getNormalizedArchiveExt(fileName: string): string {
 	return getNormalizedDicomArchiveExt(fileName);
 }
 import {
-	ZIP_EOCD_SEARCH_WINDOW,
 	ZIP_MAX_HEADER_PREFIX,
 	JUNK_VIEWER_EXTENSIONS,
 	JUNK_VIEWER_PATH_REGEX,
@@ -143,8 +142,8 @@ export async function readZipEntryPrefix(
 
 /**
  * ИНСПЕКЦИЯ ZIP-АРХИВА БЕЗ ПОЛНОЙ РАСПАКОВКИ:
- * Читает Central Directory, ищет файлы срезов и проверяет магическую 4-байтовую
- * сигнатуру DICM на 128-м байте первого среза!
+ * Потоково читает Central Directory через yauzl (поддержка ZIP64 и 0 пиков на 32 МБ CD в RAM),
+ * ищет файлы срезов и проверяет магическую 4-байтовую сигнатуру DICM на 128-м байте первого среза!
  */
 export async function inspectZipForDicom(
 	filePath: string,
@@ -167,124 +166,141 @@ export async function inspectZipForDicom(
 		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 	}
 
-	let fileHandle: FileHandle | null = null;
+	let zipfile: yauzl.ZipFile | null = null;
 	try {
-		fileHandle = await open(filePath, "r");
+		zipfile = await openZipStreamLazy(filePath);
+		const nonJunkEntries: Array<{ entry: yauzl.Entry; safeRelPath: string }> = [];
+		let totalEntriesSeen = 0;
 
-		// 1. Ищем EOCD (End of Central Directory)
-		const tailLength = Math.min(stats.size, ZIP_EOCD_SEARCH_WINDOW);
-		const tailBuf = Buffer.alloc(tailLength);
-		await fileHandle.read(tailBuf, 0, tailLength, stats.size - tailLength);
-
-		let eocdOffset = -1;
-		for (let i = tailBuf.length - 22; i >= 0; i--) {
-			if (tailBuf.readUInt32LE(i) === 0x06054b50) {
-				eocdOffset = i;
-				break;
+		await new Promise<void>((resolve, reject) => {
+			if (!zipfile) {
+				resolve();
+				return;
 			}
-		}
-
-		if (eocdOffset < 0) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
-
-		const totalEntries = tailBuf.readUInt16LE(eocdOffset + 10);
-		const centralDirSize = tailBuf.readUInt32LE(eocdOffset + 12);
-		const centralDirOffset = tailBuf.readUInt32LE(eocdOffset + 16);
-
-		const MAX_ZIP_CENTRAL_DIR_BYTES = 32 * 1024 * 1024;
-		if (
-			centralDirSize > MAX_ZIP_CENTRAL_DIR_BYTES ||
-			centralDirOffset + centralDirSize > stats.size
-		) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
-
-		// 2. Читаем Central Directory
-		const cdBuf = Buffer.alloc(centralDirSize);
-		await fileHandle.read(cdBuf, 0, centralDirSize, centralDirOffset);
-
-		const entries: ZipCentralEntry[] = [];
-		let cursor = 0;
-		while (cursor + 46 <= cdBuf.length && entries.length < totalEntries) {
-			if (cdBuf.readUInt32LE(cursor) !== 0x02014b50) break;
-			const flags = cdBuf.readUInt16LE(cursor + 8);
-			const method = cdBuf.readUInt16LE(cursor + 10);
-			const compSize = cdBuf.readUInt32LE(cursor + 20);
-			const uncompSize = cdBuf.readUInt32LE(cursor + 24);
-			const nameLen = cdBuf.readUInt16LE(cursor + 28);
-			const extraLen = cdBuf.readUInt16LE(cursor + 30);
-			const commLen = cdBuf.readUInt16LE(cursor + 32);
-			const localOffset = cdBuf.readUInt32LE(cursor + 42);
-
-			const nameStart = cursor + 46;
-			const nameEnd = nameStart + nameLen;
-			if (nameEnd > cdBuf.length) break;
-
-			const name = cdBuf.toString("utf8", nameStart, nameEnd);
-			entries.push({
-				name,
-				compressionMethod: method,
-				compressedSize: compSize,
-				uncompressedSize: uncompSize,
-				localHeaderOffset: localOffset,
-				encrypted: Boolean(flags & 1),
+			let settled = false;
+			const finishOk = () => {
+				if (settled) return;
+				settled = true;
+				resolve();
+			};
+			const finishErr = (err: unknown) => {
+				if (settled) return;
+				settled = true;
+				reject(err);
+			};
+			zipfile.on("error", finishErr);
+			zipfile.on("end", finishOk);
+			zipfile.on("entry", (entry: yauzl.Entry) => {
+				totalEntriesSeen += 1;
+				if (totalEntriesSeen > MAX_ZIP_ENTRIES) {
+					finishErr(new Error(`ZIP entry count limit exceeded (${MAX_ZIP_ENTRIES})`));
+					return;
+				}
+				const rawName = decodeRawZipEntryName(entry.fileName);
+				if (rawName.endsWith("/") || rawName.endsWith("\\")) {
+					zipfile?.readEntry();
+					return;
+				}
+				const unixFileType = (entry.externalFileAttributes >>> 16) & UNIX_FILE_TYPE_MASK;
+				if (unixFileType === UNIX_SYMLINK_MODE) {
+					zipfile?.readEntry();
+					return;
+				}
+				const safeRelPath = normalizeSafeArchiveRelativePath(rawName);
+				if (!safeRelPath) {
+					zipfile?.readEntry();
+					return;
+				}
+				const ext = getNormalizedArchiveExt(safeRelPath);
+				if (JUNK_VIEWER_EXTENSIONS.has(ext) || JUNK_VIEWER_PATH_REGEX.test(safeRelPath)) {
+					zipfile?.readEntry();
+					return;
+				}
+				nonJunkEntries.push({ entry, safeRelPath });
+				zipfile?.readEntry();
 			});
-
-			cursor = nameEnd + extraLen + commLen;
-		}
-
-		// 3. Фильтруем кандидатов в DICOM файлы с тотальным исключением мусора, Zip-Slip и сторонних ридеров
-		const nonJunkEntries = entries.filter((e) => {
-			if (isUnsafeArchiveEntryName(e.name)) return false;
-			const ext = getNormalizedArchiveExt(e.name);
-			if (JUNK_VIEWER_EXTENSIONS.has(ext)) return false;
-			if (JUNK_VIEWER_PATH_REGEX.test(e.name)) return false;
-			return true;
+			zipfile.readEntry();
 		});
 
-		const candidateEntries = nonJunkEntries.filter((e) => {
-			const lower = e.name.toLowerCase();
+		const candidateEntries = nonJunkEntries.filter(({ safeRelPath }) => {
+			const lower = safeRelPath.toLowerCase();
 			return (
 				lower.endsWith(".dcm") ||
 				lower.endsWith(".dicom") ||
 				lower.endsWith(".ima") ||
-				/(?:^|\/)DICOMDIR$/i.test(e.name) ||
-				/(?:^|\/)(?:CT|IMG|SERIES|SLICE)[0-9_.-]/i.test(e.name) ||
-				(lower.includes("/dicom/") && !e.name.endsWith("/"))
+				/(?:^|\/)DICOMDIR$/i.test(safeRelPath) ||
+				/(?:^|\/)(?:CT|IMG|SERIES|SLICE)[0-9_.-]/i.test(safeRelPath) ||
+				lower.includes("/dicom/")
 			);
 		});
 
-		// Если явных расширений нет, но есть файлы без расширения > 132 байт (срезы томографов без .dcm)
 		const finalCandidates =
 			candidateEntries.length > 0
 				? candidateEntries
-				: nonJunkEntries.filter((e) => !e.name.endsWith("/") && e.uncompressedSize >= 132);
+				: nonJunkEntries.filter(({ entry }) => entry.uncompressedSize >= 132);
 
 		if (finalCandidates.length === 0) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		// 4. Заглядываем внутрь первого файла: читаем первые байты
-		const firstEntry = finalCandidates[0];
-		if (!firstEntry) {
+		const firstCandidate = finalCandidates[0];
+		if (!firstCandidate) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
-		const prefixBuffer = await readZipEntryPrefix(fileHandle, firstEntry, ZIP_MAX_HEADER_PREFIX);
+		// Reject encrypted entries cleanly instead of hanging or failing downstream
+		if ((firstCandidate.entry.generalPurposeBitFlag & 1) !== 0) {
+			errorsCollector?.push(`ZIP-архив защищён паролем: ${firstCandidate.safeRelPath}`);
+			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
+		}
+		if (firstCandidate.entry.uncompressedSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) {
+			errorsCollector?.push(`Превышен безопасный лимит размера записи ZIP: ${firstCandidate.safeRelPath}`);
+			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
+		}
+
+		const readStream = await openZipEntryStream(zipfile, firstCandidate.entry);
+		const prefixBuffer = await new Promise<Buffer | null>((resolve) => {
+			const chunks: Buffer[] = [];
+			let totalOut = 0;
+			let settled = false;
+			const finish = (buf: Buffer | null) => {
+				if (settled) return;
+				settled = true;
+				if ("destroy" in readStream && typeof readStream.destroy === "function") {
+					readStream.destroy();
+				}
+				resolve(buf);
+			};
+			readStream.on("data", (rawChunk: Buffer | string) => {
+				if (settled) return;
+				const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+				const need = ZIP_MAX_HEADER_PREFIX - totalOut;
+				if (need > 0) {
+					const part = chunk.length > need ? chunk.subarray(0, need) : chunk;
+					chunks.push(part);
+					totalOut += part.length;
+				}
+				if (totalOut >= ZIP_MAX_HEADER_PREFIX) {
+					finish(Buffer.concat(chunks, totalOut));
+				}
+			});
+			readStream.on("end", () => finish(Buffer.concat(chunks, totalOut)));
+			readStream.on("error", (streamErr: unknown) => {
+				logger.debug({ err: safeLogError(streamErr), filePath }, "ZIP prefix stream error during inspection");
+				finish(null);
+			});
+		});
 
 		if (!prefixBuffer || prefixBuffer.length < 132) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		// 5. ПРОВЕРКА МАГИЧЕСКОЙ СИГНАТУРЫ DICM
 		const isPart10Dicom = hasDicomPart10Magic(prefixBuffer);
-		const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(firstEntry.name);
+		const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(firstCandidate.safeRelPath);
 
 		if (!isPart10Dicom && !isDicomdir) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		// 6. Парсим метаданные первого среза
 		let metadata: DicomIngestMetadata | null = null;
 		try {
 			metadata = parseDicomIngestBuffer(prefixBuffer);
@@ -311,17 +327,22 @@ export async function inspectZipForDicom(
 			dimensions: metadata?.rows && metadata?.columns ? `${metadata.columns}x${metadata.rows}` : null,
 			voxelSpacing: metadata?.sliceThickness ? `${metadata.sliceThickness}mm` : null,
 			totalArchiveBytes: stats.size,
-			dicomFileNames: finalCandidates.map((c) => c.name),
+			dicomFileNames: finalCandidates.map((c) => c.safeRelPath),
 			confidence: 100,
 		};
 	} catch (err) {
 		if (errorsCollector) {
 			errorsCollector.push(`Ошибка инспекции ZIP ${filePath}: ${String(err)}`);
 		}
+		logger.warn({ err: safeLogError(err), filePath }, "ZIP inspection failed");
 		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 	} finally {
-		if (fileHandle) {
-			await fileHandle.close();
+		if (zipfile) {
+			try {
+				zipfile.close();
+			} catch (closeErr: unknown) {
+				logger.debug({ err: safeLogError(closeErr), filePath }, "yauzl zipfile.close warning in inspect");
+			}
 		}
 	}
 }
@@ -470,7 +491,7 @@ export async function unpackZipArchive(
 					if (!safeRelPath) {
 						logger.warn({ zipPath, entryName }, "Blocked unsafe ZIP entry path during unpack");
 						errorsCollector?.push(`Заблокирован небезопасный путь в архиве: ${entryName}`);
-						return;
+						throw new Error(`Invalid relative path in ZIP archive: ${entryName}`);
 					}
 
 					const lowerEntry = safeRelPath.toLowerCase();
@@ -589,12 +610,23 @@ export async function unpackZipArchive(
 						processing = false;
 						logger.warn({ err: safeLogError(entryErr), zipPath, entryName }, "ZIP entry unpack aborted");
 						errorsCollector?.push(`Ошибка распаковки записи ${entryName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`);
-						finishOk();
+						finishErr(entryErr);
 					});
 			});
 
 			zipfile.readEntry();
 		});
+	} catch (unpackErr) {
+		// Remove any partially extracted slices so corrupt/aborted archives never masquerade as valid studies
+		const partialFiles = extractedPaths.splice(0);
+		await Promise.all(
+			partialFiles.map((partialPath) =>
+				unlink(partialPath).catch((unlinkErr: unknown) => {
+					logger.debug({ err: safeLogError(unlinkErr), partialPath }, "Partial ZIP extract cleanup skipped");
+				}),
+			),
+		);
+		throw unpackErr;
 	} finally {
 		try {
 			zipfile.close();

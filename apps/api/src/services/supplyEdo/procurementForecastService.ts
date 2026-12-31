@@ -31,8 +31,11 @@ import {
 	resolveServiceMeta,
 } from "../inventory/fefoModules/procedureBomResolver.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
-import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
+
+const logger = createApiLogger("procurementForecastService");
 
 const USAGE_LOOKBACK_DAYS = 30;
 const UPCOMING_BOM_HORIZON_DAYS = 14;
@@ -159,7 +162,18 @@ export async function computeProcurementForecast(
 
 		for (const planned of plannedItems) {
 			if (!planned.serviceId) continue;
-			const svcQty = Math.max(1, Number.parseFloat(planned.quantity ?? "1") || 1);
+			const parsedQty =
+				planned.quantity === null || planned.quantity === undefined
+					? 1
+					: parseStrictFiniteNumber(planned.quantity);
+			if (parsedQty === null || parsedQty <= 0) {
+				logger.warn(
+					{ organizationId, serviceId: planned.serviceId, rawQuantity: planned.quantity },
+					"[procurementForecastService] Skipping planned treatment item with invalid quantity",
+				);
+				continue;
+			}
+			const svcQty = Math.max(1, parsedQty);
 			let bom = serviceBomCache.get(planned.serviceId);
 			if (!bom) {
 				const meta = await resolveServiceMeta(
@@ -219,7 +233,10 @@ export async function computeProcurementForecast(
 						item.pricePerUnitKopecks,
 						item.pricePerUnit,
 					);
-		const estimatedUnitCostKopecks = Math.max(0, toSafeKopecksNumber(resolvedCostKop));
+		const estimatedUnitCostKopecks = Math.max(
+			0,
+			requireSafeKopecksNumber(resolvedCostKop, "procurementForecast.estimatedUnitCostKopecks"),
+		);
 
 		const suggestion = computeInventoryReorderSuggestion(
 			{
@@ -228,7 +245,7 @@ export async function computeProcurementForecast(
 				category: item.category ?? "material",
 				unit: item.unit ?? "шт.",
 				stockQuantity: safeCurrentStock,
-				minQuantity: safetyStock + upcomingBom14d,
+				minQuantity: safetyStock,
 				usage90d: total90d,
 				onOrder,
 				leadTimeDays,
@@ -243,11 +260,21 @@ export async function computeProcurementForecast(
 			},
 		);
 
-		const deficitBaseUnits = Math.max(0, Math.ceil(suggestion.reorderPoint - suggestion.availableQuantity));
+		// Keep upcomingBom14d as an explicit demand term rather than polluting minQuantity / safetyStock
+		const reorderPointUnits = suggestion.reorderPoint + upcomingBom14d;
+		const deficitBaseUnits = Math.max(0, Math.ceil(reorderPointUnits - suggestion.availableQuantity));
+		const coverUnits = Math.ceil(suggestion.dailyUsage * REORDER_COVER_DAYS);
+		const targetOrderUnits =
+			deficitBaseUnits > 0
+				? Math.max(
+						suggestion.suggestedQuantity,
+						Math.ceil(reorderPointUnits + coverUnits - suggestion.availableQuantity),
+					)
+				: suggestion.suggestedQuantity;
 		const suggestedOrderPacks =
-			suggestion.suggestedQuantity <= 0
+			targetOrderUnits <= 0
 				? 0
-				: Math.max(1, Math.ceil(suggestion.suggestedQuantity / packMultiplier));
+				: Math.max(1, Math.ceil(targetOrderUnits / packMultiplier));
 		const suggestedOrderBaseUnits =
 			suggestedOrderPacks <= 0 ? 0 : Math.ceil(suggestedOrderPacks * packMultiplier);
 
@@ -268,7 +295,7 @@ export async function computeProcurementForecast(
 			avgDailyUsage30d,
 			upcomingBom14d,
 			leadTimeDays,
-			reorderPointUnits: suggestion.reorderPoint,
+			reorderPointUnits,
 			deficitBaseUnits,
 			suggestedOrderPacks,
 			suggestedOrderBaseUnits,

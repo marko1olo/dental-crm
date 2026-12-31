@@ -43,7 +43,7 @@ export async function handleAutofillShift({
 			organizationId,
 			userId: resolvedUserId,
 			count: Math.max(1, cycleCount),
-			packagingType: steril.packagingType,
+			packagingType: steril.packagingType ?? "kraft_self_adhesive",
 			indicatorType: steril.indicatorType,
 			cycleNumber: steril.cycleNumber,
 			barcode: steril.barcode,

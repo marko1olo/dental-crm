@@ -143,20 +143,13 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			return;
 		}
 		const activeDeviceName = matchedDevice?.brandModelRu?.trim() || "";
-		const tempCelsius = shiftBatchTempC;
-		const pressureBar = selectedRegime === "delicate_121" ? 1.15 : 2.1;
-		const durationMin = selectedRegime === "delicate_121" ? 20 : selectedRegime === "quick_134" ? 3 : 5;
 		const trimmedItems = itemsSummaryInput.trim();
 		const payload = {
 			regime: selectedRegime,
 			batchSize: packagesCount,
 			packagesCount,
-			deviceName: activeDeviceName,
+			...(activeDeviceName ? { deviceName: activeDeviceName } : {}),
 			autoclaveId: targetAutoclaveId,
-			temperatureCelsius: tempCelsius,
-			pressureBar,
-			durationMin,
-			packagingType: "kraft_heat_sealed",
 			indicatorType: "class5_integrating",
 			itemsDescription: trimmedItems || `Смена стерилизации (${formatPackagesCountRu(packagesCount)})`,
 		};
@@ -171,7 +164,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		try {
 			await createSterilizationQuickNormApi(payload, { idempotencyKey });
 			pendingIdempotencyKeyRef.current = null;
-			showToast(`Цикл стерилизации смены зафиксирован: ${tempCelsius}°C, ${pressureBar} бар. Расходники списаны со склада.`, "success");
+			showToast("Черновик цикла стерилизации смены сохранён — укажите фактические параметры и индикатор в журнале.", "success");
 			await fetchCyclesFromDb(period);
 		} catch (err: unknown) {
 			clientLogger.warn("[SanPinSterilizationJournal] Ошибка фиксации цикла стерилизации", err, { module: "SanPin" });
@@ -354,7 +347,10 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 							{ value: "all", label: "Все автоклавы" },
 							...devices.map((dv) => ({
 								value: dv.id,
-								label: dv.brandModelRu ? `${dv.id} (${dv.brandModelRu})` : dv.id,
+								label:
+									dv.code && dv.brandModelRu && dv.code !== dv.brandModelRu
+										? `${dv.code} (${dv.brandModelRu})`
+										: dv.brandModelRu || dv.code || "Автоклав",
 							})),
 						]}
 					/>
@@ -614,6 +610,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				onClose={() => setIsCycleDrawerOpen(false)}
 				onCycleApproved={() => void fetchCyclesFromDb()}
 				defaultBatchSize={packagesCount}
+				clinicDevices={devices}
 			/>
 		</div>
 	);

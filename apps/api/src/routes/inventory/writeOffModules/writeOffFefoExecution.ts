@@ -42,25 +42,16 @@ export async function executeFefoBatchDeduction(
 
 		const searchName = (item.name || item.itemName || "").trim();
 		if (!itemId && searchName) {
-			const escapedLike = searchName.replace(/[\\%_]/g, "\\$&");
-			let [found] = await tx
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:inventory_item:${searchName.toLowerCase()}`}, 0))`,
+			);
+			const [found] = await tx
 				.select({ id: inventoryItems.id })
 				.from(inventoryItems)
 				.where(and(eq(inventoryItems.organizationId, organizationId), sql`lower(${inventoryItems.name}) = lower(${searchName})`))
 				.orderBy(asc(inventoryItems.id))
 				.limit(1)
 				.for("update");
-
-			if (!found) {
-				const [partial] = await tx
-					.select({ id: inventoryItems.id })
-					.from(inventoryItems)
-					.where(and(eq(inventoryItems.organizationId, organizationId), sql`lower(${inventoryItems.name}) LIKE lower(${'%' + escapedLike + '%'}) ESCAPE '\\'`))
-					.orderBy(asc(inventoryItems.id))
-					.limit(1)
-					.for("update");
-				if (partial) found = partial;
-			}
 
 			if (found) {
 				itemId = found.id;
@@ -76,7 +67,7 @@ export async function executeFefoBatchDeduction(
 						name: searchName,
 						stockQuantity: "0",
 						currentQty: "0",
-						criticalThreshold: "0",
+						criticalThreshold: null,
 						unitCostKopecks: BigInt(resolvedUnitCostKopecks),
 						pricePerUnitKopecks: BigInt(resolvedUnitCostKopecks),
 					})

@@ -17,6 +17,7 @@ import {
 	resolveCostKopecks,
 } from "@dental/shared";
 import { eq } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import { inventoryItems } from "../db/schema.js";
 import {
@@ -125,7 +126,10 @@ export class ReorderSuggestionService {
 							item.pricePerUnitKopecks,
 							item.pricePerUnit,
 						);
-			const unitCostKopecks = resolvedCostKop > 0n ? Number(resolvedCostKop) : 0;
+			const unitCostKopecks =
+				resolvedCostKop > 0n
+					? requireSafeKopecksNumber(resolvedCostKop, "reorderSuggestionService.unitCostKopecks")
+					: 0;
 
 			return {
 				inventoryItemId: item.id,
