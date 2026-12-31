@@ -221,7 +221,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 				{!selectedMobileAppt && (
 					<div
 						aria-hidden="true"
-						className="pointer-events-none fixed inset-x-0 bottom-[calc(125px+env(safe-area-inset-bottom,0px))] h-7 bg-gradient-to-t from-[var(--paper-soft)] to-transparent z-20"
+						className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-height,68px)+68px+env(safe-area-inset-bottom,0px))] h-7 bg-gradient-to-t from-[var(--paper-soft)] to-transparent z-20"
 					/>
 				)}
 

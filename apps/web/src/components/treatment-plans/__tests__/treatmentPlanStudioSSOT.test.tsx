@@ -33,7 +33,7 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		assert.equal(economy.isRecommended, false);
 
 		assert.equal(optimum.id, "optimum");
-		assert.equal(optimum.title, "★ Оптимум");
+		assert.equal(optimum.title, "Оптимум");
 		assert.equal(optimum.warrantyYears, 3);
 		assert.equal(optimum.isRecommended, true, "Оптимальный тариф обязан быть рекомендуемым стандартом");
 

@@ -115,6 +115,7 @@ function setupDbMock(
 			if (onInsert) onInsert(vals);
 			return node;
 		};
+		node.onConflictDoNothing = () => node;
 		node.returning = () => Promise.resolve([{ id: "generated-uuid-id", fullName: "Созданный Пациент" }]);
 		node.then = (onfulfilled?: ((value: unknown) => unknown) | null) => Promise.resolve([]).then(onfulfilled);
 		return node;

@@ -68,7 +68,7 @@ export interface ScheduleMobileTimelineRowProps {
 	onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
 	onSelectMobileAppt: (appt: Appointment) => void;
 	onQuickStatusChange?:
-		| ((appointmentId: string, status: Appointment["status"]) => void)
+		| ((appointmentId: string, status: Appointment["status"]) => void | Promise<unknown>)
 		| undefined;
 	onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
 	labOrderLookup?: LabOrderLookupMaps | undefined;
@@ -112,19 +112,26 @@ export const ScheduleMobileTimelineRow: React.FC<
 						: undefined)),
 	);
 	if (item.type === "gap") {
+		const triggerGapBooking = () => {
+			if (onSlotClick) {
+				onSlotClick({
+					dateKey: effectiveDateKey,
+					startsAt: item.startsAt,
+					endsAt: item.endsAt,
+					doctorUserId: selectedDoctorId || null,
+					chairId: selectedChairId || null,
+					durationMinutes: item.durationMinutes,
+				});
+			}
+		};
 		return (
 			<div
 				className="schedule-mobile-scroll-item schedule-mobile-gap-row min-h-[44px] h-11 border border-dashed border-[var(--teal)]/40 hover:border-[var(--teal)] rounded-xl px-3 py-0 flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none"
-				onClick={() => {
-					if (onSlotClick) {
-						onSlotClick({
-							dateKey: effectiveDateKey,
-							startsAt: item.startsAt,
-							endsAt: item.endsAt,
-							doctorUserId: selectedDoctorId || null,
-							chairId: selectedChairId || null,
-							durationMinutes: item.durationMinutes,
-						});
+				onClick={triggerGapBooking}
+				onKeyDown={(e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault();
+						triggerGapBooking();
 					}
 				}}
 				role="button"
@@ -208,22 +215,36 @@ export const ScheduleMobileTimelineRow: React.FC<
 	}
 	const patientTelHref = sanitizeTelHref(patientPhone);
 
-	const handleArrived = (e: React.MouseEvent) => {
+	const handleArrived = async (e: React.MouseEvent) => {
 		e.stopPropagation();
-		if (onQuickStatusChange) onQuickStatusChange(appt.id, "arrived");
-		playIntercomChime("urgent");
-		showToast(`Пациент «${pName}» прибыл в холл`, "info");
+		try {
+			if (onQuickStatusChange) {
+				await onQuickStatusChange(appt.id, "arrived");
+			}
+			playIntercomChime("urgent");
+			showToast(`Пациент «${pName}» прибыл в холл`, "info");
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Проверьте связь и попробуйте снова";
+			showToast(`Не удалось отметить приход: ${msg}`, "error");
+		}
 	};
 
 	const handleStartTreatment = async (e: React.MouseEvent) => {
 		e.stopPropagation();
-		if (onQuickStatusChange) onQuickStatusChange(appt.id, "in_treatment");
-		await openVisitWithBackendSync(
-			appt,
-			pat,
-			onOpenVisit ? () => onOpenVisit(appt) : undefined,
-		);
-		showToast(`Пациент «${pName}» в кресле: открыта медкарта`, "success");
+		try {
+			if (onQuickStatusChange) {
+				await onQuickStatusChange(appt.id, "in_treatment");
+			}
+			await openVisitWithBackendSync(
+				appt,
+				pat,
+				onOpenVisit ? () => onOpenVisit(appt) : undefined,
+			);
+			showToast(`Пациент «${pName}» в кресле: открыта медкарта`, "success");
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Проверьте связь и попробуйте снова";
+			showToast(`Не удалось перевести приём в кресло: ${msg}`, "error");
+		}
 	};
 
 	const handleOpenActiveVisit = async (e: React.MouseEvent) => {
@@ -326,8 +347,11 @@ export const ScheduleMobileTimelineRow: React.FC<
 								<AppointmentDebtChip balanceRub={balance} appointmentId={appt.id} />
 							)}
 							{labBadge && (
-								<span
-									className={`inline-flex items-center h-5 gap-1 px-1.5 rounded-md text-[11px] leading-none font-medium border max-w-full min-w-0 cursor-pointer no-underline ${labBadge.badgeClass}`}
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className={`min-h-[44px] md:min-h-[24px] md:h-6 gap-1 px-2.5 md:px-1.5 rounded-lg md:rounded-md text-[11px] leading-none font-medium border max-w-full min-w-0 cursor-pointer no-underline ${labBadge.badgeClass}`}
 									title={labBadge.title}
 									onClick={(e) => {
 										e.stopPropagation();
@@ -341,14 +365,14 @@ export const ScheduleMobileTimelineRow: React.FC<
 									data-testid={`mobile-appointment-lab-badge-${appt.id}`}
 								>
 									{labBadge.icon === "alert" ? (
-										<AlertTriangle size={10} className="shrink-0" />
+										<AlertTriangle size={12} className="shrink-0" />
 									) : labBadge.icon === "check" ? (
-										<Check size={10} className="shrink-0 stroke-[3]" />
+										<Check size={12} className="shrink-0 stroke-[3]" />
 									) : (
-										<Clock size={10} className="shrink-0" />
+										<Clock size={12} className="shrink-0" />
 									)}
-									<span className="truncate">{labBadge.label}</span>
-								</span>
+									<span>{labBadge.label}</span>
+								</DenteButton>
 							)}
 						</div>
 					)}

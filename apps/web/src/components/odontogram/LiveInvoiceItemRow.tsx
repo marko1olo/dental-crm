@@ -1,3 +1,4 @@
+import { formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import type React from "react";
 import { DenteButton } from "../ui";
@@ -15,7 +16,16 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 	onExcludeItem,
 }) => {
 	const itemKey = `${item.toothNumber}-${item.code}`;
-	const itemSubtotal = item.price * item.quantity;
+	const unitKopecks =
+		typeof item.price === "number" && Number.isFinite(item.price)
+			? rublesToKopecks(item.price)
+			: null;
+	const subtotalKopecks =
+		typeof item.grossAmountKopecks === "number" && Number.isSafeInteger(item.grossAmountKopecks)
+			? item.grossAmountKopecks
+			: unitKopecks !== null
+				? Number(BigInt(unitKopecks) * BigInt(Math.max(1, Math.round(item.quantity))))
+				: null;
 
 	return (
 		<div className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--info-border)]/60 hover:bg-[var(--paper-strong)] transition-all">
@@ -75,11 +85,11 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 			</div>
 			<div className="text-right shrink-0">
 				<span className="dente-money text-sm font-bold text-[var(--ink)] font-sans tabular-nums">
-					{itemSubtotal.toLocaleString("ru-RU")} ₽
+					{subtotalKopecks !== null ? formatKopecksToRub(subtotalKopecks) : "Не в прайсе"}
 				</span>
-				{item.quantity > 1 && (
+				{item.quantity > 1 && unitKopecks !== null && (
 					<div className="dente-money text-xs text-[var(--muted)] font-sans tabular-nums font-semibold">
-						{item.price.toLocaleString("ru-RU")} ₽/ед.
+						{kopecksToRubles(unitKopecks).toLocaleString("ru-RU")} ₽/ед.
 					</div>
 				)}
 			</div>

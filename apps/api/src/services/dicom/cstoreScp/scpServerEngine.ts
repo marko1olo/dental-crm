@@ -10,8 +10,8 @@ import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { formatShortEntityCode, resolveValidIanaTimeZone } from "@dental/shared";
+import { formatInClinicTz, getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { formatShortEntityCode, isValidDateParts, resolveValidIanaTimeZone } from "@dental/shared";
 import type { DicomAeRouteDto, DicomAutoBindPolicy } from "@dental/shared";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
@@ -118,17 +118,8 @@ function normalizePeerIp(remoteAddress: string | undefined): string {
 	return trimmed.startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
 }
 
-function isPrivateOrLoopbackIp(ip: string): boolean {
-	if (!ip) return false;
-	if (ip === "::1" || ip === "127.0.0.1" || ip.startsWith("127.")) return true;
-	if (ip.startsWith("10.") || ip.startsWith("192.168.")) return true;
-	const m172 = ip.match(/^172\.(\d{1,3})\./);
-	if (m172?.[1]) {
-		const second = Number.parseInt(m172[1], 10);
-		if (second >= 16 && second <= 31) return true;
-	}
-	if (ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) return true;
-	return false;
+function isLoopbackIp(ip: string): boolean {
+	return ip === "::1" || ip === "127.0.0.1" || ip.startsWith("127.");
 }
 
 export function isDicomMwlPeerAllowed(
@@ -145,7 +136,34 @@ export function isDicomMwlPeerAllowed(
 			return ip === rule;
 		});
 	}
-	return isPrivateOrLoopbackIp(ip);
+	return isLoopbackIp(ip);
+}
+
+export function isDicomPeerAuthorized(params: {
+	readonly remoteAddress: string | undefined;
+	readonly callingAe: string;
+	readonly allowedIps?: readonly string[] | undefined;
+	readonly allowedCallingAes?: readonly string[] | undefined;
+	readonly matchedRoute?: Pick<DicomAeRouteDto, "callingAeTitle"> | null | undefined;
+}): boolean {
+	const ip = normalizePeerIp(params.remoteAddress);
+	if (!isDicomMwlPeerAllowed(params.remoteAddress, params.allowedIps)) {
+		return false;
+	}
+	const normalizedCallingAe = params.callingAe.trim().toUpperCase();
+	if (params.allowedCallingAes && params.allowedCallingAes.length > 0) {
+		if (!normalizedCallingAe || normalizedCallingAe === "UNKNOWN") return false;
+		const allowSet = params.allowedCallingAes.map((ae) => ae.trim().toUpperCase()).filter(Boolean);
+		if (!allowSet.includes(normalizedCallingAe)) return false;
+	}
+	if (!isLoopbackIp(ip)) {
+		const routeCallingAe = params.matchedRoute?.callingAeTitle?.trim().toUpperCase() ?? "";
+		const hasExactRouteMatch = routeCallingAe.length > 0 && routeCallingAe === normalizedCallingAe;
+		const hasExplicitCallingAeList = Boolean(params.allowedCallingAes && params.allowedCallingAes.length > 0);
+		if (!normalizedCallingAe || normalizedCallingAe === "UNKNOWN") return false;
+		if (!hasExactRouteMatch && !hasExplicitCallingAeList) return false;
+	}
+	return true;
 }
 
 /**
@@ -179,8 +197,9 @@ export class DicomCStoreScpServer {
 	});
 	private isServerRunning = false;
 	private port: number;
-	private bindHost: string | undefined;
+	private bindHost: string;
 	private mwlAllowedIps: readonly string[] | undefined;
+	private allowedCallingAes: readonly string[] | undefined;
 	private calledAeTitle: string;
 	private defaultOrganizationId: string | null;
 	private maxPduLength: number;
@@ -197,12 +216,18 @@ export class DicomCStoreScpServer {
 	constructor(options: DicomScpServerOptions = {}) {
 		this.port = options.port ?? (Number.parseInt(process.env.DICOM_PORT ?? "", 10) || DEFAULT_DICOM_SCP_PORT);
 		const envBindHost = process.env.DICOM_BIND_HOST?.trim();
-		this.bindHost = options.bindHost?.trim() || envBindHost || undefined;
-		const envMwlIps = process.env.DICOM_MWL_ALLOWED_IPS?.split(",")
+		this.bindHost = options.bindHost?.trim() || envBindHost || "127.0.0.1";
+		const envAllowedIps = (process.env.DICOM_MWL_ALLOWED_IPS || process.env.DICOM_ALLOWED_IPS)
+			?.split(",")
 			.map((s) => s.trim())
 			.filter(Boolean);
 		this.mwlAllowedIps =
-			options.mwlAllowedIps ?? (envMwlIps && envMwlIps.length > 0 ? envMwlIps : undefined);
+			options.mwlAllowedIps ?? (envAllowedIps && envAllowedIps.length > 0 ? envAllowedIps : undefined);
+		const envCallingAes = process.env.DICOM_ALLOWED_CALLING_AES?.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		this.allowedCallingAes =
+			options.allowedCallingAes ?? (envCallingAes && envCallingAes.length > 0 ? envCallingAes : undefined);
 		this.calledAeTitle = options.calledAeTitle ?? (process.env.DICOM_AE_TITLE?.trim() || DEFAULT_DICOM_CALLED_AE);
 		this.defaultOrganizationId = options.defaultOrganizationId ?? (process.env.DICOM_DEFAULT_ORG_ID?.trim() || null);
 		this.maxPduLength = options.maxPduLength ?? 65536;
@@ -248,11 +273,7 @@ export class DicomCStoreScpServer {
 				this.isServerRunning = true;
 				resolve();
 			};
-			if (this.bindHost) {
-				this.server.listen(this.port, this.bindHost, onListening);
-			} else {
-				this.server.listen(this.port, onListening);
-			}
+			this.server.listen(this.port, this.bindHost, onListening);
 		});
 	}
 
@@ -316,20 +337,26 @@ export class DicomCStoreScpServer {
 		modalityOverride?: string | null,
 	): Promise<MwlWorklistEntry[]> {
 		const now = new Date();
-		const parseDicomDateStart = (yyyymmdd: string): Date =>
-			new Date(
-				`${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}T00:00:00.000Z`,
-			);
-		const parseDicomDateEnd = (yyyymmdd: string): Date =>
-			new Date(
-				`${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}T23:59:59.999Z`,
-			);
+		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId));
+		const parseDicomDayBounds = (yyyymmdd: string): { startUtc: Date; endUtc: Date } => {
+			if (!/^\d{8}$/.test(yyyymmdd)) {
+				throw new Error(`Invalid DICOM MWL date format: ${yyyymmdd}`);
+			}
+			const year = Number.parseInt(yyyymmdd.slice(0, 4), 10);
+			const month = Number.parseInt(yyyymmdd.slice(4, 6), 10);
+			const day = Number.parseInt(yyyymmdd.slice(6, 8), 10);
+			if (!isValidDateParts(year, month, day)) {
+				throw new Error(`Invalid DICOM MWL calendar date: ${yyyymmdd}`);
+			}
+			const ymd = `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}`;
+			return getClinicDayBoundsUtc(ymd, resolvedClinicTz);
+		};
 
 		const windowStart = queryFilter.scheduledDateFrom
-			? parseDicomDateStart(queryFilter.scheduledDateFrom)
+			? parseDicomDayBounds(queryFilter.scheduledDateFrom).startUtc
 			: new Date(now.getTime() - 24 * 60 * 60 * 1000);
 		const windowEnd = queryFilter.scheduledDateTo
-			? parseDicomDateEnd(queryFilter.scheduledDateTo)
+			? new Date(parseDicomDayBounds(queryFilter.scheduledDateTo).endUtc.getTime() - 1)
 			: new Date(now.getTime() + 36 * 60 * 60 * 1000);
 
 		const rows = await withTenantReadCtx(organizationId, async (tx) => {
@@ -367,7 +394,6 @@ export class DicomCStoreScpServer {
 		});
 
 		const filtered = rows.filter((r) => Boolean(r.patientId));
-		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId));
 		const normalizedNamePattern = queryFilter.patientNamePattern
 			? queryFilter.patientNamePattern.replace(/\^/g, " ")
 			: null;
@@ -460,10 +486,43 @@ export class DicomCStoreScpServer {
 		this.activeAssociations++;
 		this.lastActivityAt = new Date();
 
-		let rxBuffer = Buffer.alloc(0);
+		let rxChunks: Buffer[] = [];
+		let rxLength = 0;
 		let callingAe = "UNKNOWN";
 		let negotiatedCalledAe = this.calledAeTitle;
 		let presentationContexts = new Map<number, PresentationContextItem>();
+
+		const peekRxHeader = (): { pduType: number; pduLength: number } | null => {
+			if (rxLength < 6) return null;
+			const hdr = Buffer.allocUnsafe(6);
+			let copied = 0;
+			for (const chunk of rxChunks) {
+				const take = Math.min(chunk.length, 6 - copied);
+				chunk.copy(hdr, copied, 0, take);
+				copied += take;
+				if (copied === 6) break;
+			}
+			return { pduType: hdr[0] ?? 0, pduLength: hdr.readUInt32BE(2) };
+		};
+
+		const consumeRxBytes = (byteCount: number): Buffer => {
+			const out = Buffer.allocUnsafe(byteCount);
+			let offset = 0;
+			while (offset < byteCount && rxChunks.length > 0) {
+				const head = rxChunks[0];
+				if (!head) break;
+				const take = Math.min(head.length, byteCount - offset);
+				head.copy(out, offset, 0, take);
+				offset += take;
+				if (take === head.length) {
+					rxChunks.shift();
+				} else {
+					rxChunks[0] = head.subarray(take);
+				}
+			}
+			rxLength -= offset;
+			return out;
+		};
 
 		interface ActiveStoreSink {
 			tempPath: string;
@@ -474,15 +533,35 @@ export class DicomCStoreScpServer {
 			sopClassUid: string;
 			sopInstanceUid: string;
 			transferSyntaxUid: string;
+			sourceName: string;
+			orgId: string;
+			autoBindPolicy: DicomAutoBindPolicy;
 		}
 
 		let commandChunks: Buffer[] = [];
 		let commandChunkBytes = 0;
 		let mwlQueryChunks: Buffer[] = [];
+		let mwlQueryBytes = 0;
 		let currentCommand: ParsedDimseCommand | null = null;
 		let activeStoreSink: ActiveStoreSink | null = null;
+		let rejectedStoreContext: {
+			contextId: number;
+			messageId: number;
+			sopClassUid: string;
+			sopInstanceUid: string;
+		} | null = null;
 		let draining = false;
+		let ioPausedForSink = false;
 		let socketClosed = false;
+
+		const syncSocketFlow = () => {
+			if (socketClosed) return;
+			if (draining || ioPausedForSink) {
+				socket.pause();
+			} else {
+				socket.resume();
+			}
+		};
 
 		const MAX_INCOMING_PDU_BYTES = 16 * 1024 * 1024;
 		const MAX_DIMSE_COMMAND_BYTES = 256 * 1024;
@@ -509,21 +588,24 @@ export class DicomCStoreScpServer {
 
 		const writeWithBackpressure = async (ws: fsSync.WriteStream, chunk: Buffer): Promise<void> => {
 			if (ws.write(chunk)) return;
-			socket.pause();
-			await new Promise<void>((resolve, reject) => {
-				const onDrain = () => {
-					ws.off("error", onErr);
-					resolve();
-				};
-				const onErr = (err: Error) => {
-					ws.off("drain", onDrain);
-					reject(err);
-				};
-				ws.once("drain", onDrain);
-				ws.once("error", onErr);
-			});
-			if (!socketClosed && !draining) {
-				socket.resume();
+			ioPausedForSink = true;
+			syncSocketFlow();
+			try {
+				await new Promise<void>((resolve, reject) => {
+					const onDrain = () => {
+						ws.off("error", onErr);
+						resolve();
+					};
+					const onErr = (err: Error) => {
+						ws.off("drain", onDrain);
+						reject(err);
+					};
+					ws.once("drain", onDrain);
+					ws.once("error", onErr);
+				});
+			} finally {
+				ioPausedForSink = false;
+				syncSocketFlow();
 			}
 		};
 
@@ -575,27 +657,28 @@ export class DicomCStoreScpServer {
 		};
 
 		const processBufferedPdus = async (): Promise<void> => {
-			while (rxBuffer.length >= 6 && !socketClosed) {
-				const pduType = rxBuffer[0];
-				const pduLength = rxBuffer.readUInt32BE(2);
+			while (rxLength >= 6 && !socketClosed) {
+				const header = peekRxHeader();
+				if (!header) break;
+				const { pduType, pduLength } = header;
 				if (pduLength > MAX_INCOMING_PDU_BYTES) {
 					dicomIngestLogger.error("DICOM SCP declared PDU length exceeds max limit", undefined, {
 						callingAe,
 						pduLength,
 					});
-					rxBuffer = Buffer.alloc(0);
+					rxChunks = [];
+					rxLength = 0;
 					await cleanupStoreSink(activeStoreSink);
 					activeStoreSink = null;
 					socket.destroy();
 					return;
 				}
 				const totalPduSize = 6 + pduLength;
-				if (rxBuffer.length < totalPduSize) {
+				if (rxLength < totalPduSize) {
 					break;
 				}
 
-				const pdu = rxBuffer.subarray(0, totalPduSize);
-				rxBuffer = rxBuffer.subarray(totalPduSize);
+				const pdu = consumeRxBytes(totalPduSize);
 
 				switch (pduType) {
 					case PDU_A_ASSOCIATE_RQ: {
@@ -686,12 +769,40 @@ export class DicomCStoreScpServer {
 									}
 								}
 							} else if (currentCommand && currentCommand.commandField === COMMAND_C_FIND_RQ) {
-								if (mwlQueryChunks.reduce((acc, b) => acc + b.length, 0) + payload.length <= MAX_MWL_QUERY_BYTES) {
-									mwlQueryChunks.push(payload);
+								if (mwlQueryBytes + payload.length > MAX_MWL_QUERY_BYTES) {
+									dicomIngestLogger.error("DICOM SCP MWL C-FIND query exceeded max size limit; closing socket", undefined, {
+										callingAe,
+										mwlQueryBytes: mwlQueryBytes + payload.length,
+										maxBytes: MAX_MWL_QUERY_BYTES,
+									});
+									const context = presentationContexts.get(contextId);
+									socket.write(
+										buildCFindRspPdu(
+											contextId,
+											currentCommand.messageId,
+											STATUS_PROCESSING_FAILURE,
+											false,
+											currentCommand.affectedSopClassUid ||
+												context?.abstractSyntax ||
+												SOP_CLASS_MODALITY_WORKLIST_FIND,
+										),
+									);
+									mwlQueryChunks = [];
+									mwlQueryBytes = 0;
+									rxChunks = [];
+									rxLength = 0;
+									currentCommand = null;
+									await cleanupStoreSink(activeStoreSink);
+									activeStoreSink = null;
+									socket.destroy();
+									return;
 								}
+								mwlQueryChunks.push(payload);
+								mwlQueryBytes += payload.length;
 								if (isLast) {
 									const fullQueryBuffer = Buffer.concat(mwlQueryChunks);
 									mwlQueryChunks = [];
+									mwlQueryBytes = 0;
 									const context = presentationContexts.get(contextId);
 									const messageId = currentCommand.messageId;
 									const sopClassUid =
@@ -724,6 +835,31 @@ export class DicomCStoreScpServer {
 											callingAe,
 											defaultOrganizationId: this.defaultOrganizationId,
 										});
+										if (
+											!isDicomPeerAuthorized({
+												remoteAddress: socket.remoteAddress,
+												callingAe,
+												allowedIps: this.mwlAllowedIps,
+												allowedCallingAes: this.allowedCallingAes,
+												matchedRoute: policy.route,
+											})
+										) {
+											dicomIngestLogger.warn("Blocked unauthorized DICOM MWL C-FIND peer/AE", {
+												callingAe,
+												remoteAddress: socket.remoteAddress,
+											});
+											socket.write(
+												buildCFindRspPdu(
+													contextId,
+													messageId,
+													STATUS_PROCESSING_FAILURE,
+													false,
+													sopClassUid,
+												),
+											);
+											currentCommand = null;
+											break;
+										}
 										const orgId =
 											policy.organizationId ??
 											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
@@ -776,14 +912,158 @@ export class DicomCStoreScpServer {
 									currentCommand = null;
 								}
 							} else if (currentCommand && currentCommand.commandField === COMMAND_C_STORE_RQ) {
+								if (rejectedStoreContext) {
+									if (isLast) {
+										socket.write(
+											buildCStoreRspPdu(
+												rejectedStoreContext.contextId,
+												rejectedStoreContext.messageId,
+												rejectedStoreContext.sopClassUid,
+												rejectedStoreContext.sopInstanceUid,
+												STATUS_PROCESSING_FAILURE,
+											),
+										);
+										rejectedStoreContext = null;
+										currentCommand = null;
+									}
+									continue;
+								}
 								if (!activeStoreSink) {
 									const context = presentationContexts.get(contextId);
 									const sopClassUid =
 										currentCommand.affectedSopClassUid ||
 										context?.abstractSyntax ||
 										"1.2.840.10008.5.1.4.1.1.2";
-									const sopInstanceUid =
-										currentCommand.affectedSopInstanceUid || `generated.sop.${Date.now()}`;
+									const rawSopInstanceUid = currentCommand.affectedSopInstanceUid?.trim() ?? "";
+									if (!rawSopInstanceUid) {
+										this.totalCStoresFailed++;
+										dicomIngestLogger.warn("Rejected DICOM C-STORE without AffectedSOPInstanceUID", {
+											callingAe,
+											remoteAddress: socket.remoteAddress,
+										});
+										if (isLast) {
+											socket.write(
+												buildCStoreRspPdu(
+													contextId,
+													currentCommand.messageId,
+													sopClassUid,
+													"",
+													STATUS_PROCESSING_FAILURE,
+												),
+											);
+											currentCommand = null;
+										} else {
+											rejectedStoreContext = {
+												contextId,
+												messageId: currentCommand.messageId,
+												sopClassUid,
+												sopInstanceUid: "",
+											};
+										}
+										continue;
+									}
+									let policy: Awaited<ReturnType<typeof resolveDicomAeRoutePolicy>>;
+									try {
+										policy = await resolveDicomAeRoutePolicy({
+											calledAe: negotiatedCalledAe,
+											callingAe,
+											defaultOrganizationId: this.defaultOrganizationId,
+										});
+									} catch (policyErr) {
+										this.totalCStoresFailed++;
+										dicomIngestLogger.error("DICOM C-STORE route policy lookup failed", policyErr, {
+											callingAe,
+											remoteAddress: socket.remoteAddress,
+										});
+										if (isLast) {
+											socket.write(
+												buildCStoreRspPdu(
+													contextId,
+													currentCommand.messageId,
+													sopClassUid,
+													rawSopInstanceUid,
+													STATUS_PROCESSING_FAILURE,
+												),
+											);
+											currentCommand = null;
+										} else {
+											rejectedStoreContext = {
+												contextId,
+												messageId: currentCommand.messageId,
+												sopClassUid,
+												sopInstanceUid: rawSopInstanceUid,
+											};
+										}
+										continue;
+									}
+									if (
+										!isDicomPeerAuthorized({
+											remoteAddress: socket.remoteAddress,
+											callingAe,
+											allowedIps: this.mwlAllowedIps,
+											allowedCallingAes: this.allowedCallingAes,
+											matchedRoute: policy.route,
+										})
+									) {
+										this.totalCStoresFailed++;
+										dicomIngestLogger.warn("Blocked unauthorized DICOM C-STORE peer/AE", {
+											callingAe,
+											remoteAddress: socket.remoteAddress,
+										});
+										if (isLast) {
+											socket.write(
+												buildCStoreRspPdu(
+													contextId,
+													currentCommand.messageId,
+													sopClassUid,
+													rawSopInstanceUid,
+													STATUS_PROCESSING_FAILURE,
+												),
+											);
+											currentCommand = null;
+										} else {
+											rejectedStoreContext = {
+												contextId,
+												messageId: currentCommand.messageId,
+												sopClassUid,
+												sopInstanceUid: rawSopInstanceUid,
+											};
+										}
+										continue;
+									}
+									let orgId: string;
+									try {
+										orgId =
+											policy.organizationId ??
+											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
+									} catch (orgErr) {
+										this.totalCStoresFailed++;
+										dicomIngestLogger.error("DICOM C-STORE organization resolution failed", orgErr, {
+											callingAe,
+											remoteAddress: socket.remoteAddress,
+										});
+										if (isLast) {
+											socket.write(
+												buildCStoreRspPdu(
+													contextId,
+													currentCommand.messageId,
+													sopClassUid,
+													rawSopInstanceUid,
+													STATUS_PROCESSING_FAILURE,
+												),
+											);
+											currentCommand = null;
+										} else {
+											rejectedStoreContext = {
+												contextId,
+												messageId: currentCommand.messageId,
+												sopClassUid,
+												sopInstanceUid: rawSopInstanceUid,
+											};
+										}
+										continue;
+									}
+									const bindingOptions = resolveCStoreIngestBindingOptions(policy.route);
 									const transferSyntaxUid =
 										context?.acceptedTransferSyntax || TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN;
 									activeStoreSink = {
@@ -793,8 +1073,13 @@ export class DicomCStoreScpServer {
 										probeBuffer: Buffer.alloc(0),
 										bytesWritten: 0,
 										sopClassUid,
-										sopInstanceUid,
+										sopInstanceUid: rawSopInstanceUid,
 										transferSyntaxUid,
+										sourceName: policy.route
+											? `DICOM SCP (${policy.route.displayLabel})`
+											: `DICOM SCP (${callingAe})`,
+										orgId,
+										autoBindPolicy: bindingOptions.autoBindPolicy,
 									};
 								}
 
@@ -832,23 +1117,12 @@ export class DicomCStoreScpServer {
 										await closeWriteStream(sink.writeStream);
 										sink.writeStream = null;
 
-										const policy = await resolveDicomAeRoutePolicy({
-											calledAe: negotiatedCalledAe,
-											callingAe,
-											defaultOrganizationId: this.defaultOrganizationId,
-										});
-										const orgId =
-											policy.organizationId ??
-											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
-										const bindingOptions = resolveCStoreIngestBindingOptions(policy.route);
 										await dicomStudyIngestService.ingestFileStream(sink.tempPath, {
-											organizationId: orgId,
+											organizationId: sink.orgId,
 											sourceKind: "pacs",
-											sourceName: policy.route
-												? `DICOM SCP (${policy.route.displayLabel})`
-												: `DICOM SCP (${callingAe})`,
-											autoCreateDraftIfNotFound: bindingOptions.autoCreateDraftIfNotFound,
-											autoBindPolicy: bindingOptions.autoBindPolicy,
+											sourceName: sink.sourceName,
+											autoCreateDraftIfNotFound: false,
+											autoBindPolicy: sink.autoBindPolicy,
 										});
 										this.totalCStoresSuccess++;
 										socket.write(
@@ -912,21 +1186,20 @@ export class DicomCStoreScpServer {
 		const drainQueue = () => {
 			if (draining || socketClosed) return;
 			draining = true;
-			socket.pause();
+			syncSocketFlow();
 			void processBufferedPdus()
 				.catch((pduErr) => {
 					dicomIngestLogger.error("DICOM SCP PDU parser error", pduErr, { callingAe });
-					rxBuffer = Buffer.alloc(0);
+					rxChunks = [];
+					rxLength = 0;
 				})
 				.finally(() => {
 					draining = false;
-					if (!socketClosed) {
-						socket.resume();
-						if (rxBuffer.length >= 6) {
-							const needed = 6 + rxBuffer.readUInt32BE(2);
-							if (rxBuffer.length >= needed) {
-								drainQueue();
-							}
+					syncSocketFlow();
+					if (!socketClosed && rxLength >= 6) {
+						const nextHdr = peekRxHeader();
+						if (nextHdr && rxLength >= 6 + nextHdr.pduLength) {
+							drainQueue();
 						}
 					}
 				});
@@ -934,18 +1207,20 @@ export class DicomCStoreScpServer {
 
 		socket.on("data", (chunk: Buffer) => {
 			this.lastActivityAt = new Date();
-			if (rxBuffer.length + chunk.length > MAX_INCOMING_PDU_BYTES) {
+			if (rxLength + chunk.length > MAX_INCOMING_PDU_BYTES) {
 				dicomIngestLogger.error("DICOM SCP rxBuffer exceeded max PDU safety cap, closing connection", undefined, {
 					callingAe,
-					bufferedBytes: rxBuffer.length + chunk.length,
+					bufferedBytes: rxLength + chunk.length,
 				});
-				rxBuffer = Buffer.alloc(0);
+				rxChunks = [];
+				rxLength = 0;
 				void cleanupStoreSink(activeStoreSink);
 				activeStoreSink = null;
 				socket.destroy();
 				return;
 			}
-			rxBuffer = Buffer.concat([rxBuffer, chunk]);
+			rxChunks.push(chunk);
+			rxLength += chunk.length;
 			drainQueue();
 		});
 

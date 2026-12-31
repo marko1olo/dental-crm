@@ -12,7 +12,7 @@ import { VisitEmkCompletionSection } from "../visit/emkTab/VisitEmkCompletionSec
 import type { ToothData } from "../odontogram/ToothChart";
 import type { TreatmentPlanTier } from "../treatment-plans/treatmentPlanTypes";
 
-test("calculateLiveInvoiceItems uses real clinic serviceCatalog prices and titles with fallback to ORDER_804N_PROCEDURES", () => {
+test("calculateLiveInvoiceItems uses real clinic serviceCatalog prices and returns null when inactive or absent (Mandate 8bi)", () => {
 	const teeth: ToothData[] = [
 		{ toothNumber: 16, state: "Caries" },
 		{ toothNumber: 26, state: "Crown" },
@@ -46,8 +46,10 @@ test("calculateLiveInvoiceItems uses real clinic serviceCatalog prices and title
 	assert.ok(cariesItem.title.includes("Эстетическая реставрация кариеса (прайс клиники)"));
 
 	const crownItem = items.find((i) => i.toothNumber === 26);
-	assert.ok(crownItem, "Tooth 26 crown item must fall back when catalog entry is inactive or absent");
-	assert.equal(crownItem.amountKopecks, ORDER_804N_PROCEDURES.Crown?.amountKopecks);
+	assert.ok(crownItem, "Tooth 26 crown item must still be listed without fabricated price when catalog entry is inactive");
+	assert.equal(crownItem.price, null);
+	assert.equal(crownItem.amountKopecks, null);
+	assert.equal(crownItem.priceMissing, true);
 
 	const resolvedQuick = resolveClinicProcedureForState("Caries", [
 		{

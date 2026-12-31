@@ -180,22 +180,23 @@ describe("RT-5b Red-Team: STOW-RS, Cyrillic Win-1251/ISO_IR 144, 413 limits, MWL
 		assert.equal(parsedUtf8.patientName, "Орлов Максим");
 	});
 
-	it("isDicomMwlPeerAllowed blocks public internet IPs by default, allows loopback & RFC1918 LAN, and honors explicit allowlist", () => {
+	it("isDicomMwlPeerAllowed defaults to loopback-only (blocks RFC1918 LAN & public internet without allowlist) and honors explicit allowlist", () => {
 		assert.equal(isDicomMwlPeerAllowed("127.0.0.1"), true);
 		assert.equal(isDicomMwlPeerAllowed("::1"), true);
-		assert.equal(isDicomMwlPeerAllowed("::ffff:192.168.1.44"), true);
-		assert.equal(isDicomMwlPeerAllowed("10.0.5.12"), true);
-		assert.equal(isDicomMwlPeerAllowed("172.16.0.5"), true);
-		assert.equal(isDicomMwlPeerAllowed("172.31.255.254"), true);
+		assert.equal(isDicomMwlPeerAllowed("::ffff:127.0.0.1"), true);
 
-		// Public internet and boundary misses MUST be rejected
+		// RFC1918 LAN & public internet MUST be rejected by default without explicit allowlist (152-FZ)
+		assert.equal(isDicomMwlPeerAllowed("::ffff:192.168.1.44"), false);
+		assert.equal(isDicomMwlPeerAllowed("10.0.5.12"), false);
+		assert.equal(isDicomMwlPeerAllowed("172.16.0.5"), false);
+		assert.equal(isDicomMwlPeerAllowed("172.31.255.254"), false);
 		assert.equal(isDicomMwlPeerAllowed("8.8.8.8"), false);
 		assert.equal(isDicomMwlPeerAllowed("172.15.255.255"), false);
 		assert.equal(isDicomMwlPeerAllowed("172.32.0.1"), false);
 		assert.equal(isDicomMwlPeerAllowed("203.0.113.10"), false);
 		assert.equal(isDicomMwlPeerAllowed(undefined), false);
 
-		// Explicit allowlist overrides default LAN ranges
+		// Explicit allowlist overrides default loopback-only policy
 		assert.equal(isDicomMwlPeerAllowed("192.168.1.44", ["192.168.1.99"]), false);
 		assert.equal(isDicomMwlPeerAllowed("192.168.1.99", ["192.168.1.99"]), true);
 		assert.equal(isDicomMwlPeerAllowed("10.20.30.40", ["10.20.*"]), true);

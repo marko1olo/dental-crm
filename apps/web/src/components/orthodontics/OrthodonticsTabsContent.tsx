@@ -8,6 +8,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { Check, ChevronDown, ChevronUp, Layers, Copy, BookOpen, Camera, Activity, Calculator, Scale, RotateCcw } from "lucide-react";
 import {
+	BOLTON_NORMS,
 	isSlotMatching,
 	calculateBoltonIndex,
 	calculateTonnIndex,
@@ -356,10 +357,10 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 			? "1. Индекс Тонна: недостаточно данных (введите SI ВЧ и SI НЧ)."
 			: `1. Индекс Тонна: ${tonnResult.ratio} (норма ${tonnResult.normReference}). ${tonnResult.interpretation}`;
 		const boltonAntLine = boltonResult.anteriorCalculated
-			? `2. Индекс Болтона (переднее): ${boltonResult.anteriorRatioPercent}% (норма 77.2%). ${boltonResult.anteriorDiscrepancyInterpretation}`
+			? `2. Индекс Болтона (переднее): ${boltonResult.anteriorRatioPercent}% (норма ${BOLTON_NORMS.anteriorRatioPercent}%). ${boltonResult.anteriorDiscrepancyInterpretation}`
 			: "2. Индекс Болтона (переднее): недостаточно данных.";
 		const boltonAllLine = boltonResult.overallCalculated
-			? `   Индекс Болтона (полное): ${boltonResult.overallRatioPercent}% (норма 91.3%). ${boltonResult.overallDiscrepancyInterpretation}`
+			? `   Индекс Болтона (полное): ${boltonResult.overallRatioPercent}% (норма ${BOLTON_NORMS.overallRatioPercent}%). ${boltonResult.overallDiscrepancyInterpretation}`
 			: "   Индекс Болтона (полное): недостаточно данных.";
 		const pontLine = pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
 			? "3. Индекс Пона: недостаточно данных."
@@ -1014,7 +1015,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.sumUpper4}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumUpper4", e.target.value, 10, 60, setSumUpper4)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1028,7 +1029,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.sumUpper6}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumUpper6", e.target.value, 20, 80, setSumUpper6)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1042,7 +1043,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.apicalBaseUpper}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("apicalBaseUpper", e.target.value, 20, 80, setApicalBaseUpper)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1056,7 +1057,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.upper12Sum}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("upper12Sum", e.target.value, 40, 130, setUpper12Sum)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 							</div>
@@ -1080,21 +1081,21 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.sumLower4}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumLower4", e.target.value, 10, 50, setSumLower4)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-sum-lower-6"
 										label="Сумма 6 передних НЧ (43–33, мм)"
-										hint="Передний Болтон (норма 77.2%)"
+										hint={`Передний Болтон (норма ${BOLTON_NORMS.anteriorRatioPercent}%)`}
 										type="text"
 										inputMode="decimal"
 										value={bioDrafts.sumLower6 ?? (sumLower6 > 0 ? String(sumLower6) : "")}
 										error={bioErrors.sumLower6}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumLower6", e.target.value, 20, 70, setSumLower6)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1108,36 +1109,50 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										error={bioErrors.apicalBaseLower}
 										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("apicalBaseLower", e.target.value, 20, 70, setApicalBaseLower)}
-										className="!h-8 text-xs font-mono font-bold"
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
+									/>
+								</div>
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
+									<DenteInput
+										id="bio-lower-12"
+										label="Сумма 12 зубов НЧ (36–46, мм)"
+										hint="Для общего Болтона"
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.lower12Sum ?? (lower12Sum > 0 ? String(lower12Sum) : "")}
+										error={bioErrors.lower12Sum}
+										placeholder="мм"
+										onChange={(e) => handleBiometricInputChange("lower12Sum", e.target.value, 40, 130, setLower12Sum)}
+										className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 									/>
 								</div>
 								<div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
 									<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 										<DenteInput
 											id="bio-meas-premolars"
-											label="Ширина в премолярах (мм)"
-											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)` : "Индекс Пона"}
+											label="Ширина ВЧ в премолярах (14–24, мм)"
+											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)` : "Индекс Пона, верхняя челюсть"}
 											type="text"
 											inputMode="decimal"
 											value={bioDrafts.measuredPremolars ?? (measuredPremolars > 0 ? String(measuredPremolars) : "")}
 											error={bioErrors.measuredPremolars}
 											placeholder="мм"
 											onChange={(e) => handleBiometricInputChange("measuredPremolars", e.target.value, 20, 60, setMeasuredPremolars)}
-											className="!h-8 text-xs font-mono font-bold"
+											className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 										/>
 									</div>
 									<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 										<DenteInput
 											id="bio-meas-molars"
-											label="Ширина в молярах (мм)"
-											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedMolarWidthMm} мм)` : "Индекс Пона"}
+											label="Ширина ВЧ в молярах (16–26, мм)"
+											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedMolarWidthMm} мм)` : "Индекс Пона, верхняя челюсть"}
 											type="text"
 											inputMode="decimal"
 											value={bioDrafts.measuredMolars ?? (measuredMolars > 0 ? String(measuredMolars) : "")}
 											error={bioErrors.measuredMolars}
 											placeholder="мм"
 											onChange={(e) => handleBiometricInputChange("measuredMolars", e.target.value, 30, 75, setMeasuredMolars)}
-											className="!h-8 text-xs font-mono font-bold"
+											className="min-h-[44px] md:h-8 text-xs font-mono font-bold"
 										/>
 									</div>
 								</div>
@@ -1155,17 +1170,19 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Болтона</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-									!boltonResult.anteriorCalculated
+									!boltonResult.anteriorCalculated && !boltonResult.overallCalculated
 										? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-										: Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6
-											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
-											: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+										: (boltonResult.anteriorCalculated && Math.abs(boltonResult.anteriorRatioPercent - BOLTON_NORMS.anteriorRatioPercent) > BOLTON_NORMS.anteriorTolerancePercent) ||
+											  (boltonResult.overallCalculated && Math.abs(boltonResult.overallRatioPercent - BOLTON_NORMS.overallRatioPercent) > BOLTON_NORMS.overallTolerancePercent)
+											? "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+											: "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 								}`}>
-									{!boltonResult.anteriorCalculated
+									{!boltonResult.anteriorCalculated && !boltonResult.overallCalculated
 										? "Введите замеры для расчёта"
-										: Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6
-											? "Гармонично"
-											: "Диспропорция"}
+										: (boltonResult.anteriorCalculated && Math.abs(boltonResult.anteriorRatioPercent - BOLTON_NORMS.anteriorRatioPercent) > BOLTON_NORMS.anteriorTolerancePercent) ||
+											  (boltonResult.overallCalculated && Math.abs(boltonResult.overallRatioPercent - BOLTON_NORMS.overallRatioPercent) > BOLTON_NORMS.overallTolerancePercent)
+											? "Диспропорция"
+											: "Гармонично"}
 								</span>
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
@@ -1174,14 +1191,14 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
 										{boltonResult.anteriorCalculated ? `${boltonResult.anteriorRatioPercent}%` : "—"}
 									</div>
-									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 77.2% ± 1.6%</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Норма: {BOLTON_NORMS.anteriorRatioPercent}% ± {BOLTON_NORMS.anteriorTolerancePercent}%</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Общее соотношение (16–26 / 36–46):</span>
 									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
 										{boltonResult.overallCalculated ? `${boltonResult.overallRatioPercent}%` : "—"}
 									</div>
-									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 91.3% ± 1.9%</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Норма: {BOLTON_NORMS.overallRatioPercent}% ± {BOLTON_NORMS.overallTolerancePercent}%</span>
 								</div>
 							</div>
 							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">

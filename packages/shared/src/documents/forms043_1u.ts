@@ -304,6 +304,13 @@ export function calculatePontIndex(
 	};
 }
 
+export const BOLTON_NORMS = {
+	anteriorRatioPercent: 77.2,
+	anteriorTolerancePercent: 1.6,
+	overallRatioPercent: 91.3,
+	overallTolerancePercent: 1.9,
+} as const;
+
 /** Расчет индекса Болтона (Bolton index) */
 export interface BoltonIndexResult {
 	sumUpper6Mm: number; // 13-23
@@ -355,27 +362,33 @@ export function calculateBoltonIndex(
 
 	const antRatio = anteriorCalculated ? Number(((lower6 / upper6) * 100).toFixed(1)) : 0;
 	const overRatio = overallCalculated ? Number(((lower12 / upper12) * 100).toFixed(1)) : 0;
-	const overDiscrepancy = overallCalculated ? Number((lower12 - (upper12 * 91.3) / 100).toFixed(1)) : 0;
+	const overDiscrepancy = overallCalculated
+		? Number((lower12 - (upper12 * BOLTON_NORMS.overallRatioPercent) / 100).toFixed(1))
+		: 0;
 
 	let antDesc = "Недостаточно данных для расчёта переднего индекса Болтона (6 передних зубов).";
 	if (anteriorCalculated) {
-		antDesc = "Переднее соотношение Болтона гармонично (норма 77.2% ± 1.6%).";
-		if (antRatio > 78.8) {
-			const excessLower = Number((lower6 - (upper6 * 77.2) / 100).toFixed(1));
+		antDesc = `Переднее соотношение Болтона гармонично (норма ${BOLTON_NORMS.anteriorRatioPercent}% ± ${BOLTON_NORMS.anteriorTolerancePercent}%).`;
+		if (antRatio > BOLTON_NORMS.anteriorRatioPercent + BOLTON_NORMS.anteriorTolerancePercent) {
+			const excessLower = Number(
+				(lower6 - (upper6 * BOLTON_NORMS.anteriorRatioPercent) / 100).toFixed(1),
+			);
 			antDesc = `Избыток ткани нижних резцов/клыков: ${antRatio}% (избыток ~${excessLower} мм).`;
-		} else if (antRatio < 75.6) {
-			const excessUpper = Number((upper6 - (lower6 * 100) / 77.2).toFixed(1));
+		} else if (antRatio < BOLTON_NORMS.anteriorRatioPercent - BOLTON_NORMS.anteriorTolerancePercent) {
+			const excessUpper = Number(
+				(upper6 - (lower6 * 100) / BOLTON_NORMS.anteriorRatioPercent).toFixed(1),
+			);
 			antDesc = `Избыток ткани верхних резцов/клыков: ${antRatio}% (избыток ~${excessUpper} мм).`;
 		}
 	}
 
 	let overDesc = "Недостаточно данных для расчёта полного индекса Болтона (12 зубов).";
 	if (overallCalculated) {
-		overDesc = "Полное соотношение Болтона гармонично (норма 91.3% ± 1.9%).";
-		if (overRatio > 93.2) {
-			overDesc = `Избыток нижнего зубного ряда: ${overRatio}% (> нормы 91.3%).`;
-		} else if (overRatio < 89.4) {
-			overDesc = `Избыток верхнего зубного ряда: ${overRatio}% (< нормы 91.3%).`;
+		overDesc = `Полное соотношение Болтона гармонично (норма ${BOLTON_NORMS.overallRatioPercent}% ± ${BOLTON_NORMS.overallTolerancePercent}%).`;
+		if (overRatio > BOLTON_NORMS.overallRatioPercent + BOLTON_NORMS.overallTolerancePercent) {
+			overDesc = `Избыток нижнего зубного ряда: ${overRatio}% (> нормы ${BOLTON_NORMS.overallRatioPercent}%).`;
+		} else if (overRatio < BOLTON_NORMS.overallRatioPercent - BOLTON_NORMS.overallTolerancePercent) {
+			overDesc = `Избыток верхнего зубного ряда: ${overRatio}% (< нормы ${BOLTON_NORMS.overallRatioPercent}%).`;
 		}
 	}
 

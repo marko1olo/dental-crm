@@ -1,5 +1,5 @@
 import { showToast } from "../GlobalToast";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -107,20 +107,35 @@ export async function exportLiveInvoiceToCashier({
 				discountRub: totalDiscountRub,
 				discountPercent,
 				clientMutationId: mutationId,
-				items: baseItems.map((item) => ({
-					nameRu: item.title,
-					title: item.title,
-					code804n: item.code,
-					toothNumber: item.toothNumber,
-					toothCode: String(item.toothNumber),
-					priceKopecks: item.amountKopecks,
-					priceRub: item.price,
-					unitPriceRub: item.price,
-					quantity: item.quantity,
-					discountRub: item.discountRub ?? 0,
-					discountPercent,
-					totalRub: item.price * item.quantity - (item.discountRub ?? 0),
-				})),
+				items: baseItems.map((item) => {
+					const unitRub = typeof item.price === "number" && Number.isFinite(item.price) ? item.price : 0;
+					const grossKop =
+						typeof item.grossAmountKopecks === "number" && Number.isSafeInteger(item.grossAmountKopecks)
+							? item.grossAmountKopecks
+							: rublesToKopecks(unitRub) * Math.max(1, Math.round(item.quantity));
+					const discKop =
+						typeof item.discountKopecks === "number" && Number.isSafeInteger(item.discountKopecks)
+							? item.discountKopecks
+							: rublesToKopecks(item.discountRub ?? 0);
+					const netKop =
+						typeof item.amountKopecks === "number" && Number.isSafeInteger(item.amountKopecks)
+							? item.amountKopecks
+							: Math.max(0, grossKop - discKop);
+					return {
+						nameRu: item.title,
+						title: item.title,
+						code804n: item.code,
+						toothNumber: item.toothNumber,
+						toothCode: String(item.toothNumber),
+						priceKopecks: netKop,
+						priceRub: unitRub,
+						unitPriceRub: unitRub,
+						quantity: item.quantity,
+						discountRub: kopecksToRubles(discKop),
+						discountPercent,
+						totalRub: kopecksToRubles(netKop),
+					};
+				}),
 				notes: `Живая смета одонтограммы (${baseItems.length} поз.)`,
 			};
 
@@ -148,6 +163,9 @@ export async function exportLiveInvoiceToCashier({
 			);
 			return;
 		} catch (err) {
+			clientLogger.warn("[liveInvoiceActions] Failed to create invoice", err, {
+				module: "Odontogram",
+			});
 			const errMsg = err instanceof Error ? err.message : String(err);
 			showToast(`Не удалось создать счёт: ${errMsg}`, "error", 5000);
 			return;

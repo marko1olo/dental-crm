@@ -76,7 +76,15 @@ export function useOdontogramModuleSyncFacade({
 		[sync.teethData, clinicServiceCatalog],
 	);
 	const liveGrossTotalRub = useMemo(
-		() => liveInvoiceItems.reduce((acc, it) => acc + it.price * it.quantity, 0),
+		() =>
+			liveInvoiceItems.reduce(
+				(acc, it) =>
+					acc +
+					(typeof it.price === "number" && Number.isFinite(it.price)
+						? it.price * it.quantity
+						: 0),
+				0,
+			),
 		[liveInvoiceItems],
 	);
 

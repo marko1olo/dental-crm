@@ -208,9 +208,11 @@ export function normalizeThreeTierComparisonInput(params: {
 				materialFocusRu: variant.materialFocusRu,
 				isRecommended: variant.isRecommended,
 				warrantyLabelRu:
-					variant.warrantyMonths >= 12 && variant.warrantyMonths % 12 === 0
-						? `Гарантия ${formatWarrantyYearsText(variant.warrantyMonths / 12)}`
-						: `Гарантия ${variant.warrantyMonths} мес.`,
+					variant.warrantyMonths === 0
+						? "Без отдельной гарантии"
+						: variant.warrantyMonths >= 12 && variant.warrantyMonths % 12 === 0
+							? `Гарантия ${formatWarrantyYearsText(variant.warrantyMonths / 12)}`
+							: `Гарантия ${variant.warrantyMonths} мес.`,
 				visitCount: variant.visitCount,
 				durationLabelRu: `~${variant.totalDurationDays} дн.`,
 				totalKopecks,
@@ -257,7 +259,9 @@ export function normalizeThreeTierComparisonInput(params: {
 			tier.ndflDetails ?? calculateNdflDeduction(totalKopecks, false);
 		const warrantyLabelRu =
 			typeof tier.warrantyYears === "number"
-				? `Гарантия ${formatWarrantyYearsText(tier.warrantyYears)}`
+				? tier.warrantyYears === 0
+					? "Без отдельной гарантии"
+					: `Гарантия ${formatWarrantyYearsText(tier.warrantyYears)}`
 				: tier.warrantyYears
 					? `Гарантия: ${tier.warrantyYears}`
 					: "Гарантия клиники";

@@ -3,7 +3,8 @@
  * дедупликации срезов и регистрации DICOM-исследований в PostgreSQL 18.
  */
 
-import fsSync from "node:fs";
+import { randomUUID } from "node:crypto";
+import fsSync, { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -49,6 +50,79 @@ import {
 	assertRequiredDicomUids,
 	hasRequiredDicomUids,
 } from "../dicomIngestMetadataParser.js";
+
+function isNodeErrorWithCode(err: unknown, code: string): boolean {
+	return typeof err === "object" && err !== null && "code" in err && err.code === code;
+}
+
+function isPathInsideRoot(rootDir: string, candidatePath: string): boolean {
+	const rel = path.relative(
+		process.platform === "win32" ? rootDir.toLowerCase() : rootDir,
+		process.platform === "win32" ? candidatePath.toLowerCase() : candidatePath,
+	);
+	return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+async function unlinkIfOwned(filePath: string, createdNewFile: boolean): Promise<void> {
+	if (!createdNewFile) return;
+	await fs.unlink(filePath).catch((unlinkErr: unknown) => {
+		if (!isNodeErrorWithCode(unlinkErr, "ENOENT")) {
+			dicomIngestLogger.warn(
+				`Не удалось удалить DICOM-файл при откате: ${filePath}`,
+				unlinkErr,
+			);
+		}
+	});
+}
+
+async function writeFileAtomicExclusive(
+	targetDir: string,
+	fullFilePath: string,
+	writeTemp: (tempPath: string) => Promise<void>,
+): Promise<{ createdNewFile: boolean }> {
+	await fs.mkdir(targetDir, { recursive: true });
+	const tmpPath = path.join(
+		targetDir,
+		`.${path.basename(fullFilePath)}.${randomUUID()}.tmp`,
+	);
+	try {
+		await writeTemp(tmpPath);
+		try {
+			await fs.link(tmpPath, fullFilePath);
+			return { createdNewFile: true };
+		} catch (linkErr: unknown) {
+			if (isNodeErrorWithCode(linkErr, "EEXIST")) {
+				return { createdNewFile: false };
+			}
+			if (
+				isNodeErrorWithCode(linkErr, "ENOTSUP") ||
+				isNodeErrorWithCode(linkErr, "EXDEV") ||
+				isNodeErrorWithCode(linkErr, "EPERM") ||
+				isNodeErrorWithCode(linkErr, "ENOSYS")
+			) {
+				try {
+					await fs.copyFile(tmpPath, fullFilePath, fsConstants.COPYFILE_EXCL);
+					return { createdNewFile: true };
+				} catch (copyErr: unknown) {
+					if (isNodeErrorWithCode(copyErr, "EEXIST")) {
+						return { createdNewFile: false };
+					}
+					throw copyErr;
+				}
+			}
+			throw linkErr;
+		}
+	} finally {
+		await fs.unlink(tmpPath).catch((tmpErr: unknown) => {
+			if (!isNodeErrorWithCode(tmpErr, "ENOENT")) {
+				dicomIngestLogger.warn(
+					`Не удалось удалить временный DICOM-файл: ${tmpPath}`,
+					tmpErr,
+				);
+			}
+		});
+	}
+}
 
 export class DicomStudyIngestService {
 	private async resolvePatientBindingForIngest(
@@ -100,6 +174,7 @@ export class DicomStudyIngestService {
 		fullFilePath: string;
 		relativeStoragePath: string;
 		fileSizeBytes: number;
+		createdNewFile: boolean;
 		options: IngestDicomOptions;
 	}): Promise<IngestDicomResult> {
 		const {
@@ -108,6 +183,7 @@ export class DicomStudyIngestService {
 			fullFilePath,
 			relativeStoragePath,
 			fileSizeBytes,
+			createdNewFile,
 			options,
 		} = params;
 		const {
@@ -161,6 +237,9 @@ export class DicomStudyIngestService {
 					tx,
 				);
 
+				const seriesLockKey = `dente_dicom_series:${organizationId}:${currentSeriesId}`;
+				await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+
 				const [existingInstance] = await tx
 					.select()
 					.from(schema.imagingInstances)
@@ -198,36 +277,53 @@ export class DicomStudyIngestService {
 							columns: metadata.columns,
 							cols: metadata.columns,
 						})
+						.onConflictDoNothing()
 						.returning({ id: schema.imagingInstances.id });
 
 					if (!insertedInstance) {
-						throw new Error("Не удалось создать запись DICOM-экземпляра в PostgreSQL.");
-					}
-					currentInstanceId = insertedInstance.id;
-
-					if (!isNewStudy) {
-						await tx
-							.update(schema.imagingStudies)
-							.set({
-								sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + 1`,
-								fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${fileSizeBytes}`,
-							})
+						const [winnerInstance] = await tx
+							.select({ id: schema.imagingInstances.id })
+							.from(schema.imagingInstances)
 							.where(
 								and(
-									eq(schema.imagingStudies.organizationId, organizationId),
-									eq(schema.imagingStudies.id, currentStudyId),
+									eq(schema.imagingInstances.organizationId, organizationId),
+									eq(schema.imagingInstances.seriesId, currentSeriesId),
+									eq(schema.imagingInstances.dicomSopInstanceUid, metadata.sopInstanceUid),
 								),
-							);
-					}
+							)
+							.limit(1);
+						if (!winnerInstance) {
+							throw new Error("Не удалось создать запись DICOM-экземпляра в PostgreSQL.");
+						}
+						currentInstanceId = winnerInstance.id;
+						duplicateFlag = true;
+					} else {
+						currentInstanceId = insertedInstance.id;
 
-					if (binding.patientId) {
-						await recordSanpinRadiationDose(
-							organizationId,
-							binding.patientId,
-							metadata,
-							doctorId,
-							tx,
-						);
+						if (!isNewStudy) {
+							await tx
+								.update(schema.imagingStudies)
+								.set({
+									sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + 1`,
+									fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${fileSizeBytes}`,
+								})
+								.where(
+									and(
+										eq(schema.imagingStudies.organizationId, organizationId),
+										eq(schema.imagingStudies.id, currentStudyId),
+									),
+								);
+						}
+
+						if (binding.patientId) {
+							await recordSanpinRadiationDose(
+								organizationId,
+								binding.patientId,
+								metadata,
+								doctorId,
+								tx,
+							);
+						}
 					}
 				}
 
@@ -258,14 +354,7 @@ export class DicomStudyIngestService {
 				txResult);
 		} catch (txErr) {
 			// Guard against deleting an already-existing winning file when a concurrent duplicate race happens
-			if (!isDuplicate) {
-				await fs.unlink(fullFilePath).catch((unlinkErr) => {
-					dicomIngestLogger.warn(
-						`Не удалось удалить DICOM-файл при откате: ${fullFilePath}`,
-						unlinkErr,
-					);
-				});
-			}
+			await unlinkIfOwned(fullFilePath, createdNewFile && !isDuplicate);
 			throw txErr;
 		}
 
@@ -349,10 +438,14 @@ export class DicomStudyIngestService {
 		const safeSopUid = sanitizeDicomUidForPath(metadata.sopInstanceUid);
 
 		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
-		await fs.mkdir(targetDir, { recursive: true });
-
 		const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-		await fs.writeFile(fullFilePath, buffer);
+		const { createdNewFile } = await writeFileAtomicExclusive(
+			targetDir,
+			fullFilePath,
+			async (tmpPath) => {
+				await fs.writeFile(tmpPath, buffer, { flag: "wx" });
+			},
+		);
 
 		const relativeStoragePath = toNormalizedRelativePacsStoragePath(
 			organizationId,
@@ -366,6 +459,7 @@ export class DicomStudyIngestService {
 			fullFilePath,
 			relativeStoragePath,
 			fileSizeBytes: buffer.length,
+			createdNewFile,
 			options,
 		});
 	}
@@ -416,7 +510,7 @@ export class DicomStudyIngestService {
 		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
 		const studyRelPath = toNormalizedRelativePacsStoragePath(organizationId, targetDir, "pacs");
 
-		// 2. TX-Split: префлайт TX -> запись файлов ВНЕ TX -> короткая commit micro-TX + откат файлов при ошибке
+		// 2. TX-Split: префлайт TX -> атомарная запись файлов ВНЕ TX -> короткая commit micro-TX + откат только своих файлов
 		const writtenFilePaths: string[] = [];
 		let ingestOutcome: {
 			patientBinding: PatientBindingResult;
@@ -476,9 +570,7 @@ export class DicomStudyIngestService {
 				};
 			});
 
-			await fs.mkdir(targetDir, { recursive: true });
 			const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
-			let newBytesTotal = 0;
 
 			for (const [sopUid, item] of uniqueInstancesMap.entries()) {
 				if (preflight.existingUidSet.has(sopUid)) {
@@ -486,11 +578,18 @@ export class DicomStudyIngestService {
 				}
 				const safeSopUid = sanitizeDicomUidForPath(sopUid);
 				const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-				await fs.writeFile(fullFilePath, item.buffer);
-				writtenFilePaths.push(fullFilePath);
+				const { createdNewFile } = await writeFileAtomicExclusive(
+					targetDir,
+					fullFilePath,
+					async (tmpPath) => {
+						await fs.writeFile(tmpPath, item.buffer, { flag: "wx" });
+					},
+				);
+				if (createdNewFile) {
+					writtenFilePaths.push(fullFilePath);
+				}
 
 				const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
-				newBytesTotal += item.buffer.length;
 
 				newInstancesRows.push({
 					organizationId,
@@ -510,30 +609,65 @@ export class DicomStudyIngestService {
 				});
 			}
 
-			const insertedCount = newInstancesRows.length;
-			const finalFileSizeBytes = await withTenantWriteCtx(organizationId, async (tx) => {
-				if (insertedCount > 0) {
-					const CHUNK_SIZE = 200;
-					for (let i = 0; i < newInstancesRows.length; i += CHUNK_SIZE) {
-						const chunk = newInstancesRows.slice(i, i + CHUNK_SIZE);
-						await tx.insert(schema.imagingInstances).values(chunk);
-					}
+			const { insertedCount, finalFileSizeBytes } = await withTenantWriteCtx(organizationId, async (tx) => {
+				let actualInsertedCount = 0;
+				let actualInsertedBytes = 0n;
 
-					await tx
-						.update(schema.imagingStudies)
-						.set({
-							sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + ${insertedCount}`,
-							fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${newBytesTotal}`,
-						})
+				if (newInstancesRows.length > 0) {
+					const seriesLockKey = `dente_dicom_series:${organizationId}:${preflight.currentSeriesId}`;
+					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+
+					const candidateUids = newInstancesRows.map((row) => row.dicomSopInstanceUid);
+					const alreadyPresent = await tx
+						.select({ sopUid: schema.imagingInstances.dicomSopInstanceUid })
+						.from(schema.imagingInstances)
 						.where(
 							and(
-								eq(schema.imagingStudies.organizationId, organizationId),
-								eq(schema.imagingStudies.id, preflight.currentStudyId),
+								eq(schema.imagingInstances.organizationId, organizationId),
+								eq(schema.imagingInstances.seriesId, preflight.currentSeriesId),
+								inArray(schema.imagingInstances.dicomSopInstanceUid, candidateUids),
 							),
 						);
+					const alreadyPresentSet = new Set(alreadyPresent.map((row) => row.sopUid));
+					const rowsToInsert = newInstancesRows.filter(
+						(row) => !alreadyPresentSet.has(row.dicomSopInstanceUid),
+					);
 
-					if (preflight.binding.patientId) {
-						await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
+					const CHUNK_SIZE = 200;
+					for (let i = 0; i < rowsToInsert.length; i += CHUNK_SIZE) {
+						const chunk = rowsToInsert.slice(i, i + CHUNK_SIZE);
+						const insertedRows = await tx
+							.insert(schema.imagingInstances)
+							.values(chunk)
+							.onConflictDoNothing()
+							.returning({
+								id: schema.imagingInstances.id,
+								fileSizeBytes: schema.imagingInstances.fileSizeBytes,
+							});
+						actualInsertedCount += insertedRows.length;
+						for (const ins of insertedRows) {
+							actualInsertedBytes += ins.fileSizeBytes ?? 0n;
+						}
+					}
+
+					if (actualInsertedCount > 0) {
+						const deltaBytesNum = Number(actualInsertedBytes);
+						await tx
+							.update(schema.imagingStudies)
+							.set({
+								sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + ${actualInsertedCount}`,
+								fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${deltaBytesNum}`,
+							})
+							.where(
+								and(
+									eq(schema.imagingStudies.organizationId, organizationId),
+									eq(schema.imagingStudies.id, preflight.currentStudyId),
+								),
+							);
+
+						if (preflight.binding.patientId) {
+							await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
+						}
 					}
 				}
 
@@ -548,7 +682,10 @@ export class DicomStudyIngestService {
 					)
 					.limit(1);
 
-				return Number(finalStudyRow?.fileSizeBytes ?? BigInt(newBytesTotal));
+				return {
+					insertedCount: actualInsertedCount,
+					finalFileSizeBytes: Number(finalStudyRow?.fileSizeBytes ?? actualInsertedBytes),
+				};
 			});
 
 			ingestOutcome = {
@@ -560,13 +697,7 @@ export class DicomStudyIngestService {
 				finalFileSizeBytes,
 			};
 		} catch (txErr) {
-			await Promise.all(
-				writtenFilePaths.map((p) =>
-					fs.unlink(p).catch((unlinkErr) => {
-						dicomIngestLogger.warn(`Не удалось удалить DICOM-файл при откате: ${p}`, unlinkErr);
-					}),
-				),
-			);
+			await Promise.all(writtenFilePaths.map((p) => unlinkIfOwned(p, true)));
 			throw txErr;
 		}
 		const {
@@ -631,16 +762,19 @@ export class DicomStudyIngestService {
 		};
 	}
 
-	private validateIngestFilesystemPath(rawPath: string): string {
+	private async validateIngestFilesystemPath(rawPath: string): Promise<string> {
 		if (!rawPath || rawPath.includes("\0") || rawPath.split(/[\\/]/).includes("..")) {
 			throw new PathTraversalError(`Недопустимый путь для импорта DICOM: ${rawPath}`);
 		}
-		const resolved = path.resolve(rawPath);
-		const normalizedResolved = resolved.replace(/\\/g, "/").toLowerCase();
-		const normalizedOsTmp = os.tmpdir().replace(/\\/g, "/").toLowerCase();
+		const resolvedInput = path.resolve(rawPath);
+		const canonical = await fs.realpath(resolvedInput);
+		const realTmp = await fs.realpath(os.tmpdir());
+		const normalizedCanonical = canonical.replace(/\\/g, "/").toLowerCase();
+		const normalizedInput = resolvedInput.replace(/\\/g, "/").toLowerCase();
+		const normalizedOsTmp = realTmp.replace(/\\/g, "/").toLowerCase();
 		const isWithinOsTmp =
-			normalizedResolved === normalizedOsTmp ||
-			normalizedResolved.startsWith(`${normalizedOsTmp}/`);
+			normalizedCanonical === normalizedOsTmp ||
+			normalizedCanonical.startsWith(`${normalizedOsTmp}/`);
 		const blockedTokens = [
 			".env",
 			".git",
@@ -652,13 +786,16 @@ export class DicomStudyIngestService {
 			"/proc/",
 			"/root/",
 		];
+		const violatesToken = (candidate: string, allowTmpAppData: boolean) =>
+			blockedTokens.some((tok) => candidate.includes(tok)) ||
+			(!allowTmpAppData && candidate.includes("/appdata/"));
 		if (
-			blockedTokens.some((tok) => normalizedResolved.includes(tok)) ||
-			(!isWithinOsTmp && normalizedResolved.includes("/appdata/"))
+			violatesToken(normalizedCanonical, isWithinOsTmp) ||
+			violatesToken(normalizedInput, isWithinOsTmp)
 		) {
 			throw new PathTraversalError(`Доступ к системному или конфиденциальному пути запрещен: ${rawPath}`);
 		}
-		return resolved;
+		return canonical;
 	}
 
 	/**
@@ -708,18 +845,19 @@ export class DicomStudyIngestService {
 	 * (например, папка исследования томографа из 400+ срезов) без OOM.
 	 */
 	async ingestSeriesFolder(folderPath: string, options: IngestDicomOptions): Promise<IngestBatchResult> {
-		const safeFolder = await fs.realpath(this.validateIngestFilesystemPath(folderPath));
+		const safeFolder = await this.validateIngestFilesystemPath(folderPath);
 		const entries = await fs.readdir(safeFolder, { withFileTypes: true });
 		const filePaths: string[] = [];
 
 		for (const entry of entries) {
-			if (entry.isFile()) {
-				const ext = path.extname(entry.name).toLowerCase();
-				if (ext === ".dcm" || ext === "" || ext === ".dicom") {
-					const candidate = path.resolve(safeFolder, entry.name);
-					if (candidate.startsWith(safeFolder + path.sep)) {
-						filePaths.push(candidate);
-					}
+			if (entry.isSymbolicLink() || !entry.isFile()) continue;
+			const ext = path.extname(entry.name).toLowerCase();
+			if (ext === ".dcm" || ext === "" || ext === ".dicom") {
+				const candidate = path.resolve(safeFolder, entry.name);
+				if (!isPathInsideRoot(safeFolder, candidate)) continue;
+				const realCandidate = await fs.realpath(candidate);
+				if (isPathInsideRoot(safeFolder, realCandidate)) {
+					filePaths.push(realCandidate);
 				}
 			}
 		}
@@ -851,9 +989,7 @@ export class DicomStudyIngestService {
 				};
 			});
 
-			await fs.mkdir(targetDir, { recursive: true });
 			const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
-			let newBytesTotal = 0;
 
 			const pendingSlices = Array.from(uniqueSliceFiles.entries()).filter(
 				([sopUid]) => !preflight.existingUidSet.has(sopUid),
@@ -865,14 +1001,21 @@ export class DicomStudyIngestService {
 					chunk.map(async ([sopUid, item]) => {
 						const safeSopUid = sanitizeDicomUidForPath(sopUid);
 						const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-						await pipeline(
-							fsSync.createReadStream(item.filePath, { highWaterMark: 64 * 1024 }),
-							fsSync.createWriteStream(fullFilePath),
+						const { createdNewFile } = await writeFileAtomicExclusive(
+							targetDir,
+							fullFilePath,
+							async (tmpPath) => {
+								await pipeline(
+									fsSync.createReadStream(item.filePath, { highWaterMark: 64 * 1024 }),
+									fsSync.createWriteStream(tmpPath, { flags: "wx" }),
+								);
+							},
 						);
-						writtenFilePaths.push(fullFilePath);
+						if (createdNewFile) {
+							writtenFilePaths.push(fullFilePath);
+						}
 
 						const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
-						newBytesTotal += item.fileSizeBytes;
 
 						newInstancesRows.push({
 							organizationId,
@@ -894,30 +1037,65 @@ export class DicomStudyIngestService {
 				);
 			}
 
-			const insertedCount = newInstancesRows.length;
-			const finalFileSizeBytes = await withTenantWriteCtx(organizationId, async (tx) => {
-				if (insertedCount > 0) {
-					const CHUNK_SIZE = 200;
-					for (let i = 0; i < newInstancesRows.length; i += CHUNK_SIZE) {
-						const chunk = newInstancesRows.slice(i, i + CHUNK_SIZE);
-						await tx.insert(schema.imagingInstances).values(chunk);
-					}
+			const { insertedCount, finalFileSizeBytes } = await withTenantWriteCtx(organizationId, async (tx) => {
+				let actualInsertedCount = 0;
+				let actualInsertedBytes = 0n;
 
-					await tx
-						.update(schema.imagingStudies)
-						.set({
-							sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + ${insertedCount}`,
-							fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${newBytesTotal}`,
-						})
+				if (newInstancesRows.length > 0) {
+					const seriesLockKey = `dente_dicom_series:${organizationId}:${preflight.currentSeriesId}`;
+					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${seriesLockKey}))`);
+
+					const candidateUids = newInstancesRows.map((row) => row.dicomSopInstanceUid);
+					const alreadyPresent = await tx
+						.select({ sopUid: schema.imagingInstances.dicomSopInstanceUid })
+						.from(schema.imagingInstances)
 						.where(
 							and(
-								eq(schema.imagingStudies.organizationId, organizationId),
-								eq(schema.imagingStudies.id, preflight.currentStudyId),
+								eq(schema.imagingInstances.organizationId, organizationId),
+								eq(schema.imagingInstances.seriesId, preflight.currentSeriesId),
+								inArray(schema.imagingInstances.dicomSopInstanceUid, candidateUids),
 							),
 						);
+					const alreadyPresentSet = new Set(alreadyPresent.map((row) => row.sopUid));
+					const rowsToInsert = newInstancesRows.filter(
+						(row) => !alreadyPresentSet.has(row.dicomSopInstanceUid),
+					);
 
-					if (preflight.binding.patientId) {
-						await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
+					const CHUNK_SIZE = 200;
+					for (let i = 0; i < rowsToInsert.length; i += CHUNK_SIZE) {
+						const chunk = rowsToInsert.slice(i, i + CHUNK_SIZE);
+						const insertedRows = await tx
+							.insert(schema.imagingInstances)
+							.values(chunk)
+							.onConflictDoNothing()
+							.returning({
+								id: schema.imagingInstances.id,
+								fileSizeBytes: schema.imagingInstances.fileSizeBytes,
+							});
+						actualInsertedCount += insertedRows.length;
+						for (const ins of insertedRows) {
+							actualInsertedBytes += ins.fileSizeBytes ?? 0n;
+						}
+					}
+
+					if (actualInsertedCount > 0) {
+						const deltaBytesNum = Number(actualInsertedBytes);
+						await tx
+							.update(schema.imagingStudies)
+							.set({
+								sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + ${actualInsertedCount}`,
+								fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${deltaBytesNum}`,
+							})
+							.where(
+								and(
+									eq(schema.imagingStudies.organizationId, organizationId),
+									eq(schema.imagingStudies.id, preflight.currentStudyId),
+								),
+							);
+
+						if (preflight.binding.patientId) {
+							await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
+						}
 					}
 				}
 
@@ -932,7 +1110,10 @@ export class DicomStudyIngestService {
 					)
 					.limit(1);
 
-				return Number(finalStudyRow?.fileSizeBytes ?? BigInt(newBytesTotal));
+				return {
+					insertedCount: actualInsertedCount,
+					finalFileSizeBytes: Number(finalStudyRow?.fileSizeBytes ?? actualInsertedBytes),
+				};
 			});
 
 			ingestOutcome = {
@@ -944,13 +1125,7 @@ export class DicomStudyIngestService {
 				finalFileSizeBytes,
 			};
 		} catch (txErr) {
-			await Promise.all(
-				writtenFilePaths.map((p) =>
-					fs.unlink(p).catch((unlinkErr) => {
-						dicomIngestLogger.warn(`Не удалось удалить DICOM-файл при откате: ${p}`, unlinkErr);
-					}),
-				),
-			);
+			await Promise.all(writtenFilePaths.map((p) => unlinkIfOwned(p, true)));
 			throw txErr;
 		}
 		const {
@@ -980,6 +1155,32 @@ export class DicomStudyIngestService {
 				sourceName,
 			},
 		});
+
+		const allSliceItems = Array.from(uniqueSliceFiles.values());
+		const centralItem = allSliceItems[Math.floor(allSliceItems.length / 2)] ?? allSliceItems[0];
+		if (centralItem) {
+			const centralStoredPath = path.join(
+				targetDir,
+				`${sanitizeDicomUidForPath(centralItem.metadata.sopInstanceUid)}.dcm`,
+			);
+			void enqueuePreviewGenerationTask(async () => {
+				const fileStat = await fs.lstat(centralStoredPath);
+				if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > 32 * 1024 * 1024) {
+					dicomIngestLogger.warn(
+						`Превью пропущено для небезопасного или слишком большого DICOM-файла (${fileStat.size} байт): ${centralStoredPath}`,
+					);
+					return;
+				}
+				const buf = await fs.readFile(centralStoredPath);
+				await generateStudyWebpPreviewsOffTx({
+					organizationId,
+					studyId,
+					studyInstanceUid: baseMeta.studyInstanceUid,
+					sopInstanceUid: `${baseMeta.seriesInstanceUid}-center`,
+					sourceBuffer: buf,
+				});
+			});
+		}
 
 		return {
 			studyId,
@@ -1011,7 +1212,7 @@ export class DicomStudyIngestService {
 			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
 		}
 
-		const safeFile = await fs.realpath(this.validateIngestFilesystemPath(filePath));
+		const safeFile = await this.validateIngestFilesystemPath(filePath);
 		const parsed = await this.parseHeaderMetadataFromFile(safeFile);
 		if (!parsed) {
 			throw new Error(`Файл ${filePath} не содержит валидного DICOM-заголовка (>= 132 байт).`);
@@ -1024,12 +1225,16 @@ export class DicomStudyIngestService {
 		const safeSopUid = sanitizeDicomUidForPath(metadata.sopInstanceUid);
 
 		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
-		await fs.mkdir(targetDir, { recursive: true });
-
 		const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-		await pipeline(
-			fsSync.createReadStream(safeFile, { highWaterMark: 64 * 1024 }),
-			fsSync.createWriteStream(fullFilePath),
+		const { createdNewFile } = await writeFileAtomicExclusive(
+			targetDir,
+			fullFilePath,
+			async (tmpPath) => {
+				await pipeline(
+					fsSync.createReadStream(safeFile, { highWaterMark: 64 * 1024 }),
+					fsSync.createWriteStream(tmpPath, { flags: "wx" }),
+				);
+			},
 		);
 
 		const relativeStoragePath = toNormalizedRelativePacsStoragePath(
@@ -1044,6 +1249,7 @@ export class DicomStudyIngestService {
 			fullFilePath,
 			relativeStoragePath,
 			fileSizeBytes,
+			createdNewFile,
 			options,
 		});
 	}

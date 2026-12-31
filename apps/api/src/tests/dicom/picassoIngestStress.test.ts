@@ -265,6 +265,8 @@ class MockDbEngine {
 				return chain;
 			};
 
+			chain.onConflictDoNothing = () => chain;
+
 			chain.returning = (retFields?: any) => {
 				const execute = () => {
 					const items = Array.isArray(insertValues) ? insertValues : [insertValues];
@@ -288,7 +290,11 @@ class MockDbEngine {
 							self.xrayScans.set(id, row);
 						}
 
-						returnedRows.push({ id, fullName: row.fullName });
+						returnedRows.push({
+							id,
+							fullName: row.fullName,
+							fileSizeBytes: row.fileSizeBytes ?? 0n,
+						});
 					}
 					return returnedRows;
 				};

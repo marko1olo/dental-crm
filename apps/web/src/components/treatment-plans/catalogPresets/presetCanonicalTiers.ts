@@ -37,7 +37,7 @@ export const CANONICAL_CLINICAL_STAGES: readonly TreatmentPlanStage[] = [
 		status: "draft",
 		items: [
 			{ id: "proc-1-1", code804n: "A16.07.051", name: "Комплексная профессиональная гигиена полости рта (воздушно-абразивная чистка + ультразвук)", priceRub: 4500, unitPriceRub: 4500, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
-			{ id: "proc-1-2", code804n: "A11.07.012", name: "Глубокое фторирование эмали и реминерализующая терапия", priceRub: 3000, unitPriceRub: 3000, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
+			{ id: "proc-1-2", code804n: "A11.07.024", name: "Глубокое фторирование эмали и реминерализующая терапия", priceRub: 3000, unitPriceRub: 3000, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
 		],
 	},
 	{
@@ -105,6 +105,17 @@ export function buildAdaptiveCanonicalStages(
 	const pathologies = options.pathologies ?? [];
 	const hasSpecificPathologies = pathologies.length > 0;
 
+	// Определяем необходимость терапии/эндодонтии (не добавляем каналы здоровым зубам)
+	const needsTherapy = hasSpecificPathologies
+		? pathologies.some(
+				(p) =>
+					p.state === "Caries" ||
+					p.state === "Pulpitis" ||
+					p.state === "Periodontitis" ||
+					p.state === "Root",
+			)
+		: true;
+
 	// Определяем необходимость хирургии/имплантации
 	const needsSurgery =
 		options.includeSurgery ??
@@ -133,10 +144,11 @@ export function buildAdaptiveCanonicalStages(
 				)
 			: true);
 
-	// Этапы 1 и 2: Гигиена и терапия (всегда присутствуют при наличии патологий)
 	const selectedStages: TreatmentPlanStage[] = [];
 	if (CANONICAL_CLINICAL_STAGES[0]) selectedStages.push(CANONICAL_CLINICAL_STAGES[0]);
-	if (CANONICAL_CLINICAL_STAGES[1]) selectedStages.push(CANONICAL_CLINICAL_STAGES[1]);
+	if (needsTherapy && CANONICAL_CLINICAL_STAGES[1]) {
+		selectedStages.push(CANONICAL_CLINICAL_STAGES[1]);
+	}
 
 	if (needsSurgery && CANONICAL_CLINICAL_STAGES[2]) {
 		selectedStages.push(CANONICAL_CLINICAL_STAGES[2]);
@@ -337,14 +349,14 @@ export const INTACT_PREVENTION_STAGES_PREMIUM: readonly TreatmentPlanStage[] = [
 		1,
 		"stage_1_therapy",
 		"Этап 1: Профилактика и гигиена",
-		"Премиальный SPA-протокол гигиены GBT (Guided Biofilm Therapy)",
-		"Атравматичный протокол GBT EMS, эмаль-герметизация и ремо-терапия",
+		"Бережный протокол гигиены и реминерализации эмали",
+		"Удаление биопленки тёплым воздушно-водяным потоком и реминерализация эмали",
 		9500,
 		950000,
 		[
 			// Федеральные коды Приказа Минздрава РФ № 804н: A16.07.051 и A11.07.024 (субкоды .002 / .001 в базе не каноничны)
-			mkItem("it-prev-pr-1", undefined, "A16.07.051", "Профессиональная гигиена полости рта по атравматичному протоколу GBT EMS", 7500, 7500, 1, "stage_1_therapy", "Гигиена и профилактика"),
-			mkItem("it-prev-pr-2", undefined, "A11.07.024", "Глубокая эмаль-герметизация и реминерализующая SPA-терапия эмали", 2000, 2000, 1, "stage_1_therapy", "Гигиена и профилактика"),
+			mkItem("it-prev-pr-1", undefined, "A16.07.051", "Бережная профессиональная гигиена полости рта с индикацией налёта", 7500, 7500, 1, "stage_1_therapy", "Гигиена и профилактика"),
+			mkItem("it-prev-pr-2", undefined, "A11.07.024", "Глубокое фторирование и реминерализирующая защита эмали", 2000, 2000, 1, "stage_1_therapy", "Гигиена и профилактика"),
 		],
 	),
 ];
@@ -359,12 +371,12 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 		totalRub: 3500,
 		totalKopecks: 350000,
 		amountKopecks: 350000n,
-		warrantyYears: 1,
+		warrantyYears: 0,
 		keyAdvantages: [
 			"Ультразвуковое удаление наддесневого зубного камня",
 			"Полировка поверхностей зубов абразивной пастой",
 			"Рекомендации по домашней гигиене полости рта",
-			"Гарантия чистоты эмали",
+			"Контрольный осмотр после чистки",
 		],
 		stages: INTACT_PREVENTION_STAGES_ECONOMY,
 	},
@@ -377,7 +389,7 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 		totalRub: 6500,
 		totalKopecks: 650000,
 		amountKopecks: 650000n,
-		warrantyYears: 3,
+		warrantyYears: 0,
 		keyAdvantages: [
 			"Ультразвуковое бережное удаление зубного камня",
 			"Мягкое снятие пигментированного налета глициновым порошком",
@@ -389,18 +401,18 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 	{
 		tierId: "premium",
 		title: "Премиум",
-		subtitle: "Премиальный SPA-протокол гигиены GBT (Guided Biofilm Therapy)",
+		subtitle: "Бережный протокол гигиены и реминерализации эмали",
 		badge: "Эстетика",
 		isRecommended: false,
 		totalRub: 9500,
 		totalKopecks: 950000,
 		amountKopecks: 950000n,
-		warrantyYears: 10,
+		warrantyYears: 0,
 		keyAdvantages: [
-			"Индикация биопленки швейцарским маркером",
-			"Атравматичная чистка по протоколу GBT аппаратом EMS Prophylaxis Master",
-			"Подогретая вода и мелкодисперсный порошок Plus для комфорта",
-			"Глубокая эмаль-герметизация и ремо-терапия",
+			"Индикация биопленки безопасным красителем",
+			"Бережная порошкоструйная чистка с подогретой водой",
+			"Мелкодисперсный порошок для снижения чувствительности",
+			"Глубокое фторирование и реминерализация эмали",
 		],
 		stages: INTACT_PREVENTION_STAGES_PREMIUM,
 	},
@@ -470,12 +482,12 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 	{
 		id: "economy",
 		title: "Эконом",
-		subtitle: "Базовые сертифицированные материалы РФ и стандартное протезирование",
+		subtitle: "Базовые сертифицированные материалы и стандартное протезирование",
 		badge: "Эконом",
 		isRecommended: false,
 		warrantyYears: 1,
 		keyAdvantages: [
-			"Качественные композитные материалы РФ",
+			"Базовые сертифицированные композитные материалы",
 			"Санация очагов кариеса и купирование воспаления",
 			"Стандартная металлокерамика и базовые имплантаты",
 			"Гарантийный срок клиники 1 год",
@@ -486,7 +498,7 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 	},
 	{
 		id: "optimum",
-		title: "★ Оптимум",
+		title: "Оптимум",
 		subtitle: "Наногибридный композит, лечение под микроскопом и коронки из диоксида циркония",
 		badge: "Рекомендуемый",
 		isRecommended: true,
@@ -505,14 +517,14 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 	{
 		id: "premium",
 		title: "Премиум",
-		subtitle: "Швейцарские имплантаты и безметалловая керамика",
+		subtitle: "Имплантаты с гидрофильной поверхностью и безметалловая керамика",
 		badge: "Эстетика",
 		isRecommended: false,
 		warrantyYears: 10,
 		keyAdvantages: [
-			"Швейцарская имплантационная система высшей категории",
+			"Имплантационная система премиум-категории",
 			"Ультратонкая прессованная безметалловая керамика из дисиликата лития",
-			"Цифровой 3D-дизайн улыбки и персональный куратор",
+			"Цифровой 3D-дизайн улыбки и сопровождение плана",
 			"Консилиум ведущих специалистов клиники",
 			"Расширенная гарантия производителя 10 лет",
 		],

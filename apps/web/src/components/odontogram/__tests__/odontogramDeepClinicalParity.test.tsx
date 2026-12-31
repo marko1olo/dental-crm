@@ -238,11 +238,16 @@ describe("PARITY-04: Auto-Treatment Plan Wizard from Pathologies (804n Nomenclat
 		assert.ok(html.includes("toggle-discount-btn"));
 
 		const rawItems = calculateLiveInvoiceItems(sampleTeeth);
-		const totalKop = rawItems.reduce((acc, it) => {
-			const grossKop = Math.round(it.price * it.quantity * 100);
-			const discKop = Math.round((grossKop * 100) / 100);
-			return acc + Math.max(0, grossKop - discKop);
-		}, 0);
+		assert.equal(rawItems[0]?.price, null);
+		const pricedItems = calculateLiveInvoiceItems(sampleTeeth, {
+			discountPercent: 100,
+			clinicServiceCatalog: [
+				{ order804nCode: "A16.07.002.010", title: "Кариес", priceKopecks: 450000, active: true },
+				{ order804nCode: "A16.07.054.001", title: "Имплантация", priceKopecks: 4200000, active: true },
+				{ order804nCode: "A16.07.006", title: "Протезирование", priceKopecks: 3200000, active: true },
+			],
+		});
+		const totalKop = pricedItems.reduce((acc, it) => acc + (it.amountKopecks ?? 0), 0);
 		assert.strictEqual(totalKop, 0);
 	});
 

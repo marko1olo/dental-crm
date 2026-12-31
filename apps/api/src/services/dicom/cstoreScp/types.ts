@@ -6,6 +6,7 @@ export interface DicomScpServerOptions {
 	port?: number;
 	bindHost?: string;
 	mwlAllowedIps?: readonly string[];
+	allowedCallingAes?: readonly string[];
 	calledAeTitle?: string;
 	defaultOrganizationId?: string;
 	maxPduLength?: number;
