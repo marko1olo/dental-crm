@@ -1,6 +1,7 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { and, asc, eq, or } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { resolveSberOrderOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
@@ -591,8 +592,8 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					processed: true,
 					status: "SETTLED",
 					paymentId: newPayment?.id || lockedPayment?.id,
-					amountKopecks: Number(lockedTx.amountKopecks),
-					amountRub: kopecksToRubles(Number(lockedTx.amountKopecks)),
+					amountKopecks: requireSafeKopecksNumber(lockedTx.amountKopecks, "sberbank_transactions.amount_kopecks"),
+					amountRub: kopecksToRubles(lockedTx.amountKopecks),
 					orderId: lockedTx.orderId,
 				},
 			};

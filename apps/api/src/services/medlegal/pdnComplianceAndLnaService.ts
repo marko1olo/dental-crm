@@ -25,6 +25,7 @@ import {
 } from "../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
 import {
+	addCalendarMonthsInClinicTz,
 	cleanDigits,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
@@ -52,12 +53,6 @@ const EMK_RETENTION_PROTECTED_TERMS = [
 	"выписк",
 	"сним",
 ];
-
-function addYearsUtc(base: Date, years: number): Date {
-	const result = new Date(base.getTime());
-	result.setUTCFullYear(result.getUTCFullYear() + years);
-	return result;
-}
 
 export interface GeneratedLnaDocumentSummary {
 	code: string;
@@ -599,6 +594,9 @@ export async function createPdnDestructionActInTx(
 	actorUserId: string | null,
 	body: CreatePdnDestructionActBody,
 ): Promise<PdnDestructionActRow> {
+	const settings = await getClinicSettingsFromDb(organizationId, tx);
+	const tz = resolveValidIanaTimeZone(settings.profile.timezone);
+
 	const includesClinicalEmk = body.destroyedCategories.some((cat) => {
 		const lower = cat.toLowerCase().replace(/ё/g, "е");
 		return EMK_RETENTION_PROTECTED_TERMS.some((term) => lower.includes(term));
@@ -633,10 +631,8 @@ export async function createPdnDestructionActInTx(
 			latestRecordDate = new Date();
 		}
 
-		const retentionEndsAt = addYearsUtc(latestRecordDate, 25);
+		const retentionEndsAt = addCalendarMonthsInClinicTz(latestRecordDate, 25 * 12, tz);
 		if (retentionEndsAt.getTime() > Date.now()) {
-			const settings = await getClinicSettingsFromDb(organizationId, tx);
-			const tz = resolveValidIanaTimeZone(settings.profile.timezone);
 			const retentionEndDate = todayDateKeyInTimeZone(tz, retentionEndsAt);
 			throw new MedLegalDomainError(
 				422,
@@ -666,9 +662,7 @@ export async function createPdnDestructionActInTx(
 	});
 
 	const now = new Date();
-	const retainUntil = addYearsUtc(now, 3);
-	const settings = await getClinicSettingsFromDb(organizationId, tx);
-	const tz = resolveValidIanaTimeZone(settings.profile.timezone);
+	const retainUntil = addCalendarMonthsInClinicTz(now, 3 * 12, tz);
 	const retainUntilDate = todayDateKeyInTimeZone(tz, retainUntil);
 	const actNumber = `RKN179-${retainUntilDate.slice(0, 4)}-${randomUUID().slice(0, 8).toUpperCase()}`;
 

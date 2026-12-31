@@ -12,6 +12,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
 import { treatmentItems } from "../../../db/schema/clinical.js";
@@ -372,8 +373,8 @@ export async function handleCreateInvoice(
 				patientId: result.invoice.patientId,
 				patientName: result.patientName,
 				visitId: result.invoice.visitId,
-				totalAmountRub: kopecksToRubles(Number(result.invoice.totalPriceKopecks ?? 0)),
-				totalAmountKopecks: Number(result.invoice.totalPriceKopecks ?? 0),
+				totalAmountRub: kopecksToRubles(result.invoice.totalPriceKopecks ?? 0n),
+				totalAmountKopecks: requireSafeKopecksNumber(result.invoice.totalPriceKopecks, "patient_invoices.total_price_kopecks"),
 				status: result.invoice.status,
 				issuedAt: result.invoice.issuedAt?.toISOString() || null,
 				createdAt: result.invoice.createdAt.toISOString(),

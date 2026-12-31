@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../../security/tenantContext.js";
+import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,
@@ -27,10 +28,6 @@ import {
 	calculateTreatmentPlanTotals,
 } from "../treatmentPlanTotalsCalculator.js";
 import { syncUpsertPlanStagesAndItems } from "./upsertPlanStagesAndItems.js";
-
-interface CustomErrorWithStatus extends Error {
-	statusCode?: number;
-}
 
 function readStringRouteParam(params: unknown, key: string): string {
 	if (typeof params !== "object" || params === null) return "";
@@ -154,7 +151,10 @@ export async function handleUpsertPatientTreatmentPlan(
 					input.planDiscountRub !== undefined || input.planDiscountPercent !== undefined;
 				const existingDiscountKopecks =
 					!hasExplicitDiscountInput && existing.planDiscountKopecks != null
-						? Number(existing.planDiscountKopecks)
+						? requireSafeKopecksNumber(
+								existing.planDiscountKopecks,
+								"treatment_plans.plan_discount_kopecks",
+							)
 						: undefined;
 				const effectiveDiscount = calculateEffectivePlanDiscount({
 					baseTotalKopecks: calculatedTotals.totalPriceKopecks,
@@ -164,7 +164,7 @@ export async function handleUpsertPatientTreatmentPlan(
 						: Number(existing.planDiscountPercent ?? 0),
 					planDiscountRub: input.planDiscountRub !== undefined
 						? input.planDiscountRub
-						: kopecksToRubles(Number(existing.planDiscountKopecks ?? 0)),
+						: kopecksToRubles(existing.planDiscountKopecks ?? 0n),
 					...(existingDiscountKopecks !== undefined
 						? { planDiscountKopecks: existingDiscountKopecks }
 						: {}),
@@ -387,11 +387,15 @@ export async function handleUpsertPatientTreatmentPlan(
 		};
 		upsertResult = tx ? await runUpsert(tx) : await withTenantWriteCtx(organizationId, runUpsert);
 	} catch (err: unknown) {
-		const customErr = err as CustomErrorWithStatus;
-		if (customErr.statusCode) {
-			return reply.code(customErr.statusCode).send({
+		const statusCode =
+			typeof err === "object" && err !== null && "statusCode" in err
+				? Reflect.get(err, "statusCode")
+				: undefined;
+		if (typeof statusCode === "number" && Number.isInteger(statusCode)) {
+			const message = err instanceof Error ? err.message : "Ошибка валидации плана лечения.";
+			return reply.code(statusCode).send({
 				error: "TreatmentPlanValidationError",
-				message: customErr.message,
+				message,
 			});
 		}
 		throw err;

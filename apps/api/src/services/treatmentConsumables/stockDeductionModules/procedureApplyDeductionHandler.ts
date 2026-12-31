@@ -16,6 +16,7 @@ import {
 	type TreatmentConsumableDeductionWarning,
 } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
@@ -287,8 +288,8 @@ async function executeCanonicalApplyDeduction(
 			deficit,
 			isDeficit: itemIsDeficit,
 			unit: inv.unit ?? "шт",
-			unitCostKopecks: Number(costKopecks),
-			unitCostRub: kopecksToRubles(Number(costKopecks)),
+			unitCostKopecks: requireSafeKopecksNumber(costKopecks, "inventory_items.unit_cost_kopecks"),
+			unitCostRub: kopecksToRubles(costKopecks),
 		});
 
 		if (itemIsDeficit) {

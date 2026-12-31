@@ -129,10 +129,10 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 				if (!verifiedPayment || verifiedPayment.patientId !== patientId) {
 					return reply.status(404).send({ message: "Платёж не найден или принадлежит другому пациенту" });
 				}
-				if (verifiedPayment.status !== "paid" || (verifiedPayment.amountKopecks ?? 0n) <= 0n) {
+				if (verifiedPayment.status !== "paid" || verifiedPayment.amountKopecks === null || verifiedPayment.amountKopecks <= 0n) {
 					return reply.status(400).send({ message: "Кэшбэк начисляется только по подтверждённому положительному платежу" });
 				}
-				verifiedPaidAmountRub = Math.min(paidAmountRub, kopecksToRubles(Number(verifiedPayment.amountKopecks)));
+				verifiedPaidAmountRub = Math.min(paidAmountRub, kopecksToRubles(verifiedPayment.amountKopecks));
 			} else if (invoiceId) {
 				const invoicePayments = await tx
 					.select({ amountKopecks: payments.amountKopecks })
@@ -145,8 +145,11 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 							eq(payments.status, "paid"),
 						),
 					);
-				const sumKop = invoicePayments.reduce((acc, row) => acc + Math.max(0, Number(row.amountKopecks ?? 0n)), 0);
-				if (sumKop <= 0) {
+				const sumKop = invoicePayments.reduce(
+					(acc, row) => acc + (row.amountKopecks !== null && row.amountKopecks > 0n ? row.amountKopecks : 0n),
+					0n,
+				);
+				if (sumKop <= 0n) {
 					return reply.status(400).send({ message: "По указанному счёту нет подтверждённых оплат для начисления кэшбэка" });
 				}
 				verifiedPaidAmountRub = Math.min(paidAmountRub, kopecksToRubles(sumKop));

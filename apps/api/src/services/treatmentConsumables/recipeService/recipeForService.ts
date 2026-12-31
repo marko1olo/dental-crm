@@ -39,7 +39,7 @@ export async function getRecipeForService(
 			code: service.code,
 			title: service.title,
 			category: service.category,
-			priceRub: kopecksToRubles(Number(service.priceKopecks ?? service.basePriceKopecks ?? 0)),
+			priceRub: kopecksToRubles(service.priceKopecks ?? service.basePriceKopecks ?? 0n),
 		},
 		consumables,
 		totalEstimatedCostRub,

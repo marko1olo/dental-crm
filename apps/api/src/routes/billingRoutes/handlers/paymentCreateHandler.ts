@@ -327,7 +327,7 @@ export async function handleCreatePayment(
 			visitId: paymentRow.visitId,
 			documentId: paymentRow.documentId,
 			invoiceId: paymentRow.invoiceId,
-			amountRub: Number(resultData.amountRub ?? paymentInput.amountRub ?? kopecksToRubles(Number(paymentRow.amountKopecks ?? 0))),
+			amountRub: Number(resultData.amountRub ?? paymentInput.amountRub ?? kopecksToRubles(paymentRow.amountKopecks ?? 0n)),
 			method: isSplit ? ("split" satisfies typeof paymentRow.method) : paymentRow.method,
 			status: paymentRow.status,
 			paidAt: paymentRow.paidAt ? paymentRow.paidAt.toISOString() : null,

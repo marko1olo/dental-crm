@@ -391,7 +391,7 @@ export async function closeSettlementPeriodInDb(
 					const newBalanceKop = curBalanceKop - deltaKop;
 					if (newBalanceKop < 0n) {
 						throw new Error(
-							`Недостаточно средств в кассе «${box.name}» для выплаты зарплаты (доступно ${kopecksToRubles(Number(curBalanceKop))} ₽, требуется ${kopecksToRubles(Number(deltaKop))} ₽)`,
+							`Недостаточно средств в кассе «${box.name}» для выплаты зарплаты (доступно ${kopecksToRubles(curBalanceKop)} ₽, требуется ${kopecksToRubles(deltaKop)} ₽)`,
 						);
 					}
 

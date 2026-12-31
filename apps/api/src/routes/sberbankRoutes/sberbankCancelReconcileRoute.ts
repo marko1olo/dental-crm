@@ -270,7 +270,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						return {
 							success: true,
 							status: "paid",
-							amountRub: kopecksToRubles(Number(lockedTx.amountKopecks)),
+							amountRub: kopecksToRubles(lockedTx.amountKopecks),
 							message: "Оплата картой списана банком. Альтернативный приём средств отменён.",
 						};
 					}
@@ -438,7 +438,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 					outcome &&
 					typeof outcome === "object" &&
 					"__reversalFailed" in outcome &&
-					(outcome as { __reversalFailed?: boolean }).__reversalFailed === true
+					outcome.__reversalFailed === true
 				) {
 					return reply.status(502).send(outcome);
 				}

@@ -149,7 +149,7 @@ export async function handleUpdateTreatmentPlan(
 				planDiscountRub: Number(
 					data.planDiscountRub !== undefined
 						? data.planDiscountRub
-						: kopecksToRubles(Number(existing.planDiscountKopecks ?? 0)),
+						: kopecksToRubles(existing.planDiscountKopecks ?? 0n),
 				),
 			});
 

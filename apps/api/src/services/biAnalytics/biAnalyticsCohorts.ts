@@ -1,6 +1,7 @@
 import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
+import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { payments, users, visitDiaries } from "../../db/schema.js";
@@ -82,7 +83,7 @@ export async function computeCohortLtvAll(
 				organizationId,
 				rows.map((r) => ({
 					cohort: r.month,
-					"Month 1": kopecksToRubles(Number(r.totalKopecks ?? 0)),
+					"Month 1": kopecksToRubles(toBigIntKopecks(r.totalKopecks ?? 0n)),
 				})),
 			);
 		};
@@ -183,7 +184,7 @@ export async function computeDoctorProfitabilityAll(
 			map.get(r.organizationId)?.push(
 				doctorProfitabilityRow(
 					r.doctorName ?? "Врач не указан",
-					kopecksToRubles(Number(r.totalRevenueKopecks ?? 0)),
+					kopecksToRubles(toBigIntKopecks(r.totalRevenueKopecks ?? 0n)),
 				),
 			);
 		}

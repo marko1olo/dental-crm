@@ -62,7 +62,7 @@ export async function handleStageTransition(
 	const VALID_STATUSES = ["Draft", "Active", "Approved", "Completed", "Rejected"] as const;
 	type TreatmentPlanStatus = (typeof VALID_STATUSES)[number];
 	function isValidStatus(val: string): val is TreatmentPlanStatus {
-		return (VALID_STATUSES as readonly string[]).includes(val);
+		return VALID_STATUSES.some((s) => s === val);
 	}
 
 	const run = async (executor: TenantDb) => {
@@ -160,10 +160,10 @@ export async function handleStageTransition(
 				patientId: existing.patientId,
 				planId: id,
 				planName: plan.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(Number(plan.totalPriceKopecks ?? 0)),
+				planTotalPriceRub: kopecksToRubles(plan.totalPriceKopecks ?? 0n),
 				discountMode: plan.discountMode,
 				planDiscountPercent: plan.planDiscountPercent ? Number(plan.planDiscountPercent) : 0,
-				planDiscountRub: kopecksToRubles(Number(plan.planDiscountKopecks ?? 0)),
+				planDiscountRub: kopecksToRubles(plan.planDiscountKopecks ?? 0n),
 				planDiscountKopecks: plan.planDiscountKopecks != null ? BigInt(plan.planDiscountKopecks) : null,
 				totalPriceKopecks: plan.totalPriceKopecks != null ? BigInt(plan.totalPriceKopecks) : null,
 			});

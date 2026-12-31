@@ -439,7 +439,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 
 			const expenseRows = expenseOps.map((e) => ({
 				reasonId: e.reasonCode || 10,
-				amountRub: kopecksToRubles(Number(e.amountKopecks ?? 0)),
+				amountRub: kopecksToRubles(e.amountKopecks ?? 0n),
 			}));
 
 			// 3a. Учитываем фактическую себестоимость заказов ЗТЛ (labCostKopecks), не проведенных через кассовую операцию
