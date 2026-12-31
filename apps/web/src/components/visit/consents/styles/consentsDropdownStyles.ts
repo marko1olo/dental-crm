@@ -68,8 +68,8 @@ export const CONSENTS_DROPDOWN_STYLES = `
 	}
 
 	.vct-scope-mismatch-banner {
-		background: var(--amber-surface, #fffbeb);
-		border: 1px solid var(--amber, #d97706);
+		background: var(--warn-bg);
+		border: 1px solid var(--warn-border);
 		border-radius: var(--radius-lg, 10px);
 		padding: 12px 16px;
 		display: flex;
@@ -79,8 +79,8 @@ export const CONSENTS_DROPDOWN_STYLES = `
 		flex-wrap: wrap;
 	}
 
-	[data-theme="dark"] .vct-scope-mismatch-banner {
-		background: rgba(217, 119, 6, 0.14);
-		border-color: rgba(217, 119, 6, 0.45);
+	:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .vct-scope-mismatch-banner {
+		background: var(--warn-bg);
+		border-color: var(--warn-border);
 	}
 `;

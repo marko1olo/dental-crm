@@ -470,12 +470,12 @@ export function renderOrthodonticPresentationHtml(
 					</tr>
 					<tr>
 						<td><strong>Сагиттальная щель (Overjet)</strong></td>
-						<td>${f.overjetMm} мм</td>
+						<td>${f.overjetMm !== null ? `${f.overjetMm} мм` : "—"}</td>
 						<td>2.0 – 3.0 мм</td>
 					</tr>
 					<tr>
 						<td><strong>Вертикальное резцовое перекрытие (Overbite)</strong></td>
-						<td>${f.overbiteMm} мм (${f.overbitePercentage}%)</td>
+						<td>${f.overbiteMm !== null ? `${f.overbiteMm} мм` : "—"}${f.overbitePercentage !== null ? ` (${f.overbitePercentage}%)` : ""}</td>
 						<td>1/3 высоты коронки (~30%)</td>
 					</tr>
 					<tr>
@@ -490,7 +490,7 @@ export function renderOrthodonticPresentationHtml(
 					</tr>
 					<tr>
 						<td><strong>Диагноз и план</strong></td>
-						<td colspan="2"><em>${escapeHtml(f.clinicalDiagnosisRu)}</em>. Рекомендовано: ${escapeHtml(f.recommendationsRu)}</td>
+						<td colspan="2">${f.clinicalDiagnosisRu.trim() ? `<em>${escapeHtml(f.clinicalDiagnosisRu)}</em>.` : "—"} Рекомендовано: ${f.recommendationsRu.trim() ? escapeHtml(f.recommendationsRu) : "—"}</td>
 					</tr>
 				</tbody>
 			</table>

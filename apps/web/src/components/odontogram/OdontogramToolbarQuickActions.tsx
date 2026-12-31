@@ -38,7 +38,7 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 
 	return (
 		<div>
-			<div className="text-xs font-bold text-[var(--odontogram-ink-muted,#64748b)] px-1 mb-1 select-none">
+			<div className="text-xs font-bold text-[var(--odontogram-ink-muted)] px-1 mb-1 select-none">
 				Пакетные операции
 			</div>
 			{!pediatricMode && (
@@ -326,7 +326,7 @@ export const QuickActionsQuadrants: React.FC<QuickActionsQuadrantsProps> = ({
 }) => {
 	return (
 		<div>
-			<div className="text-xs font-bold text-[var(--odontogram-ink-muted,#64748b)] px-1 mb-1 select-none flex items-center justify-between">
+			<div className="text-xs font-bold text-[var(--odontogram-ink-muted)] px-1 mb-1 select-none flex items-center justify-between">
 				<span>Выбор квадрантов и фронта</span>
 				{activeStampTool && (
 					<span className="text-amber-600 dark:text-amber-400 font-bold normal-case text-2xs">
@@ -376,7 +376,7 @@ export const QuickActionsJaws: React.FC<QuickActionsJawsProps> = ({
 
 	return (
 		<div>
-			<div className="text-xs font-bold text-[var(--odontogram-ink-muted,#64748b)] px-1 mb-1 select-none">
+			<div className="text-xs font-bold text-[var(--odontogram-ink-muted)] px-1 mb-1 select-none">
 				Челюсти и прикус
 			</div>
 			<div className="flex items-center gap-1.5">
@@ -455,15 +455,15 @@ export const OdontogramToolbarQuickActions: React.FC<OdontogramToolbarQuickActio
 					title="Выделение квадрантов, челюстей, инверсия и санация"
 					data-testid="odontogram-quick-actions-menu"
 				>
-					<Layers size={14} className="shrink-0 text-[var(--muted,#64748b)]" />
+					<Layers size={14} className="shrink-0 text-[var(--muted)]" />
 					<span className="sm:hidden font-bold">Выбор</span>
 					<span className="hidden sm:inline font-bold">Выделение</span>
 					<ChevronDown
 						size={13}
-						className="shrink-0 text-[var(--muted,#64748b)] transition-transform group-open:rotate-180"
+						className="shrink-0 text-[var(--muted)] transition-transform group-open:rotate-180"
 					/>
 				</summary>
-				<div className="hidden group-open:flex absolute right-0 top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex-col gap-2">
+				<div className="hidden group-open:flex absolute right-0 top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper)] border border-[var(--line)] flex-col gap-2">
 					{props.onQuickStateChange && (
 						<QuickActionsBatchOps
 							pediatricMode={props.pediatricMode}

@@ -37,11 +37,11 @@ export const CONSENTS_PREVIEW_STYLES = `
 	.vct-preview-bullets li { margin-bottom: 2px; }
 
 	.vct-preview-risk-box {
-		background: var(--amber-surface, #fffbeb); border: 1px solid rgba(217, 119, 6, 0.25);
+		background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--ink);
 		border-radius: var(--radius-md, 6px); padding: 8px 12px; font-size: 11.5px;
 	}
-	[data-theme="dark"] .vct-preview-risk-box {
-		background: rgba(217, 119, 6, 0.1); border-color: rgba(217, 119, 6, 0.3);
+	:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .vct-preview-risk-box {
+		background: var(--warn-bg); border-color: var(--warn-border);
 	}
 	.vct-preview-aftercare-box {
 		background: var(--paper-soft); border: 1px solid var(--glass-border);

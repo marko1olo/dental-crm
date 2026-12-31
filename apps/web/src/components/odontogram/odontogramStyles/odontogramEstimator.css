@@ -8,8 +8,8 @@
 	gap: 12px;
 	width: 100%;
 	padding: 8px;
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 12px;
 }
 
@@ -18,15 +18,15 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 8px 12px;
-	background: var(--paper-soft, #f8fafc);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	gap: 8px;
 	transition: background-color 0.15s ease;
 }
 
 .treatment-estimator-item-card:hover {
-	background: var(--paper-strong, #f1f5f9);
+	background: var(--paper-strong);
 }
 
 .treatment-estimator-price-tag {
@@ -41,8 +41,8 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 10px 14px;
-	border-top: 2px solid var(--line-strong, #cbd5e1);
-	background: var(--paper-soft, #f8fafc);
+	border-top: 2px solid var(--line-strong);
+	background: var(--paper-soft);
 	border-radius: 0 0 10px 10px;
 }
 

@@ -30,7 +30,7 @@ export const CLINIC_DOCUMENT_TEMPLATE_VARIABLES: readonly DocumentTemplateVariab
 		domain: "clinic",
 		name: "Название клиники",
 		description: "Фирменное или юридическое наименование медицинской организации",
-		exampleValue: "СтомХ стоматология",
+		exampleValue: "Пример названия клиники",
 		resolverPath: "clinic.name",
 	},
 	{

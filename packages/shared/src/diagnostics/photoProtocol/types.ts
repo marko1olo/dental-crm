@@ -89,9 +89,9 @@ export const orthodonticClinicalFindingsSchema = z.object({
 	angleClassMolarLeft: angleClassSchema.default("class_1"),
 	angleClassCanineRight: angleClassSchema.default("class_1"),
 	angleClassCanineLeft: angleClassSchema.default("class_1"),
-	overjetMm: z.number().min(-15).max(25).default(2.5),
-	overbiteMm: z.number().min(-10).max(20).default(2.5),
-	overbitePercentage: z.number().min(0).max(100).default(30),
+	overjetMm: z.number().min(-15).max(25).nullable().default(null),
+	overbiteMm: z.number().min(-10).max(20).nullable().default(null),
+	overbitePercentage: z.number().min(0).max(100).nullable().default(null),
 	midlineShiftUpperMm: z.number().min(0).max(15).default(0),
 	midlineShiftUpperDirection: midlineShiftDirectionSchema.default("none"),
 	midlineShiftLowerMm: z.number().min(0).max(15).default(0),
@@ -102,8 +102,8 @@ export const orthodonticClinicalFindingsSchema = z.object({
 	crossbite: z.boolean().default(false),
 	openBite: z.boolean().default(false),
 	deepBite: z.boolean().default(false),
-	clinicalDiagnosisRu: z.string().max(300).default("Аномалия прикуса, сужение зубных рядов"),
-	recommendationsRu: z.string().max(500).default("Аппаратурное ортодонтическое лечение, коррекция торка и окклюзии"),
+	clinicalDiagnosisRu: z.string().max(300).default(""),
+	recommendationsRu: z.string().max(500).default(""),
 });
 export type OrthodonticClinicalFindings = z.infer<typeof orthodonticClinicalFindingsSchema>;
 

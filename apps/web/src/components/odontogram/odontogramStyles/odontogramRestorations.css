@@ -47,7 +47,7 @@
 }
 
 .bridge-connector-line {
-	stroke: var(--line-strong, #94a3b8);
+	stroke: var(--line-strong);
 	stroke-width: 4px;
 	stroke-linecap: round;
 }

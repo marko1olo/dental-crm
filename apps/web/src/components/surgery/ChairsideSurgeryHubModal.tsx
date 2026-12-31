@@ -180,12 +180,12 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					{(Boolean(inventoryOverdraftActive) || (state.materialsOverdraftStatus?.overdraftItemsCount ?? 0) > 0) &&
 						!state.isOverdraftNoticeDismissed && (
 						<div
-							className="p-3 rounded-xl bg-[var(--amber-surface,rgba(245,158,11,0.1))] border border-[var(--amber-soft,rgba(245,158,11,0.3))] text-xs text-[var(--ink)] flex items-center gap-2.5 shrink-0"
+							className="p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-xs text-[var(--ink)] flex items-center gap-2.5 shrink-0"
 							data-testid="surgery-hub-overdraft-notice"
 						>
-							<AlertTriangle className="w-4 h-4 text-[var(--amber,#f59e0b)] shrink-0" />
+							<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 							<div className="flex-1 min-w-0">
-								<strong className="text-[var(--amber,#f59e0b)]">Недостаточно остатков на складе. </strong>
+								<strong className="text-[var(--warn-fg)]">Недостаточно остатков на складе. </strong>
 								<span>
 									Списание пройдёт в минус — операцию можно продолжать.
 									{state.materialsOverdraftStatus && state.materialsOverdraftStatus.overdraftItemsCount > 0

@@ -18,7 +18,7 @@
 	cursor: pointer;
 	user-select: none;
 	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-	border: 1px solid var(--line-strong, var(--odontogram-border));
+	border: 1px solid var(--line-strong);
 	background: var(--paper);
 	color: var(--ink);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -44,7 +44,7 @@
 	cursor: pointer;
 	user-select: none;
 	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-	border: 1px solid var(--line-strong, var(--odontogram-border));
+	border: 1px solid var(--line-strong);
 	background: var(--paper);
 	color: var(--ink);
 }
@@ -71,8 +71,8 @@
 	border-color: var(--line-strong);
 }
 .odontogram-stamp-palette {
-	background: var(--paper, #ffffff);
-	border: 1.5px solid var(--line-strong, #cbd5e1);
+	background: var(--paper);
+	border: 1.5px solid var(--line-strong);
 	border-radius: 14px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
 	margin-bottom: 8px;
@@ -137,7 +137,7 @@
 	flex-shrink: 0;
 	cursor: pointer;
 	user-select: none;
-	border: 1px solid var(--line-strong, var(--odontogram-border));
+	border: 1px solid var(--line-strong);
 	background: var(--paper);
 	color: var(--ink);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -218,7 +218,7 @@
 	border-radius: 0.5rem;
 }
 [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__item:hover {
-	background: var(--paper-soft, #f8fafc);
+	background: var(--paper-soft);
 }
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__item:hover {
 	background: rgba(255, 255, 255, 0.08);
