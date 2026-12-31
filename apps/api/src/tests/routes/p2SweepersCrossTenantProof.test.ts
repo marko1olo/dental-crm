@@ -73,6 +73,9 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 	const apptStart = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 	const staleCallAt = new Date(now.getTime() - 600 * 1000);
 	const freshCallAt = new Date(now.getTime() - 30 * 1000);
+	// Far-past anchor (year 2003) keeps global cross-tenant autopilot sweep ahead of any
+	// stale 2025/2026 rows left by other suites in the shared PG18 database.
+	const autopilotAnchorNow = new Date("2003-06-15T12:00:00.000Z");
 
 	before(async () => {
 		await purgeFixtureOrganizations(ALL_ORGS);
@@ -228,7 +231,7 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 					entityType: "patient",
 					entityId: PATIENT_A_ARCHIVED,
 					status: "active",
-					nextStepAt: new Date(now.getTime() - 60_000),
+					nextStepAt: new Date(autopilotAnchorNow.getTime() - 60_000),
 				},
 				{
 					id: SEQ_SNOOZED_DUE_A,
@@ -238,7 +241,7 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 					entityType: "patient",
 					entityId: PATIENT_A_ARCHIVED,
 					status: "snoozed",
-					snoozeUntil: new Date(now.getTime() - 60_000),
+					snoozeUntil: new Date(autopilotAnchorNow.getTime() - 60_000),
 				},
 			]);
 			await tx.insert(communicationEvents).values([
@@ -375,7 +378,7 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 				entityType: "patient",
 				entityId: PATIENT_B,
 				status: "active",
-				nextStepAt: new Date(now.getTime() + 3_600_000),
+				nextStepAt: new Date(autopilotAnchorNow.getTime() + 3_600_000),
 			});
 			await tx.insert(communicationEvents).values({
 				id: CALL_STALE_B,
@@ -504,7 +507,7 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 	});
 
 	test("tickDueAutopilotSequences wakes snoozed & stops archived sequences without touching future orgs", async () => {
-		await tickDueAutopilotSequences(undefined, { now });
+		await tickDueAutopilotSequences(undefined, { now: autopilotAnchorNow });
 
 		const [rowsA, rowsB] = await Promise.all([
 			withTenantReadCtx(ORG_A, (tx) =>

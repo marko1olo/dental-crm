@@ -15,7 +15,7 @@ import {
 } from "../services/egiszApi";
 import { EgiszJournalTab } from "../components/egisz/tabs/EgiszJournalTab";
 import { JournalReceiptCard } from "../components/egisz/tabs/journal/JournalReceiptCard";
-import { createFixtureRemdRecord } from "../components/egisz/egiszJournalData";
+import { createFixtureRemdRecord } from "../components/egisz/__tests__/egiszTestFixtures";
 import { fetchOutboxRecordsFromBackend } from "../components/egisz/packageSender/remdApiSubmissions";
 import { HttpResponseError } from "../lib/apiResponseHandler";
 import {

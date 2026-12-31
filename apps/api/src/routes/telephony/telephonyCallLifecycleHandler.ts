@@ -512,6 +512,36 @@ export async function handleEndCall(
 	});
 }
 
+export async function findStaleRingingCallCandidateOrgs(params: {
+	readonly cutoff: Date;
+	readonly limit?: number | undefined;
+	readonly organizationIds?: readonly string[] | undefined;
+}): Promise<string[]> {
+	const safeLimit = Math.max(1, Math.min(500, Math.trunc(params.limit ?? 500)));
+	const conditions = [
+		eq(communicationEvents.channel, "phone"),
+		eq(communicationEvents.status, "queued"),
+		sql`${communicationEvents.createdAt} < ${params.cutoff}`,
+		sql`(${communicationEvents.durationSeconds} IS NULL OR ${communicationEvents.durationSeconds} = 0)`,
+	];
+	if (params.organizationIds && params.organizationIds.length > 0) {
+		conditions.push(inArray(communicationEvents.organizationId, [...params.organizationIds]));
+	}
+	const rows = await withCrossTenantInfra((tx) =>
+		tx
+			.select({ organizationId: communicationEvents.organizationId })
+			.from(communicationEvents)
+			.where(and(...conditions))
+			.groupBy(communicationEvents.organizationId)
+			.orderBy(
+				asc(sql`MIN(${communicationEvents.createdAt})`),
+				asc(communicationEvents.organizationId),
+			)
+			.limit(safeLimit),
+	);
+	return rows.map((r) => r.organizationId);
+}
+
 export async function cleanupStaleRingingCalls(
 	organizationId?: string,
 	timeoutSeconds = 300,
@@ -603,15 +633,12 @@ export async function cleanupStaleRingingCalls(
 	if (hasTenantOrg && organizationId) {
 		return withTenantWriteCtx(organizationId, (tx) => runCleanup(tx, organizationId));
 	}
-	const candidateOrgs = await withCrossTenantInfra((tx) =>
-		tx
-			.selectDistinct({ organizationId: communicationEvents.organizationId })
-			.from(communicationEvents)
-			.where(and(...staleBaseConditions))
-			.limit(500),
-	);
+	const candidateOrgs = await findStaleRingingCallCandidateOrgs({
+		cutoff,
+		limit: 500,
+	});
 	let cleanedCount = 0;
-	for (const { organizationId: orgId } of candidateOrgs) {
+	for (const orgId of candidateOrgs) {
 		const res = await withTenantWriteCtx(orgId, (tx) => runCleanup(tx, orgId));
 		cleanedCount += res.cleanedCount;
 	}

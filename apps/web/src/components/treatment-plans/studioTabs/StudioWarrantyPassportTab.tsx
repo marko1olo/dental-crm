@@ -22,6 +22,8 @@ import {
 	AlertCircle,
 } from "lucide-react";
 import { escapeHtml } from "@dental/shared";
+import { addCalendarMonthsInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { generateCertificateId, generateSha256 } from "../../warranty/warrantyIdUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { registerWarrantyCertificateApi } from "../../../services/treatmentPlansApi";
@@ -105,7 +107,7 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
     <div>
       ${trimmedClinicName ? `<div class="clinic-name">${escapeHtml(trimmedClinicName)}</div>` : ""}
       <div class="doc-title">Гарантийный паспорт и сертификат качества</div>
-      <div class="cert-badge">№ ${escapeHtml(input.certificateNumber)} · Реестр гарантий DENTE CRM</div>
+      <div class="cert-badge">№ ${escapeHtml(input.certificateNumber)} · Реестр гарантий</div>
     </div>
     <div style="text-align: right; font-size: 11px; color: #64748b;">
       Дата выдачи: ${escapeHtml(new Date().toLocaleDateString("ru-RU"))}<br/>
@@ -193,6 +195,17 @@ export function resolveEffectiveWarrantyClinicName(clinicName?: string | null): 
 	return clinicName?.trim() ?? "";
 }
 
+export function computeWarrantyCertificateDates(
+	issuedAt: Date,
+	warrantyMonths: number,
+	clinicTimezone: string,
+): { readonly expiresAtDate: Date; readonly nextRecallDate: Date } {
+	return {
+		expiresAtDate: addCalendarMonthsInClinicTz(issuedAt, warrantyMonths, clinicTimezone),
+		nextRecallDate: addCalendarMonthsInClinicTz(issuedAt, 6, clinicTimezone),
+	};
+}
+
 export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps> = ({
 	activeTier,
 	patientName = "",
@@ -202,6 +215,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 	onOpenWarrantyPassportStudio,
 }) => {
 	const effectiveClinicName = resolveEffectiveWarrantyClinicName(clinicName);
+	const effectiveTz = useEffectiveClinicTimezone();
 	const sanitizedTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 
 	// Определение сервисных сроков по тарифу
@@ -469,8 +483,11 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 		const effectivePatientId = patientId;
 
 		const issuedAtDate = new Date();
-		const expiresAtDate = new Date(issuedAtDate.getTime() + warrantyMonths * 30 * 24 * 60 * 60 * 1000);
-		const nextRecallDate = new Date(issuedAtDate.getTime() + 180 * 24 * 60 * 60 * 1000);
+		const { expiresAtDate, nextRecallDate } = computeWarrantyCertificateDates(
+			issuedAtDate,
+			warrantyMonths,
+			effectiveTz,
+		);
 
 		const integritySha256 = generateSha256(
 			`${certNumber}:${effectivePatientId}:${warrantyMonths}:${serviceLifeMonths}:${issuedAtDate.getTime()}`,

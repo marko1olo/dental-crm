@@ -90,8 +90,8 @@ describe("Competitor Parity UI Core Regression Suite", () => {
 		);
 		assert.ok(html.includes("contract-print-odontogram"));
 		assert.ok(html.includes("Зубная формула пациента по результатам осмотра"));
-		assert.ok(html.includes("Зуб 16: Caries (OM)"));
-		assert.ok(html.includes("Зуб 26: Crown"));
+		assert.ok(html.includes("Зуб 16: кариес (OM)"));
+		assert.ok(html.includes("Зуб 26: коронка"));
 	});
 
 	it("3. OdontogramStampPalette renders dynamic classifier trigger (91+ defects fallback) and expanded estimatorRulesForTooth covers full pathology matrix", () => {

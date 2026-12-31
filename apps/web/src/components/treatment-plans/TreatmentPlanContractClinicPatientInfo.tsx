@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { extractCityFromAddress } from "../consents/consentCatalogData";
 import type { ToothData } from "../odontogram/ToothChart";
 import { getToothStateLabelRu } from "../odontogram/chart/types/toothStateLabels";
 import { WheelerToothArch } from "../odontogram/WheelerToothArch";
@@ -79,6 +80,7 @@ export const TreatmentPlanContractClinicPatientInfo: React.FC<TreatmentPlanContr
 
 	const trimmedClinicName = clinicName.trim();
 	const trimmedClinicLegalName = clinicLegalName?.trim() ?? "";
+	const cityLabel = extractCityFromAddress(clinicAddress);
 	const executorDisplay =
 		trimmedClinicLegalName && trimmedClinicName && trimmedClinicLegalName !== trimmedClinicName
 			? `${trimmedClinicLegalName} (${trimmedClinicName})`
@@ -111,7 +113,7 @@ export const TreatmentPlanContractClinicPatientInfo: React.FC<TreatmentPlanContr
 						<div className="inline-block px-3 py-1 bg-[var(--paper-soft)] print:bg-slate-100 rounded-lg font-mono font-bold text-[var(--ink)] print:text-slate-800">
 							Договор № {displayContractNumber}
 						</div>
-						<p className="text-[10px] text-[var(--ink-muted)] print:text-slate-500 m-0">г. Москва · {todayRu} г.</p>
+						<p className="text-[10px] text-[var(--ink-muted)] print:text-slate-500 m-0">{cityLabel ? `${cityLabel} · ${todayRu} г.` : `${todayRu} г.`}</p>
 					</div>
 					<div className="p-1.5 rounded-xl bg-[var(--paper)] print:bg-white border border-[var(--line)] print:border-slate-300 shadow-xs shrink-0 text-center">
 						<TreatmentPlanQrCode value={qrPayload} size={64} />

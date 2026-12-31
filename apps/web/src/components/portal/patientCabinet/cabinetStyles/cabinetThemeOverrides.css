@@ -7,69 +7,69 @@ html[data-theme="light"] .patient-cabinet-modal,
 :root[data-theme="light"] .pc-sheet-overlay,
 html[data-theme="light"] .pc-sheet-overlay,
 .light .pc-sheet-overlay {
-	--pc-bg: #ffffff;
-	--pc-surface: #f8fafc;
-	--pc-surface-hover: #f1f5f9;
-	--pc-border: #e2e8f0;
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: var(--surface-hover);
+	--pc-border: var(--line);
 	--pc-border-focus: var(--primary);
 	--pc-text-main: var(--ink);
-	--pc-text-muted: #64748b;
+	--pc-text-muted: var(--muted);
 	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
-	--pc-accent-text: #0f766e;
-	--pc-primary-hover: var(--primary-hover, var(--primary));
-	--pc-primary-light: rgba(13, 148, 136, 0.1);
-	--pc-success: #10b981;
-	--pc-success-fg: #047857;
-	--pc-success-light: rgba(16, 185, 129, 0.12);
-	--pc-info: #0369a1;
-	--pc-info-light: rgba(2, 132, 199, 0.12);
-	--pc-warning: #f59e0b;
-	--pc-warning-fg: #b45309;
-	--pc-warning-light: rgba(245, 158, 11, 0.12);
-	--pc-danger: #ef4444;
-	--pc-danger-fg: #b91c1c;
-	--pc-danger-light: rgba(239, 68, 68, 0.12);
-	--pc-muted-fg: #475569;
-	--pc-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.12);
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
+	--pc-shadow: var(--shadow-2);
 }
 
 [data-theme="light"] .patient-cabinet-backdrop {
-	background: #eef2f6;
+	background: var(--bg);
 }
 
 html.dark:not([data-theme]) .patient-cabinet-backdrop,
 [data-theme="dark"] .patient-cabinet-backdrop {
-	background: #090d12;
+	background: var(--bg);
 }
 
 html.dark:not([data-theme]) .patient-cabinet-modal,
 [data-theme="dark"] .patient-cabinet-modal,
 html.dark:not([data-theme]) .pc-sheet-overlay,
 [data-theme="dark"] .pc-sheet-overlay {
-	--pc-bg: var(--paper, #111315);
-	--pc-surface: var(--paper-soft, #1a1b1e);
-	--pc-surface-hover: rgba(255, 255, 255, 0.08);
-	--pc-border: var(--line, rgba(255, 255, 255, 0.12));
-	--pc-text-main: var(--ink, #f4f4f5);
-	--pc-text-muted: var(--ink-muted, #a1a1aa);
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: var(--elev);
+	--pc-border: var(--line);
+	--pc-text-main: var(--ink);
+	--pc-text-muted: var(--ink-muted);
 	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
-	--pc-accent-text: #5eead4;
-	--pc-primary-hover: var(--primary-hover, #0f766e);
-	--pc-primary-light: rgba(13, 148, 136, 0.14);
-	--pc-success: #10b981;
-	--pc-success-fg: #34d399;
-	--pc-success-light: rgba(16, 185, 129, 0.14);
-	--pc-info: #38bdf8;
-	--pc-info-light: rgba(56, 189, 248, 0.16);
-	--pc-warning: #f59e0b;
-	--pc-warning-fg: #fbbf24;
-	--pc-warning-light: rgba(245, 158, 11, 0.14);
-	--pc-danger: #ef4444;
-	--pc-danger-fg: #f87171;
-	--pc-danger-light: rgba(239, 68, 68, 0.14);
-	--pc-muted-fg: #cbd5e1;
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
 }
 
 [data-theme="night"] .patient-cabinet-modal,
@@ -78,21 +78,27 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 [data-theme="oled"] .pc-sheet-overlay {
 	--pc-bg: var(--paper);
 	--pc-surface: var(--paper-soft);
-	--pc-surface-hover: rgba(255, 255, 255, 0.08);
+	--pc-surface-hover: var(--elev);
 	--pc-border: var(--line);
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--ink-muted);
 	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
-	--pc-accent-text: #5eead4;
-	--pc-primary-hover: var(--primary-hover, #0f766e);
-	--pc-primary-light: rgba(13, 148, 136, 0.16);
-	--pc-success-fg: #34d399;
-	--pc-info: #38bdf8;
-	--pc-info-light: rgba(56, 189, 248, 0.16);
-	--pc-warning-fg: #fbbf24;
-	--pc-danger-fg: #f87171;
-	--pc-muted-fg: #cbd5e1;
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
 }
 
 [data-theme="cyber_xray"] .patient-cabinet-modal,
@@ -127,17 +133,29 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 
 [data-theme="calm_teal"] .patient-cabinet-modal,
 [data-theme="calm_teal"] .pc-sheet-overlay {
-	--pc-bg: #ffffff;
-	--pc-surface: #f0fdfa;
-	--pc-surface-hover: #ccfbf1;
-	--pc-border: #99f6e4;
-	--pc-text-main: #134e4a;
-	--pc-text-muted: #0f766e;
-	--pc-primary: #0f766e;
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: var(--surface-l2);
+	--pc-border: var(--line);
+	--pc-text-main: var(--ink);
+	--pc-text-muted: var(--muted);
+	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
-	--pc-accent-text: #0f766e;
-	--pc-primary-hover: #115e59;
-	--pc-primary-light: rgba(15, 118, 110, 0.12);
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
 }
 
 [data-theme="ocean"] .patient-cabinet-modal,
