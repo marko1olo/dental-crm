@@ -69,7 +69,7 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 											? "Снять блокировку записи"
 											: "Заблокировать запись и добавить в ЧС"
 									}
-									className={`px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold ${
+									className={`px-4 min-h-[44px] md:min-h-[32px] rounded-xl text-xs font-bold ${
 										logic.isBlacklisted
 											? "hover:bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:border-[var(--ok-border)]! shadow-2xs"
 											: "hover:bg-[var(--bad-bg)]! hover:text-[var(--bad-fg)]! hover:border-[var(--bad-line)]! shadow-2xs"
@@ -92,7 +92,7 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 										disabled={logic.loading || logic.isUnarchiving}
 										data-testid="btn-unarchive-patient"
 										title="Вернуть карту пациента из архива"
-										className="px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold hover:bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:border-[var(--ok-border)]! shadow-2xs"
+										className="px-4 min-h-[44px] md:min-h-[32px] rounded-xl text-xs font-bold hover:bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:border-[var(--ok-border)]! shadow-2xs"
 									>
 										{logic.isUnarchiving ? "Восстанавливаем" : "Восстановить из архива"}
 									</DenteButton>

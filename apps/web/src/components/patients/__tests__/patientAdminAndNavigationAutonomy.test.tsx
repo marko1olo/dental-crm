@@ -7,7 +7,6 @@ import { emptyPatientAdministrativeProfileDraft } from "../../../utils/draftDefa
 import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { PatientPassportCollapsible } from "../details/PatientPassportCollapsible.js";
 import { PatientTopHeaderActions } from "../header/PatientTopHeaderActions.js";
-import { PatientTopHeaderMenu } from "../header/PatientTopHeaderMenu.js";
 import {
 	executeBookPatientAppointmentAutonomy,
 	executeOpenPatientVisitAutonomy,
@@ -64,19 +63,25 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 	});
 
 	it("8. action buttons render real SUT controls with desktop/mobile touch target classes", () => {
-		const menuHtml = renderToStaticMarkup(
-			React.createElement(PatientTopHeaderMenu, {
+		const actionsHtml = renderToStaticMarkup(
+			React.createElement(PatientTopHeaderActions, {
+				phone: "",
+				fullName: "",
+				onBookAppointment: () => {},
+				onOpenVisit: () => {},
+				onSavePatientCore: () => {},
+				onOpenPatientCardModal: () => {},
+				onOpenLoyaltyModal: () => {},
+				onExecuteSomaticNorm: () => {},
+				isDirty: false,
+				saveState: "idle",
 				selectedPatient: null,
-				onClose: () => {},
-				onSave: () => {},
-				onOpenCard: () => {},
-				onOpenLoyalty: () => {},
-				onSomaticNorm: () => {},
 			}),
 		);
-		assert.ok(menuHtml.includes('data-testid="patient-core-save-btn"'));
-		assert.ok(menuHtml.includes("sm:min-h-[36px]"));
-		assert.ok(menuHtml.includes("min-h-[44px]"));
+		assert.ok(actionsHtml.includes('data-testid="header-actions-menu-btn"'));
+		assert.ok(actionsHtml.includes("md:min-h-[32px]"));
+		assert.equal(actionsHtml.includes("sm:min-h-[32px]"), false);
+		assert.ok(actionsHtml.includes("min-h-[44px]"));
 
 		const passportHtml = renderToStaticMarkup(
 			React.createElement(PatientPassportCollapsible, {

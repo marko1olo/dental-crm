@@ -1,14 +1,16 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import { Archive, CalendarCheck, Check, Edit3, FileText, Gift, GitMerge, Save, ShieldCheck, Users } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 import type { PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteDropdownMenu } from "../../ui";
 
 export interface PatientTopHeaderMenuProps {
 	readonly selectedPatient: PatientHeaderRecord | Patient | null | undefined;
+	readonly open?: boolean | undefined;
+	readonly trigger?: React.ReactNode | undefined;
 	readonly onClose: () => void;
 	readonly onSave: () => void;
 	readonly onOpenCard: () => void;
@@ -18,22 +20,15 @@ export interface PatientTopHeaderMenuProps {
 
 export function PatientTopHeaderMenu({
 	selectedPatient,
+	open,
+	trigger,
 	onClose,
 	onSave,
 	onOpenCard,
 	onOpenLoyalty,
 	onSomaticNorm,
 }: PatientTopHeaderMenuProps) {
-	const ref = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const handleOutside = (e: MouseEvent) => {
-			if (ref.current && e.target instanceof Node && !ref.current.contains(e.target)) onClose();
-		};
-		document.addEventListener("mousedown", handleOutside);
-		return () => document.removeEventListener("mousedown", handleOutside);
-	}, [onClose]);
-
+	const menuOpen = trigger ? open : (open ?? true);
 	const handleOpenFamily = () => {
 		onClose();
 		if (selectedPatient?.id) {
@@ -48,61 +43,130 @@ export function PatientTopHeaderMenu({
 			.openPrimaryModal("duplicate_merge", { patientId: selectedPatient?.id });
 	};
 
-	const handleOpenArchivePanel = () => {
+	const handleArchive = () => {
 		onClose();
 		emitClinicEvent("patient:open-archive-panel", { patientId: selectedPatient?.id });
 	};
 
-	const itemCls = "w-full px-2.5 py-2.5 min-h-[44px] sm:min-h-[36px] sm:py-2 justify-start text-left font-semibold text-xs gap-2";
+	const menuItems = [
+		{
+			id: "save-core",
+			label: "Сохранить изменения",
+			testId: "patient-core-save-btn",
+			icon: <Save size={14} className="text-[var(--teal-text)] shrink-0" />,
+			onSelect: onSave,
+		},
+		{
+			id: "somatic-norm",
+			label: "Соматически здоров (норма)",
+			testId: "patient-card-somatic-norm-btn",
+			icon: <Check size={14} className="text-[var(--ok-fg)] shrink-0" />,
+			onSelect: onSomaticNorm,
+		},
+		{
+			id: "edit-card",
+			label: "Медицинская карта приёма",
+			testId: "header-edit-patient-btn",
+			icon: <Edit3 size={14} className="text-[var(--teal-text)] shrink-0" />,
+			onSelect: onOpenCard,
+		},
+		{
+			id: "loyalty",
+			label: "Программа лояльности",
+			icon: <Gift size={14} className="text-[var(--warn-fg)] shrink-0" />,
+			onSelect: onOpenLoyalty,
+		},
+		{
+			id: "family-wallet",
+			label: "Семейный счёт и баланс",
+			testId: "header-open-family-btn",
+			icon: <Users size={14} className="text-[var(--info-fg)] shrink-0" />,
+			onSelect: handleOpenFamily,
+		},
+		{
+			id: "recalls",
+			label: "Плановые профосмотры",
+			testId: "header-open-recalls-btn",
+			icon: <CalendarCheck size={14} className="text-[var(--primary-text)] shrink-0" />,
+			onSelect: () => emitClinicEvent("patient:open-recalls-hub", { patientId: selectedPatient?.id }),
+		},
+		{
+			id: "print-contract",
+			label: "Печать договора",
+			testId: "header-print-blank-contract-btn",
+			dividerBefore: true,
+			icon: <FileText size={14} className="text-[var(--muted)] shrink-0" />,
+			onSelect: () => void printBlankMedicalContract(selectedPatient),
+		},
+		{
+			id: "print-consent",
+			label: "Печать согласия на лечение",
+			testId: "header-print-blank-consent-btn",
+			icon: <ShieldCheck size={14} className="text-[var(--muted)] shrink-0" />,
+			onSelect: () => void printBlankMedicalConsent(selectedPatient),
+		},
+		{
+			id: "merge-duplicates",
+			label: "Объединить дубликаты",
+			testId: "header-merge-duplicates-btn",
+			dividerBefore: true,
+			icon: <GitMerge size={14} className="text-[var(--info-fg)] shrink-0" />,
+			onSelect: handleOpenDuplicateMerge,
+		},
+		{
+			id: "archive",
+			label: "Отправить в архив",
+			testId: "header-archive-btn",
+			destructive: true,
+			icon: <Archive size={14} className="text-[var(--bad-fg)] shrink-0" />,
+			onSelect: handleArchive,
+		},
+	];
+
+	if (!trigger && menuOpen && typeof document === "undefined") {
+		return (
+			<div
+				role="menu"
+				data-testid="header-actions-menu-popover"
+				className="w-60 p-1.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] shadow-lg flex flex-col gap-0.5 text-xs"
+			>
+				{menuItems.map((item) => (
+					<React.Fragment key={item.id}>
+						{item.dividerBefore ? <div role="separator" className="my-1 border-t border-[var(--line)]" /> : null}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="menuitem"
+							data-testid={item.testId}
+							onClick={() => {
+								onClose();
+								item.onSelect();
+							}}
+							leftIcon={item.icon}
+							className={`w-full min-h-[44px] md:min-h-[36px] justify-start text-left font-medium text-xs gap-2 ${
+								item.destructive ? "text-[var(--bad-fg)] hover:bg-[var(--bad-bg)]" : ""
+							}`}
+						>
+							{item.label}
+						</DenteButton>
+					</React.Fragment>
+				))}
+			</div>
+		);
+	}
 
 	return (
-		<div
-			ref={ref}
-			className="absolute right-0 top-full mt-1.5 w-60 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-50 flex flex-col gap-0.5 text-xs animate-in fade-in zoom-in-95 duration-100"
-			data-testid="header-actions-menu-popover"
-		>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onSave(); }} className={itemCls} data-testid="patient-core-save-btn" leftIcon={<Save size={13} className="text-[var(--teal-text)] shrink-0" />}>
-				<span>Сохранить изменения</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onSomaticNorm(); }} className={itemCls} data-testid="patient-card-somatic-norm-btn" leftIcon={<Check size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}>
-				<span>✓ Соматически здоров (Норма)</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onOpenCard(); }} className={itemCls} data-testid="header-edit-patient-btn" leftIcon={<Edit3 size={13} className="text-[var(--teal-text)] shrink-0" />}>
-				<span>Медицинская карта приёма</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onOpenLoyalty(); }} className={itemCls} leftIcon={<Gift size={13} className="text-amber-500 shrink-0" />}>
-				<span>Программа лояльности</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={handleOpenFamily} className={itemCls} data-testid="header-open-family-btn" leftIcon={<Users size={13} className="text-indigo-500 shrink-0" />}>
-				<span>Семейный счёт и баланс</span>
-			</DenteButton>
-			<DenteButton
-				type="button"
-				variant="ghost"
-				onClick={() => {
-					onClose();
-					emitClinicEvent("patient:open-recalls-hub", { patientId: selectedPatient?.id });
-				}}
-				className={itemCls}
-				data-testid="header-open-recalls-btn"
-				leftIcon={<CalendarCheck size={13} className="text-[var(--primary-text)] shrink-0" />}
-			>
-				<span>Плановые профосмотры</span>
-			</DenteButton>
-			<div className="h-px bg-[var(--line)] my-0.5" />
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); void printBlankMedicalContract(selectedPatient); }} className={itemCls} data-testid="header-print-blank-contract-btn" leftIcon={<FileText size={13} className="text-[var(--muted)] shrink-0" />}>
-				<span>Печать договора</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); void printBlankMedicalConsent(selectedPatient); }} className={itemCls} data-testid="header-print-blank-consent-btn" leftIcon={<ShieldCheck size={13} className="text-[var(--muted)] shrink-0" />}>
-				<span>Печать согласия на лечение</span>
-			</DenteButton>
-			<div className="h-px bg-[var(--line)] my-0.5" />
-			<DenteButton type="button" variant="ghost" onClick={handleOpenDuplicateMerge} className={itemCls} data-testid="header-merge-duplicates-btn" leftIcon={<GitMerge size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />}>
-				<span>Объединить дубликаты</span>
-			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={handleOpenArchivePanel} className={itemCls} data-testid="header-archive-btn" leftIcon={<Archive size={13} className="text-rose-500 shrink-0" />}>
-				<span>Отправить в архив</span>
-			</DenteButton>
-		</div>
+		<DenteDropdownMenu
+			open={menuOpen}
+			onOpenChange={(next) => {
+				if (!next) onClose();
+			}}
+			align="end"
+			title="Действия с картой"
+			testId="header-actions-menu-popover"
+			trigger={trigger ?? <span className="sr-only" aria-hidden="true" />}
+			items={menuItems}
+		/>
 	);
 }

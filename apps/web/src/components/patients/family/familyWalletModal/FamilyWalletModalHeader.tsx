@@ -54,7 +54,7 @@ export const FamilyWalletModalHeader: React.FC<FamilyWalletModalHeaderProps> =
 						size="sm"
 						data-testid="family-wallet-close-btn"
 						onClick={onClose}
-						className="min-h-[44px] sm:min-h-[36px] h-9 w-9 p-0 rounded-xl shrink-0"
+						className="min-h-[44px] min-w-[44px] h-11 w-11 md:min-h-[36px] md:min-w-[36px] md:h-9 md:w-9 p-0 rounded-xl shrink-0"
 						aria-label="Закрыть окно"
 						leftIcon={<X className="w-4 h-4 shrink-0" />}
 					/>

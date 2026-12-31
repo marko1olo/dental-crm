@@ -234,29 +234,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 	const creationForm = usePatientCreationForm(creationOptions);
 	const canonicalPatient = useMemo(() => toCanonicalPatient(patientData), [patientData]);
 
-	if (!isOpen) return null;
-
-	const modalTitle = isCreateMode
-		? "Первичная регистрация пациента"
-		: patientData.fullName || "Медицинская карта пациента";
-	const subtitleParts: string[] = [];
-	if (isCreateMode) {
-		subtitleParts.push("Быстрое оформление пациента без лишних полей");
-	} else {
-		if (patientData.phone) {
-			subtitleParts.push(`Тел: ${formatPhoneDisplay(patientData.phone)}`);
-		} else {
-			subtitleParts.push("Паспортная карточка и клинический статус");
-		}
-		if (patientData.birthDate) {
-			subtitleParts.push(formatBirthDate(patientData.birthDate));
-		}
-		if (patientData.medicalCardNumber || patientData.cardNumber) {
-			subtitleParts.push(`Карта: №${patientData.medicalCardNumber || patientData.cardNumber}`);
-		}
-	}
-	const modalSubtitle = subtitleParts.join(" • ");
-	// Измеряем реальную ширину полосы вкладок, чтобы:
+	// Измеряем реальную ширину полосы вкладок ДО раннего return null (React 19 Rules of Hooks):
 	// 1) на 768×1024 ни одна вкладка не резалась пополам ("Сним"),
 	// 2) на 1440×900 кнопка "Разделы" скрывалась, когда все вкладки помещаются.
 	const tabsBarInnerRef = useRef<HTMLDivElement | null>(null);
@@ -330,7 +308,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 
 	const { primaryBarTabs, overflowTabs } = useMemo(() => {
 		const clampedCount = Math.min(visibleTabs.length, Math.max(1, splitTabCount));
-		let primary = visibleTabs.slice(0, clampedCount);
+		const primary = visibleTabs.slice(0, clampedCount);
 		let overflow = visibleTabs.slice(clampedCount);
 		// Если активна вкладка из overflow, не скрываем индикатор: меню покажет её название
 		if (primary.length === visibleTabs.length) {
@@ -338,6 +316,29 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		}
 		return { primaryBarTabs: primary, overflowTabs: overflow };
 	}, [visibleTabs, splitTabCount]);
+
+	if (!isOpen) return null;
+
+	const modalTitle = isCreateMode
+		? "Первичная регистрация пациента"
+		: patientData.fullName || "Медицинская карта пациента";
+	const subtitleParts: string[] = [];
+	if (isCreateMode) {
+		subtitleParts.push("Быстрое оформление пациента без лишних полей");
+	} else {
+		if (patientData.phone) {
+			subtitleParts.push(`Тел: ${formatPhoneDisplay(patientData.phone)}`);
+		} else {
+			subtitleParts.push("Паспортная карточка и клинический статус");
+		}
+		if (patientData.birthDate) {
+			subtitleParts.push(formatBirthDate(patientData.birthDate));
+		}
+		if (patientData.medicalCardNumber || patientData.cardNumber) {
+			subtitleParts.push(`Карта: №${patientData.medicalCardNumber || patientData.cardNumber}`);
+		}
+	}
+	const modalSubtitle = subtitleParts.join(" • ");
 	const showFooter =
 		isCreateMode ||
 		isDirty ||
@@ -520,7 +521,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								variant="secondary"
 								size="sm"
 								data-testid="btn-somatic-healthy-norm"
-								className="px-2.5 shadow-2xs min-h-[44px] h-11 sm:min-h-[30px] sm:h-[30px] text-xs gap-1.5 shrink-0 whitespace-nowrap"
+								className="px-2.5 shadow-2xs min-h-[44px] h-11 md:min-h-[30px] md:h-[30px] text-xs gap-1.5 shrink-0 whitespace-nowrap"
 								onClick={handleApplyNorm}
 								title="Зафиксировать физиологическую норму: соматически здоров / интактные зубы"
 								leftIcon={<ShieldCheck className="w-4 h-4 text-current shrink-0" />}

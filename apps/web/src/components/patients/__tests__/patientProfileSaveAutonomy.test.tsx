@@ -34,6 +34,7 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(PatientTopHeaderMenu, {
 				selectedPatient: null,
+				open: true,
 				onClose: () => {},
 				onSave: () => {},
 				onOpenCard: () => {},

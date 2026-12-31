@@ -33,7 +33,7 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold shadow-xs"
+							className="min-h-[44px] md:min-h-[36px] px-4 font-bold shadow-xs"
 							leftIcon={<Plus size={16} aria-hidden="true" />}
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
@@ -43,7 +43,7 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-semibold"
+							className="min-h-[44px] md:min-h-[36px] px-4 font-semibold"
 							leftIcon={<Upload size={16} aria-hidden="true" />}
 							onClick={() => {
 								navigateClinicHash({ view: "settings", preserveParams: true });
@@ -59,7 +59,7 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold"
+							className="min-h-[44px] md:min-h-[36px] px-4 font-bold"
 							leftIcon={<Plus size={16} aria-hidden="true" />}
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
@@ -69,7 +69,7 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="min-h-[44px] sm:min-h-[36px] px-3.5 font-semibold"
+							className="min-h-[44px] md:min-h-[36px] px-3.5 font-semibold"
 							onClick={onClearSearch}
 						>
 							Сбросить поиск

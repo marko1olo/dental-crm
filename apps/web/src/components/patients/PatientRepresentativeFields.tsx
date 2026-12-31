@@ -54,7 +54,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 								variant="secondary"
 								size="sm"
 								onClick={(e) => { e.preventDefault(); handleSelectRelationship(opt.value, opt.recipient); }}
-								className={`min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-semibold ${
+								className={`min-h-[44px] md:min-h-[32px] px-3.5 text-xs font-semibold ${
 									isSelected
 										? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)] shadow-xs font-bold"
 										: "bg-[var(--paper-soft)]"

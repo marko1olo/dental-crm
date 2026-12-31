@@ -14,9 +14,9 @@ export function PatientSomaticNormCard({
 	return (
 		<div className="mt-3 pt-3 border-t border-[var(--glass-border)]">
 			<div
-				className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+				className={`p-2.5 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-2 transition-all ${
 					isSomaticNorm
-						? "bg-[var(--success-soft)] border-[var(--success)]/30 text-[var(--ink)]"
+						? "bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ink)]"
 						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"
 				}`}
 				data-testid="patient-creation-somatic-norm-banner"
@@ -24,30 +24,34 @@ export function PatientSomaticNormCard({
 				<div className="flex items-center gap-2 min-w-0">
 					<ShieldCheck
 						size={16}
-						className={isSomaticNorm ? "text-[var(--success)] shrink-0" : "text-[var(--ink-muted)] shrink-0"}
+						aria-hidden="true"
+						className={isSomaticNorm ? "text-[var(--ok-fg)] shrink-0" : "text-[var(--ink-muted)] shrink-0"}
 					/>
-					<div className="text-xs font-medium truncate min-w-0">
+					<div className="text-xs font-medium break-words min-w-0">
 						<span className="font-bold">Соматический статус:</span>{" "}
 						{isSomaticNorm
-							? "Физиологическая норма по умолчанию (соматически здоров)"
-							: "Требуется ручное заполнение анкеты"}
+							? "Физиологическая норма (соматически здоров)"
+							: "Анкета заполняется вручную"}
 					</div>
 				</div>
-				<DenteButton
-					type="button"
-					variant="secondary"
-					onClick={onToggleSomaticNorm}
-					data-testid="btn-somatic-healthy-norm"
-					className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 text-xs font-medium gap-1.5 shrink-0 ${
-						isSomaticNorm
-							? "bg-[var(--success)] hover:bg-[var(--success)]/90 border-[var(--success)] text-white shadow-xs"
-							: "shadow-2xs"
-					}`}
-					title="Соматически здоров / Аллергий нет"
-					leftIcon={<Check size={14} className="shrink-0" />}
-				>
-					<span>Соматически здоров / Аллергий нет</span>
-				</DenteButton>
+				<span className="inline-flex shrink-0 rounded-xl md:rounded-lg bg-[var(--paper)] self-start md:self-auto">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						onClick={onToggleSomaticNorm}
+						aria-pressed={isSomaticNorm}
+						data-testid="btn-somatic-healthy-norm"
+						className={`min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3 text-xs font-medium gap-1.5 rounded-xl md:rounded-lg shrink-0 ${
+							isSomaticNorm
+								? "bg-[var(--ok-bg)]! hover:bg-[var(--ok-bg)]! border-[var(--ok-fg)]/70! text-[var(--ok-fg)]! shadow-xs"
+								: "shadow-2xs"
+						}`}
+						title="Соматически здоров / Аллергий нет"
+						leftIcon={<Check size={14} aria-hidden="true" className="shrink-0" />}
+					>
+						<span>Соматически здоров / Аллергий нет</span>
+					</DenteButton>
+				</span>
 			</div>
 		</div>
 	);

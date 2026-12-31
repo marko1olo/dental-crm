@@ -36,7 +36,7 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 					variant="primary"
 					size="sm"
 					onClick={onBookAppointment}
-					className="min-h-[44px] h-11 sm:min-h-[32px] sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-bold gap-1 shadow-xs"
+					className="min-h-[44px] h-11 md:min-h-[32px] md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-bold gap-1 shadow-xs"
 					data-testid="mobile-btn-book-visit"
 					leftIcon={<Plus size={13} />}
 				>

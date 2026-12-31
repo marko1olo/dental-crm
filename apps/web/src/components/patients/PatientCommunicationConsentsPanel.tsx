@@ -49,7 +49,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 						disabled={state.creatingShareLink}
 						aria-busy={state.creatingShareLink}
 						onClick={() => void state.copyConsentShareLink()}
-						className="px-3.5 min-h-[44px] sm:min-h-[32px] text-xs rounded-xl font-medium"
+						className="px-3.5 min-h-[44px] md:min-h-[32px] text-xs rounded-xl font-medium"
 					>
 						{state.creatingShareLink ? "Создаём ссылку" : "Ссылка на согласие"}
 					</DenteButton>
@@ -63,7 +63,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 						onClick={() => {
 							if (!loading && !saving) void state.load();
 						}}
-						className="px-3.5 min-h-[44px] sm:min-h-[32px] text-xs rounded-xl font-medium"
+						className="px-3.5 min-h-[44px] md:min-h-[32px] text-xs rounded-xl font-medium"
 					>
 						Обновить
 					</DenteButton>
@@ -77,7 +77,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 						onClick={() => {
 							if (!loading && !saving) void state.save();
 						}}
-						className="px-4 min-h-[44px] sm:min-h-[32px] text-xs font-bold rounded-xl"
+						className="px-4 min-h-[44px] md:min-h-[32px] text-xs font-bold rounded-xl"
 					>
 						{state.saving ? "Сохраняю…" : "Сохранить согласия"}
 					</DenteButton>

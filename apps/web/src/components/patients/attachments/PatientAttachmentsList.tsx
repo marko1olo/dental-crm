@@ -45,7 +45,7 @@ export const PatientAttachmentsList: React.FC<PatientAttachmentsListProps> = ({
 						data-testid={`patient-attachment-download-${att.id}`}
 						disabled={downloadingId === att.id}
 						onClick={() => onDownload(att)}
-						className="min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-bold"
+						className="min-h-[44px] md:min-h-[32px] px-3.5 text-xs font-bold"
 					>
 						{downloadingId === att.id ? "…" : "Скачать"}
 					</DenteButton>
