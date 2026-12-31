@@ -38,7 +38,10 @@ describe("Doctor Autonomy & Chairside Flow (Mandate 8e Inquisition)", () => {
 					onClose: () => {},
 				}),
 			);
-			assert.ok(html.includes("rose-"), "Emergency header must highlight CITO styling");
+			assert.ok(html.includes("bg-[var(--bad-bg)]"), "Emergency header must use semantic --bad-bg token");
+			assert.ok(html.includes("border-[var(--bad-line)]"), "Emergency header must use semantic --bad-line token");
+			assert.ok(html.includes("text-[var(--bad-fg)]"), "Emergency header must use semantic --bad-fg token");
+			assert.equal(html.includes("rose-"), false, "Emergency header must not emit raw rose-* Tailwind classes");
 			assert.ok(html.includes("10:00"), "Header must display formatted start time");
 		});
 

@@ -79,7 +79,7 @@ export function QuickBookingDrawerHeader({
     <div
       className={`px-3.5 py-2 sm:px-5 sm:py-2 border-b flex items-center justify-between gap-3 transition-colors ${
         isEmergencyMode
-          ? "bg-rose-500/15 dark:bg-rose-950/50 border-rose-500/40 text-rose-900 dark:text-rose-100"
+          ? "bg-[var(--bad-bg)] border-[var(--bad-line)] text-[var(--bad-fg)]"
           : "bg-[var(--paper)] border-[var(--line)]"
       }`}
     >
@@ -87,14 +87,14 @@ export function QuickBookingDrawerHeader({
         <div
           className={`p-2.5 rounded-xl border shrink-0 transition-all ${
             isEmergencyMode
-              ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/50 ring-2 ring-rose-500/40"
-              : "bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary-text)] border-[var(--primary)]/20"
+              ? "bg-[var(--paper)] text-[var(--bad-fg)] border-[var(--bad-line)] ring-2 ring-[var(--bad-line)]"
+              : "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
           }`}
         >
           {isEmergencyMode ? (
-            <Flame size={22} className="text-rose-600 dark:text-rose-400" />
+            <Flame size={22} className="text-current shrink-0" />
           ) : (
-            <Sparkles size={20} />
+            <Sparkles size={20} className="text-current shrink-0" />
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -107,18 +107,23 @@ export function QuickBookingDrawerHeader({
                   : "Быстрая запись на приём"}
             </h3>
             {isEmergencyMode && (
-              <span
-                className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold tracking-normal shadow-xs shrink-0"
-                data-testid="cito-header-badge"
-              >
-                Острая боль
+              <span className="inline-flex rounded-md bg-[var(--paper)] shrink-0">
+                <span
+                  className="px-2 py-0.5 rounded-md bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] text-xs font-bold tracking-normal shadow-xs shrink-0"
+                  data-testid="cito-header-badge"
+                >
+                  Острая боль
+                </span>
               </span>
             )}
           </div>
-          <p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-normal" data-testid="quick-booking-time-range">
+          <p
+            className={`text-xs m-0 mt-0.5 leading-normal ${isEmergencyMode ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}
+            data-testid="quick-booking-time-range"
+          >
             <span className="font-medium text-[var(--ink)]">{formatSlotRange(startsAtLocal, durationMinutes)}</span>
             {chairName ? (
-              <span className="block sm:inline sm:before:content-['·_'] text-[var(--muted)] break-words">
+              <span className={`block sm:inline sm:before:content-['·_'] break-words ${isEmergencyMode ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}>
                 {chairName}
               </span>
             ) : null}
@@ -201,7 +206,7 @@ export function QuickBookingDrawerFooter({
               onClick={onDiscardDraft}
               aria-busy={isSubmitting}
               className="danger-button"
-              title="Сбросить все введенные данные без сохранения черновика"
+              title="Сбросить все введённые данные без сохранения черновика"
               data-testid="quick-booking-discard-draft-btn"
             >
               Сбросить
@@ -643,11 +648,13 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
       testId="quick-booking-drawer"
       headerActions={
         isEmergencyMode ? (
-          <span
-            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold tracking-normal shadow-xs shrink-0"
-            data-testid="cito-header-badge"
-          >
-            Острая боль
+          <span className="inline-flex rounded-md bg-[var(--paper)] shrink-0">
+            <span
+              className="px-2 py-0.5 rounded-md bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] text-xs font-bold tracking-normal shadow-xs shrink-0"
+              data-testid="cito-header-badge"
+            >
+              Острая боль
+            </span>
           </span>
         ) : undefined
       }

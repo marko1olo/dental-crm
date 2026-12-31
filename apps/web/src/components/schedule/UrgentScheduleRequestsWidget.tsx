@@ -116,11 +116,13 @@ export function UrgentScheduleRequestsWidget({
 					className="text-sm font-bold m-0 flex items-center gap-1.5"
 					style={{ color: "var(--ink)" }}
 				>
-					<Flame size={16} className="text-rose-600 animate-bounce" />
+					<Flame size={16} className="text-[var(--bad-fg)] shrink-0" />
 					<span>Срочные запросы на приём</span>
 				</h3>
-				<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-					{requests.length}
+				<span className="inline-flex rounded-full bg-[var(--paper)] shrink-0">
+					<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)]">
+						{requests.length}
+					</span>
 				</span>
 			</div>
 			{requests.map((r) => (
@@ -156,7 +158,7 @@ export function UrgentScheduleRequestsWidget({
 						style={{ color: "var(--muted)" }}
 					>
 						<div className="flex items-center gap-1">
-							<AlertTriangle size={13} className="text-amber-500 shrink-0" />
+							<AlertTriangle size={13} className="text-[var(--warn-fg)] shrink-0" />
 							<span>Уровень срочности: </span>
 							<strong style={{ color: "var(--ink)" }}>{r.urgencyLevel}</strong>
 						</div>
@@ -168,7 +170,7 @@ export function UrgentScheduleRequestsWidget({
 							</span>
 						</div>
 						<div className="flex items-center gap-1">
-							<Clock size={13} className="text-blue-500 shrink-0" />
+							<Clock size={13} className="text-[var(--info-fg)] shrink-0" />
 							<span>Желаемое время: </span>
 							<span style={{ color: "var(--ink)" }}>
 								{r.preferredSlotTime || "Ближайшее свободное (срочно)"}
@@ -178,8 +180,9 @@ export function UrgentScheduleRequestsWidget({
 					<div className="flex items-center gap-2 pt-1">
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant="destructive"
 							size="md"
+							clinicalAutonomy
 							onClick={() => {
 								if (onBookUrgentRequest) {
 									onBookUrgentRequest(r);
@@ -187,19 +190,19 @@ export function UrgentScheduleRequestsWidget({
 									showToast(`Срочная запись для «${r.patientName}»`, "info");
 								}
 							}}
-							leftIcon={<Flame size={15} className="shrink-0" />}
-							className="flex-1 min-h-[44px] bg-rose-600 hover:bg-rose-700"
+							leftIcon={<Flame size={15} className="text-current shrink-0" />}
+							className="flex-1 min-h-[44px]"
 							data-testid={`urgent-request-book-btn-${r.id}`}
-							title="Назначить в расписание (срочно / острая боль)"
+							title="Назначить в расписание при острой боли"
 						>
-							Записать срочно (острая боль)
+							Записать срочно
 						</DenteButton>
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="md"
 							onClick={() => handleResolve(r.id)}
-							leftIcon={<Check size={14} className="text-[var(--teal-text)] shrink-0" />}
+							leftIcon={<Check size={14} className="text-current shrink-0" />}
 							className="min-h-[44px]"
 							data-testid={`urgent-request-resolve-btn-${r.id}`}
 							title="Отметить обращение решённым"

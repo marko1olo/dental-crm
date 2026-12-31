@@ -50,12 +50,14 @@ export const ScheduleMobileSheetPatientInfo: React.FC<
 			/>
 
 			{mAllergyAlert && (
-				<div className="p-3 rounded-xl bg-amber-500/15 border-2 border-amber-500/60 text-amber-900 dark:text-amber-200 text-xs font-black flex items-center gap-2">
-					<AlertTriangle
-						size={16}
-						className="text-amber-600 shrink-0 animate-bounce"
-					/>
-					<span>{mAllergyAlert}</span>
+				<div className="rounded-xl bg-[var(--paper)]">
+					<div className="p-3 rounded-xl bg-[var(--warn-bg)] border-2 border-[var(--warn-border)] text-[var(--warn-fg)] text-xs font-bold flex items-center gap-2">
+						<AlertTriangle
+							size={16}
+							className="text-current shrink-0"
+						/>
+						<span>{mAllergyAlert}</span>
+					</div>
 				</div>
 			)}
 
@@ -68,7 +70,7 @@ export const ScheduleMobileSheetPatientInfo: React.FC<
 						{mTeeth.map((t) => (
 							<span
 								key={t}
-								className="px-2 py-1 rounded-lg bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal)]/30 text-xs font-black font-mono"
+								className="px-2 py-1 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] text-xs font-black font-mono"
 							>
 								{/[–—-]/.test(t) ? `Зубы ${t}` : `Зуб ${t}`}
 							</span>

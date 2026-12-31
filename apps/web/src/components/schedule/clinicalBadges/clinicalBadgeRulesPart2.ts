@@ -22,8 +22,8 @@ export function resolveBadgesPart2(
 			schiCode: "schi-9",
 			icon: "FileSpreadsheet",
 			labelRu: "План",
-			title: `Прикреплен активный план лечения: ${planNumber || "План"}`,
-			badgeClass: "bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border-indigo-500/30",
+			title: `Прикреплён активный план лечения: ${planNumber || "План"}`,
+			badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]",
 		});
 	}
 
@@ -40,7 +40,7 @@ export function resolveBadgesPart2(
 			icon: "Camera",
 			labelRu: "Снимки КТ",
 			title: "В карте пациента имеются рентген-снимки / 3D КТ",
-			badgeClass: "bg-violet-500/15 text-violet-800 dark:text-violet-200 border-violet-500/30",
+			badgeClass: "bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)]",
 		});
 	}
 
@@ -51,8 +51,8 @@ export function resolveBadgesPart2(
 			schiCode: "schi-11",
 			icon: "MessageSquare",
 			labelRu: "WhatsApp подтверждён",
-			title: "Визит подтвержден пациентом в мессенджере WhatsApp/Telegram",
-			badgeClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/30",
+			title: "Визит подтверждён пациентом в мессенджере WhatsApp/Telegram",
+			badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
 		});
 	}
 
@@ -64,7 +64,7 @@ export function resolveBadgesPart2(
 			icon: "Shield",
 			labelRu: "ДМС",
 			title: "Приём по полису добровольного медицинского страхования (ДМС)",
-			badgeClass: "bg-blue-500/15 text-blue-800 dark:text-blue-200 border-blue-500/30",
+			badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]",
 		});
 	}
 
@@ -74,9 +74,9 @@ export function resolveBadgesPart2(
 			id: "cito_emergency",
 			schiCode: "schi-13",
 			icon: "Zap",
-			labelRu: "СРОЧНО",
+			labelRu: "Срочно",
 			title: "Срочный приём (острая боль, экстренный приоритет)",
-			badgeClass: "bg-rose-600/20 text-rose-900 dark:text-rose-100 border-rose-500/50 font-black",
+			badgeClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)] font-black",
 		});
 	}
 

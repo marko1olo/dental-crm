@@ -28,7 +28,7 @@ export function resolveBadgesPart3(
 					icon: "Baby",
 					labelRu: `${ageYears} лет`,
 					title: `Детский приём: ${ageYears} лет (в сопровождении законных представителей)`,
-					badgeClass: "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30",
+					badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 				});
 			}
 		}
@@ -50,7 +50,7 @@ export function resolveBadgesPart3(
 			icon: "Gift",
 			labelRu: `-${discount}%`,
 			title: `Персональная скидка / программа лояльности: ${discount}%`,
-			badgeClass: "bg-orange-500/15 text-orange-800 dark:text-orange-200 border-orange-500/30",
+			badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 		});
 	}
 
@@ -62,7 +62,7 @@ export function resolveBadgesPart3(
 			icon: "Clock",
 			labelRu: "В клинике",
 			title: "Пациент прибыл и ожидает приглашения в кабинет",
-			badgeClass: "bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-500/40",
+			badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 		});
 	}
 

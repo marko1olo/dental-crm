@@ -59,13 +59,15 @@ export const AppointmentPatientSummary: React.FC<AppointmentPatientSummaryProps>
 
 			{/* CITO / Urgent Pain Alert */}
 			{isCito && (
-				<span
-					className="text-[9px] px-1 py-0.5 rounded bg-rose-600 text-white font-black shrink-0 flex items-center gap-0.5"
-					title="Срочный приём (острая боль)"
-					data-testid="appointment-cito-overbooking-badge"
-				>
-					<Zap size={9} className="fill-white" />
-					<span>Срочно</span>
+				<span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+					<span
+						className="text-[9px] px-1 py-0.5 rounded bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] font-black shrink-0 flex items-center gap-0.5"
+						title="Срочный приём (острая боль)"
+						data-testid="appointment-cito-overbooking-badge"
+					>
+						<Zap size={9} className="text-current fill-current shrink-0" />
+						<span>Срочно</span>
+					</span>
 				</span>
 			)}
 
@@ -87,12 +89,14 @@ export const AppointmentPatientSummary: React.FC<AppointmentPatientSummaryProps>
 
 			{/* Allergy Pill Warning */}
 			{hasAllergy && (
-				<span
-					className="text-[9px] font-bold px-1 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 shrink-0 hidden sm:inline-flex items-center gap-0.5"
-					title={`Аллергия у пациента: ${allergyText}`}
-				>
-					<AlertTriangle size={9} className="text-rose-600 shrink-0" />
-					<span className="truncate max-w-[80px]">Аллергия</span>
+				<span className="hidden sm:inline-flex rounded bg-[var(--paper)] shrink-0">
+					<span
+						className="text-[9px] font-bold px-1 py-0.5 rounded bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] shrink-0 inline-flex items-center gap-0.5"
+						title={`Аллергия у пациента: ${allergyText}`}
+					>
+						<AlertTriangle size={9} className="text-current shrink-0" />
+						<span className="truncate max-w-[80px]">Аллергия</span>
+					</span>
 				</span>
 			)}
 		</div>

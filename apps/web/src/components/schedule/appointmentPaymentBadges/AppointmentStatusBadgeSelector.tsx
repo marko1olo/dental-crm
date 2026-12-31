@@ -45,71 +45,77 @@ export function AppointmentStatusBadgeSelector({
 	}, [appointmentLabels, isLocked]);
 
 	return (
-		<div
-			className={`appointment-status-badge-selector relative inline-flex items-center gap-1 ${
-				compactMicro
-					? "h-6 min-h-[24px] max-h-6 px-1.5 py-0 rounded-md text-[11px]"
-					: "min-h-[44px] sm:min-h-0 sm:h-8 px-2 py-0.5 rounded-xl text-xs"
-			} font-bold border transition-colors shrink-0 ${
-				displayStatus === "in_treatment"
-					? "bg-emerald-500/20 text-emerald-900 dark:text-emerald-200 border-emerald-500/60 font-black"
-					: displayStatus === "confirmed"
-						? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
-						: displayStatus === "arrived"
-							? "bg-amber-500/20 text-amber-900 dark:text-amber-100 border-amber-500/40 font-black"
-							: displayStatus === "completed"
-								? "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30"
-								: displayStatus === "cancelled" || displayStatus === "no_show"
-									? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40"
-									: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
+		<span
+			className={`inline-flex bg-[var(--paper)] shrink-0 ${
+				compactMicro ? "rounded-md" : "rounded-xl"
 			}`}
-			data-testid={`appointment-status-badge-${appointmentId}`}
-			onClick={(e) => e.stopPropagation()}
 		>
-			{displayStatus === "in_treatment" ? (
-				<span
-					className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0"
-					aria-hidden="true"
-				/>
-			) : displayStatus === "completed" ? (
-				<Check
-					size={compactMicro ? 11 : 12}
-					className="shrink-0 text-current"
-					aria-hidden="true"
-				/>
-			) : (
-				<span
-					className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-						displayStatus === "confirmed"
-							? "bg-[var(--primary)]"
-							: displayStatus === "arrived"
-								? "bg-amber-500"
-								: displayStatus === "cancelled" || displayStatus === "no_show"
-									? "bg-rose-500"
-									: displayStatus === "planned"
-										? "bg-blue-500"
-										: "bg-[var(--line-strong)]"
-					}`}
-					aria-hidden="true"
-				/>
-			)}
-			<DenteSelect
-				value={displayStatus}
-				options={statusOptions}
-				disabled={isQuickStatusUpdating || isLocked}
-				onChange={(val) => {
-					const parsed = appointmentStatusSchema.safeParse(val);
-					if (parsed.success) {
-						onStatusChange(parsed.data);
-					}
-				}}
-				ariaLabel="Изменить статус приема"
-				className={`[&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none [&_button]:text-current [&_button]:font-bold [&_button]:px-0.5 ${
+			<div
+				className={`appointment-status-badge-selector relative inline-flex items-center gap-1 ${
 					compactMicro
-						? "[&_button]:h-5 [&_button]:min-h-[20px] [&_button]:text-[11px]"
-						: "[&_button]:h-7 [&_button]:min-h-[28px] [&_button]:text-xs"
+						? "h-6 min-h-[24px] max-h-6 px-1.5 py-0 rounded-md text-[11px]"
+						: "min-h-[44px] md:min-h-0 md:h-8 px-2 py-0.5 rounded-xl text-xs"
+				} font-bold border transition-colors shrink-0 ${
+					displayStatus === "in_treatment"
+						? "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)] font-black"
+						: displayStatus === "confirmed"
+							? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
+							: displayStatus === "arrived"
+								? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)] font-black"
+								: displayStatus === "completed"
+									? "bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line-strong)]"
+									: displayStatus === "cancelled" || displayStatus === "no_show"
+										? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
+										: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]"
 				}`}
-			/>
-		</div>
+				data-testid={`appointment-status-badge-${appointmentId}`}
+				onClick={(e) => e.stopPropagation()}
+			>
+				{displayStatus === "in_treatment" ? (
+					<span
+						className="w-1.5 h-1.5 rounded-full bg-[var(--ok-fg)] shrink-0"
+						aria-hidden="true"
+					/>
+				) : displayStatus === "completed" ? (
+					<Check
+						size={compactMicro ? 11 : 12}
+						className="shrink-0 text-current"
+						aria-hidden="true"
+					/>
+				) : (
+					<span
+						className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+							displayStatus === "confirmed"
+								? "bg-[var(--primary-text)]"
+								: displayStatus === "arrived"
+									? "bg-[var(--warn-fg)]"
+									: displayStatus === "cancelled" || displayStatus === "no_show"
+										? "bg-[var(--bad-fg)]"
+										: displayStatus === "planned"
+											? "bg-[var(--info-fg)]"
+											: "bg-[var(--line-strong)]"
+						}`}
+						aria-hidden="true"
+					/>
+				)}
+				<DenteSelect
+					value={displayStatus}
+					options={statusOptions}
+					disabled={isQuickStatusUpdating || isLocked}
+					onChange={(val) => {
+						const parsed = appointmentStatusSchema.safeParse(val);
+						if (parsed.success) {
+							onStatusChange(parsed.data);
+						}
+					}}
+					ariaLabel="Изменить статус приёма"
+					className={`[&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none [&_button]:text-current [&_button]:font-bold [&_button]:px-0.5 ${
+						compactMicro
+							? "[&_button]:h-5 [&_button]:min-h-[20px] [&_button]:text-[11px]"
+							: "[&_button]:min-h-[44px] md:[&_button]:h-7 md:[&_button]:min-h-[28px] [&_button]:text-xs"
+					}`}
+				/>
+			</div>
+		</span>
 	);
 }

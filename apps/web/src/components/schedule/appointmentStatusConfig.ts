@@ -26,7 +26,7 @@ export const APPOINTMENT_STATUS_CONFIG: StatusConfigItem[] = [
 	},
 	{
 		status: "confirmed",
-		label: "Подтвержден",
+		label: "Подтверждён",
 		icon: PhoneCall,
 		activeClass: "bg-[var(--primary)] text-[var(--primary-fg)] font-bold",
 		idleClass: "hover:bg-[var(--paper-soft)] text-[var(--ink)]",
@@ -63,7 +63,7 @@ export const APPOINTMENT_STATUS_CONFIG: StatusConfigItem[] = [
 		status: "no_show",
 		label: "Не явился",
 		icon: UserX,
-		activeClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/30",
-		idleClass: "hover:bg-rose-500/10 text-rose-600 dark:text-rose-400",
+		activeClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] font-bold border border-[var(--bad-line)]",
+		idleClass: "hover:bg-[var(--bad-bg)] text-[var(--bad-fg)]",
 	},
 ];

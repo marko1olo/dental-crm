@@ -20,8 +20,8 @@ export function DoctorFreeSlotsResults({
   if (totalSlotsCount === 0) {
     return (
       <div className="p-4 sm:p-5 md:overflow-y-auto md:flex-1 space-y-3.5 [scrollbar-width:thin]">
-        <div className="py-12 text-center text-[var(--muted,#64748b)] space-y-2">
-          <Sparkles className="w-8 h-8 mx-auto text-slate-400 opacity-60" />
+        <div className="py-12 text-center text-[var(--muted)] space-y-2">
+          <Sparkles className="w-8 h-8 mx-auto text-[var(--muted)] opacity-60 shrink-0" />
           <p className="text-sm font-medium">Нет свободных окон по заданным критериям.</p>
           <p className="text-xs">Попробуйте уменьшить длительность приёма или выбрать другой диапазон дат.</p>
         </div>
@@ -36,32 +36,34 @@ export function DoctorFreeSlotsResults({
           key={day.date}
           className={`p-3.5 rounded-2xl border space-y-2.5 ${
             day.isDayOff
-              ? "bg-[var(--paper-soft,#f8fafc)]/60 border-[var(--line,#e2e8f0)] opacity-75"
-              : "bg-[var(--paper-soft,#f8fafc)] border-[var(--line,#e2e8f0)]"
+              ? "bg-[var(--paper-soft)]/60 border-[var(--line)] opacity-75"
+              : "bg-[var(--paper-soft)] border-[var(--line)]"
           }`}
         >
-          <div className="flex items-center justify-between border-b border-[var(--line,#e2e8f0)] pb-1.5">
+          <div className="flex items-center justify-between border-b border-[var(--line)] pb-1.5">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[var(--ink)]">
                 {day.dateFormatted}
               </span>
               {day.isDayOff && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  {day.dayOffReason || "Выходной"}
+                <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+                    {day.dayOffReason || "Выходной"}
+                  </span>
                 </span>
               )}
             </div>
-            <span className="text-[11px] font-semibold text-[var(--primary-text,var(--teal))]">
+            <span className="text-[11px] font-semibold text-[var(--primary-text)]">
               {day.isDayOff ? "—" : `Свободно окон: ${day.slots.length}`}
             </span>
           </div>
 
           {day.isDayOff ? (
-            <div className="py-1.5 text-xs text-[var(--muted,#64748b)] italic">
+            <div className="py-1.5 text-xs text-[var(--muted)] italic">
               Приём не ведётся в этот день
             </div>
           ) : day.slots.length === 0 ? (
-            <div className="py-1.5 text-xs text-[var(--muted,#64748b)] italic">
+            <div className="py-1.5 text-xs text-[var(--muted)] italic">
               Все окна на этот день заняты
             </div>
           ) : (

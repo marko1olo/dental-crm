@@ -213,19 +213,21 @@ export const DecoupledDragGhost: React.FC = React.memo(
         <div className="flex items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-[var(--line)]">
           <div className="flex items-center gap-1 min-w-0">
             <GripVertical size={13} className="text-[var(--teal-text)] shrink-0" />
-            <span className="text-[11px] font-bold text-[var(--primary-text,var(--teal))] truncate">
+            <span className="text-[11px] font-bold text-[var(--primary-text)] truncate">
               {dragData?.timeRange || "Перенос записи"}
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {dragData?.isCito && (
-              <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                <Zap size={9} />
-                CITO
+              <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+                <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-extrabold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+                  <Zap size={9} className="text-current shrink-0" />
+                  Срочно
+                </span>
               </span>
             )}
             <span className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-0.5">
-              <Clock size={10} />
+              <Clock size={10} className="text-current shrink-0" />
               {durationLabel}
             </span>
           </div>
@@ -245,7 +247,7 @@ export const DecoupledDragGhost: React.FC = React.memo(
             {dragData?.procedure || ""}
           </span>
           {dragData?.doctorName && (
-            <span className="text-[10px] font-medium text-[var(--primary-text,var(--teal))] shrink-0 truncate max-w-[90px]">
+            <span className="text-[10px] font-medium text-[var(--primary-text)] shrink-0 truncate max-w-[90px]">
               {dragData.doctorName}
             </span>
           )}

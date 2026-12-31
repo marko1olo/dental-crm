@@ -34,16 +34,18 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
 
   return (
     <div
-      className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 hover:border-cyan-500/40 transition-colors space-y-3"
+      className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 hover:border-[var(--teal-border)] transition-colors space-y-3"
       data-testid={`pending-online-booking-card-${booking.id}`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
-          <Clock size={15} className="text-cyan-600 dark:text-cyan-400 shrink-0" />
+          <Clock size={15} className="text-[var(--primary-text)] shrink-0" />
           <span>{formatDateTime(booking.startsAt, booking.endsAt)}</span>
         </div>
-        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/25">
-          Ожидает подтверждения
+        <span className="inline-flex rounded bg-[var(--paper)] shrink-0">
+          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+            Ожидает подтверждения
+          </span>
         </span>
       </div>
 
@@ -53,7 +55,7 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
           <span className="font-semibold">{patInfo.name}</span>
           {patInfo.phone && (
             <span className="text-[var(--muted)] flex items-center gap-1 font-mono">
-              <Phone size={11} />
+              <Phone size={11} className="text-current shrink-0" />
               {patInfo.phone}
             </span>
           )}
