@@ -87,11 +87,6 @@ export function draftSoapFromNomenclatureServices(
 	const parsedToothNumber = isValidFdi ? parseInt(cleanTooth, 10) : undefined;
 	const localizationStr = parsedToothNumber ? `зуб ${parsedToothNumber}` : "[Укажите зуб]";
 
-	let icd10Code = "";
-	let diagnosisTitleRu = "";
-	let complaints: string[] = [];
-	const anamnesis = "";
-	let materials: string[] = [];
 	let specialty: SoapNoteStructure["specialty"] = "general";
 
 	const hasEndo = codes.some(
@@ -112,72 +107,48 @@ export function draftSoapFromNomenclatureServices(
 
 	if (hasEndo) {
 		specialty = "endodontics";
-		icd10Code = "K04.0";
-		diagnosisTitleRu = "Острый очаговый пульпит / Обострение хронического пульпита";
-		complaints = ["Самопроизвольные приступообразные ночные боли"];
-		materials = ["Гипохлорит натрия 3%", "ЭДТА 17%", "Кальцийсодержащая паста", "Гуттаперчевые штифты", "Эпоксидный силер", "Стеклоиономерный цемент"];
 	} else if (hasSurgery) {
 		specialty = "surgery";
-		icd10Code = "K04.7";
-		diagnosisTitleRu = "Периапикальный абсцесс без свища / Дистопия, ретенция";
-		complaints = ["Боли при накусывании, подвижность или дискомфорт в области причинного зуба"];
-		materials = ["Гемостатическая коллагеновая губка с антисептиком", "Рассасывающийся шовный материал 4-0"];
 	} else if (hasHygiene) {
 		specialty = "periodontics";
-		icd10Code = "K05.0";
-		diagnosisTitleRu = "Острый гингивит / Зубные отложения";
-		complaints = ["Кровоточивость десен при чистке зубов, наличие твердого зубного налета"];
-		materials = ["Полировочная паста низкой абразивности", "Порошок для воздушно-абразивной полировки на основе глицина", "Фторсодержащий лак 5% NaF"];
 	} else if (hasOrtho) {
 		specialty = "orthopedics";
-		icd10Code = "K08.1";
-		diagnosisTitleRu = "Частичное отсутствие зубов (потеря зубов вследствие удаления)";
-		complaints = ["Нарушение жевательной эффективности, эстетический дефект зубного ряда"];
-		materials = ["А-силиконовая оттискная масса", "Временный фиксирующий цемент", "Композитный цемент для фиксации"];
 	} else if (hasTherapy) {
 		specialty = "therapy";
-		icd10Code = "K02.1";
-		diagnosisTitleRu = "Кариес дентина";
-		complaints = ["Периодические боли от температурных раздражителей"];
-		materials = ["Наногибридный композит", "Адгезивная система универсальная", "Лечебная прокладка на основе гидроксида кальция"];
 	}
 
+	// Never fabricate complaints, objective tests, materials, or ICD-10 diagnoses.
 	const rawObjective = parsedToothNumber
-		? `Локализация: зуб ${parsedToothNumber}. Требуется подтвердить объективный статус врачом.`
-		: "Локализация: [Укажите зуб]. Требуется подтвердить объективный статус врачом.";
+		? `Локализация: зуб ${parsedToothNumber}. Заполнить врачом.`
+		: "Локализация: [Укажите зуб]. Заполнить врачом.";
 
 	const procSummary = procedures.length > 0 ? procedures.slice(0, 3).join(", ") : "позиции не указаны";
 	const clinicalReasoning = parsedToothNumber
-		? `Черновик подготовлен по данным приёма (зуб ${parsedToothNumber}): ${procSummary}.`
-		: `Локализация зуба требует ручного указания врачом: [Укажите зуб]. Данные приёма: ${procSummary}.`;
+		? `Черновик подготовлен по данным приёма (зуб ${parsedToothNumber}): ${procSummary}. Заполнить врачом.`
+		: `Локализация зуба требует ручного указания врачом: [Укажите зуб]. Данные приёма: ${procSummary}. Заполнить врачом.`;
 
 	const soap: Omit<SoapNoteStructure, "form043Text"> = {
 		specialty,
 		toothNumber: parsedToothNumber,
 		subjective: {
-			complaints,
-			anamnesis,
-			painCharacteristics: hasEndo ? "Интенсивная пульсирующая боль" : undefined,
+			complaints: [],
+			anamnesis: "",
 		},
 		objective: {
 			rawObjectiveText: rawObjective,
-			...(hasEndo ? { percussion: "slightly_positive" as const, coldTest: "lingering" as const } : {}),
 		},
 		assessment: {
-			icd10Code,
-			diagnosisTitleRu,
+			icd10Code: "",
+			diagnosisTitleRu: "",
 			toothNumber: parsedToothNumber,
 			isToothSpecific: Boolean(parsedToothNumber),
-			validationStatus: icd10Code ? "valid" : "invalid",
+			validationStatus: "draft",
 			clinicalReasoning,
 		},
 		plan: {
 			procedures,
-			materials,
-			homeCareRecommendations: [
-				"При нарастании боли или отёка свяжитесь с клиникой.",
-				"Контрольный осмотр по согласованному графику.",
-			],
+			materials: [],
+			homeCareRecommendations: [],
 		},
 	};
 

@@ -40,7 +40,7 @@ export interface SoapNoteStructure {
 		readonly diagnosisTitleRu: string;
 		readonly toothNumber?: number | undefined;
 		readonly isToothSpecific: boolean;
-		readonly validationStatus: "valid" | "invalid";
+		readonly validationStatus: "valid" | "invalid" | "draft";
 		readonly validationError?: string | undefined;
 		readonly clinicalReasoning?: string | undefined;
 	};
@@ -125,10 +125,16 @@ export function renderForm043Diary(diary: Omit<SoapNoteStructure, "form043Text">
 		lines.push(`  • Рентгенологическое исследование: ${diary.objective.xrayFindings}`);
 	}
 
+	const diagCode = diary.assessment.icd10Code.trim();
+	const diagTitle = diary.assessment.diagnosisTitleRu.trim();
+	const diagLine =
+		diagCode || diagTitle
+			? `${diagCode ? `[${diagCode}] ` : ""}${diagTitle}`.trim()
+			: "Заполнить врачом";
 	lines.push(
 		``,
 		`Диагноз по МКБ-10:`,
-		`  • [${diary.assessment.icd10Code}] ${diary.assessment.diagnosisTitleRu}${
+		`  • ${diagLine}${
 			diary.assessment.toothNumber ? ` (зуб ${diary.assessment.toothNumber})` : ""
 		}`,
 	);

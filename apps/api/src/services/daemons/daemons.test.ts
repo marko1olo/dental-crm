@@ -6,9 +6,10 @@
  *    - 48h Reminder (LOW urgency)
  *    - 24h Warning (HIGH urgency)
  *    - Same-Day / Morning of shift (<4h, CRITICAL urgency)
- * 2. 21:00 PM EMR Savior & Automated 043/у Note Drafter:
- *    - Extraction of 804н nomenclature codes
- *    - Article 327 UK RF Compliance: Zero tooth FDI hallucination (writes "[Укажите зуб]" when absent)
+ * 2. 21:00 PM EMR Savior & Automated Draft Note Helper:
+ *    - Extraction of procedure specialty from nomenclature codes
+ *    - Zero fabrication: empty ICD-10, complaints, percussion/coldTest, materials; validationStatus === "draft"
+ *    - Zero tooth FDI hallucination (writes "[Укажите зуб]" when absent)
  *    - Correct tooth extraction when toothCode is explicitly present
  * 3. Weekly Retention Hunter & Abandoned Treatment Scans:
  *    - Implants without crowns (4+ months)
@@ -154,9 +155,9 @@ describe("Background Daemons & Scheduler Architecture", () => {
 	});
 
 	// =========================================================================
-	// 2. EMR SAVIOR & ZERO-TOOTH HALLUCINATION (ARTICLE 327 UK RF SAFETY)
+	// 2. EMR SAVIOR & ZERO-HALLUCINATION DRAFT SAFETY
 	// =========================================================================
-	describe("2. EMR Savior & 043/у Legal Safety", () => {
+	describe("2. EMR Savior & Zero-Fabrication Draft Safety", () => {
 		it("generates [Укажите зуб] when toothCode is absent (Zero Tooth Hallucination)", () => {
 			const services = [
 				{ code: "A16.07.002", title: "Восстановление зуба пломбой (лечение кариеса)" },
@@ -167,11 +168,16 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			// Strict assertion: toothNumber MUST be undefined
 			assert.equal(draft.toothNumber, undefined, "toothNumber must NOT be hallucinated");
 			assert.equal(draft.assessment.toothNumber, undefined);
+			assert.equal(draft.assessment.validationStatus, "draft");
 
-			// Diary text and clinical reasoning must flag [Укажите зуб]
+			// Diary text and clinical reasoning must flag [Укажите зуб] and "Заполнить врачом"
 			assert.ok(
 				draft.form043Text.includes("[Укажите зуб]"),
-				"Form 043/у diary must include '[Укажите зуб]'",
+				"Diary draft must include '[Укажите зуб]'",
+			);
+			assert.ok(
+				draft.form043Text.includes("Заполнить врачом"),
+				"Diary draft must instruct the doctor to fill diagnosis/exam",
 			);
 			assert.ok(
 				draft.objective.rawObjectiveText.includes("[Укажите зуб]"),
@@ -194,9 +200,10 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			assert.equal(draft.assessment.toothNumber, 26);
 			assert.ok(draft.form043Text.includes("26"), "Diary text must contain tooth 26");
 			assert.ok(draft.objective.rawObjectiveText.includes("26"));
+			assert.equal(draft.assessment.validationStatus, "draft");
 		});
 
-		it("correctly identifies endodontic protocols and materials from 804н codes", () => {
+		it("detects endodontic specialty without fabricating ICD-10, complaints, objective tests, or materials", () => {
 			const endoServices = [
 				{ code: "A16.07.030.001", title: "Инструментальная и медикаментозная обработка корневого канала" },
 				{ code: "A16.07.008", title: "Пломбирование корневого канала зуба пастой и гуттаперчевыми штифтами" },
@@ -205,42 +212,44 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			const draft = draftSoapFromNomenclatureServices(endoServices, "Смирнов В.В.", "16");
 
 			assert.equal(draft.specialty, "endodontics");
-			assert.equal(draft.assessment.icd10Code, "K04.0");
-			assert.ok(draft.plan.materials.includes("Гипохлорит натрия 3%"));
-			assert.ok(draft.plan.materials.includes("ЭДТА 17%"));
-			assert.ok(draft.plan.materials.includes("Кальцийсодержащая паста"));
-			assert.ok(draft.plan.materials.includes("Эпоксидный силер"));
-			assert.equal(
-				draft.plan.materials.some((m) => /AH Plus|Calcicur/i.test(m)),
-				false,
-				"Endodontic preset materials must not contain commercial brand names",
-			);
+			assert.equal(draft.assessment.icd10Code, "", "Draft must never fabricate ICD-10 diagnosis");
+			assert.equal(draft.assessment.diagnosisTitleRu, "", "Draft must never fabricate diagnosis title");
+			assert.equal(draft.assessment.validationStatus, "draft");
+			assert.deepEqual(draft.subjective.complaints, [], "Draft must never fabricate patient complaints");
+			assert.equal(draft.subjective.painCharacteristics, undefined, "Draft must never fabricate pain characteristics");
+			assert.equal(draft.objective.percussion, undefined, "Draft must never fabricate percussion test result");
+			assert.equal(draft.objective.coldTest, undefined, "Draft must never fabricate cold test result");
+			assert.deepEqual(draft.plan.materials, [], "Draft must never fabricate unverified clinical materials");
 			assert.equal(draft.toothNumber, 16);
+			assert.equal(draft.form043Text.includes("[]"), false, "Rendered draft must not emit empty brackets []");
 		});
 
-		it("emits neutral clinical material names with zero commercial brands across surgery, hygiene, therapy and prosthodontics", () => {
-			const brandRe = /Викрил|Vicryl|Bio-Oss|Bio-Gide|Geistlich|Альвостаз|Убистезин|Filtek|Single Bond|Dycal|Cleanic|Bifluorid|RelyX|Temp-Bond|Elite HD/i;
-			const cases = [
-				[{ code: "A16.07.002", title: "Восстановление зуба пломбой" }],
-				[{ code: "A16.07.001.002", title: "Удаление постоянного зуба" }],
-				[{ code: "A16.07.051", title: "Профессиональная гигиена полости рта" }],
-				[{ code: "A16.07.004", title: "Восстановление зуба коронкой" }],
+		it("leaves diagnoses, complaints, tests, anesthesia, and materials blank across all specialties and empty input", () => {
+			const cases: Array<{ expectedSpecialty: string; list: Array<{ code: string | null; title: string }> }> = [
+				{ expectedSpecialty: "therapy", list: [{ code: "A16.07.002", title: "Восстановление зуба пломбой" }] },
+				{ expectedSpecialty: "surgery", list: [{ code: "A16.07.001.002", title: "Удаление постоянного зуба" }] },
+				{ expectedSpecialty: "periodontics", list: [{ code: "A16.07.051", title: "Профессиональная гигиена полости рта" }] },
+				{ expectedSpecialty: "orthopedics", list: [{ code: "A16.07.004", title: "Восстановление зуба коронкой" }] },
 			];
-			for (const list of cases) {
-				const draft = draftSoapFromNomenclatureServices(list, "Тестовый П.П.", "36");
+			for (const entry of cases) {
+				const draft = draftSoapFromNomenclatureServices(entry.list, "Тестовый П.П.", "36");
+				assert.equal(draft.specialty, entry.expectedSpecialty);
 				assert.equal(draft.plan.anesthesia, undefined, "Draft must not fabricate phantom anesthesia/carpules");
 				assert.equal(draft.subjective.anamnesis, "", "Draft must not fabricate allergy/somatic anamnesis");
-				for (const mat of draft.plan.materials) {
-					assert.equal(brandRe.test(mat), false, `Brand leaked in materials: ${mat}`);
-				}
+				assert.deepEqual(draft.subjective.complaints, []);
+				assert.equal(draft.objective.percussion, undefined);
+				assert.equal(draft.objective.coldTest, undefined);
+				assert.equal(draft.assessment.icd10Code, "");
+				assert.equal(draft.assessment.diagnosisTitleRu, "");
+				assert.equal(draft.assessment.validationStatus, "draft");
+				assert.deepEqual(draft.plan.materials, []);
+				assert.ok(draft.objective.rawObjectiveText.includes("Заполнить врачом"));
 			}
 			const emptyDraft = draftSoapFromNomenclatureServices([], "Тест", null);
 			assert.equal(emptyDraft.assessment.icd10Code, "", "Empty service list must not fabricate K02.1 caries");
-			assert.equal(emptyDraft.assessment.validationStatus, "invalid");
+			assert.equal(emptyDraft.assessment.validationStatus, "draft");
 			assert.equal(emptyDraft.toothNumber, undefined);
 			assert.ok(emptyDraft.form043Text.includes("[Укажите зуб]"));
-			const surg = draftSoapFromNomenclatureServices([{ code: "A16.07.001.002", title: "Удаление зуба" }], "Тест", "48");
-			assert.ok(surg.plan.materials.some((m) => m.includes("Рассасывающийся шовный материал 4-0")));
 		});
 
 		it("runEmrSaviorScan executes safely without crashing the server", async () => {

@@ -35,12 +35,15 @@ import {
 	type WeeklyRetentionSummary,
 } from "./abandonedTreatmentHunterDaemon.js";
 import {
+	type ActionTaskMaterializationTickResult,
 	type AdvisoryLockClient,
 	type AdvisoryLockPool,
 	buildScheduledDaemonJobs,
 	type DaemonJobName,
 	type DaemonSchedulerOptions,
 	type ProactiveAlertsAggregate,
+	resolveActionTaskMaterializeIntervalMs,
+	runActionTaskMaterializationTick,
 	type ScheduledDaemonJob,
 } from "./daemonJobRegistry.js";
 import {
@@ -92,7 +95,10 @@ export {
 
 const defaultDaemonLogger = createApiLogger("daemonScheduler");
 
-export type DaemonAdvisoryLockName = DaemonJobName | "sync_watermark_maintenance";
+export type DaemonAdvisoryLockName =
+	| DaemonJobName
+	| "sync_watermark_maintenance"
+	| "action_task_materializer";
 
 export async function acquireSessionAdvisoryLock(
 	jobName: DaemonAdvisoryLockName,
@@ -170,6 +176,7 @@ export class DaemonScheduler {
 	private stopRequested = false;
 	private lastAgentHeartbeatAtMs = 0;
 	private lastSyncWatermarkMaintenanceAtMs = 0;
+	private lastActionTaskMaterializeAtMs = 0;
 	private lastExecutedDateHourMinute = new BoundedTtlMap<string, string>({
 		maxEntries: 4096,
 		ttlMs: 48 * 60 * 60_000,
@@ -205,6 +212,8 @@ export class DaemonScheduler {
 			enableSyncWatermarkMaintenance: options?.enableSyncWatermarkMaintenance ?? true,
 			syncWatermarkMaintenanceIntervalMs:
 				options?.syncWatermarkMaintenanceIntervalMs ?? 60 * 60_000,
+			enableActionTaskMaterializer: options?.enableActionTaskMaterializer ?? true,
+			actionTaskMaterializeIntervalMs: options?.actionTaskMaterializeIntervalMs,
 			advisoryLockPool: options?.advisoryLockPool,
 			logger: options?.logger ?? defaultDaemonLogger,
 		};
@@ -589,6 +598,52 @@ export class DaemonScheduler {
 				}
 			}
 
+			if (
+				!this.stopRequested &&
+				!this.options.advisoryLockPool &&
+				this.options.enableActionTaskMaterializer !== false &&
+				currentNow.getTime() - this.lastActionTaskMaterializeAtMs >=
+					(this.options.actionTaskMaterializeIntervalMs ??
+						resolveActionTaskMaterializeIntervalMs())
+			) {
+				const taskLock = await acquireSessionAdvisoryLock(
+					"action_task_materializer",
+					this.options.advisoryLockPool,
+				);
+				if (taskLock.acquired) {
+					try {
+						if (!this.stopRequested) {
+							const taskSemResult = await backgroundTaskGovernor.runWithSemaphore(
+								"daemon:action_task_materializer",
+								() =>
+									this.triggerActionTaskMaterialization({
+										...(this.options.organizationId
+											? { organizationId: this.options.organizationId }
+											: {}),
+										now: currentNow,
+										shouldStop: () => this.stopRequested,
+									}),
+								{ skipIfPoolBusy: true },
+							);
+							if (taskSemResult.executed) {
+								this.lastActionTaskMaterializeAtMs = currentNow.getTime();
+							}
+						}
+					} catch (taskMatErr: unknown) {
+						const msg =
+							taskMatErr instanceof Error
+								? taskMatErr.message
+								: String(taskMatErr);
+						this.log(`Action task materialization failed: ${msg}`);
+					} finally {
+						await releaseSessionAdvisoryLock(
+							taskLock.client,
+							"action_task_materializer",
+						);
+					}
+				}
+			}
+
 			return executedJobs;
 		} finally {
 			this.isChecking = false;
@@ -801,6 +856,21 @@ export class DaemonScheduler {
 			...options,
 			...(effectiveOrgId !== undefined ? { organizationId: effectiveOrgId } : {}),
 			now,
+		});
+	}
+
+	public async triggerActionTaskMaterialization(options?: {
+		organizationId?: string | undefined;
+		now?: Date | undefined;
+		shouldStop?: (() => boolean) | undefined;
+	}): Promise<ActionTaskMaterializationTickResult> {
+		const effectiveOrgId =
+			options?.organizationId ?? (this.options.organizationId || undefined);
+		const now = options?.now ?? this.nowProvider();
+		return runActionTaskMaterializationTick({
+			...(effectiveOrgId !== undefined ? { organizationId: effectiveOrgId } : {}),
+			now,
+			...(options?.shouldStop ? { shouldStop: options.shouldStop } : {}),
 		});
 	}
 

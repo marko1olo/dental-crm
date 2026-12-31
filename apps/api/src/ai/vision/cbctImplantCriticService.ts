@@ -190,8 +190,9 @@ export function buildDeterministicGeometricVerdict(
 		lingualPlateThicknessMm: lingual,
 		sinusFloorDistanceMm: sinusDist,
 		estimatedHuMean: req.estimatedHuMean ?? null,
-		recommendedSleeveHeightMm: 4.0,
-		recommendedOffsetMm: 9.0,
+		// Sleeve profile is not passed in this request contract — never invent 4.0 / 9.0 mm defaults.
+		recommendedSleeveHeightMm: null,
+		recommendedOffsetMm: null,
 		detectedExtraCanalsCount: req.modality === "cbct_endo" ? 0 : null,
 		periapicalLesionMm: null,
 		sinusMembraneThickeningMm: null,
@@ -229,6 +230,7 @@ function buildDeidentifiedCriticPrompt(
 	return [
 		"Ты — навигационный клинический критик КЛКТ для стоматолога-хирурга/эндодонтиста.",
 		"КРИТИЧЕСКОЕ ТРЕБОВАНИЕ: Никаких персональных данных, никаких медицинских предписаний от имени прибора, только справочная геометрическая оценка для врача.",
+		"Если профиль втулок хирургического шаблона не передан, возвращай null для recommendedSleeveHeightMm и recommendedOffsetMm.",
 		"Ответь СТРОГО валидным JSON без markdown-обёрток со структурой:",
 		"{",
 		'  "modality": "cbct_implant" | "cbct_endo" | "cbct_sinus_gbr",',

@@ -9,6 +9,7 @@ import {
 	bindPatientToStudyInDb,
 	getImagingStudyById,
 	getImagingStudiesWithFilters,
+	mirrorBoundStudyToXrayScansInTx,
 	unbindPatientFromStudyInDb,
 	updateImagingStudyInDb,
 } from "../../../db/imagingQuery.js";
@@ -65,40 +66,16 @@ export async function bindPatientHandler({ principal, tx, organizationId: orgId,
 		const study = await bindPatientToStudyInDb(orgId, id, parsed.data.patientId, tx);
 		if (!study) return sendImagingStudyNotFound(reply);
 
-		const [existingXray] = await tx
-			.select({ id: xrayScans.id })
-			.from(xrayScans)
-			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)))
-			.limit(1);
+		const effectivePatientId = study.patientId ?? parsed.data.patientId;
+		await mirrorBoundStudyToXrayScansInTx(
+			tx,
+			orgId,
+			study,
+			effectivePatientId,
+			inferMimeTypeFromStoragePath(study.storagePath),
+		);
 
-		if (existingXray) {
-			await tx
-				.update(xrayScans)
-				.set({ patientId: parsed.data.patientId, updatedAt: new Date() })
-				.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
-		} else if (["periapical", "bitewing", "opg", "other"].includes(study.kind)) {
-			await tx
-				.insert(xrayScans)
-				.values({
-					id: study.id,
-					organizationId: orgId,
-					patientId: parsed.data.patientId,
-					storagePath: study.storagePath ?? null,
-					fileUrl: `/api/imaging/studies/${study.id}/file`,
-					originalFilename: study.title,
-					mimeType: inferMimeTypeFromStoragePath(study.storagePath),
-					kind: study.kind,
-					toothCode: study.toothCode ?? null,
-					notes: study.title,
-					status: "done",
-					capturedAt: study.capturedAt ? new Date(study.capturedAt) : new Date(),
-				})
-				.onConflictDoNothing();
-		}
-
-		if (parsed.data.patientId) {
-			await recordStudySanpinDose(orgId, parsed.data.patientId, study, null, tx);
-		}
+		await recordStudySanpinDose(orgId, effectivePatientId, study, null, tx);
 
 		await resolveUnmatchedImagingTaskInTx(tx, orgId, id, "bound");
 

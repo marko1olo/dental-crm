@@ -205,6 +205,8 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			totalJunkFilesSkipped: this.totalJunkFilesSkipped,
 			totalJunkBytesFiltered: this.totalJunkBytesFiltered,
 			scannedDirectories: this.config.watchPaths,
+			watchPaths: this.config.watchPaths,
+			pollIntervalMinutes: this.config.pollIntervalMinutes,
 			discoveredStudies: Array.from(this.registeredStudies.values()).slice(0, 50),
 			errors: this.errors.slice(-10),
 		};

@@ -76,6 +76,11 @@ export interface DicomCrawlerDaemonStatus {
 	totalJunkFilesSkipped: number;
 	totalJunkBytesFiltered: number;
 	scannedDirectories: string[];
+	watchPaths?: string[] | undefined;
+	pollIntervalMinutes?: number | undefined;
+	autoBoundCount?: number | undefined;
+	pendingReviewCount?: number | undefined;
+	unassignedCount?: number | undefined;
 	discoveredStudies: DicomCrawlerDiscoveredStudy[];
 	errors: string[];
 }

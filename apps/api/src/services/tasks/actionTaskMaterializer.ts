@@ -19,7 +19,7 @@ import {
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
-import { and, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -82,25 +82,38 @@ const ACTIVE_LAB_ORDER_STATUSES = [
 	"refitting",
 ] as const;
 
-const FOREIGN_CORPORATE_ROLES = new Set([
-	"curator",
-	"marketer",
-	"call_center_operator",
-	"dental_technician",
-]);
+const KEYSET_BATCH_SIZE = 250;
+const EMR_DIARY_LOOKBACK_DAYS = 30;
+const MS_PER_HOUR = 60 * 60_000;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+const EXPLICIT_FREE_EXAM_RE =
+	/(?:бесплатн\p{L}*|осмотр\s+по\s+гаранти\p{L}*|гарантийный\s+осмотр|контрольный\s+осмотр\s+бесплат\p{L}*|без\s+оплаты|\b0\s*(?:₽|руб\.?))/iu;
 
 function isSoloMode(clinicMode: string | null | undefined): boolean {
 	return clinicMode === "solo_doctor";
 }
 
-function filterRolesForClinicMode(
+export function filterRolesForClinicMode(
 	roles: readonly string[],
 	soloMode: boolean,
 ): string[] {
 	if (soloMode) {
 		return ["doctor"];
 	}
-	return roles.filter((role) => !FOREIGN_CORPORATE_ROLES.has(role));
+	return [...roles];
+}
+
+export function isExplicitFreeExamAppointment(appt: {
+	readonly reason?: string | null | undefined;
+	readonly comment?: string | null | undefined;
+	readonly clinicalStage?: string | null | undefined;
+}): boolean {
+	const haystack = [appt.reason, appt.comment, appt.clinicalStage]
+		.filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+		.join(" ");
+	if (!haystack) return false;
+	return EXPLICIT_FREE_EXAM_RE.test(haystack);
 }
 
 interface TaskAlertRecord {
@@ -168,43 +181,60 @@ async function resolveMissingAlertsByPrefixInTx(
 	activeKeys: ReadonlySet<string>,
 	now: Date,
 ): Promise<number> {
-	const existing = await tx
-		.select({
-			id: proactiveClinicalAlerts.id,
-			dedupeKey: proactiveClinicalAlerts.dedupeKey,
-		})
-		.from(proactiveClinicalAlerts)
-		.where(
-			and(
-				eq(proactiveClinicalAlerts.organizationId, organizationId),
-				eq(proactiveClinicalAlerts.alertDomain, alertDomain),
-				inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
-				sql`${proactiveClinicalAlerts.dedupeKey} LIKE ${`${dedupePrefix}%`}`,
-			),
-		)
-		.limit(500);
+	let lastId: string | null = null;
+	let totalResolved = 0;
 
-	const staleIds = existing
-		.filter((row) => !activeKeys.has(row.dedupeKey))
-		.map((row) => row.id);
+	while (true) {
+		const conditions = [
+			eq(proactiveClinicalAlerts.organizationId, organizationId),
+			eq(proactiveClinicalAlerts.alertDomain, alertDomain),
+			inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
+			sql`${proactiveClinicalAlerts.dedupeKey} LIKE ${`${dedupePrefix}%`}`,
+		];
+		if (lastId) {
+			conditions.push(gt(proactiveClinicalAlerts.id, lastId));
+		}
 
-	if (staleIds.length === 0) return 0;
+		const page = await tx
+			.select({
+				id: proactiveClinicalAlerts.id,
+				dedupeKey: proactiveClinicalAlerts.dedupeKey,
+			})
+			.from(proactiveClinicalAlerts)
+			.where(and(...conditions))
+			.orderBy(asc(proactiveClinicalAlerts.id))
+			.limit(KEYSET_BATCH_SIZE);
 
-	const resolved = await tx
-		.update(proactiveClinicalAlerts)
-		.set({
-			status: "resolved",
-			updatedAt: now,
-		})
-		.where(
-			and(
-				eq(proactiveClinicalAlerts.organizationId, organizationId),
-				inArray(proactiveClinicalAlerts.id, staleIds),
-			),
-		)
-		.returning({ id: proactiveClinicalAlerts.id });
+		if (page.length === 0) break;
 
-	return resolved.length;
+		const staleIds = page
+			.filter((row) => !activeKeys.has(row.dedupeKey))
+			.map((row) => row.id);
+
+		if (staleIds.length > 0) {
+			const resolved = await tx
+				.update(proactiveClinicalAlerts)
+				.set({
+					status: "resolved",
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(proactiveClinicalAlerts.organizationId, organizationId),
+						inArray(proactiveClinicalAlerts.id, staleIds),
+					),
+				)
+				.returning({ id: proactiveClinicalAlerts.id });
+			totalResolved += resolved.length;
+		}
+
+		if (page.length < KEYSET_BATCH_SIZE) break;
+		const nextLastId = page[page.length - 1]?.id ?? null;
+		if (!nextLastId || nextLastId === lastId) break;
+		lastId = nextLastId;
+	}
+
+	return totalResolved;
 }
 
 /**
@@ -253,109 +283,128 @@ export async function resolveFilledEmrAlertsInTx(
 ): Promise<number> {
 	if (!isValidUuid(organizationId)) return 0;
 
-	const openAlerts = await tx
-		.select({
-			id: proactiveClinicalAlerts.id,
-			dedupeKey: proactiveClinicalAlerts.dedupeKey,
-			visitId: proactiveClinicalAlerts.visitId,
-		})
-		.from(proactiveClinicalAlerts)
-		.where(
-			and(
-				eq(proactiveClinicalAlerts.organizationId, organizationId),
-				eq(proactiveClinicalAlerts.alertDomain, "emr_savior"),
-				inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
-				sql`${proactiveClinicalAlerts.dedupeKey} LIKE 'emr_savior_%'`,
-			),
-		)
-		.limit(500);
+	let lastId: string | null = null;
+	let totalResolved = 0;
 
-	if (openAlerts.length === 0) return 0;
+	while (true) {
+		const conditions = [
+			eq(proactiveClinicalAlerts.organizationId, organizationId),
+			eq(proactiveClinicalAlerts.alertDomain, "emr_savior"),
+			inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
+			sql`${proactiveClinicalAlerts.dedupeKey} LIKE 'emr_savior_%'`,
+		];
+		if (lastId) {
+			conditions.push(gt(proactiveClinicalAlerts.id, lastId));
+		}
 
-	const visitIds = Array.from(
-		new Set(
-			openAlerts
-				.map((a) => a.visitId ?? a.dedupeKey.replace(/^emr_savior_/, ""))
-				.filter((id): id is string => isValidUuid(id)),
-		),
-	);
+		const openAlerts = await tx
+			.select({
+				id: proactiveClinicalAlerts.id,
+				dedupeKey: proactiveClinicalAlerts.dedupeKey,
+				visitId: proactiveClinicalAlerts.visitId,
+			})
+			.from(proactiveClinicalAlerts)
+			.where(and(...conditions))
+			.orderBy(asc(proactiveClinicalAlerts.id))
+			.limit(KEYSET_BATCH_SIZE);
 
-	if (visitIds.length === 0) return 0;
+		if (openAlerts.length === 0) break;
 
-	const visitRows = await tx
-		.select({
-			id: visits.id,
-			status: visits.status,
-			doctorSummary: visits.doctorSummary,
-		})
-		.from(visits)
-		.where(
-			and(
-				eq(visits.organizationId, organizationId),
-				inArray(visits.id, visitIds),
-			),
-		)
-		.limit(visitIds.length);
-
-	const diaryRows = await tx
-		.select({
-			visitId: visitDiaries.visitId,
-			content: visitDiaries.content,
-			treatmentDescription: visitDiaries.treatmentDescription,
-		})
-		.from(visitDiaries)
-		.where(
-			and(
-				eq(visitDiaries.organizationId, organizationId),
-				inArray(visitDiaries.visitId, visitIds),
+		const visitIds = Array.from(
+			new Set(
+				openAlerts
+					.map((a) => a.visitId ?? a.dedupeKey.replace(/^emr_savior_/, ""))
+					.filter((id): id is string => isValidUuid(id)),
 			),
 		);
 
-	const filledDiaryVisitIds = new Set<string>();
-	for (const d of diaryRows) {
-		if (d.content.trim().length > 0 || (d.treatmentDescription?.trim().length ?? 0) > 0) {
-			filledDiaryVisitIds.add(d.visitId);
+		const visitById = new Map<string, { id: string; status: string; doctorSummary: string | null }>();
+		const filledDiaryVisitIds = new Set<string>();
+
+		if (visitIds.length > 0) {
+			const visitRows = await tx
+				.select({
+					id: visits.id,
+					status: visits.status,
+					doctorSummary: visits.doctorSummary,
+				})
+				.from(visits)
+				.where(
+					and(
+						eq(visits.organizationId, organizationId),
+						inArray(visits.id, visitIds),
+					),
+				)
+				.limit(visitIds.length);
+
+			for (const v of visitRows) {
+				visitById.set(v.id, v);
+			}
+
+			const diaryRows = await tx
+				.select({
+					visitId: visitDiaries.visitId,
+					content: visitDiaries.content,
+					treatmentDescription: visitDiaries.treatmentDescription,
+				})
+				.from(visitDiaries)
+				.where(
+					and(
+						eq(visitDiaries.organizationId, organizationId),
+						inArray(visitDiaries.visitId, visitIds),
+					),
+				);
+
+			for (const d of diaryRows) {
+				if (d.content.trim().length > 0 || (d.treatmentDescription?.trim().length ?? 0) > 0) {
+					filledDiaryVisitIds.add(d.visitId);
+				}
+			}
 		}
+
+		const resolvedAlertIds: string[] = [];
+		for (const alert of openAlerts) {
+			const vid = alert.visitId ?? alert.dedupeKey.replace(/^emr_savior_/, "");
+			const visit = visitById.get(vid);
+			const isResolved =
+				!visit ||
+				visit.status === "signed" ||
+				visit.status === "voided" ||
+				(visit.doctorSummary?.trim().length ?? 0) > 0 ||
+				filledDiaryVisitIds.has(vid);
+			if (isResolved) {
+				resolvedAlertIds.push(alert.id);
+			}
+		}
+
+		if (resolvedAlertIds.length > 0) {
+			const updated = await tx
+				.update(proactiveClinicalAlerts)
+				.set({
+					status: "resolved",
+					payloadJson: sql`${proactiveClinicalAlerts.payloadJson} || ${JSON.stringify({
+						resolvedReason: "visit_diary_filled",
+						resolvedAt: now.toISOString(),
+					})}::jsonb`,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(proactiveClinicalAlerts.organizationId, organizationId),
+						inArray(proactiveClinicalAlerts.id, resolvedAlertIds),
+					),
+				)
+				.returning({ id: proactiveClinicalAlerts.id });
+			totalResolved += updated.length;
+		}
+
+		if (openAlerts.length < KEYSET_BATCH_SIZE) break;
+		const nextLastId = openAlerts[openAlerts.length - 1]?.id ?? null;
+		if (!nextLastId || nextLastId === lastId) break;
+		lastId = nextLastId;
 	}
 
-	const visitById = new Map(visitRows.map((v) => [v.id, v]));
-	const resolvedAlertIds: string[] = [];
-
-	for (const alert of openAlerts) {
-		const vid = alert.visitId ?? alert.dedupeKey.replace(/^emr_savior_/, "");
-		const visit = visitById.get(vid);
-		const isResolved =
-			!visit ||
-			visit.status === "signed" ||
-			visit.status === "voided" ||
-			(visit.doctorSummary?.trim().length ?? 0) > 0 ||
-			filledDiaryVisitIds.has(vid);
-		if (isResolved) {
-			resolvedAlertIds.push(alert.id);
-		}
-	}
-
-	if (resolvedAlertIds.length === 0) return 0;
-
-	const updated = await tx
-		.update(proactiveClinicalAlerts)
-		.set({
-			status: "resolved",
-			payloadJson: sql`${proactiveClinicalAlerts.payloadJson} || ${JSON.stringify({
-				resolvedReason: "visit_diary_filled",
-				resolvedAt: now.toISOString(),
-			})}::jsonb`,
-			updatedAt: now,
-		})
-		.where(
-			and(
-				eq(proactiveClinicalAlerts.organizationId, organizationId),
-				inArray(proactiveClinicalAlerts.id, resolvedAlertIds),
-			),
-		)
-		.returning({ id: proactiveClinicalAlerts.id });
-
-	return updated.length;
+	return totalResolved;
 }
 
 /**
@@ -484,7 +533,8 @@ export async function materializeActionTasksInTx(
 		now,
 	);
 
-	// ─── 2. MISSING_EMR_DIARY ────────────────────────────────────────────────
+	// ─── 2. MISSING_EMR_DIARY (incl. >24h overdue escalation) ────────────────
+	const emrLookbackStartUtc = new Date(startUtc.getTime() - EMR_DIARY_LOOKBACK_DAYS * MS_PER_DAY);
 	const draftVisits = await tx
 		.select({
 			visitId: visits.id,
@@ -492,6 +542,7 @@ export async function materializeActionTasksInTx(
 			appointmentId: visits.appointmentId,
 			patientFullName: patients.fullName,
 			doctorUserId: appointments.doctorUserId,
+			createdAt: visits.createdAt,
 		})
 		.from(visits)
 		.leftJoin(patients, eq(visits.patientId, patients.id))
@@ -500,11 +551,12 @@ export async function materializeActionTasksInTx(
 			and(
 				eq(visits.organizationId, organizationId),
 				eq(visits.status, "draft"),
-				gte(visits.createdAt, startUtc),
+				gte(visits.createdAt, emrLookbackStartUtc),
 				lt(visits.createdAt, endUtc),
 				or(isNull(visits.doctorSummary), eq(visits.doctorSummary, "")),
 			),
 		)
+		.orderBy(asc(visits.createdAt))
 		.limit(maxPerDomain);
 
 	const draftVisitIds = draftVisits.map((v) => v.visitId);
@@ -534,13 +586,17 @@ export async function materializeActionTasksInTx(
 	}
 
 	const activeEmrKeys = new Set<string>();
-	const emrRoles = filterRolesForClinicMode(["doctor"], soloMode);
+	const emrCurrentRoles = filterRolesForClinicMode(["doctor"], soloMode);
+	const emrEscalatedRoles = filterRolesForClinicMode(["doctor", "head_doctor"], soloMode);
 	let emrUpserted = 0;
 	for (const v of draftVisits) {
 		if (filledDiarySet.has(v.visitId)) continue;
 		const dedupeKey = `emr_savior_${v.visitId}`;
 		activeEmrKeys.add(dedupeKey);
 		const patientLabel = v.patientFullName?.trim() || "пациента";
+		const ageMs = Math.max(0, now.getTime() - v.createdAt.getTime());
+		const isOverdue24h = ageMs >= MS_PER_DAY;
+		const ageHours = Math.floor(ageMs / MS_PER_HOUR);
 		await upsertTaskAlertInTx(
 			tx,
 			organizationId,
@@ -550,16 +606,23 @@ export async function materializeActionTasksInTx(
 				patientId: v.patientId,
 				appointmentId: v.appointmentId,
 				visitId: v.visitId,
-				severity: "warning",
-				title: "Медкарта приёма не заполнена",
-				message: `Заполните дневник визита для ${patientLabel}, чтобы завершить запись смены.`,
+				severity: isOverdue24h ? "critical" : "warning",
+				title: isOverdue24h
+					? "Просрочена медкарта приёма (>24 ч)"
+					: "Медкарта приёма не заполнена",
+				message: isOverdue24h
+					? `Дневник визита для ${patientLabel} не заполнен уже ${ageHours} ч.`
+					: `Заполните дневник визита для ${patientLabel}, чтобы завершить запись смены.`,
 				payloadJson: {
 					taskCode: "MISSING_EMR_DIARY" satisfies ActionTaskCode,
-					targetRoles: emrRoles,
+					targetRoles: isOverdue24h ? emrEscalatedRoles : emrCurrentRoles,
 					assigneeUserId: v.doctorUserId ?? null,
 					visitId: v.visitId,
 					patientId: v.patientId,
 					appointmentId: v.appointmentId,
+					escalationLevel: isOverdue24h ? "overdue_24h" : "shift_current",
+					visibilityPhase: isOverdue24h ? "escalated" : "realtime",
+					ageHours,
 					actionKind: "open_visit_diary",
 					actionLabel: "Заполнить дневник",
 					canCloseShiftWithoutBlocking: true,
@@ -587,6 +650,9 @@ export async function materializeActionTasksInTx(
 			patientFullName: patients.fullName,
 			doctorUserId: appointments.doctorUserId,
 			startsAt: appointments.startsAt,
+			reason: appointments.reason,
+			comment: appointments.comment,
+			clinicalStage: appointments.clinicalStage,
 		})
 		.from(appointments)
 		.leftJoin(patients, eq(appointments.patientId, patients.id))
@@ -623,6 +689,7 @@ export async function materializeActionTasksInTx(
 	}
 
 	const billedVisitIds = new Set<string>();
+	const hasAnyItemVisitIds = new Set<string>();
 	const pricedVisitIds = new Set<string>();
 	if (apptVisitIds.length > 0) {
 		const invRows = await tx
@@ -668,7 +735,9 @@ export async function materializeActionTasksInTx(
 			if (pay.visitId) billedVisitIds.add(pay.visitId);
 		}
 		for (const item of itemRows) {
-			if (item.visitId && Number(item.priceKopecks) > 0) {
+			if (!item.visitId) continue;
+			hasAnyItemVisitIds.add(item.visitId);
+			if (Number(item.priceKopecks) > 0) {
 				pricedVisitIds.add(item.visitId);
 			}
 		}
@@ -682,10 +751,14 @@ export async function materializeActionTasksInTx(
 	let unbilledUpserted = 0;
 	for (const appt of completedAppts) {
 		const visitId = visitByApptId.get(appt.appointmentId) ?? null;
-		// Only flag unbilled when there is no invoice/paid payment and the visit has priced items
-		if (!visitId || billedVisitIds.has(visitId) || !pricedVisitIds.has(visitId)) {
-			continue;
-		}
+		if (visitId && billedVisitIds.has(visitId)) continue;
+		const hasAnyItems = visitId ? hasAnyItemVisitIds.has(visitId) : false;
+		const hasPricedItems = visitId ? pricedVisitIds.has(visitId) : false;
+		// Explicitly zero-priced treatment items (e.g. warranty checkup) are free and must not alert.
+		if (hasAnyItems && !hasPricedItems) continue;
+		// Completed appointments without priced items tagged as explicit free exam are excluded.
+		if (!hasPricedItems && isExplicitFreeExamAppointment(appt)) continue;
+
 		const dedupeKey = `unbilled_appt_${appt.appointmentId}`;
 		activeUnbilledKeys.add(dedupeKey);
 		const patientLabel = appt.patientFullName?.trim() || "пациента";
@@ -699,14 +772,19 @@ export async function materializeActionTasksInTx(
 				appointmentId: appt.appointmentId,
 				visitId,
 				severity: "warning",
-				title: "Приём завершён без счёта",
-				message: `Выставьте счёт за завершённый приём (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`,
+				title: hasPricedItems
+					? "Приём завершён без счёта"
+					: "Приём завершён без позиций и счёта",
+				message: hasPricedItems
+					? `Выставьте счёт за завершённый приём (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`
+					: `Укажите выполненные услуги или отметьте бесплатный осмотр (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`,
 				payloadJson: {
 					taskCode: "UNBILLED_COMPLETED_VISIT" satisfies ActionTaskCode,
 					targetRoles: billingRoles,
 					visitId,
 					appointmentId: appt.appointmentId,
 					patientId: appt.patientId,
+					hasTreatmentItems: hasAnyItems,
 					actionKind: "open_visit_billing",
 					actionLabel: "Выставить счёт",
 					canCloseShiftWithoutBlocking: true,

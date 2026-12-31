@@ -1357,6 +1357,8 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 			measuredDistanceToCanalMm: SAFETY_HALO_NERVE_CLEARANCE_MM - 0.01,
 		});
 		assert.equal(nerveBelow.verdict, "critical_proximity");
+		assert.equal(nerveBelow.recommendedSleeveHeightMm, null);
+		assert.equal(nerveBelow.recommendedOffsetMm, null);
 		assert.equal(nerveBelow.ghostCorrection?.recommendedLengthMm, 8.5);
 		assert.ok(
 			nerveBelow.cautionPointsRu.some((p) =>

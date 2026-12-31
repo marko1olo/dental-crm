@@ -40,9 +40,66 @@ import {
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
+import { materializeOrganizationActionTasks } from "../tasks/actionTaskMaterializer.js";
 import { ensureAuditQuarterPartitions } from "./auditPartitionLifecycle.js";
 
 const registryLogger = createApiLogger("daemonJobRegistry");
+
+export const ACTION_TASK_MATERIALIZE_INTERVAL_MS = 10 * 60_000;
+export const ACTION_TASK_LOW_SPEC_INTERVAL_MS = 30 * 60_000;
+
+export function resolveActionTaskMaterializeIntervalMs(
+	env: NodeJS.ProcessEnv = process.env,
+): number {
+	return env.DENTE_LOW_SPEC === "1"
+		? ACTION_TASK_LOW_SPEC_INTERVAL_MS
+		: ACTION_TASK_MATERIALIZE_INTERVAL_MS;
+}
+
+export interface ActionTaskMaterializationTickResult {
+	readonly organizationsProcessed: number;
+	readonly failedOrganizations: number;
+	readonly intervalMs: number;
+}
+
+export async function runActionTaskMaterializationTick(options?: {
+	readonly organizationId?: string | undefined;
+	readonly now?: Date | undefined;
+	readonly shouldStop?: (() => boolean) | undefined;
+}): Promise<ActionTaskMaterializationTickResult> {
+	const now = options?.now ?? new Date();
+	const intervalMs = resolveActionTaskMaterializeIntervalMs();
+	const orgIds = options?.organizationId
+		? [options.organizationId]
+		: await listActiveOrganizationIds();
+
+	let organizationsProcessed = 0;
+	let failedOrganizations = 0;
+
+	for (const orgId of orgIds) {
+		if (options?.shouldStop?.()) break;
+		try {
+			await materializeOrganizationActionTasks(orgId, { now });
+			organizationsProcessed += 1;
+		} catch (err: unknown) {
+			failedOrganizations += 1;
+			registryLogger.warn(
+				{ err: safeLogError(err), organizationId: orgId },
+				"[action_task_materializer] Failed to materialize tasks for organization",
+			);
+		}
+		await new Promise<void>((resolve) => {
+			setImmediate(resolve);
+		});
+	}
+
+	return {
+		organizationsProcessed,
+		failedOrganizations,
+		intervalMs,
+	};
+}
 
 export type DaemonJobName =
 	| "audit_partition_lifecycle"
@@ -90,6 +147,8 @@ export interface DaemonSchedulerOptions {
 	enableRevenueAutopilot?: boolean | undefined;
 	enableSyncWatermarkMaintenance?: boolean | undefined;
 	syncWatermarkMaintenanceIntervalMs?: number | undefined;
+	enableActionTaskMaterializer?: boolean | undefined;
+	actionTaskMaterializeIntervalMs?: number | undefined;
 	advisoryLockPool?: AdvisoryLockPool | undefined;
 	logger?:
 		| FastifyBaseLogger

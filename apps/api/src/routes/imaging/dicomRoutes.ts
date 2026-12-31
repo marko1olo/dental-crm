@@ -28,12 +28,17 @@ import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import * as schema from "../../db/schema.js";
-import { and, eq, inArray, desc, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { mapImagingStudy } from "../../db/imaging/imagingMappers.js";
+import {
+	mirrorBoundStudyToXrayScansInTx,
+	resolveCanonicalPatientInTx,
+} from "../../db/imaging/imagingStudyBinding.js";
 import { recordStudySanpinDose } from "../../services/dicom/ingest/metadataParser.js";
 import { resolveUnmatchedImagingTaskInTx } from "../../services/tasks/actionTaskMaterializer.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
+import { ensureClinicalImagingAccess, inferMimeTypeFromStoragePath } from "./imagingHelpers.js";
 
 async function rejectDoctorImagingAction(
 	organizationId: string,
@@ -97,14 +102,32 @@ function isDaemonOwnedByOtherTenant(
 	return Boolean(status.defaultOrganizationId && status.defaultOrganizationId !== organizationId);
 }
 
+interface DaemonBindingCounts {
+	readonly autoBoundCount: number;
+	readonly pendingReviewCount: number;
+	readonly unassignedCount: number;
+}
+
+const ZERO_BINDING_COUNTS: DaemonBindingCounts = {
+	autoBoundCount: 0,
+	pendingReviewCount: 0,
+	unassignedCount: 0,
+};
+
 function sanitizeDaemonStatusForTenant(
 	status: DicomCrawlerDaemonStatus,
 	organizationId: string,
+	bindingCounts: DaemonBindingCounts = ZERO_BINDING_COUNTS,
 ): DicomCrawlerDaemonStatus {
 	if (!isDaemonOwnedByOtherTenant(status, organizationId)) {
 		return {
 			...status,
 			defaultOrganizationId: status.defaultOrganizationId ?? null,
+			watchPaths: status.watchPaths ?? status.scannedDirectories,
+			pollIntervalMinutes: status.pollIntervalMinutes ?? 15,
+			autoBoundCount: bindingCounts.autoBoundCount,
+			pendingReviewCount: bindingCounts.pendingReviewCount,
+			unassignedCount: bindingCounts.unassignedCount,
 		};
 	}
 	return {
@@ -122,6 +145,11 @@ function sanitizeDaemonStatusForTenant(
 		totalJunkFilesSkipped: 0,
 		totalJunkBytesFiltered: 0,
 		scannedDirectories: [],
+		watchPaths: [],
+		pollIntervalMinutes: 15,
+		autoBoundCount: bindingCounts.autoBoundCount,
+		pendingReviewCount: bindingCounts.pendingReviewCount,
+		unassignedCount: bindingCounts.unassignedCount,
 		discoveredStudies: [],
 		errors: [],
 	};
@@ -136,11 +164,39 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/status",
 		permission: DICOM_READ_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, reply }) => {
+		handler: async ({ organizationId, tx, reply }) => {
+			const bindingRows = await tx
+				.select({
+					bindingStatus: schema.imagingStudies.bindingStatus,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(schema.imagingStudies)
+				.where(
+					and(
+						eq(schema.imagingStudies.organizationId, organizationId),
+						ne(schema.imagingStudies.status, "failed"),
+					),
+				)
+				.groupBy(schema.imagingStudies.bindingStatus);
+
+			let autoBoundCount = 0;
+			let pendingReviewCount = 0;
+			let unassignedCount = 0;
+			for (const row of bindingRows) {
+				const cnt = Number(row.count ?? 0);
+				if (row.bindingStatus === "auto_bound") autoBoundCount += cnt;
+				else if (row.bindingStatus === "pending_review") pendingReviewCount += cnt;
+				else if (row.bindingStatus === "unassigned") unassignedCount += cnt;
+			}
+
 			const status = dicomCrawlerDaemon.getStatus();
 			return reply.send({
 				success: true,
-				status: sanitizeDaemonStatusForTenant(status, organizationId),
+				status: sanitizeDaemonStatusForTenant(status, organizationId, {
+					autoBoundCount,
+					pendingReviewCount,
+					unassignedCount,
+				}),
 			});
 		},
 	});
@@ -428,6 +484,9 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		authOptions: DICOM_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
+		if (!ensureClinicalImagingAccess(principal, request, reply, "привязке снимка к пациенту")) {
+			return;
+		}
 		const schemaBody = z
 			.object({
 				studyId: z.string().uuid(),
@@ -446,11 +505,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 
 		const { studyId, patientId } = parsed.data;
 
-		const [patient] = await tx
-			.select({ id: schema.patients.id, fullName: schema.patients.fullName })
-			.from(schema.patients)
-			.where(and(eq(schema.patients.organizationId, organizationId), eq(schema.patients.id, patientId)))
-			.limit(1);
+		const patient = await resolveCanonicalPatientInTx(tx, organizationId, patientId);
 
 		if (!patient) {
 			return reply.code(404).send({
@@ -463,6 +518,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			.update(schema.imagingStudies)
 			.set({
 				patientId: patient.id,
+				status: "available",
 				bindingStatus: "manual_bound",
 				bindingConfidence: 100,
 				aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
@@ -477,12 +533,22 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
+		const mappedStudy = mapImagingStudy(updatedStudy, patient.fullName);
+
+		await mirrorBoundStudyToXrayScansInTx(
+			tx,
+			organizationId,
+			mappedStudy,
+			patient.id,
+			inferMimeTypeFromStoragePath(mappedStudy.storagePath),
+		);
+
 		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");
 
 		await recordStudySanpinDose(
 			organizationId,
 			patient.id,
-			mapImagingStudy(updatedStudy, patient.fullName),
+			mappedStudy,
 			principal?.userId ?? null,
 			tx,
 		);
