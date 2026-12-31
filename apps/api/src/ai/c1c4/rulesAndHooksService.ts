@@ -8,7 +8,7 @@ import {
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { agentRules, clinicAgentHooks } from "../../db/schema.js";
+import { agentRules, agentSkills, clinicAgentHooks } from "../../db/schema.js";
 
 export interface EffectiveRuleItem {
 	id: string | null;
@@ -88,17 +88,17 @@ export async function listEffectiveRulesForContext(input: {
 			) {
 				continue;
 			}
-			if (row.layer === "branch" && input.branchId && row.scopeId !== input.branchId) {
+			if (row.layer === "branch" && (!input.branchId || row.scopeId !== input.branchId)) {
 				continue;
 			}
 			if (
 				row.layer === "role" &&
-				input.userRole &&
-				row.scopeId?.toLowerCase() !== input.userRole.toLowerCase()
+				(!input.userRole ||
+					row.scopeId?.trim().toLowerCase() !== input.userRole.trim().toLowerCase())
 			) {
 				continue;
 			}
-			if (row.layer === "user" && input.userId && row.scopeId !== input.userId) {
+			if (row.layer === "user" && (!input.userId || row.scopeId !== input.userId)) {
 				continue;
 			}
 			const layer =
@@ -265,6 +265,33 @@ export async function listClinicAgentHooks(input: {
 	return input.tx ? run(input.tx) : withTenantReadCtx(input.organizationId, run);
 }
 
+async function assertHookSkillBelongsToOrg(
+	tx: TenantDb,
+	organizationId: string,
+	actionSkillId: string | null | undefined,
+): Promise<void> {
+	if (!actionSkillId) {
+		return;
+	}
+	const [skill] = await tx
+		.select({ id: agentSkills.id })
+		.from(agentSkills)
+		.where(
+			and(
+				eq(agentSkills.id, actionSkillId),
+				eq(agentSkills.organizationId, organizationId),
+			),
+		)
+		.limit(1);
+	if (!skill) {
+		throw new RuleAndHookValidationError(
+			400,
+			"ERR_HOOK_SKILL_NOT_FOUND",
+			"Указанный навык не найден в текущей организации.",
+		);
+	}
+}
+
 export async function createClinicAgentHook(input: {
 	organizationId: string;
 	actorUserId?: string | null | undefined;
@@ -272,6 +299,11 @@ export async function createClinicAgentHook(input: {
 	tx?: TenantDb | undefined;
 }) {
 	const run = async (tx: TenantDb) => {
+		await assertHookSkillBelongsToOrg(
+			tx,
+			input.organizationId,
+			input.payload.actionSkillId,
+		);
 		const [inserted] = await tx
 			.insert(clinicAgentHooks)
 			.values({
@@ -299,6 +331,13 @@ export async function patchClinicAgentHook(input: {
 	tx?: TenantDb | undefined;
 }) {
 	const run = async (tx: TenantDb) => {
+		if (input.payload.actionSkillId !== undefined) {
+			await assertHookSkillBelongsToOrg(
+				tx,
+				input.organizationId,
+				input.payload.actionSkillId,
+			);
+		}
 		const [updated] = await tx
 			.update(clinicAgentHooks)
 			.set({
@@ -341,6 +380,20 @@ export interface HookEvaluationResult {
 	triggeredHookIds: string[];
 }
 
+function matchesHookPattern(targetLower: string, rawMatcher: string): boolean {
+	const matcherLower = rawMatcher.trim().toLowerCase();
+	if (!matcherLower) return false;
+	if (matcherLower === "*") return true;
+	if (!matcherLower.includes("*")) {
+		return targetLower === matcherLower;
+	}
+	const escapedParts = matcherLower
+		.split("*")
+		.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+	const wildcardRe = new RegExp(`^${escapedParts.join(".*")}$`);
+	return wildcardRe.test(targetLower);
+}
+
 export async function evaluateAgentHooks(input: {
 	organizationId: string;
 	hookEvent: AgentHookEvent;
@@ -369,11 +422,7 @@ export async function evaluateAgentHooks(input: {
 
 	for (const hook of hooks) {
 		if (!hook.isEnabled) continue;
-		const matcherLower = hook.matcherToolOrTopic.trim().toLowerCase();
-		const matches =
-			matcherLower === "*" ||
-			targetLower === matcherLower ||
-			targetLower.includes(matcherLower);
+		const matches = matchesHookPattern(targetLower, hook.matcherToolOrTopic);
 		if (!matches) continue;
 
 		triggeredHookIds.push(hook.id);

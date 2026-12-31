@@ -48,6 +48,7 @@ export const FROZEN_CORE_WEB_NAMES = [
 	"read_skill",
 	"crm_discover",
 	"crm_call",
+	"crm_call_batch",
 	"mcp_gateway",
 ] as const;
 
@@ -650,6 +651,30 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 					idempotencyKey: { type: "string" },
 				},
 				required: ["domain", "action", "args"],
+				additionalProperties: false,
+			},
+		),
+		crm_call_batch: freezeToolDefinition(
+			"crm_call_batch",
+			"Что: пакет чтений. Когда: до 6 чтений. Не когда: мутации. Пример: {\"calls\":[{\"domain\":\"billing\",\"action\":\"get_patient_billing\",\"args\":{}}]}.",
+			{
+				type: "object",
+				properties: {
+					calls: {
+						type: "array",
+						items: {
+							type: "object",
+							properties: {
+								domain: { type: "string", enum: [...DOMAIN_ENUM] },
+								action: { type: "string" },
+								args: { type: "object" },
+							},
+							required: ["domain", "action", "args"],
+							additionalProperties: false,
+						},
+					},
+				},
+				required: ["calls"],
 				additionalProperties: false,
 			},
 		),

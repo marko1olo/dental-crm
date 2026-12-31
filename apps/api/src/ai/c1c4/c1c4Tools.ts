@@ -11,7 +11,46 @@ import {
 import { z } from "zod";
 import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/index.js";
-import { zodToJsonSchema, type DentalToolEntry } from "../dentalTools/types.js";
+import { zodToJsonSchema, type DentalToolContext, type DentalToolEntry } from "../dentalTools/types.js";
+
+async function assertAgentWritePermission(
+	context: DentalToolContext,
+	messageRu: string,
+): Promise<void> {
+	const rawRole = context.userRole?.trim().toLowerCase() ?? "";
+	if (
+		rawRole === "owner" ||
+		rawRole === "system_admin" ||
+		(context.clinicMode === "solo_doctor" && rawRole === "doctor")
+	) {
+		return;
+	}
+	if (rawRole !== "") {
+		const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+		if (roleHasPermissionWithOverrides(rawRole, "agent.write", overrides)) {
+			return;
+		}
+	}
+	throw new McpSecurityError(403, "ERR_AGENT_FORBIDDEN", messageRu);
+}
+
+async function assertVisibleMcpServerForContext(
+	context: DentalToolContext,
+	serverSlug: string,
+): Promise<void> {
+	const servers = await listAutoWiredMcpServers({
+		organizationId: context.organizationId,
+		userRole: context.userRole,
+		branchId: context.branchId,
+	});
+	if (!servers.some((s) => s.slug === serverSlug)) {
+		throw new McpSecurityError(
+			403,
+			"ERR_MCP_FORBIDDEN",
+			`MCP сервер '${serverSlug}' недоступен для текущей роли или филиала.`,
+		);
+	}
+}
 import { McpSecurityError } from "./mcpClientPool.js";
 import {
 	callMcpToolOnHub,
@@ -119,6 +158,10 @@ export const runSkillScriptTool: DentalToolEntry<
 		},
 	},
 	async handler(args, context) {
+		await assertAgentWritePermission(
+			context,
+			"Запуск скриптов навыков доступен только ролям с правом изменения настроек ассистента.",
+		);
 		return runBuiltinSkillScript({
 			organizationId: context.organizationId,
 			userId: context.userId,
@@ -151,6 +194,10 @@ export const upsertAgentSkillTool: DentalToolEntry<
 		},
 	},
 	async handler(args, context) {
+		await assertAgentWritePermission(
+			context,
+			"Создание и изменение навыков ассистента недоступно для текущей роли.",
+		);
 		return upsertCustomAgentSkill({
 			organizationId: context.organizationId,
 			actorUserId: context.userId ?? null,
@@ -179,6 +226,10 @@ export const proposeAgentRuleTool: DentalToolEntry<
 		},
 	},
 	async handler(args, context) {
+		await assertAgentWritePermission(
+			context,
+			"Создание правил ассистента недоступно для текущей роли.",
+		);
 		return createAgentRule({
 			organizationId: context.organizationId,
 			actorUserId: context.userId ?? null,
@@ -223,6 +274,10 @@ export const manageAgentHooksTool: DentalToolEntry<
 		if (!args.hook) {
 			throw new Error("Для создания хука требуется поле hook.");
 		}
+		await assertAgentWritePermission(
+			context,
+			"Создание хуков ассистента недоступно для текущей роли.",
+		);
 		const created = await createClinicAgentHook({
 			organizationId: context.organizationId,
 			actorUserId: context.userId ?? null,
@@ -396,6 +451,11 @@ export const callMcpTool: DentalToolEntry<typeof callMcpToolInputSchema> = {
 		},
 	},
 	async handler(args, context) {
+		await assertAgentWritePermission(
+			context,
+			"Вызов инструментов внешнего MCP-сервера недоступен для текущей роли.",
+		);
+		await assertVisibleMcpServerForContext(context, args.serverSlug);
 		return callMcpToolOnHub({
 			organizationId: context.organizationId,
 			slug: args.serverSlug,
@@ -470,6 +530,7 @@ export const readMcpResourceTool: DentalToolEntry<typeof readMcpResourceSchema> 
 			},
 		},
 		async handler(args, context) {
+			await assertVisibleMcpServerForContext(context, args.serverSlug);
 			return readMcpResourceOnHub({
 				organizationId: context.organizationId,
 				slug: args.serverSlug,
@@ -504,6 +565,7 @@ export const getMcpPromptTool: DentalToolEntry<typeof getMcpPromptSchema> = {
 		},
 	},
 	async handler(args, context) {
+		await assertVisibleMcpServerForContext(context, args.serverSlug);
 		return getMcpPromptOnHub({
 			organizationId: context.organizationId,
 			slug: args.serverSlug,
@@ -563,6 +625,13 @@ export const registerOrTestMcpServerTool: DentalToolEntry<
 		if (args.action === "register") {
 			if (!args.serverConfig) {
 				throw new Error("Для регистрации требуется serverConfig.");
+			}
+			if (args.serverConfig.slug !== args.slug) {
+				throw new McpSecurityError(
+					400,
+					"ERR_MCP_SLUG_MISMATCH",
+					`Код сервера в аргументе slug ('${args.slug}') не совпадает с serverConfig.slug ('${args.serverConfig.slug}').`,
+				);
 			}
 			const saved = await createOrUpsertMcpServer({
 				organizationId: context.organizationId,

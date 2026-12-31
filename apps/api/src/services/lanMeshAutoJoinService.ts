@@ -80,6 +80,8 @@ export interface JoinedNodeRecord {
 	readonly meshToken: string;
 }
 
+export type PublicJoinedNodeSummary = Omit<JoinedNodeRecord, "meshToken">;
+
 export interface RateLimitEntry {
 	failedAttempts: number;
 	lastFailedAt: number;
@@ -271,8 +273,9 @@ export class LanMeshAutoJoinService {
 		// Mobile QR protocol URI: dente://pair?...
 		const qrPayload = `dente://pair?origin=${encodeURIComponent(lanHttpsOrigin)}&ip=${encodeURIComponent(ip)}&port=${httpsPort}&pin=${this.currentPin}&clinicId=${encodeURIComponent(this.clinicId)}&nodeId=${encodeURIComponent(this.masterNodeId)}&token=${encodeURIComponent(this.currentToken)}&exp=${this.currentExpiresAt}`;
 
-		// Canonical HTTPS LAN link preserving stable browser Origin & local storage outbox (MINE-26)
-		const httpPairUrl = `${lanHttpsOrigin}/?pair_pin=${this.currentPin}&clinic_id=${encodeURIComponent(this.clinicId)}&master_ip=${encodeURIComponent(ip)}&https_port=${httpsPort}`;
+		// Canonical HTTPS LAN link preserving stable browser Origin & local storage outbox (MINE-26).
+		// Credentials live in #fragment so PIN never leaks into HTTP access logs or Referer headers.
+		const httpPairUrl = `${lanHttpsOrigin}/#pair_pin=${this.currentPin}&clinic_id=${encodeURIComponent(this.clinicId)}&master_ip=${encodeURIComponent(ip)}&https_port=${httpsPort}`;
 
 		return {
 			pin: this.currentPin,
@@ -406,10 +409,8 @@ export class LanMeshAutoJoinService {
 			};
 		}
 
-		// 5. Successful authentication: reset rate limit for this IP and global counter
+		// 5. Successful authentication: reset ONLY this client IP's rate limit (never wipe global spray counters)
 		this.resetRateLimitForIp(clientIp);
-		this.consecutiveFailedAttemptsAllIps = 0;
-		this.globalLockedUntil = 0;
 
 		// 6. Assign node ID, role, and generate session mesh token
 		const assignedNodeId = request.nodeId?.trim() || `tablet-${crypto.randomUUID().slice(0, 8)}`;
@@ -505,10 +506,13 @@ export class LanMeshAutoJoinService {
 		httpPairUrl: string;
 		activeSubnetsCount: number;
 		joinedPeersCount: number;
-		joinedPeers: JoinedNodeRecord[];
+		joinedPeers: PublicJoinedNodeSummary[];
 	} {
 		const pinInfo = this.getActivePinInfo();
 		const scanResult = scanClinicSubnets();
+		const sanitizedPeers: PublicJoinedNodeSummary[] = this.joinedNodes
+			.values()
+			.map(({ meshToken: _redacted, ...summary }) => summary);
 
 		return {
 			clinicId: this.clinicId,
@@ -528,7 +532,7 @@ export class LanMeshAutoJoinService {
 			httpPairUrl: pinInfo.httpPairUrl,
 			activeSubnetsCount: scanResult.clinicSubnets.length,
 			joinedPeersCount: this.joinedNodes.size,
-			joinedPeers: this.joinedNodes.values(),
+			joinedPeers: sanitizedPeers,
 		};
 	}
 

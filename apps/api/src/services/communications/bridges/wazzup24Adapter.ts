@@ -185,7 +185,7 @@ export class Wazzup24Adapter implements IMessengerBridgeAdapter {
 		input: Wazzup24ConfigureWebhooksInput,
 	): Promise<Wazzup24ConfigureWebhooksResult> {
 		const urlCheck = await validateExternalHttpUrl(input.webhooksUri, {
-			allowPrivateLan: this.config.transport?.allowTestLoopback === true,
+			allowTestLoopback: this.config.transport?.allowTestLoopback === true,
 			explicitAllowedHosts: this.config.transport?.explicitAllowedHosts,
 		});
 		if (!urlCheck.valid || !urlCheck.normalizedUrl) {

@@ -19,6 +19,7 @@ import { getLanMeshService } from "../../services/lanMeshService.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
+	lanAdminWriteAuthOptions,
 	lanAuthOptions,
 	lanReadPermission,
 	lanWritePermission,
@@ -216,8 +217,14 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				const payload: Record<string, unknown> = isRecord(m.payload)
 					? m.payload
 					: { value: m.payload };
-				const action: "create" | "update" | "delete" =
-					m.action === "delete" ? "delete" : m.action === "create" ? "create" : "update";
+				if (m.action !== "create" && m.action !== "update" && m.action !== "delete") {
+					return reply.code(400).send({
+						ok: false,
+						error: "InvalidMutationAction",
+						message: `Недопустимое действие мутации: ${String(m.action)}`,
+					});
+				}
+				const action: "create" | "update" | "delete" = m.action;
 				envelopes.push({
 					mutationId: m.id,
 					idempotencyKey: m.idempotencyKey,
@@ -368,8 +375,8 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				for (const res of gatewayRes.results) {
 					results.push(res);
 				}
-			} else {
-				// Fallback in-memory CRDT resolution if offline without DB
+			} else if (reqData.mutations.length > 0) {
+				// Fallback in-memory CRDT resolution only when mutations are present and DB result is unavailable
 				const allVectors = meshService.getVectorClockEngine().getAllVectors();
 				const localVectorClock: Record<string, number> = { [responderNodeId]: 1 };
 				for (const v of allVectors) {
@@ -415,7 +422,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/lan/p2p/dispatch",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		handler: async ({ organizationId, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });

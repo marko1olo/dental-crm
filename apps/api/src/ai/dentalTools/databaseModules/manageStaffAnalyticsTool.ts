@@ -35,6 +35,7 @@ import { calculateChairUtilization } from "../../../routes/analytics/utilization
 import { fetchDoctorPayrollDataset } from "../../../routes/payrollModules/payrollDatasetQuery.js";
 import { closeSettlementPeriodInDb } from "../../../routes/payrollSettlementDbQueries.js";
 import {
+	computePayrollPeriodKey,
 	fetchActiveDoctorProfiles,
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
@@ -135,6 +136,7 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		doctorId: z.string().uuid(),
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		advancePayoutKopecks: z.number().int().min(0).optional(),
 		idempotencyKey: z.string().uuid().optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
@@ -143,6 +145,7 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		doctorId: z.string().uuid(),
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		advancePayoutKopecks: z.number().int().min(0).optional(),
 		idempotencyKey: z.string().uuid().optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
@@ -293,16 +296,33 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "send_staff_chat_message": {
-			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read");
-			if (permDenied) return permDenied;
+			const role = effectiveUserRole(context);
+			if (!role) {
+				return buildForbiddenOutcome("Роль сотрудника не определена.");
+			}
+			const chatOverrides = await fetchRoleMatrixOverrides(orgId);
+			const canWriteStaffChat =
+				roleHasPermissionWithOverrides(role, "schedule.write", chatOverrides) ||
+				roleHasPermissionWithOverrides(role, "communications.write", chatOverrides);
+			if (!canWriteStaffChat) {
+				return buildForbiddenOutcome(
+					"Недостаточно прав для отправки сообщений во внутренний чат сотрудников.",
+				);
+			}
+			if (!context.userId) {
+				return buildForbiddenOutcome(
+					"Для отправки сообщения требуется личная авторизация сотрудника.",
+				);
+			}
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
 				context,
 				`отправка сообщения в чат сотрудников (#${args.channelSlug})`,
 			);
 			if (guard) return guard;
+			const senderUserId = context.userId;
 			return withTenantWriteCtx(orgId, async (tx) => {
-				let [channel] = await tx
+				const [channel] = await tx
 					.select()
 					.from(staffChatChannels)
 					.where(
@@ -313,35 +333,28 @@ export async function handleManageStaffAnalytics(
 					)
 					.limit(1);
 				if (!channel) {
-					[channel] = await tx
-						.insert(staffChatChannels)
-						.values({
-							organizationId: orgId,
-							slug: args.channelSlug,
-							name: args.channelSlug === "general" ? "Общий чат" : args.channelSlug,
-							type: "channel",
-							isDefault: args.channelSlug === "general",
-						})
-						.returning();
+					return buildNotFoundOutcome(
+						`Канал чата сотрудников «#${args.channelSlug}» не найден.`,
+					);
 				}
-				if (!channel) return buildNotFoundOutcome("Не удалось открыть канал чата сотрудников.");
-				let senderName = "Сотрудник";
-				if (context.userId) {
-					const [u] = await tx
-						.select({ fullName: users.fullName })
-						.from(users)
-						.where(and(eq(users.id, context.userId), eq(users.organizationId, orgId)))
-						.limit(1);
-					if (u?.fullName) senderName = u.fullName;
+				const [senderUser] = await tx
+					.select({ fullName: users.fullName, isActive: users.isActive })
+					.from(users)
+					.where(and(eq(users.id, senderUserId), eq(users.organizationId, orgId)))
+					.limit(1);
+				if (!senderUser || !senderUser.isActive || !senderUser.fullName.trim()) {
+					return buildForbiddenOutcome(
+						"Не удалось подтвердить активную учётную запись отправителя.",
+					);
 				}
 				const [msg] = await tx
 					.insert(staffChatMessages)
 					.values({
 						organizationId: orgId,
 						channelId: channel.id,
-						senderUserId: context.userId ?? null,
-						senderName,
-						senderRole: effectiveUserRole(context) ?? "doctor",
+						senderUserId,
+						senderName: senderUser.fullName.trim(),
+						senderRole: role,
 						messageType: "text",
 						content: args.content,
 						urgency: args.urgency,
@@ -533,6 +546,7 @@ export async function handleManageStaffAnalytics(
 						specialtyId: doc.specialtyId,
 						periodStartIso: fromStr.slice(0, 10),
 						periodEndIso: toStr.slice(0, 10),
+						clinicTimezone: tz,
 						services: enriched,
 						customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
 						categoryRates: commCtx.categoryRatesMap,
@@ -542,7 +556,9 @@ export async function handleManageStaffAnalytics(
 						taxRegime: doc.taxRegime,
 						refundDeductions: dataset.refundDeductions,
 						unallocatedLabKop: dataset.unallocatedLabKop,
-						priorDebtCarryOverKop: dataset.priorDebtCarryOverKop,
+						priorDebtCarryOverKop:
+							(dataset.priorDebtCarryOverKop ?? 0) + (dataset.pendingClawbackKop ?? 0),
+						cumulativeYtdGrossKop: dataset.cumulativeYtdGrossKop ?? 0,
 					});
 					summaries.push({
 						doctorId: doc.id,
@@ -576,11 +592,12 @@ export async function handleManageStaffAnalytics(
 			const isPayout = args.action === "payout_payroll";
 			const payrollDenied = await checkToolPermissionWithOverrides(context, "payroll.read");
 			if (payrollDenied) return payrollDenied;
+			// PERMISSIONS не содержит payroll.write — требуем связку payroll.read + finance.write для начисления и выплаты.
+			const finDenied = await checkToolPermissionWithOverrides(context, "finance.write");
+			if (finDenied) return finDenied;
 			if (isPayout) {
 				const staffDenied = checkCashboxStaffAllowed(context, "выплата зарплаты");
 				if (staffDenied) return staffDenied;
-				const finDenied = await checkToolPermissionWithOverrides(context, "finance.write");
-				if (finDenied) return finDenied;
 			}
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -595,6 +612,7 @@ export async function handleManageStaffAnalytics(
 				const tz = await resolveClinicTimeZone(tx, orgId);
 				const fromStr = args.fromDate ?? formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86_400_000), tz);
 				const toStr = args.toDate ?? formatDateIsoInTimeZone(new Date(), tz);
+				const periodKey = computePayrollPeriodKey(fromStr, toStr);
 				const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, tz);
 				const docs = await fetchActiveDoctorProfiles(orgId, tx);
 				const doc = docs.find((d) => d.id === args.doctorId);
@@ -620,28 +638,42 @@ export async function handleManageStaffAnalytics(
 					),
 				}));
 				const isRental = doc.payoutModel === "chair_rental";
+				// В PG18 отсутствует отдельная таблица выданных авансов ЗП (см. staffOffboardingSummary.ts:12);
+				// учитывается явно переданный advancePayoutKopecks + реальный долг/pendingClawbackKop из БД.
+				const advancePayoutKop = args.advancePayoutKopecks ?? 0;
 				const calc = calculateDoctorPeriodPayroll({
 					doctorId: doc.id,
 					doctorName: doc.name,
 					specialtyId: doc.specialtyId,
 					periodStartIso: fromStr.slice(0, 10),
 					periodEndIso: toStr.slice(0, 10),
+					clinicTimezone: tz,
 					services: enriched,
 					customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
 					categoryRates: commCtx.categoryRatesMap,
 					payoutModel: isRental ? "chair_rental" : "percentage",
 					chairRentalKop: isRental ? dataset.shiftsCount * doc.defaultShiftRateKop : 0,
-					advancePayoutKop: 0,
+					advancePayoutKop,
 					taxRegime: doc.taxRegime,
 					refundDeductions: dataset.refundDeductions,
 					unallocatedLabKop: dataset.unallocatedLabKop,
-					priorDebtCarryOverKop: dataset.priorDebtCarryOverKop,
+					priorDebtCarryOverKop:
+						(dataset.priorDebtCarryOverKop ?? 0) + (dataset.pendingClawbackKop ?? 0),
+					cumulativeYtdGrossKop: dataset.cumulativeYtdGrossKop ?? 0,
 				});
+				const totalAccruedKop = calc.grossPayoutBeforeTaxKop;
+				const ndflKop = calc.ndflTaxKop ?? calc.ndfl13TaxKop ?? 0;
+				const chairRentalKop = calc.chairRentalKop || 0;
+				const serviceSalaryKop = calc.serviceSalaryPriceKop ?? 0;
+				const priorDebtDeductedKop = calc.priorDebtDeductedKop ?? 0;
+				const payoutKop =
+					calc.signedNetBalanceKop ??
+					(calc.mainPayoutKop ?? calc.netPayoutToDoctorKop);
 				const closed = await closeSettlementPeriodInDb(
 					{
 						organizationId: orgId,
 						doctorId: doc.id,
-						periodKey: fromStr.slice(0, 7),
+						periodKey,
 						fromDate,
 						toDate,
 						payoutModel: isRental ? "chair_rental" : "percentage",
@@ -650,8 +682,13 @@ export async function handleManageStaffAnalytics(
 						materialsCostKopecks: calc.totalMaterialDeductionsKop,
 						netBaseRevenueKopecks: calc.totalNetBaseKop,
 						categoryPercent: commCtx.basePercent ?? doc.commissionPercent,
-						totalAccruedKopecks: calc.netPayoutToDoctorKop,
-						netPayoutKopecks: calc.mainPayoutKop ?? calc.netPayoutToDoctorKop,
+						calculatedPieceworkKopecks: totalAccruedKop,
+						fixedSalaryKopecks: chairRentalKop,
+						serviceSalaryPriceKopecks: serviceSalaryKop,
+						penaltiesTotalKopecks: priorDebtDeductedKop,
+						totalAccruedKopecks: totalAccruedKop,
+						ndfl13Kopecks: ndflKop,
+						netPayoutKopecks: payoutKop,
 						laborCode137DeferredKopecks: calc.laborCode137DeferredKop ?? 0,
 						negativeCarryOverKopecks: calc.negativeCarryOverKop ?? 0,
 						markPaid: isPayout,
@@ -659,20 +696,20 @@ export async function handleManageStaffAnalytics(
 					},
 					tx,
 				);
-				const payoutKop = calc.mainPayoutKop ?? calc.netPayoutToDoctorKop;
 				return {
 					success: true,
 					statementId: closed.statementId,
 					doctorId: doc.id,
 					doctorName: doc.name,
-					periodKey: fromStr.slice(0, 7),
+					periodKey,
 					markPaid: isPayout,
+					advancePayoutKopecks: advancePayoutKop,
 					netPayoutKopecks: String(payoutKop),
 					netPayoutFormatted: formatMoney(payoutKop).formatted,
 					replayed: closed.replayed === true,
 					message: isPayout
-						? `Зарплата врачу ${doc.name} за ${fromStr.slice(0, 7)} выплачена: ${formatMoney(payoutKop).formatted}.`
-						: `Ведомость врачу ${doc.name} за ${fromStr.slice(0, 7)} начислена: ${formatMoney(payoutKop).formatted}.`,
+						? `Зарплата врачу ${doc.name} за ${periodKey} выплачена: ${formatMoney(payoutKop).formatted}.`
+						: `Ведомость врачу ${doc.name} за ${periodKey} начислена: ${formatMoney(payoutKop).formatted}.`,
 				};
 			});
 		}

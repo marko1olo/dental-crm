@@ -25,7 +25,19 @@ import {
 import { registerChunkedUploadRoutes } from "../routes/imaging/chunkedUploadRoutes.js";
 import { registerSyncRoutes } from "../routes/sync/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER, resolveIdentityFromTokens } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	resolveIdentityFromTokens,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
+import { organizations, users } from "../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 import {
 	getLanDiscoveryUdpSocket,
 	getPublicLanDiscoverySummary,
@@ -124,7 +136,17 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 	});
 
 	it("4. POST /api/lan/p2p/dispatch broadcasts LAN_P2P_EVENT via wsBroker.broadcastToOrganization", async () => {
-		const orgId = "22222222-3333-4444-5555-666666666666";
+		const orgId = fixtureUuid(`lanPart11-p2p-${process.pid}`, 1);
+		const ownerId = fixtureUuid(`lanPart11-p2p-${process.pid}`, 10);
+		await purgeFixtureOrganizations([orgId]);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({ id: orgId, name: "Part11 P2P Org" }).onConflictDoNothing();
+			await tx.insert(users).values({ id: ownerId, organizationId: orgId, fullName: "Owner P2P", role: "owner", isActive: true }).onConflictDoNothing();
+		});
+		const session = await issueStaffSession({
+			organizationId: orgId,
+			user: { id: ownerId, fullName: "Owner P2P", role: "owner" },
+		});
 		const clinicToken = signToken({ organizationId: orgId, role: "clinic" }, authTokenSecret(), 300);
 		const app = Fastify();
 		await registerLanNetworkRoutes(app);
@@ -140,7 +162,10 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/lan/p2p/dispatch",
-				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: session.staffToken,
+				},
 				payload: {
 					messageId: "msg-p2p-test-1",
 					eventType: "chair_status_changed",
@@ -160,6 +185,8 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 		} finally {
 			wsBroker.broadcastToOrganization = originalBroadcast;
 			await app.close();
+			invalidateStaffSessionCache(ownerId, orgId);
+			await purgeFixtureOrganizations([orgId]);
 		}
 	});
 
@@ -283,7 +310,17 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 	});
 
 	it("7. lanNetwork pairing nonces are bounded via BoundedTtlMap (no unbounded RAM growth)", async () => {
-		const orgId = "55555555-6666-7777-8888-999999999999";
+		const orgId = fixtureUuid(`lanPart11-nonces-${process.pid}`, 1);
+		const ownerId = fixtureUuid(`lanPart11-nonces-${process.pid}`, 10);
+		await purgeFixtureOrganizations([orgId]);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({ id: orgId, name: "Part11 Nonce Org" }).onConflictDoNothing();
+			await tx.insert(users).values({ id: ownerId, organizationId: orgId, fullName: "Owner Nonce", role: "owner", isActive: true }).onConflictDoNothing();
+		});
+		const session = await issueStaffSession({
+			organizationId: orgId,
+			user: { id: ownerId, fullName: "Owner Nonce", role: "owner" },
+		});
 		const clinicToken = signToken({ organizationId: orgId, role: "clinic" }, authTokenSecret(), 300);
 		const app = Fastify();
 		await registerLanNetworkRoutes(app);
@@ -294,7 +331,10 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 				const res = await app.inject({
 					method: "POST",
 					url: "/api/network/pair/generate",
-					headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+					headers: {
+						[CLINIC_TOKEN_HEADER]: clinicToken,
+						[STAFF_TOKEN_HEADER]: session.staffToken,
+					},
 					payload: { role: "doctor" },
 				});
 				assert.strictEqual(res.statusCode, 200);
@@ -305,6 +345,8 @@ describe("Part 11 LAN, Auth, P2P, Chunked Upload & Sync Pagination", () => {
 			);
 		} finally {
 			await app.close();
+			invalidateStaffSessionCache(ownerId, orgId);
+			await purgeFixtureOrganizations([orgId]);
 		}
 	});
 });

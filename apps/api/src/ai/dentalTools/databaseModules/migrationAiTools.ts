@@ -836,12 +836,115 @@ export const migrationDeltaCutoverTool: DentalToolEntry<typeof migrationDeltaCut
 	handler: handleMigrationDeltaCutover,
 };
 
+/**
+ * 8. migration_get_reconciliation (read-only — читает готовый Акт сверки без запуска dry-run)
+ */
+export const migrationGetReconciliationSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+	})
+	.strict();
+
+export async function handleMigrationGetReconciliation(
+	args: z.infer<typeof migrationGetReconciliationSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const getBundleDetailFn = deps.getBundleDetailFn ?? getMigrationBundleDetail;
+	const reconcileBundleFn = deps.reconcileBundleFn ?? reconcileBundle;
+	const detail = await getBundleDetailFn(args.bundleId, context.organizationId);
+	if (!detail) {
+		return buildNotFoundOutcome("Пакет переноса не найден в этой организации.");
+	}
+	const reconciliation = await reconcileBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+	});
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		bundleId: args.bundleId,
+		dryRunExecuted: false as const,
+		balanced: reconciliation.balanced,
+		reconciliation,
+	};
+}
+
+export const migrationGetReconciliationTool: DentalToolEntry<typeof migrationGetReconciliationSchema> = {
+	name: "migration_get_reconciliation",
+	description:
+		"Читает готовый Акт сверки авансов, долгов и карантина пакета переноса без запуска dry-run (read-only, Zero-PII).",
+	titleRu: "Чтение Акта сверки переноса",
+	schema: migrationGetReconciliationSchema,
+	destructive: false,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_get_reconciliation",
+		"Read-only чтение готового Акта сверки пакета переноса (без запуска dry-run, Zero-PII).",
+		migrationGetReconciliationSchema,
+	),
+	handler: handleMigrationGetReconciliation,
+};
+
+/**
+ * 9. migration_list_watermarks (read-only — читает текущие watermark дельта-переноса)
+ */
+export const migrationListWatermarksSchema = z
+	.object({
+		sourceSystem: z.string().trim().min(1).max(120).optional(),
+	})
+	.strict();
+
+export async function handleMigrationListWatermarks(
+	args: z.infer<typeof migrationListWatermarksSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const listWatermarksFn = deps.listWatermarksFn ?? listDeltaWatermarks;
+	const watermarks = await listWatermarksFn(context.organizationId, args.sourceSystem);
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		sourceSystem: args.sourceSystem ?? null,
+		count: watermarks.length,
+		watermarks,
+	};
+}
+
+export const migrationListWatermarksTool: DentalToolEntry<typeof migrationListWatermarksSchema> = {
+	name: "migration_list_watermarks",
+	description:
+		"Читает текущие водяные знаки (watermarks) дельта-переноса по источнику клиники без изменения данных (read-only).",
+	titleRu: "Список водяных знаков переноса",
+	schema: migrationListWatermarksSchema,
+	destructive: false,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_list_watermarks",
+		"Read-only список watermark-срезов дельта-переноса по источнику клиники.",
+		migrationListWatermarksSchema,
+	),
+	handler: handleMigrationListWatermarks,
+};
+
 export const migrationAiToolsRegistry: readonly AnyDentalToolEntry[] = [
 	migrationDiscoverSourcesTool,
 	migrationProbeReadonlyTool,
 	migrationPrepareBundlePlanTool,
 	migrationApplyClarificationTool,
 	migrationDryRunReconcileTool,
+	migrationGetReconciliationTool,
 	migrationCommitBundleTool,
 	migrationDeltaCutoverTool,
+	migrationListWatermarksTool,
 ] as const;

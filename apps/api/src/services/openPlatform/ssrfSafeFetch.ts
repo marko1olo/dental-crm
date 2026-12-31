@@ -149,8 +149,9 @@ async function validateTargetUrl(
 
 	if (options.allowTestLoopback === true || isExplicitAllowedHost) {
 		const check = await validateExternalHttpUrl(options.url, {
-			allowPrivateLan: options.allowTestLoopback === true,
+			allowTestLoopback: options.allowTestLoopback === true,
 			explicitAllowedHosts: options.explicitAllowedHosts,
+			resolveDns: options.resolveDns,
 		});
 		if (!check.valid || !check.normalizedUrl) {
 			throw options.onSsrfBlocked(

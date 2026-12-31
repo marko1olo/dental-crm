@@ -13,8 +13,9 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
+import { describe, it, before, after, beforeEach } from "node:test";
 import Fastify from "fastify";
+import { organizations, users } from "../db/schema.js";
 import {
 	registerLanNetworkRoutes,
 	clearPairingNoncesForTest,
@@ -26,13 +27,63 @@ import {
 	resetLanMeshAutoJoinServiceForTest,
 } from "../services/lanMeshAutoJoinService.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 
 describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 	let app: ReturnType<typeof Fastify>;
+	const RUN_NS = `lanNetworkRoutes-${process.pid}-${Date.now()}`;
 	const testOrgId = "11111111-2222-3333-4444-555555555555";
+	const staffOrgId = fixtureUuid(RUN_NS, 1);
+	const staffOwnerId = fixtureUuid(RUN_NS, 10);
 	let validClinicToken: string;
+	let staffClinicToken: string;
+	let staffOwnerToken: string;
+
+	before(async () => {
+		await purgeFixtureOrganizations([staffOrgId]);
+		await withFixtureTenant(staffOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: staffOrgId, name: "LAN Security Test Clinic", clinicMode: "small_clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: staffOwnerId,
+					organizationId: staffOrgId,
+					fullName: "Владелец LAN",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+		const session = await issueStaffSession({
+			organizationId: staffOrgId,
+			user: { id: staffOwnerId, fullName: "Владелец LAN", role: "owner" },
+		});
+		staffOwnerToken = session.staffToken;
+		staffClinicToken = signToken(
+			{ organizationId: staffOrgId, role: "clinic", pairedDevice: "Server Main Console" },
+			authTokenSecret(),
+			3600,
+		);
+	});
+
+	after(async () => {
+		invalidateStaffSessionCache(staffOwnerId, staffOrgId);
+		await purgeFixtureOrganizations([staffOrgId]);
+	});
 
 	beforeEach(async () => {
 		clearPairingNoncesForTest();
@@ -79,9 +130,10 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.strictEqual(json.pairingToken, null, "Guest MUST NOT receive pairingToken");
 		assert.strictEqual(json.pairingUrl, null, "Guest MUST NOT receive pairingUrl");
 		assert.strictEqual(json.pairingPin, null, "Guest MUST NOT receive pairingPin");
-		assert.ok(json.primaryIp);
-		assert.ok(Array.isArray(json.lanAddresses));
-		assert.ok(Array.isArray(json.interfaces));
+		assert.strictEqual(json.primaryIp.length > 0, true);
+		assert.deepStrictEqual(json.lanAddresses, []);
+		assert.deepStrictEqual(json.interfaces, []);
+		assert.strictEqual("hostname" in json, false);
 	});
 
 	it("3. GET /api/network/lan-info: authenticated clinic PC receives signed token, URL and 6-digit PIN", async () => {
@@ -124,7 +176,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/network/pair/generate",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				role: "assistant",
@@ -142,7 +195,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/network/pair/generate",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				role: "assistant",
@@ -170,7 +224,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const verifyJson = verifyRes.json();
 		assert.strictEqual(verifyJson.ok, true);
 		assert.strictEqual(verifyJson.role, "assistant");
-		assert.strictEqual(verifyJson.organizationId, testOrgId);
+		assert.strictEqual(verifyJson.organizationId, staffOrgId);
 		assert.ok(verifyJson.clinicToken);
 	});
 
@@ -180,7 +234,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/network/pair/generate",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				role: "doctor",
@@ -219,7 +274,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/network/pair/generate",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				role: "doctor",
@@ -432,12 +488,13 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.ok(Array.isArray(json.results));
 	});
 
-	it("14. POST /api/lan/p2p/dispatch: dispatches peer-to-peer event with clinic auth", async () => {
+	it("14. POST /api/lan/p2p/dispatch: dispatches peer-to-peer event with staff auth", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/lan/p2p/dispatch",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				messageId: `p2p-msg-${Date.now()}`,
@@ -445,7 +502,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 				senderNodeId: "workstation-cabinet-1",
 				senderRole: "reception_workstation",
 				senderName: "Ресепшн 1",
-				organizationId: testOrgId,
+				organizationId: staffOrgId,
 				sentAt: new Date().toISOString(),
 				payload: { chairId: "chair-1", status: "patient_seated" },
 			},
@@ -482,7 +539,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "GET",
 			url: "/api/network/mesh/auto-join/status",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 		});
 		assert.strictEqual(statusRes.statusCode, 200);
@@ -494,7 +552,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			url: "/api/network/mesh/auto-join/verify",
 			payload: {
 				pin: activePin,
-				organizationId: testOrgId,
+				organizationId: staffOrgId,
 				nodeId: "tablet-cabinet-2",
 				clientName: "iPad Врача 2",
 				role: "doctor",
@@ -504,7 +562,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const joinJson = joinRes.json();
 		assert.strictEqual(joinJson.ok, true);
 		assert.strictEqual(joinJson.join.success, true);
-		assert.strictEqual(joinJson.join.clinicId, testOrgId);
+		assert.strictEqual(joinJson.join.clinicId, staffOrgId);
 		assert.ok(joinJson.join.meshToken);
 	});
 
@@ -513,7 +571,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "GET",
 			url: "/api/network/mesh/auto-join/status",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 		});
 		const activePin = statusRes.json().status.currentPin as string;
@@ -523,7 +582,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			const failRes = await app.inject({
 				method: "POST",
 				url: "/api/network/mesh/auto-join/verify",
-				payload: { pin: wrongPin, organizationId: testOrgId },
+				payload: { pin: wrongPin, organizationId: staffOrgId },
 			});
 			assert.strictEqual(failRes.statusCode, 403);
 		}
@@ -532,7 +591,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const lockRes = await app.inject({
 			method: "POST",
 			url: "/api/network/mesh/auto-join/verify",
-			payload: { pin: wrongPin, organizationId: testOrgId },
+			payload: { pin: wrongPin, organizationId: staffOrgId },
 		});
 		assert.strictEqual(lockRes.statusCode, 429);
 		assert.strictEqual(lockRes.json().error, "RATE_LIMITED");
@@ -542,7 +601,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const blockedCorrectRes = await app.inject({
 			method: "POST",
 			url: "/api/network/mesh/auto-join/verify",
-			payload: { pin: activePin, organizationId: testOrgId },
+			payload: { pin: activePin, organizationId: staffOrgId },
 		});
 		assert.strictEqual(blockedCorrectRes.statusCode, 429);
 		assert.strictEqual(blockedCorrectRes.json().error, "RATE_LIMITED");
@@ -595,7 +654,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/network/pair/generate",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: { role: "doctor" },
 		});
@@ -639,7 +699,10 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const genRes = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: validClinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
+			},
 			payload: { role: "doctor" },
 		});
 		assert.strictEqual(genRes.statusCode, 200);

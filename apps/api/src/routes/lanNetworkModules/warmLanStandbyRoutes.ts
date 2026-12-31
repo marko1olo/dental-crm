@@ -16,6 +16,7 @@ import {
 	WarmStandbyError,
 } from "../../services/sync/warmLanStandbyService.js";
 import {
+	lanAdminWriteAuthOptions,
 	lanAuthOptions,
 	lanReadPermission,
 	lanWritePermission,
@@ -53,7 +54,7 @@ export function registerWarmLanStandbyRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/network/lan-standby/register",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		bodySchema: warmStandbyRegisterRequestSchema,
 		onHandlerError: handleWarmStandbyError,
 		handler: async ({ tx, organizationId, principal, body }) => {
@@ -90,7 +91,7 @@ export function registerWarmLanStandbyRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/network/lan-standby/promote",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		bodySchema: warmStandbyPromoteRequestSchema,
 		onHandlerError: handleWarmStandbyError,
 		handler: async ({ tx, organizationId, principal, body }) => {

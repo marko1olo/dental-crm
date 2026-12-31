@@ -434,7 +434,7 @@ export async function validateSafeMediaUrl(
 	transport: BridgeHttpTransportOptions = {},
 ): Promise<string> {
 	const check = await validateExternalHttpUrl(mediaUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
+		allowTestLoopback: transport.allowTestLoopback === true,
 		explicitAllowedHosts: transport.explicitAllowedHosts,
 	});
 	if (!check.valid || !check.normalizedUrl) {

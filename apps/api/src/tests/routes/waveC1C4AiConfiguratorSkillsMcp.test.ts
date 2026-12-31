@@ -622,22 +622,25 @@ await server.connect(transport);
 		});
 		assert.equal(httpPrivateLanProbe.statusCode, 400);
 
-		// Internal runner checks (allowPrivateLanForAllowedHost is server/test-only, never exposed on HTTP)
+		// Internal runner checks (DI fetchFn/resolveDns are server/test-only, never exposed on HTTP).
+		// lookup_inn.mjs strictly locks origin to https://suggestions.dadata.ru & secretKey to lookup.dadataApiKey.
+		const dadataEndpoint = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party";
+		const testPublicDns = async () => [{ address: "185.71.67.10", family: 4 }];
 		const mismatchRes = await runBuiltinSkillScript({
 			organizationId: ORG_A,
 			userId: OWNER_A,
 			skillSlug: "dadata-inn-lookup",
 			scriptPath: "scripts/lookup_inn.mjs",
-			allowPrivateLanForAllowedHost: true,
+			resolveDns: testPublicDns,
 			args: {
 				inn: "7707083893",
-				endpointUrl: `${mockHttpBaseUrl}/party`,
+				endpointUrl: dadataEndpoint,
 			},
 		});
 		assert.equal(mismatchRes.ok, false);
 		assert.equal(mismatchRes.errorCode, "ERR_VAULT_HOST_MISMATCH");
 
-		// Pin 127.0.0.1 in allowed_egress_hosts -> real HTTP request succeeds & masks secret
+		// Pin suggestions.dadata.ru in allowed_egress_hosts -> request succeeds & masks secret
 		await upsertClinicSecret({
 			organizationId: ORG_A,
 			scopeType: "org",
@@ -645,7 +648,7 @@ await server.connect(transport);
 			secretKey: "lookup.dadataApiKey",
 			providerGroup: "lookup",
 			plaintextValue: "super-secret-dadata-token-12345",
-			allowedEgressHosts: ["127.0.0.1"],
+			allowedEgressHosts: ["suggestions.dadata.ru"],
 			actorUserId: OWNER_A,
 		});
 
@@ -654,10 +657,20 @@ await server.connect(transport);
 			userId: OWNER_A,
 			skillSlug: "dadata-inn-lookup",
 			scriptPath: "scripts/lookup_inn.mjs",
-			allowPrivateLanForAllowedHost: true,
+			resolveDns: testPublicDns,
+			fetchFn: async (_url, init) => {
+				const h = new Headers(init?.headers);
+				lastAuthHeaderSeen = h.get("authorization") ?? "";
+				return new Response(
+					JSON.stringify({
+						suggestions: [{ value: "ПАО Сбербанк", echoed: "super-secret-dadata-token-12345" }],
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			},
 			args: {
 				inn: "7707083893",
-				endpointUrl: `${mockHttpBaseUrl}/party`,
+				endpointUrl: dadataEndpoint,
 			},
 		});
 		assert.equal(okScriptRes.ok, true);
@@ -670,16 +683,21 @@ await server.connect(transport);
 			userId: OWNER_A,
 			skillSlug: "dadata-inn-lookup",
 			scriptPath: "scripts/lookup_inn.mjs",
-			allowPrivateLanForAllowedHost: true,
+			resolveDns: testPublicDns,
+			fetchFn: async () =>
+				new Response("", {
+					status: 302,
+					headers: { location: "http://169.254.169.254/latest/meta-data" },
+				}),
 			args: {
 				inn: "7707083893",
-				endpointUrl: `${mockHttpBaseUrl}/redirect`,
+				endpointUrl: "https://suggestions.dadata.ru/suggestions/api/4_1/rs/redirect",
 			},
 		});
 		assert.equal(redirectRes.ok, false);
 		assert.equal(redirectRes.errorCode, "ERR_VAULT_REDIRECT_BLOCKED");
 
-		// SSRF metadata IP must always be blocked even with allowPrivateLanForAllowedHost
+		// Confused-deputy origin lock blocks metadata IP before any network request
 		const ssrfRes = await runBuiltinSkillScript({
 			organizationId: ORG_A,
 			userId: OWNER_A,
@@ -689,7 +707,7 @@ await server.connect(transport);
 			args: { endpointUrl: "http://169.254.169.254/latest/meta-data" },
 		});
 		assert.equal(ssrfRes.ok, false);
-		assert.equal(ssrfRes.errorCode, "ERR_SSRF_BLOCKED");
+		assert.equal(ssrfRes.errorCode, "ERR_SCRIPT_ORIGIN_FORBIDDEN");
 
 		// MINE-09: style_learning_auto cannot activate always_on without owner review
 		const unreviewedRuleRes = await app.inject({
@@ -945,7 +963,7 @@ await server.connect(transport);
 			payload: {
 				mcpServers: {
 					"imported-remote": {
-						url: "https://mcp.dentecrm.example/sse",
+						url: "https://example.com/sse",
 						transport: "streamable_http",
 						headers: { Authorization: "Bearer super-imported-mcp-secret-999" },
 					},
@@ -967,7 +985,7 @@ await server.connect(transport);
 				),
 		);
 		assert.equal(secretRows.length, 1);
-		assert.deepEqual(secretRows[0]?.allowedEgressHosts, ["mcp.dentecrm.example"]);
+		assert.deepEqual(secretRows[0]?.allowedEgressHosts, ["example.com"]);
 	});
 
 	it("5. C4: Heartbeat cron >= 60m, SQL Pre-Check Gate = 0 tokens, paused_rbac, paused_budget, HARD_LOCK + Taint Lock, KV Byte-Lock, and offload <= 600 tokens", async () => {

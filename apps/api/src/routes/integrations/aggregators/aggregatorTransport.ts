@@ -146,7 +146,7 @@ export async function assertAggregatorSafeUrl(
 	transport: AggregatorHttpTransportOptions = {},
 ): Promise<string> {
 	const check = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
+		allowTestLoopback: transport.allowTestLoopback === true,
 		explicitAllowedHosts: transport.explicitAllowedHosts,
 	});
 	if (!check.valid || !check.normalizedUrl) {

@@ -94,6 +94,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		invalidateStaffSessionCache(ownerUserId, testOrgId);
 		resetLanMeshAutoJoinServiceForTest();
 		await withSuperuserBypass(async (tx) => {
+			await tx.delete(users).where(eq(users.organizationId, testOrgId));
 			await tx.delete(organizations).where(eq(organizations.id, testOrgId));
 		});
 	});
@@ -102,7 +103,10 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		const infoRes = await app.inject({
 			method: "GET",
 			url: "/api/network/lan-info",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 		});
 		assert.strictEqual(infoRes.statusCode, 200);
 		const info = infoRes.json();
@@ -156,7 +160,10 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		const gen2Res = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 			payload: { role: "doctor" },
 		});
 		assert.strictEqual(gen2Res.statusCode, 200);
@@ -418,7 +425,10 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		const infoRes = await app.inject({
 			method: "GET",
 			url: "/api/network/lan-info",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 		});
 		assert.strictEqual(infoRes.statusCode, 200);
 		const body = infoRes.json();

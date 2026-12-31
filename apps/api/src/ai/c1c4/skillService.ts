@@ -343,6 +343,8 @@ export async function upsertCustomAgentSkill(input: {
 export async function patchCustomAgentSkill(input: {
 	organizationId: string;
 	skillIdOrSlug: string;
+	scopeType?: "organization" | "role" | undefined;
+	scopeId?: string | null | undefined;
 	payload: PatchAgentSkillInput;
 	tx?: TenantDb | undefined;
 }): Promise<EffectiveAgentSkillView | null> {
@@ -354,6 +356,23 @@ export async function patchCustomAgentSkill(input: {
 		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
 			input.skillIdOrSlug,
 		);
+
+	const scopeConds = [];
+	if (input.scopeType !== undefined) {
+		scopeConds.push(eq(agentSkills.scopeType, input.scopeType));
+		if (input.scopeType === "organization") {
+			scopeConds.push(isNull(agentSkills.scopeId));
+		} else if (input.scopeId !== undefined) {
+			scopeConds.push(
+				input.scopeId === null
+					? isNull(agentSkills.scopeId)
+					: eq(agentSkills.scopeId, input.scopeId),
+			);
+		}
+	} else if (!isUuid) {
+		scopeConds.push(eq(agentSkills.scopeType, "organization"));
+		scopeConds.push(isNull(agentSkills.scopeId));
+	}
 
 	const run = async (tx: TenantDb) => {
 		const [updated] = await tx
@@ -388,9 +407,13 @@ export async function patchCustomAgentSkill(input: {
 					isUuid
 						? or(
 								eq(agentSkills.id, input.skillIdOrSlug),
-								eq(agentSkills.slug, input.skillIdOrSlug),
+								and(
+									eq(agentSkills.slug, input.skillIdOrSlug),
+									...scopeConds,
+								),
 							)
 						: eq(agentSkills.slug, input.skillIdOrSlug),
+					...(isUuid ? [] : scopeConds),
 				),
 			)
 			.returning();

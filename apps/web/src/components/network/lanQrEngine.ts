@@ -119,7 +119,7 @@ export function buildLanConnectionUrl(config: LanConnectionConfig): string {
 
 	const explicitOrigin = config.lanOrigin?.trim().replace(/\/+$/, "");
 	if (explicitOrigin && /^https?:\/\//i.test(explicitOrigin)) {
-		return `${explicitOrigin}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
+		return `${explicitOrigin}${rawPath}#pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
 	}
 
 	if (config.clinicHexId) {
@@ -128,18 +128,19 @@ export function buildLanConnectionUrl(config: LanConnectionConfig): string {
 			clinicHexId: config.clinicHexId,
 			port: config.port || CANONICAL_LAN_HTTPS_PORT,
 		});
-		return `${httpsOrigin}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
+		return `${httpsOrigin}${rawPath}#pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
 	}
 
 	const protocol = config.protocol || "http";
 	const portPart = config.port === 80 || config.port === 443 ? "" : `:${config.port}`;
 	const cleanIp = config.lanIp.trim() || "127.0.0.1";
 
-	return `${protocol}://${cleanIp}${portPart}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
+	return `${protocol}://${cleanIp}${portPart}${rawPath}#pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
 }
 
 /**
- * Parses query parameters from current tablet URL to extract pairing token and role.
+ * Parses pairing parameters from URL fragment (#pair=...) first, falling back to query string
+ * for backwards compatibility with previously printed QR codes.
  */
 export function parsePairingUrlParams(searchParamsString?: string): {
 	pairingToken: string | null;
@@ -150,18 +151,23 @@ export function parsePairingUrlParams(searchParamsString?: string): {
 		return { pairingToken: null, role: null, pairingPin: null };
 	}
 
-	const search =
-		searchParamsString !== undefined
-			? searchParamsString
-			: typeof window !== "undefined"
-				? window.location.search
-				: "";
+	let raw = "";
+	if (searchParamsString !== undefined) {
+		raw = searchParamsString.replace(/^[?#]/, "");
+	} else if (typeof window !== "undefined") {
+		const hash = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
+		if (hash && (hash.includes("pair=") || hash.includes("token=") || hash.includes("pair_pin="))) {
+			raw = hash;
+		} else {
+			raw = (window.location.search || "").replace(/^\?/, "");
+		}
+	}
 
-	if (!search) {
+	if (!raw) {
 		return { pairingToken: null, role: null, pairingPin: null };
 	}
 
-	const params = new URLSearchParams(search);
+	const params = new URLSearchParams(raw);
 	const token = (params.get("pair") || params.get("token"))?.trim() || null;
 	const rawRole = params.get("role")?.toLowerCase().trim();
 	const role: DeviceRole | null =

@@ -78,14 +78,18 @@ export async function searchClinicSettingsForActor(input: {
 	actor: ConfiguratorActorContext;
 	query?: string | undefined;
 	limit?: number | undefined;
+	tx?: TenantDb | undefined;
 }) {
-	const overrides = await fetchRoleMatrixOverrides(input.actor.organizationId);
+	const normalizedRole = input.actor.userRole.trim().toLowerCase();
+	const overrides = await fetchRoleMatrixOverrides(
+		input.actor.organizationId,
+		input.tx,
+	);
 	const canReadSettings =
-		roleHasPermissionWithOverrides(
-			input.actor.userRole,
-			"settings.read",
-			overrides,
-		) || Boolean(input.actor.isSoloDoctor && input.actor.userRole === "doctor");
+		normalizedRole === "owner" ||
+		normalizedRole === "system_admin" ||
+		roleHasPermissionWithOverrides(normalizedRole, "settings.read", overrides) ||
+		Boolean(input.actor.isSoloDoctor && normalizedRole === "doctor");
 
 	if (!canReadSettings) {
 		throw new ConfiguratorRbacError(
@@ -95,9 +99,9 @@ export async function searchClinicSettingsForActor(input: {
 
 	const matches = searchSettingsRegistry({
 		query: input.query,
-		role: input.actor.userRole,
+		role: normalizedRole,
 		isSoloDoctor: input.actor.isSoloDoctor,
-		showItAdmin: isItCapableRole(input.actor.userRole),
+		showItAdmin: isItCapableRole(normalizedRole),
 		includeSecrets: false,
 		limit: Math.min(Math.max(input.limit ?? 15, 1), 30),
 	});
@@ -110,6 +114,7 @@ export async function searchClinicSettingsForActor(input: {
 					branchId: input.actor.branchId ?? undefined,
 					workstationId: input.actor.workstationId ?? undefined,
 					userId: input.actor.userId,
+					tx: input.tx,
 				})
 			: {};
 
@@ -134,13 +139,15 @@ export async function searchClinicSettingsForActor(input: {
 async function assertWritePermissionsForPatches(
 	actor: ConfiguratorActorContext,
 	patches: ConfiguratorPreviewDiffInput["patches"],
+	tx?: TenantDb | undefined,
 ): Promise<void> {
-	const overrides = await fetchRoleMatrixOverrides(actor.organizationId);
+	const normalizedRole = actor.userRole.trim().toLowerCase();
+	const overrides = await fetchRoleMatrixOverrides(actor.organizationId, tx);
 	const hasGlobalWrite =
-		actor.userRole === "owner" ||
-		actor.userRole === "system_admin" ||
-		roleHasPermissionWithOverrides(actor.userRole, "settings.write", overrides) ||
-		Boolean(actor.isSoloDoctor && actor.userRole === "doctor");
+		normalizedRole === "owner" ||
+		normalizedRole === "system_admin" ||
+		roleHasPermissionWithOverrides(normalizedRole, "settings.write", overrides) ||
+		Boolean(actor.isSoloDoctor && normalizedRole === "doctor");
 
 	if (!hasGlobalWrite) {
 		throw new ConfiguratorRbacError(
@@ -148,7 +155,7 @@ async function assertWritePermissionsForPatches(
 		);
 	}
 
-	const showIt = isItCapableRole(actor.userRole);
+	const showIt = isItCapableRole(normalizedRole);
 	for (const patch of patches) {
 		const def = SETTINGS_REGISTRY_BY_KEY.get(patch.key);
 		if (!def) {
@@ -163,7 +170,7 @@ async function assertWritePermissionsForPatches(
 		}
 		if (
 			!canRoleAccessSetting(def, {
-				role: actor.userRole,
+				role: normalizedRole,
 				scope: patch.scopeType,
 				isSoloDoctor: actor.isSoloDoctor,
 				showItAdmin: showIt,
@@ -175,14 +182,14 @@ async function assertWritePermissionsForPatches(
 			);
 		}
 		const canWriteKey =
-			actor.userRole === "owner" ||
+			normalizedRole === "owner" ||
 			(isKnownPermission(def.writePermission) &&
 				roleHasPermissionWithOverrides(
-					actor.userRole,
+					normalizedRole,
 					def.writePermission,
 					overrides,
 				)) ||
-			Boolean(actor.isSoloDoctor && actor.userRole === "doctor" && !def.isItOnly);
+			Boolean(actor.isSoloDoctor && normalizedRole === "doctor" && !def.isItOnly);
 		if (!canWriteKey) {
 			throw new ConfiguratorRbacError(
 				`Роль "${actor.userRole}" не может изменять настройку "${patch.key}" (требуется ${def.writePermission}).`,
@@ -210,16 +217,16 @@ export async function previewSettingsDiff(input: {
 	diffs: ConfiguratorDiffEntry[];
 	changedCount: number;
 }> {
-	const overrides = await fetchRoleMatrixOverrides(input.actor.organizationId);
+	const normalizedRole = input.actor.userRole.trim().toLowerCase();
+	const overrides = await fetchRoleMatrixOverrides(
+		input.actor.organizationId,
+		input.tx,
+	);
 	const canReadSettings =
-		input.actor.userRole === "owner" ||
-		input.actor.userRole === "system_admin" ||
-		roleHasPermissionWithOverrides(
-			input.actor.userRole,
-			"settings.read",
-			overrides,
-		) ||
-		Boolean(input.actor.isSoloDoctor && input.actor.userRole === "doctor");
+		normalizedRole === "owner" ||
+		normalizedRole === "system_admin" ||
+		roleHasPermissionWithOverrides(normalizedRole, "settings.read", overrides) ||
+		Boolean(input.actor.isSoloDoctor && normalizedRole === "doctor");
 
 	if (!canReadSettings) {
 		throw new ConfiguratorRbacError(
@@ -227,7 +234,7 @@ export async function previewSettingsDiff(input: {
 		);
 	}
 
-	const showIt = isItCapableRole(input.actor.userRole);
+	const showIt = isItCapableRole(normalizedRole);
 	const keysToRead: string[] = [];
 	for (const patch of input.payload.patches) {
 		const def = SETTINGS_REGISTRY_BY_KEY.get(patch.key);
@@ -238,7 +245,7 @@ export async function previewSettingsDiff(input: {
 		}
 		if (
 			!canRoleAccessSetting(def, {
-				role: input.actor.userRole,
+				role: normalizedRole,
 				scope: patch.scopeType,
 				isSoloDoctor: input.actor.isSoloDoctor,
 				showItAdmin: showIt,
@@ -313,7 +320,11 @@ export async function applySettingsDiffBatch(input: {
 	updatedKeys: string[];
 	diffs: ConfiguratorDiffEntry[];
 }> {
-	await assertWritePermissionsForPatches(input.actor, input.payload.patches);
+	await assertWritePermissionsForPatches(
+		input.actor,
+		input.payload.patches,
+		input.tx,
+	);
 	const batchId = crypto.randomUUID();
 
 	const run = async (tx: TenantDb) => {
@@ -364,16 +375,16 @@ export async function rollbackConfiguratorBatch(input: {
 	payload: ConfiguratorRollbackInput;
 	tx?: TenantDb | undefined;
 }) {
-	const overrides = await fetchRoleMatrixOverrides(input.actor.organizationId);
+	const normalizedRole = input.actor.userRole.trim().toLowerCase();
+	const overrides = await fetchRoleMatrixOverrides(
+		input.actor.organizationId,
+		input.tx,
+	);
 	const canWrite =
-		input.actor.userRole === "owner" ||
-		input.actor.userRole === "system_admin" ||
-		roleHasPermissionWithOverrides(
-			input.actor.userRole,
-			"settings.write",
-			overrides,
-		) ||
-		Boolean(input.actor.isSoloDoctor && input.actor.userRole === "doctor");
+		normalizedRole === "owner" ||
+		normalizedRole === "system_admin" ||
+		roleHasPermissionWithOverrides(normalizedRole, "settings.write", overrides) ||
+		Boolean(input.actor.isSoloDoctor && normalizedRole === "doctor");
 
 	if (!canWrite) {
 		throw new ConfiguratorRbacError(

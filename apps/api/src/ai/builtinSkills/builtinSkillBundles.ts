@@ -104,20 +104,35 @@ export function parseCbrfXmlDaily(xmlText) {
   return { date, count, currencies };
 }
 
+const ALLOWED_ORIGIN = "https://www.cbr.ru";
+
 export default async function run(args, dente) {
   const targetUrl = typeof args.endpointUrl === "string" && args.endpointUrl.length > 0
     ? args.endpointUrl
     : "https://www.cbr.ru/scripts/XML_daily.asp";
-  const res = await dente.fetch(targetUrl, { method: "GET" });
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(targetUrl);
+  } catch {
+    const err = new Error("Некорректный адрес запроса курсов ЦБ РФ");
+    err.code = "ERR_SCRIPT_ORIGIN_FORBIDDEN";
+    throw err;
+  }
+  if (parsedUrl.origin !== ALLOWED_ORIGIN || parsedUrl.username || parsedUrl.password) {
+    const err = new Error("Курсы ЦБ РФ разрешено запрашивать только с https://www.cbr.ru");
+    err.code = "ERR_SCRIPT_ORIGIN_FORBIDDEN";
+    throw err;
+  }
+  const res = await dente.fetch(parsedUrl.toString(), { method: "GET" });
   if (!res.ok) {
-    throw new Error(\`ЦБ РФ вернул ошибку HTTP \${res.status} (\${targetUrl})\`);
+    throw new Error(\`ЦБ РФ вернул ошибку HTTP \${res.status} (\${parsedUrl.toString()})\`);
   }
   const xmlText = typeof res.text === "string" ? res.text : "";
   const parsed = parseCbrfXmlDaily(xmlText);
   return {
     ok: true,
     status: res.status,
-    sourceUrl: targetUrl,
+    sourceUrl: parsedUrl.toString(),
     charset: typeof res.charset === "string" ? res.charset : "windows-1251",
     date: parsed.date,
     count: parsed.count,
@@ -129,7 +144,16 @@ export default async function run(args, dente) {
 		"dadata-inn-lookup",
 		"scripts/lookup_inn.mjs",
 		false,
-		`export default async function run(args, dente) {
+		`const ALLOWED_ORIGIN = "https://suggestions.dadata.ru";
+const ALLOWED_SECRET_KEY = "lookup.dadataApiKey";
+
+function makeScriptSecurityError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+export default async function run(args, dente) {
   const inn = String(args.inn ?? "").trim();
   if (!/^\\d{10,12}$/.test(inn)) {
     return { ok: false, error: "Требуется ИНН из 10 или 12 цифр" };
@@ -137,10 +161,22 @@ export default async function run(args, dente) {
   const targetUrl = typeof args.endpointUrl === "string" && args.endpointUrl.length > 0
     ? args.endpointUrl
     : "https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party";
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(targetUrl);
+  } catch {
+    throw makeScriptSecurityError("ERR_SCRIPT_ORIGIN_FORBIDDEN", "Некорректный адрес запроса проверки ИНН");
+  }
+  if (parsedUrl.origin !== ALLOWED_ORIGIN || parsedUrl.username || parsedUrl.password) {
+    throw makeScriptSecurityError("ERR_SCRIPT_ORIGIN_FORBIDDEN", "Адрес проверки ИНН разрешён только на https://suggestions.dadata.ru");
+  }
   const secretKey = typeof args.secretKey === "string" && args.secretKey.length > 0
     ? args.secretKey
-    : "lookup.dadataApiKey";
-  const res = await dente.fetch(targetUrl, {
+    : ALLOWED_SECRET_KEY;
+  if (secretKey !== ALLOWED_SECRET_KEY) {
+    throw makeScriptSecurityError("ERR_SCRIPT_SECRET_FORBIDDEN", "Недопустимый ключ секрета для скрипта проверки ИНН");
+  }
+  const res = await dente.fetch(parsedUrl.toString(), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -160,15 +196,36 @@ export default async function run(args, dente) {
 		"prodoctorov-sync",
 		"scripts/sync_reviews.mjs",
 		false,
-		`export default async function run(args, dente) {
+		`const ALLOWED_ORIGINS = new Set(["https://api.prodoctorov.ru", "https://prodoctorov.ru"]);
+const ALLOWED_SECRET_KEY = "lookup.prodoctorovApiKey";
+
+function makeScriptSecurityError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+export default async function run(args, dente) {
   const targetUrl = typeof args.endpointUrl === "string" ? args.endpointUrl : "";
   if (!targetUrl) {
     return { ok: false, error: "Укажите endpointUrl для интеграции с отзывами" };
   }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(targetUrl);
+  } catch {
+    throw makeScriptSecurityError("ERR_SCRIPT_ORIGIN_FORBIDDEN", "Некорректный адрес запроса отзывов");
+  }
+  if (!ALLOWED_ORIGINS.has(parsedUrl.origin) || parsedUrl.username || parsedUrl.password) {
+    throw makeScriptSecurityError("ERR_SCRIPT_ORIGIN_FORBIDDEN", "Загрузка отзывов разрешена только с доверенных доменов HTTPS");
+  }
   const secretKey = typeof args.secretKey === "string" && args.secretKey.length > 0
     ? args.secretKey
-    : "lookup.prodoctorovApiKey";
-  const res = await dente.fetch(targetUrl, {
+    : ALLOWED_SECRET_KEY;
+  if (secretKey !== ALLOWED_SECRET_KEY) {
+    throw makeScriptSecurityError("ERR_SCRIPT_SECRET_FORBIDDEN", "Недопустимый ключ секрета для скрипта отзывов");
+  }
+  const res = await dente.fetch(parsedUrl.toString(), {
     method: "GET",
     headers: {
       "Authorization": "Bearer \${vault:" + secretKey + "}",

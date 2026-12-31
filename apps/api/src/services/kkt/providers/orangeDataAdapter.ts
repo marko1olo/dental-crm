@@ -399,7 +399,7 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 	}): Promise<CloudKktHttpResponse> {
 		const rawUrl = `${this.baseUrl}${params.path}`;
 		const urlCheck = await validateExternalHttpUrl(rawUrl, {
-			allowPrivateLan: this.config.transport?.allowTestLoopback === true,
+			allowTestLoopback: this.config.transport?.allowTestLoopback === true,
 			explicitAllowedHosts: this.config.transport?.explicitAllowedHosts,
 		});
 		if (!urlCheck.valid || !urlCheck.normalizedUrl) {

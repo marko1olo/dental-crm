@@ -155,9 +155,9 @@ async function collectLiveFastifyRoutes(): Promise<Set<string>> {
 test("token budget: all 3 profiles satisfy Gemini 4 floor (>=4096) and budget ceilings with honest before->after table", () => {
 	const modes: readonly AgentRuntimeMode[] = ["web_browser", "android_capacitor", "desktop_native"];
 	const expectedCounts: Record<AgentRuntimeMode, number> = {
-		web_browser: 24,
-		android_capacitor: 25,
-		desktop_native: 38,
+		web_browser: 25,
+		android_capacitor: 26,
+		desktop_native: 39,
 	};
 
 	const rows: string[] = [];
@@ -233,14 +233,14 @@ test("byte-level KV cache stability: frozen tools and static prefix are byte-ide
 	assert.equal(androidNames.has("run_workstation_command"), false);
 });
 
-test("DeepSeek strict schema compliance: zero forbidden keywords across all 39 unique Frozen Core schemas", () => {
+test("DeepSeek strict schema compliance: zero forbidden keywords across all 40 unique Frozen Core schemas", () => {
 	const unionTools = new Map<string, OpenAIToolDefinition>();
 	for (const mode of ["web_browser", "android_capacitor", "desktop_native"] as const) {
 		for (const tool of getFrozenCoreTools(mode)) {
 			unionTools.set(tool.function.name, tool);
 		}
 	}
-	assert.equal(unionTools.size, 39, "Expected exactly 39 unique Frozen Core tools");
+	assert.equal(unionTools.size, 40, "Expected exactly 40 unique Frozen Core tools");
 
 	for (const [name, def] of unionTools.entries()) {
 		const violations = findForbiddenStrictSchemaKeywords(def);

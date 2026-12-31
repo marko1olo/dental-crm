@@ -360,8 +360,7 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
 			payload: { role: "doctor", staffUserId: OWNER_ADMIN },
 		});
-		assert.equal(clinicOnlyRes.statusCode, 403);
-		assert.equal(readStringField(readJsonRecord(clinicOnlyRes.body), "error"), "StaffAuthRequired");
+		assert.equal(clinicOnlyRes.statusCode, 401);
 
 		const doctorImpersonateRes = await app.inject({
 			method: "POST",

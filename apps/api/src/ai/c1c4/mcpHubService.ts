@@ -46,11 +46,18 @@ function toConnectionSpec(
 	row: typeof clinicMcpServers.$inferSelect,
 	runtimeMode?: AgentRuntimeMode | undefined,
 ): McpServerConnectionSpec {
-	const transportType: McpTransportType =
-		row.transportType === "desktop_stdio" ||
-		row.transportType === "cloud_sse"
-			? row.transportType
-			: "cloud_streamable_http";
+	if (
+		row.transportType !== "desktop_stdio" &&
+		row.transportType !== "cloud_sse" &&
+		row.transportType !== "cloud_streamable_http"
+	) {
+		throw new McpSecurityError(
+			400,
+			"ERR_MCP_INVALID_TRANSPORT",
+			`Неподдерживаемый тип транспорта MCP: '${row.transportType}'.`,
+		);
+	}
+	const transportType: McpTransportType = row.transportType;
 	return {
 		organizationId: row.organizationId,
 		slug: row.slug,
@@ -237,8 +244,8 @@ export async function patchMcpServer(input: {
 	payload: PatchMcpServerInput;
 	tx?: TenantDb | undefined;
 }) {
-	const run = async (tx: TenantDb) => {
-		const [existing] = await tx
+	const loadExisting = (tx: TenantDb) =>
+		tx
 			.select()
 			.from(clinicMcpServers)
 			.where(
@@ -248,28 +255,11 @@ export async function patchMcpServer(input: {
 				),
 			)
 			.limit(1);
-		if (!existing) {
-			return null;
-		}
-		const spec = toConnectionSpec(existing);
-		await validateMcpServerSpecInput({
-			transportType: spec.transportType,
-			workstationId: spec.workstationId,
-			endpointUrl:
-				input.payload.endpointUrl !== undefined
-					? input.payload.endpointUrl
-					: spec.endpointUrl,
-			command:
-				input.payload.command !== undefined
-					? input.payload.command
-					: spec.command,
-			args: input.payload.args ?? spec.args,
-			allowedEgressHosts:
-				input.payload.allowedEgressHosts ?? spec.allowedEgressHosts,
-			isPrivateLanAllowed:
-				input.payload.isPrivateLanAllowed ?? spec.isPrivateLanAllowed,
-		});
 
+	const applyUpdate = async (
+		tx: TenantDb,
+		existingId: string,
+	) => {
 		const [updated] = await tx
 			.update(clinicMcpServers)
 			.set({
@@ -313,14 +303,46 @@ export async function patchMcpServer(input: {
 			})
 			.where(
 				and(
-					eq(clinicMcpServers.id, existing.id),
+					eq(clinicMcpServers.id, existingId),
 					eq(clinicMcpServers.organizationId, input.organizationId),
 				),
 			)
 			.returning();
 		return updated ?? null;
 	};
-	return input.tx ? run(input.tx) : withTenantWriteCtx(input.organizationId, run);
+
+	const existing = input.tx
+		? (await loadExisting(input.tx))[0]
+		: (await withTenantReadCtx(input.organizationId, loadExisting))[0];
+	if (!existing) {
+		return null;
+	}
+
+	const spec = toConnectionSpec(existing);
+	// DNS/SSRF validation runs strictly OUTSIDE any write transaction.
+	await validateMcpServerSpecInput({
+		transportType: spec.transportType,
+		workstationId: spec.workstationId,
+		endpointUrl:
+			input.payload.endpointUrl !== undefined
+				? input.payload.endpointUrl
+				: spec.endpointUrl,
+		command:
+			input.payload.command !== undefined
+				? input.payload.command
+				: spec.command,
+		args: input.payload.args ?? spec.args,
+		allowedEgressHosts:
+			input.payload.allowedEgressHosts ?? spec.allowedEgressHosts,
+		isPrivateLanAllowed:
+			input.payload.isPrivateLanAllowed ?? spec.isPrivateLanAllowed,
+	});
+
+	return input.tx
+		? applyUpdate(input.tx, existing.id)
+		: withTenantWriteCtx(input.organizationId, (tx) =>
+				applyUpdate(tx, existing.id),
+			);
 }
 
 /**
@@ -370,14 +392,33 @@ export async function importMcpConfigJson(input: {
 		const secretPairs: Array<[string, string]> = [];
 		if (entry.env) {
 			for (const [k, v] of Object.entries(entry.env)) {
-				secretPairs.push([`mcp.${slug}.env.${k.toLowerCase()}`, v]);
+				// Preserve exact env variable name casing (e.g. MY_API_KEY)
+				secretPairs.push([`mcp.${slug}.env.${k.trim()}`, v]);
 			}
 		}
 		if (entry.headers) {
 			for (const [k, v] of Object.entries(entry.headers)) {
-				secretPairs.push([`mcp.${slug}.header.${k.toLowerCase()}`, v]);
+				const trimmedHeader = k.trim();
+				// Preserve exact HTTP header name for custom headers (e.g. X-Api-Key),
+				// keeping `authorization` lowercased for RFC 9110 / existing vault key compatibility.
+				const storedHeaderKey =
+					trimmedHeader.toLowerCase() === "authorization"
+						? "authorization"
+						: trimmedHeader;
+				secretPairs.push([`mcp.${slug}.header.${storedHeaderKey}`, v]);
 			}
 		}
+
+		// Validate transport/DNS strictly before opening the write transaction.
+		await validateMcpServerSpecInput({
+			transportType,
+			workstationId,
+			endpointUrl: entry.url ?? null,
+			command: entry.command ?? null,
+			args: entry.args ?? [],
+			allowedEgressHosts,
+			isPrivateLanAllowed: entry.isPrivateLanAllowed ?? false,
+		});
 
 		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			for (const [secretKey, secretVal] of secretPairs) {

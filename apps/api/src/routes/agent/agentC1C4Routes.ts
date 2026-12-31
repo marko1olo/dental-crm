@@ -18,10 +18,11 @@ import {
 	UpsertAgentSkillInputSchema,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx } from "../../db/rls.js";
-import { organizations } from "../../db/schema.js";
+import { copilotSessions, organizations } from "../../db/schema.js";
+import { isForeignUserSession } from "../../ai/session/copilotSessionTypes.js";
 import {
 	fetchRoleMatrixOverrides,
 	permissionRefusalMessage,
@@ -172,11 +173,20 @@ const taskIdParamsSchema = z
 
 const runSkillScriptBodySchema = RunSkillScriptRequestSchema.omit({
 	slug: true,
+})
+	.extend({
+		sessionId: z.string().uuid().optional(),
+	})
+	.strict();
+
+const mcpToolCallBodySchema = McpToolCallRequestSchema.extend({
+	sessionId: z.string().uuid().optional(),
 }).strict();
 
 const mcpReadResourceQuerySchema = z
 	.object({
 		uri: z.string().trim().min(1).max(500),
+		sessionId: z.string().uuid().optional(),
 	})
 	.strict();
 
@@ -184,6 +194,7 @@ const mcpGetPromptBodySchema = z
 	.object({
 		promptName: z.string().trim().min(1).max(160),
 		arguments: z.record(z.string(), z.string()).optional(),
+		sessionId: z.string().uuid().optional(),
 	})
 	.strict();
 
@@ -245,6 +256,48 @@ async function runWithC1C4Errors<T>(
 	}
 }
 
+async function assertOwnedCopilotSession(
+	organizationId: string,
+	principal: VerifiedPrincipal,
+	sessionId: string | undefined,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (!sessionId) {
+		return true;
+	}
+	const [session] = await withTenantReadCtx(organizationId, (tx) =>
+		tx
+			.select({
+				id: copilotSessions.id,
+				userId: copilotSessions.userId,
+			})
+			.from(copilotSessions)
+			.where(
+				and(
+					eq(copilotSessions.id, sessionId),
+					eq(copilotSessions.organizationId, organizationId),
+					isNull(copilotSessions.deletedAt),
+				),
+			)
+			.limit(1),
+	);
+	if (!session) {
+		await reply.code(404).send({
+			error: "ERR_SESSION_NOT_FOUND",
+			message: "Сессия ассистента не найдена.",
+		});
+		return false;
+	}
+	if (isForeignUserSession(session.userId, principal.userId, principal.role)) {
+		await reply.code(403).send({
+			error: "ERR_SESSION_FORBIDDEN",
+			message: "Доступ к чужой сессии ассистента запрещён.",
+		});
+		return false;
+	}
+	return true;
+}
+
 export async function registerAgentC1C4Routes(
 	server: FastifyInstance,
 ): Promise<void> {
@@ -255,7 +308,7 @@ export async function registerAgentC1C4Routes(
 		permission: "agent.read",
 		authOptions: C1C4_AUTH_OPTIONS,
 		querySchema: searchSettingsQuerySchema,
-		handler: async ({ principal, organizationId, query, reply }) => {
+		handler: async ({ tx, principal, organizationId, query, reply }) => {
 			if (!principal.userId) {
 				return reply.code(401).send({
 					error: "StaffIdentityRequired",
@@ -272,6 +325,7 @@ export async function registerAgentC1C4Routes(
 					},
 					query: query.q,
 					limit: query.limit,
+					tx,
 				});
 				return { settings };
 			});
@@ -378,6 +432,7 @@ export async function registerAgentC1C4Routes(
 					userRole: principal.role,
 					isSoloDoctor: orgRow?.clinicMode === "solo_doctor",
 					prompt: body.prompt,
+					tx,
 				}),
 			);
 		},
@@ -457,10 +512,20 @@ export async function registerAgentC1C4Routes(
 		paramsSchema: slugParamsSchema,
 		bodySchema: runSkillScriptBodySchema,
 		handler: async ({ principal, organizationId, params, body, reply }) => {
+			const ownsSession = await assertOwnedCopilotSession(
+				organizationId,
+				principal,
+				body.sessionId,
+				reply,
+			);
+			if (!ownsSession) {
+				return;
+			}
 			return runWithC1C4Errors(reply, () =>
 				runBuiltinSkillScript({
 					organizationId,
 					userId: principal.userId ?? undefined,
+					sessionId: body.sessionId,
 					skillSlug: params.slug,
 					scriptPath: body.scriptPath,
 					args: body.args,
@@ -707,14 +772,24 @@ export async function registerAgentC1C4Routes(
 		permission: MCP_ADMIN_PERMISSION,
 		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
-		bodySchema: McpToolCallRequestSchema,
-		handler: async ({ organizationId, params, body, request, reply }) => {
+		bodySchema: mcpToolCallBodySchema,
+		handler: async ({ principal, organizationId, params, body, request, reply }) => {
+			const ownsSession = await assertOwnedCopilotSession(
+				organizationId,
+				principal,
+				body.sessionId,
+				reply,
+			);
+			if (!ownsSession) {
+				return;
+			}
 			return runWithC1C4Errors(reply, () =>
 				callMcpToolOnHub({
 					organizationId,
 					slug: params.slug,
 					toolName: body.toolName,
 					args: body.arguments,
+					sessionId: body.sessionId,
 					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);
@@ -724,16 +799,26 @@ export async function registerAgentC1C4Routes(
 	defineStreamRoute(server, {
 		method: "GET",
 		path: "/api/agent/mcp/:slug/resources",
-		permission: "agent.read",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		querySchema: mcpReadResourceQuerySchema,
-		handler: async ({ organizationId, params, query, request, reply }) => {
+		handler: async ({ principal, organizationId, params, query, request, reply }) => {
+			const ownsSession = await assertOwnedCopilotSession(
+				organizationId,
+				principal,
+				query.sessionId,
+				reply,
+			);
+			if (!ownsSession) {
+				return;
+			}
 			return runWithC1C4Errors(reply, () =>
 				readMcpResourceOnHub({
 					organizationId,
 					slug: params.slug,
 					uri: query.uri,
+					sessionId: query.sessionId,
 					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);
@@ -743,17 +828,27 @@ export async function registerAgentC1C4Routes(
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/agent/mcp/:slug/prompts",
-		permission: "agent.read",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		bodySchema: mcpGetPromptBodySchema,
-		handler: async ({ organizationId, params, body, request, reply }) => {
+		handler: async ({ principal, organizationId, params, body, request, reply }) => {
+			const ownsSession = await assertOwnedCopilotSession(
+				organizationId,
+				principal,
+				body.sessionId,
+				reply,
+			);
+			if (!ownsSession) {
+				return;
+			}
 			return runWithC1C4Errors(reply, () =>
 				getMcpPromptOnHub({
 					organizationId,
 					slug: params.slug,
 					promptName: body.promptName,
 					args: body.arguments,
+					sessionId: body.sessionId,
 					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);

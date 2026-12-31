@@ -6,32 +6,39 @@ import {
 } from "@dental/shared";
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { appointments, services } from "../../db/schema.js";
-import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../../services/reports/managerReports/timezone.js";
 
 export async function routeTier0DeterministicWithDb(input: {
 	organizationId: string;
 	userRole: string;
 	isSoloDoctor: boolean;
 	prompt: string;
+	tx?: TenantDb | undefined;
 }): Promise<Tier0RouteResult> {
 	const baseResult = parseTier0DeterministicCommand(input.prompt);
 	if (!baseResult.matched) {
 		return baseResult;
 	}
+	const normalizedRole = input.userRole.trim().toLowerCase();
+	const runRead = <T>(fn: (db: TenantDb) => Promise<T>): Promise<T> =>
+		input.tx ? fn(input.tx) : withTenantReadCtx(input.organizationId, fn);
 
 	if (baseResult.intentKind === "settings_lookup") {
 		const rawQuery = baseResult.parsedPayload["query"];
 		const query = typeof rawQuery === "string" ? rawQuery : "";
 		const matches = searchSettingsRegistry({
 			query,
-			role: input.userRole,
+			role: normalizedRole,
 			isSoloDoctor: input.isSoloDoctor,
 			showItAdmin:
-				input.userRole === "owner" ||
-				input.userRole === "system_admin" ||
-				input.userRole === "head_doctor",
+				normalizedRole === "owner" ||
+				normalizedRole === "system_admin" ||
+				normalizedRole === "head_doctor",
 			limit: 5,
 		});
 		const items = matches.map((entry) => ({
@@ -57,7 +64,7 @@ export async function routeTier0DeterministicWithDb(input: {
 		const rawQuery = baseResult.parsedPayload["query"];
 		const query = typeof rawQuery === "string" ? rawQuery.trim() : "";
 		if (query.length >= 2) {
-			const rows = await withTenantReadCtx(input.organizationId, async (tx) =>
+			const rows = await runRead(async (tx) =>
 				tx
 					.select({
 						id: services.id,
@@ -101,20 +108,20 @@ export async function routeTier0DeterministicWithDb(input: {
 	}
 
 	if (baseResult.intentKind === "schedule_check") {
-		const tz = await withTenantReadCtx(input.organizationId, (tx) =>
-			clinicTimeZone(input.organizationId, tx),
-		);
-		const countRow = await withTenantReadCtx(input.organizationId, async (tx) => {
+		const { tz, countRow } = await runRead(async (tx) => {
+			const resolvedTz =
+				(await clinicTimeZone(input.organizationId, tx)) ??
+				DEFAULT_CLINIC_TIME_ZONE;
 			const [row] = await tx
 				.select({ total: sql<number>`count(*)::int` })
 				.from(appointments)
 				.where(
 					and(
 						eq(appointments.organizationId, input.organizationId),
-						sql`(${appointments.startsAt} AT TIME ZONE ${tz})::date = (NOW() AT TIME ZONE ${tz})::date`,
+						sql`(${appointments.startsAt} AT TIME ZONE ${resolvedTz})::date = (NOW() AT TIME ZONE ${resolvedTz})::date`,
 					),
 				);
-			return row?.total ?? 0;
+			return { tz: resolvedTz, countRow: row?.total ?? 0 };
 		});
 		return {
 			...baseResult,

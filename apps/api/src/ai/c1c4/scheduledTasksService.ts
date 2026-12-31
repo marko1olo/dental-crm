@@ -7,7 +7,7 @@ import {
 	type ScheduledTaskRunStatus,
 	type SqlPrecheckKey,
 } from "@dental/shared";
-import { and, asc, eq, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, ne, notInArray, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	agentScheduledTasks,
@@ -24,6 +24,7 @@ import {
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports/timezone.js";
 import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
+import { maskKeysInText } from "../router/keyPoolManager.js";
 import { estimateAiCostKopecks, recordAiUsage } from "./../privacy/aiQuotaService.js";
 import {
 	AiPrivacyBlockedError,
@@ -41,15 +42,152 @@ export class ScheduledTaskValidationError extends Error {
 	}
 }
 
+function parseCronFieldValues(
+	rawField: string,
+	min: number,
+	max: number,
+	isDayOfWeek = false,
+): Set<number> | null {
+	const out = new Set<number>();
+	const segments = rawField.trim().split(",");
+	for (const seg of segments) {
+		const trimmed = seg.trim();
+		if (!trimmed) return null;
+		const [rangePart, stepPart] = trimmed.split("/");
+		const step = stepPart !== undefined ? Number.parseInt(stepPart, 10) : 1;
+		if (!Number.isInteger(step) || step <= 0) return null;
+
+		let start = min;
+		let end = max;
+		if (rangePart !== "*") {
+			const [sRaw, eRaw] = (rangePart ?? "").split("-");
+			const sNum = Number.parseInt(sRaw ?? "", 10);
+			if (!Number.isInteger(sNum)) return null;
+			start = sNum;
+			if (eRaw !== undefined) {
+				const eNum = Number.parseInt(eRaw, 10);
+				if (!Number.isInteger(eNum)) return null;
+				end = eNum;
+			} else {
+				end = stepPart !== undefined ? max : sNum;
+			}
+		}
+		if (start > end) return null;
+		for (let v = start; v <= end; v += step) {
+			const normalized = isDayOfWeek && v === 7 ? 0 : v;
+			if (normalized >= min && normalized <= max) {
+				out.add(normalized);
+			}
+		}
+	}
+	return out.size > 0 ? out : null;
+}
+
+function readDatePartsInTimeZone(
+	date: Date,
+	timeZone: string,
+): { minute: number; hour: number; day: number; month: number; dow: number } {
+	const fmt = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		hour12: false,
+		weekday: "short",
+		month: "numeric",
+		day: "numeric",
+		hour: "numeric",
+		minute: "numeric",
+	});
+	const map = new Map<string, string>();
+	for (const part of fmt.formatToParts(date)) {
+		map.set(part.type, part.value);
+	}
+	const weekdayMap: Record<string, number> = {
+		Sun: 0,
+		Mon: 1,
+		Tue: 2,
+		Wed: 3,
+		Thu: 4,
+		Fri: 5,
+		Sat: 6,
+	};
+	const rawHour = Number.parseInt(map.get("hour") ?? "0", 10);
+	return {
+		minute: Number.parseInt(map.get("minute") ?? "0", 10),
+		hour: rawHour === 24 ? 0 : rawHour,
+		day: Number.parseInt(map.get("day") ?? "1", 10),
+		month: Number.parseInt(map.get("month") ?? "1", 10),
+		dow: weekdayMap[map.get("weekday") ?? "Sun"] ?? 0,
+	};
+}
+
 export function computeNextScheduledRunAt(
 	cronExpression: string,
 	fromDate: Date = new Date(),
+	timeZone: string = DEFAULT_CLINIC_TIME_ZONE,
 ): Date {
 	const parsed = parseCronIntervalMinutes(cronExpression);
-	const intervalMinutes = parsed.valid
+	const fallbackMinutes = parsed.valid
 		? Math.max(C1C4_MIN_CRON_INTERVAL_MINUTES, parsed.intervalMinutes)
 		: C1C4_MIN_CRON_INTERVAL_MINUTES;
-	return new Date(fromDate.getTime() + intervalMinutes * 60_000);
+	const parts = cronExpression.trim().split(/\s+/);
+	if (parts.length !== 5) {
+		return new Date(fromDate.getTime() + fallbackMinutes * 60_000);
+	}
+	const [minRaw, hourRaw, domRaw, monRaw, dowRaw] = parts;
+	const minutes = parseCronFieldValues(minRaw ?? "", 0, 59);
+	const hours = parseCronFieldValues(hourRaw ?? "", 0, 23);
+	const doms = parseCronFieldValues(domRaw ?? "", 1, 31);
+	const months = parseCronFieldValues(monRaw ?? "", 1, 12);
+	const dows = parseCronFieldValues(dowRaw ?? "", 0, 6, true);
+	if (!minutes || !hours || !doms || !months || !dows) {
+		return new Date(fromDate.getTime() + fallbackMinutes * 60_000);
+	}
+
+	const domWildcard = domRaw === "*";
+	const dowWildcard = dowRaw === "*";
+	const candidate = new Date(
+		Math.floor((fromDate.getTime() + 60_000) / 60_000) * 60_000,
+	);
+	const minFloorMs =
+		fromDate.getTime() + C1C4_MIN_CRON_INTERVAL_MINUTES * 60_000;
+	let tzToUse = timeZone;
+	try {
+		readDatePartsInTimeZone(candidate, tzToUse);
+	} catch {
+		tzToUse = DEFAULT_CLINIC_TIME_ZONE;
+	}
+
+	const maxSteps = 370 * 24 * 60;
+	for (let step = 0; step < maxSteps; step += 1) {
+		const p = readDatePartsInTimeZone(candidate, tzToUse);
+		if (!months.has(p.month)) {
+			candidate.setUTCMinutes(candidate.getUTCMinutes() + 60);
+			continue;
+		}
+		const domMatch = doms.has(p.day);
+		const dowMatch = dows.has(p.dow);
+		const dayOk =
+			domWildcard && dowWildcard
+				? true
+				: domWildcard
+					? dowMatch
+					: dowWildcard
+						? domMatch
+						: domMatch || dowMatch;
+		if (!dayOk) {
+			candidate.setUTCMinutes(candidate.getUTCMinutes() + 60);
+			continue;
+		}
+		if (!hours.has(p.hour)) {
+			candidate.setUTCMinutes(candidate.getUTCMinutes() + 60 - p.minute);
+			continue;
+		}
+		if (minutes.has(p.minute) && candidate.getTime() >= minFloorMs) {
+			return candidate;
+		}
+		candidate.setUTCMinutes(candidate.getUTCMinutes() + 1);
+	}
+
+	return new Date(fromDate.getTime() + fallbackMinutes * 60_000);
 }
 
 export interface SqlPrecheckEvaluation {
@@ -77,15 +215,6 @@ export async function evaluateAllowlistedSqlPrecheck(input: {
 	const key = input.sqlPrecheckKey;
 	const run = async (tx: TenantDb): Promise<SqlPrecheckEvaluation> => {
 		if (key === "precheck.missing_ids_today") {
-			const signedPatientsRows = await tx
-				.select({ patientId: documentSignatures.patientId })
-				.from(documentSignatures)
-				.where(eq(documentSignatures.organizationId, input.organizationId));
-			const signedSet = new Set(
-				signedPatientsRows
-					.map((r) => r.patientId)
-					.filter((id): id is string => typeof id === "string"),
-			);
 			const todayAppts = await tx
 				.select({
 					id: appointments.id,
@@ -99,6 +228,31 @@ export async function evaluateAllowlistedSqlPrecheck(input: {
 					),
 				)
 				.limit(100);
+			const todayPatientIds = Array.from(
+				new Set(
+					todayAppts
+						.map((a) => a.patientId)
+						.filter((id): id is string => typeof id === "string"),
+				),
+			);
+			const signedSet = new Set<string>();
+			if (todayPatientIds.length > 0) {
+				const signedPatientsRows = await tx
+					.select({ patientId: documentSignatures.patientId })
+					.from(documentSignatures)
+					.where(
+						and(
+							eq(documentSignatures.organizationId, input.organizationId),
+							inArray(documentSignatures.patientId, todayPatientIds),
+							isNull(documentSignatures.revokedAt),
+						),
+					);
+				for (const row of signedPatientsRows) {
+					if (typeof row.patientId === "string") {
+						signedSet.add(row.patientId);
+					}
+				}
+			}
 			const missing = todayAppts.filter(
 				(a) => a.patientId && !signedSet.has(a.patientId),
 			);
@@ -171,6 +325,7 @@ export async function evaluateAllowlistedSqlPrecheck(input: {
 					ne(visits.status, "voided"),
 					sql`(${visits.createdAt} AT TIME ZONE ${input.clinicTimezone})::date = (NOW() AT TIME ZONE ${input.clinicTimezone})::date`,
 					sql`(${visits.treatmentPlan} ILIKE '%анестез%' OR ${visits.treatmentPlan} ILIKE '%сним%' OR ${visits.objectiveStatus} ILIKE '%рвг%')`,
+					sql`NOT EXISTS (SELECT 1 FROM "patient_invoices" pi WHERE pi."organization_id" = ${input.organizationId} AND pi."visit_id" = "visits"."id" AND pi."status" NOT IN ('cancelled', 'voided', 'refunded'))`,
 				),
 			)
 			.limit(25);
@@ -411,7 +566,11 @@ export async function executeScheduledTaskNow(input: {
 
 	const { task, owner, precheck } = taskSnapshot;
 	const now = new Date();
-	const nextRunAt = computeNextScheduledRunAt(task.cronExpression, now);
+	const nextRunAt = computeNextScheduledRunAt(
+		task.cronExpression,
+		now,
+		clinicTimezone,
+	);
 
 	// Gate 1: RBAC owner active check
 	if (!owner || !owner.isActive) {
@@ -445,47 +604,10 @@ export async function executeScheduledTaskNow(input: {
 		};
 	}
 
-	// Gate 2: Daily budget cap check
-	const currentSpentToday =
-		task.spentTodayDate === todayKey ? task.spentTodayKopecks : 0;
-	if (
-		currentSpentToday + task.maxCostKopecksPerRun >
-		task.maxDailyCostKopecks
-	) {
-		const summaryRu =
-			"Регламентная задача приостановлена: исчерпан дневной лимит бюджета.";
-		await withTenantWriteCtx(input.organizationId, async (tx) =>
-			tx
-				.update(agentScheduledTasks)
-				.set({
-					isEnabled: false,
-					lastStatus: "paused_budget",
-					lastSummaryRu: summaryRu,
-					lastRunAt: now,
-					nextRunAt,
-					spentTodayKopecks: currentSpentToday,
-					spentTodayDate: todayKey,
-					updatedAt: now,
-				})
-				.where(
-					and(
-						eq(agentScheduledTasks.id, task.id),
-						eq(agentScheduledTasks.organizationId, input.organizationId),
-					),
-				),
-		);
-		return {
-			taskId: task.id,
-			status: "paused_budget",
-			tokensSpent: 0,
-			costKopecks: 0,
-			anomalyCount: precheck.anomalyCount,
-			summaryRu,
-		};
-	}
-
-	// Gate 3: SQL Pre-Check Gate = 0 tokens when anomalyCount === 0
+	// Gate 2 + Gate 3: SQL Pre-Check Gate = 0 tokens before touching daily budget reservation
 	if (task.sqlPrecheckKey && precheck.anomalyCount === 0) {
+		const currentSpentToday =
+			task.spentTodayDate === todayKey ? task.spentTodayKopecks : 0;
 		await withTenantWriteCtx(input.organizationId, async (tx) =>
 			tx
 				.update(agentScheduledTasks)
@@ -515,6 +637,97 @@ export async function executeScheduledTaskNow(input: {
 			summaryRu: precheck.detailsSummaryRu,
 		};
 	}
+
+	// Gate 3b: Atomic daily budget reservation under FOR UPDATE lock to prevent concurrent double-spend
+	const reservation = await withTenantWriteCtx(input.organizationId, async (tx) => {
+		const [locked] = await tx
+			.select()
+			.from(agentScheduledTasks)
+			.where(
+				and(
+					eq(agentScheduledTasks.id, task.id),
+					eq(agentScheduledTasks.organizationId, input.organizationId),
+				),
+			)
+			.for("update");
+		if (!locked) {
+			return { ok: false as const, reason: "not_found" as const };
+		}
+		const spentBefore =
+			locked.spentTodayDate === todayKey ? locked.spentTodayKopecks : 0;
+		const reservedAmount = locked.maxCostKopecksPerRun;
+		if (spentBefore + reservedAmount > locked.maxDailyCostKopecks) {
+			await tx
+				.update(agentScheduledTasks)
+				.set({
+					isEnabled: false,
+					lastStatus: "paused_budget",
+					lastSummaryRu:
+						"Регламентная задача приостановлена: исчерпан дневной лимит бюджета.",
+					lastRunAt: now,
+					nextRunAt,
+					spentTodayKopecks: spentBefore,
+					spentTodayDate: todayKey,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(agentScheduledTasks.id, task.id),
+						eq(agentScheduledTasks.organizationId, input.organizationId),
+					),
+				);
+			return { ok: false as const, reason: "budget_exceeded" as const };
+		}
+		await tx
+			.update(agentScheduledTasks)
+			.set({
+				spentTodayKopecks: spentBefore + reservedAmount,
+				spentTodayDate: todayKey,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(agentScheduledTasks.id, task.id),
+					eq(agentScheduledTasks.organizationId, input.organizationId),
+				),
+			);
+		return { ok: true as const, reservedAmount };
+	});
+
+	if (!reservation.ok) {
+		if (reservation.reason === "not_found") return null;
+		return {
+			taskId: task.id,
+			status: "paused_budget",
+			tokensSpent: 0,
+			costKopecks: 0,
+			anomalyCount: precheck.anomalyCount,
+			summaryRu:
+				"Регламентная задача приостановлена: исчерпан дневной лимит бюджета.",
+		};
+	}
+
+	const reconcileBudgetDelta = async (
+		tx: TenantDb,
+		actualCostKopecks: number,
+	): Promise<number> => {
+		const [locked] = await tx
+			.select({
+				spentTodayKopecks: agentScheduledTasks.spentTodayKopecks,
+				spentTodayDate: agentScheduledTasks.spentTodayDate,
+			})
+			.from(agentScheduledTasks)
+			.where(
+				and(
+					eq(agentScheduledTasks.id, task.id),
+					eq(agentScheduledTasks.organizationId, input.organizationId),
+				),
+			)
+			.for("update");
+		const baseSpent =
+			locked?.spentTodayDate === todayKey ? locked.spentTodayKopecks : 0;
+		return Math.max(0, baseSpent - reservation.reservedAmount + actualCostKopecks);
+	};
 
 	// Gate 4: Execute analysis STRICTLY outside any PG transaction
 	try {
@@ -564,8 +777,9 @@ export async function executeScheduledTaskNow(input: {
 		});
 
 		if (costKopecks > task.maxCostKopecksPerRun) {
-			await withTenantWriteCtx(input.organizationId, async (tx) =>
-				tx
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
+				const adjustedSpent = await reconcileBudgetDelta(tx, 0);
+				await tx
 					.update(agentScheduledTasks)
 					.set({
 						isEnabled: false,
@@ -573,6 +787,8 @@ export async function executeScheduledTaskNow(input: {
 						lastSummaryRu: `Задача остановлена: стоимость запуска (${costKopecks} коп.) превысила лимит (${task.maxCostKopecksPerRun} коп.).`,
 						lastRunAt: now,
 						nextRunAt,
+						spentTodayKopecks: adjustedSpent,
+						spentTodayDate: todayKey,
 						updatedAt: now,
 					})
 					.where(
@@ -580,8 +796,8 @@ export async function executeScheduledTaskNow(input: {
 							eq(agentScheduledTasks.id, task.id),
 							eq(agentScheduledTasks.organizationId, input.organizationId),
 						),
-					),
-			);
+					);
+			});
 			return {
 				taskId: task.id,
 				status: "paused_budget",
@@ -610,6 +826,7 @@ export async function executeScheduledTaskNow(input: {
 		}
 
 		await withTenantWriteCtx(input.organizationId, async (tx) => {
+			const adjustedSpent = await reconcileBudgetDelta(tx, costKopecks);
 			await tx
 				.update(agentScheduledTasks)
 				.set({
@@ -618,7 +835,7 @@ export async function executeScheduledTaskNow(input: {
 					lastRunAt: now,
 					nextRunAt,
 					consecutiveFailures: 0,
-					spentTodayKopecks: currentSpentToday + costKopecks,
+					spentTodayKopecks: adjustedSpent,
 					spentTodayDate: todayKey,
 					updatedAt: now,
 				})
@@ -661,9 +878,13 @@ export async function executeScheduledTaskNow(input: {
 	} catch (err) {
 		const nextFailures = task.consecutiveFailures + 1;
 		const shouldPause = nextFailures >= 3;
-		const errSummary = `Ошибка выполнения: ${err instanceof Error ? err.message : String(err)}`;
-		await withTenantWriteCtx(input.organizationId, async (tx) =>
-			tx
+		const sanitizedMessage = maskKeysInText(
+			err instanceof Error ? err.message : String(err),
+		);
+		const errSummary = `Ошибка выполнения: ${sanitizedMessage}`;
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
+			const adjustedSpent = await reconcileBudgetDelta(tx, 0);
+			await tx
 				.update(agentScheduledTasks)
 				.set({
 					isEnabled: shouldPause ? false : task.isEnabled,
@@ -672,6 +893,8 @@ export async function executeScheduledTaskNow(input: {
 					lastSummaryRu: errSummary.slice(0, 500),
 					lastRunAt: now,
 					nextRunAt,
+					spentTodayKopecks: adjustedSpent,
+					spentTodayDate: todayKey,
 					updatedAt: now,
 				})
 				.where(
@@ -679,8 +902,8 @@ export async function executeScheduledTaskNow(input: {
 						eq(agentScheduledTasks.id, task.id),
 						eq(agentScheduledTasks.organizationId, input.organizationId),
 					),
-				),
-		);
+				);
+		});
 		return {
 			taskId: task.id,
 			status: "failed",

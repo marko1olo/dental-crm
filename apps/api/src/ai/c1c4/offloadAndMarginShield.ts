@@ -28,7 +28,7 @@ import {
 const logger = createApiLogger("offloadAndMarginShield");
 
 const DEFAULT_OFFLOAD_TIMEOUT_MS = 15_000;
-const MAX_OFFLOAD_INPUT_CHARS = 60_000;
+const MAX_OFFLOAD_INPUT_CHARS = 80_000;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 const OFFLOAD_COMPRESSION_SYSTEM_PROMPT = [
@@ -457,7 +457,6 @@ export async function offloadResearchTask(
 						},
 						"[offloadAndMarginShield] Lite LLM offload failed; releasing quota reservation and falling back to offline extractive summary",
 					);
-					await guard.releaseReservation();
 					return buildOfflineFallbackResult({
 						topic: sanitizedTopic,
 						contextText: sanitizedContext,

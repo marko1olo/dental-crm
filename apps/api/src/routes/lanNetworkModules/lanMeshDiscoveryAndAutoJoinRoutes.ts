@@ -27,6 +27,7 @@ import {
 	findActivePairingEntryByPin,
 	hasActivePairingNonceForOrg,
 	isPrivateOrLoopbackIp,
+	lanAdminWriteAuthOptions,
 	lanAuthOptions,
 	lanReadPermission,
 	lanWritePermission,
@@ -96,7 +97,7 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 		method: "GET",
 		path: "/api/network/mesh/auto-join/status",
 		permission: lanReadPermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		handler: async ({ organizationId, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
@@ -115,7 +116,7 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 		method: "POST",
 		path: "/api/network/mesh/auto-join/rotate",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		handler: async ({ organizationId, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });

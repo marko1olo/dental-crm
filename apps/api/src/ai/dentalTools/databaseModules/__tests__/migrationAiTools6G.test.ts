@@ -81,10 +81,10 @@ function assertToolErrorOutcome(val: unknown): asserts val is ToolErrorOutcome {
 }
 
 describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Zero-PII + rf_only)", () => {
-	it("1. Preserves Frozen Core 24/25/38 byte contract and registers all 7 migration_* tools", () => {
-		assert.equal(getFrozenCoreTools("web_browser").length, 24);
-		assert.equal(getFrozenCoreTools("android_capacitor").length, 25);
-		assert.equal(getFrozenCoreTools("desktop_native").length, 38);
+	it("1. Preserves Frozen Core 25/26/39 byte contract and registers all 9 migration_* tools", () => {
+		assert.equal(getFrozenCoreTools("web_browser").length, 25);
+		assert.equal(getFrozenCoreTools("android_capacitor").length, 26);
+		assert.equal(getFrozenCoreTools("desktop_native").length, 39);
 
 		const expected = [
 			"migration_discover_sources",
@@ -92,14 +92,16 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 			"migration_prepare_bundle_plan",
 			"migration_apply_clarification",
 			"migration_dry_run_reconcile",
+			"migration_get_reconciliation",
 			"migration_commit_bundle",
 			"migration_delta_cutover",
+			"migration_list_watermarks",
 		];
 		const registryNames = new Set(dentalToolsRegistry.map((t) => t.name));
 		for (const name of expected) {
 			assert.equal(registryNames.has(name), true, `Missing ${name} in dentalToolsRegistry`);
 		}
-		assert.equal(migrationAiToolsRegistry.length, 7);
+		assert.equal(migrationAiToolsRegistry.length, 9);
 		assert.deepEqual(importClinicDataFileTool.supportedModes, ["desktop_native"]);
 		assert.equal(MAX_IMPORT_FILE_BYTES, 50 * 1024 * 1024);
 	});

@@ -79,7 +79,8 @@ export async function validateOutboundWebhookTargetUrlStrict(
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly statusCode: 403; readonly error: string; readonly message: string }> {
 	const allowTestLoopback = options.allowTestLoopback === true;
 	const egressCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: allowTestLoopback,
+		allowTestLoopback,
+		resolveDns: options.resolveDns,
 	});
 	if (!egressCheck.valid) {
 		return {

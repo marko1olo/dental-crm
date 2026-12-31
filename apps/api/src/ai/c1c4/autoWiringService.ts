@@ -14,14 +14,14 @@ export interface ActiveTenantCapabilities {
 }
 
 function normalizeClinicMode(raw: string | null | undefined): "solo" | "team" | "enterprise" {
-	const v = (raw ?? "solo_doctor").trim().toLowerCase();
-	if (v === "team" || v === "group" || v === "small_clinic") {
-		return "team";
+	const v = (raw ?? "").trim().toLowerCase();
+	if (v === "solo_doctor" || v === "solo") {
+		return "solo";
 	}
 	if (v === "enterprise" || v === "network" || v === "network_clinic") {
 		return "enterprise";
 	}
-	return "solo";
+	return "team";
 }
 
 export async function resolveActiveCapabilitiesForTenant(input: {

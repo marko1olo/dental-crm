@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
 	C1C4_SCRIPT_TIMEOUT_MS,
@@ -20,6 +19,8 @@ import {
 } from "../../db/schema.js";
 import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { type DnsLookupFn } from "../../services/openPlatform/ssrfGuard.js";
+import { readSsrfResponseBytesBounded } from "../../services/openPlatform/ssrfSafeFetch.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { BUILTIN_SKILL_SCRIPTS_BY_KEY } from "../builtinSkills/builtinSkillBundles.js";
 import { maskKeysInText } from "../router/keyPoolManager.js";
@@ -52,6 +53,12 @@ export interface RunBuiltinSkillScriptInput {
 	args: Record<string, unknown>;
 	confirmToken?: string | undefined;
 	allowPrivateLanForAllowedHost?: boolean | undefined;
+	/** Server/test DI only — NEVER expose via HTTP schemas. */
+	allowTestLoopback?: boolean | undefined;
+	/** Server/test DI only — NEVER expose via HTTP schemas. */
+	fetchFn?: typeof fetch | undefined;
+	/** Server/test DI only — NEVER expose via HTTP schemas. */
+	resolveDns?: DnsLookupFn | undefined;
 }
 
 function asPlainRecord(val: unknown): Record<string, unknown> {
@@ -66,6 +73,9 @@ function asPlainRecord(val: unknown): Record<string, unknown> {
 }
 
 const VAULT_PLACEHOLDER_RE = /\$\{vault:([a-zA-Z0-9._-]+)\}/g;
+const VAULT_PLACEHOLDER_PRESENT_RE = /\$\{vault:[a-zA-Z0-9._-]+\}/;
+const MAX_SKILL_FETCH_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_SKILL_STDOUT_LINE_BYTES = 2 * 1024 * 1024;
 
 function extractVaultSecretKeys(input: unknown): string[] {
 	const found = new Set<string>();
@@ -92,10 +102,21 @@ function extractVaultSecretKeys(input: unknown): string[] {
 function substituteVaultPlaceholders(
 	rawText: string,
 	resolvedMap: ReadonlyMap<string, string>,
+	encodeForUrl = false,
 ): string {
 	return rawText.replace(VAULT_PLACEHOLDER_RE, (_full, key: string) => {
-		return resolvedMap.get(key) ?? "";
+		const value = resolvedMap.get(key) ?? "";
+		return encodeForUrl ? encodeURIComponent(value) : value;
 	});
+}
+
+function splitUrlAuthorityAndRest(rawUrl: string): { authorityPart: string; restPart: string } | null {
+	const match = /^(https?:\/\/)([^/?#]*)(.*)$/is.exec(rawUrl.trim());
+	if (!match) return null;
+	return {
+		authorityPart: `${match[1] ?? ""}${match[2] ?? ""}`,
+		restPart: match[3] ?? "",
+	};
 }
 
 function scrubResolvedSecrets(
@@ -188,13 +209,49 @@ async function resolveVerifiedScriptDiskHash(
 	scriptPath: string,
 	expectedSha256: string,
 ): Promise<void> {
-	const fileName = path.basename(scriptPath);
-	const absPath = path.resolve(SCRIPTS_DIR, fileName);
-	if (!absPath.startsWith(SCRIPTS_DIR)) {
+	if (
+		!scriptPath ||
+		scriptPath.includes("\0") ||
+		scriptPath.includes("\\") ||
+		path.isAbsolute(scriptPath) ||
+		scriptPath.split("/").some((segment) => segment === "..")
+	) {
 		throw new SkillScriptSecurityError(
 			403,
 			"ERR_SKILL_PATH_TRAVERSAL",
 			"Недопустимый путь к скрипту навыка",
+		);
+	}
+	const relativeCandidate = scriptPath.startsWith("scripts/")
+		? scriptPath.slice("scripts/".length)
+		: scriptPath;
+	const absPath = path.resolve(SCRIPTS_DIR, relativeCandidate);
+	const relToScripts = path.relative(SCRIPTS_DIR, absPath);
+	if (
+		!relToScripts ||
+		relToScripts === ".." ||
+		relToScripts.startsWith(`..${path.sep}`) ||
+		path.isAbsolute(relToScripts)
+	) {
+		throw new SkillScriptSecurityError(
+			403,
+			"ERR_SKILL_PATH_TRAVERSAL",
+			"Недопустимый путь к скрипту навыка",
+		);
+	}
+	const stat = await fs.lstat(absPath);
+	if (stat.isSymbolicLink()) {
+		throw new SkillScriptSecurityError(
+			403,
+			"ERR_SKILL_SYMLINK_FORBIDDEN",
+			"Символические ссылки в каталоге скриптов навыков запрещены",
+		);
+	}
+	if (!stat.isFile()) {
+		throw new SkillScriptSecurityError(
+			403,
+			"ERR_SKILL_PATH_TRAVERSAL",
+			"Путь к скрипту навыка должен указывать на обычный файл",
 		);
 	}
 	const content = await fs.readFile(absPath, "utf8");
@@ -203,7 +260,7 @@ async function resolveVerifiedScriptDiskHash(
 		throw new SkillScriptSecurityError(
 			403,
 			"ERR_SKILL_SCRIPT_HASH_MISMATCH",
-			`Контрольная сумма встроенного скрипта '${fileName}' не совпадает с эталоном`,
+			`Контрольная сумма встроенного скрипта '${path.basename(absPath)}' не совпадает с эталоном`,
 		);
 	}
 }
@@ -301,6 +358,13 @@ export async function runBuiltinSkillScript(
 		}
 
 		if (method === "proposeMutation") {
+			if (!input.sessionId) {
+				throw new SkillScriptSecurityError(
+					400,
+					"ERR_SKILL_SESSION_REQUIRED",
+					"Для подготовки подтверждаемого действия требуется активная сессия ассистента",
+				);
+			}
 			const actionType =
 				typeof params["actionType"] === "string"
 					? params["actionType"]
@@ -310,10 +374,11 @@ export async function runBuiltinSkillScript(
 					? params["summaryRu"]
 					: "Предложено действие скрипта";
 			const pendingId = crypto.randomUUID();
+			const sessionId = input.sessionId;
 			await withTenantWriteCtx(input.organizationId, async (tx) =>
 				tx.insert(copilotPendingActions).values({
 					id: pendingId,
-					sessionId: input.sessionId ?? crypto.randomUUID(),
+					sessionId,
 					organizationId: input.organizationId,
 					userId: input.userId ?? null,
 					toolName: `skill:${input.skillSlug}`,
@@ -385,11 +450,22 @@ export async function runBuiltinSkillScript(
 				}
 			}
 
+			const urlParts = splitUrlAuthorityAndRest(rawUrl);
+			if (urlParts && VAULT_PLACEHOLDER_PRESENT_RE.test(urlParts.authorityPart)) {
+				throw new SkillScriptSecurityError(
+					403,
+					"ERR_VAULT_HOST_MISMATCH",
+					"Подстановка секрета в домен или учётные данные URL запрещена",
+				);
+			}
+
 			const urlCheck = await validateExternalHttpUrl(rawUrl, {
-				allowPrivateLan: input.allowPrivateLanForAllowedHost,
+				allowPrivateLan: input.allowPrivateLanForAllowedHost === true,
+				allowTestLoopback: input.allowTestLoopback === true,
 				explicitAllowedHosts: unionAllowedHosts,
+				resolveDns: input.resolveDns,
 			});
-			if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+			if (!urlCheck.valid || !urlCheck.normalizedUrl || !urlCheck.hostname) {
 				throw new SkillScriptSecurityError(
 					403,
 					"ERR_SSRF_BLOCKED",
@@ -397,16 +473,42 @@ export async function runBuiltinSkillScript(
 				);
 			}
 
-			const finalUrl = substituteVaultPlaceholders(
-				urlCheck.normalizedUrl,
-				resolvedMap,
-			);
+			const finalUrl = urlParts
+				? `${urlParts.authorityPart}${substituteVaultPlaceholders(urlParts.restPart, resolvedMap, true)}`
+				: substituteVaultPlaceholders(urlCheck.normalizedUrl, resolvedMap, true);
+			let preParsedUrl: URL;
+			let finalParsedUrl: URL;
+			try {
+				preParsedUrl = new URL(urlCheck.normalizedUrl);
+				finalParsedUrl = new URL(finalUrl);
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), skillSlug: input.skillSlug },
+					"Rejected malformed URL after vault substitution",
+				);
+				throw new SkillScriptSecurityError(
+					403,
+					"ERR_SSRF_BLOCKED",
+					"Некорректный адрес после подстановки секрета",
+				);
+			}
+			if (
+				finalParsedUrl.origin !== preParsedUrl.origin ||
+				finalParsedUrl.hostname.trim().toLowerCase().replace(/^\[|\]$/g, "") !== urlCheck.hostname ||
+				Boolean(finalParsedUrl.username || finalParsedUrl.password)
+			) {
+				throw new SkillScriptSecurityError(
+					403,
+					"ERR_VAULT_HOST_MISMATCH",
+					"Подстановка секрета изменила целевой домен запроса",
+				);
+			}
 			const headers = new Headers();
 			const rawHeaders = initObj["headers"];
 			if (rawHeaders && typeof rawHeaders === "object" && !Array.isArray(rawHeaders)) {
 				for (const [k, v] of Object.entries(rawHeaders)) {
 					if (typeof v === "string") {
-						headers.set(k, substituteVaultPlaceholders(v, resolvedMap));
+						headers.set(k, substituteVaultPlaceholders(v, resolvedMap, false));
 					}
 				}
 			}
@@ -416,7 +518,7 @@ export async function runBuiltinSkillScript(
 					: "GET";
 			const rawBody =
 				typeof initObj["body"] === "string"
-					? substituteVaultPlaceholders(initObj["body"], resolvedMap)
+					? substituteVaultPlaceholders(initObj["body"], resolvedMap, false)
 					: undefined;
 
 			const abortController = new AbortController();
@@ -426,7 +528,8 @@ export async function runBuiltinSkillScript(
 			fetchTimer.unref();
 
 			try {
-				const response = await fetch(finalUrl, {
+				const fetchImpl = input.fetchFn ?? fetch;
+				const response = await fetchImpl(finalParsedUrl.toString(), {
 					method: httpMethod,
 					headers,
 					...(rawBody !== undefined ? { body: rawBody } : {}),
@@ -447,7 +550,16 @@ export async function runBuiltinSkillScript(
 				}
 
 				const contentType = response.headers.get("content-type") ?? "";
-				const rawBytes = new Uint8Array(await response.arrayBuffer());
+				const rawBytes = await readSsrfResponseBytesBounded(
+					response,
+					MAX_SKILL_FETCH_RESPONSE_BYTES,
+					(limit) =>
+						new SkillScriptSecurityError(
+							413,
+							"ERR_SKILL_RESPONSE_TOO_LARGE",
+							`Ответ внешнего сервиса превысил лимит (${limit} байт)`,
+						),
+				);
 				const decoded = decodeHttpResponseText(rawBytes, contentType);
 				const scrubbedText = scrubResolvedSecrets(
 					decoded.text,
@@ -540,12 +652,9 @@ export async function runBuiltinSkillScript(
 			}
 		});
 
-		const rl = readline.createInterface({
-			input: child.stdout,
-			crlfDelay: Infinity,
-		});
+		let stdoutBuffer: Buffer = Buffer.alloc(0);
 
-		rl.on("line", (line) => {
+		const handleStdoutLine = (line: string) => {
 			const trimmed = line.trim();
 			if (!trimmed) return;
 			let msg: Record<string, unknown>;
@@ -643,6 +752,61 @@ export async function runBuiltinSkillScript(
 										: "Ошибка выполнения скрипта",
 							}),
 				});
+			}
+		};
+
+		child.stdout.on("data", (chunk: Buffer) => {
+			if (settled) return;
+			stdoutBuffer = Buffer.concat([stdoutBuffer, chunk]);
+			while (true) {
+				const nlIdx = stdoutBuffer.indexOf(0x0a);
+				if (nlIdx === -1) {
+					if (stdoutBuffer.byteLength > MAX_SKILL_STDOUT_LINE_BYTES) {
+						stdoutBuffer = Buffer.alloc(0);
+						void finish({
+							ok: false,
+							skillSlug: input.skillSlug,
+							scriptPath: input.scriptPath,
+							exitCode: 1,
+							durationMs: Date.now() - startedAt,
+							stdoutPruned: "Превышен максимальный размер строки вывода скрипта.",
+							resultData: null,
+							proposedMutation,
+							errorCode: "ERR_SCRIPT_OUTPUT_TOO_LARGE",
+							errorMessage: "Превышен лимит длины строки JSONL stdout скрипта",
+						});
+					}
+					return;
+				}
+				if (nlIdx > MAX_SKILL_STDOUT_LINE_BYTES) {
+					stdoutBuffer = Buffer.alloc(0);
+					void finish({
+						ok: false,
+						skillSlug: input.skillSlug,
+						scriptPath: input.scriptPath,
+						exitCode: 1,
+						durationMs: Date.now() - startedAt,
+						stdoutPruned: "Превышен максимальный размер строки вывода скрипта.",
+						resultData: null,
+						proposedMutation,
+						errorCode: "ERR_SCRIPT_OUTPUT_TOO_LARGE",
+						errorMessage: "Превышен лимит длины строки JSONL stdout скрипта",
+					});
+					return;
+				}
+				const lineBuf = stdoutBuffer.subarray(0, nlIdx);
+				stdoutBuffer = stdoutBuffer.subarray(nlIdx + 1);
+				handleStdoutLine(lineBuf.toString("utf8"));
+				if (settled) return;
+			}
+		});
+
+		child.stdout.on("end", () => {
+			if (!settled && stdoutBuffer.byteLength > 0) {
+				if (stdoutBuffer.byteLength <= MAX_SKILL_STDOUT_LINE_BYTES) {
+					handleStdoutLine(stdoutBuffer.toString("utf8"));
+				}
+				stdoutBuffer = Buffer.alloc(0);
 			}
 		});
 

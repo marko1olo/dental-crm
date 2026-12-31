@@ -295,9 +295,25 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
-		const s = window.location.search || "";
+		// Prefer URL #fragment (new QR codes keep pair/pin off HTTP logs & Referer),
+		// falling back to ?search for backwards compatibility with older printed QR codes.
+		const rawHash = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
+		const rawSearch = window.location.search ? window.location.search.replace(/^\?/, "") : "";
+		const hashHasPairing =
+			rawHash.includes("pair=") ||
+			rawHash.includes("token=") ||
+			rawHash.includes("pair_pin=") ||
+			rawHash.includes("clinic_server=");
+		const s = hashHasPairing ? rawHash : rawSearch;
 		if (!s) return;
 		const params = new URLSearchParams(s);
+		const clearPairingUrl = () => {
+			if (hashHasPairing) {
+				window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+			} else {
+				window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+			}
+		};
 
 		const clinicServer = params.get("clinic_server");
 		if (clinicServer) {
@@ -344,7 +360,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 								setShowStaffPinPad(true);
 							}
 							if (data.role) setSelectedWorkspaceRole?.(data.role);
-							window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+							clearPairingUrl();
 						}
 					})
 					.catch((err: unknown) => {
@@ -410,7 +426,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 							if (data?.join?.assignedRole === "doctor" || data?.join?.assignedRole === "assistant") {
 								setSelectedWorkspaceRole?.(data.join.assignedRole);
 							}
-							window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+							clearPairingUrl();
 						}
 					})
 					.catch((err: unknown) => {

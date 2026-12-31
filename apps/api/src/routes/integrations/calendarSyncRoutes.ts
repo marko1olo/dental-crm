@@ -187,7 +187,7 @@ export async function registerCalendarSyncRoutes(
 			}
 
 			const urlCheck = await validateExternalHttpUrl(body.calendarUrl, {
-				allowPrivateLan: deps.transport?.allowTestLoopback === true,
+				allowTestLoopback: deps.transport?.allowTestLoopback === true,
 				explicitAllowedHosts: deps.transport?.explicitAllowedHosts,
 			});
 			if (!urlCheck.valid) {

@@ -61,8 +61,8 @@ const RUNTIME_HOST_BASENAMES = new Set([
 
 async function computeFileSha256(filePath: string): Promise<string | null> {
 	try {
-		const stat = await fs.stat(filePath);
-		if (!stat.isFile()) return null;
+		const stat = await fs.lstat(filePath);
+		if (stat.isSymbolicLink() || !stat.isFile()) return null;
 		return await new Promise<string>((resolve, reject) => {
 			const hash = crypto.createHash("sha256");
 			const stream = createReadStream(filePath, { highWaterMark: 64 * 1024 });
@@ -180,9 +180,13 @@ async function withConnectedMcpClient<T>(
 					{ workstationId: spec.workstationId },
 				);
 				if (resolved) {
-					const envName = secretKey
-						.replace(/[^a-zA-Z0-9_]/g, "_")
-						.toUpperCase();
+					const envPrefix = `mcp.${spec.slug}.env.`;
+					const extractedEnvName = secretKey.toLowerCase().startsWith(envPrefix.toLowerCase())
+						? secretKey.slice(envPrefix.length)
+						: "";
+					const envName = /^[A-Za-z_][A-Za-z0-9_]*$/.test(extractedEnvName)
+						? extractedEnvName
+						: secretKey.replace(/[^a-zA-Z0-9_]/g, "_").toUpperCase();
 					childEnv[envName] = resolved.plaintext;
 				}
 			}
@@ -239,7 +243,19 @@ async function withConnectedMcpClient<T>(
 					);
 				}
 				hasVaultSecret = true;
-				if (secretKey.toLowerCase().includes("bearer")) {
+				const headerPrefix = `mcp.${spec.slug}.header.`;
+				if (secretKey.toLowerCase().startsWith(headerPrefix.toLowerCase())) {
+					const rawHeaderName = secretKey.slice(headerPrefix.length).trim();
+					if (/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(rawHeaderName)) {
+						authHeaders[rawHeaderName] = resolved.plaintext;
+					} else {
+						throw new McpSecurityError(
+							400,
+							"ERR_MCP_INVALID_HEADER_NAME",
+							`Недопустимое имя HTTP-заголовка в ключе секрета '${secretKey}'.`,
+						);
+					}
+				} else if (secretKey.toLowerCase().includes("bearer")) {
 					authHeaders["Authorization"] = `Bearer ${resolved.plaintext}`;
 				} else {
 					authHeaders["X-MCP-Secret"] = resolved.plaintext;

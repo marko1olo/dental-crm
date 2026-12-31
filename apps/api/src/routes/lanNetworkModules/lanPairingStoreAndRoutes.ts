@@ -20,6 +20,7 @@ import { getRequestIdentity, invalidateStaffSessionCache } from "../../security/
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import {
 	getLanServerDiscoveryMetadata,
+	getPublicLanDiscoverySummary,
 } from "../../services/lanDiscoveryService.js";
 import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
 import {
@@ -27,9 +28,15 @@ import {
 	resolveLanLeafCertificateHealth,
 } from "./lanCaRoutes.js";
 
-export const lanAuthOptions = {
+export const lanReadAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
+
+export const lanAdminWriteAuthOptions = {
+	requireStaffToken: true,
+} as const;
+
+export const lanAuthOptions = lanReadAuthOptions;
 
 export const lanReadPermission = {
 	anyOf: [
@@ -63,7 +70,7 @@ const generatePairSchema = z
 const verifyPairSchema = z
 	.object({
 		token: z.string().min(1),
-		pin: z.string().optional(),
+		pin: z.string().min(1),
 		deviceName: z.string().optional(),
 	})
 	.strict();
@@ -230,9 +237,6 @@ export function recordAutoJoinRouteFailure(
 
 export function resetAutoJoinRouteRateLimit(clientIp: string): void {
 	autoJoinRouteRateLimits.delete(clientIp);
-	globalAutoJoinFailedAttempts = 0;
-	globalAutoJoinLastFailedAt = 0;
-	globalAutoJoinLockedUntil = 0;
 }
 
 export function clearAutoJoinRateLimitsForTest(): void {
@@ -344,9 +348,9 @@ function createPairingTokenRecord(options: {
 	});
 
 	// Compact pairing token: 128-bit CSPRNG UUID nonce stored in server memory.
-	// Generates a clean QR code with a stable HTTPS LAN Origin to preserve browser local storage outbox (MINE-26).
+	// Credentials sit in #fragment so pair/pin never appear in HTTP request logs or Referer headers.
 	const token = nonce;
-	const url = `${lanHttpsOrigin}/?pair=${encodeURIComponent(token)}&role=${options.role}&pin=${pin}`;
+	const url = `${lanHttpsOrigin}/#pair=${encodeURIComponent(token)}&role=${options.role}&pin=${pin}`;
 
 	return {
 		token,
@@ -372,48 +376,113 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const metadata = getLanServerDiscoveryMetadata();
-		const rankedInterfaces = metadata.interfaces;
-		const activeLanAddresses = metadata.lanAddresses;
-		const primaryIp = metadata.primaryIp;
+		const identity = getRequestIdentity(request);
+		const isAuthenticated = identity.verified && Boolean(identity.organizationId);
 		const caMaterial = await resolveLanCaCertificateMaterial();
-		const leafHealth = await resolveLanLeafCertificateHealth(
-			primaryIp,
-			caMaterial?.sourcePath ?? null,
-		);
 		const caFingerprintSha256 =
 			caMaterial?.fingerprintSha256 ??
 			(process.env.DENTE_LAN_CA_FINGERPRINT?.trim() || null);
 
-		// Check session identity: guests receive network topology, but no doctor tokens
-		const identity = getRequestIdentity(request);
-		const isAuthenticated = identity.verified && Boolean(identity.organizationId);
+		const hotspotGuide = {
+			title: "Включение мобильной точки доступа Windows (Hotspot)",
+			apIsolationWarning:
+				"Если планшет врача или ассистента подключен к Wi-Fi клиники, но страница не открывается, на роутере включена изоляция клиентов (AP Isolation / Station Separation).",
+			solution:
+				"Включите мобильную точку доступа прямо на компьютере сервера клиники, чтобы планшеты подключались напрямую без ограничений роутера.",
+			steps: [
+				{
+					step: 1,
+					title: "Параметры мобильного хот-спота",
+					description:
+						"Нажмите Win+I -> 'Сеть и Интернет' -> 'Мобильный хот-спот' (или запустите 'ms-settings:network-mobilehotspot').",
+					command: "ms-settings:network-mobilehotspot",
+				},
+				{
+					step: 2,
+					title: "Включить раздачу Wi-Fi",
+					description:
+						"Включите тумблер 'Поделиться моим сетевым подключением'. Имя Wi-Fi сети и пароль отобразятся на экране.",
+				},
+				{
+					step: 3,
+					title: "Подключить планшет к хот-споту",
+					description:
+						"На iPad или планшете выберите Wi-Fi сеть компьютера сервера, введите пароль и отсканируйте обновленный QR-код.",
+				},
+			],
+		};
 
-		let pairingInfo: ReturnType<typeof createPairingTokenRecord> | null = null;
-		if (isAuthenticated && identity.organizationId) {
-			pairingInfo = createPairingTokenRecord({
-				role: "doctor",
-				organizationId: identity.organizationId,
-				staffUserId: identity.userId ?? undefined,
-				serverId: metadata.serverId,
-				targetIp: primaryIp,
-				httpsPort: metadata.httpsPort,
+		// Unauthenticated guests receive ONLY public discovery summary (no hostname, MACs, or NIC topology).
+		if (!isAuthenticated || !identity.organizationId) {
+			const publicSummary = getPublicLanDiscoverySummary();
+			const leafHealth = await resolveLanLeafCertificateHealth(
+				publicSummary.primaryIp,
+				caMaterial?.sourcePath ?? null,
+			);
+			return reply.send({
+				ok: true,
+				serverName: publicSummary.serverName,
+				serverId: publicSummary.serverId,
+				clinicHexId: publicSummary.clinicHexId,
+				primaryIp: publicSummary.primaryIp,
+				lanAddresses: [],
+				apiPort: publicSummary.apiPort,
+				webPort: publicSummary.webPort,
+				httpsPort: publicSummary.httpsPort,
+				lanHttpsOrigin: publicSummary.lanHttpsOrigin,
+				lanMdnsOrigin: publicSummary.lanMdnsOrigin,
+				caConfigured: Boolean(caMaterial || caFingerprintSha256),
+				caFingerprintSha256,
+				caValidTo: caMaterial?.validTo ?? null,
+				caDaysRemaining: caMaterial?.daysRemaining ?? null,
+				caIsExpired: caMaterial?.isExpired ?? false,
+				leafConfigured: leafHealth.leafConfigured,
+				leafValidTo: leafHealth.leafValidTo,
+				leafDaysRemaining: leafHealth.leafDaysRemaining,
+				leafIsExpired: leafHealth.leafIsExpired,
+				leafCoversPrimaryIp: leafHealth.leafCoversPrimaryIp,
+				interfaces: [],
+				requiresAuth: true,
+				pairingToken: null,
+				pairingUrl: null,
+				pairingPin: null,
+				pairingRole: null,
+				pairingExpiresInSeconds: null,
+				pairingExpiresAt: null,
+				hotspotGuide,
 			});
 		}
+
+		const metadata = getLanServerDiscoveryMetadata();
+		const rankedInterfaces = metadata.interfaces;
+		const activeLanAddresses = metadata.lanAddresses;
+		const primaryIp = metadata.primaryIp;
+		const leafHealth = await resolveLanLeafCertificateHealth(
+			primaryIp,
+			caMaterial?.sourcePath ?? null,
+		);
+		const pairingInfo = createPairingTokenRecord({
+			role: "doctor",
+			organizationId: identity.organizationId,
+			staffUserId: identity.userId ?? undefined,
+			serverId: metadata.serverId,
+			targetIp: primaryIp,
+			httpsPort: metadata.httpsPort,
+		});
 
 		return reply.send({
 			ok: true,
 			serverName: metadata.serverName,
 			serverId: metadata.serverId,
-			clinicHexId: pairingInfo?.clinicHexId ?? metadata.clinicHexId,
+			clinicHexId: pairingInfo.clinicHexId,
 			hostname: metadata.hostname,
 			primaryIp,
 			lanAddresses: activeLanAddresses,
 			apiPort: metadata.apiPort,
 			webPort: metadata.webPort,
 			httpsPort: metadata.httpsPort,
-			lanHttpsOrigin: pairingInfo?.lanHttpsOrigin ?? metadata.lanHttpsOrigin,
-			lanMdnsOrigin: pairingInfo?.lanMdnsOrigin ?? metadata.lanMdnsOrigin,
+			lanHttpsOrigin: pairingInfo.lanHttpsOrigin,
+			lanMdnsOrigin: pairingInfo.lanMdnsOrigin,
 			caConfigured: Boolean(caMaterial || caFingerprintSha256),
 			caFingerprintSha256,
 			caValidTo: caMaterial?.validTo ?? null,
@@ -425,41 +494,14 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			leafIsExpired: leafHealth.leafIsExpired,
 			leafCoversPrimaryIp: leafHealth.leafCoversPrimaryIp,
 			interfaces: rankedInterfaces,
-			requiresAuth: !isAuthenticated,
-			pairingToken: pairingInfo?.token ?? null,
-			pairingUrl: pairingInfo?.url ?? null,
-			pairingPin: pairingInfo?.pin ?? null,
-			pairingRole: pairingInfo ? "doctor" : null,
-			pairingExpiresInSeconds: pairingInfo?.expiresInSeconds ?? null,
-			pairingExpiresAt: pairingInfo?.expiresAt ?? null,
-			hotspotGuide: {
-				title: "Включение мобильной точки доступа Windows (Hotspot)",
-				apIsolationWarning:
-					"Если планшет врача или ассистента подключен к Wi-Fi клиники, но страница не открывается, на роутере включена изоляция клиентов (AP Isolation / Station Separation).",
-				solution:
-					"Включите мобильную точку доступа прямо на компьютере сервера клиники, чтобы планшеты подключались напрямую без ограничений роутера.",
-				steps: [
-					{
-						step: 1,
-						title: "Параметры мобильного хот-спота",
-						description:
-							"Нажмите Win+I -> 'Сеть и Интернет' -> 'Мобильный хот-спот' (или запустите 'ms-settings:network-mobilehotspot').",
-						command: "ms-settings:network-mobilehotspot",
-					},
-					{
-						step: 2,
-						title: "Включить раздачу Wi-Fi",
-						description:
-							"Включите тумблер 'Поделиться моим сетевым подключением'. Имя Wi-Fi сети и пароль отобразятся на экране.",
-					},
-					{
-						step: 3,
-						title: "Подключить планшет к хот-споту",
-						description:
-							"На iPad или планшете выберите Wi-Fi сеть компьютера сервера, введите пароль и отсканируйте обновленный QR-код.",
-					},
-				],
-			},
+			requiresAuth: false,
+			pairingToken: pairingInfo.token,
+			pairingUrl: pairingInfo.url,
+			pairingPin: pairingInfo.pin,
+			pairingRole: "doctor",
+			pairingExpiresInSeconds: pairingInfo.expiresInSeconds,
+			pairingExpiresAt: pairingInfo.expiresAt,
+			hotspotGuide,
 		});
 	};
 
@@ -559,7 +601,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/network/pair/generate",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		handler: handlePairGenerate,
 	});
 
@@ -675,47 +717,26 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			// Optional 6-digit PIN verification check if client provides pin
-			if (pin !== undefined) {
-				const cleanPin = pin.trim();
-				if (!isValidSixDigitLanPin(cleanPin) || !timingSafeStringEqual(cleanPin, nonceEntry.pin)) {
-					nonceEntry.failedPinAttempts += 1;
-					if (nonceEntry.failedPinAttempts >= MAX_PAIRING_NONCE_PIN_FAILURES) {
-						activePairingNonces.delete(nonce);
-						usedPairingNonces.set(nonce, true);
-						return rejectWithRateLimit(401, {
-							error: "PairingTokenExpiredOrUsed",
-							message:
-								"Превышено число неверных попыток ввода PIN — QR-код аннулирован. Обновите QR-код на главном компьютере.",
-						});
-					}
+			// Mandatory 6-digit PIN verification (prevents pairing token-only bypass)
+			const cleanPin = pin.trim();
+			if (!isValidSixDigitLanPin(cleanPin) || !timingSafeStringEqual(cleanPin, nonceEntry.pin)) {
+				nonceEntry.failedPinAttempts += 1;
+				if (nonceEntry.failedPinAttempts >= MAX_PAIRING_NONCE_PIN_FAILURES) {
+					activePairingNonces.delete(nonce);
+					usedPairingNonces.set(nonce, true);
 					return rejectWithRateLimit(401, {
-						error: "InvalidPairingPin",
-						message: "Неверный 6-значный PIN-код подтверждения сопряжения.",
+						error: "PairingTokenExpiredOrUsed",
+						message:
+							"Превышено число неверных попыток ввода PIN — QR-код аннулирован. Обновите QR-код на главном компьютере.",
 					});
 				}
+				return rejectWithRateLimit(401, {
+					error: "InvalidPairingPin",
+					message: "Неверный 6-значный PIN-код подтверждения сопряжения.",
+				});
 			}
 
-			resetAutoJoinRouteRateLimit(clientIp);
-
-			// SINGLE-USE GUARANTEE: Invalidate nonce immediately so token can NEVER be reused
-			activePairingNonces.delete(nonce);
-			usedPairingNonces.set(nonce, true);
-
-			// Issue valid clinic token
-			const clinicToken = signToken(
-				{
-					organizationId: orgId,
-					role: "clinic",
-					pairedDevice: deviceName || "Tablet Client",
-				},
-				authTokenSecret(),
-				60 * 60 * 24 * 7, // 7 days persistent tablet link
-			);
-
-			// Lookup explicitly bound staff user only (never pick arbitrary first user).
-			// Preserve an already-active desktop currentSessionId so LAN pairing does not
-			// log out the doctor's workstation PC; initialize one only when none exists yet.
+			// Verify bound staffUserId is active BEFORE consuming the single-use nonce or resetting rate limits.
 			let matchedUser: { id: string; fullName: string; role: string } | null = null;
 			let pairedSessionId: string | null = null;
 
@@ -768,6 +789,23 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				matchedUser = userWithSession.user;
 				pairedSessionId = userWithSession.sessionId;
 			}
+
+			resetAutoJoinRouteRateLimit(clientIp);
+
+			// SINGLE-USE GUARANTEE: Invalidate nonce immediately so token can NEVER be reused
+			activePairingNonces.delete(nonce);
+			usedPairingNonces.set(nonce, true);
+
+			// Issue valid clinic token
+			const clinicToken = signToken(
+				{
+					organizationId: orgId,
+					role: "clinic",
+					pairedDevice: deviceName || "Tablet Client",
+				},
+				authTokenSecret(),
+				60 * 60 * 24 * 7, // 7 days persistent tablet link
+			);
 
 			// Issue signed staff token only for explicitly matched user with persisted CSPRNG sessionId
 			const staffToken =

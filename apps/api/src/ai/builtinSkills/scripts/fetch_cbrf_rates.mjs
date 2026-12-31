@@ -58,20 +58,35 @@ export function parseCbrfXmlDaily(xmlText) {
   return { date, count, currencies };
 }
 
+const ALLOWED_ORIGIN = "https://www.cbr.ru";
+
 export default async function run(args, dente) {
   const targetUrl = typeof args.endpointUrl === "string" && args.endpointUrl.length > 0
     ? args.endpointUrl
     : "https://www.cbr.ru/scripts/XML_daily.asp";
-  const res = await dente.fetch(targetUrl, { method: "GET" });
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(targetUrl);
+  } catch {
+    const err = new Error("Некорректный адрес запроса курсов ЦБ РФ");
+    err.code = "ERR_SCRIPT_ORIGIN_FORBIDDEN";
+    throw err;
+  }
+  if (parsedUrl.origin !== ALLOWED_ORIGIN || parsedUrl.username || parsedUrl.password) {
+    const err = new Error("Курсы ЦБ РФ разрешено запрашивать только с https://www.cbr.ru");
+    err.code = "ERR_SCRIPT_ORIGIN_FORBIDDEN";
+    throw err;
+  }
+  const res = await dente.fetch(parsedUrl.toString(), { method: "GET" });
   if (!res.ok) {
-    throw new Error(`ЦБ РФ вернул ошибку HTTP ${res.status} (${targetUrl})`);
+    throw new Error(`ЦБ РФ вернул ошибку HTTP ${res.status} (${parsedUrl.toString()})`);
   }
   const xmlText = typeof res.text === "string" ? res.text : "";
   const parsed = parseCbrfXmlDaily(xmlText);
   return {
     ok: true,
     status: res.status,
-    sourceUrl: targetUrl,
+    sourceUrl: parsedUrl.toString(),
     charset: typeof res.charset === "string" ? res.charset : "windows-1251",
     date: parsed.date,
     count: parsed.count,
