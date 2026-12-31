@@ -5,6 +5,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { addCalendarMonthsInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { formatBotChannelLabel } from "../../lib/channelLabels";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
@@ -29,6 +30,20 @@ export interface LaunchCampaignIdempotencyKeys {
 	readonly launchKey?: string | undefined;
 }
 
+/**
+ * Computes the calendar cutoff exactly 6 calendar months prior in clinicTimezone
+ * (e.g. 2025-08-31 -> 2025-02-28, 2024-08-31 -> 2024-02-29), replacing 180*86400s drift.
+ */
+export function computeSixMonthsAgoDate(
+	now: Date | string | number = new Date(),
+	clinicTimezone?: string | null,
+): Date {
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const base = now instanceof Date ? now : new Date(now);
+	const validBase = Number.isNaN(base.getTime()) ? new Date() : base;
+	return addCalendarMonthsInClinicTz(validBase, -6, tz);
+}
+
 export async function launchMarketingCampaign(params: {
 	readonly promo: MarketingPromo;
 	readonly channel: MessageChannel;
@@ -36,12 +51,23 @@ export async function launchMarketingCampaign(params: {
 	readonly consentOnly: boolean;
 	readonly mutationHeaders: Record<string, string>;
 	readonly idempotencyKeys?: LaunchCampaignIdempotencyKeys | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | string | number | undefined;
 }): Promise<LaunchCampaignResult> {
-	const { promo, channel, segmentId, consentOnly, mutationHeaders, idempotencyKeys } = params;
+	const {
+		promo,
+		channel,
+		segmentId,
+		consentOnly,
+		mutationHeaders,
+		idempotencyKeys,
+		clinicTimezone,
+		now,
+	} = params;
 
 	let criteria: Record<string, unknown> = { status: "active" };
 	if (segmentId === "no_visit_6m" || segmentId === "missed_hygiene") {
-		const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+		const sixMonthsAgo = computeSixMonthsAgoDate(now, clinicTimezone).toISOString();
 		criteria = { status: "active", lastVisitBefore: sixMonthsAgo };
 	}
 

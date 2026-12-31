@@ -1,17 +1,60 @@
+import {
+	addCalendarMonthsInClinicTz,
+	addCalendarMonthsYmd,
+	formatDateKeyInTimeZone,
+	getClinicDayBoundsUtc,
+	normalizeDateOnlyString,
+	resolveClinicTimeZone,
+} from "@dental/shared";
 import type { RecallUrgencyStatus } from "./recallCycleTypes";
 
 export * from "./recallImplantMilestones";
 export * from "./recallHumanBadge";
 
-export function addCalendarMonthsSafe(fromDate: Date | string, months: number): Date {
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function addCalendarMonthsSafe(
+	fromDate: Date | string,
+	months: number,
+	clinicTimezone?: string | null,
+): Date {
+	if (!Number.isFinite(months)) return new Date();
+	const wholeMonths = Math.trunc(months);
+	const hasExplicitTz = typeof clinicTimezone === "string" && clinicTimezone.trim().length > 0;
+
+	if (typeof fromDate === "string") {
+		const trimmed = fromDate.trim();
+		if (YMD_ONLY_RE.test(trimmed)) {
+			const normalizedYmd = normalizeDateOnlyString(trimmed);
+			if (!normalizedYmd) return new Date();
+			const targetYmd = addCalendarMonthsYmd(normalizedYmd, wholeMonths);
+			if (hasExplicitTz) {
+				return getClinicDayBoundsUtc(targetYmd, resolveClinicTimeZone(clinicTimezone)).startUtc;
+			}
+			const [ty, tm, td] = targetYmd.split("-").map(Number);
+			return new Date(ty ?? 0, (tm ?? 1) - 1, td ?? 1);
+		}
+	}
+
 	const parsed = typeof fromDate === "string" ? new Date(fromDate) : new Date(fromDate.getTime());
 	if (Number.isNaN(parsed.getTime())) return new Date();
-	const originalDay = parsed.getDate();
-	parsed.setDate(1);
-	parsed.setMonth(parsed.getMonth() + months);
-	const daysInTargetMonth = new Date(parsed.getFullYear(), parsed.getMonth() + 1, 0).getDate();
-	parsed.setDate(Math.min(originalDay, daysInTargetMonth));
-	return parsed;
+
+	if (hasExplicitTz) {
+		return addCalendarMonthsInClinicTz(parsed, wholeMonths, resolveClinicTimeZone(clinicTimezone));
+	}
+
+	const baseYmd = formatDateKeyInTimeZone(parsed);
+	const targetYmd = addCalendarMonthsYmd(baseYmd, wholeMonths);
+	const [ty, tm, td] = targetYmd.split("-").map(Number);
+	return new Date(
+		ty ?? 0,
+		(tm ?? 1) - 1,
+		td ?? 1,
+		parsed.getHours(),
+		parsed.getMinutes(),
+		parsed.getSeconds(),
+		parsed.getMilliseconds(),
+	);
 }
 
 export function addWeeksSafe(fromDate: Date | string, weeks: number): Date {
@@ -28,11 +71,8 @@ export function addDaysSafe(fromDate: Date | string, days: number): Date {
 	return parsed;
 }
 
-export function formatIsoDateOnly(date: Date): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, "0");
-	const day = String(date.getDate()).padStart(2, "0");
-	return `${year}-${month}-${day}`;
+export function formatIsoDateOnly(date: Date, clinicTimezone?: string | null): string {
+	return formatDateKeyInTimeZone(date, clinicTimezone);
 }
 
 export function calculateDaysOverdue(dueDate: Date | string, referenceDate: Date | string = new Date()): number {
@@ -60,6 +100,10 @@ export function postponeDueDateByWeeks(fromDate: Date | string, weeks: number): 
 	return addWeeksSafe(fromDate, weeks);
 }
 
-export function postponeDueDateByMonths(fromDate: Date | string, months: number): Date {
-	return addCalendarMonthsSafe(fromDate, months);
+export function postponeDueDateByMonths(
+	fromDate: Date | string,
+	months: number,
+	clinicTimezone?: string | null,
+): Date {
+	return addCalendarMonthsSafe(fromDate, months, clinicTimezone);
 }

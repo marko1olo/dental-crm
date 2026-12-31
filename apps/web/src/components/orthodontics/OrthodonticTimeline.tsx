@@ -7,6 +7,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, Clock, Calendar, Activity } from "lucide-react";
+import { normalizeDateOnlyString } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	addCalendarMonthsYmd,
+	getClinicDayBoundsUtc,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	fetchPatientOrthoActivationsApi,
@@ -34,15 +42,36 @@ export interface OrthodonticTimelineProps {
 	readonly onSelectMonth?: ((month: number) => void) | undefined;
 }
 
-function formatPlannedStageDate(startDateIso: string | undefined, monthOffset: number): string {
-	const base = startDateIso ? new Date(startDateIso) : new Date();
-	const validBase = isNaN(base.getTime()) ? new Date() : base;
-	const target = new Date(validBase);
-	target.setMonth(target.getMonth() + monthOffset);
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function formatPlannedStageDate(
+	startDateIso: string | undefined,
+	monthOffset: number,
+	clinicTimezone?: string | null,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const wholeOffset = Number.isFinite(monthOffset) ? Math.trunc(monthOffset) : 0;
+	let target: Date;
+
+	if (typeof startDateIso === "string") {
+		const trimmed = startDateIso.trim();
+		const normalizedYmd = YMD_ONLY_RE.test(trimmed) ? normalizeDateOnlyString(trimmed) : null;
+		if (normalizedYmd) {
+			const targetYmd = addCalendarMonthsYmd(normalizedYmd, wholeOffset);
+			target = getClinicDayBoundsUtc(targetYmd, tz).startUtc;
+		} else {
+			const base = new Date(trimmed);
+			const validBase = Number.isNaN(base.getTime()) ? new Date() : base;
+			target = addCalendarMonthsInClinicTz(validBase, wholeOffset, tz);
+		}
+	} else {
+		target = addCalendarMonthsInClinicTz(new Date(), wholeOffset, tz);
+	}
 
 	return new Intl.DateTimeFormat("ru-RU", {
 		month: "short",
 		year: "numeric",
+		timeZone: tz,
 	}).format(target);
 }
 
@@ -55,6 +84,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 	startDate,
 	onSelectMonth,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [activations, setActivations] = useState<readonly OrthoActivationRecord[]>([]);
 	const [activationsError, setActivationsError] = useState<string | null>(null);
 
@@ -102,7 +132,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Каппы серии 1 (шаги 1–4, 22 ч/сутки)",
 					isCompleted: currentMonth > 1,
 					isCurrent: currentMonth === 1,
-					plannedDate: formatPlannedStageDate(startDate, 0),
+					plannedDate: formatPlannedStageDate(startDate, 0, clinicTimezone),
 				},
 				{
 					month: 3,
@@ -110,7 +140,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Каппы серии 2 (шаги 5–8, смена раз в 14 дней)",
 					isCompleted: currentMonth > 3,
 					isCurrent: currentMonth === 3,
-					plannedDate: formatPlannedStageDate(startDate, 2),
+					plannedDate: formatPlannedStageDate(startDate, 2, clinicTimezone),
 				},
 				{
 					month: 6,
@@ -119,7 +149,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					elasticsSummary: "Тяги по показаниям",
 					isCompleted: currentMonth > 6,
 					isCurrent: currentMonth === 6,
-					plannedDate: formatPlannedStageDate(startDate, 5),
+					plannedDate: formatPlannedStageDate(startDate, 5, clinicTimezone),
 				},
 				{
 					month: 10,
@@ -127,7 +157,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Каппы серии 4 (шаги 15–20, детализация)",
 					isCompleted: currentMonth > 10,
 					isCurrent: currentMonth === 10,
-					plannedDate: formatPlannedStageDate(startDate, 9),
+					plannedDate: formatPlannedStageDate(startDate, 9, clinicTimezone),
 				},
 				{
 					month: Math.max(12, totalMonths),
@@ -135,7 +165,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Ретенционные каппы на ночь + несъёмный ретейнер",
 					isCompleted: currentMonth >= totalMonths,
 					isCurrent: currentMonth === totalMonths,
-					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1)),
+					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
 				},
 			];
 		}
@@ -148,7 +178,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Съёмный аппарат с винтом (1/4 оборота в 5–7 дней)",
 					isCompleted: currentMonth > 1,
 					isCurrent: currentMonth === 1,
-					plannedDate: formatPlannedStageDate(startDate, 0),
+					plannedDate: formatPlannedStageDate(startDate, 0, clinicTimezone),
 				},
 				{
 					month: 2,
@@ -156,7 +186,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Контроль прилегания базиса и окклюзионных накладок",
 					isCompleted: currentMonth > 2,
 					isCurrent: currentMonth === 2,
-					plannedDate: formatPlannedStageDate(startDate, 1),
+					plannedDate: formatPlannedStageDate(startDate, 1, clinicTimezone),
 				},
 				{
 					month: 4,
@@ -164,7 +194,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Активация кламмеров и пружин аппарата",
 					isCompleted: currentMonth > 4,
 					isCurrent: currentMonth === 4,
-					plannedDate: formatPlannedStageDate(startDate, 3),
+					plannedDate: formatPlannedStageDate(startDate, 3, clinicTimezone),
 				},
 				{
 					month: 6,
@@ -172,7 +202,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Фиксация расширяющего винта композитом",
 					isCompleted: currentMonth > 6,
 					isCurrent: currentMonth === 6,
-					plannedDate: formatPlannedStageDate(startDate, 5),
+					plannedDate: formatPlannedStageDate(startDate, 5, clinicTimezone),
 				},
 				{
 					month: Math.max(8, totalMonths),
@@ -180,7 +210,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					archwireSummary: "Ночное ношение пластинки для закрепления результата",
 					isCompleted: currentMonth >= totalMonths,
 					isCurrent: currentMonth === totalMonths,
-					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1)),
+					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
 				},
 			];
 		}
@@ -193,7 +223,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				archwireSummary: "NiTi .014 (ВЧ + НЧ)",
 				isCompleted: currentMonth > 1,
 				isCurrent: currentMonth === 1,
-				plannedDate: formatPlannedStageDate(startDate, 0),
+				plannedDate: formatPlannedStageDate(startDate, 0, clinicTimezone),
 			},
 			{
 				month: 2,
@@ -201,7 +231,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				archwireSummary: "CuNiTi .016 (ВЧ + НЧ)",
 				isCompleted: currentMonth > 2,
 				isCurrent: currentMonth === 2,
-				plannedDate: formatPlannedStageDate(startDate, 1),
+				plannedDate: formatPlannedStageDate(startDate, 1, clinicTimezone),
 			},
 			{
 				month: 4,
@@ -210,7 +240,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				elasticsSummary: "Класс II (Fox 3.5 oz)",
 				isCompleted: currentMonth > 4,
 				isCurrent: currentMonth === 4,
-				plannedDate: formatPlannedStageDate(startDate, 3),
+				plannedDate: formatPlannedStageDate(startDate, 3, clinicTimezone),
 			},
 			{
 				month: 8,
@@ -218,7 +248,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				archwireSummary: "Сталь SS 19×25 + цепочка",
 				isCompleted: currentMonth > 8,
 				isCurrent: currentMonth === 8,
-				plannedDate: formatPlannedStageDate(startDate, 7),
+				plannedDate: formatPlannedStageDate(startDate, 7, clinicTimezone),
 			},
 			{
 				month: 14,
@@ -227,7 +257,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				elasticsSummary: "Коробочные тяги",
 				isCompleted: currentMonth > 14,
 				isCurrent: currentMonth === 14,
-				plannedDate: formatPlannedStageDate(startDate, 13),
+				plannedDate: formatPlannedStageDate(startDate, 13, clinicTimezone),
 			},
 			{
 				month: Math.max(16, totalMonths),
@@ -235,10 +265,10 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				archwireSummary: "Нереверсивный ретейнер 33–43 + капы",
 				isCompleted: currentMonth >= totalMonths,
 				isCurrent: currentMonth === totalMonths,
-				plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1)),
+				plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1), clinicTimezone),
 			},
 		];
-	}, [stages, applianceCategory, startDate, currentMonth, totalMonths]);
+	}, [stages, applianceCategory, startDate, currentMonth, totalMonths, clinicTimezone]);
 
 	return (
 		<div className="ortho-card" data-testid="orthodontic-timeline">

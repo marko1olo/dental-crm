@@ -14,13 +14,21 @@
 
 import {
 	type Kopecks,
+	addCalendarMonthsYmd,
+	formatDateRu,
 	formatKopecksRu,
 	kopecksToRubles,
+	normalizeDateOnlyString,
 	parseKopecks,
 	percentageOfKopecks,
+	resolveClinicTimeZone,
 	rublesToKopecks,
+	shiftCalendarDay,
 	sumKopecks,
 } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export type BankInstallmentProviderId = "sberbank" | "tbank" | "podeli" | "yandex_split";
 
@@ -162,6 +170,11 @@ export interface BankInstallmentDeepLinkParams {
 	readonly termMonths?: number | undefined;
 }
 
+export interface BankInstallmentCalculationOptions {
+	readonly referenceDate?: Date | string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+}
+
 /**
  * Kopeck-exact расчет графика рассрочки без накопления погрешности float
  */
@@ -169,6 +182,7 @@ export function calculateBankInstallment(
 	totalKopecks: Kopecks,
 	providerId: BankInstallmentProviderId = "sberbank",
 	termMonths?: number,
+	options?: BankInstallmentCalculationOptions,
 ): BankInstallmentCalculationResult {
 	const provider = BANK_INSTALLMENT_PROVIDERS[providerId] || BANK_INSTALLMENT_PROVIDERS.sberbank;
 	const selectedTerm =
@@ -197,7 +211,24 @@ export function calculateBankInstallment(
 
 	const partsKopecks: Kopecks[] = [];
 	const schedule: InstallmentScheduleItem[] = [];
-	const today = new Date();
+	const tz = resolveClinicTimeZone(options?.clinicTimezone);
+	const refInput = options?.referenceDate;
+	const normalizedRefYmd =
+		typeof refInput === "string" && YMD_ONLY_RE.test(refInput.trim())
+			? normalizeDateOnlyString(refInput.trim())
+			: null;
+	let baseYmd: string;
+	if (normalizedRefYmd) {
+		baseYmd = normalizedRefYmd;
+	} else {
+		const rawDate =
+			refInput instanceof Date
+				? refInput
+				: refInput !== undefined
+					? new Date(refInput)
+					: new Date();
+		baseYmd = getClinicTodayYmd(tz, Number.isNaN(rawDate.getTime()) ? new Date() : rawDate);
+	}
 
 	for (let i = 0; i < paymentsCount; i++) {
 		// Добавляем копеечный остаток к первому платежу
@@ -209,17 +240,15 @@ export function calculateBankInstallment(
 			if (i === 0) {
 				dueDateText = "Сегодня (при оформлении)";
 			} else {
-				const d = new Date(today);
-				d.setDate(d.getDate() + i * 14);
-				dueDateText = `Через ${i * 2} нед. (${d.toLocaleDateString("ru-RU")})`;
+				const dueYmd = shiftCalendarDay(baseYmd, i * 14);
+				dueDateText = `Через ${i * 2} нед. (${formatDateRu(dueYmd)})`;
 			}
 		} else {
 			if (i === 0) {
 				dueDateText = "1-й месяц (через 30 дней)";
 			} else {
-				const d = new Date(today);
-				d.setMonth(d.getMonth() + i);
-				dueDateText = `${i + 1}-й платеж (${d.toLocaleDateString("ru-RU")})`;
+				const dueYmd = addCalendarMonthsYmd(baseYmd, i);
+				dueDateText = `${i + 1}-й платеж (${formatDateRu(dueYmd)})`;
 			}
 		}
 

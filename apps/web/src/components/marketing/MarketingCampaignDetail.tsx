@@ -9,6 +9,7 @@ import type { MarketingPromo, MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
 import { formatBotChannelLabel } from "../../lib/channelLabels";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { sendMarketingOutboxTestApi } from "../../services/marketingApi";
 import { useCampaignSegments } from "./useCampaignSegments";
@@ -37,6 +38,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 	onTogglePromoStatus,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const segments = useCampaignSegments();
 	const [channel, setChannel] = useState<MessageChannel>("sms");
 	const [segmentId, setSegmentId] = useState<string>(promo.recommendedSegment || "no_visit_6m");
@@ -58,26 +60,27 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 	};
 
 	const estimatedCostRub = (activeSegment.count * DEFAULT_CHANNEL_RATES[channel].rateRub).toFixed(2);
-	const clinicSettingsTyped = appLogic?.dashboard?.clinicSettings as
-		| {
-				name?: string | null;
-				phone?: string | null;
-				website?: string | null;
-				profile?: { legalName?: string | null; phone?: string | null };
-		  }
-		| undefined;
+	const clinicSettingsRaw = appLogic?.dashboard?.clinicSettings;
+	const clinicSettingsPhone =
+		clinicSettingsRaw && "phone" in clinicSettingsRaw && typeof clinicSettingsRaw.phone === "string"
+			? clinicSettingsRaw.phone.trim()
+			: "";
+	const clinicSettingsName =
+		clinicSettingsRaw && "name" in clinicSettingsRaw && typeof clinicSettingsRaw.name === "string"
+			? clinicSettingsRaw.name.trim()
+			: "";
+	const clinicSettingsWebsite =
+		clinicSettingsRaw && "website" in clinicSettingsRaw && typeof clinicSettingsRaw.website === "string"
+			? clinicSettingsRaw.website.trim()
+			: "";
+	const clinicProfile = clinicSettingsRaw?.profile;
 	const defaultTestRecipient =
-		clinicSettingsTyped?.phone?.trim() ||
-		clinicSettingsTyped?.profile?.phone?.trim() ||
-		"";
+		clinicSettingsPhone || (clinicProfile?.phone?.trim() ?? "");
 	const [testRecipient, setTestRecipient] = useState<string>(defaultTestRecipient);
 	const resolvedClinicName =
-		clinicName.trim() ||
-		clinicSettingsTyped?.name?.trim() ||
-		clinicSettingsTyped?.profile?.legalName?.trim() ||
-		"";
+		clinicName.trim() || clinicSettingsName || (clinicProfile?.legalName?.trim() ?? "");
 	const clinicBookingUrl =
-		clinicSettingsTyped?.website?.trim() ||
+		clinicSettingsWebsite ||
 		(typeof window !== "undefined" && window.location?.origin ? `${window.location.origin}/#booking` : "");
 
 	const compiledPreview = (
@@ -142,6 +145,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 				consentOnly,
 				mutationHeaders,
 				idempotencyKeys: launchKeysRef.current,
+				clinicTimezone,
 			});
 			launchKeysRef.current = null;
 			if (result.queued > 0) {

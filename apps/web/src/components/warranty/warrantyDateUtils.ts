@@ -3,28 +3,51 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { normalizeDateOnlyString } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	addCalendarMonthsYmd,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+
+const YMD_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Безопасное добавление месяцев к дате с учетом переходов через год и високосных лет
+ * Безопасное добавление месяцев к дате с учетом переходов через год, високосных лет и часового пояса клиники
  */
-export function addMonthsToDate(baseDateInput: string | Date, months: number): string {
-	const base = typeof baseDateInput === "string" ? new Date(baseDateInput) : new Date(baseDateInput.getTime());
+export function addMonthsToDate(
+	baseDateInput: string | Date,
+	months: number,
+	clinicTimezone?: string | null,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	if (!Number.isFinite(months)) {
+		return getClinicTodayYmd(tz);
+	}
+	const wholeMonths = Math.trunc(months);
+
+	if (typeof baseDateInput === "string") {
+		const trimmed = baseDateInput.trim();
+		if (YMD_ONLY_RE.test(trimmed)) {
+			const normalizedYmd = normalizeDateOnlyString(trimmed);
+			if (!normalizedYmd) {
+				return getClinicTodayYmd(tz);
+			}
+			return addCalendarMonthsYmd(normalizedYmd, wholeMonths);
+		}
+	}
+
+	const base =
+		typeof baseDateInput === "string"
+			? new Date(baseDateInput)
+			: new Date(baseDateInput.getTime());
 	if (Number.isNaN(base.getTime())) {
-		return getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+		return getClinicTodayYmd(tz);
 	}
 
-	const originalDay = base.getUTCDate();
-	const targetMonth = base.getUTCMonth() + months;
-
-	base.setUTCMonth(targetMonth);
-
-	// Коррекция переполнения дней месяца (например 31 января + 1 мес -> 28 февраля)
-	if (base.getUTCDate() < originalDay) {
-		base.setUTCDate(0);
-	}
-
-	return getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, base);
+	const shifted = addCalendarMonthsInClinicTz(base, wholeMonths, tz);
+	return getClinicTodayYmd(tz, shifted);
 }
 
 /**

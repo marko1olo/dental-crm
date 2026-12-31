@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -37,6 +38,7 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 	const [isSmsSent, setIsSmsSent] = useState<boolean>(false);
 	const [isApprovedState, setIsApprovedState] = useState<boolean>(false);
 
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const activeProviderConfig = BANK_INSTALLMENT_PROVIDERS[selectedProvider];
 
 	const calculation: BankInstallmentCalculationResult = useMemo(() => {
@@ -44,8 +46,9 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			stageAmountKopecks,
 			selectedProvider,
 			selectedTerm,
+			{ clinicTimezone },
 		);
-	}, [stageAmountKopecks, selectedProvider, selectedTerm]);
+	}, [stageAmountKopecks, selectedProvider, selectedTerm, clinicTimezone]);
 
 	const linkData = useMemo(() => {
 		return generateBankInstallmentDeepLink({
@@ -206,24 +209,33 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			} | null = null;
 			try {
 				const raw: unknown = await res.json();
+				const extractContractRef = (
+					value: unknown,
+				): { id?: string; contractNumber?: string } | undefined => {
+					if (!value || typeof value !== "object") return undefined;
+					const ref: { id?: string; contractNumber?: string } = {};
+					if ("id" in value && typeof value.id === "string") ref.id = value.id;
+					if ("contractNumber" in value && typeof value.contractNumber === "string") {
+						ref.contractNumber = value.contractNumber;
+					}
+					return ref;
+				};
 				if (raw && typeof raw === "object") {
-					const obj = raw as {
-						data?: unknown;
-						contract?: unknown;
-						message?: unknown;
-					};
-					const dataObj =
-						obj.data && typeof obj.data === "object"
-							? (obj.data as { contract?: { id?: string; contractNumber?: string } })
+					const dataField = "data" in raw ? raw.data : undefined;
+					const dataContract =
+						dataField && typeof dataField === "object" && "contract" in dataField
+							? extractContractRef(dataField.contract)
 							: undefined;
-					const contractObj =
-						obj.contract && typeof obj.contract === "object"
-							? (obj.contract as { id?: string; contractNumber?: string })
+					const rootContract =
+						"contract" in raw ? extractContractRef(raw.contract) : undefined;
+					const messageField =
+						"message" in raw && typeof raw.message === "string"
+							? raw.message
 							: undefined;
 					parsedBody = {
-						...(dataObj ? { data: dataObj } : {}),
-						...(contractObj ? { contract: contractObj } : {}),
-						...(typeof obj.message === "string" ? { message: obj.message } : {}),
+						...(dataContract ? { data: { contract: dataContract } } : {}),
+						...(rootContract ? { contract: rootContract } : {}),
+						...(messageField !== undefined ? { message: messageField } : {}),
 					};
 				}
 			} catch (parseErr) {
