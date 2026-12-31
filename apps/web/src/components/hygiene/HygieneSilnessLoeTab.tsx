@@ -57,7 +57,7 @@ export const HygieneSilnessLoeTab: React.FC<HygieneSilnessLoeTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-silness"
 					onClick={onSetIdealSilness}
-					className="h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+					className="max-md:min-h-[44px] h-auto px-2.5 py-1 text-xs font-semibold rounded-lg border-[var(--ok-fg)]/30! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 				>
 					✓ Налета нет (0.0)
 				</DenteButton>

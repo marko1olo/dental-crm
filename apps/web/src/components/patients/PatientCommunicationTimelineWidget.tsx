@@ -53,20 +53,20 @@ export const PatientCommunicationTimelineWidget: React.FC<{
 			</div>
 
 			{loading ? (
-				<div className="text-xs py-3 text-slate-500 dark:text-slate-400">Загрузка звонков и сообщений...</div>
+				<div className="text-xs py-3 text-[var(--muted)]">Загружаем звонки и сообщения</div>
 			) : error ? (
-				<div role="alert" className="p-3 rounded-lg border text-xs bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800">
+				<div role="alert" className="p-3 rounded-lg border text-xs bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]">
 					Журнал не загружен: {error} Это не значит, что общения с пациентом не было.
 				</div>
 			) : !log ? (
-				<div role="alert" className="p-3 rounded-lg border text-xs bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800">
+				<div role="alert" className="p-3 rounded-lg border text-xs bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]">
 					Журнал не прочитан: сервер ответил в неизвестном виде.
 				</div>
 			) : (
 				<>
 					{needsCallCount > 0 ? (
-						<div className="mb-3 p-3 rounded-lg border flex items-start gap-2 text-xs bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800">
-							<PhoneOutgoing className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+						<div className="mb-3 p-3 rounded-lg border flex items-start gap-2 text-xs bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]">
+							<PhoneOutgoing className="w-4 h-4 mt-0.5 text-current shrink-0" aria-hidden="true" />
 							<span>
 								Машина отправить не смогла: {countLabel(needsCallCount, "обращение ждёт", "обращения ждут", "обращений ждут")} звонка руками
 								{lastNeedsCall ? `, последнее — ${lastNeedsCall}` : ""}. Позвоните пациенту и закройте задачу в разделе «{COMMUNICATIONS_SECTION_TITLE}».

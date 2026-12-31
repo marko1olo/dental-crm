@@ -129,7 +129,7 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 							</p>
 						)}
 						{archiveReasonsError && onRetryLoadReasons && (
-							<div className="flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+							<div className="flex items-center justify-between gap-2 text-xs text-[var(--bad-fg)]">
 								<span>{archiveReasonsError}</span>
 								<DenteButton
 									type="button"
@@ -154,7 +154,7 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 							checked={modalIsBlacklisted}
 							onCheckedChange={setModalIsBlacklisted}
 							label={
-								<span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+								<span className="text-xs font-semibold text-[var(--bad-fg)]">
 									Добавить в черный список (запретить запись)
 								</span>
 							}
@@ -176,10 +176,10 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 								ref={warningRef}
 								data-testid="archive-precondition-warning"
 								role="alert"
-								className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 p-3 space-y-1.5 text-xs text-amber-900 dark:text-amber-200"
+								className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-3 space-y-1.5 text-xs text-[var(--warn-fg)]"
 							>
 								<div className="flex items-start gap-2">
-									<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+									<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-current" aria-hidden="true" />
 									<p className="font-semibold m-0">
 										{archiveBlockersMessage ?? "У карты есть незакрытые записи или расчёты."}
 									</p>

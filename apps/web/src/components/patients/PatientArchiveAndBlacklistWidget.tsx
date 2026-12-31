@@ -20,14 +20,15 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 			data-testid="patient-archive-blacklist-widget"
 			className={`p-4 rounded-xl border my-4 shadow-sm transition-all duration-200 text-[var(--ink)] ${
 				logic.isBlacklisted && !logic.statusUnknown
-					? "bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800"
+					? "bg-[var(--bad-bg)] border-[var(--bad-line)]"
 					: "bg-[var(--paper)] border-[var(--line)]"
 			}`}
 		>
 			<div className="flex items-center justify-between mb-3 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center space-x-2">
 					<ShieldAlert
-						className={`w-5 h-5 ${logic.isBlacklisted && !logic.statusUnknown ? "text-rose-600 dark:text-rose-400" : "text-amber-500"}`}
+						aria-hidden="true"
+						className={`w-5 h-5 shrink-0 ${logic.isBlacklisted && !logic.statusUnknown ? "text-[var(--bad-fg)]" : "text-[var(--warn-fg)]"}`}
 					/>
 					<h3 className="font-semibold text-sm">
 						Блокировка записи и черный список
@@ -50,48 +51,52 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 								: panelStateText(BLACKLIST_SUBJECT, { phase: "empty" }).hint}
 						</p>
 						<div className="flex flex-wrap items-center gap-2">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								onClick={() => {
-									if (logic.isBlacklisted) {
-										void logic.handleApplyStatus();
-									} else {
-										logic.setModalIsBlacklisted(true);
-										logic.setConfirmModalOpen(true);
-									}
-								}}
-								disabled={logic.loading || logic.isApplying}
-								title={
-									logic.isBlacklisted
-										? "Снять блокировку записи"
-										: "Заблокировать запись и добавить в ЧС"
-								}
-								className={`px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold ${
-									logic.isBlacklisted
-										? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 shadow-2xs"
-										: "hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400 shadow-2xs"
-								}`}
-							>
-								{logic.loading
-									? "Читаем статус…"
-									: logic.isBlacklisted
-										? "Восстановить из черного списка"
-										: "Добавить в черный список"}
-							</DenteButton>
-
-							{logic.isArchived && (
+							<span className="inline-flex rounded-xl bg-[var(--paper)]">
 								<DenteButton
 									type="button"
 									variant="secondary"
-									onClick={() => void logic.handleUnarchivePatient()}
-									disabled={logic.loading || logic.isUnarchiving}
-									data-testid="btn-unarchive-patient"
-									title="Вернуть карту пациента из архива"
-									className="px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 shadow-2xs"
+									onClick={() => {
+										if (logic.isBlacklisted) {
+											void logic.handleApplyStatus();
+										} else {
+											logic.setModalIsBlacklisted(true);
+											logic.setConfirmModalOpen(true);
+										}
+									}}
+									disabled={logic.loading || logic.isApplying}
+									title={
+										logic.isBlacklisted
+											? "Снять блокировку записи"
+											: "Заблокировать запись и добавить в ЧС"
+									}
+									className={`px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold ${
+										logic.isBlacklisted
+											? "hover:bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:border-[var(--ok-border)]! shadow-2xs"
+											: "hover:bg-[var(--bad-bg)]! hover:text-[var(--bad-fg)]! hover:border-[var(--bad-line)]! shadow-2xs"
+									}`}
 								>
-									{logic.isUnarchiving ? "Восстанавливаем" : "Восстановить из архива"}
+									{logic.loading
+										? "Читаем статус…"
+										: logic.isBlacklisted
+											? "Восстановить из черного списка"
+											: "Добавить в черный список"}
 								</DenteButton>
+							</span>
+
+							{logic.isArchived && (
+								<span className="inline-flex rounded-xl bg-[var(--paper)]">
+									<DenteButton
+										type="button"
+										variant="secondary"
+										onClick={() => void logic.handleUnarchivePatient()}
+										disabled={logic.loading || logic.isUnarchiving}
+										data-testid="btn-unarchive-patient"
+										title="Вернуть карту пациента из архива"
+										className="px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold hover:bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:border-[var(--ok-border)]! shadow-2xs"
+									>
+										{logic.isUnarchiving ? "Восстанавливаем" : "Восстановить из архива"}
+									</DenteButton>
+								</span>
 							)}
 						</div>
 

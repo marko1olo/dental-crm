@@ -36,13 +36,13 @@ export const NO_SHOW_SUBJECT: PanelSubject = {
 export function getRiskClass(level: string): string {
 	switch (level) {
 		case "high":
-			return "text-red-600 dark:text-red-400";
+			return "text-[var(--bad-fg)]";
 		case "medium":
-			return "text-amber-600 dark:text-amber-400";
+			return "text-[var(--warn-fg)]";
 		case "low":
-			return "text-emerald-600 dark:text-emerald-400";
+			return "text-[var(--ok-fg)]";
 		default:
-			return "text-slate-600 dark:text-slate-400";
+			return "text-[var(--muted)]";
 	}
 }
 
@@ -68,9 +68,9 @@ export function getRiskIcon(level: string, noShows = 0, considered = 1): React.R
 	if (noShows === 0) return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary-text)] shrink-0" });
 	switch (level) {
 		case "high":
-			return React.createElement(ShieldAlert, { size: 16, className: "text-red-500 shrink-0" });
+			return React.createElement(ShieldAlert, { size: 16, className: "text-[var(--bad-fg)] shrink-0" });
 		case "medium":
-			return React.createElement(AlertTriangle, { size: 16, className: "text-amber-500 shrink-0" });
+			return React.createElement(AlertTriangle, { size: 16, className: "text-[var(--warn-fg)] shrink-0" });
 		case "low":
 			return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary-text)] shrink-0" });
 		default:
@@ -198,7 +198,7 @@ export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps
 						<div className="text-xs font-medium text-[var(--muted)] whitespace-nowrap">Неявок</div>
 						<div
 							className={`text-[15px] font-bold font-mono tabular-nums ${
-								history.noShows > 0 ? "text-rose-600 dark:text-rose-400" : "text-[var(--ink)]"
+								history.noShows > 0 ? "text-[var(--bad-fg)]" : "text-[var(--ink)]"
 							}`}
 						>
 							{history.noShows}
@@ -247,7 +247,7 @@ export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps
 			)}
 
 			{recommendedAction && (
-				<div className="mt-3 p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-xs text-emerald-800 dark:text-emerald-200">
+				<div className="mt-3 p-2.5 rounded bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-xs text-[var(--ok-fg)]">
 					<strong>Рекомендуемое действие администратора:</strong> {recommendedAction}
 				</div>
 			)}

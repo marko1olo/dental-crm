@@ -5,9 +5,9 @@ import { DenteButton } from "../../ui";
 
 export const EmergencyCareAlertBanner: React.FC = () => {
 	return (
-		<div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs leading-relaxed flex flex-col gap-2 mt-2">
-			<div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
-				<AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+		<div className="p-3 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs leading-relaxed flex flex-col gap-2 mt-2">
+			<div className="flex items-center gap-1.5 font-bold text-[var(--warn-fg)]">
+				<AlertTriangle size={15} className="shrink-0 text-current" aria-hidden="true" />
 				<span>Неотложная помощь при острой боли:</span>
 			</div>
 			<span>
@@ -21,15 +21,15 @@ export const EmergencyCareAlertBanner: React.FC = () => {
 					size="sm"
 					onClick={() => {
 						showToast(
-							"Режим экстренной записи активирован (острая боль). Блокировка ЧС обойдена для неотложного слота.",
+							"Экстренная запись при острой боли открыта — ограничение записи не мешает неотложному приёму.",
 							"info",
 						);
 					}}
-					className="min-h-[44px] sm:min-h-[32px] px-3 bg-amber-600 hover:bg-amber-700 border-amber-600 text-white font-bold text-xs gap-1.5 shadow-xs"
+					className="min-h-[44px] sm:min-h-[32px] px-3 bg-[var(--paper)]! hover:bg-[var(--paper-soft)]! border-[var(--warn-border)]! text-[var(--warn-fg)]! font-bold text-xs gap-1.5 shadow-xs"
 					title="Разрешить запись пациента с острой болью"
-					leftIcon={<Zap size={14} className="text-white shrink-0" aria-hidden="true" />}
+					leftIcon={<Zap size={14} className="text-current shrink-0" aria-hidden="true" />}
 				>
-					<span>Экстренная запись (Острая боль / Неотложный приём)</span>
+					<span>Экстренная запись при острой боли</span>
 				</DenteButton>
 			</div>
 		</div>

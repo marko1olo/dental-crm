@@ -68,8 +68,8 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 								<span
 									className={`px-2 py-0.5 rounded-md font-semibold text-[10px] ${
 										shift.status === "open"
-											? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-											: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+											? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+											: "bg-[var(--paper-soft)] text-[var(--ink-2)] border border-[var(--line)]"
 									}`}
 								>
 									{shift.status === "open" ? "Открыта" : "Закрыта"}
@@ -77,12 +77,12 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 								<span
 									className={`text-[10px] font-semibold ${
 										shift.ofdStatus === "delivered"
-											? "text-emerald-600"
+											? "text-[var(--ok-fg)]"
 											: shift.ofdStatus === "error"
-												? "text-[var(--danger)]"
+												? "text-[var(--bad-fg)]"
 												: shift.ofdStatus === "not_fiscalized"
 													? "text-[var(--muted)]"
-													: "text-amber-600 dark:text-amber-400"
+													: "text-[var(--warn-fg)]"
 									}`}
 								>
 									{shift.ofdStatus === "delivered"

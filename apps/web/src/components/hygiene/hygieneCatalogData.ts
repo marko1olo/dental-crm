@@ -85,19 +85,19 @@ export function computeCanonicalOhiS(
 		label = `Хорошая (${score.toFixed(1)})`;
 		statusDescription = "Незначительный мягкий налет, наддесневой камень минимален.";
 		colorHex = "#0ea5e9";
-		badgeClass = "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800";
+		badgeClass = "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-fg)]/30";
 	} else if (score <= 3.0) {
 		id = "poor";
 		label = `Удовлетворительная (${score.toFixed(1)})`;
 		statusDescription = "Умеренный зубной налет до 1/2 коронки, наддесневой зубной камень.";
 		colorHex = "#f59e0b";
-		badgeClass = "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
+		badgeClass = "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]";
 	} else {
 		id = "severe";
 		label = `Неудовлетворительная (${score.toFixed(1)})`;
 		statusDescription = "Обильный зубной налет, массивный над- и поддесневой камень.";
 		colorHex = "#ef4444";
-		badgeClass = "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800";
+		badgeClass = "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]";
 	}
 
 	return {
@@ -133,7 +133,7 @@ export const OHI_S_PRESETS: readonly OhiSPreset[] = [
 		label: "Хорошая (0.8)",
 		statusDescription: "Мягкий налет до 1/3 коронковой части, минерализованные отложения не определяются.",
 		colorHex: "#0ea5e9",
-		badgeClass: "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800",
+		badgeClass: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-fg)]/30",
 		ratingText: "OHI-S: 0.8 (Хорошая гигиена)",
 	},
 	{
@@ -144,7 +144,7 @@ export const OHI_S_PRESETS: readonly OhiSPreset[] = [
 		label: "Удовлетворительная (1.8)",
 		statusDescription: "Плотный налет и наддесневой зубной камень на язычных поверхностях нижних резцов.",
 		colorHex: "#f59e0b",
-		badgeClass: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
+		badgeClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
 		ratingText: "OHI-S: 1.8 (Удовлетворительная гигиена)",
 	},
 	{
@@ -155,7 +155,7 @@ export const OHI_S_PRESETS: readonly OhiSPreset[] = [
 		label: "Неудовлетворительная (3.2)",
 		statusDescription: "Обильный над- и поддесневой камень, кровоточивость маргинального края при зондировании.",
 		colorHex: "#ef4444",
-		badgeClass: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800",
+		badgeClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
 		ratingText: "OHI-S: 3.2 (Неудовлетворительная гигиена)",
 	},
 ];

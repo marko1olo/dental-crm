@@ -99,7 +99,7 @@ export const StaffCommissionsPanel: React.FC<StaffCommissionsPanelProps> = ({
 
 			<div className="settings-card-body">
 				{load.kind === "failed" ? (
-					<p className="text-sm text-rose-700 dark:text-rose-300 m-0" role="alert" data-testid="staff-commissions-error">
+					<p className="text-sm text-[var(--bad-fg)] m-0" role="alert" data-testid="staff-commissions-error">
 						{load.message}
 					</p>
 				) : null}
@@ -120,7 +120,7 @@ export const StaffCommissionsPanel: React.FC<StaffCommissionsPanelProps> = ({
 					<>
 						{withoutRate > 0 ? (
 							<div
-								className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 m-0 mb-3"
+								className="p-3 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-border)] flex items-center gap-2 text-xs text-[var(--warn-fg)] m-0 mb-3"
 								role="status"
 							>
 								<span>Без ставки: <strong>{withoutRate}</strong>. Пока процент не задан, отчёт выплат не включает этого врача в итог к выплате.</span>
@@ -157,7 +157,7 @@ export const StaffCommissionsPanel: React.FC<StaffCommissionsPanelProps> = ({
 				) : null}
 
 				{save.kind === "failed" ? (
-					<p className="text-sm text-rose-700 dark:text-rose-300 m-0 mt-3" role="alert" data-testid="staff-commissions-error">
+					<p className="text-sm text-[var(--bad-fg)] m-0 mt-3" role="alert" data-testid="staff-commissions-error">
 						{save.message}
 					</p>
 				) : null}

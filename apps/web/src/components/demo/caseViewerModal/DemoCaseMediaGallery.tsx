@@ -208,7 +208,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								style={{
 									position: "absolute",
 									inset: 0,
-									background: "linear-gradient(135deg, #064e3b 0%, #022c22 100%)",
+									background: "var(--ok-bg)",
 									padding: "16px",
 									display: "flex",
 									flexDirection: "column",
@@ -219,9 +219,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							>
 								<div
 									style={{
-										background: "rgba(16, 185, 129, 0.2)",
-										border: "1px solid #10b981",
-										color: "#6ee7b7",
+										background: "var(--paper)",
+										border: "1px solid var(--ok-border)",
+										color: "var(--ok-fg)",
 										padding: "3px 8px",
 										borderRadius: "4px",
 										fontSize: "11px",
@@ -231,7 +231,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 								>
 									ПОСЛЕ: {activeItem.afterLabel}
 								</div>
-								<div style={{ fontSize: "12px", color: "#a7f3d0" }}>
+								<div style={{ fontSize: "12px", color: "var(--ink)" }}>
 									{activeItem.afterDesc}
 								</div>
 							</div>
@@ -246,17 +246,17 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 									width: "28px",
 									height: "28px",
 									borderRadius: "50%",
-									background: "#38bdf8",
-									color: "#0f172a",
+									background: "var(--primary)",
+									color: "var(--primary-fg)",
 									display: "flex",
 									alignItems: "center",
 									justifyContent: "center",
 									zIndex: 10,
-									boxShadow: "0 0 12px rgba(56, 189, 248, 0.6)",
+									boxShadow: "0 0 0 2px var(--paper), var(--shadow-2)",
 									pointerEvents: "none",
 								}}
 							>
-								<Split size={14} />
+								<Split size={14} className="text-current shrink-0" aria-hidden="true" />
 							</div>
 						</div>
 
@@ -333,8 +333,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							style={{
 								padding: "16px",
 								borderRadius: "8px",
-								background: "linear-gradient(135deg, #064e3b 0%, #022c22 100%)",
-								color: "#ffffff",
+								background: "var(--ok-bg)",
+								color: "var(--ink)",
+								border: "1px solid var(--line)",
 								display: "flex",
 								flexDirection: "column",
 								gap: "10px",
@@ -343,9 +344,9 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						>
 							<div
 								style={{
-									background: "rgba(16, 185, 129, 0.2)",
-									border: "1px solid #10b981",
-									color: "#6ee7b7",
+									background: "var(--paper)",
+									border: "1px solid var(--ok-border)",
+									color: "var(--ok-fg)",
 									padding: "2px 8px",
 									borderRadius: "4px",
 									fontSize: "11px",
@@ -355,7 +356,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							>
 								ПОСЛЕ: {activeItem.afterLabel}
 							</div>
-							<div style={{ fontSize: "12px", color: "#a7f3d0" }}>
+							<div style={{ fontSize: "12px", color: "var(--ink)" }}>
 								{activeItem.afterDesc}
 							</div>
 						</div>
@@ -369,7 +370,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 							padding: "20px",
 							borderRadius: "8px",
 							background: showAfterOnly
-								? "var(--success-soft)"
+								? "var(--ok-bg)"
 								: "var(--paper-soft)",
 							color: "var(--ink)",
 							border: "1px solid var(--line)",
@@ -382,7 +383,7 @@ export const DemoCaseMediaGallery: React.FC<DemoCaseMediaGalleryProps> = ({ medi
 						<div
 							style={{
 								background: showAfterOnly
-									? "var(--ok-bg)"
+									? "var(--paper)"
 									: "var(--bad-bg)",
 								border: `1px solid ${showAfterOnly ? "var(--ok-border)" : "var(--bad-line)"}`,
 								color: showAfterOnly ? "var(--ok-fg)" : "var(--bad-fg)",

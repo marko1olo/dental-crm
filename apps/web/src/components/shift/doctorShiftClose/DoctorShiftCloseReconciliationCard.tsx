@@ -34,35 +34,35 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 	const encashmentTargetRub = countedCashRub > 0 ? countedCashRub : cashRub;
 
 	return (
-		<div className="border border-[var(--line,#e2e8f0)] rounded-xl p-3 sm:p-3.5 bg-[var(--paper,#ffffff)] shadow-xs space-y-2.5">
+		<div className="border border-[var(--line)] rounded-xl p-3 sm:p-3.5 bg-[var(--paper)] shadow-xs space-y-2.5">
 			<div className="flex items-center justify-between">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)]" />
+					<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
 					Сверка кассы и фискальный Z-отчёт
 				</span>
-				<span className="text-[11px] font-mono text-[var(--muted,#64748b)] truncate max-w-[200px]" title={cashboxName}>
+				<span className="text-[11px] font-mono text-[var(--muted)] truncate max-w-[200px]" title={cashboxName}>
 					{cashboxName}
 				</span>
 			</div>
-			<p className="text-[11px] text-[var(--muted,#64748b)] leading-tight">
+			<p className="text-[11px] text-[var(--muted)] leading-tight">
 				Физический пересчет денежного ящика выполняет кассир/администратор. Для врача касса автоматически сверена по чекам приёма.
 			</p>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-				<div className="p-2.5 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)]">
-					<div className="text-[11px] text-[var(--muted,#64748b)]">Учетная наличность (по чекам)</div>
+				<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+					<div className="text-[11px] text-[var(--muted)]">Учетная наличность (по чекам)</div>
 					<div className="dente-money font-sans tabular-nums text-left text-base font-bold text-[var(--ink)]">{money(cashRub)}</div>
 				</div>
-				<div className="p-2.5 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex flex-col justify-between">
+				<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col justify-between">
 					<div className="flex items-center justify-between">
-						<label htmlFor="counted-cash-input" className="text-[11px] text-[var(--muted,#64748b)]">Факт в денежном ящике</label>
+						<label htmlFor="counted-cash-input" className="text-[11px] text-[var(--muted)]">Факт в денежном ящике</label>
 						{!isCashBalanced && (
 							<DenteButton
 								type="button"
 								variant="ghost"
 								size="sm"
 								onClick={() => onSetCountedCashRub(cashRub)}
-								className="text-[var(--primary-text,var(--primary))]"
+								className="text-[var(--primary-text)]"
 							>
 								Сверено (0 ₽)
 							</DenteButton>
@@ -77,7 +77,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 							className="font-bold"
 							aria-label="Фактическая наличность в кассе"
 						/>
-						<span className="text-xs font-bold text-[var(--muted,#64748b)]">₽</span>
+						<span className="text-xs font-bold text-[var(--muted)]">₽</span>
 					</div>
 				</div>
 			</div>
@@ -86,13 +86,13 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				className={`p-2.5 rounded-lg text-xs flex flex-col gap-1 font-semibold border ${
 					isCashBalanced
 						? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
-						: "bg-amber-50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-200 border-amber-500/30"
+						: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 				}`}
 				data-testid="shift-cash-discrepancy-status"
 			>
 				<div className="flex items-center justify-between">
 					<div className="flex items-center gap-1.5">
-						<CheckCircle2 className={`w-4 h-4 ${isCashBalanced ? "text-[var(--success-ink)]" : "text-amber-600"}`} />
+						<CheckCircle2 className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 						<span>{isCashBalanced ? "Сверено без расхождений (0 ₽):" : "Расхождение кассы:"}</span>
 					</div>
 					<span className="dente-money font-sans tabular-nums">
@@ -100,7 +100,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 					</span>
 				</div>
 				{!isCashBalanced && (
-					<p className="text-[11px] font-normal text-amber-700 dark:text-amber-300 mt-0.5">
+					<p className="text-[11px] font-normal text-[var(--warn-fg)] mt-0.5">
 						Мягкая толерантность: разница автоматически запишется в журнал аудита и Z-отчет. Закрытие смены не блокируется.
 					</p>
 				)}
@@ -114,7 +114,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						variant="secondary"
 						size="sm"
 						onClick={onExecuteEncashment}
-						className={isEncashmentDone ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--primary))] !border-[var(--primary)]/30" : ""}
+						className={isEncashmentDone ? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)]/30" : ""}
 						title="Сформировать чистый акт передачи денег владельцу клиники или банку"
 						data-testid="btn-modal-encashment"
 						leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
@@ -131,7 +131,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				</div>
 			)}
 
-			<div className="pt-2 border-t border-[var(--line,#e2e8f0)] flex flex-wrap gap-4 text-xs">
+			<div className="pt-2 border-t border-[var(--line)] flex flex-wrap gap-4 text-xs">
 				<DenteCheckbox
 					label="Снять Z-отчёт с закрытием смены"
 					checked={printZReport}

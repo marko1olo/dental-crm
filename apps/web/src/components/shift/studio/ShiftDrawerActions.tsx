@@ -86,13 +86,13 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 
 					<div className="pt-5 shrink-0">
 						{isCashMatched ? (
-							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
-								<CheckCircle2 className="w-4 h-4 text-emerald-600" />
+							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-[var(--ok-fg)] text-xs font-semibold">
+								<CheckCircle2 className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 								Сходится ✓
 							</span>
 						) : (
-							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold">
-								<AlertTriangle className="w-4 h-4 text-amber-600" />
+							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs font-semibold">
+								<AlertTriangle className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 								{cashDiscrepancyKop > 0
 									? `+${kopecksToRub(cashDiscrepancyKop)}`
 									: kopecksToRub(cashDiscrepancyKop)}{" "}
@@ -105,7 +105,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 				{/* Terminal Reconciliation */}
 				<div className="pt-2 border-t border-[var(--line-subtle)] flex items-center justify-between">
 					<span className="text-xs text-[var(--ink)] flex items-center gap-1.5">
-						<CreditCard className="w-3.5 h-3.5 text-sky-600" />
+						<CreditCard className="w-3.5 h-3.5 text-[var(--info-fg)] shrink-0" aria-hidden="true" />
 						Сверка терминала эквайринга ({formatKopecksToRub(cardRevenueKop)})
 					</span>
 					<DenteButton

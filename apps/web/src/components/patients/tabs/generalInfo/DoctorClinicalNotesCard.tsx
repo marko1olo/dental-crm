@@ -28,7 +28,7 @@ export const DoctorClinicalNotesCard: React.FC<DoctorClinicalNotesCardProps> = (
 				{DOCTOR_CLINICAL_TAGS.map((tag) => (
 					<DenteButton
 						key={tag} type="button" variant="secondary" size="sm"
-						className="min-h-[44px] sm:min-h-[28px] h-7 text-[11px] px-2 font-semibold hover:border-[var(--teal)]"
+						className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] text-[11px] px-2 font-semibold hover:border-[var(--teal)]"
 						onClick={() => onAppendDoctorTag(tag)} disabled={disabled}
 					>
 						<span>+ {tag}</span>
