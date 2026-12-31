@@ -15,6 +15,12 @@ import {
 } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { logger } from "../../../utils/logger";
+import {
+	calculatePcmDurationMs,
+	encodeBlobToBase64,
+	encodePcm16ToWavBlob,
+	encodeUint8ToBase64,
+} from "../audioClient/pcmAudioProcessor";
 import type { PendingTranscriptionRecord } from "./types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +53,91 @@ function unwrapEnvelope(json: unknown): Record<string, unknown> {
 		return json.data;
 	}
 	return isPlainRecord(json) ? json : {};
+}
+
+function stripAudioDataUrlPrefix(raw: string): string {
+	return raw.trim().replace(/^data:[^;]+;base64,/i, "");
+}
+
+function isBlobLike(value: unknown): value is Blob {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"arrayBuffer" in value &&
+		typeof value.arrayBuffer === "function"
+	);
+}
+
+function normalizePcmChunkToInt16(chunk: number[] | Int16Array): Int16Array {
+	return chunk instanceof Int16Array ? chunk : Int16Array.from(chunk);
+}
+
+async function resolvePendingAudioPayload(
+	record: PendingTranscriptionRecord,
+): Promise<{
+	readonly audioBase64: string | null;
+	readonly durationMs: number;
+	readonly hasAudioSource: boolean;
+}> {
+	if (typeof record.audioBase64 === "string" && record.audioBase64.trim().length > 0) {
+		return {
+			audioBase64: stripAudioDataUrlPrefix(record.audioBase64),
+			durationMs: record.durationMs,
+			hasAudioSource: true,
+		};
+	}
+
+	if (record.wavBlob !== undefined && record.wavBlob !== null) {
+		if (typeof record.wavBlob === "string") {
+			const clean = stripAudioDataUrlPrefix(record.wavBlob);
+			if (clean.length > 0) {
+				return { audioBase64: clean, durationMs: record.durationMs, hasAudioSource: true };
+			}
+		} else if (record.wavBlob instanceof ArrayBuffer) {
+			if (record.wavBlob.byteLength > 0) {
+				return {
+					audioBase64: encodeUint8ToBase64(new Uint8Array(record.wavBlob)),
+					durationMs: record.durationMs,
+					hasAudioSource: true,
+				};
+			}
+		} else if (isBlobLike(record.wavBlob)) {
+			const encoded = await encodeBlobToBase64(record.wavBlob);
+			if (encoded.length > 0) {
+				return { audioBase64: encoded, durationMs: record.durationMs, hasAudioSource: true };
+			}
+		}
+		return { audioBase64: null, durationMs: record.durationMs, hasAudioSource: true };
+	}
+
+	if (record.pcmChunks !== undefined && record.pcmChunks !== null) {
+		if (typeof record.pcmChunks === "string") {
+			const clean = stripAudioDataUrlPrefix(record.pcmChunks);
+			if (clean.length > 0) {
+				return { audioBase64: clean, durationMs: record.durationMs, hasAudioSource: true };
+			}
+			return { audioBase64: null, durationMs: record.durationMs, hasAudioSource: true };
+		}
+		if (Array.isArray(record.pcmChunks) && record.pcmChunks.length > 0) {
+			const int16Chunks = record.pcmChunks
+				.map((chunk) => normalizePcmChunkToInt16(chunk))
+				.filter((chunk) => chunk.length > 0);
+			if (int16Chunks.length > 0) {
+				const totalSamples = int16Chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+				const wavBlob = encodePcm16ToWavBlob(int16Chunks, 16000);
+				const encoded = await encodeBlobToBase64(wavBlob);
+				const resolvedDurationMs =
+					record.durationMs > 0 ? record.durationMs : calculatePcmDurationMs(totalSamples, 16000);
+				return { audioBase64: encoded, durationMs: resolvedDurationMs, hasAudioSource: true };
+			}
+		}
+	}
+
+	return { audioBase64: null, durationMs: record.durationMs, hasAudioSource: false };
+}
+
+export interface ExecuteDefaultSyncOptions {
+	readonly onPersistIdempotencyKey?: ((idempotencyKey: string) => Promise<void> | void) | undefined;
 }
 
 export interface PostSpeechTranscribeChunkOptions {
@@ -114,14 +205,43 @@ export async function postSpeechTranscribeChunkRaw(
 export async function executeDefaultSyncHandler(
 	record: PendingTranscriptionRecord,
 	syncEndpoint?: string,
+	options?: ExecuteDefaultSyncOptions,
 ): Promise<{ success: boolean; text?: string; error?: string }> {
 	if (typeof fetch === "undefined") {
 		return { success: false, error: "fetch API is not available" };
 	}
 
-	const deterministicKey = record.idempotencyKey ?? generateUuidV7();
+	let deterministicKey = record.idempotencyKey?.trim() || "";
+	if (!deterministicKey) {
+		deterministicKey = generateUuidV7();
+		if (options?.onPersistIdempotencyKey) {
+			await options.onPersistIdempotencyKey(deterministicKey);
+		}
+	}
 
-	if (record.audioBase64) {
+	let audioPayload: {
+		readonly audioBase64: string | null;
+		readonly durationMs: number;
+		readonly hasAudioSource: boolean;
+	};
+	try {
+		audioPayload = await resolvePendingAudioPayload(record);
+	} catch (encodeErr: unknown) {
+		logger.warn("[offlineQueueNetworkSync] Failed to encode queued voice audio:", encodeErr);
+		return {
+			success: false,
+			error: "Не удалось подготовить аудиозапись к отправке",
+		};
+	}
+
+	if (audioPayload.hasAudioSource && !audioPayload.audioBase64) {
+		return {
+			success: false,
+			error: "Сохранённая аудиозапись пуста или повреждена",
+		};
+	}
+
+	if (audioPayload.audioBase64) {
 		const visitId = toCleanUuid(record.context?.visitId);
 		const patientId = toCleanUuid(record.context?.patientId);
 		const organizationId = toCleanUuid(record.context?.organizationId);
@@ -129,8 +249,8 @@ export async function executeDefaultSyncHandler(
 			recordingId: record.id,
 			chunkIndex: 0,
 			mimeType: "audio/wav" as const,
-			audioBase64: record.audioBase64,
-			durationMs: record.durationMs,
+			audioBase64: audioPayload.audioBase64,
+			durationMs: audioPayload.durationMs,
 			source: visitId ? ("visit" as const) : ("document" as const),
 			...(organizationId ? { organizationId } : {}),
 			patientId,
@@ -156,12 +276,20 @@ export async function executeDefaultSyncHandler(
 		const rawJson: unknown = await response.json();
 		const data = unwrapEnvelope(rawJson);
 		const chunkObj = isPlainRecord(data.chunk) ? data.chunk : null;
+		const chunkStatus = chunkObj && typeof chunkObj.status === "string" ? chunkObj.status : undefined;
 		const chunkTranscript = chunkObj && typeof chunkObj.transcript === "string" ? chunkObj.transcript : undefined;
 		const dataText = typeof data.text === "string" ? data.text : undefined;
-		const textResult = chunkTranscript ?? dataText ?? record.rawText;
+		const textResult = (chunkTranscript ?? dataText ?? record.rawText ?? "").trim();
+		if (chunkStatus === "failed" || chunkStatus === "needs_provider_key" || !textResult) {
+			return {
+				success: false,
+				error:
+					"Сервер не вернул расшифровку аудиозаписи. Запись сохранена в очереди — нажмите «Повторить» позже.",
+			};
+		}
 		return {
 			success: true,
-			...(textResult ? { text: textResult } : {}),
+			text: textResult,
 		};
 	}
 
@@ -173,7 +301,7 @@ export async function executeDefaultSyncHandler(
 		};
 
 		try {
-			const response = await fetchWithAbortTimeout("/api/speech/polish-transcript", {
+			const response = await fetchWithAbortTimeout(resolveApiUrl("/api/speech/polish-transcript"), {
 				method: "POST",
 				credentials: "include",
 				headers: denteClinicalMutationHeaders({
@@ -194,6 +322,9 @@ export async function executeDefaultSyncHandler(
 					text: norm || polished || fallbackText || record.rawText,
 				};
 			}
+			logger.warn(
+				`[offlineQueueNetworkSync] Transcript polish returned HTTP ${response.status}, keeping raw transcript`,
+			);
 		} catch (polishErr: unknown) {
 			// Если полировка недоступна, сохраняем исходный распознанный текст
 			logger.warn("[offlineQueueNetworkSync] Transcript polish unavailable, keeping raw transcript:", polishErr);
@@ -221,7 +352,7 @@ export async function fetchSpeechRecordingChunks(input: {
 	const params = new URLSearchParams({ recordingId: input.recordingId.trim() });
 	if (input.visitId?.trim()) params.set("visitId", input.visitId.trim());
 	if (input.patientId?.trim()) params.set("patientId", input.patientId.trim());
-	const response = await fetchWithAbortTimeout(`/api/speech/chunks?${params.toString()}`, {
+	const response = await fetchWithAbortTimeout(resolveApiUrl(`/api/speech/chunks?${params.toString()}`), {
 		method: "GET",
 		credentials: "include",
 		cache: "no-store",

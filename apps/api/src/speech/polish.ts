@@ -440,6 +440,7 @@ async function callOpenAiCompatiblePolish(input: {
 	apiKey?: string | undefined;
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<{ normalizedTranscript: string; warnings: string[] }> {
 	if (!input.config.baseUrl || !input.config.modelName) {
 		throw new Error("Дополнительная очистка диктовки не настроена.");
@@ -464,6 +465,7 @@ async function callOpenAiCompatiblePolish(input: {
 			response_format: { type: "json_object" },
 			feature: "speech_polish",
 			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
+			...(input.signal ? { signal: input.signal } : {}),
 			messages: [
 				{
 					role: "system",
@@ -543,6 +545,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
 	privacyMode?: AiPrivacyMode | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<{ normalizedTranscript: string; warnings: string[]; modelUsed: string }> {
 	const effectivePrivacyMode =
 		input.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
@@ -571,6 +574,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				apiKey: rfTarget.apiKey,
 				organizationId: input.organizationId,
 				userId: input.userId,
+				signal: input.signal,
 			});
 			return { ...res, modelUsed: rfTarget.model };
 		}
@@ -636,6 +640,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 						return { ...result, modelUsed: input.config.modelName ?? input.config.provider };
 					} catch (error) {
 						if (
+							input.signal?.aborted ||
 							error instanceof AiPrivacyBlockedError ||
 							error instanceof AiQuotaExceededError
 						) {
@@ -663,6 +668,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 
 	// Попытка 2: Идем по динамическому каскаду моделей из активного ModelManifestV2
 	for (const fallback of getSpeechPolishCascadeModels()) {
+		if (input.signal?.aborted) break;
 		// Пропускаем, если эта же модель только что упала в Попытке 1
 		if (
 			fallback.provider === input.config.provider &&
@@ -708,6 +714,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 					specialty: input.specialty,
 					organizationId: input.organizationId,
 					userId: input.userId,
+					signal: input.signal,
 				});
 				result.warnings.push(
 					`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
@@ -736,6 +743,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 					apiKey: reusableByokKey,
 					organizationId: input.organizationId,
 					userId: input.userId,
+					signal: input.signal,
 				});
 				result.warnings.push(
 					`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
@@ -779,6 +787,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				apiKey: keyCandidate.value,
 				organizationId: input.organizationId,
 				userId: input.userId,
+				signal: input.signal,
 			});
 
 			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
@@ -813,6 +822,7 @@ export async function polishSpeechTranscript(
 	options?: {
 		readonly organizationId?: string | null | undefined;
 		readonly userId?: string | null | undefined;
+		readonly signal?: AbortSignal | undefined;
 	},
 ): Promise<SpeechTranscriptPolishResponse> {
 	const deterministic = normalizeDentalSpeechTranscript(
@@ -845,6 +855,7 @@ export async function polishSpeechTranscript(
 					organizationId: effectiveOrgId,
 					userId: options?.userId ?? null,
 					privacyMode: privacyPolicy.privacyMode,
+					signal: options?.signal,
 				});
 				const safety = safetyCheckNeuralPolish(
 					normalizedTranscript,

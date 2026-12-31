@@ -66,6 +66,58 @@ export interface AudioTransportHost {
 }
 
 const SPEECH_TICKET_TIMEOUT_MS = 8_000;
+const SPEECH_WS_HANDSHAKE_TIMEOUT_MS = 10_000;
+const BROWSER_RECOGNITION_MAX_RESTARTS = 3;
+const BROWSER_RECOGNITION_RESTART_WINDOW_MS = 10_000;
+const BROWSER_RECOGNITION_RESTART_BACKOFF_MS = [250, 750, 2000] as const;
+
+const SHORT_LOCALE_TO_BCP47: Readonly<Record<string, string>> = {
+	ru: "ru-RU",
+	en: "en-US",
+	kk: "kk-KZ",
+	uz: "uz-UZ",
+	de: "de-DE",
+	es: "es-ES",
+	ar: "ar-AE",
+	ky: "ky-KG",
+	tg: "tg-TJ",
+	az: "az-AZ",
+	hy: "hy-AM",
+	ka: "ka-GE",
+	fr: "fr-FR",
+	pl: "pl-PL",
+	tr: "tr-TR",
+};
+
+const BCP47_LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})+$/;
+
+export function resolveSpeechRecognitionLocale(raw?: string | null): string {
+	const cleaned = (raw ?? "").trim().replace(/_/g, "-");
+	if (cleaned) {
+		const lower = cleaned.toLowerCase();
+		const mapped = SHORT_LOCALE_TO_BCP47[lower];
+		if (mapped) return mapped;
+		if (BCP47_LOCALE_PATTERN.test(cleaned)) {
+			const parts = cleaned.split("-");
+			return parts
+				.map((part, idx) => {
+					if (idx === 0) return part.toLowerCase();
+					if (part.length === 2) return part.toUpperCase();
+					if (part.length === 4) return part[0]?.toUpperCase() + part.slice(1).toLowerCase();
+					return part;
+				})
+				.join("-");
+		}
+		const baseLang = lower.split("-")[0] ?? "";
+		if (SHORT_LOCALE_TO_BCP47[baseLang]) {
+			return SHORT_LOCALE_TO_BCP47[baseLang];
+		}
+	}
+	if (typeof navigator !== "undefined" && typeof navigator.language === "string" && navigator.language.trim()) {
+		return navigator.language.trim();
+	}
+	return "en-US";
+}
 
 export function formatSpeechHttpErrorRu(status: number, context: "live" | "chunk"): string {
 	if (status === 401) {
@@ -147,6 +199,29 @@ export class AudioStreamTransport {
 	private wsConnectTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 	private ticketAbortController: AbortController | null = null;
 	private ticketTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+	private fallbackInFlight = false;
+	private browserRecognitionFatalError = false;
+	private browserRecognitionRestartTimestamps: number[] = [];
+	private browserRecognitionRestartTimer: ReturnType<typeof setTimeout> | null = null;
+
+	private async triggerProviderFallbackOnce(reason: string): Promise<void> {
+		if (this.fallbackInFlight || this.host.getIsDisposed()) {
+			return;
+		}
+		this.fallbackInFlight = true;
+		try {
+			await this.host.onProviderFallback(reason);
+		} finally {
+			this.fallbackInFlight = false;
+		}
+	}
+
+	private clearBrowserRecognitionRestartTimer(): void {
+		if (this.browserRecognitionRestartTimer) {
+			clearTimeout(this.browserRecognitionRestartTimer);
+			this.browserRecognitionRestartTimer = null;
+		}
+	}
 
 	private setReconnecting(value: boolean): void {
 		if (this.isReconnecting === value) return;
@@ -349,7 +424,7 @@ export class AudioStreamTransport {
 						this.detachAndCloseSocket(false);
 						finish(false);
 					}
-				}, 4000);
+				}, SPEECH_WS_HANDSHAKE_TIMEOUT_MS);
 
 				ws.onopen = () => {
 					ws.send(
@@ -402,7 +477,7 @@ export class AudioStreamTransport {
 								finish(false);
 							}
 							if (this.host.getOptions().autoFallback) {
-								void this.host.onProviderFallback(message);
+								void this.triggerProviderFallbackOnce(message);
 							}
 						}
 					} catch (e) {
@@ -435,7 +510,7 @@ export class AudioStreamTransport {
 								this.host.onFatalSpeechError(reason);
 								return;
 							}
-							void this.host.onProviderFallback(reason);
+							void this.triggerProviderFallbackOnce(reason);
 						} else if (!this.host.getIsDisposed()) {
 							this.host.onFatalSpeechError("Соединение с диктовкой закрыто сервером.");
 						}
@@ -473,12 +548,24 @@ export class AudioStreamTransport {
 		if (this.reconnectAttempts >= opts.maxReconnectAttempts) {
 			logger.warn(`[DENTE Voice] Max WebSocket reconnect attempts (${opts.maxReconnectAttempts}) reached.`);
 			if (opts.autoFallback) {
-				if (this.pcmRingBuffer.length > 0) {
-					const combinedPcm = combineBufferedPcmChunks(this.pcmRingBuffer);
-					this.pcmRingBuffer = [];
-					void this.transcribePcmViaServerWhisper(combinedPcm);
+				if (this.fallbackInFlight) {
+					return false;
 				}
-				await this.host.onProviderFallback("Превышено число попыток реконнекта Gemini Live");
+				this.fallbackInFlight = true;
+				try {
+					if (this.pcmRingBuffer.length > 0) {
+						const combinedPcm = combineBufferedPcmChunks(this.pcmRingBuffer);
+						this.pcmRingBuffer = [];
+						await this.transcribePcmViaServerWhisper(combinedPcm, {
+							suppressAutoFallback: true,
+						});
+					}
+					if (!this.host.getIsDisposed()) {
+						await this.host.onProviderFallback("Превышено число попыток реконнекта Gemini Live");
+					}
+				} finally {
+					this.fallbackInFlight = false;
+				}
 			}
 			return false;
 		}
@@ -518,12 +605,15 @@ export class AudioStreamTransport {
 				}
 			}, backoff);
 		} else if (this.reconnectAttempts >= opts.maxReconnectAttempts && opts.autoFallback) {
-			await this.host.onProviderFallback("Обрыв WebSocket соединения Gemini Live");
+			await this.triggerProviderFallbackOnce("Обрыв WebSocket соединения Gemini Live");
 		}
 		return false;
 	}
 
-	public async transcribePcmViaServerWhisper(pcm: Int16Array): Promise<void> {
+	public async transcribePcmViaServerWhisper(
+		pcm: Int16Array,
+		options?: { readonly suppressAutoFallback?: boolean | undefined },
+	): Promise<void> {
 		if (pcm.length === 0) return;
 
 		const opts = this.host.getOptions();
@@ -584,25 +674,24 @@ export class AudioStreamTransport {
 		} catch (error) {
 			logger.warn("[DENTE Voice] Server Whisper transcription error:", error);
 			try {
-				void this.host
-					.getOfflineQueue()
-					.enqueue({
-						durationMs,
-						wavBlob,
-						rawText: this.host.getAccumulatedText(),
-						specialty: opts.specialty,
-						context: {
-							organizationId: toCleanUuid(opts.organizationId),
-							patientId: toCleanUuid(opts.patientId),
-							visitId: toCleanUuid(opts.visitId),
-						},
-					})
-					.then((rec) => this.host.onOfflineRecordSaved(rec))
-					.catch((queueErr) => logger.warn("[DENTE Voice] Failed to save transcription segment to offline queue:", queueErr));
+				const savedRec = await this.host.getOfflineQueue().enqueue({
+					durationMs,
+					wavBlob,
+					rawText: this.host.getAccumulatedText(),
+					specialty: opts.specialty,
+					context: {
+						organizationId: toCleanUuid(opts.organizationId),
+						patientId: toCleanUuid(opts.patientId),
+						visitId: toCleanUuid(opts.visitId),
+					},
+				});
+				this.host.onOfflineRecordSaved(savedRec);
 			} catch (queueErr) {
 				logger.warn("[DENTE Voice] Failed to save transcription segment to offline queue:", queueErr);
 			}
-			if (opts.autoFallback) await this.host.onProviderFallback("Сбой бэкенда Whisper");
+			if (opts.autoFallback && !options?.suppressAutoFallback) {
+				await this.triggerProviderFallbackOnce("Сбой бэкенда Whisper");
+			}
 		}
 	}
 
@@ -616,10 +705,14 @@ export class AudioStreamTransport {
 			return;
 		}
 
+		this.clearBrowserRecognitionRestartTimer();
+		this.browserRecognitionFatalError = false;
+		this.browserRecognitionRestartTimestamps = [];
+
 		try {
 			const recognition = new SpeechRec();
 			this.browserRecognition = recognition;
-			recognition.lang = this.host.getOptions().language === "ru" ? "ru-RU" : "en-US";
+			recognition.lang = resolveSpeechRecognitionLocale(this.host.getOptions().language);
 			recognition.continuous = true;
 			recognition.interimResults = true;
 
@@ -640,18 +733,66 @@ export class AudioStreamTransport {
 			recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
 				logger.warn("[DENTE Voice] Browser Speech Recognition error:", event.error);
 				if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-					this.host.onFatalSpeechError("Доступ к распознаванию речи в браузере заблокирован");
+					this.browserRecognitionFatalError = true;
+					this.clearBrowserRecognitionRestartTimer();
+					this.host.onFatalSpeechError("Нет доступа к микрофону. Разрешите его в настройках браузера и повторите диктовку.");
+				} else if (event.error === "audio-capture") {
+					this.browserRecognitionFatalError = true;
+					this.clearBrowserRecognitionRestartTimer();
+					this.host.onFatalSpeechError("Микрофон не найден или занят другим приложением. Подключите его и повторите.");
+				} else if (event.error === "language-not-supported") {
+					this.browserRecognitionFatalError = true;
+					this.clearBrowserRecognitionRestartTimer();
+					this.host.onFatalSpeechError("Выбранный язык диктовки не поддерживается браузером. Используйте серверное распознавание.");
+				} else if (event.error === "network") {
+					this.browserRecognitionFatalError = true;
+					this.clearBrowserRecognitionRestartTimer();
+					this.host.onFatalSpeechError("Нет сети для распознавания речи в браузере. Проверьте подключение и нажмите «Повторить».");
 				}
 			};
 
 			recognition.onend = () => {
-				if (this.host.getState() === "listening" && this.host.getMode() === "browser_speech") {
+				if (
+					this.browserRecognitionFatalError ||
+					this.browserRecognition !== recognition ||
+					this.host.getIsDisposed() ||
+					this.host.getState() !== "listening" ||
+					this.host.getMode() !== "browser_speech"
+				) {
+					return;
+				}
+				const now = Date.now();
+				this.browserRecognitionRestartTimestamps = this.browserRecognitionRestartTimestamps.filter(
+					(ts) => now - ts < BROWSER_RECOGNITION_RESTART_WINDOW_MS,
+				);
+				if (this.browserRecognitionRestartTimestamps.length >= BROWSER_RECOGNITION_MAX_RESTARTS) {
+					this.browserRecognitionFatalError = true;
+					this.host.onFatalSpeechError("Распознавание речи в браузере остановилось после нескольких попыток. Нажмите «Повторить».");
+					return;
+				}
+				const attemptIdx = this.browserRecognitionRestartTimestamps.length;
+				const backoffMs =
+					BROWSER_RECOGNITION_RESTART_BACKOFF_MS[attemptIdx] ??
+					BROWSER_RECOGNITION_RESTART_BACKOFF_MS[BROWSER_RECOGNITION_RESTART_BACKOFF_MS.length - 1];
+				this.browserRecognitionRestartTimestamps.push(now);
+				this.clearBrowserRecognitionRestartTimer();
+				this.browserRecognitionRestartTimer = setTimeout(() => {
+					this.browserRecognitionRestartTimer = null;
+					if (
+						this.browserRecognitionFatalError ||
+						this.browserRecognition !== recognition ||
+						this.host.getIsDisposed() ||
+						this.host.getState() !== "listening" ||
+						this.host.getMode() !== "browser_speech"
+					) {
+						return;
+					}
 					try {
 						recognition.start();
 					} catch (err: unknown) {
 						logger.warn("[UnifiedAudioClient] Error restarting SpeechRecognition onend:", err);
 					}
-				}
+				}, backoffMs);
 			};
 
 			recognition.start();
@@ -685,6 +826,10 @@ export class AudioStreamTransport {
 		}
 		this.clearTicketRequest();
 		this.clearConnectTimeout();
+		this.clearBrowserRecognitionRestartTimer();
+		this.fallbackInFlight = false;
+		this.browserRecognitionFatalError = false;
+		this.browserRecognitionRestartTimestamps = [];
 		this.setReconnecting(false);
 		this.reconnectAttempts = 0;
 		this.detachAndCloseSocket(true);

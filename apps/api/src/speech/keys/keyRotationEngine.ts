@@ -1,6 +1,6 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type {
 	KeyHealth,
@@ -192,7 +192,11 @@ function loadKeyHealthFromDisk(): void {
 			if (normalized) keyHealthByFingerprint.set(key, normalized);
 		}
 		pruneKeyHealth();
-	} catch {
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), filePath },
+			"Failed to load persisted speech key health cache; resetting in-memory cache",
+		);
 		keyHealthByFingerprint.clear();
 	}
 }
@@ -202,6 +206,7 @@ async function flushKeyHealthToDiskAsync(): Promise<void> {
 	keyHealthPersistDirty = false;
 	const filePath = keyHealthFilePath();
 	if (!filePath) return;
+	const tmpPath = `${filePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 	try {
 		pruneKeyHealth();
 		const payload: PersistedKeyHealthFile = {
@@ -215,8 +220,19 @@ async function flushKeyHealthToDiskAsync(): Promise<void> {
 		};
 		const serialized = `${JSON.stringify(payload, null, 2)}\n`;
 		await mkdir(dirname(filePath), { recursive: true });
-		await writeFile(filePath, serialized, "utf8");
+		await writeFile(tmpPath, serialized, "utf8");
+		await rename(tmpPath, filePath);
 	} catch (err) {
+		try {
+			if (existsSync(tmpPath)) {
+				await unlink(tmpPath);
+			}
+		} catch (cleanupErr) {
+			logger.debug(
+				{ err: safeLogError(cleanupErr), tmpPath },
+				"Failed to remove temporary speech key health file",
+			);
+		}
 		// Key cooldown persistence is a safety cache; request handling must keep working if disk is read-only.
 		logger.debug(
 			{ err: safeLogError(err), filePath },
@@ -243,11 +259,22 @@ function saveKeyHealthToDisk(): void {
 	}
 }
 
+const GOOGLE_FAMILY_PROVIDERS = new Set([
+	"google_speech",
+	"gemini_transcribe_live",
+	"gemini",
+]);
+
+function canonicalHealthNamespace(providerId: KeyPoolProviderId): string {
+	const normalized = String(providerId).trim().toLowerCase();
+	return GOOGLE_FAMILY_PROVIDERS.has(normalized) ? "google_family" : normalized;
+}
+
 function healthKey(
 	providerId: KeyPoolProviderId,
 	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
 ): string {
-	return `${providerId}:${candidate.fingerprint}`;
+	return `${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}`;
 }
 
 function healthFor(
@@ -545,7 +572,7 @@ export function recordProviderKeyFailure(
 		baseCooldownMs = rateLimitCooldownMs();
 	} else if (isAuthFailure) {
 		const isPermanentRevoked =
-			/api_key_invalid|consumer_invalid|not registered|revoked|key has been revoked/i.test(errLower);
+			/\bapi_key_invalid\b|\bconsumer_invalid\b|api key has been revoked|key has been revoked|\bkey_revoked\b|\binvalid api key\b/i.test(errLower);
 		baseCooldownMs = isPermanentRevoked
 			? 365 * 24 * 60 * 60 * 1000
 			: authCooldownMs();
@@ -560,20 +587,20 @@ export function recordProviderKeyFailure(
 	);
 	const cooldownMs = baseCooldownMs * backoffMultiplier;
 
-	const maskedKey = candidate.value ? `...${candidate.value.slice(-6)}` : "unknown";
+	const keyFingerprint = candidate.fingerprint || "unknown";
 	if (isRateLimit) {
 		logger.warn(
-			{ providerId: String(providerId), maskedKey, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000) },
+			{ providerId: String(providerId), keyFingerprint, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000) },
 			"Key rate limited (429/quota)",
 		);
 	} else if (isAuthFailure) {
 		logger.warn(
-			{ providerId: String(providerId), maskedKey, statusCode: statusCode ?? 403, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000), errorMessage },
+			{ providerId: String(providerId), keyFingerprint, statusCode: statusCode ?? 403, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000), errorMessage },
 			"Key auth failed",
 		);
 	} else {
 		logger.warn(
-			{ providerId: String(providerId), maskedKey, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000), errorMessage },
+			{ providerId: String(providerId), keyFingerprint, consecutiveFailures, cooldownSeconds: Math.round(cooldownMs / 1000), errorMessage },
 			"Key failed",
 		);
 	}
@@ -595,13 +622,18 @@ export function recordProviderKeyFailure(
 
 export function resetProviderKeyCooldowns(providerId?: KeyPoolProviderId): void {
 	if (providerId) {
-		const prefix = `${providerId}:`;
+		const prefix = `${canonicalHealthNamespace(providerId)}:`;
 		for (const key of Array.from(keyHealthByFingerprint.keys())) {
 			if (key.startsWith(prefix)) {
 				keyHealthByFingerprint.delete(key);
 			}
 		}
 		roundRobinIndexByProvider.delete(providerId);
+		if (GOOGLE_FAMILY_PROVIDERS.has(String(providerId).trim().toLowerCase())) {
+			for (const familyId of GOOGLE_FAMILY_PROVIDERS) {
+				roundRobinIndexByProvider.delete(familyId);
+			}
+		}
 	} else {
 		keyHealthByFingerprint.clear();
 		roundRobinIndexByProvider.clear();

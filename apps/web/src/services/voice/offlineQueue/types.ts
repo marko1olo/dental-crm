@@ -61,6 +61,7 @@ export interface VoiceOfflineQueueOptions {
 	syncEndpoint?: string | undefined;
 	autoSyncIntervalMs?: number | undefined;
 	autoProcessOnEnqueue?: boolean | undefined;
+	requireOrganizationId?: boolean | undefined;
 	syncHandler?: ((
 		record: PendingTranscriptionRecord,
 	) => Promise<{ success: boolean; text?: string; error?: string }>) | undefined;

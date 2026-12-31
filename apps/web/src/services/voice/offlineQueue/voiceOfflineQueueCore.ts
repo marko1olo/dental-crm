@@ -42,6 +42,7 @@ export class VoiceOfflineQueue {
 			...(options.syncEndpoint !== undefined ? { syncEndpoint: options.syncEndpoint } : {}),
 			autoSyncIntervalMs: options.autoSyncIntervalMs ?? 30000,
 			autoProcessOnEnqueue: options.autoProcessOnEnqueue ?? (options.autoSyncIntervalMs !== undefined ? options.autoSyncIntervalMs > 0 : true),
+			requireOrganizationId: options.requireOrganizationId ?? true,
 			syncHandler: options.syncHandler,
 			onSyncSuccess: options.onSyncSuccess,
 			onSyncProgress: options.onSyncProgress,
@@ -83,6 +84,9 @@ export class VoiceOfflineQueue {
 		const rawContext = input.context ?? {};
 		const resolvedOrgId =
 			normalizeVoiceOrgId(rawContext.organizationId) ?? this.activeOrganizationId;
+		if (this.options.requireOrganizationId !== false && resolvedOrgId === null) {
+			throw new Error("Не указан идентификатор клиники для сохранения диктовки в офлайн-очередь.");
+		}
 		const record: PendingTranscriptionRecord = {
 			id: input.id ?? `voice_off_${Date.now()}_${++this.queueSeq}`,
 			idempotencyKey: input.idempotencyKey ?? generateUuidV7(),
@@ -114,6 +118,9 @@ export class VoiceOfflineQueue {
 	public async getPending(organizationId?: string | null): Promise<PendingTranscriptionRecord[]> {
 		const all = await this.storage.getAll();
 		const requiredOrgId = normalizeVoiceOrgId(organizationId ?? this.activeOrganizationId);
+		if (this.options.requireOrganizationId !== false && requiredOrgId === null) {
+			return [];
+		}
 		return all.filter((r) => {
 			if (r.status !== "pending" && r.status !== "failed") return false;
 			if (r.retryCount >= (this.options.maxRetries ?? 5)) return false;

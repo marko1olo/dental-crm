@@ -7,7 +7,7 @@
 
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { copilotHitlCards } from "../../db/schema/copilot.js";
 import { patientDrugAllergies, patients } from "../../db/schema/patients.js";
@@ -54,6 +54,9 @@ const dismissAlertBodySchema = z
 		alertId: z.string().trim().min(1).max(200),
 	})
 	.strict();
+
+const APPROVABLE_HITL_STATUSES = new Set(["pending", "approved_pending_delivery"]);
+const APPROVABLE_HITL_STATUS_LIST = ["pending", "approved_pending_delivery"] as const;
 
 const PROACTIVE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: false,
@@ -263,7 +266,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 					const query = parsedQuery.data;
 					const cardFilters = [
 						eq(copilotHitlCards.organizationId, organizationId),
-						eq(copilotHitlCards.status, "pending"),
+						inArray(copilotHitlCards.status, [...APPROVABLE_HITL_STATUS_LIST]),
 					];
 					if (query.patientId) {
 						cardFilters.push(eq(copilotHitlCards.patientId, query.patientId));
@@ -473,157 +476,180 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 
 				const { approvalId, modifiedReply, sendNow } = parsedBody.data;
-				const [updatedCard] = await tx
+				const [existingCard] = await tx
+					.select({
+						id: copilotHitlCards.id,
+						status: copilotHitlCards.status,
+						patientId: copilotHitlCards.patientId,
+						channel: copilotHitlCards.channel,
+						phone: copilotHitlCards.phone,
+						draftReply: copilotHitlCards.draftReply,
+					})
+					.from(copilotHitlCards)
+					.where(
+						and(
+							eq(copilotHitlCards.id, approvalId),
+							eq(copilotHitlCards.organizationId, organizationId),
+						),
+					)
+					.orderBy(asc(copilotHitlCards.id))
+					.for("update");
+
+				if (!existingCard) {
+					throw new ProactiveRouteHttpError(404, {
+						ok: false,
+						error: "NotFound",
+						message: "Карточка подтверждения не найдена",
+					});
+				}
+				if (!APPROVABLE_HITL_STATUSES.has(existingCard.status)) {
+					throw new ProactiveRouteHttpError(409, {
+						ok: false,
+						error: "Conflict",
+						message: "Карточка уже обработана.",
+					});
+				}
+
+				const nextDraftReply =
+					modifiedReply !== undefined ? modifiedReply : existingCard.draftReply;
+
+				if (!sendNow) {
+					await tx
 						.update(copilotHitlCards)
 						.set({
 							status: "approved",
-							draftReply: modifiedReply !== undefined ? modifiedReply : sql`draft_reply`,
+							draftReply: nextDraftReply,
 							resolvedAt: new Date(),
 						})
 						.where(
 							and(
 								eq(copilotHitlCards.id, approvalId),
 								eq(copilotHitlCards.organizationId, organizationId),
-								eq(copilotHitlCards.status, "pending"),
 							),
-						)
-						.returning({
-							id: copilotHitlCards.id,
-							patientId: copilotHitlCards.patientId,
-							channel: copilotHitlCards.channel,
-							phone: copilotHitlCards.phone,
-							draftReply: copilotHitlCards.draftReply,
-						});
-
-					if (!updatedCard) {
-						const [existingCard] = await tx
-							.select({ status: copilotHitlCards.status })
-							.from(copilotHitlCards)
-							.where(
-								and(
-									eq(copilotHitlCards.id, approvalId),
-									eq(copilotHitlCards.organizationId, organizationId),
-								),
-							)
-							.limit(1);
-						if (existingCard) {
-							throw new ProactiveRouteHttpError(409, {
-								ok: false,
-								error: "Conflict",
-								message: "Карточка уже обработана.",
-							});
-						}
-						throw new ProactiveRouteHttpError(404, {
-							ok: false,
-							error: "NotFound",
-							message: "Карточка подтверждения не найдена",
-						});
-					}
-
-					if (!sendNow) {
-						return {
-							ok: true,
-							approved: true,
-							approvalId,
-							queuedForDelivery: false,
-							deliveryStatus: "approved_only",
-						};
-					}
-
-					const replyText = (modifiedReply ?? updatedCard.draftReply ?? "").trim();
-					if (!replyText) {
-						return {
-							ok: true,
-							approved: true,
-							approvalId,
-							queuedForDelivery: false,
-							deliveryStatus: "empty_reply",
-							deliveryReason: "Текст ответа пуст.",
-						};
-					}
-
-					if (!isMachineDeliverableChannel(updatedCard.channel)) {
-						return {
-							ok: true,
-							approved: true,
-							approvalId,
-							queuedForDelivery: false,
-							deliveryStatus: "unsupported_channel",
-							deliveryReason: `Канал ${updatedCard.channel} не поддерживает автоматическую отправку.`,
-						};
-					}
-
-					const validPatientUuid = UUID_REGEX.test(updatedCard.patientId)
-						? updatedCard.patientId
-						: null;
-					let recipientAddress: string | null = null;
-					let recipientReason: string | null = null;
-
-					if (validPatientUuid) {
-						const resolved = await resolveRecipientAddress(
-							organizationId,
-							updatedCard.channel,
-							validPatientUuid,
-							tx,
 						);
-						recipientAddress = resolved.address;
-						recipientReason = resolved.reason;
-					}
-					if (
-						!recipientAddress &&
-						updatedCard.phone &&
-						updatedCard.phone.trim().length > 0 &&
-						(updatedCard.channel === "whatsapp" || updatedCard.channel === "sms")
-					) {
-						recipientAddress = updatedCard.phone.trim();
-					}
-
-					if (!recipientAddress) {
-						return {
-							ok: true,
-							approved: true,
-							approvalId,
-							queuedForDelivery: false,
-							deliveryStatus: "missing_recipient",
-							deliveryReason:
-								recipientReason ?? "У пациента не указан контакт для отправки в выбранный канал.",
-						};
-					}
-
-					const enqueueRes = await enqueueMessage(
-						{
-							organizationId,
-							patientId: validPatientUuid,
-							channel: updatedCard.channel,
-							intent: "general",
-							scope: "service",
-							recipientAddress,
-							body: replyText,
-							dedupeKey: `hitl-approve:${approvalId}`,
-						},
-						tx,
-					);
-
-					if (!enqueueRes.ok) {
-						return {
-							ok: true,
-							approved: true,
-							approvalId,
-							queuedForDelivery: false,
-							deliveryStatus: "suppressed",
-							deliveryReason: enqueueRes.reason,
-						};
-					}
-
 					return {
 						ok: true,
 						approved: true,
 						approvalId,
-						queuedForDelivery: true,
-						deliveryStatus: "queued",
-						outboxId: enqueueRes.outboxId,
-						duplicate: enqueueRes.duplicate,
+						queuedForDelivery: false,
+						deliveryStatus: "approved_only",
 					};
+				}
+
+				// Validate reply text, channel, recipient and enqueue BEFORE committing status = "approved"
+				// so a failed send never traps the card in a 409 dead-end.
+				const replyText = (nextDraftReply ?? "").trim();
+				if (!replyText) {
+					throw new ProactiveRouteHttpError(422, {
+						ok: false,
+						approved: false,
+						approvalId,
+						queuedForDelivery: false,
+						error: "EmptyReply",
+						deliveryStatus: "empty_reply",
+						message: "Текст ответа пуст. Введите текст и нажмите «Утвердить и отправить» снова.",
+					});
+				}
+
+				if (!isMachineDeliverableChannel(existingCard.channel)) {
+					throw new ProactiveRouteHttpError(422, {
+						ok: false,
+						approved: false,
+						approvalId,
+						queuedForDelivery: false,
+						error: "UnsupportedChannel",
+						deliveryStatus: "unsupported_channel",
+						message: `Канал ${existingCard.channel} не поддерживает автоматическую отправку. Отправьте ответ вручную и закройте карточку.`,
+					});
+				}
+
+				const validPatientUuid = UUID_REGEX.test(existingCard.patientId)
+					? existingCard.patientId
+					: null;
+				let recipientAddress: string | null = null;
+				let recipientReason: string | null = null;
+
+				if (validPatientUuid) {
+					const resolved = await resolveRecipientAddress(
+						organizationId,
+						existingCard.channel,
+						validPatientUuid,
+						tx,
+					);
+					recipientAddress = resolved.address;
+					recipientReason = resolved.reason;
+				}
+				if (
+					!recipientAddress &&
+					existingCard.phone &&
+					existingCard.phone.trim().length > 0 &&
+					(existingCard.channel === "whatsapp" || existingCard.channel === "sms")
+				) {
+					recipientAddress = existingCard.phone.trim();
+				}
+
+				if (!recipientAddress) {
+					throw new ProactiveRouteHttpError(422, {
+						ok: false,
+						approved: false,
+						approvalId,
+						queuedForDelivery: false,
+						error: "MissingRecipient",
+						deliveryStatus: "missing_recipient",
+						message: `${recipientReason ?? "У пациента не указан контакт для выбранного канала."} Укажите телефон или контакт в карте и повторите отправку.`,
+					});
+				}
+
+				const enqueueRes = await enqueueMessage(
+					{
+						organizationId,
+						patientId: validPatientUuid,
+						channel: existingCard.channel,
+						intent: "general",
+						scope: "service",
+						recipientAddress,
+						body: replyText,
+						dedupeKey: `hitl-approve:${approvalId}`,
+					},
+					tx,
+				);
+
+				if (!enqueueRes.ok) {
+					throw new ProactiveRouteHttpError(422, {
+						ok: false,
+						approved: false,
+						approvalId,
+						queuedForDelivery: false,
+						error: "DeliverySuppressed",
+						deliveryStatus: "suppressed",
+						deliveryReason: enqueueRes.reason,
+						message: `${enqueueRes.reason} Карточка осталась в очереди — исправьте причину или отправьте ответ вручную.`,
+					});
+				}
+
+				await tx
+					.update(copilotHitlCards)
+					.set({
+						status: "approved",
+						draftReply: replyText,
+						resolvedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(copilotHitlCards.id, approvalId),
+							eq(copilotHitlCards.organizationId, organizationId),
+						),
+					);
+
+				return {
+					ok: true,
+					approved: true,
+					approvalId,
+					queuedForDelivery: true,
+					deliveryStatus: "queued",
+					outboxId: enqueueRes.outboxId,
+					duplicate: enqueueRes.duplicate,
+				};
 			},
 		});
 
@@ -657,7 +683,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							and(
 								eq(copilotHitlCards.id, approvalId),
 								eq(copilotHitlCards.organizationId, organizationId),
-								eq(copilotHitlCards.status, "pending"),
+								inArray(copilotHitlCards.status, [...APPROVABLE_HITL_STATUS_LIST]),
 							),
 						)
 						.returning({ id: copilotHitlCards.id });
@@ -718,7 +744,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 								and(
 									eq(copilotHitlCards.id, alertId),
 									eq(copilotHitlCards.organizationId, organizationId),
-									eq(copilotHitlCards.status, "pending"),
+									inArray(copilotHitlCards.status, [...APPROVABLE_HITL_STATUS_LIST]),
 								),
 							);
 					}

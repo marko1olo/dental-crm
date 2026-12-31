@@ -451,6 +451,7 @@ export async function fetchWithProviderTimeout(
 				readonly circuitBreaker?: boolean | undefined;
 				readonly circuitKey?: string | undefined;
 				readonly failureThreshold?: number | undefined;
+				readonly signal?: AbortSignal | undefined;
 		  }
 		| undefined,
 ): Promise<Response> {
@@ -465,6 +466,15 @@ export async function fetchWithProviderTimeout(
 	}
 
 	const controller = new AbortController();
+	const externalSignal = circuitOpts?.signal;
+	const onExternalAbort = () => controller.abort(externalSignal?.reason);
+	if (externalSignal) {
+		if (externalSignal.aborted) {
+			controller.abort(externalSignal.reason);
+		} else {
+			externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+		}
+	}
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	const isMockedFetch = globalThis.fetch !== nativeGlobalFetch;
 	const dispatcher = isMockedFetch ? null : getProxyAgent();
@@ -519,6 +529,15 @@ export async function fetchWithProviderTimeout(
 			throw error;
 		}
 		if (error instanceof Error && error.name === "AbortError") {
+			if (externalSignal?.aborted) {
+				throw new SpeechProviderRequestError(
+					"Запрос к источнику распознавания отменён клиентом.",
+					{
+						retryable: false,
+						timedOut: false,
+					},
+				);
+			}
 			throw new SpeechProviderRequestError(
 				`Источник распознавания не ответил за ${Math.round(timeoutMs / 1000)} сек.`,
 				{
@@ -622,5 +641,6 @@ export async function fetchWithProviderTimeout(
 		throw error;
 	} finally {
 		clearTimeout(timer);
+		externalSignal?.removeEventListener("abort", onExternalAbort);
 	}
 }

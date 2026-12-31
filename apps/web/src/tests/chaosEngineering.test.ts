@@ -290,9 +290,11 @@ describe("Echelon 3: Chaos Engineering & Network Sabotage Invariants", () => {
 	// ── 6. Voice Offline Queue: IndexedDB Storage & Auto-Sync Replay ──
 	test("Voice Offline Queue: Audio chunks persist during offline network outage and format pluralized badge", async () => {
 		const offlineQueue = new VoiceOfflineQueue({ dbName: "dente_voice_chaos_test_db" });
+		offlineQueue.setActiveOrganizationId("11111111-1111-4111-8111-111111111111");
 
 		const record = await offlineQueue.enqueue({
 			context: {
+				organizationId: "11111111-1111-4111-8111-111111111111",
 				patientId: "pat-99",
 				visitId: "vis-12",
 			},

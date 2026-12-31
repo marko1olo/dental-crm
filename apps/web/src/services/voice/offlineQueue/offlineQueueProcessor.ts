@@ -2,6 +2,8 @@
  * offlineQueueProcessor.ts — Процессор фоновой синхронизации записей очереди
  */
 
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/offlineOrgScopeConstants";
 import type { PendingTranscriptionRecord, VoiceOfflineQueueOptions, OfflineTranscriptionStatus } from "./types";
 import { formatRestoredDictationsBadge } from "./badgeFormatter";
 import { executeDefaultSyncHandler } from "./offlineQueueNetworkSync";
@@ -13,9 +15,13 @@ export async function processPendingQueue(
 	updateStatus: (id: string, status: OfflineTranscriptionStatus, extra?: { retryCount?: number; lastError?: string | null }) => Promise<void>,
 	organizationId?: string | null,
 ): Promise<PendingTranscriptionRecord[]> {
-	const all = await storage.getAll();
 	const maxRetries = options.maxRetries ?? 5;
-	const scopedOrgId = typeof organizationId === "string" && organizationId.trim().length > 0 ? organizationId.trim() : null;
+	const rawOrgId = typeof organizationId === "string" ? organizationId.trim() : "";
+	const scopedOrgId = rawOrgId.length > 0 && rawOrgId !== UNSCOPED_OFFLINE_ORG_SCOPE ? rawOrgId : null;
+	if (options.requireOrganizationId !== false && scopedOrgId === null) {
+		return [];
+	}
+	const all = await storage.getAll();
 	const pendingList = all.filter((r) => {
 		if (r.status !== "pending" && r.status !== "failed") return false;
 		if (r.retryCount >= maxRetries) return false;
@@ -35,36 +41,46 @@ export async function processPendingQueue(
 		if (!record) continue;
 
 		options.onSyncProgress?.(i + 1, total, record);
-		await updateStatus(record.id, "syncing");
+		let workingRecord = record;
+		if (!workingRecord.idempotencyKey?.trim()) {
+			workingRecord = { ...workingRecord, idempotencyKey: generateUuidV7() };
+			await storage.put(workingRecord);
+		}
+		await updateStatus(workingRecord.id, "syncing");
 
 		try {
 			const syncResult = options.syncHandler
-				? await options.syncHandler(record)
-				: await executeDefaultSyncHandler(record, options.syncEndpoint);
+				? await options.syncHandler(workingRecord)
+				: await executeDefaultSyncHandler(workingRecord, options.syncEndpoint, {
+						onPersistIdempotencyKey: async (generatedKey) => {
+							workingRecord = { ...workingRecord, idempotencyKey: generatedKey };
+							await storage.put(workingRecord);
+						},
+					});
 
 			if (syncResult.success) {
 				const syncedRec: PendingTranscriptionRecord = {
-					...record,
+					...workingRecord,
 					status: "synced",
 					syncedAt: Date.now(),
 					lastError: null,
-					rawText: syncResult.text || record.rawText,
+					rawText: syncResult.text || workingRecord.rawText,
 				};
 				await storage.put(syncedRec);
 				syncedRecords.push(syncedRec);
 			} else {
-				const nextRetry = record.retryCount + 1;
+				const nextRetry = workingRecord.retryCount + 1;
 				const nextStatus: OfflineTranscriptionStatus = nextRetry >= maxRetries ? "failed" : "pending";
 				const errorMsg = syncResult.error || "Неизвестная ошибка синхронизации";
-				await updateStatus(record.id, nextStatus, { retryCount: nextRetry, lastError: errorMsg });
-				options.onSyncError?.(record, errorMsg);
+				await updateStatus(workingRecord.id, nextStatus, { retryCount: nextRetry, lastError: errorMsg });
+				options.onSyncError?.(workingRecord, errorMsg);
 			}
 		} catch (err) {
 			const errorObj = err instanceof Error ? err : new Error(String(err));
-			const nextRetry = record.retryCount + 1;
+			const nextRetry = workingRecord.retryCount + 1;
 			const nextStatus: OfflineTranscriptionStatus = nextRetry >= maxRetries ? "failed" : "pending";
-			await updateStatus(record.id, nextStatus, { retryCount: nextRetry, lastError: errorObj.message });
-			options.onSyncError?.(record, errorObj);
+			await updateStatus(workingRecord.id, nextStatus, { retryCount: nextRetry, lastError: errorObj.message });
+			options.onSyncError?.(workingRecord, errorObj);
 		}
 	}
 

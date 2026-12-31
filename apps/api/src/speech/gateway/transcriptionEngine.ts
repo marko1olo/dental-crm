@@ -110,6 +110,7 @@ export async function transcribeOpenAiCompatible(input: {
 	timeoutMs?: number;
 	extraHeaders?: Record<string, string> | undefined;
 	providerHint?: string | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<ProviderTranscript> {
 	const form = new FormData();
 	form.append(
@@ -136,6 +137,7 @@ export async function transcribeOpenAiCompatible(input: {
 			body: form,
 		},
 		input.timeoutMs,
+		input.signal ? { signal: input.signal } : undefined,
 	);
 	const parsedJson = await parseResponseJsonSafe(response, {
 		logger,
@@ -231,6 +233,7 @@ export async function transcribeDeepgram(input: {
 	source?: SpeechChunkUploadInput["source"];
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<ProviderTranscript> {
 	const language = normalizeLanguage(input.language);
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
@@ -247,6 +250,7 @@ export async function transcribeDeepgram(input: {
 			mimeType: input.mimeType,
 			language,
 			extraHeaders: buildSealedSpeechAuthHeaders(route),
+			signal: input.signal,
 		});
 	}
 	const url = new URL(route.url);
@@ -255,14 +259,19 @@ export async function transcribeDeepgram(input: {
 	url.searchParams.set("smart_format", "true");
 	url.searchParams.set("punctuate", "true");
 
-	const response = await fetchWithProviderTimeout(url, {
-		method: "POST",
-		headers: {
-			Authorization: `Token ${input.apiKey ?? ""}`,
-			"Content-Type": input.mimeType,
+	const response = await fetchWithProviderTimeout(
+		url,
+		{
+			method: "POST",
+			headers: {
+				Authorization: `Token ${input.apiKey ?? ""}`,
+				"Content-Type": input.mimeType,
+			},
+			body: new Uint8Array(input.audio),
 		},
-		body: new Uint8Array(input.audio),
-	});
+		undefined,
+		input.signal ? { signal: input.signal } : undefined,
+	);
 	const parsedJson = await parseResponseJsonSafe(response, {
 		logger,
 		provider: "Deepgram",
@@ -313,6 +322,7 @@ export async function transcribeCloudflareWhisper(input: {
 	language?: string | undefined;
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<ProviderTranscript> {
 	const accountId = cloudflareAccountId();
 	const model = resolveActiveCloudflareWhisperModel();
@@ -332,6 +342,7 @@ export async function transcribeCloudflareWhisper(input: {
 			mimeType: input.mimeType,
 			language: input.language ?? "ru",
 			extraHeaders: buildSealedSpeechAuthHeaders(route),
+			signal: input.signal,
 		});
 	}
 	if (!accountId) {
@@ -340,14 +351,19 @@ export async function transcribeCloudflareWhisper(input: {
 		);
 	}
 
-	const response = await fetchWithProviderTimeout(route.url, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${input.apiKey ?? ""}`,
-			"Content-Type": input.mimeType || "application/octet-stream",
+	const response = await fetchWithProviderTimeout(
+		route.url,
+		{
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${input.apiKey ?? ""}`,
+				"Content-Type": input.mimeType || "application/octet-stream",
+			},
+			body: new Uint8Array(input.audio),
 		},
-		body: new Uint8Array(input.audio),
-	});
+		undefined,
+		input.signal ? { signal: input.signal } : undefined,
+	);
 	const parsedJson = await parseResponseJsonSafe(response, {
 		logger,
 		provider: "Cloudflare Workers AI Whisper",
@@ -384,6 +400,7 @@ export async function transcribeGeminiMultimodal(input: {
 	prompt?: string | null;
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<ProviderTranscript> {
 	const model = resolveActiveGeminiSpeechMultimodalModel();
 	const route = resolveSpeechGeminiBatchEndpoint({
@@ -401,26 +418,31 @@ export async function transcribeGeminiMultimodal(input: {
 
 	const textPrompt = `Transcribe the following audio accurately in ${input.language}. Do not add any conversational filler. ${input.prompt ?? ""}`;
 
-	const response = await fetchWithProviderTimeout(targetUrl.toString(), {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			...buildSealedSpeechAuthHeaders(route),
-		},
-		body: JSON.stringify({
-			contents: [
-				{
-					parts: [
-						{ text: textPrompt },
-						{ inline_data: { mime_type: baseMimeType, data: base64Audio } },
-					],
-				},
-			],
-			generationConfig: {
-				temperature: 0.1,
+	const response = await fetchWithProviderTimeout(
+		targetUrl.toString(),
+		{
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				...buildSealedSpeechAuthHeaders(route),
 			},
-		}),
-	});
+			body: JSON.stringify({
+				contents: [
+					{
+						parts: [
+							{ text: textPrompt },
+							{ inline_data: { mime_type: baseMimeType, data: base64Audio } },
+						],
+					},
+				],
+				generationConfig: {
+					temperature: 0.1,
+				},
+			}),
+		},
+		undefined,
+		input.signal ? { signal: input.signal } : undefined,
+	);
 
 	const parsedJson = await parseResponseJsonSafe(response, {
 		logger,
@@ -534,6 +556,7 @@ export async function transcribeWithProvider(input: {
 				...(input.providerId === "groq_whisper" ? { responseFormat: "verbose_json" as const } : {}),
 				prompt,
 				extraHeaders: buildSealedSpeechAuthHeaders(sealedAudioRoute),
+				signal: input.abortSignal,
 			});
 		}
 	}
@@ -561,6 +584,7 @@ export async function transcribeWithProvider(input: {
 					prompt,
 					isByok: input.isByok,
 					privacyMode: input.privacyMode,
+					signal: input.abortSignal,
 				});
 			}
 			return transcribeWithGeminiLiveStt({
@@ -592,6 +616,7 @@ export async function transcribeWithProvider(input: {
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+		if (input.abortSignal?.aborted) break;
 		const keyCandidate = selectProviderKey(input.providerId, triedFingerprints);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
@@ -620,6 +645,7 @@ export async function transcribeWithProvider(input: {
 					language: input.language,
 					responseFormat: "verbose_json",
 					prompt,
+					signal: input.abortSignal,
 				});
 			} else if (input.providerId === "openai_transcribe") {
 				const prompt = buildDentalSttPrompt({
@@ -640,6 +666,7 @@ export async function transcribeWithProvider(input: {
 					mimeType: input.mimeType,
 					language: input.language,
 					prompt,
+					signal: input.abortSignal,
 				});
 			} else if (input.providerId === "deepgram_streaming") {
 				result = await transcribeDeepgram({
@@ -649,6 +676,7 @@ export async function transcribeWithProvider(input: {
 					language: input.language,
 					isByok: true,
 					privacyMode: input.privacyMode,
+					signal: input.abortSignal,
 				});
 			} else if (input.providerId === "assemblyai_async") {
 				result = await transcribeAssemblyAi({
@@ -665,6 +693,7 @@ export async function transcribeWithProvider(input: {
 					mimeType: input.mimeType,
 					isByok: true,
 					privacyMode: input.privacyMode,
+					signal: input.abortSignal,
 				});
 			} else if (input.providerId === "google_speech") {
 				const prompt = buildDentalSttPrompt({
@@ -680,6 +709,7 @@ export async function transcribeWithProvider(input: {
 					prompt,
 					isByok: true,
 					privacyMode: input.privacyMode,
+					signal: input.abortSignal,
 				});
 			} else if (input.providerId === "gemini_transcribe_live") {
 				result = await transcribeWithGeminiLiveStt({
@@ -711,7 +741,7 @@ export async function transcribeWithProvider(input: {
 				break;
 			}
 			recordProviderKeyFailure(input.providerId, keyCandidate, error);
-			if (!shouldTryNextProviderKey(error)) break;
+			if (input.abortSignal?.aborted || !shouldTryNextProviderKey(error)) break;
 		}
 	}
 
@@ -730,7 +760,10 @@ export async function transcribeWithProvider(input: {
 
 export async function transcribeSpeechChunk(
 	input: SpeechChunkUploadInput,
-	options?: { organizationId?: string | null | undefined },
+	options?: {
+		organizationId?: string | null | undefined;
+		signal?: AbortSignal | undefined;
+	},
 ): Promise<SpeechTranscriptionResponse> {
 	const gateway = getSpeechGatewayStatus();
 	const audio = decodeBase64Audio(input.audioBase64, gateway.maxChunkBytes);
@@ -903,6 +936,7 @@ export async function transcribeSpeechChunk(
 							: rawAttempts;
 
 						for (const providerId of providerAttempts) {
+							if (options?.signal?.aborted) break;
 							if (
 								!isWiredServerProvider(providerId) &&
 								!isLocalSpeechProvider(providerId)
@@ -921,6 +955,7 @@ export async function transcribeSpeechChunk(
 									source: input.source,
 									isByok: privacyPolicy.routingMode === "custom_byok",
 									privacyMode: privacyPolicy.privacyMode,
+									...(options?.signal ? { abortSignal: options.signal } : {}),
 									warnings,
 								});
 								usedProviderId = providerId;

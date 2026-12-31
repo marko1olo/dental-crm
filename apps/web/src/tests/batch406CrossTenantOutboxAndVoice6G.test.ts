@@ -387,10 +387,25 @@ describe("Batch406: Cross-tenant outbox & voice offline queue isolation (152-FZ 
 		});
 		resetOfflineDbConnection();
 
-		// Put equivalent records into globalVoiceOfflineQueue (in-memory driver when created without IDB)
+		// Put equivalent records into globalVoiceOfflineQueue (legacy unscoped row injected directly into driver
+		// because fail-closed enqueue() now rejects missing organizationId)
 		await globalVoiceOfflineQueue.enqueue({ id: "gv-a", rawText: "A", context: { organizationId: "org-a" } });
 		await globalVoiceOfflineQueue.enqueue({ id: "gv-b", rawText: "B", context: { organizationId: "org-b" } });
-		await globalVoiceOfflineQueue.enqueue({ id: "gv-none", rawText: "NONE", context: {} });
+		const rawVoiceStorage = Reflect.get(globalVoiceOfflineQueue, "storage") as {
+			put: (rec: PendingTranscriptionRecord) => Promise<void>;
+		};
+		await rawVoiceStorage.put({
+			id: "gv-none",
+			timestamp: Date.now(),
+			durationMs: 500,
+			rawText: "NONE",
+			specialty: "therapy",
+			context: {},
+			status: "pending",
+			retryCount: 0,
+			lastError: null,
+			syncedAt: null,
+		});
 		safeLocalStorageSetItem(
 			LOCAL_STORAGE_MUTATIONS_KEY,
 			JSON.stringify([

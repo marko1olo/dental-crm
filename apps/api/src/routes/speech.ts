@@ -414,6 +414,7 @@ async function handleSpeechTranscribeChunk(
 	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>,
 	body: unknown,
 	reply: FastifyReply,
+	signal?: AbortSignal,
 ) {
 	const input = parseSpeechPayload(
 		speechChunkUploadSchema,
@@ -438,7 +439,7 @@ async function handleSpeechTranscribeChunk(
 	try {
 		const result = await runWithAiPrivacyContext(
 			{ organizationId, feature: "speech_stt" },
-			() => transcribeSpeechChunk(scopedInput, { organizationId }),
+			() => transcribeSpeechChunk(scopedInput, { organizationId, signal }),
 		);
 		return reply
 			.code(result.chunk.status === "failed" ? 503 : 201)
@@ -488,6 +489,7 @@ async function handleSpeechPolishTranscript(
 	userId: string | null,
 	body: unknown,
 	reply: FastifyReply,
+	signal?: AbortSignal,
 ) {
 	const parsedInput = speechTranscriptPolishRequestSchema.safeParse(body);
 	if (!parsedInput.success) {
@@ -501,7 +503,7 @@ async function handleSpeechPolishTranscript(
 	try {
 		const polished = await runWithAiPrivacyContext(
 			{ organizationId, userId: userId ?? undefined, feature: "speech_polish" },
-			() => polishSpeechTranscript(input, { organizationId, userId }),
+			() => polishSpeechTranscript(input, { organizationId, userId, signal }),
 		);
 		return speechTranscriptPolishResponseSchema.parse(polished);
 	} catch (error) {
@@ -551,7 +553,25 @@ const speechTtsRequestSchema = z
 				"Orus",
 			])
 			.optional(),
-		lang: z.enum(["ru", "ru-RU", "en", "en-US"]).optional(),
+		lang: z
+			.enum([
+				"ru",
+				"ru-RU",
+				"en",
+				"en-US",
+				"en-GB",
+				"kk",
+				"kk-KZ",
+				"uz",
+				"uz-Latn-UZ",
+				"de",
+				"de-DE",
+				"es",
+				"es-ES",
+				"ar",
+				"ar-AE",
+			])
+			.optional(),
 		speed: z.number().min(0.7).max(1.5).optional(),
 		maxChars: z.number().int().min(60).max(600).optional(),
 		privacyMode: z.enum(["disabled", "rf_only", "anonymized_cloud"]).optional(),
@@ -650,12 +670,18 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "Unauthorized" });
 			}
-			return handleSpeechTranscribeChunk(
-				organizationId,
-				runReadTx,
-				request.body,
-				reply,
-			);
+			const abortScope = createResponseCloseAbortScope(reply.raw);
+			try {
+				return await handleSpeechTranscribeChunk(
+					organizationId,
+					runReadTx,
+					request.body,
+					reply,
+					abortScope.signal,
+				);
+			} finally {
+				abortScope.cleanup();
+			}
 		},
 	});
 	defineStreamRoute(app, {
@@ -663,13 +689,20 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 		path: "/api/speech/polish-transcript",
 		permission: SPEECH_WRITE_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
-		handler: async ({ organizationId, principal, request, reply }) =>
-			handleSpeechPolishTranscript(
-				organizationId,
-				principal.userId ?? null,
-				request.body,
-				reply,
-			),
+		handler: async ({ organizationId, principal, request, reply }) => {
+			const abortScope = createResponseCloseAbortScope(reply.raw);
+			try {
+				return await handleSpeechPolishTranscript(
+					organizationId,
+					principal.userId ?? null,
+					request.body,
+					reply,
+					abortScope.signal,
+				);
+			} finally {
+				abortScope.cleanup();
+			}
+		},
 	});
 	defineStreamRoute(app, {
 		method: "POST",

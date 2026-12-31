@@ -45,7 +45,10 @@ import {
 	getDentalSpeechBiasingTerms,
 } from "../speech/dentalPrompt.js";
 import { getProviderKeyPoolSummary } from "../speech/keyPool.js";
-import { resolveSpeechGeminiLiveWsEndpoint } from "../speech/speechGatewayResolver.js";
+import {
+	getSealedSpeechGatewayToken,
+	resolveSpeechGeminiLiveWsEndpoint,
+} from "../speech/speechGatewayResolver.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
@@ -182,10 +185,13 @@ interface VerifiedWsSession {
 	readonly role: string;
 	readonly sessionId?: string | null | undefined;
 	readonly rawStaffToken?: string | null | undefined;
+	readonly ticketJti?: string | null | undefined;
 }
 
 const WS_TICKET_TTL_SECONDS = 60;
 const WS_FIRST_FRAME_AUTH_TIMEOUT_MS = 1200;
+const MAX_PRE_BRIDGE_BUFFER_BYTES = 128_000;
+const MAX_PRE_BRIDGE_FRAMES = 64;
 const SPEECH_LIVE_REQUIRED_PERMISSIONS = [
 	"clinical.read",
 	"agent.read",
@@ -205,7 +211,10 @@ const speechLiveTicketBodySchema = z
 	})
 	.strict();
 
-function verifySpeechWsTicket(ticket: unknown): VerifiedWsSession | null {
+function verifySpeechWsTicket(
+	ticket: unknown,
+	options?: { readonly consume?: boolean | undefined },
+): VerifiedWsSession | null {
 	if (typeof ticket !== "string" || ticket.trim().length === 0) return null;
 	let payload: Record<string, unknown> | null = null;
 	try {
@@ -230,12 +239,16 @@ function verifySpeechWsTicket(ticket: unknown): VerifiedWsSession | null {
 		);
 		return null;
 	}
-	consumedSpeechWsTickets.set(jti, true);
+	if (options?.consume === true) {
+		consumedSpeechWsTickets.set(jti, true);
+	}
+	const rawRole = typeof payload.role === "string" ? payload.role.trim() : "";
 	return {
 		organizationId: payload.organizationId,
 		userId: typeof payload.userId === "string" ? payload.userId : null,
-		role: typeof payload.role === "string" ? payload.role : "staff",
+		role: rawRole || "unknown",
 		sessionId: typeof payload.sessionId === "string" ? payload.sessionId : null,
+		ticketJti: jti,
 	};
 }
 
@@ -264,7 +277,7 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 		return {
 			organizationId: identity.organizationId,
 			userId: identity.userId,
-			role: identity.role ?? "staff",
+			role: identity.role ?? (identity.userId ? "unknown" : "clinic"),
 			sessionId: identity.sessionId,
 		};
 	}
@@ -299,12 +312,21 @@ export async function registerSpeechLiveRoutes(
 				principal.role === "admin" ||
 				principal.role === "administrator" ||
 				principal.role === "system_admin";
-			const available = keyPool.availableKeyCount > 0 || liveRoute.mode === "sealed_gateway";
+			const hasSealedGatewayToken = Boolean(getSealedSpeechGatewayToken());
+			const available =
+				liveRoute.mode === "sealed_gateway"
+					? hasSealedGatewayToken
+					: keyPool.availableKeyCount > 0;
+			const reason = available
+				? null
+				: liveRoute.mode === "sealed_gateway" && !hasSealedGatewayToken
+					? "gateway_token_missing"
+					: "unavailable";
 
 			const baseStatus = {
 				ok: true,
 				available,
-				reason: available ? null : "unavailable",
+				reason,
 				provider: "gemini_transcribe_live",
 				model:
 					process.env.GEMINI_BIDI_MODEL ||
@@ -437,7 +459,7 @@ export async function registerSpeechLiveRoutes(
 					jti: crypto.randomUUID(),
 					organizationId,
 					userId: principal?.userId ?? null,
-					role: principal?.role ?? "staff",
+					role: principal?.role ?? "clinic",
 					...(principal?.sessionId ? { sessionId: principal.sessionId } : {}),
 				},
 				WS_TICKET_TTL_SECONDS,
@@ -494,6 +516,34 @@ export async function registerSpeechLiveRoutes(
 			let clientClosed = false;
 			let authTimer: ReturnType<typeof setTimeout> | null = null;
 			let closedByAuthFailure = false;
+			let pendingPcmFrames: Array<Buffer | ArrayBuffer | string> = [];
+			let pendingPcmBytes = 0;
+			let pendingEndAudioStream = false;
+
+			const clearPendingFrames = () => {
+				pendingPcmFrames = [];
+				pendingPcmBytes = 0;
+				pendingEndAudioStream = false;
+			};
+
+			const enqueuePendingFrame = (frame: Buffer | ArrayBuffer | string) => {
+				const frameBytes =
+					typeof frame === "string" ? Buffer.byteLength(frame, "utf8") : frame.byteLength;
+				if (frameBytes <= 0 || frameBytes > MAX_PRE_BRIDGE_BUFFER_BYTES) {
+					return;
+				}
+				while (
+					pendingPcmFrames.length >= MAX_PRE_BRIDGE_FRAMES ||
+					pendingPcmBytes + frameBytes > MAX_PRE_BRIDGE_BUFFER_BYTES
+				) {
+					const dropped = pendingPcmFrames.shift();
+					if (!dropped) break;
+					pendingPcmBytes -=
+						typeof dropped === "string" ? Buffer.byteLength(dropped, "utf8") : dropped.byteLength;
+				}
+				pendingPcmFrames.push(frame);
+				pendingPcmBytes += frameBytes;
+			};
 
 			const finalizeBridgeQuotaAndUsage = (modelUsed: string) => {
 				if (bridgeUsageFinalized) return;
@@ -577,13 +627,18 @@ export async function registerSpeechLiveRoutes(
 					);
 					if (!staffSessionActive) {
 						bridgeStarting = false;
+						clearPendingFrames();
 						rejectUnauthorized("revoked_staff_session");
 						return;
 					}
-					let overrides: Record<string, Record<string, string | boolean>> | null = null;
+				}
+				const isClinicTokenPrincipal =
+					session.userId === null && session.role === "clinic";
+				if (!isClinicTokenPrincipal) {
+					let roleOverrides: Record<string, Record<string, string | boolean>> | null = null;
 					if (isValidPrivacyOrgUuid(session.organizationId)) {
 						try {
-							overrides = await fetchRoleMatrixOverrides(session.organizationId);
+							roleOverrides = await fetchRoleMatrixOverrides(session.organizationId);
 						} catch (err: unknown) {
 							if (err instanceof RoleMatrixOverridesUnavailableError) {
 								request.log.error(
@@ -591,6 +646,7 @@ export async function registerSpeechLiveRoutes(
 									"[speechLive] Role matrix overrides unavailable (fail-closed)",
 								);
 								bridgeStarting = false;
+								clearPendingFrames();
 								clearAuthTimer();
 								if (clientSocket.readyState === clientSocket.OPEN) {
 									clientSocket.send(
@@ -611,16 +667,18 @@ export async function registerSpeechLiveRoutes(
 						}
 					}
 					const hasSpeechPermission = SPEECH_LIVE_REQUIRED_PERMISSIONS.some((perm) =>
-						roleHasPermissionWithOverrides(session.role, perm, overrides),
+						roleHasPermissionWithOverrides(session.role, perm, roleOverrides),
 					);
 					if (!hasSpeechPermission) {
 						bridgeStarting = false;
+						clearPendingFrames();
 						clearAuthTimer();
 						request.log.warn(
 							{
 								route: "/api/speech/live",
 								role: session.role,
 								orgId: session.organizationId,
+								hasUserId: Boolean(session.userId),
 							},
 							"[speechLive] Rejected WebSocket connection due to insufficient RBAC role",
 						);
@@ -639,14 +697,10 @@ export async function registerSpeechLiveRoutes(
 						}
 						return;
 					}
-				}
-				if (ackType && clientSocket.readyState === clientSocket.OPEN && !clientClosed) {
-					clientSocket.send(
-						JSON.stringify({
-							type: ackType,
-							organizationId: session.organizationId,
-							timestampMs: Date.now(),
-						}),
+				} else {
+					request.log.info(
+						{ orgId: session.organizationId, route: "/api/speech/live", authMode: "clinic_token" },
+						"[speechLive] Connecting live speech bridge with clinic token principal",
 					);
 				}
 				const specialty = overrides?.specialty ?? baseSpecialty;
@@ -686,6 +740,7 @@ export async function registerSpeechLiveRoutes(
 					}
 				} catch (guardErr: unknown) {
 					bridgeStarting = false;
+					clearPendingFrames();
 					const errCode =
 						guardErr instanceof AiPrivacyBlockedError ||
 						guardErr instanceof AiQuotaExceededError ||
@@ -722,8 +777,21 @@ export async function registerSpeechLiveRoutes(
 
 				if (clientClosed) {
 					bridgeStarting = false;
+					clearPendingFrames();
 					finalizeBridgeQuotaAndUsage(effectiveModel);
 					return;
+				}
+
+				// Consume single-use WS ticket strictly AFTER session, RBAC, and outbound guard checks pass.
+				if (session.ticketJti) {
+					if (consumedSpeechWsTickets.has(session.ticketJti)) {
+						bridgeStarting = false;
+						clearPendingFrames();
+						finalizeBridgeQuotaAndUsage(effectiveModel);
+						rejectUnauthorized("replayed_ws_ticket");
+						return;
+					}
+					consumedSpeechWsTickets.set(session.ticketJti, true);
 				}
 
 				request.log.info(
@@ -751,6 +819,26 @@ export async function registerSpeechLiveRoutes(
 				});
 				bridge = activeBridge;
 				bridgeStarting = false;
+
+				const framesToReplay = pendingPcmFrames;
+				const replayEndStream = pendingEndAudioStream;
+				clearPendingFrames();
+				for (const bufferedFrame of framesToReplay) {
+					activeBridge.sendAudio(bufferedFrame);
+				}
+				if (replayEndStream) {
+					activeBridge.endAudioStream();
+				}
+
+				if (ackType && clientSocket.readyState === clientSocket.OPEN && !clientClosed) {
+					clientSocket.send(
+						JSON.stringify({
+							type: ackType,
+							organizationId: session.organizationId,
+							timestampMs: Date.now(),
+						}),
+					);
+				}
 
 				activeBridge.on("setup_complete", () => {
 					if (bridgeConnectedAtMs === null) {
@@ -950,7 +1038,7 @@ export async function registerSpeechLiveRoutes(
 								verified = {
 									organizationId: tokenIdentity.organizationId,
 									userId: tokenIdentity.userId,
-									role: tokenIdentity.role ?? "staff",
+									role: tokenIdentity.role ?? (tokenIdentity.userId ? "unknown" : "clinic"),
 									sessionId: tokenIdentity.sessionId,
 									rawStaffToken,
 								};
@@ -1013,7 +1101,47 @@ export async function registerSpeechLiveRoutes(
 					}
 
 					const activeBridge = bridge;
-					if (!activeBridge) return;
+					if (!activeBridge) {
+						if (!bridgeStarting) return;
+						if (treatAsBinary) {
+							if (Buffer.isBuffer(data) || data instanceof ArrayBuffer) {
+								enqueuePendingFrame(data);
+							} else if (Array.isArray(data)) {
+								enqueuePendingFrame(Buffer.concat(data));
+							}
+							return;
+						}
+						const preText = data.toString();
+						try {
+							const parsedRaw: unknown = JSON.parse(preText);
+							const parsedFrame = wsAudioFrameSchema.safeParse(parsedRaw);
+							if (!parsedFrame.success) return;
+							const frame = parsedFrame.data;
+							if (
+								(frame.type === "audio" || frame.type === "audio_chunk") &&
+								(frame.data || frame.audioBase64)
+							) {
+								const chunkPayload = frame.data ?? frame.audioBase64;
+								if (chunkPayload) enqueuePendingFrame(chunkPayload);
+							} else if (frame.type === "stop" || frame.type === "turn_complete") {
+								pendingEndAudioStream = true;
+							} else if (frame.realtimeInput?.mediaChunks) {
+								for (const chunk of frame.realtimeInput.mediaChunks) {
+									if (chunk.data) enqueuePendingFrame(chunk.data);
+								}
+							}
+						} catch (preParseErr: unknown) {
+							if (/^[A-Za-z0-9+/=]+$/.test(preText.trim())) {
+								enqueuePendingFrame(preText.trim());
+							} else {
+								request.log.debug(
+									{ err: safeLogError(preParseErr) },
+									"[speechLive] Ignored non-JSON text frame before bridge ready",
+								);
+							}
+						}
+						return;
+					}
 
 					if (treatAsBinary) {
 						// Binary audio frame (PCM)
@@ -1099,6 +1227,7 @@ export async function registerSpeechLiveRoutes(
 			clientSocket.on("close", (code: number, reason: Buffer) => {
 				clientClosed = true;
 				clearAuthTimer();
+				clearPendingFrames();
 				finalizeBridgeQuotaAndUsage(
 					bridge?.activeModel ||
 						baseModel ||
@@ -1119,6 +1248,7 @@ export async function registerSpeechLiveRoutes(
 			clientSocket.on("error", (err: Error) => {
 				clientClosed = true;
 				clearAuthTimer();
+				clearPendingFrames();
 				finalizeBridgeQuotaAndUsage(
 					bridge?.activeModel ||
 						baseModel ||

@@ -52,6 +52,7 @@ export interface StringIdCursor {
 export interface BooleanTimestampIdCursor {
 	flag: boolean;
 	ts: Date;
+	tsIsoUs?: string | undefined;
 	id: string;
 }
 
@@ -145,10 +146,11 @@ export function buildAscStringIdKeysetCondition(
 
 export function encodeBooleanTimestampIdCursor(
 	flag: boolean,
-	ts: Date,
+	ts: Date | string,
 	id: string,
 ): string {
-	return `${flag ? "1" : "0"}${CURSOR_SEPARATOR}${ts.toISOString()}${CURSOR_SEPARATOR}${id}`;
+	const iso = typeof ts === "string" ? ts.trim() : ts.toISOString();
+	return `${flag ? "1" : "0"}${CURSOR_SEPARATOR}${iso}${CURSOR_SEPARATOR}${id}`;
 }
 
 export function decodeBooleanTimestampIdCursor(
@@ -159,7 +161,27 @@ export function decodeBooleanTimestampIdCursor(
 	if (parts.length !== 3) return null;
 	const [flagPart, isoPart, idPart] = parts;
 	if ((flagPart !== "0" && flagPart !== "1") || !isoPart || !idPart) return null;
-	const parsedDate = new Date(isoPart);
-	if (Number.isNaN(parsedDate.getTime())) return null;
-	return { flag: flagPart === "1", ts: parsedDate, id: idPart };
+	const parsed = parseIsoTimestampCursor(isoPart);
+	if (!parsed) return null;
+	return { flag: flagPart === "1", ts: parsed.ts, tsIsoUs: parsed.tsIsoUs, id: idPart };
+}
+
+export function buildDescBooleanTimestampIdKeysetCondition(
+	flagCol: AnyPgColumn,
+	tsCol: AnyPgColumn,
+	idCol: AnyPgColumn,
+	cursor: BooleanTimestampIdCursor | null | undefined,
+): SQL | undefined {
+	if (!cursor) return undefined;
+	const cursorTs = cursor.tsIsoUs
+		? sql<Date>`${cursor.tsIsoUs}::timestamptz`
+		: cursor.ts;
+	const tsIdTieBreak = or(
+		lt(tsCol, cursorTs),
+		and(eq(tsCol, cursorTs), lt(idCol, cursor.id)),
+	);
+	if (cursor.flag) {
+		return or(eq(flagCol, false), and(eq(flagCol, true), tsIdTieBreak));
+	}
+	return and(eq(flagCol, false), tsIdTieBreak);
 }

@@ -87,7 +87,9 @@ describe("geminiBatchTranscribe", () => {
 			globalThis.fetch = async (input: Parameters<typeof globalThis.fetch>[0], init?: RequestInit): Promise<Response> => {
 				const url = String(input);
 				assert.ok(url.includes("generativelanguage.googleapis.com"));
-				assert.ok(url.includes("key=test-gemini-key"));
+				assert.equal(url.includes("key="), false, "API key must never be sent in query string");
+				const headers = new Headers(init?.headers);
+				assert.equal(headers.get("x-goog-api-key"), "test-gemini-key");
 
 				requestBodyCaptured = JSON.parse(String(init?.body || "{}"));
 
@@ -420,10 +422,15 @@ describe("geminiBatchTranscribe", () => {
 			let callCount = 0;
 			const usedKeys: string[] = [];
 
-			globalThis.fetch = async (input: Parameters<typeof globalThis.fetch>[0]): Promise<Response> => {
+			globalThis.fetch = async (
+				input: Parameters<typeof globalThis.fetch>[0],
+				init?: RequestInit,
+			): Promise<Response> => {
 				callCount++;
 				const url = new URL(String(input));
-				const key = url.searchParams.get("key") || "";
+				assert.equal(url.searchParams.has("key"), false, "API key must never be sent in query string");
+				const headers = new Headers(init?.headers);
+				const key = headers.get("x-goog-api-key") || "";
 				usedKeys.push(key);
 
 				if (callCount === 1) {

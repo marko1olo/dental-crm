@@ -95,7 +95,7 @@ export async function registerAiModelsSyncRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/models/network-online",
-		permission: "agent.read",
+		permission: "agent.write",
 		handler: async () => {
 			const syncResult = await notifyNetworkOnlineRecovered({
 				trigger: "network_reconnect",

@@ -108,6 +108,7 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 			maxRetries: 3,
 			autoSyncIntervalMs: 0,
 		});
+		queue.setActiveOrganizationId("org-crud-test");
 		await queue.clearAll();
 
 		const rec1 = await queue.enqueue({
@@ -166,6 +167,7 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 				queueChanges.push(records);
 			},
 		});
+		queue.setActiveOrganizationId("org-events-test");
 
 		await queue.clearAll();
 		const rec = await queue.enqueue({
@@ -203,6 +205,7 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 				progressEvents.push({ current, total });
 			},
 		});
+		queue.setActiveOrganizationId("org-sync-test");
 
 		await queue.clearAll();
 
@@ -256,6 +259,7 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 				});
 			},
 		});
+		queue.setActiveOrganizationId("org-retry-test");
 
 		await queue.clearAll();
 		const rec = await queue.enqueue({

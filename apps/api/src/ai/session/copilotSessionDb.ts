@@ -12,7 +12,9 @@ import {
 	normalizeLegacyRuntimeMode,
 } from "@dental/shared";
 import {
+	buildDescBooleanTimestampIdKeysetCondition,
 	buildDescTimestampIdKeysetCondition,
+	decodeBooleanTimestampIdCursor,
 	decodeTimestampIdCursor,
 } from "../../db/keysetPagination.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -478,11 +480,19 @@ export async function listSessionsFromDb(
 	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord[]> {
 	const limit = Math.min(options?.limit ?? 50, 100);
-	const cursorCond = buildDescTimestampIdKeysetCondition(
-		copilotSessions.updatedAt,
-		copilotSessions.id,
-		decodeTimestampIdCursor(options?.cursor),
-	);
+	const pinnedCursor = decodeBooleanTimestampIdCursor(options?.cursor);
+	const cursorCond = pinnedCursor
+		? buildDescBooleanTimestampIdKeysetCondition(
+				copilotSessions.pinned,
+				copilotSessions.updatedAt,
+				copilotSessions.id,
+				pinnedCursor,
+			)
+		: buildDescTimestampIdKeysetCondition(
+				copilotSessions.updatedAt,
+				copilotSessions.id,
+				decodeTimestampIdCursor(options?.cursor),
+			);
 
 	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord[]> => {
 		const conditions = [

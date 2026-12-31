@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type { DentalSpecialty } from "@dental/shared";
 import {
 	isDedicatedGeminiTranscribeModel,
@@ -65,6 +66,7 @@ export interface GeminiBatchTranscribeInput {
 	customPrompt?: string | null | undefined;
 	apiKey?: string | undefined;
 	timeoutMs?: number | undefined;
+	signal?: AbortSignal | undefined;
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
 	skipOutboundGuard?: boolean | undefined;
@@ -152,6 +154,212 @@ function isBatchModelUnsupportedError(err: unknown): boolean {
 
 function geminiBatchTimeoutMs(): number {
 	return numberFromEnv("DENTAL_GEMINI_BATCH_TIMEOUT_MS", 120_000);
+}
+
+const GEMINI_BATCH_MAX_TRANSIENT_RETRIES = 2;
+const GEMINI_BATCH_RETRY_BASE_MS = 150;
+const GEMINI_BATCH_RETRY_JITTER_MAX_MS = 100;
+const GEMINI_BATCH_RETRY_AFTER_CAP_MS = 2_000;
+
+export function estimateAudioDurationMs(
+	audio: Buffer | Uint8Array | undefined,
+	mimeType?: string | undefined,
+): number | null {
+	if (!audio || audio.byteLength < 44) return null;
+	const buf = Buffer.isBuffer(audio)
+		? audio
+		: Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength);
+	const normalizedMime = normalizeAudioMimeType(mimeType);
+	const looksLikeWav =
+		buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WAVE";
+	if (!looksLikeWav && normalizedMime !== "audio/wav") {
+		return null;
+	}
+	if (!looksLikeWav) return null;
+
+	let offset = 12;
+	let byteRate = 0;
+	let dataSize = 0;
+	while (offset + 8 <= buf.byteLength) {
+		const chunkId = buf.toString("ascii", offset, offset + 4);
+		const chunkSize = buf.readUInt32LE(offset + 4);
+		const dataStart = offset + 8;
+		if (chunkId === "fmt " && dataStart + 16 <= buf.byteLength) {
+			const channels = buf.readUInt16LE(dataStart + 2);
+			const sampleRate = buf.readUInt32LE(dataStart + 4);
+			const headerByteRate = buf.readUInt32LE(dataStart + 8);
+			const bitsPerSample = buf.readUInt16LE(dataStart + 14);
+			byteRate =
+				headerByteRate > 0
+					? headerByteRate
+					: Math.round((sampleRate * channels * bitsPerSample) / 8);
+		} else if (chunkId === "data") {
+			dataSize = Math.min(chunkSize, Math.max(0, buf.byteLength - dataStart));
+			break;
+		}
+		const paddedSize = chunkSize + (chunkSize % 2);
+		if (paddedSize < 0) break;
+		offset = dataStart + paddedSize;
+	}
+	if (byteRate <= 0 || dataSize <= 0) return null;
+	return Math.max(1, Math.round((dataSize / byteRate) * 1000));
+}
+
+function isTransientRetryStatus(status: number): boolean {
+	return status === 429 || status === 503;
+}
+
+function parseRetryAfterMs(response: Response): number | null {
+	const raw = response.headers.get("retry-after")?.trim();
+	if (!raw) return null;
+	const seconds = Number(raw);
+	if (Number.isFinite(seconds) && seconds > 0) {
+		return Math.min(GEMINI_BATCH_RETRY_AFTER_CAP_MS, Math.round(seconds * 1000));
+	}
+	return null;
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+	if (ms <= 0 || signal?.aborted) return Promise.resolve();
+	return new Promise<void>((resolve) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		if (typeof timer.unref === "function") timer.unref();
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+async function isTransientSealedGateway429(response: Response): Promise<boolean> {
+	if (parseRetryAfterMs(response) !== null) return true;
+	try {
+		const raw = await response.clone().text();
+		if (!raw.trim()) return false;
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) return false;
+		const errObj = isPlainRecord(parsed.error) ? parsed.error : null;
+		if (!errObj) return false;
+		return errObj.code === "RATE_LIMIT_EXCEEDED" || errObj.retryable === true;
+	} catch (parseErr: unknown) {
+		logger.debug(
+			{ err: safeLogError(parseErr) },
+			"Failed to inspect sealed gateway 429 body for retryable signal",
+		);
+		return false;
+	}
+}
+
+async function fetchGeminiBatchWithRetry(
+	url: string,
+	init: RequestInit,
+	timeoutMs: number,
+	options?: {
+		readonly signal?: AbortSignal | undefined;
+		readonly usesSealedGateway?: boolean | undefined;
+	},
+): Promise<Response> {
+	const signal = options?.signal;
+	const usesSealedGateway = options?.usesSealedGateway === true;
+	let lastResponse: Response | null = null;
+	for (let attempt = 0; attempt <= GEMINI_BATCH_MAX_TRANSIENT_RETRIES; attempt += 1) {
+		const response = await fetchWithProviderTimeout(
+			url,
+			init,
+			timeoutMs,
+			signal ? { signal } : undefined,
+		);
+		lastResponse = response;
+		if (
+			!isTransientRetryStatus(response.status) ||
+			attempt >= GEMINI_BATCH_MAX_TRANSIENT_RETRIES ||
+			signal?.aborted
+		) {
+			return response;
+		}
+		// Sealed VPS relay already rotates its own upstream key pool on 429;
+		// only retry sealed 429 when the gateway explicitly marks it transient
+		// (Retry-After / RATE_LIMIT_EXCEEDED / retryable:true).
+		if (usesSealedGateway && response.status === 429) {
+			const shouldRetry429 = await isTransientSealedGateway429(response);
+			if (!shouldRetry429) {
+				return response;
+			}
+		}
+		const retryAfterMs = parseRetryAfterMs(response);
+		const delayMs =
+			retryAfterMs ??
+			GEMINI_BATCH_RETRY_BASE_MS * 2 ** attempt + randomInt(0, GEMINI_BATCH_RETRY_JITTER_MAX_MS);
+		logger.warn(
+			{ status: response.status, attempt: attempt + 1, delayMs },
+			"Gemini batch STT received transient status; retrying with jitter backoff",
+		);
+		await sleepAbortable(delayMs, signal);
+	}
+	if (!lastResponse) {
+		throw new SpeechProviderRequestError(
+			"Google Gemini Batch Transcribe не вернул ответ после повторных попыток.",
+			{ statusCode: 503, retryable: true },
+		);
+	}
+	return lastResponse;
+}
+
+async function parseGeminiBatchHttpResult(
+	response: Response,
+	model: string,
+	language: string,
+	estimatedDurationMs: number | null,
+	warnings: string[] = [],
+	keyFingerprint?: string,
+): Promise<GeminiBatchTranscribeResult> {
+	const parsedJson = await parseResponseJsonSafe(response, {
+		logger,
+		provider: "Google Gemini Batch Transcribe",
+		model,
+		operation: "transcribe",
+	});
+	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+	if (!response.ok) {
+		throw providerHttpError(
+			response.status,
+			response.statusText,
+			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+				(payload ? JSON.stringify(payload) : undefined),
+		);
+	}
+	if (parsedJson.parseFailed || !payload) {
+		throw new SpeechProviderRequestError(
+			"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
+			{ statusCode: 502, retryable: true },
+		);
+	}
+
+	const candidateText = extractGeminiBatchCandidateText(payload);
+	if (!candidateText) {
+		throw new SpeechProviderRequestError(
+			`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
+			{ statusCode: 502, retryable: true },
+		);
+	}
+
+	const parsed = parseGeminiBatchResponse(candidateText, language);
+	return {
+		text: parsed.text,
+		language: parsed.language,
+		model,
+		durationMs: parsed.durationMs ?? estimatedDurationMs,
+		segments: parsed.segments,
+		words: parsed.words,
+		speakers: parsed.speakers,
+		confidence: parsed.confidence,
+		warnings,
+		...(keyFingerprint ? { keyFingerprint } : {}),
+	};
 }
 
 function buildBatchTranscriptionPrompt(input: {
@@ -510,7 +718,13 @@ export async function transcribeGeminiBatch(
 					reserve: true,
 				},
 				async (guard) => {
+					const estimatedDurationMs = estimateAudioDurationMs(input.audio, input.mimeType);
 					const result = await executeGeminiBatchCascade(input, modelCascade);
+					const effectiveDurationMs = result.durationMs ?? estimatedDurationMs;
+					const audioSeconds =
+						effectiveDurationMs !== null && effectiveDurationMs > 0
+							? Math.max(1, Math.round(effectiveDurationMs / 1000))
+							: 0;
 					await recordAiUsage({
 						organizationId: orgId,
 						userId: input.userId ?? null,
@@ -519,7 +733,7 @@ export async function transcribeGeminiBatch(
 						feature: "speech_batch_transcribe",
 						privacyMode: guard.policy.privacyMode,
 						isByok: guard.isByok,
-						audioSeconds: Math.max(1, Math.round((result.durationMs ?? 5_000) / 1000)),
+						audioSeconds,
 						costBucket: "voice_stt",
 						reservationId: guard.quota.reservationId,
 					});
@@ -639,10 +853,11 @@ async function executeGeminiBatchRequest(
 
 	const isByok = Boolean(input.apiKey?.trim());
 	const route = resolveSpeechGeminiBatchEndpoint({ model, isByok });
+	const estimatedDurationMs = estimateAudioDurationMs(input.audio, input.mimeType);
 
 	// Default path: Sealed VPS Gateway (no provider key in query string or headers).
 	if (route.usesSealedGateway) {
-		const response = await fetchWithProviderTimeout(
+		const response = await fetchGeminiBatchWithRetry(
 			route.url,
 			{
 				method: "POST",
@@ -653,110 +868,27 @@ async function executeGeminiBatchRequest(
 				body: JSON.stringify(requestBody),
 			},
 			timeoutMs,
+			{ signal: input.signal, usesSealedGateway: true },
 		);
-
-		const parsedJson = await parseResponseJsonSafe(response, {
-			logger,
-			provider: "Google Gemini Batch Transcribe",
-			model,
-			operation: "transcribe",
-		});
-		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
-		if (!response.ok) {
-			throw providerHttpError(
-				response.status,
-				response.statusText,
-				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
-					(payload ? JSON.stringify(payload) : undefined),
-			);
-		}
-		if (parsedJson.parseFailed || !payload) {
-			throw new SpeechProviderRequestError(
-				"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
-				{ statusCode: 502, retryable: true },
-			);
-		}
-
-		const candidateText = extractGeminiBatchCandidateText(payload);
-		if (!candidateText) {
-			throw new SpeechProviderRequestError(
-				`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
-				{ statusCode: 502, retryable: true },
-			);
-		}
-
-		const parsed = parseGeminiBatchResponse(candidateText, language);
-		return {
-			text: parsed.text,
-			language: parsed.language,
-			model,
-			durationMs: parsed.durationMs,
-			segments: parsed.segments,
-			words: parsed.words,
-			speakers: parsed.speakers,
-			confidence: parsed.confidence,
-			warnings: [],
-		};
+		return parseGeminiBatchHttpResult(response, model, language, estimatedDurationMs);
 	}
 
-	// Direct BYOK or explicit fallback execution
+	// Direct BYOK execution (pass API key via x-goog-api-key header, never ?key= in URL)
 	if (input.apiKey) {
-		const directUrl = new URL(route.url);
-		if (route.allowsQueryApiKey) {
-			directUrl.searchParams.set("key", input.apiKey.trim());
-		}
-		const response = await fetchWithProviderTimeout(
-			directUrl.toString(),
+		const response = await fetchGeminiBatchWithRetry(
+			route.url,
 			{
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: {
+					"Content-Type": "application/json",
+					"x-goog-api-key": input.apiKey.trim(),
+				},
 				body: JSON.stringify(requestBody),
 			},
 			timeoutMs,
+			{ signal: input.signal, usesSealedGateway: false },
 		);
-
-		const parsedJson = await parseResponseJsonSafe(response, {
-			logger,
-			provider: "Google Gemini Batch Transcribe",
-			model,
-			operation: "transcribe",
-		});
-		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
-		if (!response.ok) {
-			throw providerHttpError(
-				response.status,
-				response.statusText,
-				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
-					(payload ? JSON.stringify(payload) : undefined),
-			);
-		}
-		if (parsedJson.parseFailed || !payload) {
-			throw new SpeechProviderRequestError(
-				"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
-				{ statusCode: 502, retryable: true },
-			);
-		}
-
-		const candidateText = extractGeminiBatchCandidateText(payload);
-		if (!candidateText) {
-			throw new SpeechProviderRequestError(
-				`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
-				{ statusCode: 502, retryable: true },
-			);
-		}
-
-		const parsed = parseGeminiBatchResponse(candidateText, language);
-		return {
-			text: parsed.text,
-			language: parsed.language,
-			model,
-			durationMs: parsed.durationMs,
-			segments: parsed.segments,
-			words: parsed.words,
-			speakers: parsed.speakers,
-			confidence: parsed.confidence,
-			warnings: [],
-		};
+		return parseGeminiBatchHttpResult(response, model, language, estimatedDurationMs);
 	}
 
 	// Direct Key Pool rotation (only when direct fallback is explicitly enabled)
@@ -769,76 +901,41 @@ async function executeGeminiBatchRequest(
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
 
-		const directUrl = new URL(route.url);
-		if (route.allowsQueryApiKey) {
-			directUrl.searchParams.set("key", keyCandidate.value);
-		}
 		try {
 			const response = await fetchWithProviderTimeout(
-				directUrl.toString(),
+				route.url,
 				{
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: {
+						"Content-Type": "application/json",
+						"x-goog-api-key": keyCandidate.value,
+					},
 					body: JSON.stringify(requestBody),
 				},
 				timeoutMs,
+				input.signal ? { signal: input.signal } : undefined,
 			);
 
-			const parsedJson = await parseResponseJsonSafe(response, {
-				logger,
-				provider: "Google Gemini Batch Transcribe",
-				model,
-				operation: "transcribe",
-			});
-			const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
-			if (!response.ok) {
-				throw providerHttpError(
-					response.status,
-					response.statusText,
-					extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
-						(payload ? JSON.stringify(payload) : undefined),
-				);
-			}
-			if (parsedJson.parseFailed || !payload) {
-				throw new SpeechProviderRequestError(
-					"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
-					{ statusCode: 502, retryable: true },
-				);
-			}
-
-			const candidateText = extractGeminiBatchCandidateText(payload);
-			if (!candidateText) {
-				throw new SpeechProviderRequestError(
-					`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
-					{ statusCode: 502, retryable: true },
-				);
-			}
-
-			recordProviderKeySuccess("google_speech", keyCandidate);
-			const parsed = parseGeminiBatchResponse(candidateText, language);
 			const warnings: string[] = [];
 			if (attempt > 0) {
 				warnings.push(
 					`Google Gemini Batch Transcribe восстановился после резервной попытки N ${attempt + 1}.`,
 				);
 			}
-
-			return {
-				text: parsed.text,
-				language: parsed.language,
+			const parsedResult = await parseGeminiBatchHttpResult(
+				response,
 				model,
-				durationMs: parsed.durationMs,
-				segments: parsed.segments,
-				words: parsed.words,
-				speakers: parsed.speakers,
-				confidence: parsed.confidence,
+				language,
+				estimatedDurationMs,
 				warnings,
-				keyFingerprint: keyCandidate.fingerprint,
-			};
+				keyCandidate.fingerprint,
+			);
+			recordProviderKeySuccess("google_speech", keyCandidate);
+			return parsedResult;
 		} catch (err) {
 			lastError = err;
 			recordProviderKeyFailure("google_speech", keyCandidate, err);
-			if (!shouldTryNextProviderKey(err)) break;
+			if (input.signal?.aborted || !shouldTryNextProviderKey(err)) break;
 		}
 	}
 

@@ -18,8 +18,11 @@ import { z } from "zod";
 import { hlcTimestampStringSchema, normalizeLegacyRuntimeMode } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import {
+	buildDescBooleanTimestampIdKeysetCondition,
 	buildDescTimestampIdKeysetCondition,
+	decodeBooleanTimestampIdCursor,
 	decodeTimestampIdCursor,
+	encodeBooleanTimestampIdCursor,
 } from "../db/keysetPagination.js";
 import { copilotMessages, copilotSessions } from "../db/schema/copilot.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
@@ -313,11 +316,19 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 						);
 						if (userCond) conditions.push(userCond);
 					}
-					const searchCursorCond = buildDescTimestampIdKeysetCondition(
-						copilotSessions.updatedAt,
-						copilotSessions.id,
-						decodeTimestampIdCursor(query.cursor),
-					);
+					const pinnedCursor = decodeBooleanTimestampIdCursor(query.cursor);
+					const searchCursorCond = pinnedCursor
+						? buildDescBooleanTimestampIdKeysetCondition(
+								copilotSessions.pinned,
+								copilotSessions.updatedAt,
+								copilotSessions.id,
+								pinnedCursor,
+							)
+						: buildDescTimestampIdKeysetCondition(
+								copilotSessions.updatedAt,
+								copilotSessions.id,
+								decodeTimestampIdCursor(query.cursor),
+							);
 					if (searchCursorCond) {
 						conditions.push(searchCursorCond);
 					}
@@ -366,10 +377,20 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 					);
 				}
 
+				const lastSession = sessions.length === query.limit ? sessions[sessions.length - 1] : undefined;
+				const nextCursor = lastSession
+					? encodeBooleanTimestampIdCursor(
+							lastSession.pinned,
+							lastSession.updatedAt,
+							lastSession.id,
+						)
+					: null;
+
 				return {
 					sessions,
 					data: sessions,
 					total: sessions.length,
+					nextCursor,
 				};
 			},
 		});
