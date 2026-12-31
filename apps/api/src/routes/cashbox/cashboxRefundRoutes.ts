@@ -133,6 +133,14 @@ export async function handleCashRefund(
 		});
 	}
 
+	if (result.kind === "invalid_payment_status") {
+		return reply.code(409).send({
+			error: "InvalidPaymentStatusForRefund",
+			message: `Невозможно оформить возврат по платежу (${result.paymentId}) со статусом «${result.status}». Возврат доступен только для проведённых оплат.`,
+			status: result.status,
+		});
+	}
+
 	if (result.kind === "invoice_not_found") {
 		return reply.code(404).send({
 			error: "InvoiceNotFound",

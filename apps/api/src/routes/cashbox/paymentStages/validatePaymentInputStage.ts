@@ -99,35 +99,69 @@ export function validatePaymentInput(
 		totalKopecks = 0n;
 	}
 
-	// [FIN-05] Вычисление требуемой суммы списания с депозита (личный + семейный)
-	let requiredDepositKopecks = 0n;
-	if (body.method === "deposit" || body.method === "family_wallet") {
-		requiredDepositKopecks = totalKopecks;
+	// [FIN-05] Раздельный расчёт требуемого списания с личного и семейного депозита
+	let requiredPersonalDepositKopecks = 0n;
+	let requiredFamilyDepositKopecks = 0n;
+	if (body.method === "deposit") {
+		if (body.familyGroupId) {
+			requiredFamilyDepositKopecks = totalKopecks;
+		} else {
+			requiredPersonalDepositKopecks = totalKopecks;
+		}
+	} else if (body.method === "family_wallet") {
+		requiredFamilyDepositKopecks = totalKopecks;
 	} else {
 		if (body.depositAmountKopecks !== undefined && body.depositAmountKopecks > 0) {
-			requiredDepositKopecks += BigInt(body.depositAmountKopecks);
+			requiredPersonalDepositKopecks += BigInt(body.depositAmountKopecks);
 		} else if (body.depositAmountRub !== undefined && body.depositAmountRub > 0) {
-			requiredDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
+			requiredPersonalDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
 		}
 		if (body.familyDepositAmountKopecks !== undefined && body.familyDepositAmountKopecks > 0) {
-			requiredDepositKopecks += BigInt(body.familyDepositAmountKopecks);
+			requiredFamilyDepositKopecks += BigInt(body.familyDepositAmountKopecks);
 		} else if (body.familyDepositAmountRub !== undefined && body.familyDepositAmountRub > 0) {
-			requiredDepositKopecks += BigInt(rublesToKopecks(body.familyDepositAmountRub));
+			requiredFamilyDepositKopecks += BigInt(rublesToKopecks(body.familyDepositAmountRub));
 		}
-		if (requiredDepositKopecks === 0n && body.splitTenders && body.splitTenders.length > 0) {
+		if (
+			requiredPersonalDepositKopecks === 0n &&
+			requiredFamilyDepositKopecks === 0n &&
+			body.splitTenders &&
+			body.splitTenders.length > 0
+		) {
 			for (const tender of body.splitTenders) {
 				const norm = normalizePaymentMethod(tender.method);
 				const rawMethod = tender.method?.trim().toLowerCase();
-				if (norm === "family_wallet" || rawMethod === "deposit") {
+				const isFamilyTender =
+					rawMethod === "family_wallet" ||
+					rawMethod === "family_balance" ||
+					rawMethod === "family_deposit" ||
+					rawMethod === "family" ||
+					rawMethod === "семейный" ||
+					rawMethod === "семейный_баланс" ||
+					rawMethod === "семейный_депозит";
+				const isPersonalTender =
+					rawMethod === "deposit" ||
+					rawMethod === "advance" ||
+					rawMethod === "advance_deposit" ||
+					rawMethod === "личный" ||
+					rawMethod === "личный_аванс" ||
+					rawMethod === "депозит" ||
+					(norm === "family_wallet" && !isFamilyTender);
+				if (isFamilyTender || isPersonalTender) {
 					const tk =
 						tender.amountKopecks !== undefined
 							? BigInt(tender.amountKopecks)
 							: BigInt(rublesToKopecks(tender.amountRub ?? 0));
-					requiredDepositKopecks += tk;
+					if (isFamilyTender) {
+						requiredFamilyDepositKopecks += tk;
+					} else {
+						requiredPersonalDepositKopecks += tk;
+					}
 				}
 			}
 		}
 	}
+	const requiredDepositKopecks =
+		requiredPersonalDepositKopecks + requiredFamilyDepositKopecks;
 
 	// [FIN-06] Вычисление требуемой суммы списания бонусов лояльности
 	let requiredBonusKopecks = 0n;
@@ -207,22 +241,43 @@ export function validatePaymentInput(
 		}
 	}
 
-	// [DEF-CASH-04] Проверка равенства суммы сплит-частей итогу счета (54-ФЗ и Мандат 8e)
+	// [DEF-CASH-04] Проверка равенства суммы сплит-частей итогу счета (54-ФЗ и Мандат 8e).
+	// Любое явное денежное поле (cash/electronic/sbp) обязано точно сходиться с итогом —
+	// иначе method:"card", amountRub:1000, cashAmountRub:500 тихо начислил бы 1500 ₽.
+	// Единственное разрешённое неполное поле — один зачёт (DMS/депозит/бонусы/сертификат)
+	// при базовом методе доплаты cash/card/sbp/online (контракт CashRegisterStudioModal DMS co-pay).
 	const isSplitMethod = body.method === "split";
 	const hasExplicitSplitTenders = Boolean(body.splitTenders && body.splitTenders.length > 0);
-	const hasMultipleTenderFields =
-		[
-			body.cashAmountKopecks !== undefined || body.cashAmountRub !== undefined,
-			body.electronicAmountKopecks !== undefined || body.electronicAmountRub !== undefined,
-			body.sbpAmountKopecks !== undefined || body.sbpAmountRub !== undefined,
-			body.depositAmountKopecks !== undefined || body.depositAmountRub !== undefined,
-			body.familyDepositAmountKopecks !== undefined || body.familyDepositAmountRub !== undefined,
-			body.bonusAmountKopecks !== undefined || body.bonusAmountRub !== undefined,
-			body.certificateAmountKopecks !== undefined || body.certificateAmountRub !== undefined,
-			body.dmsAmountKopecks !== undefined || body.dmsAmountRub !== undefined,
-		].filter(Boolean).length >= 2;
+	const primaryTenderFieldsCount = [
+		body.cashAmountKopecks !== undefined || body.cashAmountRub !== undefined,
+		body.electronicAmountKopecks !== undefined || body.electronicAmountRub !== undefined,
+		body.sbpAmountKopecks !== undefined || body.sbpAmountRub !== undefined,
+	].filter(Boolean).length;
+	const offsetTenderFieldsCount = [
+		body.depositAmountKopecks !== undefined || body.depositAmountRub !== undefined,
+		body.familyDepositAmountKopecks !== undefined || body.familyDepositAmountRub !== undefined,
+		body.bonusAmountKopecks !== undefined || body.bonusAmountRub !== undefined,
+		body.certificateAmountKopecks !== undefined || body.certificateAmountRub !== undefined,
+		body.dmsAmountKopecks !== undefined || body.dmsAmountRub !== undefined,
+	].filter(Boolean).length;
+	const isPrimaryRemainderMethod =
+		body.method === "cash" ||
+		body.method === "card" ||
+		body.method === "sbp" ||
+		body.method === "online";
+	const isSingleOffsetCoPay =
+		!isSplitMethod &&
+		!hasExplicitSplitTenders &&
+		primaryTenderFieldsCount === 0 &&
+		offsetTenderFieldsCount === 1 &&
+		isPrimaryRemainderMethod;
+	const shouldValidateExactTenderSum =
+		isSplitMethod ||
+		hasExplicitSplitTenders ||
+		primaryTenderFieldsCount >= 1 ||
+		(offsetTenderFieldsCount >= 1 && !isSingleOffsetCoPay);
 
-	if (isSplitMethod || hasExplicitSplitTenders || hasMultipleTenderFields) {
+	if (shouldValidateExactTenderSum) {
 		let sumSplitKopecks = 0n;
 		if (body.splitTenders && body.splitTenders.length > 0) {
 			for (const tender of body.splitTenders) {
@@ -392,6 +447,8 @@ export function validatePaymentInput(
 		totalKopecks,
 		amountRubNumber,
 		requiredDepositKopecks,
+		requiredPersonalDepositKopecks,
+		requiredFamilyDepositKopecks,
 		requiredBonusKopecks,
 		requiredCertificateKopecks,
 		certificateNumber,

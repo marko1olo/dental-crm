@@ -3,13 +3,12 @@
  * Stage 2: Atomic ACID cashbox refund, deposit restoration, 54-FZ queue & invoice recalculation.
  */
 
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	buildCanonicalRefundPaymentAmounts,
 	classifyPaymentFlowRecord,
 	kopecksToNumericString,
-	kopecksToRub,
 	normalizePaymentMethod,
 } from "@dental/shared";
 import {
@@ -46,7 +45,7 @@ import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/f
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { onPaymentRefundedForTaxInTx } from "../../../services/medlegal/taxDeductionBatchService.js";
 import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
-import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import {
 	assertAccountingPeriodOpen,
 	createPayrollClawbackAdjustmentForClosedPeriodRefund,
@@ -57,7 +56,10 @@ import {
 	resolveInvoiceTotalKopecks,
 } from "./refundLookupAndValidation.js";
 import { resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
-import { revertTreatmentItemsOnFullRefundTx } from "../../billingRoutes/invoiceBalanceReconciler.js";
+import {
+	reconcileInvoiceBalanceInDb,
+	revertTreatmentItemsOnFullRefundTx,
+} from "../../billingRoutes/invoiceBalanceReconciler.js";
 import type { CashRefundTxResult, ExecuteCashRefundParams } from "./types.js";
 
 const refundLogger = createApiLogger("refundExecutionEngine");
@@ -115,16 +117,21 @@ export async function executeCashRefundTransaction(
 		if (!validation.ok) {
 			return validation.failure;
 		}
-		const { linkedPayment, inferredPayment, linkedInvoice } = validation.targets;
+		const { linkedPayment, inferredPayment, inferredAllocations, linkedInvoice } = validation.targets;
 		const effectivePayment = linkedPayment ?? inferredPayment;
-		const inferredAbsKop = inferredPayment
-			? classifyPaymentFlowRecord(inferredPayment, "ledger").absKopecks
-			: 0n;
-		const canAttributeToInferred = Boolean(
-			inferredPayment && BigInt(refundKop) <= inferredAbsKop,
-		);
-		const attributedPayment =
-			linkedPayment ?? (canAttributeToInferred ? inferredPayment : undefined);
+		const attributedPayment = linkedPayment ?? inferredPayment;
+		const refundKopBig = BigInt(refundKop);
+		const refundAllocations: Array<{
+			readonly payment: typeof payments.$inferSelect | undefined;
+			readonly amountKopecks: bigint;
+		}> = linkedPayment
+			? [{ payment: linkedPayment, amountKopecks: refundKopBig }]
+			: inferredAllocations.length > 0
+				? inferredAllocations.map((a) => ({ payment: a.payment, amountKopecks: a.amountKopecks }))
+				: [{ payment: undefined, amountKopecks: refundKopBig }];
+		const attributedPaymentIds = refundAllocations
+			.map((a) => a.payment?.id)
+			.filter((id): id is string => typeof id === "string" && id.length > 0);
 
 		await ensureOrganizationCashBoxes(tx, orgId);
 
@@ -182,9 +189,11 @@ export async function executeCashRefundTransaction(
 				? ["main", "cashless", "account"]
 				: methodHint === "bank_transfer"
 					? ["account", "cashless"]
-					: methodHint === "card" || methodHint === "sbp" || methodHint === "online"
-						? ["cashless", "account"]
-						: ["main"];
+					: methodHint === "sbp" || methodHint === "online"
+						? ["sbp", "cashless", "account"]
+						: methodHint === "card"
+							? ["cashless", "account"]
+							: ["main"];
 
 			for (const boxType of preferredBoxTypes) {
 				const [box] = await tx
@@ -216,10 +225,12 @@ export async function executeCashRefundTransaction(
 			return { kind: "box_not_found" };
 		}
 
-		const refundKopBig = BigInt(refundKop);
-		const balanceBeforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+		const rawBalanceBeforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
+		const balanceBeforeKop = rawBalanceBeforeKop < 0n ? 0n : rawBalanceBeforeKop;
+		const isOffRegisterCashless =
+			!isDepositRefund && isNonCashRefundMethod && balanceBeforeKop < refundKopBig;
 
-		if (!isDepositRefund && balanceBeforeKop < refundKopBig) {
+		if (!isDepositRefund && !isNonCashRefundMethod && balanceBeforeKop < refundKopBig) {
 			return {
 				kind: "insufficient_funds",
 				balanceBeforeKop: Number(balanceBeforeKop),
@@ -241,10 +252,29 @@ export async function executeCashRefundTransaction(
 			.for("update")
 			.limit(1);
 
+		const isBackdatedBeforeActiveShift = Boolean(
+			refundDate &&
+				activeShift?.openedAt &&
+				effectiveRefundDate.getTime() < new Date(activeShift.openedAt).getTime(),
+		);
+		const shiftForOperation = isBackdatedBeforeActiveShift ? null : activeShift ?? null;
+
 		let updatedBox = targetBox;
 		let balanceAfterKop = balanceBeforeKop;
 
-		if (!isDepositRefund) {
+		if (isOffRegisterCashless) {
+			refundLogger.warn(
+				{
+					organizationId: orgId,
+					cashBoxId: targetBox.id,
+					cashBoxType: targetBox.type,
+					balanceBeforeKopecks: balanceBeforeKop.toString(),
+					refundKopecks: refundKopBig.toString(),
+					effectiveMutationId,
+				},
+				"Non-cash refund exceeds local cashless register balance; recording as off-register cashless operation without violating non-negative constraint",
+			);
+		} else if (!isDepositRefund) {
 			balanceAfterKop = balanceBeforeKop - refundKopBig;
 
 			const [savedBox] = await tx
@@ -257,8 +287,8 @@ export async function executeCashRefundTransaction(
 				.returning();
 			if (savedBox) updatedBox = savedBox;
 
-			if (activeShift) {
-				const prevExpenseKop = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+			if (shiftForOperation) {
+				const prevExpenseKop = BigInt(shiftForOperation.expenseTotalKopecks ?? 0n);
 				const nextExpenseKop = prevExpenseKop + refundKopBig;
 				await tx
 					.update(cashBoxShifts)
@@ -266,8 +296,29 @@ export async function executeCashRefundTransaction(
 						expenseTotalKopecks: nextExpenseKop,
 						updatedAt: new Date(),
 					})
-					.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
+					.where(
+						and(
+							eq(cashBoxShifts.id, shiftForOperation.id),
+							eq(cashBoxShifts.organizationId, orgId),
+						),
+					);
 			}
+		}
+
+		// 54-ФЗ тег 1021: реальный сотрудник-кассир (никогда не ФИО пациента/плательщика и не фантом)
+		let resolvedCashierName = cashierFullName?.trim() || "";
+		if (!resolvedCashierName && operatorId) {
+			const [opUser] = await tx
+				.select({ fullName: users.fullName })
+				.from(users)
+				.where(and(eq(users.id, operatorId), eq(users.organizationId, orgId)))
+				.limit(1);
+			if (opUser?.fullName?.trim()) {
+				resolvedCashierName = opUser.fullName.trim();
+			}
+		}
+		if (!resolvedCashierName) {
+			resolvedCashierName = await resolveEffectiveCashierFullName(tx, orgId, "");
 		}
 
 		// Все возвраты пациентам отражаются типом "expense" с флагом isDepositRefund в metadata
@@ -277,7 +328,7 @@ export async function executeCashRefundTransaction(
 			.values({
 				organizationId: orgId,
 				cashBoxId: targetBox.id,
-				shiftId: activeShift?.id ?? null,
+				shiftId: shiftForOperation?.id ?? null,
 				operationType: "expense",
 				amountKopecks: refundKopBig,
 				balanceBeforeKopecks: balanceBeforeKop,
@@ -288,30 +339,26 @@ export async function executeCashRefundTransaction(
 						? "Возврат средств на депозит пациента (без выдачи наличных)"
 						: "Возврат денежных средств покупателю"),
 				operatorId: operatorId ?? null,
+				operatorName: resolvedCashierName || null,
+				createdAt: effectiveRefundDate,
 				metadata: {
 					idempotencyKey: effectiveMutationId,
 					isRefund: true,
 					isDepositRefund,
+					...(isOffRegisterCashless
+						? {
+								isOffRegisterCashless: true,
+								pendingBankDebitKopecks: refundKopBig.toString(),
+							}
+						: {}),
 					...(method ? { refundMethod: method } : {}),
 					...(attributedPayment ? { originalPaymentId: attributedPayment.id } : {}),
+					...(attributedPaymentIds.length > 1
+						? { originalPaymentIds: attributedPaymentIds }
+						: {}),
 				},
 			})
 			.returning();
-
-		let resolvedCashierName = cashierFullName?.trim() || "";
-		if (!resolvedCashierName && operatorId) {
-			const [opUser] = await tx
-				.select({ fullName: users.fullName })
-				.from(users)
-				.where(and(eq(users.id, operatorId), eq(users.organizationId, orgId)))
-				.limit(1);
-			if (opUser?.fullName) {
-				resolvedCashierName = opUser.fullName;
-			}
-		}
-		if (!resolvedCashierName) {
-			resolvedCashierName = effectivePayment?.payerFullName || "Администратор кассы";
-		}
 
 		let effectivePatientId = patientId || effectivePayment?.patientId || linkedInvoice?.patientId || null;
 		let patientName = "Розничный покупатель";
@@ -514,163 +561,238 @@ export async function executeCashRefundTransaction(
 
 		let refundPaymentId: string | undefined;
 		let queuedReceiptId: string | undefined;
+		let isFullPaymentRefund = false;
+		const createdRefundAllocations: Array<{
+			readonly originalPayment: typeof payments.$inferSelect | undefined;
+			readonly refundPaymentId: string;
+			readonly amountKopecks: number;
+			readonly isFullPaymentRefund: boolean;
+		}> = [];
+		const aggregatedFfdItems: Array<Record<string, unknown>> = [];
+		let primaryFfdPayload: Awaited<
+			ReturnType<typeof buildAndPersistMixedRefundFiscalPayloadInTx>
+		>["ffdPayload"] | undefined;
+		let totalFiscalizedRefundKop = 0;
+		let combinedCashKop = 0;
+		let combinedCardKop = 0;
+		let combinedSbpKop = 0;
+		let combinedPrepaidKop = 0;
+		let combinedCreditKop = 0;
 
 		if (effectivePatientId) {
-			const canonicalRefundAmounts = buildCanonicalRefundPaymentAmounts(BigInt(refundKop));
-			const [insertedPayment] = await tx
-				.insert(payments)
-				.values({
-					organizationId: orgId,
-					patientId: effectivePatientId,
-					visitId: effectivePayment?.visitId || linkedInvoice?.visitId || null,
-					documentId: linkedInvoice?.id || (effectivePayment?.documentId ?? null),
-					parentPaymentId: attributedPayment?.id ?? null,
-					invoiceId: linkedInvoice?.id ?? effectivePayment?.invoiceId ?? null,
-					installmentContractId: effectivePayment?.installmentContractId ?? null,
-					clientMutationId: effectiveMutationId,
-					amountKopecks: canonicalRefundAmounts.amountKopecks,
-					method: normalizePaymentMethod(refundMethod),
-					status: canonicalRefundAmounts.status,
-					paidAt: effectiveRefundDate,
-					fiscalReceiptNumber: refundReceiptNumber,
-					fiscalReceiptIssuedAt: null,
-					fiscalReceipt: {
-						operationType: "income_return",
-						...(isFamilyWalletRefund ? { isFamilyWallet: true } : {}),
-						...(isDepositRefund && !isFamilyWalletRefund ? { isPersonalAdvanceRefund: true } : {}),
-						...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
-					},
-					payerFullName: effectivePayment?.payerFullName ?? null,
-					note: (() => {
-						const baseNote =
-							reasonText ||
-							(isDepositRefund
-								? `Возврат на депозит на сумму -${amountRub} ₽`
-								: `Возврат денежных средств на сумму -${amountRub} ₽`);
-						return linkedPayment ? `${baseNote} [ref:${linkedPayment.id}]` : baseNote;
-					})(),
-				})
-				.returning({ id: payments.id });
+			for (let allocIdx = 0; allocIdx < refundAllocations.length; allocIdx += 1) {
+				const alloc = refundAllocations[allocIdx];
+				if (!alloc || alloc.amountKopecks <= 0n) continue;
+				const allocKopNum = toSafeKopecksNumber(alloc.amountKopecks);
+				const allocAmountRubStr = kopecksToNumericString(alloc.amountKopecks);
+				const allocMutationId =
+					allocIdx === 0 ? effectiveMutationId : `${effectiveMutationId}:fifo:${allocIdx}`;
+				const allocTargetPayment = alloc.payment;
+				const canonicalRefundAmounts = buildCanonicalRefundPaymentAmounts(alloc.amountKopecks);
 
-			if (insertedPayment) {
-				refundPaymentId = insertedPayment.id;
+				const [insertedPayment] = await tx
+					.insert(payments)
+					.values({
+						organizationId: orgId,
+						patientId: effectivePatientId,
+						visitId: allocTargetPayment?.visitId || effectivePayment?.visitId || linkedInvoice?.visitId || null,
+						documentId: linkedInvoice?.id || (allocTargetPayment?.documentId ?? effectivePayment?.documentId ?? null),
+						parentPaymentId: allocTargetPayment?.id ?? null,
+						invoiceId: linkedInvoice?.id ?? allocTargetPayment?.invoiceId ?? effectivePayment?.invoiceId ?? null,
+						installmentContractId: allocTargetPayment?.installmentContractId ?? effectivePayment?.installmentContractId ?? null,
+						clientMutationId: allocMutationId,
+						amountKopecks: canonicalRefundAmounts.amountKopecks,
+						method: normalizePaymentMethod(refundMethod),
+						status: canonicalRefundAmounts.status,
+						paidAt: effectiveRefundDate,
+						fiscalReceiptNumber: refundReceiptNumber,
+						fiscalReceiptIssuedAt: null,
+						fiscalReceipt: {
+							operationType: "income_return",
+							...(isFamilyWalletRefund ? { isFamilyWallet: true } : {}),
+							...(isDepositRefund && !isFamilyWalletRefund ? { isPersonalAdvanceRefund: true } : {}),
+							...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
+						},
+						payerFullName: allocTargetPayment?.payerFullName ?? effectivePayment?.payerFullName ?? null,
+						note: (() => {
+							const baseNote =
+								reasonText ||
+								(isDepositRefund
+									? `Возврат на депозит на сумму -${allocAmountRubStr} ₽`
+									: `Возврат денежных средств на сумму -${allocAmountRubStr} ₽`);
+							return allocTargetPayment ? `${baseNote} [ref:${allocTargetPayment.id}]` : baseNote;
+						})(),
+					})
+					.returning({ id: payments.id });
+
+				if (!insertedPayment) continue;
+				if (!refundPaymentId) {
+					refundPaymentId = insertedPayment.id;
+				}
 
 				// Internal deposit / family_wallet refunds restore patient credit without paying cash/card out of KKT drawer.
 				// Online acquiring payments owned by acquirer_cloud_kkt MUST NOT enqueue a duplicate local KKT return receipt.
 				let isAcquirerFiscalizedOriginal = false;
-				if (!isDepositRefund && attributedPayment?.id) {
+				if (!isDepositRefund && allocTargetPayment?.id) {
 					const [sagaRow] = await tx
 						.select({ lastError: paymentExecutionSagas.lastError })
 						.from(paymentExecutionSagas)
 						.where(
 							and(
 								eq(paymentExecutionSagas.organizationId, orgId),
-								eq(paymentExecutionSagas.paymentId, attributedPayment.id),
+								eq(paymentExecutionSagas.paymentId, allocTargetPayment.id),
 							),
 						)
 						.limit(1);
-					if (sagaRow?.lastError === "fiscalizationOwner:acquirer_cloud_kkt") {
+					if (sagaRow?.lastError?.includes("fiscalizationOwner:acquirer_cloud_kkt")) {
 						isAcquirerFiscalizedOriginal = true;
 					}
 				}
 				if (!isDepositRefund && !isAcquirerFiscalizedOriginal) {
 					const mixedRefund = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 						organizationId: orgId,
-						clinicId: effectivePayment?.clinicId ?? linkedInvoice?.clinicId ?? null,
+						clinicId: allocTargetPayment?.clinicId ?? effectivePayment?.clinicId ?? linkedInvoice?.clinicId ?? null,
 						refundPaymentId: insertedPayment.id,
-						originalPaymentId: attributedPayment?.id ?? null,
+						originalPaymentId: allocTargetPayment?.id ?? null,
 						refundedItemIds: refundedItemIds ?? undefined,
 						patientId: effectivePatientId,
 						patientName,
 						cashierFullName: resolvedCashierName,
-						totalRefundKopecks: refundKop,
-						cashKopecks: !isCashlessOfd ? refundKop : 0,
+						totalRefundKopecks: allocKopNum,
+						cashKopecks: !isCashlessOfd ? allocKopNum : 0,
 						cardKopecks:
-							isCashlessOfd && refundMethod !== "online" ? refundKop : 0,
-						sbpKopecks: isCashlessOfd && refundMethod === "online" ? refundKop : 0,
+							isCashlessOfd && refundMethod !== "online" ? allocKopNum : 0,
+						sbpKopecks: isCashlessOfd && refundMethod === "online" ? allocKopNum : 0,
 						reasonText: reasonText || "Возврат денежных средств покупателю",
 					});
-					const refundFfdPayload = mixedRefund.ffdPayload;
-
-					const [queuedReceipt] = await tx
-						.insert(fiscalReceiptQueue)
-						.values({
-							organizationId: orgId,
-							paymentId: insertedPayment.id,
-							visitId: effectivePayment?.visitId || linkedInvoice?.visitId || null,
-							clientMutationId: effectiveMutationId,
-							receiptType: "income_return",
-							status: "pending_print",
-							payloadJson: {
-								...refundFfdPayload,
-								clientMutationId: effectiveMutationId,
-								originalFiscalReceiptNumber: effectivePayment?.fiscalReceiptNumber || null,
-								originalPaymentId: linkedPayment?.id || null,
-								patientId: effectivePatientId,
-								patientName,
-								invoiceId: linkedInvoice?.id || null,
-								refundedItemIds: refundedItemIds ? [...refundedItemIds] : [],
-								reasonText: reasonText || "Возврат денежных средств покупателю",
-							},
-							retryCount: 0,
-						})
-						.returning({ id: fiscalReceiptQueue.id });
-
-					queuedReceiptId = queuedReceipt?.id;
+					if (!primaryFfdPayload) {
+						primaryFfdPayload = mixedRefund.ffdPayload;
+					}
+					totalFiscalizedRefundKop += allocKopNum;
+					combinedCashKop += mixedRefund.ffdPayload.payments.cashKopecks;
+					combinedCardKop += mixedRefund.ffdPayload.payments.electronicCardKopecks;
+					combinedSbpKop += mixedRefund.ffdPayload.payments.sbpKopecks;
+					combinedPrepaidKop += mixedRefund.ffdPayload.payments.prepaidKopecks;
+					combinedCreditKop += mixedRefund.ffdPayload.payments.creditKopecks ?? 0;
+					for (const item of mixedRefund.ffdPayload.items) {
+						aggregatedFfdItems.push({ ...item });
+					}
 				}
+
+				// При полном возврате по исходному платежу переводим его в status = "refunded" с пометкой refundedInPlace,
+				// чтобы леджер/отчёты по потоку учитывали ровно отрицательную контр-строку без двойного списания.
+				let allocFullRefund = false;
+				if (allocTargetPayment && allocTargetPayment.status !== "refunded") {
+					const origFlow = classifyPaymentFlowRecord(allocTargetPayment, "ledger");
+					const origKop = origFlow.absKopecks;
+					if (origKop > 0n) {
+						const refTag = `[ref:${allocTargetPayment.id}]`;
+						const [linkedRefundAgg] = await tx
+							.select({
+								totalRefundKop: sql<string>`coalesce(sum(abs(coalesce(${payments.amountKopecks}, 0))::bigint), 0)::text`,
+							})
+							.from(payments)
+							.where(
+								and(
+									eq(payments.organizationId, orgId),
+									or(
+										eq(payments.parentPaymentId, allocTargetPayment.id),
+										sql`${payments.note} like ${`%${refTag}%`}`,
+									),
+									or(
+										lt(payments.amountKopecks, 0n),
+										eq(payments.status, "refunded"),
+									),
+								),
+							);
+						let cumulativeRefundKop = BigInt(linkedRefundAgg?.totalRefundKop ?? "0");
+						if (cumulativeRefundKop === 0n) {
+							cumulativeRefundKop = alloc.amountKopecks;
+						}
+						if (cumulativeRefundKop >= origKop) {
+							allocFullRefund = true;
+							isFullPaymentRefund = true;
+							await tx
+								.update(payments)
+								.set({
+									status: "refunded",
+									fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(payments.id, allocTargetPayment.id),
+										eq(payments.organizationId, orgId),
+									),
+								);
+						}
+					}
+				}
+
+				createdRefundAllocations.push({
+					originalPayment: allocTargetPayment,
+					refundPaymentId: insertedPayment.id,
+					amountKopecks: allocKopNum,
+					isFullPaymentRefund: allocFullRefund,
+				});
 			}
-		}
 
-		// При полном возврате по исходному платежу переводим его в status = "refunded" с пометкой refundedInPlace,
-		// чтобы леджер/отчёты по потоку учитывали ровно отрицательную контр-строку без двойного списания.
-		let isFullPaymentRefund = false;
-		if (attributedPayment && attributedPayment.status !== "refunded") {
-			const origFlow = classifyPaymentFlowRecord(attributedPayment, "ledger");
-			const origKop = origFlow.absKopecks;
-			if (origKop > 0n) {
-				const refTag = `[ref:${attributedPayment.id}]`;
-				// Relational link first (parentPaymentId is written on every refund row);
-				// the note tag stays only as a legacy fallback for refunds created before
-				// the column was populated — the note is free text and users can edit it.
-				const [linkedRefundAgg] = await tx
-					.select({
-						totalRefundKop: sql<string>`coalesce(sum(abs(coalesce(${payments.amountKopecks}, 0))::bigint), 0)::text`,
+			if (!isDepositRefund && primaryFfdPayload && refundPaymentId && totalFiscalizedRefundKop > 0) {
+				const combinedTotalKop = totalFiscalizedRefundKop;
+				const combinedElectronicKop = combinedCardKop + combinedSbpKop;
+				const [queuedReceipt] = await tx
+					.insert(fiscalReceiptQueue)
+					.values({
+						organizationId: orgId,
+						paymentId: refundPaymentId,
+						visitId: effectivePayment?.visitId || linkedInvoice?.visitId || null,
+						clientMutationId: effectiveMutationId,
+						receiptType: "income_return",
+						status: "pending_print",
+						payloadJson: {
+							...primaryFfdPayload,
+							tag1020_totalRub: kopecksToNumericString(combinedTotalKop),
+							totalKopecks: combinedTotalKop,
+							payments: {
+								...primaryFfdPayload.payments,
+								tag1031_cashRub: kopecksToNumericString(combinedCashKop),
+								cashKopecks: combinedCashKop,
+								tag1081_electronicRub: kopecksToNumericString(combinedElectronicKop),
+								electronicCardKopecks: combinedCardKop,
+								sbpKopecks: combinedSbpKop,
+								tag1215_prepaidAdvanceOffsetRub: kopecksToNumericString(combinedPrepaidKop),
+								prepaidKopecks: combinedPrepaidKop,
+								...(combinedCreditKop > 0
+									? {
+											tag1216_creditRub: kopecksToNumericString(combinedCreditKop),
+											creditKopecks: combinedCreditKop,
+										}
+									: {}),
+							},
+							items: aggregatedFfdItems,
+							clientMutationId: effectiveMutationId,
+							originalFiscalReceiptNumber: effectivePayment?.fiscalReceiptNumber || null,
+							originalPaymentId: linkedPayment?.id || attributedPayment?.id || null,
+							...(attributedPaymentIds.length > 1
+								? { originalPaymentIds: attributedPaymentIds }
+								: {}),
+							patientId: effectivePatientId,
+							patientName,
+							invoiceId: linkedInvoice?.id || null,
+							refundedItemIds: refundedItemIds ? [...refundedItemIds] : [],
+							reasonText: reasonText || "Возврат денежных средств покупателю",
+						},
+						retryCount: 0,
 					})
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, orgId),
-							or(
-								eq(payments.parentPaymentId, attributedPayment.id),
-								sql`${payments.note} like ${`%${refTag}%`}`,
-							),
-						),
-					);
-				let cumulativeRefundKop = BigInt(linkedRefundAgg?.totalRefundKop ?? "0");
-				if (cumulativeRefundKop === 0n && refundPaymentId) {
-					cumulativeRefundKop = BigInt(refundKop);
-				}
-				if (cumulativeRefundKop >= origKop) {
-					isFullPaymentRefund = true;
-					await tx
-						.update(payments)
-						.set({
-							status: "refunded",
-							fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
-							updatedAt: new Date(),
-						})
-						.where(
-							and(
-								eq(payments.id, attributedPayment.id),
-								eq(payments.organizationId, orgId),
-							),
-						);
-				}
+					.returning({ id: fiscalReceiptQueue.id });
+
+				queuedReceiptId = queuedReceipt?.id;
 			}
 		}
 
 		let didFullItemRevert = false;
 		if (linkedInvoice) {
+			await reconcileInvoiceBalanceInDb(tx, orgId, linkedInvoice.id);
 			const invoiceTotalKop = resolveInvoiceTotalKopecks(linkedInvoice);
 			const [invoiceAgg] = await tx
 				.select({
@@ -757,9 +879,11 @@ export async function executeCashRefundTransaction(
 		let payrollClawbackAdjustment: Awaited<
 			ReturnType<typeof createPayrollClawbackAdjustmentForClosedPeriodRefund>
 		> | null = null;
-		if (effectivePayment?.paidAt && refundPaymentId) {
+		for (const createdAlloc of createdRefundAllocations) {
+			const origPay = createdAlloc.originalPayment;
+			if (!origPay?.paidAt) continue;
 			let resolvedDoctorId: string | null = null;
-			const targetVisitId = effectivePayment.visitId ?? linkedInvoice?.visitId ?? null;
+			const targetVisitId = origPay.visitId ?? linkedInvoice?.visitId ?? null;
 			if (targetVisitId) {
 				const [visitRow] = await tx
 					.select({
@@ -796,85 +920,88 @@ export async function executeCashRefundTransaction(
 				resolvedDoctorId = tiRow?.doctorId ?? null;
 			}
 
-			payrollClawbackAdjustment =
+			const createdClawback =
 				await createPayrollClawbackAdjustmentForClosedPeriodRefund(tx, {
 					organizationId: orgId,
-					originalPaymentId: effectivePayment.id,
-					refundPaymentId,
-					invoiceId: linkedInvoice?.id ?? effectivePayment.invoiceId ?? null,
+					originalPaymentId: origPay.id,
+					refundPaymentId: createdAlloc.refundPaymentId,
+					invoiceId: linkedInvoice?.id ?? origPay.invoiceId ?? null,
 					doctorId: resolvedDoctorId,
-					originalPaidAt: new Date(effectivePayment.paidAt),
+					originalPaidAt: new Date(origPay.paidAt),
 					refundDate: effectiveRefundDate,
-					refundAmountKopecks: refundKop,
+					refundAmountKopecks: createdAlloc.amountKopecks,
 					reason:
 						reasonText ||
 						"Корректировка удержания комиссии при возврате за закрытый период",
 				});
+			if (!payrollClawbackAdjustment && createdClawback) {
+				payrollClawbackAdjustment = createdClawback;
+			}
 		}
 
-		if (attributedPayment?.id && refundPaymentId && refundKop > 0) {
-			await syncRefundToAttributionInTx(tx, orgId, {
-				originalPaymentId: attributedPayment.id,
-				refundAmountKopecks: refundKop,
-			});
-			await onPaymentRefundedForTaxInTx(tx, {
-				organizationId: orgId,
-				originalPaymentId: attributedPayment.id,
-				refundPaymentId,
-				refundAmountKopecks: refundKop,
-				refundedItemIds,
-				actorUserId: operatorId ?? null,
-				reason: reasonText || undefined,
-			});
-		} else if (attributedPayment?.id && refundKop > 0) {
-			await syncRefundToAttributionInTx(tx, orgId, {
-				originalPaymentId: attributedPayment.id,
-				refundAmountKopecks: refundKop,
-			});
+		for (const createdAlloc of createdRefundAllocations) {
+			const origPay = createdAlloc.originalPayment;
+			if (origPay?.id && createdAlloc.amountKopecks > 0) {
+				await syncRefundToAttributionInTx(tx, orgId, {
+					originalPaymentId: origPay.id,
+					refundAmountKopecks: createdAlloc.amountKopecks,
+				});
+				await onPaymentRefundedForTaxInTx(tx, {
+					organizationId: orgId,
+					originalPaymentId: origPay.id,
+					refundPaymentId: createdAlloc.refundPaymentId,
+					refundAmountKopecks: createdAlloc.amountKopecks,
+					refundedItemIds,
+					actorUserId: operatorId ?? null,
+					reason: reasonText || undefined,
+				});
+			}
 		}
 
-		if (refundPaymentId) {
+		for (const createdAlloc of createdRefundAllocations) {
+			const origPay = createdAlloc.originalPayment;
 			const auditReasonParts = [
-				`amountKopecks=${refundKop}`,
-				...(attributedPayment?.id ? [`paymentId=${attributedPayment.id}`] : []),
+				`amountKopecks=${createdAlloc.amountKopecks}`,
+				...(origPay?.id ? [`paymentId=${origPay.id}`] : []),
 				...(reasonText ? [`reason=${reasonText}`] : []),
 			];
 			try {
 				await recordAuditWithMetaInTx(tx, orgId, {
 					entityType: "payment",
-					entityId: refundPaymentId,
+					entityId: createdAlloc.refundPaymentId,
 					action: "payment_refund",
 					reason: auditReasonParts.join("; "),
 					actorUserId: operatorId ?? null,
 					patientId: effectivePatientId ?? null,
 					meta: {
-						amountKopecks: refundKop,
-						...(attributedPayment?.id
-							? { originalPaymentId: attributedPayment.id }
+						amountKopecks: createdAlloc.amountKopecks,
+						...(origPay?.id
+							? { originalPaymentId: origPay.id }
 							: {}),
-						oldState: attributedPayment
+						oldState: origPay
 							? {
-									paymentId: attributedPayment.id,
-									status: attributedPayment.status,
-									method: attributedPayment.method,
+									paymentId: origPay.id,
+									status: origPay.status,
+									method: origPay.method,
 									amountKopecks: serializeAuditMetaKopecks(
-										attributedPayment.amountKopecks,
+										origPay.amountKopecks,
 									),
 								}
 							: null,
 						newState: {
-							refundPaymentId,
+							refundPaymentId: createdAlloc.refundPaymentId,
 							status: "refunded",
 							method: refundMethod,
-							amountKopecks: -refundKop,
+							amountKopecks: -createdAlloc.amountKopecks,
 							isDepositRefund,
-							isFullPaymentRefund,
+							isFullPaymentRefund: createdAlloc.isFullPaymentRefund,
+							isOffRegisterCashless,
 						},
 					},
 				});
 			} catch (auditErr) {
 				refundLogger.warn(
-					{ err: auditErr, refundPaymentId, orgId },
+					{ err: auditErr, refundPaymentId: createdAlloc.refundPaymentId, orgId },
 					"Failed to record payment_refund audit event",
 				);
 			}

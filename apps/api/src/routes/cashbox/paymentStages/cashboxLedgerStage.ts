@@ -82,20 +82,31 @@ export async function processCashboxLedgerStage(
 		boxes.find((b) => b.isMain && !b.isCashless) ||
 		boxes.find((b) => !b.isCashless) ||
 		boxes[0];
+	// Безнал (card/sbp/dms) НИКОГДА не падает в наличный ящик "main" (мандат 8bm).
 	const cashlessBox =
 		boxes.find((b) => b.type === "cashless" || b.type === "bank_account") ||
-		boxes.find((b) => b.isCashless) ||
-		boxes[1] ||
-		cashDeskBox;
+		boxes.find(
+			(b) =>
+				b.isCashless &&
+				b.type !== "main" &&
+				b.type !== "dms" &&
+				b.type !== "insurance" &&
+				b.type !== "sbp",
+		) ||
+		boxes.find((b) => b.isCashless && b.type !== "main");
+	const sbpBox =
+		boxes.find((b) => b.type === "sbp" && b.type !== "main") ||
+		cashlessBox;
 	const dmsBox =
 		boxes.find((b) => b.type === "dms" || b.type === "insurance") ||
 		cashlessBox;
 
 	ctx.cashDeskBox = cashDeskBox;
 	ctx.cashlessBox = cashlessBox;
+	ctx.sbpBox = sbpBox;
 	ctx.dmsBox = dmsBox;
 
-	// 2. Поиск активных кассовых смен и проверка лимита 24ч (п. 1 ст. 4.3 54-ФЗ)
+	// 2. Поиск активных кассовых смен и проверка лимита 24ч строго на целевом ящике платежа (п. 1 ст. 4.3 54-ФЗ)
 	const openShifts = await tx
 		.select()
 		.from(cashBoxShifts)
@@ -108,8 +119,58 @@ export async function processCashboxLedgerStage(
 		.orderBy(asc(cashBoxShifts.id))
 		.for("update");
 
+	const cashDeskShift =
+		openShifts.find((s) => s.cashBoxId === cashDeskBox?.id) ??
+		(!cashDeskBox ? (openShifts[0] ?? null) : null);
+	const cashlessShift =
+		openShifts.find((s) => s.cashBoxId === cashlessBox?.id) ?? null;
+	const sbpShift =
+		openShifts.find((s) => s.cashBoxId === sbpBox?.id) ?? null;
+	const dmsShift =
+		openShifts.find((s) => s.cashBoxId === dmsBox?.id) ?? null;
+
+	ctx.cashDeskShift = cashDeskShift;
+	ctx.cashlessShift = cashlessShift;
+	ctx.sbpShift = sbpShift;
+	ctx.dmsShift = dmsShift;
+
+	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа, пакетный INSERT/UPDATE)
+	const resolveSafeKop = (kopVal: number | bigint | null | undefined): bigint => {
+		return kopVal != null ? BigInt(kopVal) : 0n;
+	};
+
+	const resolvedCashKopBig = BigInt(resolvedCashKop);
+	const resolvedElecKopBig = BigInt(resolvedElecKop);
+	const isSbpMethodOnly =
+		(body.method === "sbp" || body.method === "online") &&
+		ctx.resolvedCardKop === 0 &&
+		ctx.resolvedSbpKop === 0;
+	const resolvedCardKopBig =
+		ctx.resolvedCardKop > 0
+			? BigInt(ctx.resolvedCardKop)
+			: ctx.resolvedSbpKop > 0 || isSbpMethodOnly
+				? 0n
+				: resolvedElecKopBig;
+	const resolvedSbpKopBig =
+		ctx.resolvedSbpKop > 0
+			? BigInt(ctx.resolvedSbpKop)
+			: isSbpMethodOnly
+				? resolvedElecKopBig
+				: 0n;
+
+	const targetShiftsToCheck = new Set<typeof cashBoxShifts.$inferSelect>();
+	const needsCashDeskShift =
+		resolvedCashKopBig > 0n ||
+		requiredDepositKopecks > 0n ||
+		requiredBonusKopecks > 0n ||
+		requiredCertificateKopecks > 0n;
+	if (needsCashDeskShift && cashDeskShift) targetShiftsToCheck.add(cashDeskShift);
+	if (resolvedCardKopBig > 0n && cashlessShift) targetShiftsToCheck.add(cashlessShift);
+	if (resolvedSbpKopBig > 0n && sbpShift) targetShiftsToCheck.add(sbpShift);
+	if (requiredDmsKopecks > 0n && dmsShift) targetShiftsToCheck.add(dmsShift);
+
 	const nowForShiftCheck = new Date();
-	for (const shift of openShifts) {
+	for (const shift of targetShiftsToCheck) {
 		if (shift.openedAt) {
 			const durationMs = nowForShiftCheck.getTime() - new Date(shift.openedAt).getTime();
 			if (durationMs > 24 * 60 * 60 * 1000) {
@@ -124,28 +185,10 @@ export async function processCashboxLedgerStage(
 		}
 	}
 
-	const cashDeskShift =
-		openShifts.find((s) => s.cashBoxId === cashDeskBox?.id) ??
-		(!cashDeskBox ? (openShifts[0] ?? null) : null);
-	const cashlessShift =
-		openShifts.find((s) => s.cashBoxId === cashlessBox?.id) ?? null;
-	const dmsShift =
-		openShifts.find((s) => s.cashBoxId === dmsBox?.id) ?? null;
-
-	ctx.cashDeskShift = cashDeskShift;
-	ctx.cashlessShift = cashlessShift;
-	ctx.dmsShift = dmsShift;
-
-	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа, пакетный INSERT/UPDATE)
-	const resolveSafeKop = (kopVal: number | bigint | null | undefined): bigint => {
-		return kopVal != null ? BigInt(kopVal) : 0n;
-	};
-
-	const resolvedCashKopBig = BigInt(resolvedCashKop);
-	const resolvedElecKopBig = BigInt(resolvedElecKop);
 	const hasAnyCashOperation =
 		(resolvedCashKopBig > 0n && Boolean(cashDeskBox)) ||
-		(resolvedElecKopBig > 0n && Boolean(cashlessBox)) ||
+		(resolvedCardKopBig > 0n && Boolean(cashlessBox)) ||
+		(resolvedSbpKopBig > 0n && Boolean(sbpBox)) ||
 		(requiredDepositKopecks > 0n && Boolean(cashDeskBox)) ||
 		(requiredBonusKopecks > 0n && Boolean(cashDeskBox)) ||
 		(requiredCertificateKopecks > 0n && Boolean(cashDeskBox)) ||
@@ -217,41 +260,93 @@ export async function processCashboxLedgerStage(
 		addShiftIncome(cashDeskShift, resolvedCashKopBig);
 	}
 
-	if (resolvedElecKopBig > 0n && cashlessBox) {
-		const curBalKop = readBoxBalance(cashlessBox.id);
-		const newBalKop = curBalKop + resolvedElecKopBig;
+	if (resolvedCardKopBig > 0n) {
+		if (!cashlessBox) {
+			ctx.logger?.warn(
+				{ orgId, effectiveMutationId, cardKopecks: resolvedCardKopBig.toString() },
+				"[cashboxLedgerStage] No cashless box available; skipping card ledger posting without touching main cash drawer",
+			);
+		} else {
+			const curBalKop = readBoxBalance(cashlessBox.id);
+			const newBalKop = curBalKop + resolvedCardKopBig;
 
-		const reasonTextElec = body.isAdvanceDeposit
-			? body.familyGroupId
-				? "Безналичное поступление: внесение семейного депозита"
-				: "Безналичное поступление: внесение аванса пациента"
-			: receiptNumber
-				? `Безналичное поступление: оплата стоматологических услуг (${receiptNumber})`
-				: "Безналичное поступление: оплата стоматологических услуг";
+			const reasonTextElec = body.isAdvanceDeposit
+				? body.familyGroupId
+					? "Безналичное поступление: внесение семейного депозита"
+					: "Безналичное поступление: внесение аванса пациента"
+				: receiptNumber
+					? `Безналичное поступление: оплата стоматологических услуг (${receiptNumber})`
+					: "Безналичное поступление: оплата стоматологических услуг";
 
-		operationsToInsert.push({
-			organizationId: orgId,
-			cashBoxId: cashlessBox.id,
-			shiftId: cashlessShift?.id ?? null,
-			operationType: "income",
-			amountKopecks: resolvedElecKopBig,
-			balanceBeforeKopecks: curBalKop,
-			balanceAfterKopecks: newBalKop,
-			patientId: resolvedPatientId,
-			kkmDocNumber: receiptNumber,
-			reasonText: reasonTextElec,
-			operatorName,
-			metadata: {
-				clientMutationId: effectiveMutationId,
-				electronicCardKopecks: resolvedElecKop,
-			},
-		});
+			operationsToInsert.push({
+				organizationId: orgId,
+				cashBoxId: cashlessBox.id,
+				shiftId: cashlessShift?.id ?? null,
+				operationType: "income",
+				amountKopecks: resolvedCardKopBig,
+				balanceBeforeKopecks: curBalKop,
+				balanceAfterKopecks: newBalKop,
+				patientId: resolvedPatientId,
+				kkmDocNumber: receiptNumber,
+				reasonText: reasonTextElec,
+				operatorName,
+				metadata: {
+					clientMutationId: effectiveMutationId,
+					electronicCardKopecks: Number(resolvedCardKopBig),
+				},
+			});
 
-		writeBoxBalance(cashlessBox.id, newBalKop);
-		if (cashlessBox.id === cashDeskBox?.id) {
-			currentCashDeskBalKop = newBalKop;
+			writeBoxBalance(cashlessBox.id, newBalKop);
+			if (cashlessBox.id === cashDeskBox?.id) {
+				currentCashDeskBalKop = newBalKop;
+			}
+			addShiftIncome(cashlessShift, resolvedCardKopBig);
 		}
-		addShiftIncome(cashlessShift, resolvedElecKopBig);
+	}
+
+	if (resolvedSbpKopBig > 0n) {
+		if (!sbpBox) {
+			ctx.logger?.warn(
+				{ orgId, effectiveMutationId, sbpKopecks: resolvedSbpKopBig.toString() },
+				"[cashboxLedgerStage] No SBP/cashless box available; skipping SBP ledger posting without touching main cash drawer",
+			);
+		} else {
+			const curBalKop = readBoxBalance(sbpBox.id);
+			const newBalKop = curBalKop + resolvedSbpKopBig;
+
+			const reasonTextSbp = body.isAdvanceDeposit
+				? body.familyGroupId
+					? "Поступление по СБП: внесение семейного депозита"
+					: "Поступление по СБП: внесение аванса пациента"
+				: receiptNumber
+					? `Поступление по СБП: оплата стоматологических услуг (${receiptNumber})`
+					: "Поступление по СБП: оплата стоматологических услуг";
+
+			operationsToInsert.push({
+				organizationId: orgId,
+				cashBoxId: sbpBox.id,
+				shiftId: sbpShift?.id ?? null,
+				operationType: "income",
+				amountKopecks: resolvedSbpKopBig,
+				balanceBeforeKopecks: curBalKop,
+				balanceAfterKopecks: newBalKop,
+				patientId: resolvedPatientId,
+				kkmDocNumber: receiptNumber,
+				reasonText: reasonTextSbp,
+				operatorName,
+				metadata: {
+					clientMutationId: effectiveMutationId,
+					tenderType: "sbp",
+					sbpKopecks: Number(resolvedSbpKopBig),
+				},
+			});
+
+			writeBoxBalance(sbpBox.id, newBalKop);
+			if (sbpBox.id === cashDeskBox?.id) {
+				currentCashDeskBalKop = newBalKop;
+			}
+			addShiftIncome(sbpShift, resolvedSbpKopBig);
+		}
 	}
 
 	if (requiredDepositKopecks > 0n && cashDeskBox) {
@@ -321,31 +416,38 @@ export async function processCashboxLedgerStage(
 		});
 	}
 
-	if (requiredDmsKopecks > 0n && dmsBox) {
-		const dmsBeforeKop = readBoxBalance(dmsBox.id);
-		const dmsAfterKop = dmsBeforeKop + requiredDmsKopecks;
+	if (requiredDmsKopecks > 0n) {
+		if (!dmsBox) {
+			ctx.logger?.warn(
+				{ orgId, effectiveMutationId, dmsKopecks: requiredDmsKopecks.toString() },
+				"[cashboxLedgerStage] No DMS/cashless box available; skipping DMS ledger posting without touching main cash drawer",
+			);
+		} else {
+			const dmsBeforeKop = readBoxBalance(dmsBox.id);
+			const dmsAfterKop = dmsBeforeKop + requiredDmsKopecks;
 
-		operationsToInsert.push({
-			organizationId: orgId,
-			cashBoxId: dmsBox.id,
-			shiftId: dmsShift?.id ?? null,
-			operationType: "income",
-			amountKopecks: requiredDmsKopecks,
-			balanceBeforeKopecks: dmsBeforeKop,
-			balanceAfterKopecks: dmsAfterKop,
-			patientId: resolvedPatientId,
-			kkmDocNumber: receiptNumber,
-			reasonText: `Оплата по гарантийному письму ДМС (${lockedDmsLetter?.letterNumber || (isEmergencyLetterAlias ? "ЭКСТРЕННО (досылка)" : "б/н")}): стоматологические услуги (${receiptNumber || "б/н"})`,
-			operatorName,
-			metadata: {
-				clientMutationId: effectiveMutationId,
-				tenderType: "dms",
-				dmsKopecks: serializeBigIntValue(requiredDmsKopecks),
-			},
-		});
+			operationsToInsert.push({
+				organizationId: orgId,
+				cashBoxId: dmsBox.id,
+				shiftId: dmsShift?.id ?? null,
+				operationType: "income",
+				amountKopecks: requiredDmsKopecks,
+				balanceBeforeKopecks: dmsBeforeKop,
+				balanceAfterKopecks: dmsAfterKop,
+				patientId: resolvedPatientId,
+				kkmDocNumber: receiptNumber,
+				reasonText: `Оплата по гарантийному письму ДМС (${lockedDmsLetter?.letterNumber || (isEmergencyLetterAlias ? "ЭКСТРЕННО (досылка)" : "б/н")}): стоматологические услуги (${receiptNumber || "б/н"})`,
+				operatorName,
+				metadata: {
+					clientMutationId: effectiveMutationId,
+					tenderType: "dms",
+					dmsKopecks: serializeBigIntValue(requiredDmsKopecks),
+				},
+			});
 
-		writeBoxBalance(dmsBox.id, dmsAfterKop);
-		addShiftIncome(dmsShift, requiredDmsKopecks);
+			writeBoxBalance(dmsBox.id, dmsAfterKop);
+			addShiftIncome(dmsShift, requiredDmsKopecks);
+		}
 	}
 
 	if (operationsToInsert.length > 0) {

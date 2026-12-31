@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import { allocatePartialRefundBigInt } from "@dental/shared/finance";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -807,11 +807,13 @@ describe("RT-7 Red-Team: billing, fiscal refund, acquiring, payroll & lab (6G)",
 		assert.ok(refundAudit.reason?.includes("amountKopecks=150000"), `Missing amountKopecks in audit reason: ${refundAudit.reason}`);
 		assert.ok(refundAudit.reason?.includes(`paymentId=${PAY_ACQ_CLOUD}`), `Missing paymentId in audit reason: ${refundAudit.reason}`);
 
-		// 3c. Multi-payment invoice refund (6000 of 5000+5000) MUST NOT link parentPaymentId to P2 or flip P2 refundedInPlace
+		// 3c. Multi-payment invoice refund (6000 of 5000+5000) distributes FIFO across P1 (5000) + P2 (1000);
+		// MUST NOT mis-link the full 6000 refund to P2 or flip P2 refundedInPlace.
+		const multiIdem = generateUuidV7();
 		const multiRes = await app.inject({
 			method: "POST",
 			url: "/api/cashbox/refund",
-			headers: { ...adminHeaders, "idempotency-key": generateUuidV7() },
+			headers: { ...adminHeaders, "idempotency-key": multiIdem },
 			payload: {
 				invoiceId: INV_MULTI,
 				patientId: PATIENT_A,
@@ -822,13 +824,25 @@ describe("RT-7 Red-Team: billing, fiscal refund, acquiring, payroll & lab (6G)",
 		});
 		assert.equal(multiRes.statusCode, 200, multiRes.body);
 		const multiBody = multiRes.json<{ refundPaymentId: string }>();
-		const [multiRefRow, p2Row] = await withTenantReadCtx(ORG_ID, async (tx) => {
-			const [refR] = await tx.select().from(payments).where(eq(payments.id, multiBody.refundPaymentId));
+		const [multiRefRows, p1Row, p2Row] = await withTenantReadCtx(ORG_ID, async (tx) => {
+			const refRows = await tx
+				.select()
+				.from(payments)
+				.where(and(eq(payments.organizationId, ORG_ID), eq(payments.invoiceId, INV_MULTI)))
+				.orderBy(asc(payments.createdAt), asc(payments.id));
+			const [p1R] = await tx.select().from(payments).where(eq(payments.id, PAY_MULTI_1));
 			const [p2R] = await tx.select().from(payments).where(eq(payments.id, PAY_MULTI_2));
-			return [refR, p2R];
+			return [refRows.filter((r) => (r.amountKopecks ?? 0n) < 0n), p1R, p2R];
 		});
-		assert.equal(multiRefRow?.parentPaymentId, null, "6000 refund across 5000+5000 must NOT mis-link parentPaymentId to P2");
-		assert.equal(p2Row?.status, "paid", "P2 must remain paid when refund exceeded P2 alone");
+		assert.equal(multiRefRows.length, 2, "6000 refund across 5000+5000 must split into 2 FIFO rows (5000 on P1, 1000 on P2)");
+		const primaryMultiRef = multiRefRows.find((r) => r.id === multiBody.refundPaymentId);
+		const secondMultiRef = multiRefRows.find((r) => r.clientMutationId === `${multiIdem}:fifo:1`);
+		assert.equal(primaryMultiRef?.parentPaymentId, PAY_MULTI_1, "First FIFO slice (5000) must link to P1, never P2");
+		assert.equal(primaryMultiRef?.amountKopecks, -500_000n);
+		assert.equal(secondMultiRef?.parentPaymentId, PAY_MULTI_2, "Second FIFO slice (1000) must link to P2");
+		assert.equal(secondMultiRef?.amountKopecks, -100_000n);
+		assert.equal(p1Row?.status, "refunded", "P1 must flip refunded when fully consumed by FIFO 5000 slice");
+		assert.equal(p2Row?.status, "paid", "P2 must remain paid with 4000 remaining after 1000 FIFO slice");
 
 		// 3d. Concurrent double-refund race (2 x 1000 RUB on 1000 RUB payment) -> 1 succeeds, 1 rejected 400 OverRefundForbidden
 		const [race1, race2] = await Promise.all([

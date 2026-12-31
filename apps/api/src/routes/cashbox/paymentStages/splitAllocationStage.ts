@@ -71,8 +71,15 @@ export async function processSplitAllocationStage(
 			requiredBonusKopecks +
 			requiredCertificateKopecks +
 			requiredDmsKopecks;
+		const hasExplicitPrimaryTender =
+			body.cashAmountKopecks !== undefined ||
+			body.cashAmountRub !== undefined ||
+			body.electronicAmountKopecks !== undefined ||
+			body.electronicAmountRub !== undefined ||
+			body.sbpAmountKopecks !== undefined ||
+			body.sbpAmountRub !== undefined;
 		const defaultMethodRemainderKop =
-			totalKopecks > nonCashOffsetKop
+			!hasExplicitPrimaryTender && totalKopecks > nonCashOffsetKop
 				? requireSafeKopecksNumber(
 						totalKopecks - nonCashOffsetKop,
 						"defaultMethodRemainderKop",
@@ -109,11 +116,37 @@ export async function processSplitAllocationStage(
 				: 0n
 			: totalKopecks;
 
+	let personalDepositKop = 0n;
+	let familyDepositKop = 0n;
+	if (
+		ctx.requiredPersonalDepositKopecks !== undefined ||
+		ctx.requiredFamilyDepositKopecks !== undefined
+	) {
+		personalDepositKop = ctx.requiredPersonalDepositKopecks ?? 0n;
+		familyDepositKop = ctx.requiredFamilyDepositKopecks ?? 0n;
+		if (
+			personalDepositKop > 0n &&
+			familyDepositKop === 0n &&
+			ctx.lockedFamilyGroup &&
+			!ctx.isPersonalDepositSpend
+		) {
+			familyDepositKop = personalDepositKop;
+			personalDepositKop = 0n;
+		}
+	} else if (requiredDepositKopecks > 0n) {
+		if (ctx.isPersonalDepositSpend || !ctx.lockedFamilyGroup) {
+			personalDepositKop = requiredDepositKopecks;
+		} else {
+			familyDepositKop = requiredDepositKopecks;
+		}
+	}
+
 	const splitTenderCount =
 		(resolvedCashKop > 0 ? 1 : 0) +
 		(resolvedCardKop > 0 ? 1 : 0) +
 		(resolvedSbpKop > 0 ? 1 : 0) +
-		(requiredDepositKopecks > 0n ? 1 : 0) +
+		(personalDepositKop > 0n ? 1 : 0) +
+		(familyDepositKop > 0n ? 1 : 0) +
 		(requiredBonusKopecks > 0n ? 1 : 0) +
 		(requiredCertificateKopecks > 0n ? 1 : 0) +
 		(requiredDmsKopecks > 0n ? 1 : 0);
@@ -137,6 +170,7 @@ export async function processSplitAllocationStage(
 		let sbpPayment: typeof payments.$inferSelect | undefined;
 		let cashPayment: typeof payments.$inferSelect | undefined;
 		let depositPayment: typeof payments.$inferSelect | undefined;
+		let familyDepositPayment: typeof payments.$inferSelect | undefined;
 		let bonusPayment: typeof payments.$inferSelect | undefined;
 		let certPayment: typeof payments.$inferSelect | undefined;
 		let dmsPayment: typeof payments.$inferSelect | undefined;
@@ -225,12 +259,10 @@ export async function processSplitAllocationStage(
 			cashPayment = cp;
 		}
 
-		if (requiredDepositKopecks > 0n) {
-			const isPersonalAdvanceSpend =
-				ctx.isPersonalDepositSpend || !ctx.lockedFamilyGroup;
-			const requiredDepositKopNum = requireSafeKopecksNumber(
-				requiredDepositKopecks,
-				"requiredDepositKopecks",
+		if (personalDepositKop > 0n) {
+			const personalDepositKopNum = requireSafeKopecksNumber(
+				personalDepositKop,
+				"requiredPersonalDepositKopecks",
 			);
 			const [dp] = await tx
 				.insert(payments)
@@ -241,31 +273,21 @@ export async function processSplitAllocationStage(
 					documentId: targetDocId,
 					invoiceId: targetInvoiceId,
 					clientMutationId: effectiveMutationId ? `${effectiveMutationId}:deposit` : null,
-					amountKopecks: requiredDepositKopecks,
-					method: isPersonalAdvanceSpend ? "other" : "family_wallet",
+					amountKopecks: personalDepositKop,
+					method: "other",
 					status: "paid",
 					paidAt: effectivePaidAt,
 					fiscalReceiptNumber: receiptNumber,
 					fiscalReceiptIssuedAt: issuedAt,
-					fiscalReceipt: isPersonalAdvanceSpend
-						? {
-								operationType: "income" as const,
-								calculationMethod: "advance_offset" as const,
-								calculationSubject: "payment" as const,
-								advancePaymentRub: kopecksToRubles(requiredDepositKopNum),
-								advanceOffsetKopecks: requiredDepositKopNum,
-								depositKopecks: requiredDepositKopNum,
-								isPersonalAdvanceOffset: true,
-							}
-						: {
-								operationType: "income" as const,
-								calculationMethod: "full_payment" as const,
-								calculationSubject: "payment" as const,
-								advancePaymentRub: kopecksToRubles(requiredDepositKopNum),
-								advanceOffsetKopecks: requiredDepositKopNum,
-								depositKopecks: requiredDepositKopNum,
-								isFamilyWallet: true,
-							},
+					fiscalReceipt: {
+						operationType: "income" as const,
+						calculationMethod: "advance_offset" as const,
+						calculationSubject: "payment" as const,
+						advancePaymentRub: kopecksToRubles(personalDepositKopNum),
+						advanceOffsetKopecks: personalDepositKopNum,
+						depositKopecks: personalDepositKopNum,
+						isPersonalAdvanceOffset: true,
+					},
 					payerFullName: body.payerFullName || null,
 					payerInn: body.payerInn || body.buyerInn || null,
 					payerBirthDate: body.payerBirthDate || null,
@@ -273,13 +295,55 @@ export async function processSplitAllocationStage(
 					payerRelationship: body.payerRelationship || null,
 					taxDeductionCode: effectiveTaxCode,
 					note: body.note
-						? `${body.note} (${isPersonalAdvanceSpend ? "личный аванс" : "депозит"})`
-						: isPersonalAdvanceSpend
-							? "Сплит-оплата (личный аванс)"
-							: "Сплит-оплата (семейный депозит)",
+						? `${body.note} (личный аванс)`
+						: "Сплит-оплата (личный аванс)",
 				})
 				.returning();
 			depositPayment = dp;
+		}
+
+		if (familyDepositKop > 0n) {
+			const familyDepositKopNum = requireSafeKopecksNumber(
+				familyDepositKop,
+				"requiredFamilyDepositKopecks",
+			);
+			const familyMutationSuffix = personalDepositKop > 0n ? ":family_wallet" : ":deposit";
+			const [fp] = await tx
+				.insert(payments)
+				.values({
+					organizationId: orgId,
+					patientId: resolvedPatientId,
+					visitId: effectiveVisitId,
+					documentId: targetDocId,
+					invoiceId: targetInvoiceId,
+					clientMutationId: effectiveMutationId ? `${effectiveMutationId}${familyMutationSuffix}` : null,
+					amountKopecks: familyDepositKop,
+					method: "family_wallet",
+					status: "paid",
+					paidAt: effectivePaidAt,
+					fiscalReceiptNumber: receiptNumber,
+					fiscalReceiptIssuedAt: issuedAt,
+					fiscalReceipt: {
+						operationType: "income" as const,
+						calculationMethod: "full_payment" as const,
+						calculationSubject: "payment" as const,
+						advancePaymentRub: kopecksToRubles(familyDepositKopNum),
+						advanceOffsetKopecks: familyDepositKopNum,
+						depositKopecks: familyDepositKopNum,
+						isFamilyWallet: true,
+					},
+					payerFullName: body.payerFullName || null,
+					payerInn: body.payerInn || body.buyerInn || null,
+					payerBirthDate: body.payerBirthDate || null,
+					payerIdentityDocument: body.payerIdentityDocument || null,
+					payerRelationship: body.payerRelationship || null,
+					taxDeductionCode: effectiveTaxCode,
+					note: body.note
+						? `${body.note} (депозит)`
+						: "Сплит-оплата (семейный депозит)",
+				})
+				.returning();
+			familyDepositPayment = fp;
 		}
 
 		if (requiredBonusKopecks > 0n) {
@@ -384,6 +448,7 @@ export async function processSplitAllocationStage(
 			sbpPayment,
 			cashPayment,
 			depositPayment,
+			familyDepositPayment,
 			bonusPayment,
 			certPayment,
 			dmsPayment,
@@ -396,6 +461,7 @@ export async function processSplitAllocationStage(
 			sbpPayment ||
 			cashPayment ||
 			depositPayment ||
+			familyDepositPayment ||
 			bonusPayment ||
 			certPayment ||
 			dmsPayment;

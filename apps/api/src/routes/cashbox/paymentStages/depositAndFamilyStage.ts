@@ -46,6 +46,43 @@ export async function processDepositAndFamilyStage(
 		patientName,
 	} = ctx;
 
+	const explicitFamilySplit =
+		Array.isArray(body.splitTenders) &&
+		body.splitTenders.some((t) => {
+			const raw = t.method.trim().toLowerCase();
+			return (
+				raw === "family_wallet" ||
+				raw === "family_balance" ||
+				raw === "family_deposit" ||
+				raw === "family" ||
+				raw === "семейный" ||
+				raw === "семейный_баланс" ||
+				raw === "семейный_депозит"
+			);
+		});
+	const isExplicitFamilyTarget =
+		Boolean(body.familyGroupId) ||
+		body.method === "family_wallet" ||
+		(body.familyDepositAmountKopecks ?? 0) > 0 ||
+		(body.familyDepositAmountRub ?? 0) > 0 ||
+		explicitFamilySplit;
+
+	let personalReqKop = 0n;
+	let familyReqKop = 0n;
+	if (
+		ctx.requiredPersonalDepositKopecks !== undefined ||
+		ctx.requiredFamilyDepositKopecks !== undefined
+	) {
+		personalReqKop = ctx.requiredPersonalDepositKopecks ?? 0n;
+		familyReqKop = ctx.requiredFamilyDepositKopecks ?? 0n;
+	} else if (requiredDepositKopecks > 0n) {
+		if (isExplicitFamilyTarget) {
+			familyReqKop = requiredDepositKopecks;
+		} else {
+			personalReqKop = requiredDepositKopecks;
+		}
+	}
+
 	// [S12-02] id unallocated-tagging, созданного этим же платежом выше: гард обязан
 	// считать доступный аванс БЕЗ него, иначе депозит оплачивает сам себя
 	let selfTopupTaggingId: string | null = null;
@@ -67,12 +104,10 @@ export async function processDepositAndFamilyStage(
 
 			ctx.lockedTopupFamilyGroup = fg;
 			ctx.topupPrevBalKop = resolveFamilyBalanceKopecks(fg);
-			// [C2b] Клэмп (зеркало персонального S12-02, образец — advanceDebitOp.ts):
-			// если этим же платежом часть суммы уходит на списание с семейного баланса
-			// (requiredDepositKopecks), кредитуется только остаток — иначе семейный
-			// кошелёк оплатил бы сам себя собственным только что созданным кредитом.
+			// [C2b] Клэмп (зеркало персонального S12-02): кредитуется только остаток
+			// за вычетом семейного списания текущего платежа.
 			const selfFamilySpendKop =
-				requiredDepositKopecks > 0n && patientRow ? requiredDepositKopecks : 0n;
+				familyReqKop > 0n && patientRow ? familyReqKop : 0n;
 			const topupCreditKop =
 				totalKopecks > selfFamilySpendKop
 					? totalKopecks - selfFamilySpendKop
@@ -100,12 +135,10 @@ export async function processDepositAndFamilyStage(
 				});
 			});
 		} else if (resolvedPatientId) {
-			// [S12-02] Клэмп (образец — advanceDebitOp.ts): если этим же платежом часть
-			// суммы уходит на списание с депозита (requiredDepositKopecks), в unallocated
-			// пополнение попадает только остаток — иначе депозит оплатил бы сам себя.
+			// [S12-02] Клэмп: в unallocated попадает только остаток за вычетом личного списания.
 			const topupKopecks =
-				totalKopecks > requiredDepositKopecks
-					? totalKopecks - requiredDepositKopecks
+				totalKopecks > personalReqKop
+					? totalKopecks - personalReqKop
 					: 0n;
 			if (topupKopecks > 0n) {
 				const [insertedTagging] = await tx
@@ -125,56 +158,38 @@ export async function processDepositAndFamilyStage(
 		}
 	}
 
-	// 2. Списание с депозита / семейного баланса
-	if (requiredDepositKopecks > 0n && patientRow) {
-		const explicitFamilySplit =
-			Array.isArray(body.splitTenders) &&
-			body.splitTenders.some((t) => {
-				const raw = t.method.trim().toLowerCase();
-				return (
-					raw === "family_wallet" ||
-					raw === "family_balance" ||
-					raw === "family_deposit" ||
-					raw === "family" ||
-					raw === "семейный" ||
-					raw === "семейный_баланс" ||
-					raw === "семейный_депозит"
-				);
-			});
-		const isExplicitFamilyTarget =
-			Boolean(body.familyGroupId) ||
-			body.method === "family_wallet" ||
-			(body.familyDepositAmountKopecks ?? 0) > 0 ||
-			(body.familyDepositAmountRub ?? 0) > 0 ||
-			explicitFamilySplit;
+	// 2. Списание с личного депозита и/или семейного баланса (строго раздельные суммы)
+	if ((personalReqKop > 0n || familyReqKop > 0n) && patientRow) {
+		let effectivePersonalReqKop = personalReqKop;
+		let effectiveFamilyReqKop = familyReqKop;
 
-		// Сначала проверяем личные размеченные авансы пациента (P0-2: личный депозит не перехватывается семейным пулом)
-		const lockedAdvanceRows = isExplicitFamilyTarget
-			? []
-			: await tx
-					.select()
-					.from(advanceDepositTaggings)
-					.where(
-						and(
-							eq(advanceDepositTaggings.organizationId, orgId),
-							or(
-								eq(advanceDepositTaggings.patientId, resolvedPatientId),
-								and(
-									isNull(advanceDepositTaggings.patientId),
-									eq(advanceDepositTaggings.patientName, patientRow.fullName || ""),
+		// 2a. Блокируем личные размеченные авансы пациента (если есть личное списание)
+		const lockedAdvanceRows =
+			effectivePersonalReqKop > 0n
+				? await tx
+						.select()
+						.from(advanceDepositTaggings)
+						.where(
+							and(
+								eq(advanceDepositTaggings.organizationId, orgId),
+								or(
+									eq(advanceDepositTaggings.patientId, resolvedPatientId),
+									and(
+										isNull(advanceDepositTaggings.patientId),
+										eq(advanceDepositTaggings.patientName, patientRow.fullName || ""),
+									),
 								),
+								inArray(advanceDepositTaggings.allocationStatus, [
+									"unallocated",
+									"pinned",
+								]),
 							),
-							inArray(advanceDepositTaggings.allocationStatus, [
-								"unallocated",
-								"pinned",
-							]),
-						),
-					)
-					.orderBy(asc(advanceDepositTaggings.id))
-					.for("update");
+						)
+						.orderBy(asc(advanceDepositTaggings.id))
+						.for("update")
+				: [];
 
-		// [S12-02] Гард считает available без только что созданного unallocated-tagging:
-		// он ещё не «деньги пациента», пока не списана его депозитная часть платежа
+		// [S12-02] Гард считает available без только что созданного unallocated-tagging
 		const preloadAdvanceRows = selfTopupTaggingId
 			? lockedAdvanceRows.filter((adv) => adv.id !== selfTopupTaggingId)
 			: lockedAdvanceRows;
@@ -184,20 +199,23 @@ export async function processDepositAndFamilyStage(
 			preloadAdvanceTotalKop += BigInt(adv.depositAmountKopecks ?? 0);
 		}
 
+		// Legacy compatibility: when ONLY personal deposit was requested (no explicit family split),
+		// personal advances are empty, and patient belongs to a funded family group.
+		let allowLegacyFamilyFallback = false;
 		let targetFamilyGroupId: string | null = null;
-		if (isExplicitFamilyTarget) {
+		if (effectiveFamilyReqKop > 0n) {
 			targetFamilyGroupId = body.familyGroupId || patientRow.familyGroupId || null;
-		} else if (preloadAdvanceTotalKop <= 0n && patientRow.familyGroupId) {
-			// Legacy/split compatibility: when personal advance is empty and patient belongs to family group
+		} else if (
+			effectivePersonalReqKop > 0n &&
+			!isExplicitFamilyTarget &&
+			preloadAdvanceTotalKop <= 0n &&
+			patientRow.familyGroupId
+		) {
+			allowLegacyFamilyFallback = true;
 			targetFamilyGroupId = patientRow.familyGroupId;
 		}
 
-		if (
-			!targetFamilyGroupId &&
-			(body.method === "family_wallet" ||
-				body.familyDepositAmountRub ||
-				body.familyDepositAmountKopecks)
-		) {
+		if (!targetFamilyGroupId && effectiveFamilyReqKop > 0n) {
 			const [relHead] = await tx
 				.select({ familyGroupId: familyGroups.id })
 				.from(patientRelationships)
@@ -245,144 +263,36 @@ export async function processDepositAndFamilyStage(
 				.limit(1);
 			if (fg) {
 				const fgBalanceKop = resolveFamilyBalanceKopecks(fg);
-				// Если семейная группа выбрана неявно (фолбэк), не перехватываем пустым семейным пулом с 0 ₽ личный депозит
-				if (isExplicitFamilyTarget || fgBalanceKop > 0n) {
+				if (effectiveFamilyReqKop > 0n) {
 					lockedFamilyGroup = fg;
+				} else if (allowLegacyFamilyFallback && fgBalanceKop > 0n) {
+					lockedFamilyGroup = fg;
+					effectiveFamilyReqKop = effectivePersonalReqKop;
+					effectivePersonalReqKop = 0n;
 				}
 			}
 		}
 
-		if (
-			!lockedFamilyGroup &&
-			(body.method === "family_wallet" ||
-				body.familyDepositAmountRub ||
-				body.familyDepositAmountKopecks)
-		) {
+		if (!lockedFamilyGroup && effectiveFamilyReqKop > 0n) {
 			return { failure: { kind: "family_wallet_not_found" } };
 		}
 
 		ctx.lockedFamilyGroup = lockedFamilyGroup;
-		ctx.isPersonalDepositSpend = !lockedFamilyGroup;
+		ctx.isPersonalDepositSpend = effectivePersonalReqKop > 0n && effectiveFamilyReqKop === 0n;
 		const familyBalanceKop = lockedFamilyGroup
 			? resolveFamilyBalanceKopecks(lockedFamilyGroup)
 			: 0n;
 		ctx.familyBalanceKop = familyBalanceKop;
-		// [C2b] Гард считает доступный семейный баланс БЕЗ кредита текущего платежа:
-		// баланс строки уже включает записанный выше топап этого же платежа, а он ещё
-		// не «деньги семьи», пока не списана его платежная часть
 		const guardAvailableKop =
 			lockedFamilyGroup && ctx.lockedTopupFamilyGroup?.id === lockedFamilyGroup.id
 				? ctx.topupPrevBalKop
 				: familyBalanceKop;
 
-		// Изоляция балансов (ROT-002): семейный депозит и личный аванс строго изолированы
-		if (lockedFamilyGroup) {
-			ctx.advanceRows = [];
-			const effectiveOwnerId =
-				lockedFamilyGroup.headPatientId ||
-				lockedFamilyGroup.primaryPatientId ||
-				(patientRow?.familyGroupId === lockedFamilyGroup.id ? resolvedPatientId : null);
-
-			try {
-				await verifyFamilySpendAuthorization({
-					tx,
-					organizationId: orgId,
-					family: {
-						...lockedFamilyGroup,
-						headPatientId: effectiveOwnerId,
-						balance: kopecksToNumericString(guardAvailableKop),
-						balanceKopecks: guardAvailableKop,
-					},
-					patientId: resolvedPatientId,
-					debitKopecks: requireSafeKopecksNumber(
-						requiredDepositKopecks,
-						"requiredDepositKopecks",
-					),
-				});
-			} catch (err) {
-				if (err instanceof FamilyWalletError) {
-					if (err.statusCode === 402) {
-						return {
-							failure: {
-								kind: "insufficient_deposit",
-								availableRub: kopecksToNumericString(guardAvailableKop),
-								requiredRub: kopecksToNumericString(requiredDepositKopecks),
-								isFamilyWallet: true,
-							},
-						};
-					}
-					return {
-						failure: {
-							kind: "unauthorized_family_spend",
-							reason: err.message,
-						},
-					};
-				}
-				throw err;
-			}
-
-			if (guardAvailableKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(guardAvailableKop);
-				const requiredRub = kopecksToNumericString(requiredDepositKopecks);
-				return {
-					failure: {
-						kind: "insufficient_deposit",
-						availableRub,
-						requiredRub,
-						isFamilyWallet: true,
-					},
-				};
-			}
-
-			const newFamilyBalKop = familyBalanceKop - requiredDepositKopecks;
-			const newFamilyBalStr = kopecksToNumericString(newFamilyBalKop);
-
-			const [updatedFamily] = await tx
-				.update(familyGroups)
-				.set({
-					balance: newFamilyBalStr,
-					balanceKopecks: newFamilyBalKop,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(familyGroups.id, lockedFamilyGroup.id),
-						eq(familyGroups.organizationId, orgId),
-					),
-				)
-				.returning({ id: familyGroups.id, balanceKopecks: familyGroups.balanceKopecks });
-
-			if (!updatedFamily || updatedFamily.balanceKopecks < 0n) {
-				return {
-					failure: {
-						kind: "insufficient_deposit",
-						availableRub: kopecksToNumericString(guardAvailableKop),
-						requiredRub: kopecksToNumericString(requiredDepositKopecks),
-						isFamilyWallet: true,
-					},
-				};
-			}
-
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "FAMILY_BALANCE_UPDATED",
-					payload: {
-						organizationId: orgId,
-						familyGroupId: lockedFamilyGroup.id,
-						balance: newFamilyBalStr,
-					},
-				});
-			});
-		} else {
-			const advanceRows = preloadAdvanceRows;
-			ctx.advanceRows = advanceRows;
-			const advanceTotalKop = preloadAdvanceTotalKop;
-
-			// Доступный личный аванс: при наличии размеченных записей — их точная сумма (без холостых SELECT по леджеру и без Promise.all на tx);
-			// иначе — подтверждённое сальдо переплаты по леджеру.
-			let personalAvailableKop: bigint;
-			if (advanceRows.length > 0) {
-				personalAvailableKop = advanceTotalKop;
+		// 2b. Валидируем личный аванс ДО любых списаний
+		let personalAvailableKop = 0n;
+		if (effectivePersonalReqKop > 0n) {
+			if (preloadAdvanceRows.length > 0) {
+				personalAvailableKop = preloadAdvanceTotalKop;
 			} else {
 				const patientCharges = await tx
 					.select({
@@ -449,24 +359,122 @@ export async function processDepositAndFamilyStage(
 				personalAvailableKop = ledgerOverpaidKop > 0n ? ledgerOverpaidKop : 0n;
 			}
 
-			if (personalAvailableKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(personalAvailableKop);
-				const requiredRub = kopecksToNumericString(requiredDepositKopecks);
+			if (personalAvailableKop < effectivePersonalReqKop) {
 				return {
 					failure: {
 						kind: "insufficient_deposit",
-						availableRub,
-						requiredRub,
-						isFamilyWallet: body.method === "family_wallet",
+						availableRub: kopecksToNumericString(personalAvailableKop),
+						requiredRub: kopecksToNumericString(effectivePersonalReqKop),
+						isFamilyWallet: false,
+					},
+				};
+			}
+		}
+
+		// 2c. Валидируем и списываем семейный баланс (если нужен)
+		if (effectiveFamilyReqKop > 0n && lockedFamilyGroup) {
+			const effectiveOwnerId =
+				lockedFamilyGroup.headPatientId ||
+				lockedFamilyGroup.primaryPatientId ||
+				(patientRow?.familyGroupId === lockedFamilyGroup.id ? resolvedPatientId : null);
+
+			try {
+				await verifyFamilySpendAuthorization({
+					tx,
+					organizationId: orgId,
+					family: {
+						...lockedFamilyGroup,
+						headPatientId: effectiveOwnerId,
+						balance: kopecksToNumericString(guardAvailableKop),
+						balanceKopecks: guardAvailableKop,
+					},
+					patientId: resolvedPatientId,
+					debitKopecks: requireSafeKopecksNumber(
+						effectiveFamilyReqKop,
+						"requiredFamilyDepositKopecks",
+					),
+				});
+			} catch (err) {
+				if (err instanceof FamilyWalletError) {
+					if (err.statusCode === 402) {
+						return {
+							failure: {
+								kind: "insufficient_deposit",
+								availableRub: kopecksToNumericString(guardAvailableKop),
+								requiredRub: kopecksToNumericString(effectiveFamilyReqKop),
+								isFamilyWallet: true,
+							},
+						};
+					}
+					return {
+						failure: {
+							kind: "unauthorized_family_spend",
+							reason: err.message,
+						},
+					};
+				}
+				throw err;
+			}
+
+			if (guardAvailableKop < effectiveFamilyReqKop) {
+				return {
+					failure: {
+						kind: "insufficient_deposit",
+						availableRub: kopecksToNumericString(guardAvailableKop),
+						requiredRub: kopecksToNumericString(effectiveFamilyReqKop),
+						isFamilyWallet: true,
 					},
 				};
 			}
 
-			// Пакетное FIFO-списание с размеченных авансов (N -> 1..2 SQL round-trips, без float round-trip)
-			let remainingToDeductKop = requiredDepositKopecks;
+			const newFamilyBalKop = familyBalanceKop - effectiveFamilyReqKop;
+			const newFamilyBalStr = kopecksToNumericString(newFamilyBalKop);
+
+			const [updatedFamily] = await tx
+				.update(familyGroups)
+				.set({
+					balance: newFamilyBalStr,
+					balanceKopecks: newFamilyBalKop,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(familyGroups.id, lockedFamilyGroup.id),
+						eq(familyGroups.organizationId, orgId),
+					),
+				)
+				.returning({ id: familyGroups.id, balanceKopecks: familyGroups.balanceKopecks });
+
+			if (!updatedFamily || updatedFamily.balanceKopecks < 0n) {
+				return {
+					failure: {
+						kind: "insufficient_deposit",
+						availableRub: kopecksToNumericString(guardAvailableKop),
+						requiredRub: kopecksToNumericString(effectiveFamilyReqKop),
+						isFamilyWallet: true,
+					},
+				};
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "FAMILY_BALANCE_UPDATED",
+					payload: {
+						organizationId: orgId,
+						familyGroupId: lockedFamilyGroup.id,
+						balance: newFamilyBalStr,
+					},
+				});
+			});
+		}
+
+		// 2d. Пакетное FIFO-списание с личных размеченных авансов (если нужно)
+		if (effectivePersonalReqKop > 0n) {
+			ctx.advanceRows = preloadAdvanceRows;
+			let remainingToDeductKop = effectivePersonalReqKop;
 			const fullySpentIds: string[] = [];
 			let partialUpdate: { id: string; nextAdvKop: bigint } | null = null;
-			for (const adv of advanceRows) {
+			for (const adv of preloadAdvanceRows) {
 				if (remainingToDeductKop <= 0n) break;
 				const advKop = BigInt(adv.depositAmountKopecks ?? 0);
 				if (advKop <= remainingToDeductKop) {
@@ -520,8 +528,9 @@ export async function processDepositAndFamilyStage(
 					taggedTargetName: `Зачёт аванса по леджеру (счёт ${body.invoiceId || "б/н"})`,
 					allocationStatus: "spent",
 				});
-				remainingToDeductKop = 0n;
 			}
+		} else {
+			ctx.advanceRows = [];
 		}
 	}
 

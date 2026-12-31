@@ -323,6 +323,8 @@ export interface PaymentProcessingContext {
 	totalKopecks: bigint;
 	amountRubNumber: number;
 	requiredDepositKopecks: bigint;
+	requiredPersonalDepositKopecks?: bigint | undefined;
+	requiredFamilyDepositKopecks?: bigint | undefined;
 	requiredBonusKopecks: bigint;
 	requiredCertificateKopecks: bigint;
 	certificateNumber?: string | undefined;
@@ -384,9 +386,11 @@ export interface PaymentProcessingContext {
 	// Кассы и смены
 	cashDeskBox?: typeof cashBoxes.$inferSelect | undefined;
 	cashlessBox?: typeof cashBoxes.$inferSelect | undefined;
+	sbpBox?: typeof cashBoxes.$inferSelect | undefined;
 	dmsBox?: typeof cashBoxes.$inferSelect | undefined;
 	cashDeskShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
 	cashlessShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
+	sbpShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
 	dmsShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
 
 	// Фискальная очередь и кэш имени кассира (54-ФЗ тег 1021, 1 SQL на платёж)

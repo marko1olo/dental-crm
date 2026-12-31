@@ -41,6 +41,11 @@ export type CashRefundTxResult =
 			readonly paymentId: string;
 	  }
 	| {
+			readonly kind: "invalid_payment_status";
+			readonly paymentId: string;
+			readonly status: string;
+	  }
+	| {
 			readonly kind: "invoice_not_found";
 			readonly invoiceId: string;
 	  }

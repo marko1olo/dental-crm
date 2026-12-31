@@ -3,8 +3,8 @@
  * Stage 1: Idempotent replay check & row-locked over-refund guards for payments/invoices.
  */
 
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
+import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { kopecksToNumericString } from "@dental/shared";
 import {
 	cashBoxes,
 	cashOperations,
@@ -13,6 +13,8 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import type { TenantDb } from "../../../db/rls.js";
+import { isNotVoidedOrCancelledInvoicePaymentSql } from "../../../db/paymentRefundSql.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import type { CashRefundTxResult } from "./types.js";
 
@@ -42,6 +44,7 @@ export async function checkCashRefundReplay(
 			and(
 				eq(payments.organizationId, orgId),
 				eq(payments.clientMutationId, effectiveMutationId),
+				lt(payments.amountKopecks, 0n),
 			),
 		)
 		.limit(1);
@@ -50,7 +53,7 @@ export async function checkCashRefundReplay(
 		return null;
 	}
 
-	const [opByMeta] = await tx
+	const [existingOp] = await tx
 		.select()
 		.from(cashOperations)
 		.where(
@@ -60,26 +63,6 @@ export async function checkCashRefundReplay(
 			),
 		)
 		.limit(1);
-
-	let existingOp = opByMeta;
-	if (!existingOp) {
-		const rawExistingNote = existingRefund.note || "";
-		const strippedExistingNote = rawExistingNote.replace(/\s*\[ref:[^\]]+\]$/, "");
-		const [opByNote] = await tx
-			.select()
-			.from(cashOperations)
-			.where(
-				and(
-					eq(cashOperations.organizationId, orgId),
-					or(
-						eq(cashOperations.reasonText, rawExistingNote),
-						eq(cashOperations.reasonText, strippedExistingNote),
-					),
-				),
-			)
-			.limit(1);
-		existingOp = opByNote;
-	}
 
 	const replayBoxId = existingOp?.cashBoxId || requestedCashBoxId;
 	let currentBox: typeof cashBoxes.$inferSelect | undefined;
@@ -113,9 +96,17 @@ export async function checkCashRefundReplay(
 	};
 }
 
+export interface RefundPaymentAllocation {
+	readonly payment: typeof payments.$inferSelect;
+	readonly amountKopecks: bigint;
+	readonly priorRefundedKopecks: bigint;
+	readonly originalKopecks: bigint;
+}
+
 export interface LockedRefundTargets {
 	readonly linkedPayment: typeof payments.$inferSelect | undefined;
 	readonly inferredPayment: typeof payments.$inferSelect | undefined;
+	readonly inferredAllocations: readonly RefundPaymentAllocation[];
 	readonly linkedInvoice: typeof patientInvoices.$inferSelect | undefined;
 }
 
@@ -144,6 +135,12 @@ export async function lockAndValidateRefundTargets(
 			return {
 				ok: false,
 				failure: { kind: "payment_not_found", paymentId },
+			};
+		}
+		if (p.status !== "paid" && p.status !== "refunded") {
+			return {
+				ok: false,
+				failure: { kind: "invalid_payment_status", paymentId, status: p.status },
 			};
 		}
 		linkedPayment = p;
@@ -223,6 +220,7 @@ export async function lockAndValidateRefundTargets(
 
 	let linkedInvoice: typeof patientInvoices.$inferSelect | undefined;
 	let inferredPayment: typeof payments.$inferSelect | undefined;
+	const inferredAllocations: RefundPaymentAllocation[] = [];
 	const targetInvoiceId =
 		invoiceId || linkedPayment?.invoiceId || linkedPayment?.documentId;
 	if (targetInvoiceId) {
@@ -245,6 +243,7 @@ export async function lockAndValidateRefundTargets(
 			linkedInvoice = inv;
 
 			const invoiceLinkCond = sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`;
+			const MAX_INVOICE_PAYMENT_ROWS = 500;
 			const paidRows = await tx
 				.select()
 				.from(payments)
@@ -252,6 +251,8 @@ export async function lockAndValidateRefundTargets(
 					and(
 						eq(payments.organizationId, orgId),
 						invoiceLinkCond,
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 						or(
 							eq(payments.status, "paid"),
 							and(
@@ -262,9 +263,13 @@ export async function lockAndValidateRefundTargets(
 						sql`${payments.amountKopecks} > 0`,
 					),
 				)
-				.orderBy(desc(payments.paidAt), desc(payments.createdAt));
+				.orderBy(asc(payments.paidAt), asc(payments.createdAt), asc(payments.id))
+				.limit(MAX_INVOICE_PAYMENT_ROWS);
 			const refundRows = await tx
 				.select({
+					id: payments.id,
+					parentPaymentId: payments.parentPaymentId,
+					note: payments.note,
 					amountKopecks: payments.amountKopecks,
 				})
 				.from(payments)
@@ -272,6 +277,8 @@ export async function lockAndValidateRefundTargets(
 					and(
 						eq(payments.organizationId, orgId),
 						invoiceLinkCond,
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 						or(
 							sql`${payments.amountKopecks} < 0`,
 							and(
@@ -280,9 +287,17 @@ export async function lockAndValidateRefundTargets(
 							),
 						),
 					),
+				)
+				.orderBy(asc(payments.createdAt), asc(payments.id))
+				.limit(MAX_INVOICE_PAYMENT_ROWS);
+
+			if (
+				paidRows.length >= MAX_INVOICE_PAYMENT_ROWS ||
+				refundRows.length >= MAX_INVOICE_PAYMENT_ROWS
+			) {
+				throw new RangeError(
+					`INVOICE_PAYMENT_HISTORY_LIMIT_EXCEEDED: invoice ${linkedInvoice.id} exceeds ${MAX_INVOICE_PAYMENT_ROWS} payment/refund rows`,
 				);
-			if (!linkedPayment && paidRows.length > 0) {
-				inferredPayment = paidRows[0];
 			}
 
 			const invoiceTotalKop = resolveInvoiceTotalKopecks(linkedInvoice);
@@ -318,11 +333,137 @@ export async function lockAndValidateRefundTargets(
 					},
 				};
 			}
+
+			// FIFO attribution across paid invoice rows considering prior refunds per payment
+			if (!linkedPayment && paidRows.length > 0) {
+				const paidIdList = paidRows.map((r) => r.id);
+				const paidIdSet = new Set(paidIdList);
+				const refundedByPaymentId = new Map<string, bigint>();
+				const countedRefundIds = new Set<string>();
+				let unattributedRefundKop = 0n;
+
+				const addAttributedRefund = (targetPayId: string, absKop: bigint) => {
+					refundedByPaymentId.set(
+						targetPayId,
+						(refundedByPaymentId.get(targetPayId) ?? 0n) + absKop,
+					);
+				};
+
+				for (const refRow of refundRows) {
+					const rawVal = resolveSignedPaymentKopecks(refRow);
+					const absKop = rawVal < 0n ? -rawVal : rawVal;
+					if (absKop <= 0n) continue;
+					if (refRow.parentPaymentId && paidIdSet.has(refRow.parentPaymentId)) {
+						countedRefundIds.add(refRow.id);
+						addAttributedRefund(refRow.parentPaymentId, absKop);
+						continue;
+					}
+					const noteStr = refRow.note ?? "";
+					const matchedPaid = paidRows.find((p) => noteStr.includes(`[ref:${p.id}]`));
+					if (matchedPaid) {
+						countedRefundIds.add(refRow.id);
+						addAttributedRefund(matchedPaid.id, absKop);
+					}
+				}
+
+				// Match any refunds linked only via fiscal_receipt_queue.payload_json->>'originalPaymentId'
+				const fiscalLinks = await tx
+					.select({
+						paymentId: fiscalReceiptQueue.paymentId,
+						originalPaymentId: sql<string | null>`${fiscalReceiptQueue.payloadJson}->>'originalPaymentId'`,
+					})
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.organizationId, orgId),
+							inArray(
+								sql`${fiscalReceiptQueue.payloadJson}->>'originalPaymentId'`,
+								paidIdList,
+							),
+						),
+					)
+					.limit(MAX_INVOICE_PAYMENT_ROWS);
+				const missingFiscalRefundIds = fiscalLinks
+					.map((r) => r.paymentId)
+					.filter((id): id is string => typeof id === "string" && id.length > 0 && !countedRefundIds.has(id));
+				const refundAmountById = new Map<string, bigint>();
+				for (const r of refundRows) {
+					const rawVal = resolveSignedPaymentKopecks(r);
+					refundAmountById.set(r.id, rawVal < 0n ? -rawVal : rawVal);
+				}
+				const extraFiscalIds = missingFiscalRefundIds.filter((id) => !refundAmountById.has(id));
+				if (extraFiscalIds.length > 0) {
+					const extraRows = await tx
+						.select({ id: payments.id, amountKopecks: payments.amountKopecks })
+						.from(payments)
+						.where(
+							and(
+								eq(payments.organizationId, orgId),
+								inArray(payments.id, extraFiscalIds),
+								lt(payments.amountKopecks, 0n),
+							),
+						)
+						.limit(extraFiscalIds.length);
+					for (const er of extraRows) {
+						const rawVal = resolveSignedPaymentKopecks(er);
+						if (rawVal < 0n) refundAmountById.set(er.id, -rawVal);
+					}
+				}
+				for (const link of fiscalLinks) {
+					if (!link.paymentId || !link.originalPaymentId) continue;
+					if (countedRefundIds.has(link.paymentId) || !paidIdSet.has(link.originalPaymentId)) continue;
+					const absKop = refundAmountById.get(link.paymentId) ?? 0n;
+					if (absKop > 0n) {
+						countedRefundIds.add(link.paymentId);
+						addAttributedRefund(link.originalPaymentId, absKop);
+					}
+				}
+
+				for (const refRow of refundRows) {
+					if (countedRefundIds.has(refRow.id)) continue;
+					const rawVal = resolveSignedPaymentKopecks(refRow);
+					const absKop = rawVal < 0n ? -rawVal : rawVal;
+					if (absKop > 0n) unattributedRefundKop += absKop;
+				}
+
+				// Compute FIFO remaining balances per paid row, deducting any unattributed refunds FIFO first
+				const fifoRemainders = paidRows.map((row) => {
+					const origKop = resolveSignedPaymentKopecks(row);
+					const priorAttrKop = refundedByPaymentId.get(row.id) ?? 0n;
+					let remKop =
+						row.status === "paid" && origKop > priorAttrKop
+							? origKop - priorAttrKop
+							: 0n;
+					let priorTotalKop = priorAttrKop;
+					if (unattributedRefundKop > 0n && remKop > 0n) {
+						const consume = unattributedRefundKop < remKop ? unattributedRefundKop : remKop;
+						remKop -= consume;
+						priorTotalKop += consume;
+						unattributedRefundKop -= consume;
+					}
+					return { row, origKop, priorTotalKop, remKop };
+				});
+
+				let toAllocateKop = BigInt(refundKop);
+				for (const entry of fifoRemainders) {
+					if (toAllocateKop <= 0n) break;
+					if (entry.remKop <= 0n) continue;
+					const takeKop = toAllocateKop < entry.remKop ? toAllocateKop : entry.remKop;
+					inferredAllocations.push({
+						payment: entry.row,
+						amountKopecks: takeKop,
+						priorRefundedKopecks: entry.priorTotalKop,
+						originalKopecks: entry.origKop,
+					});
+					toAllocateKop -= takeKop;
+				}
+				inferredPayment = inferredAllocations[0]?.payment;
+			}
 		}
 	}
 
 	return {
 		ok: true,
-		targets: { linkedPayment, inferredPayment, linkedInvoice },
+		targets: { linkedPayment, inferredPayment, inferredAllocations, linkedInvoice },
 	};
 }
