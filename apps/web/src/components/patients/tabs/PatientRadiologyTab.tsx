@@ -55,9 +55,9 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 					<span className="text-xs font-semibold">Загружаем снимки пациента</span>
 				</div>
 			) : logic.error ? (
-				<div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3">
+				<div className="p-4 rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] text-[var(--bad-fg)] text-xs flex items-center justify-between gap-3">
 					<div className="flex items-center gap-2">
-						<AlertCircle className="w-4 h-4 shrink-0" />
+						<AlertCircle className="w-4 h-4 text-current shrink-0" />
 						<span>{logic.error}</span>
 					</div>
 					<DenteButton
@@ -65,7 +65,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={logic.loadPatientStudies}
-						className="border-rose-500/30 hover:bg-rose-500/20"
+						className="border-[var(--bad-line)]! hover:bg-[var(--bad-bg)]!"
 					>
 						Повторить
 					</DenteButton>

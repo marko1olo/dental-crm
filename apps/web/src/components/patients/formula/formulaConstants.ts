@@ -23,9 +23,9 @@ export const ALL_DECIDUOUS_TEETH: readonly number[] = [
 export const WISDOM_TEETH: readonly number[] = [18, 28, 38, 48];
 
 export const STAMP_OPTIONS: readonly StampOption[] = [
-	{ state: "Healthy", label: "Норма (N)", colorClass: "bg-emerald-600 text-white" },
-	{ state: "Caries", label: "Кариес (C)", colorClass: "bg-rose-500 text-white" },
-	{ state: "Pulpitis", label: "Пульпит (P)", colorClass: "bg-amber-600 text-white" },
+	{ state: "Healthy", label: "Норма (N)", colorClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/70" },
+	{ state: "Caries", label: "Кариес (C)", colorClass: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/70" },
+	{ state: "Pulpitis", label: "Пульпит (P)", colorClass: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70" },
 	{ state: "Periodontitis", label: "Периодонтит (Pt)", colorClass: "bg-purple-600 text-white" },
 	{ state: "Filled", label: "Пломба (F)", colorClass: "bg-[var(--primary)] text-[var(--primary-fg)]" },
 	{ state: "Crown", label: "Коронка (Cr)", colorClass: "bg-blue-600 text-white" },

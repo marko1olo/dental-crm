@@ -99,7 +99,7 @@ export const DrawerScansAndMaterialsSection: React.FC<DrawerScansAndMaterialsSec
 			{visit.materialsDeducted && visit.materialsDeducted.length > 0 && (
 				<div className="space-y-2">
 					<div className="text-[11px] font-bold text-[var(--muted)] flex items-center gap-1.5">
-						<Package className="w-3.5 h-3.5 text-purple-500" />
+						<Package className="w-3.5 h-3.5 text-[var(--violet-700)] shrink-0" />
 						<span>Списанные материалы со склада</span>
 					</div>
 					<div className="flex flex-wrap gap-1.5">
@@ -114,8 +114,8 @@ export const DrawerScansAndMaterialsSection: React.FC<DrawerScansAndMaterialsSec
 			)}
 
 			{visit.warrantyUntil && (
-				<div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-					<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+				<div className="p-2.5 rounded-lg bg-[var(--ok-bg)] border border-[var(--ok-fg)]/40 text-[var(--ok-fg)] flex items-center gap-2">
+					<ShieldCheck className="w-4 h-4 text-current shrink-0" />
 					<span>Гарантийный период на реставрацию: <strong>до {visit.warrantyUntil}</strong></span>
 				</div>
 			)}

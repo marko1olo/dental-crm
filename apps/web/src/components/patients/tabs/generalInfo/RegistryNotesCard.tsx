@@ -30,7 +30,7 @@ export const RegistryNotesCard: React.FC<RegistryNotesCardProps> = ({
 					return (
 						<DenteButton
 							key={tag} type="button" variant="secondary" size="sm" aria-pressed={active}
-							className={`h-auto! min-h-[44px] sm:h-7! sm:min-h-[28px] text-[11px] px-2 font-semibold gap-1 ${
+							className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] text-[11px] px-2 font-semibold gap-1 ${
 								active ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-border)]! shadow-2xs font-bold" : ""
 							}`}
 							onClick={() => onToggleServiceTag(tag)} data-testid={`chip-service-tag-${tag}`} disabled={disabled}

@@ -51,12 +51,12 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => onDentitionModeChange(mode)}
-								className={`px-2.5 py-1 h-7 text-xs font-semibold rounded-md gap-1 ${
+								className={`px-2.5 py-1 h-auto! min-h-[44px] md:h-7! md:min-h-[28px] text-xs font-semibold rounded-md gap-1 ${
 									dentitionMode === mode
 										? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-2xs font-bold"
 										: "text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
-								leftIcon={mode === "pediatric" ? <ToothDeciduous className="w-3.5 h-3.5 text-amber-500" /> : undefined}
+								leftIcon={mode === "pediatric" ? <ToothDeciduous className="w-3.5 h-3.5 text-[var(--warn-fg)] shrink-0" /> : undefined}
 							>
 								<span>
 									{mode === "adult"
@@ -84,7 +84,7 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 						{dentitionMode === "pediatric" || kpuStats.isPediatricOnly ? (
 							<>
 								<span className="text-[var(--muted)]">кп:</span>
-								<span className="font-mono text-rose-500 font-extrabold">{kpuStats.primaryC ?? kpuStats.c}к</span>
+								<span className="font-mono text-[var(--bad-fg)] font-extrabold">{kpuStats.primaryC ?? kpuStats.c}к</span>
 								<span className="text-[var(--glass-border)]">•</span>
 								<span className="font-mono text-[var(--teal-text)] font-extrabold">{kpuStats.primaryP ?? kpuStats.p}п</span>
 								<span className="text-[var(--glass-border)]">=</span>
@@ -93,11 +93,11 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 						) : (
 							<>
 								<span className="text-[var(--muted)]">{kpuStats.isMixed ? "КПУ+кп:" : "КПУ:"}</span>
-								<span className="font-mono text-rose-500 font-extrabold">{kpuStats.c}К</span>
+								<span className="font-mono text-[var(--bad-fg)] font-extrabold">{kpuStats.c}К</span>
 								<span className="text-[var(--glass-border)]">•</span>
 								<span className="font-mono text-[var(--teal-text)] font-extrabold">{kpuStats.p}П</span>
 								<span className="text-[var(--glass-border)]">•</span>
-								<span className="font-mono text-slate-500 font-extrabold">{kpuStats.u}У</span>
+								<span className="font-mono text-[var(--muted)] font-extrabold">{kpuStats.u}У</span>
 								<span className="text-[var(--glass-border)]">=</span>
 								<span className="font-mono font-black text-[var(--ink)]">{kpuStats.total}</span>
 							</>
@@ -110,9 +110,9 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 						size="sm"
 						data-testid="btn-formula-mark-intact"
 						onClick={onMarkIntact}
-						className="border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 gap-1.5 whitespace-nowrap"
+						className="bg-[var(--paper)]! border-[var(--ok-fg)]/70! text-[var(--ok-fg)]! hover:bg-[var(--ok-bg)]! gap-1.5 whitespace-nowrap"
 						title="Физиологическая норма: отметить всю зубную формулу санированной (интактной)"
-						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" />}
 					>
 						<span>✓ Все интактны / норма</span>
 					</DenteButton>

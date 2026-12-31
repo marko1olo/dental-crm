@@ -53,40 +53,40 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 		>
 			<div className="flex flex-col gap-1 min-w-0">
 				<div className="flex items-center gap-2 flex-wrap">
-					<strong className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">{doc.title || kindLabel}</strong>
+					<strong className="text-xs sm:text-sm font-bold text-[var(--ink)] break-words">{doc.title || kindLabel}</strong>
 					{isDraft && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 inline-flex items-center gap-1" data-testid={`badge-requires-signature-${doc.id}`}>
-							<FileSignature size={11} />
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70 inline-flex items-center gap-1" data-testid={`badge-requires-signature-${doc.id}`}>
+							<FileSignature size={11} className="text-current shrink-0" />
 							<span>Требуется подпись</span>
 						</span>
 					)}
 					{isIssued && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 inline-flex items-center gap-1" data-testid={`badge-issued-${doc.id}`}>
-							<CheckCircle2 size={11} />
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/40 inline-flex items-center gap-1" data-testid={`badge-issued-${doc.id}`}>
+							<CheckCircle2 size={11} className="text-current shrink-0" />
 							<span>Выдан</span>
 						</span>
 					)}
 					{(isSignedSms || doc.signatureSvg || doc.signatureAttestation?.mode === "simple_electronic_signature") && (
 						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)] inline-flex items-center gap-1" data-testid={`badge-signed-pep-${doc.id}`}>
-							<CheckCircle2 size={11} />
+							<CheckCircle2 size={11} className="text-current shrink-0" />
 							<span>Подписано ПЭП</span>
 						</span>
 					)}
 					{hasUkeP && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 inline-flex items-center gap-1">
-							<ShieldCheck size={11} />
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/40 inline-flex items-center gap-1">
+							<ShieldCheck size={11} className="text-current shrink-0" />
 							<span>УКЭП</span>
 						</span>
 					)}
 					{isIssued && doc.issuedSnapshotSha256 && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 inline-flex items-center gap-1" data-testid={`badge-archive-${doc.id}`}>
-							<ShieldCheck size={11} />
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-[var(--violet-50)] text-[var(--violet-700)] border border-[var(--violet-200)] inline-flex items-center gap-1" data-testid={`badge-archive-${doc.id}`}>
+							<ShieldCheck size={11} className="text-current shrink-0" />
 							<span>Архив</span>
 						</span>
 					)}
 					{effectiveFrozenSha && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 inline-flex items-center gap-1" title={`Контрольная сумма: ${effectiveFrozenSha}`}>
-							<ShieldCheck size={11} />
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/40 inline-flex items-center gap-1" title={`Контрольная сумма: ${effectiveFrozenSha}`}>
+							<ShieldCheck size={11} className="text-current shrink-0" />
 							<span>Неизменяемый PDF</span>
 						</span>
 					)}

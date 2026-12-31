@@ -18,16 +18,16 @@ export const PatientSearchDuplicateHint: React.FC<PatientSearchDuplicateHintProp
 	return (
 		<div
 			data-testid="patient-search-duplicate-hint"
-			className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs flex flex-col gap-1.5 text-amber-900 dark:text-amber-100 animate-in fade-in duration-100"
+			className="p-2 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-fg)]/70 text-xs flex flex-col gap-1.5 text-[var(--warn-fg)] animate-in fade-in duration-100"
 		>
 			<div className="flex items-start gap-1.5">
-				<AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+				<AlertTriangle size={14} className="text-current shrink-0 mt-0.5" />
 				<div className="min-w-0 flex-1">
 					<p className="font-bold m-0 leading-tight">
 						Найден похожий пациент: {potentialDuplicate.patient.fullName}
 						{potentialDuplicate.patient.phone ? ` (${potentialDuplicate.patient.phone})` : ""}
 					</p>
-					<p className="m-0 text-[11px] text-[var(--muted)] leading-tight">
+					<p className="m-0 text-[11px] text-[var(--ink-2)] leading-tight">
 						{potentialDuplicate.explanation || "Возможен повторный ввод уже существующей карты"}
 					</p>
 				</div>

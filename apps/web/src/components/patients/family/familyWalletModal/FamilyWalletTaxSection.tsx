@@ -6,7 +6,7 @@
  * Соответствует Приказу ФНС России от 08.11.2023 № ЕА-7-11/824@ и ст. 219 НК РФ.
  */
 
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -79,6 +79,7 @@ function downloadXmlPayload(xmlContent: string, fileName: string) {
 		URL.revokeObjectURL(url);
 		showToast(`Файл ${fileName} выгружен для отправки в ФНС`, "success");
 	} catch (err) {
+		clientLogger.warn("[FamilyWalletTaxSection] XML download failed", err);
 		showToast("Не удалось сохранить файл XML", "error");
 	}
 }
@@ -227,6 +228,27 @@ export const FamilyWalletTaxSummaryCard: React.FC<FamilyWalletTaxSummaryCardProp
 	</div>
 );
 
+export interface FamilyTaxTotals {
+	readonly totalCode01: number;
+	readonly totalCode02: number;
+	readonly totalGrand: number;
+	readonly totalRefund13: number;
+}
+
+export function computeFamilyTaxTotals(
+	certificates: readonly Pick<
+		FamilyTaxCertificateItem,
+		"code01AmountRub" | "code02AmountRub" | "grandTotalRub" | "estimated13PercentRefundRub"
+	>[],
+): FamilyTaxTotals {
+	return {
+		totalCode01: kopecksToRubles(sumKopecks(certificates.map((c) => rublesToKopecks(c.code01AmountRub)))),
+		totalCode02: kopecksToRubles(sumKopecks(certificates.map((c) => rublesToKopecks(c.code02AmountRub)))),
+		totalGrand: kopecksToRubles(sumKopecks(certificates.map((c) => rublesToKopecks(c.grandTotalRub)))),
+		totalRefund13: kopecksToRubles(sumKopecks(certificates.map((c) => rublesToKopecks(c.estimated13PercentRefundRub)))),
+	};
+}
+
 export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 	React.memo(function FamilyWalletTaxSection({ familyData }) {
 		const clinicProfile = useAppStore((s) => s.clinicProfileDraft);
@@ -265,10 +287,10 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 			loadCertificates(selectedYear);
 		}, [loadCertificates, selectedYear]);
 
-		const totalCode01 = certificates.reduce((acc, c) => acc + c.code01AmountRub, 0);
-		const totalCode02 = certificates.reduce((acc, c) => acc + c.code02AmountRub, 0);
-		const totalGrand = certificates.reduce((acc, c) => acc + c.grandTotalRub, 0);
-		const totalRefund13 = certificates.reduce((acc, c) => acc + c.estimated13PercentRefundRub, 0);
+		const { totalCode01, totalCode02, totalGrand, totalRefund13 } = useMemo(
+			() => computeFamilyTaxTotals(certificates),
+			[certificates],
+		);
 
 		return (
 			<div className="flex flex-col gap-4" data-testid="family-wallet-tax-section">
@@ -331,9 +353,9 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 
 				{/* Error State */}
 				{!loading && error && (
-					<div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-300 flex items-center justify-between gap-3 text-xs">
+					<div className="p-4 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] flex items-center justify-between gap-3 text-xs">
 						<div className="flex items-center gap-2">
-							<AlertCircle className="w-4 h-4 shrink-0" />
+							<AlertCircle className="w-4 h-4 text-current shrink-0" />
 							<span>{error}</span>
 						</div>
 						<DenteButton
@@ -341,7 +363,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 							variant="secondary"
 							size="sm"
 							onClick={() => loadCertificates(selectedYear)}
-							className="border-rose-500/30 font-semibold text-xs"
+							className="border-[var(--bad-line)]! font-semibold text-xs"
 						>
 							Повторить
 						</DenteButton>
@@ -351,8 +373,8 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 				{/* Empty State */}
 				{!loading && !error && certificates.length === 0 && (
 					<div className="p-8 flex flex-col items-center justify-center text-center bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs">
-						<div className="w-12 h-12 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2">
-							<Users className="w-6 h-6" />
+						<div className="w-12 h-12 rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/70 flex items-center justify-center mb-2">
+							<Users className="w-6 h-6 text-current shrink-0" />
 						</div>
 						<h4 className="text-sm font-bold text-[var(--ink)] m-0">
 							Нет оплат за {selectedYear} год
@@ -395,7 +417,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 											<span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">
 												{cert.patientFullName}
 											</span>
-											<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-500/10 text-[var(--muted)] border border-[var(--line)]">
+											<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
 												{cert.kinshipNameRu}
 											</span>
 											<span className="text-[11px] font-mono text-[var(--teal-text)] font-semibold">
@@ -410,7 +432,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 											{cert.code02AmountRub > 0 && (
 												<>
 													<span>•</span>
-													<span className="font-semibold text-rose-600 dark:text-rose-400">
+													<span className="font-semibold text-[var(--bad-fg)]">
 														Код 02: {money(cert.code02AmountRub)}
 													</span>
 												</>

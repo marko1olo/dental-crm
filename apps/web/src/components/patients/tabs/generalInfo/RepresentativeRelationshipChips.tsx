@@ -43,7 +43,8 @@ export const RepresentativeRelationshipChips: React.FC<RepresentativeRelationshi
 							variant={isSelected ? "primary" : "secondary"}
 							size="sm"
 							data-testid={`chip-representative-${rep.code}`}
-							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
+							aria-pressed={isSelected}
+							className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
 								isSelected ? "shadow-2xs font-bold" : "hover:border-[var(--teal)]"
 							}`}
 							onClick={() => {

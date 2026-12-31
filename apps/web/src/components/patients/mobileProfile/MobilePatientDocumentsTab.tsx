@@ -31,7 +31,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 			title: "Информированное согласие на лечение",
 			desc: "Печать чистого бланка согласия для зоны ожидания",
 			icon: Shield,
-			iconBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+			iconBg: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30",
 			onClick: () => void printBlankMedicalConsent(patient),
 			testId: "mobile-doc-consent-btn",
 		},
@@ -39,7 +39,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 			title: "Справка для налогового вычета (13%)",
 			desc: "Справка об оплате медицинских услуг для налоговой (НДФЛ)",
 			icon: FileCheck,
-			iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
+			iconBg: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/30",
 			onClick: onOpenTaxModal,
 			testId: "mobile-doc-tax-btn",
 		},
@@ -47,7 +47,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 			title: "Печать медицинской карты",
 			desc: "Полный экспорт карты приёма в PDF / печать",
 			icon: Printer,
-			iconBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+			iconBg: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/30",
 			onClick: () => { if (typeof window !== "undefined") window.print(); },
 			testId: "mobile-doc-print-card-btn",
 		},
@@ -73,7 +73,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 						>
 							<div className="flex items-center gap-3 min-w-0 flex-1">
 								<div className={`w-10 h-10 rounded-xl ${item.iconBg} flex items-center justify-center shrink-0`}>
-									<Icon size={18} />
+									<Icon size={18} className="text-current shrink-0" />
 								</div>
 								<div className="min-w-0 flex-1">
 									<h4 className="text-xs font-bold text-[var(--ink)] m-0 leading-snug break-words whitespace-normal">{item.title}</h4>

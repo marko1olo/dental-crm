@@ -45,7 +45,7 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 							data-testid="btn-expand-allergy-chips"
 							onClick={() => setShowAllergyEditor((prev) => !prev)}
 							disabled={disabled}
-							className="min-h-[44px] sm:min-h-[28px] h-7 px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+							className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
 						>
 							<span>{showAllergyEditor ? "Свернуть" : "Указать аллергию"}</span>
 						</DenteButton>
@@ -58,7 +58,7 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 							data-testid="btn-somatic-healthy-norm"
 							onClick={handleApplyNormAction}
 							disabled={disabled}
-							className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-medium shadow-2xs gap-1.5 shrink-0"
+							className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2.5 text-xs font-medium shadow-2xs gap-1.5 shrink-0"
 							title="Зафиксировать физиологическую норму: соматически здоров"
 							leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 						>

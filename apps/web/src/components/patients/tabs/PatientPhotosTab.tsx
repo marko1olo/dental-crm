@@ -144,14 +144,14 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 			{/* Верхний тулбар действий */}
 			<div className="flex items-center justify-between flex-wrap gap-3 pb-2 border-b border-[var(--line-subtle)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<Camera className="w-5 h-5" />
 					</div>
 					<div>
 						<h3 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
 							<span>Клинический фотопротокол</span>
 							{photos.length > 0 && (
-								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] font-bold">
+								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-text)] font-bold">
 									{photos.length} снимков
 								</span>
 							)}
@@ -194,9 +194,9 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 					<span className="text-xs font-semibold">Загружаем снимки пациента</span>
 				</div>
 			) : error ? (
-				<div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-100 flex items-center justify-between gap-3">
+				<div className="p-4 rounded-xl bg-[var(--bad-bg)] border border-[var(--bad-line)] text-[var(--bad-fg)] flex items-center justify-between gap-3">
 					<div className="flex items-center gap-2 min-w-0">
-						<AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+						<AlertTriangle className="w-4 h-4 text-current shrink-0" />
 						<span className="text-xs font-medium">{error}</span>
 					</div>
 					<DenteButton
@@ -211,7 +211,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 				</div>
 			) : photos.length === 0 ? (
 				<div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">
-					<div className="w-14 h-14 rounded-2xl bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal-text)] flex items-center justify-center">
+					<div className="w-14 h-14 rounded-2xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center">
 						<Camera className="w-7 h-7 opacity-80" />
 					</div>
 					<div className="max-w-md">

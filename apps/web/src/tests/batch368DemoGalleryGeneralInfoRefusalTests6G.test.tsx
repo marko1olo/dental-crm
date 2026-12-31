@@ -171,7 +171,8 @@ describe("Batch368: DemoCaseMediaGallery, GeneralInfo warn tokens, RefusalBanner
 		assert.equal(html.includes("bg-amber-500"), false);
 		assert.equal(html.includes("text-white"), false);
 		assert.ok(html.includes("text-[var(--warn-fg)] shrink-0"));
-		assert.ok(html.includes("h-auto! min-h-[44px] sm:h-7! sm:min-h-[28px]"));
+		assert.ok(html.includes("h-auto! min-h-[44px] md:h-7! md:min-h-[28px]"));
+		assert.equal(html.includes("sm:min-h-[28px]"), false);
 		assert.ok(html.includes("bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-border)]!"));
 
 		const activeChip = html.match(new RegExp(`<button[^>]*data-testid="chip-service-tag-${activeTag}"[^>]*>`));
