@@ -1,6 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-31` (`HEAD = d537a48410`, `DocsSync-Wave38` / `Batch383` — `B367`, `B369`, `B372`, `B374` ✅ поверх `Wave37`):**
+> **Срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `B436` `7459eb43dd` ✅, `B438` `26302e1b09` ✅, `B434` `d90f4e5777` ✅, `B431` `a8adaa7b80` ✅ + `Audit13`/`21`/`23`):**
+> - **✅ Закрыто в `Wave44`:** `B436` (`POST /api/ai/models/network-online` → `agent.write`, pinned keyset cursor в `agentSessionRoutes`, RBAC-до-`jti` в `speechLive`); `B438` (`syncIdempotencyRecords` `"quarantined"`, `TENANT_ENTITY_ID_COLLISION`, `expectedFencingEpoch`); `B434` (3-фазный CryptoPro sign idempotency, TG `256KB` + VK SHA-256 replay skip); `B431` (walk-in SBP QR `patientId`, `501` manual refund).
+> - **🔴 Открыто (`Audit13`/`14`/`21`/`23` + `B436`):** `allowClinicTokenWithoutStaff: true` (`316` хитов / `221` ф., `46` `false`/`40` ф., `6` defs — `Audit14`); `agentSessionRoutes.ts:108-127` (мёртвые test-only fallbacks) & `:269` (`id::text ILIKE` без `pg_trgm`, → `B447`); `syncAdminRouteHandlers.ts:112` (пропускает `"quarantined"`, `B438` tail); `GET /api/expenses/summary` (`finance.read` мимо `analytics.pnl`, `Audit17`); `cloud-relay /health?clinicId=` oracle без rate-limit & `checkout/partner` rate-limit (`Audit21`); `9` `communicationRoutes/**` `clinicToken` (`Audit21`); `domainCatalog` `migration_list_watermarks → cutover` (`Audit13`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = d537a48410`, `DocsSync-Wave38` / `Batch383` — `B367`, `B369`, `B372`, `B374` ✅ поверх `Wave37`):*
 > - **✅ `0095c43a77` (`B367`, `7` ф., `10/10 mut`, `4/4 ×2`) — подключены `4` роута `/api/patients/:patientId/tickets*` и `4` CRUD-роута `/api/tasks*` (`check-route-callers EXIT 0`, `ZERO_UI = 0/0`):**
 >   * `apps/api/src/routes/patients/ticketRoutes.ts`: `GET :24-25` и **`POST :67-68`** `/api/patients/:patientId/tickets`, `PUT :148-149` и `DELETE :212-213` `/api/patients/:patientId/tickets/:ticketId` (`PatientCardTicketsSection.tsx` + `patientsApi.ts`).
 >   * `apps/api/src/routes/tasks.ts`: **`GET :162`** и **`POST :196-197`** `/api/tasks`, **`PATCH :277-278`** и **`DELETE :294-295`** `/api/tasks/:id` (плюс `GET /api/tasks/presets :152`; `CtPlanningTaskBoardPanel.tsx` + `doctorWorkbenchApi.ts`, фантомный `localStorage` удалён).

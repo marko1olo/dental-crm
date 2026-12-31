@@ -1,6 +1,10 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B407` `75070b2510` ✅, `B432` `9abc0bebd2` ✅, `B433` `7d9972d529` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> **Срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `B436` `7459eb43dd` ✅, `B438` `26302e1b09` ✅ + `Audit13`/`14`/`21`/`23`):**
+> - **✅ Закрыто в `Wave44`:** `B436` (`POST /api/ai/models/network-online` → `agent.write`, pinned keyset cursor в `agentSessionRoutes`, RBAC-до-`jti` в `speechLive`); `B438` (`syncIdempotencyRecords` `"quarantined"` + `expectedFencingEpoch`).
+> - **🔴 Открыто (`Audit13`/`14`/`21`/`23` + `B436`):** `agentSessionRoutes.ts:108-127` (мёртвые test-only fallbacks) & `:269` (`id::text ILIKE` → `B447`); `domainCatalog` (`migration_list_watermarks → cutover` & RBAC, `Audit13`); `cloud-relay /health?clinicId=` oracle без rate-limit & `checkout/partner` rate-limit (`Audit21`); **`routeResolver.ts` теряет `#patients/<uuid>/finance` и `STUDIO_QUERY_FLAGS`** (`Audit23`; `[ПРОВЕРЕНО: ЧИСТО]`: `#marketing ≠ analytics`); `allowClinicTokenWithoutStaff: true` (`316` х. / `221` ф., `Audit14`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B407` `75070b2510` ✅, `B432` `9abc0bebd2` ✅, `B433` `7d9972d529` ✅ + `Audit09-Full-RO` `93.1 KB`):**
 > - **✅ Закрыто поверх `Audit10`:** в `B407` (`75070b2510`, `15/15 mut`) закрыта утечка `/#lounge-display → #reception-board`, `main.tsx` переведён на `parseTopLevelSurface`, сохранены `marketing` subTab и `STUDIO_QUERY_FLAGS`; в `B432` (`9abc0bebd2`) добавлен `GET /health?clinicId=<id>`; в `B433` (`7d9972d529`) `booking-server/relayClient.js:77` передаёт `?clinicId=`.
 > - **🔴 Новые роут-находки `Audit09-Full-RO` (`B435–B437` в работе, `НЕ DONE`) + `Wave43`:**
 >   - `aiModelsSyncRoutes.ts:80,86,98` (`POST /api/ai/models/network-online` закрыт `agent.read` вместо `agent.write`, произвольный `manifestEndpointUrl`);

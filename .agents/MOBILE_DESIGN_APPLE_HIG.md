@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B429` `8794e7c7ea` ✅ + `Audit09-Full-RO` `93.1 KB`):**
+> **Срез `2026-12-31` (`HEAD = 60bf0c3d8e`, `DocsSync-Wave44` — `B437` `60bf0c3d8e` ✅ code, `B427` `ef99f17313` ✅ [в части `patients/` `md:44px`] + `Audit13`/`16`/`19`/`20`/`21`/`22`/`23`):**
+> - **✅ `60bf0c3d8e` (`B437`, `21/21` `ui-purity regressions=0`):** VU meter в `CopilotVoiceStenographer.tsx:481` переведён на `<DenteButton variant="ghost">` (ожидает `4-State PNG` для `8` UI-файлов); **`ef99f17313` (`B427`):** `8` файлов `patients/` переведены `sm: → md:44px`.
+> - **🔴 Открыто из `Audit13/16/19/20/21/22/23`:** `payments.css:65-77` (`42px`/`repeat(5)`), `max-[769px]:`, `sm:` vs `md:` (`640–767px`), `agendaDayStrip.css` (`118px`), `ScheduleMobileFilterChips` сирота (`Audit21`), `booking-server/public/patient/manifest.json` (`#0284c7`/`"54-ФЗ"`), `capacitor.config.json` vs `capacitor.plugins.json`, Copilot `<44px`/двойной визуализатор (`Audit19`), модалки `>88dvh`/`vh`, `DentalLabBleachGrid` (`Audit22`), отдельная UI-очередь `ChairsideHUDCapsule`/`ChairsideHUDFooter:11` (`Audit13-RO`).
+> - **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit21`/`23`):** `ScheduleMobileBottomBar.tsx`, `0` global `pointer:coarse`, `0` `z-[999+]`.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B429` `8794e7c7ea` ✅ + `Audit09-Full-RO` `93.1 KB`):*
 > - **✅ Закрыто в `Wave43`:** `B421` (`ScheduleMobileBottomBar.tsx`, `ScheduleMobileAgendaView.tsx`, `ScheduleMobileTimelineRow.tsx`, `agendaBottomBar.css` — `44px` и клавиатурная навигация); **`B429` (`8794e7c7ea`, `10/10 mut`: `12` файлов `lab/`+`telephony/` переведены с `sm:` на `md:44px`, `PnlMobileCards.tsx` раскрывает список свыше `6` строк)**.
 > - **🔴 Открыто (`Audit09-Full-RO`, `B435–B437` в работе, `НЕ DONE`):** **`capacitor.config.json:6-16,40-58` vs `capacitor.plugins.json:1-38`** (`PushNotifications`, `LocalNotifications`, `BluetoothLe` не подключены в `includePlugins`); `<44px` на мобильных в `CopilotVoiceStenographer.tsx` (`size="sm"` кнопки без `max-md:min-h-[44px]`, `contentEditable` без `role="textbox"`) и `AiActionUndoBar.tsx:29,132` (`batches[0]` only, `<44px`); **`deploy/services/booking-server/public/patient/manifest.json:6-8`** (`#0f172a` / `#0284c7` / `"54-ФЗ"`, корень `manifest.json:7-8` `#0b1220`/`#0ea5e9`). *(Ожидает `4-State PNG` `1440×900` + `390×844` Light/Dark.)*
 >

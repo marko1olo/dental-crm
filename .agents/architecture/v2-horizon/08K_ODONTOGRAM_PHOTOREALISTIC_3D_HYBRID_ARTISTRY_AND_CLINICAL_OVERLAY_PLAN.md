@@ -1,7 +1,8 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B413` `adf6da6f53` ✅, `B418` `f310d100e9` ✅ + `Audit12`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `Audit20` `53.5 KB`):** открыты `ToothStatusBadgeMatrix` (коллизии + `Planned_Crown`), `AnatomicalTooth32.test.tsx` (неверные props), `Tooth46CrownMaps` (мёртвый экспорт), `Tooth11Container` (`class1→class3`), `odontogramStateMerge` (`concurrentLayers`), `r3d-soft`. **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit20`):** `gate0/teeth/*` (`0` unscoped SVG URL).
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B413` `adf6da6f53` ✅, `B418` `f310d100e9` ✅ + `Audit12`):*
 > - **✅ `adf6da6f53` (`B413`, `14/14 mut`):** merge `curedConditions+hasImplant`, исправлены ярлыки `(0)/(R)` и `Planned_Crown`, advisory lock и дедуп против двойных счетов.
 > - **✅ `f310d100e9` (`B418`, `16/16 mut`):** исправлен контраст Darkroom `--elev` (`5.87:1`).
 > - **🔴 Открыто `Audit12` (P1):** `odontogramLiveInvoiceCalculations.ts:59-292,457,477-504,555-604` (float `Number`, unclamped discount, fallback-цены на Дне 1), `treatmentEstimatorBundles.ts:85..383` (`Date.now()`, `case "Missing"` → удаление, игнор `canalsCount`/`isDeciduous`).

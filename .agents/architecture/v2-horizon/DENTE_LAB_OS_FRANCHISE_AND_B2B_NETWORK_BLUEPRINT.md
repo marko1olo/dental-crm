@@ -1,6 +1,7 @@
 # 🌐 DENTE Lab OS & Multi-INN Franchise Federation — Мастер-Чертёж Вирусной B2B-Экосистемы (`Horizon v3`)
 
-> **Срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `DDL 0364 → 0365`):** **архивный горизонт v3 (`V3-LAB`/`V3-FRANCHISE`)**; длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md`](./_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+> **Срез `2026-12-31` (`HEAD = 60bf0c3d8e`, `DocsSync-Wave44` — `B417` `ebb07e337f` ✅ + `Audit17`/`22`):** в **`B417`** закрыты Lab FSM `expressMode`, UUIDv7 и `-REM-seq` (`14/14 mut`). **Открыто (`Audit17`/`22`):** **`lab_orders.{clinic_id, treatment_item_id}`** (DDL `0365+`, нужно для branch EBITDA в `networkConsolidatedPnlService`), `DentalLabBleachGrid` (`Audit22`). **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit22`):** `labOrderInsertDb`/`MutateDb`/`PatchDb`.
+> *Предыдущий срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `DDL 0364 → 0365`):* **архивный горизонт v3 (`V3-LAB`/`V3-FRANCHISE`)**; длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md`](./_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 
 > **Статус:** `📐 ARCHITECTURAL BLUEPRINT (READY FOR SCHEDULING)` · **Дата:** `2026-12-05`

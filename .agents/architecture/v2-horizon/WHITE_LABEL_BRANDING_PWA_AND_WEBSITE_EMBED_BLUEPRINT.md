@@ -1,7 +1,8 @@
 # Оформление под брендом клиники, мобильные приложения и встраивание на сайт (`BL-1..BL-5`)
 
 > **Статус:** Архитектурный чертёж (объединяет разрозненные контуры `F10-B` и `G1` в единую систему).
-> **Срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B186` + `B190` ✅):**
+> **Срез `2026-12-31` (`HEAD = 60bf0c3d8e`, `DocsSync-Wave44` — `B417` `ebb07e337f` ✅, `B420` `e44641004f` ✅ + `Audit21`/`23`):** в `B417` выровнены `DentePrintEngine`/OTP под брендом клиники и `clinicBrand` (с сохранением в `B420` signing packet). **Открыто (`Audit21`/`23`):** `deploy/services/booking-server/public/patient/manifest.json:6-8` (`#0f172a` / `#0284c7` / `"54-ФЗ"`), `booking/index.html:667` (`ReferenceError: clearNotice`), `patient/sw.js:24-35` (кэш PHI `/api/portal/data` без logout wipe), `booking-server/package-lock.json` отсутствует; **DDL `0365+`:** `0332 theme_color '#0F766E'`. **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit21`):** `apps/website` (`siteCatalog`/`legalDocuments`/`PartnerCabinetIsland`/`SelfServiceCheckoutIsland`).
+> *Предыдущий срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B186` + `B190` ✅):*
 > - **✅ `f8405ae013` (`Batch175`, `9/9 mut`, `5/5 ×2`):** `#0f766e` на `apps/web/public/manifest.json`, `manifest.webmanifest`, `apps/web/index.html`, `offline.html`, `android/app/src/main/res/values/styles.xml`, `tier1-feature-coverage.test.ts:892`.
 > - **🟡 Остаётся DDL:** `apps/api/drizzle/0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`DEFAULT '#0D9488'` → `'#0F766E'`, ждёт решения владельца).
 >

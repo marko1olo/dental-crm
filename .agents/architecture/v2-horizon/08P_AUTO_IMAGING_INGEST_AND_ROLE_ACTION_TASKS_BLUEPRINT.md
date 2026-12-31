@@ -1,6 +1,10 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B426` `aad1a8953b` ✅):**
+> **Срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `Audit22` `78.2 KB`):**
+> - **🔴 Открыто из `Audit22`:** **`imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)`** (DDL `0365+`); `actionTaskMaterializer` (при `>100` авто-закрывает лишние, только `4/12+` детекторов); `archiveInspector` (нет ZIP64 + `finishOk()` при ошибке); `studyIngestCore` (32 МБ превью).
+> - **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit22`):** `scpServerEngine.ts`, `directoryWatcher.ts`, `nonZipArchiveInspector.ts`, `ingestPipeline.ts`, `fioMatcher.ts`, `actionTaskMaterializer` scheduling, `0` `readFileSync` и `0` `autoCreateDraftIfNotFound: true` в прод `dicom/`+`imaging/`.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B426` `aad1a8953b` ✅):**
 > - **✅ Закрыто в `Wave43`:** **`B421` (`13/14 mut, 1 equiv`)** — атомарный DICOM-инжест с `realpath`/symlink-гардом и очередью превью (`studyIngestCore.ts`), SCP `127.0.0.1` + allowlist Calling AE без `generated.sop.*` (`scpServerEngine.ts`); **`B424`** — чистка брендов/`SsrfBlocked`/`AbortSignal` в `useCockpitActions.ts` и TZ в `HardwareDevicesList.tsx`; **`B426`** — UX `.7z`/`.rar` в `ctViewerBridge.cjs`.
 > - **🔴 Новый DDL-пробел (`0365+`):** **`apps/api/src/db/schema/imaging.ts:218-272` — `imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)`** (сейчас только не-уникальные `index()`).
 >

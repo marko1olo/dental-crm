@@ -11,7 +11,11 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B411` `4964ce9987` ✅, `B422` `d3b10d678a` ✅ + `Audit11`/`Audit12`):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 7459eb43dd`, `DocsSync-Wave44` — `B434` `d90f4e5777` ✅ + `Audit21`):**
+> - **✅ Закрыто в `Wave44` (`B434`, `18/18 mut`):** `Audit02 F-12` — rawBody HMAC верификация, Telegram `256KB` `bodyLimit`, VK SHA-256 replay skip.
+> - **🔴 Открыто из `Audit21`:** `inboxMessageSender.ts:103,182,193-208` (нет проверки `DECEASED`, хардкод `scope: "service"`, дубль события при `duplicate: true`); `9` файлов `communicationRoutes/**` с `allowClinicTokenWithoutStaff: true`; `audience.ts:575-642` (N+1 `resolveTelegramChatId` вне read TX); `deliveryPolicy.ts:292-310` (игнор `429 Retry-After`); `telephonyPatientLookup.ts:194` (см. `TELEPHONY_AND_PORTAL.md`, `B442`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 1e70494c89`, `DocsSync-Wave42` — `B411` `4964ce9987` ✅, `B422` `d3b10d678a` ✅ + `Audit11`/`Audit12`):*
 > - **✅ `4964ce9987` (`B411`, `15/15 mut`) · `d3b10d678a` (`B422`, `20/20 mut`):** `DECEASED`/`blacklist`/`merged` SSOT на `8` каналах коммуникаций + перепроверка статуса приёма, `isValidUuid` в `11` файлах; `booking-server` Zero-PHI Telegram (убрана передача ФИО/телефона пациента в Telegram).
 > - **🔴 Открыто `Audit12` + хвосты:** `telegramAccountVerify2faRoute.ts:10-40` (`allowClinicTokenWithoutStaff: true`), `UUID_REGEX` (`68` ф. / `228` хитов в `apps/api/src/`), `deploy/telegram-bot.service:11-30` (запускает монолит `apps/api/dist/server.js` на открытом интерфейсе).
 >
