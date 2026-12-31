@@ -9,8 +9,8 @@ export const PrescriptionValidationAlert: React.FC<{ validation: PrescriptionVal
 		<div
 			style={{
 				margin: "8px 0", padding: "8px 12px", borderRadius: "var(--radius-sm, 4px)",
-				backgroundColor: "var(--surface-warning, #fffbeb)", border: "1px solid var(--border-warning, #fef3c7)",
-				color: "var(--text-warning, #92400e)", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "4px",
+				backgroundColor: "var(--warn-bg)", border: "1px solid var(--warn-border)",
+				color: "var(--warn-fg)", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "4px",
 			}}
 		>
 			{validation.errors.map((err, idx) => (

@@ -77,8 +77,8 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 						style={{
 							fontSize: "11px",
 							fontWeight: 700,
-							background: "rgba(99, 102, 241, 0.15)",
-							color: "var(--brand-accent, #6366f1)",
+							background: "var(--teal-surface)",
+							color: "var(--primary-text)",
 							padding: "2px 8px",
 							borderRadius: "4px",
 							display: "inline-flex",
@@ -152,7 +152,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 							data-testid="demo-timeline-stage"
 							style={{
 								border: isExpanded
-									? "1px solid var(--brand-accent, #6366f1)"
+									? "1px solid var(--primary)"
 									: "1px solid var(--line, #e2e8f0)",
 								borderRadius: "8px",
 								background: "var(--paper-strong, #ffffff)",
@@ -178,11 +178,16 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 											height: "26px",
 											borderRadius: "50%",
 											background: stage.status === "completed"
+												? "var(--ok-bg)"
+												: stage.status === "in_progress"
+													? "var(--primary)"
+													: "var(--paper-soft)",
+											border: stage.status === "planned" ? "1px solid var(--line)" : "1px solid transparent",
+											color: stage.status === "completed"
 												? "var(--ok-fg)"
 												: stage.status === "in_progress"
-													? "var(--brand-accent, #6366f1)"
-													: "var(--line, #e2e8f0)",
-											color: "#ffffff",
+													? "var(--primary-fg)"
+													: "var(--muted)",
 											display: "flex",
 											alignItems: "center",
 											justifyContent: "center",
@@ -319,7 +324,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 					{/* ОРТОДОНТ: Элайнеры */}
 					{activeRoleKey === "orthodontist" && clinicalDetails.orthoCase && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" }}>
-							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--brand-accent, #6366f1)" }}>
+							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--primary-text)" }}>
 								Ортодонтическая карта: {clinicalDetails.orthoCase.systemType}
 							</div>
 							<div><strong>Диагноз:</strong> {clinicalDetails.orthoCase.biteDiagnosisRu} ({clinicalDetails.orthoCase.angleClass})</div>

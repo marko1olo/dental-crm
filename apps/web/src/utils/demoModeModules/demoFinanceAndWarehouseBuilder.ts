@@ -210,7 +210,7 @@ export function getDemoDashboardAnalytics(
 			{ name: "Анализ КЛКТ", value: 82, fill: "var(--brand-300, #0d9488)" },
 			{ name: "Презентация плана", value: 78, fill: "var(--accent, #6366f1)" },
 			{ name: "Согласовано", value: 56, fill: "var(--ok-fg)" },
-			{ name: "Начато лечение", value: 48, fill: "var(--brand-accent, #0ea5e9)" },
+			{ name: "Начато лечение", value: 48, fill: "var(--info-fg)" },
 			{ name: "Санирован", value: 38, fill: "var(--gold, #f59e0b)" },
 		],
 		chairUtilizationJson: [

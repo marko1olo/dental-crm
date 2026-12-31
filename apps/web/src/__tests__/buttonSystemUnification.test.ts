@@ -14,6 +14,10 @@ test("canonical button system design code compliance (Mandates 8am, 8ze)", () =>
 	assert.equal(BUTTON_CLASSES.primary.includes("#0d9488"), false);
 	assert.equal(BUTTON_CLASSES.secondary.includes("bg-[var(--paper,#ffffff)]"), true);
 	assert.equal(BUTTON_CLASSES.secondary.includes("border-[var(--line,#e2e8f0)]"), true);
+	assert.equal(BUTTON_CLASSES.secondary.includes("text-[var(--ink)]"), true);
+	assert.equal(BUTTON_CLASSES.secondary.includes("--line-dark"), false);
+	assert.equal(BUTTON_CLASSES.secondary.includes("--paper-dark"), false);
+	assert.equal(BUTTON_CLASSES.secondary.includes("--foreground"), false);
 	assert.equal(BUTTON_CLASSES.ghost.includes("hover:bg-slate-100"), true);
 	assert.equal(BUTTON_CLASSES.icon.includes("touch:w-11"), true);
 	assert.equal(BUTTON_CLASSES.icon.includes("touch:h-11"), true);

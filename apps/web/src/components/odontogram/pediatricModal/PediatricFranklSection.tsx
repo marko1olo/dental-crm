@@ -32,7 +32,7 @@ export const PediatricFranklSection: React.FC<PediatricFranklSectionProps> = ({
 						<h4 className="text-base font-extrabold text-[var(--odontogram-ink,var(--ink))]">
 							Формирование памятки по детским процедурам
 						</h4>
-						<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted,var(--muted))] font-medium mt-1">
+						<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted)] font-medium mt-1">
 							Печать памяток по серебрению, герметизации фиссур и витальной пульпотомии (с контролем прикусывания анестезированной губы).
 						</p>
 					</div>

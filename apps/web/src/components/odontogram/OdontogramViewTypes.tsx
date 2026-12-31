@@ -178,8 +178,8 @@ export const STAMP_ITEMS: Array<{
 		label: "Удален (X)",
 		short: "Удален",
 		testId: "stamp-missing-btn",
-		activeClass: "bg-[var(--muted,#64748b)] text-[var(--paper,#ffffff)]",
-		badgeClass: "bg-[var(--paper-soft,rgba(100,116,139,0.1))] text-[var(--muted-dark,#475569)] dark:text-[var(--muted-light,#94a3b8)] hover:bg-[var(--muted)]/20 border border-[var(--line,#cbd5e1)]",
+		activeClass: "bg-[var(--muted)] text-[var(--paper)]",
+		badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-2)] hover:bg-[var(--muted)]/20 border border-[var(--line)]",
 	},
 	{
 		state: "Healthy",

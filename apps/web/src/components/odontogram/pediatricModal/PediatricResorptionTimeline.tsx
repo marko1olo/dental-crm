@@ -65,7 +65,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 
 				{/* Clinical Age Presets Bar (3-5 years, 6-7 years, 8-10 years, 11-13 years) */}
 				<div className="space-y-2">
-					<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted))]">
+					<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted)]">
 						Клинические возрастные пресеты:
 					</div>
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -95,7 +95,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 												{preset.ageRangeRu}
 											</span>
 										</div>
-										<p className="text-xs text-[var(--odontogram-ink-muted,var(--muted))] font-medium">
+										<p className="text-xs text-[var(--odontogram-ink-muted)] font-medium">
 											{preset.descriptionRu}
 										</p>
 									</div>
@@ -153,7 +153,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 						showValueBadge={false}
 						ariaLabel="Возраст ребенка для расчета смены прикуса"
 					/>
-					<div className="flex justify-between text-[11px] sm:text-xs md:text-sm text-[var(--odontogram-ink-muted,var(--muted,#64748b))] font-mono font-bold select-none">
+					<div className="flex justify-between text-[11px] sm:text-xs md:text-sm text-[var(--odontogram-ink-muted)] font-mono font-bold select-none">
 						<span>3.0<span className="hidden sm:inline font-normal"> (Временный)</span></span>
 						<span>6.0<span className="hidden sm:inline font-normal"> (1-е мол.)</span></span>
 						<span>7.5<span className="hidden sm:inline font-normal"> (Резцы)</span></span>
@@ -163,7 +163,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 					</div>
 				</div>
 
-				<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted,var(--muted,#64748b))] italic leading-relaxed">
+				<p className="text-xs sm:text-sm text-[var(--odontogram-ink-muted)] italic leading-relaxed">
 					{timelineAnalysis.stageDescriptionRu}
 				</p>
 			</div>
@@ -181,7 +181,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 			{/* Clinical Alerts / Space Maintenance Cards */}
 			{timelineAnalysis.clinicalAlerts.length > 0 && (
 				<div className="space-y-3">
-					<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted,var(--muted,#64748b))]">
+					<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted)]">
 						Клинические рекомендации и профилактика
 					</h4>
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -207,7 +207,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 
 			{/* Detailed Tooth Exchange Matrix */}
 			<div className="space-y-3">
-				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted,var(--muted,#64748b))]">
+				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted)]">
 					Матрица смены зубов ({timelineAnalysis.toothStatuses.length} пар)
 				</h4>
 				<DenteVirtualTable

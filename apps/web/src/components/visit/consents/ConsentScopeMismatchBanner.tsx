@@ -25,8 +25,9 @@ export function ConsentScopeMismatchBanner({
 				<div
 					className="vct-package-icon-box"
 					style={{
-						background: "rgba(217, 119, 6, 0.18)",
-						color: "var(--amber, #d97706)",
+						background: "var(--warn-bg)",
+						border: "1px solid var(--warn-border)",
+						color: "var(--warn-fg)",
 					}}
 				>
 					<AlertTriangle size={20} />
@@ -36,7 +37,7 @@ export function ConsentScopeMismatchBanner({
 						style={{
 							fontSize: "13.5px",
 							fontWeight: 700,
-							color: "var(--amber-dark, #b45309)",
+							color: "var(--warn-fg)",
 							display: "flex",
 							alignItems: "center",
 							gap: "6px",
@@ -50,8 +51,9 @@ export function ConsentScopeMismatchBanner({
 								fontWeight: 600,
 								padding: "1px 6px",
 								borderRadius: "4px",
-								background: "rgba(217, 119, 6, 0.15)",
-								color: "var(--amber, #d97706)",
+								background: "var(--warn-bg)",
+								border: "1px solid var(--warn-border)",
+								color: "var(--warn-fg)",
 							}}
 						>
 							Врачебная автономия

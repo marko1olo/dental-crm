@@ -37,7 +37,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 						Клинические протоколы и физиологическая норма
 					</span>
 				</div>
-				<span className="text-[11px] font-bold text-[var(--odontogram-ink-muted,var(--muted))]">
+				<span className="text-[11px] font-bold text-[var(--odontogram-ink-muted)]">
 					Клинические стандарты • Готовый дневник приёма
 				</span>
 			</div>

@@ -251,28 +251,36 @@
 	/* Тёмная тема: высококонтрастная подсветка активного таба */
 	[data-theme="dark"] .mobile-tab-item.active,
 	[data-theme="night"] .mobile-tab-item.active,
+	[data-theme="oled"] .mobile-tab-item.active,
 	[data-theme="ocean"] .mobile-tab-item.active,
+	[data-theme="emerald"] .mobile-tab-item.active,
 	[data-theme="cyber_xray"] .mobile-tab-item.active {
 		color: var(--teal-text);
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-icon-wrap,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-icon-wrap,
+	[data-theme="oled"] .mobile-tab-item.active .mobile-tab-icon-wrap,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-icon-wrap,
+	[data-theme="emerald"] .mobile-tab-item.active .mobile-tab-icon-wrap,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-icon-wrap {
-		background: rgba(45, 212, 191, 0.18);
+		background: var(--teal-soft);
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-label,
+	[data-theme="oled"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-label,
+	[data-theme="emerald"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-label {
 		color: var(--teal-text);
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-icon,
+	[data-theme="oled"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-icon,
+	[data-theme="emerald"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-icon {
 		stroke: var(--teal-text);
 	}

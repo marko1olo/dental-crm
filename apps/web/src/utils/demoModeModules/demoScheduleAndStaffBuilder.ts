@@ -51,7 +51,7 @@ export function getDemoShowcaseStaff(): DemoStaffMember[] {
 			email: "orthopedist@dente-demo.ru",
 			phone: "+7 916 111-88-99",
 			active: true,
-			color: "var(--brand-accent, #6366f1)",
+			color: "var(--info-fg)",
 		},
 		{
 			id: DEMO_DOCTOR_2_ID,

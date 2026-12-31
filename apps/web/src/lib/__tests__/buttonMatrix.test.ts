@@ -22,6 +22,13 @@ describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 		assert.ok(BUTTON_CLASSES.secondary.includes("h-10"), "secondary must have h-10");
 		assert.ok(BUTTON_CLASSES.secondary.includes("rounded-xl"), "secondary must have rounded-xl");
 		assert.ok(BUTTON_CLASSES.secondary.includes("border"), "secondary must have border");
+		assert.ok(BUTTON_CLASSES.secondary.includes("text-[var(--ink)]"), "secondary must use var(--ink)");
+		assert.equal(BUTTON_CLASSES.secondary.includes("--foreground"), false, "secondary must not use ghost --foreground");
+		assert.equal(BUTTON_CLASSES.secondary.includes("--line-dark"), false, "secondary must not use ghost --line-dark");
+		assert.equal(BUTTON_CLASSES.secondary.includes("--paper-dark"), false, "secondary must not use ghost --paper-dark");
+		assert.equal(BUTTON_CLASSES.pill.includes("--line-dark"), false, "pill must not use ghost --line-dark");
+		assert.equal(BUTTON_CLASSES.icon.includes("--line-dark"), false, "icon must not use ghost --line-dark");
+		assert.equal(BUTTON_CLASSES.icon.includes("--paper-dark"), false, "icon must not use ghost --paper-dark");
 
 		// 3. Ghost: h-9 px-3 rounded-lg
 		assert.ok(BUTTON_CLASSES.ghost.includes("h-9"), "ghost must have h-9");

@@ -53,7 +53,7 @@ export const PediatricMixedDentitionModal: React.FC<PediatricMixedDentitionModal
 			testId="pediatric-studio-modal"
 			footer={
 				<div className="flex w-full items-center justify-between gap-3 text-xs sm:text-sm">
-					<div className="text-xs sm:text-sm font-medium text-[var(--odontogram-ink-muted,var(--ink-muted))]">
+					<div className="text-xs sm:text-sm font-medium text-[var(--odontogram-ink-muted)]">
 						DENTE Dental CRM • Детский и сменный прикус
 					</div>
 					<div className="flex items-center gap-3">

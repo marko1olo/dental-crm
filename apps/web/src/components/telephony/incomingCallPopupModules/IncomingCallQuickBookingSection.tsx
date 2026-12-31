@@ -33,10 +33,10 @@ export function IncomingCallQuickBookingSection({
 					title="Предложить ближайший внеочередной приём при острой боли"
 				>
 					<div className="flex items-center gap-1.5">
-						<Zap size={14} className="text-amber-300 shrink-0" />
-						<span className="font-bold text-white">Острая боль — внеочередной приём</span>
+						<Zap size={14} className="text-[var(--bad-fg)] shrink-0" />
+						<span className="font-bold text-[var(--bad-fg)]">Острая боль — внеочередной приём</span>
 					</div>
-					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--danger-strong,#be123c)]/40 text-white">
+					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--bad-line)] text-[var(--bad-fg)]">
 						{quickSlots[0]?.time || "Срочно"}
 					</span>
 				</DenteButton>

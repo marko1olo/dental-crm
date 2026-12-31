@@ -364,6 +364,14 @@
 	--srf-badge-official: #e5f4ee;
 	--srf-badge-official-line: #b9ddcf;
 
+	/* Mirror inline index.html boot tokens so var(--boot-*, #hex) resolves in CSS & guards */
+	--boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #e6fffa 50%, #ccfbf1 100%);
+	--boot-title: #0f172a;
+	--boot-subtitle: #134e4a;
+	--boot-logo: #134e4a;
+	--boot-logo-bg: rgba(13, 148, 136, 0.10);
+	--boot-logo-border: rgba(13, 148, 136, 0.28);
+
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -442,6 +450,12 @@
 	--violet-50: #f5f3ff;
 	--violet-200: #ddd6fe;
 	--violet-700: #6d28d9;
+	--boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #e6fffa 50%, #ccfbf1 100%);
+	--boot-title: #0f172a;
+	--boot-subtitle: #134e4a;
+	--boot-logo: #134e4a;
+	--boot-logo-bg: rgba(13, 148, 136, 0.10);
+	--boot-logo-border: rgba(13, 148, 136, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -522,6 +536,12 @@ html.dark:not([data-theme]) {
 	--violet-50: rgba(167, 139, 250, 0.14);
 	--violet-200: rgba(167, 139, 250, 0.32);
 	--violet-700: #c4b5fd;
+	--boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
+	--boot-title: #f8fafc;
+	--boot-subtitle: #5eead4;
+	--boot-logo: #5eead4;
+	--boot-logo-bg: rgba(45, 212, 191, 0.10);
+	--boot-logo-border: rgba(45, 212, 191, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -600,6 +620,12 @@ html.dark:not([data-theme]) {
 	--violet-50: rgba(167, 139, 250, 0.12);
 	--violet-200: rgba(167, 139, 250, 0.28);
 	--violet-700: #ddd6fe;
+	--boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
+	--boot-title: #f8fafc;
+	--boot-subtitle: #5eead4;
+	--boot-logo: #5eead4;
+	--boot-logo-bg: rgba(45, 212, 191, 0.10);
+	--boot-logo-border: rgba(45, 212, 191, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -677,6 +703,12 @@ html.dark:not([data-theme]) {
 	--violet-50: #f5f3ff;
 	--violet-200: #ddd6fe;
 	--violet-700: #0f766e;
+	--boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #ccfbf1 55%, #99f6e4 100%);
+	--boot-title: #134e4a;
+	--boot-subtitle: #134e4a;
+	--boot-logo: #134e4a;
+	--boot-logo-bg: rgba(19, 78, 74, 0.08);
+	--boot-logo-border: rgba(19, 78, 74, 0.24);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -755,6 +787,12 @@ html.dark:not([data-theme]) {
 	--violet-50: #ffffff;
 	--violet-200: #000000;
 	--violet-700: #000000;
+	--boot-bg: #ffffff;
+	--boot-title: #000000;
+	--boot-subtitle: #004d46;
+	--boot-logo: #004d46;
+	--boot-logo-bg: rgba(0, 77, 70, 0.08);
+	--boot-logo-border: rgba(0, 77, 70, 0.45);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -832,6 +870,12 @@ html.dark:not([data-theme]) {
 	--violet-50: #fff1f2;
 	--violet-200: #fecdd3;
 	--violet-700: #be185d;
+	--boot-bg: radial-gradient(circle at 50% 35%, #fff1f2 0%, #ffe4e6 55%, #fbcfe8 100%);
+	--boot-title: #4c0519;
+	--boot-subtitle: #9d174d;
+	--boot-logo: #9d174d;
+	--boot-logo-bg: rgba(157, 23, 77, 0.08);
+	--boot-logo-border: rgba(157, 23, 77, 0.24);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -911,6 +955,12 @@ html.dark:not([data-theme]) {
 	--violet-50: rgba(56, 189, 248, 0.15);
 	--violet-200: rgba(56, 189, 248, 0.3);
 	--violet-700: #93c5fd;
+	--boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
+	--boot-title: #f8fafc;
+	--boot-subtitle: #5eead4;
+	--boot-logo: #5eead4;
+	--boot-logo-bg: rgba(45, 212, 191, 0.10);
+	--boot-logo-border: rgba(45, 212, 191, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -990,6 +1040,12 @@ html.dark:not([data-theme]) {
 	--violet-50: rgba(52, 211, 153, 0.15);
 	--violet-200: rgba(52, 211, 153, 0.3);
 	--violet-700: #a7f3d0;
+	--boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
+	--boot-title: #f8fafc;
+	--boot-subtitle: #5eead4;
+	--boot-logo: #5eead4;
+	--boot-logo-bg: rgba(45, 212, 191, 0.10);
+	--boot-logo-border: rgba(45, 212, 191, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -1069,6 +1125,12 @@ html.dark:not([data-theme]) {
 	--violet-50: rgba(0, 240, 255, 0.15);
 	--violet-200: rgba(0, 240, 255, 0.35);
 	--violet-700: #7dd3fc;
+	--boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
+	--boot-title: #f8fafc;
+	--boot-subtitle: #5eead4;
+	--boot-logo: #5eead4;
+	--boot-logo-bg: rgba(45, 212, 191, 0.10);
+	--boot-logo-border: rgba(45, 212, 191, 0.28);
 	color: var(--ink);
 	background: var(--bg);
 }
@@ -1146,6 +1208,12 @@ html.dark:not([data-theme]) {
 	--violet-50: #fefce8;
 	--violet-200: #fde68a;
 	--violet-700: #92400e;
+	--boot-bg: radial-gradient(circle at 50% 35%, #fefce8 0%, #fef9c3 55%, #fde68a 100%);
+	--boot-title: #451a03;
+	--boot-subtitle: #78350f;
+	--boot-logo: #78350f;
+	--boot-logo-bg: rgba(120, 53, 15, 0.08);
+	--boot-logo-border: rgba(120, 53, 15, 0.24);
 	color: var(--ink);
 	background: var(--bg);
 }
