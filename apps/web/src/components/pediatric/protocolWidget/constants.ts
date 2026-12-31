@@ -41,8 +41,8 @@ export const FRANKL_EXPRESS_ITEMS: readonly [
 		descriptionRu: "Плач, отказ от контакта, физическое сопротивление или страх",
 		clinicalTacticRu: "Tell-Show-Do, ознакомительный визит без бормашины, седация N2O при острой боли",
 		icon: Frown,
-		activeClass: "border-[var(--danger-line,var(--danger))] bg-[var(--danger-soft)] text-[var(--danger-ink,var(--danger))] shadow-xs ring-2 ring-[var(--danger)]/30",
-		badgeClass: "bg-[var(--danger-soft)] text-[var(--danger-ink,var(--danger))] border border-[var(--danger-line,var(--danger))]",
+		activeClass: "border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)] shadow-xs ring-2 ring-[var(--danger)]/30",
+		badgeClass: "bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]",
 	},
 	{
 		rating: 2,
@@ -52,8 +52,8 @@ export const FRANKL_EXPRESS_ITEMS: readonly [
 		descriptionRu: "Неохотно, плаксив, скован, но садится в кресло и дает осмотреть",
 		clinicalTacticRu: "Tell-Show-Do, мультфильмы, позитивное подкрепление, договоренность о знаке «стоп»",
 		icon: Meh,
-		activeClass: "border-[var(--warning-line,var(--warning))] bg-[var(--warning-soft)] text-[var(--warning-ink,var(--warning))] shadow-xs ring-2 ring-[var(--warning)]/30",
-		badgeClass: "bg-[var(--warning-soft)] text-[var(--warning-ink,var(--warning))] border border-[var(--warning-line,var(--warning))]",
+		activeClass: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] shadow-xs ring-2 ring-[var(--warning)]/30",
+		badgeClass: "bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]",
 	},
 	{
 		rating: 3,
@@ -74,7 +74,7 @@ export const FRANKL_EXPRESS_ITEMS: readonly [
 		descriptionRu: "Радостен, смеется, открыт к общению, с удовольствием чистит зубки",
 		clinicalTacticRu: "Обучение гигиене, выбор цвета пломбы ребенком (цветной компомер), диплом смелости",
 		icon: Sparkles,
-		activeClass: "border-[var(--success-line,var(--success))] bg-[var(--success-soft)] text-[var(--success-ink,var(--success))] shadow-xs ring-2 ring-[var(--success)]/30",
-		badgeClass: "bg-[var(--success-soft)] text-[var(--success-ink,var(--success))] border border-[var(--success-line,var(--success))]",
+		activeClass: "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)] shadow-xs ring-2 ring-[var(--success)]/30",
+		badgeClass: "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]",
 	},
 ];

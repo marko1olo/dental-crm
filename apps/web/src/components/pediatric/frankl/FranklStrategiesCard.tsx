@@ -73,7 +73,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 					}}
 					className={`!h-auto min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl justify-between gap-2 font-bold text-xs sm:text-sm select-none whitespace-normal [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 						rating === 4
-							? "bg-[var(--success-soft)] border-[var(--success-line,var(--success))] text-[var(--success-ink,var(--success))] shadow-xs ring-2 ring-[var(--success)]/20"
+							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] shadow-xs ring-2 ring-[var(--success)]/20"
 							: "hover:border-[var(--teal-border)]"
 					}`}
 					title="Пресет: Поведение позитивное (Frankl 4/4), адаптация успешна, лечение без удержания"
@@ -86,7 +86,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 						</span>
 					</span>
 					{rating === 4 ? (
-						<span className="inline-flex items-center gap-1 text-xs font-black text-[var(--success-ink,var(--success))] shrink-0 bg-[var(--success-soft)] px-2 py-0.5 rounded-md border border-[var(--success-line,var(--success))]">
+						<span className="inline-flex items-center gap-1 text-xs font-black text-[var(--success-ink)] shrink-0 bg-[var(--success-soft)] px-2 py-0.5 rounded-md border border-[var(--success-line)]">
 							<Check className="w-3.5 h-3.5 text-[var(--success)]" />
 							Применено
 						</span>

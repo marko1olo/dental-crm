@@ -56,7 +56,7 @@ export const PediatricSedationControls: React.FC<PediatricSedationControlsProps>
 							<HeartPulse className="h-3.5 w-3.5 text-[var(--danger)]" />
 							Мониторинг витальных функций:
 						</span>
-						<span className={`font-mono text-xs font-extrabold ${isSpO2Safe ? "text-[var(--success-ink,var(--success))]" : "text-[var(--danger)]"}`}>
+						<span className={`font-mono text-xs font-extrabold ${isSpO2Safe ? "text-[var(--success-ink)]" : "text-[var(--danger)]"}`}>
 							SpO2 {sedation.spO2Percent}% • {sedation.pulseBpm} уд/м
 						</span>
 					</div>

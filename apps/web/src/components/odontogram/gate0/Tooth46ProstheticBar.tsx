@@ -37,10 +37,11 @@ export const Tooth46ProstheticBar: React.FC<Tooth46ProstheticBarProps> = ({
 							type="button"
 							variant="secondary"
 							size="sm"
+							aria-pressed={layers.crownMaterial === mat}
 							onClick={() => onChangeCrownMaterial?.(mat)}
 							className={
 								layers.crownMaterial === mat
-									? "!bg-amber-600 !text-white !border-amber-500 font-semibold"
+									? "!bg-[var(--warn-bg)] !text-[var(--warn-fg)] !border-[var(--warn-fg)] font-semibold"
 									: ""
 							}
 						>
@@ -55,7 +56,7 @@ export const Tooth46ProstheticBar: React.FC<Tooth46ProstheticBarProps> = ({
 						className={
 							layers.crownCondition === "defective"
 								? "ml-1.5"
-								: "!bg-emerald-600 !text-white !border-emerald-500 ml-1.5"
+								: "!bg-[var(--ok-bg)] !text-[var(--ok-fg)] !border-[var(--ok-border)] ml-1.5"
 						}
 					>
 						{layers.crownCondition === "defective"
@@ -77,7 +78,7 @@ export const Tooth46ProstheticBar: React.FC<Tooth46ProstheticBarProps> = ({
 						className={
 							layers.compositeCondition === "defective"
 								? ""
-								: "!bg-emerald-600 !text-white !border-emerald-500"
+								: "!bg-[var(--ok-bg)] !text-[var(--ok-fg)] !border-[var(--ok-border)]"
 						}
 					>
 						{layers.compositeCondition === "defective"

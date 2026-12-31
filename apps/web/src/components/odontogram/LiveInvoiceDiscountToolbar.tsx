@@ -27,11 +27,12 @@ export const LiveInvoiceDiscountToolbar: React.FC<
 							type="button"
 							variant="secondary"
 							size="sm"
+							aria-pressed={isSelected}
 							onClick={() => onSetQuickDiscount(pct)}
 							className={`font-mono ${
 								isSelected
 									? pct === 100
-										? "!bg-emerald-600 !text-white !border-emerald-700"
+										? "!bg-[var(--ok-bg)] !text-[var(--ok-fg)] !border-[var(--ok-border)]"
 										: "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text)]"
 									: ""
 							}`}

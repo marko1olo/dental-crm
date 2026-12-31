@@ -104,15 +104,23 @@ describe("CLIN-03: Context Radial Menu Boundary Protection Math", () => {
 	});
 });
 
-describe("CLIN-06: TOOTH_STATE_ACTIONS WCAG AAA High-Contrast Palette", () => {
-	it("all TOOTH_STATE_ACTIONS specify dual light/dark high-contrast text classes", () => {
-		assert.ok(TOOTH_STATE_ACTIONS.length >= 8);
+describe("CLIN-06: TOOTH_STATE_ACTIONS 12-Theme Semantic Token Palette", () => {
+	it("all TOOTH_STATE_ACTIONS specify semantic CSS variable tokens without raw Tailwind palette classes", () => {
+		const rawPaletteRe = /\b(?:rose|blue|amber|slate|indigo|sky|purple)-\d{2,3}\b/;
+		assert.equal(TOOTH_STATE_ACTIONS.length, 17);
+		for (const action of TOOTH_STATE_ACTIONS) {
+			assert.equal(rawPaletteRe.test(action.className), false, `${action.state} leaked raw Tailwind palette: ${action.className}`);
+			assert.ok(action.className.includes("text-[var(--"), `${action.state} must use semantic text token`);
+			assert.ok(action.className.includes("bg-[var(--"), `${action.state} must use semantic bg token`);
+		}
 		const cariesAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Caries");
-		assert.ok(cariesAction?.className.includes("text-rose-600") && cariesAction.className.includes("dark:text-rose-400"));
+		assert.ok(cariesAction?.className.includes("text-[var(--bad-fg)]") && cariesAction.className.includes("bg-[var(--bad-bg)]"));
 		const crownAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Crown");
-		assert.ok(crownAction?.className.includes("text-blue-600") && crownAction.className.includes("dark:text-blue-400"));
+		assert.ok(crownAction?.className.includes("text-[var(--primary-text)]") && crownAction.className.includes("bg-[var(--teal-soft)]"));
 		const healthyAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Healthy");
 		assert.ok(healthyAction?.className.includes("text-[var(--ok-fg)]") && healthyAction.className.includes("bg-[var(--ok-bg)]"));
+		const plannedAction = TOOTH_STATE_ACTIONS.find((a) => a.state === "Planned_Implant");
+		assert.ok(plannedAction?.className.includes("text-[var(--violet-700)]") && plannedAction.className.includes("bg-[var(--violet-50)]"));
 	});
 });
 

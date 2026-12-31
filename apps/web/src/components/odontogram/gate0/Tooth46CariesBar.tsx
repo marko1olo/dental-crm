@@ -71,11 +71,12 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 								variant={active ? "secondary" : "ghost"}
 								size="sm"
 								data-caries-class={loc.label}
+								aria-pressed={active}
 								onClick={() => onChangeCariesType?.(loc.type)}
 								title={loc.title}
 								className={
 									active
-										? "max-md:min-w-[44px] bg-amber-600 text-white border-amber-500 shadow-xs"
+										? "max-md:min-w-[44px] !bg-[var(--warn-bg)] !text-[var(--warn-fg)] !border-[var(--warn-fg)] shadow-xs"
 										: "max-md:min-w-[44px]"
 								}
 							>

@@ -317,37 +317,37 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 		state: "Caries",
 		label: "Кариес (C)",
 		className:
-			"bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/20",
+			"bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)] hover:opacity-90",
 	},
 	{
 		state: "Defective_Restoration",
 		label: "Дефект пломбы (Дп)",
 		className:
-			"bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/20",
+			"bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/70 hover:opacity-90",
 	},
 	{
 		state: "Filled",
 		label: "Пломба (П)",
 		className:
-			"bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/20",
+			"bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]/40 hover:opacity-90",
 	},
 	{
 		state: "Calculus",
 		label: "Зубной камень (Зк)",
 		className:
-			"bg-amber-700/10 text-amber-700 dark:text-amber-400 border-amber-700/30 hover:bg-amber-700/20",
+			"bg-[var(--paper-soft)] text-[var(--warn-fg)] border-[var(--warn-fg)]/50 border-dashed hover:bg-[var(--warn-bg)]",
 	},
 	{
 		state: "Pulpitis",
 		label: "Пульпит (P)",
 		className:
-			"bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/20",
+			"bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)]/60 font-semibold hover:opacity-90",
 	},
 	{
 		state: "Periodontitis",
 		label: "Периодонтит (Pt)",
 		className:
-			"bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/20",
+			"bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)] font-semibold hover:opacity-90",
 	},
 	{
 		state: "Root_Canal_Treated",
@@ -359,55 +359,55 @@ export const TOOTH_STATE_ACTIONS: ReadonlyArray<{
 		state: "Root",
 		label: "Корень (R)",
 		className:
-			"bg-rose-950/20 text-rose-800 dark:text-rose-300 border-rose-800/40 hover:bg-rose-900/30",
+			"bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)] border-dashed hover:opacity-90",
 	},
 	{
 		state: "Missing",
 		label: "Отсутствует (0)",
 		className:
-			"bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30 hover:bg-slate-500/20",
+			"bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line-strong)] hover:bg-[var(--paper-strong)]",
 	},
 	{
 		state: "Implant",
 		label: "Имплантат (Им)",
 		className:
-			"bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/20",
+			"bg-[var(--teal-surface)] text-[var(--primary-text)] border-[var(--teal-border)] font-semibold hover:bg-[var(--teal-soft)]",
 	},
 	{
 		state: "Planned_Implant",
 		label: "Имплант в плане",
 		className:
-			"bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/20",
+			"bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)] border-dashed hover:opacity-90",
 	},
 	{
 		state: "Crown",
 		label: "Коронка (К)",
 		className:
-			"bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/20",
+			"bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] hover:opacity-90",
 	},
 	{
 		state: "Bridge",
 		label: "Искусственный (мост) (И)",
 		className:
-			"bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/20",
+			"bg-[var(--paper-soft)] text-[var(--primary-text)] border-[var(--teal-border)] hover:bg-[var(--teal-soft)]",
 	},
 	{
 		state: "Veneer",
 		label: "Винир (В)",
 		className:
-			"bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/20",
+			"bg-[var(--paper-soft)] text-[var(--info-fg)] border-[var(--info-border)]/45 hover:bg-[var(--info-bg)]",
 	},
 	{
 		state: "Inlay",
 		label: "Вкладка (ВК)",
 		className:
-			"bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/20",
+			"bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]/50 border-dashed hover:opacity-90",
 	},
 	{
 		state: "Retained",
 		label: "Ретинированный (Р)",
 		className:
-			"bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/20",
+			"bg-[var(--violet-50)] text-[var(--violet-700)] border-[var(--violet-200)] hover:opacity-90",
 	},
 ];
 

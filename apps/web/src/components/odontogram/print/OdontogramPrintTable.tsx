@@ -23,7 +23,7 @@ const LEGEND_ITEMS = [
 	{ color: "bg-purple-600", label: "Имплантат (Implant)" },
 	{ color: "bg-indigo-600", label: "Имплантат в плане" },
 	{ color: "bg-slate-400", label: "Отсутствует (Missing)" },
-	{ color: "bg-emerald-600", label: "Здоров (Healthy)" },
+	{ color: "bg-[var(--ok-fg)] print:bg-emerald-700", label: "Здоров (Healthy)" },
 ];
 
 export const OdontogramPrintTable: React.FC<OdontogramPrintTableProps> = ({ teethData }) => {

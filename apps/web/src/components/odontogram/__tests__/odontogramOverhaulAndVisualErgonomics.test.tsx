@@ -138,7 +138,8 @@ describe("CLIN-06 & Responsive HIG: ToothChart, OdontogramViewContainer & Contra
 			assert.equal(emojiRegex.test(action.label), false);
 		}
 		const caries = TOOTH_STATE_ACTIONS.find((a) => a.state === "Caries");
-		assert.ok(caries?.className.includes("text-rose-600") && caries.className.includes("dark:text-rose-400"));
+		assert.ok(caries?.className.includes("text-[var(--bad-fg)]") && caries.className.includes("bg-[var(--bad-bg)]"));
+		assert.equal(/\b(?:rose|blue|amber|slate|indigo|sky|purple)-\d{2,3}\b/.test(caries?.className ?? ""), false);
 	});
 
 	it("OdontogramViewContainer renders adult dentition without errors or emojis", () => {
