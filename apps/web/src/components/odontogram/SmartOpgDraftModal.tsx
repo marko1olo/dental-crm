@@ -418,7 +418,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 					<div
 						role="alert"
 						data-testid="smart-opg-error-banner"
-						className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-300"
+						className="rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] px-4 py-3 flex items-center justify-between gap-3 text-sm text-[var(--bad-fg)]"
 					>
 						<span>{errorText}</span>
 						<DenteButton
@@ -439,10 +439,10 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 							<span>Находки по снимку ({candidates.length})</span>
 							{conflictCount > 0 && (
 								<span
-									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]"
 									data-testid="smart-opg-conflict-badge"
 								>
-									<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+									<AlertTriangle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 									Совпадения с картой: {conflictCount}
 								</span>
 							)}
@@ -522,7 +522,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 											{(c.hasConflict || c.artifacts.length > 0 || c.reason) && (
 												<div className="flex flex-wrap items-center gap-1.5 text-xs">
 													{c.hasConflict && (
-														<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
+														<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] font-medium">
 															Конфликт с картой
 														</span>
 													)}

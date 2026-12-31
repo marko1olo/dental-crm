@@ -87,7 +87,7 @@ export function CephalometricReportTab({
 						size="sm"
 						onClick={onCopyText}
 						className="px-3 text-[13px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
-						leftIcon={copied ? <Check size={14} className="text-emerald-500" /> : <Clipboard size={14} />}
+						leftIcon={copied ? <Check size={14} className="text-[var(--ok-fg)] shrink-0" /> : <Clipboard size={14} className="text-current shrink-0" />}
 					>
 						<span>{copied ? "Скопировано" : "Копировать"}</span>
 					</DenteButton>
@@ -497,9 +497,9 @@ export function CephalometricPresetsBar({
 						size="sm"
 						onClick={onResetLandmarks}
 						data-testid="tab1-preset-clear"
-						className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
+						className="bg-[var(--paper-soft)] hover:bg-[var(--bad-bg)] hover:border-[var(--bad-line)] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] text-[12.5px] shadow-none"
 						title="Очистить разметку ориентиров для ручной укладки"
-						leftIcon={<Trash2 size={13} className="shrink-0 text-[var(--ink-muted)]" />}
+						leftIcon={<Trash2 size={13} className="text-current shrink-0" />}
 					>
 						<span>Очистить разметку</span>
 					</DenteButton>
@@ -520,10 +520,10 @@ export function CephalometricPresetsBar({
 					variant="secondary"
 					size="sm"
 					onClick={() => onApplyPreset(CLASS_I_NORMAL_LANDMARKS_PRESET, "I Класс (Норма)")}
-					className="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 text-[12.5px] font-semibold"
+					className="bg-[var(--ok-bg)] hover:brightness-105 text-[var(--ok-fg)] border-[var(--ok-border)] text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-1"
 					title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
-					leftIcon={<Sparkles size={12} className="text-emerald-500 shrink-0" />}
+					leftIcon={<Sparkles size={12} className="text-current shrink-0" />}
 				>
 					<span>I Класс (Норма)</span>
 				</DenteButton>
@@ -532,7 +532,7 @@ export function CephalometricPresetsBar({
 					variant="secondary"
 					size="sm"
 					onClick={() => onApplyPreset(CLASS_II_DISTAL_LANDMARKS_PRESET, "II Класс (Дистальный)")}
-					className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40 text-[12.5px] font-semibold"
+					className="bg-[var(--warn-bg)] hover:brightness-105 text-[var(--warn-fg)] border-[var(--warn-border)] text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-2"
 					title="II Класс (Дистальный) — выставляет ориентиры дистального прикуса"
 				>
@@ -543,7 +543,7 @@ export function CephalometricPresetsBar({
 					variant="secondary"
 					size="sm"
 					onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
-					className="bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border-cyan-500/40 text-[12.5px] font-semibold"
+					className="bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-3"
 					title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 				>
@@ -554,10 +554,10 @@ export function CephalometricPresetsBar({
 					variant="secondary"
 					size="sm"
 					onClick={onResetLandmarks}
-					className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
+					className="bg-[var(--paper-soft)] hover:bg-[var(--bad-bg)] hover:border-[var(--bad-line)] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] text-[12.5px] shadow-none"
 					data-testid="btn-ceph-preset-clear"
 					title="Очистить разметку ориентиров для ручной укладки"
-					leftIcon={<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />}
+					leftIcon={<Trash2 size={12} className="text-current shrink-0" />}
 				>
 					<span>Очистить разметку</span>
 				</DenteButton>

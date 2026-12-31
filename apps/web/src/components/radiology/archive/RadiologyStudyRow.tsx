@@ -63,18 +63,18 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 				<div
 					className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
 						isCbct
-							? "bg-blue-500/15 text-blue-500 border-blue-500/30"
+							? "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-border)]"
 							: study.kind === "opg"
-								? "bg-purple-500/15 text-purple-500 border-purple-500/30"
+								? "bg-[var(--purple-surface)] text-[var(--violet-700)] border-[var(--violet-200)]"
 								: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
 					}`}
 				>
 					{isCbct ? (
-						<Box className="w-5 h-5" />
+						<Box className="w-5 h-5 text-current shrink-0" aria-hidden="true" />
 					) : study.kind === "opg" ? (
-						<Scan className="w-5 h-5" />
+						<Scan className="w-5 h-5 text-current shrink-0" aria-hidden="true" />
 					) : (
-						<Layers className="w-5 h-5" />
+						<Layers className="w-5 h-5 text-current shrink-0" aria-hidden="true" />
 					)}
 				</div>
 
@@ -121,7 +121,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 								Пациент:{" "}
 								<strong
 									className={
-										study.patientFullName ? "text-[var(--ink)]" : "text-amber-500"
+										study.patientFullName ? "text-[var(--ink)]" : "text-[var(--warn-fg)]"
 									}
 								>
 									{study.patientFullName || "Не привязан к базе"}
@@ -139,33 +139,33 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 
 						{/* Бейдж статуса */}
 						{study.bindingStatus === "manual_bound" ? (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-								<Check className="w-3 h-3" />
+							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
+								<Check className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
 								<span>Подтверждено врачом</span>
 							</span>
 						) : study.bindingStatus === "auto_bound" ? (
 							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
-								<Sparkles className="w-3 h-3" />
+								<Sparkles className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
 								<span>Привязано по ФИО ({study.bindingConfidence || 95}%)</span>
 							</span>
 						) : study.bindingStatus === "pending_review" ? (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40">
-								<AlertCircle className="w-3 h-3" />
+							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+								<AlertCircle className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
 								<span>Ожидает контроля ({study.bindingConfidence || 75}%)</span>
 							</span>
 						) : (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30">
+							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
 								<span>Не привязано</span>
 							</span>
 						)}
 
 						{study.archivePath && (
 							<span
-								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-border)]"
 								title={`Архив-источник КТ: ${study.archivePath}`}
 								data-testid={`badge-archive-${study.id}`}
 							>
-								<Archive className="w-3 h-3" />
+								<Archive className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
 								<span>Архив КТ</span>
 							</span>
 						)}
@@ -174,12 +174,12 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 							<span
 								className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
 									effectiveColdState === "failed" || effectiveColdState === "quarantined"
-										? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40"
+										? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 								}`}
 								data-testid={`badge-cold-state-${study.id}`}
 							>
-								<Archive className="w-3 h-3 shrink-0" aria-hidden="true" />
+								<Archive className="w-3 h-3 text-current shrink-0" aria-hidden="true" />
 								<span>
 									{effectiveColdState === "archived"
 										? "В холодном архиве"

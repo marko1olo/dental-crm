@@ -157,8 +157,10 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes('data-testid="cbct-colormap-endo"'));
 			assert.ok(html.includes('data-testid="cbct-colormap-inverted"'));
 
-			// Active option checkmark & styling
-			assert.ok(html.includes("border-[var(--primary)]/50"));
+			// Active option checkmark & darkroom styling
+			assert.ok(html.includes("bg-[rgba(94,234,212,0.14)]"));
+			assert.ok(html.includes("text-[var(--palette-teal-200)]"));
+			assert.ok(html.includes("border-[rgba(94,234,212,0.45)]"));
 			assert.ok(html.includes("bg-amber-500"));
 		});
 	});

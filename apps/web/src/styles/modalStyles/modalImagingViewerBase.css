@@ -7,13 +7,13 @@
 .imaging-modal-overlay {
 	position: fixed;
 	inset: 0;
-	background: rgba(10, 15, 30, 0.85);
+	background: color-mix(in srgb, var(--palette-graphite-950) 85%, transparent);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	z-index: var(--z-modal-overlay, 110);
+	z-index: var(--z-modal-overlay);
 	padding: 20px;
 }
 
@@ -44,13 +44,13 @@
 	margin: 0;
 	font-size: 16px;
 	font-weight: 700;
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 .imaging-modal-close {
 	background: none;
 	border: none;
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 	cursor: pointer;
 	min-width: 44px;
 	min-height: 44px;
@@ -65,8 +65,8 @@
 }
 
 .imaging-modal-close:hover {
-	background: var(--teal-surface, rgba(255, 255, 255, 0.1));
-	color: var(--ink, #f8fafc);
+	background: var(--teal-surface);
+	color: var(--ink);
 }
 
 .imaging-modal-body {
@@ -86,7 +86,7 @@
 }
 
 .imaging-modal-viewer-pane {
-	background: #090d0c;
+	background: var(--palette-graphite-950);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: flex;

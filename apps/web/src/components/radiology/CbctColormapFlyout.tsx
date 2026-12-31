@@ -291,12 +291,12 @@ export const DockTooltip: React.FC<DockTooltipProps> = ({
 	const tooltipContent = (
 		<div
 			role="tooltip"
-			className={`pointer-events-none hidden group-hover:flex group-focus-visible:flex absolute left-full ml-2 ${bottomClass} z-50 bg-zinc-900 text-[var(--ink,#f4f4f5)] text-xs px-2.5 py-1.5 rounded-md border border-[var(--line,#27272a)] shadow-xl whitespace-nowrap items-center gap-2`}
+			className={`pointer-events-none hidden group-hover:flex group-focus-visible:flex absolute left-full ml-2 ${bottomClass} z-50 bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-100)] text-xs px-2.5 py-1.5 rounded-md border border-[rgba(150,180,172,0.22)] shadow-xl whitespace-nowrap items-center gap-2`}
 		>
 			<span className={`font-semibold ${titleColor}`}>{heading}</span>
-			{subtitle && <span className="text-[var(--muted,#a1a1aa)] text-[11px]">{subtitle}</span>}
+			{subtitle && <span className="text-[var(--palette-graphite-300)] text-[11px]">{subtitle}</span>}
 			{shortcut && (
-				<kbd className="text-[10px] bg-zinc-800 text-cyan-300 px-1.5 py-0.5 rounded border border-[var(--line,#27272a)] font-mono">
+				<kbd className="text-[10px] bg-[var(--palette-graphite-800)] text-[var(--palette-teal-300)] px-1.5 py-0.5 rounded border border-[rgba(150,180,172,0.22)] font-mono">
 					{shortcut}
 				</kbd>
 			)}

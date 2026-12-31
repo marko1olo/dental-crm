@@ -44,13 +44,13 @@ export const CtStudyHeader: React.FC<Props> = ({
 						{modality || "КЛКТ 3D"}
 					</span>
 					{isAutoBound ? (
-						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-							<CheckCircle className="w-3.5 h-3.5" />
+						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
+							<CheckCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 							Автопривязано ({bindingConfidence}%)
 						</span>
 					) : (
-						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40">
-							<AlertCircle className="w-3.5 h-3.5" />
+						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]">
+							<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
 							{bindingConfidence}% соответствие
 						</span>
 					)}

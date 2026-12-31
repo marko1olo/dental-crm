@@ -79,6 +79,10 @@ import {
 const WEB_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TOKENS_CSS = readFileSync(path.join(WEB_SRC, "styles/layers/01-tokens.css"), "utf8");
 const PARSED_TOKENS = parseTokensCss(TOKENS_CSS);
+const DARKROOM_CSS = readFileSync(
+	path.join(WEB_SRC, "styles/imagingStyles/viewer/viewerDarkHygiene.css"),
+	"utf8",
+);
 
 function createMemoryStorage(): Storage {
 	const map = new Map<string, string>();
@@ -417,17 +421,28 @@ describe("Batch 76: Pricelist orgScope, Call Center onboarding, CBCT Problem Rep
 		assert.ok(qualitySectionMatch.includes("border-[rgba(150,180,172,0.22)]"));
 		assert.ok(qualitySectionMatch.includes("text-[var(--palette-graphite-300)]"));
 
-		// Parse viewerDarkHygiene.css to verify darkroom override tokens for child DenteSlider/Histogram
-		const darkroomCss = readFileSync(
-			path.join(WEB_SRC, "styles/imagingStyles/viewer/viewerDarkHygiene.css"),
-			"utf8",
-		);
-		const darkroomBlock = /:root \[data-radiology-darkroom="true"\][^{]*\{([^}]*)\}/.exec(darkroomCss)?.[1] ?? "";
-		const darkroomInkMuted = /--ink-muted:\s*(#[0-9a-f]{3,6})/i.exec(darkroomBlock)?.[1] ?? "";
-		const darkroomPaperSoft = /--paper-soft:\s*(#[0-9a-f]{3,6})/i.exec(darkroomBlock)?.[1] ?? "";
-		assert.ok(darkroomInkMuted && darkroomPaperSoft, "Darkroom CSS must define --ink-muted and --paper-soft");
+		// Resolve viewerDarkHygiene.css darkroom override tokens (var(--palette-*) or hex) for child DenteSlider/Histogram
+		const resolveDarkroomDeclColor = (expr: string): string => {
+			const trimmed = expr.trim();
+			const varMatch = /^var\(\s*(--[\w-]+)\s*\)$/.exec(trimmed);
+			if (varMatch?.[1]) {
+				const entry = resolveToken(PARSED_TOKENS, varMatch[1], "light");
+				assert.ok(entry, `Expected ${varMatch[1]} in 01-tokens.css`);
+				return entry.value;
+			}
+			return trimmed;
+		};
+		const darkroomBlock = /:root \[data-radiology-darkroom="true"\][^{]*\{([^}]*)\}/.exec(DARKROOM_CSS)?.[1] ?? "";
+		const darkroomInkMutedExpr = /--ink-muted:\s*([^;]+)/i.exec(darkroomBlock)?.[1] ?? "";
+		const darkroomPaperSoftExpr = /--paper-soft:\s*([^;]+)/i.exec(darkroomBlock)?.[1] ?? "";
+		assert.ok(darkroomInkMutedExpr && darkroomPaperSoftExpr, "Darkroom CSS must define --ink-muted and --paper-soft");
+		assert.equal(/#[0-9a-f]{3,8}\b/i.test(darkroomInkMutedExpr), false, "Darkroom --ink-muted must use palette token, not raw hex");
+		assert.equal(/#[0-9a-f]{3,8}\b/i.test(darkroomPaperSoftExpr), false, "Darkroom --paper-soft must use palette token, not raw hex");
 		assert.ok(
-			contrastRatio(parseColor(darkroomInkMuted), parseColor(darkroomPaperSoft)) >= 4.5,
+			contrastRatio(
+				parseColor(resolveDarkroomDeclColor(darkroomInkMutedExpr)),
+				parseColor(resolveDarkroomDeclColor(darkroomPaperSoftExpr)),
+			) >= 4.5,
 			"Darkroom --ink-muted on --paper-soft must satisfy AA >= 4.5:1",
 		);
 

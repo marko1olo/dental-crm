@@ -23,10 +23,10 @@ export const RADIATION_ZONE_DEFINITIONS: Record<
 		recommendationRu:
 			"Ограничений на проведение плановых исследований нет. Соблюдать стандартный принцип ALARA.",
 		badgeClass:
-			"bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-		borderClass: "border-emerald-500/30",
-		textClass: "text-emerald-600 dark:text-emerald-400",
-		bgClass: "bg-emerald-500/10",
+			"bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]",
+		borderClass: "border-[var(--ok-border)]",
+		textClass: "text-[var(--ok-fg)]",
+		bgClass: "bg-[var(--ok-bg)]",
 	},
 	yellow: {
 		zone: "yellow",
@@ -39,10 +39,10 @@ export const RADIATION_ZONE_DEFINITIONS: Record<
 		recommendationRu:
 			"Рекомендуется оптимизация рентген-назначений: отдавать приоритет прицельной радиовизиографии с коллимацией.",
 		badgeClass:
-			"bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
-		borderClass: "border-amber-500/30",
-		textClass: "text-amber-600 dark:text-amber-400",
-		bgClass: "bg-amber-500/10",
+			"bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]",
+		borderClass: "border-[var(--warn-border)]",
+		textClass: "text-[var(--warn-fg)]",
+		bgClass: "bg-[var(--warn-bg)]",
 	},
 	red: {
 		zone: "red",
@@ -55,9 +55,9 @@ export const RADIATION_ZONE_DEFINITIONS: Record<
 		recommendationRu:
 			"Все последующие исследования проводятся по обоснованным клиническим показаниям с записью в карте.",
 		badgeClass:
-			"bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
-		borderClass: "border-rose-500/30",
-		textClass: "text-rose-600 dark:text-rose-400",
-		bgClass: "bg-rose-500/10",
+			"bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]",
+		borderClass: "border-[var(--bad-line)]",
+		textClass: "text-[var(--bad-fg)]",
+		bgClass: "bg-[var(--bad-bg)]",
 	},
 };
