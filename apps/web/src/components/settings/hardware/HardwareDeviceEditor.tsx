@@ -5,6 +5,7 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import type { HardwareDeviceConfig, HardwareProtocolType } from "../../../services/hardware/hardwarePresets.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 
@@ -31,6 +32,7 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 	const [tcpPort, setTcpPort] = useState("");
 	const [tcpNotice, setTcpNotice] = useState<string | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
+	const { formatTime } = useClinicLocale();
 
 	const candidateTz = clinicTimezone?.trim();
 	const resolvedTz =
@@ -65,7 +67,7 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 				<span>{dev.statusMessage}</span>
 				{dev.lastCheckedAt && (
 					<span className="text-[11px] text-[var(--muted)] ml-auto">
-						Проверено: {new Date(dev.lastCheckedAt).toLocaleTimeString("ru-RU", { timeZone: resolvedTz })}
+						Проверено: {formatTime(dev.lastCheckedAt, { timeZone: resolvedTz })}
 					</span>
 				)}
 			</div>

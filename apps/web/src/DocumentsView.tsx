@@ -21,7 +21,6 @@ import { DocumentIssueConfirmationModal } from "./components/documents/tabs/Docu
 import { DocumentModalsContainer } from "./components/documents/tabs/DocumentModalsContainer";
 import { DocumentVoidConfirmationModal } from "./components/documents/tabs/DocumentVoidConfirmationModal";
 import { DocumentsA4PrintPreview, DocumentsRecentList, DocumentsTemplateGrid, DocumentsToolbar, useDocumentsViewController } from "./documentsView/index";
-import "./styles/modules/documents.css";
 import "./components/documents/documentNavigation.css";
 
 // Семантические доменные типы медицинских карт (Мандат 8ap: чистый доменный язык без советских приказов)

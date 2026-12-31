@@ -416,7 +416,7 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 						}}
 						data-testid="drain-outbox-button"
 					>
-						{isSyncing ? "Отправка..." : "Отправить сейчас"}
+						{isSyncing ? "Отправляем" : "Отправить сейчас"}
 					</DenteButton>
 				</div>
 			) : null}

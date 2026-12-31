@@ -93,6 +93,7 @@ export interface FormatStoreMoneyOptions {
 
 export interface FormatStoreDateTimeOptions {
 	readonly forPatient?: boolean | undefined;
+	readonly timeZone?: string | undefined;
 	readonly fallback?: string | undefined;
 }
 
@@ -629,7 +630,7 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 			: internalState.dateFormatStyle;
 		return formatClinicDate(value, {
 			locale: targetLocale,
-			timeZone: internalState.clinicTimeZone,
+			timeZone: opts?.timeZone ?? internalState.clinicTimeZone,
 			dateFormatStyle: dateStyle,
 			...(opts?.fallback !== undefined ? { fallback: opts.fallback } : {}),
 		});
@@ -648,7 +649,7 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 			: internalState.timeFormatStyle;
 		return formatClinicTime(value, {
 			locale: targetLocale,
-			timeZone: internalState.clinicTimeZone,
+			timeZone: opts?.timeZone ?? internalState.clinicTimeZone,
 			timeFormatStyle: timeStyle,
 			...(opts?.fallback !== undefined ? { fallback: opts.fallback } : {}),
 		});
@@ -665,7 +666,7 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 		const meta = UI_LOCALE_METADATA[targetLocale];
 		return formatClinicDateTime(value, {
 			locale: targetLocale,
-			timeZone: internalState.clinicTimeZone,
+			timeZone: opts?.timeZone ?? internalState.clinicTimeZone,
 			dateFormatStyle: forPatient ? meta.dateFormatStyle : internalState.dateFormatStyle,
 			timeFormatStyle: forPatient ? meta.timeFormatStyle : internalState.timeFormatStyle,
 			...(opts?.fallback !== undefined ? { fallback: opts.fallback } : {}),

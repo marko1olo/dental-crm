@@ -35,7 +35,7 @@ export function DoctorVisitDurationCard() {
 							variant="secondary"
 							aria-pressed={isSelected}
 							onClick={() => handleDurationSelect(mins)}
-							className={`min-h-[44px] sm:min-h-[34px] max-md:px-2.5 max-md:text-xs whitespace-nowrap ${
+							className={`h-11 min-h-[44px] md:h-9 md:min-h-[36px] max-md:px-2.5 max-md:text-xs whitespace-nowrap ${
 								isSelected
 									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold"
 									: "bg-[var(--paper-card)] text-[var(--ink)] font-medium"

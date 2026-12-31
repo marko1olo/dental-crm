@@ -47,7 +47,7 @@ export function DoctorOdontogramSettingsCard() {
 										updatePreferences({ odontogramNotation: n.key });
 										showToast(`Нумерация: ${n.title}`, "info");
 									}}
-									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
+									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] md:min-h-[36px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
@@ -81,7 +81,7 @@ export function DoctorOdontogramSettingsCard() {
 										updatePreferences({ defaultDentition: d.key as DefaultDentition });
 										showToast(`Прикус: ${d.title}`, "info");
 									}}
-									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
+									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] md:min-h-[36px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"

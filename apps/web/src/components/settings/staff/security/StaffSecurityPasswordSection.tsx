@@ -316,7 +316,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 						clinicalAutonomy={true}
 						loading={isSaving}
 						disabled={isSaving || !passwordDraft}
-						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						className="min-h-[44px] md:min-h-[36px] max-sm:w-full"
 						leftIcon={<ShieldCheck size={14} />}
 						data-testid="btn-staff-security-save-password"
 					>
@@ -329,7 +329,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 						multiline={true}
 						disabled={isSaving}
 						onClick={handleGeneratePassword}
-						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						className="min-h-[44px] md:min-h-[36px] max-sm:w-full"
 						leftIcon={<RefreshCw size={14} />}
 						data-testid="btn-staff-security-generate-password"
 					>
@@ -343,7 +343,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 						loading={issuingLink}
 						disabled={isSaving || issuingLink}
 						onClick={() => void handleIssueRecoveryLink()}
-						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						className="min-h-[44px] md:min-h-[36px] max-sm:w-full"
 						leftIcon={<Link2 size={14} />}
 						data-testid="btn-staff-security-issue-recovery-link"
 					>
@@ -356,7 +356,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 							size="sm"
 							multiline={true}
 							onClick={() => void handleCopyPassword()}
-							className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+							className="min-h-[44px] md:min-h-[36px] max-sm:w-full"
 							leftIcon={copied ? <Check size={14} /> : <Copy size={14} />}
 							data-testid="btn-staff-security-copy-password"
 						>
@@ -382,7 +382,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 								size="sm"
 								onClick={() => void handleCopyRecoveryLink()}
 								leftIcon={linkCopied ? <Check size={14} /> : <Copy size={14} />}
-								className="min-h-[44px] sm:min-h-[32px]"
+								className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 								data-testid="btn-staff-security-copy-recovery-link"
 							>
 								{linkCopied ? "Ссылка скопирована" : "Скопировать ссылку"}

@@ -221,12 +221,12 @@ export function SettingsRulesTab() {
 							padding: "16px",
 							background:
 								(typedDashboard?.clinicalRuleSummary?.blockers ?? 0) > 0
-									? "rgba(239, 68, 68, 0.05)"
+									? "var(--bad-bg)"
 									: "var(--paper-soft)",
 							borderRadius: "12px",
 							border:
 								(typedDashboard?.clinicalRuleSummary?.blockers ?? 0) > 0
-									? "1px solid rgba(239, 68, 68, 0.2)"
+									? "1px solid var(--bad-line)"
 									: "1px solid var(--line)",
 						}}
 					>
@@ -235,7 +235,7 @@ export function SettingsRulesTab() {
 								fontSize: "13px",
 								color:
 									(typedDashboard?.clinicalRuleSummary?.blockers ?? 0) > 0
-										? "rgb(220, 38, 38)"
+										? "var(--bad-fg)"
 										: "var(--muted)",
 								fontWeight: 600,
 							}}
@@ -248,7 +248,7 @@ export function SettingsRulesTab() {
 								fontWeight: 700,
 								color:
 									(typedDashboard?.clinicalRuleSummary?.blockers ?? 0) > 0
-										? "rgb(220, 38, 38)"
+										? "var(--bad-fg)"
 										: "var(--ink)",
 								margin: "4px 0",
 							}}
@@ -521,7 +521,7 @@ export function SettingsRulesTab() {
 							disabled={isClinicalRuleSaving}
 							leftIcon={<ShieldCheck size={18} />}
 						>
-							<span>{isClinicalRuleSaving ? "Сохраняю..." : "Создать правило"}</span>
+							<span>{isClinicalRuleSaving ? "Сохраняем" : "Создать правило"}</span>
 						</DenteButton>
 					</div>
 				</div>

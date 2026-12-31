@@ -85,7 +85,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 					variant="secondary"
 					size="sm"
 					onClick={onRetry}
-					className="min-h-[44px] sm:min-h-[32px]"
+					className="h-11 min-h-[44px] md:h-9 md:min-h-[36px]"
 					data-testid="btn-offboarding-retry"
 				>
 					Повторить
@@ -216,7 +216,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 									size="sm"
 									loading={isReassigning}
 									onClick={() => onReassign(selectedDoctorId)}
-									className="min-h-[44px] sm:min-h-[36px] shrink-0"
+									className="h-11 min-h-[44px] md:h-9 md:min-h-[36px] shrink-0"
 									leftIcon={<ArrowRightLeft className="w-3.5 h-3.5" />}
 									data-testid="btn-offboarding-reassign"
 								>
@@ -231,7 +231,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 								variant="secondary"
 								size="sm"
 								onClick={() => navigateClinicHash("#schedule")}
-								className="min-h-[44px] sm:min-h-[36px] shrink-0"
+								className="h-11 min-h-[44px] md:h-9 md:min-h-[36px] shrink-0"
 								data-testid="btn-offboarding-open-schedule"
 							>
 								Открыть расписание

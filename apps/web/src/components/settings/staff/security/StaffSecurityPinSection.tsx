@@ -143,7 +143,7 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 						clinicalAutonomy={true}
 						loading={isSaving}
 						disabled={isSaving || !isPinLengthValid}
-						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						className="h-11 min-h-[44px] md:h-9 md:min-h-[36px] max-sm:w-full"
 						leftIcon={<KeyRound size={14} />}
 						data-testid="btn-staff-security-set-pin"
 					>
@@ -157,7 +157,7 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 						loading={isUnlocking}
 						disabled={isUnlocking}
 						onClick={() => void handleUnlockPin()}
-						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						className="min-h-[44px] md:min-h-[36px] max-sm:w-full"
 						leftIcon={<Unlock size={14} />}
 						data-testid="btn-staff-security-unlock-pin"
 					>

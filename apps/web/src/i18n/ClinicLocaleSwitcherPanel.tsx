@@ -26,6 +26,7 @@ import {
 	buildToothNotationSegmentedOptions,
 	buildUiLocaleSelectOptions,
 } from "./localePersistence";
+import { getSamplePhoneForCountry } from "./phoneSample";
 import {
 	resolveSupportedUiLocale,
 	type SupportedUiLocale,
@@ -49,13 +50,13 @@ const SAMPLE_PATIENT = {
 	lastName: "Воронова",
 	firstName: "Елена",
 	middleName: "Павловна",
-	phone: "+971501234567",
+	phone: getSamplePhoneForCountry("RU"),
 } as const;
 
 const SAMPLE_PATIENT_INTL = {
 	lastName: "Al-Mansoori",
 	firstName: "Layla",
-	phone: "+971501234567",
+	phone: getSamplePhoneForCountry("AE"),
 } as const;
 
 const SAMPLE_APPOINTMENT_ISO = "2026-12-08T14:30:00Z";
@@ -307,7 +308,7 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 								{patientDisplayName}
 							</span>
 							<span data-testid="i18n-patient-phone" className="text-xs font-mono text-[var(--ink-muted)]" dir="ltr">
-								{formatPhone(SAMPLE_PATIENT.phone, patientMeta.countryCode)}
+								{formatPhone(getSamplePhoneForCountry(patientMeta.countryCode), patientMeta.countryCode)}
 							</span>
 						</div>
 

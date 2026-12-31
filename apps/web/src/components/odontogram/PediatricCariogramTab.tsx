@@ -174,7 +174,10 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 						rightIcon={currentLevel === "moderate" ? <Check className="w-5 h-5 text-[var(--warning)] shrink-0" /> : undefined}
 					>
 						<div className="flex items-center gap-3">
-							<span className="w-4 h-4 rounded-full bg-[var(--warning)] shrink-0" />
+							<span
+								className="w-4 h-4 rounded-full bg-[var(--warn-bg)] border border-[var(--warn-fg)] shrink-0"
+								aria-hidden="true"
+							/>
 							<div>
 								<div className="text-sm font-black text-[var(--warning)]">
 									Умеренный риск

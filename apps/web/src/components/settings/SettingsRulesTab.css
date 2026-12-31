@@ -258,8 +258,8 @@
 }
 
 .premium-rule-conditions span.blocked {
-	background: rgba(239, 68, 68, 0.08);
-	color: rgb(239, 68, 68);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
 }
 
 .premium-rule-actions {
@@ -273,16 +273,16 @@
 
 /* Severity Colors */
 .severity-critical .status-pill {
-	background: rgba(239, 68, 68, 0.1);
-	color: rgb(220, 38, 38);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
 }
 .severity-warning .status-pill {
-	background: rgba(245, 158, 11, 0.1);
-	color: rgb(217, 119, 6);
+	background: var(--warn-bg);
+	color: var(--warn-fg);
 }
 .severity-info .status-pill {
-	background: rgba(59, 130, 246, 0.1);
-	color: rgb(37, 99, 235);
+	background: var(--info-bg);
+	color: var(--info-fg);
 }
 
 @media (max-width: 768px) {
