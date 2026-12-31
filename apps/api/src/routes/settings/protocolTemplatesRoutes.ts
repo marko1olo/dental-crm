@@ -49,7 +49,8 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 	 * протокол, ни исправить пришедший с посевом.
 	 */
 	const protocolWriteAuth = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 	const protocolWritePermission = {
 		customCheck: async (

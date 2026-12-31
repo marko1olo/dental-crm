@@ -155,7 +155,7 @@ describe("Clinic Workflows API Routes (PG18 FORCE RLS)", () => {
 		assert.equal(spoofRes.statusCode, 401, spoofRes.body);
 	});
 
-	test("POST /api/clinic/workflows rejects spoofed x-organization-id with 401 and creates workflow with default trigger 'manual' for signed clinic token", async () => {
+	test("POST /api/clinic/workflows rejects spoofed x-organization-id (401) and bare clinic token (401 StaffAuthRequired), creates workflow for staff token", async () => {
 		const unverifiedRes = await app.inject({
 			method: "POST",
 			url: "/api/clinic/workflows",
@@ -171,11 +171,28 @@ describe("Clinic Workflows API Routes (PG18 FORCE RLS)", () => {
 		});
 		assert.equal(unverifiedRes.statusCode, 401, unverifiedRes.body);
 
+		const bareClinicRes = await app.inject({
+			method: "POST",
+			url: "/api/clinic/workflows",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				"idempotency-key": generateUuidV7(),
+				"content-type": "application/json",
+			},
+			payload: {
+				name: "Автоматический опрос",
+				definition: { type: "survey" },
+			},
+		});
+		assert.equal(bareClinicRes.statusCode, 401, bareClinicRes.body);
+		assert.equal(bareClinicRes.json().error, "StaffAuthRequired");
+
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/clinic/workflows",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: staffTokenA,
 				"idempotency-key": generateUuidV7(),
 				"content-type": "application/json",
 			},

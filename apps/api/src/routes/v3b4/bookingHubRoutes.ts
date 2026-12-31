@@ -55,7 +55,8 @@ export async function registerBookingHubRoutes(
 		path: "/api/integrations/booking-channels",
 		permission: "settings.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const connections = await tx

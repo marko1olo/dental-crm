@@ -10,14 +10,15 @@ import {
  * registerServiceCatalogRoutes — Прозрачный фасад обратной совместимости для /api/settings/catalog.
  * Делегирует в канонические обработчики прейскуранта /api/pricelist (Мандаты 8e, 8n, 8aa).
  * Наполнение базовыми услугами перенесено исключительно на канонический POST /api/pricelist/seed-standard-catalog.
- * Ролевой барьер: `CATALOG_WRITE_PERMISSION` + `CATALOG_WRITE_AUTH` через `defineTenantMutation` (свободный доступ для врача у кресла без 403 Forbidden).
+ * Ролевой барьер: `CATALOG_WRITE_PERMISSION` + `CATALOG_WRITE_AUTH` (`requireStaffToken: true`) через `defineTenantMutation`.
  */
 const CATALOG_WRITE_PERMISSION = {
 	anyOf: ["clinical.write", "settings.write", "finance.write"],
 } as const;
 
 const CATALOG_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export function registerServiceCatalogRoutes(app: FastifyInstance): void {

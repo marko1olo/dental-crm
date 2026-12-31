@@ -20,12 +20,14 @@ const STAFF_QUERY_PERMISSION = {
 } as const;
 
 const STAFF_QUERY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	missingAuthCode: "Unauthorized",
 } as const;
 
 const STAFF_QUERY_POST_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	missingAuthCode: "Unauthorized",
 } as const;
 

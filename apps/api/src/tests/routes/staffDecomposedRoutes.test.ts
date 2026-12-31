@@ -112,12 +112,23 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 		await app.close();
 	});
 
-	test("GET /api/staff/extended — успешное получение списка по токену кабинета", async () => {
+	test("GET /api/staff/extended — голый токен кабинета 401 StaffAuthRequired, личный токен сотрудника 200", async () => {
 		await withFixtureTenant(ORG_ID, async () => {
-			const res = await app.inject({
+			const bareRes = await app.inject({
 				method: "GET",
 				url: "/api/staff/extended",
 				headers: clinicTokenHeaders(),
+			});
+			assert.equal(bareRes.statusCode, 401);
+			assert.equal(JSON.parse(bareRes.body).error, "StaffAuthRequired");
+
+			const res = await app.inject({
+				method: "GET",
+				url: "/api/staff/extended",
+				headers: {
+					...clinicTokenHeaders(),
+					...staffTokenHeaders(STAFF_ID, "owner"),
+				},
 			});
 			assert.equal(res.statusCode, 200);
 			const data = JSON.parse(res.body);
@@ -125,7 +136,7 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 		});
 	});
 
-	test("POST /api/staff/evaluate-password — оценка энтропии пароля (требует авторизацию)", async () => {
+	test("POST /api/staff/evaluate-password — оценка энтропии пароля (требует staffToken)", async () => {
 		const unauthRes = await app.inject({
 			method: "POST",
 			url: "/api/staff/evaluate-password",
@@ -138,12 +149,27 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 		});
 		assert.equal(unauthRes.statusCode, 401);
 
+		const bareClinicRes = await app.inject({
+			method: "POST",
+			url: "/api/staff/evaluate-password",
+			headers: {
+				"content-type": "application/json",
+				...clinicTokenHeaders(),
+			},
+			payload: {
+				password: "SuperSecretDoctorPassword2026!",
+			},
+		});
+		assert.equal(bareClinicRes.statusCode, 401);
+		assert.equal(JSON.parse(bareClinicRes.body).error, "StaffAuthRequired");
+
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/staff/evaluate-password",
 			headers: {
 				"content-type": "application/json",
 				...clinicTokenHeaders(),
+				...staffTokenHeaders(STAFF_ID, "owner"),
 			},
 			payload: {
 				password: "SuperSecretDoctorPassword2026!",
@@ -155,14 +181,30 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 		assert.ok(data.effectiveEntropyBits > 40);
 	});
 
-	test("POST /api/staff/validate-duplicates — проверка дубликата", async () => {
+	test("POST /api/staff/validate-duplicates — голый токен 401 StaffAuthRequired, staffToken 200", async () => {
 		await withFixtureTenant(ORG_ID, async () => {
+			const bareClinicRes = await app.inject({
+				method: "POST",
+				url: "/api/staff/validate-duplicates",
+				headers: {
+					"content-type": "application/json",
+					...clinicTokenHeaders(),
+				},
+				payload: {
+					fullName: "Иванов Иван Иванович",
+					phone: "+7 999 123-45-67",
+				},
+			});
+			assert.equal(bareClinicRes.statusCode, 401);
+			assert.equal(JSON.parse(bareClinicRes.body).error, "StaffAuthRequired");
+
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/staff/validate-duplicates",
 				headers: {
 					"content-type": "application/json",
 					...clinicTokenHeaders(),
+					...staffTokenHeaders(STAFF_ID, "owner"),
 				},
 				payload: {
 					fullName: "Иванов Иван Иванович",
@@ -175,12 +217,23 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 		});
 	});
 
-	test("GET /api/staff/:staffId/profile — 404 для несуществующего сотрудника", async () => {
+	test("GET /api/staff/:staffId/profile — голый токен 401 StaffAuthRequired, staffToken 404 для несуществующего", async () => {
 		await withFixtureTenant(ORG_ID, async () => {
-			const res = await app.inject({
+			const bareClinicRes = await app.inject({
 				method: "GET",
 				url: `/api/staff/${fixtureUuid("non-existent-doctor", 404)}/profile`,
 				headers: clinicTokenHeaders(),
+			});
+			assert.equal(bareClinicRes.statusCode, 401);
+			assert.equal(JSON.parse(bareClinicRes.body).error, "StaffAuthRequired");
+
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/staff/${fixtureUuid("non-existent-doctor", 404)}/profile`,
+				headers: {
+					...clinicTokenHeaders(),
+					...staffTokenHeaders(STAFF_ID, "owner"),
+				},
 			});
 			assert.equal(res.statusCode, 404);
 			const data = JSON.parse(res.body);

@@ -55,7 +55,8 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 			anyOf: ["settings.read", "schedule.read", "clinical.read", "patients.read"],
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		querySchema: resolvedQuerySchema,
 		handler: async ({ tx, principal, organizationId, query }) => {

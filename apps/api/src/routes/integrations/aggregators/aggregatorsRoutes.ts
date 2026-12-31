@@ -60,7 +60,8 @@ import {
 } from "./yandexMedicineYmlFeed.js";
 
 const AGGREGATORS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const orgSlugParamsSchema = z

@@ -184,7 +184,8 @@ function readRoleMatrixOverrides(
 
 export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance): void {
 	const staffSettingsAuth = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 	const staffWritePermission = {
 		customCheck: async (

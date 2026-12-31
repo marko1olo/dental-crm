@@ -41,7 +41,8 @@ import {
 } from "./types.js";
 
 const chairAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const chairWritePermission = {
