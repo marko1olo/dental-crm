@@ -7,7 +7,7 @@ import {
 	kopecksToRubles,
 } from "@dental/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { toSafeKopecksNumber } from "../../../core/safeJson.js";
+import { requireSafeKopecksNumber, toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -157,7 +157,10 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 	});
 
 	const lockedPersonalKop = advanceRows.reduce((acc, row) => {
-		const kop = Number(row.depositAmountKopecks ?? 0n);
+		const kop = requireSafeKopecksNumber(
+			row.depositAmountKopecks,
+			"advanceDepositTaggings.depositAmountKopecks",
+		);
 		return acc + Math.max(0, kop);
 	}, 0);
 
@@ -177,7 +180,10 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		let debitAcc = canDebitPersonal;
 		for (const row of advanceRows) {
 			if (debitAcc <= 0) break;
-			const rowKop = Number(row.depositAmountKopecks ?? 0);
+			const rowKop = requireSafeKopecksNumber(
+				row.depositAmountKopecks,
+				"advanceDepositTaggings.depositAmountKopecks",
+			);
 			if (rowKop <= 0) continue;
 			if (rowKop <= debitAcc) {
 				await tx
@@ -278,7 +284,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		const [updatedFamily] = await tx
 			.update(familyGroups)
 			.set({
-				balance: kopecksToNumericString(toSafeKopecksNumber(newFamilyBalKopBig)),
+				balance: kopecksToNumericString(newFamilyBalKopBig),
 				balanceKopecks: newFamilyBalKopBig,
 				updatedAt: new Date(),
 			})

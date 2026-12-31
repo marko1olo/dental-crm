@@ -12,6 +12,7 @@ import {
 	rublesToKopecks,
 	validateLuhn16Certificate,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { cashboxPaymentRequestSchema } from "../cashboxSchemas.js";
 import type {
 	CashboxPaymentOutcome,
@@ -376,7 +377,9 @@ export function validatePaymentInput(
 			: "1"
 		: null;
 
-	const amountRubNumber = kopecksToRubles(Number(totalKopecks));
+	const amountRubNumber = kopecksToRubles(
+		requireSafeKopecksNumber(totalKopecks, "totalKopecks"),
+	);
 
 	const context: PaymentProcessingContext = {
 		orgId,

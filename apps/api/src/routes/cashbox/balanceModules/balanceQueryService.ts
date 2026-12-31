@@ -48,7 +48,7 @@ export async function getDetailedPatientBalance(
 		);
 
 	const personalAdvanceKopecks = sumKopecks(
-		advanceRows.map((row) => Number(row.depositAmountKopecks ?? 0n)),
+		advanceRows.map((row) => row.depositAmountKopecks),
 	);
 
 	// 2. Расчет доступного семейного баланса (с приоритетом balanceKopecks и учетом spendLimitKopecks)

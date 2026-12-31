@@ -10,6 +10,7 @@ import {
 	kopecksToRubles,
 	normalizePaymentMethod,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { fiscalReceiptQueue, paymentFiscalLineAllocations } from "../../../db/schema.js";
 import { and, eq } from "drizzle-orm";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
@@ -62,13 +63,37 @@ export async function processFiscalQueueStage(
 				? totalKopecks - patientCoPayKopecks
 				: 0n
 			: totalKopecks;
-	const effectiveAmountRub = kopecksToRub(Number(effectiveTotalKopecks));
+	const effectiveTotalKopNum = requireSafeKopecksNumber(
+		effectiveTotalKopecks,
+		"effectiveTotalKopecks",
+	);
+	const effectiveAmountRub = kopecksToRub(effectiveTotalKopNum);
+	const requiredDepositKopNum = requireSafeKopecksNumber(
+		requiredDepositKopecks,
+		"requiredDepositKopecks",
+	);
+	const requiredBonusKopNum = requireSafeKopecksNumber(
+		requiredBonusKopecks,
+		"requiredBonusKopecks",
+	);
+	const requiredCertificateKopNum = requireSafeKopecksNumber(
+		requiredCertificateKopecks,
+		"requiredCertificateKopecks",
+	);
+	const requiredDmsKopNum = requireSafeKopecksNumber(
+		requiredDmsKopecks,
+		"requiredDmsKopecks",
+	);
 
 	let enqueuedReceiptId: string | null = null;
 
 	if (effectiveTotalKopecks > 0n) {
 		const totalAdvanceOffsetKop = requiredDepositKopecks + requiredCertificateKopecks;
-		const totalKopNum = Number(effectiveTotalKopecks);
+		const totalAdvanceOffsetKopNum = requireSafeKopecksNumber(
+			totalAdvanceOffsetKop,
+			"totalAdvanceOffsetKop",
+		);
+		const totalKopNum = effectiveTotalKopNum;
 		if (ctx.resolvedCashierFullName === undefined) {
 			ctx.resolvedCashierFullName = await resolveEffectiveCashierFullName(
 				tx,
@@ -92,7 +117,7 @@ export async function processFiscalQueueStage(
 			cashKopecks: resolvedCashKop,
 			cardKopecks: resolvedCardKop,
 			sbpKopecks: resolvedSbpKop,
-			advanceKopecks: Number(totalAdvanceOffsetKop),
+			advanceKopecks: totalAdvanceOffsetKopNum,
 			isAdvanceDeposit: body.isAdvanceDeposit ?? false,
 			fallbackTaxDeductionCode: newPayment.taxDeductionCode,
 			fallbackItemName:
@@ -114,7 +139,7 @@ export async function processFiscalQueueStage(
 				status: "pending_print",
 				payloadJson: {
 					...ffdPayload,
-					amountRub: Number(effectiveAmountRub),
+					amountRub: effectiveAmountRub,
 					amountKopecks: totalKopNum,
 					cashKopecks: resolvedCashKop,
 					cashRub: kopecksToRub(resolvedCashKop),
@@ -122,10 +147,10 @@ export async function processFiscalQueueStage(
 					sbpKopecks: resolvedSbpKop,
 					electronicKopecks: resolvedElecKop,
 					electronicRub: kopecksToRub(resolvedElecKop),
-					advanceOffsetKopecks: Number(totalAdvanceOffsetKop),
-					advanceOffsetRub: kopecksToRub(Number(totalAdvanceOffsetKop)),
-					bonusOffsetKopecks: Number(requiredBonusKopecks),
-					bonusOffsetRub: kopecksToRub(Number(requiredBonusKopecks)),
+					advanceOffsetKopecks: totalAdvanceOffsetKopNum,
+					advanceOffsetRub: kopecksToRub(totalAdvanceOffsetKopNum),
+					bonusOffsetKopecks: requiredBonusKopNum,
+					bonusOffsetRub: kopecksToRub(requiredBonusKopNum),
 					clientMutationId: effectiveMutationId,
 					method: normalizePaymentMethod(body.method),
 					isAdvanceDeposit: body.isAdvanceDeposit ?? false,
@@ -138,11 +163,11 @@ export async function processFiscalQueueStage(
 								advancePaymentKopecks: totalKopNum,
 							}
 						: {}),
-					depositKopecks: Number(requiredDepositKopecks),
-					certificateKopecks: Number(requiredCertificateKopecks),
+					depositKopecks: requiredDepositKopNum,
+					certificateKopecks: requiredCertificateKopNum,
 					certificateNumber: certificateNumber || null,
-					bonusKopecks: Number(requiredBonusKopecks),
-					dmsKopecks: Number(requiredDmsKopecks),
+					bonusKopecks: requiredBonusKopNum,
+					dmsKopecks: requiredDmsKopNum,
 					guaranteeLetterNumber:
 						lockedDmsLetter?.letterNumber ||
 						(isEmergencyLetterAlias ? "ЭКСТРЕННО (досылка)" : null),
@@ -174,6 +199,20 @@ export async function processFiscalQueueStage(
 		}
 	}
 
+	const patientCoPayKopNum =
+		patientCoPayKopecks && patientCoPayKopecks > 0n
+			? requireSafeKopecksNumber(patientCoPayKopecks, "patientCoPayKopecks")
+			: undefined;
+	const topupPrevBalKopNum = lockedTopupFamilyGroup
+		? requireSafeKopecksNumber(topupPrevBalKop, "topupPrevBalKop")
+		: undefined;
+	const topupNewBalKopNum = lockedTopupFamilyGroup
+		? requireSafeKopecksNumber(topupNewBalKop, "topupNewBalKop")
+		: undefined;
+	const creditedKopNum = lockedTopupFamilyGroup
+		? requireSafeKopecksNumber(totalKopecks, "totalKopecks")
+		: undefined;
+
 	return {
 		statusCode: 200,
 		body: {
@@ -184,13 +223,16 @@ export async function processFiscalQueueStage(
 				patientId: newPayment.patientId,
 				visitId: newPayment.visitId,
 				documentId: newPayment.documentId,
-				amountKopecks: Number(effectiveTotalKopecks),
+				amountKopecks: effectiveTotalKopNum,
 				amountRub: effectiveAmountRub,
-				patientCoPayKopecks: patientCoPayKopecks && patientCoPayKopecks > 0n ? Number(patientCoPayKopecks) : undefined,
-				patientCoPayRub: patientCoPayKopecks && patientCoPayKopecks > 0n ? kopecksToRub(Number(patientCoPayKopecks)) : undefined,
-				bonusAmountKopecks: Number(requiredBonusKopecks),
-				certificateAmountKopecks: Number(requiredCertificateKopecks),
-				dmsAmountKopecks: Number(requiredDmsKopecks),
+				patientCoPayKopecks: patientCoPayKopNum,
+				patientCoPayRub:
+					patientCoPayKopNum !== undefined
+						? kopecksToRub(patientCoPayKopNum)
+						: undefined,
+				bonusAmountKopecks: requiredBonusKopNum,
+				certificateAmountKopecks: requiredCertificateKopNum,
+				dmsAmountKopecks: requiredDmsKopNum,
 				guaranteeLetterId:
 					lockedDmsLetter?.id || (isEmergencyLetterAlias ? guaranteeLetterId : null),
 				method:
@@ -218,20 +260,18 @@ export async function processFiscalQueueStage(
 				fiscalReceiptQueueId: enqueuedReceiptId,
 				clientMutationId: effectiveMutationId,
 				isAdvanceDeposit: body.isAdvanceDeposit ?? false,
-				previousFamilyBalanceRub: lockedTopupFamilyGroup
-					? kopecksToRubles(Number(topupPrevBalKop))
-					: undefined,
-				newFamilyBalanceRub: lockedTopupFamilyGroup
-					? kopecksToRubles(Number(topupNewBalKop))
-					: undefined,
-				previousFamilyBalanceKopecks: lockedTopupFamilyGroup
-					? Number(topupPrevBalKop)
-					: undefined,
-				newFamilyBalanceKopecks: lockedTopupFamilyGroup
-					? Number(topupNewBalKop)
-					: undefined,
+				previousFamilyBalanceRub:
+					topupPrevBalKopNum !== undefined
+						? kopecksToRubles(topupPrevBalKopNum)
+						: undefined,
+				newFamilyBalanceRub:
+					topupNewBalKopNum !== undefined
+						? kopecksToRubles(topupNewBalKopNum)
+						: undefined,
+				previousFamilyBalanceKopecks: topupPrevBalKopNum,
+				newFamilyBalanceKopecks: topupNewBalKopNum,
 				creditedRub: lockedTopupFamilyGroup ? amountRubNumber : undefined,
-				creditedKopecks: lockedTopupFamilyGroup ? Number(totalKopecks) : undefined,
+				creditedKopecks: creditedKopNum,
 			},
 		},
 	};

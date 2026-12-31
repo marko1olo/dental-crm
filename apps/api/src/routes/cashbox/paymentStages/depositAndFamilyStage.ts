@@ -8,8 +8,8 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
 	kopecksToNumericString,
-	kopecksToRubles,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	advanceDepositTaggings,
 	familyGroups,
@@ -294,7 +294,10 @@ export async function processDepositAndFamilyStage(
 						balanceKopecks: guardAvailableKop,
 					},
 					patientId: resolvedPatientId,
-					debitKopecks: Number(requiredDepositKopecks),
+					debitKopecks: requireSafeKopecksNumber(
+						requiredDepositKopecks,
+						"requiredDepositKopecks",
+					),
 				});
 			} catch (err) {
 				if (err instanceof FamilyWalletError) {
@@ -418,12 +421,27 @@ export async function processDepositAndFamilyStage(
 						patientId: item.patientId,
 						status: item.status,
 						quantity: item.quantity,
-						unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
-						discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
+						unitPriceRub: kopecksToNumericString(
+							requireSafeKopecksNumber(
+								item.unitPriceKopecks,
+								"treatmentItems.unitPriceKopecks",
+							),
+						),
+						discountRub: kopecksToNumericString(
+							requireSafeKopecksNumber(
+								item.discountKopecks,
+								"treatmentItems.discountKopecks",
+							),
+						),
 					})),
 					patientPayments.map((p) => ({
 						...p,
-						amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
+						amountKopecks: BigInt(
+							requireSafeKopecksNumber(
+								p.amountKopecks,
+								"payments.amountKopecks",
+							),
+						),
 					})),
 					{ organizationId: orgId },
 				);

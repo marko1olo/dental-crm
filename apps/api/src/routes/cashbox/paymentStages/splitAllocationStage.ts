@@ -6,6 +6,7 @@
  */
 
 import { kopecksToRubles, normalizePaymentMethod, rublesToKopecks } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { payments } from "../../../db/schema.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
 
@@ -71,7 +72,12 @@ export async function processSplitAllocationStage(
 			requiredCertificateKopecks +
 			requiredDmsKopecks;
 		const defaultMethodRemainderKop =
-			totalKopecks > nonCashOffsetKop ? Number(totalKopecks - nonCashOffsetKop) : 0;
+			totalKopecks > nonCashOffsetKop
+				? requireSafeKopecksNumber(
+						totalKopecks - nonCashOffsetKop,
+						"defaultMethodRemainderKop",
+					)
+				: 0;
 		resolvedCashKop =
 			body.cashAmountKopecks ??
 			(body.cashAmountRub !== undefined ? rublesToKopecks(body.cashAmountRub) : undefined) ??
@@ -222,6 +228,10 @@ export async function processSplitAllocationStage(
 		if (requiredDepositKopecks > 0n) {
 			const isPersonalAdvanceSpend =
 				ctx.isPersonalDepositSpend || !ctx.lockedFamilyGroup;
+			const requiredDepositKopNum = requireSafeKopecksNumber(
+				requiredDepositKopecks,
+				"requiredDepositKopecks",
+			);
 			const [dp] = await tx
 				.insert(payments)
 				.values({
@@ -242,18 +252,18 @@ export async function processSplitAllocationStage(
 								operationType: "income" as const,
 								calculationMethod: "advance_offset" as const,
 								calculationSubject: "payment" as const,
-								advancePaymentRub: kopecksToRubles(Number(requiredDepositKopecks)),
-								advanceOffsetKopecks: Number(requiredDepositKopecks),
-								depositKopecks: Number(requiredDepositKopecks),
+								advancePaymentRub: kopecksToRubles(requiredDepositKopNum),
+								advanceOffsetKopecks: requiredDepositKopNum,
+								depositKopecks: requiredDepositKopNum,
 								isPersonalAdvanceOffset: true,
 							}
 						: {
 								operationType: "income" as const,
 								calculationMethod: "full_payment" as const,
 								calculationSubject: "payment" as const,
-								advancePaymentRub: kopecksToRubles(Number(requiredDepositKopecks)),
-								advanceOffsetKopecks: Number(requiredDepositKopecks),
-								depositKopecks: Number(requiredDepositKopecks),
+								advancePaymentRub: kopecksToRubles(requiredDepositKopNum),
+								advanceOffsetKopecks: requiredDepositKopNum,
+								depositKopecks: requiredDepositKopNum,
 								isFamilyWallet: true,
 							},
 					payerFullName: body.payerFullName || null,
@@ -396,10 +406,14 @@ export async function processSplitAllocationStage(
 	} else {
 		const isSingleInsurance = normalizePaymentMethod(body.method) === "insurance";
 		const effectiveSingleAmountKop = isSingleInsurance ? requiredDmsKopecks : effectivePaidKopecks;
+		const effectiveSingleAmountKopNum = requireSafeKopecksNumber(
+			effectiveSingleAmountKop,
+			"effectiveSingleAmountKop",
+		);
 		const effectiveSingleAmountRub =
 			effectiveSingleAmountKop === totalKopecks
 				? amountRubNumber
-				: kopecksToRubles(Number(effectiveSingleAmountKop));
+				: kopecksToRubles(effectiveSingleAmountKopNum);
 		const effectiveSingleDocId = isSingleInsurance
 			? (isValidUuid(ctx.guaranteeLetterId) ? ctx.guaranteeLetterId : null) ||
 				(ctx.lockedDmsLetter?.id && isValidUuid(ctx.lockedDmsLetter.id) ? ctx.lockedDmsLetter.id : null) ||
@@ -422,14 +436,18 @@ export async function processSplitAllocationStage(
 			(rawMethod === "deposit" || singleMethod === "family_wallet" || (requiredDepositKopecks > 0n && !ctx.lockedFamilyGroup)) &&
 			Boolean(ctx.isPersonalDepositSpend);
 		const effectiveSingleMethod = isSinglePersonalAdvanceOffset ? "other" : singleMethod;
+		const singleRequiredDepositKopNum =
+			ctx.lockedFamilyGroup && requiredDepositKopecks > 0n
+				? requireSafeKopecksNumber(requiredDepositKopecks, "requiredDepositKopecks")
+				: 0;
 		const singleFiscalReceipt = isSinglePersonalAdvanceOffset
 			? {
 					operationType: "income" as const,
 					calculationMethod: "advance_offset" as const,
 					calculationSubject: "payment" as const,
 					advancePaymentRub: effectiveSingleAmountRub,
-					advanceOffsetKopecks: Number(effectiveSingleAmountKop),
-					depositKopecks: Number(effectiveSingleAmountKop),
+					advanceOffsetKopecks: effectiveSingleAmountKopNum,
+					depositKopecks: effectiveSingleAmountKopNum,
 					isPersonalAdvanceOffset: true,
 				}
 			: body.isAdvanceDeposit && !body.familyGroupId
@@ -444,9 +462,9 @@ export async function processSplitAllocationStage(
 							operationType: "income" as const,
 							calculationMethod: "full_payment" as const,
 							calculationSubject: "payment" as const,
-							advancePaymentRub: kopecksToRubles(Number(requiredDepositKopecks)),
-							advanceOffsetKopecks: Number(requiredDepositKopecks),
-							depositKopecks: Number(requiredDepositKopecks),
+							advancePaymentRub: kopecksToRubles(singleRequiredDepositKopNum),
+							advanceOffsetKopecks: singleRequiredDepositKopNum,
+							depositKopecks: singleRequiredDepositKopNum,
 							isFamilyWallet: true,
 						}
 					: null;

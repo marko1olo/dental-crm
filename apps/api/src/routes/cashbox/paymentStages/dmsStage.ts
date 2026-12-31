@@ -15,6 +15,7 @@ import {
 	isExpiredInClinicTimeZone,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
@@ -187,7 +188,10 @@ export async function validateAndLockDmsCoverage(
 						availableRub: formatKopecksToRub(0n),
 						requiredRub: formatKopecksToRub(requiredDmsKopecks),
 						availableKopecks: 0,
-						requiredKopecks: Number(requiredDmsKopecks),
+						requiredKopecks: requireSafeKopecksNumber(
+							requiredDmsKopecks,
+							"requiredDmsKopecks",
+						),
 					},
 				};
 			}
@@ -211,7 +215,9 @@ export async function validateAndLockDmsCoverage(
 					dmsAmountToDeductKop = requiredDmsKopecks;
 					const nextUsedKop = curUsedKop + dmsAmountToDeductKop;
 					newDmsUsedKop = nextUsedKop;
-					newDmsUsedRub = kopecksToRubles(Number(nextUsedKop));
+					newDmsUsedRub = kopecksToRubles(
+						requireSafeKopecksNumber(nextUsedKop, "dms.usedAmountKopecks"),
+					);
 					isDmsExhausted = true;
 				} else {
 					const isPureDmsWithoutPatientTender =
@@ -223,8 +229,14 @@ export async function validateAndLockDmsCoverage(
 								letterNumber: lockedDmsLetter.letterNumber,
 								availableRub: formatKopecksToRub(availableDmsKop),
 								requiredRub: formatKopecksToRub(requiredDmsKopecks),
-								availableKopecks: Number(availableDmsKop),
-								requiredKopecks: Number(requiredDmsKopecks),
+								availableKopecks: requireSafeKopecksNumber(
+									availableDmsKop,
+									"dms.availableKopecks",
+								),
+								requiredKopecks: requireSafeKopecksNumber(
+									requiredDmsKopecks,
+									"requiredDmsKopecks",
+								),
 							},
 						};
 					}
@@ -234,7 +246,9 @@ export async function validateAndLockDmsCoverage(
 					const patientCoPayKop = requiredDmsKopecks - availableDmsKop;
 					const nextUsedKop = curUsedKop + dmsAmountToDeductKop;
 					newDmsUsedKop = nextUsedKop;
-					newDmsUsedRub = kopecksToRubles(Number(nextUsedKop));
+					newDmsUsedRub = kopecksToRubles(
+						requireSafeKopecksNumber(nextUsedKop, "dms.usedAmountKopecks"),
+					);
 					isDmsExhausted = true;
 					ctx.patientCoPayKopecks = patientCoPayKop;
 					ctx.requiredDmsKopecks = dmsAmountToDeductKop;
@@ -243,7 +257,9 @@ export async function validateAndLockDmsCoverage(
 				dmsAmountToDeductKop = requiredDmsKopecks;
 				const nextUsedKop = curUsedKop + dmsAmountToDeductKop;
 				newDmsUsedKop = nextUsedKop;
-				newDmsUsedRub = kopecksToRubles(Number(nextUsedKop));
+				newDmsUsedRub = kopecksToRubles(
+					requireSafeKopecksNumber(nextUsedKop, "dms.usedAmountKopecks"),
+				);
 				isDmsExhausted = maxCovKop > 0n && nextUsedKop >= maxCovKop;
 			}
 		}

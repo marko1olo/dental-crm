@@ -12,6 +12,7 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { familyGroups, patientInvoices, patients, payments } from "../../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { normalizePatientAdministrativeProfile } from "../../../utils/patientAdministrativeProfile.js";
@@ -71,10 +72,11 @@ export async function acquireLockAndResolvePatient(
 						existingPayment.clientMutationId.endsWith(":dms")),
 			);
 		const totalExistingKop = isSplitReplay
-			? sumKopecks(
-					matchedExistingPayments.map((p) => Number(p.amountKopecks ?? 0)),
-				)
-			: Number(existingPayment.amountKopecks ?? 0);
+			? sumKopecks(matchedExistingPayments.map((p) => p.amountKopecks))
+			: requireSafeKopecksNumber(
+					existingPayment.amountKopecks,
+					"payment.amountKopecks",
+				);
 		const totalExistingRub = kopecksToRubles(totalExistingKop);
 
 		let replayFamilyPrevBal = 0;
@@ -90,8 +92,11 @@ export async function acquireLockAndResolvePatient(
 				replayFamilyPrevBal =
 					fg.balanceKopecks !== null &&
 					fg.balanceKopecks !== undefined &&
-					(Number(fg.balanceKopecks) !== 0 || !fg.balance || parseKopecks(fg.balance) === 0)
-						? Number(fg.balanceKopecks)
+					(fg.balanceKopecks !== 0n || !fg.balance || parseKopecks(fg.balance) === 0)
+						? requireSafeKopecksNumber(
+								fg.balanceKopecks,
+								"familyGroups.balanceKopecks",
+							)
 						: parseKopecks(fg.balance ?? 0);
 				replayFamilyNewBal = replayFamilyPrevBal;
 			}
