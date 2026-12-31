@@ -787,7 +787,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						warrantyMonthsValue,
 						clinicTz,
 					);
-					const recallDate = new Date(installation.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
+					const recallDate = addCalendarMonthsInClinicTz(
+						installation.installedAt,
+						6,
+						clinicTz,
+					);
 					const integritySha256 = createHash("sha256")
 						.update(
 							JSON.stringify({

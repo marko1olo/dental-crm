@@ -13,7 +13,11 @@ import {
 	warrantyCertificates,
 } from "../../db/schema.js";
 import { formatShortEntityCode, isValidUuid, LAB_WORK_TYPE_LABELS_RU, resolveValidIanaTimeZone } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	addCalendarMonthsInClinicTz,
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 const LAB_WORK_TYPE_LABEL_MAP = new Map<string, string>(
@@ -79,9 +83,12 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 
 		if (inst) {
 			const canonicalPassportId = `IMP-PASSPORT-${inst.toothNumberFdi}-${inst.id.slice(0, 8).toUpperCase()}`;
-			const expDate = new Date(inst.installedAt.getTime());
-			expDate.setUTCFullYear(expDate.getUTCFullYear() + 10);
-			const recallDate = new Date(inst.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
+			const instTz = resolveValidIanaTimeZone(
+				await clinicTimeZone(inst.organizationId, tx),
+				DEFAULT_CLINIC_TIMEZONE,
+			);
+			const expDate = addCalendarMonthsInClinicTz(inst.installedAt, 120, instTz);
+			const recallDate = addCalendarMonthsInClinicTz(inst.installedAt, 6, instTz);
 			const integritySha256 = createHash("sha256")
 				.update(
 					JSON.stringify({
@@ -198,9 +205,8 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 						},
 					];
 
-			const expDate = new Date(now.getTime());
-			expDate.setUTCFullYear(expDate.getUTCFullYear() + 2);
-			const recallDate = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+			const expDate = addCalendarMonthsInClinicTz(now, 24, resolvedTz);
+			const recallDate = addCalendarMonthsInClinicTz(now, 6, resolvedTz);
 
 			const integritySha256 = createHash("sha256")
 				.update(

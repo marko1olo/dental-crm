@@ -282,7 +282,8 @@ export async function buildWarrantyPassportSnapshotInTx(
 			);
 			const fixationDateObj = new Date(`${fixationDateIso}T00:00:00.000Z`);
 			const expirationDateObj = new Date(`${expirationDateIso}T00:00:00.000Z`);
-			const nextRecallDateObj = new Date(fixationDateObj.getTime() + 180 * 24 * 60 * 60 * 1000);
+			const nextRecallDateIso = addCalendarMonthsYmd(fixationDateIso, 6);
+			const nextRecallDateObj = new Date(`${nextRecallDateIso}T00:00:00.000Z`);
 
 			const integrityHashPayload = JSON.stringify({
 				organizationId: orgId,

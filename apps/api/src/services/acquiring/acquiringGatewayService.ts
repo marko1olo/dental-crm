@@ -511,6 +511,25 @@ function toKopecksBigInt(value: unknown): bigint {
 	return 0n;
 }
 
+function resolveOptionalSafeCallbackUrl(
+	provider: AcquiringProviderCode,
+	label: "failUrl" | "notificationUrl",
+	raw: string | undefined,
+): string | undefined {
+	const trimmed = raw?.trim();
+	if (!trimmed) return undefined;
+	const parsed = parseSafeHttpUrl(trimmed);
+	if (!parsed) {
+		throw new AcquiringGatewayError(
+			provider,
+			"ACQUIRING_FISCAL_INVARIANT_ERROR",
+			`Укажите корректный адрес ${label} с протоколом http:// или https:// без логина и пароля в ссылке.`,
+			400,
+		);
+	}
+	return parsed;
+}
+
 /**
  * 1. Creates acquiring payment link / SBP QR using TX-Split pattern:
  * Micro-Read TX (validate patient/invoice + compute BigInt mixed VAT receipt) -> Off-TX HTTP -> Micro-Write TX.
@@ -555,6 +574,16 @@ export async function createAcquiringPaymentLinkService(
 			);
 		}
 	}
+	const effectiveFailUrl = resolveOptionalSafeCallbackUrl(
+		input.provider,
+		"failUrl",
+		input.failUrl,
+	);
+	const effectiveNotificationUrl = resolveOptionalSafeCallbackUrl(
+		input.provider,
+		"notificationUrl",
+		input.notificationUrl,
+	);
 
 	// 1. Short READ ONLY TX: validate entities, check idempotency, load vault config, compute Hamilton mixed VAT lines
 	const preflight = await txRunner.runReadTx(async (tx) => {
@@ -919,8 +948,8 @@ export async function createAcquiringPaymentLinkService(
 		customerPhone: preflight.customerPhone,
 		receiptLines: preflight.receiptLines,
 		returnUrl: effectiveReturnUrl,
-		failUrl: input.failUrl,
-		notificationUrl: input.notificationUrl,
+		failUrl: effectiveFailUrl,
+		notificationUrl: effectiveNotificationUrl,
 		preferSbpQr: input.preferSbpQr,
 		metadata: {
 			fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,

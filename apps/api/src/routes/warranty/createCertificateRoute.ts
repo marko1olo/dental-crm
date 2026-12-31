@@ -153,21 +153,27 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 			const issuedAtDate = data.issuedAt ? new Date(data.issuedAt) : new Date();
 
 			// Точное календарное добавление месяцев в часовом поясе клиники без потери дней
-			let expiresAtDate: Date;
-			if (data.expiresAt) {
-				expiresAtDate = new Date(data.expiresAt);
-			} else {
-				const tz = resolveClinicTimeZone(await clinicTimeZone(organizationId, tx));
-				expiresAtDate = addCalendarMonthsInClinicTz(
-					issuedAtDate,
-					data.warrantyMonths,
-					tz,
-				);
-			}
+			let cachedClinicTz: string | null = null;
+			const getClinicTz = async (): Promise<string> => {
+				if (!cachedClinicTz) {
+					cachedClinicTz = resolveClinicTimeZone(
+						await clinicTimeZone(organizationId, tx),
+					);
+				}
+				return cachedClinicTz;
+			};
+
+			const expiresAtDate = data.expiresAt
+				? new Date(data.expiresAt)
+				: addCalendarMonthsInClinicTz(
+						issuedAtDate,
+						data.warrantyMonths,
+						await getClinicTz(),
+					);
 
 			const nextRecallDate = data.nextRecallDate
 				? new Date(data.nextRecallDate)
-				: new Date(issuedAtDate.getTime() + 180 * 24 * 60 * 60 * 1000);
+				: addCalendarMonthsInClinicTz(issuedAtDate, 6, await getClinicTz());
 
 			const normalizedItems = data.items.map((it) => {
 				const title = it.clinicalWorkTitle || it.name || it.restorationType || "Стоматологическая работа";

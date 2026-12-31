@@ -4,6 +4,10 @@ import {
 	type CheckupCycleNoticeBody,
 	type CreateWarrantyClaimBody,
 } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -457,9 +461,10 @@ export async function completeWarrantyCheckupCycleInTx(
 		organizationId: string;
 		cycleId: string;
 		body: CheckupCycleCompleteBody;
+		now?: Date | undefined;
 	},
 ) {
-	const now = new Date();
+	const now = params.now ?? new Date();
 	const [cycle] = await tx
 		.select()
 		.from(warrantyCheckupCycles)
@@ -541,8 +546,10 @@ export async function completeWarrantyCheckupCycleInTx(
 				);
 		}
 		const intervalMonths = Math.max(1, cert.checkupIntervalMonths || 6);
-		const nextDue = new Date(now);
-		nextDue.setUTCMonth(nextDue.getUTCMonth() + intervalMonths);
+		const tz = resolveClinicTimeZone(
+			await clinicTimeZone(params.organizationId, tx),
+		);
+		const nextDue = addCalendarMonthsInClinicTz(now, intervalMonths, tz);
 		if (nextDue.getTime() < cert.expiresAt.getTime()) {
 			nextCycle = await ensureInitialWarrantyCheckupCycleInTx(tx, {
 				organizationId: params.organizationId,

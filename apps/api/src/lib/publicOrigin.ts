@@ -79,6 +79,9 @@ export function isLoopbackHostname(hostname: string): boolean {
  */
 export function parseSafeHttpUrl(raw: string | undefined): string | null {
 	if (!raw) return null;
+	if (/[\r\n\0]/.test(raw)) {
+		return null;
+	}
 	const trimmed = raw.trim();
 	if (!trimmed || trimmed === "*" || trimmed.toLowerCase() === "null") {
 		return null;
