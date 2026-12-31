@@ -59,7 +59,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 						style={{
 							fontSize: "11px",
 							fontWeight: 700,
-							background: "rgba(16, 185, 129, 0.15)",
+							background: "var(--ok-bg)",
 							color: "var(--ok-fg)",
 							padding: "2px 8px",
 							borderRadius: "4px",
@@ -96,8 +96,9 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 						style={{
 							fontSize: "11px",
 							fontWeight: 600,
-							background: "var(--line-subtle, #f1f5f9)",
-							color: "var(--muted, #64748b)",
+							background: "var(--paper-soft)",
+							border: "1px solid var(--line)",
+							color: "var(--muted)",
 							padding: "2px 8px",
 							borderRadius: "4px",
 						}}
@@ -124,12 +125,12 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 					justifyContent: "space-between",
 					alignItems: "center",
 					padding: "8px 12px",
-					background: "var(--paper, #f8fafc)",
+					background: "var(--paper)",
 					borderRadius: "8px",
-					border: "1px solid var(--line, #e2e8f0)",
+					border: "1px solid var(--line)",
 				}}
 			>
-				<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink, #0f172a)" }}>
+				<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)" }}>
 					Клинический маршрут пациента ({stages.length} этапа)
 				</span>
 				<DenteButton
@@ -153,9 +154,9 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 							style={{
 								border: isExpanded
 									? "1px solid var(--primary)"
-									: "1px solid var(--line, #e2e8f0)",
+									: "1px solid var(--line)",
 								borderRadius: "8px",
-								background: "var(--paper-strong, #ffffff)",
+								background: "var(--paper-strong)",
 								overflow: "hidden",
 								transition: "all 0.15s ease",
 							}}
@@ -168,7 +169,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 									alignItems: "center",
 									justifyContent: "space-between",
 									cursor: "pointer",
-									background: isExpanded ? "var(--paper, #f8fafc)" : "transparent",
+									background: isExpanded ? "var(--paper)" : "transparent",
 								}}
 							>
 								<div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -199,17 +200,17 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 									</div>
 
 									<div>
-										<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--ink, #0f172a)" }}>
+										<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--ink)" }}>
 											{stage.title}
 										</div>
-										<div style={{ fontSize: "11px", color: "var(--muted, #64748b)", marginTop: "2px" }}>
+										<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
 											Врач: {stage.doctorName} • Срок: ~{stage.durationDays} дн.
 										</div>
 									</div>
 								</div>
 
 								<div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-									<span style={{ fontWeight: 700, fontSize: "13px", color: "var(--teal, #0d9488)" }}>
+									<span style={{ fontWeight: 700, fontSize: "13px", color: "var(--teal-text)" }}>
 										{stage.stageCostRub.toLocaleString("ru-RU")} ₽
 									</span>
 									{getStatusBadge(stage.status)}
@@ -221,8 +222,8 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 								<div
 									style={{
 										padding: "14px 16px",
-										borderTop: "1px solid var(--line, #e2e8f0)",
-										background: "var(--paper-strong, #ffffff)",
+										borderTop: "1px solid var(--line)",
+										background: "var(--paper-strong)",
 										fontSize: "12px",
 										display: "flex",
 										flexDirection: "column",
@@ -233,15 +234,15 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 										<strong>Клиническое содержание:</strong> {stage.clinicalDescription}
 									</div>
 									<div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-										<strong style={{ color: "var(--muted, #64748b)" }}>Коды услуг:</strong>
+										<strong style={{ color: "var(--muted)" }}>Коды услуг:</strong>
 										{stage.nomenclatureCodes.map((code) => (
 											<span
 												key={code}
 												style={{
 													fontFamily: "monospace",
 													fontSize: "11px",
-													background: "var(--paper, #f8fafc)",
-													border: "1px solid var(--line, #e2e8f0)",
+													background: "var(--paper)",
+													border: "1px solid var(--line)",
 													padding: "1px 6px",
 													borderRadius: "4px",
 												}}
@@ -264,14 +265,14 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 						marginTop: "8px",
 						padding: "16px",
 						borderRadius: "8px",
-						background: "var(--paper, #f8fafc)",
-						border: "1px solid var(--line, #e2e8f0)",
+						background: "var(--paper)",
+						border: "1px solid var(--line)",
 					}}
 				>
 					{/* ТЕРАПЕВТ: Дневник приёма */}
 					{activeRoleKey === "therapist" && clinicalDetails.soapDiary && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-							<div style={{ fontWeight: 700, color: "var(--teal, #0d9488)", fontSize: "13px" }}>
+							<div style={{ fontWeight: 700, color: "var(--teal-text)", fontSize: "13px" }}>
 								📋 Электронная медицинская карта приёма:
 							</div>
 							<div style={{ fontSize: "12px", display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -280,7 +281,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 								<div><strong>Status Localis:</strong> {clinicalDetails.soapDiary.statusLocalis}</div>
 								<div>
 									<strong>Диагноз (МКБ-10):</strong>{" "}
-									<span style={{ color: "var(--danger, #ef4444)", fontWeight: 700 }}>
+									<span style={{ color: "var(--danger)", fontWeight: 700 }}>
 										{clinicalDetails.soapDiary.diagnosisIcd10}
 									</span>
 								</div>
@@ -294,7 +295,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 					{activeRoleKey === "orthopedist" && clinicalDetails.labOrder && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" }}>
 							<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-								<span style={{ fontWeight: 700, fontSize: "13px", color: "var(--amber, #f59e0b)" }}>
+								<span style={{ fontWeight: 700, fontSize: "13px", color: "var(--amber)" }}>
 									Заказ-наряд в ЗТЛ {clinicalDetails.labOrder.orderNumber}
 								</span>
 								<span
@@ -303,8 +304,8 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 										fontWeight: 600,
 										padding: "2px 8px",
 										borderRadius: "4px",
-										background: "rgba(245, 158, 11, 0.15)",
-										color: "var(--amber, #d97706)",
+										background: "var(--warn-bg)",
+										color: "var(--warn-fg)",
 									}}
 								>
 									Этап: {clinicalDetails.labOrder.currentStageRu} ({clinicalDetails.labOrder.currentStageIndex} из {clinicalDetails.labOrder.totalStagesCount})
@@ -339,7 +340,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 					{/* ХИРУРГ: Имплантация */}
 					{activeRoleKey === "surgeon" && clinicalDetails.surgeonCase && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" }}>
-							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--danger, #ef4444)" }}>
+							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--danger)" }}>
 								Хирургический протокол имплантации (Зуб {clinicalDetails.surgeonCase.toothNumber})
 							</div>
 							<div><strong>Имплантат:</strong> {clinicalDetails.surgeonCase.implantSystemRu} ({clinicalDetails.surgeonCase.implantSizeRu})</div>
@@ -353,20 +354,20 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 					{/* ГЛАВВРАЧ: KPIs */}
 					{activeRoleKey === "owner" && clinicalDetails.executiveKpis && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" }}>
-							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--gold, #d97706)" }}>
+							<div style={{ fontWeight: 700, fontSize: "13px", color: "var(--warn-fg)" }}>
 								Сквозная аналитика: {clinicalDetails.executiveKpis.periodName}
 							</div>
 							<div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" }}>
-								<div style={{ padding: "8px", background: "var(--paper-strong, #ffffff)", borderRadius: "6px", border: "1px solid var(--line, #e2e8f0)" }}>
-									<div style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>Выручка факт</div>
+								<div style={{ padding: "8px", background: "var(--paper-strong)", borderRadius: "6px", border: "1px solid var(--line)" }}>
+									<div style={{ fontSize: "11px", color: "var(--muted)" }}>Выручка факт</div>
 									<div style={{ fontSize: "14px", fontWeight: 700 }}>{clinicalDetails.executiveKpis.monthRevenueFactRub.toLocaleString("ru-RU")} ₽</div>
 								</div>
-								<div style={{ padding: "8px", background: "var(--paper-strong, #ffffff)", borderRadius: "6px", border: "1px solid var(--line, #e2e8f0)" }}>
-									<div style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>Загрузка кресел</div>
+								<div style={{ padding: "8px", background: "var(--paper-strong)", borderRadius: "6px", border: "1px solid var(--line)" }}>
+									<div style={{ fontSize: "11px", color: "var(--muted)" }}>Загрузка кресел</div>
 									<div style={{ fontSize: "14px", fontWeight: 700 }}>{clinicalDetails.executiveKpis.chairOccupancyRatePercent}%</div>
 								</div>
-								<div style={{ padding: "8px", background: "var(--paper-strong, #ffffff)", borderRadius: "6px", border: "1px solid var(--line, #e2e8f0)" }}>
-									<div style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>Средний чек</div>
+								<div style={{ padding: "8px", background: "var(--paper-strong)", borderRadius: "6px", border: "1px solid var(--line)" }}>
+									<div style={{ fontSize: "11px", color: "var(--muted)" }}>Средний чек</div>
 									<div style={{ fontSize: "14px", fontWeight: 700 }}>{clinicalDetails.executiveKpis.averageCheckRub.toLocaleString("ru-RU")} ₽</div>
 								</div>
 							</div>

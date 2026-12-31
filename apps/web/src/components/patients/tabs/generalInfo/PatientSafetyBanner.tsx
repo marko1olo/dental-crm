@@ -28,12 +28,18 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 	currentProfile, safetyEvaluation, disabled = false,
 	handleApplyNormAction, onToggleAllergy, onUpdateSafetyProfile,
 }) => {
+	const headerIconToneClass = safetyEvaluation.hasCriticalStopFlags
+		? "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
+		: safetyEvaluation.hasHighRiskFlags
+			? "bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+			: "bg-[var(--teal-surface)] text-[var(--primary-text)]";
+
 	return (
 		<div className="flex flex-col gap-5 p-4 sm:p-5 bg-[var(--paper)] rounded-2xl border border-[var(--glass-border)] shadow-xs">
 			<div className="flex items-center justify-between pb-3 border-b border-[var(--glass-border)] flex-wrap gap-2">
 				<div className="flex items-center gap-2.5">
-					<div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
-						<HeartPulse className="w-4 h-4" />
+					<div className={`w-7 h-7 rounded-lg ${headerIconToneClass} flex items-center justify-center shrink-0`}>
+						<HeartPulse className="w-4 h-4 text-current shrink-0" />
 					</div>
 					<div>
 						<h3 className="text-sm font-black m-0 text-[var(--ink)]">
@@ -63,7 +69,7 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 			<div className="p-4 bg-[var(--paper-soft)] rounded-xl border border-[var(--glass-border)] flex flex-col gap-3">
 				<div className="flex items-center justify-between gap-2 flex-wrap">
 					<div className="flex items-center gap-2">
-						<HeartPulse className="w-4 h-4 text-[var(--teal-text)]" />
+						<HeartPulse className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
 						<span className="font-bold text-xs text-[var(--ink)]">Аллергологический статус и стоп-факторы:</span>
 					</div>
 					<SafetyStatusBadge evaluation={safetyEvaluation} />

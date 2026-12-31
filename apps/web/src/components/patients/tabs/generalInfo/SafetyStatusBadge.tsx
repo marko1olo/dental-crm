@@ -12,27 +12,27 @@ export const SafetyStatusBadge: React.FC<SafetyStatusBadgeProps> = ({ evaluation
 	return (
 		<span
 			data-testid="somatic-status-badge"
-			className={`text-xs px-2.5 py-1 rounded-md font-bold inline-flex items-center gap-1 border border-[var(--glass-border)] bg-[var(--paper-strong)] ${
+			className={`text-xs px-2.5 py-1 rounded-md font-bold inline-flex items-center gap-1 border ${
 				hasCriticalStopFlags
-					? "text-rose-600 dark:text-rose-400 border-rose-500/30"
+					? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]"
 					: hasHighRiskFlags
-						? "text-amber-600 dark:text-amber-400 border-amber-500/30"
-						: "text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+						? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
+						: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--line)]"
 			}`}
 		>
 			{hasCriticalStopFlags ? (
 				<>
-					<AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+					<AlertTriangle className="w-3.5 h-3.5 text-current shrink-0" />
 					<span>Стоп-факторы</span>
 				</>
 			) : hasHighRiskFlags ? (
 				<>
-					<AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+					<AlertTriangle className="w-3.5 h-3.5 text-current shrink-0" />
 					<span>Повышенный риск</span>
 				</>
 			) : (
 				<>
-					<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+					<CheckCircle2 className="w-3.5 h-3.5 text-current shrink-0" />
 					<span>Физиологическая норма</span>
 				</>
 			)}

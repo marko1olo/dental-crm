@@ -27,10 +27,10 @@ export const FranklCompactToolbar: React.FC<FranklCompactToolbarProps> = ({
 		<div
 			role="toolbar"
 			aria-label="Шкала поведения Франкла"
-			className={`inline-flex items-center gap-1 p-0.5 sm:p-1 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] min-h-[44px] sm:min-h-[36px] sm:h-9 select-none shrink-0 ${className}`.trim()}
+			className={`inline-flex items-center gap-1 p-0.5 sm:p-1 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] min-h-[44px] sm:min-h-[36px] sm:h-9 select-none shrink-0 ${className}`.trim()}
 			data-testid="frankl-compact-toolbar"
 		>
-			<span className="text-xs font-semibold text-[var(--ink-muted,#64748b)] px-1.5 hidden md:inline shrink-0">
+			<span className="text-xs font-semibold text-[var(--ink-muted)] px-1.5 hidden md:inline shrink-0">
 				Франкл:
 			</span>
 			{FRANKL_RATINGS.map((r) => {

@@ -20,7 +20,7 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 				<span className="text-xs font-bold text-[var(--ink)]">
 					Препарат / Материал протокола:
 				</span>
-				<span className="text-xs font-medium text-[var(--ink-muted,#64748b)] truncate">
+				<span className="text-xs font-medium text-[var(--ink-muted)] truncate">
 					{selectedMaterial}
 				</span>
 			</div>
@@ -36,7 +36,7 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 							className={`!h-auto min-h-[48px] px-3 py-2 rounded-xl text-xs text-left justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 								isSelected
 									? "border-[var(--teal-border)] bg-[var(--teal-surface)] font-bold text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
-									: "hover:bg-[var(--paper-soft,#f8fafc)]"
+									: "hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`pediatric-material-btn-${mat.replace(/\s+/g, "_")}`}
 						>

@@ -47,7 +47,7 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 			)}
 
 			<div>
-				<div className="mb-2 text-xs font-bold text-[var(--muted,#64748b)]">
+				<div className="mb-2 text-xs font-bold text-[var(--muted)]">
 					Клинические протоколы у кресла:
 				</div>
 				<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -72,7 +72,7 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 									<PresetIcon className="h-4 w-4 shrink-0" />
 									<span className="truncate">{preset.shortLabelRu}</span>
 								</span>
-								<span className="block mt-0.5 text-[11px] text-[var(--muted,#64748b)] truncate">
+								<span className="block mt-0.5 text-[11px] text-[var(--muted)] truncate">
 									{preset.subtitleRu}
 								</span>
 							</DenteButton>

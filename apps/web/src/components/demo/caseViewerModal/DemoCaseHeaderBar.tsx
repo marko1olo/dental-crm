@@ -61,11 +61,11 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 		<div
 			style={{
 				padding: "16px 20px",
-				borderBottom: "1px solid var(--line, #e2e8f0)",
+				borderBottom: "1px solid var(--line)",
 				display: "flex",
 				flexDirection: "column",
 				gap: "12px",
-				background: "var(--paper, #f8fafc)",
+				background: "var(--paper)",
 			}}
 		>
 			<div
@@ -114,7 +114,7 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 									margin: 0,
 									fontSize: "16px",
 									fontWeight: 700,
-									color: "var(--ink, #0f172a)",
+									color: "var(--ink)",
 								}}
 							>
 								{currentCase.title} — {currentCase.doctorName}
@@ -125,7 +125,7 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 							style={{
 								margin: "4px 0 0",
 								fontSize: "12px",
-								color: "var(--muted, #64748b)",
+								color: "var(--muted)",
 								lineHeight: "1.4",
 							}}
 						>
@@ -150,7 +150,7 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 								<strong>Диагноз:</strong> {currentCase.diagnosisText}{" "}
 								<span
 									style={{
-										color: "var(--danger, #ef4444)",
+										color: "var(--danger)",
 										fontWeight: 700,
 										marginLeft: "4px",
 									}}

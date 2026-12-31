@@ -21,19 +21,22 @@
 
 .patient-cabinet-modal,
 .pc-sheet-overlay {
-	--pc-bg: var(--paper, #ffffff);
-	--pc-surface: var(--paper-soft, #f8fafc);
-	--pc-surface-hover: var(--surface-hover, rgba(15, 23, 42, 0.04));
-	--pc-border: var(--line, #e2e8f0);
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: var(--surface-hover);
+	--pc-hover: var(--surface-hover);
+	--pc-border: var(--line);
 	--pc-border-focus: var(--primary);
 	--pc-text-main: var(--ink);
-	--pc-text-muted: var(--ink-muted, #64748b);
+	--pc-text-muted: var(--ink-muted);
 	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #0f766e;
-	--pc-primary-hover: var(--primary-hover, #0f766e);
-	--pc-primary-light: var(--primary-light, rgba(13, 148, 136, 0.1));
-	--pc-surface-muted: var(--pc-primary-light, rgba(13, 148, 136, 0.1));
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--primary-light);
+	--pc-primary-soft: var(--teal-soft);
+	--pc-primary-line: var(--teal-border);
+	--pc-surface-muted: var(--pc-primary-light);
 	--pc-success: var(--ok-fg);
 	--pc-success-fg: #047857;
 	--pc-success-light: rgba(16, 185, 129, 0.12);

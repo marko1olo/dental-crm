@@ -39,8 +39,8 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
 				<div className="min-w-0">
 					<div className="flex items-center gap-2">
-						<Heart className="w-4 h-4 text-[var(--danger,#ef4444)] shrink-0" />
-						<span className="text-xs sm:text-sm font-bold text-[var(--muted,#64748b)] truncate">
+						<Heart className="w-4 h-4 text-[var(--danger)] shrink-0" />
+						<span className="text-xs sm:text-sm font-bold text-[var(--muted)] truncate">
 							Шкала поведения Франкла (Frankl Scale)
 						</span>
 					</div>
@@ -91,7 +91,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 							Применено
 						</span>
 					) : (
-						<span className="text-xs text-[var(--ink-muted,#64748b)] font-medium shrink-0">Выбрать</span>
+						<span className="text-xs text-[var(--ink-muted)] font-medium shrink-0">Выбрать</span>
 					)}
 				</DenteButton>
 			)}
