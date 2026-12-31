@@ -65,7 +65,7 @@
 }
 
 .pc-fin-val.remaining {
-	color: var(--pc-warning-fg, #b45309);
+	color: var(--pc-warning-fg);
 }
 
 .pc-plan-stages-badge {

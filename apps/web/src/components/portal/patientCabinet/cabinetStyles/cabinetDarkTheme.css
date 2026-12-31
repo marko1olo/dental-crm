@@ -1,20 +1,19 @@
 /* cabinetDarkTheme.css — Patient Cabinet Deep Dark Theme (Mandate 8b <= 120 lines) */
 :root[data-theme="dark"],
 .dark {
-	--pc-backdrop: rgba(6, 19, 24, 0.88);
 	--pc-bg: var(--paper);
 	--pc-surface: var(--paper-soft);
 	--pc-border: var(--line);
 	--pc-text-main: var(--ink);
 	--pc-text: var(--ink);
 	--pc-text-muted: var(--ink-muted);
-	--pc-hover: rgba(255, 255, 255, 0.06);
+	--pc-hover: var(--surface-hover);
 	--pc-chip-bg: rgba(255, 255, 255, 0.05);
 	--pc-primary: var(--primary);
 	--pc-primary-fg: var(--primary-fg);
-	--pc-accent-text: #5eead4;
-	--pc-primary-soft: rgba(13, 148, 136, 0.14);
-	--pc-primary-line: rgba(13, 148, 136, 0.28);
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-soft: var(--teal-soft);
+	--pc-primary-line: var(--teal-border);
 }
 
 [data-theme="dark"] .patient-cabinet-modal,

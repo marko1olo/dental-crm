@@ -48,10 +48,10 @@
 
 @keyframes pc-pulse-border {
 	0%, 100% {
-		border-color: var(--pc-danger, #ef4444);
+		border-color: var(--pc-danger);
 	}
 	50% {
-		border-color: rgba(239, 68, 68, 0.4);
+		border-color: var(--bad-line);
 	}
 }
 

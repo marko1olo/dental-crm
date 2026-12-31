@@ -6,7 +6,7 @@
 .pc-sheet-overlay {
 	position: fixed;
 	inset: 0;
-	background: var(--backdrop, rgba(0, 0, 0, 0.65));
+	background: var(--backdrop);
 	backdrop-filter: blur(4px);
 	display: flex;
 	align-items: center;
@@ -23,9 +23,9 @@
 	width: 100%;
 	max-width: 580px;
 	max-height: 88dvh;
-	background: var(--pc-bg, var(--paper));
-	color: var(--pc-text-main, var(--ink));
-	border: 1px solid var(--pc-border, var(--line));
+	background: var(--pc-bg);
+	color: var(--pc-text-main);
+	border: 1px solid var(--pc-border);
 	border-radius: 16px;
 	padding: 16px 20px 20px 20px;
 	box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.28);

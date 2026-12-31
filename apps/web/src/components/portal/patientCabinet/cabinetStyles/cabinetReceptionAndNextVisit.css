@@ -132,7 +132,7 @@
 .pc-next-visit-room {
 	font-size: 0.875rem;
 	font-weight: 700;
-	color: var(--pc-accent-text, var(--pc-primary));
+	color: var(--pc-accent-text);
 	background: var(--pc-primary-light);
 	padding: 4px 10px;
 	border-radius: 6px;

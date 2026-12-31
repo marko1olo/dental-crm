@@ -23,7 +23,7 @@
 
 .pc-tax-banner-pill {
 	background: var(--pc-primary-light);
-	color: var(--pc-accent-text, var(--pc-primary));
+	color: var(--pc-accent-text);
 	padding: 6px 12px;
 	border-radius: 9999px;
 	font-size: 0.8125rem;

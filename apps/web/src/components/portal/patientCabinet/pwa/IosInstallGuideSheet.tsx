@@ -32,6 +32,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 	if (!isOpen) return null;
 
 	const resolvedSteps = steps && steps.length > 0 ? steps : DEFAULT_IOS_STEPS;
+	const cleanClinicName = clinicName.trim();
 
 	return (
 		<div
@@ -40,7 +41,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 			onClick={onClose}
 			role="dialog"
 			aria-modal="true"
-			aria-label={`Установка приложения «${clinicName}»`}
+			aria-label={cleanClinicName ? `Установка приложения «${cleanClinicName}»` : "Установка приложения клиники"}
 		>
 			<div
 				className="pc-sheet-window"
@@ -58,7 +59,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 							{iconUrl ? (
 								<img
 									src={iconUrl}
-									alt={clinicName}
+									alt={cleanClinicName || "Логотип клиники"}
 									className="w-full h-full object-cover"
 								/>
 							) : (
@@ -70,7 +71,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 								Установить приложение клиники на экран
 							</h3>
 							<p className="m-0 mt-0.5 text-xs text-[var(--pc-text-muted)]">
-								{clinicName} · Быстрый доступ к визитам и планам лечения
+								{cleanClinicName ? `${cleanClinicName} · ` : ""}Быстрый доступ к визитам и планам лечения
 							</p>
 						</div>
 					</div>

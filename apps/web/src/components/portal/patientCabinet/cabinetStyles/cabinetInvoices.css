@@ -5,7 +5,7 @@
 	align-items: center;
 	gap: 12px;
 	padding-bottom: 12px;
-	border-bottom: 1px solid var(--line, var(--pc-border, #e2e8f0));
+	border-bottom: 1px solid var(--line);
 }
 
 .pc-invoice-actions {
@@ -23,7 +23,7 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 	padding: 8px 14px;
-	border-radius: var(--pc-radius-sm, 8px);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
 	cursor: pointer;
 	text-decoration: none;
 	transition: all 0.15s ease;
@@ -36,9 +36,9 @@
 	justify-content: space-between;
 	gap: 16px;
 	padding: 14px 16px;
-	border-radius: var(--pc-radius-md, 12px);
-	background: var(--paper, var(--pc-surface, #ffffff));
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
+	border-radius: var(--pc-radius-md, var(--radius-lg));
+	background: var(--paper);
+	border: 1px solid var(--line);
 	box-sizing: border-box;
 }
 
@@ -50,7 +50,7 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 	padding: 8px 14px;
-	border-radius: var(--pc-radius-sm, 8px);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
 	cursor: pointer;
 	text-decoration: none;
 }
@@ -72,10 +72,10 @@
 .pc-otp-digit {
 	width: 44px;
 	height: 48px;
-	border: 1.5px solid var(--line, var(--pc-border, #cbd5e1));
-	border-radius: var(--pc-radius-sm, 8px);
-	background: var(--paper, var(--pc-surface, #ffffff));
-	color: var(--text, var(--pc-text, var(--ink)));
+	border: 1.5px solid var(--line-strong);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
+	background: var(--paper);
+	color: var(--ink);
 	font-size: 1.25rem;
 	font-weight: 700;
 	text-align: center;
@@ -97,25 +97,25 @@
 	font-weight: 600;
 	padding: 6px 14px;
 	border-radius: 9999px;
-	background: var(--pc-chip-bg, rgba(0, 0, 0, 0.04));
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	color: var(--muted, var(--pc-text-muted, #64748b));
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
+	color: var(--muted);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }
 
 .pc-filter-chip.active,
 .pc-filter-chip:hover {
-	background: var(--pc-primary-soft, rgba(13, 148, 136, 0.1));
+	background: var(--teal-soft);
 	color: var(--pc-accent-text);
 	border-color: var(--pc-primary);
 }
 
 .pc-view-mode-btn {
 	background: transparent;
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	border-radius: var(--pc-radius-sm, 8px);
-	color: var(--muted, var(--pc-text-muted, #64748b));
+	border: 1px solid var(--line);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
+	color: var(--muted);
 	padding: 6px 12px;
 	font-size: 0.8125rem;
 	font-weight: 600;

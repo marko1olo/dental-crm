@@ -92,8 +92,8 @@
 		position: static;
 		flex-shrink: 0;
 		width: 100%;
-		background: var(--paper, var(--pc-bg, #ffffff));
-		border-top: 1px solid var(--line, var(--pc-border, #e2e8f0));
+		background: var(--paper);
+		border-top: 1px solid var(--line);
 		z-index: 10;
 		padding: 4px 4px calc(env(safe-area-inset-bottom, 0px) + 4px) 4px;
 		justify-content: space-around;
@@ -113,7 +113,7 @@
 		gap: 3px;
 		background: transparent;
 		border: none;
-		color: var(--muted, var(--pc-text-muted, #64748b));
+		color: var(--muted);
 		cursor: pointer;
 		touch-action: manipulation;
 		transition: color 0.15s ease;

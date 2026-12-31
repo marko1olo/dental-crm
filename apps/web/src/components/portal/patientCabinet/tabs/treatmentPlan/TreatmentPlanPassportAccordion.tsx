@@ -20,7 +20,7 @@ export const TreatmentPlanPassportAccordion: React.FC<TreatmentPlanPassportAccor
 				<div className="pc-card-title">
 					<ShieldCheck size={20} className="pc-icon-primary" />
 					<div>
-						<strong>Зубной паспорт пациента &bull; Гарантии DENTE</strong>
+						<strong>Зубной паспорт пациента &bull; Гарантии</strong>
 						<div className="pc-card-subtitle">
 							Пролечено зубов: {dentalPassport.totalTreatedTeethCount} &bull;{" "}
 							Активных гарантий: {dentalPassport.activeGuaranteesCount}

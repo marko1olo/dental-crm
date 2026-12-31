@@ -68,5 +68,5 @@
 
 .pc-tab-btn.active .pc-tab-counter {
 	background: var(--pc-primary-light);
-	color: var(--pc-accent-text, var(--pc-primary));
+	color: var(--pc-accent-text);
 }

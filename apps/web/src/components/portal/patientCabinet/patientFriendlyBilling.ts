@@ -419,15 +419,18 @@ export function groupServicesIntoFriendlyBlocks(
 export function generateFriendlyBillingWhatsAppMessage(
 	patientName: string,
 	breakdown: FriendlyBillingBreakdown,
-	clinicName: string = "Стоматологическая клиника",
+	clinicName: string = "",
 	clinicPhone: string = "",
 ): string {
 	const cleanPatientName = patientName.trim();
+	const cleanClinicName = clinicName.trim();
 	const greeting = cleanPatientName ? `Здравствуйте, ${cleanPatientName}!` : "Здравствуйте!";
 	const lines: string[] = [
 		greeting,
 		"",
-		`Детализация вашего счета в клинике ${clinicName}:`,
+		cleanClinicName
+			? `Детализация вашего счета в клинике ${cleanClinicName}:`
+			: "Детализация вашего счета:",
 		`Итого к оплате: *${breakdown.totalAmountRubFormatted}*`,
 		"",
 		"Понятная расшифровка процедур без сложной латыни:",

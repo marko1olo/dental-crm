@@ -66,7 +66,7 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 						<strong className="text-sm text-[var(--pc-text-main)]">
 							{currentTierObj.titleRu || currentTierObj.nameRu || currentTierObj.tierNameRu}
 						</strong>
-						<strong className="text-sm font-bold text-[var(--pc-accent-text,var(--pc-primary))] dente-money">
+						<strong className="text-sm font-bold text-[var(--pc-accent-text)] dente-money">
 							{formatRubles(currentTierObj.totalCostRub)}
 						</strong>
 					</div>

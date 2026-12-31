@@ -36,6 +36,7 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 
 	const isPermissionDenied = env.notificationPermission === "denied";
 	const needsIosInstall = env.isIosSafari && !env.isStandalone;
+	const cleanClinicName = clinicName.trim();
 	const showAndroidAppLink =
 		env.isAndroid &&
 		Boolean(appInfo?.rustoreUrl || appInfo?.apkDownloadReady);
@@ -52,7 +53,7 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 						{appInfo?.icon180Url ? (
 							<img
 								src={appInfo.icon180Url}
-								alt={clinicName}
+								alt={cleanClinicName || "Логотип клиники"}
 								className="w-full h-full object-cover"
 							/>
 						) : isSubscribed ? (
@@ -69,7 +70,9 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 							{isSubscribed
 								? "Уведомления о визите включены"
 								: needsIosInstall
-									? `Установите приложение «${clinicName}» на экран`
+									? cleanClinicName
+										? `Установите приложение «${cleanClinicName}» на экран`
+										: "Установите приложение клиники на экран"
 									: isPermissionDenied
 										? "Уведомления отключены в браузере"
 										: "Уведомления о визите"}

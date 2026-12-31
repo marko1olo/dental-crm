@@ -53,7 +53,7 @@
 	padding: 8px 14px;
 	border-radius: var(--pc-radius-md);
 	background: var(--pc-primary-light);
-	color: var(--pc-accent-text, var(--pc-primary));
+	color: var(--pc-accent-text);
 	font-size: 0.875rem;
 	font-weight: 700;
 	margin-bottom: 12px;

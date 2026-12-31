@@ -19,7 +19,7 @@ export const DocumentsWarrantiesSection: React.FC<DocumentsWarrantiesSectionProp
 			<div className="pc-card-header">
 				<div className="pc-card-title">
 					<Award size={20} className="pc-icon-primary" />
-					<span>Электронные гарантийные паспорта DENTE</span>
+					<span>Электронные гарантийные паспорта</span>
 				</div>
 				<span className="pc-section-hint">Положение СтАР • Закон РФ № 2300-1</span>
 			</div>
@@ -36,7 +36,7 @@ export const DocumentsWarrantiesSection: React.FC<DocumentsWarrantiesSectionProp
 									<div className="pc-warranty-title-line">
 										<strong>Сертификат № {war.certificateId}</strong>
 										<span className={`pc-warranty-countdown-badge ${countdownClass}`}>
-											<Clock size={12} />
+											<Clock size={12} className="text-current shrink-0" />
 											<span>Чекап: {checkupCalc.labelRu}</span>
 										</span>
 									</div>
@@ -45,7 +45,7 @@ export const DocumentsWarrantiesSection: React.FC<DocumentsWarrantiesSectionProp
 									</p>
 								</div>
 								<a href={war.verificationUrl} target="_blank" rel="noreferrer" className="pc-btn-secondary pc-btn-compact">
-									<ExternalLink size={14} />
+									<ExternalLink size={14} className="text-current shrink-0" />
 									<span>Проверить онлайн</span>
 								</a>
 							</div>

@@ -228,10 +228,10 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 				<div
 					className="pc-tax-refund-card rounded-[var(--pc-radius-md)] border border-[var(--pc-border)] p-4 flex flex-col items-start justify-between gap-3"
 					data-testid="pc-plan-tax-deduction-card"
-					style={{ backgroundColor: "var(--paper, var(--pc-surface))" }}
+					style={{ backgroundColor: "var(--paper)" }}
 				>
 					<div className="flex items-start gap-2.5 min-w-0 text-left">
-						<ReceiptText size={18} className="text-[var(--pc-accent-text,var(--pc-primary))] shrink-0 mt-0.5" />
+						<ReceiptText size={18} className="text-[var(--pc-accent-text)] shrink-0 mt-0.5" />
 						<div className="min-w-0">
 							<strong className="text-sm text-[var(--pc-text-main)] block">
 								Налоговый вычет 13% НДФЛ: до {formatRubles(estimatedTaxRefundRub)}

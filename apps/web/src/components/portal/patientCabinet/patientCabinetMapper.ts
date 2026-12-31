@@ -254,7 +254,7 @@ export function mapServerPortalMeToCabinetData(
 	const clinicInfo = payload.clinicInfo;
 	const clinicTimeZone = resolvePortalClinicTimeZone(clinicInfo?.timezone);
 	const todayYmd = getPortalClinicTodayYmd(clinicTimeZone);
-	const resolvedClinicName = clinicInfo?.legalName || clinicInfo?.nameRu || "Стоматологическая клиника";
+	const resolvedClinicName = clinicInfo?.legalName?.trim() || clinicInfo?.nameRu?.trim() || "";
 	const resolvedClinicAddress = clinicInfo?.address || "";
 
 	// Map real clinical scans (RVG / OPTG / CT / TRG)

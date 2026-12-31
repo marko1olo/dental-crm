@@ -14,7 +14,7 @@ export interface PatientHealthIndexCardProps {
 export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = memo(({ healthIndex }) => {
 	const isExcellent = healthIndex.badgeStatus === "excellent";
 	const accentColor = isExcellent ? "var(--pc-success-fg)" : "var(--pc-accent-text)";
-	const accentLight = isExcellent ? "var(--pc-success-light, rgba(16, 185, 129, 0.14))" : "var(--pc-primary-light, rgba(13, 148, 136, 0.14))";
+	const accentLight = isExcellent ? "var(--pc-success-light)" : "var(--pc-primary-light)";
 	const toothCountWord =
 		healthIndex.totalTeeth % 10 === 1 && healthIndex.totalTeeth % 100 !== 11
 			? "зуб"

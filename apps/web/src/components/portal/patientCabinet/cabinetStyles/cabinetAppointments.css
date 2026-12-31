@@ -13,9 +13,9 @@
 	justify-content: space-between;
 	gap: 16px;
 	padding: 16px;
-	background: var(--paper, var(--pc-surface, #ffffff));
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	border-radius: var(--pc-radius-md, 12px);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: var(--pc-radius-md, var(--radius-lg));
 	box-sizing: border-box;
 }
 
@@ -25,7 +25,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 8px 16px;
-	border-radius: var(--pc-radius-sm, 8px);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
 	font-weight: 600;
 	font-size: 0.875rem;
 	cursor: pointer;
@@ -34,10 +34,10 @@
 }
 
 .pc-cal-btn {
-	background: var(--paper, var(--pc-surface, #ffffff));
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	border-radius: var(--pc-radius-sm, 8px);
-	color: var(--text, var(--pc-text, var(--ink)));
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
+	color: var(--ink);
 	font-size: 0.875rem;
 	font-weight: 600;
 	padding: 8px 12px;
@@ -49,15 +49,15 @@
 }
 
 .pc-cal-btn:hover {
-	background: var(--pc-hover, rgba(0, 0, 0, 0.04));
+	background: var(--surface-hover);
 	border-color: var(--primary);
 }
 
 .pc-year-btn {
 	background: transparent;
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	border-radius: var(--pc-radius-sm, 8px);
-	color: var(--muted, var(--pc-text-muted, #64748b));
+	border: 1px solid var(--line);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
+	color: var(--muted);
 	font-size: 0.8125rem;
 	padding: 6px 12px;
 	cursor: pointer;
@@ -72,9 +72,9 @@
 
 .pc-stage-chevron-btn {
 	background: transparent;
-	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
-	border-radius: var(--pc-radius-sm, 8px);
-	color: var(--muted, var(--pc-text-muted, #64748b));
+	border: 1px solid var(--line);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
+	color: var(--muted);
 	padding: 6px;
 	display: inline-flex;
 	align-items: center;
@@ -98,7 +98,7 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 	padding: 6px 12px;
-	border-radius: var(--pc-radius-sm, 8px);
+	border-radius: var(--pc-radius-sm, var(--radius-md));
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;

@@ -44,7 +44,7 @@ export const FamilyMemberCard: React.FC<FamilyMemberCardProps> = ({
 						height: "44px",
 						borderRadius: "50%",
 						background: "var(--primary)",
-						color: "var(--primary-fg, #ffffff)",
+						color: "var(--primary-fg)",
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",

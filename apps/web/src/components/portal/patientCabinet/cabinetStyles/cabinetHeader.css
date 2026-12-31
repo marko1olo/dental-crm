@@ -83,7 +83,7 @@
 
 .pc-badge-tier {
 	background: var(--pc-primary-light);
-	color: var(--pc-accent-text, var(--pc-primary));
+	color: var(--pc-accent-text);
 	border-radius: 9999px;
 	padding: 3px 10px;
 	font-size: 0.75rem;

@@ -33,7 +33,7 @@ export const FamilyMemberBalanceRow: React.FC<FamilyMemberBalanceRowProps> = ({
 				size="sm"
 				onClick={() => onToggleBalancePermission(member.id)}
 				className={`min-h-[44px] sm:min-h-0 shrink-0 ${
-					isAllowed ? "text-[var(--pc-success-fg,#047857)]" : "text-[var(--pc-danger-fg,#b91c1c)]"
+					isAllowed ? "text-[var(--pc-success-fg)]" : "text-[var(--pc-danger-fg)]"
 				}`}
 			>
 				{isAllowed ? "Разрешено" : "Запрещено"}

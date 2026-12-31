@@ -100,15 +100,15 @@ export const PatientCabinetTreatmentPlansTab: React.FC<PatientCabinetTreatmentPl
 									style={{
 										padding: "12px",
 										borderRadius: "12px",
-										border: "1px solid var(--pc-border, var(--line))",
-										backgroundColor: "var(--pc-surface, var(--paper))",
+										border: "1px solid var(--pc-border)",
+										backgroundColor: "var(--pc-surface)",
 										display: "flex",
 										flexDirection: "column",
 										gap: "8px",
 									}}
 								>
 									<div style={{ fontWeight: 600, fontSize: "14px" }}>{scan.titleRu}</div>
-									<div style={{ fontSize: "12px", color: "var(--pc-text-muted, #94a3b8)" }}>
+									<div style={{ fontSize: "12px", color: "var(--pc-text-muted)" }}>
 										{scan.modalityRu || scan.modality} &bull; {scan.dateRu || scan.dateIso}
 									</div>
 									{scan.previewUrl && (

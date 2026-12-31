@@ -64,14 +64,14 @@
 }
 
 .pc-stage-header:hover {
-	background: var(--pc-surface-hover, rgba(0, 0, 0, 0.02));
+	background: var(--pc-surface-hover);
 }
 
 .pc-stage-badge-number {
 	width: 32px;
 	height: 32px;
 	border-radius: 50%;
-	background: var(--pc-surface-muted, rgba(13, 148, 136, 0.1));
+	background: var(--pc-primary-light);
 	color: var(--pc-accent-text);
 	font-weight: 700;
 	font-size: 0.875rem;

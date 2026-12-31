@@ -73,13 +73,13 @@ const CANCELLATION_REASONS: readonly string[] = [
 
 const STATUS_BADGE_CONFIG: Record<
 	PatientAppointment["status"],
-	{ label: string; bg: string; color: string; icon: React.FC<{ size: number }> }
+	{ label: string; bg: string; color: string; icon: React.FC<{ size: number; className?: string | undefined }> }
 > = {
-	confirmed: { label: "Подтверждён", bg: "var(--pc-success-light, rgba(16, 185, 129, 0.12))", color: "var(--pc-success-fg, #047857)", icon: CheckCircle2 },
-	scheduled: { label: "Запланирован", bg: "var(--pc-info-light, rgba(2, 132, 199, 0.12))", color: "var(--pc-info, #0369a1)", icon: Clock },
-	completed: { label: "Завершён", bg: "rgba(100, 116, 139, 0.16)", color: "var(--pc-muted-fg, #475569)", icon: CheckCircle2 },
-	cancelled: { label: "Отменён", bg: "var(--pc-danger-light, rgba(239, 68, 68, 0.12))", color: "var(--pc-danger-fg, #b91c1c)", icon: XCircle },
-	reschedule_requested: { label: "Запрос переноса", bg: "var(--pc-warning-light, rgba(245, 158, 11, 0.12))", color: "var(--pc-warning-fg, #b45309)", icon: RefreshCw },
+	confirmed: { label: "Подтверждён", bg: "var(--pc-success-light)", color: "var(--pc-success-fg)", icon: CheckCircle2 },
+	scheduled: { label: "Запланирован", bg: "var(--pc-info-light)", color: "var(--pc-info)", icon: Clock },
+	completed: { label: "Завершён", bg: "var(--paper-soft)", color: "var(--pc-muted-fg)", icon: CheckCircle2 },
+	cancelled: { label: "Отменён", bg: "var(--pc-danger-light)", color: "var(--pc-danger-fg)", icon: XCircle },
+	reschedule_requested: { label: "Запрос переноса", bg: "var(--pc-warning-light)", color: "var(--pc-warning-fg)", icon: RefreshCw },
 };
 
 export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
@@ -208,7 +208,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 
 	return (
 		<div className="pc-appointments-tab" data-testid="pc-appointments-tab" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingBottom: "12px", borderBottom: "1px solid var(--pc-border, var(--line))" }}>
+			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingBottom: "12px", borderBottom: "1px solid var(--pc-border)" }}>
 				<DenteSegmented
 					size="sm"
 					ariaLabel="Фильтр записей"
@@ -237,12 +237,12 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 			</div>
 
 			{displayedAppointments.length === 0 ? (
-				<div className="pc-empty-state" style={{ padding: "48px 24px", textAlign: "center", background: "var(--pc-surface, var(--paper))", borderRadius: "12px", border: "1px dashed var(--pc-border, var(--line))" }}>
-					<Calendar size={40} style={{ color: "var(--pc-text-muted, var(--ink-muted))", marginBottom: "12px" }} />
-					<h3 style={{ margin: "0 0 6px 0", fontSize: "1.125rem", color: "var(--pc-text-main, var(--ink))" }}>
+				<div className="pc-empty-state" style={{ padding: "48px 24px", textAlign: "center", background: "var(--pc-surface)", borderRadius: "12px", border: "1px dashed var(--pc-border)" }}>
+					<Calendar size={40} style={{ color: "var(--pc-text-muted)", marginBottom: "12px" }} />
+					<h3 style={{ margin: "0 0 6px 0", fontSize: "1.125rem", color: "var(--pc-text-main)" }}>
 						{filter === "upcoming" ? "Нет запланированных приёмов" : "История приёмов пуста"}
 					</h3>
-					<p style={{ margin: "0 0 18px 0", fontSize: "0.875rem", color: "var(--pc-text-muted, var(--ink-muted))" }}>
+					<p style={{ margin: "0 0 18px 0", fontSize: "0.875rem", color: "var(--pc-text-muted)" }}>
 						{filter === "upcoming" ? "Запишитесь на плановый профилактический осмотр или консультацию" : "Здесь будут отображаться ваши завершённые визиты и протоколы приёмов"}
 					</p>
 					{onOpenBooking && (
@@ -299,7 +299,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 									</div>
 
 									<span style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 10px", borderRadius: "9999px", fontSize: "0.75rem", fontWeight: 600, background: badge.bg, color: badge.color }}>
-										<BadgeIcon size={13} />
+										<BadgeIcon size={13} className="text-current shrink-0" />
 										{badge.label}
 									</span>
 								</div>
@@ -335,7 +335,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 								</div>
 
 								{apt.preparationInstructionsRu && apt.preparationInstructionsRu.length > 0 && (
-									<div style={{ background: "var(--pc-bg-subtle, var(--paper-soft))", border: "1px solid var(--pc-border, var(--line))", borderRadius: "8px", overflow: "hidden" }}>
+									<div style={{ background: "var(--pc-surface)", border: "1px solid var(--pc-border)", borderRadius: "8px", overflow: "hidden" }}>
 										<DenteButton
 											variant="ghost"
 											size="sm"
@@ -350,7 +350,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 											</span>
 										</DenteButton>
 										{isPrepExpanded && (
-											<ul style={{ margin: 0, padding: "0 16px 10px 32px", fontSize: "0.8125rem", color: "var(--pc-text-main, var(--ink))", lineHeight: 1.5 }}>
+											<ul style={{ margin: 0, padding: "0 16px 10px 32px", fontSize: "0.8125rem", color: "var(--pc-text-main)", lineHeight: 1.5 }}>
 												{apt.preparationInstructionsRu.map((item, idx) => (
 													<li key={idx} style={{ marginBottom: "4px" }}>{item}</li>
 												))}
@@ -466,7 +466,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 											<AlertTriangle size={18} style={{ color: "var(--bad-fg)", flexShrink: 0 }} />
 											<strong style={{ fontSize: "0.875rem", color: "var(--bad-fg)" }}>Отмена записи на приём</strong>
 										</div>
-										<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--pc-text-muted, var(--ink-muted))", lineHeight: 1.4 }}>
+										<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--pc-text-muted)", lineHeight: 1.4 }}>
 											Отмена освободит время в расписании врача. Если вам требуется другое время, рекомендуем нажать «Перенести приём».
 										</p>
 										<DenteSelect

@@ -48,8 +48,8 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 				</div>
 
 				<div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--pc-accent-text, #0f766e)", fontWeight: 800, fontSize: "0.875rem" }}>
-						<Sparkles size={18} />
+					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--pc-accent-text)", fontWeight: 800, fontSize: "0.875rem" }}>
+						<Sparkles size={18} className="text-current shrink-0" />
 						<span>Максимальная яркость</span>
 					</div>
 					<DenteButton
@@ -83,10 +83,10 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 				{nextAppointment && (
 					<div className="pc-qr-sheet-visit-box">
 						<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-							<span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-accent-text, #0f766e)" }}>
+							<span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-accent-text)" }}>
 								Ближайший приём
 							</span>
-							<span className="pc-next-visit-time" style={{ color: "var(--pc-accent-text, var(--pc-primary))" }}>
+							<span className="pc-next-visit-time" style={{ color: "var(--pc-accent-text)" }}>
 								{nextAppointment.timeRu}
 							</span>
 						</div>
@@ -96,8 +96,8 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 						<div style={{ fontSize: "0.8125rem", color: "var(--pc-text-muted)" }}>
 							Врач: <strong>{nextAppointment.doctorName}</strong>
 						</div>
-						<div className="pc-next-visit-room" style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--pc-accent-text, var(--pc-primary))", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px", alignSelf: "flex-start" }}>
-							<MapPin size={14} />
+						<div className="pc-next-visit-room" style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--pc-accent-text)", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px", alignSelf: "flex-start" }}>
+							<MapPin size={14} className="text-current shrink-0" />
 							<span>{nextAppointment.roomNumber}</span>
 						</div>
 					</div>

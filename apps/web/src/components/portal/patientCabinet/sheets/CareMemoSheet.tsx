@@ -76,13 +76,13 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 						<div
 							className="pc-a4-preview-container"
 							style={{
-								background: "var(--pc-bg, #ffffff)",
+								background: "var(--pc-bg)",
 								maxWidth: "700px",
 								margin: "0 auto",
 								padding: "24px",
 								boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
 								borderRadius: "8px",
-								color: "var(--pc-text-main, var(--ink))",
+								color: "var(--pc-text-main)",
 							}}
 							dangerouslySetInnerHTML={{ __html: sanitizePrintHtml(careMemo.printHtml) }}
 						/>

@@ -51,6 +51,13 @@ function readDismissedFlag(slug: string | null): boolean {
 	}
 }
 
+export function resolvePortalPwaClinicName(
+	appInfo: Pick<ClinicGetAppInfo, "appName"> | null | undefined,
+	inputClinicName?: string | null | undefined,
+): string {
+	return appInfo?.appName?.trim() || inputClinicName?.trim() || "";
+}
+
 export function usePortalPwaPush(input: UsePortalPwaPushInput): UsePortalPwaPushState {
 	const clinicSlug = resolvePortalClinicSlug({
 		explicitSlug: input.clinicSlug,
@@ -208,10 +215,7 @@ export function usePortalPwaPush(input: UsePortalPwaPushInput): UsePortalPwaPush
 		setIsSubscribed(false);
 	}, [clinicSlug, input.portalToken]);
 
-	const clinicName =
-		appInfo?.appName ||
-		input.clinicName ||
-		"Стоматологическая клиника";
+	const clinicName = resolvePortalPwaClinicName(appInfo, input.clinicName);
 
 	return {
 		clinicSlug,
