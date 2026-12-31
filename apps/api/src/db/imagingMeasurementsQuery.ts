@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isValidUuid } from "@dental/shared";
 import { and, eq, ne } from "drizzle-orm";
 import {
 	normalizeVisionBox,
@@ -96,13 +97,12 @@ export async function saveImagingMeasurementsForStudy(
 
 		if (measurements.length === 0) return [];
 
-		const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		const now = new Date();
 		const inserted = await tx
 			.insert(schema.imagingAnnotations)
 			.values(
 				measurements.map((m) => ({
-					id: m.id && UUID_REGEX.test(m.id) ? m.id : randomUUID(),
+					id: m.id && m.id.trim() === m.id && isValidUuid(m.id) ? m.id : randomUUID(),
 					organizationId,
 					studyId,
 					patientId,

@@ -9,6 +9,7 @@ import { and, asc, desc, eq, gte, inArray, lte, notExists, sql } from "drizzle-o
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
+	isValidUuid,
 	kopecksToRub,
 	matchClinicExpensesWithBankOrders,
 	parse1CBankStatement,
@@ -29,11 +30,14 @@ import {
 	resolveClinicTimeZone,
 } from "./payrollModules/payrollTypesAndQueries.js";
 
-const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
 const bankStatementParamsSchema = z
 	.object({
-		statementId: z.string().regex(UUID_REGEX, "Параметр statementId должен быть валидным UUID."),
+		statementId: z
+			.string()
+			.refine(
+				(val) => val.trim() === val && isValidUuid(val),
+				"Параметр statementId должен быть валидным UUID.",
+			),
 	})
 	.strict();
 
@@ -264,7 +268,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 					const outgoingKop = registry.totalDeductedKopecks ?? 0;
 
 					let resolvedUploadedByUserId: string | null = null;
-					if (UUID_REGEX.test(userId)) {
+					if (userId.trim() === userId && isValidUuid(userId)) {
 						const [userRow] = await tx
 							.select({ id: users.id })
 							.from(users)

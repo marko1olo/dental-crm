@@ -24,9 +24,7 @@ import {
 	readPatientRouteParam,
 	sendPatientNotFound,
 } from "./helpers.js";
-import { dsdAnalysisDataSchema } from "@dental/shared";
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { dsdAnalysisDataSchema, isValidUuid } from "@dental/shared";
 
 const nonBlobString = z.string().refine((val) => !val.startsWith("blob:"), {
 	message: "Временный blob: URL не может быть сохранен в базу данных",
@@ -125,7 +123,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД (Мандат 8e / Дефект 2)
-		if (!patientId || !UUID_REGEX.test(patientId)) {
+		if (!patientId || patientId.trim() !== patientId || !isValidUuid(patientId)) {
 			if (
 				isDemoShowcaseMode() &&
 				(patientId === "chairside" ||
@@ -280,7 +278,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД
-		if (!patientId || !UUID_REGEX.test(patientId)) {
+		if (!patientId || patientId.trim() !== patientId || !isValidUuid(patientId)) {
 			return reply.status(400).send({
 				error: "ValidationError",
 				message: "Некорректный идентификатор пациента (ожидается формат UUID).",
@@ -445,7 +443,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 			}
 			const visitId = readPatientRouteParam(request.params, "visitId");
 
-			if (!visitId || !UUID_REGEX.test(visitId)) {
+			if (!visitId || visitId.trim() !== visitId || !isValidUuid(visitId)) {
 				reply.code(404);
 				return { error: "VisitNotFound", message: "Приём не найден." };
 			}
@@ -488,7 +486,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 		const visitId = readPatientRouteParam(req.params, "visitId");
 
-		if (!visitId || !UUID_REGEX.test(visitId)) {
+		if (!visitId || visitId.trim() !== visitId || !isValidUuid(visitId)) {
 			return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
 		}
 

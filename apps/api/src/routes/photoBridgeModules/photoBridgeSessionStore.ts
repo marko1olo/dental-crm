@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -14,8 +15,11 @@ import {
 	PHOTO_BRIDGE_QUEUE,
 	type PhotoBridgeSession,
 	photoBridgeSessionSchema,
-	UUID_REGEX,
 } from "./photoBridgeTypes.js";
+
+function isStrictUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 // Ограниченный кэш QR-сессий (синхронизируется через PostgreSQL system_background_jobs)
 export const sessionsMap = new BoundedTtlMap<string, PhotoBridgeSession>({
@@ -24,7 +28,7 @@ export const sessionsMap = new BoundedTtlMap<string, PhotoBridgeSession>({
 });
 
 export async function savePhotoBridgeSessionToDb(session: PhotoBridgeSession): Promise<void> {
-	if (!UUID_REGEX.test(session.organizationId)) {
+	if (!isStrictUuid(session.organizationId)) {
 		sessionsMap.set(session.token, session);
 		return;
 	}
@@ -58,7 +62,7 @@ export async function loadPhotoBridgeSession(
 	if (cached) {
 		if (cached.expiresAt <= Date.now()) {
 			sessionsMap.delete(token);
-			if (UUID_REGEX.test(cached.organizationId)) {
+			if (isStrictUuid(cached.organizationId)) {
 				await withTenantWriteCtx(cached.organizationId, async (tx) => {
 					await tx
 						.delete(systemBackgroundJobs)
@@ -97,7 +101,7 @@ export async function loadPhotoBridgeSession(
 	}
 	const parsed = photoBridgeSessionSchema.safeParse(row.payload);
 	if (!parsed.success || !parsed.data.token || parsed.data.expiresAt <= Date.now()) {
-		if (row.organizationId && UUID_REGEX.test(row.organizationId)) {
+		if (row.organizationId && isStrictUuid(row.organizationId)) {
 			await withTenantWriteCtx(row.organizationId, async (tx) => {
 				await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, row.id));
 			}).catch((err) => {

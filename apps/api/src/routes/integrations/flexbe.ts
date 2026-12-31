@@ -6,7 +6,10 @@ import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { clinics, communicationTasks, organizations, patients } from "../../db/schema.js";
 import { escapeLikePattern } from "../../lib/sqlLike.js";
-import { verifyWebhookSecret } from "../../security/webhookAuth.js";
+import {
+	createWebhookRawBodyPreParsingHook,
+	verifyWebhookSecret,
+} from "../../security/webhookAuth.js";
 
 const FLEXBE_DEFAULT_TIMEZONE = "Europe/Moscow";
 
@@ -113,10 +116,13 @@ const flexbePayloadSchema = z
 	.passthrough();
 
 export async function registerFlexbeRoutes(app: FastifyInstance) {
-	defineWebhookRoute(app, {
-		method: "POST",
-		path: "/api/integrations/flexbe/webhook",
-		handler: async ({ request: req, reply }) => {
+	await app.register(async (webhookScope) => {
+		webhookScope.addHook("preParsing", createWebhookRawBodyPreParsingHook());
+		defineWebhookRoute(webhookScope, {
+			method: "POST",
+			path: "/api/integrations/flexbe/webhook",
+			bodyLimit: 1024 * 1024,
+			handler: async ({ request: req, reply }) => {
 			const querySchema = z
 				.object({
 					organizationId: z.string().uuid(),
@@ -330,6 +336,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 
 				return reply.status(200).send({ success: true });
 			});
-		},
+			},
+		});
 	});
 }

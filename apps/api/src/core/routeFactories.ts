@@ -272,6 +272,7 @@ export interface WebhookRouteSpec<
 > {
 	method: "GET" | "POST";
 	path: string;
+	bodyLimit?: number | undefined;
 	verifySignature?:
 		| ((request: FastifyRequest, reply: FastifyReply) => Promise<boolean> | boolean)
 		| undefined;
@@ -768,6 +769,7 @@ export function defineWebhookRoute<
 	app.route({
 		method: spec.method,
 		url: spec.path,
+		...(spec.bodyLimit !== undefined ? { bodyLimit: spec.bodyLimit } : {}),
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "webhook_route",

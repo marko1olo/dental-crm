@@ -1,5 +1,6 @@
 import {
-	imagingImportPreviewResponseSchema
+	imagingImportPreviewResponseSchema,
+	isValidUuid,
 } from "@dental/shared";
 import {
 	normalizeDate,
@@ -369,7 +370,7 @@ export async function parseImagingManifest(
 		| string,
 ) {
 	const orgId =
-		typeof orgIdOrInput === "string" && maybeInput ? orgIdOrInput.trim() : "";
+		typeof orgIdOrInput === "string" && maybeInput ? orgIdOrInput : "";
 	const input =
 		typeof orgIdOrInput === "object"
 			? orgIdOrInput
@@ -398,9 +399,7 @@ export async function parseImagingManifest(
 		});
 	}
 
-	const UUID_REGEX =
-		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-	if (!UUID_REGEX.test(orgId)) {
+	if (!orgId || orgId.trim() !== orgId || !isValidUuid(orgId)) {
 		throw new Error(
 			"Некорректный идентификатор организации (UUID) при разборе манифеста снимков.",
 		);

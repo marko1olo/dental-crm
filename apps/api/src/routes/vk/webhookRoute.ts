@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
@@ -177,11 +178,16 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 					rawExternalId && rawExternalId.length > 0 ? rawExternalId : null;
 
 				const rawPayload = rawBodyRecord ?? {};
+				const fullTextHash = createHash("sha256")
+					.update(text, "utf8")
+					.digest("hex")
+					.slice(0, 24);
+				const resolvedExternalId =
+					externalId ??
+					`vk-anon:${vkId}:${body.object?.message?.date ?? body.date ?? Math.floor(Date.now() / 1000)}:${fullTextHash}`;
+				let isReplayMessage = false;
 
 				await runTenantWriteTx(organizationId, async (tx) => {
-					const resolvedExternalId =
-						externalId ??
-						`vk-anon:${vkId}:${body.object?.message?.date ?? body.date ?? Math.floor(Date.now() / 1000)}:${text.slice(0, 64)}`;
 					const { isReplay } = await persistInboundWebhookEventIfNew(tx, {
 						organizationId,
 						channel: "vk",
@@ -191,6 +197,7 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 						rawPayload,
 					});
 					if (isReplay) {
+						isReplayMessage = true;
 						request.log.info(
 							{ externalId: resolvedExternalId, organizationId },
 							"VK message already ingested (replay skipped)",
@@ -230,8 +237,12 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 
 					// COMM-P1-8: autoCreateDraftIfNotFound=false — не плодить спам-карточки пациентов на неизвестный from_id
 					if (!patient) {
+						const vkIdHash = createHash("sha256")
+							.update(vkId, "utf8")
+							.digest("hex")
+							.slice(0, 12);
 						request.log.info(
-							{ organizationId, vkId },
+							{ organizationId, vkIdHash },
 							"VK inbound message stored without patient auto-creation (awaiting operator linking)",
 						);
 						return;
@@ -279,13 +290,17 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 					}
 				});
 
+				if (isReplayMessage) {
+					return reply.code(200).send("ok");
+				}
+
 				try {
 					await omnichannelBotEngine.dispatchInboundMessage({
 						channel: "vk",
 						organizationId,
 						botConfigId: "default",
 						senderId: vkId,
-						messageId: externalId,
+						messageId: resolvedExternalId,
 						text,
 						timestamp: Date.now(),
 						rawEvent: rawPayload,

@@ -9,10 +9,8 @@
  * - Service broadcast campaigns with patient consent verification (152-FZ / 38-FZ)
  */
 
+import { isValidUuid } from "@dental/shared";
 import { z } from "zod";
-
-export const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const communicationTaskValidationMessage =
 	"Задача связи не закрыта: выберите задачу, сотрудника и корректный исход действия.";
@@ -108,7 +106,12 @@ export type PatientSearchQuery = z.infer<typeof patientSearchQuerySchema>;
 
 export const patientIdParamSchema = z
 	.object({
-		patientId: z.string().regex(UUID_REGEX, "Некорректный идентификатор пациента."),
+		patientId: z
+			.string()
+			.refine(
+				(val) => val.trim() === val && isValidUuid(val),
+				"Некорректный идентификатор пациента.",
+			),
 	})
 	.strict();
 export type PatientIdParam = z.infer<typeof patientIdParamSchema>;

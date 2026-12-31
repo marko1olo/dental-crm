@@ -97,18 +97,22 @@ export function verifyClinicMedflexSignature(
 
 	const captured = capturedRawBodies.get(req);
 	const reqWithRaw = req as FastifyRequest & { rawBody?: string | Buffer };
-	let rawPayload: string | Buffer;
+	let rawPayload: string | Buffer | null = null;
 	if (captured !== undefined) {
 		rawPayload = captured;
 	} else if (reqWithRaw.rawBody !== undefined && reqWithRaw.rawBody !== null) {
 		rawPayload = reqWithRaw.rawBody;
 	} else if (typeof req.body === "string" || Buffer.isBuffer(req.body)) {
 		rawPayload = req.body;
-	} else {
-		rawPayload = JSON.stringify(req.body ?? {});
 	}
 
 	if (typeof signature === "string" && signature.trim()) {
+		if (rawPayload === null) {
+			hmacSignatureAuthLog.warn(
+				"Rejected MedFlex/ProDoctorov HMAC verification: rawBody is unavailable (refusing JSON.stringify fallback)",
+			);
+			return false;
+		}
 		return verifyHmacSha256Signature(webhookSecret, rawPayload, signature.trim());
 	}
 

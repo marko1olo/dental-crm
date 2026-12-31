@@ -25,6 +25,7 @@
  * по подписанным токенам. До успешной авторизации соединение ничего не
  * получает и закрывается по таймауту.
  */
+import { isValidUuid } from "@dental/shared";
 import fastifyWebsocket from "@fastify/websocket";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
@@ -55,8 +56,9 @@ const AUTH_TIMEOUT_MS = 10_000;
 const CLOSE_AUTH_TIMEOUT = 4408;
 const CLOSE_UNAUTHORIZED = 4401;
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isStrictUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 const CLINICAL_CHANGELOG_KINDS = new Set<string>([
 	"visit",
@@ -404,14 +406,14 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					const rawRequestedPatientId =
 						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
 					verifiedPatientId =
-						rawRequestedPatientId && UUID_REGEX.test(rawRequestedPatientId)
+						rawRequestedPatientId && isStrictUuid(rawRequestedPatientId)
 							? rawRequestedPatientId
 							: undefined;
 
 					const rawRequestedBranchId =
 						typeof payload.branchId === "string" ? payload.branchId.trim() : "";
 					branchId =
-						rawRequestedBranchId && UUID_REGEX.test(rawRequestedBranchId)
+						rawRequestedBranchId && isStrictUuid(rawRequestedBranchId)
 							? rawRequestedBranchId
 							: undefined;
 
@@ -485,7 +487,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				if (
 					!isPatientSocket &&
 					lastSeqId !== undefined &&
-					UUID_REGEX.test(verifiedOrgId) &&
+					isStrictUuid(verifiedOrgId) &&
 					socket.readyState === 1
 				) {
 					try {
@@ -594,13 +596,13 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					const rawVisitId =
 						typeof payload.visitId === "string" ? payload.visitId.trim() : "";
 					const visitId =
-						isClinicalSocket && rawVisitId && UUID_REGEX.test(rawVisitId)
+						isClinicalSocket && rawVisitId && isStrictUuid(rawVisitId)
 							? rawVisitId
 							: undefined;
 					const rawPatientId =
 						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
 					const patientId =
-						isClinicalSocket && rawPatientId && UUID_REGEX.test(rawPatientId)
+						isClinicalSocket && rawPatientId && isStrictUuid(rawPatientId)
 							? rawPatientId
 							: undefined;
 					const action = payload.action === "editing" ? "editing" : "viewing";
@@ -628,10 +630,10 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				if (currentOrganizationId && !isPatientSocket && isClinicalSocket && socket.readyState === 1) {
 					const rawVId =
 						typeof payload.visitId === "string" ? payload.visitId.trim() : "";
-					const vId = rawVId && UUID_REGEX.test(rawVId) ? rawVId : undefined;
+					const vId = rawVId && isStrictUuid(rawVId) ? rawVId : undefined;
 					const rawPId =
 						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
-					const pId = rawPId && UUID_REGEX.test(rawPId) ? rawPId : undefined;
+					const pId = rawPId && isStrictUuid(rawPId) ? rawPId : undefined;
 					const peers = wsBroker.getPresence(currentOrganizationId, {
 						visitId: vId,
 						patientId: pId,
@@ -660,7 +662,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				if (
 					!currentOrganizationId ||
 					isPatientSocket ||
-					!UUID_REGEX.test(rawSessionId)
+					!isStrictUuid(rawSessionId)
 				) {
 					if (socket.readyState === 1) {
 						try {
@@ -737,7 +739,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			if (messageType === "COPILOT_UNSUBSCRIBE") {
 				const rawSessionId =
 					typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
-				if (UUID_REGEX.test(rawSessionId)) {
+				if (isStrictUuid(rawSessionId)) {
 					wsBroker.unsubscribeCopilotSession(socket, rawSessionId);
 				}
 				return;
@@ -764,12 +766,12 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				if (currentOrganizationId && boundedEvents.length > 0) {
 					const candidateIds = new Set<string>();
 					for (const evt of boundedEvents) {
-						if (typeof evt.patientId === "string" && UUID_REGEX.test(evt.patientId)) {
+						if (typeof evt.patientId === "string" && isStrictUuid(evt.patientId)) {
 							candidateIds.add(evt.patientId);
 						}
 					}
 					let ownedPatientIds = new Set<string>();
-					if (candidateIds.size > 0 && UUID_REGEX.test(currentOrganizationId)) {
+					if (candidateIds.size > 0 && isStrictUuid(currentOrganizationId)) {
 						const orgIdForLookup = currentOrganizationId;
 						try {
 							const { withTenantReadCtx } = await import("../db/rls.js");
@@ -799,7 +801,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					for (const evt of boundedEvents) {
 						const rawPatientId =
 							typeof evt.patientId === "string" ? evt.patientId : "";
-						if (!UUID_REGEX.test(rawPatientId) || !ownedPatientIds.has(rawPatientId)) {
+						if (!isStrictUuid(rawPatientId) || !ownedPatientIds.has(rawPatientId)) {
 							continue;
 						}
 						const clientMetadata = isPlainRecord(evt.details)

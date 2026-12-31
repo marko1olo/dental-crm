@@ -475,7 +475,7 @@ test("вебхуки: нормализация миллисекунд в сек�
 	assert.strictEqual(resSec.msgTsSec, nowSec);
 });
 
-test("webhookAuth: verifyWebhookSecret логирует циклический request.body через request.log.warn без silent catch", () => {
+test("webhookAuth: verifyWebhookSecret отклоняет HMAC без rawBody (без JSON.stringify), запрещает ?secret= и санитизирует url в логе", () => {
 	const hmacSecret = "test-hmac-secret-6g";
 	const payload = JSON.stringify({ event: "call.finished", callId: "c-1" });
 	const expectedSig = createHmac("sha256", hmacSecret).update(payload).digest("hex");
@@ -483,6 +483,7 @@ test("webhookAuth: verifyWebhookSecret логирует циклический r
 	withEnv(
 		{ NODE_ENV: "production", DENTE_WEBHOOK_SECRET: hmacSecret },
 		() => {
+			// 1. Валидный HMAC поверх точного rawBody проходит
 			const validReq = fakeRequest(
 				{ "x-hub-signature-256": `sha256=${expectedSig}` },
 				{ rawBody: payload },
@@ -497,38 +498,69 @@ test("webhookAuth: verifyWebhookSecret логирует циклический r
 				true,
 			);
 
-			// Циклический body заставит JSON.stringify(request.body) бросить TypeError -> должен сработать request.log.warn
-			const circularBody: Record<string, unknown> = { event: "circular" };
-			circularBody.self = circularBody;
-			const warnCalls: Array<{ err: unknown; channel: unknown }> = [];
-			const circularReq = fakeRequest(
-				{ "x-hub-signature-256": `sha256=${expectedSig}` },
+			// 2. Без rawBody (parsed JS object) — fail-closed 401 + warn, без вычисления HMAC от JSON.stringify
+			const parsedObjBody = { event: "call.finished", callId: "c-1" };
+			const parsedObjSig = createHmac("sha256", hmacSecret)
+				.update(JSON.stringify(parsedObjBody))
+				.digest("hex");
+			const warnLogs: Array<Record<string, unknown>> = [];
+			const noRawReq = fakeRequest(
+				{ "x-hub-signature-256": `sha256=${parsedObjSig}` },
 				{
-					body: circularBody,
+					body: parsedObjBody,
 					log: {
 						warn: (...args: unknown[]) => {
 							const first = args[0];
 							if (typeof first === "object" && first !== null) {
-								warnCalls.push({
-									err: Reflect.get(first, "err"),
-									channel: Reflect.get(first, "channel"),
-								});
+								const entry: Record<string, unknown> = {};
+								for (const [k, v] of Object.entries(first)) entry[k] = v;
+								warnLogs.push(entry);
 							}
 						},
 					},
 				},
 			);
-			const circularReply = fakeReply();
-			const circularResult = verifyWebhookSecret(circularReq, circularReply, {
+			const noRawReply = fakeReply();
+			const noRawResult = verifyWebhookSecret(noRawReq, noRawReply, {
 				channel: "uis",
 				secretEnvNames: ["DENTE_WEBHOOK_SECRET"],
 				extraHeaderNames: ["x-hub-signature-256"],
 			});
-			assert.strictEqual(circularResult, false);
-			assert.strictEqual(circularReply.state.code, 401);
-			const errWarns = warnCalls.filter((c) => c.err instanceof Error);
-			assert.strictEqual(errWarns.length, 1);
-			assert.strictEqual(errWarns[0]?.channel, "uis");
+			assert.strictEqual(noRawResult, false);
+			assert.strictEqual(noRawReply.state.code, 401);
+			assert.ok(warnLogs.some((c) => c.channel === "uis"));
+
+			// 3. ?secret= в query string категорически отклонён (401), и raw-секрет не попадает в log.warn({ url })
+			const queryWarnLogs: Array<Record<string, unknown>> = [];
+			const queryReq = fakeRequest(
+				{},
+				{
+					url: `/api/integrations/flexbe/webhook?secret=${hmacSecret}`,
+					query: { secret: hmacSecret },
+					log: {
+						warn: (...args: unknown[]) => {
+							const first = args[0];
+							if (typeof first === "object" && first !== null) {
+								const entry: Record<string, unknown> = {};
+								for (const [k, v] of Object.entries(first)) entry[k] = v;
+								queryWarnLogs.push(entry);
+							}
+						},
+					},
+				},
+			);
+			const queryReply = fakeReply();
+			assert.strictEqual(
+				verifyWebhookSecret(queryReq, queryReply, {
+					channel: "flexbe",
+					secretEnvNames: ["DENTE_WEBHOOK_SECRET"],
+				}),
+				false,
+			);
+			assert.strictEqual(queryReply.state.code, 401);
+			const loggedUrl = String(queryWarnLogs[0]?.url ?? "");
+			assert.strictEqual(loggedUrl.includes(hmacSecret), false);
+			assert.ok(loggedUrl.includes("secret=[СКРЫТО]"), loggedUrl);
 		},
 	);
 });

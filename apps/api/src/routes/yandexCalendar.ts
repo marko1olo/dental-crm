@@ -13,6 +13,7 @@ import {
 	formatIcalDateTime,
 	generateDoctorIcsFeed,
 	generateIcsCalendar,
+	isValidUuid,
 	validateIcsRFC5545,
 	type IcalAppointmentItem,
 } from "@dental/shared";
@@ -82,9 +83,6 @@ interface DoctorTokenMeta {
 	oauthToken?: string | undefined;
 	[key: string]: unknown;
 }
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function extractDoctorTokenMeta(raw: unknown): DoctorTokenMeta {
 	if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -693,7 +691,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 			}
 
 			const targetDoctorId = params.doctorId || staffId;
-			if (!UUID_REGEX.test(targetDoctorId)) {
+			if (targetDoctorId.trim() !== targetDoctorId || !isValidUuid(targetDoctorId)) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор врача (ожидается UUID).",
@@ -767,7 +765,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		const staffId = principal.userId;
 		const orgId = principal.organizationId;
 		if (!staffId || !orgId) return;
-		if (!UUID_REGEX.test(targetDoctorId)) {
+		if (targetDoctorId.trim() !== targetDoctorId || !isValidUuid(targetDoctorId)) {
 			return reply.code(400).send({
 				error: "ValidationError",
 				message: "Некорректный идентификатор врача (ожидается UUID).",

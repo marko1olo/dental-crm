@@ -56,8 +56,6 @@ export interface KioskAppointmentRecord {
 	chairId: string | null;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * 1. Определение организации (клиники) с изоляцией тенанта
  */

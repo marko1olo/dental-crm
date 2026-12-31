@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
@@ -24,7 +25,6 @@ import {
 	PHOTO_BRIDGE_QUEUE,
 	type PhotoBridgeSession,
 	tokenParamSchema,
-	UUID_REGEX,
 } from "./photoBridgeTypes.js";
 
 export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
@@ -64,7 +64,7 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 					patientId === "test")
 			) {
 				patientFullName = "Демо Пациент";
-			} else if (!UUID_REGEX.test(patientId)) {
+			} else if (patientId.trim() !== patientId || !isValidUuid(patientId)) {
 				return reply.code(404).send({
 					error: "PatientNotFound",
 					message: "Пациент не найден в текущей организации.",
@@ -91,7 +91,7 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 
 			// Если передан visitId, проверяем его принадлежность без сбоев 22P02
 			if (visitId) {
-				if (!UUID_REGEX.test(visitId)) {
+				if (visitId.trim() !== visitId || !isValidUuid(visitId)) {
 					if (!allowDemoFixture || (visitId !== "chairside" && visitId !== "test")) {
 						return reply.code(404).send({
 							error: "VisitNotFound",

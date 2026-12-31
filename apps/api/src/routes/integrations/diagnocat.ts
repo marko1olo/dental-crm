@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -12,14 +13,18 @@ import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { resolvePatientTenantById } from "../../security/publicTokenResolver.js";
-import { verifyWebhookSecret } from "../../security/webhookAuth.js";
+import {
+	createWebhookRawBodyPreParsingHook,
+	verifyWebhookSecret,
+} from "../../security/webhookAuth.js";
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isStrictUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 const diagnocatWebhookBodySchema = z
 	.object({
-		patientId: z.string().regex(UUID_REGEX, "patientId должен быть UUID"),
+		patientId: z.string().refine(isStrictUuid, "patientId должен быть UUID"),
 		reportUrl: z
 			.string()
 			.trim()
@@ -33,19 +38,19 @@ const diagnocatWebhookBodySchema = z
 		odontogramData: z.unknown().refine((v) => v !== undefined && v !== null, {
 			message: "odontogramData обязателен",
 		}),
-		organizationId: z.string().regex(UUID_REGEX).optional(),
+		organizationId: z.string().refine(isStrictUuid).optional(),
 	})
 	.passthrough();
 
 const diagnocatWebhookQuerySchema = z
 	.object({
-		organizationId: z.string().regex(UUID_REGEX).optional(),
+		organizationId: z.string().refine(isStrictUuid).optional(),
 	})
 	.passthrough();
 
 const diagnocatReportsParamsSchema = z
 	.object({
-		patientId: z.string().regex(UUID_REGEX, "patientId должен быть UUID"),
+		patientId: z.string().refine(isStrictUuid, "patientId должен быть UUID"),
 	})
 	.strict();
 
@@ -87,7 +92,7 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 				: null);
 
 		const resolvedCandidateOrgId =
-			candidateOrgId && UUID_REGEX.test(candidateOrgId) ? candidateOrgId : null;
+			candidateOrgId && isStrictUuid(candidateOrgId) ? candidateOrgId : null;
 
 		const boundEnvOrgId = process.env.DIAGNOCAT_WEBHOOK_ORGANIZATION_ID?.trim() || null;
 		if (boundEnvOrgId && resolvedCandidateOrgId && resolvedCandidateOrgId !== boundEnvOrgId) {
@@ -234,10 +239,21 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 	} as const;
 
 	// Canonical neutral routes (Mandate 8ap)
-	defineWebhookRoute(app, {
-		method: "POST",
-		path: "/api/clinical-ai/webhook",
-		handler: async ({ request, reply }) => webhookHandler(request, reply),
+	await app.register(async (webhookScope) => {
+		webhookScope.addHook("preParsing", createWebhookRawBodyPreParsingHook());
+		defineWebhookRoute(webhookScope, {
+			method: "POST",
+			path: "/api/clinical-ai/webhook",
+			bodyLimit: 1024 * 1024,
+			handler: async ({ request, reply }) => webhookHandler(request, reply),
+		});
+		// Legacy compatibility alias
+		defineWebhookRoute(webhookScope, {
+			method: "POST",
+			path: "/api/integrations/diagnocat/webhook",
+			bodyLimit: 1024 * 1024,
+			handler: async ({ request, reply }) => webhookHandler(request, reply),
+		});
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -245,13 +261,6 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: DIAGNOCAT_READ_AUTH,
 		handler: reportsHandler,
-	});
-
-	// Legacy compatibility aliases
-	defineWebhookRoute(app, {
-		method: "POST",
-		path: "/api/integrations/diagnocat/webhook",
-		handler: async ({ request, reply }) => webhookHandler(request, reply),
 	});
 	defineTenantQuery(app, {
 		method: "GET",

@@ -5,6 +5,7 @@
  * Mandates: 8e (Doctor Autonomy, Chairside Quick Switch), Zero-Simulation Law.
  */
 
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../../db/rls.js";
@@ -25,9 +26,6 @@ import {
 	recordStaffPinFailureForUser,
 	resetStaffPinRateLimit,
 } from "../loginRateLimiter.js";
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Разрешение payload токена клиники из заголовка x-dente-clinic-token
@@ -110,7 +108,7 @@ export async function findStaffUserById(
 	log?: FastifyRequest["log"],
 ): Promise<typeof users.$inferSelect | undefined> {
 	if (!userId) return undefined;
-	if (!UUID_REGEX.test(userId)) {
+	if (userId.trim() !== userId || !isValidUuid(userId)) {
 		return undefined;
 	}
 

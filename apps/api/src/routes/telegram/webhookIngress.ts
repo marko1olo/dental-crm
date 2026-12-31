@@ -725,6 +725,8 @@ export async function registerTelegramWebhookRoutes(
 		defineWebhookRoute(app, {
 			method: "POST",
 			path,
+			// Нативный лимит Fastify защищает и от chunked Transfer-Encoding без Content-Length
+			bodyLimit: 256 * 1024,
 			verifySignature: async (request, reply) => {
 				const contentLength = Number(request.headers["content-length"] ?? 0);
 				if (Number.isFinite(contentLength) && contentLength > 256 * 1024) {

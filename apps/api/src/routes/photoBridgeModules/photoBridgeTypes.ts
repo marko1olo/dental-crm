@@ -2,7 +2,6 @@ import { photoTriageResultSchema, type PhotoTriageResult } from "@dental/shared"
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
-export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PHOTO_BRIDGE_QUEUE = "photo_bridge_session";
 export const MAX_PHOTO_UPLOAD_BYTES = 25 * 1024 * 1024;
 

@@ -18,6 +18,26 @@ import { withTenantReadCtx } from "../db/rls.js";
 import { users } from "../db/schema.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import {
+	computeRequestIdempotencyPayloadHash,
+	extractPgErrorCode,
+} from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import {
+	handleCachedRecord,
+	sendConflict,
+	sendReplay,
+} from "../plugins/idempotencyModules/idempotencyReplayResponder.js";
+import {
+	acquireIdempotencyLockInTx,
+	buildIdempotencyMemKey,
+	deleteInMemoryIdempotencyRecord,
+	deleteInMemoryIdempotencyRecordIfMatch,
+	evictDatabaseIdempotencyRecord,
+	finalizeIdempotencyInTx,
+	getInMemoryIdempotencyRecord,
+	setInMemoryIdempotencyRecord,
+	STALE_LOCK_THRESHOLD_MS,
+} from "../plugins/idempotencyModules/idempotencyStorageEngine.js";
+import {
 	CryptoProCertInfo,
 	CryptoProCliError,
 	getCryptoProCliStatus,
@@ -300,7 +320,26 @@ export function mapCryptoErrorToHttpStatus(err: unknown): {
 
 // ─── Route Registration ─────────────────────────────────────────────────────
 
-export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
+export interface CryptoProNativeRouteDeps {
+	readonly isInstalled?: (() => Promise<boolean>) | undefined;
+	readonly listCertificates?: (() => Promise<CryptoProCertInfo[]>) | undefined;
+	readonly signDetached?:
+		| ((
+				dataBuffer: Buffer,
+				thumbprint: string,
+				options?: { requestId?: string | undefined; pin?: string | undefined },
+		  ) => Promise<Buffer>)
+		| undefined;
+}
+
+export async function registerCryptoProNativeRoutes(
+	app: FastifyInstance,
+	deps?: CryptoProNativeRouteDeps,
+) {
+	const checkCryptoProInstalled = deps?.isInstalled ?? isCryptoProInstalled;
+	const enumerateCertificates = deps?.listCertificates ?? listInstalledCertificates;
+	const signDetached = deps?.signDetached ?? signDetachedGost;
+
 	const cryptoReadAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 	} as const;
@@ -351,7 +390,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 		reply: FastifyReply,
 		organizationId: string,
 	) => {
-		const installed = await isCryptoProInstalled();
+		const installed = await checkCryptoProInstalled();
 		if (!installed) {
 			return reply.status(503).send({
 				success: false,
@@ -363,7 +402,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			const certs = await listInstalledCertificates();
+			const certs = await enumerateCertificates();
 			const tenantContext = await getTenantCryptoContext(request, organizationId);
 			const filteredCerts = certs.filter((c) => isCertificateAllowedForTenant(c, tenantContext));
 
@@ -513,140 +552,296 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		const parsed = signPayloadBodySchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.status(400).send({
-				success: false,
-				code: "VALIDATION_ERROR",
-				message: "Некорректные параметры запроса на подписание",
+		const pluginIdempotencyCtx = request._idempotencyContext;
+		const pluginManagedIdempotency = Boolean(pluginIdempotencyCtx);
+		let selfPayloadHash: string | null = null;
+		let selfMemKey: string | null = null;
+		let selfInFlightMarker: { payloadHash: string; createdAt: number } | null = null;
+		let selfUseDbIdempotency = false;
+		let selfLockAcquired = false;
+		let selfCompleted = false;
+
+		if (!pluginManagedIdempotency && idempotencyKey) {
+			const payloadHash = computeRequestIdempotencyPayloadHash(request);
+			const memKey = buildIdempotencyMemKey(organizationId, idempotencyKey);
+			selfPayloadHash = payloadHash;
+			selfMemKey = memKey;
+
+			const existingMem = getInMemoryIdempotencyRecord(memKey);
+			if (existingMem) {
+				if (
+					existingMem.action === "in_flight" &&
+					Date.now() - existingMem.createdAt > STALE_LOCK_THRESHOLD_MS
+				) {
+					deleteInMemoryIdempotencyRecord(memKey);
+				} else {
+					handleCachedRecord(reply, idempotencyKey, payloadHash, existingMem, 1);
+					return reply;
+				}
+			}
+
+			const inFlightCreatedAt = Date.now();
+			const marker = { payloadHash, createdAt: inFlightCreatedAt };
+			selfInFlightMarker = marker;
+			setInMemoryIdempotencyRecord(memKey, {
+				idempotencyKey,
+				payloadHash,
+				responseStatus: 0,
+				responseJson: null,
+				action: "in_flight",
+				createdAt: inFlightCreatedAt,
 			});
+
+			let useDb =
+				process.env.DENTAL_STATE_PERSISTENCE !== "off" && isValidUuid(organizationId);
+			if (useDb) {
+				try {
+					const lockState = await runWriteTx((tx) =>
+						acquireIdempotencyLockInTx({
+							tx,
+							organizationId,
+							idempotencyKey,
+							payloadHash,
+						}),
+					);
+					if (lockState.kind === "conflict") {
+						deleteInMemoryIdempotencyRecordIfMatch(memKey, marker);
+						sendConflict(reply, idempotencyKey, lockState.reason, 1);
+						return reply;
+					}
+					if (lockState.kind === "replay") {
+						setInMemoryIdempotencyRecord(memKey, {
+							idempotencyKey,
+							payloadHash,
+							responseStatus: lockState.statusCode,
+							responseJson: isPlainRecord(lockState.responseBody)
+								? lockState.responseBody
+								: null,
+							action: "completed",
+							createdAt: Date.now(),
+						});
+						sendReplay(reply, idempotencyKey, lockState.statusCode, lockState.responseBody);
+						return reply;
+					}
+				} catch (lockErr: unknown) {
+					deleteInMemoryIdempotencyRecordIfMatch(memKey, marker);
+					if (extractPgErrorCode(lockErr) === "23503") {
+						request.log.warn(
+							{ err: lockErr, organizationId, idempotencyKey },
+							"[CryptoPro] Организация отсутствует при записи блокировки идемпотентности; деградация в память",
+						);
+						useDb = false;
+						setInMemoryIdempotencyRecord(memKey, {
+							idempotencyKey,
+							payloadHash,
+							responseStatus: 0,
+							responseJson: null,
+							action: "in_flight",
+							createdAt: inFlightCreatedAt,
+						});
+					} else {
+						request.log.error(
+							{ err: lockErr, organizationId, idempotencyKey },
+							"[CryptoPro] Ошибка блокировки idempotency_keys перед подписанием",
+						);
+						return reply.status(503).send({
+							success: false,
+							code: "IdempotencyStoreUnavailable",
+							message:
+								"Хранилище идемпотентности временно недоступно. Повторите запрос позже.",
+						});
+					}
+				}
+			}
+
+			selfUseDbIdempotency = useDb;
+			selfLockAcquired = true;
 		}
 
-		const { data, dataEncoding, thumbprint, pin, requestId, documentId, documentKind } = parsed.data;
-		const cleanThumbprint = thumbprint.replace(/[\s:-]/g, "").toUpperCase();
-
-		if (!/^[A-F0-9]{40}$/i.test(cleanThumbprint)) {
-			return reply.status(400).send({
-				success: false,
-				code: "INVALID_THUMBPRINT",
-				message: "Некорректный отпечаток сертификата: ожидается 40-значный шестнадцатеричный SHA-1 отпечаток",
-			});
-		}
-
-		const installed = await isCryptoProInstalled();
-		if (!installed) {
-			return reply.status(503).send({
-				success: false,
-				code: "CSP_NOT_INSTALLED",
-				paperFallbackAvailable: true,
-				message:
-					"КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.",
-			});
-		}
-
-		// Преобразуем входящие данные в байтовый Buffer
-		let dataBuffer: Buffer;
 		try {
-			if (dataEncoding === "base64") {
-				dataBuffer = Buffer.from(data, "base64");
-			} else if (dataEncoding === "hex") {
-				dataBuffer = Buffer.from(data, "hex");
-			} else {
-				dataBuffer = Buffer.from(data, "utf8");
-			}
-		} catch (err: unknown) {
-			return reply.status(400).send({
-				success: false,
-				code: "PAYLOAD_DECODE_FAILED",
-				message: `Не удалось декодировать данные в кодировке ${dataEncoding}`,
-			});
-		}
-
-		if (dataBuffer.length === 0) {
-			return reply.status(400).send({
-				success: false,
-				code: "EMPTY_PAYLOAD",
-				message: "Тело документа для формирования подписи не должно быть пустым",
-			});
-		}
-
-		try {
-			// Проверяем принадлежность сертификата текущему тенанту (защита от IDOR)
-			const certs = await listInstalledCertificates();
-			const cert = certs.find((c) => c.thumbprint.replace(/[\s:-]/g, "").toUpperCase() === cleanThumbprint);
-
-			if (!cert) {
-				return reply.status(404).send({
-					success: false,
-					code: "CERTIFICATE_NOT_FOUND",
-					message: "Сертификат с этим отпечатком не найден в хранилище",
-				});
-			}
-
-			const tenantContext = await getTenantCryptoContext(request, organizationId);
-			if (!isCertificateAllowedForTenant(cert, tenantContext)) {
-				return reply.status(403).send({
-					success: false,
-					code: "CERTIFICATE_ACCESS_DENIED",
-					message: "Сертификат с этим отпечатком принадлежит другой клинике или врачу",
-				});
-			}
-
-			if (!cert.hasPrivateKey) {
+			const parsed = signPayloadBodySchema.safeParse(request.body);
+			if (!parsed.success) {
 				return reply.status(400).send({
 					success: false,
-					code: "CERTIFICATE_PRIVATE_KEY_MISSING",
-					message: "У этого сертификата нет закрытого ключа — подписать документ нельзя",
+					code: "VALIDATION_ERROR",
+					message: "Некорректные параметры запроса на подписание",
 				});
 			}
 
-			if (!cert.isValid) {
+			const { data, dataEncoding, thumbprint, pin, requestId, documentId, documentKind } = parsed.data;
+			const cleanThumbprint = thumbprint.replace(/[\s:-]/g, "").toUpperCase();
+
+			if (!/^[A-F0-9]{40}$/i.test(cleanThumbprint)) {
 				return reply.status(400).send({
 					success: false,
-					code: "CERTIFICATE_EXPIRED_OR_INVALID",
-					message: "Срок действия сертификата УКЭП истек или его период действия не подтвержден",
+					code: "INVALID_THUMBPRINT",
+					message: "Некорректный отпечаток сертификата: ожидается 40-значный шестнадцатеричный SHA-1 отпечаток",
 				});
 			}
 
-			const signatureBuffer = await signDetachedGost(dataBuffer, cleanThumbprint, { requestId, pin });
-			const signatureBase64 = signatureBuffer.toString("base64");
-			const signedAt = new Date().toISOString();
+			const installed = await checkCryptoProInstalled();
+			if (!installed) {
+				return reply.status(503).send({
+					success: false,
+					code: "CSP_NOT_INSTALLED",
+					paperFallbackAvailable: true,
+					message:
+						"КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.",
+				});
+			}
 
-			await runWriteTx((tx) =>
-				recordAuditEvent({
-					organizationId,
-					actorUserId: identity.userId ?? null,
-					entityType: documentId ? "generated_document" : "crypto_payload",
-					entityId: documentId ?? cleanThumbprint,
-					action: "ukep_payload_signed_gost",
-					reason: JSON.stringify({
-						thumbprint: cleanThumbprint,
-						documentKind: documentKind ?? null,
-						algorithm: "GOST R 34.10-2012",
-						signedAt,
-					}),
-					tx,
-				}),
-			);
+			// Преобразуем входящие данные в байтовый Buffer (при 4xx/5xx selfCompleted=false -> finally снимает in_flight)
+			let dataBuffer: Buffer;
+			try {
+				if (dataEncoding === "base64") {
+					dataBuffer = Buffer.from(data, "base64");
+				} else if (dataEncoding === "hex") {
+					dataBuffer = Buffer.from(data, "hex");
+				} else {
+					dataBuffer = Buffer.from(data, "utf8");
+				}
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err, organizationId, dataEncoding },
+					"[CryptoPro] Ошибка декодирования содержимого для подписи",
+				);
+				return reply.status(400).send({
+					success: false,
+					code: "PAYLOAD_DECODE_FAILED",
+					message: `Не удалось декодировать данные в кодировке ${dataEncoding}`,
+				});
+			}
 
-			return reply.send({
-				success: true,
-				signatureBase64,
-				thumbprint: cleanThumbprint,
-				documentId: documentId ?? null,
-				documentKind: documentKind ?? null,
-				algorithm: "GOST R 34.10-2012",
-				containerFormat: "CMS_PKCS7_DETACHED_CADES_BES",
-				signedAt,
-			});
-		} catch (err: unknown) {
-			request.log.warn({ err, organizationId, documentId }, "[CryptoPro] Ошибка формирования подписи ГОСТ");
-			const mapped = mapCryptoErrorToHttpStatus(err);
-			return reply.status(mapped.statusCode).send({
-				success: false,
-				code: mapped.code,
-				message: mapped.message,
-			});
+			if (dataBuffer.length === 0) {
+				return reply.status(400).send({
+					success: false,
+					code: "EMPTY_PAYLOAD",
+					message: "Тело документа для формирования подписи не должно быть пустым",
+				});
+			}
+
+			try {
+				// Проверяем принадлежность сертификата текущему тенанту (защита от IDOR)
+				// Внешний вызов CSP выполняется СТРОГО вне PG-транзакции.
+				const certs = await enumerateCertificates();
+				const cert = certs.find((c) => c.thumbprint.replace(/[\s:-]/g, "").toUpperCase() === cleanThumbprint);
+
+				if (!cert) {
+					return reply.status(404).send({
+						success: false,
+						code: "CERTIFICATE_NOT_FOUND",
+						message: "Сертификат с этим отпечатком не найден в хранилище",
+					});
+				}
+
+				const tenantContext = await getTenantCryptoContext(request, organizationId);
+				if (!isCertificateAllowedForTenant(cert, tenantContext)) {
+					return reply.status(403).send({
+						success: false,
+						code: "CERTIFICATE_ACCESS_DENIED",
+						message: "Сертификат с этим отпечатком принадлежит другой клинике или врачу",
+					});
+				}
+
+				if (!cert.hasPrivateKey) {
+					return reply.status(400).send({
+						success: false,
+						code: "CERTIFICATE_PRIVATE_KEY_MISSING",
+						message: "У этого сертификата нет закрытого ключа — подписать документ нельзя",
+					});
+				}
+
+				if (!cert.isValid) {
+					return reply.status(400).send({
+						success: false,
+						code: "CERTIFICATE_EXPIRED_OR_INVALID",
+						message: "Срок действия сертификата УКЭП истек или его период действия не подтвержден",
+					});
+				}
+
+				const signatureBuffer = await signDetached(dataBuffer, cleanThumbprint, { requestId, pin });
+				const signatureBase64 = signatureBuffer.toString("base64");
+				const signedAt = new Date().toISOString();
+				const responseBody = {
+					success: true,
+					signatureBase64,
+					thumbprint: cleanThumbprint,
+					documentId: documentId ?? null,
+					documentKind: documentKind ?? null,
+					algorithm: "GOST R 34.10-2012",
+					containerFormat: "CMS_PKCS7_DETACHED_CADES_BES",
+					signedAt,
+				};
+				const shouldFinalizeDbIdempotency = Boolean(
+					idempotencyKey &&
+						(selfUseDbIdempotency ||
+							(pluginManagedIdempotency && pluginIdempotencyCtx?.useDatabase)),
+				);
+
+				await runWriteTx(async (tx) => {
+					await recordAuditEvent({
+						organizationId,
+						actorUserId: identity.userId ?? null,
+						entityType: documentId ? "generated_document" : "crypto_payload",
+						entityId: documentId ?? cleanThumbprint,
+						action: "ukep_payload_signed_gost",
+						reason: JSON.stringify({
+							thumbprint: cleanThumbprint,
+							documentKind: documentKind ?? null,
+							algorithm: "GOST R 34.10-2012",
+							signedAt,
+						}),
+						tx,
+					});
+					if (shouldFinalizeDbIdempotency && idempotencyKey) {
+						await finalizeIdempotencyInTx({
+							tx,
+							organizationId,
+							idempotencyKey,
+							statusCode: 200,
+							parsedJson: responseBody,
+						});
+					}
+				});
+
+				if (selfLockAcquired && idempotencyKey && selfMemKey && selfPayloadHash) {
+					selfCompleted = true;
+					setInMemoryIdempotencyRecord(selfMemKey, {
+						idempotencyKey,
+						payloadHash: selfPayloadHash,
+						responseStatus: 200,
+						responseJson: responseBody,
+						action: "completed",
+						createdAt: Date.now(),
+					});
+					reply.header("X-Idempotency-Key", idempotencyKey);
+					reply.header("Idempotency-Key", idempotencyKey);
+				}
+
+				return reply.send(responseBody);
+			} catch (err: unknown) {
+				request.log.warn({ err, organizationId, documentId }, "[CryptoPro] Ошибка формирования подписи ГОСТ");
+				const mapped = mapCryptoErrorToHttpStatus(err);
+				return reply.status(mapped.statusCode).send({
+					success: false,
+					code: mapped.code,
+					message: mapped.message,
+				});
+			}
+		} finally {
+			if (selfLockAcquired && !selfCompleted && idempotencyKey && selfMemKey && selfInFlightMarker) {
+				deleteInMemoryIdempotencyRecordIfMatch(selfMemKey, selfInFlightMarker);
+				if (selfUseDbIdempotency) {
+					try {
+						await evictDatabaseIdempotencyRecord(organizationId, idempotencyKey);
+					} catch (evictErr: unknown) {
+						request.log.warn(
+							{ err: evictErr, organizationId, idempotencyKey },
+							"[CryptoPro] Не удалось освободить in-flight блокировку идемпотентности",
+						);
+					}
+				}
+			}
 		}
 	};
 

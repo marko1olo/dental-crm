@@ -269,14 +269,22 @@ export async function registerWhatsappWebhookRoutes(
 					};
 				}
 			} else {
-				const rawBody =
-					request.rawBody ??
-					Buffer.from(
-						typeof request.body === "string"
+				const rawBody: Buffer | string | null =
+					request.rawBody !== undefined && request.rawBody !== null
+						? request.rawBody
+						: Buffer.isBuffer(request.body) || typeof request.body === "string"
 							? request.body
-							: JSON.stringify(request.body ?? {}),
-						"utf8",
+							: null;
+				if (rawBody === null) {
+					request.log.warn(
+						"Отклонена проверка подписи вебхука WhatsApp: отсутствует rawBody (отказ от JSON.stringify).",
 					);
+					reply.code(401);
+					return {
+						error: "WhatsappSignatureMismatch",
+						message: "Подпись вебхука WhatsApp недействительна.",
+					};
+				}
 				const signature = readHeaderString(request.headers["x-hub-signature-256"]);
 
 				if (!isValidWhatsappSignature(rawBody, signature, appSecret)) {

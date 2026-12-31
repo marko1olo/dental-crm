@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
 	documentPayloadSchema,
+	isValidUuid,
 	kopecksToRubles,
 	paymentSchema,
 	rublesToKopecks,
@@ -257,15 +258,12 @@ export async function getDocumentsByPatientId(
 	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 }
 
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function getDocumentById(
 	organizationId: string,
 	id: string,
 	tx?: TenantDb | undefined,
 ): Promise<GeneratedDocument | null> {
-	if (!id || !UUID_REGEX.test(id)) {
+	if (!id || id.trim() !== id || !isValidUuid(id)) {
 		return null;
 	}
 

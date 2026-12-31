@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -33,7 +34,10 @@ import {
 } from "./telegramLoyaltySchemas.js";
 
 const logger = createApiLogger("telegramReferralActionHandlers");
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isStrictUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 const telegramAuthContextPayloadSchema = z
 	.object({
@@ -119,7 +123,7 @@ async function resolveAuthorizedOrg(
 	options?: { allowTelegramWebApp?: boolean; requiredPatientId?: string },
 	deps?: TelegramLoyaltyRouteDeps,
 ): Promise<{ organizationId: string; tgUserId?: number } | null> {
-	if (options?.requiredPatientId && !UUID_REGEX.test(options.requiredPatientId)) {
+	if (options?.requiredPatientId && !isStrictUuid(options.requiredPatientId)) {
 		reply.status(400).send({
 			error: "ValidationError",
 			message: "Некорректный идентификатор пациента (ожидается UUID).",
@@ -200,7 +204,7 @@ async function resolveAuthorizedOrg(
 			reply.status(400).send({ error: "MissingOrgId", message: "organizationId обязателен." });
 			return null;
 		}
-		if (!UUID_REGEX.test(orgId)) {
+		if (!isStrictUuid(orgId)) {
 			reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации." });
 			return null;
 		}
@@ -326,7 +330,7 @@ async function resolveAuthorizedOrg(
 			bodyPayload.organizationId ||
 			identity.organizationId;
 		if (queryOrg) {
-			if (!UUID_REGEX.test(queryOrg)) {
+			if (!isStrictUuid(queryOrg)) {
 				reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации." });
 				return null;
 			}

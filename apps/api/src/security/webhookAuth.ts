@@ -18,6 +18,8 @@
  */
 
 import { createHmac } from "node:crypto";
+import { Readable } from "node:stream";
+import { isValidUuid, sanitizeString } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../db/rls.js";
@@ -29,9 +31,55 @@ import {
 import { namedDevelopmentModeActive } from "../accessGuard.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const WEBHOOK_SECRET_HEADER = "x-dente-webhook-secret";
+const DEFAULT_MAX_WEBHOOK_RAW_BODY_BYTES = 1024 * 1024;
+
+function isStrictUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
+
+/**
+ * Fastify preParsing hook: буферизует точные байты тела вебхука для проверки
+ * криптографической подписи HMAC-SHA256 без отката к JSON.stringify(request.body).
+ * Защищает от chunked Transfer-Encoding bypass через жёсткий лимит maxBytes.
+ */
+export function createWebhookRawBodyPreParsingHook(
+	maxBytes: number = DEFAULT_MAX_WEBHOOK_RAW_BODY_BYTES,
+) {
+	return async (
+		request: FastifyRequest,
+		_reply: FastifyReply,
+		payload: NodeJS.ReadableStream,
+	): Promise<Readable> => {
+		const declaredLen = Number(request.headers["content-length"] ?? 0);
+		if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+			const err: Error & { statusCode?: number; code?: string } = new Error(
+				"Размер тела вебхука превышает допустимый лимит.",
+			);
+			err.statusCode = 413;
+			err.code = "PayloadTooLarge";
+			throw err;
+		}
+		const chunks: Buffer[] = [];
+		let totalBytes = 0;
+		for await (const chunk of payload) {
+			const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			totalBytes += buf.byteLength;
+			if (totalBytes > maxBytes) {
+				const err: Error & { statusCode?: number; code?: string } = new Error(
+					"Размер тела вебхука превышает допустимый лимит.",
+				);
+				err.statusCode = 413;
+				err.code = "PayloadTooLarge";
+				throw err;
+			}
+			chunks.push(buf);
+		}
+		const rawBuf = Buffer.concat(chunks, totalBytes);
+		request.rawBody = rawBuf;
+		return Readable.from(rawBuf);
+	};
+}
 
 declare module "fastify" {
 	interface FastifyRequest {
@@ -55,15 +103,6 @@ export interface WebhookAuthOptions {
 function headerValue(request: FastifyRequest, name: string): string | null {
 	const raw = request.headers[name.toLowerCase()];
 	const value = Array.isArray(raw) ? raw[0] : raw;
-	return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function queryValue(request: FastifyRequest, name: string): string | null {
-	const rawQuery: unknown = request.query;
-	if (!rawQuery || typeof rawQuery !== "object" || Array.isArray(rawQuery)) {
-		return null;
-	}
-	const value = Reflect.get(rawQuery, name);
 	return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
@@ -140,12 +179,13 @@ export function verifyWebhookSecret(
 		return true;
 	}
 
+	// Секрет вебхука принимается ТОЛЬКО из HTTP-заголовков (запрет ?secret= в URL query string,
+	// чтобы секрет не утекал в access-логи прокси, историю и Referer).
 	const candidates = [
 		headerValue(request, WEBHOOK_SECRET_HEADER),
 		...(options.extraHeaderNames ?? []).map((name) =>
 			headerValue(request, name),
 		),
-		queryValue(request, "secret"),
 	].filter((value): value is string => Boolean(value));
 
 	for (const candidate of candidates) {
@@ -167,18 +207,21 @@ export function verifyWebhookSecret(
 		) {
 			try {
 				const rawPayload = request.rawBody;
-				const bodyString =
-					typeof rawPayload === "string"
+				const exactPayload: string | Buffer | null =
+					typeof rawPayload === "string" || Buffer.isBuffer(rawPayload)
 						? rawPayload
-						: Buffer.isBuffer(rawPayload)
-							? rawPayload.toString("utf8")
-							: typeof request.body === "string"
-								? request.body
-								: Buffer.isBuffer(request.body)
-									? request.body.toString("utf8")
-									: JSON.stringify(request.body ?? {});
+						: typeof request.body === "string" || Buffer.isBuffer(request.body)
+							? request.body
+							: null;
+				if (exactPayload === null) {
+					request.log.warn(
+						{ channel: options.channel, url: sanitizeString(request.url) },
+						`[webhook:${options.channel}] Отклонена проверка HMAC-SHA256 подписи: отсутствует rawBody (отказ от JSON.stringify).`,
+					);
+					continue;
+				}
 				const computedHmac = createHmac("sha256", expected)
-					.update(bodyString)
+					.update(exactPayload)
 					.digest("hex");
 				if (
 					timingSafeSecretEqual(
@@ -199,7 +242,7 @@ export function verifyWebhookSecret(
 	}
 
 	request.log.warn(
-		{ ip: request.ip, url: request.url },
+		{ ip: request.ip, url: sanitizeString(request.url) },
 		`[webhook:${options.channel}] Отклонён запрос с неверным секретом.`,
 	);
 	reply.code(401).send({
@@ -213,7 +256,7 @@ export function verifyWebhookSecret(
  * Получение кода подтверждения Callback API для сообщества ВКонтакте.
  */
 export async function getVkConfirmationCode(organizationId: string): Promise<string | null> {
-	if (!UUID_REGEX.test(organizationId)) {
+	if (!isStrictUuid(organizationId)) {
 		return null;
 	}
 	const [cfg] = await withTenantReadCtx(organizationId, async (tx) =>
@@ -239,7 +282,7 @@ export async function handleWebhookGetHandshake(
 ): Promise<{ handled: boolean; statusCode: number; payload: string }> {
 	// WhatsApp Webhook Challenge
 	if (channel === "whatsapp" && query["hub.mode"] === "subscribe") {
-		const waConfig = UUID_REGEX.test(organizationId)
+		const waConfig = isStrictUuid(organizationId)
 			? await withTenantReadCtx(organizationId, (tx) =>
 					selectWhatsappBotConfigInTx(
 						tx,

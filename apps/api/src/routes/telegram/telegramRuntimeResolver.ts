@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../db/schema.js";
@@ -113,7 +114,6 @@ export function resolveTelegramRuntimeContext(
 }
 
 const logger = createApiLogger("telegramRuntimeResolver");
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Асинхронное разрешение рантайма бота с обязательной гидратацией из PostgreSQL (`dente_telegram_bot_configs`)
@@ -129,7 +129,7 @@ export async function resolveTelegramRuntimeContextWithDb(
 	);
 
 	const targetOrgId = requestedOrganizationId?.trim();
-	if (!targetOrgId || !UUID_REGEX.test(targetOrgId)) {
+	if (!targetOrgId || !isValidUuid(targetOrgId)) {
 		return syncResolution;
 	}
 

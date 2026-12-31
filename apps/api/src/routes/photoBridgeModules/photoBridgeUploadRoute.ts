@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isValidUuid } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { scheduleBackgroundPhotoTriage } from "../../ai/vision/photoTriageVisionService.js";
@@ -16,7 +17,6 @@ import {
 	type PhotoBridgeUploadedItem,
 	photoBridgeSessionSchema,
 	tokenParamSchema,
-	UUID_REGEX,
 } from "./photoBridgeTypes.js";
 import { processIncomingPhotoUpload } from "./photoBridgeUploadProcessor.js";
 
@@ -112,11 +112,15 @@ export function registerPhotoBridgeUploadRoute(app: FastifyInstance): void {
 						.insert(attachments)
 						.values({
 							organizationId: currentSession.organizationId,
-							patientId: UUID_REGEX.test(currentSession.patientId)
-								? currentSession.patientId
-								: null,
+							patientId:
+								currentSession.patientId.trim() === currentSession.patientId &&
+								isValidUuid(currentSession.patientId)
+									? currentSession.patientId
+									: null,
 							visitId:
-								currentSession.visitId && UUID_REGEX.test(currentSession.visitId)
+								currentSession.visitId &&
+								currentSession.visitId.trim() === currentSession.visitId &&
+								isValidUuid(currentSession.visitId)
 									? currentSession.visitId
 									: null,
 							fileName: path.basename(filename).slice(0, 255),

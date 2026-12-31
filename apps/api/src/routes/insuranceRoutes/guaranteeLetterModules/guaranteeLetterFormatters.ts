@@ -1,5 +1,6 @@
 import {
 	type DmsGuaranteeLetter,
+	isValidUuid as sharedIsValidUuid,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -10,10 +11,8 @@ import {
 import type { dmsGuaranteeLetters, insuranceContracts } from "../../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 
-const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
 export function isValidUuid(id: unknown): id is string {
-	return typeof id === "string" && UUID_REGEX.test(id);
+	return typeof id === "string" && id.trim() === id && sharedIsValidUuid(id);
 }
 
 /**
