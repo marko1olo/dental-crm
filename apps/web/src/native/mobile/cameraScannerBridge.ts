@@ -25,7 +25,10 @@ export async function captureMobileCameraPhoto(
 
 	// 1. Check Capacitor Camera Plugin (Android APK / Tablet at chairside)
 	if (isNativePlatform()) {
-		const capacitorCameraMod = await loadCapacitorCamera();
+		const nativeApi = getMobileNativeApi();
+		const hasCapacitorCameraPlugin = Boolean(window.Capacitor?.Plugins?.Camera?.getPhoto);
+		const capacitorCameraMod =
+			!nativeApi?.capturePhoto && hasCapacitorCameraPlugin ? await loadCapacitorCamera() : null;
 		if (capacitorCameraMod?.Camera) {
 			try {
 				const { Camera, CameraResultType, CameraSource, CameraDirection } = capacitorCameraMod;
@@ -101,7 +104,6 @@ export async function captureMobileCameraPhoto(
 		}
 
 		// 2. Custom native bridge method if present
-		const nativeApi = getMobileNativeApi();
 		if (nativeApi?.capturePhoto) {
 			try {
 				const res = await nativeApi.capturePhoto({
@@ -119,7 +121,25 @@ export async function captureMobileCameraPhoto(
 						viewCategory: options.viewCategory,
 					};
 				}
+				if (
+					res.cancelled === true ||
+					(typeof res.error === "string" && /cancel|отмен/i.test(res.error))
+				) {
+					return {
+						success: false,
+						capturedAt: now,
+						error: "Съёмка фото отменена пользователем",
+					};
+				}
 			} catch (err: unknown) {
+				const errMsg = err instanceof Error ? err.message : String(err);
+				if (/cancel|отмен/i.test(errMsg)) {
+					return {
+						success: false,
+						capturedAt: now,
+						error: "Съёмка фото отменена пользователем",
+					};
+				}
 				logger.warn("[mobileBridge] native takeIntraoralPhoto failed, falling back:", err);
 				// Fall through
 			}

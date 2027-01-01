@@ -39,17 +39,19 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 		}
 	}
 
-	const percentUsed = quotaBytes > 0 ? Math.round((usageBytes / quotaBytes) * 100) : 0;
-	const freeBytes = Math.max(0, quotaBytes - usageBytes);
+	const hasQuota = quotaBytes > 0;
+	const percentUsed = hasQuota ? Math.round((usageBytes / quotaBytes) * 100) : 0;
+	const freeBytes = hasQuota ? Math.max(0, quotaBytes - usageBytes) : 0;
 
 	return {
 		usageBytes,
 		quotaBytes,
 		percentUsed,
 		freeBytes,
-		freeFormatted: formatBytesHuman(freeBytes),
-		usageFormatted: formatBytesHuman(usageBytes),
-		isWarning: percentUsed >= 85,
+		freeFormatted: hasQuota ? formatBytesHuman(freeBytes) : "Недоступно",
+		usageFormatted: hasQuota || usageBytes > 0 ? formatBytesHuman(usageBytes) : "Недоступно",
+		isWarning: hasQuota && percentUsed >= 85,
+		isUnknown: !hasQuota,
 		isPersistent,
 		indexedDbAvailable,
 	};

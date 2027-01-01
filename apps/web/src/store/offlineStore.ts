@@ -18,6 +18,7 @@ import {
 	deleteOfflineMutation,
 	type EnqueueMutationInput,
 	enqueueOfflineMutation,
+	getOfflineMutationById,
 	getOfflineQueueMetrics,
 	getPendingOfflineMutations,
 	loadOfflineDraft,
@@ -25,6 +26,7 @@ import {
 	type OfflineDraft,
 	type OfflineMutation,
 	type OfflineQueueMetrics,
+	resetOfflineMutationForRetry,
 	saveOfflineDraft,
 	updateOfflineMutationStatus,
 } from "../utils/offlineMutationQueue";
@@ -344,7 +346,12 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 			return { synced: false, error: "Нет подключения к сети клиники" };
 		}
 
-		await updateOfflineMutationStatus(mutationId, "pending");
+		const existing = await getOfflineMutationById(mutationId);
+		if (existing?.status === "quarantined") {
+			await resetOfflineMutationForRetry(mutationId);
+		} else {
+			await updateOfflineMutationStatus(mutationId, "pending");
+		}
 		const result = await get().syncOutbox(executor);
 		const stillPending = get().pendingMutations.some(
 			(item) => item.mutationId === mutationId,

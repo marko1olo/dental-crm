@@ -48,6 +48,7 @@ export interface StorageEstimateInfo {
 	freeFormatted: string;
 	usageFormatted: string;
 	isWarning: boolean;
+	isUnknown?: boolean | undefined;
 	isPersistent?: boolean | undefined;
 	indexedDbAvailable?: boolean | undefined;
 }

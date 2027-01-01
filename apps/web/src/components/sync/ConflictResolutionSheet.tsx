@@ -13,6 +13,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, GitMerge, Server, UserCheck } from "lucide-react";
 import type { FieldConflictDetail, SyncMutationEntityKind } from "@dental/shared";
+import {
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { Conflict409Error } from "../../lib/query/useClinicMutation";
 import {
 	calculate043ClinicalDiff,
@@ -26,6 +30,7 @@ import {
 } from "../../services/sync/conflictResolver";
 import type { ConflictAuditRecord } from "../../services/sync/types";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
 import {
 	DenteBadge,
 	DenteButton,
@@ -92,6 +97,7 @@ export interface ConflictResolutionSheetProps {
 	readonly conflict: ConflictResolutionPayload | null;
 	readonly onResolve: (result: ConflictResolutionResult) => void | Promise<void>;
 	readonly isSubmitting?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 const GENERIC_FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -128,17 +134,162 @@ function toDiarySnapshot(
 	return rec;
 }
 
-function formatConflictDateTime(iso?: string | null): string {
+export type ConflictFieldSide = "local" | "server";
+
+const FREE_TEXT_MERGE_FIELDS = new Set([
+	"notes",
+	"comment",
+	"complaints",
+	"anamnesis",
+	"objective",
+	"diagnosis",
+	"treatment",
+	"recommendations",
+]);
+
+const PROTECTED_MERGE_METADATA_KEYS = new Set([
+	"id",
+	"organizationId",
+	"organization_id",
+	"createdAt",
+	"updatedAt",
+	"version",
+	"entityVersion",
+]);
+
+function isEmptyMergeValue(value: unknown): boolean {
+	if (value === undefined || value === null) return true;
+	if (typeof value === "string") return value.trim().length === 0;
+	return false;
+}
+
+/**
+ * Deliberate non-destructive merge for generic/patient/payment/odontogram conflicts:
+ * - starts strictly from `serverRecord` (never resurrecting deleted fields or silently overwriting server values)
+ * - honors explicit per-field user picks (`fieldSelections`)
+ * - fills missing server values with non-empty local values
+ * - unions arrays without duplicates
+ * - concatenates differing free-text note fields with clear source labels
+ * - keeps server value on unchosen scalar conflicts so nothing is overwritten silently
+ */
+export function mergeGenericConflictRecords(
+	localRecord: Record<string, unknown>,
+	serverRecord: Record<string, unknown>,
+	fieldSelections: Readonly<Record<string, ConflictFieldSide>> = {},
+): Record<string, unknown> {
+	const merged: Record<string, unknown> = { ...serverRecord };
+	const allKeys = new Set<string>([
+		...Object.keys(serverRecord),
+		...Object.keys(localRecord),
+	]);
+
+	for (const key of allKeys) {
+		if (PROTECTED_MERGE_METADATA_KEYS.has(key)) continue;
+		const explicitSide = fieldSelections[key];
+		const hasLocal = Object.prototype.hasOwnProperty.call(localRecord, key);
+		const hasServer = Object.prototype.hasOwnProperty.call(serverRecord, key);
+		const localVal = localRecord[key];
+		const serverVal = serverRecord[key];
+
+		if (explicitSide === "server") {
+			if (hasServer) merged[key] = serverVal;
+			else delete merged[key];
+			continue;
+		}
+		if (explicitSide === "local") {
+			if (hasLocal) merged[key] = localVal;
+			else delete merged[key];
+			continue;
+		}
+
+		if (isEmptyMergeValue(localVal)) {
+			if (hasServer) merged[key] = serverVal;
+			continue;
+		}
+		if (isEmptyMergeValue(serverVal)) {
+			merged[key] = localVal;
+			continue;
+		}
+		if (Array.isArray(localVal) && Array.isArray(serverVal)) {
+			const seen = new Set<string>();
+			const combined: unknown[] = [];
+			for (const entry of [...serverVal, ...localVal]) {
+				const sig = typeof entry === "object" && entry !== null ? JSON.stringify(entry) : `${typeof entry}:${String(entry)}`;
+				if (!seen.has(sig)) {
+					seen.add(sig);
+					combined.push(entry);
+				}
+			}
+			merged[key] = combined;
+			continue;
+		}
+		if (
+			FREE_TEXT_MERGE_FIELDS.has(key) &&
+			typeof localVal === "string" &&
+			typeof serverVal === "string"
+		) {
+			const localTrimmed = localVal.trim();
+			const serverTrimmed = serverVal.trim();
+			if (localTrimmed !== serverTrimmed) {
+				merged[key] = `[Моя запись]: ${localTrimmed}\n\n[На сервере]: ${serverTrimmed}`;
+			} else {
+				merged[key] = serverTrimmed;
+			}
+			continue;
+		}
+		// Conflicting scalar fields keep server base by default unless the user explicitly picked "local".
+		merged[key] = serverVal;
+	}
+
+	merged.updatedAt = new Date().toISOString();
+	return merged;
+}
+
+export function resolveConflictEntity(params: {
+	readonly entityKind: ConflictDomainKind;
+	readonly choice: ConflictResolutionChoice;
+	readonly localVersion: Record<string, unknown>;
+	readonly serverVersion: Record<string, unknown>;
+	readonly fieldSelections?: Readonly<Record<string, ConflictFieldSide>> | undefined;
+}): Record<string, unknown> {
+	const localRec = { ...params.localVersion };
+	const serverRec = { ...params.serverVersion };
+
+	if (params.choice === "keep_mine") {
+		return {
+			...localRec,
+			...(serverRec.id !== undefined && localRec.id === undefined ? { id: serverRec.id } : {}),
+			...(serverRec.organizationId !== undefined && localRec.organizationId === undefined
+				? { organizationId: serverRec.organizationId }
+				: {}),
+			updatedAt: new Date().toISOString(),
+		};
+	}
+	if (params.choice === "accept_server") {
+		return { ...serverRec };
+	}
+	if (params.entityKind === "visit_diary") {
+		const mergedDiary = mergeClinical043DiariesNonDestructive(
+			toDiarySnapshot(localRec),
+			toDiarySnapshot(serverRec),
+		);
+		return { ...mergedDiary };
+	}
+	if (params.entityKind === "appointment") {
+		return mergeAppointmentConflictRecords(localRec, serverRec);
+	}
+	return mergeGenericConflictRecords(localRec, serverRec, params.fieldSelections);
+}
+
+export function formatConflictDateTime(iso?: string | null, clinicTimezone?: string | null): string {
 	if (!iso) return "";
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return "";
-	return parsed.toLocaleString("ru-RU", {
-		day: "2-digit",
-		month: "2-digit",
-		year: "numeric",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	return formatInClinicTz(
+		parsed.getTime(),
+		resolveClinicTimeZone(clinicTimezone),
+		"DD.MM.YYYY HH:mm",
+	).replace(" ", " · ");
 }
 
 function calculateGenericDiff(
@@ -269,15 +420,24 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 	conflict,
 	onResolve,
 	isSubmitting = false,
+	clinicTimezone,
 }) => {
+	const storeClinicTimezone = useAppStore(
+		(state) => state.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const effectiveTimezone = clinicTimezone ?? storeClinicTimezone;
 	const [showMatchingSections, setShowMatchingSections] = useState(false);
 	const [localSubmitting, setLocalSubmitting] = useState(false);
+	const [fieldChoices, setFieldChoices] = useState<Record<string, ConflictFieldSide>>({});
 
 	useEffect(() => {
 		if (!open) {
 			setShowMatchingSections(false);
 			setLocalSubmitting(false);
+			setFieldChoices({});
+			return;
 		}
+		setFieldChoices({});
 	}, [open, conflict?.entityId, conflict?.conflictId]);
 
 	const sections = useMemo<Clinical043SectionDiff[]>(() => {
@@ -316,10 +476,12 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 	const localTimeFormatted = formatConflictDateTime(
 		conflict?.localUpdatedAt ??
 			(typeof conflict?.localVersion.updatedAt === "string" ? conflict.localVersion.updatedAt : undefined),
+		effectiveTimezone,
 	);
 	const serverTimeFormatted = formatConflictDateTime(
 		conflict?.serverUpdatedAt ??
 			(typeof conflict?.serverVersion.updatedAt === "string" ? conflict.serverVersion.updatedAt : undefined),
+		effectiveTimezone,
 	);
 
 	const localColumnHeader = useMemo(() => {
@@ -345,56 +507,51 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 			try {
 				const localRec = toRecordSnapshot(conflict.localVersion);
 				const serverRec = toRecordSnapshot(conflict.serverVersion);
-				let resolvedEntity: Record<string, unknown>;
-
-				if (choice === "keep_mine") {
-					resolvedEntity = {
-						...serverRec,
-						...localRec,
-						updatedAt: new Date().toISOString(),
-					};
-				} else if (choice === "accept_server") {
-					resolvedEntity = {
-						...localRec,
-						...serverRec,
-					};
-				} else if (conflict.entityKind === "visit_diary") {
-					const mergedDiary = mergeClinical043DiariesNonDestructive(
-						toDiarySnapshot(conflict.localVersion),
-						toDiarySnapshot(conflict.serverVersion),
-					);
-					resolvedEntity = { ...mergedDiary };
-				} else if (conflict.entityKind === "appointment") {
-					resolvedEntity = mergeAppointmentConflictRecords(localRec, serverRec);
-				} else {
-					resolvedEntity = {
-						...serverRec,
-						...localRec,
-						updatedAt: new Date().toISOString(),
-					};
-				}
+				const resolvedEntity = resolveConflictEntity({
+					entityKind: conflict.entityKind,
+					choice,
+					localVersion: localRec,
+					serverVersion: serverRec,
+					fieldSelections: fieldChoices,
+				});
 
 				const conflictDetails: FieldConflictDetail[] = (
 					differentSections.length > 0 ? differentSections : sections.slice(0, 1)
-				).map((diff) => ({
-					field: diff.field,
-					clientValue: diff.doctorValue,
-					serverValue: diff.cloudValue,
-					resolvedValue: resolvedEntity[diff.field] ?? (choice === "accept_server" ? diff.cloudValue : diff.doctorValue),
-					strategy: choice === "merge_both" ? "field_merge" : "lww",
-					winner:
-						choice === "keep_mine"
+				).map((diff) => {
+					const explicitSide = choice === "merge_both" ? fieldChoices[diff.field] : undefined;
+					const winner: FieldConflictDetail["winner"] =
+						choice === "keep_mine" || explicitSide === "local"
 							? "client"
-							: choice === "accept_server"
+							: choice === "accept_server" || explicitSide === "server"
 								? "server"
-								: "merged",
-					reason:
-						choice === "keep_mine"
-							? "Врач выбрал локальную запись"
-							: choice === "accept_server"
-								? "Врач принял версию с сервера"
-								: "Объединены обе версии текста",
-				}));
+								: conflict.entityKind !== "visit_diary" &&
+									  conflict.entityKind !== "appointment" &&
+									  !FREE_TEXT_MERGE_FIELDS.has(diff.field) &&
+									  diff.doctorValue &&
+									  diff.cloudValue
+									? "server"
+									: "merged";
+					return {
+						field: diff.field,
+						clientValue: diff.doctorValue,
+						serverValue: diff.cloudValue,
+						resolvedValue: resolvedEntity[diff.field] ?? (choice === "accept_server" ? diff.cloudValue : diff.doctorValue),
+						strategy: choice === "merge_both" ? "field_merge" : "lww",
+						winner,
+						reason:
+							choice === "keep_mine"
+								? "Врач выбрал локальную запись"
+								: choice === "accept_server"
+									? "Врач принял версию с сервера"
+									: explicitSide === "local"
+										? "Врач выбрал локальное значение поля"
+										: explicitSide === "server"
+											? "Врач выбрал значение поля с сервера"
+											: winner === "server"
+												? "Сохранено значение с сервера без тихой перезаписи"
+												: "Объединены обе версии текста",
+					};
+				});
 
 				const auditRecords = recordConflictAudit({
 					entityKind: mapDomainKindToAuditEntity(conflict.entityKind),
@@ -419,7 +576,7 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 				setLocalSubmitting(false);
 			}
 		},
-		[conflict, isSubmitting, localSubmitting, differentSections, sections, onResolve],
+		[conflict, isSubmitting, localSubmitting, differentSections, sections, onResolve, fieldChoices],
 	);
 
 	const busy = isSubmitting || localSubmitting;
@@ -575,22 +732,70 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 									}
 								>
 									<div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
-										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 min-w-0 space-y-1">
+										<div
+											className={[
+												"rounded-lg border bg-[var(--paper-soft)] p-3 min-w-0 space-y-2",
+												fieldChoices[diff.field] === "local"
+													? "border-[var(--primary)]"
+													: "border-[var(--line)]",
+											].join(" ")}
+										>
 											<div className="text-xs font-medium text-[var(--ink-muted)] md:hidden">
 												{localColumnHeader}
 											</div>
 											<div className="text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words">
 												{diff.doctorValue || "Не заполнено"}
 											</div>
+											{diff.isDifferent &&
+											conflict.entityKind !== "visit_diary" &&
+											conflict.entityKind !== "appointment" ? (
+												<DenteButton
+													variant={fieldChoices[diff.field] === "local" ? "secondary" : "ghost"}
+													size="md"
+													onClick={() =>
+														setFieldChoices((prev) => ({
+															...prev,
+															[diff.field]: "local",
+														}))
+													}
+													data-testid={`conflict-field-local-${diff.field}`}
+												>
+													{fieldChoices[diff.field] === "local" ? "Выбрана моя" : "Выбрать мою"}
+												</DenteButton>
+											) : null}
 										</div>
 
-										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 min-w-0 space-y-1">
+										<div
+											className={[
+												"rounded-lg border bg-[var(--paper-soft)] p-3 min-w-0 space-y-2",
+												fieldChoices[diff.field] === "server"
+													? "border-[var(--primary)]"
+													: "border-[var(--line)]",
+											].join(" ")}
+										>
 											<div className="text-xs font-medium text-[var(--ink-muted)] md:hidden">
 												{serverColumnHeader}
 											</div>
 											<div className="text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words">
 												{diff.cloudValue || "Не заполнено"}
 											</div>
+											{diff.isDifferent &&
+											conflict.entityKind !== "visit_diary" &&
+											conflict.entityKind !== "appointment" ? (
+												<DenteButton
+													variant={fieldChoices[diff.field] === "server" ? "secondary" : "ghost"}
+													size="md"
+													onClick={() =>
+														setFieldChoices((prev) => ({
+															...prev,
+															[diff.field]: "server",
+														}))
+													}
+													data-testid={`conflict-field-server-${diff.field}`}
+												>
+													{fieldChoices[diff.field] === "server" ? "Выбран сервер" : "Выбрать сервер"}
+												</DenteButton>
+											) : null}
 										</div>
 									</div>
 								</DenteCard>

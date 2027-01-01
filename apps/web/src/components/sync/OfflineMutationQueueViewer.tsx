@@ -9,11 +9,16 @@
  */
 
 import React, { useCallback, useState } from "react";
-import { CheckCircle2, Layers, RefreshCw, Trash2, GitCompare } from "lucide-react";
+import { CheckCircle2, Download, Layers, RefreshCw, Trash2, GitCompare } from "lucide-react";
 import type { CrdtOutboxQueueItem } from "@dental/shared";
+import {
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
+import { useAppStore } from "../../store/appStore";
 import { useOfflineStore } from "../../store/offlineStore";
-import type { OfflineMutation } from "../../services/offline";
+import { resetOfflineMutationForRetry, type OfflineMutation } from "../../services/offline";
 import { showToast } from "../GlobalToast";
 import {
 	DenteBadge,
@@ -35,7 +40,11 @@ export interface OfflineMutationQueueViewerProps {
 	readonly onSyncAll?: (() => Promise<void>) | undefined;
 	readonly onRetryMutation?: ((mutation: OfflineMutation) => Promise<void>) | undefined;
 	readonly onDeleteMutation?: ((mutation: OfflineMutation) => Promise<void>) | undefined;
+	readonly onDownloadMutationCopy?: ((mutation: OfflineMutation) => void) | undefined;
 	readonly onResolveConflict?: ((mutation: OfflineMutation) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly emptyTitle?: string | undefined;
+	readonly emptyDescription?: string | undefined;
 }
 
 interface HumanReadableMutationSummary {
@@ -162,7 +171,58 @@ function formatEntityTypeRu(type: string): string {
 	}
 }
 
-function formatStatusBadge(
+const RAW_UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const RAW_HTTP_PREFIX_RE = /\bHTTP\s+\d{3}\s*:?\s*/gi;
+
+export function formatMutationReasonRu(rawError?: string | null): string {
+	if (!rawError || !rawError.trim()) {
+		return "Операция ожидает повторной отправки на сервер.";
+	}
+	const trimmed = rawError.trim();
+	const lower = trimmed.toLowerCase();
+
+	if (lower.includes("clinicnamerequired") || lower.includes("наименование клиники")) {
+		return "В настройках не указано название клиники. Заполните его и нажмите «Повторить».";
+	}
+	if (lower.includes("документ уже выдан") || lower.includes("already applied") || lower.includes("already issued")) {
+		return "Документ уже сохранён на сервере. Сверьте его в карте или удалите повтор.";
+	}
+	if (lower.includes("409") || lower.includes("конфликт") || lower.includes("conflict")) {
+		return "Запись изменилась на другом рабочем месте. Нажмите «Сверить», чтобы выбрать нужную версию.";
+	}
+	if (lower.includes("allowed replay endpoint")) {
+		return "Не найден адрес для отправки черновика документа. Удалите запись и повторите действие из карты.";
+	}
+	if (lower.includes("temp_id_dependency_cycle") || lower.includes("cyclic temp")) {
+		return "Связанные черновики ссылаются друг на друга. Сверьте записи и удалите лишнюю.";
+	}
+	if (lower.includes("заблокировано из-за карантина")) {
+		return "Операция ждёт, пока исправят или удалят связанную запись в карантине.";
+	}
+	if (lower.includes("максимальное число попыток")) {
+		return "Не удалось отправить запись после нескольких попыток. Проверьте связь и нажмите «Повторить».";
+	}
+	if (/\b404\b/.test(lower)) {
+		return "Связанная карточка или запись не найдена на сервере. Проверьте данные или удалите операцию.";
+	}
+	if (/\b(400|422)\b/.test(lower)) {
+		return "Сервер не принял поля записи. Проверьте данные в карте и нажмите «Повторить».";
+	}
+	if (/\b(401|403)\b/.test(lower)) {
+		return "Не хватает прав или закончилась сессия. Войдите снова и нажмите «Повторить».";
+	}
+
+	const sanitized = trimmed
+		.replace(RAW_HTTP_PREFIX_RE, "")
+		.replace(RAW_UUID_RE, "")
+		.replace(/\bDLQ\b/gi, "")
+		.replace(/\s{2,}/g, " ")
+		.replace(/^[:\-—\s]+|[:\-—\s]+$/g, "");
+
+	return sanitized || "Сервер пока не принял запись. Проверьте данные и нажмите «Повторить».";
+}
+
+export function formatStatusBadge(
 	mut: OfflineMutation,
 ): { readonly label: string; readonly tone: DenteBadgeTone; readonly isConflict: boolean } {
 	const errText = mut.lastError?.toLowerCase() ?? "";
@@ -176,6 +236,8 @@ function formatStatusBadge(
 	switch (mut.status) {
 		case "syncing":
 			return { label: "Отправляется", tone: "info", isConflict: false };
+		case "quarantined":
+			return { label: "Не удалось отправить автоматически", tone: "danger", isConflict: false };
 		case "failed":
 			return { label: "Требует повтора", tone: "danger", isConflict: false };
 		case "synced":
@@ -188,6 +250,7 @@ function formatStatusBadge(
 
 export function extractHumanReadableMutationSummary(
 	mut: OfflineMutation,
+	clinicTimezone?: string | null,
 ): HumanReadableMutationSummary {
 	const root = isPlainRecord(mut.payload) ? mut.payload : null;
 	const body = root && isPlainRecord(root.body) ? root.body : root;
@@ -241,12 +304,11 @@ export function extractHumanReadableMutationSummary(
 	const parsedTime = new Date(mut.timestamp || mut.timestampMs);
 	const formattedTime = Number.isNaN(parsedTime.getTime())
 		? "Недавно"
-		: parsedTime.toLocaleString("ru-RU", {
-				day: "2-digit",
-				month: "2-digit",
-				hour: "2-digit",
-				minute: "2-digit",
-			});
+		: formatInClinicTz(
+				parsedTime.getTime(),
+				resolveClinicTimeZone(clinicTimezone),
+				"DD.MM.YYYY HH:mm",
+			).replace(/^(\d{2}\.\d{2})\.\d{4}\s+/, "$1 ");
 
 	const { label, tone, isConflict } = formatStatusBadge(mut);
 
@@ -285,8 +347,16 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 	onSyncAll,
 	onRetryMutation,
 	onDeleteMutation,
+	onDownloadMutationCopy,
 	onResolveConflict,
+	clinicTimezone,
+	emptyTitle = "Очередь пуста",
+	emptyDescription = "Все записи приёма, формулы и оплаты синхронизированы с сервером.",
 }) => {
+	const storeClinicTimezone = useAppStore(
+		(state) => state.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const effectiveTimezone = clinicTimezone ?? storeClinicTimezone;
 	const {
 		pendingMutations: storePendingMutations,
 		isSyncing,
@@ -346,6 +416,9 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 				if (onRetryMutation) {
 					await onRetryMutation(mut);
 				} else {
+					if (mut.status === "quarantined") {
+						await resetOfflineMutationForRetry(mut.mutationId);
+					}
 					const res = await retryMutation(mut.mutationId);
 					await refresh();
 					const toast = resolveRetryMutationToast(res);
@@ -430,12 +503,12 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 				{pendingMutations.length === 0 ? (
 					<DenteEmptyState
 						icon={<CheckCircle2 className="w-10 h-10 text-[var(--ok-fg)]" strokeWidth={1.5} />}
-						title="Очередь пуста"
-						description="Все записи приёма, формулы и оплаты синхронизированы с сервером."
+						title={emptyTitle}
+						description={emptyDescription}
 					/>
 				) : (
 					pendingMutations.map((mut) => {
-						const summary = extractHumanReadableMutationSummary(mut);
+						const summary = extractHumanReadableMutationSummary(mut, effectiveTimezone);
 						const isRowBusy = busyItemId === mut.mutationId;
 
 						return (
@@ -483,7 +556,7 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 
 										{mut.lastError ? (
 											<div className="text-xs text-[var(--bad-fg)] break-words">
-												Причина: {mut.lastError}
+												{formatMutationReasonRu(mut.lastError)}
 											</div>
 										) : null}
 									</div>
@@ -492,7 +565,7 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 										{summary.isConflict && onResolveConflict ? (
 											<DenteButton
 												variant="secondary"
-												size="sm"
+												size="md"
 												leftIcon={<GitCompare />}
 												onClick={() => onResolveConflict(mut)}
 												data-testid={`queue-resolve-btn-${mut.mutationId}`}
@@ -503,7 +576,7 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 
 										<DenteButton
 											variant="secondary"
-											size="sm"
+											size="md"
 											loading={isRowBusy}
 											leftIcon={<RefreshCw />}
 											onClick={() => {
@@ -511,12 +584,25 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 											}}
 											data-testid={`queue-retry-btn-${mut.mutationId}`}
 										>
-											Повторить
+											{mut.status === "quarantined" ? "Повторить отправку" : "Повторить"}
 										</DenteButton>
+
+										{onDownloadMutationCopy ? (
+											<DenteButton
+												variant="secondary"
+												size="md"
+												disabled={isRowBusy}
+												leftIcon={<Download />}
+												onClick={() => onDownloadMutationCopy(mut)}
+												data-testid={`queue-download-btn-${mut.mutationId}`}
+											>
+												Скачать копию
+											</DenteButton>
+										) : null}
 
 										<DenteButton
 											variant="destructive-ghost"
-											size="sm"
+											size="md"
 											disabled={isRowBusy}
 											leftIcon={<Trash2 />}
 											onClick={() => {

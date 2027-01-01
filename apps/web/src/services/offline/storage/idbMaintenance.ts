@@ -322,6 +322,7 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 	let syncingCount = 0;
 	let failedCount = 0;
 	let syncedCount = 0;
+	let quarantinedCount = 0;
 	let totalDrafts = 0;
 
 	try {
@@ -345,6 +346,7 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 						else if (m.status === "syncing") syncingCount++;
 						else if (m.status === "failed") failedCount++;
 						else if (m.status === "synced") syncedCount++;
+						else if (m.status === "quarantined") quarantinedCount++;
 					}
 				};
 
@@ -364,6 +366,7 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 			else if (m.status === "syncing") syncingCount++;
 			else if (m.status === "failed") failedCount++;
 			else if (m.status === "synced") syncedCount++;
+			else if (m.status === "quarantined") quarantinedCount++;
 		}
 		if (typeof window !== "undefined" && window.localStorage) {
 			for (let i = 0; i < window.localStorage.length; i++) {
@@ -380,6 +383,7 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 		syncingCount,
 		failedCount,
 		syncedCount,
+		quarantinedCount,
 		totalDrafts,
 	};
 }
@@ -407,10 +411,24 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 	) {
 		try {
 			const est = await navigator.storage.estimate();
-			const usage = est.usage ?? 0;
-			const quota = est.quota ?? 50 * 1024 * 1024 * 1024;
-			const percentUsed =
-				quota > 0 ? Math.min(100, Math.round((usage / quota) * 100)) : 0;
+			const hasQuota = typeof est.quota === "number" && Number.isFinite(est.quota) && est.quota > 0;
+			const hasUsage = typeof est.usage === "number" && Number.isFinite(est.usage) && est.usage >= 0;
+			if (!hasQuota) {
+				const usage = hasUsage ? est.usage ?? 0 : 0;
+				return {
+					usageBytes: usage,
+					quotaBytes: 0,
+					percentUsed: 0,
+					freeBytes: 0,
+					freeFormatted: "Недоступно",
+					usageFormatted: hasUsage ? formatBytesHuman(usage) : "Недоступно",
+					isWarning: false,
+					isUnknown: true,
+				};
+			}
+			const usage = hasUsage ? est.usage ?? 0 : 0;
+			const quota = est.quota ?? 0;
+			const percentUsed = Math.min(100, Math.round((usage / quota) * 100));
 			const freeBytes = Math.max(0, quota - usage);
 			return {
 				usageBytes: usage,
@@ -420,6 +438,7 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 				freeFormatted: formatBytesHuman(freeBytes),
 				usageFormatted: formatBytesHuman(usage),
 				isWarning: percentUsed > 80,
+				isUnknown: false,
 			};
 		} catch (err) {
 			logger.warn("[OfflineStorage] navigator.storage.estimate failed", err);
@@ -427,13 +446,14 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 	}
 
 	return {
-		usageBytes: 50 * 1024 * 1024,
-		quotaBytes: 50 * 1024 * 1024 * 1024,
-		percentUsed: 1,
-		freeBytes: 49.95 * 1024 * 1024 * 1024,
-		freeFormatted: "50 ГБ",
-		usageFormatted: "50 МБ",
+		usageBytes: 0,
+		quotaBytes: 0,
+		percentUsed: 0,
+		freeBytes: 0,
+		freeFormatted: "Недоступно",
+		usageFormatted: "Недоступно",
 		isWarning: false,
+		isUnknown: true,
 	};
 }
 

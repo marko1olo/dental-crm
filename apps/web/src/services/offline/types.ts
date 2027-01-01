@@ -127,6 +127,7 @@ export interface OfflineQueueMetrics {
 	syncingCount: number;
 	failedCount: number;
 	syncedCount: number;
+	quarantinedCount?: number | undefined;
 	totalDrafts: number;
 }
 

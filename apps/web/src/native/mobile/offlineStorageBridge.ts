@@ -34,6 +34,13 @@ const MOBILE_DRAFT_PREFIX = "dente_mobile_draft_";
 const MOBILE_DRAFT_INDEX_KEY = "dente_mobile_draft_index_v1";
 const MOBILE_DRAFT_ORGS_REGISTRY_KEY = "dente_mobile_draft_orgs_v1";
 
+function isSafeMobileDraftKey(draftKey: string): boolean {
+	if (typeof draftKey !== "string" || draftKey.trim().length === 0) return false;
+	if (/[\0\r\n]/.test(draftKey)) return false;
+	if (draftKey.includes("..") || draftKey.includes("/") || draftKey.includes("\\")) return false;
+	return true;
+}
+
 function resolveMobileDraftStorageKey(draftKey: string, explicitOrgId?: string | null): string {
 	return buildOrgScopedStorageKey(`${MOBILE_DRAFT_PREFIX}${draftKey}`, explicitOrgId);
 }
@@ -102,6 +109,9 @@ async function readNativeSecureDraft(
 		return { handled: false, raw: null };
 	}
 	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
+	if (!isSafeMobileDraftKey(draftKey)) {
+		return { handled: false, raw: null };
+	}
 	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	const orgScope = resolveDraftOrgId(explicitOrgId);
 	const { secureStore, legacyPrefs } = await resolveNativeDraftStores(
@@ -158,6 +168,13 @@ export async function saveMobileOfflineDraft(
 	error?: string | undefined;
 }> {
 	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
+	if (!isSafeMobileDraftKey(draftKey)) {
+		return {
+			success: false,
+			storage: deps?.forceNative || isNativePlatform() ? "secure_storage" : "local_storage",
+			error: "Недопустимый ключ черновика",
+		};
+	}
 	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	const orgScope = resolveDraftOrgId(explicitOrgId);
 	const serialized = JSON.stringify({
@@ -256,6 +273,9 @@ export async function removeMobileOfflineDraft(
 	deps?: MobileDraftStorageDeps,
 ): Promise<void> {
 	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
+	if (!isSafeMobileDraftKey(draftKey)) {
+		return;
+	}
 	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	if (deps?.forceNative || isNativePlatform()) {
 		const { secureStore, legacyPrefs } = await resolveNativeDraftStores(

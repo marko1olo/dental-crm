@@ -5,8 +5,10 @@ export {
 	getOfflineMutationById,
 	getOfflineQueueMetrics,
 	getPendingOfflineMutations,
+	listQuarantinedOfflineMutations,
 	nowIsoWithMs,
 	quarantineOfflineMutations,
+	resetOfflineMutationForRetry,
 	rewriteTempIdsInPendingMutations,
 	updateOfflineMutationStatus,
 } from "../offlineStorage";

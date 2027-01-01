@@ -32,6 +32,7 @@ export interface SecureTokenStorageDeps {
 export type SecureTokenReadSource =
 	| "secure"
 	| "migrated-from-plaintext"
+	| "legacy-plaintext-unmigrated"
 	| "session"
 	| "none";
 
@@ -79,7 +80,10 @@ export async function readSecureToken(
 					await deps.legacyPlaintextStore.remove(key);
 					return { value, source: "migrated-from-plaintext" };
 				}
-				return { value, source: "migrated-from-plaintext" };
+				logger.warn("[SecureTokenStorage] storage.read_legacy_unmigrated", {
+					op: "storage.read_legacy_unmigrated",
+				});
+				return { value, source: "legacy-plaintext-unmigrated" };
 			}
 		} catch (err) {
 			logger.warn("[SecureTokenStorage] storage.migrate failed", {

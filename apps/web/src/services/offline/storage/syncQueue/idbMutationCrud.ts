@@ -1,6 +1,7 @@
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
+	generateUuidV7,
 } from "@dental/shared/sync/hashing";
 import {
 	isTempOfflineId,
@@ -539,6 +540,73 @@ export async function rewriteTempIdsInPendingMutations(
 }
 
 export async function markMutationSynced(id: string): Promise<void> { await updateOfflineMutationStatus(id, "synced"); }
+
+export interface ResetMutationForRetryOptions {
+	/** Set true only when payload was edited into a distinct operation; otherwise keep idempotencyKey for safe replay. */
+	readonly rotateIdempotencyKey?: boolean | undefined;
+}
+
+function applyResetForRetryFields(
+	item: OfflineMutation,
+	options?: ResetMutationForRetryOptions,
+): void {
+	item.status = "pending";
+	item.retryCount = 0;
+	item.syncingStartedAtMs = undefined;
+	item.nextRetryAtMs = undefined;
+	item.lastError = undefined;
+	item.blockedByMutationId = undefined;
+	item.blockedByTempId = undefined;
+	if (options?.rotateIdempotencyKey) {
+		item.idempotencyKey = generateUuidV7();
+	}
+}
+
+/**
+ * Moves a quarantined/failed mutation back to "pending" while resetting retryCount
+ * and preserving its payload (and idempotencyKey unless explicitly rotated).
+ */
+export async function resetOfflineMutationForRetry(
+	mutationId: string,
+	options?: ResetMutationForRetryOptions,
+): Promise<OfflineMutation | null> {
+	let updated: OfflineMutation | null = null;
+	const memMut = inMemoryMutationsMap.get(mutationId);
+	if (memMut) {
+		applyResetForRetryFields(memMut, options);
+		updated = { ...memMut };
+	}
+	try {
+		await withIdbTransactionRetry(async (db) => new Promise<void>((res, rej) => {
+			const tx = db.transaction(MUTATIONS_STORE_NAME, "readwrite");
+			const store = tx.objectStore(MUTATIONS_STORE_NAME);
+			const req = store.get(mutationId);
+			req.onsuccess = () => {
+				const raw: unknown = req.result;
+				if (!isOfflineMutation(raw)) {
+					res();
+					return;
+				}
+				applyResetForRetryFields(raw, options);
+				updated = { ...raw };
+				const putReq = store.put(raw);
+				putReq.onsuccess = () => res();
+				putReq.onerror = () => rej(putReq.error);
+			};
+			req.onerror = () => rej(req.error);
+		}));
+	} catch (idbErr: unknown) {
+		logger.warn("[OfflineStorage] IDB resetOfflineMutationForRetry fell back to localStorage:", idbErr);
+		const list = getLocalStorageMutations();
+		const item = list.find((m) => m.mutationId === mutationId);
+		if (item) {
+			applyResetForRetryFields(item, options);
+			updated = { ...item };
+			saveLocalStorageMutations(list);
+		}
+	}
+	return updated;
+}
 
 export async function deleteOfflineMutation(id: string): Promise<void> {
 	inMemoryMutationsMap.delete(id);

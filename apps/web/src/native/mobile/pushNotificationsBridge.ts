@@ -244,6 +244,11 @@ export async function initMobilePushNotifications(
 		if (nativeApi?.registerPushNotifications) {
 			return nativeApi.registerPushNotifications();
 		}
+
+		return {
+			success: false,
+			error: "Нативный модуль push-уведомлений не подключён в этой сборке приложения.",
+		};
 	}
 
 	// 2. Pure Web / PWA Environment Fallback

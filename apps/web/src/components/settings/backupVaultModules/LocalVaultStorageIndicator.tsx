@@ -30,17 +30,26 @@ export const LocalVaultStorageIndicator: React.FC<
 	const [storageQuota, setStorageQuota] = useState<{
 		usedBytes: number;
 		totalBytes: number;
+		isUnknown: boolean;
 	}>({
-		usedBytes: integrityReport?.storageEstimate.usageBytes || 2450000,
-		totalBytes: integrityReport?.storageEstimate.quotaBytes || 52428800000,
+		usedBytes: integrityReport?.storageEstimate.usageBytes ?? 0,
+		totalBytes: integrityReport?.storageEstimate.quotaBytes ?? 0,
+		isUnknown:
+			integrityReport?.storageEstimate.isUnknown ??
+			!(integrityReport?.storageEstimate.quotaBytes && integrityReport.storageEstimate.quotaBytes > 0),
 	});
 
 	useEffect(() => {
 		if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
 			navigator.storage.estimate().then((est) => {
+				const hasQuota = typeof est.quota === "number" && Number.isFinite(est.quota) && est.quota > 0;
+				const used = typeof est.usage === "number" && Number.isFinite(est.usage) && est.usage >= 0
+					? est.usage
+					: (integrityReport?.storageEstimate.usageBytes ?? 0);
 				setStorageQuota({
-					usedBytes: est.usage || integrityReport?.storageEstimate.usageBytes || 2450000,
-					totalBytes: est.quota || 52428800000,
+					usedBytes: used,
+					totalBytes: hasQuota ? (est.quota ?? 0) : 0,
+					isUnknown: !hasQuota,
 				});
 			}).catch((err: unknown) => {
 				clientLogger.debug("LocalVaultStorageIndicator: navigator.storage.estimate failed, using integrity report", err);
@@ -49,11 +58,10 @@ export const LocalVaultStorageIndicator: React.FC<
 	}, [integrityReport]);
 
 	const usedMb = (storageQuota.usedBytes / (1024 * 1024)).toFixed(2);
-	const totalGb = (storageQuota.totalBytes / (1024 * 1024 * 1024)).toFixed(1);
-	const percent = Math.min(
-		100,
-		Math.max(1, (storageQuota.usedBytes / storageQuota.totalBytes) * 100),
-	).toFixed(1);
+	const totalGb = storageQuota.totalBytes > 0 ? (storageQuota.totalBytes / (1024 * 1024 * 1024)).toFixed(1) : "0.0";
+	const percent = storageQuota.totalBytes > 0
+		? Math.min(100, Math.max(0, (storageQuota.usedBytes / storageQuota.totalBytes) * 100)).toFixed(1)
+		: "0.0";
 
 	const keyHintLabel = organizationId
 		? `Хранилище клиники`
@@ -133,47 +141,55 @@ export const LocalVaultStorageIndicator: React.FC<
 						className={isCheckingIntegrity ? "spin-animation" : ""}
 					/>}
 				>
-					<span>{isCheckingIntegrity ? "Сверка..." : "Сверить квоту"}</span>
+					<span>{isCheckingIntegrity ? "Проверяем" : "Сверить квоту"}</span>
 				</DenteButton>
 			</div>
 
 			{/* PROGRESS BAR & STATS */}
 			<div style={{ marginBottom: "16px" }}>
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						fontSize: "12.5px",
-						marginBottom: "6px",
-					}}
-				>
-					<span style={{ color: "var(--ink)", fontWeight: 500 }}>
-						Занято: <strong>{usedMb} МБ</strong> из доступных {totalGb} ГБ ({percent}%)
-					</span>
-					<span style={{ color: "var(--muted)", fontSize: "11.5px" }}>
-						Место на диске готово
-					</span>
-				</div>
-				<div
-					style={{
-						width: "100%",
-						height: "8px",
-						borderRadius: "4px",
-						background: "var(--paper-soft, #f1f5f9)",
-						overflow: "hidden",
-						border: "1px solid var(--line, #e2e8f0)",
-					}}
-				>
-					<div
-						style={{
-							width: `${percent}%`,
-							height: "100%",
-							background: "var(--primary)",
-							borderRadius: "4px",
-							transition: "width 0.3s ease",
-						}}
-					/>
-				</div>
+				{storageQuota.isUnknown || storageQuota.totalBytes <= 0 ? (
+					<div style={{ fontSize: "12.5px", color: "var(--muted)" }}>
+						Оценка свободного места: <strong style={{ color: "var(--ink)" }}>Недоступно</strong>
+					</div>
+				) : (
+					<>
+						<div
+							style={{
+								display: "flex",
+								justifyContent: "space-between",
+								fontSize: "12.5px",
+								marginBottom: "6px",
+							}}
+						>
+							<span style={{ color: "var(--ink)", fontWeight: 500 }}>
+								Занято: <strong>{usedMb} МБ</strong> из доступных {totalGb} ГБ ({percent}%)
+							</span>
+							<span style={{ color: "var(--muted)", fontSize: "11.5px" }}>
+								Место на диске проверено
+							</span>
+						</div>
+						<div
+							style={{
+								width: "100%",
+								height: "8px",
+								borderRadius: "4px",
+								background: "var(--paper-soft, #f1f5f9)",
+								overflow: "hidden",
+								border: "1px solid var(--line, #e2e8f0)",
+							}}
+						>
+							<div
+								style={{
+									width: `${percent}%`,
+									height: "100%",
+									background: "var(--primary)",
+									borderRadius: "4px",
+									transition: "width 0.3s ease",
+								}}
+							/>
+						</div>
+					</>
+				)}
 			</div>
 
 			{/* THREE METRICS CARDS */}
@@ -214,8 +230,12 @@ export const LocalVaultStorageIndicator: React.FC<
 						}}
 					>
 						{integrityReport
-							? `${(integrityReport.storageEstimate.usageBytes / 1024).toFixed(0)} КБ`
-							: `${usedMb} МБ`}
+							? integrityReport.storageEstimate.isUnknown
+								? integrityReport.storageEstimate.usageFormatted
+								: `${(integrityReport.storageEstimate.usageBytes / 1024).toFixed(0)} КБ`
+							: storageQuota.isUnknown
+								? "Недоступно"
+								: `${usedMb} МБ`}
 					</div>
 					<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
 						{integrityReport

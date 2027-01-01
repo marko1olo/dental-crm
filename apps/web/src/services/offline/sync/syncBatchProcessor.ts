@@ -78,6 +78,81 @@ function hasPermanentHttpStatusCode(errText: string): boolean {
 	return code >= 400 && code < 500 && code !== 408 && code !== 429;
 }
 
+function omitHeaderCaseInsensitive(
+	headers: Readonly<Record<string, string>>,
+	headerNameLower: string,
+): Record<string, string> {
+	const result: Record<string, string> = {};
+	for (const [k, v] of Object.entries(headers)) {
+		if (k.toLowerCase() === headerNameLower) continue;
+		result[k] = v;
+	}
+	return result;
+}
+
+export interface DirectDocument409Classification {
+	readonly isIdempotentDuplicate: boolean;
+	readonly message: string;
+}
+
+export function classifyDirectDocument409(
+	endpoint: string,
+	statusText: string,
+	rawBody: string,
+): DirectDocument409Classification {
+	let parsedErrorCode = "";
+	let parsedMessage = "";
+	let explicitReplay = false;
+	const trimmedBody = rawBody.trim();
+	if (trimmedBody.length > 0) {
+		try {
+			const parsedJson: unknown = JSON.parse(trimmedBody);
+			const unwrapped = unwrapApiEnvelope(parsedJson);
+			const candidates = [parsedJson, unwrapped].filter(isPlainRecord);
+			for (const rec of candidates) {
+				if (rec.alreadyApplied === true || rec.idempotentReplay === true || rec.idempotencyReplayed === true) {
+					explicitReplay = true;
+				}
+				if (typeof rec.code === "string" && rec.code === "idempotent_replay") {
+					explicitReplay = true;
+				}
+				if (typeof rec.error === "string" && rec.error.trim().length > 0 && !parsedErrorCode) {
+					parsedErrorCode = rec.error.trim();
+				}
+				if (typeof rec.message === "string" && rec.message.trim().length > 0 && !parsedMessage) {
+					parsedMessage = rec.message.trim();
+				}
+			}
+		} catch (parseErr: unknown) {
+			logger.debug("[OfflineSyncService] Non-JSON 409 response on document replay:", parseErr);
+			parsedMessage = trimmedBody;
+		}
+	}
+
+	const combined = `${parsedErrorCode} ${parsedMessage}`.trim();
+	const isAlreadyIssuedDocument =
+		/\/issue$/i.test(endpoint) &&
+		/документ уже выдан/i.test(combined) &&
+		!/clinicnamerequired|верси|налоговой|справк/i.test(combined);
+
+	if (explicitReplay || isAlreadyIssuedDocument) {
+		return {
+			isIdempotentDuplicate: true,
+			message: parsedMessage || "Операция уже была применена ранее",
+		};
+	}
+
+	const detail =
+		parsedErrorCode && parsedMessage && !parsedMessage.includes(parsedErrorCode)
+			? `${parsedErrorCode} — ${parsedMessage}`
+			: parsedMessage || parsedErrorCode || statusText || "данные документа изменились на сервере";
+
+	return {
+		isIdempotentDuplicate: false,
+		message: `Конфликт версии документа: ${detail}`,
+	};
+}
+
 const ALLOWED_DIRECT_DOCUMENT_ENDPOINT_RE =
 	/^\/api\/(?:documents(?:\/statutory\/(?:pdn-consent|egisz-refusal)\/[0-9a-fA-F-]+|\/[0-9a-fA-F-]+\/issue)?|patients\/[0-9a-fA-F-]+\/consents)$/;
 
@@ -142,16 +217,45 @@ async function replayDirectDocumentBatch(params: BatchProcessOptions): Promise<S
 				unrefTimerIfSupported(abortTimer);
 			}
 			const idemKey = mut.idempotencyKey?.trim() || mut.mutationId;
+			const sanitizedHeaders = omitHeaderCaseInsensitive(headers, "idempotency-key");
 			const res = await fetchImpl(endpoint, {
 				method: "POST",
-				headers: { "Content-Type": "application/json", ...headers, "Idempotency-Key": idemKey },
+				headers: {
+					"Content-Type": "application/json",
+					...sanitizedHeaders,
+					"Idempotency-Key": idemKey,
+				},
 				body: JSON.stringify(payload),
 				...(controller ? { signal: controller.signal } : {}),
 			});
-			if (res.ok || res.status === 409) {
+			if (res.ok) {
 				await updateOfflineMutationStatus(mut.mutationId, "synced");
-				if (res.ok) result.appliedCount += 1;
-				else result.duplicateCount += 1;
+				result.appliedCount += 1;
+				continue;
+			}
+			if (res.status === 409) {
+				let rawBody = "";
+				try {
+					rawBody = await res.text();
+				} catch (readErr: unknown) {
+					logger.warn("[OfflineSyncService] Failed to read 409 document replay body", readErr);
+				}
+				const classification = classifyDirectDocument409(endpoint, res.statusText, rawBody);
+				if (classification.isIdempotentDuplicate) {
+					await updateOfflineMutationStatus(mut.mutationId, "synced");
+					result.duplicateCount += 1;
+					continue;
+				}
+				await updateOfflineMutationStatus(mut.mutationId, "quarantined", classification.message);
+				result.rejectedCount += 1;
+				result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
+				result.errors.push({ mutationId: mut.mutationId, error: classification.message });
+				emit("conflict", {
+					mutationId: mut.mutationId,
+					entityKind: mapToSyncEntityKind(mut.entityType),
+					entityId: mut.entityId,
+					error: classification.message,
+				});
 				continue;
 			}
 			const errText = `HTTP ${res.status}: ${res.statusText}`;
@@ -321,9 +425,15 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 					abortTimer = setTimeout(() => controller.abort(), timeoutMs);
 					unrefTimerIfSupported(abortTimer);
 				}
+				const sanitizedHeaders = omitHeaderCaseInsensitive(headers, "idempotency-key");
 				const res = await fetchImpl(gatewayUrl, {
 					method: "POST",
-					headers: { "Content-Type": "application/json", "x-dente-sync-client": clientId, "Idempotency-Key": batchIdempotencyKey, ...headers },
+					headers: {
+						"Content-Type": "application/json",
+						"x-dente-sync-client": clientId,
+						...sanitizedHeaders,
+						"Idempotency-Key": batchIdempotencyKey,
+					},
 					body: JSON.stringify({ syncBatchId: envelopes[0]?.mutationId, clientId, sentAt: nowIsoWithMs(), mutations: envelopes }),
 					...(controller ? { signal: controller.signal } : {}),
 				});
@@ -399,7 +509,17 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 			errors: [],
 			resolvedTempIds: {},
 		};
-		for (const singleMut of batch) {
+		for (let idx = 0; idx < batch.length; idx++) {
+			const singleMut = batch[idx];
+			if (!singleMut) continue;
+			if (signal?.aborted) {
+				for (const rem of batch.slice(idx)) {
+					await updateOfflineMutationStatus(rem.mutationId, "pending");
+					isolatedResult.failedCount += 1;
+					isolatedResult.errors.push({ mutationId: rem.mutationId, error: "Sync aborted" });
+				}
+				break;
+			}
 			const singleRes = await processBatchWithRetry({
 				batch: [singleMut],
 				clientId,
@@ -429,6 +549,13 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 					...(isolatedResult.resolvedTempIds ?? {}),
 					...singleRes.resolvedTempIds,
 				};
+			}
+			if (singleRes.authRequired) {
+				isolatedResult.authRequired = true;
+				for (const rem of batch.slice(idx + 1)) {
+					await updateOfflineMutationStatus(rem.mutationId, "pending");
+				}
+				break;
 			}
 		}
 		return isolatedResult;

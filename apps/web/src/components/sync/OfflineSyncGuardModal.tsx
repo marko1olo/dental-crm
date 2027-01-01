@@ -41,6 +41,8 @@ import {
 	listCachedActiveSchedules,
 	listCachedPatientCards,
 	listOfflineDrafts,
+	listQuarantinedOfflineMutations,
+	resetOfflineMutationForRetry,
 	type CachedActiveSchedule,
 	type CachedPatientCard,
 	type OfflineDraft,
@@ -81,7 +83,10 @@ import {
 	type ConflictResolutionResult,
 	ConflictResolutionSheet,
 } from "./ConflictResolutionSheet";
-import { OfflineMutationQueueViewer } from "./OfflineMutationQueueViewer";
+import {
+	formatMutationReasonRu,
+	OfflineMutationQueueViewer,
+} from "./OfflineMutationQueueViewer";
 
 export interface OfflineSyncGuardModalProps {
 	readonly isOpen: boolean;
@@ -92,9 +97,11 @@ export interface OfflineSyncGuardModalProps {
 		| undefined;
 	readonly storageGuard?: PersistentStorageGuardStatus | null | undefined;
 	readonly onExportItpDrafts?: (() => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly quarantinedItems?: readonly OfflineMutation[] | undefined;
 }
 
-type GuardTabValue = "overview" | "queue" | "audit";
+type GuardTabValue = "overview" | "queue" | "quarantine" | "audit";
 
 interface ActiveConflictState {
 	readonly payload: ConflictResolutionPayload;
@@ -191,6 +198,7 @@ const DEFAULT_METRICS: OfflineQueueMetrics = {
 	syncingCount: 0,
 	failedCount: 0,
 	syncedCount: 0,
+	quarantinedCount: 0,
 	totalDrafts: 0,
 };
 
@@ -199,9 +207,10 @@ const DEFAULT_STORAGE_ESTIMATE: StorageEstimateInfo = {
 	quotaBytes: 0,
 	percentUsed: 0,
 	freeBytes: 0,
-	freeFormatted: "0 Б",
-	usageFormatted: "0 Б",
+	freeFormatted: "Недоступно",
+	usageFormatted: "Недоступно",
 	isWarning: false,
+	isUnknown: true,
 };
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -249,7 +258,7 @@ function mapEntityTypeToConflictDomain(entityType: string): ConflictDomainKind {
 }
 
 function formatAuditDomainRu(entityKind: string): string {
-	switch (entityKind) {
+	switch (mapEntityTypeToConflictDomain(entityKind)) {
 		case "visit_diary":
 			return "Дневник приёма";
 		case "appointment":
@@ -257,16 +266,26 @@ function formatAuditDomainRu(entityKind: string): string {
 		case "odontogram_state":
 			return "Зубная формула";
 		case "patient":
-		case "patient_administrative_profile":
 			return "Карточка пациента";
 		case "payment":
+			return "Касса и счёт";
+		default:
+			break;
+	}
+	switch (entityKind) {
+		case "patient_administrative_profile":
+			return "Карточка пациента";
 		case "patient_invoice":
 			return "Касса и счёт";
 		case "treatment_item":
+		case "TREATMENT_PLAN_DRAFT":
 			return "План лечения";
 		case "visit":
-			return "Приём";
+		case "DOCUMENT_DRAFT":
+		case "IMAGING_STUDY_DRAFT":
+			return "Приём и карта";
 		case "clinical_task":
+		case "PRESCRIPTION_107_DRAFT":
 			return "Назначение врача";
 		default:
 			return "Клиническая запись";
@@ -386,6 +405,8 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	customGatewayPushFn,
 	storageGuard = null,
 	onExportItpDrafts,
+	clinicTimezone,
+	quarantinedItems,
 }) => {
 	const {
 		isOnline,
@@ -406,6 +427,10 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	const activeOrgId = useAppStore(
 		(state) => state.dashboard?.clinicSettings?.profile?.organizationId ?? null,
 	);
+	const storeClinicTimezone = useAppStore(
+		(state) => state.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const effectiveClinicTimezone = clinicTimezone ?? storeClinicTimezone;
 
 	const [activeTab, setActiveTab] = useState<GuardTabValue>("overview");
 	const [isSyncing, setIsSyncing] = useState(false);
@@ -415,6 +440,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	);
 	const [cachedSchedulesCount, setCachedSchedulesCount] = useState(0);
 	const [cachedPatientsCount, setCachedPatientsCount] = useState(0);
+	const [loadedQuarantined, setLoadedQuarantined] = useState<OfflineMutation[]>([]);
 	const [auditRecords, setAuditRecords] = useState<ConflictAuditRecord[]>(() => {
 		const initialOrg = resolveActiveOfflineOrgScope(activeOrgId);
 		if (!initialOrg || initialOrg === UNSCOPED_OFFLINE_ORG_SCOPE) return [];
@@ -437,6 +463,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				nextSchedules,
 				nextPatients,
 				nextAudit,
+				nextQuarantined,
 			] = await Promise.all([
 				getOfflineQueueMetrics(),
 				getStorageEstimate(),
@@ -444,6 +471,9 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				hasResolvedOrg ? listCachedPatientCards(orgScope) : Promise.resolve([]),
 				hasResolvedOrg
 					? loadConflictAuditTrailFromIdb({ organizationId: orgScope })
+					: Promise.resolve([]),
+				hasResolvedOrg
+					? listQuarantinedOfflineMutations({ organizationId: orgScope })
 					: Promise.resolve([]),
 			]);
 			setMetrics(nextMetrics);
@@ -461,6 +491,11 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 			setAuditRecords(
 				hasResolvedOrg
 					? nextAudit.filter((item) => hasExactOrganizationId(item, orgScope))
+					: [],
+			);
+			setLoadedQuarantined(
+				hasResolvedOrg
+					? nextQuarantined.filter((item) => hasExactOrganizationId(item, orgScope))
 					: [],
 			);
 		} catch (err: unknown) {
@@ -512,9 +547,76 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 		storageGuard,
 	]);
 
+	const quarantinedMutations = useMemo(
+		() => quarantinedItems ?? loadedQuarantined,
+		[quarantinedItems, loadedQuarantined],
+	);
+	const quarantinedCount = quarantinedMutations.length;
+
 	const conflictedMutations = useMemo(
-		() => pendingMutations.filter(isMutationConflict),
-		[pendingMutations],
+		() => [...pendingMutations, ...quarantinedMutations].filter(isMutationConflict),
+		[pendingMutations, quarantinedMutations],
+	);
+
+	const handleRetryQuarantinedMutation = useCallback(
+		async (mut: OfflineMutation) => {
+			await resetOfflineMutationForRetry(mut.mutationId);
+			await Promise.all([refreshOverviewData(), refreshPendingMutations()]);
+			if (isOnline || isLan) {
+				await drainUnifiedOutbox();
+				await Promise.all([refreshOverviewData(), refreshPendingMutations()]);
+				showToast("Запись возвращена в очередь и отправлена повторно", "info");
+				return;
+			}
+			showToast("Запись возвращена в очередь — уйдёт при появлении связи", "info");
+		},
+		[drainUnifiedOutbox, isLan, isOnline, refreshOverviewData, refreshPendingMutations],
+	);
+
+	const handleDeleteQuarantinedMutation = useCallback(
+		async (mut: OfflineMutation) => {
+			await removeMutation(mut.mutationId);
+			setLoadedQuarantined((prev) => prev.filter((item) => item.mutationId !== mut.mutationId));
+			await Promise.all([refreshOverviewData(), refreshPendingMutations()]);
+		},
+		[refreshOverviewData, refreshPendingMutations, removeMutation],
+	);
+
+	const handleDownloadQuarantinedCopy = useCallback(
+		(mut: OfflineMutation) => {
+			try {
+				const safeTz = resolveClinicTimeZone(effectiveClinicTimezone);
+				const localDate = getClinicTodayYmd(safeTz);
+				const copyPayload = {
+					exportedAtIso: new Date().toISOString(),
+					entityType: mut.entityType,
+					savedAt: mut.timestamp,
+					reason: formatMutationReasonRu(mut.lastError),
+					payload: mut.payload,
+				};
+				const blob = new Blob([JSON.stringify(copyPayload, null, 2)], {
+					type: "application/json",
+				});
+				const url = URL.createObjectURL(blob);
+				const anchor = document.createElement("a");
+				try {
+					anchor.href = url;
+					anchor.download = `dente-record-copy-${localDate}.json`;
+					document.body.appendChild(anchor);
+					anchor.click();
+				} finally {
+					if (anchor.parentNode) {
+						document.body.removeChild(anchor);
+					}
+					URL.revokeObjectURL(url);
+				}
+				showToast("Копия записи сохранена на устройство", "success");
+			} catch (err: unknown) {
+				clientLogger.warn("[OfflineSyncGuardModal] Failed to export quarantined record copy", err);
+				showToast("Не удалось скачать копию записи", "error");
+			}
+		},
+		[effectiveClinicTimezone],
 	);
 
 	const handleOpenConflictForMutation = useCallback((mut: OfflineMutation) => {
@@ -635,6 +737,12 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 					"warning",
 				);
 				setActiveTab("audit");
+			} else if ((result.quarantinedCount ?? 0) > 0) {
+				showToast(
+					`Отложено записей для проверки: ${result.quarantinedCount}. Откройте вкладку «Карантин».`,
+					"warning",
+				);
+				setActiveTab("quarantine");
 			} else if (result.failedCount > 0 || result.rejectedCount > 0) {
 				showToast(
 					result.errors[0]?.error ||
@@ -772,6 +880,9 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 		if (conflictedMutations.length > 0) {
 			return { label: "Нужна сверка версий", tone: "warning" };
 		}
+		if (quarantinedCount > 0) {
+			return { label: "Нужна проверка записей", tone: "danger" };
+		}
 		if (metrics.failedCount > 0 || storageEstimate.isWarning) {
 			return { label: "Требует внимания", tone: "danger" };
 		}
@@ -783,6 +894,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 		conflictedMutations.length,
 		metrics.failedCount,
 		pendingMutationCount,
+		quarantinedCount,
 		storageEstimate.isWarning,
 	]);
 
@@ -790,9 +902,14 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 		() => [
 			{ value: "overview", label: "Сводка" },
 			{ value: "queue", label: "Очередь", count: pendingMutationCount },
+			{
+				value: "quarantine",
+				label: "Карантин",
+				...(quarantinedCount > 0 ? { count: quarantinedCount } : {}),
+			},
 			{ value: "audit", label: "Сверка", count: auditRecords.length },
 		],
-		[auditRecords.length, pendingMutationCount],
+		[auditRecords.length, pendingMutationCount, quarantinedCount],
 	);
 
 	const busySync = isSyncing || isOutboxSyncing;
@@ -828,7 +945,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				footer={footerContent}
 			>
 				<div className="space-y-3.5 min-w-0">
-					{conflictedMutations.length > 0 && activeTab !== "queue" ? (
+					{conflictedMutations.length > 0 && activeTab !== "queue" && activeTab !== "quarantine" ? (
 						<DenteStatusBanner
 							tone="warning"
 							message={`Требуется сверка версий: ${conflictedMutations.length}`}
@@ -838,6 +955,14 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 								const first = conflictedMutations[0];
 								if (first) handleOpenConflictForMutation(first);
 							}}
+						/>
+					) : quarantinedCount > 0 && activeTab === "overview" ? (
+						<DenteStatusBanner
+							tone="warning"
+							message={`Отложено записей для проверки: ${quarantinedCount}`}
+							detail="Сервер не смог принять эти операции автоматически — данные сохранены на устройстве."
+							actionLabel="Открыть карантин"
+							onAction={() => setActiveTab("quarantine")}
 						/>
 					) : null}
 
@@ -926,30 +1051,39 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 									}
 								>
 									<div className="space-y-2">
-										<div className="flex items-baseline justify-between gap-2">
-											<span className="text-sm font-semibold text-[var(--ink)] font-mono tabular-nums">
-												Свободно {storageEstimate.freeFormatted}
-											</span>
-											<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
-												Занято {storageEstimate.usageFormatted}
-											</span>
-										</div>
-										<div className="w-full h-2 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden">
-											<div
-												className={
-													storageEstimate.isWarning
-														? "h-full bg-[var(--danger-fg)] transition-all"
-														: "h-full bg-[var(--primary)] transition-all"
-												}
-												style={{
-													width: `${Math.min(100, Math.max(4, storageEstimate.percentUsed))}%`,
-												}}
-											/>
-										</div>
+										{storageEstimate.isUnknown ? (
+											<p className="text-xs text-[var(--ink-muted)]">
+												Свободное место: <strong className="font-medium text-[var(--ink)]">{storageEstimate.freeFormatted}</strong>.
+												Браузер не передаёт объём хранилища в этом режиме.
+											</p>
+										) : (
+											<>
+												<div className="flex items-baseline justify-between gap-2">
+													<span className="text-sm font-semibold text-[var(--ink)] font-mono tabular-nums">
+														Свободно {storageEstimate.freeFormatted}
+													</span>
+													<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+														Занято {storageEstimate.usageFormatted}
+													</span>
+												</div>
+												<div className="w-full h-2 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden">
+													<div
+														className={
+															storageEstimate.isWarning
+																? "h-full bg-[var(--danger-fg)] transition-all"
+																: "h-full bg-[var(--primary)] transition-all"
+														}
+														style={{
+															width: `${Math.min(100, Math.max(0, storageEstimate.percentUsed))}%`,
+														}}
+													/>
+												</div>
+											</>
+										)}
 										<div className="pt-1 flex justify-end">
 											<DenteButton
 												variant="secondary"
-												size="sm"
+												size="md"
 												leftIcon={<Download />}
 												onClick={() => {
 													void handleExportEmergencyBackup();
@@ -1032,7 +1166,24 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 							maxHeight="none"
 							hideHeader
 							headerActionVariant="secondary"
+							clinicTimezone={effectiveClinicTimezone}
 							onSyncAll={handleManualSync}
+							onResolveConflict={handleOpenConflictForMutation}
+						/>
+					) : null}
+
+					{activeTab === "quarantine" ? (
+						<OfflineMutationQueueViewer
+							items={quarantinedMutations}
+							maxHeight="none"
+							hideHeader
+							headerActionVariant="secondary"
+							clinicTimezone={effectiveClinicTimezone}
+							emptyTitle="В карантине пусто"
+							emptyDescription="Все записи проходят отправку. Сюда попадут операции, которые сервер не смог принять автоматически."
+							onRetryMutation={handleRetryQuarantinedMutation}
+							onDownloadMutationCopy={handleDownloadQuarantinedCopy}
+							onDeleteMutation={handleDeleteQuarantinedMutation}
 							onResolveConflict={handleOpenConflictForMutation}
 						/>
 					) : null}
@@ -1046,11 +1197,11 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 											key={mut.mutationId}
 											padding="sm"
 											title={formatAuditDomainRu(mut.entityType)}
-											subtitle={mut.lastError || "Версия записи изменилась на сервере"}
+											subtitle={formatMutationReasonRu(mut.lastError)}
 											headerActions={
 												<DenteButton
 													variant="secondary"
-													size="sm"
+													size="md"
 													leftIcon={<GitCompare />}
 													onClick={() => handleOpenConflictForMutation(mut)}
 												>
@@ -1079,7 +1230,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 											key={rec.conflictId}
 											padding="sm"
 											title={`${formatAuditDomainRu(rec.entityKind)} · ${formatAuditFieldRu(rec.field)}`}
-											subtitle={formatAuditDateTimeRu(rec.resolvedAtIso)}
+											subtitle={formatAuditDateTimeRu(rec.resolvedAtIso, effectiveClinicTimezone)}
 											headerActions={
 												<DenteBadge
 													tone={
@@ -1120,6 +1271,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				conflict={activeConflict?.payload ?? null}
 				onResolve={handleResolveActiveConflict}
 				isSubmitting={isResolvingConflict}
+				clinicTimezone={effectiveClinicTimezone}
 			/>
 		</>
 	);

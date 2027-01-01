@@ -4,11 +4,18 @@
  * Fingerprint / FaceID / TouchID auth with constant-time PIN fallback and security lockout handling.
  */
 
+import {
+	hmacSha256Hex,
+	safeRandomBytesHex,
+	timingSafeStringEqual,
+} from "@dental/shared/sync/hashing";
 import type {
 	BiometricFallbackReason,
 	MobileBiometricAuthResult,
 } from "./types";
 import { getMobileNativeApi } from "./platform";
+
+const STAFF_PIN_HASH_PREFIX = "s256$";
 
 /**
  * Classifies raw biometric exception/status into structured fallback reasons.
@@ -42,25 +49,47 @@ export function isValidStaffPinFormat(pin: string): boolean {
 }
 
 /**
- * Verifies staff PIN code against stored secret/hash in constant-time.
+ * Hashes a staff PIN with a per-secret random salt using HMAC-SHA256 (`s256$<salt>$<hex>`).
  */
-export function verifyStaffPinCode(enteredPin: string, expectedPin: string): boolean {
-	if (!isValidStaffPinFormat(enteredPin) || !expectedPin) {
+export function hashStaffPin(pin: string, saltHex?: string): string {
+	const trimmed = pin.trim();
+	const salt = (saltHex && saltHex.trim().length > 0 ? saltHex.trim() : safeRandomBytesHex(16));
+	const digest = hmacSha256Hex(salt, trimmed);
+	return `${STAFF_PIN_HASH_PREFIX}${salt}$${digest}`;
+}
+
+/**
+ * Verifies staff PIN code against a salted hash (`s256$<salt>$<hex>`) or legacy secret
+ * using fixed-length HMAC-SHA256 digests and constant-time comparison (no length leak).
+ */
+export function verifyStaffPinCode(enteredPin: string, expectedPinOrHash: string): boolean {
+	if (!isValidStaffPinFormat(enteredPin) || !expectedPinOrHash) {
 		return false;
 	}
 
-	const a = enteredPin.trim();
-	const b = expectedPin.trim();
-
-	if (a.length !== b.length) {
+	const normalizedEntered = enteredPin.trim();
+	const normalizedExpected = expectedPinOrHash.trim();
+	if (!normalizedExpected) {
 		return false;
 	}
 
-	let result = 0;
-	for (let i = 0; i < a.length; i++) {
-		result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+	if (normalizedExpected.startsWith(STAFF_PIN_HASH_PREFIX)) {
+		const parts = normalizedExpected.split("$");
+		const salt = parts[1];
+		const expectedDigest = parts[2];
+		if (parts.length !== 3 || !salt || !expectedDigest) {
+			return false;
+		}
+		const actualDigest = hmacSha256Hex(salt, normalizedEntered);
+		return timingSafeStringEqual(actualDigest, expectedDigest);
 	}
-	return result === 0;
+
+	// Legacy plaintext contract: compare fixed-length ephemeral-salted HMAC digests
+	// instead of direct plaintext char-by-char equality or early length return.
+	const ephemeralSalt = safeRandomBytesHex(16);
+	const actualDigest = hmacSha256Hex(ephemeralSalt, normalizedEntered);
+	const expectedDigest = hmacSha256Hex(ephemeralSalt, normalizedExpected);
+	return timingSafeStringEqual(actualDigest, expectedDigest);
 }
 
 export interface BiometricsAvailability {

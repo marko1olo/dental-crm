@@ -88,7 +88,7 @@ export interface MobileNativeApi {
 	capturePhoto?: (options?: {
 		quality?: number;
 		facingMode?: "environment" | "user";
-	}) => Promise<{ success: boolean; dataUrl?: string; error?: string }>;
+	}) => Promise<{ success: boolean; dataUrl?: string; cancelled?: boolean; error?: string }>;
 }
 
 export interface CapacitorPushNotificationSchema {
