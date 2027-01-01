@@ -113,7 +113,7 @@ export const CLINIC_PROFILE_ARCHETYPES: Readonly<
 		clinicMode: "solo_doctor",
 		workspacePresetId: "solo_therapist",
 		title: "Личная практика",
-		mobileLabel: "Личная",
+		mobileLabel: "Личная практика",
 		subtitle: "1–3 кресла · один врач",
 		badge: "Быстрый старт",
 		chairsRangeLabel: "1–3 кресла · один врач",

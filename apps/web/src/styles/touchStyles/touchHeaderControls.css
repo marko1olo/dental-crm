@@ -3,62 +3,68 @@
    Эргономика верхних панелей управления и модальных окон
    ============================================================ */
 
-@media (max-width: 768px) {
-	/* 2-строчный компактный хедер приёма (Мандаты 8c, 8e) */
-	.visit-monolithic-header .primary-button,
-	.visit-monolithic-header .secondary-button {
-		min-height: 28px !important;
-		height: 28px !important;
+@layer components {
+	@media (max-width: 767.98px) {
+		/* 2-строчный компактный хедер приёма (Apple HIG >= 44px, без !important) */
+		.visit-monolithic-header .primary-button,
+		.visit-monolithic-header .secondary-button {
+			min-height: 44px;
+			height: auto;
+		}
 	}
+}
 
-	.mobile-back-to-list-btn,
-	.patient-mobile-back-header button,
-	.sidebar .nav-item,
-	.app-shell .sidebar .nav-item {
-		min-height: 44px !important;
-		min-width: 44px !important;
-		touch-action: manipulation;
-	}
+@layer overrides {
+	@media (max-width: 767.98px) {
+		.mobile-back-to-list-btn:not(.hidden),
+		.patient-mobile-back-header button:not(.hidden),
+		.sidebar .nav-item:not(.hidden),
+		.app-shell .sidebar .nav-item:not(.hidden) {
+			min-height: 44px;
+			min-width: 44px;
+			touch-action: manipulation;
+		}
 
-	.auth-input-icon-btn,
-	.sa-icon-btn,
-	.profile-input-toggle-btn,
-	.close-btn,
-	.kanban-modal-close,
-	._ccm-close-btn,
-	._ccm-btn,
-	.dnt-actions__sheet-close,
-	.dnt-actions__panel-close,
-	.routing-rule-remove,
-	.cmd-palette-esc {
-		min-height: 44px !important;
-		min-width: 44px !important;
-		box-sizing: border-box;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		touch-action: manipulation;
-	}
+		.auth-input-icon-btn:not(.hidden),
+		.sa-icon-btn:not(.hidden),
+		.profile-input-toggle-btn:not(.hidden),
+		.close-btn:not(.hidden),
+		.kanban-modal-close:not(.hidden),
+		._ccm-close-btn:not(.hidden),
+		._ccm-btn:not(.hidden),
+		.dnt-actions__sheet-close:not(.hidden),
+		.dnt-actions__panel-close:not(.hidden),
+		.routing-rule-remove:not(.hidden),
+		.cmd-palette-esc:not(.hidden) {
+			min-height: 44px;
+			min-width: 44px;
+			box-sizing: border-box;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			touch-action: manipulation;
+		}
 
-	.visit-header-more-actions-dropdown button,
-	.schedule-options-dropdown button,
-	.tour-nav button,
-	.schedule-day-step-prev,
-	.schedule-day-step-next {
-		min-height: 44px !important;
-		min-width: 44px !important;
-		box-sizing: border-box;
-		touch-action: manipulation;
-	}
+		.visit-header-more-actions-dropdown button:not(.hidden),
+		.schedule-options-dropdown button:not(.hidden),
+		.tour-nav button:not(.hidden),
+		.schedule-day-step-prev:not(.hidden),
+		.schedule-day-step-next:not(.hidden) {
+			min-height: 44px;
+			min-width: 44px;
+			box-sizing: border-box;
+			touch-action: manipulation;
+		}
 
-	.auth-link-btn,
-	.auth-link-btn--muted,
-	.auth-text-btn,
-	.logout-btn {
-		min-height: 44px !important;
-		display: inline-flex;
-		align-items: center;
-		touch-action: manipulation;
+		.auth-link-btn:not(.hidden),
+		.auth-link-btn--muted:not(.hidden),
+		.auth-text-btn:not(.hidden),
+		.logout-btn:not(.hidden) {
+			min-height: 44px;
+			display: inline-flex;
+			align-items: center;
+			touch-action: manipulation;
+		}
 	}
 }
 

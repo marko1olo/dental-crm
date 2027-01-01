@@ -25,7 +25,7 @@ export const DoctorSnilsInputForm: React.FC<DoctorSnilsInputFormProps> = ({
 					СНИЛС врача
 				</label>
 				<span className="text-[11px] text-[var(--muted)]">
-					Необязательно — нужен только для выгрузки в реестр
+					Нужен только для выгрузки в ЕГИСЗ
 				</span>
 			</div>
 
@@ -41,9 +41,9 @@ export const DoctorSnilsInputForm: React.FC<DoctorSnilsInputFormProps> = ({
 				<DenteButton
 					type="button"
 					variant="secondary"
-					size="sm"
+					size="md"
 					onClick={onValidate}
-					className="shrink-0 max-md:min-h-[44px] max-md:h-11"
+					className="shrink-0 h-9 min-h-[36px] max-md:min-h-[44px] max-md:h-11"
 					data-testid="doctor-snils-validate-btn"
 					leftIcon={isValidating ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--ink-muted)]" /> : undefined}
 				>

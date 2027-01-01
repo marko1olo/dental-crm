@@ -324,7 +324,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 
 	return (
 		<section
-			className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 sm:p-5 space-y-4 min-w-0"
+			className="scroll-mt-24 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3 min-w-0"
 			aria-label="Политика безопасности клиники"
 			data-testid="clinic-security-policy-card"
 		>
@@ -388,7 +388,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 
 			{policy ? (
 				<div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-2.5 sm:p-3 space-y-1.5 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
 								Автоблокировка экрана
@@ -416,17 +416,17 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 						/>
 					</div>
 
-					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-2.5 sm:p-3 space-y-1.5 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
-								Время до повторного входа
+								Срок действия входа
 							</div>
 							<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-								Сколько устройство остаётся в системе без ввода пароля
+								Как долго можно работать без повторного ввода пароля
 							</p>
 						</div>
 						<DenteSegmented
-							ariaLabel="Время до повторного входа"
+							ariaLabel="Срок действия входа"
 							fullWidth
 							size="sm"
 							className="border-0 bg-[var(--surface-l2)]"
@@ -444,13 +444,13 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 						/>
 					</div>
 
-					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-2.5 sm:p-3 space-y-1.5 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
-								Одновременно устройств
+								Сеансов на сотрудника
 							</div>
 							<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-								При превышении лимита самый старый вход завершится сам
+								Когда лимит превышен, самый старый вход закроется сам
 							</p>
 						</div>
 						<DenteSegmented
@@ -477,7 +477,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 			) : null}
 
 			{snapshot ? (
-				<div className="pt-4 border-t border-[var(--line-subtle)] space-y-3">
+				<div className="pt-3 border-t border-[var(--line-subtle)] space-y-2.5">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div className="flex items-start gap-2.5 min-w-0">
 							<KeyRound
@@ -492,6 +492,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 									<DenteBadge
 										tone={snapshot.hasOwnerRecoveryKey ? "success" : "warning"}
 										dot
+										className="border-0 font-semibold"
 									>
 										{snapshot.hasOwnerRecoveryKey ? "Выпущен" : "Не выпущен"}
 									</DenteBadge>
@@ -609,13 +610,13 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 					) : null}
 
 					{isOwner ? (
-						<div className="pt-3 border-t border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-3">
+						<div className="pt-2.5 border-t border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-3">
 							<div className="min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)]">
-									Выйти на остальных устройствах
+									Завершить другие сеансы входа
 								</div>
 								<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-									Сбросит вход на всех остальных устройствах клиники. На этом устройстве вы останетесь в системе; кассовые смены не закроются.
+									Сбросит вход на всех остальных устройствах клиники. На этом устройстве вы останетесь в системе. Кассовые смены не закроются.
 								</p>
 							</div>
 
@@ -641,7 +642,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 										className="max-md:min-h-[44px] max-md:h-11"
 										data-testid="btn-confirm-revoke-all-clinic-sessions"
 									>
-										Завершить сеансы
+										Завершить другие сеансы
 									</DenteButton>
 								</div>
 							) : (
@@ -655,7 +656,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 									className="max-md:min-h-[44px] max-md:h-auto max-md:py-2 max-sm:w-full shrink-0"
 									data-testid="btn-revoke-all-clinic-sessions"
 								>
-									Завершить сеансы
+									Завершить другие сеансы
 								</DenteButton>
 							)}
 						</div>

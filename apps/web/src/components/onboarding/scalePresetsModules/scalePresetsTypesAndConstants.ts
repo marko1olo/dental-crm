@@ -56,7 +56,7 @@ export const SOVEREIGN_PRESETS: readonly SovereignPresetDefinition[] = [
 		chairsCountText: CLINIC_PROFILE_ARCHETYPES.standard_clinic.chairsRangeLabel,
 		recommendationText: CLINIC_PROFILE_ARCHETYPES.standard_clinic.recommendationText,
 		features: [
-			"Расписание по креслам и врачам с гибким шагом",
+			"Расписание по креслам и врачам с шагом от 5 минут",
 			"Отдельные права для администратора, врача и ассистента",
 			"Касса, смешанная оплата и кассовые чеки",
 			"Журналы стерилизации с пакетным закрытием",
@@ -79,7 +79,7 @@ export const SOVEREIGN_PRESETS: readonly SovereignPresetDefinition[] = [
 		features: [
 			"Раздельный учёт по филиалам и общий контакт-центр",
 			"Складской учёт материалов и партий",
-			"Зуботехническая лаборатория и наряд-заказы",
+			"Зуботехническая лаборатория и заказы",
 			"Снимки КТ, КЛКТ и архив исследований",
 			"Электронные медкарты и программы страхования (ДМС)",
 		],

@@ -85,7 +85,7 @@ export const RoleSummaryHeroCard: React.FC<RoleSummaryHeroCardProps> = ({
 								{roleTitle}
 							</span>
 							{canonical && (
-								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold">
+								<span className="dente-pill-active text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] font-semibold border-0">
 									{canonical.badge}
 								</span>
 							)}

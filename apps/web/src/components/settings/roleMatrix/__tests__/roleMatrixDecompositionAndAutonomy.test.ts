@@ -12,7 +12,7 @@ describe("Role Matrix Behavioral Render & Doctor Autonomy", () => {
 	it("1. GranularRoleMatrixView renders 4 canonical roles and clean CSS tokens (zero bg-white)", () => {
 		const html = renderToStaticMarkup(React.createElement(GranularRoleMatrixView, { initialRole: "doctor" }));
 		assert.ok(html.includes('data-testid="granular-role-matrix-panel"'));
-		assert.ok(html.includes("Матрица прав доступа"));
+		assert.ok(html.includes("Права по ролям"));
 		assert.ok(html.includes("Врач"));
 		assert.ok(html.includes("Администратор"));
 		assert.ok(html.includes("Ассистент"));

@@ -72,7 +72,7 @@ export function SettingsPricesTab() {
 	});
 
 	return (
-		<div className="pricelist-studio-container animate-fade-in">
+		<div className="pricelist-studio-container">
 			{prices.activeTab === "ai_import" && (
 				<div className="flex items-center">
 					<DenteButton

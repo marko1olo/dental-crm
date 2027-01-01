@@ -247,7 +247,7 @@ export function SovereignScalePresetsCard({
 					data-testid="scale-preset-one-chair-notice"
 					className="mb-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-muted)]"
 				>
-					Текущий режим: <strong className="font-semibold text-[var(--ink)]">1 кресло с командой</strong> (нестандартный). Выберите профиль ниже, если хотите переключить шаблон.
+					Текущий режим: <strong className="font-semibold text-[var(--ink)]">1 кресло с командой</strong> (настроено вручную). Выберите профиль ниже, чтобы переключить стартовый набор.
 				</div>
 			)}
 

@@ -216,7 +216,8 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 			<div className="flex flex-col gap-1 mb-4">
 				<h3 className="text-lg font-bold text-[var(--ink)] m-0">Управление персоналом</h3>
 				<p className="text-xs text-[var(--muted)] m-0">
-					Добавляйте врачей, ассистентов и администраторов. Задайте PIN-коды для быстрого входа с общего планшета.
+					Добавляйте врачей, ассистентов и администраторов. Задайте{" "}
+					<span className="whitespace-nowrap">PIN-коды</span> для быстрого входа с общего планшета.
 				</p>
 			</div>
 

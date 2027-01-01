@@ -67,9 +67,9 @@
 		top: 0;
 		left: 0;
 		border-radius: 0.5rem;
-		background: var(--elev, var(--surface-l1, var(--paper)));
+		background: var(--paper);
 		border: 0;
-		box-shadow: var(--shadow-1), var(--surface-specular, inset 0 1px 0 rgba(255, 255, 255, 0.05));
+		box-shadow: 0 1px 2px rgba(15, 30, 27, 0.10);
 		pointer-events: none;
 		z-index: 0;
 		will-change: transform, width, height;
@@ -80,9 +80,21 @@
 	}
 
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-pill {
-		background: var(--elev, color-mix(in srgb, var(--ink) 16%, var(--paper-strong, var(--paper))));
+		background: color-mix(in srgb, var(--ink) 22%, var(--elev));
 		border: 0;
-		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+	}
+
+	.dente-segmented-tab--active-surface {
+		background: var(--paper);
+		border: 0;
+		box-shadow: 0 1px 2px rgba(15, 30, 27, 0.10);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-tab--active-surface {
+		background: color-mix(in srgb, var(--ink) 22%, var(--elev));
+		border: 0;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
 	}
 
 	.dente-segmented-bar [role="tab"] {

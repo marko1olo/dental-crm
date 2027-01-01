@@ -83,7 +83,7 @@ export function resolveSettingsMobileHeaderTitle(
 	}
 	if (sectionId === "team") {
 		if (activeSubTab === "staff") return "Сотрудники";
-		if (activeSubTab === "access") return "Доступы";
+		if (activeSubTab === "access") return "Роли и входы";
 	}
 	return SETTINGS_MOBILE_TITLE_BY_ID[sectionId] ?? fallbackTitle;
 }
@@ -633,59 +633,57 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			data-testid="settings-view"
 			className="dente-settings-shell border-0 flex flex-col flex-1 min-h-0 w-full min-w-0 max-w-[100vw] overflow-clip rounded-2xl bg-[var(--paper)] text-[var(--ink)] px-3.5 py-2.5 shadow-xs"
 		>
-			{!isPricelistDirectView && (
-				<header className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-2 pb-1 mb-1 border-b border-[var(--line)] w-full min-w-0">
-					<div className={isCompactHeader ? "sr-only" : "flex items-center gap-2 min-w-0 shrink-0"}>
-						<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
-							<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-						</div>
-						<div className="min-w-0">
-							<h1 className="m-0 text-base lg:text-lg font-semibold leading-tight text-[var(--ink)] whitespace-nowrap">
-								Настройки клиники
-							</h1>
-						</div>
+			<header className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-2 pb-1 mb-1 border-b border-[var(--line)] w-full min-w-0">
+				<div className={isCompactHeader ? "sr-only" : "flex items-center gap-2 min-w-0 shrink-0"}>
+					<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
+						<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
 					</div>
+					<div className="min-w-0">
+						<h1 className="m-0 text-base lg:text-lg font-semibold leading-tight text-[var(--ink)] whitespace-nowrap">
+							Настройки клиники
+						</h1>
+					</div>
+				</div>
 
-					<div className="flex items-center gap-2 w-full md:w-auto md:min-w-0 md:flex-1 lg:max-w-[680px] md:justify-end">
-						<div className="lg:hidden w-[228px] shrink-0">
-							<DenteSelect
-								ariaLabel="Раздел настроек"
-								testId="tablet-settings-section-select"
-								value={activeMeta?.id ?? activeSection}
-								onChange={(nextId) => {
-									const target = visibleSections.find((s) => s.id === nextId);
-									if (target) selectSection(target.id);
-								}}
-								options={visibleSections.map((sec) => ({
-									value: sec.id,
-									label: SETTINGS_DESKTOP_NAV_LABEL_BY_ID[sec.id] ?? sec.titleRu,
-								}))}
-							/>
-						</div>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="md"
-							onClick={handleOpenAiConfigurator}
-							data-testid="settings-ai-setup-chip"
-							className="shrink-0 whitespace-nowrap"
-							leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
-						>
-							{isCompactHeader ? "Ассистент" : "Настроить с ассистентом"}
-						</DenteButton>
-						<div className="flex-1 min-w-[160px] lg:min-w-[200px] lg:max-w-[360px]">
-							<SettingsSearchBar
-								visibility={visibility}
-								onSelectSetting={handleSelectSearchResult}
-							/>
-						</div>
-						<SettingsMoreActionsDropdown
-							reopenOnboarding={reopenOnboarding}
-							activeStaffUser={activeStaffUser}
+				<div className="flex items-center gap-2 w-full md:w-auto md:min-w-0 md:flex-1 lg:max-w-[680px] md:justify-end">
+					<div className="lg:hidden w-[228px] shrink-0">
+						<DenteSelect
+							ariaLabel="Раздел настроек"
+							testId="tablet-settings-section-select"
+							value={activeMeta?.id ?? activeSection}
+							onChange={(nextId) => {
+								const target = visibleSections.find((s) => s.id === nextId);
+								if (target) selectSection(target.id);
+							}}
+							options={visibleSections.map((sec) => ({
+								value: sec.id,
+								label: SETTINGS_DESKTOP_NAV_LABEL_BY_ID[sec.id] ?? sec.titleRu,
+							}))}
 						/>
 					</div>
-				</header>
-			)}
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={handleOpenAiConfigurator}
+						data-testid="settings-ai-setup-chip"
+						className="shrink-0 whitespace-nowrap"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					>
+						{isCompactHeader ? "Ассистент" : "Настроить с ассистентом"}
+					</DenteButton>
+					<div className="flex-1 min-w-[160px] lg:min-w-[200px] lg:max-w-[360px]">
+						<SettingsSearchBar
+							visibility={visibility}
+							onSelectSetting={handleSelectSearchResult}
+						/>
+					</div>
+					<SettingsMoreActionsDropdown
+						reopenOnboarding={reopenOnboarding}
+						activeStaffUser={activeStaffUser}
+					/>
+				</div>
+			</header>
 
 			<div className="grid grid-cols-1 lg:grid-cols-[208px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-clip">
 				<aside

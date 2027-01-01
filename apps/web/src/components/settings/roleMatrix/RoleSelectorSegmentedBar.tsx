@@ -90,10 +90,10 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 										<Icon size={15} />
 									</span>
 									<span
-										className={`hidden sm:inline-flex text-xs px-2 py-0.5 rounded-full font-semibold leading-snug ${
+										className={`hidden sm:inline-flex text-xs px-2 py-0.5 rounded-full font-semibold leading-snug border-0 ${
 											isSelected
-												? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
-												: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
+												? "dente-pill-active bg-[var(--primary-soft)]"
+												: "bg-[var(--paper)] text-[var(--ink-muted)]"
 										}`}
 									>
 										{canonical.badge}
@@ -110,11 +110,11 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 
 			{showAdvanced && (
 				<div
-					className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3"
+					className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] space-y-2.5"
 					data-testid="all-12-roles-panel"
 				>
 					<div
-						className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] gap-1 w-full sm:w-auto"
+						className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[var(--surface-l2)] border-0 gap-1 w-full sm:w-auto"
 						role="tablist"
 						aria-label="Категории ролей"
 					>
@@ -135,9 +135,9 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 									role="tab"
 									aria-selected={active}
 									onClick={() => onChangeCategory(cat.id)}
-									className={`h-11 min-h-[44px] md:h-auto md:min-h-[34px] text-xs font-semibold flex-1 sm:flex-initial ${
+									className={`h-11 min-h-[44px] md:h-auto md:min-h-[34px] text-xs font-semibold flex-1 sm:flex-initial border-0 ${
 										active
-											? "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
+											? "dente-segmented-tab--active-surface text-[var(--ink)]"
 											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 									}`}
 								>

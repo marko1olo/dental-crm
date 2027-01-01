@@ -39,6 +39,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 						type="button"
 						variant="secondary"
 						size="sm"
+						className="max-md:min-h-[44px] max-md:h-11"
 						onClick={handleOpenPayroll}
 						data-testid="btn-staff-open-payroll"
 						leftIcon={<Calculator className="w-3.5 h-3.5 text-[var(--teal-text)]" />}

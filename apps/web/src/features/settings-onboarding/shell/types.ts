@@ -83,7 +83,7 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 		{ id: "parameters", label: "Параметры интерфейса", legacyTabId: "profile" },
 	],
 	clinic: [
-		{ id: "general", label: "Реквизиты и график", legacyTabId: "clinic" },
+		{ id: "general", label: "Основные и профиль", legacyTabId: "clinic" },
 		{ id: "modules", label: "Модули клиники", legacyTabId: "modules" },
 		{ id: "parameters", label: "Параметры клиники", legacyTabId: "clinic" },
 	],

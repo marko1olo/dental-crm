@@ -95,7 +95,7 @@ export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
 	{
 		id: "owner",
 		title: "Главврач / Владелец",
-		badge: "Суверенитет клиники",
+		badge: "Полный доступ",
 		summary:
 			"Полный доступ: прибыль клиники, ставки зарплат, прейскурант услуг и резервное копирование.",
 		icon: Shield,
@@ -111,7 +111,7 @@ export const RBAC_PRESET_DEFINITIONS: readonly RbacPresetDefinition[] = [
 	{
 		id: "clinic_standard",
 		title: "Клинический стандарт",
-		summary: "Сбалансированное разделение клинических, кассовых и управленческих прав.",
+		summary: "Врач ведёт карты и планы, администратор — запись и кассу, владелец — настройки.",
 	},
 	{
 		id: "strict_privacy",

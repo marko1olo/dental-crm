@@ -175,7 +175,7 @@ describe("Прейскурант услуг клиники и быстрое н�
 		);
 		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
 		assert.equal(
-			emptyCatalogHtml.includes(`Загрузить базовый прайс (${BASELINE_PRICELIST_SERVICES.length})`),
+			emptyCatalogHtml.includes(`Загрузить ${BASELINE_PRICELIST_SERVICES.length} базовые услуги`),
 			true,
 			`В пустом состоянии каталога должна быть карточка с динамическим количеством (${BASELINE_PRICELIST_SERVICES.length})`,
 		);

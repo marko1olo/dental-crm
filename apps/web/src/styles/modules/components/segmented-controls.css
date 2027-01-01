@@ -26,8 +26,19 @@
 	display: inline-flex;
 }
 
+.dente-segmented-bar.border-0,
+.segmented-control-bar.border-0 {
+	border-width: 0;
+	border-color: transparent;
+}
+
 .dente-segmented-bar::-webkit-scrollbar {
 	display: none;
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-bar,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .segmented-control-bar {
+	background: var(--bg);
 }
 
 .dente-segmented-item,

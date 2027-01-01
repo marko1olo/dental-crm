@@ -66,7 +66,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				onClick={() => onStartEdit("phone", member.phone || "")}
 				leftIcon={<Phone size={14} />}
 			>
-				<span>Телефон</span>
+				<span>{member.phone ? "Телефон" : "Указать телефон"}</span>
 			</DenteButton>
 			<DenteDropdownMenu
 				title="Доступы сотрудника"

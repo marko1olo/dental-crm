@@ -11,7 +11,7 @@ export const ruRuSettings = {
 	rtlProtectionBadge: "Анатомический вид",
 	countryPresetLabel: "Страна клиники",
 	clinicRegionCardTitle: "Язык, страна и валюта",
-	clinicRegionCardSubtitle: "Применяется в картах, счетах и печатных формах",
+	clinicRegionCardSubtitle: "Влияет на валюту счетов, формат времени и язык бланков",
 	clinicDefaultLocaleTitle: "Основной язык интерфейса",
 	personalLanguageCardTitle: "Личный язык интерфейса",
 	personalLanguageCardSubtitle: "Действует только для вашей учётной записи и не меняет настройки клиники",

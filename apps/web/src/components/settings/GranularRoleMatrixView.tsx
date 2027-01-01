@@ -42,17 +42,17 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({
 
 	return (
 		<article
-			className={`flex flex-col gap-3 min-w-0 w-full pb-12 sm:pb-6 ${className}`}
+			className={`flex flex-col gap-2.5 min-w-0 w-full pb-12 sm:pb-6 ${className}`}
 			data-testid="granular-role-matrix-panel"
 		>
-			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)] min-w-0">
+			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)] min-w-0">
 				<div className="flex flex-col gap-0.5 min-w-0">
 					<div className="flex items-center gap-2 flex-wrap">
 						<Shield className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<h2 className="m-0 text-base font-semibold text-[var(--ink)]">
-							Матрица прав доступа
+							Права по ролям
 						</h2>
-						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold border border-[var(--line)]">
+						<span className="dente-pill-active text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] font-semibold border-0">
 							{ALL_TWELVE_ROLES.length} ролей клиники
 						</span>
 					</div>

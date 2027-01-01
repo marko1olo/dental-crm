@@ -45,7 +45,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 					<DenteInput
 						label="ФИО"
 						type="text"
-						placeholder="Петрова Анна Сергеевна"
+						placeholder="Фамилия Имя Отчество"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 						required

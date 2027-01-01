@@ -192,7 +192,7 @@ export function DenteSegmented<T extends string>({
 							isActive
 								? pill && !isGridMobile
 									? "bg-transparent text-[var(--ink)] font-semibold"
-									: "bg-[var(--elev)] text-[var(--ink)] font-semibold shadow-xs"
+									: "dente-segmented-tab--active-surface text-[var(--ink)] font-semibold"
 								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
 						]
 							.filter(Boolean)

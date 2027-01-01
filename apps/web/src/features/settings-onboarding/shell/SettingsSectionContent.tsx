@@ -319,7 +319,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 
 	return (
 		<div className={isCompactPricesMobile ? "space-y-1.5 min-w-0" : "space-y-2.5 min-w-0"} data-testid={`settings-section-${sectionId}`}>
-			{subTabs.length > 1 && !isCompactPricesMobile && !isIntegrationsMessengersMobile ? (
+			{subTabs.length > 1 && !isIntegrationsMessengersMobile ? (
 				isMobile ? (
 					<div className="w-full max-w-full pb-0.5">
 						<DenteSelect
