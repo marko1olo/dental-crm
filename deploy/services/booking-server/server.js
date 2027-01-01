@@ -42,6 +42,19 @@ export {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const KNOWN_INSECURE_JWT_SECRET = "dente_insecure_jwt_secret_please_set_in_env";
+const OTP_ATTEMPT_WINDOW_SECONDS = 300;
+const OTP_MAX_VERIFY_ATTEMPTS = 5;
+const OTP_RESERVE_ATTEMPT_LUA = `
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+  redis.call("EXPIRE", KEYS[1], tonumber(ARGV[1]))
+end
+if current > tonumber(ARGV[2]) then
+  redis.call("DEL", KEYS[2])
+  return { current, 1 }
+end
+return { current, 0 }
+`;
 const ALLOWED_LAB_ORDER_STATUSES = new Set([
   "new",
   "modeling",
@@ -83,6 +96,7 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
     domain,
     jwtSecret,
     relaySecret: overrides.relaySecret ?? env.RELAY_SECRET ?? "",
+    labApiToken: overrides.labApiToken ?? env.LAB_API_TOKEN ?? "",
     redisUrl: overrides.redisUrl ?? env.REDIS_URL,
     cloudRelayUrl,
     clinicOrgId,
@@ -116,7 +130,15 @@ export async function createBookingServer(options = {}) {
     );
   }
 
-  const secretValues = [config.jwtSecret, config.relaySecret, config.telegramBotToken, config.smsGatewayApiKey];
+  if (
+    config.labApiToken &&
+    config.relaySecret &&
+    timingSafeStringEqual(config.labApiToken, config.relaySecret)
+  ) {
+    throw new Error("LAB_API_TOKEN must be distinct from RELAY_SECRET.");
+  }
+
+  const secretValues = [config.jwtSecret, config.relaySecret, config.labApiToken, config.telegramBotToken, config.smsGatewayApiKey];
   const logInfo = (message) => {
     process.stdout.write(`${redactSecrets(String(message ?? ""), secretValues)}\n`);
   };
@@ -270,9 +292,10 @@ export async function createBookingServer(options = {}) {
     const token = extractBearerToken(req);
     return Boolean(
       token &&
-      config.relaySecret &&
-      config.relaySecret.length >= 16 &&
-      timingSafeStringEqual(token, config.relaySecret),
+      config.labApiToken &&
+      config.labApiToken.length >= 16 &&
+      (!config.relaySecret || !timingSafeStringEqual(config.labApiToken, config.relaySecret)) &&
+      timingSafeStringEqual(token, config.labApiToken),
     );
   };
 
@@ -565,56 +588,48 @@ export async function createBookingServer(options = {}) {
     }
     const verifyFailKey = `otp-verify-fail:${clean}`;
     const verifyFailRedisKey = `dente:otp:fail:${clean}`;
-    if (redis && redis.status === "ready") {
-      const redisFails = Number((await redis.get(verifyFailRedisKey)) ?? 0);
-      if (Number.isFinite(redisFails) && redisFails >= 5) {
-        return reply.status(429).send({
-          error: "TooManyAttempts",
-          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
-        });
-      }
-    } else {
-      const failEntry = rateLimitStore.get(verifyFailKey);
-      if (failEntry && failEntry.resetAt > Date.now() && failEntry.count >= 5) {
-        return reply.status(429).send({
-          error: "TooManyAttempts",
-          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
-        });
-      }
-    }
-
+    const otpRedisKey = `dente:otp:${clean}`;
     let valid = false;
+    let attemptCount = 0;
+
     if (redis && redis.status === "ready") {
-      const savedHash = await redis.get(`dente:otp:${clean}`);
+      // A40-18: reserve attempt atomically in Redis Lua (INCR + EXPIRE) BEFORE comparing OTP to prevent TOCTOU brute-force.
+      const reserveRes = await redis.eval(
+        OTP_RESERVE_ATTEMPT_LUA,
+        2,
+        verifyFailRedisKey,
+        otpRedisKey,
+        String(OTP_ATTEMPT_WINDOW_SECONDS),
+        String(OTP_MAX_VERIFY_ATTEMPTS),
+      );
+      attemptCount = Array.isArray(reserveRes) ? Number(reserveRes[0]) : Number.POSITIVE_INFINITY;
+      const lockedOut = Array.isArray(reserveRes) ? Number(reserveRes[1]) === 1 : true;
+      if (lockedOut || !Number.isFinite(attemptCount)) {
+        return reply.status(429).send({
+          error: "TooManyAttempts",
+          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+        });
+      }
+      const savedHash = await redis.get(otpRedisKey);
       const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim());
       if (savedHash && timingSafeStringEqual(savedHash, submittedHash)) {
         valid = true;
-        await redis.del(`dente:otp:${clean}`);
+        await redis.del(otpRedisKey);
         await redis.del(verifyFailRedisKey);
         rateLimitStore.delete(verifyFailKey);
+      } else if (attemptCount >= OTP_MAX_VERIFY_ATTEMPTS) {
+        await redis.del(otpRedisKey);
       }
-    }
-    if (!valid) {
-      let lockedOut = false;
-      if (redis && redis.status === "ready") {
-        const nextCount = await redis.incr(verifyFailRedisKey);
-        if (nextCount === 1) await redis.expire(verifyFailRedisKey, 300);
-        if (nextCount > 5) {
-          lockedOut = true;
-          await redis.del(`dente:otp:${clean}`);
-        } else if (nextCount === 5) {
-          await redis.del(`dente:otp:${clean}`);
-        }
-      } else {
-        const failRes = consumeRateLimit(verifyFailKey, 5, 300_000);
-        if (!failRes.allowed) lockedOut = true;
-      }
-      if (lockedOut) {
+    } else {
+      const failRes = consumeRateLimit(verifyFailKey, OTP_MAX_VERIFY_ATTEMPTS, OTP_ATTEMPT_WINDOW_SECONDS * 1000);
+      if (!failRes.allowed) {
         return reply.status(429).send({
           error: "TooManyAttempts",
           message: "Превышено число неверных попыток. Запросите новый код из SMS.",
         });
       }
+    }
+    if (!valid) {
       return reply.status(400).send({ error: "InvalidCode", message: "Неверный или просроченный код из SMS" });
     }
 

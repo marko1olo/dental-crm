@@ -118,8 +118,88 @@ const OFFSITE_ENCRYPTED_MAGICS: readonly Buffer[] = [
 ];
 const OFFSITE_MAX_MAGIC_LEN = 19;
 const DEFAULT_OFFSITE_MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
+const MAX_EDGE_WS_PAYLOAD_BYTES = 4 * 1024 * 1024;
 const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+function isSafeClinicId(clinicId: string): boolean {
+	return SAFE_SEGMENT_RE.test(clinicId) && clinicId !== "." && !clinicId.includes("..");
+}
+
+function getOwnRecordValue<T>(
+	record: Readonly<Record<string, T>> | undefined,
+	key: string,
+): T | undefined {
+	if (!record || !Object.prototype.hasOwnProperty.call(record, key)) return undefined;
+	return record[key];
+}
+
+async function ensureDirectoryHierarchyNoSymlinks(
+	storageDir: string,
+	relativeKey: string,
+): Promise<{ readonly realRoot: string; readonly realParent: string; readonly finalPath: string } | null> {
+	const resolvedRoot = path.resolve(storageDir);
+	await fsp.mkdir(resolvedRoot, { recursive: true });
+	const rootStat = await fsp.lstat(resolvedRoot);
+	if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+		return null;
+	}
+	const realRoot = await fsp.realpath(resolvedRoot);
+	const normalizedRel = relativeKey.replaceAll("\\", "/");
+	const parts = normalizedRel.split("/").filter((part) => part.length > 0);
+	if (parts.length < 2 || parts.some((part) => part === "." || part === "..")) {
+		return null;
+	}
+
+	let currentDir = realRoot;
+	for (let i = 0; i < parts.length - 1; i += 1) {
+		const segment = parts[i];
+		if (!segment) return null;
+		const nextDir = path.join(currentDir, segment);
+		try {
+			const stat = await fsp.lstat(nextDir);
+			if (stat.isSymbolicLink() || !stat.isDirectory()) {
+				return null;
+			}
+		} catch (err: unknown) {
+			if (typeof err === "object" && err !== null && Reflect.get(err, "code") === "ENOENT") {
+				await fsp.mkdir(nextDir);
+				const createdStat = await fsp.lstat(nextDir);
+				if (createdStat.isSymbolicLink() || !createdStat.isDirectory()) {
+					return null;
+				}
+			} else {
+				throw err;
+			}
+		}
+		currentDir = nextDir;
+	}
+
+	const realParent = await fsp.realpath(currentDir);
+	const parentRel = path.relative(realRoot, realParent);
+	if (parentRel.startsWith("..") || path.isAbsolute(parentRel)) {
+		return null;
+	}
+
+	const fileName = parts[parts.length - 1];
+	if (!fileName) return null;
+	const finalPath = path.join(realParent, fileName);
+	const finalRel = path.relative(realRoot, finalPath);
+	if (!finalRel || finalRel.startsWith("..") || path.isAbsolute(finalRel)) {
+		return null;
+	}
+	try {
+		const targetStat = await fsp.lstat(finalPath);
+		if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
+			return null;
+		}
+	} catch (err: unknown) {
+		if (typeof err !== "object" || err === null || Reflect.get(err, "code") !== "ENOENT") {
+			throw err;
+		}
+	}
+	return { realRoot, realParent, finalPath };
+}
 
 function hasAllowedEncryptedOffsiteMagic(prefix: Buffer): boolean {
 	return OFFSITE_ENCRYPTED_MAGICS.some(
@@ -197,8 +277,10 @@ function parseForwardTarget(urlPathnameAndQuery: string): {
 	if (segments.length < 2) return null;
 
 	const prefix = segments[0];
-	const clinicId = segments[1];
-	if (!clinicId || clinicId.includes("..")) return null;
+	const rawClinicId = segments[1];
+	if (!rawClinicId) return null;
+	if (!isSafeClinicId(rawClinicId)) return null;
+	const clinicId = rawClinicId;
 
 	if (prefix === "portal" || prefix === "relay") {
 		const restPath = `/${segments.slice(2).join("/")}`;
@@ -347,7 +429,10 @@ export class CloudRelayServer {
 		this.httpServer.requestTimeout = 180_000;
 		this.httpServer.keepAliveTimeout = 65_000;
 
-		this.wss = new WebSocketServer({ noServer: true });
+		this.wss = new WebSocketServer({
+			noServer: true,
+			maxPayload: MAX_EDGE_WS_PAYLOAD_BYTES,
+		});
 		this.httpServer.on("upgrade", (req, socket, head) => {
 			this.handleWsUpgrade(req, socket, head);
 		});
@@ -493,7 +578,7 @@ export class CloudRelayServer {
 
 		const clinicIdHeader = req.headers["x-dente-clinic-id"];
 		const clinicId = typeof clinicIdHeader === "string" ? clinicIdHeader.trim() : "";
-		if (!clinicId || clinicId.length > 128) {
+		if (!isSafeClinicId(clinicId)) {
 			socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
 			socket.destroy();
 			return;
@@ -516,7 +601,7 @@ export class CloudRelayServer {
 		}
 
 		// Optional Ed25519 upgrade-level handshake verification when configured
-		const clinicPubPem = this.config.clinicPublicKeys?.[clinicId];
+		const clinicPubPem = getOwnRecordValue(this.config.clinicPublicKeys, clinicId);
 		// Audit11 F1-03 fail-closed: never accept unauthenticated /edge upgrades
 		// when no bearer token, no pinned clinic public key, and no Ed25519 policy exist.
 		if (!configuredAuthToken && !clinicPubPem && !this.config.requireEd25519Signatures) {
@@ -565,6 +650,24 @@ export class CloudRelayServer {
 			socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
 			socket.destroy();
 			return;
+		} else {
+			// A40-13: never allow a shared bearer token without an individual Ed25519 key
+			// to evict or hijack an active clinic WebSocket tunnel.
+			const existingConn = this.registry.clinics.get(clinicId);
+			const existingActive = Boolean(
+				existingConn &&
+					(existingConn.ws.readyState === existingConn.ws.OPEN ||
+						existingConn.ws.readyState === existingConn.ws.CONNECTING),
+			);
+			if (existingActive) {
+				this.logger.warn(
+					{ clinicId },
+					"Rejected edge upgrade: shared bearer token cannot supersede active clinic tunnel",
+				);
+				socket.write("HTTP/1.1 409 Conflict\r\n\r\n");
+				socket.destroy();
+				return;
+			}
 		}
 
 		this.wss.handleUpgrade(req, socket, head, (ws) => {
@@ -579,11 +682,19 @@ export class CloudRelayServer {
 			connectedAtMs: Date.now(),
 			protocolVersion: 1,
 			publicKey: clinicPubPem ? parseEd25519PublicKey(clinicPubPem) : undefined,
+			authMode: clinicPubPem ? "ed25519" : "shared_bearer",
 			remoteStaffAccessEnabled:
-				this.config.remoteStaffAccessClinics?.[clinicId] === true,
+				getOwnRecordValue(this.config.remoteStaffAccessClinics, clinicId) === true,
 			lastHeartbeatAtMs: Date.now(),
 		};
-		this.registry.registerClinic(conn);
+		if (!this.registry.registerClinic(conn)) {
+			this.logger.warn(
+				{ clinicId },
+				"Rejected edge connection registration: Ed25519 key required to supersede active clinic tunnel",
+			);
+			ws.close(1008, "Active clinic tunnel requires Ed25519 to supersede");
+			return;
+		}
 
 		ws.on("message", (data, isBinary) => {
 			const buf = toRawBuffer(data);
@@ -628,7 +739,7 @@ export class CloudRelayServer {
 				return;
 			}
 			const configAllowsRemoteStaff =
-				this.config.remoteStaffAccessClinics?.[conn.clinicId];
+				getOwnRecordValue(this.config.remoteStaffAccessClinics, conn.clinicId);
 			const remoteStaffAccessEnabled =
 				configAllowsRemoteStaff === true ||
 				(configAllowsRemoteStaff === undefined &&
@@ -641,10 +752,11 @@ export class CloudRelayServer {
 				remoteStaffAccessEnabled,
 				lastHeartbeatAtMs: Date.now(),
 			};
-			if (hello.data.authProof && conn.publicKey && typeof this.config.clinicPublicKeys?.[conn.clinicId] === "string") {
+			const pinnedClinicPubPem = getOwnRecordValue(this.config.clinicPublicKeys, conn.clinicId);
+			if (hello.data.authProof && conn.publicKey && typeof pinnedClinicPubPem === "string") {
 				const check = verifyHandshakeProof({
 					...hello.data.authProof,
-					publicKeyPem: this.config.clinicPublicKeys[conn.clinicId] ?? "",
+					publicKeyPem: pinnedClinicPubPem,
 					seenNonces: this.registry.seenNonces,
 				});
 				if (!check.ok) {
@@ -867,8 +979,7 @@ export class CloudRelayServer {
 				const requestedClinicId = values.length === 1 ? (values[0] ?? "").trim() : "";
 				if (
 					values.length !== 1 ||
-					!SAFE_SEGMENT_RE.test(requestedClinicId) ||
-					requestedClinicId.includes("..")
+					!isSafeClinicId(requestedClinicId)
 				) {
 					sendJson(res, 400, {
 						ok: false,
@@ -931,7 +1042,7 @@ export class CloudRelayServer {
 			targetUrl: forwardTarget.targetUrl,
 			remoteStaffAccessEnabled:
 				clinicConn?.remoteStaffAccessEnabled ??
-				this.config.remoteStaffAccessClinics?.[forwardTarget.clinicId] === true,
+				getOwnRecordValue(this.config.remoteStaffAccessClinics, forwardTarget.clinicId) === true,
 			hasEd25519Identity: Boolean(clinicConn?.publicKey),
 			hasStaffBearerAuth,
 			hasTwoFactorHeader,
@@ -1060,32 +1171,78 @@ export class CloudRelayServer {
 		}
 	}
 
+	private verifyOffsiteVaultClinicSignature(params: {
+		readonly req: IncomingMessage;
+		readonly clinicId: string;
+		readonly artifactKind: string;
+		readonly expectedSha256: string;
+		readonly idempotencyKey: string;
+	}): { readonly ok: true } | { readonly ok: false; readonly message: string } {
+		const sigB64 = this.readOptionalHeaderString(params.req, "x-dente-node-signature");
+		const tsRaw = this.readOptionalHeaderString(params.req, "x-dente-node-timestamp");
+		const nonce = this.readOptionalHeaderString(params.req, "x-dente-node-nonce");
+		if (!sigB64 || !tsRaw) {
+			return { ok: false, message: "Отсутствует подпись Ed25519 клиники." };
+		}
+		if (!nonce || nonce.length < 8 || nonce.length > 128) {
+			return { ok: false, message: "Требуется заголовок x-dente-node-nonce (8–128 символов)." };
+		}
+		const tsMs = Number(tsRaw);
+		if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+			return { ok: false, message: "Временная метка запроса оффсайт-хранилища устарела." };
+		}
+		const publicKeyPem = getOwnRecordValue(this.config.clinicPublicKeys, params.clinicId);
+		if (!publicKeyPem) {
+			return { ok: false, message: "Публичный ключ клиники не зарегистрирован для оффсайт-хранилища." };
+		}
+		const nonceKey = `DENTE_OFFSITE_VAULT_INGEST:${params.clinicId}:${nonce}`;
+		if (this.releaseNonceCache.has(nonceKey)) {
+			return { ok: false, message: "Повторное использование nonce отклонено." };
+		}
+		const canonical = Buffer.from(
+			`DENTE_OFFSITE_VAULT_INGEST:${params.clinicId}:${params.artifactKind}:${params.expectedSha256}:${params.idempotencyKey}:${tsRaw}:${nonce}`,
+			"utf8",
+		);
+		const verified = verifyBytesEd25519(
+			canonical,
+			Buffer.from(sigB64, "base64url"),
+			publicKeyPem,
+			(err) => {
+				this.logger.warn(
+					{ clinicId: params.clinicId, err: serializeRelayError(err) },
+					"Offsite vault Ed25519 signature verification error",
+				);
+			},
+		);
+		if (!verified) {
+			return { ok: false, message: "Подпись Ed25519 оффсайт-загрузки не прошла проверку." };
+		}
+		this.releaseNonceCache.set(nonceKey, true);
+		return { ok: true };
+	}
+
 	private async handleOffsiteVaultIngest(
 		req: IncomingMessage,
 		res: ServerResponse,
 	): Promise<void> {
 		const storageDir = this.config.offsiteVault?.storageDir?.trim();
-		const expectedToken =
-			this.config.offsiteVault?.authToken?.trim() || this.config.authToken?.trim() || "";
-		if (!storageDir || expectedToken.length < 16) {
+		const sharedRelayToken = this.config.authToken?.trim() || "";
+		const rawVaultToken = this.config.offsiteVault?.authToken?.trim() || "";
+		// A40-12: NEVER fall back to shared CLOUD_RELAY_TOKEN; reject reusing it as offsite token too.
+		const dedicatedVaultToken =
+			rawVaultToken.length >= 16 &&
+			(!sharedRelayToken || !verifyBearerTokenTimingSafe(rawVaultToken, sharedRelayToken))
+				? rawVaultToken
+				: "";
+		const hasDedicatedToken = dedicatedVaultToken.length >= 16;
+		const hasPinnedClinicKeys = Boolean(
+			this.config.clinicPublicKeys && Object.keys(this.config.clinicPublicKeys).length > 0,
+		);
+		if (!storageDir || (!hasDedicatedToken && !hasPinnedClinicKeys)) {
 			sendJson(res, 503, {
 				ok: false,
 				error: "OFFSITE_VAULT_NOT_CONFIGURED",
 				message: "Оффсайт-хранилище на этом узле релея не настроено (fail closed).",
-			});
-			return;
-		}
-
-		const authHeader = req.headers.authorization;
-		const presentedBearer =
-			typeof authHeader === "string" && authHeader.startsWith("Bearer ")
-				? authHeader.slice(7).trim()
-				: undefined;
-		if (!verifyBearerTokenTimingSafe(presentedBearer, expectedToken)) {
-			sendJson(res, 401, {
-				ok: false,
-				error: "OFFSITE_VAULT_UNAUTHORIZED",
-				message: "Неверный токен авторизации оффсайт-хранилища.",
 			});
 			return;
 		}
@@ -1097,21 +1254,70 @@ export class CloudRelayServer {
 		const rawNodeId = this.readOptionalHeaderString(req, "x-dente-node-id") ?? "master";
 		const nodeId = rawNodeId.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64) || "master";
 
-		if (!SAFE_SEGMENT_RE.test(clinicId)) {
-			sendJson(res, 400, { ok: false, error: "INVALID_CLINIC_ID" });
-			return;
-		}
-		if (artifactKind !== "snapshot" && artifactKind !== "delta") {
-			sendJson(res, 400, { ok: false, error: "INVALID_ARTIFACT_KIND" });
-			return;
-		}
-		if (!SHA256_HEX_RE.test(expectedSha256)) {
-			sendJson(res, 400, { ok: false, error: "INVALID_PAYLOAD_SHA256" });
-			return;
-		}
-		if (!idempotencyKey || idempotencyKey.length > 128) {
-			sendJson(res, 400, { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" });
-			return;
+		const authHeader = req.headers.authorization;
+		const presentedBearer =
+			typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+				? authHeader.slice(7).trim()
+				: undefined;
+		const hasNodeSigHeader = Boolean(this.readOptionalHeaderString(req, "x-dente-node-signature"));
+
+		if (hasNodeSigHeader) {
+			if (!isSafeClinicId(clinicId)) {
+				sendJson(res, 400, { ok: false, error: "INVALID_CLINIC_ID" });
+				return;
+			}
+			if (artifactKind !== "snapshot" && artifactKind !== "delta") {
+				sendJson(res, 400, { ok: false, error: "INVALID_ARTIFACT_KIND" });
+				return;
+			}
+			if (!SHA256_HEX_RE.test(expectedSha256)) {
+				sendJson(res, 400, { ok: false, error: "INVALID_PAYLOAD_SHA256" });
+				return;
+			}
+			if (!idempotencyKey || idempotencyKey.length > 128) {
+				sendJson(res, 400, { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" });
+				return;
+			}
+			const sigRes = this.verifyOffsiteVaultClinicSignature({
+				req,
+				clinicId,
+				artifactKind,
+				expectedSha256,
+				idempotencyKey,
+			});
+			if (!sigRes.ok) {
+				sendJson(res, 401, {
+					ok: false,
+					error: "OFFSITE_VAULT_UNAUTHORIZED",
+					message: sigRes.message,
+				});
+				return;
+			}
+		} else {
+			if (!hasDedicatedToken || !verifyBearerTokenTimingSafe(presentedBearer, dedicatedVaultToken)) {
+				sendJson(res, 401, {
+					ok: false,
+					error: "OFFSITE_VAULT_UNAUTHORIZED",
+					message: "Требуется отдельный токен оффсайт-хранилища или подпись Ed25519 клиники.",
+				});
+				return;
+			}
+			if (!isSafeClinicId(clinicId)) {
+				sendJson(res, 400, { ok: false, error: "INVALID_CLINIC_ID" });
+				return;
+			}
+			if (artifactKind !== "snapshot" && artifactKind !== "delta") {
+				sendJson(res, 400, { ok: false, error: "INVALID_ARTIFACT_KIND" });
+				return;
+			}
+			if (!SHA256_HEX_RE.test(expectedSha256)) {
+				sendJson(res, 400, { ok: false, error: "INVALID_PAYLOAD_SHA256" });
+				return;
+			}
+			if (!idempotencyKey || idempotencyKey.length > 128) {
+				sendJson(res, 400, { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" });
+				return;
+			}
 		}
 
 		const maxBytes = Math.max(
@@ -1121,17 +1327,15 @@ export class CloudRelayServer {
 		const safeIdemp = idempotencyKey.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64);
 		const ext = artifactKind === "delta" ? "dentedl1.enc" : "dentalbackup.enc";
 		const relativeKey = `${clinicId}/${artifactKind}/${nodeId}_${safeIdemp}_${expectedSha256.slice(0, 12)}.${ext}`;
-		const resolvedRoot = path.resolve(storageDir);
-		const finalPath = path.resolve(resolvedRoot, relativeKey);
-		const relCheck = path.relative(resolvedRoot, finalPath);
-		if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) {
+		const safePaths = await ensureDirectoryHierarchyNoSymlinks(storageDir, relativeKey);
+		if (!safePaths) {
 			sendJson(res, 400, { ok: false, error: "INVALID_OBJECT_PATH" });
 			return;
 		}
-
-		await fsp.mkdir(path.dirname(finalPath), { recursive: true });
-		const partPath = `${finalPath}.${randomUUID()}.part`;
-		const outStream = fs.createWriteStream(partPath, { mode: 0o600 });
+		const { finalPath, realParent } = safePaths;
+		const partPath = path.join(realParent, `${path.basename(finalPath)}.${randomUUID()}.part`);
+		const partHandle = await fsp.open(partPath, "wx", 0o600);
+		const outStream = partHandle.createWriteStream({ autoClose: true });
 		const hasher = createHash("sha256");
 		let headerProbe = Buffer.alloc(0);
 		let magicVerified = false;
@@ -1209,6 +1413,25 @@ export class CloudRelayServer {
 					message: "Контрольная сумма SHA-256 зашифрованного пакета не совпала.",
 				});
 				return;
+			}
+
+			const partStat = await fsp.lstat(partPath);
+			if (partStat.isSymbolicLink() || !partStat.isFile()) {
+				await cleanupPart();
+				sendJson(res, 400, { ok: false, error: "INVALID_OBJECT_PATH" });
+				return;
+			}
+			try {
+				const existingTargetStat = await fsp.lstat(finalPath);
+				if (existingTargetStat.isSymbolicLink() || !existingTargetStat.isFile()) {
+					await cleanupPart();
+					sendJson(res, 400, { ok: false, error: "INVALID_OBJECT_PATH" });
+					return;
+				}
+			} catch (err: unknown) {
+				if (typeof err !== "object" || err === null || Reflect.get(err, "code") !== "ENOENT") {
+					throw err;
+				}
 			}
 
 			await fsp.rename(partPath, finalPath);
@@ -1390,21 +1613,65 @@ export class CloudRelayServer {
 		req: IncomingMessage,
 		rawBody: string,
 		tenantId: string,
-	): boolean {
+	):
+		| { readonly ok: true }
+		| {
+				readonly ok: false;
+				readonly statusCode: 401 | 403;
+				readonly code: "FORBIDDEN" | "NONCE_REQUIRED" | "NONCE_REPLAYED" | "INVALID_NODE_SIGNATURE";
+				readonly message: string;
+		  } {
 		const sigB64 = this.readOptionalHeaderString(req, "x-dente-node-signature");
 		const tsRaw = this.readOptionalHeaderString(req, "x-dente-node-timestamp");
-		if (!sigB64 || !tsRaw) return false;
+		const nonce = this.readOptionalHeaderString(req, "x-dente-node-nonce");
+		if (!sigB64 || !tsRaw) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "FORBIDDEN",
+				message: "Требуется подпись Ed25519 ноды клиники или авторизация control plane.",
+			};
+		}
+		if (!nonce || nonce.length < 8 || nonce.length > 128) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "NONCE_REQUIRED",
+				message: "Требуется заголовок x-dente-node-nonce (8–128 символов).",
+			};
+		}
 		const tsMs = Number(tsRaw);
 		if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
-			return false;
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "INVALID_NODE_SIGNATURE",
+				message: "Временная метка запроса узла устарела.",
+			};
 		}
 		// Fail-closed: only a tenant key pinned in config may authorize the
 		// signature. A client-supplied body key would let any caller mint its
 		// own trust anchor (S5-P1).
-		const publicKeyPem = this.config.clinicPublicKeys?.[tenantId];
-		if (!publicKeyPem) return false;
-		const canonical = Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsRaw}:${rawBody}`, "utf8");
-		return verifyBytesEd25519(
+		const publicKeyPem = getOwnRecordValue(this.config.clinicPublicKeys, tenantId);
+		if (!publicKeyPem) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "INVALID_NODE_SIGNATURE",
+				message: "Публичный ключ узла клиники не зарегистрирован.",
+			};
+		}
+		const nonceKey = `DENTE_CP_RESERVE_SLUG:${tenantId}:${nonce}`;
+		if (this.releaseNonceCache.has(nonceKey)) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "NONCE_REPLAYED",
+				message: "Повторное использование nonce отклонено.",
+			};
+		}
+		const canonical = Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsRaw}:${nonce}:${rawBody}`, "utf8");
+		const ok = verifyBytesEd25519(
 			canonical,
 			Buffer.from(sigB64, "base64url"),
 			publicKeyPem,
@@ -1415,6 +1682,16 @@ export class CloudRelayServer {
 				);
 			},
 		);
+		if (!ok) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "INVALID_NODE_SIGNATURE",
+				message: "Подпись Ed25519 узла клиники не прошла проверку.",
+			};
+		}
+		this.releaseNonceCache.set(nonceKey, true);
+		return { ok: true };
 	}
 
 	private async handleControlPlaneHttpRequest(
@@ -1482,20 +1759,20 @@ export class CloudRelayServer {
 					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
 					return;
 				}
-				const authorized =
-					this.isControlPlaneAdminAuthorized(req) ||
-					this.verifyNodeSlugReservationSignature(
+				if (!this.isControlPlaneAdminAuthorized(req)) {
+					const sigCheck = this.verifyNodeSlugReservationSignature(
 						req,
 						rawText,
 						parsed.data.tenantId,
 					);
-				if (!authorized) {
-					sendJson(res, 403, {
-						ok: false,
-						error: "FORBIDDEN",
-						message: "Требуется подпись Ed25519 ноды клиники или авторизация control plane.",
-					});
-					return;
+					if (!sigCheck.ok) {
+						sendJson(res, sigCheck.statusCode, {
+							ok: false,
+							error: sigCheck.code,
+							message: sigCheck.message,
+						});
+						return;
+					}
 				}
 				const reserved = await this.saasBilling.reserveTenantSlug(parsed.data);
 				sendJson(res, 201, { ok: true, data: reserved });
@@ -1884,9 +2161,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 			? {
 					storageDir: process.env.CLOUD_RELAY_OFFSITE_VAULT_DIR.trim(),
 					authToken:
-						process.env.CLOUD_RELAY_OFFSITE_VAULT_TOKEN?.trim() ||
-						process.env.CLOUD_RELAY_TOKEN?.trim() ||
-						undefined,
+						process.env.CLOUD_RELAY_OFFSITE_VAULT_TOKEN?.trim() || undefined,
 					maxUploadBytes: process.env.CLOUD_RELAY_OFFSITE_MAX_BYTES
 						? Number(process.env.CLOUD_RELAY_OFFSITE_MAX_BYTES)
 						: undefined,

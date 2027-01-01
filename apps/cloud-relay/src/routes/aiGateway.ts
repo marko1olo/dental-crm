@@ -637,6 +637,7 @@ export class AiGatewayRouter {
 	}
 
 	public close(): void {
+		this.egressProxy.destroy();
 		this.persistence.close();
 	}
 

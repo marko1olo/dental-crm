@@ -300,7 +300,16 @@ export class ReleaseManagerService {
 	}
 
 	private assertAllowedArtifactHost(rawUrl: string): void {
-		if (!this.allowedArtifactHosts) return;
+		if (!this.allowedArtifactHosts) {
+			if (this.isProduction) {
+				throw new ControlPlaneBillingError(
+					503,
+					"RELEASE_ALLOWED_HOSTS_NOT_CONFIGURED",
+					"Не задан список доверенных хостов артефактов обновлений.",
+				);
+			}
+			return;
+		}
 		const host = new URL(rawUrl).hostname.toLowerCase();
 		if (!this.allowedArtifactHosts.has(host)) {
 			throw new ControlPlaneBillingError(
@@ -319,6 +328,14 @@ export class ReleaseManagerService {
 				"INVALID_RELEASE_MANIFEST",
 				"Манифест релиза не прошёл проверку структуры.",
 				{ issues: parsed.error.issues },
+			);
+		}
+
+		if (parseMigrationOrdinal(parsed.data.manifest.minSchemaVersion) === null) {
+			throw new ControlPlaneBillingError(
+				400,
+				"INVALID_RELEASE_MANIFEST",
+				"Некорректная версия схемы minSchemaVersion в манифесте релиза.",
 			);
 		}
 
@@ -635,6 +652,27 @@ export class ReleaseManagerService {
 			};
 		}
 
+		if (!this.allowedArtifactHosts && this.isProduction) {
+			return {
+				platform: input.platform,
+				requestedChannel: input.channel,
+				effectiveChannel: input.channel,
+				currentVersion: input.currentVersion,
+				targetVersion: artifact.version,
+				pinnedVersion: null,
+				updateAvailable: true,
+				updateAllowed: false,
+				rolloutPct: rollout.rolloutPct,
+				inRolloutBucket,
+				killSwitchActive: false,
+				canaryRollbackRateBps: canaryStats.rollbackRateBps,
+				activeCanaryNodes: canaryStats.activeCanaryNodes,
+				blockedReason: "SIGNATURE_INVALID",
+				reason: "Не задан список доверенных хостов артефактов обновлений.",
+				manifest: null,
+			};
+		}
+
 		if (this.hasConfiguredRootKeys()) {
 			const verifyRes = verifyReleaseManifestEd25519(
 				signedManifest,
@@ -688,10 +726,30 @@ export class ReleaseManagerService {
 			};
 		}
 
+		const requiredOrdinal = parseMigrationOrdinal(artifact.minSchemaVersion);
+		if (requiredOrdinal === null) {
+			return {
+				platform: input.platform,
+				requestedChannel: input.channel,
+				effectiveChannel: input.channel,
+				currentVersion: input.currentVersion,
+				targetVersion: artifact.version,
+				pinnedVersion: null,
+				updateAvailable: true,
+				updateAllowed: false,
+				rolloutPct: rollout.rolloutPct,
+				inRolloutBucket,
+				killSwitchActive: false,
+				canaryRollbackRateBps: canaryStats.rollbackRateBps,
+				activeCanaryNodes: canaryStats.activeCanaryNodes,
+				blockedReason: "MIN_SCHEMA_VERSION_REQUIRED",
+				reason: "Не удалось определить требуемую версию структуры базы данных.",
+				manifest: null,
+			};
+		}
 		if (input.migrationHead) {
 			const currentOrdinal = parseMigrationOrdinal(input.migrationHead);
-			const requiredOrdinal = parseMigrationOrdinal(artifact.minSchemaVersion);
-			if (currentOrdinal !== null && requiredOrdinal !== null && currentOrdinal < requiredOrdinal) {
+			if (currentOrdinal === null || currentOrdinal < requiredOrdinal) {
 				return {
 					platform: input.platform,
 					requestedChannel: input.channel,

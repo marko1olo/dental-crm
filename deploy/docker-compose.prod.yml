@@ -30,7 +30,7 @@ services:
       - caddy_config:/config
     environment:
       - DOMAIN=${DOMAIN:?DOMAIN is required in .env}
-      - ACME_EMAIL=${ACME_EMAIL:-admin@dente.pro}
+      - ACME_EMAIL=${ACME_EMAIL:-ops@dentecrm.ru}
       - RELAY_UPSTREAM=cloud-relay:4050
       - BOOKING_UPSTREAM=booking-server:3000
       - ALLOWED_IFRAME_ORIGINS=${ALLOWED_IFRAME_ORIGINS:-}
@@ -102,6 +102,15 @@ services:
       dockerfile: Dockerfile
     container_name: dente-booking-server
     restart: always
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "1.0"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
     expose:
       - "3000"
     environment:
@@ -114,8 +123,13 @@ services:
       - CLINIC_WORK_HOURS=${CLINIC_WORK_HOURS:-}
       - CLINIC_TIMEZONE=${CLINIC_TIMEZONE:-Europe/Moscow}
       - CLINIC_WEBSITE=${CLINIC_WEBSITE:-https://${DOMAIN}}
+      - CLINIC_ORG_ID=${CLINIC_ORG_ID:-}
+      - CLINIC_RELAY_CLINIC_ID=${CLINIC_RELAY_CLINIC_ID:-}
+      - CLINIC_PORTAL_DATA_PATH=${CLINIC_PORTAL_DATA_PATH:-}
+      - CLINIC_LAB_ORDERS_PATH=${CLINIC_LAB_ORDERS_PATH:-}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required in .env}
       - RELAY_SECRET=${RELAY_SECRET:?RELAY_SECRET is required in .env}
+      - LAB_API_TOKEN=${LAB_API_TOKEN:-}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}@redis:6379
       - CLOUD_RELAY_URL=http://cloud-relay:4050
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
@@ -144,6 +158,21 @@ services:
     image: redis:7-alpine
     container_name: dente-cloud-redis
     restart: always
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}", "--appendonly", "yes"]
     environment:
       - REDISCLI_AUTH=${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}

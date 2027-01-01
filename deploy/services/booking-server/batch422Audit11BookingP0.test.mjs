@@ -31,6 +31,15 @@ function createFakeRedis() {
 		async expire() {
 			return 1;
 		},
+		async eval(_script, _numKeys, failKey, otpKey, _windowSec, maxAttempts) {
+			const next = (Number(store.get(failKey)) || 0) + 1;
+			store.set(failKey, String(next));
+			if (next > Number(maxAttempts)) {
+				store.delete(otpKey);
+				return [next, 1];
+			}
+			return [next, 0];
+		},
 		async quit() {
 			return "OK";
 		},

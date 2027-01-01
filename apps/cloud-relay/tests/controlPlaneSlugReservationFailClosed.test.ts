@@ -14,19 +14,21 @@ interface SignedReservation {
 	readonly rawBody: string;
 	readonly signature: string;
 	readonly timestamp: string;
+	readonly nonce: string;
 }
 
 function signReservationBody(
 	rawBody: string,
 	privateKeyPem: string,
+	nonce = `nonce-${Date.now()}-abcdef01`,
 ): SignedReservation {
 	const timestamp = String(Date.now());
 	const canonical = Buffer.from(
-		`DENTE_CP_RESERVE_SLUG:${timestamp}:${rawBody}`,
+		`DENTE_CP_RESERVE_SLUG:${timestamp}:${nonce}:${rawBody}`,
 		"utf8",
 	);
 	const signature = sign(null, canonical, privateKeyPem).toString("base64url");
-	return { rawBody, signature, timestamp };
+	return { rawBody, signature, timestamp, nonce };
 }
 
 describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing config key", () => {
@@ -63,6 +65,7 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 					"content-type": "application/json",
 					"x-dente-node-signature": signed.signature,
 					"x-dente-node-timestamp": signed.timestamp,
+					"x-dente-node-nonce": signed.nonce,
 				},
 				body: signed.rawBody,
 				signal: AbortSignal.timeout(5000),
@@ -102,11 +105,79 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 					"content-type": "application/json",
 					"x-dente-node-signature": signed.signature,
 					"x-dente-node-timestamp": signed.timestamp,
+					"x-dente-node-nonce": signed.nonce,
 				},
 				body: signed.rawBody,
 				signal: AbortSignal.timeout(5000),
 			},
 		);
 		assert.equal(res.status, 201);
+	});
+
+	it("rejects missing nonce and replayed nonce on reserve-slug (401)", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		server = createCloudRelayServer({
+			clinicPublicKeys: { [TENANT_ID]: clinicKeys.publicKeyPem },
+			controlPlaneAllowInMemory: true,
+			silentLogs: true,
+		});
+		const addr = await server.start();
+		const body = JSON.stringify({ tenantId: TENANT_ID, clinicSlug: `${SLUG}-replay` });
+		const ts = String(Date.now());
+		const sigNoNonce = sign(
+			null,
+			Buffer.from(`DENTE_CP_RESERVE_SLUG:${ts}:${body}`, "utf8"),
+			clinicKeys.privateKeyPem,
+		).toString("base64url");
+
+		const missingNonceRes = await fetch(
+			`http://${addr.host}:${addr.port}/api/control-plane/tenants/reserve-slug`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-dente-node-signature": sigNoNonce,
+					"x-dente-node-timestamp": ts,
+				},
+				body,
+				signal: AbortSignal.timeout(5000),
+			},
+		);
+		assert.equal(missingNonceRes.status, 401);
+		assert.equal(Reflect.get(Object(await missingNonceRes.json()), "error"), "NONCE_REQUIRED");
+
+		const signed = signReservationBody(body, clinicKeys.privateKeyPem, "b544-slug-nonce-0001");
+		const first = await fetch(
+			`http://${addr.host}:${addr.port}/api/control-plane/tenants/reserve-slug`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-dente-node-signature": signed.signature,
+					"x-dente-node-timestamp": signed.timestamp,
+					"x-dente-node-nonce": signed.nonce,
+				},
+				body: signed.rawBody,
+				signal: AbortSignal.timeout(5000),
+			},
+		);
+		assert.equal(first.status, 201);
+
+		const replay = await fetch(
+			`http://${addr.host}:${addr.port}/api/control-plane/tenants/reserve-slug`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-dente-node-signature": signed.signature,
+					"x-dente-node-timestamp": signed.timestamp,
+					"x-dente-node-nonce": signed.nonce,
+				},
+				body: signed.rawBody,
+				signal: AbortSignal.timeout(5000),
+			},
+		);
+		assert.equal(replay.status, 401);
+		assert.equal(Reflect.get(Object(await replay.json()), "error"), "NONCE_REPLAYED");
 	});
 });

@@ -297,10 +297,11 @@ export function resolveOffsiteBackupTarget(options?: {
 	const rawUrl =
 		options?.offsiteBackupUrl?.trim() || env.DENTE_OFFSITE_BACKUP_URL?.trim() || "";
 	if (rawUrl) {
+		// A40-12: NEVER fall back to shared CLOUD_RELAY_TOKEN; offsite uploads require
+		// a dedicated DENTE_OFFSITE_BACKUP_TOKEN or clinic-bound Ed25519 signature.
 		const token =
 			options?.offsiteAuthToken?.trim() ||
 			env.DENTE_OFFSITE_BACKUP_TOKEN?.trim() ||
-			env.CLOUD_RELAY_TOKEN?.trim() ||
 			undefined;
 		return {
 			kind: "cloud_relay_http",

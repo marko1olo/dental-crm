@@ -15,6 +15,7 @@ export interface EdgeClinicConnection {
 	readonly connectedAtMs: number;
 	readonly protocolVersion: number;
 	readonly publicKey?: KeyObject | string | undefined;
+	readonly authMode?: "ed25519" | "shared_bearer" | undefined;
 	readonly appVersion?: string | undefined;
 	readonly remoteStaffAccessEnabled?: boolean | undefined;
 	lastHeartbeatAtMs: number;
@@ -93,12 +94,25 @@ export class RelayRegistry {
 		});
 	}
 
-	public registerClinic(conn: EdgeClinicConnection): void {
+	public registerClinic(conn: EdgeClinicConnection): boolean {
 		const previous = this.clinics.get(conn.clinicId);
-		if (previous && previous.ws !== conn.ws && previous.ws.readyState === previous.ws.OPEN) {
+		if (
+			previous &&
+			previous.ws !== conn.ws &&
+			(previous.ws.readyState === previous.ws.OPEN ||
+				previous.ws.readyState === previous.ws.CONNECTING)
+		) {
+			const canSupersede =
+				conn.authMode === "ed25519"
+					? Boolean(conn.publicKey)
+					: conn.authMode === undefined && Boolean(conn.publicKey);
+			if (!canSupersede) {
+				return false;
+			}
 			previous.ws.close(1000, "Superseded by new edge connection");
 		}
 		this.clinics.set(conn.clinicId, conn);
+		return true;
 	}
 
 	public removeClinicIfMatches(clinicId: string, ws: WebSocket): void {

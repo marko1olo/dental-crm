@@ -128,6 +128,21 @@ function createStubRedis() {
 			socket.write(":1\r\n");
 			return;
 		}
+		if (name === "EVAL") {
+			// A40-18: atomic OTP attempt reservation Lua emulation matching server.js
+			const failKey = String(args[3]);
+			const otpKey = String(args[4]);
+			const maxAttempts = Number(args[6]);
+			const next = (Number(store.get(failKey)) || 0) + 1;
+			store.set(failKey, String(next));
+			if (next > maxAttempts) {
+				store.delete(otpKey);
+				socket.write(`*2\r\n:${next}\r\n:1\r\n`);
+				return;
+			}
+			socket.write(`*2\r\n:${next}\r\n:0\r\n`);
+			return;
+		}
 		socket.write("+OK\r\n");
 	}
 
@@ -414,10 +429,12 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => {
 	it("блокирует чужой CORS origin, path traversal и неавторизованный доступ к /api/lab/orders", async () => {
 		const relaySecret = "prod-relay-secret-at-least-32-chars-0123456789";
+		const labApiToken = "prod-lab-api-token-distinct-32-chars-abcdefghij";
 		const handle = await startBookingServer({
 			JWT_SECRET: VALID_JWT_SECRET,
 			DOMAIN: "clinic-test.ru",
 			RELAY_SECRET: relaySecret,
+			LAB_API_TOKEN: labApiToken,
 		});
 		try {
 			// 1. Чужой CORS origin не отражается в access-control-allow-origin
@@ -444,9 +461,14 @@ describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => 
 			const traversalText = await traversal.text();
 			assert.ok(!traversalText.includes("JWT_SECRET"), "Path traversal must never expose server.js");
 
-			// 3. /api/lab/orders защищён авторизацией (401 без токена, 200 с RELAY_SECRET)
+			// 3. /api/lab/orders защищён авторизацией (401 без токена, 401 с RELAY_SECRET, 503 с LAB_API_TOKEN)
 			const unauthLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`);
 			assert.strictEqual(unauthLab.status, 401);
+
+			const relaySecretLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`, {
+				headers: { Authorization: `Bearer ${relaySecret}` },
+			});
+			assert.strictEqual(relaySecretLab.status, 401);
 
 			const unauthPatch = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders/ZTL-2026-441`, {
 				method: "PATCH",
@@ -456,7 +478,7 @@ describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => 
 			assert.strictEqual(unauthPatch.status, 401);
 
 			const authLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`, {
-				headers: { Authorization: `Bearer ${relaySecret}` },
+				headers: { Authorization: `Bearer ${labApiToken}` },
 			});
 			assert.strictEqual(authLab.status, 503);
 			assert.strictEqual(authLab.headers.get("retry-after"), "30");
@@ -466,7 +488,7 @@ describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => 
 				method: "PATCH",
 				headers: {
 					"Content-Type": "application/json",
-					Authorization: `Bearer ${relaySecret}`,
+					Authorization: `Bearer ${labApiToken}`,
 				},
 				body: JSON.stringify({ status: "invalid_status_xyz" }),
 			});

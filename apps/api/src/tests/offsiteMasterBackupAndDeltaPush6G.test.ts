@@ -74,7 +74,8 @@ const PATIENT_A_2 = fixtureUuid(NS, 22);
 const PATIENT_B_1 = fixtureUuid(NS, 23);
 
 const TEST_ENCRYPTION_KEY = "offsite-6g-master-clinic-key-32b-secret-01";
-const TEST_RELAY_TOKEN = "relay-offsite-vault-token-6g-0123456789";
+const TEST_RELAY_TOKEN = "relay-edge-shared-token-6g-0123456789";
+const TEST_OFFSITE_VAULT_TOKEN = "relay-offsite-dedicated-token-6g-9876543210";
 const SECRET_PATIENT_NAME = "Секретный Пациент Иванов-Оффсайт";
 const SECRET_PATIENT_PHONE = "+79998887766";
 
@@ -119,7 +120,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			silentLogs: true,
 			offsiteVault: {
 				storageDir: relayVaultDir,
-				authToken: TEST_RELAY_TOKEN,
+				authToken: TEST_OFFSITE_VAULT_TOKEN,
 			},
 		});
 		const relayAddr = await relayServer.start();
@@ -361,7 +362,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 		const plainRes = await fetch(`${relayBaseUrl}/api/offsite-vault/ingest`, {
 			method: "POST",
 			headers: {
-				authorization: `Bearer ${TEST_RELAY_TOKEN}`,
+				authorization: `Bearer ${TEST_OFFSITE_VAULT_TOKEN}`,
 				"x-dente-clinic-id": ORG_A,
 				"x-dente-node-id": nodeId,
 				"x-dente-artifact-kind": "delta",
@@ -376,6 +377,20 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			typeof plainJson === "object" && plainJson !== null && Reflect.get(plainJson, "error"),
 			"PLAINTEXT_PAYLOAD_REJECTED",
 		);
+
+		// Negative: Shared CLOUD_RELAY_TOKEN MUST be rejected (401) on offsite-vault ingest
+		const sharedTokenRes = await fetch(`${relayBaseUrl}/api/offsite-vault/ingest`, {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${TEST_RELAY_TOKEN}`,
+				"x-dente-clinic-id": ORG_A,
+				"x-dente-artifact-kind": "delta",
+				"x-dente-payload-sha256": plainSha,
+				"idempotency-key": crypto.randomUUID(),
+			},
+			body: plaintextBody,
+		});
+		assert.equal(sharedTokenRes.status, 401);
 
 		// Negative: Wrong bearer token gets 401
 		const unauthRes = await fetch(`${relayBaseUrl}/api/offsite-vault/ingest`, {
@@ -396,7 +411,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			organizationId: ORG_A,
 			nodeId,
 			offsiteBackupUrl: relayBaseUrl,
-			offsiteAuthToken: TEST_RELAY_TOKEN,
+			offsiteAuthToken: TEST_OFFSITE_VAULT_TOKEN,
 		});
 		assert.equal(relayDelta.status, "synced");
 		assert.equal(relayDelta.transport, "cloud_relay_http");
@@ -407,7 +422,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			organizationId: ORG_A,
 			nodeId,
 			offsiteBackupUrl: relayBaseUrl,
-			offsiteAuthToken: TEST_RELAY_TOKEN,
+			offsiteAuthToken: TEST_OFFSITE_VAULT_TOKEN,
 			backupDir,
 		});
 		assert.equal(relaySnap.status, "uploaded");

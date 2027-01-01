@@ -352,8 +352,9 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 
 		// Valid Ed25519-signed request -> 201 Created
 		const tsA = String(Date.now());
+		const nonceA = "g1-reserve-nonce-alpha-01";
 		const sigA = signBytesEd25519(
-			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsA}:${bodyA}`, "utf8"),
+			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsA}:${nonceA}:${bodyA}`, "utf8"),
 			nodeKeysA.privateKeyPem,
 		).toString("base64url");
 		const resA = await fetch(`${baseUrl}/api/control-plane/tenants/reserve-slug`, {
@@ -361,6 +362,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			headers: {
 				"content-type": "application/json",
 				"x-dente-node-timestamp": tsA,
+				"x-dente-node-nonce": nonceA,
 				"x-dente-node-signature": sigA,
 			},
 			body: bodyA,
@@ -375,8 +377,9 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			tunnelPublicKeyEd25519: nodeKeysB.publicKeyPem,
 		});
 		const tsB = String(Date.now());
+		const nonceB = "g1-reserve-nonce-beta-02";
 		const sigB = signBytesEd25519(
-			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsB}:${bodyB}`, "utf8"),
+			Buffer.from(`DENTE_CP_RESERVE_SLUG:${tsB}:${nonceB}:${bodyB}`, "utf8"),
 			nodeKeysB.privateKeyPem,
 		).toString("base64url");
 		const resB = await fetch(`${baseUrl}/api/control-plane/tenants/reserve-slug`, {
@@ -384,6 +387,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			headers: {
 				"content-type": "application/json",
 				"x-dente-node-timestamp": tsB,
+				"x-dente-node-nonce": nonceB,
 				"x-dente-node-signature": sigB,
 			},
 			body: bodyB,

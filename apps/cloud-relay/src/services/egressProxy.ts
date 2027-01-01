@@ -1,7 +1,7 @@
 /**
  * @file apps/cloud-relay/src/services/egressProxy.ts
  * @description Unified zero-dependency outbound HTTP/HTTPS/WS egress proxy client
- * supporting HTTP CONNECT and SOCKS5/SOCKS4 tunnels with TLS SNI and credential masking.
+ * supporting HTTP CONNECT and SOCKS5 tunnels with TLS SNI and credential masking.
  * Strictly bypassed for sovereign RF gateway routes.
  */
 
@@ -44,7 +44,7 @@ function nodeReadableToWebStream(source: Readable): ReadableStream<Uint8Array> {
 	});
 }
 
-export type EgressProxyProtocol = "http" | "https" | "socks4" | "socks4a" | "socks5" | "socks5h";
+export type EgressProxyProtocol = "http" | "https" | "socks5" | "socks5h";
 
 export interface ParsedEgressProxyUrl {
 	readonly rawUrl: string;
@@ -96,7 +96,7 @@ export function parseEgressProxyUrl(rawUrl: string | undefined): ParsedEgressPro
 		return null;
 	}
 	const protoRaw = parsed.protocol.replace(/:$/, "").toLowerCase();
-	const allowed = new Set<string>(["http", "https", "socks4", "socks4a", "socks5", "socks5h"]);
+	const allowed = new Set<string>(["http", "https", "socks5", "socks5h"]);
 	if (!allowed.has(protoRaw)) {
 		return null;
 	}
@@ -484,6 +484,7 @@ class EgressHttpConnectAgent extends https.Agent {
 				Host: `${targetHost.includes(":") ? `[${targetHost}]` : targetHost}:${targetPort}`,
 				...(this.authHeader ? { "Proxy-Authorization": this.authHeader } : {}),
 			},
+			...(this.proxy.isTlsProxy ? { rejectUnauthorized: this.rejectUnauthorized } : {}),
 			timeout: this.timeoutMs,
 		});
 
@@ -546,8 +547,14 @@ export function createEgressWsAgent(options?: {
 	readonly rejectUnauthorized?: boolean | undefined;
 	readonly logger?: RelayLogger | undefined;
 }): https.Agent | http.Agent | null {
-	const parsed = parseEgressProxyUrl(options?.proxyUrl ?? resolveEgressProxyUrlFromEnv());
-	if (!parsed) return null;
+	const rawProxyUrl = options?.proxyUrl ?? resolveEgressProxyUrlFromEnv();
+	const parsed = parseEgressProxyUrl(rawProxyUrl);
+	if (!parsed) {
+		if (rawProxyUrl?.trim()) {
+			throw new Error("Unsupported or malformed egress proxy URL (allowed schemes: http, https, socks5, socks5h)");
+		}
+		return null;
+	}
 	const logger = options?.logger ?? createRelayLogger({ service: "egress-proxy", silent: true });
 	const timeoutMs = Math.max(1_000, options?.timeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS);
 	const rejectUnauthorized = options?.rejectUnauthorized ?? true;
@@ -675,6 +682,9 @@ export class EgressProxyClient {
 	}) {
 		this.proxyUrl = options?.proxyUrl?.trim() || resolveEgressProxyUrlFromEnv();
 		this.parsedProxy = parseEgressProxyUrl(this.proxyUrl);
+		if (this.proxyUrl && !this.parsedProxy) {
+			throw new Error("Unsupported or malformed egress proxy URL (allowed schemes: http, https, socks5, socks5h)");
+		}
 		this.timeoutMs = Math.max(1_000, options?.timeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS);
 		this.logger = options?.logger ?? createRelayLogger({ service: "egress-proxy", silent: true });
 		this.enforceDnsRebindingGuard = options?.enforceDnsRebindingGuard ?? !options?.allowInsecureLoopback;
@@ -707,6 +717,16 @@ export class EgressProxyClient {
 
 	public getStatus(): EgressProxyStatus {
 		return getEgressProxyStatus(this.proxyUrl);
+	}
+
+	public destroy(): void {
+		this.directHttpsAgent.destroy();
+		this.directHttpAgent.destroy();
+		this.wsAgent?.destroy();
+	}
+
+	public close(): void {
+		this.destroy();
 	}
 
 	public getWsAgent(bypassProxy = false): https.Agent | http.Agent | undefined {

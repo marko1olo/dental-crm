@@ -14,6 +14,7 @@ export interface DeployManifestContractReport {
 	readonly rfCpBackupComposeBlock: string;
 	readonly rfProdCompose: string;
 	readonly rfControlCompose: string;
+	readonly sealedCompose: string;
 	readonly rfCaddyfile: string;
 	readonly rfWebsiteCaddyfile: string;
 	readonly rfCpPgDumpScript: string;
@@ -66,6 +67,7 @@ export async function inspectDeploySplitBrainContract(
 		legacyDeploySh,
 		rfProdCompose,
 		rfControlCompose,
+		sealedCompose,
 		rfCaddyfile,
 		rfWebsiteCaddyfile,
 		rfCpPgDumpScript,
@@ -82,6 +84,7 @@ export async function inspectDeploySplitBrainContract(
 		readFile(path.join(repoRoot, "deploy/deploy.sh"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.prod.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.control-plane.yml"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/sealed-vps/docker-compose.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/Caddyfile"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/caddy/Caddyfile.website"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/backup/control-plane-pgdump.sh"), "utf8"),
@@ -105,6 +108,7 @@ export async function inspectDeploySplitBrainContract(
 		rfCpBackupComposeBlock: extractComposeServiceBlock(rfControlCompose, "pg18-control-plane-backup"),
 		rfProdCompose,
 		rfControlCompose,
+		sealedCompose,
 		rfCaddyfile,
 		rfWebsiteCaddyfile,
 		rfCpPgDumpScript,
