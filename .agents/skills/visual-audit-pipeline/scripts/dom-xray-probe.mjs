@@ -1140,7 +1140,7 @@ export function runDomXrayProbeInPage(options = {}) {
 	const findBoundedAncestor = (el) => {
 		let cur = el.parentElement;
 		let steps = 0;
-		while (cur && cur !== document.body && steps < 6) {
+		while (cur && cur !== document.body && steps < 10) {
 			steps++;
 			const st = window.getComputedStyle(cur);
 			if (st.overflowX === "auto" || st.overflowX === "scroll") return null;
@@ -1158,30 +1158,60 @@ export function runDomXrayProbeInPage(options = {}) {
 		}
 		return null;
 	};
+	const findClipAncestor = (el) => {
+		let cur = el.parentElement;
+		let steps = 0;
+		while (cur && cur !== document.body && cur !== document.documentElement && steps < 10) {
+			steps++;
+			const st = window.getComputedStyle(cur);
+			if (st.overflowX === "auto" || st.overflowX === "scroll") return null;
+			if (st.overflowX === "clip" || st.overflowX === "hidden") {
+				const rect = cur.getBoundingClientRect();
+				if (rect.width >= 60 && rect.height >= 24) {
+					return { el: cur, rect };
+				}
+			}
+			cur = cur.parentElement;
+		}
+		return null;
+	};
+	const seenOverflowPairs = new Set();
 	for (const c of visibleControls) {
 		if (c.isFab || containerOverflowControls.length >= 20) continue;
 		const tag = c.el.tagName.toLowerCase();
 		if (tag !== "button" && tag !== "a" && c.el.getAttribute("role") !== "button" && c.el.getAttribute("role") !== "tab") continue;
-		const hostCard = findBoundedAncestor(c.el);
+		if (isInsideHorizontalScrollAncestor(c.el)) continue;
+		const hostCard = findBoundedAncestor(c.el) || findClipAncestor(c.el);
 		if (hostCard && (c.rect.right > hostCard.rect.right + 1.5 || c.rect.left < hostCard.rect.left - 1.5)) {
+			const sel = shortSelector(c.el);
+			const cardSel = shortSelector(hostCard.el);
+			const pairKey = `${sel}>>${cardSel}`;
+			if (seenOverflowPairs.has(pairKey)) continue;
+			seenOverflowPairs.add(pairKey);
 			containerOverflowControls.push({
-				text: c.text.slice(0, 60) || shortSelector(c.el),
+				text: c.text.slice(0, 60) || sel,
 				controlRight: Math.round(c.rect.right),
 				cardRight: Math.round(hostCard.rect.right),
 				overflowPx: Math.round(Math.max(c.rect.right - hostCard.rect.right, hostCard.rect.left - c.rect.left)),
-				selector: shortSelector(c.el),
-				cardSelector: shortSelector(hostCard.el),
+				selector: sel,
+				cardSelector: cardSel,
 			});
 		}
 	}
-	// Detox-E R1 catch: non-scrolling cards/grids/theme pickers whose inner content overflows horizontally (scrollWidth > clientWidth + 1)
+	// Detox-E R1 & overflow-x: clip catch: non-scrolling cards/grids/theme pickers whose inner content overflows horizontally (scrollWidth > clientWidth + 1 or rect > clip ancestor)
 	const seenOverflowContainers = new Set(containerOverflowControls.map((c) => c.cardSelector));
 	for (const host of document.querySelectorAll("section, article, [class*='card'], [class*='panel'], .grid, .rounded-xl, .rounded-2xl")) {
 		if (containerOverflowControls.length >= 20) break;
 		if (!isVisibleInActiveSurface(host)) continue;
+		if (host.getAttribute("aria-hidden") === "true") continue;
 		const st = window.getComputedStyle(host);
 		if (st.overflowX === "auto" || st.overflowX === "scroll") continue;
 		if (isInsideHorizontalScrollAncestor(host)) continue;
+		const hostRect = host.getBoundingClientRect();
+		const clipAnc = st.position !== "absolute" && st.position !== "fixed" && st.pointerEvents !== "none"
+			? findClipAncestor(host)
+			: null;
+		const clippedByAncestor = clipAnc && (hostRect.right > clipAnc.rect.right + 1.5 || hostRect.left < clipAnc.rect.left - 1.5);
 		if (host.clientWidth >= 80 && host.scrollWidth > host.clientWidth + 1) {
 			const sel = shortSelector(host);
 			if (seenOverflowContainers.has(sel)) continue;
@@ -1193,6 +1223,21 @@ export function runDomXrayProbeInPage(options = {}) {
 				overflowPx: Math.round(host.scrollWidth - host.clientWidth),
 				selector: sel,
 				cardSelector: sel,
+			});
+		} else if (clippedByAncestor) {
+			const sel = shortSelector(host);
+			const cardSel = shortSelector(clipAnc.el);
+			const pairKey = `${sel}>>${cardSel}`;
+			if (seenOverflowPairs.has(pairKey) || seenOverflowContainers.has(sel)) continue;
+			seenOverflowPairs.add(pairKey);
+			seenOverflowContainers.add(sel);
+			containerOverflowControls.push({
+				text: (host.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60) || sel,
+				controlRight: Math.round(hostRect.right),
+				cardRight: Math.round(clipAnc.rect.right),
+				overflowPx: Math.round(Math.max(hostRect.right - clipAnc.rect.right, clipAnc.rect.left - hostRect.left)),
+				selector: sel,
+				cardSelector: cardSel,
 			});
 		}
 	}
@@ -1442,10 +1487,13 @@ export function runDomXrayProbeInPage(options = {}) {
 		const isMicroBadge = el.matches(".sr-only, sup, sub, [data-badge-dot]");
 		const isInteractiveButton = el.matches("button, a, [role='button'], [role='tab'], input") || Boolean(el.closest("button, a, [role='button'], [role='tab']"));
 		const isKpiOrMainH1 = el.matches("h1, .dente-money, [class*='kpi'], [data-testid*='kpi']") || el.closest("[class*='kpi']");
+		const isCheckoutTotal =
+			fs <= 36.5 &&
+			Boolean(el.closest("[data-testid='checkout-total-amount'], [data-testid='checkout-total'], [data-testid='display-total-amount-due']"));
 		let reason = null;
 		if (!isMicroBadge && fs < 10.5) reason = "MICRO_FONT";
 		else if (!isInteractiveButton && st.whiteSpace !== "nowrap" && Number.isFinite(lh) && rect.height > fs * 1.9 && lh / fs < 1.12) reason = "CRAMPED_LINE_HEIGHT";
-		else if (!isKpiOrMainH1 && fs >= 26 && el.closest("[class*='card'], section, article")) reason = "OVERSIZED_CARD_FONT";
+		else if (!isKpiOrMainH1 && !isCheckoutTotal && fs >= 26 && el.closest("[class*='card'], section, article")) reason = "OVERSIZED_CARD_FONT";
 		if (reason) {
 			const k = `${reason}:${shortSelector(el)}`;
 			if (!seenTypoKey.has(k)) {
@@ -1491,13 +1539,17 @@ export function runDomXrayProbeInPage(options = {}) {
 	const cardRoots = [...document.querySelectorAll("section, article, [class*='card'], [class*='panel'], .rounded-2xl")].filter((el) => {
 		if (!isVisibleInActiveSurface(el)) return false;
 		const r = el.getBoundingClientRect();
-		return r.width >= 160 && r.width <= vw * 0.85 && r.height >= 80;
+		return r.width >= 160 && r.width <= vw * 0.98 && r.height >= 80;
 	});
-	for (const card of cardRoots.slice(0, 30)) {
+	const hasRoundedBorder = (el) => {
+		const cst = window.getComputedStyle(el);
+		return (parseFloat(cst.borderTopWidth) || 0) >= 0.5 && parseFloat(cst.borderRadius || "0") >= 6;
+	};
+	for (const card of cardRoots.slice(0, 60)) {
 		if (styleBloat.length >= 15) break;
 		const hueBuckets = new Set();
 		let maxBorderNest = 0;
-		const innerEls = card.querySelectorAll("div, button, a, span");
+		const innerEls = card.querySelectorAll("div, button, a, span, section, article, fieldset, form, ul, li");
 		for (const inner of innerEls) {
 			if (!isVisibleInActiveSurface(inner)) continue;
 			const st = window.getComputedStyle(inner);
@@ -1506,13 +1558,12 @@ export function runDomXrayProbeInPage(options = {}) {
 				const hb = hueBucket(bg);
 				if (hb !== null) hueBuckets.add(hb);
 			}
-			const hasBorder = (parseFloat(st.borderTopWidth) || 0) >= 0.5 && parseFloat(st.borderRadius || "0") >= 6;
-			if (hasBorder) {
+			if (hasRoundedBorder(inner)) {
 				let depth = 0;
 				let cur = inner;
-				while (cur && cur !== card && depth < 6) {
-					const cst = window.getComputedStyle(cur);
-					if ((parseFloat(cst.borderTopWidth) || 0) >= 0.5 && parseFloat(cst.borderRadius || "0") >= 6) depth++;
+				while (cur && depth < 6) {
+					if (hasRoundedBorder(cur)) depth++;
+					if (cur === card) break;
 					cur = cur.parentElement;
 				}
 				if (depth > maxBorderNest) maxBorderNest = depth;

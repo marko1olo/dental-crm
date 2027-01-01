@@ -337,7 +337,8 @@ function getChangedWebFiles() {
 }
 
 async function waitForPageReadySoft(page, target, state) {
-	const splashProbe = (patternSource) => {
+	const requireWorkspace = target.group === "overlays";
+	const splashProbe = ({ patternSource, requireWs }) => {
 		const re = new RegExp(patternSource, "i");
 		const boot = document.querySelector(".boot-state, .boot-screen, .app-loading-state, [data-testid='app-boot-splash']");
 		if (boot) {
@@ -354,6 +355,16 @@ async function waitForPageReadySoft(page, target, state) {
 			return r.width >= 32 && r.height >= 32;
 		});
 		if (activeBigSpinner) return false;
+		if (requireWs) {
+			const ws = document.querySelector("section.workspace, main");
+			if (!ws) return false;
+			const wsTxt = (ws.innerText || "").trim();
+			if (wsTxt.length < 15 || re.test(wsTxt)) return false;
+			const dlg = document.querySelector("[role='dialog']");
+			if (!dlg) return false;
+			const dlgTxt = (dlg.innerText || "").trim();
+			return dlgTxt.length >= 15 && !re.test(dlgTxt);
+		}
 		const main = document.querySelector("section.workspace, main, [role='dialog'], .auth-hub-card");
 		if (!main) return false;
 		const txt = (main.innerText || "").trim();
@@ -363,7 +374,11 @@ async function waitForPageReadySoft(page, target, state) {
 
 	let waitWarning = null;
 	try {
-		await page.waitForFunction(splashProbe, SPLASH_TEXT_RE.source, { timeout: 40_000, polling: 250 });
+		await page.waitForFunction(
+			splashProbe,
+			{ patternSource: SPLASH_TEXT_RE.source, requireWs: requireWorkspace },
+			{ timeout: 40_000, polling: 250 },
+		);
 	} catch (err) {
 		waitWarning = `SPLASH_WAIT_TIMEOUT: ${err instanceof Error ? err.message : String(err)}`;
 	}
@@ -682,7 +697,9 @@ async function main() {
 						expectedSelectorMissing,
 						...(waitWarning ? { waitWarning } : {}),
 						xOverflowPx,
-						primaryCtaCount: domMetrics.workspacePrimaryCtaCount ?? domMetrics.primaryCtaCount ?? 0,
+						primaryCtaCount: domMetrics.primaryCtaCount ?? 0,
+						workspacePrimaryCtaCount: domMetrics.workspacePrimaryCtaCount ?? 0,
+						modalPrimaryCtaCount: domMetrics.modalPrimaryCtaCount ?? 0,
 						truncatedButtonsCount: (domMetrics.clippedTexts || []).filter((c) => c.insideControl).length,
 						clippedControls: domMetrics.viewportClippedControls || [],
 						smallTouchTargets: state.mobile ? (domMetrics.undersizedTargets || []) : [],
