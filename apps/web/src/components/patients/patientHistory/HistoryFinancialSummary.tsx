@@ -1,5 +1,11 @@
+import type { WorldCurrencyCode } from "@dental/shared";
 import React from "react";
 import { FileText } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../../i18n/formatDisplayMoney";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import type { PatientHistoryFinancialSummaryData } from "./types";
@@ -9,6 +15,20 @@ export interface HistoryFinancialSummaryProps {
 	summary: PatientHistoryFinancialSummaryData;
 	patientName?: string | null | undefined;
 	className?: string | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
+}
+
+export function formatHistoryTaxDeductionToast(
+	totalPaidMajor: number,
+	patientName?: string | null | undefined,
+	options?: FormatDisplayMoneyOptions,
+): string {
+	const trimmedPatientName = (patientName ?? "").trim();
+	const formattedAmount = formatMajorDisplayMoney(totalPaidMajor, options);
+	return trimmedPatientName
+		? `Сформирована справка для налогового вычета по расходам на лечение: ${trimmedPatientName} (${formattedAmount})`
+		: `Сформирована справка для налогового вычета по расходам на лечение (${formattedAmount})`;
 }
 
 export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = React.memo(
@@ -16,18 +36,26 @@ export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = R
 		summary,
 		patientName = "",
 		className = "",
+		currencyCode,
+		locale,
 	}) {
+		const clinicLocale = useClinicLocale();
+		const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+		const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+		const moneyOpts: FormatDisplayMoneyOptions = {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		};
+
 		if (summary.visitsCount === 0) {
 			return null;
 		}
 
 		const handleTaxDeductionClick = () => {
 			if (typeof window !== "undefined") {
-				const trimmedPatientName = (patientName ?? "").trim();
 				showToast(
-					trimmedPatientName
-						? `Сформирована справка для налогового вычета по расходам на лечение: ${trimmedPatientName} (${summary.totalPaidRub.toLocaleString("ru-RU")} ₽)`
-						: `Сформирована справка для налогового вычета по расходам на лечение (${summary.totalPaidRub.toLocaleString("ru-RU")} ₽)`,
+					formatHistoryTaxDeductionToast(summary.totalPaidRub, patientName, moneyOpts),
 					"success",
 				);
 			}
@@ -38,7 +66,11 @@ export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = R
 				className={`bg-[var(--paper)] border border-[var(--line)] rounded-xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs ${className}`}
 				data-testid="history-financial-summary"
 			>
-				<HistoryFinancialMetrics summary={summary} />
+				<HistoryFinancialMetrics
+					summary={summary}
+					currencyCode={effectiveCurrency}
+					locale={effectiveLocale}
+				/>
 
 				<DenteButton
 					type="button"

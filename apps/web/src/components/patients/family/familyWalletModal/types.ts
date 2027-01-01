@@ -72,12 +72,16 @@ export interface FamilyWalletModalProps {
 	readonly inline?: boolean | undefined;
 }
 
+import type { WorldCurrencyCode } from "@dental/shared";
+
 export interface UseFamilySpendMutationArgs {
 	readonly patientId: string;
 	readonly familyData: FamilyGroupDetails | null;
 	readonly familyBalanceNumeric: number;
 	readonly spendingPermissions: Record<string, boolean>;
 	readonly notifyChanged: () => Promise<void>;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface FamilyDepositTopupSectionProps {

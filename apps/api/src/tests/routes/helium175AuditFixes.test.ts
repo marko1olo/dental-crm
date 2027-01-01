@@ -328,7 +328,8 @@ describe("Helium-175 P0/P1 Audit Fixes — TX Pool, Cashbox Certificate, Savepoi
 		assert.equal(body.data.records[0].visitId, VISIT_ID);
 		const adminBucket = body.data.byStaff.find((s: { role: string }) => s.role === "administrator");
 		assert.ok(adminBucket);
-		assert.equal(adminBucket.staffName, "");
+		assert.equal(adminBucket.staffName, "Администратор и ресепшен");
+		assert.equal(adminBucket.retentionKpiStatus, "needs_improvement");
 	});
 
 	test("6. utilizationRoutes rejects NaN monthlyRentRub with 400", async () => {

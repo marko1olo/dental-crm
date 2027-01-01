@@ -71,6 +71,55 @@ describe("3. Safe Math & Revenue Extraction", () => {
 			}),
 			0,
 		);
+		assert.equal(
+			extractLeadRevenueRub({
+				id: "6",
+				name: "KWD 3-dec",
+				status: "paid",
+				actualRevenueRub: 12.345,
+			}),
+			12.345,
+		);
+		assert.equal(
+			extractLeadRevenueRub({
+				id: "7",
+				name: "PaidAmount fractional",
+				status: "paid",
+				paidAmountRub: 1250.55,
+			}),
+			1250.55,
+		);
+		assert.equal(
+			extractLeadRevenueRub({
+				id: "8",
+				name: "PaidKopecks exact",
+				status: "paid",
+				paidAmountKopecks: 125075,
+			}),
+			1250.75,
+		);
+		assert.equal(
+			extractLeadRevenueRub({
+				id: "9",
+				name: "Non-finite fallback",
+				status: "paid",
+				actualRevenueRub: Number.NaN,
+				paidAmountRub: Number.POSITIVE_INFINITY,
+				paidAmountKopecks: 50025,
+			}),
+			500.25,
+		);
+		assert.equal(
+			extractLeadRevenueRub({
+				id: "10",
+				name: "Negative rejected",
+				status: "paid",
+				actualRevenueRub: -100,
+				paidAmountRub: -50,
+				paidAmountKopecks: -1000,
+			}),
+			0,
+		);
 	});
 });
 

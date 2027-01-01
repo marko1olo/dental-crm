@@ -9,10 +9,17 @@ import {
 	generateUuidV7,
 	kopecksToRubles,
 	parseKopecks,
-	safeParseKopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import { useCallback, useRef, useState } from "react";
-import { money } from "../../../../AppHelpers";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+	type FormatDisplayMoneyOptions,
+} from "../../../../i18n/formatDisplayMoney";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { topupFamilyWalletApi } from "../../../../services/patientsApi";
 import { showToast } from "../../../GlobalToast";
@@ -22,13 +29,49 @@ export interface UseFamilyTopupMutationArgs {
 	readonly patientId: string;
 	readonly familyData: FamilyGroupDetails | null;
 	readonly notifyChanged: (newBalanceRub?: number) => Promise<void>;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
+export function validatePositiveFamilyAmountDraft(
+	rawAmount: string,
+	currencyCode: WorldCurrencyCode,
+	locale?: string | undefined,
+):
+	| { readonly ok: true; readonly minorUnits: bigint; readonly majorAmount: number }
+	| { readonly ok: false; readonly errorMessage: string } {
+	const moneyOpts: FormatDisplayMoneyOptions = {
+		currencyCode,
+		locale,
+		trimWholeFraction: true,
+	};
+	const parsed = parseNonNegativeMajorDraft(rawAmount, currencyCode);
+	if (parsed.kind === "invalid") {
+		const meta = getCurrencyInputMeta(currencyCode);
+		return {
+			ok: false,
+			errorMessage: `Проверьте сумму (пример: ${meta.example})`,
+		};
+	}
+	if (parsed.kind === "empty" || parsed.minorUnits <= 0n) {
+		return {
+			ok: false,
+			errorMessage: `Укажите сумму больше ${formatMajorDisplayMoney(0, moneyOpts)}`,
+		};
+	}
+	return { ok: true, minorUnits: parsed.minorUnits, majorAmount: parsed.majorAmount };
 }
 
 export function useFamilyTopupMutation({
 	patientId,
 	familyData,
 	notifyChanged,
+	currencyCode,
+	locale,
 }: UseFamilyTopupMutationArgs) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const [submitting, setSubmitting] = useState(false);
 	const inFlightRef = useRef(false);
 	const [topupAmount, setTopupAmount] = useState("");
@@ -38,13 +81,19 @@ export function useFamilyTopupMutation({
 
 	const handleExecuteTopup = useCallback(async () => {
 		if (inFlightRef.current || submitting) return;
-		const cleanAmount = topupAmount.replace(",", ".").trim();
-		const amountKopecks = safeParseKopecks(cleanAmount) ?? 0;
 		if (!familyData?.id) return showToast("Семья не зарегистрирована", "error");
-		if (!cleanAmount || amountKopecks <= 0)
-			return showToast("Укажите сумму > 0 ₽", "error");
+		const amountCheck = validatePositiveFamilyAmountDraft(
+			topupAmount,
+			effectiveCurrency,
+			effectiveLocale,
+		);
+		if (!amountCheck.ok) return showToast(amountCheck.errorMessage, "error");
 
-		const num = kopecksToRubles(amountKopecks);
+		const moneyOpts: FormatDisplayMoneyOptions = {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		};
 		inFlightRef.current = true;
 		setSubmitting(true);
 		try {
@@ -54,8 +103,8 @@ export function useFamilyTopupMutation({
 			const parsedRaw = await topupFamilyWalletApi(
 				{
 					familyGroupId: familyData.id,
-					amountRub: num,
-					amountKopecks,
+					amountRub: amountCheck.majorAmount,
+					amountKopecks: Number(amountCheck.minorUnits),
 					patientId: payerId,
 					method: topupMethod === "sbp" ? "online" : topupMethod,
 					comment: topupComment.trim() || undefined,
@@ -67,7 +116,10 @@ export function useFamilyTopupMutation({
 			const unwrapped = unwrapApiEnvelope(parsedRaw);
 			const resObj = isPlainRecord(unwrapped) ? unwrapped : rawRec;
 
-			showToast(`Семейный счет пополнен на ${money(num)}`, "success");
+			showToast(
+				`Семейный счёт пополнен на ${formatMinorDisplayMoney(amountCheck.minorUnits, moneyOpts)}`,
+				"success",
+			);
 			setTopupAmount("");
 			setTopupComment("");
 			const rawNewBal = resObj ? Reflect.get(resObj, "newBalance") : undefined;
@@ -85,6 +137,8 @@ export function useFamilyTopupMutation({
 			setSubmitting(false);
 		}
 	}, [
+		effectiveCurrency,
+		effectiveLocale,
 		familyData?.id,
 		notifyChanged,
 		patientId,

@@ -820,8 +820,18 @@ describe("Batch 5 — 11 remaining route files defineTenantMutation onHandlerErr
 		assert.equal(eventRows.length, 1);
 	});
 
-	it("7. consents/index.ts & reclamationRoutes.ts clear idempotency_keys on pre-write 400/404/409 and replay cleanly", async () => {
+	it("7. consents/index.ts & reclamationRoutes.ts enforce 401 StaffAuthRequired on bare clinicToken, clear idempotency_keys on pre-write 400/404/409, and replay cleanly", async () => {
 		const consentKey = crypto.randomUUID();
+		const consentBareClinicRes = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/consents`,
+			headers: headers(clinicToken, consentKey),
+			payload: { kind: "informed_consent", signatureSvg: SVG_VALID },
+		});
+		assert.equal(consentBareClinicRes.statusCode, 401, consentBareClinicRes.body);
+		assert.equal(readErrorField(consentBareClinicRes.body, "error"), "StaffAuthRequired");
+		assert.equal(await countIdempotencyKeyRows(ORG_ID, consentKey), 0);
+
 		const badPatRes = await app.inject({
 			method: "POST",
 			url: "/api/patients/not-a-uuid/consents",
@@ -881,13 +891,15 @@ describe("Batch 5 — 11 remaining route files defineTenantMutation onHandlerErr
 		assert.equal(reclEmpty.statusCode, 400, reclEmpty.body);
 		assert.equal(await countIdempotencyKeyRows(ORG_ID, postReclKey), 0);
 
+		// Bare clinicToken is rejected with 401 StaffAuthRequired (requireStaffToken: true, PATIENT_CLINIC_AUTH_OPTIONS)
 		const reclNoDoc = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_ID}/reclamations`,
 			headers: headers(clinicToken, postReclKey),
 			payload: { complicationDetails: "Жалоба без врача" },
 		});
-		assert.equal(reclNoDoc.statusCode, 400, reclNoDoc.body);
+		assert.equal(reclNoDoc.statusCode, 401, reclNoDoc.body);
+		assert.equal(readErrorField(reclNoDoc.body, "error"), "StaffAuthRequired");
 		assert.equal(await countIdempotencyKeyRows(ORG_ID, postReclKey), 0);
 
 		const reclBadDoctorFk = await app.inject({

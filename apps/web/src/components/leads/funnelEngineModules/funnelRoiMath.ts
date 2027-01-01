@@ -76,20 +76,30 @@ export function safeDivide(
 }
 
 /**
- * Извлекает числовую выручку по лиду (в рублях)
+ * Извлекает числовую выручку по лиду с сохранением дробных единиц валюты
+ * (KWD — 3 знака, RUB/EUR — 2 знака, JPY — 0 знаков).
  */
 export function extractLeadRevenueRub(lead: FunnelLead): number {
-	if (typeof lead.actualRevenueRub === "number" && lead.actualRevenueRub > 0) {
-		return Math.round(lead.actualRevenueRub);
+	if (
+		typeof lead.actualRevenueRub === "number" &&
+		Number.isFinite(lead.actualRevenueRub) &&
+		lead.actualRevenueRub > 0
+	) {
+		return lead.actualRevenueRub;
 	}
-	if (typeof lead.paidAmountRub === "number" && lead.paidAmountRub > 0) {
-		return Math.round(lead.paidAmountRub);
+	if (
+		typeof lead.paidAmountRub === "number" &&
+		Number.isFinite(lead.paidAmountRub) &&
+		lead.paidAmountRub > 0
+	) {
+		return lead.paidAmountRub;
 	}
 	if (
 		typeof lead.paidAmountKopecks === "number" &&
+		Number.isFinite(lead.paidAmountKopecks) &&
 		lead.paidAmountKopecks > 0
 	) {
-		return Math.round(kopecksToRubles(lead.paidAmountKopecks));
+		return kopecksToRubles(lead.paidAmountKopecks);
 	}
 	return 0;
 }

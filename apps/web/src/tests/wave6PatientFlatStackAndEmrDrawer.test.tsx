@@ -131,7 +131,9 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 			/>,
 		);
 		assert.ok(dirtyHtml.includes(">Отмена<"));
-		assert.ok(dirtyHtml.includes("Сохранение..."));
+		assert.ok(dirtyHtml.includes("Сохраняем изменения"));
+		assert.ok(dirtyHtml.includes(">Сохраняем<"));
+		assert.equal(dirtyHtml.includes("Сохранение..."), false);
 		assert.ok(dirtyHtml.indexOf(">Отмена<") < dirtyHtml.indexOf('data-testid="btn-save-patient-card"'));
 
 		const errorHtml = renderToStaticMarkup(

@@ -529,16 +529,16 @@ describe("Batch247 — EGISZ limit(1), VKK phantoms, SberPOS & Acquiring duplica
 		await purgeFixtureOrganizations([ORG_A, ORG_B, ORG_BLANK]);
 	});
 
-	it("1. egiszRoutes rejects missing doctor attribution with 409 DoctorRequired (never picks users LIMIT 1), rejects blank org.name with 409 ClinicNameRequired, and outboxRowFormatter returns empty clinic name", async () => {
-		// POST /api/egisz/send with clinic token and NO diary/appointment doctor -> 409 DoctorRequired
+	it("1. egiszRoutes enforces 401 StaffAuthRequired on bare clinic token, rejects missing doctor attribution with 409 DoctorRequired (never picks users LIMIT 1), rejects blank org.name with 409 ClinicNameRequired, and outboxRowFormatter returns empty clinic name", async () => {
+		// POST /api/egisz/send with bare clinic token (no staffToken) -> 401 StaffAuthRequired (Batch451 lock)
 		const sendClinicRes = await getApp().inject({
 			method: "POST",
 			url: "/api/egisz/send",
 			headers: clinicOnlyHeadersA,
 			payload: { patientId: PAT_A, visitId: VISIT_NO_DOC_A },
 		});
-		assert.equal(sendClinicRes.statusCode, 409, sendClinicRes.body);
-		assert.equal(sendClinicRes.json().error, "DoctorRequired");
+		assert.equal(sendClinicRes.statusCode, 401, sendClinicRes.body);
+		assert.equal(sendClinicRes.json().error, "StaffAuthRequired");
 
 		// POST /api/egisz/send with non-medical owner token and NO diary/appointment doctor -> 409 DoctorRequired
 		const sendNonMedRes = await getApp().inject({
@@ -550,7 +550,7 @@ describe("Batch247 — EGISZ limit(1), VKK phantoms, SberPOS & Acquiring duplica
 		assert.equal(sendNonMedRes.statusCode, 409, sendNonMedRes.body);
 		assert.equal(sendNonMedRes.json().error, "DoctorRequired");
 
-		// POST /api/egisz/packages with clinic token and non-medical owner -> 409 DoctorRequired
+		// POST /api/egisz/packages with bare clinic token -> 401 StaffAuthRequired; non-medical owner -> 409 DoctorRequired
 		const pkgPayload = {
 			visitId: VISIT_NO_DOC_A,
 			documentId: DOC_NO_DOC_A,
@@ -576,8 +576,8 @@ describe("Batch247 — EGISZ limit(1), VKK phantoms, SberPOS & Acquiring duplica
 			headers: { ...clinicOnlyHeadersA, "idempotency-key": generateUuidV7() },
 			payload: pkgPayload,
 		});
-		assert.equal(pkgClinicRes.statusCode, 409, pkgClinicRes.body);
-		assert.equal(pkgClinicRes.json().error, "DoctorRequired");
+		assert.equal(pkgClinicRes.statusCode, 401, pkgClinicRes.body);
+		assert.equal(pkgClinicRes.json().error, "StaffAuthRequired");
 
 		const pkgNonMedRes = await getApp().inject({
 			method: "POST",
