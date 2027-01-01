@@ -47,54 +47,89 @@
 	}
 }
 
-[data-pointer="coarse"] .tooth-svg-wrapper,
-[data-pointer="coarse"] .tooth-radial-btn,
-[data-pointer="coarse"] .perio-pocket-btn,
-[data-pointer="coarse"] .anesthesia-dose-btn,
-[data-pointer="coarse"] .sanpin-action-btn,
-[data-pointer="coarse"] .chairside-action-btn,
-[data-pointer="coarse"] .odontogram-tooth-btn,
-[data-pointer="coarse"] .tooth-cell,
-[data-pointer="coarse"] [data-tooth-id],
-[data-platform="android"] .tooth-svg-wrapper,
-[data-platform="android"] .tooth-radial-btn,
-[data-platform="android"] .perio-pocket-btn,
-[data-platform="android"] .anesthesia-dose-btn,
-[data-platform="android"] .sanpin-action-btn,
-[data-platform="android"] .chairside-action-btn,
-[data-platform="android"] .odontogram-tooth-btn,
-[data-platform="android"] .tooth-cell,
-[data-platform="android"] [data-tooth-id] {
-	min-height: 44px !important;
-	min-width: 44px !important;
+/* На ПК >= 1024px (без явного mobile-touch-shell) сохраняем плотную сетку — Мандат 8d/8am */
+@media (max-width: 1023px) {
+	[data-pointer="coarse"] .tooth-svg-wrapper,
+	[data-pointer="coarse"] .tooth-radial-btn,
+	[data-pointer="coarse"] .perio-pocket-btn,
+	[data-pointer="coarse"] .anesthesia-dose-btn,
+	[data-pointer="coarse"] .sanpin-action-btn,
+	[data-pointer="coarse"] .chairside-action-btn,
+	[data-pointer="coarse"] .odontogram-tooth-btn,
+	[data-pointer="coarse"] .tooth-cell,
+	[data-pointer="coarse"] [data-tooth-id],
+	[data-platform="android"] .tooth-svg-wrapper,
+	[data-platform="android"] .tooth-radial-btn,
+	[data-platform="android"] .perio-pocket-btn,
+	[data-platform="android"] .anesthesia-dose-btn,
+	[data-platform="android"] .sanpin-action-btn,
+	[data-platform="android"] .chairside-action-btn,
+	[data-platform="android"] .odontogram-tooth-btn,
+	[data-platform="android"] .tooth-cell,
+	[data-platform="android"] [data-tooth-id] {
+		min-height: 44px;
+		min-width: 44px;
+		touch-action: manipulation;
+	}
+
+	[data-pointer="coarse"] .btn-primary-chairside,
+	[data-pointer="coarse"] .btn-finish-visit,
+	[data-pointer="coarse"] [data-testid="btn-complete-visit-header"],
+	[data-pointer="coarse"] [data-testid="appointment-action-complete-btn"],
+	[data-pointer="coarse"] .btn-save-diary,
+	[data-pointer="coarse"] .vde-043__btn--primary,
+	[data-pointer="coarse"] [data-testid="btn-somatic-norm-one-click"],
+	[data-pointer="coarse"] [data-testid="diary-1click-norm-btn"],
+	[data-pointer="coarse"] .btn-tender-payment,
+	[data-pointer="coarse"] [data-testid="execute-fast-checkout-btn"],
+	[data-pointer="coarse"] .btn-add-service-fast,
+	[data-platform="android"] .btn-primary-chairside,
+	[data-platform="android"] .btn-finish-visit,
+	[data-platform="android"] [data-testid="btn-complete-visit-header"],
+	[data-platform="android"] [data-testid="appointment-action-complete-btn"],
+	[data-platform="android"] .btn-save-diary,
+	[data-platform="android"] .vde-043__btn--primary,
+	[data-platform="android"] [data-testid="btn-somatic-norm-one-click"],
+	[data-platform="android"] [data-testid="diary-1click-norm-btn"],
+	[data-platform="android"] .btn-tender-payment,
+	[data-platform="android"] [data-testid="execute-fast-checkout-btn"],
+	[data-platform="android"] .btn-add-service-fast {
+		min-height: 48px;
+		min-width: 48px;
+		font-size: 14px;
+		font-weight: 600;
+		touch-action: manipulation;
+	}
+}
+
+html.mobile-touch-shell .tooth-svg-wrapper,
+html.mobile-touch-shell .tooth-radial-btn,
+html.mobile-touch-shell .perio-pocket-btn,
+html.mobile-touch-shell .anesthesia-dose-btn,
+html.mobile-touch-shell .sanpin-action-btn,
+html.mobile-touch-shell .chairside-action-btn,
+html.mobile-touch-shell .odontogram-tooth-btn,
+html.mobile-touch-shell .tooth-cell,
+html.mobile-touch-shell [data-tooth-id] {
+	min-height: 44px;
+	min-width: 44px;
 	touch-action: manipulation;
 }
 
-[data-pointer="coarse"] .btn-primary-chairside,
-[data-pointer="coarse"] .btn-finish-visit,
-[data-pointer="coarse"] [data-testid="btn-complete-visit-header"],
-[data-pointer="coarse"] [data-testid="appointment-action-complete-btn"],
-[data-pointer="coarse"] .btn-save-diary,
-[data-pointer="coarse"] .vde-043__btn--primary,
-[data-pointer="coarse"] [data-testid="btn-somatic-norm-one-click"],
-[data-pointer="coarse"] [data-testid="diary-1click-norm-btn"],
-[data-pointer="coarse"] .btn-tender-payment,
-[data-pointer="coarse"] [data-testid="execute-fast-checkout-btn"],
-[data-pointer="coarse"] .btn-add-service-fast,
-[data-platform="android"] .btn-primary-chairside,
-[data-platform="android"] .btn-finish-visit,
-[data-platform="android"] [data-testid="btn-complete-visit-header"],
-[data-platform="android"] [data-testid="appointment-action-complete-btn"],
-[data-platform="android"] .btn-save-diary,
-[data-platform="android"] .vde-043__btn--primary,
-[data-platform="android"] [data-testid="btn-somatic-norm-one-click"],
-[data-platform="android"] [data-testid="diary-1click-norm-btn"],
-[data-platform="android"] .btn-tender-payment,
-[data-platform="android"] [data-testid="execute-fast-checkout-btn"],
-[data-platform="android"] .btn-add-service-fast {
-	min-height: 48px !important;
-	min-width: 48px !important;
-	font-size: 14px !important;
+html.mobile-touch-shell .btn-primary-chairside,
+html.mobile-touch-shell .btn-finish-visit,
+html.mobile-touch-shell [data-testid="btn-complete-visit-header"],
+html.mobile-touch-shell [data-testid="appointment-action-complete-btn"],
+html.mobile-touch-shell .btn-save-diary,
+html.mobile-touch-shell .vde-043__btn--primary,
+html.mobile-touch-shell [data-testid="btn-somatic-norm-one-click"],
+html.mobile-touch-shell [data-testid="diary-1click-norm-btn"],
+html.mobile-touch-shell .btn-tender-payment,
+html.mobile-touch-shell [data-testid="execute-fast-checkout-btn"],
+html.mobile-touch-shell .btn-add-service-fast {
+	min-height: 48px;
+	min-width: 48px;
+	font-size: 14px;
 	font-weight: 600;
 	touch-action: manipulation;
 }

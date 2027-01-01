@@ -67,6 +67,7 @@ export interface GlobalToastViewProps {
 	readonly toast: ActiveToastEntry | null;
 	readonly remainingSeconds?: number | undefined;
 	readonly isModalOpen?: boolean | undefined;
+	readonly isTopModalOpen?: boolean | undefined;
 	readonly isCopilotOpen?: boolean | undefined;
 	readonly hasMobileStickyCta?: boolean | undefined;
 	readonly onDismiss?: ((id: number) => void) | undefined;
@@ -77,6 +78,7 @@ export function GlobalToastView({
 	toast,
 	remainingSeconds = 5,
 	isModalOpen = false,
+	isTopModalOpen = false,
 	isCopilotOpen = false,
 	hasMobileStickyCta = false,
 	onDismiss,
@@ -85,20 +87,23 @@ export function GlobalToastView({
 	if (!toast) return null;
 
 	const desktopPositionClass = isCopilotOpen
-		? "md:bottom-4 md:left-6 md:right-auto md:top-auto"
+		? "md:bottom-4 md:left-6 md:right-auto md:top-auto md:translate-x-0"
 		: isModalOpen
-			? "md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto"
+			? "md:bottom-4 md:right-4 md:left-auto md:top-auto md:translate-x-0"
 			: "md:bottom-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:top-auto";
-	const mobilePositionClass = isModalOpen
-		? "max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3"
-		: hasMobileStickyCta
-			? "max-md:top-auto max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))] max-md:inset-x-3"
-			: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";
+	const mobilePositionClass =
+		isModalOpen && isTopModalOpen
+			? "max-md:top-auto max-md:bottom-[max(12px,env(safe-area-inset-bottom,12px))] max-md:inset-x-3"
+			: isModalOpen
+				? "max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3"
+				: hasMobileStickyCta
+					? "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+90px+env(safe-area-inset-bottom,0px))] max-md:inset-x-3"
+					: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";
 
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
 		<div
-			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} z-[var(--z-toast,200)] flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm rounded-xl transition-all select-none font-medium pointer-events-auto`}
+			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} ${isModalOpen && isTopModalOpen ? "sa-toast--modal-top" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} z-[var(--z-toast,200)] flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm rounded-xl transition-all select-none font-medium pointer-events-auto`}
 			data-testid="global-toast"
 			role="status"
 			aria-live="polite"
@@ -147,7 +152,7 @@ export function GlobalToastView({
 				className={`shrink-0 ${toast.action ? "ml-0.5 max-md:ml-auto" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
 				leftIcon={<X size={16} className="shrink-0 text-current" />}
 				data-testid="toast-close-button"
-				aria-label="Закрыть"
+				aria-label="Закрыть уведомление"
 			/>
 		</div>
 	);
@@ -163,36 +168,57 @@ export function GlobalToast() {
 	const hasStoreDialogOpen = useClinicalDialogsStore(selectHasAnyOpenDialog);
 	const [remainingSeconds, setRemainingSeconds] = useState<number>(5);
 	const [hasDomModalOpen, setHasDomModalOpen] = useState(false);
+	const [hasTopModalOpen, setHasTopModalOpen] = useState(false);
 	const [isCopilotOpen, setIsCopilotOpen] = useState(false);
 	const [hasMobileStickyCta, setHasMobileStickyCta] = useState(false);
 	const isModalOpen = hasStoreDialogOpen || hasDomModalOpen;
 
 	useEffect(() => {
 		const checkModal = () => {
-			const hasDialog =
-				typeof document !== "undefined" &&
-				!!document.querySelector(
-					'[role="dialog"], [aria-modal="true"], .payment-modal-backdrop, .payment-modal, .modal-backdrop',
-				);
+			if (typeof document === "undefined") return;
+			const hasDialog = Boolean(
+				document.querySelector(
+					'[role="dialog"], [aria-modal="true"], [data-bottom-sheet="true"], .payment-modal-backdrop, .payment-modal, .modal-backdrop',
+				),
+			);
 			setHasDomModalOpen(hasDialog);
+			setHasTopModalOpen(
+				Boolean(document.querySelector('[data-modal-placement="top"]')),
+			);
 			setHasMobileStickyCta(
-				typeof document !== "undefined" &&
-					!!document.querySelector('[data-mobile-sticky-cta="true"]'),
+				Boolean(document.querySelector('[data-mobile-sticky-cta="true"]')),
 			);
 			setIsCopilotOpen(
-				typeof document !== "undefined" &&
-					document.body.classList.contains("copilot-studio-open"),
+				document.body.classList.contains("copilot-studio-open"),
 			);
 		};
 		checkModal();
-		const observer = new MutationObserver(checkModal);
-		observer.observe(document.body, {
+		// Split observers so high-frequency class/role toggles inside dense tables/charts never trigger full-DOM queries
+		const bodyClassObserver = new MutationObserver(() => {
+			setIsCopilotOpen(
+				document.body.classList.contains("copilot-studio-open"),
+			);
+		});
+		bodyClassObserver.observe(document.body, {
+			attributes: true,
+			attributeFilter: ["class"],
+		});
+		const dialogObserver = new MutationObserver(checkModal);
+		dialogObserver.observe(document.body, {
 			childList: true,
 			subtree: true,
 			attributes: true,
-			attributeFilter: ["role", "aria-modal", "class", "data-mobile-sticky-cta"],
+			attributeFilter: [
+				"aria-modal",
+				"data-bottom-sheet",
+				"data-mobile-sticky-cta",
+				"data-modal-placement",
+			],
 		});
-		return () => observer.disconnect();
+		return () => {
+			bodyClassObserver.disconnect();
+			dialogObserver.disconnect();
+		};
 	}, []);
 
 	useEffect(() => {
@@ -246,6 +272,7 @@ export function GlobalToast() {
 			toast={toast}
 			remainingSeconds={remainingSeconds}
 			isModalOpen={isModalOpen}
+			isTopModalOpen={hasTopModalOpen}
 			isCopilotOpen={isCopilotOpen}
 			hasMobileStickyCta={hasMobileStickyCta}
 			onDismiss={dismissToast}

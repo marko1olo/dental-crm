@@ -292,7 +292,7 @@ describe("Batch 190: Lead WA AA green, GlobalToast SSOT (0 inline/!important), f
 				hasMobileStickyCta: true,
 			}),
 		);
-		assert.equal(stickyHtml.includes("max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))]"), true);
+		assert.equal(stickyHtml.includes("max-md:bottom-[calc(var(--bottom-nav-height,68px)+90px+env(safe-area-inset-bottom,0px))]"), true);
 
 		const modalHtml = renderToStaticMarkup(
 			React.createElement(GlobalToastView, {
@@ -300,8 +300,10 @@ describe("Batch 190: Lead WA AA green, GlobalToast SSOT (0 inline/!important), f
 				isModalOpen: true,
 			}),
 		);
-		assert.equal(modalHtml.includes("md:top-2"), true);
+		assert.equal(modalHtml.includes("md:bottom-4 md:right-4 md:left-auto md:top-auto md:translate-x-0"), true);
+		assert.equal(modalHtml.includes("md:top-2"), false);
 		assert.equal(modalHtml.includes("max-md:top-[max(8px,env(safe-area-inset-top,8px))]"), true);
+		assert.equal(modalHtml.includes('aria-label="Закрыть уведомление"'), true);
 	});
 
 	it("5. Synthetic negative AST guards detect !important toast, duplicate variant, self-ref var, and #25d366 regressions", () => {

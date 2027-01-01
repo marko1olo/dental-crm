@@ -281,6 +281,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				tabIndex={-1}
 				data-testid={testId}
 				data-dente-modal-surface="true"
+				data-modal-placement={placement}
 				onClick={(event) => event.stopPropagation()}
 				className={[
 					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden focus:outline-none text-[var(--ink)]",

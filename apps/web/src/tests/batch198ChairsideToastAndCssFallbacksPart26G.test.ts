@@ -195,7 +195,7 @@ describe("Batch 198 (updated Batch 211): Live Privacy Shield CSS, fastPrintPart0
 				});
 			}
 		});
-		assert.equal(saStickyBottom, "calc(4.75rem + 82px + env(safe-area-inset-bottom, 0px))");
+		assert.equal(saStickyBottom, "calc(var(--bottom-nav-height, 68px) + 90px + env(safe-area-inset-bottom, 0px))");
 	});
 
 	it("2. fastPrintPart01..04.css eliminate all 19 legacy --line/--muted/--paper-soft/--slate-100 fallbacks", () => {

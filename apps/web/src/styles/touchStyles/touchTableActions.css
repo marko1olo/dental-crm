@@ -63,12 +63,21 @@
 	scroll-behavior: smooth;
 }
 
-[data-pointer="coarse"] .appointment-edit-button,
-[data-pointer="coarse"] .appointment-repeat-button,
-[data-pointer="coarse"] .appointment-buffer-button,
-[data-platform="android"] .appointment-edit-button,
-[data-platform="android"] .appointment-repeat-button,
-[data-platform="android"] .appointment-buffer-button {
-	min-height: 44px !important;
-	min-width: 44px !important;
+@media (max-width: 1023px) {
+	[data-pointer="coarse"] .appointment-edit-button,
+	[data-pointer="coarse"] .appointment-repeat-button,
+	[data-pointer="coarse"] .appointment-buffer-button,
+	[data-platform="android"] .appointment-edit-button,
+	[data-platform="android"] .appointment-repeat-button,
+	[data-platform="android"] .appointment-buffer-button {
+		min-height: 44px;
+		min-width: 44px;
+	}
+}
+
+html.mobile-touch-shell .appointment-edit-button,
+html.mobile-touch-shell .appointment-repeat-button,
+html.mobile-touch-shell .appointment-buffer-button {
+	min-height: 44px;
+	min-width: 44px;
 }

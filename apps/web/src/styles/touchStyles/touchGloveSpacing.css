@@ -54,16 +54,28 @@
 	}
 }
 
-[data-pointer="coarse"] .quick-chips-row,
-[data-pointer="coarse"] .dictation-quick-row,
-[data-pointer="coarse"] .clinical-button-group,
-[data-platform="android"] .quick-chips-row,
-[data-platform="android"] .dictation-quick-row,
-[data-platform="android"] .clinical-button-group {
-	gap: 8px !important;
+@media (max-width: 1023px) {
+	[data-pointer="coarse"] .quick-chips-row,
+	[data-pointer="coarse"] .dictation-quick-row,
+	[data-pointer="coarse"] .clinical-button-group,
+	[data-platform="android"] .quick-chips-row,
+	[data-platform="android"] .dictation-quick-row,
+	[data-platform="android"] .clinical-button-group {
+		gap: 8px;
+	}
+
+	[data-pointer="coarse"] .btn-group > button + button,
+	[data-platform="android"] .btn-group > button + button {
+		margin-left: 8px;
+	}
 }
 
-[data-pointer="coarse"] .btn-group > button + button,
-[data-platform="android"] .btn-group > button + button {
-	margin-left: 8px !important;
+html.mobile-touch-shell .quick-chips-row,
+html.mobile-touch-shell .dictation-quick-row,
+html.mobile-touch-shell .clinical-button-group {
+	gap: 8px;
+}
+
+html.mobile-touch-shell .btn-group > button + button {
+	margin-left: 8px;
 }

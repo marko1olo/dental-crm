@@ -28,11 +28,45 @@ export interface DenteDropdownMenuProps {
 	readonly className?: string | undefined;
 }
 
-interface DropdownRect {
+export interface DropdownRect {
 	readonly top: number;
 	readonly left: number;
 	readonly openUpward: boolean;
 	readonly insideModal: boolean;
+	readonly measuredWidth: number;
+}
+
+export interface ComputeDropdownGeometryParams {
+	readonly rect: Pick<DOMRect, "top" | "bottom" | "left" | "right">;
+	readonly viewportWidth: number;
+	readonly viewportHeight: number;
+	readonly menuWidth?: number | undefined;
+	readonly align: "start" | "end";
+	readonly insideModal: boolean;
+}
+
+export function computeDropdownGeometry({
+	rect,
+	viewportWidth,
+	viewportHeight,
+	menuWidth = 248,
+	align,
+	insideModal,
+}: ComputeDropdownGeometryParams): DropdownRect {
+	const safeWidth = Number.isFinite(menuWidth) && menuWidth > 0 ? menuWidth : 248;
+	const effectiveWidth = Math.max(160, Math.min(safeWidth, Math.max(160, viewportWidth - 16)));
+	const spaceBelow = viewportHeight - rect.bottom;
+	const openUpward = spaceBelow < 220 && rect.top > spaceBelow;
+	const rawLeft = align === "end" ? rect.right - effectiveWidth : rect.left;
+	const clampedLeft = Math.max(8, Math.min(viewportWidth - effectiveWidth - 8, rawLeft));
+
+	return {
+		top: openUpward ? Math.max(8, rect.top - 6) : Math.min(viewportHeight - 16, rect.bottom + 6),
+		left: clampedLeft,
+		openUpward,
+		insideModal,
+		measuredWidth: safeWidth,
+	};
 }
 
 /**
@@ -80,19 +114,27 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 		const wrap = triggerWrapRef.current;
 		if (!wrap) return;
 		const rect = wrap.getBoundingClientRect();
-		const menuWidth = 248;
-		const spaceBelow = window.innerHeight - rect.bottom;
-		const openUpward = spaceBelow < 220 && rect.top > spaceBelow;
-		const rawLeft = align === "end" ? rect.right - menuWidth : rect.left;
-		const clampedLeft = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rawLeft));
+		const measuredWidth = menuRef.current?.offsetWidth;
 		const insideModal = Boolean(wrap.closest("[role='dialog'], [data-dente-modal-surface]"));
 
-		setRectPos({
-			top: openUpward ? Math.max(8, rect.top - 6) : Math.min(window.innerHeight - 16, rect.bottom + 6),
-			left: clampedLeft,
-			openUpward,
+		const nextPos = computeDropdownGeometry({
+			rect,
+			viewportWidth: window.innerWidth,
+			viewportHeight: window.innerHeight,
+			menuWidth: measuredWidth && measuredWidth > 0 ? measuredWidth : 248,
+			align,
 			insideModal,
 		});
+		setRectPos((prev) =>
+			prev &&
+			prev.top === nextPos.top &&
+			prev.left === nextPos.left &&
+			prev.openUpward === nextPos.openUpward &&
+			prev.insideModal === nextPos.insideModal &&
+			prev.measuredWidth === nextPos.measuredWidth
+				? prev
+				: nextPos,
+		);
 	}, [align]);
 
 	useLayoutEffect(() => {
@@ -101,6 +143,17 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 		const firstEnabled = items.findIndex((i) => !i.disabled);
 		setActiveIndex(firstEnabled >= 0 ? firstEnabled : 0);
 	}, [isOpen, items, updateGeometry]);
+
+	// Re-clamp horizontal position once the portal menu element mounts and exposes its real offsetWidth
+	const hasMeasuredPortal = rectPos !== null;
+	useLayoutEffect(() => {
+		if (!isOpen || isMobileSheet || !hasMeasuredPortal) return;
+		const actualWidth = menuRef.current?.offsetWidth;
+		if (!actualWidth || actualWidth <= 0) return;
+		if (rectPos && actualWidth !== rectPos.measuredWidth) {
+			updateGeometry();
+		}
+	}, [hasMeasuredPortal, isMobileSheet, isOpen, rectPos, updateGeometry]);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -222,9 +275,9 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 								</span>
 							) : null}
 							<span className="min-w-0 flex-1">
-								<span className="block truncate">{item.label}</span>
+								<span className="block break-words leading-snug">{item.label}</span>
 								{item.description ? (
-									<span className="block text-xs text-[var(--ink-muted)] truncate">
+									<span className="block text-xs text-[var(--ink-muted)] break-words leading-snug">
 										{item.description}
 									</span>
 								) : null}
@@ -247,7 +300,7 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 				<div
 					role="presentation"
 					onClick={() => setOpen(false)}
-					className="dente-modal-backdrop fixed inset-0 bg-black/50 flex items-end justify-center p-0"
+					className="dente-modal-backdrop fixed inset-0 z-[var(--z-modal-popover,150)] bg-black/50 flex items-end justify-center p-0"
 				>
 					<div
 						ref={menuRef}
@@ -260,8 +313,8 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 						<div className="flex justify-center pt-3 pb-1 shrink-0" aria-hidden="true">
 							<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong)]" />
 						</div>
-						<div className="h-12 px-4 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
-							<span className="text-[15px] font-semibold text-[var(--ink)] truncate">
+						<div className="min-h-12 py-1.5 px-4 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+							<span className="text-[15px] font-semibold text-[var(--ink)] break-words leading-snug">
 								{title ?? "Действия"}
 							</span>
 							<button
@@ -298,7 +351,7 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 						.join(" ")}
 				>
 					{title ? (
-						<div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-muted)] border-b border-[var(--line)] mb-1 truncate">
+						<div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-muted)] border-b border-[var(--line)] mb-1 break-words leading-snug">
 							{title}
 						</div>
 					) : null}

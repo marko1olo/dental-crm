@@ -62,10 +62,18 @@
 	}
 }
 
-[data-pointer="coarse"] .mobile-back-to-list-btn,
-[data-pointer="coarse"] .close-btn,
-[data-platform="android"] .mobile-back-to-list-btn,
-[data-platform="android"] .close-btn {
-	min-height: 44px !important;
-	min-width: 44px !important;
+@media (max-width: 1023px) {
+	[data-pointer="coarse"] .mobile-back-to-list-btn,
+	[data-pointer="coarse"] .close-btn,
+	[data-platform="android"] .mobile-back-to-list-btn,
+	[data-platform="android"] .close-btn {
+		min-height: 44px;
+		min-width: 44px;
+	}
+}
+
+html.mobile-touch-shell .mobile-back-to-list-btn,
+html.mobile-touch-shell .close-btn {
+	min-height: 44px;
+	min-width: 44px;
 }

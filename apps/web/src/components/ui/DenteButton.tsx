@@ -1,5 +1,6 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
+import { logger } from "../../utils/logger";
 import "./uiPrimitives.css";
 
 export type DenteButtonVariant =
@@ -77,6 +78,24 @@ const BASE_DISPLAY_CLASSES: ReadonlySet<string> = new Set([
 	"inline-grid",
 ]);
 
+export interface DenteButtonAutonomyResolution {
+	readonly isAutonomous: boolean;
+	readonly effectiveDisabled: boolean;
+	readonly shouldWarnIgnoredDisabled: boolean;
+}
+
+export function resolveDenteButtonAutonomy(params: {
+	readonly variant: DenteButtonVariant;
+	readonly clinicalAutonomy?: boolean | undefined;
+	readonly disabled: boolean;
+	readonly loading: boolean;
+}): DenteButtonAutonomyResolution {
+	const isAutonomous = params.clinicalAutonomy ?? params.variant === "primary";
+	const effectiveDisabled = isAutonomous ? false : Boolean(params.disabled || params.loading);
+	const shouldWarnIgnoredDisabled = isAutonomous && params.disabled && !params.loading;
+	return { isAutonomous, effectiveDisabled, shouldWarnIgnoredDisabled };
+}
+
 /**
  * Canonical button primitive for DENTE CRM.
  * Enforces desktop density (32/36px), mobile Apple HIG targets (>=44px under max-md:),
@@ -103,8 +122,23 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 		},
 		ref,
 	) {
-		const isAutonomous = clinicalAutonomy ?? variant === "primary";
-		const effectiveDisabled = isAutonomous ? false : Boolean(disabled || loading);
+		const { effectiveDisabled, shouldWarnIgnoredDisabled } = resolveDenteButtonAutonomy({
+			variant,
+			clinicalAutonomy,
+			disabled: Boolean(disabled),
+			loading: Boolean(loading),
+		});
+		const ariaLabel = rest["aria-label"];
+
+		React.useEffect(() => {
+			if (!shouldWarnIgnoredDisabled) return;
+			if (!import.meta.env?.DEV) return;
+			logger.warn(
+				"[DenteButton] disabled={true} ignored on autonomous/primary CTA (Mandate 8e). Pass loading={true} for in-flight guard or clinicalAutonomy={false} only when strictly non-clinical.",
+				{ variant, label: typeof children === "string" ? children : (ariaLabel ?? variant) },
+			);
+		}, [shouldWarnIgnoredDisabled, variant, children, ariaLabel]);
+
 		const isIconOnly = children === undefined || children === null || children === false;
 		const iconSlotClass = `inline-flex items-center justify-center shrink-0 text-current [&>svg]:shrink-0 ${ICON_SIZE_CLASSES[size]}`;
 
@@ -125,9 +159,9 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 					? MULTILINE_SIZE_CLASSES[size]
 					: SIZE_CLASSES[size];
 
-		const hasExplicitBaseDisplay =
-			className.length > 0 &&
-			className.split(/\s+/).some((cls) => BASE_DISPLAY_CLASSES.has(cls));
+		const classTokens = className.length > 0 ? className.split(/\s+/) : [];
+		const hasExplicitBaseDisplay = classTokens.some((cls) => BASE_DISPLAY_CLASSES.has(cls));
+		const isSrOnly = classTokens.includes("sr-only");
 
 		return (
 			<button
@@ -166,7 +200,9 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 								? "inline-flex items-center justify-center leading-none"
 								: multiline
 									? "w-full min-w-0 whitespace-normal text-left"
-									: "truncate"
+									: isSrOnly
+										? "truncate"
+										: "whitespace-nowrap"
 						}
 					>
 						{children}

@@ -61,9 +61,24 @@ describe('GlobalToast (Mobile & Desktop UX Constraints)', () => {
 				isModalOpen={true}
 			/>,
 		);
-		assert.ok(modalHtml.includes('md:top-2'), 'Desktop modal toast sits above 88dvh modal header');
-		assert.ok(modalHtml.includes('max-md:top-[max(8px,env(safe-area-inset-top,8px))]'), 'Mobile modal toast sits above bottom sheet');
+		assert.ok(modalHtml.includes('md:bottom-4 md:right-4 md:left-auto md:top-auto md:translate-x-0'), 'Desktop modal toast sits in bottom-right corner clear of modal header and [X]');
+		assert.equal(modalHtml.includes('md:top-2'), false, 'Desktop modal toast must not overlap modal header');
+		assert.ok(modalHtml.includes('max-md:top-[max(8px,env(safe-area-inset-top,8px))]'), 'Mobile bottom-sheet modal toast sits above sheet');
 		assert.equal(modalHtml.includes('sm:top-4'), false, 'Legacy sm:top-4 class must stay removed');
+		assert.ok(modalHtml.includes('aria-label="Закрыть уведомление"'), 'Toast close button must name its object');
+
+		const topModalHtml = renderToString(
+			<GlobalToastView
+				toast={{ id: 47, text: 'Не удалось применить фильтр', type: 'error', duration: 4000 }}
+				isModalOpen={true}
+				isTopModalOpen={true}
+			/>,
+		);
+		assert.ok(topModalHtml.includes('sa-toast--modal-top'), 'Top-placed mobile modal toast must tag sa-toast--modal-top');
+		assert.ok(
+			topModalHtml.includes('max-md:top-auto max-md:bottom-[max(12px,env(safe-area-inset-bottom,12px))]'),
+			'Top-placed mobile modal toast must move below modal to avoid covering [X]',
+		);
 
 		const stickyHtml = renderToString(
 			<GlobalToastView
@@ -73,8 +88,8 @@ describe('GlobalToast (Mobile & Desktop UX Constraints)', () => {
 			/>,
 		);
 		assert.ok(
-			stickyHtml.includes('max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))]'),
-			'Mobile toast must clear sticky bottom CTA above tab bar with >=12px gap',
+			stickyHtml.includes('max-md:bottom-[calc(var(--bottom-nav-height,68px)+90px+env(safe-area-inset-bottom,0px))]'),
+			'Mobile toast must clear sticky bottom CTA using --bottom-nav-height SSOT (158px clearance)',
 		);
 		assert.ok(
 			stickyHtml.includes('max-md:basis-[calc(100%-60px)]'),

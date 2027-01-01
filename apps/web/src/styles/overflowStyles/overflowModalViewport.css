@@ -11,74 +11,76 @@
 .app-shell.dente-redesign .workspace > *,
 .workspace > #finance,
 .workspace > .finance-panel {
-	animation: none !important;
-	transform: none !important;
-	contain: none !important;
-	perspective: none !important;
-	filter: none !important;
-	backdrop-filter: none !important;
+	animation: none;
+	transform: none;
+	contain: none;
+	perspective: none;
+	filter: none;
+	backdrop-filter: none;
 }
 
 #payment-capture,
 .payment-capture {
-	padding-bottom: 8.5rem !important;
+	padding-bottom: 8.5rem;
 }
 
 @media (min-width: 640px) {
 	#payment-capture,
 	.payment-capture {
-		padding-bottom: 8.5rem !important;
+		padding-bottom: 8.5rem;
 	}
 }
 
 #payment-checkout-bar,
 .payment-checkout-bar {
-	position: fixed !important;
+	position: fixed;
 	bottom: 0;
-	left: var(--sidebar-width, 200px) !important;
-	right: 0 !important;
-	width: auto !important;
-	z-index: 50 !important;
-	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15) !important;
-	background: var(--paper-strong, var(--paper, #ffffff)) !important;
-	max-width: 100% !important;
-	box-sizing: border-box !important;
+	inset-inline-start: var(--sidebar-width, 200px);
+	inset-inline-end: 0;
+	width: auto;
+	z-index: 50;
+	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+	background: var(--paper-strong, var(--paper, #ffffff));
+	max-width: 100%;
+	box-sizing: border-box;
 }
 
 .payment-checkout-bar .payment-actions {
-	display: flex !important;
-	align-items: center !important;
-	justify-content: flex-end !important;
-	gap: 6px !important;
-	min-width: 0 !important;
-	flex-shrink: 1 !important;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	min-width: 0;
+	flex-shrink: 1;
 }
 
 @media (max-width: 1200px) {
 	.payment-checkout-bar .payment-total-due-banner {
-		min-width: 0 !important;
-		padding-left: 6px !important;
-		padding-right: 6px !important;
+		min-width: 0;
+		padding-inline-start: 6px;
+		padding-inline-end: 6px;
 	}
 	.payment-checkout-bar .payment-actions button {
-		padding-left: 8px !important;
-		padding-right: 8px !important;
+		padding-inline-start: 8px;
+		padding-inline-end: 8px;
 	}
 }
 
 @media (max-width: 1024px) {
 	#payment-checkout-bar,
 	.payment-checkout-bar {
-		left: var(--sidebar-width, 190px) !important;
+		inset-inline-start: var(--sidebar-width, 190px);
+		inset-inline-end: 0;
 	}
 }
 
 @media (max-width: 767px) {
 	#payment-checkout-bar,
 	.payment-checkout-bar {
-		left: 0 !important;
+		inset-inline-start: 0;
+		inset-inline-end: 0;
 		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
-		z-index: 45 !important;
+		z-index: 45;
 	}
 }
 

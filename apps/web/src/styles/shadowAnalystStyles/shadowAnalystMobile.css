@@ -33,7 +33,7 @@
 	body:has([data-testid="schedule-mobile-new-booking-btn"]) .sa-toast,
 	body:has([data-testid="shift-mobile-primary-cta"]) .sa-toast {
 		top: auto;
-		bottom: calc(4.75rem + 82px + env(safe-area-inset-bottom, 0px));
+		bottom: calc(var(--bottom-nav-height, 68px) + 90px + env(safe-area-inset-bottom, 0px));
 	}
 
 	/* When a modal bottom sheet is open, place toast in the free top strip above the sheet */
@@ -44,6 +44,17 @@
 	body:has(.payment-modal) .sa-toast {
 		top: max(8px, env(safe-area-inset-top, 8px));
 		bottom: auto;
+		left: 12px;
+		right: 12px;
+		max-width: calc(100vw - 24px);
+		z-index: var(--z-toast, 200);
+	}
+
+	/* When a top-placed modal is open on mobile, keep toast in the free bottom strip clear of header [X] */
+	.sa-toast--modal-top,
+	body:has([data-modal-placement="top"]) .sa-toast {
+		top: auto;
+		bottom: max(12px, env(safe-area-inset-bottom, 12px));
 		left: 12px;
 		right: 12px;
 		max-width: calc(100vw - 24px);
@@ -90,21 +101,21 @@
 		bottom: calc(56dvh + 12px);
 	}
 }
-/* Position toast safely when modals or dialogs are active on desktop (never cover Primary CTA, secondary actions, or header [X]) */
+/* Position toast safely when modals or dialogs are active on desktop (bottom-right corner clears modal header, headerActions, and centered footer) */
 @media (min-width: 768px) {
 	body:where(:not(.copilot-studio-open)):has([role="dialog"]) .sa-toast,
 	body:where(:not(.copilot-studio-open)):has([aria-modal="true"]) .sa-toast,
 	body:where(:not(.copilot-studio-open)):has(.payment-modal-backdrop) .sa-toast,
 	body:where(:not(.copilot-studio-open)):has(.payment-modal) .sa-toast,
 	body:where(:not(.copilot-studio-open)) .sa-toast--modal-active {
-		top: 8px;
-		bottom: auto;
-		left: 50%;
-		right: auto;
+		top: auto;
+		bottom: 16px;
+		left: auto;
+		right: 16px;
 		transform: none;
-		translate: -50% 0;
-		max-width: min(680px, calc(100vw - 32px));
-		padding: 6px 14px;
+		translate: none;
+		max-width: min(28rem, calc(100vw - 32px));
+		padding: 10px 14px;
 		max-height: none;
 		overflow: visible;
 		z-index: var(--z-toast, 200);

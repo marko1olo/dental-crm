@@ -6,17 +6,8 @@
    - GPU-only animations disabled on .low-spec-mode and prefers-reduced-motion
    ========================================================================== */
 
-:root {
-	--z-sticky: 20;
-	--z-topbar: 30;
-	--z-popover: 40;
-	--z-sheet: 50;
-	--z-studio: 100;
-	--z-modal-popover: 150;
-	--z-toast: 200;
-}
-
-@layer tokens, theme, base, legacy, components, utilities, overrides;
+/* Канонический 6-слойный порядок DAG (SSOT токенов --z-* — styles/layers/01-tokens.css) */
+@layer tokens, base, legacy, components, utilities, overrides;
 
 @layer components {
 	.dente-money {

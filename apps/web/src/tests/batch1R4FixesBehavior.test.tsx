@@ -196,8 +196,8 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 			}),
 		);
 		assert.ok(
-			liftedToastHtml.includes("max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))]"),
-			"Mobile toast must lift above sticky CTA with air gap when mounted",
+			liftedToastHtml.includes("max-md:bottom-[calc(var(--bottom-nav-height,68px)+90px+env(safe-area-inset-bottom,0px))]"),
+			"Mobile toast must lift above sticky CTA using --bottom-nav-height SSOT (158px clearance)",
 		);
 	});
 
@@ -505,9 +505,10 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 			}),
 		);
 		assert.ok(
-			desktopModalToastHtml.includes("md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto"),
-			"Desktop modal toast must sit in top 0..54px backdrop strip above 88dvh modal header and clear of h-16 footer CTA",
+			desktopModalToastHtml.includes("md:bottom-4 md:right-4 md:left-auto md:top-auto md:translate-x-0"),
+			"Desktop modal toast must sit in bottom-right corner clear of modal h-14 header, headerActions, and [X]",
 		);
+		assert.equal(desktopModalToastHtml.includes("md:top-2"), false, "Desktop modal toast must not overlap modal header");
 		assert.equal(desktopModalToastHtml.includes("md:bottom-5"), false, "Desktop modal toast must not overlap wide studio modal footer CTA");
 		assert.equal(desktopModalToastHtml.includes("sm:top-4"), false, "Desktop modal toast must not overlap modal h-14 header");
 		assert.equal(desktopModalToastHtml.includes("sm:right-4"), false, "Desktop modal toast must not anchor to top-right over [X]");
