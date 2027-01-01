@@ -1,4 +1,7 @@
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import { DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
@@ -10,6 +13,8 @@ export interface PaymentInvoiceDocumentFormProps {
 	clinicBankDetails?: string | null | undefined;
 	totalRubFormatted?: string | null | undefined;
 	serviceLinesCount?: number | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 /**
@@ -22,9 +27,25 @@ export const PaymentInvoiceDocumentForm = React.memo(
 		documentPatientPhone,
 		documentPatientEmail,
 		clinicBankDetails,
-		totalRubFormatted = "0 ₽",
+		totalRubFormatted,
 		serviceLinesCount = 0,
+		currencyCode,
+		locale,
 	}: PaymentInvoiceDocumentFormProps) {
+		const clinicLocale = useClinicLocale();
+		const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+		const effectiveLocale =
+			locale ??
+			(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+				? undefined
+				: clinicLocale.staffUiLocale);
+		const resolvedTotalFormatted =
+			totalRubFormatted ??
+			formatMinorDisplayMoney(0n, {
+				currencyCode: effectiveCurrency,
+				...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+				...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+			});
 		const paymentInvoiceNumber = useDocumentStore(
 			(state) => state.paymentInvoiceNumber,
 		);
@@ -192,7 +213,7 @@ export const PaymentInvoiceDocumentForm = React.memo(
 					rows={2}
 				/>
 				<p className="small">
-					Сумма из плана лечения: {totalRubFormatted}. Строк услуг:{" "}
+					Сумма из плана лечения: {resolvedTotalFormatted}. Строк услуг:{" "}
 					{serviceLinesCount}.
 				</p>
 				<DenteCheckbox

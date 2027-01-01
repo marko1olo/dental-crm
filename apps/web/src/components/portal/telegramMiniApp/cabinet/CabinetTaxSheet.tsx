@@ -7,8 +7,10 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
-import { generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
+import { generateQrCodeSvg, sanitizeSignatureSvg, type WorldCurrencyCode } from "@dental/shared";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
@@ -53,6 +55,8 @@ export interface CabinetTaxSheetProps {
 	readonly clinicTimezone?: string | undefined;
 	readonly onDownloadTaxCert: () => void;
 	readonly onTriggerHaptic?: (style?: "light" | "medium" | "heavy") => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
@@ -85,10 +89,31 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 	clinicTimezone,
 	onDownloadTaxCert,
 	onTriggerHaptic,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	};
+	const rfLimitFormatted = formatMajorDisplayMoney(150000, {
+		currencyCode: "RUB",
+		locale: "ru-RU",
+		trimWholeFraction: true,
+	});
 	const clinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const certNum = certificateNumber || `СПР-${taxYear}/${payerInn ? payerInn.slice(-4) : "001"}`;
-	const certDate = issueDate || new Date().toLocaleDateString("ru-RU", { timeZone: clinicTz });
+	const certDate =
+		issueDate ||
+		new Date().toLocaleDateString(effectiveLocale ?? "ru-RU", { timeZone: clinicTz });
 	const availableTaxYears = useMemo(() => {
 		const currentYear = getClinicWallClockParts(new Date(), clinicTz).year;
 		const baseYears = [currentYear, currentYear - 1, currentYear - 2];
@@ -233,7 +258,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									{
 										value: "1",
 										label: "Код 1 — Медицинские услуги",
-										description: "Терапия, эндодонтия, гигиена (лимит 150 000 ₽)",
+										description: `Терапия, эндодонтия, гигиена (лимит ${rfLimitFormatted})`,
 									},
 									{
 										value: "2",
@@ -255,7 +280,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									Расчётная сумма вычета:
 								</span>
 								<span className="dente-money font-bold text-[var(--primary-text)] text-sm font-sans tabular-nums">
-									+{calculatedDeduction.toLocaleString("ru-RU")} ₽
+									+{formatMajorDisplayMoney(calculatedDeduction, moneyOpts)}
 								</span>
 							</div>
 
@@ -317,7 +342,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									<div className="flex justify-between pt-1 border-t border-[var(--line)]">
 										<span className="text-[var(--ink)] font-bold">Сумма расходов:</span>
 										<span className="dente-money font-bold text-[var(--ink)] font-sans tabular-nums">
-											{totalYearExpense.toLocaleString("ru-RU")} ₽
+											{formatMajorDisplayMoney(totalYearExpense, moneyOpts)}
 										</span>
 									</div>
 								</div>

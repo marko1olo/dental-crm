@@ -12,13 +12,17 @@ import {
 	calculateMarketingRomiSummary,
 	aggregateCrmMarketingMetrics,
 	generateUuidV7,
-	rublesToKopecks,
-	formatKopecksToRub,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
 import { formatAppointmentsCount } from "./MarketingRomiKpiStrip.js";
 import { logger } from "../../utils/logger.js";
 import {
-	parseNonNegativeRublesDraft,
 	parseStrictFiniteNumber,
 } from "../../utils/strictNumberParsing.js";
 import { isPlainRecord } from "../../lib/apiResponseHandler.js";
@@ -145,7 +149,15 @@ function extractCrmDataset(dashboard: ReturnType<typeof useAppStore.getState>["d
 	return { patients, appointments, payments, communicationEvents };
 }
 
-export function useMarketingRomiChannels() {
+export interface UseMarketingRomiChannelsOptions {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
+export function useMarketingRomiChannels(options?: UseMarketingRomiChannelsOptions) {
+	const resolvedCurrency: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const resolvedLocale = options?.locale;
+	const inputMeta = getCurrencyInputMeta(resolvedCurrency);
 	const dashboard = useAppStore((s) => s.dashboard);
 	const [channels, setChannels] = useState<AdvertisingChannelInput[]>(() => {
 		if (isDemoShowcaseMode()) return [...DEFAULT_DENTE_CHANNELS];
@@ -201,14 +213,14 @@ export function useMarketingRomiChannels() {
 			let nextCount: number | null = null;
 
 			if (field === "spent" || field === "revenue") {
-				const parsed = parseNonNegativeRublesDraft(rawValue);
+				const parsed = parseNonNegativeMajorDraft(rawValue, resolvedCurrency);
 				if (parsed.kind === "invalid") {
 					if (notifyOnInvalid) {
-						showToast("Введите сумму цифрами, например 15 000 или 1 250,50.", "warning");
+						showToast(`Введите сумму цифрами, например ${inputMeta.example}.`, "warning");
 					}
 					return false;
 				}
-				nextKopecks = parsed.kind === "valid" ? Number(parsed.kopecks) : 0;
+				nextKopecks = parsed.kind === "valid" ? Number(parsed.minorUnits) : 0;
 			} else if (rawValue.trim() === "") {
 				nextCount = 0;
 			} else {
@@ -234,7 +246,7 @@ export function useMarketingRomiChannels() {
 			persistChannels(updated);
 			return true;
 		},
-		[channels, persistChannels],
+		[channels, inputMeta.example, persistChannels, resolvedCurrency],
 	);
 
 	const getInputValue = useCallback(
@@ -313,10 +325,32 @@ export function useMarketingRomiChannels() {
 			});
 		const totalPatients = aggregated.reduce((acc, c) => acc + (c.primaryPatientsCount || 0), 0);
 		const totalRevKopecks = aggregated.reduce((acc, c) => acc + (c.revenueKopecks || 0), 0);
+		const totalPatientsLabel = formatPlural("ru-RU", dataset.patients.length, {
+			one: "{count} пациент",
+			few: "{count} пациента",
+			many: "{count} пациентов",
+			other: "{count} пациентов",
+		});
+		const primaryLabel = formatPlural("ru-RU", totalPatients, {
+			one: "{count} первичный",
+			few: "{count} первичных",
+			many: "{count} первичных",
+			other: "{count} первичных",
+		});
+		const paymentsLabel = formatPlural("ru-RU", dataset.payments.length, {
+			one: "{count} оплата",
+			few: "{count} оплаты",
+			many: "{count} оплат",
+			other: "{count} оплат",
+		});
 		setSyncMessage(
-			`Синхронизировано с базой клиники: учтено ${dataset.patients.length} пациентов (${totalPatients} первичных), ${formatAppointmentsCount(dataset.appointments.length)}, ${dataset.payments.length} оплат (выручка ${formatKopecksToRub(totalRevKopecks)})`,
+			`Синхронизировано с базой клиники: учтено ${totalPatientsLabel} (${primaryLabel}), ${formatAppointmentsCount(dataset.appointments.length)}, ${paymentsLabel} (выручка ${formatMinorDisplayMoney(totalRevKopecks, {
+				currencyCode: resolvedCurrency,
+				...(resolvedLocale !== undefined ? { locale: resolvedLocale } : {}),
+				...(resolvedCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+			})})`,
 		);
-	}, [dashboard, channels]);
+	}, [dashboard, channels, resolvedCurrency, resolvedLocale]);
 
 	const handleSaveNewChannel = useCallback(
 		(newEntry: AdvertisingChannelInput) => persistChannels([...channels, newEntry]),

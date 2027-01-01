@@ -5,6 +5,8 @@
 
 import { ArrowRight, History } from "lucide-react";
 import React, { useEffect, useId, useState } from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { useLeadsStore, type LeadStatus } from "../../store/leadsStore";
@@ -35,6 +37,8 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
 	borderColor = "var(--line)",
 }) => {
 	const formId = useId();
+	const clinicLocale = useClinicLocale();
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const fetchLeadStageHistory = useLeadsStore((s) => s.fetchLeadStageHistory);
 	const transitionLeadStage = useLeadsStore((s) => s.transitionLeadStage);
 	const stageHistory = useLeadsStore((s) =>
@@ -201,12 +205,16 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
 								const toStage = typeof entry.toStage === "string" ? entry.toStage : "—";
 								const createdAt =
 									typeof entry.createdAt === "string"
-										? new Date(entry.createdAt).toLocaleString("ru-RU", {
-												day: "2-digit",
-												month: "2-digit",
-												hour: "2-digit",
-												minute: "2-digit",
-											})
+										? new Date(entry.createdAt).toLocaleString(
+												clinicLocale.staffUiLocale,
+												{
+													timeZone: clinicTimezone,
+													day: "2-digit",
+													month: "2-digit",
+													hour: "2-digit",
+													minute: "2-digit",
+												},
+											)
 										: "";
 								return (
 									<div

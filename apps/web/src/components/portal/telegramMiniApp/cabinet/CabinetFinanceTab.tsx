@@ -1,5 +1,8 @@
 import React, { memo } from "react";
+import { getCurrencySpec, type WorldCurrencyCode } from "@dental/shared";
 import { Gift, Share2 } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui/DenteButton";
 
 export interface CabinetFinanceTabProps {
@@ -7,6 +10,8 @@ export interface CabinetFinanceTabProps {
 	readonly depositBalance: number;
 	readonly isDemo: boolean;
 	readonly onShareReferral?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
@@ -14,7 +19,29 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 	depositBalance,
 	isDemo,
 	onShareReferral,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	};
+	const fmt = (amount: number) => formatMajorDisplayMoney(amount, moneyOpts);
+	const fmtPlain = (amount: number) =>
+		effectiveCurrency === "RUB" ? fmt(amount).replace(/\u00a0/g, " ") : fmt(amount);
+	const intlCount = new Intl.NumberFormat(
+		effectiveLocale ?? getCurrencySpec(effectiveCurrency).defaultLocale,
+	);
+	const giftLabel = fmtPlain(1000);
+
 	return (
 		<main className="tg-tab-content pb-24">
 			<div className="tg-section-header">
@@ -30,31 +57,35 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 			<div className="tg-finance-balance-card">
 				<div className="flex justify-between items-center mb-2">
 					<span className="text-xs text-[var(--tg-text-muted)]">Бонусный счёт DENTE</span>
-					<span className="text-xs font-bold text-[var(--primary-text)]">1 бонус = 1 рубль</span>
+					<span className="text-xs font-bold text-[var(--primary-text)]">
+						{effectiveCurrency === "RUB"
+							? "1 бонус = 1 рубль"
+							: `1 бонус = 1 ${getCurrencySpec(effectiveCurrency).symbol}`}
+					</span>
 				</div>
 				<div className="text-3xl font-black text-[var(--tg-text)]">
-					{bonusBalance.toLocaleString("ru-RU")} ₽
+					{fmt(bonusBalance)}
 				</div>
 
 				<div className="mt-4 pt-3 border-t border-[var(--tg-border)] flex justify-between items-center text-xs">
 					<span className="text-[var(--tg-text-muted)]">Депозит клиники (аванс):</span>
-					<span className="font-bold text-[var(--tg-text)]">{depositBalance.toLocaleString("ru-RU")} ₽</span>
+					<span className="font-bold text-[var(--tg-text)]">{fmt(depositBalance)}</span>
 				</div>
 			</div>
 
-			{/* Карточка акции «Подари другу 1 000 ₽» */}
+			{/* Карточка акции приглашения друга */}
 			<div className="tg-referral-card">
 				<div className="flex items-center gap-2 mb-2">
 					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold">
 						<Gift size={16} aria-hidden="true" />
 					</div>
 					<div>
-						<div className="text-sm font-bold text-[var(--tg-text)]">Подари другу 1 000 ₽</div>
+						<div className="text-sm font-bold text-[var(--tg-text)]">{`Подари другу ${giftLabel}`}</div>
 						<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов себе на счёт</div>
 					</div>
 				</div>
 				<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
-					Ваш друг получит персональный сертификат на 1 000 ₽ на первый визит или комплексную чистку, а вы — 500 бонусов DENTE сразу после его записи.
+					{`Ваш друг получит персональный сертификат на ${giftLabel} на первый визит или комплексную чистку, а вы — 500 бонусов DENTE сразу после его записи.`}
 				</p>
 				{onShareReferral ? (
 					<DenteButton
@@ -83,26 +114,26 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 					<div className="space-y-3">
 						<div className="flex justify-between items-center text-xs pb-2 border-b border-[var(--tg-border)]">
 							<div>
-								<div className="font-bold text-[var(--tg-text)]">+1 250 ₽ — Кэшбэк 5% за профгигиену</div>
+								<div className="font-bold text-[var(--tg-text)]">{`+${fmtPlain(1250)} — Кэшбэк 5% за профгигиену`}</div>
 								<div className="text-[11px] text-[var(--tg-text-muted)]">28 сентября 2026</div>
 							</div>
-							<span className="text-xs font-bold text-[var(--ok-fg)]">+1 250</span>
+							<span className="text-xs font-bold text-[var(--ok-fg)]">{`+${intlCount.format(1250)}`}</span>
 						</div>
 
 						<div className="flex justify-between items-center text-xs pb-2 border-b border-[var(--tg-border)]">
 							<div>
-								<div className="font-bold text-[var(--tg-text)]">+500 ₽ — Бонус за друга (Михаил)</div>
+								<div className="font-bold text-[var(--tg-text)]">{`+${fmtPlain(500)} — Бонус за друга (Михаил)`}</div>
 								<div className="text-[11px] text-[var(--tg-text-muted)]">14 сентября 2026</div>
 							</div>
-							<span className="text-xs font-bold text-[var(--ok-fg)]">+500</span>
+							<span className="text-xs font-bold text-[var(--ok-fg)]">{`+${intlCount.format(500)}`}</span>
 						</div>
 
 						<div className="flex justify-between items-center text-xs pb-2 border-b border-[var(--tg-border)]">
 							<div>
-								<div className="font-bold text-[var(--tg-text)]">+1 000 ₽ — Приветственный бонус</div>
+								<div className="font-bold text-[var(--tg-text)]">{`+${fmtPlain(1000)} — Приветственный бонус`}</div>
 								<div className="text-[11px] text-[var(--tg-text-muted)]">01 сентября 2026</div>
 							</div>
-							<span className="text-xs font-bold text-[var(--ok-fg)]">+1 000</span>
+							<span className="text-xs font-bold text-[var(--ok-fg)]">{`+${intlCount.format(1000)}`}</span>
 						</div>
 					</div>
 				) : (

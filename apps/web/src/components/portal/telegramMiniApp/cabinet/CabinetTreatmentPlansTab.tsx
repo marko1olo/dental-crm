@@ -1,6 +1,11 @@
 import React, { memo } from "react";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { getCurrencySpec, majorToMinorUnits, type WorldCurrencyCode } from "@dental/shared";
 import { CheckCircle2, Clock, FileText, Sparkles } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui/DenteButton";
 
 export interface TreatmentStage {
@@ -23,21 +28,48 @@ export interface CabinetTreatmentPlansTabProps {
 	readonly plans?: readonly PatientTreatmentPlan[];
 	readonly onApprovePlan?: (planId: string) => void;
 	readonly onTriggerHaptic?: (style?: "light" | "medium" | "heavy") => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-function computePlanFinanceMetrics(plan: PatientTreatmentPlan) {
-	const totalKop = rublesToKopecks(plan.totalCostRub);
-	const paidKop = rublesToKopecks(plan.paidCostRub);
-	const remainingRub = kopecksToRubles(Math.max(0, totalKop - paidKop));
-	const progressPercent = totalKop > 0 ? Math.min(100, Math.round((paidKop * 1000) / totalKop / 10)) : 0;
-	return { remainingRub, progressPercent };
+function toExactMinorUnits(amount: number, currencyCode: WorldCurrencyCode): bigint {
+	if (!Number.isFinite(amount)) return 0n;
+	const spec = getCurrencySpec(currencyCode);
+	return majorToMinorUnits(amount.toFixed(spec.minorUnitDigits), currencyCode);
+}
+
+function computePlanFinanceMetrics(plan: PatientTreatmentPlan, currencyCode: WorldCurrencyCode) {
+	const totalMinor = toExactMinorUnits(plan.totalCostRub, currencyCode);
+	const paidMinor = toExactMinorUnits(plan.paidCostRub, currencyCode);
+	const remainingMinor = totalMinor > paidMinor ? totalMinor - paidMinor : 0n;
+	const progressPercent =
+		totalMinor > 0n
+			? Math.min(100, Number((paidMinor * 100n + totalMinor / 2n) / totalMinor))
+			: 0;
+	return { remainingMinor, progressPercent };
 }
 
 export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> = memo(({
 	plans = [],
 	onApprovePlan,
 	onTriggerHaptic,
-}) => (
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	};
+
+	return (
 	<main className="tg-tab-content pb-24">
 		<div className="tg-section-header">
 			<div>
@@ -55,7 +87,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 		) : (
 			<div className="tg-card-list">
 				{plans.map((plan) => {
-					const { remainingRub, progressPercent } = computePlanFinanceMetrics(plan);
+					const { remainingMinor, progressPercent } = computePlanFinanceMetrics(plan, effectiveCurrency);
 					const badgeCls = plan.status === "approved" ? "tg-badge-confirmed" : plan.status === "completed" ? "tg-badge-completed" : "tg-badge-pending";
 					const badgeText = plan.status === "approved" ? "Согласован" : plan.status === "completed" ? "Завершён" : "На согласовании";
 
@@ -69,7 +101,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 							<div>
 								<div className="flex justify-between text-xs text-[var(--ink-muted)] mb-1">
 									<span>Выполнено: {progressPercent}%</span>
-									<span className="dente-money font-sans tracking-tight tabular-nums">Остаток: {remainingRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="dente-money font-sans tracking-tight tabular-nums">Остаток: {formatMinorDisplayMoney(remainingMinor, moneyOpts)}</span>
 								</div>
 								<div className="w-full h-2 bg-[var(--paper-soft)] rounded-full overflow-hidden">
 									<div className="h-full bg-[var(--primary)] rounded-full transition-all" style={{ width: `${progressPercent}%` }} />
@@ -89,7 +121,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 											)}
 											<span className="text-[var(--ink)]">{stage.title}</span>
 										</div>
-										<span className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-[var(--ink-muted)]">{stage.costRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-[var(--ink-muted)]">{formatMajorDisplayMoney(stage.costRub, moneyOpts)}</span>
 									</div>
 								))}
 							</div>
@@ -115,6 +147,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 			</div>
 		)}
 	</main>
-));
+	);
+});
 
 CabinetTreatmentPlansTab.displayName = "CabinetTreatmentPlansTab";

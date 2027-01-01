@@ -5,7 +5,10 @@
  */
 
 import React from "react";
+import { getCurrencySpec, type WorldCurrencyCode } from "@dental/shared";
 import { RotateCcw } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import { MARKETING_CHANNELS } from "./funnelTypes/marketingChannelData";
 import type {
 	CanonicalMarketingChannelKey,
@@ -22,6 +25,8 @@ export interface FunnelBudgetAdjusterProps {
 		valueStr: string,
 	) => void;
 	readonly onResetBudgets: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
@@ -29,7 +34,23 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 	customSpends,
 	onBudgetChange,
 	onResetBudgets,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const resolvedIntlLocale =
+		effectiveLocale ?? getCurrencySpec(effectiveCurrency).defaultLocale;
+	const numberFmt = new Intl.NumberFormat(resolvedIntlLocale, {
+		maximumFractionDigits: inputMeta.minorUnitDigits,
+	});
+
 	if (!isOpen) return null;
 
 	return (
@@ -40,7 +61,7 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 			<div className="flex items-center justify-between gap-2">
 				<div>
 					<h3 className="text-xs font-bold text-[var(--ink)] m-0">
-						Рекламные бюджеты каналов (руб/мес)
+						{`Рекламные бюджеты каналов (${inputMeta.symbol}/мес)`}
 					</h3>
 					<p className="text-[11px] text-[var(--ink-muted)] m-0">
 						Задайте фактические расходы на рекламу для расчёта стоимости привлечения (CAC) и окупаемости (ROMI).
@@ -79,11 +100,11 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 							<DenteInput
 								id={`budget-${ch.key}`}
 								type="text"
-								inputMode="numeric"
-								value={spend > 0 ? spend.toLocaleString("ru-RU") : "0"}
+								inputMode={inputMeta.inputMode}
+								value={spend > 0 ? numberFmt.format(spend) : "0"}
 								onChange={(e) => onBudgetChange(ch.key, e.target.value)}
-								rightSlot={<span className="text-[11px] text-[var(--ink-muted)]">₽</span>}
-								placeholder="0"
+								rightSlot={<span className="text-[11px] text-[var(--ink-muted)]">{inputMeta.symbol}</span>}
+								placeholder={inputMeta.placeholder}
 								className="font-semibold"
 							/>
 						</div>

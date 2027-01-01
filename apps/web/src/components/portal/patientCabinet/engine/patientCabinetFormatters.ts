@@ -1,3 +1,4 @@
+import type { WorldCurrencyCode } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
@@ -5,6 +6,11 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { activeStaffUiLocaleState } from "../../../../i18n/activeLocaleState.js";
+import {
+	formatMajorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../../../i18n/formatDisplayMoney.js";
 
 export function resolvePortalClinicTimeZone(clinicTimezone?: string | null): string {
 	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
@@ -51,9 +57,24 @@ export interface WarrantyDaysCalculation {
 	readonly labelRu: string;
 }
 
-export function formatRubles(rub: number): string {
-	const whole = Math.round(rub);
-	return whole.toLocaleString("ru-RU") + "\u00A0₽";
+export function formatRubles(
+	rub: number,
+	optionsOrCurrency?: FormatDisplayMoneyOptions | WorldCurrencyCode,
+	locale?: string,
+): string {
+	const opts: FormatDisplayMoneyOptions =
+		typeof optionsOrCurrency === "string"
+			? { currencyCode: optionsOrCurrency, ...(locale !== undefined ? { locale } : {}) }
+			: optionsOrCurrency ?? {};
+	const currencyCode: WorldCurrencyCode =
+		opts.currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+	return formatMajorDisplayMoney(rub, {
+		...opts,
+		currencyCode,
+		...(currencyCode === "RUB" && opts.displayFractionDigits === undefined && opts.trimWholeFraction === undefined
+			? { trimWholeFraction: true }
+			: {}),
+	});
 }
 
 export { formatKopecksToRub } from "@dental/shared";

@@ -5,7 +5,13 @@
 
 import React from "react";
 import { Trash2 } from "lucide-react";
-import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
+import {
+	type AdvertisingChannelMetric,
+	minorToMajorNumber,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteBadge } from "../ui/DenteBadge";
@@ -18,6 +24,8 @@ export interface MarketingRomiMobileCardProps {
 	readonly onInputChange: (id: string, field: RomiFieldKey, val: string) => void;
 	readonly onInputBlur: (id: string, field: RomiFieldKey) => void;
 	readonly onRemoveChannel: (id: string) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export function MarketingRomiMobileCard({
@@ -26,10 +34,24 @@ export function MarketingRomiMobileCard({
 	onInputChange,
 	onInputBlur,
 	onRemoveChannel,
+	currencyCode,
+	locale,
 }: MarketingRomiMobileCardProps) {
-	const spentVal = getInputValue(metric.id, "spent", kopecksToRubles(metric.spentKopecks).toString());
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyProps = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const spentVal = getInputValue(metric.id, "spent", minorToMajorNumber(metric.spentKopecks, effectiveCurrency).toString());
 	const patientsVal = getInputValue(metric.id, "patients", metric.primaryPatientsCount.toString());
-	const revVal = getInputValue(metric.id, "revenue", kopecksToRubles(metric.revenueKopecks).toString());
+	const revVal = getInputValue(metric.id, "revenue", minorToMajorNumber(metric.revenueKopecks, effectiveCurrency).toString());
 
 	const badgeTone =
 		metric.romiStatus === "organic"
@@ -66,8 +88,12 @@ export function MarketingRomiMobileCard({
 			<div className="romi-mobile-card-grid">
 				<div className="romi-mobile-field">
 					<DenteInput
-						label="Расход, ₽"
+						label={`Расход, ${inputMeta.symbol}`}
 						type="number"
+						min="0"
+						step={inputMeta.step}
+						inputMode={inputMeta.inputMode}
+						placeholder={inputMeta.placeholder}
 						value={spentVal}
 						onChange={(e) => onInputChange(metric.id, "spent", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "spent")}
@@ -86,8 +112,12 @@ export function MarketingRomiMobileCard({
 				</div>
 				<div className="romi-mobile-field">
 					<DenteInput
-						label="Выручка, ₽"
+						label={`Выручка, ${inputMeta.symbol}`}
 						type="number"
+						min="0"
+						step={inputMeta.step}
+						inputMode={inputMeta.inputMode}
+						placeholder={inputMeta.placeholder}
 						value={revVal}
 						onChange={(e) => onInputChange(metric.id, "revenue", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "revenue")}
@@ -99,11 +129,11 @@ export function MarketingRomiMobileCard({
 					<div className="text-[12.5px] font-semibold text-[var(--ink)] pt-1.5 space-y-0.5">
 						<div className="flex items-center gap-1">
 							<span>Пациент:</span>
-							<DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" />
+							<DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" {...moneyProps} />
 						</div>
 						<div className="flex items-center gap-1">
 							<span>Ценность:</span>
-							<DenteMoney kopecks={metric.ltvKopecks} size="xs" align="left" />
+							<DenteMoney kopecks={metric.ltvKopecks} size="xs" align="left" {...moneyProps} />
 						</div>
 					</div>
 				</div>

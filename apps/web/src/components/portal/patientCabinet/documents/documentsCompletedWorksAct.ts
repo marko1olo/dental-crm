@@ -1,4 +1,5 @@
 import { escapeHtml } from "@dental/shared";
+import type { FormatDisplayMoneyOptions } from "../../../../i18n/formatDisplayMoney.js";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
@@ -7,6 +8,7 @@ import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 export function generateCompletedWorksActHtml(
 	invoice: PatientInvoiceItem,
 	data: PatientPersonalCabinetData,
+	currencyOptions?: FormatDisplayMoneyOptions,
 ): string {
 	const meta = resolveClinicDocumentMeta(data);
 	const clinicName = escapeHtml(meta.clinicName);
@@ -30,8 +32,8 @@ export function generateCompletedWorksActHtml(
           ${item.toothFdi ? `<span style="color: #64748b; font-size: 11px;"> &bull; Зуб №${escapeHtml(item.toothFdi)}</span>` : ""}
         </td>
         <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center;">${escapeHtml(item.quantity)}</td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right;">${escapeHtml(formatRubles(item.priceRub))}</td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${escapeHtml(formatRubles(item.totalRub))}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right;">${escapeHtml(formatRubles(item.priceRub, currencyOptions))}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${escapeHtml(formatRubles(item.totalRub, currencyOptions))}</td>
       </tr>`,
 		)
 		.join("");
@@ -71,7 +73,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
   </table>
   <div class="total-box">
     <div style="font-size:13px; font-weight:700; color:#166534;">ИТОГО ВЫПОЛНЕНО И ОПЛАЧЕНО:</div>
-    <div style="font-size:16px; font-weight:800; color:#166534;">${escapeHtml(formatRubles(invoice.totalAmountRub))}</div>
+    <div style="font-size:16px; font-weight:800; color:#166534;">${escapeHtml(formatRubles(invoice.totalAmountRub, currencyOptions))}</div>
   </div>
   <div style="font-size:10.5px; color:#334155; border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; margin-bottom:16px; background:#fbfcfe;">
     Медицинские услуги оказаны надлежащим образом, в полном объеме и установленные сроки. Заказчик (Пациент) подтверждает приемку оказанных услуг и отсутствие претензий.
@@ -87,7 +89,8 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
 export function downloadCompletedWorksAct(
 	invoice: PatientInvoiceItem,
 	data: PatientPersonalCabinetData,
+	currencyOptions?: FormatDisplayMoneyOptions,
 ): void {
-	const html = generateCompletedWorksActHtml(invoice, data);
+	const html = generateCompletedWorksActHtml(invoice, data, currencyOptions);
 	downloadHtmlFile(html, `Akt_${invoice.invoiceNumber}.html`);
 }

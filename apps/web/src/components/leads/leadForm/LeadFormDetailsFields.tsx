@@ -3,7 +3,13 @@
  * Mandate 8b (<= 120 lines)
  */
 
-import React from "react";
+import React, { useState } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney";
 import type { Lead } from "../../../store/leadsStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -15,6 +21,8 @@ interface LeadFormDetailsFieldsProps {
 	fieldStyle: React.CSSProperties;
 	rowStyle: React.CSSProperties;
 	borderColor: string;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 const QUICK_SERVICES = [
@@ -30,7 +38,13 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 	editForm,
 	setEditForm,
 	rowStyle,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const [revenueError, setRevenueError] = useState<string | undefined>(undefined);
+
 	const handleAddService = (service: string) => {
 		setEditForm((prev) => {
 			const existingTags = Array.isArray(prev.clinicalTags) ? prev.clinicalTags : [];
@@ -48,11 +62,31 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 			<div style={rowStyle}>
 				<DenteInput
 					id="edit-lead-revenue"
-					label="Ожидаемая выручка (₽)"
+					label={`Ожидаемая выручка (${inputMeta.symbol})`}
 					type="text"
+					inputMode={inputMeta.inputMode}
 					value={editForm.expectedRevenue || ""}
-					onChange={(e) => setEditForm({ ...editForm, expectedRevenue: e.target.value })}
-					placeholder="15000"
+					onChange={(e) => {
+						const next = e.target.value;
+						setEditForm({ ...editForm, expectedRevenue: next });
+						if (revenueError) {
+							const parsed = parseNonNegativeMajorDraft(next, effectiveCurrency);
+							if (parsed.kind !== "invalid") setRevenueError(undefined);
+						}
+					}}
+					onBlur={() => {
+						const parsed = parseNonNegativeMajorDraft(
+							editForm.expectedRevenue || "",
+							effectiveCurrency,
+						);
+						setRevenueError(
+							parsed.kind === "invalid"
+								? `Введите сумму цифрами, например ${inputMeta.example}.`
+								: undefined,
+						);
+					}}
+					error={revenueError}
+					placeholder={inputMeta.example}
 				/>
 			</div>
 			<div style={rowStyle}>

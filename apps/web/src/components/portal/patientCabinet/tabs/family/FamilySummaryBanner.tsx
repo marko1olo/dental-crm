@@ -1,18 +1,38 @@
 import React from "react";
+import { getCurrencySpec, type WorldCurrencyCode } from "@dental/shared";
 import { CreditCard, Sparkles, Users } from "lucide-react";
+import { useClinicLocale } from "../../../../../i18n/ClinicLocaleContext";
 import { formatRubles } from "../../patientCabinetEngine";
 
 export interface FamilySummaryBannerProps {
 	readonly membersCount: number;
 	readonly familyBalance: number;
 	readonly familyBonusPool: number;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 	membersCount,
 	familyBalance,
 	familyBonusPool,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const bonusFormatter = new Intl.NumberFormat(
+		effectiveLocale ?? getCurrencySpec(effectiveCurrency).defaultLocale,
+	);
 	const suffix = membersCount === 1 ? "родственник" : membersCount < 5 ? "родственника" : "родственников";
 
 	return (
@@ -38,7 +58,7 @@ export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 						<span>Общий семейный счёт</span>
 					</div>
 					<div className="text-lg font-bold text-[var(--ok-fg)] mt-1 dente-money text-left">
-						{formatRubles(familyBalance)}
+						{formatRubles(familyBalance, moneyOpts)}
 					</div>
 				</div>
 
@@ -48,7 +68,7 @@ export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 						<span>Семейный бонусный пул</span>
 					</div>
 					<div className="text-lg font-bold text-[var(--ink)] mt-1 dente-money text-left">
-						{familyBonusPool.toLocaleString("ru-RU")} бонусов
+						{`${bonusFormatter.format(familyBonusPool)} бонусов`}
 					</div>
 				</div>
 			</div>

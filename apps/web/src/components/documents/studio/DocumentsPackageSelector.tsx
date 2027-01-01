@@ -6,11 +6,16 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteCheckbox } from "../../ui/index.js";
 import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import {
 	CANONICAL_CLINIC_PACKAGES,
-	formatKopecksToRubles,
 	type ConsentSubKind,
 	type DocumentPackageKey,
 } from "../../consents/consentCatalogData";
@@ -28,6 +33,8 @@ export interface DocumentsPackageSelectorProps {
 	readonly taxCode02Kopecks?: number | undefined;
 	readonly allowPdnMessengerNotifications?: boolean | undefined;
 	readonly onTogglePdnMessengerNotifications?: ((allowed: boolean) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const CONSENT_SUB_KINDS: readonly { id: ConsentSubKind; label: string }[] = [
@@ -51,7 +58,26 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 	taxCode02Kopecks = 0,
 	allowPdnMessengerNotifications = false,
 	onTogglePdnMessengerNotifications,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	};
+	const rfLimitFormatted = formatMajorDisplayMoney(150000, {
+		currencyCode: "RUB",
+		locale: "ru-RU",
+		trimWholeFraction: true,
+	});
 	const currentClinicTaxYear = getCurrentClinicTaxYear(clinicTimezone, referenceNow);
 	const resolvedTaxYear = taxYear ?? currentClinicTaxYear;
 	const taxYearOptions: readonly [number, number, number] = [
@@ -174,15 +200,15 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 										data-testid="tax-code-split-summary"
 									>
 										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
-											<div className="text-[var(--ink-muted)]">Код 1 (до 150 000 ₽)</div>
+											<div className="text-[var(--ink-muted)]">{`Код 1 (до ${rfLimitFormatted})`}</div>
 											<div className="font-semibold dente-money font-sans tabular-nums text-[var(--ink)]">
-												{formatKopecksToRubles(taxCode01Kopecks)}
+												{formatMinorDisplayMoney(taxCode01Kopecks, moneyOpts)}
 											</div>
 										</div>
 										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
 											<div className="text-[var(--ink-muted)]">Код 2 (без лимита)</div>
 											<div className="font-semibold dente-money font-sans tabular-nums text-[var(--ink)]">
-												{formatKopecksToRubles(taxCode02Kopecks)}
+												{formatMinorDisplayMoney(taxCode02Kopecks, moneyOpts)}
 											</div>
 										</div>
 									</div>

@@ -3,11 +3,12 @@ import {
 	type DocumentKind,
 	type GeneratedDocument,
 	MAX_SAFE_RUB_ABS,
+	type WorldCurrencyCode,
 	formatDateRu,
-	formatKopecksHumanRu,
-	rublesToKopecks,
 } from "@dental/shared";
 import { ChevronRight } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 import { MobileDocumentItemIcon } from "./MobileDocumentItemIcon";
 import { MobileDocumentItemStatus } from "./MobileDocumentItemStatus";
@@ -18,6 +19,8 @@ interface MobileDocumentItemCardProps {
 	money?: ((val: number | null | undefined) => string) | undefined;
 	formatShortDate?: ((date: string | null | undefined) => string) | undefined;
 	clinicTimezone?: string | null | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 	onOpenPreview: (doc: GeneratedDocument) => void;
 }
 
@@ -27,16 +30,29 @@ export function MobileDocumentItemCard({
 	money,
 	formatShortDate,
 	clinicTimezone,
+	currencyCode,
+	locale,
 	onOpenPreview,
 }: MobileDocumentItemCardProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
 	const docLabel = documentLabels?.[doc.kind] ?? doc.title ?? "Документ";
 
-	const formatRub = (val: number | null | undefined) => {
+	const formatAmount = (val: number | null | undefined) => {
 		if (typeof money === "function") return money(val);
 		if (val == null || !Number.isFinite(val) || Math.abs(val) > MAX_SAFE_RUB_ABS) {
-			return "0 ₽";
+			return "—";
 		}
-		return formatKopecksHumanRu(rublesToKopecks(val));
+		return formatMajorDisplayMoney(val, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+		});
 	};
 
 	const formatDate = (val: string | null | undefined) => {
@@ -77,7 +93,7 @@ export function MobileDocumentItemCard({
 						{doc.totalAmountRub != null && doc.totalAmountRub > 0 && (
 							<>
 								<span>·</span>
-								<span className="font-bold text-[var(--ink)] font-mono">{formatRub(doc.totalAmountRub)}</span>
+								<span className="font-bold text-[var(--ink)] font-mono">{formatAmount(doc.totalAmountRub)}</span>
 							</>
 						)}
 						{doc.taxYear && (

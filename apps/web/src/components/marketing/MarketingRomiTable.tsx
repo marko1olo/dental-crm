@@ -6,7 +6,13 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
-import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
+import {
+	type AdvertisingChannelMetric,
+	minorToMajorNumber,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import { MarketingRomiKpiStrip, formatAppointmentsCount } from "./MarketingRomiKpiStrip.js";
 import { MarketingRomiAddChannelForm } from "./MarketingRomiAddChannelForm.js";
 import { MarketingRomiEmptyState } from "./MarketingRomiEmptyState.js";
@@ -49,9 +55,27 @@ export function buildRomiBarChartData(
 
 export interface MarketingRomiTableProps {
 	readonly onOpenChannelFunnel?: ((channelKey: string) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTableProps = {}) {
+export function MarketingRomiTable({
+	onOpenChannelFunnel,
+	currencyCode,
+	locale,
+}: MarketingRomiTableProps = {}) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyProps = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
 	const isMobile = useIsMobile(768);
 	const [isAddingChannel, setIsAddingChannel] = useState(false);
 	const {
@@ -68,7 +92,10 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		handleSaveNewChannel,
 		handleRemoveChannel,
 		handleResetDefaults,
-	} = useMarketingRomiChannels();
+	} = useMarketingRomiChannels({
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	});
 
 	const romiChartData = useMemo(
 		() => buildRomiBarChartData(calculatedMetrics),
@@ -100,14 +127,16 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		},
 		{
 			key: "spent",
-			header: "Расход, ₽",
+			header: `Расход, ${inputMeta.symbol}`,
 			align: "right",
 			render: (m) => (
 				<DenteInput
 					type="number"
 					min="0"
-					step="500"
-					value={getInputValue(m.id, "spent", kopecksToRubles(m.spentKopecks).toString())}
+					step={inputMeta.step}
+					inputMode={inputMeta.inputMode}
+					placeholder={inputMeta.placeholder}
+					value={getInputValue(m.id, "spent", minorToMajorNumber(m.spentKopecks, effectiveCurrency).toString())}
 					onChange={(e) => handleInputChange(m.id, "spent", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "spent")}
 					aria-label={`Затраты на ${m.nameRu}`}
@@ -160,14 +189,16 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		},
 		{
 			key: "revenue",
-			header: "Выручка, ₽",
+			header: `Выручка, ${inputMeta.symbol}`,
 			align: "right",
 			render: (m) => (
 				<DenteInput
 					type="number"
 					min="0"
-					step="1000"
-					value={getInputValue(m.id, "revenue", kopecksToRubles(m.revenueKopecks).toString())}
+					step={inputMeta.step}
+					inputMode={inputMeta.inputMode}
+					placeholder={inputMeta.placeholder}
+					value={getInputValue(m.id, "revenue", minorToMajorNumber(m.revenueKopecks, effectiveCurrency).toString())}
 					onChange={(e) => handleInputChange(m.id, "revenue", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "revenue")}
 					aria-label={`Выручка ${m.nameRu}`}
@@ -180,7 +211,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 			key: "avgCheck",
 			header: "Средний чек",
 			align: "right",
-			render: (m) => <DenteMoney kopecks={m.averageCheckKopecks} size="xs" />,
+			render: (m) => <DenteMoney kopecks={m.averageCheckKopecks} size="xs" {...moneyProps} />,
 		},
 		{
 			key: "repeatVisits",
@@ -215,6 +246,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					kopecks={m.ltvKopecks}
 					size="xs"
 					className="font-semibold text-[var(--ok-fg)]"
+					{...moneyProps}
 				/>
 			),
 		},
@@ -234,6 +266,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					kopecks={m.cacKopecks}
 					size="xs"
 					emphasize="muted"
+					{...moneyProps}
 				/>
 			),
 		},
@@ -244,7 +277,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 			widthClass: "w-12",
 			render: (m) => <MarketingRomiRemoveButton metric={m} onRemoveChannel={handleRemoveChannel} />,
 		},
-	], [getInputValue, handleInputBlur, handleInputChange, handleRemoveChannel, onOpenChannelFunnel]);
+	], [effectiveCurrency, effectiveLocale, getInputValue, handleInputBlur, handleInputChange, handleRemoveChannel, inputMeta.inputMode, inputMeta.placeholder, inputMeta.step, inputMeta.symbol, onOpenChannelFunnel]);
 
 	return (
 		<section className="marketing-romi-card" aria-label="Окупаемость рекламы и каналов привлечения" data-testid="marketing-romi-table-section">
@@ -293,6 +326,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 						setIsAddingChannel(false);
 					}}
 					onCancel={() => setIsAddingChannel(false)}
+					{...moneyProps}
 				/>
 			)}
 
@@ -325,6 +359,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 									onInputChange={handleInputChange}
 									onInputBlur={handleInputBlur}
 									onRemoveChannel={handleRemoveChannel}
+									{...moneyProps}
 								/>
 							)}
 						/>

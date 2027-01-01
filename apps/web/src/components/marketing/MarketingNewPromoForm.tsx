@@ -4,15 +4,21 @@
  */
 
 import React, { useState } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Plus } from "lucide-react";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
-import { parseNonNegativeRublesDraft } from "../../utils/strictNumberParsing";
 import type { MarketingPromo } from "./marketingTypes";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -22,6 +28,8 @@ import { DenteTextarea } from "../ui/DenteTextarea";
 export interface MarketingNewPromoFormProps {
 	readonly onSave: (promo: MarketingPromo) => void;
 	readonly onClose: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export function resolveDefaultPromoValidUntil(
@@ -37,7 +45,22 @@ export function resolveDefaultPromoValidUntil(
 export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 	onSave,
 	onClose,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const discountPlaceholderAmount = formatMajorDisplayMoney(3500, {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	});
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const defaultValidUntil = resolveDefaultPromoValidUntil(clinicTimezone);
 	const [title, setTitle] = useState("");
@@ -54,13 +77,16 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
-		const parsedMinInvoice = parseNonNegativeRublesDraft(minInvoiceDraft);
+		const parsedMinInvoice = parseNonNegativeMajorDraft(minInvoiceDraft, effectiveCurrency);
 		if (parsedMinInvoice.kind === "invalid") {
-			setMinInvoiceError("Введите сумму цифрами, например 3 000.");
-			showToast("Проверьте сумму минимального чека — введите число, например 3 000.", "warning");
+			setMinInvoiceError(`Введите сумму цифрами, например ${inputMeta.example}.`);
+			showToast(
+				`Проверьте сумму минимального чека — введите число, например ${inputMeta.example}.`,
+				"warning",
+			);
 			return;
 		}
-		const minInvoiceRub = parsedMinInvoice.kind === "valid" ? parsedMinInvoice.rubles : 0;
+		const minInvoiceRub = parsedMinInvoice.kind === "valid" ? parsedMinInvoice.majorAmount : 0;
 		const trimmedTitle = title.trim() || "Специальная акция клиники";
 		const autoCode = `PROMO${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 		const trimmedCode = (promoCode.trim() || autoCode).toUpperCase();
@@ -132,7 +158,7 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 					type="text"
 					value={discountText}
 					onChange={(e) => setDiscountText(e.target.value)}
-					placeholder="-15% или 3 500 ₽"
+					placeholder={`-15% или ${discountPlaceholderAmount}`}
 				/>
 				<DenteInput
 					id="promo-valid-until"
@@ -144,22 +170,22 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 				/>
 				<DenteInput
 					id="promo-min-invoice"
-					label="Минимальный чек"
+					label={`Минимальный чек (${inputMeta.symbol})`}
 					type="text"
-					inputMode="decimal"
+					inputMode={inputMeta.inputMode}
 					value={minInvoiceDraft}
 					onChange={(e) => {
 						const next = e.target.value;
 						setMinInvoiceDraft(next);
-						const parsed = parseNonNegativeRublesDraft(next);
+						const parsed = parseNonNegativeMajorDraft(next, effectiveCurrency);
 						setMinInvoiceError(
 							parsed.kind === "invalid"
-								? "Введите сумму цифрами, например 3 000."
+								? `Введите сумму цифрами, например ${inputMeta.example}.`
 								: undefined,
 						);
 					}}
 					error={minInvoiceError}
-					placeholder="Например, 3 000"
+					placeholder={inputMeta.placeholder}
 				/>
 			</div>
 			<DenteTextarea

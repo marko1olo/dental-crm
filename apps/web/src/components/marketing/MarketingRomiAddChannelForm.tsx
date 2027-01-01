@@ -4,11 +4,17 @@
  */
 
 import React, { useState } from "react";
-import { type AdvertisingChannelInput, rublesToKopecks } from "@dental/shared";
 import {
-	parseNonNegativeRublesDraft,
-	parseStrictFiniteNumber,
-} from "../../utils/strictNumberParsing";
+	type AdvertisingChannelInput,
+	majorToMinorUnits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import type { QuickChannelPreset } from "./marketingRomiPresets.js";
 import { MarketingRomiQuickPresets } from "./MarketingRomiQuickPresets.js";
 import { DenteButton } from "../ui/DenteButton";
@@ -29,13 +35,19 @@ export interface MarketingRomiAddChannelFormProps {
 	readonly channelsCount: number;
 	readonly onSaveChannel: (channel: AdvertisingChannelInput) => void;
 	readonly onCancel: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export function MarketingRomiAddChannelForm({
 	channelsCount,
 	onSaveChannel,
 	onCancel,
+	currencyCode,
 }: MarketingRomiAddChannelFormProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [name, setName] = useState("");
 	const [category, setCategory] = useState("Таргет / Медиа");
 	const [spentInput, setSpentInput] = useState("");
@@ -60,11 +72,11 @@ export function MarketingRomiAddChannelForm({
 			channelKey: preset.channelKey,
 			nameRu: preset.nameRu,
 			categoryRu: preset.categoryRu,
-			spentKopecks: rublesToKopecks(preset.spentRub),
+			spentKopecks: Number(majorToMinorUnits(preset.spentRub, effectiveCurrency)),
 			leadsCount: preset.leadsCount,
 			primaryPatientsCount: preset.patients,
 			repeatVisitsCount: preset.repeatVisits,
-			revenueKopecks: rublesToKopecks(preset.revenueRub),
+			revenueKopecks: Number(majorToMinorUnits(preset.revenueRub, effectiveCurrency)),
 		});
 	};
 
@@ -75,9 +87,9 @@ export function MarketingRomiAddChannelForm({
 			nextErrors.name = "Укажите название рекламного канала.";
 		}
 
-		const spentParsed = parseNonNegativeRublesDraft(spentInput);
+		const spentParsed = parseNonNegativeMajorDraft(spentInput, effectiveCurrency);
 		if (spentParsed.kind === "invalid") {
-			nextErrors.spent = "Введите сумму цифрами, например 15 000 или 1 250,50.";
+			nextErrors.spent = `Введите сумму цифрами, например ${inputMeta.example}.`;
 		}
 
 		const patParsed = parseOptionalNonNegativeInt(patients);
@@ -95,9 +107,9 @@ export function MarketingRomiAddChannelForm({
 			nextErrors.repeatVisits = "Укажите целое число, например 8.";
 		}
 
-		const revParsed = parseNonNegativeRublesDraft(revenueInput);
+		const revParsed = parseNonNegativeMajorDraft(revenueInput, effectiveCurrency);
 		if (revParsed.kind === "invalid") {
-			nextErrors.revenue = "Введите сумму цифрами, например 150 000.";
+			nextErrors.revenue = `Введите сумму цифрами, например ${inputMeta.example}.`;
 		}
 
 		if (Object.keys(nextErrors).length > 0) {
@@ -106,14 +118,14 @@ export function MarketingRomiAddChannelForm({
 		}
 
 		setErrors({});
-		const spentKopecks = spentParsed.kind === "valid" ? Number(spentParsed.kopecks) : 0;
+		const spentKopecks = spentParsed.kind === "valid" ? Number(spentParsed.minorUnits) : 0;
 		const patVal = patParsed.kind === "valid" ? patParsed.value : 0;
 		const leadVal =
 			leadsParsed.kind === "valid"
 				? Math.max(patVal, leadsParsed.value)
 				: Math.max(patVal, Math.round(patVal * 1.25));
 		const repVal = repParsed.kind === "valid" ? repParsed.value : 0;
-		const revenueKopecks = revParsed.kind === "valid" ? Number(revParsed.kopecks) : 0;
+		const revenueKopecks = revParsed.kind === "valid" ? Number(revParsed.minorUnits) : 0;
 
 		onSaveChannel({
 			id: `ch_custom_${Date.now()}`,
@@ -153,10 +165,10 @@ export function MarketingRomiAddChannelForm({
 					onChange={(e) => setCategory(e.target.value)}
 				/>
 				<DenteInput
-					label="Расход, ₽"
+					label={`Расход, ${inputMeta.symbol}`}
 					type="text"
-					inputMode="decimal"
-					placeholder="0"
+					inputMode={inputMeta.inputMode}
+					placeholder={inputMeta.placeholder}
 					value={spentInput}
 					error={errors.spent}
 					onChange={(e) => {
@@ -201,10 +213,10 @@ export function MarketingRomiAddChannelForm({
 					}}
 				/>
 				<DenteInput
-					label="Выручка, ₽"
+					label={`Выручка, ${inputMeta.symbol}`}
 					type="text"
-					inputMode="decimal"
-					placeholder="0"
+					inputMode={inputMeta.inputMode}
+					placeholder={inputMeta.placeholder}
 					value={revenueInput}
 					error={errors.revenue}
 					onChange={(e) => {

@@ -1,5 +1,8 @@
 import React, { memo } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { FileCheck2 } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui/DenteButton";
 
 export interface CabinetTaxTabProps {
@@ -7,6 +10,8 @@ export interface CabinetTaxTabProps {
 	readonly totalYearExpense: number;
 	readonly calculatedDeduction: number;
 	readonly onOpenTaxSheet: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
@@ -14,14 +19,34 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 	totalYearExpense,
 	calculatedDeduction,
 	onOpenTaxSheet,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+	};
+	const rfMaxRefundFormatted = formatMajorDisplayMoney(19500, {
+		currencyCode: "RUB",
+		locale: "ru-RU",
+		trimWholeFraction: true,
+	});
+
 	return (
 		<main className="tg-tab-content pb-24">
 			<div className="tg-section-header">
 				<div>
 					<h2 className="tg-section-title">Налоговый вычет 13% (НДФЛ)</h2>
 					<p className="tg-section-desc">
-						Верните до 19 500 ₽ за стоматологическое лечение через налоговый вычет
+						{`Верните до ${rfMaxRefundFormatted} за стоматологическое лечение через налоговый вычет`}
 					</p>
 				</div>
 			</div>
@@ -35,13 +60,13 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 
 				<div className="text-xs text-[var(--tg-text-muted)]">Оплачено за лечение за {taxYear} год:</div>
 				<div className="text-2xl font-black text-[var(--tg-text)] mt-0.5">
-					{totalYearExpense.toLocaleString("ru-RU")} ₽
+					{formatMajorDisplayMoney(totalYearExpense, moneyOpts)}
 				</div>
 
 				<div className="tg-deduction-result-box mt-3">
 					<div className="text-xs text-[var(--ok-fg)] font-bold">Сумма к возврату на карту (13%):</div>
 					<div className="text-3xl font-black text-[var(--ok-fg)] mt-0.5">
-						+{calculatedDeduction.toLocaleString("ru-RU")} ₽
+						+{formatMajorDisplayMoney(calculatedDeduction, moneyOpts)}
 					</div>
 					<div className="text-[11px] text-[var(--tg-text-muted)] mt-1">
 						Выплата поступает напрямую на ваш расчётный счёт в банке
