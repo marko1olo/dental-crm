@@ -70,18 +70,18 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 		}, [isMinorOrHasRep]);
 
 		return (
-			<div className="flex flex-col gap-3 max-md:gap-2 p-4 max-md:px-0 max-md:py-1 sm:p-5 bg-[var(--paper)] max-md:bg-transparent rounded-2xl max-md:rounded-none border border-[var(--glass-border)] max-md:border-0 shadow-xs max-md:shadow-none">
-				{/* Шапка базовой карточки */}
-				<div className="flex items-center justify-between pb-2.5 max-md:pb-1 border-b border-[var(--glass-border)]">
+			<div className="flex flex-col gap-3 max-md:gap-2 px-1 pt-1 pb-2 max-md:px-0 max-md:py-1 bg-transparent rounded-none border-0 shadow-none">
+				{/* Шапка базовой карточки (скрыта на mobile — раздел уже выбран в селекторе сверху) */}
+				<div className="max-md:hidden flex items-center justify-between pb-2 border-b border-[var(--line-subtle)]">
 					<div className="flex items-center gap-2.5">
-						<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
-							<User className="w-4 h-4" />
+						<div className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
+							<User className="w-4 h-4 text-current" />
 						</div>
 						<div>
 							<h3 className="text-sm font-black m-0 text-[var(--ink)]">
 								Основные данные
 							</h3>
-							<p className="text-[11px] text-[var(--muted)] m-0 max-md:hidden">
+							<p className="text-[11px] text-[var(--muted)] m-0">
 								Контакты, здоровье и законный представитель
 							</p>
 						</div>
@@ -130,7 +130,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 						<DenteInput
 							type="text"
 							inputMode="numeric"
-							className="text-xs sm:text-sm font-mono tabular-nums"
+							className="text-xs sm:text-sm font-sans tabular-nums"
 							value={birthDateInput}
 							onChange={(e) => {
 								const masked = formatRuDateMask(e.target.value);
@@ -161,8 +161,8 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 					onUpdateSafetyProfile={onUpdateSafetyProfile}
 				/>
 
-				{/* Законный представитель / Член семьи (условный рендер вместо скрытого <details>) */}
-				<div className="rounded-xl border border-[var(--glass-border)] bg-[var(--paper-soft)]/50 px-3 py-1.5 max-md:py-0.5">
+				{/* Законный представитель / Член семьи (условный рендер без лишней вложенной рамки) */}
+				<div className="rounded-xl bg-[var(--paper-soft)]/50 px-3 py-1.5 max-md:py-0.5">
 					<DenteButton
 						type="button"
 						variant="ghost"

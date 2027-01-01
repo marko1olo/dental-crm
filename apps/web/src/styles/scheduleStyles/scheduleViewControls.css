@@ -60,10 +60,11 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 		padding-bottom: 0 !important;
 		background: transparent !important;
 		box-shadow: none !important;
-		margin: 0 -12px !important;
-		width: calc(100% + 24px) !important;
-		max-width: none !important;
-		overflow: visible !important;
+		margin: 0;
+		width: 100%;
+		max-width: 100%;
+		overflow-x: clip;
+		overflow-y: visible;
 	}
 }
 

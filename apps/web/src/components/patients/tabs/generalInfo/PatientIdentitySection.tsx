@@ -35,8 +35,8 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 				>
 					<span className="w-full flex items-center justify-between gap-2.5 min-w-0">
 						<span className="flex items-center gap-2.5 min-w-0 flex-1">
-							<span className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/20 flex items-center justify-center shrink-0">
-								<CreditCard className="w-4 h-4" />
+							<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
+								<CreditCard className="w-4 h-4 text-current" />
 							</span>
 							<span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3">
 								<span className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug whitespace-normal">
@@ -45,8 +45,8 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 								<span
 									className={`text-xs font-normal sm:font-semibold truncate sm:max-w-[260px] md:max-w-xs sm:px-2.5 sm:py-0.5 sm:rounded-full transition-colors ${
 										summary === "Не заполнено"
-											? "text-[var(--muted)] sm:bg-[var(--paper-soft)] sm:border sm:border-[var(--glass-border)]"
-											: "text-[var(--teal-text)] sm:bg-[var(--teal-surface)] sm:border sm:border-[var(--teal-border)] sm:font-bold"
+											? "text-[var(--muted)]"
+											: "text-[var(--primary-text)] sm:bg-[var(--teal-surface)] sm:font-semibold"
 									}`}
 								>
 									{summary}

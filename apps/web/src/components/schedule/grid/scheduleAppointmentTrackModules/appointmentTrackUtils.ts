@@ -84,6 +84,13 @@ export function computeSmartGridInitialScrollTop({
   return Math.min(rawScrollTop, maxScrollTop);
 }
 
+export function formatMinutesAsClock(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, Math.round(totalMinutes)));
+  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+  const mm = String(clamped % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 export function isMorningSlot(slot: string): boolean {
   const h = Number.parseInt(slot.slice(0, 2), 10);
   return Number.isFinite(h) ? h < 14 : true;

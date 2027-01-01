@@ -88,6 +88,9 @@ export interface ScheduleAppointmentTrackProps {
   onSlotClick: (slot: QuickBookingSlotInfo) => void;
   emergencyReserveSlots: Array<Record<string, unknown>>;
   emergencyReserveHourSet?: ReadonlySet<string> | undefined;
+  earlyNightSummary?: { readonly count: number; readonly rangeLabel: string } | null | undefined;
+  showNightHours?: boolean | undefined;
+  onToggleNightHours?: (() => void) | undefined;
 }
 
 export interface SlotCellData {

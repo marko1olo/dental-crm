@@ -283,7 +283,7 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 		assert.ok(html.includes("Прейскурант, кресла и команда"));
 		assert.equal(html.includes("Прайс-лист"), false);
 		assert.equal(html.includes("от ролей"), false);
-		assert.ok(html.includes("от сотрудников, которым она не нужна"));
+		assert.ok(html.includes("от тех, кому она не нужна"));
 		assert.ok(html.includes("Попробовать на тестовой карте"));
 		assert.equal(html.includes("Открыть учебную карточку"), false);
 		assert.equal(html.includes("flex-col-reverse"), false, "Mobile footer must not place Primary CTA above Secondary");
@@ -422,7 +422,7 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 		assert.ok(policyHtml.includes("Полис не добавлен"));
 		assert.equal(policyHtml.includes("Не указан"), false);
 		assert.equal(policyHtml.includes("Нет полиса ДМС / ОМС"), false);
-		assert.ok(policyHtml.includes("Работа по гарантийным письмам страховых"));
+		assert.ok(policyHtml.includes("Работа по гарантийным письмам страховых компаний"));
 
 		const odoHtml = renderToStaticMarkup(
 			<PatientFirstScreenOdontogramCard patientId="pat-healthy-odo" />,
@@ -669,7 +669,7 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 				<PatientWhatsappSendPanel patientId="pat-r3-msg" patientPhone="+79164421890" patientName="Тест Пациент" />
 			</AppLogicProvider>,
 		);
-		assert.ok(sendPanelHtml.includes('placeholder="Сообщение или быстрый шаблон"'));
+		assert.ok(sendPanelHtml.includes('placeholder="Напишите сообщение или выберите шаблон выше"'));
 		assert.ok(sendPanelHtml.includes('rows="2"'));
 
 		const identityHtml = renderToStaticMarkup(

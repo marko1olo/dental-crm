@@ -85,7 +85,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 			)}
 			<p className="text-xs text-[var(--muted)] m-0 mt-auto flex items-start gap-1.5 leading-relaxed">
 				<Building2 size={12} className="shrink-0 mt-0.5" />
-				<span>Работа по гарантийным письмам страховых</span>
+				<span>Работа по гарантийным письмам страховых компаний</span>
 			</p>
 		</div>
 	);

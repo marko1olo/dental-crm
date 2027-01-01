@@ -40,6 +40,8 @@ export function PatientTopHeaderIdentity({
 
 	const activePhone = revealedPhone ?? phone;
 	const formattedPhone = activePhone ? formatPhoneNumber(activePhone) : "";
+	const isMaskedPhone = /[*•]/.test(phone);
+	const canTogglePhoneReveal = Boolean(patientId) && (isMaskedPhone || Boolean(revealedPhone));
 
 	const handleCopyPhone = async () => {
 		const ok = await copyToClinicClipboard(formattedPhone || activePhone);
@@ -125,7 +127,7 @@ export function PatientTopHeaderIdentity({
 					{formattedPhone && (
 						<span className="inline-flex items-center gap-1 font-sans tabular-nums font-semibold text-[var(--ink)] whitespace-nowrap">
 							<span data-testid="patient-header-phone-value">{formattedPhone}</span>
-							{patientId && (
+							{canTogglePhoneReveal && (
 								<DenteButton
 									type="button"
 									variant="ghost"

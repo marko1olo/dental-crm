@@ -33,6 +33,9 @@ export function ScheduleGridDesktopLayout({
   interactions,
   gridData,
   timeSlots,
+  earlyNightSummary,
+  showNightHours,
+  onToggleNightHours,
   dateKey,
   isToday,
   currentHour,
@@ -450,6 +453,9 @@ export function ScheduleGridDesktopLayout({
             onSlotClick={onSlotClick}
             emergencyReserveSlots={gridData.emergencyReserveSlots}
             emergencyReserveHourSet={gridData.emergencyReserveHourSet}
+            earlyNightSummary={earlyNightSummary}
+            showNightHours={showNightHours}
+            onToggleNightHours={onToggleNightHours}
           />
 
           <ScheduleGridFooter

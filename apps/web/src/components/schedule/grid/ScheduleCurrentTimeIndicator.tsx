@@ -4,6 +4,7 @@ import {
   formatDateKeyInTimeZone,
   resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 
 export interface ClinicTimeInfo {
   readonly isToday: boolean;
@@ -48,7 +49,7 @@ export function getCurrentTimeInfo(
   nowInput?: Date,
 ): ClinicTimeInfo {
   const now = nowInput ?? new Date();
-  const tz = resolveValidIanaTimeZone(timezone, "Europe/Moscow");
+  const tz = resolveValidIanaTimeZone(timezone, DEFAULT_CLINIC_TIMEZONE);
   const wall = extractWallTimePartsInTimeZone(now, tz);
   const todayStr = wall?.dateKey ?? formatDateKeyInTimeZone(now, tz);
   const nowHours = wall?.hours ?? 0;

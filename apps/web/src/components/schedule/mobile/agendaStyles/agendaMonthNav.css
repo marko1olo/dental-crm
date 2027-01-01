@@ -22,10 +22,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 2px 12px;
+  padding: 2px 4px;
   min-height: 48px;
+  width: 100%;
   background: var(--paper, #ffffff);
   border-bottom: 1px solid var(--line-subtle, #f1f5f9);
+  border-radius: 12px 12px 0 0;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -35,7 +37,7 @@
   min-height: 44px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .schedule-mobile-agenda {
     margin-top: -12px;
   }

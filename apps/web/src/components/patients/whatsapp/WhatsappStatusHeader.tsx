@@ -22,16 +22,23 @@ export function WhatsappStatusHeader({
 }: WhatsappStatusHeaderProps) {
 	return (
 		<>
-			<div className="mb-2 pb-1.5 border-b border-[var(--line-subtle)]">
-				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 m-0">
-						<MessageSquare size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
-						<span className="whitespace-nowrap">Сообщение пациенту</span>
-					</h3>
+			<div className="mb-1.5 pb-1.5 border-b border-[var(--line-subtle)]">
+				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+					<div className="flex items-center gap-2 min-w-0 flex-wrap">
+						<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 m-0">
+							<MessageSquare size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
+							<span className="whitespace-nowrap">Сообщение пациенту</span>
+						</h3>
+						{phoneHint && (
+							<span className="text-xs text-[var(--muted)] font-sans tabular-nums whitespace-nowrap">
+								{formatPhoneDisplay(phoneHint)}
+							</span>
+						)}
+					</div>
 					<div className="flex flex-wrap items-center gap-2 min-w-0">
 						{/* Omnichannel Channel Selector (Apple HIG Segmented Control) */}
 						<div
-							className="inline-flex flex-wrap items-center p-0.5 rounded-lg bg-[var(--paper-soft)] shrink-0"
+							className="inline-flex flex-wrap items-center p-1 gap-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shrink-0"
 							role="radiogroup"
 							aria-label="Канал связи с пациентом"
 						>
@@ -40,10 +47,10 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("whatsapp")}
-								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
+								className={`max-sm:min-h-[44px] h-7 px-2.5 rounded-lg whitespace-nowrap text-xs border ${
 									channel === "whatsapp"
-										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] border-[var(--line-strong)] text-[var(--ink)] font-semibold shadow-sm hover:bg-[var(--paper)]"
+										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "whatsapp"}
@@ -57,10 +64,10 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("telegram")}
-								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
+								className={`max-sm:min-h-[44px] h-7 px-2.5 rounded-lg whitespace-nowrap text-xs border ${
 									channel === "telegram"
-										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] border-[var(--line-strong)] text-[var(--ink)] font-semibold shadow-sm hover:bg-[var(--paper)]"
+										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "telegram"}
@@ -74,10 +81,10 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("max")}
-								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
+								className={`max-sm:min-h-[44px] h-7 px-2.5 rounded-lg whitespace-nowrap text-xs border ${
 									channel === "max"
-										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] border-[var(--line-strong)] text-[var(--ink)] font-semibold shadow-sm hover:bg-[var(--paper)]"
+										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "max"}
@@ -89,11 +96,6 @@ export function WhatsappStatusHeader({
 						</div>
 					</div>
 				</div>
-				{phoneHint && (
-					<div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
-						<span className="font-sans tabular-nums">{formatPhoneDisplay(phoneHint)}</span>
-					</div>
-				)}
 			</div>
 
 			{error ? (

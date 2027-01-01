@@ -42,14 +42,31 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
 
   const assignment = effectiveChairAssignments[chair.id];
   const hasDoctor = Boolean(assignment && assignment.doctorId);
+  const isMultiShift = Boolean(
+    assignment &&
+    ((assignment.subShifts && assignment.subShifts.length > 1) ||
+      assignment.shiftPreset === "two_shifts"),
+  );
+  const canInlineSingleShift = hasDoctor && !isMultiShift;
   const chairPalette = getWorkplaceChairPalette(chair.colorId ?? chair.id ?? chairIndex);
   const chairAccentColor = chair.color || chairPalette.bright_code;
   const chairLoad = readChairLoadStats(dailyTally, chair.id);
 
+  const dutyNode = (
+    <ScheduleChairDutySection
+      chair={chair} assignment={assignment} hasDoctor={hasDoctor}
+      isToday={isToday} currentHour={currentHour} doctors={doctors}
+      suggestedDoctor={suggestedDoctor} isSoloDoctor={isSoloDoctor} dateKey={dateKey}
+      openAssignModal={openAssignModal} handleConfirmAssignDoctor={handleConfirmAssignDoctor}
+    />
+  );
+
   return (
     <div
       key={chair.id}
-      className="px-2.5 pt-1 pb-2 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-0.5 relative overflow-visible bg-[var(--paper-soft)] select-none @container"
+      className={`px-2.5 pt-1 pb-2 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-0.5 relative overflow-visible bg-[var(--paper-soft)] select-none @container ${
+        canInlineSingleShift ? "@[560px]:flex-row @[560px]:flex-wrap @[560px]:items-center @[560px]:gap-x-2 @[560px]:gap-y-0" : ""
+      }`}
       style={{ borderTop: `2px solid color-mix(in srgb, ${chairAccentColor} 45%, var(--line))` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
@@ -61,21 +78,17 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
         activeHeaderDoctorPopoverChairId={activeHeaderDoctorPopoverChairId}
         setActiveHeaderDoctorPopoverChairId={setActiveHeaderDoctorPopoverChairId}
         onEditChair={onEditChair} handleConfirmAssignDoctor={handleConfirmAssignDoctor}
+        inlineLayout={canInlineSingleShift}
       />
 
-      <div className="flex items-center gap-1 w-full min-w-0">
+      <div className={`flex items-center gap-1 w-full min-w-0 ${canInlineSingleShift ? "@[560px]:order-2 @[560px]:w-auto @[560px]:flex-1 @[560px]:max-w-[420px]" : ""}`}>
         <ScheduleChairHeaderSelects
           chair={chair} doctors={doctors} assignment={assignment}
           openAssignModal={openAssignModal} handleBindDoctorToChair={handleBindDoctorToChair}
           handleConfirmAssignDoctor={handleConfirmAssignDoctor} handleUnassignDoctor={handleUnassignDoctor}
         />
         <div className="flex items-center gap-1 w-full min-w-0">
-          <ScheduleChairDutySection
-            chair={chair} assignment={assignment} hasDoctor={hasDoctor}
-            isToday={isToday} currentHour={currentHour} doctors={doctors}
-            suggestedDoctor={suggestedDoctor} isSoloDoctor={isSoloDoctor} dateKey={dateKey}
-            openAssignModal={openAssignModal} handleConfirmAssignDoctor={handleConfirmAssignDoctor}
-          />
+          {dutyNode}
         </div>
       </div>
 

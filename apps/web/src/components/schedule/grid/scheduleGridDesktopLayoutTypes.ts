@@ -11,6 +11,9 @@ export interface ScheduleGridDesktopLayoutProps {
   interactions: ReturnType<typeof useScheduleAppointmentInteractions>;
   gridData: ReturnType<typeof useScheduleGridData>;
   timeSlots: string[];
+  earlyNightSummary?: { readonly count: number; readonly rangeLabel: string } | null | undefined;
+  showNightHours?: boolean | undefined;
+  onToggleNightHours?: (() => void) | undefined;
   dateKey: string;
   isToday: boolean;
   currentHour: number;

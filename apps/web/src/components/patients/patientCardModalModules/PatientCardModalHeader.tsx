@@ -6,7 +6,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
-	Award, CalendarCheck, Camera, ClipboardList, ExternalLink,
+	Award, CalendarCheck, Camera, ChevronDown, ClipboardList, ExternalLink,
 	FileCheck, MoreHorizontal, Plus, Printer, User, X,
 } from "lucide-react";
 import { formatKopecksHumanRu } from "@dental/shared";
@@ -253,8 +253,9 @@ const PatientCardMoreMenuControl: React.FC<PatientCardMoreMenuControlProps> = ({
 			aria-label="Ещё действия с картой пациента"
 			className="h-11 md:h-9 min-h-[44px] md:min-h-0 max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0 px-2.5 md:px-3 rounded-xl md:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 			title="Дополнительные действия с картой пациента"
-			leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+			rightIcon={<ChevronDown className="hidden sm:inline w-4 h-4 shrink-0" />}
 		>
+			<MoreHorizontal className="sm:hidden w-4 h-4 shrink-0" aria-hidden="true" />
 			<span className="hidden sm:inline">Ещё</span>
 		</DenteButton>
 	);
@@ -361,7 +362,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 					: "баланс не указан";
 
 		return (
-			<div className="flex items-center gap-2 shrink-0">
+			<div className="flex items-center gap-2 max-sm:pl-2 shrink-0">
 				{!isCreateMode && mode !== "create" && Boolean(patientData.id) && rawBalanceKopecks !== null && rawBalanceKopecks !== 0 && (
 					<span
 						data-testid="patient-studio-balance"

@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from "react";
 import { Moon, Sun } from "lucide-react";
 import type { Appointment } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import { DecoupledDragGhost } from "../DecoupledDragGhost";
 import type {
   ScheduleAppointmentTrackProps,
@@ -10,6 +11,7 @@ import type {
 import {
   DEFAULT_EMPTY_SLOT_CELL_DATA,
   calcSlotStartMin,
+  formatMinutesAsClock,
 } from "./appointmentTrackUtils";
 import { AppointmentTimeSlotCell } from "./AppointmentTimeSlotCell";
 import {
@@ -56,6 +58,7 @@ function renderTimeAxisCell(
   gridStep: 15 | 30 | 60,
   baseSlotHeightPx: number,
   activeMinutes: number | null,
+  showClosingEndLabel = false,
 ) {
   const isWholeHour = hour.endsWith(":00");
   const isHalfHour = hour.endsWith(":30");
@@ -63,15 +66,17 @@ function renderTimeAxisCell(
   const showVisibleLabel =
     (isWholeHour || (gridStep <= 30 && isHalfHour)) &&
     !shouldHideTimeAxisLabel(hour, activeMinutes, gridStep, baseSlotHeightPx);
+  const closingLabel =
+    showClosingEndLabel && isLastSlot
+      ? formatMinutesAsClock(calcSlotStartMin(hour) + gridStep)
+      : null;
 
   return (
     <div
       key={`time-${hour}`}
       data-slot-index={hIndex}
       data-testid={`schedule-time-label-${hour.replace(":", "")}`}
-      className={`schedule-time-label relative pr-3 text-right border-r border-[var(--line)] sticky left-0 z-10 bg-[var(--paper)] select-none flex justify-end ${
-        isLastSlot ? "items-end pb-1" : "items-start"
-      }`}
+      className="schedule-time-label relative pr-3 text-right border-r border-[var(--line)] sticky left-0 z-10 bg-[var(--paper)] select-none flex justify-end items-start"
       style={{
         gridColumn: 1,
         gridRow: hIndex + 1,
@@ -92,7 +97,7 @@ function renderTimeAxisCell(
       {showVisibleLabel ? (
         <span
           className={`inline-block font-mono tabular-nums leading-none ${
-            hIndex === 0 ? "pt-2" : isLastSlot ? "" : "-translate-y-1/2"
+            hIndex === 0 ? "pt-2" : "-translate-y-1/2"
           } ${
             isWholeHour
               ? "text-xs font-semibold text-[var(--ink)]"
@@ -104,6 +109,14 @@ function renderTimeAxisCell(
       ) : (
         <span className="sr-only">{hour}</span>
       )}
+      {closingLabel ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0.5 right-3 font-mono tabular-nums text-[11px] font-medium leading-none text-[var(--ink-muted)]"
+        >
+          {closingLabel}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -119,6 +132,7 @@ export const ScheduleTimeAxisAndIndicator = memo(function ScheduleTimeAxisAndInd
   timezone,
   baseSlotHeightPx,
   leftOffset,
+  showClosingEndLabel = false,
 }: {
   readonly timeSlots: string[];
   readonly gridStep: 15 | 30 | 60;
@@ -126,6 +140,7 @@ export const ScheduleTimeAxisAndIndicator = memo(function ScheduleTimeAxisAndInd
   readonly timezone: string;
   readonly baseSlotHeightPx: number;
   readonly leftOffset: string;
+  readonly showClosingEndLabel?: boolean | undefined;
 }) {
   const timeInfo = useClinicTimeInfo(dateKey, timezone);
   const activeMinutes = timeInfo.isToday ? timeInfo.currentTotalMinutes : null;
@@ -133,7 +148,15 @@ export const ScheduleTimeAxisAndIndicator = memo(function ScheduleTimeAxisAndInd
   return (
     <>
       {timeSlots.map((hour, hIndex) =>
-        renderTimeAxisCell(hour, hIndex, timeSlots.length, gridStep, baseSlotHeightPx, activeMinutes),
+        renderTimeAxisCell(
+          hour,
+          hIndex,
+          timeSlots.length,
+          gridStep,
+          baseSlotHeightPx,
+          activeMinutes,
+          showClosingEndLabel,
+        ),
       )}
       <ScheduleCurrentTimeIndicator
         timeSlots={timeSlots}
@@ -469,24 +492,52 @@ export function AppointmentTrackGridLines({
     ],
   );
 
+  const nightNoticeNode =
+    props.earlyNightSummary && props.earlyNightSummary.count > 0 && props.onToggleNightHours ? (
+      <div
+        className="flex items-center justify-between gap-2 px-3 py-0.5 bg-[var(--paper-soft)] border-b border-[var(--line)] text-xs text-[var(--ink-muted)]"
+        data-testid="schedule-night-appointments-bar"
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+          <Moon size={12} className="shrink-0" aria-hidden="true" />
+          <span className="tabular-nums">
+            {props.showNightHours
+              ? `Показаны ночные часы (${props.earlyNightSummary.rangeLabel})`
+              : `Ночные записи (${props.earlyNightSummary.count}): ${props.earlyNightSummary.rangeLabel}`}
+          </span>
+        </span>
+        <DenteButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={props.onToggleNightHours}
+          data-testid="btn-toggle-night-hours"
+          className="md:h-6 md:min-h-[24px] px-2 text-xs text-[var(--primary-text)] shrink-0"
+        >
+          {props.showNightHours ? "Скрыть" : "Показать"}
+        </DenteButton>
+      </div>
+    ) : null;
+
   if (canSplitShift) {
     const chair = splitChair;
     return (
       <>
         <DecoupledDragGhost />
+        {nightNoticeNode}
         <div
           className="schedule-split-day-track grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)] border-b border-[var(--line)] bg-[var(--paper)]"
           data-testid="schedule-split-day-track"
         >
           {/* Morning Shift (08:00 — 14:00) */}
           <div className="schedule-shift-subtrack flex flex-col min-w-0">
-            <div className="schedule-shift-header schedule-shift-header-morning">
-              <span className="flex items-center gap-1.5">
-                <Sun size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+            <div className="schedule-shift-subbar schedule-shift-subbar-morning">
+              <span className="flex items-center gap-1">
+                <Sun size={12} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
                 <span>{formatShiftHeaderLabel(morningSlots, props.gridStep, "morning")}</span>
               </span>
-              <span className="text-[11px] text-[var(--muted)] font-medium">
-                {morningSlots.length} слотов · {props.gridStep} мин
+              <span className="text-[11px] text-[var(--muted)] font-normal">
+                Шаг {props.gridStep} мин
               </span>
             </div>
             <div
@@ -504,6 +555,7 @@ export function AppointmentTrackGridLines({
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
                 leftOffset="clamp(72px, 5vw, 84px)"
+                showClosingEndLabel={true}
               />
               {morningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
@@ -542,13 +594,13 @@ export function AppointmentTrackGridLines({
 
           {/* Evening Shift (14:00 — 20:00) */}
           <div className="schedule-shift-subtrack flex flex-col min-w-0">
-            <div className="schedule-shift-header schedule-shift-header-evening">
-              <span className="flex items-center gap-1.5">
-                <Moon size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <div className="schedule-shift-subbar schedule-shift-subbar-evening">
+              <span className="flex items-center gap-1">
+                <Moon size={12} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
                 <span>{formatShiftHeaderLabel(eveningSlots, props.gridStep, "evening")}</span>
               </span>
-              <span className="text-[11px] text-[var(--muted)] font-medium">
-                {eveningSlots.length} слотов · {props.gridStep} мин
+              <span className="text-[11px] text-[var(--muted)] font-normal">
+                Шаг {props.gridStep} мин
               </span>
             </div>
             <div
@@ -566,6 +618,7 @@ export function AppointmentTrackGridLines({
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
                 leftOffset="clamp(72px, 5vw, 84px)"
+                showClosingEndLabel={true}
               />
               {eveningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
@@ -610,6 +663,7 @@ export function AppointmentTrackGridLines({
   return (
     <>
       <DecoupledDragGhost />
+      {nightNoticeNode}
       <div
         className="schedule-grid-container grid min-w-full relative"
         style={{

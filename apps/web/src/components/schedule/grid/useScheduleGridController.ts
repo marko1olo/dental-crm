@@ -1,5 +1,5 @@
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@dental/shared";
 import { generateTimeSlots } from "./gridSlotMath";
 import { useScheduleChairDuty } from "./useScheduleChairDuty";
@@ -73,29 +73,46 @@ export function useScheduleGridController(props: ScheduleGridProps) {
     [interactions.effectiveMaintenanceBlocks, reservationBlocks],
   );
 
-  const timeSlots = useMemo(() => {
-    let startHour = 8;
+  const [showNightHours, setShowNightHours] = useState(false);
+  useEffect(() => {
+    setShowNightHours(false);
+  }, [dateKey]);
+
+  const { timeSlots, earlyNightSummary } = useMemo(() => {
+    let workdayStartHour = 8;
     let endHour = 20;
     for (const assignment of Object.values(duty.effectiveChairAssignments ?? {})) {
-      if (assignment && typeof assignment.startHour === "number" && Number.isFinite(assignment.startHour) && assignment.startHour < startHour) {
-        startHour = Math.max(0, Math.floor(assignment.startHour));
+      if (assignment && typeof assignment.startHour === "number" && Number.isFinite(assignment.startHour) && assignment.startHour < workdayStartHour) {
+        workdayStartHour = Math.max(0, Math.floor(assignment.startHour));
       }
       if (assignment && typeof assignment.endHour === "number" && Number.isFinite(assignment.endHour) && assignment.endHour > endHour) {
         endHour = Math.min(24, Math.ceil(assignment.endHour));
       }
     }
+    let startHour = workdayStartHour;
+    let earlyCount = 0;
+    let earliestMin = Number.POSITIVE_INFINITY;
+    let latestEarlyEndMin = 0;
     for (const appt of appointments) {
       if (appt.status === "cancelled" || !appt.startsAt) continue;
       const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
       if (!localStart || localStart.slice(0, 10) !== dateKey) continue;
       const sH = Number.parseInt(localStart.slice(11, 13), 10);
-      if (Number.isFinite(sH) && sH < startHour) {
-        startHour = Math.max(0, sH);
-      }
+      const sM = Number.parseInt(localStart.slice(14, 16), 10);
       const localEnd = appt.endsAt ? toDateTimeLocalValue(appt.endsAt, timezone) : "";
       const eDate = localEnd ? localEnd.slice(0, 10) : "";
       const eH = localEnd ? Number.parseInt(localEnd.slice(11, 13), 10) : NaN;
       const eM = localEnd ? Number.parseInt(localEnd.slice(14, 16), 10) : 0;
+      if (Number.isFinite(sH) && Number.isFinite(sM) && sH < workdayStartHour) {
+        earlyCount += 1;
+        const startMin = sH * 60 + sM;
+        const endMin = Number.isFinite(eH) && Number.isFinite(eM) ? eH * 60 + eM : startMin + 30;
+        if (startMin < earliestMin) earliestMin = startMin;
+        if (endMin > latestEarlyEndMin) latestEarlyEndMin = endMin;
+        if (showNightHours && sH < startHour) {
+          startHour = Math.max(0, sH);
+        }
+      }
       const candidateEnd = eDate > dateKey
         ? 24
         : Number.isFinite(eH)
@@ -107,8 +124,22 @@ export function useScheduleGridController(props: ScheduleGridProps) {
         endHour = Math.min(24, candidateEnd);
       }
     }
-    return generateTimeSlots(interactions.gridStep, startHour, endHour);
-  }, [appointments, dateKey, duty.effectiveChairAssignments, interactions.gridStep, timezone, toDateTimeLocalValue]);
+    const formatMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    return {
+      timeSlots: generateTimeSlots(interactions.gridStep, startHour, endHour),
+      earlyNightSummary:
+        earlyCount > 0 && Number.isFinite(earliestMin)
+          ? {
+              count: earlyCount,
+              rangeLabel: `${formatMin(earliestMin)}–${formatMin(Math.min(24 * 60, latestEarlyEndMin))}`,
+            }
+          : null,
+    };
+  }, [appointments, dateKey, duty.effectiveChairAssignments, interactions.gridStep, showNightHours, timezone, toDateTimeLocalValue]);
+
+  const toggleNightHours = useCallback(() => {
+    setShowNightHours((prev) => !prev);
+  }, []);
 
   const gridData = useScheduleGridData({
     appointments,
@@ -142,6 +173,9 @@ export function useScheduleGridController(props: ScheduleGridProps) {
     deleteTimeReservation,
     gridData,
     timeSlots,
+    earlyNightSummary,
+    showNightHours,
+    toggleNightHours,
     patientName,
     timezone,
     isToday,

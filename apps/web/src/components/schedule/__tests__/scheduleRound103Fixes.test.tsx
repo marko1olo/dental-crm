@@ -317,7 +317,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		);
 
 		assert.ok(html.includes('data-testid="chair-load-badge-c1"'), "Chair header must display load badge");
-		assert.ok(html.includes("3 записи · 62%"), "Chair load badge must render count and occupancy percent");
+		assert.ok(html.includes("3 записи · загрузка 62%"), "Chair load badge must render count and occupancy percent");
 		assert.ok(html.includes("width:62%"), "Chair header must render subtle occupancy bar");
 		assert.ok(html.includes("08:00–20:00"), "Shift hours must remain visible in compact selector");
 	});

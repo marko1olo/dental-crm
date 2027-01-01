@@ -15,7 +15,7 @@ import type {
   ScheduleAppointmentTrackProps,
   AppointmentTrackController,
 } from "./types";
-import { calcBaseSlotHeightPx, isMorningSlot } from "./appointmentTrackUtils";
+import { calcBaseSlotHeightPx, calcSlotStartMin, isMorningSlot } from "./appointmentTrackUtils";
 
 export interface PendingAppointmentSwap {
   readonly source: Appointment;
@@ -398,10 +398,22 @@ export function useAppointmentTrackController(
 
   const isSingleChair = effectiveChairs.length === 1;
   const morningSlots = useMemo(() => timeSlots.filter(isMorningSlot), [timeSlots]);
-  const eveningSlots = useMemo(
-    () => timeSlots.filter((s) => !isMorningSlot(s)),
-    [timeSlots],
-  );
+  const eveningSlots = useMemo(() => {
+    const raw = timeSlots.filter((s) => !isMorningSlot(s));
+    if (raw.length <= 1) return raw;
+    const lastSlot = raw[raw.length - 1];
+    if (!lastSlot || !lastSlot.endsWith(":00")) return raw;
+    const lastSlotMin = calcSlotStartMin(lastSlot);
+    const hasApptAtOrAfterLastBoundary = (appointments ?? []).some((appt) => {
+      if (appt.status === "cancelled" || !appt.startsAt) return false;
+      const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
+      if (!localStart || localStart.slice(0, 10) !== dateKey) return false;
+      const hh = Number.parseInt(localStart.slice(11, 13), 10);
+      const mm = Number.parseInt(localStart.slice(14, 16), 10);
+      return Number.isFinite(hh) && Number.isFinite(mm) && hh * 60 + mm >= lastSlotMin;
+    });
+    return hasApptAtOrAfterLastBoundary ? raw : raw.slice(0, -1);
+  }, [timeSlots, appointments, toDateTimeLocalValue, timezone, dateKey]);
   const canSplitShift =
     isSingleChair && morningSlots.length > 0 && eveningSlots.length > 0;
   const closePendingSwap = useCallback(() => setPendingSwap(null), []);

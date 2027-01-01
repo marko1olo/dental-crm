@@ -422,7 +422,7 @@ export function WorkspaceTopBarActions({
 			<DenteButton
 				variant="secondary"
 				size="md"
-				className={`border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--accent-text)] hover:bg-[var(--teal-soft)] hover:border-[var(--primary)] max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-3 sm:px-3.5 ${isScheduleView ? "hidden" : ""}`}
+				className={`border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--accent-text)] hover:bg-[var(--teal-soft)] hover:border-[var(--primary)] max-sm:border-[var(--line)] max-sm:bg-[var(--paper)] max-sm:text-[var(--ink-muted)] max-sm:hover:text-[var(--ink)] max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-3 sm:px-3.5 ${isScheduleView ? "hidden" : ""}`}
 				style={isScheduleView ? { display: "none" } : undefined}
 				data-hidden={isScheduleView ? "true" : undefined}
 				aria-hidden={isScheduleView ? true : undefined}

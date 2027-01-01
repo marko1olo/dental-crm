@@ -8,26 +8,27 @@
 	flex-direction: column;
 	min-width: 0;
 }
-.schedule-shift-header {
-	height: 32px;
-	min-height: 32px;
-	max-height: 32px;
-	padding: 0 12px;
+.schedule-shift-subbar {
+	height: 20px;
+	min-height: 20px;
+	max-height: 20px;
+	padding: 0 10px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	font-size: 12px;
-	font-weight: 700;
+	font-size: 11px;
+	font-weight: 600;
 	border-bottom: 1px solid var(--line);
 	background: var(--paper-soft);
+	color: var(--ink-muted);
 	user-select: none;
 	box-sizing: border-box;
 }
-.schedule-shift-header-morning {
-	color: var(--amber);
+.schedule-shift-subbar-morning {
+	color: var(--ink-muted);
 }
-.schedule-shift-header-evening {
-	color: var(--teal-text);
+.schedule-shift-subbar-evening {
+	color: var(--ink-muted);
 }
 .schedule-split-day-track .schedule-grid-container > div {
 	min-height: 38px;

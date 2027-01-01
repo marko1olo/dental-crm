@@ -26,8 +26,8 @@ export function WhatsappSendActions({
 	const channelLabel = channel === "whatsapp" ? "WhatsApp" : channel === "max" ? "MAX" : "Telegram";
 	const telHref = cleanPhone ? sanitizeTelHref(`+${cleanPhone}`) : null;
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-2">
-			<div className="flex items-center gap-2 flex-wrap">
+		<div className="flex flex-wrap items-center justify-between gap-1.5">
+			<div className="flex items-center gap-1.5 flex-wrap">
 				<DenteButton
 					type="button"
 					variant="secondary"

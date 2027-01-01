@@ -52,7 +52,7 @@ export function WhatsappTemplatePicker({
 	];
 
 	return (
-		<div className="mb-2 space-y-1">
+		<div className="mb-1.5 space-y-1">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
 					<Sparkles size={13} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
@@ -79,17 +79,12 @@ export function WhatsappTemplatePicker({
 						type="button"
 						variant="secondary"
 						size="sm"
-						multiline
 						onClick={() => onApplyTemplate(tpl.type)}
-						className="max-sm:min-h-[44px] h-auto min-w-0 px-2.5 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary-text)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5"
+						title={tpl.subtitle}
+						leftIcon={tpl.icon}
+						className="max-sm:min-h-[44px] h-8 min-h-[32px] min-w-0 px-2.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary-text)] text-xs font-medium justify-start"
 					>
-						<span className="flex items-center gap-1.5 min-w-0">
-							{tpl.icon}
-							<span className="leading-snug">{tpl.title}</span>
-						</span>
-						<span className="text-xs text-[var(--muted)] font-normal leading-snug">
-							{tpl.subtitle}
-						</span>
+						<span>{tpl.title}</span>
 					</DenteButton>
 				))}
 			</div>

@@ -230,9 +230,9 @@
 		transition: color 0.18s ease, font-weight 0.18s ease;
 	}
 
-	/* Активное состояние таба (Active Tab State — нативный iOS HIG: мягкая пилюля + тинт иконки и подписи без полосы поверх border-top) */
+	/* Активное состояние таба (Active Tab State — нативный iOS HIG: мягкая пилюля + тинт иконки и подписи) */
 	.mobile-tab-item.active {
-		color: var(--primary-text, var(--teal-text, #0f766e));
+		color: var(--primary-text);
 	}
 
 	.mobile-tab-item.active .mobile-tab-icon-wrap {
@@ -241,11 +241,42 @@
 
 	.mobile-tab-item.active .mobile-tab-label {
 		font-weight: 600;
-		color: var(--primary-text, var(--teal-text, #0f766e));
+		color: var(--primary-text);
 	}
 
 	.mobile-tab-item.active .mobile-tab-icon {
-		stroke: var(--primary-text, var(--teal-text, #0f766e));
+		stroke: var(--primary-text);
+	}
+
+	/* Светлые темы: --primary-text (#0f766e) на мятной пилюле требует более глубокий тон (7.88:1 в light) без влияния на dark */
+	:is(
+		:root:not([data-theme]):not(.dark),
+		:root[data-theme="light"],
+		:root[data-theme="calm_teal"],
+		:root[data-theme="sakura"],
+		:root[data-theme="warm_sand"],
+		:root[data-theme="contrast"]
+	) .mobile-tab-item.active,
+	:is(
+		:root:not([data-theme]):not(.dark),
+		:root[data-theme="light"],
+		:root[data-theme="calm_teal"],
+		:root[data-theme="sakura"],
+		:root[data-theme="warm_sand"],
+		:root[data-theme="contrast"]
+	) .mobile-tab-item.active .mobile-tab-label {
+		color: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
+	}
+
+	:is(
+		:root:not([data-theme]):not(.dark),
+		:root[data-theme="light"],
+		:root[data-theme="calm_teal"],
+		:root[data-theme="sakura"],
+		:root[data-theme="warm_sand"],
+		:root[data-theme="contrast"]
+	) .mobile-tab-item.active .mobile-tab-icon {
+		stroke: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
 	}
 
 	/* Тёмная тема: высококонтрастная подсветка активного таба */

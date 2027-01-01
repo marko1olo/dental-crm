@@ -36,7 +36,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 				>
 					<span className="w-full flex items-center justify-between gap-2.5 min-w-0">
 						<span className="flex items-center gap-2.5 min-w-0 flex-1">
-							<span className="w-8 h-8 rounded-lg bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] flex items-center justify-center shrink-0">
+							<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
 								<Tag className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 							</span>
 							<span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3">
@@ -46,8 +46,8 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 								<span
 									className={`text-xs font-normal sm:font-semibold truncate sm:whitespace-normal sm:text-right sm:leading-snug sm:max-w-[440px] sm:px-2.5 sm:py-0.5 sm:rounded-full transition-colors ${
 										summary === "Заметок нет"
-											? "text-[var(--muted)] sm:bg-[var(--paper-soft)] sm:border sm:border-[var(--glass-border)]"
-											: "text-[var(--warn-fg)] sm:bg-[var(--warn-bg)] sm:border sm:border-[var(--warn-border)] sm:font-bold"
+											? "text-[var(--muted)]"
+											: "text-[var(--warn-fg)] sm:bg-[var(--warn-bg)] sm:font-semibold"
 									}`}
 								>
 									{summary}
