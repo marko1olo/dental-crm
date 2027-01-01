@@ -11,7 +11,7 @@ trigger: manual
 
 # 🔬 VISUAL AUDIT PIPELINE — ПРОМЫШЛЕННЫЙ КОНВЕЙЕР ТОТАЛЬНОЙ ПОЛИРОВКИ ФРОНТЕНДА
 
-> **Статус:** 🟡 Инфраструктура полностью собрана, протестирована и ждёт боевого запуска.
+> **Статус:** 🟢 Боевой конвейер активен (обновлён 2027-01-01: `--spawn-servers`, прогрев Vite, свежий `BrowserContext` на кадр, `x-admin-setup-key`, сохранение PNG при `expectedSelectorMissing`, `criticRails` краш-гейты и `dente-editorial-copy`).
 > **Цель:** Вычистить ВСЁ визуальное и UX-говно фронтенда за **2–4 итерации**, не сломав ни бизнес-логику, ни типы, ни работающие клинические модули.
 > **Рекомендуемая команда запуска (в будущем):** `/goal Запустить Visual Audit Pipeline — Раунд 1` или `/teamwork`
 > **ЖЁСТКОЕ ПРАВИЛО ЧТЕНИЯ ДЛЯ ВСЕХ СУБАГЕНТОВ (ЗАПРЕТ СКИММИНГА):** До начала любой фазы (Collector / Critic / Foundation Fixer / Domain Fixer / Verifier) физически прочитай **ЦЕЛИКОМ** (`read_file` чанками до EOF) этот `SKILL.md`, все профильные `references/*.md` (`CRITIQUE_RUBRIC.md`, `SCREEN_REGISTRY.md`, `LEDGER_AND_JSON_SCHEMA.md`, `AGENT_PROMPTS.md`) и каждый документ/файл, указанный в ТЗ или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл (если не найден — найди через `batch_search` и укажи явно). В отчёте каждого субагента обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё вердикт/фикс = БРАК и возврат.
@@ -165,12 +165,19 @@ docs/audits/visual-pipeline/              ← Отслеживается в git!
 
 ```powershell
 # 1. Захват 4-State PNG + telemetry.json + попиксельный diff (--dry-run без браузера)
-npm run qa:capture -- --screens 001,004,032 --states desktop-light,desktop-dark,mobile-light,mobile-dark --blind --out scratch/visual_runs/demo_run
+#    --spawn-servers: поднимает :4100 (API, DENTE_BACKUP_MODE=off, DENTE_LOW_SPEC=1, случайный ADMIN_SETUP_KEY)
+#                     и :5173 (Vite, VITE_DISABLE_HMR=true, VITE_DISABLE_WATCH=true) с гарантированной очисткой в finally.
+#    Прогрев Vite (#shift) и закрытие приветственного онбординга (/api/onboarding/v2/my-progress -> completed) включены по умолчанию;
+#    флаги --no-warmup и --keep-welcome отключают их для специальных проверок.
+#    При ненайденном waitFor-селекторе (напр. тихий редирект #cashbox -> #finance) PNG и finalHash всё равно сохраняются,
+#    а телеметрия помечается блокером EXPECTED_SELECTOR_MISSING.
+npm run qa:capture -- --spawn-servers --screens 001,004,032 --states desktop-light,desktop-dark,mobile-light,mobile-dark --blind --out scratch/visual_runs/demo_run
 
 # 2. Подготовка слепого манифеста и задания для критика (ui_4state или cbct_arch_opg)
+#    В prompt включаются обязательное чтение CRITIQUE_RUBRIC.md + dente-editorial-copy (`Текст / dente-editorial-copy: X/10`).
 npm run qa:critic:prepare -- --run-dir scratch/visual_runs/demo_run --profile ui_4state --blind
 
-# 3. Жёсткая проверка critic_report.json (100% слотов, все оси, DISAGREEMENT при ложном ACCEPT, журнал critic_ledger.jsonl)
+# 3. Жёсткая проверка critic_report.json (100% слотов, все оси, DISAGREEMENT при ложном ACCEPT на splash/xOverflow/5xx/pageErrors/consoleCrash/expectedSelectorMissing, журнал critic_ledger.jsonl)
 npm run qa:critic:validate -- --manifest scratch/visual_runs/demo_run/critic_manifest.json --report scratch/visual_runs/demo_run/critic_report.json
 
 # 4. Сравнение двух раундов (Δ оценки, новые и закрытые REJECT)

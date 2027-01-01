@@ -312,9 +312,15 @@ describe("Unified QA Capture & Critic Rails", () => {
 			"--crop", ".panel",
 			"--modal", "click:.open-btn",
 			"--tag", "smoke",
+			"--spawn-servers",
+			"--no-warmup",
+			"--keep-welcome",
 		]);
 		assert.deepEqual(opts.screens, ["001", "004"]);
 		assert.equal(opts.blind, true);
+		assert.equal(opts.spawnServers, true);
+		assert.equal(opts.warmup, false);
+		assert.equal(opts.keepWelcome, true);
 		assert.equal(opts.fullScroll, true);
 		assert.equal(opts.crop, ".panel");
 		assert.deepEqual(opts.modal, { type: "click", selector: ".open-btn", waitSelector: "[role='dialog']" });
@@ -343,6 +349,11 @@ describe("Unified QA Capture & Critic Rails", () => {
 			slotId: "slot_02",
 			pngBytes: 12000,
 			isSplashOrBlank: true,
+			expectedSelectorMissing: true,
+			expectedSelector: "[role='dialog']",
+			expectedHash: "#cashbox",
+			finalHash: "#finance",
+			dialogsCount: 0,
 			xOverflowPx: 12,
 			pageErrors: ["ReferenceError: boom"],
 			http4xx5xx: ["500 /api/patients"],
@@ -352,6 +363,7 @@ describe("Unified QA Capture & Critic Rails", () => {
 		const codes = new Set(broken.blockers.map((b) => b.code));
 		assert.ok(codes.has("PNG_TOO_SMALL"));
 		assert.ok(codes.has("SPLASH_OR_BLANK"));
+		assert.ok(codes.has("EXPECTED_SELECTOR_MISSING"));
 		assert.ok(codes.has("HORIZONTAL_OVERFLOW"));
 		assert.ok(codes.has("PAGE_ERROR"));
 		assert.ok(codes.has("HTTP_ERROR"));
@@ -420,6 +432,8 @@ describe("Unified QA Capture & Critic Rails", () => {
 			assert.deepEqual(prep.manifest.items.map((i) => i.slotId), ["slot_01", "slot_02"]);
 			assert.doesNotMatch(manifestJson, /cashbox|schedule/, "manifest leaked original filename");
 			assert.doesNotMatch(prep.promptText, /cashbox|schedule/, "prompt leaked original filename");
+			assert.match(prep.promptText, /CRITIQUE_RUBRIC\.md/);
+			assert.match(prep.promptText, /dente-editorial-copy/);
 
 			const validReport = {
 				version: 1,
@@ -470,9 +484,20 @@ describe("Unified QA Capture & Critic Rails", () => {
 			assert.equal(vBadField.ok, false);
 			assert.ok(vBadField.errors.some((e) => e.includes("SCHEMA")));
 
-			// False ACCEPT when telemetry has xOverflowPx / splash / http5xx / <20KB -> DISAGREEMENT + FAIL
+			// False ACCEPT when telemetry has xOverflowPx / splash / http5xx / <20KB / selector / pageErrors / consoleCrash / xrayBlockers / navLastItemClipped -> DISAGREEMENT + FAIL
 			const telDisagree = new Map([
-				["slot_01", { xOverflowPx: 8, isSplashOrBlank: true, http5xxCount: 1, pngBytes: 1000 }],
+				["slot_01", {
+					xOverflowPx: 8,
+					isSplashOrBlank: true,
+					expectedSelectorMissing: true,
+					http5xxCount: 1,
+					pageErrorsCount: 2,
+					consoleCrashCount: 1,
+					xrayBlockersCount: 2,
+					xrayBlockerCodes: ["TEXT_COLLISION_OVERLAP", "HEADER_STACK_OVERFLOW"],
+					navLastItemClipped: true,
+					pngBytes: 1000,
+				}],
 			]);
 			const fakeAccept = {
 				...validReport,
@@ -481,8 +506,13 @@ describe("Unified QA Capture & Critic Rails", () => {
 			const vDis = validateCriticReport({ manifest: prep.manifest, report: fakeAccept, telemetryBySlot: telDisagree });
 			assert.equal(vDis.ok, false);
 			assert.ok(vDis.disagreements.some((d) => d.includes("isSplashOrBlank=true")));
+			assert.ok(vDis.disagreements.some((d) => d.includes("expectedSelectorMissing=true")));
 			assert.ok(vDis.disagreements.some((d) => d.includes("xOverflowPx=8px")));
 			assert.ok(vDis.disagreements.some((d) => d.includes("http5xx=1")));
+			assert.ok(vDis.disagreements.some((d) => d.includes("pageErrors=2")));
+			assert.ok(vDis.disagreements.some((d) => d.includes("consoleCrash=1")));
+			assert.ok(vDis.disagreements.some((d) => d.includes("TEXT_COLLISION_OVERLAP")));
+			assert.ok(vDis.disagreements.some((d) => d.includes("navLastItemClipped=true")));
 			assert.ok(vDis.disagreements.some((d) => d.includes("pngBytes=1000")));
 
 			// CBCT profile + criticalPhysicsFail disagreement

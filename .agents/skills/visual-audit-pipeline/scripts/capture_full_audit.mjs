@@ -93,6 +93,9 @@ async function launchBrowser() {
 			"--disable-setuid-sandbox",
 			"--disable-gpu",
 			"--disable-dev-shm-usage",
+			"--disable-background-networking",
+			"--disable-extensions",
+			"--hide-scrollbars",
 			"--font-render-hinting=none",
 		],
 	});
@@ -115,17 +118,20 @@ async function waitForOptionalSelector(page, selector, timeoutMs) {
 	}
 }
 
-export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE) {
+export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE, options = {}) {
+	const { dismissWelcome = false } = options;
 	const uniqueId = `${prefix}-${Date.now()}`;
 	const email = `${uniqueId}@dente.local`;
 	const password = "AuditPassword123!";
 	const ownerPin = "123456";
 
+	const adminSetupKey = process.env.ADMIN_SETUP_KEY?.trim() || "";
 	const initRes = await fetch(`${apiBase}/api/auth/setup/init`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 			"Idempotency-Key": makeUuidV7(),
+			...(adminSetupKey ? { "x-admin-setup-key": adminSetupKey } : {}),
 		},
 		body: JSON.stringify({
 			clinicName: withSeedData ? "Клиника ДЕНТЕ Премиум" : "Клиника Старт",
@@ -136,7 +142,11 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE) 
 		}),
 	});
 	if (!initRes.ok) {
-		throw new Error(`setup/init failed (${initRes.status}): ${await initRes.text()}`);
+		const hint =
+			(initRes.status === 401 || initRes.status === 403) && !adminSetupKey
+				? " (ADMIN_SETUP_KEY не задан — прокиньте ключ сервера или запустите visualCaptureCli.mjs с --spawn-servers)"
+				: "";
+		throw new Error(`setup/init failed (${initRes.status})${hint}: ${await initRes.text()}`);
 	}
 	const initJson = await initRes.json();
 	const initData = initJson?.data ?? initJson;
@@ -217,6 +227,23 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE) 
 					status: "confirmed",
 				}),
 			});
+		}
+	}
+
+	if (dismissWelcome) {
+		const progressRes = await safeFetch(`${apiBase}/api/onboarding/v2/my-progress`, {
+			method: "PATCH",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${auth.staffToken || auth.clinicToken}`,
+				"x-dente-clinic-token": auth.clinicToken,
+				"x-dente-staff-token": auth.staffToken,
+				"Idempotency-Key": makeUuidV7(),
+			},
+			body: JSON.stringify({ status: "completed" }),
+		});
+		if (!progressRes?.ok) {
+			process.stderr.write(`[WARN] onboarding/v2/my-progress dismiss failed (${progressRes?.status ?? "network"})\n`);
 		}
 	}
 

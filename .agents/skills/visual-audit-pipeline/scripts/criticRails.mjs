@@ -133,8 +133,14 @@ export const criticManifestItemSchema = z.object({
 	expectedChecks: z.array(z.string()).min(1),
 	telemetryFacts: z.object({
 		isSplashOrBlank: z.boolean().optional(),
+		expectedSelectorMissing: z.boolean().optional(),
 		xOverflowPx: z.number().nonnegative().optional(),
 		http5xxCount: z.number().int().nonnegative().optional(),
+		pageErrorsCount: z.number().int().nonnegative().optional(),
+		consoleCrashCount: z.number().int().nonnegative().optional(),
+		xrayBlockersCount: z.number().int().nonnegative().optional(),
+		xrayBlockerCodes: z.array(z.string()).optional(),
+		navLastItemClipped: z.boolean().optional(),
 		criticalPhysicsFail: z.boolean().optional(),
 		pngBytes: z.number().int().nonnegative().optional(),
 	}).strict().optional(),
@@ -210,6 +216,15 @@ function extractHttp5xxCount(frame) {
 	return frame.http4xx5xx.filter((entry) => /^5\d{2}\b/.test(String(entry).trim())).length;
 }
 
+const CONSOLE_CRASH_RE = /ReferenceError|TypeError|SyntaxError|ClinicalErrorBoundary|Rendering crash|Cannot update a component/i;
+
+function extractConsoleCrashCount(frame) {
+	if (!frame) return 0;
+	if (typeof frame.consoleCrashCount === "number") return frame.consoleCrashCount;
+	if (!Array.isArray(frame.consoleErrors)) return 0;
+	return frame.consoleErrors.filter((entry) => CONSOLE_CRASH_RE.test(String(entry))).length;
+}
+
 function loadTelemetryByFile(telemetryPath) {
 	if (!telemetryPath || !existsSync(telemetryPath)) return new Map();
 	const parsed = JSON.parse(readFileSync(telemetryPath, "utf8"));
@@ -239,11 +254,14 @@ function buildCriticPrompt({ manifest, reportPath }) {
 		`Сохрани строгий JSON-отчёт напрямую в файл \`${reportPath}\`. Длинный текстовый ответ в чат не заменяет файл: так ни один слот не обрежется.`,
 		"",
 		"## Обязательные правила",
+		"- Перед осмотром прочитай `CRITIQUE_RUBRIC.md` и для профиля `ui_4state` — `dente-editorial-copy/SKILL.md`, `references/ui_microcopy_playbook.md` и `references/editing_dictionary_and_qa.md`.",
+		"- Смотри как арт-директор Linear/Apple, а не как робот с чеклистом: куда падает взгляд за первые 2 секунды? Где человек в перчатке промахнётся или запутается? Где дубли, забор из вложенных рамок, пустые дыры, обрезка `...`, дев-жаргон или ощущение таблицы из 2009 года?",
 		"- Открой каждый PNG из списка ниже через `read_file` и оцени каждый слот отдельно.",
 		"- Не пропускай ни один `slotId`: отсутствие хотя бы одного слота вернёт ошибку проверки.",
 		"- Оцени каждую ось явно: `CLEAN` или `DEFECT` и краткий факт (`evidence`).",
+		"- Для профиля `ui_4state` обязательно выставь в ответе `Текст / dente-editorial-copy: X/10` и отрази текстовые правки (было -> как лучше) в дефектах оси `8`.",
 		"- Для каждого дефекта укажи `severity` (`P0..P3`), `zone`, `coordinates`, `observation` и `designerProposal`.",
-		"- Не ставь `ACCEPT`, если есть сбой загрузки, пустой холст, горизонтальный скролл, ошибка сервера или дефект физики снимка.",
+		"- Не ставь `ACCEPT`, если есть сбой загрузки, пустой холст, экран ошибки `ClinicalErrorBoundary`, горизонтальный скролл, ошибка сервера или дефект физики снимка.",
 		"- В итоговый чат верни только путь к `critic_report.json` и таблицу оценок в 3–5 строк.",
 		"",
 		"## Оси проверки",
@@ -312,11 +330,23 @@ export function prepareCriticRun({
 			generatedBlindKey[slotId] = { originalFile: fileName, file: exposedFile };
 		}
 		const tel = telemetryMap.get(fileName) || telemetryMap.get(stem) || null;
+		const xrayBlockerCodes = Array.isArray(tel?.xrayBlockers)
+			? tel.xrayBlockers.map((b) => String(b?.code || "XRAY_BLOCKER"))
+			: [];
+		const navLastItemClipped = Array.isArray(tel?.xrayWarnings)
+			? tel.xrayWarnings.some((w) => String(w?.code || "") === "NAV_LAST_ITEM_CLIPPED")
+			: false;
 		const telemetryFacts = tel
 			? {
 				isSplashOrBlank: Boolean(tel.isSplashOrBlank),
+				expectedSelectorMissing: Boolean(tel.expectedSelectorMissing),
 				xOverflowPx: Number(tel.xOverflowPx ?? 0),
 				http5xxCount: extractHttp5xxCount(tel),
+				pageErrorsCount: Array.isArray(tel.pageErrors) ? tel.pageErrors.length : Number(tel.pageErrorsCount ?? 0),
+				consoleCrashCount: extractConsoleCrashCount(tel),
+				xrayBlockersCount: xrayBlockerCodes.length,
+				xrayBlockerCodes,
+				navLastItemClipped,
 				...(typeof tel.criticalPhysicsFail === "boolean" ? { criticalPhysicsFail: tel.criticalPhysicsFail } : {}),
 				pngBytes: Number(tel.pngBytes ?? stats.size),
 			}
@@ -405,8 +435,25 @@ export function validateCriticReport({ manifest, report, telemetryBySlot = new M
 		const tel = telemetryBySlot.get(slot.slotId) || mItem?.telemetryFacts || {};
 		const pngBytes = tel.pngBytes ?? mItem?.bytes ?? 0;
 		const isSplashOrBlank = Boolean(tel.isSplashOrBlank);
+		const expectedSelectorMissing = Boolean(tel.expectedSelectorMissing);
 		const xOverflowPx = Number(tel.xOverflowPx ?? 0);
 		const http5xxCount = typeof tel.http5xxCount === "number" ? tel.http5xxCount : extractHttp5xxCount(tel);
+		const pageErrorsCount = typeof tel.pageErrorsCount === "number"
+			? tel.pageErrorsCount
+			: Array.isArray(tel.pageErrors) ? tel.pageErrors.length : 0;
+		const consoleCrashCount = typeof tel.consoleCrashCount === "number"
+			? tel.consoleCrashCount
+			: extractConsoleCrashCount(tel);
+		const xrayBlockersCount = typeof tel.xrayBlockersCount === "number"
+			? tel.xrayBlockersCount
+			: Array.isArray(tel.xrayBlockers) ? tel.xrayBlockers.length : 0;
+		const xrayBlockerCodes = Array.isArray(tel.xrayBlockerCodes)
+			? tel.xrayBlockerCodes
+			: Array.isArray(tel.xrayBlockers) ? tel.xrayBlockers.map((b) => String(b?.code || "XRAY_BLOCKER")) : [];
+		const navLastItemClipped = Boolean(
+			tel.navLastItemClipped ||
+			(Array.isArray(tel.xrayWarnings) && tel.xrayWarnings.some((w) => String(w?.code || "") === "NAV_LAST_ITEM_CLIPPED")),
+		);
 		const critPhysics = parsedReport.profile === "cbct_arch_opg"
 			? Boolean(slot.criticalPhysicsFail || tel.criticalPhysicsFail)
 			: false;
@@ -415,11 +462,26 @@ export function validateCriticReport({ manifest, report, telemetryBySlot = new M
 			if (isSplashOrBlank) {
 				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при isSplashOrBlank=true`);
 			}
+			if (expectedSelectorMissing) {
+				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при expectedSelectorMissing=true`);
+			}
 			if (xOverflowPx > 0) {
 				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при xOverflowPx=${xOverflowPx}px`);
 			}
 			if (http5xxCount > 0) {
 				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при http5xx=${http5xxCount}`);
+			}
+			if (pageErrorsCount > 0) {
+				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при pageErrors=${pageErrorsCount}`);
+			}
+			if (consoleCrashCount > 0) {
+				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при consoleCrash=${consoleCrashCount}`);
+			}
+			if (xrayBlockersCount > 0) {
+				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при xrayBlockers=${xrayBlockersCount} (${xrayBlockerCodes.slice(0, 4).join(", ")})`);
+			}
+			if (navLastItemClipped) {
+				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при navLastItemClipped=true`);
 			}
 			if (pngBytes < minBytes) {
 				disagreements.push(`DISAGREEMENT ${slot.slotId}: ACCEPT при pngBytes=${pngBytes} < ${minBytes}`);
