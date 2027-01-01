@@ -16,6 +16,10 @@ import {
 	sendTelegramTextMessage,
 } from "../../../telegramTransport.js";
 import { enqueueMessage } from "../../communications/dispatch/dispatcherCore.js";
+import {
+	resolvePerOrgEnvBotToken,
+	resolveSingleOrgTelegramEnvBotToken,
+} from "../../../routes/telegram/telegramBotConfigResolver.js";
 import { TelegramTokenCrypto } from "./tokenCrypto.js";
 import type {
 	DispatchIntercomParams,
@@ -41,14 +45,16 @@ export class TelegramIntercomStaffNotifier {
 		const errors: string[] = [];
 
 		// 1. Получаем конфигурацию бота для организации через Token Crypto
-		let botToken = params.botTokenOverride
+		// (строго: override -> БД клиники -> single-org env fallback вне TX)
+		let botToken: string | null = params.botTokenOverride
 			? TelegramTokenCrypto.resolveOperationalToken(params.botTokenOverride, params.organizationId)
-			: process.env.DENTE_TELEGRAM_BOT_TOKEN;
+			: null;
 
-		const { configTokenRef, staffLinks } = await withTenantReadCtx(
+		const { configTokenRef, botMode, staffLinks } = await withTenantReadCtx(
 			params.organizationId,
 			async (tx) => {
 				let loadedTokenRef: string | null = null;
+				let loadedMode: string | null = null;
 				if (!botToken) {
 					const [config] = await tx
 						.select({
@@ -64,6 +70,7 @@ export class TelegramIntercomStaffNotifier {
 						)
 						.limit(1);
 					loadedTokenRef = config?.tokenSecretRef ?? null;
+					loadedMode = config?.mode ?? null;
 				}
 
 				const links = await tx
@@ -81,15 +88,21 @@ export class TelegramIntercomStaffNotifier {
 						),
 					);
 
-				return { configTokenRef: loadedTokenRef, staffLinks: links };
+				return { configTokenRef: loadedTokenRef, botMode: loadedMode, staffLinks: links };
 			},
 		);
 
-		if (!botToken && configTokenRef) {
+		const hasConfiguredTokenRef = Boolean(configTokenRef?.trim());
+		if (!botToken && hasConfiguredTokenRef) {
 			botToken = TelegramTokenCrypto.resolveOperationalToken(
 				configTokenRef,
 				params.organizationId,
 			);
+		}
+		if (!botToken && !hasConfiguredTokenRef && botMode !== "disabled") {
+			botToken =
+				resolvePerOrgEnvBotToken(params.organizationId) ??
+				(await resolveSingleOrgTelegramEnvBotToken(params.organizationId));
 		}
 
 		if (!botToken) {

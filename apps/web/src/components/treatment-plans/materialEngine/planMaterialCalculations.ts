@@ -89,7 +89,7 @@ export function generateCompletedWorksActAndWriteOff(params: {
 	} = params;
 
 	const summary = calculateStageMaterialRequirements(stage, inventoryItems, materialCostOptions);
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone);
 	const instant = nowParam ?? new Date();
 	const todayYmd = formatDateKeyInTimeZone(instant, resolvedTz);
 	const actDate = new Intl.DateTimeFormat("ru-RU", { timeZone: resolvedTz }).format(instant);

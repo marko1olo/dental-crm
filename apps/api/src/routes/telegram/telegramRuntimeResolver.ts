@@ -9,6 +9,8 @@ import {
 	configuredBotToken,
 	configuredBotUsername,
 	configuredWebhookSecret,
+	isExplicitlyPinnedTelegramEnvOrg,
+	resolveSingleOrgTelegramEnvBotToken,
 	telegramBotConfigId,
 } from "./telegramBotConfigResolver.js";
 import { loadTelegramBotSettingsFromDatabase, isTelegramInMemoryMode } from "./telegramDbSync.js";
@@ -35,6 +37,8 @@ export {
 	configuredClinicOwnedBotToken,
 	configuredBotToken,
 	configuredWebhookSecret,
+	isExplicitlyPinnedTelegramEnvOrg,
+	resolveSingleOrgTelegramEnvBotToken,
 	telegramBotConfigId,
 } from "./telegramBotConfigResolver.js";
 
@@ -89,7 +93,11 @@ export function resolveTelegramRuntimeContext(
 
 	const { settings } = runtimeSettings;
 	const botUsername = settings.mode === "clinic_owned_bot" && runtimeSettings.envConfig?.botUsername ? runtimeSettings.envConfig.botUsername : configuredBotUsername(settings);
-	const botToken = settings.mode === "clinic_owned_bot" && runtimeSettings.envConfig?.botToken ? runtimeSettings.envConfig.botToken : configuredBotToken(settings);
+	const allowGlobalEnvFallback = isExplicitlyPinnedTelegramEnvOrg(settings.organizationId);
+	const botToken =
+		settings.mode === "clinic_owned_bot" && runtimeSettings.envConfig?.botToken
+			? runtimeSettings.envConfig.botToken
+			: configuredBotToken(settings, { allowGlobalEnvFallback });
 	const webhookSecret = settings.mode === "clinic_owned_bot" && runtimeSettings.envConfig?.webhookSecret ? runtimeSettings.envConfig.webhookSecret : configuredWebhookSecret(settings);
 	const tokenConfigured = Boolean(botToken);
 	const webhookSecretConfigured = Boolean(webhookSecret);
@@ -173,6 +181,28 @@ export async function resolveTelegramRuntimeContextWithDb(
 	}
 
 	if (!dbRow) {
+		if (
+			syncResolution.ok &&
+			!syncResolution.context.botToken &&
+			syncResolution.context.settings.mode !== "disabled"
+		) {
+			const singleOrgEnvToken = await resolveSingleOrgTelegramEnvBotToken(targetOrgId);
+			if (singleOrgEnvToken) {
+				const tokenConfigured = true;
+				return {
+					ok: true,
+					context: {
+						...syncResolution.context,
+						botToken: singleOrgEnvToken,
+						tokenConfigured,
+						webhookReady: tokenConfigured && syncResolution.context.webhookSecretConfigured,
+						clinicOwnedBotReady:
+							syncResolution.context.settings.mode === "clinic_owned_bot" &&
+							Boolean(syncResolution.context.botUsername && singleOrgEnvToken),
+					},
+				};
+			}
+		}
 		return syncResolution;
 	}
 
@@ -182,15 +212,22 @@ export async function resolveTelegramRuntimeContextWithDb(
 	}
 
 	const envFallbackContext = syncResolution.ok ? syncResolution.context : null;
-	const dbBotToken = TelegramTokenVault.resolveOperationalToken(
-		dbRow.tokenSecretRef,
-		targetOrgId,
-	);
-	const dbWebhookSecret = TelegramTokenVault.resolveOperationalToken(
-		dbRow.webhookSecretRef,
-		targetOrgId,
-	);
-	const botToken = dbBotToken ?? envFallbackContext?.botToken ?? configuredBotToken(dbSettings);
+	// Fail-closed: if tokenSecretRef is configured in DB, decryption errors propagate
+	// and a missing/empty decrypted token must NEVER fall back to a global env token.
+	const hasDbTokenRef = Boolean(dbRow.tokenSecretRef?.trim());
+	const dbBotToken = hasDbTokenRef
+		? TelegramTokenVault.resolveOperationalToken(dbRow.tokenSecretRef, targetOrgId)
+		: null;
+	const dbWebhookSecret = dbRow.webhookSecretRef?.trim()
+		? TelegramTokenVault.resolveOperationalToken(dbRow.webhookSecretRef, targetOrgId)
+		: null;
+	const botToken =
+		dbRow.mode === "disabled"
+			? null
+			: hasDbTokenRef
+				? dbBotToken
+				: (envFallbackContext?.botToken ??
+					(await resolveSingleOrgTelegramEnvBotToken(targetOrgId)));
 	const webhookSecret =
 		dbWebhookSecret ?? envFallbackContext?.webhookSecret ?? configuredWebhookSecret(dbSettings);
 	const botUsername =

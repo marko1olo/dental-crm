@@ -15,11 +15,9 @@ import {
 	defineTenantMutation,
 } from "../../core/routeFactories.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
-import {
-	configuredBotToken,
-	runtimeSettingsForRequestedOrganization,
-} from "../telegram/telegramRuntimeResolver.js";
+import { resolveTelegramRuntimeContextWithDb } from "../telegram/telegramRuntimeResolver.js";
 import {
 	checkAndAutoCloseExpiredShifts,
 	type AutoCloseExpiredShiftsOptions,
@@ -128,13 +126,19 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 			const channel = parsed.data.channel;
 
 			if (channel === "telegram") {
-				const runtime = runtimeSettingsForRequestedOrganization(orgId);
-				const botToken = runtime?.settings
-					? configuredBotToken(runtime.settings) || process.env.TELEGRAM_BOT_TOKEN
-					: process.env.TELEGRAM_BOT_TOKEN;
-				const targetChatId =
-					process.env.TELEGRAM_MANAGEMENT_CHAT_ID ||
-					process.env.TELEGRAM_CLINIC_CHAT_ID;
+				const runtimeResult = await resolveTelegramRuntimeContextWithDb(orgId);
+				const botToken = runtimeResult.ok ? runtimeResult.context.botToken : null;
+				const rawManagementChatId =
+					process.env.TELEGRAM_MANAGEMENT_CHAT_ID?.trim() ||
+					process.env.TELEGRAM_CLINIC_CHAT_ID?.trim() ||
+					null;
+				let targetChatId: string | null = null;
+				if (rawManagementChatId) {
+					const singleOrg = await resolveSingleOrganizationId();
+					if (singleOrg.status === "found" && singleOrg.organizationId === orgId) {
+						targetChatId = rawManagementChatId;
+					}
+				}
 
 				if (botToken && targetChatId) {
 					const summaryText = [

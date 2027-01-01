@@ -15,7 +15,10 @@ import { safeLogError, createApiLogger } from "../../observability/logger.js";
 
 const portalTelegramAuthLog = createApiLogger("portalTelegramAuthRoutes");
 import { authTokenSecret } from "../../security/authSecret.js";
-import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
+import {
+	resolvePerOrgEnvBotToken,
+	resolveSingleOrgTelegramEnvBotToken,
+} from "../telegram/telegramBotConfigResolver.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -225,20 +228,20 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 					.orderBy(desc(denteTelegramBotConfigs.updatedAt))
 					.limit(1),
 			);
-			dbBotToken = TelegramTokenVault.resolveOperationalToken(
-				botConfig?.tokenSecretRef,
-				orgId,
-			);
+			const hasConfiguredTokenRef = Boolean(botConfig?.tokenSecretRef?.trim());
+			dbBotToken = hasConfiguredTokenRef
+				? TelegramTokenVault.resolveOperationalToken(
+						botConfig?.tokenSecretRef,
+						orgId,
+					)
+				: null;
 
 			let botToken: string | undefined = dbBotToken ?? undefined;
-			if (!botToken) {
-				const envBotToken = process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
-				if (envBotToken) {
-					const singleOrg = await resolveSingleOrganizationId();
-					if (singleOrg.status === "found" && singleOrg.organizationId === orgId) {
-						botToken = envBotToken;
-					}
-				}
+			if (!botToken && !hasConfiguredTokenRef) {
+				botToken =
+					resolvePerOrgEnvBotToken(orgId) ??
+					(await resolveSingleOrgTelegramEnvBotToken(orgId)) ??
+					undefined;
 			}
 			if (!botToken) {
 				reply.status(503);

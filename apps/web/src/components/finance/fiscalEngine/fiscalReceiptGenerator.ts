@@ -91,7 +91,7 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 	const fiscalData = mapTreatmentItemsToFiscalReceipt(items, "full_payment", retailDefaultVatRate);
 	const payments = calculateSplitPaymentAllocation(fiscalData.totalKopecks, splitPayment);
 	const now = nowParam ?? new Date();
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone ?? storeProfile?.timezone, "Europe/Moscow");
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone ?? storeProfile?.timezone);
 	const clinicYear = formatDateKeyInTimeZone(now, resolvedTz).slice(0, 4);
 	const isWarrantyZeroAct = payments.totalKopecks === 0;
 	const prefix = isWarrantyZeroAct ? "АКТ-ГАР" : operationType === "income_return" ? "CHK-RET" : isCorrection ? "CHK-COR" : "CHK";

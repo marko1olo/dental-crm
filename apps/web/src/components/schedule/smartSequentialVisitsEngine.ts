@@ -68,7 +68,7 @@ export {
 export function formatDateIso(d: Date, timeZone?: string | null): string {
   return formatDateKeyInTimeZone(
     d,
-    timeZone ? resolveValidIanaTimeZone(timeZone, "Europe/Moscow") : undefined,
+    timeZone ? resolveValidIanaTimeZone(timeZone) : undefined,
   );
 }
 

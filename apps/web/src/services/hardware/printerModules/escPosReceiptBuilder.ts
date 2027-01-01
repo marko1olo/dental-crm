@@ -58,7 +58,7 @@ function formatReceiptDateTime(
 	clinicTimezone?: string,
 	locale = "ru-RU",
 ): string {
-	const timeZone = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const timeZone = resolveValidIanaTimeZone(clinicTimezone);
 	const effectiveLocale = locale.trim() || "ru-RU";
 	return new Intl.DateTimeFormat(effectiveLocale, {
 		timeZone,

@@ -185,7 +185,6 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
 
   const clinicTimezone = resolveValidIanaTimeZone(
     effectiveDashboard?.clinicSettings?.profile?.timezone,
-    "Europe/Moscow",
   );
   const todayScheduleDate = useCallback(() => {
     return todayDateKeyInTimeZone(clinicTimezone);

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -13,10 +13,16 @@ import {
 	clinics,
 	crmLeads,
 	crmLeadStageHistory,
+	denteTelegramBotConfigs,
 	organizations,
 	portalOtpCodes,
 	users,
 } from "../../../db/schema.js";
+import { TelegramTokenVault } from "../../../services/telegram/TelegramTokenVault.js";
+import {
+	resolvePerOrgEnvBotToken,
+	resolveSingleOrgTelegramEnvBotToken,
+} from "../../telegram/telegramBotConfigResolver.js";
 import { FREED_APPOINTMENT_STATUSES } from "../../appointmentErrors.js";
 import { resolvePublicBookingPolicyInTx } from "./publicBookingPolicyService.js";
 import { syncRecallOnAppointmentCreated } from "../../../services/patients/recallSyncService.js";
@@ -290,6 +296,18 @@ export async function handleBookAppointment(
 			.send({ error: "Нельзя записаться на прошедшее время" });
 	}
 
+	const telegramInitDataHeader = request.headers["x-telegram-init-data"];
+	const preflightRawInitData =
+		(typeof telegramInitDataHeader === "string"
+			? telegramInitDataHeader
+			: undefined) || parsed.data.telegramInitData;
+	// Resolve single-org env fallback BEFORE opening withTenantWriteCtx
+	// because resolveSingleOrganizationId() rejects calls inside open TXs.
+	const preflightSingleOrgEnvBotToken =
+		preflightRawInitData && !routeConfig?.telegramBotTokenOverride
+			? await resolveSingleOrgTelegramEnvBotToken(organizationId)
+			: null;
+
 	return withTenantWriteCtx(organizationId, async (tenantTx) => {
 		const [doctor] = await tenantTx
 			.select({
@@ -514,10 +532,35 @@ export async function handleBookAppointment(
 
 			let isTelegramAuthorized = false;
 			if (rawInitData) {
-				const botToken =
-					routeConfig?.telegramBotTokenOverride ||
-					process.env.TELEGRAM_BOT_TOKEN ||
-					process.env.DENTE_TELEGRAM_BOT_TOKEN;
+				let botToken: string | null = routeConfig?.telegramBotTokenOverride ?? null;
+				if (!botToken) {
+					const [tgCfg] = await tenantTx
+						.select({
+							mode: denteTelegramBotConfigs.mode,
+							tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef,
+						})
+						.from(denteTelegramBotConfigs)
+						.where(
+							and(
+								eq(denteTelegramBotConfigs.organizationId, organizationId),
+								eq(denteTelegramBotConfigs.isActive, true),
+							),
+						)
+						.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+						.limit(1);
+					if (tgCfg?.mode === "disabled") {
+						botToken = null;
+					} else if (tgCfg?.tokenSecretRef?.trim()) {
+						botToken = TelegramTokenVault.resolveOperationalToken(
+							tgCfg.tokenSecretRef,
+							organizationId,
+						);
+					} else {
+						botToken =
+							resolvePerOrgEnvBotToken(organizationId) ??
+							preflightSingleOrgEnvBotToken;
+					}
+				}
 				if (botToken) {
 					const validation = TelegramReferralLoyaltyService.validateTelegramWebAppData(
 						rawInitData,

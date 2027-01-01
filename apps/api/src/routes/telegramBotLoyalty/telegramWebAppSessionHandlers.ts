@@ -26,7 +26,10 @@ import {
 	TelegramReferralLoyaltyService,
 } from "../../services/telegram/TelegramReferralLoyaltyService.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
-import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
+import {
+	resolvePerOrgEnvBotToken,
+	resolveSingleOrgTelegramEnvBotToken,
+} from "../telegram/telegramBotConfigResolver.js";
 import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
@@ -56,6 +59,7 @@ async function resolveWebAppBotConfig(
 	resolveFallbackBotToken?: () => string | null,
 ): Promise<{ botToken: string | null; clinicId: string | null }> {
 	let clinicId: string | null = null;
+	let hasConfiguredTokenRef = false;
 	try {
 		const [botConfig] = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
@@ -74,21 +78,27 @@ async function resolveWebAppBotConfig(
 				.limit(1),
 		);
 		clinicId = botConfig?.clinicId ?? null;
-		const dbToken = TelegramTokenVault.resolveOperationalToken(
-			botConfig?.tokenSecretRef,
-			organizationId,
-		);
-		if (dbToken) return { botToken: dbToken, clinicId };
+		hasConfiguredTokenRef = Boolean(botConfig?.tokenSecretRef?.trim());
+		if (hasConfiguredTokenRef) {
+			const dbToken = TelegramTokenVault.resolveOperationalToken(
+				botConfig?.tokenSecretRef,
+				organizationId,
+			);
+			return { botToken: dbToken, clinicId };
+		}
 	} catch (err) {
 		if (!isDbConnectionError(err)) {
 			throw err;
 		}
 	}
 
-	const envToken = process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
-	if (envToken) {
-		const singleOrg = await resolveSingleOrganizationId();
-		if (singleOrg.status === "found" && singleOrg.organizationId === organizationId) {
+	if (!hasConfiguredTokenRef) {
+		const perOrgEnvToken = resolvePerOrgEnvBotToken(organizationId, clinicId);
+		if (perOrgEnvToken) {
+			return { botToken: perOrgEnvToken, clinicId };
+		}
+		const envToken = await resolveSingleOrgTelegramEnvBotToken(organizationId);
+		if (envToken) {
 			return { botToken: envToken, clinicId };
 		}
 	}

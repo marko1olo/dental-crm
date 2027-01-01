@@ -33,7 +33,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
   timezone,
   showClinicLoad = true,
 }) => {
-  const resolvedTz = resolveValidIanaTimeZone(timezone, "Europe/Moscow");
+  const resolvedTz = resolveValidIanaTimeZone(timezone);
   const [initialYear, initialMonth] = useMemo(() => {
     if (selectedDate && /^\d{4}-\d{2}-\d{2}/.test(selectedDate)) {
       const parts = selectedDate.slice(0, 10).split("-").map(Number);

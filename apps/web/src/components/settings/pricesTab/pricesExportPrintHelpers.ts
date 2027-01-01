@@ -207,7 +207,7 @@ export function exportCatalogToCsvDownload(
 	const a = document.createElement("a");
 	const todayYmd = formatDateKeyInTimeZone(
 		now,
-		resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+		resolveValidIanaTimeZone(clinicTimezone),
 	);
 	try {
 		a.href = url;
@@ -239,7 +239,6 @@ export function printPricelistA4(
 		new Date(),
 		resolveValidIanaTimeZone(
 			clinicTimezone ?? clinicSettings?.timezone,
-			"Europe/Moscow",
 		),
 	);
 	const [y = "", m = "", d = ""] = effectiveYmd.split("-");

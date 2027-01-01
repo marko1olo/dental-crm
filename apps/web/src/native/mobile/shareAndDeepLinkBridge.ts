@@ -49,14 +49,26 @@ export function parseDenteDeepLink(rawUrl: string): DenteDeepLinkPayload | null 
 		return null;
 	}
 
-	// Parse query params
+	// Parse query params safely (malformed percent-encoding must not crash listener)
+	const safeDecode = (part: string): string => {
+		if (!part.includes("%")) return part;
+		try {
+			return decodeURIComponent(part);
+		} catch (err: unknown) {
+			logger.warn("[mobileBridge] parseDenteDeepLink failed to decode query component:", err);
+			return "";
+		}
+	};
 	const params: Record<string, string> = {};
 	if (queryString) {
 		const pairs = queryString.split("&");
 		for (const p of pairs) {
-			const [k, v] = p.split("=");
+			const eqIdx = p.indexOf("=");
+			const rawKey = eqIdx === -1 ? p : p.slice(0, eqIdx);
+			const rawVal = eqIdx === -1 ? "" : p.slice(eqIdx + 1);
+			const k = safeDecode(rawKey);
 			if (k) {
-				params[decodeURIComponent(k)] = v ? decodeURIComponent(v) : "";
+				params[k] = rawVal ? safeDecode(rawVal) : "";
 			}
 		}
 	}

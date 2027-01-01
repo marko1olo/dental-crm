@@ -39,7 +39,6 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 	const appLogic = useOptionalAppLogicContext();
 	const clinicTimezone = resolveValidIanaTimeZone(
 		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
-		"Europe/Moscow",
 	);
 	const columns = useMemo<readonly DenteVirtualColumn<ClipboardItem>[]>(
 		() => [

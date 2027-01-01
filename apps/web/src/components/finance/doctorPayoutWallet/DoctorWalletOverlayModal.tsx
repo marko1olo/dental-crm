@@ -38,7 +38,7 @@ function getMonthBounds(
 	clinicTimezone?: string | null,
 ): { from: string; to: string } {
 	const fallbackYmd = todayDateKeyInTimeZone(
-		resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+		resolveValidIanaTimeZone(clinicTimezone),
 	);
 	const [yearPart, monthPart] = monthStr.split("-").map(Number);
 	const y = Number.isInteger(yearPart) && (yearPart ?? 0) > 1900 ? (yearPart as number) : Number(fallbackYmd.slice(0, 4));

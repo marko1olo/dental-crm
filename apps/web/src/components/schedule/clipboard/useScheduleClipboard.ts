@@ -37,7 +37,6 @@ export function useScheduleClipboard(
 	const loadAbortRef = useRef<AbortController | null>(null);
 	const clinicTimezone = resolveValidIanaTimeZone(
 		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
-		"Europe/Moscow",
 	);
 
 	const [items, setItems] = useState<ClipboardItem[]>([]);

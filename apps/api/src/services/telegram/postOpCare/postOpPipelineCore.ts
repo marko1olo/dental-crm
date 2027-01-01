@@ -9,6 +9,7 @@
 import { and, eq } from "drizzle-orm";
 import {
 	runDetachedInTenantCtx,
+	runDetachedWithoutTx,
 	type TenantDb,
 	withTenantReadCtx,
 	withTenantWriteCtx,
@@ -27,6 +28,7 @@ import {
 	sendTelegramTextMessage,
 } from "../../../telegramTransport.js";
 import { normalizeWhatsappRecipient } from "../../../whatsappTransport.js";
+import { resolveSingleOrgTelegramEnvBotToken } from "../../../routes/telegram/telegramBotConfigResolver.js";
 import { resolveTelegramChatId } from "../../communications/channelRouter.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
@@ -66,9 +68,10 @@ async function resolveOptimalPostVisitChannel(
 	tx: TenantDb,
 	organizationId: string,
 	patientId: string,
+	allowGlobalEnvTelegram: boolean,
 ): Promise<"telegram" | "whatsapp" | "sms"> {
 	try {
-		const tgChatId = await resolveTelegramChatId(organizationId, patientId);
+		const tgChatId = await resolveTelegramChatId(organizationId, patientId, tx);
 		if (tgChatId) return "telegram";
 
 		const [tgConfig] = await tx
@@ -81,7 +84,7 @@ async function resolveOptimalPostVisitChannel(
 			return "telegram";
 		}
 
-		if (process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN) {
+		if (allowGlobalEnvTelegram) {
 			return "telegram";
 		}
 
@@ -169,7 +172,14 @@ export class TelegramPostOpCarePipeline {
 		activeCarePlans.set(planId, plan);
 
 		// Асинхронная фиксация в communicationTasks первой точки контакта
-		void runDetachedInTenantCtx(params.organizationId, async (tx) => {
+		// Run single-org lookup detached from any caller ALS transaction to prevent
+		// PublicRouteIndexNestedTxError when invoked inside withTenantWriteCtx.
+		void runDetachedWithoutTx(() =>
+			resolveSingleOrgTelegramEnvBotToken(params.organizationId),
+		)
+			.then((singleOrgToken) => {
+				const allowGlobalEnvTelegram = Boolean(singleOrgToken);
+				return runDetachedInTenantCtx(params.organizationId, async (tx) => {
 			if (!isUuid(params.organizationId) || !isUuid(params.patientId)) {
 				return;
 			}
@@ -229,6 +239,7 @@ export class TelegramPostOpCarePipeline {
 				tx,
 				params.organizationId,
 				params.patientId,
+				allowGlobalEnvTelegram,
 			);
 
 			for (const sc of stageConfigs) {
@@ -248,7 +259,9 @@ export class TelegramPostOpCarePipeline {
 					workflowCode: sc.workflowCode,
 				});
 			}
-		}).catch((err) => {
+				});
+			})
+			.catch((err) => {
 			logger.warn({ err: safeLogError(err), organizationId: params.organizationId, visitId: params.visitId }, "Ошибка сохранения задачи в БД");
 		});
 
@@ -272,6 +285,10 @@ export class TelegramPostOpCarePipeline {
 				planId: TelegramPostOpCarePipeline.getPlanByVisitId(params.visitId)?.id,
 			};
 		}
+
+		const allowGlobalEnvTelegram = Boolean(
+			await resolveSingleOrgTelegramEnvBotToken(params.organizationId),
+		);
 
 		return withTenantWriteCtx(params.organizationId, async (tx) => {
 			const hasValidOrg = isUuid(params.organizationId);
@@ -376,6 +393,7 @@ export class TelegramPostOpCarePipeline {
 				tx,
 				params.organizationId,
 				params.patientId,
+				allowGlobalEnvTelegram,
 			);
 
 			const [createdTask] = await tx

@@ -44,7 +44,7 @@ export function localDayKey(
 	if (value instanceof Date) {
 		if (Number.isNaN(value.getTime())) return null;
 		if (clinicTimezone) {
-			return formatDateKeyInTimeZone(value, resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+			return formatDateKeyInTimeZone(value, resolveValidIanaTimeZone(clinicTimezone));
 		}
 		return dayKeyFromDate(value);
 	}
@@ -58,7 +58,7 @@ export function localDayKey(
 	const parsed = new Date(trimmed);
 	if (Number.isNaN(parsed.getTime())) return null;
 	if (clinicTimezone) {
-		return formatDateKeyInTimeZone(parsed, resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+		return formatDateKeyInTimeZone(parsed, resolveValidIanaTimeZone(clinicTimezone));
 	}
 	return dayKeyFromDate(parsed);
 }

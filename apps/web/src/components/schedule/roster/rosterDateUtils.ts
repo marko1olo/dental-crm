@@ -28,7 +28,7 @@ export function getMondayOfWeekIso(
 	dateIso?: string,
 	timeZone?: string | null,
 ): string {
-	const resolvedTz = resolveValidIanaTimeZone(timeZone, "Europe/Moscow");
+	const resolvedTz = resolveValidIanaTimeZone(timeZone);
 	let safeKey: string;
 	if (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso.trim())) {
 		safeKey = dateIso.trim();

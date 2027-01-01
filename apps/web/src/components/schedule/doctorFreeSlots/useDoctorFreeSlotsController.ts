@@ -48,7 +48,6 @@ export function useDoctorFreeSlotsController({
 
   const clinicTimezone = resolveValidIanaTimeZone(
     dashboard?.clinicSettings?.profile?.timezone,
-    "Europe/Moscow",
   );
   const validInitialDate = isValidIsoDateKey(initialDate) ? initialDate.trim() : null;
   const resolvedInitialChair = resolveFreeSlotsInitialChairId(

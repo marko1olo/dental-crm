@@ -244,10 +244,17 @@ declare global {
 			getPlatform?: () => string;
 			Plugins?: {
 				App?: {
-					addListener?: (
-						event: string,
+					addListener?: ((
+						event: "backButton",
 						callback: (data: { canGoBack: boolean }) => void,
-					) => { remove: () => void };
+					) => { remove: () => void | Promise<void> }) &
+						((
+							event: "appUrlOpen",
+							callback: (data: { url?: string | undefined }) => void,
+						) =>
+							| { remove: () => void | Promise<void> }
+							| Promise<{ remove: () => void | Promise<void> }>);
+					getLaunchUrl?: () => Promise<{ url?: string | undefined } | undefined>;
 					exitApp?: () => void;
 				};
 				PushNotifications?: {

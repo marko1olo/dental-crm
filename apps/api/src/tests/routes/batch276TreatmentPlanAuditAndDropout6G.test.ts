@@ -498,7 +498,7 @@ describe("Batch276: TreatmentPlan audit actorUserId, create-dropout-recall 404, 
 		assert.ok(remoteSignRow, "Expected BUDGET_SIGNED_REMOTE audit row");
 		assert.equal(remoteSignRow.actorUserId, null);
 
-		// Clinic-token-only mutation (no staff user) also records actorUserId === null cleanly
+		// Clinic-token-only mutation (no staff user) must be rejected fail-closed (Batch451: requireStaffToken=true)
 		const clinicCreateRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
@@ -508,12 +508,11 @@ describe("Batch276: TreatmentPlan audit actorUserId, create-dropout-recall 404, 
 				name: "План без staffToken",
 			},
 		});
-		assert.equal(clinicCreateRes.statusCode, 201, clinicCreateRes.body);
-		const clinicPlanId = idResponseSchema.parse(clinicCreateRes.json())
-			.treatmentPlan.id;
-		const clinicRows = await fetchAuditRowsForPlan(ORG_ID, clinicPlanId);
-		assert.equal(clinicRows[0]?.action, "TREATMENT_PLAN_CREATED");
-		assert.equal(clinicRows[0]?.actorUserId, null);
+		assert.equal(clinicCreateRes.statusCode, 401, clinicCreateRes.body);
+		assert.equal(
+			z.object({ error: z.string() }).parse(clinicCreateRes.json()).error,
+			"StaffAuthRequired",
+		);
 	});
 
 	test("2. resolveVerifiedActorUserId rejects invalid, missing, and cross-tenant user IDs", async () => {

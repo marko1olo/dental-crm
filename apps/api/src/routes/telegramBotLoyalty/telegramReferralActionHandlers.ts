@@ -25,6 +25,10 @@ import {
 	isDbConnectionError,
 } from "../../services/telegram/referralLoyalty/webAppValidator.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
+import {
+	resolvePerOrgEnvBotToken,
+	resolveSingleOrgTelegramEnvBotToken,
+} from "../telegram/telegramBotConfigResolver.js";
 import { isExplicitlyUnguardedControlPlaneAllowed } from "../telegram/telegramControlPlaneGuard.js";
 import type { TelegramLoyaltyRouteDeps } from "./index.js";
 import {
@@ -197,8 +201,7 @@ async function resolveAuthorizedOrg(
 	if (options?.allowTelegramWebApp && rawInitData) {
 		const orgId =
 			queryPayload.organizationId ||
-			bodyPayload.organizationId ||
-			process.env.DENTE_TELEGRAM_ORGANIZATION_ID;
+			bodyPayload.organizationId;
 
 		if (!orgId) {
 			reply.status(400).send({ error: "MissingOrgId", message: "organizationId обязателен." });
@@ -210,6 +213,7 @@ async function resolveAuthorizedOrg(
 		}
 
 		let dbBotToken: string | null = null;
+		let hasConfiguredTokenRef = false;
 		try {
 			const [botConfig] = await withTenantReadCtx(orgId, async (tx) =>
 				tx
@@ -224,7 +228,10 @@ async function resolveAuthorizedOrg(
 					.orderBy(desc(denteTelegramBotConfigs.updatedAt))
 					.limit(1),
 			);
-			dbBotToken = TelegramTokenVault.resolveOperationalToken(botConfig?.tokenSecretRef, orgId);
+			hasConfiguredTokenRef = Boolean(botConfig?.tokenSecretRef?.trim());
+			if (hasConfiguredTokenRef) {
+				dbBotToken = TelegramTokenVault.resolveOperationalToken(botConfig?.tokenSecretRef, orgId);
+			}
 		} catch (err) {
 			if (!isDbConnectionError(err)) {
 				throw err;
@@ -235,11 +242,11 @@ async function resolveAuthorizedOrg(
 			);
 		}
 
-		const botToken =
-			dbBotToken ||
-			process.env.TELEGRAM_BOT_TOKEN ||
-			process.env.DENTE_TELEGRAM_BOT_TOKEN ||
-			(deps?.resolveFallbackBotToken?.() ?? null);
+		const botToken = hasConfiguredTokenRef
+			? dbBotToken
+			: (resolvePerOrgEnvBotToken(orgId) ??
+				(await resolveSingleOrgTelegramEnvBotToken(orgId)) ??
+				(deps?.resolveFallbackBotToken?.() ?? null));
 		if (!botToken) {
 			reply.status(503).send({
 				error: "TELEGRAM_INTEGRATION_NOT_CONFIGURED",

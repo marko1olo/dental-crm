@@ -201,7 +201,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
 		.limit(1);
-	const orgTimeZone = resolveValidIanaTimeZone(clinicRow?.timezone, "Europe/Moscow");
+	const orgTimeZone = resolveValidIanaTimeZone(clinicRow?.timezone);
 	const checksExecuted = [
 		"cashboxes_vs_operations",
 		"invoices_vs_items_and_payments",

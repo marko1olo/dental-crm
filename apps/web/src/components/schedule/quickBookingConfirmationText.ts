@@ -78,7 +78,7 @@ export function formatBookingConfirmationText({
   if (!formattedDate) {
     const fallbackYmd = formatDateKeyInTimeZone(
       new Date(),
-      resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+      resolveValidIanaTimeZone(clinicTimezone),
     );
     const [fy = "", fm = "", fd = ""] = fallbackYmd.split("-");
     formattedDate = fy && fm && fd ? `${fd}.${fm}.${fy}` : fallbackYmd;

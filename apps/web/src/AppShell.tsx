@@ -7,6 +7,7 @@ import { WorkspaceActionsSlot } from "./components/workspaceActions/WorkspaceAct
 import { workspaceActionsLabels } from "./components/workspaceActions/workspaceActionsLabels";
 import { DenteButton } from "./components/ui/DenteButton";
 import { emitClinicEvent, onClinicEvent } from "./lib/clinicEventBus";
+import { attachDenteDeepLinkListener } from "./native/mobile/deepLinkListener";
 import { isDemoShowcaseMode } from "./lib/demoMode";
 import { useRegisterHotkeys } from "./lib/hotkeys/HotkeyScopeRegistry";
 import { readDenteClinicToken, readDenteStaffToken } from "./lib/safeLocalStorage";
@@ -234,6 +235,11 @@ export function AppShell() {
 			window.removeEventListener("dente:auth-updated", syncAuth);
 			window.removeEventListener("storage", syncAuth);
 		};
+	}, []);
+
+	useEffect(() => {
+		const handle = attachDenteDeepLinkListener();
+		return () => handle.dispose();
 	}, []);
 
 	return (

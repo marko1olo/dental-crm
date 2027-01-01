@@ -608,7 +608,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 			assert.equal(validWorkplacesRes.statusCode, 200, validWorkplacesRes.body);
 			assert.equal(validWorkplacesRes.json().count, 1);
 
-			// Valid clinic-only token (no userId) still permitted for cabinet/solo reads
+			// Clinic-only token (no staffToken) must be rejected fail-closed (Batch451: requireStaffToken=true)
 			const clinicWorkplacesRes = await app.inject({
 				method: "GET",
 				url: "/api/schedule/workplaces",
@@ -616,8 +616,12 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 			});
 			assert.equal(
 				clinicWorkplacesRes.statusCode,
-				200,
+				401,
 				clinicWorkplacesRes.body,
+			);
+			assert.equal(
+				clinicWorkplacesRes.json().error,
+				"StaffAuthRequired",
 			);
 		} finally {
 			if (prevReads === undefined)

@@ -213,6 +213,7 @@ export const inMemoryDomainState: DomainState = {
 export type DenteTelegramOutboxRuntimeScope = {
 	readonly settings?: DenteTelegramBotSettings;
 	readonly botTokenConfigured?: boolean;
+	readonly allowGlobalEnvFallback?: boolean | undefined;
 	readonly botConfigId?: string | null;
 	readonly clinicId?: string | null;
 };
@@ -363,14 +364,15 @@ export function resolveDenteTelegramOutboxRuntimeScope(
 	runtime?: DenteTelegramOutboxRuntimeScope,
 ): ResolvedDenteTelegramOutboxRuntimeScope {
 	const settings = runtime?.settings ?? denteTelegramBotSettings;
+	const envTokenPresent = Boolean(
+		process.env.DENTE_TELEGRAM_BOT_TOKEN?.trim() ||
+			process.env.TELEGRAM_BOT_TOKEN?.trim(),
+	);
 	return {
 		settings,
 		botTokenConfigured:
 			runtime?.botTokenConfigured ??
-			Boolean(
-				process.env.DENTE_TELEGRAM_BOT_TOKEN?.trim() ||
-					process.env.TELEGRAM_BOT_TOKEN?.trim(),
-			),
+			(runtime?.allowGlobalEnvFallback === true && envTokenPresent),
 		botConfigId: runtime?.botConfigId?.trim() || configuredTelegramBotConfigId(),
 		clinicId: runtime?.clinicId?.trim() || settings.organizationId || "",
 	};
