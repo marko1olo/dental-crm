@@ -1807,3 +1807,113 @@ test("Zero Baked-In Dogma UI (08U / Audit37-RO): scanClinicDogmaPresetUi catches
 	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/utils/demoModeModules/demo.ts", badUi), []);
 	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/components/common/humanizeRussianError.ts", badUi), []);
 });
+
+test("Zero Baked-In Dogma UI Hardened (Audit41-RO §1.14): extended props, JsxAttribute, RU-pack scoping, Europe/Moscow 2nd arg/Intl, AI-readable messages", () => {
+	const badUiExtended = `
+		export const PRESET = {
+			keyFeatures: ["УСН 6% для всех клиник"],
+			excludedFeatures: ["Субаренда кресла"],
+			targetAudience: "Клиника на ОСНО",
+			chairsCount: "3 кресла (Терапия, Хирургия, Ортопедия)",
+			modeDescription: "Работаем по ПСН",
+			recommendationText: "Оформление НПД",
+			message: "Адрес на yandex.ru/maps",
+			tooltip: "Выберите УСН",
+			hint: "Субаренда кабинета",
+			emptyText: "Нет данных по yandex.ru",
+		};
+		export function Widget({ tz }: { tz?: string }) {
+			const effectiveTz = resolveValidIanaTimeZone(tz, "Europe/Moscow");
+			const fmt = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow" });
+			return (
+				<div tooltip="Субаренда" placeholder="mail@yandex.ru">
+					<span>{effectiveTz}</span>
+					<span>{fmt.format(new Date())}</span>
+				</div>
+			);
+		}
+	`;
+	const hits = scanClinicDogmaPresetUi("apps/web/src/components/onboarding/BadExtended.tsx", badUiExtended);
+	assert.equal(
+		hits.length,
+		14,
+		`Ожидалось 14 срабатываний clinic_dogma_rigid_preset_ui (10 расширенных полей + 2 JsxAttribute + resolveValidIanaTimeZone arg1 + Intl.DateTimeFormat), получено ${hits.length}: ${JSON.stringify(hits.map((h) => h.line + ':' + h.snippet))}. НЕ ослабляй тест!`,
+	);
+	for (const h of hits) {
+		for (const marker of ["[ПРАВИЛО clinic_dogma_rigid_preset_ui | 08U / Часть 22]", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+			assert.ok(
+				h.message.includes(marker),
+				`Сообщение UI-гарда обязано содержать ${marker} для читаемости нейронками. Получено: ${h.message}`,
+			);
+		}
+	}
+
+	// Website scope catches "Субаренда" and "УСН" too
+	const websiteHits = scanClinicDogmaPresetUi(
+		"apps/website/src/pages/PricingPage.tsx",
+		`export const Pricing = () => <div><span>Субаренда</span><span>УСН</span></div>;`,
+	);
+	assert.equal(
+		websiteHits.length,
+		2,
+		`apps/website/src должен проверяться на «Субаренда» и «УСН», получено ${websiteHits.length}.`,
+	);
+
+	// RU-pack & integration exclusions MUST have 0 FP on RU-only terms
+	const ruPackSample = `
+		export const RU_TAX = {
+			label: "УСН / ОСНО / ПСН / НПД",
+			hint: "Субаренда кресла",
+			emptyText: "https://yandex.ru/maps",
+		};
+	`;
+	for (const exemptFile of [
+		"apps/web/src/lib/jurisdiction/ruPack.ts",
+		"apps/web/src/lib/countryPack/ru.ts",
+		"apps/web/src/components/documents/taxCertificateHelper.tsx",
+		"apps/web/src/components/documents/ukepConfig.ts",
+		"apps/web/src/components/egisz/egiszPanel.tsx",
+		"apps/web/src/i18n/dictionaries/ru-RU/nav.ts",
+		"apps/web/src/components/demo/demoPreset.tsx",
+		"apps/web/src/components/onboarding/__tests__/ru.test.tsx",
+	]) {
+		assert.deepEqual(
+			scanClinicDogmaPresetUi(exemptFile, ruPackSample),
+			[],
+			`RU-pack/исключённый путь ${exemptFile} обязан пропускаться без FP.`,
+		);
+	}
+
+	// CalDAV / Yandex Calendar placeholders & clean tz calls must produce 0 FP
+	const cleanCalendarAndTz = `
+		export function CalendarCard({ tz }: { tz?: string }) {
+			const effectiveTz = resolveValidIanaTimeZone(tz);
+			// dente-allow-tz-default: pinned Moscow archive preview
+			const pinnedTz = resolveValidIanaTimeZone(tz, "Europe/Moscow");
+			const fmt = new Intl.DateTimeFormat("ru-RU", { timeZone: effectiveTz });
+			return (
+				<input
+					placeholder="https://caldav.yandex.ru/calendars/..."
+					hint="https://calendar.yandex.ru/event"
+					data-tz={pinnedTz}
+					data-fmt={fmt.format(new Date())}
+				/>
+			);
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaPresetUi("apps/web/src/components/settings/integrations/CalendarSyncSettingsCard.tsx", cleanCalendarAndTz),
+		[],
+		"Yandex Calendar/CalDAV URL и чистый resolveValidIanaTimeZone(tz) / allow-комментарий должны давать 0 FP.",
+	);
+
+	// SSOT clinicTime.ts exempted for Europe/Moscow
+	assert.deepEqual(
+		scanClinicDogmaPresetUi(
+			"packages/shared/src/time/clinicTime.ts",
+			`export const f = () => new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow" });`,
+		),
+		[],
+		"SSOT clinicTime.ts не должен срабатывать на Europe/Moscow.",
+	);
+});

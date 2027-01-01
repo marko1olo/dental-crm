@@ -1409,3 +1409,203 @@ test("Zero Baked-In Dogma (08U / Audit37-RO): scanClinicDogmaAndPresetRot catche
 	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/routes/__tests__/bad.test.ts", bad), []);
 	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/services/demo/SeedDb.ts", bad), []);
 });
+
+test("Zero Baked-In Dogma Hardened (Audit41-RO §1.14): 2x pos/neg coverage & AI-readable diagnostics across all 6 backend rules", () => {
+	// 1. alert_persist_missing_target_roles: arg1 object, arg1 array, [], null, missing inside payloadJson vs valid payloadJson & variable
+	const badAlerts = `
+		export async function persistBad(tx: any, orgId: string) {
+			await upsertProactiveClinicalAlertInTx(tx, { organizationId: orgId, title: "Жалоба", payloadJson: { taskCode: "X" } });
+			await upsertProactiveClinicalAlerts(orgId, [
+				{ organizationId: orgId, title: "OK", payloadJson: { targetRoles: ["owner"] } },
+				{ organizationId: orgId, title: "Empty", payloadJson: { targetRoles: [] } },
+			]);
+			await tx.insert(proactiveClinicalAlerts).values({ title: "NullRoles", payloadJson: { targetRoles: null } });
+			await tx.insert(proactiveClinicalAlerts).values({ title: "DirectEmpty", targetRoles: [] });
+			await tx.insert(proactiveClinicalAlerts).values({ title: "DirectNull", targetRoles: null });
+		}
+	`;
+	const alertHits = scanClinicDogmaAndPresetRot("apps/api/src/services/tasks/badAlerts.ts", badAlerts)
+		.filter((h) => h.rule === "alert_persist_missing_target_roles");
+	assert.equal(
+		alertHits.length,
+		5,
+		`Ожидалось 5 срабатываний alert_persist_missing_target_roles (arg1 объект, элемент массива, payloadJson.targetRoles: []/null, прямые []/null), получено ${alertHits.length}. НЕ ослабляй тест: fail-open ELSE true сливает 323-ФЗ чужим ролям.`,
+	);
+	const cleanAlerts = `
+		export async function persistClean(tx: any, orgId: string, item: any, alerts: any[], targetRoles: string[]) {
+			await tx.insert(proactiveClinicalAlerts).values({ title: "A", payloadJson: { targetRoles: ["doctor"] } });
+			await tx.insert(proactiveClinicalAlerts).values({ title: "B", payloadJson: item.payloadJson });
+			await upsertProactiveClinicalAlertInTx(tx, { organizationId: orgId, title: "C", payloadJson: { targetRoles } });
+			await upsertProactiveClinicalAlertInTx(tx, item);
+			await upsertProactiveClinicalAlerts(orgId, alerts);
+			await persistEmrAlerts(alerts);
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/services/daemons/proactiveAlertsRepository.ts", cleanAlerts),
+		[],
+		"Валидные payloadJson.targetRoles, shorthand targetRoles, item.payloadJson и переменные persistEmrAlerts(alerts) не должны давать ложных срабатываний.",
+	);
+
+	// 2. phantom_chairs_floor_one: reversed Math.max(chairs, 1) + parenthesized 1 vs clean/allowed
+	const badChairs = `
+		export function util(chairs: number, activeCabinets: number) {
+			return [Math.max(chairs, 1), Math.max(activeCabinets, (1))];
+		}
+	`;
+	const chairHits = scanClinicDogmaAndPresetRot("apps/api/src/routes/analytics/util.ts", badChairs)
+		.filter((h) => h.rule === "phantom_chairs_floor_one");
+	assert.equal(
+		chairHits.length,
+		2,
+		`Ожидалось 2 срабатывания phantom_chairs_floor_one на Math.max(chairs, 1), получено ${chairHits.length}. Перестановка аргументов не должна обходить правило.`,
+	);
+	const cleanChairs = `
+		export function utilClean(chairs: number, qty: number) {
+			// dente-allow-floor-one: guarded by chairs > 0 ratio denominator
+			const a = Math.max(chairs, 1);
+			const b = Math.max(0, chairs);
+			const c = Math.max(qty, 1);
+			return [a, b, c];
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/routes/analytics/util.ts", cleanChairs),
+		[],
+		"Math.max(0, chairs), не-кресельные переменные (qty) и // dente-allow-floor-one: <причина> должны проходить без FP.",
+	);
+
+	// 3. baked_expiry_default_years: setUTCFullYear(... + 3), getDefaultExpirationDate(2|3|5|0args) vs allow comment & neutral date math
+	const badExpiry = `
+		export function exp(dt: Date) {
+			dt.setUTCFullYear(dt.getUTCFullYear() + 3);
+			return [getDefaultExpirationDate(2), getDefaultExpirationDate(5), getDefaultExpirationDate()];
+		}
+	`;
+	const expiryHits = scanClinicDogmaAndPresetRot("apps/api/src/services/inventory/badExp.ts", badExpiry)
+		.filter((h) => h.rule === "baked_expiry_default_years");
+	assert.equal(
+		expiryHits.length,
+		4,
+		`Ожидалось 4 срабатывания baked_expiry_default_years (setUTCFullYear + 3 и getDefaultExpirationDate(2|5|())), получено ${expiryHits.length}. Смена цифры 3->2/5 не должна обходить правило.`,
+	);
+	const cleanExpiry = `
+		export function expClean(dt: Date, year: number, month: number, day: number, supplierYears: number) {
+			dt.setUTCFullYear(year, month - 1, day);
+			// dente-allow-expiry-default: regulatory archive retention policy
+			const archived = getDefaultExpirationDate(5);
+			const dynamic = getDefaultExpirationDate(supplierYears);
+			return { archived, dynamic };
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/services/sync/syncWatermarkMaintenanceService.ts", cleanExpiry),
+		[],
+		"setUTCFullYear без +N (как в syncWatermarkMaintenanceService.ts:144), динамический supplierYears и // dente-allow-expiry-default должны давать 0 FP.",
+	);
+
+	// 4. unused_destructive_confirm_param: destructured BindingElement in params & const destructuring
+	const badConfirm = `
+		export function resetPreset({ _confirmResetExtraChairs }: { _confirmResetExtraChairs?: boolean }, input: any) {
+			const { confirmDelete: _confirmDeleteOld = false } = input;
+			return { ok: true, _confirmResetExtraChairs, _confirmDeleteOld };
+		}
+	`;
+	const confirmHits = scanClinicDogmaAndPresetRot("apps/api/src/db/settings/badPreset.ts", badConfirm)
+		.filter((h) => h.rule === "unused_destructive_confirm_param");
+	assert.equal(
+		confirmHits.length,
+		2,
+		`Ожидалось 2 срабатывания unused_destructive_confirm_param на деструктурированных { _confirmResetExtraChairs } и { confirmDelete: _confirmDeleteOld }, получено ${confirmHits.length}.`,
+	);
+	const cleanConfirm = `
+		export function resetPresetClean({ confirmResetExtraChairs }: { confirmResetExtraChairs?: boolean }) {
+			if (confirmResetExtraChairs !== true) throw new Error("409");
+			return { ok: true };
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/db/settings/goodPreset.ts", cleanConfirm),
+		[],
+		"Явно проверяемый confirmResetExtraChairs === true не должен давать FP.",
+	);
+
+	// 5. family_payer_conflated_with_wallet: if (rel.isPrimaryPayer) ... canSpendFamilyWallet = true & direct assignment
+	const badFamily = `
+		export function mapRel(rel: any, target: any) {
+			if (rel.isPrimaryPayer) target.canSpendFamilyWallet = true;
+			if (rel.isPrimaryPayer) { return { canSpendFamilyWallet: true }; }
+			let canSpendFamilyWallet = false;
+			canSpendFamilyWallet = rel.isPrimaryPayer;
+			return canSpendFamilyWallet;
+		}
+	`;
+	const familyHits = scanClinicDogmaAndPresetRot("apps/api/src/routes/family/badFamily.ts", badFamily)
+		.filter((h) => h.rule === "family_payer_conflated_with_wallet");
+	assert.equal(
+		familyHits.length,
+		3,
+		`Ожидалось 3 срабатывания family_payer_conflated_with_wallet (if+assign, if+return, direct assign), получено ${familyHits.length}. Нарушает инвариант wallet != payer.`,
+	);
+	const cleanFamily = `
+		export function mapRelClean(rel: any) {
+			let allowTaxCert = false;
+			let canSpendFamilyWallet = true;
+			if (rel.isPrimaryPayer) allowTaxCert = true;
+			if (rel.isPrimaryPayer) canSpendFamilyWallet = false;
+			if (rel.isPrimaryPayer && rel.canSpendFamilyWallet) return { allowTaxCert, canSpendFamilyWallet: true };
+			return { allowTaxCert, canSpendFamilyWallet: Boolean(rel.canSpendFamilyWallet) };
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/routes/family/goodFamily.ts", cleanFamily),
+		[],
+		"Раздельные проверки isPrimaryPayer / canSpendFamilyWallet и сброс в false не должны давать FP.",
+	);
+
+	// 6. Europe/Moscow: 2nd arg of resolveValidIanaTimeZone & Intl.DateTimeFormat({ timeZone: "Europe/Moscow" })
+	const badTz = `
+		export function tzBad(tz?: string) {
+			const a = resolveValidIanaTimeZone(tz, "Europe/Moscow");
+			const b = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow" });
+			const c = Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow" });
+			return { a, b, c };
+		}
+	`;
+	const tzHits = scanClinicDogmaAndPresetRot("apps/api/src/services/finance/badTz.ts", badTz)
+		.filter((h) => h.rule === "hardcoded_clinic_dogma_or_rf_default");
+	assert.equal(
+		tzHits.length,
+		3,
+		`Ожидалось 3 срабатывания hardcoded_clinic_dogma_or_rf_default (resolveValidIanaTimeZone arg1 + new/call Intl.DateTimeFormat), получено ${tzHits.length}.`,
+	);
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("packages/shared/src/time/clinicTime.ts", badTz),
+		[],
+		"SSOT clinicTime.ts обязан быть исключён из запрета Europe/Moscow.",
+	);
+	const cleanTz = `
+		export function tzClean(tz?: string) {
+			const a = resolveValidIanaTimeZone(tz);
+			// dente-allow-tz-default: explicit legacy archive snapshot pinned to Moscow
+			const b = resolveValidIanaTimeZone(tz, "Europe/Moscow");
+			const c = new Intl.DateTimeFormat("ru-RU", { timeZone: a });
+			return { a, b, c };
+		}
+	`;
+	assert.deepEqual(
+		scanClinicDogmaAndPresetRot("apps/api/src/services/finance/cleanTz.ts", cleanTz),
+		[],
+		"resolveValidIanaTimeZone(tz), динамический timeZone и // dente-allow-tz-default обязаны проходить без FP.",
+	);
+
+	// 7. Every emitted message must carry structured AI-readable markers
+	for (const h of [...alertHits, ...chairHits, ...expiryHits, ...confirmHits, ...familyHits, ...tzHits]) {
+		for (const marker of ["[ПРАВИЛО ", "08U / Часть 22", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+			assert.ok(
+				h.message.includes(marker),
+				`Сообщение правила ${h.rule} обязано содержать ${marker} для мгновенной диагностики нейронкой. Получено: ${h.message}`,
+			);
+		}
+	}
+});

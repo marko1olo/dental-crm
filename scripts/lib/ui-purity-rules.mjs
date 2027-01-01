@@ -5128,6 +5128,8 @@ export function scanNon404LegacyFetchFallback(filePath, content) {
 	return findings;
 }
 
+const DOGMA_RU_PACK_EXEMPT_PATH_RE =
+	/(?:jurisdiction|countryPack|taxCertificate|ukep|egisz|dictionaries|demo|tests|__tests__)/i;
 const CLINIC_DOGMA_UI_EXEMPT_PATH_RE =
 	/(?:^|\/)(?:__tests__|tests|demo|demoModeModules|dictionaries)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|humanizeRussianError|dentalSpeech|dentalGrammar|clinicTime\.ts$/i;
 const CLINIC_DOGMA_UI_PATTERNS = [
@@ -5137,19 +5139,78 @@ const CLINIC_DOGMA_UI_PATTERNS = [
 	{ re: /3\s+кресла\s*\(Терапия,\s*Хирургия,\s*Ортопедия\)/iu, label: "вшитое «3 кресла (Терапия, Хирургия, Ортопедия)»" },
 	{ re: /крафт[- ]пакет/iu, label: "жёсткий ярлык «крафт-пакет»" },
 	{ re: /(?<![\p{L}\p{N}_])Инстаграм(?![\p{L}\p{N}_])/iu, label: "вшитый канал «Инстаграм» по умолчанию" },
+	{
+		re: /(?<![\p{L}\p{N}_])(?:УСН|ОСНО|ПСН|НПД)(?![\p{L}\p{N}_])/u,
+		label: "вшитый РФ-налоговый режим (УСН/ОСНО/ПСН/НПД) вне jurisdiction-pack",
+		exemptPathRe: DOGMA_RU_PACK_EXEMPT_PATH_RE,
+	},
+	{
+		re: /(?<!calendar\.|caldav\.)yandex\.ru/i,
+		label: "вшитый домен yandex.ru вне RU-пака/интеграции календаря",
+		exemptPathRe: DOGMA_RU_PACK_EXEMPT_PATH_RE,
+	},
+	{
+		re: /(?<![\p{L}\p{N}_])субаренд\p{L}*/iu,
+		label: "вшитый РФ-ярлык «Субаренда» вне jurisdiction-pack/настроек площадки",
+		exemptPathRe: DOGMA_RU_PACK_EXEMPT_PATH_RE,
+	},
 ];
 const DOGMA_UI_ALLOW_TZ_RE = /\/\/\s*dente-allow-tz-default:\s*\S.{3,}/;
-const DOGMA_UI_PROP_RE = /^(?:label|title|subtitle|description|heading|badge|badges|features|text|placeholder|name)$/i;
+const DOGMA_UI_PROP_RE =
+	/^(?:label|title|subtitle|description|heading|badge|badges|features|keyFeatures|excludedFeatures|targetAudience|chairsCount|modeDescription|recommendationText|message|tooltip|hint|emptyText|text|placeholder|name)$/i;
+
+function unwrapDogmaUiExpr(node) {
+	let cur = node;
+	while (
+		cur &&
+		(ts.isParenthesizedExpression(cur) ||
+			ts.isAsExpression(cur) ||
+			ts.isTypeAssertionExpression(cur) ||
+			ts.isSatisfiesExpression(cur) ||
+			ts.isNonNullExpression(cur))
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function isMoscowTzUiLiteral(node) {
+	const inner = unwrapDogmaUiExpr(node);
+	return (
+		Boolean(inner) &&
+		(ts.isStringLiteralLike(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) &&
+		inner.text === "Europe/Moscow"
+	);
+}
+
+function hasTzAllowComment(lineIdx, sourceLines) {
+	return (
+		DOGMA_UI_ALLOW_TZ_RE.test(sourceLines[lineIdx] || "") ||
+		(lineIdx > 0 && DOGMA_UI_ALLOW_TZ_RE.test(sourceLines[lineIdx - 1] || ""))
+	);
+}
+
+function buildDogmaUiMessage(why, fix, antiHack) {
+	return (
+		`[ПРАВИЛО clinic_dogma_rigid_preset_ui | 08U / Часть 22] ` +
+		`[ПОЧЕМУ] ${why} ` +
+		`[КАК ЧИНИТЬ] ${fix} ` +
+		`[НЕ ЛЕЧИТЬ КОСТЫЛЁМ] ${antiHack}`
+	);
+}
 
 /**
- * Zero Baked-In Dogma UI Guard (08U / Audit37-RO, diff-scoped in check-staged-safety):
- * Catches rigid clinic-profile labels, RF defaults (`Инстаграм`, `без ИНН физлиц`, `МДЛП`),
- * `крафт-пакет`, `services804nCount`, and raw `||/?? "Europe/Moscow"` fallbacks in UI code.
+ * Zero Baked-In Dogma UI Guard (08U / Audit37-RO + Audit41-RO, diff-scoped in check-staged-safety):
+ * Catches rigid clinic-profile labels, RF defaults (`Инстаграм`, `без ИНН физлиц`, `МДЛП`, `УСН/ОСНО/ПСН/НПД`,
+ * `yandex.ru`, `Субаренда` outside RU-pack files), `крафт-пакет`, `services804nCount`, and raw
+ * `||/?? "Europe/Moscow"`, `resolveValidIanaTimeZone(tz, "Europe/Moscow")`,
+ * and `Intl.DateTimeFormat(..., { timeZone: "Europe/Moscow" })` fallbacks in UI code.
  */
 export function scanClinicDogmaPresetUi(filePath, content) {
 	const norm = String(filePath || "").replace(/\\/g, "/");
 	if (!content || CLINIC_DOGMA_UI_EXEMPT_PATH_RE.test(norm)) return [];
 	if (!/\.(?:tsx?|jsx?)$/.test(norm)) return [];
+	const isClinicTimeSsot = /(?:^|\/)clinicTime\.ts$/i.test(norm);
 
 	const scriptKind = norm.endsWith(".jsx")
 		? ts.ScriptKind.JSX
@@ -5165,6 +5226,7 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 	const checkVisibleText = (text, node) => {
 		if (!text) return;
 		for (const p of CLINIC_DOGMA_UI_PATTERNS) {
+			if (p.exemptPathRe && p.exemptPathRe.test(norm)) continue;
 			if (p.re.test(text)) {
 				const line = lineOf(node.getStart(sf));
 				const key = `${p.label}:${line}`;
@@ -5175,18 +5237,49 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 					file: norm,
 					line,
 					snippet: text.replace(/\s+/g, " ").trim().slice(0, 140),
-					message: `Запрещённый вшитый ярлык/догма клиники (${p.label}). Пресет = стартовый шаблон из 6 ортогональных осей (08U), РФ-умолчания — только в opt-in jurisdiction-pack!`,
+					message: buildDogmaUiMessage(
+						`В видимом UI найден запрещённый вшитый ярлык/РФ-догма (${p.label}) — ломает не-РФ клиники и превращает стартовый шаблон в клетку!`,
+						"Пресет = шаблон из 6 ортогональных осей (08U); РФ-термины и налоговые ярлыки выноси строго в opt-in `jurisdiction: \"RU\"` / `countryPack` / словарь локали.",
+						"Не скрывай текст разбиением строк, не глуши через `// eslint-disable` / `as any` и не ослабляй тест.",
+					),
 				});
 			}
 		}
+	};
+
+	const emitTzHit = (node, snippetText, sourceLabel, fallbackParentNode) => {
+		const lineIdx = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
+		const parentLineIdx = fallbackParentNode
+			? sf.getLineAndCharacterOfPosition(fallbackParentNode.getStart(sf)).line
+			: lineIdx;
+		if (hasTzAllowComment(lineIdx, sourceLines) || hasTzAllowComment(parentLineIdx, sourceLines)) return;
+		const line = lineIdx + 1;
+		const key = `moscow:${line}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			rule: "clinic_dogma_rigid_preset_ui",
+			file: norm,
+			line,
+			snippet: snippetText.replace(/\s+/g, " ").trim().slice(0, 140),
+			message: buildDogmaUiMessage(
+				`Сырой fallback ${sourceLabel} сдвигает даты, смены и расписание не-МСК клиник на часовой пояс Москвы!`,
+				"Используй `clinicTimezone` через `resolveValidIanaTimeZone(clinicTimezone)` (без 2-го аргумента!) или `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+				"Не заменяй `|| \"Europe/Moscow\"` на 2-й аргумент, локальную константу `DEFAULT_TZ` или `toLocaleString(\"ru-RU\")` без `timeZone`.",
+			),
+		});
 	};
 
 	const walk = (node, insideDogmaProp) => {
 		if (ts.isJsxText(node)) {
 			checkVisibleText(node.getText(sf), node);
 		}
-		if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && DOGMA_UI_PROP_RE.test(node.name.text)) {
-			walk(node.initializer, true);
+		if (
+			(ts.isPropertyAssignment(node) || ts.isJsxAttribute(node)) &&
+			ts.isIdentifier(node.name) &&
+			DOGMA_UI_PROP_RE.test(node.name.text)
+		) {
+			if (node.initializer) walk(node.initializer, true);
 			return;
 		}
 		if (insideDogmaProp && (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
@@ -5202,33 +5295,55 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 					file: norm,
 					line,
 					snippet: "services804nCount",
-					message: "Ведомственное имя поля `services804nCount` запрещено — используй нейтральное `servicesCount`.",
+					message: buildDogmaUiMessage(
+						"Ведомственное имя поля `services804nCount` привязывает UI-контракт к российскому приказу 804н!",
+						"Используй нейтральное имя `servicesCount` из API-контракта.",
+						"Не глуши через `as any`, не прокидывай временный алиас мимо SSOT и не ослабляй тест.",
+					),
 				});
 			}
 		}
 		if (
+			!isClinicTimeSsot &&
 			ts.isBinaryExpression(node) &&
 			(node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
 				node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) &&
-			ts.isStringLiteralLike(node.right) &&
-			node.right.text === "Europe/Moscow"
+			isMoscowTzUiLiteral(node.right)
 		) {
-			const lineIdx = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
-			const hasAllow =
-				DOGMA_UI_ALLOW_TZ_RE.test(sourceLines[lineIdx] || "") ||
-				(lineIdx > 0 && DOGMA_UI_ALLOW_TZ_RE.test(sourceLines[lineIdx - 1] || ""));
-			if (!hasAllow) {
-				const line = lineIdx + 1;
-				const key = `moscow:${line}`;
-				if (!seen.has(key)) {
-					seen.add(key);
-					findings.push({
-						rule: "clinic_dogma_rigid_preset_ui",
-						file: norm,
-						line,
-						snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
-						message: "Сырой fallback `\"Europe/Moscow\"` сдвигает даты и смены не-МСК клиник! Используй `clinicTimezone` / `DEFAULT_CLINIC_TIMEZONE`.",
-					});
+			emitTzHit(node, node.getText(sf), "`|| / ?? \"Europe/Moscow\"`");
+		}
+		if (
+			!isClinicTimeSsot &&
+			ts.isCallExpression(node) &&
+			/(?:^|\.)resolveValidIanaTimeZone$/.test(node.expression.getText(sf)) &&
+			node.arguments.length >= 2 &&
+			isMoscowTzUiLiteral(node.arguments[1])
+		) {
+			emitTzHit(node.arguments[1], node.getText(sf), "`resolveValidIanaTimeZone(..., \"Europe/Moscow\")`", node);
+		}
+		if (
+			!isClinicTimeSsot &&
+			(ts.isNewExpression(node) || ts.isCallExpression(node)) &&
+			node.arguments &&
+			node.arguments.length >= 2 &&
+			/(?:^|\.)DateTimeFormat$/.test(node.expression.getText(sf))
+		) {
+			const optsArg = unwrapDogmaUiExpr(node.arguments[1]);
+			if (optsArg && ts.isObjectLiteralExpression(optsArg)) {
+				for (const prop of optsArg.properties) {
+					if (
+						ts.isPropertyAssignment(prop) &&
+						ts.isIdentifier(prop.name) &&
+						prop.name.text === "timeZone" &&
+						isMoscowTzUiLiteral(prop.initializer)
+					) {
+						emitTzHit(
+							prop.initializer,
+							node.getText(sf),
+							"`Intl.DateTimeFormat(..., { timeZone: \"Europe/Moscow\" })`",
+							node,
+						);
+					}
 				}
 			}
 		}

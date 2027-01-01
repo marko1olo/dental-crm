@@ -4536,6 +4536,12 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		if (isExternalCyrillicScope) {
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
 		}
+		if (
+			/\.(?:ts|js|mjs)$/.test(file) &&
+			(file.startsWith("apps/control-plane/src/") || file.startsWith("apps/cloud-relay/src/"))
+		) {
+			rawFindings.push(...scanClinicDogmaAndPresetRot(file, scanText));
+		}
 		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
 			rawFindings.push(...scanClinicDogmaAndPresetRot(file, scanText));
@@ -4578,13 +4584,13 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
 		}
 		if (/\.(?:tsx?|jsx?)$/.test(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/"))) {
+			rawFindings.push(...scanClinicDogmaPresetUi(file, scanText));
 			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
 			rawFindings.push(...scanOverflowHiddenWrapsSticky(file, scanText));
 			rawFindings.push(...scanTailwindMax768Trap(file, scanText));
 			rawFindings.push(...scanDeadTailwindRtlVariant(file, scanText));
 			rawFindings.push(...scanDuplicateResponsiveSpanText(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
-				rawFindings.push(...scanClinicDogmaPresetUi(file, scanText));
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
 				rawFindings.push(...scanWebTimezoneAndIsoDateAst(file, scanText));
@@ -7105,6 +7111,17 @@ export function buildAdaptiveDiffCoaching(violations) {
 	}
 	if (rules.has("ANTI_BLIND_HOST_HEADER_POISONING") || rules.has("ANTI_BLIND_KOPECKS_NUMBER_PRECISION_LOSS") || rules.has("ANTI_BLIND_GHOST_CSS_TOKEN_HEX_FALLBACK")) {
 		lines.push(" 2ah. [BATCH339 P0/P1]: (A) не собирай URL из сырого `Host`/`X-Forwarded-Host` — только `resolveSafePublicOrigin(request, { allowLocalhostFallback: false })`; (B) передавай `bigint` напрямую в `kopecksToNumericString`/`formatKopecksToRubles` без `Number(...)`; (C) не маскируй необъявленные CSS-токены через `var(--ghost, #hex)` — бери токен из `01-tokens.css`!");
+	}
+	if (
+		rules.has("ANTI_BLIND_UNUSED_CONFIRM_PARAM") ||
+		rules.has("ANTI_BLIND_PHANTOM_CHAIRS_FLOOR_ONE") ||
+		rules.has("ANTI_BLIND_BAKED_EXPIRY_DEFAULT") ||
+		rules.has("ANTI_BLIND_FAMILY_PAYER_WALLET_CONFLATION") ||
+		rules.has("ANTI_BLIND_ALERT_MISSING_TARGET_ROLES") ||
+		rules.has("ANTI_BLIND_CLINIC_DOGMA_OR_RF_DEFAULT") ||
+		rules.has("ANTI_BLIND_CLINIC_DOGMA_PRESET_UI")
+	) {
+		lines.push(" 2ai. [ZERO-DOGMA 08U / Часть 22]: [ПОЧЕМУ] вшитые РФ-догмы, проглоченные `_confirm*`, `Math.max(1, chairs)`, сроки `+2/3/5 лет`, `wallet=payer`, `targetRoles: []/null` и `\"Europe/Moscow\"` ломают реальные клиники и 323-ФЗ! [КАК ЧИНИТЬ] `409 ExtraChairsConfirmRequired`, `null`/Empty State, `expirationUnknown: true`, раздельные флаги `patient_relationships`, явный `targetRoles`, `DEFAULT_CLINIC_TIMEZONE` и opt-in `jurisdiction: \"RU\"`. [НЕ ЛЕЧИТЬ КОСТЫЛЁМ] 0 `as any`, `// eslint-disable`, `?? 0`, ослабления тестов и фиктивных `dente-allow-*`.");
 	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;

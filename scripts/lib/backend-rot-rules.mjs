@@ -3886,10 +3886,222 @@ const DOGMA_EXEMPT_PATH_RE =
 const DOGMA_SPEECH_OR_SANITIZER_RE =
 	/(?:dentalSpeech|dentalGrammar|humanizeRussianError|speechPostProcessor|speechStyles|clinicTime\.ts$)/i;
 const DOGMA_ALLOW_FLOOR_ONE_RE = /\/\/\s*dente-allow-floor-one:\s*\S.{3,}/;
+const DOGMA_ALLOW_EXPIRY_RE = /\/\/\s*dente-allow-expiry-default:\s*\S.{3,}/;
 const DOGMA_ALLOW_TZ_RE = /\/\/\s*dente-allow-tz-default:\s*\S.{3,}/;
 const DOGMA_ALLOW_LEGACY_DTO_RE = /\/\/\s*dente-allow-legacy-dto:\s*\S.{3,}/;
 const DOGMA_CRAFT_PACK_RE = /крафт[- ]пакет/iu;
 const DOGMA_INSTAGRAM_RE = /(?<![\p{L}\p{N}_])Инстаграм(?![\p{L}\p{N}_])/iu;
+
+function unwrapDogmaExpr(node) {
+	let cur = node;
+	while (
+		cur &&
+		(ts.isParenthesizedExpression(cur) ||
+			ts.isAsExpression(cur) ||
+			ts.isTypeAssertionExpression(cur) ||
+			ts.isSatisfiesExpression(cur) ||
+			ts.isNonNullExpression(cur))
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function isMoscowTzLiteralNode(node) {
+	const inner = unwrapDogmaExpr(node);
+	return (
+		Boolean(inner) &&
+		(ts.isStringLiteralLike(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) &&
+		inner.text === "Europe/Moscow"
+	);
+}
+
+function isOneLiteralNode(node) {
+	const inner = unwrapDogmaExpr(node);
+	return Boolean(inner) && ts.isNumericLiteral(inner) && inner.text === "1";
+}
+
+function isPositiveIntLiteralNode(node) {
+	const inner = unwrapDogmaExpr(node);
+	return Boolean(inner) && ts.isNumericLiteral(inner) && Number(inner.text) > 0;
+}
+
+function exprReferencesIdent(node, identName) {
+	let found = false;
+	const walkExpr = (n) => {
+		if (found || !n) return;
+		if (ts.isIdentifier(n) && n.text === identName) {
+			found = true;
+			return;
+		}
+		ts.forEachChild(n, walkExpr);
+	};
+	walkExpr(node);
+	return found;
+}
+
+function isPositiveIdentCondition(condNode, identName) {
+	const inner = unwrapDogmaExpr(condNode);
+	if (!inner) return false;
+	if (ts.isPrefixUnaryExpression(inner) && inner.operator === ts.SyntaxKind.ExclamationToken) {
+		return false;
+	}
+	return exprReferencesIdent(inner, identName);
+}
+
+function assignTargetMatchesIdent(lhsNode, identName) {
+	const inner = unwrapDogmaExpr(lhsNode);
+	if (!inner) return false;
+	if (ts.isIdentifier(inner)) return inner.text === identName;
+	if (ts.isPropertyAccessExpression(inner)) return inner.name.text === identName;
+	return false;
+}
+
+function isTrueOrIdentExpr(node, identName) {
+	const inner = unwrapDogmaExpr(node);
+	if (!inner) return false;
+	if (inner.kind === ts.SyntaxKind.TrueKeyword) return true;
+	return exprReferencesIdent(inner, identName);
+}
+
+function branchConflatesAccessFlag(branchNode, sourceIdent, targetIdent) {
+	let hit = null;
+	const walkBranch = (n) => {
+		if (hit || !n) return;
+		if (
+			ts.isFunctionDeclaration(n) ||
+			ts.isFunctionExpression(n) ||
+			ts.isArrowFunction(n) ||
+			ts.isMethodDeclaration(n)
+		) {
+			return;
+		}
+		if (ts.isIfStatement(n) && exprReferencesIdent(n.expression, targetIdent)) {
+			return;
+		}
+		if (
+			ts.isBinaryExpression(n) &&
+			n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			assignTargetMatchesIdent(n.left, targetIdent) &&
+			isTrueOrIdentExpr(n.right, sourceIdent)
+		) {
+			hit = n;
+			return;
+		}
+		if (
+			ts.isPropertyAssignment(n) &&
+			ts.isIdentifier(n.name) &&
+			n.name.text === targetIdent &&
+			isTrueOrIdentExpr(n.initializer, sourceIdent)
+		) {
+			hit = n;
+			return;
+		}
+		ts.forEachChild(n, walkBranch);
+	};
+	walkBranch(branchNode);
+	return hit;
+}
+
+function inspectTargetRolesProperty(objNode) {
+	let hasSpread = false;
+	for (const p of objNode.properties) {
+		if (ts.isSpreadAssignment(p)) {
+			hasSpread = true;
+			continue;
+		}
+		if (
+			(ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+			ts.isIdentifier(p.name) &&
+			p.name.text === "targetRoles"
+		) {
+			if (ts.isShorthandPropertyAssignment(p)) {
+				return { ok: true, reason: "shorthand" };
+			}
+			const init = unwrapDogmaExpr(p.initializer);
+			if (!init) return { ok: false, reason: "empty" };
+			if (init.kind === ts.SyntaxKind.NullKeyword) {
+				return { ok: false, reason: "null" };
+			}
+			if (ts.isIdentifier(init) && init.text === "undefined") {
+				return { ok: false, reason: "undefined" };
+			}
+			if (ts.isArrayLiteralExpression(init) && init.elements.length === 0) {
+				return { ok: false, reason: "empty_array" };
+			}
+			return { ok: true, reason: "present" };
+		}
+	}
+	return hasSpread ? { ok: true, reason: "spread" } : { ok: false, reason: "missing" };
+}
+
+function inspectAlertObjectTargetRoles(objNode) {
+	const direct = inspectTargetRolesProperty(objNode);
+	if (direct.reason !== "missing" && direct.reason !== "spread") {
+		return direct;
+	}
+	for (const p of objNode.properties) {
+		if (
+			(ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+			ts.isIdentifier(p.name) &&
+			p.name.text === "payloadJson"
+		) {
+			if (ts.isShorthandPropertyAssignment(p)) {
+				return { ok: true, reason: "uninspectable_payload" };
+			}
+			const init = unwrapDogmaExpr(p.initializer);
+			if (!init) return { ok: false, reason: "payload_empty" };
+			if (init.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(init) && init.text === "undefined")) {
+				return { ok: false, reason: "payload_null" };
+			}
+			if (ts.isObjectLiteralExpression(init)) {
+				return inspectTargetRolesProperty(init);
+			}
+			return { ok: true, reason: "uninspectable_payload" };
+		}
+	}
+	return direct;
+}
+
+function collectAlertObjectCandidates(node) {
+	const out = [];
+	const pushFromArg = (arg) => {
+		const inner = unwrapDogmaExpr(arg);
+		if (!inner) return false;
+		if (ts.isObjectLiteralExpression(inner)) {
+			out.push(inner);
+			return true;
+		}
+		if (ts.isArrayLiteralExpression(inner)) {
+			let anyObj = false;
+			for (const el of inner.elements) {
+				const elInner = unwrapDogmaExpr(el);
+				if (elInner && ts.isObjectLiteralExpression(elInner)) {
+					out.push(elInner);
+					anyObj = true;
+				}
+			}
+			return anyObj;
+		}
+		return false;
+	};
+	if (node.arguments.length >= 1 && pushFromArg(node.arguments[0])) {
+		return out;
+	}
+	if (node.arguments.length >= 2) {
+		pushFromArg(node.arguments[1]);
+	}
+	return out;
+}
+
+function buildDogmaMessage(rule, why, fix, antiHack) {
+	return (
+		`[ПРАВИЛО ${rule} | 08U / Часть 22] ` +
+		`[ПОЧЕМУ] ${why} ` +
+		`[КАК ЧИНИТЬ] ${fix} ` +
+		`[НЕ ЛЕЧИТЬ КОСТЫЛЁМ] ${antiHack}`
+	);
+}
 
 function hasLineOrPrevComment(node, fullFileText, sourceLines, sf, re) {
 	const checkRanges = (ranges) =>
@@ -3941,18 +4153,23 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 	};
 
 	const walk = (node) => {
-		// 1. Swallowed destructive confirmation param (`_confirmResetExtraChairs`, `_confirmDelete*`, etc.)
-		if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
+		// 1. Swallowed destructive confirmation param (`_confirmResetExtraChairs`, `{ _confirmDelete* }`, etc.)
+		if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
 			if (/^_confirm(?:Reset|Delete|Destroy|Overwrite)/i.test(node.name.text)) {
 				emit(
 					"unused_destructive_confirm_param",
 					node,
-					`Проглоченный параметр подтверждения \`${node.name.text}\` — переключение пресета или операции рискует молча скрыть/удалить данные! Реализуй реальный fail-closed guard с 409 (08U §3.1).`,
+					buildDogmaMessage(
+						"unused_destructive_confirm_param",
+						`Параметр подтверждения \`${node.name.text}\` проглочен (не используется) — переключение пресета или разрушающая операция рискует молча скрыть кресла, график или данные клиники!`,
+						"Убери префикс `_` и добавь реальный fail-closed guard (`=== true`), иначе возвращай `409 ExtraChairsConfirmRequired` с перечнем затронутых записей (08U §3.1).",
+						"Не глуши warning через `_`, `void param`, `as any`, `// eslint-disable` или ослабление теста.",
+					),
 				);
 			}
 		}
 
-		// 2. Phantom chair floor `Math.max(1, *chair/cabinet*)`
+		// 2. Phantom chair floor `Math.max(1, *chair/cabinet*)` OR `Math.max(*chair/cabinet*, 1)`
 		if (
 			ts.isCallExpression(node) &&
 			ts.isPropertyAccessExpression(node.expression) &&
@@ -3961,74 +4178,163 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 			node.expression.name.text === "max" &&
 			node.arguments.length >= 2
 		) {
-			const arg0 = node.arguments[0].getText(sf).trim();
-			const restText = node.arguments.slice(1).map((a) => a.getText(sf)).join(" ");
-			if (arg0 === "1" && /(?:chair|cabinet)/i.test(restText)) {
+			const hasOneArg = node.arguments.some((a) => isOneLiteralNode(a));
+			const hasChairArg = node.arguments.some(
+				(a) => !isOneLiteralNode(a) && /(?:chair|cabinet)/i.test(a.getText(sf)),
+			);
+			if (hasOneArg && hasChairArg) {
 				if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_FLOOR_ONE_RE)) {
 					emit(
 						"phantom_chairs_floor_one",
 						node,
-						"`Math.max(1, *chair/cabinet*)` выдумывает 1 кресло при 0 реальных и искажает загрузку! Верни null / Empty State (или обоснуй `// dente-allow-floor-one: <причина>`).",
+						buildDogmaMessage(
+							"phantom_chairs_floor_one",
+							"`Math.max(1, chairs)` / `Math.max(chairs, 1)` выдумывает 1 рабочее кресло при 0 реальных и искажает загрузку кабинетов на Дне 1!",
+							"Возвращай `null` / Empty State при `chairs <= 0`; если единица нужна исключительно как делитель, вынеси `if (chairs <= 0) return null;` (или обоснуй `// dente-allow-floor-one: <реальная причина>`).",
+							"Не переставляй аргументы местами, не заменяй на `chairs || 1` / `?? 1` и не ставь фиктивный `dente-allow-floor-one`.",
+						),
 					);
 				}
 			}
 		}
 
-		// 3. Baked `+3y` expiry default (`getDefaultExpirationDate(3)` or `.setFullYear(... + 3)`)
+		// 3. Baked expiry default (`getDefaultExpirationDate(2|3|5|...)`, `getDefaultExpirationDate()`, `.setFullYear/.setUTCFullYear(... + N)`)
 		if (ts.isCallExpression(node)) {
 			const exprText = node.expression.getText(sf);
-			if (
-				/(?:^|\.)getDefaultExpirationDate$/.test(exprText) &&
-				node.arguments.length >= 1 &&
-				node.arguments[0].getText(sf).trim() === "3"
-			) {
-				emit(
-					"baked_expiry_default_years",
-					node,
-					"Зашитый срок годности `+3 года` скрывает отсутствие реальной даты на упаковке! Ставь `expirationUnknown: true` / `null` (08U §6).",
-				);
+			if (/(?:^|\.)getDefaultExpirationDate$/.test(exprText)) {
+				const isBakedCall =
+					node.arguments.length === 0 || isPositiveIntLiteralNode(node.arguments[0]);
+				if (
+					isBakedCall &&
+					!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_EXPIRY_RE)
+				) {
+					emit(
+						"baked_expiry_default_years",
+						node,
+						buildDogmaMessage(
+							"baked_expiry_default_years",
+							"Зашитый срок годности (`getDefaultExpirationDate(2|3|5)`) маскирует отсутствие реальной даты на упаковке и скрывает просрочку на складе!",
+							"Используй `expirationUnknown: true` и `resolveUnknownExpirationPlaceholder(timeZone)` из `apps/api/src/services/inventory/fefo/dateUtils.ts` (либо явный `shelfLifeYears` из карточки поставщика; исключение — `// dente-allow-expiry-default: <реальная причина>`).",
+							"Не меняй `3` на `2` или `5`, не подставляй `?? 0` и не ослабляй тест.",
+						),
+					);
+				}
 			}
 			if (
 				ts.isPropertyAccessExpression(node.expression) &&
-				node.expression.name.text === "setFullYear" &&
+				(node.expression.name.text === "setFullYear" || node.expression.name.text === "setUTCFullYear") &&
 				node.arguments.length >= 1 &&
-				/\+\s*3\b/.test(node.arguments[0].getText(sf))
+				/\+\s*[1-9]\d*\b/.test(node.arguments[0].getText(sf)) &&
+				!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_EXPIRY_RE)
 			) {
 				emit(
 					"baked_expiry_default_years",
 					node,
-					"`.setFullYear(... + 3)` подставляет выдуманный срок годности вместо неизвестной даты (`expirationUnknown: true` / `null`).",
+					buildDogmaMessage(
+						"baked_expiry_default_years",
+						`\`.${node.expression.name.text}(... + N)\` подставляет выдуманную дату окончания вместо неизвестного срока годности!`,
+						"Помечай партию `expirationUnknown: true` / `null` (для `NOT NULL` полей — `resolveUnknownExpirationPlaceholder(timeZone)`; исключение — `// dente-allow-expiry-default: <реальная причина>`).",
+						"Не меняй `setFullYear` на `setUTCFullYear` и не подставляй другую магическую константу `+2`/`+5`.",
+					),
 				);
 			}
 
-			// 6. Alert persist missing `targetRoles` (silent ELSE true leak)
+			// 6. Alert persist missing/empty/null `targetRoles` (silent ELSE true leak across roles)
 			const isProactiveAlertInsert =
 				ts.isPropertyAccessExpression(node.expression) &&
 				node.expression.name.text === "values" &&
 				/\.insert\s*\(\s*proactiveClinicalAlerts\s*\)/.test(node.expression.expression.getText(sf));
 			const isPersistAlertCall =
-				/(?:^|\.)persist[A-Z]\w*Alert\w*$/.test(exprText) || isProactiveAlertInsert;
+				/(?:^|\.)(?:persist|upsert)[A-Z]\w*(?:Clinical)?Alert[A-Za-z0-9_]*$/.test(exprText) ||
+				isProactiveAlertInsert;
 			if (isPersistAlertCall && node.arguments.length >= 1) {
-				const arg0 = node.arguments[0];
-				if (ts.isObjectLiteralExpression(arg0)) {
-					const hasTargetRoles = arg0.properties.some(
-						(p) =>
-							(ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
-							ts.isIdentifier(p.name) &&
-							p.name.text === "targetRoles",
-					);
-					if (!hasTargetRoles) {
+				const candidates = isProactiveAlertInsert
+					? collectAlertObjectCandidates(
+							{ arguments: [node.arguments[0]] },
+						)
+					: collectAlertObjectCandidates(node);
+				for (const candidate of candidates) {
+					const check = inspectAlertObjectTargetRoles(candidate);
+					if (!check.ok) {
+						const detail =
+							check.reason === "empty_array"
+								? "`targetRoles: []`"
+								: check.reason === "null" || check.reason === "payload_null"
+									? "`targetRoles: null`"
+									: check.reason === "undefined"
+										? "`targetRoles: undefined`"
+										: "отсутствует `targetRoles`";
 						emit(
 							"alert_persist_missing_target_roles",
-							node,
-							"Запись проактивной тревоги без явного `targetRoles` рискует слить жалобы/финансы чужим ролям через `ELSE true`! Передай `targetRoles` явно.",
+							candidate,
+							buildDogmaMessage(
+								"alert_persist_missing_target_roles",
+								`Запись проактивной тревоги (${detail}) при fail-open политике \`ELSE true\` сливает жалобы, ФИО (323-ФЗ ст. 13) и финансы чужим ролям!`,
+								"Передавай непустой `targetRoles` явно (прямо в `payloadJson.targetRoles` для `upsertProactiveClinicalAlertInTx`/`upsertProactiveClinicalAlerts` или через `resolveDefaultAlertTargetRoles(domain, clinicMode)` из `proactiveAlertsRepository.ts`).",
+								"Не оставляй `targetRoles: []`/`null`, не прячь объект в `as any` и не глуши проверку пустым `payloadJson`.",
+							),
+						);
+					}
+				}
+			}
+
+			// 5b-2. Raw `resolveValidIanaTimeZone(tz, "Europe/Moscow")` outside `clinicTime.ts`
+			if (
+				!isClinicTimeSsot &&
+				/(?:^|\.)resolveValidIanaTimeZone$/.test(exprText) &&
+				node.arguments.length >= 2 &&
+				isMoscowTzLiteralNode(node.arguments[1]) &&
+				!hasLineOrPrevComment(node.arguments[1], fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE) &&
+				!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)
+			) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node.arguments[1],
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"2-й аргумент `\"Europe/Moscow\"` в `resolveValidIanaTimeZone(...)` сдвигает сутки, смены и Z-отчёты не-МСК клиник на часовой пояс Москвы!",
+						"Опусти 2-й аргумент (SSOT `DEFAULT_CLINIC_TIMEZONE` уже внутри `clinicTime.ts`) или передай `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+						"Не выноси `\"Europe/Moscow\"` в локальную константу `DEFAULT_TZ`, не ставь `?? \"Europe/Moscow\"` и не глуши `eslint-disable`.",
+					),
+				);
+			}
+		}
+
+		// 5b-3. `new Intl.DateTimeFormat(..., { timeZone: "Europe/Moscow" })` / `Intl.DateTimeFormat(...)`
+		if (
+			!isClinicTimeSsot &&
+			(ts.isNewExpression(node) || ts.isCallExpression(node)) &&
+			node.arguments &&
+			node.arguments.length >= 2 &&
+			/(?:^|\.)DateTimeFormat$/.test(node.expression.getText(sf))
+		) {
+			const optsArg = unwrapDogmaExpr(node.arguments[1]);
+			if (optsArg && ts.isObjectLiteralExpression(optsArg)) {
+				for (const prop of optsArg.properties) {
+					if (
+						ts.isPropertyAssignment(prop) &&
+						ts.isIdentifier(prop.name) &&
+						prop.name.text === "timeZone" &&
+						isMoscowTzLiteralNode(prop.initializer) &&
+						!hasLineOrPrevComment(prop, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE) &&
+						!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)
+					) {
+						emit(
+							"hardcoded_clinic_dogma_or_rf_default",
+							prop.initializer,
+							buildDogmaMessage(
+								"hardcoded_clinic_dogma_or_rf_default",
+								"`Intl.DateTimeFormat(..., { timeZone: \"Europe/Moscow\" })` зашивает московский часовой пояс для всех регионов и стран!",
+								"Передай `clinicTimezone` (через `resolveValidIanaTimeZone(clinicTimezone)`) или `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+								"Не заменяй на `toLocaleString(\"ru-RU\")` без `timeZone`, не ставь `as any` и не удаляй тест.",
+							),
 						);
 					}
 				}
 			}
 		}
 
-		// 4. `isPrimaryPayer` conflated with `canSpendFamilyWallet`
+		// 4. `isPrimaryPayer` conflated with `canSpendFamilyWallet` (object prop, assignment, or `if (rel.isPrimaryPayer) ... canSpendFamilyWallet = true`)
 		if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
 			const k = node.name.text;
 			const vTxt = node.initializer.getText(sf);
@@ -4039,8 +4345,80 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 				emit(
 					"family_payer_conflated_with_wallet",
 					node,
-					"`isPrimaryPayer` нельзя приравнивать к `canSpendFamilyWallet` — доступ к семейному кошельку НЕ даёт права на налоговые справки КНД 1151156 и статус главы семьи!",
+					buildDogmaMessage(
+						"family_payer_conflated_with_wallet",
+						"`isPrimaryPayer` приравнен к `canSpendFamilyWallet` — доступ к семейному кошельку НЕ даёт права на налоговые справки КНД 1151156, статус главы семьи и чужие медкарты (wallet != payer)!",
+						"Храни и проверяй оба флага раздельно в `patient_relationships` (проверяй родство, совершеннолетие и представительство для `isPrimaryPayer`).",
+						"Не скрывай приравнивание за `if (rel.isPrimaryPayer) canSpendFamilyWallet = true`, `as any` или дефолт `?? true`.",
+					),
 				);
+			}
+		}
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+		) {
+			const lhsIsPayer = assignTargetMatchesIdent(node.left, "isPrimaryPayer");
+			const lhsIsWallet = assignTargetMatchesIdent(node.left, "canSpendFamilyWallet");
+			if (
+				(lhsIsPayer &&
+					exprReferencesIdent(node.right, "canSpendFamilyWallet") &&
+					!exprReferencesIdent(node.right, "isPrimaryPayer")) ||
+				(lhsIsWallet &&
+					exprReferencesIdent(node.right, "isPrimaryPayer") &&
+					!exprReferencesIdent(node.right, "canSpendFamilyWallet"))
+			) {
+				emit(
+					"family_payer_conflated_with_wallet",
+					node,
+					buildDogmaMessage(
+						"family_payer_conflated_with_wallet",
+						"Присваивание смешивает `isPrimaryPayer` и `canSpendFamilyWallet` (нарушение инварианта `wallet != payer`!).",
+						"Передавай каждый флаг из его собственного поля БД/запроса и проверяй права списания и налогового плательщика отдельно.",
+						"Не подменяй один флаг другим через промежуточную переменную или `?? true`.",
+					),
+				);
+			}
+		}
+		if (ts.isIfStatement(node)) {
+			const condHasPayer = isPositiveIdentCondition(node.expression, "isPrimaryPayer");
+			const condHasWallet = isPositiveIdentCondition(node.expression, "canSpendFamilyWallet");
+			if (condHasPayer && !condHasWallet) {
+				const badNode = branchConflatesAccessFlag(
+					node.thenStatement,
+					"isPrimaryPayer",
+					"canSpendFamilyWallet",
+				);
+				if (badNode) {
+					emit(
+						"family_payer_conflated_with_wallet",
+						badNode,
+						buildDogmaMessage(
+							"family_payer_conflated_with_wallet",
+							"Ветка `if (rel.isPrimaryPayer)` автоматически выдаёт `canSpendFamilyWallet = true` — статус плательщика не означает разрешение тратить семейный кошелёк!",
+							"Проверяй `canSpendFamilyWallet` как независимое согласие владельца кошелька в `familySpendAuthorization.ts` / `patient_relationships`.",
+							"Не маскируй связку через `return { canSpendFamilyWallet: true }`, тернарник или ослабление негативного теста.",
+						),
+					);
+				}
+			} else if (condHasWallet && !condHasPayer) {
+				const badNode = branchConflatesAccessFlag(
+					node.thenStatement,
+					"canSpendFamilyWallet",
+					"isPrimaryPayer",
+				);
+				if (badNode) {
+					emit(
+						"family_payer_conflated_with_wallet",
+						badNode,
+						buildDogmaMessage(
+							"family_payer_conflated_with_wallet",
+							"Ветка `if (rel.canSpendFamilyWallet)` автоматически выдаёт `isPrimaryPayer = true` — доступ к трате баланса не делает участника главой семьи или плательщиком КНД 1151156!",
+							"Выставляй `isPrimaryPayer` только по явному действию с проверкой родства/представительства.",
+							"Не приравнивай флаги через ветвление или `?? true`.",
+						),
+					);
+				}
 			}
 		}
 
@@ -4050,7 +4428,12 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 				emit(
 					"hardcoded_clinic_dogma_or_rf_default",
 					node,
-					"Ведомственное имя поля `services804nCount` запрещено в новом коде — используй нейтральное имя (`servicesCount`).",
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"Ведомственное имя поля `services804nCount` привязывает ядро DTO к российскому приказу 804н!",
+						"Используй нейтральное имя `servicesCount` (обратная совместимость допускается лишь на границе RU-адаптера с `// dente-allow-legacy-dto: <причина>`).",
+						"Не создавай алиас `services804nCount` через `as any` и не глуши проверку пустым комментарием.",
+					),
 				);
 			}
 		}
@@ -4061,14 +4444,18 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 			ts.isBinaryExpression(node) &&
 			(node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
 				node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) &&
-			ts.isStringLiteralLike(node.right) &&
-			node.right.text === "Europe/Moscow"
+			isMoscowTzLiteralNode(node.right)
 		) {
 			if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)) {
 				emit(
 					"hardcoded_clinic_dogma_or_rf_default",
 					node,
-					"Сырой fallback `\"Europe/Moscow\"` сдвигает сутки и Z-отчёты не-МСК клиник! Используй `clinicTimezone` / `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared`.",
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"Сырой fallback `|| / ?? \"Europe/Moscow\"` сдвигает сутки и Z-отчёты не-МСК клиник!",
+						"Используй `clinicTimezone` через `resolveValidIanaTimeZone(clinicTimezone)` или `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+						"Не переноси `\"Europe/Moscow\"` во 2-й аргумент `resolveValidIanaTimeZone` или локальный `DEFAULT_TZ` и не глуши `eslint-disable`.",
+					),
 				);
 			}
 		}
@@ -4079,13 +4466,23 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 				emit(
 					"hardcoded_clinic_dogma_or_rf_default",
 					node,
-					"Жёсткий ярлык «крафт-пакет» в ядре — используй нейтральный термин («упаковки для стерилизации» / настраиваемый тип упаковки).",
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"Жёсткий ярлык «крафт-пакет» в ядре привязывает продукт к поштучному симулятору стерилизации (8aa / 08U)!",
+						"Используй нейтральный термин («упаковки для стерилизации» / настраиваемый тип упаковки из настроек клиники).",
+						"Не маскируй строку конкатенацией, не добавляй `// eslint-disable` и не ослабляй тест.",
+					),
 				);
 			} else if (DOGMA_INSTAGRAM_RE.test(node.text)) {
 				emit(
 					"hardcoded_clinic_dogma_or_rf_default",
 					node,
-					"«Инстаграм» запрещён как вшитый РФ-канал по умолчанию! Для реальной клиники старт пустой, РФ-каналы — только в opt-in `jurisdiction: \"RU\"`.",
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"«Инстаграм» запрещён как вшитый РФ-канал по умолчанию в пустой реальной клинике (08U / Часть 22)!",
+						"Держи старт пустым (`[]`), а локальные каналы подключай строго через opt-in `jurisdiction: \"RU\"` или пользовательский ввод.",
+						"Не прячь строку в массив-заглушку/fallback при `503` и не глуши линтер.",
+					),
 				);
 			}
 		}

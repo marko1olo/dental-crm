@@ -5059,3 +5059,50 @@ test("Zero Baked-In Dogma diff guard (08U / Audit37-RO): checkRot058AstDiffGuard
 		[],
 	);
 });
+
+test("Zero Baked-In Dogma diff guard Hardened (Audit41-RO §1.14): website, control-plane, cloud-relay wiring & AI-readable coaching", () => {
+	const crossAppBad = [
+		diffWith("apps/website/src/pages/PricingPage.tsx", "export const P = () => <div><span>Субаренда</span><span>УСН</span></div>;"),
+		diffWith("apps/control-plane/src/services/tz.ts", 'export const f = (tz?: string) => resolveValidIanaTimeZone(tz, "Europe/Moscow");'),
+		diffWith("apps/cloud-relay/src/services/chairs.ts", "export const c = (chairs: number) => Math.max(chairs, 1);"),
+	].join("\n");
+	const violations = checkRot058AstDiffGuards(crossAppBad, { readFileText: () => null });
+	const rules = violations.map((v) => v.pattern.rule);
+	assert.equal(
+		rules.filter((r) => r === "ANTI_BLIND_CLINIC_DOGMA_PRESET_UI").length,
+		2,
+		`apps/website/src обязан ловить «Субаренда» и «УСН» в checkRot058AstDiffGuards, получено: ${JSON.stringify(rules)}.`,
+	);
+	assert.ok(
+		rules.includes("ANTI_BLIND_CLINIC_DOGMA_OR_RF_DEFAULT"),
+		`apps/control-plane/src обязан ловить resolveValidIanaTimeZone(tz, "Europe/Moscow"), получено: ${JSON.stringify(rules)}.`,
+	);
+	assert.ok(
+		rules.includes("ANTI_BLIND_PHANTOM_CHAIRS_FLOOR_ONE"),
+		`apps/cloud-relay/src обязан ловить Math.max(chairs, 1), получено: ${JSON.stringify(rules)}.`,
+	);
+
+	// Adaptive coaching must expose why/fix/anti-hack markers for Zero-Dogma rules
+	const coaching = buildAdaptiveDiffCoaching(violations).join("\n");
+	for (const marker of ["ZERO-DOGMA 08U / Часть 22", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+		assert.ok(
+			coaching.includes(marker),
+			`buildAdaptiveDiffCoaching обязан содержать ${marker}, чтобы нейронка чинила корень без костылей. Получено: ${coaching}`,
+		);
+	}
+
+	// Clean cross-app diffs and RU-pack paths produce 0 dogma violations
+	const crossAppClean = [
+		diffWith("apps/website/src/pages/PricingPage.tsx", "export const P = () => <div><span>Личная практика</span></div>;"),
+		diffWith("apps/control-plane/src/services/tz.ts", "export const f = (tz?: string) => resolveValidIanaTimeZone(tz);"),
+		diffWith("apps/cloud-relay/src/services/chairs.ts", "export const c = (chairs: number) => (chairs > 0 ? chairs : null);"),
+		diffWith("apps/web/src/lib/jurisdiction/ruPack.ts", 'export const RU = { label: "УСН 6%" };'),
+	].join("\n");
+	assert.deepEqual(
+		checkRot058AstDiffGuards(crossAppClean, { readFileText: () => null }).filter(
+			(v) => v.pattern.rule.includes("DOGMA") || v.pattern.rule.includes("CHAIRS_FLOOR"),
+		),
+		[],
+		"Чистый код во всех приложениях и RU-pack файлы не должны давать ложных срабатываний.",
+	);
+});
