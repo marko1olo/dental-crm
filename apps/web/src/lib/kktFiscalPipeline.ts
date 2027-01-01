@@ -15,6 +15,9 @@
 import {
 	rubToKopecks,
 	kopecksToRub,
+	formatMinorMoney,
+	getCurrencySpec,
+	type WorldCurrencyCode,
 	type FiscalReceiptJobItem,
 	type FiscalReceiptJobPayload,
 	type UniversalPrintResultContract,
@@ -56,7 +59,14 @@ export interface KktExecutionOptions {
  * Validates a fiscal receipt payload strictly according to 54-FZ FFD 1.2 and Order 804n.
  * Rejects any dummy mocks (empty items, missing cashiers, invalid amounts).
  */
-export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidationResult {
+export function validateFiscalReceiptPayload54Fz(
+	input: unknown,
+	options?: { readonly currencyCode?: WorldCurrencyCode | undefined; readonly locale?: string | undefined },
+): FiscalValidationResult {
+	const currencyCode: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const locale = options?.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const fmtKopecks = (kopecks: number | bigint) =>
+		formatMinorMoney(kopecks, { currencyCode, locale });
 	if (!isPlainRecord(input)) {
 		return { isValid: false, error: "Отсутствуют фискальные реквизиты чека" };
 	}
@@ -173,7 +183,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 	if (totalKopecks !== calculatedTotalKopecks) {
 		return {
 			isValid: false,
-			error: `Сумма чека (${totalRub.toFixed(2)} ₽) расходится с суммой позиций (${kopecksToRub(calculatedTotalKopecks).toFixed(2)} ₽)`,
+			error: `Сумма чека (${fmtKopecks(totalKopecks)}) расходится с суммой позиций (${fmtKopecks(calculatedTotalKopecks)})`,
 		};
 	}
 
@@ -203,7 +213,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		if (totalTenderKopecks !== totalKopecks) {
 			return {
 				isValid: false,
-				error: `Сумма оплат (${kopecksToRub(totalTenderKopecks).toFixed(2)} ₽) не равна итогу чека (${kopecksToRub(totalKopecks).toFixed(2)} ₽)`,
+				error: `Сумма оплат (${fmtKopecks(totalTenderKopecks)}) не равна итогу чека (${fmtKopecks(totalKopecks)})`,
 			};
 		}
 	}

@@ -1,4 +1,10 @@
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared/money";
+import {
+	formatMinorMoney,
+	getCurrencySpec,
+	majorToMinorUnits,
+	minorToMajorNumber,
+	type WorldCurrencyCode,
+} from "@dental/shared/money";
 import { patientAdministrativeProfileSchema, type Patient } from "@dental/shared/patients";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { MergedPatientResult } from "./types";
@@ -87,13 +93,24 @@ export function mergePatientRecordsNonDestructive(
 	primary: Patient,
 	duplicate: Patient,
 	reason: string = "Объединение дубликата карты",
+	options?: { readonly currencyCode?: WorldCurrencyCode | undefined; readonly locale?: string | undefined },
 ): MergedPatientResult {
 	if (primary.id === duplicate.id) throw new Error("Невозможно объединить карточку саму с собой");
+	const currencyCode: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const spec = getCurrencySpec(currencyCode);
+	const locale = options?.locale?.trim() || spec.defaultLocale;
 	const primBalRub = readBalanceFallback(primary);
 	const dupBalRub = readBalanceFallback(duplicate);
-	const primBalKop = rublesToKopecks(Number.isFinite(primBalRub) ? primBalRub : 0);
-	const dupBalKop = rublesToKopecks(Number.isFinite(dupBalRub) ? dupBalRub : 0);
-	const combinedBalanceRub = kopecksToRubles(primBalKop + dupBalKop);
+	const primBalMinor = majorToMinorUnits(
+		Number.isFinite(primBalRub) ? Number(primBalRub.toFixed(spec.minorUnitDigits)) : 0,
+		currencyCode,
+	);
+	const dupBalMinor = majorToMinorUnits(
+		Number.isFinite(dupBalRub) ? Number(dupBalRub.toFixed(spec.minorUnitDigits)) : 0,
+		currencyCode,
+	);
+	const combinedBalanceMinor = primBalMinor + dupBalMinor;
+	const combinedBalanceRub = minorToMajorNumber(combinedBalanceMinor, currencyCode);
 
 	const unitedAllergies = unionAllergies(primary, duplicate);
 	const { unitedProfile, safetyFlags } = unionSafetyProfile(primary, duplicate);
@@ -139,7 +156,8 @@ export function mergePatientRecordsNonDestructive(
 		notes: `[Объединение] Карточка объединена в основную карту «${primary.fullName}» (ID: ${primary.id}).`,
 	};
 
-	const summary = `Слияние завершено: Баланс объединен (${combinedBalanceRub.toFixed(2)} ₽). Аллергии и соматические риски объединены (${safetyFlags.length} факторов). Карта «${duplicate.fullName}» переведена в архив как merged_into.`;
+	const formattedBalance = formatMinorMoney(combinedBalanceMinor, { currencyCode, locale });
+	const summary = `Слияние завершено: баланс объединён (${formattedBalance}). Аллергии и соматические риски объединены (${safetyFlags.length} факторов). Карта «${duplicate.fullName}» переведена в архив как merged_into.`;
 
 	return {
 		primaryPatient,

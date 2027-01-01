@@ -5,7 +5,17 @@
  * Layer 4: Compliant with Mandate 8b (file size <= 400 lines) and integer kopeck precision.
  */
 
-import { basisPointsFromPercent, formatDiscountPercent, kopecksToRubles, percentageOfKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	formatDiscountPercent,
+	formatMinorMoney,
+	getCurrencySpec,
+	kopecksToRubles,
+	majorToMinorUnits,
+	minorToMajorNumber,
+	percentageOfKopecks,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import { rubToKopecks, kopecksToRub } from "./cashRegisterCatalogData.js";
 
 export * from "./stageAdvanceCalculator.js";
@@ -109,33 +119,39 @@ export function reconcileShiftCounters(params: {
 	readonly cashIncomeRub: number;
 	readonly cashExpenseRub: number;
 	readonly actualCashRub?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }): CashboxReconciliationResult {
-	const initKop = Number(rubToKopecks(Math.max(0, params.initialCashRub || 0)));
-	const incomeKop = Number(rubToKopecks(Math.max(0, params.cashIncomeRub || 0)));
-	const expenseKop = Number(rubToKopecks(Math.max(0, params.cashExpenseRub || 0)));
+	const currencyCode: WorldCurrencyCode = params.currencyCode ?? "RUB";
+	const locale = params.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const fmtMinor = (minor: number | bigint) =>
+		formatMinorMoney(minor, { currencyCode, locale });
+	const initKop = Number(majorToMinorUnits(Math.max(0, params.initialCashRub || 0), currencyCode));
+	const incomeKop = Number(majorToMinorUnits(Math.max(0, params.cashIncomeRub || 0), currencyCode));
+	const expenseKop = Number(majorToMinorUnits(Math.max(0, params.cashExpenseRub || 0), currencyCode));
 
 	const expectedKop = Math.max(0, initKop + incomeKop - expenseKop);
-	const expectedCashRub = kopecksToRub(expectedKop);
+	const expectedCashRub = minorToMajorNumber(expectedKop, currencyCode);
 
 	const actualProvided = typeof params.actualCashRub === "number" && !Number.isNaN(params.actualCashRub);
 	const actualKop = actualProvided && params.actualCashRub !== undefined
-		? Number(rubToKopecks(Math.max(0, params.actualCashRub)))
+		? Number(majorToMinorUnits(Math.max(0, params.actualCashRub), currencyCode))
 		: expectedKop;
-	const actualCashRub = kopecksToRub(actualKop);
+	const actualCashRub = minorToMajorNumber(actualKop, currencyCode);
 
 	const discrepancyKop = actualKop - expectedKop;
-	const discrepancyRub = kopecksToRub(Math.abs(discrepancyKop));
+	const discrepancyRub = minorToMajorNumber(Math.abs(discrepancyKop), currencyCode);
 	const isBalanced = discrepancyKop === 0;
 
 	let statusRu: "Сбалансировано" | "Излишек" | "Недостача" = "Сбалансировано";
-	let descriptionRu = `Касса сходится копейка в копейку (${expectedCashRub.toLocaleString("ru-RU")} ₽)`;
+	let descriptionRu = `Касса сходится копейка в копейку (${fmtMinor(expectedKop)})`;
 
 	if (discrepancyKop > 0) {
 		statusRu = "Излишек";
-		descriptionRu = `Обнаружен излишек: +${discrepancyRub.toLocaleString("ru-RU")} ₽`;
+		descriptionRu = `Обнаружен излишек: +${fmtMinor(discrepancyKop)}`;
 	} else if (discrepancyKop < 0) {
 		statusRu = "Недостача";
-		descriptionRu = `Обнаружена недостача: -${discrepancyRub.toLocaleString("ru-RU")} ₽`;
+		descriptionRu = `Обнаружена недостача: −${fmtMinor(Math.abs(discrepancyKop))}`;
 	}
 
 	return {
@@ -245,10 +261,16 @@ export function calculateFastCheckoutDiscount(params: {
 	readonly grossKop: number;
 	readonly preset: FastCheckoutDiscountPreset;
 	readonly customPercent?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }): FastCheckoutDiscountResult {
+	const currencyCode: WorldCurrencyCode = params.currencyCode ?? "RUB";
+	const locale = params.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const fmtMinor = (minor: number | bigint) =>
+		formatMinorMoney(minor, { currencyCode, locale });
 	const gross = Math.max(0, Math.round(params.grossKop));
 	if (gross === 0 || params.preset === "none") {
-		return { grossKop: gross, discountKop: 0, netKop: gross, discountRub: 0, netRub: kopecksToRubles(gross), savingsText: "0.00 ₽", effectivePercent: 0 };
+		return { grossKop: gross, discountKop: 0, netKop: gross, discountRub: 0, netRub: kopecksToRubles(gross), savingsText: fmtMinor(0), effectivePercent: 0 };
 	}
 
 	let discountKop = 0;
@@ -278,7 +300,7 @@ export function calculateFastCheckoutDiscount(params: {
 		netKop,
 		discountRub,
 		netRub: kopecksToRubles(netKop),
-		savingsText: `${discountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽`,
+		savingsText: fmtMinor(discountKop),
 		effectivePercent,
 	};
 }
@@ -326,7 +348,11 @@ export function process100PercentDiscountCheckout(params: {
 	readonly isWarrantyRework?: boolean | undefined;
 	readonly isStaffColleague?: boolean | undefined;
 	readonly customDiscountRub?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }): ZeroDiscountCheckoutResult {
+	const currencyCode: WorldCurrencyCode = params.currencyCode ?? "RUB";
+	const locale = params.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
 	const is100Percent =
 		Boolean(params.isWarrantyRework) ||
 		Boolean(params.isStaffColleague) ||
@@ -370,7 +396,7 @@ export function process100PercentDiscountCheckout(params: {
 		totalNetKop: netKop,
 		status: "ready_for_payment",
 		paymentStatus: "Ожидает оплаты",
-		statusBannerText: `К оплате: ${kopecksToRub(netKop)} ₽`,
+		statusBannerText: `К оплате: ${formatMinorMoney(netKop, { currencyCode, locale })}`,
 		bypassKktZeroReceipt: false,
 		fiscalSign: "",
 		receiptDocNumber: 0,

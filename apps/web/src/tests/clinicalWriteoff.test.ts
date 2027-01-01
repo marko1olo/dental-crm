@@ -686,7 +686,7 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 		assert.ok(html.includes("Кабинет №1 (Терапия)"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("LOT-FLT-8821"));
-		assert.ok(html.includes("405.00"));
+		assert.ok(html.includes("405,00\u00a0₽"));
 	});
 
 	it("generateMaterialWaybillHtml формирует Накладную прихода и перемещения материалов", () => {
@@ -694,7 +694,7 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 
 		assert.ok(html.includes("НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("COMP-NANO-UNIV"));
-		assert.ok(html.includes("405.00"));
+		assert.ok(html.includes("405,00\u00a0₽"));
 	});
 
 	it("generateDisposalActHtml формирует Акт о списании материалов клиники", () => {

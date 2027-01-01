@@ -1110,12 +1110,26 @@ function solvePointToPlaneGaussNewtonStep(
 	return rodriguesRigidMatrix(wx, wy, wz, tx, ty, tz);
 }
 
-function computeMedianFromScratch(buf: Float64Array, count: number): number {
-	if (count <= 0) return 0;
-	const slice = buf.subarray(0, count);
-	slice.sort();
-	const mid = count >>> 1;
-	return count % 2 === 1 ? (slice[mid] ?? 0) : ((slice[mid - 1] ?? 0) + (slice[mid] ?? 0)) * 0.5;
+/**
+ * Sorts `buf.subarray(0, count)` in place and returns its median (`0` when empty).
+ * Clamps `count` to `[0, buf.length]` so callers never read past initialized bounds.
+ */
+export function computeMedianInPlace(buf: Float64Array, count: number): number {
+	const safeCount = Math.min(buf.length, Math.max(0, Math.floor(count)));
+	if (safeCount <= 0) return 0;
+	const sub = buf.subarray(0, safeCount);
+	sub.sort();
+	const mid = safeCount >>> 1;
+	return safeCount % 2 === 1 ? (sub[mid] ?? 0) : ((sub[mid - 1] ?? 0) + (sub[mid] ?? 0)) * 0.5;
+}
+
+/**
+ * Computes the median of the first `count` items without mutating `buf`.
+ */
+export function computeMedianFromScratch(buf: Float64Array, count: number): number {
+	const safeCount = Math.min(buf.length, Math.max(0, Math.floor(count)));
+	if (safeCount <= 0) return 0;
+	return computeMedianInPlace(buf.slice(0, safeCount), safeCount);
 }
 
 function filterFinitePointsAndNormals(
@@ -1434,7 +1448,7 @@ export function computeRigidRegistrationIcp(
 					const idx = orderIdx[k] ?? 0;
 					absResScratch[k] = Math.sqrt(distSqBuf[idx] ?? 0);
 				}
-				const medR = computeMedianFromScratch(absResScratch, keepCount);
+				const medR = computeMedianInPlace(absResScratch, keepCount);
 				const scale = Math.max(HUBER_MAD_SCALE * medR, 1e-6);
 				const huberThresh = huberK * scale;
 				// MAD hard-reject far outliers after coarse lock-in so 20% gross outliers get zero pull
@@ -3448,7 +3462,7 @@ export function refineVolumeRegistrationNccHuber(
 				errBuf[i] = err;
 				absErrBuf[absCount++] = Math.abs(err);
 			}
-			const medAbs = computeMedianFromScratch(absErrBuf, absCount);
+			const medAbs = computeMedianInPlace(absErrBuf, absCount);
 			const huberScale = Math.max(HUBER_MAD_SCALE * medAbs, 1e-6);
 			const huberCut = huberK * huberScale;
 

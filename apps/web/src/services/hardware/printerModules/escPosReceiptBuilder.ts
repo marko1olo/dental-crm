@@ -7,7 +7,11 @@ import {
 	buildEscPosAppointmentTicketBuffer,
 	encodeCp866,
 	escapeHtml,
+	formatMinorMoney,
+	getCurrencySpec,
+	majorToMinorUnits,
 	resolveValidIanaTimeZone,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import { KktLanPrinterService } from "../kktLanPrinter.js";
 import type {
@@ -33,9 +37,30 @@ const VAT_RATE_LABELS: Readonly<Record<NonNullable<FiscalReceiptLineItem["vatRat
 	vat_20: "НДС 20%",
 };
 
-function formatReceiptDateTime(now: Date, clinicTimezone?: string): string {
+function formatReceiptMoney(
+	amount: number,
+	currencyCode: WorldCurrencyCode,
+	locale: string,
+	thermalAscii = false,
+): string {
+	const spec = getCurrencySpec(currencyCode);
+	const safe = Number.isFinite(amount) ? Number(amount.toFixed(spec.minorUnitDigits)) : 0;
+	const formatted = formatMinorMoney(majorToMinorUnits(safe, currencyCode), {
+		currencyCode,
+		locale,
+	});
+	// CP866 lacks U+00A0/U+202F; replace non-breaking spaces with ASCII space for thermal printers.
+	return thermalAscii ? formatted.replace(/[\u00a0\u202f]+/g, " ") : formatted;
+}
+
+function formatReceiptDateTime(
+	now: Date,
+	clinicTimezone?: string,
+	locale = "ru-RU",
+): string {
 	const timeZone = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
-	return new Intl.DateTimeFormat("ru-RU", {
+	const effectiveLocale = locale.trim() || "ru-RU";
+	return new Intl.DateTimeFormat(effectiveLocale, {
 		timeZone,
 		day: "2-digit",
 		month: "2-digit",
@@ -206,7 +231,10 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 	}
 	appendBytes([0x1b, 0x45, 0x00]); // Bold OFF
 
-	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone);
+	const currencyCode: WorldCurrencyCode = payload.currencyCode ?? "RUB";
+	const locale = payload.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const fmtThermal = (amount: number) => formatReceiptMoney(amount, currencyCode, locale, true);
+	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone, locale);
 	appendLine(`Дата: ${dateFormatted}`);
 	if (payload.cashierFullName.trim()) {
 		appendLine(`Кассир: ${payload.cashierFullName.trim()}`);
@@ -228,8 +256,8 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 			appendLine(`   [М] DataMatrix: ${item.markingCode.slice(0, 16)}...`);
 		}
 
-		const qtyStr = `${item.quantity} шт. x ${item.priceRub.toFixed(2)}`;
-		const totalStr = `${item.amountRub.toFixed(2)} ₽`;
+		const qtyStr = `${item.quantity} шт. x ${fmtThermal(item.priceRub)}`;
+		const totalStr = fmtThermal(item.amountRub);
 		const padSpaces = Math.max(1, 32 - (qtyStr.length + totalStr.length));
 		appendLine(`${qtyStr}${" ".repeat(padSpaces)}${totalStr}`);
 	});
@@ -239,21 +267,21 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 	// 6. Right Align & Bold Totals
 	appendBytes([0x1b, 0x61, 0x02]); // Right align
 	appendBytes([0x1b, 0x21, 0x30]); // Double width & height
-	appendLine(`ИТОГ: ${payload.totalRub.toFixed(2)} ₽`);
+	appendLine(`ИТОГ: ${fmtThermal(payload.totalRub)}`);
 	appendBytes([0x1b, 0x21, 0x00]); // Normal
 
 	appendBytes([0x1b, 0x61, 0x00]); // Left align
 	if (payload.electronicRub && payload.electronicRub > 0) {
-		appendLine(`БЕЗНАЛИЧНЫМИ (КАРТА): ${payload.electronicRub.toFixed(2)} ₽`);
+		appendLine(`БЕЗНАЛИЧНЫМИ (КАРТА): ${fmtThermal(payload.electronicRub)}`);
 	}
 	if (payload.cashRub && payload.cashRub > 0) {
-		appendLine(`НАЛИЧНЫМИ: ${payload.cashRub.toFixed(2)} ₽`);
+		appendLine(`НАЛИЧНЫМИ: ${fmtThermal(payload.cashRub)}`);
 	}
 	if (payload.sbpRub && payload.sbpRub > 0) {
-		appendLine(`СБП QR: ${payload.sbpRub.toFixed(2)} ₽`);
+		appendLine(`СБП QR: ${fmtThermal(payload.sbpRub)}`);
 	}
 	if (payload.prepaidRub && payload.prepaidRub > 0) {
-		appendLine(`ПРЕДОПЛАТА (ДЕПОЗИТ): ${payload.prepaidRub.toFixed(2)} ₽`);
+		appendLine(`ПРЕДОПЛАТА (ДЕПОЗИТ): ${fmtThermal(payload.prepaidRub)}`);
 	}
 
 	const taxLabel = payload.taxationSystem ? TAXATION_SYSTEM_LABELS[payload.taxationSystem] : "";
@@ -300,7 +328,10 @@ export function generatePrintableReceiptDocumentHtml(
 ): string {
 	const parsedIssuedAt = payload.issuedAt ? new Date(payload.issuedAt) : new Date();
 	const effectiveDate = Number.isNaN(parsedIssuedAt.getTime()) ? new Date() : parsedIssuedAt;
-	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone);
+	const currencyCode: WorldCurrencyCode = payload.currencyCode ?? "RUB";
+	const locale = payload.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const fmtHtml = (amount: number) => escapeHtml(formatReceiptMoney(amount, currencyCode, locale, false));
+	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone, locale);
 	const isReturn = payload.operationType === "income_return";
 	const fiscalRequisites = resolveConfirmedFiscalRequisites(payload, effectiveDate);
 	const taxLabel = payload.taxationSystem ? TAXATION_SYSTEM_LABELS[payload.taxationSystem] : "";
@@ -317,8 +348,8 @@ export function generatePrintableReceiptDocumentHtml(
 				${item.medicalServiceCode804n ? `<div style="font-size: 10px; color: #555;">Код услуги: ${escapeHtml(item.medicalServiceCode804n)}</div>` : ""}
 				${item.markingCode ? `<div style="font-size: 10px; color: #555;">[М] DataMatrix: ${escapeHtml(item.markingCode.slice(0, 16))}...</div>` : ""}
 				<div style="display: flex; justify-content: space-between; font-size: 11px; margin-top: 2px;">
-					<span>${escapeHtml(item.quantity)} шт. &times; ${item.priceRub.toFixed(2)} ₽</span>
-					<span style="font-weight: bold;">${item.amountRub.toFixed(2)} ₽</span>
+					<span>${escapeHtml(item.quantity)} шт. &times; ${fmtHtml(item.priceRub)}</span>
+					<span style="font-weight: bold;">${fmtHtml(item.amountRub)}</span>
 				</div>
 			</div>
 		`,
@@ -377,12 +408,12 @@ export function generatePrintableReceiptDocumentHtml(
 	<div class="divider"></div>
 	<div class="flex-between bold" style="font-size: 14px; margin: 4px 0;">
 		<span>ИТОГ:</span>
-		<span>${payload.totalRub.toFixed(2)} ₽</span>
+		<span>${fmtHtml(payload.totalRub)}</span>
 	</div>
-	${payload.electronicRub && payload.electronicRub > 0 ? `<div class="flex-between"><span>БЕЗНАЛИЧНЫМИ (КАРТА):</span><span>${payload.electronicRub.toFixed(2)} ₽</span></div>` : ""}
-	${payload.cashRub && payload.cashRub > 0 ? `<div class="flex-between"><span>НАЛИЧНЫМИ:</span><span>${payload.cashRub.toFixed(2)} ₽</span></div>` : ""}
-	${payload.sbpRub && payload.sbpRub > 0 ? `<div class="flex-between"><span>СБП QR:</span><span>${payload.sbpRub.toFixed(2)} ₽</span></div>` : ""}
-	${payload.prepaidRub && payload.prepaidRub > 0 ? `<div class="flex-between"><span>ПРЕДОПЛАТА (ДЕПОЗИТ):</span><span>${payload.prepaidRub.toFixed(2)} ₽</span></div>` : ""}
+	${payload.electronicRub && payload.electronicRub > 0 ? `<div class="flex-between"><span>БЕЗНАЛИЧНЫМИ (КАРТА):</span><span>${fmtHtml(payload.electronicRub)}</span></div>` : ""}
+	${payload.cashRub && payload.cashRub > 0 ? `<div class="flex-between"><span>НАЛИЧНЫМИ:</span><span>${fmtHtml(payload.cashRub)}</span></div>` : ""}
+	${payload.sbpRub && payload.sbpRub > 0 ? `<div class="flex-between"><span>СБП QR:</span><span>${fmtHtml(payload.sbpRub)}</span></div>` : ""}
+	${payload.prepaidRub && payload.prepaidRub > 0 ? `<div class="flex-between"><span>ПРЕДОПЛАТА (ДЕПОЗИТ):</span><span>${fmtHtml(payload.prepaidRub)}</span></div>` : ""}
 	${taxLabel || vatSummary
 		? `<div class="flex-between" style="font-size: 10px; margin-top: 4px;">
 		<span>${taxLabel ? `СНО: ${escapeHtml(taxLabel)}` : ""}</span>

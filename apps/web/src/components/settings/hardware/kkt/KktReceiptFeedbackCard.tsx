@@ -1,15 +1,37 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import {
+	formatMinorMoney,
+	getCurrencySpec,
+	majorToMinorUnits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import type { TestReceiptResult } from "./kktTypes.js";
 
 interface Props {
 	lastReceipt: TestReceiptResult | null;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
-export const KktReceiptFeedbackCard: React.FC<Props> = ({ lastReceipt }) => {
+export const KktReceiptFeedbackCard: React.FC<Props> = ({
+	lastReceipt,
+	currencyCode = "RUB",
+	locale,
+}) => {
 	if (!lastReceipt) {
 		return null;
 	}
+
+	const spec = getCurrencySpec(currencyCode);
+	const effectiveLocale = locale?.trim() || spec.defaultLocale;
+	const safeAmount = Number.isFinite(lastReceipt.totalRub)
+		? Number(lastReceipt.totalRub.toFixed(spec.minorUnitDigits))
+		: 0;
+	const formattedTotal = formatMinorMoney(majorToMinorUnits(safeAmount, currencyCode), {
+		currencyCode,
+		locale: effectiveLocale,
+	});
 
 	const isFiscalMissing =
 		lastReceipt.fiscalMissing === true ||
@@ -51,7 +73,7 @@ export const KktReceiptFeedbackCard: React.FC<Props> = ({ lastReceipt }) => {
 			<div style={{ display: "flex", flexWrap: "wrap", gap: "16px", color: "var(--ink)" }}>
 				<span>Номер ФД: <strong>{lastReceipt.docNum ?? "не получен"}</strong></span>
 				<span>Фискальный признак: <strong>{lastReceipt.fpd ?? "не получен"}</strong></span>
-				<span>Сумма: <strong>{lastReceipt.totalRub.toFixed(2)} ₽</strong></span>
+				<span>Сумма: <strong>{formattedTotal}</strong></span>
 			</div>
 			{lastReceipt.qrString ? (
 				<div style={{ fontSize: "11px", color: "var(--muted)", wordBreak: "break-all" }}>

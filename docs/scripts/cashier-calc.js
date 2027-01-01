@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var DEFAULT_ITEM_TITLE = 'Лечение периодонтита K04.5';
+  var DEFAULT_ITEM_TITLE = 'Лечение периодонтита';
   var INVOICE_KOPECKS = 1850000;
   var INITIAL_TENDERS = {
     cash: 5000,

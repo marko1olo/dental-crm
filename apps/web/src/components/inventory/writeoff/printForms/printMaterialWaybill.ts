@@ -1,8 +1,12 @@
 import {
+	formatMinorMoney,
+	getCurrencySpec,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import {
 	type ClinicLegalInfo,
 } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
-import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
 import {
 	escapeHtmlText,
 	formatInventoryPrintDate,
@@ -17,7 +21,13 @@ import {
 export function generateMaterialWaybillHtml(
 	doc: ClinicalWriteoffDocument,
 	clinicInfo?: ClinicLegalInfo,
+	options?: { readonly currencyCode?: WorldCurrencyCode | undefined; readonly locale?: string | undefined },
 ): string {
+	const currencyCode: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const locale = options?.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const currencySymbol = escapeHtmlText(getCurrencySpec(currencyCode).symbol);
+	const fmtMinor = (minor: number | bigint) =>
+		escapeHtmlText(formatMinorMoney(minor, { currencyCode, locale }));
 	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
 	const safeClinicName = escapeHtmlText(info.clinicNameRu || "Наименование клиники не указано");
@@ -31,9 +41,6 @@ export function generateMaterialWaybillHtml(
 	const recipientText = safeDoctorFullName ? `${safeCabinetName} (${safeDoctorFullName})` : safeCabinetName;
 
 	const rowsHtml = doc.lines.map((line, index) => {
-		const unitRub = kopecksToRubles(line.unitCostKopecks);
-		const totalRub = kopecksToRubles(line.totalCostKopecks);
-
 		return `<tr>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${index + 1}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px;"><strong>${escapeHtmlText(line.nameRu)}</strong></td>
@@ -41,8 +48,8 @@ export function generateMaterialWaybillHtml(
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(line.unit)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${escapeHtmlText(line.standardQuantity)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${escapeHtmlText(line.actualQuantity)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${unitRub.toFixed(2)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${totalRub.toFixed(2)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${fmtMinor(line.unitCostKopecks)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${fmtMinor(line.totalCostKopecks)}</td>
 		</tr>`;
 	}).join("\n");
 
@@ -65,9 +72,9 @@ export function generateMaterialWaybillHtml(
 	<div class="title">НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
 	<div class="date">Дата: <strong>${safeActDate} г.</strong></div>
 	<table>
-		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Ед.</th><th>Затребовано</th><th>Отпущено</th><th>Цена, ₽</th><th>Сумма, ₽</th></tr></thead>
+		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Ед.</th><th>Затребовано</th><th>Отпущено</th><th>Цена, ${currencySymbol}</th><th>Сумма, ${currencySymbol}</th></tr></thead>
 		<tbody>${rowsHtml}
-			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="5" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td></tr>
+			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="5" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${fmtMinor(totals.totalCostKopecks)}</td></tr>
 		</tbody>
 	</table>
 	<div class="signs">

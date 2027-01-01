@@ -76,7 +76,7 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Кузнецов М.С."));
-		assert.ok(html.includes("405.00"));
+		assert.ok(html.includes("405,00\u00a0₽"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 
 		const bareDoc: ClinicalWriteoffDocument = {
@@ -108,7 +108,7 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		const html = generateMaterialWaybillHtml(sampleDoc);
 		assert.ok(html.includes("НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
-		assert.ok(html.includes("405.00"));
+		assert.ok(html.includes("405,00\u00a0₽"));
 		assert.equal(html.includes("Центральный склад клиники"), false);
 		assert.ok(html.includes("________________"));
 
@@ -135,7 +135,7 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		const html = generateDisposalActHtml(sampleDoc);
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
-		assert.ok(html.includes("405.00"));
+		assert.ok(html.includes("405,00\u00a0₽"));
 
 		const bareDoc: ClinicalWriteoffDocument = {
 			...sampleDoc,

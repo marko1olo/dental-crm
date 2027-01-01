@@ -376,7 +376,10 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			const html = generateShiftClosingActHtml(act);
 			assert.ok(html.includes("Акт закрытия кассовой смены и инвентаризации кассы"));
 			assert.ok(html.includes("АКТ-42"));
-			assert.ok(html.includes("СВЕРЕНО (0.00 ₽)"));
+			assert.ok(html.includes("СВЕРЕНО (0,00\u00a0₽)"));
+			assert.ok(html.includes("Отчёт о закрытии смены"));
+			assert.ok(html.includes("Расчётный остаток"));
+			assert.ok(html.includes("по пересчёту"));
 			assert.ok(html.includes("1. ФИСКАЛЬНЫЕ ИТОГИ СМЕНЫ"));
 		});
 	});

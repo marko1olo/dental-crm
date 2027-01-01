@@ -124,7 +124,7 @@
             </div>
             <div class="cockpit-presets">
               <button type="button" class="preset-btn" id="btnPresetReset">Физиологическая норма</button>
-              <button type="button" class="preset-btn" id="btnPresetCaries">Санация K02</button>
+              <button type="button" class="preset-btn" id="btnPresetCaries">Кариес</button>
               <button type="button" class="preset-btn" id="btnPresetOrtho">Коронки 11/21</button>
               <button type="button" class="preset-btn" id="btnPresetImplant">Имплантаты</button>
             </div>
@@ -539,14 +539,14 @@
               Все показатели сняты напрямую с дерева репозитория и живых машинных гейтов — без округлённых маркетинговых оценок.
             </p>
           </div>
-          <div class="scale-commit-pill">main @ 6d24ce8906 · 2026-12-26</div>
+          <div class="scale-commit-pill">main @ c84856343a · 2027-01-01</div>
         </div>
 
         <div class="scale-grid">
           <article class="scale-card">
             <span class="scale-eyebrow">PG18 · FORCE RLS</span>
             <div class="scale-value">326 / 327 таблиц</div>
-            <p class="scale-detail">5 136 колонок, 49 перечислений и 39 SQL-миграций (0000..0356). Роль приложения работает без прав суперпользователя.</p>
+            <p class="scale-detail">5 136 колонок, 49 перечислений и 349 SQL-миграций (0000..0364: 47 активных + 302 в архиве, 109 записей journal). Роль приложения работает без прав суперпользователя.</p>
             <div class="scale-gate-code">check:migration-drift = 0 · check:superuser-bypass = 0</div>
           </article>
 
@@ -566,9 +566,9 @@
 
           <article class="scale-card">
             <span class="scale-eyebrow">AI HARNESS V2</span>
-            <div class="scale-value">24 / 25 / 38 инструментов</div>
-            <p class="scale-detail">Единый ассистент работает в Web, Android и Electron Desktop и подключает по запросу ещё 156 действий по 18 разделам клиники.</p>
-            <div class="scale-gate-code">frozenCoreContract.ts · domainCatalog.ts</div>
+            <div class="scale-value">Серверный реестр</div>
+            <p class="scale-detail">Единый ассистент работает в Web, Android и Electron Desktop через серверный реестр инструментов и динамический поиск по разделам клиники.</p>
+            <div class="scale-gate-code">GET /api/ai/model-manifest · crm_discover</div>
           </article>
 
           <article class="scale-card">
@@ -579,9 +579,9 @@
           </article>
 
           <article class="scale-card">
-            <span class="scale-eyebrow">16 ПРОВЕРОК КАЧЕСТВА</span>
-            <div class="scale-value">0 нерабочих модулей</div>
-            <p class="scale-detail">16 проверок качества кода: все запросы к серверу связаны с экранами программы, без пустых заглушек и фиктивных тестов.</p>
+            <span class="scale-eyebrow">15 ПРОВЕРОК КОДА</span>
+            <div class="scale-value">Связаны с экранами</div>
+            <p class="scale-detail">15 проверок кода и архитектуры: запросы к серверу привязаны к экранам программы (актуальный реестр долга — в SYSTEMIC_ROT_RATCHET.md).</p>
             <div class="scale-gate-code">check:route-callers = 0 · check:test-safety = 0 · 278+ PNG</div>
           </article>
         </div>
@@ -596,7 +596,7 @@
             class="arch-figure-btn js-lightbox-trigger"
             data-lightbox-src="assets/readme-architecture.svg"
             data-lightbox-alt="Схема системы DENTE Dental CRM: Web/Desktop/Android/SSG, Fastify 5 + AI Harness v2, PostgreSQL 18 FORCE RLS + DENTETB2 + LAN Warm Standby, обезличенный шлюз Cloud Relay и Control Plane"
-            data-lightbox-badge="Архитектура · main @ 6d24ce8906"
+            data-lightbox-badge="Архитектура · main @ c84856343a"
             data-lightbox-title="Схема системы DENTE Dental CRM"
             data-lightbox-desc="Три клиентских оболочки и сайт клиники @dental/website, Fastify 5 с 5 фабриками маршрутов и AI Harness v2, PostgreSQL 18 с FORCE RLS, DENTETB2 DR и LAN Warm Standby, плюс обезличенный облачный шлюз для записи пациентов."
             aria-label="Увеличить схему системы DENTE Dental CRM">
@@ -609,7 +609,7 @@
           <div class="website-callout-copy">
             <div class="website-callout-title">Сайт клиники и витрина @dental/website в этом же репозитории</div>
             <p class="website-callout-desc">
-              77 статических HTML-страниц (39 маршрутов), ноль внешних CDN, строгий CSP <code>script-src 'self'</code> и блокирующая проверка сборки и тестов в GitHub Actions.
+              93 статических HTML-файла (47 маршрутов, 43 в sitemap.xml), ноль внешних CDN, строгий CSP <code>script-src 'self'</code> и блокирующая проверка сборки и тестов в GitHub Actions.
             </p>
           </div>
           <a href="https://github.com/marko1olo/dental-crm/tree/main/apps/website" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
@@ -701,7 +701,7 @@
                   </td>
                   <td data-label="Типичные монолиты">
                     <div class="status-cell">
-                      <span class="status-badge badge-fail">Считают с копеечными погрешностями, не делят оплату</span>
+                      <span class="status-badge badge-fail">Теряют копейки при округлении и не делят чек между способами оплаты</span>
                     </div>
                   </td>
                 </tr>
@@ -899,7 +899,7 @@
                   </div>
                   <div>
                     <div class="receipt-row">
-                      <span id="receiptItemTitle">Лечение периодонтита K04.5</span>
+                      <span id="receiptItemTitle">Лечение периодонтита</span>
                       <span id="receiptItemAmount">18 500,00 ₽</span>
                     </div>
                     <div class="receipt-row receipt-total-row">
@@ -1025,9 +1025,9 @@
               </div>
               <div class="terminal-output">
 [1/4] Установка зависимостей workspaces (@dental/shared, @dental/api, @dental/web)...
-[2/4] Сборка доменного пакета @dental/shared и применение 39 SQL-миграций PostgreSQL 18...
-[3/4] Запуск Fastify 5 API на http://127.0.0.1:4100...
-<span class="out-ok">[ГОТОВО] Веб-интерфейс доступен на http://127.0.0.1:5173 (прокси /api -&gt; 127.0.0.1:4100)</span>
+[2/4] Сборка доменного пакета @dental/shared и применение 349 SQL-миграций PostgreSQL 18 (0000..0364)...
+[3/4] Запуск Fastify 5 dev API на http://127.0.0.1:4100...
+<span class="out-ok">[ГОТОВО] Веб-интерфейс доступен на http://127.0.0.1:5173 (4100 — dev API, 5173 — Vite, 4443 — LAN TLS, 4000 — прод-служба)</span>
               </div>
             </div>
           </div>
@@ -1050,11 +1050,11 @@
                 <button type="button" class="cmd-copy-btn">Копировать</button>
               </div>
               <div class="terminal-output">
-[1/4] Проверка Homebrew, Node.js LTS и PostgreSQL 16–18...
+[1/4] Проверка Homebrew, Node.js LTS и PostgreSQL 18...
 [2/4] Регистрация LaunchAgent com.dente.crm.plist и проверка postmaster.pid...
 [3/4] Инициализация каталога ~/Library/Application Support/DenteCRM/ и миграций...
 [4/4] Создание ярлыка Dente.command на Рабочем столе.
-<span class="out-ok">[ГОТОВО] Прод-сервис DENTE CRM запускается на http://localhost:4000</span>
+<span class="out-ok">[ГОТОВО] Прод-служба запускается на http://localhost:4000 (dev API — 4100, Vite — 5173, LAN TLS — 4443)</span>
               </div>
             </div>
           </div>
@@ -1079,7 +1079,7 @@
               <div class="terminal-output">
 1. Сборка дистрибутива: npm run build &amp;&amp; powershell -File installer\windows\build-installer.ps1
 2. Служба WinSW (DenteService) работает в Session 0 и перезапускается при сбоях.
-3. Setup-DenteLanNetwork.ps1 открывает порты TCP 4000, 4100 и UDP 5353, 4101 для планшетов LAN.
+3. Setup-DenteLanNetwork.ps1 открывает порты TCP 4000 (прод-служба), 4100 (dev API), 4443 (LAN TLS) и UDP 5353, 4101 для планшетов LAN.
 4. DenteTray.ps1 показывает статус сервера и локальный адрес в системном трее.
               </div>
             </div>

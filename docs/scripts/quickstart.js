@@ -30,7 +30,7 @@
       { text: '========================================================================' },
       { prefix: '  ', badge: '[OK]', badgeClass: 'out-ok', text: '    Crash Recovery (PID)    : Чистый старт (без блокировки postmaster.pid)' },
       { prefix: '  ', badge: '[OK]', badgeClass: 'out-ok', text: '    PostgreSQL 18 Role      : NOSUPERUSER NOBYPASSRLS (FORCE RLS активен)' },
-      { prefix: '  ', badge: '[OK]', badgeClass: 'out-ok', text: '    Schema Migrations       : 39 SQL-миграций (0000..0356), 326/327 таблиц, 0 drift' },
+      { prefix: '  ', badge: '[OK]', badgeClass: 'out-ok', text: '    Schema Migrations       : 349 SQL-миграций (0000..0364: 47 активных + 302 в архиве), 0 drift' },
       { prefix: '  ', badge: '[OK]', badgeClass: 'out-ok', text: '    OpenAPI 3.1 Contract    : 1 598 операций / 1 389 путей' },
       { text: '------------------------------------------------------------------------' },
       { prefix: '  ', badge: '[OK] Пример префлайт-проверки. Реальный статус читается из диска и PG18.', badgeClass: 'out-cyan' }
@@ -43,7 +43,7 @@
       { text: '========================================================================' },
       { text: '  Local Server   : http://127.0.0.1:4100 (API) / http://127.0.0.1:5173 (Web)' },
       { text: '  Clinic LAN     : https://dente.local:4443 (TLS Warm Standby)' },
-      { text: '  Product Site   : http://127.0.0.1:4321 (@dental/website, 77 SSG HTML)' },
+      { text: '  Product Site   : http://127.0.0.1:4321 (@dental/website, 93 SSG HTML / 47 маршрутов)' },
       { text: '------------------------------------------------------------------------' },
       { text: '  Реальная команда печатает QR-код с LAN-адресом для планшетов в кабинетах.' }
     ]

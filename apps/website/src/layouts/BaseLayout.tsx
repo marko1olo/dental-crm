@@ -107,7 +107,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 									<a
 										key={item.href}
 										href={item.href}
-										className={`dente-btn-ghost text-sm lg:!px-2.5 xl:!px-3 ${
+										className={`dente-btn-ghost text-sm lg:px-2.5 xl:px-3 ${
 											isActive ? "bg-[var(--paper-soft)] text-[var(--ink)] font-semibold" : ""
 										}`}
 									>
@@ -122,7 +122,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								type="button"
 								data-theme-toggle=""
 								aria-label="Переключить светлую или тёмную тему"
-								className="dente-btn-secondary !px-0 w-11 sm:w-10"
+								className="dente-btn-secondary px-0 w-11 min-[769px]:w-10"
 							>
 								<Sun className="w-4 h-4 hidden [html[data-theme='dark']_&]:block" />
 								<Moon className="w-4 h-4 block [html[data-theme='dark']_&]:hidden" />
@@ -137,7 +137,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								data-mobile-nav-toggle=""
 								aria-label="Открыть меню"
 								aria-expanded="false"
-								className="lg:hidden dente-btn-secondary !px-0 w-11"
+								className="lg:hidden dente-btn-secondary px-0 w-11"
 							>
 								<Menu className="w-5 h-5" />
 							</button>
@@ -155,7 +155,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								type="button"
 								data-mobile-nav-close=""
 								aria-label="Закрыть меню"
-								className="dente-btn-ghost !px-0 w-11"
+								className="dente-btn-ghost px-0 w-11"
 							>
 								<X className="w-5 h-5" />
 							</button>

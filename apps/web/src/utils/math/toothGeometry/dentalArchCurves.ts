@@ -151,16 +151,16 @@ function metricValue(
 
 function metricUnit(annotation: DicomViewerToolStateAnnotation) {
 	if (annotation.measurement.unit) return annotation.measurement.unit;
-	if (annotation.type === "angle") return "deg";
-	if (annotation.type === "roi" || annotation.type === "area_roi") return "mm2";
-	if (annotation.type === "volume_roi") return "mm3";
+	if (annotation.type === "angle") return "°";
+	if (annotation.type === "roi" || annotation.type === "area_roi") return "мм²";
+	if (annotation.type === "volume_roi") return "мм³";
 	if (
 		annotation.type === "distance" ||
 		annotation.type === "implant_axis" ||
 		annotation.type === "nerve_canal" ||
 		annotation.type === "panoramic_curve"
 	)
-		return "mm";
+		return "мм";
 	return "";
 }
 
@@ -169,7 +169,7 @@ function metricTitle(annotation: DicomViewerToolStateAnnotation) {
 	if (annotation.type === "angle") return "Угол";
 	if (annotation.type === "area_roi" || annotation.type === "roi")
 		return "Площадь";
-	if (annotation.type === "volume_roi") return "Объем";
+	if (annotation.type === "volume_roi") return "Объём";
 	if (annotation.type === "implant_axis") return "Ось импланта";
 	if (annotation.type === "nerve_canal") return "Канал";
 	if (annotation.type === "panoramic_curve") return "ОПТГ дуга";
@@ -328,7 +328,7 @@ export function buildCtPlanningGeometrySummary(input: {
 		metrics.unshift({
 			id: "minimum-implant-canal-clearance",
 			title: "Отступ до канала",
-			valueLabel: `${round2(minimumClearanceMm)} mm`,
+			valueLabel: `${round2(minimumClearanceMm)} мм`,
 			detail: "Минимальная дистанция от оси импланта до размеченного канала.",
 			source: "implant_axis+nerve_canal",
 			tone: minimumClearanceMm < 2 ? "attention" : "ready",
@@ -340,8 +340,8 @@ export function buildCtPlanningGeometrySummary(input: {
 		metrics.unshift({
 			id: "implant-cylinder-volume",
 			title: "Имплант",
-			valueLabel: `${input.implantPlan.diameterMm} x ${input.implantPlan.lengthMm} mm`,
-			detail: `Цилиндрическая оценка объема: ${round1(implantVolumeMm3)} mm3.`,
+			valueLabel: `${input.implantPlan.diameterMm} × ${input.implantPlan.lengthMm} мм`,
+			detail: `Цилиндрическая оценка объёма: ${round1(implantVolumeMm3)} мм³.`,
 			source: "implant_library",
 			tone: "ready",
 		});
@@ -359,7 +359,7 @@ export function buildCtPlanningGeometrySummary(input: {
 		warnings.push("Есть контуры с недостаточным числом точек.");
 	if (roiVolumeValueCount > 0)
 		warnings.push(
-			`Объем по контуру рассчитан через слой ${round2(slabMm)} мм; это не сегментация тканей.`,
+			`Объём по контуру рассчитан через слой ${round2(slabMm)} мм; это не сегментация тканей.`,
 		);
 
 	const siteEvidenceToothCodes = uniqueToothCodes(input.annotations);
@@ -367,7 +367,7 @@ export function buildCtPlanningGeometrySummary(input: {
 		inferImplantSiteToothCode(input.annotations, distanceMeasurements) ?? null;
 	if (siteEvidenceToothCodes.length > 1)
 		warnings.push(
-			"Измерения КТ относятся к нескольким зубам; скрининг импланта остается черновиком до подтверждения участка.",
+			"Измерения КТ относятся к нескольким зубам; скрининг импланта остаётся черновиком до подтверждения участка.",
 		);
 
 	return {

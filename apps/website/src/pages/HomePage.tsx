@@ -82,7 +82,7 @@ const COMPARISON_ROWS = [
 		highlight: false,
 	},
 	{
-		item: "Мобильное приложение под брендом клиники",
+		item: "Веб-приложение (PWA) под брендом клиники",
 		market: "+5 000 – 15 000 ₽ / мес и недели ожидания публикации",
 		dente: "0 ₽ (настройка логотипа и цвета в программе)",
 		highlight: true,
@@ -120,7 +120,7 @@ export const HomePage: React.FC = () => {
 						</h1>
 
 						<p className="text-base text-[var(--ink-2)] leading-relaxed max-w-xl">
-							Врач диктует дневник и отмечает только изменения — физиологическая норма уже стоит в карте. Программа работает локально без интернета, а базу из IDENT, DentalPRO, Renovatio, 1С или Excel переносим с актом сверки (0,00 ₽ расхождений).
+							Врач диктует дневник и отмечает только изменения — физиологическая норма уже стоит в карте. Программа работает локально без интернета, а базу из IDENT, DentalPRO, Renovatio, 1С или Excel переносим с актом сверки и отчётом о расхождениях до запуска.
 						</p>
 
 						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">

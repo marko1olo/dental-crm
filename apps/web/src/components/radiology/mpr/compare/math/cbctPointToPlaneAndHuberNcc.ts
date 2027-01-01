@@ -26,6 +26,7 @@ import {
 	HUBER_MAD_SCALE,
 	THIN_BONE_WALL_MM,
 	applyTransformToPoint,
+	computeMedianInPlace,
 	computeRigidRegistrationIcp,
 	computeRotationDeterminant,
 	createIdentityMatrix4x4,
@@ -432,13 +433,7 @@ export function solveLinearSystem6x6(aMat: Float64Array, bVec: Float64Array, out
 	return true;
 }
 
-export function computeMedianInPlace(buf: Float64Array, count: number): number {
-	if (count <= 0) return 0;
-	const sub = buf.subarray(0, count);
-	sub.sort();
-	const mid = count >>> 1;
-	return count % 2 === 1 ? (sub[mid] ?? 0) : ((sub[mid - 1] ?? 0) + (sub[mid] ?? 0)) * 0.5;
-}
+export { computeMedianInPlace };
 
 interface FlatNdKdTree {
 	readonly coords: Float64Array;

@@ -1213,9 +1213,9 @@ describe("08Y-5 6G — All 24 non-UI HTML print templates XSS & Boy-Scout verifi
 				},
 			},
 		});
-		assert.equal(zeroShiftHtml.includes("−0.00 ₽"), false, "shiftClosingActTemplate must not print −0.00 ₽");
-		assert.equal(zeroShiftHtml.includes("-0.00 ₽"), false, "shiftClosingActTemplate must not print -0.00 ₽");
-		assert.ok(zeroShiftHtml.includes(">0.00 ₽<"), "shiftClosingActTemplate must print 0.00 ₽");
+		assert.equal(zeroShiftHtml.includes("−0,00\u00a0₽"), false, "shiftClosingActTemplate must not print −0,00 ₽");
+		assert.equal(zeroShiftHtml.includes("-0,00\u00a0₽"), false, "shiftClosingActTemplate must not print -0,00 ₽");
+		assert.ok(zeroShiftHtml.includes(">0,00\u00a0₽<"), "shiftClosingActTemplate must print 0,00 ₽");
 
 		const zeroPayroll: DoctorPayrollResult = {
 			doctorId: "d-1",

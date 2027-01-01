@@ -7,6 +7,8 @@
  * 3. Local visiograph (TWAIN/DICOM) watch folder and instant patient chart preview.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
+
 export type KktProtocolType = "atol" | "shtrih";
 
 export interface KktLanPrinterConfig {
@@ -65,6 +67,8 @@ export interface FiscalReceiptPrintPayload {
 	readonly taxationSystem?: "usn_income" | "usn_income_expense" | "osn" | "psn" | undefined;
 	readonly taxDeductionCategory?: "code_1_standard" | "code_2_expensive_treatment" | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly fnSerial?: string | undefined;
 	readonly fiscalDocNum?: string | undefined;
 	readonly fiscalSign?: string | undefined;

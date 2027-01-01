@@ -121,8 +121,8 @@
       <g transform="translate(0, 0)">
         <rect x="0" y="0" width="278" height="84" rx="12" fill="#0d1824" stroke="#1f3445" stroke-width="1"/>
         <text x="20" y="27" fill="#5eead4" font-size="10.5" font-weight="700" letter-spacing="1.3">PG18 · FORCE RLS</text>
-        <text x="20" y="53" fill="#f8fafc" font-size="19" font-weight="700">326 Tables · DDL 0356</text>
-        <text x="20" y="72" fill="#94a3b8" font-size="11.5">39 SQL migrations · 0 drift</text>
+        <text x="20" y="53" fill="#f8fafc" font-size="19" font-weight="700">326 Tables · DDL 0364</text>
+        <text x="20" y="72" fill="#94a3b8" font-size="11.5">349 SQL (47+302 archive) · 0 drift</text>
       </g>
 
       <g transform="translate(294, 0)">
@@ -135,8 +135,8 @@
       <g transform="translate(588, 0)">
         <rect x="0" y="0" width="278" height="84" rx="12" fill="#0d1824" stroke="#1f3445" stroke-width="1"/>
         <text x="20" y="27" fill="#38bdf8" font-size="10.5" font-weight="700" letter-spacing="1.3">ZERO EXTERNAL CDN</text>
-        <text x="20" y="53" fill="#f8fafc" font-size="19" font-weight="700">77 SSG HTML · 0 Inline</text>
-        <text x="20" y="72" fill="#94a3b8" font-size="11.5">39 static routes · CSP script-src 'self'</text>
+        <text x="20" y="53" fill="#f8fafc" font-size="19" font-weight="700">93 SSG HTML · 0 Inline</text>
+        <text x="20" y="72" fill="#94a3b8" font-size="11.5">47 routes · 43 sitemap · CSP 'self'</text>
       </g>
 
       <g transform="translate(882, 0)">
@@ -148,8 +148,8 @@
     </g>
 
     <!-- Bottom Metadata Strip -->
-    <text x="60" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11">TypeScript 5.8 · Fastify 5.3 · Drizzle 0.45 · Cornerstone3D · AI Harness v2 (24/25/38 tools)</text>
-    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ 6d24ce8906 · 2026-12-26</text>
+    <text x="60" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11">TypeScript 5.8 · Fastify 5.3 · Drizzle 0.45 · Cornerstone3D · AI Harness v2 (server-driven discovery)</text>
+    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ c84856343a · 2027-01-01</text>
   </g>
 
   <!-- Crisp outer border -->

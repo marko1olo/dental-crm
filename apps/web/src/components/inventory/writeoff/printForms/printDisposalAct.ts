@@ -1,9 +1,13 @@
 import {
+	formatMinorMoney,
+	getCurrencySpec,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import {
 	type ClinicLegalInfo,
 	getDiscrepancyReason,
 } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
-import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
 import {
 	escapeHtmlText,
 	formatInventoryPrintDate,
@@ -20,7 +24,13 @@ import {
 export function generateDisposalActHtml(
 	doc: ClinicalWriteoffDocument,
 	clinicInfo?: ClinicLegalInfo,
+	options?: { readonly currencyCode?: WorldCurrencyCode | undefined; readonly locale?: string | undefined },
 ): string {
+	const currencyCode: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const locale = options?.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
+	const currencySymbol = escapeHtmlText(getCurrencySpec(currencyCode).symbol);
+	const fmtMinor = (minor: number | bigint) =>
+		escapeHtmlText(formatMinorMoney(minor, { currencyCode, locale }));
 	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
 	const safeClinicName = escapeHtmlText(info.clinicNameRu || "Наименование клиники не указано");
@@ -36,8 +46,6 @@ export function generateDisposalActHtml(
 	const safeMolRole = escapeHtmlText(doc.doctorSpecialty?.trim() || info.chiefDoctorPosition?.trim() || "");
 
 	const rowsHtml = doc.lines.map((line, index) => {
-		const unitRub = kopecksToRubles(line.unitCostKopecks);
-		const totalRub = kopecksToRubles(line.totalCostKopecks);
 		const reasonDef = getDiscrepancyReason(line.discrepancyReasonCode);
 
 		return `<tr>
@@ -48,9 +56,9 @@ export function generateDisposalActHtml(
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${formatInventoryPrintDate(line.expirationDate) || "—"}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(line.unit)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${escapeHtmlText(line.actualQuantity)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${unitRub.toFixed(2)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${totalRub.toFixed(2)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${escapeHtmlText(line.discrepancyNotes || reasonDef.labelRu || "Истек срок годности")}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${fmtMinor(line.unitCostKopecks)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${fmtMinor(line.totalCostKopecks)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${escapeHtmlText(line.discrepancyNotes || reasonDef.labelRu || "Истёк срок годности")}</td>
 		</tr>`;
 	}).join("\n");
 
@@ -72,14 +80,14 @@ export function generateDisposalActHtml(
 	</div>
 	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
 	<div class="act-date">Дата: <strong>${safeActDate} г.</strong></div>
-	<p style="margin: 4px 0 8px 0; font-size: 9pt;"><strong>Причина списания:</strong> Списание расходных материалов и медикаментов клинического приема</p>
+	<p style="margin: 4px 0 8px 0; font-size: 9pt;"><strong>Причина списания:</strong> Списание расходных материалов и медикаментов клинического приёма</p>
 	<table>
-		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Партия</th><th>Срок годн.</th><th>Ед.</th><th>Кол-во</th><th>Цена, ₽</th><th>Сумма, ₽</th><th>Обоснование</th></tr></thead>
+		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Партия</th><th>Срок годн.</th><th>Ед.</th><th>Кол-во</th><th>Цена, ${currencySymbol}</th><th>Сумма, ${currencySymbol}</th><th>Обоснование</th></tr></thead>
 		<tbody>${rowsHtml}
-			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="6" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td><td style="border: 1px solid #cbd5e1;"></td></tr>
+			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="6" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${fmtMinor(totals.totalCostKopecks)}</td><td style="border: 1px solid #cbd5e1;"></td></tr>
 		</tbody>
 	</table>
-	<p style="margin: 8px 0; font-size: 8.5pt; color: #0f172a;">Всего к списанию ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${escapeHtmlText(totals.totalCostFormatted)}).</p>
+	<p style="margin: 8px 0; font-size: 8.5pt; color: #0f172a;">Всего к списанию ${doc.lines.length} наим. на сумму ${fmtMinor(totals.totalCostKopecks)}.</p>
 	<div class="signatures-row">
 		<div><strong>Списание произведено единолично:</strong><br>${safeWrittenByRole ? `${safeWrittenByRole}<br>` : ""}________________${safeWrittenByName ? ` / ${safeWrittenByName} /` : ""}<br>«____» ________________ ${currentYear} г.</div>
 		<div><strong>Согласовано (МОЛ):</strong><br>${safeMolRole ? `${safeMolRole}<br>` : ""}________________${safeResponsible ? ` / ${safeResponsible} /` : ""}</div>
