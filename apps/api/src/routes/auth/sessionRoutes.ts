@@ -12,7 +12,8 @@ import {
 	isStaffSessionActive,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
-import { roleHasPermission } from "../../security/permissions.js";
+import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { isDevelopmentDemoClinicToken } from "../../security/bypass.js";
 import { resolveDemoTokenIdentity } from "../../security/identityModules/tokenSignerAndVerifier.js";
 import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
@@ -165,12 +166,15 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							.limit(1);
 						return user ?? null;
 					});
+					if (!activeUser) {
+						staffPayload = null;
+					}
 				}
 			}
 
 			return reply.send({
 				clinicUnlocked: !!clinicPayload,
-				staffUnlocked: !!staffPayload,
+				staffUnlocked: Boolean(staffPayload && activeUser),
 				organizationId:
 					clinicPayload && typeof clinicPayload.organizationId === "string"
 						? clinicPayload.organizationId
@@ -425,9 +429,17 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 			const isOwnSession = targetSession.userId === principal.userId;
 			if (!isOwnSession) {
 				const callerRole = (principal.role ?? "").toLowerCase();
+				const roleMatrixOverrides =
+					callerRole === "owner"
+						? null
+						: await fetchRoleMatrixOverrides(organizationId, tx);
 				const canManageStaffSessions =
 					callerRole === "owner" ||
-					roleHasPermission(principal.role, "settings.write");
+					roleHasPermissionWithOverrides(
+						principal.role,
+						"settings.write",
+						roleMatrixOverrides,
+					);
 				if (!canManageStaffSessions) {
 					reply.code(403);
 					return {

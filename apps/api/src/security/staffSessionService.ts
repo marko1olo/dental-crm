@@ -140,6 +140,11 @@ export async function issueStaffSession(
 				);
 		}
 		if (UUID_PATTERN.test(input.user.id)) {
+			// Serialize concurrent logins for the same (orgId, userId) so maxConcurrentDevices
+			// cannot be bypassed when 0 active rows exist yet (two parallel first logins).
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.organizationId}:staff_sessions:${input.user.id}`}, 0))`,
+			);
 			// Enforce maxConcurrentDevices atomically in the same TX with LRU eviction (lastSeenAt ASC)
 			const activeRows = await tx
 				.select({

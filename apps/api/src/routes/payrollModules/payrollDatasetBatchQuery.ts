@@ -245,9 +245,9 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 		.where(
 			and(
 				eq(payments.organizationId, orgId),
-				or(
-					inArray(appointments.doctorUserId, uniqueDoctorIds),
-					inArray(treatmentPlans.doctorId, uniqueDoctorIds),
+				inArray(
+					sql`coalesce(${appointments.doctorUserId}, ${treatmentPlans.doctorId})`,
+					uniqueDoctorIds,
 				),
 				inArray(payments.status, ["paid", "refunded"]),
 				isPaymentRefundFlowSql(),
@@ -255,8 +255,15 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				sql`not (${isPaymentInPlaceRefundedSql()})`,
 				sql`(${isPaymentExplicitRefundRowSql()} or (not (${hasPairedRefundCounterEntrySql()}) and not (${hasIssuedRefundDocumentSql()})))`,
-				gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
-				lte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, toDate),
+				sql`NOT EXISTS (
+					SELECT 1 FROM ${payrollClawbackAdjustments}
+					WHERE ${payrollClawbackAdjustments.organizationId} = ${orgId}
+						AND ${payrollClawbackAdjustments.refundPaymentId} = ${payments.id}
+						AND ${payrollClawbackAdjustments.doctorId} = coalesce(${appointments.doctorUserId}, ${treatmentPlans.doctorId})
+						AND ${payrollClawbackAdjustments.status} IN ('pending', 'applied', 'applied_partial')
+				)`,
+				gte(payments.paidAt, fromDate),
+				lte(payments.paidAt, toDate),
 			),
 		)
 		.limit(PAYROLL_BATCH_HARD_CAP + 1);
@@ -454,6 +461,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			.select({
 				id: treatmentItems.id,
 				visitId: treatmentItems.visitId,
+				serviceId: treatmentItems.serviceId,
 				toothCode: treatmentItems.toothCode,
 				priceKopecks: treatmentItems.priceKopecks,
 				unitPriceKopecks: treatmentItems.unitPriceKopecks,
@@ -610,10 +618,12 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			usageId: patientAbonementUsages.id,
 			doctorUserId: patientAbonementUsages.doctorUserId,
 			redeemedAt: patientAbonementUsages.redeemedAt,
+			unitsDeducted: patientAbonementUsages.unitsDeducted,
 			allocatedRevenueKopecks: patientAbonementUsages.allocatedRevenueKopecks,
 			listPriceSnapshotKopecks: patientAbonementUsages.listPriceSnapshotKopecks,
 			patientName: patients.fullName,
 			abonementTitle: patientAbonements.title,
+			serviceCatalogItemId: patientAbonements.serviceCatalogItemId,
 			serviceCode: serviceCatalogItems.code,
 			serviceCategory: serviceCatalogItems.category,
 			serviceSalaryPriceKopecks: serviceCatalogItems.salaryPriceKopecks,
@@ -692,16 +702,10 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 	for (const docId of uniqueDoctorIds) ensureRaw(docId);
 
 	for (const ref of refundedPaymentRows) {
-		const targets = new Set<string>();
-		if (ref.appointmentDoctorId && doctorIdSet.has(ref.appointmentDoctorId)) {
-			targets.add(ref.appointmentDoctorId);
-		}
-		if (ref.planDoctorId && doctorIdSet.has(ref.planDoctorId)) {
-			targets.add(ref.planDoctorId);
-		}
-		for (const docId of targets) {
+		const attributedDocId = ref.appointmentDoctorId ?? ref.planDoctorId;
+		if (attributedDocId && doctorIdSet.has(attributedDocId)) {
 			const { appointmentDoctorId: _a, planDoctorId: _p, ...rest } = ref;
-			ensureRaw(docId).refundedPaymentRows.push(rest);
+			ensureRaw(attributedDocId).refundedPaymentRows.push(rest);
 		}
 	}
 

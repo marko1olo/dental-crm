@@ -501,7 +501,7 @@ export async function fetchActiveDoctorProfiles(
 
 		const paymentTimeFilter =
 			fromDate && toDate
-				? sql`and ((${payments.paidAt} >= ${fromDate} and ${payments.paidAt} <= ${toDate}) or (coalesce(${payments.updatedAt}, ${payments.paidAt}) >= ${fromDate} and coalesce(${payments.updatedAt}, ${payments.paidAt}) <= ${toDate}))`
+				? sql`and ${payments.paidAt} >= ${fromDate} and ${payments.paidAt} <= ${toDate}`
 				: sql``;
 		const apptTimeFilter =
 			fromDate && toDate
@@ -531,7 +531,7 @@ export async function fetchActiveDoctorProfiles(
 				left join ${appointments} on ${appointments.id} = ${visits.appointmentId} and ${appointments.organizationId} = ${orgId}
 				left join ${treatmentPlans} on ${treatmentPlans.id} = ${patientInvoices.treatmentPlanId} and ${treatmentPlans.organizationId} = ${orgId}
 				where ${payments.organizationId} = ${orgId}
-					and (${appointments.doctorUserId} = ${usersTableRef} or ${treatmentPlans.doctorId} = ${usersTableRef})
+					and coalesce(${appointments.doctorUserId}, ${treatmentPlans.doctorId}) = ${usersTableRef}
 					and ${inArray(payments.status, ["paid", "refunded"])}
 					and ${isNotSandboxPaymentSql()}
 					${paymentTimeFilter}

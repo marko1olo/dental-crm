@@ -506,7 +506,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			}
 			const { oldPassword, newPassword } = parsed.data;
 
-			const userConditions = [eq(users.id, userId)];
+			const userConditions = [eq(users.id, userId), eq(users.isActive, true)];
 			if (orgId) {
 				userConditions.push(eq(users.organizationId, orgId));
 			}
@@ -553,16 +553,21 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					? payload.sessionId
 					: undefined;
 			const newPasswordHash = await hashCredential(newPassword);
-			await withTenantWriteCtx(user.organizationId, async (tx) => {
-				await tx
+			const updated = await withTenantWriteCtx(user.organizationId, async (tx) => {
+				const changed = await tx
 					.update(users)
 					.set({ passwordHash: newPasswordHash, mustChangePassword: false })
 					.where(
 						and(
 							eq(users.id, user.id),
 							eq(users.organizationId, user.organizationId),
+							eq(users.isActive, true),
 						),
-					);
+					)
+					.returning({ id: users.id });
+				if (changed.length === 0) {
+					return false;
+				}
 				await tx.insert(auditEvents).values({
 					organizationId: user.organizationId,
 					actorUserId: user.id,
@@ -579,7 +584,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					...(currentSessionId ? { exceptSessionId: currentSessionId } : {}),
 					tx,
 				});
+				return true;
 			});
+			if (!updated) {
+				return reply.code(401).send({
+					error: "AuthError",
+					message: "Пользователь не найден или деактивирован.",
+				});
+			}
 
 			return reply.send({ ok: true, message: "Пароль изменен." });
 		},
@@ -655,7 +667,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const userConditions = [eq(users.id, userId)];
+			const userConditions = [eq(users.id, userId), eq(users.isActive, true)];
 			if (orgId) {
 				userConditions.push(eq(users.organizationId, orgId));
 			}
@@ -728,16 +740,21 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					: undefined;
 			const isFirstPin = !user.pinCodeHash;
 			const newPinHash = await hashCredential(newPin);
-			await withTenantWriteCtx(user.organizationId, async (tx) => {
-				await tx
+			const updated = await withTenantWriteCtx(user.organizationId, async (tx) => {
+				const changed = await tx
 					.update(users)
 					.set({ pinCodeHash: newPinHash })
 					.where(
 						and(
 							eq(users.id, user.id),
 							eq(users.organizationId, user.organizationId),
+							eq(users.isActive, true),
 						),
-					);
+					)
+					.returning({ id: users.id });
+				if (changed.length === 0) {
+					return false;
+				}
 				await tx.insert(auditEvents).values({
 					organizationId: user.organizationId,
 					actorUserId: user.id,
@@ -761,7 +778,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 						clearTrackedIps: false,
 					});
 				});
+				return true;
 			});
+			if (!updated) {
+				return reply.code(401).send({
+					error: "AuthError",
+					message: "Пользователь не найден или деактивирован.",
+				});
+			}
 
 			return reply.send({
 				ok: true,

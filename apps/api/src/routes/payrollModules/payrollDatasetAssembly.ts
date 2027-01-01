@@ -80,6 +80,7 @@ export interface PaidVisitRawRow {
 export interface TreatRawRow {
 	id: string;
 	visitId: string | null;
+	serviceId?: string | null | undefined;
 	toothCode: string | null;
 	priceKopecks: bigint | null;
 	unitPriceKopecks: bigint | null;
@@ -132,10 +133,12 @@ export interface InvDeductionRawRow {
 export interface AbonementUsageRawRow {
 	usageId: string;
 	redeemedAt: Date;
+	unitsDeducted?: number | null | undefined;
 	allocatedRevenueKopecks: bigint | null;
 	listPriceSnapshotKopecks: bigint | null;
 	patientName: string | null;
 	abonementTitle: string | null;
+	serviceCatalogItemId?: string | null | undefined;
 	serviceCode: string | null;
 	serviceCategory: string | null;
 	serviceSalaryPriceKopecks: bigint | null;
@@ -209,7 +212,7 @@ export function assembleDoctorDataset(params: {
 			refundedGrossKop: refKop,
 			receiptNumber: ref.fiscalReceiptNumber ?? undefined,
 			reasonRu: ref.note ?? "Возврат денежных средств пациенту",
-			dateIso: formatDateIsoInTimeZone(ref.updatedAt || ref.paidAt || fromDate, clinicTimeZone),
+			dateIso: formatDateIsoInTimeZone(ref.paidAt || fromDate, clinicTimeZone),
 			doctorId: resolvedDocId,
 			performerId: resolvedDocId,
 		});
@@ -398,14 +401,110 @@ export function assembleDoctorDataset(params: {
 		}
 	}
 
-	const abonementCoveredVisitIds = new Set(
-		abonementUsageRows
-			.map((ab) => ab.visitId)
-			.filter((id): id is string => typeof id === "string" && id.length > 0),
-	);
-	const builderTreats = abonementCoveredVisitIds.size > 0
-		? treats.filter((t) => !(t.visitId && abonementCoveredVisitIds.has(t.visitId)))
+	const abonementUsagesByVisit = new Map<string, AbonementUsageRawRow[]>();
+	for (const ab of abonementUsageRows) {
+		if (!ab.visitId) continue;
+		const list = abonementUsagesByVisit.get(ab.visitId) ?? [];
+		list.push(ab);
+		abonementUsagesByVisit.set(ab.visitId, list);
+	}
+
+	const excludedTreatIds = new Set<string>();
+	for (const [vId, usages] of abonementUsagesByVisit) {
+		const vTreats = treatsByVisit.get(vId);
+		if (!vTreats || vTreats.length === 0) continue;
+		const visitPaidKop = paidKopByVisit.get(vId) ?? 0;
+
+		const remainingByServiceId = new Map<string, number>();
+		const fallbackUsages: AbonementUsageRawRow[] = [];
+		for (const ab of usages) {
+			const units = Math.max(1, Math.trunc(ab.unitsDeducted ?? 1));
+			if (ab.serviceCatalogItemId) {
+				remainingByServiceId.set(
+					ab.serviceCatalogItemId,
+					(remainingByServiceId.get(ab.serviceCatalogItemId) ?? 0) + units,
+				);
+			} else {
+				fallbackUsages.push(ab);
+			}
+		}
+
+		const matchedByServiceId = new Set<string>();
+		for (const t of vTreats) {
+			if (!t.serviceId) continue;
+			const left = remainingByServiceId.get(t.serviceId) ?? 0;
+			if (left > 0) {
+				excludedTreatIds.add(t.id);
+				matchedByServiceId.add(t.serviceId);
+				remainingByServiceId.set(t.serviceId, left - 1);
+			}
+		}
+		for (const ab of usages) {
+			if (ab.serviceCatalogItemId && !matchedByServiceId.has(ab.serviceCatalogItemId)) {
+				fallbackUsages.push(ab);
+			}
+		}
+
+		if (fallbackUsages.length > 0) {
+			for (const ab of fallbackUsages) {
+				const candidates = vTreats.filter((t) => !excludedTreatIds.has(t.id) && !t.serviceId);
+				if (candidates.length === 0) break;
+				const abTitle = ab.abonementTitle?.trim().toLowerCase() ?? "";
+				const abCode = ab.serviceCode?.trim().toLowerCase() ?? "";
+				const abListKop = requireSafeKopecksNumber(
+					ab.listPriceSnapshotKopecks ?? 0n,
+					"payroll.abonementListPriceSnapshotKopecks",
+				);
+				const abAllocKop = requireSafeKopecksNumber(
+					ab.allocatedRevenueKopecks ?? 0n,
+					"payroll.abonementAllocatedRevenueSnapshotKopecks",
+				);
+				const matched =
+					(abCode ? candidates.find((t) => t.code?.trim().toLowerCase() === abCode) : undefined) ??
+					(abTitle
+						? candidates.find((t) => {
+								const tt = t.title?.trim().toLowerCase() ?? "";
+								return tt.length > 0 && (tt === abTitle || tt.includes(abTitle) || abTitle.includes(tt));
+							})
+						: undefined) ??
+					candidates.find((t) => {
+						const g = getTreatmentItemGrossKopecks(t);
+						return g > 0 && (g === abListKop || g === abAllocKop);
+					}) ??
+					(vTreats.length === 1 && candidates.length === 1 && visitPaidKop === 0 ? candidates[0] : undefined);
+				if (matched) {
+					excludedTreatIds.add(matched.id);
+				}
+			}
+		}
+	}
+
+	const builderTreats = excludedTreatIds.size > 0
+		? treats.filter((t) => !excludedTreatIds.has(t.id))
 		: treats;
+
+	const builderTotalGrossByVisit = excludedTreatIds.size > 0
+		? (() => {
+				const next = new Map<string, number>();
+				for (const t of builderTreats) {
+					if (!t.visitId) continue;
+					next.set(t.visitId, (next.get(t.visitId) ?? 0) + getTreatmentItemGrossKopecks(t));
+				}
+				return next;
+			})()
+		: totalGrossByVisit;
+
+	const remainingAbMatByVisit = new Map<string, number>();
+	if (abonementUsagesByVisit.size > 0) {
+		const keptMatByVisit = new Map<string, number>();
+		for (const t of builderTreats) {
+			if (!t.visitId || !abonementUsagesByVisit.has(t.visitId)) continue;
+			keptMatByVisit.set(t.visitId, (keptMatByVisit.get(t.visitId) ?? 0) + (matCostByTreatmentId.get(t.id) ?? 0));
+		}
+		for (const vId of abonementUsagesByVisit.keys()) {
+			remainingAbMatByVisit.set(vId, Math.max(0, (matCostByVisit.get(vId) ?? 0) - (keptMatByVisit.get(vId) ?? 0)));
+		}
+	}
 
 	const {
 		orders: builtOrders,
@@ -415,7 +514,7 @@ export function assembleDoctorDataset(params: {
 		treats: builderTreats,
 		appts: [...appts.map(toBuilderApptRow), ...orphanPseudoAppts],
 		visitToAppt,
-		totalGrossByVisit,
+		totalGrossByVisit: builderTotalGrossByVisit,
 		paidKopByVisit,
 		remainingPaidKopByVisit,
 		fiscalReceiptByVisit,
@@ -463,7 +562,13 @@ export function assembleDoctorDataset(params: {
 			catRaw === "pediatric"
 				? catRaw
 				: "therapy";
-		const abMatCostKop = ab.visitId ? Math.max(0, matCostByVisit.get(ab.visitId) ?? 0) : 0;
+		const abMatCostKop = ab.visitId
+			? (() => {
+					const avail = Math.max(0, remainingAbMatByVisit.get(ab.visitId) ?? 0);
+					remainingAbMatByVisit.set(ab.visitId, 0);
+					return avail;
+				})()
+			: 0;
 		const abDateIso = formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone);
 		const abServiceName = `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`;
 		const abPatientName = ab.patientName?.trim() || "";

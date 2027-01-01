@@ -140,16 +140,19 @@ export async function handleGetBillingPayments(
 		conditions.push(sql`${payments.paidAt} >= ${dateThreshold}`);
 	}
 
+	const queryLimit = 500;
 	const queryPayments = (tx: TenantDb) =>
 		tx
 			.select()
 			.from(payments)
 			.where(and(...conditions))
-			.orderBy(desc(payments.paidAt))
-			.limit(500);
-	const rows = externalCtx
+			.orderBy(desc(payments.paidAt), desc(payments.id))
+			.limit(queryLimit + 1);
+	const rawRows = externalCtx
 		? await queryPayments(externalCtx.tx)
 		: await withTenantReadCtx(orgId, queryPayments);
+	const truncated = rawRows.length > queryLimit;
+	const rows = truncated ? rawRows.slice(0, queryLimit) : rawRows;
 
 	const data = rows.map((row) => {
 		const amountKopecks = requireSafeKopecksNumber(
@@ -166,11 +169,11 @@ export async function handleGetBillingPayments(
 			patientId: row.patientId,
 			visitId: row.visitId,
 			documentId: row.documentId,
-			isPrimaryPatient: true,
+			isPrimaryPatient: patientId ? row.patientId === patientId : true,
 			paidAt: row.paidAt ? row.paidAt.toISOString() : undefined,
 			createdAt: row.createdAt ? row.createdAt.toISOString() : undefined,
 		};
 	});
 
-	return reply.send({ success: true, data });
+	return reply.send({ success: true, data, truncated });
 }

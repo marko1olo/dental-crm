@@ -10,6 +10,7 @@ import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.
 import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
 	appointments,
+	auditEvents,
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
@@ -190,6 +191,7 @@ export async function closeSettlementPeriodInDb(
 
 		const now = new Date();
 		const effectiveIdemKey = params.idempotencyKey?.trim() || undefined;
+		const idemAuditSuffix = effectiveIdemKey ? `[idempotencyKey=${effectiveIdemKey}]` : undefined;
 		if (effectiveIdemKey && existingRows[0]?.isFinalized) {
 			const existingForKey = await tx
 				.select({ id: cashOperations.id })
@@ -202,7 +204,23 @@ export async function closeSettlementPeriodInDb(
 					),
 				)
 				.limit(1);
-			if (existingForKey.length > 0) {
+			const existingAuditForKey =
+				existingForKey.length === 0 && idemAuditSuffix
+					? await tx
+						.select({ id: auditEvents.id })
+						.from(auditEvents)
+						.where(
+							and(
+								eq(auditEvents.organizationId, organizationId),
+								eq(auditEvents.entityType, "doctor_payroll_statement"),
+								eq(auditEvents.entityId, existingRows[0].id),
+								eq(auditEvents.action, "payroll_settlement_closed"),
+								sql`right(${auditEvents.reason}, ${idemAuditSuffix.length}) = ${idemAuditSuffix}`,
+							),
+						)
+						.limit(1)
+					: [];
+			if (existingForKey.length > 0 || existingAuditForKey.length > 0) {
 				const closedApptsReplay = await tx
 					.select({ id: appointments.id })
 					.from(appointments)
@@ -294,7 +312,7 @@ export async function closeSettlementPeriodInDb(
 			}
 		} else {
 			const tempId = generateUuidV7();
-			const rkoNumber = params.rkoNumber || `РКО-${tempId.slice(0, 8).toUpperCase()}`;
+			const rkoNumber = params.rkoNumber || `РКО-${formatShortEntityCode(tempId, 8)}`;
 			const inserted = await tx
 				.insert(doctorPayrollStatements)
 				.values({
@@ -353,6 +371,7 @@ export async function closeSettlementPeriodInDb(
 
 		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем append-only проводку в cash_operations и синхронизируем смену
 		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${formatShortEntityCode(statementId, 8)}`;
+		let cashOpInsertedForKey = false;
 		if (params.markPaid && payoutKop > 0n) {
 			const existingCashOps = await tx
 				.select()
@@ -482,7 +501,19 @@ export async function closeSettlementPeriodInDb(
 						...(effectiveIdemKey ? { idempotencyKey: effectiveIdemKey } : {}),
 					},
 				});
+				cashOpInsertedForKey = true;
 			}
+		}
+
+		if (effectiveIdemKey && idemAuditSuffix && !cashOpInsertedForKey) {
+			await tx.insert(auditEvents).values({
+				organizationId,
+				actorUserId: params.actorUserId ?? null,
+				entityType: "doctor_payroll_statement",
+				entityId: statementId,
+				action: "payroll_settlement_closed",
+				reason: `Закрытие ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber}) ${idemAuditSuffix}`,
+			});
 		}
 
 		// Подсчет завершенных приемов врача за период

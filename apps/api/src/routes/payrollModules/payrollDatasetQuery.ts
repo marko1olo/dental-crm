@@ -163,18 +163,22 @@ export async function fetchDoctorPayrollDataset(params: {
 			.where(
 				and(
 					eq(payments.organizationId, orgId),
-					or(
-						eq(appointments.doctorUserId, resolvedDocId),
-						eq(treatmentPlans.doctorId, resolvedDocId),
-					),
+					sql`coalesce(${appointments.doctorUserId}, ${treatmentPlans.doctorId}) = ${resolvedDocId}`,
 					inArray(payments.status, ["paid", "refunded"]),
 					isPaymentRefundFlowSql(),
 					isNotSandboxPaymentSql(),
 					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					sql`not (${isPaymentInPlaceRefundedSql()})`,
 					sql`(${isPaymentExplicitRefundRowSql()} or (not (${hasPairedRefundCounterEntrySql()}) and not (${hasIssuedRefundDocumentSql()})))`,
-					gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
-					lte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, toDate),
+					sql`NOT EXISTS (
+						SELECT 1 FROM ${payrollClawbackAdjustments}
+						WHERE ${payrollClawbackAdjustments.organizationId} = ${orgId}
+							AND ${payrollClawbackAdjustments.refundPaymentId} = ${payments.id}
+							AND ${payrollClawbackAdjustments.doctorId} = ${resolvedDocId}
+							AND ${payrollClawbackAdjustments.status} IN ('pending', 'applied', 'applied_partial')
+					)`,
+					gte(payments.paidAt, fromDate),
+					lte(payments.paidAt, toDate),
 				),
 			);
 
@@ -298,6 +302,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				.select({
 					id: treatmentItems.id,
 					visitId: treatmentItems.visitId,
+					serviceId: treatmentItems.serviceId,
 					toothCode: treatmentItems.toothCode,
 					priceKopecks: treatmentItems.priceKopecks,
 					unitPriceKopecks: treatmentItems.unitPriceKopecks,
@@ -440,10 +445,12 @@ export async function fetchDoctorPayrollDataset(params: {
 			.select({
 				usageId: patientAbonementUsages.id,
 				redeemedAt: patientAbonementUsages.redeemedAt,
+				unitsDeducted: patientAbonementUsages.unitsDeducted,
 				allocatedRevenueKopecks: patientAbonementUsages.allocatedRevenueKopecks,
 				listPriceSnapshotKopecks: patientAbonementUsages.listPriceSnapshotKopecks,
 				patientName: patients.fullName,
 				abonementTitle: patientAbonements.title,
+				serviceCatalogItemId: patientAbonements.serviceCatalogItemId,
 				serviceCode: serviceCatalogItems.code,
 				serviceCategory: serviceCatalogItems.category,
 				serviceSalaryPriceKopecks: serviceCatalogItems.salaryPriceKopecks,

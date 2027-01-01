@@ -9,7 +9,8 @@ import { calculateDoctorPeriodPayroll, formatShortEntityCode, safeParseKopecks }
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
-import { roleHasPermission } from "../../security/permissions.js";
+import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import { resolveDoctorUserUuid } from "../payrollSettlementDbQueries.js";
 import {
@@ -59,8 +60,15 @@ export async function handleGetDoctorsList(
 	const orgId = identity.organizationId;
 
 	const doctors = await fetchActiveDoctorProfiles(orgId, externalTx);
-	const hasFullPayrollAccess = identity.role ? roleHasPermission(identity.role, "payroll.read") : false;
-	const hasOwnPayrollAccess = identity.role ? roleHasPermission(identity.role, "payroll.read.own") : false;
+	const roleMatrixOverrides = identity.role
+		? await fetchRoleMatrixOverrides(orgId, externalTx)
+		: null;
+	const hasFullPayrollAccess = identity.role
+		? roleHasPermissionWithOverrides(identity.role, "payroll.read", roleMatrixOverrides)
+		: false;
+	const hasOwnPayrollAccess = identity.role
+		? roleHasPermissionWithOverrides(identity.role, "payroll.read.own", roleMatrixOverrides)
+		: false;
 
 	const sanitizedDoctors = doctors.map((doc) => {
 		const isSelf = Boolean(identity.userId && identity.userId === doc.id);

@@ -12,7 +12,8 @@ import {
 	isNonSoloDoctorInCashbox,
 	CASHBOX_TEAM_DOCTOR_REFUSAL_MESSAGE,
 } from "../../security/cashboxAccessGuard.js";
-import { permissionRefusalMessage, roleHasPermission } from "../../security/permissions.js";
+import { permissionRefusalMessage, roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
 	closeSettlementPeriodInDb,
@@ -146,7 +147,8 @@ export async function closeSettlementHandler(
 				});
 			}
 		}
-		if (!roleHasPermission(payoutAccess.role, "finance.write")) {
+		const roleMatrixOverrides = await fetchRoleMatrixOverrides(orgId, externalTx);
+		if (!roleHasPermissionWithOverrides(payoutAccess.role, "finance.write", roleMatrixOverrides)) {
 			return reply.code(403).send({
 				error: "PermissionDenied",
 				permission: "finance.write",
