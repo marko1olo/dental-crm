@@ -6,7 +6,10 @@
  */
 
 import React, { useMemo } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Coins, Check, X, Edit3, PackageCheck, ShieldCheck } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney, getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import type { TreatmentPlanItem } from "./types";
 import { useMissingPriceAlert } from "./useMissingPriceAlert";
 import { loadCanonicalPricelist } from "../catalog/pricelistCatalogData";
@@ -26,6 +29,8 @@ export interface MissingPriceAlertProps {
 	readonly bundleBasePriceRub?: number | undefined;
 	readonly variant?: "full" | "banner" | "inline" | "compact" | undefined;
 	readonly organizationId?: string | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -34,6 +39,8 @@ export interface MissingPriceBannerAlertProps {
 	readonly state: ReturnType<typeof useMissingPriceAlert>;
 	readonly basePrice?: number | undefined;
 	readonly onApplyBasePrice?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -42,6 +49,8 @@ export interface MissingPriceBannerActionsProps {
 	readonly state: ReturnType<typeof useMissingPriceAlert>;
 	readonly basePrice?: number | undefined;
 	readonly onApplyBasePrice?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface MissingPriceBannerActionButtonsProps {
@@ -49,11 +58,15 @@ export interface MissingPriceBannerActionButtonsProps {
 	readonly state: ReturnType<typeof useMissingPriceAlert>;
 	readonly basePrice?: number | undefined;
 	readonly onApplyBasePrice?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface MissingPriceBannerEditingActionsProps {
 	readonly itemId: string;
 	readonly state: ReturnType<typeof useMissingPriceAlert>;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface MissingPriceInlineAlertProps {
@@ -61,13 +74,26 @@ export interface MissingPriceInlineAlertProps {
 	readonly state: ReturnType<typeof useMissingPriceAlert>;
 	readonly basePrice?: number | undefined;
 	readonly onApplyBasePrice?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly className?: string | undefined;
 }
 
 export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditingActionsProps> = ({
 	itemId,
 	state,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const zeroLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	const {
 		inputPrice,
 		setInputPrice,
@@ -96,19 +122,19 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 					containerClassName="!w-28"
 					className="!h-8 !px-2.5 text-xs font-sans tabular-nums font-bold !border-[var(--teal-border)]"
 					data-testid={`full-price-input-${itemId}`}
-					aria-label="Цена процедуры в рублях"
+					aria-label={`Цена процедуры (${currencyMeta.symbol})`}
 				/>
-				<span className="ml-1 text-xs font-bold text-[var(--muted,#64748b)]">₽</span>
+				<span className="ml-1 text-xs font-bold text-[var(--muted,#64748b)]">{currencyMeta.symbol}</span>
 			</div>
 
 			<DenteButton
 				variant="secondary"
 				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="sm:!h-8 font-sans tabular-nums"
-				title="Установить 0 ₽ (Гарантия)"
+				className="sm:!h-8 dente-money font-sans tabular-nums"
+				title={`Установить ${zeroLabel} (Гарантия)`}
 			>
-				0 ₽
+				{zeroLabel}
 			</DenteButton>
 
 			<DenteButton
@@ -149,7 +175,19 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 	state,
 	basePrice,
 	onApplyBasePrice,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const basePriceLabel = formatMajorDisplayMoney(basePrice ?? 0, moneyOpts);
 	const { setIsEditing, handleSetWarrantyZeroPrice, handleKeepAgreedPrice } = state;
 
 	return (
@@ -173,10 +211,10 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 					onClick={onApplyBasePrice}
 					className="sm:!h-8 !text-[var(--primary-text)] !bg-[var(--teal-soft)] !border-[var(--teal-border)]"
 					data-testid={`full-base-price-btn-${item.id}`}
-					title={`Применить базовую цену из каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
+					title={`Применить базовую цену из каталога (${basePriceLabel})`}
 					leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
 				>
-					Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽
+					{`Базовая ${basePriceLabel}`}
 				</DenteButton>
 			)}
 
@@ -186,10 +224,10 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 				onClick={handleSetWarrantyZeroPrice}
 				className="sm:!h-8 !text-[var(--success-fg)] !bg-[var(--success-soft)] !border-[var(--success-line)]"
 				data-testid={`full-warranty-btn-${item.id}`}
-				title="Гарантийная процедура (0 ₽)"
+				title={`Гарантийная процедура (${zeroLabel})`}
 				leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
 			>
-				Гарантия 0 ₽
+				{`Гарантия ${zeroLabel}`}
 			</DenteButton>
 
 			{Boolean(item.isArchivedInCatalog || item.priceRub > 0) && (
@@ -214,17 +252,21 @@ export const MissingPriceBannerActions: React.FC<MissingPriceBannerActionsProps>
 	state,
 	basePrice,
 	onApplyBasePrice,
+	currencyCode,
+	locale,
 }) => {
 	return (
 		<div className="flex items-center gap-2 shrink-0 self-end sm:self-auto flex-wrap">
 			{state.isEditing ? (
-				<MissingPriceBannerEditingActions itemId={item.id} state={state} />
+				<MissingPriceBannerEditingActions itemId={item.id} state={state} currencyCode={currencyCode} locale={locale} />
 			) : (
 				<MissingPriceBannerActionButtons
 					item={item}
 					state={state}
 					basePrice={basePrice}
 					onApplyBasePrice={onApplyBasePrice}
+					currencyCode={currencyCode}
+					locale={locale}
 				/>
 			)}
 		</div>
@@ -236,6 +278,8 @@ export const MissingPriceBannerAlert: React.FC<MissingPriceBannerAlertProps> = (
 	state,
 	basePrice,
 	onApplyBasePrice,
+	currencyCode,
+	locale,
 	className = "",
 }) => {
 	const { error } = state;
@@ -265,6 +309,8 @@ export const MissingPriceBannerAlert: React.FC<MissingPriceBannerAlertProps> = (
 				state={state}
 				basePrice={basePrice}
 				onApplyBasePrice={onApplyBasePrice}
+				currencyCode={currencyCode}
+				locale={locale}
 			/>
 
 			{error && (
@@ -279,8 +325,20 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 	state,
 	basePrice,
 	onApplyBasePrice,
+	currencyCode,
+	locale,
 	className = "",
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const basePriceLabel = formatMajorDisplayMoney(basePrice ?? 0, moneyOpts);
 	const {
 		isEditing,
 		setIsEditing,
@@ -339,10 +397,10 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 							onClick={onApplyBasePrice}
 							className="sm:!h-7 !text-[var(--primary-text)] !bg-[var(--teal-soft)] !border-[var(--teal-border)]"
 							data-testid={`inline-base-price-btn-${item.id}`}
-							title={`Применить базовую цену каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
+							title={`Применить базовую цену каталога (${basePriceLabel})`}
 							leftIcon={<PackageCheck className="w-3 h-3" />}
 						>
-							Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽
+							{`Базовая ${basePriceLabel}`}
 						</DenteButton>
 					)}
 
@@ -352,10 +410,10 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 						onClick={handleSetWarrantyZeroPrice}
 						className="sm:!h-7 !text-[var(--success-fg)] !bg-[var(--success-soft)] !border-[var(--success-line)]"
 						data-testid={`inline-warranty-btn-${item.id}`}
-						title="Гарантийный случай: бесплатная процедура (0 ₽)"
+						title={`Гарантийный случай: бесплатная процедура (${zeroLabel})`}
 						leftIcon={<ShieldCheck className="w-3 h-3" />}
 					>
-						Гарантия 0 ₽
+						{`Гарантия ${zeroLabel}`}
 					</DenteButton>
 
 					{Boolean(item.isArchivedInCatalog || item.priceRub > 0) && (
@@ -390,6 +448,8 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 	bundleBasePriceRub,
 	variant = "inline",
 	organizationId,
+	currencyCode,
+	locale,
 	className = "",
 }) => {
 	const state = useMissingPriceAlert({
@@ -446,6 +506,8 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 				state={state}
 				basePrice={resolvedBasePrice}
 				onApplyBasePrice={resolvedBasePrice ? handleApplyBasePrice : undefined}
+				currencyCode={currencyCode}
+				locale={locale}
 				className={className}
 			/>
 		);
@@ -457,6 +519,8 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 			state={state}
 			basePrice={resolvedBasePrice}
 			onApplyBasePrice={resolvedBasePrice ? handleApplyBasePrice : undefined}
+			currencyCode={currencyCode}
+			locale={locale}
 			className={className}
 		/>
 	);

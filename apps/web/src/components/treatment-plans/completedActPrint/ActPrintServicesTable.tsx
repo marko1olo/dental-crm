@@ -6,12 +6,20 @@
 
 import React from "react";
 import { Award } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney, getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import type { ActPrintServicesTableProps } from "./types.js";
 import { ActPrintServiceRow } from "./ActPrintServiceRow.js";
 import { ActPrintServicesTableTotals } from "./ActPrintServicesTableTotals.js";
 import { ActPrintServicesTableWordsBanner } from "./ActPrintServicesTableWordsBanner.js";
 
-export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
+export interface ActPrintServicesTableExtendedProps extends ActPrintServicesTableProps {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
+export const ActPrintServicesTable: React.FC<ActPrintServicesTableExtendedProps> = ({
 	visibleProcedures,
 	microConsumables,
 	showMicroConsumables,
@@ -21,7 +29,18 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 	netServicesRub,
 	netServicesKopecks,
 	servicesInWords,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const zeroExactLabel = formatMinorDisplayMoney(0n, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		displayFractionDigits: currencyMeta.displayFractionDigits,
+	});
 	const totalItemCount =
 		visibleProcedures.length +
 		(!showMicroConsumables && microConsumables.length > 0 ? 1 : 0);
@@ -53,14 +72,14 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-center w-24">Зуб / Область</th>
 							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-left">Наименование медицинской услуги</th>
 							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-center w-14">Кол-во</th>
-							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-24">Цена, ₽</th>
-							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-20">Скидка, ₽</th>
-							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-28">Итого, ₽</th>
+							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-24">{`Цена, ${currencyMeta.symbol}`}</th>
+							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-20">{`Скидка, ${currencyMeta.symbol}`}</th>
+							<th className="border border-[var(--line)] print:border-slate-300 p-2 text-right w-28">{`Итого, ${currencyMeta.symbol}`}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{visibleProcedures.map((it, idx) => (
-							<ActPrintServiceRow key={it.id || idx} item={it} index={idx} palette={palette} />
+							<ActPrintServiceRow key={it.id || idx} item={it} index={idx} palette={palette} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 						))}
 
 						{!showMicroConsumables && microConsumables.length > 0 && (
@@ -83,8 +102,8 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 									</div>
 								</td>
 								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center font-mono font-bold">1 компл.</td>
-								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-600">0,00 ₽</td>
-								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">0,00 ₽</td>
+								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right dente-money font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-600">{zeroExactLabel}</td>
+								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right dente-money font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">{zeroExactLabel}</td>
 								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 not-italic">
 									Включено
 								</td>
@@ -97,12 +116,14 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 							netServicesRub={netServicesRub}
 							netServicesKopecks={netServicesKopecks}
 							palette={palette}
+							currencyCode={effectiveCurrency}
+							locale={effectiveLocale}
 						/>
 					</tbody>
 				</table>
 			</div>
 
-			<ActPrintServicesTableWordsBanner servicesInWords={servicesInWords} />
+			<ActPrintServicesTableWordsBanner servicesInWords={servicesInWords} showLegalWords={effectiveCurrency === "RUB"} />
 		</div>
 	);
 };

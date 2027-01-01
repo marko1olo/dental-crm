@@ -14,7 +14,8 @@ describe("AppointmentCard Badges", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(AppointmentCard, createCardProps(baseAppointment)),
 		);
-		assert.ok(html.includes("Долг: 4 500 ₽") || html.includes("Долг: 4 500 ₽"));
+		const normalized = html.replace(/[\u00a0\u202f]/g, " ");
+		assert.ok(normalized.includes("Долг: 4 500 ₽"), `Expected debt badge, got: ${normalized}`);
 		assert.ok(html.includes("bg-[var(--bad-bg)]"));
 	});
 
@@ -23,7 +24,8 @@ describe("AppointmentCard Badges", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(AppointmentCard, createCardProps(advanceApp)),
 		);
-		assert.ok(html.includes("Аванс: 12 000 ₽") || html.includes("Аванс: 12 000 ₽"));
+		const normalized = html.replace(/[\u00a0\u202f]/g, " ");
+		assert.ok(normalized.includes("Аванс: 12 000 ₽"), `Expected advance badge, got: ${normalized}`);
 		assert.ok(html.includes("bg-[var(--ok-bg)]"));
 	});
 

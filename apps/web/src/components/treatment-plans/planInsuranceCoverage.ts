@@ -8,6 +8,7 @@
  */
 
 import {
+	basisPointsFromPercent as sharedBasisPointsFromPercent,
 	type Kopecks,
 	percentageOfKopecks,
 	sumKopecks,
@@ -16,13 +17,13 @@ import {
 /**
  * Процент договора ДМС в базисные пункты (1% = 100 б.п.).
  *
- * `percentageOfKopecks` намеренно не принимает дробный процент: доля от суммы
- * должна считаться целыми. Больше двух знаков после запятой в проценте
- * покрытия — это не покрытие, а ошибка ввода, и молча округлять её нельзя.
+ * Делегирует преобразование в SSOT `@dental/shared` `basisPointsFromPercent`,
+ * предварительно отклоняя значения вне [0..100] и с более чем двумя знаками после запятой
+ * (`percentageOfKopecks` требует целые б.п. без молчаливого округления ошибок ввода).
  */
 export function basisPointsFromPercent(percent: number): number | null {
 	if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
-	const basisPoints = Math.round(percent * 100);
+	const basisPoints = sharedBasisPointsFromPercent(percent);
 	if (Math.abs(percent * 100 - basisPoints) > 1e-6) return null;
 	return basisPoints;
 }

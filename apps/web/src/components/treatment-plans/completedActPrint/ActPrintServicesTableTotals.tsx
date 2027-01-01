@@ -1,5 +1,7 @@
 import React from "react";
-import { formatMoneyExact } from "../treatmentPlanActFormatters.js";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMajorDisplayMoney, formatMinorDisplayMoney, getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import type { ActPalette } from "./types.js";
 
 export interface ActPrintServicesTableTotalsProps {
@@ -8,6 +10,8 @@ export interface ActPrintServicesTableTotalsProps {
 	readonly netServicesRub: number;
 	readonly netServicesKopecks?: number;
 	readonly palette: ActPalette;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsProps> = ({
@@ -16,7 +20,22 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 	netServicesRub,
 	netServicesKopecks,
 	palette,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		displayFractionDigits: currencyMeta.displayFractionDigits,
+	};
+	const netFormatted =
+		typeof netServicesKopecks === "number" && Number.isFinite(netServicesKopecks) && Number.isInteger(netServicesKopecks)
+			? formatMinorDisplayMoney(netServicesKopecks, moneyOpts)
+			: formatMajorDisplayMoney(netServicesRub, moneyOpts);
 	return (
 		<>
 			{/* Subtotals & Breakdown */}
@@ -24,8 +43,8 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 				<td colSpan={6} className="border border-slate-300 p-2 text-right">
 					Стоимость оказанных услуг без учета скидки:
 				</td>
-				<td className="border border-slate-300 p-2 text-right font-sans tabular-nums">
-					{formatMoneyExact(grossServicesRub)}
+				<td className="border border-slate-300 p-2 text-right dente-money font-sans tabular-nums">
+					{formatMajorDisplayMoney(grossServicesRub, moneyOpts)}
 				</td>
 			</tr>
 			{discountTotalRub > 0 && (
@@ -33,8 +52,8 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 					<td colSpan={6} className="border border-slate-300 p-2 text-right text-emerald-700">
 						Сумма предоставленной скидки:
 					</td>
-					<td className="border border-slate-300 p-2 text-right font-sans tabular-nums text-emerald-700">
-						-{formatMoneyExact(discountTotalRub)}
+					<td className="border border-slate-300 p-2 text-right dente-money font-sans tabular-nums text-emerald-700">
+						{`−${formatMajorDisplayMoney(discountTotalRub, moneyOpts)}`}
 					</td>
 				</tr>
 			)}
@@ -46,13 +65,15 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 				}}
 			>
 				<td colSpan={6} className="border border-slate-300 p-2.5 text-right text-xs tracking-normal font-semibold">
-					Итого стоимость оказанных медицинских услуг (НДС не облагается):
+					{effectiveCurrency === "RUB"
+						? "Итого стоимость оказанных медицинских услуг (НДС не облагается):"
+						: "Итого стоимость оказанных медицинских услуг:"}
 				</td>
 				<td
-					className="border border-slate-300 p-2.5 text-right font-sans tabular-nums text-sm font-black"
+					className="border border-slate-300 p-2.5 text-right dente-money font-sans tabular-nums text-sm font-black"
 					style={{ color: palette.primaryDark }}
 				>
-					{formatMoneyExact(netServicesRub, netServicesKopecks)}
+					{netFormatted}
 				</td>
 			</tr>
 		</>

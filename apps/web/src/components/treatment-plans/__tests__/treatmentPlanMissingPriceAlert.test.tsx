@@ -16,19 +16,21 @@ import { sampleItemMissingPrice, sampleItemPriced } from "./helpers/copilotTestH
 describe("MissingPriceAlert Suite — Спокойный инлайн-инпут цены без панических баннеров", () => {
 	it("renders calm custom pricing panel when price is 0 or requiresManualPricing is true", () => {
 		const html = renderToString(<MissingPriceAlert item={sampleItemMissingPrice} variant="full" />);
-		assert.ok(html.includes("Индивидуальная цена"));
-		assert.ok(html.includes("Указать цену"));
-		assert.ok(html.includes("Гарантия 0 ₽"));
-		assert.ok(html.includes(sampleItemMissingPrice.name));
-		assert.equal(html.includes("услуга не найдена в прайс-листе"), false, "No scary bureaucratic text");
+		const normalized = html.replace(/\u00a0/g, " ");
+		assert.ok(normalized.includes("Индивидуальная цена"));
+		assert.ok(normalized.includes("Указать цену"));
+		assert.ok(normalized.includes("Гарантия 0 ₽"));
+		assert.ok(normalized.includes(sampleItemMissingPrice.name));
+		assert.equal(normalized.includes("услуга не найдена в прайс-листе"), false, "No scary bureaucratic text");
 	});
 
 	it("renders inline calm alert when variant is inline or compact", () => {
 		const html = renderToString(<MissingPriceAlert item={sampleItemMissingPrice} variant="inline" />);
-		assert.ok(html.includes("missing-price-alert-inline"));
-		assert.ok(html.includes("Индивидуальная цена"));
-		assert.ok(html.includes("Указать цену"));
-		assert.ok(html.includes("Гарантия 0 ₽"));
+		const normalized = html.replace(/\u00a0/g, " ");
+		assert.ok(normalized.includes("missing-price-alert-inline"));
+		assert.ok(normalized.includes("Индивидуальная цена"));
+		assert.ok(normalized.includes("Указать цену"));
+		assert.ok(normalized.includes("Гарантия 0 ₽"));
 	});
 
 	it("renders null if item has positive price and requiresManualPricing is false", () => {

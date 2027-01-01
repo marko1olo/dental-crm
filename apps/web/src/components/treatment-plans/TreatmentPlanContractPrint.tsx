@@ -13,16 +13,22 @@ import { loadStoredTeethData } from "../odontogram/odontogramStorage";
 import { formatWarrantyYearsText, type DigitalSignatureAgreementData, type TreatmentPlanStage, type TreatmentPlanTier } from "./types";
 import {
 	type Kopecks,
+	type WorldCurrencyCode,
 	formatShortEntityCode,
 	parseKopecks,
+	percentageOfKopecks,
 	kopecksToRubles,
+	rublesToKopecks,
 	splitKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney, formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
+import { calculateChairsideTaxDeduction, NDFL_STANDARD_ANNUAL_LIMIT_KOPECKS } from "./pricingEngine/pricingNdfl";
 import { generatePlanVerificationQrPayload } from "./qr/treatmentPlanQrEngine";
 import { TreatmentPlanContractPrintHeader } from "./TreatmentPlanContractPrintHeader";
 import { TreatmentPlanContractClinicPatientInfo } from "./TreatmentPlanContractClinicPatientInfo";
@@ -60,11 +66,30 @@ export interface TreatmentPlanContractPrintProps {
 	readonly bonusPointsDeductedRub?: number | undefined;
 	readonly installmentMonths?: number | undefined;
 	readonly planAgeDays?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly onClose: () => void;
 }
 
+function toFiniteKopecks(value: number | null | undefined): Kopecks {
+	return typeof value === "number" && Number.isFinite(value) ? parseKopecks(value) : (0 as Kopecks);
+}
+
+function toPositiveIntegerQuantity(value: number | null | undefined): number {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 1;
+}
+
 export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProps> = (props) => {
-	const { isOpen, tier, stages, teethData: propTeethData, patientName, patientId, patientPhone = "+7 (___) ___-__-__", patientBirthDate, doctorFullName, clinicName, clinicLegalName = "", clinicInn = "", clinicOgrn = "", clinicAddress = "", clinicLicense = "", contractNumber, signedAgreement, discountPercent = 0, bonusPointsDeductedRub = 0, installmentMonths = 12, planAgeDays, onClose } = props;
+	const { isOpen, tier, stages, teethData: propTeethData, patientName, patientId, patientPhone = "—", patientBirthDate, doctorFullName, clinicName, clinicLegalName = "", clinicInn = "", clinicOgrn = "", clinicAddress = "", clinicLicense = "", contractNumber, signedAgreement, discountPercent = 0, bonusPointsDeductedRub = 0, installmentMonths = 12, planAgeDays, currencyCode, locale, onClose } = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const displayPatientPhone = patientPhone.trim() || "—";
 	const [showMicroConsumables, setShowMicroConsumables] = useState(false);
 	const [viewMode, setViewMode] = useState<"patient_friendly" | "official_appendix">("patient_friendly");
 	const [isCopiedMessenger, setIsCopiedMessenger] = useState(false);
@@ -122,17 +147,26 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 		[allItems],
 	);
 
-	const grossTotalKopecks = allItems.reduce((acc, it) => (acc + parseKopecks(it.unitPriceRub || 0) * (it.quantity || 1)) as Kopecks, 0 as Kopecks);
-	const grossTotalRub = Math.round(kopecksToRubles(grossTotalKopecks));
-	const discountTotalKopecks = allItems.reduce((acc, it) => (acc + parseKopecks(it.discountRub || 0)) as Kopecks, 0 as Kopecks);
-	const discountTotalRub = Math.round(kopecksToRubles(discountTotalKopecks));
-	const bonusPointsKopecks = parseKopecks(bonusPointsDeductedRub || 0);
-	const tierTotalKopecks = tier.totalKopecks || parseKopecks(tier.totalRub);
+	const grossTotalKopecks = allItems.reduce(
+		(acc, it) => (acc + toFiniteKopecks(it.unitPriceRub) * toPositiveIntegerQuantity(it.quantity)) as Kopecks,
+		0 as Kopecks,
+	);
+	const grossTotalRub = kopecksToRubles(grossTotalKopecks);
+	const discountTotalKopecks = allItems.reduce(
+		(acc, it) => (acc + toFiniteKopecks(it.discountRub)) as Kopecks,
+		0 as Kopecks,
+	);
+	const discountTotalRub = kopecksToRubles(discountTotalKopecks);
+	const bonusPointsKopecks = toFiniteKopecks(bonusPointsDeductedRub);
+	const tierTotalKopecks =
+		typeof tier.totalKopecks === "number" && Number.isFinite(tier.totalKopecks)
+			? tier.totalKopecks
+			: toFiniteKopecks(tier.totalRub);
 	const finalTotalKopecks = Math.max(0, tierTotalKopecks - bonusPointsKopecks) as Kopecks;
-	const finalTotalRub = Math.round(kopecksToRubles(finalTotalKopecks));
+	const finalTotalRub = kopecksToRubles(finalTotalKopecks);
 	const resolvedTz = useEffectiveClinicTimezone();
 	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
-	const todayRu = new Intl.DateTimeFormat("ru-RU", {
+	const todayRu = new Intl.DateTimeFormat(effectiveLocale, {
 		timeZone: resolvedTz,
 		day: "numeric",
 		month: "long",
@@ -160,7 +194,45 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 			many: "{count} визитов",
 			other: "{count} визитов",
 		});
-		const lines = [`[Клиника]: ${clinicName}`, patientName.trim() ? `[План лечения]: ${patientName.trim()}` : "", `[Выбранный вариант]: «${tier.title}»`, tier.materialsHeadline ? `[Материалы]: ${tier.materialsHeadline}` : "", `[Длительность]: ~${tier.durationWeeks} нед. (${visitsText})`, `[Гарантия клиники]: ${tier.warrantyYears === 0 ? "без отдельной гарантии" : formatWarrantyYearsText(tier.warrantyYears ?? 1)}`, "", "Клинические этапы:", ...activeStages.map((s, idx) => `  ${idx + 1}. ${s.title}: ${s.totalRub.toLocaleString("ru-RU")} ₽ (~${s.estimatedWeeks} нед.)`), "", `[Итоговая смета]: ${finalTotalRub.toLocaleString("ru-RU")} ₽`, `[Рассрочка клиники 0%]: ${(tier.installments?.[12]?.monthlyPaymentRub ?? Math.round(kopecksToRubles(splitKopecks(finalTotalKopecks, 12)[0]))).toLocaleString("ru-RU")} ₽/мес (на 12 мес.)`, (tier.ndflRefundRub ?? 0) > 0 ? `[Налоговый вычет 13%]: до +${(tier.ndflRefundRub ?? 0).toLocaleString("ru-RU")} ₽ к возврату` : "", doctorFullName.trim() ? `[Лечащий врач]: ${doctorFullName.trim()}` : "", "Подготовлено в соответствии с клиническими рекомендациями и протоколами СтАР."].filter(Boolean);
+		const monthly12Kop =
+			typeof tier.installments?.[12]?.monthlyPaymentKopecks === "number" &&
+			Number.isFinite(tier.installments[12].monthlyPaymentKopecks)
+				? tier.installments[12].monthlyPaymentKopecks
+				: typeof tier.installments?.[12]?.monthlyPaymentRub === "number" &&
+					Number.isFinite(tier.installments[12].monthlyPaymentRub)
+					? rublesToKopecks(tier.installments[12].monthlyPaymentRub)
+					: splitKopecks(finalTotalKopecks, 12)[0];
+		const isHighCostCode02 =
+			tier.ndflDetails?.code === "02" || tier.ndflDetails?.isHighCostCode02 === true;
+		const fallbackNdfl = calculateChairsideTaxDeduction(finalTotalKopecks, isHighCostCode02);
+		const maxCode01RefundKop = percentageOfKopecks(NDFL_STANDARD_ANNUAL_LIMIT_KOPECKS, 1300);
+		const rawRefundKop =
+			typeof tier.ndflRefundRub === "number" && Number.isFinite(tier.ndflRefundRub)
+				? rublesToKopecks(Math.max(0, tier.ndflRefundRub))
+				: fallbackNdfl.refundKopecks;
+		const ndflRefundKop =
+			effectiveCurrency !== "RUB" || finalTotalKopecks <= 0
+				? 0
+				: isHighCostCode02
+					? rawRefundKop
+					: Math.min(rawRefundKop, maxCode01RefundKop, fallbackNdfl.refundKopecks);
+		const lines = [
+			`[Клиника]: ${clinicName}`,
+			patientName.trim() ? `[План лечения]: ${patientName.trim()}` : "",
+			`[Выбранный вариант]: «${tier.title}»`,
+			tier.materialsHeadline ? `[Материалы]: ${tier.materialsHeadline}` : "",
+			`[Длительность]: ~${tier.durationWeeks} нед. (${visitsText})`,
+			`[Гарантия клиники]: ${tier.warrantyYears === 0 ? "без отдельной гарантии" : formatWarrantyYearsText(tier.warrantyYears ?? 1)}`,
+			"",
+			"Клинические этапы:",
+			...activeStages.map((s, idx) => `  ${idx + 1}. ${s.title}: ${formatMajorDisplayMoney(s.totalRub, moneyOpts)} (~${s.estimatedWeeks} нед.)`),
+			"",
+			`[Итоговая смета]: ${formatMinorDisplayMoney(finalTotalKopecks, moneyOpts)}`,
+			`[Рассрочка клиники 0%]: ${formatMinorDisplayMoney(monthly12Kop, moneyOpts)}/мес (на 12 мес.)`,
+			ndflRefundKop > 0 ? `[Налоговый вычет 13%]: до +${formatMinorDisplayMoney(ndflRefundKop, moneyOpts)} к возврату` : "",
+			doctorFullName.trim() ? `[Лечащий врач]: ${doctorFullName.trim()}` : "",
+			"Подготовлено в соответствии с клиническими рекомендациями и протоколами СтАР.",
+		].filter(Boolean);
 		const copied = await copyToClinicClipboard(lines.join("\n"));
 		setIsCopiedMessenger(copied);
 		if (copied) {
@@ -215,12 +287,15 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 				>
 					{signedAgreement ? "Подписано" : "Черновик"}
 				</div>
-				<TreatmentPlanContractClinicPatientInfo clinicName={clinicName} clinicLegalName={clinicLegalName} clinicInn={clinicInn} clinicOgrn={clinicOgrn} clinicAddress={clinicAddress} clinicLicense={clinicLicense} displayContractNumber={displayContractNumber} todayRu={todayRu} qrPayload={qrPayload} doctorFullName={doctorFullName} patientName={patientName} patientBirthDate={patientBirthDate} patientId={patientId} patientPhone={patientPhone} tier={tier} teethData={effectiveTeethData} plannedToothNumbers={plannedToothNumbers} />
+				<TreatmentPlanContractClinicPatientInfo clinicName={clinicName} clinicLegalName={clinicLegalName} clinicInn={clinicInn} clinicOgrn={clinicOgrn} clinicAddress={clinicAddress} clinicLicense={clinicLicense} displayContractNumber={displayContractNumber} todayRu={todayRu} qrPayload={qrPayload} doctorFullName={doctorFullName} patientName={patientName} patientBirthDate={patientBirthDate} patientId={patientId} patientPhone={displayPatientPhone} tier={tier} teethData={effectiveTeethData} plannedToothNumbers={plannedToothNumbers} />
 				{viewMode === "patient_friendly" ? (
-					<TreatmentRoadmapPrintSvg stages={roadmapStages} />
+					<TreatmentRoadmapPrintSvg
+						stages={roadmapStages}
+						formatAmount={(kop) => formatMinorDisplayMoney(kop, moneyOpts)}
+					/>
 				) : null}
-				<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} />
-				<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} />
+				<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} currencyCode={effectiveCurrency} locale={effectiveLocale} />
+				<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 				<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} />
 			</div>
 		</ResponsiveModalSurface>

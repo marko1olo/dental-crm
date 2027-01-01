@@ -460,6 +460,7 @@ export function useScheduleGridData({
       appointments,
       chairs: chairsToPass,
       doctors: staffList,
+      clinicTimezone: timezone,
       clinicStartHour: workingWindow.clinicStartHour,
       clinicEndHour: workingWindow.clinicEndHour,
     });
@@ -471,6 +472,7 @@ export function useScheduleGridData({
     effectiveChairs,
     dashboard?.clinicSettings?.staff,
     doctors,
+    timezone,
   ]);
 
 	const labOrderLookupMap = useMemo(

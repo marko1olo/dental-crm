@@ -402,7 +402,7 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(html122.includes(`data-testid="appointment-card-signals-row-${APPT_ID}"`), "122px card uses dedicated signals row");
 		assert.ok(html122.includes(`data-testid="appointment-allergy-badge-${APPT_ID}"`), "shows allergy chip");
 		assert.ok(html122.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "shows advance chip on PC");
-		assert.ok(html122.includes("+15") && html122.includes("000 ₽"), "renders formatted advance sum");
+		assert.ok(html122.replace(/[\u00a0\u202f]/g, " ").includes("+15 000 ₽"), "renders formatted advance sum");
 		assert.ok(!html122.includes(commentText), "hides clipped comment on 122px card with signals row");
 		assert.ok(html122.includes("py-1"), "uses compact py-1 budget so 4 rows fit inside 122px with zero clipped tooth badge above Оплатить");
 		assert.ok(html122.includes("h-[22px] min-h-[22px]"), "uses 22px status header row on 122px 4-row card to prevent vertical clipping");

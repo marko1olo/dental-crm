@@ -1,4 +1,7 @@
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Banknote, Check, CheckCircle2, CreditCard, Layers, Lightbulb, Plus, QrCode, Wallet } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import type { ConsumablesReconciliationResult } from "../../odontogram/treatmentEstimatorReconciler";
 import { DenteButton } from "../../ui";
@@ -13,6 +16,8 @@ export interface VisitBillingSummarySectionProps {
 	consumablesReconciliation?: ConsumablesReconciliationResult | undefined;
 	onAddAllUnbilledToBill?: (() => void) | undefined;
 	canUseChairsidePos?: boolean | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProps> = ({
@@ -25,7 +30,19 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 	consumablesReconciliation,
 	onAddAllUnbilledToBill,
 	canUseChairsidePos = true,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const depositLabel = formatMajorDisplayMoney(effectiveDepositRub, moneyOpts);
 	const displayAmount = isVisitPaid
 		? paidAmountRub || effectiveTotalDueRub
 		: effectiveTotalDueRub;
@@ -116,7 +133,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 						}`}
 						data-testid="chairside-total-due"
 					>
-						{`${displayAmount.toLocaleString("ru-RU")} ₽`}
+						{formatMajorDisplayMoney(displayAmount, moneyOpts)}
 					</span>
 				</div>
 			</div>
@@ -135,7 +152,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							</span>{" "}
 							<span className="text-[var(--ink)]">
 								{consumablesReconciliation.unbilledItems
-									.map((it) => `${it.matchedMarker} (${it.priceRub.toLocaleString("ru-RU")} ₽)`)
+									.map((it) => `${it.matchedMarker} (${formatMajorDisplayMoney(it.priceRub, moneyOpts)})`)
 									.join(", ")}
 							</span>
 						</div>
@@ -180,8 +197,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 					<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium">
 						<span>Способ оплаты у кресла:</span>
 						{effectiveDepositRub > 0 && (
-							<span className="text-[var(--ink)] font-semibold">
-								Аванс пациента: {effectiveDepositRub.toLocaleString("ru-RU")} ₽
+							<span className="text-[var(--ink)] font-semibold dente-money">
+								Аванс пациента: {depositLabel}
 							</span>
 						)}
 					</div>
@@ -234,14 +251,14 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							data-testid="chairside-pay-deposit-btn"
 							title={
 								effectiveDepositRub > 0
-									? `Списать с депозита пациента (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
-									: "Списание с депозита (на балансе 0 ₽)"
+									? `Списать с депозита пациента (${depositLabel})`
+									: `Списание с депозита (на балансе ${zeroLabel})`
 							}
 							leftIcon={<Wallet className="w-4 h-4 shrink-0" />}
 						>
 							<span>
 								{effectiveDepositRub > 0
-									? `Списать с депозита (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
+									? `Списать с депозита (${depositLabel})`
 									: "Списать с депозита"}
 							</span>
 						</DenteButton>

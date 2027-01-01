@@ -1,5 +1,8 @@
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney, getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import type { TreatmentPlanStage } from "./types";
 import { isMicroConsumable } from "./treatmentPlanConsumables";
 import { DenteButton } from "../ui/DenteButton";
@@ -10,11 +13,27 @@ export interface TreatmentPlanContractServicesTableProps {
 	readonly viewMode: "patient_friendly" | "official_appendix";
 	readonly showMicroConsumables: boolean;
 	readonly setShowMicroConsumables: React.Dispatch<React.SetStateAction<boolean>>;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractServicesTableProps> = ({
-	activeStages, allItemsCount, viewMode, showMicroConsumables, setShowMicroConsumables,
+	activeStages, allItemsCount, viewMode, showMicroConsumables, setShowMicroConsumables, currencyCode, locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const formatCellNumber = (amount: number): string =>
+		new Intl.NumberFormat(effectiveLocale, {
+			minimumFractionDigits: 0,
+			maximumFractionDigits: currencyMeta.displayFractionDigits,
+		}).format(Number.isFinite(amount) ? amount : 0);
 	let globalItemIndex = 1;
 
 	return (
@@ -43,9 +62,9 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-center w-12">Зуб</th>
 							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-left">{viewMode === "patient_friendly" ? "Медицинская услуга и применяемые материалы" : "Наименование медицинской услуги"}</th>
 							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-center w-10">Кол.</th>
-							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right w-20">Цена, ₽</th>
+							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right w-20">{`Цена, ${currencyMeta.symbol}`}</th>
 							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right w-16">Скидка</th>
-							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right w-20">Сумма, ₽</th>
+							<th className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right w-20">{`Сумма, ${currencyMeta.symbol}`}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -69,7 +88,7 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 												</span>
 											</div>
 										</td>
-										<td className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-900 whitespace-nowrap">{stage.totalRub.toLocaleString("ru-RU")} ₽</td>
+										<td className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right dente-money font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-900 whitespace-nowrap">{formatMajorDisplayMoney(stage.totalRub, moneyOpts)}</td>
 									</tr>
 									{displayItems.map((it) => (
 										<tr key={it.id} className="hover:bg-[var(--paper-soft)]/50 print:hover:bg-slate-50">
@@ -78,9 +97,9 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-center font-bold">{it.toothNumber ? `№${it.toothNumber}` : <span className="text-[var(--muted)] print:text-slate-400 font-normal">—</span>}</td>
 											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-[var(--ink)] print:text-slate-800"><div className="font-medium text-[var(--ink)] print:text-slate-900">{it.name}</div>{it.materials && <div className="text-[9px] text-[var(--muted)] print:text-slate-500 mt-0.5">Материал: {it.materials}</div>}</td>
 											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-center font-mono">{it.quantity}</td>
-											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right font-sans tabular-nums">{(it.unitPriceRub ?? it.priceRub ?? 0).toLocaleString("ru-RU")}</td>
-											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right font-sans tabular-nums text-[var(--muted)] print:text-slate-500">{it.discountRub > 0 ? <span className="text-emerald-600 dark:text-emerald-400 print:text-emerald-700">-{it.discountRub.toLocaleString("ru-RU")}</span> : <span className="text-[var(--muted)] print:text-slate-400">—</span>}</td>
-											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right font-sans tabular-nums font-semibold text-[var(--ink)] print:text-slate-900">{it.priceRub.toLocaleString("ru-RU")}</td>
+											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right dente-money font-sans tabular-nums">{formatCellNumber(it.unitPriceRub ?? it.priceRub ?? 0)}</td>
+											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right dente-money font-sans tabular-nums text-[var(--muted)] print:text-slate-500">{it.discountRub > 0 ? <span className="text-emerald-600 dark:text-emerald-400 print:text-emerald-700">−{formatCellNumber(it.discountRub)}</span> : <span className="text-[var(--muted)] print:text-slate-400">—</span>}</td>
+											<td className="border border-[var(--line)] print:border-slate-300 p-1 text-right dente-money font-sans tabular-nums font-semibold text-[var(--ink)] print:text-slate-900">{formatCellNumber(it.priceRub)}</td>
 										</tr>
 									))}
 									{!showMicroConsumables && microCount > 0 && (

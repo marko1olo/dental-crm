@@ -3,11 +3,14 @@ import { ShieldCheck } from "lucide-react";
 
 export interface ActPrintServicesTableWordsBannerProps {
 	readonly servicesInWords: string;
+	readonly showLegalWords?: boolean | undefined;
 }
 
 export const ActPrintServicesTableWordsBanner: React.FC<ActPrintServicesTableWordsBannerProps> = ({
 	servicesInWords,
+	showLegalWords = true,
 }) => {
+	if (!showLegalWords) return null;
 	return (
 		<div className="p-2.5 bg-slate-50 border-x border-b border-slate-300 text-xs text-slate-800 rounded-b-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div>

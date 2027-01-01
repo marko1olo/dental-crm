@@ -1,14 +1,28 @@
 import React from "react";
-import { formatMoneyExact } from "../treatmentPlanActFormatters.js";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMajorDisplayMoney, formatMinorDisplayMoney, getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import type { CompletedActProcedureItem, ActPalette } from "./types.js";
 
 export interface ActPrintServiceRowProps {
 	readonly item: CompletedActProcedureItem;
 	readonly index: number;
 	readonly palette: ActPalette;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export const ActPrintServiceRow: React.FC<ActPrintServiceRowProps> = ({ item, index, palette }) => {
+export const ActPrintServiceRow: React.FC<ActPrintServiceRowProps> = ({ item, index, palette, currencyCode, locale }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		displayFractionDigits: currencyMeta.displayFractionDigits,
+	};
+	const zeroExactLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	return (
 		<tr className="hover:bg-slate-50 transition-colors border-b border-slate-300 text-xs">
 			<td className="border border-slate-300 p-2 text-center text-slate-500 font-mono text-[11px]">
@@ -48,14 +62,14 @@ export const ActPrintServiceRow: React.FC<ActPrintServiceRowProps> = ({ item, in
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center font-mono font-bold">
 				{item.quantity}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-2)] print:text-slate-700">
-				{formatMoneyExact(item.unitPriceRub ?? item.priceRub ?? 0)}
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right dente-money font-sans tabular-nums text-[var(--ink-2)] print:text-slate-700">
+				{formatMajorDisplayMoney(item.unitPriceRub ?? item.priceRub ?? 0, moneyOpts)}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">
-				{item.discountRub > 0 ? `-${formatMoneyExact(item.discountRub)}` : "0,00 ₽"}
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right dente-money font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">
+				{item.discountRub > 0 ? `−${formatMajorDisplayMoney(item.discountRub, moneyOpts)}` : zeroExactLabel}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-950">
-				{formatMoneyExact(item.priceRub)}
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right dente-money font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-950">
+				{formatMajorDisplayMoney(item.priceRub, moneyOpts)}
 			</td>
 		</tr>
 	);

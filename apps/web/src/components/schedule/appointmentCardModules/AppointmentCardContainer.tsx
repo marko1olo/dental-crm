@@ -23,6 +23,8 @@ import { playIntercomChime } from "../../../lib/intercomSound";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { resolveRealVisitId } from "../../../lib/resolveRealVisitId";
 import { showToast } from "../../GlobalToast";
 
@@ -100,6 +102,12 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 	} = props;
 
 	const state = useAppointmentCardState(props);
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
 	const {
 		appointmentDoctor,
 		appointmentAssistant,
@@ -337,8 +345,8 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 									}`}
 								>
 									{patientBalance < 0
-										? `Долг: ${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`
-										: `Аванс: ${patientBalance.toLocaleString("ru-RU")} ₽`}
+										? `Долг: ${formatMajorDisplayMoney(Math.abs(patientBalance), moneyOpts)}`
+										: `Аванс: ${formatMajorDisplayMoney(patientBalance, moneyOpts)}`}
 								</span>
 							)}
 							{activeScheduleCollision && (

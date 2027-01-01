@@ -1,6 +1,9 @@
 import type { Appointment, AppointmentLabStatusInfo } from "@dental/shared";
 import { AlertTriangle, FileText, Globe, Repeat } from "lucide-react";
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteBadge, type DenteBadgeTone } from "../../ui";
 import { DentalToothIcon } from "../DentalToothIcon";
 import {
@@ -232,23 +235,32 @@ export const AppointmentAllergyChip: React.FC<AppointmentAllergyChipProps> = ({
 export interface AppointmentDebtChipProps {
 	readonly balanceRub: number;
 	readonly appointmentId: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const AppointmentDebtChip: React.FC<AppointmentDebtChipProps> = ({
 	balanceRub,
 	appointmentId,
+	currencyCode,
+	locale,
 }) => {
-	const absFormatted = Math.abs(balanceRub).toLocaleString("ru-RU");
+	const clinicLocale = useClinicLocale();
+	const absFormatted = formatMajorDisplayMoney(Math.abs(balanceRub), {
+		currencyCode: currencyCode ?? clinicLocale.currencyCode,
+		locale: locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale),
+		trimWholeFraction: true,
+	});
 	return (
 		<AppointmentCardChip
 			tone="neutral"
 			tabularNums
-			title={`Долг пациента: ${absFormatted} ₽`}
+			title={`Долг пациента: ${absFormatted}`}
 			testId={`appointment-debt-badge-${appointmentId}`}
 			wrapperClassName="shrink-0 whitespace-nowrap"
-			className="text-[var(--ink)] border-[var(--line-strong,var(--line))] no-underline shrink-0 whitespace-nowrap"
+			className="dente-money text-[var(--ink)] border-[var(--line-strong,var(--line))] no-underline shrink-0 whitespace-nowrap"
 		>
-			−{absFormatted} ₽
+			{`−${absFormatted}`}
 		</AppointmentCardChip>
 	);
 };
@@ -256,23 +268,32 @@ export const AppointmentDebtChip: React.FC<AppointmentDebtChipProps> = ({
 export interface AppointmentAdvanceChipProps {
 	readonly balanceRub: number;
 	readonly appointmentId: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const AppointmentAdvanceChip: React.FC<AppointmentAdvanceChipProps> = ({
 	balanceRub,
 	appointmentId,
+	currencyCode,
+	locale,
 }) => {
-	const absFormatted = Math.abs(balanceRub).toLocaleString("ru-RU");
+	const clinicLocale = useClinicLocale();
+	const absFormatted = formatMajorDisplayMoney(Math.abs(balanceRub), {
+		currencyCode: currencyCode ?? clinicLocale.currencyCode,
+		locale: locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale),
+		trimWholeFraction: true,
+	});
 	return (
 		<AppointmentCardChip
 			tone="success"
 			tabularNums
-			title={`Аванс пациента: ${absFormatted} ₽`}
+			title={`Аванс пациента: ${absFormatted}`}
 			testId={`appointment-advance-badge-${appointmentId}`}
 			wrapperClassName="shrink-0 whitespace-nowrap"
-			className="no-underline shrink-0 whitespace-nowrap"
+			className="dente-money no-underline shrink-0 whitespace-nowrap"
 		>
-			+{absFormatted} ₽
+			{`+${absFormatted}`}
 		</AppointmentCardChip>
 	);
 };
