@@ -11,7 +11,11 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B442` `4d62d01a86` ✅ + `B453` WT + `Audit25-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
+> - **✅ Закрыто в `Wave46`:** **`B445` (`68242e9c26`)** — строгий канал SMS-согласия; **`B452` (`89e69ff5b0`)** — `requireStaffToken: true` на `comms/bots/MAX/VK/WA/TG` closer (вебхуки сохранены).
+> - **🔴 Открыто из `Audit26-RO`:** `MarketingCampaignLaunchControls.tsx:48` (float `.toFixed(2) ₽` / `"ru-RU"` мимо `formatMinorMoney`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B442` `4d62d01a86` ✅ + `B453` WT + `Audit25-RO`):*
 > - **✅ Закрыто в `Wave45` (`B442` `4d62d01a86`):** `DECEASED` закрывает tasks/autopilot/outbox (`stopped_manual`/`skipped` по `CHECK`, батч `205`), `Retry-After` & TZ; **`telephonyPatientLookup.ts:194`** опровергнут `T.A.R.S.` (вызывает мн. ч. `findActivePatientsByPhoneInTx` `:83`, рекурсии не было!).
 > - **🟡 `communicationRoutes/**` (`allowClinicTokenWithoutStaff: true`):** в `HEAD = 58209cc9f0` `9/9` ещё `true`; в WT (**`B453`** в работе) **`4` закрыты (`false`)** (`chatUnlockHandlers`, `inboxOverviewHandlers`, `inboxSendHandlers`, `inboxThreadHandlers`) и **`5` остаются `true`** (`campaignConsentHandlers`, `templateRenderHandlers`, `chatLockHandlers`, `communicationTasksHandlers`, `messengerBridgeRoutes`).
 > - **🔴 Новое из `Audit25-RO` (`→ B451` WT):** `SettingsTelegramTab.tsx:39-41,66` создаёт module-scope `new QueryClient()` в обход `denteQueryClient` (риск утечки кэша при смене орг.) и зашивает `4 500 ₽` в `DEFAULT_TELEGRAM_PREVIEW_PATIENT:6-12`.

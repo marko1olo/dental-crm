@@ -1,7 +1,12 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> **Срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B375`, `B378`, `B381`, `B384`, `B385` ✅ поверх `Wave38`):**
+> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `Audit26-RO` `.low-spec-mode` / `ROT-SHOWCASE-DRIFT` / `dente-editorial-copy`):**
+> - **🔴 Пробои `.low-spec-mode` (`Audit26-RO`):** `hardwareSvgFilterSuppression.css:34-74` пропускает `<feConvolveMatrix>` и inline `style="filter: url(...)"` (`DirectRvgCaptureModal.tsx:69-74`, `HotFolderImageCanvas.tsx:196-205,227`); `Raster3dToothLayer.tsx:379` (`mixBlendMode: "screen"`) и `Tooth46AdvancedPathologyOverlay.tsx:39,45` (`multiply`) не проверяют `lowSpec`; `apps/web/index.html:103-109` проверяет `data-low-spec`/`data-perf`, но не `html.low-spec-mode`. **`[ПРОВЕРЕНО: ЧИСТО]`:** `hardwareBlurSuppression.css:6-68` глобально гасит `backdrop-filter`.
+> - **🔴 Анти-фантом и Dark Mode:** `LabPhotoExportDrawer.tsx:33,87,118` — предзаполненный комментарий «Фронтальная реставрация...» + light fallback `#f8fafc/#e2e8f0`.
+> - **📝 Оценки `dente-editorial-copy` (`Audit26-RO`):** `apps/website` **`8.4/10`**, `apps/web/index.html` **`7.5/10`** (убрать «современная»/«Автоматизация» + bootstrap `lang`/`dir`), `README.md` **`7.0/10`**, `docs/index.html` **`6.5/10`** (синхрон цифр и счётчиков ИИ в работе у `B456`).
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 92c845d5c4`, `DocsSync-Wave39` / `Batch392` — `B375`, `B378`, `B381`, `B384`, `B385` ✅ поверх `Wave38`):*
 > - **✅ `92c845d5c4` (`B385`, `16/16 mut`) · `feeb35900c` (`B384`, `12/12 mut`) · `25c52460bd` (`B381`, `12/12 mut`) · `8dc79e7f75` (`B378`, `12/12 mut`, `330/330 AA`) · `8cfe734b7c` (`B375`, `16/16 mut`):** **`bg-(rose|emerald|amber)-50` прод → `0/0`**, **`(emerald|rose|amber)-500/15` прод → `0/0`** (`schedule/` `13 → 0`), **`odontogram/` `var(--*,var(--*))` → `0/0`**, **`settings/` `500/(5|10|15)` `HEAD 1f/1h` (`WT 0/0`)**, `radiology/` `bg-zinc/cyan/purple` UI → `0` (`CbctTunerPlayground:115` `bg-zinc-700`, non-mounted `implantCorticalAndSleeveEngine:54`), `ctPlanning/*.css` (`0` hex в `8` ф., `2` Darkroom vars в `ctPlanningLayout:10,12`), `pricesServiceRows.css:28-36` `@layer components`, `chairsideObjectiveGrid.css` (`107L`).
 > - **📏 Обязательные AA/CSS-инварианты `Wave39`:**
 >   1. **Поверх `--primary` — `var(--primary-strong)`, а не `rgba(255,255,255,0.25)`:** белая альфа-пилюля поверх `--primary` падает до `3.37:1` — используй `var(--primary-strong)` + `var(--primary-fg)` (`>=7.27:1` в 11 темах; образец `VisitPlanStageHandoffChips.tsx:55-60`).

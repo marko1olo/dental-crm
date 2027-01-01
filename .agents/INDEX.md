@@ -7,6 +7,7 @@
 > 🚪 Корневой входной файл: **[AGENTS.md (Root)](file:///C:/Clinic_MVP/dental-crm/AGENTS.md)**  
 > ⚙️ **Шимы платформ:** **[GEMINI.md](file:///C:/Clinic_MVP/dental-crm/GEMINI.md)** | **[CLAUDE.md](file:///C:/Clinic_MVP/dental-crm/CLAUDE.md)**  
 > 📚 Портал документации docs/: **[docs/README.md](file:///C:/Clinic_MVP/dental-crm/docs/README.md)**  
+> ⚡ **Актуальный срез (`2027-01-01`, `HEAD = c84856343a`, `DocsSync-Wave46`):** `+7` коммитов в `main` (`B446`, `B441`, `B445`, `B447`, `B452`, `B440`, `B453`) + полный `Audit26-RO` (`60.8 KB / 299 L`, `ROT-MEM-LOWSPEC`, `ROT-I18N-BIDI-FLOAT`, `ROT-SHOWCASE-DRIFT`, `ROT-DUP-CYPHER`). Живой срез `allowClinicTokenWithoutStaff: true` non-test: **`HEAD = 101 ф. / 127 х.`**, **`WT = 20 ф. / 26 х.`**. Вершина DDL: **`0364`** (`47` top-level + `302` `_archive` = `349` SQL, `109` journal entries; следующий **`0365`**). В работе `WT`: `B449`, `B450`, `B451`, `B454..B460`, `Audit27-RO`. Подробности — [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).  
 
 ---
 

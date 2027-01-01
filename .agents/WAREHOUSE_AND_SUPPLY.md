@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B443` `58209cc9f0` ✅ + `Audit25-RO` `All-on-4` N+1):**
+> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
+> - **✅ Закрыто в `Wave46`:** **`B445` (`68242e9c26`)** — заблокирована фейк-оплата в `labComments`; **`B452` (`89e69ff5b0`)** — `requireStaffToken: true` на `12` модулях `inventory/`.
+> - **🔴 Открыто из `Audit26-RO`:** **`LabExchangeCadRevisionsPanel.tsx:86-93,152-164` + `useLabExchangeApi.ts:351-376`** — накопление multi-MB CAD `ObjectURL` (отзыв только при unmount), нет `AbortSignal` и `mounted`-гарда; `.toFixed(2) ₽` в печатных бланках `printDisposalAct.ts:79,82`, `printMaterialWaybill.ts:70`, `printMaterialWriteoffAct.ts:89,92` (перевести на `formatMinorMoney`).
+>
+> *Предыдущий срез синхронизации `2026-12-31` (`HEAD = 58209cc9f0`, `DocsSync-Wave45` — `B443` `58209cc9f0` ✅ + `Audit25-RO` `All-on-4` N+1):*
 > - **✅ Закрыто в `Wave45` (`B443` `58209cc9f0`, `37` ф., `4/4 mut`, `HEAD`):** выжжены фейковые дефолты `134°C`/`2.15`/`passed`/`АК-01` в СанПиН + PG18 fleet, waybill advisory lock & BigInt НДС, `outerTx` `storno EXISTS`, BOM non-returnable refund + DMS `guaranteeLetterId` fallback, `actionTaskMaterializer` `maxPerDomain` guard. **`DDL 0365+` из `B443`:** `stock_batches.expiration_date NULLABLE`, `lab_orders.treatment_item_id`.
 > - **🔴 Новое из `Audit25-RO` (`ROT-IMPLANT-ALLON4-98-SQL`, `→ B454`):** `deductImplantScrew.ts:108` + `fefoDeductionCore.ts:22,70,111` дают `28` SQL из `~94–98` (дубль `FOR UPDATE` на `inventory_items`, `5× clinicTimeZone`, повторный `SELECT stock_batches`) → группировать по `inventoryItemId` и передавать `clinicTz` (цель `<=30–35` SQL суммарно).
 >
