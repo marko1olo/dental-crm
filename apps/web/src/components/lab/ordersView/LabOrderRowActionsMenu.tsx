@@ -4,6 +4,8 @@ import {
 	ExternalLink, Link, MessageSquare, MoreVertical, Printer, RotateCcw,
 } from "lucide-react";
 import { DenteButton, DentePopover } from "../../ui/index.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { DentalLabOrderData } from "../labMath";
 import { is3DScanUrl } from "../LabAttachScanModal";
 
@@ -26,6 +28,11 @@ export interface LabOrderRowActionsMenuProps {
 }
 
 export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+	});
 	const {
 		order, isOpen, onToggle, onClose, onView3DScan, onPayFromCashbox,
 		onMarkInstalled, onAttach3DScan, onAttachBitePhoto, onTechnicianComment,
@@ -167,7 +174,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 						className="justify-start px-2.5 h-8 text-[11px]"
 						leftIcon={<AlertOctagon className="w-3.5 h-3.5" />}
 					>
-						Отправить на переделку (0 ₽)
+						{`Отправить на переделку (${zeroLabel})`}
 					</DenteButton>
 					<DenteButton
 						type="button"

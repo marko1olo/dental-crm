@@ -15,7 +15,9 @@
 import { FileCheck2 } from "lucide-react";
 import type React from "react";
 import { useId } from "react";
-import { DMS_INSURANCE_COMPANIES_CATALOG } from "@dental/shared";
+import { DMS_INSURANCE_COMPANIES_CATALOG, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney";
 import type { InsuranceContract } from "../insuranceContractsPanelData";
 import {
 	DenteButton,
@@ -44,6 +46,7 @@ export interface InsuranceContractModalProps {
 	setFormData: React.Dispatch<React.SetStateAction<ContractFormData>>;
 	onClose: () => void;
 	onSave: (e: React.FormEvent) => void;
+	currencyCode?: WorldCurrencyCode | undefined;
 }
 
 export const TOP_INSURERS_PRESETS = DMS_INSURANCE_COMPANIES_CATALOG.slice(0, 6).map((comp) => {
@@ -87,7 +90,10 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 	setFormData,
 	onClose,
 	onSave,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const currencyMeta = getCurrencyInputMeta(currencyCode ?? clinicLocale.currencyCode);
 	const formId = useId();
 
 	const coverageCategories: Array<{
@@ -195,14 +201,16 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 
 					<DenteInput
 						id="insurance-annual-limit"
-						label="Годовой лимит (₽)"
+						label={`Годовой лимит (${currencyMeta.symbol})`}
 						type="number"
 						min="0"
+						step={currencyMeta.step}
+						inputMode={currencyMeta.inputMode}
 						value={formData.annualLimitRub}
 						onChange={(e) =>
 							setFormData({ ...formData, annualLimitRub: e.target.value })
 						}
-						placeholder="100000"
+						placeholder={currencyMeta.placeholder}
 					/>
 				</div>
 

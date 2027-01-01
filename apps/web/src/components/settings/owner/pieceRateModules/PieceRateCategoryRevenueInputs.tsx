@@ -6,6 +6,9 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../../../i18n/formatDisplayMoney";
 import { StrictNumericDraftInput } from "../../StrictNumericDraftInput";
 
 export interface PieceRateCategoryRevenueInputsProps {
@@ -28,6 +31,7 @@ export interface PieceRateCategoryRevenueInputsProps {
 	readonly setHygieneRub: (val: number) => void;
 	readonly hygieneRatePct: number;
 	readonly setHygieneRatePct: (val: number) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 }
 
 export const PieceRateCategoryRevenueInputs: React.FC<PieceRateCategoryRevenueInputsProps> = ({
@@ -47,7 +51,11 @@ export const PieceRateCategoryRevenueInputs: React.FC<PieceRateCategoryRevenueIn
 	setHygieneRub,
 	hygieneRatePct,
 	setHygieneRatePct,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
 	const categories = [
 		{ label: "Терапия:", rub: therapyRub, setRub: setTherapyRub, rate: therapyRatePct, setRate: setTherapyRatePct },
 		{ label: "Ортопедия:", rub: orthopedicsRub, setRub: setOrthopedicsRub, rate: orthopedicsRatePct, setRate: setOrthopedicsRatePct },
@@ -67,9 +75,11 @@ export const PieceRateCategoryRevenueInputs: React.FC<PieceRateCategoryRevenueIn
 					<div className="col-span-5">
 						<StrictNumericDraftInput
 							mode="rubles"
+							currencyCode={effectiveCurrency}
 							value={c.rub}
 							onValidChange={c.setRub}
-							rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+							placeholder={currencyMeta.placeholder}
+							rightSlot={<span className="text-[10px] text-[var(--muted)]">{currencyMeta.symbol}</span>}
 							aria-label={`${c.label} выручка`}
 						/>
 					</div>

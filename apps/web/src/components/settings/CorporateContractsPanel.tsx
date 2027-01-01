@@ -11,9 +11,9 @@
 import {
 	basisPointsFromPercent,
 	formatDateRu,
-	formatKopecksToRub,
 	normalizeDateOnlyString,
 	type CreateCorporateContractInput,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -25,9 +25,14 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../GlobalToast";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
-	parseNonNegativeRublesDraft,
 	parseStrictFiniteNumber,
 	parseStrictKopecksBigInt,
 } from "../../utils/strictNumberParsing";
@@ -48,6 +53,7 @@ import {
 	DenteDateInput,
 	DenteEmptyState,
 	DenteInput,
+	DenteMoney,
 	DenteSelect,
 } from "../ui";
 
@@ -57,6 +63,8 @@ export interface CorporateContractsPanelProps {
 	readonly clinicTimezone?: string | null | undefined;
 	readonly initialContracts?: readonly CorporateContractDto[] | undefined;
 	readonly skipInitialFetch?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const ALLOWED_B2B_ROLES = new Set([
@@ -77,14 +85,14 @@ function canManageCorporateContracts(
 	return ALLOWED_B2B_ROLES.has(role.trim().toLowerCase());
 }
 
-function toSafeKopecks(val: number | string | null | undefined): number {
-	if (val === null || val === undefined || val === "") return 0;
+function toSafeKopecks(val: number | string | null | undefined): bigint | null {
+	if (val === null || val === undefined || val === "") return null;
 	const parsed = parseStrictKopecksBigInt(val);
 	if (parsed === null) {
 		clientLogger.warn("[CorporateContractsPanel] Некорректная сумма копеек в договоре", { rawValue: val });
-		return 0;
+		return null;
 	}
-	return Number(parsed);
+	return parsed;
 }
 
 export type ValidatedDateRangeResult =
@@ -135,9 +143,17 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 	clinicTimezone,
 	initialContracts,
 	skipInitialFetch = false,
+	currencyCode,
+	locale,
 }) => {
 	const capabilities = useClinicCapabilities();
 	const effectiveSolo = isSoloDoctorProp ?? capabilities.isSoloDoctor;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 
 	const [contracts, setContracts] = useState<readonly CorporateContractDto[]>(
 		initialContracts ?? [],
@@ -240,14 +256,14 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("Укажите долю компании от 0 до 100%, например 70 или 50,5.");
 			return;
 		}
-		const depositParsed = parseNonNegativeRublesDraft(depositRub);
+		const depositParsed = parseNonNegativeMajorDraft(depositRub, effectiveCurrency);
 		if (depositParsed.kind === "invalid") {
-			setFormError("Проверьте начальный депозит: введите сумму цифрами, например 100 000.");
+			setFormError(`Проверьте начальный депозит: введите сумму цифрами, например ${currencyMeta.example}.`);
 			return;
 		}
-		const employeeLimitParsed = parseNonNegativeRublesDraft(employeeLimitRub);
+		const employeeLimitParsed = parseNonNegativeMajorDraft(employeeLimitRub, effectiveCurrency);
 		if (employeeLimitParsed.kind === "invalid") {
-			setFormError("Проверьте лимит на сотрудника: введите сумму цифрами, например 25 000.");
+			setFormError(`Проверьте лимит на сотрудника: введите сумму цифрами, например ${currencyMeta.example}.`);
 			return;
 		}
 		setFormError(null);
@@ -256,9 +272,9 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			const payload: CreateCorporateContractInput = {
 				companyName: cleanName,
 				companyInn: cleanInn || null,
-				depositBalanceKopecks: depositParsed.kind === "valid" ? Number(depositParsed.kopecks) : 0,
+				depositBalanceKopecks: depositParsed.kind === "valid" ? Number(depositParsed.minorUnits) : 0,
 				defaultEmployeeLimitKopecks: employeeLimitParsed.kind === "valid"
-					? Number(employeeLimitParsed.kopecks)
+					? Number(employeeLimitParsed.minorUnits)
 					: null,
 				defaultCopayCompanyBps: basisPointsFromPercent(shareParsed),
 				validFrom: validPeriod.start,
@@ -288,9 +304,9 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("Выберите договор и укажите код карты сотрудника.");
 			return;
 		}
-		const memberLimitParsed = parseNonNegativeRublesDraft(memberLimitRub);
+		const memberLimitParsed = parseNonNegativeMajorDraft(memberLimitRub, effectiveCurrency);
 		if (memberLimitParsed.kind === "invalid") {
-			setFormError("Проверьте личный лимит: введите сумму цифрами, например 25 000.");
+			setFormError(`Проверьте личный лимит: введите сумму цифрами, например ${currencyMeta.example}.`);
 			return;
 		}
 		setFormError(null);
@@ -299,7 +315,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			await addCorporateContractMemberApi(selectedContractId, {
 				patientId: memberPatientId.trim(),
 				personalLimitKopecks: memberLimitParsed.kind === "valid"
-					? Number(memberLimitParsed.kopecks)
+					? Number(memberLimitParsed.minorUnits)
 					: null,
 				isActive: true,
 			});
@@ -319,10 +335,10 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 
 	const handleSettleCopay = async (event: React.FormEvent) => {
 		event.preventDefault();
-		const copayParsed = parseNonNegativeRublesDraft(copayAmountRub);
-		const amountKop = copayParsed.kind === "valid" ? Number(copayParsed.kopecks) : 0;
+		const copayParsed = parseNonNegativeMajorDraft(copayAmountRub, effectiveCurrency);
+		const amountKop = copayParsed.kind === "valid" ? Number(copayParsed.minorUnits) : 0;
 		if (!selectedContractId || !copayPatientId.trim() || copayParsed.kind !== "valid" || amountKop <= 0) {
-			setFormError("Выберите договор, сотрудника и введите сумму приёма цифрами больше 0 ₽.");
+			setFormError(`Выберите договор, сотрудника и введите сумму приёма цифрами больше ${zeroLabel}.`);
 			return;
 		}
 		setFormError(null);
@@ -444,20 +460,20 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 								placeholder="Например, 70"
 							/>
 							<DenteInput
-								label="Начальный депозит, ₽"
+								label={`Начальный депозит, ${currencyMeta.symbol}`}
 								type="text"
-								inputMode="decimal"
+								inputMode={currencyMeta.inputMode}
 								value={depositRub}
 								onChange={(e) => setDepositRub(e.target.value)}
-								placeholder="Например, 100 000"
+								placeholder={`Например, ${currencyMeta.example}`}
 							/>
 							<DenteInput
-								label="Лимит на сотрудника, ₽"
+								label={`Лимит на сотрудника, ${currencyMeta.symbol}`}
 								type="text"
-								inputMode="decimal"
+								inputMode={currencyMeta.inputMode}
 								value={employeeLimitRub}
 								onChange={(e) => setEmployeeLimitRub(e.target.value)}
-								placeholder="Например, 25 000"
+								placeholder={`Например, ${currencyMeta.example}`}
 							/>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								<DenteDateInput
@@ -577,9 +593,12 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 													Остаток депозита
 												</div>
 												<div className="dente-money font-sans tabular-nums text-sm font-semibold text-[var(--ink)]">
-													{formatKopecksToRub(
-														toSafeKopecks(contract.depositBalanceKopecks),
-													)}
+													<DenteMoney
+														kopecks={toSafeKopecks(contract.depositBalanceKopecks)}
+														currencyCode={effectiveCurrency}
+														locale={effectiveLocale}
+														size="sm"
+													/>
 												</div>
 											</div>
 											<DenteButton
@@ -613,9 +632,9 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 										placeholder="Вставьте идентификатор карты"
 									/>
 									<DenteInput
-										label="Личный лимит, ₽ (необязательно)"
+										label={`Личный лимит, ${currencyMeta.symbol} (необязательно)`}
 										type="text"
-										inputMode="decimal"
+										inputMode={currencyMeta.inputMode}
 										value={memberLimitRub}
 										onChange={(e) => setMemberLimitRub(e.target.value)}
 										placeholder="По условиям договора"
@@ -647,12 +666,12 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									/>
 									<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 										<DenteInput
-											label="Сумма приёма, ₽"
+											label={`Сумма приёма, ${currencyMeta.symbol}`}
 											type="text"
-											inputMode="decimal"
+											inputMode={currencyMeta.inputMode}
 											value={copayAmountRub}
 											onChange={(e) => setCopayAmountRub(e.target.value)}
-											placeholder="Например, 5 000"
+											placeholder={`Например, ${currencyMeta.example}`}
 										/>
 										<div className="flex flex-col gap-1.5">
 											<span className="text-xs font-medium text-[var(--ink-2)]">
@@ -691,8 +710,8 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									</DenteButton>
 									{lastCopayResult ? (
 										<p className="m-0 text-xs text-[var(--ink-muted)] dente-money font-sans tabular-nums">
-											Компания: {formatKopecksToRub(lastCopayResult.companyShareKopecks)} ·
-											Сотрудник: {formatKopecksToRub(lastCopayResult.employeeShareKopecks)}
+											Компания: {formatMinorDisplayMoney(lastCopayResult.companyShareKopecks, moneyOpts)} ·
+											Сотрудник: {formatMinorDisplayMoney(lastCopayResult.employeeShareKopecks, moneyOpts)}
 										</p>
 									) : null}
 								</form>
@@ -735,7 +754,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 											</div>
 											<div className="dente-money font-sans tabular-nums">
 												К оплате по акту:{" "}
-												{formatKopecksToRub(lastAct.totalB2bCoveredKopecks)}
+												{formatMinorDisplayMoney(lastAct.totalB2bCoveredKopecks, moneyOpts)}
 											</div>
 										</div>
 									) : null}

@@ -6,6 +6,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Printer, Truck } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import {
 	DenteButton,
 	DenteCheckbox,
@@ -19,7 +21,6 @@ import {
 	LOWER_JAW_TEETH,
 	UPPER_JAW_TEETH,
 	VITA_SHADES_SSOT,
-	formatKopecksToRubles,
 	formatRuDate,
 } from "./dentalLabCatalogData.js";
 import { VitaShadePicker } from "./VitaShadePicker";
@@ -135,12 +136,16 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 		return baseList;
 	}, [selectedShade]);
 
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = { currencyCode: clinicLocale.currencyCode, locale: clinicLocale.staffUiLocale };
+	const fmtMinor = (minor: number | bigint) => formatCompactMinorDisplayMoney(minor, moneyOpts);
+	const zeroLabel = fmtMinor(0n);
 	const teethSummary = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "Не выбраны";
 	const extrasSummaryParts = [
 		formatRuDate(effectiveDueDate),
 		isUrgent ? "Срочно" : null,
 		isWarrantyRework ? "Гарантия" : null,
-		formatKopecksToRubles(totalLabCostKopecks),
+		fmtMinor(totalLabCostKopecks),
 	].filter(Boolean);
 
 	return (
@@ -494,7 +499,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 											data-testid="lab-warranty-rework-checkbox"
 											checked={isWarrantyRework}
 											onCheckedChange={setIsWarrantyRework}
-											label={<span className="text-[var(--warning-ink,#b45309)]">Гарантия (0 ₽)</span>}
+											label={<span className="text-[var(--warning-ink,#b45309)]">{`Гарантия (${zeroLabel})`}</span>}
 										/>
 									)}
 								</div>
@@ -525,15 +530,15 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							<div className="bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg p-2.5 space-y-1 text-xs">
 								<div className="flex justify-between text-[var(--ink-muted)]">
 									<span>Себестоимость ({teethCount} ед.):</span>
-									<strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(totalLabCostKopecks)}</strong>
+									<strong className="text-[var(--ink)] dente-money">{fmtMinor(totalLabCostKopecks)}</strong>
 								</div>
 								<div className="flex justify-between text-[var(--ink-muted)]">
 									<span>Прайс пациенту:</span>
-									<strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(totalPatientPriceKopecks)}</strong>
+									<strong className="text-[var(--ink)] dente-money">{fmtMinor(totalPatientPriceKopecks)}</strong>
 								</div>
 								<div className="flex justify-between border-t border-[var(--line)] pt-1 text-[var(--primary-text)] font-semibold">
 									<span>Маржа клиники:</span>
-									<span className="dente-money">+{formatKopecksToRubles(netClinicRevenueKopecks)}</span>
+									<span className="dente-money">+{fmtMinor(netClinicRevenueKopecks)}</span>
 								</div>
 							</div>
 						</div>

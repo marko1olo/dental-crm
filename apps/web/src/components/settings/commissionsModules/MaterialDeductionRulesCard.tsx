@@ -10,9 +10,27 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { AlertCircle, Calculator, CheckCircle2, ShieldCheck } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 
-export const MaterialDeductionRulesCard: React.FC = () => {
+export interface MaterialDeductionRulesCardProps {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
+export const MaterialDeductionRulesCard: React.FC<MaterialDeductionRulesCardProps> = ({
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: currencyCode ?? clinicLocale.currencyCode,
+		locale: locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale),
+		trimWholeFraction: true,
+	};
+	const fmt = (major: number) => formatMajorDisplayMoney(major, moneyOpts);
 	return (
 		<div
 			className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] mb-4"
@@ -38,7 +56,7 @@ export const MaterialDeductionRulesCard: React.FC = () => {
 						</p>
 					</div>
 					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-xs text-[var(--ink-muted)]">
-						Пример: Коронка 25 000 ₽ − ЗТЛ 6 000 ₽ = База 19 000 ₽. Гонорар 22% = 4 180 ₽.
+						{`Пример: Коронка ${fmt(25000)} − ЗТЛ ${fmt(6000)} = База ${fmt(19000)}. Гонорар 22% = ${fmt(4180)}.`}
 					</div>
 				</div>
 

@@ -7,6 +7,9 @@
 
 import { Edit2, FileCheck2, Trash2 } from "lucide-react";
 import type React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type {
 	GuaranteeLetterSummary,
 	InsuranceContract,
@@ -18,6 +21,8 @@ interface InsuranceContractCardProps {
 	guaranteeLetters: GuaranteeLetterSummary[];
 	onEdit: (contract: InsuranceContract) => void;
 	onDeactivate: (contract: InsuranceContract) => void;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
@@ -25,7 +30,12 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 	guaranteeLetters,
 	onEdit,
 	onDeactivate,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const franchiseVal = contract.patientFranchisePct ?? 0;
 	const attachedLetters = guaranteeLetters.filter(
 		(l) =>
@@ -107,7 +117,11 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 							<p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
 								Лимит:{" "}
 								<strong style={{ color: "var(--ink)" }}>
-									{contract.annualLimitRub.toLocaleString("ru-RU")} ₽
+									{formatMajorDisplayMoney(contract.annualLimitRub, {
+										currencyCode: effectiveCurrency,
+										locale: effectiveLocale,
+										trimWholeFraction: true,
+									})}
 								</strong>
 							</p>
 						)}

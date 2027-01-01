@@ -1,5 +1,7 @@
 import React from "react";
 import { Check, CheckCircle2, ChevronRight, RotateCcw, Sparkles } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui/index.js";
 import type { DentalLabOrderData } from "../../labMath";
 
@@ -14,6 +16,11 @@ export interface MobileSheetStatusButtonsProps {
 export function MobileSheetStatusButtons({
 	order, currentStatus, onStatusChange, onReclamation, onClose,
 }: MobileSheetStatusButtonsProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+	});
 	const orderId = order.id;
 
 	return (
@@ -68,7 +75,7 @@ export function MobileSheetStatusButtons({
 				>
 					<div className="flex items-center gap-2.5">
 						<RotateCcw size={18} className="text-[var(--danger)]" />
-						<span>Отправить на переделку (0 ₽)</span>
+						<span>{`Отправить на переделку (${zeroLabel})`}</span>
 					</div>
 					<ChevronRight size={16} className="text-[var(--ink-muted)]" />
 				</DenteButton>

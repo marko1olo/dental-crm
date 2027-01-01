@@ -4,7 +4,11 @@ import { AlertTriangle, Check, ChevronRight, Clock, Phone } from "lucide-react";
 import type { DentalLabOrderData } from "../labMath";
 import { formatLabConstructionTitle } from "../../../pages/LabOrdersPage";
 import { SHADE_SWATCH_MAP } from "../labMath";
-import { money } from "../../../AppHelpers";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatCompactMinorDisplayMoney,
+	formatMajorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney";
 import { formatLabOrderDisplayNumber } from "../ordersView/constants";
 import { formatMobileDeadlineAndTimer, getOrderStageIndex, MOBILE_LAB_STAGES } from "./mobileLabTimelineHelpers";
 
@@ -14,6 +18,13 @@ export interface MobileLabOrderCardProps {
 }
 
 export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, moneyOpts);
 	const orderNum = formatLabOrderDisplayNumber(order);
 	const toothList = order.toothFdi
 		? order.toothFdi.split(/[,\s;]+/).map((s) => s.trim()).filter(Boolean)
@@ -119,7 +130,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 					<span>{deadline.text}</span>
 				</div>
 				<div className="dente-money flex items-center gap-1.5 font-sans tabular-nums font-bold text-xs">
-					{isWarranty ? <span className="text-[var(--ok-fg)]">0 ₽ (Гарантия)</span> : order.priceRub != null ? <span className="text-[var(--ink)]">{money(order.priceRub)}</span> : <span className="text-[var(--muted)]">—</span>}
+					{isWarranty ? <span className="text-[var(--ok-fg)]">{`${zeroLabel} (Гарантия)`}</span> : order.priceRub != null ? <span className="text-[var(--ink)]">{formatMajorDisplayMoney(Number(order.priceRub), moneyOpts)}</span> : <span className="text-[var(--muted)]">—</span>}
 					<ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
 				</div>
 			</div>

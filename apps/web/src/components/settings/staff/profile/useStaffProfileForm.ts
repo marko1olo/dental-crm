@@ -120,7 +120,7 @@ export function useStaffProfileForm(
 		}
 		const parsedBaseSalary = parseStrictRublesInput(baseSalaryRub);
 		if (parsedBaseSalary === null || parsedBaseSalary < 0) {
-			showToast("Проверьте окладную часть: введите сумму цифрами от 0 ₽", "warning");
+			showToast("Проверьте окладную часть: введите неотрицательную сумму цифрами", "warning");
 			return;
 		}
 		const parsedCommissionPct = parseStrictFiniteNumber(commissionPct);

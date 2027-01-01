@@ -75,6 +75,6 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		dueDate: new Date(Date.now() + 3 * 86400000).toISOString(),
 		priceRub: 0,
 		isWarrantyRework: true,
-		clinicalNotes: "Переделка по гарантии клиники — для пациента 0 ₽.",
+		clinicalNotes: "Переделка по гарантии клиники — бесплатно для пациента.",
 	},
 ];

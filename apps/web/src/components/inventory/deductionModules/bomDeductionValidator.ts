@@ -10,8 +10,9 @@
 import {
 	calculateProcedureDeductionSummary,
 	type DeductionSummaryResult,
-	formatInventoryQuantityWithUnitRu,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { formatMajorStringDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 
 export interface OverdraftItemAlert {
 	readonly itemName: string;
@@ -57,6 +58,8 @@ export function validateDeductionBalances(
 		readonly visitId: string;
 		readonly visitNumber?: string | undefined;
 		readonly totalCostPriceRub?: string | undefined;
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
 	},
 ): DeductionValidationSummary {
 	const overdraftItems: OverdraftItemAlert[] = [];
@@ -84,7 +87,11 @@ export function validateDeductionBalances(
 		toastMessage = `Недостаточно остатков на складе — списание прошло в минус. ${overdraftNotice} (${overdraftItems.length} поз., накладная в пути). Приём сохранён.`;
 	} else {
 		toastType = "success";
-		toastMessage = `Автосписание расходников: ${deductedItems.length} поз. по нормам процедур списано со склада (${meta.totalCostPriceRub || "0 ₽"}).`;
+		const trimmedCost = meta.totalCostPriceRub?.trim();
+		const costSuffix = trimmedCost
+			? ` (${formatMajorStringDisplayMoney(trimmedCost, { currencyCode: meta.currencyCode, locale: meta.locale })})`
+			: "";
+		toastMessage = `Автосписание расходников: ${deductedItems.length} поз. по нормам процедур списано со склада${costSuffix}.`;
 	}
 
 	// Calculate deterministic SSOT reconciliation summary

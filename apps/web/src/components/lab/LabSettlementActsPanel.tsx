@@ -1,12 +1,14 @@
 /**
  * LabSettlementActsPanel.tsx — Быстрая сверка и оплата актов ЗТЛ в 1 действие.
  *
- * Все суммы в целых копейках (<DenteMoney />). Пустые строки 0 ₽ скрыты по умолчанию.
+ * Все суммы в целых копейках (<DenteMoney />). Пустые строки скрыты по умолчанию.
  */
 
 import React, { useMemo, useState } from "react";
 import { CreditCard, FilePlus2, RefreshCw } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	DenteBadge,
@@ -126,6 +128,7 @@ export interface LabSettlementActsPanelProps {
 export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 	initialShowZeroActs = false,
 }) => {
+	const clinicLocale = useClinicLocale();
 	const [periodYm, setPeriodYm] = useState<string>(() => currentPeriodYm());
 	const [selectedPartnerId, setSelectedPartnerId] = useState<string>("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -198,7 +201,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 				reconcileAct: (input) => reconcileMutation.mutateAsync(input),
 			});
 		} catch (err: unknown) {
-			setActionError(err instanceof Error ? err.message : "Не удалось провести оплату по акту");
+			setActionError(err instanceof Error ? err.message : "Не удалось оплатить акт");
 		} finally {
 			setPayingActId(null);
 		}
@@ -286,7 +289,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 								data-testid={`btn-quick-pay-act-${row.id}`}
 								className="border-[var(--primary)]/40 text-[var(--primary-text)] font-semibold"
 							>
-								Провести оплату
+								Оплатить акт
 							</DenteButton>
 						)}
 					</div>
@@ -443,7 +446,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 												data-testid={`btn-quick-pay-act-mobile-${row.id}`}
 												className="min-h-[44px] border-[var(--primary)]/40 text-[var(--primary-text)] font-semibold"
 											>
-												Провести оплату
+												Оплатить акт
 											</DenteButton>
 										)}
 									</div>
@@ -462,7 +465,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 									className="text-xs text-[var(--ink-muted)]"
 								>
 									{showZeroActs
-										? "Скрыть пустые акты (0 ₽)"
+										? `Скрыть пустые акты (${formatCompactMinorDisplayMoney(0n, { currencyCode: clinicLocale.currencyCode, locale: clinicLocale.staffUiLocale })})`
 										: `Показать пустые акты без начислений (${zeroActsCount})`}
 								</DenteButton>
 							</div>

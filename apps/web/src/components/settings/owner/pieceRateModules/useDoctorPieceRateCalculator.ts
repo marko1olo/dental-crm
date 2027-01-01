@@ -10,11 +10,11 @@ import { showToast } from "../../../GlobalToast";
 import { copyToClinicClipboard } from "../../../ui";
 import {
 	calculateDoctorPieceRatePayout,
-	formatKopecksToRublesDisplay,
 	rublesToKopecks,
 	type DoctorCategoryPerformanceInput,
 	type DoctorPieceRatePayoutResult,
 } from "@dental/shared";
+import { formatMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 
 /** Рубли из полей ввода → целые копейки канонично (неконечные → 0, отрицательные зажимаются в 0). */
 function rublesToNonNegativeKopecks(rub: number): number {
@@ -82,7 +82,7 @@ export function useDoctorPieceRateCalculator() {
 	};
 
 	const handleCopyReport = () => {
-		const fmt = formatKopecksToRublesDisplay;
+		const fmt = (minor: number | bigint) => formatMinorDisplayMoney(minor);
 		const reportText = [
 			"=== РАСЧЁТ СДЕЛЬНОЙ ОПЛАТЫ ТРУДА ВРАЧА ===",
 			`Общая выручка: ${fmt(calculation.totalRevenueKopecks)}`,

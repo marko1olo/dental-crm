@@ -1,4 +1,5 @@
-import { formatKopecksToRub, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { formatCompactMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
@@ -49,7 +50,8 @@ export async function executeLabPayFromCashbox(
 	const paymentAmountKopecks = costKopecks !== undefined && costKopecks > 0 ? costKopecks : 0;
 
 	if (paymentAmountKopecks <= 0) {
-		const errMsg = "Себестоимость наряда ЗТЛ не определена или равна 0 ₽. Проверьте конструкцию перед оплатой технику.";
+		const zeroLabel = formatCompactMinorDisplayMoney(0n);
+		const errMsg = `Себестоимость наряда ЗТЛ не определена или равна ${zeroLabel}. Проверьте конструкцию перед оплатой технику.`;
 		showToast(errMsg, "error");
 		throw new Error(errMsg);
 	}
@@ -82,7 +84,7 @@ export async function executeLabPayFromCashbox(
 		showToast(errMsg, "error");
 		throw new Error(errMsg);
 	}
-	const formattedCost = formatKopecksToRub(BigInt(paymentAmountKopecks));
-	showToast(`Наряд ЗТЛ успешно оплачен из кассы (${formattedCost})`, "success");
+	const formattedCost = formatCompactMinorDisplayMoney(BigInt(paymentAmountKopecks));
+	showToast(`Наряд ЗТЛ оплачен из кассы (${formattedCost})`, "success");
 	void fetchOrders();
 }

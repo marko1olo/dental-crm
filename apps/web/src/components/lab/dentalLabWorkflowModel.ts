@@ -369,7 +369,7 @@ export function sendOrderToWarrantyRework(
 
 	const liabilityLabelRu =
 		warrantyLiabilityType === "lab_defect"
-			? "Брак ЗТЛ (переделка за счет лаборатории 0 ₽)"
+			? "Брак ЗТЛ (переделка за счёт лаборатории, бесплатно)"
 			: "Гарантийные обязательства клиники";
 
 	const reworkNote = `Гарантийная переделка [${liabilityLabelRu}] (исходный наряд № ${order.orderNumber}): ${reworkReason}`;

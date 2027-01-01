@@ -54,7 +54,7 @@ export function calculateZtlWageFinancials(params: CalculateZtlFinancialsParams)
 		if (liabilityType === "lab_defect") {
 			effectiveZtlCostKop = 0;
 			warrantyLiabilityKopecks = 0;
-			liabilityLabelRu = "Брак ЗТЛ (переделка за счет лаборатории 0 ₽)";
+			liabilityLabelRu = "Брак ЗТЛ (переделка за счёт лаборатории, бесплатно)";
 		}
 
 		const clinicMarginKopecks = effectiveZtlCostKop === 0 ? 0 : -effectiveZtlCostKop;

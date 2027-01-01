@@ -10,7 +10,9 @@
 
 import React from "react";
 import { Building2, DollarSign, Stethoscope } from "lucide-react";
-import type { StaffRole, ClinicBranch, Chair } from "@dental/shared";
+import type { StaffRole, ClinicBranch, Chair, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import { DenteButton, DenteCheckbox, DenteSelect } from "../ui";
 import { StrictNumericDraftInput } from "./StrictNumericDraftInput";
 import { openSettingsSection } from "./settingsDeepLink";
@@ -60,6 +62,7 @@ export interface StaffProfilePayrollSectionProps {
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
 	readonly onOpenFinanceCommissions?: (() => void) | undefined;
 	readonly onPayrollFieldErrorChange?: ((field: string, hasError: boolean) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 }
 
 export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProps> = ({
@@ -86,7 +89,11 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 	activeTabMobile,
 	onOpenFinanceCommissions,
 	onPayrollFieldErrorChange,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
 	return (
 		<div
 			className={`staff-profile-column ${
@@ -227,12 +234,13 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 				<div className="grid grid-cols-2 gap-2">
 					<StrictNumericDraftInput
 						id="staff-salary-rub"
-						label="Окладная часть (₽)"
+						label={`Окладная часть (${currencyMeta.symbol})`}
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={baseSalaryRub}
 						onValidChange={setBaseSalaryRub}
 						onValidationChange={(hasErr) => onPayrollFieldErrorChange?.("baseSalaryRub", hasErr)}
-						placeholder="50 000"
+						placeholder={currencyMeta.example}
 					/>
 					<StrictNumericDraftInput
 						id="staff-commission-pct"

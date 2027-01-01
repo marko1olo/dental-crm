@@ -116,12 +116,12 @@ export function processPartialDeliveryAndRework(params: PartialDeliveryParams): 
 		isWarrantyRework: true,
 		reworkReason: reworkReason || "Гарантийная доработка одиночной единицы",
 		warrantyLiabilityType: liabilityType,
-		clinicalNotes: `• ГАРАНТИЙНАЯ ПЕРЕДЕЛКА ЕДИНИЦЫ (0 ₽ ДЛЯ ПАЦИЕНТА)\n• Исходный наряд ЗТЛ: № ${order.orderNumber ?? "—"}\n• Зубы на доработку: [${reworkTeeth.join(", ")}]\n• Причина рекламации: ${reworkReason || "Коррекция прилегания/окклюзии/оттенка"}\n• Тип ответственности: ${liabilityType === "lab_defect" ? "Брак ЗТЛ (0 ₽)" : "Гарантия клиники"}`,
+		clinicalNotes: `• ГАРАНТИЙНАЯ ПЕРЕДЕЛКА ЕДИНИЦЫ (БЕСПЛАТНО ДЛЯ ПАЦИЕНТА)\n• Исходный наряд ЗТЛ: № ${order.orderNumber ?? "—"}\n• Зубы на доработку: [${reworkTeeth.join(", ")}]\n• Причина рекламации: ${reworkReason || "Коррекция прилегания/окклюзии/оттенка"}\n• Тип ответственности: ${liabilityType === "lab_defect" ? "Брак ЗТЛ (за счёт лаборатории)" : "Гарантия клиники"}`,
 		createdAt: now,
 		updatedAt: now,
 	};
 
-	const summaryRu = `Частичная приемка оформлена: наряд № ${order.orderNumber ?? "—"}, зубы ${readyTeeth.join(", ")} готовы к примерке/фиксации, зуб(ы) ${reworkTeeth.join(", ")} направлены на гарантийную переделку (0 ₽ для пациента).`;
+	const summaryRu = `Частичная приемка оформлена: наряд № ${order.orderNumber ?? "—"}, зубы ${readyTeeth.join(", ")} готовы к примерке/фиксации, зуб(ы) ${reworkTeeth.join(", ")} направлены на гарантийную переделку (бесплатно для пациента).`;
 
 	return { deliveredOrder, reworkOrder, summaryRu, summaryMessageRu: summaryRu };
 }

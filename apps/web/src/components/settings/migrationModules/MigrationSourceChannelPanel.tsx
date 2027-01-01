@@ -19,6 +19,7 @@ import {
 	Image as ImageIcon,
 } from "lucide-react";
 import React, { useMemo, useState } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import {
 	DenteBadge,
 	DenteButton,
@@ -149,6 +150,7 @@ export function MigrationSourceChannelPanel({
 	onClearDicomInspect,
 	hasRestoredBundle = false,
 }: MigrationSourceChannelPanelProps): React.ReactElement {
+	const clinicLocale = useClinicLocale();
 	const [cloudVendorId, setCloudVendorId] = useState<string>("yclients");
 	const [cloudEndpoint, setCloudEndpoint] = useState<string>("");
 	const [cloudToken, setCloudToken] = useState<string>("");
@@ -214,7 +216,7 @@ export function MigrationSourceChannelPanel({
 					<span className="tabular-nums">
 						{`Последняя дозагрузка: ${watermarkSummary.formattedDate} · таблиц: ${watermarkSummary.tablesCount}`}
 						{watermarkSummary.syncedRows > 0
-							? ` · строк: ${watermarkSummary.syncedRows.toLocaleString("ru-RU")}`
+							? ` · строк: ${new Intl.NumberFormat(clinicLocale.staffUiLocale).format(watermarkSummary.syncedRows)}`
 							: ""}
 					</span>
 				</div>

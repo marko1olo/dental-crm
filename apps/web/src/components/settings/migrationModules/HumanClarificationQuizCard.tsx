@@ -11,6 +11,7 @@ import type {
 } from "@dental/shared";
 import { Eye, EyeOff, HelpCircle, SlidersHorizontal, Sparkles } from "lucide-react";
 import React, { useState } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import {
 	DenteBadge,
 	DenteButton,
@@ -50,6 +51,7 @@ export function HumanClarificationQuizCard({
 	onOpenExpert,
 	onSkipToAutopilot,
 }: HumanClarificationQuizCardProps): React.ReactElement {
+	const clinicLocale = useClinicLocale();
 	const [showFullRows, setShowFullRows] = useState(false);
 
 	const card: ClarificationQuestionCard | undefined =
@@ -116,7 +118,7 @@ export function HumanClarificationQuizCard({
 							Вопрос {answeredCount + 1} из {totalCount}
 						</DenteBadge>
 						<DenteBadge tone="neutral">
-							Строк: {card.impactRowsCount.toLocaleString("ru-RU")}
+							Строк: {new Intl.NumberFormat(clinicLocale.staffUiLocale).format(card.impactRowsCount)}
 						</DenteBadge>
 					</div>
 				}

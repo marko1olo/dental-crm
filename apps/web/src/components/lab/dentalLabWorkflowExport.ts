@@ -4,7 +4,12 @@
  * Канонический экспорт и печать наряда ЗТЛ по Мандатам 8b, 8e.
  */
 
-import { escapeCsvCell, escapeHtml, generateQrCodeSvg as sharedGenerateQrCodeSvg } from "@dental/shared";
+import { escapeCsvCell, escapeHtml, generateQrCodeSvg as sharedGenerateQrCodeSvg, type WorldCurrencyCode } from "@dental/shared";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../i18n/formatDisplayMoney";
 import { generateBarcodeSvg as canonicalCode128BarcodeSvg } from "./labMath";
 import type { DentalLabWorkflowOrder } from "./dentalLabWorkflowModel";
 import {
@@ -184,8 +189,23 @@ export function renderSignaturesSection(order: DentalLabWorkflowOrder): string {
 	</div>`;
 }
 
+export interface DentalLabExportCurrencyOptions {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
 // ─── 4. FULL A4 BLANK GENERATION ───────────────────────────────────────────────
-export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder): string {
+export function generateDentalLabOrderA4PrintBlank(
+	order: DentalLabWorkflowOrder,
+	options?: DentalLabExportCurrencyOptions,
+): string {
+	const moneyOpts = {
+		currencyCode: options?.currencyCode,
+		locale: options?.locale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
+	const fmtMajor = (amount: number) => formatMajorDisplayMoney(amount, moneyOpts);
 	const preset = ORTHOPEDIC_WORK_TYPES[order.workTypeId] || ORTHOPEDIC_WORK_TYPES.crown_emax;
 	const stage = LAB_WORKFLOW_STATUSES[order.currentStage] || LAB_WORKFLOW_STATUSES.draft;
 	const teethFormatted = order.selectedTeeth.length > 0 ? [...order.selectedTeeth].sort((a, b) => a - b).join(", ") : "Не указаны";
@@ -199,7 +219,7 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 	<table class="header-table">
 		<tr>
 			<td style="vertical-align: middle;">
-				<h1 class="title">Наряд-заказ № ${escapeHtml(order.orderNumber)} ${order.isWarrantyRework ? '<span style="color: #f43f5e; font-size: 12px; background: #ffe4e6; border: 1px solid #f43f5e; border-radius: 4px; padding: 2px 8px; vertical-align: middle; margin-left: 8px;">ГАРАНТИЙНАЯ ПЕРЕДЕЛКА (0 ₽)</span>' : ''}</h1>
+				<h1 class="title">Наряд-заказ № ${escapeHtml(order.orderNumber)} ${order.isWarrantyRework ? `<span style="color: #f43f5e; font-size: 12px; background: #ffe4e6; border: 1px solid #f43f5e; border-radius: 4px; padding: 2px 8px; vertical-align: middle; margin-left: 8px;">ГАРАНТИЙНАЯ ПЕРЕДЕЛКА (${escapeHtml(zeroLabel)})</span>` : ''}</h1>
 				<p class="subtitle">${[order.clinicName.trim() ? escapeHtml(order.clinicName.trim()) : "", order.labName.trim() ? `Зуботехническая лаборатория «${escapeHtml(order.labName.trim())}»` : ""].filter(Boolean).join(" • ")}</p>
 			</td>
 			<td style="text-align: right; vertical-align: middle;">${barcodeSvg}</td>
@@ -208,7 +228,7 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 	${order.isWarrantyRework ? `<div class="box" style="background: #fff1f2; border: 1px solid #fecdd3; margin-bottom: 6px;">
 		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Основание переделки:</span> <span class="value" style="color: #9f1239;">${escapeHtml(order.reworkReason || "Гарантийная рекламация: скол облицовки / коррекция прилегания")}</span></div>
 		${order.originalOrderNumber ? `<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Исходный наряд-заказ:</span> <span class="value">№ ${escapeHtml(order.originalOrderNumber)}</span></div>` : ""}
-		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Стоимость для пациента:</span> <span class="value" style="color: #15803d; font-weight: 800;">0 ₽ (БЕЗУСЛОВНАЯ ГАРАНТИЯ КЛИНИКИ)</span></div>
+		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Стоимость для пациента:</span> <span class="value" style="color: #15803d; font-weight: 800;">${escapeHtml(zeroLabel)} (БЕЗУСЛОВНАЯ ГАРАНТИЯ КЛИНИКИ)</span></div>
 	</div>` : ""}
 	<div class="grid-2">
 		<div class="col">
@@ -229,7 +249,7 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 		<div class="status-cell ${order.currentStage === "sent_to_lab" ? "active" : ""}">2. Отправлено в ЗТЛ</div>
 		<div class="status-cell ${order.currentStage === "fitting_scheduled" ? "active" : ""}">3. Примерка (${escapeHtml(order.fittingDate ? formatRussianDate(order.fittingDate) : "Дата")})</div>
 		<div class="status-cell ${order.currentStage === "installed_completed" ? "active" : ""}">4. Сдано пациенту</div>
-		<div class="status-cell ${order.currentStage === "warranty_rework" ? "active" : ""}" style="${order.currentStage === "warranty_rework" ? "background: #f43f5e; color: #ffffff;" : ""}">5. Гарантия (0 ₽)</div>
+		<div class="status-cell ${order.currentStage === "warranty_rework" ? "active" : ""}" style="${order.currentStage === "warranty_rework" ? "background: #f43f5e; color: #ffffff;" : ""}">5. Гарантия (${escapeHtml(zeroLabel)})</div>
 	</div>
 	<div class="section-title">1. Зубная формула и локализация протезирования (FDI)</div>
 	<div class="teeth-block">${odontogramSvg}<p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700;">Выбранные зубы: ${escapeHtml(teethFormatted)} (всего единиц: ${escapeHtml(order.financials.unitsCount)})</p></div>
@@ -252,9 +272,9 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 	<div class="section-title">${hasImplants ? "6" : "5"}. Взаиморасчеты и финансовый контроль</div>
 	<div class="grid-2">
 		<div class="col">
-			<div class="data-row"><span class="label">Стоимость для пациента:</span> <span class="value" ${order.isWarrantyRework ? 'style="color: #15803d; font-weight: 800;"' : ''}>${escapeHtml(order.financials.patientPriceTotalRub.toLocaleString("ru-RU"))} ₽ ${order.isWarrantyRework ? '(0 ₽ гарантия)' : ''}</span></div>
-			<div class="data-row"><span class="label">Себестоимость ЗТЛ:</span> <span class="value">${escapeHtml(order.financials.labCostTotalRub.toLocaleString("ru-RU"))} ₽</span></div>
-			<div class="data-row"><span class="label">Маржа клиники:</span> <span class="value" style="color: var(--primary);">${escapeHtml(order.financials.clinicGrossMarginRub.toLocaleString("ru-RU"))} ₽ (${escapeHtml(order.financials.grossMarginPercent)}%)</span></div>
+			<div class="data-row"><span class="label">Стоимость для пациента:</span> <span class="value" ${order.isWarrantyRework ? 'style="color: #15803d; font-weight: 800;"' : ''}>${escapeHtml(fmtMajor(order.financials.patientPriceTotalRub))} ${order.isWarrantyRework ? `(${escapeHtml(zeroLabel)} гарантия)` : ''}</span></div>
+			<div class="data-row"><span class="label">Себестоимость ЗТЛ:</span> <span class="value">${escapeHtml(fmtMajor(order.financials.labCostTotalRub))}</span></div>
+			<div class="data-row"><span class="label">Маржа клиники:</span> <span class="value" style="color: var(--primary);">${escapeHtml(fmtMajor(order.financials.clinicGrossMarginRub))} (${escapeHtml(order.financials.grossMarginPercent)}%)</span></div>
 		</div>
 		<div class="col" style="text-align: right;">${qrSvg}</div>
 	</div>
@@ -263,13 +283,18 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 }
 
 // ─── 5. CSV EXPORT ─────────────────────────────────────────────────────────────
-export function exportDentalLabOrdersToCsv(orders: readonly DentalLabWorkflowOrder[]): string {
+export function exportDentalLabOrdersToCsv(
+	orders: readonly DentalLabWorkflowOrder[],
+	options?: DentalLabExportCurrencyOptions,
+): string {
+	const currencyMeta = getCurrencyInputMeta(options?.currencyCode);
+	const unitSuffix = `(${currencyMeta.currencyCode})`;
 	const headers = [
 		"Номер наряда", "Пациент", "№ Медкарты", "Врач-ортопед", "Лаборатория", "Вид конструкции",
 		"Зубы", "Кол-во единиц", "Оттенок (VITA)", "Оттенок культи (ND)", "Текущий статус",
 		"Дата наряда", "План готовности ЗТЛ", "Дата примерки", "ID Приема", "Статус дедлайна",
-		"Задержка ЗТЛ (Alert)", "Стоимость пациента (руб)", "Себестоимость ЗТЛ (руб)",
-		"Маржа клиники (руб)", "ЗП врача (руб)", "Платформа имплантата", "Тип абатмента",
+		"Задержка ЗТЛ (Alert)", `Стоимость пациента ${unitSuffix}`, `Себестоимость ЗТЛ ${unitSuffix}`,
+		`Маржа клиники ${unitSuffix}`, `ЗП врача ${unitSuffix}`, "Платформа имплантата", "Тип абатмента",
 		"Тип фиксации", "Технологический этап ЗТЛ", "Примечания",
 	];
 

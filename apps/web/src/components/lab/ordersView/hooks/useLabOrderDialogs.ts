@@ -1,3 +1,4 @@
+import { formatCompactMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import type { DentalLabOrderData } from "../../labMath";
 import { formatLabOrderCode } from "../constants";
 
@@ -53,10 +54,11 @@ export function createReclamationPrompt(
 	onSubmit: (reason: string) => Promise<void> | void,
 ) {
 	const orderLabel = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
+	const zeroLabel = formatCompactMinorDisplayMoney(0n);
 	return {
-		title: `Рекламация / Гарантийная переделка (0 ₽) · ${orderLabel}`,
-		description: "Укажите причину рекламации. Для пациента переделка бесплатна (0 ₽). Наряд передается технику без создания дубликата пациента.",
-		submitLabel: "Оформить рекламацию (0 ₽)",
+		title: `Рекламация / Гарантийная переделка (${zeroLabel}) · ${orderLabel}`,
+		description: `Укажите причину рекламации. Для пациента переделка бесплатна (${zeroLabel}). Наряд передается технику без создания дубликата пациента.`,
+		submitLabel: `Оформить рекламацию (${zeroLabel})`,
 		submitVariant: "danger" as const,
 		multiline: true,
 		placeholder: "Причина брака или рекламации...",

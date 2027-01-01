@@ -7,11 +7,12 @@
 
 import React from "react";
 import { Box, Check, MoreHorizontal, Phone, Printer } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatCompactMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DentePopover } from "../../ui/index.js";
 import { useAppStore } from "../../../store/appStore.js";
 import {
 	CANONICAL_LAB_STAGES,
-	formatKopecksToRubles,
 	formatRuDate,
 	getMaterialMeta,
 	getStageMeta,
@@ -72,6 +73,9 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 	clinicTimezone,
 	referenceDate,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = { currencyCode: clinicLocale.currencyCode, locale: clinicLocale.staffUiLocale };
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, moneyOpts);
 	const storeClinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 	const effectiveClinicTimezone = clinicTimezone ?? storeClinicTimezone;
 	const stageMeta = getStageMeta(ord.stage);
@@ -97,7 +101,7 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 					)}
 					{(ord.isWarranty || ord.isWarrantyRework) && (
 						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warn-border)] shrink-0">
-							Гарантия (0 ₽)
+							{`Гарантия (${zeroLabel})`}
 						</span>
 					)}
 					<span className="text-xs text-[var(--ink-muted)] truncate">{ord.laboratoryName}</span>
@@ -152,7 +156,7 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 						Срок: {ord.dueDate ? formatRuDate(ord.dueDate, effectiveClinicTimezone) : "—"} {overdue && "(Просрочен)"}
 					</span>
 					<span className="text-[var(--ink-muted)] whitespace-nowrap">
-						Себестоимость: <strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(ord.labCostKopecks)}</strong>
+						Себестоимость: <strong className="text-[var(--ink)] dente-money">{formatCompactMinorDisplayMoney(ord.labCostKopecks, moneyOpts)}</strong>
 					</span>
 				</div>
 

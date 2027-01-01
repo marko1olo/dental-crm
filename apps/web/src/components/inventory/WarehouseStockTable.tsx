@@ -8,7 +8,12 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { formatKopecksRu, rublesToKopecks } from "@dental/shared";
+import { multiplyKopecksFractional, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import {
+	formatCompactMinorDisplayMoney,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
 import {
 	AlertTriangle,
 	Edit2,
@@ -101,8 +106,10 @@ export interface WarehouseStockTableProps {
 	onOpenWaybills?: (() => void) | undefined;
 	onOpenShiftDeduction?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
-	className?: string | undefined;
-	hideInternalToolbar?: boolean | undefined;
+	readonly className?: string | undefined;
+	readonly hideInternalToolbar?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const INVENTORY_TOOLBAR_DENSITY_CLASS = "min-h-[36px] h-9";
@@ -141,7 +148,13 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 	onRetry,
 	className = "",
 	hideInternalToolbar = false,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
 	const [localSearch, setLocalSearch] = useState("");
 	const [activeCategory, setActiveCategory] = useState<string>("all");
 	const [batchTrackingModalOpen, setBatchTrackingModalOpen] = useState(false);
@@ -197,19 +210,22 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 		let total = items.length;
 		let overdraft = 0;
 		let low = 0;
-		let totalKopecks = 0;
+		let totalKopecks = 0n;
 		for (const it of items) {
-			const qty = Number(it.stockQuantity ?? it.currentStock ?? it.currentQty ?? 0);
+			const qty = parseStrictFiniteNumber(it.stockQuantity ?? it.currentStock ?? it.currentQty) ?? 0;
 			const min = resolveItemMinStock(it);
-			const costRub = Number(it.averageCostRub ?? it.unitCostRub ?? 0);
+			const rawCost = it.averageCostRub ?? it.unitCostRub;
 			if (qty < 0) overdraft++;
 			else if (qty > 0 && min !== null && min > 0 && qty <= min) low++;
-			if (qty > 0 && Number.isFinite(costRub)) {
-				totalKopecks += Math.round(qty * rublesToKopecks(costRub));
+			if (qty > 0 && rawCost !== null && rawCost !== undefined) {
+				const parsedCost = parseNonNegativeMajorDraft(String(rawCost), effectiveCurrency);
+				if (parsedCost.kind === "valid" && parsedCost.minorUnits <= BigInt(Number.MAX_SAFE_INTEGER)) {
+					totalKopecks += BigInt(multiplyKopecksFractional(Number(parsedCost.minorUnits), qty));
+				}
 			}
 		}
 		return { total, overdraft, low, totalKopecks };
-	}, [items]);
+	}, [items, effectiveCurrency]);
 
 	const mappedInventoryItems = useMemo<readonly InventoryItem[]>(
 		() => items.map((it) => inventoryItemFromServer(it)),
@@ -361,7 +377,11 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
 					const isOverdraft = qty < 0;
 					const formattedName = formatInventoryMaterialName(item.name);
-					const unitCostKopecks = item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null;
+					const parsedUnitCost =
+						item.unitCostRub !== null && item.unitCostRub !== undefined
+							? parseNonNegativeMajorDraft(String(item.unitCostRub), effectiveCurrency)
+							: ({ kind: "empty" } as const);
+					const unitCostKopecks = parsedUnitCost.kind === "valid" ? parsedUnitCost.minorUnits : null;
 
 					return (
 						<div className="inline-flex items-center gap-2 justify-end whitespace-nowrap w-full">
@@ -369,7 +389,12 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								className="inline-flex justify-end min-w-[78px] shrink-0"
 								title="Себестоимость за единицу"
 							>
-								<DenteMoney kopecks={unitCostKopecks} size="xs" />
+								<DenteMoney
+									kopecks={unitCostKopecks}
+									currencyCode={effectiveCurrency}
+									locale={effectiveLocale}
+									size="xs"
+								/>
 							</span>
 							<DenteButton
 								variant="secondary"
@@ -403,7 +428,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				},
 			},
 		],
-		[onCreateDisposalAct, onDeductItem],
+		[onCreateDisposalAct, onDeductItem, effectiveCurrency, effectiveLocale],
 	);
 
 	if (isLoading && items.length === 0) {
@@ -438,7 +463,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Оценка остатка</span>
 					<span className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{formatKopecksRu(stats.totalKopecks).replace(/,00(?=\u00a0?₽)/, "")}
+						{formatCompactMinorDisplayMoney(stats.totalKopecks, moneyOpts)}
 					</span>
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">

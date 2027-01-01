@@ -8,7 +8,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Edit3, History, PackagePlus, Plus, RefreshCw, Save, X } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney";
 import { formatKopecksForInput } from "../../../utils/strictNumberParsing";
 import {
 	createLabOrderEventApi,
@@ -103,17 +108,24 @@ function formatLabMilestoneLabel(code: string): string {
 	return MILESTONE_LABELS[normalized] ?? "Обновление по наряду";
 }
 
-function parsePositiveRublesToKopecks(raw: string): number {
-	const cleaned = raw.replace(/\s+/g, "").replace(",", ".").trim();
-	if (!cleaned) return 0;
-	const num = Number(cleaned);
-	if (!Number.isFinite(num) || num <= 0) return 0;
-	return rublesToKopecks(num);
+function parsePositiveMajorToMinor(
+	raw: string,
+	currencyCode: Parameters<typeof parseNonNegativeMajorDraft>[1],
+): number {
+	const parsed = parseNonNegativeMajorDraft(raw, currencyCode);
+	if (parsed.kind !== "valid" || parsed.minorUnits <= 0n) return 0;
+	if (parsed.minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) return 0;
+	return Number(parsed.minorUnits);
 }
 
 export function LabOrderDetailsAndEventsPanel({
 	order,
 }: LabOrderDetailsAndEventsPanelProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = clinicLocale.currencyCode;
+	const effectiveLocale = clinicLocale.staffUiLocale;
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
 	const orderId = order.id ?? "";
 	const isServerOrder = UUID_REGEX.test(orderId);
 
@@ -202,7 +214,7 @@ export function LabOrderDetailsAndEventsPanel({
 			showToast("Укажите корректный номер зуба (11–85).", "error");
 			return;
 		}
-		const priceKopecks = parsePositiveRublesToKopecks(newPriceRub);
+		const priceKopecks = parsePositiveMajorToMinor(newPriceRub, effectiveCurrency);
 		setIsSavingItem(true);
 		try {
 			const trimmedShade = newShade.trim();
@@ -226,7 +238,7 @@ export function LabOrderDetailsAndEventsPanel({
 
 	const handleSaveEditItem = async (itemId: string) => {
 		if (!isServerOrder) return;
-		const priceKopecks = parsePositiveRublesToKopecks(editPriceRub);
+		const priceKopecks = parsePositiveMajorToMinor(editPriceRub, effectiveCurrency);
 		setBusyItemId(itemId);
 		try {
 			const updated = await updateLabOrderItemApi(orderId, itemId, {
@@ -376,10 +388,12 @@ export function LabOrderDetailsAndEventsPanel({
 							<DenteInput
 								type="number"
 								min="0"
+								step={currencyMeta.step}
+								inputMode={currencyMeta.inputMode}
 								value={newPriceRub}
 								onChange={(e) => setNewPriceRub(e.target.value)}
-								placeholder="Цена, ₽"
-								aria-label="Стоимость позиции в рублях"
+								placeholder={`Цена, ${currencyMeta.symbol}`}
+								aria-label={`Стоимость позиции (${currencyMeta.symbol})`}
 								data-testid="input-lab-item-price"
 								className="font-mono tabular-nums text-xs"
 							/>
@@ -460,9 +474,11 @@ export function LabOrderDetailsAndEventsPanel({
 												<DenteInput
 													type="number"
 													min="0"
+													step={currencyMeta.step}
+													inputMode={currencyMeta.inputMode}
 													value={editPriceRub}
 													onChange={(e) => setEditPriceRub(e.target.value)}
-													placeholder="Цена, ₽"
+													placeholder={`Цена, ${currencyMeta.symbol}`}
 													aria-label="Новая цена позиции"
 													containerClassName="w-28"
 													className="font-mono text-xs"
@@ -490,7 +506,7 @@ export function LabOrderDetailsAndEventsPanel({
 											<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 												<span>Оттенок: <strong className="text-[var(--ink)]">{item.shadeFinal}</strong></span>
 												<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
-													{formatKopecksToRub(kop)}
+													{formatMinorDisplayMoney(kop, moneyOpts)}
 												</span>
 											</div>
 										)}
@@ -634,12 +650,12 @@ export function LabOrderDetailsAndEventsPanel({
 									)}
 								</div>
 								<span className="text-xs font-mono text-[var(--ink-muted)] shrink-0">
-									{new Date(ev.createdAt).toLocaleString("ru-RU", {
+									{new Intl.DateTimeFormat(effectiveLocale, {
 										day: "2-digit",
 										month: "2-digit",
 										hour: "2-digit",
 										minute: "2-digit",
-									})}
+									}).format(new Date(ev.createdAt))}
 								</span>
 							</div>
 						))}

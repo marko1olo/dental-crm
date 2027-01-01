@@ -1,7 +1,10 @@
 import React from "react";
 import { AlertOctagon, Box, Calendar, CheckCircle2 } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
-import { money } from "../../../AppHelpers";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatCompactMinorDisplayMoney,
+	formatMajorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney";
 import type { DentalLabOrderData } from "../DentalLabStudioModal";
 import { formatLabConstructionTitle } from "../dentalLabDefinitions";
 import { is3DScanUrl } from "../LabAttachScanModal";
@@ -16,6 +19,13 @@ export function LabOrderCardDetails({
 	order,
 	clinicTimezone,
 }: LabOrderCardDetailsProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, moneyOpts);
 	const construction = order.constructionType || order.workType;
 	const is3DScan = Boolean(order.attachedImageUrl && is3DScanUrl(order.attachedImageUrl));
 	const isPaid = Boolean(order.paidFromCashOperationId);
@@ -66,9 +76,9 @@ export function LabOrderCardDetails({
 				</div>
 				<div className="dente-money font-extrabold font-sans tabular-nums text-[var(--ink)] text-sm shrink-0">
 					{typeof order.priceKopecks === "number" && order.priceKopecks > 0
-						? formatKopecksToRub(order.priceKopecks).replace(/,00(?=\u00a0?₽)/, "")
+						? formatCompactMinorDisplayMoney(order.priceKopecks, moneyOpts)
 						: typeof order.priceRub === "number" && order.priceRub > 0
-							? money(order.priceRub)
+							? formatMajorDisplayMoney(order.priceRub, moneyOpts)
 							: "—"}
 				</div>
 			</div>
@@ -88,7 +98,7 @@ export function LabOrderCardDetails({
 					)}
 					{order.isWarrantyRework && (
 						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-line)] flex items-center gap-1">
-							<AlertOctagon className="w-3 h-3" /> Переделка по гарантии 0 ₽
+							<AlertOctagon className="w-3 h-3" /> {`Переделка по гарантии ${zeroLabel}`}
 						</span>
 					)}
 				</div>

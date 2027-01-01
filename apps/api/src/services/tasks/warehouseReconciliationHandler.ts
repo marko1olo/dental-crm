@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { formatShortEntityCode, isValidUuid } from "@dental/shared";
-import { withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { reverseVisitConsumablesTx } from "../../routes/inventory/storno/stornoOperationHandlers.js";
@@ -10,6 +12,29 @@ const logger = createApiLogger("warehouseReconciliationHandler");
 
 export const WAREHOUSE_QUEUE_NAME = "warehouse" as const;
 export const WAREHOUSE_MANUAL_RECONCILIATION_TASK = "warehouse_manual_reconciliation" as const;
+
+export const WAREHOUSE_RECONCILIATION_MULTI_CHAIR_ROLES: readonly string[] = [
+	"senior_nurse",
+	"senior_admin",
+	"manager",
+	"owner",
+];
+
+export const WAREHOUSE_RECONCILIATION_SOLO_ROLES: readonly string[] = ["doctor"];
+
+/**
+ * Resolves `targetRoles` for `sanpin_inventory` manual reconciliation alerts.
+ * Matches `patientBillingAndClinicOpsTools.ts` `resolveAlertVisibilityPolicy`:
+ * in `solo_doctor` mode, `["doctor"]` is visible to both `doctor` and `owner`.
+ * Unknown/missing clinicMode fails closed to multi-chair stewardship roles.
+ */
+export function resolveWarehouseReconciliationTargetRoles(
+	clinicMode: string | null | undefined,
+): readonly string[] {
+	return clinicMode === "solo_doctor"
+		? WAREHOUSE_RECONCILIATION_SOLO_ROLES
+		: WAREHOUSE_RECONCILIATION_MULTI_CHAIR_ROLES;
+}
 
 export interface WarehouseReconciliationResult {
 	readonly status: "reconciled" | "already_processed" | "escalated_manual_alert" | "skipped_invalid_payload";
@@ -123,7 +148,16 @@ export async function handleWarehouseManualReconciliationJob(
 			: new Error(retryErrorText || "Warehouse reconciliation retry failed");
 	}
 
-	// Final attempt exhausted: escalate cleanly into proactive_clinical_alerts so head nurse / admin reconciles stock.
+	// Final attempt exhausted: escalate cleanly into proactive_clinical_alerts scoped by clinicMode roles.
+	const [orgRow] = await withTenantReadCtx(orgId, async (tx) =>
+		tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1),
+	);
+	const targetRoles = [...resolveWarehouseReconciliationTargetRoles(orgRow?.clinicMode)];
+
 	await upsertProactiveClinicalAlerts(orgId, [
 		{
 			organizationId: orgId,
@@ -135,6 +169,8 @@ export async function handleWarehouseManualReconciliationJob(
 			message: `Не удалось автоматически вернуть расходники по визиту ${formatShortEntityCode(visitId, 8)} (${reason}). ${retryErrorText || originalErrorMessage}`.trim(),
 			payloadJson: {
 				kind: "warehouse_manual_reconciliation",
+				targetRoles,
+				canCloseShiftWithoutBlocking: true,
 				jobId: job.id,
 				visitId,
 				invoiceId,

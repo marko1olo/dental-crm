@@ -27,7 +27,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 					type="tel"
 					inputMode="tel"
 					maxLength={80}
-					placeholder="+7..."
+					placeholder="С кодом страны"
 					aria-label={`Телефон сотрудника ${fullName}`}
 					value={draftValue}
 					onChange={(e) => onChangeDraft(e.target.value)}

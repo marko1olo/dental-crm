@@ -1,6 +1,11 @@
 import { Box, CheckCircle2, FileDown, Printer, Zap } from "lucide-react";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { escapeCsvCell, generateUuidV7, kopecksToRubles, multiplyKopecksFractional, rublesToKopecks } from "@dental/shared";
+import { escapeCsvCell, generateUuidV7, kopecksToRubles, multiplyKopecksFractional, rublesToKopecks, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
 import {
 	extractErrorMessageFromPayload,
 	unwrapApiEnvelope,
@@ -8,7 +13,6 @@ import {
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
-	parseNonNegativeRublesDraft,
 	parseStrictFiniteNumber,
 	parseStrictKopecksBigInt,
 	parseStrictRublesToKopecks,
@@ -90,6 +94,8 @@ export interface InboundWaybillModalProps {
 	readonly onInvoicePosted?: ((doc: unknown) => void | Promise<void>) | undefined;
 	readonly onWaybillPosted?: ((doc: unknown) => void | Promise<void>) | undefined;
 	readonly getHeaders?: ((extra?: Record<string, string> | undefined) => Record<string, string>) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
@@ -194,7 +200,13 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	onInvoicePosted,
 	onWaybillPosted,
 	getHeaders,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
 	const defaultId = useId();
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicPrintMeta = resolveInventoryClinicPrintMeta();
@@ -315,14 +327,14 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 
 	const handleCreateNewCatalogItem = () => {
 		if (!newItemName.trim()) return;
-		const parsedCost = parseNonNegativeRublesDraft(newItemCost);
+		const parsedCost = parseNonNegativeMajorDraft(newItemCost, effectiveCurrency);
 		if (parsedCost.kind === "invalid") {
-			setNewItemCostError("Укажите цену цифрами, например 1 500 или 250,50");
+			setNewItemCostError(`Укажите цену цифрами, например ${currencyMeta.example}`);
 			return;
 		}
 		setNewItemCostError(null);
-		const costKopecks = parsedCost.kind === "valid" ? Number(parsedCost.kopecks) : 0;
-		const costRub = parsedCost.kind === "valid" ? parsedCost.rubles : 0;
+		const costKopecks = parsedCost.kind === "valid" ? Number(parsedCost.minorUnits) : 0;
+		const costRub = parsedCost.kind === "valid" ? parsedCost.majorAmount : 0;
 		setLines((prev) => [
 			...prev,
 			{
@@ -400,7 +412,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	};
 
 	const handleExportCsv = () => {
-		const headers = ["Наименование", "Количество", "Ед. изм.", "Цена (руб.)", "Сумма (руб.)", "Партия", "Срок годности"];
+		const headers = ["Наименование", "Количество", "Ед. изм.", `Цена (${currencyMeta.symbol})`, `Сумма (${currencyMeta.symbol})`, "Партия", "Срок годности"];
 		const csvCell = (val: string | number | null | undefined) => escapeCsvCell(val, { delimiter: ";" });
 		const rows = lines.map((l) => [
 			csvCell(l.name || ""),
@@ -513,7 +525,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				<div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full">
 					<div className="flex items-center gap-2 flex-wrap shrink-0">
 						<span className="text-sm font-medium text-[var(--ink-muted)]">Итого по накладной:</span>
-						<DenteMoney kopecks={totalKopecks} size="md" />
+						<DenteMoney kopecks={totalKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" />
 						<DenteButton
 							variant="secondary"
 							size="md"
@@ -645,8 +657,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 							<div className="flex items-start gap-2">
 								<DenteInput
 									type="text"
-									inputMode="decimal"
-									placeholder="Цена ₽"
+									inputMode={currencyMeta.inputMode}
+									placeholder={`Цена ${currencyMeta.symbol}`}
 									value={newItemCost}
 									error={newItemCostError ?? undefined}
 									onChange={(e) => {
@@ -669,6 +681,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					onRemoveLine={handleRemoveLine}
 					onUpdateLine={handleUpdateLine}
 					datalistId={`cat-items-${defaultId}`}
+					currencyCode={effectiveCurrency}
+					locale={effectiveLocale}
 				/>
 			</div>
 		</ResponsiveModalSurface>

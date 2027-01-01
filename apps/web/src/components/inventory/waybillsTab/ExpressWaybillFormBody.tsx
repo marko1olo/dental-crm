@@ -1,4 +1,7 @@
 import type React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import { getCanonicalDentalSuppliers } from "../acceptanceWaybillsEngine.js";
 import { DenteDateInput, DenteInput, DenteSelect } from "../../ui/index.js";
 
@@ -8,6 +11,7 @@ export interface ExpressWaybillFormBodyProps {
 	readonly receiptDate: string;
 	readonly amountRub: string;
 	readonly amountError?: string | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly onSupplierIdChange: (id: string) => void;
 	readonly onWaybillNumChange: (num: string) => void;
 	readonly onReceiptDateChange: (date: string) => void;
@@ -20,11 +24,14 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 	receiptDate,
 	amountRub,
 	amountError,
+	currencyCode,
 	onSupplierIdChange,
 	onWaybillNumChange,
 	onReceiptDateChange,
 	onAmountRubChange,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const currencyMeta = getCurrencyInputMeta(currencyCode ?? clinicLocale.currencyCode);
 	const suppliers = getCanonicalDentalSuppliers();
 	return (
 	<div className="flex flex-col gap-4 text-xs">
@@ -87,18 +94,18 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 				htmlFor="express-wb-amount-input"
 				className="block font-medium text-[var(--ink-muted)] mb-1.5"
 			>
-				Итоговая сумма, ₽
+				{`Итоговая сумма, ${currencyMeta.symbol}`}
 			</label>
 			<DenteInput
 				id="express-wb-amount-input"
 				type="text"
-				inputMode="decimal"
+				inputMode={currencyMeta.inputMode}
 				autoComplete="off"
 				aria-label="Итоговая сумма"
 				value={amountRub}
 				error={amountError ?? undefined}
 				onChange={(e) => onAmountRubChange(e.target.value)}
-				placeholder="45 000"
+				placeholder={currencyMeta.example}
 				className="font-semibold tabular-nums bg-[var(--paper)] text-[var(--ink)]"
 				data-testid="express-wb-amount"
 			/>

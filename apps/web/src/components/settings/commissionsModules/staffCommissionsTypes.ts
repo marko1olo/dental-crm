@@ -17,7 +17,9 @@
  * - Чистые стили без хардкода цветов (CSS-токены var(--paper), var(--ink)).
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks, type WorldCurrencyCode } from "@dental/shared";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 
 export interface CommissionRate {
 	readonly userId: string;
@@ -140,7 +142,7 @@ export const STAFF_ROLE_BENCHMARKS: readonly StaffRoleBenchmark[] = [
 		roleKey: "assistant",
 		title: "Ассистент врача",
 		payModel: "Почасовая / За визит",
-		typicalRate: "450–600 ₽/ч или 400 ₽/визит",
+		typicalRate: "Почасовая или фикс. за визит",
 		note: "Фиксируется в графике смен или чекауте визита",
 	},
 	{
@@ -154,10 +156,37 @@ export const STAFF_ROLE_BENCHMARKS: readonly StaffRoleBenchmark[] = [
 		roleKey: "receptionist",
 		title: "Администратор клиники",
 		payModel: "Оклад + KPI конверсии",
-		typicalRate: "35 000–55 000 ₽ + 2–5%",
+		typicalRate: "Оклад + 2–5%",
 		note: "Премия за первичную запись и отсутствие пропущенных звонков",
 	},
 ];
+
+export function getStaffRoleBenchmarks(
+	currencyCode?: WorldCurrencyCode | undefined,
+	locale?: string | undefined,
+): readonly StaffRoleBenchmark[] {
+	const moneyOpts = {
+		currencyCode: currencyCode ?? activeStaffUiLocaleState.currencyCode,
+		locale: locale ?? (currencyCode ? undefined : activeStaffUiLocaleState.current),
+		trimWholeFraction: true,
+	};
+	const fmt = (major: number) => formatMajorDisplayMoney(major, moneyOpts);
+	return STAFF_ROLE_BENCHMARKS.map((item) => {
+		if (item.roleKey === "assistant") {
+			return {
+				...item,
+				typicalRate: `${fmt(450)}–${fmt(600)}/ч или ${fmt(400)}/визит`,
+			};
+		}
+		if (item.roleKey === "receptionist") {
+			return {
+				...item,
+				typicalRate: `${fmt(35000)}–${fmt(55000)} + 2–5%`,
+			};
+		}
+		return item;
+	});
+}
 
 /** Преобразует ответ сервера в текст ошибки */
 export function serverMessageOf(payload: unknown): string | null {
@@ -179,21 +208,23 @@ export function parseCommissionInput(raw: string): number | null {
 }
 
 /** Форматирует процент для отображения */
-export function percentLabel(pct: string | number): string {
+export function percentLabel(pct: string | number, locale?: string | undefined): string {
 	const n = typeof pct === "number" ? pct : Number(pct);
 	if (!Number.isFinite(n)) return String(pct);
-	return `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} %`;
+	const resolvedLocale = locale ?? activeStaffUiLocaleState.current;
+	return `${new Intl.NumberFormat(resolvedLocale, { maximumFractionDigits: 2 }).format(n)} %`;
 }
 
 /** Форматирует дату начала действия ставки */
-export function formatEffectiveFrom(iso: string): string {
+export function formatEffectiveFrom(iso: string, locale?: string | undefined): string {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleDateString("ru-RU", {
+	const resolvedLocale = locale ?? activeStaffUiLocaleState.current;
+	return new Intl.DateTimeFormat(resolvedLocale, {
 		day: "numeric",
 		month: "long",
 		year: "numeric",
-	});
+	}).format(d);
 }
 
 /** Проверяет, является ли роль клинической (врач, главврач, владелец) */

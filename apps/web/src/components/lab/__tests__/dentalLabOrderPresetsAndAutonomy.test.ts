@@ -15,8 +15,8 @@ import {
 	createDoctorClinicalOverride,
 } from "../dentalLabFinancialGateEngine";
 import { rublesToKopecks } from "@dental/shared";
-describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Mandates 8e, 8k)", () => {
-	test("Пресет 1: «Циркониевая коронка на свой зуб — стандарт» (5 дней, 24 000 ₽ / 7 500 ₽)", () => {
+describe("DentalLabOrderModal — 4 Canonical Express Prosthetics Presets (Mandates 8e, 8k, Day-1 zero phantom prices)", () => {
+	test("Пресет 1: «Циркониевая коронка на свой зуб — стандарт» (5 дней, без фантомной цены на Дне 1)", () => {
 		const p = EXPRESS_PRESET_ZIRCONIA_CROWN;
 		assert.equal(p.materialId, "zirconia_multilayer");
 		assert.equal(p.constructionType, "single_crown");
@@ -27,10 +27,12 @@ describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Manda
 		assert.equal(p.surfaceTexture, "natural_anatomy");
 		assert.equal(p.impressionType, "a_silicone");
 		assert.equal(p.workingDays, 5);
-		assert.equal(p.priceRub, 24000);
-		assert.equal(p.labCostRub, 7500);
+		assert.equal(p.priceRub, null);
+		assert.equal(p.labCostRub, null);
+		assert.equal(p.patientPriceKopecks, null);
+		assert.equal(p.labCostKopecks, null);
 	});
-	test("Пресет 2: «Временная фрезерованная коронка PMMA (1 клик)» (2 дня, 3 500 ₽ / 1 200 ₽)", () => {
+	test("Пресет 2: «Временная фрезерованная коронка PMMA» (2 дня, без фантомной цены на Дне 1)", () => {
 		const p = EXPRESS_PRESET_PMMA_TEMPORARY;
 		assert.equal(p.materialId, "pmma_temporary");
 		assert.equal(p.constructionType, "single_crown");
@@ -38,10 +40,12 @@ describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Manda
 		assert.equal(p.cementGapMicrons, 40);
 		assert.equal(p.contactTightness, "normal");
 		assert.equal(p.workingDays, 2);
-		assert.equal(p.priceRub, 3500);
-		assert.equal(p.labCostRub, 1200);
+		assert.equal(p.priceRub, null);
+		assert.equal(p.labCostRub, null);
+		assert.equal(p.patientPriceKopecks, null);
+		assert.equal(p.labCostKopecks, null);
 	});
-	test("Пресет 3: «Металлокерамическая коронка (Duceram Plus) — классика» (7 дней, 15 000 ₽ / 5 000 ₽)", () => {
+	test("Пресет 3: «Металлокерамическая коронка — классика» (7 дней, без фантомной цены на Дне 1)", () => {
 		const p = EXPRESS_PRESET_PFM_DUCERAM;
 		assert.equal(p.materialId, "pfm_cocr");
 		assert.equal(p.constructionType, "single_crown");
@@ -49,17 +53,21 @@ describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Manda
 		assert.equal(p.cementGapMicrons, 40);
 		assert.equal(p.contactTightness, "normal");
 		assert.equal(p.workingDays, 7);
-		assert.equal(p.priceRub, 15000);
-		assert.equal(p.labCostRub, 5000);
+		assert.equal(p.priceRub, null);
+		assert.equal(p.labCostRub, null);
+		assert.equal(p.patientPriceKopecks, null);
+		assert.equal(p.labCostKopecks, null);
 	});
-	test("Пресет 4: «Коронка на имплантате с винтовой фиксацией (Multi-unit / титановое основание)» (7 дней, 38 000 ₽ / 13 000 ₽)", () => {
+	test("Пресет 4: «Коронка на имплантате с винтовой фиксацией (Multi-unit / титановое основание)» (7 дней, без фантомной цены на Дне 1)", () => {
 		const p = EXPRESS_PRESET_IMPLANT_SCREW_RETAINED;
 		assert.equal(p.materialId, "titanium_custom_abutment");
 		assert.equal(p.constructionType, "implant_abutment");
 		assert.equal(p.cementGapMicrons, 30);
 		assert.equal(p.workingDays, 7);
-		assert.equal(p.priceRub, 38000);
-		assert.equal(p.labCostRub, 13000);
+		assert.equal(p.priceRub, null);
+		assert.equal(p.labCostRub, null);
+		assert.equal(p.patientPriceKopecks, null);
+		assert.equal(p.labCostKopecks, null);
 		assert.ok(p.abutmentType?.includes("Ti-Base"));
 	});
 	test("CANONICAL_EXPRESS_LAB_PRESETS и EXPRESS_LAB_PRESETS содержат все 4 пресета первыми в списке", () => {

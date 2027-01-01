@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { parseStrictFiniteNumber } from "@dental/shared";
+import { parseStrictFiniteNumber, type WorldCurrencyCode } from "@dental/shared";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import type {
 	ProcedureMaterialRuleViewItem,
 	ServiceGroupViewItem,
@@ -11,6 +12,8 @@ export interface UseMaterialBomsComputationsParams {
 	searchQuery: string;
 	selectedCategory: string;
 	dashboardServices?: readonly Record<string, unknown>[] | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export function buildGroupedMaterialBomServices(
@@ -74,6 +77,8 @@ export function useMaterialBomsComputations({
 	searchQuery,
 	selectedCategory,
 	dashboardServices,
+	currencyCode,
+	locale,
 }: UseMaterialBomsComputationsParams) {
 	const groupedServices: ServiceGroupViewItem[] = useMemo(
 		() => buildGroupedMaterialBomServices(rules, searchQuery, selectedCategory),
@@ -84,18 +89,26 @@ export function useMaterialBomsComputations({
 		const totalServices = groupedServices.length;
 		const totalRules = rules.length;
 		const totalDeficitServices = groupedServices.filter((g) => g.hasDeficit).length;
+		const pricedServices = groupedServices.filter((g) => g.totalCostRub > 0);
 		const avgCost =
-			totalServices > 0
-				? groupedServices.reduce((sum, g) => sum + g.totalCostRub, 0) / totalServices
-				: 0;
+			pricedServices.length > 0
+				? pricedServices.reduce((sum, g) => sum + g.totalCostRub, 0) / pricedServices.length
+				: null;
 
 		return {
 			totalServices,
 			totalRules,
 			totalDeficitServices,
-			avgCostFormatted: `${avgCost.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`,
+			avgCostFormatted:
+				avgCost !== null
+					? formatMajorDisplayMoney(avgCost, {
+							currencyCode,
+							locale,
+							trimWholeFraction: true,
+						})
+					: "Не задана",
 		};
-	}, [groupedServices, rules]);
+	}, [groupedServices, rules, currencyCode, locale]);
 
 	const availableServices: ServiceOption[] = useMemo(() => {
 		if (dashboardServices && dashboardServices.length > 0) {

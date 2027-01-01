@@ -1,7 +1,28 @@
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
 import type { MaterialBomWarehouseItem } from "./materialBomTypes.js";
 import { DenteSelect } from "../../ui/index.js";
+
+function formatWarehouseItemCostSuffix(
+	rawCost: string | number | null | undefined,
+	currencyCode: WorldCurrencyCode,
+	locale: string,
+): string {
+	if (rawCost === null || rawCost === undefined) return "цена не указана";
+	const parsed = parseNonNegativeMajorDraft(String(rawCost), currencyCode);
+	if (parsed.kind !== "valid") return "цена не указана";
+	return formatMinorDisplayMoney(parsed.minorUnits, {
+		currencyCode,
+		locale,
+		trimWholeFraction: true,
+	});
+}
 
 export interface MaterialBomsFormSelectsProps {
 	readonly modalState: ProcedureRuleModalState;
@@ -10,6 +31,8 @@ export interface MaterialBomsFormSelectsProps {
 	readonly onChangeModalState: (next: ProcedureRuleModalState) => void;
 	readonly serviceError?: string | undefined;
 	readonly inventoryItemError?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const MaterialBomsFormSelects: React.FC<MaterialBomsFormSelectsProps> = ({
@@ -19,7 +42,12 @@ export const MaterialBomsFormSelects: React.FC<MaterialBomsFormSelectsProps> = (
 	onChangeModalState,
 	serviceError,
 	inventoryItemError,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	return (
 		<>
 			<div className="material-boms-form-group">
@@ -46,7 +74,7 @@ export const MaterialBomsFormSelects: React.FC<MaterialBomsFormSelectsProps> = (
 					error={inventoryItemError}
 					options={warehouseItems.map((it) => ({
 						value: it.id,
-						label: `${it.name} (остаток: ${it.stockQuantity} ${it.unit || "шт."}, ${Number(it.unitCostRub || 0)} ₽)`,
+						label: `${it.name} (остаток: ${it.stockQuantity} ${it.unit || "шт."}, ${formatWarehouseItemCostSuffix(it.unitCostRub, effectiveCurrency, effectiveLocale)})`,
 					}))}
 					placeholder="Выберите материал на складе"
 					value={modalState.inventoryItemId}

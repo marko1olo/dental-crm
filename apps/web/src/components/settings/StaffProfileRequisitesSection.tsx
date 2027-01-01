@@ -110,7 +110,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 						type="tel"
 						value={phone}
 						onChange={(e) => setPhone(e.target.value)}
-						placeholder="+7 (999) 000-00-00"
+						placeholder="С кодом страны"
 					/>
 					<DenteInput
 						id="staff-email"

@@ -41,9 +41,9 @@ export interface MigrationFieldTargetMeta {
 
 export const MIGRATION_FIELD_TARGETS: readonly MigrationFieldTargetMeta[] = [
 	{ target: "fullName", label: "ФИО пациента", required: true },
-	{ target: "phone", label: "Телефон (+7...)", required: true },
+	{ target: "phone", label: "Телефон (с кодом страны)", required: true },
 	{ target: "birthDate", label: "Дата рождения", required: false },
-	{ target: "balance", label: "Баланс / Депозит (₽)", required: false },
+	{ target: "balance", label: "Баланс / Депозит", required: false },
 	{ target: "lastVisitDate", label: "История / Последний приём", required: false },
 	{ target: "notes", label: "Комментарий / Аллергии", required: false },
 	{ target: "ignore", label: "Пропустить колонку", required: false },

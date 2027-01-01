@@ -6,34 +6,45 @@
  */
 
 import React from "react";
-import { formatKopecksToRublesDisplay, type DoctorPieceRatePayoutResult } from "@dental/shared";
+import type { DoctorPieceRatePayoutResult, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 
 export interface PieceRateSummaryCardProps {
 	readonly calculation: DoctorPieceRatePayoutResult;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 	calculation,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const fmt = (minor: number | bigint) =>
+		formatMinorDisplayMoney(minor, { currencyCode: effectiveCurrency, locale: effectiveLocale });
 	return (
 		<div className="p-4 rounded-xl bg-gradient-to-br from-[var(--paper-soft)] to-[var(--paper)] border border-[var(--line)] shadow-2xs space-y-3">
 			<span className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
 				<span>Ведомость начисления</span>
-				<span className="text-[11px] font-mono text-[var(--muted)]">Точность: 1 копейка</span>
+				<span className="text-[11px] font-mono text-[var(--muted)]">Точный расчёт</span>
 			</span>
 
 			<div className="space-y-1.5 text-xs text-[var(--ink)]">
 				<div className="flex justify-between py-1 border-b border-[var(--line)]">
 					<span className="text-[var(--muted)]">Общая выручка врача:</span>
 					<span className="font-bold dente-money tabular-nums">
-						{formatKopecksToRublesDisplay(calculation.totalRevenueKopecks)}
+						{fmt(calculation.totalRevenueKopecks)}
 					</span>
 				</div>
 
 				<div className="flex justify-between py-0.5 text-[11px]">
 					<span className="text-[var(--muted)]">Начислено комиссионных:</span>
 					<span className="font-semibold text-[var(--ok-fg)] dente-money tabular-nums">
-						+{formatKopecksToRublesDisplay(calculation.grossAccruedCommissionKopecks)}
+						+{fmt(calculation.grossAccruedCommissionKopecks)}
 					</span>
 				</div>
 
@@ -41,7 +52,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 					<div className="flex justify-between py-0.5 text-[11px]">
 						<span className="text-[var(--muted)]">Окладная часть за смены:</span>
 						<span className="font-semibold text-[var(--ok-fg)] dente-money tabular-nums">
-							+{formatKopecksToRublesDisplay(calculation.baseShiftSalaryKopecks)}
+							+{fmt(calculation.baseShiftSalaryKopecks)}
 						</span>
 					</div>
 				)}
@@ -50,7 +61,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 					<div className="flex justify-between py-0.5 text-[11px]">
 						<span className="text-[var(--muted)]">Удержание за ЗТЛ:</span>
 						<span className="font-semibold text-[var(--warn-fg)] dente-money tabular-nums">
-							−{formatKopecksToRublesDisplay(calculation.withheldLabKopecks)}
+							−{fmt(calculation.withheldLabKopecks)}
 						</span>
 					</div>
 				)}
@@ -59,7 +70,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 					<div className="flex justify-between py-0.5 text-[11px]">
 						<span className="text-[var(--muted)]">Удержание за материалы:</span>
 						<span className="font-semibold text-[var(--warn-fg)] dente-money tabular-nums">
-							−{formatKopecksToRublesDisplay(calculation.withheldMaterialKopecks)}
+							−{fmt(calculation.withheldMaterialKopecks)}
 						</span>
 					</div>
 				)}
@@ -76,7 +87,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 					</span>
 				</div>
 				<span className="text-base font-extrabold text-[var(--teal-text)] dente-money tabular-nums">
-					{formatKopecksToRublesDisplay(calculation.netPayoutKopecks)}
+					{fmt(calculation.netPayoutKopecks)}
 				</span>
 			</div>
 
@@ -92,9 +103,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 				</div>
 				<div className="text-right">
 					<span className="text-sm font-bold text-[var(--ink)] block dente-money tabular-nums">
-						{formatKopecksToRublesDisplay(
-							calculation.totalRevenueKopecks - calculation.netPayoutKopecks,
-						)}
+						{fmt(calculation.totalRevenueKopecks - calculation.netPayoutKopecks)}
 					</span>
 					<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-border)]">
 						{calculation.clinicMarginPct}% маржа

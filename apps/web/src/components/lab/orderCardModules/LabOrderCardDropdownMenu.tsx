@@ -1,5 +1,7 @@
 import React from "react";
 import { Box, CalendarCheck, CheckCircle2, DollarSign, Layers, Link, MessageSquare, RotateCcw } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../ui/index.js";
 import { DentalLabOrder } from "../../icons/DentalIcons";
 import type { DentalLabOrderData } from "../DentalLabStudioModal";
@@ -28,6 +30,11 @@ export function LabOrderCardDropdownMenu({
 	handleTechnicianComment, handleRepeatFitting, handleReclamation, handleOpenEditOrder,
 	copyPortalLink, onCloseMenu,
 }: LabOrderCardDropdownMenuProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+	});
 	const is3D = Boolean(order.attachedImageUrl && is3DScanUrl(order.attachedImageUrl));
 	const isPaid = Boolean(order.paidFromCashOperationId);
 
@@ -69,7 +76,7 @@ export function LabOrderCardDropdownMenu({
 				Повторная примерка
 			</DenteButton>
 			<DenteButton type="button" variant="destructive-ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleReclamation(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-reclamation-btn-${order.id}`}>
-				Отправить на переделку (0 ₽)
+				{`Отправить на переделку (${zeroLabel})`}
 			</DenteButton>
 			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenEditOrder(order); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<DentalLabOrder className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}>
 				Подробные параметры

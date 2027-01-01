@@ -6,12 +6,13 @@
 
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { multiplyKopecksFractional } from "@dental/shared";
+import { multiplyKopecksFractional, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import {
-	parseNonNegativeRublesDraft,
-	parseStrictFiniteNumber,
-	parseStrictRublesToKopecks,
-} from "../../utils/strictNumberParsing.js";
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { DenteButton, DenteInput, DenteMoney } from "../ui/index.js";
 import type { InboundWaybillLineItem } from "./InboundWaybillModal.js";
 
@@ -29,6 +30,8 @@ export interface InboundWaybillItemsTableProps {
 	readonly onRemoveLine: (id: string) => void;
 	readonly onUpdateLine: (id: string, field: "name" | "quantity" | "priceRub" | "unit" | "lotNumber" | "expirationDate", val: string | number) => void;
 	readonly datalistId?: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> = ({
@@ -38,7 +41,13 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 	onRemoveLine,
 	onUpdateLine,
 	datalistId,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
 	const [qtyErrors, setQtyErrors] = useState<Record<string, string>>({});
 	const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
@@ -93,16 +102,21 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 						? parseStrictFiniteNumber(matched.stockQuantity ?? matched.currentQty)
 						: null;
 					const hasOverdraft = currentStock !== null && currentStock < 0;
-					const unitPriceKop = parseStrictRublesToKopecks(line.priceRub ?? line.unitCostRub);
+					const rawPrice = line.priceRub ?? line.unitCostRub;
+					const parsedPrice =
+						rawPrice !== undefined && rawPrice !== null
+							? parseNonNegativeMajorDraft(String(rawPrice), effectiveCurrency)
+							: ({ kind: "empty" } as const);
+					const unitPriceMinor = parsedPrice.kind === "valid" ? Number(parsedPrice.minorUnits) : null;
 					const parsedQty = parseStrictFiniteNumber(line.quantity);
 					const lineKopecks =
-						parsedQty !== null && parsedQty >= 0 && unitPriceKop !== null && unitPriceKop >= 0
-							? multiplyKopecksFractional(unitPriceKop, parsedQty)
+						parsedQty !== null && parsedQty >= 0 && unitPriceMinor !== null && Number.isSafeInteger(unitPriceMinor)
+							? multiplyKopecksFractional(unitPriceMinor, parsedQty)
 							: null;
 					const qtyDisplay = qtyDrafts[line.id] ?? String(line.quantity);
 					const priceDisplay =
 						priceDrafts[line.id] ??
-						(line.priceRub !== undefined ? String(line.priceRub) : line.unitCostRub !== undefined ? String(line.unitCostRub) : "0");
+						(line.priceRub !== undefined ? String(line.priceRub) : line.unitCostRub !== undefined ? String(line.unitCostRub) : "");
 
 					return (
 						<div key={line.id} className="p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs hover:bg-[var(--paper-soft)]/50">
@@ -168,13 +182,13 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 								<div className="w-28 flex items-center gap-1">
 									<DenteInput
 										type="text"
-										inputMode="decimal"
+										inputMode={currencyMeta.inputMode}
 										value={priceDisplay}
 										error={priceErrors[line.id]}
 										onChange={(e) => {
 											const rawValue = e.target.value;
 											setPriceDrafts((prev) => ({ ...prev, [line.id]: rawValue }));
-											const parsed = parseNonNegativeRublesDraft(rawValue);
+											const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 											if (parsed.kind === "empty") {
 												setPriceErrors((prev) => {
 													const next = { ...prev };
@@ -190,19 +204,24 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 													delete next[line.id];
 													return next;
 												});
-												onUpdateLine(line.id, "priceRub", parsed.rubles);
+												onUpdateLine(line.id, "priceRub", parsed.majorAmount);
 												return;
 											}
-											setPriceErrors((prev) => ({ ...prev, [line.id]: "Введите сумму" }));
+											setPriceErrors((prev) => ({ ...prev, [line.id]: `Введите сумму (${currencyMeta.example})` }));
 										}}
-										placeholder="Цена ₽"
+										placeholder={`Цена ${currencyMeta.symbol}`}
 										className="dente-money text-right font-sans tabular-nums font-bold"
 										data-testid={`invoice-item-price-${idx}`}
 									/>
-									<span className="text-[var(--ink-muted)]">₽</span>
+									<span className="text-[var(--ink-muted)]">{currencyMeta.symbol}</span>
 								</div>
 								<div className="w-24 shrink-0 hidden md:flex justify-end">
-									<DenteMoney kopecks={lineKopecks} size="sm" />
+									<DenteMoney
+										kopecks={lineKopecks}
+										currencyCode={effectiveCurrency}
+										locale={effectiveLocale}
+										size="sm"
+									/>
 								</div>
 								<DenteButton
 									variant="destructive-ghost"

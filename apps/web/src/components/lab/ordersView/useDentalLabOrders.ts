@@ -6,6 +6,7 @@ import { useLabOrdersData } from "./hooks/useLabOrdersData";
 import { useLabOrdersFiltering } from "./hooks/useLabOrdersFiltering";
 import { useLabOrdersModals } from "./hooks/useLabOrdersModals";
 import { useLabOrderActions } from "./hooks/useLabOrderActions";
+import { formatCompactMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import {
 	createTechnicianCommentPrompt,
 	createRepeatFittingPrompt,
@@ -145,7 +146,7 @@ export function useDentalLabOrders({ initialOrders, onOrdersChanged }: UseDental
 			const orderId = o.id;
 			if (!orderId) return;
 			modals.setPromptState(createReclamationPrompt(o, async (reason) => {
-				await actions.handleStatusChange(orderId, "refitting", `Рекламация (0 ₽): ${reason.trim() || "Гарантийная переделка"}`);
+				await actions.handleStatusChange(orderId, "refitting", `Рекламация (${formatCompactMinorDisplayMoney(0n)}): ${reason.trim() || "Гарантийная переделка"}`);
 				modals.setPromptState(null);
 			}));
 		},

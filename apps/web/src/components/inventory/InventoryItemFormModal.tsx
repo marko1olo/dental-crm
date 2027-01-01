@@ -6,7 +6,10 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Check } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import { getCurrencyInputMeta } from "../../i18n/formatDisplayMoney.js";
 import {
 	DenteButton,
 	DenteDateInput,
@@ -34,6 +37,7 @@ export interface InventoryItemFormModalProps {
 	readonly setFormData: React.Dispatch<React.SetStateAction<InventoryItemFormData>> | ((data: InventoryItemFormData) => void);
 	readonly onSubmit: (e: React.FormEvent) => void;
 	readonly isSaving: boolean;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 }
 
 export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
@@ -44,7 +48,10 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 	setFormData,
 	onSubmit,
 	isSaving,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const currencyMeta = getCurrencyInputMeta(currencyCode ?? clinicLocale.currencyCode);
 	const isNegativeOverdraft = Boolean(editingItem && Number(editingItem.stockQuantity ?? 0) < 0);
 	const formId = "inv-item-form";
 
@@ -110,12 +117,12 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 					/>
 					<DenteInput
 						id="inv-item-price"
-						label="Цена за ед. (₽)"
+						label={`Цена за ед. (${currencyMeta.symbol})`}
 						type="text"
-						inputMode="decimal"
+						inputMode={currencyMeta.inputMode}
 						value={formData.unitCostRub}
 						onChange={(e) => setFormData({ ...formData, unitCostRub: e.target.value })}
-						placeholder="1200"
+						placeholder={currencyMeta.placeholder}
 						data-testid="inv-item-price-input"
 					/>
 				</div>

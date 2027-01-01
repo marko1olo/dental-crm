@@ -13,10 +13,17 @@
  */
 
 import {
-	formatKopecksToRub,
 	todayDateKeyInTimeZone,
 	type ParsedEdoUpdResult,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorStringDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney";
 import {
 	CheckCircle2,
 	ChevronDown,
@@ -48,10 +55,7 @@ import {
 	type ImplantScanMarginResult,
 } from "../../../services/supplyEdoApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import {
-	parseNonNegativeRublesDraft,
-	parseStrictKopecksBigInt,
-} from "../../../utils/strictNumberParsing";
+import { parseStrictKopecksBigInt } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import {
 	DenteBadge,
@@ -66,12 +70,21 @@ import {
 export interface SupplyEdoDocumentsSectionProps {
 	readonly clinicTimezone?: string | null | undefined;
 	readonly onStockMutated?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps> = ({
 	clinicTimezone,
 	onStockMutated,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
 	const [provider, setProvider] = useState<EdoProviderCodeClient>("diadoc");
 	const [probeResult, setProbeResult] = useState<EdoProbeResponse | null>(null);
 	const [inboundData, setInboundData] = useState<EdoInboundResponse | null>(null);
@@ -233,11 +246,11 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 					"Заполните номер документа, продавца, покупателя, подписанта и позицию.",
 				);
 			}
-			const parsedPrice = parseNonNegativeRublesDraft(genPriceRub);
+			const parsedPrice = parseNonNegativeMajorDraft(genPriceRub, effectiveCurrency);
 			if (parsedPrice.kind === "invalid") {
-				throw new Error("Укажите сумму документа цифрами, например 15 000 или 1 250,50.");
+				throw new Error(`Укажите сумму документа цифрами, например ${currencyMeta.example}.`);
 			}
-			const priceKop = parsedPrice.kind === "valid" ? Number(parsedPrice.kopecks) : 0;
+			const priceKop = parsedPrice.kind === "valid" ? Number(parsedPrice.minorUnits) : 0;
 			const todayIso = todayDateKeyInTimeZone(clinicTimezone ?? undefined);
 			const res = await generateEdoUpdApi({
 				documentFunction: "СЧФДОП",
@@ -449,7 +462,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 							Проверен УПД №{validationResult.documentNumber}: {validationResult.lines.length}{" "}
 							позиций на сумму{" "}
 							<span className="dente-money font-sans tabular-nums font-semibold">
-								{validationResult.totalWithVatRubString} ₽
+								{formatMajorStringDisplayMoney(validationResult.totalWithVatRubString, moneyOpts)}
 							</span>
 							.
 						</p>
@@ -459,7 +472,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 						<p className="m-0 text-xs text-[var(--ink)]">
 							Разобрано позиций: {parsedUpd.lines.length}, итого{" "}
 							<span className="dente-money font-sans tabular-nums font-semibold">
-								{formatKopecksToRub(parsedUpd.totalWithVatKopecks)}
+								{formatMinorDisplayMoney(parsedUpd.totalWithVatKopecks, moneyOpts)}
 							</span>
 							.
 						</p>
@@ -506,12 +519,12 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 									placeholder="Наименование материала или услуги"
 								/>
 								<DenteInput
-									label="Сумма, ₽"
+									label={`Сумма, ${currencyMeta.symbol}`}
 									type="text"
-									inputMode="decimal"
+									inputMode={currencyMeta.inputMode}
 									value={genPriceRub}
 									onChange={(e) => setGenPriceRub(e.target.value)}
-									placeholder="15 000"
+									placeholder={currencyMeta.example}
 								/>
 							</div>
 							<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
@@ -652,7 +665,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 													);
 													return "—";
 												}
-												return formatKopecksToRub(Number(parsedKop));
+												return formatMinorDisplayMoney(parsedKop, moneyOpts);
 											})()}
 										</div>
 									</div>
@@ -703,7 +716,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 						{implantResult ? (
 							<span className="text-xs text-[var(--ink)] font-sans tabular-nums">
 								{implantResult.inventoryItemName}: себестоимость{" "}
-								{formatKopecksToRub(implantResult.implantUnitCostKopecks)}
+								{formatMinorDisplayMoney(implantResult.implantUnitCostKopecks, moneyOpts)}
 							</span>
 						) : (
 							<span className="text-xs text-[var(--ink-muted)]">

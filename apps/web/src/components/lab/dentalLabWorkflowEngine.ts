@@ -541,7 +541,7 @@ export function calculateLabWorkflowFinancials(
 		const isLabDefect = liabilityType === "lab_defect";
 		const effectiveLabCostKopecks = isLabDefect ? 0 : costPerUnit * count;
 		const labelRu = isLabDefect
-			? "Брак ЗТЛ (переделка за счет лаборатории 0 ₽)"
+			? "Брак ЗТЛ (переделка за счёт лаборатории, бесплатно)"
 			: "Гарантийные обязательства клиники";
 
 		return {

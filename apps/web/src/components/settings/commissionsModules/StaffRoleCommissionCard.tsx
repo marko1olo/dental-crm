@@ -9,9 +9,11 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Award, Briefcase, Clock, Users } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import {
-	STAFF_ROLE_BENCHMARKS,
+	getStaffRoleBenchmarks,
 	type StaffRoleBenchmark,
 } from "./staffCommissionsTypes";
 
@@ -28,7 +30,20 @@ function getRoleIcon(roleKey: string) {
 	}
 }
 
-export const StaffRoleCommissionCard: React.FC = () => {
+export interface StaffRoleCommissionCardProps {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}
+
+export const StaffRoleCommissionCard: React.FC<StaffRoleCommissionCardProps> = ({
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const benchmarks = getStaffRoleBenchmarks(
+		currencyCode ?? clinicLocale.currencyCode,
+		locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale),
+	);
 	return (
 		<div
 			className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] mb-4"
@@ -46,7 +61,7 @@ export const StaffRoleCommissionCard: React.FC = () => {
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-				{STAFF_ROLE_BENCHMARKS.map((bench: StaffRoleBenchmark) => (
+				{benchmarks.map((bench: StaffRoleBenchmark) => (
 					<div
 						key={bench.roleKey}
 						className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col justify-between shadow-2xs hover:border-[var(--line-strong)] transition-colors min-h-[72px] min-w-0"

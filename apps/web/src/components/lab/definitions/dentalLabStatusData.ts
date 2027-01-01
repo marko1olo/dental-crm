@@ -82,7 +82,7 @@ export const DENTAL_LAB_STATUSES: Record<DentalLabOrderStatus, DentalLabStatusDe
 		stepIndex: 6,
 		labelRu: "Переделка (гарантия)",
 		shortLabelRu: "Переделка",
-		descriptionRu: "Работу вернули на гарантийную переделку или правку цвета и прикуса (0 ₽).",
+		descriptionRu: "Работу вернули на гарантийную переделку или правку цвета и прикуса (бесплатно для пациента).",
 		badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border-rose-300 dark:border-rose-700",
 		colorHex: "#f43f5e",
 	},

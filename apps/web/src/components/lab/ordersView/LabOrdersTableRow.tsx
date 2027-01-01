@@ -1,6 +1,10 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatCompactMinorDisplayMoney,
+	formatMajorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteCheckbox } from "../../ui/index.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
 import { SHADE_SWATCH_MAP } from "../labMath";
@@ -22,6 +26,13 @@ export interface LabOrdersTableRowProps extends Omit<LabOrderRowActionsMenuProps
 }
 
 export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Element {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, moneyOpts);
 	const {
 		order, openMenuOrderId, setOpenMenuOrderId, onSelectTimelineOrder,
 		onOpenReadyInClinicPrompt, onOpenPrintOrder, onOpenTracking, onView3DScan,
@@ -88,10 +99,10 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 			<td className="px-1 py-0 whitespace-nowrap align-middle w-[134px]">{renderLabDueBadge(order)}</td>
 			<td className="dente-money px-1.5 py-0 whitespace-nowrap align-middle font-sans tabular-nums font-bold text-xs text-right w-[74px]">
 				{isWarranty ? (
-					<span className="text-[var(--ok-fg)] font-bold" title="Гарантийная рекламация: 0 ₽ для пациента">0 ₽ (Гарантия)</span>
+					<span className="text-[var(--ok-fg)] font-bold" title={`Гарантийная рекламация: ${zeroLabel} для пациента`}>{`${zeroLabel} (Гарантия)`}</span>
 				) : order.priceRub != null ? (
 					<div className="inline-flex items-center gap-1.5 justify-end">
-						<span>{money(order.priceRub)}</span>
+						<span>{formatMajorDisplayMoney(Number(order.priceRub), moneyOpts)}</span>
 						{Boolean(order.paidFromCashOperationId) && (
 							<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20">
 								<CheckCircle2 className="w-2.5 h-2.5" />Оплачен

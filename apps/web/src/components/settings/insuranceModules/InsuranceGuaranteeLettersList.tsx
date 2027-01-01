@@ -7,15 +7,30 @@
 
 import { FileCheck2 } from "lucide-react";
 import type React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { GuaranteeLetterSummary } from "./insuranceContractsTypes";
 
 interface InsuranceGuaranteeLettersListProps {
 	letters: GuaranteeLetterSummary[];
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const InsuranceGuaranteeLettersList: React.FC<InsuranceGuaranteeLettersListProps> = ({
 	letters,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	if (letters.length === 0) return null;
 
 	return (
@@ -100,8 +115,8 @@ export const InsuranceGuaranteeLettersList: React.FC<InsuranceGuaranteeLettersLi
 										color: "var(--ink)",
 									}}
 								>
-									Остаток: {remainingRub.toLocaleString("ru-RU")} ₽ из{" "}
-									{letter.maxCoverageRub.toLocaleString("ru-RU")} ₽
+									Остаток: {formatMajorDisplayMoney(remainingRub, moneyOpts)} из{" "}
+									{formatMajorDisplayMoney(letter.maxCoverageRub, moneyOpts)}
 								</span>
 							</div>
 						</div>

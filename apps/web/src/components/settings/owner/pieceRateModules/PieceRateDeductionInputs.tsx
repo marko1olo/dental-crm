@@ -6,6 +6,9 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../../../i18n/formatDisplayMoney";
 import { StrictNumericDraftInput } from "../../StrictNumericDraftInput";
 
 export interface PieceRateDeductionInputsProps {
@@ -21,6 +24,7 @@ export interface PieceRateDeductionInputsProps {
 
 	readonly baseSalaryRub: number;
 	readonly setBaseSalaryRub: (val: number) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 }
 
 export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> = ({
@@ -34,7 +38,11 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 	setMaterialDeductionPct,
 	baseSalaryRub,
 	setBaseSalaryRub,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
 	return (
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3">
 			<span className="text-xs font-bold text-[var(--ink)] block">
@@ -47,9 +55,11 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 				<div className="col-span-5">
 					<StrictNumericDraftInput
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={labCostRub}
 						onValidChange={setLabCostRub}
-						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						placeholder={currencyMeta.placeholder}
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">{currencyMeta.symbol}</span>}
 						aria-label="Заказ-наряды ЗТЛ"
 					/>
 				</div>
@@ -70,9 +80,11 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 				<div className="col-span-5">
 					<StrictNumericDraftInput
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={materialCostRub}
 						onValidChange={setMaterialCostRub}
-						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						placeholder={currencyMeta.placeholder}
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">{currencyMeta.symbol}</span>}
 						aria-label="Расходные материалы"
 					/>
 				</div>
@@ -93,10 +105,11 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 				<div className="col-span-8">
 					<StrictNumericDraftInput
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={baseSalaryRub}
 						onValidChange={setBaseSalaryRub}
-						placeholder="0 ₽"
-						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						placeholder={currencyMeta.placeholder}
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">{currencyMeta.symbol}</span>}
 						aria-label="Гарант за смены (оклад)"
 					/>
 				</div>

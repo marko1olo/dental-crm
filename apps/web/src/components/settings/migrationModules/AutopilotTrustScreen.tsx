@@ -7,6 +7,7 @@
 import type { BundleProbeResponse } from "@dental/shared";
 import { CheckCircle2, FileSpreadsheet, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import {
 	DenteBadge,
 	DenteButton,
@@ -38,6 +39,7 @@ export function AutopilotTrustScreen({
 	onOpenQuiz,
 	onChangeFiles,
 }: AutopilotTrustScreenProps): React.ReactElement {
+	const clinicLocale = useClinicLocale();
 	const m7 = useMigrationM7Controller(probe.bundle.id);
 	const confidencePct = Math.round(probe.overallConfidence * 100);
 	const pendingQuestions = probe.clarificationSession.pendingQuestions.length;
@@ -88,7 +90,7 @@ export function AutopilotTrustScreen({
 						>
 							<div className="text-xs text-[var(--muted)]">{item.label}</div>
 							<div className="mt-1 text-lg font-semibold text-[var(--ink)] tabular-nums">
-								{item.value.toLocaleString("ru-RU")}
+								{new Intl.NumberFormat(clinicLocale.staffUiLocale).format(item.value)}
 							</div>
 						</div>
 					))}

@@ -63,7 +63,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 					label="Телефон"
 					type="tel"
 					inputMode="tel"
-					placeholder="+7 (999) 000-00-00"
+					placeholder="С кодом страны"
 					value={phone}
 					onChange={(e) => setPhone(e.target.value)}
 				/>

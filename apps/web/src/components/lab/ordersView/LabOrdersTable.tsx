@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Truck, Printer, X, CheckSquare, Loader2, CheckCircle2, FlaskConical } from "lucide-react";
 import { escapeHtml, parseKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatCompactMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
@@ -109,6 +111,11 @@ export function generateBatchRegistryPrintHtml(
 
 export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 	const { orders, onBatchStatusChange, initialSelectedIds, ...rowProps } = props;
+	const clinicLocale = useClinicLocale();
+	const zeroLabel = formatCompactMinorDisplayMoney(0n, {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+	});
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialSelectedIds ?? []));
 	const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
@@ -286,8 +293,8 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						kopecks === 0;
 					if (isWarranty) {
 						return (
-							<span className="text-[var(--ok-fg)] font-bold text-xs whitespace-nowrap" title="Гарантийная рекламация: 0 ₽ для пациента">
-								0 ₽ (Гар.)
+							<span className="text-[var(--ok-fg)] font-bold text-xs whitespace-nowrap" title={`Гарантийная рекламация: ${zeroLabel} для пациента`}>
+								{`${zeroLabel} (Гар.)`}
 							</span>
 						);
 					}
@@ -335,7 +342,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 				),
 			},
 		],
-		[selectedIds, handleToggleSelect, rowProps, clinicTimezone],
+		[selectedIds, handleToggleSelect, rowProps, clinicTimezone, zeroLabel],
 	);
 
 	return (
