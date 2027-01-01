@@ -1,6 +1,10 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
-> **Срез синхронизации `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B544` `23424b2e89` ✅, `B546` `448d06edde` ✅, `B537` `1f34e9ba31` ✅ + `Audit41-RO`):**
+> **Срез синхронизации `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B550` `da60af9aff` ✅, `B551` `b658e85987` ✅):**
+> - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B550` (`da60af9aff`, `11/11 mut`)** — закрыт **`A40-23`**: смонтирован защищённый **`dente://` `appUrlOpen`** listener (`apps/web/src/native/mobile/deepLinkListener.ts`, `AppShell.tsx`, `shareAndDeepLinkBridge.ts`, `deepLinkListener.test.ts`); **`B551` (`b658e85987`)** — `helium182ResilienceAndAuth.test.mjs` (`lastSeqId`/`mediaDeltaDegraded`) и очистка Win32 sidecar pipes.
+> - **🔒 `BLOCKED` / Открыто:** `A40-01`/`A40-19` (Ed25519 split-brain), `A40-10`/`A40-11`/`A40-27` (Android `BLOCKED SDK`), `DDL 0365+`.
+>
+> *Предыдущий срез синхронизации `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B544` `23424b2e89` ✅, `B546` `448d06edde` ✅, `B537` `1f34e9ba31` ✅ + `Audit41-RO`):**
 > - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B544` (`23424b2e89`)** — `CLOUD_RELAY_OFFSITE_VAULT_TOKEN` + `wx`, блок shared-bearer WS takeover и `4MiB maxPayload`, убран `/api/offsite-vault` (`A40-22`), HTTPS `updates.dentecrm.ru` + `wss` CSP; **`B546` (`448d06edde`)** — `.dentalbackup` (`A40-31`) и Electron-харденинг (`A40-03..08`); **`B537` (`1f34e9ba31`)** — `chairId`/`assistantUserId` в `aiUndoLedger`.
 > - **🟡 В WT (`B547`/`B548`/`B549`) & 🔒 `BLOCKED`:** `ROT-AUDIT41-12` (mid-turn `tainted_labels` `Batch547`), `ROT-AUDIT41-07` (`fiscalQueueWorker` `Batch548`); **`A40-01`/`A40-19`** (Ed25519 split-brain), **`A40-10`/`A40-11`** (**Android `BLOCKED SDK`**), **`A40-23`** (мёртвый deep-link `dente://`), **`DDL 0365+`** (`auth_recovery_tokens` partial `UNIQUE`, `schedule_time_reservations.chair_id`, `stock_batches.expiration_date NULLABLE`, `doctor_shift_rosters.doctor_id text->uuid`).
 >

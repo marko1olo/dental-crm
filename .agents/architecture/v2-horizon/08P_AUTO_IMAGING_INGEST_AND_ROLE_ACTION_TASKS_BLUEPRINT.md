@@ -1,6 +1,10 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B539` `c50c7f89aa` ✅, `B546` `448d06edde` ✅, `6915bf61ac` guards ✅ + `Audit41-RO`):**
+> **Срез `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B543+B548` `5d9eb29bed` ✅, `B553` `4026bab1a7` ✅):**
+> - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B548` (`5d9eb29bed`, `11/11 mut`)** — `proactiveAlertsRepository` переведён на fail-closed **`ELSE false`** при пустых `targetRoles` (`ROT-AUDIT41-01` закрыт!) и `actionTaskMaterializer` получил `windowStart`, учёт `discountKopecks` и фильтр песочницы (`ROT-AUDIT41-08` закрыт!); **`B543` (`5d9eb29bed`, `9/10 mut`)** — добавлен алерт **`password_recovery_request`** в `recoveryRoutes.ts`; **`B553` (`4026bab1a7`)** — `rvgLayout.css`, `rvgToolbar.css`, `CephalometricAnalysisModal.css` завёрнуты в `@layer components`.
+> - **🔒 `DDL 0365+`:** `unmatched_imaging_inbox`, `clinical_ops_tasks` (Phase A пока пишет в `proactive_clinical_alerts`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B539` `c50c7f89aa` ✅, `B546` `448d06edde` ✅, `6915bf61ac` guards ✅ + `Audit41-RO`):**
 > - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B539` (`c50c7f89aa`)** — `createCtFallbackUrlLease` / убран `picasso` / консервативный low GPU в КЛКТ; **`B546` (`448d06edde`)** — `ctViewerBridge` (`wx`/PHI cleanup/`orgId`); **`6915bf61ac`** — усилен `alert_persist_missing_target_roles` (`arg1` + array + `payloadJson` + `[]`) и фикс FP `proactiveAlertsRepository:91`.
 > - **🟡 Сдано в WT (`Batch543`) / 🔵 В работе (`B548`):** **`ROT-AUDIT41-01`** (`proactiveAlertsRepository.ts:606,650-652` fail-open `ELSE true` — `B548`), **`ROT-AUDIT41-08`** (`actionTaskMaterializer.ts`: `0` `isNotSandbox*Sql()`, авто-резолв `>30d`, игнор `discountKopecks`, `LIMIT * 5` — `B548`), `admin_request` (`recoveryRoutes.ts`, `Batch543`).
 > - **🔒 `DDL 0365+`:** `unmatched_imaging_inbox`, `clinical_ops_tasks` (Phase A пока пишет в `proactive_clinical_alerts`).

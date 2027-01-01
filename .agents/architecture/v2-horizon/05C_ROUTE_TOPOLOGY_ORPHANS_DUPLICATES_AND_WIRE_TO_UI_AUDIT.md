@@ -1,6 +1,10 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `d86fd0204f..f59bebb2c6` ✅ + `Audit38-RO`):**
+> **Срез `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B543+B548` `5d9eb29bed` ✅, `B550` `da60af9aff` ✅, `B552` `d15730551b` ✅ + `Audit42-RO`):**
+> - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B550` (`da60af9aff`)** — смонтирован hardened **`dente://` `appUrlOpen`** listener в `AppShell.tsx` (`A40-23`); **`B552` (`d15730551b`)** — `SettingsAccessTab` убрал дублирующий `AccessSecurityHero` (**кандидат на 2FP-снос**: `AccessSecurityHero.tsx` теперь вызывается только в `2` тестах — `settingsMandatesLineLimitsAndZeroEmoji.test.ts` и `batch150PrimaryWhiteTailWcag6G.test.tsx`); **`B543` (`5d9eb29bed`)** — `isValidUuid` закрывает `hash-as-bearer` в `invitationManagementRoutes.ts:485-491`; **`B551` (`b658e85987`)** — `BUDGET_PORTAL_PATH` в `PipelineCardItem`/`useTreatmentPipelineState`.
+> - **🔴 Открыто (`Audit42-RO` `ROT-AUDIT42-13` + `A40-21.2`):** **`clinicalWorkloadReportsRoutes.ts:18`** и **`hardware.ts:353,437,557`** всё ещё разрешают **`allowClinicTokenWithoutStaff: true`** (перевести на `requireStaffToken: true`; легитимны `dashboard.ts:140` и `sync/index.ts:80`); **`A40-21.2`** (`booking-server/server.js:657` & `public/patient/index.html:564`: `/api/portal/data` → `/api/portal/me` + unified patient JWT); **`invitationManagementRoutes.ts:88,220-263,379`** (`senior_admin`, `.for("update")`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `d86fd0204f..f59bebb2c6` ✅ + `Audit38-RO`):**
 > - **✅ 2FP-удаления `B532` (`e946c20853`, проверено `batch_search` на диске):**
 >   * **`signPortalConsentInCabinetApi`** — удалён из `apps/web/src/services/` (`0` non-test ссылок; остаётся только в `batch532ConsentOtpSanitizerAndDoctorApi6G.test.tsx`).
 >   * **`fetchDoctorShiftAppointments`** — compat-обёртка удалена; в `apps/web/src/services/doctorWorkbenchApi.ts:220` остался только `fetchDoctorShiftAppointmentsPage`.

@@ -1,6 +1,10 @@
 # Том 08S (Приложение) — Кросс-девайсная синхронизация (`Browser ⇄ Mobile APK/PWA ⇄ Desktop Electron`), 3-средовый контракт и единый реестр возможностей моделей
 
-> **Синхронизация шапки `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B537` `1f34e9ba31` ✅, `B538` `d410e18425` ✅, `B544` `23424b2e89` ✅ + `Audit41-RO` `ROT-AUDIT41-12` + `Batch547` WT):**
+> **Синхронизация шапки `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B550` `da60af9aff` ✅ + `Audit42-RO` `ROT-AUDIT42-10`):**
+> - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B550` (`da60af9aff`)** — смонтирован hardened `dente://` `appUrlOpen` listener в `AppShell.tsx` (`A40-23` закрыт!).
+> - **🔴 Открыто (`Audit42-RO` `ROT-AUDIT42-10`, `B558`):** `speech/keys/{keyRotationEngine.ts:183,197,539-546, modelHealthEngine.ts:47,87-102,225,265}` (async `readFile` + Zod `safeParse`, атомарный `tmp+rename` в `modelHealthEngine`, `Number.isFinite(bannedUntil)`, узкий `invalid api key`, убрать `poolSize=2` — **`modelHealthByName` уже `BoundedTtlMap`!**) и `speech/tts/geminiTtsAdapter.ts:199,265,299-302,397` (лимит байт/base64, per-tenant/per-model cooldown вместо глобального от 1×`429`, имена моделей в шапке).
+>
+> *Предыдущая синхронизация шапки `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B537` `1f34e9ba31` ✅, `B538` `d410e18425` ✅, `B544` `23424b2e89` ✅ + `Audit41-RO` `ROT-AUDIT41-12` + `Batch547` WT):*
 > - **✅ В `HEAD = b32fc0b29c`:** **`B537` (`1f34e9ba31`)** — `HARD_LOCK` cancel в `autonomous` + `chairId`/`assistantUserId` в undo; **`B538` (`d410e18425`)** — timeless AI harness (`IMPLICIT_CACHE_FLOOR_TOKENS`, `CRM_DOMAIN_IDS`, `reasoningField`); **`B544` (`23424b2e89`)** — блок shared-bearer WS takeover и `4MiB maxPayload` на `/edge`, убран `/api/offsite-vault`.
 > - **🔵 В работе (`B547`):** **`ROT-AUDIT41-12`** — `untrustedDataGuard.ts:129-140,163` / `copilotEventLogDb.ts` / `agentChatRoutes.ts:1443` (устранение fire-and-forget окна гонки mid-turn `tainted_labels` между нодами и потолок размера PG18 JSONB `tainted_labels`).
 >
