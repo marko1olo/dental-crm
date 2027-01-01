@@ -582,6 +582,9 @@ async function stopManagedServicesLifecycle(ctx) {
 	if (ctx.supervisorState.resourceGovernor) {
 		ctx.supervisorState.resourceGovernor.leases.clear();
 	}
+	if (typeof ctx.jobGuard?.disposeJobSidecar === "function") {
+		ctx.jobGuard.disposeJobSidecar();
+	}
 	ctx.supervisorState.embeddedStatus = null;
 }
 

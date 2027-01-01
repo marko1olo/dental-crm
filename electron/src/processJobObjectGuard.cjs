@@ -242,6 +242,7 @@ class ProcessJobObjectGuard {
 				? "not_attempted"
 				: "disabled";
 		this.jobSidecar = null;
+		this.jobSidecarRl = null;
 		this.jobSidecarReadyPromise = null;
 		this.jobPendingResolvers = [];
 		this.tracked = new Map();
@@ -284,8 +285,12 @@ class ProcessJobObjectGuard {
 					},
 				);
 				if (typeof sidecar.unref === "function") sidecar.unref();
+				if (sidecar.stdin && typeof sidecar.stdin.unref === "function") sidecar.stdin.unref();
+				if (sidecar.stdout && typeof sidecar.stdout.unref === "function") sidecar.stdout.unref();
+				if (sidecar.stderr && typeof sidecar.stderr.unref === "function") sidecar.stderr.unref();
 				this.jobSidecar = sidecar;
 				const rl = readline.createInterface({ input: sidecar.stdout });
+				this.jobSidecarRl = rl;
 				rl.on("line", (line) => {
 					let msg = null;
 					try {
@@ -316,6 +321,7 @@ class ProcessJobObjectGuard {
 					this.nativeJobObjectActive = false;
 					this.activeJobFlags = 0;
 					this.jobSidecar = null;
+					this.jobSidecarRl = null;
 					this.jobSidecarReadyPromise = null;
 					while (this.jobPendingResolvers.length > 0) {
 						const fn = this.jobPendingResolvers.shift();
@@ -379,10 +385,21 @@ class ProcessJobObjectGuard {
 
 	disposeJobSidecar() {
 		const sidecar = this.jobSidecar;
+		const rl = this.jobSidecarRl;
 		this.jobSidecar = null;
+		this.jobSidecarRl = null;
 		this.jobSidecarReadyPromise = null;
 		this.nativeJobObjectActive = false;
 		this.activeJobFlags = 0;
+		if (rl) {
+			try {
+				rl.close();
+			} catch (err) {
+				logger.debug("Job sidecar readline close skipped", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+		}
 		if (!sidecar) return;
 		try {
 			if (sidecar.stdin && !sidecar.stdin.destroyed) {
@@ -392,6 +409,17 @@ class ProcessJobObjectGuard {
 			logger.debug("Job sidecar graceful QUIT write skipped", {
 				error: err instanceof Error ? err.message : String(err),
 			});
+		}
+		for (const stream of [sidecar.stdout, sidecar.stderr]) {
+			try {
+				if (stream && !stream.destroyed) {
+					stream.destroy();
+				}
+			} catch (err) {
+				logger.debug("Job sidecar stream destroy skipped", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
 		}
 		try {
 			if (sidecar.exitCode === null && !sidecar.killed) {

@@ -941,7 +941,7 @@ describe("Batch535 Audit37-RO: Honest Analytics, Marketing RBAC/Empty Day-1, Doc
 			taxPayerInn: "770123456789",
 			payments: [],
 		};
-		const snap = taxXmlSourceSnapshotForIssue(
+		const nullSnap = taxXmlSourceSnapshotForIssue(
 			fakeDoc,
 			fakePatient,
 			fakeSnapshot,
@@ -949,6 +949,40 @@ describe("Batch535 Audit37-RO: Honest Analytics, Marketing RBAC/Empty Day-1, Doc
 			null,
 			VLADIVOSTOK_TZ,
 		);
-		assert.equal(snap?.clinicProfile.timezone, VLADIVOSTOK_TZ);
+		assert.equal(nullSnap, null, "Must NOT fabricate ClinicProfile when clinicProfile is absent");
+		const tzSnap = taxXmlSourceSnapshotForIssue(
+			fakeDoc,
+			fakePatient,
+			fakeSnapshot,
+			NOW.toISOString(),
+			{
+				organizationId: ORG_DOCS,
+				clinicName: "Клиника Восток",
+				legalName: null,
+				inn: null,
+				kpp: null,
+				ogrn: null,
+				address: null,
+				phone: null,
+				email: null,
+				website: null,
+				timezone: "",
+				medicalLicenseNumber: null,
+				medicalLicenseIssuedAt: null,
+				mode: "small_clinic",
+				defaultVisitMinutes: 30,
+				scheduleDefaults: {
+					workdayStart: "10:00",
+					workdayEnd: "19:00",
+					workingDays: [1, 2, 3, 4, 5],
+					appointmentBufferMinutes: 10,
+				},
+				networkEnabled: false,
+				egiszEnabled: false,
+				updatedAt: NOW.toISOString(),
+			},
+			VLADIVOSTOK_TZ,
+		);
+		assert.equal(tzSnap?.clinicProfile.timezone, VLADIVOSTOK_TZ);
 	});
 });

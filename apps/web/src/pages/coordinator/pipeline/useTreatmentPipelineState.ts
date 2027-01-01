@@ -11,6 +11,7 @@ import {
 } from "../../../lib/query/index";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { createPlanBudgetPublicLinkRawApi } from "../../../services/treatmentPlansApi";
+import { BUDGET_PORTAL_PATH } from "../../../lib/publicPortalRoute";
 import type {
 	PipelineCard,
 	PipelineResponse,
@@ -376,7 +377,7 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 			}
 
 			if (token) {
-				const fullUrl = `${window.location.origin}/public/budget/${token}`;
+				const fullUrl = `${window.location.origin}${BUDGET_PORTAL_PATH}${encodeURIComponent(token)}`;
 				const ok = await copyToClinicClipboard(fullUrl);
 				if (ok) {
 					setCopiedToken(card.id);

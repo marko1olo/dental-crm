@@ -274,22 +274,58 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 		assert.equal(emptyAddrHtml.includes("yandex.ru/maps"), false, "Empty address must omit Maps link");
 		assert.ok(emptyAddrHtml.includes(encodeURIComponent("Северный Берег").replace(/%20/g, "+")));
 
-		const withAddrHtml = renderToStaticMarkup(
+		const withAddrRuHtml = renderToStaticMarkup(
 			React.createElement(BookingCalendarExport, {
 				doctorFullName: "Орлова Анна",
 				patientDisplayName: "Иван",
 				reference: "B-101",
 				branchName: "Северный Берег",
 				branchAddress: "ул. Мира, 10",
+				countryCode: "RU",
 				dateStr: "2026-12-30",
 				timeStr: "10:00",
 				startsAt: "2026-12-30T07:00:00.000Z",
 				endsAt: "2026-12-30T07:30:00.000Z",
 			}),
 		);
-		assert.equal(/DENTE/.test(withAddrHtml), false);
-		assert.equal(/calendar\.google\.com.*dente/i.test(withAddrHtml), false);
-		assert.equal(/calendar\.yandex\.ru.*dente/i.test(withAddrHtml), false);
-		assert.ok(withAddrHtml.includes("yandex.ru/maps"));
+		assert.equal(/DENTE/.test(withAddrRuHtml), false);
+		assert.equal(/calendar\.google\.com.*dente/i.test(withAddrRuHtml), false);
+		assert.equal(/calendar\.yandex\.ru.*dente/i.test(withAddrRuHtml), false);
+		assert.ok(withAddrRuHtml.includes("yandex.ru/maps"));
+
+		const nonRuNoBaseHtml = renderToStaticMarkup(
+			React.createElement(BookingCalendarExport, {
+				doctorFullName: "Орлова Анна",
+				patientDisplayName: "Иван",
+				reference: "B-102",
+				branchName: "Almaty Smile",
+				branchAddress: "Абай 10",
+				countryCode: "KZ",
+				dateStr: "2026-12-30",
+				timeStr: "10:00",
+				startsAt: "2026-12-30T07:00:00.000Z",
+				endsAt: "2026-12-30T07:30:00.000Z",
+			}),
+		);
+		assert.equal(nonRuNoBaseHtml.includes("yandex.ru/maps"), false, "Non-RU clinic without mapsUrlBase must hide Yandex Maps");
+
+		const customBaseHtml = renderToStaticMarkup(
+			React.createElement(BookingCalendarExport, {
+				doctorFullName: "Орлова Анна",
+				patientDisplayName: "Иван",
+				reference: "B-103",
+				branchName: "Almaty Smile",
+				branchAddress: "Абай 10",
+				countryCode: "KZ",
+				mapsUrlBase: "https://maps.example.org/?q=",
+				dateStr: "2026-12-30",
+				timeStr: "10:00",
+				startsAt: "2026-12-30T07:00:00.000Z",
+				endsAt: "2026-12-30T07:30:00.000Z",
+			}),
+		);
+		assert.equal(customBaseHtml.includes("yandex.ru/maps"), false);
+		assert.ok(customBaseHtml.includes("https://maps.example.org/?q="));
+		assert.ok(customBaseHtml.includes("Открыть маршрут на карте"));
 	});
 });

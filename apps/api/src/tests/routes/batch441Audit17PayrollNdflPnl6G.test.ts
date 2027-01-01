@@ -565,14 +565,14 @@ describe("Batch441: Audit17 Payroll IDENT, NDFL 22%, PnL RBAC, Expenses, TaxOffi
 		});
 		assert.equal(payerNoBirth.payerBirthDate, "", "Must NOT inject phantom 1985-01-01 birthDate");
 
-		const snap = taxXmlSourceSnapshotForIssue(
+		const snapshot = taxXmlSourceSnapshotForIssue(
 			{ id: generateUuidV7(), organizationId: ORG, patientId: PAT, kind: "tax_deduction_certificate", status: "issued", title: "Справка", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
 			{ id: PAT, organizationId: ORG, fullName: "Петров Пётр", phone: "+79001112233", status: "active", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
 			{ taxYear: 2026, totalAmountRub: 0, paymentIds: [], payments: [] },
 			new Date().toISOString(),
 			null,
 		);
-		assert.equal(snap?.clinicProfile.clinicName, "", "Must NOT fallback to Клиника DENTE");
+		assert.equal(snapshot, null, "Must NOT fabricate ClinicProfile or scheduleDefaults when profile is missing");
 
 		// Fail-closed 409 TaxOfficeCodeMissing before clinic_settings_v2 is set
 		await assert.rejects(

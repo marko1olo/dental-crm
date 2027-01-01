@@ -28,9 +28,9 @@ import {
 	KND_1184043,
 } from "@dental/shared";
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
 import type { TenantDb } from "../../../db/rls.js";
-import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 import {
 	isRetailOrNonMedicalPayment,
 	paymentIdsForTaxDocument,
@@ -206,34 +206,12 @@ export function taxXmlSourceSnapshotForIssue(
 	resolvedClinicTimeZone?: string | null,
 ): TaxXmlSourceSnapshot | null {
 	if (document.kind !== "tax_deduction_certificate" || !snapshot) return null;
-	const profile: ClinicProfile = clinicProfile
-		? cloneSnapshotValue(clinicProfile)
-		: {
-				organizationId: document.organizationId,
-				clinicName: "",
-				legalName: null,
-				inn: null,
-				kpp: null,
-				ogrn: null,
-				address: null,
-				phone: null,
-				email: null,
-				website: null,
-				timezone: resolvedClinicTimeZone?.trim() || DEFAULT_CLINIC_TIME_ZONE,
-				medicalLicenseNumber: null,
-				medicalLicenseIssuedAt: null,
-				mode: "small_clinic",
-				defaultVisitMinutes: 30,
-				scheduleDefaults: {
-					workdayStart: "09:00",
-					workdayEnd: "18:00",
-					workingDays: [1, 2, 3, 4, 5, 6, 7],
-					appointmentBufferMinutes: 0,
-				},
-				networkEnabled: false,
-				egiszEnabled: false,
-				updatedAt: new Date().toISOString(),
-			};
+	if (!clinicProfile) return null;
+	const profile = cloneSnapshotValue(clinicProfile);
+	const resolvedTz = resolvedClinicTimeZone?.trim();
+	if (resolvedTz && !profile.timezone?.trim()) {
+		profile.timezone = resolvedTz;
+	}
 	return {
 		createdAt: issuedAt,
 		patient: cloneSnapshotValue(patient),
@@ -311,6 +289,8 @@ export type Knd1151156XmlContext = {
 	encoding?: "UTF-8" | "windows-1251" | undefined;
 	certificateKind?: "1" | "2" | "3" | undefined;
 	correctionNumber?: number | undefined;
+	signatoryRole?: "1" | "2" | undefined;
+	powerOfAttorneyNumber?: string | null | undefined;
 };
 
 export type Knd1151156XmlResult =
@@ -469,14 +449,135 @@ function mapRelationshipToKinshipCode(relationship?: string | null): FnsKinshipC
 	return "1";
 }
 
-function parseIdentityDoc(raw?: string | null): FnsIdentityDocument | undefined {
-	if (!raw) return undefined;
+const VALID_FNS_IDENTITY_DOC_CODES: ReadonlySet<string> = new Set([
+	"21",
+	"03",
+	"07",
+	"10",
+	"12",
+	"14",
+	"91",
+]);
+
+type ParsedIdentityDocResult =
+	| { ok: true; doc: FnsIdentityDocument | undefined }
+	| { ok: false; error: string };
+
+function readExplicitIdentityDocTypeCode(
+	source: object | null | undefined,
+	keys: readonly string[],
+): string | undefined {
+	if (!source) return undefined;
+	for (const key of keys) {
+		const value = cleanString(readOptionalStringProp(source, key));
+		if (value) return value;
+	}
+	return undefined;
+}
+
+function parseIdentityDoc(
+	raw?: string | null,
+	explicitDocTypeCode?: string | null,
+): ParsedIdentityDocResult {
+	const cleanCode = cleanString(explicitDocTypeCode);
+	if (cleanCode && !VALID_FNS_IDENTITY_DOC_CODES.has(cleanCode)) {
+		return {
+			ok: false,
+			error: `Неподдерживаемый код вида документа (${cleanCode}) для справки КНД 1151156. Укажите допустимый код ФНС (21, 03, 07, 10, 12, 14 или 91).`,
+		};
+	}
 	const clean = cleanString(raw);
-	if (!clean) return undefined;
+	if (!clean) return { ok: true, doc: undefined };
+	if (cleanCode) {
+		return {
+			ok: true,
+			doc: {
+				docTypeCode: cleanCode,
+				seriesAndNumber: clean,
+			},
+		};
+	}
+
+	const lower = clean.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
+	if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) {
+		return { ok: true, doc: { docTypeCode: "10", seriesAndNumber: clean } };
+	}
+	if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) {
+		return { ok: true, doc: { docTypeCode: "12", seriesAndNumber: clean } };
+	}
+	if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) {
+		return { ok: true, doc: { docTypeCode: "03", seriesAndNumber: clean } };
+	}
+	if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) {
+		return { ok: true, doc: { docTypeCode: "07", seriesAndNumber: clean } };
+	}
+	if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) {
+		return { ok: true, doc: { docTypeCode: "14", seriesAndNumber: clean } };
+	}
+	if (
+		/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{4}\s+\d{6}$|^\d{2}\s+\d{2}\s+\d{6}$)/iu.test(
+			lower,
+		)
+	) {
+		return { ok: true, doc: { docTypeCode: "21", seriesAndNumber: clean } };
+	}
 
 	return {
-		docTypeCode: "21",
-		seriesAndNumber: clean,
+		ok: false,
+		error: `Не удалось однозначно определить вид документа личности («${clean}») для XML КНД 1151156. Укажите тип документа явно (например, «Паспорт РФ», «Паспорт иностранного гражданина», «Свидетельство о рождении» или «ВНЖ»).`,
+	};
+}
+
+type ResolvedSignatoryRoleResult =
+	| { ok: true; role: "1" | "2" }
+	| { ok: false; error: string };
+
+function resolveFnsSignatoryRole(
+	clinicProfile: ClinicProfile,
+	contextSignatoryRole?: "1" | "2" | null | undefined,
+): ResolvedSignatoryRoleResult {
+	const rawExplicit =
+		contextSignatoryRole ??
+		readOptionalStringProp(clinicProfile, "signatoryRole") ??
+		readOptionalStringProp(clinicProfile, "signerType");
+	if (rawExplicit !== undefined && rawExplicit !== null && rawExplicit.trim() !== "") {
+		const trimmed = rawExplicit.trim();
+		if (trimmed === "1" || trimmed === "2") {
+			return { ok: true, role: trimmed };
+		}
+		return {
+			ok: false,
+			error: `Некорректный признак подписанта (${trimmed}) для XML КНД 1151156. Укажите 1 (руководитель) или 2 (уполномоченный представитель).`,
+		};
+	}
+
+	const titleRaw = cleanString(clinicProfile.signatoryTitle);
+	if (!titleRaw) {
+		return {
+			ok: false,
+			error:
+				"Для XML КНД 1151156 укажите должность подписанта в настройках организации (например, «Главный врач», «Генеральный директор» или «Представитель по доверенности»).",
+		};
+	}
+
+	const normalizedTitle = titleRaw.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
+	if (
+		/(?:представител|доверенност|уполномочен|бухгалтер|администратор|заместител|и\.?\s*о\.?|врио|менеджер|секретар|кассир|директор\s+по\s+|начальник|руководител\p{L}*\s+отдела)/iu.test(
+			normalizedTitle,
+		)
+	) {
+		return { ok: true, role: "2" };
+	}
+	if (
+		/(?:генеральн\p{L}*\s+директор|(?<![\p{L}\d])директор(?![\p{L}\d])|руководител|главн\p{L}*\s+врач|главврач|индивидуальн\p{L}*\s+предпринимател|(?<![\p{L}\d])ип(?![\p{L}\d])|собственник|владелец|управляющ)/iu.test(
+			normalizedTitle,
+		)
+	) {
+		return { ok: true, role: "1" };
+	}
+	return {
+		ok: false,
+		error: `Не удалось однозначно определить признак подписанта по должности «${titleRaw}» для XML КНД 1151156. Укажите должность руководителя или представителя по доверенности.`,
 	};
 }
 
@@ -643,7 +744,34 @@ export function buildKnd1151156Xml(
 			error: "Не указана дата рождения налогоплательщика. Поле обязательно для формата ФНС КНД 1151156.",
 		};
 	}
-	const payerIdentity = parseIdentityDoc(firstPayment.payerIdentityDocument) || (isSelfPayer && firstPayment.payerIdentityDocument === undefined ? parseIdentityDoc(patient.administrativeProfile?.identityDocument) : undefined);
+	const payerIdentityRaw =
+		firstPayment.payerIdentityDocument !== undefined
+			? firstPayment.payerIdentityDocument
+			: isSelfPayer
+				? patient.administrativeProfile?.identityDocument
+				: undefined;
+	const payerIdentityDocType =
+		readExplicitIdentityDocTypeCode(firstPayment, [
+			"payerIdentityDocumentType",
+			"payerIdentityDocTypeCode",
+			"payerDocTypeCode",
+		]) ??
+		(isSelfPayer && firstPayment.payerIdentityDocument === undefined
+			? readExplicitIdentityDocTypeCode(patient.administrativeProfile, [
+					"identityDocumentType",
+					"identityDocTypeCode",
+					"docTypeCode",
+				])
+			: undefined);
+	const payerIdentityParsed = parseIdentityDoc(payerIdentityRaw, payerIdentityDocType);
+	if (!payerIdentityParsed.ok) {
+		return {
+			ok: false,
+			statusCode: 409,
+			error: payerIdentityParsed.error,
+		};
+	}
+	const payerIdentity = payerIdentityParsed.doc;
 	if (!payerInn && !payerIdentity) {
 		return {
 			ok: false,
@@ -673,7 +801,22 @@ export function buildKnd1151156Xml(
 		};
 	}
 	const patientInn = cleanString(patient.administrativeProfile?.taxpayerInn);
-	const patientIdentity = parseIdentityDoc(patient.administrativeProfile?.identityDocument);
+	const patientIdentityDocType = readExplicitIdentityDocTypeCode(
+		patient.administrativeProfile,
+		["identityDocumentType", "identityDocTypeCode", "docTypeCode"],
+	);
+	const patientIdentityParsed = parseIdentityDoc(
+		patient.administrativeProfile?.identityDocument,
+		patientIdentityDocType,
+	);
+	if (!isSelfPayer && !patientIdentityParsed.ok) {
+		return {
+			ok: false,
+			statusCode: 409,
+			error: patientIdentityParsed.error,
+		};
+	}
+	const patientIdentity = patientIdentityParsed.ok ? patientIdentityParsed.doc : undefined;
 
 	if (!isSelfPayer && !patientInn && !patientIdentity) {
 		return {
@@ -785,8 +928,8 @@ export function buildKnd1151156Xml(
 		}
 	}
 
-	const code1Kopecks = Number(code1KopecksBi);
-	const code2Kopecks = Number(code2KopecksBi);
+	const code1Kopecks = requireSafeKopecksNumber(code1KopecksBi, "taxCertificate.code1Kopecks");
+	const code2Kopecks = requireSafeKopecksNumber(code2KopecksBi, "taxCertificate.code2Kopecks");
 
 	if (code1KopecksBi + code2KopecksBi <= 0n) {
 		return {
@@ -845,6 +988,21 @@ export function buildKnd1151156Xml(
 		context.correctionNumber ?? (certificateKind === "1" ? 0 : 1);
 	const encoding = context.encoding ?? "UTF-8";
 
+	const signatoryRoleResult = resolveFnsSignatoryRole(
+		clinicProfile,
+		context.signatoryRole,
+	);
+	if (!signatoryRoleResult.ok) {
+		return {
+			ok: false,
+			statusCode: 409,
+			error: signatoryRoleResult.error,
+		};
+	}
+	const signatoryPowerOfAttorney =
+		cleanString(context.powerOfAttorneyNumber) ||
+		cleanString(readOptionalStringProp(clinicProfile, "powerOfAttorneyNumber"));
+
 	const payload: FnsTaxPayload = {
 		documentNumber: compactDocumentNumber(document),
 		documentDate: document.issuedAt,
@@ -890,9 +1048,12 @@ export function buildKnd1151156Xml(
 			code2AmountKopecks: code2Kopecks,
 		},
 		signatory: {
-			signatoryRole: "1",
+			signatoryRole: signatoryRoleResult.role,
 			fullName: parseFio(clinicDirector),
 			snils: clinicSignatorySnils,
+			...(signatoryRoleResult.role === "2" && signatoryPowerOfAttorney
+				? { powerOfAttorneyNumber: signatoryPowerOfAttorney }
+				: {}),
 		},
 	};
 

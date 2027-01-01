@@ -132,8 +132,38 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		const okRes = await daemon.syncOnce();
 		assert.equal(okRes.ok, true);
 		assert.equal(okRes.mediaChunksSynced, 1);
-		assert.equal(okRes.lastSeqId, 10);
+		assert.equal(okRes.lastMediaVaultMtimeMs, 10, "Media delta nextSeqId must advance media cursor");
+		assert.equal(okRes.lastDbChangeLogSeqId, 0, "Media cursor must NOT pollute DB change-log seqId");
+		assert.equal(okRes.lastSeqId, 0, "Legacy lastSeqId alias tracks DB change-log seqId, not media mtime");
 		assert.ok(fetchedUrls.some((f) => f.url === `http://127.0.0.1:4411/api/backup/media-vault/chunks/${logicalSha}`));
+
+		// Now verify DB change-log seqId advances strictly from snapshot header / currentDbChangeLogSeqId
+		const daemonDbSeq = createWarmStandbySyncDaemon({
+			userDataDir: makeTempDir("dente-h182-standby-dbseq-"),
+			primaryServerUrl: "http://127.0.0.1:4411",
+			authToken: "secret-standby-token",
+			fetchFn: async (url) => {
+				const urlStr = String(url);
+				if (urlStr.endsWith("/api/backup/snapshot")) {
+					return new Response(snapshotPayload, {
+						status: 200,
+						headers: {
+							"x-dente-snapshot-sha256": snapshotSha,
+							"x-dente-db-change-log-seq-id": "42",
+						},
+					});
+				}
+				return new Response(
+					JSON.stringify({ nextSeqId: 100, currentDbChangeLogSeqId: 45, items: [] }),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			},
+		});
+		const dbSeqRes = await daemonDbSeq.syncOnce();
+		assert.equal(dbSeqRes.ok, true);
+		assert.equal(dbSeqRes.lastDbChangeLogSeqId, 45);
+		assert.equal(dbSeqRes.lastSeqId, 45);
+		assert.equal(dbSeqRes.lastMediaVaultMtimeMs, 100);
 
 		// Now try cross-origin evil downloadUrl with a fresh chunk sha
 		const evilLogicalSha = "a".repeat(64);
@@ -164,8 +194,10 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 			},
 		});
 		const evilRes = await daemonEvil.syncOnce();
-		assert.equal(evilRes.ok, true);
+		assert.equal(evilRes.ok, false, "Rejected cross-origin media delta must mark sync degraded");
+		assert.equal(evilRes.mediaDeltaDegraded, true);
 		assert.equal(evilRes.mediaChunksSynced, 0);
+		assert.equal(evilRes.lastMediaVaultMtimeMs, 0, "media cursor must NOT advance when cross-origin chunk is rejected");
 		assert.equal(evilRes.lastSeqId, 0, "seqId must NOT advance when cross-origin chunk is rejected");
 		assert.equal(evilFetchedWithToken, false, "Bearer token must NEVER be sent to foreign origin");
 	});

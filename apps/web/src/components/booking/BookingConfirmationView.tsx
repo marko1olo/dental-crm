@@ -31,6 +31,8 @@ export interface BookingConfirmationViewProps {
 	readonly isFloating?: boolean | undefined;
 	readonly clinicTimezone?: string | undefined;
 	readonly referenceDate?: Date | string | number | undefined;
+	readonly mapsUrlBase?: string | null | undefined;
+	readonly countryCode?: string | null | undefined;
 }
 
 const COPY_FEEDBACK_RESET_MS = 2000;
@@ -51,6 +53,8 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 	isFloating = true,
 	clinicTimezone,
 	referenceDate,
+	mapsUrlBase,
+	countryCode,
 }) => {
 	const [copiedTicket, setCopiedTicket] = useState(false);
 	const copiedTimerRef = useRef<number | null>(null);
@@ -126,7 +130,7 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 					</div>
 				) : null}
 				<BookingElectronicTicket reference={reference} isUnconfirmed={isUnconfirmed} dateStr={dateStr} timeStr={timeStr} cabinet={cabinet} doctorFullName={doctorFullName} branchName={branchName} branchAddress={branchAddress} patientDisplayName={patientDisplayName} patientDisplayPhone={patientDisplayPhone} />
-				<BookingCalendarExport doctorFullName={doctorFullName} patientDisplayName={patientDisplayName} reference={reference} branchName={branchName} branchAddress={branchAddress} branchPhone={confirmationData?.branch ? confirmationData.branch.phone : selectedBranch?.phone} dateStr={dateStr} timeStr={timeStr} startsAt={startsAt} endsAt={endsAt} />
+				<BookingCalendarExport doctorFullName={doctorFullName} patientDisplayName={patientDisplayName} reference={reference} branchName={branchName} branchAddress={branchAddress} branchPhone={confirmationData?.branch ? confirmationData.branch.phone : selectedBranch?.phone} dateStr={dateStr} timeStr={timeStr} startsAt={startsAt} endsAt={endsAt} mapsUrlBase={mapsUrlBase} countryCode={countryCode} />
 				<div className="flex items-center justify-between w-full pt-4 border-t border-[var(--line)] text-xs font-semibold text-[var(--ink-muted)] flex-wrap gap-2">
 					<DenteButton variant="secondary" size="sm" type="button" className="secondary-button p-2 min-h-[44px]" onClick={() => window.print()}><Printer size={16} /><span>Распечатать талон</span></DenteButton>
 					{onReset && (<DenteButton variant="ghost" size="sm" type="button" className="secondary-button text-[var(--primary-text)] hover:underline p-2 min-h-[44px]" onClick={onReset}><RotateCcw size={16} /><span>Записаться ещё раз</span></DenteButton>)}

@@ -30,6 +30,19 @@ import {
 } from "./query.js";
 
 /**
+ * Честно отображает роль подписанта в document_signatures.signer_role.
+ * Запрещено сводить owner / senior_admin / head_doctor / administrator к "doctor".
+ */
+export function resolveUkepSignerRole(
+	staffRole: string | null | undefined,
+): string {
+	if (isAccountantDocumentRole(staffRole)) return "accountant";
+	const normalized = staffRole?.trim().toLowerCase();
+	if (!normalized) return "clinic_staff";
+	return normalized;
+}
+
+/**
  * УКЭП-подпись документа. Валидирует отсоединенную подпись CMS (PKCS#7)
  * по ГОСТ Р 34.10-2012 / 34.11-2012. Запрещает прием любых произвольных строк.
  */
@@ -402,22 +415,11 @@ export async function register(app: FastifyInstance) {
 				}
 
 				const now = new Date();
-				const certSerial =
-					cmsSerial ||
-					parsedBody.data.certificateSerialNumber?.trim() ||
-					doc.doctorCertSerial?.trim();
+				const certSerial = cmsSerial;
 				let certSubject =
 					cmsSubject ||
 					parsedBody.data.certificateSubject?.trim() ||
 					doc.doctorCertSubject?.trim();
-
-				if (!certSerial) {
-					return reply.code(400).send({
-						error: "MissingCertificateSerialNumber",
-						message:
-							"Не удалось определить серийный номер сертификата электронной подписи. Выберите действующий сертификат врача и повторите подписание.",
-					});
-				}
 
 				if (!certSubject) {
 					certSubject = doc.signatureAttestation?.staffFullName?.trim() || undefined;
@@ -439,10 +441,8 @@ export async function register(app: FastifyInstance) {
 					const snapshotHtml = await readIssuedDocumentSnapshot(doc);
 					if (snapshotHtml) {
 						const effectiveIssuer = parsedBody.data.certificateIssuer?.trim();
-						const effectiveValidFrom =
-							cmsValidFrom || parsedBody.data.validFrom?.trim();
-						const effectiveValidTo =
-							cmsValidTo || parsedBody.data.validTo?.trim();
+						const effectiveValidFrom = cmsValidFrom;
+						const effectiveValidTo = cmsValidTo;
 						const effectiveTimeZone = clinicTz?.trim() || undefined;
 
 						const stampHtml = renderDigitalSignatureStampHtml({
@@ -529,7 +529,7 @@ export async function register(app: FastifyInstance) {
 						organizationId: orgId,
 						documentId: doc.id,
 						patientId: doc.patientId,
-						signerRole: isAccountantDocumentRole(staffRole) ? "accountant" : "doctor",
+						signerRole: resolveUkepSignerRole(staffRole),
 						signerName: certSubject,
 						signatureType: "ukep_pkcs7",
 						documentSha256:
@@ -560,11 +560,30 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
+				let snapshotStatus: "saved" | "pending_retry" | "skipped" = "skipped";
+				let snapshotWarning: string | undefined;
 				if (stampedHtmlToWrite) {
-					await writeStampedDocumentSnapshot(doc.id, stampedHtmlToWrite);
+					try {
+						await writeStampedDocumentSnapshot(doc.id, stampedHtmlToWrite);
+						snapshotStatus = "saved";
+					} catch (snapshotErr: unknown) {
+						snapshotStatus = "pending_retry";
+						snapshotWarning =
+							"Документ подписан электронной подписью, но отметка для печати временно не сохранилась. Повторите выгрузку позже.";
+						req.log.error(
+							{ err: snapshotErr, documentId: doc.id, organizationId: orgId },
+							"[DocumentSignUkep] Failed to write stamped document snapshot after commit",
+						);
+					}
 				}
 
-				return reply.send({ success: true, id: writeResult.id });
+				return reply.send({
+					success: true,
+					id: writeResult.id,
+					isSigned: true,
+					snapshotStatus,
+					...(snapshotWarning !== undefined ? { snapshotWarning } : {}),
+				});
 			} catch (e: unknown) {
 				req.log.error(e, "[DocumentSignUkep] Error");
 				return reply.code(500).send({

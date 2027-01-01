@@ -217,10 +217,31 @@ export function downloadIcsCalendarFile(
 }
 
 /**
- * Формирует прямую ссылку для построения маршрута в приложении Яндекс.Карты / веб-навигаторе.
+ * Формирует ссылку для построения маршрута к клинике.
+ * Для не-RU клиник без явного mapsUrlBase возвращает null (без навязывания Яндекс.Карт).
  */
-export function getYandexMapsRouteUrl(clinicAddress: string): string {
-	return `https://yandex.ru/maps/?rtext=~${encodeURIComponent(clinicAddress)}&rtt=auto`;
+export function getYandexMapsRouteUrl(
+	clinicAddress: string,
+	options?: {
+		readonly countryCode?: string | null | undefined;
+		readonly mapsUrlBase?: string | null | undefined;
+	},
+): string | null {
+	const cleanAddress = clinicAddress.trim();
+	if (!cleanAddress) return null;
+	const cleanBase = options?.mapsUrlBase?.trim() || "";
+	if (cleanBase) {
+		if (!URL.canParse(cleanBase)) return null;
+		const parsed = new URL(cleanBase);
+		if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+			return `${cleanBase}${encodeURIComponent(cleanAddress)}`;
+		}
+		return null;
+	}
+	if (options?.countryCode?.trim().toUpperCase() === "RU") {
+		return `https://yandex.ru/maps/?rtext=~${encodeURIComponent(cleanAddress)}&rtt=auto`;
+	}
+	return null;
 }
 
 // ============================================================================

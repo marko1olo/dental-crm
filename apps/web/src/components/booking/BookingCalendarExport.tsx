@@ -19,6 +19,36 @@ export interface BookingCalendarExportProps {
 	readonly timeStr: string;
 	readonly startsAt?: string | undefined;
 	readonly endsAt?: string | undefined;
+	readonly mapsUrlBase?: string | null | undefined;
+	readonly countryCode?: string | null | undefined;
+}
+
+function resolveSafeMapsUrl(
+	address: string,
+	mapsUrlBase?: string | null,
+	countryCode?: string | null,
+): { url: string; isYandex: boolean } | null {
+	const cleanAddress = address.trim();
+	if (!cleanAddress) return null;
+	const cleanBase = mapsUrlBase?.trim() || "";
+	if (cleanBase) {
+		if (!URL.canParse(cleanBase)) return null;
+		const parsed = new URL(cleanBase);
+		if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+			return {
+				url: `${cleanBase}${encodeURIComponent(cleanAddress)}`,
+				isYandex: parsed.hostname.toLowerCase().endsWith("yandex.ru"),
+			};
+		}
+		return null;
+	}
+	if (countryCode?.trim().toUpperCase() === "RU") {
+		return {
+			url: `https://yandex.ru/maps/?text=${encodeURIComponent(cleanAddress)}`,
+			isYandex: true,
+		};
+	}
+	return null;
 }
 
 function sanitizeDownloadToken(raw: string): string {
@@ -39,6 +69,8 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 	timeStr,
 	startsAt,
 	endsAt,
+	mapsUrlBase,
+	countryCode,
 }) => {
 	const cleanDoctor = doctorFullName.trim();
 	const cleanPatient = patientDisplayName.trim();
@@ -110,9 +142,8 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 		})
 		: null;
 
-	const mapsUrl = cleanAddress
-		? `https://yandex.ru/maps/?text=${encodeURIComponent(cleanAddress)}`
-		: null;
+	const resolvedMaps = resolveSafeMapsUrl(cleanAddress, mapsUrlBase, countryCode);
+	const mapsUrl = resolvedMaps?.url ?? null;
 	const waDigits = (branchPhone ?? "").replace(/\D/g, "");
 	const waTimeSuffix = timeStr.trim() ? ` в ${timeStr.trim()}` : "";
 	const waUrl =
@@ -159,7 +190,9 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 						{mapsUrl ? (
 							<a href={mapsUrl} target="_blank" rel="noreferrer" className="dbw-action-chip-btn secondary-button">
 								<MapPin size={16} className="text-red-500 shrink-0" />
-								<span className="truncate">Открыть маршрут в Яндекс.Картах</span>
+								<span className="truncate">
+									{resolvedMaps?.isYandex ? "Открыть маршрут в Яндекс.Картах" : "Открыть маршрут на карте"}
+								</span>
 								<ExternalLink size={13} className="opacity-50 shrink-0" />
 							</a>
 						) : null}

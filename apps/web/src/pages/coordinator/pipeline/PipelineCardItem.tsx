@@ -19,6 +19,7 @@ import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { BUDGET_PORTAL_PATH } from "../../../lib/publicPortalRoute";
 import { formatPhoneNumber, sanitizeTelHref } from "../../../utils/inputSanitation";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
 import {
@@ -342,7 +343,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 
 					{card.budgetToken && (
 						<a
-							href={`/public/budget/${card.budgetToken}`}
+							href={`${BUDGET_PORTAL_PATH}${encodeURIComponent(card.budgetToken)}`}
 							onClick={(e) => e.stopPropagation()}
 							target="_blank"
 							rel="noopener noreferrer"

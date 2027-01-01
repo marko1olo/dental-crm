@@ -9,6 +9,7 @@
  */
 
 import { CLINICAL_CODES_804N, CLINICAL_DEFAULT_PRICES_RUB } from "@dental/shared";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import type { PlanPriceCatalogItem } from "../treatment-plans/planPricing";
 import type { PlanItem } from "./treatmentEstimatorCatalogMatching";
 
@@ -381,7 +382,7 @@ export function detectUnbilledConsumables(
 	const totalUnbilledRub = unbilledItems.reduce((acc, it) => acc + it.priceRub, 0);
 
 	const summaryListText = unbilledItems
-		.map((it) => `${it.matchedMarker} (${it.priceRub.toLocaleString("ru-RU")} ₽)`)
+		.map((it) => `${it.matchedMarker} (${formatMajorDisplayMoney(it.priceRub, { trimWholeFraction: true })})`)
 		.join(", ");
 
 	const summaryText = unbilledItems.length > 0

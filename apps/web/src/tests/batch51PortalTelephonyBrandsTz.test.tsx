@@ -374,6 +374,7 @@ describe("Batch 51: Portal, Telephony, Lab, Booking & Onboarding Brand/Timezone 
 					},
 				},
 				showArtBackdrop: false,
+				countryCode: "RU",
 			}),
 		);
 		assert.equal(noSlotHtml.includes("Дежурный специалист"), false);
