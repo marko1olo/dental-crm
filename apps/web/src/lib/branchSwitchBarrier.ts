@@ -173,6 +173,8 @@ export interface IsolateBranchScopedStateOptions {
 	readonly nextBranchId?: string | null | undefined;
 	readonly prevOrganizationId?: string | null | undefined;
 	readonly nextOrganizationId?: string | null | undefined;
+	/** Preserves a freshly-mounted `openedFromLocation` studio URL during initial boot hydration (never on cross-org switch). */
+	readonly preserveLocationStudio?: boolean | undefined;
 }
 
 export interface IsolateBranchScopedStateResult {
@@ -277,8 +279,16 @@ export function isolateBranchScopedClientState(
 	});
 
 	// 5. Закрытие модалок и шторок, открытых в контексте прошлого филиала
-	useModalOrchestratorStore.getState().closeAll();
-	useClinicalDialogsStore.getState().closeAllDialogs();
+	const crossOrgSwitch =
+		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
+	const shouldPreserveLocationStudio =
+		options.preserveLocationStudio === true &&
+		!crossOrgSwitch &&
+		useModalOrchestratorStore.getState().openedFromLocation === true;
+	if (!shouldPreserveLocationStudio) {
+		useModalOrchestratorStore.getState().closeAll();
+		useClinicalDialogsStore.getState().closeAllDialogs();
+	}
 
 	// 6. Сброс черновиков при явном подтверждении переключения
 	if (resetDirtyDrafts) {
@@ -320,6 +330,7 @@ export interface SwitchActiveBranchParams {
 	readonly suppressBroadcast?: boolean | undefined;
 	readonly prevOrganizationId?: string | null | undefined;
 	readonly nextOrganizationId?: string | null | undefined;
+	readonly preserveLocationStudio?: boolean | undefined;
 }
 
 export interface SwitchActiveBranchResult {
@@ -386,6 +397,7 @@ export function switchActiveBranchWithIsolation(
 			nextBranchId,
 			prevOrganizationId: prevOrgId,
 			nextOrganizationId: nextOrgId,
+			preserveLocationStudio: params.preserveLocationStudio,
 		});
 		useClinicShellStore.getState().setActiveBranchId(nextBranchId);
 		useAppStore.getState().setActiveClinicId(nextBranchId);
@@ -430,6 +442,7 @@ export function handleExternalBranchIdChange(
 	organizationContext?: {
 		readonly prevOrganizationId?: string | null | undefined;
 		readonly nextOrganizationId?: string | null | undefined;
+		readonly preserveLocationStudio?: boolean | undefined;
 	},
 ): void {
 	if (barrierIsolationInFlight) return;
@@ -450,6 +463,7 @@ export function handleExternalBranchIdChange(
 			nextBranchId: normNext,
 			prevOrganizationId: prevOrgId,
 			nextOrganizationId: nextOrgId,
+			preserveLocationStudio: organizationContext?.preserveLocationStudio,
 		});
 	} finally {
 		barrierIsolationInFlight = false;

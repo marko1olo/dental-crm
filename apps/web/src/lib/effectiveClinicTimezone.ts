@@ -157,6 +157,53 @@ export function getEffectiveClinicTimezoneFromStore(
 	});
 }
 
+export function subscribeEffectiveClinicTimezone(
+	queryClient: QueryClient,
+	explicitTimezone: string | null | undefined,
+	onStoreChange: () => void,
+): () => void {
+	const readCurrent = () =>
+		getEffectiveClinicTimezoneFromStore({
+			explicitTimezone,
+			queryClient,
+		});
+	let lastTimezone = readCurrent();
+	const notifyIfChanged = () => {
+		const nextTimezone = readCurrent();
+		if (nextTimezone === lastTimezone) return;
+		lastTimezone = nextTimezone;
+		onStoreChange();
+	};
+	const unsubApp = useAppStore.subscribe(notifyIfChanged);
+	const unsubQuery = queryClient.getQueryCache().subscribe((event) => {
+		// Ignore render-phase observer events (added/observerAdded/observerOptionsUpdated/observerResultsUpdated)
+		// so sibling useQuery mounts never trigger React 19 setState-during-render warnings.
+		if (event?.type !== "updated" && event?.type !== "removed") {
+			return;
+		}
+		if (
+			event.type === "updated" &&
+			event.action?.type !== "success" &&
+			event.action?.type !== "setState"
+		) {
+			return;
+		}
+		const qk = event.query?.queryKey;
+		if (
+			Array.isArray(qk) &&
+			qk[0] === "clinic" &&
+			qk[2] === "network" &&
+			qk[3] === "branches"
+		) {
+			notifyIfChanged();
+		}
+	});
+	return () => {
+		unsubApp();
+		unsubQuery();
+	};
+}
+
 /**
  * Reactive React hook that subscribes to `activeClinicId`, live dashboard timezone,
  * Day-1 draft fallback timezone, and branch list updates in the active QueryClient.
@@ -167,28 +214,6 @@ export function useEffectiveClinicTimezone(
 	const contextClient = useContext(QueryClientContext);
 	const queryClient = contextClient ?? denteQueryClient;
 
-	const subscribe = useCallback(
-		(onStoreChange: () => void) => {
-			const unsubApp = useAppStore.subscribe(onStoreChange);
-			const unsubQuery = queryClient.getQueryCache().subscribe((event) => {
-				const qk = event?.query?.queryKey;
-				if (
-					Array.isArray(qk) &&
-					qk[0] === "clinic" &&
-					qk[2] === "network" &&
-					qk[3] === "branches"
-				) {
-					onStoreChange();
-				}
-			});
-			return () => {
-				unsubApp();
-				unsubQuery();
-			};
-		},
-		[queryClient],
-	);
-
 	const getSnapshot = useCallback(
 		() =>
 			getEffectiveClinicTimezoneFromStore({
@@ -196,6 +221,12 @@ export function useEffectiveClinicTimezone(
 				queryClient,
 			}),
 		[explicitTimezone, queryClient],
+	);
+
+	const subscribe = useCallback(
+		(onStoreChange: () => void) =>
+			subscribeEffectiveClinicTimezone(queryClient, explicitTimezone, onStoreChange),
+		[queryClient, explicitTimezone],
 	);
 
 	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);

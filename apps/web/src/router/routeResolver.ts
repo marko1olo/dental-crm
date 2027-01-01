@@ -1098,7 +1098,6 @@ export const STUDIO_QUERY_FLAGS = [
 	"dental_lab",
 	"executive_studio",
 	"cito",
-	"bravery",
 	"passport",
 ] as const;
 

@@ -12,6 +12,7 @@
  */
 
 import { handleExternalBranchIdChange } from "../lib/branchSwitchBarrier";
+import { safeLocalStorageGetItem } from "../lib/safeLocalStorage";
 import { useAppStore } from "./appStore";
 import { useModalOrchestratorStore } from "./modalOrchestratorStore";
 import { useOfflineStore } from "./offlineStore";
@@ -47,7 +48,9 @@ function readAppOrganizationId(state: ReturnType<typeof useAppStore.getState>): 
 
 function syncInitialSnapshots(): void {
 	const app = useAppStore.getState();
-	lastObservedOrganizationId = readAppOrganizationId(app);
+	lastObservedOrganizationId =
+		readAppOrganizationId(app) ??
+		normalizeBridgeOrganizationId(safeLocalStorageGetItem("dente_organization_id"));
 	const patient = usePatientStore.getState();
 	const offline = useOfflineStore.getState();
 	const schedule = useScheduleStore.getState();
@@ -130,7 +133,11 @@ export function ensureDomainStoresBridgeInitialized(): void {
 			}
 			const nextOrgId = readAppOrganizationId(state);
 			const prevDashboardOrgId = readAppOrganizationId(prev);
-			const effectivePrevOrgId = prevDashboardOrgId ?? lastObservedOrganizationId;
+			const storedOrgId = normalizeBridgeOrganizationId(
+				safeLocalStorageGetItem("dente_organization_id"),
+			);
+			const effectivePrevOrgId =
+				prevDashboardOrgId ?? lastObservedOrganizationId ?? storedOrgId;
 			const orgChanged =
 				nextOrgId !== null &&
 				(effectivePrevOrgId === null || effectivePrevOrgId !== nextOrgId);
@@ -144,6 +151,10 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				handleExternalBranchIdChange(prev.activeClinicId, state.activeClinicId, undefined, {
 					prevOrganizationId: effectivePrevOrgId,
 					nextOrganizationId: nextOrgId,
+					// First-boot hydration with no prior org in memory/storage still purges unattributed IDB PHI,
+					// but preserves a freshly-mounted `openedFromLocation` studio deeplink URL.
+					preserveLocationStudio:
+						!branchChanged && effectivePrevOrgId === null && orgChanged,
 				});
 				if (shell.activeBranchId !== state.activeClinicId) {
 					shell.setActiveBranchId(state.activeClinicId);
@@ -246,7 +257,10 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				app.activeClinicId !== state.activeBranchId
 			) {
 				const currentAppOrgId = readAppOrganizationId(app);
-				const prevOrgId = lastObservedOrganizationId ?? currentAppOrgId;
+				const storedOrgId = normalizeBridgeOrganizationId(
+					safeLocalStorageGetItem("dente_organization_id"),
+				);
+				const prevOrgId = lastObservedOrganizationId ?? currentAppOrgId ?? storedOrgId;
 				if (currentAppOrgId !== null) {
 					lastObservedOrganizationId = currentAppOrgId;
 				}

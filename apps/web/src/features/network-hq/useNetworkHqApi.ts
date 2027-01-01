@@ -82,7 +82,10 @@ export interface ActiveBranchContextResult {
 	readonly canViewExecutiveHq: boolean;
 	readonly isBranchesLoading: boolean;
 	readonly branchesError: Error | null;
-	readonly selectActiveClinic: (clinicId: string | null) => void;
+	readonly selectActiveClinic: (
+		clinicId: string | null,
+		options?: { readonly preserveLocationStudio?: boolean | undefined },
+	) => void;
 }
 
 export function resolveActiveBranchTimeZone(params: {
@@ -129,7 +132,10 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 		draftProfileTimezone,
 	});
 
-	const selectActiveClinic = (nextClinicId: string | null) => {
+	const selectActiveClinic = (
+		nextClinicId: string | null,
+		options?: { readonly preserveLocationStudio?: boolean | undefined },
+	) => {
 		const normalized =
 			nextClinicId && nextClinicId !== "all" ? nextClinicId : null;
 		const targetBranch = normalized
@@ -150,6 +156,7 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 			queryClient: denteQueryClient,
 			prevOrganizationId: activeBranch?.organizationId ?? fallbackOrgId,
 			nextOrganizationId: targetBranch?.organizationId ?? fallbackOrgId,
+			preserveLocationStudio: options?.preserveLocationStudio,
 		});
 		if (result.blockedByDirtyDraft && result.warningMessage) {
 			showToast(result.warningMessage, "warning", 5000);

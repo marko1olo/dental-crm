@@ -12,6 +12,7 @@ import {
 import { getSharedAudioContext, resetSharedAudioContext } from "./sharedAudioContext.js";
 import { logger } from "../../utils/logger.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { triggerSafeWebVibrate } from "../../native/mobile/hapticsAndAudio.js";
 
 interface WindowWithWebkitAudio {
 	webkitAudioContext?: typeof AudioContext;
@@ -185,13 +186,7 @@ export class ClinicalProceduralAudioEngine {
 
 	private triggerHaptic(pattern: number | number[]): void {
 		if (!this.hapticsEnabled) return;
-		if (typeof navigator !== "undefined" && "vibrate" in navigator && typeof navigator.vibrate === "function") {
-			try {
-				navigator.vibrate(pattern);
-			} catch (err: unknown) {
-				logger.debug("[ClinicalProceduralAudio] navigator.vibrate skipped:", err);
-			}
-		}
+		triggerSafeWebVibrate(pattern);
 	}
 
 	private async ensureActive(): Promise<AudioContext | null> {

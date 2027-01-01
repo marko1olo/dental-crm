@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { ImagingStudy } from "../../imaging/types.js";
 import { showToast } from "../../GlobalToast.js";
-import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { triggerSafeWebVibrate } from "../../../native/mobile/hapticsAndAudio.js";
 import {
 	buildMobileRadiologyFilterString,
 	cycleMobileRadiologyZoom,
@@ -41,18 +41,7 @@ export function useMobileRadiologyController(
 	);
 
 	const triggerHaptic = useCallback(() => {
-		try {
-			if (
-				typeof navigator !== "undefined" &&
-				typeof navigator.vibrate === "function"
-			) {
-				navigator.vibrate(10);
-			}
-		} catch (err) {
-			clientLogger.warn("[Radiology Mobile] Тактильный отклик недоступен", err, {
-				module: "MobileRadiology",
-			});
-		}
+		triggerSafeWebVibrate(10);
 	}, []);
 
 	const handleResetTransform = useCallback(() => {

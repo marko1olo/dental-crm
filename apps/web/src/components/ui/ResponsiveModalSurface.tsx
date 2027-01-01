@@ -126,7 +126,6 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 
 		previousActiveRef.current =
 			document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		triggerHaptic("selection");
 
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = "hidden";

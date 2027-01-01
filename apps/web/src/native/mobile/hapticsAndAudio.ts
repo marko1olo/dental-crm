@@ -16,6 +16,29 @@ import { getMobileNativeApi, isNativePlatform } from "./platform";
 import { loadCapacitorHaptics } from "./capacitorPlugins";
 import { logger } from "../../utils/logger";
 
+export function hasUserActivationForVibrate(): boolean {
+	if (typeof navigator === "undefined") return false;
+	if (!("userActivation" in navigator)) return true;
+	const activation: unknown = navigator.userActivation;
+	if (typeof activation !== "object" || activation === null) return false;
+	return "hasBeenActive" in activation && activation.hasBeenActive === true;
+}
+
+export function triggerSafeWebVibrate(pattern: number | number[]): boolean {
+	if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+		return false;
+	}
+	if (!hasUserActivationForVibrate()) {
+		return false;
+	}
+	try {
+		return navigator.vibrate(pattern);
+	} catch (err: unknown) {
+		logger.warn("[mobileBridge] navigator.vibrate failed:", err);
+		return false;
+	}
+}
+
 /**
  * Safe haptic feedback trigger for touch-first clinical operations.
  * - `light` / `selection`: 15ms tap for tooth formula clicks, status toggles, keypad entries.
@@ -82,36 +105,29 @@ export function triggerHaptic(type: HapticFeedbackType = "light"): void {
 	}
 
 	// Web Vibration API fallback
-	if (typeof navigator !== "undefined" && "vibrate" in navigator && typeof navigator.vibrate === "function") {
-		try {
-			switch (type) {
-				case "light":
-				case "selection":
-					navigator.vibrate(15);
-					break;
-				case "medium":
-				case "impact":
-					navigator.vibrate(35);
-					break;
-				case "heavy":
-					navigator.vibrate(60);
-					break;
-				case "success":
-					navigator.vibrate([30, 50, 30]);
-					break;
-				case "warning":
-					navigator.vibrate([40, 60, 40]);
-					break;
-				case "error":
-					navigator.vibrate([80, 50, 80, 50, 100]);
-					break;
-				default:
-					navigator.vibrate(20);
-			}
-		} catch (err: unknown) {
-			logger.warn("[mobileBridge] navigator.vibrate failed:", err);
-			// Ignore vibration restrictions on web
-		}
+	switch (type) {
+		case "light":
+		case "selection":
+			triggerSafeWebVibrate(15);
+			break;
+		case "medium":
+		case "impact":
+			triggerSafeWebVibrate(35);
+			break;
+		case "heavy":
+			triggerSafeWebVibrate(60);
+			break;
+		case "success":
+			triggerSafeWebVibrate([30, 50, 30]);
+			break;
+		case "warning":
+			triggerSafeWebVibrate([40, 60, 40]);
+			break;
+		case "error":
+			triggerSafeWebVibrate([80, 50, 80, 50, 100]);
+			break;
+		default:
+			triggerSafeWebVibrate(20);
 	}
 }
 

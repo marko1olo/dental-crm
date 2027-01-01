@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { adjustInventoryStockRawApi } from "../../../services/inventoryApi.js";
 import { showToast } from "../../GlobalToast.js";
-import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { triggerSafeWebVibrate } from "../../../native/mobile/hapticsAndAudio.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { getItemCategoryType, matchesCategory, type MobileInventoryCategoryType } from "./types.js";
@@ -54,13 +54,7 @@ export function useMobileInventoryLogic(
 	const [deductingItemIds, setDeductingItemIds] = useState<Record<string, boolean>>({});
 
 	const triggerHaptic = useCallback(() => {
-		try {
-			if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(25);
-		} catch (err) {
-			clientLogger.warn("Виброотклик недоступен на устройстве", err, {
-				module: "useMobileInventoryLogic",
-			});
-		}
+		triggerSafeWebVibrate(25);
 	}, []);
 
 	const categoryCounts = useMemo(() => {

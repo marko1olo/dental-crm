@@ -33,6 +33,7 @@ import {
 } from "./syncModules/odontogramApiBatchSync";
 import { attachOdontogramEventListeners } from "./syncModules/odontogramEventListeners";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { triggerSafeWebVibrate } from "../../native/mobile/hapticsAndAudio";
 
 export interface UseOdontogramSyncProps {
 	patientId: string;
@@ -217,13 +218,7 @@ export function useOdontogramSync({
 				setSelectedTeeth((prev) => (prev.length > 0 ? [] : prev));
 			}
 
-			if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-				try {
-					navigator.vibrate([15, 30, 15]);
-				} catch (vibrateErr: unknown) {
-					logger.debug("[useOdontogramSync] Vibration skipped:", vibrateErr);
-				}
-			}
+			triggerSafeWebVibrate([15, 30, 15]);
 
 			const updatedTarget =
 				toothNumbers.length === 1

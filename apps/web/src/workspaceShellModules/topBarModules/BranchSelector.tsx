@@ -7,7 +7,7 @@
  * - Поддержка режима "Все филиалы (HQ)" для руководящих ролей и гранулярная инвалидация кэша.
  */
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Building2, Check, ChevronDown, Globe2 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DentePopover } from "../../components/ui/DentePopover";
@@ -55,6 +55,8 @@ export function BranchContextSwitcher({
 		readonly reason: string;
 	} | null>(null);
 	const branchContext = useActiveBranchContext();
+	const selectActiveClinicRef = useRef(branchContext.selectActiveClinic);
+	selectActiveClinicRef.current = branchContext.selectActiveClinic;
 
 	const effectiveIsSolo =
 		clinicModeOverride !== undefined
@@ -88,12 +90,13 @@ export function BranchContextSwitcher({
 				if (onSelectOverride) {
 					onSelectOverride(first.id);
 				} else {
-					branchContext.selectActiveClinic(first.id);
+					selectActiveClinicRef.current(first.id, {
+						preserveLocationStudio: effectiveActiveClinicId === null,
+					});
 				}
 			}
 		}
 	}, [
-		branchContext,
 		canViewHqAll,
 		effectiveActiveClinicId,
 		effectiveBranches,

@@ -13,7 +13,7 @@ import { MobileDocumentsSearch } from "./MobileDocumentsSearch";
 import { MobileCategoryChips } from "./MobileCategoryChips";
 import { MobileDocumentItemCard } from "./MobileDocumentItemCard";
 import { MobileDocumentsFloatingBar } from "./MobileDocumentsFloatingBar";
-import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { triggerSafeWebVibrate } from "../../../native/mobile/hapticsAndAudio";
 
 export type { MobileDocumentsHubProps } from "./mobileDocumentsTypes";
 
@@ -72,13 +72,7 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 	const showCatalogFallback = filter.effectiveDocuments.length === 0 && filter.activeStatus === "all";
 
 	const triggerTactile = () => {
-		try {
-			if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
-		} catch (err) {
-			clientLogger.warn("Виброотклик недоступен на устройстве", err, {
-				module: "MobileDocumentsHub",
-			});
-		}
+		triggerSafeWebVibrate(10);
 	};
 	const handleOpenPreview = (doc: GeneratedDocument) => {
 		triggerTactile();
