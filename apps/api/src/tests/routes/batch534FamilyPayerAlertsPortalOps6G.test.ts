@@ -527,21 +527,43 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 		assert.equal(fetched?.isPrimaryPayer, false);
 
 		// PATCH canSpendFamilyWallet=false does not overwrite explicit isPrimaryPayer=true
+		// (Use adult holder PAT_PARENT_DIRECT -> PAT_PORTAL_OWNER so neither minor guard nor bulk-perm check on PAT_FAM_BULK_1 collides!)
+		const adultPostRes = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PAT_PARENT_DIRECT}/relationships`,
+			headers: { ...staffHeadersA, "idempotency-key": generateUuidV7() },
+			payload: {
+				relatedPatientId: PAT_CONFLICT,
+				relationshipType: "spouse",
+				canSpendFamilyWallet: true,
+			},
+		});
+		assert.equal(adultPostRes.statusCode, 201, adultPostRes.body);
+		const adultRelId = adultPostRes.json<{ relationship: { id: string } }>().relationship.id;
 		const setPayerRes = await app.inject({
 			method: "PATCH",
-			url: `/api/patients/${PAT_CHILD_DIRECT}/relationships/${created.id}`,
+			url: `/api/patients/${PAT_PARENT_DIRECT}/relationships/${adultRelId}`,
 			headers: { ...staffHeadersA, "idempotency-key": generateUuidV7() },
 			payload: { isPrimaryPayer: true, canSpendFamilyWallet: false },
 		});
 		assert.equal(setPayerRes.statusCode, 200, setPayerRes.body);
 		const getAfterPayer = await app.inject({
 			method: "GET",
-			url: `/api/patients/${PAT_CHILD_DIRECT}/relationships`,
+			url: `/api/patients/${PAT_PARENT_DIRECT}/relationships`,
 			headers: staffHeadersA,
 		});
-		const afterRow = getAfterPayer.json<{ relationships: Array<{ id: string; canSpendFamilyWallet: boolean; isPrimaryPayer: boolean }> }>().relationships.find((r) => r.id === created.id);
+		const afterRow = getAfterPayer.json<{ relationships: Array<{ id: string; canSpendFamilyWallet: boolean; isPrimaryPayer: boolean }> }>().relationships.find((r) => r.id === adultRelId);
 		assert.equal(afterRow?.canSpendFamilyWallet, false, "GET must not bleed isPrimaryPayer into canSpendFamilyWallet");
 		assert.equal(afterRow?.isPrimaryPayer, true);
+
+		// Minor cannot be assigned isPrimaryPayer=true (Audit42 / Batch555)
+		const minorPayerRes = await app.inject({
+			method: "PATCH",
+			url: `/api/patients/${PAT_CHILD_DIRECT}/relationships/${created.id}`,
+			headers: { ...staffHeadersA, "idempotency-key": generateUuidV7() },
+			payload: { isPrimaryPayer: true, canSpendFamilyWallet: false },
+		});
+		assert.equal(minorPayerRes.statusCode, 422, minorPayerRes.body);
 
 		// Bulk permissions via familyGroupWriteRoutes never set isPrimaryPayer=true on insert or UPDATE FROM VALUES
 		const bulkPermRes = await app.inject({
@@ -603,12 +625,12 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 			assert.equal(singleInserted?.canSpendFamilyWallet, true);
 			assert.equal(singleInserted?.isPrimaryPayer, false, "Single INSERT must NOT set isPrimaryPayer=true");
 
-			// ensureFamilyMemberSpendAuthorization update preserves explicit isPrimaryPayer=true
-			await ensureFamilyMemberSpendAuthorization(tx, ORG_A, PAT_CHILD_DIRECT, PAT_PARENT_DIRECT, true);
+			// ensureFamilyMemberSpendAuthorization update preserves explicit isPrimaryPayer=true (adult holder!)
+			await ensureFamilyMemberSpendAuthorization(tx, ORG_A, PAT_PARENT_DIRECT, PAT_CONFLICT, true);
 			const [preserved] = await tx
 				.select()
 				.from(patientRelationships)
-				.where(eq(patientRelationships.id, created.id));
+				.where(eq(patientRelationships.id, adultRelId));
 			assert.equal(preserved?.canSpendFamilyWallet, true);
 			assert.equal(preserved?.isPrimaryPayer, true);
 		});

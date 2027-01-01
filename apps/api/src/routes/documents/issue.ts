@@ -378,6 +378,14 @@ export async function register(app: FastifyInstance) {
 						"[documents/issue] Не удалось сформировать XML КНД 1151156 при выдаче справки",
 					);
 				}
+			} else if (issueCandidate.kind === "tax_deduction_certificate") {
+				taxXmlStatus = "unavailable";
+				taxXmlWarning =
+					"Не удалось подготовить снимок данных клиники и пациента для выгрузки XML справки.";
+				request.log.warn(
+					{ documentId: id, reason: "missing_tax_xml_source_snapshot" },
+					"[documents/issue] Пропущена сборка XML КНД 1151156: отсутствует снимок данных клиники/пациента",
+				);
 			}
 
 			const issuedDocumentCandidate = {

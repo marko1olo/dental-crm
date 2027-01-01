@@ -15,7 +15,8 @@ import {
 import { withTenantReportScope } from "./reportsShared.js";
 
 const REPORT_ANALYTICS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance) {

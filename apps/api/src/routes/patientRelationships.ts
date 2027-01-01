@@ -27,7 +27,8 @@ import {
 	type PatientRelationshipKind,
 	validateRelationshipLink,
 } from "@dental/shared";
-import { and, asc, eq, or } from "drizzle-orm";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../audit.js";
@@ -37,8 +38,51 @@ import {
 	type TenantMutationContext,
 	type TenantQueryContext,
 } from "../core/routeFactories.js";
-import { patientRelationships, patients } from "../db/schema.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
+import { familyGroups, patientRelationships, patients } from "../db/schema.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
+import { clinicTimeZone } from "../services/reports/managerReports/timezone.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
+
+function calculateCalendarAgeInTz(
+	birthDate: string | null | undefined,
+	tz: string,
+	now: Date = new Date(),
+): number | null {
+	if (!birthDate) return null;
+	const trimmed = birthDate.trim();
+	const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+	const ruMatch = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(trimmed);
+	let bYear = 0;
+	let bMonth = 0;
+	let bDay = 0;
+	if (isoMatch) {
+		bYear = Number.parseInt(isoMatch[1] ?? "0", 10);
+		bMonth = Number.parseInt(isoMatch[2] ?? "0", 10);
+		bDay = Number.parseInt(isoMatch[3] ?? "0", 10);
+	} else if (ruMatch) {
+		bDay = Number.parseInt(ruMatch[1] ?? "0", 10);
+		bMonth = Number.parseInt(ruMatch[2] ?? "0", 10);
+		bYear = Number.parseInt(ruMatch[3] ?? "0", 10);
+	} else {
+		return null;
+	}
+	if (bYear < 1900 || bMonth < 1 || bMonth > 12 || bDay < 1 || bDay > 31) {
+		return null;
+	}
+	const today = getClinicWallClockParts(now, tz);
+	let age = today.year - bYear;
+	if (today.month < bMonth || (today.month === bMonth && today.day < bDay)) {
+		age -= 1;
+	}
+	return age < 0 ? 0 : age;
+}
+
+function readExplicitCanSpendFlag(rawBody: unknown): boolean | undefined {
+	if (!isPlainRecord(rawBody)) return undefined;
+	const val = Reflect.get(rawBody, "canSpendFamilyWallet");
+	return typeof val === "boolean" ? val : undefined;
+}
 
 function toRelationshipKind(raw: string): PatientRelationshipKind {
 	const parsed = patientRelationshipKindSchema.safeParse(raw);
@@ -187,6 +231,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			);
 
 		const patientMap = new Map(counterPatients.map((p) => [p.id, p]));
+		const tz = await clinicTimeZone(organizationId, tx);
 		const now = new Date();
 
 		const results = rows.map((r) => {
@@ -199,16 +244,8 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				? rawType
 				: invertRelationshipKind(rawType);
 
-			let isMinor = false;
-			if (counterPatient?.birthDate) {
-				const bDate = new Date(counterPatient.birthDate);
-				if (!Number.isNaN(bDate.getTime())) {
-					const ageYears =
-						(now.getTime() - bDate.getTime()) /
-						(365.25 * 24 * 60 * 60 * 1000);
-					isMinor = ageYears < 18;
-				}
-			}
+			const ageYears = calculateCalendarAgeInTz(counterPatient?.birthDate, tz, now);
+			const isMinor = ageYears !== null && ageYears < 18;
 
 			return {
 				id: r.id,
@@ -229,7 +266,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				canViewMedicalRecord: r.canViewMedicalRecord || r.canViewRecords,
 				canSignConsents: r.canSignConsents,
 				canSpendFamilyWallet: r.canSpendFamilyWallet,
-				spendLimitKopecks: r.spendLimitKopecks != null ? Number(r.spendLimitKopecks) : undefined,
+				spendLimitKopecks:
+					r.spendLimitKopecks != null
+						? requireSafeKopecksNumber(r.spendLimitKopecks, "patientRelationship.spendLimitKopecks")
+						: undefined,
 				documentProofNumber: r.documentProofNumber ?? null,
 				isPrimaryPayer: r.isPrimaryPayer,
 				canViewRecords: r.canViewRecords || r.canViewMedicalRecord,
@@ -301,7 +341,6 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			isLegalRepresentative,
 			canViewMedicalRecord,
 			canSignConsents,
-			canSpendFamilyWallet,
 			isPrimaryPayer,
 			spendLimitKopecks,
 			documentProofNumber,
@@ -316,9 +355,11 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			};
 		}
 
-		const isCloseRelative = ["parent", "child", "spouse", "guardian", "ward"].includes(relationshipType);
-		const defaultCanSpend = isCloseRelative;
-		const effectiveCanSpend = canSpendFamilyWallet ?? defaultCanSpend;
+		// По умолчанию доступ к семейному кошельку закрыт (wallet != payer / fail-closed).
+		// Читаем явный флаг из сырого тела, чтобы старый transform в dist не включал его автоматически.
+		const explicitCanSpend = readExplicitCanSpendFlag(request.body);
+		const effectiveCanSpend = explicitCanSpend ?? false;
+		const tz = await clinicTimeZone(organizationId, tx);
 
 		const outcome = await (async () => {
 			// Verify both patients belong to this organization inside tenant TX
@@ -326,6 +367,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				.select({
 					id: patients.id,
 					fullName: patients.fullName,
+					birthDate: patients.birthDate,
 					familyGroupId: patients.familyGroupId,
 				})
 				.from(patients)
@@ -340,6 +382,17 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 
 			if (existingPatients.length < 2) {
 				return { kind: "missing_patients" as const };
+			}
+
+			const p1 = existingPatients.find((p) => p.id === patientId);
+			const p2 = existingPatients.find((p) => p.id === relatedPatientId);
+			const subjectAge = calculateCalendarAgeInTz(p1?.birthDate, tz);
+			if (
+				subjectAge !== null &&
+				subjectAge < 18 &&
+				(isPrimaryPayer === true || isLegalRepresentative === true || canSignConsents === true)
+			) {
+				return { kind: "minor_forbidden" as const };
 			}
 
 			// Check for existing relationship edge inside the same ACID TX
@@ -403,8 +456,6 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			}
 
 			// Mandate 8bf: Synchronize familyGroupId between related patients
-			const p1 = existingPatients.find((p) => p.id === patientId);
-			const p2 = existingPatients.find((p) => p.id === relatedPatientId);
 			const sharedFamilyGroupId = p1?.familyGroupId || p2?.familyGroupId;
 			if (sharedFamilyGroupId) {
 				if (!p1?.familyGroupId) {
@@ -455,6 +506,14 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				message: "Один или оба пациента не найдены в базе данных клиники",
 			};
 		}
+		if (outcome.kind === "minor_forbidden") {
+			reply.code(422);
+			return {
+				error: "MinorCannotHoldLegalOrPayerRights",
+				message:
+					"Несовершеннолетний пациент не может быть назначен законным представителем, основным плательщиком или лицом с правом подписи согласий.",
+			};
+		}
 		if (outcome.kind === "conflict") {
 			reply.code(409);
 			return {
@@ -484,7 +543,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				canViewMedicalRecord: created.canViewMedicalRecord,
 				canSignConsents: created.canSignConsents,
 				canSpendFamilyWallet: created.canSpendFamilyWallet,
-				spendLimitKopecks: created.spendLimitKopecks != null ? Number(created.spendLimitKopecks) : undefined,
+				spendLimitKopecks:
+					created.spendLimitKopecks != null
+						? requireSafeKopecksNumber(created.spendLimitKopecks, "patientRelationship.spendLimitKopecks")
+						: undefined,
 				documentProofNumber: created.documentProofNumber,
 				isPrimaryPayer: created.isPrimaryPayer,
 				canViewRecords: created.canViewRecords,
@@ -549,8 +611,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 		}
 
 		const updates = bodyParsed.data;
+		const explicitCanSpend = readExplicitCanSpendFlag(request.body);
+		const tz = await clinicTimeZone(organizationId, tx);
 
-		const updated = await (async () => {
+		const patchOutcome = await (async () => {
 			const [existing] = await tx
 				.select()
 				.from(patientRelationships)
@@ -569,7 +633,29 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!existing) {
-				return null;
+				return { kind: "not_found" as const };
+			}
+
+			if (
+				updates.isPrimaryPayer === true ||
+				updates.isLegalRepresentative === true ||
+				updates.canSignConsents === true
+			) {
+				const holderPatientId = existing.patientId;
+				const [holderPatient] = await tx
+					.select({ birthDate: patients.birthDate })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							eq(patients.id, holderPatientId),
+						),
+					)
+					.limit(1);
+				const holderAge = calculateCalendarAgeInTz(holderPatient?.birthDate, tz);
+				if (holderAge !== null && holderAge < 18) {
+					return { kind: "minor_forbidden" as const };
+				}
 			}
 
 			const isDirect = existing.patientId === patientId;
@@ -594,8 +680,9 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			if (updates.canSignConsents !== undefined) {
 				updatePayload.canSignConsents = updates.canSignConsents;
 			}
-			if (updates.canSpendFamilyWallet !== undefined) {
-				updatePayload.canSpendFamilyWallet = updates.canSpendFamilyWallet;
+			// Не позволяем transform в shared/dist пробрасывать isPrimaryPayer в canSpendFamilyWallet.
+			if (explicitCanSpend !== undefined) {
+				updatePayload.canSpendFamilyWallet = explicitCanSpend;
 			}
 			if (updates.isPrimaryPayer !== undefined) {
 				updatePayload.isPrimaryPayer = updates.isPrimaryPayer;
@@ -634,20 +721,29 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				entityType: "patient_relationship",
 				entityId: res.id,
 				action: "relationship_updated",
-				reason: `Обновлены права связи: представитель=${res.isLegalRepresentative}, кошелек=${res.canSpendFamilyWallet}, медзаписи=${res.canViewMedicalRecord}, согласия=${res.canSignConsents}`,
+				reason: `Обновлены права связи: тип=${res.relationshipType}, представитель=${res.isLegalRepresentative}, плательщик=${res.isPrimaryPayer}, кошелек=${res.canSpendFamilyWallet}, лимитКоп=${res.spendLimitKopecks?.toString() ?? "null"}, медзаписи=${res.canViewMedicalRecord}, согласия=${res.canSignConsents}`,
 				tx,
 			});
 
-			return res;
+			return { kind: "updated" as const, updated: res };
 		})();
 
-		if (!updated) {
+		if (patchOutcome.kind === "not_found") {
 			reply.code(404);
 			return {
 				error: "Not Found",
 				message: "Связь родства не найдена",
 			};
 		}
+		if (patchOutcome.kind === "minor_forbidden") {
+			reply.code(422);
+			return {
+				error: "MinorCannotHoldLegalOrPayerRights",
+				message:
+					"Несовершеннолетний пациент не может быть назначен законным представителем, основным плательщиком или лицом с правом подписи согласий.",
+			};
+		}
+		const updated = patchOutcome.updated;
 
 		reply.code(200);
 		return {
@@ -661,7 +757,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				canViewMedicalRecord: updated.canViewMedicalRecord,
 				canSignConsents: updated.canSignConsents,
 				canSpendFamilyWallet: updated.canSpendFamilyWallet,
-				spendLimitKopecks: updated.spendLimitKopecks != null ? Number(updated.spendLimitKopecks) : undefined,
+				spendLimitKopecks:
+					updated.spendLimitKopecks != null
+						? requireSafeKopecksNumber(updated.spendLimitKopecks, "patientRelationship.spendLimitKopecks")
+						: undefined,
 				documentProofNumber: updated.documentProofNumber,
 				isPrimaryPayer: updated.isPrimaryPayer,
 				canViewRecords: updated.canViewRecords,
@@ -712,7 +811,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			};
 		}
 
-		const deleted = await (async () => {
+		const deleteOutcome = await (async () => {
 			const [existing] = await tx
 				.select()
 				.from(patientRelationships)
@@ -731,7 +830,103 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (!existing) {
-				return null;
+				return { kind: "not_found" as const };
+			}
+
+			// Защита familyGroups.headPatientId / primaryPatientId и очистка сиротского familyGroupId
+			const lockedMembers = await tx
+				.select({ id: patients.id, familyGroupId: patients.familyGroupId })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						inArray(patients.id, [existing.patientId, existing.relatedPatientId]),
+					),
+				)
+				.orderBy(asc(patients.id))
+				.limit(2)
+				.for("no key update");
+
+			const memberGroupIds = Array.from(
+				new Set(
+					lockedMembers
+						.map((m) => m.familyGroupId)
+						.filter((gid): gid is string => typeof gid === "string" && gid.length > 0),
+				),
+			);
+
+			const relatedGroups = await tx
+				.select({
+					id: familyGroups.id,
+					headPatientId: familyGroups.headPatientId,
+					primaryPatientId: familyGroups.primaryPatientId,
+				})
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.organizationId, organizationId),
+						memberGroupIds.length > 0
+							? or(
+									inArray(familyGroups.id, memberGroupIds),
+									inArray(familyGroups.headPatientId, [existing.patientId, existing.relatedPatientId]),
+									inArray(familyGroups.primaryPatientId, [existing.patientId, existing.relatedPatientId]),
+								)
+							: or(
+									inArray(familyGroups.headPatientId, [existing.patientId, existing.relatedPatientId]),
+									inArray(familyGroups.primaryPatientId, [existing.patientId, existing.relatedPatientId]),
+								),
+					),
+				)
+				.orderBy(asc(familyGroups.id))
+				.for("no key update");
+
+			const remainingLinks = await tx
+				.select({
+					id: patientRelationships.id,
+					patientId: patientRelationships.patientId,
+					relatedPatientId: patientRelationships.relatedPatientId,
+				})
+				.from(patientRelationships)
+				.where(
+					and(
+						eq(patientRelationships.organizationId, organizationId),
+						or(
+							inArray(patientRelationships.patientId, [existing.patientId, existing.relatedPatientId]),
+							inArray(patientRelationships.relatedPatientId, [existing.patientId, existing.relatedPatientId]),
+						),
+					),
+				)
+				.orderBy(asc(patientRelationships.id));
+
+			const otherLinks = remainingLinks.filter((l) => l.id !== relationId);
+			const headIdsInGroups = new Set<string>();
+			for (const grp of relatedGroups) {
+				if (grp.headPatientId) headIdsInGroups.add(grp.headPatientId);
+				if (grp.primaryPatientId) headIdsInGroups.add(grp.primaryPatientId);
+			}
+
+			for (const grp of relatedGroups) {
+				const otherGroupMembers = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							eq(patients.familyGroupId, grp.id),
+						),
+					)
+					.limit(2);
+				const groupHeadId = grp.headPatientId ?? grp.primaryPatientId;
+				const touchesHead =
+					groupHeadId === existing.patientId || groupHeadId === existing.relatedPatientId;
+				if (touchesHead && otherGroupMembers.length > 1) {
+					const headStillHasAnyLink = otherLinks.some(
+						(l) => l.patientId === groupHeadId || l.relatedPatientId === groupHeadId,
+					);
+					if (!headStillHasAnyLink) {
+						return { kind: "head_protected" as const };
+					}
+				}
 			}
 
 			await tx
@@ -743,6 +938,25 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 					),
 				);
 
+			// Очищаем сиротский familyGroupId у не-главы семьи, если у него не осталось связей
+			const detachedNonHeads = lockedMembers
+				.filter((m) => {
+					if (!m.familyGroupId || headIdsInGroups.has(m.id)) return false;
+					return !otherLinks.some((l) => l.patientId === m.id || l.relatedPatientId === m.id);
+				})
+				.map((m) => m.id);
+			if (detachedNonHeads.length > 0) {
+				await tx
+					.update(patients)
+					.set({ familyGroupId: null, updatedAt: new Date() })
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							inArray(patients.id, detachedNonHeads),
+						),
+					);
+			}
+
 			await recordAuditEvent({
 				organizationId,
 				actorUserId: principal.userId ?? null,
@@ -753,14 +967,22 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				tx,
 			});
 
-			return existing;
+			return { kind: "deleted" as const };
 		})();
 
-		if (!deleted) {
+		if (deleteOutcome.kind === "not_found") {
 			reply.code(404);
 			return {
 				error: "Not Found",
 				message: "Связь родства не найдена",
+			};
+		}
+		if (deleteOutcome.kind === "head_protected") {
+			reply.code(409);
+			return {
+				error: "FamilyGroupHeadProtected",
+				message:
+					"Нельзя удалить последнюю связь главы семейной группы, пока в группе есть другие участники. Сначала переназначьте главу семьи.",
 			};
 		}
 

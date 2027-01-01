@@ -1,5 +1,9 @@
-import type { CreatePatientInput, PatientAdministrativeProfile } from "@dental/shared";
-import { and, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+	normalizeInternationalPhoneToE164,
+	type CreatePatientInput,
+	type PatientAdministrativeProfile,
+} from "@dental/shared";
+import { and, asc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { escapeLikePattern } from "../../lib/sqlLike.js";
 import type { PatientDuplicateCandidate } from "../../services/patients/duplicateDetection.js";
@@ -124,7 +128,10 @@ export async function queryPatientDuplicateCandidates(
 	}
 
 	for (const stem of buildNameSearchStems(input.fullName ?? "")) {
-		orConditions.push(ilike(schema.patients.fullName, `%${escapeLikePattern(stem)}%`));
+		// stem уже экранирован в buildNameSearchStems с сохранением SQL-wildcard '_' для пары е/ё.
+		orConditions.push(
+			sql`${schema.patients.fullName} ILIKE ${`%${stem}%`} ESCAPE '\\'`,
+		);
 	}
 
 	if (orConditions.length === 0) {
@@ -152,6 +159,7 @@ export async function queryPatientDuplicateCandidates(
 				or(...orConditions),
 			),
 		)
+		.orderBy(asc(schema.patients.id))
 		.limit(250);
 
 	return rows.map((row) => ({
@@ -186,8 +194,18 @@ export async function createPatientSafeInDb<TDup = unknown>(
 	}
 
 	const runCreate = async (activeTx: TenantDb): Promise<CreatePatientSafeResult<TDup>> => {
-		const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
-		const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+		const [orgRow] = await activeTx
+			.select({ countryCode: schema.organizations.countryCode })
+			.from(schema.organizations)
+			.where(eq(schema.organizations.id, organizationId))
+			.limit(1);
+		const orgCountryCode = orgRow?.countryCode?.trim().toUpperCase() || "RU";
+		const rawPhone = (input.phone ?? "").trim();
+		const phoneE164 = rawPhone
+			? normalizeInternationalPhoneToE164(rawPhone, orgCountryCode)
+			: null;
+		const phoneDigits = rawPhone.replace(/\D/g, "");
+		const phoneKey = phoneE164 ?? (phoneDigits.length >= 7 ? phoneDigits : "");
 		const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
 			.toLowerCase()
 			.replace(/ё/g, "е")

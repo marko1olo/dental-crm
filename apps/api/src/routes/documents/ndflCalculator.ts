@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { NdflTaxService } from "../../services/documents/ndflTaxService.js";
 import { fnsTaxPayloadSchema } from "@dental/shared";
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
@@ -45,6 +46,7 @@ export async function register(app: FastifyInstance) {
 		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		afterRead: (fn: () => Promise<void>) => void,
 	) => {
 		const paramsParsed = ndflParamsSchema.safeParse(request.params);
 		if (!paramsParsed.success) {
@@ -80,6 +82,14 @@ export async function register(app: FastifyInstance) {
 				patientId,
 				options,
 				tx,
+			);
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId,
+					action: "VIEW_NDFL_TAX_PREVIEW",
+					diagnosis: `Расчёт налогового вычета за ${preview.taxYear}`,
+				}),
 			);
 			return reply.send(preview);
 		} catch (err: unknown) {
@@ -123,8 +133,8 @@ export async function register(app: FastifyInstance) {
 		path: "/api/documents/tax-deduction/preview/:patientId",
 		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		authOptions: ndflAuthOptions,
-		handler: async ({ organizationId, tx, req, reply }) =>
-			handlePreview(organizationId, tx, req, reply),
+		handler: async ({ organizationId, tx, req, reply, afterRead }) =>
+			handlePreview(organizationId, tx, req, reply, afterRead),
 	});
 
 function asPlainRecord(value: unknown): Record<string, unknown> | null {
@@ -147,6 +157,7 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		afterRead: (fn: () => Promise<void>) => void,
 	) => {
 		const rawBody = asPlainRecord(request.body);
 		const payerObj = asPlainRecord(rawBody?.payer);
@@ -182,6 +193,19 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 
 		try {
 			const xmlResult = NdflTaxService.generateXml(parsed.data);
+			const patientIdRaw = Reflect.get(parsed.data.patient ?? {}, "id");
+			const auditPatientId =
+				typeof patientIdRaw === "string" && z.string().uuid().safeParse(patientIdRaw).success
+					? patientIdRaw
+					: null;
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId: auditPatientId,
+					action: "GENERATE_NDFL_TAX_XML",
+					diagnosis: `Генерация XML КНД 1151156 за ${parsed.data.taxYear}`,
+				}),
+			);
 			return reply.send(xmlResult);
 		} catch (err: unknown) {
 			const errorCode = readErrorCode(err);
@@ -213,7 +237,7 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 		path: "/api/documents/tax-deduction/xml",
 		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		authOptions: ndflAuthOptions,
-		handler: async ({ organizationId, req, reply }) =>
-			handleGenerateXml(organizationId, req, reply),
+		handler: async ({ organizationId, req, reply, afterRead }) =>
+			handleGenerateXml(organizationId, req, reply, afterRead),
 	});
 }

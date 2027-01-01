@@ -556,15 +556,16 @@ describe("Batch56: Remaining Financial Route Guards (8n), executiveAccessGuard D
 		assert.equal(teamLabInstall.statusCode, 200, teamLabInstall.body);
 	});
 
-	test("2. executiveAccessGuard uses shared resolveExecutivePnlWithOverrides (revocation, grant, bare analytics.read, aliases, one_chair)", async () => {
+	test("2. executiveAccessGuard uses shared resolveExecutivePnlWithOverrides (revocation, grant, bare analytics.read, aliases, one_chair denied per 08U)", async () => {
 		try {
 			await setOrgRoleMatrixOverrides(ORG_AI_ID, {});
 
-			// Baseline: accountant 200, registrar 403, marketer 403
+			// Baseline: accountant 200, registrar 403, marketer 403, one_chair hired doctor 403 (08U: one_chair != solo_doctor)
 			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: aiHeaders("accountant") })).statusCode, 200);
 			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: aiHeaders("registrar") })).statusCode, 403);
 			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: aiHeaders("marketer") })).statusCode, 403);
-			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: oneChairHeaders() })).statusCode, 200);
+			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: oneChairHeaders() })).statusCode, 403);
+			assert.equal((await app.inject({ method: "GET", url: "/test-exec-b56", headers: soloHeaders() })).statusCode, 200);
 
 			// Revoke analytics.pnl for accountant; grant bare analytics.read to registrar; grant finance.reports_pnl to marketer
 			await setOrgRoleMatrixOverrides(ORG_AI_ID, {

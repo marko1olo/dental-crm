@@ -182,7 +182,7 @@ export function resolveExecutivePnlWithOverrides(
 ): boolean {
 	const normalizedRole = role.toLowerCase().trim();
 	if (!normalizedRole || normalizedRole === "unknown") return false;
-	if (normalizedRole === "owner" || normalizedRole === "director") return true;
+	if (normalizedRole === "owner") return true;
 	const aliasTarget =
 		normalizedRole === "marketing" || normalizedRole === "smm"
 			? "marketer"
@@ -201,6 +201,7 @@ export function resolveExecutivePnlWithOverrides(
 	if (directPnl === true || directPnl === "full" || directPnl === "read") return true;
 	if (granularPnl === false || granularPnl === "none") return false;
 	if (granularPnl === true || granularPnl === "full" || granularPnl === "read") return true;
+	if (normalizedRole === "director") return true;
 	return (
 		isExecutiveRole(normalizedRole) ||
 		roleHasPermissionWithOverrides(normalizedRole, "analytics.pnl", overrides)

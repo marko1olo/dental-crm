@@ -19,7 +19,7 @@ import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
-import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
+import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc, PORTAL_ALLOWED_DOC_KINDS } from "./query.js";
 import {
 	apiError,
 	applySignatureStampIfSigned,
@@ -117,6 +117,15 @@ export async function register(app: FastifyInstance) {
 						return {
 							status: 403 as const,
 							body: apiError("Доступ к документам другого пациента запрещен (152-ФЗ / BOLA)"),
+						};
+					}
+					if (
+						document.status !== "issued" ||
+						!PORTAL_ALLOWED_DOC_KINDS.has(document.kind)
+					) {
+						return {
+							status: 404 as const,
+							body: apiError("Документ не найден или недоступен в личном кабинете."),
 						};
 					}
 				} else if (clinicalDocKinds.has(document.kind)) {

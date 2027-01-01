@@ -82,6 +82,44 @@ export const ACCOUNTANT_ALLOWED_DOC_KINDS: ReadonlySet<string> = new Set(
 	ACCOUNTANT_ALLOWED_DOC_KINDS_LIST,
 );
 
+/**
+ * Виды документов, разрешённые к просмотру и скачиванию пациентом в личном кабинете
+ * (строго при status === "issued").
+ * Исключены формы с внутренними служебными пометками/журналами клиники:
+ * - `anesthesia_consent_log` (содержит внутренний журнал доз/реакций `doseRows` — anesthesiaConsentTemplate.ts:30-35);
+ * - `payment_refund_correction_request` (содержит `accountantDecision` и чек-лист сверки кассы — financialTemplates.ts:504-511);
+ * - `patient_intake_questionnaire` (содержит служебный чек-лист администратора/врача и заметки рисков — memosAndExtractsTemplates.ts:443-448);
+ * - `lab_work_order`, `radiation_dose_sheet`, `dental_medical_card_043u`, `orthodontic_medical_card_043_1u`,
+ *   `outpatient_medical_card_025u`, `daily_dentist_diary_037u`, `summary_dentist_statement_039u`,
+ *   `medical_record_copy_request`, `medical_document_release_receipt`, `tax_deduction_registry`,
+ *   `xray_cbct_referral`, `prescription_medication_order`.
+ */
+export const PORTAL_ALLOWED_DOC_KINDS: ReadonlySet<string> = new Set<DocumentKind>([
+	"paid_medical_services_contract",
+	"completed_works_act",
+	"tax_deduction_certificate",
+	"legacy_tax_deduction_certificate",
+	"tax_deduction_application",
+	"informed_consent",
+	"procedure_specific_consent_packet",
+	"personal_data_processing_consent",
+	"minor_legal_representative_consent",
+	"photo_video_consent",
+	"medical_intervention_refusal",
+	"treatment_plan",
+	"treatment_plan_acceptance",
+	"treatment_cost_estimate",
+	"payment_invoice",
+	"payment_receipt",
+	"installment_payment_schedule",
+	"post_visit_recommendations",
+	"parent_memo",
+	"bravery_diploma",
+	"medical_record_extract",
+	"visit_attendance_certificate",
+	"warranty_service_memo",
+]);
+
 const FRONT_DESK_DOCUMENT_ROLES: ReadonlySet<string> = new Set([
 	"owner",
 	"admin",

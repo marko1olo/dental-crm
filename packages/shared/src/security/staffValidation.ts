@@ -12,6 +12,7 @@
 
 import { z } from "zod";
 import { formatDateKeyInTimeZone } from "../datetime/index.js";
+import { normalizePhoneToE164 } from "../intl/personAndPhoneFormatters.js";
 import { isValidSnils } from "../utils/snils.js";
 
 import {
@@ -378,12 +379,13 @@ export interface StaffMemberSearchCandidate {
 export function checkStaffDuplicates(
 	existingStaff: readonly StaffMemberSearchCandidate[],
 	candidate: StaffMemberSearchCandidate,
+	defaultCountryCode = "RU",
 ): StaffDuplicateConflict | null {
 	const candId = candidate.id;
 	const candSnils = cleanStaffDigits(candidate.snils);
 	const candInn = cleanStaffDigits(candidate.inn);
 	const candEmail = candidate.email ? candidate.email.trim().toLowerCase() : "";
-	const candPhone = cleanStaffDigits(candidate.phone);
+	const candPhoneE164 = normalizePhoneToE164(candidate.phone, defaultCountryCode);
 
 	for (const member of existingStaff) {
 		if (candId && member.id === candId) {
@@ -430,17 +432,16 @@ export function checkStaffDuplicates(
 			}
 		}
 
-		// 4. Проверка по Телефону (последние 10 цифр)
-		if (candPhone && candPhone.length >= 10) {
-			const memberPhone = cleanStaffDigits(member.phone);
-			const candPhoneTail = candPhone.slice(-10);
-			const memberPhoneTail = memberPhone.slice(-10);
-			if (memberPhoneTail && candPhoneTail === memberPhoneTail) {
+		// 4. Проверка по Телефону (строгий E.164 с учётом кода страны)
+		if (candPhoneE164) {
+			const memberPhoneE164 = normalizePhoneToE164(member.phone, defaultCountryCode);
+			if (memberPhoneE164 && memberPhoneE164 === candPhoneE164) {
+				const masked = `${candPhoneE164.slice(0, Math.min(4, candPhoneE164.length - 4))}...${candPhoneE164.slice(-4)}`;
 				return {
 					field: "phone",
 					conflictingStaffId: member.id || "",
 					conflictingStaffName: memberName,
-					message: `Сотрудник с телефоном +7...${candPhoneTail.slice(-4)} уже зарегистрирован: «${memberName}».`,
+					message: `Сотрудник с телефоном ${masked} уже зарегистрирован: «${memberName}».`,
 				};
 			}
 		}
@@ -481,7 +482,7 @@ export const staffProfileExtendedSchema = z.object({
 	priceCategory: z.string().default("standard"),
 	baseSalaryRub: z.number().nonnegative().default(0),
 	baseSalaryKopecks: z.number().int().nonnegative().default(0),
-	commissionPct: z.number().min(0).max(100).default(25),
+	commissionPct: z.number().min(0).max(100).nullable().default(null),
 	materialCostDeductionPct: z.number().min(0).max(100).default(0),
 	labCostDeductionPct: z.number().min(0).max(100).default(0),
 

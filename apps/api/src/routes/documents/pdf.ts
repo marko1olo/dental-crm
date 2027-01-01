@@ -28,7 +28,7 @@ import {
 } from "../../services/medlegal/signingEngine/index.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
-import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
+import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc, PORTAL_ALLOWED_DOC_KINDS } from "./query.js";
 import {
 	apiError,
 	applySignatureStampIfSigned,
@@ -171,6 +171,14 @@ export async function register(app: FastifyInstance) {
 						.code(403)
 						.send(apiError("Доступ к документам другого пациента запрещен (152-ФЗ / BOLA)"));
 				}
+				if (
+					document.status !== "issued" ||
+					!PORTAL_ALLOWED_DOC_KINDS.has(document.kind)
+				) {
+					return reply
+						.code(404)
+						.send(apiError("Документ не найден или недоступен в личном кабинете."));
+				}
 			} else if (clinicalDocKinds.has(document.kind)) {
 				if (
 					!access.hasClinicalAccess &&
@@ -256,10 +264,13 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
-			if (document.status === "issued" && document.kind === "treatment_plan") {
+			if (document.status === "issued") {
 				if (!documentHasIssuedArchiveMetadata(document)) {
 					return reply.code(409).send(apiError(issuedArchiveIntegrityError));
 				}
+			}
+
+			if (document.status === "issued" && document.kind === "treatment_plan") {
 				if (!document.signatureAttestation) {
 					const issuedSnapshot = await readIssuedDocumentSnapshot(document);
 					if (!issuedSnapshot) {
@@ -297,7 +308,7 @@ export async function register(app: FastifyInstance) {
 				documentHasIssuedArchiveMetadata(document)
 			) {
 				const issuedSnapshot = await readIssuedDocumentSnapshot(document);
-				if (!issuedSnapshot && document.kind === "treatment_plan") {
+				if (!issuedSnapshot) {
 					return reply
 						.code(409)
 						.send(
@@ -333,6 +344,10 @@ export async function register(app: FastifyInstance) {
 							);
 						}
 						if (wantStamped) {
+							const resolvedSignerRole =
+								document.signatureAttestation.recipientRole?.trim() ||
+								identity.role?.trim() ||
+								"unknown";
 							const stamped = await renderAndSaveStampedPdfOffTx({
 								organizationId: orgId,
 								documentId: document.id,
@@ -342,7 +357,7 @@ export async function register(app: FastifyInstance) {
 								signerName:
 									document.signatureAttestation.recipientFullName ||
 									"",
-								signerRole: "patient",
+								signerRole: resolvedSignerRole,
 								legalSignatureClass: resolveLegalSignatureClass(
 									document.legalSignatureClass,
 								),
@@ -387,6 +402,16 @@ export async function register(app: FastifyInstance) {
 						throw err;
 					}
 				}
+			}
+
+			if (document.status === "issued") {
+				return reply
+					.code(409)
+					.send(
+						apiError(
+							"Архивная копия выданного документа отсутствует или не прошла проверку целостности.",
+						),
+					);
 			}
 
 			const draftSources = await withTenantReadCtx(orgId, async (tx) => {

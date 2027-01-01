@@ -8,8 +8,9 @@
  *    Pricelist, Schedule, DayConfirmations, Waitlist, Tasks, StaffChat, Leads, Migrations, EGISZ,
  *    Hardware mutations, PhotoBridge session creation, and Licensing offline-certificate).
  * 2. Legitimate device / kiosk / waiting-room TV endpoints keep working on bare `clinic_token`
- *    (`GET /api/dashboard/lounge-queue` 152-FZ anonymized, `GET /api/hardware/devices?scope=configured`,
- *    `GET /api/hardware/sensor-status`, `GET /api/licensing/status`, `GET /api/photo-bridge/poll/:token`).
+ *    (`GET /api/dashboard/lounge-queue` 152-FZ anonymized, `GET /api/licensing/status`,
+ *    `GET /api/photo-bridge/poll/:token`); `GET /api/hardware/devices`, `GET /api/hardware/probe-tcp`,
+ *    and `GET /api/hardware/sensor-status` require `staff_token` (Audit42-RO `ROT-AUDIT42-13`).
  * 3. Real active `staff_token` sessions enforce RBAC (`200`/`201` for `owner`, `403` for unauthorized
  *    `doctor` / `registrar` roles, and `401` when session is revoked).
  */
@@ -372,6 +373,10 @@ describe("Batch451 — Audit25 Auth Wave 3 (requireStaffToken + RBAC on PG18)", 
 			{ method: "GET", url: `/api/egisz/logs/${PATIENT_ID}` },
 			{ method: "POST", url: "/api/egisz/send", payload: {} },
 			// Hybrid mutations hardened
+			// Hardware LAN discovery, TCP probe & sensor status now require staffToken (Audit42-RO ROT-AUDIT42-13)
+			{ method: "GET", url: "/api/hardware/devices?scope=configured" },
+			{ method: "GET", url: "/api/hardware/devices/probe-tcp?ip=192.168.1.10&port=9100" },
+			{ method: "GET", url: "/api/hardware/sensor-status" },
 			{ method: "POST", url: "/api/hardware/test-print", payload: {} },
 			{ method: "POST", url: "/api/hardware/devices", payload: {} },
 			{ method: "PUT", url: `/api/hardware/devices/${FAKE_ENTITY_ID}`, payload: {} },
@@ -451,20 +456,6 @@ describe("Batch451 — Audit25 Auth Wave 3 (requireStaffToken + RBAC on PG18)", 
 		});
 		assert.equal(loungeRes.statusCode, 200, loungeRes.body);
 		assert.equal(loungeRes.body.includes("Тестовый Пациент Волны Три"), false);
-
-		const hwListRes = await app.inject({
-			method: "GET",
-			url: "/api/hardware/devices?scope=configured",
-			headers: bareHeaders,
-		});
-		assert.equal(hwListRes.statusCode, 200, hwListRes.body);
-
-		const sensorRes = await app.inject({
-			method: "GET",
-			url: "/api/hardware/sensor-status",
-			headers: bareHeaders,
-		});
-		assert.equal(sensorRes.statusCode, 200, sensorRes.body);
 
 		const licenseStatusRes = await app.inject({
 			method: "GET",

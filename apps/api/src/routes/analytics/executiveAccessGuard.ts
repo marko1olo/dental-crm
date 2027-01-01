@@ -4,13 +4,16 @@ import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema/auth.js";
 import { resolveExecutivePnlWithOverrides } from "../../ai/dentalTools/databaseModules/domainToolGuards.js";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
-import { isSoloCashboxClinicMode } from "../../security/cashboxAccessGuard.js";
 import {
 	getRequestIdentity,
 	requireOrganizationId,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
+
+function isSoloDoctorClinicMode(clinicMode: string | null | undefined): boolean {
+	return (clinicMode ?? "").trim().toLowerCase() === "solo_doctor";
+}
 
 /*
  * S14-2: executive-роль определяется из SSOT-матрицы прав (isExecutiveRole:
@@ -28,6 +31,13 @@ export async function requireExecutiveAccess(
 	if (!orgId) return null;
 
 	const identity = getRequestIdentity(request);
+	if (identity.userId && !identity.verified) {
+		reply.code(401).send({
+			error: "StaffAuthRequired",
+			message: "Требуется подтверждённая авторизация сотрудника клиники.",
+		});
+		return null;
+	}
 	if (identity.verified && identity.userId) {
 		const sessionOk = await verifyActiveStaffSession(
 			request,
@@ -42,7 +52,7 @@ export async function requireExecutiveAccess(
 	if (identity.userId) {
 		const role = (identity.role ?? "").toLowerCase().trim();
 		// Владелец клиники безусловно обладает правом просмотра P&L (Мандат 8e / 8n)
-		if (role === "owner" || role === "director") {
+		if (role === "owner") {
 			return orgId;
 		}
 
@@ -66,7 +76,7 @@ export async function requireExecutiveAccess(
 
 		// Мандат 8n: executive/P&L аналитика требует строго права analytics.pnl
 		// (или явного переопределения finance.reports_pnl / analytics.pnl в матрице прав),
-		// через общий SSOT resolveExecutivePnlWithOverrides.
+		// через единый SSOT resolveExecutivePnlWithOverrides (включая роль "director").
 		const hasPnlAccess = resolveExecutivePnlWithOverrides(role, overrides);
 
 		if (role === "doctor") {
@@ -74,8 +84,8 @@ export async function requireExecutiveAccess(
 				return orgId;
 			}
 
-			// Разрешаем соло-врачам (Мандаты 8e, 8n) только в соло-режимах (SSOT из cashboxAccessGuard)
-			if (isSoloCashboxClinicMode(clinicMode)) {
+			// Разрешаем доступ к P&L строго в режиме solo_doctor (08U: one_chair != solo_doctor!)
+			if (isSoloDoctorClinicMode(clinicMode)) {
 				return orgId;
 			}
 

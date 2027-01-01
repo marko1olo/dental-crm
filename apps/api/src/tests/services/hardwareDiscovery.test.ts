@@ -32,9 +32,20 @@ import {
 } from "@dental/shared";
 
 import { registerHardwareRoutes } from "../../routes/hardware.js";
+import { organizations, users } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import {
 	HardwareDiscoveryService,
 	hardwareDiscoveryService,
@@ -352,26 +363,60 @@ describe("Clinic Hardware & Peripheral Discovery Layer", () => {
 	// 5. REST API ROUTE INTEGRATION TESTS
 	// ========================================================================
 	describe("Hardware REST API Endpoints", () => {
+		const HW_TEST_ORG_ID = fixtureUuid("hardwareDiscoveryRest6G", 1);
+		const HW_TEST_USER_ID = fixtureUuid("hardwareDiscoveryRest6G", 2);
 		let app: FastifyInstance;
 		let clinicHeaders: Record<string, string>;
 
 		before(async () => {
+			await purgeFixtureOrganizations([HW_TEST_ORG_ID]);
+			await withFixtureTenant(HW_TEST_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: HW_TEST_ORG_ID, name: "Hardware Discovery Test Clinic" })
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: HW_TEST_USER_ID,
+						organizationId: HW_TEST_ORG_ID,
+						fullName: "Владелец Оборудования",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoNothing();
+			});
 			app = Fastify({ logger: false });
 			await registerHardwareRoutes(app);
 			await app.ready();
 			const token = signToken(
 				{
-					organizationId: "11111111-2222-3333-4444-555555555555",
+					organizationId: HW_TEST_ORG_ID,
 					role: "clinic",
 				},
 				authTokenSecret(),
 				3600,
 			);
-			clinicHeaders = { [CLINIC_TOKEN_HEADER]: token };
+			const staff = await issueStaffSession({
+				organizationId: HW_TEST_ORG_ID,
+				user: {
+					id: HW_TEST_USER_ID,
+					fullName: "Владелец Оборудования",
+					role: "owner",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			});
+			clinicHeaders = {
+				[CLINIC_TOKEN_HEADER]: token,
+				[STAFF_TOKEN_HEADER]: staff.staffToken,
+			};
 		});
 
 		after(async () => {
+			invalidateStaffSessionCache(HW_TEST_USER_ID, HW_TEST_ORG_ID);
 			await app.close();
+			await purgeFixtureOrganizations([HW_TEST_ORG_ID]);
 		});
 
 		it("GET /api/hardware/health returns 200 with supported protocols", async () => {

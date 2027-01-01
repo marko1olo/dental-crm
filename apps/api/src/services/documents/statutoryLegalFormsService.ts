@@ -22,6 +22,7 @@ import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/c
 import { and, desc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 export interface StatutoryClinicHeader {
 	readonly name: string;
@@ -220,7 +221,8 @@ export async function loadClinicAndPatientForStatutoryForm(
 ): Promise<{
 	clinic: StatutoryClinicHeader;
 	patient: StatutoryPatientSnapshot;
-	countryCode: CisCountryCode;
+	patientStatus: string;
+	countryCode: CisCountryCode | null;
 } | null> {
 	const orgRows = await tx
 		.select({
@@ -240,6 +242,7 @@ export async function loadClinicAndPatientForStatutoryForm(
 			fullName: schema.patients.fullName,
 			birthDate: schema.patients.birthDate,
 			phone: schema.patients.phone,
+			status: schema.patients.status,
 			administrativeProfile: schema.patients.administrativeProfile,
 		})
 		.from(schema.patients)
@@ -255,12 +258,13 @@ export async function loadClinicAndPatientForStatutoryForm(
 	if (!patientRow) return null;
 
 	const orgRow = orgRows[0];
-	const parsedCountry = cisCountryCodeSchema.safeParse(
-		orgRow?.countryCode ?? "RU",
-	);
-	const countryCode: CisCountryCode = parsedCountry.success
+	const rawCountryCode = orgRow?.countryCode?.trim().toUpperCase() || null;
+	const parsedCountry = rawCountryCode
+		? cisCountryCodeSchema.safeParse(rawCountryCode)
+		: null;
+	const countryCode: CisCountryCode | null = parsedCountry?.success
 		? parsedCountry.data
-		: "RU";
+		: null;
 
 	const admin = patientRow.administrativeProfile;
 	const passport =
@@ -273,6 +277,7 @@ export async function loadClinicAndPatientForStatutoryForm(
 
 	return {
 		countryCode,
+		patientStatus: patientRow.status,
 		clinic: {
 			name: orgRow?.name?.trim() || "Медицинская организация",
 			inn: orgRow?.inn?.trim() || "______________",
@@ -289,7 +294,7 @@ export async function loadClinicAndPatientForStatutoryForm(
 			birthDate: patientRow.birthDate
 				? formatDateRu(patientRow.birthDate)
 				: "«___» _________ _____ г.",
-			phone: patientRow.phone?.trim() || "+7 (___) ___-__-__",
+			phone: patientRow.phone?.trim() || "________________________",
 			passport:
 				passport ||
 				"серия ____ № ______ выдан ________________________________",
@@ -313,7 +318,7 @@ export function renderStandalonePdnConsentA4(
 		options.allowMessengerNotifications,
 	);
 	const allowClinicalPhotoBiometrics =
-		options.allowClinicalPhotoBiometrics !== false;
+		options.allowClinicalPhotoBiometrics === true;
 	const title = "СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ";
 	const subtitle =
 		"Отдельный документ субъекта персональных данных (оформляется отдельно от договора на оказание медицинских услуг)";
@@ -481,12 +486,91 @@ export function renderEgiszRefusalA4(
 	};
 }
 
+async function mergePatientConsentSignatureMetaInTx(
+	tx: TenantDb,
+	organizationId: string,
+	patientId: string,
+	consentKey: string,
+	meta: Record<string, unknown>,
+	now: Date,
+): Promise<void> {
+	const [patientRow] = await tx
+		.select({ administrativeProfile: schema.patients.administrativeProfile })
+		.from(schema.patients)
+		.where(
+			and(
+				eq(schema.patients.organizationId, organizationId),
+				eq(schema.patients.id, patientId),
+			),
+		)
+		.for("no key update")
+		.limit(1);
+	if (!patientRow) return;
+	const existingProfile = isPlainRecord(patientRow.administrativeProfile)
+		? patientRow.administrativeProfile
+		: {};
+	const existingSignatures = isPlainRecord(existingProfile.consentSignatures)
+		? existingProfile.consentSignatures
+		: {};
+	await tx
+		.update(schema.patients)
+		.set({
+			administrativeProfile: {
+				...existingProfile,
+				consentSignatures: {
+					...existingSignatures,
+					[consentKey]: meta,
+				},
+			},
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(schema.patients.organizationId, organizationId),
+				eq(schema.patients.id, patientId),
+			),
+		);
+}
+
 export async function recordStandalonePdnConsentInTx(
 	tx: TenantDb,
 	organizationId: string,
 	patientId: string,
-): Promise<{ id: string; kind: string; grantedAt: string }> {
-	const now = new Date();
+	options: StandalonePdnConsentOptions = {},
+): Promise<{
+	id: string;
+	kind: string;
+	grantedAt: string;
+	documentId: string | null;
+	allowMessengerNotifications: boolean;
+	allowClinicalPhotoBiometrics: boolean;
+}> {
+	const now = options.now ?? new Date();
+	const allowMessengerNotifications = Boolean(options.allowMessengerNotifications);
+	const allowClinicalPhotoBiometrics = options.allowClinicalPhotoBiometrics === true;
+	const issueDateRu = formatDateRu(options.issueDateRu, options.timeZone, now);
+
+	const [docRow] = await tx
+		.insert(schema.generatedDocuments)
+		.values({
+			organizationId,
+			patientId,
+			kind: "personal_data_processing_consent",
+			// Создаём как draft до реального подписания и архивирования HTML-снимка,
+			// чтобы GET /documents/:id/html и /pdf не падали с 409 без issuedSnapshotSha256.
+			status: "draft",
+			title: "Согласие на обработку персональных данных (152-ФЗ / 420-ФЗ)",
+			issuedAt: null,
+			payloadJson: JSON.stringify({
+				formKind: "personal_data_processing_420fz",
+				allowMessengerNotifications,
+				allowClinicalPhotoBiometrics,
+				issueDateRu,
+			}),
+		})
+		.returning({ id: schema.generatedDocuments.id });
+	const documentId = docRow?.id ?? null;
+
 	const inserted = await tx
 		.insert(schema.patientConsents)
 		.values({
@@ -495,6 +579,7 @@ export async function recordStandalonePdnConsentInTx(
 			kind: "personal_data_processing_420fz",
 			grantedAt: now,
 			revokedAt: null,
+			documentId,
 		})
 		.returning({
 			id: schema.patientConsents.id,
@@ -502,11 +587,29 @@ export async function recordStandalonePdnConsentInTx(
 			grantedAt: schema.patientConsents.grantedAt,
 		});
 
+	await mergePatientConsentSignatureMetaInTx(
+		tx,
+		organizationId,
+		patientId,
+		"personal_data_processing_420fz",
+		{
+			documentId,
+			allowMessengerNotifications,
+			allowClinicalPhotoBiometrics,
+			issueDateRu,
+			grantedAtIso: now.toISOString(),
+		},
+		now,
+	);
+
 	const row = inserted[0];
 	return {
 		id: row?.id ?? "",
 		kind: row?.kind ?? "personal_data_processing_420fz",
 		grantedAt: (row?.grantedAt ?? now).toISOString(),
+		documentId,
+		allowMessengerNotifications,
+		allowClinicalPhotoBiometrics,
 	};
 }
 
@@ -514,8 +617,41 @@ export async function recordEgiszRefusalInTx(
 	tx: TenantDb,
 	organizationId: string,
 	patientId: string,
-): Promise<{ id: string; kind: string; grantedAt: string }> {
-	const now = new Date();
+	options: EgiszRefusalOptions = {},
+): Promise<{
+	id: string;
+	kind: string;
+	grantedAt: string;
+	documentId: string | null;
+	reason: "declined_snils" | "privacy_preference" | "other";
+	customNote: string | null;
+}> {
+	const now = options.now ?? new Date();
+	const reason = options.reason ?? "declined_snils";
+	const customNote = options.customNote?.trim() || null;
+	const issueDateRu = formatDateRu(options.issueDateRu, options.timeZone, now);
+
+	const [docRow] = await tx
+		.insert(schema.generatedDocuments)
+		.values({
+			organizationId,
+			patientId,
+			kind: "medical_intervention_refusal",
+			// Создаём как draft до реального подписания и архивирования HTML-снимка,
+			// чтобы GET /documents/:id/html и /pdf не падали с 409 без issuedSnapshotSha256.
+			status: "draft",
+			title: "Официальный отказ пациента от передачи данных в ЕГИСЗ",
+			issuedAt: null,
+			payloadJson: JSON.stringify({
+				formKind: "egisz_opt_out",
+				reason,
+				customNote,
+				issueDateRu,
+			}),
+		})
+		.returning({ id: schema.generatedDocuments.id });
+	const documentId = docRow?.id ?? null;
+
 	const inserted = await tx
 		.insert(schema.patientConsents)
 		.values({
@@ -524,6 +660,7 @@ export async function recordEgiszRefusalInTx(
 			kind: "egisz_opt_out",
 			grantedAt: now,
 			revokedAt: null,
+			documentId,
 		})
 		.returning({
 			id: schema.patientConsents.id,
@@ -531,11 +668,29 @@ export async function recordEgiszRefusalInTx(
 			grantedAt: schema.patientConsents.grantedAt,
 		});
 
+	await mergePatientConsentSignatureMetaInTx(
+		tx,
+		organizationId,
+		patientId,
+		"egisz_opt_out",
+		{
+			documentId,
+			reason,
+			customNote,
+			issueDateRu,
+			grantedAtIso: now.toISOString(),
+		},
+		now,
+	);
+
 	const row = inserted[0];
 	return {
 		id: row?.id ?? "",
 		kind: row?.kind ?? "egisz_opt_out",
 		grantedAt: (row?.grantedAt ?? now).toISOString(),
+		documentId,
+		reason,
+		customNote,
 	};
 }
 
@@ -578,11 +733,39 @@ export class FiscalCodeValidationError extends Error {
 	}
 }
 
+export class FiscalCodeServiceNotFoundError extends Error {
+	public readonly statusCode = 404;
+	constructor(message: string) {
+		super(message);
+		this.name = "FiscalCodeServiceNotFoundError";
+	}
+}
+
 export async function upsertCountryFiscalCodeInTx(
 	tx: TenantDb,
 	organizationId: string,
 	input: UpsertCountryFiscalCodeInput,
 ) {
+	if (input.taxDeductionCode != null && input.countryCode !== "RU") {
+		throw new FiscalCodeValidationError(
+			"Код налогового вычета РФ (КНД 1151156) допустим только для юрисдикции RU.",
+		);
+	}
+	const [ownedService] = await tx
+		.select({ id: schema.serviceCatalogItems.id })
+		.from(schema.serviceCatalogItems)
+		.where(
+			and(
+				eq(schema.serviceCatalogItems.organizationId, organizationId),
+				eq(schema.serviceCatalogItems.id, input.serviceCatalogItemId),
+			),
+		)
+		.limit(1);
+	if (!ownedService) {
+		throw new FiscalCodeServiceNotFoundError(
+			"Услуга каталога не найдена в текущей клинике.",
+		);
+	}
 	const profile = getCisCountryFiscalProfile(input.countryCode);
 	const cleanFiscalCode = input.fiscalCode.trim();
 	if (profile.requiresIkpu) {

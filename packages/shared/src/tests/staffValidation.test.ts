@@ -221,7 +221,7 @@ describe("Защита от дубликатов персонала", () => {
 		assert.equal(conflict?.field, "email");
 	});
 
-	it("обнаруживает конфликт по номеру телефона", () => {
+	it("обнаруживает конфликт по номеру телефона (в пределах одной страны)", () => {
 		const candidate = {
 			fullName: "Новый Сотрудник",
 			phone: "89991112233",
@@ -229,6 +229,15 @@ describe("Защита от дубликатов персонала", () => {
 		const conflict = checkStaffDuplicates(existingStaff, candidate);
 		assert.ok(conflict !== null);
 		assert.equal(conflict?.field, "phone");
+	});
+
+	it("не сталкивает номера разных стран с одинаковыми последними 10 цифрами", () => {
+		const usCandidate = {
+			fullName: "US Doctor",
+			phone: "+19991112233",
+		};
+		const conflict = checkStaffDuplicates(existingStaff, usCandidate, "US");
+		assert.equal(conflict, null);
 	});
 
 	it("не блокирует редактирование самого себя по ID", () => {

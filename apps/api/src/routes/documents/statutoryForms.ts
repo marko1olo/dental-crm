@@ -15,6 +15,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import {
+	FiscalCodeServiceNotFoundError,
 	FiscalCodeValidationError,
 	listCountryFiscalCodesInTx,
 	loadClinicAndPatientForStatutoryForm,
@@ -24,6 +25,8 @@ import {
 	renderStandalonePdnConsentA4,
 	upsertCountryFiscalCodeInTx,
 } from "../../services/documents/statutoryLegalFormsService.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
 const patientIdParamsSchema = z
 	.object({
@@ -45,7 +48,7 @@ const pdnQuerySchema = z
 const pdnPostBodySchema = z
 	.object({
 		allowMessengerNotifications: z.boolean().default(false),
-		allowClinicalPhotoBiometrics: z.boolean().default(true),
+		allowClinicalPhotoBiometrics: z.boolean().default(false),
 		issueDateRu: z.string().max(32).optional(),
 	})
 	.strict();
@@ -86,6 +89,16 @@ const upsertFiscalCodeBodySchema = z
 	})
 	.strict();
 
+class StatutoryRouteError extends Error {
+	constructor(
+		readonly statusCode: number,
+		readonly body: Record<string, unknown>,
+	) {
+		super(typeof body.message === "string" ? body.message : "StatutoryRouteError");
+		this.name = "StatutoryRouteError";
+	}
+}
+
 const statutoryAuthOptions = {
 	requireStaffToken: true,
 	allowClinicTokenWithoutStaff: false,
@@ -120,11 +133,17 @@ export async function register(app: FastifyInstance) {
 					message: "Пациент не найден.",
 				});
 			}
+			if (loaded.countryCode !== "RU") {
+				return reply.code(422).send({
+					error: "JurisdictionNotSupported",
+					message: "Российская форма согласия 152-ФЗ / 420-ФЗ доступна только для клиник с юрисдикцией RU.",
+				});
+			}
 			const doc = renderStandalonePdnConsentA4(loaded.clinic, loaded.patient, {
 				allowMessengerNotifications:
 					query.success && query.data.allowMessengerNotifications === "true",
 				allowClinicalPhotoBiometrics:
-					!(query.success && query.data.allowClinicalPhotoBiometrics === "false"),
+					query.success && query.data.allowClinicalPhotoBiometrics === "true",
 			});
 			return reply.send(doc);
 		},
@@ -139,11 +158,18 @@ export async function register(app: FastifyInstance) {
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: pdnPostBodySchema,
 		authOptions: statutoryAuthOptions,
+		onHandlerError: (err, reply) => {
+			if (err instanceof StatutoryRouteError) {
+				void reply.code(err.statusCode).send(err.body);
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId, tx, req, reply }) => {
 			const params = patientIdParamsSchema.safeParse(req.params);
 			const body = pdnPostBodySchema.safeParse(req.body ?? {});
 			if (!params.success || !body.success) {
-				return reply.code(400).send({
+				throw new StatutoryRouteError(400, {
 					error: "ValidationError",
 					message: "Проверьте параметры оформления согласия на обработку персональных данных.",
 				});
@@ -154,15 +180,39 @@ export async function register(app: FastifyInstance) {
 				params.data.patientId,
 			);
 			if (!loaded) {
-				return reply.code(404).send({
+				throw new StatutoryRouteError(404, {
 					error: "PatientNotFound",
 					message: "Пациент не найден.",
+				});
+			}
+			if (loaded.countryCode !== "RU") {
+				throw new StatutoryRouteError(422, {
+					error: "JurisdictionNotSupported",
+					message: "Российская форма согласия 152-ФЗ / 420-ФЗ доступна только для клиник с юрисдикцией RU.",
+				});
+			}
+			const identity = getRequestIdentity(req);
+			const access = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+			});
+			if (loaded.patientStatus === "archived" && !access.hasClinicalAccess) {
+				throw new StatutoryRouteError(403, {
+					error: "PermissionDenied",
+					permission: "patients.archived.read",
+					message: "Оформление согласия для архивированного пациента доступно только клиническому персоналу.",
 				});
 			}
 			const consent = await recordStandalonePdnConsentInTx(
 				tx,
 				organizationId,
 				params.data.patientId,
+				{
+					allowMessengerNotifications: body.data.allowMessengerNotifications,
+					allowClinicalPhotoBiometrics: body.data.allowClinicalPhotoBiometrics,
+					issueDateRu: body.data.issueDateRu,
+				},
 			);
 			const document = renderStandalonePdnConsentA4(
 				loaded.clinic,
@@ -205,6 +255,12 @@ export async function register(app: FastifyInstance) {
 					message: "Пациент не найден.",
 				});
 			}
+			if (loaded.countryCode !== "RU") {
+				return reply.code(422).send({
+					error: "JurisdictionNotSupported",
+					message: "Форма отказа от передачи данных в ЕГИСЗ доступна только для клиник с юрисдикцией RU.",
+				});
+			}
 			const doc = renderEgiszRefusalA4(loaded.clinic, loaded.patient, {
 				reason: query.success ? query.data.reason : "declined_snils",
 			});
@@ -221,11 +277,18 @@ export async function register(app: FastifyInstance) {
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: egiszRefusalPostBodySchema,
 		authOptions: statutoryAuthOptions,
+		onHandlerError: (err, reply) => {
+			if (err instanceof StatutoryRouteError) {
+				void reply.code(err.statusCode).send(err.body);
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId, tx, req, reply }) => {
 			const params = patientIdParamsSchema.safeParse(req.params);
 			const body = egiszRefusalPostBodySchema.safeParse(req.body ?? {});
 			if (!params.success || !body.success) {
-				return reply.code(400).send({
+				throw new StatutoryRouteError(400, {
 					error: "ValidationError",
 					message: "Проверьте параметры оформления отказа от передачи данных в ЕГИСЗ.",
 				});
@@ -236,15 +299,39 @@ export async function register(app: FastifyInstance) {
 				params.data.patientId,
 			);
 			if (!loaded) {
-				return reply.code(404).send({
+				throw new StatutoryRouteError(404, {
 					error: "PatientNotFound",
 					message: "Пациент не найден.",
+				});
+			}
+			if (loaded.countryCode !== "RU") {
+				throw new StatutoryRouteError(422, {
+					error: "JurisdictionNotSupported",
+					message: "Форма отказа от передачи данных в ЕГИСЗ доступна только для клиник с юрисдикцией RU.",
+				});
+			}
+			const identity = getRequestIdentity(req);
+			const access = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+			});
+			if (loaded.patientStatus === "archived" && !access.hasClinicalAccess) {
+				throw new StatutoryRouteError(403, {
+					error: "PermissionDenied",
+					permission: "patients.archived.read",
+					message: "Оформление отказа ЕГИСЗ для архивированного пациента доступно только клиническому персоналу.",
 				});
 			}
 			const refusal = await recordEgiszRefusalInTx(
 				tx,
 				organizationId,
 				params.data.patientId,
+				{
+					reason: body.data.reason,
+					customNote: body.data.customNote,
+					issueDateRu: body.data.issueDateRu,
+				},
 			);
 			const document = renderEgiszRefusalA4(loaded.clinic, loaded.patient, {
 				reason: body.data.reason,
@@ -289,6 +376,13 @@ export async function register(app: FastifyInstance) {
 		bodySchema: upsertFiscalCodeBodySchema,
 		authOptions: statutoryAuthOptions,
 		onHandlerError: (err, reply) => {
+			if (err instanceof FiscalCodeServiceNotFoundError) {
+				reply.code(404).send({
+					error: "ServiceCatalogItemNotFound",
+					message: err.message,
+				});
+				return true;
+			}
 			if (err instanceof FiscalCodeValidationError) {
 				reply.code(422).send({
 					error: "FiscalCodeValidationError",

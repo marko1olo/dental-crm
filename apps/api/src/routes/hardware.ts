@@ -350,7 +350,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices",
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 			const parsedQuery = getDevicesQuerySchema.safeParse(request.query);
@@ -434,7 +435,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices/probe-tcp",
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = probeTcpQuerySchema.safeParse(request.query ?? {});
@@ -554,7 +556,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/sensor-status",
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = sensorStatusQuerySchema.safeParse(request.query ?? {});

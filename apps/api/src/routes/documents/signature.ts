@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { normalizeInternationalPhoneToE164 } from "@dental/shared";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -161,12 +162,15 @@ const verifyPepSmsSchema = z
 	})
 	.strict();
 
-function canonicalPhoneDigitsForMatch(raw: string): string {
-	const digits = raw.replace(/\D/g, "");
-	if (digits.length === 11 && digits.startsWith("8")) {
-		return `7${digits.slice(1)}`;
-	}
-	return digits;
+function canonicalPhoneForMatch(
+	raw: string,
+	defaultCountryCode: string,
+): string {
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	const normalized = normalizeInternationalPhoneToE164(trimmed, defaultCountryCode);
+	if (normalized) return normalized;
+	return trimmed.replace(/\D/g, "");
 }
 
 class PepSmsRouteError extends Error {
@@ -218,16 +222,26 @@ export async function register(app: FastifyInstance) {
 			if (!patient) {
 				throw new PepSmsRouteError(404, apiError("Пациент не найден"));
 			}
+			const [orgRow] = await tx
+				.select({
+					name: schema.organizations.name,
+					countryCode: schema.organizations.countryCode,
+				})
+				.from(schema.organizations)
+				.where(eq(schema.organizations.id, orgId))
+				.limit(1);
+			const orgCountryCode = orgRow?.countryCode?.trim().toUpperCase() || "RU";
+
 			const storedPatientPhone = patient.phone?.trim() ?? "";
-			const storedPhoneDigits = canonicalPhoneDigitsForMatch(storedPatientPhone);
-			const requestedPhoneDigits = canonicalPhoneDigitsForMatch(cleanPhone);
-			if (storedPhoneDigits.length < 6) {
+			const storedPhoneCanonical = canonicalPhoneForMatch(storedPatientPhone, orgCountryCode);
+			const requestedPhoneCanonical = canonicalPhoneForMatch(cleanPhone, orgCountryCode);
+			if (storedPhoneCanonical.replace(/\D/g, "").length < 6) {
 				throw new PepSmsRouteError(
 					400,
 					apiError("В карте пациента не указан номер телефона для отправки СМС-кода ПЭП."),
 				);
 			}
-			if (requestedPhoneDigits !== storedPhoneDigits) {
+			if (requestedPhoneCanonical !== storedPhoneCanonical) {
 				throw new PepSmsRouteError(403, {
 					error: "PhoneMismatch",
 					message: "Номер телефона не совпадает с номером в карте пациента.",
@@ -241,11 +255,6 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
-			const [orgRow] = await tx
-				.select({ name: schema.organizations.name })
-				.from(schema.organizations)
-				.where(eq(schema.organizations.id, orgId))
-				.limit(1);
 			const clinicBrand = orgRow?.name?.trim() || "";
 
 			const now = new Date();
@@ -538,18 +547,28 @@ export async function register(app: FastifyInstance) {
 				auditContext?.sessionId ||
 				null;
 
+			const attestationLabel =
+				mode === "paper_signed"
+					? "Подписано собственноручно на бумажном носителе."
+					: requiresSmsOtp
+						? "Подписано ПЭП 63-ФЗ (подтверждено одноразовым СМС-кодом)."
+						: mode === "tablet_canvas"
+							? "Графическая отметка подписи на планшете (без СМС-подтверждения ПЭП)."
+							: "Электронная подпись в клинике (без СМС-подтверждения).";
+
 			const signatureAttestation = {
 				mode: mode === "paper_signed" ? ("paper_signed" as const) : ("simple_electronic_signature" as const),
-				signedAt: effectiveSignedAt.replace("T", " "),
+				signedAt: effectiveSignedAt,
 				recipientFullName: effectiveRecipientName,
 				recipientRole: recipientRole || "пациент",
 				staffFullName: effectiveStaffName,
-				staffRole: staffRole || "врач",
+				staffRole: staffRole || identity.role || "сотрудник",
+				// NOTE: documentIssueSignatureAttestationSchema in packages/shared currently enforces z.literal(true).
 				identityChecked: true as const,
 				documentOpenedAndChecked: true as const,
 				recipientSigned: true as const,
 				clinicRepresentativeSigned: true as const,
-				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}${sessionId ? `, Сессия: ${sessionId}` : ""}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}${signingChannelOrigin ? `, Канал: ${signingChannelOrigin}` : ""}${hasPepAgreement ? ", Соглашение ПЭП зафиксировано" : ""}`,
+				note: `${attestationLabel} IP: ${clientIp}${sessionId ? `, Сессия: ${sessionId}` : ""}${signingChannelOrigin ? `, Канал: ${signingChannelOrigin}` : ""}${hasPepAgreement ? ", Соглашение ПЭП зафиксировано" : ""}`,
 			};
 
 			const txResult = await runWriteTx(async (tx) => {
@@ -626,7 +645,9 @@ export async function register(app: FastifyInstance) {
 						? ("handwritten_paper_scan" as const)
 						: requiresSmsOtp
 							? ("pep_63fz_sms" as const)
-							: ("pep_63fz_portal" as const);
+							: mode === "tablet_canvas"
+								? ("touch_vector_advisory" as const)
+								: ("pep_63fz_portal" as const);
 				const resolvedVerificationLevel =
 					mode === "paper_signed"
 						? ("paper_archive_attested" as const)
@@ -687,7 +708,7 @@ export async function register(app: FastifyInstance) {
 						signatureSvg: effectiveSignatureSvg,
 						actorUserId: identity.userId ?? null,
 						trustedPhoneE164: verifiedOtpPhone ?? phoneNumber ?? patient.phone ?? null,
-						acceptPepAgreement: requiresSmsOtp && !activePepAgreement,
+						acceptPepAgreement: false,
 					});
 				} else {
 					const signedDocumentCandidate = {
@@ -749,7 +770,7 @@ export async function register(app: FastifyInstance) {
 						signatureSvg: effectiveSignatureSvg,
 						actorUserId: identity.userId ?? null,
 						trustedPhoneE164: verifiedOtpPhone ?? phoneNumber ?? patient.phone ?? null,
-						acceptPepAgreement: requiresSmsOtp && !activePepAgreement,
+						acceptPepAgreement: false,
 					});
 				}
 
@@ -796,8 +817,21 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
+			let snapshotStatus: "saved" | "pending_retry" | "skipped" = "skipped";
+			let snapshotWarning: string | undefined;
 			if (txResult.stampedHtmlToWrite) {
-				await writeStampedDocumentSnapshot(id, txResult.stampedHtmlToWrite);
+				try {
+					await writeStampedDocumentSnapshot(id, txResult.stampedHtmlToWrite);
+					snapshotStatus = "saved";
+				} catch (snapshotErr: unknown) {
+					snapshotStatus = "pending_retry";
+					snapshotWarning =
+						"Подпись сохранена, но отметка для печати временно не записалась на диск. Повторите выгрузку позже.";
+					request.log.error(
+						{ err: snapshotErr, documentId: existing.id, organizationId: orgId },
+						"[DOC-03/DOC-04] Failed to write stamped document snapshot after commit",
+					);
+				}
 			}
 
 			request.log.info(
@@ -815,6 +849,8 @@ export async function register(app: FastifyInstance) {
 				status: "issued",
 				signedAt: effectiveSignedAt,
 				signatureSvg: effectiveSignatureSvg,
+				snapshotStatus,
+				...(snapshotWarning !== undefined ? { snapshotWarning } : {}),
 			});
 		},
 	});

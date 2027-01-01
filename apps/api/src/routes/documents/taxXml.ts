@@ -23,6 +23,7 @@ import {
 	taxDocumentUsesPaymentSnapshot,
 } from "../../documents/taxPaymentSnapshot.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { buildPdfContentDispositionHeader } from "./pdf.js";
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
@@ -63,8 +64,8 @@ export async function register(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: false,
 			requireStaffToken: true,
 		},
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleGetTaxXml(organizationId, tx, request, reply),
+		handler: async ({ tx, organizationId, request, reply, afterRead }) =>
+			handleGetTaxXml(organizationId, tx, request, reply, afterRead),
 	});
 }
 
@@ -73,6 +74,7 @@ async function handleGetTaxXml(
 	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
+	afterRead: (fn: () => Promise<void>) => void,
 ) {
 	const parsedParams = documentIdParamsSchema.safeParse(request.params);
 	if (!parsedParams.success) {
@@ -136,7 +138,12 @@ async function handleGetTaxXml(
 					},
 				};
 			}
-			return { kind: "snapshot" as const, taxXmlSnapshot: document.taxXmlSnapshot };
+			return {
+				kind: "snapshot" as const,
+				taxXmlSnapshot: document.taxXmlSnapshot,
+				patientId: document.patientId,
+				title: document.title,
+			};
 		}
 
 		const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
@@ -338,6 +345,14 @@ async function handleGetTaxXml(
 	};
 
 	if (prep.kind === "snapshot") {
+		afterRead(() =>
+			auditMedicalAccessFromRequest(request, {
+				organizationId: orgId,
+				patientId: prep.patientId,
+				action: "EXPORT_TAX_XML_KND_1151156",
+				diagnosis: prep.title,
+			}),
+		);
 		return sendEncodedTaxXml(
 			prep.taxXmlSnapshot.fileName,
 			prep.taxXmlSnapshot.xml,
@@ -355,5 +370,13 @@ async function handleGetTaxXml(
 		return reply.code(result.statusCode).send(apiError(result.error));
 	}
 
+	afterRead(() =>
+		auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			patientId: prep.xmlDocument.patientId,
+			action: "EXPORT_TAX_XML_KND_1151156",
+			diagnosis: prep.xmlDocument.title,
+		}),
+	);
 	return sendEncodedTaxXml(result.fileName, result.xml);
 }
