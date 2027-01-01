@@ -8,12 +8,16 @@ import {
 	EXPENSE_CATEGORY_LABELS_RU,
 	type ExpenseCategory,
 	type ExpensePaymentMethod,
+	getCurrencySpec,
 	normalizeDateOnlyString,
 	resolveValidIanaTimeZone,
 	rubToKopecks,
 	todayDateKeyInTimeZone,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import {
 	createExpense,
 	fetchCashExpenseReasonsApi,
@@ -39,6 +43,8 @@ export interface QuickExpenseModalProps {
 	readonly onClose: () => void;
 	readonly onSuccess?: () => void;
 	readonly initialCategory?: ExpenseCategory;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const COMMON_PRESETS: ReadonlyArray<{
@@ -117,8 +123,21 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 	onClose,
 	onSuccess,
 	initialCategory = "supplies",
+	currencyCode,
+	locale,
 }) => {
 	const appLogic = useAppLogicContext();
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencySpec = getCurrencySpec(effectiveCurrency);
+	const amountPlaceholder =
+		currencySpec.minorUnitDigits === 0
+			? "0"
+			: currencySpec.minorUnitDigits === 3
+				? "0.000"
+				: "0.00";
+	const currencySymbol = currencySpec.symbol;
 	const auth = appLogic.auth;
 	const clinicTimezone = appLogic.dashboard?.clinicSettings?.profile?.timezone;
 
@@ -316,17 +335,17 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 				<div className="space-y-2">
 					<DenteInput
 						id="quick-expense-amount"
-						label="Сумма расхода (₽) *"
+						label={`Сумма расхода (${currencySymbol}) *`}
 						type="text"
 						inputMode="decimal"
 						required
 						autoFocus
-						placeholder="0.00"
+						placeholder={amountPlaceholder}
 						value={amountRubStr}
 						onChange={(e) => setAmountRubStr(e.target.value)}
 						rightSlot={
 							<span className="pr-2.5 text-xs font-semibold text-[var(--ink-muted)] pointer-events-none select-none">
-								₽
+								{currencySymbol}
 							</span>
 						}
 						className="font-mono font-semibold"
@@ -340,7 +359,11 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 								size="sm"
 								onClick={() => setAmountRubStr(String(val))}
 							>
-								+{val.toLocaleString("ru-RU")} ₽
+								+{formatMajorDisplayMoney(val, {
+									currencyCode: effectiveCurrency,
+									locale: effectiveLocale,
+									trimWholeFraction: true,
+								})}
 							</DenteButton>
 						))}
 					</div>

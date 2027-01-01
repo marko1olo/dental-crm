@@ -17,8 +17,10 @@ import {
 	X,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { sanitizeTelHref } from "@dental/shared";
+import { sanitizeTelHref, type WorldCurrencyCode } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { navigateClinicHash } from "../../router/hashRouteBus";
@@ -31,7 +33,7 @@ import {
 	openWhatsAppChat,
 	useTelephonyStore,
 } from "../../store/telephonyStore";
-import { parseStrictRublesInput } from "../../utils/strictNumberParsing";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { executeBookAppointmentFromChat } from "../communications/bookFromChatAutonomy";
 import { showToast } from "../GlobalToast";
 import { DenteBadge } from "../ui/DenteBadge";
@@ -89,6 +91,8 @@ export interface PatientNotificationCenterProps {
 		| undefined;
 	isSoloDoctor?: boolean | undefined;
 	canAcknowledgePatientReplyAlerts?: boolean | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export interface BuildNotificationsInput {
@@ -119,6 +123,8 @@ export interface BuildNotificationsInput {
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly readIds: ReadonlySet<string>;
 	readonly clearedAt?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function normalizePhoneTail(raw: string | null | undefined): string {
@@ -148,6 +154,8 @@ export function buildAndSortNotifications({
 	isSoloDoctor = false,
 	readIds,
 	clearedAt = 0,
+	currencyCode,
+	locale,
 }: BuildNotificationsInput): PatientNotificationItem[] {
 	const items: PatientNotificationItem[] = [];
 	const patientsByPhone = new Map<string, { id: string; fullName: string }>();
@@ -237,7 +245,7 @@ export function buildAndSortNotifications({
 	if (Array.isArray(patients) && patients.length > 0) {
 		for (const p of patients) {
 			if (p.balanceRub === null || p.balanceRub === undefined || p.balanceRub === "") continue;
-			const balance = parseStrictRublesInput(p.balanceRub);
+			const balance = parseStrictFiniteNumber(p.balanceRub);
 			if (balance === null) {
 				clientLogger.warn("[PatientNotificationCenter] Invalid patient balanceRub", {
 					patientId: p.id,
@@ -251,7 +259,11 @@ export function buildAndSortNotifications({
 					id: `debt-${p.id}`,
 					category: "financial",
 					title: "Задолженность по счёту",
-					description: `${p.fullName}: долг ${debtRub.toLocaleString("ru-RU")} ₽`,
+					description: `${p.fullName}: долг ${formatMajorDisplayMoney(debtRub, {
+						currencyCode,
+						locale,
+						trimWholeFraction: true,
+					})}`,
 					timestamp: p.updatedAt || new Date().toISOString(),
 					isRead: readIds.has(`debt-${p.id}`),
 					patientId: p.id,
@@ -375,8 +387,13 @@ export function PatientNotificationCenter({
 	onAcknowledgePatientReplyAlert,
 	isSoloDoctor,
 	canAcknowledgePatientReplyAlerts,
+	currencyCode,
+	locale,
 }: PatientNotificationCenterProps) {
 	const ctx = useOptionalAppLogicContext();
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const dashboard = ctx?.dashboard;
 	const storeRole = useClinicShellStore((s) => s.selectedWorkspaceRole);
 	const storeClinicMode = useClinicShellStore((s) => s.clinicMode);
@@ -471,6 +488,8 @@ export function PatientNotificationCenter({
 				isSoloDoctor: effectiveIsSoloDoctor,
 				readIds,
 				clearedAt,
+				currencyCode: effectiveCurrency,
+				locale: effectiveLocale,
 			}),
 		[
 			callHistory,
@@ -481,6 +500,8 @@ export function PatientNotificationCenter({
 			effectiveIsSoloDoctor,
 			readIds,
 			clearedAt,
+			effectiveCurrency,
+			effectiveLocale,
 		],
 	);
 

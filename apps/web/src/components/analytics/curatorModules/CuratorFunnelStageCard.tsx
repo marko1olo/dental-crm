@@ -2,15 +2,20 @@ import React from "react";
 import {
 	type CuratorStageStats,
 	type CuratorFunnelStage,
+	type WorldCurrencyCode,
 	CURATOR_STAGE_DEFINITIONS,
 } from "@dental/shared";
 import { Clock, TrendingUp } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 
 export interface CuratorFunnelStageCardProps {
 	readonly stageItem: CuratorStageStats;
 	readonly index: number;
 	readonly isSelected: boolean;
 	readonly onSelectStage?: ((stage: CuratorFunnelStage) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CuratorFunnelStageCard: React.FC<CuratorFunnelStageCardProps> = ({
@@ -18,7 +23,12 @@ export const CuratorFunnelStageCard: React.FC<CuratorFunnelStageCardProps> = ({
 	index,
 	isSelected,
 	onSelectStage,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const def = CURATOR_STAGE_DEFINITIONS.find((d) => d.stage === stageItem.stage);
 
 	return (
@@ -41,7 +51,12 @@ export const CuratorFunnelStageCard: React.FC<CuratorFunnelStageCardProps> = ({
 				<span className="text-[13px] font-medium text-[var(--ink-muted)]">пл.</span>
 			</div>
 
-			<div className="curator-stage-volume">{stageItem.totalRub.toLocaleString("ru-RU")} ₽</div>
+			<div className="curator-stage-volume">
+				{formatMajorDisplayMoney(stageItem.totalRub, {
+					currencyCode: effectiveCurrency,
+					locale: effectiveLocale,
+				})}
+			</div>
 
 			<div className="curator-stage-conversion">
 				{index === 0 ? (

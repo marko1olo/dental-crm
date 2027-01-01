@@ -7,7 +7,12 @@
  */
 
 import React from "react";
-import { rubToKopecks, kopecksToRubles } from "@dental/shared";
+import { rubToKopecks, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney.js";
 import { showToast } from "../../GlobalToast.js";
 import { CashReceiptPrintModal } from "../../finance/CashReceiptPrintModal";
 import { RefundServiceModal } from "../../finance/refunds/RefundServiceModal.js";
@@ -26,6 +31,8 @@ interface InvoicesSecondaryModalsProps {
 	readonly bankInstallmentInvoice: BillingInvoice | null;
 	readonly setBankInstallmentInvoice: (inv: BillingInvoice | null) => void;
 	readonly onUpdateInvoice?: ((inv: BillingInvoice) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (props) => {
@@ -33,7 +40,12 @@ export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (
 		clinicLegalName, currentDoctorName,
 		receiptToPrint, setReceiptToPrint, refundInvoice, setRefundInvoice,
 		bankInstallmentInvoice, setBankInstallmentInvoice,
+		currencyCode, locale,
 	} = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
 
 	return (
 		<>
@@ -58,7 +70,7 @@ export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (
 					}))}
 					onRefundSuccess={(res) => {
 						setRefundInvoice(null);
-						showToast(`Возврат по счету ${refundInvoice.number} на сумму ${res.totalRefundRub} ₽ проведен, чек возврата сформирован`, "success");
+						showToast(`Возврат по счёту ${refundInvoice.number} на сумму ${formatMajorDisplayMoney(res.totalRefundRub, moneyOpts)} проведён, чек возврата сформирован`, "success");
 					}}
 				/>
 			)}
@@ -72,7 +84,7 @@ export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (
 					patientPhone={bankInstallmentInvoice.patientPhone || ""} clinicName={clinicLegalName}
 					onInstallmentApproved={(appr) => {
 						setBankInstallmentInvoice(null);
-						showToast(`Рассрочка одобрена! Сумма: ${kopecksToRubles(appr.approvedAmountKopecks).toLocaleString("ru-RU")} ₽ (${appr.monthlyPaymentRub.toLocaleString("ru-RU")} ₽/мес)`, "success");
+						showToast(`Рассрочка одобрена! Сумма: ${formatMinorDisplayMoney(appr.approvedAmountKopecks, moneyOpts)} (${formatMajorDisplayMoney(appr.monthlyPaymentRub, moneyOpts)}/мес)`, "success");
 					}}
 				/>
 			)}

@@ -1,6 +1,9 @@
 import React from "react";
+import { getCurrencySpec, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui";
-import { type CashBoxSummary, type CashFlowMode, formatMoneyRu } from "./types";
+import type { CashBoxSummary, CashFlowMode } from "./types";
 
 interface CashFlowFormInputsProps {
 	readonly cashFlowMode: CashFlowMode;
@@ -16,6 +19,8 @@ interface CashFlowFormInputsProps {
 	readonly setFromCashBoxId?: ((val: string) => void) | undefined;
 	readonly toCashBoxId?: string | undefined;
 	readonly setToCashBoxId?: ((val: string) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
@@ -32,7 +37,32 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 	setFromCashBoxId,
 	toCashBoxId = "",
 	setToCashBoxId,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencySpec = getCurrencySpec(effectiveCurrency);
+	const amountStep =
+		currencySpec.minorUnitDigits === 0
+			? "1"
+			: currencySpec.minorUnitDigits === 3
+				? "0.001"
+				: "0.01";
+	const amountPlaceholder =
+		currencySpec.minorUnitDigits === 0
+			? "0"
+			: currencySpec.minorUnitDigits === 3
+				? "0.000"
+				: "0.00";
+	const currencySymbol = currencySpec.symbol;
+	const formatAmount = (val: number, trimWholeFraction = false) =>
+		formatMajorDisplayMoney(val, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction,
+		});
 	const isCashIn = cashFlowMode === "cash_in";
 	const isTransfer = cashFlowMode === "transfer";
 	const selectedSourceBox = cashBoxes.find((b) => b.id === fromCashBoxId);
@@ -55,7 +85,7 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 								? [{ value: "", label: "Кассы загружаются…" }]
 								: cashBoxes.map((box) => ({
 										value: box.id,
-										label: `${box.name} (${formatMoneyRu(box.balanceRub)})`,
+										label: `${box.name} (${formatAmount(box.balanceRub)})`,
 									}))
 						}
 					/>
@@ -71,7 +101,7 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 								? [{ value: "", label: "Кассы загружаются…" }]
 								: cashBoxes.map((box) => ({
 										value: box.id,
-										label: `${box.name} (${formatMoneyRu(box.balanceRub)})`,
+										label: `${box.name} (${formatAmount(box.balanceRub)})`,
 									}))
 						}
 					/>
@@ -81,15 +111,15 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 			<div>
 				<DenteInput
 					id="cash-flow-amount-input"
-					label="Сумма операции (₽)"
+					label={`Сумма операции (${currencySymbol})`}
 					type="number"
-					step="0.01"
+					step={amountStep}
 					min="0"
-					placeholder="0.00"
+					placeholder={amountPlaceholder}
 					value={cashFlowAmount}
 					onChange={(e) => setCashFlowAmount(e.target.value)}
 					data-testid="input-cash-flow-amount"
-					rightSlot={<span className="text-sm font-semibold text-[var(--ink-muted)]">₽</span>}
+					rightSlot={<span className="text-sm font-semibold text-[var(--ink-muted)]">{currencySymbol}</span>}
 					className="text-lg font-semibold font-mono tabular-nums"
 				/>
 
@@ -102,7 +132,7 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 							size="sm"
 							onClick={() => setCashFlowAmount(String(amt))}
 						>
-							+{amt.toLocaleString("ru-RU")} ₽
+							+{formatAmount(amt, true)}
 						</DenteButton>
 					))}
 					{!isCashIn && effectiveAvailableRub > 0 && (
@@ -113,7 +143,7 @@ export const CashFlowFormInputs: React.FC<CashFlowFormInputsProps> = ({
 							onClick={() => setCashFlowAmount(String(effectiveAvailableRub))}
 							className="bg-[var(--warning-soft)]"
 						>
-							Вся сумма ({formatMoneyRu(effectiveAvailableRub)})
+							Вся сумма ({formatAmount(effectiveAvailableRub)})
 						</DenteButton>
 					)}
 				</div>

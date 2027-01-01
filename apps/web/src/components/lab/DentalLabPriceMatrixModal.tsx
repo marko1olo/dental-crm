@@ -1,5 +1,8 @@
 import { Check, Clock } from "lucide-react";
 import React, { useState, useEffect } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import { DentalLabPriceMatrixHeader } from "./priceMatrixModules/DentalLabPriceMatrixHeader";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
@@ -19,13 +22,25 @@ export interface DentalLabPriceMatrixModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly onSelectWorkType?: (item: LabPriceMatrixItem) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export function DentalLabPriceMatrixModal({
 	isOpen,
 	onClose,
 	onSelectWorkType,
+	currencyCode,
+	locale,
 }: DentalLabPriceMatrixModalProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const [searchQuery, setSearchQuery] = useState("");
 	const [categoryFilter, setCategoryFilter] = useState<string>("all");
 	const [matrixItems, setMatrixItems] = useState<readonly LabPriceMatrixItem[]>(CANONICAL_LAB_PRICE_MATRIX);
@@ -133,10 +148,10 @@ export function DentalLabPriceMatrixModal({
 							</div>
 							<div className="text-right shrink-0">
 								<div className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink)]">
-									{item.suggestedPriceRub.toLocaleString("ru-RU")} ₽
+									{formatMajorDisplayMoney(item.suggestedPriceRub, moneyOpts)}
 								</div>
 								<div className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink-muted)]">
-									ЗТЛ: {item.suggestedCostRub.toLocaleString("ru-RU")} ₽
+									ЗТЛ: {formatMajorDisplayMoney(item.suggestedCostRub, moneyOpts)}
 								</div>
 								<span className="mt-1 h-7 px-2.5 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] inline-flex items-center gap-1.5 shadow-2xs">
 									<Check className="w-3.5 h-3.5 shrink-0" />

@@ -6,7 +6,13 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import {
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
 import { parseJsonEnvelope } from "../../../lib/apiResponseHandler.js";
@@ -48,6 +54,8 @@ function getMonthBounds(
 export interface DoctorWalletOverlayModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function isPayrollApiResponse(value: unknown): value is CanonicalPayrollApiResponse {
@@ -57,9 +65,14 @@ function isPayrollApiResponse(value: unknown): value is CanonicalPayrollApiRespo
 export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> = ({
 	isOpen,
 	onClose,
+	currencyCode,
+	locale,
 }) => {
 	const isDemo = isDemoShowcaseMode();
 	const resolvedTz = useEffectiveClinicTimezone();
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const [month, setMonth] = useState<string>(() =>
 		isDemo ? "2026-10" : todayDateKeyInTimeZone(resolvedTz).slice(0, 7),
 	);
@@ -161,7 +174,10 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 							{ pushBack: true },
 						);
 						showToast(
-							`Открыта ведомость выплаты: ${doc.doctorName} (${kopecksToRubles(amountKop).toLocaleString("ru-RU")} ₽)`,
+							`Открыта ведомость выплаты: ${doc.doctorName} (${formatMinorDisplayMoney(amountKop, {
+								currencyCode: effectiveCurrency,
+								locale: effectiveLocale,
+							})})`,
 							"success",
 						);
 					}}

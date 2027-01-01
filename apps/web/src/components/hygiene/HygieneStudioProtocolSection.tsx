@@ -6,18 +6,28 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { CLEANING_PROTOCOLS, type CleaningProtocol } from "./hygieneCatalogData";
 import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneStudioProtocolSectionProps {
 	readonly selectedProtocol: CleaningProtocol;
 	readonly setSelectedProtocol: (p: CleaningProtocol) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSectionProps> = ({
 	selectedProtocol,
 	setSelectedProtocol,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	return (
 		<>
 			{/* Экспресс-протоколы чистки у кресла */}
@@ -54,7 +64,11 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 											{proto.title}
 										</span>
 										<span className="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] shrink-0">
-											{proto.primaryService.priceRub.toLocaleString("ru-RU")} ₽
+											{formatMajorDisplayMoney(proto.primaryService.priceRub, {
+												currencyCode: effectiveCurrency,
+												locale: effectiveLocale,
+												trimWholeFraction: true,
+											})}
 										</span>
 									</div>
 									<p className="text-xs text-[var(--ink-muted)] mt-0.5 leading-snug font-normal">

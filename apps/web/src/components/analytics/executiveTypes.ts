@@ -10,6 +10,10 @@ import type {
 	ClinicLostRevenueAnalysis,
 	ExecutivePeriod,
 } from "@dental/shared";
+import {
+	formatMajorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../i18n/formatDisplayMoney";
 
 export type MobileAnalyticsPeriod =
 	| "day"
@@ -44,7 +48,12 @@ export interface ExecutiveDashboardProps {
 	readonly workspaceRole?: string | undefined;
 }
 
-export function formatRublesClean(val: number): string {
-	const rounded = Math.round(val || 0);
-	return `${rounded.toLocaleString("ru-RU")} ₽`;
+export function formatRublesClean(
+	val: number,
+	options?: FormatDisplayMoneyOptions,
+): string {
+	return formatMajorDisplayMoney(val, {
+		trimWholeFraction: true,
+		...options,
+	});
 }

@@ -69,7 +69,8 @@ export const ESC_POS_COMMANDS = {
  * - Cyrillic 'Ё' (U+0401): 0xF0
  * - Cyrillic 'ё' (U+0451): 0xF1
  * - Number sign '№' (U+2116): 0xFC
- * - Ruble currency sign '₽' (U+20BD): 0xEC (or fallback to 'р')
+ * - NBSP (U+00A0) and Narrow NBSP (U+202F): 0x20 (' ')
+ * - Ruble currency sign '₽' (U+20BD): 0xE0 (Russian small 'р')
  * - Dashes (U+2013, U+2014): 0x2D ('-')
  * - Quotes (U+00AB, U+00BB, U+201C, U+201D, U+201E): 0x22 ('"')
  * - Degree '°' (U+00B0): 0xF8
@@ -87,6 +88,9 @@ export function encodeCp866(text: string): Uint8Array {
 		if (code <= 0x7f) {
 			// Standard ASCII (0x00..0x7F)
 			bytes.push(code);
+		} else if (code === 0x00a0 || code === 0x202f) {
+			// NBSP (U+00A0) and narrow NBSP (U+202F) from Intl.NumberFormat -> ASCII space (0x20)
+			bytes.push(0x20);
 		} else if (code >= 0x0410 && code <= 0x043f) {
 			// Russian capital 'А'..'Я' and small 'а'..'п' -> CP866 0x80..0xAF
 			bytes.push(code - 0x0410 + 0x80);

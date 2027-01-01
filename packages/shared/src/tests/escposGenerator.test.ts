@@ -239,4 +239,31 @@ describe("ESC/POS Binary Buffer & CP866 Engine Suite", () => {
 		assert.ok(decoded.includes("циркониевую коронку"));
 		assert.ok(decoded.includes("QR-КОД"));
 	});
+
+	it("8. encodeCp866 maps NBSP (U+00A0) and narrow NBSP (U+202F) to ASCII space 0x20 instead of '?'", () => {
+		const nbspInput = "1\u00a0000\u00a0₽";
+		const nbspBytes = encodeCp866(nbspInput);
+		assert.deepEqual(
+			Array.from(nbspBytes),
+			[0x31, 0x20, 0x30, 0x30, 0x30, 0x20, 0xe0],
+		);
+		assert.equal(nbspBytes.includes(0x3f), false, "NBSP must never encode to '?' (0x3F)");
+		assert.equal(decodeCp866(nbspBytes), "1 000 р");
+
+		const nnbspInput = "2\u202f500,50\u202f₽";
+		const nnbspBytes = encodeCp866(nnbspInput);
+		assert.equal(nnbspBytes.includes(0x3f), false, "NNBSP must never encode to '?' (0x3F)");
+		assert.equal(nnbspBytes[1], 0x20);
+		assert.equal(nnbspBytes[8], 0x20);
+		assert.equal(decodeCp866(nnbspBytes), "2 500,50 р");
+
+		const intlSample = new Intl.NumberFormat("ru-RU", {
+			style: "currency",
+			currency: "RUB",
+			minimumFractionDigits: 2,
+		}).format(12345.67);
+		const intlBytes = encodeCp866(intlSample);
+		assert.equal(intlBytes.includes(0x3f), false, "Intl ru-RU currency string must have zero '?' bytes");
+		assert.ok(decodeCp866(intlBytes).includes("12 345,67 р"));
+	});
 });

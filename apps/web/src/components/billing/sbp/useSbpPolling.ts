@@ -19,7 +19,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { playTactileEarcon } from "../../../lib/chairsideErgonomics.js";
 import {
@@ -162,8 +164,20 @@ export function resolveSbpManualCheckMessage(remoteStatus: string | undefined | 
 	return "Оплата банком ещё не подтверждена";
 }
 
-export function useSbpPolling(props: SbpDynamicQrCardProps) {
-	const { sumRub, orderId, invoiceId, patientId, patientName, clinicLegalName, ttlSeconds = 300, onPaymentSuccess, hideManualConfirm = false } = props;
+export function useSbpPolling(
+	props: SbpDynamicQrCardProps & {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
+	},
+) {
+	const {
+		sumRub, orderId, invoiceId, patientId, patientName, clinicLegalName,
+		ttlSeconds = 300, onPaymentSuccess, hideManualConfirm = false,
+		currencyCode, locale,
+	} = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const [status, setStatus] = useState<"loading" | "awaiting" | "paid" | "expired" | "unavailable">("loading");
 	const [secondsLeft, setSecondsLeft] = useState<number>(ttlSeconds);
 	const [isCopied, setIsCopied] = useState<boolean>(false);
@@ -255,10 +269,15 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 		if (!qrData || status === "paid" || !mountedRef.current) return;
 		setStatus("paid");
 		playTactileEarcon("pay");
+		const formattedSum = formatMajorDisplayMoney(sumRub, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
 		showToast(
 			alreadyRecorded
-				? `Оплата ${sumRub.toLocaleString("ru-RU")} ₽ по СБП получена, чек в очереди`
-				: `Оплата ${sumRub.toLocaleString("ru-RU")} ₽ по СБП проведена`,
+				? `Оплата ${formattedSum} по СБП получена, чек в очереди`
+				: `Оплата ${formattedSum} по СБП проведена`,
 			"success",
 		);
 		onPaymentSuccess?.({
@@ -269,7 +288,7 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 			timestampIso: new Date().toISOString(),
 			alreadyRecorded,
 		});
-	}, [qrData, status, sumRub, onPaymentSuccess]);
+	}, [qrData, status, sumRub, effectiveCurrency, effectiveLocale, onPaymentSuccess]);
 
 	const pollSbpStatus = useCallback(async (manual = false): Promise<boolean> => {
 		if (!qrData || status === "paid") return false;

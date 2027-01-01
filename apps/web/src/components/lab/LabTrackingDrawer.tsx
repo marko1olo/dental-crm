@@ -1,6 +1,8 @@
 import React from "react";
 import { showToast } from "../GlobalToast";
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { DenteDrawer } from "../ui/index.js";
 import { BankInstallmentQrModal } from "../payments/BankInstallmentQrModal";
 import { formatGostOrderNumber, type LabTrackingDrawerProps } from "./labMath";
@@ -15,7 +17,14 @@ import { useLabTrackingState } from "./trackingDrawerModules/useLabTrackingState
 export function LabTrackingDrawer({
 	isOpen, onClose, order, patientDepositRub, stageTotalRub, stagePaidRub,
 	onStageUpdate, onFittingDateUpdate, onOpenWarrantyPassport,
-}: LabTrackingDrawerProps): React.JSX.Element | null {
+	currencyCode, locale,
+}: LabTrackingDrawerProps & {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}): React.JSX.Element | null {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const state = useLabTrackingState({
 		order, patientDepositRub, stageTotalRub, stagePaidRub, onStageUpdate, onFittingDateUpdate, onOpenWarrantyPassport,
 	});
@@ -28,7 +37,7 @@ export function LabTrackingDrawer({
 				isOpen={state.isInstallmentModalOpen} onClose={() => state.setIsInstallmentModalOpen(false)}
 				stageTitle={`Наряд ЗТЛ (${order.constructionType || "Протезирование"})`}
 				stageAmountKopecks={rublesToKopecks(order.priceRub || 0)} patientId={order.patientId} patientName={order.patientName?.trim() || "—"}
-				onInstallmentApproved={() => { showToast(`Рассрочка на ${(order.priceRub || 0).toLocaleString("ru-RU")} ₽ одобрена!`, "success"); state.handleAdvanceStage(); }}
+				onInstallmentApproved={() => { showToast(`Рассрочка на ${formatMajorDisplayMoney(order.priceRub || 0, { currencyCode: effectiveCurrency, locale: effectiveLocale, trimWholeFraction: true })} одобрена!`, "success"); state.handleAdvanceStage(); }}
 			/>
 		);
 	}

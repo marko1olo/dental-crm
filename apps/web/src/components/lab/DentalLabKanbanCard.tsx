@@ -1,10 +1,16 @@
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../i18n/formatDisplayMoney";
 import {
 	AlertTriangle,
 	Building2,
@@ -43,6 +49,8 @@ export interface DentalLabKanbanCardProps {
 	readonly onRequestWarrantyRework: (order: DentalLabWorkflowOrder) => void;
 	readonly onRescheduleAppointment?: ((order: DentalLabWorkflowOrder) => void) | undefined;
 	readonly onPartialDelivery?: ((order: DentalLabWorkflowOrder) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface FittingUrgencyInfo {
@@ -88,9 +96,19 @@ export function getFittingUrgencyInfo(
 
 export interface KanbanCardHeaderProps {
 	readonly order: DentalLabWorkflowOrder;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export function KanbanCardHeader({ order }: KanbanCardHeaderProps) {
+export function KanbanCardHeader({ order, currencyCode, locale }: KanbanCardHeaderProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const zeroPriceLabel = formatMinorDisplayMoney(0n, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	}).replace(/\u00a0/g, " ");
 	const hasDelay = Boolean(order.isDelayedAlert || order.delayAlert?.isDelayedAlert);
 	return (
 		<>
@@ -111,7 +129,7 @@ export function KanbanCardHeader({ order }: KanbanCardHeaderProps) {
 				<div style={{ marginTop: "4px", fontSize: "10.5px", color: "var(--bad-fg)", fontWeight: 700, display: "flex", alignItems: "center", gap: "4px" }}>
 					<RotateCcw size={11} />
 					<span className="truncate">
-						Гарантийная переделка (0 ₽){order.originalOrderNumber ? ` • исх. № ${order.originalOrderNumber}` : ""}
+						{`Гарантийная переделка (${zeroPriceLabel})${order.originalOrderNumber ? ` • исх. № ${order.originalOrderNumber}` : ""}`}
 					</span>
 				</div>
 			)}
@@ -145,11 +163,22 @@ export interface KanbanCardBodyProps {
 	readonly order: DentalLabWorkflowOrder;
 	readonly fittingUrgency: FittingUrgencyInfo | null;
 	readonly onRescheduleAppointment?: ((order: DentalLabWorkflowOrder) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment }: KanbanCardBodyProps) {
+export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment, currencyCode, locale }: KanbanCardBodyProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const preset = ORTHOPEDIC_WORK_TYPES[order.workTypeId] || ORTHOPEDIC_WORK_TYPES.crown_emax;
 	const hasDelayAlert = order.isDelayedAlert || order.delayAlert?.isDelayedAlert;
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts).replace(/\u00a0/g, " ");
 
 	return (
 		<>
@@ -213,11 +242,11 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 					className="shrink-0"
 				>
 					{order.isWarrantyRework
-						? "0 ₽ (Гарантия)"
-						: `${(order.financials?.patientPriceTotalRub ?? order.priceRub ?? 0).toLocaleString("ru-RU")} ₽`}
+						? `${zeroLabel} (Гарантия)`
+						: formatMajorDisplayMoney(order.financials?.patientPriceTotalRub ?? order.priceRub ?? 0, moneyOpts)}
 				</span>
 				<span style={{ color: "var(--muted, #64748b)", fontSize: "10.5px" }} className="shrink-0">
-					• Себестоимость: {(order.isWarrantyRework ? (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0) : (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0)).toLocaleString("ru-RU")} ₽
+					• Себестоимость: {formatMajorDisplayMoney(order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0, moneyOpts)}
 				</span>
 			</div>
 		</>
@@ -339,7 +368,7 @@ export const DentalLabKanbanCard: React.FC<DentalLabKanbanCardProps> = ({
 	order, columnId, isMenuOpen, onToggleMenu, onCloseMenu,
 	onInspectOrder, onAdvanceStage, onPrintBlank, onAttachBitePhoto,
 	onTechnicianComment, onRepeatFitting, onRequestWarrantyRework,
-	onRescheduleAppointment, onPartialDelivery,
+	onRescheduleAppointment, onPartialDelivery, currencyCode, locale,
 }) => {
 	const hasDelay = order.isDelayedAlert || order.delayAlert?.isDelayedAlert;
 	const fittingUrgency = getFittingUrgencyInfo(order);
@@ -355,8 +384,8 @@ export const DentalLabKanbanCard: React.FC<DentalLabKanbanCardProps> = ({
 				e.dataTransfer.effectAllowed = "move";
 			}}
 		>
-			<KanbanCardHeader order={order} />
-			<KanbanCardBody order={order} fittingUrgency={fittingUrgency} onRescheduleAppointment={onRescheduleAppointment} />
+			<KanbanCardHeader order={order} currencyCode={currencyCode} locale={locale} />
+			<KanbanCardBody order={order} fittingUrgency={fittingUrgency} onRescheduleAppointment={onRescheduleAppointment} currencyCode={currencyCode} locale={locale} />
 			<KanbanCardActions
 				order={order} columnId={columnId} isMenuOpen={isMenuOpen} onToggleMenu={onToggleMenu}
 				onCloseMenu={onCloseMenu} onInspectOrder={onInspectOrder} onAdvanceStage={onAdvanceStage}

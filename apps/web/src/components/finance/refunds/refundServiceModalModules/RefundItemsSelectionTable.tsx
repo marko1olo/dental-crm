@@ -1,11 +1,17 @@
 import React from "react";
 import {
 	basisPointsFromPercent,
-	kopecksToRubles,
-	percentageOfKopecks,
-	rublesToKopecks,
+	getCurrencySpec,
+	majorToMinorUnits,
+	RU_MONEY_MINUS,
+	type WorldCurrencyCode,
 } from "@dental/shared/money";
 import { AlertCircle, Check } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui";
 import type { RefundServiceItem } from "./types";
 
@@ -15,6 +21,8 @@ export interface RefundItemsSelectionTableProps {
 	readonly toggleSelectItem: (id: string) => void;
 	readonly doctorCommissionPct: number;
 	readonly doctorName: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps> = ({
@@ -23,7 +31,14 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 	toggleSelectItem,
 	doctorCommissionPct,
 	doctorName,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencySpec = getCurrencySpec(effectiveCurrency);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
 	return (
 		<div>
 			<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-2">
@@ -46,11 +61,13 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 				<div className="space-y-2 border border-[var(--border,#e2e8f0)] rounded-xl p-2.5 bg-[var(--paper-soft,#f8fafc)]">
 					{rawServices.map((srv) => {
 						const isSelected = selectedItemIds.has(srv.id);
-						const netBaseKop = rublesToKopecks(Math.max(0, srv.priceRub - (srv.materialCostRub || 0)));
-						const commissionBasisPoints = basisPointsFromPercent(srv.commissionPct ?? doctorCommissionPct);
-						const itemClawback = Math.round(
-							kopecksToRubles(percentageOfKopecks(netBaseKop, commissionBasisPoints)),
+						const netMajor = Math.max(0, srv.priceRub - (srv.materialCostRub || 0));
+						const netBaseMinor = majorToMinorUnits(
+							netMajor.toFixed(currencySpec.minorUnitDigits),
+							effectiveCurrency,
 						);
+						const commissionBasisPoints = basisPointsFromPercent(srv.commissionPct ?? doctorCommissionPct);
+						const itemClawbackMinor = (netBaseMinor * BigInt(commissionBasisPoints)) / 10_000n;
 
 						return (
 							<DenteButton
@@ -85,7 +102,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 											{srv.name}
 										</div>
 										<div className="dente-money font-sans tracking-tight font-semibold text-sm text-[var(--ink)] shrink-0 tabular-nums whitespace-nowrap">
-											{srv.priceRub.toLocaleString("ru-RU")} ₽
+											{formatMajorDisplayMoney(srv.priceRub, moneyOpts)}
 										</div>
 									</div>
 
@@ -99,7 +116,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 										) : null}
 										<span aria-hidden="true">•</span>
 										<span className="text-[var(--warning,#d97706)] font-medium">
-											Вычет з/п: -{itemClawback.toLocaleString("ru-RU")} ₽ ({srv.commissionPct ?? doctorCommissionPct}%)
+											Вычет з/п: {RU_MONEY_MINUS}{formatMinorDisplayMoney(itemClawbackMinor, moneyOpts)} ({srv.commissionPct ?? doctorCommissionPct}%)
 										</span>
 									</div>
 								</div>
