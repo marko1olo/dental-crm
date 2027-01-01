@@ -17,8 +17,11 @@ import {
 	treatmentPlanItemsNew,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
 import { issuePepSmsOtpInTx } from "../documents/pepOtpCore.js";
 import { verifyOtpCode } from "../treatmentPlan/pep/pepOtpService.js";
+import { approveTreatmentPlanTx } from "../treatmentPlan/handlers/mutations/treatmentPlanStatusMachine.js";
+import { TreatmentPlanRouteError } from "../treatmentPlan/treatmentPlanRouteError.js";
 import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
 import { DEFAULT_PORTAL_CONSENTS_CATALOG } from "./portalConsentsData.js";
@@ -326,7 +329,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 		const now = new Date();
 		const signedAtIso = now.toISOString();
 
-		return withTenantWriteCtx(auth.organizationId, async (tx) => {
+		const txOutcome = await withTenantWriteCtx(auth.organizationId, async (tx) => {
 			const [patientRow] = await tx
 				.select()
 				.from(patients)
@@ -339,8 +342,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				.limit(1);
 
 			if (!patientRow) {
-				reply.status(404);
-				return { error: "PatientNotFound" };
+				return { kind: "patient_not_found" as const };
 			}
 
 			const [orgRow] = await tx
@@ -435,10 +437,6 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				throw new Error("Не удалось сохранить подписанное согласие");
 			}
 			const resolvedDocId = createdDoc.id;
-			const savedSnapshot = await writeIssuedDocumentSnapshot(resolvedDocId, snapshotHtml);
-			if (savedSnapshot.sha256 !== snapshotSha256) {
-				throw new Error("Контрольная сумма архивной копии согласия не совпала");
-			}
 
 			// Update or insert patient consent record with link to generated_documents
 			const existing = await tx
@@ -512,18 +510,68 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				);
 
 			return {
-				success: true,
-				consentId,
-				documentId: generatedDocId,
-				status: "signed",
-				signedAtIso,
-				ipAddress: clientIp,
-				integrityHash,
+				kind: "signed" as const,
+				resolvedDocId,
+				snapshotHtml,
 				snapshotSha256,
-				signatureMethod,
-				signatureSvg: effectiveSignatureSvg,
+				integrityHash,
+				effectiveSignatureSvg,
 			};
-			});
+		});
+
+		if (txOutcome.kind === "patient_not_found") {
+			reply.status(404);
+			return { error: "PatientNotFound" };
+		}
+
+		// Запись архивного снимка строго ПОСЛЕ COMMIT PG18-транзакции (без дискового I/O внутри TX).
+		let snapshotStatus: "saved" | "pending_retry" = "saved";
+		let snapshotWarning: string | undefined;
+		try {
+			const savedSnapshot = await writeIssuedDocumentSnapshot(
+				txOutcome.resolvedDocId,
+				txOutcome.snapshotHtml,
+			);
+			if (savedSnapshot.sha256 !== txOutcome.snapshotSha256) {
+				snapshotStatus = "pending_retry";
+				snapshotWarning =
+					"Согласие подписано, но архивная копия для печати требует повторной записи.";
+				request.log.error(
+					{
+						documentId: txOutcome.resolvedDocId,
+						organizationId: auth.organizationId,
+					},
+					"[portalDocumentsRoutes] Snapshot SHA-256 mismatch after commit",
+				);
+			}
+		} catch (snapshotErr: unknown) {
+			snapshotStatus = "pending_retry";
+			snapshotWarning =
+				"Согласие подписано, но архивная копия для печати временно не записалась на диск.";
+			request.log.error(
+				{
+					err: safeLogError(snapshotErr),
+					documentId: txOutcome.resolvedDocId,
+					organizationId: auth.organizationId,
+				},
+				"[portalDocumentsRoutes] Failed to write portal consent snapshot after commit",
+			);
+		}
+
+		return {
+			success: true,
+			consentId,
+			documentId: txOutcome.resolvedDocId,
+			status: "signed",
+			signedAtIso,
+			ipAddress: clientIp,
+			integrityHash: txOutcome.integrityHash,
+			snapshotSha256: txOutcome.snapshotSha256,
+			snapshotStatus,
+			...(snapshotWarning !== undefined ? { snapshotWarning } : {}),
+			signatureMethod,
+			signatureSvg: txOutcome.effectiveSignatureSvg,
+		};
 		},
 	});
 
@@ -549,7 +597,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
 				const [planRow] = await tx
-					.select({ id: treatmentPlans.id })
+					.select({ id: treatmentPlans.id, status: treatmentPlans.status })
 					.from(treatmentPlans)
 					.where(
 						and(
@@ -560,7 +608,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					)
 					.limit(1);
 
-				if (!planRow) {
+				if (!planRow || planRow.status === "Draft") {
 					reply.status(404);
 					return { error: "PlanNotFound", message: "План лечения не найден." };
 				}
@@ -639,8 +687,10 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					and(
 						eq(treatmentPlans.patientId, auth.patientId),
 						eq(treatmentPlans.organizationId, auth.organizationId),
+						inArray(treatmentPlans.status, ["Active", "Approved", "Completed"]),
 					),
-				);
+				)
+				.limit(100);
 
 			const [patientRow] = await tx
 				.select({
@@ -730,7 +780,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
 			const [planRow] = await tx
-				.select({ id: treatmentPlans.id })
+				.select({ id: treatmentPlans.id, status: treatmentPlans.status })
 				.from(treatmentPlans)
 				.where(
 					and(
@@ -741,7 +791,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				)
 				.limit(1);
 
-			if (!planRow) {
+			if (!planRow || planRow.status === "Draft") {
 				reply.status(404);
 				return { error: "PlanNotFound", message: "План лечения не найден или не принадлежит пациенту." };
 			}
@@ -832,7 +882,14 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				};
 			}
 
-			const isCodeValid = await verifyOtpCode(planId, pepCode, auth.organizationId, auth.patientId);
+			const selectedTier =
+				parsedBody.data.selectedTier?.trim() || undefined;
+			const isCodeValid = await verifyOtpCode(
+				planId,
+				pepCode,
+				auth.organizationId,
+				auth.patientId,
+			);
 			if (!isCodeValid) {
 				reply.status(400);
 				return {
@@ -841,96 +898,124 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				};
 			}
 
-			return withTenantWriteCtx(auth.organizationId, async (tx) => {
-			const [planRow] = await tx
-				.select({ id: treatmentPlans.id })
-				.from(treatmentPlans)
-				.where(
-					and(
-						eq(treatmentPlans.id, planId),
-						eq(treatmentPlans.organizationId, auth.organizationId),
-						eq(treatmentPlans.patientId, auth.patientId),
-					),
-				)
-				.limit(1);
+			try {
+				return await withTenantWriteCtx(auth.organizationId, async (tx) => {
+					// Пациент в портале не может одобрять внутренний черновик ("Draft"):
+					// статус должен быть предварительно опубликован врачом ("Active" или "Approved" при реплее).
+					const [candidatePlan] = await tx
+						.select({ id: treatmentPlans.id, status: treatmentPlans.status })
+						.from(treatmentPlans)
+						.where(
+							and(
+								eq(treatmentPlans.id, planId),
+								eq(treatmentPlans.organizationId, auth.organizationId),
+								eq(treatmentPlans.patientId, auth.patientId),
+							),
+						)
+						.orderBy(treatmentPlans.id)
+						.for("update")
+						.limit(1);
 
-			if (!planRow) {
-				reply.status(404);
-				return { error: "PlanNotFound", message: "План лечения не найден." };
-			}
+					if (!candidatePlan) {
+						reply.status(404);
+						return { error: "PlanNotFound", message: "План лечения не найден." };
+					}
 
-			const clientIp = request.ip || request.socket?.remoteAddress || null;
-			const now = new Date();
-			const signedAtIso = now.toISOString();
+					if (candidatePlan.status === "Draft") {
+						reply.status(409);
+						return {
+							error: "PlanNotPublished",
+							message: "План лечения ещё не опубликован врачом для подтверждения.",
+						};
+					}
 
-			// Хэш целостности согласования по 63-ФЗ
-			const integrityHash = generateSha256Hex(
-				[
-					planId,
-					auth.patientId,
-					auth.organizationId,
-					signedAtIso,
-					clientIp ?? "",
-					"63-FZ_PEP_TREATMENT_PLAN_APPROVAL",
-				].join("|"),
-			);
+					const clientIp = request.ip || request.socket?.remoteAddress || null;
+					const now = new Date();
+					const signedAtIso = now.toISOString();
 
-			await tx
-				.update(treatmentPlans)
-				.set({
-					status: "Approved",
-					updatedAt: now,
-				})
-				.where(
-					and(
-						eq(treatmentPlans.id, planId),
-						eq(treatmentPlans.organizationId, auth.organizationId),
-					),
-				);
+					// Хэш целостности согласования по 63-ФЗ
+					const integrityHash = generateSha256Hex(
+						[
+							planId,
+							auth.patientId,
+							auth.organizationId,
+							signedAtIso,
+							clientIp ?? "",
+							"63-FZ_PEP_TREATMENT_PLAN_APPROVAL",
+						].join("|"),
+					);
 
-			// Аудит согласования в профиле пациента
-			const [patientRow] = await tx
-				.select({ administrativeProfile: patients.administrativeProfile })
-				.from(patients)
-				.where(and(eq(patients.id, auth.patientId), eq(patients.organizationId, auth.organizationId)))
-				.limit(1);
+					const approval = await approveTreatmentPlanTx(tx, {
+						organizationId: auth.organizationId,
+						planId,
+						expectedPatientId: auth.patientId,
+						selectedTier,
+						actorUserId: null,
+						auditAction: "TREATMENT_PLAN_APPROVED",
+						auditReason: `План лечения утверждён пациентом в личном кабинете (ПЭП SMS, hash: ${integrityHash.slice(0, 12)})`,
+						log: request.log,
+						now,
+					});
 
-			const currentProfile = patientRow?.administrativeProfile ?? {};
-			const currentApprovals =
-				readObjectProp(currentProfile, "treatmentPlanApprovals") || {};
+					if (approval.notFound) {
+						reply.status(404);
+						return { error: "PlanNotFound", message: "План лечения не найден." };
+					}
 
-			await tx
-				.update(patients)
-				.set({
-					administrativeProfile: {
-						...currentProfile,
-						treatmentPlanApprovals: {
-							...currentApprovals,
-							[planId]: {
-								planId,
-								status: "Approved",
-								signedAtIso,
-								clientIp,
-								integrityHash,
-								verificationMethod: "sms_otp",
-								signatureLaw: "63-FZ_PEP",
-								deviceMeta: request.headers["user-agent"] || "mobile_touch_device",
+					// Аудит согласования в профиле пациента
+					const [patientRow] = await tx
+						.select({ administrativeProfile: patients.administrativeProfile })
+						.from(patients)
+						.where(and(eq(patients.id, auth.patientId), eq(patients.organizationId, auth.organizationId)))
+						.limit(1);
+
+					const currentProfile = patientRow?.administrativeProfile ?? {};
+					const currentApprovals =
+						readObjectProp(currentProfile, "treatmentPlanApprovals") || {};
+
+					await tx
+						.update(patients)
+						.set({
+							administrativeProfile: {
+								...currentProfile,
+								treatmentPlanApprovals: {
+									...currentApprovals,
+									[planId]: {
+										planId,
+										status: "Approved",
+										signedAtIso,
+										clientIp,
+										integrityHash,
+										verificationMethod: "sms_otp",
+										signatureLaw: "63-FZ_PEP",
+										deviceMeta: String(request.headers["user-agent"] || "mobile_touch_device").slice(0, 500),
+									},
+								},
 							},
-						},
-					},
-					updatedAt: now,
-				})
-				.where(and(eq(patients.id, auth.patientId), eq(patients.organizationId, auth.organizationId)));
+							updatedAt: now,
+						})
+						.where(and(eq(patients.id, auth.patientId), eq(patients.organizationId, auth.organizationId)));
 
-			return {
-				success: true,
-				planId,
-				status: "Approved",
-				approvedAt: signedAtIso,
-				integrityHash,
-				signatureLaw: "63-FZ",
-			};
-			});
+					return {
+						success: true,
+						planId,
+						status: "Approved",
+						approvedAt: approval.updatedPlan.approvedAt
+							? approval.updatedPlan.approvedAt.toISOString()
+							: signedAtIso,
+						integrityHash,
+						signatureLaw: "63-FZ",
+						invoice: approval.createdInvoice,
+						createdInvoice: approval.createdInvoice,
+					};
+				});
+			} catch (err: unknown) {
+				if (err instanceof TreatmentPlanRouteError) {
+					reply.status(err.statusCode);
+					return { error: err.errorCode, message: err.message };
+				}
+				throw err;
+			}
 		},
 	});
 }

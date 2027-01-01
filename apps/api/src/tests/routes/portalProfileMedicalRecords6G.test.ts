@@ -88,8 +88,8 @@ describe("Portal fetchPatientMedicalRecords — curatingDoctor batch resolution 
 						organizationId: ORG_A,
 						patientId: PATIENT_A,
 						doctorId: null,
-						name: "План без врача",
-						title: "План без врача",
+						name: "План без врача (черновик)",
+						title: "План без врача (черновик)",
 						status: "Draft",
 						totalPriceKopecks: 100_000n,
 						totalPrice: "1000.00",
@@ -149,7 +149,7 @@ describe("Portal fetchPatientMedicalRecords — curatingDoctor batch resolution 
 		const planForeignDoc = result.plans.find((p): p is Record<string, unknown> => isPlanRecord(p) && p.id === PLAN_FOREIGN_DOC_B);
 
 		assert.ok(planWithDoc);
-		assert.ok(planNoDoc);
+		assert.equal(planNoDoc, undefined, "Draft treatment plans must NOT leak to patient portal");
 		assert.ok(planForeignDoc);
 
 		assert.equal("doctorId" in planWithDoc ? planWithDoc.doctorId : undefined, DOC_A);
@@ -158,8 +158,6 @@ describe("Portal fetchPatientMedicalRecords — curatingDoctor batch resolution 
 		assert.equal("curatorFunnelStage" in planWithDoc, false);
 		assert.equal("curatorNextContactDate" in planWithDoc, false);
 
-		assert.equal("doctorId" in planNoDoc ? planNoDoc.doctorId : undefined, null);
-		assert.equal("curatingDoctor" in planNoDoc, false);
 		assert.equal("doctorId" in planForeignDoc ? planForeignDoc.doctorId : undefined, null);
 		assert.equal("curatingDoctor" in planForeignDoc, false);
 

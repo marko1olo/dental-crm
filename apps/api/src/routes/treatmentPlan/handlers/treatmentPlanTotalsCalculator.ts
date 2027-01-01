@@ -1,10 +1,8 @@
 import {
-	basisPointsFromPercent,
+	calculatePercentDiscountKopecks,
 	sumKopecks,
 	rublesToKopecks,
 	kopecksToRubles,
-	percentageOfKopecks,
-	toExactKopecks,
 } from "@dental/shared";
 import {
 	chargeLineKopecks,
@@ -156,12 +154,34 @@ export function calculateEffectivePlanDiscount(params: {
 	}
 
 	let discountKopecks = 0;
-	if (planDiscountKopecks != null && Number(planDiscountKopecks) >= 0) {
-		discountKopecks = Math.min(baseTotalKopecks, Number(planDiscountKopecks));
+	if (planDiscountKopecks != null) {
+		if (typeof planDiscountKopecks === "bigint") {
+			if (
+				planDiscountKopecks > BigInt(Number.MAX_SAFE_INTEGER) ||
+				planDiscountKopecks < BigInt(Number.MIN_SAFE_INTEGER)
+			) {
+				throw new RangeError(
+					`Сумма ${planDiscountKopecks} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+				);
+			}
+		} else if (!Number.isSafeInteger(Math.round(planDiscountKopecks))) {
+			throw new RangeError(
+				`Сумма ${planDiscountKopecks} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+			);
+		}
+	}
+	const explicitDiscountKopecks =
+		planDiscountKopecks != null ? Math.round(Number(planDiscountKopecks)) : 0;
+	// PG18 DEFAULT для plan_discount_kopecks равен 0n — 0 не должен глушить процентную или рублёвую скидку.
+	const effectiveTotalKopecks =
+		explicitDiscountKopecks > 0
+			? Math.min(baseTotalKopecks, explicitDiscountKopecks)
+			: 0;
+	if (explicitDiscountKopecks > 0) {
+		discountKopecks = effectiveTotalKopecks;
 	} else if (planDiscountPercent > 0) {
 		const clampedPercent = Math.min(100, Math.max(0, planDiscountPercent));
-		const basisPoints = basisPointsFromPercent(clampedPercent);
-		discountKopecks = percentageOfKopecks(toExactKopecks(baseTotalKopecks), basisPoints);
+		discountKopecks = calculatePercentDiscountKopecks(baseTotalKopecks, clampedPercent);
 	} else if (planDiscountRub > 0) {
 		discountKopecks = Math.min(baseTotalKopecks, rublesToKopecks(planDiscountRub));
 	}

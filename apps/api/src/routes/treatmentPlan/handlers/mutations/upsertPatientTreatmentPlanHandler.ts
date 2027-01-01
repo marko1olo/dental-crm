@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { isValidUuid } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../../security/tenantContext.js";
 import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
@@ -27,6 +27,13 @@ import {
 	calculateEffectivePlanDiscount,
 	calculateTreatmentPlanTotals,
 } from "../treatmentPlanTotalsCalculator.js";
+import {
+	assertPlanStatusTransitionAllowed,
+	guardAndRollbackApprovedPlanInTx,
+	isTreatmentPlanStatus,
+	transitionTreatmentPlanStatusTx,
+	type TreatmentPlanStatus,
+} from "./treatmentPlanStatusMachine.js";
 import { syncUpsertPlanStagesAndItems } from "./upsertPlanStagesAndItems.js";
 
 function readStringRouteParam(params: unknown, key: string): string {
@@ -117,6 +124,8 @@ export async function handleUpsertPatientTreatmentPlan(
 			}
 			let savedPlanId = input.id ?? null;
 			let isRevision = false;
+			let pendingPostItemsApprovalStatus: TreatmentPlanStatus | null = null;
+			let effectivePatientSignatureForSync: string | null | undefined = input.patientSignature;
 
 			if (savedPlanId) {
 				const [existing] = await executor
@@ -143,28 +152,89 @@ export async function handleUpsertPatientTreatmentPlan(
 
 				if (!existing) return null;
 
+				if (existing.status === "Completed" || existing.status === "archived") {
+					assertPlanStatusTransitionAllowed(existing.status, "Draft");
+				}
+
 				if (existing.status === "Approved" || existing.patientSignature) {
 					isRevision = true;
 				}
 
-				const hasExplicitDiscountInput =
-					input.planDiscountRub !== undefined || input.planDiscountPercent !== undefined;
-				const existingDiscountKopecks =
-					!hasExplicitDiscountInput && existing.planDiscountKopecks != null
-						? requireSafeKopecksNumber(
-								existing.planDiscountKopecks,
-								"treatment_plans.plan_discount_kopecks",
-							)
-						: undefined;
+				const clearsPatientSignature =
+					input.patientSignature === null ||
+					(input.patientSignature === undefined && isRevision);
+				const resolvedTargetStatus: TreatmentPlanStatus | null =
+					input.status !== undefined
+						? input.status
+						: existing.status === "Approved" && clearsPatientSignature
+							? "Active"
+							: isTreatmentPlanStatus(existing.status)
+								? existing.status
+								: null;
+
+				if (resolvedTargetStatus && resolvedTargetStatus !== existing.status) {
+					assertPlanStatusTransitionAllowed(existing.status, resolvedTargetStatus);
+					if (
+						existing.status === "Approved" &&
+						(resolvedTargetStatus === "Draft" ||
+							resolvedTargetStatus === "Active" ||
+							resolvedTargetStatus === "Rejected")
+					) {
+						await guardAndRollbackApprovedPlanInTx(executor, {
+							organizationId,
+							patientId,
+							planId: savedPlanId,
+							targetStatus: resolvedTargetStatus,
+							now,
+						});
+					} else if (resolvedTargetStatus === "Approved") {
+						pendingPostItemsApprovalStatus = "Approved";
+					}
+				}
+
+				effectivePatientSignatureForSync =
+					input.patientSignature !== undefined
+						? input.patientSignature
+						: isRevision
+							? null
+							: existing.patientSignature;
+
+			const hasExplicitPercent = input.planDiscountPercent !== undefined;
+			const hasExplicitRub = input.planDiscountRub !== undefined;
+			let effectivePercent = 0;
+				let effectiveRub = 0;
+				let existingDiscountKopecks: number | undefined;
+				let overridePlanDiscountPercentColumn: number | undefined = input.planDiscountPercent;
+
+				if (hasExplicitPercent && !hasExplicitRub) {
+					effectivePercent = input.planDiscountPercent ?? 0;
+				} else if (hasExplicitRub && !hasExplicitPercent) {
+					effectiveRub = input.planDiscountRub ?? 0;
+					overridePlanDiscountPercentColumn = 0;
+				} else if (hasExplicitPercent && hasExplicitRub) {
+					effectivePercent = input.planDiscountPercent ?? 0;
+					effectiveRub = input.planDiscountRub ?? 0;
+				} else {
+					const existingDiscKopSafe =
+						existing.planDiscountKopecks != null
+							? requireSafeKopecksNumber(
+									existing.planDiscountKopecks,
+									"treatment_plans.plan_discount_kopecks",
+								)
+							: 0;
+					const existingPercent = Number(existing.planDiscountPercent ?? 0);
+					if (existingDiscKopSafe > 0 && existingPercent === 0) {
+						existingDiscountKopecks = existingDiscKopSafe;
+					} else if (existingPercent > 0) {
+						effectivePercent = existingPercent;
+					}
+				}
+
 				const effectiveDiscount = calculateEffectivePlanDiscount({
 					baseTotalKopecks: calculatedTotals.totalPriceKopecks,
 					discountMode: input.discountMode ?? existing.discountMode ?? "plan_fixed",
-					planDiscountPercent: input.planDiscountPercent !== undefined
-						? input.planDiscountPercent
-						: Number(existing.planDiscountPercent ?? 0),
-					planDiscountRub: input.planDiscountRub !== undefined
-						? input.planDiscountRub
-						: kopecksToRubles(existing.planDiscountKopecks ?? 0n),
+					planDiscountPercent: effectivePercent,
+					planDiscountRub: effectiveRub,
 					...(existingDiscountKopecks !== undefined
 						? { planDiscountKopecks: existingDiscountKopecks }
 						: {}),
@@ -179,8 +249,8 @@ export async function handleUpsertPatientTreatmentPlan(
 						totalPrice: effectiveTotalPriceText,
 						totalPriceKopecks: BigInt(totalPriceKopecks),
 						planDiscountKopecks: BigInt(effectiveDiscount.discountKopecks),
-						...(input.status !== undefined
-							? { status: input.status }
+						...(resolvedTargetStatus !== null && pendingPostItemsApprovalStatus === null
+							? { status: resolvedTargetStatus }
 							: {}),
 						...(input.patientSignature !== undefined
 							? { patientSignature: input.patientSignature }
@@ -217,8 +287,11 @@ export async function handleUpsertPatientTreatmentPlan(
 						...(input.discountMode !== undefined
 							? { discountMode: input.discountMode }
 							: {}),
-						...(input.planDiscountPercent !== undefined
-							? { planDiscountPercent: input.planDiscountPercent }
+						...(overridePlanDiscountPercentColumn !== undefined
+							? { planDiscountPercent: overridePlanDiscountPercentColumn }
+							: {}),
+						...(input.discountMode === "none" && !hasExplicitPercent
+							? { planDiscountPercent: 0 }
 							: {}),
 						...(input.isInstallment !== undefined
 							? { isInstallment: input.isInstallment }
@@ -247,10 +320,17 @@ export async function handleUpsertPatientTreatmentPlan(
 							eq(treatmentPlans.id, savedPlanId),
 							eq(treatmentPlans.patientId, patientId),
 							eq(treatmentPlans.organizationId, organizationId),
+							eq(treatmentPlans.status, existing.status),
 						),
 					)
 					.returning({ id: treatmentPlans.id, version: treatmentPlans.version });
-				if (!planUpdated) return null;
+				if (!planUpdated) {
+					throw new TreatmentPlanRouteError(
+						409,
+						"PlanStatusConflict",
+						"Статус плана лечения изменился параллельным запросом. Обновите страницу и повторите действие.",
+					);
+				}
 
 				if (isRevision) {
 					const revisedPlanId = savedPlanId;
@@ -355,9 +435,32 @@ export async function handleUpsertPatientTreatmentPlan(
 				organizationId,
 				patientId,
 				savedPlanId,
-				input,
+				input: {
+					...input,
+					...(effectivePatientSignatureForSync !== undefined
+						? { patientSignature: effectivePatientSignatureForSync }
+						: {}),
+				},
 				logger: request.log,
 			});
+
+			if (pendingPostItemsApprovalStatus === "Approved") {
+				const actorUserId = await resolveVerifiedActorUserId(
+					executor,
+					organizationId,
+					actorUserIdParam,
+					request,
+				);
+				await transitionTreatmentPlanStatusTx(executor, {
+					organizationId,
+					planId: savedPlanId,
+					expectedPatientId: patientId,
+					targetStatus: "Approved",
+					actorUserId,
+					log: request.log,
+					now,
+				});
+			}
 
 			const [rawPlan] = await executor
 				.select()
@@ -387,6 +490,9 @@ export async function handleUpsertPatientTreatmentPlan(
 		};
 		upsertResult = tx ? await runUpsert(tx) : await withTenantWriteCtx(organizationId, runUpsert);
 	} catch (err: unknown) {
+		if (err instanceof TreatmentPlanRouteError) {
+			throw err;
+		}
 		const statusCode =
 			typeof err === "object" && err !== null && "statusCode" in err
 				? Reflect.get(err, "statusCode")

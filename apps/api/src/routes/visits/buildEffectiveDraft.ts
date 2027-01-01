@@ -50,26 +50,13 @@ export function buildEffectiveDraft(
 			: "";
 
 	return {
-		complaint:
-			rawComplaint ||
-			existingComplaint ||
-			"Жалоб на момент осмотра активно не предъявляет",
-		anamnesis:
-			rawAnamnesis ||
-			existingAnamnesis ||
-			"Соматически здоров. Аллергоанамнез не отягощен",
-		objectiveStatus:
-			rawObjective ||
-			existingObjective ||
-			"Слизистая оболочка полости рта бледно-розовая, влажная",
-		diagnosis:
-			rawDiagnosis ||
-			existingDiagnosis ||
-			"Z01.2",
-		treatmentPlan:
-			rawPlan ||
-			existingPlan ||
-			"Проведен осмотр и санация",
-		warnings: Array.isArray(rawDraft.warnings) ? rawDraft.warnings : [],
+		complaint: rawComplaint || existingComplaint || null,
+		anamnesis: rawAnamnesis || existingAnamnesis || null,
+		objectiveStatus: rawObjective || existingObjective || null,
+		diagnosis: rawDiagnosis || existingDiagnosis || null,
+		treatmentPlan: rawPlan || existingPlan || null,
+		warnings: Array.isArray(rawDraft.warnings)
+			? rawDraft.warnings.filter((w): w is string => typeof w === "string")
+			: [],
 	};
 }

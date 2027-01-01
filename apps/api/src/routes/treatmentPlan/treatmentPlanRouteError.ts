@@ -5,6 +5,11 @@ export type TreatmentPlanRouteErrorCode =
 	| "TreatmentPlanNotFound"
 	| "PatientNotFound"
 	| "StageNotFound"
+	| "PlanAlreadyCompleted"
+	| "PlanRejectedCannotApprove"
+	| "PlanStatusConflict"
+	| "PlanHasPaidInvoice"
+	| "PlanHasCompletedItems"
 	| "PlanTierHasCompletedItems"
 	| "PlanTierHasPaidInvoice";
 

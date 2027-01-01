@@ -17,6 +17,7 @@ import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
 } from "../handlers/mutations/statusTreatmentPlanHandler.js";
+import { assertPlanStatusTransitionAllowed } from "../handlers/mutations/treatmentPlanStatusMachine.js";
 import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
 import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
@@ -108,6 +109,8 @@ export async function handleSignTreatmentPlanPep(
 		if (!planToLock) {
 			return { kind: "not_found" as const };
 		}
+
+		assertPlanStatusTransitionAllowed(planToLock.status, "Approved");
 
 		const trimmedSignatureBase64 = data.signatureBase64?.trim() ?? "";
 		let verifiedByOtp = false;

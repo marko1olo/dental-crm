@@ -73,7 +73,7 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
-const NS = "batch524SyncReconcilePortalConsentPep6G";
+const NS = `batch524SyncReconcilePortalConsentPep6G_${Date.now()}`;
 const ORG_ID = fixtureUuid(NS, 1);
 const CLINIC_ID = fixtureUuid(NS, 2);
 const OWNER_ID = fixtureUuid(NS, 3);
@@ -157,7 +157,7 @@ describe("Batch524 6G (PG18): Reconcile Cashbox/Refund, Status Injection, HLC Fu
 				patientId: PATIENT_ID,
 				name: "План лечения B524",
 				title: "Комплексное лечение",
-				status: "Draft",
+				status: "Active",
 				totalPriceKopecks: 20_000_000n,
 				totalPrice: "200000.00",
 			});

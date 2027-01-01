@@ -5,8 +5,9 @@
 
 import type { PatientAdministrativeProfile } from "@dental/shared";
 import { formatShortEntityCode, kopecksToRubles } from "@dental/shared";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../../db/schema.js";
 import {
@@ -132,15 +133,16 @@ export async function fetchPatientFamilyData(
 				)
 				.limit(1);
 			if (fg) {
-				const balanceKop = Number(fg.balanceKopecks || 0);
+				// balanceKopecks — NOT NULL DEFAULT 0n SSOT. Нулевой остаток после списания НЕ откатываем в legacy fg.balance.
+				const balanceKop = requireSafeKopecksNumber(
+					fg.balanceKopecks,
+					"family_groups.balance_kopecks",
+				);
 				familyGroupData = {
 					id: fg.id,
 					name: fg.name,
 					groupName: fg.groupName,
-					balanceRub:
-						balanceKop !== 0
-							? kopecksToRubles(balanceKop)
-							: Number(fg.balance || 0),
+					balanceRub: kopecksToRubles(balanceKop),
 					balanceKopecks: balanceKop,
 				};
 			}
@@ -157,7 +159,9 @@ export async function fetchPatientFamilyData(
 						eq(patientRelationships.relatedPatientId, patientId),
 					),
 				),
-			);
+			)
+			.orderBy(asc(patientRelationships.id))
+			.limit(100);
 
 		let familyMembersList: Array<{
 			id: string;
@@ -224,7 +228,7 @@ export async function fetchPatientFamilyData(
 					phone: canViewMemberPdn ? pInfo?.phone || undefined : undefined,
 					cardNumber: canViewMemberPdn ? cardNum : undefined,
 					allowSpendFamilyBalance: Boolean(r.canSpendFamilyWallet),
-					allowBooking: true,
+					allowBooking: isDirectEdge && Boolean(r.isLegalRepresentative),
 				};
 			});
 		}

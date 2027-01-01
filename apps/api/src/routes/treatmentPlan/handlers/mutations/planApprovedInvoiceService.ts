@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
-import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, sumKopecks } from "@dental/shared";
+import {
+	allocateGlobalDiscountCents,
+	formatDiscountPercent,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	safeParseKopecks,
+} from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
 	invoiceItems,
@@ -11,7 +18,7 @@ import {
 	treatmentPlanItemsNew,
 } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
-import { formatCanonicalInvoiceNumber, formatInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
+import { formatCanonicalInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { chunkBatchRows } from "./treatmentPlanBatchUpdate.js";
 
@@ -147,9 +154,8 @@ export async function createInvoiceForApprovedPlan(
 		.limit(1);
 
 	const patientName = patient?.fullName?.trim() || "";
-	const invoiceNumber =
-		formatInvoiceNumber("invoice", patientId) ||
-		formatCanonicalInvoiceNumber(invoiceId, getClinicWallClockParts(now, resolvedClinicTz).year);
+	const issuedYear = getClinicWallClockParts(now, resolvedClinicTz).year;
+	const invoiceNumber = formatCanonicalInvoiceNumber(invoiceId, issuedYear);
 
 	let totalAmountKopecks = 0;
 	const returnedItems: CreatedInvoiceSummary["items"] = [];
@@ -192,38 +198,78 @@ export async function createInvoiceForApprovedPlan(
 			}
 		}
 
-		let sumOfLineDiscountsKopecks = 0;
-		const rawLineData = planItems.map((it) => {
+		let sumOfLineDiscountsKopecksBig = 0n;
+		const rawLineData = planItems.map((it, idx) => {
 			const qty = Math.max(1, it.quantity || 1);
-			const unitPrice = Number(it.price || 0);
-			const lineDiscountRub = Number(it.discount || 0);
-			const unitPriceKopecks =
-				it.priceKopecks != null && (Number(it.priceKopecks) > 0 || unitPrice <= 0)
-					? Number(it.priceKopecks)
-					: rublesToKopecks(unitPrice);
-			const lineDiscountKopecks =
-				it.discountKopecks != null && (Number(it.discountKopecks) > 0 || lineDiscountRub <= 0)
-					? Number(it.discountKopecks)
-					: rublesToKopecks(lineDiscountRub);
-			sumOfLineDiscountsKopecks += lineDiscountKopecks;
-			const lineBaseKopecks = Math.max(0, unitPriceKopecks * qty - lineDiscountKopecks);
+			const qtyBig = BigInt(qty);
+			const storedUnitKop =
+				it.priceKopecks != null
+					? BigInt(
+							requireSafeKopecksNumber(
+								it.priceKopecks,
+								"treatment_plan_items_new.price_kopecks",
+							),
+						)
+					: 0n;
+			const legacyUnitKop =
+				storedUnitKop === 0n && it.price !== null && it.price !== undefined
+					? BigInt(safeParseKopecks(it.price) ?? 0)
+					: 0n;
+			const unitPriceKopecksBig = storedUnitKop > 0n ? storedUnitKop : legacyUnitKop;
+			if (unitPriceKopecksBig < 0n) {
+				throw new RangeError("Цена позиции плана не может быть отрицательной.");
+			}
+
+			const storedDiscKop =
+				it.discountKopecks != null
+					? BigInt(
+							requireSafeKopecksNumber(
+								it.discountKopecks,
+								"treatment_plan_items_new.discount_kopecks",
+							),
+						)
+					: 0n;
+			const legacyDiscKop =
+				storedDiscKop === 0n && it.discount !== null && it.discount !== undefined
+					? BigInt(safeParseKopecks(it.discount) ?? 0)
+					: 0n;
+			const lineDiscountKopecksBig = storedDiscKop > 0n ? storedDiscKop : legacyDiscKop;
+			if (lineDiscountKopecksBig < 0n) {
+				throw new RangeError("Скидка позиции плана не может быть отрицательной.");
+			}
+
+			sumOfLineDiscountsKopecksBig += lineDiscountKopecksBig;
+			const grossLineKopecksBig = unitPriceKopecksBig * qtyBig;
+			const lineBaseKopecksBig =
+				grossLineKopecksBig > lineDiscountKopecksBig
+					? grossLineKopecksBig - lineDiscountKopecksBig
+					: 0n;
 			return {
+				key: it.id || `line-${idx}`,
 				it,
 				qty,
-				unitPriceKopecks,
-				lineBaseKopecks,
+				unitPriceKopecksBig,
+				grossLineKopecksBig,
+				lineBaseKopecksBig,
 			};
 		});
 
-		const sumOfLinesKopecks = sumKopecks(rawLineData.map((l) => l.lineBaseKopecks));
+		const sumOfLinesKopecksBig = rawLineData.reduce(
+			(acc, line) => acc + line.lineBaseKopecksBig,
+			0n,
+		);
+		const sumOfLinesKopecks = requireSafeKopecksNumber(
+			sumOfLinesKopecksBig,
+			"invoice_items.sum_of_lines_kopecks",
+		);
 		// Если вызывающий код явно указал planDiscountDistributed, верим ему.
 		// Иначе не вычитаем скидку второй раз, только когда totalPriceKopecks уже равен сумме строк после построчной скидки.
 		const hasLineDiscountsAlreadyApplied =
 			params.planDiscountDistributed === true ||
 			(params.planDiscountDistributed !== false &&
-				sumOfLineDiscountsKopecks > 0 &&
+				sumOfLineDiscountsKopecksBig > 0n &&
 				params.totalPriceKopecks != null &&
-				Number(params.totalPriceKopecks) === sumOfLinesKopecks);
+				BigInt(params.totalPriceKopecks) === sumOfLinesKopecksBig);
 		const effectiveDiscount = hasLineDiscountsAlreadyApplied
 			? { discountKopecks: 0, finalTotalKopecks: sumOfLinesKopecks }
 			: calculateEffectivePlanDiscount({
@@ -236,33 +282,29 @@ export async function createInvoiceForApprovedPlan(
 
 		const targetFinalTotalKopecks = effectiveDiscount.finalTotalKopecks;
 		const totalDiscountToApplyKopecks = effectiveDiscount.discountKopecks;
-		let remainingDiscountKopecks = totalDiscountToApplyKopecks;
+		const allocatedDiscounts = allocateGlobalDiscountCents(
+			rawLineData.map((line) => ({
+				id: line.key,
+				amountCents: line.lineBaseKopecksBig,
+			})),
+			BigInt(totalDiscountToApplyKopecks),
+		);
 
-		for (let i = 0; i < rawLineData.length; i++) {
-			const line = rawLineData[i];
-			if (!line) continue;
-			let lineAdditionalDiscountKopecks = 0;
-
-			if (totalDiscountToApplyKopecks > 0 && sumOfLinesKopecks > 0) {
-				if (i === rawLineData.length - 1) {
-					lineAdditionalDiscountKopecks = Math.min(line.lineBaseKopecks, remainingDiscountKopecks);
-				} else {
-					lineAdditionalDiscountKopecks = Math.min(
-						line.lineBaseKopecks,
-						Math.round((line.lineBaseKopecks * totalDiscountToApplyKopecks) / sumOfLinesKopecks),
-					);
-					lineAdditionalDiscountKopecks = Math.min(lineAdditionalDiscountKopecks, remainingDiscountKopecks);
-				}
-				remainingDiscountKopecks -= lineAdditionalDiscountKopecks;
-			}
-
-			const lineFinalKopecks = Math.max(0, line.lineBaseKopecks - lineAdditionalDiscountKopecks);
-			const lineFinalRub = kopecksToRubles(lineFinalKopecks);
-			const fullLinePriceKopecks = line.unitPriceKopecks * line.qty;
-			const totalLineDiscountKopecks = Math.max(0, fullLinePriceKopecks - lineFinalKopecks);
-			const effectiveDiscountPercent = fullLinePriceKopecks > 0
-				? Math.min(100, Math.round((totalLineDiscountKopecks / fullLinePriceKopecks) * 100))
-				: 0;
+		for (const line of rawLineData) {
+			const lineAdditionalDiscountKopecksBig = allocatedDiscounts.get(line.key) ?? 0n;
+			const lineFinalKopecksBig =
+				line.lineBaseKopecksBig > lineAdditionalDiscountKopecksBig
+					? line.lineBaseKopecksBig - lineAdditionalDiscountKopecksBig
+					: 0n;
+			const lineFinalRub = kopecksToRubles(lineFinalKopecksBig);
+			const totalLineDiscountKopecksBig =
+				line.grossLineKopecksBig > lineFinalKopecksBig
+					? line.grossLineKopecksBig - lineFinalKopecksBig
+					: 0n;
+			const effectiveDiscountPercent = formatDiscountPercent(
+				line.grossLineKopecksBig,
+				totalLineDiscountKopecksBig,
+			);
 
 			const itemId = randomUUID();
 
@@ -280,9 +322,9 @@ export async function createInvoiceForApprovedPlan(
 				priceListItemId: resolvedPriceListItemId,
 				name: line.it.name || "Стоматологическая услуга плана лечения",
 				quantity: String(line.qty),
-				unitPriceKopecks: BigInt(line.unitPriceKopecks),
-				discountPercent: String(effectiveDiscountPercent),
-				totalPriceKopecks: BigInt(lineFinalKopecks),
+				unitPriceKopecks: line.unitPriceKopecksBig,
+				discountPercent: effectiveDiscountPercent,
+				totalPriceKopecks: lineFinalKopecksBig,
 				serviceCode: line.it.priceId || null,
 				toothCode: line.it.toothNumber ? String(line.it.toothNumber) : null,
 				createdAt: now,
@@ -292,7 +334,7 @@ export async function createInvoiceForApprovedPlan(
 				id: itemId,
 				name: line.it.name || "Стоматологическая услуга плана лечения",
 				quantity: line.qty,
-				unitPriceRub: kopecksToRubles(line.unitPriceKopecks),
+				unitPriceRub: kopecksToRubles(line.unitPriceKopecksBig),
 				priceRub: lineFinalRub,
 				serviceCode: line.it.priceId || undefined,
 				toothCode: line.it.toothNumber ? String(line.it.toothNumber) : undefined,
@@ -301,15 +343,31 @@ export async function createInvoiceForApprovedPlan(
 
 		totalAmountKopecks = targetFinalTotalKopecks;
 	} else {
-		const rawTotalRub = Number(planTotalPriceRub || 0);
-		const planDiscountKopNum =
-			params.planDiscountKopecks != null ? Number(params.planDiscountKopecks) : 0;
+		const planDiscountKopSafe =
+			params.planDiscountKopecks != null
+				? requireSafeKopecksNumber(
+						params.planDiscountKopecks,
+						"treatment_plans.plan_discount_kopecks",
+					)
+				: 0;
 		const hasAuthoritativeTotalKopecks =
 			params.totalPriceKopecks != null &&
-			(Number(params.totalPriceKopecks) > 0 || planDiscountKopNum > 0);
-		const grossKopecks = hasAuthoritativeTotalKopecks
-			? Number(params.totalPriceKopecks) + planDiscountKopNum
-			: rublesToKopecks(rawTotalRub);
+			(BigInt(params.totalPriceKopecks) > 0n || planDiscountKopSafe > 0);
+		const authoritativeNetKopecks = hasAuthoritativeTotalKopecks
+			? requireSafeKopecksNumber(
+					params.totalPriceKopecks ?? 0n,
+					"treatment_plans.total_price_kopecks",
+				)
+			: (safeParseKopecks(planTotalPriceRub ?? 0) ?? 0);
+		const isDiscountDisabled = (params.discountMode ?? "plan_fixed") === "none";
+		// В treatment_plans.total_price_kopecks хранится net-сумма; восстанавливаем gross
+		// только когда скидка активна и положительный planDiscountKopecks уже вычтен из net.
+		// Если planDiscountKopecks === 0n, а задан только planDiscountPercent > 0, считаем
+		// переданную сумму уже валовой и применяем процентную скидку ниже.
+		const grossKopecks =
+			hasAuthoritativeTotalKopecks && !isDiscountDisabled && planDiscountKopSafe > 0
+				? authoritativeNetKopecks + planDiscountKopSafe
+				: authoritativeNetKopecks;
 
 		const effectiveDiscount = calculateEffectivePlanDiscount({
 			baseTotalKopecks: grossKopecks,
@@ -323,9 +381,10 @@ export async function createInvoiceForApprovedPlan(
 		totalAmountKopecks = finalTotalKopecks;
 		const totalAmountRub = kopecksToRubles(finalTotalKopecks);
 		const itemId = randomUUID();
-		const discountPercent = grossKopecks > 0
-			? Math.min(100, Math.round((effectiveDiscount.discountKopecks / grossKopecks) * 100))
-			: 0;
+		const discountPercent = formatDiscountPercent(
+			BigInt(grossKopecks),
+			BigInt(effectiveDiscount.discountKopecks),
+		);
 
 		itemsToInsert.push({
 			id: itemId,
@@ -334,7 +393,7 @@ export async function createInvoiceForApprovedPlan(
 			name: `План лечения: «${planName}»`,
 			quantity: "1",
 			unitPriceKopecks: BigInt(grossKopecks),
-			discountPercent: String(discountPercent),
+			discountPercent,
 			totalPriceKopecks: BigInt(finalTotalKopecks),
 			createdAt: now,
 		});

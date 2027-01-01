@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { formatKopecksToRub, formatKopecksToRubles, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub, formatKopecksToRubles, isValidUuid, safeParseKopecks } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,
@@ -12,6 +13,10 @@ import { resolveVerifiedActorUserId } from "../../../../security/resolveVerified
 import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { updateTreatmentPlanSchema } from "./schemas.js";
+import {
+	assertPlanStatusTransitionAllowed,
+	transitionTreatmentPlanStatusTx,
+} from "./treatmentPlanStatusMachine.js";
 
 function readStringRouteParam(params: unknown, key: string): string {
 	if (typeof params !== "object" || params === null) return "";
@@ -73,14 +78,31 @@ export async function handleUpdateTreatmentPlan(
 			return null;
 		}
 
+		const targetStatus = data.status;
+		const statusIsChanging = targetStatus !== undefined && targetStatus !== existing.status;
+		const now = new Date();
+
+		if (existing.status === "Completed" || existing.status === "archived") {
+			assertPlanStatusTransitionAllowed(existing.status, "Draft");
+		}
+		if (statusIsChanging && targetStatus) {
+			assertPlanStatusTransitionAllowed(existing.status, targetStatus);
+			if (
+				existing.status === "Approved" &&
+				(targetStatus === "Draft" || targetStatus === "Active" || targetStatus === "Rejected")
+			) {
+				// guardAndRollbackApprovedPlanInTx выполнится внутри transitionTreatmentPlanStatusTx
+				// (исключаем двойной прогон и гарантируем единый audit/WS для voidedInvoiceIds).
+			}
+		}
+
 		const updatePayload: Partial<typeof treatmentPlans.$inferInsert> = {
-			updatedAt: new Date(),
+			updatedAt: now,
 		};
 		if (data.name !== undefined) updatePayload.name = data.name;
 		if (data.title !== undefined) updatePayload.title = data.title;
 		if (data.diagnosisIcd10 !== undefined) updatePayload.diagnosisIcd10 = data.diagnosisIcd10;
 		if (data.diagnosisTitle !== undefined) updatePayload.diagnosisTitle = data.diagnosisTitle;
-		if (data.status !== undefined) updatePayload.status = data.status;
 		if (data.discountMode !== undefined) updatePayload.discountMode = data.discountMode;
 		if (data.planDiscountPercent !== undefined) updatePayload.planDiscountPercent = data.planDiscountPercent;
 		if (data.isInstallment !== undefined) updatePayload.isInstallment = data.isInstallment;
@@ -120,37 +142,93 @@ export async function handleUpdateTreatmentPlan(
 			if (items.length > 0) {
 				for (const it of items) {
 					const qty = Math.max(1, it.quantity || 1);
+					const storedPriceKop =
+						it.priceKopecks != null
+							? requireSafeKopecksNumber(
+									it.priceKopecks,
+									"treatment_plan_items_new.price_kopecks",
+								)
+							: 0;
 					const priceKop =
-						it.priceKopecks != null && Number(it.priceKopecks) > 0
-							? Number(it.priceKopecks)
-							: rublesToKopecks(Number(it.price || 0));
+						storedPriceKop > 0
+							? storedPriceKop
+							: (safeParseKopecks(it.price) ?? 0);
+					const storedDiscKop =
+						it.discountKopecks != null
+							? requireSafeKopecksNumber(
+									it.discountKopecks,
+									"treatment_plan_items_new.discount_kopecks",
+								)
+							: 0;
 					const discKop =
-						it.discountKopecks != null && Number(it.discountKopecks) > 0
-							? Number(it.discountKopecks)
-							: rublesToKopecks(Number(it.discount || 0));
+						storedDiscKop > 0
+							? storedDiscKop
+							: (safeParseKopecks(it.discount) ?? 0);
 					baseTotalKopecks += Math.max(0, priceKop * qty - discKop);
 				}
 			} else {
-				const existingBaseKop =
-					existing.totalPriceKopecks != null && Number(existing.totalPriceKopecks) > 0
-						? Number(existing.totalPriceKopecks) + Number(existing.planDiscountKopecks || 0)
-						: rublesToKopecks(Number(existing.totalPrice || 0));
-				baseTotalKopecks = existingBaseKop;
+				const existingNetKop =
+					existing.totalPriceKopecks != null
+						? requireSafeKopecksNumber(
+								existing.totalPriceKopecks,
+								"treatment_plans.total_price_kopecks",
+							)
+						: 0;
+				const existingDiscKop =
+					existing.planDiscountKopecks != null
+						? requireSafeKopecksNumber(
+								existing.planDiscountKopecks,
+								"treatment_plans.plan_discount_kopecks",
+							)
+						: 0;
+				baseTotalKopecks =
+					existingNetKop > 0 || existingDiscKop > 0
+						? existingNetKop + existingDiscKop
+						: (safeParseKopecks(existing.totalPrice) ?? 0);
+			}
+
+			const hasExplicitPercent = data.planDiscountPercent !== undefined;
+			const hasExplicitRub = data.planDiscountRub !== undefined;
+			const resolvedDiscountMode = data.discountMode ?? existing.discountMode ?? "plan_fixed";
+			let effectivePercent = 0;
+			let effectiveRub = 0;
+			let effectivePlanDiscountKopecks: number | undefined;
+
+			if (hasExplicitPercent && !hasExplicitRub) {
+				// Смена % (включая сброс 10% -> 0%) НЕ должна воскрешать старые planDiscountKopecks.
+				effectivePercent = data.planDiscountPercent ?? 0;
+			} else if (hasExplicitRub && !hasExplicitPercent) {
+				effectiveRub = data.planDiscountRub ?? 0;
+				updatePayload.planDiscountPercent = 0;
+			} else if (hasExplicitPercent && hasExplicitRub) {
+				effectivePercent = data.planDiscountPercent ?? 0;
+				effectiveRub = data.planDiscountRub ?? 0;
+			} else {
+				const existingDiscKopSafe =
+					existing.planDiscountKopecks != null
+						? requireSafeKopecksNumber(
+								existing.planDiscountKopecks,
+								"treatment_plans.plan_discount_kopecks",
+							)
+						: 0;
+				const existingPercent = Number(existing.planDiscountPercent ?? 0);
+				if (data.discountMode === "none") {
+					updatePayload.planDiscountPercent = 0;
+				} else if (existingDiscKopSafe > 0 && existingPercent === 0) {
+					effectivePlanDiscountKopecks = existingDiscKopSafe;
+				} else if (existingPercent > 0) {
+					effectivePercent = existingPercent;
+				}
 			}
 
 			const effective = calculateEffectivePlanDiscount({
 				baseTotalKopecks,
-				discountMode: data.discountMode ?? existing.discountMode ?? "plan_fixed",
-				planDiscountPercent: Number(
-					data.planDiscountPercent !== undefined
-						? data.planDiscountPercent
-						: existing.planDiscountPercent ?? 0,
-				),
-				planDiscountRub: Number(
-					data.planDiscountRub !== undefined
-						? data.planDiscountRub
-						: kopecksToRubles(existing.planDiscountKopecks ?? 0n),
-				),
+				discountMode: resolvedDiscountMode,
+				planDiscountPercent: effectivePercent,
+				planDiscountRub: effectiveRub,
+				...(effectivePlanDiscountKopecks !== undefined
+					? { planDiscountKopecks: effectivePlanDiscountKopecks }
+					: {}),
 			});
 
 			updatePayload.totalPriceKopecks = BigInt(effective.finalTotalKopecks);
@@ -158,18 +236,54 @@ export async function handleUpdateTreatmentPlan(
 			updatePayload.totalPrice = formatKopecksToRubles(effective.finalTotalKopecks);
 		}
 
-		const [updated] = await executor
+		const [updatedAfterFields] = await executor
 			.update(treatmentPlans)
 			.set(updatePayload)
-			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
+			.where(
+				and(
+					eq(treatmentPlans.id, id),
+					eq(treatmentPlans.organizationId, organizationId),
+					eq(treatmentPlans.status, existing.status),
+				),
+			)
 			.returning();
 
-		if (updated) {
-			const actorUserId = await resolveVerifiedActorUserId(
-				executor,
+		if (!updatedAfterFields) {
+			throw new TreatmentPlanRouteError(
+				409,
+				"PlanStatusConflict",
+				"Статус плана лечения изменился параллельным запросом. Обновите страницу и повторите действие.",
+			);
+		}
+
+		let updated = updatedAfterFields;
+		const actorUserId = await resolveVerifiedActorUserId(
+			executor,
+			organizationId,
+			actorUserIdParam,
+			request,
+		);
+
+		if (updated && statusIsChanging && targetStatus) {
+			// Guard executed right inside transitionTreatmentPlanStatusTx while holding FOR UPDATE lock.
+			const transition = await transitionTreatmentPlanStatusTx(executor, {
 				organizationId,
-				actorUserIdParam,
-				request,
+				planId: id,
+				targetStatus,
+				actorUserId,
+				emitPlanUpdatedEvent: true,
+				log: request.log,
+				now,
+			});
+			if (!transition.notFound) {
+				updated = transition.updatedPlan;
+			}
+		}
+
+		if (updated) {
+			const totalKopSafe = requireSafeKopecksNumber(
+				updated.totalPriceKopecks,
+				"treatment_plans.total_price_kopecks",
 			);
 			await executor.insert(auditEvents).values({
 				organizationId,
@@ -177,7 +291,7 @@ export async function handleUpdateTreatmentPlan(
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_UPDATED",
-				reason: `План лечения «${updated.name || updated.title}» обновлен (сумма: ${formatKopecksToRub(updated.totalPriceKopecks ? Number(updated.totalPriceKopecks) : rublesToKopecks(Number(updated.totalPrice || 0)))})`,
+				reason: `План лечения «${updated.name || updated.title}» обновлен (сумма: ${formatKopecksToRub(totalKopSafe)})`,
 			});
 		}
 

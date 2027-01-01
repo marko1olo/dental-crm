@@ -1,23 +1,16 @@
-import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isValidUuid, kopecksToRubles } from "@dental/shared";
-import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import {
-	auditEvents,
-	patientInvoices,
-	payments,
-	treatmentItems,
-	treatmentPlans,
-} from "../../db/schema.js";
-import { wsBroker } from "../../services/websocketBroker.js";
-import { cancelRejectedPlanTierLedgerItems } from "./handlers/mutations/planLedgerSync.js";
+import { isValidUuid } from "@dental/shared";
+import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { treatmentPlans } from "../../db/schema.js";
 import { resolveVerifiedActorUserId } from "../../security/resolveVerifiedActorUserId.js";
 import { TreatmentPlanRouteError } from "./treatmentPlanRouteError.js";
 import {
-	createInvoiceForApprovedPlan,
-	type CreatedInvoiceSummary,
-} from "./handlers/mutations/statusTreatmentPlanHandler.js";
+	isTreatmentPlanStatus,
+	transitionTreatmentPlanStatusTx,
+	type TreatmentPlanStatus,
+} from "./handlers/mutations/treatmentPlanStatusMachine.js";
 
 export const stageTransitionSchema = z.object({
 	targetStage: z
@@ -65,15 +58,13 @@ export async function handleStageTransition(
 
 	const { targetStage, status, reason } = parsed.data;
 
-	const VALID_STATUSES = ["Draft", "Active", "Approved", "Completed", "Rejected"] as const;
-	type TreatmentPlanStatus = (typeof VALID_STATUSES)[number];
-	function isValidStatus(val: string): val is TreatmentPlanStatus {
-		return VALID_STATUSES.some((s) => s === val);
-	}
-
 	const run = async (executor: TenantDb) => {
 		const [existing] = await executor
-			.select()
+			.select({
+				id: treatmentPlans.id,
+				name: treatmentPlans.name,
+				status: treatmentPlans.status,
+			})
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
 			.orderBy(asc(treatmentPlans.id))
@@ -85,7 +76,7 @@ export async function handleStageTransition(
 		}
 
 		let targetStatus: TreatmentPlanStatus;
-		if (status && isValidStatus(status)) {
+		if (status && isTreatmentPlanStatus(status)) {
 			targetStatus = status;
 		} else if (targetStage) {
 			switch (targetStage) {
@@ -108,165 +99,7 @@ export async function handleStageTransition(
 					targetStatus = "Active";
 			}
 		} else {
-			targetStatus = isValidStatus(existing.status) ? existing.status : "Active";
-		}
-
-		const now = new Date();
-		const updatePayload: Partial<typeof treatmentPlans.$inferInsert> = {
-			status: targetStatus,
-			updatedAt: now,
-		};
-		if (targetStage) {
-			updatePayload.curatorFunnelStage = targetStage;
-		}
-		if (targetStatus === "Approved" && !existing.approvedAt) {
-			updatePayload.approvedAt = now;
-		}
-
-		const isRollingBackApproved =
-			existing.status === "Approved" &&
-			(targetStatus === "Draft" || targetStatus === "Active" || targetStatus === "Rejected");
-		let voidedInvoiceIds: string[] = [];
-
-		if (isRollingBackApproved) {
-			const linkedInvoices = await executor
-				.select({
-					id: patientInvoices.id,
-					status: patientInvoices.status,
-					paidAt: patientInvoices.paidAt,
-				})
-				.from(patientInvoices)
-				.where(
-					and(
-						eq(patientInvoices.organizationId, organizationId),
-						eq(patientInvoices.patientId, existing.patientId),
-						eq(patientInvoices.treatmentPlanId, id),
-						notInArray(patientInvoices.status, ["voided", "cancelled"]),
-					),
-				)
-				.orderBy(asc(patientInvoices.id))
-				.limit(100)
-				.for("update");
-
-			if (linkedInvoices.length > 0) {
-				const invoiceIds = linkedInvoices.map((inv) => inv.id);
-				const paidRows = await executor
-					.select({ id: payments.id })
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, organizationId),
-							inArray(payments.invoiceId, invoiceIds),
-							eq(payments.status, "paid"),
-						),
-					)
-					.limit(1);
-
-				const hasPaidInvoice =
-					paidRows.length > 0 ||
-					linkedInvoices.some(
-						(inv) =>
-							inv.status === "paid" ||
-							inv.status === "partially_paid" ||
-							inv.paidAt !== null,
-					);
-
-				if (hasPaidInvoice) {
-					throw new TreatmentPlanRouteError(
-						409,
-						"PlanHasPaidInvoice",
-						"Нельзя откатить утверждённый план: по нему уже есть оплаченный или частично оплаченный счёт. Сначала оформите возврат.",
-					);
-				}
-
-				const voided = await executor
-					.update(patientInvoices)
-					.set({
-						status: "voided",
-						updatedAt: now,
-						isSynced: false,
-						version: sql`${patientInvoices.version} + 1`,
-					})
-					.where(
-						and(
-							eq(patientInvoices.organizationId, organizationId),
-							inArray(patientInvoices.id, invoiceIds),
-						),
-					)
-					.returning({ id: patientInvoices.id });
-				voidedInvoiceIds = voided.map((v) => v.id);
-			}
-
-			const rollbackItemStatus = targetStatus === "Rejected" ? "cancelled" : "proposed";
-			await executor
-				.update(treatmentItems)
-				.set({
-					status: rollbackItemStatus,
-				})
-				.where(
-					and(
-						eq(treatmentItems.organizationId, organizationId),
-						eq(treatmentItems.patientId, existing.patientId),
-						eq(treatmentItems.status, "approved"),
-						sql`${treatmentItems.visitId} IS NULL`,
-						or(
-							eq(treatmentItems.treatmentPlanId, id),
-							sql`${treatmentItems.treatmentPlanItemId} IN (SELECT id FROM treatment_plan_items_new WHERE plan_id = ${id} AND organization_id = ${organizationId})`,
-						),
-					),
-				);
-		}
-
-		const [plan] = await executor
-			.update(treatmentPlans)
-			.set(updatePayload)
-			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
-			.returning();
-
-		if (!plan) {
-			return null;
-		}
-
-		let invoice: CreatedInvoiceSummary | null = null;
-
-		if (targetStatus === "Approved") {
-			await executor
-				.update(treatmentItems)
-				.set({
-					status: "approved",
-					treatmentPlanId: id,
-				})
-				.where(
-					and(
-						eq(treatmentItems.organizationId, organizationId),
-						eq(treatmentItems.patientId, existing.patientId),
-						eq(treatmentItems.status, "proposed"),
-						or(
-							eq(treatmentItems.treatmentPlanId, id),
-							sql`${treatmentItems.treatmentPlanItemId} IN (SELECT id FROM treatment_plan_items_new WHERE plan_id = ${id} AND organization_id = ${organizationId})`,
-						),
-					),
-				);
-
-			await cancelRejectedPlanTierLedgerItems(executor, {
-				organizationId,
-				patientId: existing.patientId,
-				approvedPlanId: id,
-				planGroupId: existing.planGroupId,
-			});
-
-			invoice = await createInvoiceForApprovedPlan(executor, {
-				organizationId,
-				patientId: existing.patientId,
-				planId: id,
-				planName: plan.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(plan.totalPriceKopecks ?? 0n),
-				discountMode: plan.discountMode,
-				planDiscountPercent: plan.planDiscountPercent ? Number(plan.planDiscountPercent) : 0,
-				planDiscountRub: kopecksToRubles(plan.planDiscountKopecks ?? 0n),
-				planDiscountKopecks: plan.planDiscountKopecks != null ? BigInt(plan.planDiscountKopecks) : null,
-				totalPriceKopecks: plan.totalPriceKopecks != null ? BigInt(plan.totalPriceKopecks) : null,
-			});
+			targetStatus = isTreatmentPlanStatus(existing.status) ? existing.status : "Active";
 		}
 
 		const actorUserId = await resolveVerifiedActorUserId(
@@ -276,52 +109,23 @@ export async function handleStageTransition(
 			request,
 		);
 
-		await executor.insert(auditEvents).values({
+		const transition = await transitionTreatmentPlanStatusTx(executor, {
 			organizationId,
+			planId: id,
+			targetStatus,
+			curatorFunnelStage: targetStage,
+			auditAction: "TREATMENT_PLAN_STAGE_TRANSITION",
+			auditReason: `План лечения «${existing.name}» перемещён в статус ${targetStatus} (этап: ${targetStage || "custom"})${reason ? `: ${reason}` : ""}`,
 			actorUserId,
-			entityType: "treatment_plan",
-			entityId: id,
-			action: "TREATMENT_PLAN_STAGE_TRANSITION",
-			reason: `План лечения «${plan.name}» перемещён в статус ${targetStatus} (этап: ${targetStage || "custom"})${reason ? `: ${reason}` : ""}`,
+			emitPlanUpdatedEvent: true,
+			log: request.log,
 		});
 
-		const patientId = existing.patientId;
-		onTenantTxCommit(() => {
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "TREATMENT_PLAN_UPDATED",
-				payload: {
-					planId: id,
-					status: targetStatus,
-					stage: targetStage,
-					updatedAt: now.toISOString(),
-				},
-			});
+		if (transition.notFound) {
+			return { kind: "not_found" as const };
+		}
 
-			for (const voidedInvoiceId of voidedInvoiceIds) {
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "INVOICE_UPDATED",
-					payload: {
-						invoiceId: voidedInvoiceId,
-						patientId,
-						status: "voided",
-					},
-				});
-			}
-
-			if (invoice) {
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "INVOICE_CREATED",
-					payload: {
-						invoiceId: invoice.id,
-						invoiceNumber: invoice.invoiceNumber,
-						patientId,
-						patientName: invoice.patientName,
-						totalAmountRub: invoice.totalAmountRub,
-						status: "draft",
-					},
-				});
-			}
-		});
+		const { updatedPlan: plan, createdInvoice: invoice, voidedInvoiceIds } = transition;
 
 		const responsePayload: Record<string, unknown> = {
 			success: true,

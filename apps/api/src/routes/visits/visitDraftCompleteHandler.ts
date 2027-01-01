@@ -131,7 +131,7 @@ export async function handleCompleteVisit(
 		const effectiveDraft = buildEffectiveDraft(rawDraft, existingVisit);
 
 		const acceptInput = {
-			visitId,
+			visitId: trimmedVisitId,
 			draft: effectiveDraft,
 			doctorSummary:
 				body.doctorSummary !== undefined

@@ -3,7 +3,7 @@
  * (DOMAIN: PATIENT PORTAL - LAYER 2 DATA ACCESS & CLINICAL ENGINE)
  */
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { serializeBigIntsForFastifyPayload } from "../../../lib/moneyBigint.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -15,6 +15,7 @@ import {
 	treatmentPlans,
 	users,
 	visitDiaries,
+	visits as visitsTable,
 } from "../../../db/schema.js";
 import { formatDoctorSpecialtyLabelForCda } from "../../egisz/helpers.js";
 import { sanitizeClinicalTextForPatient } from "../portalOdontogramRoutes.js";
@@ -43,13 +44,22 @@ export async function fetchPatientMedicalRecords(
 				content: visitDiaries.content,
 			})
 			.from(visitDiaries)
+			.innerJoin(
+				visitsTable,
+				and(
+					eq(visitsTable.id, visitDiaries.visitId),
+					eq(visitsTable.organizationId, organizationId),
+				),
+			)
 			.where(
 				and(
 					eq(visitDiaries.patientId, patientId),
 					eq(visitDiaries.organizationId, organizationId),
+					eq(visitsTable.status, "signed"),
 				),
 			)
-			.orderBy(desc(visitDiaries.createdAt));
+			.orderBy(desc(visitDiaries.createdAt))
+			.limit(200);
 
 		const rawPlans = await tx
 			.select({
@@ -86,8 +96,11 @@ export async function fetchPatientMedicalRecords(
 				and(
 					eq(treatmentPlans.patientId, patientId),
 					eq(treatmentPlans.organizationId, organizationId),
+					inArray(treatmentPlans.status, ["Active", "Approved", "Completed"]),
 				),
-			);
+			)
+			.orderBy(desc(treatmentPlans.updatedAt))
+			.limit(100);
 
 		const doctorIdSet = new Set<string>();
 		for (const v of rawVisits) {
@@ -172,6 +185,7 @@ export async function fetchPatientMedicalRecords(
 				and(
 					eq(patientInvoices.patientId, patientId),
 					eq(patientInvoices.organizationId, organizationId),
+					notInArray(patientInvoices.status, ["draft", "voided", "cancelled"]),
 				),
 			)
 			.orderBy(desc(patientInvoices.createdAt))
@@ -236,9 +250,11 @@ export async function fetchPatientMedicalRecords(
 				and(
 					eq(imagingStudies.patientId, patientId),
 					eq(imagingStudies.organizationId, organizationId),
+					eq(imagingStudies.status, "available"),
 				),
 			)
-			.orderBy(desc(imagingStudies.capturedAt));
+			.orderBy(desc(imagingStudies.capturedAt))
+			.limit(200);
 
 		const sanitizedScans = scans.map((s) => ({
 			id: s.id,
