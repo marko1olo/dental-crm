@@ -19,10 +19,10 @@ function extractNormalizedPhoneSuffix(req: FastifyRequest): string {
 			? Reflect.get(rawBody, "phone")
 			: undefined;
 	const rawPhone =
-		typeof rawPhoneValue === "string"
-			? rawPhoneValue.trim().replace(/\D/g, "")
-			: "";
-	return rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone || "no-phone";
+		typeof rawPhoneValue === "string" ? rawPhoneValue.trim() : "";
+	const digits = rawPhone.replace(/\D/g, "");
+	if (!digits) return "no-phone";
+	return rawPhone.startsWith("+") ? `+${digits}` : digits;
 }
 
 const DEFAULT_FALLBACK_MAX_PER_MIN = 600;

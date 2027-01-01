@@ -6,8 +6,10 @@ import {
 	communicationEvents,
 	denteTelegramChatLinks,
 	messengerInboundEvents,
+	organizations,
 	patients,
 } from "../../../db/schema.js";
+import { normalizePortalPhoneToE164 } from "../../../routes/portal/portalAuthStore.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { MessageTemplateEngine } from "../../communications/MessageTemplateEngine.js";
 import {
@@ -118,32 +120,72 @@ export class BotOutboundDelivery {
 				}
 			}
 
-			// 1.4. Если связки нет: поиск по телефону разрешен ТОЛЬКО для WhatsApp. Для остальных — по тегу notes.
+			// 1.4. Если связки нет: поиск по телефону разрешен ТОЛЬКО для WhatsApp (строго полный E.164). Для остальных — по тегу notes.
 			if (!patientId) {
 				const escapedNotesPattern = `%${escapeLikePattern(`${params.channel}:${params.senderId}`)}%`;
-				const existingPatients = await tx
-					.select({ id: patients.id, fullName: patients.fullName })
-					.from(patients)
-					.where(
-						and(
-							eq(patients.organizationId, params.organizationId),
-							isPhoneChannel && phoneDigits.length >= 10
-								? sql`${patients.phone} ILIKE ${`%${escapeLikePattern(phoneDigits.slice(-10))}%`} ESCAPE '\\'`
-								: sql`${patients.notes} ILIKE ${escapedNotesPattern} ESCAPE '\\'`,
-						),
-					)
-					.limit(1);
+				let matchedPatient: { id: string; fullName: string } | undefined;
+				let waE164: string | null = null;
+				if (isPhoneChannel && phoneDigits.length >= 7) {
+					const [orgRow] = await tx
+						.select({ countryCode: organizations.countryCode })
+						.from(organizations)
+						.where(eq(organizations.id, params.organizationId))
+						.limit(1);
+					const orgCountryCode = orgRow?.countryCode?.trim() || "RU";
+					const rawWaPhone = params.senderId.trim().startsWith("+")
+						? params.senderId.trim()
+						: `+${phoneDigits}`;
+					waE164 = normalizePortalPhoneToE164(rawWaPhone, orgCountryCode) ?? `+${phoneDigits}`;
+					const waDigits = waE164.replace(/\D/g, "");
+					const allowLegacyRuTail = waE164.startsWith("+7") && waDigits.length === 11;
+					const candidates = await tx
+						.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.organizationId, params.organizationId),
+								or(
+									eq(patients.phone, waE164),
+									sql`regexp_replace(coalesce(${patients.phone}, ''), '\\D', '', 'g') = ${waDigits}`,
+									...(allowLegacyRuTail
+										? [
+												sql`${patients.phone} ILIKE ${`%${escapeLikePattern(waDigits.slice(-10))}%`} ESCAPE '\\'`,
+											]
+										: []),
+								),
+							),
+						)
+						.orderBy(
+							sql`CASE WHEN ${patients.phone} = ${waE164} THEN 0 WHEN regexp_replace(coalesce(${patients.phone}, ''), '\\D', '', 'g') = ${waDigits} THEN 1 ELSE 2 END`,
+						)
+						.limit(25);
+					matchedPatient = candidates.find(
+						(c) => normalizePortalPhoneToE164(c.phone, orgCountryCode) === waE164,
+					);
+				} else {
+					const existingPatients = await tx
+						.select({ id: patients.id, fullName: patients.fullName })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.organizationId, params.organizationId),
+								sql`${patients.notes} ILIKE ${escapedNotesPattern} ESCAPE '\\'`,
+							),
+						)
+						.limit(1);
+					matchedPatient = existingPatients[0];
+				}
 
-				if (existingPatients.length > 0 && existingPatients[0]) {
-					patientId = existingPatients[0].id;
-					patientName = existingPatients[0].fullName;
+				if (matchedPatient) {
+					patientId = matchedPatient.id;
+					patientName = matchedPatient.fullName;
 				} else {
 					const [created] = await tx
 						.insert(patients)
 						.values({
 							organizationId: params.organizationId,
 							fullName: `${formatBotChannelLabel(params.channel)} Пациент (${params.senderId.slice(-4)})`,
-							phone: isPhoneChannel && phoneDigits.length >= 10 ? `+${phoneDigits}` : null,
+							phone: isPhoneChannel ? waE164 : null,
 							notes: `Создан для диалога ${params.channel.toUpperCase()}:${params.senderId}`,
 							status: "active",
 						})

@@ -28,7 +28,7 @@ import {
 	patients,
 	users,
 } from "../../db/schema.js";
-import { normalizePhoneDigits } from "./slotAvailabilityEngine.js";
+import { normalizePortalPhoneToE164 } from "../portal/portalAuthStore.js";
 import {
 	defaultClinicQuerySchema,
 	doctorSlotParamsSchema,
@@ -599,20 +599,27 @@ export const registerPublicBookingRoutes = async (
 		}
 
 		const rawPhone = body.patientPhone.trim();
-		const normalizedPhone = normalizePhone(rawPhone) ?? rawPhone;
 		const cleanName = body.patientName.trim();
 		const preferredDoctor = body.preferredDoctorId || body.doctorId || null;
 		const comment = body.comment || body.notes || "";
 
 		const waitlistResult = await withTenantWriteCtx(organizationId, async (tx) => {
 			const [orgRow] = await tx
-				.select({ clinicSchedule: organizations.clinicSchedule })
+				.select({
+					clinicSchedule: organizations.clinicSchedule,
+					countryCode: organizations.countryCode,
+				})
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.limit(1);
 			if (!orgRow) {
 				return { clinicNotFound: true as const };
 			}
+			const orgCountryCode = orgRow.countryCode?.trim() || "RU";
+			const normalizedPhone =
+				normalizePortalPhoneToE164(rawPhone, orgCountryCode) ??
+				normalizePhone(rawPhone) ??
+				rawPhone;
 			const policy = await resolvePublicBookingPolicyInTx(
 				tx,
 				organizationId,
@@ -629,7 +636,7 @@ export const registerPublicBookingRoutes = async (
 				return { spamBlocked: true as const };
 			}
 			// 0. Check DB-backed idempotency key if supplied (with strict payloadHash verification)
-			const phoneDigits = normalizePhoneDigits(rawPhone);
+			const phoneDigits = normalizeOtpFullPhoneDigits(normalizedPhone);
 			const requestPayloadHash = computePayloadHash({
 				patientPhone: phoneDigits,
 				date: body.date ?? null,
@@ -685,6 +692,7 @@ export const registerPublicBookingRoutes = async (
 			}
 
 			let patientId: string | undefined;
+			const fullIncomingDigits = normalizeOtpFullPhoneDigits(normalizedPhone);
 			if (body.patientId) {
 				const [ownedPatient] = await tx
 					.select({ id: patients.id, phone: patients.phone })
@@ -699,16 +707,28 @@ export const registerPublicBookingRoutes = async (
 				if (!ownedPatient) {
 					return { patientNotFound: true as const };
 				}
-				const ownedDigits = normalizePhoneDigits(ownedPatient.phone ?? "");
-				const incomingLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
-				const ownedLast10 = ownedDigits.length >= 10 ? ownedDigits.slice(-10) : ownedDigits;
-				if (!incomingLast10 || !ownedLast10 || incomingLast10 !== ownedLast10) {
+				const incomingE164 = normalizePortalPhoneToE164(rawPhone, orgCountryCode);
+				const ownedE164 = ownedPatient.phone
+					? normalizePortalPhoneToE164(ownedPatient.phone, orgCountryCode)
+					: null;
+				const ownedFullDigits = normalizeOtpFullPhoneDigits(ownedPatient.phone ?? "");
+				const phonesMatch =
+					incomingE164 && ownedE164
+						? incomingE164 === ownedE164
+						: Boolean(fullIncomingDigits && ownedFullDigits && fullIncomingDigits === ownedFullDigits);
+				if (!phonesMatch) {
 					return { patientPhoneMismatch: true as const };
 				}
 				patientId = ownedPatient.id;
 			} else {
-				const fullIncomingDigits = normalizeOtpFullPhoneDigits(rawPhone);
-				const last10 = fullIncomingDigits.length >= 10 ? fullIncomingDigits.slice(-10) : "";
+				const incomingE164 = normalizePortalPhoneToE164(rawPhone, orgCountryCode);
+				const allowLegacyRuTail = Boolean(
+					incomingE164?.startsWith("+7") || !rawPhone.startsWith("+"),
+				);
+				const last10 =
+					allowLegacyRuTail && fullIncomingDigits.length >= 10
+						? fullIncomingDigits.slice(-10)
+						: "";
 				const normalizedCleanName = cleanName.toLowerCase();
 				const phoneCandidates = await tx
 					.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
@@ -724,10 +744,15 @@ export const registerPublicBookingRoutes = async (
 							),
 						),
 					)
-					.limit(10);
+					.limit(25);
 
 				const exactPhoneCandidates = phoneCandidates.filter((c) => {
-					const cFullDigits = normalizeOtpFullPhoneDigits(c.phone ?? "");
+					if (!c.phone) return false;
+					const candidateE164 = normalizePortalPhoneToE164(c.phone, orgCountryCode);
+					if (incomingE164 && candidateE164) {
+						return candidateE164 === incomingE164;
+					}
+					const cFullDigits = normalizeOtpFullPhoneDigits(c.phone);
 					if (fullIncomingDigits.length >= 10 && cFullDigits.length >= 10) {
 						return cFullDigits === fullIncomingDigits;
 					}

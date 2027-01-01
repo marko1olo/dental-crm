@@ -29,6 +29,7 @@ import {
 	lockSubmissionForUpdateInTx,
 } from "./taxDeductionCorrectionRepo.js";
 import { findPatientForTaxInTx } from "./taxDeductionRepo.js";
+import { readExplicitIdentityDocTypeCode } from "./taxDeductionPayer.pure.js";
 import type {
 	TaxRefundInput,
 	TaxRefundOutcome,
@@ -105,6 +106,26 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 				: adminProfile && typeof adminProfile.identityDocument === "string"
 					? adminProfile.identityDocument
 					: null;
+		const payerIdentityDocumentType =
+			typeof prevBasis.payerIdentityDocumentType === "string" &&
+			prevBasis.payerIdentityDocumentType.trim()
+				? prevBasis.payerIdentityDocumentType.trim()
+				: typeof prevBasis.payerIdentityDocument !== "string"
+					? readExplicitIdentityDocTypeCode(adminProfile, [
+							"identityDocumentType",
+							"identityDocTypeCode",
+							"docTypeCode",
+						])
+					: undefined;
+		const patientIdentityDocumentType =
+			typeof prevBasis.patientIdentityDocumentType === "string" &&
+			prevBasis.patientIdentityDocumentType.trim()
+				? prevBasis.patientIdentityDocumentType.trim()
+				: readExplicitIdentityDocTypeCode(adminProfile, [
+						"identityDocumentType",
+						"identityDocTypeCode",
+						"docTypeCode",
+					]);
 		const kinship: FnsKinshipCode =
 			original.patientKinshipCode === "2" ||
 			original.patientKinshipCode === "3" ||
@@ -129,6 +150,7 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 			payerInn: original.payerInn,
 			payerBirthDate,
 			payerIdentityDocument,
+			payerIdentityDocumentType,
 			patientKinshipCode: kinship,
 			patientFullName: patient.fullName,
 			patientBirthDate: patient.birthDate ?? payerBirthDate,
@@ -140,6 +162,7 @@ async function createCorrectionSubmissionFromLockedTx(params: {
 				adminProfile && typeof adminProfile.identityDocument === "string"
 					? adminProfile.identityDocument
 					: null,
+			patientIdentityDocumentType,
 			code1Kopecks: nextCode1,
 			code2Kopecks: nextCode2,
 		});

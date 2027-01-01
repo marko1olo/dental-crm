@@ -37,6 +37,10 @@ import {
 	type PaymentFiscalLineAllocationRow,
 } from "../../db/schema.js";
 import { isReturnOrRefundedReceipt } from "../medlegal/taxDeductionModules/taxDeductionCalculator.pure.js";
+import {
+	parseIdentityDocString,
+	readExplicitIdentityDocTypeCode,
+} from "../medlegal/taxDeductionModules/taxDeductionPayer.pure.js";
 import { loadFiscalLineAllocationsByPaymentIdsInTx } from "../medlegal/taxDeductionModules/taxDeductionRepo.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
@@ -578,10 +582,22 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		payerPerson.snils = payerPatient.administrativeProfile.snils;
 	}
 	if (payerPatient.administrativeProfile?.identityDocument) {
-		payerPerson.identityDocument = {
-			docTypeCode: "21",
-			seriesAndNumber: payerPatient.administrativeProfile.identityDocument,
-		};
+		const payerDocTypeCode = readExplicitIdentityDocTypeCode(
+			payerPatient.administrativeProfile,
+			["identityDocumentType", "identityDocTypeCode", "docTypeCode"],
+		);
+		const parsedPayerDoc = parseIdentityDocString(
+			payerPatient.administrativeProfile.identityDocument,
+			payerDocTypeCode,
+		);
+		if (!parsedPayerDoc) {
+			throw new FamilyWalletError(
+				"Не удалось однозначно определить код вида документа плательщика для справки ФНС (укажите допустимый код: 21, 03, 07, 10, 12, 14 или 91)",
+				422,
+				"AMBIGUOUS_IDENTITY_DOCUMENT_TYPE",
+			);
+		}
+		payerPerson.identityDocument = parsedPayerDoc;
 	}
 
 	const certificates: FnsTaxCertificateSummary[] = [];
@@ -913,10 +929,22 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			patientInfo.birthDate = member.birthDate;
 		}
 		if (member.administrativeProfile?.identityDocument) {
-			patientInfo.identityDocument = {
-				docTypeCode: "21",
-				seriesAndNumber: member.administrativeProfile.identityDocument,
-			};
+			const memberDocTypeCode = readExplicitIdentityDocTypeCode(
+				member.administrativeProfile,
+				["identityDocumentType", "identityDocTypeCode", "docTypeCode"],
+			);
+			const parsedMemberDoc = parseIdentityDocString(
+				member.administrativeProfile.identityDocument,
+				memberDocTypeCode,
+			);
+			if (!parsedMemberDoc) {
+				throw new FamilyWalletError(
+					"Не удалось однозначно определить код вида документа пациента для справки ФНС (укажите допустимый код: 21, 03, 07, 10, 12, 14 или 91)",
+					422,
+					"AMBIGUOUS_IDENTITY_DOCUMENT_TYPE",
+				);
+			}
+			patientInfo.identityDocument = parsedMemberDoc;
 		}
 
 		const certNumber = `FNS-${trimmedTaxYear}-${formatShortEntityCode(member.id, 8)}`;

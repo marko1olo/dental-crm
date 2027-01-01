@@ -36,6 +36,7 @@ export function useFnsTaxState(
 	const [taxpayerSnils, setTaxpayerSnils] = useState<string>(initialFnsPayload?.taxpayer?.snils || "");
 	const [taxpayerBirthDate] = useState<string>(initialFnsPayload?.taxpayer?.birthDate || "");
 	const [taxpayerPassport] = useState<string>(initialFnsPayload?.taxpayer?.docSeriesNumber || "");
+	const [taxpayerDocTypeCode, setTaxpayerDocTypeCode] = useState<string>(initialFnsPayload?.taxpayer?.docTypeCode?.trim() || "");
 	const [taxPatientName, setTaxPatientName] = useState<string>(initialFnsPayload?.patient?.fullName || "");
 	const [taxPatientSnils, setTaxPatientSnils] = useState<string>(initialFnsPayload?.patient?.snils || "");
 	const [taxRelCode, setTaxRelCode] = useState<"1" | "2" | "3" | "4">(initialFnsPayload?.patient?.relationshipCode || "1");
@@ -47,25 +48,49 @@ export function useFnsTaxState(
 		initialFnsPayload?.clinic?.taxOfficeCode?.trim() ||
 		clinic.clinicTaxOfficeCode?.trim() ||
 		undefined;
-	const fnsPayload: FnsTaxCertificatePayload = useMemo(() => ({
-		documentNumber: taxDocNumber, documentDate: new Date().toISOString(), taxYear,
-		clinic: {
-			name: clinic.clinicName,
-			inn: clinic.clinicInn,
-			kpp: clinic.clinicKpp,
-			ogrn: clinic.clinicOgrn,
-			...(resolvedClinicTaxOfficeCode ? { taxOfficeCode: resolvedClinicTaxOfficeCode } : {}),
-			phone: clinic.clinicPhone,
-			email: clinic.clinicEmail,
-		},
-		taxpayer: { fullName: taxpayerName, inn: taxpayerInn, snils: taxpayerSnils, birthDate: taxpayerBirthDate, docTypeCode: "21", docSeriesNumber: taxpayerPassport },
-		patient: {
-			fullName: taxPatientName, snils: taxPatientSnils, relationshipCode: taxRelCode,
-			relationshipName: taxRelCode === "1" ? "Сам налогоплательщик" : taxRelCode === "2" ? "Супруг (супруга)" : taxRelCode === "3" ? "Родитель" : "Ребенок / Подопечный",
-		},
-		payments: taxPayments, signer: { fullName: taxSignerName, position: taxSignerPos, snils: clinic.chiefDoctorSnils || doctor.doctorSnils },
-		doctorSignature: doctorSig, moSignature: moSig,
-	}), [taxDocNumber, taxYear, clinic, resolvedClinicTaxOfficeCode, doctor, taxpayerName, taxpayerInn, taxpayerSnils, taxpayerBirthDate, taxpayerPassport, taxPatientName, taxPatientSnils, taxRelCode, taxPayments, taxSignerName, taxSignerPos, doctorSig, moSig]);
+	const fnsPayload: FnsTaxCertificatePayload = useMemo(() => {
+		const explicitOrInferredDocType = (() => {
+			const explicit = taxpayerDocTypeCode.trim();
+			if (explicit) return explicit;
+			const rawDoc = taxpayerPassport.trim();
+			if (!rawDoc) return undefined;
+			const lower = rawDoc.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
+			if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) return "10";
+			if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) return "12";
+			if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) return "03";
+			if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) return "07";
+			if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) return "14";
+			// Accepts 10-digit RU passport without spaces per validateRussianPassport in packages/shared/src/finance/tax/validators.ts.
+			if (/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{2}\s*\d{2}\s*\d{6}$)/iu.test(lower)) return "21";
+			return undefined;
+		})();
+		return {
+			documentNumber: taxDocNumber, documentDate: new Date().toISOString(), taxYear,
+			clinic: {
+				name: clinic.clinicName,
+				inn: clinic.clinicInn,
+				kpp: clinic.clinicKpp,
+				ogrn: clinic.clinicOgrn,
+				...(resolvedClinicTaxOfficeCode ? { taxOfficeCode: resolvedClinicTaxOfficeCode } : {}),
+				phone: clinic.clinicPhone,
+				email: clinic.clinicEmail,
+			},
+			taxpayer: {
+				fullName: taxpayerName,
+				inn: taxpayerInn,
+				snils: taxpayerSnils,
+				birthDate: taxpayerBirthDate,
+				...(explicitOrInferredDocType ? { docTypeCode: explicitOrInferredDocType } : {}),
+				docSeriesNumber: taxpayerPassport,
+			},
+			patient: {
+				fullName: taxPatientName, snils: taxPatientSnils, relationshipCode: taxRelCode,
+				relationshipName: taxRelCode === "1" ? "Сам налогоплательщик" : taxRelCode === "2" ? "Супруг (супруга)" : taxRelCode === "3" ? "Родитель" : "Ребенок / Подопечный",
+			},
+			payments: taxPayments, signer: { fullName: taxSignerName, position: taxSignerPos, snils: clinic.chiefDoctorSnils || doctor.doctorSnils },
+			doctorSignature: doctorSig, moSignature: moSig,
+		};
+	}, [taxDocNumber, taxYear, clinic, resolvedClinicTaxOfficeCode, doctor, taxpayerName, taxpayerInn, taxpayerSnils, taxpayerBirthDate, taxpayerDocTypeCode, taxpayerPassport, taxPatientName, taxPatientSnils, taxRelCode, taxPayments, taxSignerName, taxSignerPos, doctorSig, moSig]);
 
 	const fnsPreflightReport: FnsTaxPreflightReport = useMemo(() => {
 		const checks: EgiszPreflightCheckResult[] = [];
@@ -108,7 +133,7 @@ export function useFnsTaxState(
 
 	return {
 		taxDocNumber, setTaxDocNumber, taxYear, setTaxYear, taxpayerName, setTaxpayerName, taxpayerInn, setTaxpayerInn,
-		taxpayerSnils, setTaxpayerSnils, taxpayerBirthDate, taxpayerPassport, taxPatientName, setTaxPatientName,
+		taxpayerSnils, setTaxpayerSnils, taxpayerBirthDate, taxpayerDocTypeCode, setTaxpayerDocTypeCode, taxpayerPassport, taxPatientName, setTaxPatientName,
 		taxPatientSnils, setTaxPatientSnils, taxRelCode, setTaxRelCode, taxPayments, setTaxPayments, taxSignerName,
 		setTaxSignerName, taxSignerPos, fnsPayload, fnsPreflightReport, handleAddTaxPayment, handleRemoveTaxPayment,
 		handleUpdateTaxPaymentAmount,

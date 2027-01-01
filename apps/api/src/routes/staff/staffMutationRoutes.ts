@@ -29,6 +29,7 @@ import { setDoctorCommissionRateInDb } from "../../db/settings/staffQueries.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { CLINICAL_STAFF_ROLES } from "../../security/medicalSecrecyWarden.js";
 import { revokeStaffTelegramChatLinksInTx } from "../../telegram/chatLinks.js";
+import { normalizePortalPhoneToE164 } from "../portal/portalAuthStore.js";
 import { asPlainRecord, assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import type { ExtendedHrProfileStorage } from "./types.js";
 
@@ -171,8 +172,20 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		const candEmailNorm = (data.email ?? "").trim().toLowerCase();
 		const candPhoneRaw = (data.phone ?? "").trim();
 		const candPhoneDigits = candPhoneRaw.replace(/\D/g, "");
-		const candIsIntlPhone =
-			candPhoneRaw.startsWith("+") && !candPhoneRaw.startsWith("+7");
+		const [orgCountryRow] = candPhoneDigits.length >= 7
+			? await tx
+					.select({ countryCode: schema.organizations.countryCode })
+					.from(schema.organizations)
+					.where(eq(schema.organizations.id, organizationId))
+					.limit(1)
+			: [undefined];
+		const orgCountryCode = orgCountryRow?.countryCode?.trim() || "RU";
+		const candPhoneE164 = candPhoneRaw
+			? normalizePortalPhoneToE164(candPhoneRaw, orgCountryCode)
+			: null;
+		const candE164Digits = candPhoneE164 ? candPhoneE164.replace(/\D/g, "") : candPhoneDigits;
+		const candIsRuOrKzE164 =
+			Boolean(candPhoneE164 && candPhoneE164.startsWith("+7") && candE164Digits.length === 11);
 
 		const duplicateClauses: SQL[] = [];
 		if (candSnilsDigits.length === 11) {
@@ -190,15 +203,15 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				sql`lower(btrim(COALESCE(${schema.users.email}, ''))) = ${candEmailNorm}`,
 			);
 		}
-		if (candPhoneDigits.length >= 10) {
-			if (candIsIntlPhone) {
+		if (candE164Digits.length >= 7) {
+			if (candIsRuOrKzE164) {
+				const tail10 = candE164Digits.slice(-10);
 				duplicateClauses.push(
-					sql`regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g') = ${candPhoneDigits}`,
+					sql`(regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g') = ${candE164Digits} OR ((COALESCE(btrim(${schema.users.phone}), '') NOT LIKE '+%' OR COALESCE(btrim(${schema.users.phone}), '') LIKE '+7%') AND right(regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g'), 10) = ${tail10}))`,
 				);
 			} else {
-				const tail10 = candPhoneDigits.slice(-10);
 				duplicateClauses.push(
-					sql`right(regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g'), 10) = ${tail10}`,
+					sql`regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g') = ${candE164Digits}`,
 				);
 			}
 		}
@@ -236,14 +249,18 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			};
 		});
 
-		const duplicateConflict = checkStaffDuplicates(staffCandidates, {
-			id: params.staffId,
-			fullName: data.fullName || "",
-			...(data.snils !== undefined ? { snils: data.snils } : {}),
-			...(data.inn !== undefined ? { inn: data.inn } : {}),
-			...(data.email !== undefined ? { email: data.email } : {}),
-			...(data.phone !== undefined ? { phone: data.phone } : {}),
-		});
+		const duplicateConflict = checkStaffDuplicates(
+			staffCandidates,
+			{
+				id: params.staffId,
+				fullName: data.fullName || "",
+				...(data.snils !== undefined ? { snils: data.snils } : {}),
+				...(data.inn !== undefined ? { inn: data.inn } : {}),
+				...(data.email !== undefined ? { email: data.email } : {}),
+				...(data.phone !== undefined ? { phone: data.phone } : {}),
+			},
+			orgCountryCode,
+		);
 
 		if (duplicateConflict) {
 			reply.code(409);

@@ -22,7 +22,11 @@ import {
 	resolveFinancingKind,
 	splitPaymentDeductionKopecks,
 } from "./taxDeductionCalculator.pure.js";
-import { resolvePayerAndKinshipPure } from "./taxDeductionPayer.pure.js";
+import {
+	parseIdentityDocString,
+	readExplicitIdentityDocTypeCode,
+	resolvePayerAndKinshipPure,
+} from "./taxDeductionPayer.pure.js";
 import {
 	findPatientForTaxInTx,
 	insertPreparedSubmissionWithLinksInTx,
@@ -292,6 +296,34 @@ export async function prepareTaxDeductionBatchInTx(
 		const code1Num = Number(code1Total);
 		const code2Num = Number(code2Total);
 
+		const familyPayerDoc =
+			familyPayerPatient &&
+			typeof familyPayerPatient.administrativeProfile === "object" &&
+			familyPayerPatient.administrativeProfile !== null &&
+			"identityDocument" in familyPayerPatient.administrativeProfile &&
+			typeof Reflect.get(familyPayerPatient.administrativeProfile, "identityDocument") === "string"
+				? Reflect.get(familyPayerPatient.administrativeProfile, "identityDocument")
+				: null;
+		const payerIdentityDocumentType =
+			familyPayerDoc && resolvedPayer.payerIdentityDocument === familyPayerDoc
+				? readExplicitIdentityDocTypeCode(familyPayerPatient?.administrativeProfile, [
+						"identityDocumentType",
+						"identityDocTypeCode",
+						"docTypeCode",
+					])
+				: !item.payerIdentityDocument && !firstP?.payerIdentityDocument
+					? readExplicitIdentityDocTypeCode(adminProfile, [
+							"identityDocumentType",
+							"identityDocTypeCode",
+							"docTypeCode",
+						])
+					: undefined;
+		const patientIdentityDocumentType = readExplicitIdentityDocTypeCode(adminProfile, [
+			"identityDocumentType",
+			"identityDocTypeCode",
+			"docTypeCode",
+		]);
+
 		const fnsPayload = buildFnsPayloadForSubmission({
 			certificateNumber: certNumber,
 			issuedDateIso,
@@ -304,6 +336,7 @@ export async function prepareTaxDeductionBatchInTx(
 			payerInn: resolvedPayer.payerInn,
 			payerBirthDate: resolvedPayer.payerBirthDate,
 			payerIdentityDocument: resolvedPayer.payerIdentityDocument,
+			payerIdentityDocumentType,
 			patientKinshipCode: resolvedPayer.patientKinshipCode,
 			patientFullName: patient.fullName,
 			patientBirthDate: patient.birthDate ?? resolvedPayer.payerBirthDate,
@@ -315,6 +348,7 @@ export async function prepareTaxDeductionBatchInTx(
 				adminProfile && typeof adminProfile.identityDocument === "string"
 					? adminProfile.identityDocument
 					: null,
+			patientIdentityDocumentType,
 			code1Kopecks: code1Num,
 			code2Kopecks: code2Num,
 		});
@@ -354,6 +388,8 @@ export async function prepareTaxDeductionBatchInTx(
 					taxOfficeCode,
 					payerBirthDate: resolvedPayer.payerBirthDate,
 					payerIdentityDocument: resolvedPayer.payerIdentityDocument,
+					payerIdentityDocumentType: payerIdentityDocumentType ?? null,
+					patientIdentityDocumentType: patientIdentityDocumentType ?? null,
 					annualIncomeKopecks: item.taxpayerAnnualIncomeKopecks ?? null,
 					ndflEstimate: {
 						appliedRatePercent: ndflEstimate.appliedRatePercent,

@@ -31,11 +31,13 @@ export function buildFnsPayloadForSubmission(params: {
 	payerInn: string | null;
 	payerBirthDate: string;
 	payerIdentityDocument: string | null;
+	payerIdentityDocumentType?: string | null | undefined;
 	patientKinshipCode: FnsKinshipCode;
 	patientFullName: string;
 	patientBirthDate: string;
 	patientInn: string | null;
 	patientIdentityDocument: string | null;
+	patientIdentityDocumentType?: string | null | undefined;
 	code1Kopecks: number;
 	code2Kopecks: number;
 }): FnsTaxPayload {
@@ -45,6 +47,35 @@ export function buildFnsPayloadForSubmission(params: {
 		params.clinicProfile.legalName?.trim() ||
 		params.clinicProfile.clinicName?.trim() ||
 		"";
+	const parsedPayerDoc = parseIdentityDocString(
+		params.payerIdentityDocument,
+		params.payerIdentityDocumentType,
+	);
+	if (params.payerIdentityDocument?.trim() && !parsedPayerDoc) {
+		throw new MedLegalDomainError(
+			409,
+			"AmbiguousIdentityDocumentType",
+			"Не удалось однозначно определить код вида документа налогоплательщика для XML КНД 1151156. Укажите допустимый код ФНС (21, 03, 07, 10, 12, 14 или 91).",
+		);
+	}
+	const parsedPatientDoc =
+		params.patientKinshipCode !== "1"
+			? parseIdentityDocString(
+					params.patientIdentityDocument,
+					params.patientIdentityDocumentType,
+				)
+			: undefined;
+	if (
+		params.patientKinshipCode !== "1" &&
+		params.patientIdentityDocument?.trim() &&
+		!parsedPatientDoc
+	) {
+		throw new MedLegalDomainError(
+			409,
+			"AmbiguousIdentityDocumentType",
+			"Не удалось однозначно определить код вида документа пациента для XML КНД 1151156. Укажите допустимый код ФНС (21, 03, 07, 10, 12, 14 или 91).",
+		);
+	}
 
 	return {
 		documentNumber: cleanDigits(params.certificateNumber) || "1",
@@ -78,7 +109,7 @@ export function buildFnsPayloadForSubmission(params: {
 			fullName: parseFio(params.payerFullName),
 			inn: params.payerInn ?? undefined,
 			birthDate: params.payerBirthDate,
-			identityDocument: parseIdentityDocString(params.payerIdentityDocument),
+			identityDocument: parsedPayerDoc,
 		},
 		patient: {
 			patientKinshipCode: params.patientKinshipCode,
@@ -92,10 +123,7 @@ export function buildFnsPayloadForSubmission(params: {
 				params.patientKinshipCode !== "1"
 					? params.patientInn ?? undefined
 					: undefined,
-			identityDocument:
-				params.patientKinshipCode !== "1"
-					? parseIdentityDocString(params.patientIdentityDocument)
-					: undefined,
+			identityDocument: parsedPatientDoc,
 		},
 		expenses: {
 			code1AmountKopecks: params.code1Kopecks,

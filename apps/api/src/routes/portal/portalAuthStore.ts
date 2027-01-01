@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { normalizePhoneToE164 } from "@dental/shared";
+import { normalizeInternationalPhoneToE164 } from "@dental/shared";
 import { and, desc, eq, gt, gte, isNull, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
@@ -328,6 +328,53 @@ export async function resolveStrictPortalOrganizationId(
 }
 
 /**
+ * Нормализует телефон к E.164 с сохранением явного международного префикса `+<cc>...`
+ * (включая нестандартные тестовые длины в пределах ITU 7..15 цифр) и с учётом `defaultCountryCode`.
+ */
+export function normalizePortalPhoneToE164(
+	rawPhone: string | null | undefined,
+	defaultCountryCode = "RU",
+): string | null {
+	if (!rawPhone) return null;
+	const trimmed = rawPhone.trim();
+	if (!trimmed || !/^\+?[\d\s().-]+$/.test(trimmed)) return null;
+	if (trimmed.startsWith("+") && trimmed.indexOf("+", 1) !== -1) return null;
+	const digits = trimmed.replace(/\D/g, "");
+	if (!digits) return null;
+	if (trimmed.startsWith("+")) {
+		return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : null;
+	}
+	if (digits.startsWith("00") && digits.length >= 9 && digits.length <= 17) {
+		const intlDigits = digits.slice(2);
+		return intlDigits.length >= 7 && intlDigits.length <= 15 && !intlDigits.startsWith("0")
+			? `+${intlDigits}`
+			: null;
+	}
+	return normalizeInternationalPhoneToE164(trimmed, defaultCountryCode);
+}
+
+/**
+ * Формирует полный (без slice(-10)) ключ телефона для rate-limit, pending OTP и сравнения стран.
+ */
+export function getPortalPhoneLookupKey(
+	rawPhone: string | null | undefined,
+	defaultCountryCode?: string | null | undefined,
+): string {
+	const trimmed = (rawPhone ?? "").trim();
+	if (!trimmed) return "";
+	const digits = trimmed.replace(/\D/g, "");
+	if (!digits) return "";
+	if (trimmed.startsWith("+") || defaultCountryCode) {
+		const normalized = normalizePortalPhoneToE164(
+			trimmed,
+			defaultCountryCode ?? "RU",
+		);
+		if (normalized) return normalized;
+	}
+	return trimmed.startsWith("+") ? `+${digits}` : digits;
+}
+
+/**
  * Находит всех пациентов, привязанных к номеру телефона (включая семейные группы).
  */
 export async function findPatientsByPhone(
@@ -335,14 +382,26 @@ export async function findPatientsByPhone(
 	targetOrgId?: string | undefined,
 	executor?: TenantDb,
 ): Promise<FoundPatientByPhone[]> {
-	const targetE164 = normalizePhoneToE164(rawPhone);
 	const digits = rawPhone.replace(/\D/g, "");
-	if (!targetE164 || digits.length < 10) return [];
+	if (digits.length < 7) return [];
 	const strictOrgId = await resolveStrictPortalOrganizationId(targetOrgId);
 	if (!strictOrgId) return [];
-	const suffix = digits.slice(-10);
 	const runLookup = async (tx: TenantDb) => {
-		const baseFilter = sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`;
+		const [orgRow] = await tx
+			.select({ countryCode: organizations.countryCode })
+			.from(organizations)
+			.where(eq(organizations.id, strictOrgId))
+			.limit(1);
+		const orgCountryCode = orgRow?.countryCode?.trim() || "RU";
+		const targetE164 = normalizePortalPhoneToE164(rawPhone, orgCountryCode);
+		if (!targetE164) return [];
+		const targetDigits = targetE164.replace(/\D/g, "");
+		const suffix = targetDigits.length >= 10 ? targetDigits.slice(-10) : targetDigits;
+		const baseFilter = or(
+			eq(patients.phone, targetE164),
+			sql`regexp_replace(${patients.phone}, '\\D', '', 'g') = ${targetDigits}`,
+			sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`,
+		);
 		const filter = and(
 			eq(patients.organizationId, strictOrgId),
 			eq(patients.status, "active"),
@@ -359,10 +418,13 @@ export async function findPatientsByPhone(
 			})
 			.from(patients)
 			.where(filter)
-			.limit(25);
+			.orderBy(
+				sql`CASE WHEN ${patients.phone} = ${targetE164} THEN 0 WHEN regexp_replace(${patients.phone}, '\\D', '', 'g') = ${targetDigits} THEN 1 ELSE 2 END`,
+			)
+			.limit(50);
 
 		return rows
-			.filter((r) => normalizePhoneToE164(r.phone) === targetE164)
+			.filter((r) => normalizePortalPhoneToE164(r.phone, orgCountryCode) === targetE164)
 			.map((r) => {
 				const adminProfile =
 					typeof r.administrativeProfile === "object" &&
@@ -475,6 +537,20 @@ export async function findPendingRegistrationOtp(
 		return undefined;
 	}
 
+	const phoneDigits = phoneSuffix.replace(/\D/g, "");
+	// Legacy bare 10-digit portal_otp_codes.phone rows are permitted strictly for +7 11-digit RU/KZ lookups;
+	// foreign numbers (+1, +375, +49, +44, ...) must match their exact full key with zero tail fallback.
+	const legacyRuTail10 =
+		phoneSuffix.startsWith("+7") && phoneDigits.length === 11
+			? phoneDigits.slice(1)
+			: null;
+	const phoneMatchCondition = legacyRuTail10
+		? or(
+				eq(portalOtpCodes.phone, phoneSuffix),
+				eq(portalOtpCodes.phone, legacyRuTail10),
+			)
+		: eq(portalOtpCodes.phone, phoneSuffix);
+
 	const [dbPendingReg] = await withTenantReadCtx(strictOrgId, async (tx) =>
 		tx
 			.select()
@@ -483,7 +559,7 @@ export async function findPendingRegistrationOtp(
 				and(
 					eq(portalOtpCodes.organizationId, strictOrgId),
 					isNull(portalOtpCodes.patientId),
-					eq(portalOtpCodes.phone, phoneSuffix),
+					phoneMatchCondition,
 					eq(portalOtpCodes.deliveryStatus, "sent"),
 					isNull(portalOtpCodes.targetEntityType),
 					isNull(portalOtpCodes.targetEntityId),
@@ -495,7 +571,10 @@ export async function findPendingRegistrationOtp(
 					gt(portalOtpCodes.expiresAt, now),
 				),
 			)
-			.orderBy(desc(portalOtpCodes.createdAt))
+			.orderBy(
+				sql`CASE WHEN ${portalOtpCodes.phone} = ${phoneSuffix} THEN 0 ELSE 1 END`,
+				desc(portalOtpCodes.createdAt),
+			)
 			.limit(1),
 	);
 
@@ -508,8 +587,15 @@ export async function findPendingRegistrationOtp(
 			id: dbPendingReg.id,
 		};
 	}
-	return cacheStore.pendingRegistrationOtp.get(
-		getPendingRegistrationOtpKey(phoneSuffix, strictOrgId),
+	return (
+		cacheStore.pendingRegistrationOtp.get(
+			getPendingRegistrationOtpKey(phoneSuffix, strictOrgId),
+		) ??
+		(legacyRuTail10
+			? cacheStore.pendingRegistrationOtp.get(
+					getPendingRegistrationOtpKey(legacyRuTail10, strictOrgId),
+				)
+			: undefined)
 	);
 }
 

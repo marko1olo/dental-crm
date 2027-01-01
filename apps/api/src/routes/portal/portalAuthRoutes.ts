@@ -24,6 +24,7 @@ import {
 	findPendingRegistrationOtp,
 	findUniquePatientByPhone,
 	getPendingRegistrationOtpKey,
+	getPortalPhoneLookupKey,
 	hashPortalToken,
 	isIssuanceThrottled,
 	markPortalOtpDeliveryStatus,
@@ -58,10 +59,10 @@ function getPortalOtpRateLimitKey(req: FastifyRequest, prefix: string): string {
 	const parsedBody = portalOtpRateLimitBodySchema.safeParse(req.body);
 	const rawPhone =
 		parsedBody.success && typeof parsedBody.data.phone === "string"
-			? parsedBody.data.phone.trim().replace(/\D/g, "")
+			? parsedBody.data.phone.trim()
 			: "";
-	const phoneSuffix = rawPhone.length >= 10 ? rawPhone.slice(-10) : (rawPhone || "no-phone");
-	return `${prefix}|${ip}|${phoneSuffix}`;
+	const phoneKey = getPortalPhoneLookupKey(rawPhone) || "no-phone";
+	return `${prefix}|${ip}|${phoneKey}`;
 }
 
 export interface PortalAuthRoutesOptions {
@@ -166,15 +167,14 @@ export async function registerPortalAuthRoutes(
 					ipEntry.count++;
 				}
 
-				const digits = rawPhone.replace(/\D/g, "");
-				const phoneSuffix = digits.length >= 10 ? digits.slice(-10) : digits;
-				const phoneEntry = cacheStore.otpPhoneRequestCounts.get(phoneSuffix);
+				const phoneKey = getPortalPhoneLookupKey(rawPhone) || rawPhone.replace(/\D/g, "");
+				const phoneEntry = cacheStore.otpPhoneRequestCounts.get(phoneKey);
 				if (phoneEntry && nowMs <= phoneEntry.resetAt && phoneEntry.count >= effectiveMaxPhone) {
 					reply.status(202);
 					return neutralAccepted;
 				}
 				if (!phoneEntry || nowMs > phoneEntry.resetAt) {
-					cacheStore.otpPhoneRequestCounts.set(phoneSuffix, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
+					cacheStore.otpPhoneRequestCounts.set(phoneKey, { count: 1, resetAt: nowMs + OTP_RATE_LIMIT_WINDOW_MS });
 				} else {
 					phoneEntry.count++;
 				}
@@ -201,19 +201,21 @@ export async function registerPortalAuthRoutes(
 			const patient = await findUniquePatientByPhone(rawPhone, targetOrgId);
 			if (!patient) {
 				let effectiveOrgId: string | null = null;
+				let effectiveOrgCountryCode = "RU";
 				if (
 					targetOrgId &&
 					/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId)
 				) {
 					const [matchedOrg] = await withTenantReadCtx(targetOrgId, async (tx) =>
 						tx
-							.select({ id: organizations.id })
+							.select({ id: organizations.id, countryCode: organizations.countryCode })
 							.from(organizations)
 							.where(eq(organizations.id, targetOrgId))
 							.limit(1),
 					);
 					if (matchedOrg) {
 						effectiveOrgId = matchedOrg.id;
+						effectiveOrgCountryCode = matchedOrg.countryCode?.trim() || "RU";
 					}
 				}
 				if (!effectiveOrgId) {
@@ -221,8 +223,9 @@ export async function registerPortalAuthRoutes(
 					return neutralAccepted;
 				}
 
-				const phoneDigits = rawPhone.replace(/\D/g, "");
-				const phoneSuffix = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+				const phoneSuffix =
+					getPortalPhoneLookupKey(rawPhone, effectiveOrgCountryCode) ||
+					rawPhone.replace(/\D/g, "");
 				const pendingKey = getPendingRegistrationOtpKey(phoneSuffix, effectiveOrgId);
 				const existingPending = cacheStore.pendingRegistrationOtp.get(pendingKey);
 				const now = nowDate();
@@ -479,8 +482,23 @@ export async function registerPortalAuthRoutes(
 			const policy = readPortalOtpPolicy();
 			const patient = await findUniquePatientByPhone(rawPhone, targetOrgId);
 			if (!patient) {
-				const phoneDigits = rawPhone.replace(/\D/g, "");
-				const phoneSuffix = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+				let targetOrgCountryCode: string | undefined;
+				if (
+					targetOrgId &&
+					/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId)
+				) {
+					const [matchedOrg] = await withTenantReadCtx(targetOrgId, async (tx) =>
+						tx
+							.select({ countryCode: organizations.countryCode })
+							.from(organizations)
+							.where(eq(organizations.id, targetOrgId))
+							.limit(1),
+					);
+					targetOrgCountryCode = matchedOrg?.countryCode?.trim() || undefined;
+				}
+				const phoneSuffix =
+					getPortalPhoneLookupKey(rawPhone, targetOrgCountryCode) ||
+					rawPhone.replace(/\D/g, "");
 				const now = nowDate();
 
 				const pendingReg = await findPendingRegistrationOtp(phoneSuffix, targetOrgId, now, cacheStore);

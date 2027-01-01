@@ -45,6 +45,7 @@ import {
 	renderOfficialTaxCertificateBatchKnd1151156Html,
 	renderOfficialTaxCertificateKnd1151156Html,
 	resolveTaxDeductionCategoryShared,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	TAX_DEDUCTION_RELATIONSHIP_MAP,
 	toExactKopecks,
@@ -498,11 +499,14 @@ export function generateTaxCertificateKnd1151156Html(data: TaxCertificateDocumen
 	const c1Str = formatKopecksToRubles(aggregation.code01Kopecks);
 	const c2Str = formatKopecksToRubles(aggregation.code02Kopecks);
 	const totStr = formatKopecksToRubles(aggregation.totalNetKopecks);
-	const parsedIssueDate = new Date(issueDateIso);
-	const effectiveTz = data.clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
-	const issueDate = Number.isNaN(parsedIssueDate.getTime())
-		? issueDateIso.slice(0, 10)
-		: new Intl.DateTimeFormat("sv-SE", { timeZone: effectiveTz }).format(parsedIssueDate);
+	const trimmedIssueDate = issueDateIso.trim();
+	const effectiveTz = resolveValidIanaTimeZone(data.clinicTimezone, DEFAULT_CLINIC_TIMEZONE);
+	const parsedIssueDate = new Date(trimmedIssueDate);
+	const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmedIssueDate)
+		? trimmedIssueDate
+		: Number.isNaN(parsedIssueDate.getTime())
+			? (/^(\d{4}-\d{2}-\d{2})/.exec(trimmedIssueDate)?.[1] ?? "")
+			: new Intl.DateTimeFormat("sv-SE", { timeZone: effectiveTz }).format(parsedIssueDate);
 	const qrPayload = `https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&inn=${encodeURIComponent(clinic.inn)}&cert=${encodeURIComponent(certificateNumber)}&date=${issueDate}&year=${taxYear}&payerInn=${encodeURIComponent(taxpayer.inn || "")}&c1=${c1Str}&c2=${c2Str}&sum=${totStr}`;
 	const qrSvg = generateQrCodeSvg(qrPayload, { size: 110, margin: 2, title: `Справка КНД 1151156 № ${certificateNumber}` });
 

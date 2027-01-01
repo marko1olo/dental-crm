@@ -112,6 +112,20 @@ export function generatePatientTaxCertificate1151156(
 		: data.passport
 			? String(data.passport)
 			: undefined;
+	const resolvedPassportDocTypeCode = (() => {
+		const explicit = data.passportDocTypeCode?.trim();
+		if (explicit && /^(?:21|03|07|10|12|14|91)$/.test(explicit)) return explicit;
+		if (!passportSeriesNum) return undefined;
+		const lower = passportSeriesNum.trim().toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
+		if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) return "10";
+		if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) return "12";
+		if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) return "03";
+		if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) return "07";
+		if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) return "14";
+		// Accepts 10-digit RU passport without spaces per validateRussianPassport in packages/shared/src/finance/tax/validators.ts.
+		if (/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{2}\s*\d{2}\s*\d{6}$)/iu.test(lower)) return "21";
+		return undefined;
+	})();
 
 	const payload: FnsTaxPayload = {
 		documentNumber: data.cardNumber || data.cardNumberRu || formatShortEntityCode(data.patientId, 8) || "1",
@@ -134,7 +148,11 @@ export function generatePatientTaxCertificate1151156(
 			inn: payerInn || undefined,
 			birthDate: payerBirthDate,
 			identityDocument: passportSeriesNum
-				? { docTypeCode: "21", seriesAndNumber: passportSeriesNum, issueDate: data.passportIssuedDate || undefined }
+				? {
+						...(resolvedPassportDocTypeCode ? { docTypeCode: resolvedPassportDocTypeCode } : {}),
+						seriesAndNumber: passportSeriesNum,
+						issueDate: data.passportIssuedDate || undefined,
+					}
 				: undefined,
 		},
 		patient: { patientKinshipCode: "1" },

@@ -60,7 +60,7 @@ import {
 	verifyBookingOtpProofTokenClaims,
 	verifyPhoneOtpAsync,
 } from "../smsVerificationAndSpamGate.js";
-import { normalizePhoneDigits } from "../slotAvailabilityEngine.js";
+import { normalizePortalPhoneToE164 } from "../../portal/portalAuthStore.js";
 import {
 	executeBookingTransaction,
 	type BookingMutationParams,
@@ -333,6 +333,7 @@ export async function handleBookAppointment(
 				name: organizations.name,
 				clinicSchedule: organizations.clinicSchedule,
 				clinicMode: organizations.clinicMode,
+				countryCode: organizations.countryCode,
 			})
 			.from(organizations)
 			.where(eq(organizations.id, organizationId))
@@ -429,11 +430,13 @@ export async function handleBookAppointment(
 			});
 		}
 
-		const incomingPhoneDigits = normalizePhoneDigits(patientPhone);
-		const last10PhoneDigits = incomingPhoneDigits.length >= 10 ? incomingPhoneDigits.slice(-10) : incomingPhoneDigits;
-		if (last10PhoneDigits.length >= 7) {
+		const bookingOrgCountryCode = bookingOrg?.countryCode?.trim() || "RU";
+		const normalizedPhoneLockKey =
+			normalizePortalPhoneToE164(patientPhone, bookingOrgCountryCode) ??
+			normalizeOtpFullPhoneDigits(patientPhone);
+		if (normalizedPhoneLockKey.replace(/\D/g, "").length >= 7) {
 			await tenantTx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:phone-limit:${last10PhoneDigits}`}))`,
+				sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:phone-limit:${normalizedPhoneLockKey}`}))`,
 			);
 			const matchedPatients = await findActivePatientsByPhoneInTx(tenantTx, {
 				organizationId,

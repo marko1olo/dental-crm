@@ -37,6 +37,7 @@ export interface PatientPersonalCabinetData {
 	readonly inn?: string | undefined;
 	readonly passportSeries?: string | undefined;
 	readonly passportNumber?: string | undefined;
+	readonly passportDocTypeCode?: string | undefined;
 	readonly passportIssuedDate?: string | undefined;
 	readonly passport?: string | undefined;
 	readonly clinicInfo?: {

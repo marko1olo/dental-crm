@@ -7,6 +7,7 @@
 import {
 	isGenericPlaceholderPatientName,
 	isValidCalendarYmd,
+	normalizeInternationalPhoneToE164,
 } from "@dental/shared";
 import type { BindingStatus, ScoredMatch } from "./types.js";
 import {
@@ -30,8 +31,10 @@ export interface MatchScoreContext {
 	readonly isGenericIdentity?: boolean | undefined;
 	readonly filenamePatientName?: string | null | undefined;
 	readonly filenameBirthDate?: string | null | undefined;
+	readonly filenamePhoneE164?: string | null | undefined;
 	readonly filenamePhoneLast10?: string | null | undefined;
 	readonly patientPhone?: string | null | undefined;
+	readonly defaultCountryCode?: string | null | undefined;
 }
 
 /**
@@ -114,6 +117,66 @@ export function matchSingleWord(w1: string, w2: string): number {
 	return Math.max(simDirect, simEn, simCan, simRu);
 }
 
+function hasConflictingSurnameEnding(
+	tokensA: readonly string[],
+	tokensB: readonly string[],
+): boolean {
+	// Compare token pairs by shared prefix (never by sorted array index across different lengths)
+	// and canonicalize transliteration so "Sergey" vs "Sergei" / "Dmitry" vs "Dmitri" never false-positive.
+	const ruGenderSuffixPair = (x: string, y: string): boolean => {
+		const lx = x.toLowerCase();
+		const ly = y.toLowerCase();
+		if (lx.length === ly.length + 1 && lx.startsWith(ly)) {
+			const tail = lx.slice(-1);
+			return (tail === "а" || tail === "я" || tail === "a") && ly.length >= 4;
+		}
+		if (ly.length === lx.length + 1 && ly.startsWith(lx)) {
+			const tail = ly.slice(-1);
+			return (tail === "а" || tail === "я" || tail === "a") && lx.length >= 4;
+		}
+		// Handle 2-char Russian adjectival surname gender endings: -ский/-ская, -цкий/-цкая, -ый/-ая, -ой/-ая, -ий/-ая, -ий/-яя
+		if (lx.length >= 5 && ly.length >= 5 && lx.slice(0, -2) === ly.slice(0, -2)) {
+			const ex = lx.slice(-2);
+			const ey = ly.slice(-2);
+			const adjPairs = new Set([
+				"ий|ая", "ая|ий",
+				"ий|яя", "яя|ий",
+				"ый|ая", "ая|ый",
+				"ой|ая", "ая|ой",
+				"iy|ya", "ya|iy",
+				"yy|ya", "ya|yy",
+				"oy|ya", "ya|oy",
+				"ii|ya", "ya|ii",
+			]);
+			if (adjPairs.has(`${ex}|${ey}`)) return true;
+		}
+		if (lx.length >= 5 && lx.length === ly.length && lx.slice(0, -1) === ly.slice(0, -1)) {
+			const ex = lx.slice(-1);
+			const ey = ly.slice(-1);
+			// Distinguish real masculine/feminine ending diffs (e.g. й/я, ь/а), not translit y/i variants.
+			return new Set(["й", "я", "а", "о", "е"]).has(ex) && new Set(["й", "я", "а", "о", "е"]).has(ey) && ex !== ey;
+		}
+		return false;
+	};
+
+	for (const a of tokensA) {
+		if (!a || a.length < 4) continue;
+		const canA = canonicalizeTranslit(transliterateRuToEn(a));
+		for (const b of tokensB) {
+			if (!b || b.length < 4 || a === b) continue;
+			const canB = canonicalizeTranslit(transliterateRuToEn(b));
+			if (canA === canB) continue;
+			// Only compare tokens sharing a long identical prefix (>= 4 chars) to avoid unrelated token pairs
+			const minLen = Math.min(canA.length, canB.length);
+			if (minLen < 5 || canA.slice(0, minLen - 2) !== canB.slice(0, minLen - 2)) continue;
+			if (ruGenderSuffixPair(a, b) || ruGenderSuffixPair(canA, canB)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 /**
  * Сравнение наборов токенов ФИО (независимо от порядка слов)
  */
@@ -125,21 +188,33 @@ export function compareFioTokens(dicomRaw: string, patientRaw: string): number {
 		return 0;
 	}
 
+	const sortedDicomTokens = [...dicomTokens].sort();
+	const sortedPatientTokens = [...patientTokens].sort();
+	const hasSurnameEndingConflict = hasConflictingSurnameEnding(
+		sortedDicomTokens,
+		sortedPatientTokens,
+	);
+
 	// 1. Прямая точная нормализация строк
 	const directSim = stringSimilarity(
 		transliterateRuToEn(dicomTokens.join(" ")),
 		transliterateRuToEn(patientTokens.join(" ")),
 	);
-	if (directSim >= 0.95) return 100;
+	if (hasSurnameEndingConflict) {
+		return Math.min(88, Math.round(directSim * 100));
+	}
+	if (directSim >= 0.9999) return 100;
+	if (directSim >= 0.95 && !hasSurnameEndingConflict) return 100;
 
 	// 1b. Сравнение с сортировкой токенов (независимость от порядка Фамилия Имя vs Имя Фамилия)
-	const sortedDicom = [...dicomTokens].sort().join(" ");
-	const sortedPatient = [...patientTokens].sort().join(" ");
+	const sortedDicom = sortedDicomTokens.join(" ");
+	const sortedPatient = sortedPatientTokens.join(" ");
 	const sortedSim = stringSimilarity(
 		canonicalizeTranslit(transliterateRuToEn(sortedDicom)),
 		canonicalizeTranslit(transliterateRuToEn(sortedPatient)),
 	);
-	if (sortedSim >= 0.95) return 100;
+	if (sortedSim >= 0.9999) return 100;
+	if (sortedSim >= 0.95 && !hasSurnameEndingConflict) return 100;
 
 	// 2. Если в DICOM только одно слово (например "Amirova" или "Захаров")
 	const [singleWord] = dicomTokens;
@@ -197,7 +272,12 @@ export function compareFioTokens(dicomRaw: string, patientRaw: string): number {
 	if (requiredTokens === 0) return 0;
 
 	const tokenOverlapRatio = matchedSum / requiredTokens;
-	return Math.min(100, Math.round(tokenOverlapRatio * 100));
+	const computedScore = Math.min(100, Math.round(tokenOverlapRatio * 100));
+	// Keep gender/ending mismatches (e.g. Александров vs Александрова) below auto_bound threshold
+	if (hasSurnameEndingConflict && computedScore >= 90) {
+		return 88;
+	}
+	return computedScore;
 }
 
 /**
@@ -295,11 +375,63 @@ export function evaluateBirthDateScore(
 	return { bonus: 0, conflict: false, explanation: "Близкие даты" };
 }
 
-function extractPhoneLast10(raw: string | null | undefined): string | null {
+function normalizeFioPhoneE164(
+	raw: string | null | undefined,
+	defaultCountryCode = "RU",
+): string | null {
 	if (!raw) return null;
-	const digits = raw.replace(/\D/g, "");
-	if (digits.length < 10) return null;
-	return digits.slice(-10);
+	const trimmed = raw.trim();
+	if (!trimmed || !/^\+?[\d\s().-]+$/.test(trimmed)) return null;
+	if (trimmed.startsWith("+") && trimmed.indexOf("+", 1) !== -1) return null;
+	const digits = trimmed.replace(/\D/g, "");
+	if (trimmed.startsWith("+")) {
+		return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : null;
+	}
+	if (digits.startsWith("00") && digits.length >= 9 && digits.length <= 17) {
+		const intlDigits = digits.slice(2);
+		return intlDigits.length >= 7 && intlDigits.length <= 15 && !intlDigits.startsWith("0")
+			? `+${intlDigits}`
+			: null;
+	}
+	return normalizeInternationalPhoneToE164(trimmed, defaultCountryCode);
+}
+
+function phonesMatchForFioBinding(
+	context: MatchScoreContext | undefined,
+	patientPhoneRaw: string | null | undefined,
+): boolean {
+	const rawPatient = (context?.patientPhone ?? patientPhoneRaw ?? "").trim();
+	if (!rawPatient) return false;
+	const defaultCountry = context?.defaultCountryCode?.trim() || "";
+
+	const hintE164 = context?.filenamePhoneE164?.trim()
+		? context.filenamePhoneE164.trim().startsWith("+")
+			? normalizeFioPhoneE164(context.filenamePhoneE164, defaultCountry || "RU")
+			: defaultCountry
+				? normalizeFioPhoneE164(context.filenamePhoneE164, defaultCountry)
+				: null
+		: null;
+	if (hintE164) {
+		const patientE164 = rawPatient.startsWith("+")
+			? normalizeFioPhoneE164(rawPatient, defaultCountry || "RU")
+			: defaultCountry
+				? normalizeFioPhoneE164(rawPatient, defaultCountry)
+				: null;
+		return patientE164 !== null && patientE164 === hintE164;
+	}
+
+	const hintLast10 = context?.filenamePhoneLast10?.replace(/\D/g, "") ?? "";
+	if (hintLast10.length !== 10) return false;
+	// Without an explicit E.164 hint, allow bare 10-digit tail match strictly when clinic country is RU/KZ
+	// and patient phone is not a foreign +<non-7> number.
+	if (defaultCountry !== "RU" && defaultCountry !== "KZ") {
+		return false;
+	}
+	if (rawPatient.startsWith("+") && !rawPatient.startsWith("+7")) {
+		return false;
+	}
+	const patientDigits = rawPatient.replace(/\D/g, "");
+	return patientDigits.length >= 10 && patientDigits.slice(-10) === hintLast10;
 }
 
 /**
@@ -430,14 +562,8 @@ export function calculateMatchScore(
 
 	// Generic placeholder без однозначного активного кресла -> 0 (unassigned)
 	if (isGenericIdentity) {
-		const hintPhoneLast10 = context?.filenamePhoneLast10 ?? null;
-		const patientPhoneLast10 = extractPhoneLast10(
-			context?.patientPhone ?? patient.phone,
-		);
 		if (
-			hintPhoneLast10 &&
-			patientPhoneLast10 &&
-			hintPhoneLast10 === patientPhoneLast10 &&
+			phonesMatchForFioBinding(context, patient.phone) &&
 			!birthDateEval.conflict
 		) {
 			return {
@@ -466,19 +592,20 @@ export function calculateMatchScore(
 
 	let totalScore = fioScore + birthDateEval.bonus;
 	let matchedPhone = false;
-	const hintPhoneLast10 = context?.filenamePhoneLast10 ?? null;
-	const patientPhoneLast10 = extractPhoneLast10(
-		context?.patientPhone ?? patient.phone,
-	);
+	let phoneWeakFioPendingReview = false;
 	if (
 		!birthDateEval.conflict &&
-		hintPhoneLast10 &&
-		patientPhoneLast10 &&
-		hintPhoneLast10 === patientPhoneLast10 &&
+		phonesMatchForFioBinding(context, patient.phone) &&
 		fioScore >= 70
 	) {
 		matchedPhone = true;
-		totalScore = Math.max(totalScore, PHONE_AND_FIO_CONFIDENCE);
+		if (fioScore >= 90) {
+			totalScore = Math.max(totalScore, PHONE_AND_FIO_CONFIDENCE);
+		} else {
+			// Common family phone + weak FIO (70%..89%) must never auto-bind a foreign CBCT silently.
+			phoneWeakFioPendingReview = true;
+			totalScore = Math.min(Math.max(totalScore, 85), 89);
+		}
 	}
 
 	// При конфликте даты рождения блокируем автопривязку
@@ -486,16 +613,22 @@ export function calculateMatchScore(
 		totalScore = Math.min(totalScore, FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE);
 	}
 
-	// При отсутствии подтверждённой даты рождения и телефона требуем совпадение 3 токенов (Фамилия + Имя + Отчество)
+	// Для 2-токенного ФИО требуем полную дату рождения (bonus === 30) или сильное совпадение телефона+ФИО (>=90%);
+	// одного только совпадения года (+15) недостаточно для автопривязки тёзок одного года рождения.
 	const dicomTokens = tokenizeName(effectiveName);
 	const patientTokens = tokenizeName(patient.fullName);
-	const hasIncompleteFioWithoutDob =
-		!matchedPhone &&
-		birthDateEval.bonus === 0 &&
+	const hasIncompleteFioWithoutExactDob =
+		!(matchedPhone && !phoneWeakFioPendingReview) &&
+		!exactBirthDateMatch &&
 		!birthDateEval.conflict &&
 		(dicomTokens.length < 3 || patientTokens.length < 3);
-	if (hasIncompleteFioWithoutDob && totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
+	if (hasIncompleteFioWithoutExactDob && totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
 		totalScore = 85;
+	}
+
+	// При конфликте окончания фамилии (пол/падеж: Александров vs Александрова) автопривязка запрещена даже при совпадении полной даты рождения.
+	if (hasConflictingSurnameEnding([...dicomTokens].sort(), [...patientTokens].sort()) && totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
+		totalScore = 88;
 	}
 
 	// Ограничиваем диапазон 0..100
@@ -504,7 +637,10 @@ export function calculateMatchScore(
 	let status: BindingStatus = "unassigned";
 	let matchMethod = "fio_similarity";
 
-	if (totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
+	if (phoneWeakFioPendingReview) {
+		status = "pending_review";
+		matchMethod = "phone_and_weak_fio_pending_review";
+	} else if (totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
 		status = "auto_bound";
 		matchMethod = matchedPhone
 			? "phone_and_fio_match"
@@ -513,7 +649,7 @@ export function calculateMatchScore(
 				: "fio_high_confidence";
 	} else if (totalScore >= FIO_PENDING_REVIEW_MIN_CONFIDENCE) {
 		status = "pending_review";
-		matchMethod = hasIncompleteFioWithoutDob
+		matchMethod = hasIncompleteFioWithoutExactDob
 			? "fio_incomplete_without_dob"
 			: "fio_partial_match";
 	} else {
@@ -529,7 +665,12 @@ export function calculateMatchScore(
 		patientId: patient.id,
 		patientFullName: patient.fullName,
 		confidence: totalScore,
-		rawScore: matchedPhone ? Math.max(fioScore + birthDateEval.bonus, PHONE_AND_FIO_CONFIDENCE) : fioScore + birthDateEval.bonus,
+		rawScore:
+			matchedPhone && !phoneWeakFioPendingReview
+				? Math.max(fioScore + birthDateEval.bonus, PHONE_AND_FIO_CONFIDENCE)
+				: phoneWeakFioPendingReview
+					? Math.min(Math.max(fioScore + birthDateEval.bonus, totalScore), 89)
+					: fioScore + birthDateEval.bonus,
 		exactBirthDateMatch,
 		status,
 		matchMethod,

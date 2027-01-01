@@ -335,11 +335,23 @@ export async function resolveTelephonyClinicOrganizationByPhone(
 	e164: string,
 	national10: string,
 ): Promise<string | null> {
-	const digits = national10.replace(/\D/g, "") || e164.replace(/\D/g, "");
+	const trimmedE164 = e164.trim();
+	const e164Digits = trimmedE164.replace(/\D/g, "");
+	if (e164Digits.length >= 7) {
+		const exactRes = await resolvePublicRouteIndex("clinic_phone", e164Digits);
+		if (exactRes.status === "found") return exactRes.organizationId;
+	}
+	// Legacy 10-digit index fallback only for RU/KZ (+7) or non-prefixed local calls
+	// so foreign E.164 numbers (+1/+49/+998...) never collide with Russian clinic DIDs.
+	const isForeignIntl = trimmedE164.startsWith("+") && !trimmedE164.startsWith("+7");
+	if (isForeignIntl) {
+		return null;
+	}
+	const digits = national10.replace(/\D/g, "") || e164Digits;
 	const candidateKey =
 		digits.length >= 10
 			? digits.slice(-10)
-			: (e164.trim() || national10.trim()).toLowerCase();
+			: (trimmedE164 || national10.trim()).toLowerCase();
 	if (!candidateKey) return null;
 	const res = await resolvePublicRouteIndex("clinic_phone", candidateKey);
 	return res.status === "found" ? res.organizationId : null;

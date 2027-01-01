@@ -28,6 +28,7 @@ import {
 } from "./loginRateLimiter.js";
 import { resolveIsMedicalWorkerFlag } from "./pin/staffPinSessionTokens.js";
 import { loginBodySchema } from "./loginValidationSchemas.js";
+import { normalizePortalPhoneToE164 } from "../../portal/portalAuthStore.js";
 
 /**
  * Точка внедрения выпуска staff-сессии. По умолчанию — боевой `issueStaffSession`;
@@ -224,38 +225,82 @@ export async function handleUniversalLogin(
 
 	try {
 		if (isPhoneLike) {
-			// 1. Поиск по телефону пользователя (последние 10 цифр); limit(2) ловит кросс-тенантные коллизии
-			const last10 = digitsOnly.slice(-10);
-			const lookup = await readRowsUnderBypass((tx) =>
+			// 1. Поиск по телефону пользователя с полным E.164 сравнением (без кросс-страновых коллизий slice(-10))
+			const hasExplicitIntl = rawInput.startsWith("+") || digitsOnly.startsWith("00");
+			const intlDigits = digitsOnly.startsWith("00") ? digitsOnly.slice(2) : digitsOnly;
+			const last10 = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : digitsOnly;
+			const rawRows = await readRowsUnderBypass((tx) =>
 				tx
-					.select()
+					.select({
+						id: users.id,
+						organizationId: users.organizationId,
+						fullName: users.fullName,
+						role: users.role,
+						email: users.email,
+						phone: users.phone,
+						passwordHash: users.passwordHash,
+						isMedicalWorker: users.isMedicalWorker,
+						canSignMedicalRecords: users.canSignMedicalRecords,
+						specialties: users.specialties,
+						mustChangePassword: users.mustChangePassword,
+					})
 					.from(users)
 					.where(
 						and(
-							or(
-								eq(users.phone, rawInput),
-								sql`regexp_replace(${users.phone}, '[^0-9]', '', 'g') LIKE ${`%${last10}`}`,
-							),
+							hasExplicitIntl
+								? or(
+										eq(users.phone, rawInput),
+										eq(users.phone, `+${intlDigits}`),
+										sql`regexp_replace(COALESCE(${users.phone}, ''), '[^0-9]', '', 'g') = ${intlDigits}`,
+									)
+								: or(
+										eq(users.phone, rawInput),
+										sql`regexp_replace(COALESCE(${users.phone}, ''), '[^0-9]', '', 'g') = ${digitsOnly}`,
+										sql`regexp_replace(COALESCE(${users.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${last10}`}`,
+									),
 							eq(users.isActive, true),
 						),
 					)
-					.limit(2),
+					.limit(25),
 			);
-			if (lookup.rows.length === 0 && !lookup.bypassActive && !isDemoUserLogin) {
+			const matchedRows = rawRows.rows.filter((candidate) => {
+				const candidateDigits = (candidate.phone ?? "").replace(/\D/g, "");
+				if (hasExplicitIntl) {
+					if (candidate.phone?.trim().startsWith("+")) {
+						return candidateDigits === intlDigits;
+					}
+					if (intlDigits.startsWith("7") && intlDigits.length === 11) {
+						return (
+							candidateDigits === intlDigits ||
+							(candidateDigits.length === 11 &&
+								candidateDigits.startsWith("8") &&
+								candidateDigits.slice(1) === intlDigits.slice(1))
+						);
+					}
+					return candidateDigits === intlDigits;
+				}
+				const inputRu = normalizePortalPhoneToE164(rawInput, "RU");
+				const candidateRu = normalizePortalPhoneToE164(candidate.phone, "RU");
+				if (inputRu && candidateRu) {
+					return inputRu === candidateRu;
+				}
+				return candidateDigits === digitsOnly;
+			});
+			if (matchedRows.length === 0 && !rawRows.bypassActive && !isDemoUserLogin) {
 				return replyPreTenantPolicyFailure(
 					request,
 					reply,
 					"user-login:lookup-user-phone",
 				);
 			}
-			if (lookup.rows.length > 1) {
+			if (matchedRows.length > 1) {
 				return reply.code(409).send({
 					error: "AmbiguousAccount",
 					message:
 						"К этому номеру привязано несколько учётных записей. Войдите по email или идентификатору клиники.",
 				});
 			}
-			user = lookup.rows[0] ?? null;
+			user = matchedRows[0] ?? null;
 		} else if (isUuid) {
 			// 2. Поиск по UUID организации
 			const lookup = await readUnderBypass((tx) =>

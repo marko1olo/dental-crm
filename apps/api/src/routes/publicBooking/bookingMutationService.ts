@@ -5,6 +5,7 @@ import {
 	appointments,
 	chairs,
 	idempotencyKeys,
+	organizations,
 	patientArchiveReasonsAndBlacklists,
 	patientConsents,
 	patients,
@@ -22,8 +23,8 @@ import {
 	nameKey,
 } from "../../services/patients/duplicateDetection.js";
 import { FREED_APPOINTMENT_STATUSES } from "../appointmentErrors.js";
-import { normalizePhone } from "@dental/shared";
-import { normalizePhoneDigits } from "./slotAvailabilityEngine.js";
+import { normalizePortalPhoneToE164 } from "../portal/portalAuthStore.js";
+import { normalizePhoneDigits as normalizeFullPhoneDigits } from "./smsVerificationAndSpamGate.js";
 import { markOverlappingOffersFilledExternallyInTx } from "../../services/revenue/gapFiller/gapFillerWaveService.js";
 
 const logger = createApiLogger("bookingMutationService");
@@ -88,7 +89,7 @@ export async function executeBookingTransaction(
 	} = params;
 
 	// 0. DB-backed idempotency replay with strict payloadHash verification
-	const phoneDigits = normalizePhoneDigits(patientPhone);
+	const phoneDigits = normalizeFullPhoneDigits(patientPhone);
 	const requestPayloadHash = computePayloadHash({
 		doctorId,
 		startsAt: startDate.toISOString(),
@@ -341,6 +342,17 @@ export async function executeBookingTransaction(
 	}
 
 	// 2. Identify and lock/create patient
+	const [orgCountryRow] = await tx
+		.select({ countryCode: organizations.countryCode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const orgCountryCode = orgCountryRow?.countryCode?.trim() || "RU";
+	const incomingPhoneE164 = normalizePortalPhoneToE164(patientPhone, orgCountryCode);
+	const incomingFullDigits = incomingPhoneE164
+		? incomingPhoneE164.replace(/\D/g, "")
+		: phoneDigits;
+
 	let patientId = params.patientId;
 	let patientStatus: string | undefined;
 
@@ -355,11 +367,16 @@ export async function executeBookingTransaction(
 				),
 			)
 			.limit(1);
-		const existingDigits = p?.phone ? normalizePhoneDigits(p.phone) : "";
-		const incomingLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
-		const existingLast10 = existingDigits.length >= 10 ? existingDigits.slice(-10) : existingDigits;
+		const existingPhoneE164 = p?.phone
+			? normalizePortalPhoneToE164(p.phone, orgCountryCode)
+			: null;
+		const existingDigits = p?.phone ? normalizeFullPhoneDigits(p.phone) : "";
 		const phoneMatches =
-			!incomingLast10 || !existingLast10 || incomingLast10 === existingLast10;
+			!incomingFullDigits ||
+			!existingDigits ||
+			(incomingPhoneE164 && existingPhoneE164
+				? incomingPhoneE164 === existingPhoneE164
+				: incomingFullDigits === existingDigits);
 		if (p && phoneMatches) {
 			patientStatus = p.status;
 		} else {
@@ -369,8 +386,13 @@ export async function executeBookingTransaction(
 
 	if (!patientId && patientPhone.trim().length >= 5) {
 		const incomingNameNormalized = patientName.trim().toLowerCase();
-		const fullIncomingDigits = normalizePhoneDigits(patientPhone);
-		const last10 = fullIncomingDigits.length >= 10 ? fullIncomingDigits.slice(-10) : "";
+		const allowLegacyRuTail = Boolean(
+			incomingPhoneE164?.startsWith("+7") || !patientPhone.trim().startsWith("+"),
+		);
+		const last10 =
+			allowLegacyRuTail && incomingFullDigits.length >= 10
+				? incomingFullDigits.slice(-10)
+				: "";
 		const candidates = await tx
 			.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone, status: patients.status })
 			.from(patients)
@@ -379,16 +401,22 @@ export async function executeBookingTransaction(
 					eq(patients.organizationId, organizationId),
 					or(
 						eq(patients.phone, patientPhone),
-						...(fullIncomingDigits.length >= 5 ? [eq(patients.phone, fullIncomingDigits)] : []),
+						...(incomingPhoneE164 ? [eq(patients.phone, incomingPhoneE164)] : []),
+						...(incomingFullDigits.length >= 5 ? [eq(patients.phone, incomingFullDigits)] : []),
 						...(last10 ? [ilike(patients.phone, `%${last10}%`)] : []),
 					),
 				),
 			)
-			.limit(10);
+			.limit(25);
 
 		const exactPhoneMatches = candidates.filter((candidate) => {
-			const candidateDigits = normalizePhoneDigits(candidate.phone ?? "");
-			return candidateDigits.length >= 5 && candidateDigits === fullIncomingDigits;
+			if (!candidate.phone) return false;
+			const candidateE164 = normalizePortalPhoneToE164(candidate.phone, orgCountryCode);
+			if (incomingPhoneE164 && candidateE164) {
+				return candidateE164 === incomingPhoneE164;
+			}
+			const candidateDigits = normalizeFullPhoneDigits(candidate.phone);
+			return candidateDigits.length >= 5 && candidateDigits === incomingFullDigits;
 		});
 		// Family-shared phone safety: match existing patient only when BOTH exact phone AND fullName match
 		// so a mother booking a child under her phone never merges into her own card.
@@ -461,7 +489,7 @@ export async function executeBookingTransaction(
 			.values({
 				organizationId,
 				fullName: patientName,
-				phone: phoneDigits.length >= 5 ? (normalizePhone(patientPhone) ?? patientPhone) : null,
+				phone: phoneDigits.length >= 5 ? (incomingPhoneE164 ?? patientPhone) : null,
 				status: "active",
 				administrativeProfile: {
 					leadSource: effectiveSource,

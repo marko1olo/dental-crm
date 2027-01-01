@@ -33,7 +33,11 @@ import {
 import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
-import { extractPortalPatient, findUniquePatientByPhone } from "../portal/portalAuthStore.js";
+import {
+	extractPortalPatient,
+	findUniquePatientByPhone,
+	getPortalPhoneLookupKey,
+} from "../portal/portalAuthStore.js";
 import { readPortalOtpPolicy } from "../portal/portalUtils.js";
 import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "../portal/types.js";
 import { calculateAvailableSlots } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
@@ -291,10 +295,10 @@ export async function registerTelegramWebAppSessionRoutes(
 					typeof rawBody === "object" &&
 					"phone" in rawBody &&
 					typeof rawBody.phone === "string"
-						? rawBody.phone.trim().replace(/\D/g, "")
+						? rawBody.phone.trim()
 						: "";
-				const phoneSuffix = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone || "no-phone";
-				return `tg-webapp-session|${ip}|${phoneSuffix}`;
+				const phoneKey = getPortalPhoneLookupKey(rawPhone) || "no-phone";
+				return `tg-webapp-session|${ip}|${phoneKey}`;
 			},
 		},
 		handler: async ({ request, reply }) => {

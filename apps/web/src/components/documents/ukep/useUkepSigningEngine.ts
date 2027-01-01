@@ -241,9 +241,13 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 				cachedStaff && typeof cachedStaff === "object" && "fullName" in cachedStaff && typeof cachedStaff.fullName === "string"
 					? cachedStaff.fullName.trim()
 					: "";
+			const cachedStaffRole =
+				cachedStaff && typeof cachedStaff === "object" && "role" in cachedStaff && typeof cachedStaff.role === "string"
+					? cachedStaff.role.trim()
+					: "";
 			const staffName = selectedCert?.subjectName?.trim() || cachedStaffName;
 			const signedAt = new Date().toISOString();
-			const signatureLabel = staffName ? `ПЭП врача: ${staffName}` : "ПЭП врача";
+			const signatureLabel = staffName ? `ПЭП сотрудника: ${staffName}` : "ПЭП сотрудника";
 			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>${encodeURIComponent(signatureLabel)}</text></svg>`;
 
 			await postPepDocumentSignature(selectedDoc.id, {
@@ -253,7 +257,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 				recipientFullName: selectedDoc.patientFullName?.trim() || "",
 				recipientRole: "пациент",
 				staffFullName: staffName,
-				staffRole: "врач",
+				...(cachedStaffRole ? { staffRole: cachedStaffRole } : {}),
 			});
 
 			setDocuments((prev) =>
@@ -263,12 +267,12 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 								...doc,
 								status: "signed_pep",
 								signedAt,
-								signerFullName: staffName ? `${staffName} (ПЭП врача)` : "ПЭП врача",
+								signerFullName: staffName ? `${staffName} (ПЭП)` : "ПЭП",
 						  }
 						: doc,
 				),
 			);
-			setStatusMessage(`Документ «${selectedDoc.title}» заверен простой электронной подписью (ПЭП) врача`);
+			setStatusMessage(`Документ «${selectedDoc.title}» заверен простой электронной подписью (ПЭП)`);
 		} catch (err) {
 			const fallbackMsg = err instanceof Error ? err.message : String(err);
 			setErrorMessage(fallbackMsg || "Ошибка подписания документа ПЭП");

@@ -419,7 +419,7 @@ export function createNpsDetractorAlert(params: {
 		assignedRole: "chief_doctor",
 	};
 
-	const safeTelHref = sanitizeTelHref(patientPhone);
+	const safeTelHref = sanitizeTelHref(patientPhone, "RU");
 	const phoneLineHtml = safeTelHref
 		? `<a href="${escapeHtml(safeTelHref)}">${escapeHtml(patientPhone)}</a>`
 		: escapeHtml(patientPhone);

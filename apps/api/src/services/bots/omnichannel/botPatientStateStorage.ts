@@ -7,8 +7,10 @@ import {
 	crmLeads,
 	denteTelegramChatLinks,
 	messengerInboundEvents,
+	organizations,
 	patients,
 } from "../../../db/schema.js";
+import { normalizePortalPhoneToE164 } from "../../../routes/portal/portalAuthStore.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { formatBotChannelLabel, formatBotChannelPlaceholderName } from "../channelLabels.js";
@@ -120,30 +122,69 @@ export class BotPatientStateStorage {
 					}
 				}
 
-				// Шаг 2.4: Если не найден по связкам — для WhatsApp ищем по телефону, для остальных — по тегу в notes
+				// Шаг 2.4: Если не найден по связкам — для WhatsApp ищем строго по полному E.164, для остальных — по тегу в notes
 				if (!savedPatientId) {
-						const escapedSenderPattern = `%${escapeLikePattern(`${msg.channel}:${msg.senderId}`)}%`;
+					const escapedSenderPattern = `%${escapeLikePattern(`${msg.channel}:${msg.senderId}`)}%`;
+					let matchedPatient: { id: string; fullName: string } | undefined;
+					if (isPhoneChannel && phoneDigits.length >= 7) {
+						const [orgRow] = await tx
+							.select({ countryCode: organizations.countryCode })
+							.from(organizations)
+							.where(eq(organizations.id, msg.organizationId))
+							.limit(1);
+						const orgCountryCode = orgRow?.countryCode?.trim() || "RU";
+						const rawWaPhone = msg.senderId.trim().startsWith("+")
+							? msg.senderId.trim()
+							: `+${phoneDigits}`;
+						const waE164 = normalizePortalPhoneToE164(rawWaPhone, orgCountryCode) ?? `+${phoneDigits}`;
+						const waDigits = waE164.replace(/\D/g, "");
+						const allowLegacyRuTail = waE164.startsWith("+7") && waDigits.length === 11;
+						const candidates = await tx
+							.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
+							.from(patients)
+							.where(
+								and(
+									eq(patients.organizationId, msg.organizationId),
+									or(
+										eq(patients.phone, waE164),
+										sql`regexp_replace(coalesce(${patients.phone}, ''), '\\D', '', 'g') = ${waDigits}`,
+										...(allowLegacyRuTail
+											? [
+													sql`${patients.phone} ILIKE ${`%${escapeLikePattern(waDigits.slice(-10))}%`} ESCAPE '\\'`,
+												]
+											: []),
+									),
+								),
+							)
+							.orderBy(
+								sql`CASE WHEN ${patients.phone} = ${waE164} THEN 0 WHEN regexp_replace(coalesce(${patients.phone}, ''), '\\D', '', 'g') = ${waDigits} THEN 1 ELSE 2 END`,
+							)
+							.limit(25);
+						matchedPatient = candidates.find(
+							(c) => normalizePortalPhoneToE164(c.phone, orgCountryCode) === waE164,
+						);
+					} else {
 						const existingPatients = await tx
 							.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
 							.from(patients)
 							.where(
 								and(
 									eq(patients.organizationId, msg.organizationId),
-								isPhoneChannel && phoneDigits.length >= 10
-									? sql`${patients.phone} ILIKE ${`%${escapeLikePattern(phoneDigits.slice(-10))}%`} ESCAPE '\\'`
-									: sql`${patients.notes} ILIKE ${escapedSenderPattern} ESCAPE '\\'`,
+									sql`${patients.notes} ILIKE ${escapedSenderPattern} ESCAPE '\\'`,
 								),
 							)
 							.limit(1);
+						matchedPatient = existingPatients[0];
+					}
 
-						if (existingPatients.length > 0 && existingPatients[0]) {
-							savedPatientId = existingPatients[0].id;
-							savedPatientName = existingPatients[0].fullName;
-						} else {
-							// RT-6 / 08P #4 triage: do NOT auto-create phantom patient cards from unverified bot webhooks.
-							// Unknown senders remain unlinked in `messengerInboundEvents` (`patientId = null`) until operator links them.
-							savedPatientId = null;
-						}
+					if (matchedPatient) {
+						savedPatientId = matchedPatient.id;
+						savedPatientName = matchedPatient.fullName;
+					} else {
+						// RT-6 / 08P #4 triage: do NOT auto-create phantom patient cards from unverified bot webhooks.
+						// Unknown senders remain unlinked in `messengerInboundEvents` (`patientId = null`) until operator links them.
+						savedPatientId = null;
+					}
 				}
 
 				// Если событие было вставлено, связываем его с найденным/созданным пациентом

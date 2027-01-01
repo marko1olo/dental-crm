@@ -166,8 +166,8 @@ export function cleanDicomName(raw: string | null | undefined): string {
 	// Удаляем постфиксы исследований в скобках, например "(CT)", "(3D)", "[OPG]"
 	name = name.replace(/[\(\[][^()\[\]]*[\)\]]/g, " ");
 
-	// Очищаем от спецсимволов, оставляя только буквы, дефисы и пробелы
-	name = name.replace(/[^a-zA-Zа-яА-ЯёЁ0-9\s-]/g, " ");
+	// Очищаем от спецсимволов, оставляя все буквы Unicode (вкл. қ/ң/ä/ö/ß/é), цифры, дефисы и пробелы
+	name = name.replace(/[^\p{L}\p{N}\s-]/gu, " ");
 	return name.replace(/\s+/g, " ").trim();
 }
 

@@ -32,6 +32,7 @@ import { resolveOperationalVaultSecret } from "../../settings/clinicSecretVaultS
 
 const MAX_TKS_RESPONSE_BYTES = 1024 * 1024;
 import { MedLegalDomainError } from "../signingEngine/types.js";
+import { readExplicitIdentityDocTypeCode } from "./taxDeductionPayer.pure.js";
 import type { TaxTksExportResult } from "./taxDeductionTypes.js";
 import {
 	buildFnsPayloadForSubmission,
@@ -185,6 +186,26 @@ export async function exportTaxSubmissionTksZipOffTx(
 			: adminProfile && typeof adminProfile.identityDocument === "string"
 				? adminProfile.identityDocument
 				: null;
+	const payerIdentityDocumentType =
+		typeof basis.payerIdentityDocumentType === "string" &&
+		basis.payerIdentityDocumentType.trim()
+			? basis.payerIdentityDocumentType.trim()
+			: typeof basis.payerIdentityDocument !== "string"
+				? readExplicitIdentityDocTypeCode(adminProfile, [
+						"identityDocumentType",
+						"identityDocTypeCode",
+						"docTypeCode",
+					])
+				: undefined;
+	const patientIdentityDocumentType =
+		typeof basis.patientIdentityDocumentType === "string" &&
+		basis.patientIdentityDocumentType.trim()
+			? basis.patientIdentityDocumentType.trim()
+			: readExplicitIdentityDocTypeCode(adminProfile, [
+					"identityDocumentType",
+					"identityDocTypeCode",
+					"docTypeCode",
+				]);
 
 	const xmlEncoding: "windows-1251" | "UTF-8" =
 		sub.xmlEncoding === "UTF-8" ? "UTF-8" : "windows-1251";
@@ -204,6 +225,7 @@ export async function exportTaxSubmissionTksZipOffTx(
 		payerInn: sub.payerInn,
 		payerBirthDate,
 		payerIdentityDocument,
+		payerIdentityDocumentType,
 		patientKinshipCode: kinship,
 		patientFullName: patient.fullName,
 		patientBirthDate: patient.birthDate ?? payerBirthDate,
@@ -215,6 +237,7 @@ export async function exportTaxSubmissionTksZipOffTx(
 			adminProfile && typeof adminProfile.identityDocument === "string"
 				? adminProfile.identityDocument
 				: null,
+		patientIdentityDocumentType,
 		code1Kopecks: Number(sub.code1Kopecks),
 		code2Kopecks: Number(sub.code2Kopecks),
 	});

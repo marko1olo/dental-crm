@@ -4,8 +4,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
-import { extractPortalPatient } from "./portalAuthStore.js";
+import { familyGroups, organizations, patientRelationships, patients } from "../../db/schema.js";
+import { extractPortalPatient, normalizePortalPhoneToE164 } from "./portalAuthStore.js";
 
 const addPortalFamilyMemberSchema = z
 	.object({
@@ -82,19 +82,43 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 			// СУЩЕСТВУЮЩЕЙ карты — только через администратора клиники; здесь
 			// создаётся исключительно новая карта нового члена семьи.
 			if (body.phone?.trim()) {
-				const digits = body.phone.replace(/\D/g, "");
-				if (digits.length >= 10) {
-					const suffix = digits.slice(-10);
-					const [existing] = await tx
-						.select({ id: patients.id })
+				const rawPhone = body.phone.trim();
+				const digits = rawPhone.replace(/\D/g, "");
+				if (digits.length >= 7) {
+					const [orgRow] = await tx
+						.select({ countryCode: organizations.countryCode })
+						.from(organizations)
+						.where(eq(organizations.id, auth.organizationId))
+						.limit(1);
+					const orgCountryCode = orgRow?.countryCode?.trim() || "RU";
+					const targetE164 = normalizePortalPhoneToE164(rawPhone, orgCountryCode);
+					const targetDigits = targetE164 ? targetE164.replace(/\D/g, "") : digits;
+					const suffix = targetDigits.length >= 10 ? targetDigits.slice(-10) : targetDigits;
+					const candidates = await tx
+						.select({ id: patients.id, phone: patients.phone })
 						.from(patients)
 						.where(
 							and(
 								eq(patients.organizationId, auth.organizationId),
-								sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`,
+								or(
+									eq(patients.phone, rawPhone),
+									...(targetE164 ? [eq(patients.phone, targetE164)] : []),
+									sql`regexp_replace(${patients.phone}, '\\D', '', 'g') = ${targetDigits}`,
+									sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`,
+								),
 							),
 						)
-						.limit(1);
+						.orderBy(
+							sql`CASE WHEN ${patients.phone} = ${targetE164 ?? rawPhone} THEN 0 WHEN regexp_replace(${patients.phone}, '\\D', '', 'g') = ${targetDigits} THEN 1 ELSE 2 END`,
+						)
+						.limit(25);
+					const existing = candidates.find((row) => {
+						if (!row.phone) return false;
+						if (targetE164) {
+							return normalizePortalPhoneToE164(row.phone, orgCountryCode) === targetE164;
+						}
+						return row.phone.replace(/\D/g, "") === digits;
+					});
 
 					if (existing && existing.id !== auth.patientId) {
 						reply.status(409);

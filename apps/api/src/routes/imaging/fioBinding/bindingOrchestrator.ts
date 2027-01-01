@@ -59,6 +59,7 @@ export interface PatientCandidatesWithChairContext {
 export interface CandidateEvaluationContext {
 	readonly activeChairPatientIds?: ReadonlySet<string> | undefined;
 	readonly filenameHints?: ImagingFilenameHints | null | undefined;
+	readonly defaultCountryCode?: string | null | undefined;
 }
 
 export const DICOM_CANDIDATE_NAME_LIMIT = 50;
@@ -445,8 +446,10 @@ export function evaluatePatientMatchCandidates(
 				isPatientInActiveChair,
 				filenamePatientName: filenameHints?.parsedFullName,
 				filenameBirthDate: filenameHints?.birthDate,
+				filenamePhoneE164: filenameHints?.phoneE164,
 				filenamePhoneLast10: filenameHints?.phoneLast10,
 				patientPhone: p.phone,
+				defaultCountryCode: evalContext?.defaultCountryCode,
 			},
 		);
 
@@ -708,6 +711,13 @@ export async function matchPatientForDicom(
 					options,
 				);
 
+		const [orgRow] = await tx
+			.select({ countryCode: schema.organizations.countryCode })
+			.from(schema.organizations)
+			.where(eq(schema.organizations.id, organizationId))
+			.limit(1);
+		const orgCountryCode = orgRow?.countryCode?.trim() || "RU";
+
 		const effectiveDisplayName =
 			cleanedName || options?.filenameHints?.parsedFullName || "";
 		return evaluatePatientMatchCandidates(
@@ -717,6 +727,7 @@ export async function matchPatientForDicom(
 			{
 				activeChairPatientIds: lookupResult.activeChairPatientIds,
 				filenameHints: options?.filenameHints ?? null,
+				defaultCountryCode: orgCountryCode,
 			},
 		);
 	};
