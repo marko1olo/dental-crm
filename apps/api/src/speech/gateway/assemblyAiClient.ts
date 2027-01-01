@@ -130,6 +130,7 @@ export function waitBetweenPolls(ms: number, signal?: AbortSignal): Promise<void
 			clearTimeout(timer);
 			resolve();
 		}, ms);
+		if (typeof timer.unref === "function") timer.unref();
 		signal?.addEventListener("abort", onAbort, { once: true });
 	});
 }

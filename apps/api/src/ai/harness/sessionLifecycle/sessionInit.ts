@@ -35,7 +35,7 @@ import {
 	injectInitialSummaryIfNeeded,
 	isManualCompactCommand,
 } from "../resilience/index.js";
-import { buildSplitAgentSystemPrompt } from "../systemPromptBuilder.js";
+import { buildAgentDynamicContext } from "../systemPromptBuilder.js";
 import { ToolDispatcher } from "../toolDispatcher.js";
 import { routeClinicalTask } from "../../clinicalModelRouter.js";
 import { isDecisionsPreGateEnabled } from "../../router/decisionsWorkflows.js";
@@ -182,7 +182,7 @@ export async function initializeHarnessSession(
 	// KV-cache contract: 1st system message is strictly byte-identical compactStaticPrefix.
 	// Dynamic patient/visit/notation/locale/C1-C4 context is injected as <turn_context> into the last user message (never a 2nd system message).
 	const frozenStaticPrefix = buildCompactStaticPrefix(runtimeMode);
-	const splitPrompt = buildSplitAgentSystemPrompt(
+	const rawDynamicContext = buildAgentDynamicContext(
 		runtimeMode,
 		effectiveToolContext,
 		activePlan,
@@ -199,8 +199,8 @@ export async function initializeHarnessSession(
 		c1c4DynamicIndexSection,
 	);
 	const effectiveDynamicPrompt = privacySession
-		? privacySession.sanitizeText(splitPrompt.dynamicContext)
-		: splitPrompt.dynamicContext;
+		? privacySession.sanitizeText(rawDynamicContext)
+		: rawDynamicContext;
 
 	const effectiveMessages = privacySession
 		? messages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
@@ -283,10 +283,14 @@ export async function initializeHarnessSession(
 			currentSummary = manualCompact.summary;
 		}
 
-		// Explicit `/compact` command returns an immediate Russian report without wasting an extra LLM chat turn
+		// Explicit `/compact` command returns an immediate report without wasting an extra LLM chat turn
 		if (isSlashCompactOnly) {
+			const sessionLocale = effectiveToolContext.responseLocale?.trim() || undefined;
+			const formattedTokensSaved = new Intl.NumberFormat(sessionLocale).format(
+				manualCompact.tokensSaved,
+			);
 			const compactReportText = manualCompact.compacted
-				? `Диалог сжат: сохранены зубы FDI, суммы, план и открытые шаги (сэкономлено ${manualCompact.tokensSaved.toLocaleString("ru-RU")} токенов, заполнение окна ${manualCompact.contextFillPct}%).`
+				? `Диалог сжат: сохранены зубы FDI, суммы, план и открытые шаги (сэкономлено ${formattedTokensSaved} токенов, заполнение окна ${manualCompact.contextFillPct}%).`
 				: "История диалога пока короткая — сжатие не требуется, весь контекст уже в активном окне.";
 			const usageForManual: AgentHarnessTokenUsage = {
 				promptTokens: manualCompact.afterTokens,

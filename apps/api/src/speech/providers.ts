@@ -1,4 +1,26 @@
-import type { SpeechProvider } from "@dental/shared";
+import type { SpeechProvider, SpeechProviderStatus } from "@dental/shared";
+import { getActiveModelManifestV2 } from "../ai/modelManifestV2.js";
+import { getProviderKeyPoolSummary } from "./keyPool.js";
+import { getSealedSpeechGatewayToken } from "./speechGatewayResolver.js";
+
+function isSealedSpeechGatewayReady(): boolean {
+	const manifest = getActiveModelManifestV2();
+	const hasRelayUrl = Boolean(
+		process.env.DENTE_AI_GATEWAY_URL?.trim() || manifest.sealedRelayBaseUrl?.trim(),
+	);
+	return hasRelayUrl && getSealedSpeechGatewayToken() !== null;
+}
+
+function resolveCatalogProviderStatus(id: SpeechProvider["id"]): SpeechProviderStatus {
+	if (id === "browser_speech") {
+		return "usable_without_key";
+	}
+	if (isSealedSpeechGatewayReady()) {
+		return "usable_without_key";
+	}
+	const keyPool = getProviderKeyPoolSummary(id);
+	return keyPool.configuredKeyCount > 0 ? "usable_without_key" : "needs_server_key";
+}
 
 export const speechProviders: SpeechProvider[] = [
 	{
@@ -12,82 +34,80 @@ export const speechProviders: SpeechProvider[] = [
 			"Потоковое распознавание со стоматологическим словарём",
 		],
 		strengths: [
-			"Двунаправленный WebSocket Bidi-стриминг без задержек",
-			"Встроенный стоматологический Speech Biasing словарь",
-			"Smart Transcription с фильтрацией запинок и нормализацией чисел",
-			"Zero-Downtime Key Pool Failover при исчерпании квот",
+			"Двунаправленное потоковое соединение без задержек",
+			"Встроенный стоматологический словарь подсказок",
+			"Фильтрация запинок и нормализация клинических чисел",
+			"Автоматическое переключение ключей при исчерпании квот",
 		],
 		limits: [
-			"Требуется ключ Google AI / Gemini API",
+			"Требуется серверный доступ к облачному шлюзу распознавания",
 			"Потоковая передача аудио PCM 16kHz/24kHz Mono",
 		],
-		costNote: "Тарификация Google Generative AI Live API по объёму аудиопотока.",
+		costNote: "Тарификация облачного потокового канала по объёму аудиопотока.",
 		setupSettingsCount: 2,
 		sourceUrl: "https://ai.google.dev/api/multimodal-live",
 	},
 	{
 		id: "google_speech",
-		title: "Google Gemini Live Audio",
+		title: "Основной облачный канал распознавания",
 		status: "needs_server_key",
 		mode: "server_upload",
 		recommendedFor: [
-			"Единый серверный канал распознавания по ключу Gemini / Google",
+			"Единый серверный канал распознавания по ключу клиники или шлюза",
 			"Резервный облачный поток с клинической терминологией",
 		],
 		strengths: [
-			"Поддержка ключей GEMINI_API_KEY / GOOGLE_API_KEY без отдельного аккаунта",
-			"Высокая точность русской медицинской речи",
+			"Поддержка ключей основного облачного провайдера без отдельного аккаунта",
+			"Высокая точность медицинской речи",
 		],
-		limits: ["Требует серверный ключ Gemini или Google Speech"],
-		costNote: "По тарифам Google AI / Cloud",
+		limits: ["Требует серверный доступ или ключ облачного канала"],
+		costNote: "По тарифам подключённого облачного провайдера.",
 		setupSettingsCount: 1,
 		sourceUrl: "https://ai.google.dev/gemini-api/docs/audio",
 	},
 	{
 		id: "groq_whisper",
-		title: "Groq Whisper",
+		title: "Быстрый облачный канал распознавания",
 		status: "needs_server_key",
 		mode: "server_upload",
 		recommendedFor: [
-			"Повседневный прием",
+			"Повседневный приём",
 			"Диктовка протоколов",
 			"Быстрый ответ",
 		],
 		strengths: [
-			"Сверхбыстрое распознавание",
-			"Высокая точность Whisper (OpenAI)",
-			"Поддерживает медицинскую терминологию",
+			"Высокая скорость пакетного распознавания",
+			"Поддержка медицинской терминологии",
 		],
 		limits: [
-			"Требуется ключ API Groq",
-			"Максимальный размер файла ограничен",
-			"Менее эффективно для длинных монологов",
+			"Требуется серверный ключ быстрого облачного канала",
+			"Максимальный размер файла ограничен (до 24 МБ)",
 		],
-		costNote: "Зависит от тарифов GroqCloud.",
+		costNote: "По тарифам подключённого облачного провайдера.",
 		setupSettingsCount: 1,
 		sourceUrl: "https://console.groq.com/docs/speech-to-text",
 	},
 	{
 		id: "openai_transcribe",
-		title: "OpenAI Transcribe",
+		title: "Высокоточный облачный канал распознавания",
 		status: "needs_server_key",
 		mode: "server_upload",
 		recommendedFor: [
-			"Высокоточная транскрибация длинных протоколов",
+			"Транскрибация длинных протоколов",
 			"Сложная ортопедическая и имплантологическая лексика",
 		],
 		strengths: [
 			"Устойчивое распознавание медицинской речи и терминов",
 			"Надёжный облачный резерв при исчерпании квот других шлюзов",
 		],
-		limits: ["Требуется ключ OPENAI_API_KEY"],
-		costNote: "По тарифам OpenAI Audio API.",
+		limits: ["Требуется серверный ключ провайдера"],
+		costNote: "По тарифам подключённого облачного провайдера.",
 		setupSettingsCount: 1,
 		sourceUrl: "https://platform.openai.com/docs/guides/speech-to-text",
 	},
 	{
 		id: "deepgram_streaming",
-		title: "Deepgram Nova Streaming",
+		title: "Низколатентный потоковый канал",
 		status: "needs_server_key",
 		mode: "server_streaming",
 		recommendedFor: [
@@ -98,8 +118,8 @@ export const speechProviders: SpeechProvider[] = [
 			"Потоковое распознавание с минимальной задержкой",
 			"Поддержка стоматологических ключевых слов",
 		],
-		limits: ["Требуется ключ DEEPGRAM_API_KEY"],
-		costNote: "По тарифам Deepgram API.",
+		limits: ["Требуется серверный ключ провайдера"],
+		costNote: "По тарифам подключённого облачного провайдера.",
 		setupSettingsCount: 1,
 		sourceUrl: "https://developers.deepgram.com/docs",
 	},
@@ -119,8 +139,8 @@ export const speechProviders: SpeechProvider[] = [
 		],
 		limits: [
 			"Качество зависит от браузера и микрофона устройства",
-			"Нет медицинской терминологии (стоматология)",
-			"На Apple (Safari) работает только с активным интернетом",
+			"Нет специализированной стоматологической терминологии",
+			"На некоторых ОС и браузерах требуется интернет",
 		],
 		costNote:
 			"Бесплатно для клиники и пациента; фактическая доступность зависит от ОС.",
@@ -128,3 +148,14 @@ export const speechProviders: SpeechProvider[] = [
 		sourceUrl: "https://developer.mozilla.org/docs/Web/API/Web_Speech_API",
 	},
 ];
+
+/**
+ * Возвращает каталог каналов распознавания с актуальным статусом, вычисленным
+ * из живого пула ключей и активного серверного манифеста (`modelManifestV2`).
+ */
+export function getSpeechProviders(): SpeechProvider[] {
+	return speechProviders.map((provider) => ({
+		...provider,
+		status: resolveCatalogProviderStatus(provider.id),
+	}));
+}

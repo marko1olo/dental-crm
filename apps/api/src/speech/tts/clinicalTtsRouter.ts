@@ -127,6 +127,7 @@ export interface ClinicalTtsRequestInput {
 	readonly text: string;
 	readonly voice?: ClinicalTtsVoiceId | string | undefined;
 	readonly lang?: string | undefined;
+	readonly clinicLocale?: string | undefined;
 	readonly speed?: number | undefined;
 	readonly maxChars?: number | undefined;
 	readonly privacyMode: AiPrivacyMode;
@@ -239,7 +240,9 @@ export async function synthesizeClinicalSpeech(
 	}
 
 	const voice = resolveClinicalGeminiVoice(input.voice);
-	const lang = (input.lang ?? "ru-RU").trim() || "ru-RU";
+	const lang =
+		(input.lang ?? input.clinicLocale ?? "").trim() ||
+		Intl.DateTimeFormat().resolvedOptions().locale;
 	const speed =
 		typeof input.speed === "number" && Number.isFinite(input.speed)
 			? Math.max(0.7, Math.min(1.5, input.speed))

@@ -348,6 +348,9 @@ async function parseGeminiBatchHttpResult(
 	}
 
 	const parsed = parseGeminiBatchResponse(candidateText, language);
+	const mergedWarnings = parsed.parseWarning
+		? [...warnings, parsed.parseWarning]
+		: warnings;
 	return {
 		text: parsed.text,
 		language: parsed.language,
@@ -357,7 +360,7 @@ async function parseGeminiBatchHttpResult(
 		words: parsed.words,
 		speakers: parsed.speakers,
 		confidence: parsed.confidence,
-		warnings,
+		warnings: mergedWarnings,
 		...(keyFingerprint ? { keyFingerprint } : {}),
 	};
 }
@@ -526,6 +529,7 @@ function parseGeminiBatchResponse(
 	words: GeminiWordTimestamp[];
 	speakers: string[];
 	confidence: number | null;
+	parseWarning?: string | undefined;
 } {
 	let jsonStr = rawText.trim();
 	if (jsonStr.startsWith("```")) {
@@ -666,6 +670,8 @@ function parseGeminiBatchResponse(
 			words: [],
 			speakers: Array.from(speakersSet),
 			confidence: null,
+			parseWarning:
+				"Ответ распознавания речи был обрезан или повреждён — текст восстановлен построчно без части таймкодов.",
 		};
 	}
 }

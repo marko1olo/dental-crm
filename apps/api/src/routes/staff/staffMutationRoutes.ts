@@ -10,7 +10,7 @@ import {
 	validateStaffInn,
 	validateStaffSnils,
 } from "@dental/shared";
-import { and, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -25,7 +25,9 @@ import {
 } from "../../db/settings/staffOffboardingSummary.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { setDoctorCommissionRateInDb } from "../../db/settings/staffQueries.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { CLINICAL_STAFF_ROLES } from "../../security/medicalSecrecyWarden.js";
 import { revokeStaffTelegramChatLinksInTx } from "../../telegram/chatLinks.js";
 import { asPlainRecord, assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import type { ExtendedHrProfileStorage } from "./types.js";
@@ -118,25 +120,14 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			}
 		}
 
-		// 4. Проверка дубликатов по всей организации и загрузка существующей записи в единой TX
-		const allStaff = await tx
-			.select({
-				id: schema.users.id,
-				fullName: schema.users.fullName,
-				snils: schema.users.snils,
-				email: schema.users.email,
-				phone: schema.users.phone,
-				uiPreferences: schema.users.uiPreferences,
-			})
-			.from(schema.users)
-			.where(
-				and(
-					eq(schema.users.organizationId, organizationId),
-					ne(schema.users.id, params.staffId),
-				),
-			)
-			.limit(500);
+		// 4. Сериализация операций смены владельца/активности (против гонки 2 владельцев -> 0 активных)
+		if (data.active === false || data.role !== undefined) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'owner_lifecycle')))`,
+			);
+		}
 
+		// 4.1. Загрузка и блокировка редактируемой записи сотрудника
 		const [existingUser] = await tx
 			.select()
 			.from(schema.users)
@@ -146,9 +137,94 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					eq(schema.users.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(schema.users.id))
+			.for("no key update")
 			.limit(1);
 
-		const staffCandidates: StaffMemberSearchCandidate[] = allStaff.map((u) => {
+		if (!existingUser) {
+			reply.code(404);
+			return {
+				error: "StaffNotFound",
+				message: "Сотрудник не найден в этой клинике.",
+			};
+		}
+
+		// 4.2. Проверка прав доступа до выдачи любых данных о дубликатах (anti-enumeration)
+		const existingUiPrefs = asPlainRecord(existingUser.uiPreferences);
+		const existingHr = extractHrProfile(existingUiPrefs);
+
+		const callerRole = principal.role;
+		const isSelf = callerUserId === params.staffId;
+		const hasStaffAuthority = canManageStaffAuthority(callerRole) || callerRole === "owner";
+
+		if (!isSelf && !hasStaffAuthority) {
+			reply.code(403);
+			return {
+				error: "Forbidden",
+				message: "Редактирование карточек других сотрудников доступно только Руководству клиники.",
+			};
+		}
+
+		// 4.3. Проверка дубликатов по всей организации через SQL WHERE (без .limit(500))
+		const candSnilsDigits = (data.snils ?? "").replace(/\D/g, "");
+		const candInnDigits = (data.inn ?? "").replace(/\D/g, "");
+		const candEmailNorm = (data.email ?? "").trim().toLowerCase();
+		const candPhoneRaw = (data.phone ?? "").trim();
+		const candPhoneDigits = candPhoneRaw.replace(/\D/g, "");
+		const candIsIntlPhone =
+			candPhoneRaw.startsWith("+") && !candPhoneRaw.startsWith("+7");
+
+		const duplicateClauses: SQL[] = [];
+		if (candSnilsDigits.length === 11) {
+			duplicateClauses.push(
+				sql`regexp_replace(COALESCE(${schema.users.snils}, ''), '\\D', '', 'g') = ${candSnilsDigits}`,
+			);
+		}
+		if (candInnDigits.length === 10 || candInnDigits.length === 12) {
+			duplicateClauses.push(
+				sql`regexp_replace(COALESCE(${schema.users.uiPreferences}->'hrProfile'->>'inn', ''), '\\D', '', 'g') = ${candInnDigits}`,
+			);
+		}
+		if (candEmailNorm.length > 3) {
+			duplicateClauses.push(
+				sql`lower(btrim(COALESCE(${schema.users.email}, ''))) = ${candEmailNorm}`,
+			);
+		}
+		if (candPhoneDigits.length >= 10) {
+			if (candIsIntlPhone) {
+				duplicateClauses.push(
+					sql`regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g') = ${candPhoneDigits}`,
+				);
+			} else {
+				const tail10 = candPhoneDigits.slice(-10);
+				duplicateClauses.push(
+					sql`right(regexp_replace(COALESCE(${schema.users.phone}, ''), '\\D', '', 'g'), 10) = ${tail10}`,
+				);
+			}
+		}
+
+		const matchingStaff =
+			duplicateClauses.length > 0
+				? await tx
+						.select({
+							id: schema.users.id,
+							fullName: schema.users.fullName,
+							snils: schema.users.snils,
+							email: schema.users.email,
+							phone: schema.users.phone,
+							uiPreferences: schema.users.uiPreferences,
+						})
+						.from(schema.users)
+						.where(
+							and(
+								eq(schema.users.organizationId, organizationId),
+								ne(schema.users.id, params.staffId),
+								or(...duplicateClauses),
+							),
+						)
+				: [];
+
+		const staffCandidates: StaffMemberSearchCandidate[] = matchingStaff.map((u) => {
 			const hr = extractHrProfile(u.uiPreferences);
 			return {
 				id: u.id,
@@ -175,30 +251,6 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				error: "StaffDuplicateConflict",
 				message: duplicateConflict.message,
 				conflict: duplicateConflict,
-			};
-		}
-
-		if (!existingUser) {
-			reply.code(404);
-			return {
-				error: "StaffNotFound",
-				message: "Сотрудник не найден в этой клинике.",
-			};
-		}
-
-		// 6. Проверка прав доступа и предотвращение эскалации привилегий
-		const existingUiPrefs = asPlainRecord(existingUser.uiPreferences);
-		const existingHr = extractHrProfile(existingUiPrefs);
-
-		const callerRole = principal.role;
-		const isSelf = callerUserId === params.staffId;
-		const hasStaffAuthority = canManageStaffAuthority(callerRole) || callerRole === "owner";
-
-		if (!isSelf && !hasStaffAuthority) {
-			reply.code(403);
-			return {
-				error: "Forbidden",
-				message: "Редактирование карточек других сотрудников доступно только Руководству клиники.",
 			};
 		}
 
@@ -395,6 +447,8 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 						ne(schema.users.id, params.staffId),
 					),
 				)
+				.orderBy(asc(schema.users.id))
+				.for("no key update")
 				.limit(1);
 			if (otherActiveOwners.length === 0) {
 				reply.code(409);
@@ -411,8 +465,67 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			(data.canManageMoney !== undefined && Boolean(data.canManageMoney) !== Boolean(existingUser.canManageMoney)) ||
 			(data.canManageImports !== undefined && Boolean(data.canManageImports) !== Boolean(existingUser.canManageImports));
 
+		// Предварительная загрузка активной ставки врача и проверка перед любыми записями в users
+		const [existingComm] = await tx
+			.select()
+			.from(schema.doctorCommissions)
+			.where(
+				and(
+					eq(schema.doctorCommissions.organizationId, organizationId),
+					or(
+						eq(schema.doctorCommissions.userId, params.staffId),
+						eq(schema.doctorCommissions.doctorId, params.staffId),
+					),
+					eq(schema.doctorCommissions.isActive, true),
+				),
+			)
+			.orderBy(
+				desc(schema.doctorCommissions.effectiveFrom),
+				desc(schema.doctorCommissions.createdAt),
+			)
+			.limit(1);
+
+		const hasCommissionMutationInput =
+			data.commissionPct !== undefined ||
+			data.materialCostDeductionPct !== undefined ||
+			data.labCostDeductionPct !== undefined;
+		let nextCommissionRatePctToPersist: number | null = null;
+		if (hasCommissionMutationInput) {
+			if (!existingComm && data.commissionPct === undefined) {
+				reply.code(400);
+				return {
+					error: "CommissionRateRequired",
+					message:
+						"Сначала укажите процент комиссии врача, прежде чем задавать вычет материалов или лаборатории.",
+				};
+			}
+			const rawExistingPct =
+				existingComm?.commissionPct ?? existingComm?.commissionPercent ?? null;
+			const parsedExistingPct =
+				rawExistingPct !== null && String(rawExistingPct).trim().length > 0
+					? Number(rawExistingPct)
+					: Number.NaN;
+			const resolvedPct =
+				data.commissionPct !== undefined ? data.commissionPct : parsedExistingPct;
+			if (!Number.isFinite(resolvedPct)) {
+				reply.code(400);
+				return {
+					error: "CommissionRateRequired",
+					message:
+						"Действующая ставка врача некорректна — укажите процент комиссии явно.",
+				};
+			}
+			nextCommissionRatePctToPersist = resolvedPct;
+		}
+
 		if (data.fullName !== undefined) userUpdates.fullName = data.fullName;
-		if (data.role !== undefined) userUpdates.role = data.role;
+		if (data.role !== undefined) {
+			userUpdates.role = data.role;
+			const normalizedNewRole = data.role.trim().toLowerCase();
+			if (normalizedNewRole !== "owner" && isRoleChanged) {
+				userUpdates.isMedicalWorker = CLINICAL_STAFF_ROLES.has(normalizedNewRole);
+			}
+		}
 		if (data.phone !== undefined) userUpdates.phone = data.phone;
 		if (data.email !== undefined) userUpdates.email = data.email;
 		if (data.active !== undefined) userUpdates.isActive = data.active;
@@ -438,75 +551,46 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				),
 			);
 
-		// Загрузка существующей комиссии врача для расчета дельт и аудита
-		const [existingComm] = await tx
-			.select()
-			.from(schema.doctorCommissions)
-			.where(
-				and(
-					eq(schema.doctorCommissions.organizationId, organizationId),
-					eq(schema.doctorCommissions.userId, params.staffId),
-				),
-			)
-			.limit(1);
+		// 9. Обновление комиссии врача через единый SSOT setDoctorCommissionRateInDb (сохраняет историю закрытых периодов)
+		const isCommissionFieldChanged =
+			(data.commissionPct !== undefined &&
+				(existingComm?.commissionPct == null ||
+					Number(existingComm.commissionPct) !== Number(data.commissionPct))) ||
+			(data.materialCostDeductionPct !== undefined &&
+				(existingComm?.materialCostDeductionPct == null ||
+					Number(existingComm.materialCostDeductionPct) !==
+						Number(data.materialCostDeductionPct))) ||
+			(data.labCostDeductionPct !== undefined &&
+				(existingComm?.labCostDeductionPct == null ||
+					Number(existingComm.labCostDeductionPct) !==
+						Number(data.labCostDeductionPct)));
 
-		// 9. Обновление комиссии врача в `doctorCommissions`
 		if (
-			data.commissionPct !== undefined ||
-			data.materialCostDeductionPct !== undefined ||
-			data.labCostDeductionPct !== undefined
+			hasCommissionMutationInput &&
+			nextCommissionRatePctToPersist !== null &&
+			(!existingComm || isCommissionFieldChanged)
 		) {
-			const commUpdates: Partial<typeof schema.doctorCommissions.$inferInsert> = {};
-			if (data.commissionPct !== undefined) {
-				commUpdates.commissionPct = String(data.commissionPct);
-				commUpdates.commissionPercent = String(data.commissionPct);
-			}
-			if (data.materialCostDeductionPct !== undefined) {
-				commUpdates.materialCostDeductionPct = String(
-					data.materialCostDeductionPct,
-				);
-			}
-			if (data.labCostDeductionPct !== undefined) {
-				commUpdates.labCostDeductionPct = String(data.labCostDeductionPct);
-			}
-
-			if (existingComm) {
-				await tx
-					.update(schema.doctorCommissions)
-					.set(commUpdates)
-					.where(
-						and(
-							eq(schema.doctorCommissions.organizationId, organizationId),
-							eq(schema.doctorCommissions.userId, params.staffId),
-						),
-					);
-			} else {
-				await tx.insert(schema.doctorCommissions).values({
-					organizationId,
-					userId: params.staffId,
-					doctorId: params.staffId,
-					commissionPct: (data.commissionPct ?? 0).toFixed(2),
-					commissionPercent: (data.commissionPct ?? 0).toFixed(2),
-					materialCostDeductionPct: (data.materialCostDeductionPct ?? 0).toFixed(2),
-					labCostDeductionPct: (data.labCostDeductionPct ?? 0).toFixed(2),
-					isActive: true,
-				});
-			}
+			await setDoctorCommissionRateInDb(
+				organizationId,
+				params.staffId,
+				nextCommissionRatePctToPersist,
+				{
+					...(data.materialCostDeductionPct !== undefined
+						? { materialCostDeductionPct: data.materialCostDeductionPct }
+						: {}),
+					...(data.labCostDeductionPct !== undefined
+						? { labCostDeductionPct: data.labCostDeductionPct }
+						: {}),
+				},
+				tx,
+			);
 		}
 
 		// 9.1. Обязательная запись в неизменяемый журнал audit_events [SEC-07]
 		const isSalaryOrCommissionChanged =
 			isBaseSalaryRubChanged ||
 			isBaseSalaryKopecksChanged ||
-			(data.commissionPct !== undefined &&
-				(existingComm?.commissionPct == null ||
-					Number(existingComm.commissionPct) !== Number(data.commissionPct))) ||
-			(data.materialCostDeductionPct !== undefined &&
-				(existingComm?.materialCostDeductionPct == null ||
-					Number(existingComm.materialCostDeductionPct) !== Number(data.materialCostDeductionPct))) ||
-			(data.labCostDeductionPct !== undefined &&
-				(existingComm?.labCostDeductionPct == null ||
-					Number(existingComm.labCostDeductionPct) !== Number(data.labCostDeductionPct)));
+			isCommissionFieldChanged;
 
 		if (isRoleChanged) {
 			await recordAuditWithMetaInTx(tx, organizationId, {
@@ -711,8 +795,16 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			.where(
 				and(
 					eq(schema.doctorCommissions.organizationId, organizationId),
-					eq(schema.doctorCommissions.userId, params.staffId),
+					or(
+						eq(schema.doctorCommissions.userId, params.staffId),
+						eq(schema.doctorCommissions.doctorId, params.staffId),
+					),
+					eq(schema.doctorCommissions.isActive, true),
 				),
+			)
+			.orderBy(
+				desc(schema.doctorCommissions.effectiveFrom),
+				desc(schema.doctorCommissions.createdAt),
 			)
 			.limit(1);
 

@@ -199,10 +199,15 @@ export interface RecordedHarnessToolCall {
 	stepOutcome?: AgentStepOutcome | undefined;
 }
 
-function formatIsoSlotInTz(iso: string, tz: string): string {
+function formatIsoSlotInTz(
+	iso: string,
+	tz: string,
+	locale?: string | undefined,
+): string {
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return iso;
-	return `${new Intl.DateTimeFormat("ru-RU", {
+	const resolvedLocale = locale?.trim() || undefined;
+	return `${new Intl.DateTimeFormat(resolvedLocale, {
 		timeZone: tz,
 		day: "2-digit",
 		month: "2-digit",
@@ -213,7 +218,11 @@ function formatIsoSlotInTz(iso: string, tz: string): string {
 	}).format(parsed)} (${tz})`;
 }
 
-function extractReportDetails(call: RecordedToolCallEntry, tz: string): string {
+function extractReportDetails(
+	call: RecordedToolCallEntry,
+	tz: string,
+	locale?: string | undefined,
+): string {
 	const rec = isPlainRecord(call.result) ? call.result : undefined;
 	const parts: string[] = [];
 
@@ -249,7 +258,7 @@ function extractReportDetails(call: RecordedToolCallEntry, tz: string): string {
 	}
 
 	if (typeof rec?.startTime === "string" && rec.startTime.trim()) {
-		parts.push(`время ${formatIsoSlotInTz(rec.startTime, tz)}`);
+		parts.push(`время ${formatIsoSlotInTz(rec.startTime, tz, locale)}`);
 	}
 
 	const summaryMsg =
@@ -274,6 +283,7 @@ export function buildDeterministicActionReport(
 		readonly iterations?: number | undefined;
 		readonly maxIterations?: number | undefined;
 		readonly clinicTimezone?: string | undefined;
+		readonly locale?: string | undefined;
 		readonly extraNote?: string | undefined;
 	},
 ): string {
@@ -285,7 +295,7 @@ export function buildDeterministicActionReport(
 	for (const call of recordedToolCalls) {
 		const title = getToolDescriptionRu(call.tool);
 		const rec = isPlainRecord(call.result) ? call.result : undefined;
-		const details = extractReportDetails(call, tz);
+		const details = extractReportDetails(call, tz, options.locale);
 		const line = details ? `- ${title}: ${details}` : `- ${title}`;
 
 		if (rec?.status === "confirmation_required") {

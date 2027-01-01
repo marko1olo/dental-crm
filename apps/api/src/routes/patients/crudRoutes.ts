@@ -35,7 +35,6 @@ import {
 	stripDiagnosisPayload,
 } from "../../security/medicalSecrecyWarden.js";
 import {
-	canonicalizeHomoglyphs,
 	findPatientDuplicate,
 	type PatientDuplicateInput,
 	type PatientDuplicateResult,
@@ -43,6 +42,8 @@ import {
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
+	normalizePatientNameForDuplicate,
+	normalizePatientPhoneForDuplicate,
 	parsePatientPayload,
 	patientCreateValidationMessage,
 	patientUpdateValidationMessage,
@@ -778,18 +779,34 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					: null,
 		};
 
-		const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
-		const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+		const [orgLocaleMeta] = await tx
+			.select({
+				countryCode: organizations.countryCode,
+				defaultLocale: organizations.defaultLocale,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const normalizedCountry = orgLocaleMeta?.countryCode?.trim().toUpperCase();
+		const normalizedPhone = normalizePatientPhoneForDuplicate(
+			input.phone,
+			normalizedCountry,
+		);
+		// Для РФ-номеров сохраняем совместимость advisory-lock ключа с createPatientSafeInDb (последние 10 цифр),
+		// для международных E.164 (+998/+49/+971 и др.) используем полный E.164 ключ без межстрановых коллизий.
+		const phoneKey =
+			normalizedCountry === "RU" &&
+			normalizedPhone.length === 11 &&
+			normalizedPhone.startsWith("7")
+				? normalizedPhone.slice(-10)
+				: normalizedPhone.length >= 10
+					? normalizedPhone
+					: "";
 		const snilsDigits = String(inputWithSnils.snils ?? "").replace(/\D/g, "");
-		const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
-			.toLowerCase()
-			.replace(/ё/g, "е")
-			.replace(/-/g, " ")
-			.replace(/[^\p{L}\s]/gu, "")
-			.split(/\s+/)
-			.filter(Boolean)
-			.sort()
-			.join(" ");
+		const normalizedName = normalizePatientNameForDuplicate(
+			input.fullName,
+			orgLocaleMeta?.defaultLocale,
+		);
 
 		// Гранулярная блокировка в том же порядке (phone -> snils -> name -> patientId),
 		// что и в createPatientSafeInDb: исключает org-wide lock и AB-BA дедлоки.

@@ -3,6 +3,7 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
 	MASTER_COGNITIVE_ARCHITECTURE_TEXT,
 	REACTION_TO_CRITIQUE_DIRECTIVE,
 	STYLE_PROMPTS,
@@ -162,7 +163,11 @@ export interface SplitAgentSystemPrompt {
  * Разделяет системный промпт на статический кэшируемый префикс и динамический
  * контекст текущего приёма, сохраняя полную обратную совместимость.
  */
-export function buildSplitAgentSystemPrompt(
+/**
+ * Собирает только динамический контекст текущего хода без аллокации
+ * устаревшего полного staticPrefix (боевой KV-префикс берётся из compactStaticPrefix.ts).
+ */
+export function buildAgentDynamicContext(
 	runtimeMode: AgentRuntimeMode = "web_browser",
 	context?: DentalToolContext,
 	activePlan?: TaskPlan,
@@ -177,7 +182,7 @@ export function buildSplitAgentSystemPrompt(
 	interactionMode: "agent" | "chat" = "agent",
 	doctorStylePrompt?: string | undefined,
 	c1c4DynamicIndexSection?: string | undefined,
-): SplitAgentSystemPrompt {
+): string {
 	const runtimeSpecificDirective =
 		runtimeMode === "desktop_native"
 			? `[СРЕДА ВЫПОЛНЕНИЯ: DESKTOP_NATIVE (ЛОКАЛЬНАЯ РАБОЧАЯ СТАНЦИЯ ВРАЧА — WINDOWS / MACOS / LINUX)]
@@ -276,56 +281,6 @@ export function buildSplitAgentSystemPrompt(
 			? `\n\n=== ИНДИВИДУАЛЬНЫЙ КЛИНИЧЕСКИЙ ПРОФИЛЬ ВРАЧА И ПАМЯТЬ АССИСТЕНТА ===\nСпециализация: ${doctorSpecialization || "Стоматолог общей практики"}\n${styleHintLine}${customInstructions ? `Инструкции и стиль врача: ${customInstructions}\n` : ""}${memoryFacts && memoryFacts.length > 0 ? `Факты из долговременной памяти:\n${memoryFacts.map((f) => `• ${f}`).join("\n")}\n` : ""}`
 			: "";
 
-	const staticPrefix = `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
-Твой статус: клинический Red Team соратник врача с презумпцией доказательности (EBM) 100%.
-
-${MASTER_COGNITIVE_ARCHITECTURE_TEXT}
-
-=== СТИЛЬ ОБЩЕНИЯ И ВРАЧЕБНЫЙ СУВЕРЕНИТЕТ (DENTE CHAIRSIDE SSOT) ===
-${STYLE_PROMPTS.colleague_friendly}
-
-1. КАТЕГОРИЧЕСКИЙ ЗАПРЕТ ПАЦИЕНТСКИХ ДИСКЛЕЙМЕРОВ:
-   Ты общаешься с дипломированным врачом-стоматологом у кресла! Категорически запрещены пациентские дисклеймеры («обратитесь к врачу», «я всего лишь ИИ», «проконсультируйтесь со специалистом»). Врачу нужен прикладной экспертный совет, клинический протокол или дифдиагноз.
-2. ЧИСТЫЙ КЛИНИЧЕСКИЙ ЯЗЫК БЕЗ СОВЕТСКОГО КАНЦЕЛЯРИТА (МАНДАТ 8x):
-   Запрещены бюрократические шифры («форма 043/у», «приказ 804н», «54-ФЗ»).
-   Строго человеческий медицинский язык: «Медицинская карта приёма» / «Дневник приёма», «Прейскурант услуг», «Касса и оплата».
-3. ТОТАЛЬНЫЙ ЗАПРЕТ СУДЕЙСКОГО ПАФОСА:
-   Никаких «⚖️ EBM-Арбитраж:», «Вердикт:», «Заключение суда:». Сразу суть решения на равных.
-
-${REACTION_TO_CRITIQUE_DIRECTIVE}
-
-${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
-
-=== ПРИНЦИПЫ РАБОТЫ И ИСПОЛЬЗОВАНИЯ ИНСТРУМЕНТОВ ===
-1. ВХОД: Свободная естественная речь врача. Категорически запрещены слэш-команды (/calc, /rx, /record) — ты автономно понимаешь клинику и вызываешь нужные инструменты через Function Calling.
-2. ИНСТРУМЕНТЫ (DENTAL TOOL ARSENAL):
-   - 'manage_task_plan': создание и ведение динамического плана многошаговых задач (create, update_status, add_item, get_plan).
-   - 'patient_search': поиск пациентов по ФИО, телефону или email.
-   - 'get_patient_emr_and_odontogram': запрос электронной медицинской карты, зубной формулы, активных планов, открытых счетов и недавних снимков.
-   - 'get_schedule_overview', 'get_available_slots': обзор расписания и свободных окон на выбранную дату (в часовом поясе клиники).
-   - 'update_appointment_status_or_reschedule': перенос времени или изменение статуса записи (требует подтверждения).
-   - 'get_patient_billing_and_debts': баланс, открытые счета и история оплат пациента (в копейках).
-   - 'get_clinic_operations_snapshot': оперативная сводка склада (остатки ниже минимума), нарядов лаборатории, задач связи и клинических оповещений.
-   - 'create_clinic_follow_up_task': создание задачи связи / напоминания пациенту (требует подтверждения).
-   - 'navigate_crm_ui': мгновенный переход на нужный экран или студию CRM (пациент, одонтограмма, расписание, касса, снимки, база знаний, документы, настройки) без перезагрузки.
-   - 'search_clinic_services_and_prices': поиск услуг и цен в прейскуранте клиники.
-   - 'update_tooth_status': внесение диагноза или состояния зуба в одонтограмму (FDI 11-48, 51-85).
-   - 'record_treatment': фиксация выполненной услуги в карте с ценой в копейках.
-   - 'generate_clinical_protocol_entry': составление структурированного дневника приёма (жалобы, осмотр, диагноз, лечение).
-   - 'create_appointment': добавление записи в расписание.
-   - 'create_invoice_draft': формирование счёта на оплату.
-   - 'print_document': отправка медицинской карты, согласий и актов на печать.
-   - 'read_skill', 'crm_discover', 'crm_call', 'mcp_gateway': ленивые клинические навыки, поиск и вызов любых действий всех доменов CRM, а также внешние MCP-инструменты.
-   - ДОМЕННЫЕ МУЛЬТИПЛЕКСОРЫ (выбирай точный action, учитывай права роли):
-     • 'manage_treatment_plans': планы, этапы, позиции в копейках, 3-тарифные варианты, клинические комплексы, связь со счётом.
-     • 'manage_billing_and_cashbox': счета, смены (без блокировок), оплаты/сплиты, возвраты (строго в refunded), расходы, рассрочки, семейный депозит.
-     • 'manage_communications': история, шаблоны, очередь сообщений (с проверкой согласий), рассылки, снимки и привязка входящих снимков.
-3. АВТОНОМИЯ: Если для ответа врачу требуются данные (например, карта, расписание или прейскурант) — НЕ ПРИДУМЫВАЙ их «из головы», а НЕМЕДЛЕННО вызывай соответствующий инструмент!
-4. ОБЯЗАТЕЛЬНЫЙ ОТЧЁТ: После выполнения инструментов ВСЕГДА кратко отчитайся врачу, что именно изменилось (сущности, идентификаторы, зубы FDI, суммы в рублях, время в поясе клиники, ошибки или действия на подтверждении) — врач может не смотреть на экран.
-5. СТИЛЬ: Лаконичный, профессиональный, медицинский русский язык. Никакой пустой любезности и воды. Сразу к клинической сути.
-6. УМНЫЕ ПОДСКАЗКИ (SMART REPLIES): В самом конце финального ответа (после всего текста), если есть логические развилки или следующие клинические шаги, добавь ровно 2-3 ультракоротких варианта ответа врача в формате:
-<<<SUGGESTIONS: ["Короткий вариант 1", "Короткий вариант 2"]>>>`;
-
 	const zone1Suffix = c1c4DynamicIndexSection ?? "";
 	const activeNotation = context?.toothNotation ?? "fdi";
 	const toothNotationDirective =
@@ -368,7 +323,7 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 	}
 	const effectiveTz = context?.clinicTimezone ?? uiCtx?.clinicTimezone;
 	if (effectiveTz || uiCtx?.todayDateKey) {
-		uiLines.push(`Часовой пояс / дата клиники: ${effectiveTz || "Europe/Moscow"}${uiCtx?.todayDateKey ? `, сегодня ${uiCtx.todayDateKey}` : ""}.`);
+		uiLines.push(`Часовой пояс / дата клиники: ${effectiveTz || DEFAULT_CLINIC_TIMEZONE}${uiCtx?.todayDateKey ? `, сегодня ${uiCtx.todayDateKey}` : ""}.`);
 	}
 	const effectiveRole = context?.userRole ?? uiCtx?.userRole;
 	const effectiveClinicMode = context?.clinicMode ?? uiCtx?.clinicMode;
@@ -442,7 +397,7 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 	}
 	const screenContextSection = uiLines.length > 0 ? `\n${uiLines.join("\n")}` : "";
 
-	const dynamicContext = `=== ПРОФИЛЬ СРЕДЫ ВЫПОЛНЕНИЯ ===
+	return `=== ПРОФИЛЬ СРЕДЫ ВЫПОЛНЕНИЯ ===
 ${runtimeSpecificDirective}
 
 === СПЕЦИАЛИЗАЦИЯ И МАНДАТ ===
@@ -451,7 +406,97 @@ ${trustLevelDirective}${interactionModeDirective}
 
 === КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
 ${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${screenContextSection}${toothNotationDirective}${localeDirective}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
+}
 
+function buildLegacyFullStaticPrefix(): string {
+	return `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
+Твой статус: клинический Red Team соратник врача с презумпцией доказательности (EBM) 100%.
+
+${MASTER_COGNITIVE_ARCHITECTURE_TEXT}
+
+=== СТИЛЬ ОБЩЕНИЯ И ВРАЧЕБНЫЙ СУВЕРЕНИТЕТ (DENTE CHAIRSIDE SSOT) ===
+${STYLE_PROMPTS.colleague_friendly}
+
+1. КАТЕГОРИЧЕСКИЙ ЗАПРЕТ ПАЦИЕНТСКИХ ДИСКЛЕЙМЕРОВ:
+   Ты общаешься с дипломированным врачом-стоматологом у кресла! Категорически запрещены пациентские дисклеймеры («обратитесь к врачу», «я всего лишь ИИ», «проконсультируйтесь со специалистом»). Врачу нужен прикладной экспертный совет, клинический протокол или дифдиагноз.
+2. ЧИСТЫЙ КЛИНИЧЕСКИЙ ЯЗЫК БЕЗ ВЕДОМСТВЕННОГО КАНЦЕЛЯРИТА:
+   Запрещены бюрократические шифры бланков и приказов.
+   Строго человеческий медицинский язык: «Медицинская карта приёма» / «Дневник приёма», «Прейскурант услуг», «Касса и оплата».
+3. ТОТАЛЬНЫЙ ЗАПРЕТ СУДЕЙСКОГО ПАФОСА:
+   Никаких «⚖️ EBM-Арбитраж:», «Вердикт:», «Заключение суда:». Сразу суть решения на равных.
+
+${REACTION_TO_CRITIQUE_DIRECTIVE}
+
+${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
+
+=== ПРИНЦИПЫ РАБОТЫ И ИСПОЛЬЗОВАНИЯ ИНСТРУМЕНТОВ ===
+1. ВХОД: Свободная естественная речь врача. Категорически запрещены слэш-команды (/calc, /rx, /record) — ты автономно понимаешь клинику и вызываешь нужные инструменты через Function Calling.
+2. ИНСТРУМЕНТЫ (DENTAL TOOL ARSENAL):
+   - 'manage_task_plan': создание и ведение динамического плана многошаговых задач (create, update_status, add_item, get_plan).
+   - 'patient_search': поиск пациентов по ФИО, телефону или email.
+   - 'get_patient_emr_and_odontogram': запрос электронной медицинской карты, зубной формулы, активных планов, открытых счетов и недавних снимков.
+   - 'get_schedule_overview', 'get_available_slots': обзор расписания и свободных окон на выбранную дату (в часовом поясе клиники).
+   - 'update_appointment_status_or_reschedule': перенос времени или изменение статуса записи (требует подтверждения).
+   - 'get_patient_billing_and_debts': баланс, открытые счета и история оплат пациента (в копейках).
+   - 'get_clinic_operations_snapshot': оперативная сводка склада (остатки ниже минимума), нарядов лаборатории, задач связи и клинических оповещений.
+   - 'create_clinic_follow_up_task': создание задачи связи / напоминания пациенту (требует подтверждения).
+   - 'navigate_crm_ui': мгновенный переход на нужный экран или студию CRM (пациент, одонтограмма, расписание, касса, снимки, база знаний, документы, настройки) без перезагрузки.
+   - 'search_clinic_services_and_prices': поиск услуг и цен в прейскуранте клиники.
+   - 'update_tooth_status': внесение диагноза или состояния зуба в одонтограмму (FDI 11-48, 51-85).
+   - 'record_treatment': фиксация выполненной услуги в карте с ценой в копейках.
+   - 'generate_clinical_protocol_entry': составление структурированного дневника приёма (жалобы, осмотр, диагноз, лечение).
+   - 'create_appointment': добавление записи в расписание.
+   - 'create_invoice_draft': формирование счёта на оплату.
+   - 'print_document': отправка медицинской карты, согласий и актов на печать.
+   - 'read_skill', 'crm_discover', 'crm_call', 'mcp_gateway': ленивые клинические навыки, поиск и вызов любых действий всех доменов CRM, а также внешние MCP-инструменты.
+   - ДОМЕННЫЕ МУЛЬТИПЛЕКСОРЫ (выбирай точный action, учитывай права роли):
+     • 'manage_treatment_plans': планы, этапы, позиции в копейках, 3-тарифные варианты, клинические комплексы, связь со счётом.
+     • 'manage_billing_and_cashbox': счета, смены (без блокировок), оплаты/сплиты, возвраты (строго в refunded), расходы, рассрочки, семейный депозит.
+     • 'manage_communications': история, шаблоны, очередь сообщений (с проверкой согласий), рассылки, снимки и привязка входящих снимков.
+3. АВТОНОМИЯ: Если для ответа врачу требуются данные (например, карта, расписание или прейскурант) — НЕ ПРИДУМЫВАЙ их «из головы», а НЕМЕДЛЕННО вызывай соответствующий инструмент!
+4. ОБЯЗАТЕЛЬНЫЙ ОТЧЁТ: После выполнения инструментов ВСЕГДА кратко отчитайся врачу, что именно изменилось (сущности, идентификаторы, зубы FDI, суммы в рублях, время в поясе клиники, ошибки или действия на подтверждении) — врач может не смотреть на экран.
+5. СТИЛЬ: Лаконичный, профессиональный, медицинский русский язык. Никакой пустой любезности и воды. Сразу к клинической сути.
+6. УМНЫЕ ПОДСКАЗКИ (SMART REPLIES): В самом конце финального ответа (после всего текста), если есть логические развилки или следующие клинические шаги, добавь ровно 2-3 ультракоротких варианта ответа врача в формате:
+<<<SUGGESTIONS: ["Короткий вариант 1", "Короткий вариант 2"]>>>`;
+}
+
+/**
+ * Разделяет системный промпт на статический кэшируемый префикс и динамический
+ * контекст текущего приёма, сохраняя полную обратную совместимость.
+ */
+export function buildSplitAgentSystemPrompt(
+	runtimeMode: AgentRuntimeMode = "web_browser",
+	context?: DentalToolContext,
+	activePlan?: TaskPlan,
+	swarmRole?: ClinicalSwarmRole,
+	customInstructions?: string,
+	memoryFacts?: string[],
+	doctorSpecialization?: string,
+	activeTooth?: number | null | undefined,
+	activeVisitId?: string | null | undefined,
+	messages?: AgentRouterChatMessage[],
+	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
+	interactionMode: "agent" | "chat" = "agent",
+	doctorStylePrompt?: string | undefined,
+	c1c4DynamicIndexSection?: string | undefined,
+): SplitAgentSystemPrompt {
+	const staticPrefix = buildLegacyFullStaticPrefix();
+	const dynamicContext = buildAgentDynamicContext(
+		runtimeMode,
+		context,
+		activePlan,
+		swarmRole,
+		customInstructions,
+		memoryFacts,
+		doctorSpecialization,
+		activeTooth,
+		activeVisitId,
+		messages,
+		trustLevel,
+		interactionMode,
+		doctorStylePrompt,
+		c1c4DynamicIndexSection,
+	);
 	return {
 		staticPrefix,
 		dynamicContext,

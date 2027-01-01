@@ -476,6 +476,7 @@ export async function fetchWithProviderTimeout(
 		}
 	}
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	if (typeof timer.unref === "function") timer.unref();
 	const isMockedFetch = globalThis.fetch !== nativeGlobalFetch;
 	const dispatcher = isMockedFetch ? null : getProxyAgent();
 	const method = (init.method ?? "GET").toUpperCase();
@@ -555,7 +556,7 @@ export async function fetchWithProviderTimeout(
 			) ||
 				error.message.includes("undici"));
 
-		if (isNetworkError && !dispatcher && !isMockedFetch) {
+		if (isNetworkError && !dispatcher && !isMockedFetch && !externalSignal?.aborted) {
 			logger.info(
 				{ errorMsg: error.message },
 				"Direct connection failed. Attempting SOCKS5 SSH Tunnel fallback...",
@@ -617,7 +618,16 @@ export async function fetchWithProviderTimeout(
 
 				clearTimeout(timer);
 				const retryController = new AbortController();
+				const onRetryExternalAbort = () => retryController.abort(externalSignal?.reason);
+				if (externalSignal) {
+					if (externalSignal.aborted) {
+						retryController.abort(externalSignal.reason);
+					} else {
+						externalSignal.addEventListener("abort", onRetryExternalAbort, { once: true });
+					}
+				}
 				const retryTimer = setTimeout(() => retryController.abort(), timeoutMs);
+				if (typeof retryTimer.unref === "function") retryTimer.unref();
 
 				try {
 					const retryInit = await buildUndiciRequestInit(
@@ -632,6 +642,7 @@ export async function fetchWithProviderTimeout(
 					logger.error({ err: safeLogError(retryError) }, "SOCKS5 retry also failed");
 				} finally {
 					clearTimeout(retryTimer);
+					externalSignal?.removeEventListener("abort", onRetryExternalAbort);
 					void socksDispatcher.close().catch((closeErr) => {
 						logger.debug({ err: safeLogError(closeErr) }, "Failed to close SOCKS5 dispatcher");
 					});

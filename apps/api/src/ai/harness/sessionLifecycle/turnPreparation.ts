@@ -234,7 +234,8 @@ export async function prepareHarnessTurn(
 		state.previousRoutingModel !== null &&
 		routing.model !== state.previousRoutingModel
 	) {
-		const switchNotice = `Модель ${state.previousRoutingModel} временно недоступна (лимит провайдера). Автопереключение на резервную модель ${routing.model}.`;
+		const switchNotice =
+			"Основная модель временно недоступна (лимит провайдера). Ответ продолжает резервная модель.";
 		state.emitHarnessEvent?.({ type: "reasoning", text: switchNotice });
 		if (interactionMode === "chat") {
 			state.emitHarnessEvent?.({ type: "token", text: switchNotice });

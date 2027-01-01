@@ -16,7 +16,7 @@ import {
 	providerKeyCount,
 } from "../keyPool.js";
 import { getSpeechPolishPolicy } from "../polish.js";
-import { speechProviders } from "../providers.js";
+import { getSpeechProviders } from "../providers.js";
 import { getMaxChunkBytes, uniqueNonEmpty } from "./audioBufferUtils.js";
 import {
 	isLocalSpeechProvider,
@@ -361,25 +361,26 @@ export function getSpeechGatewayStatus(): SpeechGatewayStatus {
 
 export function getSpeechProviderRuntimeStatuses(): SpeechProviderRuntimeStatus[] {
 	const gateway = getSpeechGatewayStatus();
-	return speechProviders.map((provider) => {
+	return getSpeechProviders().map((provider) => {
 		const providerId = provider.id;
+		const isBrowserOnly = providerId === "browser_speech";
 		const keyPool = getProviderKeyPoolSummary(providerId);
 		const acceptedEnvVars = getProviderAcceptedKeyEnvVars(providerId);
 		const missingConfigEnvVars = providerConfigMissingEnvVars(providerId);
 		const connector = providerConnector(providerId);
 		const configured =
-			provider.status === "usable_without_key" ||
+			isBrowserOnly ||
 			(connector === "local_bridge" && providerConfigReady(providerId)) ||
 			(keyPool.configuredKeyCount > 0 && missingConfigEnvVars.length === 0);
 		const localBridgeCurrentlyReady =
 			connector === "local_bridge" &&
 			providerTranscriptionCurrentlyAvailable(providerId);
 		const canTranscribeChunks =
-			provider.status === "usable_without_key" ||
+			isBrowserOnly ||
 			(connector === "server_wired" && configured) ||
 			localBridgeCurrentlyReady;
 		const missingEnvVars =
-			provider.status === "usable_without_key"
+			isBrowserOnly
 				? []
 				: [
 						...(keyPool.configuredKeyCount > 0 || connector === "local_bridge"
@@ -430,7 +431,7 @@ export function getSpeechProviderRuntimeStatuses(): SpeechProviderRuntimeStatus[
 		}
 
 		const nextStep =
-			provider.status === "usable_without_key"
+			isBrowserOnly
 				? "Можно использовать сразу как быстрый ввод, но врач всё равно проверяет текст."
 				: connector === "local_bridge" && localBridgeCurrentlyReady
 					? `${providerLabels[providerId]}: локальный модуль готов; сервер может отправлять фрагменты без облачного распознавания.`

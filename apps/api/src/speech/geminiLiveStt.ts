@@ -6,6 +6,7 @@ import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	buildGeminiLiveSystemInstruction,
 } from "./dentalPrompt.js";
+import { parseBidiServerMessage } from "./geminiBidi/bidiConnectionManager.js";
 import {
 	getActiveDefaultGeminiBidiModel,
 	getActiveGeminiBidiModelCascade,
@@ -93,6 +94,7 @@ export type GeminiLiveSessionConfig = {
 	voiceName?: string | undefined;
 	systemInstructionText?: string | undefined;
 	maxRetryAttempts?: number | undefined;
+	sealedGatewayReconnectBaseMs?: number | undefined;
 	providerId?: ("google_speech" | "gemini_transcribe_live") | undefined;
 	wsFactory?:
 		| ((
@@ -175,105 +177,58 @@ export type GeminiLiveParsedServerMessage = {
 export function parseGeminiLiveServerMessage(
 	data: Data | string,
 ): GeminiLiveParsedServerMessage | null {
-	try {
-		const rawStr =
-			typeof data === "string"
-				? data
-				: Buffer.isBuffer(data)
-					? data.toString("utf8")
-					: Array.isArray(data)
-						? Buffer.concat(data).toString("utf8")
-						: Buffer.from(data).toString("utf8");
+	const validated = parseBidiServerMessage(data);
+	if (!validated) return null;
 
-		if (!rawStr.trim()) return null;
-		const payload = JSON.parse(rawStr);
-
-		if (payload.setupComplete !== undefined) {
-			return { isSetupComplete: true };
-		}
-
-		if (payload.error) {
-			return {
-				isSetupComplete: false,
-				error: {
-					code: Number(payload.error.code ?? 500),
-					message: String(payload.error.message ?? "Unknown Gemini Live error"),
-					status: payload.error.status ? String(payload.error.status) : undefined,
-				},
-			};
-		}
-
-		const serverContent = payload.serverContent;
-		if (serverContent) {
-			const isTurnComplete = Boolean(serverContent.turnComplete);
-
-			// 1. Check interimInputTranscription (realtime interim user transcription token)
-			if (
-				serverContent.interimInputTranscription &&
-				typeof serverContent.interimInputTranscription.text === "string"
-			) {
-				const text = serverContent.interimInputTranscription.text;
-				return {
-					isSetupComplete: false,
-					turnComplete: isTurnComplete,
-					transcript: {
-						text,
-						interim: true,
-						finalized: false,
-						isFinal: false,
-						turnComplete: isTurnComplete,
-						timestampMs: Date.now(),
-						raw: payload,
-					},
-				};
-			}
-
-			// 2. Check inputTranscription (finalized user transcription token)
-			if (
-				serverContent.inputTranscription &&
-				typeof serverContent.inputTranscription.text === "string"
-			) {
-				const text = serverContent.inputTranscription.text;
-				return {
-					isSetupComplete: false,
-					turnComplete: isTurnComplete,
-					transcript: {
-						text,
-						interim: false,
-						finalized: true,
-						isFinal: true,
-						turnComplete: isTurnComplete,
-						timestampMs: Date.now(),
-						raw: payload,
-					},
-				};
-			}
-
-			if (isTurnComplete) {
-				return {
-					isSetupComplete: false,
-					turnComplete: true,
-					transcript: {
-						text: "",
-						interim: false,
-						finalized: true,
-						isFinal: true,
-						turnComplete: true,
-						timestampMs: Date.now(),
-						raw: payload,
-					},
-				};
-			}
-		}
-
-		return null;
-	} catch (err) {
-		logger.debug(
-			{ err: safeLogError(err) },
-			"[GeminiLiveStt] Failed to parse Gemini Live server message",
-		);
-		return null;
+	if (validated.isSetupComplete) {
+		return { isSetupComplete: true };
 	}
+
+	if (validated.error) {
+		return {
+			isSetupComplete: false,
+			error: {
+				code: validated.error.code,
+				message: validated.error.message,
+				status: validated.error.status,
+			},
+		};
+	}
+
+	if (validated.transcript) {
+		const isFinal = validated.transcript.type === "final";
+		const isTurnComplete = Boolean(validated.turnComplete);
+		return {
+			isSetupComplete: false,
+			turnComplete: isTurnComplete,
+			transcript: {
+				text: validated.transcript.text,
+				interim: !isFinal,
+				finalized: isFinal,
+				isFinal,
+				turnComplete: isTurnComplete,
+				timestampMs: validated.transcript.timestampMs,
+				raw: validated.transcript.raw,
+			},
+		};
+	}
+
+	if (validated.turnComplete) {
+		return {
+			isSetupComplete: false,
+			turnComplete: true,
+			transcript: {
+				text: "",
+				interim: false,
+				finalized: true,
+				isFinal: true,
+				turnComplete: true,
+				timestampMs: Date.now(),
+			},
+		};
+	}
+
+	return null;
 }
 
 export class GeminiLiveSession extends EventEmitter {
@@ -288,6 +243,7 @@ export class GeminiLiveSession extends EventEmitter {
 	private fullFinalizedText = "";
 	private currentInterimText = "";
 	private reconnectAttempts = 0;
+	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private readonly maxRetries: number;
 	private finishDeferred: {
 		resolve: (text: string) => void;
@@ -487,6 +443,7 @@ export class GeminiLiveSession extends EventEmitter {
 	}
 
 	private handleMessage(data: Data): void {
+		if (this.isClosed) return;
 		const parsed = parseGeminiLiveServerMessage(data);
 		if (!parsed) return;
 
@@ -521,8 +478,11 @@ export class GeminiLiveSession extends EventEmitter {
 			) {
 				this.modelCascadeIndex += 1;
 				this.cleanupCurrentSocket();
+				if (this.isClosed) return;
 				this.initiateConnection().catch((reconnErr) => {
-					this.emit("error", reconnErr);
+					if (!this.isClosed) {
+						this.emit("error", reconnErr);
+					}
 				});
 			} else {
 				this.emit("error", err);
@@ -589,6 +549,37 @@ export class GeminiLiveSession extends EventEmitter {
 		}
 
 		if (this.usingSealedGateway) {
+			const errMsg = error.message.toLowerCase();
+			const isTransientSealedFailure =
+				/\b(?:429|502|503|504|1006|1011)\b|timeout|timed out|network|econn|reset|unavailable|quota|resource_exhausted/.test(
+					errMsg,
+				);
+			if (isTransientSealedFailure && this.reconnectAttempts < this.maxRetries) {
+				this.reconnectAttempts++;
+				const baseMs = Math.max(1, this.config.sealedGatewayReconnectBaseMs ?? 250);
+				const delayMs = Math.min(5_000, baseMs * 2 ** (this.reconnectAttempts - 1));
+				this.cleanupCurrentSocket();
+				if (this.reconnectTimer) {
+					clearTimeout(this.reconnectTimer);
+					this.reconnectTimer = null;
+				}
+				this.emit("reconnecting", {
+					attempt: this.reconnectAttempts,
+					delayMs,
+					mode: "sealed_gateway",
+				});
+				this.reconnectTimer = setTimeout(() => {
+					this.reconnectTimer = null;
+					if (this.isClosed) return;
+					this.initiateConnection().catch((reconnErr) => {
+						if (!this.isClosed) {
+							this.emit("error", reconnErr);
+						}
+					});
+				}, delayMs);
+				this.reconnectTimer.unref?.();
+				return;
+			}
 			this.emit("error", error);
 			if (this.finishDeferred) {
 				this.finishDeferred.reject(error);
@@ -720,6 +711,10 @@ export class GeminiLiveSession extends EventEmitter {
 		if (this.isClosed) return;
 		this.isClosed = true;
 		this.audioBuffer.length = 0;
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
 		if (this.finishTimeoutTimer) {
 			clearTimeout(this.finishTimeoutTimer);
 			this.finishTimeoutTimer = null;

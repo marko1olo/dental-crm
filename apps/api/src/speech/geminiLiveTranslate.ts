@@ -19,6 +19,7 @@ import {
 	selectProviderKey,
 	SpeechProviderRequestError,
 } from "./keyPool.js";
+import { z } from "zod";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import type {
@@ -32,6 +33,21 @@ import {
 } from "./speechGatewayResolver.js";
 
 const logger = createApiLogger("geminiLiveTranslate");
+
+const geminiLiveTranslateServerFrameSchema = z
+	.object({
+		setupComplete: z.unknown().optional(),
+		serverContent: z.record(z.unknown()).optional(),
+		error: z
+			.object({
+				code: z.union([z.number(), z.string()]).optional(),
+				message: z.string().optional(),
+				status: z.string().optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
 
 export interface GeminiLiveTranslateOptions {
 	sourceLanguageCode: string;
@@ -228,6 +244,7 @@ export class GeminiLiveTranslateSession {
 					reject(timeoutErr);
 				}
 			}, 30_000);
+			if (typeof connectTimeout.unref === "function") connectTimeout.unref();
 
 			this.ws.on("open", () => {
 				this.isConnectedState = true;
@@ -237,12 +254,13 @@ export class GeminiLiveTranslateSession {
 			this.ws.on("message", (data: WebSocket.RawData) => {
 				try {
 					const text = data.toString("utf8");
-					const parsedMessage: unknown = JSON.parse(text);
-					if (!isPlainRecord(parsedMessage)) {
-						logger.warn({ sessionId: this.sessionId }, "Ignoring non-object server message");
+					const parsedRaw: unknown = JSON.parse(text);
+					const validatedFrame = geminiLiveTranslateServerFrameSchema.safeParse(parsedRaw);
+					if (!validatedFrame.success) {
+						logger.warn({ sessionId: this.sessionId }, "Ignoring invalid server message frame");
 						return;
 					}
-					const message = parsedMessage;
+					const message = validatedFrame.data;
 
 					// Handle setup confirmation or ready state
 					if (message.setupComplete || message.serverContent) {

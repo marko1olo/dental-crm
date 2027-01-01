@@ -11,6 +11,7 @@
 
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import type { AgentRuntimeMode, OpenAIToolDefinition } from "../../dentalTools/types.js";
+import { CRM_DOMAIN_IDS } from "./domainCatalog.js";
 
 export const FORBIDDEN_STRICT_SCHEMA_KEYWORDS: readonly string[] = Object.freeze([
 	"minLength",
@@ -77,26 +78,7 @@ export const FROZEN_CORE_ALL_NAMES = [
 
 export type FrozenCoreToolName = (typeof FROZEN_CORE_ALL_NAMES)[number];
 
-const DOMAIN_ENUM = [
-	"patients",
-	"emk",
-	"odontogram",
-	"schedule",
-	"plans",
-	"billing",
-	"cashbox",
-	"documents",
-	"inventory",
-	"lab",
-	"sanpin",
-	"comms",
-	"leads",
-	"imaging",
-	"specialties",
-	"staff_payroll",
-	"analytics",
-	"settings_ops",
-] as const;
+const DOMAIN_ENUM = CRM_DOMAIN_IDS;
 
 function canonicalizeValue(value: unknown): unknown {
 	if (Array.isArray(value)) {

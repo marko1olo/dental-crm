@@ -165,6 +165,7 @@ export interface WhisperCascadeInput {
 	source?: SpeechTranscriptionSource | null | undefined;
 	preferredProviders?: WhisperProviderId[] | undefined;
 	timeoutMs?: number | undefined;
+	signal?: AbortSignal | undefined;
 	customPrompt?: string | null | undefined;
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
@@ -230,6 +231,15 @@ function getLocalWhisperUrl(): string | null {
 	return `${clean}/inference`;
 }
 
+function createWhisperAbortError(signal?: AbortSignal): Error {
+	if (signal?.reason instanceof Error) {
+		return signal.reason;
+	}
+	const err = new Error("Транскрибация прервана сигналом отмены.");
+	err.name = "AbortError";
+	return err;
+}
+
 // 0. Google Gemini Batch provider call (Priority Tier 1 Provider)
 async function callGeminiBatchWhisper(
 	audio: Buffer,
@@ -239,7 +249,13 @@ async function callGeminiBatchWhisper(
 	specialty?: DentalSpecialty | null,
 	timeoutMs?: number,
 	organizationId?: string | null,
-): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	signal?: AbortSignal,
+): Promise<{
+	text: string;
+	confidence: number | null;
+	model: string;
+	keyFingerprint?: string | undefined;
+}> {
 	const result = await transcribeGeminiBatch({
 		audio,
 		mimeType,
@@ -250,6 +266,7 @@ async function callGeminiBatchWhisper(
 		diarization: false,
 		wordTimestamps: false,
 		timeoutMs,
+		signal,
 		organizationId,
 		skipOutboundGuard: true,
 	});
@@ -257,6 +274,7 @@ async function callGeminiBatchWhisper(
 	return {
 		text: result.text,
 		confidence: result.confidence,
+		model: result.model,
 		keyFingerprint: result.keyFingerprint,
 	};
 }
@@ -268,8 +286,17 @@ async function callGroqWhisper(
 	language: string,
 	prompt: string | null,
 	timeoutMs: number,
-	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
-): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	options?: {
+		readonly isByok?: boolean | undefined;
+		readonly privacyMode?: AiPrivacyMode | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<{
+	text: string;
+	confidence: number | null;
+	model: string;
+	keyFingerprint?: string | undefined;
+}> {
 	// Groq Whisper API rejects uploads > 24-25 MB; fail over cleanly to next cascade provider instead of wasting a roundtrip.
 	if (audio.byteLength > 24 * 1024 * 1024) {
 		throw new SpeechProviderRequestError(
@@ -305,6 +332,7 @@ async function callGroqWhisper(
 				body: form,
 			},
 			timeoutMs,
+			options?.signal ? { signal: options.signal } : undefined,
 		);
 		const parsedJson = await parseResponseJsonSafe(response, {
 			logger,
@@ -328,6 +356,7 @@ async function callGroqWhisper(
 		return {
 			text: typeof payload.text === "string" ? payload.text.trim() : "",
 			confidence: null,
+			model,
 		};
 	}
 
@@ -336,6 +365,9 @@ async function callGroqWhisper(
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
+		if (options?.signal?.aborted) {
+			throw createWhisperAbortError(options.signal);
+		}
 		const keyCandidate = selectProviderKey("groq_whisper", triedFingerprints);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
@@ -362,6 +394,7 @@ async function callGroqWhisper(
 					body: form,
 				},
 				timeoutMs,
+				options?.signal ? { signal: options.signal } : undefined,
 			);
 
 			const parsedJson = await parseResponseJsonSafe(response, {
@@ -389,10 +422,14 @@ async function callGroqWhisper(
 			return {
 				text,
 				confidence: null,
+				model,
 				keyFingerprint: keyCandidate.fingerprint,
 			};
 		} catch (err) {
 			lastError = err;
+			if (options?.signal?.aborted) {
+				throw err;
+			}
 			recordProviderKeyFailure("groq_whisper", keyCandidate, err);
 			if (!shouldTryNextProviderKey(err)) break;
 		}
@@ -412,8 +449,17 @@ async function callOpenAiWhisper(
 	language: string,
 	prompt: string | null,
 	timeoutMs: number,
-	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
-): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	options?: {
+		readonly isByok?: boolean | undefined;
+		readonly privacyMode?: AiPrivacyMode | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<{
+	text: string;
+	confidence: number | null;
+	model: string;
+	keyFingerprint?: string | undefined;
+}> {
 	const model = resolveActiveOpenAiSttModel();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "openai_transcribe",
@@ -442,6 +488,7 @@ async function callOpenAiWhisper(
 				body: form,
 			},
 			timeoutMs,
+			options?.signal ? { signal: options.signal } : undefined,
 		);
 		const parsedJson = await parseResponseJsonSafe(response, {
 			logger,
@@ -465,6 +512,7 @@ async function callOpenAiWhisper(
 		return {
 			text: typeof payload.text === "string" ? payload.text.trim() : "",
 			confidence: null,
+			model,
 		};
 	}
 
@@ -473,6 +521,9 @@ async function callOpenAiWhisper(
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
+		if (options?.signal?.aborted) {
+			throw createWhisperAbortError(options.signal);
+		}
 		const keyCandidate = selectProviderKey(
 			"openai_transcribe",
 			triedFingerprints,
@@ -502,6 +553,7 @@ async function callOpenAiWhisper(
 					body: form,
 				},
 				timeoutMs,
+				options?.signal ? { signal: options.signal } : undefined,
 			);
 
 			const parsedJson = await parseResponseJsonSafe(response, {
@@ -529,10 +581,14 @@ async function callOpenAiWhisper(
 			return {
 				text,
 				confidence: null,
+				model,
 				keyFingerprint: keyCandidate.fingerprint,
 			};
 		} catch (err) {
 			lastError = err;
+			if (options?.signal?.aborted) {
+				throw err;
+			}
 			recordProviderKeyFailure("openai_transcribe", keyCandidate, err);
 			if (!shouldTryNextProviderKey(err)) break;
 		}
@@ -550,8 +606,17 @@ async function callCloudflareWhisper(
 	audio: Buffer,
 	mimeType: string,
 	timeoutMs: number,
-	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
-): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	options?: {
+		readonly isByok?: boolean | undefined;
+		readonly privacyMode?: AiPrivacyMode | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<{
+	text: string;
+	confidence: number | null;
+	model: string;
+	keyFingerprint?: string | undefined;
+}> {
 	const model = resolveActiveCloudflareWhisperModel();
 	const accountId = cloudflareAccountId();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
@@ -581,6 +646,7 @@ async function callCloudflareWhisper(
 				body: form,
 			},
 			timeoutMs,
+			options?.signal ? { signal: options.signal } : undefined,
 		);
 		const parsedJson = await parseResponseJsonSafe(response, {
 			logger,
@@ -605,6 +671,7 @@ async function callCloudflareWhisper(
 		return {
 			text: typeof result.text === "string" ? result.text.trim() : "",
 			confidence: null,
+			model,
 		};
 	}
 
@@ -620,6 +687,9 @@ async function callCloudflareWhisper(
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
+		if (options?.signal?.aborted) {
+			throw createWhisperAbortError(options.signal);
+		}
 		const keyCandidate = selectProviderKey(
 			"cloudflare_whisper",
 			triedFingerprints,
@@ -639,6 +709,7 @@ async function callCloudflareWhisper(
 					body: new Uint8Array(audio),
 				},
 				timeoutMs,
+				options?.signal ? { signal: options.signal } : undefined,
 			);
 
 			const parsedJson = await parseResponseJsonSafe(response, {
@@ -667,10 +738,14 @@ async function callCloudflareWhisper(
 			return {
 				text,
 				confidence: null,
+				model,
 				keyFingerprint: keyCandidate.fingerprint,
 			};
 		} catch (err) {
 			lastError = err;
+			if (options?.signal?.aborted) {
+				throw err;
+			}
 			recordProviderKeyFailure("cloudflare_whisper", keyCandidate, err);
 			if (!shouldTryNextProviderKey(err)) break;
 		}
@@ -690,7 +765,8 @@ async function callLocalWhisper(
 	language: string,
 	prompt: string | null,
 	timeoutMs: number,
-): Promise<{ text: string; confidence: number | null }> {
+	signal?: AbortSignal,
+): Promise<{ text: string; confidence: number | null; model: string }> {
 	const endpoint = getLocalWhisperUrl();
 	if (!endpoint) {
 		throw new SpeechProviderRequestError(
@@ -723,6 +799,7 @@ async function callLocalWhisper(
 			body: form,
 		},
 		timeoutMs,
+		signal ? { signal } : undefined,
 	);
 
 	const parsedJson = await parseResponseJsonSafe(response, {
@@ -746,7 +823,7 @@ async function callLocalWhisper(
 	}
 
 	const text = typeof payload.text === "string" ? payload.text.trim() : "";
-	return { text, confidence: null };
+	return { text, confidence: null, model: "local_whisper" };
 }
 
 export async function transcribeWhisperCascade(
@@ -855,6 +932,9 @@ export async function transcribeWhisperCascade(
 	let cascadeIndex = 0;
 	try {
 	for (const providerId of providersToTry) {
+		if (input.signal?.aborted) {
+			throw createWhisperAbortError(input.signal);
+		}
 		cascadeIndex++;
 		const attemptStart = Date.now();
 
@@ -862,6 +942,7 @@ export async function transcribeWhisperCascade(
 			let result: {
 				text: string;
 				confidence: number | null;
+				model: string;
 				keyFingerprint?: string | undefined;
 			};
 
@@ -882,6 +963,7 @@ export async function transcribeWhisperCascade(
 					input.specialty,
 					timeoutMs,
 					effectiveOrgId,
+					input.signal,
 				);
 			} else if (providerId === "groq_whisper") {
 				result = await callGroqWhisper(
@@ -890,7 +972,7 @@ export async function transcribeWhisperCascade(
 					language,
 					prompt,
 					timeoutMs,
-					{ isByok, privacyMode },
+					{ isByok, privacyMode, signal: input.signal },
 				);
 			} else if (providerId === "openai_transcribe") {
 				result = await callOpenAiWhisper(
@@ -899,12 +981,13 @@ export async function transcribeWhisperCascade(
 					language,
 					prompt,
 					timeoutMs,
-					{ isByok, privacyMode },
+					{ isByok, privacyMode, signal: input.signal },
 				);
 			} else if (providerId === "cloudflare_whisper") {
 				result = await callCloudflareWhisper(audioBuf, mimeType, timeoutMs, {
 					isByok,
 					privacyMode,
+					signal: input.signal,
 				});
 			} else if (providerId === "local_whisper") {
 				result = await callLocalWhisper(
@@ -913,6 +996,7 @@ export async function transcribeWhisperCascade(
 					language,
 					prompt,
 					timeoutMs,
+					input.signal,
 				);
 			} else {
 				continue;
@@ -980,7 +1064,7 @@ export async function transcribeWhisperCascade(
 					organizationId: effectiveOrgId,
 					userId: input.userId ?? null,
 					provider: providerId,
-					model: providerId,
+					model: result.model,
 					feature: "speech_whisper_cascade",
 					privacyMode,
 					isByok,
@@ -1001,6 +1085,9 @@ export async function transcribeWhisperCascade(
 				durationMs: Date.now() - cascadeStartTime,
 			};
 		} catch (err) {
+			if (input.signal?.aborted) {
+				throw createWhisperAbortError(input.signal);
+			}
 			const duration = Date.now() - attemptStart;
 			const errMsg = err instanceof Error ? err.message : String(err);
 			attempts.push({

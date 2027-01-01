@@ -314,6 +314,7 @@ export async function executeAndRecordToolCalls(
 			iterations: state.iteration,
 			maxIterations: state.maxIterations,
 			clinicTimezone: state.effectiveClinicTimezone,
+			locale: state.effectiveToolContext.responseLocale,
 		});
 		emitHarnessEvent?.({ type: "token", text: state.finalResponseText });
 		return { kind: "break" };
@@ -327,6 +328,7 @@ export async function executeAndRecordToolCalls(
 				iterations: state.iteration,
 				maxIterations: state.maxIterations,
 				clinicTimezone: state.effectiveClinicTimezone,
+				locale: state.effectiveToolContext.responseLocale,
 				extraNote: repeatedConfirmationMessage,
 			});
 			emitHarnessEvent?.({ type: "token", text: state.finalResponseText });
@@ -403,6 +405,7 @@ async function synthesizeMaxIterationsResult(
 				iterations: state.iteration,
 				maxIterations: state.maxIterations,
 				clinicTimezone: state.effectiveClinicTimezone,
+				locale: state.effectiveToolContext.responseLocale,
 			});
 	state.finalResponseText = restoredFinal.trim()
 		? `${restoredFinal.trim()}\n\n${report}`

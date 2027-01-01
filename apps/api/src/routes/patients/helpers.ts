@@ -71,12 +71,16 @@ export function sendPatientNotFound(reply: FastifyReply) {
 
 export function normalizePatientNameForDuplicate(
 	value: string | null | undefined,
+	locale?: string | null | undefined,
 ): string {
-	const canonical = canonicalizeHomoglyphs(value ?? "");
-	return canonical
+	const canonical = canonicalizeHomoglyphs(value ?? "")
 		.trim()
-		.replace(/\s+/g, " ")
-		.toLocaleLowerCase("ru-RU")
+		.replace(/\s+/g, " ");
+	const trimmedLocale = locale?.trim();
+	const lowered = trimmedLocale
+		? canonical.toLocaleLowerCase(trimmedLocale)
+		: canonical.toLowerCase();
+	return lowered
 		.replaceAll("ё", "е")
 		.replace(/-/g, " ")
 		.replace(/[^\p{L}\s]/gu, "")
@@ -88,19 +92,36 @@ export function normalizePatientNameForDuplicate(
 
 export function normalizePatientPhoneForDuplicate(
 	value: string | null | undefined,
+	countryCode?: string | null | undefined,
 ): string {
-	const digits = (value ?? "").replace(/\D/g, "");
+	const withoutExt = (value ?? "")
+		.trim()
+		.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "")
+		.trim();
+	const digits = withoutExt.replace(/\D/g, "");
 	if (digits.length < 5) return "";
-	// Канонический 10-значный национальный номер: +7/8 → убираем
-	if (
-		digits.length === 11 &&
-		(digits.startsWith("7") || digits.startsWith("8"))
-	) {
-		return digits.slice(1);
+
+	// Международный E.164 с явным "+" (например +998, +49, +971, +7) сохраняем целиком без среза последних 10 цифр
+	if (withoutExt.startsWith("+")) {
+		return digits;
 	}
-	if (digits.length === 10) return digits;
-	// Длиннее 11 — берём последние 10 (международный формат)
-	return digits.length > 10 ? digits.slice(-10) : digits;
+	// Европейский выход 00<country>... -> канонический E.164 без ведущего 00
+	if (digits.startsWith("00") && digits.length >= 9) {
+		return digits.slice(2);
+	}
+
+	const isRu = countryCode?.trim().toUpperCase() === "RU";
+	// Локальная конвертация 8 -> +7 и 10-значного национального номера — ТОЛЬКО для РФ
+	if (isRu) {
+		if (digits.length === 11 && digits.startsWith("8")) {
+			return `7${digits.slice(1)}`;
+		}
+		if (digits.length === 10) {
+			return `7${digits}`;
+		}
+	}
+
+	return digits;
 }
 
 /**

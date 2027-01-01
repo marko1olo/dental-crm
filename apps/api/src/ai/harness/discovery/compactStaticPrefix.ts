@@ -67,7 +67,7 @@ export const SKILL_REGISTRY: readonly LazySkillRegistryEntry[] = Object.freeze([
 ]);
 
 export const STATIC_PREFIX_MAX_TOKENS = 2_700;
-export const GEMINI4_IMPLICIT_CACHE_FLOOR_TOKENS = 4_096;
+export const IMPLICIT_CACHE_FLOOR_TOKENS = 4_096;
 export const TARGET_TOTAL_PREFIX_MIN_TOKENS = 4_200;
 export const TARGET_TOTAL_PREFIX_MAX_TOKENS = 6_200;
 export const TARGET_DESKTOP_PREFIX_MAX_TOKENS = 8_600;
@@ -80,7 +80,7 @@ export interface PrefixBudgetReport {
 	readonly totalPrefixTokens: number;
 	readonly staticPrefixBytes: number;
 	readonly frozenToolsBytes: number;
-	readonly meetsGemini4CacheFloor: boolean;
+	readonly meetsImplicitCacheFloor: boolean;
 	readonly meetsTargetCeiling: boolean;
 	readonly staticPrefixWithinCap: boolean;
 	readonly withinTargetWindow: boolean;
@@ -160,7 +160,7 @@ export function measurePrefixBudget(
 			? TARGET_DESKTOP_PREFIX_MAX_TOKENS
 			: TARGET_TOTAL_PREFIX_MAX_TOKENS;
 	const staticPrefixWithinCap = staticPrefixTokens <= STATIC_PREFIX_MAX_TOKENS;
-	const meetsGemini4CacheFloor = totalPrefixTokens >= GEMINI4_IMPLICIT_CACHE_FLOOR_TOKENS;
+	const meetsImplicitCacheFloor = totalPrefixTokens >= IMPLICIT_CACHE_FLOOR_TOKENS;
 	const meetsTargetCeiling = totalPrefixTokens <= maxCeiling;
 	const withinTargetWindow =
 		totalPrefixTokens >= TARGET_TOTAL_PREFIX_MIN_TOKENS &&
@@ -175,7 +175,7 @@ export function measurePrefixBudget(
 		totalPrefixTokens,
 		staticPrefixBytes: Buffer.byteLength(staticPrefix, "utf8"),
 		frozenToolsBytes: Buffer.byteLength(toolsJson, "utf8"),
-		meetsGemini4CacheFloor,
+		meetsImplicitCacheFloor,
 		meetsTargetCeiling,
 		staticPrefixWithinCap,
 		withinTargetWindow,

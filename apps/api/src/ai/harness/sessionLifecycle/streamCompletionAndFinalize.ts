@@ -63,6 +63,7 @@ export function buildAbortedHarnessResult(state: HarnessLoopState): AgentHarness
 					iterations: state.iteration,
 					maxIterations: state.maxIterations,
 					clinicTimezone: state.effectiveClinicTimezone,
+					locale: state.effectiveToolContext.responseLocale,
 				})
 			: "");
 	state.params.onEvent?.({
@@ -261,6 +262,7 @@ export function finalizeWithoutToolCalls(
 			iterations: state.iteration,
 			maxIterations: state.maxIterations,
 			clinicTimezone: state.effectiveClinicTimezone,
+			locale: state.effectiveToolContext.responseLocale,
 		});
 	} else if (isMalformedNativeTool && candidateText.trim()) {
 		candidateText = `${candidateText}\n\nПримечание: часть ответа модели была отброшена из-за сбоя разметки инструмента.`;
@@ -272,6 +274,7 @@ export function finalizeWithoutToolCalls(
 			iterations: state.iteration,
 			maxIterations: state.maxIterations,
 			clinicTimezone: state.effectiveClinicTimezone,
+			locale: state.effectiveToolContext.responseLocale,
 		});
 	}
 
@@ -340,6 +343,7 @@ export function finalizeAfterMaxOrBreak(state: HarnessLoopState): AgentHarnessRe
 			iterations: state.iteration,
 			maxIterations: state.maxIterations,
 			clinicTimezone: state.effectiveClinicTimezone,
+			locale: state.effectiveToolContext.responseLocale,
 		});
 	}
 

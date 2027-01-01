@@ -14,6 +14,7 @@
 
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import { hasUntrustedDataMarker } from "../../c1c4/untrustedDataGuard.js";
+import { getActiveModelManifestV2 } from "../../modelManifestV2.js";
 import type { AgentRouterChatMessage } from "../../router/routerTypes.js";
 
 const logger = createApiLogger("deepSeekMessageSanitizer");
@@ -118,22 +119,76 @@ const STRICT_FORBIDDEN_KEYWORDS: readonly string[] = [
 	"patternProperties",
 ];
 
-function inferRequiresReasoningRoundTrip(capabilities?: ProviderMessageCapabilities): boolean {
+function resolveReasoningRoundTripFromManifest(
+	model?: string | undefined,
+): boolean | null {
+	const trimmed = model?.trim().toLowerCase();
+	if (!trimmed) return null;
+	const table = getActiveModelManifestV2().modelCapabilities;
+	if (!table) return null;
+	const stripped = trimmed.includes("/")
+		? (trimmed.split("/").pop() ?? trimmed)
+		: trimmed;
+	let suffixMatch: boolean | null = null;
+	for (const [rawKey, caps] of Object.entries(table)) {
+		const normKey = rawKey.trim().toLowerCase();
+		if (!normKey || !caps || typeof caps !== "object") continue;
+		const reqFlag: unknown = Reflect.get(caps, "requiresReasoningRoundTrip");
+		const reasoningField: unknown = Reflect.get(caps, "reasoningField");
+		let resolved: boolean | null = null;
+		if (reasoningField === null) {
+			resolved = false;
+		} else if (typeof reqFlag === "boolean") {
+			resolved = reqFlag;
+		} else if (typeof reasoningField === "string" && reasoningField.trim().length > 0) {
+			resolved = true;
+		}
+		if (resolved === null) continue;
+		if (normKey === trimmed) return resolved;
+		if (suffixMatch === null && normKey === stripped) {
+			suffixMatch = resolved;
+		}
+	}
+	return suffixMatch;
+}
+
+function inferRequiresReasoningRoundTrip(
+	capabilities: ProviderMessageCapabilities | undefined,
+	messages: readonly AgentRouterChatMessage[],
+): boolean {
 	if (capabilities?.reasoningField === null) {
 		return false;
 	}
 	if (capabilities?.requiresReasoningRoundTrip !== undefined) {
 		return capabilities.requiresReasoningRoundTrip;
 	}
-	if (capabilities?.reasoningField === "reasoning_content") {
+	if (
+		capabilities?.reasoningField === "reasoning_content" ||
+		capabilities?.reasoningField === "reasoning" ||
+		capabilities?.reasoningField === "thinking"
+	) {
 		return true;
 	}
-	const combined = `${capabilities?.provider ?? ""} ${capabilities?.model ?? ""}`.toLowerCase();
-	return (
-		combined.includes("deepseek") ||
-		combined.includes("reasoner") ||
-		combined.includes("-r1")
-	);
+	const manifestFlag = resolveReasoningRoundTripFromManifest(capabilities?.model);
+	if (manifestFlag !== null) {
+		return manifestFlag;
+	}
+	// Безопасный поведенческий фолбэк (без хардкода имён провайдеров/моделей):
+	// сохраняем round-trip, если в активном ходе модель уже присылала reasoning_content.
+	let lastUserIdx = -1;
+	for (let i = messages.length - 1; i >= 0; i -= 1) {
+		if (messages[i]?.role === "user") {
+			lastUserIdx = i;
+			break;
+		}
+	}
+	for (let i = lastUserIdx + 1; i < messages.length; i += 1) {
+		const msg = messages[i];
+		if (msg?.role === "assistant" && typeof msg.reasoning_content === "string") {
+			return true;
+		}
+	}
+	return false;
 }
 
 function buildAbortedSyntheticToolMessage(toolCallId: string): AgentRouterChatMessage {
@@ -453,13 +508,12 @@ export function sanitizeMessagesForProvider(
 	messages: readonly AgentRouterChatMessage[],
 	capabilities?: ProviderMessageCapabilities,
 ): SanitizedMessagesResult {
-	const requiresRoundTrip = inferRequiresReasoningRoundTrip(capabilities);
+	const folded = foldIncompatibleHistoryToolCalls(messages, capabilities?.allowedToolNames);
+	const workingMessages = folded.messages;
+	const requiresRoundTrip = inferRequiresReasoningRoundTrip(capabilities, workingMessages);
 	const stripPrior = capabilities?.stripPriorTurnReasoning ?? true;
 	const fillEmpty = capabilities?.fillEmptyReasoningIfMissing ?? requiresRoundTrip;
 	const enforcePairing = capabilities?.ensurePairedToolCalls ?? true;
-
-	const folded = foldIncompatibleHistoryToolCalls(messages, capabilities?.allowedToolNames);
-	const workingMessages = folded.messages;
 
 	// Last user message marks the boundary of the active turn
 	let lastUserIdx = -1;

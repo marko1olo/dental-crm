@@ -646,8 +646,11 @@ export function redactPreviewPii(raw: string, maxChars = DEFAULT_PREVIEW_CHARS):
 		.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
 		// SNILS: 123-456-789 00
 		.replace(/\b\d{3}[-\s]\d{3}[-\s]\d{3}[-\s]\d{2}\b/g, "[снилс]")
-		// Russian phones: +7 / 8 + 10 digits with separators
-		.replace(/(?:\+7|8)[\s()-]*\d{3}[\s()-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/g, "[телефон]")
+		// International E.164 (+998, +49, +971, +7, +1, etc.) & Russian local (8...) phones
+		.replace(
+			/(?<![\d+])(?:\+[1-9]\d{0,3}[\s().-]*\d(?:[\s().-]*\d){6,14}|8[\s()-]*\d{3}[\s()-]*\d{3}[\s-]*\d{2}[\s-]*\d{2})(?!\d)/g,
+			"[телефон]",
+		)
 		// Passport series + number: 4512 123456
 		.replace(/\b\d{2}\s?\d{2}\s+\d{6}\b/g, "[паспорт]")
 		// Any remaining long digit sequence (>= 10 digits)
