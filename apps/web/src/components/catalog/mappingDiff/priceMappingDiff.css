@@ -4,6 +4,7 @@
  * 100% Design-Token Compliant, pure CSS layer cascade.
  */
 
+@layer components {
 .pricelist-diff-container {
 	display: flex;
 	flex-direction: column;
@@ -398,7 +399,7 @@
 	height: 100%;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.pricelist-diff-mobile-tabbar {
 		display: flex;
 	}
@@ -476,4 +477,5 @@
 		justify-content: flex-end;
 		gap: 0.5rem;
 	}
+}
 }

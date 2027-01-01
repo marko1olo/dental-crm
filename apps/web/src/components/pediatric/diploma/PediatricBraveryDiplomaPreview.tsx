@@ -9,7 +9,6 @@ import {
 	type BraveryDiplomaTheme,
 	type BraveryDiplomaThemeId,
 } from "./diplomaThemes";
-import "./diplomaSheet.css";
 
 export interface PediatricBraveryDiplomaPreviewProps {
 	readonly effectiveClinicName: string;

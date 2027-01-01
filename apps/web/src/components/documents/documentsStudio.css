@@ -11,6 +11,7 @@
    1. БЭКДРОП И КОНТЕЙНЕР СТУДИИ (DESKTOP MODAL / MOBILE BOTTOM SHEET)
    ========================================================================== */
 
+@layer components {
 .dente-docs-studio-backdrop {
 	position: fixed;
 	inset: 0;
@@ -41,16 +42,6 @@
 	box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px var(--line, #e2e8f0);
 	overflow: hidden;
 	animation: denteSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes denteFadeIn {
-	from { opacity: 0; }
-	to { opacity: 1; }
-}
-
-@keyframes denteSlideUp {
-	from { transform: translateY(16px) scale(0.98); opacity: 0; }
-	to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 /* ==========================================================================
@@ -138,30 +129,28 @@
 	transform: scale(0.98);
 }
 
-@layer components {
-	.dente-btn-secondary {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		height: 38px;
-		min-height: 38px;
-		padding: 0 14px;
-		background: var(--paper, #ffffff);
-		color: var(--ink);
-		font-size: 13px;
-		font-weight: 500;
-		border: 1px solid var(--line, #cbd5e1);
-		border-radius: 10px;
-		cursor: pointer;
-		transition: all 0.15s ease;
-		touch-action: manipulation;
-	}
+.dente-btn-secondary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 38px;
+	min-height: 38px;
+	padding: 0 14px;
+	background: var(--paper, #ffffff);
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 500;
+	border: 1px solid var(--line, #cbd5e1);
+	border-radius: 10px;
+	cursor: pointer;
+	transition: all 0.15s ease;
+	touch-action: manipulation;
+}
 
-	.dente-btn-secondary:hover {
-		background: var(--paper-soft, #f1f5f9);
-		border-color: var(--line-strong, #94a3b8);
-	}
+.dente-btn-secondary:hover {
+	background: var(--paper-soft, #f1f5f9);
+	border-color: var(--line-strong, #94a3b8);
 }
 
 /* ==========================================================================
@@ -278,34 +267,32 @@
 	margin-top: 5px;
 }
 
-@layer components {
-	.dente-subkind-chip {
-		font-size: 12px;
-		font-weight: 500;
-		padding: 2px 9px;
-		border-radius: 8px;
-		border: 1px solid var(--line, #cbd5e1);
-		background: var(--paper, #ffffff);
-		color: var(--ink);
-		cursor: pointer;
-		min-height: 28px;
-		display: inline-flex;
-		align-items: center;
-	}
+.dente-subkind-chip {
+	font-size: 12px;
+	font-weight: 500;
+	padding: 2px 9px;
+	border-radius: 8px;
+	border: 1px solid var(--line, #cbd5e1);
+	background: var(--paper, #ffffff);
+	color: var(--ink);
+	cursor: pointer;
+	min-height: 28px;
+	display: inline-flex;
+	align-items: center;
+}
 
-	.dente-subkind-chip.is-active {
-		background: var(--primary-soft);
-		color: var(--primary-text);
-		border-color: var(--primary);
-		font-weight: 600;
-	}
+.dente-subkind-chip.is-active {
+	background: var(--primary-soft);
+	color: var(--primary-text);
+	border-color: var(--primary);
+	font-weight: 600;
+}
 
-	.dark .dente-subkind-chip.is-active,
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-subkind-chip.is-active {
-		background: var(--teal-soft);
-		color: var(--primary-text);
-		border-color: var(--primary-text);
-	}
+.dark .dente-subkind-chip.is-active,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-subkind-chip.is-active {
+	background: var(--teal-soft);
+	color: var(--primary-text);
+	border-color: var(--primary-text);
 }
 
 .dark .dente-docs-package-card.is-active .dente-docs-package-badge,
@@ -562,7 +549,7 @@
 	display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.dente-docs-studio-backdrop {
 		align-items: flex-end;
 		padding: 0;
@@ -785,6 +772,17 @@
 	.dente-a4-sheet-footer .mt-4 {
 		margin-top: 4px;
 	}
+}
+}
+
+@keyframes denteFadeIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes denteSlideUp {
+	from { transform: translateY(16px) scale(0.98); opacity: 0; }
+	to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 /* ==========================================================================

@@ -4,6 +4,7 @@
    Apple HIG Mobile Bottom Sheet (390x844), 1 Primary CTA var(--primary), печать А5.
    ========================================================================== */
 
+@layer components {
 .surgery-hub-modal-backdrop {
 	position: fixed;
 	inset: 0;
@@ -182,7 +183,7 @@
 	font-size: 13px;
 	font-weight: 700;
 	border-radius: 12px;
-	background: var(--primary) !important;
+	background: var(--primary);
 	color: var(--primary-fg);
 	border: none;
 	cursor: pointer;
@@ -196,7 +197,7 @@
 }
 
 .surgery-primary-cta:hover {
-	background: var(--primary-hover, #0284c7) !important;
+	background: var(--primary-hover, #0284c7);
 	box-shadow: 0 4px 10px var(--primary-shadow, rgba(14, 165, 233, 0.45));
 }
 
@@ -249,12 +250,12 @@ html.dark:not([data-theme]) .surgery-scenario-chip.active {
 }
 
 /* ==========================================================================
-   MOBILE APPLE HIG ADAPTIVE (<= 768px, 390x844)
+   MOBILE APPLE HIG ADAPTIVE (< 768px, 390x844)
    ========================================================================== */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.surgery-hub-modal-backdrop {
-		padding: 0 !important;
-		align-items: flex-end !important;
+		padding: 0;
+		align-items: flex-end;
 		background: rgba(10, 14, 22, 0.94);
 		backdrop-filter: blur(14px);
 		-webkit-backdrop-filter: blur(14px);
@@ -266,23 +267,18 @@ html.dark:not([data-theme]) .surgery-scenario-chip.active {
 	}
 
 	.surgery-hub-card-container {
-		width: 100vw !important;
-		max-width: 100vw !important;
+		width: 100vw;
+		max-width: 100vw;
 		height: auto;
 		max-height: 88dvh;
-		border-radius: 24px 24px 0 0 !important;
-		border-bottom: none !important;
-		border-left: none !important;
-		border-right: none !important;
-		box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4) !important;
+		border-radius: 24px 24px 0 0;
+		border-bottom: none;
+		border-left: none;
+		border-right: none;
+		box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4);
 		animation: surgerySheetSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 		overflow: hidden;
-		margin: 0 !important;
-	}
-
-	@keyframes surgerySheetSlideUp {
-		from { transform: translateY(100%); }
-		to { transform: translateY(0); }
+		margin: 0;
 	}
 
 	.surgery-hub-drag-handle {
@@ -373,6 +369,12 @@ html.dark:not([data-theme]) .surgery-scenario-chip.active {
 		flex: 1;
 		width: 100%;
 	}
+}
+}
+
+@keyframes surgerySheetSlideUp {
+	from { transform: translateY(100%); }
+	to { transform: translateY(0); }
 }
 
 /* ==========================================================================

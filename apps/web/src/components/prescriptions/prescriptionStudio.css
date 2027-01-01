@@ -4,6 +4,7 @@
  * Target: 300–400 lines Sweet Spot. Theme tokens & Apple touch targets >= 44px.
  */
 
+@layer components {
 :root {
 	--rx-paper: var(--paper);
 	--rx-paper-soft: var(--paper-soft);
@@ -179,9 +180,9 @@
 .rx-primary-cta-btn:active { transform: translateY(0); }
 
 /* =========================================================================
-   Apple HIG Mobile Adaptation (<= 768px): Native Bottom Sheet & Ergonomics
+   Apple HIG Mobile Adaptation (< 768px): Native Bottom Sheet & Ergonomics
    ========================================================================= */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.rx-studio-inner {
 		height: auto; max-width: 100%; overflow-x: clip; padding-bottom: 16px;
 	}
@@ -251,4 +252,5 @@
 		font-size: 14px;
 		border-radius: 12px;
 	}
+}
 }

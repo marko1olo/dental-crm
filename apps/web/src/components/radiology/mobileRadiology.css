@@ -4,6 +4,7 @@
    0px Horizontal Drift, Fullscreen Black Viewport, High-Contrast Diagnostic
    ========================================================================== */
 
+@layer components {
 .mobile-radiology-container {
 	position: fixed;
 	inset: 0;
@@ -84,9 +85,10 @@
 
 @media (max-width: 640px) {
 	.mobile-radiology-topbar [data-testid="btn-mobile-reset-transform"] {
-		display: none !important;
+		display: none;
 	}
 	.mobile-radiology-topbar-title div:last-child {
+		/* keeps hidden over Tailwind .flex on <=640px */
 		display: none !important;
 	}
 }
@@ -342,17 +344,6 @@
 	animation: mobile-popover-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes mobile-popover-in {
-	from {
-		opacity: 0;
-		transform: translateY(12px) scale(0.97);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0) scale(1);
-	}
-}
-
 /* 5. NATIVE BOTTOM SHEET (STUDIES DRAWER) */
 .mobile-radiology-drawer-overlay {
 	position: fixed;
@@ -365,15 +356,6 @@
 	flex-direction: column;
 	justify-content: flex-end;
 	animation: drawer-overlay-fade 0.2s ease-out;
-}
-
-@keyframes drawer-overlay-fade {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
 }
 
 .mobile-radiology-drawer {
@@ -390,15 +372,6 @@
 	box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.6);
 	overflow: hidden;
 	animation: drawer-slide-up 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes drawer-slide-up {
-	from {
-		transform: translateY(100%);
-	}
-	to {
-		transform: translateY(0);
-	}
 }
 
 .mobile-radiology-drag-handle {
@@ -470,22 +443,22 @@
 }
 
 /* Escapes containing block trapping on mobile devices for chairside viewport */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	section.imaging-panel,
 	.imaging-panel,
 	.workspace.view-imaging > section.imaging-panel {
-		transform: none !important;
-		animation: none !important;
-		padding: 0 !important;
-		margin: 0 !important;
-		border: none !important;
-		border-radius: 0 !important;
-		box-shadow: none !important;
-		background: transparent !important;
-		display: block !important;
-		width: 100% !important;
-		min-height: 100dvh !important;
-		height: 100% !important;
+		transform: none;
+		animation: none;
+		padding: 0;
+		margin: 0;
+		border: none;
+		border-radius: 0;
+		box-shadow: none;
+		background: transparent;
+		display: block;
+		width: 100%;
+		min-height: 100dvh;
+		height: 100%;
 	}
 }
 
@@ -540,6 +513,7 @@ html[data-theme="light"] .mobile-radiology-empty-card,
 	html body:has(.mobile-radiology-container) .mobile-tab-bar,
 	html body:has(.mobile-radiology-container) nav.dnt-bottom-nav,
 	html body:has(.mobile-radiology-container) .dnt-bottom-nav {
+		/* hides unlayered MobileTabBar.css over mobile radiology thumb bar */
 		display: none !important;
 	}
 
@@ -614,5 +588,35 @@ body:has([data-radiology-darkroom="true"]) [data-testid="global-toast"] {
 	--info-soft: rgba(12, 74, 110, 0.55);
 	--info-fg: #7dd3fc;
 	color-scheme: dark;
+}
+}
+
+@keyframes mobile-popover-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes drawer-overlay-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes drawer-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+	to {
+		transform: translateY(0);
+	}
 }
 

@@ -111,7 +111,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="dente-docs-desktop-only-action"
+						className="dente-docs-desktop-only-action max-md:hidden"
 						data-testid="btn-download-fns-xml"
 						onClick={onDownloadXml}
 						leftIcon={<Download className="w-4 h-4" />}
@@ -126,7 +126,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="dente-docs-desktop-only-action"
+						className="dente-docs-desktop-only-action max-md:hidden"
 						data-testid="btn-download-fns-registry-xml"
 						onClick={onDownloadNoMedopl}
 						leftIcon={<Download className="w-4 h-4" />}
@@ -173,7 +173,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="dente-docs-mobile-more-btn max-md:min-h-[44px] max-md:h-11"
+						className="dente-docs-mobile-more-btn md:hidden max-md:min-h-[44px] max-md:h-11"
 						data-testid="btn-docs-mobile-more"
 						aria-haspopup="menu"
 						aria-expanded={isMoreOpen}
@@ -306,7 +306,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="dente-docs-cancel-btn"
+						className="dente-docs-cancel-btn max-md:hidden"
 						onClick={onCancel}
 						data-testid="btn-docs-cancel"
 					>

@@ -4,6 +4,7 @@
  * Strictly tokenized for Light and Dark themes according to THE HAMMER & Apple HIG.
  */
 
+@layer components {
 .scanner-cockpit-root {
 	display: flex;
 	flex-direction: column;
@@ -19,7 +20,7 @@
 	max-width: 100%;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-cockpit-root {
 		padding: 4px 8px;
 		gap: 6px;
@@ -41,7 +42,7 @@
 	border-radius: 12px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-header-bar.scanner-header-bar--compact {
 		padding: 0;
 		min-height: 0;
@@ -83,12 +84,10 @@
 	margin: 2px 0 0 0;
 }
 
-@layer components {
 .scanner-header-telemetry {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-}
 }
 
 .scanner-status-chip {
@@ -162,7 +161,7 @@
 	transition: all 0.15s ease;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-preset-btn {
 		min-height: 44px;
 		padding: 0 16px;
@@ -304,7 +303,7 @@
 	transition: all 0.12s ease;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-filter-btn {
 		min-height: 40px;
 		padding: 0 12px;
@@ -361,7 +360,7 @@
 	text-align: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-mode-switch-btn {
 		min-height: 44px;
 	}
@@ -402,7 +401,7 @@
 	transition: border-color 0.15s ease;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-search-input {
 		min-height: 44px;
 	}
@@ -529,7 +528,7 @@
 	transition: border-color 0.15s ease;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-form-input {
 		min-height: 44px;
 	}
@@ -586,7 +585,7 @@
 	transition: all 0.15s ease;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.scanner-secondary-btn {
 		min-height: 44px;
 		padding: 0 16px;
@@ -615,4 +614,5 @@
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	font-size: 12px;
+}
 }

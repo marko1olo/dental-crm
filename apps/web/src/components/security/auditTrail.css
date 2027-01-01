@@ -3,6 +3,7 @@
  * DENTE Design System Token Compliant, Multi-Theme (Dark/Light), High Medical Density.
  */
 
+@layer components {
 .audit-modal-overlay {
 	position: fixed;
 	top: 0;
@@ -553,4 +554,5 @@
 	white-space: pre-wrap;
 	line-height: 1.4;
 	border: 1px solid var(--line, #e2e8f0);
+}
 }
