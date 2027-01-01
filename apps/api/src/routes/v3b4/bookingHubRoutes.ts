@@ -101,6 +101,14 @@ export async function registerBookingHubRoutes(
 		paramsSchema: channelParamsSchema,
 		bodySchema: upsertBookingChannelSchema,
 		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
+			if (body.commissionModel === "percent_first_visit" && body.commissionValue > 10_000) {
+				reply.code(400);
+				return {
+					error: "ValidationError",
+					message: "Комиссия в процентах не может превышать 100% (10 000 базисных пунктов).",
+				};
+			}
+
 			const [ownedClinic] = await tx
 				.select({ id: clinics.id })
 				.from(clinics)

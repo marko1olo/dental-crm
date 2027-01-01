@@ -4,6 +4,7 @@
  * 54-FZ compliant: integer kopecks, idempotency, honest patient attribution.
  */
 
+import { isValidDateParts } from "@dental/shared";
 import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -40,6 +41,24 @@ import { registerPatientBalanceRoutes } from "./patientBalanceService.js";
 import { registerCashLabPaymentRoutes } from "../lab/index.js";
 import { processCashboxPayment } from "./cashboxPaymentProcessor.js";
 import { cashOperationListQuerySchema } from "./cashboxSchemas.js";
+
+const STRICT_YMD_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/;
+
+function parseStrictCashboxFilterDate(raw: string): Date | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const ymdMatch = STRICT_YMD_PREFIX_RE.exec(trimmed);
+	if (ymdMatch) {
+		const year = Number(ymdMatch[1]);
+		const month = Number(ymdMatch[2]);
+		const day = Number(ymdMatch[3]);
+		if (!isValidDateParts(year, month, day)) {
+			return null;
+		}
+	}
+	const parsed = new Date(trimmed);
+	return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
 
 const patchCashBoxParamsSchema = z
 	.object({
@@ -223,22 +242,24 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			let fromDate: Date | undefined;
 			let toDate: Date | undefined;
 			if (filters.dateFrom) {
-				fromDate = new Date(filters.dateFrom);
-				if (Number.isNaN(fromDate.getTime())) {
+				const parsedFrom = parseStrictCashboxFilterDate(filters.dateFrom);
+				if (!parsedFrom) {
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат даты dateFrom.",
 					});
 				}
+				fromDate = parsedFrom;
 			}
 			if (filters.dateTo) {
-				toDate = new Date(filters.dateTo);
-				if (Number.isNaN(toDate.getTime())) {
+				const parsedTo = parseStrictCashboxFilterDate(filters.dateTo);
+				if (!parsedTo) {
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат даты dateTo.",
 					});
 				}
+				toDate = parsedTo;
 			}
 
 			const conditions = [eq(cashOperations.organizationId, orgId)];

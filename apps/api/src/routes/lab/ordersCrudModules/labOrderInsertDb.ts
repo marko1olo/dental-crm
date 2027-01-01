@@ -53,7 +53,7 @@ export function parseStrictLabDueDate(raw: string): Date | null {
 const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
-function parseStrictNonNegativeKopecks(raw: unknown, field: string): number | null {
+export function parseStrictNonNegativeKopecks(raw: unknown, field: string): number | null {
 	if (typeof raw === "number") {
 		if (!Number.isSafeInteger(raw) || raw < 0) return null;
 		return raw;

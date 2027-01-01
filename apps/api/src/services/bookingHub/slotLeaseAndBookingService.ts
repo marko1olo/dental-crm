@@ -41,7 +41,7 @@ export type AcquireSlotLeaseOutcome =
 	| SlotLeaseAcquiredResult
 	| SlotLeaseConflictResult;
 
-function computeAttributedCommissionKopecks(
+export function computeAttributedCommissionKopecks(
 	commissionModel: "none" | "fixed_per_visit" | "percent_first_visit",
 	commissionValue: number,
 	payload: BookingWebhookPayload,
@@ -54,8 +54,8 @@ function computeAttributedCommissionKopecks(
 	}
 	if (commissionModel === "percent_first_visit") {
 		const baseKopecks = BigInt(Math.max(0, payload.serviceTotalKopecks ?? 0));
-		const val = BigInt(Math.max(0, Math.trunc(commissionValue)));
-		const bps = val <= 100n ? val * 100n : val;
+		const rawBps = BigInt(Math.max(0, Math.trunc(commissionValue)));
+		const bps = rawBps > 10_000n ? 10_000n : rawBps;
 		return Number((baseKopecks * bps + 5_000n) / 10_000n);
 	}
 	return 0;

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
 	generateUuidV7,
+	isValidDateParts,
 	sanitizeAuditPayload,
 	staffActionAuditEntrySchema,
 } from "@dental/shared";
@@ -49,6 +50,24 @@ const ALLOWED_CLIENT_AUDIT_ACTIONS: ReadonlySet<string> = new Set([
 
 function isPlainJsonRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const STRICT_YMD_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/;
+
+function parseStrictAuditFilterDate(raw: string): Date | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const ymdMatch = STRICT_YMD_PREFIX_RE.exec(trimmed);
+	if (ymdMatch) {
+		const year = Number(ymdMatch[1]);
+		const month = Number(ymdMatch[2]);
+		const day = Number(ymdMatch[3]);
+		if (!isValidDateParts(year, month, day)) {
+			return null;
+		}
+	}
+	const parsed = new Date(trimmed);
+	return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 const STRICT_BIGINT_RE = /^-?\d{1,30}$/;
@@ -451,8 +470,8 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				);
 			}
 			if (query.startDate) {
-				const start = new Date(query.startDate);
-				if (Number.isNaN(start.getTime())) {
+				const start = parseStrictAuditFilterDate(query.startDate);
+				if (!start) {
 					return reply.status(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат startDate.",
@@ -461,8 +480,8 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				conditions.push(gte(auditEvents.createdAt, start));
 			}
 			if (query.endDate) {
-				const end = new Date(query.endDate);
-				if (Number.isNaN(end.getTime())) {
+				const end = parseStrictAuditFilterDate(query.endDate);
+				if (!end) {
 					return reply.status(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат endDate.",

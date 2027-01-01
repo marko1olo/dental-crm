@@ -15,6 +15,7 @@ import {
 	userInvitations,
 	users,
 } from "../../../db/schema.js";
+import { hashInviteToken } from "../../../routes/auth/invitationManagementRoutes.js";
 import { hashCredential } from "../../../utils/cryptoHelper.js";
 import type { ToolDbClient } from "./dbTypes.js";
 import { STANDARD_INITIAL_SERVICES } from "./clinicSetupServices.js";
@@ -176,12 +177,13 @@ export async function provisionDoctorsAndShifts(
 
 		let inviteToken: string | null = null;
 		if (normEmail) {
-			inviteToken = randomUUID();
+			const rawInviteToken = randomUUID();
+			inviteToken = rawInviteToken;
 			await activeDb.insert(userInvitations).values({
 				organizationId: orgId,
 				email: normEmail,
 				role: "doctor",
-				inviteToken,
+				inviteToken: hashInviteToken(rawInviteToken),
 				expiresAt: inviteExpiresAt,
 				status: "pending",
 			});

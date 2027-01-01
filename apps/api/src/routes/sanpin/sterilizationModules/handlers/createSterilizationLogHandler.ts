@@ -15,6 +15,7 @@ import {
 	computeSterilizationExpiration,
 	evaluateAutoclaveCycle,
 	generateSterilizationBarcode,
+	isAutoclaveOwnedByOrganization,
 } from "../sterilizationCycleEngine.js";
 import {
 	createSterilizationLogDtoSchema,
@@ -89,14 +90,27 @@ export async function handleCreateSterilizationLog({
 		batchCount = parsedCount;
 	}
 
+	const explicitAutoclaveId =
+		(data.autoclaveId?.trim() ||
+			(typeof rawBody.serialNumber === "string" ? rawBody.serialNumber.trim() : "")) ||
+		null;
+	if (explicitAutoclaveId !== null) {
+		const isOwned = await isAutoclaveOwnedByOrganization(tx, organizationId, explicitAutoclaveId);
+		if (!isOwned) {
+			return reply.code(404).send({
+				success: false,
+				error: "AutoclaveNotFound",
+				message: "Указанный автоклав не найден в вашей клинике.",
+			});
+		}
+	}
+
 	const [log] = await tx
 		.insert(sterilizationLogs)
 		.values({
 			organizationId,
 			deviceName: data.deviceName,
-			autoclaveId:
-				data.autoclaveId ??
-				(typeof rawBody.serialNumber === "string" ? rawBody.serialNumber : data.deviceName),
+			autoclaveId: explicitAutoclaveId,
 			cycleNumber: data.cycleNumber,
 			itemsDescription: combinedItemsDesc,
 			packagingType: data.packagingType,

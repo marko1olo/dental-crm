@@ -110,6 +110,20 @@ export async function putLabOrderHandler(
 		});
 	}
 
+	if (result.kind === "invalid_due_date") {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная дата срока выполнения наряда ЗТЛ.",
+		});
+	}
+
+	if (result.kind === "invalid_amount") {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Стоимость и себестоимость наряда ЗТЛ должны быть корректными неотрицательными целыми числами в копейках.",
+		});
+	}
+
 	if (result.kind === "locked_installed") {
 		return reply.code(409).send({
 			error: "locked_installed",

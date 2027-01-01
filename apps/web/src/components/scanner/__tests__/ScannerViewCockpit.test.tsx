@@ -22,22 +22,23 @@ describe("Document Scanner & SanPiN Workspace Suite (ScannerView)", () => {
 	it("1. Renders SanPiN & Autoclave Sterilization Workspace by default in ScannerView", () => {
 		const html = renderToStaticMarkup(createElement(ScannerView));
 
-		// Check default header title & subtitle: SanPiN & Sterilization
+		// Check default header title & clinical compliance chip (Mandate 8x/8ap: zero bureaucratic "ЦСО")
 		assert.ok(
-			html.includes("Журналы стерилизации и санитарного режима"),
-			"ScannerView renders authentic sterilization title by default",
+			html.includes("Журнал автоклавирования"),
+			"ScannerView renders canonical sterilization journal title by default",
 		);
 		assert.ok(
-			html.includes("Автоклавирование, предстерилизационная очистка"),
-			"ScannerView renders sterilization & autoclave subtitle",
+			html.includes("Журналы за сегодня не заполнялись") || html.includes("Циклов сегодня:"),
+			"ScannerView renders honest sterilization shift status chip without fake defaults",
 		);
 		assert.ok(
-			html.includes("ЦСО активен"),
-			"ScannerView renders active central sterilization department telemetry chip",
+			html.includes("Автоклавов"),
+			"ScannerView renders autoclave count metric in header chip",
 		);
-		assert.ok(
-			html.includes("Стерилизация и дезинфекция"),
-			"ScannerView renders sterilization compliance chip",
+		assert.equal(
+			html.includes("ЦСО"),
+			false,
+			"ScannerView must not expose bureaucratic abbreviation ЦСО (Mandate 8x/8ap)",
 		);
 
 		// Mode switcher tabs

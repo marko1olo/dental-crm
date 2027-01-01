@@ -10,6 +10,15 @@ export interface CtSelectorDownloadsSectionProps {
 	readonly launchStudy: (study: unknown, imageIds?: string[] | undefined, filePath?: string | undefined) => void | Promise<void>;
 }
 
+const DOWNLOAD_MODALITY_LABELS: Readonly<Record<CtDownloadItem["modality"], string>> = {
+	cbct: "3D КЛКТ",
+	ct: "3D КТ",
+	opg: "ОПТГ",
+	rvg: "Прицельный",
+	dicom_archive: "Архив снимков",
+	unknown: "Снимок",
+};
+
 export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProps> = ({
 	downloads,
 	isScanningDownloads,
@@ -83,8 +92,11 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 													})
 												: "Сегодня"}
 										</span>
-										<span className="px-1 py-0.2 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">
-											3D КТ
+										<span
+											className="px-1 py-0.2 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+											data-testid={`ct-download-modality-${item.id}`}
+										>
+											{DOWNLOAD_MODALITY_LABELS[item.modality]}
 										</span>
 									</div>
 								</div>
