@@ -156,7 +156,9 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 			data-testid={`role-onboarding-panel-${track.key}`}
 			className={`${
 				frameless
-					? "space-y-3"
+					? compactCards
+						? "space-y-2"
+						: "space-y-3"
 					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
 			} ${className}`.trim()}
 		>
@@ -227,7 +229,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 			</div>
 
 			{!collapsed ? (
-				<ol className="m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2">
+				<ol className={compactCards ? "m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-1.5" : "m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2"}>
 					{track.steps.map((step, index) => {
 						const isDone = completedSet.has(step.id);
 						const isActiveStep = !isDone && index === activeStepIndex;
@@ -238,7 +240,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 								data-completed={isDone ? "true" : "false"}
 								className={[
 									compactCards
-										? "rounded-xl p-2 flex flex-col justify-between gap-1.5 min-w-0 transition-colors"
+										? "rounded-xl px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0 transition-colors"
 										: "rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors",
 									isDone
 										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"

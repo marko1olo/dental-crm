@@ -220,7 +220,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 	},
 	admin: {
 		key: "admin",
-		roleLabel: "Администратор",
+		roleLabel: "Ресепшен",
 		headline: "Освоение программы на стойке",
 		steps: [
 			{
@@ -349,7 +349,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 	},
 	owner: {
 		key: "owner",
-		roleLabel: "Руководитель и главврач",
+		roleLabel: "Владелец",
 		headline: "Быстрый старт в DENTE",
 		steps: [
 			{

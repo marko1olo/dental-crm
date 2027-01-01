@@ -386,7 +386,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 
 					<div className="relative flex-1 min-h-0 flex flex-col">
-					<div className="flex-1 overflow-y-auto px-2 py-2 pb-6 space-y-3 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-2 py-2 pb-10 space-y-3 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -485,7 +485,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[var(--paper-soft)]/70 to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--paper-soft)] via-[var(--paper-soft)]/80 to-transparent"
 					/>
 					</div>
 				</aside>
@@ -496,7 +496,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						mobileView === "list" ? "hidden" : "flex"
 					} sm:flex relative flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
 				>
-					<div className="flex-1 overflow-y-auto px-2 py-2 pb-8 sm:px-5 sm:py-3 sm:pb-8 space-y-4 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-2 py-2 pb-12 sm:px-5 sm:py-3 sm:pb-12 space-y-3 sm:space-y-4 min-h-0 overscroll-contain">
 						{activeArticle.id === "quick_start" ? (
 							<RoleOnboardingPanel
 								role={currentRole}
@@ -548,7 +548,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[var(--paper)]/70 to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--paper)] via-[var(--paper)]/80 to-transparent"
 					/>
 				</main>
 			</div>

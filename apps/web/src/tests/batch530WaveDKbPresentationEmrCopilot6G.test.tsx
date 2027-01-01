@@ -98,6 +98,15 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(visibleText.includes("Ресепшен"));
 		assert.ok(visibleText.includes("Заявки и маркетинг"));
 		assert.equal(visibleText.includes("Лиды и маркетинг"), false);
+		assert.ok(visibleText.includes("Смешанная оплата, возврат и справка 13%"));
+		assert.equal(visibleText.includes("Сплит, возврат и справка 13%"), false);
+		assert.equal(
+			ILLUSTRATED_KB_ARTICLES.some((a) => a.roleLabels.includes("Администратор") || a.roleLabels.includes("Руководитель")),
+			false,
+			"KB article roleLabels must match the filter labels (Ресепшен / Владелец)",
+		);
+		assert.equal(ROLE_ONBOARDING_TRACKS.admin.roleLabel, "Ресепшен");
+		assert.equal(ROLE_ONBOARDING_TRACKS.owner.roleLabel, "Владелец");
 		assert.equal(hubHtml.includes('data-testid="kb-mobile-more-menu"'), false);
 		const footerStart = hubHtml.indexOf("modal-footer");
 		const footerSlice = footerStart >= 0 ? hubHtml.slice(footerStart) : "";
