@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import type { PatientRecallRecord } from "./recallRecordTypes";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
@@ -11,8 +12,30 @@ import type { RecallSafetyCheckOptions } from "./recallSafetyCheck";
 export * from "./recallStatusUpdateApi";
 export * from "./recallMessageContentBuilder";
 
+export interface RecallInviteDispatchParams extends RecallInviteRequest {
+	readonly warrantyCycleId?: string | undefined;
+	readonly noticeStage?: "notice_1_t14d" | "notice_2_t7d" | undefined;
+}
+
+function buildRecallInviteHeaders(extra?: Record<string, string>): Record<string, string> {
+	const merged: Record<string, string> = {};
+	if (extra) {
+		for (const [key, value] of Object.entries(extra)) {
+			const lower = key.toLowerCase();
+			if (lower === "idempotency-key" || lower === "content-type" || lower === "accept") {
+				continue;
+			}
+			merged[key] = value;
+		}
+	}
+	merged["Idempotency-Key"] = generateUuidV7();
+	merged["content-type"] = "application/json";
+	merged.Accept = "application/json";
+	return merged;
+}
+
 export async function sendRecallCandidateInvite(
-	params: RecallInviteRequest,
+	params: RecallInviteDispatchParams,
 	headers?: Record<string, string>,
 	safetyOptions?: RecallSafetyCheckOptions,
 	signal?: AbortSignal | undefined,
@@ -38,13 +61,14 @@ export async function sendRecallCandidateInvite(
 
 	const response = await fetch("/api/recalls/invite", {
 		method: "POST",
-		headers: {
-			"Idempotency-Key": crypto.randomUUID(),
-			...(headers ?? {}),
-			"content-type": "application/json",
-			Accept: "application/json",
-		},
-		body: JSON.stringify({ patientId: params.patientId, channel: params.channel, body: params.body }),
+		headers: buildRecallInviteHeaders(headers),
+		body: JSON.stringify({
+			patientId: params.patientId,
+			channel: params.channel,
+			body: params.body,
+			...(params.warrantyCycleId !== undefined ? { warrantyCycleId: params.warrantyCycleId } : {}),
+			...(params.noticeStage !== undefined ? { noticeStage: params.noticeStage } : {}),
+		}),
 		...(signal ? { signal } : {}),
 	});
 

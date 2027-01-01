@@ -50,8 +50,12 @@ before(async () => {
 			.values({
 				id: testOrgId,
 				name: "Клиника Прейскуранта Инквизиции",
+				clinicMode: "small_clinic",
 			})
-			.onConflictDoNothing();
+			.onConflictDoUpdate({
+				target: schema.organizations.id,
+				set: { clinicMode: "small_clinic" },
+			});
 
 		await tx
 			.insert(schema.users)
@@ -140,8 +144,8 @@ after(async () => {
 describe("Red Team: Автономия врача и объединение маршрутов прейскуранта [PRC-01..08]", () => {
 	let createdServiceId: string;
 
-	test("Врач у кресла (role=doctor) создает услугу без 403 Forbidden (Мандат 8e / 8n)", async () => {
-		const res = await app.inject({
+	test("Врач у кресла (role=doctor) создает услугу без 403 Forbidden (Мандат 8e / 8n), но без labCostRub в командной клинике", async () => {
+		const blockedRes = await app.inject({
 			method: "POST",
 			url: "/api/pricelist",
 			headers: {
@@ -163,17 +167,50 @@ describe("Red Team: Автономия врача и объединение ма
 				tierPrices: { vip: 7500, dms: 4800 },
 			},
 		});
+		assert.equal(blockedRes.statusCode, 403, `Не-соло врач не должен задавать labCostRub: ${blockedRes.body}`);
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/pricelist",
+			headers: {
+				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+			},
+			payload: {
+				code: "TEST-A16-001",
+				title: "Сложная реставрация жевательного зуба композитом",
+				category: "therapy",
+				specialty: "therapist",
+				basePriceRub: 5500.5,
+				durationMinutes: 60,
+				taxDeductible: true,
+				active: true,
+				order804nCode: "A16.07.002.001",
+				materialsCostRub: 350,
+				tierPrices: { vip: 7500, dms: 4800 },
+			},
+		});
 
 		assert.equal(res.statusCode, 201, `Врач должен иметь возможность создать услугу, ответ: ${res.body}`);
 		const created = JSON.parse(res.body);
 		assert.ok(created.id, "Услуга должна получить id");
 		assert.equal(created.basePriceRub, 5500.5);
 		assert.equal(created.materialsCostRub, 350);
-		assert.equal(created.labCostRub, 1200, "labCostRub обязан сохраняться в БД [PRC-06]");
 		assert.equal(created.tierPrices?.vip, 7500, "tierPrices обязаны сохраняться в БД [PRC-08]");
 		assert.equal(created.priceKopecks, 550050, "Копейки обязаны быть точными (Мандат 8b)");
 
 		createdServiceId = created.id;
+
+		const adminLabRes = await app.inject({
+			method: "PUT",
+			url: `/api/pricelist/${createdServiceId}`,
+			headers: {
+				"x-dente-staff-token": adminToken,
+				"content-type": "application/json",
+			},
+			payload: { labCostRub: 1200 },
+		});
+		assert.equal(adminLabRes.statusCode, 200, `Администратор должен менять labCostRub: ${adminLabRes.body}`);
 	});
 
 	test("Чтение отдельной услуги через GET /api/pricelist/:serviceId", async () => {
@@ -193,7 +230,18 @@ describe("Red Team: Автономия врача и объединение ма
 		assert.equal(data.item.tierPrices?.vip, 7500);
 	});
 
-	test("Врач обновляет услугу через PUT /api/pricelist/:serviceId без 403 Forbidden", async () => {
+	test("Врач обновляет цену и тарифы через PUT /api/pricelist/:serviceId, но labCostRub — только администратор/руководитель", async () => {
+		const blockedRes = await app.inject({
+			method: "PUT",
+			url: `/api/pricelist/${createdServiceId}`,
+			headers: {
+				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+			},
+			payload: { labCostRub: 1500 },
+		});
+		assert.equal(blockedRes.statusCode, 403, `Не-соло врач не должен менять labCostRub: ${blockedRes.body}`);
+
 		const res = await app.inject({
 			method: "PUT",
 			url: `/api/pricelist/${createdServiceId}`,
@@ -203,7 +251,6 @@ describe("Red Team: Автономия врача и объединение ма
 			},
 			payload: {
 				basePriceRub: 6000,
-				labCostRub: 1500,
 				tierPrices: { vip: 8000, dms: 5000, promo: 4500 },
 			},
 		});
@@ -211,8 +258,19 @@ describe("Red Team: Автономия врача и объединение ма
 		assert.equal(res.statusCode, 200, `Ответ: ${res.body}`);
 		const updated = JSON.parse(res.body);
 		assert.equal(updated.basePriceRub, 6000);
-		assert.equal(updated.labCostRub, 1500, "labCostRub успешно обновлен");
 		assert.equal(updated.tierPrices?.promo, 4500, "tierPrices успешно обновлен");
+
+		const adminRes = await app.inject({
+			method: "PUT",
+			url: `/api/pricelist/${createdServiceId}`,
+			headers: {
+				"x-dente-staff-token": adminToken,
+				"content-type": "application/json",
+			},
+			payload: { labCostRub: 1500 },
+		});
+		assert.equal(adminRes.statusCode, 200, `Ответ: ${adminRes.body}`);
+		assert.equal(JSON.parse(adminRes.body).labCostRub, 1500, "labCostRub успешно обновлен администратором");
 	});
 
 	test("Ассистент (role=assistant) блокируется с 403 Forbidden при попытке изменить прейскурант", async () => {
@@ -253,11 +311,25 @@ describe("Red Team: Автономия врача и объединение ма
 	});
 
 	test("Привязка техкарты списания материалов (BOM) к услуге через PUT /api/pricelist/:serviceId/bom [PRC-04..07]", async () => {
-		const res = await app.inject({
+		const doctorBomBlocked = await app.inject({
 			method: "PUT",
 			url: `/api/pricelist/${createdServiceId}/bom`,
 			headers: {
 				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+			},
+			payload: {
+				title: "Запрещённая правка врачом",
+				items: [{ inventoryItemId: testInventoryItemId, quantity: 1 }],
+			},
+		});
+		assert.equal(doctorBomBlocked.statusCode, 403, `Не-соло врач не должен менять BOM: ${doctorBomBlocked.body}`);
+
+		const res = await app.inject({
+			method: "PUT",
+			url: `/api/pricelist/${createdServiceId}/bom`,
+			headers: {
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
 			},
 			payload: {
@@ -313,11 +385,20 @@ describe("Red Team: Автономия врача и объединение ма
 	});
 
 	test("Мягкая архивация услуги через DELETE /api/pricelist/:serviceId (active: false)", async () => {
-		const res = await app.inject({
+		const doctorDeleteBlocked = await app.inject({
 			method: "DELETE",
 			url: `/api/pricelist/${createdServiceId}`,
 			headers: {
 				"x-dente-staff-token": doctorToken,
+			},
+		});
+		assert.equal(doctorDeleteBlocked.statusCode, 403, `Не-соло врач не должен архивировать услугу: ${doctorDeleteBlocked.body}`);
+
+		const res = await app.inject({
+			method: "DELETE",
+			url: `/api/pricelist/${createdServiceId}`,
+			headers: {
+				"x-dente-staff-token": adminToken,
 			},
 		});
 

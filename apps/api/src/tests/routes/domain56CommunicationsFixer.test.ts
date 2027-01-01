@@ -9,6 +9,7 @@ import {
 	clinics,
 	communicationTasks,
 	organizations,
+	patientCommunicationConsents,
 	patientRecalls,
 	patients,
 	uisSmsChatQuotas,
@@ -402,6 +403,28 @@ describe("Домен 56: Хирургическая верификация ис�
 	});
 
 	test("SEV-1.2: Приглашение Recall атомарно сохраняет статус 'invited' в patientRecalls", async () => {
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(patientCommunicationConsents)
+				.values({
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					channel: "sms",
+					scope: "marketing",
+					state: "granted",
+					source: "test_seed",
+				})
+				.onConflictDoUpdate({
+					target: [
+						patientCommunicationConsents.organizationId,
+						patientCommunicationConsents.patientId,
+						patientCommunicationConsents.channel,
+						patientCommunicationConsents.scope,
+					],
+					set: { state: "granted" },
+				});
+		});
+
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/recalls/invite",

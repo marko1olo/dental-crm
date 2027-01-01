@@ -14,11 +14,13 @@
 
 import assert from "node:assert";
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
 import { after, before, describe, it } from "node:test";
+import { hashOtpForRedis } from "./utils.js";
 
 const SERVER_PATH = fileURLToPath(new URL("./server.js", import.meta.url));
 // deploy/services/booking-server → корень репозитория тремя уровнями выше
@@ -297,6 +299,11 @@ async function waitForRedisReady(port, timeoutMs = 2000) {
 }
 
 describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
+	it("hashOtpForRedis вычисляет детерминированный SHA-256 хэш", () => {
+		const digest = hashOtpForRedis("79997654321", "583942");
+		assert.strictEqual(digest, crypto.createHash("sha256").update("79997654321:583942").digest("hex"));
+	});
+
 	it("без SMS-шлюза request-otp отдаёт 503 и не выдаёт ни код, ни подсказку", async () => {
 		const handle = await startBookingServer({ JWT_SECRET: VALID_JWT_SECRET });
 		try {
@@ -381,8 +388,9 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 		try {
 			await waitForRedisReady(handle.port);
 			const phone = "+79997654321";
-			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
-			stub.store.set(otpKey, "583942");
+			const clean = phone.replace(/\D/g, "");
+			const otpKey = `dente:otp:${clean}`;
+			stub.store.set(otpKey, hashOtpForRedis(clean, "583942"));
 
 			for (let attempt = 0; attempt < 5; attempt += 1) {
 				const bad = await postJson(handle.port, "/api/portal/auth/verify-otp", {

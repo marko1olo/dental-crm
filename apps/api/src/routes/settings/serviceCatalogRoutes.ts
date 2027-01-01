@@ -4,6 +4,7 @@ import {
 	handleCreateCatalogItem,
 	handleDeactivateCatalogItem,
 	handleUpdateCatalogItem,
+	PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 } from "../pricelist/handlersCatalogCrud.js";
 
 /**
@@ -29,8 +30,8 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		permission: CATALOG_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleCreateCatalogItem(request, reply, organizationId, tx),
+		handler: async ({ organizationId, tx, principal, request, reply }) =>
+			handleCreateCatalogItem(request, reply, organizationId, tx, principal),
 	});
 	defineTenantMutation(app, {
 		method: "PUT",
@@ -38,13 +39,13 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		permission: CATALOG_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleUpdateCatalogItem(request, reply, organizationId, tx),
+		handler: async ({ organizationId, tx, principal, request, reply }) =>
+			handleUpdateCatalogItem(request, reply, organizationId, tx, principal),
 	});
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/settings/catalog/:serviceId",
-		permission: CATALOG_WRITE_PERMISSION,
+		permission: PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ organizationId, tx, request, reply }) =>

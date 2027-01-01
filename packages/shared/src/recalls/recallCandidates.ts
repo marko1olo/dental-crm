@@ -104,6 +104,8 @@ export const recallInviteSchema = z.object({
 	channel: z.string().min(2).max(30),
 	/** Текст готовит вызывающий: подстановка переменных уже выполнена. */
 	body: z.string().trim().min(5).max(2000),
+	warrantyCycleId: z.string().uuid().optional(),
+	noticeStage: z.enum(["notice_1_t14d", "notice_2_t7d"]).optional(),
 }).strict();
 export type RecallInviteRequest = z.infer<typeof recallInviteSchema>;
 

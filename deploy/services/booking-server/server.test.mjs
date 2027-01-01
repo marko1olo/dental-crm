@@ -331,7 +331,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
       assert.equal(directOk.statusCode, 200);
       assert.equal(directOk.json().status, "confirmed");
       assert.equal(captured[0]?.url, `http://relay.local:4000/portal/${ORG_ID}/api/public/booking/create`);
-      assert.match(String(captured[0]?.headers?.["Idempotency-Key"] ?? ""), /^[0-9a-f-]{36}$/i);
+      assert.match(String(captured[0]?.headers?.["Idempotency-Key"] ?? ""), /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
       mode = "conflict";
       const directConflict = await server.app.inject({

@@ -15,6 +15,7 @@ import {
 	treatmentPlans,
 	users,
 	warrantyCertificates,
+	warrantyCheckupCycles,
 } from "../../db/schema.js";
 import {
 	completedWorksAct,
@@ -791,7 +792,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 			},
 		);
 
-		// 4) Service recall invitation succeeds with scope: "service" even when marketing_consent is revoked/absent
+		// 4) Ordinary recall invitation without verified warranty cycle requires marketing consent (152-FZ / 38-FZ)
 		await withFixtureTenant(ORG_A_ID, async (tx) => {
 			await tx
 				.insert(patientConsents)
@@ -805,6 +806,33 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 				.onConflictDoNothing();
 		});
 
+		const blockedInviteRes = await app.inject({
+			method: "POST",
+			url: "/api/recalls/invite",
+			headers: adminHeadersA,
+			payload: {
+				patientId: PATIENT_A_ID,
+				channel: "sms",
+				body: "Напоминаем о плановом профилактическом осмотре через 6 месяцев.",
+			},
+		});
+		assert.equal(blockedInviteRes.statusCode, 400, blockedInviteRes.body);
+
+		// Verified warranty checkup cycle recall DOES succeed with scope: "service" even without marketing consent
+		const [warrantyCycle] = await withFixtureTenant(ORG_A_ID, async (tx) =>
+			tx
+				.select({ id: warrantyCheckupCycles.id })
+				.from(warrantyCheckupCycles)
+				.where(
+					and(
+						eq(warrantyCheckupCycles.organizationId, ORG_A_ID),
+						eq(warrantyCheckupCycles.patientId, PATIENT_A_ID),
+					),
+				)
+				.limit(1),
+		);
+		assert.ok(warrantyCycle, "Expected warranty checkup cycle created by certificate issuance");
+
 		const inviteRes = await app.inject({
 			method: "POST",
 			url: "/api/recalls/invite",
@@ -813,6 +841,8 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 				patientId: PATIENT_A_ID,
 				channel: "sms",
 				body: "Напоминаем о бесплатном гарантийном контрольном осмотре через 6 месяцев.",
+				warrantyCycleId: warrantyCycle.id,
+				noticeStage: "notice_1_t14d",
 			},
 		});
 		assert.equal(inviteRes.statusCode, 200, inviteRes.body);

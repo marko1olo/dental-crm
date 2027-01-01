@@ -5,7 +5,7 @@
 # For the standalone Telegram bot stack, see deploy/Caddyfile.telegram-bot.
 # ==============================================================================
 {
-	email {$ACME_EMAIL:ops@dente.pro}
+	email {$ACME_EMAIL:ops@dentecrm.ru}
 }
 
 relay.{$DOMAIN} {

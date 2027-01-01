@@ -229,14 +229,21 @@ export function serviceCatalogMutationRejection(
 				"Услуга с таким кодом уже есть в активном прейскуранте. Измените код или обновите существующую позицию.",
 		};
 	}
-	// Причина уходит в журнал целиком: без записи отказ по прайсу неотличим от
-	// опечатки оператора, а разбирать его было бы нечем.
+	if (pgCode === "23503" || pgCode === "22P02" || pgCode === "23514") {
+		reply.code(400);
+		return {
+			error: `${errorCode}ConstraintViolation`,
+			reason: "service_constraint_violation",
+			message: rejectedMessage,
+		};
+	}
+	// Причина уходит в журнал целиком; нераспознанные ошибки сервера честно отдаём как 500.
 	reply.log.error({ err: error }, "[настройки] прайс не изменён");
-	reply.code(409);
+	reply.code(500);
 	return {
-		error: `${errorCode}Rejected`,
-		reason: "service_mutation_rejected",
-		message: rejectedMessage,
+		error: `${errorCode}InternalError`,
+		reason: "unexpected_error",
+		message: "Временная ошибка при сохранении прейскуранта. Повторите попытку позже.",
 	};
 }
 

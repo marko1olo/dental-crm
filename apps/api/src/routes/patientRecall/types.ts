@@ -45,6 +45,7 @@ export const inviteSchema = recallInviteSchema
 		noticeStage: z.enum(["notice_1_t14d", "notice_2_t7d"]).optional(),
 	})
 	.strict();
+export type InviteBody = z.infer<typeof inviteSchema>;
 
 export const recallStatusParamsSchema = z
 	.object({

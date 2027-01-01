@@ -20,6 +20,7 @@ import {
 	clinics,
 	communicationOutbox,
 	organizations,
+	patientCommunicationConsents,
 	patientRecalls,
 	patients,
 	users,
@@ -419,7 +420,7 @@ describe("возврат пациентов", () => {
 		assert.equal(due?.monthsSinceLastVisit, 9, "месяцы считаются календарно");
 	});
 
-	test("приглашение ставится в очередь как сервисное уведомление о визите", async () => {
+	test("обычное приглашение на осмотр ставится в очередь с scope marketing (152-ФЗ / 38-ФЗ)", async () => {
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/recall-candidates/invite",
@@ -430,7 +431,43 @@ describe("возврат пациентов", () => {
 				body: "Пора на профилактический осмотр.",
 			},
 		});
-		assert.equal(response.statusCode, 200, response.body);
+		assert.equal(response.statusCode, 400, response.body);
+		const body = errorMessageResponseSchema.parse(JSON.parse(response.body));
+		assert.ok(body.message.toLowerCase().includes("соглас"), body.message);
+
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(patientCommunicationConsents)
+				.values({
+					organizationId: ORG_ID,
+					patientId: DUE_PATIENT,
+					channel: "sms",
+					scope: "marketing",
+					state: "granted",
+					source: "test_seed",
+				})
+				.onConflictDoUpdate({
+					target: [
+						patientCommunicationConsents.organizationId,
+						patientCommunicationConsents.patientId,
+						patientCommunicationConsents.channel,
+						patientCommunicationConsents.scope,
+					],
+					set: { state: "granted" },
+				});
+		});
+
+		const consentedResponse = await app.inject({
+			method: "POST",
+			url: "/api/patients/recall-candidates/invite",
+			headers: { ...orgHeaders, "idempotency-key": generateUuidV7() },
+			payload: {
+				patientId: DUE_PATIENT,
+				channel: "sms",
+				body: "Пора на профилактический осмотр.",
+			},
+		});
+		assert.equal(consentedResponse.statusCode, 200, consentedResponse.body);
 
 		const [row] = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -443,7 +480,7 @@ describe("возврат пациентов", () => {
 		);
 
 		assert.ok(row, "сообщение не поставлено в очередь");
-		assert.equal(row.scope, "service");
+		assert.equal(row.scope, "marketing");
 		assert.equal(row.intent, "recall");
 	});
 

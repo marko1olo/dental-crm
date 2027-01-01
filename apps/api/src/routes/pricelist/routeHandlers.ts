@@ -13,6 +13,7 @@ import {
 	handleGetServiceBom,
 	handleUpdateCatalogItem,
 	handleUpdateServiceBom,
+	PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 } from "./handlersCatalogCrud.js";
 import { handleExportPricelist, handleBulkAdjustPricelist } from "./handlersExportAndReprice.js";
 import { handleGetPricelists, handleGetCategories } from "./handlersGetAndCategories.js";
@@ -108,7 +109,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		schema: pricelistMutationSchema,
-		handler: ({ organizationId, tx, request, reply }) => handleCreateCatalogItem(request, reply, organizationId, tx),
+		handler: ({ organizationId, tx, principal, request, reply }) => handleCreateCatalogItem(request, reply, organizationId, tx, principal),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -123,7 +124,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: ({ organizationId, tx, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId, tx),
+		handler: ({ organizationId, tx, principal, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId, tx, principal),
 	});
 	defineTenantMutation(app, {
 		method: "PATCH",
@@ -131,12 +132,12 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: ({ organizationId, tx, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId, tx),
+		handler: ({ organizationId, tx, principal, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId, tx, principal),
 	});
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/pricelist/:serviceId",
-		permission: PRICELIST_WRITE_PERMISSION,
+		permission: PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		idempotency: "exempt_idempotent_put_or_delete",
 		schema: pricelistMutationSchema,
@@ -154,7 +155,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/pricelist/:serviceId/bom",
-		permission: PRICELIST_WRITE_PERMISSION,
+		permission: PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: ({ organizationId, tx, request, reply }) => handleUpdateServiceBom(request, reply, organizationId, tx),
@@ -238,7 +239,7 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/bulk-adjust",
-		permission: PRICELIST_WRITE_PERMISSION,
+		permission: PRICELIST_PRIVILEGED_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		bodySchema: bulkPriceAdjustBodySchema,
 		idempotency: "required_header",

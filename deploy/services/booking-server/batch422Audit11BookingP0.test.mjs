@@ -23,6 +23,14 @@ function createFakeRedis() {
 			store.delete(key);
 			return 1;
 		},
+		async incr(key) {
+			const next = (Number(store.get(key)) || 0) + 1;
+			store.set(key, String(next));
+			return next;
+		},
+		async expire() {
+			return 1;
+		},
 		async quit() {
 			return "OK";
 		},
@@ -38,6 +46,7 @@ describe("Batch422 Audit11 P0 — booking-server Telegram zero-PHI, honest 501 S
 			jwtSecret: JWT_SECRET,
 			telegramBotToken: "123456:synthetic-b422-token",
 			telegramChatId: "-100999888",
+			doctors: [{ id: "01945000-0000-7000-8000-000000000422", name: "Врач Тест", specialty: "Терапевт" }],
 			dataDir,
 			flushIntervalMs: 0,
 			redisUrl: "",
@@ -56,6 +65,7 @@ describe("Batch422 Audit11 P0 — booking-server Telegram zero-PHI, honest 501 S
 				payload: {
 					patientName: "Секретный Пациент Тестов",
 					phone: "+7 (999) 555-44-33",
+					doctorId: "01945000-0000-7000-8000-000000000422",
 					date: "2026-12-28",
 					time: "16:15",
 					comment: "Острая боль зуба 46",
@@ -141,6 +151,8 @@ describe("Batch422 Audit11 P0 — booking-server Telegram zero-PHI, honest 501 S
 			});
 			assert.equal(r1.statusCode, 200);
 			assert.equal(sent.length, 1);
+			assert.notEqual(fakeRedis.store.get("dente:otp:79992223344"), sent[0].code, "OTP must be hashed in Redis");
+			assert.match(fakeRedis.store.get("dente:otp:79992223344") ?? "", /^[0-9a-f]{64}$/);
 
 			// Exhaust 5 failed verification attempts -> locked out
 			for (let i = 0; i < 5; i += 1) {

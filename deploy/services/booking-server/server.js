@@ -15,6 +15,8 @@ import {
   escapeHtml,
   formatTelegramBookingText,
   generateSecureOtp,
+  generateUuidV7,
+  hashOtpForRedis,
   isValidWallDate,
   isValidWallTime,
   loadConfiguredDoctors,
@@ -52,7 +54,12 @@ const ALLOWED_LAB_ORDER_STATUSES = new Set([
 ]);
 
 export function resolveBookingServerConfig(env = process.env, overrides = {}) {
-  const domain = overrides.domain ?? env.DOMAIN ?? "dente.pro";
+  const isProduction = String(env.NODE_ENV ?? "").trim().toLowerCase() === "production";
+  const rawDomain = String(overrides.domain ?? env.DOMAIN ?? "").trim();
+  if (!rawDomain && isProduction) {
+    throw new Error("DOMAIN env is required in production.");
+  }
+  const domain = rawDomain || "dentecrm.ru";
   const jwtSecret = overrides.jwtSecret ?? env.JWT_SECRET;
   const clinicOrgId = (overrides.clinicOrgId ?? env.CLINIC_ORG_ID ?? "").trim();
   const relayClinicId = (overrides.relayClinicId ?? env.CLINIC_RELAY_CLINIC_ID ?? clinicOrgId).trim();
@@ -324,8 +331,15 @@ export async function createBookingServer(options = {}) {
       if (!assetPath) {
         return reply.status(400).send({ error: "InvalidPath", message: "Некорректный путь запроса" });
       }
-      if (fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
-        return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
+      try {
+        const assetStat = await fs.promises.stat(assetPath);
+        if (assetStat.isFile()) {
+          return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
+        }
+      } catch (statErr) {
+        if (statErr?.code !== "ENOENT" && statErr?.code !== "ENOTDIR") {
+          logWarn("[BookingServer:Static] Unexpected stat error:", statErr);
+        }
       }
     }
 
@@ -399,9 +413,14 @@ export async function createBookingServer(options = {}) {
     }
 
     const requestedDoctorId = typeof body.doctorId === "string" && body.doctorId.trim() ? body.doctorId.trim() : null;
+    if (!requestedDoctorId && config.doctors.length > 1) {
+      return reply.status(400).send({ error: "DoctorRequired", message: "Выберите врача для записи на приём." });
+    }
     const doctor = requestedDoctorId
       ? config.doctors.find((d) => d.id === requestedDoctorId) ?? null
-      : config.doctors[0] ?? null;
+      : config.doctors.length === 1
+        ? config.doctors[0] ?? null
+        : null;
     if (requestedDoctorId && config.doctors.length > 0 && !doctor) {
       return reply.status(400).send({ error: "InvalidDoctor", message: "Выбранный врач не найден в списке клиники." });
     }
@@ -415,7 +434,7 @@ export async function createBookingServer(options = {}) {
 
     const bookingRecord = {
       id: `DNT-${date.replace(/-/g, "")}-${crypto.randomInt(100000, 1000000)}`,
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: generateUuidV7(),
       patientName: patientNameRaw.slice(0, 120),
       phone: phoneDigits,
       doctorId: resolvedDoctorId,
@@ -521,7 +540,7 @@ export async function createBookingServer(options = {}) {
       });
     }
     const otpCode = generateSecureOtp();
-    await redis.setex(`dente:otp:${clean}`, 300, otpCode);
+    await redis.setex(`dente:otp:${clean}`, 300, hashOtpForRedis(clean, otpCode));
     try {
       await smsSender({ phone: `+${clean}`, code: otpCode });
     } catch (smsErr) {
@@ -566,8 +585,9 @@ export async function createBookingServer(options = {}) {
 
     let valid = false;
     if (redis && redis.status === "ready") {
-      const saved = await redis.get(`dente:otp:${clean}`);
-      if (saved && timingSafeStringEqual(saved, String(code ?? "").trim())) {
+      const savedHash = await redis.get(`dente:otp:${clean}`);
+      const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim());
+      if (savedHash && timingSafeStringEqual(savedHash, submittedHash)) {
         valid = true;
         await redis.del(`dente:otp:${clean}`);
         await redis.del(verifyFailRedisKey);

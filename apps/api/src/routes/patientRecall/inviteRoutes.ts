@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
+import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { and, desc, eq, notInArray } from "drizzle-orm";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { patientRecalls, warrantyCheckupCycles } from "../../db/schema.js";
@@ -7,22 +8,31 @@ import { isMachineDeliverableChannel } from "../../services/communications/chann
 import { enqueueMessage } from "../../services/communications/dispatcher.js";
 import type { EnqueueMessageResult } from "../../services/communications/dispatch/types.js";
 import { recallCandidateBelongsTo } from "../../services/patients/recallCandidates.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../services/websocketBroker.js";
-import { badRequest, inviteSchema } from "./types.js";
+import { badRequest, inviteSchema, type InviteBody } from "./types.js";
+
+const CLOSED_RECALL_STATUSES = [
+	"completed",
+	"scheduled",
+	"converted",
+	"done",
+	"declined",
+	"cancelled",
+	"contacted_scheduled",
+	"contacted_declined",
+] as const;
 
 export function registerInviteRoutes(app: FastifyInstance) {
 	const handleInvite = async (ctx: {
 		tx: TenantDb;
 		organizationId: string;
+		body: InviteBody;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const { tx, organizationId, request, reply } = ctx;
-		const parsed = inviteSchema.safeParse(request.body);
-		if (!parsed.success)
-			return badRequest(reply, "Укажите пациента, канал и текст приглашения.");
-
-		const { channel, patientId, body, warrantyCycleId, noticeStage } = parsed.data;
+		const { tx, organizationId, body: parsedBody, request, reply } = ctx;
+		const { channel, patientId, body, warrantyCycleId, noticeStage } = parsedBody;
 
 		if (!isMachineDeliverableChannel(channel)) {
 			return badRequest(
@@ -31,14 +41,12 @@ export function registerInviteRoutes(app: FastifyInstance) {
 			);
 		}
 
-		const now = new Date();
-		const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-		const dedupeKey =
-			warrantyCycleId && noticeStage
-				? `recall:${patientId}:cycle:${warrantyCycleId}:${noticeStage}`
-				: noticeStage
-					? `recall:${patientId}:${period}:${noticeStage}`
-					: `recall:${patientId}:${period}`;
+		if (Boolean(warrantyCycleId) !== Boolean(noticeStage)) {
+			return badRequest(
+				reply,
+				"Для гарантийного уведомления укажите одновременно гарантийный цикл и этап уведомления.",
+			);
+		}
 
 		if (!(await recallCandidateBelongsTo(organizationId, patientId, tx))) {
 			reply.code(404);
@@ -48,13 +56,46 @@ export function registerInviteRoutes(app: FastifyInstance) {
 			};
 		}
 
+		let isVerifiedWarrantyCycle = false;
+		if (warrantyCycleId && noticeStage) {
+			const [cycle] = await tx
+				.select({ id: warrantyCheckupCycles.id })
+				.from(warrantyCheckupCycles)
+				.where(
+					and(
+						eq(warrantyCheckupCycles.organizationId, organizationId),
+						eq(warrantyCheckupCycles.id, warrantyCycleId),
+						eq(warrantyCheckupCycles.patientId, patientId),
+					),
+				)
+				.limit(1);
+			if (!cycle) {
+				reply.code(404);
+				return {
+					error: "WarrantyCycleNotFound",
+					message: "Гарантийный цикл осмотра не найден для этого пациента.",
+				};
+			}
+			isVerifiedWarrantyCycle = true;
+		}
+
+		const now = new Date();
+		const effectiveTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+		const period = formatDateKeyInTimeZone(now, effectiveTz).slice(0, 7);
+		const dedupeKey =
+			isVerifiedWarrantyCycle && warrantyCycleId && noticeStage
+				? `recall:${patientId}:cycle:${warrantyCycleId}:${noticeStage}`
+				: `recall:${patientId}:${period}`;
+
+		const effectiveScope = isVerifiedWarrantyCycle ? "service" : "marketing";
+
 		const enqueueRes: EnqueueMessageResult = await enqueueMessage(
 			{
 				organizationId,
 				patientId,
 				channel,
 				intent: "recall",
-				scope: "service",
+				scope: effectiveScope,
 				body,
 				dedupeKey,
 			},
@@ -65,8 +106,8 @@ export function registerInviteRoutes(app: FastifyInstance) {
 			return badRequest(reply, enqueueRes.reason ?? "Ошибка при постановке сообщения.");
 		}
 
-		if (warrantyCycleId && noticeStage && enqueueRes.outboxId) {
-			await tx
+		if (isVerifiedWarrantyCycle && warrantyCycleId && noticeStage && enqueueRes.outboxId) {
+			const updatedCycles = await tx
 				.update(warrantyCheckupCycles)
 				.set(
 					noticeStage === "notice_1_t14d"
@@ -87,8 +128,16 @@ export function registerInviteRoutes(app: FastifyInstance) {
 					and(
 						eq(warrantyCheckupCycles.organizationId, organizationId),
 						eq(warrantyCheckupCycles.id, warrantyCycleId),
+						eq(warrantyCheckupCycles.patientId, patientId),
 					),
+				)
+				.returning({ id: warrantyCheckupCycles.id });
+
+			if (updatedCycles.length !== 1) {
+				throw new Error(
+					`Expected exactly 1 warranty checkup cycle updated for ${warrantyCycleId}, got ${updatedCycles.length}`,
 				);
+			}
 		}
 
 		const existingRecalls = await tx
@@ -98,6 +147,7 @@ export function registerInviteRoutes(app: FastifyInstance) {
 				and(
 					eq(patientRecalls.organizationId, organizationId),
 					eq(patientRecalls.patientId, patientId),
+					notInArray(patientRecalls.status, [...CLOSED_RECALL_STATUSES]),
 				),
 			)
 			.orderBy(desc(patientRecalls.createdAt))
@@ -165,21 +215,25 @@ export function registerInviteRoutes(app: FastifyInstance) {
 		allowClinicTokenWithoutStaff: false,
 	} as const;
 
-	// door-validation: none — Валидация параметров приглашения пациента выполняется внутри handleInvite
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/recalls/invite",
 		permission: "communications.write",
 		authOptions: inviteAuthOptions,
+		bodySchema: inviteSchema,
+		validationErrorCode: "RecallValidationError",
+		validationErrorMessage: "Укажите пациента, канал и текст приглашения.",
 		idempotency: "optional_header",
 		handler: async (ctx) => handleInvite(ctx),
 	});
-	// door-validation: none — Валидация параметров приглашения пациента выполняется внутри handleInvite
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/recall-candidates/invite",
 		permission: "communications.write",
 		authOptions: inviteAuthOptions,
+		bodySchema: inviteSchema,
+		validationErrorCode: "RecallValidationError",
+		validationErrorMessage: "Укажите пациента, канал и текст приглашения.",
 		idempotency: "optional_header",
 		handler: async (ctx) => handleInvite(ctx),
 	});

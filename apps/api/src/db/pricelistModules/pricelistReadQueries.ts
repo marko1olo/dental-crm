@@ -223,9 +223,10 @@ export async function selectOwnedServiceCatalogRow(
 	organizationId: string,
 	serviceId: string,
 	executor?: TenantDb,
+	options?: { readonly forUpdate?: boolean | undefined },
 ): Promise<ServiceCatalogRow | null> {
 	const runQuery = async (client: TenantDb): Promise<ServiceCatalogRow | null> => {
-		const [row] = await client
+		const baseQuery = client
 			.select()
 			.from(schema.serviceCatalogItems)
 			.where(
@@ -235,6 +236,7 @@ export async function selectOwnedServiceCatalogRow(
 				),
 			)
 			.limit(1);
+		const [row] = options?.forUpdate ? await baseQuery.for("update") : await baseQuery;
 		return row ?? null;
 	};
 	return executor ? runQuery(executor) : withTenantReadCtx(organizationId, runQuery);
@@ -336,6 +338,7 @@ export async function getSingleServiceCatalogItemFromDb(
 	organizationId: string,
 	serviceId: string,
 	externalTx?: TenantDb,
+	options?: { readonly forUpdate?: boolean | undefined },
 ): Promise<ServiceCatalogItem | null> {
 	if (useInMemory()) return null;
 	const runQuery = async (tx: TenantDb) => {
@@ -343,6 +346,7 @@ export async function getSingleServiceCatalogItemFromDb(
 			organizationId,
 			serviceId,
 			tx,
+			options,
 		);
 		if (!row) return null;
 		return projectSingleServiceCatalogRow(row);
