@@ -429,7 +429,9 @@ async function scanTwainDataSources(twainDirs = ["C:\\Windows\\twain_32", "C:\\W
 					source: "twain_ds",
 					vendor,
 					driverPath: fullPath,
-					connected: true,
+					driverInstalled: true,
+					connected: false,
+					status: "driver_detected",
 				});
 			}
 		}
@@ -655,7 +657,9 @@ async function getTwainDevices(options = {}) {
 				source: "installed_software",
 				vendor: hw.vendor,
 				folderPath: hw.detectedPath,
-				connected: true,
+				driverInstalled: true,
+				connected: false,
+				status: "folder_configured",
 			});
 		}
 	}

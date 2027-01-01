@@ -147,12 +147,20 @@ function extractClinicalPhoneDigits(raw: string): string {
 // 9. Patient Data Fast Cache in IndexedDB (Zero Blank Screen / Instant Offline Retrieval)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function getLocalStorageClinicalCache<T>(cacheKey: string): PatientClinicalCacheRecord<T> | null {
+export function getLocalStorageClinicalCache<T>(
+	cacheKey: string,
+	organizationId?: string | undefined,
+): PatientClinicalCacheRecord<T> | null {
 	const raw = getFromLocalStorageSafe(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}${cacheKey}`);
 	if (!raw) return null;
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		return parsed && typeof parsed === "object" ? (parsed as PatientClinicalCacheRecord<T>) : null;
+		if (!parsed || typeof parsed !== "object") return null;
+		const record = parsed as PatientClinicalCacheRecord<T>;
+		if (!matchesExactOrganizationId(record.organizationId, organizationId)) {
+			return null;
+		}
+		return record;
 	} catch (err: unknown) {
 		logger.warn(`[OfflineStorage] Failed to parse localStorage clinical cache for ${cacheKey}:`, err);
 		return null;
@@ -200,23 +208,28 @@ export async function savePatientClinicalCache<T = unknown>(
  */
 export async function getPatientClinicalCache<T = unknown>(
 	cacheKey: string,
+	organizationId?: string | undefined,
 ): Promise<T | null> {
 	// 1. L1 In-Memory fast RAM hit (0 ms, zero 5400 RPM HDD disk seek)
 	const memRecord = inMemoryClinicalCacheMap.get(cacheKey) as PatientClinicalCacheRecord<T> | undefined;
-	if (memRecord?.data !== undefined && memRecord?.data !== null) {
+	if (
+		memRecord?.data !== undefined &&
+		memRecord?.data !== null &&
+		matchesExactOrganizationId(memRecord.organizationId, organizationId)
+	) {
 		return memRecord.data;
 	}
 
-	let idbResult: T | null = null;
+	let idbRecord: PatientClinicalCacheRecord<T> | null = null;
 	try {
-		idbResult = await withIdbTransactionRetry(async (db) => {
-			return new Promise<T | null>((resolve, reject) => {
+		idbRecord = await withIdbTransactionRetry(async (db) => {
+			return new Promise<PatientClinicalCacheRecord<T> | null>((resolve, reject) => {
 				const tx = db.transaction(CLINICAL_CACHE_STORE_NAME, "readonly");
 				const store = tx.objectStore(CLINICAL_CACHE_STORE_NAME);
 				const req = store.get(cacheKey);
 				req.onsuccess = () => {
 					const result = req.result as PatientClinicalCacheRecord<T> | undefined;
-					resolve(result?.data ?? null);
+					resolve(result && isRecord(result) ? result : null);
 				};
 				req.onerror = () =>
 					reject(req.error ?? new Error("Failed to read clinical cache from IDB"));
@@ -226,20 +239,30 @@ export async function getPatientClinicalCache<T = unknown>(
 		logger.warn(`[OfflineStorage] Failed to read clinical cache from IDB for ${cacheKey}, falling back to localStorage:`, err);
 	}
 
-	if (idbResult !== null && idbResult !== undefined) {
+	if (
+		idbRecord?.data !== undefined &&
+		idbRecord?.data !== null &&
+		matchesExactOrganizationId(idbRecord.organizationId, organizationId)
+	) {
 		const hydratedRecord: PatientClinicalCacheRecord<unknown> = {
-			cacheKey,
-			entityKind: "clinical",
-			entityId: cacheKey,
-			data: idbResult,
-			cachedAtMs: Date.now(),
-			cachedAtIso: new Date().toISOString(),
+			cacheKey: typeof idbRecord.cacheKey === "string" ? idbRecord.cacheKey : cacheKey,
+			entityKind: typeof idbRecord.entityKind === "string" ? idbRecord.entityKind : "clinical",
+			entityId: typeof idbRecord.entityId === "string" ? idbRecord.entityId : cacheKey,
+			data: idbRecord.data,
+			cachedAtMs: typeof idbRecord.cachedAtMs === "number" ? idbRecord.cachedAtMs : Date.now(),
+			cachedAtIso:
+				typeof idbRecord.cachedAtIso === "string"
+					? idbRecord.cachedAtIso
+					: new Date().toISOString(),
+			...(idbRecord.organizationId !== undefined
+				? { organizationId: idbRecord.organizationId }
+				: {}),
 		};
 		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, hydratedRecord);
-		return idbResult;
+		return idbRecord.data;
 	}
 
-	const localRecord = getLocalStorageClinicalCache<T>(cacheKey);
+	const localRecord = getLocalStorageClinicalCache<T>(cacheKey, organizationId);
 	if (localRecord?.data !== undefined && localRecord?.data !== null) {
 		setBoundedInMemoryMap(inMemoryClinicalCacheMap, cacheKey, localRecord);
 		return localRecord.data;
@@ -522,29 +545,70 @@ export async function listCachedActiveSchedules(
 export async function clearCachedActiveSchedules(
 	organizationId?: string | undefined,
 ): Promise<number> {
-	let deletedCount = 0;
+	const targetOrgId = organizationId === undefined ? undefined : organizationId.trim();
+	if (targetOrgId !== undefined && (!targetOrgId || targetOrgId === UNSCOPED_OFFLINE_ORG_SCOPE)) {
+		return 0;
+	}
+
+	const deletedKeys = new Set<string>();
 	for (const [key, item] of Array.from(inMemorySchedulesMap.entries())) {
-		if (!organizationId || item.organizationId === organizationId) {
+		if (targetOrgId === undefined || matchesExactOrganizationId(item.organizationId, targetOrgId)) {
 			inMemorySchedulesMap.delete(key);
 			removeFromLocalStorageSafe(`${LOCAL_STORAGE_SCHEDULES_PREFIX}${key}`);
-			deletedCount++;
+			deletedKeys.add(key);
 		}
 	}
+
+	let idbClearedCount = 0;
 	try {
-		await withIdbTransactionRetry(async (db) => {
-			if (!db.objectStoreNames.contains(SCHEDULES_CACHE_STORE_NAME)) return;
-			return new Promise<void>((resolve, reject) => {
+		idbClearedCount = await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(SCHEDULES_CACHE_STORE_NAME)) return 0;
+			return new Promise<number>((resolve, reject) => {
 				const tx = db.transaction(SCHEDULES_CACHE_STORE_NAME, "readwrite");
 				const store = tx.objectStore(SCHEDULES_CACHE_STORE_NAME);
-				const req = store.clear();
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
+				let removed = 0;
+
+				if (targetOrgId === undefined) {
+					const countReq = store.count();
+					countReq.onsuccess = () => {
+						removed = typeof countReq.result === "number" ? countReq.result : 0;
+						const clearReq = store.clear();
+						clearReq.onerror = () => reject(clearReq.error ?? new Error("Failed to clear schedules store in IDB"));
+					};
+					countReq.onerror = () => reject(countReq.error ?? new Error("Failed to count schedules store in IDB"));
+				} else {
+					const cursorReq = store.openCursor();
+					cursorReq.onsuccess = () => {
+						const cursor = cursorReq.result;
+						if (!cursor) return;
+						const row: unknown = cursor.value;
+						const rowOrgId =
+							isRecord(row) && typeof row.organizationId === "string"
+								? row.organizationId
+								: undefined;
+						if (matchesExactOrganizationId(rowOrgId, targetOrgId)) {
+							const keyStr = typeof cursor.key === "string" ? cursor.key : null;
+							if (keyStr) {
+								inMemorySchedulesMap.delete(keyStr);
+								removeFromLocalStorageSafe(`${LOCAL_STORAGE_SCHEDULES_PREFIX}${keyStr}`);
+								deletedKeys.add(keyStr);
+							}
+							cursor.delete();
+							removed += 1;
+						}
+						cursor.continue();
+					};
+					cursorReq.onerror = () => reject(cursorReq.error ?? new Error("Failed to scan schedules store in IDB"));
+				}
+
+				tx.oncomplete = () => resolve(removed);
+				tx.onerror = () => reject(tx.error ?? new Error("Failed to clear schedules store in IDB"));
 			});
 		});
 	} catch (err: unknown) {
 		logger.warn("[OfflineStorage] Failed to clear schedules store in IDB:", err);
 	}
-	return deletedCount;
+	return targetOrgId === undefined ? Math.max(deletedKeys.size, idbClearedCount) : deletedKeys.size;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

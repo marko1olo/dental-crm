@@ -182,9 +182,12 @@ function resolveOptionalValue(maybeFn) {
 
 function createWarmLanStandbyDaemon(options = {}) {
 	const rawFetch = options.fetchFn || globalThis.fetch;
-	const requireSignedSnapshot = Boolean(
-		options.requireSignedSnapshot || options.snapshotPublicKeyPem || options.verifySignatureFn,
-	);
+	const isProduction = (options.nodeEnv ?? process.env.NODE_ENV) === "production";
+	const allowUnsignedSnapshots = options.allowUnsignedSnapshotsForDev === true;
+	const requireSignedSnapshot =
+		options.requireSignedSnapshot === true ||
+		Boolean(options.snapshotPublicKeyPem || options.verifySignatureFn) ||
+		(isProduction && !allowUnsignedSnapshots);
 	const baseIntervalMs = options.allowShortIntervalForTest
 		? Math.max(25, Number(options.intervalMs) || DEFAULT_STANDBY_SYNC_INTERVAL_MS)
 		: Math.min(

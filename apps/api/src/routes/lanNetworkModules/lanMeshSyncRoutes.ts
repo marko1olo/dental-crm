@@ -10,7 +10,6 @@ import {
 	lanMeshHandshakePayloadSchema,
 	lanP2PMessageSchema,
 	meshSyncExchangeRequestSchema,
-	processMeshSyncExchange,
 	queuedMeshMutationSchema,
 } from "@dental/shared";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -362,7 +361,9 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				}
 			}
 
-			// 2. Build results matching MeshSyncExchangeResponse schema
+			// 2. Build push-only results matching MeshSyncExchangeResponse schema.
+			// Note: POST /api/sync/mesh/exchange is intentionally push-only (`returnMutations: []`);
+			// peer nodes pull authoritative server deltas via `GET /api/sync/pull`.
 			const results: SyncMutationResult[] = [];
 			let appliedCount = 0;
 			let duplicateCount = 0;
@@ -375,31 +376,19 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				for (const res of gatewayRes.results) {
 					results.push(res);
 				}
-			} else if (reqData.mutations.length > 0) {
-				// Fallback in-memory CRDT resolution only when mutations are present and DB result is unavailable
-				const allVectors = meshService.getVectorClockEngine().getAllVectors();
-				const localVectorClock: Record<string, number> = { [responderNodeId]: 1 };
-				for (const v of allVectors) {
-					for (const [nodeId, seq] of Object.entries(v.vectorClock)) {
-						localVectorClock[nodeId] = Math.max(localVectorClock[nodeId] ?? 0, seq);
-					}
-				}
-				const resolved = processMeshSyncExchange(
-					[],
-					reqData,
-					localVectorClock,
-					responderNodeId,
-				);
-				appliedCount = resolved.appliedMutationsCount;
-				duplicateCount = resolved.duplicateMutationsCount;
-				mergedCount = resolved.mergedMutationsCount;
-				results.push(...resolved.results);
 			}
 
-			const responderVectorClock = {
-				...reqData.senderVectorClock,
-				[responderNodeId]: (reqData.senderVectorClock[responderNodeId] || 0) + 1,
-			};
+			// Merge sender's vector clock with all known node clocks from vectorClockEngine
+			// so responderVectorClock never drops known peer nodes.
+			const responderVectorClock: Record<string, number> = { ...reqData.senderVectorClock };
+			for (const vector of meshService.getVectorClockEngine().getAllVectors()) {
+				for (const [nodeId, seq] of Object.entries(vector.vectorClock)) {
+					if (typeof seq === "number" && Number.isFinite(seq)) {
+						responderVectorClock[nodeId] = Math.max(responderVectorClock[nodeId] ?? 0, seq);
+					}
+				}
+			}
+			responderVectorClock[responderNodeId] = (responderVectorClock[responderNodeId] ?? 0) + 1;
 
 			const responsePayload: MeshSyncExchangeResponse = {
 				exchangeId: reqData.exchangeId,

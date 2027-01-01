@@ -10,10 +10,27 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isAllowedKktHost } = require("./lanBeaconDesktopBridge.cjs");
 const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("PrinterSerialBridge");
+
+const MIN_THERMAL_MM = 10;
+const MAX_THERMAL_MM = 300;
+const ALLOWED_PRINT_PAGE_SIZES = new Set(["A4", "A5", "Letter", "Legal"]);
+const STRICT_BASE64_RE = /^[A-Za-z0-9+/=\s]+$/;
+
+function isValidThermalDimensionMm(value) {
+	return typeof value === "number" && Number.isFinite(value) && value >= MIN_THERMAL_MM && value <= MAX_THERMAL_MM;
+}
+
+function normalizeAllowedPageSize(rawPageSize) {
+	if (rawPageSize === undefined || rawPageSize === null || rawPageSize === "") return "A4";
+	if (typeof rawPageSize !== "string") return null;
+	const trimmed = rawPageSize.trim();
+	return ALLOWED_PRINT_PAGE_SIZES.has(trimmed) ? trimmed : null;
+}
 
 const KNOWN_USB_SERIAL_VENDORS = {
 	"2912": "АТОЛ (ATOL)",
@@ -368,6 +385,14 @@ async function printThermalLabel({
 	heightMm = 40,
 	copies = 1,
 } = {}) {
+	if (!isValidThermalDimensionMm(widthMm) || !isValidThermalDimensionMm(heightMm)) {
+		return {
+			success: false,
+			code: "INVALID_THERMAL_DIMENSIONS",
+			error: `Некорректный размер этикетки: допустимо от ${MIN_THERMAL_MM} до ${MAX_THERMAL_MM} мм.`,
+		};
+	}
+	const safeCopies = Number.isInteger(copies) && copies >= 1 && copies <= 999 ? copies : 1;
 	const contentHtml =
 		html ||
 		[
@@ -392,11 +417,11 @@ async function printThermalLabel({
 				width: Math.round(widthMm * 1000),
 				height: Math.round(heightMm * 1000),
 			},
-			copies: copies || 1,
+			copies: safeCopies,
 		},
 	});
 
-	return { ...res, widthMm, heightMm, copies };
+	return { ...res, widthMm, heightMm, copies: safeCopies };
 }
 
 // why: printer form params come from the renderer; unescaped interpolation lets
@@ -421,15 +446,35 @@ async function printDocumentSilent({
 	landscape = false,
 	margins = { marginType: "printableArea" },
 } = {}) {
-	const orientationStyle = landscape ? "size: A4 landscape;" : `size: ${pageSize} portrait;`;
+	const safePageSize = normalizeAllowedPageSize(pageSize);
+	if (!safePageSize) {
+		return {
+			success: false,
+			code: "INVALID_PAGE_SIZE",
+			error: "Недопустимый формат страницы. Разрешены A4, A5, Letter, Legal.",
+		};
+	}
+	let cleanPdfBase64 = null;
+	if (pdfBase64 !== undefined && pdfBase64 !== null && pdfBase64 !== "") {
+		if (typeof pdfBase64 !== "string" || !STRICT_BASE64_RE.test(pdfBase64)) {
+			return {
+				success: false,
+				code: "INVALID_PDF_BASE64",
+				error: "Некорректные данные PDF для печати.",
+			};
+		}
+		cleanPdfBase64 = pdfBase64.replace(/\s+/g, "");
+	}
+	const safeCopies = Number.isInteger(copies) && copies >= 1 && copies <= 999 ? copies : 1;
+	const orientationStyle = landscape ? `size: ${safePageSize} landscape;` : `size: ${safePageSize} portrait;`;
 	const titleText = escapeHtml(title || "Документ DENTE");
 	const contentHtml =
 		htmlContent ||
-		(pdfBase64
+		(cleanPdfBase64
 			? [
 					`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
 					`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;}</style></head>`,
-					`<body><embed width="100%" height="100%" src="data:application/pdf;base64,${pdfBase64}" type="application/pdf" /></body></html>`,
+					`<body><embed width="100%" height="100%" src="data:application/pdf;base64,${cleanPdfBase64}" type="application/pdf" /></body></html>`,
 				].join("")
 			: [
 					`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
@@ -447,14 +492,14 @@ async function printDocumentSilent({
 		errorPrefix: "Ошибка печати документа",
 		fallbackPrinterName: "Default System Printer",
 		printOptions: {
-			pageSize: pageSize || "A4",
+			pageSize: safePageSize,
 			landscape: Boolean(landscape),
 			margins: margins || { marginType: "printableArea" },
-			copies: copies || 1,
+			copies: safeCopies,
 		},
 	});
 
-	return { ...res, pageSize, landscape, copies };
+	return { ...res, pageSize: safePageSize, landscape, copies: safeCopies };
 }
 
 async function printRawSpoolerBytes(
@@ -540,7 +585,21 @@ async function printEscPosReceipt({
 		rawBuffer = Buffer.concat([initCmd, textBuf, cutCmd]);
 	}
 
-	if (host && port) {
+	if (host !== undefined && host !== null && host !== "") {
+		if (!isAllowedKktHost(String(host))) {
+			return {
+				success: false,
+				code: "KKT_HOST_FORBIDDEN",
+				error: "Адрес сетевого принтера должен быть локальным или из внутренней сети клиники.",
+			};
+		}
+		if (!Number.isInteger(port) || port < 1 || port > 65535) {
+			return {
+				success: false,
+				code: "INVALID_PRINTER_PORT",
+				error: "Порт сетевого принтера должен быть целым числом от 1 до 65535.",
+			};
+		}
 		return new Promise((resolve) => {
 			const socket = new net.Socket();
 			let resolved = false;
@@ -583,6 +642,14 @@ async function printEscPosReceipt({
 				});
 			});
 		});
+	}
+
+	if (!isValidThermalDimensionMm(widthMm)) {
+		return {
+			success: false,
+			code: "INVALID_THERMAL_DIMENSIONS",
+			error: `Некорректная ширина ленты: допустимо от ${MIN_THERMAL_MM} до ${MAX_THERMAL_MM} мм.`,
+		};
 	}
 
 	if (printerName && rawBuffer && (deps.platform || process.platform) === "win32") {

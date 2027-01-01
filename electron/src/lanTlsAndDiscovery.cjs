@@ -368,10 +368,38 @@ function issueLanLeafCertificate({
 
 function needsSanCertificateRefresh(prevIps, currentIps) {
 	const prevSet = new Set(prevIps || []);
-	for (const ip of currentIps || []) {
+	const currentSet = new Set(currentIps || []);
+	if (prevSet.size !== currentSet.size) return true;
+	for (const ip of currentSet) {
 		if (!prevSet.has(ip)) return true;
 	}
 	return false;
+}
+
+function validateCaKeyPairAndValidity(caCertPem, caKeyPem, nowMs = Date.now()) {
+	let x509;
+	try {
+		x509 = new crypto.X509Certificate(caCertPem);
+	} catch (err) {
+		return { ok: false, reason: "ca_cert_parse_error", error: err instanceof Error ? err.message : String(err) };
+	}
+	if (!x509.ca) {
+		return { ok: false, reason: "not_a_ca_certificate", error: "Local CA certificate lacks CA:TRUE" };
+	}
+	if (!isCertificateCurrentlyValid(x509, nowMs)) {
+		return { ok: false, reason: "ca_certificate_expired_or_not_yet_valid", error: "Local CA certificate is expired or not yet valid" };
+	}
+	try {
+		const privateKey = crypto.createPrivateKey(caKeyPem);
+		const derivedPublicSpki = crypto.createPublicKey(privateKey).export({ type: "spki", format: "der" });
+		const certPublicSpki = x509.publicKey.export({ type: "spki", format: "der" });
+		if (!derivedPublicSpki.equals(certPublicSpki)) {
+			return { ok: false, reason: "ca_key_cert_mismatch", error: "Local CA private key does not match ca-cert.pem public key" };
+		}
+	} catch (err) {
+		return { ok: false, reason: "ca_key_parse_error", error: err instanceof Error ? err.message : String(err) };
+	}
+	return { ok: true, fingerprint: crypto.createHash("sha256").update(x509.raw).digest("hex") };
 }
 
 function isLeafCertificateExpiringSoon(leafCertPath, minRemainingDays = 30, nowMs = Date.now()) {
@@ -421,7 +449,15 @@ function ensureClinicLanTlsFiles({
 	if (fs.existsSync(caCertPath) && fs.existsSync(caKeyPath)) {
 		caCertPem = fs.readFileSync(caCertPath, "utf8");
 		caKeyPem = fs.readFileSync(caKeyPath, "utf8");
-		caFingerprintSha256 = computeCaFingerprintSha256(caCertPem);
+		const caCheck = validateCaKeyPairAndValidity(caCertPem, caKeyPem);
+		if (!caCheck.ok) {
+			logger.error("Existing clinic Local Root CA failed validation; refusing silent overwrite", {
+				caCertPath,
+				reason: caCheck.reason,
+			});
+			throw new Error(`LOCAL_ROOT_CA_INVALID:${caCheck.reason}:${caCheck.error}`);
+		}
+		caFingerprintSha256 = caCheck.fingerprint;
 	} else {
 		const ca = generateLocalClinicCa(caCommonName);
 		caCertPem = ca.caCertPem;
@@ -729,6 +765,7 @@ module.exports = {
 	generatePositiveSerialBuffer,
 	generateLocalClinicCa,
 	issueLanLeafCertificate,
+	validateCaKeyPairAndValidity,
 	needsSanCertificateRefresh,
 	ensureClinicLanTlsFiles,
 	isLeafCertificateExpiringSoon,

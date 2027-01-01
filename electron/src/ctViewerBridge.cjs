@@ -771,11 +771,10 @@ async function openCbctPopoutWindow(params = {}) {
 	const BrowserWindow = electron?.BrowserWindow;
 	if (!BrowserWindow) {
 		return {
-			success: true,
-			windowId: 999,
-			isNewWindow: true,
+			success: false,
+			code: "ELECTRON_BROWSER_WINDOW_UNAVAILABLE",
+			error: "Отдельное окно 3D-студии КТ недоступно вне графической оболочки.",
 			url: urlPath,
-			viewerName: "Встроенная 3D-студия КТ (отдельное окно)",
 		};
 	}
 

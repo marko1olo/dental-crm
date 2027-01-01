@@ -129,6 +129,18 @@ const printOptionsSchema = z
 	})
 	.passthrough();
 
+const posCommandObjectSchema = z
+	.object({
+		operation: z.string().min(1).max(64).optional(),
+		sagaId: z.string().max(128).optional(),
+		amountKopecks: z.number().int().nonnegative().max(1_000_000_000).optional(),
+		currencyCode: z.string().max(16).optional(),
+		rrn: z.string().max(64).optional(),
+		authCode: z.string().max(64).optional(),
+		timeoutMs: z.number().int().min(100).max(300_000).optional(),
+	})
+	.strict();
+
 const posConfigSchema = z
 	.object({
 		driver: z.string().max(64).optional(),
@@ -136,10 +148,19 @@ const posConfigSchema = z
 		arcus2ExePath: safePath.optional(),
 		commandLineExePath: safePath.optional(),
 		workDir: safePath.optional(),
+		outputDir: safePath.optional(),
+		journalPath: safePath.optional(),
+		slipEncoding: z.string().max(32).optional(),
+		resultFileName: z.string().max(128).optional(),
+		outputDataFileName: z.string().max(128).optional(),
+		receiptFileName: z.string().max(128).optional(),
+		currencyCode: z.string().max(16).optional(),
+		opCodes: z.record(z.string(), z.union([z.string().max(16), z.number().int()])).optional(),
 		host: allowedKktHost.optional(),
 		port: z.number().int().min(1).max(65535).optional(),
 		terminalId: z.string().max(64).optional(),
 		timeoutMs: z.number().int().nonnegative().optional(),
+		allowInpasProbe: z.boolean().optional(),
 		allowCustomGateway: z.boolean().optional(),
 		customEndpointUrl: z
 			.string()
@@ -159,7 +180,7 @@ const posConfigSchema = z
 			}, "customEndpointUrl must be a credential-free http:// loopback or private LAN URL")
 			.optional(),
 	})
-	.passthrough();
+	.strict();
 
 /** Schemas per channel name. Keys must cover every registered channel 1:1. */
 const ipcSchemas = {
@@ -227,8 +248,8 @@ const ipcSchemas = {
 			text: z.string().max(2_000_000).optional(),
 			printerName: z.string().max(256).optional(),
 			silent: z.boolean().optional(),
-			widthMm: z.number().optional(),
-			heightMm: z.number().optional(),
+			widthMm: z.number().finite().min(10).max(300).optional(),
+			heightMm: z.number().finite().min(10).max(300).optional(),
 			copies: z.number().int().min(1).max(999).optional(),
 		})
 		.optional(),
@@ -237,11 +258,11 @@ const ipcSchemas = {
 			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			printerName: z.string().max(256).optional(),
-			rawEscPosBase64: z.string().max(8_000_000).optional(),
+			rawEscPosBase64: z.string().max(8_000_000).regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
 			text: z.string().max(2_000_000).optional(),
 			html: z.string().max(2_000_000).optional(),
 			silent: z.boolean().optional(),
-			widthMm: z.number().optional(),
+			widthMm: z.number().finite().min(10).max(300).optional(),
 			cutPaper: z.boolean().optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
 		})
@@ -282,12 +303,12 @@ const ipcSchemas = {
 	"dente:print-document-silent": z
 		.object({
 			htmlContent: z.string().max(8_000_000).optional(),
-			pdfBase64: z.string().max(12_000_000).optional(),
+			pdfBase64: z.string().max(12_000_000).regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
 			printerName: z.string().max(256).optional(),
 			title: z.string().max(512).optional(),
 			silent: z.boolean().optional(),
 			copies: z.number().int().min(1).max(999).optional(),
-			pageSize: z.string().max(64).optional(),
+			pageSize: z.enum(["A4", "A5", "Letter", "Legal"]).optional(),
 			landscape: z.boolean().optional(),
 			margins: printOptionsSchema.passthrough().optional(),
 		})
@@ -540,14 +561,11 @@ const ipcSchemas = {
 	"dente:execute-pos-terminal": z.union([
 		z
 			.object({
-				command: z.union([stringy, looseObject]),
+				command: z.union([stringy, posCommandObjectSchema]),
 				config: posConfigSchema.optional(),
 			})
 			.strict(),
-		posConfigSchema.refine(
-			(val) => !Object.prototype.hasOwnProperty.call(val, "command") && !Object.prototype.hasOwnProperty.call(val, "config"),
-			"must use { command, config } envelope when specifying command or config",
-		),
+		posConfigSchema,
 	]),
 	"dente:second-display-get-displays": z.undefined(),
 	"dente:second-display-update": z

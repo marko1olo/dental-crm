@@ -153,6 +153,41 @@ class MockIDBTransaction {
 					req.result = store.records.size;
 				});
 			},
+			openCursor: () => {
+				const entries = Array.from(store.records.entries());
+				let idx = 0;
+				const req: any = { result: null };
+				const step = () => {
+					this.activeRequests++;
+					setTimeout(() => {
+						try {
+							if (idx >= entries.length) {
+								req.result = null;
+							} else {
+								const [k, v] = entries[idx++]!;
+								req.result = {
+									key: k,
+									value: JSON.parse(JSON.stringify(v)),
+									delete: () => {
+										store.records.delete(k);
+									},
+									continue: () => {
+										step();
+									},
+								};
+							}
+							if (req.onsuccess) req.onsuccess();
+						} catch (err) {
+							req.error = err;
+							if (req.onerror) req.onerror();
+						} finally {
+							this.requestDone();
+						}
+					}, 0);
+				};
+				step();
+				return req;
+			},
 		};
 	}
 }

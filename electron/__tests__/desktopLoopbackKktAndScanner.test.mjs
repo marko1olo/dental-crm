@@ -401,7 +401,9 @@ test("Wave6 Desktop Runtime: Honest KKT Framing, Loopback HTTP & TWAIN/WIA/HotFo
 			assert.equal(dsList.length, 1);
 			assert.equal(dsList[0].source, "twain_ds");
 			assert.equal(dsList[0].vendor, "vatech");
-			assert.equal(dsList[0].connected, true);
+			assert.equal(dsList[0].driverInstalled, true);
+			assert.equal(dsList[0].connected, false);
+			assert.equal(dsList[0].status, "driver_detected");
 
 			const wiaMock = await queryWiaDevices({
 				wiaQueryFn: async () => [{ id: "wia-canon-1", name: "Canon EOS (WIA)", type: "camera", source: "wia", connected: true }],

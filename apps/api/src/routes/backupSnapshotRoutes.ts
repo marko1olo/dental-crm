@@ -55,6 +55,7 @@ const SHA256_RE = /^[a-f0-9]{64}$/i;
 const MAX_MEDIA_MANIFEST_BYTES = 64 * 1024 * 1024;
 const MEDIA_MANIFEST_INDEX_CACHE_MAX_ENTRIES = 8;
 const MEDIA_MANIFEST_INDEX_CACHE_TTL_MS = 5 * 60_000;
+const MEDIA_VAULT_REBUILD_TTL_MS = 60_000;
 
 interface CachedMediaManifestIndex {
 	readonly ino: number;
@@ -62,7 +63,14 @@ interface CachedMediaManifestIndex {
 	readonly mtimeMs: number;
 	readonly ctimeMs: number;
 	readonly organizationId: string;
+	readonly entries: readonly MediaVaultEntry[];
 	readonly entriesBySha256: Map<string, MediaVaultEntry>;
+}
+
+interface DeltaRebuildState {
+	readonly rebuiltAtMs: number;
+	readonly lastHasMore: boolean;
+	readonly lastNextSeqId: number;
 }
 
 const mediaManifestIndexCache = new BoundedTtlMap<string, CachedMediaManifestIndex>({
@@ -70,8 +78,14 @@ const mediaManifestIndexCache = new BoundedTtlMap<string, CachedMediaManifestInd
 	ttlMs: MEDIA_MANIFEST_INDEX_CACHE_TTL_MS,
 });
 
+const deltaRebuildStateCache = new BoundedTtlMap<string, DeltaRebuildState>({
+	maxEntries: MEDIA_MANIFEST_INDEX_CACHE_MAX_ENTRIES * 8,
+	ttlMs: MEDIA_MANIFEST_INDEX_CACHE_TTL_MS,
+});
+
 export function clearMediaManifestIndexCacheForTest(): void {
 	mediaManifestIndexCache.clear();
+	deltaRebuildStateCache.clear();
 }
 
 interface StandbyClusterMeta {
@@ -127,6 +141,10 @@ const deltaQuerySchema = z
 	.object({
 		sinceSeq: z.coerce.number().int().nonnegative().default(0),
 		limit: z.coerce.number().int().min(1).max(1000).optional(),
+		refresh: z
+			.enum(["true", "false", "1", "0"])
+			.transform((v) => v === "true" || v === "1")
+			.optional(),
 	})
 	.strict();
 
@@ -155,20 +173,6 @@ function isEnoentError(err: unknown): boolean {
 
 function isManifestLimitError(err: unknown): boolean {
 	return err instanceof Error && /symbolic link|not a regular file|exceeds size limit/i.test(err.message);
-}
-
-async function readManifestJsonSafe(manifestPath: string): Promise<unknown> {
-	const stat = await fsp.lstat(manifestPath);
-	if (stat.isSymbolicLink()) {
-		throw new Error("Media vault manifest must not be a symbolic link");
-	}
-	if (!stat.isFile()) {
-		throw new Error("Media vault manifest is not a regular file");
-	}
-	if (stat.size > MAX_MEDIA_MANIFEST_BYTES) {
-		throw new Error(`Media vault manifest exceeds size limit (${stat.size} bytes)`);
-	}
-	return JSON.parse(await fsp.readFile(manifestPath, "utf8"));
 }
 
 async function loadMediaManifestIndexCached(
@@ -208,6 +212,7 @@ async function loadMediaManifestIndexCached(
 		mtimeMs: stat.mtimeMs,
 		ctimeMs: stat.ctimeMs,
 		organizationId: manifest.organizationId,
+		entries: manifest.entries,
 		entriesBySha256,
 	};
 	mediaManifestIndexCache.set(manifestPath, nextCached);
@@ -369,51 +374,79 @@ export function registerBackupSnapshotRoutes(
 			const maxItems = query.limit ?? 500;
 
 			const archivePath = standbySnapshotMediaArchivePath(organizationId);
-			await createTenantMediaVaultBackup(organizationId, {
-				archivePath,
-				uploadsDir: options.mediaVaultDirs?.uploadsDir,
-				dicomDir: options.mediaVaultDirs?.dicomDir,
-				scansDir: options.mediaVaultDirs?.scansDir,
-			});
-
 			const manifestPath = getMediaManifestPathForArchive(archivePath);
-			mediaManifestIndexCache.delete(manifestPath);
-			let rawManifest: unknown;
+			const nowMs = Date.now();
+			const prevRebuildState = deltaRebuildStateCache.get(manifestPath);
+			let manifestExists = false;
 			try {
-				rawManifest = await readManifestJsonSafe(manifestPath);
+				await fsp.lstat(manifestPath);
+				manifestExists = true;
+			} catch (err) {
+				if (isEnoentError(err)) {
+					manifestExists = false;
+				} else {
+					logger.warn(
+						{ err: safeLogError(err), organizationId },
+						"Ошибка проверки метаданных манифеста media vault",
+					);
+					return reply.code(500).send({
+						ok: false,
+						error: "MEDIA_MANIFEST_UNAVAILABLE",
+						message: "Не удалось проверить манифест media vault.",
+					});
+				}
+			}
+
+			// Rebuild vault only on cycle start (sinceSeq === 0), explicit refresh, missing manifest,
+			// or after TTL / completed previous cycle — never thrash HDD on pagination continuation pages.
+			const isPaginationContinuation =
+				manifestExists &&
+				prevRebuildState !== undefined &&
+				prevRebuildState.lastHasMore === true &&
+				sinceSeq > 0 &&
+				nowMs - prevRebuildState.rebuiltAtMs < MEDIA_VAULT_REBUILD_TTL_MS;
+			const shouldRebuild =
+				query.refresh === true ||
+				sinceSeq === 0 ||
+				!manifestExists ||
+				!isPaginationContinuation;
+
+			if (shouldRebuild) {
+				await createTenantMediaVaultBackup(organizationId, {
+					archivePath,
+					uploadsDir: options.mediaVaultDirs?.uploadsDir,
+					dicomDir: options.mediaVaultDirs?.dicomDir,
+					scansDir: options.mediaVaultDirs?.scansDir,
+				});
+				mediaManifestIndexCache.delete(manifestPath);
+			}
+
+			let manifestIndex: CachedMediaManifestIndex;
+			try {
+				manifestIndex = await loadMediaManifestIndexCached(manifestPath);
 			} catch (err) {
 				logger.error(
-					{ err: safeLogError(err), organizationId },
-					"Манифест media vault недоступен после обновления",
+					{ err: safeLogError(err), organizationId, rebuilt: shouldRebuild },
+					"Манифест media vault недоступен при формировании дельты",
 				);
 				return reply.code(isManifestLimitError(err) ? 400 : 500).send({
 					ok: false,
 					error: isManifestLimitError(err)
 						? "MEDIA_MANIFEST_UNSAFE"
-						: "MEDIA_MANIFEST_UNAVAILABLE",
+						: err instanceof SyntaxError
+							? "MEDIA_MANIFEST_INVALID"
+							: "MEDIA_MANIFEST_UNAVAILABLE",
 					message: isManifestLimitError(err)
 						? "Манифест media vault не прошёл проверку безопасности."
-						: "Не удалось прочитать манифест media vault.",
+						: err instanceof SyntaxError
+							? "Манифест media vault повреждён."
+							: "Не удалось прочитать манифест media vault.",
 				});
 			}
 
-			let manifest: ReturnType<typeof parseMediaVaultManifest>;
-			try {
-				manifest = parseMediaVaultManifest(rawManifest);
-			} catch (err) {
+			if (manifestIndex.organizationId !== organizationId) {
 				logger.error(
-					{ err: safeLogError(err), organizationId },
-					"Повреждённый манифест media vault после обновления",
-				);
-				return reply.code(500).send({
-					ok: false,
-					error: "MEDIA_MANIFEST_INVALID",
-					message: "Манифест media vault повреждён.",
-				});
-			}
-			if (manifest.organizationId !== organizationId) {
-				logger.error(
-					{ expectedOrgId: organizationId, manifestOrgId: manifest.organizationId },
+					{ expectedOrgId: organizationId, manifestOrgId: manifestIndex.organizationId },
 					"Обнаружено несоответствие organizationId в манифесте media vault",
 				);
 				return reply.code(403).send({
@@ -422,7 +455,7 @@ export function registerBackupSnapshotRoutes(
 					message: "Манифест media vault не принадлежит активной организации.",
 				});
 			}
-			const pendingEntries = manifest.entries
+			const pendingEntries = manifestIndex.entries
 				.filter((entry) => entry.mtimeMs > sinceSeq)
 				.sort((a, b) => a.mtimeMs - b.mtimeMs || a.sha256.localeCompare(b.sha256));
 			const hasMore = pendingEntries.length > maxItems;
@@ -450,6 +483,12 @@ export function registerBackupSnapshotRoutes(
 				(max, entry) => Math.max(max, Math.trunc(entry.mtimeMs)),
 				sinceSeq,
 			);
+			const responseHasMore = selectedEntries.length < pendingEntries.length;
+			deltaRebuildStateCache.set(manifestPath, {
+				rebuiltAtMs: shouldRebuild ? nowMs : (prevRebuildState?.rebuiltAtMs ?? nowMs),
+				lastHasMore: responseHasMore,
+				lastNextSeqId: nextMediaVaultMtimeMs,
+			});
 			const clusterMeta = await readStandbyClusterSnapshotMeta(organizationId);
 			if (!clusterMeta.ok) {
 				return reply.code(503).send({
@@ -467,7 +506,7 @@ export function registerBackupSnapshotRoutes(
 				nextMediaVaultMtimeMs,
 				currentDbChangeLogSeqId: clusterMeta.dbChangeLogSeqId,
 				fencingEpoch: clusterMeta.fencingEpoch,
-				hasMore: selectedEntries.length < pendingEntries.length,
+				hasMore: responseHasMore,
 				items,
 			});
 		},

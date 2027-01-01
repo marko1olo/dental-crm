@@ -9,7 +9,7 @@
  */
 
 import { isValidUuid, syncMutationEntityKindSchema } from "@dental/shared";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -20,8 +20,9 @@ import type { TenantDb } from "../../db/rls.js";
 import {
 	syncEntityVectors,
 	syncIdempotencyRecords,
+	systemBackgroundJobs,
 } from "../../db/schema.js";
-import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
+import { SYNC_QUEUE_NAME, SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
 
 function isStrictPgUuid(value: string): boolean {
 	return value.trim() === value && isValidUuid(value);
@@ -126,13 +127,38 @@ export class SyncAdminRouteHandlers {
 			(row) => row.action === "quarantined",
 		);
 
+		const [deadLetterCountRow] = await tx
+			.select({ count: sql<number>`count(*)::int` })
+			.from(systemBackgroundJobs)
+			.where(
+				and(
+					eq(systemBackgroundJobs.organizationId, orgId),
+					eq(systemBackgroundJobs.queueName, SYNC_QUEUE_NAME),
+					eq(systemBackgroundJobs.status, "dead_letter"),
+				),
+			);
+
+		let quarantinedCount = 0;
+		if (actionFilter !== "rejected") {
+			const [quarantinedCountRow] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(syncIdempotencyRecords)
+				.where(
+					and(
+						eq(syncIdempotencyRecords.organizationId, orgId),
+						eq(syncIdempotencyRecords.action, "quarantined"),
+					),
+				);
+			quarantinedCount = Number(quarantinedCountRow?.count ?? 0);
+		}
+
 		return reply.code(200).send({
 			organizationId: orgId,
 			deadLetterJobs,
 			rejectedIdempotencyRecords: rejectedRecords,
 			quarantinedIdempotencyRecords: quarantinedRecords,
-			quarantinedCount: quarantinedRecords.length,
-			totalDeadLetterCount: deadLetterJobs.length,
+			quarantinedCount,
+			totalDeadLetterCount: Number(deadLetterCountRow?.count ?? 0),
 		});
 	}
 

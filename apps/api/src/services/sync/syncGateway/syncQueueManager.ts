@@ -3,12 +3,14 @@ import {
 	type SyncMutationEnvelope,
 	type SyncMutationResult,
 	type SyncPushBatchRequest,
+	isValidUuid,
 	parseIdempotencyKey,
 	parseStrictInteger,
 	syncMutationEntityKindSchema,
 } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import {
 	type SyncChangeLogEntityKind,
 	type SyncChangeLogOp,
@@ -93,15 +95,17 @@ export class SyncQueueManager {
 			)
 			.limit(1);
 
-		// Also catch raw UUIDv7 prefix collision when previous key was stored as `${uuid}#${oldHash}`
-		if (!existingIdempotency && parsedKey.uuid) {
+		// Also catch raw UUIDv7 prefix collision when previous key was stored as `${uuid}#${oldHash}`.
+		// Strictly guard with isValidUuid and escape SQL LIKE wildcards so keys like `%#x` cannot match foreign keys.
+		if (!existingIdempotency && parsedKey.uuid && isValidUuid(parsedKey.uuid)) {
+			const escapedPrefix = escapeLikePattern(parsedKey.uuid);
 			const prefixMatches = await tx
 				.select()
 				.from(syncIdempotencyRecords)
 				.where(
 					and(
 						eq(syncIdempotencyRecords.organizationId, organizationId),
-						sql`${syncIdempotencyRecords.idempotencyKey} LIKE ${`${parsedKey.uuid}#%`}`,
+						sql`${syncIdempotencyRecords.idempotencyKey} LIKE ${`${escapedPrefix}#%`} ESCAPE '\\'`,
 					),
 				)
 				.limit(1);

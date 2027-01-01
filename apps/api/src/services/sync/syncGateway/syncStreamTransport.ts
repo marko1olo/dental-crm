@@ -237,6 +237,7 @@ const MAX_NODE_REGISTRY_ENTRIES = 1000;
 const NODE_REGISTRY_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_SYNC_PULL_LIMIT = 200;
 const MAX_SYNC_PULL_LIMIT = 1000;
+const MAX_AUX_SYNC_WINDOW_ROWS = 5000;
 
 export { SERVER_TIME_HEADER };
 
@@ -442,7 +443,15 @@ export class SyncStreamTransport {
 				})
 				.from(syncChangeLog)
 				.where(eq(syncChangeLog.organizationId, organizationId));
-			const latestSeqId = parseStrictInteger(seqBoundsRow?.maxSeq ?? "0", 10) ?? 0;
+			const [tombBoundsRow] = await tx
+				.select({
+					maxSeq: sql<string>`COALESCE(MAX(${syncTombstones.seqId}), 0)::text`,
+				})
+				.from(syncTombstones)
+				.where(eq(syncTombstones.organizationId, organizationId));
+			const logMaxSeqId = parseStrictInteger(seqBoundsRow?.maxSeq ?? "0", 10) ?? 0;
+			const tombMaxSeqId = parseStrictInteger(tombBoundsRow?.maxSeq ?? "0", 10) ?? 0;
+			const latestSeqId = Math.max(logMaxSeqId, tombMaxSeqId);
 			const minSeqId = parseStrictInteger(seqBoundsRow?.minSeq ?? "0", 10) ?? 0;
 			const requiresFullSnapshot =
 				explicitSinceSeq !== undefined &&
@@ -791,17 +800,67 @@ export class SyncStreamTransport {
 								gte(syncEntityVectors.updatedAt, since),
 							);
 
-				const changedVectors = await tx
-					.select()
-					.from(syncEntityVectors)
-					.where(vectorsWhere)
-					.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
-					.limit(limit);
+				const changedVectors = await (async () => {
+					if (
+						explicitSinceSeq !== undefined &&
+						changedEntityIds.length > 0 &&
+						legacyNullSeqCutoff !== null
+					) {
+						const directVectors = await tx
+							.select()
+							.from(syncEntityVectors)
+							.where(
+								and(
+									eq(syncEntityVectors.organizationId, organizationId),
+									inArray(syncEntityVectors.entityId, changedEntityIds),
+								),
+							)
+							.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
+							.limit(MAX_AUX_SYNC_WINDOW_ROWS);
+						const windowVectors = await tx
+							.select()
+							.from(syncEntityVectors)
+							.where(
+								hasMore && pageMaxChangedAt !== null
+									? and(
+											eq(syncEntityVectors.organizationId, organizationId),
+											gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+											lte(syncEntityVectors.updatedAt, pageMaxChangedAt),
+										)
+									: and(
+											eq(syncEntityVectors.organizationId, organizationId),
+											gt(syncEntityVectors.updatedAt, legacyNullSeqCutoff),
+										),
+							)
+							.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
+							.limit(MAX_AUX_SYNC_WINDOW_ROWS);
+						const byId = new Map<string, (typeof directVectors)[number]>();
+						for (const row of directVectors) byId.set(row.id, row);
+						for (const row of windowVectors) byId.set(row.id, row);
+						const merged = Array.from(byId.values());
+						merged.sort((a, b) => {
+							const diff = a.updatedAt.getTime() - b.updatedAt.getTime();
+							return diff !== 0 ? diff : a.id.localeCompare(b.id);
+						});
+						return merged;
+					}
+					return await tx
+						.select()
+						.from(syncEntityVectors)
+						.where(vectorsWhere)
+						.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
+						.limit(Math.max(limit, MAX_AUX_SYNC_WINDOW_ROWS));
+				})();
 
 				// Prefer non-null monotonic seq_id rows first (idx_sync_tombstones_org_seq); fall back to
 				// bounded deleted_at cutoff for legacy seq_id IS NULL tombstones (sync_tombstones_org_deleted_id_idx).
-				// Bound upper range by (pageMaxSeq / pageMaxChangedAt) whenever hasMore=true so future-page
-				// tombstones do not bleed into the current page cursor window.
+				// Never silently drop tombstones inside (explicitSinceSeq, pageMaxSeq]: if more than `limit`
+				// seq-backed tombstones exist in the window, keep all ties on boundarySeqId and clamp
+				// effectivePageMaxSeq down to boundarySeqId with effectiveHasMore=true so the client pages
+				// cleanly through every single deletion with zero resurrection and guaranteed termination.
+				let effectivePageMaxSeq = pageMaxSeq;
+				let effectiveHasMore = hasMore;
+
 				const changedTombstones =
 					explicitSinceSeq !== undefined
 						? await (async () => {
@@ -811,57 +870,139 @@ export class SyncStreamTransport {
 											lte(syncTombstones.seqId, BigInt(pageMaxSeq)),
 										)
 									: gt(syncTombstones.seqId, BigInt(explicitSinceSeq));
-								const directTombstones = await tx
+								const seqTombstonesRaw = await tx
 									.select()
 									.from(syncTombstones)
 									.where(
-										deletedIds.length > 0
-											? and(
-													eq(syncTombstones.organizationId, organizationId),
-													or(
-														inArray(syncTombstones.entityId, deletedIds),
-														tombSeqWindow,
-													),
-												)
-											: and(
-													eq(syncTombstones.organizationId, organizationId),
-													tombSeqWindow,
-												),
+										and(
+											eq(syncTombstones.organizationId, organizationId),
+											tombSeqWindow,
+										),
 									)
 									.orderBy(asc(syncTombstones.seqId), asc(syncTombstones.id))
-									.limit(limit);
+									.limit(queryLimit);
 
-								if (legacyNullSeqCutoff === null || directTombstones.length >= limit) {
-									return directTombstones;
-								}
+								let seqTombstones = seqTombstonesRaw;
+								let directTombstonesTruncated = false;
 
-								const remaining = limit - directTombstones.length;
-								const legacyNullTombstones = await tx
-									.select()
-									.from(syncTombstones)
-									.where(
-										hasMore && pageMaxChangedAt !== null
-											? and(
+								if (seqTombstonesRaw.length > limit) {
+									const slice = seqTombstonesRaw.slice(0, limit);
+									const boundarySeqBigInt = slice[slice.length - 1]?.seqId ?? null;
+									const overflowRow = seqTombstonesRaw[limit];
+									const hasTiedBoundaryRow =
+										boundarySeqBigInt !== null &&
+										overflowRow?.seqId === boundarySeqBigInt;
+
+									if (hasTiedBoundaryRow) {
+										const tiedRows = await tx
+											.select()
+											.from(syncTombstones)
+											.where(
+												and(
 													eq(syncTombstones.organizationId, organizationId),
-													isNull(syncTombstones.seqId),
-													gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
-													lte(syncTombstones.deletedAt, pageMaxChangedAt),
-												)
-											: and(
-													eq(syncTombstones.organizationId, organizationId),
-													isNull(syncTombstones.seqId),
-													gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+													eq(syncTombstones.seqId, boundarySeqBigInt),
 												),
-									)
-									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-									.limit(remaining);
+											)
+											.orderBy(asc(syncTombstones.id))
+											.limit(MAX_AUX_SYNC_WINDOW_ROWS);
+										const seenSeqIds = new Set(slice.map((row) => row.id));
+										seqTombstones = [...slice];
+										for (const tied of tiedRows) {
+											if (!seenSeqIds.has(tied.id)) {
+												seenSeqIds.add(tied.id);
+												seqTombstones.push(tied);
+											}
+										}
+										const [nextAfterTie] = await tx
+											.select({ id: syncTombstones.id })
+											.from(syncTombstones)
+											.where(
+												hasMore
+													? and(
+															eq(syncTombstones.organizationId, organizationId),
+															gt(syncTombstones.seqId, boundarySeqBigInt),
+															lte(syncTombstones.seqId, BigInt(pageMaxSeq)),
+														)
+													: and(
+															eq(syncTombstones.organizationId, organizationId),
+															gt(syncTombstones.seqId, boundarySeqBigInt),
+														),
+											)
+											.limit(1);
+										directTombstonesTruncated = Boolean(nextAfterTie);
+									} else {
+										seqTombstones = slice;
+										directTombstonesTruncated = true;
+									}
 
-								if (legacyNullTombstones.length === 0) {
-									return directTombstones;
+									const boundarySeqNum =
+										boundarySeqBigInt !== null ? Number(boundarySeqBigInt) : null;
+									if (boundarySeqNum !== null && boundarySeqNum > explicitSinceSeq) {
+										if (pageLogs.length > 0 && boundarySeqNum < pageMaxSeq) {
+											effectivePageMaxSeq = boundarySeqNum;
+											effectiveHasMore = true;
+										} else if (!hasMore && boundarySeqNum > pageMaxSeq) {
+											effectivePageMaxSeq = boundarySeqNum;
+											effectiveHasMore = directTombstonesTruncated;
+										} else {
+											effectivePageMaxSeq = Math.max(pageMaxSeq, boundarySeqNum);
+											effectiveHasMore = hasMore || directTombstonesTruncated;
+										}
+									}
 								}
 
-								const seenIds = new Set(directTombstones.map((row) => row.id));
-								const merged = [...directTombstones];
+								const deletedIdTombstones =
+									deletedIds.length > 0
+										? await tx
+												.select()
+												.from(syncTombstones)
+												.where(
+													and(
+														eq(syncTombstones.organizationId, organizationId),
+														inArray(syncTombstones.entityId, deletedIds),
+													),
+												)
+												.orderBy(asc(syncTombstones.seqId), asc(syncTombstones.id))
+												.limit(MAX_AUX_SYNC_WINDOW_ROWS)
+										: [];
+
+								const legacyNullTombstones =
+									!directTombstonesTruncated && legacyNullSeqCutoff !== null
+										? await tx
+												.select()
+												.from(syncTombstones)
+												.where(
+													hasMore && pageMaxChangedAt !== null
+														? and(
+																eq(syncTombstones.organizationId, organizationId),
+																isNull(syncTombstones.seqId),
+																gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+																lte(syncTombstones.deletedAt, pageMaxChangedAt),
+															)
+														: and(
+																eq(syncTombstones.organizationId, organizationId),
+																isNull(syncTombstones.seqId),
+																gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+															),
+												)
+												.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+												.limit(MAX_AUX_SYNC_WINDOW_ROWS)
+										: [];
+
+								const seenIds = new Set<string>();
+								const merged: (typeof seqTombstones)[number][] = [];
+								for (const row of seqTombstones) {
+									if (!seenIds.has(row.id)) {
+										seenIds.add(row.id);
+										merged.push(row);
+									}
+								}
+								for (const row of deletedIdTombstones) {
+									if (!seenIds.has(row.id)) {
+										seenIds.add(row.id);
+										merged.push(row);
+									}
+								}
 								for (const row of legacyNullTombstones) {
 									if (!seenIds.has(row.id)) {
 										seenIds.add(row.id);
@@ -880,7 +1021,7 @@ export class SyncStreamTransport {
 									if (diff !== 0) return diff;
 									return a.id.localeCompare(b.id);
 								});
-								return merged.slice(0, limit);
+								return merged;
 							})()
 						: deletedIds.length > 0
 							? await tx
@@ -893,7 +1034,7 @@ export class SyncStreamTransport {
 										),
 									)
 									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-									.limit(limit)
+									.limit(MAX_AUX_SYNC_WINDOW_ROWS)
 							: await tx
 									.select()
 									.from(syncTombstones)
@@ -903,7 +1044,7 @@ export class SyncStreamTransport {
 											: eq(syncTombstones.organizationId, organizationId),
 									)
 									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-									.limit(limit);
+									.limit(Math.max(limit, MAX_AUX_SYNC_WINDOW_ROWS));
 
 				const serializedTombstones = changedTombstones.map((tomb) => ({
 					...tomb,
@@ -913,13 +1054,13 @@ export class SyncStreamTransport {
 				return {
 					serverTime,
 					serverTimeMs,
-					nextCursor: hasMore
-						? encodeSeqPullCursor({ sinceSeq: pageMaxSeq, sinceIso: since.toISOString() })
+					nextCursor: effectiveHasMore
+						? encodeSeqPullCursor({ sinceSeq: effectivePageMaxSeq, sinceIso: since.toISOString() })
 						: null,
-					nextSeqId: pageMaxSeq,
+					nextSeqId: effectivePageMaxSeq,
 					latestSeqId,
 					latestSeq: latestSeqId,
-					hasMore,
+					hasMore: effectiveHasMore,
 					limit,
 					patients: changedPatients,
 					visits: changedVisits,

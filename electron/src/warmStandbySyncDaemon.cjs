@@ -39,9 +39,47 @@ const DEFAULT_MAX_DELTA_PAGES = 20;
 const MAX_ALLOWED_DELTA_PAGES = 100;
 const STANDBY_LEASE_RAM_MB = 48;
 const DENTETB2_MAGIC_PREFIX = "DENTETB2";
+const DENTEMV1_MAGIC_PREFIX = "DENTEMV1";
+const MAX_MEDIA_DELTA_RESPONSE_BYTES = 16 * 1024 * 1024;
 const BACKUP_SNAPSHOT_PATH = "/api/backup/snapshot";
 const BACKUP_MEDIA_DELTA_PATH = "/api/backup/media-vault/delta";
 const BACKUP_MEDIA_CHUNKS_PREFIX = "/api/backup/media-vault/chunks/";
+
+async function readJsonResponseWithLimit(res, maxBytes = MAX_MEDIA_DELTA_RESPONSE_BYTES) {
+	const rawContentLength = res.headers?.get?.("content-length");
+	if (rawContentLength && /^\d+$/.test(rawContentLength.trim())) {
+		const declaredLen = Number.parseInt(rawContentLength.trim(), 10);
+		if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+			throw new Error(`DENTEMV1 media delta response exceeds size limit (${declaredLen} bytes)`);
+		}
+	}
+	if (!res.body || typeof res.body.getReader !== "function") {
+		const rawText = typeof res.text === "function" ? await res.text() : JSON.stringify(await res.json());
+		if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+			throw new Error(`DENTEMV1 media delta response exceeds size limit (${maxBytes} bytes)`);
+		}
+		return JSON.parse(rawText);
+	}
+	const reader = res.body.getReader();
+	const chunks = [];
+	let totalBytes = 0;
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		const buf = Buffer.isBuffer(value) ? value : Buffer.from(value);
+		totalBytes += buf.length;
+		if (totalBytes > maxBytes) {
+			await reader.cancel("MEDIA_DELTA_RESPONSE_TOO_LARGE").catch((cancelErr) => {
+				logger.warn("Failed to cancel oversized media delta stream", {
+					error: cancelErr instanceof Error ? cancelErr.message : String(cancelErr),
+				});
+			});
+			throw new Error(`DENTEMV1 media delta response exceeds size limit (${maxBytes} bytes)`);
+		}
+		chunks.push(buf);
+	}
+	return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
 
 function resolveStandbyDir(userDataDir) {
 	if (!userDataDir || typeof userDataDir !== "string") {
@@ -286,14 +324,14 @@ async function streamToAtomicFile({
 		// Verify magic header & SHA-256 BEFORE rename so a corrupted download NEVER destroys the last known-good failover snapshot on disk.
 		if (magicBuf) {
 			if (totalBytes < magicBuf.length) {
-				throw new Error("Invalid DENTETB2 snapshot payload: file too small");
+				throw new Error(`Invalid ${expectedMagicPrefix} payload: file too small`);
 			}
 			if (!headerSample.subarray(0, magicBuf.length).equals(magicBuf)) {
-				throw new Error("Invalid DENTETB2 snapshot payload: missing magic prefix");
+				throw new Error(`Invalid ${expectedMagicPrefix} payload: missing magic prefix`);
 			}
 		}
 		if (expectedSha256 && actualSha256 !== expectedSha256.trim().toLowerCase()) {
-			throw new Error(`DENTETB2 SHA-256 mismatch (expected ${expectedSha256}, got ${actualSha256})`);
+			throw new Error(`${expectedMagicPrefix || "BACKUP"} SHA-256 mismatch (expected ${expectedSha256}, got ${actualSha256})`);
 		}
 
 		const fd = await fsp.open(tmpPath, "r+");
@@ -519,6 +557,8 @@ function createWarmStandbySyncDaemon(options = {}) {
 			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
 			let deltaPagesFetched = 0;
 			let deltaHasMore = false;
+			let mediaDeltaDegraded = false;
+			let mediaDeltaError = null;
 			const maxDeltaPages = resolveMaxDeltaPages(overrides.maxDeltaPages ?? options.maxDeltaPages);
 			let deltaEndpoint = buildMediaVaultDeltaUrl({
 				primaryUrl,
@@ -540,6 +580,8 @@ function createWarmStandbySyncDaemon(options = {}) {
 						requestTimeoutMs,
 					);
 					if (!deltaRes.ok) {
+						mediaDeltaDegraded = true;
+						mediaDeltaError = `DENTEMV1 media delta failed: HTTP ${deltaRes.status}`;
 						logger.warn("DENTEMV1 media delta request failed", {
 							status: deltaRes.status,
 							page,
@@ -547,7 +589,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 						});
 						break;
 					}
-					const deltaJson = await deltaRes.json();
+					const deltaJson = await readJsonResponseWithLimit(deltaRes, MAX_MEDIA_DELTA_RESPONSE_BYTES);
 					const items = Array.isArray(deltaJson?.items) ? deltaJson.items : [];
 					for (const item of items) {
 						if (evictedByHigherPriority || abortController.signal.aborted) {
@@ -583,6 +625,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 							targetPath: chunkTarget,
 							throttleBytesPerSec,
 							signal: abortController.signal,
+							expectedMagicPrefix: DENTEMV1_MAGIC_PREFIX,
 							expectedSha256: expectedStreamSha256,
 						});
 						mediaChunksSynced += 1;
@@ -631,13 +674,16 @@ function createWarmStandbySyncDaemon(options = {}) {
 				if (evictedByHigherPriority || abortController.signal.aborted) {
 					throw mediaErr;
 				}
+				mediaDeltaDegraded = true;
+				mediaDeltaError = mediaErr instanceof Error ? mediaErr.message : String(mediaErr);
 				logger.warn("Incremental DENTEMV1 delta pull deferred", {
-					error: mediaErr instanceof Error ? mediaErr.message : String(mediaErr),
+					error: mediaDeltaError,
 				});
 			}
 
+			const nextFailures = mediaDeltaDegraded ? state.consecutivePrimaryFailures + 1 : 0;
 			persistState({
-				roleStatus: "standby_idle",
+				roleStatus: mediaDeltaDegraded ? "degraded" : "standby_idle",
 				lastSnapshotPath: snapshotPath,
 				lastSnapshotSha256: streamed.sha256,
 				lastSnapshotBytes: streamed.bytes,
@@ -648,13 +694,21 @@ function createWarmStandbySyncDaemon(options = {}) {
 				lastMediaVaultMtimeMs: nextMediaVaultMtimeMs,
 				lastSeqId: nextDbChangeLogSeqId,
 				primaryReachable: true,
-				consecutivePrimaryFailures: 0,
-				primaryUnreachableSinceIso: null,
-				lastError: null,
+				consecutivePrimaryFailures: nextFailures,
+				primaryUnreachableSinceIso: mediaDeltaDegraded
+					? (state.primaryUnreachableSinceIso || null)
+					: null,
+				lastError: mediaDeltaDegraded ? mediaDeltaError : null,
 			});
 
 			return {
-				ok: true,
+				ok: !mediaDeltaDegraded,
+				...(mediaDeltaDegraded
+					? {
+							mediaDeltaDegraded: true,
+							error: mediaDeltaError,
+						}
+					: {}),
 				snapshotBytes: streamed.bytes,
 				snapshotSha256: streamed.sha256,
 				mediaChunksSynced,
