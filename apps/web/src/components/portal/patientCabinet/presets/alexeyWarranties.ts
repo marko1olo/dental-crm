@@ -23,7 +23,7 @@ const DEMO_ALEXEY_WARRANTIES: readonly PatientWarrantyCard[] = [
 		nextCheckupDueDateIso: "2026-10-05",
 		checkupIntervalMonths: 6,
 		checkupScheduleCount: 10,
-		verificationUrl: "https://dente-clinic.ru/portal/warranty?cert=WAR-2026-8842-01&card=К-8842",
+		verificationUrl: "/portal/warranty?cert=WAR-2026-8842-01&card=К-8842",
 		items: [
 			{
 				toothFdi: "1.6",
@@ -51,7 +51,7 @@ const DEMO_ALEXEY_WARRANTIES: readonly PatientWarrantyCard[] = [
 		nextCheckupDueDateIso: "2026-10-05",
 		checkupIntervalMonths: 6,
 		checkupScheduleCount: 4,
-		verificationUrl: "https://dente-clinic.ru/portal/warranty?cert=WAR-2026-8842-02&card=К-8842",
+		verificationUrl: "/portal/warranty?cert=WAR-2026-8842-02&card=К-8842",
 		items: [
 			{
 				toothFdi: "1.1, 1.2, 2.1, 2.2",
@@ -126,7 +126,7 @@ export async function fetchPatientWarranties(
 				nextCheckupDueDateIso,
 				checkupIntervalMonths: 6,
 				checkupScheduleCount: 4,
-				verificationUrl: `https://dente-clinic.ru/portal/warranty?cert=${certNum}`,
+				verificationUrl: `/portal/warranty?cert=${encodeURIComponent(certNum)}`,
 				items: mappedItems,
 			};
 		});

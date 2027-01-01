@@ -166,6 +166,115 @@ function parseSbPilotResultFiles(eContent, pContent) {
 }
 
 const MAX_POS_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
+const MAX_SB_PILOT_RESULT_BYTES = 1024 * 1024;
+
+async function readSbPilotResultFileSafe(filePath, maxBytes = MAX_SB_PILOT_RESULT_BYTES) {
+	let st;
+	try {
+		st = await fs.promises.lstat(filePath);
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT" || code === "ENOTDIR") {
+			return { ok: true, buffer: null };
+		}
+		logger.warn("Failed to lstat sb_pilot result file", {
+			filePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			ok: false,
+			code: "RESULT_FILE_READ_FAILED",
+			error: "Не удалось проверить файл результата терминала Сбербанка.",
+		};
+	}
+	if (st.isSymbolicLink()) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_RESULT_FILE",
+			error: "Файл результата терминала Сбербанка не может быть символической ссылкой.",
+		};
+	}
+	if (!st.isFile()) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_RESULT_FILE",
+			error: "Файл результата терминала Сбербанка должен быть обычным файлом.",
+		};
+	}
+	if (st.size > maxBytes) {
+		return {
+			ok: false,
+			code: "RESULT_FILE_TOO_LARGE",
+			error: `Файл результата терминала Сбербанка превышает лимит ${maxBytes} байт.`,
+		};
+	}
+	const openFlags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+	let fh = null;
+	try {
+		fh = await fs.promises.open(filePath, openFlags);
+		const fdStat = await fh.stat();
+		if (!fdStat.isFile()) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_RESULT_FILE",
+				error: "Файл результата терминала Сбербанка должен быть обычным файлом.",
+			};
+		}
+		if (fdStat.size > maxBytes) {
+			return {
+				ok: false,
+				code: "RESULT_FILE_TOO_LARGE",
+				error: `Файл результата терминала Сбербанка превышает лимит ${maxBytes} байт.`,
+			};
+		}
+		const chunks = [];
+		let totalRead = 0;
+		const readChunk = Buffer.alloc(Math.min(64 * 1024, Math.max(1, fdStat.size || 1)));
+		while (true) {
+			const { bytesRead } = await fh.read(readChunk, 0, readChunk.length, null);
+			if (bytesRead <= 0) break;
+			totalRead += bytesRead;
+			if (totalRead > maxBytes) {
+				return {
+					ok: false,
+					code: "RESULT_FILE_TOO_LARGE",
+					error: `Файл результата терминала Сбербанка превышает лимит ${maxBytes} байт.`,
+				};
+			}
+			chunks.push(Buffer.from(readChunk.subarray(0, bytesRead)));
+		}
+		return { ok: true, buffer: Buffer.concat(chunks) };
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ELOOP") {
+			return {
+				ok: false,
+				code: "UNTRUSTED_RESULT_FILE",
+				error: "Файл результата терминала Сбербанка не может быть символической ссылкой.",
+			};
+		}
+		logger.warn("Failed to read sb_pilot result file safely", {
+			filePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			ok: false,
+			code: "RESULT_FILE_READ_FAILED",
+			error: "Не удалось прочитать файл результата терминала Сбербанка.",
+		};
+	} finally {
+		if (fh) {
+			try {
+				await fh.close();
+			} catch (closeErr) {
+				logger.warn("Failed to close sb_pilot result file handle", {
+					filePath,
+					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+				});
+			}
+		}
+	}
+}
 
 async function appendCrashJournalEntry(journalPath, entry) {
 	let fh = null;
@@ -466,8 +575,28 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 			});
 		}
 
-		const eBuf = fs.existsSync(eFilePath) ? await fs.promises.readFile(eFilePath) : null;
-		const pBuf = fs.existsSync(pFilePath) ? await fs.promises.readFile(pFilePath) : null;
+		const maxResultBytes =
+			typeof deps.maxResultFileBytes === "number" && Number.isFinite(deps.maxResultFileBytes) && deps.maxResultFileBytes > 0
+				? Math.trunc(deps.maxResultFileBytes)
+				: MAX_SB_PILOT_RESULT_BYTES;
+		const eRead = await readSbPilotResultFileSafe(eFilePath, maxResultBytes);
+		if (!eRead.ok) {
+			return {
+				approved: false,
+				hostCode: eRead.code,
+				humanMessage: eRead.error,
+			};
+		}
+		const pRead = await readSbPilotResultFileSafe(pFilePath, maxResultBytes);
+		if (!pRead.ok) {
+			return {
+				approved: false,
+				hostCode: pRead.code,
+				humanMessage: pRead.error,
+			};
+		}
+		const eBuf = eRead.buffer;
+		const pBuf = pRead.buffer;
 		if (!eBuf) {
 			if (isPosTimeoutError(execError)) {
 				return {
@@ -991,6 +1120,8 @@ async function executePosTerminalCommand(command, config = {}, deps = {}) {
 
 module.exports = {
 	MAX_POS_HTTP_RESPONSE_BYTES,
+	MAX_SB_PILOT_RESULT_BYTES,
+	readSbPilotResultFileSafe,
 	ALLOWED_SB_PILOT_BASENAMES,
 	isPosTimeoutError,
 	hasUnsafePosPath,

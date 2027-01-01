@@ -116,7 +116,7 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			nextCheckupDueDateIso: "2026-09-05", // Через 14 дней (urgent)
 			checkupIntervalMonths: 6,
 			checkupScheduleCount: 6,
-			verificationUrl: "https://dente-clinic.ru/portal/warranty?cert=WAR-2026-9201-01&card=043-9201",
+			verificationUrl: "/portal/warranty?cert=WAR-2026-9201-01&card=043-9201",
 			items: [
 				{
 					toothFdi: "1.4-2.4",

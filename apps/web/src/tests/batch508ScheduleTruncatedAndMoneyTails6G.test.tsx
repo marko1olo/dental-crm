@@ -30,10 +30,7 @@ import {
 	fetchScheduleAppointmentsPage,
 	parseScheduleAppointmentsResponse,
 } from "../services/scheduleApi.js";
-import {
-	fetchDoctorShiftAppointments,
-	fetchDoctorShiftAppointmentsPage,
-} from "../services/doctorWorkbenchApi.js";
+import { fetchDoctorShiftAppointmentsPage } from "../services/doctorWorkbenchApi.js";
 import { DenteStatusBanner } from "../components/ui/DenteStatusBanner.js";
 import { HistoryDetailDrawer } from "../components/patients/patientHistory/HistoryDetailDrawer.js";
 import { HistoryTimelineDesktopRow } from "../components/patients/patientHistory/HistoryTimelineDesktopRow.js";
@@ -149,13 +146,6 @@ describe("Batch508 — Schedule Truncated Flag, Money Display/Math Tails & Loadi
 		assert.equal(shiftPage.hasMore, true);
 		assert.equal(shiftPage.truncated, true);
 		assert.equal(shiftPage.appointments.length, 1);
-
-		const shiftCompat = await fetchDoctorShiftAppointments({
-			doctorId: "01940000-0000-7000-8000-000000000011",
-			date: "2026-12-10",
-		});
-		assert.equal(Array.isArray(shiftCompat), true);
-		assert.equal(shiftCompat.length, 1);
 
 		// Union schema matching useScheduleViewController: with unwrapEnvelope=false, raw object wins instead of array `.data`.
 		const rawQueryData = await fetchClinicQueryData({

@@ -20,6 +20,7 @@ export interface ConsentSigningSheetProps {
 	readonly onResendOtp: () => void;
 	readonly onConfirmOtp: () => void;
 	readonly onSignCabinetPep: () => void;
+	readonly hasAttachedSignature?: boolean | undefined;
 }
 
 export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
@@ -37,8 +38,10 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 	onResendOtp,
 	onConfirmOtp,
 	onSignCabinetPep,
+	hasAttachedSignature = false,
 }) => {
 	if (!isOpen || !consent) return null;
+	const signatureAttached = hasAttachedSignature || Boolean(consent.signatureAudit?.signatureSvg?.trim());
 
 	return (
 		<div
@@ -106,6 +109,11 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 					<>
 						<div style={{ background: "var(--pc-surface)", padding: "12px", borderRadius: "var(--pc-radius-sm)", fontSize: "0.8125rem" }}>
 							Мы отправили одноразовый 6-значный SMS-код на ваш номер <strong>{phone}</strong>:
+							{signatureAttached && (
+								<div style={{ marginTop: "6px", fontSize: "0.75rem", color: "var(--pc-accent-text)", fontWeight: 600 }}>
+									Ваша подпись сохранена и отправится вместе с кодом из SMS.
+								</div>
+							)}
 						</div>
 
 						{/* 6-Digit PIN Inputs */}
@@ -176,7 +184,8 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 								Пациент: <strong>{patientName}</strong> ({phone})
 							</div>
 							<div style={{ fontSize: "0.75rem", color: "var(--pc-text-muted)" }}>
-								Подтверждая согласие в личном кабинете, вы принимаете условия плана лечения и подписываете документ электронной подписью.
+								Отправим одноразовый SMS-код на номер {phone}, чтобы подтвердить подпись документа.
+								{signatureAttached ? " Нарисованная подпись сохранена и отправится вместе с кодом." : ""}
 							</div>
 						</div>
 						<DenteButton
@@ -188,7 +197,7 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 							leftIcon={<CheckCircle2 className="w-4 h-4" />}
 							data-testid="confirm-touch-signature-btn"
 						>
-							Подтвердить согласие в личном кабинете
+							Получить SMS-код и подписать
 						</DenteButton>
 					</div>
 				)}

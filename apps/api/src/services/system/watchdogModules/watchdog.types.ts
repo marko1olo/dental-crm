@@ -174,6 +174,9 @@ export interface ReadinessSnapshot {
 	readonly appliedMigrationsCount: number;
 	readonly latestMigration: string | null;
 	readonly rlsGuardActive: boolean;
+	readonly activeFiscalSagasCount: number | null;
+	readonly activeKktPrintsCount: number | null;
+	readonly activeOfflineLeasesCount: number | null;
 	readonly error: string | null;
 }
 

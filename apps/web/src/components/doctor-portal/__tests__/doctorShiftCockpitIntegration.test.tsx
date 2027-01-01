@@ -7,7 +7,7 @@ import { DoctorMobileShiftModal } from "../DoctorMobileShiftModal";
 import { VisitTimer } from "../../visit/VisitTimer";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
-import { fetchDoctorShiftAppointments } from "../../../services/doctorWorkbenchApi";
+import { fetchDoctorShiftAppointmentsPage } from "../../../services/doctorWorkbenchApi";
 import {
 	calculateDoctorShiftEarnings,
 	filterDoctorShiftAppointments,
@@ -145,7 +145,7 @@ describe("Doctor Shift Cockpit & Header Integration (6G Live SUT)", () => {
 		assert.strictEqual(earnings.totalEarnedDealKop, 1150000);
 	});
 
-	it("fetchDoctorShiftAppointments propagates HttpResponseError on API failure", async () => {
+	it("fetchDoctorShiftAppointmentsPage propagates HttpResponseError on API failure", async () => {
 		globalThis.fetch = async () =>
 			new Response(JSON.stringify({ message: "Ошибка БД расписания" }), {
 				status: 500,
@@ -154,7 +154,7 @@ describe("Doctor Shift Cockpit & Header Integration (6G Live SUT)", () => {
 
 		await assert.rejects(
 			() =>
-				fetchDoctorShiftAppointments({
+				fetchDoctorShiftAppointmentsPage({
 					doctorId: "doc-1",
 					date: "2026-08-29",
 				}),

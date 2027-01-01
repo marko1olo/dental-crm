@@ -30,10 +30,10 @@ const ALL_MODES: readonly ClinicMode[] = [
 	"network_clinic",
 ];
 
-describe("F13: 15 Roles × 4 Clinic Modes Matrix & DoctorShift Cash/Hardcode Purge", () => {
-	it("enforces strict role-by-mode view access across all 15 StaffRole values × 4 ClinicMode values", () => {
+describe("F13: 16 Roles × 4 Clinic Modes Matrix & DoctorShift Cash/Hardcode Purge", () => {
+	it("enforces strict role-by-mode view access across all 16 StaffRole values × 4 ClinicMode values", () => {
 		const roles: readonly StaffRole[] = staffRoleSchema.options;
-		assert.equal(roles.length, 15);
+		assert.equal(roles.length, 16);
 
 		for (const mode of ALL_MODES) {
 			for (const role of roles) {
@@ -67,6 +67,12 @@ describe("F13: 15 Roles × 4 Clinic Modes Matrix & DoctorShift Cash/Hardcode Pur
 				}
 				if (role === "dental_technician") {
 					assert.deepEqual(views, ["lab"]);
+				}
+				if (role === "system_admin") {
+					assert.deepEqual(views, ["settings", "shift"]);
+				}
+				if (role === "admin") {
+					assert.equal(views.includes("analytics"), false, `${mode}/admin must NEVER have P&L`);
 				}
 				if (role === "curator") {
 					assert.equal(views.includes("finance"), false, "curator must NOT see cashbox");
@@ -156,7 +162,7 @@ describe("F13: 15 Roles × 4 Clinic Modes Matrix & DoctorShift Cash/Hardcode Pur
 				}),
 			),
 		);
-		assert.ok(kpiHtml.includes("Начислено врачу"));
+		assert.ok(kpiHtml.includes("Ваш гонорар"));
 		assert.equal(kpiHtml.includes("30%"), false, "KPI strip must NOT fabricate 30%");
 		assert.equal(kpiHtml.includes("Оказано услуг (касса)"), false, "KPI strip must NOT label doctor output as cashbox");
 
@@ -228,7 +234,7 @@ describe("F13: 15 Roles × 4 Clinic Modes Matrix & DoctorShift Cash/Hardcode Pur
 		);
 		assert.equal(todoHtml.includes("Импортов: 0"), false);
 		assert.equal(todoHtml.includes("Донастроить режим клиники"), false);
-		assert.ok(todoHtml.includes("всё закрыто"));
+		assert.equal(todoHtml, "", "Mandate 8ba/08P: empty shift todo list renders 0px noise (null)");
 	});
 
 	it("Cross-screen isolation: FinanceTabsNavBar hides Зарплата врачей from registrar, VisitBillingActionsFooter adapts for doctor, PatientCockpitFeatureGrid hides Оплаты", () => {

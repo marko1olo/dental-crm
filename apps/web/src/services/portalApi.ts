@@ -249,7 +249,9 @@ export async function signPortalConsentViaOtpApi(
 	consentId: string,
 	pepCode: string,
 	tokenOverride?: string | null | undefined,
+	signatureSvg?: string | undefined,
 ): Promise<{ success: boolean; error?: string }> {
+	const cleanSvg = signatureSvg?.trim();
 	const res = await fetch(
 		apiPath(`/api/portal/consents/${encodeURIComponent(consentId)}/sign`),
 		{
@@ -258,6 +260,7 @@ export async function signPortalConsentViaOtpApi(
 			body: JSON.stringify({
 				signatureMethod: "sms_otp",
 				pepCode,
+				...(cleanSvg ? { signatureSvg: cleanSvg } : {}),
 				deviceMeta: typeof navigator !== "undefined" ? navigator.userAgent : "PWA Patient Cabinet",
 			}),
 		},
@@ -267,29 +270,6 @@ export async function signPortalConsentViaOtpApi(
 		return { success: false, error: msg };
 	}
 	return { success: true };
-}
-
-export async function signPortalConsentInCabinetApi(
-	consentId: string,
-	payload: {
-		readonly signatureMethod: "portal_pep";
-		readonly signatureSvg?: string | undefined;
-		readonly deviceMeta: string;
-	},
-	tokenOverride?: string | null | undefined,
-): Promise<void> {
-	const res = await fetch(
-		apiPath(`/api/portal/consents/${encodeURIComponent(consentId)}/sign`),
-		{
-			method: "POST",
-			headers: buildPortalAuthHeaders(tokenOverride, true, generateUuidV7()),
-			body: JSON.stringify(payload),
-		},
-	);
-	if (!res.ok) {
-		const msg = await readPortalErrorMessage(res, `Ошибка подписания согласия (${res.status})`);
-		throw new HttpResponseError(msg, res.status);
-	}
 }
 
 export async function reschedulePortalAppointmentApi(

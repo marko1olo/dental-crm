@@ -1,9 +1,12 @@
 import fsp from "node:fs/promises";
 import os from "node:os";
 import v8 from "node:v8";
+import { sql } from "drizzle-orm";
+import { parseStrictInteger } from "@dental/shared";
 import { pool } from "../../../db/client.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import {
 	type DatabasePoolMetrics,
 	DEFAULT_DB_PING_TIMEOUT_MS,
@@ -186,6 +189,9 @@ export async function collectReadinessSnapshotProbe(
 			appliedMigrationsCount: 0,
 			latestMigration: null,
 			rlsGuardActive: false,
+			activeFiscalSagasCount: null,
+			activeKktPrintsCount: null,
+			activeOfflineLeasesCount: null,
 			error: "PostgreSQL pool is not initialized",
 		};
 	}
@@ -205,6 +211,44 @@ export async function collectReadinessSnapshotProbe(
 				cachedMigrationHead = latestMigration;
 				const migrationsOk = appliedCount > 0;
 				const rlsGuardActive = process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0";
+
+				let activeFiscalSagasCount: number | null = null;
+				let activeKktPrintsCount: number | null = null;
+				let activeOfflineLeasesCount: number | null = null;
+				if (migrationsOk) {
+					const blockerCounts = await withCrossTenantInfra(async (tx) => {
+						const execRes = await tx.execute(sql`
+							SELECT
+								(SELECT COUNT(*)::int FROM fiscal_saga_jobs WHERE state IN ('KKT_DISPATCHING', 'KKT_UNKNOWN_TIMEOUT')) AS active_fiscal_sagas_count,
+								(SELECT COUNT(*)::int FROM fiscal_receipt_queue WHERE status = 'printing') AS active_kkt_prints_count,
+								(SELECT COUNT(*)::int FROM branch_offline_leases WHERE status = 'active' AND expires_at > NOW()) AS active_offline_leases_count
+						`);
+						const rows =
+							isPlainRecord(execRes) && Array.isArray(execRes.rows)
+								? execRes.rows
+								: Array.isArray(execRes)
+									? execRes
+									: [];
+						const first = rows[0];
+						if (!isPlainRecord(first)) {
+							return null;
+						}
+						return {
+							activeFiscalSagasCount:
+								parseStrictInteger(first.active_fiscal_sagas_count, 10) ?? null,
+							activeKktPrintsCount:
+								parseStrictInteger(first.active_kkt_prints_count, 10) ?? null,
+							activeOfflineLeasesCount:
+								parseStrictInteger(first.active_offline_leases_count, 10) ?? null,
+						};
+					});
+					if (blockerCounts) {
+						activeFiscalSagasCount = blockerCounts.activeFiscalSagasCount;
+						activeKktPrintsCount = blockerCounts.activeKktPrintsCount;
+						activeOfflineLeasesCount = blockerCounts.activeOfflineLeasesCount;
+					}
+				}
+
 				return {
 					ok: migrationsOk,
 					dbReady: true,
@@ -212,6 +256,9 @@ export async function collectReadinessSnapshotProbe(
 					appliedMigrationsCount: appliedCount,
 					latestMigration,
 					rlsGuardActive,
+					activeFiscalSagasCount,
+					activeKktPrintsCount,
+					activeOfflineLeasesCount,
 					error: null,
 				};
 			},
@@ -227,6 +274,9 @@ export async function collectReadinessSnapshotProbe(
 			appliedMigrationsCount: 0,
 			latestMigration: null,
 			rlsGuardActive: false,
+			activeFiscalSagasCount: null,
+			activeKktPrintsCount: null,
+			activeOfflineLeasesCount: null,
 			error: err instanceof Error ? err.message : String(err),
 		};
 	}

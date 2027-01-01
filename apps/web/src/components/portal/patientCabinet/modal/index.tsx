@@ -121,6 +121,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 		otpDigits,
 		otpError,
 		otpCountdown,
+		pendingSignatureSvg,
 		isReceptionQrOpen,
 		setIsReceptionQrOpen,
 		isCareMemoQrOpen,
@@ -567,6 +568,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					onResendOtp={handleResendOtp}
 					onConfirmOtp={handleConfirmConsentOtp}
 					onSignCabinetPep={handleSignConsentInCabinet}
+					hasAttachedSignature={Boolean(pendingSignatureSvg)}
 				/>
 
 				<ReceptionQrSheet

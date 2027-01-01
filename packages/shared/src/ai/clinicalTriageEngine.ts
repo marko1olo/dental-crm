@@ -346,10 +346,15 @@ export function sanitizeClinicalAiOutput(rawText: string): string {
 
 	// 4. Замена советского канцелярита на чистый клинический язык (Мандат 8x)
 	text = text.replace(/(?:форма|карта)?\s*043\s*[\/\-]?\s*[уu]/gi, "Медицинская карта приёма");
+	text = text.replace(
+		/(?<![\p{L}\p{N}_])(?:(?:форма|журнал)\s*(?:№\s*)?)?257\s*[\/\-]?\s*[уu](?![\p{L}\p{N}_])/giu,
+		"Журнал автоклавирования"
+	);
 	text = text.replace(/приказ\s*804н/gi, "Прейскурант");
 	text = text.replace(/номенклатур[аеы]\s*804н/gi, "Прейскурант услуг");
 	text = text.replace(/(?<![\p{L}\p{N}_])804н(?![\p{L}\p{N}_])/giu, "Прейскурант");
 	text = text.replace(/(?:54-ФЗ|ФЗ-54)/gi, "Касса");
+	text = text.replace(/(?<![\p{L}\p{N}_])ФФД\s*1[.,]2(?![\p{L}\p{N}_])/giu, "Кассовый чек");
 
 	return text.trim();
 }

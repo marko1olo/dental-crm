@@ -240,13 +240,6 @@ export async function fetchDoctorShiftAppointmentsPage(
 	};
 }
 
-export async function fetchDoctorShiftAppointments(
-	params: FetchDoctorShiftAppointmentsParams,
-): Promise<RawAppointmentInput[]> {
-	const page = await fetchDoctorShiftAppointmentsPage(params);
-	return page.appointments;
-}
-
 export async function persistDoctorShiftBatchSigning(
 	params: PersistDoctorShiftBatchSigningParams,
 ): Promise<PersistDoctorShiftBatchSigningResult> {

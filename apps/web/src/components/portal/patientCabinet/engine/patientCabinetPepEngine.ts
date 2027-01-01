@@ -51,9 +51,10 @@ export async function signConsentViaServerApi(
 	consentId: string,
 	pepCode: string,
 	token?: string,
+	signatureSvg?: string,
 ): Promise<{ success: boolean; error?: string }> {
 	try {
-		return await signPortalConsentViaOtpApi(consentId, pepCode, token);
+		return await signPortalConsentViaOtpApi(consentId, pepCode, token, signatureSvg);
 	} catch (err) {
 		clientLogger.warn("[patientCabinetPepEngine] sign-consent network error", {
 			consentId,

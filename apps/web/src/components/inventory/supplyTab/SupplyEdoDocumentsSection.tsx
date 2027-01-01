@@ -62,6 +62,7 @@ import {
 	DenteButton,
 	DenteCard,
 	DenteEmptyState,
+	DenteHiddenFileInput,
 	DenteInput,
 	DenteSelect,
 	DenteTextarea,
@@ -338,13 +339,12 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 				subtitle="Шаг 1: загрузите файл накладной. Шаг 2: проверьте и сопоставьте позиции. Шаг 3: проведите партии на склад."
 			>
 				<div className="space-y-3">
-					<input
+					<DenteHiddenFileInput
 						ref={xmlFileInputRef}
-						type="file"
 						accept=".xml,text/xml"
 						className="hidden"
 						onChange={handleXmlFileSelected}
-						data-testid="edo-upd-file-input"
+						testId="edo-upd-file-input"
 					/>
 
 					<div className="flex flex-wrap items-center gap-2">

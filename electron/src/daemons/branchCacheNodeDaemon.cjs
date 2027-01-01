@@ -97,6 +97,8 @@ const DEFAULT_MAX_PAGES_PER_TICK = 10;
 const DEFAULT_LEASE_WARNING_THRESHOLD_MS = 30 * 60_000;
 const DEFAULT_MAX_OFFLINE_DAYS = 30;
 const DEFAULT_MAX_CACHED_ENTITIES = 5_000;
+const DEFAULT_MAX_CACHE_FILE_BYTES = 32 * 1024 * 1024;
+const DEFAULT_PERSIST_DEBOUNCE_MS = 250;
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
 
 const ACTIVE_CLINICAL_ENTITY_KINDS = new Set([
@@ -223,6 +225,15 @@ function createBranchCacheNodeDaemon(options = {}) {
 	);
 	const maxOfflineDays = Math.max(1, Number(options.maxOfflineDays) || DEFAULT_MAX_OFFLINE_DAYS);
 	const maxCachedEntities = Math.max(50, Number(options.maxCachedEntities) || DEFAULT_MAX_CACHED_ENTITIES);
+	const maxCacheFileBytes =
+		typeof options.maxCacheFileBytes === "number" && Number.isFinite(options.maxCacheFileBytes) && options.maxCacheFileBytes > 0
+			? Math.trunc(options.maxCacheFileBytes)
+			: DEFAULT_MAX_CACHE_FILE_BYTES;
+	const persistDebounceMs =
+		typeof options.persistDebounceMs === "number" && Number.isFinite(options.persistDebounceMs) && options.persistDebounceMs >= 0
+			? Math.trunc(options.persistDebounceMs)
+			: DEFAULT_PERSIST_DEBOUNCE_MS;
+	const deferPersistAcrossPulls = options.deferPersistAcrossPulls === true;
 
 	const leaseDaemon = createBranchCacheLeaseDaemon(options);
 
@@ -267,6 +278,20 @@ function createBranchCacheNodeDaemon(options = {}) {
 		}
 		let rawBuf;
 		try {
+			const st = fs.lstatSync(entitiesCachePath);
+			if (st.isSymbolicLink() || !st.isFile()) {
+				cacheEncryptionError = "CACHE_UNSAFE_FILE";
+				logger.warn("Refused to read branch entities cache because it is a symlink or non-regular file");
+				return buildInitialEntitiesCache();
+			}
+			if (st.size > maxCacheFileBytes) {
+				cacheEncryptionError = "CACHE_FILE_TOO_LARGE";
+				logger.warn("Refused to read oversized branch entities cache", {
+					size: st.size,
+					maxCacheFileBytes,
+				});
+				return buildInitialEntitiesCache();
+			}
 			rawBuf = fs.readFileSync(entitiesCachePath);
 		} catch (err) {
 			cacheEncryptionError = "CACHE_READ_FAILED";
@@ -297,7 +322,15 @@ function createBranchCacheNodeDaemon(options = {}) {
 			}
 		}
 		// Legacy plaintext JSON detected on disk: migrate immediately to AES-256-GCM with scoped keys or wipe without retaining plaintext PHI
-		const legacy = readJsonDurableSync(entitiesCachePath);
+		let legacy = null;
+		try {
+			const parsedLegacy = JSON.parse(rawBuf.toString("utf8"));
+			legacy = parsedLegacy && typeof parsedLegacy === "object" ? parsedLegacy : null;
+		} catch (parseErr) {
+			logger.warn("Failed to parse legacy plaintext entities-cache.json", {
+				error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+			});
+		}
 		if (legacy && legacy.entries && typeof legacy.entries === "object" && aesKey) {
 			try {
 				const leaseStatus = leaseDaemon.getLeaseStatus();
@@ -378,6 +411,9 @@ function createBranchCacheNodeDaemon(options = {}) {
 	let isPulling = false;
 	let activeAbortController = null;
 	let lastBackoffDelayMs = pullIntervalMs;
+	let entitiesCacheDirty = false;
+	let persistDebounceTimer = null;
+	let cacheWritesCount = 0;
 
 	function resolveTenantScope(overrides = {}) {
 		const leaseStatus = leaseDaemon.getLeaseStatus();
@@ -459,6 +495,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 		if (!aesKey) {
 			cacheEncryptedAtRest = false;
 			cacheEncryptionError = "CACHE_ENCRYPTION_KEY_UNAVAILABLE";
+			entitiesCacheDirty = false;
 			logger.warn("Skipped persisting branch entities cache because AES-256-GCM vault key is unavailable (no plaintext PHI written)");
 			return false;
 		}
@@ -466,10 +503,40 @@ function createBranchCacheNodeDaemon(options = {}) {
 		writeBufferDurableSync(entitiesCachePath, sealed, { mode: 0o600 });
 		cacheEncryptedAtRest = true;
 		cacheEncryptionError = null;
+		entitiesCacheDirty = false;
+		cacheWritesCount += 1;
 		return true;
 	}
 
-	function applyPullPayloadToCache(payload, scope) {
+	function flushEntitiesCacheNow() {
+		if (persistDebounceTimer) {
+			clearTimeout(persistDebounceTimer);
+			persistDebounceTimer = null;
+		}
+		if (!entitiesCacheDirty) return false;
+		return persistEntitiesCache();
+	}
+
+	function scheduleEntitiesCacheFlush() {
+		entitiesCacheDirty = true;
+		if (persistDebounceMs <= 0) {
+			return flushEntitiesCacheNow();
+		}
+		if (persistDebounceTimer) {
+			clearTimeout(persistDebounceTimer);
+		}
+		persistDebounceTimer = setTimeout(() => {
+			persistDebounceTimer = null;
+			if (!entitiesCacheDirty) return;
+			persistEntitiesCache();
+		}, persistDebounceMs);
+		if (typeof persistDebounceTimer.unref === "function") {
+			persistDebounceTimer.unref();
+		}
+		return false;
+	}
+
+	function applyPullPayloadToCache(payload, scope, applyOptions = {}) {
 		let upserted = 0;
 		let deleted = 0;
 		const activeScope = scope || resolveTenantScope();
@@ -521,7 +588,11 @@ function createBranchCacheNodeDaemon(options = {}) {
 		}
 
 		if (upserted > 0 || deleted > 0) {
-			persistEntitiesCache();
+			if (applyOptions.deferPersist) {
+				entitiesCacheDirty = true;
+			} else {
+				scheduleEntitiesCacheFlush();
+			}
 		}
 
 		return { upserted, deleted };
@@ -719,7 +790,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 					pagesFetched += 1;
 					break;
 				}
-				const applied = applyPullPayloadToCache(payload, activeScope);
+				const applied = applyPullPayloadToCache(payload, activeScope, { deferPersist: true });
 				totalUpserted += applied.upserted;
 				totalTombstones += applied.deleted;
 
@@ -828,6 +899,13 @@ function createBranchCacheNodeDaemon(options = {}) {
 				status: getStatus(),
 			};
 		} finally {
+			if (entitiesCacheDirty) {
+				if (deferPersistAcrossPulls) {
+					scheduleEntitiesCacheFlush();
+				} else {
+					flushEntitiesCacheNow();
+				}
+			}
 			isPulling = false;
 			activeAbortController = null;
 		}
@@ -885,6 +963,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 			activeAbortController.abort(new Error("BRANCH_CACHE_NODE_STOPPED"));
 			activeAbortController = null;
 		}
+		flushEntitiesCacheNow();
 		leaseDaemon.stop();
 	}
 
@@ -924,6 +1003,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 			entitiesCachePath,
 			cacheEncryptedAtRest,
 			cacheEncryptionError,
+			cacheWritesCount,
 			cachedEntitiesCount: Object.keys(entitiesCache.entries).length,
 			replication: {
 				...syncState,
@@ -940,6 +1020,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 		syncTick,
 		pullDeltaOnce,
 		monitorLeaseTtl,
+		flushEntitiesCacheNow,
 		getCachedEntity,
 		getStatus,
 		refreshLease: leaseDaemon.refreshLease,
@@ -957,6 +1038,8 @@ module.exports = {
 	DEFAULT_PULL_PAGE_LIMIT,
 	DEFAULT_LEASE_WARNING_THRESHOLD_MS,
 	DEFAULT_MAX_OFFLINE_DAYS,
+	DEFAULT_MAX_CACHE_FILE_BYTES,
+	DEFAULT_PERSIST_DEBOUNCE_MS,
 	DEFAULT_LEASE_REFRESH_INTERVAL_MS,
 	DEFAULT_MAX_LEASE_TTL_MS,
 	toSafeKopecksInt,
