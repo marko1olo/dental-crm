@@ -3,6 +3,7 @@
  */
 
 import { isDeductibleQuantity } from "@dental/shared";
+import { withSavepoint } from "../../../db/rls.js";
 import type { DbExecutor } from "../types.js";
 import { toValidUuid } from "../types.js";
 import type {
@@ -95,18 +96,20 @@ export async function deductForVisit(
 		}),
 	});
 
-	// Атомарная регистрация списания в Transactional Outbox МДЛП «Честный Знак» внутри tx (<15 мс)
+	// Атомарная регистрация списания в Transactional Outbox МДЛП «Честный Знак» в savepoint внутри tx (<15 мс)
 	try {
-		await mdlpOutboxService.enqueueVisitOutbox(tx, {
-			organizationId,
-			visitId: safeVisitId,
-			patientId: params.patientId,
-			doctorId: userId,
-			carpulesCount: params.carpulesCount,
-			drugName: params.drugName,
-			deductions: deductionRes.deductions,
-			mdlpItems: params.mdlpItems,
-			clientMutationId,
+		await withSavepoint(tx, async (spTx) => {
+			await mdlpOutboxService.enqueueVisitOutbox(spTx, {
+				organizationId,
+				visitId: safeVisitId,
+				patientId: params.patientId,
+				doctorId: userId,
+				carpulesCount: params.carpulesCount,
+				drugName: params.drugName,
+				deductions: deductionRes.deductions,
+				mdlpItems: params.mdlpItems,
+				clientMutationId,
+			});
 		});
 	} catch (_mdlpErr) {
 		mdlpLogger.error(

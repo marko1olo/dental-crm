@@ -29,7 +29,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 		path: "/api/leads/:id/convert",
 		permission: LEAD_CONVERSION_PERMISSION,
 		authOptions: LEAD_CONVERSION_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		paramsSchema: leadIdParamsSchema,
 		handler: async ({ tx, organizationId, params, request: req, reply }) => {
 			const { id } = params;
@@ -87,7 +87,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 		path: "/api/leads/:id/create-patient",
 		permission: LEAD_CONVERSION_PERMISSION,
 		authOptions: LEAD_CONVERSION_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		paramsSchema: leadIdParamsSchema,
 		handler: async ({ tx, organizationId, params, request, reply }) =>
 			createPatientFromLeadHandler(tx, organizationId, params.id, request, reply),

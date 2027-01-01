@@ -7,6 +7,7 @@
  * Non-object body (null/array) → 400 ValidationError ≠ 500.
  */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -328,6 +329,7 @@ describe("leads + finance_family + sterilization — body guards & RLS (AUTH-fir
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 		const r = await inject("POST", `/api/leads/${LEAD_ID}/convert`, {
 			body: [1, 2],
+			extraHeaders: { "idempotency-key": randomUUID() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);

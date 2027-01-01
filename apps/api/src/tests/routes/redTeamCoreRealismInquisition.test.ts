@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -336,7 +337,7 @@ describe("RED TEAM CORE REALISM INQUISITION: REAL DB EXECUTION (POSTGRESQL 18)",
 			const res = await app.inject({
 				method: "POST",
 				url: `/api/leads/${createdLeadId}/create-patient`,
-				headers: headersA,
+				headers: { ...headersA, "idempotency-key": randomUUID() },
 				payload: {},
 			});
 

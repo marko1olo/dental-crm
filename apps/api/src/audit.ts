@@ -1,6 +1,5 @@
 import { tenantAlsStorage, transactionStorage, type TenantDb } from "./db/client.js";
 import { auditEvents } from "./db/schema.js";
-import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { withTenantWriteCtx } from "./db/rls.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
@@ -98,12 +97,9 @@ export async function recordAuditEvent(input: {
 	const alsStore = tenantAlsStorage.getStore();
 	const activeTx = input.tx ?? alsStore?.tx ?? transactionStorage.getStore();
 	if (!orgId) {
-		orgId = alsStore?.organizationId;
-		if (!orgId && activeTx) {
-			const res = await activeTx.execute<{ id: string }>(
-				sql`SELECT NULLIF(current_setting('app.current_tenant', true), '') AS id`,
-			);
-			orgId = res.rows[0]?.id;
+		const alsOrgId = alsStore?.organizationId;
+		if (alsOrgId && alsOrgId !== "__superuser_bypass__") {
+			orgId = alsOrgId;
 		}
 	}
 

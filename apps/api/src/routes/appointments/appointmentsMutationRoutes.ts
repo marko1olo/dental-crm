@@ -7,6 +7,7 @@ import {
 	getAppointmentByIdInDb,
 	updateAppointmentInDb,
 } from "../../db/appointmentsQuery.js";
+import { useInMemory } from "../../db/appointmentsQueryModules/emergencyBookingCheck.js";
 import {
 	recordAuditEventInDb,
 	recordAuditWithMetaInTx,
@@ -171,7 +172,7 @@ async function checkLabOrderScheduleCollision(
 	hasCollision: boolean;
 	conflictingOrder?: { id: string; dueDate: Date | null } | undefined;
 }> {
-	if (!tx || !patientId || !startsAtStr || allowOverride) {
+	if (useInMemory() || !tx || !patientId || !startsAtStr || allowOverride) {
 		return { hasCollision: false };
 	}
 	const startsAtDate = new Date(startsAtStr);
@@ -213,11 +214,20 @@ async function checkLabOrderScheduleCollision(
 			return { hasCollision: true, conflictingOrder: conflict };
 		}
 	} catch (_err) {
-		// Non-blocking in case of schema discrepancy or memory mock
+		const pgCode = getPgErrorCode(_err);
+		if (pgCode === "42P01" || pgCode === "42703") {
+			// Non-blocking only when schema object is missing in minimal environments
+			log?.warn(
+				{ err: _err, pgCode },
+				"[appointments] Lab order schedule collision check skipped due to missing schema object",
+			);
+			return { hasCollision: false };
+		}
 		log?.warn(
-			{ err: _err },
-			"[appointments] Lab order schedule collision check warning",
+			{ err: _err, pgCode },
+			"[appointments] Lab order schedule collision check failed",
 		);
+		throw _err;
 	}
 	return { hasCollision: false };
 }
@@ -450,7 +460,9 @@ export const updateAppointmentHandler = async (
 			return { kind: "validation_error" as const };
 		}
 
-		const existingAppt = await getAppointmentByIdInDb(orgId, appointmentId, tx);
+		const existingAppt = await getAppointmentByIdInDb(orgId, appointmentId, tx, {
+			forUpdate: true,
+		});
 		if (!existingAppt) {
 			return { kind: "not_found" as const };
 		}
@@ -520,15 +532,15 @@ export const updateAppointmentHandler = async (
 			previousStatus,
 		);
 		const identity = getRequestIdentity(request);
+		const reasonStr =
+			"reason" in input && typeof input.reason === "string"
+				? input.reason
+				: "cancelReason" in input && typeof input.cancelReason === "string"
+					? input.cancelReason
+					: null;
 
 		try {
 			const auditAction = resolveUpdateAuditAction(input);
-			const reasonStr =
-				"reason" in input && typeof input.reason === "string"
-					? input.reason
-					: "cancelReason" in input && typeof input.cancelReason === "string"
-						? input.cancelReason
-						: null;
 			const doctorUserIdStr =
 				"doctorUserId" in input && typeof input.doctorUserId === "string"
 					? input.doctorUserId
@@ -576,24 +588,35 @@ export const updateAppointmentHandler = async (
 		// Realtime Schedule Bar: при прибытии пациента ("arrived") шлем сигнал в #ресепшен и #интерком-ассистенты
 		// только при ПЕРВИЧНОМ переходе в статус arrived, исключая спам-шторм интеркома
 		if (input.status === "arrived" && previousStatus !== "arrived") {
-			await withSavepoint(tx, async (spTx) => {
-				await dispatchPatientArrivedIntercom(
-					spTx,
-					request,
-					orgId,
-					appointmentId,
-					updatedAppt,
-					identity,
+			try {
+				await withSavepoint(tx, async (spTx) => {
+					await dispatchPatientArrivedIntercom(
+						spTx,
+						request,
+						orgId,
+						appointmentId,
+						updatedAppt,
+						identity,
+					);
+				});
+			} catch (intercomErr: unknown) {
+				request.log.warn(
+					{ err: intercomErr, appointmentId, orgId },
+					"[appointments] Не удалось разослать интерком-сигнал о прибытии пациента",
 				);
-			});
+			}
 		}
+
+		const reminderInvalidationReason =
+			reasonStr?.trim() ||
+			(input.status === "cancelled" ? "Приём отменён" : "Приём изменён");
 
 		try {
 			await withSavepoint(tx, async (spTx) => {
 				await invalidateAppointmentReminders(
 					orgId,
 					appointmentId,
-					"Приём изменён администратором",
+					reminderInvalidationReason,
 					spTx,
 				);
 			});
@@ -708,7 +731,9 @@ export const createNextStageAppointmentHandler = async (
 			return { kind: "missing_parent_id" as const };
 		}
 
-		const parent = await getAppointmentByIdInDb(orgId, appointmentId, tx);
+		const parent = await getAppointmentByIdInDb(orgId, appointmentId, tx, {
+			forUpdate: true,
+		});
 		if (!parent) {
 			return { kind: "parent_not_found" as const };
 		}

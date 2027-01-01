@@ -635,7 +635,7 @@ describe("Role 2 Reception: Server Checkout Queue, Cashbox BigInt & Waitlist 6G 
 				assert.equal(offeredPast, false);
 				assert.equal(toasts.length, 2);
 
-				// Failed status update must NOT offer waitlist toast
+				// Failed status update (thrown error OR resolved false) must NOT offer waitlist toast
 				const offeredFailed = await executeCancellationWithWaitlistOffer({
 					appointment: futureAppt,
 					statusToSet: "cancelled",
@@ -649,6 +649,19 @@ describe("Role 2 Reception: Server Checkout Queue, Cashbox BigInt & Waitlist 6G 
 					},
 				});
 				assert.equal(offeredFailed, false);
+				assert.equal(toasts.length, 2);
+
+				const offeredReturnedFalse = await executeCancellationWithWaitlistOffer({
+					appointment: futureAppt,
+					statusToSet: "cancelled",
+					clinicTimezone: "Europe/Moscow",
+					now: nowMs,
+					handleQuickStatusChange: async () => false,
+					onFreeSlotToWaitlist: (appt) => {
+						waitlistInvoked.push(appt);
+					},
+				});
+				assert.equal(offeredReturnedFalse, false);
 				assert.equal(toasts.length, 2);
 
 				// SSR render smoke check

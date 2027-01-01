@@ -77,19 +77,43 @@ export function classifyAppointmentStatusTransition(
 	return "forbidden";
 }
 
+/** Русские названия статусов приёма для сообщений об ошибках (без сырых англ. enum). */
+const APPOINTMENT_STATUS_LABELS_RU: Readonly<Record<AppointmentStatus, string>> = {
+	planned: "Запланирован",
+	confirmed: "Подтверждён",
+	arrived: "В холле",
+	in_treatment: "На приёме",
+	completed: "Завершён",
+	cancelled: "Отменён",
+	no_show: "Неявка",
+};
+
+function formatAppointmentStatusRu(status: string): string {
+	return isKnownAppointmentStatus(status)
+		? APPOINTMENT_STATUS_LABELS_RU[status]
+		: status;
+}
+
 /** Причина отказа маршруту в человекочитаемом виде (для 409/400). */
 export function appointmentStatusTransitionMessage(
 	from: string,
 	to: string,
 	classification: Exclude<AppointmentStatusTransitionClass, "noop" | "forward">,
 ): string {
+	const fromLabel = formatAppointmentStatusRu(from);
+	const toLabel = formatAppointmentStatusRu(to);
 	if (classification === "unknown") {
-		return `Неизвестный статус приёма: «${to}» не входит в перечень статусов расписания. Приём не изменён.`;
+		return `Неизвестный статус приёма: «${toLabel}» не входит в перечень статусов расписания. Приём не изменён.`;
 	}
 	if (classification === "forbidden") {
-		return `Переход статуса приёма «${from}» → «${to}» запрещён регламентом клиники. Допустимые переходы из «${from}»: ${FORWARD_TRANSITIONS[from as AppointmentStatus].join(", ") || "нет"}.`;
+		const allowed = isKnownAppointmentStatus(from)
+			? FORWARD_TRANSITIONS[from]
+					.map((status) => APPOINTMENT_STATUS_LABELS_RU[status])
+					.join(", ") || "нет"
+			: "нет";
+		return `Переход статуса приёма «${fromLabel}» → «${toLabel}» запрещён регламентом клиники. Допустимые переходы из «${fromLabel}»: ${allowed}.`;
 	}
-	return `Переход статуса приёма «${from}» → «${to}» — возврат на более ранний этап. Укажите причину (поле reason): она будет записана в журнал аудита.`;
+	return `Переход статуса приёма «${fromLabel}» → «${toLabel}» — возврат на более ранний этап. Укажите причину: она будет записана в журнал аудита.`;
 }
 
 /** Отказ перехода: маршрут отдаёт 409 (forbidden/backward без reason) или 400 (unknown). */

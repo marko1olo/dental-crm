@@ -100,7 +100,7 @@ export async function executeCancellationWithWaitlistOffer(params: {
 	readonly noteAppend?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly now?: Date | number | undefined;
-	readonly handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<void> | void;
+	readonly handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<boolean | void> | void;
 	readonly onFreeSlotToWaitlist?: ((appointment: Appointment) => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
 }): Promise<boolean> {
@@ -117,7 +117,10 @@ export async function executeCancellationWithWaitlistOffer(params: {
 
 	onClose?.();
 	try {
-		await handleQuickStatusChange(statusToSet, noteAppend);
+		const res = await handleQuickStatusChange(statusToSet, noteAppend);
+		if (res === false) {
+			return false;
+		}
 	} catch (err) {
 		clientLogger.warn("[CancellationMenuSection] Не удалось обновить статус записи", err, {
 			module: "Schedule",
@@ -158,7 +161,7 @@ export function CancellationMenuSection({
 }: {
 	appointment: Appointment;
 	isQuickStatusUpdating: boolean;
-	handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<void> | void;
+	handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<boolean | void> | void;
 	onFreeSlotToWaitlist?: ((appointment: Appointment) => void) | undefined;
 	clinicTimezone?: string | null | undefined;
 	onClose: () => void;
@@ -234,9 +237,24 @@ export function CancellationMenuSection({
 				role="menuitem"
 				data-testid="appointment-card-free-to-waitlist-btn"
 				onClick={() => {
-					onClose();
-					void handleQuickStatusChange("cancelled", "Освобождено под лист ожидания");
-					if (onFreeSlotToWaitlist) onFreeSlotToWaitlist(appointment);
+					void (async () => {
+						let cancelledOk = true;
+						try {
+							const res = await handleQuickStatusChange("cancelled", "Освобождено под лист ожидания");
+							if (res === false) cancelledOk = false;
+						} catch (err) {
+							cancelledOk = false;
+							clientLogger.warn(
+								"[CancellationMenuSection] Не удалось отменить запись перед открытием листа ожидания",
+								err,
+								{ module: "Schedule" },
+							);
+						}
+						onClose();
+						if (cancelledOk && onFreeSlotToWaitlist) {
+							onFreeSlotToWaitlist(appointment);
+						}
+					})();
 				}}
 				title="Отменить приём и подобрать пациента из листа ожидания"
 				leftIcon={<Sparkles />}

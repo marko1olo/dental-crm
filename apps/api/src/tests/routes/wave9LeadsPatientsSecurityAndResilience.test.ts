@@ -294,7 +294,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		const cpRes = await app.inject({
 			method: "POST",
 			url: `/api/leads/${leadId}/create-patient`,
-			headers: staffHeaders(),
+			headers: { ...staffHeaders(), "Idempotency-Key": randomUUID() },
 		});
 		assert.equal(cpRes.statusCode, 201);
 		const [leadAfterCp] = await withFixtureTenant(ORG_ID, (tx) =>
@@ -338,6 +338,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 			headers: {
 				"x-dente-clinic-token": clinicNoDocToken,
 				"x-dente-staff-token": adminNoDocToken,
+				"Idempotency-Key": randomUUID(),
 			},
 			payload: { appointmentStart: startsAt, appointmentEnd: endsAt },
 		});

@@ -481,12 +481,16 @@ export async function syncRestoredSequencesInTx(
 
 	const seqRes = await pgClient.query<{
 		seq_name: string;
+		seq_schema: string;
+		seq_relname: string;
 		table_name: string;
 		column_name: string;
 	}>(
 		`
 		SELECT
 			format('%I.%I', seq_ns.nspname, seq_cls.relname) AS seq_name,
+			seq_ns.nspname::text AS seq_schema,
+			seq_cls.relname::text AS seq_relname,
 			tbl_cls.relname::text AS table_name,
 			attr.attname::text AS column_name
 		FROM pg_class seq_cls
@@ -506,8 +510,32 @@ export async function syncRestoredSequencesInTx(
 	for (const row of seqRes.rows) {
 		await pgClient.query("SAVEPOINT sp_sync_seq");
 		try {
+			const quotedSeq = `${quoteIdent(row.seq_schema)}.${quoteIdent(row.seq_relname)}`;
+			const quotedTable = `"public".${quoteIdent(row.table_name)}`;
+			const quotedCol = quoteIdent(row.column_name);
+			// Never roll back a sequence (critical for shared multi-tenant sequences
+			// such as sync_change_log_seq_id_seq / sync_tombstones_seq_id_seq) and never
+			// flip is_called back to false on empty or behind tables.
 			await pgClient.query(
-				`SELECT setval($1::regclass, COALESCE((SELECT MAX(${quoteIdent(row.column_name)}) FROM "public".${quoteIdent(row.table_name)}), 1), (SELECT MAX(${quoteIdent(row.column_name)}) IS NOT NULL FROM "public".${quoteIdent(row.table_name)}))`,
+				`
+				WITH seq_state AS (
+					SELECT last_value, is_called FROM ${quotedSeq}
+				),
+				tbl_max AS (
+					SELECT MAX(${quotedCol})::bigint AS max_val FROM ${quotedTable}
+				)
+				SELECT setval(
+					$1::regclass,
+					GREATEST((SELECT last_value FROM ${quotedSeq}), tbl_max.max_val),
+					true
+				)
+				FROM seq_state, tbl_max
+				WHERE tbl_max.max_val IS NOT NULL
+					AND (
+						tbl_max.max_val > seq_state.last_value
+						OR (tbl_max.max_val = seq_state.last_value AND NOT seq_state.is_called)
+					)
+				`,
 				[row.seq_name],
 			);
 			await pgClient.query("RELEASE SAVEPOINT sp_sync_seq");

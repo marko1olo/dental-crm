@@ -1,5 +1,5 @@
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, gte, inArray, like, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
@@ -141,6 +141,11 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 					: [];
 			const staffById = new Map(staffRows.map((row) => [row.id, row.fullName]));
 
+			const reminderAppointmentIdSql = sql<string>`CASE WHEN split_part(${communicationOutbox.dedupeKey}, ':', 2) = 'appointment' THEN split_part(${communicationOutbox.dedupeKey}, ':', 3) ELSE split_part(${communicationOutbox.dedupeKey}, ':', 2) END`;
+			const reminderRowLimit = Math.max(
+				100,
+				Math.min(dayAppointmentIds.length * 10, 5000),
+			);
 			const reminderRows =
 				dayAppointmentIds.length > 0
 					? await tx
@@ -158,8 +163,14 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 								and(
 									eq(communicationOutbox.organizationId, organizationId),
 									like(communicationOutbox.dedupeKey, "reminder:%"),
+									inArray(reminderAppointmentIdSql, dayAppointmentIds),
 								),
 							)
+							.orderBy(
+								desc(communicationOutbox.createdAt),
+								desc(communicationOutbox.id),
+							)
+							.limit(reminderRowLimit)
 					: [];
 
 			type ReminderInfo = {

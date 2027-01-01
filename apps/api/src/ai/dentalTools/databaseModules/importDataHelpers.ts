@@ -5,8 +5,24 @@
 
 import { kopecksToRubles, parseStrictRublesToKopecks } from "@dental/shared";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
+import { withSavepoint } from "../../../db/rls.js";
 import { patients, serviceCatalogItems } from "../../../db/schema.js";
+import { aiLogger } from "../../aiLogger.js";
 import type { ToolDbClient } from "./dbTypes.js";
+
+function isToolDbClient(client: DbClient): client is ToolDbClient {
+	return "transaction" in client && typeof client.transaction === "function";
+}
+
+async function runInOptionalSavepoint<T>(
+	activeDb: DbClient,
+	fn: (db: DbClient) => Promise<T>,
+): Promise<T> {
+	if (isToolDbClient(activeDb)) {
+		return await withSavepoint(activeDb, async (spTx) => fn(spTx));
+	}
+	return await fn(activeDb);
+}
 
 const TRAILING_RUB_CURRENCY_RE = /\s*(?:₽|руб\.?|р\.?)$/i;
 
@@ -105,20 +121,25 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 
 	if (validItems.length > 0) {
 		try {
-			await activeDb.insert(serviceCatalogItems).values(validItems.map((item) => item.values));
+			await runInOptionalSavepoint(activeDb, async (spDb) => {
+				await spDb.insert(serviceCatalogItems).values(validItems.map((item) => item.values));
+			});
 			for (const item of validItems) {
 				importedCount++;
 				if (sampleImported.length < 5) sampleImported.push(item.sample);
 			}
 		} catch (batchErr) {
+			aiLogger.warn("ImportDataHelpers", "Batch pricelist insert failed, falling back to per-row savepoint inserts", batchErr, { orgId, rowCount: validItems.length });
 			for (const item of validItems) {
 				try {
-					await activeDb.insert(serviceCatalogItems).values(item.values);
+					await runInOptionalSavepoint(activeDb, async (spDb) => {
+						await spDb.insert(serviceCatalogItems).values(item.values);
+					});
 					importedCount++;
 					if (sampleImported.length < 5) sampleImported.push(item.sample);
 				} catch (dbErr) {
 					skippedCount++;
-					const msg = dbErr instanceof Error ? dbErr.message : String(batchErr);
+					const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
 					errors.push(`Строка ${item.rowIndex + 1} ('${item.title}'): ошибка записи: ${msg}`);
 				}
 			}
@@ -181,20 +202,25 @@ export async function importPatientsRows(activeDb: DbClient, orgId: string, reco
 
 	if (validItems.length > 0) {
 		try {
-			await activeDb.insert(patients).values(validItems.map((item) => item.values));
+			await runInOptionalSavepoint(activeDb, async (spDb) => {
+				await spDb.insert(patients).values(validItems.map((item) => item.values));
+			});
 			for (const item of validItems) {
 				importedCount++;
 				if (sampleImported.length < 5) sampleImported.push(item.sample);
 			}
 		} catch (batchErr) {
+			aiLogger.warn("ImportDataHelpers", "Batch patients insert failed, falling back to per-row savepoint inserts", batchErr, { orgId, rowCount: validItems.length });
 			for (const item of validItems) {
 				try {
-					await activeDb.insert(patients).values(item.values);
+					await runInOptionalSavepoint(activeDb, async (spDb) => {
+						await spDb.insert(patients).values(item.values);
+					});
 					importedCount++;
 					if (sampleImported.length < 5) sampleImported.push(item.sample);
 				} catch (dbErr) {
 					skippedCount++;
-					const msg = dbErr instanceof Error ? dbErr.message : String(batchErr);
+					const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
 					errors.push(`Строка ${item.rowIndex + 1} ('${item.fullName}'): ошибка сохранения: ${msg}`);
 				}
 			}

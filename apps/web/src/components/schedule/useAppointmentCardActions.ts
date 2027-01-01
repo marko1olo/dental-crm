@@ -60,7 +60,7 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 	const [optimisticStatus, setOptimisticStatus] = useState<Appointment["status"] | null>(null);
 
 	const handleQuickStatusChange = useCallback(
-		async (newStatus: Appointment["status"], noteAppend?: string) => {
+		async (newStatus: Appointment["status"], noteAppend?: string): Promise<boolean> => {
 			if (appointmentHasOpenVisit && activeVisitLockedAppointmentStatuses?.has(newStatus)) {
 				if (onOpenVisit) {
 					onOpenVisit();
@@ -69,7 +69,7 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 					useAppStore.getState().setCurrentView("visit");
 				}
 				showToast("Переход в активный визит для сохранения протокола и завершения приёма", "info");
-				return;
+				return false;
 			}
 			const prevStatus = appointment.status;
 			const normalized = normalizedAppointmentStatus(newStatus);
@@ -118,15 +118,18 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 					} catch (broadcastErr) {
 						clientLogger.warn("[useAppointmentCardActions] Cross-tab broadcast failed", broadcastErr);
 					}
+					return true;
 				} else {
 					setOptimisticStatus(null);
 					updateAppointmentScheduleDraft(appointment.id, "status", prevStatus);
 					showToast("Не удалось сохранить статус приёма", "error");
+					return false;
 				}
 			} catch {
 				setOptimisticStatus(null);
 				updateAppointmentScheduleDraft(appointment.id, "status", prevStatus);
 				showToast("Ошибка при сохранении статуса приёма", "error");
+				return false;
 			} finally {
 				setIsQuickStatusUpdating(false);
 			}

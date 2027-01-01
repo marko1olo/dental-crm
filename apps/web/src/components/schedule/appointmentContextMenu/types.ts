@@ -10,7 +10,7 @@ export interface AppointmentCardContextMenuProps {
 	isQuickStatusUpdating: boolean;
 	openScheduleSuggestion?: ((section: string) => void) | undefined;
 	handleShiftAppointmentTime: (minutes: number) => Promise<void> | void;
-	handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<void> | void;
+	handleQuickStatusChange: (status: Appointment["status"], noteAppend?: string) => Promise<boolean | void> | void;
 	repeatAppointment?: ((appointment: Appointment) => void) | undefined;
 	copyAppointmentToBuffer?: ((appointment: Appointment) => void) | undefined;
 	openAppointmentEditor?: ((appointment: Appointment) => void) | undefined;

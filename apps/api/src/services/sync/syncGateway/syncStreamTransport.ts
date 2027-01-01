@@ -828,7 +828,7 @@ export class SyncStreamTransport {
 													tombSeqWindow,
 												),
 									)
-									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+									.orderBy(asc(syncTombstones.seqId), asc(syncTombstones.id))
 									.limit(limit);
 
 								if (legacyNullSeqCutoff === null || directTombstones.length >= limit) {
@@ -869,6 +869,13 @@ export class SyncStreamTransport {
 									}
 								}
 								merged.sort((a, b) => {
+									if (a.seqId !== null && b.seqId !== null) {
+										if (a.seqId < b.seqId) return -1;
+										if (a.seqId > b.seqId) return 1;
+										return a.id.localeCompare(b.id);
+									}
+									if (a.seqId !== null) return -1;
+									if (b.seqId !== null) return 1;
 									const diff = a.deletedAt.getTime() - b.deletedAt.getTime();
 									if (diff !== 0) return diff;
 									return a.id.localeCompare(b.id);
@@ -886,6 +893,7 @@ export class SyncStreamTransport {
 										),
 									)
 									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+									.limit(limit)
 							: await tx
 									.select()
 									.from(syncTombstones)
