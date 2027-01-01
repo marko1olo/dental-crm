@@ -72,6 +72,22 @@ function createFakeDb(): {
 			if (prop === "transaction") {
 				return async <T>(fn: (tx: ToolDbClient) => Promise<T>): Promise<T> => fn(db);
 			}
+			if (prop === "select") {
+				return (projection?: Record<string, unknown>) => ({
+					from: () => ({
+						where: () => {
+							if (projection && "countryCode" in projection) {
+								return { limit: async () => [] };
+							}
+							return {
+								orderBy: () => ({
+									limit: async () => [],
+								}),
+							};
+						},
+					}),
+				});
+			}
 			if (prop === "insert") {
 				return () => ({
 					values: async (rows: unknown) => {
@@ -170,6 +186,61 @@ describe("Wave M8-2: importClinicDataFileTool (MIG-GAP-2)", () => {
 		assert.equal("detectedEncoding" in res ? res.detectedEncoding : undefined, "ibm866");
 		assert.equal("importedCount" in res ? res.importedCount : undefined, 3);
 		assert.equal(fake.inserted[0]?.fullName, "Александров Сергей Николаевич");
+	});
+
+	test("passes organization countryCode and clinic timezone into importPatientsRows for local RU phone normalization", async () => {
+		const content = [
+			"фио;телефон;дата_рождения",
+			"Петров Алексей Иванович;8 (999) 111-22-33;1990-05-12",
+		].join("\r\n");
+		const filePath = path.join(TMP_DIR, "patients_local_ru.csv");
+		await fs.promises.writeFile(filePath, content, "utf8");
+
+		const inserted: Array<Record<string, unknown>> = [];
+		const dbWithOrg = new Proxy(apiDb, {
+			get(target, prop, receiver) {
+				if (prop === "transaction") {
+					return async <T>(fn: (tx: ToolDbClient) => Promise<T>): Promise<T> => fn(dbWithOrg);
+				}
+				if (prop === "select") {
+					return (projection?: Record<string, unknown>) => ({
+						from: () => ({
+							where: () => {
+								const isOrg = projection && "countryCode" in projection;
+								if (isOrg) {
+									return { limit: async () => [{ countryCode: "RU" }] };
+								}
+								return {
+									orderBy: () => ({
+										limit: async () => [{ timezone: "Asia/Vladivostok" }],
+									}),
+								};
+							},
+						}),
+					});
+				}
+				if (prop === "insert") {
+					return () => ({
+						values: async (rows: unknown) => {
+							if (Array.isArray(rows)) {
+								for (const r of rows) {
+									if (isPlainRecord(r)) inserted.push(r);
+								}
+							}
+						},
+					});
+				}
+				return Reflect.get(target, prop, receiver);
+			},
+		});
+
+		const res = await handleImportClinicDataFile(
+			{ filePath, entityType: "patients", dryRun: false },
+			{ ...DESKTOP_CTX, db: dbWithOrg },
+		);
+		assert.equal(res.success, true);
+		assert.equal("importedCount" in res ? res.importedCount : undefined, 1);
+		assert.equal(inserted[0]?.phone, "+79991112233");
 	});
 
 	test("parses JSONL/NDJSON and dryRun performs zero DB writes", async () => {

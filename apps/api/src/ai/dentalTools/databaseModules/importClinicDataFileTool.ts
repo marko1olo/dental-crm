@@ -3,9 +3,12 @@
  * Мандаты: 8b, 8e (2-фазный Guard), 8n (соло-практика), 8x (живой язык), 8bs (переиспользование encoding/parsers из migration/).
  */
 
+import { asc, eq } from "drizzle-orm";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { withSavepoint } from "../../../db/rls.js";
+import { clinics, organizations } from "../../../db/schema.js";
 import { decodeSourceBuffer } from "../../../migration/encoding.js";
 import { parseDelimited } from "../../../migration/parsers/delimited.js";
 import { parseJsonSource } from "../../../migration/parsers/structured.js";
@@ -196,11 +199,44 @@ export async function handleImportClinicDataFile(args: ImportClinicDataFileInput
 		};
 	}
 
-	const res = await withToolTenantDb(context, async (activeDb) =>
-		parsedArgs.entityType === "pricelist"
-			? await importPricelistRows(activeDb, orgId, records, parsedArgs.dryRun)
-			: await importPatientsRows(activeDb, orgId, records, parsedArgs.dryRun),
-	);
+	const res = await withToolTenantDb(context, async (activeDb) => {
+		if (parsedArgs.entityType === "pricelist") {
+			return await importPricelistRows(activeDb, orgId, records, parsedArgs.dryRun);
+		}
+		let defaultCountryCode: string | null = null;
+		let timeZone: string | null = null;
+		if ("select" in activeDb && typeof activeDb.select === "function") {
+			try {
+				const orgRows = await withSavepoint(activeDb, async (spTx) =>
+					spTx
+						.select({ countryCode: organizations.countryCode })
+						.from(organizations)
+						.where(eq(organizations.id, orgId))
+						.limit(1),
+				);
+				defaultCountryCode = orgRows[0]?.countryCode ?? null;
+			} catch (err) {
+				aiLogger.warn("ImportClinicDataFileTool", "Failed to load organization countryCode for patient phone import", err, { orgId });
+			}
+			try {
+				const clinicRows = await withSavepoint(activeDb, async (spTx) =>
+					spTx
+						.select({ timezone: clinics.timezone })
+						.from(clinics)
+						.where(eq(clinics.organizationId, orgId))
+						.orderBy(asc(clinics.createdAt), asc(clinics.id))
+						.limit(1),
+				);
+				timeZone = clinicRows[0]?.timezone ?? null;
+			} catch (err) {
+				aiLogger.warn("ImportClinicDataFileTool", "Failed to load clinic timezone for patient birthDate import", err, { orgId });
+			}
+		}
+		return await importPatientsRows(activeDb, orgId, records, parsedArgs.dryRun, {
+			defaultCountryCode,
+			timeZone,
+		});
+	});
 
 	return {
 		success: true,

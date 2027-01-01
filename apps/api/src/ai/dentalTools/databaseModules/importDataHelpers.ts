@@ -3,7 +3,18 @@
  * Мандаты: 8b (<= 120 строк), 8n (соло-врач), 8x (живой клинический язык).
  */
 
-import { kopecksToRubles, parseStrictRublesToKopecks } from "@dental/shared";
+import crypto from "node:crypto";
+import {
+	findCountryCompliancePack,
+	isOrder804nCode,
+	kopecksToRubles,
+	normalize804nCode,
+	normalizeDateOnlyString,
+	normalizeInternationalPhoneToE164,
+	parseStrictRublesToKopecks,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withSavepoint } from "../../../db/rls.js";
 import { patients, serviceCatalogItems } from "../../../db/schema.js";
@@ -25,6 +36,79 @@ async function runInOptionalSavepoint<T>(
 }
 
 const TRAILING_RUB_CURRENCY_RE = /\s*(?:₽|руб\.?|р\.?)$/i;
+const AUTO_CODE_PREFIX_RE = /^[A-Z0-9][A-Z0-9_-]{0,24}$/;
+const SAFE_PHONE_CHARS_RE = /^\+?[\d\s().-]+$/;
+
+const SERVICE_CODE_KEYS = ["code", "код", "код_услуги", "артикул"] as const;
+const SERVICE_TITLE_KEYS = ["title", "наименование", "название", "услуга", "процедура"] as const;
+const PATIENT_NAME_KEYS = ["fullName", "fullname", "full_name", "фио", "пациент", "имя"] as const;
+const PATIENT_PHONE_KEYS = ["phone", "телефон", "тел", "номер"] as const;
+const PATIENT_BIRTH_DATE_KEYS = ["birthDate", "birthdate", "birth_date", "дата_рождения", "др"] as const;
+const PATIENT_EMAIL_KEYS = ["email", "почта", "электронная_почта"] as const;
+const PATIENT_NOTES_KEYS = ["notes", "комментарий", "заметки", "примечание"] as const;
+
+export interface ImportPricelistOptions {
+	readonly codePrefix?: string | undefined;
+	readonly existingCodes?: ReadonlySet<string> | undefined;
+}
+
+export interface ImportPatientsOptions {
+	readonly defaultCountryCode?: string | null | undefined;
+	readonly timeZone?: string | null | undefined;
+}
+
+function resolveFirstNonEmptyString(row: Record<string, unknown>, keys: readonly string[]): string {
+	for (const key of keys) {
+		const raw = row[key];
+		if (raw === undefined || raw === null) continue;
+		const trimmed = String(raw).trim();
+		if (trimmed.length > 0) return trimmed;
+	}
+	return "";
+}
+
+function generateUniqueAutoServiceCode(
+	prefix: string,
+	counter: { value: number },
+	usedCodes: Set<string>,
+): string {
+	while (true) {
+		counter.value += 1;
+		const candidate = `${prefix}-${counter.value}`;
+		const key = candidate.toUpperCase();
+		if (!usedCodes.has(key)) {
+			usedCodes.add(key);
+			return candidate;
+		}
+	}
+}
+
+function normalizeImportedPhone(
+	rawPhone: string,
+	defaultCountryCode?: string | null | undefined,
+): string | null {
+	const trimmed = rawPhone.trim();
+	if (!trimmed) return null;
+	if (!SAFE_PHONE_CHARS_RE.test(trimmed)) return null;
+	if (trimmed.startsWith("+") && trimmed.indexOf("+", 1) !== -1) return null;
+
+	const explicitCountry = defaultCountryCode?.trim().toUpperCase() || null;
+	if (explicitCountry && findCountryCompliancePack(explicitCountry)) {
+		return normalizeInternationalPhoneToE164(trimmed, explicitCountry);
+	}
+
+	// Without a known clinic country pack: accept only explicit international forms (+... or 00...),
+	// never coercing bare 10-digit or leading-8 numbers into +7. Rewrite 00->+ so invalid lengths
+	// fail closed inside validateInternationalDigits instead of falling through to RU defaults.
+	const digits = trimmed.replace(/\D/g, "");
+	if (trimmed.startsWith("+")) {
+		return normalizeInternationalPhoneToE164(trimmed);
+	}
+	if (digits.startsWith("00") && digits.length >= 9) {
+		return normalizeInternationalPhoneToE164(`+${digits.slice(2)}`);
+	}
+	return null;
+}
 
 function parsePricelistRowPriceKopecks(rawValue: unknown): number | null {
 	if (rawValue === undefined || rawValue === null) return null;
@@ -47,7 +131,13 @@ export interface ImportInsertDbLike {
 
 type DbClient = ToolDbClient | ImportInsertDbLike;
 
-export async function importPricelistRows(activeDb: DbClient, orgId: string, records: Array<Record<string, unknown>>, dryRun: boolean) {
+export async function importPricelistRows(
+	activeDb: DbClient,
+	orgId: string,
+	records: Array<Record<string, unknown>>,
+	dryRun: boolean,
+	options?: ImportPricelistOptions,
+) {
 	let importedCount = 0;
 	let skippedCount = 0;
 	const errors: string[] = [];
@@ -59,11 +149,31 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 		sample: Record<string, unknown>;
 	}> = [];
 
+	const rawPrefix = options?.codePrefix?.trim().toUpperCase();
+	const autoPrefix =
+		rawPrefix && AUTO_CODE_PREFIX_RE.test(rawPrefix)
+			? rawPrefix
+			: `SERV-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+	const usedCodes = new Set<string>();
+	if (options?.existingCodes) {
+		for (const existing of options.existingCodes) {
+			const norm = existing.trim().toUpperCase();
+			if (norm) usedCodes.add(norm);
+		}
+	}
+	for (const row of records) {
+		if (!row) continue;
+		const explicitCode = resolveFirstNonEmptyString(row, SERVICE_CODE_KEYS);
+		if (explicitCode) usedCodes.add(explicitCode.toUpperCase());
+	}
+	const autoCounter = { value: 0 };
+
 	for (let rIdx = 0; rIdx < records.length; rIdx++) {
 		const row = records[rIdx];
 		if (!row) continue;
-		const code = String(row.code ?? row.код ?? row.код_услуги ?? row.артикул ?? `SERV-${rIdx + 1}`).trim();
-		const title = String(row.title ?? row.наименование ?? row.название ?? row.услуга ?? row.процедура ?? "").trim();
+		const explicitCode = resolveFirstNonEmptyString(row, SERVICE_CODE_KEYS);
+		const code = explicitCode || generateUniqueAutoServiceCode(autoPrefix, autoCounter, usedCodes);
+		const title = resolveFirstNonEmptyString(row, SERVICE_TITLE_KEYS);
 		const rawPriceInput = row.price ?? row.цена ?? row.стоимость ?? row.price_rub ?? row.руб;
 		const parsedPriceKopecks = parsePricelistRowPriceKopecks(rawPriceInput);
 		const categoryStr = String(row.category ?? row.категория ?? row.раздел ?? "therapy").toLowerCase();
@@ -104,7 +214,7 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 				basePriceKopecks: BigInt(priceKopecks),
 				priceKopecks: BigInt(priceKopecks),
 				durationMinutes: 30,
-				order804nCode: code.startsWith("A") || code.startsWith("B") ? code : null,
+				order804nCode: isOrder804nCode(code) ? normalize804nCode(code) : null,
 				isActive: true,
 			},
 			sample: { code, title, priceRub: priceNum, priceKopecks, category: validCategory },
@@ -149,7 +259,13 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 	return { importedCount, skippedCount, errors, sampleImported };
 }
 
-export async function importPatientsRows(activeDb: DbClient, orgId: string, records: Array<Record<string, unknown>>, dryRun: boolean) {
+export async function importPatientsRows(
+	activeDb: DbClient,
+	orgId: string,
+	records: Array<Record<string, unknown>>,
+	dryRun: boolean,
+	options?: ImportPatientsOptions,
+) {
 	let importedCount = 0;
 	let skippedCount = 0;
 	const errors: string[] = [];
@@ -160,20 +276,52 @@ export async function importPatientsRows(activeDb: DbClient, orgId: string, reco
 		values: typeof patients.$inferInsert;
 		sample: Record<string, unknown>;
 	}> = [];
+	const todayYmd = todayDateKeyInTimeZone(options?.timeZone ?? DEFAULT_CLINIC_TIMEZONE);
 
 	for (let rIdx = 0; rIdx < records.length; rIdx++) {
 		const row = records[rIdx];
 		if (!row) continue;
-		const fullName = String(row.fullname ?? row.full_name ?? row.фио ?? row.пациент ?? row.имя ?? "").trim();
-		const phone = String(row.phone ?? row.телефон ?? row.тел ?? row.номер ?? "").trim();
-		const birthDate = String(row.birthdate ?? row.birth_date ?? row.дата_рождения ?? row.др ?? "").trim();
-		const email = String(row.email ?? row.почта ?? row.электронная_почта ?? "").trim();
-		const notes = String(row.notes ?? row.комментарий ?? row.заметки ?? row.примечание ?? "").trim();
+		const fullName = resolveFirstNonEmptyString(row, PATIENT_NAME_KEYS);
+		const rawPhone = resolveFirstNonEmptyString(row, PATIENT_PHONE_KEYS);
+		const rawBirthDate = resolveFirstNonEmptyString(row, PATIENT_BIRTH_DATE_KEYS);
+		const email = resolveFirstNonEmptyString(row, PATIENT_EMAIL_KEYS);
+		const notes = resolveFirstNonEmptyString(row, PATIENT_NOTES_KEYS);
 
 		if (!fullName || fullName.length < 2) {
 			skippedCount++;
 			errors.push(`Строка ${rIdx + 1}: пропущена (не указано корректное ФИО пациента).`);
 			continue;
+		}
+
+		let normalizedPhone: string | null = null;
+		if (rawPhone) {
+			normalizedPhone = normalizeImportedPhone(rawPhone, options?.defaultCountryCode);
+			if (!normalizedPhone) {
+				skippedCount++;
+				errors.push(
+					`Строка ${rIdx + 1} ('${fullName}'): пропущена (некорректный номер телефона «${rawPhone}», укажите международный формат с + и кодом страны).`,
+				);
+				continue;
+			}
+		}
+
+		let normalizedBirthDate: string | null = null;
+		if (rawBirthDate) {
+			normalizedBirthDate = normalizeDateOnlyString(rawBirthDate);
+			if (!normalizedBirthDate) {
+				skippedCount++;
+				errors.push(
+					`Строка ${rIdx + 1} ('${fullName}'): пропущена (некорректная дата рождения «${rawBirthDate}»).`,
+				);
+				continue;
+			}
+			if (normalizedBirthDate > todayYmd) {
+				skippedCount++;
+				errors.push(
+					`Строка ${rIdx + 1} ('${fullName}'): пропущена (дата рождения «${rawBirthDate}» не может быть в будущем).`,
+				);
+				continue;
+			}
 		}
 
 		validItems.push({
@@ -182,13 +330,13 @@ export async function importPatientsRows(activeDb: DbClient, orgId: string, reco
 			values: {
 				organizationId: orgId,
 				fullName,
-				phone: phone || null,
-				birthDate: birthDate || null,
+				phone: normalizedPhone,
+				birthDate: normalizedBirthDate,
 				email: email || null,
 				notes: notes || null,
 				status: "active",
 			},
-			sample: { fullName, phone, birthDate },
+			sample: { fullName, phone: normalizedPhone ?? "", birthDate: normalizedBirthDate ?? "" },
 		});
 	}
 

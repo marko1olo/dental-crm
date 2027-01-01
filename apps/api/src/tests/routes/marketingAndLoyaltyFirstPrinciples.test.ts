@@ -398,20 +398,33 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			});
 		});
 
-		// Запрашиваем сквозную аналитику
-		const res = await app.inject({
+		// Голый clinic_token без staff-сессии обязан получить 401
+		const unauthRes = await app.inject({
 			method: "GET",
 			url: "/api/marketing/attribution",
 			headers: ORG_HEADERS,
 		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
 
-		assert.equal(res.statusCode, 200);
+		// Запрашиваем сквозную аналитику с валидной staff-сессией владельца
+		const res = await app.inject({
+			method: "GET",
+			url: "/api/marketing/attribution",
+			headers: staffHeaders,
+		});
+
+		assert.equal(res.statusCode, 200, res.body);
 		const data = res.json();
 
 		assert.ok(Array.isArray(data.selfBookingChannels));
 		const gisChannel = data.selfBookingChannels.find(
-			(c: { key: string; spentKopecks: number; revenueKopecks: number; romiPercent: number; cacKopecks: number }) =>
-				c.key === "gis2" || c.key === "gis_2",
+			(c: {
+				key: string;
+				spentKopecks: number;
+				revenueKopecks: number;
+				romiPercent: number | null;
+				cacKopecks: number | null;
+			}) => c.key === "gis2" || c.key === "gis_2",
 		);
 		assert.ok(gisChannel, "Канал 2ГИС должен присутствовать в отчете");
 
@@ -424,10 +437,28 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		// CAC = 15 000 руб = 1 500 000 коп
 		assert.equal(gisChannel.cacKopecks, 1500000);
 
-		// Проверяем, что нет NaN или Infinity
-		for (const ch of data.selfBookingChannels as Array<{ romiPercent: number; cacKopecks: number }>) {
-			assert.ok(Number.isFinite(ch.romiPercent));
-			assert.ok(Number.isFinite(ch.cacKopecks));
+		// Проверяем честный null-контракт (B557): при нулевых расходах/оплатах — null, иначе конечное число
+		for (const ch of data.selfBookingChannels as Array<{
+			key: string;
+			spentKopecks: number;
+			paidPatientsCount: number;
+			viewsCount: number | null;
+			slotSelectedCount: number | null;
+			romiPercent: number | null;
+			cacKopecks: number | null;
+		}>) {
+			assert.equal(ch.viewsCount, null, `${ch.key}: viewsCount must be null when unmeasured`);
+			assert.equal(ch.slotSelectedCount, null, `${ch.key}: slotSelectedCount must be null when unmeasured`);
+			if (ch.spentKopecks > 0) {
+				assert.ok(typeof ch.romiPercent === "number" && Number.isFinite(ch.romiPercent), `${ch.key}: romiPercent must be finite`);
+			} else {
+				assert.equal(ch.romiPercent, null, `${ch.key}: romiPercent must be null when spentKopecks <= 0`);
+			}
+			if (ch.paidPatientsCount > 0 && ch.spentKopecks >= 0) {
+				assert.ok(typeof ch.cacKopecks === "number" && Number.isFinite(ch.cacKopecks), `${ch.key}: cacKopecks must be finite`);
+			} else {
+				assert.equal(ch.cacKopecks, null, `${ch.key}: cacKopecks must be null when paidPatientsCount === 0`);
+			}
 		}
 	});
 
@@ -459,40 +490,50 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			});
 		});
 
-		// Запрашиваем воронку онлайн-самозаписи
-		const res = await app.inject({
+		// Голый clinic_token без staff-сессии обязан получить 401
+		const unauthRes = await app.inject({
 			method: "GET",
 			url: "/api/marketing/online-booking/funnel",
 			headers: ORG_HEADERS,
 		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
 
-		assert.equal(res.statusCode, 200);
+		// Запрашиваем воронку онлайн-самозаписи с валидной staff-сессией владельца
+		const res = await app.inject({
+			method: "GET",
+			url: "/api/marketing/online-booking/funnel",
+			headers: staffHeaders,
+		});
+
+		assert.equal(res.statusCode, 200, res.body);
 		const funnel = res.json();
 
 		assert.ok(Array.isArray(funnel.steps));
 		assert.equal(funnel.steps.length, 5);
 
-		const viewsStep = funnel.steps.find((s: { stage: string; count: number }) => s.stage === "views");
-		const slotSelectedStep = funnel.steps.find((s: { stage: string; count: number }) => s.stage === "slot_selected");
-		const bookedStep = funnel.steps.find((s: { stage: string; count: number }) => s.stage === "booked");
-		const attendedStep = funnel.steps.find((s: { stage: string; count: number }) => s.stage === "attended");
-		const paidStep = funnel.steps.find((s: { stage: string; count: number }) => s.stage === "paid");
+		const viewsStep = funnel.steps.find((s: { stage: string; count: number | null; dropoffPercent: number | null }) => s.stage === "views");
+		const slotSelectedStep = funnel.steps.find((s: { stage: string; count: number | null; dropoffPercent: number | null }) => s.stage === "slot_selected");
+		const bookedStep = funnel.steps.find((s: { stage: string; count: number | null }) => s.stage === "booked");
+		const attendedStep = funnel.steps.find((s: { stage: string; count: number | null }) => s.stage === "attended");
+		const paidStep = funnel.steps.find((s: { stage: string; count: number | null }) => s.stage === "paid");
 
-		// Просмотры виджета отдельно не пишутся в БД и не синтезируются (views === 0);
-		// онлайн-лид из теста 1 ("Смирнова Ольга Ивановна", yandex_maps, consult_booked) отражается в slot_selected и booked
-		assert.equal(viewsStep.count, 0, "Просмотры виджета не синтезируются из лидов");
-		assert.equal(slotSelectedStep.count, 1, "Онлайн-лидов (выбор слота) ровно 1");
+		// Неизмеряемые события просмотров виджета и клика по слоту возвращаются честно как null (B557);
+		// онлайн-лид из теста 1 ("Смирнова Ольга Ивановна", yandex_maps, consult_booked) отражается в booked
+		assert.equal(viewsStep.count, null, "Просмотры виджета не синтезируются из лидов");
+		assert.equal(viewsStep.dropoffPercent, null, "Дропофф от неизмеряемых просмотров равен null");
+		assert.equal(slotSelectedStep.count, null, "Выбор слота без телеметрии не синтезируется из лидов");
+		assert.equal(slotSelectedStep.dropoffPercent, null, "Дропофф от неизмеряемого выбора слота равен null");
 		assert.equal(bookedStep.count, 1, "Забронированных записей онлайн ровно 1");
 
 		// Оффлайн-пациент НЕ должен попадать в онлайн-воронку!
-		assert.ok(attendedStep.count <= bookedStep.count, "Явка не может превышать созданные записи");
-		assert.ok(paidStep.count <= attendedStep.count, "Оплата не может превышать явку");
+		assert.equal(attendedStep.count, 0, "Оффлайн-явка не попадает в онлайн-воронку");
+		assert.equal(paidStep.count, 0, "Оффлайн-оплата не попадает в онлайн-воронку");
 
-		// Конверсии обязаны быть строго в диапазоне [0, 100]
-		assert.ok(funnel.overallConversionPercent >= 0 && funnel.overallConversionPercent <= 100);
-		assert.ok(funnel.attendanceRatePercent >= 0 && funnel.attendanceRatePercent <= 100);
+		// Общая конверсия от неизмеряемых просмотров равна null; явка — строго в [0, 100]
+		assert.equal(funnel.overallConversionPercent, null);
+		assert.equal(funnel.attendanceRatePercent, 0);
 
 		// Выручка воронки онлайн-записи НЕ должна содержать 120 000 руб оффлайн-пациента
-		assert.ok(funnel.totalRevenueKopecks < 12000000, "Оплаты оффлайн-пациента не должны просачиваться в онлайн-воронку");
+		assert.equal(funnel.totalRevenueKopecks, 0, "Оплаты оффлайн-пациента не должны просачиваться в онлайн-воронку");
 	});
 });

@@ -870,15 +870,18 @@ describe("Batch97: biAnalyticsCohorts Refunds/Sandbox + COALESCE(invoice_id, doc
 			},
 		);
 
-		// 1. cohortLtvCalculator: per-patient average LTV!
-		//    - Old repeat cohort (1 patient: patRepeatId): 800 / 1 = 800 RUB (333k cancelled invoice_id excluded)
+		// 1. cohortLtvCalculator: per-patient average LTV (calendar-month offset in clinic timezone, B548):
+		//    - Old repeat cohort (patRepeatId, created PERIOD_FROM - 45d -> always calendar month M-2):
+		//      Month 1 (M-2) = 0, Month 2 (M-1) = 0, Month 3 (M) = 800 / 1 = 800 RUB (333k cancelled invoice_id excluded)
 		//    - Current month cohort (2 patients: patPrimaryId + patDebtId): (4200 + 1000) / 2 = 2600 RUB
 		//      (if voided 500k/444k/222k/111k leaked, average would be 5100+ RUB!)
 		assert.equal(rlsResults.cohortLtv.cohortLtvJson.length, 2, JSON.stringify(rlsResults.cohortLtv.cohortLtvJson));
 		const oldCohort = rlsResults.cohortLtv.cohortLtvJson[0];
 		const currentCohort = rlsResults.cohortLtv.cohortLtvJson[1];
 		assert.equal(oldCohort?.["Month 1"], 0, `old cohort=${JSON.stringify(oldCohort)}`);
-		assert.equal(oldCohort?.["Month 2"], 800, `old cohort=${JSON.stringify(oldCohort)}`);
+		assert.equal(oldCohort?.["Month 2"], 0, `old cohort=${JSON.stringify(oldCohort)}`);
+		assert.equal(oldCohort?.["Month 3"], 800, `old cohort=${JSON.stringify(oldCohort)}`);
+		assert.equal(oldCohort?.["Month 4"], undefined, `immature old cohort must not fabricate Month 4: ${JSON.stringify(oldCohort)}`);
 		assert.equal(oldCohort?.["Month 12"], undefined, `immature old cohort must not fabricate Month 12: ${JSON.stringify(oldCohort)}`);
 		assert.equal(currentCohort?.["Month 1"], 2600, `current cohort=${JSON.stringify(currentCohort)}`);
 		assert.equal(currentCohort?.["Month 12"], undefined, `immature current cohort must not fabricate Month 12: ${JSON.stringify(currentCohort)}`);

@@ -200,7 +200,7 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
     assert.equal(normalizeRelayApiPath("/api/portal/../secret"), "");
     assert.equal(normalizeRelayApiPath("/api/portal/data?x=1"), "");
     assert.equal(normalizeRelayBaseUrl("http://cloud-relay:4000/"), "http://cloud-relay:4000");
-    assert.equal(normalizeRelayBaseUrl("https://relay.dente.pro/edge/"), "https://relay.dente.pro/edge");
+    assert.equal(normalizeRelayBaseUrl("https://relay.dentecrm.ru/edge/"), "https://relay.dentecrm.ru/edge");
     assert.equal(normalizeRelayBaseUrl("file:///etc/passwd"), "");
     assert.equal(normalizeRelayBaseUrl("http://user:pass@relay.local:4000"), "");
     assert.equal(normalizeRelayBaseUrl("http://relay.local:4000/?q=1"), "");

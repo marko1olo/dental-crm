@@ -7,9 +7,9 @@ import vm from "node:vm";
 import { createBookingServer } from "./server.js";
 
 const VHOST_BY_SUBDIR = {
-  booking: "booking.dente.pro",
-  patient: "my.dente.pro",
-  lab: "lab.dente.pro",
+  booking: "booking.dentecrm.ru",
+  patient: "my.dentecrm.ru",
+  lab: "lab.dentecrm.ru",
 };
 
 const servedPages = new Map();
@@ -294,7 +294,7 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
     tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-public-html-"));
     serverInstance = await createBookingServer({
       jwtSecret: "test-public-html-secret-0123456789abcdef",
-      domain: "dente.pro",
+      domain: "dentecrm.ru",
       dataDir: tmpDataDir,
       flushIntervalMs: 0,
     });
@@ -632,13 +632,13 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
     const fakeCache = {
       async addAll() {},
       async put(req) { putCalls.push(req.url); },
-      async keys() { return [{ url: "https://my.dente.pro/api/portal/data" }, { url: "https://my.dente.pro/" }]; },
+      async keys() { return [{ url: "https://my.dentecrm.ru/api/portal/data" }, { url: "https://my.dentecrm.ru/" }]; },
       async delete(req) { deletedKeys.push(typeof req === "string" ? req : req.url); },
     };
     const swSandbox = {
       URL,
       self: {
-        location: { origin: "https://my.dente.pro" },
+        location: { origin: "https://my.dentecrm.ru" },
         skipWaiting() {},
         clients: { claim() {} },
         addEventListener(name, fn) { handlers.set(name, fn); },
@@ -655,7 +655,7 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
 
     let apiResponded = false;
     await handlers.get("fetch")({
-      request: { method: "GET", url: "https://my.dente.pro/api/portal/data" },
+      request: { method: "GET", url: "https://my.dentecrm.ru/api/portal/data" },
       respondWith() { apiResponded = true; },
     });
     assert.equal(apiResponded, false, "sw.js must NOT intercept/cache /api/portal/data");
@@ -665,6 +665,6 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
     handlers.get("activate")({ waitUntil(p) { activatePromise = p; } });
     await activatePromise;
     assert.equal(deletedKeys.includes("dente-patient-cache-v1"), true, "sw.js activate must purge old v1 cache");
-    assert.equal(deletedKeys.includes("https://my.dente.pro/api/portal/data"), true, "sw.js activate must purge /api/* entries");
+    assert.equal(deletedKeys.includes("https://my.dentecrm.ru/api/portal/data"), true, "sw.js activate must purge /api/* entries");
   });
 });
