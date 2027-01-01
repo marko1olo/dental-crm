@@ -10,11 +10,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
-import type { VerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
-import { roleHasPermissionWithOverrides } from "../../../security/permissions.js";
-import { fetchRoleMatrixOverrides } from "../../../security/permissionsModules/permissionGuards.js";
 import {
 	marketingPromoSchema,
 	type StoredMarketingPromo,
@@ -25,8 +21,8 @@ import {
 } from "./marketingPromoDefaults.js";
 import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
-	MARKETING_ALLOWED_ROLES,
-	checkMarketingWritePrincipalAccess,
+	MARKETING_READ_PERMISSION,
+	MARKETING_WRITE_PERMISSION,
 } from "../marketingAccessGuard.js";
 import { registerMarketingChannelRoutes } from "./marketingChannelRoutes.js";
 
@@ -53,59 +49,6 @@ function parseStoredPromos(rawPromos: unknown, orgId: string): StoredMarketingPr
 		}
 	}
 	return parsedPromos;
-}
-
-async function checkMarketingReadPermission(
-	principal: VerifiedPrincipal,
-	_request: FastifyRequest,
-	reply: FastifyReply,
-): Promise<boolean> {
-	if (!principal.userId) {
-		reply.code(401).send({
-			error: "StaffAuthRequired",
-			message: "Для просмотра акций войдите под учётной записью сотрудника.",
-		});
-		return false;
-	}
-	const role = principal.role.toLowerCase();
-	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
-
-	const { overrides, clinicMode } = await withTenantReadCtx(
-		principal.organizationId,
-		async (tx) => {
-			const loadedOverrides = await fetchRoleMatrixOverrides(
-				principal.organizationId,
-				tx,
-			);
-			let mode: string | null | undefined = null;
-			if (role === "doctor") {
-				const [orgRow] = await tx
-					.select({ clinicMode: organizations.clinicMode })
-					.from(organizations)
-					.where(eq(organizations.id, principal.organizationId))
-					.limit(1);
-				mode = orgRow?.clinicMode;
-			}
-			return { overrides: loadedOverrides, clinicMode: mode };
-		},
-	);
-
-	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
-		return true;
-	}
-	if (role === "doctor" && clinicMode === "solo_doctor") {
-		return true;
-	}
-
-	reply.code(403).send({
-		error: "PermissionDenied",
-		message: "Недостаточно прав для просмотра маркетинговой аналитики и бюджетов.",
-	});
-	return false;
-}
-
-function checkMarketingWritePermission(principal: VerifiedPrincipal): boolean {
-	return checkMarketingWritePrincipalAccess(principal);
 }
 
 const promoIdParamsSchema = z
@@ -179,7 +122,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 	 */
 	defineTenantQuery(app, {
 		path: "/api/marketing/promos",
-		permission: { customCheck: checkMarketingReadPermission },
+		permission: MARKETING_READ_PERMISSION,
 		authOptions: marketingAuthOptions,
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
@@ -206,7 +149,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/marketing/promos",
-		permission: { customCheck: checkMarketingWritePermission },
+		permission: MARKETING_WRITE_PERMISSION,
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: handleMarketingPromoMutationError,
@@ -259,7 +202,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/marketing/promos/:id/status",
-		permission: { customCheck: checkMarketingWritePermission },
+		permission: MARKETING_WRITE_PERMISSION,
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: handleMarketingPromoMutationError,

@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -16,46 +16,58 @@ function pad2(n: number): string {
 	return String(n).padStart(2, "0");
 }
 
-export function resolveAiDiagnosticsRangeStartUtc(
+export function resolveAiDiagnosticsRangeUtc(
 	range: string | undefined,
 	ianaTz: string,
 	now: Date = new Date(),
-): Date | undefined {
-	if (!range) return undefined;
+): { startDate?: Date | undefined; endDate?: Date | undefined } {
+	if (!range) return {};
 	const tz = resolveValidIanaTimeZone(ianaTz || DEFAULT_CLINIC_TIMEZONE);
 	const wall = getClinicWallClockParts(now, tz);
 	if (range === "today") {
-		return getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, tz).startUtc };
 	}
 	if (range === "week") {
 		const isoWeekday = new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay();
 		const daysSinceMonday = isoWeekday === 0 ? 6 : isoWeekday - 1;
 		const mondayUtc = new Date(Date.UTC(wall.year, wall.month - 1, wall.day - daysSinceMonday));
 		const mondayYmd = `${mondayUtc.getUTCFullYear()}-${pad2(mondayUtc.getUTCMonth() + 1)}-${pad2(mondayUtc.getUTCDate())}`;
-		return getClinicDayBoundsUtc(mondayYmd, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(mondayYmd, tz).startUtc };
 	}
 	if (range === "month") {
-		return getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-01`, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-01`, tz).startUtc };
 	}
 	if (range === "last_month") {
 		const prevYear = wall.month === 1 ? wall.year - 1 : wall.year;
 		const prevMonth = wall.month === 1 ? 12 : wall.month - 1;
-		return getClinicDayBoundsUtc(`${prevYear}-${pad2(prevMonth)}-01`, tz).startUtc;
+		const currentMonthStart = getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-01`, tz).startUtc;
+		return {
+			startDate: getClinicDayBoundsUtc(`${prevYear}-${pad2(prevMonth)}-01`, tz).startUtc,
+			endDate: new Date(currentMonthStart.getTime() - 1),
+		};
 	}
 	if (range === "quarter") {
 		const quarterStartMonth = Math.floor((wall.month - 1) / 3) * 3 + 1;
-		return getClinicDayBoundsUtc(`${wall.year}-${pad2(quarterStartMonth)}-01`, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(`${wall.year}-${pad2(quarterStartMonth)}-01`, tz).startUtc };
 	}
 	if (range === "last_3_months") {
 		const totalMonths = wall.year * 12 + (wall.month - 1) - 3;
 		const startYear = Math.floor(totalMonths / 12);
 		const startMonth = (totalMonths % 12) + 1;
-		return getClinicDayBoundsUtc(`${startYear}-${pad2(startMonth)}-01`, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(`${startYear}-${pad2(startMonth)}-01`, tz).startUtc };
 	}
 	if (range === "year" || range === "this_year") {
-		return getClinicDayBoundsUtc(`${wall.year}-01-01`, tz).startUtc;
+		return { startDate: getClinicDayBoundsUtc(`${wall.year}-01-01`, tz).startUtc };
 	}
-	return undefined;
+	return {};
+}
+
+export function resolveAiDiagnosticsRangeStartUtc(
+	range: string | undefined,
+	ianaTz: string,
+	now: Date = new Date(),
+): Date | undefined {
+	return resolveAiDiagnosticsRangeUtc(range, ianaTz, now).startDate;
 }
 
 const diagnocatAnalyticsQuerySchema = z
@@ -73,6 +85,7 @@ export async function fetchAiDiagnosticStats(
 	orgId: string,
 	startDate?: Date,
 	executor?: TenantDb,
+	endDate?: Date,
 ): Promise<{
 	reportsCount: number;
 	findingsCount: number;
@@ -86,6 +99,7 @@ export async function fetchAiDiagnosticStats(
 				and(
 					eq(radiologyAiReports.organizationId, orgId),
 					startDate ? gte(radiologyAiReports.createdAt, startDate) : undefined,
+					endDate ? lte(radiologyAiReports.createdAt, endDate) : undefined,
 				),
 			);
 
@@ -96,6 +110,7 @@ export async function fetchAiDiagnosticStats(
 				and(
 					eq(radiologyAiFindings.organizationId, orgId),
 					startDate ? gte(radiologyAiFindings.createdAt, startDate) : undefined,
+					endDate ? lte(radiologyAiFindings.createdAt, endDate) : undefined,
 				),
 			);
 
@@ -144,9 +159,9 @@ export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
 			try {
 				const { range } = parsedQuery.data;
 				const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-				const startDate = resolveAiDiagnosticsRangeStartUtc(range, tz, new Date());
+				const { startDate, endDate } = resolveAiDiagnosticsRangeUtc(range, tz, new Date());
 
-				const stats = await fetchAiDiagnosticStats(orgId, startDate, tx);
+				const stats = await fetchAiDiagnosticStats(orgId, startDate, tx, endDate);
 
 				return {
 					success: true,

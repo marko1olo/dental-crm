@@ -155,13 +155,6 @@ export async function calculateCohortLtv(
 				item[`Month ${m}`] = ltvRub;
 			}
 
-			if (item["Month 12"] === undefined) {
-				const lastMaturedVal = item[`Month ${maxMaturedMonth}`];
-				if (typeof lastMaturedVal === "number") {
-					item["Month 12"] = lastMaturedVal;
-				}
-			}
-
 			return item;
 		});
 

@@ -75,8 +75,21 @@ export {
 	resolveExecutiveRevenuePlanKopecks,
 };
 
+export type ExecutiveKpisQuerySummary = Omit<
+	ExecutiveKpisSummary,
+	| "totalRevenuePlanKopecks"
+	| "totalRevenuePlanRub"
+	| "totalRevenuePlanFormatted"
+	| "overallPlanFulfillmentPercent"
+> & {
+	readonly totalRevenuePlanKopecks: number | null;
+	readonly totalRevenuePlanRub: number | null;
+	readonly totalRevenuePlanFormatted: string | null;
+	readonly overallPlanFulfillmentPercent: number | null;
+};
+
 export interface ExecutiveKpiQueryResult {
-	readonly kpis: ExecutiveKpisSummary;
+	readonly kpis: ExecutiveKpisQuerySummary;
 	readonly funnelStages: ExecutiveFunnelStageItem[];
 	readonly totalRevenueKopecks: number;
 	readonly totalAppointments: number;
@@ -123,9 +136,10 @@ export async function queryExecutiveKpiAndFunnel(
 			.where(eq(organizations.id, orgId));
 		const clinicScheduleSpec = resolveClinicScheduleWorkHours(orgRow?.clinicSchedule);
 
-		const totalChairs = Math.max(1, Number(chairCountRow?.count || 1));
-		// [ANL-04] Честный расчет доступных минут кресел по реальному графику клиники (40 ч/нед по умолчанию)
-		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(startDate, range.endDate, clinicScheduleSpec);
+		const tz = await clinicTimeZone(orgId, tx);
+		const totalChairs = Math.max(0, Number(chairCountRow?.count ?? 0));
+		// [ANL-04] Честный расчет доступных минут кресел по реальному графику и поясу клиники (0 кресел -> 0 мин)
+		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(startDate, range.endDate, clinicScheduleSpec, tz);
 		const totalAvailableMinutes = totalChairs * availableMinutesPerChair;
 
 		// 2. Лиды и входящие обращения
@@ -328,7 +342,6 @@ export async function queryExecutiveKpiAndFunnel(
 		};
 
 		// 6. Расходы клиники и управленческий P&L (COGS, OPEX, Чистая прибыль) без SQL float * 100
-		const tz = await clinicTimeZone(orgId, tx);
 		const startMonthKey = formatDateKeyInTimeZone(startDate, tz).slice(0, 7);
 		const endMonthKey = formatDateKeyInTimeZone(range.endDate, tz).slice(0, 7);
 		const cashExpenseRows = await tx
@@ -608,10 +621,10 @@ export async function queryExecutiveKpiAndFunnel(
 			execPeriod,
 		});
 
-		const kpis = calculateExecutiveKpisSummary({
+		const baseKpis = calculateExecutiveKpisSummary({
 			period: execPeriod,
 			totalRevenueKopecks,
-			totalRevenuePlanKopecks,
+			totalRevenuePlanKopecks: totalRevenuePlanKopecks ?? 0,
 			primaryRevenueKopecks: parseOptionalSafeKop(
 				primaryRevenueRow?.totalRevenueKopecks,
 				"executiveKpi.primaryRevenueKopecks",
@@ -644,6 +657,21 @@ export async function queryExecutiveKpiAndFunnel(
 			materialsCostKopecks: directMaterialsCostKopecks,
 			labCostKopecks: directLabCostKopecks,
 		});
+
+		const kpis: ExecutiveKpisQuerySummary =
+			totalRevenuePlanKopecks === null
+				? {
+						...baseKpis,
+						totalChairsCount: totalChairs,
+						totalRevenuePlanKopecks: null,
+						totalRevenuePlanRub: null,
+						totalRevenuePlanFormatted: null,
+						overallPlanFulfillmentPercent: null,
+					}
+				: {
+						...baseKpis,
+						totalChairsCount: totalChairs,
+					};
 
 		return {
 			kpis,

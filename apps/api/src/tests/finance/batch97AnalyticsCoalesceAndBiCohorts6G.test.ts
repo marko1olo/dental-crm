@@ -877,8 +877,11 @@ describe("Batch97: biAnalyticsCohorts Refunds/Sandbox + COALESCE(invoice_id, doc
 		assert.equal(rlsResults.cohortLtv.cohortLtvJson.length, 2, JSON.stringify(rlsResults.cohortLtv.cohortLtvJson));
 		const oldCohort = rlsResults.cohortLtv.cohortLtvJson[0];
 		const currentCohort = rlsResults.cohortLtv.cohortLtvJson[1];
-		assert.equal(oldCohort?.["Month 12"], 800, `old cohort=${JSON.stringify(oldCohort)}`);
-		assert.equal(currentCohort?.["Month 12"], 2600, `current cohort=${JSON.stringify(currentCohort)}`);
+		assert.equal(oldCohort?.["Month 1"], 0, `old cohort=${JSON.stringify(oldCohort)}`);
+		assert.equal(oldCohort?.["Month 2"], 800, `old cohort=${JSON.stringify(oldCohort)}`);
+		assert.equal(oldCohort?.["Month 12"], undefined, `immature old cohort must not fabricate Month 12: ${JSON.stringify(oldCohort)}`);
+		assert.equal(currentCohort?.["Month 1"], 2600, `current cohort=${JSON.stringify(currentCohort)}`);
+		assert.equal(currentCohort?.["Month 12"], undefined, `immature current cohort must not fabricate Month 12: ${JSON.stringify(currentCohort)}`);
 
 		// 2. executiveKpiQuery
 		assert.equal(rlsResults.execKpi.totalRevenueKopecks, 600_000, "execKpi totalRevenueKopecks");

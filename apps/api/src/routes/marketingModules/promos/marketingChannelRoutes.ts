@@ -9,21 +9,19 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
-import type { VerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
-import { roleHasPermissionWithOverrides } from "../../../security/permissions.js";
-import { fetchRoleMatrixOverrides } from "../../../security/permissionsModules/permissionGuards.js";
 import {
 	type AdvertisingChannelInput,
 	advertisingChannelInputSchema,
-	buildDenteDefaultAdvertisingChannels,
 } from "@dental/shared";
 import {
-	MARKETING_ALLOWED_ROLES,
-	checkMarketingWritePrincipalAccess,
+	MARKETING_READ_PERMISSION,
+	MARKETING_WRITE_PERMISSION,
 } from "../marketingAccessGuard.js";
-import { readOrSeedOrganizationRomiChannels } from "./marketingRomiChannelsService.js";
+import {
+	buildSafeDefaultRomiChannels,
+	readOrSeedOrganizationRomiChannels,
+} from "./marketingRomiChannelsService.js";
 
 function asPlainRecord(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -36,7 +34,7 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 
 function parseStoredChannels(raw: unknown): AdvertisingChannelInput[] {
 	if (!Array.isArray(raw)) {
-		return buildDenteDefaultAdvertisingChannels();
+		return [];
 	}
 	const result: AdvertisingChannelInput[] = [];
 	for (const item of raw) {
@@ -46,59 +44,6 @@ function parseStoredChannels(raw: unknown): AdvertisingChannelInput[] {
 		}
 	}
 	return result;
-}
-
-async function checkMarketingChannelReadPermission(
-	principal: VerifiedPrincipal,
-	_request: FastifyRequest,
-	reply: FastifyReply,
-): Promise<boolean> {
-	if (!principal.userId) {
-		reply.code(401).send({
-			error: "StaffAuthRequired",
-			message: "Требуется личная авторизация сотрудника (x-dente-staff-token).",
-		});
-		return false;
-	}
-	const role = principal.role.toLowerCase();
-	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
-
-	const { overrides, clinicMode } = await withTenantReadCtx(
-		principal.organizationId,
-		async (tx) => {
-			const loadedOverrides = await fetchRoleMatrixOverrides(
-				principal.organizationId,
-				tx,
-			);
-			let mode: string | null | undefined = null;
-			if (role === "doctor") {
-				const [orgRow] = await tx
-					.select({ clinicMode: organizations.clinicMode })
-					.from(organizations)
-					.where(eq(organizations.id, principal.organizationId))
-					.limit(1);
-				mode = orgRow?.clinicMode;
-			}
-			return { overrides: loadedOverrides, clinicMode: mode };
-		},
-	);
-
-	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
-		return true;
-	}
-	if (role === "doctor" && clinicMode === "solo_doctor") {
-		return true;
-	}
-
-	reply.code(403).send({
-		error: "PermissionDenied",
-		message: "Недостаточно прав для просмотра маркетинговой аналитики и бюджетов.",
-	});
-	return false;
-}
-
-function checkMarketingChannelWritePermission(principal: VerifiedPrincipal): boolean {
-	return checkMarketingWritePrincipalAccess(principal);
 }
 
 const campaignsWrapperSchema = z
@@ -198,7 +143,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	 */
 	defineTenantQuery(app, {
 		path: "/api/marketing/romi-channels",
-		permission: { customCheck: checkMarketingChannelReadPermission },
+		permission: MARKETING_READ_PERMISSION,
 		authOptions: marketingAuthOptions,
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
@@ -225,7 +170,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/marketing/campaigns",
-		permission: { customCheck: checkMarketingChannelWritePermission },
+		permission: MARKETING_WRITE_PERMISSION,
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: handleMarketingChannelMutationError,
@@ -286,7 +231,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/marketing/romi-channels",
-		permission: { customCheck: checkMarketingChannelWritePermission },
+		permission: MARKETING_WRITE_PERMISSION,
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: handleMarketingChannelMutationError,
@@ -338,14 +283,14 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/marketing/romi-channels/reset",
-		permission: { customCheck: checkMarketingChannelWritePermission },
+		permission: MARKETING_WRITE_PERMISSION,
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: handleMarketingChannelMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
 			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
-			const resetChannels = buildDenteDefaultAdvertisingChannels();
+			const resetChannels = buildSafeDefaultRomiChannels(orgId);
 				const [org] = await tx
 					.select()
 					.from(organizations)

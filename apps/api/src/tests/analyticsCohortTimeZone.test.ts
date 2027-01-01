@@ -344,7 +344,7 @@ describe("месяц когорты берётся в поясе клиники"
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = JSON.parse(response.body);
-		const cohorts: { cohort: string; "Month 12": number }[] =
+		const cohorts: { cohort: string; "Month 1": number; "Month 12"?: number }[] =
 			body?.data?.cohortLtvJson ?? [];
 
 		assert.ok(
@@ -355,12 +355,16 @@ describe("месяц когорты берётся в поясе клиники"
 			!cohorts.some((row) => row.cohort === previousMonthLabel),
 			`пациент попал в предыдущий месяц ${previousMonthLabel}: месяц снова считается в поясе сессии — ${JSON.stringify(cohorts)}`,
 		);
-		// Сумма когорты — та же, что заведена: сдвиг пояса не должен ни терять
-		// деньги, ни удваивать их.
+		// Сумма когорты — та же, что заведена; для 1-месячной когорты заполнен Month 1, а не фейковый Month 12.
 		assert.equal(
-			cohorts.find((row) => row.cohort === clinicMonthLabel)?.["Month 12"],
+			cohorts.find((row) => row.cohort === clinicMonthLabel)?.["Month 1"],
 			REVENUE_RUB,
 			JSON.stringify(cohorts),
+		);
+		assert.equal(
+			cohorts.find((row) => row.cohort === clinicMonthLabel)?.["Month 12"],
+			undefined,
+			`1-месячная когорта не должна подделывать Month 12: ${JSON.stringify(cohorts)}`,
 		);
 	});
 

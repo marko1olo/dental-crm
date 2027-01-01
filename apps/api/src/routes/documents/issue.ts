@@ -213,9 +213,11 @@ export async function register(app: FastifyInstance) {
 					taxDocumentDuplicateSensitive(existing.kind)
 						? await getPaymentsByPatientIdInDb(orgId, existing.patientId, tx)
 						: [];
-				const resolvedClinicTz = taxDocumentUsesPaymentSnapshot(existing.kind)
-					? await clinicTimeZone(orgId, tx)
-					: undefined;
+				const resolvedClinicTz =
+					taxDocumentUsesPaymentSnapshot(existing.kind) ||
+					existing.kind === "tax_deduction_certificate"
+						? await clinicTimeZone(orgId, tx)
+						: undefined;
 				const taxPaymentSnapshot = taxDocumentUsesPaymentSnapshot(existing.kind)
 					? buildTaxPaymentSnapshotForIssue(
 							existing,
@@ -303,6 +305,7 @@ export async function register(app: FastifyInstance) {
 					taxPaymentSnapshot,
 					issueCandidate,
 					renderContext,
+					resolvedClinicTz,
 					taxOfficeCode: await resolveEffectiveTaxOfficeCode(orgId, tx),
 				};
 			});
@@ -311,7 +314,14 @@ export async function register(app: FastifyInstance) {
 				return reply.code(prep.status).send(prep.body);
 			}
 
-			const { patient, taxPaymentSnapshot, issueCandidate, renderContext, taxOfficeCode } = prep;
+			const {
+				patient,
+				taxPaymentSnapshot,
+				issueCandidate,
+				renderContext,
+				resolvedClinicTz,
+				taxOfficeCode,
+			} = prep;
 			const parsedIssueInput = earlyParsedIssueInput;
 
 			const signatureAttestation = repairMojibakeDeep(
@@ -329,8 +339,11 @@ export async function register(app: FastifyInstance) {
 				taxPaymentSnapshot,
 				issuedAt,
 				renderContext?.clinicProfile,
+				resolvedClinicTz,
 			);
 			let taxXmlSnapshot: TaxXmlSnapshot | null = null;
+			let taxXmlStatus: "ready" | "unavailable" | undefined;
+			let taxXmlWarning: string | undefined;
 			if (issueCandidate.kind === "tax_deduction_certificate" && taxXmlSourceSnapshot) {
 				const xmlPatient = frozenTaxXmlPatient(issueCandidate, patient);
 				const xmlClinicProfile = frozenTaxXmlClinicProfile(
@@ -356,7 +369,10 @@ export async function register(app: FastifyInstance) {
 						createdAt: issuedAt,
 						sha256: createHash("sha256").update(xmlResult.xml).digest("hex"),
 					};
+					taxXmlStatus = "ready";
 				} else {
+					taxXmlStatus = "unavailable";
+					taxXmlWarning = xmlResult.error;
 					request.log.warn(
 						{ documentId: id, statusCode: xmlResult.statusCode, reason: xmlResult.error },
 						"[documents/issue] Не удалось сформировать XML КНД 1151156 при выдаче справки",
@@ -446,7 +462,12 @@ export async function register(app: FastifyInstance) {
 					.send(apiError("Статус документа нельзя изменить."));
 			}
 
-			return reply.send(toPublicGeneratedDocument(document));
+			const publicDoc = toPublicGeneratedDocument(document);
+			return reply.send({
+				...publicDoc,
+				...(taxXmlStatus !== undefined ? { taxXmlStatus } : {}),
+				...(taxXmlWarning !== undefined ? { taxXmlWarning } : {}),
+			});
 		},
 	});
 }

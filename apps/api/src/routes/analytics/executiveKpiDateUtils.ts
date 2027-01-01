@@ -164,26 +164,62 @@ export interface ClinicWorkingHoursSpec {
 	workingDays: Set<number>; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 }
 
+function resolveScheduleSourceObject(scheduleRaw: unknown): object | null {
+	if (!scheduleRaw || typeof scheduleRaw !== "object" || Array.isArray(scheduleRaw)) {
+		return null;
+	}
+	const hasDirectFields =
+		Reflect.get(scheduleRaw, "workdayStart") !== undefined ||
+		Reflect.get(scheduleRaw, "workdayEnd") !== undefined ||
+		Reflect.get(scheduleRaw, "workingDays") !== undefined;
+	if (hasDirectFields) {
+		return scheduleRaw;
+	}
+	const nested = Reflect.get(scheduleRaw, "scheduleDefaults");
+	if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+		return nested;
+	}
+	return null;
+}
+
+/**
+ * Проверяет, задан ли в профиле клиники явный график работы (`workdayStart`/`workdayEnd`/`workingDays`
+ * напрямую или внутри `scheduleDefaults`).
+ */
+export function hasExplicitClinicScheduleWorkHours(scheduleRaw: unknown): boolean {
+	const src = resolveScheduleSourceObject(scheduleRaw);
+	if (!src) return false;
+	const workdayStart = Reflect.get(src, "workdayStart");
+	const workdayEnd = Reflect.get(src, "workdayEnd");
+	const workingDaysRaw = Reflect.get(src, "workingDays");
+	return (
+		typeof workdayStart === "string" ||
+		typeof workdayEnd === "string" ||
+		(Array.isArray(workingDaysRaw) && workingDaysRaw.length > 0)
+	);
+}
+
 /**
  * [ANL-04] Разбор реального расписания клиники из organizations.clinicSchedule.
- * По умолчанию: 40 часов в неделю (5 рабочих дней Mon-Fri по 8 часов), а не фиктивные 84 ч/нед.
+ * При отсутствии явного графика возвращает нейтральные 0/пустое расписание (без догмы Пн–Пт 09:00–17:00).
  */
 export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWorkingHoursSpec {
-	const defaultSpec: ClinicWorkingHoursSpec = {
-		workdayStartMinutes: 9 * 60,
-		workdayEndMinutes: 17 * 60,
-		workingDays: new Set([1, 2, 3, 4, 5]),
+	const emptySpec: ClinicWorkingHoursSpec = {
+		workdayStartMinutes: 0,
+		workdayEndMinutes: 0,
+		workingDays: new Set<number>(),
 	};
 
-	if (!scheduleRaw || typeof scheduleRaw !== "object") {
-		return defaultSpec;
+	const src = resolveScheduleSourceObject(scheduleRaw);
+	if (!src) {
+		return emptySpec;
 	}
 
-	let startMins = defaultSpec.workdayStartMinutes;
-	let endMins = defaultSpec.workdayEndMinutes;
-	let days = defaultSpec.workingDays;
+	let startMins: number | null = null;
+	let endMins: number | null = null;
+	let days = new Set<number>();
 
-	const workdayStart = Reflect.get(scheduleRaw, "workdayStart");
+	const workdayStart = Reflect.get(src, "workdayStart");
 	if (typeof workdayStart === "string") {
 		const parts = workdayStart.split(":");
 		const hStr = parts[0];
@@ -191,12 +227,12 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 		if (hStr !== undefined && mStr !== undefined) {
 			const h = Number(hStr);
 			const m = Number(mStr);
-			if (Number.isFinite(h) && Number.isFinite(m)) {
+			if (Number.isFinite(h) && Number.isFinite(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
 				startMins = h * 60 + m;
 			}
 		}
 	}
-	const workdayEnd = Reflect.get(scheduleRaw, "workdayEnd");
+	const workdayEnd = Reflect.get(src, "workdayEnd");
 	if (typeof workdayEnd === "string") {
 		const parts = workdayEnd.split(":");
 		const hStr = parts[0];
@@ -204,16 +240,13 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 		if (hStr !== undefined && mStr !== undefined) {
 			const h = Number(hStr);
 			const m = Number(mStr);
-			if (Number.isFinite(h) && Number.isFinite(m)) {
+			if (Number.isFinite(h) && Number.isFinite(m) && h >= 0 && h <= 24 && m >= 0 && m <= 59) {
 				endMins = h * 60 + m;
 			}
 		}
 	}
-	if (endMins <= startMins) {
-		endMins = startMins + 8 * 60;
-	}
 
-	const workingDaysRaw = Reflect.get(scheduleRaw, "workingDays");
+	const workingDaysRaw = Reflect.get(src, "workingDays");
 	if (Array.isArray(workingDaysRaw) && workingDaysRaw.length > 0) {
 		const validDays = workingDaysRaw
 			.map(Number)
@@ -221,6 +254,10 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 		if (validDays.length > 0) {
 			days = new Set(validDays);
 		}
+	}
+
+	if (startMins === null || endMins === null || endMins <= startMins || days.size === 0) {
+		return emptySpec;
 	}
 
 	return {
@@ -232,48 +269,44 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 
 /**
  * [ANL-04] Честный расчет доступных рабочих минут клиники в периоде
- * на основе реального графика (organizations.clinicSchedule) или 40 часов/нед по умолчанию.
+ * в часовом поясе клиники (без привязки к поясу сервера и без жёсткого дефолта 40 ч/нед).
  */
 export function calculateWorkingMinutesInPeriod(
 	startDate: Date,
 	endDate: Date = new Date(),
 	scheduleSpec?: ClinicWorkingHoursSpec | number,
+	timeZone?: string | null,
 ): { workingDays: number; availableMinutesPerChair: number } {
-	const cur = new Date(startDate);
-	cur.setHours(0, 0, 0, 0);
-	const end = new Date(endDate);
-	end.setHours(23, 59, 59, 999);
+	const resolvedTz = timeZone?.trim() || DEFAULT_CLINIC_TIME_ZONE;
+	const startParts = extractLocalCalendarParts(startDate, resolvedTz);
+	const endParts = extractLocalCalendarParts(endDate, resolvedTz);
 
 	let spec: ClinicWorkingHoursSpec;
 	if (typeof scheduleSpec === "object" && scheduleSpec !== null) {
 		spec = scheduleSpec;
-	} else if (typeof scheduleSpec === "number") {
+	} else if (typeof scheduleSpec === "number" && Number.isFinite(scheduleSpec) && scheduleSpec > 0) {
 		spec = {
 			workdayStartMinutes: 9 * 60,
 			workdayEndMinutes: 9 * 60 + scheduleSpec * 60,
 			workingDays: new Set([1, 2, 3, 4, 5, 6]),
 		};
 	} else {
-		// Стандартные 40 часов в неделю: 5 дней по 8 часов (480 минут в день)
-		spec = {
-			workdayStartMinutes: 9 * 60,
-			workdayEndMinutes: 17 * 60,
-			workingDays: new Set([1, 2, 3, 4, 5]),
-		};
+		return { workingDays: 0, availableMinutesPerChair: 0 };
 	}
 
-	const dailyMinutes = Math.max(60, spec.workdayEndMinutes - spec.workdayStartMinutes);
+	const dailyMinutes = spec.workdayEndMinutes - spec.workdayStartMinutes;
+	if (dailyMinutes <= 0 || spec.workingDays.size === 0) {
+		return { workingDays: 0, availableMinutesPerChair: 0 };
+	}
 	let workingDays = 0;
-	const temp = new Date(cur);
-	while (temp <= end) {
-		const dayOfWeek = temp.getDay(); // 0 = Sunday
+	const cursorUtc = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day));
+	const endUtc = new Date(Date.UTC(endParts.year, endParts.month - 1, endParts.day));
+	while (cursorUtc.getTime() <= endUtc.getTime()) {
+		const dayOfWeek = cursorUtc.getUTCDay(); // 0 = Sunday
 		if (spec.workingDays.has(dayOfWeek)) {
 			workingDays++;
 		}
-		temp.setDate(temp.getDate() + 1);
-	}
-	if (workingDays === 0) {
-		workingDays = 1;
+		cursorUtc.setUTCDate(cursorUtc.getUTCDate() + 1);
 	}
 	const availableMinutesPerChair = workingDays * dailyMinutes;
 	return { workingDays, availableMinutesPerChair };
@@ -281,13 +314,14 @@ export function calculateWorkingMinutesInPeriod(
 
 /**
  * [ANL-01 / Мандат 8bm] Честный расчет плановой выручки клиники за период.
+ * Без явно заданного плана выручки или целевой ставки часа возвращает null (без жёстких 3 500 ₽/ч).
  */
 export function resolveExecutiveRevenuePlanKopecks(params: {
 	readonly clinicScheduleRaw: unknown;
 	readonly totalAvailableMinutes: number;
 	readonly daysCount: number;
 	readonly execPeriod: ExecutivePeriod;
-}): number {
+}): number | null {
 	const rawObj =
 		params.clinicScheduleRaw && typeof params.clinicScheduleRaw === "object"
 			? params.clinicScheduleRaw
@@ -296,9 +330,9 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 	const rawRevenuePlanKopecks = rawObj ? Reflect.get(rawObj, "revenuePlanKopecks") : undefined;
 	const rawRevenuePlanRub = rawObj ? Reflect.get(rawObj, "revenuePlanRub") : undefined;
 	const explicitPlanKopecks =
-		typeof rawRevenuePlanKopecks === "number" && rawRevenuePlanKopecks > 0
+		typeof rawRevenuePlanKopecks === "number" && Number.isFinite(rawRevenuePlanKopecks) && rawRevenuePlanKopecks > 0
 			? rawRevenuePlanKopecks
-			: typeof rawRevenuePlanRub === "number" && rawRevenuePlanRub > 0
+			: typeof rawRevenuePlanRub === "number" && Number.isFinite(rawRevenuePlanRub) && rawRevenuePlanRub > 0
 				? rublesToKopecks(rawRevenuePlanRub)
 				: null;
 
@@ -324,12 +358,16 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 	const rawHourlyKopecks = rawObj ? Reflect.get(rawObj, "targetHourlyRevenueKopecks") : undefined;
 	const rawHourlyRub = rawObj ? Reflect.get(rawObj, "targetHourlyRevenueRub") : undefined;
 	const hourlyTargetKopecks =
-		typeof rawHourlyKopecks === "number" && rawHourlyKopecks > 0
+		typeof rawHourlyKopecks === "number" && Number.isFinite(rawHourlyKopecks) && rawHourlyKopecks > 0
 			? rawHourlyKopecks
-			: typeof rawHourlyRub === "number" && rawHourlyRub > 0
+			: typeof rawHourlyRub === "number" && Number.isFinite(rawHourlyRub) && rawHourlyRub > 0
 				? rublesToKopecks(rawHourlyRub)
-				: 350_000; // 3 500 ₽/час доступного фонда кресла
+				: null;
 
-	const availableHours = Math.max(1, params.totalAvailableMinutes / 60);
+	if (hourlyTargetKopecks === null || params.totalAvailableMinutes <= 0) {
+		return null;
+	}
+
+	const availableHours = params.totalAvailableMinutes / 60;
 	return Math.round(availableHours * hourlyTargetKopecks);
 }

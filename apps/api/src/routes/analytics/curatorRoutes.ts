@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import {
@@ -20,6 +21,8 @@ const CURATOR_WRITE_AUTH_OPTIONS = {
 } as const;
 
 const CURATOR_PIPELINE_DENIED_ROLES: ReadonlySet<string> = new Set([
+	"admin",
+	"administrator",
 	"registrar",
 	"call_center_operator",
 	"call_center",
@@ -43,7 +46,9 @@ function curatorPipelinePermission(mode: "read" | "write") {
 		): Promise<boolean> => {
 			const normalizedRole = (principal.role ?? "").trim().toLowerCase();
 			const identity = getRequestIdentity(request);
-			const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+			const overrides = await withTenantReadCtx(principal.organizationId, (tx) =>
+				fetchRoleMatrixOverrides(principal.organizationId, tx),
+			);
 			const context = {
 				clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
 				canSignMedicalRecords:

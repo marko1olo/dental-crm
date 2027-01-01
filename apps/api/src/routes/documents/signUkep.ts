@@ -332,8 +332,8 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
-				// DER-first: всегда сначала извлекаем метаданные сертификата из самого контейнера CMS (PKCS#7),
-				// чтобы поддельные/подставленные клиентские даты validFrom/validTo не могли обойти проверку срока.
+				// DER-first & fail-closed: всегда извлекаем метаданные сертификата из самого контейнера CMS (PKCS#7).
+				// При ошибке разбора DER или отсутствии серийного номера / срока действия НЕ доверяем клиентским полям тела.
 				let cmsSerial: string | undefined;
 				let cmsSubject: string | undefined;
 				let cmsValidFrom: string | undefined;
@@ -350,13 +350,28 @@ export async function register(app: FastifyInstance) {
 						{ err: derErr, documentId: id },
 						"[DocumentSignUkep] Не удалось извлечь метаданные сертификата из DER CMS",
 					);
+					return reply.code(400).send({
+						error: "SignatureVerificationFailed",
+						errorCode: "InvalidCmsMetadata",
+						message:
+							"Не удалось разобрать метаданные сертификата в контейнере электронной подписи (DER CMS).",
+					});
+				}
+
+				if (!cmsSerial || !cmsValidFrom || !cmsValidTo) {
+					return reply.code(400).send({
+						error: "SignatureVerificationFailed",
+						errorCode: "InvalidCmsMetadata",
+						message:
+							"В контейнере электронной подписи (DER CMS) отсутствуют серийный номер или срок действия сертификата.",
+					});
 				}
 
 				const cmsCertStatus = validateCertificateStatus({
 					validFrom: cmsValidFrom,
 					validTo: cmsValidTo,
 					signedAt: parsedBody.data.signedAt,
-					certificateSerialNumber: cmsSerial || parsedBody.data.certificateSerialNumber,
+					certificateSerialNumber: cmsSerial,
 				});
 				if (!cmsCertStatus.valid) {
 					return reply.code(400).send({

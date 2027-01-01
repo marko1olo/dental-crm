@@ -87,6 +87,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				const data = await (async () => {
 				const timeZone = await clinicTimeZone(orgId, tx);
 				let startDate: Date | undefined;
+				let effectiveEndDate: Date = now;
 
 				if (mappedPeriod) {
 					const periodRes = resolvePeriod({ period: mappedPeriod }, timeZone);
@@ -107,14 +108,17 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					const y = Number(parts.get("year") ?? now.getUTCFullYear());
 					const m = Number(parts.get("month") ?? now.getUTCMonth() + 1);
 					const prevMonthAnchor = new Date(Date.UTC(y, m - 2, 15, 12, 0, 0));
-					const prevMonth = currentMonthPeriod(prevMonthAnchor, timeZone);
+					const prevMonth = currentMonthPeriod(prevMonthAnchor, tz);
 					startDate = prevMonth.from;
+					effectiveEndDate = prevMonth.to;
 				}
 
-				const withDate = (orgCol: Column, dateCol?: Column) =>
-					startDate && dateCol
-						? and(eq(orgCol, orgId), gte(dateCol, startDate))
-						: eq(orgCol, orgId);
+				const withDate = (orgCol: Column, dateCol?: Column) => {
+					if (!dateCol) return eq(orgCol, orgId);
+					return startDate
+						? and(eq(orgCol, orgId), gte(dateCol, startDate), lte(dateCol, effectiveEndDate))
+						: and(eq(orgCol, orgId), lte(dateCol, effectiveEndDate));
+				};
 
 				// 4. Cohort LTV — payments grouped by patient creation month (строгий учет таймзоны клиники)
 				const { cohortLtvJson, cohortZone } = await calculateCohortLtv(
@@ -159,11 +163,12 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				orgId,
 				startDate,
 				tx,
+				effectiveEndDate,
 			);
 
 			// 3. Chair Utilization (% времени в кресле от доступного рабочего времени смены)
 			const { chairUtilizationJson, chairOccupancyRate } =
-				await calculateChairUtilization(orgId, startDate, now, branchId, tx);
+				await calculateChairUtilization(orgId, startDate, effectiveEndDate, branchId, tx);
 
 			const [patientCountRow] = await tx
 				.select({ count: sql<number>`count(*)` })
@@ -201,7 +206,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						eq(payments.organizationId, orgId),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
+						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, effectiveEndDate),
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
@@ -218,7 +223,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						eq(payments.organizationId, orgId),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
+						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, effectiveEndDate),
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
@@ -234,7 +239,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						eq(payments.organizationId, orgId),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
-						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
+						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, effectiveEndDate),
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
@@ -408,6 +413,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				startDate,
 				cohortZone,
 				tx,
+				effectiveEndDate,
 			);
 
 			const totalPayingPatients = Number(payingPatientRow?.count ?? 0);
@@ -426,7 +432,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const insuranceKopecks = parseRevKop(revenueRow?.insuranceKopecks, "dashboard.insuranceKopecks");
 
 			const avgCheckKopecks =
-				totalPayingPatients > 0
+				totalPayingPatients > 0 && totalRevenueKopecks > 0
 					? Math.round(totalRevenueKopecks / totalPayingPatients)
 					: 0;
 			const avgChk = kopecksToRubles(avgCheckKopecks);

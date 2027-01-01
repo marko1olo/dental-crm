@@ -41,8 +41,6 @@ const EXECUTIVE_DEPARTMENT_KEYS = [
 	"pediatric",
 ] as const satisfies readonly ExecutiveDepartmentKey[];
 
-const PLAN_UPLIFT_BPS = 11500n;
-const BPS_DENOMINATOR = 10000n;
 const PERCENT_MULTIPLIER = 100n;
 const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
@@ -114,8 +112,21 @@ export function extractDepartmentPlansKopecks(
 	return result;
 }
 
+export type ExecutiveDepartmentQueryItem = Omit<
+	ExecutiveDepartmentItem,
+	| "planRevenueKopecks"
+	| "planRevenueRub"
+	| "planRevenueFormatted"
+	| "planFulfillmentPercent"
+> & {
+	readonly planRevenueKopecks: number | null;
+	readonly planRevenueRub: number | null;
+	readonly planRevenueFormatted: string | null;
+	readonly planFulfillmentPercent: number | null;
+};
+
 export interface ExecutiveDepartmentsAndDoctorsResult {
-	readonly departments: ExecutiveDepartmentItem[];
+	readonly departments: ExecutiveDepartmentQueryItem[];
 	readonly activeDoctorsCount: number;
 	readonly topDoctors: ExecutiveTopDoctorItem[];
 	readonly topProcedures: ExecutiveTopProcedureItem[];
@@ -237,90 +248,38 @@ export async function queryExecutiveDepartmentsAndDoctors(
 
 	const customPlans = extractDepartmentPlansKopecks(org?.clinicSchedule);
 
-	// Занятые минуты по специализациям врачей
-	const doctorAppointments = await tx
-		.select({
-			role: users.role,
-			specialties: users.specialties,
-			occupiedMinutes: sql<number>`coalesce(sum(case when ${appointments.status} not in ('cancelled', 'no_show') then extract(epoch from (${appointments.endsAt} - ${appointments.startsAt})) / 60 else 0 end), 0)::int`,
-		})
-		.from(appointments)
-		.leftJoin(users, and(eq(appointments.doctorUserId, users.id), eq(users.organizationId, orgId)))
-		.where(
-			and(
-				eq(appointments.organizationId, orgId),
-				gte(appointments.startsAt, startDate),
-				lte(appointments.startsAt, effectiveEndDate),
-				isNotSandboxAppointmentSql(),
-			),
-		)
-		.groupBy(users.role, users.specialties);
-
-	const deptOccupiedMinutes: Record<ExecutiveDepartmentKey, number> = {
-		therapy: 0,
-		orthopedics: 0,
-		surgery_implantation: 0,
-		orthodontics: 0,
-		pediatric: 0,
-	};
-
-	for (const doc of doctorAppointments) {
-		const role = (doc.role || "").toLowerCase();
-		const specs = Array.isArray(doc.specialties) ? doc.specialties.map(String).join(" ").toLowerCase() : "";
-		const combined = `${role} ${specs}`;
-		let deptKey: ExecutiveDepartmentKey = "therapy";
-		if (combined.includes("pediatric") || combined.includes("детск")) {
-			deptKey = "pediatric";
-		} else if (combined.includes("orthodont") || combined.includes("ортодонт")) {
-			deptKey = "orthodontics";
-		} else if (combined.includes("surg") || combined.includes("хирург") || combined.includes("implant")) {
-			deptKey = "surgery_implantation";
-		} else if (combined.includes("orthoped") || combined.includes("ортопед") || combined.includes("prosthet")) {
-			deptKey = "orthopedics";
-		} else {
-			deptKey = "therapy";
-		}
-		deptOccupiedMinutes[deptKey] += Number(doc.occupiedMinutes || 0);
-	}
-
-	const HOURLY_TARGET_KOPECKS: Record<ExecutiveDepartmentKey, number> = {
-		therapy: 600000, // 6 000 ₽ / час
-		orthopedics: 1200000, // 12 000 ₽ / час
-		surgery_implantation: 1500000, // 15 000 ₽ / час
-		orthodontics: 1000000, // 10 000 ₽ / час
-		pediatric: 500000, // 5 000 ₽ / час
-	};
-
 	const rawDepartments = EXECUTIVE_DEPARTMENT_KEYS.map((departmentKey) => {
 		const factKopBig = deptMap[departmentKey].factRevenueKop;
 		const customPlan = customPlans[departmentKey];
-		let planKopBig: bigint;
-
-		if (customPlan !== undefined) {
-			planKopBig = BigInt(customPlan);
-		} else {
-			const occupiedMins = deptOccupiedMinutes[departmentKey];
-			if (occupiedMins > 0) {
-				const hours = occupiedMins / 60;
-				planKopBig = BigInt(Math.round(hours * HOURLY_TARGET_KOPECKS[departmentKey]));
-			} else if (factKopBig > 0n) {
-				// Честный ориентир целевого плана (+15% от факта) при отсутствии явного расписания смен
-				planKopBig = (factKopBig * PLAN_UPLIFT_BPS) / BPS_DENOMINATOR;
-			} else {
-				planKopBig = 0n;
-			}
-		}
-
 		return {
 			departmentKey,
-			planRevenueKopecks: toSafeKopecksNumber(planKopBig, `department.${departmentKey}.planRevenueKopecks`),
+			planRevenueKopecks:
+				customPlan !== undefined
+					? toSafeKopecksNumber(BigInt(customPlan), `department.${departmentKey}.planRevenueKopecks`)
+					: 0,
 			factRevenueKopecks: toSafeKopecksNumber(factKopBig, `department.${departmentKey}.factRevenueKopecks`),
 			completedVisitsCount: deptMap[departmentKey].visits,
 			uniquePatientsCount: deptMap[departmentKey].patients,
 		};
 	});
 
-	const departments = calculateDepartmentBreakdown(rawDepartments);
+	// Без явно заданного плана отделения в настройках клиники не подставляем жёсткие ставки ₽/ч и +15% от факта.
+	const departments: ExecutiveDepartmentQueryItem[] = calculateDepartmentBreakdown(rawDepartments).map(
+		(item) => {
+			if (customPlans[item.departmentKey] !== undefined) {
+				return item;
+			}
+			return {
+				...item,
+				planRevenueKopecks: null,
+				planRevenueRub: null,
+				planRevenueFormatted: null,
+				planFulfillmentPercent: null,
+				status: "on_track",
+				statusLabel: "План не задан",
+			};
+		},
+	);
 
 	// 2. Активные врачи за период
 	const [activeDocsRow] = await tx

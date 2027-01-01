@@ -15,16 +15,20 @@ import {
 import {
 	crmLeads,
 	organizations,
+	patients,
 	payments,
 } from "../../db/schema.js";
-import { isNotSandboxPaymentSql } from "../../services/finance/trainingSandboxIsolation.js";
+import {
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
 	type TenantDb,
 } from "../../db/rls.js";
 import { requireOrganizationId } from "../../security/identity.js";
-import { toPlainRecord } from "../../lib/safeHttpJson.js";
+import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import { requireMarketingReadAccess } from "./marketingAccessGuard.js";
 import {
 	extractIdempotencyKey,
@@ -35,7 +39,12 @@ import {
 	marketingReportsQuerySchema,
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
 } from "./marketingSchemas.js";
-import { generateMarketingReportsSummary } from "./marketingAnalyticsEngine.js";
+import {
+	cleanPhoneDigits,
+	detectChannelFromSource,
+	generateMarketingReportsSummary,
+	sumMarketingNetPaymentKopecksBigInt,
+} from "./marketingAnalyticsEngine.js";
 
 export type DatabaseTransaction = TenantDb;
 
@@ -205,19 +214,38 @@ export async function handleGetMarketingReports(
 	}
 
 	try {
-		const { allLeads, paymentAgg } = await withTenantReadCtx(orgId, async (tx) => {
+		const { allLeads, attributedPatients, allPayments } = await withTenantReadCtx(orgId, async (tx) => {
 			const leadsRows = await tx
 				.select({
 					id: crmLeads.id,
+					patientId: crmLeads.patientId,
+					phone: crmLeads.phone,
 					source: crmLeads.source,
 				})
 				.from(crmLeads)
 				.where(eq(crmLeads.organizationId, orgId));
 
-			const [aggRow] = await tx
+			const patientsRows = await tx
 				.select({
-					netRevenueKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
-					paidTransactionsCount: sql<number>`count(*) filter (where ${isIncomePaymentRowSql()})::int`,
+					id: patients.id,
+					phone: patients.phone,
+					administrativeProfile: patients.administrativeProfile,
+				})
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()))
+				.limit(10_000);
+
+			const paymentsRows = await tx
+				.select({
+					id: payments.id,
+					patientId: payments.patientId,
+					status: payments.status,
+					parentPaymentId: payments.parentPaymentId,
+					note: payments.note,
+					fiscalReceipt: payments.fiscalReceipt,
+					amountKopecks: payments.amountKopecks,
+					signedFlowKopecks: sql<string>`${paymentSignedFlowKopecksSql()}::bigint`,
+					isIncome: sql<boolean>`${isIncomePaymentRowSql()}`,
 				})
 				.from(payments)
 				.where(
@@ -227,18 +255,86 @@ export async function handleGetMarketingReports(
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
-				);
+				)
+				.limit(25_000);
 
-			return { allLeads: leadsRows, paymentAgg: aggRow };
+			return {
+				allLeads: leadsRows,
+				attributedPatients: patientsRows,
+				allPayments: paymentsRows,
+			};
 		});
 
 		const { channelCounts } = generateMarketingReportsSummary({
 			allLeads,
 			allPayments: [],
 		});
-		const netRevenueBig = BigInt(paymentAgg?.netRevenueKopecks ?? "0");
+
+		// Честная атрибуция выручки: считаем только платежи пациентов, связанных с лидом или явным источником.
+		const phoneToChannel = new Map<string, string>();
+		const patientToChannel = new Map<string, string>();
+		for (const lead of allLeads) {
+			const ch = detectChannelFromSource(lead.source);
+			if (lead.patientId) {
+				patientToChannel.set(lead.patientId, ch);
+			}
+			const cp = cleanPhoneDigits(lead.phone);
+			if (cp) {
+				phoneToChannel.set(cp, ch);
+			}
+		}
+		for (const p of attributedPatients) {
+			if (patientToChannel.has(p.id)) continue;
+			const cp = cleanPhoneDigits(p.phone);
+			if (cp) {
+				const chFromPhone = phoneToChannel.get(cp);
+				if (chFromPhone) {
+					patientToChannel.set(p.id, chFromPhone);
+					continue;
+				}
+			}
+			const adminProfile = isPlainRecord(p.administrativeProfile)
+				? p.administrativeProfile
+				: null;
+			const readOptStr = (key: string): string | null => {
+				const v = adminProfile?.[key];
+				return typeof v === "string" && v.trim().length > 0 ? v.trim() : null;
+			};
+			const prefNote = readOptStr("preferredAppointmentNote");
+			const explicitSource =
+				readOptStr("utmSource") ||
+				readOptStr("leadSource") ||
+				readOptStr("advertisingSource") ||
+				readOptStr("marketingSource") ||
+				(prefNote && prefNote.startsWith("src:") ? prefNote.slice(4) : null);
+			if (explicitSource) {
+				patientToChannel.set(p.id, detectChannelFromSource(explicitSource));
+			}
+		}
+
+		const attributedPaymentsByChannel = new Map<string, typeof allPayments>();
+		const attributedPayments: typeof allPayments = [];
+		let totalPaidTransactions = 0;
+		for (const pay of allPayments) {
+			const ch = patientToChannel.get(pay.patientId);
+			if (!ch) continue;
+			attributedPayments.push(pay);
+			if (pay.isIncome) totalPaidTransactions += 1;
+			const existingList = attributedPaymentsByChannel.get(ch) ?? [];
+			existingList.push(pay);
+			attributedPaymentsByChannel.set(ch, existingList);
+		}
+		for (const [ch, rows] of attributedPaymentsByChannel.entries()) {
+			const chNetBig = sumMarketingNetPaymentKopecksBigInt(rows);
+			const chRevKop = chNetBig > 0n ? Number(chNetBig) : 0;
+			if (!channelCounts[ch]) {
+				channelCounts[ch] = { leads: 0, revenueKopecks: chRevKop };
+			} else {
+				channelCounts[ch].revenueKopecks = chRevKop;
+			}
+		}
+		const netRevenueBig = sumMarketingNetPaymentKopecksBigInt(attributedPayments);
 		const totalRevenueKopecks = netRevenueBig > 0n ? Number(netRevenueBig) : 0;
-		const totalPaidTransactions = Number(paymentAgg?.paidTransactionsCount ?? 0);
 
 		if (parsedQuery.data.format === "csv") {
 			reply.header("Content-Type", "text/csv; charset=utf-8");
@@ -258,6 +354,7 @@ export async function handleGetMarketingReports(
 			channels: Object.entries(channelCounts).map(([key, data]) => ({
 				channel: key,
 				leadsCount: data.leads,
+				revenueKopecks: data.revenueKopecks,
 			})),
 		});
 	} catch (err) {

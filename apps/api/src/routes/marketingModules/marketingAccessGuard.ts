@@ -11,7 +11,6 @@ import {
 
 export const MARKETING_ALLOWED_ROLES = new Set([
 	"owner",
-	"admin",
 	"manager",
 	"director",
 	"chief_doctor",
@@ -19,21 +18,85 @@ export const MARKETING_ALLOWED_ROLES = new Set([
 	"marketer",
 	"analyst",
 	"curator",
-	"administrator",
 ]);
 
-export function checkMarketingWritePrincipalAccess(
+export const MARKETING_WRITE_ALLOWED_ROLES = new Set([
+	"owner",
+	"manager",
+	"director",
+	"chief_doctor",
+	"head_doctor",
+	"marketer",
+	"analyst",
+]);
+
+const MARKETING_WRITE_DENIED_ROLES = new Set([
+	"admin",
+	"administrator",
+	"registrar",
+	"curator",
+	"system_admin",
+]);
+
+export async function checkMarketingWritePrincipalAccess(
 	principal: VerifiedPrincipal,
-): boolean {
+	_request?: FastifyRequest,
+	reply?: FastifyReply,
+): Promise<boolean> {
 	if (!principal.userId) {
+		if (reply) {
+			reply.code(401).send({
+				error: "StaffAuthRequired",
+				message: "Требуется личная авторизация сотрудника (x-dente-staff-token).",
+			});
+		}
 		return false;
 	}
 	const role = principal.role.toLowerCase();
-	if (MARKETING_ALLOWED_ROLES.has(role)) {
+	if (MARKETING_WRITE_ALLOWED_ROLES.has(role)) {
 		return true;
 	}
-	return roleHasPermissionWithOverrides(role, "settings.write");
+	if (MARKETING_WRITE_DENIED_ROLES.has(role)) {
+		if (reply) {
+			reply.code(403).send({
+				error: "PermissionDenied",
+				message: "Недостаточно прав для изменения рекламных бюджетов, каналов и акций.",
+			});
+		}
+		return false;
+	}
+
+	const { clinicMode } = await withTenantReadCtx(
+		principal.organizationId,
+		async (tx) => {
+			if (role !== "doctor") {
+				return { clinicMode: null as string | null };
+			}
+			const [orgRow] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, principal.organizationId))
+				.limit(1);
+			return { clinicMode: orgRow?.clinicMode ?? null };
+		},
+	);
+
+	if (role === "doctor" && clinicMode === "solo_doctor") {
+		return true;
+	}
+
+	if (reply) {
+		reply.code(403).send({
+			error: "PermissionDenied",
+			message: "Недостаточно прав для изменения рекламных бюджетов, каналов и акций.",
+		});
+	}
+	return false;
 }
+
+export const MARKETING_WRITE_PERMISSION = {
+	customCheck: checkMarketingWritePrincipalAccess,
+} as const;
 
 export async function checkMarketingPrincipalAccess(
 	principal: VerifiedPrincipal,

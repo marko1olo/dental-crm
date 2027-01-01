@@ -30,6 +30,7 @@ import {
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
 import type { TenantDb } from "../../../db/rls.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 import {
 	isRetailOrNonMedicalPayment,
 	paymentIdsForTaxDocument,
@@ -202,6 +203,7 @@ export function taxXmlSourceSnapshotForIssue(
 	snapshot: TaxPaymentSnapshot | null,
 	issuedAt: string,
 	clinicProfile?: ClinicProfile | null,
+	resolvedClinicTimeZone?: string | null,
 ): TaxXmlSourceSnapshot | null {
 	if (document.kind !== "tax_deduction_certificate" || !snapshot) return null;
 	const profile: ClinicProfile = clinicProfile
@@ -217,7 +219,7 @@ export function taxXmlSourceSnapshotForIssue(
 				phone: null,
 				email: null,
 				website: null,
-				timezone: "Europe/Moscow",
+				timezone: resolvedClinicTimeZone?.trim() || DEFAULT_CLINIC_TIME_ZONE,
 				medicalLicenseNumber: null,
 				medicalLicenseIssuedAt: null,
 				mode: "small_clinic",

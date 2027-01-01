@@ -60,7 +60,7 @@ export const marketingPromoSchema = z.preprocess(
 		title: z.string().min(1).max(200),
 		badge: z.string().max(80).default("Акция"),
 		status: z.enum(["active", "archived", "paused"]).default("active"),
-		category: z.string().max(120).default("Профилактика и гигиена"),
+		category: z.string().max(120).default(""),
 		discountText: z.string().min(1).max(120),
 		promoCode: z.string().min(1).max(60),
 		validUntil: z.string().max(80).default("Бессрочно"),
@@ -81,7 +81,7 @@ export const marketingPromoSchema = z.preprocess(
 			romiPercent: 0,
 		}),
 		templates: promoTemplatesSchema,
-		recommendedSegment: z.string().default("no_visit_6m"),
+		recommendedSegment: z.string().default(""),
 		createdAt: z.string().default(() => new Date().toISOString()),
 	}).strict(),
 );

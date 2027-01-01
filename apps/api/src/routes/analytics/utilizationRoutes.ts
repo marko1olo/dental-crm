@@ -4,7 +4,7 @@ import {
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
@@ -21,10 +21,7 @@ import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports/timezone.js";
-import {
-	currentMonthPeriod,
-	instantOfLocalTime,
-} from "../../services/reports/managerReports/periodBounds.js";
+import { currentMonthPeriod } from "../../services/reports/managerReports/periodBounds.js";
 import {
 	type DoctorProfitabilityItem,
 	calculateDoctorProfitability,
@@ -59,12 +56,17 @@ export interface ChairUtilizationItem {
 	fill: string;
 }
 
-function withDateFilter(orgId: string, orgCol: AnyColumn, dateCol?: AnyColumn, startDate?: Date): SQL {
-	if (startDate && dateCol) {
-		const combined = and(eq(orgCol, orgId), gte(dateCol, startDate));
-		return combined ?? eq(orgCol, orgId);
-	}
-	return eq(orgCol, orgId);
+function withDateFilter(
+	orgId: string,
+	orgCol: AnyColumn,
+	dateCol?: AnyColumn,
+	startDate?: Date,
+	endDate?: Date,
+): SQL {
+	const conditions: SQL[] = [eq(orgCol, orgId)];
+	if (startDate && dateCol) conditions.push(gte(dateCol, startDate));
+	if (endDate && dateCol) conditions.push(lte(dateCol, endDate));
+	return and(...conditions) ?? eq(orgCol, orgId);
 }
 
 /**
@@ -97,7 +99,7 @@ export async function calculateChairUtilization(
 		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 		const monthBounds = currentMonthPeriod(now, tz);
 		const effectiveStart = startDate ?? monthBounds.from;
-		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(effectiveStart, now, clinicScheduleSpec);
+		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(effectiveStart, now, clinicScheduleSpec, tz);
 
 		const chairConditions: SQL[] = [eq(chairs.organizationId, orgId)];
 		if (branchId && branchId !== "all") {
@@ -109,10 +111,10 @@ export async function calculateChairUtilization(
 			.from(chairs)
 			.where(and(...chairConditions));
 		const activeChairs = allChairs.filter((c) => c.isActive !== false);
-		const totalActiveChairsCount = Math.max(1, activeChairs.length);
+		const totalActiveChairsCount = activeChairs.length;
 
 		const apptConditions: SQL[] = [
-			withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate),
+			withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate, now),
 			isNotSandboxAppointmentSql(),
 		];
 		if (branchId && branchId !== "all" && allChairs.length > 0) {
@@ -294,6 +296,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				else if (range === "year" || range === "this_year") mappedExecPeriod = "year";
 
 				let startDate = resolveExecutiveDateRange(mappedExecPeriod, undefined, undefined, timeZone).startDate;
+				let endDate: Date = now;
 				if (range === "last_month") {
 					const parts = new Map(
 						new Intl.DateTimeFormat("en-CA", {
@@ -306,14 +309,14 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					);
 					const y = Number(parts.get("year") ?? now.getUTCFullYear());
 					const m = Number(parts.get("month") ?? now.getUTCMonth() + 1);
-					const prevMs = instantOfLocalTime(timeZone, y, m - 1, 1);
-					if (prevMs !== null) {
-						startDate = new Date(prevMs);
-					}
+					const prevMonthAnchor = new Date(Date.UTC(y, m - 2, 15, 12, 0, 0));
+					const prevMonth = currentMonthPeriod(prevMonthAnchor, timeZone);
+					startDate = prevMonth.from;
+					endDate = prevMonth.to;
 				}
 
-				const chairData = await calculateChairUtilization(orgId, startDate, now, undefined, tx);
-				const doctorProfitability = await calculateDoctorProfitability(orgId, startDate, tx);
+				const chairData = await calculateChairUtilization(orgId, startDate, endDate, undefined, tx);
+				const doctorProfitability = await calculateDoctorProfitability(orgId, startDate, tx, endDate);
 
 				const [orgRow] = await tx
 					.select({ clinicSchedule: organizations.clinicSchedule })
@@ -321,18 +324,16 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					.where(eq(organizations.id, orgId));
 				const clinicScheduleSpec = resolveClinicScheduleWorkHours(orgRow?.clinicSchedule);
 
-				const hoursPerDay = Math.max(
-					4,
-					Math.min(
-						24,
-						Math.round(
-							(clinicScheduleSpec.workdayEndMinutes - clinicScheduleSpec.workdayStartMinutes) / 60,
-						) || 8,
-					),
-				);
-				const daysPerWeek = Math.max(1, Math.min(7, clinicScheduleSpec.workingDays.size || 5));
-				const workingDaysPerMonth = Math.min(31, Math.max(1, Math.round((daysPerWeek * 52) / 12)));
-				const activeChairsCount = Math.max(1, chairData.chairUtilizationJson.length);
+				const dailyHours =
+					clinicScheduleSpec.workdayEndMinutes > clinicScheduleSpec.workdayStartMinutes
+						? Math.round(
+								(clinicScheduleSpec.workdayEndMinutes - clinicScheduleSpec.workdayStartMinutes) / 60,
+							)
+						: 0;
+				const daysPerWeek = clinicScheduleSpec.workingDays.size;
+				const workingDaysPerMonth =
+					daysPerWeek > 0 ? Math.min(31, Math.max(1, Math.round((daysPerWeek * 52) / 12))) : 0;
+				const activeChairsCount = chairData.chairUtilizationJson.length;
 
 				const expenseRows = await tx
 					.select({
@@ -346,6 +347,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 							eq(cashOperations.organizationId, orgId),
 							eq(cashOperations.operationType, "expense"),
 							gte(cashOperations.createdAt, startDate),
+							lte(cashOperations.createdAt, endDate),
 							isNotSandboxCashOperationSql(),
 						),
 					);
@@ -378,18 +380,25 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				const sanpinRub = sanpinParsed.value;
 				const marketingRub = marketingParsed.value;
 
-				const hourlyEconomics = calculateChairHourlyCost({
-					activeChairsCount,
-					workingDaysPerMonth,
-					workingHoursPerDay: hoursPerDay,
-					chairUtilizationRate: Math.max(0, (chairData.chairOccupancyRate || 0) / 100),
-					monthlyRentRub: rentRub,
-					monthlyUtilitiesRub: utilitiesRub,
-					monthlyAdministrativePayrollRub: payrollRub,
-					monthlyEquipmentDepreciationRub: depreciationRub,
-					monthlySanpinSterilizationRub: sanpinRub,
-					monthlyMarketingAndOtherRub: marketingRub,
-				});
+				const hourlyEconomics =
+					activeChairsCount > 0 && dailyHours > 0 && workingDaysPerMonth > 0
+						? calculateChairHourlyCost({
+								activeChairsCount,
+								workingDaysPerMonth,
+								workingHoursPerDay: dailyHours,
+								chairUtilizationRate: Math.max(0, (chairData.chairOccupancyRate || 0) / 100),
+								monthlyRentRub: rentRub,
+								monthlyUtilitiesRub: utilitiesRub,
+								monthlyAdministrativePayrollRub: payrollRub,
+								monthlyEquipmentDepreciationRub: depreciationRub,
+								monthlySanpinSterilizationRub: sanpinRub,
+								monthlyMarketingAndOtherRub: marketingRub,
+							})
+						: {
+								hourlyCostRealOccupiedRub: 0,
+								hourlyCostNominalRub: 0,
+								hourlyCostRealOccupiedKopecks: 0,
+							};
 
 				const data = {
 					chairUtilizationJson: chairData.chairUtilizationJson,

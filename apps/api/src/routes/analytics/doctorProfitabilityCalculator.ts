@@ -8,7 +8,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -65,16 +65,21 @@ export interface DoctorProfitabilityItem {
 	doctorPayrollRub: number;
 	doctorPayrollKopecks?: number | undefined;
 	commissionRateConfigured?: boolean | undefined;
-	clinicMarginRub: number;
-	clinicMarginKopecks?: number | undefined;
+	clinicMarginRub: number | null;
+	clinicMarginKopecks?: number | null | undefined;
 }
 
-function withDateFilter(orgId: string, orgCol: AnyColumn, dateCol?: AnyColumn, startDate?: Date): SQL {
-	if (startDate && dateCol) {
-		const combined = and(eq(orgCol, orgId), gte(dateCol, startDate));
-		return combined ?? eq(orgCol, orgId);
-	}
-	return eq(orgCol, orgId);
+function withDateFilter(
+	orgId: string,
+	orgCol: AnyColumn,
+	dateCol?: AnyColumn,
+	startDate?: Date,
+	endDate?: Date,
+): SQL {
+	const conditions: SQL[] = [eq(orgCol, orgId)];
+	if (startDate && dateCol) conditions.push(gte(dateCol, startDate));
+	if (endDate && dateCol) conditions.push(lte(dateCol, endDate));
+	return and(...conditions) ?? eq(orgCol, orgId);
 }
 
 /**
@@ -84,8 +89,12 @@ export async function calculateDoctorProfitability(
 	orgId: string,
 	startDate?: Date,
 	executor?: TenantDb,
+	endDate?: Date,
 ): Promise<DoctorProfitabilityItem[]> {
 	const runQuery = async (tx: TenantDb): Promise<DoctorProfitabilityItem[]> => {
+		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const startMonthKey = startDate ? formatDateKeyInTimeZone(startDate, tz).slice(0, 7) : undefined;
+		const endMonthKey = endDate ? formatDateKeyInTimeZone(endDate, tz).slice(0, 7) : undefined;
 		const docProfRes = await tx
 			.select({
 				doctorId: appointments.doctorUserId,
@@ -111,6 +120,7 @@ export async function calculateDoctorProfitability(
 				and(
 					eq(payments.organizationId, orgId),
 					startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
+					endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
 					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
@@ -137,7 +147,7 @@ export async function calculateDoctorProfitability(
 				totalMinutes: sql<number>`coalesce(sum(case when ${appointments.status} not in ('cancelled', 'no_show') then extract(epoch from (${appointments.endsAt} - ${appointments.startsAt})) / 60 else 0 end), 0)::int`,
 			})
 			.from(appointments)
-			.where(and(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate), isNotSandboxAppointmentSql()))
+			.where(and(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate, endDate), isNotSandboxAppointmentSql()))
 			.groupBy(appointments.doctorUserId);
 
 		const docApptMap = new Map(
@@ -167,7 +177,7 @@ export async function calculateDoctorProfitability(
 			.from(treatmentItems)
 			.innerJoin(visits, and(eq(treatmentItems.visitId, visits.id), eq(visits.organizationId, orgId)))
 			.leftJoin(appointments, and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)))
-			.where(and(withDateFilter(orgId, treatmentItems.organizationId, visits.createdAt, startDate), isNotSandboxTreatmentItemSql()))
+			.where(and(withDateFilter(orgId, treatmentItems.organizationId, visits.createdAt, startDate, endDate), isNotSandboxTreatmentItemSql()))
 			.groupBy(sql`coalesce(${treatmentItems.plannedDoctorUserId}, ${appointments.doctorUserId})`);
 		const docServicesMap = new Map(
 			docServicesRes.map((s) => [s.doctorId ?? "unassigned", Number(s.servicesCount || 0)]),
@@ -182,7 +192,7 @@ export async function calculateDoctorProfitability(
 			.from(labOrders)
 			.where(
 				and(
-					withDateFilter(orgId, labOrders.organizationId, labOrders.createdAt, startDate),
+					withDateFilter(orgId, labOrders.organizationId, labOrders.createdAt, startDate, endDate),
 					inArray(labOrders.status, ["completed", "received", "ready", "ready_in_clinic", "fitted", "installed"]),
 					eq(labOrders.isWarranty, false),
 					isNotSandboxLabOrderSql(),
@@ -217,12 +227,8 @@ export async function calculateDoctorProfitability(
 			.where(
 				and(
 					eq(doctorPayrollStatements.organizationId, orgId),
-					startDate
-						? gte(
-								doctorPayrollStatements.period,
-								sql`to_char(${startDate}::date, 'YYYY-MM')`,
-							)
-						: sql`true`,
+					startMonthKey ? gte(doctorPayrollStatements.period, startMonthKey) : sql`true`,
+					endMonthKey ? lte(doctorPayrollStatements.period, endMonthKey) : sql`true`,
 				),
 			)
 			.groupBy(doctorPayrollStatements.doctorId, doctorPayrollStatements.isFinalized);
@@ -309,6 +315,7 @@ export async function calculateDoctorProfitability(
 						"storno",
 					]),
 					startDate ? gte(inventoryTransactions.createdAt, startDate) : sql`true`,
+					endDate ? lte(inventoryTransactions.createdAt, endDate) : sql`true`,
 				),
 			)
 			.groupBy(appointments.doctorUserId);
@@ -347,10 +354,9 @@ export async function calculateDoctorProfitability(
 
 		const operativePayrollKopMap = new Map<string, number>();
 		if (missingDocIds.length > 0) {
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-			const toDate = new Date();
-			const todayKey = todayDateKeyInTimeZone(tz, toDate);
-			const monthStartKey = `${todayKey.slice(0, 7)}-01`;
+			const toDate = endDate ?? new Date();
+			const anchorKey = todayDateKeyInTimeZone(tz, toDate);
+			const monthStartKey = `${anchorKey.slice(0, 7)}-01`;
 			const fromDate =
 				startDate ??
 				wallClockToUtcInTimeZone(monthStartKey, 0, 0, tz) ??
@@ -454,6 +460,13 @@ export async function calculateDoctorProfitability(
 				const labOrdersCostRub = kopecksToRubles(labOrdersCostKopecks);
 				const materialsCostKopecks = docMaterialsKopecksMap.get(docId ?? "unassigned") || 0;
 				const materialsCostRub = kopecksToRubles(materialsCostKopecks);
+				const hasFinalizedOrDraftPayroll = docId
+					? finalizedPayrollKopMap.has(docId) || draftPayrollKopMap.has(docId)
+					: false;
+				const isRateConfigured = docId ? commMap.has(docId) : undefined;
+				const marginIndeterminate = Boolean(
+					docId && !hasFinalizedOrDraftPayroll && !commMap.has(docId),
+				);
 				const doctorPayrollKopecks = docId
 					? (finalizedPayrollKopMap.get(docId) ??
 						draftPayrollKopMap.get(docId) ??
@@ -461,25 +474,30 @@ export async function calculateDoctorProfitability(
 						0)
 					: 0;
 				const doctorPayrollRub = kopecksToRubles(doctorPayrollKopecks);
-				const clinicMarginKopecks = revenueKopecks > 0
-					? requireSafeKopecksNumber(
-							BigInt(revenueKopecks) -
-								BigInt(labOrdersCostKopecks) -
-								BigInt(doctorPayrollKopecks) -
-								BigInt(materialsCostKopecks),
-							"doctorProfitability.clinicMarginKopecks",
-						)
-					: 0;
-				const clinicMarginRub = kopecksToRubles(clinicMarginKopecks);
-				const margin = revenueKopecks > 0
-					? calculateKopecksSharePercent(clinicMarginKopecks, revenueKopecks, 0)
-					: null;
+				const clinicMarginKopecks = marginIndeterminate
+					? null
+					: revenueKopecks > 0
+						? requireSafeKopecksNumber(
+								BigInt(revenueKopecks) -
+									BigInt(labOrdersCostKopecks) -
+									BigInt(doctorPayrollKopecks) -
+									BigInt(materialsCostKopecks),
+								"doctorProfitability.clinicMarginKopecks",
+							)
+						: 0;
+				const clinicMarginRub =
+					clinicMarginKopecks === null ? null : kopecksToRubles(clinicMarginKopecks);
+				const margin =
+					clinicMarginKopecks !== null && revenueKopecks > 0
+						? calculateKopecksSharePercent(clinicMarginKopecks, revenueKopecks, 0)
+						: null;
 
+		// 6. Позиция без назначенного врача помечается явно («Без указанного врача», а не псевдо-врач «Общая касса»).
 				return {
 					doctorId: docId ?? null,
 					name: docId
 						? (docMap.get(docId) ?? "")
-						: "Общая касса",
+						: "Без указанного врача",
 					revenue,
 					revenueKopecks,
 					appointmentsCount,
@@ -492,6 +510,7 @@ export async function calculateDoctorProfitability(
 					completionRate,
 					servicesCount,
 					catalogServicesCount: servicesCount,
+					// dente-allow-legacy-dto: apps/web analyticsDoctorPayloadParser.ts:96-97 still reads services804nCount (stop-zone)
 					services804nCount: servicesCount,
 					labOrdersCount,
 					labOrdersCostRub,
@@ -500,7 +519,7 @@ export async function calculateDoctorProfitability(
 					materialsCostKopecks,
 					doctorPayrollRub,
 					doctorPayrollKopecks,
-					...(docId ? { commissionRateConfigured: commMap.has(docId) } : {}),
+					...(docId ? { commissionRateConfigured: isRateConfigured } : {}),
 					clinicMarginRub,
 					clinicMarginKopecks,
 				};

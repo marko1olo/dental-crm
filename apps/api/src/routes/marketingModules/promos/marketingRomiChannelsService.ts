@@ -6,11 +6,22 @@ import { eq } from "drizzle-orm";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	type AdvertisingChannelInput,
 	advertisingChannelInputSchema,
 	buildDenteDefaultAdvertisingChannels,
+	isDemoOrganizationId,
 } from "@dental/shared";
+
+export function buildSafeDefaultRomiChannels(orgId: string): AdvertisingChannelInput[] {
+	if (!isDemoShowcaseMode() || !isDemoOrganizationId(orgId)) {
+		return [];
+	}
+	return buildDenteDefaultAdvertisingChannels().filter(
+		(ch) => ch.channelKey !== "instagram",
+	);
+}
 
 export async function readOrSeedOrganizationRomiChannels(
 	orgId: string,
@@ -29,7 +40,7 @@ export async function readOrSeedOrganizationRomiChannels(
 		const existingFlags = toPlainRecord(org?.flags);
 		const rawChannels = existingFlags.marketingRomiChannels;
 
-		if (Array.isArray(rawChannels) && rawChannels.length > 0) {
+		if (Array.isArray(rawChannels)) {
 			const validatedChannels: AdvertisingChannelInput[] = [];
 			for (const item of rawChannels) {
 				const parsed = advertisingChannelInputSchema.safeParse(item);
@@ -37,18 +48,17 @@ export async function readOrSeedOrganizationRomiChannels(
 					validatedChannels.push(parsed.data);
 				}
 			}
-			if (validatedChannels.length > 0) {
-				return {
-					flags: existingFlags,
-					channels: validatedChannels,
-				};
-			}
+			// Явно сохранённый массив (включая [] после удаления каналов) не воскрешает дефолты.
+			return {
+				flags: existingFlags,
+				channels: validatedChannels,
+			};
 		}
 
-		// Read-only GET fallback без мутации organizations при чтении
+		// Для реальной пустой клиники возвращаем [] без 10 захардкоженных РФ-каналов.
 		return {
 			flags: existingFlags,
-			channels: buildDenteDefaultAdvertisingChannels(),
+			channels: buildSafeDefaultRomiChannels(orgId),
 		};
 	};
 

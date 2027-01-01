@@ -72,7 +72,7 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	test("1. GET /api/marketing/romi-channels auto-seeds 10 canonical DENTE channels into PostgreSQL 18", async () => {
+	test("1. GET /api/marketing/romi-channels returns [] on empty real clinic (no rigid RF defaults or Instagram)", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/marketing/romi-channels",
@@ -84,29 +84,24 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		assert.equal(body.success, true);
 		assert.equal(body.organizationId, ORG_ID);
 		assert.ok(Array.isArray(body.channels));
-		assert.equal(body.channels.length, 10, "Must contain exactly 10 canonical channels");
-
-		// Check canonical DENTE channel IDs
-		const first = body.channels[0];
-		assert.ok(first.id.startsWith("ch_dente_"), `Channel id must start with ch_dente_, got: ${first.id}`);
-		assert.equal(first.channelKey, "gis2");
-		assert.equal(first.nameRu, "2GIS");
-
-		const yandex = body.channels.find((c: any) => c.channelKey === "yandex_maps");
-		assert.ok(yandex);
-		assert.equal(yandex.id, "ch_dente_yandex_maps");
+		assert.equal(body.channels.length, 0, "Real empty clinic must not receive 10 hardcoded RF channels");
 	});
 
-	test("2. POST /api/marketing/romi-channels saves updated expenses to PostgreSQL 18", async () => {
-		const getRes = await app.inject({
-			method: "GET",
-			url: "/api/marketing/romi-channels",
-			headers: ORG_HEADERS,
-		});
-		const channels = getRes.json().channels;
-
-		// Update 2GIS spend to 35,000 ₽ (3,500,000 kopecks)
-		channels[0].spentKopecks = 3500000;
+	test("2. POST /api/marketing/romi-channels saves custom channels & expenses to PostgreSQL 18", async () => {
+		const channels = [
+			{
+				id: "ch_custom_gis2",
+				channelKey: "gis2",
+				nameRu: "2GIS",
+				categoryRu: "Гео-сервисы",
+				spentKopecks: 3500000,
+				leadsCount: 0,
+				primaryPatientsCount: 0,
+				repeatVisitsCount: 0,
+				revenueKopecks: 0,
+				totalLtvRevenueKopecks: 0,
+			},
+		];
 
 		const postRes = await app.inject({
 			method: "POST",
@@ -130,10 +125,11 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 			headers: ORG_HEADERS,
 		});
 		const verifyBody = verifyRes.json();
+		assert.equal(verifyBody.channels.length, 1);
 		assert.equal(verifyBody.channels[0].spentKopecks, 3500000, "Must be persisted in PostgreSQL 18");
 	});
 
-	test("3. POST /api/marketing/romi-channels/reset restores default 10 channels with zero balances", async () => {
+	test("3. POST /api/marketing/romi-channels/reset clears real clinic channels to [] without seeding Instagram", async () => {
 		const resetRes = await app.inject({
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
@@ -143,7 +139,7 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		assert.equal(resetRes.statusCode, 200);
 		const resetBody = resetRes.json();
 		assert.equal(resetBody.success, true);
-		assert.equal(resetBody.channels.length, 10);
+		assert.deepEqual(resetBody.channels, []);
 	});
 
 	test("4. GET /api/marketing/romi-channels & POST /api/marketing/campaigns persists campaigns with exact integer kopecks", async () => {
