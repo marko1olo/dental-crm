@@ -25,10 +25,14 @@ import {
 } from "./types.js";
 
 const INSURANCE_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
-const INSURANCE_WRITE_AUTH = {} as const;
+const INSURANCE_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 
 function toStringArray(value: unknown): string[] {
 	return Array.isArray(value)

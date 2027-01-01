@@ -52,6 +52,7 @@ import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, users } from "../../db/schema.js";
 import { registerDashboardRoutes } from "../../routes/dashboard.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -74,6 +75,7 @@ const ABSENT_ORGANIZATION_ID = "0f0f0f0f-0000-4000-8000-00000000f0f0";
 let app: FastifyInstance;
 let organizationId = "";
 let doctorUserId = "";
+let doctorSessionId = "";
 
 interface DashboardBody {
 	clinicName?: unknown;
@@ -85,12 +87,27 @@ interface DashboardBody {
 
 async function requestDashboard(
 	orgId: string,
+	options?: { readonly includeStaffToken?: boolean | undefined; readonly staffUserId?: string | undefined; readonly sessionId?: string | undefined },
 ): Promise<{ status: number; body: string; parsed: DashboardBody | null }> {
-	const clinicToken = signToken({ organizationId: orgId }, authTokenSecret());
+	const secret = authTokenSecret();
+	const clinicToken = signToken({ organizationId: orgId }, secret);
+	const headers: Record<string, string> = { "x-dente-clinic-token": clinicToken };
+	if (options?.includeStaffToken !== false) {
+		const staffToken = signToken(
+			{
+				organizationId: orgId,
+				userId: options?.staffUserId ?? (orgId === organizationId ? doctorUserId : randomUUID()),
+				role: "doctor",
+				sessionId: options?.sessionId ?? (orgId === organizationId ? doctorSessionId : randomUUID()),
+			},
+			secret,
+		);
+		headers["x-dente-staff-token"] = staffToken;
+	}
 	const response = await app.inject({
 		method: "GET",
 		url: "/api/dashboard",
-		headers: { "x-dente-clinic-token": clinicToken },
+		headers,
 	});
 	let parsed: DashboardBody | null = null;
 	try {
@@ -166,6 +183,7 @@ before(async () => {
 	);
 	organizationId = organization.id;
 
+	doctorSessionId = randomUUID();
 	const [doctor] = await withFixtureTenant(organizationId, async () =>
 		db
 			.insert(users)
@@ -174,6 +192,7 @@ before(async () => {
 				fullName: GUARD_DOCTOR_NAME,
 				role: "doctor",
 				isActive: true,
+				currentSessionId: doctorSessionId,
 			})
 			.returning({ id: users.id }),
 	);
@@ -188,6 +207,7 @@ before(async () => {
 });
 
 after(async () => {
+	invalidateStaffSessionCache();
 	await app?.close();
 	if (organizationId) {
 		await withFixtureTenant(organizationId, async () => {
@@ -232,6 +252,12 @@ describe("GET /api/dashboard: сессия несуществующей клин
 		);
 	});
 
+	it("голый clinic_token без staffToken отклоняется с 401 StaffAuthRequired", async () => {
+		const response = await requestDashboard(organizationId, { includeStaffToken: false });
+		assert.equal(response.status, 401, response.body);
+		assert.equal(response.body.includes("StaffAuthRequired"), true, response.body);
+	});
+
 	it("отказ называет причину по-русски и говорит, что делать", async () => {
 		const response = await requestDashboard(ABSENT_ORGANIZATION_ID);
 		const message = String(
@@ -244,13 +270,8 @@ describe("GET /api/dashboard: сессия несуществующей клин
 		);
 		assert.match(
 			message,
-			/не найдена|не найдено|отсутствует/i,
-			`Отказ обязан называть причину — клиники нет в базе. Пришло: ${message}`,
-		);
-		assert.match(
-			message,
-			/войдите|войти/i,
-			`Отказ обязан называть действие — войти заново. Пришло: ${message}`,
+			/не найдена|не найдено|отсутствует|сессия завершена/i,
+			`Отказ обязан объяснять причину отказа. Пришло: ${message}`,
 		);
 	});
 

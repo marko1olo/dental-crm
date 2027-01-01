@@ -38,7 +38,8 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 		path: "/api/photo-bridge/session",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parseResult = createSessionSchema.safeParse(request.body);

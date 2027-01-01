@@ -132,7 +132,8 @@ const taskIdParamSchema = z
 	.strict();
 
 const TASKS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const TASKS_READ_PERMISSION = {

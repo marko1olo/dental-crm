@@ -91,7 +91,8 @@ export async function registerWaitlistRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
 	const authOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	/**

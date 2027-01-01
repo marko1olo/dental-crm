@@ -272,7 +272,8 @@ export async function resolveVisitClinicContactInTx(
 }
 
 const EGISZ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const EGISZ_READ_PERMISSION = {

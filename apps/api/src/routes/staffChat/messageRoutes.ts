@@ -18,7 +18,8 @@ import {
 
 export function registerStaffChatMessageRoutes(app: FastifyInstance): void {
 	const staffChatAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 	const staffChatPermission = {
 		anyOf: ["communications.read", "patients.read"],

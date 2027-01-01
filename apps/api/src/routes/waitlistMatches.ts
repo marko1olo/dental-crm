@@ -53,7 +53,8 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 		path: "/api/schedule/freed-slots",
 		permission: "schedule.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
@@ -166,7 +167,8 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 		path: "/api/appointments/:appointmentId/waitlist-matches",
 		permission: "schedule.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			try {

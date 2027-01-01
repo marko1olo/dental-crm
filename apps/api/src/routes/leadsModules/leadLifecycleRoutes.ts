@@ -42,10 +42,12 @@ const LEAD_WRITE_PERMISSION = {
 	anyOf: ["patients.write", "schedule.write"],
 } as const;
 const LEAD_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 };
 const LEAD_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 };
 const LEAD_DEDUP_WINDOW_MS = 10 * 60 * 1000;
 

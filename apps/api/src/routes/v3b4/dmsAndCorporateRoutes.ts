@@ -48,7 +48,8 @@ export async function registerDmsAndCorporateRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
 	const clinicalAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	// Разбор документа гарантийного письма ДМС строго ВНЕ PG-транзакции + короткая TX записи

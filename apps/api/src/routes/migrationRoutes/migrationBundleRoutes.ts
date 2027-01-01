@@ -43,7 +43,8 @@ import {
 } from "./migrationTypesAndHelpers.js";
 
 const MIGRATION_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const MIGRATION_WRITE_AUTH_OPTIONS = {

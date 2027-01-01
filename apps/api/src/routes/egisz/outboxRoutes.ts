@@ -18,7 +18,8 @@ import {
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 
 const EGISZ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 export function registerEgiszOutboxRoutes(app: FastifyInstance): void {

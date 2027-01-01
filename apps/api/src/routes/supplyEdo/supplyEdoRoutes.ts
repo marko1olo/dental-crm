@@ -163,7 +163,7 @@ export async function registerSupplyEdoRoutes(
 		method: "GET",
 		path: "/api/supply/procurement/forecast",
 		permission: "inventory.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: procurementForecastQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const data = await computeProcurementForecast(tx, organizationId, {
@@ -201,7 +201,7 @@ export async function registerSupplyEdoRoutes(
 		method: "GET",
 		path: "/api/supply/purchase-orders",
 		permission: "inventory.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: listPurchaseOrdersQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const orders = await tx
@@ -257,7 +257,7 @@ export async function registerSupplyEdoRoutes(
 		method: "GET",
 		path: "/api/supply/suppliers",
 		permission: "inventory.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		handler: async ({ tx, organizationId }) => {
 			const rows = await tx
 				.select()
@@ -359,7 +359,7 @@ export async function registerSupplyEdoRoutes(
 		method: "GET",
 		path: "/api/supply/sku-mappings",
 		permission: "inventory.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: listSkuMappingsQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const rows = await tx

@@ -89,7 +89,8 @@ function validateAndAttachIdempotencyKey(
 }
 
 const scheduleReservationAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 /**

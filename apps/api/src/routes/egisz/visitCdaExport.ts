@@ -24,7 +24,8 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 		path: "/api/egisz/visits/:visitId/cda",
 		permission: "egisz.submit",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		paramsSchema: visitCdaParamsSchema,
 		validationErrorMessage: "Идентификатор приёма должен быть UUID.",

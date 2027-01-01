@@ -47,11 +47,13 @@ function handleStaffChatDirectMutationError(
 }
 
 const STAFF_CHAT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const STAFF_CHAT_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const STAFF_CHAT_PERMISSION = {

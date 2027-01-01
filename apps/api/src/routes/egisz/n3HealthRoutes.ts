@@ -14,7 +14,8 @@ import { maskSecretToken, n3ConfigUpdateBodySchema, resolveN3HealthConfig } from
 export { n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.js";
 
 const N3_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 export const n3ConfigHeadersSchema = z

@@ -18,7 +18,8 @@ import { reconciliationReportCsv } from "../../migration/reconcile.js";
 import { failIfInvalidRunId } from "../migrationRunRoutes/types.js";
 
 const MIGRATION_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const runIdParamsSchema = z.object({ runId: z.string() }).strict();

@@ -51,11 +51,13 @@ const PRICELIST_WRITE_PERMISSION = {
 } as const;
 
 const PRICELIST_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const PRICELIST_WRITE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 	permissionDeniedMessage:
 		"Для изменения прейскуранта и каталога услуг требуются полномочия врача, администратора или руководства клиники.",
 } as const;

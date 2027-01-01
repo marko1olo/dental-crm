@@ -10,7 +10,8 @@ import {
 import { resolveScheduleDateBounds } from "../appointments/appointmentsQueryRoutes.js";
 
 const SCHEDULE_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const SCHEDULE_READ_PERMISSION = {

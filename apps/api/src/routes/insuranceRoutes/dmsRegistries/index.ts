@@ -64,7 +64,8 @@ export async function registerDmsRegistryRoutes(
 		path: "/api/insurance/dms-registries",
 		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		querySchema: listDmsBillingRegistriesQuerySchema,
 		handler: async ({ tx, organizationId, query, reply }) => {
@@ -86,7 +87,8 @@ export async function registerDmsRegistryRoutes(
 		path: "/api/insurance/dms-registries/:registryId",
 		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		paramsSchema: registryIdParamsSchema,
 		querySchema: registryDetailQuerySchema,

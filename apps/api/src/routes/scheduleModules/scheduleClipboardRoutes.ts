@@ -74,7 +74,8 @@ const clipboardPasteSchema = z
  * строгая валидация ресурсов без блокировки интерфейса по Мандату 8e).
  */
 const scheduleClipboardAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 export async function registerScheduleClipboardRoutes(app: FastifyInstance) {

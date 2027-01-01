@@ -461,7 +461,8 @@ async function executeHeartbeatSlotLease(ctx: {
  */
 export async function registerSlotLeaseRoutes(app: FastifyInstance) {
 	const authOptions = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	for (const prefix of ["/api/schedule/leases"] as const) {

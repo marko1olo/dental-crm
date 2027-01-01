@@ -22,7 +22,8 @@ export async function registerCurrencyRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
 	const readAuth = {
-		allowClinicTokenWithoutStaff: true,
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
 	} as const;
 
 	const writeAuth = {

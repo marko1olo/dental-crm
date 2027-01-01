@@ -10,7 +10,8 @@ import { migrationWorkerStatus } from "../../migration/worker.js";
 import { fail, failIfInvalidRunId, runStatusPayload } from "./types.js";
 
 const MIGRATION_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const runIdParamsSchema = z.object({ runId: z.string() }).strict();

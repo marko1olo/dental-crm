@@ -784,6 +784,7 @@ describe("Helium-228 allowAdminSecretBypass Batch 13 regression (PG18)", () => {
 			"/api/settings/v2/resolved",
 			"/api/tasks/presets",
 			"/api/tasks",
+			"/api/schedule/workplaces",
 		]) {
 			const res = await app.inject({
 				method: "GET",
@@ -796,9 +797,16 @@ describe("Helium-228 allowAdminSecretBypass Batch 13 regression (PG18)", () => {
 			assert.equal(res.statusCode, 200, `${url}: expected 200 for active doctor, got ${res.statusCode} (${res.body})`);
 		}
 
+		// Bare clinicToken is rejected on post-login workbench route /api/schedule/workplaces
+		const workplacesBareRes = await app.inject({
+			method: "GET",
+			url: "/api/schedule/workplaces",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.equal(workplacesBareRes.statusCode, 401, workplacesBareRes.body);
+
 		// Clinic bootstrap read (no staff token, valid clinicToken only) still works for non-staff-strict reads
 		for (const url of [
-			"/api/schedule/workplaces",
 			"/api/settings/v2/resolved",
 			"/api/settings/v2/workstations",
 			"/api/system/single-session-enforcements",

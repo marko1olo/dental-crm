@@ -9,7 +9,8 @@ export async function registerLeadSourceAnalyticsRoutes(app: FastifyInstance): P
 		path: "/api/leads/pipeline-metrics",
 		permission: { anyOf: ["patients.read", "schedule.read", "communications.read", "analytics.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId, tx }) => calculateLeadPipelineMetrics(tx, organizationId),
 	});

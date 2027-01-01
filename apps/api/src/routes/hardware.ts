@@ -478,7 +478,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/test-print",
 		permission: { anyOf: ["workstation.write", "settings.write", "clinical.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedBody = testPrintBodySchema.safeParse(request.body);
@@ -624,7 +625,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices",
 		permission: "settings.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -697,7 +699,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices/:id",
 		permission: "settings.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -794,7 +797,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices/:id",
 		permission: "settings.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -834,7 +838,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/devices/sync",
 		permission: "settings.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -969,7 +974,8 @@ export async function registerHardwareRoutes(
 		path: "/api/hardware/self-heal",
 		permission: { anyOf: ["settings.write", "workstation.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 			const parsed = triggerSelfHealRequestSchema.safeParse(request.body ?? {});

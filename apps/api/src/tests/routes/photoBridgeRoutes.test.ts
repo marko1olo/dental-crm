@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -8,6 +9,7 @@ import { attachments, organizations, patients, users } from "../../db/schema.js"
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { UPLOADS_DIR } from "../../routes/fileModules/common.js";
 import { registerPhotoBridgeRoutes, sessionsMap } from "../../routes/photoBridgeRoutes.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -20,15 +22,20 @@ const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 2);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 3);
 const USER_ID = fixtureUuid(NAMESPACE, 4);
+const OTHER_USER_ID = fixtureUuid(NAMESPACE, 5);
 
 describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / PHO-01)", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
+	let staffHeaders: Record<string, string>;
 	let otherOrgHeaders: Record<string, string>;
+	let otherStaffHeaders: Record<string, string>;
 	let createdToken = "";
 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		const doctorSessionId = crypto.randomUUID();
+		const otherDoctorSessionId = crypto.randomUUID();
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -47,6 +54,8 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 					passwordHash: "hash",
 					fullName: "Доктор Ортодонтов",
 					role: "doctor",
+					currentSessionId: doctorSessionId,
+					isActive: true,
 				})
 				.onConflictDoNothing();
 
@@ -72,6 +81,18 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 					name: "Alien Bridge Clinic",
 				})
 				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_USER_ID,
+					organizationId: OTHER_ORG_ID,
+					passwordHash: "hash",
+					fullName: "Доктор Чужой",
+					role: "doctor",
+					currentSessionId: otherDoctorSessionId,
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
 
 		app = Fastify({ logger: false });
@@ -79,10 +100,35 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 		await app.ready();
 
 		const token = signToken({ organizationId: ORG_ID }, TOKEN_SECRET(), 3600);
+		const staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				role: "doctor",
+				sessionId: doctorSessionId,
+			},
+			TOKEN_SECRET(),
+			3600,
+		);
 		clinicHeaders = { "x-dente-clinic-token": token };
+		staffHeaders = { "x-dente-clinic-token": token, "x-dente-staff-token": staffToken };
 
 		const otherToken = signToken({ organizationId: OTHER_ORG_ID }, TOKEN_SECRET(), 3600);
+		const otherStaffToken = signToken(
+			{
+				organizationId: OTHER_ORG_ID,
+				userId: OTHER_USER_ID,
+				role: "doctor",
+				sessionId: otherDoctorSessionId,
+			},
+			TOKEN_SECRET(),
+			3600,
+		);
 		otherOrgHeaders = { "x-dente-clinic-token": otherToken };
+		otherStaffHeaders = {
+			"x-dente-clinic-token": otherToken,
+			"x-dente-staff-token": otherStaffToken,
+		};
 	});
 
 	after(async () => {
@@ -103,24 +149,34 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 		if (createdToken) {
 			sessionsMap.delete(createdToken);
 		}
+		invalidateStaffSessionCache();
 		await app?.close();
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 	});
 
-	it("1. POST /api/photo-bridge/session refuses without clinic authorization token (401)", async () => {
+	it("1. POST /api/photo-bridge/session refuses without clinic/staff authorization token (401)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/photo-bridge/session",
 			payload: { patientId: PATIENT_ID },
 		});
 		assert.equal(res.statusCode, 401);
+
+		const bareClinicRes = await app.inject({
+			method: "POST",
+			url: "/api/photo-bridge/session",
+			headers: clinicHeaders,
+			payload: { patientId: PATIENT_ID },
+		});
+		assert.equal(bareClinicRes.statusCode, 401);
+		assert.equal(bareClinicRes.body.includes("StaffAuthRequired"), true);
 	});
 
 	it("2. POST /api/photo-bridge/session rejects alien organization patient (404 Tenant Isolation)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/photo-bridge/session",
-			headers: otherOrgHeaders,
+			headers: otherStaffHeaders,
 			payload: { patientId: PATIENT_ID },
 		});
 		assert.equal(res.statusCode, 404);
@@ -132,7 +188,7 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/photo-bridge/session",
-			headers: clinicHeaders,
+			headers: staffHeaders,
 			payload: { patientId: PATIENT_ID, presetId: "express_6_slots" },
 		});
 

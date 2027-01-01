@@ -96,7 +96,8 @@ const scheduleShiftsSchema = z
 	.strict();
 
 const SCHEDULE_SHIFT_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const SCHEDULE_SHIFT_READ_AUTH = {

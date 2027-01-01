@@ -23,6 +23,7 @@ import {
 } from "../db/schema.js";
 import { registerScheduleRoutes } from "../routes/schedule.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -37,6 +38,10 @@ const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 10);
+const OWNER_ID = fixtureUuid(NAMESPACE, 11);
+const STORM_USER_IDS = Array.from({ length: 10 }, (_, i) =>
+	fixtureUuid(NAMESPACE, 100 + i),
+);
 const CHAIR_ID = fixtureUuid(NAMESPACE, 30);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 40);
 
@@ -46,7 +51,11 @@ const SECRET_VARIABLE = "DENTE_SCHEDULE_ADMIN_SECRET";
 describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7)", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
+	let ownerStaffToken: string;
+	let doctorStaffToken: string;
+	let stormStaffTokens: string[] = [];
 	let databaseAvailable = true;
+	const ownerSessionId = "session-owner-lease-root";
 	const adminSecret = randomBytes(24).toString("base64url");
 	const savedSecret = process.env[SECRET_VARIABLE];
 
@@ -61,8 +70,37 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		await app.ready();
 
 		clinicToken = signToken(
-			{ organizationId: ORG_ID, role: "owner", scope: "clinic" },
+			{ organizationId: ORG_ID, scope: "clinic" },
 			authTokenSecret(),
+		);
+		ownerStaffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: OWNER_ID,
+				role: "owner",
+				sessionId: ownerSessionId,
+			},
+			authTokenSecret(),
+		);
+		doctorStaffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_ID,
+				role: "doctor",
+				sessionId: "session-other-456",
+			},
+			authTokenSecret(),
+		);
+		stormStaffTokens = STORM_USER_IDS.map((userId, i) =>
+			signToken(
+				{
+					organizationId: ORG_ID,
+					userId,
+					role: "doctor",
+					sessionId: `storm-session-${i}`,
+				},
+				authTokenSecret(),
+			),
 		);
 
 		try {
@@ -96,6 +134,14 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 							currentSessionId: "session-other-456",
 							isActive: true,
 						},
+						{
+							id: OWNER_ID,
+							organizationId: ORG_ID,
+							fullName: "Владелец Слот-Лизов",
+							role: "owner",
+							currentSessionId: ownerSessionId,
+							isActive: true,
+						},
 					])
 					.onConflictDoUpdate({
 						target: users.id,
@@ -104,6 +150,32 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 							isActive: true,
 						},
 					});
+				await tx
+					.update(users)
+					.set({ currentSessionId: ownerSessionId, isActive: true, role: "owner" })
+					.where(eq(users.id, OWNER_ID));
+
+				for (let i = 0; i < STORM_USER_IDS.length; i++) {
+					const stormUserId = STORM_USER_IDS[i];
+					if (!stormUserId) continue;
+					await tx
+						.insert(users)
+						.values({
+							id: stormUserId,
+							organizationId: ORG_ID,
+							fullName: `Врач Шторм ${i}`,
+							role: "doctor",
+							currentSessionId: `storm-session-${i}`,
+							isActive: true,
+						})
+						.onConflictDoUpdate({
+							target: users.id,
+							set: {
+								currentSessionId: `storm-session-${i}`,
+								isActive: true,
+							},
+						});
+				}
 
 				await tx
 					.insert(chairs)
@@ -141,6 +213,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache();
 		await app?.close();
 		if (savedSecret === undefined) delete process.env[SECRET_VARIABLE];
 		else process.env[SECRET_VARIABLE] = savedSecret;
@@ -159,17 +232,20 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		patientId?: string | null;
 		source?: string;
 		durationSeconds?: number;
+		staffToken?: string | undefined;
 	}) {
+		const { staffToken, ...body } = payload;
 		return app.inject({
 			method: "POST",
 			url: "/api/schedule/leases/acquire",
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken ?? ownerStaffToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"idempotency-key": randomUUID(),
 			},
-			payload,
+			payload: body,
 		});
 	}
 
@@ -180,6 +256,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerStaffToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"idempotency-key": randomUUID(),
 			},
@@ -194,6 +271,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerStaffToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"idempotency-key": randomUUID(),
 			},
@@ -208,6 +286,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerStaffToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"idempotency-key": randomUUID(),
 			},
@@ -219,8 +298,27 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		});
 	}
 
-	it("1.1 Successfully acquires slot lease and verifies DB record", async () => {
+	it("1.1 Successfully acquires slot lease and verifies DB record (bare clinic_token rejected with 401)", async () => {
 		assert.ok(databaseAvailable, "База данных недоступна");
+
+		const bareRes = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/acquire",
+			headers: {
+				"content-type": "application/json",
+				"x-dente-clinic-token": clinicToken,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				startsAt: "2029-03-01T10:00:00.000Z",
+				endsAt: "2029-03-01T10:30:00.000Z",
+				chairId: CHAIR_ID,
+				doctorUserId: DOCTOR_ID,
+				holderSessionId: "session-bare",
+				durationSeconds: 90,
+			},
+		});
+		assert.equal(bareRes.statusCode, 401, `Bare clinic_token must be rejected: ${bareRes.body}`);
 
 		const res = await acquireLease({
 			startsAt: "2029-03-01T10:00:00.000Z",
@@ -257,13 +355,14 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 	it("1.2 Conflicting acquire from another session returns 409 SLOT_LEASED", async () => {
 		assert.ok(databaseAvailable, "База данных недоступна");
 
-		// Another session tries to acquire overlapping slot
+		// Another staff user & session tries to acquire overlapping slot
 		const res = await acquireLease({
 			startsAt: "2029-03-01T10:15:00.000Z",
 			endsAt: "2029-03-01T10:45:00.000Z",
 			chairId: CHAIR_ID,
 			doctorUserId: DOCTOR_ID,
 			holderSessionId: "session-beta",
+			staffToken: doctorStaffToken,
 		});
 
 		assert.equal(res.statusCode, 409, `Expected 409 Conflict: ${res.body}`);
@@ -375,6 +474,7 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 				chairId: CHAIR_ID,
 				doctorUserId: DOCTOR_ID,
 				holderSessionId: `storm-session-${i}`,
+				staffToken: stormStaffTokens[i],
 			}),
 		);
 
