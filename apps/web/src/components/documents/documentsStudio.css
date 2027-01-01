@@ -138,28 +138,30 @@
 	transform: scale(0.98);
 }
 
-.dente-btn-secondary {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	height: 38px;
-	min-height: 38px;
-	padding: 0 14px;
-	background: var(--paper, #ffffff);
-	color: var(--ink);
-	font-size: 13px;
-	font-weight: 500;
-	border: 1px solid var(--line, #cbd5e1);
-	border-radius: 10px;
-	cursor: pointer;
-	transition: all 0.15s ease;
-	touch-action: manipulation;
-}
+@layer components {
+	.dente-btn-secondary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 38px;
+		min-height: 38px;
+		padding: 0 14px;
+		background: var(--paper, #ffffff);
+		color: var(--ink);
+		font-size: 13px;
+		font-weight: 500;
+		border: 1px solid var(--line, #cbd5e1);
+		border-radius: 10px;
+		cursor: pointer;
+		transition: all 0.15s ease;
+		touch-action: manipulation;
+	}
 
-.dente-btn-secondary:hover {
-	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--line-strong, #94a3b8);
+	.dente-btn-secondary:hover {
+		background: var(--paper-soft, #f1f5f9);
+		border-color: var(--line-strong, #94a3b8);
+	}
 }
 
 /* ==========================================================================
@@ -276,32 +278,34 @@
 	margin-top: 5px;
 }
 
-.dente-subkind-chip {
-	font-size: 12px;
-	font-weight: 500;
-	padding: 2px 9px;
-	border-radius: 8px;
-	border: 1px solid var(--line, #cbd5e1);
-	background: var(--paper, #ffffff);
-	color: var(--ink);
-	cursor: pointer;
-	min-height: 28px;
-	display: inline-flex;
-	align-items: center;
-}
+@layer components {
+	.dente-subkind-chip {
+		font-size: 12px;
+		font-weight: 500;
+		padding: 2px 9px;
+		border-radius: 8px;
+		border: 1px solid var(--line, #cbd5e1);
+		background: var(--paper, #ffffff);
+		color: var(--ink);
+		cursor: pointer;
+		min-height: 28px;
+		display: inline-flex;
+		align-items: center;
+	}
 
-.dente-subkind-chip.is-active {
-	background: var(--primary-soft);
-	color: var(--primary-text);
-	border-color: var(--primary);
-	font-weight: 600;
-}
+	.dente-subkind-chip.is-active {
+		background: var(--primary-soft);
+		color: var(--primary-text);
+		border-color: var(--primary);
+		font-weight: 600;
+	}
 
-.dark .dente-subkind-chip.is-active,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-subkind-chip.is-active {
-	background: var(--teal-soft);
-	color: var(--primary-text);
-	border-color: var(--primary-text);
+	.dark .dente-subkind-chip.is-active,
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"]) .dente-subkind-chip.is-active {
+		background: var(--teal-soft);
+		color: var(--primary-text);
+		border-color: var(--primary-text);
+	}
 }
 
 .dark .dente-docs-package-card.is-active .dente-docs-package-badge,

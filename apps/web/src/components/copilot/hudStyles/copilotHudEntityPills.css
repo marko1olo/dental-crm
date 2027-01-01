@@ -1,12 +1,14 @@
 /* Interactive Live Entity Pills (Mandate 8l: 1-click removal) */
-.chairside-hud-live-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  flex: 1 1 auto;
-  min-width: 0;
-  scrollbar-width: none;
+@layer components {
+  .chairside-hud-live-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    scrollbar-width: none;
+  }
 }
 
 .chairside-hud-live-pills::-webkit-scrollbar {

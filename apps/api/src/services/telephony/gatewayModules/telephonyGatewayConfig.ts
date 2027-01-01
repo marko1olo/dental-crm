@@ -1,10 +1,19 @@
 import * as net from "node:net";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
+import {
+	clinicEncryptedSecrets,
+	clinicSettingsV2,
+} from "../../../db/schema/settingsV2.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	RF_VPBX_LEGACY_FLAG_SECRET_KEYS,
+	RF_VPBX_WEBHOOK_SECRET_KEYS,
+} from "../providers/rfVpbxFactory.js";
+import type { RfVpbxProviderCode } from "../providers/rfVpbxTypes.js";
 
 export interface TelephonyStructuredLogger {
 	info(obj: unknown, msg?: string): void;
@@ -68,7 +77,7 @@ export interface TelephonyGatewayStatus {
 	readonly organizationId: string;
 	readonly activeMode: TelephonyMode;
 	readonly primaryProvider: "asterisk_local";
-	readonly fallbackProvider: CloudProviderType;
+	readonly fallbackProvider: CloudProviderType | null;
 	readonly localPbxOnline: boolean;
 	readonly localPbxLatencyMs: number;
 	readonly cloudWebhookActive: boolean;
@@ -93,6 +102,17 @@ const forcedFailoverMap = new BoundedTtlMap<string, boolean>({
 	maxEntries: 2000,
 	ttlMs: 60 * 60_000,
 });
+const cloudConfigCache = new BoundedTtlMap<
+	string,
+	{
+		provider: CloudProviderType | null;
+		hasCredentials: boolean;
+		expiresAt: number;
+	}
+>({
+	maxEntries: 2000,
+	ttlMs: 15_000,
+});
 const localPbxStatusCache = new BoundedTtlMap<
 	string,
 	{ online: boolean; latencyMs: number; expiresAt: number }
@@ -100,6 +120,205 @@ const localPbxStatusCache = new BoundedTtlMap<
 	maxEntries: 2000,
 	ttlMs: 60_000,
 });
+
+const TELEPHONY_PROVIDER_SETTING_KEY = "integrations.telephony.provider";
+const TELEPHONY_GENERIC_API_KEY = "integrations.telephony.api_key";
+const RF_VPBX_CODES: readonly RfVpbxProviderCode[] = [
+	"megafon",
+	"beeline",
+	"mts_exolve",
+	"sipuni",
+	"rostelecom",
+];
+const TELEPHONY_CLOUD_SECRET_KEYS: readonly string[] = Array.from(
+	new Set([
+		TELEPHONY_GENERIC_API_KEY,
+		"telephony.mango.api_key",
+		"telephony.zadarma.api_key",
+		"telephony.uis.api_key",
+		...Object.values(RF_VPBX_WEBHOOK_SECRET_KEYS).flat(),
+	]),
+);
+
+function isRfVpbxCode(provider: CloudProviderType): provider is RfVpbxProviderCode {
+	return RF_VPBX_CODES.some((code) => code === provider);
+}
+
+function hasNonEmptyEnv(name: string): boolean {
+	return Boolean(process.env[name]?.trim());
+}
+
+function hasEnvCredentialsForProvider(provider: CloudProviderType): boolean {
+	switch (provider) {
+		case "mango":
+			return (
+				(hasNonEmptyEnv("MANGO_API_KEY") ||
+					hasNonEmptyEnv("MANGO_VPBX_API_KEY")) &&
+				(hasNonEmptyEnv("MANGO_API_SALT") ||
+					hasNonEmptyEnv("TELEPHONY_WEBHOOK_SECRET"))
+			);
+		case "zadarma":
+			return (
+				hasNonEmptyEnv("ZADARMA_API_KEY") &&
+				(hasNonEmptyEnv("ZADARMA_API_SECRET") ||
+					hasNonEmptyEnv("TELEPHONY_WEBHOOK_SECRET"))
+			);
+		case "uis":
+			return (
+				hasNonEmptyEnv("UIS_API_KEY") || hasNonEmptyEnv("COMAGIC_API_KEY")
+			);
+		case "megafon":
+			return (
+				hasNonEmptyEnv("MEGAFON_VPBX_CRM_TOKEN") ||
+				hasNonEmptyEnv("MEGAFON_CRM_TOKEN")
+			);
+		case "beeline":
+			return (
+				hasNonEmptyEnv("BEELINE_OATS_API_TOKEN") ||
+				hasNonEmptyEnv("BEELINE_VPBX_TOKEN")
+			);
+		case "mts_exolve":
+			return (
+				hasNonEmptyEnv("MTS_EXOLVE_API_KEY") ||
+				hasNonEmptyEnv("EXOLVE_API_KEY") ||
+				hasNonEmptyEnv("MTS_EXOLVE_WEBHOOK_SECRET") ||
+				hasNonEmptyEnv("EXOLVE_API_SECRET")
+			);
+		case "sipuni":
+			return (
+				hasNonEmptyEnv("SIPUNI_API_SECRET") && hasNonEmptyEnv("SIPUNI_USER_ID")
+			);
+		case "rostelecom":
+			return (
+				hasNonEmptyEnv("ROSTELECOM_VPBX_SIGN_KEY") &&
+				hasNonEmptyEnv("ROSTELECOM_VPBX_CLIENT_ID")
+			);
+		case "asterisk":
+			return false;
+	}
+}
+
+function resolveEnvCloudProvider(): {
+	readonly provider: CloudProviderType | null;
+	readonly hasCredentials: boolean;
+} {
+	const explicitRaw = parseCloudProvider(process.env.TELEPHONY_PROVIDER);
+	const explicit = explicitRaw === "asterisk" ? null : explicitRaw;
+	if (explicit) {
+		return {
+			provider: explicit,
+			hasCredentials: hasEnvCredentialsForProvider(explicit),
+		};
+	}
+	const candidates: readonly CloudProviderType[] = [
+		"mango",
+		"zadarma",
+		"uis",
+		"megafon",
+		"beeline",
+		"mts_exolve",
+		"sipuni",
+		"rostelecom",
+	];
+	for (const candidate of candidates) {
+		if (hasEnvCredentialsForProvider(candidate)) {
+			return { provider: candidate, hasCredentials: true };
+		}
+	}
+	return { provider: null, hasCredentials: false };
+}
+
+function hasLegacyFlagSecret(
+	flags: Record<string, unknown>,
+	keys: readonly string[],
+): boolean {
+	for (const key of keys) {
+		const val = flags[key];
+		if (typeof val === "string" && val.trim().length > 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function resolveDbCloudProvider(params: {
+	readonly settingRows: readonly {
+		readonly scopeType: string;
+		readonly valueJson: unknown;
+	}[];
+	readonly secretKeys: ReadonlySet<string>;
+	readonly legacyFlags: Record<string, unknown>;
+}): { readonly provider: CloudProviderType | null; readonly hasCredentials: boolean } {
+	let rawProvider: string | undefined;
+	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		for (const row of params.settingRows) {
+			if (row.scopeType === scope && typeof row.valueJson === "string") {
+				rawProvider = row.valueJson;
+			}
+		}
+	}
+	const parsed = parseCloudProvider(rawProvider);
+	const explicitDbProvider = parsed === "asterisk" ? null : parsed;
+
+	if (explicitDbProvider) {
+		if (isRfVpbxCode(explicitDbProvider)) {
+			const hasVault = RF_VPBX_WEBHOOK_SECRET_KEYS[explicitDbProvider].some((k) =>
+				params.secretKeys.has(k),
+			);
+			const hasLegacy = hasLegacyFlagSecret(
+				params.legacyFlags,
+				RF_VPBX_LEGACY_FLAG_SECRET_KEYS[explicitDbProvider],
+			);
+			return {
+				provider: explicitDbProvider,
+				hasCredentials: hasVault || hasLegacy,
+			};
+		}
+		const hasVault =
+			params.secretKeys.has(TELEPHONY_GENERIC_API_KEY) ||
+			params.secretKeys.has(`telephony.${explicitDbProvider}.api_key`);
+		const hasLegacy = hasLegacyFlagSecret(params.legacyFlags, [
+			"telephonyWebhookSecret",
+			`${explicitDbProvider}ApiKey`,
+		]);
+		return {
+			provider: explicitDbProvider,
+			hasCredentials: hasVault || hasLegacy,
+		};
+	}
+
+	// Infer only from provider-specific vault keys or legacy flags (never generic integrations.telephony.api_key).
+	for (const code of RF_VPBX_CODES) {
+		const specificVaultHit = RF_VPBX_WEBHOOK_SECRET_KEYS[code].some(
+			(k) => k.startsWith("telephony.") && params.secretKeys.has(k),
+		);
+		const legacyHit = hasLegacyFlagSecret(
+			params.legacyFlags,
+			RF_VPBX_LEGACY_FLAG_SECRET_KEYS[code].filter(
+				(k) => k !== "telephonyWebhookSecret",
+			),
+		);
+		if (specificVaultHit || legacyHit) {
+			return { provider: code, hasCredentials: true };
+		}
+	}
+	for (const legacyCode of ["mango", "zadarma", "uis"] as const) {
+		if (params.secretKeys.has(`telephony.${legacyCode}.api_key`)) {
+			return { provider: legacyCode, hasCredentials: true };
+		}
+	}
+	return { provider: null, hasCredentials: false };
+}
+
+function buildFallbackReason(
+	cloudProvider: CloudProviderType | null,
+	cloudWebhookActive: boolean,
+): string {
+	if (cloudWebhookActive && cloudProvider) {
+		return `Локальная АТС недоступна. Активен облачный резерв (${cloudProvider}).`;
+	}
+	return "Локальная АТС недоступна, облачная АТС не настроена.";
+}
 
 export function getDefaultAsteriskConfig(): LocalAsteriskPbxConfig {
 	const host = process.env.ASTERISK_HOST || "192.168.1.10";
@@ -126,60 +345,131 @@ export async function evaluateTelephonyGatewayStatus(
 ): Promise<TelephonyGatewayStatus> {
 	const cfg = { ...getDefaultAsteriskConfig(), ...config };
 	const now = new Date().toISOString();
-	const resolvedFallbackProvider: CloudProviderType =
-		parseCloudProvider(process.env.TELEPHONY_PROVIDER) ??
-		(process.env.MANGO_API_KEY || process.env.MANGO_VPBX_API_KEY
-			? "mango"
-			: process.env.ZADARMA_API_KEY
-				? "zadarma"
-				: process.env.UIS_API_KEY || process.env.COMAGIC_API_KEY
-					? "uis"
-					: process.env.MEGAFON_VPBX_CRM_TOKEN || process.env.MEGAFON_CRM_TOKEN
-						? "megafon"
-						: process.env.BEELINE_OATS_API_TOKEN || process.env.BEELINE_VPBX_TOKEN
-							? "beeline"
-							: process.env.MTS_EXOLVE_API_KEY || process.env.EXOLVE_API_KEY
-								? "mts_exolve"
-								: process.env.SIPUNI_API_SECRET
-									? "sipuni"
-									: process.env.ROSTELECOM_VPBX_SIGN_KEY
-										? "rostelecom"
-										: "mango");
+	const envCloud = resolveEnvCloudProvider();
 
 	let isForcedFailover = forcedFailoverMap.get(organizationId);
-	if (isForcedFailover === undefined) {
+	const cachedCloud = cloudConfigCache.get(organizationId);
+	const needsCloudRead = !cachedCloud || Date.now() >= cachedCloud.expiresAt;
+	let dbCloud: { provider: CloudProviderType | null; hasCredentials: boolean } =
+		cachedCloud && !needsCloudRead
+			? {
+					provider: cachedCloud.provider,
+					hasCredentials: cachedCloud.hasCredentials,
+				}
+			: { provider: null, hasCredentials: false };
+
+	if (isForcedFailover === undefined || needsCloudRead) {
 		try {
-			const flags = await withTenantReadCtx(organizationId, async (tx) => {
+			const loaded = await withTenantReadCtx(organizationId, async (tx) => {
 				const orgRows = await tx
 					.select({ flags: organizations.workspaceFeatureFlags })
 					.from(organizations)
 					.where(eq(organizations.id, organizationId))
 					.limit(1);
 				const rawFlags = orgRows[0]?.flags;
-				return isPlainRecord(rawFlags) ? rawFlags : {};
+				const rootFlags = isPlainRecord(rawFlags) ? rawFlags : {};
+				const nestedTelephony = isPlainRecord(rootFlags.telephony)
+					? rootFlags.telephony
+					: isPlainRecord(rootFlags.telephonySettings)
+						? rootFlags.telephonySettings
+						: {};
+				const mergedFlags: Record<string, unknown> = {
+					...nestedTelephony,
+					...rootFlags,
+				};
+
+				const settingRows = needsCloudRead
+					? await tx
+							.select({
+								scopeType: clinicSettingsV2.scopeType,
+								valueJson: clinicSettingsV2.valueJson,
+							})
+							.from(clinicSettingsV2)
+							.where(
+								and(
+									eq(clinicSettingsV2.organizationId, organizationId),
+									eq(clinicSettingsV2.settingKey, TELEPHONY_PROVIDER_SETTING_KEY),
+								),
+							)
+					: [];
+
+				const secretRows = needsCloudRead
+					? await tx
+							.select({ secretKey: clinicEncryptedSecrets.secretKey })
+							.from(clinicEncryptedSecrets)
+							.where(
+								and(
+									eq(clinicEncryptedSecrets.organizationId, organizationId),
+									inArray(clinicEncryptedSecrets.secretKey, [
+										...TELEPHONY_CLOUD_SECRET_KEYS,
+									]),
+									sql`btrim(${clinicEncryptedSecrets.encryptedPayload}) <> ''`,
+								),
+							)
+					: [];
+
+				return {
+					forcedFailover: Boolean(rootFlags.telephonyForcedFailover),
+					settingRows,
+					secretKeys: new Set(secretRows.map((r) => r.secretKey)),
+					legacyFlags: mergedFlags,
+				};
 			});
-			isForcedFailover = Boolean(flags.telephonyForcedFailover);
-			forcedFailoverMap.set(organizationId, isForcedFailover);
+
+			if (isForcedFailover === undefined) {
+				isForcedFailover = loaded.forcedFailover;
+				forcedFailoverMap.set(organizationId, isForcedFailover);
+			}
+			if (needsCloudRead) {
+				dbCloud = resolveDbCloudProvider({
+					settingRows: loaded.settingRows,
+					secretKeys: loaded.secretKeys,
+					legacyFlags: loaded.legacyFlags,
+				});
+				cloudConfigCache.set(organizationId, {
+					provider: dbCloud.provider,
+					hasCredentials: dbCloud.hasCredentials,
+					expiresAt: Date.now() + 15_000,
+				});
+			}
 		} catch (err) {
 			defaultStructuredLogger.warn(
 				{ err: safeLogError(err), organizationId },
-				"[TelephonyGatewayService] Failed to load workspace feature flags for telephony forced failover",
+				"[TelephonyGatewayService] Failed to load telephony config from DB",
 			);
-			isForcedFailover = false;
+			if (isForcedFailover === undefined) {
+				isForcedFailover = false;
+			}
 		}
 	}
+
+	let fallbackProvider: CloudProviderType | null = null;
+	let cloudWebhookActive = false;
+	if (envCloud.provider && envCloud.hasCredentials) {
+		fallbackProvider = envCloud.provider;
+		cloudWebhookActive = true;
+	} else if (dbCloud.provider && dbCloud.hasCredentials) {
+		fallbackProvider = dbCloud.provider;
+		cloudWebhookActive = true;
+	} else if (envCloud.provider) {
+		fallbackProvider = envCloud.provider;
+		cloudWebhookActive = false;
+	} else if (dbCloud.provider) {
+		fallbackProvider = dbCloud.provider;
+		cloudWebhookActive = false;
+	}
+
 	if (isForcedFailover || process.env.PBX_FORCE_OFFLINE === "1") {
 		return {
 			organizationId,
 			activeMode: "cloud_webhooks",
 			primaryProvider: "asterisk_local",
-			fallbackProvider: resolvedFallbackProvider,
+			fallbackProvider,
 			localPbxOnline: false,
 			localPbxLatencyMs: 0,
-			cloudWebhookActive: true,
+			cloudWebhookActive,
 			lastEvaluatedAt: now,
-			fallbackReason:
-				"Local Asterisk PBX unreachable. Seamlessly routed to Cloud Webhook (Mango/Zadarma).",
+			fallbackReason: buildFallbackReason(fallbackProvider, cloudWebhookActive),
 		};
 	}
 
@@ -236,14 +526,14 @@ export async function evaluateTelephonyGatewayStatus(
 		organizationId,
 		activeMode,
 		primaryProvider: "asterisk_local",
-		fallbackProvider: resolvedFallbackProvider,
+		fallbackProvider,
 		localPbxOnline,
 		localPbxLatencyMs: latencyMs,
-		cloudWebhookActive: true,
+		cloudWebhookActive,
 		lastEvaluatedAt: now,
 		fallbackReason: localPbxOnline
 			? null
-			: "Local PBX offline. Cloud webhook failover active.",
+			: buildFallbackReason(fallbackProvider, cloudWebhookActive),
 	};
 }
 
@@ -287,5 +577,6 @@ export function clearLocalPbxCache(): void {
 
 export function clearForcedFailoverCache(): void {
 	forcedFailoverMap.clear();
+	cloudConfigCache.clear();
 	clearLocalPbxCache();
 }

@@ -55,7 +55,7 @@ export function useTelephonyRealtime() {
 				patientId: p.patientId || null,
 				patientName: p.patientName || "Неизвестный номер",
 				callId: p.callId,
-				provider: p.provider || "mango",
+				...(p.provider ? { provider: p.provider } : {}),
 				timestamp: p.timestamp || new Date().toISOString(),
 				status: "ringing",
 				recordingUrl: p.recordingUrl,

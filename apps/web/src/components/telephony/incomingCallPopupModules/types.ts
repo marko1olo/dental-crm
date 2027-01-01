@@ -13,6 +13,9 @@ export interface IncomingCallPopupController extends IncomingCallDataResult {
 	secondaryLine: TelephonyLineSlot;
 	isMuted: boolean;
 	isDndActive: boolean;
+	/** Fastify realtime WebSocket connection state (NOT PBX connectivity). */
+	isRealtimeWsConnected?: boolean | undefined;
+	/** @deprecated Alias for isRealtimeWsConnected (Fastify WS only, NOT PBX connectivity). */
 	isConnected: boolean;
 	isDoctorMode: boolean;
 	suppressCallModal: boolean;

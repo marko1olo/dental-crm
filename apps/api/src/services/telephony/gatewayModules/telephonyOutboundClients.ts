@@ -491,9 +491,19 @@ export async function initiateOutboundCall(params: {
 	const log = params.logger || defaultStructuredLogger;
 	const isDryRun = params.dryRun === true;
 
-	let provider: CloudProviderType =
+	let provider: CloudProviderType | null =
 		params.providerOverride ??
 		(status.localPbxOnline ? "asterisk" : status.fallbackProvider);
+
+	if (!provider) {
+		return {
+			dispatched: false,
+			callId,
+			provider: "none",
+			error:
+				"АТС телефонии не подключена в клинике. Настройте локальный Asterisk или облачную АТС в панели управления.",
+		};
+	}
 
 	if (
 		!params.providerOverride &&

@@ -10,7 +10,7 @@ import { IncomingCallCapsuleBar } from "./IncomingCallCapsuleBar";
 // data-testid="capsule-switch-secondary-line-btn"
 
 function formatProviderBadge(provider?: string): string {
-	if (!provider) return "АТС";
+	if (!provider || provider.toLowerCase() === "unknown") return "АТС";
 	const lower = provider.toLowerCase();
 	if (lower === "mango") return "Mango";
 	if (lower === "sipuni") return "Sipuni";
@@ -24,7 +24,8 @@ function formatProviderBadge(provider?: string): string {
 }
 
 export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): React.JSX.Element {
-	const { activeCall, isCallAnswered, isCallEnded, providerLabel, isConnected, elapsedSeconds, handleAnswerCall, handleReject, handleEndCall, dismissCall, setIsExpanded } = ctrl;
+	const { activeCall, isCallAnswered, isCallEnded, providerLabel, isConnected, isRealtimeWsConnected, elapsedSeconds, handleAnswerCall, handleReject, handleEndCall, dismissCall, setIsExpanded } = ctrl;
+	const wsConnected = isRealtimeWsConnected ?? isConnected;
 	return (
 		<div className="flex items-center justify-between gap-1.5 h-9 min-h-[36px] pb-1 border-b border-[var(--line,#e2e8f0)]">
 			<div className="flex items-center gap-1.5 min-w-0">
@@ -38,7 +39,7 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 				<span className="hidden md:inline-flex text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0 whitespace-nowrap items-center" title={`Провайдер телефонии: ${providerLabel}`}>
 					{formatProviderBadge(activeCall?.provider)}
 				</span>
-				<span className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${isConnected ? "bg-emerald-500" : "bg-amber-400 animate-pulse"}`} title={isConnected ? "Телефония клиники подключена" : "Подключение к телефонии..."} />
+				<span className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${wsConnected ? "bg-emerald-500" : "bg-amber-400 animate-pulse"}`} title={wsConnected ? "Канал уведомлений о звонках активен" : "Подключение к уведомлениям о звонках"} />
 			</div>
 
 			<div className="flex items-center gap-1 shrink-0">

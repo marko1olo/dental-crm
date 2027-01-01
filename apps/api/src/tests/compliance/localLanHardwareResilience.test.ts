@@ -573,9 +573,10 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 		assert.equal(response.statusCode, 404);
 	});
 
-	it("3.2 GET /api/telephony/sip/status checks local PBX health and confirms cloud webhook fallback readiness", async () => {
+	it("3.2 GET /api/telephony/sip/status checks local PBX health and reports honest cloud webhook state", async () => {
 		delete process.env.PBX_FORCE_OFFLINE;
 		process.env.PBX_FORCE_ONLINE = "1";
+		TelephonyGatewayService.clearForcedFailoverCache();
 
 		try {
 			const response = await app.inject({
@@ -592,7 +593,8 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			assert.equal(json.success, true);
 			assert.equal(json.status.activeMode, "local_webrtc_sip");
 			assert.equal(json.status.localPbxOnline, true);
-			assert.equal(json.status.cloudWebhookActive, true);
+			assert.equal(json.status.cloudWebhookActive, false);
+			assert.equal(json.status.fallbackProvider, null);
 		} finally {
 			delete process.env.PBX_FORCE_ONLINE;
 		}

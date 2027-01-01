@@ -59,7 +59,9 @@
 	cursor: pointer; transition: background-color 0.15s ease; white-space: nowrap;
 }
 .rvg-trigger-btn:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
-.rvg-header-dropzone { display: inline-flex; align-items: center; }
+@layer components {
+	.rvg-header-dropzone { display: inline-flex; align-items: center; }
+}
 .rvg-header-dropzone [data-testid="rvg-file-input"] {
 	padding: 0; border-style: solid; border-color: rgba(255, 255, 255, 0.18);
 	background: rgba(255, 255, 255, 0.06); border-radius: 0.5rem; height: 36px; min-height: 36px;

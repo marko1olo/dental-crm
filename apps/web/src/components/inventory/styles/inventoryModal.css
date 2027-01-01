@@ -47,16 +47,18 @@
 	gap: 12px;
 }
 
-.warehouse-inventory-icon-box {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 38px;
-	height: 38px;
-	border-radius: 8px;
-	background: var(--primary);
-	color: var(--primary-fg);
-	flex-shrink: 0;
+@layer components {
+	.warehouse-inventory-icon-box {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		border-radius: 8px;
+		background: var(--primary);
+		color: var(--primary-fg);
+		flex-shrink: 0;
+	}
 }
 
 .warehouse-inventory-title {

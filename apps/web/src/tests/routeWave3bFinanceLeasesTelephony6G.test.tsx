@@ -66,7 +66,10 @@ import {
 import { QuickBookingDrawerFooter } from "../components/schedule/QuickBookingDrawer.js";
 import { buildQuickBookingPayload } from "../components/schedule/quickBookingSubmitPayload.js";
 import { initiateOutboundCall } from "../components/telephony/initiateOutboundCall.js";
-import { TelephonyAndDadataPanel } from "../features/settings-onboarding/sections/integrations/TelephonyAndDadataPanel.js";
+import {
+	TelephonyAndDadataPanel,
+	formatGatewayModeLabel,
+} from "../features/settings-onboarding/sections/integrations/TelephonyAndDadataPanel.js";
 import { IntegrationsOverviewGrid } from "../features/settings-onboarding/sections/integrations/IntegrationsOverviewGrid.js";
 import { resolveSettingsRouteFromHash } from "../utils/routeUtils.js";
 import { useTelephonyStore } from "../store/telephonyStore.js";
@@ -1040,6 +1043,7 @@ describe("Route Wave 3B — Block C: RF VPBX Click-to-Call, Probe & SIP Failover
 						success: true,
 						status: {
 							activeMode: "local_webrtc_sip",
+							fallbackProvider: null,
 							localPbxOnline: true,
 							localPbxLatencyMs: 12,
 							cloudWebhookActive: false,
@@ -1089,6 +1093,27 @@ describe("Route Wave 3B — Block C: RF VPBX Click-to-Call, Probe & SIP Failover
 
 			const status = await fetchTelephonySipStatusApi();
 			assert.equal(status.activeMode, "local_webrtc_sip");
+			assert.equal(status.fallbackProvider, null);
+			assert.equal(
+				formatGatewayModeLabel({
+					activeMode: "cloud_webhooks",
+					fallbackProvider: null,
+					localPbxOnline: false,
+					localPbxLatencyMs: 0,
+					cloudWebhookActive: false,
+				}),
+				"АТС не подключена",
+			);
+			assert.equal(
+				formatGatewayModeLabel({
+					activeMode: "cloud_webhooks",
+					fallbackProvider: "megafon",
+					localPbxOnline: false,
+					localPbxLatencyMs: 0,
+					cloudWebhookActive: true,
+				}),
+				"Облачный резерв активен",
+			);
 
 			const failover = await setTelephonySipFailoverApi(true);
 			assert.equal(failover.failoverActive, true);

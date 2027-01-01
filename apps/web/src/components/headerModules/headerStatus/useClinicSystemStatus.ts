@@ -266,8 +266,9 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			: isOnline
 				? t("nav.ccClinicOnline")
 				: t("nav.ccOfflineMode");
-	const isTelephonyConnected = Boolean(tel.isWsConnected || tel.activeCall);
-	const effectiveAgentState = resolveAgentTelephonyState(tel.agentState, isTelephonyConnected);
+	// Local Fastify realtime WS state (does NOT guarantee physical/cloud PBX connectivity)
+	const isRealtimeWsConnected = Boolean(tel.isWsConnected || tel.activeCall);
+	const effectiveAgentState = resolveAgentTelephonyState(tel.agentState, isRealtimeWsConnected);
 	const agentStateLabel =
 		effectiveAgentState === "online"
 			? t("common.online")
@@ -281,7 +282,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		isOnline, isReconnecting, connectionLabel, syncLatencyMs, isSyncing: isLocalSyncing || isStoreSyncing, lastSyncTime,
 		formattedLastSync, pendingMutationCount, l2PatientSnapshotsCount: l2Status.patientSnapshotsCount,
 		isShiftOpen, shiftNumber, shiftDurationSeconds, formattedShiftTime, activeCall: tel.activeCall,
-		agentState: effectiveAgentState, agentStateLabel, isTelephonyConnected, isFiscalVerified: false, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
+		agentState: effectiveAgentState, agentStateLabel, isTelephonyConnected: isRealtimeWsConnected, isFiscalVerified: false, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
 		handleManualSync, handleToggleShift, setAgentState: tel.setAgentState, switchLine: tel.switchLine, toggleMute: tel.toggleMute,
 	};
 }

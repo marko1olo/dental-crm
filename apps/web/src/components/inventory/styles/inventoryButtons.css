@@ -83,12 +83,14 @@
 	gap: 12px;
 	flex-wrap: wrap;
 }
-.warehouse-inventory-footer-left {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	font-size: 0.8125rem;
-	color: var(--muted, #64748b);
+@layer components {
+	.warehouse-inventory-footer-left {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		font-size: 0.8125rem;
+		color: var(--muted, #64748b);
+	}
 }
 .warehouse-inventory-footer-right {
 	display: flex;

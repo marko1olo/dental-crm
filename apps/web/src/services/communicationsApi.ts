@@ -1267,7 +1267,7 @@ const telephonyGatewayStatusSchema = z
 		organizationId: z.string().optional(),
 		activeMode: z.enum(["local_webrtc_sip", "cloud_webhooks", "hybrid_active_fallback"]),
 		primaryProvider: z.string().optional(),
-		fallbackProvider: z.string().optional(),
+		fallbackProvider: z.string().nullable().optional(),
 		localPbxOnline: z.boolean(),
 		localPbxLatencyMs: z.number(),
 		cloudWebhookActive: z.boolean(),

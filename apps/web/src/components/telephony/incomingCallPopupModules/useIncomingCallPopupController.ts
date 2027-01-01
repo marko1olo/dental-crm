@@ -73,7 +73,7 @@ export function useIncomingCallPopupController(
 	const activeLineId = useTelephonyStore((s) => s.activeLineId);
 	const line1 = useTelephonyStore((s) => s.line1);
 	const line2 = useTelephonyStore((s) => s.line2);
-	const isConnected = useTelephonyStore((s) => s.isWsConnected);
+	const isRealtimeWsConnected = useTelephonyStore((s) => s.isWsConnected);
 	const secondaryLine = activeLineId === 1 ? line2 : line1;
 
 	const ctx = useOptionalAppLogicContext();
@@ -516,7 +516,8 @@ export function useIncomingCallPopupController(
 		secondaryLine,
 		isMuted,
 		isDndActive,
-		isConnected,
+		isRealtimeWsConnected,
+		isConnected: isRealtimeWsConnected,
 		isDoctorMode,
 		suppressCallModal: Boolean(suppressCallModal),
 		isFullScreenStudioActive,

@@ -101,17 +101,19 @@
 	}
 }
 
-.ceph-voice-bar {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 10px;
-	border-radius: 9999px;
-	font-size: 11px;
-	font-weight: 600;
-	background: var(--primary-soft, rgba(13, 148, 136, 0.15));
-	color: var(--primary-text);
-	border: 1px solid var(--primary-muted);
+@layer components {
+	.ceph-voice-bar {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		border-radius: 9999px;
+		font-size: 11px;
+		font-weight: 600;
+		background: var(--primary-soft, rgba(13, 148, 136, 0.15));
+		color: var(--primary-text);
+		border: 1px solid var(--primary-muted);
+	}
 }
 
 /* Cephalometric Radiology Cockpit invariants */

@@ -128,10 +128,34 @@ describe("Telephony Quiet UI Dynamic Island & Header/Footer Render Contracts", (
 
 	it("3. IncomingCallHeaderBar and IncomingCallActionFooter enforce clean header actions and single primary footer CTA", () => {
 		const headerHtml = renderToStaticMarkup(
-			React.createElement(IncomingCallHeaderBar, { ctrl: buildCtrl({ isPopupExpanded: true }) }),
+			React.createElement(IncomingCallHeaderBar, { ctrl: buildCtrl({ isPopupExpanded: true, isRealtimeWsConnected: true }) }),
 		);
 		assert.ok(headerHtml.includes('data-testid="badge-header-answer-btn"'));
 		assert.ok(headerHtml.includes('data-testid="badge-collapse-btn"'));
+		assert.ok(headerHtml.includes("Канал уведомлений о звонках активен"));
+		assert.equal(headerHtml.includes("Телефония клиники подключена"), false);
+		assert.equal(headerHtml.includes("АТС подключена"), false);
+
+		const unknownProviderHtml = renderToStaticMarkup(
+			React.createElement(IncomingCallHeaderBar, {
+				ctrl: buildCtrl({
+					isPopupExpanded: true,
+					isRealtimeWsConnected: false,
+					activeCall: {
+						callId: "quiet-call-unknown",
+						direction: "inbound",
+						phone: "+79005553535",
+						patientName: "Анна Смирнова",
+						provider: "unknown",
+						status: "ringing",
+						callStartedAt: Date.now(),
+					},
+				}),
+			}),
+		);
+		assert.ok(unknownProviderHtml.includes("Подключение к уведомлениям о звонках"));
+		assert.equal(unknownProviderHtml.includes(">Unknown<"), false);
+		assert.ok(unknownProviderHtml.includes(">АТС<"));
 
 		const footerHtml = renderToStaticMarkup(
 			React.createElement(IncomingCallActionFooter, { ctrl: buildCtrl({ isPopupExpanded: true }) }),

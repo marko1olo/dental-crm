@@ -10,41 +10,43 @@
   display: none;
 }
 
-.chairside-capsule-btn-apply,
-.chairside-hud-btn-quick-apply,
-.btn-capsule-apply-scheme {
-  min-height: 28px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background-color: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  font-size: 11.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-  user-select: none;
-  white-space: nowrap;
-}
+@layer components {
+  .chairside-capsule-btn-apply,
+  .chairside-hud-btn-quick-apply,
+  .btn-capsule-apply-scheme {
+    min-height: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background-color: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+    user-select: none;
+    white-space: nowrap;
+  }
 
-.chairside-capsule-btn-apply:hover,
-.chairside-hud-btn-quick-apply:hover,
-.btn-capsule-apply-scheme:hover {
-  background-color: var(--paper-soft);
-  border-color: var(--line);
-  opacity: 0.96;
-}
+  .chairside-capsule-btn-apply:hover,
+  .chairside-hud-btn-quick-apply:hover,
+  .btn-capsule-apply-scheme:hover {
+    background-color: var(--paper-soft);
+    border-color: var(--line);
+    opacity: 0.96;
+  }
 
-.chairside-capsule-btn-apply--applied {
-  background-color: var(--ok-bg);
-  color: var(--ok-fg);
-  border-color: var(--ok-fg);
-  cursor: default;
+  .chairside-capsule-btn-apply--applied {
+    background-color: var(--ok-bg);
+    color: var(--ok-fg);
+    border-color: var(--ok-fg);
+    cursor: default;
+  }
 }
 
 /* Protocol catalog button styling with guaranteed dark-theme contrast */

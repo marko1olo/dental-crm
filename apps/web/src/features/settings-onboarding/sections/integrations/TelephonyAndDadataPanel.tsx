@@ -66,14 +66,16 @@ const RF_VPBX_PROVIDER_OPTIONS: readonly DenteSelectOption[] = [
 
 type SelectedVpbxOption = "none" | RfVpbxProviderCode;
 
-function formatGatewayModeLabel(status: TelephonyGatewayStatusDto): string {
+export function formatGatewayModeLabel(status: TelephonyGatewayStatusDto): string {
 	if (status.activeMode === "local_webrtc_sip") {
 		return "Локальная АТС в сети";
 	}
-	if (status.activeMode === "cloud_webhooks") {
-		return "Облачный резерв активен";
+	if (status.cloudWebhookActive) {
+		return status.activeMode === "cloud_webhooks"
+			? "Облачный резерв активен"
+			: "Гибридный облачный резерв";
 	}
-	return "Гибридный облачный резерв";
+	return "АТС не подключена";
 }
 
 function formatEventTimeRu(iso: string): string {
@@ -757,7 +759,13 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 							/>
 							{gatewayStatus && (
 								<DenteBadge
-									tone={isCloudFailoverActive ? "warning" : "success"}
+									tone={
+										gatewayStatus.localPbxOnline
+											? "success"
+											: gatewayStatus.cloudWebhookActive
+												? "warning"
+												: "neutral"
+									}
 									className="shrink-0 self-start sm:self-center"
 								>
 									{formatGatewayModeLabel(gatewayStatus)}

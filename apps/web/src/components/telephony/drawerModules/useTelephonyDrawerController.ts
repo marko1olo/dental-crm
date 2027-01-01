@@ -45,7 +45,7 @@ export function useTelephonyDrawerController(
 	const activeCall = typeof window === "undefined"
 		? useTelephonyStore.getState().activeCall
 		: activeCallHook;
-	const isConnected = useTelephonyStore((s) => s.isWsConnected);
+	const isRealtimeWsConnected = useTelephonyStore((s) => s.isWsConnected);
 	const callHistory = useTelephonyStore((s) => s.callHistory);
 	const startCallTransfer = useTelephonyStore((s) => s.startCallTransfer);
 	const recordCallOutcome = useTelephonyStore((s) => s.recordCallOutcome);
@@ -101,7 +101,7 @@ export function useTelephonyDrawerController(
 
 	return {
 		isDrawerOpen, handleClose, currentCall, hasPrimaryModal, isFullScreenStudioActive,
-		dashboard, isConnected, callHistory, activeTab, setActiveTab, activeFilter, setActiveFilter,
+		dashboard, isRealtimeWsConnected, callHistory, activeTab, setActiveTab, activeFilter, setActiveFilter,
 		showQuickBooking, setShowQuickBooking, showTransferPanel, setShowTransferPanel,
 		transferType, setTransferType, showOutcomePanel, setShowOutcomePanel,
 		newPatientNameInput: bookingActions.newPatientNameInput,
