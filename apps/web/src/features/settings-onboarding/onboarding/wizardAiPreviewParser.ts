@@ -98,18 +98,26 @@ export interface ParsedAiLaunchPrompt {
 	readonly workEndHour: number;
 	readonly specialties: ClinicSpecialtyFilter[];
 	readonly staff: WizardStaffInviteDraft[];
+	readonly plannedDoctorsCount: number;
+	readonly plannedHasAdministrator: boolean;
+	readonly parsedFromLocalText: true;
 	readonly aiPreviewRequest: OnboardingV2AiPreviewBody;
 }
 
 const CITY_TIMEZONE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
-	[/самар|тольятти|казан|ижевск/i, "Europe/Samara"],
 	[/калининград/i, "Europe/Kaliningrad"],
-	[/екатеринбург|тюмен|челябинск|перм|уф[ае]/i, "Asia/Yekaterinburg"],
-	[/омск/i, "Asia/Omsk"],
-	[/новосибирск|красноярск|томск/i, "Asia/Krasnoyarsk"],
-	[/иркутск/i, "Asia/Irkutsk"],
+	[/самар|тольятти|ижевск|ульяновск|саратов|астрахан/i, "Europe/Samara"],
+	[/екатеринбург|тюмен|челябинск|перм|(?<![а-яё])уф(?:а|е|ы|у)(?![а-яё])|сургут|нижневартовск|магнитогорск|курган|оренбург/i, "Asia/Yekaterinburg"],
+	[/(?<![а-яё])омск/i, "Asia/Omsk"],
+	[/новосибирск/i, "Asia/Novosibirsk"],
+	[/томск/i, "Asia/Tomsk"],
+	[/красноярск|кемеров|барнаул|новокузнецк/i, "Asia/Krasnoyarsk"],
+	[/иркутск|улан-удэ/i, "Asia/Irkutsk"],
+	[/якутск|благовещенск|чита/i, "Asia/Yakutsk"],
 	[/владивосток|хабаровск/i, "Asia/Vladivostok"],
-	[/москв|петербург|спб|питер/i, "Europe/Moscow"],
+	[/магадан|южно-сахалинск/i, "Asia/Magadan"],
+	[/петропавловск-камчатск|камчат/i, "Asia/Kamchatka"],
+	[/казан|татарстан|набережные челны|чебоксар|йошкар-ол|москв|петербург|спб|питер|сочи|краснодар|ростов|воронеж|нижний новгород|ярославл|тула|рязан|калуга|твер|смоленск|брянск|курск|белгород|орел|орёл|липецк|тамбов|архангельск|мурманск|петрозаводск|великий новгород|псков|вологда|кострома|иванов|владимир|ставропол|махачкал|грозн|владикавказ|нальчик|симферопол|севастопол/i, "Europe/Moscow"],
 ];
 
 function extractClinicName(prompt: string): string {
@@ -119,10 +127,14 @@ function extractClinicName(prompt: string): string {
 		/(?:клиника|кабинет|центр|стоматология)\s+([А-ЯЁA-Z][А-ЯЁA-Zа-яёa-z0-9\s-]{1,40}?)(?=\s+(?:в\s+|инн|,|$))/i,
 	);
 	if (afterClinic?.[1]) return afterClinic[1].trim();
-	return "Стоматологическая клиника";
+	return "";
 }
 
-function extractDoctorsFromPrompt(prompt: string): WizardStaffInviteDraft[] {
+function extractDoctorsFromPrompt(prompt: string): {
+	readonly staff: WizardStaffInviteDraft[];
+	readonly plannedDoctorsCount: number;
+	readonly plannedHasAdministrator: boolean;
+} {
 	const staff: WizardStaffInviteDraft[] = [];
 	const docMatches = prompt.matchAll(
 		/(?:врач[иа]?|доктор)\s+([А-ЯЁ][а-яё]+(?:\s+[А-ЯЁ][а-яё]+)?)(?:\s+(терапевт|хирург|ортопед|ортодонт|гигиенист))?/gi,
@@ -168,32 +180,15 @@ function extractDoctorsFromPrompt(prompt: string): WizardStaffInviteDraft[] {
 		});
 	}
 
-	if (!staff.some((m) => m.role === "doctor")) {
-		const countMatch = prompt.match(/(\d{1,2})\s*врач/i);
-		const docCount = countMatch?.[1] ? Math.max(0, Math.min(20, Number(countMatch[1]))) : 0;
-		for (let i = 1; i <= docCount; i += 1) {
-			staff.push({
-				id: `ai-staff-${index++}`,
-				fullName: docCount === 1 ? "Врач-стоматолог" : `Врач-стоматолог ${i}`,
-				role: "doctor",
-				specialty: "therapist",
-				phone: "",
-				email: "",
-			});
-		}
-	}
+	const namedDoctorsCount = staff.filter((m) => m.role === "doctor").length;
+	const countMatch = prompt.match(/(\d{1,2})\s*врач/i);
+	const parsedDoctorsCount = countMatch?.[1] ? Math.max(0, Math.min(20, Number(countMatch[1]))) : 0;
+	const plannedDoctorsCount = Math.max(namedDoctorsCount, parsedDoctorsCount);
+	const plannedHasAdministrator =
+		staff.some((m) => m.role === "administrator") ||
+		/(?:^|[^а-яё])администратор/i.test(prompt);
 
-	if (!staff.some((m) => m.role === "administrator") && /(?:^|[^а-яё])администратор/i.test(prompt)) {
-		staff.push({
-			id: `ai-staff-${index++}`,
-			fullName: "Администратор стойки",
-			role: "administrator",
-			specialty: "universal",
-			phone: "",
-			email: "",
-		});
-	}
-	return staff;
+	return { staff, plannedDoctorsCount, plannedHasAdministrator };
 }
 
 export function parseClinicLaunchPrompt(rawPrompt: string): ParsedAiLaunchPrompt {
@@ -238,7 +233,7 @@ export function parseClinicLaunchPrompt(rawPrompt: string): ParsedAiLaunchPrompt
 	}
 
 	const clinicName = extractClinicName(prompt);
-	const staff = extractDoctorsFromPrompt(prompt);
+	const { staff, plannedDoctorsCount, plannedHasAdministrator } = extractDoctorsFromPrompt(prompt);
 	const selectedServices = buildInitialEditableServices(specialties)
 		.filter((s) => s.selected)
 		.map((s) => s.code);
@@ -257,8 +252,11 @@ export function parseClinicLaunchPrompt(rawPrompt: string): ParsedAiLaunchPrompt
 		workEndHour,
 		specialties,
 		staff,
+		plannedDoctorsCount,
+		plannedHasAdministrator,
+		parsedFromLocalText: true,
 		aiPreviewRequest: {
-			clinicName,
+			...(clinicName ? { clinicName } : {}),
 			timezone,
 			chairsCount,
 			chairs,

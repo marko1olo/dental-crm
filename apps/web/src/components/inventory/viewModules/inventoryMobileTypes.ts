@@ -84,6 +84,8 @@ export interface InventoryViewMobileLayoutProps {
 	readonly onOpenShiftDeduction?: (() => void) | undefined;
 	readonly onOpenSupply?: (() => void) | undefined;
 	readonly onOpenStorno?: (() => void) | undefined;
+	readonly isStornoPickerOpen?: boolean | undefined;
+	readonly setIsStornoPickerOpen?: ((open: boolean) => void) | undefined;
 	readonly adjustingItem?: InventoryItem | null | undefined;
 	readonly setAdjustingItem?: ((it: InventoryItem | null) => void) | undefined;
 	readonly adjustType?: InventoryStockAdjustMode | undefined;
@@ -141,7 +143,7 @@ export async function mobileReceiveItem(
 		itemId,
 		{
 			adjustment: qty || 1,
-			allowOverdraft: true,
+			allowOverdraft: false,
 			...(lotNumber !== undefined ? { lotNumber } : {}),
 			...(expDate !== undefined ? { expirationDate: expDate } : {}),
 		},

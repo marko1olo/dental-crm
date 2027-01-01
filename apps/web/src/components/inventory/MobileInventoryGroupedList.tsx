@@ -1,6 +1,10 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import {
+	extractCleanServerErrorMessage,
+	readApiErrorPayload,
+} from "../../lib/apiResponseHandler.js";
 import { adjustInventoryStockRawApi } from "../../services/inventoryApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -30,33 +34,50 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onOpenStorno, onRefresh, loadError, onRetry } = props;
 	const logic = useMobileInventoryLogic(items, organizationId, searchQuery, selectedCategory, onQuickDeduct, onReceiveItem, onRefresh, getHeaders);
 	const isInitialLoadError = Boolean(loadError && items.length === 0);
+	const [inboundError, setInboundError] = useState<string | null>(null);
+	const [listHeightPx, setListHeightPx] = useState<number>(() =>
+		typeof window !== "undefined"
+			? Math.max(280, Math.min(720, Math.round(window.innerHeight - 280)))
+			: 420,
+	);
 
-	const handleSubmitInbound = async (e: React.FormEvent) => {
-		e.preventDefault();
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const updateHeight = () => {
+			setListHeightPx(Math.max(280, Math.min(720, Math.round(window.innerHeight - 280))));
+		};
+		updateHeight();
+		window.addEventListener("resize", updateHeight);
+		return () => window.removeEventListener("resize", updateHeight);
+	}, []);
+
+	const submitInboundRequest = useCallback(async () => {
 		if (!logic.drawerTargetItem) {
 			showToast("Выберите материал для пополнения склада", "warning");
 			return;
 		}
 		if (logic.drawerQuantity <= 0) {
-			showToast("Укажите количество для оприходования", "warning");
+			showToast("Укажите количество для добавления на склад", "warning");
 			return;
 		}
+		setInboundError(null);
 		logic.setIsSubmittingInbound(true);
 		logic.triggerHaptic();
 		try {
 			if (onReceiveItem) {
 				await onReceiveItem(logic.drawerTargetItem, logic.drawerQuantity, logic.drawerLotNumber, logic.drawerExpDate);
-				showToast(`Оприходовано ${logic.drawerQuantity} ед. «${logic.drawerTargetItem.name}» на склад`, "success");
+				showToast(`Добавлено на склад: ${logic.drawerQuantity} ед. «${logic.drawerTargetItem.name}»`, "success");
+				logic.setIsInboundDrawerOpen(false);
 			} else {
 				const res = await adjustInventoryStockRawApi(
 					organizationId,
 					logic.drawerTargetItem.id,
 					{
 						adjustment: logic.drawerQuantity,
-						allowOverdraft: true,
+						allowOverdraft: false,
 						lotNumber: logic.drawerLotNumber,
 						expirationDate: logic.drawerExpDate,
-						reason: "Оприходование партии в мобильном интерфейсе",
+						reason: "Добавление партии в мобильном интерфейсе",
 					},
 					{
 						headers: getHeaders ? getHeaders({ "Content-Type": "application/json" }) : undefined,
@@ -64,22 +85,38 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 					},
 				);
 				if (res.ok) {
-					showToast(`Оприходовано +${logic.drawerQuantity} ед. «${logic.drawerTargetItem.name}»`, "success");
+					showToast(`Добавлено на склад: +${logic.drawerQuantity} ед. «${logic.drawerTargetItem.name}»`, "success");
+					logic.setIsInboundDrawerOpen(false);
 					if (onRefresh) onRefresh();
 				} else {
-					showToast("Ошибка сохранения партии на складе", "error");
+					const payload = await readApiErrorPayload(res);
+					const msg = extractCleanServerErrorMessage(
+						payload,
+						"Не удалось добавить партию на склад. Введённые поля сохранены — нажмите «Повторить».",
+					);
+					setInboundError(msg);
+					showToast(msg, "error");
 				}
 			}
-			logic.setIsInboundDrawerOpen(false);
 		} catch (err) {
-			clientLogger.warn("Сбой сети при оприходовании партии на склад", err, {
+			clientLogger.warn("Сбой сети при добавлении партии на склад", err, {
 				module: "MobileInventoryGroupedList",
 				organizationId,
 			});
-			showToast("Сбой сети при оприходовании партии", "error");
+			const msg =
+				err instanceof Error && err.message.trim()
+					? `Не удалось добавить партию: ${err.message}. Введённые поля сохранены.`
+					: "Нет связи с сервером — партия не добавлена, введённые поля сохранены.";
+			setInboundError(msg);
+			showToast(msg, "error");
 		} finally {
 			logic.setIsSubmittingInbound(false);
 		}
+	}, [getHeaders, logic, onReceiveItem, onRefresh, organizationId]);
+
+	const handleSubmitInbound = (e: React.FormEvent) => {
+		e.preventDefault();
+		void submitInboundRequest();
 	};
 
 	return (
@@ -161,7 +198,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				<DenteVirtualList
 					items={logic.displayItems}
 					itemHeightPx={104}
-					containerHeightPx={560}
+					containerHeightPx={listHeightPx}
 					overscan={3}
 					getItemKey={(item) => item.id}
 					className="mobile-inventory-grouped-inset shrink-0"
@@ -189,13 +226,19 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 			)}
 
 			<MobileInventoryInboundDrawer
-				isOpen={logic.isInboundDrawerOpen} onClose={() => logic.setIsInboundDrawerOpen(false)}
+				isOpen={logic.isInboundDrawerOpen}
+				onClose={() => {
+					setInboundError(null);
+					logic.setIsInboundDrawerOpen(false);
+				}}
 				drawerTargetItem={logic.drawerTargetItem} items={items}
 				drawerQuantity={logic.drawerQuantity} setDrawerQuantity={logic.setDrawerQuantity}
 				drawerLotNumber={logic.drawerLotNumber} setDrawerLotNumber={logic.setDrawerLotNumber}
 				drawerExpDate={logic.drawerExpDate} setDrawerExpDate={logic.setDrawerExpDate}
 				onSelectTargetItem={(found) => { logic.setDrawerTargetItem(found); logic.setDrawerCustomName(found.name); }}
 				onSubmitInbound={handleSubmitInbound} isSubmittingInbound={logic.isSubmittingInbound}
+				inboundError={inboundError}
+				onRetryInbound={() => void submitInboundRequest()}
 				onOpenInboundInvoice={onOpenInboundInvoice} triggerHaptic={logic.triggerHaptic}
 			/>
 		</div>

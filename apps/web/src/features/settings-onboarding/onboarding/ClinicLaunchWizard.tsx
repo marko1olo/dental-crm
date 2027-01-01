@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	DEFAULT_SCHEDULE_DRAFT,
+	STARTER_15_ESSENTIAL_DENTAL_SERVICES,
+	generateUuidV7,
 	type ClinicPublicLookupResponse,
 	type OnboardingV2CompleteBody,
 } from "@dental/shared";
 import { CLINIC_MATERIAL_STACK_SETTING_KEY } from "@dental/shared/settings";
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -120,6 +124,96 @@ function buildDefaultChairsForScale(mode: LaunchScaleMode): WizardChairDraft[] {
 	];
 }
 
+const PRESERVED_CORE_SERVICE_CODES = new Set<string>(
+	STARTER_15_ESSENTIAL_DENTAL_SERVICES.filter(
+		(svc) => svc.category === "consultation" || svc.category === "imaging",
+	).map((svc) => svc.code),
+);
+
+export function toggleSpecialtyPreservingManualServices(
+	prevServices: readonly WizardEditableService[],
+	spec: ClinicSpecialtyFilter,
+	wasSelected: boolean,
+): WizardEditableService[] {
+	return prevServices.map((svc) => {
+		if (PRESERVED_CORE_SERVICE_CODES.has(svc.code) || svc.category === "consultation") {
+			return svc.selected ? svc : { ...svc, selected: true };
+		}
+		if (svc.category !== spec) {
+			return svc;
+		}
+		return { ...svc, selected: !wasSelected };
+	});
+}
+
+export function buildClinicLaunchSchedulePayload(schedule: WizardScheduleDraft): {
+	readonly workdayStart: string;
+	readonly workdayEnd: string;
+	readonly workingDays: number[];
+	readonly defaultVisitMinutes: number;
+} {
+	return {
+		workdayStart: schedule.workdayStart,
+		workdayEnd: schedule.workdayEnd,
+		workingDays: [...schedule.workingDays],
+		defaultVisitMinutes: schedule.defaultVisitMinutes,
+	};
+}
+
+export function shouldRedirectQuickStartToSetupInit(staffToken: string | null | undefined): boolean {
+	return !staffToken || !staffToken.trim();
+}
+
+export function buildClinicLaunchCompletePayload(params: {
+	readonly scaleMode: LaunchScaleMode;
+	readonly profile: WizardProfileDraft;
+	readonly chairs: readonly WizardChairDraft[];
+	readonly services: readonly WizardEditableService[];
+	readonly staff: readonly WizardStaffInviteDraft[];
+	readonly fallbackClinicName?: string | undefined;
+}): OnboardingV2CompleteBody {
+	const clinicName =
+		params.profile.name.trim() ||
+		params.fallbackClinicName?.trim() ||
+		resolveDefaultClinicName(params.scaleMode);
+	const selectedServicesList = params.services
+		.filter((s) => s.selected)
+		.map((s) => ({
+			code: s.code,
+			title: s.title,
+			category: s.category,
+			specialty: s.specialty,
+			basePriceKopecks: s.basePriceKopecks,
+			durationMinutes: s.durationMinutes,
+		}));
+
+	return {
+		profile: {
+			name: clinicName,
+			...(params.profile.legalName.trim() ? { legalName: params.profile.legalName.trim() } : {}),
+			...(params.profile.inn.trim() ? { inn: params.profile.inn.replace(/\D/g, "") } : {}),
+			...(params.profile.kpp.trim() ? { kpp: params.profile.kpp.replace(/\D/g, "") } : {}),
+			...(params.profile.ogrn.trim() ? { ogrn: params.profile.ogrn.replace(/\D/g, "") } : {}),
+			phone: params.profile.phone.trim(),
+			...(params.profile.address.trim() ? { address: params.profile.address.trim() } : {}),
+			timezone: params.profile.timezone || DEFAULT_CLINIC_TIMEZONE,
+		},
+		mode: params.scaleMode,
+		chairs: params.chairs.map((c) => ({
+			name: c.name.trim() || "Кабинет 1",
+			...(c.roomNumber.trim() ? { roomNumber: c.roomNumber.trim() } : {}),
+		})),
+		selectedServices: selectedServicesList,
+		staff: params.staff.map((member) => ({
+			fullName: member.fullName,
+			role: member.role,
+			specialty: member.specialty,
+			...(member.phone.trim() ? { phone: member.phone.trim() } : {}),
+			...(member.email.trim() ? { email: member.email.trim() } : {}),
+		})),
+	};
+}
+
 export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	open = true,
 	onClose,
@@ -178,6 +272,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	const [isRunningSetupInit, setIsRunningSetupInit] = useState(false);
 	const [setupInitError, setSetupInitError] = useState<string | null>(null);
 	const [setupInitDoneOrgId, setSetupInitDoneOrgId] = useState<string | null>(null);
+	const [autoOpenSetupInit, setAutoOpenSetupInit] = useState(false);
 
 	const queryClient = useSafeClinicQueryClient();
 	const aiPreviewMutation = useOnboardingAiPreviewMutation();
@@ -263,15 +358,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			? selectedSpecialties.filter((s) => s !== spec)
 			: [...selectedSpecialties, spec];
 		setSelectedSpecialties(nextSpecs);
-		const nextSpecSet = new Set<string>(nextSpecs);
-		setServices((prev) =>
-			prev.map((svc) => ({
-				...svc,
-				selected:
-					svc.category === "consultation" ||
-					nextSpecSet.has(svc.category),
-			})),
-		);
+		setServices((prev) => toggleSpecialtyPreservingManualServices(prev, spec, exists));
 	};
 
 	const handleLookupByInn = async () => {
@@ -371,43 +458,13 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 
 	const buildCompletePayload = (overrideScale?: LaunchScaleMode): OnboardingV2CompleteBody => {
 		const effectiveMode = overrideScale ?? scaleMode;
-		const clinicName = profile.name.trim() || resolveDefaultClinicName(effectiveMode);
-		const selectedServicesList = services
-			.filter((s) => s.selected)
-			.map((s) => ({
-				code: s.code,
-				title: s.title,
-				category: s.category,
-				specialty: s.specialty,
-				basePriceKopecks: s.basePriceKopecks,
-				durationMinutes: s.durationMinutes,
-			}));
-
-		return {
-			profile: {
-				name: clinicName,
-				...(profile.legalName.trim() ? { legalName: profile.legalName.trim() } : {}),
-				...(profile.inn.trim() ? { inn: profile.inn.replace(/\D/g, "") } : {}),
-				...(profile.kpp.trim() ? { kpp: profile.kpp.replace(/\D/g, "") } : {}),
-				...(profile.ogrn.trim() ? { ogrn: profile.ogrn.replace(/\D/g, "") } : {}),
-				phone: profile.phone.trim(),
-				...(profile.address.trim() ? { address: profile.address.trim() } : {}),
-				timezone: profile.timezone || DEFAULT_CLINIC_TIMEZONE,
-			},
-			mode: effectiveMode,
-			chairs: chairs.map((c) => ({
-				name: c.name.trim() || "Кабинет 1",
-				...(c.roomNumber.trim() ? { roomNumber: c.roomNumber.trim() } : {}),
-			})),
-			selectedServices: selectedServicesList,
-			staff: staff.map((member) => ({
-				fullName: member.fullName,
-				role: member.role,
-				specialty: member.specialty,
-				...(member.phone.trim() ? { phone: member.phone.trim() } : {}),
-				...(member.email.trim() ? { email: member.email.trim() } : {}),
-			})),
-		};
+		return buildClinicLaunchCompletePayload({
+			scaleMode: effectiveMode,
+			profile,
+			chairs,
+			services,
+			staff,
+		});
 	};
 
 	const handleRunInitialClinicSetup = async () => {
@@ -472,7 +529,54 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 				...(payload.profile.phone ? { phone: payload.profile.phone } : {}),
 				...(payload.profile.address ? { address: payload.profile.address } : {}),
 				timezone: payload.profile.timezone || prev.timezone,
+				workdayStart: schedule.workdayStart,
+				workdayEnd: schedule.workdayEnd,
+				workingDays: [...schedule.workingDays],
+				defaultVisitMinutes: String(schedule.defaultVisitMinutes),
 			}));
+
+			// packages/shared/dist/settings/onboardingContracts.js uses .strict() without `schedule`.
+			// Persist schedule via existing POST /api/onboarding/complete endpoint with resolved mode & chairs.
+			const schedulePayload = buildClinicLaunchSchedulePayload(schedule);
+			try {
+				const schedRes = await fetch("/api/onboarding/complete", {
+					method: "POST",
+					headers: denteClinicalMutationHeaders({
+						"Content-Type": "application/json",
+						"Idempotency-Key": generateUuidV7(),
+					}),
+					body: JSON.stringify({
+						preset: result.mode,
+						chairs: payload.chairs.map((c) => ({ name: c.name })),
+						schedule: schedulePayload,
+					}),
+				});
+				if (!schedRes.ok) {
+					const schedMsg = await readApiErrorMessage(schedRes, "Не удалось сохранить график работы клиники.");
+					clientLogger.warn("[ClinicLaunchWizard] Schedule persistence failed after onboarding v2", {
+						status: schedRes.status,
+						message: schedMsg,
+					});
+					showToast(
+						"Клиника запущена, но график работы не сохранился. Проверьте часы работы в Настройках.",
+						"warning",
+						6000,
+					);
+				} else {
+					await queryClient.invalidateQueries({
+						queryKey: clinicQueryKeys.settings.all(resolveActiveClinicQueryOrgId()),
+					});
+				}
+			} catch (schedErr: unknown) {
+				clientLogger.warn("[ClinicLaunchWizard] Network error persisting schedule after onboarding v2", schedErr, {
+					module: "ClinicLaunchWizard",
+				});
+				showToast(
+					"Клиника запущена, но график работы не сохранился. Проверьте часы работы в Настройках.",
+					"warning",
+					6000,
+				);
+			}
 
 			showToast("Клиника готова к работе", "success", 3500);
 			if (hasAnyMaterialStackDraftValue(materialStackDraft)) {
@@ -725,7 +829,18 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					isApplyingAi={completeMutation.isPending}
 					onStartStepByStep={() => setScreen("step1_profile")}
 					onOpenOmniMigrator={handleOpenOmniMigrator}
-					onQuickInstantStart={() => void handleCompleteSubmit("solo_doctor", true)}
+					onQuickInstantStart={() => {
+						const staffToken = safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY);
+						if (shouldRedirectQuickStartToSetupInit(staffToken)) {
+							setAutoOpenSetupInit(true);
+							setSetupInitError(
+								"Для быстрого запуска нужен вход сотрудника. Если клиника новая, создайте учётную запись ниже.",
+							);
+							setScreen("step3_team");
+							return;
+						}
+						void handleCompleteSubmit("solo_doctor", true);
+					}}
 					isQuickStarting={completeMutation.isPending}
 					detectedLegacyCrmName={detectedLegacyCrmName}
 					activeTopologyLabel={getTopologyModeLabel(savedTopologyMode)}
@@ -821,6 +936,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					isRunningSetupInit={isRunningSetupInit}
 					setupInitError={setupInitError}
 					setupInitCompleted={Boolean(setupInitDoneOrgId)}
+					defaultShowSetupInit={autoOpenSetupInit}
 					onRunInitialClinicSetup={() => void handleRunInitialClinicSetup()}
 					materialStackDraft={materialStackDraft}
 					onChangeMaterialStackField={(key: ClinicMaterialStackFieldKey, value: string) =>

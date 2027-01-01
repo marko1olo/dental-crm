@@ -23,6 +23,7 @@ import {
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
+	scanOneChairConflatedWithSoloDoctor,
 	scanTenantMutationReturns4xxOrCatches,
 	scanUnboundedHotTableSelect,
 	scanUnboundedModuleCache,
@@ -1343,4 +1344,28 @@ test("Guard-Hardener V31: tenant_mutation_returns_4xx_or_catches catches catch->
 	assert.match(cleanHits[0].snippet, /NoReason/);
 	assert.deepEqual(scanTenantMutationReturns4xxOrCatches("apps/api/src/routes/__tests__/bad.test.ts", badSrc), []);
 	assert.deepEqual(scanTenantMutationReturns4xxOrCatches("apps/api/src/core/routeFactories.ts", badSrc), []);
+});
+
+test("Guard-Hardener TOP-2: scanOneChairConflatedWithSoloDoctor catches RBAC conflation and ignores UI scale badges/allow comments", () => {
+	const bad = `
+		export function canRead(role: string, clinicMode: string, isSoloDoctor: boolean) {
+			const a = role === "doctor" && (clinicMode === "solo_doctor" || clinicMode === "one_chair");
+			const b = role === "doctor" && (isSoloDoctor || clinicMode === "one_chair");
+			const c = clinicMode !== "solo_doctor" && clinicMode !== "one_chair";
+			return a || b || c;
+		}
+	`;
+	const hits = scanOneChairConflatedWithSoloDoctor("apps/web/src/components/analytics/ExecutiveDashboard.tsx", bad);
+	assert.equal(hits.length, 3, `Expected 3 hits, got ${JSON.stringify(hits)}`);
+
+	const allowed = `
+		export function safe(clinicMode: string) {
+			// dente-allow-one-chair-scale: pure UI badge label
+			const isCompactScale = clinicMode === "solo_doctor" || clinicMode === "one_chair";
+			return isCompactScale && clinicMode === "solo_doctor";
+		}
+	`;
+	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/web/src/components/analytics/ExecutiveDashboard.tsx", allowed), []);
+	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/web/src/components/demo/DemoModeBanner.tsx", bad), []);
+	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/api/src/routes/__tests__/foo.test.ts", bad), []);
 });

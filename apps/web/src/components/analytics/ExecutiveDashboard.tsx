@@ -147,7 +147,7 @@ export function resolveExecutiveDashboardVisibility(params: {
 		canViewAllDoctorPayrolls(params.selectedWorkspaceRole);
 	const showFinancialTab =
 		canViewFinancialReports(params.selectedWorkspaceRole) ||
-		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
+		(params.selectedWorkspaceRole === "doctor" && isSoloDoctor);
 	const showChairsTab = showFinancialTab && (!isSoloDoctor || params.hasMultipleChairs);
 	const showRebookingTab = showFinancialTab;
 	const showFraudAuditTab = canAccessFraudAudit(params.selectedWorkspaceRole, isSoloDoctor);
@@ -524,11 +524,22 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 			triggerCsvDownload(csv, filename);
 			showToast(`Сводный отчёт (${filename}) выгружен в CSV`, "success");
 		} catch (err) {
+			const reason = err instanceof Error && err.message.trim() ? err.message.trim() : "проверьте связь с сервером";
 			clientLogger.warn("CSV export failed in ExecutiveDashboard", {
 				module: "ExecutiveDashboard",
-				error: err instanceof Error ? err.message : String(err),
+				error: reason,
 			});
-			showToast("Не удалось выгрузить сводный отчёт в CSV", "error");
+			showToast(
+				`Не удалось выгрузить сводный отчёт в CSV (${reason}). Данные не изменены.`,
+				"error",
+				7000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void handleExportCsv();
+					},
+				},
+			);
 		}
 	}, [clinicTimezone, loadExecutiveExportBundle]);
 
@@ -546,11 +557,22 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 			});
 			showToast("Финансовый отчёт выгружен в PDF", "success");
 		} catch (err) {
+			const reason = err instanceof Error && err.message.trim() ? err.message.trim() : "проверьте связь с сервером";
 			clientLogger.warn("PDF export failed in ExecutiveDashboard", {
 				module: "ExecutiveDashboard",
-				error: err instanceof Error ? err.message : String(err),
+				error: reason,
 			});
-			showToast("Не удалось сформировать PDF-отчёт", "error");
+			showToast(
+				`Не удалось сформировать PDF-отчёт (${reason}). Данные не изменены.`,
+				"error",
+				7000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void handleExportPdf();
+					},
+				},
+			);
 		}
 	}, [clinicName, clinicTimezone, loadExecutiveExportBundle]);
 
@@ -664,6 +686,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 							onChange={handlePeriodSelect}
 							options={[
 								{ value: "day", label: "Сегодня" },
+								{ value: "yesterday", label: "Вчера" },
 								{ value: "week", label: "Неделя" },
 								{ value: "month", label: "Месяц" },
 								{ value: "quarter", label: "Квартал" },
@@ -771,6 +794,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 								onChange={handlePeriodSelect}
 								options={[
 									{ value: "day", label: "Сегодня" },
+									{ value: "yesterday", label: "Вчера" },
 									{ value: "week", label: "Неделя" },
 									{ value: "month", label: "Месяц" },
 									{ value: "quarter", label: "Квартал" },

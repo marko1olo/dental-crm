@@ -323,7 +323,6 @@ function resolvePrimaryViewFromToken(
 function resolveStudioOverlay(
 	token: string,
 	params: URLSearchParams,
-	hashRaw: string,
 ): { studio: WorkspaceOverlayStudio; preferredView: PrimaryWorkspaceView } | null {
 	const stand = (params.get("stand") || params.get("standalone") || "").trim().toLowerCase();
 	const key = token || stand;
@@ -346,7 +345,7 @@ function resolveStudioOverlay(
 			studio: {
 				kind: "patient_card",
 				patientId,
-				initialTab: getOptionalParam(params, "patientTab", "subTab"),
+				initialTab: getOptionalParam(params, "patientTab", "initialTab", "subTab"),
 				mode: key === "new-patient" ? "create" : key === "edit-patient" ? "edit" : "view",
 			},
 		};
@@ -428,7 +427,7 @@ function resolveStudioOverlay(
 				kind: "emr_record",
 				patientId,
 				visitId,
-				initialTab: getOptionalParam(params, "emrTab", "subTab"),
+				initialTab: getOptionalParam(params, "emrTab", "initialTab", "subTab"),
 			},
 		};
 	}
@@ -506,7 +505,12 @@ function resolveStudioOverlay(
 				patientId,
 				toothFdi,
 				scenario,
-				initialTab: hashRaw.includes("passport") || isTruthyParam(params, "passport") ? "passport" : "protocol",
+				initialTab:
+					key === "implant-passport" ||
+					getOptionalParam(params, "initialTab", "subTab")?.toLowerCase() === "passport" ||
+					isTruthyParam(params, "passport")
+						? "passport"
+						: "protocol",
 			},
 		};
 	}
@@ -534,7 +538,9 @@ function resolveStudioOverlay(
 			studio: {
 				kind: "orthodontics",
 				patientId,
-				...(key === "ortho-inbox" || isTruthyParam(params, "ortho-inbox")
+				...(key === "ortho-inbox" ||
+				isTruthyParam(params, "ortho-inbox") ||
+				getOptionalParam(params, "initialTab", "subTab")?.toLowerCase() === "remote_inbox"
 					? { initialTab: "remote_inbox" as const }
 					: {}),
 			},
@@ -627,7 +633,7 @@ function resolveStudioOverlay(
 
 	// 16. Copilot
 	if (key === "copilot" || key === "ai-assistant" || isTruthyParam(params, "copilot")) {
-		const rawTab = params.get("copilotTab");
+		const rawTab = getOptionalParam(params, "copilotTab", "initialTab");
 		return {
 			preferredView: "visit",
 			studio: {
@@ -683,11 +689,12 @@ function resolveStudioOverlay(
 		return { preferredView: "finance", studio: { kind: "loyalty", patientId } };
 	}
 	if (key === "sanpin" || key === "sterilization" || key === "autoclave" || key === "sterilizer" || isTruthyParam(params, "sanpin", "sterilization", "autoclave")) {
+		const sanpinTab = getOptionalParam(params, "initialTab", "subTab")?.toLowerCase();
 		return {
 			preferredView: "warehouse",
 			studio: {
 				kind: "sanpin",
-				initialTab: hashRaw.includes("kraft") ? "kraft" : hashRaw.includes("cleaning") ? "cleaning" : "autoclave",
+				initialTab: sanpinTab === "kraft" ? "kraft" : sanpinTab === "cleaning" ? "cleaning" : "autoclave",
 			},
 		};
 	}
@@ -731,9 +738,9 @@ function resolveStudioOverlay(
 }
 
 export function resolveClinicRoute(search = "", hash = ""): ResolvedClinicRoute {
-	const { token, params, hashRaw } = extractTokenAndParams(search, hash);
+	const { token, params } = extractTokenAndParams(search, hash);
 
-	const studioMatch = resolveStudioOverlay(token, params, hashRaw);
+	const studioMatch = resolveStudioOverlay(token, params);
 	if (studioMatch) {
 		const explicitBase = getOptionalParam(params, "view");
 		const baseResolved = explicitBase ? resolvePrimaryViewFromToken(explicitBase.toLowerCase(), params) : null;
@@ -825,6 +832,7 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 	}
 	if (
 		pathname === "/reception-board" ||
+		pathname === "/lounge-display" ||
 		token === "reception-board" ||
 		token === "lounge-display" ||
 		token === "waiting-lounge" ||
@@ -1085,6 +1093,13 @@ export const STUDIO_QUERY_FLAGS = [
 	"z_report",
 	"zreport",
 	"copilot",
+	"stand",
+	"standalone",
+	"dental_lab",
+	"executive_studio",
+	"cito",
+	"bravery",
+	"passport",
 ] as const;
 
 /**
@@ -1130,13 +1145,18 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 	) {
 		hashParams.set("patientId", current.entityId);
 	}
+	const normalizedSubTabForUrl =
+		nextViewToken === "marketing" && current.subTab
+			? current.subTab === "marketing_view"
+				? undefined
+				: current.subTab.replace(/^marketing:/, "")
+			: current.subTab;
 	if (
-		current.subTab &&
+		normalizedSubTabForUrl &&
 		!hashParams.has("subTab") &&
-		!searchParams.has("subTab") &&
-		nextViewToken !== "marketing"
+		!searchParams.has("subTab")
 	) {
-		hashParams.set("subTab", current.subTab);
+		hashParams.set("subTab", normalizedSubTabForUrl);
 	}
 	const hashQs = hashParams.toString();
 

@@ -248,6 +248,10 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Внутри `defineTenantMutation` (`handler`/`execute`, не `onHandlerError`) перехвачен `catch` с `reply.code/status(4xx|5xx)` либо прямой `return reply.code/status(400|404|422)`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Возврат ответа вместо `throw` фиксирует (`COMMIT`) все частичные записи `tx` до ошибки, а `idempotencyStorageEngine.ts:44-53` НЕ выселяет `400/404/422` и навсегда кэширует отравленный ответ в `idempotency_keys`! -> " +
 		"[КАК ЧИНИТЬ] Выбрасывай доменную ошибку из `handler`/`execute` и отвечай клиенту строго в `spec.onHandlerError` (вызывается ПОСЛЕ `ROLLBACK` и очистки кэша). Для редкой намеренной фиксации статуса ошибки (напр. `yandexCalendar.ts`) добавь `// dente-allow-tx-reply: <причина>`.",
+	one_chair_conflated_with_solo_doctor:
+		"[ЧТО НАРУШЕНО] Условие прав/логики приравнивает масштаб `one_chair` (1 кресло, DEFAULT_CLINIC_MODE!) к владельцу-практику `solo_doctor` (`solo_doctor || one_chair`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В клинике на 1 кресло может работать наёмный врач по сменам; приравнивание `one_chair` к `solo_doctor` открывает ему P&L, маркетинг, финансы и настройки владельца (Audit27 P0 RBAC). -> " +
+		"[КАК ЧИНИТЬ] Проверяй права строго по `clinicMode === \"solo_doctor\"` / `isSoloDoctor` и `PERMISSIONS`. Для чистых UI-бейджей масштаба добавь `// dente-allow-one-chair-scale: <причина>`.",
 };
 
 function hasTxParameter(node) {
@@ -3755,5 +3759,124 @@ export function scanTenantMutationReturns4xxOrCatches(filePath, content) {
 	};
 
 	walkTop(sf);
+	return findings;
+}
+
+const ONE_CHAIR_SCALE_ALLOW_RE = /\/\/\s*dente-allow-one-chair-scale:\s*\S.{3,}/;
+const ONE_CHAIR_UI_SCALE_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:DemoModeBanner\.tsx|SovereignScalePresetsCard\.tsx|ClinicOperatingModeSelector\.tsx|roleOnboardingCatalog\.ts)$|(?:^|\/)__tests__\//;
+
+function exprReferencesSoloDoctor(node, sf) {
+	if (!node) return false;
+	const inner = unwrapExprNode(node);
+	if (!inner) return false;
+	if (ts.isIdentifier(inner)) {
+		return inner.text === "isSoloDoctor" || inner.text === "isSoloMode";
+	}
+	if (ts.isBinaryExpression(inner)) {
+		const op = inner.operatorToken.kind;
+		if (
+			op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+			op === ts.SyntaxKind.EqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsToken
+		) {
+			const text = inner.getText(sf);
+			return text.includes('"solo_doctor"') || text.includes("'solo_doctor'");
+		}
+		return exprReferencesSoloDoctor(inner.left, sf) || exprReferencesSoloDoctor(inner.right, sf);
+	}
+	return false;
+}
+
+function exprReferencesOneChairEq(node, sf) {
+	if (!node) return false;
+	const inner = unwrapExprNode(node);
+	if (!inner) return false;
+	if (ts.isBinaryExpression(inner)) {
+		const op = inner.operatorToken.kind;
+		if (
+			op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+			op === ts.SyntaxKind.EqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsToken
+		) {
+			const text = inner.getText(sf);
+			return text.includes('"one_chair"') || text.includes("'one_chair'");
+		}
+		return exprReferencesOneChairEq(inner.left, sf) || exprReferencesOneChairEq(inner.right, sf);
+	}
+	return false;
+}
+
+function hasOneChairScaleComment(node, fullFileText, sourceLines, sf) {
+	const checkRanges = (ranges) =>
+		Array.isArray(ranges) &&
+		ranges.some((r) => ONE_CHAIR_SCALE_ALLOW_RE.test(fullFileText.slice(r.pos, r.end)));
+	if (
+		checkRanges(ts.getLeadingCommentRanges(fullFileText, node.getFullStart())) ||
+		checkRanges(ts.getTrailingCommentRanges(fullFileText, node.getEnd()))
+	) {
+		return true;
+	}
+	const lineIdx = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
+	const currLine = sourceLines[lineIdx] || "";
+	const prevLine = lineIdx > 0 ? sourceLines[lineIdx - 1] || "" : "";
+	return ONE_CHAIR_SCALE_ALLOW_RE.test(currLine) || ONE_CHAIR_SCALE_ALLOW_RE.test(prevLine);
+}
+
+/**
+ * Guard-Hardener TOP-2 (`one_chair_conflated_with_solo_doctor`):
+ * Catches RBAC/domain expressions conflating `one_chair` (DEFAULT_CLINIC_MODE!) with `solo_doctor`.
+ * Skips tests, pure UI scale badge allowlist, and explicit `// dente-allow-one-chair-scale: <reason>`.
+ */
+export function scanOneChairConflatedWithSoloDoctor(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!content.includes("one_chair") ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		ONE_CHAIR_UI_SCALE_EXEMPT_PATH_RE.test(norm)
+	) {
+		return [];
+	}
+
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const fullFileText = sf.text;
+	const sourceLines = fullFileText.split(/\r?\n/);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const findings = [];
+	const seenLines = new Set();
+
+	const visit = (node) => {
+		if (ts.isBinaryExpression(node)) {
+			const op = node.operatorToken.kind;
+			const isLogicalPair =
+				op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.AmpersandAmpersandToken;
+			if (isLogicalPair) {
+				const soloLeft = exprReferencesSoloDoctor(node.left, sf);
+				const oneRight = exprReferencesOneChairEq(node.right, sf);
+				const oneLeft = exprReferencesOneChairEq(node.left, sf);
+				const soloRight = exprReferencesSoloDoctor(node.right, sf);
+				if ((soloLeft && oneRight) || (oneLeft && soloRight)) {
+					const line = lineOf(node.getStart(sf));
+					if (!seenLines.has(line) && !hasOneChairScaleComment(node, fullFileText, sourceLines, sf)) {
+						seenLines.add(line);
+						findings.push({
+							rule: "one_chair_conflated_with_solo_doctor",
+							file: norm,
+							line,
+							snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+							message: BACKEND_ROT_GUIDANCE.one_chair_conflated_with_solo_doctor,
+						});
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+
+	visit(sf);
 	return findings;
 }

@@ -123,12 +123,24 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 			};
 
 			updateClippedVisibility();
-			const onScroll = () => updateClippedVisibility();
+			let scrollRafId: number | null = null;
+			const onScroll = () => {
+				if (typeof requestAnimationFrame !== "function") {
+					updateClippedVisibility();
+					return;
+				}
+				if (scrollRafId !== null) return;
+				scrollRafId = requestAnimationFrame(() => {
+					scrollRafId = null;
+					updateClippedVisibility();
+				});
+			};
 			container.addEventListener("scroll", onScroll, { passive: true });
 			window.addEventListener("resize", onScroll);
 			const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(updateClippedVisibility) : null;
 			return () => {
 				if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+				if (scrollRafId !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(scrollRafId);
 				container.removeEventListener("scroll", onScroll);
 				window.removeEventListener("resize", onScroll);
 			};

@@ -130,6 +130,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 			mobilePresentation="bottom-sheet"
 			initialFocus="surface"
 			opaqueBackdrop={true}
+			fillBody={true}
 			testId={containerTestId}
 			footer={
 				<CashRegisterStudioFooter
@@ -149,18 +150,21 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 				/>
 			}
 		>
-			<div className="space-y-2">
-				<CashRegisterStudioHeader
-					isShiftActive={state.isShiftActive}
-					shiftNumber={effectiveShiftNumber}
-					cashierFullName={resolvedCashierName}
-					activeTab={state.activeTab}
-					onTabChange={state.setActiveTab}
-				/>
+			<div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+				<div className="shrink-0 pb-2">
+					<CashRegisterStudioHeader
+						isShiftActive={state.isShiftActive}
+						shiftNumber={effectiveShiftNumber}
+						cashierFullName={resolvedCashierName}
+						activeTab={state.activeTab}
+						onTabChange={state.setActiveTab}
+					/>
+				</div>
 
+				<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pb-1">
 				{state.errorMessage && (
 					<div
-						className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"
+						className="p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-150"
 						style={{
 							backgroundColor: "var(--danger-soft)",
 							borderColor: "var(--danger)",
@@ -169,20 +173,33 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						role="alert"
 						data-testid="cashbox-payment-error-alert"
 					>
-						<div className="flex items-center gap-2 min-w-0">
-							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger)]" />
-							<span className="font-bold shrink-0">Ошибка кассы:</span>
-							<span className="break-words">{state.errorMessage}</span>
+						<div className="flex items-start gap-2 min-w-0 flex-1">
+							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger)] mt-0.5" />
+							<div className="min-w-0 space-y-0.5">
+								<div className="font-bold">Чек не пробит, деньги не списаны</div>
+								<div className="break-words">{state.errorMessage}</div>
+							</div>
 						</div>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => state.setErrorMessage(null)}
-							className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger)]"
-							aria-label="Закрыть ошибку"
-							leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
-						/>
+						<div className="flex items-center gap-1.5 shrink-0">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => void state.handleExecutePayment()}
+								data-testid="cashbox-payment-retry-btn"
+							>
+								Повторить
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => state.setErrorMessage(null)}
+								className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger)]"
+								aria-label="Закрыть ошибку"
+								leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+							/>
+						</div>
 					</div>
 				)}
 
@@ -294,6 +311,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						recentOperations={state.recentOperations}
 					/>
 				)}
+				</div>
 			</div>
 		</ResponsiveModalSurface>
 	);

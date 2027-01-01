@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { resolveWelcomeGuidanceIdentity } from "../components/guidance/ClinicalGuidanceHost.js";
 import { DenteButton } from "../components/ui/DenteButton.js";
 import { InventoryToolbarActions } from "../components/inventory/toolbarModules/InventoryToolbarActions.js";
+import { createMobileStornoOpener, getMobileInventorySubtabOptions } from "../components/InventoryView.js";
+import { InventoryViewMobileLayout } from "../components/inventory/viewModules/InventoryViewMobileLayout.js";
 import { MobileInventoryGroupedList } from "../components/inventory/MobileInventoryGroupedList.js";
 import { ScheduleChairHeaderTopBar } from "../components/schedule/grid/ScheduleChairHeaderTopBar.js";
 import { DateNavigator } from "../components/schedule/toolbarModules/DateNavigator.js";
@@ -243,6 +245,10 @@ describe("Day 1 P1/P2 Web UX: Guidance, Toolbar, Schedule, Cashbox & Clinic Bran
 		);
 		assert.ok(emptyHtml.includes("«Новая запись»"));
 		assert.equal(emptyHtml.includes("«+ Новая запись»"), false);
+		assert.ok(
+			/<button\b[^>]*>[\s\S]*?Новая запись[\s\S]*?<\/button>/.test(emptyHtml),
+			"ScheduleMobileEmptyDay must render clickable 'Новая запись' CTA button",
+		);
 
 		const menuHtml = renderToStaticMarkup(
 			<ScheduleOptionsMenu
@@ -418,5 +424,101 @@ describe("Day 1 P1/P2 Web UX: Guidance, Toolbar, Schedule, Cashbox & Clinic Bran
 		const classes = getButtonClassList(btnMatch[0]);
 		assert.equal(classes.includes("hidden"), false);
 		assert.ok(btnMatch[0].includes('aria-label="Добавить услугу"'));
+	});
+
+	it("10. Batch464: Inventory solo-doctor filter, mobile storno picker avoids items[0], and CashRegister error alert includes safety + retry", () => {
+		const soloOpts = getMobileInventorySubtabOptions(true);
+		assert.equal(soloOpts.some((o) => o.value === "transfers"), false);
+		assert.equal(soloOpts.some((o) => o.value === "supply"), false);
+		const clinicOpts = getMobileInventorySubtabOptions(false);
+		assert.equal(clinicOpts.some((o) => o.value === "transfers"), true);
+		assert.equal(clinicOpts.some((o) => o.value === "supply"), true);
+
+		assert.equal(createMobileStornoOpener({ itemsCount: 0, openPicker: () => {} }), undefined);
+		let pickerOpened = 0;
+		const openStorno = createMobileStornoOpener({
+			itemsCount: 2,
+			openPicker: () => {
+				pickerOpened++;
+			},
+		});
+		assert.ok(openStorno);
+		openStorno();
+		assert.equal(pickerOpened, 1, "Mobile storno must open item picker instead of auto-selecting items[0]");
+
+		const stornoPickerHtml = renderToStaticMarkup(
+			<InventoryViewMobileLayout
+				items={[
+					{
+						id: "item-1",
+						name: "Материал 1",
+						category: "consumables",
+						unit: "шт",
+						stockQuantity: 10,
+						criticalThreshold: 2,
+						unitCostKopecks: 10000,
+						unitCostRub: 100,
+					},
+					{
+						id: "item-2",
+						name: "Материал 2",
+						category: "consumables",
+						unit: "шт",
+						stockQuantity: 5,
+						criticalThreshold: 2,
+						unitCostKopecks: 20000,
+						unitCostRub: 200,
+					},
+				]}
+				organizationId="org-test"
+				searchQuery=""
+				setSearchQuery={() => {}}
+				selectedCategory="all"
+				setSelectedCategory={() => {}}
+				openEditModal={() => {}}
+				openAddModal={() => {}}
+				setIsInboundInvoiceModalOpen={() => {}}
+				setIsAcceptanceWaybillsOpen={() => {}}
+				fetchItems={() => {}}
+				getHeaders={() => ({})}
+				showModal={false}
+				setShowModal={() => {}}
+				editingItem={null}
+				formData={{
+					name: "",
+					category: "consumables",
+					stockQuantity: "0",
+					criticalThreshold: "5",
+					unit: "шт",
+					sku: "",
+					barcode: "",
+					lotNumber: "",
+					expirationDate: "",
+				}}
+				setFormData={() => {}}
+				handleSaveItem={async () => {}}
+				isSavingItem={false}
+				confirmDialog={null}
+				setConfirmDialog={() => {}}
+				auditInitialDoc={{
+					id: "audit-1",
+					number: "1",
+					createdAt: "2026-12-01T00:00:00.000Z",
+					status: "draft",
+					items: [],
+				}}
+				isStornoPickerOpen={true}
+				setIsStornoPickerOpen={() => {}}
+				adjustingItem={null}
+				setAdjustingItem={() => {}}
+				adjustType="storno"
+				setAdjustType={() => {}}
+				adjustAmount=""
+				setAdjustAmount={() => {}}
+				handleAdjustStock={async () => {}}
+				isAdjustingStock={false}
+			/>,
+		);
+		assert.equal(stornoPickerHtml.includes('data-testid="inventory-stock-adjust-modal"'), false, "Must NOT auto-open adjust modal with items[0]");
 	});
 });

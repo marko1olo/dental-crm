@@ -227,4 +227,83 @@ describe("clearStudioFromBrowserUrl (E3a: targeted URL cleanup)", () => {
 		const next = withBrowserUrl("https://crm.local/", () => clearStudioFromBrowserUrl("patients"));
 		assert.equal(next, "/#shift");
 	});
+
+	it("Batch464: initialTab round-trip, exact tab matching, /lounge-display path, marketing subTab, and new STUDIO_QUERY_FLAGS", () => {
+		// initialTab round-trip
+		const cardUrl = buildClinicHashUrl({
+			view: "patients",
+			studio: "patient_card",
+			entityId: "pat-7",
+			initialTab: "finance",
+		});
+		const cardResolved = resolveClinicRoute("", cardUrl);
+		assert.equal(cardResolved.studio?.kind, "patient_card");
+		if (cardResolved.studio?.kind === "patient_card") {
+			assert.equal(cardResolved.studio.initialTab, "finance");
+		}
+
+		const emrResolved = resolveClinicRoute("", "#emr-record?patientId=pat-7&initialTab=diagnosis");
+		assert.equal(emrResolved.studio?.kind, "emr_record");
+		if (emrResolved.studio?.kind === "emr_record") {
+			assert.equal(emrResolved.studio.initialTab, "diagnosis");
+		}
+
+		const copilotResolved = resolveClinicRoute("", "#copilot?initialTab=actions");
+		assert.equal(copilotResolved.studio?.kind, "copilot");
+		if (copilotResolved.studio?.kind === "copilot") {
+			assert.equal(copilotResolved.studio.initialTab, "actions");
+		}
+
+		// Exact matching instead of hashRaw.includes("passport"|"kraft"|"cleaning")
+		const surgeryFalseMatch = resolveClinicRoute("", "#surgery?patientId=pat-passport-1");
+		assert.equal(surgeryFalseMatch.studio?.kind, "surgery");
+		if (surgeryFalseMatch.studio?.kind === "surgery") {
+			assert.equal(surgeryFalseMatch.studio.initialTab, "protocol");
+		}
+		const surgeryExact = resolveClinicRoute("", "#surgery?initialTab=passport");
+		assert.equal(surgeryExact.studio?.kind, "surgery");
+		if (surgeryExact.studio?.kind === "surgery") {
+			assert.equal(surgeryExact.studio.initialTab, "passport");
+		}
+
+		const sanpinFalseMatch = resolveClinicRoute("", "#sanpin?note=kraft-cleaning");
+		assert.equal(sanpinFalseMatch.studio?.kind, "sanpin");
+		if (sanpinFalseMatch.studio?.kind === "sanpin") {
+			assert.equal(sanpinFalseMatch.studio.initialTab, "autoclave");
+		}
+		const sanpinKraft = resolveClinicRoute("", "#sanpin/kraft");
+		assert.equal(sanpinKraft.studio?.kind, "sanpin");
+		if (sanpinKraft.studio?.kind === "sanpin") {
+			assert.equal(sanpinKraft.studio.initialTab, "kraft");
+		}
+
+		// pathname === "/lounge-display"
+		assert.deepEqual(parseTopLevelSurface({ pathname: "/lounge-display", search: "", hash: "" }), {
+			surface: "aux_display",
+			kind: "reception_board",
+		});
+
+		// marketing path subTab preserved when closing studio flag
+		const marketingPathClose = withBrowserUrl(
+			"https://crm.local/#marketing/romi?tasks=1&patientId=pat-5",
+			() => clearStudioFromBrowserUrl(),
+		);
+		assert.equal(marketingPathClose, "/#marketing?patientId=pat-5&subTab=romi");
+
+		const marketingPlainClose = withBrowserUrl(
+			"https://crm.local/#marketing?tasks=1",
+			() => clearStudioFromBrowserUrl(),
+		);
+		assert.equal(marketingPlainClose, "/#marketing");
+
+		// New STUDIO_QUERY_FLAGS prevent zombie modals on F5
+		for (const flag of ["stand", "standalone", "dental_lab", "executive_studio", "cito", "bravery", "passport"] as const) {
+			const cleaned = withBrowserUrl(
+				`https://crm.local/?${flag}=cashbox&patientId=pat-1#patients`,
+				() => clearStudioFromBrowserUrl(),
+			);
+			const parsed = new URL(cleaned, "https://crm.local");
+			assert.equal(parsed.searchParams.has(flag), false, `search flag '${flag}' must be cleared`);
+		}
+	});
 });

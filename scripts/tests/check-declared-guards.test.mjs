@@ -40,6 +40,7 @@ import {
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { scanCapacitorPluginManifestParity } from "../check-declared-guards.mjs";
 
 const scriptsDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guardPath = join(scriptsDirectory, "check-declared-guards.mjs");
@@ -485,4 +486,51 @@ test("боевое дерево: ни одного охранника без с�
 		`в дереве появился охранник без ссылок и без объяснения:\n${output}`,
 	);
 	assert.equal(result.status, 0, `проверка охранников красная:\n${output}`);
+});
+
+test("Guard-Hardener TOP-2: scanCapacitorPluginManifestParity detects missing plugins and passes when synced", () => {
+	mkdirSync(fixtureParent, { recursive: true });
+	const root = mkdtempSync(join(fixtureParent, "dente-cap-parity-"));
+	try {
+		mkdirSync(join(root, "apps", "web", "src", "native", "mobile"), { recursive: true });
+		mkdirSync(join(root, "android", "app", "src", "main", "assets"), { recursive: true });
+		writeFileSync(
+			join(root, "capacitor.config.ts"),
+			`export default { includePlugins: ["@capacitor/camera"] };\n`,
+			"utf8",
+		);
+		writeFileSync(
+			join(root, "android", "app", "src", "main", "assets", "capacitor.plugins.json"),
+			JSON.stringify([{ pkg: "@capacitor/camera", classpath: "com.capacitorjs.plugins.camera.CameraPlugin" }]),
+			"utf8",
+		);
+		writeFileSync(
+			join(root, "apps", "web", "src", "native", "mobile", "bridge.ts"),
+			`export const c = window.Capacitor?.Plugins?.Camera;\nexport const p = window.Capacitor?.Plugins?.PushNotifications;\n`,
+			"utf8",
+		);
+		const drift = scanCapacitorPluginManifestParity(root);
+		assert.equal(drift.checked, true);
+		assert.deepEqual(drift.missingInConfig.map((m) => m.plugin), ["PushNotifications"]);
+		assert.deepEqual(drift.missingInAndroidJson.map((m) => m.plugin), ["PushNotifications"]);
+
+		writeFileSync(
+			join(root, "capacitor.config.ts"),
+			`export default { includePlugins: ["@capacitor/camera", "@capacitor/push-notifications"] };\n`,
+			"utf8",
+		);
+		writeFileSync(
+			join(root, "android", "app", "src", "main", "assets", "capacitor.plugins.json"),
+			JSON.stringify([
+				{ pkg: "@capacitor/camera", classpath: "com.capacitorjs.plugins.camera.CameraPlugin" },
+				{ pkg: "@capacitor/push-notifications", classpath: "com.capacitorjs.plugins.pushnotifications.PushNotificationsPlugin" },
+			]),
+			"utf8",
+		);
+		const clean = scanCapacitorPluginManifestParity(root);
+		assert.deepEqual(clean.missingInConfig, []);
+		assert.deepEqual(clean.missingInAndroidJson, []);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

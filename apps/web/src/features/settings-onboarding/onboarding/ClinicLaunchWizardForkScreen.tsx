@@ -69,9 +69,9 @@ export const ClinicLaunchWizardForkScreen: React.FC<ClinicLaunchWizardForkScreen
 
 			<DenteCard
 				padding="md"
-				title="Настройка одной фразой"
-				subtitle="Опишите название, город, количество кресел и врачей — система соберёт план перед сохранением"
-				headerActions={<DenteBadge tone="accent">Автопилот</DenteBadge>}
+				title="Настройка по тексту"
+				subtitle="Опишите название, город, количество кресел и врачей — разберём черновик по тексту перед сохранением"
+				headerActions={<DenteBadge tone="accent">Черновик</DenteBadge>}
 			>
 				<div className="space-y-3">
 					<div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
@@ -119,6 +119,9 @@ export const ClinicLaunchWizardForkScreen: React.FC<ClinicLaunchWizardForkScreen
 									</div>
 									<div className="text-xs text-[var(--ink-muted)]">
 										Часовой пояс: {aiPreviewResult.timezone} · Кресел: {aiPreviewResult.chairsCount} · Смен на 30 дней: {aiPreviewResult.shifts30DaysCount}
+									</div>
+									<div className="text-xs text-[var(--ink-muted)] mt-0.5">
+										Черновик разобран по тексту — проверьте название, часовой пояс и сотрудников перед сохранением.
 									</div>
 								</div>
 								<DenteBadge tone="success">Предпросмотр готов</DenteBadge>

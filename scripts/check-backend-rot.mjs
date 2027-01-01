@@ -36,6 +36,7 @@ import {
 	scanAcquiringAmountSilentZeroFallback,
 	scanBackendRotAst,
 	scanEqUuidColUnvalidatedNonUuid,
+	scanOneChairConflatedWithSoloDoctor,
 	scanTenantMutationReturns4xxOrCatches,
 } from "./lib/backend-rot-rules.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
@@ -70,6 +71,7 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 	const acquiringSilentZeroFindings = [];
 	const eqUuidFindings = [];
 	const tenantMutationReplyFindings = [];
+	const oneChairConflatedFindings = [];
 	for (const file of files) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
@@ -80,13 +82,14 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 		if (rel.startsWith("apps/api/src/")) {
 			eqUuidFindings.push(...scanEqUuidColUnvalidatedNonUuid(rel, content));
 			tenantMutationReplyFindings.push(...scanTenantMutationReturns4xxOrCatches(rel, content));
+			oneChairConflatedFindings.push(...scanOneChairConflatedWithSoloDoctor(rel, content));
 		}
 	}
 	const counts = Object.fromEntries(BACKEND_ROT_RULE_KEYS.map((k) => [k, 0]));
 	for (const f of findings) {
 		counts[f.rule] = (counts[f.rule] || 0) + 1;
 	}
-	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings, eqUuidFindings, tenantMutationReplyFindings };
+	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings, eqUuidFindings, tenantMutationReplyFindings, oneChairConflatedFindings };
 }
 
 function buildBaselineLimits(counts) {
@@ -163,8 +166,10 @@ function main() {
 				? scan.acquiringSilentZeroFindings
 				: listRule === "eq_uuid_col_unvalidated_non_uuid"
 					? scan.eqUuidFindings
-					: listRule === "tenant_mutation_returns_4xx_or_catches"
-						? scan.tenantMutationReplyFindings
+				: listRule === "tenant_mutation_returns_4xx_or_catches"
+					? scan.tenantMutationReplyFindings
+					: listRule === "one_chair_conflated_with_solo_doctor"
+						? scan.oneChairConflatedFindings
 						: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== BACKEND ROT FINDINGS: ${listRule} (${matching.length}) ===`);
 		console.log(`РАЗБОР И РЕЦЕПТ ФИКСА: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
@@ -235,6 +240,11 @@ function main() {
 	if (scan.tenantMutationReplyFindings.length > 0) {
 		console.log(
 			`  ${"tenant_mutation_returns_4xx_or_catches".padEnd(36)} ⚠️ ${scan.tenantMutationReplyFindings.length} legacy (diff-blocked in check-staged-safety; --list tenant_mutation_returns_4xx_or_catches)`,
+		);
+	}
+	if (scan.oneChairConflatedFindings.length > 0) {
+		console.log(
+			`  ${"one_chair_conflated_with_solo_doctor".padEnd(36)} ⚠️ ${scan.oneChairConflatedFindings.length} legacy (report-only; --list one_chair_conflated_with_solo_doctor)`,
 		);
 	}
 	console.log(`================================================================`);

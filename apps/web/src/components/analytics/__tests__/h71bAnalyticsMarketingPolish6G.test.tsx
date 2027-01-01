@@ -536,4 +536,32 @@ describe("H-71B Analytics & Marketing Polish (08K / ZG-NEON-07)", () => {
 		assert.ok(promosErrHtml.includes("Не удалось загрузить акции"));
 		assert.ok(promosErrHtml.includes("Повторить"));
 	});
+
+	test("Batch464: one_chair is fail-closed for hired doctor in ExecutiveDashboard and yesterday period option exists", () => {
+		const oneChairDoctor = resolveExecutiveDashboardVisibility({
+			clinicMode: "one_chair",
+			selectedWorkspaceRole: "doctor",
+			hasPayrollModule: true,
+			hasMultipleChairs: false,
+		});
+		assert.equal(oneChairDoctor.showFinancialTab, false, "one_chair must NOT grant financial tab to hired doctor");
+		assert.equal(oneChairDoctor.showChairsTab, false, "one_chair must NOT grant chairs tab to hired doctor");
+		assert.equal(oneChairDoctor.showRebookingTab, false, "one_chair must NOT grant rebooking tab to hired doctor");
+		assert.equal(oneChairDoctor.showPnlButton, false, "one_chair must NOT grant PnL button to hired doctor");
+
+		const soloDoctor = resolveExecutiveDashboardVisibility({
+			clinicMode: "solo_doctor",
+			selectedWorkspaceRole: "doctor",
+			hasPayrollModule: true,
+			hasMultipleChairs: false,
+		});
+		assert.equal(soloDoctor.showFinancialTab, true);
+		assert.equal(soloDoctor.showPnlButton, true);
+
+		const html = renderToStaticMarkup(
+			React.createElement(ExecutiveDashboard, { period: "yesterday", workspaceRole: "owner" }),
+		);
+		const yesterdayCount = (html.match(/Вчера/g) ?? []).length;
+		assert.ok(yesterdayCount >= 2, `Expected 'Вчера' in both mobile and desktop selects, found ${yesterdayCount}`);
+	});
 });

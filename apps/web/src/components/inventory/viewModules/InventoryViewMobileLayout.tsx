@@ -1,7 +1,7 @@
 import React, { useState, Suspense } from "react";
 import { money } from "../../../AppHelpers.js";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
-import { DenteModalLoadingFallback } from "../../ui/index.js";
+import { DenteModalLoadingFallback, DenteSelect, ResponsiveModalSurface } from "../../ui/index.js";
 import { MobileInventoryGroupedList, type MobileInventoryCategoryType } from "../MobileInventoryGroupedList.js";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { InventoryStockAdjustModal } from "../InventoryStockAdjustModal.js";
@@ -52,6 +52,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 		showModal, setShowModal, editingItem, formData, setFormData, handleSaveItem, isSavingItem,
 		confirmDialog, setConfirmDialog, externalModalsProps, auditInitialDoc,
 		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction, onOpenSupply, onOpenStorno,
+		isStornoPickerOpen, setIsStornoPickerOpen,
 		adjustingItem, setAdjustingItem, adjustType, setAdjustType, adjustAmount, setAdjustAmount,
 		adjustReason, setAdjustReason, adjustError, handleAdjustStock, isAdjustingStock,
 		locationScopeHeader, locationScopedEmptyState, loadError, onRetry,
@@ -59,8 +60,14 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 
 	const [isMobileWaybillOpen, setIsMobileWaybillOpen] = useState(false);
 	const [isMobileBatchOpen, setIsMobileBatchOpen] = useState(false);
+	const [internalStornoPickerOpen, setInternalStornoPickerOpen] = useState(false);
 	const [localMobileCategory, setLocalMobileCategory] = useState<MobileInventoryCategoryType | null>(null);
 	const effectiveMobileCategory = localMobileCategory ?? toMobileInventoryCategory(selectedCategory);
+	const effectiveStornoPickerOpen = isStornoPickerOpen ?? internalStornoPickerOpen;
+	const closeStornoPicker = () => {
+		setIsStornoPickerOpen?.(false);
+		setInternalStornoPickerOpen(false);
+	};
 
 	const isWaybillActive = Boolean(
 		isMobileWaybillOpen || externalModalsProps?.isInboundWaybillOpen ||
@@ -129,6 +136,41 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 				editingItem={editingItem} formData={formData} setFormData={setFormData}
 				onSubmit={handleSaveItem} isSaving={isSavingItem}
 			/>
+
+			{effectiveStornoPickerOpen && !adjustingItem && setAdjustingItem && setAdjustType && setAdjustAmount && (
+				<ResponsiveModalSurface
+					open={effectiveStornoPickerOpen}
+					onClose={closeStornoPicker}
+					title="Выберите материал для сторно"
+					subtitle="Позиция не выбирается автоматически — укажите нужный материал"
+					size="sm"
+					mobilePresentation="bottom-sheet"
+					testId="mobile-storno-item-picker-modal"
+				>
+					<DenteSelect
+						id="mobile-storno-item-select"
+						label="Материал со склада"
+						value=""
+						searchable
+						placeholder="Выберите материал"
+						searchPlaceholder="Поиск по названию"
+						options={items.map((it) => ({
+							value: it.id,
+							label: it.name,
+							description: `Остаток: ${it.stockQuantity} ${it.unit || "шт."}`,
+						}))}
+						onChange={(nextId) => {
+							const matched = items.find((it) => it.id === nextId);
+							if (!matched) return;
+							closeStornoPicker();
+							setAdjustType("storno");
+							setAdjustAmount("");
+							setAdjustingItem(matched);
+						}}
+						testId="mobile-storno-item-select"
+					/>
+				</ResponsiveModalSurface>
+			)}
 
 			{adjustingItem && setAdjustingItem && adjustType && setAdjustType && setAdjustAmount && handleAdjustStock && (
 				<InventoryStockAdjustModal

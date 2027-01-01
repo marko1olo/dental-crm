@@ -86,12 +86,13 @@
  * Код возврата 1, если найден хоть один охранник без ссылок и без причины.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const __filename = fileURLToPath(import.meta.url);
+const repoRoot = join(dirname(__filename), "..");
 const apiSrc = join(repoRoot, "apps/api/src");
 
 /** Имена, которые в этом проекте означают барьер. Приставки без разбора регистра дальше. */
@@ -197,6 +198,98 @@ function declaredReason(node, source) {
 	return null;
 }
 
+function pascalToKebab(name) {
+	return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
+
+/**
+ * Soft-report parity guard (`capacitor_plugin_manifest_parity`):
+ * Compares `Capacitor.Plugins.<Name>` references in `apps/web/src/native/**`
+ * against `capacitor.config.ts` `includePlugins` and `android/app/src/main/assets/capacitor.plugins.json`.
+ */
+export function scanCapacitorPluginManifestParity(rootDir = repoRoot) {
+	const nativeDir = join(rootDir, "apps", "web", "src", "native");
+	const configPath = join(rootDir, "capacitor.config.ts");
+	const pluginsJsonPath = join(rootDir, "android", "app", "src", "main", "assets", "capacitor.plugins.json");
+	if (!existsSync(nativeDir) || !existsSync(configPath) || !existsSync(pluginsJsonPath)) {
+		return { checked: false, usedPlugins: [], missingInConfig: [], missingInAndroidJson: [] };
+	}
+
+	const configSource = readFileSync(configPath, "utf8");
+	const configTree = ts.createSourceFile(configPath, configSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const includePlugins = [];
+	const findIncludePlugins = (node) => {
+		if (
+			ts.isPropertyAssignment(node) &&
+			((ts.isIdentifier(node.name) && node.name.text === "includePlugins") ||
+				(ts.isStringLiteral(node.name) && node.name.text === "includePlugins")) &&
+			ts.isArrayLiteralExpression(node.initializer)
+		) {
+			for (const el of node.initializer.elements) {
+				if (ts.isStringLiteralLike(el)) includePlugins.push(el.text);
+			}
+		}
+		ts.forEachChild(node, findIncludePlugins);
+	};
+	findIncludePlugins(configTree);
+
+	const pluginsRaw = JSON.parse(readFileSync(pluginsJsonPath, "utf8"));
+	const androidEntries = Array.isArray(pluginsRaw) ? pluginsRaw : [];
+
+	const usedPlugins = new Map();
+	for (const filePath of walk(nativeDir, [".ts", ".tsx"])) {
+		const rel = relative(rootDir, filePath).replaceAll("\\", "/");
+		if (/(?:^|\/)__tests__\//.test(rel) || /\.(?:test|spec)\.tsx?$/.test(rel)) continue;
+		const src = readFileSync(filePath, "utf8");
+		if (!src.includes("Plugins")) continue;
+		const tree = ts.createSourceFile(filePath, src, ts.ScriptTarget.Latest, true, filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+		const visit = (node) => {
+			if (
+				ts.isPropertyAccessExpression(node) &&
+				ts.isPropertyAccessExpression(node.expression) &&
+				node.expression.name.text === "Plugins"
+			) {
+				const pluginName = node.name.text;
+				const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
+				if (!usedPlugins.has(pluginName)) usedPlugins.set(pluginName, `${rel}:${line}`);
+			}
+			ts.forEachChild(node, visit);
+		};
+		visit(tree);
+	}
+
+	const matchesConfig = (pluginName) => {
+		const kebab = pascalToKebab(pluginName);
+		return includePlugins.some((pkg) => {
+			const tail = pkg.split("/").pop()?.toLowerCase() ?? "";
+			return tail === kebab || tail === pluginName.toLowerCase();
+		});
+	};
+	const matchesAndroidJson = (pluginName) => {
+		const kebab = pascalToKebab(pluginName);
+		return androidEntries.some((entry) => {
+			const pkgTail = String(entry?.pkg ?? "").split("/").pop()?.toLowerCase() ?? "";
+			const className = String(entry?.classpath ?? "").split(".").pop() ?? "";
+			return pkgTail === kebab || className === `${pluginName}Plugin` || className === pluginName;
+		});
+	};
+
+	const missingInConfig = [];
+	const missingInAndroidJson = [];
+	for (const [pluginName, location] of [...usedPlugins.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+		if (!matchesConfig(pluginName)) missingInConfig.push({ plugin: pluginName, location });
+		if (!matchesAndroidJson(pluginName)) missingInAndroidJson.push({ plugin: pluginName, location });
+	}
+
+	return {
+		checked: true,
+		usedPlugins: [...usedPlugins.keys()].sort(),
+		missingInConfig,
+		missingInAndroidJson,
+	};
+}
+
+function runCli() {
 const sourceFiles = [];
 for (const filePath of walk(apiSrc, [".ts", ".tsx"])) {
 	const source = readFileSync(filePath, "utf8");
@@ -597,6 +690,28 @@ if (staleDebt.length > 0) {
 	);
 }
 
+const parity = scanCapacitorPluginManifestParity(repoRoot);
+if (parity.checked) {
+	const missingCount = new Set([
+		...parity.missingInConfig.map((m) => m.plugin),
+		...parity.missingInAndroidJson.map((m) => m.plugin),
+	]).size;
+	console.log(
+		`capacitor плагины (soft-report):  ${parity.usedPlugins.length} в TS, рассинхрон манифеста: ${missingCount}`,
+	);
+	if (parity.missingInConfig.length > 0 || parity.missingInAndroidJson.length > 0) {
+		console.warn(
+			"\n⚠️ capacitor_plugin_manifest_parity (soft-report, не валит гейт):",
+		);
+		for (const item of parity.missingInConfig) {
+			console.warn(`  - ${item.plugin} (${item.location}): отсутствует в capacitor.config.ts includePlugins`);
+		}
+		for (const item of parity.missingInAndroidJson) {
+			console.warn(`  - ${item.plugin} (${item.location}): отсутствует в android/app/src/main/assets/capacitor.plugins.json`);
+		}
+	}
+}
+
 /*
  * ЕДИНСТВЕННЫЙ ВЫХОД ИЗ ПРОЦЕССА, И ОН В САМОМ НИЗУ. Соседняя проверка
  * `check-css-tokens.mjs` держала `process.exit(1)` в середине отчёта, и он съедал
@@ -610,3 +725,8 @@ if (offenders.length === 0 && staleDebt.length === 0) {
 	process.exit(0);
 }
 process.exit(1);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
+	runCli();
+}

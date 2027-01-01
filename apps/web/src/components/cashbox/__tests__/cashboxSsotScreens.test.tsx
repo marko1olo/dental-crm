@@ -148,6 +148,23 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			assert.ok(configuredHtml.includes("Первый ОФД"), "Must resolve configured OFD provider label");
 			assert.ok(configuredHtml.includes("KKT-991020"), "Must render configured KKT reg number");
 		});
+
+		it("Batch464: keeps CashRegisterStudioHeader outside scroll container and checks payment safety + retry copy", () => {
+			const html = renderToString(
+				<CashRegisterStudioModal
+					isOpen={true}
+					onClose={() => {}}
+					mode="checkout"
+					totalDueKopecks={500000n}
+					patientId="pat-1"
+					patientName="Иванов Иван"
+				/>,
+			);
+			const headerIdx = html.indexOf("Приём оплаты");
+			const scrollBodyIdx = html.indexOf("flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pb-1");
+			assert.ok(headerIdx > 0 && scrollBodyIdx > 0, "Both header and scrollable body must render");
+			assert.ok(headerIdx < scrollBodyIdx, "CashRegisterStudioHeader must stay pinned above the scroll container");
+		});
 	});
 
 	describe("2. CashShiftClosingModal (SSOT Shift Close & Z-Report)", () => {

@@ -71,6 +71,34 @@ export interface InventoryViewProps {
 	readonly chairsOverride?: readonly Chair[] | undefined;
 }
 
+const ALL_MOBILE_SUBTAB_OPTIONS: readonly { readonly value: InventorySubTab; readonly label: string }[] = [
+	{ value: "inventory", label: "Остатки склада" },
+	{ value: "supply", label: "Закупки" },
+	{ value: "waybills", label: "Накладные" },
+	{ value: "audit", label: "Ревизия" },
+	{ value: "rules", label: "Нормы списания" },
+	{ value: "transfers", label: "Перемещения" },
+];
+
+export function getMobileInventorySubtabOptions(
+	isSoloDoctor: boolean,
+): readonly { readonly value: InventorySubTab; readonly label: string }[] {
+	if (!isSoloDoctor) return ALL_MOBILE_SUBTAB_OPTIONS;
+	return ALL_MOBILE_SUBTAB_OPTIONS.filter(
+		(option) => option.value !== "transfers" && option.value !== "supply",
+	);
+}
+
+export function createMobileStornoOpener(params: {
+	readonly itemsCount: number;
+	readonly openPicker: () => void;
+}): (() => void) | undefined {
+	if (params.itemsCount <= 0) return undefined;
+	return () => {
+		params.openPicker();
+	};
+}
+
 const InventoryViewInner: React.FC<InventoryViewProps> = ({
 	organizationId,
 	profileModeOverride,
@@ -95,6 +123,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 	const [isSterilizationCycleOpen, setIsSterilizationCycleOpen] = useState(false);
 	const [isMdlpScanningOpen, setIsMdlpScanningOpen] = useState(false);
 	const [isOpsMenuOpen, setIsOpsMenuOpen] = useState(false);
+	const [isStornoPickerOpen, setIsStornoPickerOpen] = useState(false);
 	const [stockViewMode, setStockViewMode] = useState<"standard" | "fefo">("standard");
 
 	const storeProfileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
@@ -268,19 +297,13 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				isShiftDeductionOpen={isBatchWriteoffOpen}
 				setIsShiftDeductionOpen={setIsBatchWriteoffOpen}
 				onOpenShiftDeduction={() => setIsBatchWriteoffOpen(true)}
-				onOpenSupply={handleOpenSupply}
-				onOpenStorno={
-					items.length > 0
-						? () => {
-								const firstItem = items[0];
-								if (firstItem) {
-									setAdjustType("storno");
-									setAdjustAmount("");
-									setAdjustingItem(firstItem);
-								}
-							}
-						: undefined
-				}
+				onOpenSupply={isSoloDoctor ? undefined : handleOpenSupply}
+				onOpenStorno={createMobileStornoOpener({
+					itemsCount: items.length,
+					openPicker: () => setIsStornoPickerOpen(true),
+				})}
+				isStornoPickerOpen={isStornoPickerOpen}
+				setIsStornoPickerOpen={setIsStornoPickerOpen}
 				adjustingItem={adjustingItem}
 				setAdjustingItem={setAdjustingItem}
 				adjustType={adjustType}
@@ -296,14 +319,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		);
 	}
 
-	const MOBILE_SUBTAB_OPTIONS: readonly { readonly value: InventorySubTab; readonly label: string }[] = [
-		{ value: "inventory", label: "Остатки склада" },
-		{ value: "supply", label: "Закупки" },
-		{ value: "waybills", label: "Накладные" },
-		{ value: "audit", label: "Ревизия" },
-		{ value: "rules", label: "Нормы списания" },
-		{ value: "transfers", label: "Перемещения" },
-	];
+	const MOBILE_SUBTAB_OPTIONS = getMobileInventorySubtabOptions(isSoloDoctor);
 
 	const handleSelectSubTab = (val: string): InventorySubTab => parseInventorySubTab(val) ?? "inventory";
 

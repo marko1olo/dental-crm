@@ -47,6 +47,7 @@ export interface ClinicLaunchStep3TeamAndLaunchProps {
 	readonly isRunningSetupInit?: boolean | undefined;
 	readonly setupInitError?: string | null | undefined;
 	readonly setupInitCompleted?: boolean | undefined;
+	readonly defaultShowSetupInit?: boolean | undefined;
 	readonly onRunInitialClinicSetup?: (() => void) | undefined;
 	readonly materialStackDraft?: ClinicMaterialStackDraft | undefined;
 	readonly onChangeMaterialStackField?:
@@ -90,6 +91,7 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 	isRunningSetupInit = false,
 	setupInitError = null,
 	setupInitCompleted = false,
+	defaultShowSetupInit = false,
 	onRunInitialClinicSetup,
 	materialStackDraft,
 	onChangeMaterialStackField,
@@ -103,7 +105,7 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 	const [showMaterialStack, setShowMaterialStack] = useState(() =>
 		materialStackDraft ? hasAnyMaterialStackDraftValue(materialStackDraft) : false,
 	);
-	const [showSetupInitCard, setShowSetupInitCard] = useState(false);
+	const [showSetupInitCard, setShowSetupInitCard] = useState(defaultShowSetupInit);
 
 	const handleCreateChair = () => {
 		const trimmed = newChairName.trim() || `Кресло ${chairs.length + 1}`;

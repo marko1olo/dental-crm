@@ -24,6 +24,8 @@ import {
 	ProgressiveSetupChecklistWidget,
 	RoleWelcomeSheet,
 	TrainingSandboxBanner,
+	buildClinicLaunchCompletePayload,
+	buildClinicLaunchSchedulePayload,
 	buildInitialEditableServices,
 	buildStarterDocumentsPackageHtml,
 	createTrainingSandboxV2,
@@ -33,7 +35,9 @@ import {
 	parseClinicLaunchPrompt,
 	previewOnboardingAiSetupV2,
 	resolveRoleWelcomeProfile,
+	shouldRedirectQuickStartToSetupInit,
 	summarizeClinicRequisitesReadiness,
+	toggleSpecialtyPreservingManualServices,
 } from "../index";
 
 function renderWithQuery(node: React.ReactElement): string {
@@ -62,8 +66,20 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		assert.equal(clinic.chairsCount, 3);
 		assert.ok(clinic.specialties.includes("surgery"));
 		assert.ok(clinic.specialties.includes("orthodontics"));
-		assert.equal(clinic.staff.filter((s) => s.role === "doctor").length, 2);
-		assert.equal(clinic.staff.filter((s) => s.role === "administrator").length, 1);
+		assert.equal(clinic.staff.length, 0, "Unnamed counts must never synthesize phantom staff actors");
+		assert.equal(clinic.plannedDoctorsCount, 2);
+		assert.equal(clinic.plannedHasAdministrator, true);
+		assert.equal(clinic.parsedFromLocalText, true);
+
+		const unnamed = parseClinicLaunchPrompt("3 кресла, терапия, с 9 до 20");
+		assert.equal(unnamed.clinicName, "", "Must never fabricate phantom clinic name");
+		assert.equal("clinicName" in unnamed.aiPreviewRequest, false, "Empty clinic name must be omitted from preview request");
+
+		const namedStaff = parseClinicLaunchPrompt("Клиника «Улыбка» в Казани, врач Смирнов терапевт, администратор Петрова");
+		assert.equal(namedStaff.clinicName, "Улыбка");
+		assert.equal(namedStaff.timezone, "Europe/Moscow");
+		assert.equal(namedStaff.staff.length, 2);
+		assert.equal(namedStaff.staff.some((s) => /Врач-стоматолог 1|Администратор стойки/i.test(s.fullName)), false);
 	});
 
 	it("2. previewOnboardingAiSetupV2 calls POST /api/onboarding/v2/ai-preview and ForkScreen renders preview", async () => {
@@ -141,13 +157,34 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 	});
 
 	it("3. INN lookup calls POST /api/settings/v2/clinic-public-lookup and infers Russian timezones", async () => {
+		assert.equal(inferRussianTimezoneFromClinicRequisites("1655000001", ""), "Europe/Moscow");
+		assert.equal(inferRussianTimezoneFromClinicRequisites("", "г. Казань, ул. Баумана, 10"), "Europe/Moscow");
 		assert.equal(inferRussianTimezoneFromClinicRequisites("6316000001", ""), "Europe/Samara");
 		assert.equal(inferRussianTimezoneFromClinicRequisites("6670000001", ""), "Asia/Yekaterinburg");
 		assert.equal(inferRussianTimezoneFromClinicRequisites("2536000001", ""), "Asia/Vladivostok");
+		assert.equal(inferRussianTimezoneFromClinicRequisites("5401000001", ""), "Asia/Novosibirsk");
+		assert.equal(inferRussianTimezoneFromClinicRequisites("7017000001", ""), "Asia/Tomsk");
 		assert.equal(
 			inferRussianTimezoneFromClinicRequisites("", "г. Новосибирск, ул. Ленина, 1"),
-			"Asia/Krasnoyarsk",
+			"Asia/Novosibirsk",
 		);
+		assert.equal(
+			inferRussianTimezoneFromClinicRequisites("", "г. Томск, пр. Ленина, 10"),
+			"Asia/Tomsk",
+		);
+		assert.equal(parseClinicLaunchPrompt("Клиника в Казани, 2 кресла").timezone, "Europe/Moscow");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Новосибирске, 2 кресла").timezone, "Asia/Novosibirsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Томске, 2 кресла").timezone, "Asia/Tomsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Калининграде, 1 кресло").timezone, "Europe/Kaliningrad");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Сочи, 1 кресло").timezone, "Europe/Moscow");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Уфе, 1 кресло").timezone, "Asia/Yekaterinburg");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Омске, 1 кресло").timezone, "Asia/Omsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Красноярске, 1 кресло").timezone, "Asia/Krasnoyarsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Иркутске, 1 кресло").timezone, "Asia/Irkutsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Якутске, 1 кресло").timezone, "Asia/Yakutsk");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Хабаровске, 1 кресло").timezone, "Asia/Vladivostok");
+		assert.equal(parseClinicLaunchPrompt("Клиника в Магадане, 1 кресло").timezone, "Asia/Magadan");
+		assert.equal(parseClinicLaunchPrompt("Клиника на Камчатке, 1 кресло").timezone, "Asia/Kamchatka");
 
 		const originalFetch = globalThis.fetch;
 		let capturedUrl = "";
@@ -644,5 +681,61 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		assert.match(brandedContractHtml, /ДОГОВОР № SEVMED26-\d{4}-____<\/h1>/);
 		assert.match(brandedContractHtml, /Договор № SEVMED26-\d{4}-____<\/div>/);
 		assert.equal(brandedContractHtml.includes("ДЕНТЕ-"), false);
+	});
+
+	it("10. Batch464: ClinicLaunchWizard preserves imaging/manual services, builds schedule payload, and gates quick-start without staff token", () => {
+		const initial = buildInitialEditableServices(["therapy", "hygiene"]);
+		// Manually enable surgery service before toggling hygiene off
+		const withManualSurgery = initial.map((s) =>
+			s.category === "surgery" ? { ...s, selected: true } : s,
+		);
+		const afterToggleHygieneOff = toggleSpecialtyPreservingManualServices(
+			withManualSurgery,
+			"hygiene",
+			true,
+		);
+		const imaging = afterToggleHygieneOff.find((s) => s.code === "A06.07.003");
+		const surgery = afterToggleHygieneOff.find((s) => s.category === "surgery");
+		const hygiene = afterToggleHygieneOff.find((s) => s.category === "hygiene");
+		assert.equal(imaging?.selected, true, "Imaging service A06.07.003 must remain selected");
+		assert.equal(surgery?.selected, true, "Manual service toggle in another specialty must not be wiped");
+		assert.equal(hygiene?.selected, false, "Toggled-off specialty services must deselect");
+
+		const schedulePayload = buildClinicLaunchSchedulePayload({
+			workdayStart: "08:30",
+			workdayEnd: "21:00",
+			workingDays: [1, 2, 3, 4, 5, 6],
+			defaultVisitMinutes: 45,
+		});
+		assert.deepEqual(schedulePayload, {
+			workdayStart: "08:30",
+			workdayEnd: "21:00",
+			workingDays: [1, 2, 3, 4, 5, 6],
+			defaultVisitMinutes: 45,
+		});
+
+		const completePayload = buildClinicLaunchCompletePayload({
+			scaleMode: "small_clinic",
+			profile: {
+				name: "Клиника Казань",
+				legalName: "",
+				inn: "1655000001",
+				kpp: "",
+				ogrn: "",
+				phone: "+78432000000",
+				address: "г. Казань",
+				timezone: "Europe/Moscow",
+			},
+			chairs: [{ id: "c1", name: "Кресло 1", roomNumber: "1" }],
+			services: afterToggleHygieneOff,
+			staff: [],
+		});
+		assert.equal(completePayload.profile.timezone, "Europe/Moscow");
+		assert.equal(completePayload.chairs[0]?.name, "Кресло 1");
+
+		assert.equal(shouldRedirectQuickStartToSetupInit(null), true);
+		assert.equal(shouldRedirectQuickStartToSetupInit(""), true);
+		assert.equal(shouldRedirectQuickStartToSetupInit("   "), true);
+		assert.equal(shouldRedirectQuickStartToSetupInit("staff-jwt-token"), false);
 	});
 });

@@ -25,6 +25,8 @@ export interface MobileInventoryInboundDrawerProps {
 	readonly onSelectTargetItem: (it: InventoryItem) => void;
 	readonly onSubmitInbound: (e: React.FormEvent) => void;
 	readonly isSubmittingInbound: boolean;
+	readonly inboundError?: string | null | undefined;
+	readonly onRetryInbound?: (() => void) | undefined;
 	readonly onOpenInboundInvoice?: (() => void) | undefined;
 	readonly triggerHaptic: () => void;
 }
@@ -45,6 +47,8 @@ export const MobileInventoryInboundDrawer: React.FC<
 	onSelectTargetItem,
 	onSubmitInbound,
 	isSubmittingInbound,
+	inboundError = null,
+	onRetryInbound,
 	onOpenInboundInvoice,
 	triggerHaptic,
 }) => {
@@ -92,6 +96,28 @@ export const MobileInventoryInboundDrawer: React.FC<
 						aria-label="Закрыть шторку"
 					/>
 				</div>
+
+				{inboundError ? (
+					<div
+						role="alert"
+						data-testid="mobile-inbound-submit-error"
+						className="mx-4 mt-3 p-3 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 text-xs text-[var(--ink)] flex items-center justify-between gap-2"
+					>
+						<span className="break-words">{inboundError}</span>
+						{onRetryInbound ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="shrink-0 min-h-[44px]"
+								onClick={onRetryInbound}
+								data-testid="mobile-inbound-retry-btn"
+							>
+								Повторить
+							</DenteButton>
+						) : null}
+					</div>
+				) : null}
 
 				<MobileInboundFormBody
 					drawerTargetItem={drawerTargetItem}
