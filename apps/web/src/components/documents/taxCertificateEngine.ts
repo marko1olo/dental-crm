@@ -68,6 +68,7 @@ import {
 	validateRussianPassport as sharedValidateRussianPassport,
 	validateRussianSnils,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { escapeHtml, formatDateRu, formatRublesExactRu } from "./documentPrintFormatters";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -498,7 +499,7 @@ export function generateTaxCertificateKnd1151156Html(data: TaxCertificateDocumen
 	const c2Str = formatKopecksToRubles(aggregation.code02Kopecks);
 	const totStr = formatKopecksToRubles(aggregation.totalNetKopecks);
 	const parsedIssueDate = new Date(issueDateIso);
-	const effectiveTz = data.clinicTimezone?.trim() || "Europe/Moscow";
+	const effectiveTz = data.clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const issueDate = Number.isNaN(parsedIssueDate.getTime())
 		? issueDateIso.slice(0, 10)
 		: new Intl.DateTimeFormat("sv-SE", { timeZone: effectiveTz }).format(parsedIssueDate);

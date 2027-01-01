@@ -1,7 +1,7 @@
 import React from "react";
 import { escapeCsvCell, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { DenteMoney } from "../DenteMoney";
-import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
+import { formatChartKopecks, formatChartNumber, formatChartPercent } from "./chartFormatting";
 import type { ChartDataRow } from "./rechartsShared";
 
 export type DenteChartTableFormat = "text" | "kopecks" | "number" | "percent";
@@ -31,18 +31,19 @@ function formatCellPlainText(
 	raw: unknown,
 	format: DenteChartTableFormat,
 	showKopecks: boolean,
+	locale?: string | undefined,
 ): string {
 	if (raw === null || raw === undefined || raw === "") return "—";
 	if (format === "text") return String(raw);
 	const num = typeof raw === "number" ? raw : Number(raw);
 	if (!Number.isFinite(num)) return String(raw);
 	if (format === "kopecks") {
-		return formatChartKopecks(Math.round(num), { showKopecks });
+		return formatChartKopecks(Math.round(num), { showKopecks, locale });
 	}
 	if (format === "percent") {
-		return formatChartPercent(num);
+		return formatChartPercent(num, locale);
 	}
-	return num.toLocaleString("ru-RU");
+	return formatChartNumber(num, { locale });
 }
 
 /**
@@ -114,6 +115,7 @@ export function buildChartSummaryStats(params: {
 	readonly valueMode: "kopecks" | "number" | "percent";
 	readonly includeTotal?: boolean | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly locale?: string | undefined;
 }): readonly DenteChartSummaryStat[] {
 	const finite = params.values.filter((v) => Number.isFinite(v));
 	if (finite.length === 0) return [];
@@ -138,19 +140,19 @@ export function buildChartSummaryStats(params: {
 
 	if (params.valueMode === "percent") {
 		return [
-			{ key: "min", label: "Минимум", valueFormatted: formatChartPercent(min) },
-			{ key: "avg", label: "Среднее", valueFormatted: formatChartPercent(avg) },
-			{ key: "max", label: "Максимум", valueFormatted: formatChartPercent(max) },
+			{ key: "min", label: "Минимум", valueFormatted: formatChartPercent(min, params.locale) },
+			{ key: "avg", label: "Среднее", valueFormatted: formatChartPercent(avg, params.locale) },
+			{ key: "max", label: "Максимум", valueFormatted: formatChartPercent(max, params.locale) },
 		];
 	}
 
 	const stats: DenteChartSummaryStat[] = [
-		{ key: "min", label: "Минимум", valueFormatted: Math.round(min).toLocaleString("ru-RU") },
-		{ key: "avg", label: "Среднее", valueFormatted: Math.round(avg).toLocaleString("ru-RU") },
-		{ key: "max", label: "Максимум", valueFormatted: Math.round(max).toLocaleString("ru-RU") },
+		{ key: "min", label: "Минимум", valueFormatted: formatChartNumber(Math.round(min), { locale: params.locale }) },
+		{ key: "avg", label: "Среднее", valueFormatted: formatChartNumber(Math.round(avg), { locale: params.locale }) },
+		{ key: "max", label: "Максимум", valueFormatted: formatChartNumber(Math.round(max), { locale: params.locale }) },
 	];
 	if (params.includeTotal ?? true) {
-		stats.push({ key: "total", label: "Итого", valueFormatted: Math.round(sum).toLocaleString("ru-RU") });
+		stats.push({ key: "total", label: "Итого", valueFormatted: formatChartNumber(Math.round(sum), { locale: params.locale }) });
 	}
 	return stats;
 }

@@ -4,6 +4,7 @@ export {
 	CHART_SERIES_VARS,
 	formatAxisKopecks,
 	formatChartKopecks,
+	formatChartNumber,
 	formatChartPercent,
 	formatCompactBarKopecks,
 	readIsLowSpecChartMode,

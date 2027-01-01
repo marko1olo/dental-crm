@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, LayoutGrid, Stethoscope } from "lucide-react";
 import { saveWorkspaceFlags, useWorkspaceProfileStore, type WorkspaceFeatureFlags } from "../../../hooks/useWorkspaceProfile";
+import { getClinicProfileLabelByMode } from "../../../lib/clinicProfileCatalog";
 import { useDoctorPreferencesStore, type DoctorSpecialtyKey } from "../../../store/doctorPreferencesStore";
 import { CLINICAL_ROLE_PRESETS, type ClinicalRolePreset } from "../workspaceRolePresets";
 import { FEATURE_TOGGLES } from "./featureToggleDefs";
@@ -71,8 +72,8 @@ export function WorkspaceFeaturesSelector() {
 					<h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 m-0">Клиническая специализация и модули рабочего места</h3>
 					<p className="m-0 text-xs text-slate-500 dark:text-slate-400">Быстрая адаптация интерфейса под врачебную роль без лишнего визуального шума</p>
 				</div>
-				<div className="text-xs text-slate-500 dark:text-slate-400">
-					Активный профиль: <strong className="capitalize text-slate-800 dark:text-slate-200">{store.workspacePreset.replace(/_/g, " ")}</strong>
+				<div className="text-xs text-[var(--ink-muted)]">
+					Активный профиль: <strong className="text-[var(--ink)]">{getClinicProfileLabelByMode(store.workspacePreset)}</strong>
 				</div>
 			</div>
 

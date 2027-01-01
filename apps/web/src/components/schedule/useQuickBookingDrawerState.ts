@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import type { QuickBookingDrawerProps } from "./QuickBookingDrawerTypes";
 import { useQuickBookingPatientSearch } from "./useQuickBookingPatientSearch";
@@ -22,7 +23,7 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
   const editingAppt = propEditingAppt || initialSlot?.editingAppointment || null;
   const editingAppointmentId = editingAppt?.id || initialSlot?.appointmentId || null;
   const isEditing = Boolean(editingAppointmentId);
-  const timezone = dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow";
+  const timezone = dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE;
 
   const { toLocal, fromLocal } = useQuickBookingDateTime(timezone, toDateTimeLocalValue, fromDateTimeLocalValue);
   const { staff, doctors, assistants, chairs, isSoloClinic } = useQuickBookingStaff(dashboard);

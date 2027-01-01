@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import "./uiPrimitives.css";
 
 export interface DenteSliderProps {
@@ -9,6 +10,7 @@ export interface DenteSliderProps {
 	readonly step?: number | undefined;
 	readonly label?: string | undefined;
 	readonly unit?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly formatValue?: ((value: number) => string) | undefined;
 	readonly showValueBadge?: boolean | undefined;
 	readonly showMinMax?: boolean | undefined;
@@ -33,6 +35,7 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 	step = 1,
 	label,
 	unit = "",
+	locale,
 	formatValue,
 	showValueBadge = true,
 	showMinMax = false,
@@ -44,6 +47,8 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 	ariaLabel,
 	className = "",
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveLocale = locale?.trim() || clinicLocale.staffUiLocale;
 	const autoId = useId();
 	const sliderId = externalId || autoId;
 	const metaId = useId();
@@ -57,7 +62,7 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 
 	const formattedValue = formatValue
 		? formatValue(clampedVal)
-		: `${clampedVal.toLocaleString("ru-RU")}${unit ? ` ${unit}` : ""}`;
+		: `${clampedVal.toLocaleString(effectiveLocale)}${unit ? ` ${unit}` : ""}`;
 
 	return (
 		<div className={`flex flex-col gap-1.5 min-w-0 w-full ${className}`}>
@@ -109,8 +114,8 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 
 			{showMinMax ? (
 				<div className="flex items-center justify-between text-[11px] leading-4 font-sans tabular-nums text-[var(--ink-muted)]">
-					<span>{`${safeMin}${unit ? ` ${unit}` : ""}`}</span>
-					<span>{`${safeMax}${unit ? ` ${unit}` : ""}`}</span>
+					<span>{`${safeMin.toLocaleString(effectiveLocale)}${unit ? ` ${unit}` : ""}`}</span>
+					<span>{`${safeMax.toLocaleString(effectiveLocale)}${unit ? ` ${unit}` : ""}`}</span>
 				</div>
 			) : null}
 

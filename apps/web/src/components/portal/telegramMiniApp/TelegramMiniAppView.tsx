@@ -5,6 +5,8 @@
 
 import React, { memo } from "react";
 import "./telegramMiniApp.css";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvider";
 import { TelegramInteractiveToothPicker } from "./TelegramInteractiveToothPicker";
 import { TelegramMiniAppBooking } from "./TelegramMiniAppBooking";
@@ -29,6 +31,8 @@ export interface TelegramMiniAppViewProps {
 	readonly initialPatientName?: string | undefined;
 	readonly initialFamilyMembers?: readonly FamilyMember[] | undefined;
 	readonly telegramBotUsername?: string | null | undefined;
+	readonly referralGiftAmount?: number | undefined;
+	readonly referralRewardBonus?: number | undefined;
 }
 
 function toTelegramCabinetTab(tab: TelegramTab): TelegramCabinetTab | null {
@@ -48,7 +52,10 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 	initialPatientName,
 	initialFamilyMembers,
 	telegramBotUsername: propBotUsername,
+	referralGiftAmount,
+	referralRewardBonus,
 }) => {
+	const clinicLocale = useClinicLocale();
 	const state = useTelegramMiniAppState(initialTab, {
 		organizationId: propOrgId,
 		initialComplaints,
@@ -113,14 +120,29 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 					npsSubmitted={state.npsSubmitted}
 					onRateNps={(s) => { state.setNpsScore(s); state.setNpsSubmitted(true); state.triggerHaptic("light"); }}
 					onBookAppointment={() => state.setActiveTab("booking")}
+					referralGiftAmount={referralGiftAmount}
+					referralRewardBonus={referralRewardBonus}
 					onShareReferral={
 						state.telegramBotUsername
 							? () => {
 									state.triggerHaptic("medium");
+									const hasGift =
+										typeof referralGiftAmount === "number" && referralGiftAmount > 0;
+									const giftLabel = hasGift
+										? formatMajorDisplayMoney(referralGiftAmount, {
+												currencyCode: clinicLocale.currencyCode,
+												locale: clinicLocale.staffUiLocale,
+												...(clinicLocale.currencyCode === "RUB"
+													? { trimWholeFraction: true }
+													: {}),
+											}).replace(/\u00a0/g, " ")
+										: null;
 									const referral = buildTelegramReferralLink({
 										botUsername: state.telegramBotUsername,
 										patientId: propPatientId,
-										shareText: `Дарю 1 000 ₽ в клинике «${state.clinicName}»`,
+										shareText: giftLabel
+											? `Дарю ${giftLabel} в клинике «${state.clinicName}»`
+											: `Приглашаю в клинику «${state.clinicName}»`,
 									});
 									if (!referral) {
 										showToast("Telegram-бот клиники не настроен", "info");

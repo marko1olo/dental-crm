@@ -71,7 +71,6 @@ export function InlinePatientFormInputs({
               data-legacy-testid="appointment-quick-patient-phone"
               value={newPatientPhone}
               onValueChange={(formatted) => setNewPatientPhone(formatted)}
-              placeholder="+7 (___) ___-__-__"
             />
           </div>
           <div className="min-w-0">

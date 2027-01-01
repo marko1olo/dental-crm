@@ -12,7 +12,12 @@ import {
 	YAxis,
 } from "recharts";
 import { DenteRechartsTooltipAdapter } from "./DenteChartTooltip";
-import { formatAverageReferenceKopecks, formatChartPercent, resolveSeriesColor } from "./chartFormatting";
+import {
+	formatAverageReferenceKopecks,
+	formatChartNumber,
+	formatChartPercent,
+	resolveSeriesColor,
+} from "./chartFormatting";
 import {
 	type ChartDataRow,
 	type ChartSeriesSpec,
@@ -47,17 +52,19 @@ export interface DenteAreaChartProps {
 	readonly onPointClick?: ((datum: ChartDataRow, index: number) => void) | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly locale?: string | undefined;
 	readonly className?: string | undefined;
 }
 
 export function formatAreaAverageValue(
 	value: number,
 	valueMode: "kopecks" | "number" | "percent",
+	locale?: string | undefined,
 ): string {
 	if (!Number.isFinite(value)) return "0";
-	if (valueMode === "kopecks") return formatAverageReferenceKopecks(value);
-	if (valueMode === "percent") return formatChartPercent(value);
-	return value.toLocaleString("ru-RU");
+	if (valueMode === "kopecks") return formatAverageReferenceKopecks(value, { locale });
+	if (valueMode === "percent") return formatChartPercent(value, locale);
+	return formatChartNumber(value, { locale });
 }
 
 export function shouldInlineAveragePill(plotWidthPx: number): boolean {
@@ -119,6 +126,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 	onPointClick,
 	disableAnimation = false,
 	hiddenKeys,
+	locale,
 	className = "",
 }) => {
 	const uid = useId().replace(/:/g, "");
@@ -154,7 +162,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 
 	const avgLabelText =
 		averageValue !== null
-			? (averageLabel ?? `Ср. ${formatAreaAverageValue(averageValue, valueMode)}`)
+			? (averageLabel ?? `Ср. ${formatAreaAverageValue(averageValue, valueMode, locale)}`)
 			: "";
 	const inlineAverage = averageValue !== null && shouldInlineAveragePill(containerWidthPx);
 	const rightMarginPx =
@@ -248,7 +256,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 						tickMargin={6}
 						width={74}
 						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
-						tickFormatter={(val) => formatTickByMode(val, valueMode)}
+						tickFormatter={(val) => formatTickByMode(val, valueMode, locale)}
 					/>
 					<Tooltip
 						isAnimationActive={!disableAnimation}
@@ -261,6 +269,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 								payload={mapTooltipPayload(props.payload)}
 								valueMode={valueMode}
 								showKopecks={showKopecks}
+								locale={locale}
 								primaryKey={primarySeries?.dataKey}
 								comparisonKey={resolvedComparisonKey}
 								comparisonLabel={comparisonLabel}

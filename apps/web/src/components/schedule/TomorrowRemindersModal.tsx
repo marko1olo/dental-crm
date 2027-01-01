@@ -1,5 +1,6 @@
 import { Copy, MessageSquare } from "lucide-react";
 import type { Dashboard } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import React from "react";
 import { showToast } from "../GlobalToast";
 import { DenteButton, ResponsiveModalSurface } from "../ui";
@@ -40,7 +41,8 @@ export function TomorrowRemindersModal({
 					onProgress: (current, total) => logic.setDispatchProgress({ current, total }),
 					allowQuietHoursOverride: logic.allowQuietHoursOverride,
 					dateIso: logic.summary.targetDateIso,
-					clinicTimeZone: dashboard?.clinicSettings?.profile?.timezone || "Europe/Moscow",
+					clinicTimeZone:
+						dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE,
 				},
 			);
 			const failedResults = batchResult.results.filter((r) => r.status === "error");

@@ -4,6 +4,7 @@ import type { RechartsTooltipPayloadEntry } from "./DenteChartTooltip";
 import type { ChartHatchPatternKind } from "./chartHatchPatterns";
 import {
 	formatAxisKopecks,
+	formatChartNumber,
 	formatChartPercent,
 	formatCompactBarKopecks,
 } from "./chartFormatting";
@@ -38,12 +39,13 @@ export function toHiddenSet(
 export function formatTickByMode(
 	rawValue: string | number,
 	valueMode: "kopecks" | "number" | "percent",
+	locale?: string | undefined,
 ): string {
 	const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
 	if (!Number.isFinite(num)) return String(rawValue);
-	if (valueMode === "kopecks") return formatAxisKopecks(num);
-	if (valueMode === "percent") return formatChartPercent(num);
-	return num.toLocaleString("ru-RU");
+	if (valueMode === "kopecks") return formatAxisKopecks(num, { locale });
+	if (valueMode === "percent") return formatChartPercent(num, locale);
+	return formatChartNumber(num, { locale });
 }
 
 export function resolveMutableData(data: readonly ChartDataRow[]): ChartDataRow[] {
@@ -211,13 +213,14 @@ export function resolveWaterfallBarRadii(
 export function formatBarValueLabel(
 	rawValue: unknown,
 	valueMode: "kopecks" | "number" | "percent",
+	locale?: string | undefined,
 ): string {
 	if (rawValue === null || rawValue === undefined || rawValue === "") return "";
 	const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
 	if (!Number.isFinite(num) || num === 0) return "";
-	if (valueMode === "kopecks") return formatCompactBarKopecks(num);
-	if (valueMode === "percent") return formatChartPercent(num);
-	return num.toLocaleString("ru-RU");
+	if (valueMode === "kopecks") return formatCompactBarKopecks(num, { locale });
+	if (valueMode === "percent") return formatChartPercent(num, locale);
+	return formatChartNumber(num, { locale });
 }
 
 export function resolveBarCellFill(rawValue: ChartDatumValue, defaultColor: string): string {

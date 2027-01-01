@@ -21,6 +21,7 @@ import { calculateKopecksSharePercent, rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { useAppStore } from "../../store/appStore";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -367,6 +368,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [chartType, setChartType] = useState<ChartVisualizationType>("area");
 	const [smoothChart, setSmoothChart] = useState<boolean>(false);
 	const isMobile = useIsMobile();
+	const clinicLocale = useClinicLocale();
 	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveWorkspaceRole = workspaceRole ?? storeWorkspaceRole;
@@ -645,7 +647,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					moneyKopecks={loadError ? null : chartModel.filteredRevenueKopecks}
 					delta={
 						!loadError && chartModel.delta
-							? `${chartModel.delta.valuePct > 0 ? "+" : ""}${chartModel.delta.valuePct.toLocaleString("ru-RU")}%`
+							? `${chartModel.delta.valuePct > 0 ? "+" : ""}${chartModel.delta.valuePct.toLocaleString(clinicLocale.staffUiLocale)}%`
 							: undefined
 					}
 					deltaTone={
@@ -673,7 +675,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					accentTone="primary"
 					loading={loading}
 					className="max-sm:!p-2.5"
-					value={loadError ? "—" : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
+					value={loadError ? "—" : (data?.invoicesCount || 0).toLocaleString(clinicLocale.staffUiLocale)}
 					progressPct={!isMobile && !loadError && data ? paidSharePct : undefined}
 					progressLabel={
 						isMobile || paidSharePct === undefined ? undefined : `Оплачено ${paidSharePct}%`

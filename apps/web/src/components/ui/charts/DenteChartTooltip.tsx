@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
+import { formatChartKopecks, formatChartNumber, formatChartPercent } from "./chartFormatting";
 import "../uiPrimitives.css";
 import "./chartsTokens.css";
 
@@ -196,6 +196,7 @@ export interface DenteRechartsTooltipAdapterProps {
 	readonly showKopecks?: boolean | undefined;
 	readonly hideZeroItems?: boolean | undefined;
 	readonly unit?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly primaryKey?: string | undefined;
 	readonly comparisonKey?: string | undefined;
 	readonly comparisonLabel?: string | undefined;
@@ -238,6 +239,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	showKopecks = false,
 	hideZeroItems = false,
 	unit,
+	locale,
 	primaryKey,
 	comparisonKey,
 	comparisonLabel = "К прошлому периоду",
@@ -277,7 +279,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 		if (valueMode === "percent") {
 			const formattedPct =
 				numVal !== null
-					? `${numVal.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`
+					? `${formatChartNumber(numVal, { locale, maximumFractionDigits: 1 })}%`
 					: "—";
 			return {
 				key,
@@ -291,7 +293,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 			key,
 			label: entryLabel,
 			color: entry.color,
-			valueFormatted: numVal !== null ? numVal.toLocaleString("ru-RU") : "—",
+			valueFormatted: numVal !== null ? formatChartNumber(numVal, { locale }) : "—",
 			unit,
 		};
 	});
@@ -321,7 +323,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 					}}
 				>
 					{comparisonDeltaPct > 0 ? "+" : ""}
-					{formatChartPercent(comparisonDeltaPct)}
+					{formatChartPercent(comparisonDeltaPct, locale)}
 				</span>
 			</div>
 		) : null;

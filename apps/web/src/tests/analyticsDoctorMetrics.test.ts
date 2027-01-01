@@ -344,7 +344,7 @@ test("мусор в строке врача не превращается в н�
 	assert.equal(doctor.completionRate, null);
 });
 
-test("parseDashboardPayload: парсинг cardRevenue, services804nCount и labOrdersCount с бэкенда", () => {
+test("parseDashboardPayload: парсинг cardRevenue, catalogServicesCount (и fallback на servicesCount) и labOrdersCount с бэкенда", () => {
 	const body = JSON.stringify({
 		success: true,
 		data: {
@@ -369,8 +369,19 @@ test("parseDashboardPayload: парсинг cardRevenue, services804nCount и la
 					appointmentsCount: 15,
 					margin: null,
 					completionRate: 90,
-					services804nCount: 28,
+					catalogServicesCount: 31,
+					servicesCount: 28,
 					labOrdersCount: 5,
+				},
+				{
+					doctorId: "doc-neutral",
+					name: "Сидоров С.С.",
+					revenue: 50_000,
+					appointmentsCount: 8,
+					margin: null,
+					completionRate: 85,
+					servicesCount: 19,
+					labOrdersCount: 2,
 				},
 			],
 			isEmpty: false,
@@ -388,8 +399,14 @@ test("parseDashboardPayload: парсинг cardRevenue, services804nCount и la
 
 	const doc = result.data.doctorProfitabilityJson[0];
 	assert.ok(doc);
-	assert.equal(doc.services804nCount, 28);
+	assert.equal(doc.catalogServicesCount, 31);
+	assert.equal(doc.servicesCount, 31);
 	assert.equal(doc.labOrdersCount, 5);
+
+	const neutralDoc = result.data.doctorProfitabilityJson[1];
+	assert.ok(neutralDoc);
+	assert.equal(neutralDoc.catalogServicesCount, 19);
+	assert.equal(neutralDoc.servicesCount, 19);
 });
 
 test("parseDashboardPayload: парсинг расширенных потоков 54-ФЗ и рентабельности врача с бэкенда", () => {

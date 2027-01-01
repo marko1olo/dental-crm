@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
 import {
 	ALL_TIME_FROM_ISO,
@@ -113,9 +114,12 @@ describe("R30 MC-7: период «Всё время»", () => {
 	test("8. «Всё время» — ограниченный диапазон [1970-01-01, сегодня], а не бесконечный скан", () => {
 		// Оба конца всегда присутствуют в URL: скан ограничен справа концом сегодняшнего дня (zonedDayEnd бэкенда),
 		// слева — фиксированной эпохой; это закрытый диапазон по индексированному timestamp, не безлимитная выборка.
-		const range = allTimeCustomRange();
-		assert.ok(new Date(`${range.to}T23:59:59`) > new Date(`${range.from}T00:00:00`));
-		assert.ok(Date.now() - new Date(`${range.to}T00:00:00`).getTime() < 24 * 60 * 60 * 1000);
+		const now = new Date();
+		const range = allTimeCustomRange(DEFAULT_CLINIC_TIMEZONE, now);
+		const dayBounds = getClinicDayBoundsUtc(range.to, DEFAULT_CLINIC_TIMEZONE);
+		assert.ok(dayBounds.endUtc > getClinicDayBoundsUtc(range.from, DEFAULT_CLINIC_TIMEZONE).startUtc);
+		assert.ok(now.getTime() >= dayBounds.startUtc.getTime());
+		assert.ok(now.getTime() - dayBounds.startUtc.getTime() < 24 * 60 * 60 * 1000);
 	});
 
 	test("9. Одна семантика на всю цепочку: селектор → состояние → CSV-лейбл говорят «Всё время»", () => {

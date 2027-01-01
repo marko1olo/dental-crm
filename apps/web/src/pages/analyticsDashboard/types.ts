@@ -31,8 +31,8 @@ export interface DoctorProfitabilityRow {
 	revenue: number;
 	margin: number | null;
 	completionRate: number | null;
+	catalogServicesCount?: number;
 	servicesCount?: number;
-	services804nCount?: number;
 	labOrdersCount?: number;
 	labOrdersCostRub?: number;
 	doctorPayrollRub?: number;

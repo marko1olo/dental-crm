@@ -358,10 +358,31 @@ export function formatCompactBarKopecks(
 	return `${sign}${wholeMajor}`;
 }
 
-export function formatChartPercent(valuePct: number): string {
+export function formatChartNumber(
+	value: number,
+	options?: {
+		readonly locale?: string | undefined;
+		readonly maximumFractionDigits?: number | undefined;
+	},
+): string {
+	if (!Number.isFinite(value)) return "—";
+	const locale = options?.locale?.trim() || activeStaffUiLocaleState.current || "ru-RU";
+	if (options?.maximumFractionDigits !== undefined) {
+		return value.toLocaleString(locale, {
+			maximumFractionDigits: options.maximumFractionDigits,
+		});
+	}
+	return value.toLocaleString(locale);
+}
+
+export function formatChartPercent(
+	valuePct: number,
+	locale?: string | undefined,
+): string {
 	if (!Number.isFinite(valuePct)) return "0%";
 	const rounded = Math.round(valuePct * 10) / 10;
-	const decSep = usesCommaDecimal(activeStaffUiLocaleState.current) ? "," : ".";
+	const resolvedLocale = locale?.trim() || activeStaffUiLocaleState.current || "ru-RU";
+	const decSep = usesCommaDecimal(resolvedLocale) ? "," : ".";
 	const formatted = Number.isInteger(rounded)
 		? String(rounded)
 		: rounded.toFixed(1).replace(".", decSep);

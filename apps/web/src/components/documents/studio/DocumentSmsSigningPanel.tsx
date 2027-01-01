@@ -5,6 +5,8 @@
 
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, MessageSquare, Send } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { getSamplePhoneForCountry } from "../../../i18n/phoneSample";
 import {
 	sendDocumentPepSmsApi,
 	verifyDocumentPepSmsApi,
@@ -29,6 +31,8 @@ export const DocumentSmsSigningPanel: React.FC<DocumentSmsSigningPanelProps> = (
 	onVerified,
 	onNotify,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const phonePlaceholder = getSamplePhoneForCountry(clinicLocale.countryCode);
 	const [isOpen, setIsOpen] = useState(false);
 	const [phone, setPhone] = useState(initialPhone);
 	const [smsCode, setSmsCode] = useState("");
@@ -163,7 +167,7 @@ export const DocumentSmsSigningPanel: React.FC<DocumentSmsSigningPanelProps> = (
 							label="Телефон пациента"
 							type="tel"
 							inputMode="tel"
-							placeholder="+7 999 123-45-67"
+							placeholder={phonePlaceholder}
 							value={phone}
 							onChange={(e) => setPhone(e.target.value)}
 							containerClassName="flex-1 min-w-[140px]"

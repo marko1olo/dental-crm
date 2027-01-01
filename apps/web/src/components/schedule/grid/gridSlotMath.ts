@@ -1,4 +1,5 @@
 import { todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { extractTeethList } from "../appointmentCard/nameFormatters";
 
@@ -60,7 +61,7 @@ export function safeBuildSlotIso(
   }
 
   const localDateTimeStr = `${cleanDate}T${cleanHour.slice(0, 5)}`;
-  const effectiveTz = timezone || "Europe/Moscow";
+  const effectiveTz = timezone || DEFAULT_CLINIC_TIMEZONE;
   const zonedIso = fromDateTimeLocalValue(localDateTimeStr, effectiveTz);
   const parsedMs = Date.parse(zonedIso);
   const startMs = Number.isFinite(parsedMs) ? parsedMs : Date.now();
@@ -83,7 +84,7 @@ export function buildDoctorSlotAppointmentsMap(
   gridStep = 30,
   toDateTimeLocalValue?:
     ((iso: string, tz?: string | null) => string) | undefined,
-  timezone = "Europe/Moscow",
+  timezone = DEFAULT_CLINIC_TIMEZONE,
 ): Map<string, Appointment[]> {
   const map = new Map<string, Appointment[]>();
   const validSlotsSet = new Set(timeSlots);

@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { normalizeInternationalPhoneToE164 } from "@dental/shared";
+import { findCountryCompliancePack, normalizeInternationalPhoneToE164 } from "@dental/shared";
+import { activeStaffUiLocaleState } from "../../i18n/activeLocaleState";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { getSamplePhoneForCountry } from "../../i18n/phoneSample";
 import { DenteInput, type DenteInputProps } from "./DenteInput";
 
 export type DenteInputMaskKind = "phone" | "money" | "date" | "snils" | "inn" | "oms";
@@ -116,11 +119,12 @@ export function formatMoneyMask(raw: string): string {
 export function applyInputMask(
 	mask: DenteInputMaskKind,
 	raw: string,
-	countryCode = "RU",
+	countryCode?: string | undefined,
 ): string {
+	const resolvedCountry = countryCode?.trim() || activeStaffUiLocaleState.countryCode || "RU";
 	switch (mask) {
 		case "phone":
-			return countryCode === "RU"
+			return resolvedCountry === "RU"
 				? formatRfPhoneMask(raw)
 				: formatInternationalPhoneMask(raw);
 		case "date":
@@ -164,7 +168,7 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 	function DenteMaskedInput(
 		{
 			mask = "phone",
-			countryCode = "RU",
+			countryCode,
 			value,
 			onValueChange,
 			onKopecksChange,
@@ -175,14 +179,21 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 		},
 		forwardedRef,
 	) {
+		const clinicLocale = useClinicLocale();
+		const effectiveCountryCode = countryCode?.trim() || clinicLocale.countryCode || "RU";
+		const resolvedPhonePlaceholder = (() => {
+			if (effectiveCountryCode === "RU") return DEFAULT_PLACEHOLDERS.phone;
+			const pack = findCountryCompliancePack(effectiveCountryCode);
+			return pack ? getSamplePhoneForCountry(pack.countryCode) : "+___ __ ___ ____";
+		})();
 		const internalRef = useRef<HTMLInputElement | null>(null);
 		const [displayValue, setDisplayValue] = useState<string>(() =>
-			applyInputMask(mask, value, countryCode),
+			applyInputMask(mask, value, effectiveCountryCode),
 		);
 
 		useEffect(() => {
-			setDisplayValue(applyInputMask(mask, value, countryCode));
-		}, [mask, value, countryCode]);
+			setDisplayValue(applyInputMask(mask, value, effectiveCountryCode));
+		}, [mask, value, effectiveCountryCode]);
 
 		const setRefs = useCallback(
 			(node: HTMLInputElement | null) => {
@@ -198,13 +209,13 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 
 		const emitMasked = useCallback(
 			(rawNext: string) => {
-				const formatted = applyInputMask(mask, rawNext, countryCode);
+				const formatted = applyInputMask(mask, rawNext, effectiveCountryCode);
 				let digits = formatted.replace(/\D/g, "");
 				if (mask === "phone") {
-					if (countryCode === "RU") {
+					if (effectiveCountryCode === "RU") {
 						digits = toRfPhoneE164(formatted);
 					} else {
-						const e164 = normalizeInternationalPhoneToE164(formatted, countryCode);
+						const e164 = normalizeInternationalPhoneToE164(formatted, effectiveCountryCode);
 						digits = e164 ?? (digits ? `+${digits}` : "");
 					}
 				}
@@ -214,12 +225,12 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 					onKopecksChange(parseMoneyInputToKopecks(formatted));
 				}
 			},
-			[mask, countryCode, onValueChange, onKopecksChange],
+			[mask, effectiveCountryCode, onValueChange, onKopecksChange],
 		);
 
 		const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 			const inputVal = event.target.value;
-			if (mask === "phone" && countryCode === "RU") {
+			if (mask === "phone" && effectiveCountryCode === "RU") {
 				const rawDigits = inputVal.replace(/\D/g, "");
 				if (!rawDigits || rawDigits === "7") {
 					if (displayValue.length > inputVal.length && displayValue === "+7 (") {
@@ -250,11 +261,18 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 				if (start !== null && end !== null && start === end && start > 0) {
 					const charBefore = displayValue.charAt(start - 1);
 					if (charBefore && !/\d/.test(charBefore)) {
-						event.preventDefault();
-						const nat = extractRfPhoneNationalDigits(displayValue);
-						const trimmed = nat.slice(0, Math.max(0, nat.length - 1));
-						emitMasked(trimmed);
-						return;
+						if (effectiveCountryCode === "RU") {
+							event.preventDefault();
+							const nat = extractRfPhoneNationalDigits(displayValue);
+							const trimmed = nat.slice(0, Math.max(0, nat.length - 1));
+							emitMasked(trimmed);
+							return;
+						}
+						if (start === displayValue.length && charBefore === "+") {
+							event.preventDefault();
+							emitMasked("");
+							return;
+						}
 					}
 				}
 			}
@@ -283,9 +301,7 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 				onClear={displayValue ? handleClear : onClear}
 				placeholder={
 					placeholder ??
-					(mask === "phone" && countryCode !== "RU"
-						? "+___ __ ___ ____"
-						: DEFAULT_PLACEHOLDERS[mask])
+					(mask === "phone" ? resolvedPhonePlaceholder : DEFAULT_PLACEHOLDERS[mask])
 				}
 			/>
 		);

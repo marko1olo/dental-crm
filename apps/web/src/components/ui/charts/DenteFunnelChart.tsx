@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDownRight } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { DenteMoney } from "../DenteMoney";
-import { formatChartPercent, resolveSeriesColor } from "./chartFormatting";
+import { formatChartNumber, formatChartPercent, resolveSeriesColor } from "./chartFormatting";
 import "./chartsTokens.css";
 
 export interface FunnelStageItem {
@@ -24,6 +25,8 @@ export interface DenteFunnelChartProps {
 	readonly onStageSelect?: ((stage: FunnelStageItem) => void) | undefined;
 	readonly onStageClick?: ((stage: FunnelStageItem) => void) | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly unitLabel?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -46,9 +49,23 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 	onStageSelect,
 	onStageClick,
 	showKopecks = false,
+	unitLabel,
+	locale,
 	ariaLabel = "Воронка этапов",
 	className = "",
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveLocale = locale?.trim() || clinicLocale.staffUiLocale;
+	const effectiveUnitLabel =
+		unitLabel !== undefined
+			? unitLabel
+			: effectiveLocale.toLowerCase().startsWith("ru")
+				? "шт."
+				: "";
+	const formatFunnelCount = (count: number) => {
+		const formatted = formatChartNumber(count, { locale: effectiveLocale });
+		return effectiveUnitLabel ? `${formatted} ${effectiveUnitLabel}` : formatted;
+	};
 	const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 	const handleActivateStage = onStageSelect ?? onStageClick;
 
@@ -151,7 +168,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 							</div>
 							<div className="flex flex-wrap items-center gap-2 shrink-0">
 								<span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono tabular-nums font-semibold text-[var(--ink)] whitespace-nowrap">
-									{`${item.count.toLocaleString("ru-RU")} шт.`}
+									{formatFunnelCount(item.count)}
 								</span>
 								{item.stage.amountKopecks !== undefined ? (
 									<DenteMoney
@@ -163,7 +180,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 									/>
 								) : null}
 								<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)] min-w-[40px] text-right whitespace-nowrap">
-									{formatChartPercent(item.fromEntryPct)}
+									{formatChartPercent(item.fromEntryPct, effectiveLocale)}
 								</span>
 							</div>
 						</div>
@@ -196,7 +213,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 									<span>
 										Конверсия шага:{" "}
 										<strong className="font-mono tabular-nums font-semibold">
-											{formatChartPercent(item.stepConversionPct)}
+											{formatChartPercent(item.stepConversionPct, effectiveLocale)}
 										</strong>
 									</span>
 								</span>
@@ -207,7 +224,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 											data-funnel-dropoff={item.dropOffCount}
 											className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[var(--ink-muted)]"
 										>
-											<span>{`Потери: ${item.dropOffCount.toLocaleString("ru-RU")} шт.`}</span>
+											<span>{`Потери: ${formatFunnelCount(item.dropOffCount)}`}</span>
 											{item.dropOffKopecks !== null ? (
 												<span className="inline-flex items-center gap-0.5">
 													<span>(</span>

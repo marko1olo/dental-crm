@@ -1,4 +1,5 @@
 import type { Appointment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import {
   QUANTUM_MINUTES,
@@ -44,7 +45,7 @@ export function findQuantumFreeWindow(
   checkFn: (hour: string) => QuantumCollisionResult,
   startingHour: string,
   durationMinutes: number,
-  timezone = "Europe/Moscow",
+  timezone = DEFAULT_CLINIC_TIMEZONE,
   bounds?: SnapMinutesBounds | undefined,
 ): QuantumSlotAlternative | null {
   const startMin = snapMinutesTo15Min(parseTimeToMinutes(startingHour, timezone), bounds);
@@ -102,7 +103,7 @@ export class ScheduleQuantumCollisionIndex {
     workdayEndMinutes?: number | undefined;
   }) {
     this.dateKey = options.dateKey;
-    this.timezone = options.timezone ?? "Europe/Moscow";
+    this.timezone = options.timezone ?? DEFAULT_CLINIC_TIMEZONE;
     this.bounds =
       options.workdayStartMinutes !== undefined || options.workdayEndMinutes !== undefined
         ? {

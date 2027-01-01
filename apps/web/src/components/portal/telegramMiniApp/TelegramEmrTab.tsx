@@ -4,7 +4,10 @@
  */
 
 import React from "react";
+import { getCurrencySpec, type WorldCurrencyCode } from "@dental/shared";
 import { Check, Clock, Gift, Share2, Star } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DenteButton } from "../../ui/DenteButton";
 
@@ -29,6 +32,10 @@ export interface TelegramEmrTabProps {
 	treatmentPlanItems?: readonly TelegramEmrPlanItem[] | undefined;
 	upcomingVisit?: TelegramEmrVisitSummary | null | undefined;
 	onBookAppointment?: (() => void) | undefined;
+	referralGiftAmount?: number | undefined;
+	referralRewardBonus?: number | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 const DEMO_PLAN_ITEMS: readonly TelegramEmrPlanItem[] = [
@@ -46,7 +53,40 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 	treatmentPlanItems,
 	upcomingVisit,
 	onBookAppointment,
+	referralGiftAmount,
+	referralRewardBonus,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const isRuClinic =
+		currencyCode !== undefined
+			? currencyCode === "RUB"
+			: clinicLocale.countryCode === "RU";
+	const fmt = (amount: number) =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
+		});
+	const fmtPlain = (amount: number) =>
+		effectiveCurrency === "RUB" ? fmt(amount).replace(/\u00a0/g, " ") : fmt(amount);
+	const intlCount = new Intl.NumberFormat(
+		effectiveLocale ?? getCurrencySpec(effectiveCurrency).defaultLocale,
+	);
+	const hasConfiguredReferralOffer =
+		typeof referralGiftAmount === "number" &&
+		referralGiftAmount > 0 &&
+		typeof referralRewardBonus === "number" &&
+		referralRewardBonus > 0;
+	const giftLabel = hasConfiguredReferralOffer ? fmtPlain(referralGiftAmount) : null;
+	const rewardLabel = hasConfiguredReferralOffer ? intlCount.format(referralRewardBonus) : null;
 	const isDemo = isDemoShowcaseMode();
 	const effectivePlanItems =
 		treatmentPlanItems !== undefined
@@ -157,16 +197,17 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 				)}
 			</div>
 
+		{hasConfiguredReferralOffer && giftLabel && rewardLabel ? (
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="flex items-center gap-2 mb-2">
 				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold"><Gift size={16} aria-hidden="true" /></div>
 				<div>
-					<div className="text-sm font-bold text-[var(--tg-text)]">Подари другу 1 000 ₽</div>
-					<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов на свой счёт</div>
+					<div className="text-sm font-bold text-[var(--tg-text)]">{`Подари другу ${giftLabel}`}</div>
+					<div className="text-xs text-[var(--tg-text-muted)]">{`И получи +${rewardLabel} бонусов на свой счёт`}</div>
 				</div>
 			</div>
 			<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
-				Сертификат на 1 000 ₽ другу, а вам — 500 бонусов DENTE сразу после его записи.
+				{`Сертификат на ${giftLabel} другу, а вам — ${rewardLabel} бонусов после его записи.`}
 			</p>
 			{onShareReferral ? (
 				<DenteButton
@@ -184,6 +225,32 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 				</div>
 			)}
 		</div>
+		) : onShareReferral ? (
+		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
+			<div className="flex items-center gap-2 mb-2">
+				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold"><Gift size={16} aria-hidden="true" /></div>
+				<div>
+					<div className="text-sm font-bold text-[var(--tg-text)]">Пригласите друга в клинику</div>
+					<div className="text-xs text-[var(--tg-text-muted)]">Размер бонусов зависит от программы лояльности клиники</div>
+				</div>
+			</div>
+			<DenteButton
+				variant="primary"
+				size="md"
+				fullWidth
+				onClick={onShareReferral}
+				leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
+			>
+				Отправить приглашение другу в Telegram
+			</DenteButton>
+		</div>
+		) : (
+		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
+			<div className="text-xs text-[var(--tg-text-muted)] rounded-xl bg-[var(--tg-card-inner)] px-3 py-2">
+				Реферальная ссылка появится после настройки программы лояльности и Telegram-бота клиники.
+			</div>
+		</div>
+		)}
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="text-sm font-bold text-[var(--tg-text)] mb-1">Оценка недавнего визита</div>
@@ -195,7 +262,11 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 						{npsScore === 5 ? "Спасибо за высшую оценку 5/5!" : "Спасибо за ваш отзыв!"}
 					</div>
 					<p className="text-[11px] text-[var(--tg-text-muted)]">
-						{npsScore === 5 ? "Поддержите клинику отзывом на картах Яндекс или 2GIS." : "Руководство клиники уже уведомлено."}
+						{npsScore === 5
+							? isRuClinic
+								? "Поддержите клинику отзывом на картах Яндекс или 2GIS."
+								: "Поддержите клинику отзывом на картах или в каталоге врачей."
+							: "Руководство клиники уже уведомлено."}
 					</p>
 				</div>
 			) : (

@@ -135,7 +135,7 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 					type="text"
 					value={promoCode}
 					onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-					placeholder="HYGIENE3500"
+					placeholder="PROMO15"
 					className="font-mono"
 					data-testid="input-promo-code"
 				/>

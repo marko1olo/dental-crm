@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, MapPin, Pencil, Phone, Plus, ShieldCheck } from "lucide-react";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import { showToast } from "../../../../components/GlobalToast";
 import {
@@ -75,7 +76,7 @@ const DEFAULT_BRANCH_FORM: BranchFormState = {
 	name: "",
 	address: "",
 	phone: "",
-	timezone: "Europe/Moscow",
+	timezone: DEFAULT_CLINIC_TIMEZONE,
 	kpp: "",
 	medicalLicenseNumber: "",
 };
@@ -92,7 +93,7 @@ const TIMEZONE_OPTIONS: ReadonlyArray<{ readonly value: string; readonly label: 
 ];
 
 export function formatBranchTimezoneLabel(timezone: string | null | undefined): string {
-	const raw = timezone?.trim() || "Europe/Moscow";
+	const raw = timezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const found = TIMEZONE_OPTIONS.find((opt) => opt.value === raw);
 	return found ? found.label : raw;
 }
@@ -168,7 +169,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 			name: branch.name,
 			address: branch.address ?? "",
 			phone: branch.phone ?? "",
-			timezone: branch.timezone ?? "Europe/Moscow",
+			timezone: branch.timezone ?? DEFAULT_CLINIC_TIMEZONE,
 			kpp: "",
 			medicalLicenseNumber: "",
 		});
@@ -227,7 +228,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 				name: trimmedName,
 				address: form.address.trim() || null,
 				phone: form.phone.trim() || null,
-				timezone: form.timezone || "Europe/Moscow",
+				timezone: form.timezone || DEFAULT_CLINIC_TIMEZONE,
 			};
 
 			const outer = await saveClinicBranchApi(editingBranch?.id, branchBody);
@@ -254,7 +255,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 								scopeType: "branch",
 								scopeId: savedId,
 								key: "localization.timezone",
-								value: form.timezone || "Europe/Moscow",
+								value: form.timezone || DEFAULT_CLINIC_TIMEZONE,
 							},
 							{
 								scopeType: "branch",
@@ -419,7 +420,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 									</span>
 									<span
 										className="shrink-0"
-										title={branch.timezone ?? "Europe/Moscow"}
+										title={branch.timezone ?? DEFAULT_CLINIC_TIMEZONE}
 									>
 										{formatBranchTimezoneLabel(branch.timezone)}
 									</span>

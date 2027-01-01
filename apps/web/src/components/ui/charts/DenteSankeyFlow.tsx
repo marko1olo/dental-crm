@@ -1,9 +1,10 @@
 import React, { useId, useMemo, useState } from "react";
 import { ArrowRight, GitBranch } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { DenteEmptyState } from "../DenteEmptyState";
 import { DenteMoney } from "../DenteMoney";
 import { DenteSegmented, type DenteSegmentedOption } from "../DenteSegmented";
-import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
+import { formatChartKopecks, formatChartNumber, formatChartPercent } from "./chartFormatting";
 import {
 	buildSankeyLayout,
 	type SankeyLayoutLink,
@@ -21,6 +22,7 @@ export interface DenteSankeyFlowProps {
 	readonly links: readonly SankeyLinkInput[];
 	readonly unit?: SankeyValueUnit | undefined;
 	readonly countUnitLabel?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly title?: string | undefined;
 	readonly subtitle?: string | undefined;
@@ -52,11 +54,12 @@ function formatSankeyValue(
 	unit: SankeyValueUnit,
 	showKopecks: boolean,
 	countUnitLabel: string,
+	locale?: string | undefined,
 ): string {
 	if (unit === "kopecks") {
-		return formatChartKopecks(value, { showKopecks });
+		return formatChartKopecks(value, { showKopecks, locale });
 	}
-	const formattedCount = Number(value).toLocaleString("ru-RU");
+	const formattedCount = formatChartNumber(Number(value), { locale });
 	return countUnitLabel ? `${formattedCount}\u00a0${countUnitLabel}` : formattedCount;
 }
 
@@ -69,7 +72,8 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 	nodes,
 	links,
 	unit = "kopecks",
-	countUnitLabel = "шт.",
+	countUnitLabel,
+	locale,
 	showKopecks = false,
 	title,
 	subtitle,
@@ -85,6 +89,14 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 	testId = "dente-sankey-flow",
 	className = "",
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveLocale = locale?.trim() || clinicLocale.staffUiLocale;
+	const resolvedCountUnitLabel =
+		countUnitLabel !== undefined
+			? countUnitLabel
+			: effectiveLocale.toLowerCase().startsWith("ru")
+				? "шт."
+				: "";
 	const svgUid = useId().replace(/:/g, "");
 	const [viewMode, setViewMode] = useState<SankeyViewMode>(defaultViewMode);
 	const [hoveredFocus, setHoveredFocus] = useState<ActiveFocus>(null);
@@ -116,18 +128,18 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 			if (!link) return null;
 			return {
 				primaryText: `${link.sourceLabel} → ${link.targetLabel}`,
-				valueText: formatSankeyValue(link.value, unit, showKopecks, countUnitLabel),
-				shareText: formatChartPercent(link.shareOfTotalPct),
+				valueText: formatSankeyValue(link.value, unit, showKopecks, resolvedCountUnitLabel, effectiveLocale),
+				shareText: formatChartPercent(link.shareOfTotalPct, effectiveLocale),
 			};
 		}
 		const node = layout.nodes.find((n) => n.id === activeFocus.id);
 		if (!node) return null;
 		return {
 			primaryText: node.label,
-			valueText: formatSankeyValue(node.value, unit, showKopecks, countUnitLabel),
-			shareText: formatChartPercent(node.sharePct),
+			valueText: formatSankeyValue(node.value, unit, showKopecks, resolvedCountUnitLabel, effectiveLocale),
+			shareText: formatChartPercent(node.sharePct, effectiveLocale),
 		};
-	}, [activeFocus, countUnitLabel, layout.links, layout.nodes, showKopecks, unit]);
+	}, [activeFocus, resolvedCountUnitLabel, effectiveLocale, layout.links, layout.nodes, showKopecks, unit]);
 
 	const isLinkHighlighted = (link: SankeyLayoutLink): boolean => {
 		if (!activeFocus) return true;
@@ -263,11 +275,11 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 												size="xs"
 											/>
 										) : (
-											formatSankeyValue(link.value, unit, showKopecks, countUnitLabel)
+											formatSankeyValue(link.value, unit, showKopecks, resolvedCountUnitLabel, effectiveLocale)
 										)}
 									</td>
 									<td className="px-3 py-2 text-right font-mono tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
-										{formatChartPercent(link.shareOfTotalPct)}
+										{formatChartPercent(link.shareOfTotalPct, effectiveLocale)}
 									</td>
 								</tr>
 							))}
@@ -306,7 +318,7 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 								<span className="inline-flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
 									<span className="text-[var(--ink-muted)]">Всего:</span>
 									<span className="dente-money font-semibold text-[var(--ink)]">
-										{formatSankeyValue(layout.totalValue, unit, showKopecks, countUnitLabel)}
+										{formatSankeyValue(layout.totalValue, unit, showKopecks, resolvedCountUnitLabel, effectiveLocale)}
 									</span>
 								</span>
 							</>
@@ -356,9 +368,10 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 										link.value,
 										unit,
 										showKopecks,
-										countUnitLabel,
+										resolvedCountUnitLabel,
+										effectiveLocale,
 									);
-									const linkAria = `${link.sourceLabel} → ${link.targetLabel}: ${valueFormatted} (${formatChartPercent(link.shareOfTotalPct)})`;
+									const linkAria = `${link.sourceLabel} → ${link.targetLabel}: ${valueFormatted} (${formatChartPercent(link.shareOfTotalPct, effectiveLocale)})`;
 									return (
 										<path
 											key={link.id}
@@ -413,9 +426,10 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 										node.value,
 										unit,
 										showKopecks,
-										countUnitLabel,
+										resolvedCountUnitLabel,
+										effectiveLocale,
 									);
-									const nodeAria = `${node.label}: ${valueFormatted} (${formatChartPercent(node.sharePct)})`;
+									const nodeAria = `${node.label}: ${valueFormatted} (${formatChartPercent(node.sharePct, effectiveLocale)})`;
 									const barCenterY = node.y + node.height / 2;
 									const leaderStartX =
 										node.labelAnchor === "end"
@@ -576,11 +590,12 @@ export const DenteSankeyFlow: React.FC<DenteSankeyFlowProps> = ({
 													link.value,
 													unit,
 													showKopecks,
-													countUnitLabel,
+													resolvedCountUnitLabel,
+													effectiveLocale,
 												)}
 											</span>
 											<span className="text-[11px] text-[var(--ink-muted)]">
-												{formatChartPercent(link.shareOfTotalPct)}
+												{formatChartPercent(link.shareOfTotalPct, effectiveLocale)}
 											</span>
 										</span>
 									</div>

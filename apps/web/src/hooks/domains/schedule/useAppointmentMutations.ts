@@ -5,6 +5,7 @@ import {
 	dentalSpecialtySchema,
 	generateUuidV7,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useRef, useState } from "react";
 import type { AppointmentScheduleDraft } from "../../../AppConstants";
 import {
@@ -650,7 +651,7 @@ export function useAppointmentMutations({
 			setSlotConflict(null);
 			return;
 		}
-		const timezone = dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow";
+		const timezone = dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE;
 
 		if (appointmentId) {
 			const draft = appointmentScheduleDraftsRef.current[appointmentId];

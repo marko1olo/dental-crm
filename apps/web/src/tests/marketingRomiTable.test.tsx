@@ -67,7 +67,7 @@ describe("MarketingRomiTable Component & SSR Rendering", () => {
 		assert.ok(html.includes("Окупаемость"));
 		assert.ok(html.includes("Цена пациента"));
 
-		// Check 10 canonical channels
+		// Check 9 canonical channels (Instagram excluded from defaults)
 		assert.ok(html.includes("2GIS"), "must contain 2GIS");
 		assert.ok(html.includes("Яндекс Карты"), "must contain Яндекс Карты");
 		assert.ok(html.includes("ПроДокторов"), "must contain ПроДокторов");
@@ -76,7 +76,7 @@ describe("MarketingRomiTable Component & SSR Rendering", () => {
 		assert.ok(html.includes("ВКонтакте"), "must contain ВКонтакте");
 		assert.ok(html.includes("Наружная реклама"), "must contain Наружная реклама");
 		assert.ok(html.includes("Сайт"), "must contain Сайт");
-		assert.ok(html.includes("Инстаграм"), "must contain Инстаграм");
+		assert.equal(html.includes("Инстаграм"), false, "must not include Инстаграм in default presets");
 		assert.ok(html.includes("Листовки"), "must contain Листовки");
 
 		// Check action buttons

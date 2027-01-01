@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { ChevronRight, Globe } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import {
 	DenteButton,
 	DenteCard,
@@ -40,6 +41,8 @@ export function OnlineBookingChannelsTable({
 	savedHours,
 	onlineSummary,
 }: OnlineBookingChannelsTableProps) {
+	const clinicLocale = useClinicLocale();
+	const isRuClinic = clinicLocale.countryCode === "RU";
 	const selectOptions = useMemo(
 		() => [
 			{ value: "all", label: `Все каналы (${channels.length})` },
@@ -92,7 +95,7 @@ export function OnlineBookingChannelsTable({
 				header: "Просмотры",
 				align: "right",
 				render: (ch) => (
-					<span className="tabular-nums">{ch.viewsCount.toLocaleString("ru-RU")}</span>
+					<span className="tabular-nums">{ch.viewsCount.toLocaleString(clinicLocale.staffUiLocale)}</span>
 				),
 			},
 			{
@@ -162,7 +165,7 @@ export function OnlineBookingChannelsTable({
 				},
 			},
 		],
-		[onOpenChannelFunnel, onSelectChannelKey],
+		[clinicLocale.staffUiLocale, onOpenChannelFunnel, onSelectChannelKey],
 	);
 
 	return (
@@ -201,7 +204,11 @@ export function OnlineBookingChannelsTable({
 						<DenteEmptyState
 							icon={<Globe className="w-10 h-10" strokeWidth={1.5} />}
 							title="Нет подключённых каналов онлайн-самозаписи"
-							description="Подключите виджет самозаписи на сайт клиники, настройте кнопки в Яндекс Картах, 2ГИС или ботах."
+							description={
+								isRuClinic
+									? "Подключите виджет самозаписи на сайт клиники, настройте кнопки в Яндекс Картах, 2ГИС или ботах."
+									: "Подключите виджет самозаписи на сайт клиники или в мессенджеры."
+							}
 						/>
 					}
 					renderMobileCard={(ch) => {
@@ -264,7 +271,7 @@ export function OnlineBookingChannelsTable({
 						<span className="font-semibold text-[var(--ink)]">Итого по онлайн-записи:</span>
 						<div className="flex flex-wrap items-center gap-4 tabular-nums">
 							<span className="text-[var(--ink-muted)]">
-								Просмотры: <strong className="text-[var(--ink)]">{onlineSummary.totalViews.toLocaleString("ru-RU")}</strong>
+								Просмотры: <strong className="text-[var(--ink)]">{onlineSummary.totalViews.toLocaleString(clinicLocale.staffUiLocale)}</strong>
 							</span>
 							<span className="text-[var(--ink-muted)]">
 								Записи: <strong className="text-[var(--primary-text)]">{onlineSummary.totalBookings}</strong> ({onlineSummary.conversionRatePercent.toFixed(1)}%)

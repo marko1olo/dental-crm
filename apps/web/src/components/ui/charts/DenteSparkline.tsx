@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useState } from "react";
-import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatChartKopecks, formatChartNumber, formatChartPercent } from "./chartFormatting";
 import "./chartsTokens.css";
 
 export interface DenteSparklinePoint {
@@ -25,6 +26,7 @@ export interface DenteSparklineProps {
 	readonly showEndDot?: boolean | undefined;
 	readonly interactive?: boolean | undefined;
 	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
+	readonly locale?: string | undefined;
 	readonly referenceValue?: number | undefined;
 	readonly onHoverPoint?: ((point: DenteSparklineHoverPoint | null) => void) | undefined;
 	readonly showInlineTooltip?: boolean | undefined;
@@ -45,11 +47,12 @@ interface Point2D {
 function formatSparkValue(
 	value: number,
 	valueMode: "kopecks" | "number" | "percent",
+	locale?: string | undefined,
 ): string {
 	if (!Number.isFinite(value)) return "—";
-	if (valueMode === "kopecks") return formatChartKopecks(Math.round(value));
-	if (valueMode === "percent") return formatChartPercent(value);
-	return value.toLocaleString("ru-RU");
+	if (valueMode === "kopecks") return formatChartKopecks(Math.round(value), { locale });
+	if (valueMode === "percent") return formatChartPercent(value, locale);
+	return formatChartNumber(value, { locale });
 }
 
 function buildSmoothSvgPath(points: readonly Point2D[]): string {
@@ -93,12 +96,15 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 	showEndDot = true,
 	interactive,
 	valueMode = "number",
+	locale,
 	referenceValue,
 	onHoverPoint,
 	showInlineTooltip = false,
 	ariaLabel = "Тренд показателя",
 	className = "",
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveLocale = locale?.trim() || clinicLocale.staffUiLocale;
 	const uid = useId().replace(/:/g, "");
 	const gradientId = `${uid}-spark-fill`;
 	const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -179,7 +185,7 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 			index: nextIndex,
 			value: pt.value,
 			label: pt.label,
-			formattedValue: formatSparkValue(pt.value, valueMode),
+			formattedValue: formatSparkValue(pt.value, valueMode, effectiveLocale),
 		});
 	};
 
@@ -394,7 +400,7 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 						className="mt-1 px-1.5 py-0.5 rounded-md border border-[var(--line)] bg-[var(--paper-strong)] text-[11px] leading-3.5 font-mono tabular-nums text-[var(--ink)] whitespace-nowrap"
 					>
 						{activeDatum.label ? `${activeDatum.label}: ` : ""}
-						{formatSparkValue(activeDatum.value, valueMode)}
+						{formatSparkValue(activeDatum.value, valueMode, effectiveLocale)}
 					</span>
 				</span>
 			);
@@ -536,7 +542,7 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 					className="mt-1 px-1.5 py-0.5 rounded-md border border-[var(--line)] bg-[var(--paper-strong)] text-[11px] leading-3.5 font-mono tabular-nums text-[var(--ink)] whitespace-nowrap"
 				>
 					{activeDatum.label ? `${activeDatum.label}: ` : ""}
-					{formatSparkValue(activeDatum.value, valueMode)}
+					{formatSparkValue(activeDatum.value, valueMode, effectiveLocale)}
 				</span>
 			</span>
 		);

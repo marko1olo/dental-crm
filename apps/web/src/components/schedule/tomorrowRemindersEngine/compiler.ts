@@ -1,5 +1,5 @@
 import { formatDateKeyInTimeZone, type Chair, type Dashboard, type Patient, type StaffMember } from "@dental/shared";
-import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import { resolveClinicLocaleCode } from "../appointmentReminderLocales";
 import { checkQuietHoursPolicy } from "../generateAppointmentWhatsAppMessage";
 import { getTomorrowDateIso } from "./dateHelpers";
@@ -13,7 +13,10 @@ export function compileTomorrowReminders(
 	options?: CompileRemindersOptions,
 ): TomorrowRemindersSummary {
 	const now = options?.now || new Date();
-	const timezone = options?.timezone || dashboard?.clinicSettings?.profile?.timezone || "Europe/Moscow";
+	const timezone =
+		options?.timezone ||
+		dashboard?.clinicSettings?.profile?.timezone ||
+		DEFAULT_CLINIC_TIMEZONE;
 	const dateIso = targetDateIso || getTomorrowDateIso(now, timezone);
 	const baseUrl = options?.baseUrl || (typeof window !== "undefined" ? window.location.origin : "");
 

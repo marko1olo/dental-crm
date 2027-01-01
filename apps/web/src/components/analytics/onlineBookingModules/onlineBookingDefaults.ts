@@ -1,8 +1,23 @@
-import type { Kopecks } from "@dental/shared";
+import type { CountryCode, Kopecks } from "@dental/shared";
 import type {
 	AdminPhoneFunnelMetric,
 	SelfBookingChannelMetric,
 } from "./onlineBookingTypes";
+
+const NON_RU_EXCLUDED_CHANNEL_KEYS: ReadonlySet<string> = new Set([
+	"yandex_maps",
+	"gis_2",
+	"prodoctorov",
+]);
+
+export function getDefaultOnlineChannels(
+	countryCode: CountryCode = "RU",
+): readonly SelfBookingChannelMetric[] {
+	if (countryCode === "RU") {
+		return DEFAULT_ONLINE_CHANNELS;
+	}
+	return DEFAULT_ONLINE_CHANNELS.filter((ch) => !NON_RU_EXCLUDED_CHANNEL_KEYS.has(ch.key));
+}
 
 export const DEFAULT_ONLINE_CHANNELS: readonly SelfBookingChannelMetric[] = [
 	{

@@ -15,10 +15,11 @@ import {
 	type ExecutivePeriod,
 	formatDateKeyInTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 
-/** Каноническая IANA таймзона по умолчанию для клиники РФ. */
-export const DEFAULT_ANALYTICS_CLINIC_TIMEZONE = "Europe/Moscow";
+/** Каноническая IANA таймзона по умолчанию (SSOT DEFAULT_CLINIC_TIMEZONE). */
+export const DEFAULT_ANALYTICS_CLINIC_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 
 /** Нижняя граница «Всё время» для /api/v1/manager/reports/* запросов. */
 export const ALL_TIME_FROM_ISO = "1970-01-01";
@@ -44,7 +45,7 @@ export function shiftIsoCalendarDays(isoDate: string, deltaDays: number): string
 }
 
 /**
- * Определяет действующую IANA-таймзону клиники (явный параметр -> профиль в сторе -> Europe/Moscow).
+ * Определяет действующую IANA-таймзону клиники (явный параметр -> профиль в сторе -> DEFAULT_CLINIC_TIMEZONE).
  * Никогда не полагается на локальную таймзону ОС браузера.
  */
 export function resolveClinicCalendarTimeZone(clinicTimezone?: string | null): string {

@@ -82,6 +82,10 @@ function toDoctorRows(value: unknown): DoctorProfitabilityRow[] {
 	return value.flatMap((item) => {
 		const row = asRecord(item);
 		if (!row) return [];
+		const resolvedServicesCount = numberOr(
+			row.catalogServicesCount,
+			numberOr(row.servicesCount, 0),
+		);
 		return [
 			{
 				doctorId: typeof row.doctorId === "string" ? row.doctorId : null,
@@ -93,8 +97,8 @@ function toDoctorRows(value: unknown): DoctorProfitabilityRow[] {
 				hourlyRevenueRub: numberOr(row.hourlyRevenueRub, 0),
 				margin: nullableNumber(row.margin),
 				completionRate: nullableNumber(row.completionRate),
-				servicesCount: numberOr(row.servicesCount, numberOr(row.services804nCount, 0)),
-				services804nCount: numberOr(row.services804nCount, 0),
+				catalogServicesCount: resolvedServicesCount,
+				servicesCount: resolvedServicesCount,
 				labOrdersCount: numberOr(row.labOrdersCount, 0),
 				labOrdersCostRub: numberOr(row.labOrdersCostRub, 0),
 				doctorPayrollRub: numberOr(row.doctorPayrollRub, 0),

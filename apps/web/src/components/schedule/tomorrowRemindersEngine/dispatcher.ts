@@ -1,4 +1,5 @@
 import { formatDateKeyInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { dispatchScheduleTomorrowReminders } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -76,7 +77,7 @@ export async function dispatchBatchReminders(
 		(Number.isFinite(firstStartsAtMs)
 			? formatDateKeyInTimeZone(
 					new Date(firstStartsAtMs),
-					options?.clinicTimeZone || "Europe/Moscow",
+					options?.clinicTimeZone || DEFAULT_CLINIC_TIMEZONE,
 				)
 			: undefined);
 	const validUuidIds = eligibleItems

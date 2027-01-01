@@ -767,8 +767,10 @@ export const defaultClinicI18nStore = createI18nStore({
 const initialSnapshot = defaultClinicI18nStore.getSnapshot();
 activeStaffUiLocaleState.current = initialSnapshot.staffUiLocale;
 activeStaffUiLocaleState.currencyCode = initialSnapshot.currencyCode;
+activeStaffUiLocaleState.countryCode = initialSnapshot.countryCode;
 defaultClinicI18nStore.subscribe(() => {
 	const snap = defaultClinicI18nStore.getSnapshot();
 	activeStaffUiLocaleState.current = snap.staffUiLocale;
 	activeStaffUiLocaleState.currencyCode = snap.currencyCode;
+	activeStaffUiLocaleState.countryCode = snap.countryCode;
 });

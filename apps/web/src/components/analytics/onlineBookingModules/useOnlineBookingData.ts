@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toExactKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { fetchMarketingAttributionApi } from "../../../services/marketingApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
@@ -10,7 +11,7 @@ import {
 } from "./onlineBookingCalculators";
 import {
 	DEFAULT_ADMIN_PHONE_FUNNEL,
-	DEFAULT_ONLINE_CHANNELS,
+	getDefaultOnlineChannels,
 } from "./onlineBookingDefaults";
 import type {
 	AdminPhoneFunnelMetric,
@@ -110,6 +111,7 @@ export function useOnlineBookingData(
 	externalPeriod?: OnlineBookingPeriod,
 	onExternalPeriodChange?: (p: OnlineBookingPeriod) => void,
 ) {
+	const clinicLocale = useClinicLocale();
 	const [internalPeriod, setInternalPeriod] = useState<OnlineBookingPeriod>("30d");
 	const period = externalPeriod ?? internalPeriod;
 	const setPeriod = (next: OnlineBookingPeriod) => {
@@ -121,7 +123,7 @@ export function useOnlineBookingData(
 		"self_booking" | "admin_comparison" | "funnel"
 	>("self_booking");
 	const [channels, setChannels] = useState<readonly SelfBookingChannelMetric[]>(() =>
-		isDemoShowcaseMode() ? DEFAULT_ONLINE_CHANNELS : [],
+		isDemoShowcaseMode() ? getDefaultOnlineChannels(clinicLocale.countryCode) : [],
 	);
 	const [adminFunnel, setAdminFunnel] = useState<AdminPhoneFunnelMetric>(
 		DEFAULT_ADMIN_PHONE_FUNNEL,
@@ -155,7 +157,9 @@ export function useOnlineBookingData(
 				}
 			} catch (err) {
 				if (isMounted && !controller.signal.aborted) {
-					setChannels(isDemoShowcaseMode() ? DEFAULT_ONLINE_CHANNELS : []);
+					setChannels(
+						isDemoShowcaseMode() ? getDefaultOnlineChannels(clinicLocale.countryCode) : [],
+					);
 					setAdminFunnel(DEFAULT_ADMIN_PHONE_FUNNEL);
 					setError(err instanceof Error ? err.message : "Ошибка загрузки данных самозаписи");
 				}
@@ -168,7 +172,7 @@ export function useOnlineBookingData(
 			isMounted = false;
 			controller.abort();
 		};
-	}, [period, reloadTick]);
+	}, [period, reloadTick, clinicLocale.countryCode]);
 
 	const onlineSummary = useMemo(
 		() => computeOnlineSummary(channels, selectedChannelKey),
