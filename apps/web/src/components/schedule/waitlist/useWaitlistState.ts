@@ -57,6 +57,8 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   const staffToken = readDenteStaffToken();
   const clinicToken = readDenteClinicToken();
   const waitlistAbortRef = useRef<AbortController | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevOrgIdRef = useRef<string>(orgId);
 
   const [items, setItems] = useState<WaitlistCandidateItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -82,6 +84,24 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevOrgIdRef.current !== orgId) {
+      prevOrgIdRef.current = orgId;
+      setItems([]);
+      setError(null);
+      setCopiedId(null);
+    }
+  }, [orgId]);
 
   // Сброс вкладки при смене слота
   useEffect(() => {
@@ -159,11 +179,15 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   const handleBookCandidate = useCallback(
     async (candidate: WaitlistCandidateItem) => {
       if (!targetSlot) return;
+      if (!onBookSlot) {
+        const msg = "Не удалось записать пациента: не подключён обработчик записи. Откройте расписание и выберите слот вручную.";
+        setError(msg);
+        showToast(msg, "error");
+        return;
+      }
       try {
-        if (onBookSlot) {
-          await onBookSlot(candidate, targetSlot);
-        }
-        // Обновляем локальный статус
+        await onBookSlot(candidate, targetSlot);
+        // Обновляем локальный статус только после реального сохранения записи
         setItems((prev) =>
           prev.map((it) => (it.id === candidate.id ? { ...it, status: "booked" } : it)),
         );
@@ -246,9 +270,7 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   // Копирование вежливого сообщения в буфер
   const handleCopyOfferMessage = useCallback(
     async (candidate: WaitlistCandidateItem) => {
-      const clinicName =
-        readWaitlistClinicName(dashboard) ||
-        "Стоматология DENTE";
+      const clinicName = readWaitlistClinicName(dashboard) || "";
       const message = generateWaitlistOfferMessage({
         patientName: candidate.patientName,
         doctorName: targetSlot?.doctorName || candidate.preferredDoctorName,
@@ -260,7 +282,13 @@ export function useWaitlistState(options: UseWaitlistOptions) {
       if (ok) {
         setCopiedId(candidate.id);
         showToast("Текст предложения скопирован", "success");
-        setTimeout(() => setCopiedId(null), 2500);
+        if (copiedTimerRef.current) {
+          clearTimeout(copiedTimerRef.current);
+        }
+        copiedTimerRef.current = setTimeout(() => {
+          setCopiedId(null);
+          copiedTimerRef.current = null;
+        }, 2500);
       } else {
         showToast(
           "Не удалось скопировать — выделите и скопируйте вручную",

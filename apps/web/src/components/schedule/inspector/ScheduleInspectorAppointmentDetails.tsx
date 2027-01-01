@@ -41,7 +41,7 @@ export const ScheduleInspectorAppointmentDetails: React.FC<ScheduleInspectorAppo
   patientLookupMap,
   staffLookupMap,
   toDateTimeLocalValue,
-  timezone = "Europe/Moscow",
+  timezone,
   appointmentLabels,
   onQuickStatusChange,
   onOpenVisit,

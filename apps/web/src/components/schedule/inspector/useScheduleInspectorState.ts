@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
@@ -11,6 +13,8 @@ import {
 } from "../appointmentCardHelpers";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
+const COPY_FEEDBACK_RESET_MS = 2000;
+
 function readInspectorProp(obj: unknown, key: string): unknown {
   return isPlainRecord(obj) ? obj[key] : undefined;
 }
@@ -20,11 +24,25 @@ export function useScheduleInspectorState(
   patientLookupMap: Map<string, Patient>,
   staffLookupMap: Map<string, StaffMember>,
   dashboard?: Dashboard | null,
-  timezone: string = "Europe/Moscow",
+  timezone?: string | null | undefined,
   toDateTimeLocalValue?: (iso: string, tz?: string | null) => string,
   onOpenVisit?: (appointment: Appointment) => void,
 ) {
   const [isCopiedPhone, setIsCopiedPhone] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const effectiveTimezone =
+    (typeof timezone === "string" && timezone.trim()) ||
+    getEffectiveClinicTimezoneFromStore() ||
+    DEFAULT_CLINIC_TIMEZONE;
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const rawNestedPatient = readInspectorProp(a, "patient");
   const nestedPatient = isPlainRecord(rawNestedPatient) ? rawNestedPatient : null;
@@ -36,8 +54,8 @@ export function useScheduleInspectorState(
     "";
   const pPhone = patObj?.phone || readOptionalStringProp(nestedPatient, "phone") || "";
 
-  const timeVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.startsAt, timezone) : a.startsAt;
-  const timeEndVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.endsAt, timezone) : a.endsAt;
+  const timeVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.startsAt, effectiveTimezone) : a.startsAt;
+  const timeEndVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.endsAt, effectiveTimezone) : a.endsAt;
   const aStart = timeVal.slice(11, 16);
   const aEnd = timeEndVal.slice(11, 16);
   const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
@@ -100,14 +118,21 @@ export function useScheduleInspectorState(
     }
     setIsCopiedPhone(true);
     showToast(`Телефон ${pPhone} скопирован`, "success", 2000);
-    setTimeout(() => setIsCopiedPhone(false), 2000);
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => {
+      setIsCopiedPhone(false);
+      copiedTimerRef.current = null;
+    }, COPY_FEEDBACK_RESET_MS);
   };
 
   const handleWhatsApp = () => {
     if (!pPhone) return;
     const cleanDigits = pPhone.replace(/\D/g, "");
+    if (!cleanDigits) return;
     const formattedPhone = cleanDigits.startsWith("8") ? `7${cleanDigits.slice(1)}` : cleanDigits;
-    window.open(`https://wa.me/${formattedPhone}`, "_blank");
+    window.open(`https://wa.me/${formattedPhone}`, "_blank", "noopener,noreferrer");
   };
 
   return {

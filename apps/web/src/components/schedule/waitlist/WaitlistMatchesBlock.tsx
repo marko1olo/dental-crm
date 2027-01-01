@@ -264,7 +264,7 @@ export function WaitlistMatchesBlock({
     );
   }
 
-  const clinicName = ctx?.dashboard?.clinicSettings?.profile?.clinicName || "Стоматология DENTE";
+  const clinicName = ctx?.dashboard?.clinicSettings?.profile?.clinicName?.trim() || "";
 
   return (
     <div

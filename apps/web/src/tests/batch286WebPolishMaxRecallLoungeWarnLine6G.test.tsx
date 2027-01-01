@@ -275,7 +275,7 @@ describe("Batch286: MAX status sync, Recall AbortSignal, Lounge reset, Implant b
 			const smsPromise = actions.handleInviteCheckup(makeCandidate("c1"));
 			await Promise.resolve();
 
-			assert.ok(pendingSignals.length >= 4, `Expected >=4 in-flight requests, got ${pendingSignals.length}`);
+			assert.equal(pendingSignals.length, 3, `Expected 3 invite-first in-flight requests, got ${pendingSignals.length}`);
 			for (const sig of pendingSignals) {
 				assert.equal(sig.aborted, false, "Concurrent requests must not abort each other before unmount");
 			}
@@ -294,7 +294,7 @@ describe("Batch286: MAX status sync, Recall AbortSignal, Lounge reset, Implant b
 			assert.equal(errorLogs.length, 0, `Abort on unmount must log 0 errors, got ${JSON.stringify(errorLogs)}`);
 			assert.equal(notices.length, 0, `Abort on unmount must set 0 notices, got ${JSON.stringify(notices)}`);
 			assert.equal(timersAfterUnmount, 0, "Must not schedule notice clear timer after unmount");
-			assert.ok(statusUpdates.length > 0);
+			assert.equal(statusUpdates.length, 0, "Aborted invites must not optimistically flip status to invited");
 		} finally {
 			globalThis.setTimeout = origSetTimeout;
 			clientLogger.error = origErrLog;

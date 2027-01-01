@@ -187,7 +187,7 @@ export function generateWaitlistOfferMessage(params: {
   clinicName?: string | null | undefined;
 }): string {
   const politeName = extractPatientPoliteName(params.patientName);
-  const clinic = params.clinicName || "Стоматология DENTE";
+  const clinic = params.clinicName?.trim() || "";
   const doctorSalutation = formatDoctorSalutation(params.doctorName);
 
   let timeStr = "";
@@ -208,8 +208,9 @@ export function generateWaitlistOfferMessage(params: {
     }
   }
 
+  const clinicPart = clinic ? `В клинике ${clinic}` : "В нашей клинике";
   const timePart = timeStr ? ` ${timeStr}` : "";
-  return `Здравствуйте, ${politeName}! В клинике ${clinic} освободилось окно к ${doctorSalutation}${timePart}. Вы оставляли заявку в листе ожидания. Сможете подойти?`;
+  return `Здравствуйте, ${politeName}! ${clinicPart} освободилось окно к ${doctorSalutation}${timePart}. Вы оставляли заявку в листе ожидания. Сможете подойти?`;
 }
 
 // Алиас для обратной совместимости
@@ -220,7 +221,7 @@ export function generateWhatsAppOfferMessage(params: {
   clinicName?: string | null | undefined;
 }): string {
   const pName = params.patientName ? params.patientName.trim() : "";
-  const clinic = params.clinicName || "Стоматология DENTE";
+  const clinic = params.clinicName?.trim() || "";
   const doc = params.doctorName ? params.doctorName.trim() : "";
 
   let timeStr = "";
@@ -230,8 +231,9 @@ export function generateWhatsAppOfferMessage(params: {
   }
 
   const greeting = pName ? `Здравствуйте, ${pName}!` : "Здравствуйте!";
+  const clinicPart = clinic ? `В ${clinic}` : "В нашей клинике";
   const doctorPart = doc ? ` к специалисту ${doc}` : "";
-  return `${greeting} В ${clinic}${doctorPart} освободилось окно${timeStr}. Ответьте ДА или позвоните нам.`;
+  return `${greeting} ${clinicPart}${doctorPart} освободилось окно${timeStr}. Ответьте ДА или позвоните нам.`;
 }
 
 const WEEKDAY_NAMES: Readonly<Record<string, number>> = {

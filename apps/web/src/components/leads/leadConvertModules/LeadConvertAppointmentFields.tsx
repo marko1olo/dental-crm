@@ -111,7 +111,7 @@ export const LeadConvertAppointmentFields: React.FC<
 					type="text"
 					value={comment}
 					onChange={(e) => setComment(e.target.value)}
-					placeholder="Анамнез, жалобы..."
+					placeholder="Например: боль при накусывании справа"
 					data-testid="convert-lead-comment-input"
 				/>
 			</div>

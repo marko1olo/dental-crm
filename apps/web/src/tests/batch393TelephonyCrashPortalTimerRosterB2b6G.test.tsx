@@ -40,6 +40,7 @@ import {
 import { useRosterBulkOperations } from "../components/schedule/roster/rosterOperations/useRosterBulkOperations.js";
 import { MobileInventoryItemCard } from "../components/inventory/mobileGroupedListModules/MobileInventoryItemCard.js";
 import type { InventoryItem } from "../components/inventory/inventoryDataMappers.js";
+import { onClinicEvent, type ToastPayload } from "../lib/clinicEventBus.js";
 import {
 	contrastRatio,
 	parseColor,
@@ -431,8 +432,12 @@ describe("Batch 393 — Telephony null crash, portal menus, unmount timer, roste
 		assert.ok(rowHtml.includes('data-testid="btn-remove-service-svc-393"'));
 	});
 
-	it("4. useRosterBulkOperations uses 'Применён шаблон смен' (yo) and MobileInventoryItemCard avoids break-all", () => {
-		const notifications: Array<{ type: string; message: string }> = [];
+	it("4. useRosterBulkOperations uses 'Применён шаблон смен' (yo) via showToast and MobileInventoryItemCard avoids break-all", () => {
+		const notifications: Array<{ type: string; message: string } | null> = [];
+		const toasts: ToastPayload[] = [];
+		const unsub = onClinicEvent("toast:show", (payload) => {
+			toasts.push(payload);
+		});
 		const ops = captureHook(() =>
 			useRosterBulkOperations({
 				weekStartDateIso: "2026-12-28",
@@ -444,13 +449,18 @@ describe("Batch 393 — Telephony null crash, portal menus, unmount timer, roste
 				setShifts: NOOP,
 				clinicName: "Клиника",
 				onClose: NOOP,
-				setNotification: (n) => { if (n) notifications.push(n); },
+				setNotification: (n) => { notifications.push(n); },
 			}),
 		);
-		ops.handleApplyPreset("five_day", "Пятидневка");
-		assert.equal(notifications.length, 1);
-		assert.ok(notifications[0]?.message.includes("Применён шаблон смен: Пятидневка"));
-		assert.equal(notifications[0]?.message.includes("Применен шаблон смен"), false);
+		try {
+			ops.handleApplyPreset("five_day", "Пятидневка");
+			assert.equal(toasts.length, 1);
+			assert.ok(toasts[0]?.text.includes("Применён шаблон смен: Пятидневка"));
+			assert.equal(toasts[0]?.text.includes("Применен шаблон смен"), false);
+			assert.deepEqual(notifications, [null]);
+		} finally {
+			unsub();
+		}
 
 		const item: InventoryItem = {
 			id: "inv-393",

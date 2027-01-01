@@ -1,11 +1,11 @@
 import type React from "react";
-import { createPortal } from "react-dom";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { mapRecallCandidateToRecord } from "./recallCandidateAdapter";
 import { useRecallHubState } from "./useRecallHubState";
 import { useRecallHubActions } from "./useRecallHubActions";
-import { RecallHubHeader } from "./RecallHubHeader";
+import { RecallHubHeader, RecallHubTabSwitcher } from "./RecallHubHeader";
 import { RecallCycleSegmentedBar } from "./RecallCycleSegmentedBar";
 import { PatientRecallsHubTabRouter } from "./PatientRecallsHubTabRouter";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
@@ -74,22 +74,12 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 
 	if (!isOpen) return null;
 
-	const containerContent = (
-		<div
-			className="recall-manager-container"
-			data-testid="patient-recalls-hub-modal"
-			style={embedded ? { width: "100%", maxWidth: "100%", maxHeight: "none", boxShadow: "none" } : undefined}
-		>
-			{!embedded ? (
-				<div className="recall-drag-handle-wrap" aria-hidden="true">
-					<div className="recall-drag-handle" />
-				</div>
-			) : null}
-			<RecallHubHeader
-				activeTab={hub.activeTab}
-				onTabChange={hub.setActiveTab}
-				onClose={embedded ? undefined : onClose}
-			/>
+	const handleClose = () => {
+		onClose?.();
+	};
+
+	const innerBody = (
+		<>
 			<RecallCycleSegmentedBar selectedCycle={hub.selectedCycle} onSelectedCycleChange={hub.setSelectedCycle} />
 
 			<main className="recall-content-area">
@@ -123,20 +113,43 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 					clinicTimezone={hub.clinicTimezone}
 				/>
 			</main>
-		</div>
+		</>
 	);
 
 	if (embedded) {
-		return containerContent;
+		return (
+			<div
+				className="recall-manager-container"
+				data-testid="patient-recalls-hub-modal"
+				style={{ width: "100%", maxWidth: "100%", maxHeight: "none", boxShadow: "none" }}
+			>
+				<RecallHubHeader activeTab={hub.activeTab} onTabChange={hub.setActiveTab} />
+				{innerBody}
+			</div>
+		);
 	}
 
-	const modalContent = (
-		<div className="recall-manager-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="recalls-hub-title">
-			{containerContent}
-		</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleClose}
+			title="Плановые профосмотры и профгигиена"
+			subtitle="Плановые осмотры, профессиональная гигиена и контроль лечения"
+			hideSubtitleOnMobile
+			titleId="recalls-hub-title"
+			size="studio"
+			fillBody
+			closeOnBackdrop
+			testId="patient-recalls-hub-modal"
+			headerActions={
+				<RecallHubTabSwitcher activeTab={hub.activeTab} onTabChange={hub.setActiveTab} />
+			}
+		>
+			<div className="recall-manager-container recall-manager-container--inside-surface">
+				{innerBody}
+			</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default PatientRecallsHubModal;

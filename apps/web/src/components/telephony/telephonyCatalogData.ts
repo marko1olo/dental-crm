@@ -209,7 +209,7 @@ export interface TelephonyCatalogCall {
 	callerName: string;
 	patientId: string | null;
 	patientCategory: "Постоянный" | "Первичный" | "Долг" | "VIP";
-	balanceRub: number;
+	balanceRub?: number | null | undefined;
 	lastVisitDate: string | null;
 	attendingDoctor: string | null;
 	clinicalNote?: string | undefined;

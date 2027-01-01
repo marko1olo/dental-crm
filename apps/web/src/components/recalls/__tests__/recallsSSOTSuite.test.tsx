@@ -145,7 +145,7 @@ describe("Recall Studio SSOT Master Suite", () => {
 		assert.strictEqual(hasDisabledButton, false, "Mandate 8e violation: found disabled button in PatientRecallsHubModal");
 	});
 
-	it("5. Verifies Apple HIG touch targets (>= 44x44px) and CSS class assignments", () => {
+	it("5. Verifies Apple HIG ResponsiveModalSurface single [X] close button and clean header", () => {
 		const html = renderToStaticMarkup(
 			createElement(PatientRecallsHubModal, {
 				isOpen: true,
@@ -154,9 +154,11 @@ describe("Recall Studio SSOT Master Suite", () => {
 			}),
 		);
 
-		// Проверка наличия элементов Apple HIG Bottom Sheet
-		assert.ok(html.includes("recall-drag-handle"), "Missing drag handle for mobile bottom sheet");
-		assert.ok(html.includes("recall-close-btn"), "Missing close button");
+		assert.ok(html.includes('role="dialog"'), "Missing dialog role");
+		assert.ok(html.includes('aria-modal="true"'), "Missing aria-modal");
+		assert.ok(html.includes('data-testid="patient-recalls-hub-modal-close-btn"'), "Missing close button");
+		assert.equal((html.match(/aria-label="Закрыть"/g) ?? []).length, 1, "Must render strictly 1 close button");
+		assert.equal(html.includes("recall-close-btn--mobile"), false, "Must not render duplicate mobile close button");
 		assert.ok(html.includes("dente-segmented-bar"), "Missing segmented control");
 
 		// Проверка текста шапки без советского бюрократического канцелярита

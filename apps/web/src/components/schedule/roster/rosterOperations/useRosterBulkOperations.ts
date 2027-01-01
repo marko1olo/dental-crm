@@ -19,6 +19,13 @@ import {
 } from "../doctorWeeklyScheduleGenerator";
 import { applyCellShiftPreset } from "../rosterDateUtils";
 import { DentePrintEngine } from "../../../print/DentePrintEngine";
+import { showToast } from "../../../GlobalToast";
+
+const CELL_SHIFT_PRESET_LABELS: Readonly<Record<"morning" | "evening" | "full_day", string>> = {
+	morning: "Утренняя смена",
+	evening: "Вечерняя смена",
+	full_day: "Полный день",
+};
 
 interface UseRosterBulkOperationsParams {
 	weekStartDateIso: string;
@@ -31,13 +38,17 @@ interface UseRosterBulkOperationsParams {
 	clinicName: string;
 	onSave?: ((shifts: DoctorShift[]) => Promise<void> | void) | undefined;
 	onClose: () => void;
-	setNotification: (notif: { type: "success" | "info" | "error"; message: string } | null) => void;
+	setNotification?: ((notif: { type: "success" | "info" | "error"; message: string } | null) => void) | undefined;
 }
 
 export function useRosterBulkOperations({
 	weekStartDateIso, setWeekStartDateIso, weekEndDateIso, staffList, cabinets,
 	shifts, setShifts, clinicName, onSave, onClose, setNotification,
 }: UseRosterBulkOperationsParams) {
+	const notify = (type: "success" | "info" | "error", message: string) => {
+		setNotification?.(null);
+		showToast(message, type);
+	};
 	const handlePrevWeek = () => {
 		const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDateIso.trim())
 			? weekStartDateIso.trim()
@@ -70,64 +81,56 @@ export function useRosterBulkOperations({
 	const handleApplyPreset = (preset: "five_day" | "two_two" | "morning" | "evening" | "full_day", label: string) => {
 		const filled = generateWeeklyScheduleForStaffAndCabinets(weekStartDateIso, staffList, cabinets, preset);
 		setShifts((prev) => [...prev.filter((s) => s.dateIso < weekStartDateIso || s.dateIso > weekEndDateIso), ...filled]);
-		setNotification({ type: "success", message: `Применён шаблон смен: ${label} (${filled.length} смен)` });
-		setTimeout(() => setNotification(null), 3000);
+		notify("success", `Применён шаблон смен: ${label} (${filled.length} смен)`);
 	};
 
 	const handleApplyCellPreset = (dateIso: string, cabinetId: string, chairId: string, presetType: "morning" | "evening" | "full_day" | "clear", doctorId?: string) => {
 		const next = applyCellShiftPreset(shifts, { dateIso, cabinetId, chairId, presetType, doctorId, staffList, cabinets });
 		setShifts(next);
-		setNotification({
-			type: presetType === "clear" ? "info" : "success",
-			message: presetType === "clear" ? "Смена очищена (Выходной день)" : `Назначена смена: ${presetType}`,
-		});
-		setTimeout(() => setNotification(null), 3000);
+		if (presetType === "clear") {
+			notify("info", "Смена очищена — выходной день");
+		} else {
+			notify("success", `Назначена смена: ${CELL_SHIFT_PRESET_LABELS[presetType]}`);
+		}
 	};
 
 	const handleApplyDoctorChairWeeklyTemplate = (doctorId: string, chairId: string, cabinetId: string, templateId: DoctorChairRosterTemplateId) => {
 		const next = applyDoctorChairWeeklyTemplate(shifts, { weekStartDateIso, templateId, doctorId, chairId, cabinetId, staffList, cabinets });
 		setShifts(next);
 		const t = DOCTOR_CHAIR_ROSTER_TEMPLATES.find((item) => item.id === templateId);
-		setNotification({ type: "success", message: `Врач закреплен за креслом по шаблону «${t?.title || templateId}»` });
-		setTimeout(() => setNotification(null), 3500);
+		notify("success", `Врач закреплён за креслом по шаблону «${t?.title || templateId}»`);
 	};
 
 	const handleSaveAll = async (closeAfter = false) => {
-		let toSave = shifts.length === 0 ? generateWeeklyScheduleForStaffAndCabinets(weekStartDateIso, staffList, cabinets, "five_day") : shifts;
-		if (shifts.length === 0) setShifts(toSave);
-		if (onSave) await onSave(toSave);
-		setNotification({ type: "success", message: `Сохранили изменения графика (${toSave.length} смен)` });
-		if (closeAfter) onClose(); else setTimeout(() => setNotification(null), 3000);
+		if (onSave) await onSave(shifts);
+		notify("success", shifts.length === 0 ? "Пустой график сохранён" : `Сохранили изменения графика (${shifts.length} смен)`);
+		if (closeAfter) onClose();
 	};
 
 	return {
 		handlePrevWeek, handleNextWeek, handlePrintSchedule,
 		handleExportT13: () => {
 			handlePrintSchedule();
-			setNotification({ type: "success", message: "График сменности отправлен на печать" });
+			notify("success", "График сменности отправлен на печать");
 		},
 		handleApplyPreset, handleAutoFillDefault: () => handleApplyPreset("five_day", "Пятидневка (базовый)"),
 		handleApplyCellPreset, handleApplyDoctorChairWeeklyTemplate,
 		handleCopyWeekToNextWeek: () => {
 			const nextMon = addDaysToDateIso(weekStartDateIso, 7);
 			setShifts(copyWeekShiftsToTargetWeek(shifts, weekStartDateIso, nextMon));
-			setNotification({ type: "success", message: `График скопирован на след. неделю (${nextMon})` });
-			setTimeout(() => setNotification(null), 3500);
+			notify("success", `График скопирован на след. неделю (${nextMon})`);
 		},
 		handleCopyWeekToMonth: () => {
 			setShifts(copyWeekShiftsToMonth(shifts, weekStartDateIso, 4));
-			setNotification({ type: "success", message: "График скопирован на 4 недели вперед (месяц)" });
-			setTimeout(() => setNotification(null), 4000);
+			notify("success", "График скопирован на 4 недели вперёд (месяц)");
 		},
 		handleClearWeek: () => {
 			setShifts(clearWeekShifts(shifts, weekStartDateIso));
-			setNotification({ type: "info", message: "Все смены текущей недели очищены" });
-			setTimeout(() => setNotification(null), 3000);
+			notify("info", "Все смены текущей недели очищены");
 		},
 		handleRotateShifts: () => {
 			setShifts(rotateWeekShifts(shifts, weekStartDateIso));
-			setNotification({ type: "success", message: "Ротация смен (Утро ⇄ Вечер) выполнена для всей клиники" });
-			setTimeout(() => setNotification(null), 3500);
+			notify("success", "Ротация смен (Утро ⇄ Вечер) выполнена для всей клиники");
 		},
 		handleSaveAll,
 	};

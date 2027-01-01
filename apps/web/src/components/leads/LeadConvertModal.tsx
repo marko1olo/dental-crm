@@ -5,11 +5,8 @@
  * Mandate 8b (Sweet Spot 200–300 lines)
  */
 
-import { motion } from "framer-motion";
-import { User, X } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import type { Lead } from "../../store/leadsStore";
-import { isLeadBookingDisabled } from "./LeadsKanbanView";
+import { User } from "lucide-react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { LeadConvertAppointmentFields } from "./leadConvertModules/LeadConvertAppointmentFields";
 import { LeadConvertAttributionCard } from "./leadConvertModules/LeadConvertAttributionCard";
 import { LeadConvertConsentSection } from "./leadConvertModules/LeadConvertConsentSection";
@@ -20,6 +17,7 @@ import type {
 } from "./leadConvertModules/leadConvertTypes";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 
 export type {
 	LeadConvertModalProps,
@@ -49,31 +47,67 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 	setConsentMedical: controlledSetConsentMedical,
 	consentMarketing: controlledConsentMarketing,
 	setConsentMarketing: controlledSetConsentMarketing,
-	cardBg = "var(--paper)",
+	cardBg: _cardBg = "var(--paper)",
 	colBg = "var(--paper-soft)",
 	borderColor = "var(--line)",
 }) => {
+	const formId = useId();
 	const [mode, setMode] = useState<LeadConvertMode>("patient_and_appointment");
-	const [localConsentMedical, setLocalConsentMedical] = useState(true);
+	const [localConsentMedical, setLocalConsentMedical] = useState(false);
 	const [localConsentMarketing, setLocalConsentMarketing] = useState(false);
 	const [reason, setReason] = useState("");
 	const [comment, setComment] = useState("");
+	const inFlightRef = useRef(false);
+	const isBookingRef = useRef(isBooking);
+	isBookingRef.current = isBooking;
+	const inFlightResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const clearInFlightResetTimer = useCallback(() => {
+		if (inFlightResetTimerRef.current !== null) {
+			clearTimeout(inFlightResetTimerRef.current);
+			inFlightResetTimerRef.current = null;
+		}
+	}, []);
+
+	const resetDraft = useCallback(() => {
+		clearInFlightResetTimer();
+		setMode("patient_and_appointment");
+		setLocalConsentMedical(false);
+		setLocalConsentMarketing(false);
+		setReason("");
+		setComment("");
+		inFlightRef.current = false;
+	}, [clearInFlightResetTimer]);
+
+	const handleClose = useCallback(() => {
+		resetDraft();
+		onClose();
+	}, [resetDraft, onClose]);
 
 	useEffect(() => {
-		if (!isOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
+		if (!isOpen) {
+			resetDraft();
+		}
+	}, [isOpen, resetDraft]);
+
+	useEffect(() => {
+		return () => {
+			clearInFlightResetTimer();
 		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
+	}, [clearInFlightResetTimer]);
+
+	useEffect(() => {
+		if (!isBooking) {
+			inFlightRef.current = false;
+		}
+	}, [isBooking]);
 
 	useEffect(() => {
 		if (isOpen && lead) {
 			const tagReason = Array.isArray(lead.clinicalTags) && lead.clinicalTags.length > 0
 				? lead.clinicalTags.join(", ")
 				: "";
-			setReason(tagReason || "Первичная консультация");
+			setReason(tagReason);
 			setComment(lead.notes || "");
 
 			const firstDoctor = effectiveStaff[0];
@@ -92,10 +126,10 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 	const consentMarketing = controlledConsentMarketing !== undefined ? controlledConsentMarketing : localConsentMarketing;
 	const setConsentMarketing = controlledSetConsentMarketing || setLocalConsentMarketing;
 
-	if (!isOpen) return null;
-
 	const handleFormSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
+		if (isBooking || inFlightRef.current) return;
+		inFlightRef.current = true;
 		onSubmit(e, {
 			mode,
 			consentMedical,
@@ -103,15 +137,24 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 			reason: mode === "patient_and_appointment" ? reason.trim() || undefined : undefined,
 			comment: comment.trim() || undefined,
 		});
+		clearInFlightResetTimer();
+		inFlightResetTimerRef.current = setTimeout(() => {
+			inFlightResetTimerRef.current = null;
+			if (!isBookingRef.current) {
+				inFlightRef.current = false;
+			}
+		}, 0);
 	};
 
 	const submitTitle = isBooking
-		? "Сохраняем..."
+		? "Сохраняем"
 		: mode === "patient_only"
 			? "Создать карту пациента"
 			: lead?.existingPatient
 				? "Подтвердить запись на приём"
 				: "Подтвердить запись и создать карту";
+
+	const modalTitle = lead?.existingPatient ? "Запись постоянного пациента" : "Записать пациента";
 
 	const inputStyle: React.CSSProperties = {
 		padding: "5px 8px",
@@ -124,74 +167,50 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 	};
 
 	return (
-		<div
-			style={{
-				position: "fixed",
-				inset: 0,
-				zIndex: 100,
-				display: "flex",
-				alignItems: "flex-start",
-				justifyContent: "center",
-				paddingTop: 36,
-				paddingBottom: 24,
-				paddingLeft: 16,
-				paddingRight: 16,
-				background: "rgba(0,0,0,0.5)",
-				backdropFilter: "blur(4px)",
-				overflowY: "auto",
-			}}
-		>
-			<motion.div
-				initial={{ opacity: 0, scale: 0.95 }}
-				animate={{ opacity: 1, scale: 1 }}
-				style={{
-					background: cardBg,
-					borderRadius: 14,
-					padding: "14px 18px",
-					width: 460,
-					maxWidth: "95%",
-					maxHeight: "88vh",
-					display: "flex",
-					flexDirection: "column",
-					border: `1px solid ${borderColor}`,
-					boxShadow: "0 24px 48px rgba(0,0,0,0.2)",
-				}}
-			>
-				{/* Шапка модалки */}
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexShrink: 0 }}>
-					<div>
-						<h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)" }}>
-							{lead?.existingPatient ? "Запись постоянного пациента" : "Конверсия обращения"}
-						</h3>
-						<p style={{ margin: "1px 0 0", fontSize: 11, color: "var(--muted)" }}>
-							Создание слота в расписании и привязка к медицинской карте
-						</p>
-					</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleClose}
+			title={modalTitle}
+			subtitle="Создание слота в расписании и привязка к медицинской карте"
+			size="md"
+			mobilePresentation="bottom-sheet"
+			closeOnBackdrop
+			testId="lead-convert-modal"
+			footer={
+				<>
+					<DenteButton variant="secondary" size="md" onClick={handleClose}>
+						Отмена
+					</DenteButton>
 					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="!w-8 !h-8 !px-0"
-						aria-label="Закрыть"
-						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
-					/>
-				</div>
-
+						type="submit"
+						form={formId}
+						variant="primary"
+						size="md"
+						loading={isBooking}
+						className="font-semibold"
+						data-testid="lead-convert-submit-btn"
+						title={submitTitle}
+					>
+						{submitTitle}
+					</DenteButton>
+				</>
+			}
+		>
+			<div className="space-y-3">
 				{/* Переключатель режима конверсии */}
 				<DenteSegmented
 					size="sm"
 					fullWidth
-					ariaLabel="Режим конверсии обращения"
+					ariaLabel="Режим записи пациента"
 					value={mode}
 					onChange={setMode}
-					className="mb-2"
 					options={[
 						{ value: "patient_and_appointment", label: "Запись и карта" },
 						{ value: "patient_only", label: "Только карта" },
 					]}
 				/>
 
-				<form onSubmit={handleFormSubmit} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+				<form id={formId} onSubmit={handleFormSubmit} className="flex flex-col gap-3">
 					{/* Инфо-карточка пациента с атрибуцией и предупреждением о постоянном пациенте (data-testid="lead-convert-existing-patient-alert") */}
 					{lead ? (
 						<LeadConvertAttributionCard lead={lead} borderColor={borderColor} />
@@ -209,7 +228,7 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 							data-testid="lead-convert-attribution-card"
 						>
 							<User size={13} className="text-[var(--primary-text)]" />
-							<span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Пациент из воронки</span>
+							<span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Новый пациент</span>
 						</div>
 					)}
 
@@ -246,22 +265,8 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 						consentMarketing={consentMarketing}
 						setConsentMarketing={setConsentMarketing}
 					/>
-
-					{/* Единственная Primary CTA кнопка (Мандаты 8am, 8e) */}
-					<DenteButton
-						type="submit"
-						variant="primary"
-						size="lg"
-						fullWidth
-						className="mt-1 font-bold"
-						data-testid="lead-convert-submit-btn"
-						aria-busy={isBooking}
-						title={submitTitle}
-					>
-						{submitTitle}
-					</DenteButton>
 				</form>
-			</motion.div>
-		</div>
+			</div>
+		</ResponsiveModalSurface>
 	);
 };

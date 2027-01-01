@@ -140,68 +140,85 @@ export function useRecallHubActions({
 		if (onStatusChange) onStatusChange(candidateId, newStatus);
 	};
 
-	const handleWhatsApp = async (candidate: PatientRecallRecord) => {
+	const applyLocalStatus = (candidateId: string, newStatus: RecallContactStatus) => {
+		setCandidates((prev) =>
+			prev.map((c) =>
+				c.id === candidateId || c.patientId === candidateId
+					? { ...c, status: newStatus }
+					: c,
+			),
+		);
+		if (onStatusChange) onStatusChange(candidateId, newStatus);
+	};
+
+	const runVerifiedMessengerInvite = async (
+		candidate: PatientRecallRecord,
+		channel: "whatsapp" | "telegram",
+		openExternal: (message: string) => Promise<void> | void,
+	) => {
 		const message = generatePdnProtectedRecallMessage(candidate, { clinicName });
 		if (!candidate.phone?.trim()) {
 			showToast("У пациента не указан номер телефона. Заполните номер в карте или скопируйте текст.", "warning");
 			return;
 		}
-		if (onSendWhatsApp) {
-			await onSendWhatsApp(candidate, message);
-		} else {
-			window.open(buildWhatsAppUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
-		}
-		if (!isMountedRef.current) return;
-		handleStatusUpdate(candidate.id, "invited", "whatsapp");
 		const req = createRequestController();
 		try {
 			const res = await sendRecallCandidateInvite(
-				{ patientId: candidate.patientId, channel: "whatsapp", body: message },
+				{ patientId: candidate.patientId, channel, body: message },
 				authHeaders,
 				undefined,
 				req.controller.signal,
 			);
 			if (req.controller.signal.aborted || !isMountedRef.current) return;
+			if (!res.ok) {
+				setStatusNotice(res.message);
+				showToast(res.message, "warning");
+				scheduleNoticeClear();
+				return;
+			}
+			applyLocalStatus(candidate.id, "invited");
 			setStatusNotice(res.message);
+			if (res.duplicate) {
+				showToast(res.message, "info");
+				scheduleNoticeClear();
+				return;
+			}
+			await openExternal(message);
+			if (!isMountedRef.current) return;
+			scheduleNoticeClear();
 		} catch (err: unknown) {
 			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
-			setStatusNotice(`WhatsApp открыт. ${err instanceof Error ? err.message : String(err)}`);
+			clientLogger.warn(`[RecallActions] ${channel} invite rejected:`, err);
+			const msg =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось проверить согласие и отправить приглашение.";
+			setStatusNotice(msg);
+			showToast(msg, "error");
+			scheduleNoticeClear();
 		} finally {
 			req.release();
 		}
-		scheduleNoticeClear();
+	};
+
+	const handleWhatsApp = async (candidate: PatientRecallRecord) => {
+		await runVerifiedMessengerInvite(candidate, "whatsapp", async (message) => {
+			if (onSendWhatsApp) {
+				await onSendWhatsApp(candidate, message);
+			} else {
+				window.open(buildWhatsAppUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
+			}
+		});
 	};
 
 	const handleTelegram = async (candidate: PatientRecallRecord) => {
-		const message = generatePdnProtectedRecallMessage(candidate, { clinicName });
-		if (!candidate.phone?.trim()) {
-			showToast("У пациента не указан номер телефона. Заполните номер в карте или скопируйте текст.", "warning");
-			return;
-		}
-		if (onSendTelegram) {
-			await onSendTelegram(candidate, message);
-		} else {
-			window.open(buildTelegramUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
-		}
-		if (!isMountedRef.current) return;
-		handleStatusUpdate(candidate.id, "invited", "telegram");
-		const req = createRequestController();
-		try {
-			const res = await sendRecallCandidateInvite(
-				{ patientId: candidate.patientId, channel: "telegram", body: message },
-				authHeaders,
-				undefined,
-				req.controller.signal,
-			);
-			if (req.controller.signal.aborted || !isMountedRef.current) return;
-			setStatusNotice(res.message);
-		} catch (err: unknown) {
-			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
-			setStatusNotice(`Telegram открыт. ${err instanceof Error ? err.message : String(err)}`);
-		} finally {
-			req.release();
-		}
-		scheduleNoticeClear();
+		await runVerifiedMessengerInvite(candidate, "telegram", async (message) => {
+			if (onSendTelegram) {
+				await onSendTelegram(candidate, message);
+			} else {
+				window.open(buildTelegramUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
+			}
+		});
 	};
 
 	const handleCopySms = async (candidate: PatientRecallRecord) => {
@@ -255,13 +272,23 @@ export function useRecallHubActions({
 				},
 			);
 			if (req.controller.signal.aborted || !isMountedRef.current) return;
-			handleStatusUpdate(candidate.id, "invited", "sms");
+			if (res.ok === false) {
+				const errMsg =
+					typeof res.message === "string" && res.message.trim()
+						? res.message
+						: "Не удалось отправить приглашение на профилактический осмотр.";
+				setStatusNotice(errMsg);
+				showToast(errMsg, "warning");
+				scheduleNoticeClear();
+				return;
+			}
+			applyLocalStatus(candidate.id, "invited");
 			const msg =
 				typeof res.message === "string" && res.message.trim()
 					? res.message
 					: "Приглашение на профилактический осмотр поставлено в очередь.";
 			setStatusNotice(msg);
-			showToast(msg, "success");
+			showToast(msg, res.duplicate === true ? "info" : "success");
 		} catch (err: unknown) {
 			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
 			clientLogger.warn("[RecallActions] Invite checkup failed:", err);

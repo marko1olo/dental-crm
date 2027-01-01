@@ -102,7 +102,7 @@ export function WaitlistDrawer(props: WaitlistDrawerProps) {
 
   if (!isOpen) return null;
 
-  const clinicName = dashboard?.clinicSettings?.profile?.clinicName || "Стоматология DENTE";
+  const clinicName = dashboard?.clinicSettings?.profile?.clinicName?.trim() || "";
   const staffDoctors = (dashboard?.clinicSettings?.staff || []).filter(
     (s: { role?: string }) =>
       s.role === "doctor" ||
