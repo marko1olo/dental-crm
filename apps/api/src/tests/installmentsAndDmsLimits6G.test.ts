@@ -803,18 +803,45 @@ describe("08X Zones #7 & #8 — Installments & DMS Limits 6G Suite (Live PG18)",
 		assert.equal(rel1Json.remainingCoverageKopecks, 4_000_000);
 		assert.equal(rel1Json.status, "active");
 
-		// 5f. Over-release (150 000 RUB > 60 000 used) clamps strictly at 0n (never negative!)
+		// 5f. Over-release (150 000 RUB > 60 000 used) fails closed with 409 (Batch497: Audit32 #15)
 		const releaseOverRes = await app.inject({
 			method: "POST",
 			url: `/api/insurance/guarantee-letters/${letter1Id}/record-usage`,
 			headers: { ...headersA, "idempotency-key": randomUUID() },
 			payload: { action: "release", amountKopecks: 15_000_000 },
 		});
-		assert.equal(releaseOverRes.statusCode, 200, releaseOverRes.body);
-		const relOverJson = releaseOverRes.json();
-		assert.equal(relOverJson.usedAmountKopecks, 0);
-		assert.equal(relOverJson.releasedAmountKopecks, 6_000_000);
-		assert.equal(relOverJson.remainingCoverageKopecks, 10_000_000);
+		assert.equal(releaseOverRes.statusCode, 409, releaseOverRes.body);
+		assert.equal(releaseOverRes.json().error, "ReleaseExceedsUsedCoverage");
+		await withFixtureTenant(ORG_A, async (tx) => {
+			const [unchanged] = await tx
+				.select()
+				.from(dmsGuaranteeLetters)
+				.where(eq(dmsGuaranteeLetters.id, letter1Id));
+			assert.equal(unchanged?.usedAmountKopecks, 6_000_000n);
+		});
+
+		// Exact remaining release (60 000 RUB) succeeds -> used becomes 0n
+		const releaseExactRes = await app.inject({
+			method: "POST",
+			url: `/api/insurance/guarantee-letters/${letter1Id}/record-usage`,
+			headers: { ...headersA, "idempotency-key": randomUUID() },
+			payload: { action: "release", amountKopecks: 6_000_000 },
+		});
+		assert.equal(releaseExactRes.statusCode, 200, releaseExactRes.body);
+		const relExactJson = releaseExactRes.json();
+		assert.equal(relExactJson.usedAmountKopecks, 0);
+		assert.equal(relExactJson.releasedAmountKopecks, 6_000_000);
+		assert.equal(relExactJson.remainingCoverageKopecks, 10_000_000);
+
+		// Repeated HTTP release when used is 0n fails closed with 409 NoUsedCoverageToRelease
+		const releaseZeroUsedRes = await app.inject({
+			method: "POST",
+			url: `/api/insurance/guarantee-letters/${letter1Id}/record-usage`,
+			headers: { ...headersA, "idempotency-key": randomUUID() },
+			payload: { action: "release", amountKopecks: 500_000 },
+		});
+		assert.equal(releaseZeroUsedRes.statusCode, 409, releaseZeroUsedRes.body);
+		assert.equal(releaseZeroUsedRes.json().error, "NoUsedCoverageToRelease");
 
 		// Direct helper check: releasing on 0n stays 0n
 		await withFixtureTenant(ORG_A, async (tx) => {

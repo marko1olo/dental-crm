@@ -180,6 +180,7 @@ export async function registerWarmLanStandbyRoutes(app: FastifyInstance): Promis
 			path: "/api/network/lan-standby/register",
 			bodyLimit: MAX_STANDBY_BODY_BYTES,
 			bodySchema: warmStandbyRegisterRequestSchema,
+			idempotencySelfManaged: true,
 			handler: async ({ request, reply, body, runTenantWriteTx }) => {
 				const authCtx = await authenticateStandbyMutation({
 					request,
@@ -230,6 +231,7 @@ export async function registerWarmLanStandbyRoutes(app: FastifyInstance): Promis
 			path: "/api/network/lan-standby/heartbeat",
 			bodyLimit: MAX_STANDBY_BODY_BYTES,
 			bodySchema: warmStandbyHeartbeatRequestSchema,
+			idempotencySelfManaged: true,
 			handler: async ({ request, reply, body, runTenantWriteTx }) => {
 				const authCtx = await authenticateStandbyMutation({
 					request,
@@ -271,6 +273,7 @@ export async function registerWarmLanStandbyRoutes(app: FastifyInstance): Promis
 			path: "/api/network/lan-standby/promote",
 			bodyLimit: MAX_STANDBY_BODY_BYTES,
 			bodySchema: warmStandbyPromoteRequestSchema,
+			idempotencySelfManaged: true,
 			handler: async ({ request, reply, body, runTenantWriteTx }) => {
 				const authCtx = await authenticateStandbyMutation({
 					request,

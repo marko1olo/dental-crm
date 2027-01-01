@@ -754,10 +754,15 @@ export async function executeCashRefundTransaction(
 				}
 			}
 		} else {
+			// Serialize lookup/create of the systemic retail placeholder card per org until DDL 0365+ adds a partial unique index.
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${orgId} || ':retail_placeholder_patient', 0))`,
+			);
 			const [existingRetail] = await tx
 				.select({ id: patients.id, fullName: patients.fullName })
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), eq(patients.fullName, "Розничный покупатель")))
+				.orderBy(asc(patients.id))
 				.limit(1);
 			if (existingRetail) {
 				effectivePatientId = existingRetail.id;
@@ -798,6 +803,9 @@ export async function executeCashRefundTransaction(
 			method === "bank_transfer";
 
 		let refundPaymentId: string | undefined;
+		let fiscalizedRefundPaymentId: string | undefined;
+		let firstFiscalizedOriginalPayment: typeof payments.$inferSelect | undefined;
+		const fiscalizedOriginalPaymentIds: string[] = [];
 		let queuedReceiptId: string | undefined;
 		let isFullPaymentRefund = false;
 		const createdRefundAllocations: Array<{
@@ -1020,6 +1028,15 @@ export async function executeCashRefundTransaction(
 					}
 				}
 				if (!isDepositRefund && !isAcquirerFiscalizedOriginal) {
+					if (!fiscalizedRefundPaymentId) {
+						fiscalizedRefundPaymentId = insertedPayment.id;
+					}
+					if (!firstFiscalizedOriginalPayment && allocTargetPayment) {
+						firstFiscalizedOriginalPayment = allocTargetPayment;
+					}
+					if (allocTargetPayment?.id) {
+						fiscalizedOriginalPaymentIds.push(allocTargetPayment.id);
+					}
 					const mixedRefund = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 						organizationId: orgId,
 						clinicId: allocTargetPayment?.clinicId ?? effectivePayment?.clinicId ?? linkedInvoice?.clinicId ?? null,
@@ -1108,15 +1125,17 @@ export async function executeCashRefundTransaction(
 				});
 			}
 
-			if (!isDepositRefund && primaryFfdPayload && refundPaymentId && totalFiscalizedRefundKop > 0) {
+			if (!isDepositRefund && primaryFfdPayload && fiscalizedRefundPaymentId && totalFiscalizedRefundKop > 0) {
 				const combinedTotalKop = totalFiscalizedRefundKop;
 				const combinedElectronicKop = combinedCardKop + combinedSbpKop;
+				const fiscalSourcePayment =
+					linkedPayment ?? firstFiscalizedOriginalPayment ?? effectivePayment;
 				const [queuedReceipt] = await tx
 					.insert(fiscalReceiptQueue)
 					.values({
 						organizationId: orgId,
-						paymentId: refundPaymentId,
-						visitId: effectivePayment?.visitId || linkedInvoice?.visitId || null,
+						paymentId: fiscalizedRefundPaymentId,
+						visitId: fiscalSourcePayment?.visitId || linkedInvoice?.visitId || null,
 						clientMutationId: effectiveMutationId,
 						receiptType: "income_return",
 						status: "pending_print",
@@ -1142,10 +1161,14 @@ export async function executeCashRefundTransaction(
 							},
 							items: aggregatedFfdItems,
 							clientMutationId: effectiveMutationId,
-							originalFiscalReceiptNumber: effectivePayment?.fiscalReceiptNumber || null,
-							originalPaymentId: linkedPayment?.id || attributedPayment?.id || null,
-							...(attributedPaymentIds.length > 1
-								? { originalPaymentIds: attributedPaymentIds }
+							originalFiscalReceiptNumber: fiscalSourcePayment?.fiscalReceiptNumber || null,
+							originalPaymentId:
+								linkedPayment?.id ||
+								firstFiscalizedOriginalPayment?.id ||
+								attributedPayment?.id ||
+								null,
+							...(fiscalizedOriginalPaymentIds.length > 1
+								? { originalPaymentIds: fiscalizedOriginalPaymentIds }
 								: {}),
 							patientId: effectivePatientId,
 							patientName,

@@ -1,8 +1,13 @@
 /**
  * @dental/shared/hardware — ШТРИХ-М (Shtrikh-M) Protocol Engine.
  *
- * Implements binary frame transport and 54-FZ commands for Shtrikh-M fiscal registrars
- * (ШТРИХ-М-01Ф, ШТРИХ-ON-LINE, РИТЕЙЛ-01Ф, ШТРИХ-СИТИ-Ф) over TCP/IP and COM ports.
+ * Implements classic binary frame transport (STX/LEN/CMD/DATA/LRC, 1-byte LEN <= 255)
+ * for Shtrikh-M fiscal registrars (ШТРИХ-М-01Ф, ШТРИХ-ON-LINE, РИТЕЙЛ-01Ф, ШТРИХ-СИТИ-Ф).
+ *
+ * [ЗАКРЫТАЯ СПЕКА — WebTruth]: расширенные бинарные команды ККТ (в т.ч. хвост 0x85 закрытия чека
+ * и 0x88 аннулирования) не реализуются здесь до сверки с официальным PDF-протоколом ШТРИХ-М / fr_drv_ng.
+ * Источник базового фрейминга STX (0x02) + LEN (1 байт) + CMD + DATA + LRC (XOR):
+ * документация ШТРИХ-М (https://www.shtrih-m.ru/).
  */
 
 export interface ShtrikhMFrame {
@@ -64,8 +69,17 @@ export function computeShtrikhLrc(data: Uint8Array): number {
 /**
  * Encapsulates a command into a standard Shtrikh-M framing packet:
  * STX (0x02) + Length (1 byte) + Command (1 byte) + Data + LRC (1 byte)
+ * Throws RangeError when `data.length > 254` (1-byte LEN = command + data must fit in 0..255).
  */
 export function buildShtrikhCommandPacket(commandCode: number, data: Uint8Array = new Uint8Array(0)): Uint8Array {
+	if (!Number.isInteger(commandCode) || commandCode < 0 || commandCode > 0xff) {
+		throw new RangeError(`Shtrikh-M commandCode ${commandCode} must be an integer in 0..255`);
+	}
+	if (data.length > 254) {
+		throw new RangeError(
+			`Shtrikh-M packet data length ${data.length} exceeds 254-byte classic frame limit (1-byte LEN = command + data <= 255)`,
+		);
+	}
 	const len = 1 + data.length; // command + data
 	const packet = new Uint8Array(1 + 1 + len + 1);
 	packet[0] = 0x02; // STX

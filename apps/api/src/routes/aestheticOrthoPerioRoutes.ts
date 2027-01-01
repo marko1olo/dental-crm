@@ -21,7 +21,7 @@ import {
 	defineTenantQuery,
 } from "../core/routeFactories.js";
 import { getPgErrorCode } from "../db/resilientTransaction.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	clinicMobileApps,
 	organizations,
@@ -467,6 +467,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/portal/ortho/checkins",
 		reason: "Загрузка пациентом 3-ракурсного фотоотчёта элайнеров/брекетов из PWA",
 		bodySchema: submitPatientAlignerCheckinSchema,
+		idempotencySelfManaged: true,
 		handler: async ({ body, request, reply }) => {
 			const auth = await extractPortalPatient(request);
 			if (!auth) {
@@ -477,12 +478,6 @@ export async function registerAestheticOrthoPerioRoutes(
 				});
 			}
 			try {
-				if (request._idempotencyContext) {
-					const out = await withTenantWriteCtx(auth.organizationId, (tx) =>
-						submitPatientAlignerCheckin(tx, auth.organizationId, auth.patientId, body),
-					);
-					return reply.code(201).send({ ok: true, data: out });
-				}
 				await executeIdempotentMutationTx({
 					request,
 					reply,
@@ -512,6 +507,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		reason: "Загрузка пациентом 3-ракурсного фотоотчёта через white-label PWA клиники",
 		paramsSchema: clinicSlugCheckinParamsSchema,
 		bodySchema: submitPatientAlignerCheckinSchema,
+		idempotencySelfManaged: true,
 		handler: async ({ params, body, request, reply }) => {
 			const auth = await extractPortalPatient(request);
 			if (!auth) {
@@ -553,10 +549,7 @@ export async function registerAestheticOrthoPerioRoutes(
 					return reply.code(201).send({ ok: true, data: out });
 				};
 
-				// Single atomic tenant TX (replaces double read+write TX); avoid double idempotency lock when idempotencyPlugin is active.
-				if (request._idempotencyContext) {
-					return await withTenantWriteCtx(auth.organizationId, runSlugCheckin);
-				}
+				// Single atomic tenant TX managed directly via idempotencySelfManaged (prevents plugin self-409).
 				await executeIdempotentMutationTx({
 					request,
 					reply,

@@ -81,7 +81,10 @@ export async function checkCashRefundReplay(
 		.where(
 			and(
 				eq(fiscalReceiptQueue.organizationId, orgId),
-				eq(fiscalReceiptQueue.paymentId, existingRefund.id),
+				or(
+					eq(fiscalReceiptQueue.paymentId, existingRefund.id),
+					eq(fiscalReceiptQueue.clientMutationId, effectiveMutationId),
+				),
 			),
 		)
 		.limit(1);

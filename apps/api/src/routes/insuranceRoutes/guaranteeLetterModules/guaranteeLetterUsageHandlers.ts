@@ -12,6 +12,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
@@ -61,7 +62,24 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	const amountKop = parsed.data.amountKopecks ?? rublesToKopecks(parsed.data.amountRub ?? 0);
+	if (parsed.data.amountKopecks !== undefined && parsed.data.amountKopecks <= 0) {
+		reply.code(400).send({
+			error: "ValidationError",
+			message: "Сумма операции по гарантийному письму должна быть больше 0 коп.",
+		});
+		return;
+	}
+	const amountKop =
+		parsed.data.amountKopecks !== undefined
+			? parsed.data.amountKopecks
+			: rublesToKopecks(parsed.data.amountRub ?? 0);
+	if (!Number.isSafeInteger(amountKop) || amountKop <= 0) {
+		reply.code(400).send({
+			error: "ValidationError",
+			message: "Сумма операции по гарантийному письму должна быть больше 0 коп.",
+		});
+		return;
+	}
 	const amountKopBig = BigInt(amountKop);
 	const amountRub = kopecksToRubles(amountKop);
 	const isUrgentCare = Boolean(parsed.data.isEmergency || parsed.data.hasAcutePain || parsed.data.allowOverdraft);
@@ -168,9 +186,36 @@ async function executeRecordGuaranteeLetterUsage(
 	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
 
 	if (isReleaseMode) {
-		const nextUsedKopBig =
-			existingUsedKopBig > amountKopBig ? existingUsedKopBig - amountKopBig : 0n;
-		const actuallyReleasedKopBig = existingUsedKopBig - nextUsedKopBig;
+		// Until DDL 0365+ adds dms_usage_ledger for per-invoice release attribution,
+		// enforce fail-closed guards against cancelled letters, empty usage, and over-release.
+		if (letter.status === "cancelled") {
+			reply.code(409).send({
+				error: "LetterCancelled",
+				message: "Нельзя возвращать лимит по аннулированному гарантийному письму.",
+			});
+			return;
+		}
+		if (existingUsedKopBig <= 0n) {
+			reply.code(409).send({
+				error: "NoUsedCoverageToRelease",
+				message: "По гарантийному письму нет списанного лимита для возврата.",
+			});
+			return;
+		}
+		if (amountKopBig > existingUsedKopBig) {
+			reply.code(409).send({
+				error: "ReleaseExceedsUsedCoverage",
+				message: `Сумма возврата (${formatKopecksToRub(amountKopBig)}) превышает списанный лимит (${formatKopecksToRub(existingUsedKopBig)}).`,
+				details: {
+					usedAmountKopecks: requireSafeKopecksNumber(existingUsedKopBig, "usedAmountKopecks"),
+					requestedKopecks: amountKop,
+				},
+			});
+			return;
+		}
+
+		const nextUsedKopBig = existingUsedKopBig - amountKopBig;
+		const actuallyReleasedKopBig = amountKopBig;
 		const remainingAfterBig =
 			maxCoverageKopBig > nextUsedKopBig ? maxCoverageKopBig - nextUsedKopBig : 0n;
 		const isLetterExpired = Boolean(
@@ -207,9 +252,9 @@ async function executeRecordGuaranteeLetterUsage(
 			return;
 		}
 
-		const releasedKopNum = Number(actuallyReleasedKopBig);
-		const nextUsedKopNum = Number(nextUsedKopBig);
-		const remainingKopNum = Number(remainingAfterBig);
+		const releasedKopNum = requireSafeKopecksNumber(actuallyReleasedKopBig, "releasedAmountKopecks");
+		const nextUsedKopNum = requireSafeKopecksNumber(nextUsedKopBig, "usedAmountKopecks");
+		const remainingKopNum = requireSafeKopecksNumber(remainingAfterBig, "remainingCoverageKopecks");
 		reply.header("Idempotency-Key", idempotencyKey);
 		const payload = {
 			success: true,

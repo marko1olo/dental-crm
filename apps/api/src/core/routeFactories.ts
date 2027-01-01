@@ -241,6 +241,7 @@ export interface PublicRouteSpec<
 	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
 	validationErrorMessage?: string | undefined;
+	idempotencySelfManaged?: boolean | undefined;
 	handler: (
 		ctx: PublicRouteContext<TParams, TQuery, TBody>,
 	) => Promise<TResult>;
@@ -283,6 +284,7 @@ export interface WebhookRouteSpec<
 	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
 	validationErrorMessage?: string | undefined;
+	idempotencySelfManaged?: boolean | undefined;
 	handler: (
 		ctx: WebhookRouteContext<TParams, TQuery, TBody>,
 	) => Promise<TResult>;
@@ -705,6 +707,7 @@ export function definePublicRoute<
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "public_route",
 			...(spec.rateLimit !== undefined ? { rateLimit: spec.rateLimit } : {}),
+			...(spec.idempotencySelfManaged ? { idempotencySelfManaged: true } : {}),
 		} satisfies FactoryRouteConfig,
 		handler: async (request, reply) => {
 			let sendCalled = false;
@@ -776,6 +779,7 @@ export function defineWebhookRoute<
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "webhook_route",
+			...(spec.idempotencySelfManaged ? { idempotencySelfManaged: true } : {}),
 		} satisfies FactoryRouteConfig,
 		handler: async (request, reply) => {
 			let sendCalled = false;
