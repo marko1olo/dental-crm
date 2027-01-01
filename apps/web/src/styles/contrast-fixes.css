@@ -340,12 +340,24 @@ html.dark:not([data-theme]) .document-package-item-sub {
 	color: var(--teal-text);
 }
 
-/* Активные чипы/таблетки в кассе и студиях: >=6.7:1 в светлой и >=6.9:1 в тёмной теме */
+/* Активные чипы/таблетки в кассе и студиях: >=6.0:1 в светлых темах (7.88:1 в light) и >=5.4:1 в тёмных (6.94:1 в dark) */
 .dente-pill-active {
 	background-color: var(--primary-soft);
 	border-color: var(--primary);
 	color: var(--primary-text);
 	font-weight: 600;
+}
+
+/* В светлых темах --primary-text (#0f766e) на мятном --primary-soft (#ccfbf1) даёт лишь 4.86:1 — углубляем оттенок через --ink без правки тёмных тем */
+:is(
+	:root:not([data-theme]):not(.dark),
+	:root[data-theme="light"],
+	:root[data-theme="calm_teal"],
+	:root[data-theme="sakura"],
+	:root[data-theme="warm_sand"],
+	:root[data-theme="contrast"]
+) .dente-pill-active {
+	color: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme]))

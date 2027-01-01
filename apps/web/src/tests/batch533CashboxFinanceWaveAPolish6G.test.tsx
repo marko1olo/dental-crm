@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import postcss from "postcss";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Dashboard } from "@dental/shared";
+import {
+	contrastRatio,
+	parseColor,
+	parseTokensCss,
+	resolveToken,
+	type Rgba,
+} from "./helpers/cssTokenContrast.js";
 import { ClinicLocaleProvider } from "../i18n/ClinicLocaleContext.js";
 import { createI18nStore } from "../i18n/i18nStore.js";
 import { CashRegisterStudioModal } from "../components/cashbox/CashRegisterStudioModal.js";
@@ -576,5 +587,92 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		assert.ok(shiftHtml.includes("Выручка смены: 4 500 ₽"));
 		assert.ok(shiftHtml.includes("Закрыть смену"));
 		assert.equal(shiftHtml.includes("Закрыть смену и напечатать Z-отчёт"), false);
+	});
+
+	it("9. waveA_r4: active payment pill (.dente-pill-active) reaches >=6.0:1 in all 5 light themes (7.88:1 in light) without touching dark themes", () => {
+		const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+		const tokens = parseTokensCss(readFileSync(path.join(webSrc, "styles/layers/01-tokens.css"), "utf8"));
+		const contrastCss = readFileSync(path.join(webSrc, "styles/contrast-fixes.css"), "utf8");
+		const root = postcss.parse(contrastCss, { from: "contrast-fixes.css" });
+
+		const alphaOver = (top: Rgba, bot: Rgba): Rgba => [
+			top[3] * top[0] + (1 - top[3]) * bot[0],
+			top[3] * top[1] + (1 - top[3]) * bot[1],
+			top[3] * top[2] + (1 - top[3]) * bot[2],
+			1,
+		];
+		const mixSrgb = (c1: Rgba, w1: number, c2: Rgba, w2: number): Rgba => [
+			Math.round(c1[0] * w1 + c2[0] * w2),
+			Math.round(c1[1] * w1 + c2[1] * w2),
+			Math.round(c1[2] * w1 + c2[2] * w2),
+			1,
+		];
+
+		let lightOverrideSelector = "";
+		let lightColorDecl = "";
+		let darkColorDecl = "";
+		let baseBgDecl = "";
+		root.walkRules((rule) => {
+			const sel = rule.selector.replace(/\s+/g, " ").trim();
+			if (sel === ".dente-pill-active") {
+				rule.walkDecls("background-color", (d) => {
+					baseBgDecl = d.value.trim();
+				});
+			} else if (sel.includes('[data-theme="light"]') && sel.includes(".dente-pill-active")) {
+				lightOverrideSelector = sel;
+				rule.walkDecls("color", (d) => {
+					lightColorDecl = d.value.trim();
+				});
+			} else if (sel.includes('[data-theme="dark"]') && sel.includes(".dente-pill-active")) {
+				rule.walkDecls("color", (d) => {
+					darkColorDecl = d.value.trim();
+				});
+			}
+		});
+
+		assert.equal(baseBgDecl, "var(--primary-soft)", "Active pill keeps --primary-soft background");
+		assert.equal(darkColorDecl, "var(--primary-text)", "Dark themes keep untouched --primary-text (9.6 ACCEPT)");
+		assert.ok(lightOverrideSelector.includes(":not([data-theme]):not(.dark)"), "Must exclude html.dark:not([data-theme])");
+		for (const lightTheme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
+			assert.ok(
+				lightOverrideSelector.includes(`[data-theme="${lightTheme}"]`),
+				`Light override must cover ${lightTheme}`,
+			);
+		}
+
+		const mixMatch = /^color-mix\(\s*in srgb,\s*var\(--primary-text\)\s+(\d+)%,\s*var\(--ink\)\s+(\d+)%\s*\)$/.exec(
+			lightColorDecl,
+		);
+		assert.ok(mixMatch, `Expected color-mix deepening --primary-text with --ink, got: "${lightColorDecl}"`);
+		const pWeight = Number(mixMatch[1]) / 100;
+		const iWeight = Number(mixMatch[2]) / 100;
+		assert.equal(Math.round((pWeight + iWeight) * 100), 100, "color-mix weights must sum to 100%");
+
+		for (const lightTheme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
+			const paper = parseColor(resolveToken(tokens, "--paper", lightTheme)?.value ?? "");
+			const ptext = parseColor(resolveToken(tokens, "--primary-text", lightTheme)?.value ?? "");
+			const ink = parseColor(resolveToken(tokens, "--ink", lightTheme)?.value ?? "");
+			const bg = alphaOver(parseColor(resolveToken(tokens, "--primary-soft", lightTheme)?.value ?? ""), paper);
+			const fg = mixSrgb(ptext, pWeight, ink, iWeight);
+			const ratio = contrastRatio(fg, bg);
+			assert.ok(
+				ratio >= 6.0,
+				`Expected .dente-pill-active contrast >=6.0:1 in ${lightTheme}, got ${ratio.toFixed(2)}:1`,
+			);
+			if (lightTheme === "light") {
+				assert.ok(ratio >= 7.0, `Expected light theme AAA contrast >=7.0:1, got ${ratio.toFixed(2)}:1`);
+			}
+		}
+
+		for (const darkTheme of ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"] as const) {
+			const paper = parseColor(resolveToken(tokens, "--paper", darkTheme)?.value ?? "");
+			const ptext = parseColor(resolveToken(tokens, "--primary-text", darkTheme)?.value ?? "");
+			const bg = alphaOver(parseColor(resolveToken(tokens, "--primary-soft", darkTheme)?.value ?? ""), paper);
+			const ratio = contrastRatio(ptext, bg);
+			assert.ok(
+				ratio >= 5.4,
+				`Expected .dente-pill-active dark contrast >=5.4:1 in ${darkTheme}, got ${ratio.toFixed(2)}:1`,
+			);
+		}
 	});
 });
