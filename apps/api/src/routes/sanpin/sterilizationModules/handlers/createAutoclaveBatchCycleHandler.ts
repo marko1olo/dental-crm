@@ -122,7 +122,8 @@ export async function handleQuickNormCycle({
 			: null;
 	const { hour: clinicHour } = getClinicWallClockParts(now, tz);
 	const cycleTimeLabel = String(body.cycleName || body.shiftCycleName || (clinicHour < 12 ? "Утренний цикл" : clinicHour < 17 ? "Дневной цикл" : "Вечерний цикл"));
-	const itemsDescription = String(body.itemsDescription || `${cycleTimeLabel} автоклавирования (${batchSize} упаковок: смотровые лотки, боры, наконечники, хирургия)`);
+	const rawItemsDescription = typeof body.itemsDescription === "string" ? body.itemsDescription.trim() : "";
+	const itemsDescription = rawItemsDescription || cycleTimeLabel;
 	const indicatorType = String(body.indicatorType || (body.indicatorClass === "4" ? "class4_multivariable" : "class5_integrating"));
 
 	const [log] = await tx

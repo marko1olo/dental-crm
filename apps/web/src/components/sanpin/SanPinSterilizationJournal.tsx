@@ -29,7 +29,7 @@ import {
 import {
 	useSanPinJournalLogic,
 	formatCycleBatchLabel, formatCycleNumberLabel, formatCycleTelemetryValue,
-	formatPackagesCountRu, formatShiftBatchButtonLabel, resolveCycleBatchCount,
+	formatShiftBatchButtonLabel, resolveCycleBatchCount,
 	resolveCycleStatusPresentation, summarizeCycleStatuses,
 	type SanPinCycleEntry, type SanPinJournalPeriod, type SanPinSterilizationJournalProps,
 } from "./journalModules";
@@ -70,7 +70,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 	const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
 	const isAnyCycleModalOpen = isCycleDrawerOpen || isCycleModalOpen;
 	const [selectedRegime, setSelectedRegime] = useState<"standard_134" | "delicate_121" | "quick_134">("standard_134");
-	const [packagesCount, setPackagesCount] = useState<number>(12);
+	const [packagesCount, setPackagesCount] = useState<number | null>(null);
 	const appLogic = useOptionalAppLogicContext();
 	const activeSessionStaff = useAppSessionBridgeStore(
 		(s) => s.session?.sessionAuth?.activeStaffUser ?? null,
@@ -132,7 +132,10 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 
 	const handlePrint = handlePrintSterilizationLog;
 	const shiftBatchTempC: 121 | 134 = selectedRegime === "delicate_121" ? 121 : 134;
-	const shiftBatchButtonLabel = formatShiftBatchButtonLabel(packagesCount, shiftBatchTempC);
+	const shiftBatchButtonLabel =
+		packagesCount !== null && packagesCount > 0
+			? formatShiftBatchButtonLabel(packagesCount, shiftBatchTempC)
+			: `Создать черновик цикла (${shiftBatchTempC}°C)`;
 
 	const handleShiftBatch1Click = useCallback(async () => {
 		if (isBatchSubmitting || isAutofilling) return;
@@ -144,14 +147,17 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		}
 		const activeDeviceName = matchedDevice?.brandModelRu?.trim() || "";
 		const trimmedItems = itemsSummaryInput.trim();
+		const effectivePackagesCount = packagesCount ?? 0;
 		const payload = {
 			regime: selectedRegime,
-			batchSize: packagesCount,
-			packagesCount,
+			batchSize: effectivePackagesCount,
+			packagesCount: effectivePackagesCount,
 			...(activeDeviceName ? { deviceName: activeDeviceName } : {}),
 			autoclaveId: targetAutoclaveId,
 			indicatorType: "class5_integrating",
-			itemsDescription: trimmedItems || `Смена стерилизации (${formatPackagesCountRu(packagesCount)})`,
+			...(trimmedItems
+				? { itemsDescription: trimmedItems }
+				: {}),
 		};
 		const fingerprint = JSON.stringify(payload);
 		const idempotencyKey =
@@ -181,7 +187,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		} finally {
 			setIsBatchSubmitting(false);
 		}
-	}, [isBatchSubmitting, isAutofilling, devices, selectedAutoclaveId, selectedRegime, shiftBatchTempC, packagesCount, operatorName, itemsSummaryInput, period, fetchCyclesFromDb]);
+	}, [isBatchSubmitting, isAutofilling, devices, selectedAutoclaveId, selectedRegime, packagesCount, itemsSummaryInput, period, fetchCyclesFromDb]);
 
 	const handleOpenNewCycle = onOpenNewCycleModal || (() => setIsCycleDrawerOpen(true));
 
@@ -609,7 +615,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				isOpen={isCycleDrawerOpen}
 				onClose={() => setIsCycleDrawerOpen(false)}
 				onCycleApproved={() => void fetchCyclesFromDb()}
-				defaultBatchSize={packagesCount}
+				{...(packagesCount !== null ? { defaultBatchSize: packagesCount } : {})}
 				clinicDevices={devices}
 			/>
 		</div>

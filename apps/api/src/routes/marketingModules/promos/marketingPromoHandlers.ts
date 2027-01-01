@@ -60,7 +60,13 @@ async function checkMarketingReadPermission(
 	_request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<boolean> {
-	if (!principal.userId) return true;
+	if (!principal.userId) {
+		reply.code(401).send({
+			error: "StaffAuthRequired",
+			message: "Для просмотра акций войдите под учётной записью сотрудника.",
+		});
+		return false;
+	}
 	const role = principal.role.toLowerCase();
 	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
 
@@ -163,7 +169,8 @@ function assertValidIdempotencyHeader(
 
 export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 	const marketingAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 
 	/**

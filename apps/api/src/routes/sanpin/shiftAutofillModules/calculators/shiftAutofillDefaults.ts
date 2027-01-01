@@ -12,14 +12,14 @@ export function getShiftSterilizationRecords(
 	}
 	return [
 		{
-			sterilizerBrandModel: "Паровой автоклав класса B",
+			sterilizerBrandModel: "",
 			cycleNumber: 1,
-			itemsDescription: "Стоматологический инструментарий смены",
+			itemsDescription: "",
 		},
 		{
-			sterilizerBrandModel: "Паровой автоклав класса B",
+			sterilizerBrandModel: "",
 			cycleNumber: 2,
-			itemsDescription: "Хирургические наконечники и турбины",
+			itemsDescription: "",
 		},
 	];
 }

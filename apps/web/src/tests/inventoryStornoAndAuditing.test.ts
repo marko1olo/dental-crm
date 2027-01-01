@@ -59,7 +59,7 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 		assert.ok(surgeryMaterials.some((m) => m.name.toLowerCase().includes("губка") || m.name.toLowerCase().includes("шовный")));
 	});
 
-	it("ChairsideBillingItemRow рендерит фишки материалов под заголовком «Списание материалов по услуге» (Мандат 8z)", () => {
+	it("ChairsideBillingItemRow сворачивает нормальную техкарту в тихую строку без шума (Мандат 8ba)", () => {
 		const html = renderToStaticMarkup(
 			createElement(ChairsideBillingItemRow, {
 				item: {
@@ -81,9 +81,11 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 			}),
 		);
 
-		assert.ok(html.includes("data-testid=\"bom-deduction-info-srv-row-1\""));
-		assert.ok(html.includes("Списание материалов по услуге:"));
-		assert.ok(html.includes("data-testid=\"bom-chip-srv-row-1-0\""));
+		const bomSectionStart = html.indexOf('data-testid="bom-deduction-info-srv-row-1"');
+		assert.ok(bomSectionStart >= 0);
+		assert.ok(html.includes("По техкарте · "));
+		assert.equal(html.includes("data-testid=\"bom-chip-srv-row-1-0\""), false);
+		assert.equal(html.slice(bomSectionStart, bomSectionStart + 800).includes("font-mono"), false);
 		// Мандат 8z: запрет бюрократических штампов «Акт расхода материалов по СанПиН»
 		assert.ok(!html.includes("Акт расхода материалов по СанПиН"));
 		assert.ok(!html.includes("санпин"));

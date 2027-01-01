@@ -47,7 +47,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	onClose,
 	patientId,
 	visitId,
-	patientName = "Пациент приёма",
+	patientName = "",
 	doctorName,
 	previousOhiS,
 }) => {
@@ -98,6 +98,8 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const commitIdempotencyKeyRef = useRef<string | null>(null);
 	const warehouseIdempotencyKeyRef = useRef<string | null>(null);
+	const protocolEmittedRef = useRef<boolean>(false);
+	const wasOpenRef = useRef<boolean>(isOpen);
 
 	const resetDraft = useCallback(() => {
 		setOhisTeeth({});
@@ -105,8 +107,10 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 		setSelectedCarePlan(HOME_CARE_PLANS[0]);
 		setActiveSection("protocol");
 		setMobilePane("ohis");
+		setDynamicPreviousOhiS(null);
 		commitIdempotencyKeyRef.current = null;
 		warehouseIdempotencyKeyRef.current = null;
+		protocolEmittedRef.current = false;
 	}, []);
 
 	const handleCloseModal = useCallback(() => {
@@ -115,11 +119,11 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	}, [resetDraft, onClose]);
 
 	useEffect(() => {
-		if (!isOpen) {
-			commitIdempotencyKeyRef.current = null;
-			warehouseIdempotencyKeyRef.current = null;
+		if (wasOpenRef.current && !isOpen) {
+			resetDraft();
 		}
-	}, [isOpen]);
+		wasOpenRef.current = isOpen;
+	}, [isOpen, resetDraft]);
 
 	const previousScore = useMemo<number | null>(() => {
 		if (effectivePreviousOhiS === null || effectivePreviousOhiS === undefined) return null;
@@ -197,35 +201,52 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			if (!warehouseIdempotencyKeyRef.current) {
 				warehouseIdempotencyKeyRef.current = generateUuidV7();
 			}
-			commitHygieneVisitProtocol({
-				ohiS: selectedOhiS,
-				protocol: selectedProtocol,
-				carePlan: selectedCarePlan,
-				patientId,
-				visitId,
-				patientName,
-				doctorName,
-				warehouseIdempotencyKey: warehouseIdempotencyKeyRef.current,
-			});
+			let commitResult;
+			try {
+				commitResult = await commitHygieneVisitProtocol({
+					ohiS: selectedOhiS,
+					protocol: selectedProtocol,
+					carePlan: selectedCarePlan,
+					patientId,
+					visitId,
+					patientName: patientName.trim(),
+					doctorName,
+					warehouseIdempotencyKey: warehouseIdempotencyKeyRef.current,
+					skipSyncSideEffects: protocolEmittedRef.current,
+				});
+			} catch (commitErr) {
+				clientLogger.warn("Failed to commit hygiene visit protocol", commitErr, { module: "HygieneStudioModal" });
+				showToast("Не удалось зафиксировать протокол гигиены. Окно остаётся открытым — повторите попытку.", "error", 5000);
+				return;
+			}
+			protocolEmittedRef.current = true;
+			if (!commitResult.ok || commitResult.warehouseStatus === "failed") {
+				return;
+			}
 			warehouseIdempotencyKeyRef.current = null;
+			protocolEmittedRef.current = false;
 			handleCloseModal();
 		} finally {
 			setIsSubmitting(false);
 		}
 	}, [selectedOhiS, selectedProtocol, selectedCarePlan, patientId, patientName, doctorName, visitId, handleCloseModal]);
 
+	const trimmedPatientName = patientName.trim();
+
 	const handlePrint = useCallback(() => {
 		printHygieneHomeCareMemo({
-			patientName: patientName || "Пациент приёма",
+			patientName: trimmedPatientName,
 			doctorName: doctorName?.trim() || "",
 			carePlan: selectedCarePlan,
 			ohiS: selectedOhiS,
 		});
-	}, [patientName, doctorName, selectedCarePlan, selectedOhiS]);
+	}, [trimmedPatientName, doctorName, selectedCarePlan, selectedOhiS]);
 
 	const handleCopyMemo = useCallback(() => {
 		const text = [
-			`Рекомендации по домашнему уходу — ${patientName}`,
+			trimmedPatientName
+				? `Рекомендации по домашнему уходу — ${trimmedPatientName}`
+				: "Рекомендации по домашнему уходу",
 			selectedOhiS.score !== null
 				? `Индекс гигиены OHI-S: ${selectedOhiS.score} (${selectedOhiS.label})`
 				: "Индекс гигиены OHI-S: не измерено",
@@ -244,7 +265,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				2500,
 			);
 		});
-	}, [patientName, selectedOhiS, selectedCarePlan]);
+	}, [trimmedPatientName, selectedOhiS, selectedCarePlan]);
 
 	return (
 		<ResponsiveModalSurface
@@ -252,7 +273,11 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			onClose={handleCloseModal}
 			title="Профессиональная гигиена и профилактика"
 			mobileTitle="Профгигиена и уход"
-			subtitle={`${patientName} • Индекс OHI-S, чистка и домашний уход`}
+			subtitle={
+				trimmedPatientName
+					? `${trimmedPatientName} • Индекс OHI-S, чистка и домашний уход`
+					: "Индекс OHI-S, чистка и домашний уход"
+			}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="hygiene-studio-modal"

@@ -245,18 +245,18 @@ export function resolveHygieneOrganizationId(overrideOrgId?: string | undefined)
 	return scoped !== UNSCOPED_OFFLINE_ORG_SCOPE ? scoped : null;
 }
 
-export async function deductWarehouseHygieneConsumables(options: {
+export async function deductWarehouseHygieneConsumablesDetailed(options: {
 	readonly organizationId?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly protocolTitle?: string | undefined;
 	readonly idempotencyKey?: string | undefined;
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; status: "ok" | "skipped_no_org" | "failed" }> {
 	const orgId = resolveHygieneOrganizationId(options.organizationId);
 	if (!orgId) {
 		clientLogger.warn("Skipped warehouse deduction: organizationId is missing", undefined, { module: "hygieneCatalogData" });
 		showToast("Склад: расходники гигиены учтены в карте приёма (организация не определена)", "info", 2500);
-		return false;
+		return { ok: false, status: "skipped_no_org" };
 	}
 	try {
 		const trimmedDoctor = options.doctorName?.trim() ?? "";
@@ -289,16 +289,27 @@ export async function deductWarehouseHygieneConsumables(options: {
 				});
 			}
 			showToast(`Склад: списан комплект профгигиены${countSuffix}${overdraftSuffix}`, "success", 3000);
-			return true;
+			return { ok: true, status: "ok" };
 		}
 		clientLogger.warn("Warehouse deduction responded with non-OK status", { status: response.status }, { module: "hygieneCatalogData" });
 		showToast(`Не удалось списать комплект профгигиены со склада (${response.status})`, "error", 3500);
-		return false;
+		return { ok: false, status: "failed" };
 	} catch (err) {
 		clientLogger.warn("Warehouse deduction network failure", err, { module: "hygieneCatalogData" });
 		showToast("Сетевая ошибка при списании расходников гигиены", "error", 3500);
-		return false;
+		return { ok: false, status: "failed" };
 	}
+}
+
+export async function deductWarehouseHygieneConsumables(options: {
+	readonly organizationId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly doctorName?: string | undefined;
+	readonly protocolTitle?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
+}): Promise<boolean> {
+	const result = await deductWarehouseHygieneConsumablesDetailed(options);
+	return result.ok;
 }
 
 export function dispatchHygieneInvoiceAndServices(protocol: CleaningProtocol): void {
@@ -431,50 +442,64 @@ export interface CommitHygieneProtocolParams {
 	readonly doctorName?: string | undefined;
 	readonly customNotes?: string | undefined;
 	readonly warehouseIdempotencyKey?: string | undefined;
+	readonly skipSyncSideEffects?: boolean | undefined;
 }
 
-export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams): void {
+export interface CommitHygieneProtocolResult {
+	readonly ok: boolean;
+	readonly warehouseStatus: "ok" | "skipped_no_org" | "failed";
+}
+
+export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams): Promise<CommitHygieneProtocolResult> {
 	const activeProtocol = params.protocol ?? params.cleaningProtocol ?? CLEANING_PROTOCOLS[0];
 	const activeCarePlan = params.carePlan ?? params.homeCarePlan ?? HOME_CARE_PLANS[0];
 
-	const ohiSData = params.ohiS.score !== null
-		? {
-			ohi_s: params.ohiS.score,
-			debris: params.ohiS.debris,
-			calculus: params.ohiS.calculus,
-			date: new Date().toISOString(),
-		}
-		: null;
-	const ohiSLine = params.ohiS.score !== null
-		? `• Индекс гигиены Грина-Вермиллиона OHI-S: ${params.ohiS.score} (${params.ohiS.label}).`
-		: "• Индекс гигиены Грина-Вермиллиона OHI-S: не измерено.";
-	const fullSoapText = [
-		ohiSLine,
-		`• Статус полости рта: ${params.ohiS.statusDescription}`,
-		`• Проведённая процедура: ${activeProtocol.title}. ${activeProtocol.clinicalDiaryTemplate}`,
-		`• Рекомендован домашний уход (${activeCarePlan.label}): щетка ${activeCarePlan.toothbrush}; ${activeCarePlan.monotuft}; ${activeCarePlan.interdental}; паста ${activeCarePlan.toothpaste}; ${activeCarePlan.irrigator}. Контрольный осмотр через ${activeCarePlan.recallMonths} мес.`,
-		params.customNotes ? `• Особые отметки: ${params.customNotes}` : "",
-	].filter(Boolean).join("\n");
+	if (!params.skipSyncSideEffects) {
+		const ohiSData = params.ohiS.score !== null
+			? {
+				ohi_s: params.ohiS.score,
+				debris: params.ohiS.debris,
+				calculus: params.ohiS.calculus,
+				date: new Date().toISOString(),
+			}
+			: null;
+		const ohiSLine = params.ohiS.score !== null
+			? `• Индекс гигиены Грина-Вермиллиона OHI-S: ${params.ohiS.score} (${params.ohiS.label}).`
+			: "• Индекс гигиены Грина-Вермиллиона OHI-S: не измерено.";
+		const fullSoapText = [
+			ohiSLine,
+			`• Статус полости рта: ${params.ohiS.statusDescription}`,
+			`• Проведённая процедура: ${activeProtocol.title}. ${activeProtocol.clinicalDiaryTemplate}`,
+			`• Рекомендован домашний уход (${activeCarePlan.label}): щетка ${activeCarePlan.toothbrush}; ${activeCarePlan.monotuft}; ${activeCarePlan.interdental}; паста ${activeCarePlan.toothpaste}; ${activeCarePlan.irrigator}. Контрольный осмотр через ${activeCarePlan.recallMonths} мес.`,
+			params.customNotes ? `• Особые отметки: ${params.customNotes}` : "",
+		].filter(Boolean).join("\n");
 
-	useVisitStore.getState().setVisitNoteForm((prev) => ({
-		...prev,
-		objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${fullSoapText}` : fullSoapText,
-		...(ohiSData !== null ? { hygieneIndices: ohiSData } : {}),
-	}));
-	emitClinicEvent("soap:apply-protocol", {
+		useVisitStore.getState().setVisitNoteForm((prev) => ({
+			...prev,
+			objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${fullSoapText}` : fullSoapText,
+			...(ohiSData !== null ? { hygieneIndices: ohiSData } : {}),
+		}));
+		emitClinicEvent("soap:apply-protocol", {
 			soap: { objectiveStatus: fullSoapText },
 			objectiveStatus: fullSoapText,
 			mode: "smart_append",
 		});
 
-	dispatchHygieneInvoiceAndServices(activeProtocol);
-	void deductWarehouseHygieneConsumables({
+		dispatchHygieneInvoiceAndServices(activeProtocol);
+	}
+
+	return deductWarehouseHygieneConsumablesDetailed({
 		visitId: params.visitId,
 		doctorName: params.doctorName,
 		protocolTitle: activeProtocol.title,
 		idempotencyKey: params.warehouseIdempotencyKey,
+	}).then((warehouseResult) => {
+		if (warehouseResult.status !== "failed") {
+			showToast("✓ Протокол гигиены записан в карту приёма и кассу", "success", 3500);
+			return { ok: true, warehouseStatus: warehouseResult.status };
+		}
+		return { ok: false, warehouseStatus: "failed" };
 	});
-	showToast("✓ Протокол гигиены записан в карту приёма и кассу", "success", 3500);
 }
 
 export function printHtmlViaIframe(htmlContent: string): void {

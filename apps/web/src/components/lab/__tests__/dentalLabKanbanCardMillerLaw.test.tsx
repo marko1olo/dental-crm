@@ -4,6 +4,7 @@ import React from "react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { DentalLabOrdersKanbanBoard } from "../DentalLabOrdersKanbanBoard";
 import { DentalLabKanbanCard } from "../DentalLabKanbanCard";
+import { buildDentalLabKanbanMenuItems } from "../DentalLabKanbanCardMenu";
 import {
 	createDentalLabOrder,
 	type DentalLabWorkflowOrder,
@@ -45,6 +46,7 @@ describe("Wave 239 — Kanban Card Miller's Law", () => {
 		assert.match(closedMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-status-${sampleOrder.id}"`));
 		assert.match(closedMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-menu-btn-${sampleOrder.id}"`));
 		assert.equal(closedMenuHtml.includes(`data-testid="ztl-card-print-a4-${sampleOrder.id}"`), false);
+		assert.equal(closedMenuHtml.includes("bottom-[calc(100%+4px)]"), false, "Menu must use portal DenteDropdownMenu, not inline clipped div");
 
 		const openMenuHtml = renderToStaticMarkup(
 			<DentalLabOrdersKanbanBoard
@@ -58,8 +60,26 @@ describe("Wave 239 — Kanban Card Miller's Law", () => {
 				onRequestWarrantyRework={() => {}}
 			/>,
 		);
+		const openMenuBtnTag = openMenuHtml.match(new RegExp(`<button[^>]*data-testid="ztl-card-menu-btn-${sampleOrder.id}"[^>]*>`))?.[0] ?? "";
+		assert.ok(openMenuBtnTag.includes('aria-expanded="true"'), `Expected aria-expanded="true" on menu button, got: ${openMenuBtnTag}`);
 
-		assert.match(openMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-print-a4-${sampleOrder.id}"`));
+		let printed = false;
+		const menuItems = buildDentalLabKanbanMenuItems({
+			order: sampleOrder,
+			columnId: "sent_to_lab",
+			onCloseMenu: () => {},
+			onInspectOrder: () => {},
+			onPrintBlank: () => { printed = true; },
+			onAttachBitePhoto: () => {},
+			onTechnicianComment: () => {},
+			onRepeatFitting: () => {},
+			onRequestWarrantyRework: () => {},
+		});
+		const printItem = menuItems.find((item) => item.testId === `ztl-card-print-a4-${sampleOrder.id}`);
+		assert.ok(printItem, "Menu items must include A4 print action");
+		assert.equal(printItem.label, "Печать наряда А4");
+		printItem.onSelect();
+		assert.equal(printed, true);
 
 		// Boundary case: empty orders list must render board columns without stray cards
 		const emptyHtml = renderToStaticMarkup(

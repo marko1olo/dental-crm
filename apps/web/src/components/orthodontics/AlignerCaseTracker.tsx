@@ -66,6 +66,7 @@ const CASE_STAGES: readonly {
 ];
 
 export const DEFAULT_IPR_CONTACTS: readonly IprContactItem[] = [
+	// Явный шаблон контактов (вставляется только по кнопке «Добавить шаблон контактов», не подставляется автоматически).
 	{ contact: "13-12", thicknessMm: 0.2, completed: false, code804n: "A16.07.025.001" },
 	{ contact: "12-11", thicknessMm: 0.2, completed: false, code804n: "A16.07.025.001" },
 	{ contact: "11-21", thicknessMm: 0.3, completed: false, code804n: "A16.07.025.001" },
@@ -98,6 +99,19 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 	className,
 }) => {
 	const [isIprTableOpen, setIsIprTableOpen] = useState<boolean>(false);
+	const iprContacts = tracking.iprContacts ?? [];
+	const upperIprContacts = useMemo(
+		() => iprContacts.filter((item) => /^[12]/.test(item.contact)),
+		[iprContacts],
+	);
+	const lowerIprContacts = useMemo(
+		() => iprContacts.filter((item) => /^[34]/.test(item.contact)),
+		[iprContacts],
+	);
+	const otherIprContacts = useMemo(
+		() => iprContacts.filter((item) => !/^[1-4]/.test(item.contact)),
+		[iprContacts],
+	);
 	const currentStep = readPositiveStep(tracking.currentStep);
 	const totalSteps = readPositiveStep(tracking.totalSteps);
 	const wearDaysPerStep = readPositiveStep(tracking.wearDaysPerStep);
@@ -251,6 +265,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 									type="button"
 									variant="ghost"
 									size="md"
+									multiline
 									data-testid={`stage-${st.key}`}
 									onClick={() => onCaseStageChange(st.key)}
 									className={`min-h-[44px] h-auto p-2 rounded-lg border text-left flex flex-col items-stretch justify-between whitespace-normal ${
@@ -310,7 +325,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								onChange((prev) => ({ ...prev, totalSteps: val }));
 							}}
 							containerClassName="!w-16 shrink-0"
-							className="!h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
+							className="h-8 max-md:h-11 max-md:min-h-[44px] px-1.5 py-0.5 text-xs font-bold text-center"
 						/>
 						<span className="text-xs text-[var(--ink-muted)] font-medium">капп</span>
 					</div>
@@ -338,7 +353,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								onChange((prev) => ({ ...prev, wearDaysPerStep: val }));
 							}}
 							containerClassName="!w-16 shrink-0"
-							className="!h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
+							className="h-8 max-md:h-11 max-md:min-h-[44px] px-1.5 py-0.5 text-xs font-bold text-center"
 						/>
 						<span className="text-xs text-[var(--ink-muted)] font-medium">дн. (3–30)</span>
 					</div>
@@ -369,7 +384,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								onChange((prev) => ({ ...prev, issuedSetsCount: val }));
 							}}
 							containerClassName="!w-16 shrink-0"
-							className="ortho-issued-sets-input !h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
+							className="ortho-issued-sets-input h-8 max-md:h-11 max-md:min-h-[44px] px-1.5 py-0.5 text-xs font-bold text-center"
 						/>
 						<span className="text-xs text-[var(--ink-muted)] font-medium">компл.</span>
 					</div>
@@ -384,7 +399,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						onChange={(val) => {
 							onChange((prev) => ({ ...prev, nextPlannedDate: val }));
 						}}
-						className="!h-7 !px-1.5 text-xs font-bold bg-transparent mt-0.5"
+						className="h-8 max-md:h-11 max-md:min-h-[44px] px-1.5 text-xs font-bold bg-transparent mt-0.5"
 					/>
 				</div>
 
@@ -393,18 +408,13 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						type="button"
 						variant="ghost"
 						size="md"
+						multiline
 						data-testid="toggle-ipr-btn"
 						onClick={() => {
-							onChange((prev) => {
-								const nextVal = !prev.iprCompleted;
-								const curContacts = prev.iprContacts || DEFAULT_IPR_CONTACTS;
-								const nextContacts = curContacts.map((c) => ({ ...c, completed: nextVal }));
-								return {
-									...prev,
-									iprCompleted: nextVal,
-									iprContacts: nextContacts,
-								};
-							});
+							onChange((prev) => ({
+								...prev,
+								iprCompleted: !prev.iprCompleted,
+							}));
 						}}
 						className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
 							tracking.iprCompleted
@@ -412,7 +422,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 					>
-						<span className="text-[10px] text-[var(--ink-muted)] font-medium">Сепарация (IPR)</span>
+						<span className="text-[10px] text-[var(--ink-muted)] font-medium">Сепарация IPR</span>
 						<span className="text-xs font-bold flex items-center justify-between w-full">
 							<span>{tracking.iprCompleted ? "Выполнена ✓" : "Не требуется"}</span>
 							<span className="text-[10px] px-1 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] font-normal border border-[var(--line)]">изменить</span>
@@ -426,7 +436,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						onClick={() => setIsIprTableOpen((v) => !v)}
 						leftIcon={<Scissors className="w-3 h-3" />}
 						rightIcon={isIprTableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary-text)] hover:underline hover:bg-transparent border-0 gap-1"
+						className="min-h-8 max-md:min-h-[44px] px-1 py-0.5 text-[10px] text-[var(--primary-text)] hover:underline hover:bg-transparent border-0 gap-1"
 					>
 						{isIprTableOpen ? "Скрыть карту IPR" : "Карта контактов IPR"}
 					</DenteButton>
@@ -436,6 +446,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 					type="button"
 					variant="ghost"
 					size="md"
+					multiline
 					data-testid="toggle-attachments-btn"
 					onClick={() => onChange((prev) => ({ ...prev, attachmentsVerified: !prev.attachmentsVerified }))}
 					className={`p-2.5 h-auto rounded-xl border text-left flex flex-col items-stretch justify-between min-h-[56px] whitespace-normal ${
@@ -458,154 +469,115 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 					<div className="flex items-center justify-between flex-wrap gap-2">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
 							<Scissors className="w-3.5 h-3.5 text-[var(--primary-text)]" />
-							<span>Клиническая карта межзубной сепарации (IPR)</span>
+							<span>Клиническая карта межзубной сепарации IPR</span>
 							<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">до 0.5 мм</span>
 						</div>
 						<div className="flex items-center gap-1.5">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									const curContacts = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-									const nextContacts = curContacts.map((c) => ({ ...c, completed: true }));
-									onChange((prev) => ({ ...prev, iprCompleted: true, iprContacts: nextContacts }));
-								}}
-								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--teal-soft)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)] border-0"
-							>
-								✓ Выполнить все
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									const curContacts = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-									const nextContacts = curContacts.map((c) => ({ ...c, completed: false }));
-									onChange((prev) => ({ ...prev, iprCompleted: false, iprContacts: nextContacts }));
-								}}
-								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							>
-								Сбросить
-							</DenteButton>
+							{iprContacts.length === 0 ? (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									data-testid="add-ipr-template-btn"
+									onClick={() => {
+										onChange((prev) => ({
+											...prev,
+											iprContacts: DEFAULT_IPR_CONTACTS.map((c) => ({ ...c, completed: false })),
+										}));
+									}}
+									className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-medium"
+								>
+									Добавить шаблон контактов
+								</DenteButton>
+							) : (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									data-testid="reset-ipr-contacts-btn"
+									onClick={() => {
+										const nextContacts = iprContacts.map((c) => ({ ...c, completed: false }));
+										onChange((prev) => ({ ...prev, iprCompleted: false, iprContacts: nextContacts }));
+									}}
+									className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								>
+									Сбросить отметки
+								</DenteButton>
+							)}
 						</div>
 					</div>
 
-					{/* Верхняя челюсть */}
-					<div className="flex flex-col gap-1">
-						<span className="text-[10px] font-semibold text-[var(--ink-muted)]">Верхняя челюсть (13–23):</span>
-						<div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-							{(tracking.iprContacts || DEFAULT_IPR_CONTACTS).slice(0, 5).map((item) => {
-								return (
-									<div
-										key={item.contact}
-										className={`p-2 rounded-lg border text-xs flex flex-col justify-between gap-1 transition-all ${
-											item.completed
-												? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
-												: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-										}`}
-									>
-										<div className="flex items-center justify-between">
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-													const next = cur.map((c) => (c.contact === item.contact ? { ...c, completed: !c.completed } : c));
-													const anyComp = next.some((c) => c.completed);
-													onChange((prev) => ({ ...prev, iprContacts: next, iprCompleted: anyComp }));
-												}}
-												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
+					{iprContacts.length === 0 ? (
+						<p className="text-xs text-[var(--ink-muted)]" data-testid="ipr-contacts-empty">
+							Контакты сепарации не добавлены. Добавьте шаблон контактов и отметьте только выполненные участки.
+						</p>
+					) : (
+						([
+							{ key: "upper", title: "Верхняя челюсть (13–23):", items: upperIprContacts },
+							{ key: "lower", title: "Нижняя челюсть (43–33):", items: lowerIprContacts },
+							{ key: "other", title: "Прочие контакты:", items: otherIprContacts },
+						] as const)
+							.filter((group) => group.items.length > 0)
+							.map((group) => (
+								<div key={group.key} className="flex flex-col gap-1 pt-0.5">
+									<span className="text-[10px] font-semibold text-[var(--ink-muted)]">{group.title}</span>
+									<div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+										{group.items.map((item) => (
+											<div
+												key={item.contact}
+												className={`p-2 rounded-lg border text-xs flex flex-col justify-between gap-1 transition-all ${
+													item.completed
+														? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
+														: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+												}`}
 											>
-												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
-													{item.completed && "✓"}
-												</span>
-												<span>{item.contact}</span>
-											</DenteButton>
-										</div>
-										<div className="flex items-center gap-1 pt-0.5">
-											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
-											<DenteSelect
-												ariaLabel={`Толщина сепарации ${item.contact}`}
-												value={String(item.thicknessMm)}
-												options={[0.1, 0.2, 0.3, 0.4, 0.5].map((v) => ({
-													value: String(v),
-													label: `${v} мм`,
-												}))}
-												onChange={(rawVal) => {
-													const val = parseStrictFiniteNumber(rawVal);
-													if (val === null || val <= 0 || val > 0.5) return;
-													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
-													onChange((prev) => ({ ...prev, iprContacts: next }));
-												}}
-												className="!h-7 !px-1.5 text-[11px] font-bold flex-1 min-w-0"
-											/>
-										</div>
+												<div className="flex items-center justify-between">
+													<DenteButton
+														type="button"
+														variant="ghost"
+														size="sm"
+														data-testid={`ipr-contact-toggle-${item.contact}`}
+														onClick={() => {
+															const next = iprContacts.map((c) =>
+																c.contact === item.contact ? { ...c, completed: !c.completed } : c,
+															);
+															const anyComp = next.some((c) => c.completed);
+															onChange((prev) => ({ ...prev, iprContacts: next, iprCompleted: anyComp }));
+														}}
+														className="max-md:min-h-[44px] px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
+													>
+														<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
+															{item.completed && "✓"}
+														</span>
+														<span>{item.contact}</span>
+													</DenteButton>
+												</div>
+												<div className="flex items-center gap-1 pt-0.5">
+													<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
+													<DenteSelect
+														ariaLabel={`Толщина сепарации ${item.contact}`}
+														value={String(item.thicknessMm)}
+														options={[0.1, 0.2, 0.3, 0.4, 0.5].map((v) => ({
+															value: String(v),
+															label: `${v} мм`,
+														}))}
+														onChange={(rawVal) => {
+															const val = parseStrictFiniteNumber(rawVal);
+															if (val === null || val <= 0 || val > 0.5) return;
+															const next = iprContacts.map((c) =>
+																c.contact === item.contact ? { ...c, thicknessMm: val } : c,
+															);
+															onChange((prev) => ({ ...prev, iprContacts: next }));
+														}}
+														className="h-8 max-md:h-11 max-md:min-h-[44px] px-2 text-xs font-semibold flex-1 min-w-0"
+													/>
+												</div>
+											</div>
+										))}
 									</div>
-								);
-							})}
-						</div>
-					</div>
-
-					{/* Нижняя челюсть */}
-					<div className="flex flex-col gap-1 pt-1">
-						<span className="text-[10px] font-semibold text-[var(--ink-muted)]">Нижняя челюсть (43–33):</span>
-						<div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-							{(tracking.iprContacts || DEFAULT_IPR_CONTACTS).slice(5, 10).map((item) => {
-								return (
-									<div
-										key={item.contact}
-										className={`p-2 rounded-lg border text-xs flex flex-col justify-between gap-1 transition-all ${
-											item.completed
-												? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
-												: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-										}`}
-									>
-										<div className="flex items-center justify-between">
-											<DenteButton
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => {
-													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-													const next = cur.map((c) => (c.contact === item.contact ? { ...c, completed: !c.completed } : c));
-													const anyComp = next.some((c) => c.completed);
-													onChange((prev) => ({ ...prev, iprContacts: next, iprCompleted: anyComp }));
-												}}
-												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
-											>
-												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
-													{item.completed && "✓"}
-												</span>
-												<span>{item.contact}</span>
-											</DenteButton>
-										</div>
-										<div className="flex items-center gap-1 pt-0.5">
-											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
-											<DenteSelect
-												ariaLabel={`Толщина сепарации ${item.contact}`}
-												value={String(item.thicknessMm)}
-												options={[0.1, 0.2, 0.3, 0.4, 0.5].map((v) => ({
-													value: String(v),
-													label: `${v} мм`,
-												}))}
-												onChange={(rawVal) => {
-													const val = parseStrictFiniteNumber(rawVal);
-													if (val === null || val <= 0 || val > 0.5) return;
-													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
-													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
-													onChange((prev) => ({ ...prev, iprContacts: next }));
-												}}
-												className="!h-7 !px-1.5 text-[11px] font-bold flex-1 min-w-0"
-											/>
-										</div>
-									</div>
-								);
-							})}
-						</div>
-					</div>
+								</div>
+							))
+					)}
 				</div>
 			)}
 

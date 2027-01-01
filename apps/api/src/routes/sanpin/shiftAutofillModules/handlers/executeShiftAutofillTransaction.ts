@@ -163,14 +163,16 @@ export async function executeShiftAutofillTransaction(
 				const rawPackaging = readProp(d, "packagingType");
 				const explicitAutoclaveId = typeof body.autoclaveId === "string" && body.autoclaveId.trim() ? body.autoclaveId.trim() : null;
 				for (let c = 1; c <= cyclesCount; c++) {
+					const rawRegimeTitle = readProp(d, "autoclaveRegimeTitle");
+					const trimmedItemsDesc = typeof rawRegimeTitle === "string" ? rawRegimeTitle.trim() : "";
+					const rawModelName = readProp(d, "sterilizerModelName");
+					const trimmedModelName = typeof rawModelName === "string" ? rawModelName.trim() : "";
 					sterilValues.push({
 						organizationId,
-						deviceName: String(readProp(d, "sterilizerModelName") || explicitAutoclaveId || "Паровой автоклав класса B"),
+						deviceName: trimmedModelName || explicitAutoclaveId || "",
 						autoclaveId: explicitAutoclaveId,
 						cycleNumber: c,
-						itemsDescription: String(
-							readProp(d, "autoclaveRegimeTitle") || "Стоматологический инструментарий смены",
-						),
+						itemsDescription: trimmedItemsDesc || null,
 						packagingType:
 							typeof rawPackaging === "string" && rawPackaging.trim().length > 0
 								? normalizePackagingType(rawPackaging)
@@ -266,14 +268,16 @@ export async function executeShiftAutofillTransaction(
 									: typeof body.autoclaveId === "string" && body.autoclaveId.trim()
 										? body.autoclaveId.trim()
 										: null;
+							const trimmedDeviceName =
+								typeof f.sterilizerBrandModel === "string" ? f.sterilizerBrandModel.trim() : "";
+							const rawItemsDesc = f.itemsDescriptionRu || f.itemsDescription || f.sterilizedPacksSummary || "";
+							const trimmedItemsDesc = typeof rawItemsDesc === "string" ? rawItemsDesc.trim() : "";
 							return {
 								organizationId,
-								deviceName: String(f.sterilizerBrandModel || "Паровой автоклав класса B"),
+								deviceName: trimmedDeviceName || explicitAutoclaveId || "",
 								autoclaveId: explicitAutoclaveId,
 								cycleNumber: Number(f.cycleNumber) || idx + 1,
-								itemsDescription: String(
-									f.itemsDescriptionRu || f.itemsDescription || f.sterilizedPacksSummary || "Стоматологический инструментарий смены",
-								),
+								itemsDescription: trimmedItemsDesc || null,
 								packagingType:
 									typeof f.packagingType === "string" && f.packagingType.trim().length > 0
 										? normalizePackagingType(f.packagingType)

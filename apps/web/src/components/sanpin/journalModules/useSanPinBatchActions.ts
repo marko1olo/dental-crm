@@ -42,15 +42,15 @@ export function buildShiftAutofillRequestBody(params: {
 				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
 				...(autoId ? { sterilizerId: autoId } : {}),
 				cycleNumber: 1,
-				itemsDescriptionRu: "Терапевтический инструментарий смены (черновик)",
-				itemsDescription: "Терапевтический инструментарий смены (черновик)",
+				itemsDescriptionRu: "",
+				itemsDescription: "",
 			},
 			{
 				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
 				...(autoId ? { sterilizerId: autoId } : {}),
 				cycleNumber: 2,
-				itemsDescriptionRu: "Хирургический инструментарий смены (черновик)",
-				itemsDescription: "Хирургический инструментарий смены (черновик)",
+				itemsDescriptionRu: "",
+				itemsDescription: "",
 			},
 		],
 	};
@@ -121,13 +121,13 @@ export function useSanPinBatchActions(
 		}
 	};
 
-	const handleQuickBatchNorm = async (batchSize = 27, regime: "134" | "121" = "134", cycleName?: string) => {
+	const handleQuickBatchNorm = async (batchSize = 0, regime: "134" | "121" = "134", cycleName?: string) => {
 		if (inFlightRef.current || isAutofilling) return;
 		inFlightRef.current = true;
 		try {
 			setIsAutofilling(true);
 			const isDelicate = regime === "121";
-			const targetBatch = isDelicate ? 15 : batchSize;
+			const targetBatch = batchSize;
 			const selectedDevice = devices.find((dv) => dv?.id === selectedAutoclave) ?? devices[0];
 			const autoId = selectedDevice?.id?.trim() || "";
 			const devName = selectedDevice?.brandModelRu?.trim() || "";
@@ -137,9 +137,9 @@ export function useSanPinBatchActions(
 			}
 			const localHour = getClinicWallClockParts(new Date(), resolvedTz).hour;
 			const cycleLabel = cycleName || (localHour < 12 ? "Утренний цикл" : localHour < 17 ? "Дневной цикл" : "Вечерний цикл");
-			const itemsDesc = isDelicate
-				? "Пакетная стерилизация щадящая: 15 наборов (оптика, наконечники)"
-				: `${cycleLabel} автоклавирования: ${targetBatch} наборов`;
+			const itemsDesc = targetBatch > 0
+				? `${cycleLabel}: ${targetBatch} наборов`
+				: cycleLabel;
 
 			const payload = {
 				regime: isDelicate ? "delicate_121" : "standard_134",

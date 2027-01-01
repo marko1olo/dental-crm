@@ -335,27 +335,34 @@ export function KanbanCardActions({
 			</DenteButton>
 
 			<div className="relative shrink-0">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					className="icon-button ztl-btn-card-action min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] px-2"
-					onClick={(e) => { e.stopPropagation(); onToggleMenu(e); }}
-					title="Другие действия"
-					aria-label="Другие действия"
-					aria-expanded={isMenuOpen}
-					data-testid={`ztl-card-menu-btn-${order.id}`}
-					leftIcon={<MoreHorizontal className="w-3.5 h-3.5" />}
+				<DentalLabKanbanCardMenu
+					order={order}
+					columnId={columnId}
+					isOpen={isMenuOpen}
+					onCloseMenu={onCloseMenu}
+					onInspectOrder={onInspectOrder}
+					onPrintBlank={onPrintBlank}
+					onAttachBitePhoto={onAttachBitePhoto}
+					onTechnicianComment={onTechnicianComment}
+					onRepeatFitting={onRepeatFitting}
+					onRequestWarrantyRework={onRequestWarrantyRework}
+					onRescheduleAppointment={onRescheduleAppointment}
+					onPartialDelivery={onPartialDelivery}
+					trigger={
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="icon-button ztl-btn-card-action min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] px-2"
+							onClick={(e) => { e.stopPropagation(); onToggleMenu(e); }}
+							title="Другие действия"
+							aria-label="Другие действия"
+							aria-expanded={isMenuOpen}
+							data-testid={`ztl-card-menu-btn-${order.id}`}
+							leftIcon={<MoreHorizontal className="w-3.5 h-3.5" />}
+						/>
+					}
 				/>
-				{isMenuOpen && (
-					<DentalLabKanbanCardMenu
-						order={order} columnId={columnId} onCloseMenu={onCloseMenu}
-						onInspectOrder={onInspectOrder} onPrintBlank={onPrintBlank}
-						onAttachBitePhoto={onAttachBitePhoto} onTechnicianComment={onTechnicianComment}
-						onRepeatFitting={onRepeatFitting} onRequestWarrantyRework={onRequestWarrantyRework}
-						onRescheduleAppointment={onRescheduleAppointment} onPartialDelivery={onPartialDelivery}
-					/>
-				)}
 			</div>
 		</div>
 	);

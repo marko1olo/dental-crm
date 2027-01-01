@@ -40,7 +40,9 @@ describe("SANPIN STERILIZATION JOURNAL SUITE", () => {
 			assert.ok(html.includes("Журнал автоклавирования") || html.includes("Журнал стерилизации"));
 			assert.ok(html.includes("Новый цикл"));
 			assert.ok(html.includes("Нет записей стерилизации за выбранный период"));
-			assert.ok(html.includes("Пакетная стерилизация смены (12 наборов, 134°C)"));
+			assert.ok(html.includes("Создать черновик цикла (134°C)"));
+			assert.equal(html.includes("12 наборов"), false);
+			assert.equal(html.includes("Смена стерилизации (12 пакетов)"), false);
 			assert.ok(html.includes("Все автоклавы"));
 			assert.equal(html.includes("Melag Vacuklav 23B+"), false);
 			assert.equal(html.includes("Петрова Е. В."), false);

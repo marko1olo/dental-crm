@@ -293,7 +293,7 @@ describe("ROT-034 Wave 1 — Clinical Core 1:1 API -> Live UI Behavioral Suite (
 			}),
 		);
 		assert.ok(bomHtmlWithVisit.includes('data-testid="btn-deduct-bom-svc-1"'));
-		assert.ok(bomHtmlWithVisit.includes("Списано: 2"));
+		assert.ok(bomHtmlWithVisit.includes("Списано по техкарте · 2 поз."));
 
 		const bomHtmlNoCount = renderToStaticMarkup(
 			React.createElement(ChairsideBomChips, {

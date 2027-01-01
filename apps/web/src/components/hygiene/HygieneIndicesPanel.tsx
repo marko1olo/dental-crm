@@ -82,7 +82,7 @@ export interface HygieneIndicesPanelProps {
 
 export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 	onInsertToProtocol,
-	patientName = "Пациент приёма",
+	patientName = "",
 	doctorName,
 	patientId,
 	visitId,
@@ -184,7 +184,7 @@ export const HygieneIndicesPanel: React.FC<HygieneIndicesPanelProps> = ({
 						variant={activeTab === tab.id ? "primary" : "ghost"}
 						size="sm"
 						onClick={() => setActiveTab(tab.id)}
-						className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 min-h-[44px] md:min-h-[32px] h-auto ${
+						className={`px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 min-h-[44px] md:min-h-[32px] ${
 							activeTab === tab.id ? "shadow-xs" : "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 					>
