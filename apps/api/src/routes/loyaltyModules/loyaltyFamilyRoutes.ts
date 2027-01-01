@@ -225,7 +225,6 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				sponsorPatientId,
 				targetPatientId,
 				pointsToRedeem: pointsToDebit,
-				invoiceAmountRub: pointsToDebit,
 				clientMutationId: idempotencyKey ?? undefined,
 				description: `${description} (семейный пул в пользу ${targetPatientId})`,
 				createdById: principal.userId ?? null,

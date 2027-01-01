@@ -5,12 +5,16 @@
  * Mandate 8b Sweet Spot Architecture (<= 250 lines).
  */
 
+import crypto from "node:crypto";
 import {
+	FFD12_TAG_1055_TAXATION_CODES,
 	isExpiredInClinicTimeZone,
-	parseKopecks,
+	kopecksToNumericString,
 	kopecksToRubles,
+	parseKopecks,
 	resolveExpirationCalendarYmdInClinicTz,
 	resolveValidIanaTimeZone,
+	type Ffd12TaxationSystem,
 	type RedeemCertificateBody,
 } from "@dental/shared";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
@@ -19,12 +23,15 @@ import {
 	paymentSignedFlowKopecksSql,
 } from "../../db/paymentRefundSql.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { resolveClinicTaxProfile } from "../../services/fiscal/taxProfileResolver.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { isNotSandboxPaymentSql } from "../../services/finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
+	clinics,
 	fiscalReceiptQueue,
 	giftCertificates,
 	patientInvoices,
@@ -37,6 +44,22 @@ import {
 import { isPgUniqueViolation, resolveCanonicalInvoiceTotalKop } from "./bonusRedemptionUtils.js";
 import type { FormattedCertificateDto, RedeemCertificateResult } from "./certificateTypes.js";
 
+function mapCertTaxSystem(taxSystem: string): Ffd12TaxationSystem {
+	switch (taxSystem) {
+		case "osn":
+			return "osn";
+		case "usn_income_expense":
+			return "usn_income_expense";
+		case "eshn":
+			return "esxn";
+		case "patent":
+			return "psn";
+		case "usn_income":
+		default:
+			return "usn_income";
+	}
+}
+
 async function buildCertificateRedeemReplay(
 	tx: TenantDb,
 	params: {
@@ -47,6 +70,10 @@ async function buildCertificateRedeemReplay(
 		existingPayment: typeof payments.$inferSelect;
 	},
 ): Promise<RedeemCertificateResult | null> {
+	if (params.existingPayment.method !== "certificate") {
+		return null;
+	}
+
 	const [existingCert] = await tx
 		.select()
 		.from(giftCertificates)
@@ -59,10 +86,46 @@ async function buildCertificateRedeemReplay(
 		.limit(1);
 	if (!existingCert) return null;
 
+	const cleanDbSerial = existingCert.serialNumber.replace(/[\s-]/g, "");
+	const [queuedForPayment] = await tx
+		.select({ payloadJson: fiscalReceiptQueue.payloadJson })
+		.from(fiscalReceiptQueue)
+		.where(
+			and(
+				eq(fiscalReceiptQueue.organizationId, params.orgId),
+				eq(fiscalReceiptQueue.paymentId, params.existingPayment.id),
+			),
+		)
+		.limit(1);
+	const queuedPayload = queuedForPayment?.payloadJson;
+	const queuedSerialRaw =
+		queuedPayload && typeof queuedPayload === "object" && "certificateNumber" in queuedPayload
+			? queuedPayload.certificateNumber
+			: undefined;
+	const queuedSerialClean =
+		typeof queuedSerialRaw === "string" ? queuedSerialRaw.replace(/[\s-]/g, "") : "";
+	const noteClean = (params.existingPayment.note ?? "").replace(/[\s-]/g, "");
+	const serialMatchesPayment =
+		queuedSerialClean.length > 0
+			? queuedSerialClean === cleanDbSerial
+			: noteClean.includes(cleanDbSerial);
+	if (!serialMatchesPayment) {
+		return null;
+	}
+
 	const existingRedeemedKop = Number(params.existingPayment.amountKopecks ?? 0);
 	const existingRedeemedRub = kopecksToRubles(existingRedeemedKop);
 	const currentBalKop = Number(existingCert.currentBalanceKopecks ?? 0);
 	const currentBalRub = kopecksToRubles(currentBalKop);
+
+	const prevBalFromQueue =
+		queuedPayload && typeof queuedPayload === "object" && "previousBalanceKopecks" in queuedPayload
+			? queuedPayload.previousBalanceKopecks
+			: undefined;
+	const previousBalanceKop =
+		typeof prevBalFromQueue === "number" && Number.isFinite(prevBalFromQueue) && prevBalFromQueue >= 0
+			? prevBalFromQueue
+			: currentBalKop + existingRedeemedKop;
 
 	let remainingInvoiceKop = 0;
 	const targetInvoiceId =
@@ -115,7 +178,7 @@ async function buildCertificateRedeemReplay(
 		replayed: true as const,
 		certificateId: existingCert.id,
 		serialNumber: existingCert.serialNumber,
-		previousBalanceRub: kopecksToRubles(currentBalKop + existingRedeemedKop),
+		previousBalanceRub: kopecksToRubles(previousBalanceKop),
 		redeemedAmountRub: existingRedeemedRub,
 		newBalanceRub: currentBalRub,
 		remainingInvoiceAmountRub: kopecksToRubles(remainingInvoiceKop),
@@ -139,6 +202,7 @@ export async function executeRedeemGiftCertificate(
 	clientMutationId?: string | null | undefined,
 	txClient?: TenantDb | undefined,
 	asOfDate: Date = new Date(),
+	cashierFullName?: string | null | undefined,
 ): Promise<RedeemCertificateResult> {
 	const {
 		serialNumber,
@@ -179,11 +243,17 @@ export async function executeRedeemGiftCertificate(
 					existingPayment,
 				});
 				if (replayed) return replayed;
+				return {
+					error: true,
+					message: "Ключ идемпотентности уже использован для другой операции или другого сертификата",
+					code: 409,
+				};
 			}
 		}
 
 		let lockedInvoice: {
 			id: string;
+			clinicId: string | null;
 			patientId: string;
 			status: string;
 			totalPriceKopecks: number | bigint | null;
@@ -194,6 +264,7 @@ export async function executeRedeemGiftCertificate(
 			const [inv] = await tx
 				.select({
 					id: patientInvoices.id,
+					clinicId: patientInvoices.clinicId,
 					patientId: patientInvoices.patientId,
 					status: patientInvoices.status,
 					totalPriceKopecks: patientInvoices.totalPriceKopecks,
@@ -310,10 +381,10 @@ export async function executeRedeemGiftCertificate(
 			cert.purchaserPatientId ||
 			null;
 
-		if (invoiceId && !targetPatientId) {
+		if (!targetPatientId) {
 			return {
 				error: true,
-				message: "Не удалось определить пациента для проведения платежа по счёту",
+				message: "Для списания сертификата укажите пациента или счёт оплаты",
 				code: 400,
 			};
 		}
@@ -394,6 +465,9 @@ export async function executeRedeemGiftCertificate(
 				.limit(1)
 				.for("update");
 
+			const operatorName = await resolveEffectiveCashierFullName(tx, orgId, cashierFullName);
+			const certRedeemDocNumber = `CERT-RED-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
 			if (cashDeskBox) {
 				const deskBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
 				const [openShift] = await tx
@@ -417,9 +491,9 @@ export async function executeRedeemGiftCertificate(
 					balanceAfterKopecks: deskBalKop,
 					patientId: targetPatientId,
 					invoiceId: invoiceId || null,
-					kkmDocNumber: `CERT-${Date.now()}`,
+					kkmDocNumber: certRedeemDocNumber,
 					reasonText: `Зачёт аванса (сертификат №${cert.serialNumber}): оплата стоматологических услуг`,
-					operatorName: "",
+					operatorName,
 					metadata: {
 						tenderType: "certificate",
 						isAdvanceOffset: true,
@@ -429,7 +503,21 @@ export async function executeRedeemGiftCertificate(
 				});
 			}
 
-			// Фискализация чека 54-ФЗ (тег 1215: зачет аванса, метод "certificate", SEV-1)
+			// Фискализация чека зачёта аванса по ФФД 1.2 (тег 1215: зачёт аванса, тег 1212 = 4, тег 1214 = 4)
+			let taxClinicId = lockedInvoice?.clinicId ?? null;
+			if (!taxClinicId) {
+				const orgClinics = await tx
+					.select({ id: clinics.id })
+					.from(clinics)
+					.where(eq(clinics.organizationId, orgId))
+					.orderBy(asc(clinics.id))
+					.limit(2);
+				taxClinicId = orgClinics.length === 1 ? orgClinics[0]?.id ?? null : null;
+			}
+			const taxProfile = await resolveClinicTaxProfile(tx, orgId, taxClinicId);
+			const tag1055 = FFD12_TAG_1055_TAXATION_CODES[mapCertTaxSystem(taxProfile.taxSystem)];
+			const redeemedFormatted = kopecksToNumericString(redeemedBig);
+			const redeemItemName = description?.trim() || `Зачёт аванса: сертификат №${cert.serialNumber}`;
 			await tx.insert(fiscalReceiptQueue).values({
 				organizationId: orgId,
 				paymentId: payRecord?.id,
@@ -437,13 +525,46 @@ export async function executeRedeemGiftCertificate(
 				receiptType: "income",
 				status: "pending_print",
 				payloadJson: {
+					tag1054_operationType: 1,
+					tag1055_taxationSystem: tag1055,
+					tag1021_cashierName: operatorName,
+					tag1008_customerContact: "",
+					tag1020_totalRub: redeemedFormatted,
+					totalKopecks: Number(redeemedKop),
+					payments: {
+						tag1031_cashRub: "0.00",
+						cashKopecks: 0,
+						tag1081_electronicRub: "0.00",
+						electronicCardKopecks: 0,
+						sbpKopecks: 0,
+						tag1215_prepaidAdvanceOffsetRub: redeemedFormatted,
+						prepaidKopecks: Number(redeemedKop),
+					},
+					items: [
+						{
+							name: redeemItemName,
+							priceKopecks: Number(redeemedKop),
+							quantity: 1,
+							amountKopecks: Number(redeemedKop),
+							tag1030_subjectName: redeemItemName,
+							tag1079_unitPriceRub: redeemedFormatted,
+							tag1023_quantity: 1,
+							tag1043_amountRub: redeemedFormatted,
+							tag1212_paymentSubject: 4,
+							tag1214_paymentMethod: 4,
+							tag1199_vatRate: 6,
+							tag2108_quantityMeasure: 0,
+							tag1222_agentSign: null,
+						},
+					],
+					taxDeductionCategory: "1",
 					amountRub: redeemedRub,
 					amountKopecks: Number(redeemedKop),
 					method: "certificate",
 					advanceOffsetRub: redeemedRub,
 					certificateOffsetRub: redeemedRub,
 					certificateNumber: cert.serialNumber,
-					fiscalReceiptNumber: `CERT-${Date.now()}`,
+					previousBalanceKopecks: currentBalanceKop,
 					patientId: targetPatientId,
 					invoiceId: invoiceId || null,
 					note: `Зачёт аванса: подарочный сертификат ${cert.serialNumber} (тег 1215)`,
@@ -498,13 +619,19 @@ export async function executeRedeemGiftCertificate(
 						)
 						.limit(1);
 					if (!existingPayment) return null;
-					return buildCertificateRedeemReplay(tx, {
+					const replayed = await buildCertificateRedeemReplay(tx, {
 						orgId,
 						cleanedSerial: cleaned,
 						invoiceId,
 						fallbackInvoiceAmountRub: invoiceAmountRub,
 						existingPayment,
 					});
+					if (replayed) return replayed;
+					return {
+						error: true as const,
+						message: "Ключ идемпотентности уже использован для другой операции или другого сертификата",
+						code: 409,
+					};
 				};
 				const replayed = txClient
 					? await lookupReplay(txClient)
@@ -524,8 +651,10 @@ export async function executeRedeemGiftCertificate(
 export async function listGiftCertificates(
 	orgId: string,
 	txClient?: TenantDb | undefined,
+	asOfDate: Date = new Date(),
 ): Promise<readonly FormattedCertificateDto[]> {
 	const run = async (tx: TenantDb) => {
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 		const rows = await tx
 			.select()
 			.from(giftCertificates)
@@ -536,6 +665,8 @@ export async function listGiftCertificates(
 		return rows.map((r) => {
 			const nomKop = Number(r.nominalKopecks ?? 0);
 			const curBalKop = Number(r.currentBalanceKopecks ?? 0);
+			const isExpired = isExpiredInClinicTimeZone(r.expiresAt, clinicTz, asOfDate);
+			const effectiveStatus = isExpired && r.status === "active" ? "expired" : r.status;
 			return {
 				id: r.id,
 				serialNumber: r.serialNumber,
@@ -546,7 +677,7 @@ export async function listGiftCertificates(
 				purchaserName: r.purchaserName,
 				recipientName: r.recipientName,
 				recipientPhone: r.recipientPhone,
-				status: r.status,
+				status: effectiveStatus,
 				issuedAtIso: r.issuedAt.toISOString(),
 				expiresAtIso: r.expiresAt.toISOString(),
 				notes: r.notes,

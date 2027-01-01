@@ -6,8 +6,10 @@ import {
 	kopecksToNumericString,
 	parseKopecks,
 	resolveValidIanaTimeZone,
+	shiftCalendarDay,
 	sumKopecks,
 } from "@dental/shared";
+import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
@@ -47,14 +49,12 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 		throw new RangeError("Сумма начисления бонусов должна быть строго больше нуля.");
 	}
 
-	let expiresAt: Date;
-	if (customExpiresAt) {
-		expiresAt = customExpiresAt;
-	} else {
-		expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
-	}
-
 	const execute = async (tx: DatabaseTransaction) => {
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const todayYmd = getClinicTodayYmd(clinicTz);
+		const targetYmd = shiftCalendarDay(todayYmd, Math.max(0, Math.trunc(expiresInDays)));
+		const { endUtc } = getClinicDayBoundsUtc(targetYmd, clinicTz);
+		const expiresAt: Date = customExpiresAt ?? new Date(endUtc.getTime() - 1);
 		if (clientMutationId) {
 			const [existingByMutation] = await tx
 				.select({

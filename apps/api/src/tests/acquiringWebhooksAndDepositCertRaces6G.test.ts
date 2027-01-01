@@ -1657,7 +1657,7 @@ describe("08X Zones #5 & #6 — Acquiring Webhooks, Monotonicity, Deposit/Cert/B
 		// VLAT must EXPIRE across all 3 instruments!
 		const vlatRedeemT2 = await executeRedeemGiftCertificate(
 			ORG_VLAT,
-			{ serialNumber: certVlat, invoiceAmountRub: 1_000, amountKopecks: 100_000 },
+			{ serialNumber: certVlat, invoiceAmountRub: 1_000, amountKopecks: 100_000, patientId: PAT_VLAT },
 			generateUuidV7(),
 			undefined,
 			t2VlatExpiredKaltActive,
@@ -1685,7 +1685,7 @@ describe("08X Zones #5 & #6 — Acquiring Webhooks, Monotonicity, Deposit/Cert/B
 		// KALT at exact same UTC instant T2 MUST remain ACTIVE across all 3 instruments!
 		const kaltRedeemT2 = await executeRedeemGiftCertificate(
 			ORG_KALT,
-			{ serialNumber: certKalt, invoiceAmountRub: 1_000, amountKopecks: 100_000 },
+			{ serialNumber: certKalt, invoiceAmountRub: 1_000, amountKopecks: 100_000, patientId: PAT_KALT },
 			generateUuidV7(),
 			undefined,
 			t2VlatExpiredKaltActive,

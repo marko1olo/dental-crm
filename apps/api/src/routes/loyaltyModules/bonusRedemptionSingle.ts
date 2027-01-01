@@ -1,5 +1,4 @@
 import {
-	calculateMaxRedeemablePoints,
 	kopecksToNumericString,
 	parseKopecks,
 	sumKopecks,
@@ -16,10 +15,10 @@ import {
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { deductUnspentPointsFifo, processPatientExpiredBonuses } from "./bonusBalanceService.js";
 import {
+	evaluateLoyaltyRedemptionCoverage,
 	isPgUniqueViolation,
 	lockAndResolveLoyaltyInvoice,
 	resolveCanonicalInvoiceTotalKop,
-	resolvePatientLoyaltyCoveragePercent,
 } from "./bonusRedemptionUtils.js";
 
 export interface ExecuteRedeemParams {
@@ -103,6 +102,13 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 				.for("update");
 
 			if (existingTx) {
+				if (existingTx.type !== "redemption_payment" || existingTx.patientId !== p.patientId) {
+					return {
+						invalidInvoice: true as const,
+						message: "Ключ идемпотентности уже использован для другой бонусной операции или другого пациента",
+						code: 409,
+					};
+				}
 				return buildRedeemReplayResponse(tx, p, existingTx);
 			}
 		}
@@ -144,19 +150,16 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 			effectiveInvoiceAmountRub = invRes.invoiceTotalRub;
 		}
 
-		const maxCoverage = resolvePatientLoyaltyCoveragePercent({
+		const activePointsKop = parseKopecks(balance?.activePoints ?? 0);
+		const activePoints = Number(kopecksToNumericString(activePointsKop));
+		const coverage = evaluateLoyaltyRedemptionCoverage({
 			hasFamilyGroup: Boolean(patient.familyGroupId),
 			lifetimeSpentPoints: balance?.lifetimeSpentPoints,
 			lifetimeEarnedPoints: balance?.lifetimeEarnedPoints,
+			invoiceAmountRub: effectiveInvoiceAmountRub,
+			availablePoints: activePoints,
 			allowFullCoverage: p.allowFullCoverage,
 		});
-
-		const activePoints = Number(balance?.activePoints ?? 0);
-		const coverage = calculateMaxRedeemablePoints(
-			effectiveInvoiceAmountRub,
-			activePoints,
-			maxCoverage,
-		);
 
 		if (p.pointsToRedeem > coverage.maxAllowedPoints) {
 			return { limitExceeded: true as const, maxAllowedPoints: coverage.maxAllowedPoints };
@@ -165,7 +168,6 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 			return { insufficientPoints: true as const, activePoints };
 		}
 
-		const activePointsKop = parseKopecks(balance?.activePoints ?? 0);
 		const pointsToRedeemKop = parseKopecks(p.pointsToRedeem);
 		const currentLifetimeSpentKop = parseKopecks(balance?.lifetimeSpentPoints ?? 0);
 
@@ -275,7 +277,15 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 							),
 						)
 						.limit(1);
-					return existingTx ? buildRedeemReplayResponse(tx, p, existingTx) : null;
+					if (!existingTx) return null;
+					if (existingTx.type !== "redemption_payment" || existingTx.patientId !== p.patientId) {
+						return {
+							invalidInvoice: true as const,
+							message: "Ключ идемпотентности уже использован для другой бонусной операции или другого пациента",
+							code: 409,
+						};
+					}
+					return buildRedeemReplayResponse(tx, p, existingTx);
 				};
 				const replayed = p.txClient
 					? await lookupReplay(p.txClient)

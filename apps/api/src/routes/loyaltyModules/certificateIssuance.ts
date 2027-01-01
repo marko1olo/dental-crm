@@ -8,20 +8,31 @@
 import crypto from "node:crypto";
 import {
 	assertIntegerKopecks,
+	FFD12_TAG_1055_TAXATION_CODES,
+	FFD12_TAG_1199_VAT_CODES,
+	formatKopecksToRub,
 	generateLuhn16Certificate,
 	isExpiredInClinicTimeZone,
-	parseKopecks,
+	kopecksToNumericString,
 	kopecksToRubles,
+	parseKopecks,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
+	shiftCalendarDay,
+	type Ffd12TaxationSystem,
+	type Ffd12VatRate,
 	type IssueCertificateBody,
 } from "@dental/shared";
+import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import { resolveClinicTaxProfile, resolvePositionTaxation } from "../../services/fiscal/taxProfileResolver.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import {
 	cashBoxes,
 	cashOperations,
+	clinics,
 	fiscalReceiptQueue,
 	giftCertificates,
 	patients,
@@ -173,6 +184,42 @@ async function findIssuedCertificateByMutationId(
 	return null;
 }
 
+function formatCertificateSerialCanonical(rawSerial: string): string {
+	const cleaned = rawSerial.replace(/[\s-]/g, "");
+	if (!/^\d{16}$/.test(cleaned)) {
+		return rawSerial.trim();
+	}
+	return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8, 12)}-${cleaned.slice(12, 16)}`;
+}
+
+function resolveAdvanceTaxationSystem(taxSystem: string): Ffd12TaxationSystem {
+	switch (taxSystem) {
+		case "osn":
+			return "osn";
+		case "usn_income_expense":
+			return "usn_income_expense";
+		case "eshn":
+			return "esxn";
+		case "patent":
+			return "psn";
+		case "usn_income":
+		default:
+			return "usn_income";
+	}
+}
+
+export function resolveEndOfDayAfterDaysInClinicTz(
+	daysAhead: number,
+	clinicTz: string,
+	now: Date = new Date(),
+): Date {
+	const resolvedTz = resolveValidIanaTimeZone(clinicTz);
+	const todayYmd = getClinicTodayYmd(resolvedTz, now);
+	const targetYmd = shiftCalendarDay(todayYmd, Math.max(0, Math.trunc(daysAhead)));
+	const { endUtc } = getClinicDayBoundsUtc(targetYmd, resolvedTz);
+	return new Date(endUtc.getTime() - 1);
+}
+
 /**
  * Выпуск нового подарочного сертификата с 16-значным Luhn-номером.
  * Фискализация аванса по 54-ФЗ (тег 1214: Аванс, предмет расчета тег 1212 = 10).
@@ -183,6 +230,7 @@ export async function executeIssueGiftCertificate(
 	data: IssueCertificateBody,
 	clientMutationId?: string | null | undefined,
 	txClient?: TenantDb | undefined,
+	cashierFullName?: string | null | undefined,
 ): Promise<FormattedCertificateDto | null> {
 	// ВАЖНО: parseKopecks умножает integer-рубли на 100! Если клиент передал nominalKopecks,
 	// это уже копейки — переводить повторно через parseKopecks нельзя (была 100x-инфляция суммы!).
@@ -213,8 +261,6 @@ export async function executeIssueGiftCertificate(
 		notes,
 	} = data;
 
-	const expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
-
 	const serialNumber = generateLuhn16Certificate();
 
 	const execute = async (tx: TenantDb) => {
@@ -232,6 +278,9 @@ export async function executeIssueGiftCertificate(
 				return formatIssuedCertificateDto(existingCert, true);
 			}
 		}
+
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const expiresAt = resolveEndOfDayAfterDaysInClinicTz(expiresInDays, clinicTz);
 
 		let resolvedPurchaserName = purchaserName ?? null;
 		if (purchaserPatientId) {
@@ -277,6 +326,7 @@ export async function executeIssueGiftCertificate(
 		const effectivePaymentMethod = data.paymentMethod ?? "card";
 		const dbPaymentMethod = effectivePaymentMethod === "sbp" ? "online" : effectivePaymentMethod;
 		const certDocNumber = `CERT-SALE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+		const operatorName = await resolveEffectiveCashierFullName(tx, orgId, cashierFullName);
 		let paymentId: string | null = null;
 		if (effectivePurchaserId) {
 			const [payment] = await tx
@@ -295,7 +345,8 @@ export async function executeIssueGiftCertificate(
 			paymentId = payment?.id ?? null;
 		}
 
-		// Безналичная оплата (карта / СБП) не касается физического денежного ящика «main».
+		// Наличные идут в ящик «main», безналичные (карта / СБП) — строго в безналичный/СБП ящик,
+		// чтобы розничная продажа сертификата без карты пациента никогда не терялась из выручки.
 		if (effectivePaymentMethod === "cash") {
 			const [cashDeskBox] = await tx
 				.select()
@@ -332,7 +383,7 @@ export async function executeIssueGiftCertificate(
 					patientId: effectivePurchaserId,
 					kkmDocNumber: certDocNumber,
 					reasonText: `Продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
-					operatorName: "",
+					operatorName,
 					metadata: {
 						tenderType: "certificate_sale",
 						paymentMethod: effectivePaymentMethod,
@@ -348,9 +399,87 @@ export async function executeIssueGiftCertificate(
 					})
 					.where(and(eq(cashBoxes.id, cashDeskBox.id), eq(cashBoxes.organizationId, orgId)));
 			}
+		} else {
+			const orgBoxes = await tx
+				.select()
+				.from(cashBoxes)
+				.where(
+					and(
+						eq(cashBoxes.organizationId, orgId),
+						eq(cashBoxes.isLocked, false),
+					),
+				)
+				.orderBy(asc(cashBoxes.id))
+				.for("update");
+			const cashlessBox =
+				(effectivePaymentMethod === "sbp"
+					? orgBoxes.find((b) => b.type === "sbp" && b.type !== "main")
+					: undefined) ??
+				orgBoxes.find((b) => b.type === "cashless" || b.type === "bank_account") ??
+				orgBoxes.find((b) => b.isCashless && b.type !== "main" && b.type !== "dms" && b.type !== "insurance");
+
+			if (cashlessBox) {
+				const currentBalKop = BigInt(cashlessBox.balanceKopecks ?? 0n);
+				const newBalanceKop = currentBalKop + nominalBig;
+				const shiftId = await addCashBoxShiftDelta({
+					tx,
+					organizationId: orgId,
+					cashBoxId: cashlessBox.id,
+					kind: "income",
+					deltaKopecks: Number(nominalKopExact),
+				});
+				await tx.insert(cashOperations).values({
+					organizationId: orgId,
+					cashBoxId: cashlessBox.id,
+					shiftId,
+					operationType: "income",
+					amountKopecks: nominalBig,
+					balanceBeforeKopecks: currentBalKop,
+					balanceAfterKopecks: newBalanceKop,
+					patientId: effectivePurchaserId,
+					kkmDocNumber: certDocNumber,
+					reasonText: `Безналичная продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
+					operatorName,
+					metadata: {
+						tenderType: "certificate_sale",
+						paymentMethod: effectivePaymentMethod,
+						serialNumber,
+						...(clientMutationId ? { idempotencyKey: clientMutationId } : {}),
+					},
+				});
+				await tx
+					.update(cashBoxes)
+					.set({
+						balanceKopecks: newBalanceKop,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(cashBoxes.id, cashlessBox.id), eq(cashBoxes.organizationId, orgId)));
+			}
 		}
 
-		// Фискализация чека продажи 54-ФЗ (тег 1214: аванс, тег 1212 = 10)
+		// Фискализация чека продажи по ФФД 1.2 (тег 1214 = 3 Аванс, тег 1212 = 10 Платеж/Аванс)
+		const orgClinics = await tx
+			.select({ id: clinics.id })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.orderBy(asc(clinics.id))
+			.limit(2);
+		const taxClinicId = orgClinics.length === 1 ? orgClinics[0]?.id ?? null : null;
+		const taxProfile = await resolveClinicTaxProfile(tx, orgId, taxClinicId);
+		const taxationSystem = resolveAdvanceTaxationSystem(taxProfile.taxSystem);
+		const tag1055 = FFD12_TAG_1055_TAXATION_CODES[taxationSystem];
+		const resolvedAdvanceTax = resolvePositionTaxation(taxProfile, {
+			fiscalCategory: "advance_deposit",
+		});
+		const advanceVatRate: Ffd12VatRate = resolvedAdvanceTax.vatRate;
+		const tag1199 = FFD12_TAG_1199_VAT_CODES[advanceVatRate];
+		const totalFormatted = kopecksToNumericString(nominalBig);
+		const cashKopNum = effectivePaymentMethod === "cash" ? Number(nominalKopExact) : 0;
+		const cardKopNum = effectivePaymentMethod === "card" ? Number(nominalKopExact) : 0;
+		const sbpKopNum = effectivePaymentMethod === "sbp" ? Number(nominalKopExact) : 0;
+		const electronicKopNum = cardKopNum + sbpKopNum;
+		const certSaleItemName = `Подарочный сертификат №${serialNumber}`;
+
 		await tx.insert(fiscalReceiptQueue).values({
 			organizationId: orgId,
 			paymentId: paymentId ?? undefined,
@@ -358,6 +487,42 @@ export async function executeIssueGiftCertificate(
 			receiptType: "income",
 			status: "pending_print",
 			payloadJson: {
+				tag1054_operationType: 1,
+				tag1055_taxationSystem: tag1055,
+				tag1021_cashierName: operatorName,
+				tag1008_customerContact: recipientPhone ?? "",
+				tag1227_customerName: displayName,
+				tag1020_totalRub: totalFormatted,
+				totalKopecks: Number(nominalKopExact),
+				payments: {
+					tag1031_cashRub: kopecksToNumericString(cashKopNum),
+					cashKopecks: cashKopNum,
+					tag1081_electronicRub: kopecksToNumericString(electronicKopNum),
+					electronicCardKopecks: cardKopNum,
+					sbpKopecks: sbpKopNum,
+					tag1215_prepaidAdvanceOffsetRub: "0.00",
+					prepaidKopecks: 0,
+				},
+				items: [
+					{
+						name: certSaleItemName,
+						priceKopecks: Number(nominalKopExact),
+						quantity: 1,
+						amountKopecks: Number(nominalKopExact),
+						tag1030_subjectName: certSaleItemName,
+						tag1079_unitPriceRub: totalFormatted,
+						tag1023_quantity: 1,
+						tag1043_amountRub: totalFormatted,
+						tag1212_paymentSubject: 10,
+						tag1214_paymentMethod: 3,
+						tag1199_vatRate: tag1199,
+						tag2108_quantityMeasure: 0,
+						tag1222_agentSign: null,
+						isMedicalTaxDeductible: false,
+						taxDeductionCode: null,
+					},
+				],
+				taxDeductionCategory: "1",
 				amountRub: nominalRubNum,
 				amountKopecks: Number(nominalKopExact),
 				method: effectivePaymentMethod,
@@ -366,7 +531,6 @@ export async function executeIssueGiftCertificate(
 				subjectType: 10,
 				advancePaymentRub: nominalRubNum,
 				certificateNumber: serialNumber,
-				fiscalReceiptNumber: certDocNumber,
 				patientId: effectivePurchaserId,
 				patientName: displayName,
 				clientMutationId: clientMutationId ?? null,
@@ -390,7 +554,7 @@ export async function executeIssueGiftCertificate(
 				recipientPhone: recipientPhone || null,
 				status: "active",
 				expiresAt,
-				notes: notes || `Подарочный сертификат на сумму ${nominalRubNum.toLocaleString("ru-RU")} ₽`,
+				notes: notes || `Подарочный сертификат на сумму ${formatKopecksToRub(nominalBig)}`,
 				relatedPaymentId: paymentId || null,
 			})
 			.returning();
@@ -429,7 +593,7 @@ export async function executeIssueGiftCertificate(
 }
 
 /**
- * Проверка и поиск сертификата по номеру с авто-обновлением статуса при истечении срока.
+ * Поиск сертификата по номеру (чистый READ без побочных мутаций статуса).
  */
 export async function lookupGiftCertificateBySerial(
 	orgId: string,
@@ -438,7 +602,7 @@ export async function lookupGiftCertificateBySerial(
 	asOfDate: Date = new Date(),
 ): Promise<{ readonly found: boolean; readonly certificate?: FormattedCertificateDto | undefined }> {
 	const cleaned = rawSerial.replace(/[\s-]/g, "");
-	const canonicalFormatted = `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8, 12)}-${cleaned.slice(12, 16)}`;
+	const canonicalFormatted = formatCertificateSerialCanonical(rawSerial);
 
 	const run = async (tx: TenantDb) => {
 		const [cert] = await tx
@@ -456,16 +620,9 @@ export async function lookupGiftCertificateBySerial(
 			return { found: false };
 		}
 
-		let effectiveStatus = cert.status;
 		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 		const isExpired = isExpiredInClinicTimeZone(cert.expiresAt, clinicTz, asOfDate);
-		if (isExpired && cert.status === "active") {
-			effectiveStatus = "expired";
-			await tx
-				.update(giftCertificates)
-				.set({ status: "expired", updatedAt: asOfDate })
-				.where(and(eq(giftCertificates.id, cert.id), eq(giftCertificates.organizationId, orgId)));
-		}
+		const effectiveStatus = isExpired && cert.status === "active" ? "expired" : cert.status;
 
 		const nomKop = Number(cert.nominalKopecks ?? 0);
 		const curBalKop = Number(cert.currentBalanceKopecks ?? 0);
@@ -490,5 +647,5 @@ export async function lookupGiftCertificateBySerial(
 		};
 	};
 
-	return txClient ? run(txClient) : withTenantWriteCtx(orgId, run);
+	return txClient ? run(txClient) : withTenantReadCtx(orgId, run);
 }

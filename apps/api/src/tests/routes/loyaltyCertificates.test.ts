@@ -252,8 +252,8 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		assert.equal(redeemBody.invoicePaid, true);
 		assert.equal(redeemBody.fiscal54FzSplit.tag1215AdvanceOffsetKop, 200000);
 
-		// 2. Полное исчерпание остатка (1 000 руб)
-		const secondRedeemRes = await app.inject({
+		// 2. Попытка анонимного списания без patientId и без invoiceId обязана отклоняться (400), не сжигая баланс
+		const anonRedeemRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
 			headers: staffHeaders,
@@ -263,6 +263,20 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 				amountToRedeemRub: 1000,
 			},
 		});
+		assert.equal(anonRedeemRes.statusCode, 400);
+
+		// 3. Полное исчерпание остатка (1 000 руб) с явным patientId
+		const secondRedeemRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/certificates/redeem",
+			headers: staffHeaders,
+			payload: {
+				serialNumber: serial,
+				invoiceAmountRub: 1500,
+				amountToRedeemRub: 1000,
+				patientId: PATIENT_ID,
+			},
+		});
 		assert.equal(secondRedeemRes.statusCode, 200);
 		const secondBody = secondRedeemRes.json();
 		assert.equal(secondBody.success, true);
@@ -270,7 +284,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		assert.equal(secondBody.newBalanceRub, 0);
 		assert.equal(secondBody.status, "depleted");
 
-		// 3. Попытка списания с исчерпанного сертификата должна отклоняться
+		// 4. Попытка списания с исчерпанного сертификата должна отклоняться
 		const depletedRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
@@ -278,6 +292,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			payload: {
 				serialNumber: serial,
 				invoiceAmountRub: 500,
+				patientId: PATIENT_ID,
 			},
 		});
 		assert.equal(depletedRes.statusCode, 400);

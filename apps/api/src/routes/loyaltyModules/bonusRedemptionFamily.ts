@@ -4,7 +4,11 @@ import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } f
 import { bonusTransactions, patientBonusBalances, patientRelationships, patients, payments } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { deductUnspentPointsFifo, processPatientExpiredBonuses } from "./bonusBalanceService.js";
-import { isPgUniqueViolation, lockAndResolveLoyaltyInvoice } from "./bonusRedemptionUtils.js";
+import {
+	isPgUniqueViolation,
+	lockAndResolveLoyaltyInvoice,
+	evaluateLoyaltyRedemptionCoverage,
+} from "./bonusRedemptionUtils.js";
 
 export interface ExecuteFamilyBonusRedeemParams {
 	readonly orgId: string;
@@ -14,10 +18,66 @@ export interface ExecuteFamilyBonusRedeemParams {
 	readonly invoiceId?: string | null | undefined;
 	readonly invoiceAmountRub?: number | undefined;
 	readonly pointsToRedeem: number;
+	readonly allowFullCoverage?: boolean | undefined;
 	readonly clientMutationId?: string | undefined;
 	readonly description: string;
 	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
+}
+
+const MAX_FAMILY_GROUP_MEMBERS = 100;
+
+async function resolveFamilyPoolMemberIdsForReplay(
+	tx: TenantDb,
+	orgId: string,
+	targetPatientId: string,
+	sponsorPatientId: string,
+): Promise<string[]> {
+	const memberRows = await tx
+		.select({ id: patients.id, familyGroupId: patients.familyGroupId })
+		.from(patients)
+		.where(
+			and(
+				eq(patients.organizationId, orgId),
+				inArray(patients.id, [targetPatientId, sponsorPatientId]),
+			),
+		)
+		.limit(2);
+	const groupId =
+		memberRows.find((r) => r.id === targetPatientId)?.familyGroupId ??
+		memberRows.find((r) => r.id === sponsorPatientId)?.familyGroupId;
+	let poolIds = Array.from(new Set([targetPatientId, sponsorPatientId]));
+	if (groupId) {
+		const groupMembers = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(and(eq(patients.organizationId, orgId), eq(patients.familyGroupId, groupId)))
+			.limit(MAX_FAMILY_GROUP_MEMBERS);
+		poolIds = Array.from(new Set([...groupMembers.map((m) => m.id), ...poolIds]));
+	}
+	return poolIds;
+}
+
+async function computeFamilyPoolBalancePoints(
+	tx: TenantDb,
+	orgId: string,
+	patientIds: readonly string[],
+): Promise<number> {
+	if (patientIds.length === 0) return 0;
+	const balances = await tx
+		.select({ activePoints: patientBonusBalances.activePoints })
+		.from(patientBonusBalances)
+		.where(
+			and(
+				eq(patientBonusBalances.organizationId, orgId),
+				inArray(patientBonusBalances.patientId, [...patientIds]),
+			),
+		);
+	let totalKop = 0;
+	for (const b of balances) {
+		totalKop += parseKopecks(b.activePoints ?? 0);
+	}
+	return Number(kopecksToNumericString(totalKop));
 }
 
 export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams) {
@@ -25,6 +85,14 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 		return {
 			invalidInvoice: true as const,
 			message: "Количество списываемых бонусов должно быть строго больше нуля",
+			code: 400,
+		};
+	}
+	const pointsToRedeemKop = parseKopecks(p.pointsToRedeem);
+	if (pointsToRedeemKop <= 0) {
+		return {
+			invalidInvoice: true as const,
+			message: "Количество списываемых бонусов должно быть строго больше нуля (минимум 0.01 б.)",
 			code: 400,
 		};
 	}
@@ -47,13 +115,34 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 				.for("update");
 
 			if (existingTx) {
+				if (existingTx.type !== "redemption_payment") {
+					return {
+						invalidInvoice: true as const,
+						message: "Ключ идемпотентности уже использован для другой бонусной операции",
+						code: 409,
+					};
+				}
 				const redeemedPts = Math.abs(Number(existingTx.amountPoints));
+				const poolIds = await resolveFamilyPoolMemberIdsForReplay(
+					tx,
+					p.orgId,
+					p.targetPatientId,
+					p.sponsorPatientId,
+				);
+				if (!poolIds.includes(existingTx.patientId)) {
+					return {
+						invalidInvoice: true as const,
+						message: "Ключ идемпотентности уже использован для другой семейной группы",
+						code: 409,
+					};
+				}
+				const remainingPoolPoints = await computeFamilyPoolBalancePoints(tx, p.orgId, poolIds);
 				return {
 					success: true as const,
 					replayed: true as const,
 					redeemedPoints: redeemedPts,
 					discountRub: redeemedPts,
-					remainingPoolPoints: 0,
+					remainingPoolPoints,
 					paymentId: existingTx.relatedPaymentId,
 					transactionId: existingTx.id,
 				};
@@ -68,7 +157,10 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 					eq(patients.organizationId, p.orgId),
 					inArray(patients.id, [p.targetPatientId, p.sponsorPatientId]),
 				),
-			);
+			)
+			.orderBy(asc(patients.id))
+			.limit(2)
+			.for("no key update");
 
 		if (targetPatients.length === 0) {
 			return { notFound: true as const };
@@ -134,7 +226,8 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 						eq(patients.organizationId, p.orgId),
 						eq(patients.familyGroupId, familyGroupId),
 					),
-				);
+				)
+				.limit(MAX_FAMILY_GROUP_MEMBERS);
 			allMemberIds = Array.from(
 				new Set([...familyMembers.map((m) => m.id), p.targetPatientId, p.sponsorPatientId]),
 			);
@@ -142,6 +235,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 			allMemberIds = Array.from(new Set([p.targetPatientId, p.sponsorPatientId]));
 		}
 
+		let effectiveInvoiceAmountRub = p.invoiceAmountRub;
 		if (p.invoiceId) {
 			const invRes = await lockAndResolveLoyaltyInvoice(tx, {
 				orgId: p.orgId,
@@ -151,9 +245,9 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 			if (!invRes.ok) {
 				return { invalidInvoice: true as const, message: invRes.message, code: invRes.code };
 			}
-			const requestedPointsKop = parseKopecks(p.pointsToRedeem);
+			effectiveInvoiceAmountRub = invRes.invoiceTotalRub;
 			const remainingInvoiceKop = parseKopecks(invRes.invoiceTotalRub);
-			if (requestedPointsKop > remainingInvoiceKop) {
+			if (pointsToRedeemKop > remainingInvoiceKop) {
 				return {
 					invalidInvoice: true as const,
 					message: `Сумма списания баллов (${p.pointsToRedeem}) превышает остаток по счёту (${invRes.invoiceTotalRub} ₽)`,
@@ -162,8 +256,34 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 			}
 		}
 
-		// Детерминированный порядок блокировки строк для предотвращения взаимных блокировок (Deadlocks)
+		// Детерминированный порядок блокировки: сначала patients (FOR NO KEY UPDATE),
+		// затем patientBonusBalances (FOR UPDATE), и только потом JIT-сгорание TTL.
 		const sortedMemberIds = [...allMemberIds].sort();
+
+		await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, p.orgId),
+					inArray(patients.id, sortedMemberIds),
+				),
+			)
+			.orderBy(asc(patients.id))
+			.limit(sortedMemberIds.length)
+			.for("no key update");
+
+		await tx
+			.select({ id: patientBonusBalances.id })
+			.from(patientBonusBalances)
+			.where(
+				and(
+					eq(patientBonusBalances.organizationId, p.orgId),
+					inArray(patientBonusBalances.patientId, sortedMemberIds),
+				),
+			)
+			.orderBy(asc(patientBonusBalances.patientId))
+			.for("update");
 
 		for (const mid of sortedMemberIds) {
 			await processPatientExpiredBonuses(tx, p.orgId, mid);
@@ -178,32 +298,52 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 					inArray(patientBonusBalances.patientId, sortedMemberIds),
 				),
 			)
-			.orderBy(patientBonusBalances.patientId)
+			.orderBy(asc(patientBonusBalances.patientId))
 			.for("update");
 
-		const balMap = new Map<string, { activeKop: number; spentKop: number }>();
+		const balMap = new Map<string, { activeKop: number; spentKop: number; earnedKop: number }>();
 		let totalActiveKop = 0;
 		for (const b of balances) {
 			const activeKop = parseKopecks(b.activePoints ?? 0);
 			const spentKop = parseKopecks(b.lifetimeSpentPoints ?? 0);
-			balMap.set(b.patientId, { activeKop, spentKop });
+			const earnedKop = parseKopecks(b.lifetimeEarnedPoints ?? 0);
+			balMap.set(b.patientId, { activeKop, spentKop, earnedKop });
 			totalActiveKop += activeKop;
 		}
 
-		const pointsToRedeemKop = parseKopecks(p.pointsToRedeem);
-		if (pointsToRedeemKop <= 0) {
-			return {
-				success: true as const,
-				redeemedPoints: 0,
-				discountRub: 0,
-				remainingPoolPoints: Number(kopecksToNumericString(totalActiveKop)),
-			};
+		const totalActivePoints = Number(kopecksToNumericString(totalActiveKop));
+		if (effectiveInvoiceAmountRub !== undefined && effectiveInvoiceAmountRub > 0) {
+			const targetBal = balMap.get(p.targetPatientId);
+			const sponsorBal = balMap.get(p.sponsorPatientId);
+			const effectiveLifetimeSpentKop = Math.max(
+				targetBal?.spentKop ?? 0,
+				sponsorBal?.spentKop ?? 0,
+			);
+			const effectiveLifetimeEarnedKop = Math.max(
+				targetBal?.earnedKop ?? 0,
+				sponsorBal?.earnedKop ?? 0,
+			);
+			const coverage = evaluateLoyaltyRedemptionCoverage({
+				hasFamilyGroup: Boolean(familyGroupId),
+				lifetimeSpentPoints: kopecksToNumericString(effectiveLifetimeSpentKop),
+				lifetimeEarnedPoints: kopecksToNumericString(effectiveLifetimeEarnedKop),
+				invoiceAmountRub: effectiveInvoiceAmountRub,
+				availablePoints: totalActivePoints,
+				allowFullCoverage: p.allowFullCoverage,
+			});
+			if (p.pointsToRedeem > coverage.maxAllowedPoints) {
+				return {
+					invalidInvoice: true as const,
+					message: `Превышен лимит покрытия баллами (${coverage.maxAllowedPoints} б., не более ${coverage.maxCoveragePercent}% от счёта)`,
+					code: 400,
+				};
+			}
 		}
 
 		if (totalActiveKop < pointsToRedeemKop) {
 			return {
 				insufficientPoints: true as const,
-				activePoints: Number(kopecksToNumericString(totalActiveKop)),
+				activePoints: totalActivePoints,
 			};
 		}
 
@@ -347,13 +487,34 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 						)
 						.limit(1);
 					if (!existingTx) return null;
+					if (existingTx.type !== "redemption_payment") {
+						return {
+							invalidInvoice: true as const,
+							message: "Ключ идемпотентности уже использован для другой бонусной операции",
+							code: 409,
+						};
+					}
 					const redeemedPts = Math.abs(Number(existingTx.amountPoints));
+					const poolIds = await resolveFamilyPoolMemberIdsForReplay(
+						tx,
+						p.orgId,
+						p.targetPatientId,
+						p.sponsorPatientId,
+					);
+					if (!poolIds.includes(existingTx.patientId)) {
+						return {
+							invalidInvoice: true as const,
+							message: "Ключ идемпотентности уже использован для другой семейной группы",
+							code: 409,
+						};
+					}
+					const remainingPoolPoints = await computeFamilyPoolBalancePoints(tx, p.orgId, poolIds);
 					return {
 						success: true as const,
 						replayed: true as const,
 						redeemedPoints: redeemedPts,
 						discountRub: redeemedPts,
-						remainingPoolPoints: 0,
+						remainingPoolPoints,
 						paymentId: existingTx.relatedPaymentId,
 						transactionId: existingTx.id,
 					};

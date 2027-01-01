@@ -1,11 +1,12 @@
 /**
  * mixedFiscalReceipt.ts — Statutory 54-FZ & FFD 1.2 Mixed Fiscal Receipts Engine,
- * Reception Desk Retail Showcase Catalog (Curaprox, Marvis, Biorepair, Waterpik)
+ * Reception Desk Retail Showcase Catalog (legacy fixture/demo reference — do NOT ship branded SKUs into prod catalog)
  * and Clinic Gift Certificates (Nominals 3000 / 5000 / 10000 ₽, Tag 1215 Advance Offset).
  *
- * Tax Code of the Russian Federation:
+ * Tax Code of the Russian Federation (effective 01.01.2026 / FNS Order ED-7-20/1050@):
  * - Subclause 2, Clause 2, Article 149: Dental medical services exempt from VAT (Tag 1199 = 6, Без НДС).
- * - Clause 3, Article 164: Retail sale of oral hygiene goods & cosmetics taxable at 20% VAT (Tag 1199 = 1, НДС 20%).
+ * - Clause 3, Article 164 (from 01.01.2026): General VAT rate is 22% (Tag 1199 = 11) and 22/122 (Tag 1199 = 12).
+ *   USN special VAT rates: 5% (7), 7% (8), 5/105 (9), 7/107 (10); legacy 20% (1) / 20/120 (3) preserved for history.
  * - FFD 1.2 Tag 1212: 1 = Commodity (Товар), 4 = Service (Услуга), 10 = Payment / Advance (Платеж / Аванс).
  * - FFD 1.2 Tag 1215: Advance & prepayment offset (Зачет аванса / подарочные сертификаты).
  */
@@ -345,6 +346,8 @@ export function calculateGiftCertificateRedemption(
 
 // ─── 3. Mixed Fiscal Receipt Types & Calculation ─────────────────────────────
 
+export type MixedReceiptItemKind = "medical_service" | "retail_good" | "certificate";
+
 export interface MixedReceiptLineInput {
 	readonly id: string;
 	readonly name: string;
@@ -354,6 +357,8 @@ export interface MixedReceiptLineInput {
 	readonly code804n?: string | null | undefined;
 	readonly toothNumber?: number | undefined;
 	readonly category?: string | undefined;
+	readonly itemKind?: MixedReceiptItemKind | undefined;
+	readonly isCertificate?: boolean | undefined;
 	readonly vatRate?: Ffd12VatRate | undefined;
 	readonly paymentSubject?: Ffd12PaymentSubject | undefined;
 	readonly barcode?: string | undefined;
@@ -380,13 +385,14 @@ export interface CompiledMixedReceiptItem {
 	/** Признак предмета расчета (Тег 1212: 1=Товар, 4=Услуга, 10=Платеж/аванс) */
 	readonly tag1212_paymentSubject: number;
 	readonly paymentSubject: Ffd12PaymentSubject;
-	/** Ставка НДС (Тег 1199: 1=20%, 6=Без НДС) */
+	/** Ставка НДС (Тег 1199: 11=22%, 7=5%, 8=7%, 2=10%, 1=20% legacy, 6=Без НДС) */
 	readonly tag1199_vatRate: number;
 	readonly vatRate: Ffd12VatRate;
-	/** Рассчитанная сумма НДС в копейках (20/120 для товаров, 0 для медуслуг) */
+	/** Рассчитанная сумма НДС в копейках по ставке позиции */
 	readonly vatKopecks: number;
 	readonly vatRub: number;
 	readonly isRetail: boolean;
+	readonly isCertificate: boolean;
 	readonly isMarkedItem: boolean;
 	readonly markingCode?: string | undefined;
 	readonly taxDeductionCategory?: "1" | "2" | undefined;
@@ -438,6 +444,11 @@ export interface MixedFiscalReceiptTotals {
 	readonly medicalServicesRub: number;
 	readonly retailGoodsKopecks: number;
 	readonly retailGoodsRub: number;
+	readonly certificatesKopecks: number;
+	readonly certificatesRub: number;
+	readonly vatTotalKopecks: number;
+	readonly vatTotalRub: number;
+	readonly vatByRateKopecks: Readonly<Partial<Record<Ffd12VatRate, number>>>;
 	readonly vat20Kopecks: number;
 	readonly vat20Rub: number;
 	readonly vatNoneKopecks: number;
@@ -445,9 +456,11 @@ export interface MixedFiscalReceiptTotals {
 	readonly hasMixedItems: boolean;
 	readonly hasMedicalServices: boolean;
 	readonly hasRetailGoods: boolean;
+	readonly hasCertificates: boolean;
 	readonly itemsCount: number;
 	readonly retailItemsCount: number;
 	readonly medicalItemsCount: number;
+	readonly certificateItemsCount: number;
 }
 
 export interface MixedFiscalReceiptResult {
@@ -456,6 +469,7 @@ export interface MixedFiscalReceiptResult {
 	readonly tenders: MixedReceiptTendersResult;
 	readonly ofdVerificationPayload: {
 		readonly totalRubFormatted: string;
+		readonly vatTotalRubFormatted: string;
 		readonly vat20RubFormatted: string;
 		readonly vatNoneRubFormatted: string;
 		readonly tag1031_cashRub: string;
@@ -464,19 +478,39 @@ export interface MixedFiscalReceiptResult {
 	};
 }
 
+const TAXABLE_RETAIL_VAT_RATES: ReadonlySet<Ffd12VatRate> = new Set([
+	"vat_22",
+	"vat_22_122",
+	"vat_20",
+	"vat_20_120",
+	"vat_10",
+	"vat_10_110",
+	"vat_7",
+	"vat_7_107",
+	"vat_5",
+	"vat_5_105",
+]);
+
 /**
  * Определение, является ли позиция розничным товаром стойки ресепшена.
  */
 export function isRetailCommodityItem(item: {
 	name?: string | undefined;
 	category?: string | undefined;
+	itemKind?: MixedReceiptItemKind | undefined;
+	isCertificate?: boolean | undefined;
 	paymentSubject?: Ffd12PaymentSubject | undefined;
 	vatRate?: Ffd12VatRate | undefined;
 	isRetail?: boolean | undefined;
 }): boolean {
+	if (item.itemKind === "medical_service") return false;
+	if (item.itemKind === "retail_good" || item.itemKind === "certificate") return true;
+	if (item.isCertificate === true) return true;
 	if (item.isRetail === true) return true;
-	if (item.paymentSubject === "commodity") return true;
-	if (item.vatRate === "vat_20") return true;
+	if (item.paymentSubject === "commodity" || item.paymentSubject === "goods_with_marking" || item.paymentSubject === "goods_without_marking") {
+		return true;
+	}
+	if (item.vatRate && TAXABLE_RETAIL_VAT_RATES.has(item.vatRate)) return true;
 
 	const cat = (item.category || "").toLowerCase();
 	if (["retail", "goods", "brushes", "pastes", "irrigators", "floss_and_rinses", "certificates"].includes(cat)) {
@@ -487,20 +521,28 @@ export function isRetailCommodityItem(item: {
 }
 
 /**
- * Чистый расчет смешанного фискального чека 54-ФЗ (ФФД 1.2).
- * Разделяет медицинские услуги (Без НДС, ст. 149 НК) и розничные товары (НДС 20%).
+ * Чистый расчет смешанного фискального чека (ФФД 1.2).
+ * Разделяет медицинские услуги (Без НДС, ст. 149 НК), розничные товары (НДС по профилю клиники:
+ * 22% с 01.01.2026 по умолчанию, УСН 5%/7%, 10%, или явная ставка позиции) и подарочные сертификаты (аванс).
  * Вычисляет суммы в целочисленных копейках без float-дрейфа.
  */
 export function calculateMixedFiscalReceipt(params: {
 	readonly items: readonly MixedReceiptLineInput[];
 	readonly tenders?: MixedReceiptTendersInput | undefined;
+	/** Розничная ставка НДС из налогового профиля клиники (дефолт с 01.01.2026: "vat_22"). */
+	readonly retailDefaultVatRate?: Ffd12VatRate | undefined;
 }): MixedFiscalReceiptResult {
+	const defaultRetailVatRate: Ffd12VatRate = params.retailDefaultVatRate ?? "vat_22";
+	const defaultRetailTag1199 = FFD12_TAG_1199_VAT_CODES[defaultRetailVatRate];
 	const compiledItems: CompiledMixedReceiptItem[] = [];
 	let totalKopecks = 0;
 	let medicalServicesKopecks = 0;
 	let retailGoodsKopecks = 0;
+	let certificatesKopecks = 0;
+	let vatTotalKopecks = 0;
 	let vat20Kopecks = 0;
 	let vatNoneKopecks = 0;
+	const vatByRateKopecks: Partial<Record<Ffd12VatRate, number>> = {};
 
 	for (const rawItem of params.items) {
 		const qty = Math.max(1, rawItem.quantity || 1);
@@ -509,10 +551,15 @@ export function calculateMixedFiscalReceipt(params: {
 		const grossKop = unitPriceKop * qty;
 		const netKop = Math.max(0, grossKop - discountKop);
 
-		const isRetail = isRetailCommodityItem(rawItem);
 		const isCertificate =
+			rawItem.isCertificate === true ||
+			rawItem.itemKind === "certificate" ||
 			rawItem.category === "certificates" ||
-			rawItem.name.toLowerCase().includes("сертификат");
+			rawItem.paymentSubject === "payment";
+		const isRetail =
+			!isCertificate &&
+			rawItem.itemKind !== "medical_service" &&
+			isRetailCommodityItem(rawItem);
 
 		// 1. Определение признака предмета расчета (Тег 1212)
 		let paymentSubject: Ffd12PaymentSubject;
@@ -537,9 +584,9 @@ export function calculateMixedFiscalReceipt(params: {
 		if (rawItem.vatRate) {
 			vatRate = rawItem.vatRate;
 			tag1199 = FFD12_TAG_1199_VAT_CODES[vatRate] ?? 6;
-		} else if (isRetail && !isCertificate) {
-			vatRate = "vat_20";
-			tag1199 = 1; // Тег 1199 = 1 (20% НДС)
+		} else if (isRetail) {
+			vatRate = defaultRetailVatRate;
+			tag1199 = defaultRetailTag1199;
 		} else {
 			vatRate = "vat_none";
 			tag1199 = 6; // Тег 1199 = 6 (Без НДС по пп. 2 п. 2 ст. 149 НК РФ)
@@ -565,12 +612,22 @@ export function calculateMixedFiscalReceipt(params: {
 		}
 
 		totalKopecks += netKop;
-		if (isRetail && !isCertificate) {
-			retailGoodsKopecks += netKop;
+		if (itemVatKopecks > 0) {
+			vatTotalKopecks += itemVatKopecks;
+			vatByRateKopecks[vatRate] = (vatByRateKopecks[vatRate] ?? 0) + itemVatKopecks;
+		}
+		if (vatRate === "vat_20" || vatRate === "vat_20_120") {
 			vat20Kopecks += itemVatKopecks;
+		} else if (vatRate === "vat_none") {
+			vatNoneKopecks += netKop;
+		}
+
+		if (isCertificate) {
+			certificatesKopecks += netKop;
+		} else if (isRetail) {
+			retailGoodsKopecks += netKop;
 		} else {
 			medicalServicesKopecks += netKop;
-			vatNoneKopecks += netKop;
 		}
 
 		compiledItems.push({
@@ -595,7 +652,8 @@ export function calculateMixedFiscalReceipt(params: {
 			vatRate,
 			vatKopecks: itemVatKopecks,
 			vatRub: kopecksToRub(itemVatKopecks),
-			isRetail: isRetail && !isCertificate,
+			isRetail,
+			isCertificate,
 			isMarkedItem: Boolean(rawItem.markingCode),
 			markingCode: rawItem.markingCode || undefined,
 			taxDeductionCategory,
@@ -604,7 +662,9 @@ export function calculateMixedFiscalReceipt(params: {
 
 	const hasMedical = medicalServicesKopecks > 0;
 	const hasRetail = retailGoodsKopecks > 0;
-	const hasMixed = hasMedical && hasRetail;
+	const hasCertificates = certificatesKopecks > 0;
+	const activeKinds = (hasMedical ? 1 : 0) + (hasRetail ? 1 : 0) + (hasCertificates ? 1 : 0);
+	const hasMixed = activeKinds > 1;
 
 	const totals: MixedFiscalReceiptTotals = {
 		totalKopecks,
@@ -613,6 +673,11 @@ export function calculateMixedFiscalReceipt(params: {
 		medicalServicesRub: kopecksToRub(medicalServicesKopecks),
 		retailGoodsKopecks,
 		retailGoodsRub: kopecksToRub(retailGoodsKopecks),
+		certificatesKopecks,
+		certificatesRub: kopecksToRub(certificatesKopecks),
+		vatTotalKopecks,
+		vatTotalRub: kopecksToRub(vatTotalKopecks),
+		vatByRateKopecks,
 		vat20Kopecks,
 		vat20Rub: kopecksToRub(vat20Kopecks),
 		vatNoneKopecks,
@@ -620,9 +685,11 @@ export function calculateMixedFiscalReceipt(params: {
 		hasMixedItems: hasMixed,
 		hasMedicalServices: hasMedical,
 		hasRetailGoods: hasRetail,
+		hasCertificates,
 		itemsCount: compiledItems.length,
 		retailItemsCount: compiledItems.filter((i) => i.isRetail).length,
-		medicalItemsCount: compiledItems.filter((i) => !i.isRetail).length,
+		medicalItemsCount: compiledItems.filter((i) => !i.isRetail && !i.isCertificate).length,
+		certificateItemsCount: compiledItems.filter((i) => i.isCertificate).length,
 	};
 
 	// ── Расчет способов оплаты (Tenders) ───────────────────────────────────────
@@ -683,6 +750,7 @@ export function calculateMixedFiscalReceipt(params: {
 		tenders,
 		ofdVerificationPayload: {
 			totalRubFormatted: kopecksToNumericString(totalKopecks),
+			vatTotalRubFormatted: kopecksToNumericString(vatTotalKopecks),
 			vat20RubFormatted: kopecksToNumericString(vat20Kopecks),
 			vatNoneRubFormatted: kopecksToNumericString(vatNoneKopecks),
 			tag1031_cashRub: kopecksToNumericString(cashKop),

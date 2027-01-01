@@ -1,4 +1,5 @@
 import {
+	calculateMaxRedeemablePoints,
 	getLoyaltyTierDefinition,
 	kopecksToNumericString,
 	parseKopecks,
@@ -157,4 +158,34 @@ export function resolvePatientLoyaltyCoveragePercent(params: {
 		}
 	}
 	return getLoyaltyTierDefinition(patientTierId).maxInvoiceCoveragePercent;
+}
+
+export function evaluateLoyaltyRedemptionCoverage(params: {
+	hasFamilyGroup: boolean;
+	lifetimeSpentPoints: string | number | null | undefined;
+	lifetimeEarnedPoints: string | number | null | undefined;
+	invoiceAmountRub: number;
+	availablePoints: number;
+	allowFullCoverage?: boolean | undefined;
+}): {
+	maxCoveragePercent: number;
+	maxAllowedPoints: number;
+	maxDiscountRub: number;
+	remainingPaymentRub: number;
+} {
+	const maxCoveragePercent = resolvePatientLoyaltyCoveragePercent({
+		hasFamilyGroup: params.hasFamilyGroup,
+		lifetimeSpentPoints: params.lifetimeSpentPoints,
+		lifetimeEarnedPoints: params.lifetimeEarnedPoints,
+		allowFullCoverage: params.allowFullCoverage,
+	});
+	const coverage = calculateMaxRedeemablePoints(
+		params.invoiceAmountRub,
+		params.availablePoints,
+		maxCoveragePercent,
+	);
+	return {
+		maxCoveragePercent,
+		...coverage,
+	};
 }

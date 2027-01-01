@@ -82,7 +82,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 			}
 			return false;
 		},
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -100,7 +100,13 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				);
 			}
 
-			const certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			const certDto = await executeIssueGiftCertificate(
+				orgId,
+				parsed.data,
+				idempotencyKey,
+				tx,
+				principal.fullName ?? null,
+			);
 			if (!certDto) {
 				throw new CertificateIssueValidationError(500, "Не удалось выпустить сертификат");
 			}
@@ -171,7 +177,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "domain_managed",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -194,7 +200,14 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const result = await executeRedeemGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			const result = await executeRedeemGiftCertificate(
+				orgId,
+				parsed.data,
+				idempotencyKey,
+				tx,
+				new Date(),
+				principal.fullName ?? null,
+			);
 
 			if ("notFound" in result) {
 				return reply.status(404).send({ message: result.message });
