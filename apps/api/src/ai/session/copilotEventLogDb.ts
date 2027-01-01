@@ -32,6 +32,9 @@ import {
 const eventLogLogger = createApiLogger("copilotEventLogDb");
 
 const MAX_PAYLOAD_BYTES = 30_000;
+export const MAX_PERSISTED_TAINT_LABELS = 64;
+export const MAX_TAINT_LABEL_LENGTH = 128;
+export const TAINT_OVERFLOW_LOCK_LABEL = "taint_overflow_locked";
 const DEFAULT_DEVICE_ID = "server";
 const SESSION_WIDE_EVENT_TYPES: ReadonlySet<CopilotSyncEventType> = new Set([
 	"session_meta",
@@ -121,18 +124,33 @@ export function resolveValidHlcTs(rawHlc: string | null | undefined, deviceId?: 
 	return createServerHlcTs(deviceId);
 }
 
+/**
+ * Bounded monotonic G-Set union for persisted `tainted_labels` JSONB (`Audit41-RO` §2.9).
+ * Once the set exceeds `MAX_PERSISTED_TAINT_LABELS`, the sentinel
+ * `TAINT_OVERFLOW_LOCK_LABEL` is pinned permanently so JSONB can never grow unbounded
+ * while fail-closed taint lock remains enforced forever.
+ */
 export function mergeTaintedLabelSets(
 	existing: readonly string[],
 	incoming: readonly string[],
 ): string[] {
 	const merged = new Set<string>();
-	for (const label of existing) {
-		const clean = label.trim();
-		if (clean) merged.add(clean);
+	let overflowed = false;
+	for (const label of [...existing, ...incoming]) {
+		const clean = label.trim().slice(0, MAX_TAINT_LABEL_LENGTH);
+		if (!clean) continue;
+		if (clean === TAINT_OVERFLOW_LOCK_LABEL) {
+			overflowed = true;
+			continue;
+		}
+		if (merged.size < MAX_PERSISTED_TAINT_LABELS - 1) {
+			merged.add(clean);
+		} else if (!merged.has(clean)) {
+			overflowed = true;
+		}
 	}
-	for (const label of incoming) {
-		const clean = label.trim();
-		if (clean) merged.add(clean);
+	if (overflowed) {
+		merged.add(TAINT_OVERFLOW_LOCK_LABEL);
 	}
 	return [...merged].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

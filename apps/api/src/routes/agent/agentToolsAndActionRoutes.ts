@@ -6,11 +6,10 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import { clinics, organizations } from "../../db/schema/auth.js";
-import { copilotSessions } from "../../db/schema/copilot.js";
 import {
 	getDentalTools,
 	getDentalToolEntry,
@@ -22,9 +21,12 @@ import {
 } from "../../ai/dentalTools.js";
 import { schemaAcceptsKey } from "../../ai/dentalTools/crmCoreMetaTools.js";
 import {
+	computeNewTaintLabels,
+	getSessionTaintLabels,
+	hydrateSessionUntrustedTaintFromDb,
 	isSessionUntrustedTainted,
 	isTaintLockedToolAction,
-	markSessionUntrustedTainted,
+	persistSessionUntrustedTaintInTx,
 } from "../../ai/c1c4/untrustedDataGuard.js";
 import { findCrmActionSpec } from "../../ai/harness/discovery/index.js";
 import {
@@ -166,41 +168,46 @@ export async function registerAgentToolsAndActionRoutes(
 				const readSessionSecurityState = async (
 					targetSessionId: string,
 				): Promise<{ readonly tainted: boolean; readonly foreignOwner: boolean }> => {
-					let tainted = isSessionUntrustedTainted(targetSessionId);
-					let foreignOwner = false;
 					if (!UUID_REGEX.test(targetSessionId)) {
-						return { tainted, foreignOwner };
+						return {
+							tainted: isSessionUntrustedTainted(targetSessionId),
+							foreignOwner: false,
+						};
 					}
-					const [sessionRow] = await runReadTx((tx) =>
-						tx
-							.select({
-								userId: copilotSessions.userId,
-								taintedLabels: copilotSessions.taintedLabels,
-							})
-							.from(copilotSessions)
-							.where(
-								and(
-									eq(copilotSessions.id, targetSessionId),
-									eq(copilotSessions.organizationId, organizationId),
-									isNull(copilotSessions.deletedAt),
-								),
-							)
-							.limit(1),
+					const hydrated = await runReadTx((tx) =>
+						hydrateSessionUntrustedTaintFromDb(tx, organizationId, targetSessionId),
 					);
-					if (sessionRow) {
-						if (isForeignUserSession(sessionRow.userId, userId)) {
-							foreignOwner = true;
-						}
-						if (Array.isArray(sessionRow.taintedLabels)) {
-							for (const label of sessionRow.taintedLabels) {
-								if (typeof label === "string" && label.trim().length > 0) {
-									markSessionUntrustedTainted(targetSessionId, label.trim());
-									tainted = true;
-								}
-							}
-						}
+					return {
+						tainted: hydrated.tainted,
+						foreignOwner: hydrated.found && isForeignUserSession(hydrated.userId, userId),
+					};
+				};
+				const persistTaintDeltaIfChanged = async (
+					targetSessionId: string,
+					beforeLabels: readonly string[],
+				): Promise<void> => {
+					if (!UUID_REGEX.test(targetSessionId)) return;
+					const newLabels = computeNewTaintLabels(
+						beforeLabels,
+						getSessionTaintLabels(targetSessionId),
+					);
+					if (newLabels.length === 0) return;
+					try {
+						await runWriteTx((tx) =>
+							persistSessionUntrustedTaintInTx(
+								tx,
+								organizationId,
+								targetSessionId,
+								newLabels,
+								{ userId, runtimeMode },
+							),
+						);
+					} catch (taintErr: unknown) {
+						request.log.error(
+							{ err: taintErr, organizationId, sessionId: targetSessionId },
+							"[agentToolsAndActionRoutes] Failed to persist session taint labels",
+						);
 					}
-					return { tainted, foreignOwner };
 				};
 				const rawIdempotencyHeader = request.headers["idempotency-key"];
 				const requestIdempotencyKey =
@@ -262,6 +269,7 @@ export async function registerAgentToolsAndActionRoutes(
 							});
 						}
 						const confirmUndoBatchId = generateUuidV7();
+						const beforeConfirmTaint = getSessionTaintLabels(effectivePendingSessionId);
 						const result = await defaultCopilotActionManager.confirmAction(
 							{
 								organizationId,
@@ -287,6 +295,7 @@ export async function registerAgentToolsAndActionRoutes(
 							body.modifiedArgs,
 							{ runReadTx, runWriteTx },
 						);
+						await persistTaintDeltaIfChanged(effectivePendingSessionId, beforeConfirmTaint);
 						if (!result.ok) {
 							const dataEnvelope = isPlainRecord(result.data) ? result.data : undefined;
 							const envelopeCode =
@@ -501,6 +510,7 @@ export async function registerAgentToolsAndActionRoutes(
 						allowLocalExecution,
 					};
 
+					const beforeDirectTaint = getSessionTaintLabels(sessionId);
 					try {
 						const rawToolResult = await executeDentalTool(canonicalTool, effectiveArgs, dentalContext);
 						const toolResult = isPlainRecord(rawToolResult) ? rawToolResult : null;
@@ -548,6 +558,8 @@ export async function registerAgentToolsAndActionRoutes(
 							error: "InternalServerError",
 							message: "Не удалось выполнить действие. Повторите попытку.",
 						});
+					} finally {
+						await persistTaintDeltaIfChanged(sessionId, beforeDirectTaint);
 					}
 				}
 

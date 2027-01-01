@@ -118,8 +118,8 @@ export interface ClinicAnalyticsSSOT {
 	readonly revenueFormatted: string;
 	readonly averageCheckKopecks: number;
 	readonly averageCheckFormatted: string;
-	readonly chairOccupancyPercent: number;
-	readonly chairOccupancyStatus: "low" | "optimal" | "high";
+	readonly chairOccupancyPercent: number | null;
+	readonly chairOccupancyStatus: "low" | "optimal" | "high" | null;
 	readonly occupiedMinutes: number;
 	readonly availableMinutes: number;
 	readonly totalChairsCount: number;
@@ -245,8 +245,8 @@ export function createEmptyAnalyticsState(period: AnalyticsPeriod = "month"): Cl
 		revenueFormatted: "0 ₽",
 		averageCheckKopecks: 0,
 		averageCheckFormatted: "0 ₽",
-		chairOccupancyPercent: 0,
-		chairOccupancyStatus: "low",
+		chairOccupancyPercent: null,
+		chairOccupancyStatus: null,
 		occupiedMinutes: 0,
 		availableMinutes: 0,
 		totalChairsCount: 0,
@@ -358,7 +358,13 @@ export async function fetchClinicAnalyticsSSOT(
 			},
 		];
 
-		const occPercent = Number(kpis.chairOccupancyRatePercent ?? 0);
+		const totalChairsCount = Math.max(0, Number(kpis.totalChairsCount ?? 0));
+		const rawOccPercent =
+			typeof kpis.chairOccupancyRatePercent === "number" &&
+			Number.isFinite(kpis.chairOccupancyRatePercent)
+				? kpis.chairOccupancyRatePercent
+				: null;
+		const occPercent = totalChairsCount > 0 ? rawOccPercent : null;
 		const periodLabel = analyticsPeriodLabel(period);
 
 		const rawDocs = Array.isArray(payload.topDoctors)
@@ -475,10 +481,10 @@ export async function fetchClinicAnalyticsSSOT(
 			averageCheckKopecks: avgCheckKop,
 			averageCheckFormatted: formatKopecksCompactSpacedRu(avgCheckKop),
 			chairOccupancyPercent: occPercent,
-			chairOccupancyStatus: getOccupancyStatus(occPercent),
+			chairOccupancyStatus: occPercent === null ? null : getOccupancyStatus(occPercent),
 			occupiedMinutes: Number(kpis.totalOccupiedMinutes ?? 0),
 			availableMinutes: Number(kpis.totalAvailableMinutes ?? 0),
-			totalChairsCount: Math.max(1, Number(kpis.totalChairsCount ?? 1)),
+			totalChairsCount,
 			rebookingRatePercent: repeatPct,
 			rebookingStatus: getRebookingStatus(repeatPct),
 			totalVisitsCount: totalVisits,
@@ -540,7 +546,7 @@ export function exportAnalyticsToCsv(
 		]),
 		row(["Выручка кассы (₽):", kopecksToRubles(data.revenueKopecks)]),
 		row(["Средний чек (₽):", kopecksToRubles(data.averageCheckKopecks)]),
-		row(["Загрузка кресел (%):", data.chairOccupancyPercent]),
+		row(["Загрузка кресел (%):", data.chairOccupancyPercent === null ? "—" : data.chairOccupancyPercent]),
 		row(["Повторная явка пациентов (%):", data.rebookingRatePercent]),
 		row(["Всего визитов:", data.totalVisitsCount]),
 		row(["Завершённых приёмов:", data.completedVisitsCount]),

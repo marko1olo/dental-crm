@@ -179,12 +179,12 @@ export const NetworkHqDashboardTab: React.FC = () => {
 			header: "Загрузка кресел",
 			align: "right",
 			render: (row) => {
-				const pct = formatBpsPercent(row.utilizationBps);
+				const pct = row.utilizationBps !== null ? formatBpsPercent(row.utilizationBps) : null;
 				const sharePct = formatBpsPercent(row.revenueShareBps);
 				return (
 					<div className="text-right">
-						<DenteBadge tone={row.utilizationBps >= 7000 ? "success" : "neutral"}>
-							{pct}%
+						<DenteBadge tone={row.utilizationBps !== null && row.utilizationBps >= 7000 ? "success" : "neutral"}>
+							{pct !== null ? `${pct}%` : "—"}
 						</DenteBadge>
 						<div className="text-xs text-[var(--ink-muted)] mt-0.5">
 							Доля {sharePct}%
@@ -391,8 +391,8 @@ export const NetworkHqDashboardTab: React.FC = () => {
 										<span className="font-semibold text-sm text-[var(--ink)]">
 											{row.clinicName}
 										</span>
-										<DenteBadge tone={row.utilizationBps >= 7000 ? "success" : "neutral"}>
-											{formatBpsPercent(row.utilizationBps)}%
+										<DenteBadge tone={row.utilizationBps !== null && row.utilizationBps >= 7000 ? "success" : "neutral"}>
+											{row.utilizationBps !== null ? `${formatBpsPercent(row.utilizationBps)}%` : "—"}
 										</DenteBadge>
 									</div>
 									<div className="flex items-center justify-between text-xs">

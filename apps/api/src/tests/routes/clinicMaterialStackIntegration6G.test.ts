@@ -227,6 +227,7 @@ describe("ClinicMaterialStack PG18 + Settings v2 + ThreeTierSynthesizer + AI <tu
 				await client.query(`DELETE FROM service_catalog_items WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM patients WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM users WHERE organization_id = $1`, [orgId]);
+				await client.query(`DELETE FROM sync_tombstones WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM clinics WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM organizations WHERE id = $1`, [orgId]);
 			}

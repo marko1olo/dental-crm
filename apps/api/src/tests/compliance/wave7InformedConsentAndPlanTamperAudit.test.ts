@@ -331,7 +331,7 @@ describe("Wave 7: Informed Consent & Treatment Plan Cryptographic Immutability &
 		const revoked = validateCertificateStatus({
 			certificateSerialNumber: "00REVOKED00000001",
 			validFrom: "2026-01-01T00:00:00Z",
-			validTo: "2027-01-01T00:00:00Z",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			referenceDate: now,
 		});
 		assert.strictEqual(revoked.valid, false);

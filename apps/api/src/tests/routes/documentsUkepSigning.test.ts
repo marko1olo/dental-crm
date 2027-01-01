@@ -157,7 +157,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 		const revoked = validateCertificateStatus({
 			certificateSerialNumber: "00REVOKED00000001",
 			validFrom: "2026-01-01T00:00:00Z",
-			validTo: "2027-01-01T00:00:00Z",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			referenceDate: now,
 		});
 		assert.strictEqual(revoked.valid, false);
@@ -167,7 +167,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 		// Будущая дата подписания отклоняется
 		const future = validateCertificateStatus({
 			validFrom: "2026-01-01T00:00:00Z",
-			validTo: "2027-01-01T00:00:00Z",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			signedAt: "2026-09-02T13:00:00Z",
 			referenceDate: now,
 		});
@@ -410,7 +410,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 			certificateSubject: "Иванов Иван Иванович",
 			certificateIssuer: "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
 			validFrom: "2026-01-01",
-			validTo: "2027-01-01",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			signedAt: "2026-09-02T14:00:00.000Z",
 			signatureType: "ukep",
 		});
@@ -455,7 +455,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 			certificateSubject: 'ООО "ДЕНТЕ КЛИНИК" (Смирнов А.В.)',
 			certificateIssuer: "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
 			validFrom: "2026-01-01",
-			validTo: "2027-01-01",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			signedAt: "2026-09-02T15:30:00.000Z",
 			signatureType: "ukep",
 		});
@@ -505,7 +505,7 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 			certificateSubject: "Васильева Ольга Николаевна",
 			certificateIssuer: "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
 			validFrom: "2026-01-01",
-			validTo: "2027-01-01",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			signedAt: "2026-09-02T16:00:00.000Z",
 			signatureType: "ukep",
 		});

@@ -20,19 +20,27 @@ export function formatRuPercent(value: number): string {
 }
 
 export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps> = ({ data }) => {
+	const hasChairOccupancy =
+		data.chairOccupancyPercent !== null && data.chairOccupancyStatus !== null;
 	const chairBadgeClass =
-		data.chairOccupancyStatus === "optimal"
-			? "studio-badge-norm-optimal"
-			: data.chairOccupancyStatus === "high"
-				? "studio-badge-norm-overload"
-				: "studio-badge-norm-reserve";
+		!hasChairOccupancy
+			? "text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]"
+			: data.chairOccupancyStatus === "optimal"
+				? "studio-badge-norm-optimal"
+				: data.chairOccupancyStatus === "high"
+					? "studio-badge-norm-overload"
+					: "studio-badge-norm-reserve";
 
 	const chairBadgeLabel =
-		data.chairOccupancyStatus === "optimal"
-			? "Норма 65–85%"
-			: data.chairOccupancyStatus === "high"
-				? "Высокая"
-				: "Резерв";
+		!hasChairOccupancy
+			? data.totalChairsCount === 0
+				? "Нет кресел"
+				: "—"
+			: data.chairOccupancyStatus === "optimal"
+				? "Норма 65–85%"
+				: data.chairOccupancyStatus === "high"
+					? "Высокая"
+					: "Резерв";
 
 	const rebookingBadgeClass =
 		data.rebookingRatePercent <= 0
@@ -74,21 +82,28 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 				<div>
 					<div className="flex items-center justify-between gap-2 mb-1.5">
 						<span className="text-xs font-semibold text-[var(--ink-muted)]">
-							Загрузка кресел ({data.totalChairsCount} шт)
+							{data.totalChairsCount > 0
+								? `Загрузка кресел (${data.totalChairsCount} шт)`
+								: "Загрузка кресел"}
 						</span>
 						<span className={chairBadgeClass}>
 							{chairBadgeLabel}
 						</span>
 					</div>
 					<div className="studio-kpi-value mb-2">
-						{formatRuPercent(data.chairOccupancyPercent)}
+						{data.chairOccupancyPercent !== null ? formatRuPercent(data.chairOccupancyPercent) : "—"}
 					</div>
 				</div>
 				<div>
 					<div className="w-full h-2 rounded-full bg-[var(--line)] overflow-hidden">
 						<div
 							className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
-							style={{ width: `${Math.min(100, data.chairOccupancyPercent)}%` }}
+							style={{
+								width:
+									hasChairOccupancy && data.chairOccupancyPercent !== null
+										? `${Math.min(100, Math.max(0, data.chairOccupancyPercent))}%`
+										: "0%",
+							}}
 						/>
 					</div>
 					<div className="flex justify-between items-center text-[11px] text-[var(--ink-muted)] mt-1.5">

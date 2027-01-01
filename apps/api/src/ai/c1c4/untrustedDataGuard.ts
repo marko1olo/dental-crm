@@ -1,5 +1,12 @@
 import crypto from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import type { TenantDb } from "../../db/rls.js";
+import { copilotSessions } from "../../db/schema/copilot.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import {
+	UUID_REGEX,
+	normalizeStoredTaintedLabels,
+} from "../session/copilotSessionTypes.js";
 
 export interface UntrustedTaintRecord {
 	taintedAt: number;
@@ -123,6 +130,14 @@ export function wrapUntrustedData(
 	].join("\n");
 }
 
+export const MAX_RAM_TAINT_LABELS = 64;
+export const MAX_TAINT_LABEL_CHARS = 128;
+export const TAINT_OVERFLOW_LOCK_LABEL = "taint_overflow_locked";
+
+function normalizeTaintLabel(label: string): string {
+	return label.trim().slice(0, MAX_TAINT_LABEL_CHARS);
+}
+
 export function markSessionUntrustedTainted(
 	sessionId: string | undefined,
 	label: string,
@@ -130,10 +145,18 @@ export function markSessionUntrustedTainted(
 	if (!sessionId) {
 		return;
 	}
+	const cleanLabel = normalizeTaintLabel(label);
+	if (!cleanLabel) {
+		return;
+	}
 	const existing = sessionTaintMap.get(sessionId);
 	if (existing) {
-		if (!existing.labels.includes(label) && existing.labels.length < 32) {
-			existing.labels.push(label);
+		if (!existing.labels.includes(cleanLabel)) {
+			if (existing.labels.length < MAX_RAM_TAINT_LABELS - 1) {
+				existing.labels.push(cleanLabel);
+			} else if (!existing.labels.includes(TAINT_OVERFLOW_LOCK_LABEL)) {
+				existing.labels.push(TAINT_OVERFLOW_LOCK_LABEL);
+			}
 		}
 		existing.taintedAt = Date.now();
 		sessionTaintMap.set(sessionId, existing);
@@ -141,7 +164,7 @@ export function markSessionUntrustedTainted(
 	}
 	sessionTaintMap.set(sessionId, {
 		taintedAt: Date.now(),
-		labels: [label],
+		labels: [cleanLabel],
 	});
 }
 
@@ -167,4 +190,113 @@ export function clearSessionUntrustedTaint(sessionId: string | undefined): void 
 		return;
 	}
 	sessionTaintMap.delete(sessionId);
+}
+
+export function computeNewTaintLabels(
+	beforeLabels: readonly string[],
+	afterLabels: readonly string[],
+): string[] {
+	const beforeSet = new Set(beforeLabels);
+	return afterLabels.filter((label) => label.trim().length > 0 && !beforeSet.has(label));
+}
+
+export interface HydratedSessionTaintResult {
+	readonly found: boolean;
+	readonly userId: string | null;
+	readonly taintedLabels: readonly string[];
+	readonly tainted: boolean;
+}
+
+/**
+ * Hydrates persisted `copilot_sessions.tainted_labels` from PostgreSQL 18 into
+ * the in-process guard map, strictly scoped by `organizationId` and `deleted_at IS NULL`.
+ * Zero module-load dependency on pg.Pool / wsBroker.
+ */
+export async function hydrateSessionUntrustedTaintFromDb(
+	tx: TenantDb,
+	organizationId: string,
+	sessionId: string | undefined,
+): Promise<HydratedSessionTaintResult> {
+	const cachedLabels = getSessionTaintLabels(sessionId);
+	if (!sessionId || !UUID_REGEX.test(organizationId) || !UUID_REGEX.test(sessionId)) {
+		return {
+			found: false,
+			userId: null,
+			taintedLabels: cachedLabels,
+			tainted: cachedLabels.length > 0,
+		};
+	}
+
+	const [row] = await tx
+		.select({
+			userId: copilotSessions.userId,
+			taintedLabels: copilotSessions.taintedLabels,
+		})
+		.from(copilotSessions)
+		.where(
+			and(
+				eq(copilotSessions.id, sessionId),
+				eq(copilotSessions.organizationId, organizationId),
+				isNull(copilotSessions.deletedAt),
+			),
+		)
+		.limit(1);
+
+	if (!row) {
+		return {
+			found: false,
+			userId: null,
+			taintedLabels: cachedLabels,
+			tainted: cachedLabels.length > 0,
+		};
+	}
+
+	const storedLabels = normalizeStoredTaintedLabels(row.taintedLabels);
+	for (const label of storedLabels) {
+		markSessionUntrustedTainted(sessionId, label);
+	}
+	const mergedLabels = getSessionTaintLabels(sessionId);
+	return {
+		found: true,
+		userId: row.userId ?? null,
+		taintedLabels: mergedLabels,
+		tainted: mergedLabels.length > 0,
+	};
+}
+
+/**
+ * Persists new taint labels monotonically (FOR UPDATE G-Set union) via the
+ * canonical `copilotEventLogDb.persistSessionTaintedLabels` SSOT.
+ * Dynamic import keeps `untrustedDataGuard.ts` free of top-level pg.Pool/wsBroker side-effects.
+ */
+export async function persistSessionUntrustedTaintInTx(
+	tx: TenantDb,
+	organizationId: string,
+	sessionId: string | undefined,
+	labels: readonly string[],
+	meta?: {
+		readonly userId?: string | null | undefined;
+		readonly deviceId?: string | null | undefined;
+		readonly runtimeMode?: string | null | undefined;
+		readonly hlcTs?: string | null | undefined;
+		readonly emitEvent?: boolean | undefined;
+	},
+): Promise<readonly string[]> {
+	if (!sessionId || !UUID_REGEX.test(organizationId) || !UUID_REGEX.test(sessionId)) {
+		return [];
+	}
+	const cleanLabels = normalizeStoredTaintedLabels(labels);
+	if (cleanLabels.length === 0) {
+		const hydrated = await hydrateSessionUntrustedTaintFromDb(tx, organizationId, sessionId);
+		return hydrated.taintedLabels;
+	}
+	const { persistSessionTaintedLabels } = await import("../session/copilotEventLogDb.js");
+	const persisted = await persistSessionTaintedLabels(tx, organizationId, sessionId, cleanLabels, meta);
+	// Only mirror into RAM AFTER PG18 confirms ownership/non-deleted row to prevent cross-tenant RAM DoS tainting.
+	if (persisted.length > 0) {
+		for (const label of persisted) {
+			markSessionUntrustedTainted(sessionId, label);
+		}
+	}
+	return persisted;
 }

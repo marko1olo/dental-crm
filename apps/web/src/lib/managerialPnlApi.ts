@@ -97,11 +97,11 @@ const managerialPnlReportSchema = z
 				activeChairsCount: z.number(),
 				totalOperatingHours: z.number(),
 				totalOccupiedHours: z.number(),
-				chairOccupancyRatePct: z.number(),
-				costPerAvailableChairHourRub: z.number(),
+				chairOccupancyRatePct: z.number().nullable(),
+				costPerAvailableChairHourRub: z.number().nullable(),
 				costPerOccupiedChairHourRub: z.number().nullable(),
-				revenuePerChairRub: z.number(),
-				profitPerChairRub: z.number(),
+				revenuePerChairRub: z.number().nullable(),
+				profitPerChairRub: z.number().nullable(),
 				chairs: z.array(
 					z
 						.object({

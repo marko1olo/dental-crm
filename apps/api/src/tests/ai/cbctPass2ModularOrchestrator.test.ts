@@ -308,6 +308,7 @@ describe("cbctPass2ModularOrchestrator — Pass 2 production wiring & fail-close
 				await client.query(`DELETE FROM ai_usage_ledger WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM clinic_settings_v2 WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM imaging_studies WHERE organization_id = $1`, [orgId]);
+				await client.query(`DELETE FROM sync_tombstones WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM clinics WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM users WHERE organization_id = $1`, [orgId]);
 				await client.query(`DELETE FROM organizations WHERE id = $1`, [orgId]);

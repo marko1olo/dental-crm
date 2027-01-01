@@ -284,7 +284,7 @@ describe("Wave 8: Crypto Tamper Audit, CAdES-BES Invariants, and Stamp Layout In
 				certificateSerialNumber: "00TEST11223344",
 				certificateSubject: "Тестовый Врач",
 				validFrom: "2026-01-01T00:00:00Z",
-				validTo: "2027-01-01T00:00:00Z",
+				validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 				signedAt: "2026-09-02T14:35:12.000Z", // 14:35:12 UTC -> 17:35:12 MSK
 				signatureType: "ukep",
 			});
@@ -323,7 +323,7 @@ describe("Wave 8: Crypto Tamper Audit, CAdES-BES Invariants, and Stamp Layout In
 				certificateSerialNumber: "00TEST55443322",
 				certificateSubject: "Тестовый Врач Паддинга",
 				validFrom: "2026-01-01T00:00:00Z",
-				validTo: "2027-01-01T00:00:00Z",
+				validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 				signedAt: "2026-06-05T06:07:08.000Z", // 06:07:08 UTC -> 09:07:08 MSK
 				signatureType: "ukep",
 			});

@@ -73,7 +73,7 @@ const ROLE_SLIDE_DECKS: Readonly<Record<CanonicalOnboardingRoleKey, readonly Wel
 		slideFromArticle("odontogram_plans"),
 		slideFromArticle("imaging_cbct"),
 		slideFromArticle("cashbox", {
-			summary: "Принимайте оплату наличными, картой, СБП или депозитом без ИНН физлица и печатайте справку на вычет 13%.",
+			summary: "Принимайте оплату наличными, картой, СБП или депозитом и печатайте справку на вычет 13%.",
 		}),
 	],
 	doctor: [

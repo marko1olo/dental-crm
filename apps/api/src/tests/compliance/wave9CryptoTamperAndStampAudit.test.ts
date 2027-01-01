@@ -23,7 +23,7 @@ describe("Wave 9: Advanced Crypto Tamper Audit, Date Robustness, and Stamp Integ
 		it("1.1 Successfully accepts native JavaScript Date objects from Drizzle ORM without Zod schema crash", () => {
 			const dbDate = new Date("2026-09-02T14:35:12.000Z");
 			const validFromDate = new Date("2026-01-01T00:00:00.000Z");
-			const validToDate = new Date("2027-01-01T00:00:00.000Z");
+			const validToDate = new Date(Date.now() + 365 * 86_400_000);
 
 			// Ранее это приводило к фатальному 'Expected string, received date'
 			const parsed = visualSignatureStampParamsSchema.parse({
@@ -214,7 +214,7 @@ describe("Wave 9: Advanced Crypto Tamper Audit, Date Robustness, and Stamp Integ
 			certificateSerialNumber: "00WAVE9STAMP778899",
 			certificateSubject: 'ООО "ДЕНТЕ" (Главный врач Смирнов А.В.)',
 			validFrom: "2026-01-01T00:00:00Z",
-			validTo: "2027-01-01T00:00:00Z",
+			validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 			signedAt: "2026-09-02T14:35:12Z",
 			signatureType: "ukep",
 		});
@@ -293,7 +293,7 @@ describe("Wave 9: Advanced Crypto Tamper Audit, Date Robustness, and Stamp Integ
 				certificateSerialNumber: "00TESTTIME1",
 				certificateSubject: "Врач",
 				validFrom: "2026-01-01T00:00:00Z",
-				validTo: "2027-01-01T00:00:00Z",
+				validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 				signedAt: "2026-09-02T14:35:12.000Z",
 				signatureType: "ukep",
 			});
@@ -310,7 +310,7 @@ describe("Wave 9: Advanced Crypto Tamper Audit, Date Robustness, and Stamp Integ
 				certificateSerialNumber: "00TESTTIME2",
 				certificateSubject: "Врач",
 				validFrom: "2026-01-01T00:00:00Z",
-				validTo: "2027-01-01T00:00:00Z",
+				validTo: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 				signedAt: "2026-09-02T21:00:00.000Z", // 21:00 UTC -> 00:00 MSK след. дня (03.09.2026)
 				signatureType: "ukep",
 			});

@@ -750,7 +750,7 @@ describe("Batch413 — P0 Double Billing, Implant Merge, Diary Re-sign & Patholo
 			doctorFullName: "Доктор Батч Тестов",
 			certificateSerialNumber: "7700AA11BB22",
 			validFromIso: "2026-01-01T00:00:00.000Z",
-			validToIso: "2027-01-01T00:00:00.000Z",
+			validToIso: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 		}).toString("base64");
 		const v1Hash = "1".repeat(64);
 		const lockedAt = new Date("2026-12-10T09:00:00.000Z");

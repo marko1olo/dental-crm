@@ -240,6 +240,8 @@ test("2. Tri-Environment Trust Levels: Cautious, Supervised & Autonomous Gates",
 test("3. Clinical Tool Arsenal: Pure Clinical Language, FDI Validation & No Forced Assistants", async (t) => {
 	const context: DentalToolContext = {
 		organizationId: TEST_ORG_ID,
+		userId: TEST_DOCTOR_ID,
+		userRole: "doctor",
 		patientId: TEST_PATIENT_ID,
 		doctorId: TEST_DOCTOR_ID,
 		runtimeMode: "web_browser",
@@ -363,6 +365,8 @@ test("3. Clinical Tool Arsenal: Pure Clinical Language, FDI Validation & No Forc
 test("4. Dual-Runtime Isolation: Web Browser vs Desktop Workstation Safety Barrier", async (t) => {
 	const webContext: DentalToolContext = {
 		organizationId: TEST_ORG_ID,
+		userId: TEST_DOCTOR_ID,
+		userRole: "doctor",
 		runtimeMode: "web_browser",
 		allowLocalExecution: false,
 	};

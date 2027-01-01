@@ -865,7 +865,11 @@ export function exportExecutiveAnalyticsPdf(
 			? [
 					{ cells: ["Рейтинг врачей за период", "", ""], isSection: true },
 					...data.doctors.map((d) => ({
-						cells: [`${d.name} (${d.specialty})`, `${d.visitsCount} виз. / Повт. ${d.rebookingPercent}%`, moneyKopecksPdf(d.revenueKopecks)],
+						cells: [
+							`${d.name} (${d.specialty})`,
+							`${d.visitsCount} виз. / Повт. ${d.rebookingPercent === null ? "—" : `${d.rebookingPercent}%`}`,
+							moneyKopecksPdf(d.revenueKopecks),
+						],
 					})),
 				]
 			: []),
@@ -881,7 +885,7 @@ export function exportExecutiveAnalyticsPdf(
 		kpis: [
 			{ label: "Выручка кассы", value: moneyKopecksPdf(data.revenueKopecks) },
 			{ label: "Средний чек", value: moneyKopecksPdf(data.averageCheckKopecks) },
-			{ label: "Загрузка кресел", value: `${data.chairOccupancyPercent}%` },
+			{ label: "Загрузка кресел", value: data.chairOccupancyPercent === null ? "—" : `${data.chairOccupancyPercent}%` },
 			{ label: "Повторная явка", value: `${data.rebookingRatePercent}%` },
 		],
 		columns: [

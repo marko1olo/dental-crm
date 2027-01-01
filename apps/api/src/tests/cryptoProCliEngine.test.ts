@@ -147,6 +147,7 @@ PrivateKey          : Present (valid)
 		});
 
 		it("parses realistic csptest.exe -keyset -enum_cont -fqcn -verifyc output", () => {
+const FUTURE_CERT_YEAR = new Date().getUTCFullYear() + 1;
 			const sampleCsptestOutput = `
 CSP (Type:80) v5.0.12000 KC1 Windows
 AcquireContext: OK. Setting cache for crypt...
@@ -156,7 +157,7 @@ Subject: CN="Петров Петр Петрович", SNILS=98765432100, OGRN=10
 Issuer: CN="УЦ Федерального Казначейства"
 Serial: 01D9A4B5C6D7E8F90001
 Not valid before: 01/01/2025 08:00:00
-Not valid after : 01/01/2027 08:00:00
+Not valid after : 01/01/${FUTURE_CERT_YEAR} 08:00:00
 SHA1 Hash: AABBCCDDEEFF00112233445566778899AABBCCDD
 Algorithm: 1.2.643.7.1.1.1.1
 Total: 1 containers
@@ -175,7 +176,7 @@ Total: 1 containers
 			assert.strictEqual(cert.hasPrivateKey, true);
 			assert.strictEqual(cert.containerName, "\\.\\HDIMAGE\\DoctorPetrovKey2025");
 			assert.ok(cert.validFrom.startsWith("2025-01-01"));
-			assert.ok(cert.validTo.startsWith("2027-01-01"));
+			assert.ok(cert.validTo.startsWith(`${FUTURE_CERT_YEAR}-01-01`));
 		});
 
 		it("parses multiple certificates in single store output", () => {

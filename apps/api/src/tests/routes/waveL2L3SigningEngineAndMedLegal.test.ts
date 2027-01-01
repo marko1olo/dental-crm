@@ -699,7 +699,7 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 			doctorFullName: "Докторов Алексей Иванович",
 			certificateSerialNumber: "7700AA11BB22",
 			validFromIso: "2026-01-01T00:00:00.000Z",
-			validToIso: "2027-01-01T00:00:00.000Z",
+			validToIso: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 		}).toString("base64");
 
 		await withFixtureTenant(ORG_A, async (tx) => {
@@ -743,7 +743,7 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 			doctorFullName: "Докторов Алексей Иванович",
 			certificateSerialNumber: "8800CC33DD44",
 			validFromIso: "2026-01-01T00:00:00.000Z",
-			validToIso: "2027-01-01T00:00:00.000Z",
+			validToIso: new Date(Date.now() + 365 * 86_400_000).toISOString(),
 		}).toString("base64");
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx

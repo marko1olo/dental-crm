@@ -147,15 +147,23 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Загрузка фонда кресел</span>
-							<span className="pnl-kpi-val font-mono tabular-nums">{ce.chairOccupancyRatePct}%</span>
+							{ce.chairOccupancyRatePct !== null ? (
+								<span className="pnl-kpi-val font-mono tabular-nums">{ce.chairOccupancyRatePct}%</span>
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 							<span className="pnl-kpi-sub">Отработано: {formatHoursRu(ce.totalOccupiedHours)} ч</span>
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Себестоимость часа доступности</span>
-							<span className="inline-flex items-baseline gap-1">
-								<DenteMoney kopecks={rublesToKopecks(ce.costPerAvailableChairHourRub)} size="md" align="left" className="!text-[19px] !font-extrabold" />
-								<span className="text-xs text-[var(--ink-muted)]">/ч</span>
-							</span>
+							{ce.costPerAvailableChairHourRub !== null ? (
+								<span className="inline-flex items-baseline gap-1">
+									<DenteMoney kopecks={rublesToKopecks(ce.costPerAvailableChairHourRub)} size="md" align="left" className="!text-[19px] !font-extrabold" />
+									<span className="text-xs text-[var(--ink-muted)]">/ч</span>
+								</span>
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 							<span className="pnl-kpi-sub">Все расходы / фонд часов</span>
 						</div>
 						<div className="pnl-kpi-card">
@@ -172,18 +180,26 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Выручка на кресло</span>
-							<DenteMoney kopecks={rublesToKopecks(ce.revenuePerChairRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
+							{ce.revenuePerChairRub !== null ? (
+								<DenteMoney kopecks={rublesToKopecks(ce.revenuePerChairRub)} size="md" align="left" className="!text-[19px] !font-extrabold !text-[var(--primary-text)]" />
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 							<span className="pnl-kpi-sub">Средняя выработка</span>
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Прибыль на кресло</span>
-							<DenteMoney
-								kopecks={rublesToKopecks(ce.profitPerChairRub)}
-								size="md"
-								align="left"
-								emphasize={ce.profitPerChairRub >= 0 ? "positive" : "debt"}
-								className="!text-[19px] !font-extrabold"
-							/>
+							{ce.profitPerChairRub !== null ? (
+								<DenteMoney
+									kopecks={rublesToKopecks(ce.profitPerChairRub)}
+									size="md"
+									align="left"
+									emphasize={ce.profitPerChairRub >= 0 ? "positive" : "debt"}
+									className="!text-[19px] !font-extrabold"
+								/>
+							) : (
+								<span className="pnl-kpi-val font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+							)}
 							<span className="pnl-kpi-sub">Чистый итог</span>
 						</div>
 					</div>
