@@ -97,7 +97,10 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(visibleText.includes("с пояснениями на экранах"));
 		assert.ok(visibleText.includes("Показать подсказки"));
 		assert.ok(visibleText.includes("Открыть тренажёр"));
-		assert.ok(visibleText.includes("Отметить пройденным"));
+		assert.ok(hubHtml.includes('aria-label="Отметить пройденным"'));
+		assert.ok(hubHtml.includes('data-testid="kb-sidebar-group-start_clinical"'));
+		assert.ok(hubHtml.includes('data-testid="kb-sidebar-group-assistant_system"'));
+		assert.equal(hubHtml.includes('data-testid="role-onboarding-toggle-btn"'), false);
 		assert.equal(visibleText.includes("Отметить изученным"), false);
 		assert.equal(visibleText.includes("тихое списание"), false);
 		assert.equal(visibleText.includes("Освоение программы для управления клиникой"), false);
@@ -142,15 +145,22 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.equal(emptyHtml.includes("В эфире"), false, "Empty state must not show green 'В эфире'");
 		assert.equal(emptyHtml.includes("По вертикали"), false, "Empty state must hide curtain sub-bar");
 		assert.equal(emptyHtml.includes('role="tablist"'), false, "Empty state must hide comparison mode tabs");
-		assert.ok(emptyHtml.includes("Нет снимков"));
+		assert.equal(emptyHtml.includes("Нет снимков"), false, "Empty state must not duplicate status badge in header");
 		assert.ok(emptyHtml.includes("Снимков для показа пока нет"));
 		assert.equal(emptyHtml.includes("Фотографий для показа ещё нет"), false);
-		assert.ok(emptyHtml.includes("Подойдут снимки из карты или с камеры телефона."));
+		assert.ok(emptyHtml.includes("Подойдут файлы с компьютера или съёмка с камеры телефона."));
 		assert.ok(
 			emptyHtml.includes(
-				"Добавьте снимки «до» и «после» в карту пациента, чтобы сравнить их на экране.",
+				"Добавьте кадры «до» и «после» в фотопротокол — они сразу появятся здесь для сравнения.",
 			),
 		);
+		const namedEmptyHtml = renderToStaticMarkup(
+			React.createElement(PatientPresentationStandaloneView, {
+				initialClinicName: "Клиника Дента",
+				initialPatientName: "Тестова Мария Петровна",
+			}),
+		);
+		assert.ok(namedEmptyHtml.includes("Тестова Мария Петровна"), "Header must show patient name");
 		const emptyCtaTag =
 			findButtonTags(emptyHtml).find((tag) =>
 				tag.includes('data-testid="btn-presentation-open-photo-protocol"'),
@@ -261,14 +271,16 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 				initialData: sampleRecord,
 			}),
 		);
-		assert.ok(modalHtml.includes("Проверить карту"));
+		assert.ok(modalHtml.includes("Проверить"));
 		assert.equal(modalHtml.includes("Проверка ЭМК"), false);
 		assert.ok(modalHtml.includes("5. Итоги и наблюдение"));
 		assert.ok(modalHtml.includes("Заполнено "));
 		assert.ok(modalHtml.includes("emr-a4-screen-soft-dark"));
 		assert.ok(modalHtml.includes('data-testid="btn-emr-toggle-paper-tone"'));
+		assert.ok(modalHtml.includes('data-testid="btn-emr-toggle-paper-tone-mobile"'));
 		assert.ok(modalHtml.includes('data-testid="btn-emr-mobile-print-card"'));
 		assert.ok(modalHtml.includes("emr-mobile-tab-select-wrap flex md:hidden"));
+		assert.ok(modalHtml.includes(">Обзор<"), "Mobile select must use concise 'Обзор' label to avoid ellipsis");
 		assert.ok(modalHtml.includes("Норма"));
 		assert.ok(modalHtml.includes("Сохранить и подписать"));
 		const saveBtnTag =
@@ -290,6 +302,7 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		);
 
 		assert.ok(html.includes("Готов помочь с приёмом"));
+		assert.equal(html.includes("Ассистент ДЕНТААссистент"), false, "Heading must never glue duplicate responsive spans");
 		assert.equal(html.includes("Ассистент готов к задаче"), false);
 		assert.ok(html.includes("Задайте вопрос, продиктуйте ход приёма или выберите сценарий:"));
 		assert.equal(html.includes("Начните диалог с ассистентом"), false);

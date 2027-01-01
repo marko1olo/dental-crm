@@ -77,16 +77,16 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-a4-preview-toolbar {
-  display: flex;
+  display: inline-flex;
 }
 
 @media screen {
   :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-a4-sheet.emr-a4-screen-soft-dark {
-    filter: brightness(0.84) contrast(0.96);
+    filter: brightness(0.92) contrast(1.08);
   }
 
   :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-preview-iframe-wrap.emr-a4-screen-soft-dark iframe {
-    filter: brightness(0.84) contrast(0.96);
+    filter: brightness(0.92) contrast(1.08);
   }
 }
 

@@ -35,13 +35,13 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 			<div className="flex items-center justify-between gap-2 min-w-0 sm:flex-1 sm:justify-start sm:gap-3">
 				<div className="flex items-center gap-2.5 min-w-0">
 					<div
-						className="hidden sm:flex items-center justify-center w-9 h-9 rounded-[10px] shrink-0"
+						className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] shrink-0"
 						style={{
 							backgroundColor: 'var(--primary)',
 							color: 'var(--primary-fg)',
 						}}
 					>
-						<Sparkles size={18} />
+						<Sparkles size={17} />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-2 min-w-0">
@@ -51,21 +51,14 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 							>
 								{cleanClinicName || 'Презентация улыбки'}
 							</h1>
-							{isEmpty ? (
-								<span
-									data-testid="presentation-status-badge"
-									className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0 whitespace-nowrap"
-								>
-									Нет снимков
-								</span>
-							) : (
+							{!isEmpty ? (
 								<span
 									data-testid="presentation-status-badge"
 									className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-fg)] shrink-0 whitespace-nowrap"
 								>
 									<Radio size={12} className="shrink-0" /> В эфире
 								</span>
-							)}
+							) : null}
 						</div>
 						{cleanClinicName || patientName ? (
 							<div

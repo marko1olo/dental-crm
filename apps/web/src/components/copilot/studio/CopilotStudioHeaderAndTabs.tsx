@@ -194,10 +194,9 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             <Sparkles size={16} />
           </div>
           <div className="copilot-studio-title-box min-w-0 flex-1">
-            <div className="copilot-studio-title-row flex items-center gap-1.5">
+            <div className="copilot-studio-title-row flex items-center gap-1.5 min-w-0">
               <h2 className="copilot-studio-heading text-sm font-bold tracking-tight text-[var(--ink)] whitespace-nowrap">
-                <span className="hidden md:inline">Ассистент ДЕНТА</span>
-                <span className="md:hidden">Ассистент</span>
+                Ассистент ДЕНТА
               </h2>
               <span
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] shrink-0"
@@ -209,46 +208,10 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 <span className="hidden sm:inline">{statusLabel}</span>
               </span>
             </div>
-            <div
-              className="copilot-studio-submeta flex items-center gap-1 text-[11px] md:text-xs text-[var(--muted)] min-w-0"
-              title={mobilePatientFullTitle}
-              data-testid="copilot-mobile-patient-context"
-            >
-              <span className="text-[11px] md:text-xs text-[var(--muted)] font-medium truncate md:hidden">
-                {mobilePatientSubtitle}
-              </span>
-              <span className="hidden md:inline text-xs text-[var(--muted)] font-medium whitespace-nowrap">
-                {ctxSnapshot.patientName || "Приём у кресла"}
-              </span>
-              {mobileFillPct > 0 ? (
-                <span className="md:hidden font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0">
-                  {`${mobileFillPct}%`}
-                </span>
-              ) : null}
-              {mobileCachedPct > 0 ? (
-                <span className="md:hidden font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--success-soft)] text-[var(--success)] shrink-0">
-                  {`${mobileCachedPct}%`}
-                </span>
-              ) : null}
-            </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {!hideNavigationTabs && onInteractionModeChange && (
-            <div data-testid="copilot-mobile-mode-toggle" className="md:hidden shrink-0">
-              <DenteSegmented
-                size="sm"
-                ariaLabel="Режим работы ассистента"
-                options={[
-                  { value: "agent", label: "Агент" },
-                  { value: "chat", label: "Чат" },
-                ]}
-                value={interactionMode}
-                onChange={onInteractionModeChange}
-              />
-            </div>
-          )}
           {!hideNavigationTabs && canShowMobileCompactBtn && (
             <DenteButton
               type="button"
@@ -354,6 +317,47 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
       {!hideNavigationTabs && (
         <>
+          <div
+            className="md:hidden px-2.5 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 shrink-0"
+            data-testid="copilot-mobile-patient-context"
+            title={mobilePatientFullTitle}
+          >
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+              {ctxSnapshot.activeViewLabel ? (
+                <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0 whitespace-nowrap">
+                  {ctxSnapshot.activeViewLabel}
+                </span>
+              ) : null}
+              <span className="text-xs text-[var(--muted)] font-medium truncate min-w-0">
+                {mobilePatientSubtitle}
+              </span>
+              {mobileFillPct > 0 ? (
+                <span className="font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+                  {`${mobileFillPct}%`}
+                </span>
+              ) : null}
+              {mobileCachedPct > 0 ? (
+                <span className="font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--success-soft)] text-[var(--success)] shrink-0">
+                  {`${mobileCachedPct}%`}
+                </span>
+              ) : null}
+            </div>
+            {onInteractionModeChange ? (
+              <div data-testid="copilot-mobile-mode-toggle" className="shrink-0">
+                <DenteSegmented
+                  size="sm"
+                  ariaLabel="Режим работы ассистента"
+                  options={[
+                    { value: "agent", label: "Агент" },
+                    { value: "chat", label: "Чат" },
+                  ]}
+                  value={interactionMode}
+                  onChange={onInteractionModeChange}
+                />
+              </div>
+            ) : null}
+          </div>
+
           <CopilotContextTelemetryBar
             patientName={ctxSnapshot.patientName}
             patientId={ctxSnapshot.patientId}

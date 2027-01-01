@@ -112,6 +112,33 @@ function getArticleIcon(id: KnowledgeArticleId) {
 	}
 }
 
+const KB_SIDEBAR_GROUPS: ReadonlyArray<{
+	readonly id: string;
+	readonly label: string;
+	readonly articleIds: readonly KnowledgeArticleId[];
+}> = [
+	{
+		id: "start_clinical",
+		label: "Старт и приём",
+		articleIds: ["quick_start", "schedule", "medical_record", "odontogram_plans"],
+	},
+	{
+		id: "imaging_finance",
+		label: "Снимки, касса и рост",
+		articleIds: ["imaging_cbct", "cashbox", "leads_marketing", "analytics_payroll"],
+	},
+	{
+		id: "supply_lab",
+		label: "Склад и лаборатория",
+		articleIds: ["warehouse_sanpin", "dental_lab"],
+	},
+	{
+		id: "assistant_system",
+		label: "Ассистент и система",
+		articleIds: ["ai_copilot", "lan_backup", "install_windows"],
+	},
+];
+
 export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React.memo(({
 	isOpen,
 	onClose,
@@ -247,12 +274,12 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
 							onClick={() => setMobileView("list")}
-							className="sm:hidden max-md:min-h-[44px] max-md:min-w-[44px] px-2"
+							className="sm:hidden max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-2"
 							aria-label="Все разделы"
 							title="Все разделы"
 							data-testid="kb-mobile-back-btn"
 						>
-							<span className="max-sm:sr-only">Все разделы</span>
+							Разделы
 						</DenteButton>
 					) : null}
 					<div className="hidden sm:flex items-center gap-1">
@@ -334,8 +361,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			footer={
 				<div className="flex w-full items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 					<div className="hidden sm:flex items-center gap-2 shrink-0">
-						<span>База знаний клиники</span>
-						<span>·</span>
 						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов с экранами и схемами</span>
 					</div>
 					<div className="flex flex-nowrap items-center gap-1.5 max-sm:w-full">
@@ -350,6 +375,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						>
 							Показать подсказки
 						</DenteButton>
+						<span aria-hidden="true" className="h-4 w-px bg-[var(--line)] shrink-0 sm:hidden" />
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -403,7 +429,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 
 					<div className="relative flex-1 min-h-0 flex flex-col">
-					<div className="flex-1 overflow-y-auto p-1.5 pb-6 space-y-0.5 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-2 py-2 pb-10 space-y-4 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -416,65 +442,93 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 								}}
 							/>
 						) : (
-							filteredArticles.map((article) => {
-								const isActive = activeArticle.id === article.id;
-								const Icon = getArticleIcon(article.id);
-								return (
-									<DenteButton
-										key={article.id}
-										type="button"
-										variant="ghost"
-										size="md"
-										multiline
-										fullWidth
-										onClick={() => {
-											setActiveArticleId(article.id);
-											setMobileView("detail");
-										}}
-										className={`justify-start px-2.5 py-1.5 min-h-[48px] rounded-xl transition-colors ${
-											isActive
-												? "bg-[var(--teal-soft)]/55 text-[var(--ink)]"
-												: "hover:bg-[var(--paper-soft)]"
-										}`}
-										data-testid={`kb-nav-item-${article.id}`}
-									>
-										<div className="flex w-full items-start gap-2.5 text-left min-w-0">
-											<div
-												className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-													isActive
-														? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
-														: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-												}`}
-											>
-												<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-											</div>
-
-											<div className="min-w-0 flex-1">
-												<div className="flex items-center justify-between gap-2">
-													<span
-														className={`text-xs font-semibold leading-snug ${
-															isActive ? "text-[var(--primary-text)]" : "text-[var(--ink)]"
-														}`}
-													>
-														{article.shortTitle}
-													</span>
-													<span className="text-xs text-[var(--ink-muted)] whitespace-nowrap shrink-0">
-														{article.readTimeLabel}
-													</span>
-												</div>
-												<div className="mt-0.5 text-xs text-[var(--ink-muted)] leading-normal">
-													{article.navSummary}
-												</div>
-											</div>
+							(() => {
+								const groupedIds = new Set<KnowledgeArticleId>();
+								const renderedGroups = KB_SIDEBAR_GROUPS.map((group) => {
+									const items = group.articleIds
+										.map((id) => filteredArticles.find((a) => a.id === id))
+										.filter((a): a is NonNullable<typeof a> => Boolean(a));
+									for (const item of items) groupedIds.add(item.id);
+									return { ...group, items };
+								}).filter((g) => g.items.length > 0);
+								const ungrouped = filteredArticles.filter((a) => !groupedIds.has(a.id));
+								if (ungrouped.length > 0) {
+									renderedGroups.push({
+										id: "other",
+										label: "Другие разделы",
+										articleIds: ungrouped.map((a) => a.id),
+										items: ungrouped,
+									});
+								}
+								return renderedGroups.map((group) => (
+									<div key={group.id} className="space-y-2" data-testid={`kb-sidebar-group-${group.id}`}>
+										<div className="px-2.5 text-[11px] font-semibold text-[var(--ink-muted)] tracking-wide">
+											{group.label}
 										</div>
-									</DenteButton>
-								);
-							})
+										<div className="space-y-2">
+											{group.items.map((article) => {
+												const isActive = activeArticle.id === article.id;
+												const Icon = getArticleIcon(article.id);
+												return (
+													<DenteButton
+														key={article.id}
+														type="button"
+														variant="ghost"
+														size="md"
+														multiline
+														fullWidth
+														onClick={() => {
+															setActiveArticleId(article.id);
+															setMobileView("detail");
+														}}
+														className={`justify-start px-2.5 py-2 min-h-[46px] rounded-xl transition-colors ${
+															isActive
+																? "bg-[var(--teal-soft)]/55 text-[var(--ink)]"
+																: "hover:bg-[var(--paper-soft)]"
+														}`}
+														data-testid={`kb-nav-item-${article.id}`}
+													>
+														<div className="flex w-full items-start gap-2.5 text-left min-w-0">
+															<div
+																className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+																	isActive
+																		? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
+																		: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+																}`}
+															>
+																<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+															</div>
+
+															<div className="min-w-0 flex-1">
+																<div className="flex items-center justify-between gap-2">
+																	<span
+																		className={`text-xs font-semibold leading-snug ${
+																			isActive ? "text-[var(--primary-text)]" : "text-[var(--ink)]"
+																		}`}
+																	>
+																		{article.shortTitle}
+																	</span>
+																	<span className="text-xs text-[var(--ink-muted)] whitespace-nowrap shrink-0">
+																		{article.readTimeLabel}
+																	</span>
+																</div>
+																<div className="mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
+																	{article.navSummary}
+																</div>
+															</div>
+														</div>
+													</DenteButton>
+												);
+											})}
+										</div>
+									</div>
+								));
+							})()
 						)}
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--paper-soft)] to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--paper-soft)] via-[var(--paper-soft)]/80 to-transparent"
 					/>
 					</div>
 				</aside>
@@ -493,6 +547,8 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 								forceVisible
 								frameless
 								showDismissButton={false}
+								showCollapseButton={false}
+								compactCards
 								onOpenArticle={(articleId) => {
 									setActiveArticleId(articleId);
 									setMobileView("detail");
@@ -535,7 +591,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--paper)] to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--paper)] via-[var(--paper)]/80 to-transparent"
 					/>
 				</main>
 			</div>

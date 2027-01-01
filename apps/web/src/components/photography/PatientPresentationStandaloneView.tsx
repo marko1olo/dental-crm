@@ -143,63 +143,75 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 					onBlendOpacityChange={(val) => { setBlendOpacity(val); broadcastLocalState({ blendOpacity: val }); }}
 				/>
 			) : null}
-			<main style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: state.colors.viewportBg, padding: '16px', gap: '12px' }}>
+			<main
+				className="flex-1 relative flex flex-col items-center justify-center overflow-hidden p-4 sm:p-8 gap-3"
+				style={{ backgroundColor: state.colors.viewportBg }}
+			>
 				{isEmpty ? (
 					<div
 						data-testid="presentation-empty-state"
-						className="flex flex-col items-center justify-center gap-4 p-6 sm:p-10 text-center rounded-2xl border max-w-[520px] w-full shadow-xs"
-						style={{
-							backgroundColor: state.colors.cardBg,
-							borderColor: state.colors.frameBorder,
-						}}
+						className="flex flex-col w-full max-w-[920px] h-full md:h-auto justify-between md:justify-center gap-5"
 					>
 						<div
+							aria-hidden="true"
+							className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 w-full mt-2 md:mt-0"
+						>
+							<div
+								className="h-44 sm:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-6"
+								style={{
+									backgroundColor: state.colors.cardBg,
+									borderColor: state.colors.frameBorder,
+								}}
+							>
+								<Camera size={28} style={{ color: state.colors.mutedText }} className="opacity-60" />
+								<span className="text-sm font-semibold" style={{ color: state.colors.mutedText }}>
+									До лечения
+								</span>
+							</div>
+							<div
+								className="hidden sm:flex h-72 rounded-2xl border-2 border-dashed flex-col items-center justify-center gap-2 p-6"
+								style={{
+									backgroundColor: state.colors.cardBg,
+									borderColor: state.colors.frameBorder,
+								}}
+							>
+								<Camera size={28} style={{ color: state.colors.mutedText }} className="opacity-60" />
+								<span className="text-sm font-semibold" style={{ color: state.colors.mutedText }}>
+									После лечения
+								</span>
+							</div>
+						</div>
+
+						<div
+							className="flex flex-col items-center text-center gap-3 p-5 sm:p-6 rounded-2xl border w-full max-w-[600px] mx-auto shadow-xs mt-auto md:mt-0 mb-[max(8px,env(safe-area-inset-bottom))] md:mb-0"
 							style={{
-								width: '64px',
-								height: '64px',
-								borderRadius: '50%',
-								backgroundColor: 'var(--teal-soft)',
-								color: 'var(--primary-text)',
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'center',
+								backgroundColor: state.colors.cardBg,
+								borderColor: state.colors.frameBorder,
 							}}
 						>
-							<Camera size={30} />
-						</div>
-						<div
-							aria-hidden="true"
-							className="hidden sm:grid grid-cols-2 gap-3 w-full max-w-[360px]"
-						>
-							<div className="h-24 rounded-xl bg-[var(--paper-soft)] flex items-end justify-start p-3">
-								<span className="text-xs font-medium text-[var(--ink-muted)]">До</span>
+							<div className="space-y-1">
+								<h2 className="text-lg font-bold m-0 leading-snug" style={{ color: state.colors.text }}>
+									Снимков для показа пока нет
+								</h2>
+								<p className="text-sm m-0 leading-relaxed" style={{ color: state.colors.mutedText }}>
+									Добавьте кадры «до» и «после» в фотопротокол — они сразу появятся здесь для сравнения.
+								</p>
 							</div>
-							<div className="h-24 rounded-xl bg-[var(--teal-soft)]/55 flex items-end justify-start p-3">
-								<span className="text-xs font-medium text-[var(--primary-text)]">После</span>
-							</div>
-						</div>
-						<div className="space-y-1.5">
-							<h2 className="text-lg font-bold m-0 leading-snug" style={{ color: state.colors.text }}>
-								Снимков для показа пока нет
-							</h2>
-							<p className="text-sm m-0 leading-relaxed" style={{ color: state.colors.mutedText }}>
-								Добавьте снимки «до» и «после» в карту пациента, чтобы сравнить их на экране.
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								onClick={onOpenPhotoProtocol}
+								leftIcon={<Upload size={16} className="shrink-0" />}
+								className="max-md:w-full max-md:min-h-[48px] max-md:h-12 mt-1"
+								data-testid="btn-presentation-open-photo-protocol"
+							>
+								Открыть фотопротокол
+							</DenteButton>
+							<p className="text-xs m-0" style={{ color: state.colors.mutedText }}>
+								Подойдут файлы с компьютера или съёмка с камеры телефона.
 							</p>
 						</div>
-						<DenteButton
-							type="button"
-							variant="primary"
-							size="md"
-							onClick={onOpenPhotoProtocol}
-							leftIcon={<Upload size={16} className="shrink-0" />}
-							className="max-md:w-full max-md:min-h-[44px] max-md:h-11 mt-1"
-							data-testid="btn-presentation-open-photo-protocol"
-						>
-							Открыть фотопротокол
-						</DenteButton>
-						<p className="text-xs m-0" style={{ color: state.colors.mutedText }}>
-							Подойдут снимки из карты или с камеры телефона.
-						</p>
 					</div>
 				) : (
 					<>

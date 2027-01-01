@@ -57,10 +57,10 @@ import { RecordDiariesTab } from "./record/tabs/RecordDiariesTab";
 import { RecordEpicrisisTab } from "./record/tabs/RecordEpicrisisTab";
 import "./emrStudioStyles.css";
 
-const RECORD_TABS: Array<{ id: RecordTabType; label: string; icon: React.FC<{ className?: string }> }> = [
-	{ id: "overview", label: "Обзор и печать", icon: FileText }, { id: "passport", label: "1. Паспортная часть", icon: User },
-	{ id: "anamnesis", label: "2. Жалобы и анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
-	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Итоги и наблюдение", icon: Award },
+const RECORD_TABS: Array<{ id: RecordTabType; label: string; mobileLabel: string; icon: React.FC<{ className?: string }> }> = [
+	{ id: "overview", label: "Обзор и печать", mobileLabel: "Обзор", icon: FileText }, { id: "passport", label: "1. Паспортная часть", mobileLabel: "1. Паспорт", icon: User },
+	{ id: "anamnesis", label: "2. Жалобы и анамнез", mobileLabel: "2. Анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", mobileLabel: "3. Формула", icon: Activity },
+	{ id: "diaries", label: "4. Дневники визитов", mobileLabel: "4. Дневники", icon: Calendar }, { id: "epicrisis", label: "5. Итоги и наблюдение", mobileLabel: "5. Итоги", icon: Award },
 ];
 
 export function parseOptionalFdiTooth(raw: string | number | null | undefined): number | null {
@@ -453,8 +453,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									<span>{backLabel || "Назад"}</span>
 								</DenteButton>
 							)}
-							<div className="w-full max-w-full flex-1 min-w-0 flex flex-col gap-0.5">
-								<div className="flex items-center gap-2 flex-wrap min-w-0">
+							<div className="w-full max-w-full flex-1 min-w-0 flex flex-col gap-1">
+								<div className="flex items-center gap-x-2.5 gap-y-1.5 flex-wrap min-w-0">
 									<h2 className="emr-studio-title truncate">
 										{formData.passport.medicalCardNumber.trim()
 											? `Медицинская карта приёма № ${formData.passport.medicalCardNumber.trim()}`
@@ -583,7 +583,28 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								</DenteButton>
 							);
 						})}
-						<div className="ml-auto shrink-0 flex items-center">
+						<div className="ml-auto shrink-0 flex items-center gap-1.5">
+							{activeTab === "overview" ? (
+								<div className="emr-studio-a4-preview-toolbar items-center shrink-0">
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={() => setIsPaperDimmedInDark((prev) => !prev)}
+										leftIcon={
+											isPaperDimmedInDark ? (
+												<Sun className="w-3.5 h-3.5 shrink-0" />
+											) : (
+												<Moon className="w-3.5 h-3.5 shrink-0" />
+											)
+										}
+										className="h-7 min-h-0 px-2.5 rounded-full text-xs whitespace-nowrap"
+										data-testid="btn-emr-toggle-paper-tone"
+									>
+										{isPaperDimmedInDark ? "Светлый бланк" : "Мягкий бланк"}
+									</DenteButton>
+								</div>
+							) : null}
 							<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
 						</div>
 					</nav>
@@ -603,12 +624,33 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										}}
 										options={RECORD_TABS.map((t) => ({
 											value: t.id,
-											label: t.id === "diaries" ? `${t.label} (${formData.visitDiaries.length})` : t.label,
+											label: t.id === "diaries" ? `${t.mobileLabel} (${formData.visitDiaries.length})` : t.mobileLabel,
 										}))}
 									/>
 								</div>
 								<div className="flex items-center gap-1.5 shrink-0">
 									<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
+									{activeTab === "overview" ? (
+										<div className="emr-studio-a4-preview-toolbar items-center shrink-0">
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => setIsPaperDimmedInDark((prev) => !prev)}
+												data-testid="btn-emr-toggle-paper-tone-mobile"
+												title={isPaperDimmedInDark ? "Светлый бланк" : "Мягкий бланк"}
+												aria-label={isPaperDimmedInDark ? "Включить светлый бланк" : "Включить мягкий бланк"}
+												className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0"
+												leftIcon={
+													isPaperDimmedInDark ? (
+														<Sun className="w-4 h-4 shrink-0 text-current" />
+													) : (
+														<Moon className="w-4 h-4 shrink-0 text-current" />
+													)
+												}
+											/>
+										</div>
+									) : null}
 									<DenteButton
 										type="button"
 										variant="secondary"
@@ -617,7 +659,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										data-testid="btn-emr-mobile-print-card"
 										title="Печать A4"
 										aria-label="Печать A4"
-										className="w-11 h-11 min-w-[44px] min-h-[44px] p-0 shrink-0"
+										className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0"
 										leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}
 									/>
 								</div>
@@ -672,25 +714,6 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							)}
 							{activeTab === "overview" && (
 								<div className="emr-studio-preview-container flex flex-col items-center gap-2">
-									<div className="emr-studio-a4-preview-toolbar items-center justify-end w-full max-w-[820px] gap-2">
-										<DenteButton
-											type="button"
-											variant="secondary"
-											size="sm"
-											onClick={() => setIsPaperDimmedInDark((prev) => !prev)}
-											leftIcon={
-												isPaperDimmedInDark ? (
-													<Sun className="w-3.5 h-3.5 shrink-0" />
-												) : (
-													<Moon className="w-3.5 h-3.5 shrink-0" />
-												)
-											}
-											className="text-xs max-md:min-h-[44px]"
-											data-testid="btn-emr-toggle-paper-tone"
-										>
-											{isPaperDimmedInDark ? "Светлый бланк" : "Мягкий бланк"}
-										</DenteButton>
-									</div>
 									<div
 										className={`emr-studio-a4-sheet emr-studio-preview-inline print-paper-sheet pro-a4-physical-sheet${isPaperDimmedInDark ? " emr-a4-screen-soft-dark" : ""}`}
 										data-paper-sheet="true"

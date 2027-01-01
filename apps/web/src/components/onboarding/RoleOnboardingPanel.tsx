@@ -51,6 +51,8 @@ export interface RoleOnboardingPanelProps {
 	readonly forceVisible?: boolean | undefined;
 	readonly frameless?: boolean | undefined;
 	readonly showDismissButton?: boolean | undefined;
+	readonly showCollapseButton?: boolean | undefined;
+	readonly compactCards?: boolean | undefined;
 	readonly onOpenStep?: ((step: RoleOnboardingStep) => void) | undefined;
 	readonly onOpenArticle?: ((articleId: RoleOnboardingStep["articleId"]) => void) | undefined;
 	readonly onDismiss?: (() => void) | undefined;
@@ -65,6 +67,8 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	forceVisible = false,
 	frameless = false,
 	showDismissButton = true,
+	showCollapseButton = true,
+	compactCards = false,
 	onOpenStep,
 	onOpenArticle,
 	onDismiss,
@@ -169,31 +173,35 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 						</h3>
 					</div>
 
-					<div className="flex items-center gap-1 shrink-0">
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setCollapsed((prev) => !prev)}
-							className="max-md:min-h-[44px]"
-							data-testid="role-onboarding-toggle-btn"
-						>
-							{collapsed ? "Развернуть" : "Свернуть"}
-						</DenteButton>
-						{showDismissButton ? (
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={handleDismiss}
-								aria-label="Скрыть чеклист освоения"
-								title="Скрыть чеклист (можно вернуть в справке)"
-								className="max-md:min-h-[44px] max-md:min-w-[44px]"
-								data-testid="role-onboarding-dismiss-btn"
-								leftIcon={<X className="w-4 h-4 shrink-0" />}
-							/>
-						) : null}
-					</div>
+					{showCollapseButton || showDismissButton ? (
+						<div className="flex items-center gap-1 shrink-0">
+							{showCollapseButton ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setCollapsed((prev) => !prev)}
+									className="max-md:min-h-[44px]"
+									data-testid="role-onboarding-toggle-btn"
+								>
+									{collapsed ? "Развернуть" : "Свернуть"}
+								</DenteButton>
+							) : null}
+							{showDismissButton ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={handleDismiss}
+									aria-label="Скрыть чеклист освоения"
+									title="Скрыть чеклист (можно вернуть в справке)"
+									className="max-md:min-h-[44px] max-md:min-w-[44px]"
+									data-testid="role-onboarding-dismiss-btn"
+									leftIcon={<X className="w-4 h-4 shrink-0" />}
+								/>
+							) : null}
+						</div>
+					) : null}
 				</div>
 
 				<div className="flex flex-wrap items-center gap-2">
@@ -229,7 +237,9 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 								data-testid={`role-onboarding-step-${step.id}`}
 								data-completed={isDone ? "true" : "false"}
 								className={[
-									"rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors",
+									compactCards
+										? "rounded-xl p-2.5 flex flex-col justify-between gap-2 min-w-0 transition-colors"
+										: "rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors",
 									isDone
 										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"
 										: isActiveStep
@@ -261,57 +271,99 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 									</div>
 								</div>
 
-								<div className="flex flex-col gap-1">
-									{isActiveStep ? (
-										<DenteButton
-											type="button"
-											variant="primary"
-											size="sm"
-											onClick={() => handleShowOnScreen(step)}
-											leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
-											className="w-full justify-center max-md:min-h-[44px] max-md:h-11"
-											data-testid={`role-onboarding-open-${step.id}`}
-										>
-											Начать шаг
-										</DenteButton>
-									) : (
+								{compactCards ? (
+									<div className="flex items-center gap-2">
+										{isActiveStep ? (
+											<DenteButton
+												type="button"
+												variant="primary"
+												size="sm"
+												onClick={() => handleShowOnScreen(step)}
+												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												className="flex-1 min-w-0 justify-center max-md:min-h-[44px] max-md:h-11"
+												data-testid={`role-onboarding-open-${step.id}`}
+											>
+												Начать шаг
+											</DenteButton>
+										) : (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => handleShowOnScreen(step)}
+												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												className="flex-1 min-w-0 justify-center max-md:min-h-[44px] max-md:h-11"
+												data-testid={`role-onboarding-open-${step.id}`}
+											>
+												Открыть шаг
+											</DenteButton>
+										)}
 										<DenteButton
 											type="button"
 											variant="secondary"
 											size="sm"
-											onClick={() => handleShowOnScreen(step)}
-											leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
-											className="w-fit max-md:w-full max-md:justify-center max-md:min-h-[44px] max-md:h-11"
-											data-testid={`role-onboarding-open-${step.id}`}
-										>
-											Показать на экране
-										</DenteButton>
-									)}
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => handleOpenArticle(step)}
-											leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-											className="text-[var(--primary-text)] px-2 max-md:min-h-[44px]"
-											data-testid={`role-onboarding-help-${step.id}`}
-										>
-											Открыть разбор
-										</DenteButton>
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
 											onClick={() => handleToggleKnown(step.id)}
-											leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
-											className={`px-2 max-md:min-h-[44px] ${isDone ? "text-[var(--success)]" : "text-[var(--ink-muted)]"}`}
+											leftIcon={<Check className={`w-4 h-4 shrink-0 ${isDone ? "text-[var(--success)]" : "text-current"}`} />}
+											aria-pressed={isDone}
+											aria-label={isDone ? "Изучено" : "Отметить пройденным"}
+											title={isDone ? "Пройдено — нажмите, чтобы снять отметку" : "Отметить пройденным"}
+											className="w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 											data-testid={`role-onboarding-known-${step.id}`}
-										>
-											{isDone ? "Изучено" : "Отметить пройденным"}
-										</DenteButton>
+										/>
 									</div>
-								</div>
+								) : (
+									<div className="flex flex-col gap-1">
+										{isActiveStep ? (
+											<DenteButton
+												type="button"
+												variant="primary"
+												size="sm"
+												onClick={() => handleShowOnScreen(step)}
+												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												className="w-full justify-center max-md:min-h-[44px] max-md:h-11"
+												data-testid={`role-onboarding-open-${step.id}`}
+											>
+												Начать шаг
+											</DenteButton>
+										) : (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => handleShowOnScreen(step)}
+												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												className="w-fit max-md:w-full max-md:justify-center max-md:min-h-[44px] max-md:h-11"
+												data-testid={`role-onboarding-open-${step.id}`}
+											>
+												Показать на экране
+											</DenteButton>
+										)}
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => handleOpenArticle(step)}
+												leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
+												className="text-[var(--primary-text)] px-2 max-md:min-h-[44px]"
+												data-testid={`role-onboarding-help-${step.id}`}
+											>
+												Открыть разбор
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => handleToggleKnown(step.id)}
+												leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
+												className={`px-2 max-md:min-h-[44px] ${isDone ? "text-[var(--success)]" : "text-[var(--ink-muted)]"}`}
+												data-testid={`role-onboarding-known-${step.id}`}
+											>
+												{isDone ? "Изучено" : "Отметить пройденным"}
+											</DenteButton>
+										</div>
+									</div>
+								)}
 							</li>
 						);
 					})}

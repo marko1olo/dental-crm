@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { generateUuidV7 } from '@dental/shared';
+import { generateUuidV7, isValidUuid } from '@dental/shared';
 import {
 	DENTE_PATIENT_DISPLAY_CHANNEL,
 	DENTE_PRESENTATION_SYNC_CHANNEL,
@@ -17,8 +17,22 @@ import {
 import { clamp } from '../photoProtocolMath';
 import { PatientPresentationStandaloneViewProps } from '../PatientPresentationStandaloneView';
 import { logger } from '../../../utils/logger';
+import { unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
+import { denteClinicalReadHeaders } from '../../../lib/denteRequestHeaders';
+import { resolveApiUrl } from '../../../lib/resolveApiUrl';
+import { useAppStore } from '../../../store/appStore';
 import type { PatientShowcasePayload } from '../../../features/treatment-plans/showcase/types';
 import { PatientPresentationState, PresentationColors } from './types';
+
+function readUrlParam(key: string): string | null {
+	if (typeof window === 'undefined') return null;
+	const searchParams = new URLSearchParams(window.location.search || '');
+	const rawHash = window.location.hash || '';
+	const hashQuery = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?') + 1) : '';
+	const hashParams = new URLSearchParams(hashQuery);
+	const val = hashParams.get(key) || searchParams.get(key);
+	return val && val.trim().length > 0 ? val.trim() : null;
+}
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
@@ -68,7 +82,17 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 	const [beforeShade, setBeforeShade] = useState(props.initialBeforeShade);
 	const [afterShade, setAfterShade] = useState(props.initialAfterShade);
 	const [clinicName, setClinicName] = useState(props.initialClinicName?.trim() || '');
-	const [patientName, setPatientName] = useState(props.initialPatientName || '');
+	const [patientName, setPatientName] = useState(() => {
+		if (props.initialPatientName?.trim()) return props.initialPatientName.trim();
+		const fromUrl = readUrlParam('patientName');
+		if (fromUrl) return fromUrl;
+		const patientId = readUrlParam('patientId');
+		if (patientId) {
+			const match = useAppStore.getState().dashboard?.patients?.find((p) => p.id === patientId);
+			if (match?.fullName?.trim()) return match.fullName.trim();
+		}
+		return '';
+	});
 	const [clinicalStages, setClinicalStages] = useState<readonly PresentationClinicalStage[]>(props.initialClinicalStages ?? []);
 	const [showcasePayload, setShowcasePayload] = useState<PatientShowcasePayload | undefined>(props.initialShowcasePayload);
 	const [mode, setMode] = useState<PresentationComparisonMode>(props.initialMode || 'split');
@@ -90,6 +114,46 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 		root.setAttribute('data-theme', theme);
 		root.style.colorScheme = theme;
 	}, [theme]);
+
+	useEffect(() => {
+		if (patientName.trim().length > 0) return;
+		const patientId = readUrlParam('patientId');
+		if (!patientId || !isValidUuid(patientId)) return;
+		const storeMatch = useAppStore.getState().dashboard?.patients?.find((p) => p.id === patientId);
+		if (storeMatch?.fullName?.trim()) {
+			setPatientName(storeMatch.fullName.trim());
+			return;
+		}
+		const controller = new AbortController();
+		void fetch(resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}`), {
+			method: 'GET',
+			credentials: 'include',
+			headers: denteClinicalReadHeaders({ Accept: 'application/json' }),
+			signal: controller.signal,
+		})
+			.then(async (res) => {
+				if (!res.ok) {
+					logger.debug('[usePresentationState] Patient lookup returned non-OK', { status: res.status });
+					return;
+				}
+				const payload: unknown = unwrapApiEnvelope(await res.json());
+				if (controller.signal.aborted || !isObjectRecord(payload)) return;
+				const rawName =
+					typeof payload.fullName === 'string'
+						? payload.fullName
+						: typeof payload.full_name === 'string'
+							? payload.full_name
+							: '';
+				if (rawName.trim().length > 0) {
+					setPatientName(rawName.trim());
+				}
+			})
+			.catch((err: unknown) => {
+				if (err instanceof DOMException && err.name === 'AbortError') return;
+				logger.warn('[usePresentationState] Failed to resolve patient name for presentation header', err);
+			});
+		return () => controller.abort();
+	}, [patientName]);
 
 	const channelsRef = useRef<BroadcastChannel[]>([]);
 	const senderIdRef = useRef<string>(`disp-${generateUuidV7()}`);

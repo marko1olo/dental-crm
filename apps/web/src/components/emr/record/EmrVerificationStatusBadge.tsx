@@ -23,7 +23,7 @@ function resolveStatusLabel(status: string | undefined, isLocked: boolean | unde
 	if (status === "rejected") return "Нужна доработка";
 	if (status === "review" || status === "pending") return "На проверке";
 	if (isLocked) return "Зафиксирована";
-	return "Проверить карту";
+	return "Проверить";
 }
 
 export const EmrVerificationStatusBadge: React.FC<EmrVerificationStatusBadgeProps> = React.memo(
