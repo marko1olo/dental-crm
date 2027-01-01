@@ -561,10 +561,21 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(missingRisk.statusCode, 404);
 		assert.equal(missingRisk.json().error, "PatientNotFound");
 
-		const badRecl = await app.inject({
+		const doctorReclDenied = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_ACTIVE_ID}/reclamations`,
 			headers: staffHeaders(),
+			payload: { complicationDetails: "Скол пломбы", toothNumber: 99 },
+		});
+		assert.equal(doctorReclDenied.statusCode, 403);
+
+		const badRecl = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ACTIVE_ID}/reclamations`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": receptionistStaffToken,
+			},
 			payload: { complicationDetails: "Скол пломбы", toothNumber: 99 },
 		});
 		assert.equal(badRecl.statusCode, 400);

@@ -250,7 +250,7 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 						className="max-md:w-full"
 						data-testid="btn-save-clinical-autonomy"
 					>
-						{isSaving ? "Сохранение..." : "Сохранить"}
+						{isSaving ? "Сохраняем" : "Сохранить"}
 					</DenteButton>
 				</div>
 

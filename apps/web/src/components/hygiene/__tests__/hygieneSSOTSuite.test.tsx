@@ -267,6 +267,30 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.ok(html.includes("javascript:alert(1)"));
 			assert.ok(html.includes("Иванов "));
 			assert.ok(html.includes("Мягкая щетка "));
+			assert.equal(html.includes("DENTE Clinic"), false, "Must not hardcode DENTE Clinic brand");
+			assert.equal(html.includes("DENTE Dental CRM"), false, "Must not hardcode DENTE Dental CRM brand");
+			assert.ok(html.includes("Стоматологическая клиника"), "Empty clinicName must fall back to neutral label");
+
+			const brandedHtml = buildHygieneHomeCareMemoHtml({
+				patientName: "Анна",
+				doctorName: "Врач",
+				clinicName: 'Клиника "Север" <script>x</script>',
+				ohiS: OHI_S_PRESETS[0]!,
+				carePlan: HOME_CARE_PLANS[0]!,
+			});
+			assert.equal(brandedHtml.includes("<script>x</script>"), false);
+			assert.ok(brandedHtml.includes("Клиника &quot;Север&quot; &lt;script&gt;x&lt;/script&gt;"));
+			assert.equal(brandedHtml.includes("DENTE Clinic"), false);
+			assert.ok(html.includes("через 6 месяцев."));
+
+			const perioMemoHtml = buildHygieneHomeCareMemoHtml({
+				patientName: "Анна",
+				doctorName: "Врач",
+				ohiS: OHI_S_PRESETS[0]!,
+				carePlan: HOME_CARE_PLANS[1]!,
+			});
+			assert.ok(perioMemoHtml.includes("через 3 месяца."));
+			assert.equal(perioMemoHtml.includes("через 3 месяцев"), false);
 		});
 	});
 

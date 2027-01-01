@@ -40,7 +40,7 @@ export function MobilePatientTopBar({
 					data-testid="mobile-save-patient-btn"
 					leftIcon={<Check size={14} />}
 				>
-					<span>{patientCoreSaveState === "saving" ? "Сохранение..." : "Сохранить"}</span>
+					<span>{patientCoreSaveState === "saving" ? "Сохраняем" : "Сохранить"}</span>
 				</DenteButton>
 			)}
 		</header>

@@ -103,7 +103,7 @@ export const ProfilePasswordSection: React.FC = () => {
 						disabled={passwordLoading}
 						leftIcon={<KeyRound size={16} />}
 					>
-						{passwordLoading ? "Сохранение..." : "Обновить пароль"}
+						{passwordLoading ? "Сохраняем" : "Обновить пароль"}
 					</DenteButton>
 				</div>
 			</form>

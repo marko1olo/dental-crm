@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx
  * Каноническое модальное окно запуска пакетного цикла стерилизации (Мандаты 8b, 8e, 8n, 8x, Apple HIG).
- * - Живой клинический язык: «Запуск цикла стерилизации», «Основной автоклав клиники».
+ * - Живой клинический язык: «Запуск цикла стерилизации», реальный автоклав из реестра оборудования.
  * - Программы: 134°C / 2.1 бар / 5 мин (Класс B), 121°C / 1.15 бар / 20 мин, Прион 134°C / 2.1 бар / 18 мин.
  * - Быстрые пресеты [4, 8, 12, 16, 24] пакетов, индикатор 4/5 класса.
  * - Отметка проб очистки (азопирамовая и фенолфталеиновая) без навязанных дефолтов.
@@ -37,7 +37,7 @@ export interface SterilizationBatchCycleModalProps {
 	readonly onCycleCreated?: ((result?: unknown) => void) | undefined;
 	readonly defaultAutoclaveName?: string;
 	readonly defaultOperatorName?: string;
-	readonly defaultBatchSize?: number;
+	readonly defaultBatchSize?: number | undefined;
 	readonly clinicDevices?: readonly { id: string; code?: string | undefined; brandModelRu: string }[] | undefined;
 	readonly organizationId?: string;
 }
@@ -63,7 +63,7 @@ function formatPackagesLabelRu(count: number): string {
 export function SterilizationBatchCycleModal({
 	isOpen, onClose, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated,
 	defaultAutoclaveName = "",
-	defaultOperatorName, defaultBatchSize = 8, clinicDevices,
+	defaultOperatorName, defaultBatchSize, clinicDevices,
 	operatorName: propOperatorName, initialTab: _initialTab, isDemo,
 }: SterilizationBatchCycleModalProps) {
 	const isDemoMode = isDemoShowcaseMode(isDemo);
@@ -99,7 +99,11 @@ export function SterilizationBatchCycleModal({
 	);
 	const [autoclaveId, setAutoclaveId] = useState(firstClinicDevice?.id ?? "");
 	const [regime, setRegime] = useState<"standard_134" | "delicate_121" | "prion_134" | "quick_134">("standard_134");
-	const [packagesCount, setPackagesCount] = useState<number>(defaultBatchSize);
+	const initialBatchSize =
+		defaultBatchSize !== undefined && Number.isFinite(defaultBatchSize)
+			? Math.max(0, Math.min(60, Math.round(defaultBatchSize)))
+			: null;
+	const [packagesCount, setPackagesCount] = useState<number | null>(initialBatchSize);
 	const [operatorName, setOperatorName] = useState(resolvedOperator);
 
 	useEffect(() => {
@@ -136,7 +140,7 @@ export function SterilizationBatchCycleModal({
 			setFeedbackToast(null);
 			setSelectedTemplateId("");
 			setItemsDescription("");
-			setPackagesCount(defaultBatchSize);
+			setPackagesCount(initialBatchSize);
 			setIndicatorStatus("unchecked");
 			setIndicatorClass("5");
 			setRegime("standard_134");
@@ -144,14 +148,20 @@ export function SterilizationBatchCycleModal({
 			setDeviceName(clinicDevices?.[0]?.brandModelRu || defaultAutoclaveName);
 			setOperatorName(resolvedOperator);
 		}
-	}, [isOpen, defaultBatchSize, defaultAutoclaveName, clinicDevices, resolvedOperator]);
+	}, [isOpen, initialBatchSize, defaultAutoclaveName, clinicDevices, resolvedOperator]);
 
 	const isStandard = regime === "standard_134";
 	const isDelicate = regime === "delicate_121";
 	const isPrion = regime === "prion_134";
 
-	const handleManualPackagesCountChange = useCallback((nextCount: number) => {
-		const normalized = Math.max(1, Math.min(60, Math.round(nextCount) || 1));
+	const handleManualPackagesCountChange = useCallback((nextCount: number | null) => {
+		if (nextCount === null) {
+			setPackagesCount(null);
+			setSelectedTemplateId("");
+			return;
+		}
+		if (!Number.isFinite(nextCount)) return;
+		const normalized = Math.max(1, Math.min(60, Math.round(nextCount)));
 		setPackagesCount(normalized);
 		setSelectedTemplateId((prevId) => {
 			if (!prevId) return "";
@@ -177,15 +187,14 @@ export function SterilizationBatchCycleModal({
 					? " | Индикатор: норма"
 					: "";
 		const effectiveItemsDescription =
-			`${itemsDescription || `Партия стерилизации (${formatPackagesLabelRu(packagesCount)})`}${indicatorSuffix}`.trim();
+			`${itemsDescription || (packagesCount !== null ? `Партия стерилизации (${formatPackagesLabelRu(packagesCount)})` : "Партия стерилизации")}${indicatorSuffix}`.trim();
 		const explicitPassedIndicator =
 			indicatorStatus === "passed" ? true : indicatorStatus === "failed" ? false : undefined;
 		const trimmedAutoclaveId = autoclaveId.trim();
 		const trimmedDeviceName = deviceName.trim();
 		const apiPayload = {
 			regime,
-			packagesCount,
-			batchSize: packagesCount,
+			...(packagesCount !== null ? { packagesCount, batchSize: packagesCount } : {}),
 			...(trimmedDeviceName ? { deviceName: trimmedDeviceName } : {}),
 			...(trimmedAutoclaveId ? { autoclaveId: trimmedAutoclaveId } : {}),
 			cycleName: isPrion ? "Антиприонный цикл 134°C (18 мин)" : isStandard ? "Стандартный цикл 134°C (5 мин)" : isDelicate ? "Деликатный цикл 121°C (20 мин)" : "Экспресс цикл 134°C",
@@ -216,14 +225,22 @@ export function SterilizationBatchCycleModal({
 			await createSterilizationQuickNormApi(apiPayload, { idempotencyKey });
 			setFeedbackToast(
 				indicatorStatus === "unchecked"
-					? `Черновик цикла сохранён (${formatPackagesLabelRu(packagesCount)}) — подтвердите параметры и индикатор в журнале`
-					: `Цикл стерилизации сохранён: ${formatPackagesLabelRu(packagesCount)} списано со склада`,
+					? packagesCount !== null
+						? `Черновик цикла сохранён (${formatPackagesLabelRu(packagesCount)}) — подтвердите параметры и индикатор в журнале`
+						: "Черновик цикла сохранён — укажите параметры, число наборов и индикатор в журнале"
+					: packagesCount !== null && packagesCount > 0
+						? `Цикл стерилизации сохранён: ${formatPackagesLabelRu(packagesCount)} списано со склада`
+						: "Цикл стерилизации сохранён в журнал",
 			);
 			scheduleClose();
 		} catch (err) {
 			clientLogger.error("[SanPiN] Error on cycle submission:", err);
 			if (isDemoMode) {
-				setFeedbackToast(`Цикл стерилизации показан в демо-режиме: ${formatPackagesLabelRu(packagesCount)}`);
+				setFeedbackToast(
+					packagesCount !== null
+						? `Цикл стерилизации показан в демо-режиме: ${formatPackagesLabelRu(packagesCount)}`
+						: "Цикл стерилизации показан в демо-режиме",
+				);
 				scheduleClose();
 			} else {
 				showToast(err instanceof Error ? err.message : "Не удалось сохранить цикл стерилизации", "error");
@@ -244,7 +261,9 @@ export function SterilizationBatchCycleModal({
 							? `${dev.code} • ${dev.brandModelRu}`
 							: dev.brandModelRu || dev.code || "Автоклав",
 				}))
-			: [{ value: "", label: "Не выбран (добавьте в разделе «Оборудование»)" }];
+			: defaultAutoclaveName.trim()
+				? [{ value: "", label: defaultAutoclaveName.trim() }]
+				: [{ value: "", label: "Не выбран (добавьте в разделе «Оборудование»)" }];
 
 	return (
 		<ResponsiveModalSurface
@@ -311,7 +330,7 @@ export function SterilizationBatchCycleModal({
 					) : (
 						<>
 							<div className="flex flex-col gap-0.5 min-w-0">
-						<span className="font-semibold text-[var(--ink)]">Клинический шаблон партии</span>
+						<span className="font-semibold text-[var(--ink)]">Шаблон партии (необязательно)</span>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-2">
 							{CLINICAL_BATCH_TEMPLATES.map((tpl) => (
 								<DenteCard
@@ -374,29 +393,37 @@ export function SterilizationBatchCycleModal({
 						</div>
 					</div>
 					<div className="flex flex-col gap-1.5">
-						<div className="flex items-center justify-between"><span className="font-semibold text-[var(--ink)]">Количество наборов в партии</span><span className="text-xs font-semibold text-[var(--primary-text)]">{formatPackagesLabelRu(packagesCount)}</span></div>
+						<div className="flex items-center justify-between"><span className="font-semibold text-[var(--ink)]">Количество наборов в партии</span><span className="text-xs font-semibold text-[var(--primary-text)]">{packagesCount !== null ? formatPackagesLabelRu(packagesCount) : "Не указано"}</span></div>
 						<div className="flex items-center gap-2 flex-wrap">
 							<DenteSegmented
 								size="md"
 								ariaLabel="Количество пакетов в партии"
 								className="max-md:[&_button]:min-h-[44px]"
-								value={String(packagesCount)}
+								value={packagesCount !== null ? String(packagesCount) : ""}
 								onChange={(val) => handleManualPackagesCountChange(Number(val))}
 								options={PRESET_BATCH_SIZES.map((size) => ({
 									value: String(size),
 									label: String(size),
 								}))}
 							/>
-							{!PRESET_BATCH_SIZES.includes(packagesCount as (typeof PRESET_BATCH_SIZES)[number]) && (
+							{(packagesCount === null || !PRESET_BATCH_SIZES.includes(packagesCount as (typeof PRESET_BATCH_SIZES)[number])) && (
 								<DenteInput
 									id="packages-count-input"
 									type="number"
 									min={1}
 									max={60}
-									value={packagesCount}
-									onChange={(e) => handleManualPackagesCountChange(Number(e.target.value))}
+									value={packagesCount ?? ""}
+									placeholder="Число"
+									onChange={(e) => {
+										const raw = e.target.value.trim();
+										if (!raw) {
+											handleManualPackagesCountChange(null);
+											return;
+										}
+										handleManualPackagesCountChange(Number(raw));
+									}}
 									aria-label="Точное количество пакетов"
-									containerClassName="w-20"
+									containerClassName="w-24"
 									className="text-center font-semibold"
 								/>
 							)}

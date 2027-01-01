@@ -24,7 +24,13 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			assert.ok(html.includes("Запуск цикла стерилизации"));
 			assert.ok(html.includes("Сохранить цикл"));
 			assert.equal(html.includes("Запустить цикл стерилизации смены"), false, "Нельзя дублировать кнопку запуска цикла");
-			assert.ok(html.includes("Основной автоклав клиники"));
+			assert.equal(html.includes("Основной автоклав клиники"), false, "Must not render phantom default autoclave name");
+			assert.ok(html.includes("Не выбран (добавьте в разделе «Оборудование»)"), "Day-1 empty state must prompt adding device in equipment settings");
+			assert.ok(html.includes("Шаблон партии (необязательно)"), "Batch templates must be labeled optional");
+			assert.ok(html.includes("Не указано"), "Empty cycle must not prefill fixed batch size");
+			assert.ok(html.includes('id="packages-count-input"'), "Empty cycle must show manual batch size input");
+			assert.ok(/id="packages-count-input"[^>]*value=""/i.test(html), "Manual batch size input must start empty");
+			assert.equal(/aria-checked="true"[^>]*>8</i.test(html), false, "Preset 8 must not be pre-selected");
 			assert.ok(html.includes("134°C • Стандартная"));
 			assert.ok(html.includes("121°C • Бережная"));
 			assert.ok(html.includes("Норма"));
@@ -38,6 +44,20 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			assert.ok(html.includes("z-50"), "Must use canonical backdrop z-50");
 			assert.equal(html.includes("z-[1100]"), false, "Must not use out-of-scale z-[1100]");
 			assert.equal(REAL_HTML_DISABLED_BTN_REGEX.test(html), false, "Никаких disabled на кнопках (Мандат 8e)");
+		});
+
+		it("рендерит реальный автоклав и явный defaultBatchSize при переданных clinicDevices", () => {
+			const html = renderToStaticMarkup(
+				<SterilizationBatchCycleModal
+					isOpen={true}
+					onClose={() => {}}
+					defaultBatchSize={12}
+					clinicDevices={[{ id: "dev-1", code: "АК-1", brandModelRu: "Автоклав класса B" }]}
+				/>,
+			);
+			assert.ok(html.includes("АК-1 • Автоклав класса B"));
+			assert.ok(html.includes("12 наборов"));
+			assert.equal(html.includes("Основной автоклав клиники"), false);
 		});
 	});
 

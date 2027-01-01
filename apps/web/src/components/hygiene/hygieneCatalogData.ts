@@ -13,6 +13,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { calculateOhiSScore, escapeHtml, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope";
 import { apiQuickWriteoffVisitBundle } from "../inventory/quickWriteoff/quickWriteoffApiClient";
@@ -512,11 +513,14 @@ export function printHtmlViaIframe(htmlContent: string): void {
 export function buildHygieneHomeCareMemoHtml(params: {
 	readonly patientName: string;
 	readonly doctorName: string;
+	readonly clinicName?: string | undefined;
 	readonly carePlan: HomeCarePlan;
 	readonly ohiS: HygieneOhiSDisplayState;
 }): string {
 	const cleanPatientName = params.patientName.trim();
 	const cleanDoctorName = params.doctorName.trim();
+	const cleanClinicName = params.clinicName?.trim() || "";
+	const safeClinicName = escapeHtml(cleanClinicName || "Стоматологическая клиника");
 	const safePatientName = escapeHtml(cleanPatientName);
 	const safeDoctorName = escapeHtml(cleanDoctorName);
 	const safeOhiSScore = params.ohiS.score !== null ? escapeHtml(params.ohiS.score) : "не измерено";
@@ -528,7 +532,14 @@ export function buildHygieneHomeCareMemoHtml(params: {
 	const safeToothpaste = escapeHtml(params.carePlan.toothpaste);
 	const safeIrrigator = escapeHtml(params.carePlan.irrigator);
 	const safeClinicalAdvice = escapeHtml(params.carePlan.clinicalAdvice);
-	const safeRecallMonths = escapeHtml(params.carePlan.recallMonths);
+	const safeRecallLabel = escapeHtml(
+		formatPlural("ru-RU", params.carePlan.recallMonths, {
+			one: "{count} месяц",
+			few: "{count} месяца",
+			many: "{count} месяцев",
+			other: "{count} месяца",
+		}),
+	);
 	const safeDate = escapeHtml(new Date().toLocaleDateString("ru-RU"));
 	return `
 		<!DOCTYPE html>
@@ -552,7 +563,7 @@ export function buildHygieneHomeCareMemoHtml(params: {
 		</head>
 		<body>
 			<div class="header">
-				<div><div class="logo">DENTE Clinic</div><div class="sub">Персональная карта домашнего ухода</div></div>
+				<div><div class="logo">${safeClinicName}</div><div class="sub">Персональная карта домашнего ухода</div></div>
 				<div style="text-align: right; font-size: 9pt;">${safePatientName ? `<div><strong>Пациент:</strong> ${safePatientName}</div>` : ""}<div><strong>Дата:</strong> ${safeDate}</div></div>
 			</div>
 			<h1>Рекомендации по индивидуальной гигиене</h1>
@@ -563,7 +574,7 @@ export function buildHygieneHomeCareMemoHtml(params: {
 			<div class="item"><div class="item-title">4. Зубная паста и реминерализация</div><div class="item-desc">${safeToothpaste}</div></div>
 			<div class="item"><div class="item-title">5. Ирригатор полости рта</div><div class="item-desc">${safeIrrigator}</div></div>
 			<div class="item"><div class="item-title">6. Клинические советы</div><div class="item-desc">${safeClinicalAdvice}</div></div>
-			<div class="footer">DENTE Dental CRM • Контрольный осмотр через ${safeRecallMonths} месяцев.${safeDoctorName ? ` Врач: ${safeDoctorName}` : ""}</div>
+			<div class="footer">${safeClinicName} • Контрольный осмотр через ${safeRecallLabel}.${safeDoctorName ? ` Врач: ${safeDoctorName}` : ""}</div>
 		</body>
 		</html>
 	`;
@@ -572,6 +583,7 @@ export function buildHygieneHomeCareMemoHtml(params: {
 export function printHygieneHomeCareMemo(params: {
 	readonly patientName: string;
 	readonly doctorName: string;
+	readonly clinicName?: string | undefined;
 	readonly carePlan: HomeCarePlan;
 	readonly ohiS: HygieneOhiSDisplayState;
 }): void {

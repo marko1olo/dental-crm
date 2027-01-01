@@ -57,7 +57,7 @@ export const CameraFooter: React.FC<CameraFooterProps> = ({
 							leftIcon={<Check className="w-3.5 h-3.5" />}
 							className="text-xs"
 						>
-							{isProcessing ? 'Сохранение...' : 'Прикрепить к приёму'}
+							{isProcessing ? 'Сохраняем' : 'Прикрепить к приёму'}
 						</DenteButton>
 					</>
 				) : (

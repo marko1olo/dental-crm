@@ -294,6 +294,7 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					visitId={effectiveSurface.visitId}
 					patientName={resolvedPatientName}
 					doctorName={doctorName}
+					clinicName={clinicName}
 				/>
 			);
 		case "pediatric":

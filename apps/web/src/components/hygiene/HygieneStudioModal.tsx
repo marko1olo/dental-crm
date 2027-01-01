@@ -7,6 +7,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	CLEANING_PROTOCOLS,
@@ -21,6 +22,7 @@ import {
 import { showToast } from "../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { HygieneStudioOhisSection } from "./HygieneStudioOhisSection";
 import { HygieneStudioProtocolSection } from "./HygieneStudioProtocolSection";
 import { HygieneStudioHomeCareSection } from "./HygieneStudioHomeCareSection";
@@ -39,6 +41,7 @@ export interface HygieneStudioModalProps {
 	readonly visitId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly doctorName?: string | undefined;
+	readonly clinicName?: string | undefined;
 	readonly previousOhiS?: { ohi_s: number; date?: string } | number | null | undefined;
 }
 
@@ -49,8 +52,10 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	visitId,
 	patientName = "",
 	doctorName,
+	clinicName,
 	previousOhiS,
 }) => {
+	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
 	const [dynamicPreviousOhiS, setDynamicPreviousOhiS] = useState<{ ohi_s: number; date?: string } | number | null>(null);
 
 	useEffect(() => {
@@ -234,13 +239,15 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const trimmedPatientName = patientName.trim();
 
 	const handlePrint = useCallback(() => {
+		const resolvedClinicName = clinicName?.trim() || brandingClinicName?.trim() || "";
 		printHygieneHomeCareMemo({
 			patientName: trimmedPatientName,
 			doctorName: doctorName?.trim() || "",
+			...(resolvedClinicName ? { clinicName: resolvedClinicName } : {}),
 			carePlan: selectedCarePlan,
 			ohiS: selectedOhiS,
 		});
-	}, [trimmedPatientName, doctorName, selectedCarePlan, selectedOhiS]);
+	}, [trimmedPatientName, doctorName, clinicName, brandingClinicName, selectedCarePlan, selectedOhiS]);
 
 	const handleCopyMemo = useCallback(() => {
 		const text = [
@@ -255,7 +262,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			`3. Ершики: ${selectedCarePlan.interdental}`,
 			`4. Паста: ${selectedCarePlan.toothpaste}`,
 			`5. Ирригатор: ${selectedCarePlan.irrigator}`,
-			`Контрольный осмотр через ${selectedCarePlan.recallMonths} месяцев.`,
+			`Контрольный осмотр через ${formatPlural("ru-RU", selectedCarePlan.recallMonths, { one: "{count} месяц", few: "{count} месяца", many: "{count} месяцев", other: "{count} месяца" })}.`,
 		].join("\n");
 
 		void copyToClinicClipboard(text).then((ok) => {

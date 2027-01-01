@@ -124,7 +124,7 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn photo-action-screen" data-testid="btn-patient-presentation-popout" onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })} title="Показать на весь экран пациента" leftIcon={<ExternalLink size={15} />}>На весь экран</DenteButton>
 				{showSaveInHeader && (
 					<DenteButton type="button" variant="primary" size="sm" className="photo-touch-btn primary photo-action-save" onClick={() => onSaveProtocol(slotsData, activePresetId)} data-testid="btn-save-photo-protocol" title={hasActiveUploads ? 'Идет фоновая загрузка снимков' : 'Сохранить клинический фотопротокол'} leftIcon={isSaving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}>
-						{isSaving ? 'Сохранение...' : 'Сохранить'}
+						{isSaving ? 'Сохраняем' : 'Сохранить'}
 					</DenteButton>
 				)}
 			</div>

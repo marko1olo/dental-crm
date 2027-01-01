@@ -323,7 +323,7 @@ export const DicomAeRoutesCard: React.FC = () => {
 							className="max-md:min-h-[44px]"
 							data-testid="btn-save-dicom-ae-routes"
 						>
-							<span>{isSaving ? "Сохранение..." : "Сохранить маршруты"}</span>
+							<span>{isSaving ? "Сохраняем" : "Сохранить маршруты"}</span>
 						</DenteButton>
 					)}
 				</div>

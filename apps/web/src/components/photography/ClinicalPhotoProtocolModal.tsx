@@ -678,7 +678,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 						data-testid="btn-save-photo-protocol"
 						leftIcon={isSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
 					>
-						{isSaving ? 'Сохранение...' : 'Сохранить'}
+						{isSaving ? 'Сохраняем' : 'Сохранить'}
 					</DenteButton>
 				</div>
 			</div>

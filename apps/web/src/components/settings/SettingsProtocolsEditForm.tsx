@@ -271,7 +271,7 @@ export const SettingsProtocolsEditForm: React.FC<
 					onClick={onSave}
 					disabled={loading}
 				>
-					{loading ? "Сохранение..." : "Сохранить"}
+					{loading ? "Сохраняем" : "Сохранить"}
 				</DenteButton>
 				<DenteButton
 					type="button"
