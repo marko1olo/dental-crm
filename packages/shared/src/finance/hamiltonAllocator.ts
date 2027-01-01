@@ -4,7 +4,7 @@
  * Strictly integer BigInt arithmetic (0 float drift, 0 Number() truncation, safe beyond 2^53 - 1).
  * Complies with:
  * - Federal Law 54-FZ & 176-FZ (USN VAT 5%/7% + 5/105, 7/107)
- * - FNS Order No. ED-7-20/1038@ dated 15.11.2024 (FFD 1.2 tags 1105/1183, 1199, 1115/1119/1120, 1215, 10531)
+ * - FNS Order No. ED-7-20/1038@ dated 15.11.2024 (FFD 1.2 tags 1020, 1105/1183, 1199, 1115/1119/1120, 1215)
  * - RF Tax Code Art. 149 (medical services VAT exemption)
  * - Republic of Kazakhstan Tax Code (VAT 12% / 12/112)
  *
@@ -729,8 +729,8 @@ export interface Ffd12Tag1119VatSummaryEntry {
 }
 
 export interface Ffd12MixedReceiptSummaryBigInt {
-	/** Tag 10531 / Tag 1020: Receipt grand total (strictly equals SUM(lines.netKopecks) and SUM(tenders)) */
-	readonly tag10531_receiptTotalKopecks: bigint;
+	/** Tag 1020: Receipt grand total (strictly equals SUM(lines.netKopecks) and SUM(tenders)) */
+	readonly tag1020_receiptTotalKopecks: bigint;
 	/** Tag 1105: Total turnover without VAT (Art. 149 medical services) */
 	readonly tag1105_withoutVatBaseKopecks: bigint;
 	/** Tag 1183: Receipt sum without VAT (mirrors Tag 1105 per FFD 1.2) */
@@ -743,7 +743,7 @@ export interface Ffd12MixedReceiptSummaryBigInt {
 	readonly tag1215_advanceOffsetKopecks: bigint;
 	/** Total extracted VAT across all taxable lines */
 	readonly totalVatKopecks: bigint;
-	/** Mathematical proof invariant: SUM(lines.netKopecks) - tag10531_receiptTotalKopecks === 0n */
+	/** Mathematical proof invariant: SUM(lines.netKopecks) - tag1020_receiptTotalKopecks === 0n */
 	readonly invariantDeltaKopecks: 0n;
 }
 
@@ -851,7 +851,7 @@ export function allocateBigIntTenderMatrix(
  * 4. If partialPaymentTargetKopecks is set, scale net lines proportionally to targetTotalKop.
  * 5. Allocate 2D tender matrix M[line][cash|card|sbp|advance(1215)|credit].
  * 6. Split multi-quantity lines when net % qty !== 0n so unitPrice * qty === net identically in pure BigInt.
- * 7. Extract VAT per line & build FFD 1.2 tags 1105/1183, 1104, 1115/1119/1120, 1215, 10531.
+ * 7. Extract VAT per line & build FFD 1.2 tags 1020, 1105/1183, 1104, 1115/1119/1120, 1215.
  * 8. Runtime invariant assertion: SUM(lines.netKopecks) === targetTotalKop (delta === 0n).
  */
 export function splitMixedVatReceiptBigInt(
@@ -1107,7 +1107,7 @@ export function splitMixedVatReceiptBigInt(
 		totalVatKopecks,
 		tenders: input.tenders,
 		ffd12Summary: {
-			tag10531_receiptTotalKopecks: totalNetKopecks,
+			tag1020_receiptTotalKopecks: totalNetKopecks,
 			tag1105_withoutVatBaseKopecks: tag1105WithoutVatBase,
 			tag1183_withoutVatSumKopecks: tag1105WithoutVatBase,
 			tag1104_vat0BaseKopecks: tag1104Vat0Base,

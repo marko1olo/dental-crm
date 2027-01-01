@@ -673,12 +673,48 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		assert.equal(rotateCount, 1);
 		assert.equal(printCalls, 1);
 
-		// Step C: retry same idempotencyKey confirms receipt and stamps payment
+		// Step C: blind retry of KKT_UNKNOWN_TIMEOUT with same idempotencyKey MUST fail-closed (409) without printing a second receipt
+		await assert.rejects(
+			() =>
+				executePaymentFiscalSaga({
+					runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+					runWriteTx: (fn) => withTenantWriteCtx(ORG_A, fn),
+					organizationId: ORG_A,
+					input: { ...baseSagaInput, shiftOpenedAt: new Date().toISOString(), autoRotateShift: true },
+					transport: {
+						rotateShift: async () => ({ newShiftOpenedAt: new Date().toISOString() }),
+						printReceipt: async () => {
+							printCalls += 1;
+							return {
+								status: "confirmed",
+								fdNumber: "99999",
+								fpd: "11111",
+								fnSerial: "9960440300112233",
+							};
+						},
+					},
+				}),
+			(err: unknown) =>
+				err instanceof Error &&
+				"statusCode" in err &&
+				Reflect.get(err, "statusCode") === 409 &&
+				"code" in err &&
+				Reflect.get(err, "code") === "FISCAL_RECONCILIATION_REQUIRED",
+		);
+		assert.equal(printCalls, 1, "Must NEVER emit a second receipt while job is KKT_UNKNOWN_TIMEOUT");
+
+		// Step D: a confirmed receipt (separate idempotencyKey) stamps payment and replays idempotently
+		const confirmedInput = {
+			...baseSagaInput,
+			idempotencyKey: makeUuidV7(),
+			shiftOpenedAt: new Date().toISOString(),
+			autoRotateShift: true,
+		};
 		const confirmed = await executePaymentFiscalSaga({
 			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
 			runWriteTx: (fn) => withTenantWriteCtx(ORG_A, fn),
 			organizationId: ORG_A,
-			input: { ...baseSagaInput, shiftOpenedAt: new Date().toISOString(), autoRotateShift: true },
+			input: confirmedInput,
 			transport: {
 				rotateShift: async () => ({ newShiftOpenedAt: new Date().toISOString() }),
 				printReceipt: async () => {
@@ -698,12 +734,12 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		assert.equal(confirmed.job.fpd, "3399112200");
 		assert.equal(printCalls, 2);
 
-		// Step D: replay with same idempotencyKey does NOT touch KKT print again
+		// Step E: replay with same confirmed idempotencyKey does NOT touch KKT print again
 		const replayed = await executePaymentFiscalSaga({
 			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
 			runWriteTx: (fn) => withTenantWriteCtx(ORG_A, fn),
 			organizationId: ORG_A,
-			input: baseSagaInput,
+			input: confirmedInput,
 			transport: {
 				rotateShift: async () => {
 					throw new Error("Should not rotate on replay");
@@ -722,7 +758,7 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		});
 		assert.equal(payRow?.fiscalReceiptNumber, "Чек №88421");
 
-		// Step E: HTTP POST /api/v1/finance/fiscal-saga/execute replay verifies JSON BigInt serialization without DAG false-positive
+		// Step F: HTTP POST /api/v1/finance/fiscal-saga/execute replay verifies JSON BigInt serialization without DAG false-positive
 		const httpReplay = await app.inject({
 			method: "POST",
 			url: "/api/v1/finance/fiscal-saga/execute",
@@ -730,7 +766,7 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 				[STAFF_TOKEN_HEADER]: adminTokenA,
 				"idempotency-key": makeUuidV7(),
 			},
-			payload: baseSagaInput,
+			payload: confirmedInput,
 		});
 		assert.equal(httpReplay.statusCode, 200, httpReplay.body);
 		const httpReplayBody = parseJsonRecord(httpReplay.body);

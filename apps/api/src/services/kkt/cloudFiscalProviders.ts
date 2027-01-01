@@ -68,6 +68,7 @@ export interface CloudFiscalProviderConfig {
 	readonly companyEmail?: string | undefined;
 	readonly paymentAddress?: string | undefined;
 	readonly timeoutMs?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
 	readonly externalRequestId: string;
 	/** Server-side test DI only; never derive from request payload or URL text. */
 	readonly allowTestLoopback?: boolean | undefined;
@@ -299,9 +300,18 @@ async function fetchJsonWithTimeout(
 	url: string,
 	init: RequestInit,
 	timeoutMs: number,
+	externalSignal?: AbortSignal | undefined,
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	const onExternalAbort = () => controller.abort();
+	if (externalSignal) {
+		if (externalSignal.aborted) {
+			controller.abort();
+		} else {
+			externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+		}
+	}
 	try {
 		const resp = await fetch(url, { ...init, signal: controller.signal });
 		const rawText = await resp.text();
@@ -328,6 +338,9 @@ async function fetchJsonWithTimeout(
 		};
 	} finally {
 		clearTimeout(timer);
+		if (externalSignal) {
+			externalSignal.removeEventListener("abort", onExternalAbort);
+		}
 	}
 }
 
@@ -564,6 +577,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				`${base}/Execute`,
 				{ method: "POST", headers, body: JSON.stringify(kkmReq) },
 				timeoutMs,
+				cfg.signal,
 			);
 			const ok = res.ok && (res.data.Status === 0 || res.data.Status === "Ok");
 			if (!ok) {

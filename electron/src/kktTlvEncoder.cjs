@@ -7,7 +7,8 @@
  * - Tags 1105 & 1183: Total receipt sum without VAT (Art. 149 NK RF medical services)
  * - Tags 1115 / 1119 / 1120: Structured STLV VAT breakdown by rate (USN 5%/7% Order ED-7-20/1038@)
  * - Tag 1215: Advance / prepayment offset sum (VLN in kopecks)
- * - Tag ordering invariant: Tag 10531 strictly BEFORE Tag 701
+ * - Tag 1020: Receipt grand total (VLN in kopecks)
+ * - Rejects non-FFD tags 10531 (MDLP schema code) and 701
  * - 24h FN shift guard (`evaluateFnShift24hGuard`)
  */
 
@@ -185,16 +186,20 @@ function decodeVlnBigInt(buf) {
 	return out;
 }
 
+const FORBIDDEN_NON_FFD12_TAGS = new Set([10531, 701]);
+
 /**
- * Guarantees FFD/MDLP ordering invariant: Tag 10531 MUST appear strictly BEFORE Tag 701.
+ * Rejects non-FFD receipt tags (10531 is an MDLP schema code, 701 is non-statutory in FFD 1.2)
+ * and preserves caller order for statutory FFD 1.2 tags.
  */
 function orderReceiptTagEntries(entries) {
 	const list = Array.isArray(entries) ? [...entries] : [];
-	const idx10531 = list.findIndex((e) => e.tagId === 10531);
-	const idx701 = list.findIndex((e) => e.tagId === 701);
-	if (idx10531 !== -1 && idx701 !== -1 && idx10531 > idx701) {
-		const [entry10531] = list.splice(idx10531, 1);
-		list.splice(idx701, 0, entry10531);
+	for (const entry of list) {
+		if (entry && FORBIDDEN_NON_FFD12_TAGS.has(entry.tagId)) {
+			throw new RangeError(
+				`Тег ${entry.tagId} не является допустимым тегом кассового чека (10531 относится к схемам маркировки).`,
+			);
+		}
 	}
 	return list;
 }
@@ -203,7 +208,7 @@ function orderReceiptTagEntries(entries) {
  * Encodes a complete FFD 1.2 fiscal receipt TLV buffer (Order FNS No. ED-7-20/1038@).
  * Handles mixed clinic receipts: Art. 149 medical services (no VAT -> tags 1105/1183)
  * + retail goods under USN VAT 5% / 7% / 5/105 / 7/107 (tag 1199 + STLV 1115 -> 1119 -> 1120)
- * + prepayment offset (tag 1215) + strict ordering tag 10531 before tag 701.
+ * + receipt total (tag 1020) + prepayment offset (tag 1215).
  */
 function encodeFfd12ReceiptTlv(receipt = {}) {
 	const items = Array.isArray(receipt.items) ? receipt.items : [];
@@ -262,6 +267,9 @@ function encodeFfd12ReceiptTlv(receipt = {}) {
 		tagEntries.push({ tagId: 1115, buf: encodeTlvTag(1115, Buffer.concat(vatRateBlocks)) });
 	}
 
+	// Tag 1020: Receipt grand total
+	tagEntries.push({ tagId: 1020, buf: encodeTlvVln(1020, totalReceiptKop) });
+
 	// Tag 1215: Advance / prepayment offset
 	const prepaidKop = toBigIntKopecks(
 		receipt.tag1215_prepaidKopecks ?? receipt.payments?.prepaidKopecks ?? 0,
@@ -270,27 +278,18 @@ function encodeFfd12ReceiptTlv(receipt = {}) {
 		tagEntries.push({ tagId: 1215, buf: encodeTlvVln(1215, prepaidKop) });
 	}
 
-	// Optional MDLP / fiscal tags: enforce Tag 10531 strictly BEFORE Tag 701
+	// Reject phantom MDLP/non-FFD tags (10531 is an MDLP schema code, not an FFD 1.2 receipt tag)
 	const tag701Val = receipt.tag701 ?? receipt.tag701_value;
-	const tag10531Val = receipt.tag10531 ?? receipt.tag10531_value;
 	if (tag701Val !== undefined && tag701Val !== null) {
-		tagEntries.push({
-			tagId: 701,
-			buf: encodeTlvTag(701, Buffer.isBuffer(tag701Val) ? tag701Val : encodeWindows1251(String(tag701Val))),
-		});
+		throw new RangeError(
+			"Тег 701 не является допустимым тегом кассового чека.",
+		);
 	}
+	const tag10531Val = receipt.tag10531 ?? receipt.tag10531_value;
 	if (tag10531Val !== undefined && tag10531Val !== null) {
-		tagEntries.push({
-			tagId: 10531,
-			buf: encodeTlvTag(
-				10531,
-				Buffer.isBuffer(tag10531Val)
-					? tag10531Val
-					: typeof tag10531Val === "number" || typeof tag10531Val === "bigint"
-						? encodeVlnBigInt(toBigIntKopecks(tag10531Val))
-						: encodeWindows1251(String(tag10531Val)),
-			),
-		});
+		throw new RangeError(
+			"Тег 10531 не является допустимым тегом кассового чека (это код схемы маркировки).",
+		);
 	}
 
 	const ordered = orderReceiptTagEntries(tagEntries);

@@ -88,7 +88,9 @@ async function executeShiftAction(
 				name: params?.cashierName,
 				vatin: params?.cashierInn,
 			});
-			const syncRes = await dispatchAtolSyncTask(cfg, atolTask, labels.ctx);
+			const syncRes = await dispatchAtolSyncTask(cfg, atolTask, labels.ctx, undefined, {
+				signal: cfg.signal,
+			});
 			if (!syncRes.ok) {
 				return {
 					success: false,
@@ -146,7 +148,13 @@ async function executeShiftAction(
 
 		if (cfg.model === "shtrikh_m_tcp") {
 			const packet = formatShtrikhShiftPacket(action, 30);
-			const cmdRes = await sendShtrikhCommand(cfg.host, cfg.port, packet, cfg.timeoutMs);
+			const cmdRes = await sendShtrikhCommand(
+				cfg.host,
+				cfg.port,
+				packet,
+				cfg.timeoutMs,
+				cfg.signal,
+			);
 			if (!cmdRes.success) {
 				return {
 					success: false,

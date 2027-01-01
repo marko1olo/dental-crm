@@ -28,6 +28,8 @@ export interface KktLanConfig {
 	readonly useShtrikhFfd12Tlv?: boolean | undefined;
 	/** Canonical IANA clinic timezone for 54-FZ QR Tag 1196 (t=). */
 	readonly timeZone?: string | undefined;
+	/** Optional AbortSignal for canceling socket/HTTP operations from caller timeouts. */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export interface KktDeviceStatus {

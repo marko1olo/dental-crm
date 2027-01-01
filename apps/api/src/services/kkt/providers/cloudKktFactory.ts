@@ -8,11 +8,12 @@
  * - `fiscalReceiptQueue` buffered before HTTP and finalized after HTTP in separate short TXs
  */
 
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { clinics, organizations } from "../../../db/schema/auth.js";
 import { fiscalReceiptQueue } from "../../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
+import { resolveConfiguredPublicBaseUrl } from "../../../lib/publicOrigin.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	normalizeTaxSystem as normalizeClinicTaxSystem,
@@ -90,6 +91,7 @@ export interface CloudKktContextLoadOptions {
 	readonly clinicId?: string | null | undefined;
 	readonly workstationId?: string | null | undefined;
 	readonly userId?: string | null | undefined;
+	readonly webhookUrlForVerify?: string | undefined;
 	/** Explicit opt-in for single-tenant dev/test DI only; defaults to fail-closed (false). */
 	readonly allowEnvFallback?: boolean | undefined;
 }
@@ -114,6 +116,7 @@ const CLOUD_KKT_SETTING_KEYS = [
 	"hardware.kkt.cloud.komtet.shop_id",
 	"hardware.kkt.cloud.komtet.queue_id",
 	"hardware.kkt.cloud.komtet.base_url",
+	"hardware.kkt.cloud.komtet.webhook_url",
 	"hardware.kkt.cloud.modul.username",
 	"hardware.kkt.cloud.modul.retail_point_id",
 	"hardware.kkt.cloud.modul.base_url",
@@ -271,13 +274,36 @@ export async function loadClinicCloudKktContextInTx(
 		.orderBy(asc(clinics.id))
 		.limit(1);
 	const resolvedClinicId = clinicId ?? clinicRows[0]?.id ?? null;
-	const targetScopeIds = Array.from(
-		new Set(
-			[organizationId, resolvedClinicId, workstationId, userId].filter(
-				(value): value is string => Boolean(value),
-			),
+	const scopePredicates = [
+		and(
+			eq(clinicSettingsV2.scopeType, "org"),
+			eq(clinicSettingsV2.scopeId, organizationId),
 		),
-	);
+		...(resolvedClinicId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "branch"),
+						eq(clinicSettingsV2.scopeId, resolvedClinicId),
+					),
+				]
+			: []),
+		...(workstationId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "workstation"),
+						eq(clinicSettingsV2.scopeId, workstationId),
+					),
+				]
+			: []),
+		...(userId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "user"),
+						eq(clinicSettingsV2.scopeId, userId),
+					),
+				]
+			: []),
+	];
 	const settingRows = await tx
 		.select({
 			scopeType: clinicSettingsV2.scopeType,
@@ -290,6 +316,7 @@ export async function loadClinicCloudKktContextInTx(
 			and(
 				eq(clinicSettingsV2.organizationId, organizationId),
 				inArray(clinicSettingsV2.settingKey, [...CLOUD_KKT_SETTING_KEYS]),
+				or(...scopePredicates),
 			),
 		);
 	const taxProfile = await resolveClinicTaxProfile(tx, organizationId, resolvedClinicId);
@@ -307,7 +334,7 @@ export async function loadClinicCloudKktContextInTx(
 		const targetScopeId = expectedScopeIds[scope];
 		if (!targetScopeId) continue;
 		for (const row of settingRows) {
-			if (row.scopeType === scope) {
+			if (row.scopeType === scope && row.scopeId === targetScopeId) {
 				settingsMap.set(row.settingKey, row.valueJson);
 			}
 		}
@@ -359,6 +386,7 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "cloud_kassir",
+				organizationId,
 				publicId,
 				apiSecret,
 				...(baseUrl ? { baseUrl } : {}),
@@ -384,6 +412,16 @@ export async function loadClinicCloudKktContextInTx(
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.base_url") ??
 			readEnv("KOMTET_BASE_URL");
+		const publicBaseUrl = resolveConfiguredPublicBaseUrl({
+			allowLocalhostFallback: false,
+		});
+		const webhookUrlForVerify =
+			options.webhookUrlForVerify?.trim() ||
+			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.webhook_url") ||
+			readEnv("KOMTET_WEBHOOK_URL") ||
+			(publicBaseUrl
+				? `${publicBaseUrl}/api/fiscal/cloud/webhooks/komtet_kassa?organizationId=${encodeURIComponent(organizationId)}`
+				: undefined);
 
 		if (!shopId || !secretKey || !queueId) {
 			throw new CloudKktConfigError(
@@ -400,10 +438,12 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "komtet_kassa",
+				organizationId,
 				shopId,
 				secretKey,
 				queueId,
 				...(baseUrl ? { baseUrl } : {}),
+				...(webhookUrlForVerify ? { webhookUrlForVerify } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},
 		};
@@ -448,6 +488,7 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "modul_kassa",
+				organizationId,
 				username,
 				password,
 				...(retailPointId ? { retailPointId } : {}),
@@ -487,6 +528,7 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "ofd_ru_ferma",
+				organizationId,
 				login,
 				password,
 				...(baseUrl ? { baseUrl } : {}),
@@ -612,6 +654,7 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "evotor_cloud",
+				organizationId,
 				mode,
 				...(cloudToken ? { cloudToken } : {}),
 				...(storeUuid ? { storeUuid } : {}),
@@ -659,6 +702,7 @@ export async function loadClinicCloudKktContextInTx(
 		defaultTaxSystem,
 		providerConfig: {
 			providerCode: "life_pay",
+			organizationId,
 			apiKey,
 			login,
 			...(webhookSecret ? { webhookSecret } : {}),

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+	ffd12PaymentMethodSchema,
 	ffd12PaymentSubjectSchema,
+	ffd12QuantityMeasureSchema,
 	ffd12VatRateSchema,
 	type Ffd12PaymentSubject,
 	type Ffd12VatRate,
@@ -74,6 +76,8 @@ export const mixedReceiptLineInputSchema = z.object({
 	name: z.string().min(1).max(240),
 	fiscalCategory: fiscalCategorySchema.default("medical_service"),
 	paymentSubject: ffd12PaymentSubjectSchema.optional(),
+	paymentMethod: ffd12PaymentMethodSchema.optional(),
+	measure: ffd12QuantityMeasureSchema.optional(),
 	vatRateOverride: ffd12VatRateSchema.nullable().optional(),
 	unitPriceKopecks: z.number().int().nonnegative(),
 	quantity: z.number().int().positive().default(1),

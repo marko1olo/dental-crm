@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("Wave W24 — KKT FFD 1.2 TLV Encoder (Order ED-7-20/1038@), DiskSpaceSentinel, ResourceLease & JobObject", () => {
-	it("1. Encodes mixed clinic receipt TLV: Art.149 no-VAT (1105/1183) + USN 5%/7%/5/105/7/107 (1199/1115/1119/1120) + 1215 + 10531 before 701", () => {
+	it("1. Encodes mixed clinic receipt TLV: Art.149 no-VAT (1105/1183) + USN 5%/7%/5/105/7/107 (1199/1115/1119/1120) + 1020 + 1215 and rejects phantom 10531/701", () => {
 		const res = kktTlv.encodeFfd12ReceiptTlv({
 			operationType: "income",
 			items: [
@@ -38,8 +38,6 @@ describe("Wave W24 — KKT FFD 1.2 TLV Encoder (Order ED-7-20/1038@), DiskSpaceS
 				{ name: "Аванс гель (7/107)", priceKopecks: 107_000n, quantity: 1, vatRate: "vat_7_107" },
 			],
 			payments: { prepaidKopecks: 1_000_000n },
-			tag701: "MDLP_DOC_701",
-			tag10531: "MDLP_ACCEPT_10531",
 		});
 
 		assert.equal(kktTlv.resolveTag1199VatCode("vat_none"), 6);
@@ -110,19 +108,45 @@ describe("Wave W24 — KKT FFD 1.2 TLV Encoder (Order ED-7-20/1038@), DiskSpaceS
 		assert.equal(decodedVatByCode.get(9), 5_000n, "105000 * 5/105 = 5000 kop");
 		assert.equal(decodedVatByCode.get(10), 7_000n, "107000 * 7/107 = 7000 kop");
 
+		// Tag 1020 receipt grand total
+		const tag1020 = topTags.find((t) => t.tagId === 1020);
+		assert.ok(tag1020, "Tag 1020 must be encoded for receipt total");
+		assert.equal(kktTlv.decodeVlnBigInt(tag1020.value), 5_457_000n);
+
 		// Tag 1215 advance offset
 		const tag1215 = topTags.find((t) => t.tagId === 1215);
 		assert.ok(tag1215, "Tag 1215 must be encoded for prepaid advance offset");
 		assert.equal(kktTlv.decodeVlnBigInt(tag1215.value), 1_000_000n);
 
-		// Strict ordering invariant: Tag 10531 strictly BEFORE Tag 701
-		const pos10531 = tagIds.indexOf(10531);
-		const pos701 = tagIds.indexOf(701);
-		assert.ok(pos10531 !== -1 && pos701 !== -1, "Both 10531 and 701 must be present");
-		assert.ok(pos10531 < pos701, `Tag 10531 (idx=${pos10531}) must precede Tag 701 (idx=${pos701})`);
-		const t10531 = topTags[pos10531];
-		const t701 = topTags[pos701];
-		assert.ok(t10531.offset < t701.offset, "Byte offset of tag 10531 must be strictly less than tag 701");
+		// Phantom MDLP/non-FFD tags 10531 and 701 must NOT appear and must fail closed
+		assert.equal(tagIds.includes(10531), false, "Tag 10531 must not be emitted in FFD 1.2 TLV");
+		assert.equal(tagIds.includes(701), false, "Tag 701 must not be emitted in FFD 1.2 TLV");
+		assert.throws(
+			() =>
+				kktTlv.encodeFfd12ReceiptTlv({
+					operationType: "income",
+					items: [{ name: "Тест", priceKopecks: 10_000n, quantity: 1, vatRate: "vat_none" }],
+					tag10531: "MDLP_ACCEPT_10531",
+				}),
+			RangeError,
+		);
+		assert.throws(
+			() =>
+				kktTlv.encodeFfd12ReceiptTlv({
+					operationType: "income",
+					items: [{ name: "Тест", priceKopecks: 10_000n, quantity: 1, vatRate: "vat_none" }],
+					tag701: "MDLP_DOC_701",
+				}),
+			RangeError,
+		);
+		assert.throws(
+			() => kktTlv.orderReceiptTagEntries([{ tagId: 1054, buf: Buffer.alloc(0) }, { tagId: 10531, buf: Buffer.alloc(0) }]),
+			RangeError,
+		);
+		assert.throws(
+			() => kktTlv.orderReceiptTagEntries([{ tagId: 1054, buf: Buffer.alloc(0) }, { tagId: 701, buf: Buffer.alloc(0) }]),
+			RangeError,
+		);
 	});
 
 	it("2. Enforces 24h FN shift guard and blocks expired shift in printFiscalReceiptTcpSocket", async () => {

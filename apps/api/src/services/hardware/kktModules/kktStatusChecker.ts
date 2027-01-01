@@ -77,7 +77,7 @@ export async function checkKktDeviceStatus(
 		};
 	}
 
-	const ping = await pingKktSocket(cfg.host, cfg.port, cfg.timeoutMs);
+	const ping = await pingKktSocket(cfg.host, cfg.port, cfg.timeoutMs, cfg.signal);
 	if (!ping.reachable) {
 		return {
 			online: false,
@@ -101,6 +101,7 @@ export async function checkKktDeviceStatus(
 				{ type: "getDeviceStatus" },
 				"при проверке статуса ККТ",
 				cfg.timeoutMs || 3000,
+				{ signal: cfg.signal },
 			);
 			const first = syncOutcome.ok
 				? syncOutcome.firstResult
@@ -139,6 +140,7 @@ export async function checkKktDeviceStatus(
 						{ type: "ofdExchangeStatus" },
 						"при опросе очереди ОФД",
 						Math.min(cfg.timeoutMs || 2500, 2500),
+						{ signal: cfg.signal },
 					);
 					if (ofdOutcome.ok) {
 						const st = isPlainRecord(ofdOutcome.firstResult.status)
@@ -163,6 +165,7 @@ export async function checkKktDeviceStatus(
 						{ type: "getShiftStatus" },
 						"при проверке 24ч смены",
 						Math.min(cfg.timeoutMs || 2000, 2000),
+						{ signal: cfg.signal },
 					);
 					if (shiftOutcome.ok && typeof shiftOutcome.firstResult.shiftOpenedAt === "string") {
 						shiftOpenedAt = shiftOutcome.firstResult.shiftOpenedAt;
@@ -233,12 +236,24 @@ export async function checkKktDeviceStatus(
 
 	if (cfg.model === "shtrikh_m_tcp") {
 		const statusPacket = formatShtrikhMCommandPacket(0x11, Buffer.alloc(0), 30);
-		const cmdRes = await sendShtrikhCommand(cfg.host, cfg.port, statusPacket, cfg.timeoutMs);
+		const cmdRes = await sendShtrikhCommand(
+			cfg.host,
+			cfg.port,
+			statusPacket,
+			cfg.timeoutMs,
+			cfg.signal,
+		);
 		if (cmdRes.success) {
 			let ofdNotSentCount = 0;
 			try {
 				const ofdPacket = formatShtrikhExtendedPacket(0x39, Buffer.alloc(0), 30);
-				const ofdRes = await sendShtrikhCommand(cfg.host, cfg.port, ofdPacket, cfg.timeoutMs);
+				const ofdRes = await sendShtrikhCommand(
+					cfg.host,
+					cfg.port,
+					ofdPacket,
+					cfg.timeoutMs,
+					cfg.signal,
+				);
 				if (ofdRes.success && ofdRes.data && ofdRes.data.length >= 6) {
 					ofdNotSentCount = ofdRes.data.readUInt16LE(4);
 				}
@@ -313,7 +328,7 @@ export async function probeShtrikhFnLastDocument(cfg: KktLanConfig): Promise<{
 	readonly error?: string | undefined;
 }> {
 	const packet = formatShtrikhExtendedPacket(0x0a, Buffer.alloc(0), 30);
-	const res = await sendShtrikhCommand(cfg.host, cfg.port, packet, cfg.timeoutMs);
+	const res = await sendShtrikhCommand(cfg.host, cfg.port, packet, cfg.timeoutMs, cfg.signal);
 	if (!res.success || !res.data || res.data.length < 10) {
 		return {
 			ok: false,

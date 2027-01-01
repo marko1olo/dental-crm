@@ -80,7 +80,13 @@ async function printViaShtrikhMTcp(
 	// 1. Open receipt (0x8D): 0 = sell, 2 = sellReturn
 	const docType = receipt.tag1054_operationType === 2 ? 2 : 0;
 	const openPacket = formatShtrikhMCommandPacket(0x8d, Buffer.from([docType]), 30);
-	const openRes = await sendShtrikhCommand(cfg.host, cfg.port, openPacket, cfg.timeoutMs);
+	const openRes = await sendShtrikhCommand(
+		cfg.host,
+		cfg.port,
+		openPacket,
+		cfg.timeoutMs,
+		cfg.signal,
+	);
 	if (!openRes.success) {
 		return {
 			success: false,
@@ -117,7 +123,13 @@ async function printViaShtrikhMTcp(
 					30,
 				)
 			: formatShtrikhMCommandPacket(lineCmd, itemPayload, 30);
-		const itemRes = await sendShtrikhCommand(cfg.host, cfg.port, itemPacket, cfg.timeoutMs);
+		const itemRes = await sendShtrikhCommand(
+			cfg.host,
+			cfg.port,
+			itemPacket,
+			cfg.timeoutMs,
+			cfg.signal,
+		);
 		if (!itemRes.success) {
 			// Void aborted receipt (0x88) to avoid leaving Shtrikh state machine locked
 			try {
@@ -126,6 +138,7 @@ async function printViaShtrikhMTcp(
 					cfg.port,
 					formatShtrikhMCommandPacket(0x88, Buffer.alloc(0), 30),
 					cfg.timeoutMs,
+					cfg.signal,
 				);
 			} catch (voidErr) {
 				logger.warn(
@@ -149,14 +162,14 @@ async function printViaShtrikhMTcp(
 		if (useFfd12 && item.tag2000_markingPayload) {
 			const tlv1163 = buildShtrikhTlvTag(1163, item.tag2000_markingPayload.tag1163_markingCode);
 			const tlvPacket = formatShtrikhExtendedPacket(0x46, tlv1163, 30);
-			await sendShtrikhCommand(cfg.host, cfg.port, tlvPacket, cfg.timeoutMs);
+			await sendShtrikhCommand(cfg.host, cfg.port, tlvPacket, cfg.timeoutMs, cfg.signal);
 		}
 	}
 
 	if (useFfd12 && receipt.tag1192_additionalAttribute) {
 		const tlv1192 = buildShtrikhTlvTag(1192, receipt.tag1192_additionalAttribute);
 		const tlv1192Packet = formatShtrikhExtendedPacket(0x46, tlv1192, 30);
-		await sendShtrikhCommand(cfg.host, cfg.port, tlv1192Packet, cfg.timeoutMs);
+		await sendShtrikhCommand(cfg.host, cfg.port, tlv1192Packet, cfg.timeoutMs, cfg.signal);
 	}
 
 	// 3. Close receipt (0x85 or FFD 1.2 0xFF 0x45) with cash + electronic + advance totals
@@ -170,7 +183,13 @@ async function printViaShtrikhMTcp(
 	const closePacket = useFfd12
 		? formatShtrikhExtendedPacket(0x45, closePayload, 30)
 		: formatShtrikhMCommandPacket(0x85, closePayload, 30);
-	const closeRes = await sendShtrikhCommand(cfg.host, cfg.port, closePacket, cfg.timeoutMs);
+	const closeRes = await sendShtrikhCommand(
+		cfg.host,
+		cfg.port,
+		closePacket,
+		cfg.timeoutMs,
+		cfg.signal,
+	);
 
 	if (!closeRes.success) {
 		return {
@@ -280,6 +299,7 @@ export async function printKktFiscalReceipt(
 				{
 					externalRequestId: cfg.externalRequestId,
 					checkExistingBeforePost: Boolean(cfg.externalRequestId),
+					signal: cfg.signal,
 				},
 			);
 			if (!syncOutcome.ok) {
@@ -359,6 +379,7 @@ export async function printKktFiscalReceipt(
 				...(cfg.companyInn?.trim() ? { companyInn: cfg.companyInn.trim() } : {}),
 				externalRequestId: cfg.externalRequestId || `kkm-${Date.now()}`,
 				timeoutMs: cfg.timeoutMs,
+				...(cfg.signal ? { signal: cfg.signal } : {}),
 			});
 		}
 

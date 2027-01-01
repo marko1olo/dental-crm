@@ -11,10 +11,14 @@
  *   or `KKT_UNKNOWN_TIMEOUT`, or `FAILED_REVERSIBLE` / `DEAD_LETTER`) and links receipt metadata onto `payments`.
  */
 
-import { randomUUID } from "node:crypto";
 import {
 	allocateMixedReceiptBigInt,
+	type Ffd12PaymentMethod,
+	ffd12PaymentMethodSchema,
+	type Ffd12QuantityMeasure,
+	ffd12QuantityMeasureSchema,
 	type Ffd12TaxationSystem,
+	formatInClinicTz,
 	type HamiltonItemInputBigInt,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
@@ -22,9 +26,10 @@ import {
 	type W18SagaJobState,
 	type W18SagaOperationType,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { clinics, fiscalSagaJobs, payments } from "../../db/schema.js";
 import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -73,6 +78,7 @@ export interface KktSagaTransportPort {
 	readonly rotateShift: (params: {
 		readonly clinicId: string;
 		readonly kktRegNumber?: string | undefined;
+		readonly cashierName?: string | undefined;
 		readonly timeZone?: string | undefined;
 		readonly signal: AbortSignal;
 	}) => Promise<{ readonly newShiftOpenedAt: string }>;
@@ -99,9 +105,14 @@ export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 	return {
 		async rotateShift(params) {
 			const baseCfg = LanKktDriverService.getDefaultConfig();
-			const cfg = params.timeZone ? { ...baseCfg, timeZone: params.timeZone } : baseCfg;
+			const cfg = {
+				...baseCfg,
+				...(params.timeZone ? { timeZone: params.timeZone } : {}),
+				signal: params.signal,
+			};
+			const cashierName = params.cashierName?.trim() || "";
 			const closeRes = await LanKktDriverService.closeShift(
-				{ cashierName: "Автозакрытие смены 24ч" },
+				cashierName ? { cashierName } : {},
 				cfg,
 			);
 			if (!closeRes.success) {
@@ -110,7 +121,7 @@ export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 				);
 			}
 			const openRes = await LanKktDriverService.openShift(
-				{ cashierName: "Автооткрытие смены" },
+				cashierName ? { cashierName } : {},
 				cfg,
 			);
 			if (!openRes.success) {
@@ -122,7 +133,12 @@ export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 		},
 		async printReceipt(params) {
 			const baseCfg = LanKktDriverService.getDefaultConfig();
-			const cfg = params.timeZone ? { ...baseCfg, timeZone: params.timeZone } : baseCfg;
+			const cfg = {
+				...baseCfg,
+				externalRequestId: params.idempotencyKey,
+				...(params.timeZone ? { timeZone: params.timeZone } : {}),
+				signal: params.signal,
+			};
 			const res = await LanKktDriverService.printFiscalReceipt(
 				params.receiptPayload,
 				cfg,
@@ -133,11 +149,15 @@ export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 					fdNumber: res.fiscalDocumentNumber,
 					fpd: res.fiscalSign,
 					fnSerial: res.fnSerial,
-					kktRegNumber: cfg.host,
 					fiscalReceiptNumber: `ФД-${res.fiscalDocumentNumber}`,
 				};
 			}
-			if (res.errorCode?.includes("TIMEOUT")) {
+			if (
+				res.errorCode?.includes("TIMEOUT") ||
+				res.errorCode?.includes("ABORT") ||
+				res.errorMessage?.toLowerCase().includes("aborted") ||
+				params.signal.aborted
+			) {
 				return {
 					status: "timeout",
 					errorMessage: res.errorMessage || "Таймаут ответа ККТ / ОФД",
@@ -173,7 +193,72 @@ function mapTaxSystem(raw: string): Ffd12TaxationSystem {
 		case "psn":
 			return "psn";
 		default:
-			return "usn_income";
+			throw new PaymentFiscalSagaError(
+				400,
+				"UNSUPPORTED_TAX_SYSTEM",
+				`Неподдерживаемая система налогообложения для фискализации: «${raw}».`,
+			);
+	}
+}
+
+function readOptionalItemPaymentMethod(item: object): Ffd12PaymentMethod | undefined {
+	if (!("paymentMethod" in item)) return undefined;
+	const raw = Reflect.get(item, "paymentMethod");
+	if (raw === undefined || raw === null) return undefined;
+	const parsed = ffd12PaymentMethodSchema.safeParse(raw);
+	if (!parsed.success) {
+		throw new PaymentFiscalSagaError(
+			400,
+			"INVALID_PAYMENT_METHOD",
+			`Недопустимый признак способа расчёта (тег 1214): ${String(raw)}.`,
+		);
+	}
+	return parsed.data;
+}
+
+function readOptionalItemMeasure(item: object): Ffd12QuantityMeasure | undefined {
+	if (!("measure" in item)) return undefined;
+	const raw = Reflect.get(item, "measure");
+	if (raw === undefined || raw === null) return undefined;
+	const parsed = ffd12QuantityMeasureSchema.safeParse(raw);
+	if (!parsed.success) {
+		throw new PaymentFiscalSagaError(
+			400,
+			"INVALID_QUANTITY_MEASURE",
+			`Недопустимая мера количества (тег 2108): ${String(raw)}.`,
+		);
+	}
+	return parsed.data;
+}
+
+function assertExistingSagaJobAllowsDispatch(
+	existingJob: typeof fiscalSagaJobs.$inferSelect,
+): "replay" | "retry" {
+	switch (existingJob.state) {
+		case "FISCAL_CONFIRMED":
+			return "replay";
+		case "KKT_DISPATCHING":
+			throw new PaymentFiscalSagaError(
+				409,
+				"FISCAL_DISPATCH_IN_PROGRESS",
+				"Чек с этим ключом идемпотентности уже отправляется на ККТ. Дождитесь завершения текущей операции.",
+			);
+		case "KKT_UNKNOWN_TIMEOUT":
+			throw new PaymentFiscalSagaError(
+				409,
+				"FISCAL_RECONCILIATION_REQUIRED",
+				"Статус предыдущей попытки печати чека неизвестен (таймаут ККТ/ОФД). Выполните сверку статуса на ККТ перед повтором, чтобы исключить двойной чек.",
+			);
+		case "DEAD_LETTER":
+			throw new PaymentFiscalSagaError(
+				409,
+				"FISCAL_JOB_DEAD_LETTER",
+				"Задача фискализации переведена в очередь ручного разбора после исчерпания попыток.",
+			);
+		case "LOCAL_RESERVED":
+		case "SHIFT_ROTATION_REQUIRED":
+		case "FAILED_REVERSIBLE":
+			return "retry";
 	}
 }
 
@@ -204,8 +289,16 @@ function isAbortOrTimeoutError(err: unknown): boolean {
 
 function buildPayloadFromInput(params: {
 	readonly input: W18ExecuteFiscalSagaRequest;
+	readonly realPatientId: string | null;
 	readonly taxationSystem: Ffd12TaxationSystem;
 	readonly resolvedTaxItems: ReadonlyArray<HamiltonItemInputBigInt>;
+	readonly itemMetaByLineId: ReadonlyMap<
+		string,
+		{
+			readonly paymentMethod?: Ffd12PaymentMethod | undefined;
+			readonly measure?: Ffd12QuantityMeasure | undefined;
+		}
+	>;
 	readonly resolvedCashierFullName?: string | undefined;
 }): {
 	readonly receiptPayload: Ffd12ReceiptPayload;
@@ -234,32 +327,45 @@ function buildPayloadFromInput(params: {
 		params.input.operationType === "income_return_correction";
 
 	const receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
-		patientId: params.input.paymentId ?? params.input.clinicId,
+		patientId: params.realPatientId,
 		...(params.input.invoiceId ? { invoiceId: params.input.invoiceId } : {}),
 		operationType: mapOperationToFactoryType(params.input.operationType),
 		taxationSystem: params.taxationSystem,
 		cashierFullName:
 			params.resolvedCashierFullName?.trim() || params.input.cashierFullName?.trim() || "",
 		customerContact: params.input.customerContact ?? "",
-		totalKopecks: Number(allocated.totalNetKopecks),
-		cashKopecks: Number(tenders.cashKopecks),
-		electronicCardKopecks: Number(tenders.cardKopecks),
-		sbpKopecks: Number(tenders.sbpKopecks),
-		prepaidKopecks: Number(tenders.advanceKopecks),
-		creditKopecks: Number(tenders.creditKopecks),
+		totalKopecks: requireSafeKopecksNumber(allocated.totalNetKopecks, "totalNetKopecks"),
+		cashKopecks: requireSafeKopecksNumber(tenders.cashKopecks, "cashKopecks"),
+		electronicCardKopecks: requireSafeKopecksNumber(tenders.cardKopecks, "cardKopecks"),
+		sbpKopecks: requireSafeKopecksNumber(tenders.sbpKopecks, "sbpKopecks"),
+		prepaidKopecks: requireSafeKopecksNumber(tenders.advanceKopecks, "advanceKopecks"),
+		creditKopecks: requireSafeKopecksNumber(tenders.creditKopecks, "creditKopecks"),
 		isCorrection,
-		items: allocated.lines.map((line) => ({
-			name: line.name,
-			priceKopecks: line.unitPriceKopecks,
-			quantity: line.quantity,
-			amountKopecks: line.lineNetKopecks,
-			subject: line.paymentSubject,
-			method:
-				line.fiscalCategory === "advance_deposit" ? "advance" : "full_payment",
-			vatRate: line.vatRate,
-			measure: "piece",
-			...(line.markingCode ? { markingCode: line.markingCode } : {}),
-		})),
+		items: allocated.lines.map((line) => {
+			const meta = params.itemMetaByLineId.get(line.sourceLineId);
+			const lineMethod: Ffd12PaymentMethod =
+				meta?.paymentMethod ??
+				(line.fiscalCategory === "advance_deposit"
+					? "advance"
+					: line.tenders.creditKopecks > 0 &&
+							line.tenders.creditKopecks === line.lineNetKopecks
+						? "credit_handover"
+						: line.tenders.creditKopecks > 0
+							? "partial_payment_and_credit"
+							: "full_payment");
+			const lineMeasure: Ffd12QuantityMeasure = meta?.measure ?? "piece";
+			return {
+				name: line.name,
+				priceKopecks: line.unitPriceKopecks,
+				quantity: line.quantity,
+				amountKopecks: line.lineNetKopecks,
+				subject: line.paymentSubject,
+				method: lineMethod,
+				vatRate: line.vatRate,
+				measure: lineMeasure,
+				...(line.markingCode ? { markingCode: line.markingCode } : {}),
+			};
+		}),
 	});
 
 	const tlvTags = buildOrderedFfd12TlvTags(receiptPayload);
@@ -287,10 +393,20 @@ export async function executePaymentFiscalSaga(params: {
 	const idempotencyKey =
 		params.input.idempotencyKey?.trim() ||
 		params.idempotencyKeyOverride?.trim() ||
-		randomUUID();
+		"";
+	if (!idempotencyKey) {
+		throw new PaymentFiscalSagaError(
+			400,
+			"IDEMPOTENCY_KEY_REQUIRED",
+			"Ключ идемпотентности (idempotencyKey) обязателен для выполнения фискализации.",
+		);
+	}
 
 	// ── PHASE 1: Short READ WRITE TX (allocate, enforce statutory FFD 1.2 TLV order, reserve job, commit) ──
 	const phase1 = await params.runWriteTx(async (tx) => {
+		const lockKey = `${params.organizationId}:${idempotencyKey}`;
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+
 		const [clinic] = await tx
 			.select({ id: clinics.id, timezone: clinics.timezone })
 			.from(clinics)
@@ -319,31 +435,72 @@ export async function executePaymentFiscalSaga(params: {
 					eq(fiscalSagaJobs.idempotencyKey, idempotencyKey),
 				),
 			)
+			.for("update")
 			.limit(1);
 
-		if (existingJob && existingJob.state === "FISCAL_CONFIRMED") {
-			const emptyTlvTags: readonly Ffd12OrderedTlvEntry[] = [];
-			return {
-				replayed: true as const,
-				job: existingJob,
-				receiptPayload: null,
-				tlvTags: emptyTlvTags,
-				shiftGuard: evaluateFnShift24hMine27Guard({
-					shiftOpenedAt: params.input.shiftOpenedAt ?? existingJob.shiftOpenedAt,
-				}),
-			};
+		if (existingJob) {
+			const action = assertExistingSagaJobAllowsDispatch(existingJob);
+			if (action === "replay") {
+				const emptyTlvTags: readonly Ffd12OrderedTlvEntry[] = [];
+				return {
+					replayed: true as const,
+					job: existingJob,
+					receiptPayload: null,
+					tlvTags: emptyTlvTags,
+					shiftGuard: evaluateFnShift24hMine27Guard({
+						shiftOpenedAt: params.input.shiftOpenedAt ?? existingJob.shiftOpenedAt,
+					}),
+					resolvedCashierFullName: "",
+				};
+			}
+		}
+
+		let realPatientId: string | null = null;
+		let paymentTaxDateInstant: Date | null = null;
+		if (params.input.paymentId) {
+			const [paymentRow] = await tx
+				.select({
+					patientId: payments.patientId,
+					paidAt: payments.paidAt,
+					createdAt: payments.createdAt,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, params.organizationId),
+						eq(payments.id, params.input.paymentId),
+					),
+				)
+				.limit(1);
+			if (paymentRow) {
+				realPatientId = paymentRow.patientId ?? null;
+				paymentTaxDateInstant = paymentRow.paidAt ?? paymentRow.createdAt ?? null;
+			}
 		}
 
 		const tz = resolveValidIanaTimeZone(clinic.timezone);
+		const taxProfileDateKey = paymentTaxDateInstant
+			? formatInClinicTz(paymentTaxDateInstant, tz, "YYYY-MM-DD")
+			: todayDateKeyInTimeZone(tz);
 		const profile = await resolveClinicTaxProfile(
 			tx,
 			params.organizationId,
 			clinic.id,
-			todayDateKeyInTimeZone(tz),
+			taxProfileDateKey,
 		);
-		const taxationSystem = params.input.taxationSystem ?? mapTaxSystem(profile.taxSystem);
+		const taxationSystem = mapTaxSystem(params.input.taxationSystem ?? profile.taxSystem);
 
+		const itemMetaByLineId = new Map<
+			string,
+			{
+				readonly paymentMethod?: Ffd12PaymentMethod | undefined;
+				readonly measure?: Ffd12QuantityMeasure | undefined;
+			}
+		>();
 		const resolvedItems: HamiltonItemInputBigInt[] = params.input.items.map((item) => {
+			const paymentMethod = readOptionalItemPaymentMethod(item);
+			const measure = readOptionalItemMeasure(item);
+			itemMetaByLineId.set(item.lineId, { paymentMethod, measure });
 			const taxed = resolvePositionTaxation(profile, {
 				fiscalCategory: item.fiscalCategory,
 				paymentSubject: item.paymentSubject,
@@ -381,8 +538,10 @@ export async function executePaymentFiscalSaga(params: {
 
 		const built = buildPayloadFromInput({
 			input: { ...params.input, idempotencyKey },
+			realPatientId,
 			taxationSystem,
 			resolvedTaxItems: resolvedItems,
+			itemMetaByLineId,
 			resolvedCashierFullName,
 		});
 
@@ -396,15 +555,16 @@ export async function executePaymentFiscalSaga(params: {
 		});
 
 		const now = new Date();
+		const targetState =
+			shiftGuard.rotationRequired && !params.input.autoRotateShift
+				? "SHIFT_ROTATION_REQUIRED"
+				: "KKT_DISPATCHING";
 		let jobRow: typeof fiscalSagaJobs.$inferSelect | undefined;
 		if (existingJob) {
 			const [updated] = await tx
 				.update(fiscalSagaJobs)
 				.set({
-					state:
-						shiftGuard.rotationRequired && !params.input.autoRotateShift
-							? "SHIFT_ROTATION_REQUIRED"
-							: "KKT_DISPATCHING",
+					state: targetState,
 					receiptTotalKopecks: built.totalNetKopecks,
 					receiptPayloadJsonb: toJsonRecord(built.receiptPayload),
 					tlvTagsOrderJsonb: tlvOrderNumbers,
@@ -429,10 +589,7 @@ export async function executePaymentFiscalSaga(params: {
 					invoiceId: params.input.invoiceId ?? null,
 					idempotencyKey,
 					operationType: params.input.operationType,
-					state:
-						shiftGuard.rotationRequired && !params.input.autoRotateShift
-							? "SHIFT_ROTATION_REQUIRED"
-							: "KKT_DISPATCHING",
+					state: targetState,
 					attempts: 0,
 					receiptTotalKopecks: built.totalNetKopecks,
 					receiptPayloadJsonb: toJsonRecord(built.receiptPayload),
@@ -441,8 +598,58 @@ export async function executePaymentFiscalSaga(params: {
 					kktRegNumber: params.input.kktRegNumber ?? null,
 					fnSerial: params.input.fnSerial ?? null,
 				})
+				.onConflictDoNothing({
+					target: [fiscalSagaJobs.organizationId, fiscalSagaJobs.idempotencyKey],
+				})
 				.returning();
-			jobRow = inserted;
+			if (inserted) {
+				jobRow = inserted;
+			} else {
+				const [racedJob] = await tx
+					.select()
+					.from(fiscalSagaJobs)
+					.where(
+						and(
+							eq(fiscalSagaJobs.organizationId, params.organizationId),
+							eq(fiscalSagaJobs.idempotencyKey, idempotencyKey),
+						),
+					)
+					.for("update")
+					.limit(1);
+				if (!racedJob) {
+					throw new Error("Не удалось зарезервировать задачу фискализации");
+				}
+				const action = assertExistingSagaJobAllowsDispatch(racedJob);
+				if (action === "replay") {
+					const emptyTlvTags: readonly Ffd12OrderedTlvEntry[] = [];
+					return {
+						replayed: true as const,
+						job: racedJob,
+						receiptPayload: null,
+						tlvTags: emptyTlvTags,
+						shiftGuard,
+						resolvedCashierFullName: "",
+					};
+				}
+				const [updatedRaced] = await tx
+					.update(fiscalSagaJobs)
+					.set({
+						state: targetState,
+						receiptTotalKopecks: built.totalNetKopecks,
+						receiptPayloadJsonb: toJsonRecord(built.receiptPayload),
+						tlvTagsOrderJsonb: tlvOrderNumbers,
+						shiftOpenedAt: shiftOpenedDate,
+						updatedAt: now,
+					})
+					.where(
+						and(
+							eq(fiscalSagaJobs.organizationId, params.organizationId),
+							eq(fiscalSagaJobs.id, racedJob.id),
+						),
+					)
+					.returning();
+				jobRow = updatedRaced;
+			}
 		}
 
 		if (!jobRow) {
@@ -456,6 +663,7 @@ export async function executePaymentFiscalSaga(params: {
 			tlvTags: built.tlvTags,
 			shiftGuard,
 			clinicTimeZone: tz,
+			resolvedCashierFullName,
 		};
 	});
 
@@ -499,6 +707,9 @@ export async function executePaymentFiscalSaga(params: {
 			const rotated = await transport.rotateShift({
 				clinicId: params.input.clinicId,
 				kktRegNumber: params.input.kktRegNumber,
+				...(phase1.resolvedCashierFullName
+					? { cashierName: phase1.resolvedCashierFullName }
+					: {}),
 				...(phase1.clinicTimeZone ? { timeZone: phase1.clinicTimeZone } : {}),
 				signal: abortController.signal,
 			});
@@ -539,8 +750,16 @@ export async function executePaymentFiscalSaga(params: {
 		const now = new Date();
 		const nextAttempts = phase1.job.attempts + 1;
 
+		const hasConfirmedTriplet =
+			outcome.status === "confirmed" &&
+			Boolean(outcome.fdNumber?.trim() && outcome.fpd?.trim() && outcome.fnSerial?.trim());
+		const missingFnError =
+			outcome.status === "confirmed" && !hasConfirmedTriplet
+				? "ККТ не вернула полный комплект фискальных признаков (ФН, ФД и ФПД)."
+				: undefined;
+
 		let nextState: W18SagaJobState;
-		if (outcome.status === "confirmed" && outcome.fdNumber && outcome.fpd) {
+		if (hasConfirmedTriplet) {
 			nextState = "FISCAL_CONFIRMED";
 		} else if (outcome.status === "timeout") {
 			nextState = "KKT_UNKNOWN_TIMEOUT";
@@ -563,7 +782,7 @@ export async function executePaymentFiscalSaga(params: {
 				lastKktError:
 					nextState === "FISCAL_CONFIRMED"
 						? null
-						: outcome.errorMessage ?? "Ошибка фискализации на ККТ",
+						: missingFnError ?? outcome.errorMessage ?? "Ошибка фискализации на ККТ",
 				fdNumber: outcome.fdNumber ?? phase1.job.fdNumber,
 				fpd: outcome.fpd ?? phase1.job.fpd,
 				fnSerial: outcome.fnSerial ?? phase1.job.fnSerial,
@@ -593,28 +812,53 @@ export async function executePaymentFiscalSaga(params: {
 			nextState === "FISCAL_CONFIRMED" &&
 			updatedJob.paymentId &&
 			updatedJob.fdNumber &&
-			updatedJob.fpd
+			updatedJob.fpd &&
+			updatedJob.fnSerial
 		) {
-			await tx
-				.update(payments)
-				.set({
-					fiscalReceiptNumber:
-						updatedJob.fiscalReceiptNumber ?? `ФД-${updatedJob.fdNumber}`,
-					fiscalReceiptIssuedAt: now.toISOString(),
-					fiscalReceipt: {
-						...(updatedJob.fnSerial ? { fn: updatedJob.fnSerial } : {}),
-						fd: updatedJob.fdNumber,
-						fpd: updatedJob.fpd,
-						operationType: mapOperationToFactoryType(updatedJob.operationType),
-					},
-					updatedAt: now,
+			const [lockedPayment] = await tx
+				.select({
+					id: payments.id,
+					fiscalReceipt: payments.fiscalReceipt,
 				})
+				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, params.organizationId),
 						eq(payments.id, updatedJob.paymentId),
 					),
-				);
+				)
+				.for("update")
+				.limit(1);
+
+			if (lockedPayment) {
+				const existingFiscal =
+					lockedPayment.fiscalReceipt &&
+					typeof lockedPayment.fiscalReceipt === "object" &&
+					!Array.isArray(lockedPayment.fiscalReceipt)
+						? lockedPayment.fiscalReceipt
+						: {};
+				await tx
+					.update(payments)
+					.set({
+						fiscalReceiptNumber:
+							updatedJob.fiscalReceiptNumber ?? `ФД-${updatedJob.fdNumber}`,
+						fiscalReceiptIssuedAt: now.toISOString(),
+						fiscalReceipt: {
+							...existingFiscal,
+							fn: updatedJob.fnSerial,
+							fd: updatedJob.fdNumber,
+							fpd: updatedJob.fpd,
+							operationType: mapOperationToFactoryType(updatedJob.operationType),
+						},
+						updatedAt: now,
+					})
+					.where(
+						and(
+							eq(payments.organizationId, params.organizationId),
+							eq(payments.id, lockedPayment.id),
+						),
+					);
+			}
 		}
 
 		return updatedJob;

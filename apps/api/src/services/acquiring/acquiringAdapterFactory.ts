@@ -2,7 +2,7 @@
  * acquiringAdapterFactory.ts — Acquiring Adapter Factory & Clinic Vault/Settings Config Loader (W49A / H-21).
  */
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
@@ -270,6 +270,79 @@ async function resolveSberbankConfigInTx(
 	};
 }
 
+interface SettingsScopeTarget {
+	readonly clinicId?: string | null | undefined;
+	readonly workstationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+}
+
+function buildSettingsScopePredicates(
+	organizationId: string,
+	scope: SettingsScopeTarget,
+) {
+	return [
+		and(
+			eq(clinicSettingsV2.scopeType, "org"),
+			eq(clinicSettingsV2.scopeId, organizationId),
+		),
+		...(scope.clinicId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "branch"),
+						eq(clinicSettingsV2.scopeId, scope.clinicId),
+					),
+				]
+			: []),
+		...(scope.workstationId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "workstation"),
+						eq(clinicSettingsV2.scopeId, scope.workstationId),
+					),
+				]
+			: []),
+		...(scope.userId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "user"),
+						eq(clinicSettingsV2.scopeId, scope.userId),
+					),
+				]
+			: []),
+	];
+}
+
+function mergeScopedSettingsMap(
+	organizationId: string,
+	scope: SettingsScopeTarget,
+	rows: ReadonlyArray<{
+		readonly scopeType: string;
+		readonly scopeId: string;
+		readonly settingKey: string;
+		readonly valueJson: unknown;
+	}>,
+): Map<string, unknown> {
+	const expectedScopeIds: Readonly<
+		Record<"org" | "branch" | "workstation" | "user", string | null | undefined>
+	> = {
+		org: organizationId,
+		branch: scope.clinicId,
+		workstation: scope.workstationId,
+		user: scope.userId,
+	};
+	const settingsMap = new Map<string, unknown>();
+	for (const scopeType of ["org", "branch", "workstation", "user"] as const) {
+		const targetScopeId = expectedScopeIds[scopeType];
+		if (!targetScopeId) continue;
+		for (const row of rows) {
+			if (row.scopeType === scopeType && row.scopeId === targetScopeId) {
+				settingsMap.set(row.settingKey, row.valueJson);
+			}
+		}
+	}
+	return settingsMap;
+}
+
 /**
  * Loads `SberbankEcomAdapter` for outbound-only operations (`register.do`, `getOrderStatusExtended.do`,
  * `reverse.do`, `refund.do`) using clinic vault/settings with env fallback, without requiring a webhook secret.
@@ -278,12 +351,21 @@ export async function loadSberbankEcomAdapterForOrganizationInTx(
 	tx: TenantDb,
 	organizationId: string,
 	options: {
+		readonly clinicId?: string | null | undefined;
+		readonly workstationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<SberbankEcomAdapter> {
+	const scopeTarget: SettingsScopeTarget = {
+		clinicId: options.clinicId?.trim() || null,
+		workstationId: options.workstationId?.trim() || null,
+		userId: options.userId?.trim() || null,
+	};
 	const settingRows = await tx
 		.select({
 			scopeType: clinicSettingsV2.scopeType,
+			scopeId: clinicSettingsV2.scopeId,
 			settingKey: clinicSettingsV2.settingKey,
 			valueJson: clinicSettingsV2.valueJson,
 		})
@@ -297,16 +379,14 @@ export async function loadSberbankEcomAdapterForOrganizationInTx(
 					"finance.acquiring.sberbank.is_test_mode",
 					"finance.acquiring.sberbank.base_url",
 				]),
+				or(...buildSettingsScopePredicates(organizationId, scopeTarget)),
 			),
 		);
-	const settingsMap = new Map<string, unknown>();
-	for (const scope of ["org", "branch", "workstation", "user"] as const) {
-		for (const row of settingRows) {
-			if (row.scopeType === scope) {
-				settingsMap.set(row.settingKey, row.valueJson);
-			}
-		}
-	}
+	const settingsMap = mergeScopedSettingsMap(
+		organizationId,
+		scopeTarget,
+		settingRows,
+	);
 	const cfg = await resolveSberbankConfigInTx(tx, organizationId, settingsMap, {
 		requireWebhookSecret: false,
 		transport: options.transport,
@@ -318,6 +398,9 @@ export async function loadSberbankEcomAdapterForOrganization(
 	organizationId: string,
 	options: {
 		readonly tx?: TenantDb | undefined;
+		readonly clinicId?: string | null | undefined;
+		readonly workstationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<SberbankEcomAdapter> {
@@ -342,13 +425,22 @@ export async function loadClinicAcquiringContextInTx(
 	organizationId: string,
 	providerCode: AcquiringProviderCode,
 	options: {
+		readonly clinicId?: string | null | undefined;
+		readonly workstationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
 		readonly fiscalizationOwnerOverride?: FiscalizationOwner | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<ResolvedClinicAcquiringContext> {
+	const scopeTarget: SettingsScopeTarget = {
+		clinicId: options.clinicId?.trim() || null,
+		workstationId: options.workstationId?.trim() || null,
+		userId: options.userId?.trim() || null,
+	};
 	const settingRows = await tx
 		.select({
 			scopeType: clinicSettingsV2.scopeType,
+			scopeId: clinicSettingsV2.scopeId,
 			settingKey: clinicSettingsV2.settingKey,
 			valueJson: clinicSettingsV2.valueJson,
 		})
@@ -357,17 +449,15 @@ export async function loadClinicAcquiringContextInTx(
 			and(
 				eq(clinicSettingsV2.organizationId, organizationId),
 				inArray(clinicSettingsV2.settingKey, [...ACQUIRING_SETTING_KEYS]),
+				or(...buildSettingsScopePredicates(organizationId, scopeTarget)),
 			),
 		);
 
-	const settingsMap = new Map<string, unknown>();
-	for (const scope of ["org", "branch", "workstation", "user"] as const) {
-		for (const row of settingRows) {
-			if (row.scopeType === scope) {
-				settingsMap.set(row.settingKey, row.valueJson);
-			}
-		}
-	}
+	const settingsMap = mergeScopedSettingsMap(
+		organizationId,
+		scopeTarget,
+		settingRows,
+	);
 
 	const configuredOwner = readSettingStr(
 		settingsMap,

@@ -243,7 +243,7 @@ describe("hamiltonAllocator 6G — pure BigInt FFD 1.2 + KZ VAT 12% mathematical
 
 		const expectedNet = 4_500_000n + 149_000n + 599_000n - 100_000n;
 		assert.equal(res.totalNetKopecks, expectedNet);
-		assert.equal(res.ffd12Summary.tag10531_receiptTotalKopecks, expectedNet);
+		assert.equal(res.ffd12Summary.tag1020_receiptTotalKopecks, expectedNet);
 		assert.equal(res.ffd12Summary.tag1215_advanceOffsetKopecks, 1_000_000n);
 		assert.equal(res.ffd12Summary.invariantDeltaKopecks, 0n);
 
@@ -327,7 +327,7 @@ describe("hamiltonAllocator 6G — pure BigInt FFD 1.2 + KZ VAT 12% mathematical
 
 		assert.equal(receipt.totalGrossKopecks, expectedGross);
 		assert.equal(receipt.totalNetKopecks, expectedNet);
-		assert.equal(receipt.ffd12Summary.tag10531_receiptTotalKopecks, expectedNet);
+		assert.equal(receipt.ffd12Summary.tag1020_receiptTotalKopecks, expectedNet);
 		assert.equal(receipt.ffd12Summary.invariantDeltaKopecks, 0n);
 
 		let netSum = 0n;
@@ -465,7 +465,7 @@ describe("hamiltonAllocator 6G — pure BigInt FFD 1.2 + KZ VAT 12% mathematical
 
 			assert.equal(linesNetSum, targetTotalKop, `Cart ${cartIdx} net sum mismatch`);
 			assert.equal(result.totalNetKopecks, targetTotalKop);
-			assert.equal(result.ffd12Summary.tag10531_receiptTotalKopecks, targetTotalKop);
+			assert.equal(result.ffd12Summary.tag1020_receiptTotalKopecks, targetTotalKop);
 			assert.equal(result.ffd12Summary.invariantDeltaKopecks, 0n);
 
 			assert.equal(colCash, tenders.cashKopecks);

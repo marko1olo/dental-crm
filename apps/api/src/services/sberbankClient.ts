@@ -10,7 +10,7 @@ import {
 	SberbankEcomAdapter,
 	SberbankEcomConfigError,
 } from "./acquiring/index.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { clinicSettingsV2 } from "../db/schema/settingsV2.js";
 import { resolveAcquiringFiscalTaxationInTx, mapFfd12ToAcquiringTaxSystem } from "../routes/sberbankRoutes/fiscalTaxation.js";
 import { resolveOperationalVaultSecret } from "./settings/clinicSecretVaultService.js";
@@ -135,7 +135,9 @@ export class SberbankClient {
 				gatewayMode: "legacy_rbs",
 				isTestMode,
 				baseUrl,
-				circuitKey: "sberbank",
+				circuitKey: this.organizationId
+					? `acquiring:${this.organizationId}:sberbank`
+					: "sberbank",
 				transport: { timeoutMs: 15_000 },
 			});
 		} catch (err) {
@@ -152,8 +154,16 @@ export class SberbankClient {
 	 */
 	public static async forOrganization(
 		organizationId: string,
-		options?: { tx?: TenantDb | undefined },
+		options?: {
+			tx?: TenantDb | undefined;
+			clinicId?: string | null | undefined;
+			workstationId?: string | null | undefined;
+			userId?: string | null | undefined;
+		},
 	): Promise<SberbankClient> {
+		const clinicId = options?.clinicId?.trim() || null;
+		const workstationId = options?.workstationId?.trim() || null;
+		const userId = options?.userId?.trim() || null;
 		const resolveInTx = async (tx: TenantDb) => {
 			const safeGet = async (key: string) => {
 				try {
@@ -175,10 +185,45 @@ export class SberbankClient {
 			const token = await safeGet("acquiring.sberbank.token");
 			const isTestModeRaw = await safeGet("acquiring.sberbank.is_test_mode");
 			const baseUrl = await safeGet("acquiring.sberbank.base_url");
-			const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId);
+			const taxation = await resolveAcquiringFiscalTaxationInTx(
+				tx,
+				organizationId,
+				clinicId,
+			);
+			const scopePredicates = [
+				and(
+					eq(clinicSettingsV2.scopeType, "org"),
+					eq(clinicSettingsV2.scopeId, organizationId),
+				),
+				...(clinicId
+					? [
+							and(
+								eq(clinicSettingsV2.scopeType, "branch"),
+								eq(clinicSettingsV2.scopeId, clinicId),
+							),
+						]
+					: []),
+				...(workstationId
+					? [
+							and(
+								eq(clinicSettingsV2.scopeType, "workstation"),
+								eq(clinicSettingsV2.scopeId, workstationId),
+							),
+						]
+					: []),
+				...(userId
+					? [
+							and(
+								eq(clinicSettingsV2.scopeType, "user"),
+								eq(clinicSettingsV2.scopeId, userId),
+							),
+						]
+					: []),
+			];
 			const ownerRows = await tx
 				.select({
 					scopeType: clinicSettingsV2.scopeType,
+					scopeId: clinicSettingsV2.scopeId,
 					valueJson: clinicSettingsV2.valueJson,
 				})
 				.from(clinicSettingsV2)
@@ -186,13 +231,25 @@ export class SberbankClient {
 					and(
 						eq(clinicSettingsV2.organizationId, organizationId),
 						inArray(clinicSettingsV2.settingKey, ["finance.acquiring.fiscalization_owner"]),
+						or(...scopePredicates),
 					),
 				);
+			const expectedScopeIds: Readonly<
+				Record<"org" | "branch" | "workstation" | "user", string | null>
+			> = {
+				org: organizationId,
+				branch: clinicId,
+				workstation: workstationId,
+				user: userId,
+			};
 			let configuredOwner: string | undefined;
 			for (const scope of ["org", "branch", "workstation", "user"] as const) {
+				const targetScopeId = expectedScopeIds[scope];
+				if (!targetScopeId) continue;
 				for (const row of ownerRows) {
 					if (
 						row.scopeType === scope &&
+						row.scopeId === targetScopeId &&
 						typeof row.valueJson === "string" &&
 						row.valueJson.trim().length > 0
 					) {

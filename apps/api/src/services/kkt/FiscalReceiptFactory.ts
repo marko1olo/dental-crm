@@ -377,7 +377,11 @@ export class FiscalReceiptFactory {
 	 * Constructs structured FFD 1.2 compliant receipt payload.
 	 */
 	public static buildFfd12Receipt(
-		input: (CreateFiscalReceiptPayloadOutput | CreateFiscalReceiptPayloadInput) & {
+		input: Omit<
+			CreateFiscalReceiptPayloadOutput | CreateFiscalReceiptPayloadInput,
+			"patientId"
+		> & {
+			readonly patientId?: string | null | undefined;
 			readonly additionalAttribute1192?: string | undefined;
 			readonly creditKopecks?: number | undefined;
 		},

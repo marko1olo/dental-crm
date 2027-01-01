@@ -145,6 +145,16 @@ export const hardwareLanSettings: readonly SettingDefinition[] = [
 		connectionTesterId: "kkt_status", exportableInBranchClone: false,
 	}),
 	defineSetting({
+		key: "hardware.kkt.cloud.komtet.webhook_url", domain: DOMAIN, section: SECTION, subsection: "Облачная касса",
+		titleRu: "Адрес уведомлений Комтет Касса",
+		descriptionRu: "Точный защищённый адрес https://, указанный в личном кабинете Комтет Кассы для проверки подписи уведомлений.",
+		keywordsRu: ["komtet", "комтет", "уведомления", "вебхук", "подпись", "webhook"],
+		schema: optionalHttpsUrlSchema, defaultValue: "", allowedScopes: ["org", "branch"],
+		tier: "power_user", saveMode: "dirty_save_bar", minRole: "owner",
+		readPermission: "settings.read", writePermission: "settings.write",
+		connectionTesterId: "kkt_status", exportableInBranchClone: false,
+	}),
+	defineSetting({
 		key: "hardware.kkt.cloud.modul.username", domain: DOMAIN, section: SECTION, subsection: "Облачная касса",
 		titleRu: "Логин МодульКассы",
 		descriptionRu: "Имя пользователя для подключения к сервису печати чеков МодульКасса.",

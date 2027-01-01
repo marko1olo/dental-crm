@@ -1,6 +1,6 @@
 /**
  * w18FiscalClearingSchemas.ts — Shared Zod contracts for Wave W18 (DDL 0344):
- * - Two-phase PaymentFiscalSaga + MINE-27 24h FN guard + TLV 10531 < 701
+ * - Two-phase PaymentFiscalSaga + MINE-27 24h FN guard + ordered FFD 1.2 TLV tags
  * - 3-branch A->B->C interbranch clearing & monthly mutual settlement acts
  * - Streaming bank acquiring reconciliation (CSV/XLSX/JSON)
  */

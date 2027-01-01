@@ -70,15 +70,30 @@ export async function pingKktSocket(
 	host: string,
 	port: number,
 	timeoutMs = 2000,
+	signal?: AbortSignal | undefined,
 ): Promise<{ reachable: boolean; latencyMs: number; error?: string }> {
 	const start = Date.now();
+	if (signal?.aborted) {
+		return {
+			reachable: false,
+			latencyMs: 0,
+			error: `Connection to ${host}:${port} aborted`,
+		};
+	}
 	return new Promise((resolve) => {
 		const socket = new net.Socket();
 		let hasResolved = false;
 
+		const onAbort = () => {
+			onDone(false, new Error(`Connection to ${host}:${port} aborted`));
+		};
+
 		const onDone = (reachable: boolean, err?: Error) => {
 			if (hasResolved) return;
 			hasResolved = true;
+			if (signal) {
+				signal.removeEventListener("abort", onAbort);
+			}
 			const latencyMs = Date.now() - start;
 			socket.destroy();
 			resolve({
@@ -88,6 +103,9 @@ export async function pingKktSocket(
 			});
 		};
 
+		if (signal) {
+			signal.addEventListener("abort", onAbort, { once: true });
+		}
 		socket.setTimeout(timeoutMs);
 		socket.once("connect", () => onDone(true));
 		socket.once("timeout", () =>
@@ -742,7 +760,14 @@ export async function sendShtrikhCommand(
 	port: number,
 	packet: Buffer,
 	timeoutMs = 3000,
+	signal?: AbortSignal | undefined,
 ): Promise<{ success: boolean; data?: Buffer; errorCode?: number; errorMessage?: string }> {
+	if (signal?.aborted) {
+		return {
+			success: false,
+			errorMessage: `Обмен командами с ШТРИХ-М отменён (${host}:${port}): aborted`,
+		};
+	}
 	return new Promise((resolve) => {
 		const socket = new net.Socket();
 		let hasResolved = false;
@@ -750,6 +775,13 @@ export async function sendShtrikhCommand(
 		let phase: "await_enq_reply" | "await_packet_ack" | "await_stx_frame" | "drain_buffered_stx" =
 			"await_enq_reply";
 		let packetSent = false;
+
+		const onAbort = () => {
+			onDone({
+				success: false,
+				errorMessage: `Таймаут обмена командами с ШТРИХ-М (${host}:${port}): aborted`,
+			});
+		};
 
 		const onDone = (res: {
 			success: boolean;
@@ -759,6 +791,9 @@ export async function sendShtrikhCommand(
 		}) => {
 			if (hasResolved) return;
 			hasResolved = true;
+			if (signal) {
+				signal.removeEventListener("abort", onAbort);
+			}
 			socket.destroy();
 			resolve(res);
 		};
@@ -877,6 +912,9 @@ export async function sendShtrikhCommand(
 			}
 		};
 
+		if (signal) {
+			signal.addEventListener("abort", onAbort, { once: true });
+		}
 		socket.setTimeout(timeoutMs);
 		socket.once("connect", () => {
 			socket.write(Buffer.from([SHTRIKH_ENQ]));

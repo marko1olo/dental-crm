@@ -268,20 +268,29 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 								},
 							],
 						});
-						await tx.insert(fiscalReceiptQueue).values({
-							organizationId: lockedTx.organizationId,
-							paymentId: lockedPayment.id,
-							visitId: lockedTx.visitId || null,
-							receiptType: "income_return",
-							status: "pending_print",
-							payloadJson: {
-								...refundFfdPayload,
+						await tx
+							.insert(fiscalReceiptQueue)
+							.values({
+								organizationId: lockedTx.organizationId,
+								paymentId: lockedPayment.id,
+								visitId: lockedTx.visitId || null,
 								clientMutationId: `sberbank:${lockedTx.orderId}:return`,
-								orderId: lockedTx.orderId,
-								invoiceId: lockedTx.invoiceId,
-							},
-							retryCount: 0,
-						});
+								receiptType: "income_return",
+								status: "pending_print",
+								payloadJson: {
+									...refundFfdPayload,
+									clientMutationId: `sberbank:${lockedTx.orderId}:return`,
+									orderId: lockedTx.orderId,
+									invoiceId: lockedTx.invoiceId,
+								},
+								retryCount: 0,
+							})
+							.onConflictDoNothing({
+								target: [
+									fiscalReceiptQueue.organizationId,
+									fiscalReceiptQueue.clientMutationId,
+								],
+							});
 					}
 				}
 
@@ -538,20 +547,29 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						],
 					});
 
-					await tx.insert(fiscalReceiptQueue).values({
-						organizationId: lockedTx.organizationId,
-						paymentId: insertedPayment.id,
-						visitId: lockedTx.visitId || null,
-						receiptType: "income",
-						status: "pending_print",
-						payloadJson: {
-							...ffdPayload,
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId: lockedTx.organizationId,
+							paymentId: insertedPayment.id,
+							visitId: lockedTx.visitId || null,
 							clientMutationId: `sberbank:${lockedTx.orderId}`,
-							orderId: lockedTx.orderId,
-							invoiceId: lockedTx.invoiceId,
-						},
-						retryCount: 0,
-					});
+							receiptType: "income",
+							status: "pending_print",
+							payloadJson: {
+								...ffdPayload,
+								clientMutationId: `sberbank:${lockedTx.orderId}`,
+								orderId: lockedTx.orderId,
+								invoiceId: lockedTx.invoiceId,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [
+								fiscalReceiptQueue.organizationId,
+								fiscalReceiptQueue.clientMutationId,
+							],
+						});
 				}
 
 				return {
