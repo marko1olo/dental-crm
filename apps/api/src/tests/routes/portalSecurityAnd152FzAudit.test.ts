@@ -23,6 +23,7 @@ import {
 	resetPortalRevokedTokensForTesting,
 } from "../../routes/portal/index.js";
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
+import { issuePepSmsOtpInTx } from "../../routes/documents/pepOtpCore.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
 import {
@@ -316,7 +317,21 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(pdConsent.statutoryBasis, "152-ФЗ");
 		assert.equal(pdConsent.titleRu, "Согласие на обработку персональных данных");
 
-		// Sign consent with vector SVG signature & verify 63-FZ cryptographic integrity hash
+		// Sign consent via SMS OTP + vector SVG signature & verify 63-FZ cryptographic integrity hash + HTML snapshot
+		const issuedOtp = await withFixtureTenant(ORG_A, (tx) =>
+			issuePepSmsOtpInTx({
+				tx,
+				organizationId: ORG_A,
+				patientId: PATIENT_A,
+				phone: SHARED_PHONE,
+				dedupeScopeKey: "pd_152_audit",
+				smsBody: (code) => `Код: ${code}`,
+				enforceCooldown: false,
+			}),
+		);
+		assert.equal(issuedOtp.status, "sent");
+		if (issuedOtp.status !== "sent") return;
+
 		const sampleSvg =
 			'<svg viewBox="0 0 400 200"><path d="M 10 50 Q 80 10 150 70 T 300 80" stroke="#000" /></svg>';
 		const signRes = await app.inject({
@@ -328,7 +343,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			},
 			payload: {
 				signatureSvg: sampleSvg,
-				signatureMethod: "touch_screen",
+				signatureMethod: "sms_otp",
+				pepCode: issuedOtp.otpCode,
 			},
 		});
 		assert.equal(signRes.statusCode, 200);
@@ -336,6 +352,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			.object({
 				success: z.boolean(),
 				consentId: z.string(),
+				documentId: z.string(),
 				status: z.string(),
 				ipAddress: z.string(),
 				integrityHash: z.string(),
@@ -350,6 +367,12 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			64,
 			"SHA-256 integrity hash must be exactly 64 hex characters",
 		);
+		const htmlRes = await app.inject({
+			method: "GET",
+			url: `/api/portal/documents/${signBody.documentId}/html`,
+			headers: { authorization: `Bearer ${tokenA}` },
+		});
+		assert.equal(htmlRes.statusCode, 200);
 
 		// Check database persistence
 		const consentInDb = await withFixtureTenant(ORG_A, async (tx) =>

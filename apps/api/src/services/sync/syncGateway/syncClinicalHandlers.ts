@@ -156,7 +156,7 @@ export class SyncClinicalHandlers {
 					vectorRow?.updatedAt?.toISOString() ||
 					null,
 				clientId,
-				authorUserId: authorUserId || mutation.authorUserId,
+				authorUserId: authorUserId,
 			});
 
 			if (!serverDiary) {
@@ -177,7 +177,7 @@ export class SyncClinicalHandlers {
 						organizationId,
 						visitId: validVisitId,
 						patientId: validPatientId,
-						authorId: authorUserId || mutation.authorUserId || null,
+						authorId: authorUserId ?? null,
 						anamnesis: p.anamnesis ? String(p.anamnesis) : null,
 						statusLocalis: p.statusLocalis ? String(p.statusLocalis) : null,
 						diagnosisIcd10: p.diagnosisIcd10 ? String(p.diagnosisIcd10) : null,
@@ -322,7 +322,7 @@ export class SyncClinicalHandlers {
 				vectorRow?.updatedAt?.toISOString() ||
 				null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		if (!serverVisit) {
@@ -437,12 +437,18 @@ export class SyncClinicalHandlers {
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
 		const payload = mutation.payload;
-		const effectiveAuthorId = authorUserId || mutation.authorUserId || null;
-		const hlcIncoming = clampIsoWithHlc(mutation.updatedAt, Date.now(), HLC_MAX_DRIFT_MS);
-		const incomingDate =
+		const effectiveAuthorId = authorUserId ?? null;
+		const serverNowMs = Date.now();
+		const hlcIncoming = clampIsoWithHlc(mutation.updatedAt, serverNowMs, HLC_MAX_DRIFT_MS);
+		const persistedMs =
 			mutation.updatedAt && hlcIncoming.clampedMs > 0
-				? new Date(hlcIncoming.clampedMs)
-				: new Date();
+				? Math.min(hlcIncoming.clampedMs, serverNowMs)
+				: serverNowMs;
+		const incomingDate = new Date(persistedMs);
+		const effectiveIncomingMs =
+			mutation.updatedAt && hlcIncoming.effectiveLwwMs > 0
+				? Math.min(hlcIncoming.effectiveLwwMs, serverNowMs)
+				: serverNowMs;
 
 		const teethList = parseTeethFromPayload(payload, mutation.entityId);
 
@@ -526,6 +532,8 @@ export class SyncClinicalHandlers {
 				toothItem,
 				serverTooth,
 				incomingDate,
+				effectiveIncomingMs,
+				nowMs: serverNowMs,
 			});
 
 			if (conflictCheck.clientWins || conflictCheck.isMerged) {
@@ -644,6 +652,7 @@ export class SyncClinicalHandlers {
 			incomingDate,
 			effectiveAuthorId,
 			clientId,
+			nowMs: serverNowMs,
 		});
 
 		await SyncQueueManager.upsertEntityVector(
@@ -737,7 +746,7 @@ export class SyncClinicalHandlers {
 			clientUpdatedAt: mutation.updatedAt,
 			serverUpdatedAt: vectorRow?.updatedAt?.toISOString() || null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		const parseOptionalKopecksStrict = (
@@ -1011,7 +1020,7 @@ export class SyncClinicalHandlers {
 				serverTask?.createdAt?.toISOString() ||
 				null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		const normalizeTaskStatus = (

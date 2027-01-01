@@ -48,6 +48,7 @@ export async function registerPortalPatientProfileRoutes(server: FastifyInstance
 					inn: organizations.inn,
 					kpp: organizations.kpp,
 					ogrn: organizations.ogrn,
+					currencyCode: organizations.currencyCode,
 				})
 				.from(organizations)
 				.where(eq(organizations.id, auth.organizationId))
@@ -73,6 +74,7 @@ export async function registerPortalPatientProfileRoutes(server: FastifyInstance
 				address: clinic?.address ?? null,
 				phone: clinic?.phone ?? null,
 				timezone: resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_CLINIC_TIMEZONE),
+				currencyCode: org?.currencyCode ?? "RUB",
 			};
 
 			return {

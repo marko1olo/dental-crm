@@ -22,6 +22,7 @@ import {
 	generateUuidV7,
 	isTempOfflineId,
 	isUuidV7,
+	isValidUuid,
 	mergePatientClinicalSafetyThreeWay,
 	mergeToothChartThreeWay,
 	mergeTreatmentPlanItemsThreeWay,
@@ -150,6 +151,7 @@ export interface OfflineReconcilerStorePort {
 	loadTreatmentPlan(
 		organizationId: string,
 		entityId: string,
+		candidateItemIds?: readonly string[],
 	): Promise<{ readonly items: readonly TreatmentPlanMergeItem[]; readonly tombstones: readonly string[] }>;
 	saveTreatmentPlan(
 		organizationId: string,
@@ -177,6 +179,13 @@ export interface OfflineReconcilerStorePort {
 		entityKind: OfflineReconcileEntityKind,
 		entityId: string,
 	): Promise<boolean>;
+
+	findActiveTombstoneRejection?(params: {
+		readonly organizationId: string;
+		readonly entityKind: OfflineReconcileEntityKind;
+		readonly entityId: string;
+		readonly payload: Record<string, unknown>;
+	}): Promise<{ readonly quarantineReasonCode: string } | null>;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -437,32 +446,33 @@ export class OfflineMergeReconcilerService {
 			};
 		}
 
-		// 0.5. Tombstone Guard: never resurrect deleted/archived records via stale offline reconcile push
-		if (mutation.action !== "delete" && typeof this.store.hasActiveTombstone === "function") {
-			const isTombstoned = await this.store.hasActiveTombstone(
-				organizationId,
-				mutation.entityKind,
-				mutation.entityId,
-			);
-			if (isTombstoned) {
-				return {
-					mutationId: mutation.mutationId,
-					idempotencyKey: mutation.idempotencyKey,
-					entityKind: mutation.entityKind,
-					originalEntityId,
-					resolvedEntityId: mutation.entityId,
-					status: "quarantined",
-					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
-				};
-			}
-			const payloadPatientId = readOptionalStringField(mutation.payload, "patientId");
-			if (mutation.entityKind !== "patient" && payloadPatientId) {
-				const isParentDeleted = await this.store.hasActiveTombstone(
+		// 0.5. Tombstone Guard: reuse canonical store rejection (entity + parent patient/composite + parent visit)
+		if (mutation.action !== "delete") {
+			if (typeof this.store.findActiveTombstoneRejection === "function") {
+				const rejection = await this.store.findActiveTombstoneRejection({
 					organizationId,
-					"patient",
-					payloadPatientId,
+					entityKind: mutation.entityKind,
+					entityId: mutation.entityId,
+					payload: mutation.payload,
+				});
+				if (rejection) {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						entityKind: mutation.entityKind,
+						originalEntityId,
+						resolvedEntityId: mutation.entityId,
+						status: "quarantined",
+						quarantineReasonCode: rejection.quarantineReasonCode,
+					};
+				}
+			} else if (typeof this.store.hasActiveTombstone === "function") {
+				const isTombstoned = await this.store.hasActiveTombstone(
+					organizationId,
+					mutation.entityKind,
+					mutation.entityId,
 				);
-				if (isParentDeleted) {
+				if (isTombstoned) {
 					return {
 						mutationId: mutation.mutationId,
 						idempotencyKey: mutation.idempotencyKey,
@@ -472,6 +482,49 @@ export class OfflineMergeReconcilerService {
 						status: "quarantined",
 						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
 					};
+				}
+				const payloadPatientId = readOptionalStringField(mutation.payload, "patientId");
+				const compositePatientId =
+					mutation.entityKind === "odontogram_state"
+						? mutation.entityId.split(":")[0]?.trim() || undefined
+						: undefined;
+				const resolvedPatientId = payloadPatientId ?? compositePatientId;
+				if (mutation.entityKind !== "patient" && resolvedPatientId) {
+					const isParentPatientDeleted = await this.store.hasActiveTombstone(
+						organizationId,
+						"patient",
+						resolvedPatientId,
+					);
+					if (isParentPatientDeleted) {
+						return {
+							mutationId: mutation.mutationId,
+							idempotencyKey: mutation.idempotencyKey,
+							entityKind: mutation.entityKind,
+							originalEntityId,
+							resolvedEntityId: mutation.entityId,
+							status: "quarantined",
+							quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+						};
+					}
+				}
+				const payloadVisitId = readOptionalStringField(mutation.payload, "visitId");
+				if (mutation.entityKind !== "visit" && payloadVisitId) {
+					const isParentVisitDeleted = await this.store.hasActiveTombstone(
+						organizationId,
+						"visit",
+						payloadVisitId,
+					);
+					if (isParentVisitDeleted) {
+						return {
+							mutationId: mutation.mutationId,
+							idempotencyKey: mutation.idempotencyKey,
+							entityKind: mutation.entityKind,
+							originalEntityId,
+							resolvedEntityId: mutation.entityId,
+							status: "quarantined",
+							quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+						};
+					}
 				}
 			}
 		}
@@ -648,9 +701,16 @@ export class OfflineMergeReconcilerService {
 
 		// 6. Treatment Plan OR-Set 3-Way Merge with tombstones
 		if (mutation.entityKind === "treatment_plan") {
-			const serverPlan = await this.store.loadTreatmentPlan(organizationId, mutation.entityId);
 			const baseItems = extractTreatmentPlanItemsFromRecord(mutation.baseSnapshot);
 			const localItems = extractTreatmentPlanItemsFromRecord(mutation.payload);
+			const candidateItemIds = Array.from(
+				new Set([...baseItems.map((i) => i.id), ...localItems.map((i) => i.id)]),
+			);
+			const serverPlan = await this.store.loadTreatmentPlan(
+				organizationId,
+				mutation.entityId,
+				candidateItemIds,
+			);
 
 			const mergeResult = mergeTreatmentPlanItemsThreeWay({
 				base: baseItems,
@@ -747,6 +807,28 @@ export class OfflineMergeReconcilerService {
 		}
 
 		const invoiceId = readOptionalStringField(mutation.payload, "invoiceId");
+		const parentPaymentId = readOptionalStringField(mutation.payload, "parentPaymentId");
+		const isRefundPayload =
+			financialKind === "refund" ||
+			mutation.payload.isRefund === true ||
+			mutation.payload.action === "refund" ||
+			mutation.payload.status === "refunded";
+		if (
+			isRefundPayload &&
+			!(parentPaymentId && isValidUuid(parentPaymentId)) &&
+			!(invoiceId && isValidUuid(invoiceId))
+		) {
+			return {
+				mutationId: mutation.mutationId,
+				idempotencyKey: mutation.idempotencyKey,
+				entityKind: financialKind,
+				originalEntityId,
+				resolvedEntityId: mutation.entityId,
+				status: "quarantined",
+				quarantineReasonCode: "REFUND_REFERENCE_REQUIRED",
+			};
+		}
+
 		const check = await this.store.checkFinancialAppendPreconditions({
 			organizationId,
 			entityKind: financialKind,
@@ -779,13 +861,39 @@ export class OfflineMergeReconcilerService {
 		}
 
 		const effectivePayloadHash = mutation.payloadHash ?? computePayloadHash(mutation.payload);
-		const appended = await this.store.appendFinancialLedgerEntry({
-			organizationId,
-			entityKind: financialKind,
-			idempotencyKey: mutation.idempotencyKey,
-			payloadHash: effectivePayloadHash,
-			payload: mutation.payload,
-		});
+		let appended: { readonly ledgerEntryId: string };
+		try {
+			appended = await this.store.appendFinancialLedgerEntry({
+				organizationId,
+				entityKind: financialKind,
+				idempotencyKey: mutation.idempotencyKey,
+				payloadHash: effectivePayloadHash,
+				payload: mutation.payload,
+			});
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "";
+			if (
+				msg === "REFUND_REFERENCE_REQUIRED" ||
+				msg === "REFUND_PARENT_PAYMENT_NOT_FOUND" ||
+				msg === "REFUND_EXCEEDS_ORIGINAL_PAYMENT" ||
+				msg === "INVALID_AMOUNT_KOPECKS" ||
+				msg === "MISSING_AMOUNT_KOPECKS" ||
+				msg.startsWith("INVALID_PAYMENT_METHOD:") ||
+				msg.startsWith("CASHBOX_SYNC_REJECTED:")
+			) {
+				const reasonCode = msg.split(":")[0] || "FINANCIAL_LEDGER_REJECTED";
+				return {
+					mutationId: mutation.mutationId,
+					idempotencyKey: mutation.idempotencyKey,
+					entityKind: financialKind,
+					originalEntityId,
+					resolvedEntityId: mutation.entityId,
+					status: "quarantined",
+					quarantineReasonCode: reasonCode,
+				};
+			}
+			throw err;
+		}
 
 		return {
 			mutationId: mutation.mutationId,

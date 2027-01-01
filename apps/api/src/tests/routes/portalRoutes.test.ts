@@ -16,6 +16,7 @@ import {
 	treatmentPlans,
 } from "../../db/schema.js";
 import { portalRoutes } from "../../routes/portal/index.js";
+import { issuePepSmsOtpInTx } from "../../routes/documents/pepOtpCore.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -138,7 +139,20 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.ok(body.consents.some((c) => c.id === "pd_152"));
 	});
 
-	test("POST /api/portal/consents/:id/sign captures vector SVG signature, IP and computes SHA-256 hash", async () => {
+	test("POST /api/portal/consents/:id/sign verifies SMS OTP, writes HTML snapshot, computes SHA-256 hash", async () => {
+		const issuedOtp = await withFixtureTenant(ORG_ID, (tx) =>
+			issuePepSmsOtpInTx({
+				tx,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				phone: PATIENT_PHONE,
+				dedupeScopeKey: "ids_treatment_routes",
+				smsBody: (code) => `Код: ${code}`,
+				enforceCooldown: false,
+			}),
+		);
+		assert.equal(issuedOtp.status, "sent");
+		if (issuedOtp.status !== "sent") return;
 
 		const sampleSvg =
 			'<svg viewBox="0 0 400 200"><path d="M 20 80 Q 60 20 120 90 T 240 100" stroke="#000" /></svg>';
@@ -153,7 +167,8 @@ describe("Patient Personal Portal API Routes", () => {
 			},
 			payload: {
 				signatureSvg: sampleSvg,
-				signatureMethod: "touch_screen",
+				signatureMethod: "sms_otp",
+				pepCode: issuedOtp.otpCode,
 			},
 		});
 
@@ -161,6 +176,7 @@ describe("Patient Personal Portal API Routes", () => {
 		const body = res.json() as {
 			success: boolean;
 			consentId: string;
+			documentId: string;
 			status: string;
 			ipAddress: string;
 			integrityHash: string;
@@ -173,6 +189,14 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.equal(body.ipAddress, "127.0.0.1");
 		assert.ok(body.integrityHash.length === 64, "SHA-256 integrity hash must be 64 hex characters");
 		assert.ok(body.signedAtIso);
+
+		const htmlRes = await app.inject({
+			method: "GET",
+			url: `/api/portal/documents/${body.documentId}/html`,
+			headers: { authorization: `Bearer ${validToken}` },
+		});
+		assert.equal(htmlRes.statusCode, 200);
+		assert.ok(htmlRes.body.includes("Информированное добровольное согласие"));
 
 		const consentsInDb = await withFixtureTenant(ORG_ID, async () =>
 			db

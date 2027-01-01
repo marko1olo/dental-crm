@@ -11,6 +11,7 @@ import {
 } from "../../db/schema.js";
 import { portalRoutes } from "../../routes/portal/index.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
+import { issuePepSmsOtpInTx } from "../../routes/documents/pepOtpCore.js";
 import {
 	createSignatureRecord,
 	validateSignaturePng,
@@ -101,8 +102,8 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 			},
 			payload: { signatureMethod: "portal_pep" },
 		});
-		assert.equal(resPepWithoutProof.statusCode, 400);
-		assert.equal(resPepWithoutProof.json<{ error: string }>().error, "SignatureOrPepCodeRequired");
+		assert.equal(resPepWithoutProof.statusCode, 403);
+		assert.equal(resPepWithoutProof.json<{ error: string }>().error, "RemoteOtpRequired");
 
 		const resXssSvg = await app.inject({
 			method: "POST",
@@ -117,6 +118,21 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		});
 		assert.equal(resXssSvg.statusCode, 400);
 
+		const validSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><path d="M10 30 L80 20 L150 40" stroke="#111827" fill="none"/></svg>`;
+		const resRemoteTouch = await app.inject({
+			method: "POST",
+			url: "/api/portal/consents/pd_152/sign",
+			headers: {
+				authorization: `Bearer ${validToken}`,
+			},
+			payload: {
+				signatureMethod: "touch_screen",
+				signatureSvg: validSvg,
+			},
+		});
+		assert.equal(resRemoteTouch.statusCode, 403);
+		assert.equal(resRemoteTouch.json<{ error: string }>().error, "RemoteOtpRequired");
+
 		const consentsInDb = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select()
@@ -128,31 +144,54 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 					),
 				),
 		);
-		assert.equal(consentsInDb.length, 0, "Unsigned or malicious requests must not persist consent");
+		assert.equal(consentsInDb.length, 0, "Unsigned or remote touch_screen requests must not persist consent");
 
-		const validSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><path d="M10 30 L80 20 L150 40" stroke="#111827" fill="none"/></svg>`;
-		const resValidTouch = await app.inject({
+		const issuedOtp = await withFixtureTenant(ORG_ID, (tx) =>
+			issuePepSmsOtpInTx({
+				tx,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				phone: PATIENT_PHONE,
+				dedupeScopeKey: "pd_152_test",
+				smsBody: (code) => `Код: ${code}`,
+				enforceCooldown: false,
+			}),
+		);
+		assert.equal(issuedOtp.status, "sent");
+		if (issuedOtp.status !== "sent") return;
+
+		const resValidOtp = await app.inject({
 			method: "POST",
 			url: "/api/portal/consents/pd_152/sign",
 			headers: {
 				authorization: `Bearer ${validToken}`,
 			},
 			payload: {
-				signatureMethod: "touch_screen",
+				signatureMethod: "sms_otp",
+				pepCode: issuedOtp.otpCode,
 				signatureSvg: validSvg,
 			},
 		});
-		assert.equal(resValidTouch.statusCode, 200);
-		const bodyTouch = resValidTouch.json<{
+		assert.equal(resValidOtp.statusCode, 200);
+		const bodyOtp = resValidOtp.json<{
 			success: boolean;
+			documentId: string;
 			signatureMethod: string;
 			integrityHash: string;
 			signatureSvg: string;
 		}>();
-		assert.equal(bodyTouch.success, true);
-		assert.equal(bodyTouch.signatureMethod, "touch_screen");
-		assert.equal(bodyTouch.integrityHash.length, 64);
-		assert.ok(bodyTouch.signatureSvg.includes("<path"));
+		assert.equal(bodyOtp.success, true);
+		assert.equal(bodyOtp.signatureMethod, "sms_otp");
+		assert.equal(bodyOtp.integrityHash.length, 64);
+		assert.ok(bodyOtp.signatureSvg.includes("<path"));
+
+		const docHtmlRes = await app.inject({
+			method: "GET",
+			url: `/api/portal/documents/${bodyOtp.documentId}/html`,
+			headers: { authorization: `Bearer ${validToken}` },
+		});
+		assert.equal(docHtmlRes.statusCode, 200);
+		assert.ok(docHtmlRes.body.includes("<!DOCTYPE html>"));
 	});
 
 	test("Test 2: POST /api/portal/consents/id_treatment_general/sign rejects signatureMethod: 'paper_physical' from patient portal (403)", async () => {

@@ -1,18 +1,23 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	getDocumentById,
 	readIssuedDocumentSnapshot,
+	writeIssuedDocumentSnapshot,
 } from "../../db/documentQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
+	clinics,
 	generatedDocuments,
+	organizations,
 	patientConsents,
 	patients,
 	treatmentPlanItemsNew,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { issuePepSmsOtpInTx } from "../documents/pepOtpCore.js";
 import { verifyOtpCode } from "../treatmentPlan/pep/pepOtpService.js";
 import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
@@ -28,7 +33,51 @@ import {
 	signConsentBodySchema,
 	validateSafeSignatureSvg,
 } from "./types.js";
-import { isValidUuid } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	escapeHtml,
+	isValidUuid,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+
+const PORTAL_CONSENTS_ALLOWLIST = new Map(
+	DEFAULT_PORTAL_CONSENTS_CATALOG.map((item) => [item.id, item]),
+);
+
+function buildPortalConsentSnapshotHtml(params: {
+	readonly consent: (typeof DEFAULT_PORTAL_CONSENTS_CATALOG)[number];
+	readonly patientFullName: string;
+	readonly maskedPhone: string;
+	readonly clinicName: string;
+	readonly clinicInn: string | null;
+	readonly clinicAddress: string | null;
+	readonly clinicPhone: string | null;
+	readonly clinicTimezone: string;
+	readonly signedAt: Date;
+	readonly signatureMethod: string;
+	readonly clientIp: string | null;
+	readonly evidenceIntegrityHash: string;
+	readonly signatureSvg: string;
+}): string {
+	const signedAtLabel = params.signedAt.toLocaleString("ru-RU", {
+		timeZone: params.clinicTimezone,
+	});
+	const requisites = [
+		params.clinicInn ? `ИНН ${params.clinicInn}` : "",
+		params.clinicAddress ?? "",
+		params.clinicPhone ?? "",
+	]
+		.filter(Boolean)
+		.join(" · ");
+	const methodLabel =
+		params.signatureMethod === "sms_otp"
+			? "Код из SMS (ПЭП 63-ФЗ)"
+			: "Электронное подтверждение (ПЭП 63-ФЗ)";
+	const safeSvg = validateSafeSignatureSvg(params.signatureSvg).valid
+		? params.signatureSvg
+		: "";
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${escapeHtml(params.consent.titleRu)}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.5;color:#0f172a;margin:0;padding:24px;background:#fff}.doc{max-width:760px;margin:0 auto;border:1px solid #cbd5e1;border-radius:8px;padding:24px}.hdr{border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:16px}.meta{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px;margin-bottom:16px}.stamp{margin-top:20px;border:1.5px solid #0f766e;border-radius:8px;padding:12px;background:#f0fdfa}.hash{font-family:monospace;font-size:10px;word-break:break-all;color:#0f766e;margin-top:8px}</style></head><body><div class="doc"><div class="hdr">${params.clinicName ? `<h1 style="margin:0 0 4px;font-size:16px">${escapeHtml(params.clinicName)}</h1>` : ""}${requisites ? `<p style="margin:0;font-size:11px;color:#475569">${escapeHtml(requisites)}</p>` : ""}<h2 style="margin:10px 0 4px;font-size:15px;color:#0f766e">${escapeHtml(params.consent.titleRu)}</h2><p style="margin:0;font-size:11px;color:#475569">Основание: ${escapeHtml(params.consent.statutoryBasis)} · Код: ${escapeHtml(params.consent.code)}</p></div><div class="meta"><div><strong>Пациент:</strong> ${escapeHtml(params.patientFullName)}</div><div><strong>Телефон подтверждения:</strong> ${escapeHtml(params.maskedPhone)}</div><div><strong>Дата и время подписания:</strong> ${escapeHtml(signedAtLabel)}</div></div><p>${escapeHtml(params.consent.summaryTextRu)}</p><p>${escapeHtml(params.consent.fullTextContent)}</p><div class="stamp"><div><strong>Способ подписания:</strong> ${escapeHtml(methodLabel)}</div>${params.clientIp ? `<div><strong>IP-адрес:</strong> ${escapeHtml(params.clientIp)}</div>` : ""}${safeSvg ? `<div style="margin-top:10px">${safeSvg}</div>` : ""}<div class="hash"><strong>Контрольный хэш подтверждения:</strong> ${escapeHtml(params.evidenceIntegrityHash)}</div></div></div></body></html>`;
+}
 
 function readObjectProp(source: unknown, key: string): Record<string, unknown> | undefined {
 	if (!source || typeof source !== "object") return undefined;
@@ -152,8 +201,8 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					signedAtIso: auditSignedAt || foundDb?.grantedAt?.toISOString(),
 					signatureAudit: auditRecord
 						? {
-								verificationMethod: readStringProp(auditRecord, "signatureMethod") || "touch_screen",
-								ipAddress: readStringProp(auditRecord, "ipAddress") || "127.0.0.1",
+								verificationMethod: readStringProp(auditRecord, "signatureMethod") || "sms_otp",
+								ipAddress: readStringProp(auditRecord, "ipAddress") || null,
 								integrityHash: readStringProp(auditRecord, "integrityHash") || "",
 								signedAtIso: auditSignedAt || "",
 								signatureSvg: safeAuditSvg,
@@ -225,6 +274,14 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			};
 		}
 		const signatureMethod = rawMethod;
+		const consentCatalogEntry = PORTAL_CONSENTS_ALLOWLIST.get(consentId);
+		if (!consentCatalogEntry) {
+			reply.status(400);
+			return {
+				error: "InvalidConsentId",
+				message: "Указанный вид согласия не найден в списке доступных бланков портала.",
+			};
+		}
 		const pepCode = parsedBody.data.pepCode?.trim() ?? "";
 		const signatureSvg = parsedBody.data.signatureSvg?.trim() ?? "";
 
@@ -239,43 +296,33 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			}
 		}
 
-		let otpVerified = false;
-		if (signatureMethod === "sms_otp" || (signatureMethod === "portal_pep" && pepCode.length > 0)) {
-			if (!pepCode) {
-				reply.status(400);
-				return {
-					error: "PepCodeRequired",
-					message: "Для подписания по SMS-коду требуется проверочный код.",
-				};
-			}
-			const isCodeValid = await verifyOtpCode(consentId, pepCode, auth.organizationId, auth.patientId);
-			if (!isCodeValid) {
-				reply.status(400);
-				return {
-					error: "InvalidPepCode",
-					message: "Неверный или истёкший проверочный код из SMS.",
-				};
-			}
-			otpVerified = true;
-		}
-
-		if (signatureMethod === "touch_screen" && !signatureSvg) {
-			reply.status(400);
+		// На дистанционном портале подписание без подтверждения SMS-кодом запрещено (63-ФЗ ПЭП).
+		if (signatureMethod === "touch_screen" || (signatureMethod === "portal_pep" && pepCode.length === 0)) {
+			reply.status(403);
 			return {
-				error: "SignatureRequired",
-				message: "Для подписания на сенсорном экране требуется векторная подпись пациента.",
+				error: "RemoteOtpRequired",
+				message: "Для дистанционного подписания согласия в личном кабинете подтвердите его кодом из SMS.",
 			};
 		}
 
-		if (signatureMethod === "portal_pep" && !otpVerified && !signatureSvg) {
+		if (!pepCode) {
 			reply.status(400);
 			return {
-				error: "SignatureOrPepCodeRequired",
-				message: "Подтвердите согласие кодом из SMS или добавьте подпись на экране.",
+				error: "PepCodeRequired",
+				message: "Для подписания по SMS-коду требуется проверочный код.",
 			};
 		}
+		const isCodeValid = await verifyOtpCode(consentId, pepCode, auth.organizationId, auth.patientId);
+		if (!isCodeValid) {
+			reply.status(400);
+			return {
+				error: "InvalidPepCode",
+				message: "Неверный или истёкший проверочный код из SMS.",
+			};
+		}
+		const otpVerified = true;
 
-		const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
+		const clientIp = request.ip || request.socket?.remoteAddress || null;
 		const now = new Date();
 		const signedAtIso = now.toISOString();
 
@@ -296,6 +343,23 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "PatientNotFound" };
 			}
 
+			const [orgRow] = await tx
+				.select({ name: organizations.name, inn: organizations.inn })
+				.from(organizations)
+				.where(eq(organizations.id, auth.organizationId))
+				.limit(1);
+			const [clinicRow] = await tx
+				.select({
+					name: clinics.name,
+					address: clinics.address,
+					phone: clinics.phone,
+					timezone: clinics.timezone,
+				})
+				.from(clinics)
+				.where(eq(clinics.organizationId, auth.organizationId))
+				.limit(1);
+			const clinicTimezone = resolveValidIanaTimeZone(clinicRow?.timezone, DEFAULT_CLINIC_TIMEZONE);
+
 			const maskedPhone = patientRow.phone
 				? `***${patientRow.phone.replace(/\D/g, "").slice(-4)}`
 				: "подтверждённый вход";
@@ -315,27 +379,45 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					auth.patientId,
 					auth.organizationId,
 					signatureMethod,
-					otpVerified ? "otp_verified" : "svg_vector",
+					"otp_verified",
 					effectiveSignatureSvg,
 					signedAtIso,
-					clientIp,
+					clientIp ?? "",
 					"63-FZ_ELECTRONIC_SIGNATURE_VECTOR_AUDIT",
 				].join("|"),
 			);
 
-			// Физическая генерация официального бланка согласия в таблице generated_documents
+			// Физическая генерация официального бланка согласия и HTML-снапшота для GET /documents/:id/html
 			const docMeta = mapConsentKindToDocMeta(consentId);
+			const generatedDocId = randomUUID();
+			const snapshotHtml = buildPortalConsentSnapshotHtml({
+				consent: consentCatalogEntry,
+				patientFullName: patientRow.fullName,
+				maskedPhone,
+				clinicName: clinicRow?.name ?? orgRow?.name ?? "",
+				clinicInn: orgRow?.inn ?? null,
+				clinicAddress: clinicRow?.address ?? null,
+				clinicPhone: clinicRow?.phone ?? null,
+				clinicTimezone,
+				signedAt: now,
+				signatureMethod,
+				clientIp,
+				evidenceIntegrityHash: integrityHash,
+				signatureSvg: effectiveSignatureSvg,
+			});
+			const snapshotSha256 = generateSha256Hex(snapshotHtml);
 
 			const [createdDoc] = await tx
 				.insert(generatedDocuments)
 				.values({
+					id: generatedDocId,
 					organizationId: auth.organizationId,
 					patientId: auth.patientId,
 					kind: docMeta.kind,
 					status: "issued",
 					title: docMeta.title,
 					signatureSvg: effectiveSignatureSvg,
-					issuedSnapshotSha256: integrityHash,
+					issuedSnapshotSha256: snapshotSha256,
 					issuedAt: now,
 					issuedSnapshotCreatedAt: now,
 					payloadJson: JSON.stringify({
@@ -343,12 +425,20 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 						signatureMethod,
 						clientIp,
 						integrityHash,
+						snapshotSha256,
 						signedAtIso,
 					}),
 				})
 				.returning({ id: generatedDocuments.id });
 
-			const generatedDocId = createdDoc?.id ?? null;
+			if (!createdDoc) {
+				throw new Error("Не удалось сохранить подписанное согласие");
+			}
+			const resolvedDocId = createdDoc.id;
+			const savedSnapshot = await writeIssuedDocumentSnapshot(resolvedDocId, snapshotHtml);
+			if (savedSnapshot.sha256 !== snapshotSha256) {
+				throw new Error("Контрольная сумма архивной копии согласия не совпала");
+			}
 
 			// Update or insert patient consent record with link to generated_documents
 			const existing = await tx
@@ -366,7 +456,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			if (existing.length > 0 && existing[0]) {
 				await tx
 					.update(patientConsents)
-					.set({ grantedAt: now, revokedAt: null, documentId: generatedDocId })
+					.set({ grantedAt: now, revokedAt: null, documentId: resolvedDocId })
 					.where(
 						and(
 							eq(patientConsents.id, existing[0].id),
@@ -379,7 +469,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					patientId: auth.patientId,
 					kind: consentId,
 					grantedAt: now,
-					documentId: generatedDocId,
+					documentId: resolvedDocId,
 				});
 			}
 
@@ -429,9 +519,103 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				signedAtIso,
 				ipAddress: clientIp,
 				integrityHash,
+				snapshotSha256,
 				signatureMethod,
 				signatureSvg: effectiveSignatureSvg,
 			};
+			});
+		},
+	});
+
+	// 10b. Request 6-digit SMS OTP for Treatment Plan PEP Approval (Protected)
+	definePublicRoute(server, {
+		method: "POST",
+		path: "/treatment-plans/:planId/request-pep",
+		handler: async ({ request, reply }) => {
+			const auth = await extractPortalPatient(request);
+			if (!auth) {
+				reply.status(401);
+				return { error: "Unauthorized" };
+			}
+
+			const planId = readStringProp(request.params, "planId")?.trim();
+			if (!planId || !isValidUuid(planId)) {
+				reply.status(400);
+				return {
+					error: "ValidationError",
+					message: "Идентификатор плана лечения должен быть валидным UUID.",
+				};
+			}
+
+			return withTenantWriteCtx(auth.organizationId, async (tx) => {
+				const [planRow] = await tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.id, planId),
+							eq(treatmentPlans.organizationId, auth.organizationId),
+							eq(treatmentPlans.patientId, auth.patientId),
+						),
+					)
+					.limit(1);
+
+				if (!planRow) {
+					reply.status(404);
+					return { error: "PlanNotFound", message: "План лечения не найден." };
+				}
+
+				const [patientRow] = await tx
+					.select({ phone: patients.phone, homeClinicId: patients.homeClinicId })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, auth.patientId),
+							eq(patients.organizationId, auth.organizationId),
+						),
+					)
+					.limit(1);
+
+				const phone = patientRow?.phone?.trim() ?? "";
+				if (phone.replace(/\D/g, "").length < 6) {
+					reply.status(400);
+					return {
+						error: "PhoneRequired",
+						message: "В карте пациента не указан телефон для отправки кода подтверждения.",
+					};
+				}
+
+				const issued = await issuePepSmsOtpInTx({
+					tx,
+					organizationId: auth.organizationId,
+					patientId: auth.patientId,
+					phone,
+					clinicId: patientRow?.homeClinicId ?? undefined,
+					dedupeScopeKey: planId,
+					targetEntityType: "treatment_plan",
+					targetEntityId: planId,
+					purpose: "pep_sign_treatment_plan",
+					enforceCooldown: true,
+					cooldownMs: 60_000,
+					smsBody: (otpCode) =>
+						`Код подтверждения плана лечения: ${otpCode}. Действует 10 минут.`,
+				});
+
+				if (issued.status === "rate_limited") {
+					reply.status(429);
+					return {
+						error: "RateLimitExceeded",
+						message: `Повторная отправка кода возможна через ${issued.retryAfterSec} сек.`,
+						cooldownSeconds: issued.retryAfterSec,
+					};
+				}
+
+				return {
+					success: true,
+					smsSent: true,
+					cooldownSeconds: 60,
+					targetPhone: issued.maskedPhone,
+				};
 			});
 		},
 	});
@@ -675,7 +859,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return { error: "PlanNotFound", message: "План лечения не найден." };
 			}
 
-			const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
+			const clientIp = request.ip || request.socket?.remoteAddress || null;
 			const now = new Date();
 			const signedAtIso = now.toISOString();
 
@@ -686,7 +870,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					auth.patientId,
 					auth.organizationId,
 					signedAtIso,
-					clientIp,
+					clientIp ?? "",
 					"63-FZ_PEP_TREATMENT_PLAN_APPROVAL",
 				].join("|"),
 			);

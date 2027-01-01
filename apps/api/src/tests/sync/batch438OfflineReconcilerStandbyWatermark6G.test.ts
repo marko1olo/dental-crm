@@ -34,6 +34,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicSettingsV2,
+	clinicalTasks,
 	organizations,
 	patientInvoices,
 	patients,
@@ -152,7 +153,8 @@ describe("Batch438 6G (PG18 + NOSUPERUSER NOBYPASSRLS): Sync, Reconciler, Quaran
 			/REFUND_EXCEEDS_ORIGINAL_PAYMENT/,
 		);
 
-		// Valid refund with entityKind="payment" & isRefund:true MUST persist status="refunded" AND idempotency record
+		// Valid refund with entityKind="payment" & isRefund:true MUST defer safely to status="planned"
+		// with a cashbox_offline_review task (no cashbox shift/receipt bypass) AND persist idempotency record
 		const refundKey = generateUuidV7(1_760_438_000_002);
 		const appended = await withTenantWriteCtx(ORG_A, async (tx) => {
 			const store = new PgOfflineReconcilerStore(tx);
@@ -170,12 +172,26 @@ describe("Batch438 6G (PG18 + NOSUPERUSER NOBYPASSRLS): Sync, Reconciler, Quaran
 					status: payments.status,
 					amountKopecks: payments.amountKopecks,
 					parentPaymentId: payments.parentPaymentId,
+					note: payments.note,
 				})
 				.from(payments)
 				.where(and(eq(payments.organizationId, ORG_A), eq(payments.id, appended.ledgerEntryId)));
-			assert.equal(row?.status, "refunded");
+			assert.equal(row?.status, "planned");
 			assert.equal(row?.amountKopecks, 20_000n);
 			assert.equal(row?.parentPaymentId, parentPayId);
+			assert.ok(row?.note?.includes("offline_refund_requires_cashier"));
+
+			const reviewTasks = await tx
+				.select({ taskType: clinicalTasks.taskType, status: clinicalTasks.status })
+				.from(clinicalTasks)
+				.where(
+					and(
+						eq(clinicalTasks.organizationId, ORG_A),
+						eq(clinicalTasks.patientId, patId),
+						eq(clinicalTasks.taskType, "cashbox_offline_review"),
+					),
+				);
+			assert.ok(reviewTasks.length >= 1, "Deferred offline refund must create cashbox_offline_review task");
 
 			const [idem] = await tx
 				.select({

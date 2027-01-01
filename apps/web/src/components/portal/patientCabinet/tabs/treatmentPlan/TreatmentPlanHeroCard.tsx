@@ -13,11 +13,12 @@ interface TreatmentPlanHeroCardProps {
 	readonly onPrintEstimate: () => void;
 	readonly onOpenClinicalScans?: (() => void) | undefined;
 	readonly isClinicalScansOpen?: boolean | undefined;
+	readonly isPepStepOpen?: boolean | undefined;
 }
 
 export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 	currentPlan, isPlanApproved, completedStages, totalStages,
-	onApprovePlan, onPrintEstimate, onOpenClinicalScans, isClinicalScansOpen,
+	onApprovePlan, onPrintEstimate, onOpenClinicalScans, isClinicalScansOpen, isPepStepOpen = false,
 }) => {
 	const progressPercent = currentPlan.progressPercent || 0;
 	const radius = 44;
@@ -66,7 +67,7 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 						<div className="pc-fin-item"><span className="pc-fin-label">Остаток к оплате:</span><strong className="pc-fin-val remaining">{currentPlan.remainingDueRub > 0 ? formatRubles(currentPlan.remainingDueRub) : "Оплачено 100%"}</strong></div>
 					</div>
 					<div className="pc-plan-actions-strip flex items-center flex-wrap gap-2 pt-1.5 max-sm:pt-1 border-t border-[var(--line)]" data-testid="pc-plan-actions-strip">
-						{!isPlanApproved && (
+						{!isPlanApproved && !isPepStepOpen && (
 							<DenteButton
 								variant="primary"
 								size="sm"

@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
@@ -124,14 +125,15 @@ export async function verifyOtpCodeDetailed(
 		};
 	}
 
+	const validPlanUuid = planId && isValidUuid(planId) ? planId : undefined;
 	const runVerify = (tx: TenantDb) =>
 		verifyPepOtpInTx({
 			tx,
 			organizationId,
 			patientId,
 			enteredCode,
-			targetEntityType: planId ? "treatment_plan" : undefined,
-			targetEntityId: planId || undefined,
+			targetEntityType: validPlanUuid ? "treatment_plan" : "portal_consent",
+			targetEntityId: validPlanUuid,
 			consume: true,
 		});
 

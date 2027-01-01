@@ -20,10 +20,12 @@ import {
 	type TreatmentPlanMergeItem,
 	type VisitDiarySnapshot,
 } from "@dental/shared";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
+	clinicalTasks,
 	patientDrugAllergies,
 	patientInvoices,
 	patients,
@@ -38,6 +40,7 @@ import {
 	visitDiaryRevisions,
 	visits,
 } from "../../db/schema.js";
+import { processCashboxPayment } from "../../routes/cashbox/cashboxPaymentProcessor.js";
 import type {
 	FinancialAppendCheckResult,
 	OfflineReconcileEntityKind,
@@ -127,6 +130,44 @@ function normalizePaymentMethodStrict(raw: unknown): PaymentMethodDb | null {
 		case "split":
 		case "certificate":
 		case "other":
+			return lower;
+		default:
+			return null;
+	}
+}
+
+const ALLOWED_OFFLINE_INVOICE_STATUS_SCHEMA = z.enum(["draft", "issued", "unpaid"]);
+
+type OfflineCashboxMethod =
+	| "cash"
+	| "card"
+	| "sbp"
+	| "family_wallet"
+	| "deposit"
+	| "loyalty"
+	| "split"
+	| "warranty"
+	| "online"
+	| "insurance"
+	| "certificate";
+
+function normalizeOfflineCashboxMethod(raw: unknown): OfflineCashboxMethod | null {
+	if (typeof raw !== "string") return null;
+	const lower = raw.trim().toLowerCase();
+	switch (lower) {
+		case "bank_transfer":
+			return "online";
+		case "cash":
+		case "card":
+		case "sbp":
+		case "family_wallet":
+		case "deposit":
+		case "loyalty":
+		case "split":
+		case "warranty":
+		case "online":
+		case "insurance":
+		case "certificate":
 			return lower;
 		default:
 			return null;
@@ -345,7 +386,15 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				return { ok: false, reasonCode: parsedTotal.reasonCode };
 			}
 			const totalPriceKopecks = parsedTotal.value;
-			const status = readString(payload, "status") ?? "draft";
+			const rawStatus = readString(payload, "status");
+			const parsedStatus =
+				rawStatus === undefined
+					? ({ success: true, data: "draft" as const } as const)
+					: ALLOWED_OFFLINE_INVOICE_STATUS_SCHEMA.safeParse(rawStatus);
+			if (!parsedStatus.success) {
+				return { ok: false, reasonCode: "INVALID_INVOICE_STATUS" };
+			}
+			const status = parsedStatus.data;
 
 			const [existingInvoice] = await this.tx
 				.select({ id: patientInvoices.id, status: patientInvoices.status })
@@ -881,6 +930,7 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 	public async loadTreatmentPlan(
 		organizationId: string,
 		entityId: string,
+		candidateItemIds?: readonly string[],
 	): Promise<{
 		readonly items: readonly TreatmentPlanMergeItem[];
 		readonly tombstones: readonly string[];
@@ -896,15 +946,25 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 					eq(treatmentItems.treatmentPlanId, entityId),
 				),
 			);
-		const tombRows = await this.tx
-			.select({ entityId: syncTombstones.entityId })
-			.from(syncTombstones)
-			.where(
-				and(
-					eq(syncTombstones.organizationId, organizationId),
-					eq(syncTombstones.entityKind, "treatment_item"),
-				),
-			);
+		const targetIds = Array.from(
+			new Set([
+				...rows.map((r) => r.id),
+				...(candidateItemIds ?? []).filter((id) => id.trim().length > 0),
+			]),
+		).slice(0, 1000);
+		const tombRows =
+			targetIds.length > 0
+				? await this.tx
+						.select({ entityId: syncTombstones.entityId })
+						.from(syncTombstones)
+						.where(
+							and(
+								eq(syncTombstones.organizationId, organizationId),
+								eq(syncTombstones.entityKind, "treatment_item"),
+								inArray(syncTombstones.entityId, targetIds),
+							),
+						)
+				: [];
 
 		const items: TreatmentPlanMergeItem[] = rows.map((r) => {
 			const parsedQty = parseStrictFiniteNumber(r.quantity);
@@ -1079,6 +1139,7 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 		const amountKopecks = parsedAmount.value;
 		const rawMethod = payload.paymentMethod ?? payload.method;
 		const method = normalizePaymentMethodStrict(rawMethod);
+		const cashboxMethod = normalizeOfflineCashboxMethod(rawMethod);
 		if (method === null) {
 			throw new Error(`INVALID_PAYMENT_METHOD:${String(rawMethod ?? "")}`);
 		}
@@ -1087,9 +1148,87 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 			payload.isRefund === true ||
 			payload.action === "refund" ||
 			payload.status === "refunded";
-		const resolvedStatus = effectiveIsRefund ? "refunded" : "paid";
+		const effectivePayloadHash = params.payloadHash ?? computePayloadHash(payload);
+
+		const recordDeferredCashboxEntry = async (
+			ledgerStatus: "planned",
+			reasonCode: string,
+			reasonText: string,
+			actionName: "create" | "refund",
+		): Promise<{ readonly ledgerEntryId: string }> => {
+			const ledgerId = generateUuidV7();
+			const [inserted] = await this.tx
+				.insert(payments)
+				.values({
+					id: ledgerId,
+					organizationId,
+					patientId,
+					invoiceId: isUuid(invoiceId) ? invoiceId : null,
+					visitId: isUuid(visitId) ? visitId : null,
+					parentPaymentId:
+						effectiveIsRefund && isUuid(parentPaymentId) ? parentPaymentId : null,
+					clientMutationId: idempotencyKey,
+					amountKopecks: BigInt(amountKopecks),
+					method,
+					status: ledgerStatus,
+					note: `[OFFLINE_DEFERRED:${reasonCode}] ${reasonText}`,
+				})
+				.returning({ id: payments.id });
+			if (!inserted) {
+				throw new Error("FINANCIAL_LEDGER_INSERT_FAILED");
+			}
+			const resolvedId = inserted.id;
+			await this.tx.insert(clinicalTasks).values({
+				id: generateUuidV7(),
+				organizationId,
+				patientId,
+				treatmentPlanId: null,
+				assignedDoctorId: this.actorUserId ?? null,
+				taskType: "cashbox_offline_review",
+				status: "pending",
+				title: "Проверка отложенного офлайн-платежа или возврата",
+				description: reasonText,
+				dueAt: null,
+				completedAt: null,
+				updatedAt: new Date(),
+			});
+			await this.tx
+				.insert(syncIdempotencyRecords)
+				.values({
+					organizationId,
+					idempotencyKey,
+					payloadHash: effectivePayloadHash,
+					entityKind: effectiveIsRefund ? "payment" : entityKind,
+					entityId: resolvedId,
+					action: actionName,
+					responseStatus: 200,
+					responseJson: {
+						id: resolvedId,
+						status: ledgerStatus,
+						deferred: true,
+						deferredReason: reasonCode,
+						amountKopecks,
+						method,
+					},
+				})
+				.onConflictDoNothing({
+					target: [syncIdempotencyRecords.organizationId, syncIdempotencyRecords.idempotencyKey],
+				});
+			await SyncQueueManager.recordSyncChangeLog({
+				tx: this.tx,
+				organizationId,
+				entityKind: "payment",
+				entityId: resolvedId,
+				op: "upsert",
+			});
+			return { ledgerEntryId: resolvedId };
+		};
 
 		if (effectiveIsRefund) {
+			if (!isUuid(parentPaymentId) && !isUuid(invoiceId)) {
+				throw new Error("REFUND_REFERENCE_REQUIRED");
+			}
+
 			let originalPaidKopecks: bigint | null = null;
 			let alreadyRefundedKopecks = 0n;
 
@@ -1122,79 +1261,134 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 						and(
 							eq(payments.organizationId, organizationId),
 							eq(payments.parentPaymentId, parentPaymentId),
-							eq(payments.status, "refunded"),
+							sql`(${payments.status} = 'refunded' OR (${payments.status} = 'planned' AND ${payments.note} LIKE '[OFFLINE_DEFERRED:offline_refund_requires_cashier]%'))`,
 						),
 					);
 				alreadyRefundedKopecks = BigInt(refundSumRow?.totalRefunded ?? "0");
 			} else if (isUuid(invoiceId)) {
-				const [paidSumRow] = await this.tx
+				const [lockedInvoice] = await this.tx
+					.select({ id: patientInvoices.id })
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, organizationId),
+							eq(patientInvoices.id, invoiceId),
+							eq(patientInvoices.patientId, patientId),
+						),
+					)
+					.for("update");
+				if (!lockedInvoice) {
+					throw new Error("REFUND_PARENT_PAYMENT_NOT_FOUND");
+				}
+				const [invoiceTotals] = await this.tx
 					.select({
-						totalPaid: sql<string>`COALESCE(SUM(${payments.amountKopecks}), 0)::text`,
+						totalPaid: sql<string>`COALESCE(SUM(CASE WHEN ${payments.status} = 'paid' THEN ${payments.amountKopecks} ELSE 0 END), 0)::text`,
+						totalRefunded: sql<string>`COALESCE(SUM(CASE WHEN ${payments.status} = 'refunded' OR (${payments.status} = 'planned' AND ${payments.note} LIKE '[OFFLINE_DEFERRED:offline_refund_requires_cashier]%') THEN ${payments.amountKopecks} ELSE 0 END), 0)::text`,
 					})
 					.from(payments)
 					.where(
 						and(
 							eq(payments.organizationId, organizationId),
 							eq(payments.invoiceId, invoiceId),
-							eq(payments.status, "paid"),
+							eq(payments.patientId, patientId),
 						),
 					);
-				const [refundSumRow] = await this.tx
-					.select({
-						totalRefunded: sql<string>`COALESCE(SUM(${payments.amountKopecks}), 0)::text`,
-					})
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, organizationId),
-							eq(payments.invoiceId, invoiceId),
-							eq(payments.status, "refunded"),
-						),
-					);
-				originalPaidKopecks = BigInt(paidSumRow?.totalPaid ?? "0");
-				alreadyRefundedKopecks = BigInt(refundSumRow?.totalRefunded ?? "0");
+				originalPaidKopecks = BigInt(invoiceTotals?.totalPaid ?? "0");
+				alreadyRefundedKopecks = BigInt(invoiceTotals?.totalRefunded ?? "0");
 			}
 
-			if (
-				originalPaidKopecks !== null &&
-				alreadyRefundedKopecks + BigInt(amountKopecks) > originalPaidKopecks
-			) {
+			if (originalPaidKopecks === null || originalPaidKopecks <= 0n) {
+				throw new Error("REFUND_PARENT_PAYMENT_NOT_FOUND");
+			}
+			if (alreadyRefundedKopecks + BigInt(amountKopecks) > originalPaidKopecks) {
 				throw new Error("REFUND_EXCEEDS_ORIGINAL_PAYMENT");
 			}
+
+			return recordDeferredCashboxEntry(
+				"planned",
+				"offline_refund_requires_cashier",
+				"Офлайн-возврат отложен в статус 'planned' до подтверждения в кассе.",
+				"refund",
+			);
 		}
 
-		const ledgerId = generateUuidV7();
-		const [inserted] = await this.tx
-			.insert(payments)
-			.values({
-				id: ledgerId,
-				organizationId,
-				patientId,
-				invoiceId: isUuid(invoiceId) ? invoiceId : null,
-				visitId: isUuid(visitId) ? visitId : null,
-				parentPaymentId: effectiveIsRefund && isUuid(parentPaymentId) ? parentPaymentId : null,
-				clientMutationId: idempotencyKey,
-				amountKopecks: BigInt(amountKopecks),
-				method,
-				status: resolvedStatus,
-				note: readString(payload, "notes") ?? readString(payload, "note") ?? null,
-			})
-			.returning({ id: payments.id });
+		if (cashboxMethod === null) {
+			return recordDeferredCashboxEntry(
+				"planned",
+				"offline_payment_requires_cashier",
+				"Офлайн-платёж с нестандартным способом оплаты отложен в статус 'planned' до проверки кассиром.",
+				"create",
+			);
+		}
 
-		if (!inserted) {
+		const cashboxPayload: Record<string, unknown> = {
+			patientId,
+			amountKopecks,
+			method: cashboxMethod,
+			clientMutationId: idempotencyKey,
+			idempotencyKey,
+			...(isUuid(invoiceId) ? { invoiceId } : {}),
+			...(isUuid(visitId) ? { visitId } : {}),
+			...(readString(payload, "notes") || readString(payload, "note")
+				? { note: readString(payload, "notes") ?? readString(payload, "note") }
+				: {}),
+			...(readString(payload, "payerFullName")
+				? { payerFullName: readString(payload, "payerFullName") }
+				: {}),
+		};
+
+		const outcome = await processCashboxPayment(
+			organizationId,
+			cashboxPayload,
+			idempotencyKey,
+			undefined,
+			this.tx,
+			this.actorUserId ?? null,
+		);
+
+		if (outcome.statusCode !== 200) {
+			if (
+				(cashboxMethod === "deposit" || cashboxMethod === "family_wallet") &&
+				(outcome.statusCode === 400 || outcome.statusCode === 402 || outcome.statusCode === 404)
+			) {
+				return recordDeferredCashboxEntry(
+					"planned",
+					outcome.body.error,
+					`Офлайн-списание аванса или семейного кошелька отложено: ${outcome.body.message}`,
+					"create",
+				);
+			}
+			throw new Error(
+				`CASHBOX_SYNC_REJECTED:${outcome.statusCode}:${outcome.body.error}:${outcome.body.message}`,
+			);
+		}
+
+		const data = outcome.body.data;
+		const paymentObj =
+			data.payment && typeof data.payment === "object" && !Array.isArray(data.payment)
+				? data.payment
+				: data;
+		const rawResolvedId = Reflect.get(paymentObj, "id");
+		const resolvedId = typeof rawResolvedId === "string" && isUuid(rawResolvedId)
+			? rawResolvedId
+			: null;
+		if (!resolvedId) {
 			throw new Error("FINANCIAL_LEDGER_INSERT_FAILED");
 		}
-		const resolvedId = inserted.id;
+		const resolvedStatus =
+			typeof Reflect.get(paymentObj, "status") === "string"
+				? String(Reflect.get(paymentObj, "status"))
+				: "paid";
 
 		await this.tx
 			.insert(syncIdempotencyRecords)
 			.values({
 				organizationId,
 				idempotencyKey,
-				payloadHash: params.payloadHash ?? computePayloadHash(payload),
-				entityKind: effectiveIsRefund ? "payment" : entityKind,
+				payloadHash: effectivePayloadHash,
+				entityKind,
 				entityId: resolvedId,
-				action: effectiveIsRefund ? "refund" : "create",
+				action: "create",
 				responseStatus: 200,
 				responseJson: {
 					id: resolvedId,
@@ -1207,15 +1401,33 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 				target: [syncIdempotencyRecords.organizationId, syncIdempotencyRecords.idempotencyKey],
 			});
 
-		await SyncQueueManager.recordSyncChangeLog({
-			tx: this.tx,
-			organizationId,
-			entityKind: "payment",
-			entityId: resolvedId,
-			op: "upsert",
-		});
+		if (data.idempotentReplay !== true) {
+			await SyncQueueManager.recordSyncChangeLog({
+				tx: this.tx,
+				organizationId,
+				entityKind: "payment",
+				entityId: resolvedId,
+				op: "upsert",
+			});
+		}
 
 		return { ledgerEntryId: resolvedId };
+	}
+
+	public async findActiveTombstoneRejection(params: {
+		readonly organizationId: string;
+		readonly entityKind: OfflineReconcileEntityKind;
+		readonly entityId: string;
+		readonly payload: Record<string, unknown>;
+	}): Promise<{ readonly quarantineReasonCode: string } | null> {
+		const rejection = await SyncQueueManager.findActiveTombstoneRejection({
+			tx: this.tx,
+			organizationId: params.organizationId,
+			entityKind: params.entityKind,
+			entityId: params.entityId,
+			payload: params.payload,
+		});
+		return rejection ? { quarantineReasonCode: rejection.quarantineReasonCode } : null;
 	}
 
 	public async hasActiveTombstone(

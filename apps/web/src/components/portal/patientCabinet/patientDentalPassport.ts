@@ -50,6 +50,54 @@ export interface PatientTaxDeductionCalculation {
 	readonly guideSteps: readonly TaxDeductionGuideStep[];
 }
 
+export const NDFL_CODE01_LIMIT_KOPECKS = 15_000_000;
+export const NDFL_CODE01_LIMIT_RUB = 150_000;
+export const NDFL_CODE01_MAX_REFUND_RUB = 19_500;
+export const NDFL_RATE_PERCENT = 13;
+
+export function isExpensiveTaxDeductionService(
+	code: string | undefined,
+	title: string | undefined,
+): boolean {
+	const safeCode = code || "";
+	const safeTitle = (title || "").toLowerCase();
+	return (
+		safeCode.startsWith("A16.07.054") ||
+		safeCode.startsWith("A16.07.041") ||
+		safeCode.startsWith("A16.07.055") ||
+		safeTitle.includes("имплант") ||
+		safeTitle.includes("синус-лифтинг") ||
+		safeTitle.includes("синуслифтинг") ||
+		safeTitle.includes("костная пластика") ||
+		safeTitle.includes("остеопластик") ||
+		safeTitle.includes("аугментация")
+	);
+}
+
+export function computeNdflRefundSplitKopecks(
+	code01Kop: number,
+	code02Kop: number,
+): {
+	readonly code01EligibleKop: number;
+	readonly code01RefundKop: number;
+	readonly code02RefundKop: number;
+	readonly totalRefundKop: number;
+	readonly isCode01Capped: boolean;
+} {
+	const safe01 = Math.max(0, Math.round(code01Kop));
+	const safe02 = Math.max(0, Math.round(code02Kop));
+	const code01EligibleKop = Math.min(safe01, NDFL_CODE01_LIMIT_KOPECKS);
+	const code01RefundKop = calculatePercentDiscountKopecks(code01EligibleKop, NDFL_RATE_PERCENT);
+	const code02RefundKop = calculatePercentDiscountKopecks(safe02, NDFL_RATE_PERCENT);
+	return {
+		code01EligibleKop,
+		code01RefundKop,
+		code02RefundKop,
+		totalRefundKop: code01RefundKop + code02RefundKop,
+		isCode01Capped: safe01 > NDFL_CODE01_LIMIT_KOPECKS,
+	};
+}
+
 /**
  * Рассчитывает сумму возврата 13% НДФЛ от государства с учетом лимитов ст. 219 НК РФ:
  * - Код 01 (обычное лечение): лимит 150 000 ₽ / год (макс. возврат 19 500 ₽).
@@ -77,21 +125,8 @@ export function calculatePatientTaxDeduction(
 
 	for (const inv of paidInvoices) {
 		for (const item of inv.items) {
-			const code = item.code || "";
-			const title = (item.titleRu || "").toLowerCase();
-			const isExpensive =
-				code.startsWith("A16.07.054") ||
-				code.startsWith("A16.07.041") ||
-				code.startsWith("A16.07.055") ||
-				title.includes("имплант") ||
-				title.includes("синус-лифтинг") ||
-				title.includes("синуслифтинг") ||
-				title.includes("костная пластика") ||
-				title.includes("остеопластик") ||
-				title.includes("аугментация");
-
 			const itemKop = rublesToKopecks(item.totalRub || 0);
-			if (isExpensive) {
+			if (isExpensiveTaxDeductionService(item.code, item.titleRu)) {
 				code02Kop += itemKop;
 			} else {
 				code01Kop += itemKop;
@@ -105,14 +140,13 @@ export function calculatePatientTaxDeduction(
 
 	// Возврат 13% считаем в целых копейках: eligibleKop * 13 / 100 с округлением
 	// до копейки — без float-рублей (для целых рублей результат тот же).
-	const CODE01_LIMIT_KOP = 15_000_000;
-	const maxCode01LimitRub = 150000;
-	const code01EligibleKop = Math.min(code01Kop, CODE01_LIMIT_KOP);
-	const code01EligibleRub = kopecksToRubles(code01EligibleKop);
-	const code01RefundRub = kopecksToRubles(calculatePercentDiscountKopecks(code01EligibleKop, 13));
-	const code02RefundRub = kopecksToRubles(calculatePercentDiscountKopecks(code02Kop, 13));
+	const split = computeNdflRefundSplitKopecks(code01Kop, code02Kop);
+	const maxCode01LimitRub = NDFL_CODE01_LIMIT_RUB;
+	const code01EligibleRub = kopecksToRubles(split.code01EligibleKop);
+	const code01RefundRub = kopecksToRubles(split.code01RefundKop);
+	const code02RefundRub = kopecksToRubles(split.code02RefundKop);
 	const totalRefundRub = code01RefundRub + code02RefundRub;
-	const isCode01Capped = code01Kop > CODE01_LIMIT_KOP;
+	const isCode01Capped = split.isCode01Capped;
 
 	const formattedTotalSpentRu = totalSpentRub.toLocaleString("ru-RU") + " ₽";
 	const formattedTotalRefundRu = totalRefundRub.toLocaleString("ru-RU") + " ₽";

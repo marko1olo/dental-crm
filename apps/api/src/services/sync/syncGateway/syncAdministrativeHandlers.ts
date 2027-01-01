@@ -7,8 +7,9 @@ import {
 	patientAdministrativeProfileBaseSchema,
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
-import { type SQL, and, eq, gt, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
+import { z } from "zod";
 import { type TenantDb, onTenantTxCommit } from "../../../db/rls.js";
 import {
 	appointments,
@@ -41,6 +42,8 @@ import {
 function isValidUuid(val: unknown): val is string {
 	return typeof val === "string" && val.trim() === val && isPgUuid(val);
 }
+
+const SYNC_ALLOWED_INVOICE_STATUS_SCHEMA = z.enum(["draft", "issued", "unpaid"]);
 
 type SyncAppointmentStatus =
 	| "planned"
@@ -452,7 +455,13 @@ export class SyncAdministrativeHandlers {
 			? String(payload.treatmentPlanId)
 			: null;
 		const visitId = isValidUuid(payload.visitId) ? String(payload.visitId) : null;
-		const status = typeof payload.status === "string" ? payload.status : "draft";
+		const requestedStatusRaw = payload.status;
+		const parsedStatus =
+			requestedStatusRaw === undefined || requestedStatusRaw === null
+				? ({ success: true, data: "draft" as const } as const)
+				: SYNC_ALLOWED_INVOICE_STATUS_SCHEMA.safeParse(
+						typeof requestedStatusRaw === "string" ? requestedStatusRaw.trim() : requestedStatusRaw,
+					);
 
 		const invoiceId = isValidUuid(mutation.entityId)
 			? mutation.entityId
@@ -474,9 +483,12 @@ export class SyncAdministrativeHandlers {
 			: undefined;
 
 		if (existingInvoice) {
+			const statusRawStr =
+				typeof requestedStatusRaw === "string" ? requestedStatusRaw.trim() : undefined;
 			if (
 				existingInvoice.status === "paid" &&
-				(status !== "paid" || totalPriceKopecks !== existingInvoice.totalPriceKopecks)
+				((statusRawStr !== undefined && statusRawStr !== "paid") ||
+					totalPriceKopecks !== existingInvoice.totalPriceKopecks)
 			) {
 				return {
 					status: "rejected",
@@ -490,7 +502,8 @@ export class SyncAdministrativeHandlers {
 			const lockedStatuses = new Set(["partially_paid", "refunded", "voided", "cancelled"]);
 			if (
 				lockedStatuses.has(existingInvoice.status) &&
-				(status !== existingInvoice.status || totalPriceKopecks !== existingInvoice.totalPriceKopecks)
+				((statusRawStr !== undefined && statusRawStr !== existingInvoice.status) ||
+					totalPriceKopecks !== existingInvoice.totalPriceKopecks)
 			) {
 				return {
 					status: "rejected",
@@ -501,12 +514,29 @@ export class SyncAdministrativeHandlers {
 					},
 				};
 			}
+			if (
+				!parsedStatus.success &&
+				!(
+					(existingInvoice.status === "paid" || lockedStatuses.has(existingInvoice.status)) &&
+					statusRawStr === existingInvoice.status
+				)
+			) {
+				return {
+					status: "rejected",
+					entity: {
+						id: mutation.entityId,
+						errorCode: "INVALID_INVOICE_STATUS",
+						error: "Недопустимый статус счёта для офлайн-синхронизации. Оплата и возврат проводятся только через кассу.",
+					},
+				};
+			}
 
+			const nextStatus = parsedStatus.success ? parsedStatus.data : existingInvoice.status;
 			const [updated] = await tx
 				.update(patientInvoices)
 				.set({
 					totalPriceKopecks,
-					status: status ?? existingInvoice.status,
+					status: nextStatus,
 					isSynced: true,
 				})
 				.where(
@@ -522,6 +552,18 @@ export class SyncAdministrativeHandlers {
 				entity: ensureEntityRecord(updated),
 			};
 		}
+
+		if (!parsedStatus.success) {
+			return {
+				status: "rejected",
+				entity: {
+					id: mutation.entityId,
+					errorCode: "INVALID_INVOICE_STATUS",
+					error: "Новый офлайн-счёт нельзя создать сразу в статусе оплаты или возврата.",
+				},
+			};
+		}
+		const status = parsedStatus.data;
 
 		const [createdInvoice] = await tx
 			.insert(patientInvoices)
@@ -606,7 +648,7 @@ export class SyncAdministrativeHandlers {
 				vectorRow?.updatedAt?.toISOString() ||
 				null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		if (!serverPatient) {
@@ -651,7 +693,7 @@ export class SyncAdministrativeHandlers {
 				tx,
 				organizationId,
 				"patient",
-				mutation.entityId,
+				inserted?.id ?? patientId,
 				mergeResult.updatedVector,
 				mutation.mutationId,
 			);
@@ -812,7 +854,7 @@ export class SyncAdministrativeHandlers {
 				serverAppointment?.createdAt?.toISOString() ||
 				null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		if (statusResolution.conflictDetail) {
@@ -993,7 +1035,7 @@ export class SyncAdministrativeHandlers {
 				tx,
 				organizationId,
 				"appointment",
-				mutation.entityId,
+				inserted?.id ?? appointmentId,
 				mergeResult.updatedVector,
 				mutation.mutationId,
 			);
@@ -1207,7 +1249,7 @@ export class SyncAdministrativeHandlers {
 				serverPatient.updatedAt?.toISOString() ||
 				null,
 			clientId,
-			authorUserId: authorUserId || mutation.authorUserId,
+			authorUserId,
 		});
 
 		const nextProfileRaw: Record<string, unknown> = {

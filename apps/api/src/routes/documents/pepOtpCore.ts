@@ -215,6 +215,17 @@ export async function verifyPepOtpInTx(
 
 	const effectiveTargetType = targetEntityType ?? (documentId ? "document" : null);
 	const effectiveTargetId = targetEntityId ?? documentId ?? null;
+	if (
+		effectiveTargetId &&
+		!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveTargetId)
+	) {
+		return {
+			ok: false,
+			reason: "wrong_document",
+			attemptCount: 0,
+			maxAttempts: PEP_OTP_MAX_ATTEMPTS,
+		};
+	}
 
 	const baseConditions = [
 		eq(schema.portalOtpCodes.organizationId, organizationId),
@@ -246,7 +257,12 @@ export async function verifyPepOtpInTx(
 					),
 					isNull(schema.portalOtpCodes.targetEntityId),
 				)
-			: undefined;
+			: effectiveTargetType
+				? or(
+						eq(schema.portalOtpCodes.targetEntityType, effectiveTargetType),
+						isNull(schema.portalOtpCodes.targetEntityType),
+					)
+				: undefined;
 
 	let [latestOtp] = await tx
 		.select(selectOtpFields)

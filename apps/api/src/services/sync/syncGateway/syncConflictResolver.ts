@@ -45,9 +45,15 @@ export function resolveAppointmentStatusConflict(params: {
 
 	if (incomingStatus === "cancelled" || existingStatus === "cancelled") {
 		const nowMs = Date.now();
-		const incomingTime = clampIsoWithHlc(clientUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs;
+		const incomingTime = Math.min(
+			clampIsoWithHlc(clientUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs,
+			nowMs,
+		);
 		const existingTime = serverUpdatedAt
-			? clampIsoWithHlc(serverUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs
+			? Math.min(
+					clampIsoWithHlc(serverUpdatedAt, nowMs, HLC_MAX_DRIFT_MS).effectiveLwwMs,
+					nowMs,
+				)
 			: 0;
 
 		if (incomingTime < existingTime) {
@@ -391,6 +397,8 @@ export function resolveOdontogramToothConflict(params: {
 		updatedAt?: Date | string | null | undefined;
 	} | null | undefined;
 	incomingDate: Date;
+	effectiveIncomingMs?: number | undefined;
+	nowMs?: number | undefined;
 }): OdontogramToothConflictResult {
 	const { toothItem, serverTooth, incomingDate } = params;
 
@@ -406,17 +414,22 @@ export function resolveOdontogramToothConflict(params: {
 		};
 	}
 
-	const nowMs = Date.now();
+	const nowMs = params.nowMs ?? Date.now();
 	const serverDate = serverTooth.updatedAt
 		? new Date(serverTooth.updatedAt)
 		: new Date(0);
 	const serverState = serverTooth.state || "healthy";
 	const serverSurfaces = normalizeSurfaces(serverTooth.surfaces);
-	const effectiveIncomingMs = clampClientTimestampWithHlc(
-		incomingDate.getTime(),
-		nowMs,
-		HLC_MAX_DRIFT_MS,
-	).effectiveLwwMs;
+	const rawEffectiveIncomingMs =
+		params.effectiveIncomingMs !== undefined
+			? params.effectiveIncomingMs
+			: clampClientTimestampWithHlc(
+					incomingDate.getTime(),
+					nowMs,
+					HLC_MAX_DRIFT_MS,
+				).effectiveLwwMs;
+	// Не допускаем выигрыша LWW за счёт часов клиента в будущем (включая окно +60s).
+	const effectiveIncomingMs = Math.min(rawEffectiveIncomingMs, nowMs);
 	const isClientNewerOrEqual = effectiveIncomingMs >= serverDate.getTime();
 
 	// 1. Terminal state precedence (extraction / absent tooth):
@@ -608,7 +621,10 @@ export function buildOdontogramVector(params: {
 	const { serverVector, teethList, incomingDate, effectiveAuthorId, clientId, nowMs = Date.now() } = params;
 	const newVector: MutationVector = { ...serverVector };
 	const clampedUpdatedAtIso = new Date(
-		clampClientTimestampWithHlc(incomingDate.getTime(), nowMs, HLC_MAX_DRIFT_MS).clampedMs,
+		Math.min(
+			clampClientTimestampWithHlc(incomingDate.getTime(), nowMs, HLC_MAX_DRIFT_MS).clampedMs,
+			nowMs,
+		),
 	).toISOString();
 
 	for (const toothItem of teethList) {

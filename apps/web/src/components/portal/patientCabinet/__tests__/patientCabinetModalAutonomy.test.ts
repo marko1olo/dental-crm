@@ -11,7 +11,10 @@ import { describe, it } from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
-import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	computeNdflRefundSplitKopecks,
+	isExpensiveTaxDeductionService,
+} from "../patientDentalPassport";
 const { PatientCabinetModal } = await import("../PatientCabinetModal");
 const { OverviewTab } = await import("../tabs/OverviewTab");
 const { InvoicesTab } = await import("../tabs/InvoicesTab");
@@ -104,9 +107,19 @@ describe("PatientCabinetModalAutonomy — Mandates 8e, 8d, 8s Modal & Tab Suite"
 		assert.ok(plan && threeTierModel);
 		const selectedTier = threeTierModel.selectedTier || "standard";
 		const tierObj = threeTierModel.tiers.find((t) => t.tierId === selectedTier);
-		const totalCostRub = tierObj?.totalCostRub || plan.totalCostRub;
+		const activeStages = tierObj?.stages && tierObj.stages.length > 0 ? tierObj.stages : plan.stages;
+		let code01Kop = 0;
+		let code02Kop = 0;
+		for (const stage of activeStages) {
+			const stageKop = Math.round((stage.costRub || 0) * 100);
+			if (isExpensiveTaxDeductionService(undefined, `${stage.titleRu} ${stage.procedures.join(" ")}`)) {
+				code02Kop += stageKop;
+			} else {
+				code01Kop += stageKop;
+			}
+		}
 		const expectedRefundRub = Math.round(
-			kopecksToRubles(calculatePercentDiscountKopecks(rublesToKopecks(totalCostRub), 13)),
+			computeNdflRefundSplitKopecks(code01Kop, code02Kop).totalRefundKop / 100,
 		);
 
 		const tierHtml = renderToStaticMarkup(
