@@ -190,43 +190,107 @@ export async function removePartialFile(filePath: string): Promise<void> {
 	}
 }
 
-export async function pruneOldBackups(
-	retentionDays = Number(process.env.DENTE_BACKUP_RETENTION_DAYS ?? 30),
+export const ORPHAN_PART_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+async function pruneDirectoryEntries(
+	targetDir: string,
+	allowedRootDir: string,
+	cutoffBackupMs: number,
+	cutoffPartMs: number,
+	options: { readonly deleteBackups: boolean },
 ): Promise<void> {
-	if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
-	const dir = backupsDirectory();
-	let names: string[];
+	const resolvedTarget = path.resolve(targetDir);
+	if (
+		resolvedTarget !== allowedRootDir &&
+		!resolvedTarget.startsWith(`${allowedRootDir}${path.sep}`)
+	) {
+		return;
+	}
+	let dirStat;
 	try {
-		names = await fsp.readdir(dir);
+		dirStat = await fsp.lstat(resolvedTarget);
 	} catch (error) {
 		if (isEnoentErr(error)) return;
 		logger.warn(
-			{ err: safeLogError(error) },
+			{ err: safeLogError(error), targetDir: resolvedTarget },
+			"Не удалось проверить директорию резервных копий",
+		);
+		return;
+	}
+	if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return;
+
+	let names: string[];
+	try {
+		names = await fsp.readdir(resolvedTarget);
+	} catch (error) {
+		if (isEnoentErr(error)) return;
+		logger.warn(
+			{ err: safeLogError(error), targetDir: resolvedTarget },
 			"Не удалось очистить старые копии",
 		);
 		return;
 	}
-	const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
-	try {
-		for (const name of names) {
-			const isClusterBackup =
-				name.startsWith("dente_crm_backup_") && name.endsWith(".sql.enc");
-			const isTenantBackup =
-				name.startsWith("org_") && name.endsWith(".dentalbackup");
-			if (!isClusterBackup && !isTenantBackup) continue;
-			const full = path.join(dir, name);
-			try {
-				const stat = await fsp.stat(full);
-				if (stat.mtimeMs < cutoff) {
-					await fsp.unlink(full);
-				}
-			} catch (unlinkErr) {
+
+	for (const name of names) {
+		if (
+			!name ||
+			name.includes("/") ||
+			name.includes("\\") ||
+			name.includes("..") ||
+			path.basename(name) !== name
+		) {
+			continue;
+		}
+		const isClusterBackup =
+			options.deleteBackups &&
+			name.startsWith("dente_crm_backup_") &&
+			name.endsWith(".sql.enc");
+		const isTenantBackup =
+			options.deleteBackups &&
+			name.startsWith("org_") &&
+			name.endsWith(".dentalbackup");
+		const isOrphanPart = name.endsWith(".part");
+		if (!isClusterBackup && !isTenantBackup && !isOrphanPart) continue;
+
+		const full = path.resolve(resolvedTarget, name);
+		if (!full.startsWith(`${allowedRootDir}${path.sep}`)) continue;
+		const effectiveCutoff = isOrphanPart ? cutoffPartMs : cutoffBackupMs;
+		try {
+			const stat = await fsp.lstat(full);
+			if (stat.isSymbolicLink() || !stat.isFile()) continue;
+			if (stat.mtimeMs < effectiveCutoff) {
+				await fsp.unlink(full);
+			}
+		} catch (unlinkErr) {
+			if (!isEnoentErr(unlinkErr)) {
 				logger.debug(
 					{ err: safeLogError(unlinkErr), file: full },
 					"Файл бэкапа уже удалён параллельно",
 				);
 			}
 		}
+	}
+}
+
+export async function pruneOldBackups(
+	retentionDays = Number(process.env.DENTE_BACKUP_RETENTION_DAYS ?? 30),
+): Promise<void> {
+	if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
+	const resolvedDir = path.resolve(backupsDirectory());
+	const nowMs = Date.now();
+	const cutoffBackupMs = nowMs - retentionDays * 24 * 60 * 60 * 1000;
+	const cutoffPartMs = nowMs - ORPHAN_PART_RETENTION_MS;
+	try {
+		await pruneDirectoryEntries(resolvedDir, resolvedDir, cutoffBackupMs, cutoffPartMs, {
+			deleteBackups: true,
+		});
+		await pruneDirectoryEntries(
+			path.join(resolvedDir, "warm-standby"),
+			resolvedDir,
+			cutoffBackupMs,
+			cutoffPartMs,
+			{ deleteBackups: false },
+		);
 	} catch (error) {
 		logger.warn(
 			{ err: safeLogError(error) },

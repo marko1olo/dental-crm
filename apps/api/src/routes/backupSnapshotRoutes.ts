@@ -3,24 +3,30 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { warmStandbyClusterPersistedStateSchema } from "@dental/shared";
 import { definePublicRoute } from "../core/routeFactories.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import { clinicSettingsV2, syncChangeLog } from "../db/schema/index.js";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { WARM_STANDBY_SETTING_KEY } from "../services/sync/warmLanStandbyService.js";
 import { backupsDirectory } from "../services/backup/backupCryptoUtils.js";
 import {
+	createTenantMediaVaultBackup,
 	getMediaManifestPathForArchive,
 	getMediaVaultDirForBackup,
+	type MediaVaultEntry,
 	parseMediaVaultManifest,
 	resolveSafeVaultTarget,
 } from "../services/backup/mediaVaultSync.js";
-import { createTenantMediaVaultBackup } from "../services/backup/mediaVaultSync.js";
 import { createTenantEncryptedBackup } from "../services/backup/tenantSnapshotSerializer.js";
-import { listActiveOrganizationIds } from "../db/tenantIterator.js";
-import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
+import {
+	authorizeStandbyMachineRequest,
+	resolveStandbyOrganizationId,
+	STANDBY_ORG_ID_ENV,
+	STANDBY_PULL_TOKEN_ENV,
+} from "../security/standbyHmacAuth.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
 import type { RateLimitRule } from "../security/rateLimit.js";
 
@@ -29,27 +35,44 @@ const logger = createApiLogger("backupSnapshotRoutes");
 /**
  * Серверный продюсер DR-потока для Warm LAN Standby (R32 P0-1).
  *
- * Клиент (`electron/src/warmStandbySyncDaemon.cjs`) тянет:
+ * Клиент (`electron/src/warmStandbySyncDaemon.cjs` / `daemons/warmLanStandbyDaemon.cjs`) тянет:
  * - `GET /api/backup/snapshot` — полный потоковый DENTETB2-снимок тенанта;
  * - `GET /api/backup/media-vault/delta?sinceSeq=` — инкрементальный манифест DENTEMV1;
  * - `GET /api/backup/media-vault/chunks/:sha256` — зашифрованный медиа-blob.
  *
- * Аутентификация — выделенный системный токен standby (env
- * `DENTE_WARM_STANDBY_PULL_TOKEN`, fail closed: 503 STANDBY_PULL_DISABLED).
- * Необязательная привязка к тенанту — `DENTE_WARM_STANDBY_ORGANIZATION_ID`
- * (обязательна при >1 активной организации; сырой заголовок
- * `x-dente-organization-id` никогда не выбирает чужой тенант).
+ * Аутентификация — `security/standbyHmacAuth.ts`: строгий HMAC-SHA256
+ * (при наличии HMAC-заголовков) либо обратная совместимость с Bearer
+ * `DENTE_WARM_STANDBY_PULL_TOKEN` (отключается флагом `DENTE_WARM_STANDBY_REQUIRE_HMAC=1`).
+ * Привязка к тенанту — `DENTE_WARM_STANDBY_ORGANIZATION_ID` (обязательна при >1 активной
+ * организации; сырой `x-dente-organization-id` никогда не выбирает чужой тенант).
  *
  * Без drizzle-миграций: маршрут читает существующие таблицы/файлы, а
  * `seq` медиа-дельты выводится из mtimeMs контентно-адресованного vault.
  */
 
-const STANDBY_PULL_TOKEN_ENV = "DENTE_WARM_STANDBY_PULL_TOKEN";
-const STANDBY_ORG_ID_ENV = "DENTE_WARM_STANDBY_ORGANIZATION_ID";
 const SNAPSHOT_SIGNING_KEY_ENV = "DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM";
-const MIN_PULL_TOKEN_LENGTH = 24;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const MAX_MEDIA_MANIFEST_BYTES = 64 * 1024 * 1024;
+const MEDIA_MANIFEST_INDEX_CACHE_MAX_ENTRIES = 8;
+const MEDIA_MANIFEST_INDEX_CACHE_TTL_MS = 5 * 60_000;
+
+interface CachedMediaManifestIndex {
+	readonly ino: number;
+	readonly size: number;
+	readonly mtimeMs: number;
+	readonly ctimeMs: number;
+	readonly organizationId: string;
+	readonly entriesBySha256: Map<string, MediaVaultEntry>;
+}
+
+const mediaManifestIndexCache = new BoundedTtlMap<string, CachedMediaManifestIndex>({
+	maxEntries: MEDIA_MANIFEST_INDEX_CACHE_MAX_ENTRIES,
+	ttlMs: MEDIA_MANIFEST_INDEX_CACHE_TTL_MS,
+});
+
+export function clearMediaManifestIndexCacheForTest(): void {
+	mediaManifestIndexCache.clear();
+}
 
 interface StandbyClusterMeta {
 	readonly ok: true;
@@ -122,21 +145,6 @@ export interface BackupSnapshotRouteOptions {
 	};
 }
 
-interface StandbyAuthFailure {
-	statusCode: number;
-	code: string;
-	message: string;
-}
-
-function readBearerToken(request: FastifyRequest): string | null {
-	const auth = request.headers.authorization;
-	if (!auth || typeof auth !== "string") return null;
-	const trimmed = auth.trim();
-	if (!trimmed.toLowerCase().startsWith("bearer ")) return null;
-	const token = trimmed.slice(7).trim();
-	return token.length > 0 ? token : null;
-}
-
 function isEnoentError(err: unknown): boolean {
 	return (
 		typeof err === "object" &&
@@ -163,23 +171,47 @@ async function readManifestJsonSafe(manifestPath: string): Promise<unknown> {
 	return JSON.parse(await fsp.readFile(manifestPath, "utf8"));
 }
 
-function authorizeStandbyPull(request: FastifyRequest): StandbyAuthFailure | null {
-	const configuredToken = process.env[STANDBY_PULL_TOKEN_ENV]?.trim() ?? "";
-	if (configuredToken.length < MIN_PULL_TOKEN_LENGTH) {
-		return {
-			statusCode: 503,
-			code: "STANDBY_PULL_DISABLED",
-			message: "Standby pull-токен не настроен — DR-поток отключён (fail closed).",
-		};
+async function loadMediaManifestIndexCached(
+	manifestPath: string,
+): Promise<CachedMediaManifestIndex> {
+	const stat = await fsp.lstat(manifestPath);
+	if (stat.isSymbolicLink()) {
+		throw new Error("Media vault manifest must not be a symbolic link");
 	}
-	if (!timingSafeSecretEqual(readBearerToken(request), configuredToken)) {
-		return {
-			statusCode: 401,
-			code: "STANDBY_PULL_UNAUTHORIZED",
-			message: "Неверный системный токен standby.",
-		};
+	if (!stat.isFile()) {
+		throw new Error("Media vault manifest is not a regular file");
 	}
-	return null;
+	if (stat.size > MAX_MEDIA_MANIFEST_BYTES) {
+		throw new Error(`Media vault manifest exceeds size limit (${stat.size} bytes)`);
+	}
+	const cached = mediaManifestIndexCache.get(manifestPath);
+	if (
+		cached &&
+		cached.ino === stat.ino &&
+		cached.size === stat.size &&
+		cached.mtimeMs === stat.mtimeMs &&
+		cached.ctimeMs === stat.ctimeMs
+	) {
+		return cached;
+	}
+	const rawManifest: unknown = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
+	const manifest = parseMediaVaultManifest(rawManifest);
+	const entriesBySha256 = new Map<string, MediaVaultEntry>();
+	for (const entry of manifest.entries) {
+		if (!entriesBySha256.has(entry.sha256)) {
+			entriesBySha256.set(entry.sha256, entry);
+		}
+	}
+	const nextCached: CachedMediaManifestIndex = {
+		ino: stat.ino,
+		size: stat.size,
+		mtimeMs: stat.mtimeMs,
+		ctimeMs: stat.ctimeMs,
+		organizationId: manifest.organizationId,
+		entriesBySha256,
+	};
+	mediaManifestIndexCache.set(manifestPath, nextCached);
+	return nextCached;
 }
 
 type SigningKeyLoadResult =
@@ -201,6 +233,10 @@ function loadSigningPrivateKey(): SigningKeyLoadResult {
 	}
 }
 
+export function isSnapshotSigningEnabled(): boolean {
+	return loadSigningPrivateKey().status === "ready";
+}
+
 async function sha256FileStreaming(filePath: string): Promise<string> {
 	const hash = crypto.createHash("sha256");
 	await new Promise<void>((resolve, reject) => {
@@ -210,68 +246,6 @@ async function sha256FileStreaming(filePath: string): Promise<string> {
 		rs.on("end", () => resolve());
 	});
 	return hash.digest("hex");
-}
-
-async function resolvePullOrganizationId(
-	request: FastifyRequest,
-	reply: FastifyReply,
-): Promise<string | null> {
-	const headerRaw = request.headers["x-dente-organization-id"];
-	const headerOrg =
-		typeof headerRaw === "string" && z.string().uuid().safeParse(headerRaw.trim()).success
-			? headerRaw.trim()
-			: null;
-
-	const pinnedOrgRaw = process.env[STANDBY_ORG_ID_ENV]?.trim() ?? "";
-	if (pinnedOrgRaw) {
-		const pinnedParsed = z.string().uuid().safeParse(pinnedOrgRaw);
-		if (!pinnedParsed.success) {
-			await reply.code(503).send({
-				ok: false,
-				error: "STANDBY_ORG_MISCONFIGURED",
-				message: "Некорректный UUID в DENTE_WARM_STANDBY_ORGANIZATION_ID.",
-			});
-			return null;
-		}
-		if (headerOrg && headerOrg !== pinnedParsed.data) {
-			await reply.code(403).send({
-				ok: false,
-				error: "STANDBY_ORG_MISMATCH",
-				message: "Запрошенная организация не совпадает с привязанным тенантом standby.",
-			});
-			return null;
-		}
-		return pinnedParsed.data;
-	}
-
-	const activeIds = await listActiveOrganizationIds(2);
-	const singleActiveId = activeIds.length === 1 ? activeIds[0] : undefined;
-	if (singleActiveId) {
-		if (headerOrg && headerOrg !== singleActiveId) {
-			await reply.code(403).send({
-				ok: false,
-				error: "STANDBY_ORG_MISMATCH",
-				message: "Запрошенная организация не совпадает с активным тенантом узла.",
-			});
-			return null;
-		}
-		return singleActiveId;
-	}
-	if (activeIds.length === 0) {
-		await reply.code(503).send({
-			ok: false,
-			error: "NO_ACTIVE_ORGANIZATION",
-			message: "Нет активной организации для DR-снимка.",
-		});
-		return null;
-	}
-	await reply.code(409).send({
-		ok: false,
-		error: "ORG_AMBIGUOUS",
-		message:
-			"Несколько активных организаций — задайте DENTE_WARM_STANDBY_ORGANIZATION_ID на основном узле.",
-	});
-	return null;
 }
 
 function standbySnapshotMediaArchivePath(organizationId: string): string {
@@ -304,13 +278,13 @@ export function registerBackupSnapshotRoutes(
 		reason: "Machine-to-machine warm standby DR pull protected by DENTE_WARM_STANDBY_PULL_TOKEN bearer secret (no staff JWT).",
 		rateLimit: snapshotRateLimit,
 		handler: async ({ request, reply }) => {
-			const authFailure = authorizeStandbyPull(request);
-			if (authFailure) {
+			const authResult = authorizeStandbyMachineRequest(request);
+			if (!authResult.ok) {
 				return reply
-					.code(authFailure.statusCode)
-					.send({ ok: false, error: authFailure.code, message: authFailure.message });
+					.code(authResult.statusCode)
+					.send({ ok: false, error: authResult.code, message: authResult.message });
 			}
-			const organizationId = await resolvePullOrganizationId(request, reply);
+			const organizationId = await resolveStandbyOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
 			const signingKeyResult = loadSigningPrivateKey();
@@ -319,6 +293,16 @@ export function registerBackupSnapshotRoutes(
 					ok: false,
 					error: "SNAPSHOT_SIGNING_KEY_INVALID",
 					message: "Некорректный Ed25519-ключ подписи снапшота — выдача остановлена (fail closed).",
+				});
+			}
+			if (
+				signingKeyResult.status === "unconfigured" &&
+				process.env.NODE_ENV === "production"
+			) {
+				return reply.code(503).send({
+					ok: false,
+					error: "SNAPSHOT_SIGNING_KEY_MISSING",
+					message: "Ключ подписи снапшотов не настроен в production-режиме — выдача остановлена (fail closed).",
 				});
 			}
 
@@ -372,13 +356,13 @@ export function registerBackupSnapshotRoutes(
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректный параметр sinceSeq.",
 		handler: async ({ request, reply, query }) => {
-			const authFailure = authorizeStandbyPull(request);
-			if (authFailure) {
+			const authResult = authorizeStandbyMachineRequest(request);
+			if (!authResult.ok) {
 				return reply
-					.code(authFailure.statusCode)
-					.send({ ok: false, error: authFailure.code, message: authFailure.message });
+					.code(authResult.statusCode)
+					.send({ ok: false, error: authResult.code, message: authResult.message });
 			}
-			const organizationId = await resolvePullOrganizationId(request, reply);
+			const organizationId = await resolveStandbyOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
 			const sinceSeq = query.sinceSeq;
@@ -393,6 +377,7 @@ export function registerBackupSnapshotRoutes(
 			});
 
 			const manifestPath = getMediaManifestPathForArchive(archivePath);
+			mediaManifestIndexCache.delete(manifestPath);
 			let rawManifest: unknown;
 			try {
 				rawManifest = await readManifestJsonSafe(manifestPath);
@@ -497,13 +482,13 @@ export function registerBackupSnapshotRoutes(
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректный sha256 медиа-чанка.",
 		handler: async ({ request, reply, params }) => {
-			const authFailure = authorizeStandbyPull(request);
-			if (authFailure) {
+			const authResult = authorizeStandbyMachineRequest(request);
+			if (!authResult.ok) {
 				return reply
-					.code(authFailure.statusCode)
-					.send({ ok: false, error: authFailure.code, message: authFailure.message });
+					.code(authResult.statusCode)
+					.send({ ok: false, error: authResult.code, message: authResult.message });
 			}
-			const organizationId = await resolvePullOrganizationId(request, reply);
+			const organizationId = await resolveStandbyOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
 			const sha256 = params.sha256.toLowerCase();
@@ -511,12 +496,11 @@ export function registerBackupSnapshotRoutes(
 			const archivePath = standbySnapshotMediaArchivePath(organizationId);
 			const vaultDir = getMediaVaultDirForBackup(archivePath, organizationId);
 			const manifestPath = getMediaManifestPathForArchive(archivePath);
-			let manifest: ReturnType<typeof parseMediaVaultManifest> | null = null;
+			let manifestIndex: CachedMediaManifestIndex | null = null;
 			try {
-				manifest = parseMediaVaultManifest(
-					await readManifestJsonSafe(manifestPath),
-				);
+				manifestIndex = await loadMediaManifestIndexCached(manifestPath);
 			} catch (err) {
+				mediaManifestIndexCache.delete(manifestPath);
 				if (isManifestLimitError(err)) {
 					logger.warn(
 						{ err: safeLogError(err), organizationId, sha256 },
@@ -536,11 +520,11 @@ export function registerBackupSnapshotRoutes(
 						"Не удалось разобрать манифест media vault при запросе чанка",
 					);
 				}
-				manifest = null;
+				manifestIndex = null;
 			}
-			if (manifest && manifest.organizationId !== organizationId) {
+			if (manifestIndex && manifestIndex.organizationId !== organizationId) {
 				logger.error(
-					{ expectedOrgId: organizationId, manifestOrgId: manifest.organizationId },
+					{ expectedOrgId: organizationId, manifestOrgId: manifestIndex.organizationId },
 					"Обнаружено несоответствие organizationId в манифесте media vault при запросе чанка",
 				);
 				return reply.code(403).send({
@@ -549,7 +533,7 @@ export function registerBackupSnapshotRoutes(
 					message: "Манифест media vault не принадлежит активной организации.",
 				});
 			}
-			const entry = manifest?.entries.find((e) => e.sha256 === sha256) ?? null;
+			const entry = manifestIndex?.entriesBySha256.get(sha256) ?? null;
 			if (!entry) {
 				return reply.code(404).send({
 					ok: false,

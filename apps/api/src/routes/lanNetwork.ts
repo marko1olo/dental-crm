@@ -29,5 +29,5 @@ export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<vo
   registerLanCaRoutes(app);
   await registerLanMeshSyncRoutes(app);
   await registerLanMeshDiscoveryAndAutoJoinRoutes(app);
-  registerWarmLanStandbyRoutes(app);
+  await registerWarmLanStandbyRoutes(app);
 }

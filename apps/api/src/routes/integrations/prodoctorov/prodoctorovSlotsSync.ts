@@ -4,7 +4,7 @@
  */
 
 import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import {
 	formatDateKeyInTimeZone,
 	formatKopecksToRubles,
@@ -27,6 +27,10 @@ import {
 	users,
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../publicBooking/slotAvailabilityEngine.js";
 import {
 	ALLOWED_NOMENCLATURE_CATEGORIES,
 	type AllowedNomenclatureCategory,
@@ -365,6 +369,11 @@ export async function calculateAvailableSlots(
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
 		.limit(1);
+	const [org] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
 	const clinicTimeZone = resolveValidTimeZone(clinic?.timezone);
 
 	// 0. Загрузка маппингов внешних ID врачей МедФлекс / ПроДокторов
@@ -386,26 +395,34 @@ export async function calculateAvailableSlots(
 		? (staffIdByExternalId.get(doctorId) ?? doctorId)
 		: undefined;
 
-	// 1. Поиск врачей строго по роли "doctor" (без утечки администраторов/медсестер в публичные слоты)
+	// 1. Поиск клиницистов через SSOT BOOKABLE_CLINICAL_ROLES + isBookableClinician
+	// (поддержка solo_doctor owner; без OR isMedicalWorker из-за DEFAULT true в PG18)
 	const doctorConditions = [
 		eq(users.organizationId, organizationId),
 		eq(users.isActive, true),
-		eq(users.role, "doctor"),
+		inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 	];
 	if (resolvedDoctorId) {
 		doctorConditions.push(eq(users.id, resolvedDoctorId));
 	}
 
-	const activeDoctors = await tx
+	const candidateDoctors = await tx
 		.select({
 			id: users.id,
 			fullName: users.fullName,
 			role: users.role,
 			specialties: users.specialties,
 			workingHours: users.workingHours,
+			isMedicalWorker: users.isMedicalWorker,
 		})
 		.from(users)
 		.where(and(...doctorConditions));
+
+	const activeDoctors = candidateDoctors.filter(
+		(doc) =>
+			doc.isMedicalWorker !== false &&
+			isBookableClinician(doc.role, org?.clinicMode, doc.specialties),
+	);
 
 	// 2. Поиск активных кресел
 	const activeChairs = await tx

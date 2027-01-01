@@ -6,7 +6,7 @@
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { and, eq, ilike, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../../db/rls.js";
 import {
@@ -15,6 +15,7 @@ import {
 	crmLeads,
 	externalScheduleActionLogs,
 	medflexDoctorMappings,
+	organizations,
 	users,
 } from "../../../db/schema.js";
 import { escapeLikePattern } from "../../../lib/sqlLike.js";
@@ -22,6 +23,10 @@ import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { executeBookingTransaction } from "../../publicBooking/bookingMutationService.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../publicBooking/slotAvailabilityEngine.js";
 import {
 	isWebhookDeliveryProcessed,
 	recordMedflexWebhookLog,
@@ -341,17 +346,40 @@ export async function processProdoctorovBookingWebhook(
 	}
 
 	if (!resolvedDoctorId) {
-		const [firstDoc] = await tx
-			.select({ id: users.id })
+		const [org] = await tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const candidates = await tx
+			.select({
+				id: users.id,
+				role: users.role,
+				specialties: users.specialties,
+				isMedicalWorker: users.isMedicalWorker,
+			})
 			.from(users)
 			.where(
 				and(
 					eq(users.organizationId, organizationId),
 					eq(users.isActive, true),
-					eq(users.role, "doctor"),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 				),
 			)
-			.limit(1);
+			.orderBy(asc(users.createdAt), asc(users.id))
+			.limit(100);
+		const eligible = candidates
+			.filter(
+				(doc) =>
+					doc.isMedicalWorker !== false &&
+					isBookableClinician(doc.role, org?.clinicMode, doc.specialties),
+			)
+			.sort((a, b) => {
+				const prio = (role: string): number =>
+					role === "doctor" || role === "head_doctor" || role === "chief_doctor" ? 0 : 1;
+				return prio(a.role) - prio(b.role);
+			});
+		const firstDoc = eligible[0];
 		if (firstDoc) {
 			resolvedDoctorId = firstDoc.id;
 		} else {

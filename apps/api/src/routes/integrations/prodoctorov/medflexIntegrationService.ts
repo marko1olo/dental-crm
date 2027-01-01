@@ -333,7 +333,7 @@ export async function saveMedflexDoctorMappings(
 	for (const m of mappings) {
 		if (!m.staffId) continue;
 		const extId = (m.externalDoctorId || "").trim();
-		const syncEnabled = m.isSyncEnabled !== false;
+		const syncEnabled = m.isSyncEnabled === true;
 
 		const [existing] = await tx
 			.select({ id: medflexDoctorMappings.id })
