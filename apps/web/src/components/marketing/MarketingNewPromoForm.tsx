@@ -12,7 +12,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
-import { StrictNumericDraftInput } from "../settings/StrictNumericDraftInput";
+import { parseNonNegativeRublesDraft } from "../../utils/strictNumberParsing";
 import type { MarketingPromo } from "./marketingTypes";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -45,8 +45,8 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 	const [category, setCategory] = useState("Профилактика и гигиена");
 	const [discountText, setDiscountText] = useState("");
 	const [validUntil, setValidUntil] = useState(defaultValidUntil);
-	const [minInvoiceRub, setMinInvoiceRub] = useState(3000);
-	const [hasMinInvoiceError, setHasMinInvoiceError] = useState(false);
+	const [minInvoiceDraft, setMinInvoiceDraft] = useState("");
+	const [minInvoiceError, setMinInvoiceError] = useState<string | undefined>(undefined);
 	const [description, setDescription] = useState("");
 	const [templateSms, setTemplateSms] = useState(
 		"{Имя}, здравствуйте! В клинике «{Клиника}» действует специальная акция по коду {Промокод}. Запись: {Ссылка}",
@@ -54,10 +54,13 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
-		if (hasMinInvoiceError) {
+		const parsedMinInvoice = parseNonNegativeRublesDraft(minInvoiceDraft);
+		if (parsedMinInvoice.kind === "invalid") {
+			setMinInvoiceError("Введите сумму цифрами, например 3 000.");
 			showToast("Проверьте сумму минимального чека — введите число, например 3 000.", "warning");
 			return;
 		}
+		const minInvoiceRub = parsedMinInvoice.kind === "valid" ? parsedMinInvoice.rubles : 0;
 		const trimmedTitle = title.trim() || "Специальная акция клиники";
 		const autoCode = `PROMO${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 		const trimmedCode = (promoCode.trim() || autoCode).toUpperCase();
@@ -139,14 +142,24 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 					onChange={(e) => setValidUntil(e.target.value)}
 					placeholder={defaultValidUntil}
 				/>
-				<StrictNumericDraftInput
+				<DenteInput
 					id="promo-min-invoice"
-					label="Мин. чек (₽)"
-					mode="rubles"
-					value={minInvoiceRub}
-					onValidChange={setMinInvoiceRub}
-					onValidationChange={setHasMinInvoiceError}
-					placeholder="3 000"
+					label="Минимальный чек"
+					type="text"
+					inputMode="decimal"
+					value={minInvoiceDraft}
+					onChange={(e) => {
+						const next = e.target.value;
+						setMinInvoiceDraft(next);
+						const parsed = parseNonNegativeRublesDraft(next);
+						setMinInvoiceError(
+							parsed.kind === "invalid"
+								? "Введите сумму цифрами, например 3 000."
+								: undefined,
+						);
+					}}
+					error={minInvoiceError}
+					placeholder="Например, 3 000"
 				/>
 			</div>
 			<DenteTextarea

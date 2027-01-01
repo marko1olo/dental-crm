@@ -314,19 +314,6 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
-				const certStatus = validateCertificateStatus({
-					validFrom: parsedBody.data.validFrom,
-					validTo: parsedBody.data.validTo,
-					signedAt: parsedBody.data.signedAt,
-					certificateSerialNumber: parsedBody.data.certificateSerialNumber,
-				});
-				if (!certStatus.valid) {
-					return reply.code(400).send({
-						error: certStatus.errorCode ?? "InvalidCertificateStatus",
-						message: certStatus.error,
-					});
-				}
-
 				const replayGuardError = evaluateUkepDocumentSigningGuards(
 					doc,
 					pkcs7Signature,
@@ -344,37 +331,70 @@ export async function register(app: FastifyInstance) {
 						message: replayGuardError.message,
 					});
 				}
-				const now = new Date();
-				let certSerial =
-					parsedBody.data.certificateSerialNumber?.trim() || doc.doctorCertSerial?.trim();
-				let certSubject =
-					parsedBody.data.certificateSubject?.trim() || doc.doctorCertSubject?.trim();
+
+				// DER-first: всегда сначала извлекаем метаданные сертификата из самого контейнера CMS (PKCS#7),
+				// чтобы поддельные/подставленные клиентские даты validFrom/validTo не могли обойти проверку срока.
+				let cmsSerial: string | undefined;
+				let cmsSubject: string | undefined;
 				let cmsValidFrom: string | undefined;
 				let cmsValidTo: string | undefined;
+				try {
+					const derBuffer = Buffer.from(pkcs7Signature, "base64");
+					const meta = extractGostCmsMetadata(derBuffer);
+					cmsSerial = meta.certificateSerialNumber?.trim() || undefined;
+					cmsSubject = meta.certificateSubject?.trim() || undefined;
+					cmsValidFrom = meta.validFromIso?.trim() || undefined;
+					cmsValidTo = meta.validToIso?.trim() || undefined;
+				} catch (derErr) {
+					req.log.warn(
+						{ err: derErr, documentId: id },
+						"[DocumentSignUkep] Не удалось извлечь метаданные сертификата из DER CMS",
+					);
+				}
 
-				if (!certSerial || !certSubject || !parsedBody.data.validFrom || !parsedBody.data.validTo) {
-					try {
-						const derBuffer = Buffer.from(pkcs7Signature, "base64");
-						const meta = extractGostCmsMetadata(derBuffer);
-						if (!certSerial && meta.certificateSerialNumber) {
-							certSerial = meta.certificateSerialNumber;
-						}
-						if (!certSubject && meta.certificateSubject) {
-							certSubject = meta.certificateSubject;
-						}
-						if (meta.validFromIso) {
-							cmsValidFrom = meta.validFromIso;
-						}
-						if (meta.validToIso) {
-							cmsValidTo = meta.validToIso;
-						}
-					} catch (derErr) {
-						req.log.warn(
-							{ err: derErr, documentId: id },
-							"[DocumentSignUkep] Не удалось извлечь метаданные сертификата из DER CMS",
-						);
+				const cmsCertStatus = validateCertificateStatus({
+					validFrom: cmsValidFrom,
+					validTo: cmsValidTo,
+					signedAt: parsedBody.data.signedAt,
+					certificateSerialNumber: cmsSerial || parsedBody.data.certificateSerialNumber,
+				});
+				if (!cmsCertStatus.valid) {
+					return reply.code(400).send({
+						error: cmsCertStatus.errorCode ?? "InvalidCertificateStatus",
+						message: cmsCertStatus.error,
+					});
+				}
+
+				// Дополнительно проверяем клиентские поля, если они переданы (более строгая проверка и защита CRL-отзыва)
+				if (
+					parsedBody.data.validFrom ||
+					parsedBody.data.validTo ||
+					(parsedBody.data.certificateSerialNumber &&
+						parsedBody.data.certificateSerialNumber !== cmsSerial)
+				) {
+					const bodyCertStatus = validateCertificateStatus({
+						validFrom: parsedBody.data.validFrom,
+						validTo: parsedBody.data.validTo,
+						signedAt: parsedBody.data.signedAt,
+						certificateSerialNumber: parsedBody.data.certificateSerialNumber,
+					});
+					if (!bodyCertStatus.valid) {
+						return reply.code(400).send({
+							error: bodyCertStatus.errorCode ?? "InvalidCertificateStatus",
+							message: bodyCertStatus.error,
+						});
 					}
 				}
+
+				const now = new Date();
+				const certSerial =
+					cmsSerial ||
+					parsedBody.data.certificateSerialNumber?.trim() ||
+					doc.doctorCertSerial?.trim();
+				let certSubject =
+					cmsSubject ||
+					parsedBody.data.certificateSubject?.trim() ||
+					doc.doctorCertSubject?.trim();
 
 				if (!certSerial) {
 					return reply.code(400).send({
@@ -405,9 +425,9 @@ export async function register(app: FastifyInstance) {
 					if (snapshotHtml) {
 						const effectiveIssuer = parsedBody.data.certificateIssuer?.trim();
 						const effectiveValidFrom =
-							parsedBody.data.validFrom?.trim() || cmsValidFrom;
+							cmsValidFrom || parsedBody.data.validFrom?.trim();
 						const effectiveValidTo =
-							parsedBody.data.validTo?.trim() || cmsValidTo;
+							cmsValidTo || parsedBody.data.validTo?.trim();
 						const effectiveTimeZone = clinicTz?.trim() || undefined;
 
 						const stampHtml = renderDigitalSignatureStampHtml({

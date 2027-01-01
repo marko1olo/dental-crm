@@ -7,10 +7,16 @@ import { familyGroups, patientBonusBalances, patientRelationships, patients } fr
 import { executeFamilyBonusRedeem } from "./bonusRedemptionService.js";
 import { executeCreateFamilyGroup, executeAddFamilyMember } from "../family/familyGroupWriteRoutes.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 
-const LOYALTY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+const LOYALTY_READ_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
+const LOYALTY_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
 } as const;
@@ -37,7 +43,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		path: "/api/loyalty/family/:patientId",
 		permission: LOYALTY_READ_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_READ_AUTH,
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const paramsParsed = familyPatientParamSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
@@ -137,8 +143,8 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/family/debit",
-		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -244,7 +250,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/family/link",
 		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = familyLinkSchema.safeParse(request.body);
@@ -289,7 +295,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				if (nonSelfMatches.length > 1) {
 					return reply.status(409).send({
 						error: "AmbiguousRelativeMatch",
-						message: "Найдено несколько пациентов с похожими данными — укажите точный телефон или ID карточки пациента.",
+						message: "Найдено несколько пациентов с похожими данными — укажите точный номер телефона.",
 					});
 				}
 				relative = nonSelfMatches[0] ?? foundList[0];
@@ -341,7 +347,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					fullName: relative.fullName,
 					individualPointsBalance,
 				},
-				message: `Пациент ${relative.fullName} привязан к семейному счету`,
+				message: `Пациент ${relative.fullName} привязан к семейному счёту`,
 			});
 		},
 	});

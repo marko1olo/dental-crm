@@ -16,15 +16,12 @@ import {
 	type Kopecks,
 	addCalendarMonthsYmd,
 	formatDateRu,
-	formatKopecksRu,
+	generateUuidV7,
 	kopecksToRubles,
 	normalizeDateOnlyString,
-	parseKopecks,
-	percentageOfKopecks,
 	resolveClinicTimeZone,
 	rublesToKopecks,
 	shiftCalendarDay,
-	sumKopecks,
 } from "@dental/shared";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 
@@ -285,47 +282,39 @@ export function calculateBankInstallment(
 	};
 }
 
-/**
- * Генерация deep-link URL и QR-пейлоада для банковской рассрочки
- */
-export function generateBankInstallmentDeepLink(
-	params: BankInstallmentDeepLinkParams,
-): {
+export interface BankInstallmentDeepLinkResult {
+	readonly isLinkAvailable: boolean;
+	readonly unavailableReasonRu: string;
 	readonly deepLinkUrl: string;
 	readonly qrPayload: string;
 	readonly formattedSmsText: string;
 	readonly applicationOrderId: string;
-} {
-	const orderId = `INST-${params.providerId.toUpperCase().slice(0, 4)}-${Date.now().toString().slice(-6)}`;
-	const clinicInn = params.clinicInn || "";
-	const clinicName = encodeURIComponent(params.clinicName || "");
+}
+
+/**
+ * Формирование безопасного черновика заявки на рассрочку без выдуманных банковских URL и без утечки ПДн в query string.
+ * Автоматическая ссылка формируется только сервером при подключённом адаптере банка.
+ */
+export function generateBankInstallmentDeepLink(
+	params: BankInstallmentDeepLinkParams,
+): BankInstallmentDeepLinkResult {
+	const orderId = generateUuidV7();
 	const amount = params.amountRub;
-	const term = params.termMonths || 12;
-
-	let deepLinkUrl: string;
-
-	if (params.providerId === "sberbank") {
-		// Стандартный deep-link СберБанк Онлайн (Покупай со Сбером)
-		deepLinkUrl = `https://pos.sberbank.ru/installment?orderId=${orderId}&inn=${clinicInn}&amount=${amount}&term=${term}&patientId=${params.patientId}`;
-	} else if (params.providerId === "tbank") {
-		// Т-Банк Кредит Лайн QR
-		deepLinkUrl = `https://forma.tbank.ru/installment?orderId=${orderId}&shopInn=${clinicInn}&sum=${amount}&term=${term}&clientPhone=${encodeURIComponent(params.patientPhone || "")}`;
-	} else if (params.providerId === "podeli") {
-		// Подели BNPL
-		deepLinkUrl = `https://podeli.ru/checkout?orderId=${orderId}&merchantInn=${clinicInn}&amount=${amount}&stage=${encodeURIComponent(params.stageTitle)}`;
-	} else {
-		// Яндекс Сплит
-		deepLinkUrl = `https://split.yandex.ru/pay?orderId=${orderId}&inn=${clinicInn}&amount=${amount}&splitMonths=${term}`;
-	}
-
 	const providerConfig = BANK_INSTALLMENT_PROVIDERS[params.providerId];
 	const resolvedClinicName = params.clinicName?.trim() ?? "";
 	const smsPrefix = resolvedClinicName ? `${resolvedClinicName}: вам` : "Вам";
-	const formattedSmsText = `${smsPrefix} доступна беспроцентная рассрочка на ${providerConfig.shortLabel} на этап «${params.stageTitle}» на сумму ${amount.toLocaleString("ru-RU")} ₽. Оформить онлайн: ${deepLinkUrl}`;
+	const termLabel =
+		params.providerId === "podeli"
+			? "4 равных платежа каждые 2 недели"
+			: `срок до ${params.termMonths || providerConfig.defaultTermMonths} мес.`;
+	const formattedSmsText = `${smsPrefix} доступен расчёт рассрочки «${providerConfig.shortLabel}» на этап «${params.stageTitle}» на сумму ${amount.toLocaleString("ru-RU")} ₽ (${termLabel}). Автоматическая ссылка оформления недоступна без подключения банка — администратор направит график и реквизиты вручную.`;
 
 	return {
-		deepLinkUrl,
-		qrPayload: deepLinkUrl,
+		isLinkAvailable: false,
+		unavailableReasonRu:
+			"Автоматическая ссылка недоступна без серверного подключения банка. Передайте пациенту график или реквизиты вручную.",
+		deepLinkUrl: "",
+		qrPayload: "",
 		formattedSmsText,
 		applicationOrderId: orderId,
 	};

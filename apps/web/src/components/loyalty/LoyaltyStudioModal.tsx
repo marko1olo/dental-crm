@@ -4,8 +4,9 @@
  * Ровно ОДНА Primary CTA кнопка (var(--primary)), кнопки НИКОГДА НЕ disabled, 0px горизонтального скролла.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { Sparkles, Users, Award, Gift, FileText, Check, Download, Plus, Copy, QrCode, Layers } from "lucide-react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../i18n";
 import { LoyaltyAbonementsTab } from "./LoyaltyAbonementsTab";
 import { LoyaltyAdvancedBonusPanel } from "./LoyaltyAdvancedBonusPanel";
 import { LoyaltyReferralActionsCard } from "./LoyaltyReferralActionsCard";
@@ -64,8 +65,18 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			: "Касса";
 
 	const isCompactPhone = useIsMobile(480);
+	const { countryCode } = useClinicLocale();
+	const samplePhonePlaceholder = getSamplePhoneForCountry(countryCode);
+	const [showAllIssuedCerts, setShowAllIssuedCerts] = useState(false);
 	const state = useLoyaltyStudioState(props);
 	const nearestExpirationDateLabel = formatLoyaltyDateInClinicTz(state.nearestExpirationDate);
+	const visibleIssuedCerts = showAllIssuedCerts
+		? state.issuedCertificates
+		: state.issuedCertificates.slice(0, 10);
+	const familyTierCashback =
+		state.serverCashbackPercent !== null && state.hasFamilyGroup
+			? state.serverCashbackPercent
+			: null;
 
 	if (!isOpen) return null;
 	if (!patientId) {
@@ -81,7 +92,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 				<DenteEmptyState
 					icon={<Users className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
 					title="Пациент не выбран"
-					description="Для просмотра баланса бонусов и семейного счета выберите пациента в расписании или картотеке."
+					description="Для просмотра баланса бонусов и семейного счёта выберите пациента в расписании или картотеке."
 					actionLabel="Закрыть окно"
 					onAction={onClose}
 				/>
@@ -187,7 +198,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 						options={[
 							{ value: "balance", label: "Баланс и бонусы" },
 							{ value: "abonements", label: "Абонементы" },
-							{ value: "family", label: "Семейный счет" },
+							{ value: "family", label: "Семейный счёт" },
 							{ value: "certificates", label: "Сертификаты" },
 							{ value: "referrals", label: "Приведи друга" },
 							{ value: "history", label: "История операций" },
@@ -206,7 +217,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 						options={[
 							{ value: "balance", label: "Бонусы", icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} /> },
 							{ value: "abonements", label: "Абонементы", icon: <Layers className="w-4 h-4" strokeWidth={1.75} /> },
-							{ value: "family", label: "Семейный счет", icon: <Users className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "family", label: "Семейный счёт", icon: <Users className="w-4 h-4" strokeWidth={1.75} /> },
 							{ value: "certificates", label: "Сертификаты", icon: <Gift className="w-4 h-4" strokeWidth={1.75} /> },
 							{ value: "referrals", label: "Рекомендации", icon: <Award className="w-4 h-4" strokeWidth={1.75} /> },
 							{ value: "history", label: "История", icon: <FileText className="w-4 h-4" strokeWidth={1.75} /> },
@@ -234,7 +245,11 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							</div>
 							<div className="loyalty-hero-balance">
 								<span className="loyalty-hero-points font-sans tabular-nums">{formatLoyaltyPointsCount(state.pointsBalance)}</span>
-								<span className="loyalty-hero-unit font-sans tabular-nums whitespace-nowrap">бонусов (1 бонус = 1 ₽)</span>
+								<span className="loyalty-hero-unit font-sans tabular-nums whitespace-nowrap">
+									{state.serverPointRateRub !== null
+										? `бонусов (1 бонус = ${state.serverPointRateRub} ₽)`
+										: "бонусов"}
+								</span>
 							</div>
 							{state.nearestExpiringPoints > 0 && state.daysUntilExpiration !== null && (
 								<div className="loyalty-expiring-badge">
@@ -309,7 +324,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-card-title">
 								<span>Оплата бонусами на кассе</span>
 								<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums">
-									Счет: {formatKopecksHumanRu(currentInvoiceAmountKop)}
+									Счёт: {formatKopecksHumanRu(currentInvoiceAmountKop)}
 								</span>
 							</div>
 							<div className="grid grid-cols-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-2">
@@ -354,7 +369,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							</div>
 							<div className="loyalty-fiscal-box">
 								<div className="loyalty-fiscal-row">
-									<span>Счет до скидки:</span>
+									<span>Счёт до скидки:</span>
 									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(currentInvoiceAmountKop)}</span>
 								</div>
 								<div className="loyalty-fiscal-row">
@@ -375,6 +390,9 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<LoyaltyAdvancedBonusPanel
 								patientId={patientId}
 								currentInvoiceAmountKop={currentInvoiceAmountKop}
+								activeHolds={state.activeHolds}
+								paidPayments={state.paidPayments}
+								serverCashbackPercent={state.serverCashbackPercent}
 								onBalanceChanged={state.retryLoadLoyalty}
 							/>
 						</div>
@@ -398,7 +416,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										{formatLoyaltyPointsCount(state.familyPool.totalPooledPoints)} бонусов
 									</span>
 								</div>
-								<p className="loyalty-toggle-desc">Единый кошелек семьи позволяет оплачивать лечение любого родственника без комиссии.</p>
+								<p className="loyalty-toggle-desc">Единый кошелёк семьи позволяет оплачивать лечение любого родственника без комиссии.</p>
 								<div className="loyalty-family-list">
 									{state.familyPool.members.map((m) => (
 										<div
@@ -439,7 +457,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 												type="text"
 												value={state.relativePatientIdInput}
 												onChange={(e) => state.setRelativePatientIdInput(e.target.value)}
-												placeholder="ID или телефон родственника"
+												placeholder="Телефон или ФИО родственника"
 												containerClassName="flex-1 min-w-[180px]"
 											/>
 											<DenteSelect
@@ -449,7 +467,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 												className="w-44 max-md:w-full shrink-0"
 												options={[
 													{ value: "Супруг / Супруга", label: "Супруг / Супруга" },
-													{ value: "Ребенок", label: "Ребенок" },
+													{ value: "Ребёнок", label: "Ребёнок" },
 													{ value: "Родитель", label: "Родитель" },
 													{ value: "Член семьи", label: "Член семьи" },
 												]}
@@ -465,8 +483,8 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<DenteEmptyState
 								icon={<Users className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
 								title="Пациент не состоит в семейной группе"
-								description="Объедините родственников в общий семейный счет, чтобы оплачивать лечение близких с единого накопительного баланса с повышенным кэшбэком 7%."
-								actionLabel={!state.isCreateFamilyOpen ? "Создать семейный счет" : undefined}
+								description={`Объедините родственников в общий семейный счёт, чтобы оплачивать лечение близких с единого накопительного баланса${familyTierCashback !== null ? ` с повышенным кэшбэком ${familyTierCashback}%` : ""}.`}
+								actionLabel={!state.isCreateFamilyOpen ? "Создать семейный счёт" : undefined}
 								onAction={!state.isCreateFamilyOpen ? () => state.setIsCreateFamilyOpen(true) : undefined}
 								actionIcon={<Plus className="w-4 h-4" strokeWidth={1.75} />}
 							>
@@ -500,7 +518,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									type="text"
 									value={state.certSerial}
 									onChange={(e) => state.setCertSerial(e.target.value)}
-									placeholder="7701-XXXX-XXXX-XXXX"
+									placeholder="XXXX-XXXX-XXXX-XXXX"
 									containerClassName="flex-1 min-w-[180px]"
 								/>
 								<DenteButton variant="secondary" size="md" onClick={state.handleVerifyCertificate}>
@@ -530,7 +548,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-card-title"><span>Номиналы сертификатов в клинике</span></div>
 							<p className="loyalty-toggle-desc mb-2">Оформление продажи сертификата через кассу клиники или прямой выпуск.</p>
 							<div className="flex flex-col gap-2">
-								{GIFT_CERTIFICATE_CATALOG.filter((c) => !c.isCustomNominal).slice(0, 4).map((c) => (
+								{GIFT_CERTIFICATE_CATALOG.filter((c) => !c.isCustomNominal).map((c) => (
 									<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)]">
 										<div className="min-w-0">
 											<div className="font-semibold text-[var(--ink)] text-sm truncate">{c.titleRu}</div>
@@ -544,18 +562,40 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										</div>
 									</div>
 								))}
+								{GIFT_CERTIFICATE_CATALOG.filter((c) => c.isCustomNominal).map((c) => (
+									<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper-soft)] rounded-lg border border-dashed border-[var(--line)]">
+										<div className="min-w-0">
+											<div className="font-semibold text-[var(--ink)] text-sm truncate">{c.titleRu}</div>
+											<div className="text-xs text-[var(--ink-muted)] truncate">{c.descriptionRu}</div>
+										</div>
+										<span className="text-xs text-[var(--ink-muted)] shrink-0">Сумма на кассе</span>
+									</div>
+								))}
 							</div>
 						</div>
 						{state.issuedCertificates.length > 0 && (
 							<div className="loyalty-card mt-3">
 								<div className="loyalty-card-title"><span>Выпущенные сертификаты ({state.issuedCertificates.length})</span></div>
 								<div className="flex flex-col gap-2">
-									{state.issuedCertificates.slice(0, 10).map((cert) => (
+									{visibleIssuedCerts.map((cert) => (
 										<div key={cert.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)] text-sm">
 											<span className="font-mono tabular-nums text-[var(--ink)]">{cert.serialNumber}</span>
 											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">{formatKopecksHumanRu(cert.currentBalanceKop)}</span>
 										</div>
 									))}
+									{state.issuedCertificates.length > 10 && (
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											className="self-start max-[769px]:min-h-[44px]"
+											onClick={() => setShowAllIssuedCerts((prev) => !prev)}
+											data-testid="loyalty-certs-show-all-btn"
+										>
+											{showAllIssuedCerts
+												? "Свернуть список"
+												: `Показать все (${state.issuedCertificates.length})`}
+										</DenteButton>
+									)}
 								</div>
 							</div>
 						)}
@@ -575,7 +615,9 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										variant="secondary"
 										size="md"
 										onClick={state.handleCopyReferralLink}
+										title="Копировать ссылку"
 										aria-label="Копировать ссылку"
+										className="max-[769px]:min-h-[44px] max-[769px]:h-11 max-[769px]:min-w-[44px]"
 										leftIcon={<Copy className="w-4 h-4" strokeWidth={1.75} />}
 									/>
 								</div>
@@ -590,7 +632,11 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 						</div>
 						<div className="loyalty-card">
 							<div className="loyalty-card-title"><span>Пригласить друга по SMS или мессенджеру</span></div>
-							<p className="loyalty-toggle-desc">Подарите другу 1 000 бонусов на комплексную чистку зубов. При первом визите вы получите 1 000 бонусов.</p>
+							<p className="loyalty-toggle-desc">
+								{state.referralCampaignTerms
+									? `Подарите другу ${formatLoyaltyPointsCount(state.referralCampaignTerms.refereeWelcomePoints)} бонусов на первый визит. При оплате от ${formatKopecksHumanRu(rublesToKopecks(state.referralCampaignTerms.minFirstSpendThresholdRub))} вы получите ${formatLoyaltyPointsCount(state.referralCampaignTerms.referrerTier1Points)} бонусов.`
+									: "Бонусы приглашённому другу и рекомендателю начисляются автоматически по условиям активной программы клиники."}
+							</p>
 							<div className="flex flex-wrap items-center gap-2 mt-2">
 								<DenteInput
 									type="text"
@@ -603,7 +649,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									type="tel"
 									value={state.refFriendPhone}
 									onChange={(e) => state.setRefFriendPhone(e.target.value)}
-									placeholder="+7 (999) 000-00-00"
+									placeholder={samplePhonePlaceholder}
 									containerClassName="flex-1 min-w-[150px]"
 								/>
 								<DenteButton variant="secondary" size="md" onClick={state.handleSendReferralInvite}>
@@ -617,7 +663,11 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										<div key={ref.id} className="flex items-center justify-between gap-2 text-xs">
 											<span className="text-[var(--ink)] truncate">{ref.invitedPatientName}</span>
 											<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--ink-muted)] shrink-0">
-												{ref.isRewardCredited ? `Начислено ${ref.rewardRub} ₽` : "Ожидает оплаты"}
+												{ref.isRewardCredited
+													? ref.rewardRub !== null
+														? `Начислено ${formatKopecksHumanRu(rublesToKopecks(ref.rewardRub))}`
+														: "Бонус начислен"
+													: "Ожидает оплаты"}
 											</span>
 										</div>
 									))}
@@ -627,6 +677,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 						<div className="md:col-span-2">
 							<LoyaltyReferralActionsCard
 								patientId={patientId}
+								paidPayments={state.paidPayments}
 								onReferralUpdated={state.retryLoadLoyalty}
 							/>
 						</div>

@@ -67,7 +67,7 @@ describe("Marketing 2-Column Balanced Dashboard (Mandates 8c, 8e, 8n)", () => {
 
 		// Active promos
 		assert.ok(html.includes("HYGIENE3500"), "must show hygiene promo code");
-		assert.ok(html.includes("Комплексная профгигиена Air-Flow"), "must show hygiene title");
+		assert.ok(html.includes("Комплексная профгигиена"), "must show hygiene title");
 		assert.ok(html.includes("3 500 ₽ (вместо 5 000 ₽)"), "must show discount text");
 		assert.ok(html.includes("BIRTHDAY10"), "must show birthday promo code");
 		assert.ok(html.includes("FAMILY5000"), "must show family promo code");
@@ -99,8 +99,8 @@ describe("Marketing 2-Column Balanced Dashboard (Mandates 8c, 8e, 8n)", () => {
 		assert.ok(html.includes("Охват рассылки"));
 		assert.ok(html.includes("Конверсия в визиты"));
 		assert.ok(html.includes("Выручка по промокоду"));
-		assert.ok(html.includes("Окупаемость (ROMI)"));
-		assert.ok(html.includes("0 ₽"));
+		assert.ok(html.includes("Окупаемость рекламы"));
+		assert.ok(html.includes("—"));
 		assert.ok(html.includes("0%"));
 		assert.ok(html.includes("Ожидание активаций"));
 
@@ -174,7 +174,7 @@ describe("Marketing 2-Column Balanced Dashboard (Mandates 8c, 8e, 8n)", () => {
 		);
 
 		assert.ok(demoHtml.includes("HYGIENE3500"), "Must render showcase promo in demo mode");
-		assert.ok(demoHtml.includes("0 ₽"), "Must render honest initial metrics in demo mode");
+		assert.ok(demoHtml.includes("—"), "Must render honest empty initial metrics in demo mode");
 
 		// Reset runtime mode
 		setRuntimeDemoMode(null);

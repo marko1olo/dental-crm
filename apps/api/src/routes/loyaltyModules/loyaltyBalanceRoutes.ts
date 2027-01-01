@@ -12,15 +12,18 @@ import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactori
 import { payments } from "../../db/schema.js";
 import { executeBonusAccrual, getPatientBonusBalance, processExpiredBonuses } from "./bonusBalanceService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 
-const LOYALTY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+const LOYALTY_READ_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
+const LOYALTY_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
-} as const;
-const LOYALTY_WRITE_PERMISSION = {
-	anyOf: ["patients.write", "finance.write"],
 } as const;
 
 const patientIdParamSchema = z
@@ -35,7 +38,7 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/loyalty/balance/:patientId",
 		permission: LOYALTY_READ_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_READ_AUTH,
 		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
 			const paramsParsed = patientIdParamSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
@@ -57,8 +60,8 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/accrue",
-		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -98,8 +101,8 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/accrue-cashback",
-		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -192,8 +195,8 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/process-expired",
-		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const parsed = processExpiredBodySchema.safeParse(request.body || {});

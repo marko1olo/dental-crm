@@ -1,10 +1,7 @@
 import { useMemo, useState } from "react";
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { createInstallmentContractRawRequest } from "../../../services/cashboxApi";
@@ -86,16 +83,22 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 	};
 
 	const handleCopyLink = async () => {
-		const ok = await copyToClinicClipboard(linkData.deepLinkUrl);
+		const textToCopy = linkData.deepLinkUrl || linkData.formattedSmsText;
+		const ok = await copyToClinicClipboard(textToCopy);
 		if (ok) {
 			setIsCopied(true);
 			showToast(
-				"Ссылка на банковскую рассрочку скопирована в буфер обмена",
+				linkData.deepLinkUrl
+					? "Ссылка на банковскую рассрочку скопирована в буфер обмена"
+					: "Текст с расчётом рассрочки скопирован в буфер обмена",
 				"success",
 			);
 			setTimeout(() => setIsCopied(false), 2500);
 		} else {
-			showToast("Не удалось скопировать ссылку", "error");
+			showToast(
+				linkData.deepLinkUrl ? "Не удалось скопировать ссылку" : "Не удалось скопировать текст",
+				"error",
+			);
 		}
 	};
 
@@ -277,8 +280,6 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			setIsSubmittingApproval(false);
 		}
 	};
-
-	void denteClinicalReadHeaders;
 
 	return {
 		selectedProvider,

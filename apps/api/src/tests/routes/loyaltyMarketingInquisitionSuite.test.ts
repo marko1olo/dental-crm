@@ -397,7 +397,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const codeRes = await app.inject({
 			method: "GET",
 			url: `/api/referrals/my-code/${HEAD_PATIENT_ID}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 
 		assert.equal(codeRes.statusCode, 200);
@@ -408,7 +408,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const attrRes = await app.inject({
 			method: "POST",
 			url: "/api/referrals/attribute",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				refereePatientId: REFEREE_PATIENT_ID,
 				referralCode: codeBody.referralCode,
@@ -420,7 +420,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const fakePaymentRes = await app.inject({
 			method: "POST",
 			url: "/api/referrals/reward-first-visit",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				refereePatientId: REFEREE_PATIENT_ID,
 				paymentId: fixtureUuid(NAMESPACE, 99),
@@ -440,7 +440,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const rewardRes = await app.inject({
 			method: "POST",
 			url: "/api/referrals/reward-first-visit",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				refereePatientId: REFEREE_PATIENT_ID,
 				paymentId: realPayment.id,
@@ -456,7 +456,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const listRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/referrals/${HEAD_PATIENT_ID}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 
 		assert.equal(listRes.statusCode, 200);

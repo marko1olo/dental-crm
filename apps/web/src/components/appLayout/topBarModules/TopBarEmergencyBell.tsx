@@ -41,11 +41,12 @@ export function TopBarEmergencyBell({
 					<DenteButton
 						variant="destructive"
 						size="sm"
-						className="compact-top-button hidden sm:inline-flex"
+						className="compact-top-button inline-flex max-sm:min-h-[44px] max-sm:min-w-[44px] max-sm:px-2"
 						type="button"
 						id="topbar-emergency-rescue-btn"
 						data-testid="topbar-emergency-rescue-btn"
 						title={t("nav.topbarSosTitle")}
+						aria-label={t("nav.topbarSosTitle")}
 						onClick={handleSos}
 						leftIcon={<AlertOctagon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>

@@ -140,7 +140,7 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/balance/${PATIENT_A}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 
 		assert.equal(res.statusCode, 200, `Ошибка получения баланса: ${res.body}`);
@@ -321,7 +321,7 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/process-expired",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				asOfDate: new Date().toISOString(),
 			},
@@ -457,11 +457,11 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 			payload: {
 				patientId: PATIENT_ACTOR,
 				amountPoints: 100,
-				description: "Системное начисление без сотрудника",
+				description: "Попытка начисления без сотрудника",
 				expiresInDays: 30,
 			},
 		});
-		assert.equal(clinicOnlyRes.statusCode, 201, clinicOnlyRes.body);
+		assert.equal(clinicOnlyRes.statusCode, 401, clinicOnlyRes.body);
 
 		const rows = await withFixtureTenant(ORG_ID, (tx) =>
 			tx
@@ -473,9 +473,9 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 				.where(and(eq(bonusTransactions.organizationId, ORG_ID), eq(bonusTransactions.patientId, PATIENT_ACTOR))),
 		);
 		const staffRow = rows.find((r) => r.description === "Ручное начисление сотрудником");
-		const sysRow = rows.find((r) => r.description === "Системное начисление без сотрудника");
+		const sysRow = rows.find((r) => r.description === "Попытка начисления без сотрудника");
 		assert.equal(staffRow?.createdById, OWNER_ID);
-		assert.equal(sysRow?.createdById, null);
+		assert.equal(sysRow, undefined);
 
 		const [jitExpired] = await withFixtureTenant(ORG_ID, (tx) =>
 			tx

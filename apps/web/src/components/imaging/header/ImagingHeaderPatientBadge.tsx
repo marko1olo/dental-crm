@@ -4,15 +4,9 @@
 
 import React from "react";
 import { Scan } from "lucide-react";
+import { formatCompactPatientName } from "../../../utils/formatCompactPatientName";
 
-export function formatCompactPatientName(rawName: string | null | undefined): string {
-	if (!rawName) return "Не выбран";
-	const parts = rawName.trim().split(/\s+/).filter(Boolean);
-	if (parts.length >= 3) {
-		return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`;
-	}
-	return rawName.trim();
-}
+export { formatCompactPatientName };
 
 interface Props {
 	patientName: string | null;
@@ -20,7 +14,7 @@ interface Props {
 }
 
 export const ImagingHeaderPatientBadge: React.FC<Props> = ({ patientName, studiesCount }) => {
-	const compactName = formatCompactPatientName(patientName);
+	const compactName = formatCompactPatientName(patientName, "Не выбран");
 
 	return (
 		<div className="flex items-center gap-2 min-w-0 shrink-0">

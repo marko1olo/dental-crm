@@ -16,6 +16,7 @@ import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
 import { useEffectiveClinicName } from "../../lib/effectiveClinicName";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { exportExecutiveAnalyticsPdf } from "../finance/shared/financialReportPdfExporter";
 import {
 	type AnalyticsPeriod,
@@ -190,20 +191,34 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 					{/* Честное пустое состояние (Empty State) при отсутствии записей и оплат за период */}
 					{isEmptyState && (
 						<div
-							className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center gap-3 text-left"
+							className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-3 text-left"
 							data-testid="analytics-empty-state"
 						>
-							<div className="w-9 h-9 rounded-full bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center shrink-0 text-[var(--ink-muted)]">
-								<Calendar className="w-4 h-4" />
+							<div className="flex items-center gap-3 min-w-0 flex-1">
+								<div className="w-9 h-9 rounded-full bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center shrink-0 text-[var(--ink-muted)]">
+									<Calendar className="w-4 h-4" />
+								</div>
+								<div className="min-w-0">
+									<h2 className="text-sm font-bold text-[var(--ink)] m-0">
+										За выбранный период операций не зафиксировано
+									</h2>
+									<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 leading-relaxed">
+										За выбранный период ({data.periodLabel}) проведённых приёмов и чеков нет.
+									</p>
+								</div>
 							</div>
-							<div className="min-w-0">
-								<h2 className="text-sm font-bold text-[var(--ink)] m-0">
-									За выбранный период операций не зафиксировано
-								</h2>
-								<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 leading-relaxed">
-									За выбранный период ({data.periodLabel}) проведённых приёмов и чеков нет.
-								</p>
-							</div>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									onClose();
+									navigateClinicHash("#schedule");
+								}}
+								data-testid="analytics-empty-open-schedule-btn"
+							>
+								Открыть расписание
+							</DenteButton>
 						</div>
 					)}
 

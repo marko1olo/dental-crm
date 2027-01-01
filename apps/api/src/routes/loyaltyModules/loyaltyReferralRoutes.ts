@@ -23,6 +23,7 @@ import {
 	referralRegisterBodySchema,
 } from "@dental/shared";
 import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { executeBonusAccrual } from "./bonusBalanceService.js";
 
 const patientIdParamsSchema = z
@@ -134,9 +135,14 @@ export function formatReferralListItem(
  * Zero fake mock arrays, zero phantom bonuses without payment proofs!
  */
 export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
-	const referralAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
-	};
+	const referralReadAuthOptions = {
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
+	} as const;
+	const referralWriteAuthOptions = {
+		allowClinicTokenWithoutStaff: false,
+		requireStaffToken: true,
+	} as const;
 	const referralReadPermission = {
 		anyOf: ["patients.read", "finance.read", "communications.read"],
 	} as const;
@@ -151,7 +157,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		path: "/api/loyalty/referrals/:patientId",
 		permission: referralReadPermission,
-		authOptions: referralAuthOptions,
+		authOptions: referralReadAuthOptions,
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const paramsParsed = patientIdParamsSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
@@ -194,6 +200,8 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			const [activeCampaign] = await tx
 				.select({
 					referrerTier1Points: referralCampaigns.referrerTier1Points,
+					refereeWelcomePoints: referralCampaigns.refereeWelcomePoints,
+					minFirstSpendThresholdKopecks: referralCampaigns.minFirstSpendThresholdKopecks,
 				})
 				.from(referralCampaigns)
 				.where(
@@ -207,6 +215,12 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			const tier1RewardKopecks = activeCampaign?.referrerTier1Points != null
 				? parseKopecks(activeCampaign.referrerTier1Points)
 				: DEFAULT_TIER1_REWARD_KOPECKS;
+			const welcomeRewardKopecks = activeCampaign?.refereeWelcomePoints != null
+				? parseKopecks(activeCampaign.refereeWelcomePoints)
+				: DEFAULT_WELCOME_REWARD_KOPECKS;
+			const minFirstSpendThresholdKopecks = activeCampaign?.minFirstSpendThresholdKopecks != null
+				? Number(activeCampaign.minFirstSpendThresholdKopecks)
+				: 150_000;
 
 			const formattedReferrals = realReferrals.map((r) =>
 				formatReferralListItem(r, tier1RewardKopecks),
@@ -216,6 +230,15 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				referrerPatientId: patientId,
 				referrerFullName: patient.fullName,
 				referrals: formattedReferrals,
+				campaignTerms: {
+					isConfigured: Boolean(activeCampaign),
+					referrerTier1Kopecks: tier1RewardKopecks,
+					referrerTier1Points: kopecksToRubles(tier1RewardKopecks),
+					refereeWelcomeKopecks: welcomeRewardKopecks,
+					refereeWelcomePoints: kopecksToRubles(welcomeRewardKopecks),
+					minFirstSpendThresholdKopecks,
+					minFirstSpendThresholdRub: kopecksToRubles(minFirstSpendThresholdKopecks),
+				},
 			});
 		},
 	});
@@ -228,7 +251,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/referrals/register",
 		permission: referralWritePermission,
-		authOptions: referralAuthOptions,
+		authOptions: referralWriteAuthOptions,
 		idempotency: "optional_header",
 		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
@@ -284,7 +307,13 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 					.returning();
 			}
 
-			const referralCode = refCodeRecord?.referralCode || "DENTE-REF";
+			if (!refCodeRecord?.referralCode) {
+				return reply.status(500).send({
+					error: "ReferralCodeCreationFailed",
+					message: "Не удалось сформировать реферальный код. Повторите попытку.",
+				});
+			}
+			const referralCode = refCodeRecord.referralCode;
 
 			if (idempotencyKey) {
 				reply.header("idempotency-key", idempotencyKey);
@@ -309,7 +338,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/referrals/my-code/:patientId",
 		permission: referralReadPermission,
-		authOptions: referralAuthOptions,
+		authOptions: referralReadAuthOptions,
 		handler: async ({ organizationId, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.status(401).send({ message: "Не указан идентификатор организации" });
@@ -394,7 +423,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				const refCode = refRecord?.referralCode || `DENTE-${formatShortEntityCode(patientId, 6)}`;
 				const refToken = refRecord?.referralToken || "";
 				const inviteUrl = `${baseInviteUrl}/invite/${encodeURIComponent(refCode)}`;
-				const clinicName = org?.name?.trim() || "DENTE";
+				const clinicName = org?.name?.trim() || "нашей клиники";
 				const welcomeKopecks = activeCampaign?.refereeWelcomePoints != null
 					? parseKopecks(activeCampaign.refereeWelcomePoints)
 					: DEFAULT_WELCOME_REWARD_KOPECKS;
@@ -429,7 +458,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/referrals/attribute",
 		permission: referralWritePermission,
-		authOptions: referralAuthOptions,
+		authOptions: referralWriteAuthOptions,
 		idempotency: "optional_header",
 		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
@@ -546,8 +575,8 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/referrals/reward-first-visit",
-		permission: referralWritePermission,
-		authOptions: referralAuthOptions,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
+		authOptions: referralWriteAuthOptions,
 		idempotency: "optional_header",
 		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {

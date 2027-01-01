@@ -10,6 +10,7 @@ import {
 	saveDocumentIssueSignatureDraft,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { postUkepDocumentSignature } from "../../../components/documents/services/documentsApiClient";
 import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
@@ -264,7 +265,7 @@ export function useTreatmentContractActions(
 				showToast(msg, "error");
 				return false;
 			}
-			showToast("Подпись пациента успешно зафиксирована", "success");
+			showToast("Подпись пациента сохранена", "success");
 			await invalidateDomains(["documents", "patients"]);
 			setError(null);
 			return true;
@@ -299,17 +300,7 @@ export function useTreatmentContractActions(
 		}
 		setDocumentStatusSavingId(documentId);
 		try {
-			const headers = auth.denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-			});
-			const response = await fetchWithHandling(
-				`/api/documents/${documentId}/sign-ukep`,
-				{
-					method: "POST",
-					headers,
-					body: JSON.stringify(signatureData),
-				},
-			);
+			const response = await postUkepDocumentSignature(documentId, signatureData);
 			if (!response.ok) {
 				const msg = await responseErrorMessage(
 					response,

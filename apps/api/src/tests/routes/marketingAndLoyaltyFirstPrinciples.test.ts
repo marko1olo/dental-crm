@@ -216,7 +216,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		const accrueRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/accrue",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				patientId: PATIENT_ID,
 				amountPoints: 2000,
@@ -312,7 +312,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		const cappedCashbackRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/accrue-cashback",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				patientId: PATIENT_ID,
 				paidAmountRub: 5000,
@@ -343,7 +343,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		const cashbackRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/accrue-cashback",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				patientId: PATIENT_ID,
 				paidAmountRub: 5000,

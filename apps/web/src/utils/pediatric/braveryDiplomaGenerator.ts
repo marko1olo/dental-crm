@@ -234,7 +234,9 @@ export function resolveBraveryDiplomaRequisites(
 			resolvedDiplomaNumber = DEMO_DIPLOMA_NUMBER;
 		} else {
 			const currentYear = Number.parseInt(todayIso.slice(0, 4), 10);
-			const entropy = Math.floor(1000 + Math.random() * 9000);
+			const entropyBuf = new Uint32Array(1);
+			globalThis.crypto.getRandomValues(entropyBuf);
+			const entropy = 1000 + ((entropyBuf[0] ?? 0) % 9000);
 			resolvedDiplomaNumber = `Диплом-${currentYear}-${entropy}`;
 		}
 	}

@@ -23,15 +23,14 @@ import {
 	executeRedeemGiftCertificate,
 	listGiftCertificates,
 } from "./certificateRedemption.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 
 const LOYALTY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-};
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
+} as const;
 const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
-} as const;
-const LOYALTY_WRITE_PERMISSION = {
-	anyOf: ["patients.write", "finance.write"],
 } as const;
 
 const validateCertificateBodySchema = z
@@ -63,7 +62,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/issue",
-		permission: LOYALTY_WRITE_PERMISSION,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
 		onHandlerError: async (err, reply) => {
@@ -169,7 +168,7 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/redeem",
-		permission: LOYALTY_WRITE_PERMISSION,
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "domain_managed",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {

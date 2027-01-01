@@ -3,6 +3,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { isDemoOrganizationId } from "@dental/shared";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -22,6 +23,7 @@ import {
 	DEFAULT_SERVER_MARKETING_PROMOS,
 	readOrSeedOrganizationPromos,
 } from "./marketingPromoDefaults.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	MARKETING_ALLOWED_ROLES,
 	checkMarketingWritePrincipalAccess,
@@ -37,9 +39,11 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 	return out;
 }
 
-function parseStoredPromos(rawPromos: unknown): StoredMarketingPromo[] {
+function parseStoredPromos(rawPromos: unknown, orgId: string): StoredMarketingPromo[] {
 	if (!Array.isArray(rawPromos)) {
-		return [...DEFAULT_SERVER_MARKETING_PROMOS];
+		return isDemoShowcaseMode() && isDemoOrganizationId(orgId)
+			? [...DEFAULT_SERVER_MARKETING_PROMOS]
+			: [];
 	}
 	const parsedPromos: StoredMarketingPromo[] = [];
 	for (const item of rawPromos) {
@@ -221,7 +225,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.orderBy(asc(organizations.id))
 					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
-				const existingPromos = parseStoredPromos(flags.marketingPromos);
+				const existingPromos = parseStoredPromos(flags.marketingPromos, orgId);
 				const nextPromos = [
 					parsed.data,
 					...existingPromos.filter((p) => p.id !== parsed.data.id),
@@ -284,7 +288,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.orderBy(asc(organizations.id))
 					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
-				const existingPromos = parseStoredPromos(flags.marketingPromos);
+				const existingPromos = parseStoredPromos(flags.marketingPromos, orgId);
 
 				let updatedPromo: StoredMarketingPromo | null = null;
 				const nextPromos = existingPromos.map((p) => {

@@ -4,17 +4,17 @@
  */
 
 import React from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import {
 	ShieldCheck,
 	KeyRound,
 	FileText,
-	CheckCircle2,
 	Printer,
 	RefreshCw,
 	Lock,
-	AlertCircle,
 	Fingerprint,
 } from "lucide-react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	DenteBadge,
 	DenteButton,
@@ -31,6 +31,7 @@ export interface UkepDocumentSigningModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly onPrintPaper?: ((docId: string) => void) | undefined;
+	readonly onRequestStaffPin?: (() => void) | undefined;
 	readonly patientId?: string | null | undefined;
 	readonly patientFullName?: string | null | undefined;
 }
@@ -39,9 +40,11 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 	isOpen,
 	onClose,
 	onPrintPaper,
+	onRequestStaffPin,
 	patientId,
 	patientFullName,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const engine = useUkepSigningEngine({ patientId, patientFullName });
 
 	const {
@@ -60,6 +63,7 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 		isSigning,
 		statusMessage,
 		errorMessage,
+		requiresStaffPin,
 		detectCryptoPro,
 		signSelectedDocumentUkep,
 		signSelectedDocumentPep,
@@ -234,8 +238,8 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 								/>
 								{selectedCert && (
 									<div className="text-[11px] text-[var(--ink-muted)] mt-1 flex flex-col gap-0.5">
-										<div><strong>Действителен до:</strong> {selectedCert.validTo ? new Date(selectedCert.validTo).toLocaleDateString("ru-RU") : "—"}</div>
-										<div><strong>Издатель:</strong> {selectedCert.issuerName || "Удостоверяющий центр"}</div>
+										<div><strong>Действителен до:</strong> {selectedCert.validTo ? formatInClinicTz(selectedCert.validTo, clinicTimezone, "DD.MM.YYYY") : "—"}</div>
+										<div><strong>Издатель:</strong> {selectedCert.issuerName?.trim() || "—"}</div>
 										<div className="font-mono text-[10px]"><strong>Отпечаток:</strong> {selectedCert.thumbprint}</div>
 									</div>
 								)}
@@ -278,10 +282,25 @@ export const UkepDocumentSigningModal: React.FC<UkepDocumentSigningModalProps> =
 				)}
 
 				{errorMessage && (
-					<DenteStatusBanner
-						tone="warning"
-						message={errorMessage}
-					/>
+					<div className="flex flex-col gap-2">
+						<DenteStatusBanner
+							tone="warning"
+							message={errorMessage}
+						/>
+						{requiresStaffPin && onRequestStaffPin && (
+							<div className="flex justify-end">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={onRequestStaffPin}
+									data-testid="btn-ukep-request-pin"
+								>
+									Ввести PIN врача
+								</DenteButton>
+							</div>
+						)}
+					</div>
 				)}
 			</div>
 		</ResponsiveModalSurface>

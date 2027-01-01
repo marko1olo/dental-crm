@@ -9,9 +9,12 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	users,
 } from "../../db/schema.js";
 import { registerLoyaltyRoutes } from "../../routes/loyalty.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -26,6 +29,7 @@ const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 2);
 const INVOICE_ID = fixtureUuid(NAMESPACE, 3);
 const RELATIVE_ID = fixtureUuid(NAMESPACE, 4);
+const OWNER_ID = fixtureUuid(NAMESPACE, 5);
 
 const clinicToken = signToken(
 	{ organizationId: ORG_ID, role: "clinic" },
@@ -39,6 +43,7 @@ const ORG_HEADERS = {
 
 describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integration", () => {
 	let app: FastifyInstance;
+	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
@@ -47,6 +52,15 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Стоматология Подарочных Сертификатов",
+			});
+
+			await tx.insert(users).values({
+				id: OWNER_ID,
+				organizationId: ORG_ID,
+				fullName: "Владелец Сертификатов",
+				email: `owner-certs-${OWNER_ID.slice(0, 8)}@example.test`,
+				role: "owner",
+				isActive: true,
 			});
 
 			await tx.insert(patients).values({
@@ -66,6 +80,20 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			});
 		});
 
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				role: "owner",
+				fullName: "Владелец Сертификатов",
+			},
+		});
+		staffHeaders = {
+			...ORG_HEADERS,
+			[STAFF_TOKEN_HEADER]: session.staffToken,
+			authorization: `Bearer ${session.staffToken}`,
+		};
+
 		app = createTenantTestApp();
 
 		await registerLoyaltyRoutes(app);
@@ -73,6 +101,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID);
 		await app?.close();
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
@@ -81,7 +110,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const issueRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				purchaserPatientId: PATIENT_ID,
 				purchaserName: "Соколова Марина Владимировна",
@@ -135,7 +164,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const issueRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				nominalRub: 10000,
 				recipientName: "Орлова Ольга",
@@ -148,7 +177,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const verifyRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/validate",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: { serialNumber: serial },
 		});
 		assert.equal(verifyRes.statusCode, 200);
@@ -162,7 +191,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const invalidRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/validate",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: { serialNumber: invalidSerial },
 		});
 		assert.equal(invalidRes.statusCode, 400);
@@ -171,7 +200,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const removedGetRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/certificates/verify/${serial}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 		assert.equal(removedGetRes.statusCode, 404);
 	});
@@ -181,7 +210,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const issueRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				nominalRub: 3000,
 				recipientName: "Тестовый Пациент",
@@ -205,7 +234,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const redeemRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				serialNumber: serial,
 				invoiceId: INVOICE_ID,
@@ -227,7 +256,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const secondRedeemRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				serialNumber: serial,
 				invoiceAmountRub: 1500,
@@ -245,7 +274,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const depletedRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				serialNumber: serial,
 				invoiceAmountRub: 500,
@@ -265,7 +294,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const valRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/validate",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: { serialNumber: nonExistentSerial },
 		});
 
@@ -280,7 +309,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const selfRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/family/link",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				primaryPatientId: PATIENT_ID,
 				relativePatientId: PATIENT_ID,
@@ -294,7 +323,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const linkByPhoneRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/family/link",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				primaryPatientId: PATIENT_ID,
 				relativePatientId: "+7 (905) 987-65-43",
@@ -312,7 +341,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const unknownRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/family/link",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				primaryPatientId: PATIENT_ID,
 				relativePatientId: "+7 (999) 999-99-99",
@@ -329,7 +358,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/accrue",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000601",
 			},
 			payload: {
@@ -343,7 +372,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/accrue",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000602",
 			},
 			payload: {
@@ -357,7 +386,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const familyPoolRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/family/${PATIENT_ID}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 		assert.equal(familyPoolRes.statusCode, 200);
 		const familyPoolBody = familyPoolRes.json();
@@ -369,7 +398,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/family/debit",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000603",
 			},
 			payload: {
@@ -389,7 +418,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const updatedPoolRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/family/${PATIENT_ID}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 		assert.equal(updatedPoolRes.statusCode, 200);
 		const updatedPoolBody = updatedPoolRes.json();
@@ -402,7 +431,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": retailKey,
 			},
 			payload: {
@@ -417,7 +446,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": retailKey,
 			},
 			payload: {
@@ -444,7 +473,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 			method: "POST",
 			url: "/api/loyalty/certificates/redeem",
 			headers: {
-				...ORG_HEADERS,
+				...staffHeaders,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000702",
 			},
 			payload: {
@@ -479,7 +508,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const emptyFamilyRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/family/${soloPatientId}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 		assert.equal(emptyFamilyRes.statusCode, 200, emptyFamilyRes.body);
 		const emptyFamilyBody = emptyFamilyRes.json();
@@ -491,7 +520,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		const missingRes = await app.inject({
 			method: "GET",
 			url: `/api/loyalty/family/${missingPatientId}`,
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 		});
 		assert.equal(missingRes.statusCode, 404);
 	});

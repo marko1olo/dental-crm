@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	type CryptoProCertificate,
 	checkCryptoProPlugin,
@@ -14,6 +16,7 @@ import { loadIssuedPdfBase64 } from "./loadIssuedPdf";
 import { submitUkepSignature } from "./submitUkepSignature";
 
 export function useUkepSignLogic(documentId: string, onSuccess?: () => void) {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isSigning, setIsSigning] = useState(false);
 	const [hasPlugin, setHasPlugin] = useState<boolean | null>(null);
 	const [certificates, setCertificates] = useState<CryptoProCertificate[]>([]);
@@ -65,7 +68,7 @@ export function useUkepSignLogic(documentId: string, onSuccess?: () => void) {
 			return;
 		}
 		if (isSelectedCertExpired) {
-			failSigning(`Срок действия сертификата истек (${new Date(selectedCert.validTo).toLocaleDateString("ru-RU")}).`);
+			failSigning(`Срок действия сертификата истёк (${formatInClinicTz(selectedCert.validTo, clinicTimezone, "DD.MM.YYYY")}).`);
 			return;
 		}
 		if (isSelectedCertNonGost) {
@@ -88,7 +91,7 @@ export function useUkepSignLogic(documentId: string, onSuccess?: () => void) {
 				failSigning(`${reason}. ${SIGN_FAILURE_TAIL}`);
 				return;
 			}
-			showToast("Документ успешно подписан УКЭП (КриптоПро)", "success");
+			showToast("Документ подписан УКЭП", "success");
 			onSuccess?.();
 		} catch (error) {
 			const parsed = parseCryptoProError(error);

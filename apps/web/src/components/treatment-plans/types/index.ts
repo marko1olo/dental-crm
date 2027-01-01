@@ -12,5 +12,5 @@ export { romanizeStageNumber } from "../treatmentPlanTypes";
 export type { CatalogServiceLookupItem } from "../pricingEngine/pricingCatalogMatcher";
 export type { ClinicalBundleDefinition, ClinicalBundleId } from "../bundlesPresets/types";
 export type { CompletedWorksActResult, InventoryItemLookup } from "../treatmentPlanMaterialEngine";
-export type { CopilotCommandType } from "../../../services/ai/treatmentPlanCopilot";
+export type { CopilotCommandType } from "./planCopilotCommandTypes";
 export type { ToothData } from "../../odontogram/ToothChart";

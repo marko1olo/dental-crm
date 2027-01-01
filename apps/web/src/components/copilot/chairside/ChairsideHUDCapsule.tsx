@@ -10,29 +10,12 @@ import type {
   ChairsideAnestheticProposal,
 } from "./chairsideTypes";
 import { DenteButton } from "../../ui/index.js";
+import { formatCompactPatientName } from "../../../utils/formatCompactPatientName";
+
+export { formatCompactPatientName };
 
 function formatCompactToothLabel(label: string): string {
   return label.replace(/\s*\([A-Za-z0-9]+\)\s*$/, "").trim();
-}
-
-export function formatCompactPatientName(rawName: string): string {
-  const trimmed = rawName.trim();
-  if (!trimmed || trimmed === "Пациент не выбран") return trimmed || "Пациент не выбран";
-  const [lastName, firstName, patronymic] = trimmed.split(/\s+/).filter(Boolean);
-  if (lastName && firstName && patronymic && !firstName.includes(".") && !patronymic.includes(".")) {
-    const firstInitial = firstName.charAt(0);
-    const patronymicInitial = patronymic.charAt(0);
-    if (firstInitial && patronymicInitial) {
-      return `${lastName} ${firstInitial}. ${patronymicInitial}.`;
-    }
-  }
-  if (lastName && firstName && !firstName.includes(".") && firstName.length > 2) {
-    const firstInitial = firstName.charAt(0);
-    if (firstInitial) {
-      return `${lastName} ${firstInitial}.`;
-    }
-  }
-  return trimmed;
 }
 
 export interface ChairsideHUDCapsuleProps {
@@ -217,8 +200,8 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
           size="sm"
           onClick={onToggleDock}
           className="chairside-hud-btn-icon btn-chairside-hud-dock-toggle"
-          title="Переключить докинг"
-          aria-label="Докинг"
+          title="Закрепить сбоку или поверх экрана"
+          aria-label="Закрепить панель"
           leftIcon={<Columns size={14} />}
         />
 

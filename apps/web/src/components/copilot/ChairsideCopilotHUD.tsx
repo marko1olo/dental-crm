@@ -13,7 +13,8 @@ import {
 } from "./chairside/chairsidePresetResolver";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { ChairsideHUDProposals } from "./chairside/ChairsideHUDProposals";
-import { ChairsideHUDCapsule, formatCompactPatientName } from "./chairside/ChairsideHUDCapsule";
+import { ChairsideHUDCapsule } from "./chairside/ChairsideHUDCapsule";
+import { formatCompactPatientName } from "../../utils/formatCompactPatientName";
 import { ChairsideThoughtStream } from "./chairside/ChairsideThoughtStream";
 import { ChairsideHUDComposer } from "./chairside/ChairsideHUDComposer";
 import { ChairsideHUDFooter } from "./chairside/ChairsideHUDFooter";
@@ -248,7 +249,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     onInterim: handleVoiceInterimText,
   });
 
-  // Immediately stop active dictation & TTS and drop prior patient's verdict on patient switch
+  // Immediately stop active dictation & TTS and drop prior patient's verdict and proposals on patient switch (Mandate 8bn)
   const prevPatientIdRef = useRef<string | undefined>(props.patientId);
   useEffect(() => {
     if (prevPatientIdRef.current === props.patientId) return;
@@ -260,6 +261,22 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     setActiveVerdictMessageId(null);
     setFallbackBanner(null);
     setThoughts([]);
+    setToothProposal(null);
+    setServicesProposal([]);
+    setSoapProposal({
+      complaint: "",
+      anamnesis: "",
+      objectiveStatus: "",
+      diagnosis: "",
+      treatmentPlan: "",
+      recommendations: "",
+      applied: false,
+    });
+    setAnestheticProposal(null);
+    setConsentProposal(null);
+    setSafetyAlert(null);
+    setActivePresetIndex(null);
+    setPromptInput("");
   }, [props.patientId, handleStopVoice, handleClearVoiceTranscript]);
 
   const handleToggleTtsAutoSpeak = useCallback(() => {
@@ -578,7 +595,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                 className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active" : ""}`}
               >
                 <span className="chairside-hud-preset-label">
-                  Пульпит 26
+                  {activeTooth ? `Пульпит ${activeTooth}` : "Пульпит"}
                 </span>
               </DenteButton>
               <DenteButton

@@ -223,7 +223,7 @@ describe("3. Referral Program («Приведи друга — обоим по 1
 		assert.equal(REFERRAL_HYGIENE_1000_PRESET.referredFriendDiscountRub, 1000);
 		assert.equal(REFERRAL_HYGIENE_1000_PRESET.referredFriendDiscountKop, 100000);
 		assert.equal(REFERRAL_HYGIENE_1000_PRESET.minFriendSpendKop, 250000); // 2 500 ₽ threshold
-		assert.match(REFERRAL_HYGIENE_1000_PRESET.titleRu, /1000 бонусов на чистку/);
+		assert.match(REFERRAL_HYGIENE_1000_PRESET.titleRu, /Приведи друга — бонусы на чистку/);
 	});
 
 	it("3.2 Awards 1 000 ₽ bonus to referrer and 1 000 ₽ discount to friend when visit reaches 2 500 ₽ threshold", () => {

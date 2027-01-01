@@ -273,7 +273,6 @@ const NON_CRM_INFRA_OR_PUBLIC_MODULES = new Set([
 	"registerPublicGapOfferRoutes",
 	"registerPublicAssetsRoutes",
 	"registerPublicAtmosphereRoutes",
-	"registerAmbientMusicRoutes",
 	"registerAgentRoutes",
 	"registerChatRoutes",
 	"registerSpeechRoutes",

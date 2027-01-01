@@ -127,6 +127,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-organization-id": ORG_ID,
+				[STAFF_TOKEN_HEADER]: staffToken,
+				authorization: `Bearer ${staffToken}`,
 			},
 			payload: {
 				nominalRub: 5000,
@@ -149,6 +151,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-organization-id": ORG_ID,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					authorization: `Bearer ${staffToken}`,
 					"Idempotency-Key": `00000000-0000-7000-8000-${String(idx + 1).padStart(12, "0")}`,
 				},
 				payload: {
@@ -228,6 +232,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-organization-id": ORG_ID,
+				[STAFF_TOKEN_HEADER]: staffToken,
+				authorization: `Bearer ${staffToken}`,
 			},
 			payload: {
 				nominalRub: 10000,
@@ -250,6 +256,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-organization-id": ORG_ID,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					authorization: `Bearer ${staffToken}`,
 					"Idempotency-Key": sharedMutationId,
 				},
 				payload: {
@@ -311,6 +319,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-organization-id": ORG_ID,
+				[STAFF_TOKEN_HEADER]: staffToken,
+				authorization: `Bearer ${staffToken}`,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000101",
 			},
 			payload: {

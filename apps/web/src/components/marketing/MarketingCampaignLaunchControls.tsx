@@ -12,9 +12,9 @@ import { DenteCheckbox } from "../ui";
 interface MarketingCampaignLaunchControlsProps {
 	consentOnly: boolean;
 	onChangeConsentOnly: (val: boolean) => void;
-	estimatedCostRub: string;
+	estimatedCostRub: string | null;
 	activeSegmentCount: number;
-	channelRateRub: number;
+	channelRateRub: number | null;
 }
 
 export function MarketingCampaignLaunchControls({
@@ -41,10 +41,18 @@ export function MarketingCampaignLaunchControls({
 
 			<div className="marketing-budget-calc">
 				<span className="marketing-budget-label">Расчётный бюджет:</span>
-				<strong className="marketing-budget-value">{estimatedCostRub} ₽</strong>
-				<span className="marketing-budget-sub">
-					({activeSegmentCount} получателей × {channelRateRub.toFixed(2)} ₽)
-				</span>
+				{estimatedCostRub !== null && channelRateRub !== null ? (
+					<>
+						<strong className="marketing-budget-value">{estimatedCostRub.includes("₽") ? estimatedCostRub : `${estimatedCostRub} ₽`}</strong>
+						<span className="marketing-budget-sub">
+							({activeSegmentCount} получателей × {channelRateRub.toFixed(2)} ₽)
+						</span>
+					</>
+				) : (
+					<span className="marketing-budget-sub">
+						по тарифу провайдера ({activeSegmentCount} получателей)
+					</span>
+				)}
 			</div>
 		</div>
 	);

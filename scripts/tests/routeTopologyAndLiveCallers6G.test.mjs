@@ -25,6 +25,7 @@ import {
 	collectZeroUiApiExports,
 	extractExportedApiFunctions,
 	extractNonJsApiReferences,
+	isApiServiceModulePath,
 	normalizeRoutePath,
 	routeRegistrationsIn,
 	surfaceInternal,
@@ -1078,4 +1079,13 @@ test("Correlated url/method ternaries prevent Cartesian false match (pricelistCa
 		scanRoute.callers.some((c) => c.file.includes("services/pricelistApi.ts")),
 		"POST /api/pricelist/scan-and-import must still retain its real caller services/pricelistApi.ts",
 	);
+});
+
+test("isApiServiceModulePath includes *Client.ts modules while excluding queryClient.ts", () => {
+	assert.equal(isApiServiceModulePath("services/ai/modelManifestClient.ts", { includeApiClients: true, scope: "all" }), true);
+	assert.equal(isApiServiceModulePath("features/demo/customClient.ts", { includeApiClients: true, scope: "all" }), true);
+	assert.equal(isApiServiceModulePath("services/ai/modelManifestClient.ts", { includeApiClients: false, scope: "all" }), false);
+	assert.equal(isApiServiceModulePath("lib/queryClient.ts", { includeApiClients: true, scope: "all" }), false);
+	assert.equal(isApiServiceModulePath("services/queryClient.ts", { includeApiClients: true, scope: "all" }), false);
+	assert.equal(isApiServiceModulePath("services/ai/__tests__/modelManifestClient.test.ts", { includeApiClients: true, scope: "all" }), false);
 });

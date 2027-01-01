@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { TrendingUp, Users, Target, DollarSign, Sparkles, RefreshCw } from "lucide-react";
+import { TrendingUp, Users, Target, Banknote, Sparkles, RefreshCw } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import {
 	fetchMarketingOnlineBookingFunnelApi,
@@ -35,8 +35,10 @@ export interface MarketingCampaignAnalyticsProps {
 export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProps> = ({
 	stats,
 }) => {
-	const avgCheck = stats.visits > 0 ? stats.revenueRub / stats.visits : 0;
-	const isPending = stats.reach === 0 && stats.visits === 0 && stats.revenueRub === 0;
+	const revenueKopecks = stats.revenueKopecks ?? rublesToKopecks(stats.revenueRub);
+	const budgetSpentKopecks = stats.budgetSpentKopecks ?? rublesToKopecks(stats.budgetSpentRub);
+	const avgCheckKopecks = stats.visits > 0 ? Math.round(revenueKopecks / stats.visits) : 0;
+	const isPending = stats.reach === 0 && stats.visits === 0 && revenueKopecks === 0;
 	const [bookingFunnel, setBookingFunnel] = useState<Record<string, unknown> | null>(null);
 	const [reportsData, setReportsData] = useState<Record<string, unknown> | null>(null);
 	const [serverLoading, setServerLoading] = useState(false);
@@ -124,20 +126,20 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
-						<DollarSign size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
+						<Banknote size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Выручка по промокоду</span>
 					</div>
 					<div className="marketing-kpi-value">
 						{isPending ? (
 							<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
 						) : (
-							<DenteMoney kopecks={rublesToKopecks(stats.revenueRub)} size="md" align="left" className="text-lg font-bold" />
+							<DenteMoney kopecks={revenueKopecks} size="md" align="left" className="text-lg font-bold" />
 						)}
 					</div>
 					<div className="marketing-kpi-sub flex items-center gap-1">
 						<span>Средний чек:</span>
 						{stats.visits > 0 ? (
-							<DenteMoney kopecks={rublesToKopecks(Math.round(avgCheck))} size="xs" align="left" />
+							<DenteMoney kopecks={avgCheckKopecks} size="xs" align="left" />
 						) : (
 							<span className="font-mono tabular-nums">—</span>
 						)}
@@ -151,14 +153,14 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 					</div>
 					<div
 						className={`marketing-kpi-value font-extrabold ${
-							isPending || (stats.budgetSpentRub === 0 && stats.revenueRub === 0)
+							isPending || (budgetSpentKopecks === 0 && revenueKopecks === 0)
 								? "text-[var(--muted)]"
 								: stats.romiPercent < 0
 									? "text-rose-600 dark:text-rose-400"
 									: "text-[var(--primary-text)]"
 						}`}
 					>
-						{isPending || (stats.budgetSpentRub === 0 && stats.revenueRub === 0)
+						{isPending || (budgetSpentKopecks === 0 && revenueKopecks === 0)
 							? "—"
 							: stats.romiPercent > 0
 								? `+${stats.romiPercent}%`
@@ -166,8 +168,8 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 					</div>
 					<div className="marketing-kpi-sub flex items-center gap-1">
 						<span>Затраты:</span>
-						{stats.budgetSpentRub > 0 ? (
-							<DenteMoney kopecks={rublesToKopecks(stats.budgetSpentRub)} size="xs" align="left" />
+						{budgetSpentKopecks > 0 ? (
+							<DenteMoney kopecks={budgetSpentKopecks} size="xs" align="left" />
 						) : (
 							<span className="font-mono tabular-nums">—</span>
 						)}
@@ -193,7 +195,11 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 				<div className="marketing-funnel-arrow">→</div>
 				<div className="marketing-funnel-step">
 					<span className="marketing-funnel-num font-bold whitespace-nowrap tabular-nums">
-						<DenteMoney kopecks={rublesToKopecks(stats.revenueRub)} size="sm" align="left" />
+						{isPending ? (
+							<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+						) : (
+							<DenteMoney kopecks={revenueKopecks} size="sm" align="left" />
+						)}
 					</span>
 					<span className="marketing-funnel-name">Оплачено в кассу</span>
 				</div>
@@ -220,7 +226,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 						<span>
 							Онлайн-запись за 30 дней:{" "}
 							<strong className="text-[var(--ink)] font-mono tabular-nums">
-								{onlineBookingsTotal !== null ? onlineBookingsTotal : 0}
+								{onlineBookingsTotal !== null ? onlineBookingsTotal : "—"}
 							</strong>
 						</span>
 						{onlineConversionPct !== null ? (

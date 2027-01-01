@@ -4,7 +4,7 @@
  */
 
 import React, { useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { formatKopecksToRub, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import type { MarketingPromo, MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
@@ -26,10 +26,10 @@ export interface MarketingCampaignDetailProps {
 	readonly onTogglePromoStatus: (promoId: string) => void;
 }
 
-const DEFAULT_CHANNEL_RATES: Record<MessageChannel, { rateRub: number; label: string }> = {
-	sms: { rateRub: 2.8, label: "SMS · 2.80 ₽ / сообщение" },
-	whatsapp: { rateRub: 3.9, label: "WhatsApp Business · 3.90 ₽ / диалог" },
-	telegram: { rateRub: 0.0, label: "Telegram Bot · 0.00 ₽" },
+const CHANNEL_TARIFF_LABELS: Record<MessageChannel, { rateKopecks: number | null; label: string }> = {
+	sms: { rateKopecks: null, label: "SMS · по тарифу вашего провайдера" },
+	whatsapp: { rateKopecks: null, label: "WhatsApp Business · по тарифу вашего провайдера" },
+	telegram: { rateKopecks: null, label: "Telegram · по тарифу вашего подключения" },
 };
 
 export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = ({
@@ -59,7 +59,11 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 		description: "База пациентов клиники",
 	};
 
-	const estimatedCostRub = (activeSegment.count * DEFAULT_CHANNEL_RATES[channel].rateRub).toFixed(2);
+	const channelRateKopecks = CHANNEL_TARIFF_LABELS[channel].rateKopecks;
+	const estimatedCostKopecks =
+		channelRateKopecks !== null ? activeSegment.count * channelRateKopecks : null;
+	const estimatedCostRub =
+		estimatedCostKopecks !== null ? formatKopecksToRub(estimatedCostKopecks) : null;
 	const clinicSettingsRaw = appLogic?.dashboard?.clinicSettings;
 	const clinicSettingsPhone =
 		clinicSettingsRaw && "phone" in clinicSettingsRaw && typeof clinicSettingsRaw.phone === "string"
@@ -83,11 +87,22 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 		clinicSettingsWebsite ||
 		(typeof window !== "undefined" && window.location?.origin ? `${window.location.origin}/#booking` : "");
 
-	const compiledPreview = (
-		channel === "whatsapp" ? promo.templates.whatsapp : channel === "telegram" ? promo.templates.telegram : promo.templates.sms
-	)
+	const rawTemplate =
+		channel === "whatsapp" ? promo.templates.whatsapp : channel === "telegram" ? promo.templates.telegram : promo.templates.sms;
+	const clinicTemplateWithName = resolvedClinicName
+		? rawTemplate.replace(/\{Клиника\}/g, resolvedClinicName)
+		: rawTemplate
+				.replace(/в\s+клинике\s+«\{Клиника\}»/gi, "в нашей клинике")
+				.replace(/от\s+клиники\s+\*\{Клиника\}\*/gi, "от нашей клиники")
+				.replace(/в\s+клинику\s+\*\{Клиника\}\*/gi, "в нашу клинику")
+				.replace(/в\s+клинике\s+\*\{Клиника\}\*/gi, "в нашей клинике")
+				.replace(/в\s+«\{Клиника\}»/gi, "в нашей клинике")
+				.replace(/в\s+\*\{Клиника\}\*/gi, "в нашей клинике")
+				.replace(/«\{Клиника\}»/g, "нашей клиники")
+				.replace(/\*\{Клиника\}\*/g, "наша клиника")
+				.replace(/\{Клиника\}/g, "наша клиника");
+	const compiledPreview = clinicTemplateWithName
 		.replace(/\{Имя\}/g, "Пациент")
-		.replace(/\{Клиника\}/g, resolvedClinicName || "{Клиника}")
 		.replace(/\{Скидка\}/g, promo.discountText)
 		.replace(/\{Промокод\}/g, promo.promoCode)
 		.replace(/\{Срок\}/g, promo.validUntil)
@@ -153,7 +168,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 			} else if (result.alreadyQueued > 0) {
 				showToast(`Рассылка «${promo.title}»: ${result.alreadyQueued} сообщений уже стоят в очереди.`, "info");
 			} else {
-				showToast(`Рассылка «${promo.title}»: ${result.matched} совпало, 0 поставлено (нет согласия 152-ФЗ / 38-ФЗ).`, "warning");
+				showToast(`Рассылка «${promo.title}»: ${result.matched} совпало, 0 поставлено (нет согласия на рекламные рассылки).`, "warning");
 			}
 		} catch (err) {
 			showToast(err instanceof Error ? err.message : "Ошибка запуска рассылки", "error");
@@ -167,8 +182,8 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 			<MarketingCampaignHeader promo={promo} onTogglePromoStatus={onTogglePromoStatus} />
 			<MarketingCampaignConditions conditions={promo.conditions} />
 			<MarketingCampaignAnalytics stats={promo.stats} />
-			<MarketingCampaignMessageCard selectedChannel={channel} onSelectChannel={setChannel} compiledText={compiledPreview} channelRateLabel={DEFAULT_CHANNEL_RATES[channel].label} />
-			<MarketingCampaignLaunchSection segments={segments} selectedSegmentId={segmentId} onSelectSegment={setSegmentId} consentOnly={consentOnly} onChangeConsentOnly={setConsentOnly} estimatedCostRub={estimatedCostRub} activeSegment={activeSegment} channelRateRub={DEFAULT_CHANNEL_RATES[channel].rateRub} isSending={isSending} testSent={testSent} testRecipient={testRecipient} onChangeTestRecipient={setTestRecipient} onLaunch={handleLaunchCampaign} onTestSend={handleTestSend} />
+			<MarketingCampaignMessageCard selectedChannel={channel} onSelectChannel={setChannel} compiledText={compiledPreview} channelRateLabel={CHANNEL_TARIFF_LABELS[channel].label} />
+			<MarketingCampaignLaunchSection segments={segments} selectedSegmentId={segmentId} onSelectSegment={setSegmentId} consentOnly={consentOnly} onChangeConsentOnly={setConsentOnly} estimatedCostRub={estimatedCostRub} activeSegment={activeSegment} channelRateRub={null} isSending={isSending} testSent={testSent} testRecipient={testRecipient} onChangeTestRecipient={setTestRecipient} onLaunch={handleLaunchCampaign} onTestSend={handleTestSend} />
 		</div>
 	);
 };

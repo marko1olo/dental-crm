@@ -16,9 +16,9 @@ export interface MarketingCampaignLaunchSectionProps {
 	readonly onSelectSegment: (segmentId: string) => void;
 	readonly consentOnly: boolean;
 	readonly onChangeConsentOnly: (val: boolean) => void;
-	readonly estimatedCostRub: string;
+	readonly estimatedCostRub: string | null;
 	readonly activeSegment: PatientSegmentOption;
-	readonly channelRateRub: number;
+	readonly channelRateRub: number | null;
 	readonly isSending: boolean;
 	readonly testSent: boolean;
 	readonly testRecipient?: string | undefined;
@@ -92,7 +92,7 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 							type="text"
 							value={testRecipient ?? ""}
 							onChange={(e) => onChangeTestRecipient(e.target.value)}
-							placeholder="+79991234567 или ID чата"
+							placeholder="Телефон или идентификатор чата"
 							data-testid="input-test-recipient"
 						/>
 					</div>

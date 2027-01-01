@@ -15,6 +15,8 @@ export interface PromoStats {
 	readonly conversionPercent: number;
 	readonly revenueRub: number;
 	readonly budgetSpentRub: number;
+	readonly revenueKopecks?: number | undefined;
+	readonly budgetSpentKopecks?: number | undefined;
 	readonly romiPercent: number;
 }
 

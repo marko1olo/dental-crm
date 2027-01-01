@@ -372,7 +372,7 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 			}
 			assert.ok(html.includes("Программа лояльности и скидок"));
 			assert.ok(html.includes("Оплата бонусами на кассе"));
-			assert.ok(html.includes("Семейный счет"));
+			assert.ok(html.includes("Семейный счёт"));
 			assert.equal(html.includes("1 клик"), false);
 		});
 

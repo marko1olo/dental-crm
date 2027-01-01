@@ -40,8 +40,8 @@ export const BankInstallmentBreakdownCard: React.FC<
 					<div>
 						<span className="text-xs font-bold text-[var(--ink)] block">
 							{selectedProvider === "podeli"
-								? "Платеж раз в 2 недели:"
-								: "Ежемесячный платеж:"}
+								? "Платёж раз в 2 недели:"
+								: "Ежемесячный платёж:"}
 						</span>
 						<span className="text-[11px] text-[var(--muted)]">
 							{selectedProvider === "podeli"

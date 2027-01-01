@@ -5,8 +5,9 @@
  * По умолчанию свёрнуто (`<details>`), скрыто для роли `doctor` в командной клинике.
  */
 
-import React, { useState } from "react";
-import { kopecksToRubles } from "@dental/shared";
+import React, { useMemo, useState } from "react";
+import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { Check, ChevronDown, Clock, Lock, Percent, Unlock } from "lucide-react";
 import {
 	accrueLoyaltyCashbackApi,
@@ -14,28 +15,57 @@ import {
 	holdLoyaltyPointsApi,
 	processExpiredLoyaltyBonusesApi,
 	releaseLoyaltyHoldApi,
+	type LoyaltyPaidPaymentOption,
 } from "../../services/loyaltyApi";
+import { extractStaffTokenClaims } from "../../lib/denteRequestHeaders";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteInput } from "../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../ui";
+
+const PAYMENT_METHOD_LABELS_RU: Readonly<Record<string, string>> = {
+	cash: "Наличные",
+	card: "Карта",
+	sbp: "СБП",
+	online: "Онлайн",
+	bank_transfer: "Безналичный расчёт",
+	certificate: "Сертификат",
+	deposit: "Депозит",
+	bonus: "Бонусы",
+};
+
+export interface LoyaltyActiveHoldOption {
+	readonly id: string;
+	readonly amountPoints: number;
+	readonly description: string;
+	readonly createdAt: string;
+}
 
 export interface LoyaltyAdvancedBonusPanelProps {
 	readonly patientId: string;
 	readonly currentInvoiceAmountKop: number;
+	readonly activeHolds?: readonly LoyaltyActiveHoldOption[] | undefined;
+	readonly paidPayments?: readonly LoyaltyPaidPaymentOption[] | undefined;
+	readonly serverCashbackPercent?: number | null | undefined;
 	readonly onBalanceChanged: () => void;
 }
 
 export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps> = ({
 	patientId,
 	currentInvoiceAmountKop,
+	activeHolds = [],
+	paidPayments = [],
+	serverCashbackPercent = null,
 	onBalanceChanged,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
-	const role = useAppStore((s) => s.selectedWorkspaceRole);
+	const staffClaims = extractStaffTokenClaims(readDenteStaffToken());
+	const role = staffClaims.role;
 
-	// В командной клинике кассовый резерв и обслуживание сгораний доступны кассиру/админу/владельцу
+	// В командной клинике кассовый резерв и обслуживание сгораний доступны строго по подписанным правам staffToken
 	const isSolo = clinicMode === "solo_doctor";
 	const canManageCashboxLoyalty =
 		isSolo ||
@@ -43,14 +73,58 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 		role === "administrator" ||
 		role === "senior_admin" ||
 		role === "registrar" ||
-		role === "accountant";
+		role === "accountant" ||
+		role === "cashier" ||
+		role === "head_doctor";
 
-	const [holdPointsInput, setHoldPointsInput] = useState("500");
+	const [holdPointsInput, setHoldPointsInput] = useState("");
 	const [activeHoldId, setActiveHoldId] = useState<string>("");
+	const [localCreatedHold, setLocalCreatedHold] = useState<LoyaltyActiveHoldOption | null>(null);
 	const [cashbackPaidRubInput, setCashbackPaidRubInput] = useState("");
 	const [cashbackPaymentIdInput, setCashbackPaymentIdInput] = useState("");
-	const [cashbackPercentInput, setCashbackPercentInput] = useState("3");
+	const [cashbackPercentInput, setCashbackPercentInput] = useState("");
 	const [busyKey, setBusyKey] = useState<string | null>(null);
+
+	const holdOptions = useMemo(() => {
+		const merged: LoyaltyActiveHoldOption[] = [...activeHolds];
+		if (localCreatedHold && !merged.some((h) => h.id === localCreatedHold.id)) {
+			merged.unshift(localCreatedHold);
+		}
+		return merged.map((h) => {
+			const dateLabel = h.createdAt
+				? formatInClinicTz(h.createdAt, clinicTimezone, "DD.MM.YYYY HH:mm")
+				: "Без даты";
+			return {
+				value: h.id,
+				label: `${dateLabel} · ${h.amountPoints} б.${h.description ? ` · ${h.description}` : ""}`,
+			};
+		});
+	}, [activeHolds, localCreatedHold, clinicTimezone]);
+
+	const paymentOptions = useMemo(
+		() =>
+			paidPayments.map((payment) => {
+				const rawDate = payment.paidAt ?? payment.createdAt;
+				const dateLabel = rawDate
+					? formatInClinicTz(rawDate, clinicTimezone, "DD.MM.YYYY")
+					: "Без даты";
+				const methodLabel = PAYMENT_METHOD_LABELS_RU[payment.method] ?? payment.method;
+				return {
+					value: payment.id,
+					label: `${dateLabel} · ${formatKopecksToRub(payment.amountKopecks)} · ${methodLabel}`,
+				};
+			}),
+		[paidPayments, clinicTimezone],
+	);
+
+	const selectedHoldId =
+		activeHoldId && holdOptions.some((o) => o.value === activeHoldId)
+			? activeHoldId
+			: (holdOptions[0]?.value ?? "");
+	const selectedPaymentId =
+		cashbackPaymentIdInput && paymentOptions.some((o) => o.value === cashbackPaymentIdInput)
+			? cashbackPaymentIdInput
+			: (paymentOptions[0]?.value ?? "");
 
 	if (!canManageCashboxLoyalty) return null;
 
@@ -86,63 +160,91 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 				pointsToHold: pts,
 			});
 			const nextHoldId = res.holdId || res.id || "";
-			if (nextHoldId) setActiveHoldId(nextHoldId);
+			if (nextHoldId) {
+				setActiveHoldId(nextHoldId);
+				setLocalCreatedHold({
+					id: nextHoldId,
+					amountPoints: pts,
+					description: "Резерв до печати чека",
+					createdAt: new Date().toISOString(),
+				});
+			}
+			setHoldPointsInput("");
 			showToast(`Зарезервировано ${pts} бонусов до печати чека`, "success");
 			onBalanceChanged();
 		});
 	};
 
 	const handleConfirmHold = () => {
-		if (!activeHoldId.trim()) {
-			showToast("Сначала зарезервируйте бонусы или введите номер резерва", "warning");
+		if (!selectedHoldId.trim()) {
+			showToast("Сначала зарезервируйте бонусы или выберите активный резерв из списка", "warning");
 			return;
 		}
 		void runStep("confirm", async () => {
-			await confirmLoyaltyHoldApi({ holdId: activeHoldId.trim() });
+			await confirmLoyaltyHoldApi({ holdId: selectedHoldId.trim() });
 			setActiveHoldId("");
+			setLocalCreatedHold(null);
 			showToast("Списание зарезервированных бонусов подтверждено", "success");
 			onBalanceChanged();
 		});
 	};
 
 	const handleReleaseHold = () => {
-		if (!activeHoldId.trim()) {
-			showToast("Укажите номер активного резерва для возврата бонусов", "warning");
+		if (!selectedHoldId.trim()) {
+			showToast("Выберите активный резерв из списка для возврата бонусов", "warning");
 			return;
 		}
 		void runStep("release", async () => {
 			await releaseLoyaltyHoldApi({
-				holdId: activeHoldId.trim(),
+				holdId: selectedHoldId.trim(),
 				reason: "Отмена оплаты на кассе",
 			});
 			setActiveHoldId("");
+			setLocalCreatedHold(null);
 			showToast("Резерв снят, бонусы вернулись на баланс пациента", "info");
 			onBalanceChanged();
 		});
 	};
 
+	const handleSelectCashbackPayment = (paymentId: string) => {
+		setCashbackPaymentIdInput(paymentId);
+		const matched = paidPayments.find((p) => p.id === paymentId);
+		if (matched) {
+			setCashbackPaidRubInput(String(kopecksToRubles(matched.amountKopecks)));
+		}
+	};
+
 	const handleAccrueCashback = () => {
-		const paidRub = Number(cashbackPaidRubInput);
-		const percent = Number(cashbackPercentInput);
+		const matchedPayment = paidPayments.find((p) => p.id === selectedPaymentId);
+		const paidRub = cashbackPaidRubInput.trim()
+			? Number(cashbackPaidRubInput)
+			: matchedPayment
+				? kopecksToRubles(matchedPayment.amountKopecks)
+				: NaN;
+		const effectiveDefaultPct = serverCashbackPercent ?? 3;
+		const percent = cashbackPercentInput.trim() ? Number(cashbackPercentInput) : effectiveDefaultPct;
 		if (!Number.isFinite(paidRub) || paidRub <= 0) {
 			showToast("Укажите оплаченную сумму чека больше нуля", "warning");
 			return;
 		}
-		if (!cashbackPaymentIdInput.trim()) {
-			showToast("Укажите номер подтверждённого платежа", "warning");
+		if (!selectedPaymentId.trim()) {
+			showToast("Выберите подтверждённый платёж из списка", "warning");
 			return;
 		}
 		void runStep("cashback", async () => {
 			const res = await accrueLoyaltyCashbackApi({
 				patientId,
 				paidAmountRub: paidRub,
-				paymentId: cashbackPaymentIdInput.trim(),
-				cashbackPercent: Number.isFinite(percent) && percent >= 0 ? percent : 3,
+				paymentId: selectedPaymentId.trim(),
+				cashbackPercent: Number.isFinite(percent) && percent >= 0 ? percent : effectiveDefaultPct,
 			});
 			setCashbackPaidRubInput("");
 			setCashbackPaymentIdInput("");
 			showToast(
-				res.message || `Кэшбэк начислен (${res.accruedPoints ?? 0} б.)`,
+				res.message ||
+					(res.accruedPoints !== undefined
+						? `Кэшбэк начислен (${res.accruedPoints} б.)`
+						: "Кэшбэк начислен"),
 				"success",
 			);
 			onBalanceChanged();
@@ -185,6 +287,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							label="Бонусы в резерв"
 							value={holdPointsInput}
 							onChange={(e) => setHoldPointsInput(e.target.value)}
+							placeholder="Сумма бонусов"
 							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="w-36"
 						/>
@@ -200,14 +303,21 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 						>
 							Зарезервировать
 						</DenteButton>
-						<DenteInput
-							label="Номер резерва"
-							value={activeHoldId}
-							onChange={(e) => setActiveHoldId(e.target.value)}
-							placeholder="Заполнится автоматически"
-							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
-							containerClassName="flex-1 min-w-[180px]"
-						/>
+						{holdOptions.length > 0 ? (
+							<div className="flex-1 min-w-[200px]">
+								<DenteSelect
+									label="Активный резерв"
+									value={selectedHoldId}
+									onChange={setActiveHoldId}
+									options={holdOptions}
+									testId="loyalty-active-hold-select"
+								/>
+							</div>
+						) : (
+							<span className="flex-1 min-w-[180px] text-xs text-[var(--ink-muted)] py-2">
+								Активных резервов пока нет
+							</span>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -243,10 +353,10 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 					<div className="flex flex-wrap items-end gap-2">
 						<DenteInput
 							type="number"
-							label="Оплата, ₽"
+							label="Оплата"
 							value={cashbackPaidRubInput}
 							onChange={(e) => setCashbackPaidRubInput(e.target.value)}
-							placeholder="5000"
+							placeholder="Сумма чека"
 							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="w-32"
 						/>
@@ -255,18 +365,25 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							label="Кэшбэк, %"
 							value={cashbackPercentInput}
 							onChange={(e) => setCashbackPercentInput(e.target.value)}
-							placeholder="3"
+							placeholder={serverCashbackPercent !== null ? String(serverCashbackPercent) : "По уровню"}
 							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
-							containerClassName="w-24"
+							containerClassName="w-28"
 						/>
-						<DenteInput
-							label="Номер подтверждённого платежа"
-							value={cashbackPaymentIdInput}
-							onChange={(e) => setCashbackPaymentIdInput(e.target.value)}
-							placeholder="Вставьте номер платежа"
-							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
-							containerClassName="flex-1 min-w-[200px]"
-						/>
+						{paymentOptions.length > 0 ? (
+							<div className="flex-1 min-w-[220px]">
+								<DenteSelect
+									label="Подтверждённый платёж"
+									value={selectedPaymentId}
+									onChange={handleSelectCashbackPayment}
+									options={paymentOptions}
+									testId="loyalty-cashback-payment-select"
+								/>
+							</div>
+						) : (
+							<span className="flex-1 min-w-[200px] text-xs text-[var(--ink-muted)] py-2">
+								Оплаченных платежей пациента пока нет
+							</span>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"

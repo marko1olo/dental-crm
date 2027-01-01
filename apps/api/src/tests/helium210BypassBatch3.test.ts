@@ -120,7 +120,10 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "mdlp scan", method: "POST", url: "/api/mdlp/scan", payload: {} },
 	{ label: "mdlp batch-disposal", method: "POST", url: "/api/mdlp/batch-disposal", payload: {} },
 	{ label: "mdlp items", method: "GET", url: "/api/mdlp/items" },
-	// loyaltyModules/ (5 files / 5 flags)
+];
+
+const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
+	// loyaltyModules/ (5 files — all strictly requireStaffToken: true per Batch449 / Audit25-RO)
 	{ label: "loyalty balance", method: "GET", url: `/api/loyalty/balance/${DUMMY_UUID}` },
 	{ label: "loyalty accrue", method: "POST", url: "/api/loyalty/accrue", payload: {} },
 	{ label: "loyalty accrue-cashback", method: "POST", url: "/api/loyalty/accrue-cashback", payload: {} },
@@ -142,9 +145,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "referrals my-code", method: "GET", url: `/api/referrals/my-code/${DUMMY_UUID}` },
 	{ label: "referrals attribute", method: "POST", url: "/api/referrals/attribute", payload: {} },
 	{ label: "referrals reward-first-visit", method: "POST", url: "/api/referrals/reward-first-visit", payload: {} },
-];
-
-const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
 	{ label: "documents tax-xml", method: "GET", url: `/api/documents/${DUMMY_UUID}/tax-xml` },
 	{ label: "branches create", method: "POST", url: "/api/branches", payload: {} },
 	{ label: "branches patch", method: "PATCH", url: `/api/branches/${DUMMY_UUID}`, payload: {} },

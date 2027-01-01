@@ -17,6 +17,8 @@ import {
 	type AbonementPaymentMethod,
 	type PatientAbonementDto,
 } from "../../services/loyaltyApi";
+import { extractStaffTokenClaims } from "../../lib/denteRequestHeaders";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useOptionalAppLogicSelector } from "../../contexts/AppLogicContext";
 import { useAppStore } from "../../store/appStore";
@@ -100,10 +102,8 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 	const activeDoctorId = useOptionalAppLogicSelector(
 		(ctx) => ctx?.activeDoctor?.id ?? "",
 	);
-	const fallbackStaffId = useAppStore(
-		(s) => s.dashboard?.clinicSettings?.staff?.[0]?.id || "",
-	);
-	const activeStaffId = activeDoctorId || fallbackStaffId;
+	const staffTokenUserId = extractStaffTokenClaims(readDenteStaffToken()).userId ?? "";
+	const activeStaffId = activeDoctorId || staffTokenUserId;
 
 	const [items, setItems] = useState<readonly PatientAbonementDto[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
@@ -112,9 +112,9 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 
 	// Форма оформления абонемента
 	const [title, setTitle] = useState("");
-	const [totalUnitsInput, setTotalUnitsInput] = useState("4");
-	const [packagePriceRubInput, setPackagePriceRubInput] = useState("16000");
-	const [listUnitPriceRubInput, setListUnitPriceRubInput] = useState("4500");
+	const [totalUnitsInput, setTotalUnitsInput] = useState("");
+	const [packagePriceRubInput, setPackagePriceRubInput] = useState("");
+	const [listUnitPriceRubInput, setListUnitPriceRubInput] = useState("");
 	const [paymentMethod, setPaymentMethod] = useState<AbonementPaymentMethod>("card");
 	const [allowFamilyMembers, setAllowFamilyMembers] = useState(false);
 
@@ -204,6 +204,9 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 				allowFamilyMembers,
 			});
 			setTitle("");
+			setTotalUnitsInput("");
+			setPackagePriceRubInput("");
+			setListUnitPriceRubInput("");
 			showToast(`Абонемент «${trimmedTitle}» оформлен`, "success");
 			await loadAbonements();
 			onMutated?.();

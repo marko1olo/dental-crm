@@ -6,12 +6,17 @@ export async function submitUkepSignature(
 	signature: string,
 	selectedCert: CryptoProCertificate,
 ): Promise<Response> {
+	const certIssuer = selectedCert.issuerName?.trim();
+	const certValidFrom = selectedCert.validFrom?.trim();
+	const certValidTo = selectedCert.validTo?.trim();
 	return postUkepDocumentSignature(documentId, {
 		pkcs7Signature: signature,
 		certificateSerialNumber: selectedCert.serialNumber,
 		certificateSubject: selectedCert.subjectName,
-		validFrom: selectedCert.validFrom,
-		validTo: selectedCert.validTo,
+		...(certIssuer ? { certificateIssuer: certIssuer } : {}),
+		...(certValidFrom ? { validFrom: certValidFrom } : {}),
+		...(certValidTo ? { validTo: certValidTo } : {}),
+		signedAt: new Date().toISOString(),
 		signatureType: "ukep",
 	});
 }

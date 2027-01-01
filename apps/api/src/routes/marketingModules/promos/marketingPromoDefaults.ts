@@ -2,10 +2,12 @@
  * marketingPromoDefaults.ts — Дефолтные маркетинговые акции и сидирование в PostgreSQL 18.
  */
 
+import { isDemoOrganizationId } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	marketingPromoSchema,
 	type StoredMarketingPromo,
@@ -82,11 +84,11 @@ export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] = [
 			romiPercent: 0,
 		},
 		templates: {
-			sms: "{Имя}, с наступающим днем рождения! Дарим скидку {Скидка} в клинике «{Клиника}» по коду {Промокод}. Запись: {Ссылка}",
+			sms: "{Имя}, с наступающим днём рождения! Дарим скидку {Скидка} в клинике «{Клиника}» по коду {Промокод}. Запись: {Ссылка}",
 			whatsapp:
-				"С наступающим днем рождения, {Имя}!\n\nКоманда клиники *{Клиника}* дарит вам праздничную скидку *{Скидка}* на терапевтическое лечение и гигиену.\n\nПромокод: *{Промокод}*\nОнлайн-запись: {Ссылка}",
+				"С наступающим днём рождения, {Имя}!\n\nКоманда клиники *{Клиника}* дарит вам праздничную скидку *{Скидка}* на терапевтическое лечение и гигиену.\n\nПромокод: *{Промокод}*\nОнлайн-запись: {Ссылка}",
 			telegram:
-				"{Имя}, поздравляем с днем рождения!\n\nДарим вам персональную скидку *{Скидка}* по коду `{Промокод}`.\nЖдем вас в *{Клиника}*: {Ссылка}",
+				"{Имя}, поздравляем с днём рождения!\n\nДарим вам персональную скидку *{Скидка}* по коду `{Промокод}`.\nЖдём вас в *{Клиника}*: {Ссылка}",
 		},
 		recommendedSegment: "all_active",
 		createdAt: "2026-08-15T10:30:00.000Z",
@@ -188,7 +190,7 @@ export async function readOrSeedOrganizationPromos(
 		const existingFlags = toPlainRecord(org?.flags);
 		const rawPromos = existingFlags.marketingPromos;
 
-		if (Array.isArray(rawPromos) && rawPromos.length > 0) {
+		if (Array.isArray(rawPromos)) {
 			const validatedPromos: StoredMarketingPromo[] = [];
 			for (const p of rawPromos) {
 				const res = marketingPromoSchema.safeParse(p);
@@ -196,18 +198,20 @@ export async function readOrSeedOrganizationPromos(
 					validatedPromos.push(res.data);
 				}
 			}
-			if (validatedPromos.length > 0) {
-				return {
-					flags: existingFlags,
-					promos: validatedPromos,
-				};
-			}
+			// Явный сохранённый массив (включая [] после удаления последней акции) никогда не воскрешает дефолты.
+			return {
+				flags: existingFlags,
+				promos: validatedPromos,
+			};
 		}
 
-		// Read-only GET fallback без мутации organizations при чтении
+		// Read-only GET: дефолтные промо показываются исключительно для демо-организации в демо-режиме.
 		return {
 			flags: existingFlags,
-			promos: [...DEFAULT_SERVER_MARKETING_PROMOS],
+			promos:
+				isDemoShowcaseMode() && isDemoOrganizationId(orgId)
+					? [...DEFAULT_SERVER_MARKETING_PROMOS]
+					: [],
 		};
 	};
 

@@ -5,8 +5,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { formatShortEntityCode } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 import {
 	fetchUkepDocumentsList,
 	postPepDocumentSignature,
@@ -51,6 +55,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		: (options ?? {});
 
 	const { patientId, patientFullName, initialDocs } = opts;
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const [documents, setDocuments] = useState<readonly UkepDocumentItem[]>(initialDocs ?? []);
 	const [selectedDocId, setSelectedDocId] = useState<string>(initialDocs?.[0]?.id ?? "");
@@ -63,6 +68,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 	const [isSigning, setIsSigning] = useState<boolean>(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [requiresStaffPin, setRequiresStaffPin] = useState<boolean>(false);
 
 	const selectedDoc = documents.find((d) => d.id === selectedDocId) ?? documents[0];
 	const selectedCert = certificates.find((c) => c.thumbprint === selectedThumbprint) ?? certificates[0];
@@ -76,8 +82,9 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			if (detected) {
 				const certs = await getPersonalCertificates();
 				setCertificates(certs);
-				if (certs.length > 0 && !selectedThumbprint && certs[0]) {
-					setSelectedThumbprint(certs[0].thumbprint);
+				if (certs.length > 0 && certs[0]) {
+					const firstThumbprint = certs[0].thumbprint;
+					setSelectedThumbprint((prev) => prev || firstThumbprint);
 				}
 			}
 		} catch (err) {
@@ -87,7 +94,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		} finally {
 			setIsCheckingPlugin(false);
 		}
-	}, [selectedThumbprint]);
+	}, []);
 
 	useEffect(() => {
 		void detectCryptoPro();
@@ -109,7 +116,9 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						title: d.title || "Медицинский документ",
 						type: mapDocKindToType(d.kind || undefined),
 						patientFullName: patientFullName?.trim() || "",
-						date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
+						date: d.createdAt
+							? formatInClinicTz(d.createdAt, clinicTimezone, "DD.MM.YYYY")
+							: formatInClinicTz(new Date(), clinicTimezone, "DD.MM.YYYY"),
 						documentNumber: formatShortEntityCode(d.id, 8),
 						hashHex: d.issuedSnapshotSha256 || "",
 						status,
@@ -131,7 +140,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			clientLogger.warn("[useUkepSigningEngine] Failed to load documents from API:", e);
 			setErrorMessage("Не удалось загрузить список документов с сервера");
 		}
-	}, [patientId, patientFullName, initialDocs]);
+	}, [patientId, patientFullName, initialDocs, clinicTimezone]);
 
 	useEffect(() => {
 		void loadDocuments();
@@ -142,6 +151,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		setIsSigning(true);
 		setErrorMessage(null);
 		setStatusMessage(null);
+		setRequiresStaffPin(false);
 
 		try {
 			if (!hasPlugin) {
@@ -170,19 +180,27 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 
 			const certSubject = (selectedCert.subjectName || selectedCert.name || "").trim();
 			const certSerial = selectedCert.serialNumber || selectedCert.thumbprint;
-			const certIssuer = selectedCert.issuerName || "Удостоверяющий центр";
+			const certIssuer = selectedCert.issuerName?.trim() || undefined;
+			const certValidFrom = selectedCert.validFrom?.trim() || undefined;
+			const certValidTo = selectedCert.validTo?.trim() || undefined;
+			const signedAtIso = new Date().toISOString();
 			const res = await postUkepDocumentSignature(selectedDoc.id, {
 				pkcs7Signature: signature,
 				certificateSerialNumber: certSerial,
 				certificateSubject: certSubject,
-				certificateIssuer: certIssuer,
-				validFrom: selectedCert.validFrom || new Date().toISOString(),
-				validTo: selectedCert.validTo || new Date(Date.now() + 31536000000).toISOString(),
-				signedAt: new Date().toISOString(),
+				...(certIssuer ? { certificateIssuer: certIssuer } : {}),
+				...(certValidFrom ? { validFrom: certValidFrom } : {}),
+				...(certValidTo ? { validTo: certValidTo } : {}),
+				signedAt: signedAtIso,
 				signatureType: "ukep",
 			});
 
 			if (!res.ok) {
+				if ((res.status === 401 || res.status === 403) && !readDenteStaffToken()) {
+					setRequiresStaffPin(true);
+					setErrorMessage("Войдите по личному PIN врача для подписания УКЭП");
+					return;
+				}
 				const msg = await readApiErrorMessage(res, "Не удалось сохранить электронную подпись УКЭП");
 				throw new Error(msg);
 			}
@@ -193,7 +211,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						? {
 								...doc,
 								status: "signed_ukep",
-								signedAt: new Date().toISOString(),
+								signedAt: signedAtIso,
 								signerFullName: certSubject,
 								certThumbprint: selectedCert.thumbprint,
 								certSerial,
@@ -201,7 +219,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						: doc,
 				),
 			);
-			setStatusMessage(`Документ «${selectedDoc.title}» успешно подписан УКЭП (ГОСТ Р 34.10-2012)`);
+			setStatusMessage(`Документ «${selectedDoc.title}» подписан УКЭП`);
 		} catch (err) {
 			const parsed = parseCryptoProError(err);
 			const fallbackMsg = err instanceof Error ? err.message : String(err);
@@ -218,7 +236,12 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		setStatusMessage(null);
 
 		try {
-			const staffName = selectedCert?.subjectName?.trim() || "";
+			const cachedStaff = getCachedActiveStaffUser();
+			const cachedStaffName =
+				cachedStaff && typeof cachedStaff === "object" && "fullName" in cachedStaff && typeof cachedStaff.fullName === "string"
+					? cachedStaff.fullName.trim()
+					: "";
+			const staffName = selectedCert?.subjectName?.trim() || cachedStaffName;
 			const signedAt = new Date().toISOString();
 			const signatureLabel = staffName ? `ПЭП врача: ${staffName}` : "ПЭП врача";
 			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>${encodeURIComponent(signatureLabel)}</text></svg>`;
@@ -272,6 +295,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		isSigning,
 		statusMessage,
 		errorMessage,
+		requiresStaffPin,
 		detectCryptoPro,
 		signSelectedDocumentUkep,
 		signSelectedDocumentPep,

@@ -4,7 +4,7 @@
 
 import React from "react";
 import { DicomCube3D } from "../../../icons/DentalIcons";
-import { formatCompactPatientName } from "../../../copilot/chairside/ChairsideHUDCapsule";
+import { formatCompactPatientName } from "../../../../utils/formatCompactPatientName";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 
 export function formatCompactCbctPatientName(rawName: string): string {

@@ -41,7 +41,6 @@ import {
 } from "../components/settings/migrationModules/migrationWizardApi";
 import type { TreatmentPlanStage } from "../components/treatment-plans/types";
 import type { ThemeMode } from "../lib/themeClasses.js";
-import { requestTreatmentPlanAiValidationAndComment } from "../services/ai/treatmentPlanCopilot";
 import { fetchHardwareSensorStatusApi } from "../services/hardware/hardwarePresets";
 import { probeCandidateServer } from "../services/lanDiscovery/lanProbeCore";
 import {
@@ -431,105 +430,6 @@ describe("Batch 231: web AbortSignal.timeout zero, info-fg/soft zero & calm-teal
 			});
 		} finally {
 			globalThis.fetch = origFetch;
-			timerSpy.restore();
-		}
-	});
-
-	it("2. treatmentPlanCopilot keeps timer active during res.json(), fires TimeoutError to fallback, and clears timer in finally", async () => {
-		const timerSpy = installTimerSpy();
-		try {
-			await withoutNativeAbortCombinatorsAsync(async () => {
-				// 2a. Slow res.json() body keeps 3210ms fallback timer alive, then timeout aborts cleanly
-				let capturedSignal: AbortSignal | null | undefined;
-				const slowBodyFetch: typeof fetch = async (_input, init) => {
-					capturedSignal = init?.signal;
-					return {
-						ok: true,
-						status: 200,
-						json: () =>
-							new Promise((_resolve, reject) => {
-								init?.signal?.addEventListener("abort", () => {
-									reject(init.signal?.reason);
-								});
-							}),
-					} as Response;
-				};
-
-				const pending = requestTreatmentPlanAiValidationAndComment(SAMPLE_STAGES, {
-					fetchImpl: slowBodyFetch,
-					timeoutMs: 3210,
-				});
-				await Promise.resolve();
-				assert.equal(timerSpy.activeCount(), 1, "Timer must stay alive while reading res.json()");
-				timerSpy.fireByDelay(3210);
-				const fallback = await pending;
-				assert.equal(capturedSignal?.aborted, true);
-				assert.equal(capturedSignal?.reason instanceof DOMException, true);
-				assert.equal(fallback.modelUsed, "client_fallback");
-				assert.equal(timerSpy.activeCount(), 0);
-
-				// 2b. External abort combines with timeout and clears fallback timer immediately
-				const ext = new AbortController();
-				let extCaptured: AbortSignal | null | undefined;
-				const waitingFetch: typeof fetch = (_input, init) => {
-					extCaptured = init?.signal;
-					return new Promise((_resolve, reject) => {
-						init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-					});
-				};
-				const extPending = requestTreatmentPlanAiValidationAndComment(SAMPLE_STAGES, {
-					fetchImpl: waitingFetch,
-					timeoutMs: 5000,
-					signal: ext.signal,
-				});
-				ext.abort(new Error("dialog-closed"));
-				const res2 = await extPending;
-				assert.equal(extCaptured?.aborted, true);
-				assert.equal(res2.modelUsed, "client_fallback");
-				assert.equal(timerSpy.activeCount(), 0);
-
-				// 2c. Normal resolved HTTP 503 JSON body must clear fallback timer strictly via finally { cleanup() }
-				let resolveErrJson: (val: unknown) => void = () => {};
-				const fast503Fetch: typeof fetch = async () =>
-					({
-						ok: false,
-						status: 503,
-						json: () =>
-							new Promise((resolve) => {
-								resolveErrJson = resolve;
-							}),
-					}) as Response;
-				const errPending = requestTreatmentPlanAiValidationAndComment(SAMPLE_STAGES, {
-					fetchImpl: fast503Fetch,
-					timeoutMs: 4444,
-				});
-				await Promise.resolve();
-				assert.equal(timerSpy.activeCount(), 1, "Fallback timer must stay active while parsing 503 error JSON");
-				resolveErrJson({ error: "busy" });
-				const res3 = await errPending;
-				assert.equal(res3.modelUsed, "client_fallback");
-				assert.equal(timerSpy.activeCount(), 0, "finally { cleanup() } must clear timer after resolved response body");
-
-				// 2d. Pre-aborted external signal must NOT start any fallback timer
-				const preAborted = new AbortController();
-				preAborted.abort(new Error("already-cancelled"));
-				const beforeScheduled = timerSpy.scheduled.length;
-				let preAbortedSeen = false;
-				const preAbortFetch: typeof fetch = (_input, init) => {
-					preAbortedSeen = init?.signal?.aborted === true;
-					return Promise.reject(init?.signal?.reason ?? new DOMException("Aborted", "AbortError"));
-				};
-				const res4 = await requestTreatmentPlanAiValidationAndComment(SAMPLE_STAGES, {
-					fetchImpl: preAbortFetch,
-					timeoutMs: 5000,
-					signal: preAborted.signal,
-				});
-				assert.equal(preAbortedSeen, true);
-				assert.equal(res4.modelUsed, "client_fallback");
-				assert.equal(timerSpy.scheduled.length, beforeScheduled, "Pre-aborted signal must not start any timer");
-				assert.equal(timerSpy.activeCount(), 0);
-			});
-		} finally {
 			timerSpy.restore();
 		}
 	});

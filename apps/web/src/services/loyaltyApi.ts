@@ -189,6 +189,52 @@ export type ReferralRewardFirstVisitResponse = z.infer<
 	typeof referralRewardFirstVisitResponseSchema
 >;
 
+export const loyaltyPaidPaymentOptionSchema = z.object({
+	id: z.string(),
+	amountKopecks: z.number().int(),
+	status: z.string(),
+	method: z.string(),
+	paidAt: z.string().optional(),
+	createdAt: z.string().optional(),
+});
+
+const loyaltyPaymentsResponseSchema = z
+	.object({
+		data: z.array(loyaltyPaidPaymentOptionSchema),
+	})
+	.passthrough();
+
+export type LoyaltyPaidPaymentOption = z.infer<typeof loyaltyPaidPaymentOptionSchema>;
+
+/**
+ * GET /api/payments?patientId=... — оплаченные платежи пациента для выбора в <DenteSelect>
+ */
+export async function fetchPatientPaidPaymentsApi(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<LoyaltyPaidPaymentOption[]> {
+	const trimmed = patientId.trim();
+	if (!trimmed) return [];
+	const res = await fetch(`/api/payments?patientId=${encodeURIComponent(trimmed)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		loyaltyPaymentsResponseSchema,
+		"loyaltyApi",
+		"оплаченных платежей пациента",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"оплаченных платежей пациента",
+				"Оплаченных платежей у пациента пока нет.",
+			),
+	);
+	return parsed.data.filter((p) => p.status === "paid" && p.amountKopecks > 0);
+}
+
 /**
  * GET /api/loyalty/abonements
  */

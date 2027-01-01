@@ -2,7 +2,7 @@
  * useMarketingPromos.ts — Хук управления маркетинговыми акциями клиники с персистенцией в PostgreSQL 18.
  *
  * Схема синхронизации:
- * - GET /api/marketing/promos — загрузка списка акций из PostgreSQL 18 (с авто-сидированием на сервере)
+ * - GET /api/marketing/promos — загрузка списка акций из PostgreSQL 18
  * - POST /api/marketing/promos — сохранение новой акции в PostgreSQL 18
  * - PATCH /api/marketing/promos/:id/status — переключение статуса акции (active / archived) в PostgreSQL 18
  */
@@ -35,10 +35,10 @@ export function useMarketingPromos() {
 		setLoadError(null);
 		try {
 			const list = await fetchMarketingPromosApi();
-			if (list.length > 0) {
-				setPromos(list);
-				setSelectedPromoId((prev) => prev || list[0]?.id || "");
-			}
+			setPromos(list);
+			setSelectedPromoId((prev) =>
+				prev && list.some((p) => p.id === prev) ? prev : (list[0]?.id ?? ""),
+			);
 		} catch (err) {
 			const msg =
 				err instanceof Error && err.message
@@ -59,9 +59,11 @@ export function useMarketingPromos() {
 		setLoadError(null);
 		fetchMarketingPromosApi()
 			.then((list) => {
-				if (cancelled || list.length === 0) return;
+				if (cancelled) return;
 				setPromos(list);
-				setSelectedPromoId((prev) => prev || list[0]?.id || "");
+				setSelectedPromoId((prev) =>
+					prev && list.some((p) => p.id === prev) ? prev : (list[0]?.id ?? ""),
+				);
 			})
 			.catch((err) => {
 				if (cancelled) return;

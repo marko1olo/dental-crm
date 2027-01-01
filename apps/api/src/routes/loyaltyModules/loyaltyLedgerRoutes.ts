@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -13,9 +13,11 @@ import { executeBonusRedeem, executeBonusHold, executeBonusConfirm, executeBonus
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 
 const LOYALTY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 const LOYALTY_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
 	requireStaffToken: true,
 } as const;
 const LOYALTY_READ_PERMISSION = {
@@ -69,6 +71,60 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 				.orderBy(desc(bonusTransactions.createdAt))
 				.limit(100);
 
+			const holdRows = await tx
+				.select({
+					id: bonusTransactions.id,
+					amountPoints: bonusTransactions.amountPoints,
+					description: bonusTransactions.description,
+					createdAt: bonusTransactions.createdAt,
+				})
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, orgId),
+						eq(bonusTransactions.patientId, patientId),
+						eq(bonusTransactions.type, "hold_payment"),
+					),
+				)
+				.orderBy(desc(bonusTransactions.createdAt))
+				.limit(100);
+
+			const settledRows =
+				holdRows.length > 0
+					? await tx
+							.select({
+								clientMutationId: bonusTransactions.clientMutationId,
+								description: bonusTransactions.description,
+							})
+							.from(bonusTransactions)
+							.where(
+								and(
+									eq(bonusTransactions.organizationId, orgId),
+									eq(bonusTransactions.patientId, patientId),
+									inArray(bonusTransactions.type, ["redemption_payment", "hold_released"]),
+								),
+							)
+					: [];
+
+			const activeHolds = holdRows
+				.filter((hold) => {
+					const marker = `[hold:${hold.id}]`;
+					const confirmMut = `confirm:${hold.id}`;
+					const releaseMut = `release:${hold.id}`;
+					return !settledRows.some(
+						(s) =>
+							s.clientMutationId === confirmMut ||
+							s.clientMutationId === releaseMut ||
+							(typeof s.description === "string" && s.description.includes(marker)),
+					);
+				})
+				.map((hold) => ({
+					id: hold.id,
+					amountPoints: Math.abs(Number(hold.amountPoints)),
+					description: hold.description,
+					createdAt: hold.createdAt.toISOString(),
+				}));
+
 			return reply.send({
 				patientId,
 				transactions: rows.map((r) => ({
@@ -81,6 +137,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 					expiresAt: r.expiresAt?.toISOString() || null,
 					createdAt: r.createdAt.toISOString(),
 				})),
+				activeHolds,
 			});
 		},
 	});

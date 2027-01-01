@@ -4560,8 +4560,9 @@ export function isApiServiceModulePath(
 ) {
 	const norm = toPosixPath(relPosixPath).replace(/^\/+/, "");
 	if (isSpecOrTestWebFile(norm)) return false;
+	if (/(?:^|\/)queryClient\.ts$/i.test(norm)) return false;
 	if (scope === "services" && !norm.startsWith("services/")) return false;
-	return includeApiClients ? /(?:Api|ApiClient)\.ts$/.test(norm) : /Api\.ts$/.test(norm);
+	return includeApiClients ? /(?:Api|ApiClient|Client)\.ts$/.test(norm) : /Api\.ts$/.test(norm);
 }
 
 const hasMod = (node, kind) => Boolean(node.modifiers?.some((m) => m.kind === kind));
