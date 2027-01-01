@@ -5,6 +5,7 @@
  */
 
 import React, { createContext, useContext } from "react";
+import { ruRuClinical } from "../../../i18n/dictionaries/ru-RU/clinical";
 import { isLowSpecFilterDisabled } from "../chart/types/toothNumberConstants";
 import { TOOTH_NATURAL_PALETTE, type GradientStopSpec } from "./toothNaturalPalette";
 import { ToothAnteriorShaders } from "./ToothAnteriorShaders";
@@ -40,6 +41,27 @@ export function useOdontogramIdPrefix(explicit?: string): string {
 
 export function scopeOdontogramId(prefix: string, id: string): string {
 	return prefix ? `${prefix}-${id}` : id;
+}
+
+export function resolveToothAnatomicalAriaLabel(
+	t: (
+		key: "clinical.toothAnatomicalAriaLabel" | "clinical.toothPediatricAnatomicalAriaLabel",
+		params: { toothLabel: string },
+	) => string,
+	displayToothLabel: string,
+	isPediatric = false,
+): string {
+	const key = isPediatric
+		? "clinical.toothPediatricAnatomicalAriaLabel"
+		: "clinical.toothAnatomicalAriaLabel";
+	const translated = t(key, { toothLabel: displayToothLabel });
+	if (translated !== key) {
+		return translated;
+	}
+	const fallbackTemplate = isPediatric
+		? ruRuClinical.toothPediatricAnatomicalAriaLabel
+		: ruRuClinical.toothAnatomicalAriaLabel;
+	return fallbackTemplate.replace("{toothLabel}", displayToothLabel);
 }
 
 function renderStops(stops: readonly GradientStopSpec[]): React.ReactNode {

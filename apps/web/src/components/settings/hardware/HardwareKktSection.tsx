@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import { KktLanPrinterService } from "../../../services/hardware/kktLanPrinter.js";
 import { KktHeaderAndMode } from "./kkt/KktHeaderAndMode.js";
 import { KktConfigForm } from "./kkt/KktConfigForm.js";
@@ -6,9 +7,15 @@ import { KktActionToolbar } from "./kkt/KktActionToolbar.js";
 import { KktHealthCard } from "./kkt/KktHealthCard.js";
 import { KktReceiptFeedbackCard } from "./kkt/KktReceiptFeedbackCard.js";
 import { CloudKktSection } from "./kkt/CloudKktSection.js";
+import type { TestReceiptResult } from "./kkt/kktTypes.js";
 import { useKktActions } from "./kkt/useKktActions.js";
 
-export function HardwareKktSection() {
+export interface HardwareKktSectionProps {
+	readonly initialLastReceipt?: TestReceiptResult | null | undefined;
+}
+
+export function HardwareKktSection({ initialLastReceipt = null }: HardwareKktSectionProps = {}) {
+	const { currencyCode, staffUiLocale } = useClinicLocale();
 	const currentCfg = KktLanPrinterService.getConfig();
 
 	const [protocol, setProtocol] = useState<"atol" | "shtrih">(currentCfg.protocol);
@@ -26,6 +33,7 @@ export function HardwareKktSection() {
 		port,
 		cashier,
 		isEmulatorMode,
+		initialLastReceipt,
 	});
 
 	return (
@@ -60,7 +68,11 @@ export function HardwareKktSection() {
 				onResetCircuitBreaker={actions.handleResetCircuitBreaker}
 			/>
 			<KktHealthCard healthStatus={actions.healthStatus} />
-			<KktReceiptFeedbackCard lastReceipt={actions.lastReceipt} />
+			<KktReceiptFeedbackCard
+				lastReceipt={actions.lastReceipt}
+				currencyCode={currencyCode}
+				locale={staffUiLocale}
+			/>
 			<CloudKktSection cashierName={cashier} />
 		</div>
 	);

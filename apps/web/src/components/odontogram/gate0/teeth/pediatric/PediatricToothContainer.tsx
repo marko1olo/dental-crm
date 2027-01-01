@@ -4,7 +4,9 @@ import { DEFAULT_TOOTH46_LAYERS } from "../../tooth46Types";
 import { Tooth46ShaderDefs } from "../../Tooth46ShaderDefs";
 import { ToothStatusBadge } from "../../ToothStatusBadge";
 import { getCrownFill } from "../../Tooth46CrownMaps";
+import { useClinicLocale } from "../../../../../i18n/ClinicLocaleContext";
 import {
+	resolveToothAnatomicalAriaLabel,
 	scopeOdontogramId,
 	ToothNumberContext,
 	useOdontogramIdPrefix,
@@ -60,6 +62,7 @@ export const PediatricToothContainer: React.FC<
 	isFlipped: isFlippedProp,
 	onClick,
 }) => {
+	const { t, formatTooth } = useClinicLocale();
 	const a = { ...DEFAULT_TOOTH46_LAYERS, ...layers };
 	if (showBadge === false) a.showBadge = false;
 
@@ -110,7 +113,7 @@ export const PediatricToothContainer: React.FC<
 				height={baseHeight * zoom}
 				{...(className ? { className } : {})}
 				style={{ display: "block", overflow: "visible", cursor: onClick ? "pointer" : "default", ...(style ?? {}) }}
-				aria-label={`Молочный анатомический зуб ${num}`}
+				aria-label={resolveToothAnatomicalAriaLabel(t, formatTooth(num), true)}
 				role="img"
 				onClick={onClick}
 			>

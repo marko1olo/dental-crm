@@ -55,6 +55,12 @@ export interface ImplantBillingSummary {
 }
 
 const IMPLANT_PLACEMENT_SERVICE_CODES = ["A16.07.054", "A16.07.054.001"] as const;
+const CROSS_VISIT_DEDUP_INVOICE_STATUSES = new Set([
+	"paid",
+	"paid_warranty",
+	"issued",
+	"partially_paid",
+]);
 
 const IMPLANT_DUPLICATE_BILLING_SKIPPED_MESSAGE =
 	"Повторное начисление за имплантацию этого зуба пропущено: позиция уже добавлена в счёт.";
@@ -395,7 +401,7 @@ export async function linkBillingAndOdontogramBatch(
 		}
 
 		// Дедупликация повторного биллинга имплантации того же зуба по семейству A16.07.054 / A16.07.054.001
-		// (включая уже оплаченные счета для того же имплантата/зуба).
+		// (включая открытые неоплаченные/частично оплаченные и уже оплаченные счета на других визитах).
 		const dupCandidates = await tx
 			.select({
 				patientId: patientInvoices.patientId,
@@ -497,7 +503,7 @@ export async function linkBillingAndOdontogramBatch(
 					(targetExistingInvoice && row.invoiceIdOrKey === targetExistingInvoice.id) ||
 					(Boolean(input.visitId) && row.visitId === input.visitId) ||
 					(!input.visitId && !input.invoiceId) ||
-					row.status === "paid",
+					CROSS_VISIT_DEDUP_INVOICE_STATUSES.has(row.status),
 			);
 
 			let linkedInvoiceIdOrKey: string | null = null;

@@ -9,7 +9,8 @@ import { Tooth11RestorationOverlay } from "./Tooth11RestorationOverlay";
 import { Tooth11PeriapicalArea } from "./Tooth11PeriapicalArea";
 import { ToothStatusBadge } from "../../ToothStatusBadge";
 import { ToothUpperSurgeryOverlay } from "../../ToothUpperSurgeryOverlay";
-import { ToothNumberContext } from "../../OdontogramSharedDefsContext";
+import { useClinicLocale } from "../../../../../i18n/ClinicLocaleContext";
+import { resolveToothAnatomicalAriaLabel, ToothNumberContext } from "../../OdontogramSharedDefsContext";
 import { TOOTH11_GEOMETRY } from "./tooth11GeometryConstants";
 import { DEFAULT_TOOTH46_LAYERS, type Tooth46ContainerProps } from "../../tooth46Types";
 
@@ -36,6 +37,7 @@ export const Tooth11Container: React.FC<Tooth11ContainerProps> = ({
 	toothNumber = 11,
 	isFlipped: isFlippedProp,
 }) => {
+	const { t, formatTooth } = useClinicLocale();
 	const a = { ...DEFAULT_TOOTH46_LAYERS, ...layers };
 	if (showBadge === false) a.showBadge = false;
 	const num = toothNumber ?? 11;
@@ -57,7 +59,7 @@ export const Tooth11Container: React.FC<Tooth11ContainerProps> = ({
 				height={baseHeight * zoom}
 				{...(className ? { className } : {})}
 				style={{ display: "block", overflow: "visible", ...(style ?? {}) }}
-				aria-label={`Анатомический верхний центральный резец ${num}`}
+				aria-label={resolveToothAnatomicalAriaLabel(t, formatTooth(num))}
 				role="img"
 			>
 				<Tooth11ShaderDefs toothNumber={num} />

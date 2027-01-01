@@ -12,6 +12,7 @@ interface KktOptions {
 	port: number;
 	cashier: string;
 	isEmulatorMode: boolean;
+	initialLastReceipt?: TestReceiptResult | null | undefined;
 }
 
 export interface KktPrintFeedbackOutcome {
@@ -57,14 +58,21 @@ export function buildLiveKktPrintFeedback(
 	};
 }
 
-export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }: KktOptions) {
+export function useKktActions({
+	protocol,
+	host,
+	port,
+	cashier,
+	isEmulatorMode,
+	initialLastReceipt = null,
+}: KktOptions) {
 	const [healthStatus, setHealthStatus] = useState<KktDeviceHealthStatus | null>(null);
 	const [isChecking, setIsChecking] = useState(false);
 	const [isPrinting, setIsPrinting] = useState(false);
 	const [circuitTelemetry, setCircuitTelemetry] = useState<CircuitBreakerTelemetry>(() =>
 		KktLanPrinterService.getCircuitBreakerTelemetry(),
 	);
-	const [lastReceipt, setLastReceipt] = useState<TestReceiptResult | null>(null);
+	const [lastReceipt, setLastReceipt] = useState<TestReceiptResult | null>(initialLastReceipt);
 
 	const handleSaveConfig = () => {
 		KktLanPrinterService.setConfig({ protocol, host, port: Number(port), cashierFullName: cashier });

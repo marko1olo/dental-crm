@@ -3,6 +3,8 @@ export const arAeClinical = {
 	odontogramTitle: "مخطط الأسنان",
 	toothLabel: "السن {toothLabel}",
 	tooth3dAriaLabel: "سن تشريحي ثلاثي الأبعاد \u2066{toothLabel}\u2069",
+	toothAnatomicalAriaLabel: "سن تشريحي \u2066{toothLabel}\u2069",
+	toothPediatricAnatomicalAriaLabel: "سن لبني تشريحي \u2066{toothLabel}\u2069",
 	notationFdi: "FDI \u2066(11–85)\u2069",
 	notationUniversal: "Universal \u2066(#1–32)\u2069",
 	notationPalmer: "Palmer \u2066(UR1–LL8)\u2069",

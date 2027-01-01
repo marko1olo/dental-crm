@@ -53,6 +53,8 @@ const PATIENT_OVERDRAFT = fixtureUuid(NS, 13);
 const PATIENT_DUP_TEETH = fixtureUuid(NS, 14);
 const PATIENT_CONCURRENT = fixtureUuid(NS, 15);
 const PATIENT_SQL = fixtureUuid(NS, 16);
+const PATIENT_OPEN_DEDUP = fixtureUuid(NS, 17);
+const PATIENT_CONC_CROSS = fixtureUuid(NS, 18);
 
 const VISIT_OLD = fixtureUuid(NS, 20);
 const VISIT_NEW = fixtureUuid(NS, 21);
@@ -62,6 +64,10 @@ const VISIT_OVERDRAFT = fixtureUuid(NS, 24);
 const VISIT_CONC_A = fixtureUuid(NS, 25);
 const VISIT_CONC_B = fixtureUuid(NS, 26);
 const VISIT_SQL = fixtureUuid(NS, 27);
+const VISIT_OPEN_A = fixtureUuid(NS, 28);
+const VISIT_OPEN_B = fixtureUuid(NS, 29);
+const VISIT_CROSS_A = fixtureUuid(NS, 30);
+const VISIT_CROSS_B = fixtureUuid(NS, 31);
 
 const SKU_HIGH = fixtureUuid(NS, 40);
 const SKU_LOW = fixtureUuid(NS, 39);
@@ -135,6 +141,8 @@ describe("Batch454 — All-on-4 Batch SQL, FEFO Multi-Lot, Paid Dedup & Concurre
 				{ id: PATIENT_DUP_TEETH, organizationId: ORG_ID, fullName: "Пациент Дубль Зубов" },
 				{ id: PATIENT_CONCURRENT, organizationId: ORG_ID, fullName: "Пациент Конкурентные Батчи" },
 				{ id: PATIENT_SQL, organizationId: ORG_ID, fullName: "Пациент SQL Бюджет" },
+				{ id: PATIENT_OPEN_DEDUP, organizationId: ORG_ID, fullName: "Пациент Открытые Счета Дедуп" },
+				{ id: PATIENT_CONC_CROSS, organizationId: ORG_ID, fullName: "Пациент Кросс-Визит Гонка" },
 			]);
 			await tx.insert(visits).values([
 				{ id: VISIT_OLD, organizationId: ORG_ID, patientId: PATIENT_PAID_DEDUP, status: "signed", revision: 1 },
@@ -145,6 +153,10 @@ describe("Batch454 — All-on-4 Batch SQL, FEFO Multi-Lot, Paid Dedup & Concurre
 				{ id: VISIT_CONC_A, organizationId: ORG_ID, patientId: PATIENT_CONCURRENT, status: "draft", revision: 1 },
 				{ id: VISIT_CONC_B, organizationId: ORG_ID, patientId: PATIENT_CONCURRENT, status: "draft", revision: 1 },
 				{ id: VISIT_SQL, organizationId: ORG_ID, patientId: PATIENT_SQL, status: "draft", revision: 1 },
+				{ id: VISIT_OPEN_A, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, status: "signed", revision: 1 },
+				{ id: VISIT_OPEN_B, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, status: "draft", revision: 1 },
+				{ id: VISIT_CROSS_A, organizationId: ORG_ID, patientId: PATIENT_CONC_CROSS, status: "draft", revision: 1 },
+				{ id: VISIT_CROSS_B, organizationId: ORG_ID, patientId: PATIENT_CONC_CROSS, status: "draft", revision: 1 },
 			]);
 			await tx.insert(inventoryItems).values([
 				{
@@ -703,5 +715,115 @@ describe("Batch454 — All-on-4 Batch SQL, FEFO Multi-Lot, Paid Dedup & Concurre
 			billingRun.sqlCount <= 13,
 			`Expected <= 13 total PG queries (3 TX + 10 domain), got ${billingRun.sqlCount}`,
 		);
+	});
+
+	test("8. Open issued/partially_paid invoices block cross-visit duplicate implant billing while cancelled/voided do not", async () => {
+		const issuedInvId = fixtureUuid(NS, 70);
+		const partialInvId = fixtureUuid(NS, 71);
+		const cancelledInvId = fixtureUuid(NS, 72);
+		const voidedInvId = fixtureUuid(NS, 73);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const now = new Date();
+			await tx.insert(patientInvoices).values([
+				{ id: issuedInvId, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, visitId: VISIT_OPEN_A, totalPriceKopecks: 4_200_000n, status: "issued", issuedAt: now },
+				{ id: partialInvId, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, visitId: VISIT_OPEN_A, totalPriceKopecks: 4_200_000n, status: "partially_paid", issuedAt: now },
+				{ id: cancelledInvId, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, visitId: VISIT_OPEN_A, totalPriceKopecks: 4_200_000n, status: "cancelled", issuedAt: now },
+				{ id: voidedInvId, organizationId: ORG_ID, patientId: PATIENT_OPEN_DEDUP, visitId: VISIT_OPEN_A, totalPriceKopecks: 4_200_000n, status: "voided", issuedAt: now },
+			]);
+			await tx.insert(invoiceItems).values([
+				{ organizationId: ORG_ID, invoiceId: issuedInvId, priceListItemId: CAT_IMPLANT_ID, name: "Имплант #14", quantity: "1", unitPriceKopecks: 4_200_000n, discountPercent: "0", totalPriceKopecks: 4_200_000n, serviceCode: "A16.07.054", toothCode: "14" },
+				{ organizationId: ORG_ID, invoiceId: partialInvId, priceListItemId: CAT_IMPLANT_ID, name: "Имплант #15", quantity: "1", unitPriceKopecks: 4_200_000n, discountPercent: "0", totalPriceKopecks: 4_200_000n, serviceCode: "A16.07.054.001", toothCode: "15" },
+				{ organizationId: ORG_ID, invoiceId: cancelledInvId, priceListItemId: CAT_IMPLANT_ID, name: "Имплант #16", quantity: "1", unitPriceKopecks: 4_200_000n, discountPercent: "0", totalPriceKopecks: 4_200_000n, serviceCode: "A16.07.054", toothCode: "16" },
+				{ organizationId: ORG_ID, invoiceId: voidedInvId, priceListItemId: CAT_IMPLANT_ID, name: "Имплант #17", quantity: "1", unitPriceKopecks: 4_200_000n, discountPercent: "0", totalPriceKopecks: 4_200_000n, serviceCode: "A16.07.054.001", toothCode: "17" },
+			]);
+		});
+
+		const summaries = await withTenantWriteCtx(ORG_ID, (tx) =>
+			linkBillingAndOdontogramBatch(
+				tx,
+				ORG_ID,
+				[14, 15, 16, 17, 24].map((toothNumberFdi) => ({
+					input: makeSpec({ patientId: PATIENT_OPEN_DEDUP, visitId: VISIT_OPEN_B, toothNumberFdi }),
+					implantCost: 900_000n,
+					consumablesCost: 0n,
+					effectiveLot: `LOT-OPEN-${toothNumberFdi}`,
+					isqMean: 74,
+					protocol: "one_stage",
+				})),
+				DOCTOR_ID,
+				{ shareNewInvoiceAcrossBatch: true },
+			),
+		);
+
+		assert.equal(summaries[0]?.duplicateBillingSkipped, true, "issued on another visit must block duplicate");
+		assert.equal(summaries[0]?.invoiceCreated, false);
+		assert.equal(summaries[0]?.invoiceId, issuedInvId);
+
+		assert.equal(summaries[1]?.duplicateBillingSkipped, true, "partially_paid on another visit must block duplicate");
+		assert.equal(summaries[1]?.invoiceCreated, false);
+		assert.equal(summaries[1]?.invoiceId, partialInvId);
+
+		assert.equal(summaries[2]?.duplicateBillingSkipped, undefined, "cancelled invoice must allow re-billing");
+		assert.notEqual(summaries[2]?.invoiceId, cancelledInvId);
+		assert.equal(summaries[3]?.duplicateBillingSkipped, undefined, "voided invoice must allow re-billing");
+		assert.notEqual(summaries[3]?.invoiceId, voidedInvId);
+		assert.equal(summaries[4]?.duplicateBillingSkipped, undefined, "sibling tooth must be billed");
+		assert.equal(summaries[2]?.invoiceId, summaries[4]?.invoiceId);
+
+		await withTenantReadCtx(ORG_ID, async (tx) => {
+			const newInvId = summaries[4]?.invoiceId;
+			assert.ok(newInvId);
+			const [newInv] = await tx.select().from(patientInvoices).where(eq(patientInvoices.id, newInvId));
+			assert.equal(newInv?.totalPriceKopecks, 12_600_000n);
+		});
+
+		const [resCrossA, resCrossB] = await Promise.all([
+			withTenantWriteCtx(ORG_ID, (tx) =>
+				linkBillingAndOdontogramBatch(
+					tx,
+					ORG_ID,
+					[11, 21].map((toothNumberFdi) => ({
+						input: makeSpec({ patientId: PATIENT_CONC_CROSS, visitId: VISIT_CROSS_A, toothNumberFdi }),
+						implantCost: 900_000n,
+						consumablesCost: 0n,
+						effectiveLot: "LOT-CROSS-A",
+						isqMean: 74,
+						protocol: "one_stage",
+					})),
+					DOCTOR_ID,
+					{ shareNewInvoiceAcrossBatch: true },
+				),
+			),
+			withTenantWriteCtx(ORG_ID, (tx) =>
+				linkBillingAndOdontogramBatch(
+					tx,
+					ORG_ID,
+					[21, 11].map((toothNumberFdi) => ({
+						input: makeSpec({ patientId: PATIENT_CONC_CROSS, visitId: VISIT_CROSS_B, toothNumberFdi }),
+						implantCost: 900_000n,
+						consumablesCost: 0n,
+						effectiveLot: "LOT-CROSS-B",
+						isqMean: 74,
+						protocol: "one_stage",
+					})),
+					DOCTOR_ID,
+					{ shareNewInvoiceAcrossBatch: true },
+				),
+			),
+		]);
+
+		const billedCross = [...resCrossA, ...resCrossB].filter((s) => !s.duplicateBillingSkipped).length;
+		const skippedCross = [...resCrossA, ...resCrossB].filter((s) => s.duplicateBillingSkipped === true).length;
+		assert.equal(billedCross, 2);
+		assert.equal(skippedCross, 2);
+		await withTenantReadCtx(ORG_ID, async (tx) => {
+			const rows = await tx
+				.select({ id: invoiceItems.id })
+				.from(invoiceItems)
+				.innerJoin(patientInvoices, eq(patientInvoices.id, invoiceItems.invoiceId))
+				.where(and(eq(invoiceItems.organizationId, ORG_ID), eq(patientInvoices.patientId, PATIENT_CONC_CROSS)));
+			assert.equal(rows.length, 2, "Cross-visit concurrent batches must never double-bill same teeth");
+		});
 	});
 });

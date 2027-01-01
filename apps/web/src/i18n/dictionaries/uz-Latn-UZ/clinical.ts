@@ -3,6 +3,8 @@ export const uzLatnUzClinical = {
 	odontogramTitle: "Tish formulasi",
 	toothLabel: "Tish {toothLabel}",
 	tooth3dAriaLabel: "3D anatomik tish {toothLabel}",
+	toothAnatomicalAriaLabel: "Anatomik tish {toothLabel}",
+	toothPediatricAnatomicalAriaLabel: "Anatomik sut tish {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",

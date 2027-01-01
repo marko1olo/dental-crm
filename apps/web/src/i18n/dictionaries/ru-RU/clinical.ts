@@ -3,6 +3,8 @@ export const ruRuClinical = {
 	odontogramTitle: "Зубная формула",
 	toothLabel: "Зуб {toothLabel}",
 	tooth3dAriaLabel: "3D анатомический зуб {toothLabel}",
+	toothAnatomicalAriaLabel: "Анатомический зуб {toothLabel}",
+	toothPediatricAnatomicalAriaLabel: "Молочный анатомический зуб {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",

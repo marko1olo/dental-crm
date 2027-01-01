@@ -12,7 +12,8 @@ import { Tooth46Roots } from "./Tooth46Roots";
 import { Tooth46ShaderDefs } from "../../Tooth46ShaderDefs";
 import { ToothStatusBadge } from "../../ToothStatusBadge";
 import { Tooth46SurgeryOverlay } from "../../Tooth46SurgeryOverlay";
-import { ToothNumberContext } from "../../OdontogramSharedDefsContext";
+import { useClinicLocale } from "../../../../../i18n/ClinicLocaleContext";
+import { resolveToothAnatomicalAriaLabel, ToothNumberContext } from "../../OdontogramSharedDefsContext";
 import { TOOTH46_GEOMETRY } from "./tooth46GeometryConstants";
 import { DEFAULT_TOOTH46_LAYERS } from "../../tooth46Types";
 
@@ -23,6 +24,7 @@ export const Tooth46Container: React.FC<Tooth46ContainerProps> = ({
 	presetId, className, style, badgeRadius, badgeCy, showBadge = true,
 	toothNumber, isFlipped: isFlippedProp,
 }) => {
+	const { t, formatTooth } = useClinicLocale();
 	const a = { ...DEFAULT_TOOTH46_LAYERS, ...layers };
 	if (showBadge === false) a.showBadge = false;
 	const num = toothNumber ?? 46;
@@ -45,7 +47,7 @@ export const Tooth46Container: React.FC<Tooth46ContainerProps> = ({
 				viewBox={viewBox} width={100 * zoom} height={baseHeight * zoom}
 				{...(className ? { className } : {})}
 				style={{ display: "block", overflow: "visible", ...(style ?? {}) }}
-				aria-label={`Анатомический зуб ${num}`} role="img"
+				aria-label={resolveToothAnatomicalAriaLabel(t, formatTooth(num))} role="img"
 			>
 				<Tooth46ShaderDefs toothNumber={num} />
 				<g transform={isFlipped ? "translate(100, 0) scale(-1, 1)" : undefined}>

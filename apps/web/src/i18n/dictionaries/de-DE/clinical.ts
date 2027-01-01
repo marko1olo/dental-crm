@@ -3,6 +3,8 @@ export const deDeClinical = {
 	odontogramTitle: "Zahnschema",
 	toothLabel: "Zahn {toothLabel}",
 	tooth3dAriaLabel: "Anatomischer 3D-Zahn {toothLabel}",
+	toothAnatomicalAriaLabel: "Anatomischer Zahn {toothLabel}",
+	toothPediatricAnatomicalAriaLabel: "Anatomischer Milchzahn {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",
