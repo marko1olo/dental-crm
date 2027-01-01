@@ -215,6 +215,7 @@ describe("08X Зона #1 + #2 (PG18 6Г): приглашения сотрудн
 				await tx.execute(sql`DELETE FROM staff_sessions WHERE organization_id = ${dynOrgId}::uuid`);
 				await tx.execute(sql`DELETE FROM cash_boxes WHERE organization_id = ${dynOrgId}::uuid`);
 				await tx.execute(sql`DELETE FROM chairs WHERE organization_id = ${dynOrgId}::uuid`);
+				await tx.execute(sql`DELETE FROM sync_tombstones WHERE organization_id = ${dynOrgId}::uuid`);
 				await tx.execute(sql`DELETE FROM clinics WHERE organization_id = ${dynOrgId}::uuid`);
 				// audit_events — append-only без права DELETE у app-роли;
 				// удаляем users/organizations только если на них нет ссылок из audit_events.

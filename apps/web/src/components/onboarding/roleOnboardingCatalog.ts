@@ -57,7 +57,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 	solo_doctor: {
 		key: "solo_doctor",
 		roleLabel: "Соло-врач",
-		headline: "Освоение программы для частного кабинета",
+		headline: "Быстрый старт: частный кабинет",
 		steps: [
 			{
 				id: "solo_schedule",
@@ -71,8 +71,8 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 			{
 				id: "solo_quick_booking",
-				title: "Быстрая запись и Cito",
-				description: "Нажмите на свободное время для записи нового пациента или добавьте срочный приём Cito в окно.",
+				title: "Быстрая запись и срочный приём",
+				description: "Нажмите на свободное время для записи нового пациента или добавьте срочный приём в окно.",
 				targetView: "schedule",
 				targetSelector: '[data-testid="schedule-new-appointment-btn"], [data-testid="schedule-view"], main',
 				beaconText: "Нажмите на свободный слот или кнопку новой записи, чтобы записать пациента за 5 секунд.",
@@ -91,7 +91,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "solo_odontogram",
 				title: "Формула зубов и молочный прикус",
-				description: "Выделяйте зубы по одному или группой, отмечайте поверхности MODBL и переключайте детский прикус.",
+				description: "Выделяйте зубы по одному или группой, отмечайте поверхности зуба и переключайте детский прикус.",
 				hotkey: "1..8",
 				targetView: "visit",
 				targetSelector: '[data-testid="odontogram-section"], [data-testid="visit-workspace"], main',
@@ -111,7 +111,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "solo_imaging",
 				title: "Снимки, КЛКТ и очередь",
-				description: "Открывайте рентген и срезы в тёмном просмотрщике Darkroom, а спорные снимки привязывайте из очереди.",
+				description: "Открывайте рентген и срезы в тёмном режиме просмотра снимков, а спорные снимки привязывайте из очереди.",
 				hotkey: "F7",
 				targetView: "imaging",
 				targetSelector: '[data-testid="imaging-workspace"], main',
@@ -121,7 +121,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "solo_cashbox",
 				title: "Касса, сплит и вычет 13%",
-				description: "Принимайте оплату наличными, картой, СБП или депозитом без ИНН физлица, оформляйте возврат и справку 13%.",
+				description: "Принимайте оплату наличными, картой, СБП или депозитом, оформляйте возврат и справку 13%.",
 				hotkey: "F9",
 				targetView: "finance",
 				targetSelector: '[data-testid="finance-workspace"], main',
@@ -189,11 +189,11 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "doctor_imaging",
 				title: "Снимки, КЛКТ и линейка",
-				description: "Откройте 3D-срезы и панораму в Darkroom, измерьте высоту кости до канала и привяжите снимок к зубу.",
+				description: "Откройте 3D-срезы и панораму в тёмном режиме просмотра снимков, измерьте высоту кости до канала и привяжите снимок к зубу.",
 				hotkey: "F7",
 				targetView: "imaging",
 				targetSelector: '[data-testid="imaging-workspace"], main',
-				beaconText: "Откройте снимок в тёмном просмотрщике и сохраните замеры кости в истории визита.",
+				beaconText: "Откройте снимок в тёмном режиме просмотра и сохраните замеры кости в истории визита.",
 				articleId: "imaging_cbct",
 			},
 			{
@@ -235,7 +235,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 			{
 				id: "admin_cito_confirm",
-				title: "Срочный Cito и подтверждения",
+				title: "Срочный приём и подтверждения",
 				description: "Добавляйте пациентов с острой болью в ближайшее окно и отмечайте подтверждённые визиты.",
 				targetView: "schedule",
 				targetSelector: '[data-testid="schedule-view"], main',
@@ -254,8 +254,8 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 			{
 				id: "admin_cashbox_split",
-				title: "Сплит-оплата без ИНН физлиц",
-				description: "Разделяйте чек между наличными, картой, СБП и депозитом по F9 — ИНН у физлица не требуется.",
+				title: "Сплит-оплата в кассе",
+				description: "Разделяйте чек между наличными, картой, СБП и депозитом по F9 — для обычного пациента налоговый номер не нужен.",
 				hotkey: "F9",
 				targetView: "finance",
 				targetSelector: '[data-testid="finance-workspace"], main',
@@ -354,7 +354,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 		steps: [
 			{
 				id: "owner_pricelist_team",
-				title: "Прайс-лист, кресла и команда",
+				title: "Прейскурант, кресла и команда",
 				description: "Загрузите актуальный прейскурант и добавьте врачей. После этого можно сразу записывать пациентов и считать смету.",
 				targetView: "settings",
 				targetSubTab: "prices",
@@ -365,7 +365,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_rbac_roles",
 				title: "Права доступа по ролям",
-				description: "Настройте роли и права сотрудников: закройте финансовую сводку от ролей, которым она не нужна в работе.",
+				description: "Настройте роли и права сотрудников: закройте финансовую сводку от сотрудников, которым она не нужна в работе.",
 				targetView: "settings",
 				targetSubTab: "staff",
 				targetSelector: '[data-testid="settings-workspace"], main',
@@ -700,7 +700,7 @@ export function resolveOnboardingRoleKey(
 		return "solo_doctor";
 	}
 	if (
-		(normalizedMode === "solo_doctor" || normalizedMode === "one_chair") &&
+		normalizedMode === "solo_doctor" &&
 		(normalizedRole === "doctor" || normalizedRole === "owner")
 	) {
 		return "solo_doctor";

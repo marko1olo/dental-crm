@@ -36,7 +36,7 @@ export function ConsentPackageBatchBanner({
 					</div>
 					<div>
 						<div className="vct-package-title">
-							Требуется оформить {formatConsentsCount(unsignedRequiredItems.length)} для сегодняшнего приёма
+							Нужно оформить {formatConsentsCount(unsignedRequiredItems.length)} к сегодняшнему приёму
 						</div>
 						<div className="vct-package-desc">
 							Клинические манипуляции по плану приёма:{" "}
@@ -76,7 +76,7 @@ export function ConsentPackageBatchBanner({
 						title="Открыть каталог согласий на лечение (печать бланков или подпись на экране при наличии планшета)"
 						leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<span>Бланки / Экран</span>
+						<span>Открыть согласия</span>
 					</DenteButton>
 				</div>
 			</div>

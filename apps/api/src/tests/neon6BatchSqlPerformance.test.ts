@@ -872,7 +872,8 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 		);
 		assert.ok(monthRun.result.workingDaysCount >= 20);
 		assert.equal(monthRun.result.insertedPsoCount, 0);
-		assert.equal(monthRun.result.insertedSterilCount, monthRun.result.workingDaysCount * 2);
+		// Batch483 (29e1e6f7be) dropped phantom 09:30/14:30 double defaults: without clinic templates, generate 1 blank draft row/working day.
+		assert.equal(monthRun.result.insertedSterilCount, monthRun.result.workingDaysCount);
 		t.diagnostic(`executeMonthAutofillTransaction (month): ${monthRun.sqlCount} total PG queries in ${monthRun.durationMs}ms`);
 		assert.ok(
 			monthRun.sqlCount >= 3 && monthRun.sqlCount <= 12,

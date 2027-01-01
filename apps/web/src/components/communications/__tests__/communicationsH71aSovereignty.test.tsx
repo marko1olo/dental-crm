@@ -223,21 +223,36 @@ describe("H-71A ZG-NEON-06: Communications Tab Sync, Unified Empty State & Cross
 		assert.ok(html.includes("Карта пациента: Смирнов Иван"));
 	});
 
-	it("5. CopilotSettingsModal renders 3 clinical tabs with zero dev-jargon from stop-list and unlocked Save CTA", () => {
-		const html = renderToStaticMarkup(
+	it("5. CopilotSettingsModal hides desktop folder on web and renders 3 clinical tabs in desktop_native with zero dev-jargon and unlocked Save CTA", () => {
+		const jargonRe =
+			/\b(?:ReAct|BiDi|LLM|RAG|API|WebSocket|indexeddb|UUID|endpoint|relay|manifest|fallback|BYOK|Token Budget|CoT)\b|Температура|DICOM Dropzone|Матрица возможностей|Офлайн 100%|Турбо|1 клик|<50мс|<300мс|идемпотентност|копеечная точность/i;
+		const webHtml = renderToStaticMarkup(
 			React.createElement(CopilotSettingsModal, {
 				isOpen: true,
 				embedded: true,
 				onClose: () => {},
 			}),
 		);
-		const jargonRe =
-			/\b(?:ReAct|BiDi|LLM|RAG|API|WebSocket|indexeddb|UUID|endpoint|relay|manifest|fallback|BYOK|Token Budget|CoT)\b|Температура|DICOM Dropzone|Матрица возможностей|Офлайн 100%|Турбо|1 клик|<50мс|<300мс|идемпотентност|копеечная точность/i;
-		assert.equal(jargonRe.test(html), false, `Dev jargon leaked into CopilotSettingsModal: ${html.match(jargonRe)?.[0]}`);
-		assert.ok(html.includes("Стиль и ответы"));
-		assert.ok(html.includes("Голос и микрофон"));
-		assert.ok(html.includes("Папка КЛКТ на ПК"));
-		assert.ok(html.includes("Сохранить настройки"));
+		assert.equal(jargonRe.test(webHtml), false, `Dev jargon leaked into CopilotSettingsModal (web): ${webHtml.match(jargonRe)?.[0]}`);
+		assert.ok(webHtml.includes("Стиль и ответы"));
+		assert.ok(webHtml.includes("Голос и микрофон"));
+		assert.equal(webHtml.includes("Папка КЛКТ на ПК"), false, "Web mode must hide desktop-only radiology folder tab");
+		assert.ok(webHtml.includes("Сохранить настройки"));
+
+		const desktopHtml = renderToStaticMarkup(
+			React.createElement(CopilotSettingsModal, {
+				isOpen: true,
+				embedded: true,
+				runtimeModeOverride: "desktop_native",
+				onClose: () => {},
+			}),
+		);
+		assert.equal(jargonRe.test(desktopHtml), false, `Dev jargon leaked into CopilotSettingsModal (desktop): ${desktopHtml.match(jargonRe)?.[0]}`);
+		assert.ok(desktopHtml.includes("Стиль и ответы"));
+		assert.ok(desktopHtml.includes("Голос и микрофон"));
+		assert.ok(desktopHtml.includes("Папка КЛКТ на ПК"));
+		assert.ok(desktopHtml.includes("Сохранить настройки"));
+		assert.equal(/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(desktopHtml.replace(/class="[^"]*"/g, "")), false);
 	});
 
 	it("6. CopilotSettingsModelRouting and VoicePrivacyTab show honest 429/unavailable statuses without lying about offline autonomy", () => {

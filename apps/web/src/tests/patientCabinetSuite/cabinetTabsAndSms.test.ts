@@ -162,7 +162,7 @@ describe("Patient Personal Portal - OverviewTab Dynamic Calendars & Family Pool"
 
 		assert.ok(html.includes("data-testid=\"pc-family-pool-pill\""), "Should render family pool pill");
 		assert.ok(html.includes("Семейный счёт (4 чел.)"), "Should include family members count");
-		assert.ok(html.includes("45\u00A0000 ₽"), "Should include family balance");
+		assert.ok(html.includes("45\u00A0000\u00A0₽"), "Should include family balance with Intl NBSP");
 		assert.ok(html.includes("12\u00A0000 бонусов"), "Should include family bonus pool");
 	});
 

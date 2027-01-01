@@ -233,7 +233,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 									isDone
 										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"
 										: isActiveStep
-											? "bg-[var(--paper-soft)] border border-[var(--primary)]/40"
+											? "bg-[var(--paper-soft)] border border-[var(--primary)]"
 											: "bg-[var(--paper-soft)] border border-transparent",
 								].join(" ")}
 							>

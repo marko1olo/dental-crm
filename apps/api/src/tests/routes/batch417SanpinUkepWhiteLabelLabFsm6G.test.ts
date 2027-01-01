@@ -264,9 +264,10 @@ describe("Batch417: SanPiN Draft/Dedup + UKЭП + White-label SMS + Lab FSM/Rema
 		const totalInserted = race1.insertedSterilCount + race2.insertedSterilCount;
 		const workingDays = race1.workingDaysCount;
 		assert.ok(workingDays >= 20);
+		// Batch483 (29e1e6f7be) dropped phantom 09:30/14:30 double defaults: without clinic templates, generate 1 blank draft row/working day.
 		assert.equal(
 			totalInserted,
-			workingDays * 2,
+			workingDays,
 			"Concurrent month autofill must NOT double-insert sterilization logs",
 		);
 		const skippedSum = race1.skippedExistingDaysCount + race2.skippedExistingDaysCount;
@@ -290,7 +291,7 @@ describe("Batch417: SanPiN Draft/Dedup + UKЭП + White-label SMS + Lab FSM/Rema
 				.select()
 				.from(sterilizationLogs)
 				.where(eq(sterilizationLogs.organizationId, ORG_A));
-			assert.equal(rows.length, workingDays * 2);
+			assert.equal(rows.length, workingDays);
 			for (const row of rows) {
 				assert.equal(row.status, "draft", "Month autofill must create draft rows, not fake passed");
 				assert.equal(row.passedIndicator, false);

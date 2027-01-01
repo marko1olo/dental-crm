@@ -884,8 +884,10 @@ describe("ROT-057 Part 1D: Live CRM screen integration (Analytics + A4 Contract/
 		assert.equal(contractHtml.includes("Зуб 26: missing"), false);
 		assert.equal(contractHtml.includes("odontogram-perspective-switcher"), false, "Odontogram UI toggles must stay hidden on printable contract");
 		assert.equal(contractHtml.includes("odontogram-render-mode-switcher"), false);
-		assert.equal(contractHtml.includes("-0 ₽"), false, "Discount zero must render '0 ₽', never '-0 ₽'");
-		assert.ok(contractHtml.includes("0 ₽"));
+		assert.equal(contractHtml.includes("-0 ₽"), false, "Discount zero must render '0\u00a0₽', never '-0 ₽'");
+		assert.equal(contractHtml.includes("-0\u00a0₽"), false, "Discount zero must render '0\u00a0₽', never '-0\u00a0₽'");
+		assert.equal(contractHtml.includes("−0\u00a0₽"), false, "Discount zero must render '0\u00a0₽', never '−0\u00a0₽'");
+		assert.ok(contractHtml.includes("0\u00a0₽"), "Expected typographic NBSP '0\\u00a0₽' from formatMajorDisplayMoney");
 		assert.equal(contractHtml.includes("виз."), false, "Abbreviation 'виз.' must be replaced with formatPlural");
 		assert.ok(contractHtml.includes("~4 визита"));
 		assert.ok(contractHtml.includes("План составлен по клиническим стандартам"));
@@ -919,7 +921,9 @@ describe("ROT-057 Part 1D: Live CRM screen integration (Analytics + A4 Contract/
 		);
 		assert.ok(modalHtml.includes("flex-wrap"), "Header must allow wrapping on mobile/tablet");
 		assert.ok(modalHtml.includes("max-lg:order-3 max-lg:basis-full"), "headerActions must drop to row 2 on <1024px");
-		assert.ok(modalHtml.includes("order-3 max-lg:order-2"), "Close [X] must stay next to title on row 1 on <1024px");
+		const closeBtnMatch = modalHtml.match(/<button[^>]*data-testid="test-responsive-header-close-btn"[^>]*>/);
+		assert.ok(closeBtnMatch, "ResponsiveModalSurface must render header close button");
+		assert.ok(closeBtnMatch[0].includes("order-3") && closeBtnMatch[0].includes("max-lg:order-2"), "Close [X] must stay next to title on row 1 on <1024px");
 
 		const engineHtml = buildTreatmentPlanPrintHtml({
 			clinicName: "Клиника ДЕНТЕ",

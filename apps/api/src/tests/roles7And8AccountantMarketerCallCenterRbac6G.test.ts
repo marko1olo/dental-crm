@@ -1015,22 +1015,19 @@ describe("Package F (Roles 7 & 8): Accountant NDFL/Expenses & Marketer/CallCente
 			assert.equal(postDocRes.statusCode, 403, `${ccRole} POST /api/documents must be 403`);
 		}
 
-		// 4.4 marketer & alias "marketing" -> 403 on clinical ?kind, 403 on clinical :id, 0 clinical docs in list without ?kind, 403 on POST
+		// 4.4 marketer & alias "marketing" -> strict 403 everywhere per batch457 (b267ad9e76) 152-FZ / 323-FZ art. 13
 		for (const mktRole of ["marketer", "marketing"] as const) {
 			const listNoKindRes = await app.inject({
 				method: "GET",
 				url: `/api/documents?patientId=${PATIENT_ID}`,
 				headers: headersFor(mktRole),
 			});
-			assert.equal(listNoKindRes.statusCode, 200);
-			const mktList = documentListResponseSchema.parse(listNoKindRes.json());
-			for (const clin of CLINICAL_DOC_ID_LIST) {
-				assert.equal(
-					mktList.documents.some((d) => d.id === clin.id),
-					false,
-					`${mktRole} list WITHOUT ?kind must never leak ${clin.kind}`,
-				);
-			}
+			assert.equal(listNoKindRes.statusCode, 403, `${mktRole} GET /api/documents (no kind) must be 403`);
+			const listNoKindBody = z
+				.object({ error: z.string(), permission: z.string() })
+				.parse(listNoKindRes.json());
+			assert.equal(listNoKindBody.error, "PermissionDenied");
+			assert.equal(listNoKindBody.permission, "clinical.document.read");
 
 			for (const clin of CLINICAL_DOC_ID_LIST) {
 				const listKindRes = await app.inject({
