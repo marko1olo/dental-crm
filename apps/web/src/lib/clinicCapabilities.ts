@@ -195,16 +195,12 @@ export function hasCapability(
  * объект на каждый рендер перерисовывал бы всех потребителей признаков.
  */
 export function applyClinicModeToFlags<
-	Flags extends { hasMarketingModule: boolean; hasInsuranceCoPay?: boolean },
+	Flags extends { hasMarketingModule: boolean },
 >(flags: Flags, mode: ClinicMode | null | undefined): Flags {
-	let result = flags;
 	if (flags.hasMarketingModule && !hasCapability(mode, "marketingSection")) {
-		result = { ...result, hasMarketingModule: false };
+		return { ...flags, hasMarketingModule: false };
 	}
-	if (mode === "solo_doctor" && result.hasInsuranceCoPay) {
-		result = { ...result, hasInsuranceCoPay: false };
-	}
-	return result;
+	return flags;
 }
 
 /**

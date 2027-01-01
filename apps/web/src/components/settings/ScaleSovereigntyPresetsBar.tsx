@@ -11,15 +11,18 @@
  * Mandate 8e / 8s: Scale Sovereignty (от одного кресла до сети клиник без тупиков).
  */
 
+import { type SovereignScalePresetId } from "@dental/shared";
 import {
 	Building2,
 	CheckCircle2,
 	Flame,
+	Info,
 	Layers,
 	Loader2,
 	Network,
 	Sparkles,
 	User,
+	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -27,13 +30,26 @@ import {
 	CLINIC_PROFILE_ARCHETYPES,
 	CLINIC_PROFILE_FLEXIBILITY_NOTE,
 } from "../../lib/clinicProfileCatalog";
+import { useAppStore } from "../../store/appStore";
+import { useOnboardingStore } from "../../store/onboardingStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { clinicProfileDraftFromProfile } from "../../utils/clinicProfileUtils";
 import { DenteButton, DenteSegmented } from "../ui";
 import {
-	applyWorkspacePreset,
-	saveWorkspaceFlags,
 	useWorkspaceProfileStore,
 	type WorkspaceFeatureFlags,
 } from "../../hooks/useWorkspaceProfile";
+import {
+	applyScalePresetStores,
+	buildScalePresetAppliedMessage,
+	patchClinicScalePresetRequest,
+	type ExtraChairsConflictDetails,
+} from "../onboarding/scalePresetsModules/scalePresetsStoreApplier";
+import {
+	SovereignPresetConfirmModal,
+	type ScalePresetApplyOptions,
+} from "../onboarding/scalePresetsModules/SovereignPresetConfirmModal";
+import { SOVEREIGN_PRESETS } from "../onboarding/scalePresetsModules/scalePresetsTypesAndConstants";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { showToast } from "../GlobalToast";
 import { useShallow } from "zustand/react/shallow";
@@ -173,10 +189,29 @@ export const SCALE_PRESETS: ScalePresetOption[] = [
 	},
 ];
 
+const SCALE_ID_BY_WORKSPACE_ID: Readonly<Record<ScalePresetOption["id"], SovereignScalePresetId>> = {
+	solo_therapist: "solo_doctor",
+	family_clinic: "standard_clinic",
+	enterprise: "network_center",
+};
+
 export function ScaleSovereigntyPresetsBar() {
 	const store = useWorkspaceProfileStore(useShallow((s) => s));
+	const { profile, setOperationalMode, updateProfile, updateSchedule } =
+		useOnboardingStore(
+			useShallow((s) => ({
+				profile: s.profile,
+				setOperationalMode: s.setOperationalMode,
+				updateProfile: s.updateProfile,
+				updateSchedule: s.updateSchedule,
+			})),
+		);
 	const isMobile = useIsMobile(768);
 	const [applyingId, setApplyingId] = useState<string | null>(null);
+	const [confirmingScaleId, setConfirmingScaleId] = useState<SovereignScalePresetId | null>(null);
+	const [extraChairsConflict, setExtraChairsConflict] =
+		useState<ExtraChairsConflictDetails | null>(null);
+	const [preservedNotice, setPreservedNotice] = useState<string | null>(null);
 
 	const activePresetId =
 		store.workspacePreset === "solo"
@@ -184,6 +219,15 @@ export function ScaleSovereigntyPresetsBar() {
 			: store.workspacePreset === "clinic"
 				? "family_clinic"
 				: store.workspacePreset;
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const currentScaleId: SovereignScalePresetId | null =
+		clinicMode === "one_chair"
+			? null
+			: activePresetId === "solo_therapist"
+				? "solo_doctor"
+				: activePresetId === "enterprise"
+					? "network_center"
+					: "standard_clinic";
 	const [mobileSelectedId, setMobileSelectedId] = useState<ScalePresetOption["id"]>(
 		activePresetId === "solo_therapist" ||
 			activePresetId === "family_clinic" ||
@@ -202,26 +246,81 @@ export function ScaleSovereigntyPresetsBar() {
 		}
 	}, [activePresetId]);
 
-	const handleApplyPreset = async (preset: ScalePresetOption) => {
-		setApplyingId(preset.id);
-		try {
-			// Non-destructive switch: preserve real staff count, existing chairs, and already enabled specialty modules.
-			const extraData: {
-				hasPediatricMode?: boolean;
-			} = {};
-			if (store.hasPediatricMode === true) {
-				extraData.hasPediatricMode = true;
-			}
-			await applyWorkspacePreset(preset.id, extraData);
+	const closeConfirmModal = () => {
+		setConfirmingScaleId(null);
+		setExtraChairsConflict(null);
+	};
 
-			await saveWorkspaceFlags({
-				workspacePreset: preset.id,
+	const executeApplyPreset = async (
+		scaleId: SovereignScalePresetId,
+		options: ScalePresetApplyOptions,
+	) => {
+		setApplyingId(scaleId);
+		try {
+			const result = await patchClinicScalePresetRequest(
+				{
+					preset: scaleId,
+					confirmResetExtraChairs: options.confirmResetExtraChairs,
+					deactivateExtraChairs: options.deactivateExtraChairs,
+					applySchedule: options.applySchedule,
+					hideUnlistedModules: options.hideUnlistedModules,
+				},
+				"ScaleSovereigntyPresetsBar",
+			);
+
+			if (!result.ok) {
+				if (result.kind === "extra_chairs_conflict") {
+					setExtraChairsConflict(result.conflict);
+					return;
+				}
+				showToast(result.message, "error");
+				return;
+			}
+
+			const { serverMeta } = result;
+			const targetMode =
+				scaleId === "solo_doctor"
+					? "solo_doctor"
+					: scaleId === "network_center"
+						? "network_clinic"
+						: "small_clinic";
+
+			const appStore = useAppStore.getState();
+			if (appStore.dashboard) {
+				appStore.setDashboard({
+					...appStore.dashboard,
+					clinicSettings: {
+						...appStore.dashboard.clinicSettings,
+						profile: {
+							...appStore.dashboard.clinicSettings.profile,
+							mode: targetMode,
+						},
+					},
+				});
+				if (typeof appStore.setClinicProfileDraft === "function") {
+					appStore.setClinicProfileDraft(
+						clinicProfileDraftFromProfile({
+							...appStore.dashboard.clinicSettings.profile,
+							mode: targetMode,
+						}),
+					);
+				}
+			}
+
+			await applyScalePresetStores(scaleId, {
+				clinicName: profile.clinicName,
+				applySchedule: options.applySchedule,
+				hideUnlistedModules: options.hideUnlistedModules,
+				skipToast: true,
+				setOperationalMode,
+				updateProfile,
+				updateSchedule,
 			});
 
-			showToast(
-				`Профиль клиники переключён: «${preset.title}» (включённые модули и штат сохранены)`,
-				"success",
-			);
+			const notice = buildScalePresetAppliedMessage(scaleId, serverMeta);
+			setPreservedNotice(notice.tone === "info" ? notice.message : null);
+			showToast(notice.message, notice.tone);
+			closeConfirmModal();
 		} catch (error) {
 			const errStatus =
 				typeof error === "object" &&
@@ -231,10 +330,7 @@ export function ScaleSovereigntyPresetsBar() {
 					? error.status
 					: null;
 			showToast(
-				actionFailureToast(
-					"Ошибка переключения масштаба",
-					errStatus,
-				),
+				actionFailureToast("Ошибка переключения масштаба", errStatus),
 				"error",
 			);
 		} finally {
@@ -242,10 +338,16 @@ export function ScaleSovereigntyPresetsBar() {
 		}
 	};
 
+	const handleApplyPreset = (preset: ScalePresetOption) => {
+		setExtraChairsConflict(null);
+		setConfirmingScaleId(SCALE_ID_BY_WORKSPACE_ID[preset.id]);
+	};
+
 	const renderPresetCard = (preset: ScalePresetOption) => {
 		const Icon = preset.icon;
-		const isActive = activePresetId === preset.id;
-		const isApplying = applyingId === preset.id;
+		const mappedScaleId = SCALE_ID_BY_WORKSPACE_ID[preset.id];
+		const isActive = currentScaleId !== null && activePresetId === preset.id;
+		const isApplying = applyingId === mappedScaleId;
 
 		return (
 			<div
@@ -310,7 +412,7 @@ export function ScaleSovereigntyPresetsBar() {
 				<DenteButton
 					type="button"
 					variant="secondary"
-					onClick={() => void handleApplyPreset(preset)}
+					onClick={() => handleApplyPreset(preset)}
 					disabled={isActive || isApplying}
 					className={`w-full mt-2 max-md:min-h-[44px] ${
 						isActive
@@ -360,6 +462,25 @@ export function ScaleSovereigntyPresetsBar() {
 				</div>
 			</div>
 
+			{preservedNotice && (
+				<div
+					role="status"
+					className="mb-3 flex items-start gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs text-[var(--ink)]"
+				>
+					<Info size={15} className="text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
+					<p className="m-0 flex-1 min-w-0 leading-snug">{preservedNotice}</p>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						aria-label="Скрыть уведомление"
+						leftIcon={<X size={14} aria-hidden="true" />}
+						onClick={() => setPreservedNotice(null)}
+						className="shrink-0 h-7 w-7 p-0 max-md:min-h-[44px] max-md:min-w-[44px]"
+					/>
+				</div>
+			)}
+
 			{isMobile && activeMobilePreset ? (
 				<div className="space-y-3" data-testid="scale-presets-bar-mobile-segmented">
 					<DenteSegmented
@@ -381,6 +502,19 @@ export function ScaleSovereigntyPresetsBar() {
 					{SCALE_PRESETS.map(renderPresetCard)}
 				</div>
 			)}
+
+			<SovereignPresetConfirmModal
+				confirmingPreset={
+					confirmingScaleId
+						? SOVEREIGN_PRESETS.find((p) => p.id === confirmingScaleId) ?? null
+						: null
+				}
+				currentPresetId={currentScaleId}
+				extraChairsConflict={extraChairsConflict}
+				isApplying={applyingId !== null}
+				onClose={closeConfirmModal}
+				onConfirm={(preset, options) => void executeApplyPreset(preset.id, options)}
+			/>
 		</div>
 	);
 }

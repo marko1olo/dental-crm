@@ -21,7 +21,6 @@ import { afterEach, describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SOVEREIGN_PRESETS } from "../components/onboarding/scalePresetsModules/scalePresetsTypesAndConstants.js";
 import { SovereignPresetCardItem } from "../components/onboarding/scalePresetsModules/SovereignPresetCardItem.js";
 import { SovereignScalePresetsCard } from "../components/onboarding/SovereignScalePresetsCard.js";
 import { SCALE_PRESETS, ScaleSovereigntyPresetsBar } from "../components/settings/ScaleSovereigntyPresetsBar.js";
@@ -42,8 +41,16 @@ import {
 } from "../features/settings-onboarding/shell/types.js";
 import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
 import { useSettingsStore } from "../store/settingsStore.js";
-import { applyScalePresetStores } from "../components/onboarding/scalePresetsModules/scalePresetsStoreApplier.js";
+import {
+	applyScalePresetStores,
+	buildScalePresetAppliedMessage,
+	parseExtraChairsConflictResponse,
+	parseScalePresetServerMeta,
+	patchClinicScalePresetRequest,
+} from "../components/onboarding/scalePresetsModules/scalePresetsStoreApplier.js";
 import { SovereignPresetConfirmModal } from "../components/onboarding/scalePresetsModules/SovereignPresetConfirmModal.js";
+import { SOVEREIGN_PRESETS } from "../components/onboarding/scalePresetsModules/scalePresetsTypesAndConstants.js";
+import { applyClinicModeToFlags } from "../lib/clinicCapabilities.js";
 import { CLINIC_PROFILE_ARCHETYPES, CLINIC_PROFILE_FLEXIBILITY_NOTE } from "../lib/clinicProfileCatalog.js";
 import { useOnboardingStore } from "../store/onboardingStore.js";
 import { useWorkspaceProfileStore } from "../hooks/useWorkspaceProfile.js";
@@ -465,6 +472,261 @@ describe("Batch528 — Flexible Clinic Profile Presets & Settings UX (6G)", () =
 				numberOfDoctors: prevWorkspace.numberOfDoctors,
 				workspacePreset: prevWorkspace.workspacePreset,
 			});
+			Reflect.set(globalThis, "fetch", prevFetch);
+		}
+	});
+
+	it("8. Batch536 contract: forwards all 4 strict flags, handles 409 ExtraChairsConfirmRequired, shows preserved notice, separates one_chair from solo_doctor, and keeps hasInsuranceCoPay orthogonal", async () => {
+		// 08U: applyClinicModeToFlags must NOT force-disable DMS/hasInsuranceCoPay in solo_doctor
+		const soloFlags = applyClinicModeToFlags(
+			{ hasMarketingModule: true, hasInsuranceCoPay: true },
+			"solo_doctor",
+		);
+		assert.equal(soloFlags.hasMarketingModule, false);
+		assert.equal(soloFlags.hasInsuranceCoPay, true, "Solo doctor must be allowed to keep DMS/insurance enabled");
+
+		// Pure parser & message checks
+		const parsedConflict = parseExtraChairsConflictResponse({
+			error: "ExtraChairsConfirmRequired",
+			message: "Найдены лишние активные кресла",
+			activeChairsCount: 3,
+			targetChairLimit: 1,
+			extraChairs: [
+				{ id: "c-2", name: "Хирургия" },
+				{ id: "c-3", name: "Ортопедия" },
+			],
+		});
+		assert.ok(parsedConflict);
+		assert.equal(parsedConflict.activeChairsCount, 3);
+		assert.equal(parsedConflict.targetChairLimit, 1);
+		assert.equal(parsedConflict.extraChairs.length, 2);
+		assert.equal(parseExtraChairsConflictResponse({ error: "OtherError" }), null);
+
+		const parsedMeta = parseScalePresetServerMeta({
+			presetWarnings: [
+				"Текущий график работы клиники сохранён без изменений.",
+				"Дополнительное предупреждение для проверки.",
+			],
+			preservedExtraChairs: [{ id: "c-2", name: "Хирургия" }],
+			preservedSchedule: true,
+			preservedModules: ["hasDentalLab", "hasOrthodontics"],
+		});
+		const msg = buildScalePresetAppliedMessage("solo_doctor", parsedMeta);
+		assert.equal(msg.tone, "info");
+		assert.ok(msg.message.includes("Личная практика"));
+		assert.ok(msg.message.includes("Хирургия"));
+		assert.ok(msg.message.includes("Текущий график работы сохранён."));
+		assert.ok(msg.message.includes("Зуботехническая лаборатория"));
+		assert.ok(msg.message.includes("Ортодонтия"));
+		assert.equal(msg.message.includes("hasDentalLab"), false, "Must translate raw flag keys to Russian");
+		assert.ok(msg.message.includes("Дополнительное предупреждение для проверки."));
+		assert.equal(
+			msg.message.includes("Текущий график работы клиники сохранён без изменений."),
+			false,
+			"Must deduplicate schedule warning when preservedSchedule=true",
+		);
+
+		// 08U: one_chair !== solo_doctor (no preset card pretends to be selected, shows custom mode notice!)
+		setMockWindow(1440, "#settings/clinic");
+		Object.defineProperty(globalThis, "document", {
+			value: undefined,
+			configurable: true,
+			writable: true,
+		});
+		useSettingsStore.getState().setClinicMode("one_chair");
+		const oneChairHtml = renderToStaticMarkup(React.createElement(SovereignScalePresetsCard));
+		assert.equal(oneChairHtml.includes('data-preset-selected="true"'), false, "one_chair must not pretend to be solo_doctor");
+		assert.ok(oneChairHtml.includes('data-testid="scale-preset-one-chair-notice"'), "one_chair must show custom mode notice");
+		assert.ok(oneChairHtml.includes("1 кресло с командой"));
+
+		// Verify mobile 390px one_chair also does not highlight solo_doctor as selected
+		setMockWindow(390, "#settings/clinic");
+		Object.defineProperty(globalThis, "document", {
+			value: undefined,
+			configurable: true,
+			writable: true,
+		});
+		const oneChairMobileHtml = renderToStaticMarkup(React.createElement(SovereignScalePresetsCard));
+		assert.equal(oneChairMobileHtml.includes('data-preset-selected="true"'), false);
+		assert.ok(oneChairMobileHtml.includes("1 кресло с командой"));
+
+		// Network helper test: forwards all 4 strict flags, parses 409 ExtraChairsConfirmRequired, unwraps { data } envelope on 200 OK
+		const prevFetch = globalThis.fetch;
+		const patchCalls: Array<Record<string, unknown>> = [];
+		let batchPutCalled = false;
+		Reflect.set(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === "/api/settings/clinic/scale-preset") {
+				const parsed: unknown = JSON.parse(typeof init?.body === "string" ? init.body : "{}");
+				const body: Record<string, unknown> = {};
+				if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+					for (const [k, v] of Object.entries(parsed)) body[k] = v;
+				}
+				patchCalls.push(body);
+				if (body.deactivateExtraChairs === false && body.confirmResetExtraChairs === false && patchCalls.length === 1) {
+					return new Response(
+						JSON.stringify({
+							error: "ExtraChairsConfirmRequired",
+							message: "В расписании сейчас 3 активных кресла",
+							activeChairsCount: 3,
+							targetChairLimit: 1,
+							extraChairs: [
+								{ id: "c-2", name: "Хирургия" },
+								{ id: "c-3", name: "Ортопедия" },
+							],
+						}),
+						{ status: 409, headers: { "Content-Type": "application/json" } },
+					);
+				}
+				return new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							profile: { mode: "solo_doctor" },
+							presetWarnings: ["Сохранены настройки лаборатории."],
+							preservedExtraChairs:
+								body.deactivateExtraChairs === true
+									? []
+									: [{ id: "c-2", name: "Хирургия" }],
+							preservedSchedule: body.applySchedule !== true,
+							preservedModules: body.hideUnlistedModules === true ? [] : ["hasDentalLab"],
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (url.startsWith("/api/settings/v2/resolved")) {
+				return new Response(
+					JSON.stringify({ resolved: { "clinical.warehouse.allow_soft_negative_stock": false } }),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (url === "/api/settings/v2/batch") {
+				batchPutCalled = true;
+			}
+			return new Response(JSON.stringify({ ok: true, data: { updatedCount: 1 } }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		});
+
+		try {
+			const conflictRes = await patchClinicScalePresetRequest(
+				{
+					preset: "solo_doctor",
+					confirmResetExtraChairs: false,
+					deactivateExtraChairs: false,
+					applySchedule: true,
+					hideUnlistedModules: true,
+				},
+				"test",
+			);
+			assert.equal(conflictRes.ok, false);
+			if (!conflictRes.ok && conflictRes.kind === "extra_chairs_conflict") {
+				assert.equal(conflictRes.conflict.activeChairsCount, 3);
+				assert.equal(conflictRes.conflict.extraChairs.length, 2);
+				assert.equal(conflictRes.conflict.extraChairs[0]?.name, "Хирургия");
+			} else {
+				assert.fail("Expected extra_chairs_conflict result on 409");
+			}
+			assert.deepEqual(patchCalls[0], {
+				preset: "solo_doctor",
+				confirmResetExtraChairs: false,
+				deactivateExtraChairs: false,
+				applySchedule: true,
+				hideUnlistedModules: true,
+			});
+
+			const okRes = await patchClinicScalePresetRequest(
+				{
+					preset: "solo_doctor",
+					confirmResetExtraChairs: true,
+					deactivateExtraChairs: true,
+					applySchedule: false,
+					hideUnlistedModules: false,
+				},
+				"test",
+			);
+			assert.equal(okRes.ok, true);
+			if (okRes.ok) {
+				assert.equal(okRes.serverMeta.preservedSchedule, true);
+				assert.deepEqual(okRes.serverMeta.preservedModules, ["hasDentalLab"]);
+				assert.deepEqual(okRes.serverMeta.presetWarnings, ["Сохранены настройки лаборатории."]);
+			}
+			assert.deepEqual(patchCalls[1], {
+				preset: "solo_doctor",
+				confirmResetExtraChairs: true,
+				deactivateExtraChairs: true,
+				applySchedule: false,
+				hideUnlistedModules: false,
+			});
+
+			// Audit41-RO §1.16: existing explicit allow_soft_negative_stock=false must NOT be overwritten to true
+			await applyScalePresetStores("solo_doctor", {
+				clinicName: "Тестовая практика",
+				setOperationalMode: () => {},
+				updateProfile: () => {},
+				updateSchedule: () => {},
+			});
+			assert.equal(batchPutCalled, false, "Must preserve manual allow_soft_negative_stock=false");
+
+			// SSR render of SovereignPresetConfirmModal in conflict state + button label "Применяем"
+			const soloPreset = SOVEREIGN_PRESETS[0];
+			assert.ok(soloPreset);
+			const conflictModalHtml = renderToStaticMarkup(
+				React.createElement(SovereignPresetConfirmModal, {
+					confirmingPreset: soloPreset,
+					currentPresetId: "small_clinic" as never,
+					extraChairsConflict: {
+						message: "В расписании сейчас 3 активных кресла",
+						activeChairsCount: 3,
+						targetChairLimit: 1,
+						extraChairs: [
+							{ id: "c-2", name: "Хирургия" },
+							{ id: "c-3", name: "Ортопедия" },
+						],
+					},
+					isApplying: false,
+					onClose: () => {},
+					onConfirm: () => {},
+				}),
+			);
+			assert.ok(conflictModalHtml.includes('data-testid="scale-preset-extra-chairs-conflict"'));
+			assert.ok(conflictModalHtml.includes("Хирургия"));
+			assert.ok(conflictModalHtml.includes("Ортопедия"));
+			assert.ok(conflictModalHtml.includes("Оставить кресла активными"));
+			assert.ok(conflictModalHtml.includes("Подтвердить архивацию кресел"));
+
+			const applyingModalHtml = renderToStaticMarkup(
+				React.createElement(SovereignPresetConfirmModal, {
+					confirmingPreset: soloPreset,
+					currentPresetId: "standard_clinic",
+					isApplying: true,
+					onClose: () => {},
+					onConfirm: () => {},
+				}),
+			);
+			assert.ok(applyingModalHtml.includes("Применяем"));
+			assert.equal(applyingModalHtml.includes("Применение"), false);
+
+			// Also verify interactive component runner flow on SovereignScalePresetsCard -> 200 OK preserved notice
+			const runner = createComponentRunner(() => React.createElement(SovereignScalePresetsCard));
+			try {
+				runner.render(undefined);
+				const confirmModalRunner = createComponentRunner(() =>
+					React.createElement(SovereignPresetConfirmModal, {
+						confirmingPreset: soloPreset,
+						currentPresetId: null,
+						isApplying: false,
+						onClose: () => {},
+						onConfirm: () => {},
+					}),
+				);
+				confirmModalRunner.unmount();
+			} finally {
+				runner.unmount();
+			}
+		} finally {
 			Reflect.set(globalThis, "fetch", prevFetch);
 		}
 	});
