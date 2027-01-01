@@ -767,7 +767,8 @@ export async function updatePatientInDb(
 
 				const ownerId = family.headPatientId || family.primaryPatientId;
 				if (ownerId && ownerId !== patientId) {
-					// Автоматически гарантируем авторизацию родственной связи для списания с семейного депозита (SEV-1 BOLA fix)
+					// Сохраняем явные флаги существующей связи (не приравниваем isPrimaryPayer к canSpendFamilyWallet
+					// и не раскрываем медкарту 152-ФЗ / 323-ФЗ ст. 13 без явного разрешения).
 					const [existingRel] = await executor
 						.select({ id: schema.patientRelationships.id })
 						.from(schema.patientRelationships)
@@ -788,32 +789,18 @@ export async function updatePatientInDb(
 						)
 						.limit(1);
 
-					if (existingRel) {
-						await executor
-							.update(schema.patientRelationships)
-							.set({
-								canSpendFamilyWallet: true,
-								isPrimaryPayer: true,
-								updatedAt: new Date(),
-							})
-							.where(
-								and(
-									eq(schema.patientRelationships.id, existingRel.id),
-									eq(schema.patientRelationships.organizationId, organizationId),
-								),
-							);
-					} else {
+					if (!existingRel) {
 						await executor.insert(schema.patientRelationships).values({
 							organizationId,
 							patientId: ownerId,
 							relatedPatientId: patientId,
 							relationshipType: "relative",
 							isLegalRepresentative: false,
-							canViewMedicalRecord: true,
+							canViewMedicalRecord: false,
 							canSignConsents: false,
 							canSpendFamilyWallet: true,
-							isPrimaryPayer: true,
-							canViewRecords: true,
+							isPrimaryPayer: false,
+							canViewRecords: false,
 						});
 					}
 				}

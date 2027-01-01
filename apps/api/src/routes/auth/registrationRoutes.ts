@@ -88,7 +88,26 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				}
 				return reply.code(400).send({ error: "ValidationError", message });
 			}
-			const { clinicName, email, password, ownerName, ownerPin } = parsed.data;
+			const {
+				clinicName,
+				email,
+				password,
+				ownerName,
+				ownerPin,
+				clinicMode: requestedClinicMode,
+				chairCount: requestedChairCount,
+			} = parsed.data;
+			const resolvedClinicMode =
+				requestedClinicMode ??
+				(requestedChairCount !== undefined && requestedChairCount >= 2
+					? "small_clinic"
+					: "one_chair");
+			const resolvedChairCount =
+				requestedChairCount ??
+				(resolvedClinicMode === "small_clinic" ||
+				resolvedClinicMode === "network_clinic"
+					? 2
+					: 1);
 
 			const loginId = email.toLowerCase().trim();
 			const rawBody = authBodyRecord(request.body);
@@ -196,9 +215,40 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 							loginId,
 							passwordHash,
 							email: loginId,
+							clinicMode: resolvedClinicMode,
 						})
 						.returning();
 					if (!organization) return { organization: null, owner: null };
+
+					await tx.insert(cashBoxes).values({
+						organizationId,
+						name: "Основная",
+						type: "main",
+						balanceKopecks: 0n,
+						isMain: true,
+						isCashless: false,
+						kkmActive: false,
+						displayOrder: 1,
+					});
+
+					const [clinic] = await tx
+						.insert(clinics)
+						.values({
+							organizationId,
+							name: clinicName || "Основная клиника",
+						})
+						.returning({ id: clinics.id });
+
+					if (clinic) {
+						await tx.insert(chairs).values(
+							Array.from({ length: resolvedChairCount }, (_, index) => ({
+								organizationId,
+								clinicId: clinic.id,
+								name: `Кабинет ${index + 1}`,
+								isActive: true,
+							})),
+						);
+					}
 
 					if (!ownerName || !ownerPinHash) return { organization, owner: null };
 
@@ -214,31 +264,6 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 							isActive: true,
 						})
 						.returning({ id: users.id });
-
-					const [clinic] = await tx
-						.insert(clinics)
-						.values({
-							organizationId,
-							name: clinicName || "Основная клиника",
-						})
-						.returning({ id: clinics.id });
-
-					if (clinic) {
-						await tx.insert(chairs).values([
-							{
-								organizationId,
-								clinicId: clinic.id,
-								name: "Кабинет 1 (Терапия)",
-								isActive: true,
-							},
-							{
-								organizationId,
-								clinicId: clinic.id,
-								name: "Кабинет 2 (Хирургия)",
-								isActive: true,
-							},
-						]);
-					}
 
 					return { organization, owner: ownerUser ?? null };
 				});
@@ -483,13 +508,13 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 									{
 										organizationId,
 										clinicId: clinic.id,
-										name: "Кабинет 1 (Терапия)",
+										name: "Кабинет 1",
 										isActive: true,
 									},
 									{
 										organizationId,
 										clinicId: clinic.id,
-										name: "Кабинет 2 (Хирургия)",
+										name: "Кабинет 2",
 										isActive: true,
 									},
 								];

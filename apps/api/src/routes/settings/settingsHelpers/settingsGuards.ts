@@ -187,18 +187,33 @@ export async function requireSettingsAccess(
  * ТОЛЬКО на мутации; чтения (кресла для расписания, реквизиты для печати,
  * темы интерфейса) нужны всем ролям и гардом не трогаются.
  */
+export interface SettingsMutationAccessOptions {
+	/** Ограничивает мутацию исключительно ролью `owner`. */
+	requireOwner?: boolean | undefined;
+}
+
 export async function requireSettingsMutationAccess(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	options?: SettingsMutationAccessOptions,
 ): Promise<string | null> {
 	const orgId = await requireSettingsAccess(request, reply, {
 		requireStaffSessionForVerifiedClinic: true,
 	});
 	if (!orgId) return null;
 
-	const identity = getRequestIdentity(request);
-	if (identity.userId) {
-		if (!enforcePermissionWhenStaffKnown(request, reply, "settings.write")) {
+	// Fail-closed: ни admin-secret, ни dev-unguarded флаг не позволяют менять настройки без опознанного сотрудника.
+	if (!enforcePermissionWhenStaffKnown(request, reply, "settings.write")) {
+		return null;
+	}
+
+	if (options?.requireOwner) {
+		const identity = getRequestIdentity(request);
+		if (identity.role?.trim().toLowerCase() !== "owner") {
+			reply.code(403).send({
+				error: "PermissionEscalationForbidden",
+				message: "Изменять матрицу прав доступа может только владелец клиники.",
+			});
 			return null;
 		}
 	}

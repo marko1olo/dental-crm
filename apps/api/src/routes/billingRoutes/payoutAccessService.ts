@@ -1,9 +1,12 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { safeLogError } from "../../observability/logger.js";
 import { requireClinicalReadAccess } from "../../security/clinicalReadGuard.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import {
+	fetchRoleMatrixOverrides,
 	permissionRefusalMessage,
-	roleHasPermission,
+	RoleMatrixOverridesUnavailableError,
+	roleHasPermissionWithOverrides,
 } from "../../security/permissions.js";
 import type { PayoutAccess } from "./types.js";
 
@@ -50,7 +53,38 @@ export async function requirePayoutAccess(
 		return null;
 	}
 
-	if (roleHasPermission(identity.role, "payroll.read")) {
+	let overrides: Record<string, Record<string, string | boolean>> | null = null;
+	try {
+		overrides = await fetchRoleMatrixOverrides(identity.organizationId);
+	} catch (err) {
+		if (err instanceof RoleMatrixOverridesUnavailableError) {
+			request.log.error(
+				{ err: safeLogError(err), organizationId: identity.organizationId },
+				"[requirePayoutAccess] Не удалось загрузить матрицу прав доступа",
+			);
+			reply.code(503).send({
+				error: "RoleMatrixOverridesUnavailable",
+				message: "Не удалось загрузить матрицу прав доступа. Повторите запрос позже.",
+			});
+			return null;
+		}
+		throw err;
+	}
+	const clinicalContext = {
+		clinicalRole: identity.clinicalRole ?? null,
+		canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+		isMedicalWorker: identity.isMedicalWorker,
+		specialties: identity.specialties ?? null,
+	};
+
+	if (
+		roleHasPermissionWithOverrides(
+			identity.role,
+			"payroll.read",
+			overrides,
+			clinicalContext,
+		)
+	) {
 		return {
 			organizationId: identity.organizationId,
 			userId: identity.userId,
@@ -58,7 +92,14 @@ export async function requirePayoutAccess(
 			scope: "all",
 		};
 	}
-	if (roleHasPermission(identity.role, "payroll.read.own")) {
+	if (
+		roleHasPermissionWithOverrides(
+			identity.role,
+			"payroll.read.own",
+			overrides,
+			clinicalContext,
+		)
+	) {
 		return {
 			organizationId: identity.organizationId,
 			userId: identity.userId,

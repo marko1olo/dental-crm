@@ -1,6 +1,6 @@
 import { generateUuidV7, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { safeLogError } from "../../observability/logger.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { VerifiedPrincipal } from "../../core/routeFactories.js";
@@ -47,7 +47,12 @@ export async function handleCompleteVisit(
 	const visitId = typeof rawVisitId === "string" ? rawVisitId : "";
 
 	if (!visitId || visitId === noActiveVisitId) {
-		return { ok: true, status: "completed", visitId: visitId || null };
+		reply.code(404);
+		return {
+			error: "VisitNotFound",
+			reason: "no_active_visit",
+			message: "Нет активного приёма для завершения.",
+		};
 	}
 
 	const trimmedVisitId = visitId.trim();
@@ -89,25 +94,29 @@ export async function handleCompleteVisit(
 		if (existingVisit.status === "signed") {
 			if (existingVisit.appointmentId) {
 				const appointmentId = existingVisit.appointmentId;
-				await tx
+				const updatedAppointments = await tx
 					.update(appointments)
 					.set({ status: "completed" })
 					.where(
 						and(
 							eq(appointments.id, appointmentId),
 							eq(appointments.organizationId, orgId),
+							notInArray(appointments.status, ["cancelled", "no_show"]),
 						),
-					);
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "APPOINTMENT_UPDATED",
-						payload: {
-							appointmentId,
-							visitId: trimmedVisitId,
-							status: "completed",
-						},
+					)
+					.returning({ id: appointments.id });
+				if (updatedAppointments.length > 0) {
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(orgId, {
+							type: "APPOINTMENT_UPDATED",
+							payload: {
+								appointmentId,
+								visitId: trimmedVisitId,
+								status: "completed",
+							},
+						});
 					});
-				});
+				}
 			}
 			return {
 				ok: true,

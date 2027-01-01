@@ -2,21 +2,21 @@ import {
 	uiPreferencesInputSchema,
 	uiPreferencesSchema,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import * as schema from "../../db/schema.js";
 import {
 	getUiPreferencesFromDb,
 	saveUiPreferencesInDb,
 	stampedUiPreferencesSavedAt,
 	UiPreferencesConcurrentSaveError,
 } from "../../db/settingsQuery.js";
-import {
-	parseSettingsPayload,
-	requireSettingsMutationAccess,
-} from "./helpers.js";
+import { parseSettingsPayload } from "./helpers.js";
+import { useInMemory } from "../../db/settings/types.js";
 import {
 	uiPreferencesConcurrentSaveMessage,
 	uiPreferencesStaleSaveMessage,
@@ -51,9 +51,17 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 		method: "PUT",
 		path: "/api/settings/preferences",
 		permission: {
-			customCheck: async (_principal, request, reply) => {
-				const orgId = await requireSettingsMutationAccess(request, reply);
-				return Boolean(orgId);
+			// Личные настройки экрана (users.ui_preferences) доступны любому сотруднику с личной сессией;
+			// общеклинические настройки защищены settings.write в отдельных маршрутах.
+			customCheck: async (principal, _request, reply) => {
+				if (!principal.userId) {
+					reply.code(401).send({
+						error: "StaffAuthRequired",
+						message: "Требуется личная авторизация сотрудника.",
+					});
+					return false;
+				}
+				return true;
 			},
 		},
 		authOptions: {
@@ -92,6 +100,32 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 				savedAt: stampedUiPreferencesSavedAt(input.savedAt),
 			};
 			const userId = principal.userId;
+			if (!userId) {
+				reply.code(401);
+				return {
+					error: "StaffAuthRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				};
+			}
+			if (!useInMemory()) {
+				const [ownUser] = await tx
+					.select({ id: schema.users.id })
+					.from(schema.users)
+					.where(
+						and(
+							eq(schema.users.id, userId),
+							eq(schema.users.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				if (!ownUser) {
+					reply.code(401);
+					return {
+						error: "StaffAuthRequired",
+						message: "Сотрудник не найден в текущей клинике.",
+					};
+				}
+			}
 			const outcome = await saveUiPreferencesInDb(orgId, updated, userId, tx);
 			if (!outcome.applied) {
 				// Действующее значение приложено к отказу: клиенту не нужен второй запрос,

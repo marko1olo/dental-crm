@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { safeLogError } from "../../../observability/logger.js";
@@ -140,20 +140,30 @@ export async function handleUniversalLogin(
 			return { row: null, bypassActive: false };
 		});
 		const demoDoctorRow = demoDoctorLookup.row;
+		if (!demoDoctorRow) {
+			request.log.error(
+				{ organizationId: orgId, userId: DEMO_DOCTOR_1_ID },
+				"[AUTH_DEMO_USER_MISSING] Демо-пользователь не найден в БД",
+			);
+			return reply.code(503).send({
+				error: "AuthUnavailable",
+				message: "Демо-кабинет временно недоступен. Повторите попытку позже.",
+			});
+		}
 		const demoDoctorIsMedicalWorker = resolveIsMedicalWorkerFlag(
-			demoDoctorRow?.role ?? "doctor",
-			demoDoctorRow?.isMedicalWorker,
+			demoDoctorRow.role,
+			demoDoctorRow.isMedicalWorker,
 		);
 		let staffToken: string;
 		try {
 			const issued = await deps.issueStaffSession({
 				organizationId: orgId,
 				user: {
-					id: DEMO_DOCTOR_1_ID,
-					fullName: demoDoctorRow?.fullName ?? "Д-р Соколов А. В.",
-					role: demoDoctorRow?.role ?? "doctor",
+					id: demoDoctorRow.id,
+					fullName: demoDoctorRow.fullName,
+					role: demoDoctorRow.role,
 					isMedicalWorker: demoDoctorIsMedicalWorker,
-					...(typeof demoDoctorRow?.canSignMedicalRecords === "boolean"
+					...(typeof demoDoctorRow.canSignMedicalRecords === "boolean"
 						? { canSignMedicalRecords: demoDoctorRow.canSignMedicalRecords }
 						: {}),
 				},
@@ -176,9 +186,9 @@ export async function handleUniversalLogin(
 			clinicToken,
 			staffToken,
 			user: {
-				id: DEMO_DOCTOR_1_ID,
-				fullName: demoDoctorRow?.fullName ?? "Д-р Соколов А. В.",
-				role: demoDoctorRow?.role ?? "doctor",
+				id: demoDoctorRow.id,
+				fullName: demoDoctorRow.fullName,
+				role: demoDoctorRow.role,
 				isMedicalWorker: demoDoctorIsMedicalWorker,
 				email: "clinic@example.com",
 			},
@@ -360,6 +370,7 @@ export async function handleUniversalLogin(
 						eq(users.isActive, true),
 					),
 				)
+				.orderBy(asc(users.createdAt), asc(users.id))
 				.limit(1),
 		);
 		const ownerUser = ownerLookup.row ?? null;
@@ -441,6 +452,10 @@ export async function handleUniversalLogin(
 				await ensureDemoShowcaseTenant();
 			} catch (seedErr) {
 				request.log.error({ seedErr }, "[AUTH_DEMO_SEED_ERROR]");
+				return reply.code(503).send({
+					error: "AuthUnavailable",
+					message: "Демо-кабинет временно недоступен. Повторите попытку позже.",
+				});
 			}
 			const isDoctorLogin = loginIdentifier === "doctor@clinic.com";
 			const targetUserId = isDoctorLogin ? DEMO_DOCTOR_1_ID : DEMO_ADMIN_ID;
@@ -457,20 +472,17 @@ export async function handleUniversalLogin(
 					.limit(1),
 			);
 			const dbUser = demoUserLookup.row;
-			if (dbUser) {
-				user = dbUser;
-			} else {
-				const fallbackRole = isDoctorLogin ? "doctor" : "administrator";
-				user = {
-					id: targetUserId,
-					organizationId: DEMO_SHOWCASE_ORG_ID,
-					fullName: isDoctorLogin ? "Д-р Соколов А. В." : "Смирнова А. П.",
-					role: fallbackRole,
-					email: loginIdentifier,
-					passwordHash: null,
-					isMedicalWorker: resolveIsMedicalWorkerFlag(fallbackRole),
-				};
+			if (!dbUser) {
+				request.log.error(
+					{ organizationId: DEMO_SHOWCASE_ORG_ID, userId: targetUserId },
+					"[AUTH_DEMO_USER_MISSING] Демо-пользователь не найден в БД",
+				);
+				return reply.code(503).send({
+					error: "AuthUnavailable",
+					message: "Демо-кабинет временно недоступен. Повторите попытку позже.",
+				});
 			}
+			user = dbUser;
 		} else {
 			recordPasswordLoginFailure(loginIdentifier, request.ip);
 			await authFailureDelay();

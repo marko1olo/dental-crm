@@ -25,11 +25,13 @@ import {
 } from "../../../security/identity.js";
 import {
 	BACKEND_TO_GRANULAR_PERMISSIONS_MAP,
+	fetchRoleMatrixOverrides,
 	invalidateRoleMatrixCache,
 	PERMISSIONS,
 	type Permission,
 	requirePermission,
 	roleHasPermission,
+	roleHasPermissionWithOverrides,
 } from "../../../security/permissions.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -193,6 +195,18 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 			request: FastifyRequest,
 			reply: FastifyReply,
 		) => Boolean(await requireSettingsMutationAccess(request, reply)),
+	} as const;
+	const ownerOnlyMatrixPermission = {
+		customCheck: async (
+			_principal: unknown,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		) =>
+			Boolean(
+				await requireSettingsMutationAccess(request, reply, {
+					requireOwner: true,
+				}),
+			),
 	} as const;
 
 	defineTenantQuery(app, {
@@ -401,18 +415,67 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				};
 			}
 			if (granter.role.toLowerCase().trim() !== "owner") {
-				if (input.canSignMedicalRecords === true && !roleHasPermission(granter.role, "clinical.write")) {
+				const overrides = await fetchRoleMatrixOverrides(granter.organizationId, tx);
+				const [granterRow] = await tx
+					.select({
+						canSignMedicalRecords: schema.users.canSignMedicalRecords,
+						canManageMoney: schema.users.canManageMoney,
+						canManageImports: schema.users.canManageImports,
+						isMedicalWorker: schema.users.isMedicalWorker,
+						specialties: schema.users.specialties,
+					})
+					.from(schema.users)
+					.where(
+						and(
+							eq(schema.users.id, granter.userId),
+							eq(schema.users.organizationId, granter.organizationId),
+						),
+					)
+					.limit(1);
+				const granterIdentity = getRequestIdentity(request);
+				const granterClinicalContext = {
+					clinicalRole: granterIdentity.clinicalRole ?? null,
+					canSignMedicalRecords: Boolean(granterRow?.canSignMedicalRecords),
+					isMedicalWorker: granterRow?.isMedicalWorker,
+					specialties: granterRow?.specialties ?? null,
+				};
+				if (
+					input.canSignMedicalRecords === true &&
+					(!roleHasPermissionWithOverrides(
+						granter.role,
+						"clinical.write",
+						overrides,
+						granterClinicalContext,
+					) ||
+						!granterRow?.canSignMedicalRecords)
+				) {
 					reply.code(403);
 					return {
 						error: "PermissionEscalationForbidden",
 						message: "Нельзя выдать право подписи меддокументации без собственных клинических полномочий.",
 					};
 				}
-				if (input.canManageMoney === true && !roleHasPermission(granter.role, "finance.write")) {
+				if (
+					input.canManageMoney === true &&
+					(!roleHasPermissionWithOverrides(
+						granter.role,
+						"finance.write",
+						overrides,
+						granterClinicalContext,
+					) ||
+						!granterRow?.canManageMoney)
+				) {
 					reply.code(403);
 					return {
 						error: "PermissionEscalationForbidden",
 						message: "Нельзя выдать право работы с кассой без собственных финансовых полномочий.",
+					};
+				}
+				if (input.canManageImports === true && !granterRow?.canManageImports) {
+					reply.code(403);
+					return {
+						error: "PermissionEscalationForbidden",
+						message: "Нельзя выдать право импорта данных без собственных полномочий на импорт.",
 					};
 				}
 			}
@@ -498,10 +561,24 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/role-matrix",
-		permission: staffWritePermission,
+		permission: ownerOnlyMatrixPermission,
 		authOptions: staffSettingsAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+			if (!principal.userId) {
+				reply.code(401);
+				return {
+					error: "StaffAuthRequired",
+					message: "Требуется личная авторизация владельца клиники.",
+				};
+			}
+			if (principal.role.trim().toLowerCase() !== "owner") {
+				reply.code(403);
+				return {
+					error: "PermissionEscalationForbidden",
+					message: "Изменять матрицу прав доступа может только владелец клиники.",
+				};
+			}
 			const parsedMatrix = roleMatrixBodySchema.safeParse(request.body);
 			if (!parsedMatrix.success) {
 				reply.code(400);

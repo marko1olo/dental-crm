@@ -17,6 +17,8 @@ export interface SetupInitBody {
 	password?: string;
 	ownerName?: string;
 	ownerPin?: string;
+	clinicMode?: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+	chairCount?: number;
 }
 
 /** Результат чтения «до арендатора». */
@@ -170,6 +172,10 @@ export const setupInitBodySchema = z
 		password: z.string().min(1),
 		ownerName: z.string().min(1).optional(),
 		ownerPin: authPinSchema.optional(),
+		clinicMode: z
+			.enum(["solo_doctor", "one_chair", "small_clinic", "network_clinic"])
+			.optional(),
+		chairCount: z.number().int().min(1).max(50).optional(),
 		adminKey: z.string().min(1).optional(),
 	})
 	.strict()

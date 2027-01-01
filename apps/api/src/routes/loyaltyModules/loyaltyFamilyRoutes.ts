@@ -110,16 +110,49 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				balanceMap.set(b.patientId, Number(b.activePoints ?? 0));
 			}
 
+			const explicitDenySet = new Set<string>();
+			if (family.headPatientId && memberIds.length > 0) {
+				const headId = family.headPatientId;
+				const relRows = await tx
+					.select({
+						patientId: patientRelationships.patientId,
+						relatedPatientId: patientRelationships.relatedPatientId,
+						canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
+					})
+					.from(patientRelationships)
+					.where(
+						and(
+							eq(patientRelationships.organizationId, orgId),
+							eq(patientRelationships.canSpendFamilyWallet, false),
+							or(
+								and(
+									eq(patientRelationships.patientId, headId),
+									inArray(patientRelationships.relatedPatientId, memberIds),
+								),
+								and(
+									eq(patientRelationships.relatedPatientId, headId),
+									inArray(patientRelationships.patientId, memberIds),
+								),
+							),
+						),
+					);
+				for (const rel of relRows) {
+					if (rel.patientId === headId) explicitDenySet.add(rel.relatedPatientId);
+					else explicitDenySet.add(rel.patientId);
+				}
+			}
+
 			let totalPoints = 0;
 			const members = membersList.map((m) => {
 				const pts = balanceMap.get(m.id) ?? 0;
 				totalPoints += pts;
+				const isHead = m.id === family.headPatientId;
 				return {
 					patientId: m.id,
 					fullName: m.fullName,
-					roleRu: m.id === family?.headPatientId ? "Глава семьи" : "Член семьи",
+					roleRu: isHead ? "Глава семьи" : "Член семьи",
 					individualPointsBalance: pts,
-					canSpendSharedPool: true,
+					canSpendSharedPool: isHead ? true : !explicitDenySet.has(m.id),
 				};
 			});
 
@@ -182,37 +215,32 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					sponsor.familyGroupId === target.familyGroupId,
 				);
 
-				let hasSpendAuth = false;
-				if (!sameFamily) {
-					const [rel] = await tx
-						.select({
-							canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
-							isPrimaryPayer: patientRelationships.isPrimaryPayer,
-						})
-						.from(patientRelationships)
-						.where(
-							and(
-								eq(patientRelationships.organizationId, orgId),
-								or(
-									and(
-										eq(patientRelationships.patientId, sponsorPatientId),
-										eq(patientRelationships.relatedPatientId, targetPatientId),
-									),
-									and(
-										eq(patientRelationships.patientId, targetPatientId),
-										eq(patientRelationships.relatedPatientId, sponsorPatientId),
-									),
+				const relRows = await tx
+					.select({
+						canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
+					})
+					.from(patientRelationships)
+					.where(
+						and(
+							eq(patientRelationships.organizationId, orgId),
+							or(
+								and(
+									eq(patientRelationships.patientId, sponsorPatientId),
+									eq(patientRelationships.relatedPatientId, targetPatientId),
+								),
+								and(
+									eq(patientRelationships.patientId, targetPatientId),
+									eq(patientRelationships.relatedPatientId, sponsorPatientId),
 								),
 							),
-						)
-						.limit(1);
+						),
+					)
+					.limit(2);
 
-					if (rel && (rel.canSpendFamilyWallet === true || rel.isPrimaryPayer === true)) {
-						hasSpendAuth = true;
-					}
-				}
-
-				if (!sameFamily && !hasSpendAuth) {
+				const explicitlyDenied = relRows.some((r) => r.canSpendFamilyWallet === false);
+				const explicitlyAllowed = relRows.some((r) => r.canSpendFamilyWallet === true);
+				// isPrimaryPayer ≠ canSpendFamilyWallet: оплата счёта за пациента не даёт права списывать семейные бонусы.
+				if (explicitlyDenied || (!sameFamily && !explicitlyAllowed)) {
 					return reply.status(403).send({
 						message: "Пациенты не состоят в одной семейной группе и не имеют подтвержденных прав на списание баллов",
 						code: "UNAUTHORIZED_FAMILY_SPEND",

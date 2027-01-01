@@ -1,5 +1,5 @@
 import { dashboardSchema } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -65,7 +65,7 @@ const clipboardPasteSchema = z
 	.object({
 		startsAt: z.string().min(1, clipboardPasteValidationMessage),
 		doctorUserId: z.string().uuid().optional().nullable(),
-		chairId: z.string().uuid().or(z.literal("default-chair")).optional().nullable(),
+		chairId: z.string().uuid().optional().nullable(),
 	})
 	.strict();
 
@@ -382,8 +382,25 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 					? rawChairId.trim()
 					: original.chairId;
 
-			if ((!resolvedChairId || resolvedChairId === "default-chair") && orgId) {
-				const [firstActiveChair] = await tx
+			if (resolvedChairId) {
+				const [selectedChair] = await tx
+					.select({ id: chairs.id, isActive: chairs.isActive })
+					.from(chairs)
+					.where(
+						and(
+							eq(chairs.organizationId, orgId),
+							eq(chairs.id, resolvedChairId),
+						),
+					)
+					.limit(1);
+				if (!selectedChair || !selectedChair.isActive) {
+					return reply.code(409).send({
+						code: "ClipboardChairUnavailable",
+						message: "Выбранный кабинет не найден или отключён. Выберите активный кабинет.",
+					});
+				}
+			} else {
+				const activeChairs = await tx
 					.select({ id: chairs.id })
 					.from(chairs)
 					.where(
@@ -392,10 +409,15 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 							eq(chairs.isActive, true),
 						),
 					)
-					.limit(1);
-				if (firstActiveChair) {
-					resolvedChairId = firstActiveChair.id;
+					.orderBy(asc(chairs.id))
+					.limit(2);
+				if (activeChairs.length > 1) {
+					return reply.code(409).send({
+						code: "ChairSelectionRequired",
+						message: "В клинике несколько активных кабинетов — укажите кабинет для вставки записи.",
+					});
 				}
+				resolvedChairId = activeChairs[0]?.id ?? null;
 			}
 
 			const doctorUserId =

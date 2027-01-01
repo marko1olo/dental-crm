@@ -178,36 +178,36 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 				sponsorPatientRow.familyGroupId &&
 				targetPatientRow.familyGroupId === sponsorPatientRow.familyGroupId,
 			);
-			if (!sameFamily) {
-				const [rel] = await tx
-					.select({
-						canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
-						isPrimaryPayer: patientRelationships.isPrimaryPayer,
-					})
-					.from(patientRelationships)
-					.where(
-						and(
-							eq(patientRelationships.organizationId, p.orgId),
-							or(
-								and(
-									eq(patientRelationships.patientId, p.sponsorPatientId),
-									eq(patientRelationships.relatedPatientId, p.targetPatientId),
-								),
-								and(
-									eq(patientRelationships.patientId, p.targetPatientId),
-									eq(patientRelationships.relatedPatientId, p.sponsorPatientId),
-								),
+			const relRows = await tx
+				.select({
+					canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
+				})
+				.from(patientRelationships)
+				.where(
+					and(
+						eq(patientRelationships.organizationId, p.orgId),
+						or(
+							and(
+								eq(patientRelationships.patientId, p.sponsorPatientId),
+								eq(patientRelationships.relatedPatientId, p.targetPatientId),
+							),
+							and(
+								eq(patientRelationships.patientId, p.targetPatientId),
+								eq(patientRelationships.relatedPatientId, p.sponsorPatientId),
 							),
 						),
-					)
-					.limit(1);
-				if (!rel || (!rel.canSpendFamilyWallet && !rel.isPrimaryPayer)) {
-					return {
-						invalidInvoice: true as const,
-						message: "Пациенты не состоят в одной семейной группе и не имеют подтвержденных прав на списание баллов",
-						code: 403,
-					};
-				}
+					),
+				)
+				.limit(2);
+			const explicitlyDenied = relRows.some((r) => r.canSpendFamilyWallet === false);
+			const explicitlyAllowed = relRows.some((r) => r.canSpendFamilyWallet === true);
+			// isPrimaryPayer ≠ canSpendFamilyWallet: оплата счёта за пациента не даёт права списывать семейные бонусы.
+			if (explicitlyDenied || (!sameFamily && !explicitlyAllowed)) {
+				return {
+					invalidInvoice: true as const,
+					message: "Пациенты не состоят в одной семейной группе и не имеют подтвержденных прав на списание баллов",
+					code: 403,
+				};
 			}
 		}
 

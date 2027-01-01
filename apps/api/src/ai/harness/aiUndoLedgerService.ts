@@ -160,6 +160,8 @@ export function projectAppointmentSnapshot(
 		id: row.id,
 		patientId: row.patientId ?? null,
 		doctorUserId: row.doctorUserId ?? null,
+		assistantUserId: row.assistantUserId ?? null,
+		chairId: row.chairId ?? null,
 		status: row.status,
 		startsAt: row.startsAt.toISOString(),
 		endsAt: row.endsAt.toISOString(),
@@ -952,6 +954,12 @@ async function applySingleLedgerItemUndo(
 						...(prevStatus ? { status: prevStatus } : {}),
 						...(prevStartsAt ? { startsAt: prevStartsAt } : {}),
 						...(prevEndsAt ? { endsAt: prevEndsAt } : {}),
+						...(Object.prototype.hasOwnProperty.call(before, "assistantUserId")
+							? { assistantUserId: asNullableString(before.assistantUserId) }
+							: {}),
+						...(Object.prototype.hasOwnProperty.call(before, "chairId")
+							? { chairId: asNullableString(before.chairId) }
+							: {}),
 						reason: asNullableString(before.reason),
 						comment: asNullableString(before.comment),
 						updatedAt: new Date(),

@@ -441,6 +441,10 @@ export class ToolDispatcher {
 			typeof parsedArgs.action === "string"
 				? findCrmActionSpec(parsedArgs.domain, parsedArgs.action)
 				: undefined;
+		const isAppointmentCancel =
+			canonicalToolName === "update_appointment_status_or_reschedule" &&
+			typeof parsedArgs.status === "string" &&
+			parsedArgs.status.trim().toLowerCase() === "cancelled";
 		const isDestructive =
 			crmSpec !== undefined
 				? crmSpec.riskLevel !== "read"
@@ -449,6 +453,7 @@ export class ToolDispatcher {
 			HARD_LOCK_TOOLS.has(canonicalToolName) ||
 			isHardLockedMultiplexerAction(canonicalToolName, parsedArgs) ||
 			isHardLockedDentalTool(canonicalToolName, parsedArgs) ||
+			isAppointmentCancel ||
 			crmSpec?.riskLevel === "hard_lock";
 		const isTaintedByUntrustedData =
 			this.effectiveToolContext.untrustedDataTainted === true ||
@@ -478,10 +483,6 @@ export class ToolDispatcher {
 				rawToothState === "extracted" ||
 				rawToothState === "extraction" ||
 				rawToothState === "removed");
-		const isAppointmentCancel =
-			canonicalToolName === "update_appointment_status_or_reschedule" &&
-			typeof parsedArgs.status === "string" &&
-			parsedArgs.status.trim().toLowerCase() === "cancelled";
 		const rawPlanAction =
 			canonicalToolName === "manage_treatment_plans" &&
 			typeof parsedArgs.action === "string"

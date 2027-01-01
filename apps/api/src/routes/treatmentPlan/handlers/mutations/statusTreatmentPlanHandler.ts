@@ -1,7 +1,7 @@
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { formatKopecksToRubles, isValidUuid, kopecksToRubles } from "@dental/shared";
 import { requireSafeKopecksNumber } from "../../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
@@ -73,10 +73,9 @@ export async function handleApproveTreatmentPlan(
 			issues: parsed.error.issues,
 		});
 	}
-	const selectedTier =
-		(parsed.data.selectedTier && parsed.data.selectedTier.length > 0 ? parsed.data.selectedTier : undefined)
-		|| (parsed.data.alternativeTier && parsed.data.alternativeTier.length > 0 ? parsed.data.alternativeTier : undefined)
-		|| "optimum";
+	const explicitSelectedTier =
+		(parsed.data.selectedTier && parsed.data.selectedTier.length > 0 ? parsed.data.selectedTier : undefined) ||
+		(parsed.data.alternativeTier && parsed.data.alternativeTier.length > 0 ? parsed.data.alternativeTier : undefined);
 
 	const runApprove = async (executor: TenantDb) => {
 		const [planToLock] = await executor
@@ -97,7 +96,7 @@ export async function handleApproveTreatmentPlan(
 			.set({
 				status: "Approved",
 				approvedAt: planToLock.approvedAt ?? new Date(),
-				alternativeTier: selectedTier,
+				alternativeTier: explicitSelectedTier ?? planToLock.alternativeTier ?? null,
 				updatedAt: new Date(),
 			})
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
@@ -164,7 +163,7 @@ export async function handleApproveTreatmentPlan(
 				entityType: "treatment_plan",
 				entityId: id,
 				action: "TREATMENT_PLAN_APPROVED",
-				reason: `План лечения «${updated.name}» утвержден (сумма: ${kopecksToRubles(approvedTotalKopecksSafe)} ₽)`,
+				reason: `План лечения «${updated.name}» утверждён (сумма: ${formatKopecksToRubles(approvedTotalKopecksSafe)})`,
 			});
 		}
 
