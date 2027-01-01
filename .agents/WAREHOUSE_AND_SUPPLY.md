@@ -1,6 +1,11 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `Audit34-RO` + `B499` ✅ + `B511`/`B513` WT):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 81c128f16e`, `DocsSync-Wave51` — `B505`, `B511`, `B513`, `B516`, `B521` ✅ + `Audit37-RO`):**
+> - **🔴 Новое `Audit37-RO`:** **`stockLedgerRoutes.ts:107,385`/`batchTrackingRoutes.ts:134`/`stornoBatchRestoration.ts:333`/`invoiceStatusAndApproval.ts:450`** (`+3 года` срок годности), `writeOffFefoExecution.ts:56-74` (авто-создание карточки по опечатке), `stornoOperationHandlers.ts:125-182` (ручное сторно мимо `netDeducted`), `writeOffBatchDeduction.ts:106` (без `.max`), **`labOrderInsertDb.ts:96-114,217-232`** (дубль пациента по ФИО + `.limit(1)` врач), **`labOrderPatchDb.ts:134,382-395`** (`patient_fault` → `0 ₽`), **`labOrderPayDb.ts:105-120`** (без открытой смены), `sanpinCycleRunner.ts:75,88-90,109-111` (`«крафт-пакеты»`, `30/50/20` суток), `ztlLookAheadDaemon.ts:289` (хардкод WhatsApp).
+> - **✅ Закрыто в `Wave51`:** **`B511` (`57180ab4a0`):** `VisitWorkOrderService.deductForVisit` обёрнут в `withSavepoint` (`bom_deduct_failed`); **`B513` (`2d65988630`):** сторно сохраняет `quarantine`/`expired`/`recalled` в `clinicTimezone`, 2-step `LIMIT 50` + sorted advisory locks + UUID + `BigInt` pack remainder в накладных, `InventoryItemNotFoundError` `404` в `softOverdraftHandler`; **`B516` (`5cac6b5439`):** убран `ilike .limit(1)` подбор чужой партии в `warrantyPassportHandler`; **`B521` (`0e80277114`):** `D-W3c` ЗАКРЫТ (`rub_inventory = 0/0`, `rub_lab = 0/0`), `labExpressPresetsData` `null` вместо фантомных цен, `LabSettlementActsPanel`, явные `targetRoles` на `sanpin_inventory`; **`B505` (`1358a6c04b`):** BOM savepoint/audit/`FOR UPDATE`/RBAC.
+> - **🟡 Остаток:** `pouchCodes` в `apps/web/src` non-test = **`5 ф. / 7 х.`** (помимо `sanpinDefaultCycles.ts`).
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `Audit34-RO` + `B499` ✅ + `B511`/`B513` WT):*
 > - **✅ Закрыто в `Wave50` (`B499` `a555eac082`):** выровнен автоклав в KB 2.0 на **`134 °C · 5 мин`** (убраны фантомные `12` пакетов).
 > - **🟡 `IN PROGRESS (WT)` (`Audit34-RO`):**
 >   * **`B511` (`ROT-VISIT-WORK-ORDER-BOM-NO-SAVEPOINT`):** `VisitWorkOrderService.ts:534,633` — единственный путь `deductForVisit(tx)` без `withSavepoint` (битый `batchPriceRub` откатывает закрытие визита).

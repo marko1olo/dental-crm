@@ -1,6 +1,10 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B503` ✅, `B506` ✅; `VisualQA Waves A..D` в работе):**
+> **Срез `2027-01-01` (`HEAD = 67e8dad8bb`, `DocsSync-Wave51` — `B509`, `B518`, `B520` ✅ + `VisualQA Waves A..D` `64/64 PNG`):**
+> - **✅ Закрыто в `Wave51` (по коду):** **`B509` (`f27a4c7b80`):** `-19 !important` + логический padding в `responsive-nav.css`, ortho-инпуты `44px <=767px`; **`B518` (`1200f21131`, APK `BLOCKED SDK`):** хэш PIN, изоляция Android черновиков в зашифрованных файлах (без wipe XML при ошибке Keystore), честный push/camera fallback; **`B520` (`e96c13cd5f`):** `userActivation` guard в `triggerSafeWebVibrate` и сохранность studio deep-links.
+> - **🔴 Открыто (`VisualQA Waves A..D` `390×844` + `Audit35-RO`):** `waveA_r2 slot_15` (`1.0` краш `setScheduleDoctorFilterId` + вылет кнопки за `390px`), `waveB_r2 slot_09` (`17` фильтров на `844px`), `slot_04/06/15` (срез «Уведомлен»/«Биометри»), **`slot_13` `8.8 ACCEPT` с `DISAGREEMENT navLastItemClipped=true`**, `waveC_r2 slot_07/09/10/15` (`<44px` ссылки, `borderDepth=4`, срез строки у футера), `waveD_r2 slot_02/06/07/09/14/16` (`280px`/`190px`/`184px` мобильные шапки, просвечивание родителя над шторкой); **`MainActivity.java:1-13`** release TLS pinning (`BLOCKED (SDK)`) + отсутствующие push/biometric/BLE плагины в `capacitor.config.json`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B503` ✅, `B506` ✅; `VisualQA Waves A..D` в работе):*
 > - **✅ Закрыто в `Wave50` (по коду; `4-State PNG` + `flash`-критик В РАБОТЕ `VisualQA Waves A..D` — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
 >   * **`B506` (`d76d3a0d3a`, `6/6 mut`):** в `responsive-860.css` сняты все **`47 → 0 !important`**, quick-chips подняты до **`44px`**, починены safe-area `.sidebar`, `.nav-label` и RTL; в `touchBottomBarActions.css` применены `inset-inline` и `calc(12px + env(...))`; 2FP-удалён мёртвый `#payment-checkout-bar` (`5` CSS-файлов).
 >   * **`B503` (`597f499139`, `6/6 mut`):** `inset-inline-*` в `checkoutPaymentCapture.css` и `responsive-nav.css`; `21` Tailwind `!important` в `4` ortho-файлах заменены на `11` unlayered классов `orthodonticsStudio.css`.

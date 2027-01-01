@@ -11,7 +11,12 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 81c128f16e`, `DocsSync-Wave51` — `B505`, `B516` ✅ + `Audit36/37-RO`):**
+> - **🔴 `Audit37-RO`:** `channelRouter.ts:116-131,360-369` (env `TELEGRAM_BOT_TOKEN` fallback при сбое vault/пустом `mode`), `dispatcherCore.ts:622-665` (перезапись `channel`/`attempts=0` при каскаде), `ztlLookAheadDaemon.ts:289` (хардкод WhatsApp).
+> - **✅ Закрыто в `Wave51`:** **`B505` (`1358a6c04b`, `7/7 mut`):** реколлы по умолчанию `scope="marketing"` (`service` только для подтверждённого гарантийного цикла, 152-ФЗ/38-ФЗ), `clinicTimezone` period, `generateUuidV7` dedupe, `booking-server`/`Caddyfile` (без `dente.pro`, хэш OTP, async stat, `DoctorRequired`); **`B516` (`5cac6b5439`):** честный `503` на `flash_call` (вместо фейк-успеха).
+> - **🔴 Открыто (`Audit36-RO + Addendum`):** **`ROT-TG-WEBAPP-ENV-TOKEN-AND-OTP-BRUTE` [Critical]** (`telegramWebAppSessionHandlers.ts:80-81,349-391,456` — cross-org fallback `process.env.TELEGRAM_BOT_TOKEN` + неограниченный брутфорс OTP + нет `organizationId` в `WHERE`/`jti`); `portalTelegramAuthRoutes.ts` (нет route rate-limit, `24h` replay window, `telegramId` в throttle key, завязка на `bookingVerificationEngine`).
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
 > - **✅ Закрыто в `Wave46`:** **`B445` (`68242e9c26`)** — строгий канал SMS-согласия; **`B452` (`89e69ff5b0`)** — `requireStaffToken: true` на `comms/bots/MAX/VK/WA/TG` closer (вебхуки сохранены).
 > - **🔴 Открыто из `Audit26-RO`:** `MarketingCampaignLaunchControls.tsx:48` (float `.toFixed(2) ₽` / `"ru-RU"` мимо `formatMinorMoney`).
 >

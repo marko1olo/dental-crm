@@ -1,6 +1,9 @@
 # 08T — Предрелизные многоволновые аудиты (`W78–W80`), ролевой онбординг «Пиши, сокращай» (`W81`) и встроенная лёгкая База знаний с иллюстрациями (`W82`)
 
-> **Статус:** Канонический инженерно-продуктовый чертёж (`2026-12-23`, **перепроверен `2027-01-01`, `HEAD = 69cb4f1d46`, `DocsSync-Wave50`**).
+> **Статус:** Канонический инженерно-продуктовый чертёж (`2026-12-23`, **перепроверен `2027-01-01`, `HEAD = 67e8dad8bb`, `DocsSync-Wave51`**).
+> - **✅ Срез `Wave51` (`0d325fb654`, `954b0ebc09`, `B520` `e96c13cd5f`, `VisualQA Waves A..D` + [`08U`](./08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md)):** канонизирован `visual-audit-pipeline` (`--spawn-servers`, warmup, fail-closed `DISAGREEMENT`, `scripts 205/205`) и `Targeted Paired-Loop`; **`VisualQA Waves A..D`**: `64/64 PNG` (`50 REJECT, 13 WARN, 1 ACCEPT` с `DISAGREEMENT navLastItemClipped=true`, включая `waveD_r2 slot_01/07/08/16` по Базе знаний — `4` вложенные рамки, `18` кнопок, `<44px` иконки); `B520` сохранил `openedFromLocation` deep-links; создан стандарт ортогональных профилей и копирайта онбординга **[`08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md`](./08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md)**.
+>
+> *Предыдущий срез `Wave50` (`HEAD = 69cb4f1d46`, `B499` `a555eac082` ✅):*
 > - **✅ Срез `Wave50` (`B499` `a555eac082`, `7` ф., `+294/-27`, `7/7 mut` — `ROT-KB-ONBOARDING-DRIFT` ЗАКРЫТ!):**
 >   * **KB 2.0 (`knowledgeArticlesData.ts`):** **`13` статей** — добавлена новая SVG-статья **`leads_marketing`** (`:749,759,810-814`) и переподключены `4` шага онбординга (`roleOnboardingCatalog.ts:526,552,596,605`).
 >   * **Устранены все несоответствия `Audit32-RO`:** формат бэкапа **`.dentalbackup`** (с пометкой compat `.dente`); автоклав **`134 °C · 5 мин`** без фантомных `12` пакетов; исправлены все **`6` битых `targetView`/`targetSubTab`** по `routeResolver`; убрана патч-версия **`0.1.0`** из имён `.exe`; заменён лейбл диктовки с многоточием **`"Слушаю..."`**. (`24` WebP в `public/kb-screens/` проверены; `VisualQA Waves A..D` в работе.)

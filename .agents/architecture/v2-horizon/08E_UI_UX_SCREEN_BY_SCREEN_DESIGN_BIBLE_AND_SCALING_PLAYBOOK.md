@@ -1,6 +1,11 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
-> **Срез `2027-01-01` (`DocsSync-Wave48`, `HEAD = 6a81e864dc` — `Audit30-RO` `81.3 KB` + `B479/B480/B481`):**
+> **Срез `2027-01-01` (`DocsSync-Wave51`, `HEAD = 67e8dad8bb` — `VisualQA Waves A..D` `64/64 PNG` + [`08U` Ортогональные профили](./08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md) + `B520`/`B522` ✅):**
+> - **✅ Спроектирован стандарт ортогональных профилей клиники:** см. новый том **[`08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md`](./08U_ORTHOGONAL_CLINIC_CAPABILITIES_AND_PRESETS.md)** (6 измерений, 6 персон, `Non-Destructive Preset Apply`, сведение `SOVEREIGN_PRESETS`/`SCALE_PRESETS`/`ClinicOperatingModeSelector`/`WORKSPACE_PRESETS` в 1 SSOT; в WT активен черновик **`B528`**).
+> - **🔴 `VisualQA Waves A..D` (`64/64 PNG`: `50 REJECT, 13 WARN, 1 ACCEPT` с `DISAGREEMENT navLastItemClipped=true` → `0/64` чистых ACCEPT):** главные экранные дефекты по волнам A (`slot_15` краш `setScheduleDoctorFilterId`, `252px` шапка расписания, `0 ₽` кассы, дубли «Нормы»), B (`17` фильтров на `844px`, `52` кнопки OHI-S, ложная `✓ Норма (0.0)`, срез табов на `390px`), C (`borderDepth=4`, `5` этажей шапки, белые пилюли в dark, тройной статус профиля), D (`280px` шапка презентации, слепящий `#ffffff` A4 в dark, просвечивание родителя, `+79164421890`).
+> - **✅ В коде `Wave51`:** `B520` (`e96c13cd5f`, deep-links + `useEffectiveClinicTimezone`), `B522` (`67e8dad8bb`, `ShiftOpsAlertsSection` `0px` когда пусто).
+>
+> *Предыдущий срез `2027-01-01` (`DocsSync-Wave48`, `HEAD = 6a81e864dc` — `Audit30-RO` `81.3 KB` + `B479/B480/B481`):*
 > - **🔴 B2B UX и модальные стандарты (`Audit30-RO`):**
 >   * **`ChairsideBomChips.tsx:100-147`:** список расходников `font-mono text-[10px]` постоянно виден в норме (нарушает «0px шума для 99% нормы», дублирует соседнюю кнопку «Расходники») → сворачивать в тихую строку `Списано по техкарте · N поз.` и раскрывать по клику/при дефиците.
 >   * **3 сырые модалки → `ResponsiveModalSurface` (`LeadConvertModal`, `PatientRecallsHubModal`, `TelephonyStudioModal`):** в `LeadConvertModal` убрать канцелярит «Конверсия обращения» → «Записать пациента», `consentMedical = false`, `loading={isBooking}`; в `PatientRecallsHubModal` — откат/тост при отказе согласия; в `TelephonyStudioModal` — убрать ложный `balanceRub: 0`, шторм `fetchCallHistory`, `min-h-0` на мобилке.
