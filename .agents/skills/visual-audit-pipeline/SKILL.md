@@ -161,6 +161,17 @@ docs/audits/visual-pipeline/              ← Отслеживается в git!
 
 ## 7. ЕДИНЫЕ РЕЛЬСЫ ЗАХВАТА И КРИТИКОВ (ЗАПРЕТ НОВЫХ `scratch/capture_*.mjs`)
 
+### Основной ежедневный режим для UI-волн: Targeted Paired-Loop (Фиксер ↔ сосед `Model:"flash"`)
+Для обычных точечных UI-волн **не гоняй тяжёлый 70-экранный sweep** — используй быструю парную петлю:
+1. UI-фиксер снимает **только свои** затронутые экраны:
+   `npm run qa:capture -- --screens <id1,id2,...> --spawn-servers --blind --out scratch/visual_runs/<wave>`
+2. Готовит слепой манифест:
+   `npm run qa:critic:prepare -- --run-dir scratch/visual_runs/<wave> --profile ui_4state --blind`
+3. Отдаёт манифест личному соседу **`Model:"flash"` критику** (`<=4` экрана / `<=16` PNG, без `blind_key.json`, B2B-глаз Linear/Apple + `Текст / dente-editorial-copy: X/10`).
+4. Проверяет отчёт:
+   `npm run qa:critic:validate -- --manifest scratch/visual_runs/<wave>/critic_manifest.json --report scratch/visual_runs/<wave>/critic_report.json --telemetry scratch/visual_runs/<wave>/telemetry.json`
+5. При `REJECT`/`WARN` или расхождениях — тот же «тёплый» фиксер правит и переснимает тем же `--screens` до `ACCEPT >= 9.5/10` (0 расхождений); **70-экранный sweep** (`--preset all`) запускается перед релизом и на глобальных аудитах.
+
 Не создавайте одноразовые скрипты захвата в `scratch/` — используйте единый набор команд (размещён в `.agents/skills/visual-audit-pipeline/scripts/`, бюджет `scripts/` остаётся `205/205`):
 
 ```powershell
