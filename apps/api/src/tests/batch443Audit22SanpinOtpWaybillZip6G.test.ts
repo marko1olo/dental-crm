@@ -37,6 +37,7 @@ import {
 	portalOtpCodes,
 	proactiveClinicalAlerts,
 	sterilizationLogs,
+	sterilizerEquipments,
 	users,
 } from "../db/schema.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
@@ -99,6 +100,12 @@ describe("Batch443: Audit22 SanPiN, Waybill VAT/Lock, Forecast Storno, BOM Dispo
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx.insert(organizations).values({ id: ORG_A, name: "Клиника Заря", clinicMode: "network_clinic" });
+			await tx.insert(sterilizerEquipments).values({
+				organizationId: ORG_A,
+				name: "Автоклав тест Б443",
+				brandModel: "Паровой автоклав B",
+				serialNumber: "dev-real-1",
+			});
 			await tx.insert(users).values({
 				id: OWNER_A,
 				organizationId: ORG_A,

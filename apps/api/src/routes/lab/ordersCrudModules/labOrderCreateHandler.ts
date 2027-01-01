@@ -113,10 +113,52 @@ export async function createLabOrderHandler(
 		});
 	}
 
+	if (result.kind === "ambiguous_doctor") {
+		return reply.code(409).send({
+			error: "AmbiguousDoctor",
+			message: "Найдено несколько активных врачей с таким ФИО — выберите врача явно.",
+		});
+	}
+
+	if (result.kind === "appointment_not_found") {
+		return reply.code(404).send({
+			error: "AppointmentNotFound",
+			message: "Указанный визит или приём не найден у этого пациента в вашей клинике.",
+		});
+	}
+
+	if (result.kind === "treatment_plan_not_found") {
+		return reply.code(404).send({
+			error: "TreatmentPlanNotFound",
+			message: "Указанный план лечения не найден у этого пациента в вашей клинике.",
+		});
+	}
+
+	if (result.kind === "invalid_laboratory_id") {
+		return reply.code(400).send({
+			error: "InvalidLaboratoryId",
+			message: "Идентификатор лаборатории должен быть корректным UUID.",
+		});
+	}
+
 	if (result.kind === "laboratory_not_found") {
 		return reply.code(404).send({
 			error: "LabPartnerNotFound",
 			message: "Зуботехническая лаборатория не найдена в вашей клинике.",
+		});
+	}
+
+	if (result.kind === "invalid_due_date") {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная дата срока выполнения наряда ЗТЛ.",
+		});
+	}
+
+	if (result.kind === "invalid_amount") {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Стоимость и себестоимость наряда ЗТЛ должны быть корректными неотрицательными целыми числами в копейках.",
 		});
 	}
 

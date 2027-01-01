@@ -5,11 +5,12 @@ import {
 	mapStageToCanonicalPgStatus,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments, dentalLabPartners, labItems, labOrderEvents, labOrders, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { parseStrictLabDueDate } from "../ordersCrudModules/labOrderInsertDb.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import {
 	generateLabGuestPortalToken,
@@ -34,6 +35,7 @@ function resolveStrictLabOrderStatus(status: string): LabOrderStatus | null {
 export type PatchDbResult =
 	| { kind: "not_found" }
 	| { kind: "locked_installed" }
+	| { kind: "invalid_due_date" }
 	| { kind: "invalid_transition"; currentStatus: LabOrderStatus; targetStatus: string }
 	| { kind: "ok"; updated: typeof labOrders.$inferSelect; satelliteOrder?: typeof labOrders.$inferSelect | undefined };
 
@@ -119,23 +121,42 @@ export async function executeLabOrderPatchTx(
 	// запрещено деструктивно затирать его стоимость и сбрасывать статус!
 	// Исходный наряд остается завершенным, а для гарантийной переделки создается сателлитный наряд-переделка.
 	if (isWarrantyRequest && (currentOrder.status === "completed" || currentOrder.isLockedInstalled)) {
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:lab_remake:${currentOrder.id}`}, 0))`,
+		);
 		const existingSatellites = await tx
-			.select({ id: labOrders.id })
+			.select({ orderNumber: labOrders.orderNumber })
 			.from(labOrders)
 			.where(
 				and(
 					eq(labOrders.organizationId, orgId),
 					eq(labOrders.parentLabOrderId, currentOrder.id),
-					eq(labOrders.isWarranty, true),
 				),
-			);
-		const remakeSeq = existingSatellites.length + 1;
+			)
+			.orderBy(desc(labOrders.createdAt), desc(labOrders.id));
+		let maxRemakeSeq = 0;
+		for (const sat of existingSatellites) {
+			const match = sat.orderNumber ? /-РЕМ-(\d+)$/.exec(sat.orderNumber) : null;
+			if (match) {
+				const parsedSeq = Number.parseInt(match[1] ?? "", 10);
+				if (Number.isSafeInteger(parsedSeq) && parsedSeq > maxRemakeSeq) {
+					maxRemakeSeq = parsedSeq;
+				}
+			}
+		}
+		const remakeSeq = maxRemakeSeq + 1;
 
 		if (body.fittingAppointmentId) {
 			const [appt] = await tx
 				.select({ id: appointments.id })
 				.from(appointments)
-				.where(and(eq(appointments.id, body.fittingAppointmentId), eq(appointments.organizationId, orgId)))
+				.where(
+					and(
+						eq(appointments.id, body.fittingAppointmentId),
+						eq(appointments.organizationId, orgId),
+						eq(appointments.patientId, currentOrder.patientId),
+					),
+				)
 				.limit(1);
 			if (!appt) return { kind: "not_found" };
 		}
@@ -150,16 +171,19 @@ export async function executeLabOrderPatchTx(
 
 		const satelliteOrderId = generateUuidV7();
 		const liabilityType = body.warrantyLiabilityType || "clinic_warranty";
-		const remakeReasonText = body.remakeReason || body.notes || "Гарантийная рекламация / переделка";
+		const isPatientFault = liabilityType === "patient_fault";
+		const remakeReasonText =
+			body.remakeReason ||
+			body.notes ||
+			(isPatientFault ? "Повторное изготовление по вине пациента" : "Гарантийная рекламация / переделка");
 		const liabilityLabel = liabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"
-			: liabilityType === "patient_fault"
+			: isPatientFault
 				? "Повторное изготовление по вине пациента"
 				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 
 		// Для lab_defect и clinic_warranty переделка бесплатна пациенту (0 ₽).
-		// Для patient_fault цена пациента и lab_items сохраняются!
-		const isPatientFault = liabilityType === "patient_fault";
+		// Для patient_fault цена пациента и lab_items сохраняются, а isWarranty остаётся false!
 		const satellitePriceKopecks = isPatientFault ? (currentOrder.priceKopecks ?? 0n) : 0n;
 		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
 		const satelliteOrderNumber = currentOrder.orderNumber
@@ -169,12 +193,15 @@ export async function executeLabOrderPatchTx(
 
 		const effectiveDueDate = body.dueDate !== undefined ? body.dueDate : body.deliveryDate;
 		let parsedDueDate: Date | null = null;
-		if (effectiveDueDate) {
-			const d = new Date(effectiveDueDate);
-			if (!Number.isNaN(d.getTime())) parsedDueDate = d;
+		if (typeof effectiveDueDate === "string" && effectiveDueDate.trim().length > 0) {
+			const strictDate = parseStrictLabDueDate(effectiveDueDate);
+			if (!strictDate) return { kind: "invalid_due_date" };
+			parsedDueDate = strictDate;
 		}
 
-		const satelliteClinicalNotes = `[Гарантийная рекламация наряда ${currentOrder.orderNumber || currentOrder.id}]: ${liabilityLabel}. Причина: ${remakeReasonText}`;
+		const satelliteClinicalNotes = isPatientFault
+			? `[Повторное изготовление по вине пациента] (наряд ${currentOrder.orderNumber || currentOrder.id}): ${liabilityLabel}. Причина: ${remakeReasonText}`
+			: `[Гарантийная рекламация наряда ${currentOrder.orderNumber || currentOrder.id}]: ${liabilityLabel}. Причина: ${remakeReasonText}`;
 
 		const [satelliteOrder] = await tx
 			.insert(labOrders)
@@ -196,7 +223,7 @@ export async function executeLabOrderPatchTx(
 				material: currentOrder.material,
 				colorVita: currentOrder.colorVita,
 				status: "refitting",
-				stage: body.stage || "warranty_rework",
+				stage: body.stage || (isPatientFault ? "correction_remake" : "warranty_rework"),
 				dueDate: parsedDueDate,
 				clinicalNotes: satelliteClinicalNotes,
 				labComments: body.labComments ?? currentOrder.labComments,
@@ -204,7 +231,7 @@ export async function executeLabOrderPatchTx(
 				priceKopecks: satellitePriceKopecks,
 				labCostKopecks: satelliteLabCostKopecks,
 				labPartnerId: currentOrder.labPartnerId,
-				isWarranty: true,
+				isWarranty: !isPatientFault,
 				warrantyLiabilityType: liabilityType,
 				remakeReason: remakeReasonText,
 				isLockedInstalled: false,
@@ -262,7 +289,9 @@ export async function executeLabOrderPatchTx(
 				actorType: "clinic_doctor",
 				actorId: eventActor.actorId,
 				actorName: eventActor.actorName,
-				notes: `Открыта гарантийная рекламация. Создан сателлитный наряд-переделка ${satelliteOrderNumber}. Исходная выручка клиники и база зарплаты врача сохранены.`,
+				notes: isPatientFault
+					? `Оформлено повторное изготовление по вине пациента. Создан сателлитный наряд-переделка ${satelliteOrderNumber}. Исходная выручка клиники и база зарплаты врача сохранены.`
+					: `Открыта гарантийная рекламация. Создан сателлитный наряд-переделка ${satelliteOrderNumber}. Исходная выручка клиники и база зарплаты врача сохранены.`,
 				photoUrls: [],
 			},
 			{
@@ -272,14 +301,18 @@ export async function executeLabOrderPatchTx(
 				actorType: "clinic_doctor",
 				actorId: eventActor.actorId,
 				actorName: eventActor.actorName,
-				notes: `Наряд переделки по гарантии на основании наряда ${currentOrder.orderNumber || currentOrder.id}. ${liabilityLabel}.`,
+				notes: isPatientFault
+					? `Повторное изготовление по вине пациента на основании наряда ${currentOrder.orderNumber || currentOrder.id}. ${liabilityLabel}.`
+					: `Наряд переделки по гарантии на основании наряда ${currentOrder.orderNumber || currentOrder.id}. ${liabilityLabel}.`,
 				photoUrls: [],
 			},
 		]);
 
-		// В исходном наряде только дописываем в clinicalNotes аудит-запись о рекламации, НЕ меняя статус и финансовые суммы
+		// В исходном наряде только дописываем в clinicalNotes аудит-запись о переделке, НЕ меняя статус и финансовые суммы
 		const resolvedTz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
-		const origAuditNote = `[Гарантия]: создана переделка ${satelliteOrderNumber} (${formatDateRu(now, resolvedTz)})`;
+		const origAuditNote = isPatientFault
+			? `[Повторное изготовление по вине пациента]: создан наряд ${satelliteOrderNumber} (${formatDateRu(now, resolvedTz)})`
+			: `[Гарантия]: создана переделка ${satelliteOrderNumber} (${formatDateRu(now, resolvedTz)})`;
 		const updatedOrigNotes = currentOrder.clinicalNotes
 			? `${currentOrder.clinicalNotes}\n${origAuditNote}`
 			: origAuditNote;
@@ -295,18 +328,23 @@ export async function executeLabOrderPatchTx(
 	}
 
 	// Клинический стандарт автономии врача: после сдачи конструкции (isLockedInstalled)
-	// разрешено дополнять клинические наблюдения врача (clinicalNotes, labComments, notes, attachedImageUrl, даты примерок)
+	// разрешено дополнять ТОЛЬКО явный allowlist клинических заметок/дат примерок
+	// (никакие денежные, составные, FK или иные поля не проходят даже при обходе Zod).
+	const CLINICAL_NOTES_ONLY_ALLOWED_KEYS = new Set<string>([
+		"clinicalNotes",
+		"labComments",
+		"notes",
+		"attachedImageUrl",
+		"frameworkTrialDate",
+		"ceramicTrialDate",
+	]);
+	const providedKeys = Object.entries(body)
+		.filter(([, value]) => value !== undefined)
+		.map(([key]) => key);
 	const isClinicalNotesOnly =
 		!targetStatus &&
-		!body.stage &&
-		!body.dueDate &&
-		!body.deliveryDate &&
-		(body.clinicalNotes !== undefined ||
-			body.labComments !== undefined ||
-			body.notes !== undefined ||
-			body.attachedImageUrl !== undefined ||
-			body.frameworkTrialDate !== undefined ||
-			body.ceramicTrialDate !== undefined);
+		providedKeys.length > 0 &&
+		providedKeys.every((key) => CLINICAL_NOTES_ONLY_ALLOWED_KEYS.has(key));
 
 	if (currentOrder.isLockedInstalled && !isWarrantyRequest && !isClinicalNotesOnly) {
 		return { kind: "locked_installed" };
@@ -386,7 +424,13 @@ export async function executeLabOrderPatchTx(
 			const [appt] = await tx
 				.select({ id: appointments.id })
 				.from(appointments)
-				.where(and(eq(appointments.id, body.fittingAppointmentId), eq(appointments.organizationId, orgId)))
+				.where(
+					and(
+						eq(appointments.id, body.fittingAppointmentId),
+						eq(appointments.organizationId, orgId),
+						eq(appointments.patientId, currentOrder.patientId),
+					),
+				)
 				.limit(1);
 			if (!appt) return { kind: "not_found" };
 		}
@@ -408,7 +452,7 @@ export async function executeLabOrderPatchTx(
 
 	if (isWarrantyRequest) {
 		const isPatientFault = body.warrantyLiabilityType === "patient_fault";
-		updateValues.isWarranty = true;
+		updateValues.isWarranty = !isPatientFault;
 		updateValues.isLockedInstalled = false;
 		// Не обнуляем историческую стоимость уже оплаченного наряда или переделки по вине пациента
 		if (!currentOrder.paidFromCashOperationId && !isPatientFault) {
@@ -428,8 +472,11 @@ export async function executeLabOrderPatchTx(
 				? "Повторное изготовление по вине пациента"
 				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 		const remakeNote = body.remakeReason ? ` Причина: ${body.remakeReason}` : "";
-		const warrantyNotePrefix = `[Гарантийная рекламация]: ${liabilityLabel}.${remakeNote}`;
-		if (!updatedClinicalNotes?.includes("Гарантийная рекламация")) {
+		const noteHeader = isPatientFault
+			? "[Повторное изготовление по вине пациента]"
+			: "[Гарантийная рекламация]";
+		const warrantyNotePrefix = `${noteHeader}: ${liabilityLabel}.${remakeNote}`;
+		if (!updatedClinicalNotes?.includes(noteHeader)) {
 			updatedClinicalNotes = updatedClinicalNotes
 				? `${updatedClinicalNotes}\n${warrantyNotePrefix}`
 				: warrantyNotePrefix;
@@ -441,9 +488,10 @@ export async function executeLabOrderPatchTx(
 
 	const effectiveDueDate = body.dueDate !== undefined ? body.dueDate : body.deliveryDate;
 	if (effectiveDueDate !== undefined) {
-		if (effectiveDueDate) {
-			const parsedDate = new Date(effectiveDueDate);
-			updateValues.dueDate = Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
+		if (typeof effectiveDueDate === "string" && effectiveDueDate.trim().length > 0) {
+			const parsedDate = parseStrictLabDueDate(effectiveDueDate);
+			if (!parsedDate) return { kind: "invalid_due_date" };
+			updateValues.dueDate = parsedDate;
 		} else {
 			updateValues.dueDate = null;
 		}

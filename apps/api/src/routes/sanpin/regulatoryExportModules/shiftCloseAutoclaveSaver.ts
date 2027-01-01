@@ -5,11 +5,19 @@
  */
 
 import crypto from "node:crypto";
-import { parseStrictFiniteNumber } from "@dental/shared";
+import {
+	computePackagingExpirationDate,
+	parseStrictFiniteNumber,
+	type SterilizationPackagingType,
+} from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import { sterilizationLogs } from "../../../db/schema.js";
 import { isPlainRecord, toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
-import { evaluateAutoclaveCycle } from "../sterilizationModules/sterilizationCycleEngine.js";
+import {
+	AutoclaveNotFoundError,
+	evaluateAutoclaveCycle,
+	isAutoclaveOwnedByOrganization,
+} from "../sterilizationModules/sterilizationCycleEngine.js";
 import { executeSterilizationConsumablesDeduction } from "../sterilizationModules/sterilizationStockDeduction.js";
 
 function resolvePackagingType(raw?: string): string {
@@ -50,6 +58,7 @@ export async function saveShiftAutoclaveRecords(
 		: [];
 	if (autoclaveRecords.length === 0) return 0;
 
+	const now = new Date();
 	const dateCompact = dateStr.replace(/-/g, "");
 	const prepared = autoclaveRecords.map((f, idx: number) => {
 		const sensors = toPlainRecordOrNull(f.sensors);
@@ -86,16 +95,21 @@ export async function saveShiftAutoclaveRecords(
 		const rawPackaging = typeof f.packagingType === "string" && f.packagingType.trim().length > 0 ? f.packagingType.trim() : undefined;
 		const packagingType = rawPackaging ? resolvePackagingType(rawPackaging) : null;
 		const rawCount = f.packagedItemsCount ?? f.count ?? body.packagedItemsCount;
-		const numericCount = Number(rawCount);
-		const packsCount = Number.isFinite(numericCount) && numericCount > 0 ? numericCount : 1;
+		const parsedCount = parseStrictFiniteNumber(rawCount);
+		const packsCount = parsedCount !== null && Number.isInteger(parsedCount) && parsedCount > 0 ? parsedCount : 0;
 		const explicitAutoclaveId =
 			String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "").trim() || null;
+		const expiresAt =
+			cycleStatus === "passed" && packagingType && packagingType !== "unpacked"
+				? computePackagingExpirationDate(packagingType as SterilizationPackagingType, now)
+				: null;
 
 		return {
 			cycleNum,
 			barcode,
 			packagingType,
 			packsCount,
+			explicitAutoclaveId,
 			insertRow: {
 				organizationId,
 				deviceName: String(f.sterilizerBrandModel || f.deviceName || "Паровой автоклав"),
@@ -117,19 +131,34 @@ export async function saveShiftAutoclaveRecords(
 				passedIndicator,
 				status: cycleStatus,
 				barcode,
+				expiresAt,
 				operatorId,
+				timestamp: now,
 			},
 		};
 	});
 
+	const uniqueAutoclaveIds = Array.from(
+		new Set(prepared.map((p) => p.explicitAutoclaveId).filter((id): id is string => id !== null)),
+	);
+	for (const aid of uniqueAutoclaveIds) {
+		const isOwned = await isAutoclaveOwnedByOrganization(tx, organizationId, aid);
+		if (!isOwned) {
+			throw new AutoclaveNotFoundError(aid);
+		}
+	}
+
 	await tx.insert(sterilizationLogs).values(prepared.map((p) => p.insertRow));
 
 	for (const p of prepared) {
+		if (p.packsCount <= 0 || !p.packagingType || p.packagingType === "unpacked") {
+			continue;
+		}
 		const deduction = await executeSterilizationConsumablesDeduction({
 			organizationId,
 			userId: operatorId,
 			count: p.packsCount,
-			packagingType: p.packagingType ?? "laminated_heat_sealed",
+			packagingType: p.packagingType,
 			indicatorType: "class5_integrating",
 			cycleNumber: p.cycleNum,
 			barcode: p.barcode,

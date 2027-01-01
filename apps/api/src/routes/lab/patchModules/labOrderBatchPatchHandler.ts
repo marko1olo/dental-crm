@@ -156,6 +156,8 @@ export async function batchPatchLabOrdersHandler(
 						skippedOrders.push({ id, reason: "Заказ не найден" });
 					} else if (result.kind === "locked_installed") {
 						skippedOrders.push({ id, reason: "Заказ заблокирован в статусе installed" });
+					} else if (result.kind === "invalid_due_date") {
+						skippedOrders.push({ id, reason: "Некорректная дата срока выполнения" });
 					} else if (result.kind === "invalid_transition") {
 						skippedOrders.push({
 							id,

@@ -1,10 +1,48 @@
 import crypto from "node:crypto";
 import {
 	computePackagingExpirationDate,
+	isValidUuid,
+	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
 	type SterilizationPackagingType,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { and, eq } from "drizzle-orm";
+import type { TenantDb } from "../../../db/rls.js";
+import { sterilizerEquipments } from "../../../db/schema.js";
+
+export class AutoclaveNotFoundError extends Error {
+	readonly statusCode = 404;
+	readonly code = "AutoclaveNotFound";
+	constructor(autoclaveId: string) {
+		super(`Автоклав ${autoclaveId} не найден в вашей клинике.`);
+		this.name = "AutoclaveNotFoundError";
+	}
+}
+
+export async function isAutoclaveOwnedByOrganization(
+	tx: TenantDb,
+	organizationId: string,
+	autoclaveId: string,
+): Promise<boolean> {
+	const trimmed = autoclaveId.trim();
+	if (!trimmed) return false;
+	const predicate = isValidUuid(trimmed)
+		? and(
+				eq(sterilizerEquipments.id, trimmed),
+				eq(sterilizerEquipments.organizationId, organizationId),
+			)
+		: and(
+				eq(sterilizerEquipments.serialNumber, trimmed),
+				eq(sterilizerEquipments.organizationId, organizationId),
+			);
+	const [found] = await tx
+		.select({ id: sterilizerEquipments.id })
+		.from(sterilizerEquipments)
+		.where(predicate)
+		.limit(1);
+	return Boolean(found);
+}
 
 export interface AutoclaveCycleValidationResult {
 	readonly isCompliant: boolean;
@@ -25,30 +63,41 @@ export function evaluateAutoclaveCycle(params: {
 	temperatureCelsius: number | string;
 	pressureBar?: number | string | null;
 	durationMin: number;
-	passedIndicator?: boolean;
-	biologicalTestResult?: string;
+	passedIndicator?: boolean | undefined;
+	biologicalTestResult?: string | null | undefined;
 }): AutoclaveCycleValidationResult {
-	const temp = Number(params.temperatureCelsius);
-	const pressure = params.pressureBar !== null && params.pressureBar !== undefined ? Number(params.pressureBar) : null;
-	const duration = params.durationMin;
-	const passedIndicator = params.passedIndicator !== false;
-	const bioPassed = params.biologicalTestResult !== "failed";
+	const temp = parseStrictFiniteNumber(params.temperatureCelsius);
+	const hasPressure = params.pressureBar !== null && params.pressureBar !== undefined;
+	const pressure = hasPressure ? parseStrictFiniteNumber(params.pressureBar) : null;
+	const duration = parseStrictFiniteNumber(params.durationMin);
+	const passedIndicator = params.passedIndicator === true;
+	const rawBioResult = typeof params.biologicalTestResult === "string"
+		? params.biologicalTestResult.trim()
+		: params.biologicalTestResult;
+	const bioPassed =
+		rawBioResult === undefined ||
+		rawBioResult === null ||
+		rawBioResult === "" ||
+		rawBioResult === "not_conducted" ||
+		rawBioResult === "passed";
 
 	const deviationNotes: string[] = [];
 
-	if (Number.isFinite(temp)) {
-		if (temp < 120) {
-			deviationNotes.push(`Недопустимо низкая температура стерилизации: ${temp}°C (минимум 121°C)`);
-		}
+	if (temp === null) {
+		deviationNotes.push("Некорректная или отсутствующая температура стерилизации");
+	} else if (temp < 120) {
+		deviationNotes.push(`Недопустимо низкая температура стерилизации: ${temp}°C (ниже 120°C при норме режима 121°C)`);
 	}
 
-	if (pressure !== null && Number.isFinite(pressure)) {
-		if (temp >= 132 && pressure < 2.0) {
-			deviationNotes.push(`Давление ${pressure} бар ниже нормативного (2.1 бар) для режима 134°C`);
-		}
+	if (hasPressure && pressure === null) {
+		deviationNotes.push("Некорректное давление пара в камере стерилизации");
+	} else if (temp !== null && pressure !== null && temp >= 132 && pressure < 2.0) {
+		deviationNotes.push(`Давление ${pressure} бар ниже допустимого минимума 2.0 бар (норма 2.1 бар для режима 134°C)`);
 	}
 
-	if (duration < 5) {
+	if (duration === null) {
+		deviationNotes.push("Некорректное или отсутствующее время выдержки цикла");
+	} else if (duration < 5) {
 		deviationNotes.push(`Время выдержки ${duration} мин меньше допустимого технологического минимума (5 мин)`);
 	}
 
@@ -56,8 +105,10 @@ export function evaluateAutoclaveCycle(params: {
 		deviationNotes.push("Химический термоиндикатор не изменил цвет до эталона (неудовлетворительный тест)");
 	}
 
-	if (!bioPassed) {
+	if (rawBioResult === "failed") {
 		deviationNotes.push("Биологический тест (споровый контроль) показал рост микроорганизмов");
+	} else if (!bioPassed) {
+		deviationNotes.push("Некорректный или неподтверждённый результат биологического контроля");
 	}
 
 	const isCompliant = deviationNotes.length === 0;

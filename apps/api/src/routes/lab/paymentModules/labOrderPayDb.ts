@@ -1,9 +1,14 @@
-import { formatShortEntityCode, kopecksToRub, rubToKopecks } from "@dental/shared";
+import { formatShortEntityCode } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { cashBoxes, cashBoxShifts, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
 import { ensureOrganizationExpenseReasons } from "../../../db/seeds/seed_cash_and_reasons.js";
-import { resolveAmountToPayKopecks, resolveTargetCashBox } from "./labOrderCashBoxFinder.js";
+import {
+	parseStrictKopecksBigInt,
+	resolveAmountToPayKopecksBigInt,
+	resolveTargetCashBox,
+} from "./labOrderCashBoxFinder.js";
 
 export interface LabOrderPayInput {
 	readonly cashBoxId?: string | undefined;
@@ -17,7 +22,7 @@ export type LabOrderPayResult =
 	| { readonly kind: "order_not_found" }
 	| { readonly kind: "already_paid" }
 	| { readonly kind: "invalid_amount" }
-	| { readonly kind: "amount_exceeds_cost"; readonly maxAllowedKopecks: number }
+	| { readonly kind: "amount_exceeds_cost"; readonly maxAllowedKopecks: number | bigint }
 	| { readonly kind: "no_cash_box" }
 	| { readonly kind: "cash_shift_required" }
 	| { readonly kind: "idempotency_conflict" }
@@ -67,14 +72,14 @@ export async function executeLabOrderPayment(
 				.limit(1);
 
 			if (existingOp) {
-				if (existingOp.labOrderId && existingOp.labOrderId !== orderId) {
+				if (existingOp.labOrderId !== orderId) {
 					return { kind: "idempotency_conflict" as const };
 				}
 				return {
 					kind: "ok" as const,
 					operation: existingOp,
 					labOrder: order,
-					amountKopecks: Number(existingOp.amountKopecks ?? 0),
+					amountKopecks: requireSafeKopecksNumber(existingOp.amountKopecks ?? 0n, "amountKopecks"),
 					isReplay: true,
 				};
 			}
@@ -82,20 +87,30 @@ export async function executeLabOrderPayment(
 
 		if (order.paidFromCashOperationId) return { kind: "already_paid" as const };
 
-		const amountToPayKopecks = resolveAmountToPayKopecks(input, order);
-		if (amountToPayKopecks <= 0) return { kind: "invalid_amount" as const };
+		const amountToPayBig = resolveAmountToPayKopecksBigInt(input, order);
+		if (amountToPayBig === null || amountToPayBig <= 0n) {
+			return { kind: "invalid_amount" as const };
+		}
 
 		// Защита розницы клиники (Мандат 8e / Кассовая безопасность):
 		// Списание технику из кассы не может превышать себестоимость наряда ЗТЛ!
 		// Если себестоимость наряда нулевая или не заполнена — выплата из кассы заблокирована (Дефект 4).
-		const orderCostKopecks =
-			order.labCostKopecks != null && Number(order.labCostKopecks) > 0
-				? Number(order.labCostKopecks)
-				: 0;
+		const parsedOrderCostBig = parseStrictKopecksBigInt(order.labCostKopecks);
+		const orderCostBig = parsedOrderCostBig !== null && parsedOrderCostBig > 0n ? parsedOrderCostBig : 0n;
 
-		if (orderCostKopecks <= 0 || amountToPayKopecks > orderCostKopecks) {
-			return { kind: "amount_exceeds_cost" as const, maxAllowedKopecks: orderCostKopecks };
+		if (orderCostBig <= 0n || amountToPayBig > orderCostBig) {
+			return {
+				kind: "amount_exceeds_cost" as const,
+				maxAllowedKopecks: orderCostBig,
+			};
 		}
+
+		const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+		const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+		if (amountToPayBig < MIN_SAFE_BIGINT || amountToPayBig > MAX_SAFE_BIGINT) {
+			return { kind: "invalid_amount" as const };
+		}
+		const amountToPayKopecks = requireSafeKopecksNumber(amountToPayBig, "amountKopecks");
 
 		const targetBox = await resolveTargetCashBox(tx, orgId, input.cashBoxId);
 		if (!targetBox) return { kind: "no_cash_box" as const };
@@ -108,11 +123,10 @@ export async function executeLabOrderPayment(
 			.limit(1);
 
 		const currentBalanceKopecks = BigInt(targetBox.balanceKopecks ?? 0n);
-		const amountToPayBig = BigInt(amountToPayKopecks);
 		if (currentBalanceKopecks < amountToPayBig) {
 			return {
 				kind: "insufficient_funds" as const,
-				balanceBeforeKopecks: Number(currentBalanceKopecks),
+				balanceBeforeKopecks: requireSafeKopecksNumber(currentBalanceKopecks, "balanceBeforeKopecks"),
 				requestedKopecks: amountToPayKopecks,
 			};
 		}

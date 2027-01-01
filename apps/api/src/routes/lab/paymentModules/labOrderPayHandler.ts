@@ -1,4 +1,4 @@
-import { kopecksToNumericString, kopecksToRub, positiveMoneyRubSchema } from "@dental/shared";
+import { kopecksToNumericString, positiveMoneyRubSchema } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantDb } from "../../../db/rls.js";
@@ -91,7 +91,7 @@ export async function labOrderPayHandler(
 		});
 	}
 	if (result.kind === "amount_exceeds_cost") {
-		const maxRub = kopecksToRub(result.maxAllowedKopecks);
+		const maxRub = kopecksToNumericString(result.maxAllowedKopecks);
 		return reply.code(400).send({
 			error: "AmountExceedsCost",
 			message: `Сумма списания технику не может превышать себестоимость наряда ЗТЛ (${maxRub} ₽). Розница пациента неприкосновенна!`,

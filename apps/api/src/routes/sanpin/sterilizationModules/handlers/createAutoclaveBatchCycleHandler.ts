@@ -14,14 +14,17 @@ import {
 	wallClockToUtcInTimeZone,
 	type SterilizationPackagingType,
 } from "@dental/shared";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { quickNormCycleSchema } from "../schemas/sterilizationBodySchemas.js";
-import { evaluateAutoclaveCycle } from "../sterilizationCycleEngine.js";
+import {
+	evaluateAutoclaveCycle,
+	isAutoclaveOwnedByOrganization,
+} from "../sterilizationCycleEngine.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
 const STRICT_BATCH_INT_RE = /^\d+$/;
@@ -81,6 +84,16 @@ export async function handleQuickNormCycle({
 	const rawAutoclaveId = typeof body.autoclaveId === "string" ? body.autoclaveId.trim() : "";
 	const deviceName = rawDeviceName || "Паровой автоклав";
 	const autoclaveId = rawAutoclaveId || null;
+	if (autoclaveId !== null) {
+		const isOwned = await isAutoclaveOwnedByOrganization(tx, organizationId, autoclaveId);
+		if (!isOwned) {
+			return reply.code(404).send({
+				success: false,
+				error: "AutoclaveNotFound",
+				message: "Указанный автоклав не найден в вашей клинике.",
+			});
+		}
+	}
 	const tempNum = parseStrictFiniteNumber(body.temperatureCelsius);
 	const pressNum = parseStrictFiniteNumber(body.pressureBar);
 	const durNum = parseStrictFiniteNumber(body.durationMin);
@@ -107,6 +120,9 @@ export async function handleQuickNormCycle({
 	const todayStart =
 		wallClockToUtcInTimeZone(todayKey, 0, 0, tz) ??
 		getClinicDayBoundsUtc(todayKey, tz).startUtc;
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:sterilization:${todayKey}`}, 0))`,
+	);
 	const [lastCycle] = await tx
 		.select({ cycleNumber: sterilizationLogs.cycleNumber })
 		.from(sterilizationLogs)
@@ -117,7 +133,7 @@ export async function handleQuickNormCycle({
 	const cycleNumber = (lastCycle?.cycleNumber ?? 0) + 1;
 	const barcode = String(body.barcode || "").trim() || `BATCH-C${String(cycleNumber).padStart(2, "0")}-${todayKey.replace(/-/g, "")}`;
 	const expiresAt =
-		cycleStatus === "passed" && packagingType
+		cycleStatus === "passed" && packagingType && packagingType !== "unpacked"
 			? computePackagingExpirationDate(packagingType as SterilizationPackagingType, now)
 			: null;
 	const { hour: clinicHour } = getClinicWallClockParts(now, tz);
@@ -151,12 +167,13 @@ export async function handleQuickNormCycle({
 		})
 		.returning();
 
-	const stockDeduction = batchSize > 0
+	const shouldDeductPackaging = batchSize > 0 && packagingType !== null && packagingType !== "unpacked";
+	const stockDeduction = shouldDeductPackaging
 		? await executeSterilizationConsumablesDeduction({
 			organizationId,
 			userId: operatorId,
 			count: batchSize,
-			packagingType: packagingType ?? "kraft_self_adhesive",
+			packagingType,
 			indicatorType,
 			cycleNumber,
 			barcode,
@@ -168,16 +185,21 @@ export async function handleQuickNormCycle({
 		wsBroker.broadcastToOrganization(organizationId, { type: "SANPIN_STERILIZATION_ADDED", payload: log });
 	});
 
+	const deductionSuffix =
+		shouldDeductPackaging
+			? "Расходники со склада списаны."
+			: batchSize > 0 && packagingType === null
+				? "Упаковка не указана — списание пакетов со склада не выполнялось."
+				: batchSize > 0 && packagingType === "unpacked"
+					? "Цикл без упаковки — списание пакетов со склада не требовалось."
+					: "Списание расходников не требовалось.";
+
 	const statusMessage =
 		cycleStatus === "passed"
-			? batchSize > 0
-				? `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${tempNum}°C, ${pressNum} бар, индикатор подтверждён). Расходники со склада списаны.`
-				: `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (0 упаковок, ${tempNum}°C, ${pressNum} бар, индикатор подтверждён). Списание расходников не требовалось.`
+			? `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${tempNum}°C, ${pressNum} бар, индикатор подтверждён). ${deductionSuffix}`
 			: cycleStatus === "failed"
 				? `Цикл автоклавирования №${cycleNumber} отмечен как брак — проверьте параметры стерилизации и индикатор.`
-				: batchSize > 0
-					? `Создан черновик цикла автоклавирования №${cycleNumber} (${batchSize} упаковок) — укажите фактические параметры и результат индикатора.`
-					: `Создан черновик цикла автоклавирования №${cycleNumber} (0 упаковок) — укажите фактические параметры и результат индикатора.`;
+				: `Создан черновик цикла автоклавирования №${cycleNumber} (${batchSize} упаковок) — укажите фактические параметры и результат индикатора.`;
 
 	return reply.code(201).send({
 		success: true,

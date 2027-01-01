@@ -113,6 +113,13 @@ export async function patchLabOrderHandler(
 			});
 		}
 
+		if (result.kind === "invalid_due_date") {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректная дата срока выполнения заказа ЗТЛ.",
+			});
+		}
+
 		if (result.kind === "invalid_transition") {
 			return reply.code(409).send({
 				error: "InvalidStateTransition",
