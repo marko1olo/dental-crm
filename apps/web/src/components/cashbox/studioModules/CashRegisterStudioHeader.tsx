@@ -24,7 +24,7 @@ export interface CashRegisterStudioHeaderProps {
 
 const TABS: readonly { readonly value: CashRegisterStudioTab; readonly label: string }[] = [
 	{ value: "checkout", label: "Приём оплаты" },
-	{ value: "shift", label: "Смена и Z-отчёт" },
+	{ value: "shift", label: "Смена и отчёт" },
 	{ value: "tape", label: "Чековая лента" },
 ];
 

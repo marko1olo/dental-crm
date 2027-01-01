@@ -507,4 +507,74 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		assert.ok(rubPayerHtml.includes("Организация / ИП"));
 		assert.equal(rubPayerHtml.includes("Введите 10 цифр ИНН"), false, "Physical person has no INN field");
 	});
+
+	it("8. waveA_r3: dimmed backdrop, currency-neutral CTA icon (no $), no footer triple sum, crisp 'Частями', unified PC/mobile labels", () => {
+		const html = renderWithCurrency(
+			"RUB",
+			"ru-RU",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "checkout",
+				initialTab: "checkout",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-r3",
+				patientName: "Ковалёв Роман Станиславович",
+				defaultMethod: "card",
+			}),
+		);
+
+		// 1. Dimmed backdrop instead of solid opaque bg-[var(--bg)] hiding workspace
+		const backdropMatch = html.match(/<div\b[^>]*data-testid="cash-register-studio-modal-backdrop"[^>]*>/);
+		assert.ok(backdropMatch, "Modal backdrop must render");
+		assert.ok(backdropMatch[0].includes("bg-black/80"), "Cashbox modal must use dimmed backdrop");
+		assert.equal(backdropMatch[0].includes("bg-[var(--bg)]"), false, "Cashbox modal must not use solid opaque backdrop");
+
+		// 2. Currency-neutral icon (no lucide-receipt dollar sign '$')
+		assert.equal(html.includes("lucide-receipt\""), false, "Checkout must not render Lucide Receipt icon containing '$'");
+		assert.equal(html.includes("M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"), false, "Must not render '$' SVG path in RUB checkout");
+
+		// 3. No triple sum duplicate in left footer; unified 'Оплатить 12 500 ₽' CTA
+		assert.equal(html.includes("К оплате: 12 500 ₽"), false, "Footer must not repeat 'К оплате: 12 500 ₽' a third time");
+		const visibleText = html.replace(/<[^>]+>/g, " ");
+		assert.equal((visibleText.match(/12 500 ₽/g) ?? []).length, 2, "Visible sum should appear strictly twice: Zone 1 hero + Primary CTA");
+		assert.ok(html.includes("Оплатить 12 500 ₽"), "Unified CTA label must be 'Оплатить 12 500 ₽'");
+		assert.equal(html.includes("Принять оплату 12 500 ₽"), false);
+
+		// 4. Crisp contrast on 'Частями' secondary toggle (no dim text-[var(--ink-muted)])
+		const moreBtnMatch = html.match(/<button\b[^>]*data-testid="btn-toggle-more-tenders"[^>]*>/);
+		assert.ok(moreBtnMatch, "btn-toggle-more-tenders must render");
+		assert.equal(moreBtnMatch[0].includes("text-[var(--ink-muted)]"), false, "Toggle button must not use low-contrast muted text");
+		assert.ok(moreBtnMatch[0].includes("font-semibold"), "Toggle button weight must match neighboring tender tiles");
+
+		// 5. Unified PC/mobile copy (Карта, СБП, Частями, Смена и отчёт)
+		assert.ok(html.includes(">Карта<"));
+		assert.equal(html.includes("Терминал (Карта)"), false);
+		assert.ok(html.includes(">СБП<"));
+		assert.equal(html.includes("СБП по QR"), false);
+		assert.ok(html.includes(">Частями<"));
+		assert.equal(html.includes("Частями, депозит"), false);
+		assert.ok(html.includes("Смена и отчёт"));
+		assert.equal(html.includes("Смена и Z-отчёт"), false);
+
+		// 6. Prominent 30px hero total stays untouched (X-Ray false positive confirmed by critic)
+		assert.ok(html.includes("sm:text-3xl"), "Hero total amount must remain prominent");
+
+		// 7. Shift tab footer keeps выручка смены summary & unified CTA label
+		const shiftHtml = renderWithCurrency(
+			"RUB",
+			"ru-RU",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "shift",
+				initialTab: "shift",
+				isShiftOpen: true,
+				netRevenueKopecks: 450000n,
+			}),
+		);
+		assert.ok(shiftHtml.includes("Выручка смены: 4 500 ₽"));
+		assert.ok(shiftHtml.includes("Закрыть смену"));
+		assert.equal(shiftHtml.includes("Закрыть смену и напечатать Z-отчёт"), false);
+	});
 });

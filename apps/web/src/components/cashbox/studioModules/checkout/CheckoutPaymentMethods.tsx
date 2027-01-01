@@ -344,19 +344,13 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						size="md"
 						data-testid="btn-toggle-more-tenders"
 						onClick={() => setShowMoreMethods((prev) => !prev)}
-						className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
+						className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
 								? "border-[var(--teal-border)] text-[var(--primary-text)]"
-								: "text-[var(--ink-muted)]"
+								: "text-[var(--ink)]"
 						}`}
 					>
-						{showMoreMethods
-							? isCompactScreen
-								? "Скрыть"
-								: "Скрыть способы"
-							: isCompactScreen
-								? "Частями"
-								: "Частями, депозит"}
+						{showMoreMethods ? "Скрыть" : "Частями"}
 					</DenteButton>
 				</div>
 

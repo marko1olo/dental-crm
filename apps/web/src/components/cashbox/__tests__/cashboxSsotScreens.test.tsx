@@ -67,9 +67,9 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 
 			// 4. Exactly ONE Primary CTA button in var(--primary) with unglued DOM text
 			assert.ok(html.includes("data-testid=\"btn-confirm-checkout-payment\""), "Must have confirm payment CTA");
-			assert.ok(html.includes("Принять оплату"), "CTA text must be 'Принять оплату'");
+			assert.ok(html.includes("Оплатить"), "CTA text must be 'Оплатить'");
 			assert.equal(html.includes("Оплатить и напечатать чек"), false, "Must not glue sr-only duplicate text into CTA");
-			assert.equal(html.includes("Оплата 8"), false, "SSR desktop CTA must not duplicate mobile 'Оплата ...' span");
+			assert.equal(html.includes("Принять оплату 8"), false, "Must use unified 'Оплатить ...' CTA label");
 			assert.ok(html.includes("var(--primary") || html.includes("var(--teal"), "CTA must use var(--primary)");
 
 			// 5. Mandate 8e: Non-blocking, zero disabled buttons

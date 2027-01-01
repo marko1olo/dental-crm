@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Receipt, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, ReceiptText, RefreshCw } from "lucide-react";
 import type { MixedReceiptLineInputSchemaType } from "@dental/shared";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
@@ -187,7 +187,7 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 		>
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<Receipt className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
+					<ReceiptText className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span className="font-semibold text-[var(--ink)] whitespace-nowrap">
 						Ставки НДС в чеке
 					</span>

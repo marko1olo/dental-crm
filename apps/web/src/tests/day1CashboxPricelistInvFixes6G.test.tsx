@@ -248,7 +248,7 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.equal(html.includes("Сплит, депозит"), false);
 			assert.equal(html.includes("Пациент (физлицо)"), false);
 			assert.equal(html.includes("Частное лицо"), false);
-			assert.ok(html.includes("Частями, депозит"));
+			assert.ok(html.includes("Частями"));
 			assert.ok(html.includes("Пациент"));
 			assert.ok(html.includes("Оплата картой через терминал"));
 			assert.ok(html.includes("dente-pill-active"));

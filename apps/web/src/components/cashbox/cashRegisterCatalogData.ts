@@ -272,8 +272,8 @@ export function calculateExactCashChange(
 
 export const CASHBOX_TENDER_PRESETS: readonly CashboxTenderPreset[] = [
 	{ id: "cash", label: "Наличные", shortLabel: "Наличные", description: "Приём наличных с авторасчётом сдачи", isInstant: true, testId: "tender-method-cash" },
-	{ id: "card", label: "Терминал (Карта)", shortLabel: "Карта", description: "Оплата банковской картой через терминал", isInstant: true, testId: "tender-method-card" },
-	{ id: "sbp", label: "СБП по QR", shortLabel: "СБП по QR", description: "Оплата по динамическому QR-коду СБП телефоном", isInstant: false, testId: "tender-method-sbp" },
+	{ id: "card", label: "Карта", shortLabel: "Карта", description: "Оплата банковской картой через терминал", isInstant: true, testId: "tender-method-card" },
+	{ id: "sbp", label: "СБП", shortLabel: "СБП", description: "Оплата по динамическому QR-коду СБП телефоном", isInstant: false, testId: "tender-method-sbp" },
 	{ id: "installment", label: "Рассрочка", shortLabel: "Рассрочка", description: "Банковская рассрочка 0% без переплаты", isInstant: false, testId: "tender-method-installment" },
 	{ id: "warranty", label: "Гарантия 100% (0 ₽)", shortLabel: "Гарантия 100%", description: "Гарантийная переделка врача без фискализации чека", isInstant: true, testId: "tender-method-warranty" },
 	{ id: "split", label: "Сплит-оплата", shortLabel: "Сплит", description: "Разделение чека на несколько источников оплаты", isInstant: false, testId: "tender-method-split" },

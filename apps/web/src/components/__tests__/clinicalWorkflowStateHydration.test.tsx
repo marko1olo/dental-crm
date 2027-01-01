@@ -224,7 +224,7 @@ describe("Clinical Workflow — Stage 5: Cash Register Checkout & Solo Sovereign
 
 		// Primary CTA
 		assert.ok(html.includes("data-testid=\"btn-confirm-checkout-payment\""), "Must have payment CTA");
-		assert.ok(html.includes("Принять оплату"), "CTA text must be 'Принять оплату'");
+		assert.ok(html.includes("Оплатить"), "CTA text must be 'Оплатить'");
 
 		// Zero Soviet codes in patient UI (Mandate 8x)
 		assert.ok(!html.includes("ФФД 1.2"));

@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { Receipt, ShieldCheck, Printer } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Printer } from "lucide-react";
 import type { WorldCurrencyCode } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
@@ -69,23 +69,29 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	const checkoutButtonLabel = isWarranty
 		? warrantyLabel
 		: effectiveTotalKopecks === 0n
-			? "Принять оплату"
-			: isMobile
-				? `Оплатить ${formattedDue}`
-				: `Принять оплату ${formattedDue}`;
+			? "Оплатить"
+			: `Оплатить ${formattedDue}`;
 	const shiftButtonLabel = isShiftActive
-		? isMobile
-			? "Снять Z-отчёт"
-			: "Закрыть смену и напечатать Z-отчёт"
-		: "Открыть кассовую смену";
+		? "Закрыть смену"
+		: "Открыть смену";
+	const footerMetaLabel =
+		activeTab === "shift"
+			? `Выручка смены: ${formatMinorDisplayMoney(calculatedNetRevenueKopecks, moneyOpts)}`
+			: activeTab === "tape"
+				? `Лента смены №${shiftNumber}`
+				: null;
 
 	return (
-		<div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0">
-			<div className="dente-money text-xs text-[var(--ink-muted)] font-sans tabular-nums hidden sm:block">
-				{activeTab === "checkout" && `К оплате: ${formattedDue}`}
-				{activeTab === "shift" && `Выручка смены: ${formatMinorDisplayMoney(calculatedNetRevenueKopecks, moneyOpts)}`}
-				{activeTab === "tape" && `Лента смены №${shiftNumber}`}
-			</div>
+		<div
+			className={`w-full flex flex-col sm:flex-row items-center gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0 ${
+				footerMetaLabel ? "justify-between" : "justify-end"
+			}`}
+		>
+			{footerMetaLabel && (
+				<div className="dente-money text-xs text-[var(--ink-muted)] font-sans tabular-nums hidden sm:block">
+					{footerMetaLabel}
+				</div>
+			)}
 
 			<div className="flex items-center gap-2 w-full sm:w-auto">
 				{activeTab === "shift" && isShiftActive && (
@@ -122,18 +128,14 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						}
 						aria-label={
 							activeTab === "checkout"
-								? isWarranty
-									? warrantyLabel
-									: effectiveTotalKopecks === 0n
-										? "Принять оплату и напечатать чек"
-										: `Принять оплату ${formattedDue} и напечатать чек`
+								? checkoutButtonLabel
 								: shiftButtonLabel
 						}
 						onClick={activeTab === "checkout" ? onExecutePayment : onToggleShift}
 						loading={isSubmitting}
 						leftIcon={
 							activeTab === "checkout" ? (
-								<Receipt className="w-4 h-4 shrink-0" />
+								<CheckCircle2 className="w-4 h-4 shrink-0" />
 							) : (
 								<ShieldCheck className="w-4 h-4 shrink-0" />
 							)

@@ -309,7 +309,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		const primaryMatches = html.match(/cashier-primary-cta/g);
 		assert.ok(primaryMatches !== null, "Primary CTA class must be present");
 		assert.equal(primaryMatches.length, 1, "Exactly ONE Primary CTA button allowed on visible context");
-		assert.ok(html.includes("Принять оплату"));
+		assert.ok(html.includes("Оплатить"));
 		assert.ok(/6[\s\u00A0\u202F]?500/.test(html));
 		assert.equal(html.includes("Оплатить и напечатать чек"), false);
 	});
@@ -349,7 +349,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 
 		// Обязательное наличие понятных русских формулировок
 		assert.ok(html.includes("Касса и чеки"));
-		assert.ok(html.includes("Сумма счёта"));
+		assert.ok(html.includes("К оплате"));
 		assert.ok(html.includes("Способ оплаты"));
 	});
 
@@ -371,8 +371,8 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 	it("17. CASHBOX_TENDER_PRESETS array contains valid clinical human labels and identifiers", () => {
 		assert.ok(CASHBOX_TENDER_PRESETS.length >= 5);
 		const card = CASHBOX_TENDER_PRESETS.find((m) => m.id === "card");
-		assert.equal(card?.label, "Терминал (Карта)");
+		assert.equal(card?.label, "Карта");
 		const sbp = CASHBOX_TENDER_PRESETS.find((m) => m.id === "sbp");
-		assert.equal(sbp?.shortLabel, "СБП по QR");
+		assert.equal(sbp?.shortLabel, "СБП");
 	});
 });
