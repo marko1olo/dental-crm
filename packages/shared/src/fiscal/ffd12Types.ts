@@ -207,21 +207,23 @@ export type Ffd12VatRate = z.infer<typeof ffd12VatRateSchema>;
 
 /**
  * FFD 1.2 Tag 2108: Quantity Measure (Мера количества предмета расчета)
+ * Statutory values per Order FNS No. ED-7-20/662@, Table 114
+ * (20 = cm, 21 = dm, 22 = m — NOT time units!):
  * 0 = piece / unit (штука / единица)
  * 10 = gram (грамм)
  * 11 = kilogram (килограмм)
- * 20 = minute (минута)
- * 21 = hour (час)
- * 22 = day (сутки)
+ * 70 = day (сутки)
+ * 71 = hour (час)
+ * 72 = minute (минута)
  * 255 = other (иное)
  */
 export const FFD12_TAG_2108_MEASURE_CODES = {
 	piece: 0,
 	gram: 10,
 	kilogram: 11,
-	minute: 20,
-	hour: 21,
-	day: 22,
+	minute: 72,
+	hour: 71,
+	day: 70,
 	other: 255,
 } as const;
 

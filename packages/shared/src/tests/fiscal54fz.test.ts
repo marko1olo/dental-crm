@@ -76,10 +76,13 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_5_105, 9);
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_7_107, 10);
 
-		// Tag 2108: Quantity Measures
+		// Tag 2108: Quantity Measures (Order FNS No. ED-7-20/662@, Table 114)
 		assert.equal(FFD12_TAG_2108_MEASURE_CODES.piece, 0);
 		assert.equal(FFD12_TAG_2108_MEASURE_CODES.gram, 10);
 		assert.equal(FFD12_TAG_2108_MEASURE_CODES.kilogram, 11);
+		assert.equal(FFD12_TAG_2108_MEASURE_CODES.day, 70);
+		assert.equal(FFD12_TAG_2108_MEASURE_CODES.hour, 71);
+		assert.equal(FFD12_TAG_2108_MEASURE_CODES.minute, 72);
 		assert.equal(FFD12_TAG_2108_MEASURE_CODES.other, 255);
 
 		// Tag 1173: Correction Types

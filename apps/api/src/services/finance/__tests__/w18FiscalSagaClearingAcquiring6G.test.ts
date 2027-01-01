@@ -43,7 +43,7 @@ import {
 import { createIdempotentTenantTestApp } from "../../../tests/support/tenantTestApp.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import {
-	assertTag10531StrictlyBeforeTag701,
+	assertValidFfd12TlvTags,
 	evaluateFnShift24hMine27Guard,
 } from "../../kkt/FiscalReceiptFactory.js";
 import {
@@ -533,14 +533,40 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		assert.equal(knd.expensiveCode02Kopecks, 490_000);
 	});
 
-	it("2. Two-Phase PaymentFiscalSaga enforces MINE-27 (>=23h55m), TLV 10531 strictly before 701, and timeout recovery without double receipt", async () => {
-		// Reject inverted TLV tags [701, 10531]
+	it("2. Two-Phase PaymentFiscalSaga enforces MINE-27 (>=23h55m), statutory FFD 1.2 TLV order without phantom 10531/701, and timeout recovery without double receipt", async () => {
+		// Reject phantom MDLP/non-FFD tags (10531, 701), missing core tags, and inverted order
 		assert.throws(() => {
-			assertTag10531StrictlyBeforeTag701([
-				{ tag: 701, value: "after" },
-				{ tag: 10531, value: "must-be-first" },
+			assertValidFfd12TlvTags([
+				{ tag: 1054, value: 1 },
+				{ tag: 1055, value: 2 },
+				{ tag: 10531, value: "5000.00" },
+				{ tag: 1020, value: "5000.00" },
+				{ tag: 1031, value: "0.00" },
+				{ tag: 1081, value: "5000.00" },
+				{ tag: 1215, value: "0.00" },
 			]);
 		}, /10531/);
+		assert.throws(() => {
+			assertValidFfd12TlvTags([
+				{ tag: 1054, value: 1 },
+				{ tag: 1055, value: 2 },
+				{ tag: 1020, value: "5000.00" },
+				{ tag: 1031, value: "0.00" },
+				{ tag: 1081, value: "5000.00" },
+				{ tag: 1215, value: "0.00" },
+				{ tag: 701, value: "phantom" },
+			]);
+		}, /701/);
+		assert.throws(() => {
+			assertValidFfd12TlvTags([
+				{ tag: 1020, value: "5000.00" },
+				{ tag: 1054, value: 1 },
+				{ tag: 1055, value: 2 },
+				{ tag: 1031, value: "0.00" },
+				{ tag: 1081, value: "5000.00" },
+				{ tag: 1215, value: "0.00" },
+			]);
+		}, /1054\/1055/);
 
 		const expiredGuard = evaluateFnShift24hMine27Guard({
 			shiftOpenedAt: new Date(Date.now() - (23 * 60 + 56) * 60_000),
@@ -611,9 +637,26 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 			},
 			printReceipt: async ({ tlvTags }) => {
 				printCalls += 1;
-				const idx10531 = tlvTags.findIndex((t) => t.tag === 10531);
-				const idx701 = tlvTags.findIndex((t) => t.tag === 701);
-				assert.ok(idx10531 >= 0 && idx701 > idx10531, "Tag 10531 must precede 701");
+				const tagIds = tlvTags.map((t) => t.tag);
+				assert.equal(tagIds.includes(10531), false, "MDLP schema 10531 must not appear in FFD 1.2 TLV");
+				assert.equal(tagIds.includes(701), false, "Non-FFD tag 701 must not appear in FFD 1.2 TLV");
+				const idx1054 = tagIds.indexOf(1054);
+				const idx1055 = tagIds.indexOf(1055);
+				const idx1059 = tagIds.indexOf(1059);
+				const idx1020 = tagIds.indexOf(1020);
+				const idx1031 = tagIds.indexOf(1031);
+				const idx1081 = tagIds.indexOf(1081);
+				const idx1215 = tagIds.indexOf(1215);
+				assert.ok(
+					idx1054 >= 0 &&
+						idx1055 > idx1054 &&
+						idx1059 > idx1055 &&
+						idx1020 > idx1059 &&
+						idx1031 > idx1020 &&
+						idx1081 > idx1031 &&
+						idx1215 > idx1081,
+					`Unexpected FFD 1.2 TLV tag order: ${tagIds.join(",")}`,
+				);
 				return { status: "timeout", errorMessage: "ОФД не ответил вовремя" };
 			},
 		};

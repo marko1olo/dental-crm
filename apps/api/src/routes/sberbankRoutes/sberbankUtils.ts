@@ -1,5 +1,6 @@
 import { sumPaymentFlowBigInt } from "@dental/shared";
 import { and, eq, ne, or, sql } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withSavepoint, type TenantDb } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
@@ -277,11 +278,32 @@ export async function enqueueSberbankFiscalReceiptInTx(
 		customerContact?: string | null | undefined;
 	},
 ): Promise<void> {
-	const totalKopecks = Number(params.amountKopecks);
+	const totalKopecks = requireSafeKopecksNumber(
+		params.amountKopecks,
+		"sberbank.receipt.amountKopecks",
+	);
 	const isReturn = params.operationType === "income_return";
 	const clientMutationId = isReturn
 		? `sberbank:${params.orderId}:return`
 		: `sberbank:${params.orderId}`;
+	// Deduplicate against both the indexed `client_mutation_id` column and legacy
+	// rows where webhooks stored `clientMutationId` only inside `payload_json`.
+	const [existingReceipt] = await tx
+		.select({ id: fiscalReceiptQueue.id })
+		.from(fiscalReceiptQueue)
+		.where(
+			and(
+				eq(fiscalReceiptQueue.organizationId, params.organizationId),
+				or(
+					eq(fiscalReceiptQueue.clientMutationId, clientMutationId),
+					sql`${fiscalReceiptQueue.payloadJson}->>'clientMutationId' = ${clientMutationId}`,
+				),
+			),
+		)
+		.limit(1);
+	if (existingReceipt) {
+		return;
+	}
 	// S04 P1-1: taxation resolved from the clinic tax profile — never hardcoded.
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, params.organizationId);
 	// S03 якорь 2: honest payer contact — real patient phone/email or null, no invented data.
@@ -317,18 +339,24 @@ export async function enqueueSberbankFiscalReceiptInTx(
 		],
 	});
 
-	await tx.insert(fiscalReceiptQueue).values({
-		organizationId: params.organizationId,
-		paymentId: params.paymentId,
-		visitId: params.visitId || null,
-		receiptType: params.operationType,
-		status: "pending_print",
-		payloadJson: {
-			...ffdPayload,
+	await tx
+		.insert(fiscalReceiptQueue)
+		.values({
+			organizationId: params.organizationId,
+			paymentId: params.paymentId,
+			visitId: params.visitId || null,
 			clientMutationId,
-			orderId: params.orderId,
-			invoiceId: params.invoiceId,
-		},
-		retryCount: 0,
-	});
+			receiptType: params.operationType,
+			status: "pending_print",
+			payloadJson: {
+				...ffdPayload,
+				clientMutationId,
+				orderId: params.orderId,
+				invoiceId: params.invoiceId,
+			},
+			retryCount: 0,
+		})
+		.onConflictDoNothing({
+			target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+		});
 }

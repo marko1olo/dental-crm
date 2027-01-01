@@ -13,8 +13,14 @@ import {
 	buildFfd12Tag2000MarkingPayload,
 	type CreateFiscalReceiptPayloadInput,
 	type CreateFiscalReceiptPayloadOutput,
+	FFD12_TAG_1054_OPERATION_CODES,
+	FFD12_TAG_1055_TAXATION_CODES,
 	FFD12_TAG_1057_AGENT_CODES,
+	FFD12_TAG_1199_VAT_CODES,
+	FFD12_TAG_1212_SUBJECT_CODES,
+	FFD12_TAG_1214_METHOD_CODES,
 	FFD12_TAG_1222_AGENT_CODES,
+	FFD12_TAG_2108_MEASURE_CODES,
 	type Ffd12AgentSign,
 	type Ffd12OperationType,
 	type Ffd12PaymentMethod,
@@ -151,48 +157,120 @@ export function evaluateFnShift24hMine27Guard(params: {
 	};
 }
 
+const REQUIRED_FFD12_CORE_TAGS = [1054, 1055, 1020, 1031, 1081, 1215] as const;
+const FORBIDDEN_NON_FFD12_TAGS = new Set<number>([10531, 701]);
+const PAYMENT_BREAKDOWN_TAGS = [1031, 1081, 1215, 1216] as const;
+
 /**
- * Guarantees FFD 1.2 TLV sequence invariant: Tag 10531 (receipt/settlement attribute)
- * is strictly ordered BEFORE Tag 701 whenever both are emitted.
+ * WebTruth (Order FNS No. ED-7-20/662@, Table 114):
+ * - 0 = piece/unit, 10 = gram, 11 = kilogram, 255 = other
+ * - 70 = day (сутки), 71 = hour (час), 72 = minute (минута)
+ * Explicit 70/71/72 values guard runtime until L1 rebuilds `@dental/shared/dist`
+ * after fixing `packages/shared/src/fiscal/ffd12Types.ts` (previously 20/21/22 = cm/dm/m).
  */
-export function assertTag10531StrictlyBeforeTag701(tags: readonly Ffd12OrderedTlvEntry[]): void {
-	const idx10531 = tags.findIndex((entry) => entry.tag === 10531);
-	const idx701 = tags.findIndex((entry) => entry.tag === 701);
-	if (idx10531 === -1) {
-		throw new Error("FFD 1.2 TLV invariant violation: Tag 10531 is missing");
+const STATUTORY_FFD12_TAG_2108_CODES: Readonly<Record<Ffd12QuantityMeasure, number>> = {
+	piece: FFD12_TAG_2108_MEASURE_CODES.piece,
+	gram: FFD12_TAG_2108_MEASURE_CODES.gram,
+	kilogram: FFD12_TAG_2108_MEASURE_CODES.kilogram,
+	day: 70,
+	hour: 71,
+	minute: 72,
+	other: FFD12_TAG_2108_MEASURE_CODES.other,
+};
+
+function resolveCodeFromMap<TKey extends string>(
+	map: Readonly<Record<TKey, number>>,
+	key: string | null | undefined,
+	label: string,
+): number {
+	if (typeof key === "string" && key.length > 0) {
+		for (const [entryKey, entryValue] of Object.entries(map)) {
+			if (entryKey === key && typeof entryValue === "number") {
+				return entryValue;
+			}
+		}
 	}
-	if (idx701 !== -1 && idx10531 > idx701) {
+	throw new RangeError(`${label} не задан или неизвестен: ${String(key ?? "undefined")}.`);
+}
+
+/**
+ * Validates statutory FFD 1.2 TLV tag ordering and forbids MDLP/non-FFD tags (10531, 701):
+ * - Header tags (1054, 1055) must appear strictly before receipt total (1020)
+ * - Receipt total (1020) must appear strictly before payment breakdown tags (1031, 1081, 1215, 1216)
+ * - Required core FFD 1.2 tags (1054, 1055, 1020, 1031, 1081, 1215) must be present
+ */
+export function assertValidFfd12TlvTags(tags: readonly Ffd12OrderedTlvEntry[]): void {
+	for (const entry of tags) {
+		if (FORBIDDEN_NON_FFD12_TAGS.has(entry.tag)) {
+			throw new Error(
+				`FFD 1.2 TLV invariant violation: tag ${entry.tag} is not a statutory FFD 1.2 receipt tag (10531 is an MDLP schema code).`,
+			);
+		}
+	}
+	for (const requiredTag of REQUIRED_FFD12_CORE_TAGS) {
+		if (!tags.some((entry) => entry.tag === requiredTag)) {
+			throw new Error(
+				`FFD 1.2 TLV invariant violation: required tag ${requiredTag} is missing`,
+			);
+		}
+	}
+	const idx1054 = tags.findIndex((entry) => entry.tag === 1054);
+	const idx1055 = tags.findIndex((entry) => entry.tag === 1055);
+	const idx1020 = tags.findIndex((entry) => entry.tag === 1020);
+	if (idx1054 > idx1020 || idx1055 > idx1020) {
 		throw new Error(
-			`FFD 1.2 TLV invariant violation: Tag 10531 (index ${idx10531}) must precede Tag 701 (index ${idx701})`,
+			`FFD 1.2 TLV invariant violation: header tags 1054/1055 must precede total tag 1020`,
 		);
+	}
+	for (const payTag of PAYMENT_BREAKDOWN_TAGS) {
+		const idxPay = tags.findIndex((entry) => entry.tag === payTag);
+		if (idxPay !== -1 && idx1020 > idxPay) {
+			throw new Error(
+				`FFD 1.2 TLV invariant violation: total tag 1020 (index ${idx1020}) must precede payment tag ${payTag} (index ${idxPay})`,
+			);
+		}
 	}
 }
 
 export function buildOrderedFfd12TlvTags(
 	receipt: Ffd12ReceiptPayload,
-	options?: { readonly includeTag701Value?: string | undefined },
 ): Ffd12OrderedTlvEntry[] {
 	const entries: Ffd12OrderedTlvEntry[] = [
 		{ tag: 1054, value: receipt.tag1054_operationType },
 		{ tag: 1055, value: receipt.tag1055_taxationSystem },
-		{ tag: 1021, value: receipt.tag1021_cashierName },
-		// Tag 10531 MUST appear strictly BEFORE Tag 701
-		{ tag: 10531, value: receipt.tag1020_totalRub },
+	];
+	if (typeof receipt.tag1057_agentSign === "number") {
+		entries.push({ tag: 1057, value: receipt.tag1057_agentSign });
+	}
+	entries.push({ tag: 1021, value: receipt.tag1021_cashierName });
+	if (receipt.tag1203_cashierInn) {
+		entries.push({ tag: 1203, value: receipt.tag1203_cashierInn });
+	}
+	if (receipt.tag1008_customerContact) {
+		entries.push({ tag: 1008, value: receipt.tag1008_customerContact });
+	}
+	if (receipt.tag1227_customerName) {
+		entries.push({ tag: 1227, value: receipt.tag1227_customerName });
+	}
+	if (receipt.tag1228_customerInn) {
+		entries.push({ tag: 1228, value: receipt.tag1228_customerInn });
+	}
+	for (const item of receipt.items) {
+		entries.push({ tag: 1059, value: item.tag1030_subjectName });
+	}
+	entries.push(
 		{ tag: 1020, value: receipt.tag1020_totalRub },
 		{ tag: 1031, value: receipt.payments.tag1031_cashRub },
 		{ tag: 1081, value: receipt.payments.tag1081_electronicRub },
 		{ tag: 1215, value: receipt.payments.tag1215_prepaidAdvanceOffsetRub },
-	];
+	);
 	if (receipt.payments.tag1216_creditRub !== undefined) {
 		entries.push({ tag: 1216, value: receipt.payments.tag1216_creditRub });
 	}
 	if (receipt.tag1192_additionalAttribute) {
 		entries.push({ tag: 1192, value: receipt.tag1192_additionalAttribute });
 	}
-	if (options?.includeTag701Value) {
-		entries.push({ tag: 701, value: options.includeTag701Value });
-	}
-	assertTag10531StrictlyBeforeTag701(entries);
+	assertValidFfd12TlvTags(entries);
 	return entries;
 }
 
@@ -212,151 +290,67 @@ export class FiscalReceiptFactory {
 	 * Tag 1054: Operation type (1=Income, 2=Income Return, 3=Expense, 4=Expense Return)
 	 */
 	public static resolveTag1054(operationType?: Ffd12OperationType | null): number {
-		switch (operationType) {
-			case "income":
-				return 1;
-			case "income_return":
-				return 2;
-			case "expense":
-				return 3;
-			case "expense_return":
-				return 4;
-			default:
-				return 1;
-		}
+		return resolveCodeFromMap(
+			FFD12_TAG_1054_OPERATION_CODES,
+			operationType,
+			"Тип операции (тег 1054)",
+		);
 	}
 
 	/**
-	 * Tag 1212: Payment Subject (1=Commodity, 3=Job, 4=Service, 10=Payment/Advance,
-	 * 30=Excisable without marking, 31=Excisable with marking,
-	 * 32=Goods subject to marking without code, 33=Marked Goods with code)
+	 * Tag 1212: Payment Subject (SSOT: FFD12_TAG_1212_SUBJECT_CODES)
 	 */
 	public static resolveTag1212(subject?: Ffd12PaymentSubject | null): number {
-		switch (subject) {
-			case "commodity":
-				return 1;
-			case "job":
-				return 3;
-			case "service":
-				return 4;
-			case "payment":
-				return 10;
-			case "excisable_goods_without_marking":
-				return 30;
-			case "excisable_goods_with_marking":
-				return 31;
-			case "goods_without_marking":
-				return 32;
-			case "goods_with_marking":
-				return 33;
-			default:
-				return 4;
-		}
+		return resolveCodeFromMap(
+			FFD12_TAG_1212_SUBJECT_CODES,
+			subject,
+			"Предмет расчёта (тег 1212)",
+		);
 	}
 
 	/**
-	 * Tag 1214: Payment Method:
-	 * 1 = Full Prepayment (Предоплата 100%)
-	 * 2 = Partial Prepayment (Предоплата)
-	 * 3 = Advance (Аванс)
-	 * 4 = Full Payment / Final Settlement (Полный расчет / Зачет аванса)
-	 * 5 = Partial Payment & Credit (Частичный расчет и кредит)
-	 * 6 = Credit Handover (Передача в кредит)
-	 * 7 = Credit Payment (Оплата кредита)
+	 * Tag 1214: Payment Method (SSOT: FFD12_TAG_1214_METHOD_CODES)
 	 */
 	public static resolveTag1214(method?: Ffd12PaymentMethod | null): number {
-		switch (method) {
-			case "full_prepayment":
-				return 1;
-			case "prepayment":
-				return 2;
-			case "advance":
-				return 3;
-			case "full_payment":
-				return 4;
-			case "partial_payment_and_credit":
-				return 5;
-			case "credit_handover":
-				return 6;
-			case "credit_payment":
-				return 7;
-			default:
-				return 4;
-		}
+		return resolveCodeFromMap(
+			FFD12_TAG_1214_METHOD_CODES,
+			method,
+			"Способ расчёта (тег 1214)",
+		);
 	}
 
 	/**
-	 * Tag 1199: VAT rate:
-	 * 1 = 20%, 2 = 10%, 3 = 20/120, 4 = 10/110, 5 = 0%, 6 = Без НДС (Art. 149 Tax Code RF),
-	 * 7 = 5%, 8 = 7%, 9 = 5/105, 10 = 7/107 (УСН 2025+)
+	 * Tag 1199: VAT rate (SSOT: FFD12_TAG_1199_VAT_CODES; fail-closed on undefined/unknown)
 	 */
 	public static resolveTag1199(vatRate?: Ffd12VatRate | null): number {
-		switch (vatRate) {
-			case "vat_20":
-				return 1;
-			case "vat_10":
-				return 2;
-			case "vat_20_120":
-				return 3;
-			case "vat_10_110":
-				return 4;
-			case "vat_0":
-				return 5;
-			case "vat_5":
-				return 7;
-			case "vat_7":
-				return 8;
-			case "vat_5_105":
-				return 9;
-			case "vat_7_107":
-				return 10;
-			case "vat_22":
-				return 11;
-			case "vat_22_122":
-				return 12;
-			case "vat_none":
-			default:
-				return 6; // Без НДС для медицинских услуг
-		}
+		return resolveCodeFromMap(
+			FFD12_TAG_1199_VAT_CODES,
+			vatRate,
+			"Ставка НДС (тег 1199)",
+		);
 	}
 
 	/**
-	 * Tag 2108: Quantity measure (0 = piece / unit)
+	 * Tag 2108: Quantity measure per Order FNS No. ED-7-20/662@, Table 114
+	 * (0=piece, 10=gram, 11=kilogram, 70=day, 71=hour, 72=minute, 255=other)
 	 */
 	public static resolveTag2108(measure?: Ffd12QuantityMeasure | null): number {
-		switch (measure) {
-			case "piece":
-				return 0;
-			case "gram":
-				return 10;
-			case "kilogram":
-				return 11;
-			case "other":
-			default:
-				return 0;
-		}
+		return resolveCodeFromMap(
+			STATUTORY_FFD12_TAG_2108_CODES,
+			measure,
+			"Мера количества (тег 2108)",
+		);
 	}
 
 	/**
 	 * Tag 1055: Taxation system (1=OSN, 2=USN Income, 4=USN Income-Expense, 16=ESXN, 32=PSN)
 	 */
 	public static resolveTag1055(taxation?: Ffd12TaxationSystem | null): number {
-		switch (taxation) {
-			case "osn":
-				return 1;
-			case "usn_income":
-				return 2;
-			case "usn_income_expense":
-				return 4;
-			case "esxn":
-				return 16;
-			case "psn":
-				return 32;
-			default:
-				throw new Error(
-					`Система налогообложения (тег 1055) не задана или неизвестна: ${String(taxation ?? "undefined")}.`,
-				);
-		}
+		return resolveCodeFromMap(
+			FFD12_TAG_1055_TAXATION_CODES,
+			taxation,
+			"Система налогообложения (тег 1055)",
+		);
 	}
 
 	/**
@@ -364,7 +358,9 @@ export class FiscalReceiptFactory {
 	 */
 	public static resolveTag1057(agentSign?: Ffd12AgentSign | null): number | null {
 		if (!agentSign) return null;
-		return FFD12_TAG_1057_AGENT_CODES[agentSign] ?? null;
+		return Object.prototype.hasOwnProperty.call(FFD12_TAG_1057_AGENT_CODES, agentSign)
+			? FFD12_TAG_1057_AGENT_CODES[agentSign]
+			: null;
 	}
 
 	/**
@@ -372,7 +368,9 @@ export class FiscalReceiptFactory {
 	 */
 	public static resolveTag1222(agentSign?: Ffd12AgentSign | null): number | null {
 		if (!agentSign) return null;
-		return FFD12_TAG_1222_AGENT_CODES[agentSign] ?? null;
+		return Object.prototype.hasOwnProperty.call(FFD12_TAG_1222_AGENT_CODES, agentSign)
+			? FFD12_TAG_1222_AGENT_CODES[agentSign]
+			: null;
 	}
 
 	/**
@@ -385,10 +383,10 @@ export class FiscalReceiptFactory {
 		},
 	): Ffd12ReceiptPayload {
 		const items: Ffd12ItemPayload[] = input.items.map((item) => {
-			const tag1212 = this.resolveTag1212(item.subject);
-			const tag1214 = this.resolveTag1214(item.method);
+			const tag1212 = this.resolveTag1212(item.subject ?? "service");
+			const tag1214 = this.resolveTag1214(item.method ?? "full_payment");
 			const tag1199 = this.resolveTag1199(item.vatRate);
-			const tag2108 = this.resolveTag2108(item.measure);
+			const tag2108 = this.resolveTag2108(item.measure ?? "piece");
 			const tag1222 = this.resolveTag1222(item.agentSign);
 			const quantity = typeof item.quantity === "number" ? item.quantity : 1;
 
@@ -466,7 +464,7 @@ export class FiscalReceiptFactory {
 				: undefined;
 
 		return {
-			tag1054_operationType: this.resolveTag1054(input.operationType),
+			tag1054_operationType: this.resolveTag1054(input.operationType ?? "income"),
 			tag1055_taxationSystem: this.resolveTag1055(input.taxationSystem),
 			tag1057_agentSign: this.resolveTag1057(input.agentSign),
 			tag1021_cashierName:

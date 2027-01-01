@@ -225,13 +225,14 @@ const ATOL_PAYMENT_OBJECT_BY_TAG_1212: Record<number, string> = {
 	33: "marked",
 };
 
+/** Order FNS No. ED-7-20/662@, Table 114: 70=day, 71=hour, 72=minute (NOT 20/21/22 = cm/dm/m). */
 const ATOL_MEASURE_BY_TAG_2108: Record<number, string> = {
 	0: "piece",
 	10: "gram",
 	11: "kilogram",
-	20: "minute",
-	21: "hour",
-	22: "day",
+	70: "day",
+	71: "hour",
+	72: "minute",
 	255: "other",
 };
 

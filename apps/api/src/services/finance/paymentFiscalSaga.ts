@@ -1,10 +1,10 @@
 /**
- * paymentFiscalSaga.ts — Wave W18 (DDL 0344): Two-Phase PaymentFiscalSaga + MINE-27 + TLV 10531<701
+ * paymentFiscalSaga.ts — Wave W18 (DDL 0344): Two-Phase PaymentFiscalSaga + MINE-27 + Ordered FFD 1.2 TLV
  *
  * Strictly decouples PG18 transactions from slow KKT/OFD hardware & network I/O:
  * - Phase 1 (short READ WRITE TX): allocates mixed VAT lines via canonical `allocateMixedReceiptBigInt`,
- *   builds FFD 1.2 payload + ordered TLV tags (10531 strictly BEFORE 701), checks MINE-27 (24h FN shift
- *   at >= 23h 55m), records/replays `fiscal_saga_jobs` row in `LOCAL_RESERVED`, and COMMITS.
+ *   builds FFD 1.2 payload + ordered statutory TLV tags (1054/1055/1021/1059/1020/1031/1081/1215),
+ *   checks MINE-27 (24h FN shift at >= 23h 55m), records/replays `fiscal_saga_jobs` row in `LOCAL_RESERVED`, and COMMITS.
  * - Phase 2 (STRICTLY OFF-TX): rotates FN shift when `>= 23h 55m` (if `autoRotateShift` enabled),
  *   then dispatches receipt to KKT/OFD under `AbortController` timeout (`10_000 ms`).
  * - Phase 3 (short READ WRITE TX): updates `fiscal_saga_jobs` (`FISCAL_CONFIRMED` with FD/FPD/FN,
@@ -34,7 +34,7 @@ import {
 } from "../fiscal/taxProfileResolver.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
 import {
-	assertTag10531StrictlyBeforeTag701,
+	assertValidFfd12TlvTags,
 	buildOrderedFfd12TlvTags,
 	evaluateFnShift24hMine27Guard,
 	type Ffd12OrderedTlvEntry,
@@ -262,10 +262,8 @@ function buildPayloadFromInput(params: {
 		})),
 	});
 
-	const tlvTags = buildOrderedFfd12TlvTags(receiptPayload, {
-		includeTag701Value: `fd_req:${params.input.idempotencyKey ?? "saga"}`,
-	});
-	assertTag10531StrictlyBeforeTag701(tlvTags);
+	const tlvTags = buildOrderedFfd12TlvTags(receiptPayload);
+	assertValidFfd12TlvTags(tlvTags);
 
 	return {
 		receiptPayload,
@@ -291,7 +289,7 @@ export async function executePaymentFiscalSaga(params: {
 		params.idempotencyKeyOverride?.trim() ||
 		randomUUID();
 
-	// ── PHASE 1: Short READ WRITE TX (allocate, enforce 10531<701, reserve job, commit) ──
+	// ── PHASE 1: Short READ WRITE TX (allocate, enforce statutory FFD 1.2 TLV order, reserve job, commit) ──
 	const phase1 = await params.runWriteTx(async (tx) => {
 		const [clinic] = await tx
 			.select({ id: clinics.id, timezone: clinics.timezone })

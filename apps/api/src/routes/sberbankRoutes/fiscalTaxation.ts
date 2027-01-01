@@ -11,7 +11,7 @@
  */
 import type { Ffd12TaxationSystem, Ffd12VatRate, MixedVatTaxSystem } from "@dental/shared";
 import { splitMixedVatReceiptBigInt } from "@dental/shared/finance";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	invoiceItems,
@@ -193,11 +193,49 @@ export type ResolvedAcquiringOrderFiscalContext =
  * `"local_kkt"` only when unset), `organizations.currency_code`, and real invoice
  * receipt lines when `fiscalizationOwner === "acquirer_cloud_kkt"`.
  */
+function parsePositiveQuantityMilliBigInt(raw: string | number | null | undefined): bigint {
+	if (raw === null || raw === undefined) return 1000n;
+	const text =
+		typeof raw === "number"
+			? Number.isFinite(raw)
+				? raw.toString()
+				: ""
+			: String(raw).trim();
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+	if (!match || !match[1]) {
+		throw new RangeError(`Некорректное количество позиции счёта: ${String(raw)}`);
+	}
+	const whole = BigInt(match[1]);
+	const fracPadded = (match[2] ?? "").padEnd(4, "0");
+	let milli = whole * 1000n + BigInt(fracPadded.slice(0, 3));
+	if (Number(fracPadded[3] ?? "0") >= 5) {
+		milli += 1n;
+	}
+	if (milli <= 0n) {
+		throw new RangeError(`Количество позиции счёта должно быть больше нуля: ${String(raw)}`);
+	}
+	return milli;
+}
+
+function formatMilliQuantityLabel(qtyMilli: bigint): string {
+	const whole = qtyMilli / 1000n;
+	const frac = (qtyMilli % 1000n).toString().padStart(3, "0").replace(/0+$/, "");
+	return frac.length > 0 ? `${whole.toString()}.${frac}` : whole.toString();
+}
+
+function buildReceiptLineNameWithQuantity(baseName: string, qtyMilli: bigint): string {
+	const suffix = ` (×${formatMilliQuantityLabel(qtyMilli)})`;
+	const maxBaseLen = Math.max(0, 128 - suffix.length);
+	return `${baseName.slice(0, maxBaseLen)}${suffix}`;
+}
+
 export async function resolveAcquiringOrderFiscalContextInTx(
 	tx: TenantDb,
 	params: {
 		readonly organizationId: string;
 		readonly clinicId?: string | null | undefined;
+		readonly workstationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
 		readonly invoiceId?: string | null | undefined;
 		readonly patientId?: string | null | undefined;
 		readonly amountKopecks: bigint;
@@ -210,9 +248,41 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 	);
 	const taxSystem = mapFfd12ToAcquiringTaxSystem(taxation.taxationSystem);
 
+	const scopePredicates = [
+		and(
+			eq(clinicSettingsV2.scopeType, "org"),
+			eq(clinicSettingsV2.scopeId, params.organizationId),
+		),
+		...(params.clinicId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "branch"),
+						eq(clinicSettingsV2.scopeId, params.clinicId),
+					),
+				]
+			: []),
+		...(params.workstationId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "workstation"),
+						eq(clinicSettingsV2.scopeId, params.workstationId),
+					),
+				]
+			: []),
+		...(params.userId
+			? [
+					and(
+						eq(clinicSettingsV2.scopeType, "user"),
+						eq(clinicSettingsV2.scopeId, params.userId),
+					),
+				]
+			: []),
+	];
+
 	const settingRows = await tx
 		.select({
 			scopeType: clinicSettingsV2.scopeType,
+			scopeId: clinicSettingsV2.scopeId,
 			valueJson: clinicSettingsV2.valueJson,
 		})
 		.from(clinicSettingsV2)
@@ -220,14 +290,25 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 			and(
 				eq(clinicSettingsV2.organizationId, params.organizationId),
 				inArray(clinicSettingsV2.settingKey, ["finance.acquiring.fiscalization_owner"]),
+				or(...scopePredicates),
 			),
 		);
 
+	const expectedScopeIds: Readonly<Record<"org" | "branch" | "workstation" | "user", string | null | undefined>> = {
+		org: params.organizationId,
+		branch: params.clinicId,
+		workstation: params.workstationId,
+		user: params.userId,
+	};
+
 	let configuredOwner: string | undefined;
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		const targetScopeId = expectedScopeIds[scope];
+		if (!targetScopeId) continue;
 		for (const row of settingRows) {
 			if (
 				row.scopeType === scope &&
+				row.scopeId === targetScopeId &&
 				typeof row.valueJson === "string" &&
 				row.valueJson.trim().length > 0
 			) {
@@ -330,9 +411,9 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 			params.clinicId ?? null,
 		);
 		const mixedItems = rawInvoiceRows.map((row) => {
-			const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
-			const safeQty =
-				Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
+			const qtyMilli = parsePositiveQuantityMilliBigInt(row.quantity);
+			const isFractionalQty = qtyMilli % 1000n !== 0n;
+			const wholeQty = isFractionalQty ? 1n : qtyMilli / 1000n;
 			const totalPriceKop = parseStrictKopecksBigInt(
 				row.totalPriceKopecks,
 				"invoiceItems.totalPriceKopecks",
@@ -343,16 +424,32 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 				"invoiceItems.unitPriceKopecks",
 				{ allowNegative: false },
 			);
-			const unitKop =
-				totalPriceKop > 0n && totalPriceKop % safeQty === 0n
-					? totalPriceKop / safeQty
-					: unitPriceKop > 0n
-						? unitPriceKop
-						: 0n;
-			const effectiveQty =
-				totalPriceKop > 0n && totalPriceKop % safeQty === 0n ? safeQty : 1n;
-			const effectiveUnit =
-				totalPriceKop > 0n && effectiveQty === 1n ? totalPriceKop : unitKop;
+			// `splitMixedVatReceiptBigInt` requires positive integer quantities, so
+			// fractional quantities (e.g. 0.5, 1.5) are folded into `qty=1n` with exact
+			// BigInt line total and an explicit `(×qty)` suffix on the line name.
+			let effectiveQty: bigint;
+			let effectiveUnit: bigint;
+			if (isFractionalQty) {
+				effectiveQty = 1n;
+				effectiveUnit =
+					totalPriceKop > 0n
+						? totalPriceKop
+						: unitPriceKop > 0n
+							? (unitPriceKop * qtyMilli + 500n) / 1000n
+							: 0n;
+			} else if (totalPriceKop > 0n && totalPriceKop % wholeQty === 0n) {
+				effectiveQty = wholeQty;
+				effectiveUnit = totalPriceKop / wholeQty;
+			} else if (totalPriceKop > 0n) {
+				effectiveQty = 1n;
+				effectiveUnit = totalPriceKop;
+			} else {
+				effectiveQty = wholeQty;
+				effectiveUnit = unitPriceKop;
+			}
+			const lineName = isFractionalQty
+				? buildReceiptLineNameWithQuantity(row.name, qtyMilli)
+				: row.name;
 
 			const categoryRaw =
 				row.fiscalCategory !== "medical_service"
@@ -371,7 +468,7 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 
 			return {
 				lineId: row.id,
-				name: row.name,
+				name: lineName,
 				unitPriceKopecks: effectiveUnit,
 				quantity: effectiveQty,
 				allowCheckDiscount: row.allowCheckDiscount,

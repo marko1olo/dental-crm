@@ -2,7 +2,7 @@
  * apps/api/src/db/schema/fiscalSagaClearingAcquiring.ts
  *
  * Wave W18 (DDL 0344): Финансовая броня 2.0
- * - `fiscal_saga_jobs` (two-phase PaymentFiscalSaga + MINE-27 + 10531<701)
+ * - `fiscal_saga_jobs` (two-phase PaymentFiscalSaga + MINE-27 + ordered FFD 1.2 TLV tags)
  * - `interbranch_clearing_batches` & `interbranch_clearing_entries` (A->B->C clearing, zero Z-report distortion)
  * - `acquiring_reconcile_batches` & `acquiring_reconcile_rows` (streaming bank reconciliation)
  *

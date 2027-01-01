@@ -594,12 +594,57 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 			params,
 		);
 
-		const orderStatusRaw =
-			typeof data.orderStatus === "number"
-				? data.orderStatus
-				: typeof data.orderStatus === "string" && /^\d+$/.test(data.orderStatus.trim())
-					? Number.parseInt(data.orderStatus.trim(), 10)
-					: 0;
+		let orderStatusRaw: number | undefined;
+		let rawStatusOut: string;
+		if (typeof data.orderStatus === "number" && Number.isInteger(data.orderStatus)) {
+			orderStatusRaw = data.orderStatus;
+			rawStatusOut = String(data.orderStatus);
+		} else if (typeof data.orderStatus === "string" && data.orderStatus.trim().length > 0) {
+			const trimmedStatus = data.orderStatus.trim();
+			rawStatusOut = trimmedStatus;
+			if (/^\d+$/.test(trimmedStatus)) {
+				orderStatusRaw = Number.parseInt(trimmedStatus, 10);
+			} else {
+				switch (trimmedStatus.toUpperCase()) {
+					case "DEPOSITED":
+					case "PAID":
+					case "SETTLED":
+					case "SUCCESS":
+					case "SUCCEEDED":
+						orderStatusRaw = 2;
+						break;
+					case "APPROVED":
+					case "AUTHORIZED":
+					case "HOLD":
+					case "WAITING_FOR_CAPTURE":
+						orderStatusRaw = 1;
+						break;
+					case "REFUNDED":
+					case "PARTIAL_REFUNDED":
+					case "PARTIALLY_REFUNDED":
+						orderStatusRaw = 4;
+						break;
+					case "DECLINED":
+					case "FAILED":
+					case "CANCELED":
+					case "CANCELLED":
+					case "REVERSED":
+						orderStatusRaw = 3;
+						break;
+					case "PENDING":
+					case "CREATED":
+						orderStatusRaw = 0;
+						break;
+					default:
+						// Preserve unknown non-numeric status string without coercing to 0 (pending).
+						orderStatusRaw = undefined;
+						break;
+				}
+			}
+		} else {
+			orderStatusRaw = 0;
+			rawStatusOut = "0";
+		}
 		const status = mapSberbankOrderStatusToNormalized(orderStatusRaw);
 		const parsedAmountKop = readBigIntProp(data, "amount");
 		if (parsedAmountKop === undefined) {
@@ -656,7 +701,7 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 			...(refundedKop !== undefined ? { refundedKopecks: refundedKop } : {}),
 			...(approvalCode ? { authCode: approvalCode } : {}),
 			...(authRefNum ? { rrn: authRefNum } : {}),
-			rawStatus: String(orderStatusRaw),
+			rawStatus: rawStatusOut,
 		};
 	}
 

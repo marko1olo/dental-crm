@@ -13,6 +13,7 @@ import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderP
 import { resolveDuplicatePaymentAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
 import {
 	AcquiringConfigError,
+	type AcquiringPaymentStatusResult,
 	loadSberbankEcomAdapterForOrganization,
 	SberbankEcomAdapter,
 	SberbankEcomConfigError,
@@ -32,12 +33,87 @@ import {
 	sberbankCancelReconcileFastifySchema,
 } from "./types.js";
 
+function resolveNormalizedSberReconcileCode(
+	sberStatus: Pick<AcquiringPaymentStatusResult, "status" | "rawStatus">,
+): number | undefined {
+	const rawTrimmed = (sberStatus.rawStatus ?? "").trim();
+	if (/^[0-6]$/.test(rawTrimmed)) {
+		const numericCode = Number(rawTrimmed);
+		if (numericCode === 2 && sberStatus.status === "refunded") {
+			return 4;
+		}
+		return numericCode;
+	}
+
+	const rawUpper = rawTrimmed.toUpperCase();
+	switch (rawUpper) {
+		case "DEPOSITED":
+		case "PAID":
+		case "SETTLED":
+		case "SUCCESS":
+		case "SUCCEEDED":
+			return sberStatus.status === "refunded" ? 4 : 2;
+		case "APPROVED":
+		case "AUTHORIZED":
+		case "HOLD":
+		case "WAITING_FOR_CAPTURE":
+			return 1;
+		case "REFUNDED":
+		case "PARTIAL_REFUNDED":
+		case "PARTIALLY_REFUNDED":
+			return 4;
+		case "DECLINED":
+		case "FAILED":
+		case "CANCELED":
+		case "CANCELLED":
+		case "REVERSED":
+			return 3;
+		case "PENDING":
+		case "CREATED":
+			return 0;
+		default:
+			break;
+	}
+
+	if (rawTrimmed.length > 0) {
+		// Unrecognized non-numeric rawStatus: do not silently coerce to pending (0) or failed (3).
+		switch (sberStatus.status) {
+			case "succeeded":
+				return 2;
+			case "waiting_for_capture":
+				return 1;
+			case "refunded":
+			case "partial_refunded":
+				return 4;
+			case "canceled":
+				return 3;
+			case "pending":
+				return undefined;
+		}
+	}
+
+	switch (sberStatus.status) {
+		case "succeeded":
+			return 2;
+		case "waiting_for_capture":
+			return 1;
+		case "refunded":
+		case "partial_refunded":
+			return 4;
+		case "canceled":
+			return 3;
+		case "pending":
+			return 0;
+	}
+}
+
 /**
  * POST /api/sberbank/cancel-or-reconcile
  * Prevents Double-Charge vulnerability on timeout / modal close:
  * 1. Reads preflight state in short DB tx, then performs Sberbank HTTP outside PG tx (DEF-03).
  * 2. If paid (Code 2) and not already refunded, settles payment atomically.
- * 3. If pending/authorized (Code 0, 1) or forceReverse, reverses at gateway OUTSIDE PG tx, then persists reversal.
+ * 3. If already refunded at bank (Code 4), reconciles full refund idempotently BEFORE any forceReverse branch.
+ * 4. If pending/authorized (Code 0, 1) or forceReverse, reverses at gateway OUTSIDE PG tx, then persists reversal.
  */
 export async function registerSberbankCancelReconcileRoute(app: FastifyInstance): Promise<void> {
 	defineStreamRoute(app, {
@@ -105,8 +181,20 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 					organizationId: orgId,
 					providerPaymentId: orderId,
 				});
-				const parsedCode = Number.parseInt(sberStatus.rawStatus ?? "", 10);
-				const code = Number.isFinite(parsedCode) ? parsedCode : undefined;
+				const code = resolveNormalizedSberReconcileCode(sberStatus);
+
+				if (code === undefined && !forceReverse) {
+					request.log.warn(
+						{ organizationId: orgId, orderId, rawStatus: sberStatus.rawStatus, normalizedStatus: sberStatus.status },
+						"[Sberbank] Unrecognized gateway order status during cancel-or-reconcile",
+					);
+					return reply.status(502).send({
+						success: false,
+						status: "unknown_status",
+						message:
+							"Банк вернул нераспознанный статус заказа. Данные в CRM не изменены — проверьте операцию в кабинете банка.",
+					});
+				}
 
 				const shouldReverseExternally =
 					code === 0 || code === 1 || (code !== 2 && code !== 4 && Boolean(forceReverse));
@@ -270,12 +358,142 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						return {
 							success: true,
 							status: "paid",
+							amountKopecks: lockedTx.amountKopecks.toString(),
 							amountRub: kopecksToRubles(lockedTx.amountKopecks),
 							message: "Оплата картой списана банком. Альтернативный приём средств отменён.",
 						};
 					}
 
-					// 2. Transaction is Pending (Code 0) or Approved / Held (Code 1) -> Persist Reversal
+					// 2. Transaction was ALREADY REFUNDED at the bank (Code 4) — MUST run strictly BEFORE forceReverse
+					if (code === 4) {
+						const isFullBankRefund =
+							sberStatus.status !== "partial_refunded" &&
+							(sberStatus.refundedKopecks === undefined ||
+								(lockedTx.amountKopecks > 0n &&
+									sberStatus.refundedKopecks >= lockedTx.amountKopecks));
+
+						const lockedTxStatusLower = lockedTx.status.toLowerCase();
+						const alreadyRefundedInCrm =
+							(lockedTxStatusLower === "refunded" || lockedTxStatusLower === "reversed") &&
+							(!lockedPayment || lockedPayment.status === "refunded");
+
+						if (!isFullBankRefund) {
+							if (!alreadyRefundedInCrm && lockedTxStatusLower !== "reversed") {
+								await tx
+									.update(sberbankTransactions)
+									.set({ status: "refunded", updatedAt: new Date() })
+									.where(
+										and(
+											eq(sberbankTransactions.id, lockedTx.id),
+											eq(sberbankTransactions.organizationId, orgId),
+										),
+									);
+							}
+							return {
+								success: true,
+								status: "refunded",
+								partial: true,
+								...(sberStatus.refundedKopecks !== undefined
+									? { refundedKopecks: sberStatus.refundedKopecks.toString() }
+									: {}),
+								message: "Банк подтвердил частичный возврат по заказу.",
+							};
+						}
+
+						if (alreadyRefundedInCrm) {
+							await resolveDuplicatePaymentAlertInTx(tx, {
+								organizationId: orgId,
+								invoiceId: lockedTx.invoiceId,
+								orderIds: [lockedTx.orderId, lockedTx.id],
+								resolutionNote: `Возврат подтверждён банком — задача закрыта (${lockedTx.orderId})`,
+							});
+							return {
+								success: true,
+								processed: false,
+								reason: "already_refunded",
+								status: lockedTxStatusLower === "reversed" ? "reversed" : "refunded",
+								message: "Транзакция уже возвращена/отменена.",
+							};
+						}
+
+						await tx
+							.update(sberbankTransactions)
+							.set({ status: "refunded", updatedAt: new Date() })
+							.where(
+								and(
+									eq(sberbankTransactions.id, lockedTx.id),
+									eq(sberbankTransactions.organizationId, orgId),
+								),
+							);
+
+						if (lockedPayment && lockedPayment.status !== "refunded") {
+							const wasPaidPayment = lockedPayment.status === "paid";
+							await tx
+								.update(payments)
+								.set({
+									status: "refunded",
+									fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(payments.organizationId, orgId),
+										eq(payments.id, lockedPayment.id),
+									),
+								);
+
+							if (wasPaidPayment) {
+								const refundKopecks =
+									lockedPayment.amountKopecks !== null && lockedPayment.amountKopecks > 0n
+										? lockedPayment.amountKopecks
+										: lockedTx.amountKopecks;
+
+								await applyAcquiringCashboxLedgerInTx(tx, {
+									organizationId: orgId,
+									direction: "refund",
+									amountKopecks: refundKopecks,
+									paymentMethod: "card",
+									patientId: lockedTx.patientId,
+									paymentId: lockedPayment.id,
+									invoiceId: lockedTx.invoiceId,
+									reasonText: `Возврат оплаты заказа №${lockedTx.orderId} (Сбербанк Эквайринг)`,
+									sourceTag: `sberbank:${lockedTx.orderId}:refund`,
+								});
+
+								await enqueueSberbankFiscalReceiptInTx(tx, {
+									organizationId: orgId,
+									patientId: lockedTx.patientId,
+									orderId: lockedTx.orderId,
+									paymentId: lockedPayment.id,
+									visitId: lockedTx.visitId,
+									documentId: lockedTx.documentId,
+									invoiceId: lockedTx.invoiceId,
+									amountKopecks: refundKopecks,
+									operationType: "income_return",
+								});
+							}
+						}
+
+						await reconcileAcquiringRefundInDb(tx, orgId, {
+							invoiceId: lockedTx.invoiceId,
+							visitId: lockedTx.visitId,
+						});
+
+						await resolveDuplicatePaymentAlertInTx(tx, {
+							organizationId: orgId,
+							invoiceId: lockedTx.invoiceId,
+							orderIds: [lockedTx.orderId, lockedTx.id],
+							resolutionNote: `Возврат подтверждён банком — задача закрыта (${lockedTx.orderId})`,
+						});
+
+						return {
+							success: true,
+							status: "refunded",
+							message: "Возврат подтверждён банком и отражён в учёте.",
+						};
+					}
+
+					// 3. Transaction is Pending (Code 0) or Approved / Held (Code 1) -> Persist Reversal
 					if (code === 0 || code === 1 || forceReverse) {
 						// P1-3 (S03): the external reversal at the bank failed — the money
 						// is still held by the gateway. Honest 502, no "reversed" write,
@@ -381,14 +599,12 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						};
 					}
 
-					// 3. Declined or Refunded
-					const mappedStatus = code === 4 ? "refunded" : "failed";
+					// 4. Declined / Canceled (Code 3, 6)
 					if (
-						mappedStatus === "failed" &&
-						(isSberTerminalRefundedOrReversed(lockedTx.status) ||
-							isSberSettledOrPaid(lockedTx.status) ||
-							lockedPayment?.status === "paid" ||
-							lockedPayment?.status === "refunded")
+						isSberTerminalRefundedOrReversed(lockedTx.status) ||
+						isSberSettledOrPaid(lockedTx.status) ||
+						lockedPayment?.status === "paid" ||
+						lockedPayment?.status === "refunded"
 					) {
 						return {
 							success: true,
@@ -403,7 +619,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 
 					await tx
 						.update(sberbankTransactions)
-						.set({ status: mappedStatus, updatedAt: new Date() })
+						.set({ status: "failed", updatedAt: new Date() })
 						.where(
 							and(
 								eq(sberbankTransactions.id, lockedTx.id),
@@ -411,24 +627,9 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 							),
 						);
 
-					if (mappedStatus === "refunded") {
-						const isFullBankRefund =
-							sberStatus.refundedKopecks === undefined ||
-							(lockedTx.amountKopecks > 0n &&
-								sberStatus.refundedKopecks >= lockedTx.amountKopecks);
-						if (isFullBankRefund) {
-							await resolveDuplicatePaymentAlertInTx(tx, {
-								organizationId: orgId,
-								invoiceId: lockedTx.invoiceId,
-								orderIds: [lockedTx.orderId, lockedTx.id],
-								resolutionNote: `Возврат подтверждён банком — задача закрыта (${lockedTx.orderId})`,
-							});
-						}
-					}
-
 					return {
 						success: true,
-						status: mappedStatus,
+						status: "failed",
 						message: "Транзакция не проведена банком.",
 					};
 				});
