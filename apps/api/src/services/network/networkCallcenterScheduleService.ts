@@ -3,18 +3,23 @@ import {
 	type NetworkAvailableSlotsQuery,
 	shiftCalendarDay,
 } from "@dental/shared";
-import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
 	clinics,
 	doctorShiftRosters,
+	organizations,
 	scheduleSlotLeases,
 	scheduleTimeReservations,
 	users,
 } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../routes/publicBooking/slotAvailabilityEngine.js";
 import { isNotSandboxAppointmentSql } from "../finance/trainingSandboxIsolation.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
 import {
@@ -200,6 +205,12 @@ export async function findNetworkAvailableSlotsInTx(
 		)
 		.orderBy(asc(chairs.name), asc(chairs.id));
 
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, params.organizationId))
+		.limit(1);
+
 	const doctors = await tx
 		.select({
 			id: users.id,
@@ -215,12 +226,15 @@ export async function findNetworkAvailableSlotsInTx(
 			and(
 				eq(users.organizationId, params.organizationId),
 				eq(users.isActive, true),
+				inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 			),
 		)
 		.orderBy(asc(users.fullName), asc(users.id));
 
 	const activeDoctors = doctors.filter(
-		(u) => u.role === "doctor" || u.isMedicalWorker,
+		(u) =>
+			u.isMedicalWorker !== false &&
+			isBookableClinician(u.role, orgRow?.clinicMode, u.specialties),
 	);
 
 	const rosters = await tx

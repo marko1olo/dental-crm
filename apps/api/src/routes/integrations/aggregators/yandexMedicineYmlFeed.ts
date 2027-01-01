@@ -9,7 +9,7 @@
  * - Ограниченный LRU/TTL-кэш BoundedTtlMap
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
 	extractCityFromAddress as extractBareCityFromAddress,
 	formatDateKeyInTimeZone,
@@ -20,6 +20,10 @@ import type { TenantDb } from "../../../db/rls.js";
 import { clinics, organizations, serviceCatalogItems, users } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { clinicTimeZone as loadClinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../publicBooking/slotAvailabilityEngine.js";
 import {
 	DENTAL_SPECIALTIES_RU,
 	isInternalTechnicalPosition,
@@ -126,6 +130,7 @@ export async function generateYandexMedicineYmlFeed(
 			id: organizations.id,
 			name: organizations.name,
 			website: organizations.website,
+			clinicMode: organizations.clinicMode,
 		})
 		.from(organizations)
 		.where(eq(organizations.id, params.organizationId))
@@ -144,22 +149,30 @@ export async function generateYandexMedicineYmlFeed(
 		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 
-	const activeDoctors = await tx
+	const candidateDoctors = await tx
 		.select({
 			id: users.id,
 			fullName: users.fullName,
+			role: users.role,
 			specialties: users.specialties,
+			isMedicalWorker: users.isMedicalWorker,
 		})
 		.from(users)
 		.where(
 			and(
 				eq(users.organizationId, params.organizationId),
 				eq(users.isActive, true),
-				eq(users.role, "doctor"),
+				inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 			),
 		)
 		.orderBy(asc(users.id))
 		.limit(250);
+
+	const activeDoctors = candidateDoctors.filter(
+		(doc) =>
+			doc.isMedicalWorker !== false &&
+			isBookableClinician(doc.role, org?.clinicMode, doc.specialties),
+	);
 
 	const catalogItems = await tx
 		.select({

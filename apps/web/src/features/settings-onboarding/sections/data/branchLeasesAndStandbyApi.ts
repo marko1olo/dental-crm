@@ -103,6 +103,7 @@ export const warmStandbyClusterStatusDtoSchema = z.object({
 	promoteBlockReason: z.string().nullable(),
 	lastFailover: warmStandbyFailoverDtoSchema.nullable(),
 	evaluatedAt: z.string(),
+	snapshotSigningEnabled: z.boolean().optional(),
 });
 
 export type WarmStandbyClusterStatusDto = z.infer<typeof warmStandbyClusterStatusDtoSchema>;

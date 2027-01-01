@@ -70,7 +70,13 @@ async function resolveEgiszDoctorIdInTx(
 		readonly appointmentId: string | null | undefined;
 		readonly diaryRow: Awaited<ReturnType<typeof fetchDiaryRow>>;
 		readonly principal:
-			| { readonly userId?: string | null | undefined; readonly isMedicalWorker?: boolean | undefined }
+			| {
+					readonly userId?: string | null | undefined;
+					readonly role?: string | null | undefined;
+					readonly clinicalRole?: string | null | undefined;
+					readonly canSignMedicalRecords?: boolean | undefined;
+					readonly isMedicalWorker?: boolean | undefined;
+			  }
 			| null
 			| undefined;
 	},
@@ -95,7 +101,13 @@ async function resolveEgiszDoctorIdInTx(
 	}
 	if (params.diaryRow?.lockedByUserId) {
 		const [locker] = await tx
-			.select({ id: schema.users.id, isMedicalWorker: schema.users.isMedicalWorker })
+			.select({
+				id: schema.users.id,
+				role: schema.users.role,
+				isMedicalWorker: schema.users.isMedicalWorker,
+				canSignMedicalRecords: schema.users.canSignMedicalRecords,
+				specialties: schema.users.specialties,
+			})
 			.from(schema.users)
 			.where(
 				and(
@@ -104,12 +116,53 @@ async function resolveEgiszDoctorIdInTx(
 				),
 			)
 			.limit(1);
-		if (locker?.isMedicalWorker) {
+		if (
+			locker &&
+			locker.isMedicalWorker !== false &&
+			evaluateClinicalAccess(locker.role, {
+				canSignMedicalRecords: locker.canSignMedicalRecords,
+				specialties: readStringSpecialties(locker.specialties),
+				isMedicalWorker: locker.isMedicalWorker,
+			}).hasClinicalAccess
+		) {
 			return locker.id;
 		}
 	}
-	if (params.principal?.userId && params.principal.isMedicalWorker === true) {
-		return params.principal.userId;
+	if (
+		params.principal?.userId &&
+		params.principal.isMedicalWorker !== false &&
+		isValidUuid(params.principal.userId)
+	) {
+		const [actor] = await tx
+			.select({
+				id: schema.users.id,
+				role: schema.users.role,
+				isActive: schema.users.isActive,
+				isMedicalWorker: schema.users.isMedicalWorker,
+				canSignMedicalRecords: schema.users.canSignMedicalRecords,
+				specialties: schema.users.specialties,
+			})
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.id, params.principal.userId),
+					eq(schema.users.organizationId, params.organizationId),
+				),
+			)
+			.limit(1);
+		if (
+			actor &&
+			actor.isActive &&
+			actor.isMedicalWorker !== false &&
+			evaluateClinicalAccess(actor.role, {
+				clinicalRole: params.principal.clinicalRole,
+				canSignMedicalRecords: actor.canSignMedicalRecords,
+				specialties: readStringSpecialties(actor.specialties),
+				isMedicalWorker: actor.isMedicalWorker,
+			}).hasClinicalAccess
+		) {
+			return actor.id;
+		}
 	}
 	return null;
 }

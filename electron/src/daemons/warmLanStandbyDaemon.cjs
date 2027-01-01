@@ -17,6 +17,8 @@ const { createDesktopLogger } = require("../desktopLogger.cjs");
 const { generateUuidV7 } = require("../zeroBrickFleetGuard.cjs");
 const {
 	BACKUP_SNAPSHOT_PATH,
+	BACKUP_MEDIA_DELTA_PATH,
+	BACKUP_MEDIA_CHUNKS_PREFIX,
 	DEFAULT_STANDBY_SYNC_INTERVAL_MS,
 	MAX_STANDBY_SYNC_INTERVAL_MS,
 	MIN_STANDBY_SYNC_INTERVAL_MS,
@@ -26,6 +28,101 @@ const {
 } = require("../warmStandbySyncDaemon.cjs");
 
 const logger = createDesktopLogger("WarmLanStandbyDaemon");
+
+const STANDBY_NODE_ID_HEADER = "x-dente-standby-node-id";
+const STANDBY_TIMESTAMP_HEADER = "x-dente-standby-timestamp";
+const STANDBY_NONCE_HEADER = "x-dente-standby-nonce";
+const STANDBY_SIGNATURE_HEADER = "x-dente-standby-signature";
+const EMPTY_SHA256_HEX = crypto.createHash("sha256").update(Buffer.alloc(0)).digest("hex");
+
+function computeStandbyBodySha256Hex(rawBody) {
+	if (rawBody === undefined || rawBody === null) {
+		return EMPTY_SHA256_HEX;
+	}
+	return crypto.createHash("sha256").update(rawBody).digest("hex");
+}
+
+function extractPathWithQuery(rawUrl) {
+	const parsed = new URL(String(rawUrl));
+	return `${parsed.pathname}${parsed.search}`;
+}
+
+function buildStandbyCanonicalString(params) {
+	return [
+		String(params.method || "GET").toUpperCase(),
+		params.pathWithQuery,
+		params.organizationId || "",
+		params.nodeId,
+		params.timestamp,
+		params.nonce,
+		params.bodySha256Hex,
+	].join("\n");
+}
+
+function signStandbyRequest({
+	secret,
+	method,
+	pathWithQuery,
+	organizationId = "",
+	nodeId,
+	timestampSec,
+	nonce,
+	rawBody,
+}) {
+	const timestamp = String(Math.trunc(timestampSec));
+	const normalizedMethod = String(method || "GET").toUpperCase();
+	const bodySha256Hex =
+		normalizedMethod === "GET" || normalizedMethod === "HEAD"
+			? EMPTY_SHA256_HEX
+			: computeStandbyBodySha256Hex(rawBody);
+	const canonical = buildStandbyCanonicalString({
+		method: normalizedMethod,
+		pathWithQuery,
+		organizationId: organizationId || "",
+		nodeId,
+		timestamp,
+		nonce,
+		bodySha256Hex,
+	});
+	const digest = crypto
+		.createHmac("sha256", secret)
+		.update(canonical, "utf8")
+		.digest("base64url");
+	return {
+		[STANDBY_NODE_ID_HEADER]: nodeId,
+		[STANDBY_TIMESTAMP_HEADER]: timestamp,
+		[STANDBY_NONCE_HEADER]: nonce,
+		[STANDBY_SIGNATURE_HEADER]: `sha256=${digest}`,
+		...(organizationId ? { "x-dente-organization-id": organizationId } : {}),
+	};
+}
+
+function copyHeadersWithoutAuth(rawHeaders) {
+	const out = {};
+	if (!rawHeaders) return out;
+	if (typeof rawHeaders.forEach === "function") {
+		rawHeaders.forEach((value, key) => {
+			if (String(key).toLowerCase() !== "authorization") {
+				out[key] = value;
+			}
+		});
+		return out;
+	}
+	if (Array.isArray(rawHeaders)) {
+		for (const entry of rawHeaders) {
+			if (Array.isArray(entry) && entry.length >= 2 && String(entry[0]).toLowerCase() !== "authorization") {
+				out[entry[0]] = entry[1];
+			}
+		}
+		return out;
+	}
+	for (const [key, value] of Object.entries(rawHeaders)) {
+		if (String(key).toLowerCase() !== "authorization" && value !== undefined) {
+			out[key] = value;
+		}
+	}
+	return out;
+}
 
 const DEFAULT_BACKOFF_BASE_MS = 15_000;
 const DEFAULT_BACKOFF_MAX_MS = 15 * 60_000;
@@ -111,6 +208,7 @@ function createWarmLanStandbyDaemon(options = {}) {
 	let loopTimer = null;
 	let loopRunning = false;
 	let activeDaemonAbort = null;
+	let activeSyncOverrides = null;
 
 	const getPrimaryUrl = () => {
 		const raw = resolveOptionalValue(options.primaryServerUrl);
@@ -120,14 +218,88 @@ function createWarmLanStandbyDaemon(options = {}) {
 		const raw = resolveOptionalValue(options.authToken);
 		return typeof raw === "string" ? raw.trim() : "";
 	};
+	const getHmacSecret = () => {
+		const raw = resolveOptionalValue(options.hmacSecret);
+		return typeof raw === "string" ? raw.trim() : "";
+	};
+	const getOrganizationId = () => {
+		const raw = resolveOptionalValue(options.organizationId);
+		return typeof raw === "string" ? raw.trim() : "";
+	};
 	const getNodeId = () => {
 		const raw = resolveOptionalValue(options.nodeId);
 		return typeof raw === "string" ? raw.trim() : "";
 	};
+	const getNowMs = () => (typeof options.nowFn === "function" ? Number(options.nowFn()) : Date.now());
+
+	const buildStandbyMutationHeaders = ({ method, url, rawBody, nodeId, token, hmacSecret, organizationId }) => {
+		const headers = {
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		};
+		if (hmacSecret) {
+			if (!nodeId) {
+				throw new Error("STANDBY_HMAC_NODE_ID_REQUIRED: nodeId is required when hmacSecret is configured");
+			}
+			Object.assign(
+				headers,
+				signStandbyRequest({
+					secret: hmacSecret,
+					method,
+					pathWithQuery: extractPathWithQuery(url),
+					organizationId,
+					nodeId,
+					timestampSec: Math.floor(getNowMs() / 1000),
+					nonce: generateUuidV7(),
+					rawBody,
+				}),
+			);
+			return headers;
+		}
+		if (token) {
+			headers.Authorization = `Bearer ${token}`;
+		}
+		return headers;
+	};
 
 	const signatureAwareFetch = async (url, init = {}) => {
-		const res = await rawFetch(url, init);
 		const isSnapshotReq = typeof url === "string" && url.includes(BACKUP_SNAPSHOT_PATH);
+		const isBackupReq =
+			typeof url === "string" &&
+			(isSnapshotReq ||
+				url.includes(BACKUP_MEDIA_DELTA_PATH) ||
+				url.includes(BACKUP_MEDIA_CHUNKS_PREFIX));
+		const hmacSecret = String(resolveOptionalValue(activeSyncOverrides?.hmacSecret) ?? getHmacSecret()).trim();
+		let nextInit = init;
+		if (isBackupReq && hmacSecret) {
+			const nodeId = String(resolveOptionalValue(activeSyncOverrides?.nodeId) ?? getNodeId()).trim();
+			if (!nodeId) {
+				throw new Error("STANDBY_HMAC_NODE_ID_REQUIRED: nodeId is required when hmacSecret is configured");
+			}
+			const organizationId = String(
+				resolveOptionalValue(activeSyncOverrides?.organizationId) ?? getOrganizationId(),
+			).trim();
+			const baseHeaders = copyHeadersWithoutAuth(init.headers);
+			const method = String(init.method || "GET").toUpperCase();
+			nextInit = {
+				...init,
+				headers: {
+					...baseHeaders,
+					...signStandbyRequest({
+						secret: hmacSecret,
+						method,
+						pathWithQuery: extractPathWithQuery(url),
+						organizationId,
+						nodeId,
+						timestampSec: Math.floor(getNowMs() / 1000),
+						nonce: generateUuidV7(),
+						rawBody: method === "GET" || method === "HEAD" ? undefined : init.body,
+					}),
+				},
+			};
+		}
+
+		const res = await rawFetch(url, nextInit);
 		if (!isSnapshotReq || !res || !res.ok || !requireSignedSnapshot) {
 			return res;
 		}
@@ -171,25 +343,31 @@ function createWarmLanStandbyDaemon(options = {}) {
 		fetchFn: signatureAwareFetch,
 	});
 
-	async function registerNode({ primaryUrl, nodeId, token, status, signal, overrides = {} }) {
+	async function registerNode({ primaryUrl, nodeId, token, hmacSecret, organizationId, status, signal, overrides = {} }) {
 		const displayName = String(overrides.displayName || resolveOptionalValue(options.displayName) || nodeId).trim().slice(0, 120);
 		const lanOrigin = String(overrides.standbyLanOrigin || resolveOptionalValue(options.standbyLanOrigin) || primaryUrl).trim().replace(/\/+$/, "");
-		const headers = {
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		};
-		if (token) headers.Authorization = `Bearer ${token}`;
+		const url = `${primaryUrl}/api/network/lan-standby/register`;
+		const rawBody = JSON.stringify({
+			nodeId,
+			displayName,
+			lanOrigin,
+			role: "warm_standby",
+			lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
+		});
+		const headers = buildStandbyMutationHeaders({
+			method: "POST",
+			url,
+			rawBody,
+			nodeId,
+			token,
+			hmacSecret,
+			organizationId,
+		});
 		try {
-			const res = await rawFetch(`${primaryUrl}/api/network/lan-standby/register`, {
+			const res = await rawFetch(url, {
 				method: "POST",
 				headers,
-				body: JSON.stringify({
-					nodeId,
-					displayName,
-					lanOrigin,
-					role: "warm_standby",
-					lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
-				}),
+				body: rawBody,
 				signal,
 			});
 			if (res.ok) {
@@ -226,11 +404,15 @@ function createWarmLanStandbyDaemon(options = {}) {
 		try {
 			const status = baseDaemon.getStatus();
 			const token = overrides.authToken || getAuthToken();
+			const hmacSecret = String(resolveOptionalValue(overrides.hmacSecret) ?? getHmacSecret()).trim();
+			const organizationId = String(resolveOptionalValue(overrides.organizationId) ?? getOrganizationId()).trim();
 			if (!clusterRegistered && options.autoRegister !== false) {
 				await registerNode({
 					primaryUrl,
 					nodeId,
 					token,
+					hmacSecret,
+					organizationId,
 					status,
 					signal: controller.signal,
 					overrides,
@@ -238,22 +420,28 @@ function createWarmLanStandbyDaemon(options = {}) {
 			}
 
 			const postHeartbeat = () => {
-				const headers = {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				};
-				if (token) headers.Authorization = `Bearer ${token}`;
-				return rawFetch(`${primaryUrl}/api/network/lan-standby/heartbeat`, {
+				const url = `${primaryUrl}/api/network/lan-standby/heartbeat`;
+				const rawBody = JSON.stringify({
+					nodeId,
+					fencingEpoch: status.fencingEpoch,
+					lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
+					lastMediaVaultMtimeMs: status.lastMediaVaultMtimeMs ?? 0,
+					lastSnapshotAt: status.lastSnapshotAtIso,
+					snapshotSizeBytes: syncResult?.snapshotBytes ?? status.lastSnapshotBytes ?? null,
+				});
+				const headers = buildStandbyMutationHeaders({
+					method: "POST",
+					url,
+					rawBody,
+					nodeId,
+					token,
+					hmacSecret,
+					organizationId,
+				});
+				return rawFetch(url, {
 					method: "POST",
 					headers,
-					body: JSON.stringify({
-						nodeId,
-						fencingEpoch: status.fencingEpoch,
-						lastSyncedSeqId: status.lastDbChangeLogSeqId ?? status.lastSeqId ?? 0,
-						lastMediaVaultMtimeMs: status.lastMediaVaultMtimeMs ?? 0,
-						lastSnapshotAt: status.lastSnapshotAtIso,
-						snapshotSizeBytes: syncResult?.snapshotBytes ?? status.lastSnapshotBytes ?? null,
-					}),
+					body: rawBody,
 					signal: controller.signal,
 				});
 			};
@@ -272,6 +460,8 @@ function createWarmLanStandbyDaemon(options = {}) {
 						primaryUrl,
 						nodeId,
 						token,
+						hmacSecret,
+						organizationId,
 						status,
 						signal: controller.signal,
 						overrides,
@@ -320,7 +510,13 @@ function createWarmLanStandbyDaemon(options = {}) {
 				status: getStatus(),
 			};
 		}
-		const res = await baseDaemon.syncOnce(overrides);
+		let res;
+		activeSyncOverrides = overrides;
+		try {
+			res = await baseDaemon.syncOnce(overrides);
+		} finally {
+			activeSyncOverrides = null;
+		}
 		if (res.ok) {
 			lastBackoffDelayMs = baseIntervalMs;
 			const hb = await sendHeartbeat(res, overrides);
@@ -366,22 +562,30 @@ function createWarmLanStandbyDaemon(options = {}) {
 		if (typeof timeout.unref === "function") timeout.unref();
 
 		try {
-			const headers = {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			};
+			const url = `${clusterApiUrl}/api/network/lan-standby/promote`;
+			const rawBody = JSON.stringify({
+				standbyNodeId,
+				expectedFencingEpoch: Number(promoteOptions.expectedFencingEpoch ?? baseDaemon.getStatus().fencingEpoch),
+				reason: String(promoteOptions.reason || "primary_host_unavailable"),
+				forceEmergency: promoteOptions.forceEmergency === true,
+			});
 			const token = promoteOptions.authToken || getAuthToken();
-			if (token) headers.Authorization = `Bearer ${token}`;
+			const hmacSecret = String(resolveOptionalValue(promoteOptions.hmacSecret) ?? getHmacSecret()).trim();
+			const organizationId = String(resolveOptionalValue(promoteOptions.organizationId) ?? getOrganizationId()).trim();
+			const headers = buildStandbyMutationHeaders({
+				method: "POST",
+				url,
+				rawBody,
+				nodeId: standbyNodeId,
+				token,
+				hmacSecret,
+				organizationId,
+			});
 
-			const res = await rawFetch(`${clusterApiUrl}/api/network/lan-standby/promote`, {
+			const res = await rawFetch(url, {
 				method: "POST",
 				headers,
-				body: JSON.stringify({
-					standbyNodeId,
-					expectedFencingEpoch: Number(promoteOptions.expectedFencingEpoch ?? baseDaemon.getStatus().fencingEpoch),
-					reason: String(promoteOptions.reason || "primary_host_unavailable"),
-					forceEmergency: promoteOptions.forceEmergency !== false,
-				}),
+				body: rawBody,
 				signal: controller.signal,
 			});
 
@@ -502,7 +706,14 @@ module.exports = {
 	STANDBY_LEASE_RAM_MB,
 	DEFAULT_BACKOFF_BASE_MS,
 	DEFAULT_BACKOFF_MAX_MS,
+	STANDBY_NODE_ID_HEADER,
+	STANDBY_TIMESTAMP_HEADER,
+	STANDBY_NONCE_HEADER,
+	STANDBY_SIGNATURE_HEADER,
 	computeBackoffDelayMs,
+	computeStandbyBodySha256Hex,
+	buildStandbyCanonicalString,
+	signStandbyRequest,
 	verifySnapshotEd25519Signature,
 	checkFencingEpochConflict,
 	createWarmLanStandbyDaemon,

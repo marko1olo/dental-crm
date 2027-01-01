@@ -744,6 +744,20 @@ export const BranchOfflineLeaseAndStandbyCard: React.FC<
 									? "Автоматическая блокировка двойных записей при переключении"
 									: "Включится сразу после подключения резервного ПК"}
 							</div>
+							{typeof standbyStatus?.snapshotSigningEnabled === "boolean" ? (
+								<div
+									className={
+										standbyStatus.snapshotSigningEnabled
+											? "text-xs text-[var(--ink-muted)]"
+											: "text-xs text-[var(--warn)]"
+									}
+									data-testid="warm-standby-signing-status"
+								>
+									{standbyStatus.snapshotSigningEnabled
+										? "Подпись копий включена"
+										: "Подпись копий не настроена"}
+								</div>
+							) : null}
 						</div>
 					</div>
 

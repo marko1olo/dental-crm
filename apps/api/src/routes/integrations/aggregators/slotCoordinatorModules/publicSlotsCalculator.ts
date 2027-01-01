@@ -1,6 +1,6 @@
 import { resolveValidIanaTimeZone, shiftCalendarDay } from "@dental/shared";
 import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, gt, lt, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, notInArray } from "drizzle-orm";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
 	appointments,
@@ -13,6 +13,10 @@ import {
 	users,
 } from "../../../../db/schema.js";
 import { clinicTimeZone as loadClinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../../publicBooking/slotAvailabilityEngine.js";
 import { isInternalTechnicalPosition } from "../../prodoctorov/index.js";
 import { resolveClinicPrimaryIdInTx } from "../aggregatorConfigService.js";
 import type {
@@ -47,7 +51,10 @@ export async function calculatePublicSlotsForAggregatorInTx(
 	);
 	const rawClinicTz = await loadClinicTimeZone(organizationId, tx);
 	const [orgRow = null] = await tx
-		.select({ clinicSchedule: organizations.clinicSchedule })
+		.select({
+			clinicSchedule: organizations.clinicSchedule,
+			clinicMode: organizations.clinicMode,
+		})
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
@@ -65,7 +72,7 @@ export async function calculatePublicSlotsForAggregatorInTx(
 	if (effectiveEndYmd > maxEndYmd) effectiveEndYmd = maxEndYmd;
 	if (effectiveEndYmd < effectiveStartYmd) effectiveEndYmd = effectiveStartYmd;
 
-	// Резолюция врача (только role="doctor" без утечки администраторов/пациентов)
+	// Резолюция врача через SSOT BOOKABLE_CLINICAL_ROLES + isBookableClinician (вкл. solo_doctor owner; без утечки неклинических ролей и владельца-инвестора)
 	let resolvedDoctorId: string | undefined;
 	let requestedDoctorNotFound = false;
 	if (query.doctorId) {
@@ -92,25 +99,33 @@ export async function calculatePublicSlotsForAggregatorInTx(
 	const doctorConditions = [
 		eq(users.organizationId, organizationId),
 		eq(users.isActive, true),
-		eq(users.role, "doctor"),
+		inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 	];
 	if (resolvedDoctorId) {
 		doctorConditions.push(eq(users.id, resolvedDoctorId));
 	}
 
-	const activeDoctors = requestedDoctorNotFound
+	const candidateDoctors = requestedDoctorNotFound
 		? []
 		: await tx
 				.select({
 					id: users.id,
 					fullName: users.fullName,
+					role: users.role,
 					specialties: users.specialties,
 					workingHours: users.workingHours,
+					isMedicalWorker: users.isMedicalWorker,
 				})
 				.from(users)
 				.where(and(...doctorConditions))
 				.orderBy(asc(users.id))
 				.limit(100);
+
+	const activeDoctors = candidateDoctors.filter(
+		(doc) =>
+			doc.isMedicalWorker !== false &&
+			isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+	);
 
 	const startBounds = getClinicDayBoundsUtc(effectiveStartYmd, tz);
 	const endBounds = getClinicDayBoundsUtc(effectiveEndYmd, tz);

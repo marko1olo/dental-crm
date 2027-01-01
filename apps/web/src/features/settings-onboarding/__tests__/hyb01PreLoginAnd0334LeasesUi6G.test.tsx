@@ -20,9 +20,10 @@ import {
 import { submitAutoJoinPin } from "../../../components/network/lanQrModal/lanConnectionHelpers";
 import { fetchDesktopWarmStandbyStatus } from "../../../native/workstation/workstationStandbyAndLeaseClient";
 import { BranchOfflineLeaseAndStandbyCard } from "../sections/data/BranchOfflineLeaseAndStandbyCard";
-import type {
-	ActiveBranchLeasesPayload,
-	WarmStandbyClusterStatusDto,
+import {
+	warmStandbyClusterStatusDtoSchema,
+	type ActiveBranchLeasesPayload,
+	type WarmStandbyClusterStatusDto,
 } from "../sections/data/branchLeasesAndStandbyApi";
 import type { SettingsVisibilityContext } from "../shell/types";
 
@@ -464,6 +465,41 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 		assert.equal(html.includes("DENTETB2"), false);
 		assert.equal(html.includes("SHA-256"), false);
 		assert.equal(html.includes("fencingEpoch"), false);
+		// snapshotSigningEnabled omitted -> no diagnostic line rendered
+		assert.equal(html.includes('data-testid="warm-standby-signing-status"'), false);
+
+		// snapshotSigningEnabled: true / false parsed cleanly and rendered without dev jargon
+		const parsedOn = warmStandbyClusterStatusDtoSchema.safeParse({
+			...SAMPLE_STANDBY,
+			snapshotSigningEnabled: true,
+		});
+		assert.equal(parsedOn.success, true);
+		const htmlSignedOn = renderToStaticMarkup(
+			<BranchOfflineLeaseAndStandbyCard
+				visibility={NETWORK_VISIBILITY}
+				initialLeasesData={SAMPLE_LEASES}
+				initialStandbyStatus={{ ...SAMPLE_STANDBY, snapshotSigningEnabled: true }}
+			/>,
+		);
+		assert.ok(htmlSignedOn.includes("Подпись копий включена"));
+		assert.equal(htmlSignedOn.includes("Ed25519"), false);
+		assert.equal(htmlSignedOn.includes("HMAC"), false);
+
+		const parsedOff = warmStandbyClusterStatusDtoSchema.safeParse({
+			...SAMPLE_STANDBY,
+			snapshotSigningEnabled: false,
+		});
+		assert.equal(parsedOff.success, true);
+		const htmlSignedOff = renderToStaticMarkup(
+			<BranchOfflineLeaseAndStandbyCard
+				visibility={NETWORK_VISIBILITY}
+				initialLeasesData={SAMPLE_LEASES}
+				initialStandbyStatus={{ ...SAMPLE_STANDBY, snapshotSigningEnabled: false }}
+			/>,
+		);
+		assert.ok(htmlSignedOff.includes("Подпись копий не настроена"));
+		assert.equal(htmlSignedOff.includes("PEM"), false);
+		assert.equal(htmlSignedOff.includes("503"), false);
 	});
 
 	it("10. submitAutoJoinPin falls back from dente.local to direct LAN IPv4 on Windows without Bonjour and pins Local Root CA", async () => {
