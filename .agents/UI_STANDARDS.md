@@ -1,6 +1,12 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
-> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480`):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B486` ✅, `B487` ✅, `B490` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):**
+> - **✅ Закрыто в `Wave49` (по коду; `4-State PNG` + `flash`-критик ОЖИДАЮТСЯ — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
+>   * **`B481` (`6f80517d36`, `20` ф., `7/7 mut`):** `uiPrimitives.css` выровнен по 6-слойному `@layer` и убран дубль `--z-*`; `GlobalToast` сдвинут с заголовков модалок + сужен `MutationObserver`; `DenteDropdownMenu` динамическая ширина и `z-150` backdrop; `DenteButton` `whitespace-nowrap` + DEV-варн `disabled` (открытый долг `dente_button_h_auto_without_multiline` — см. `SYSTEMIC_ROT_RATCHET.md` `ROT-046..054`).
+>   * **`B482` (`637653468f`):** `LeadConvert`/`PatientRecallsHub`/`TelephonyStudio` → `ResponsiveModalSurface`. **`B486` (`c1f0fd69f0`):** убрана мёртвая `/download`-ссылка в `CtSelectorModalUI`, `PatientCardModal`, `useStudioPlanLifecycle`. **`B487` (`54912773ee`):** минус `!important` и предупреждение некалиброванной ТРГ в `OrthodonticsTabsContent`. **`B492` (`a69a7b437a`):** **`-57 !important`** и RTL в legacy `patientPaymentCheckout`/`responsive-860` CSS. **`B490` (`086724dfbe`):** заменены `9` `"Сохранение..."→"Сохраняем"` (живой `git grep -F "Сохранение..."` в `apps/web/src`: **`0` прод / `12` тест-ф.**).
+> - **🟡 `IN PROGRESS (WT)` (`B503`):** `orthodonticsStudio.css`, `checkoutPaymentCapture.css`, `responsive-nav.css`, `EmkVisitCard`, `VisitBillingActionsFooter`, `HygieneStudioFooter`. *(Примечание: в `BiteClassificationCard`/`CephCollageStudioPanel`/`CephalometricCanvas`/`OrthoPhotoTimelapseStudio` на живом диске `0` `!important`.)*
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480`):*
 > - **🔴 Критические находки `Audit30-RO` (`→ B479 / B480`, в очереди):**
 >   * **`[data-pointer="coarse"]` на ПК `>=1024px` (`ROT-DATA-POINTER-COARSE-PC`):** `environmentDetector.ts:246` + `touchStyles/{touchTargetPrimitives,touchBottomBarActions,touchChairsideGlove}.css` глобально раздувают кнопки/селекты/зубы до `44–48px !important` на тачскрин-ноутбуках и моноблоках (ограничить `@media (max-width: 1023px)` / `html.mobile-touch-shell`).
 >   * **`modalMobileBottomSheet.css:27` (`!important` ломает `.low-spec-mode`/`prefers-reduced-motion`, `88vh→88dvh`) & `overflowModalViewport.css:38` (`left` ломает RTL → `inset-inline-start`).**

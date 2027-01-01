@@ -1,6 +1,12 @@
 # ⚙️ Том 08F — Глубокие Технические Контракты, Низкоуровневые Протоколы, Броня Масштабирования PG18/PgBouncer, Карта Распила Zustand v5 и Железо Клиники 2026/2027
 
-> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit31-RO` `53.9 KB` + `B472` `f18d322bca` ✅ + `B473` `ca5757ffbb` ✅):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B480` ✅, `B484` ✅, `B489` ✅, `B491` ✅ + `Audit32-RO`):**
+> - **✅ Закрыто в `Wave49`:**
+>   * **`B484` (`578507e2e4`, `7/7 mut`)** + **`B491` (`211fefe778`, `8/8 mut`):** реализован **`standbyHmacAuth` SSOT** (`±60s`, replay `409`, `timingSafeEqual` len guard, блок primary и `forceEmergency` для HMAC, legacy compat) + полный HMAC-SHA256 клиент и `forceEmergency===true` в `warmLanStandbyDaemon.cjs`; кэш-`Map` чанков бэкапа, **fail-closed `503` без Ed25519 ключа в prod**, `snapshotSigningEnabled` (и строка статуса в UI), чистка сирот `*.part >24h`.
+>   * **`B489` (`c0e7294a1c`, `12/12 PG18, 6/6 mut`):** добавлен флаг **`idempotencySelfManaged?: true`** (`routeFactories.ts:45,209,244,287,613,710,782`, `idempotencyPlugin.ts:155`, `onboardingV2Routes.ts:200`) для атомарного `executeIdempotentMutationTx`. *(В WT `B497` **`IN PROGRESS`**: перевод `warmLanStandbyRoutes.ts:183,234,276` и `aestheticOrthoPerioRoutes.ts:470,510,552`.)*
+>   * **`B480` (`6dbd1d6103`, `8/8 mut`):** `GREATEST(last_value, MAX(col))` sequence restore guard в `pgRestorerSchemaAndDag.ts`, `sync_tombstones` `ORDER BY seq_id` + лимит `deletedIds` в `syncStreamTransport.ts`, `FOR UPDATE` + `withSavepoint` (`mdlpOutboxService`/интерком/`importDataHelpers`).
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit31-RO` `53.9 KB` + `B472` `f18d322bca` ✅ + `B473` `ca5757ffbb` ✅):*
 > - **🔐 Проект контракта HMAC Standby Token (`Audit31-RO §3`, zero-DDL, вместо мёртвого `DENTE_VAULT_SERVICE_TOKEN` = `0` читателей в `apps/api/src`):**
 >   1. **Секрет-якорь:** переиспользовать `DENTE_WARM_STANDBY_PULL_TOKEN` или выделенный `DENTE_WARM_STANDBY_HMAC_SECRET` (min 32B CSPRNG в `DesktopSecretVault`/env primary). `DENTE_VAULT_SERVICE_TOKEN` (`managedProcessLifecycle.cjs:424`) либо убрать по 2FP, либо привязать к loopback.
 >   2. **Заголовки:** `x-dente-standby-node-id` (`^[a-zA-Z0-9._-]{2,128}$`), `x-dente-standby-timestamp` (unix sec, **`±60 s`**), `x-dente-standby-nonce` (`uuidv7`, `BoundedTtlMap` TTL `180 s`, `maxEntries: 4096`), `x-dente-standby-signature: sha256=<base64url(HMAC-SHA256(secret, canonical))>`. Каноническая строка: `${METHOD}\n${PATH_WITH_QUERY}\n${ORG_ID_OR_EMPTY}\n${NODE_ID}\n${TIMESTAMP}\n${NONCE}\n${SHA256_HEX_OF_RAW_BODY}`.

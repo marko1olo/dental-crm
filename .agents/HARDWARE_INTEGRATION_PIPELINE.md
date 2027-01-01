@@ -1,6 +1,10 @@
 # ПЛАН И РУКОВОДСТВО ПО ВНЕДРЕНИЮ 3D-СКАНЕРОВ RUNYES И ВИЗИОГРАФОВ XVSENSOR В DENTE CRM
 
-> **Срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B425` `6d5187e039` ✅, `B426` `aad1a8953b` ✅):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B484` `578507e2e4` ✅, `B487` `54912773ee` ✅, `B491` `211fefe778` ✅ + `Audit32-RO`):**
+> - **✅ Закрыто в `Wave49`:** **`B487` (`54912773ee`):** `organizationId` передаётся в `openCbctPopoutWindow`, fail-closed `ambiguous`/`requiresReconciliation` в Sber POS (`ShiftSberPosSection`); **`B484` (`578507e2e4`):** SSOT `standbyHmacAuth` (`±60s`, replay `409`, `timingSafeEqual`, блок primary и `forceEmergency` для HMAC); **`B491` (`211fefe778`):** полный HMAC-SHA256 клиент и `forceEmergency===true` в `warmLanStandbyDaemon.cjs`.
+> - **🟡 `IN PROGRESS (WT)` (`B497`) / `[ЗАКРЫТАЯ СПЕКА]`:** `packages/shared/src/hardware/shtrihMDriver.ts` (нет проверки `data.length <= 254` и явной метки `[ЗАКРЫТАЯ СПЕКА]`); закрытые протоколы **`ШТРИХ-М 0x85`**, **`INPAS`**, **`Sber v3`** требуют партнёрских спецификаций (`[ЗАКРЫТАЯ СПЕКА]`). `electron/updater/*` не подключены в `main.cjs:518-555`.
+>
+> *Предыдущий срез `2026-12-31` (`HEAD = 7d9972d529`, `DocsSync-Wave43` — `B421` `4ac9f67c0c` ✅, `B424` `f459b7e121` ✅, `B425` `6d5187e039` ✅, `B426` `aad1a8953b` ✅):*
 > - **✅ Закрыто в `Wave43`:** `B425` (`imagingExchangeProtocols.cjs` XML/INI/CLI/symlink/`exePath`, `branchCacheLeaseDaemon.cjs` Ed25519 + env **`DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM`** в `electron/main.cjs` и `electron/src/ipcHandlers.cjs`, `kktHardwareDriver.cjs` отказ на неизвестном KKT-протоколе, `processJobObjectGuard.cjs` Win32 Job Object sidecar); `B424` (чистка брендов/`SsrfBlocked`/`AbortSignal` в `useCockpitActions.ts`, TZ в `HardwareDevicesList.tsx`, `mcpFiscalHandlers.ts` silent-catch логи); `B421` (атомарный DICOM-инжест `realpath`/symlink + очередь превью, SCP `127.0.0.1`/Calling AE); `B426` (`.7z`/`.rar` UX в `ctViewerBridge.cjs`).
 > - **🔴 Открыто:** **WebTruth-блокер `ШТРИХ-М 0x85`** (`kktProtocolFraming.ts:153` держит `0x85` лишь как Win-1251 `…`; разбор `creditKopecks` в `kktReceiptPrinter.ts` ждёт официальной спеки протокола); `imaging_instances` без `UNIQUE (organization_id, series_id, dicom_sop_instance_uid)` DDL (`imaging.ts:218-272`).
 >

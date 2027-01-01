@@ -1,6 +1,14 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B469` `2e383ebea9` ✅ + `Audit29-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B479` ✅, `B480` ✅, `B483` ✅, `B486` ✅, `B487` ✅, `B489` ✅, `B490` ✅):**
+> - **✅ Закрыто в `Wave49`:**
+>   * **`B486` (`c1f0fd69f0`):** в `useStudioPlanLifecycle` убран фантомный этап `2 500 ₽`, добавлен `orgId`-скоуп черновиков и дедуп DSD-события; `parseStrictRublesToKopecks` и `creationForm.reset` в `PatientCardModal`.
+>   * **`B483` (`29e1e6f7be`):** сняты фантомные хирургические дефолты автоклава и сид `12 пакетов`; пустой старт IPR в `AlignerCaseTracker` с явной кнопкой шаблона; `HygieneStudioModal` `resetDraft` + `await commit`; портал `DentalLabKanbanCardMenu` без fallback в полную переделку; свёрнут `ChairsideBomChips` на норме.
+>   * **`B490` (`086724dfbe`, `HEAD`):** дебренд `DENTE Clinic` и `formatPlural` для месяцев в `hygieneCatalogData`, nullable `packagesCount` + синхрон `autoclaveOptions` в `SterilizationBatchCycleModal`.
+>   * **`B480` (`6dbd1d6103`):** `FOR UPDATE` на мутациях приёмов, `withSavepoint` на `mdlpOutboxService`/интеркоме, сохранена причина отмены и RU 409. **`B489` (`c0e7294a1c`):** `10` писателей → `RECORD_DIARY_DRAFT` (`DIARY_043_DRAFT` осталось **`6` прод / `30` всего** в `apps/web/src`). **`B487` (`54912773ee`):** предупреждение некалиброванной ТРГ. **`B479`/`D-W1` (`79d8b5bb2a`):** `20` файлов odontogram/schedule/patients/familyWallet/visit → `formatDisplayMoney`.
+> - **🟡 Открыто / `IN PROGRESS (WT)`:** `statutoryCatalogCache.ts:44-52,69` (`isMedicalWorker !== false`, в WT); `AlignerCaseTracker.tsx:327,355,386` (`!w-16 shrink-0`); `B503` (ortho CSS, `HygieneStudioFooter`, `EmkVisitCard`). *UI-волны `B417..B492` ждут `4-State PNG` + `flash`-критика.*
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B469` `2e383ebea9` ✅ + `Audit29-RO`):*
 > - **🔴 Открыто из `Audit30-RO` (`→ B481`):**
 >   * **`useStudioPlanLifecycle.ts` (`1 863 L`, `:1227-1244`):** в `handleAddCustomStage` подставляет фантомную услугу `"Первичный клинический осмотр и диагностика"`, `SRV-DIAG-EXAM-01`, **`2 500 ₽`** (и `:486-491` `localStorage` без `orgId`, `:647-667` двойной `buildDsdTreatmentPlanStage`).
 >   * **`AlignerCaseTracker.tsx:68-79,358-496`:** старое поле `code804n` → `serviceCode`, **авто-подстановка и авто-отметка `10` контактов IPR (`0.2/0.3 мм`)** без ввода врача.

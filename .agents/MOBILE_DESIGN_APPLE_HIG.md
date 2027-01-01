@@ -1,6 +1,13 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480/B481`):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B483` ✅, `B486` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):**
+> - **✅ Закрыто в `Wave49` (по коду; `4-State PNG` + `flash`-критик ОЖИДАЮТСЯ — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
+>   * **`B481` (`6f80517d36`, `20` ф., `7/7 mut`):** `[data-pointer=coarse]`/`[data-platform=android]` в `7` `touchStyles` ограничены **`<=1023px`/`.mobile-touch-shell`**; `modalMobileBottomSheet.css` переведён на **`88dvh`** без `!important`; RTL `inset-inline` в `overflowModalViewport.css`; `GlobalToast` сдвинут с заголовков модалок и сужен `MutationObserver`; `DenteDropdownMenu` динамическая ширина и `z-150` backdrop; `DenteButton` `whitespace-nowrap`.
+>   * **`B482` (`637653468f`, `6/6 mut`):** `LeadConvertModal`, `PatientRecallsHubModal`, `TelephonyStudioModal` переведены на `ResponsiveModalSurface` (`88dvh`, `1 [X]`, focus-trap, `h-auto`/multiline).
+>   * **`B483` (`29e1e6f7be`):** `AlignerCaseTracker` мобильные `44px`/multiline (хвост: `!w-16 shrink-0` на `:327,355,386`). **`B486` (`c1f0fd69f0`):** `PatientCardModal` `parseStrictRublesToKopecks`/`creationForm.reset`. **`B492` (`a69a7b437a`):** сняты **`57 !important`** и физические `left`/`right` в legacy `patientPaymentCheckout`/`responsive-860` CSS.
+> - **🟡 `IN PROGRESS (WT)` (`B503`):** `checkoutPaymentCapture.css`, `responsive-nav.css`, `orthodonticsStudio.css`, `HygieneStudioFooter`, `QuickAddDoctorModal`, `ScheduleTimeReservationModal`, `WaitlistAddPatientForm`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480/B481`):*
 > - **🔴 Открыто из `Audit30-RO` (`390×844` / `<=768px` / `88dvh`):**
 >   * **`[data-pointer="coarse"]`:** не должен раздувать ПК `>=1024px` (`touchStyles/*.css` — только `<=1023px` / `html.mobile-touch-shell`).
 >   * **`modalMobileBottomSheet.css:14-29`:** `max-height: 88vh !important` → **`88dvh`** (клавиатура Android/iOS съедает футер) и снять `!important` с `animation`.

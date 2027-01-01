@@ -1,6 +1,14 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B440` `2bc469605c` ✅, `B441` `6bee23dd7d` ✅, `B445` `68242e9c26` ✅, `B447` `d8c606105e` ✅, `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B470`..`B493` ✅):**
+> - **✅ Живой скан `allowClinicTokenWithoutStaff: true` (non-test `git grep`):** `c84856343a` (`101/127`) → `0d63a15986` (`19/22`) → **`HEAD = 086724dfbe`: `18 ф. / 21 х.`** (`B483` перевёл `marketingPromoHandlers.ts` на `requireStaffToken: true`; с тестами `+5 ф. / 5 кодовых хитов + 1 коммент`).
+> - **✅ Ключевые изменения маршрутов `Wave49`:**
+>   * **`B470` (`b62ab094bb`):** добавлен минимальный pre-PIN **`GET /api/auth/staff-directory`**, **2FP-удалён `GET /api/settings/clinic`**, `connectionTesters` и `PUT uiPreferences` (`bodyLimit 32KB`) → `requireStaffToken`.
+>   * **`B486` (`c1f0fd69f0`):** **`CopilotSettingsModelRouting` смонтирован (`AiAndVoiceSection.tsx:15,504`)** → `only_unmounted_ui_callers 2 → 0` (`check-route-callers --live EXIT 0` на `c1f0fd69f0`, `multipleImplementations = 221 < MAX = 222` в `:1053`).
+>   * **`B487` (`54912773ee`):** `hasMore`/`truncated` на лимите `1000` приёмов (`appointmentsQueryRoutes.ts:225-228,269-270`). **`B489` (`c0e7294a1c`):** `POST /api/onboarding/v2/complete` с `idempotencySelfManaged: true`. **`B480` (`6dbd1d6103`):** `Idempotency-Key` `required_header` на `leadConversionRoutes`. **`B491` (`211fefe778`):** `egiszRoutes` stale-JWT 2-слойная проверка, агрегаторы UUID/limit 100. **`B493` (`2e9bc244d8`):** `prodoctorov_sync_exports` запись вынесена из `READ ONLY TX`.
+> - **⚠️ `T.A.R.S.`:** **`/api/pricelist/seed-baseline-804n` ЖИВОЙ** (`onboardingStore.ts:396`, `routeHandlers.ts:206-215`). Открыт хвост `inviteRoutes.ts:57` (`scope: "service"`).
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B440` `2bc469605c` ✅, `B441` `6bee23dd7d` ✅, `B445` `68242e9c26` ✅, `B447` `d8c606105e` ✅, `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅):*
 > - **✅ Срез `allowClinicTokenWithoutStaff: true` (non-test `git grep`):** `58209cc9f0` (`180 ф. / 256 х.`) → **`HEAD = c84856343a`: `101 ф. / 127 х.`** (`B445`: `15` ф., `B452`: `56` ф., `B453`: `10` ф.) → **`WT`: `20 ф. / 26 х.`** (`apps/api/src` incl. test: `HEAD 105 ф. / 132 х.`, `WT 24 ф. / 31 х.`).
 > - **✅ Сохранены и обновлены контракты:** **`B453`** сохранил `GET /api/settings/branding` (`brandingRoutes.ts:14-31`, ТВ-табло + `stampUrl`) и `GET /api/licensing/status` (`licensingRoutes.ts:35-38`), подтвердил `registrar` `settings.read`/`finance.write`; **`B452`** сохранил `/mobile-companion/event`, `/asterisk/ami-event` и вебхуки; **`B440`** ввёл `409 RefundInProgress` (`cashboxRefundRoutes.ts:146`), Tochka `202 refund_pending`, `depositSource`, `sbpOperationId` в ленте и `BigInt` JSON фикс; **`B441`** закрыл RBAC прибыли на `GET /api/expenses/summary`.
 >

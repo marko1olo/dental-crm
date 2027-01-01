@@ -1,6 +1,14 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B462` `61ccccfdbc` ✅ + `B475` `bb3a7fc591` ✅ + `B476` `6a81e864dc` ✅ + `B478/B480`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B474` ✅, `B478` ✅, `B482` ✅, `B484` ✅, `B485` ✅, `B491` ✅, `B492` ✅ + `Audit32-RO`):**
+> - **✅ Закрыто в `Wave49`:**
+>   * **`B482` (`637653468f`, `6/6 mut`):** `TelephonyStudioModal`, `PatientRecallsHubModal`, `LeadConvertModal` → `ResponsiveModalSurface` (`88dvh`, `1 [X]`, focus-trap); invite-first реколлы без оптимистичного `window.open`; снят `selectedCallId` fetch-шторм и фейковый `balanceRub: 0` в Телефонии (`h-auto`/`multiline`); фикс timer leak/`orgId` reset/`noopener`/`clinicTimezone`/roster empty-week save.
+>   * **`B485`/`D-W2` (`dd101134c3`, `24` ф.):** мультивалютность портала/TG Mini App/документов/маркетинга/лидов (`formatDisplayMoney`/`DenteMoney`, `BigInt` остаток в `CabinetTreatmentPlansTab`, `clinicTimezone` в `LeadFormModal`).
+>   * **`B484` (`578507e2e4`):** строгий `medflex isSyncEnabled===true` + `BOOKABLE_CLINICAL_ROLES` в `prodoctorov`. **`B491` (`211fefe778`)** & **`B492` (`a69a7b437a`):** `networkCallcenterScheduleService`/агрегаторы (webhook UUID, `limit 100`) и `7` clinician-выборок leads/bots/portal/TG/VKK → `BOOKABLE_CLINICAL_ROLES + isBookableClinician`.
+>   * **`B474` (`5b6d1c9510`):** `orgId`/`clinicSlug`-скоуп `portalApi` + double-tap guard в `useCabinetConsentSigning`, честный `MedflexSettingsTab`. **`B478` (`a5ab311e90`):** блок демо-фолбэка QR/bot-sim/TG-profile для реальных организаций при `DENTE_DEMO_SHOWCASE=true`.
+> - **🔴 Открытые хвосты:** `apps/api/src/routes/patientRecall/inviteRoutes.ts:57` (`scope: "service"`), `apps/web/src/components/recalls/recallMessagingApi.ts:42` (`crypto.randomUUID()` UUIDv4 вместо UUIDv7). *UI-волны `B417..B492` ждут `4-State PNG` + `flash`-критика.*
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B462` `61ccccfdbc` ✅ + `B475` `bb3a7fc591` ✅ + `B476` `6a81e864dc` ✅ + `B478/B480`):*
 > - **✅ `B462` (`61ccccfdbc`), `B475` (`bb3a7fc591`) & `B476` (`6a81e864dc`):** `192`/`512` PWA-иконки и манифесты; `DELETE /api/photo-bridge/session/:token` nested TX `500` и **`isDemoOrganizationId` в `photoBridgeSessionRoutes.ts:59-67,113`**; снят `one_chair` в `marketingChannelRoutes.ts:89-93`; `medflexIntegrationService.ts` отфильтрован по `BOOKABLE_CLINICAL_ROLES` (`isSyncEnabled: false`).
 > - **🔴 Открыто из `Audit30-RO` (`→ B480`):**
 >   * **`TelephonyStudioModal.tsx:499,526,644-662,273,319,366`:** голый overlay мимо `ResponsiveModalSurface` (нет `Escape`/focus-trap/backdrop close/`useRootInertLock`), ложный `balanceRub: 0` при отображении долга, **`selectedCallId` в deps `fetchCallHistory` вызывает шторм `/api/telephony/calls` при клике по звонку**, `min-h-0`/`min-w-0` ломают `44×44px` на мобилке, placeholder с `...`, label без `htmlFor`.

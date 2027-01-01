@@ -1,6 +1,11 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30/31-RO` + `check-route-callers --live`):**
+> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B470`..`B493` ✅ + `check-route-callers --live`):**
+> - **✅ `check-route-callers.mjs --live` (замер на `c1f0fd69f0` после `B486`):** **`EXIT 0`**, `KNOWN_DEAD_ROUTES = 0`, `ZERO_UI = 0/0`, **`only_unmounted_ui_callers: 2 → 0`** (`CopilotSettingsModelRouting` смонтирован в `AiAndVoiceSection.tsx:15,504`), **`multipleImplementations = 221`** (в тихом окне затянуть `MAX_MULTIPLE_IMPLEMENTATIONS 222 → 221` в `scripts/check-route-callers.mjs:1053`!). *(Не перезапускался на `086724dfbe`.)*
+> - **✅ Закрыто в `Wave49`:** `B470` (`GET /api/auth/staff-directory` + 2FP-снос `GET /api/settings/clinic`, `connectionTesters`/`PUT uiPreferences`), `B483` (`marketingPromoHandlers` → `requireStaffToken: true` ⇒ **`allowClinicTokenWithoutStaff: true = 18 ф. / 21 х.`** non-test), `B480` (`leadConversionRoutes` `required_header`), `B487` (`hasMore`/`truncated` `appointmentsQueryRoutes.ts:225-228,269-270`), `B489` (атомарный `POST /api/onboarding/v2/complete` с `idempotencySelfManaged`), `B491` (`egiszRoutes` stale-JWT, агрегаторы UUID/limit 100), `B493` (`prodoctorov_sync_exports` вне `READ ONLY TX`).
+> - **⚠️ `T.A.R.S.` опровержение:** **`/api/pricelist/seed-baseline-804n` ЖИВОЙ** (`apps/web/src/store/onboardingStore.ts:396`, `routeHandlers.ts:206-215`). Открыт `ROT-GENERATED-CLIENT-STALE` (тихое окно: `generate:openapi` + `@dental/shared` rebuild) и `inviteRoutes.ts:57` (`scope: "service"`).
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30/31-RO` + `check-route-callers --live`):*
 > - **🔴 Живой `check-route-callers.mjs --live` на `HEAD = bb3a7fc591` (`2 > 0` сверх лимита!):**
 >   * **`apps/web/src/services/ai/modelManifestClient.ts`:** `fetchModelAvailabilitySummary:29[only_unmounted_ui_callers]`, `triggerModelManifestSync:84[only_unmounted_ui_callers]` — требуется реальное монтирование в `Settings → AI` (достижимое из `main.tsx`) либо 2FP-снос!
 >   * **`Batch470` (в работе):** 2FP-разбор **`GET /api/settings/clinic`** (остался без web-вызывающих после переключения `fetchStaffDirectoryApi` на минимальный `GET /api/auth/staff-directory`).
