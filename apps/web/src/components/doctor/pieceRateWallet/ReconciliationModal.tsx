@@ -36,6 +36,24 @@ export const ReconciliationBody: React.FC<{
 	const earnedKop =
 		data?.summary.totalDoctorEarnedKop ??
 		rublesToKopecks(data?.summary.totalDoctorEarnedRub ?? 0);
+	const refundClawbackKop = data?.summary.totalRefundClawbackKop ?? 0;
+	const ndflBreakdown =
+		data?.summary.ndflBreakdownByRateKop ?? data?.ndflBreakdownByRateKop;
+	const hasProgressiveRates =
+		data?.summary.isProgressiveTaxApplied === true ||
+		(ndflBreakdown?.rate15Kop ?? 0) +
+			(ndflBreakdown?.rate18Kop ?? 0) +
+			(ndflBreakdown?.rate20Kop ?? 0) +
+			(ndflBreakdown?.rate22Kop ?? 0) >
+			0;
+	const ndflTaxKop = data?.summary.ndflTaxKop ?? 0;
+	const chairRentalKop = data?.summary.chairRentalKop ?? 0;
+	const priorDebtDeductedKop = data?.summary.priorDebtDeductedKop ?? 0;
+	const netPayoutKop = data?.summary.netPayoutToDoctorKop;
+	const showNetPayoutRow =
+		typeof netPayoutKop === "number" &&
+		Number.isFinite(netPayoutKop) &&
+		netPayoutKop !== earnedKop;
 	const formattedDate = formatRuDate(selectedDate);
 
 	return (
@@ -57,6 +75,38 @@ export const ReconciliationBody: React.FC<{
 						emphasize={labKop > 0 ? "debt" : "default"}
 					/>
 				</div>
+				{data?.summary.payoutModel === "chair_rental" && chairRentalKop > 0 ? (
+					<div className="flex justify-between py-0.5">
+						<span>Аренда кресла:</span>
+						<DenteMoney kopecks={-chairRentalKop} size="sm" emphasize="muted" />
+					</div>
+				) : null}
+				{refundClawbackKop > 0 ? (
+					<div className="flex justify-between py-0.5">
+						<span>Удержано по возвратам:</span>
+						<DenteMoney
+							kopecks={-refundClawbackKop}
+							size="sm"
+							emphasize="debt"
+						/>
+					</div>
+				) : null}
+				{hasProgressiveRates && ndflTaxKop > 0 ? (
+					<div className="flex justify-between py-0.5">
+						<span>НДФЛ (прогрессивная шкала):</span>
+						<DenteMoney kopecks={-ndflTaxKop} size="sm" emphasize="muted" />
+					</div>
+				) : null}
+				{priorDebtDeductedKop > 0 ? (
+					<div className="flex justify-between py-0.5">
+						<span>Удержан долг прошлых смен:</span>
+						<DenteMoney
+							kopecks={-priorDebtDeductedKop}
+							size="sm"
+							emphasize="debt"
+						/>
+					</div>
+				) : null}
 				<div className="flex justify-between items-center py-1 text-base border-t border-[var(--line)] mt-1 pt-2.5">
 					<span className="font-semibold text-[var(--ink)]">
 						К начислению:
@@ -68,6 +118,19 @@ export const ReconciliationBody: React.FC<{
 						className="font-bold"
 					/>
 				</div>
+				{showNetPayoutRow ? (
+					<div className="flex justify-between items-center py-0.5 text-sm">
+						<span className="font-medium text-[var(--ink)]">
+							К выплате на руки:
+						</span>
+						<DenteMoney
+							kopecks={netPayoutKop}
+							size="sm"
+							emphasize="positive"
+							className="font-semibold"
+						/>
+					</div>
+				) : null}
 			</div>
 			<p className="text-xs">
 				Контрольная сумма передаётся в реестр начислений расчётного отдела.

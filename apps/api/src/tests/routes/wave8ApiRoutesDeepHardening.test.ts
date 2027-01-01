@@ -55,6 +55,8 @@ import { registerSettingsRoutes } from "../../routes/settings.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { createDenteApiApp } from "../../server.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { generateUuidV7 } from "@dental/shared";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -67,6 +69,8 @@ const ORG_A = fixtureUuid("wave8ApiRoutesDeepHardening", 1);
 const ORG_B = fixtureUuid("wave8ApiRoutesDeepHardening", 2);
 const DOCTOR_A = fixtureUuid("wave8ApiRoutesDeepHardening", 11);
 const MARKETER_A = fixtureUuid("wave8ApiRoutesDeepHardening", 12);
+const OWNER_A = fixtureUuid("wave8ApiRoutesDeepHardening", 13);
+const ACCOUNTANT_A = fixtureUuid("wave8ApiRoutesDeepHardening", 14);
 const PATIENT_A = fixtureUuid("wave8ApiRoutesDeepHardening", 21);
 const PATIENT_B = fixtureUuid("wave8ApiRoutesDeepHardening", 22);
 const PROTOCOL_A = fixtureUuid("wave8ApiRoutesDeepHardening", 31);
@@ -77,6 +81,8 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 	let doctorTokenA: string;
 	let marketerTokenA: string;
 	let adminTokenA: string;
+	let ownerTokenA: string;
+	let accountantTokenA: string;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -100,6 +106,8 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 				.values([
 					{ id: DOCTOR_A, organizationId: ORG_A, fullName: "Доктор W8", role: "doctor" },
 					{ id: MARKETER_A, organizationId: ORG_A, fullName: "Маркетолог W8", role: "marketer" },
+					{ id: OWNER_A, organizationId: ORG_A, fullName: "Владелец W8", role: "owner", isActive: true },
+					{ id: ACCOUNTANT_A, organizationId: ORG_A, fullName: "Бухгалтер W8", role: "accountant", isActive: true },
 				])
 				.onConflictDoNothing();
 			await tx
@@ -124,6 +132,20 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		doctorTokenA = signToken({ organizationId: ORG_A, userId: DOCTOR_A, role: "doctor" }, secret);
 		marketerTokenA = signToken({ organizationId: ORG_A, userId: MARKETER_A, role: "marketer" }, secret);
 		adminTokenA = signToken({ organizationId: ORG_A, userId: DOCTOR_A, role: "admin" }, secret);
+		ownerTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				sessionId: generateUuidV7(),
+				user: { id: OWNER_A, fullName: "Владелец W8", role: "owner" },
+			})
+		).staffToken;
+		accountantTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				sessionId: generateUuidV7(),
+				user: { id: ACCOUNTANT_A, fullName: "Бухгалтер W8", role: "accountant" },
+			})
+		).staffToken;
 	});
 
 	after(async () => {
@@ -337,7 +359,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		registerEgiszOutboxRoutes(app);
 		await app.ready();
 
-		const res = await app.inject({
+		const doctorDenied = await app.inject({
 			method: "GET",
 			url: "/api/egisz/outbox?unknownParam=1",
 			headers: {
@@ -345,8 +367,21 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 				"x-dente-staff-token": doctorTokenA,
 			},
 		});
-		assert.equal(res.statusCode, 400);
-		assert.equal(res.json().error, "ValidationError");
+		assert.equal(doctorDenied.statusCode, 403, "Non-solo doctor must be denied egiszSlaRead");
+		assert.equal(doctorDenied.json().error, "PermissionDenied");
+
+		for (const staffToken of [ownerTokenA, accountantTokenA]) {
+			const res = await app.inject({
+				method: "GET",
+				url: "/api/egisz/outbox?unknownParam=1",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": staffToken,
+				},
+			});
+			assert.equal(res.statusCode, 400);
+			assert.equal(res.json().error, "ValidationError");
+		}
 
 		for (const removedAlias of ["/api/egisz/journal", "/api/clinical/egisz/outbox"]) {
 			const aliasRes = await app.inject({
@@ -354,7 +389,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 				url: removedAlias,
 				headers: {
 					"x-dente-clinic-token": clinicTokenA,
-					"x-dente-staff-token": doctorTokenA,
+					"x-dente-staff-token": ownerTokenA,
 				},
 			});
 			assert.equal(aliasRes.statusCode, 404, `${removedAlias} must stay removed (404)`);
@@ -590,24 +625,50 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await registerDocumentRoutes(app);
 		await app.ready();
 
-		const headers = {
+		const doctorHeaders = {
 			"x-dente-clinic-token": clinicTokenA,
 			"x-dente-staff-token": doctorTokenA,
 		};
+		const ownerHeaders = {
+			"x-dente-clinic-token": clinicTokenA,
+			"x-dente-staff-token": ownerTokenA,
+		};
+		const accountantHeaders = {
+			"x-dente-clinic-token": clinicTokenA,
+			"x-dente-staff-token": accountantTokenA,
+		};
 
-		const badAudit = await app.inject({ method: "GET", url: "/api/documents/bad-id/audit-facts", headers });
+		const badAudit = await app.inject({ method: "GET", url: "/api/documents/bad-id/audit-facts", headers: doctorHeaders });
 		assert.equal(badAudit.statusCode, 400);
-		const badIssue = await app.inject({ method: "POST", url: "/api/documents/bad-id/issue", headers, payload: {} });
+		const badIssue = await app.inject({ method: "POST", url: "/api/documents/bad-id/issue", headers: doctorHeaders, payload: {} });
 		assert.equal(badIssue.statusCode, 400);
-		const badTaxXml = await app.inject({ method: "GET", url: "/api/documents/bad-id/tax-xml", headers });
-		assert.equal(badTaxXml.statusCode, 400);
-		const badVoid = await app.inject({ method: "POST", url: "/api/documents/bad-id/void", headers, payload: {} });
+		const badVoid = await app.inject({ method: "POST", url: "/api/documents/bad-id/void", headers: doctorHeaders, payload: {} });
 		assert.equal(badVoid.statusCode, 400);
+
+		const doctorTaxXmlDenied = await app.inject({ method: "GET", url: "/api/documents/bad-id/tax-xml", headers: doctorHeaders });
+		assert.equal(doctorTaxXmlDenied.statusCode, 403, "Non-solo doctor must be denied taxRead on tax-xml");
+		assert.equal(doctorTaxXmlDenied.json().error, "PermissionDenied");
+
+		const doctorAnonXmlDenied = await app.inject({
+			method: "POST",
+			url: "/api/documents/tax-deduction/xml",
+			headers: doctorHeaders,
+			payload: {
+				payer: { fullName: { family: "Аноним" } },
+			},
+		});
+		assert.equal(doctorAnonXmlDenied.statusCode, 403, "Non-solo doctor must be denied taxRead on tax-deduction/xml");
+		assert.equal(doctorAnonXmlDenied.json().error, "PermissionDenied");
+
+		const ownerBadTaxXml = await app.inject({ method: "GET", url: "/api/documents/bad-id/tax-xml", headers: ownerHeaders });
+		assert.equal(ownerBadTaxXml.statusCode, 400);
+		const accountantBadTaxXml = await app.inject({ method: "GET", url: "/api/documents/bad-id/tax-xml", headers: accountantHeaders });
+		assert.equal(accountantBadTaxXml.statusCode, 400);
 
 		const anonXml = await app.inject({
 			method: "POST",
 			url: "/api/documents/tax-deduction/xml",
-			headers,
+			headers: accountantHeaders,
 			payload: {
 				payer: { fullName: { family: "Аноним" } },
 			},

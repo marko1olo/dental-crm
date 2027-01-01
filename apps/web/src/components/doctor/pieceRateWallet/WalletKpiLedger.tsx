@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { Banknote, HelpCircle, Layers, Percent, Sparkles } from "lucide-react";
 import { DenteMoney } from "../../ui";
 import { pluralizeRu, type EarningsDataState } from "./types.js";
@@ -29,6 +29,18 @@ export const WalletKpiLedger: React.FC<WalletKpiLedgerProps> = ({
 		summary.netBaseRevenueKop ?? rublesToKopecks(summary.netBaseRevenueRub);
 	const earnedKop =
 		summary.totalDoctorEarnedKop ?? rublesToKopecks(summary.totalDoctorEarnedRub);
+	const unpaidOrdersCount = summary.unpaidOrdersCount ?? 0;
+	const unpaidAmountKop =
+		summary.unpaidAmountKop ?? rublesToKopecks(summary.unpaidAmountRub);
+	const chairRentalKop = summary.chairRentalKop ?? 0;
+	const priorDebtDeductedKop = summary.priorDebtDeductedKop ?? 0;
+	const negativeCarryOverKop = summary.negativeCarryOverKop ?? 0;
+	const netPayoutKop = summary.netPayoutToDoctorKop;
+	const hasNetPayoutDiff =
+		!isSoloDoctor &&
+		typeof netPayoutKop === "number" &&
+		Number.isFinite(netPayoutKop) &&
+		netPayoutKop !== earnedKop;
 
 	return (
 		<>
@@ -125,16 +137,80 @@ export const WalletKpiLedger: React.FC<WalletKpiLedgerProps> = ({
 										: "Ожидает закрытия смены"}
 						</span>
 					</div>
-					{!isSoloDoctor && (summary.priorDebtDeductedKop ?? 0) > 0 ? (
-						<div className="dpr-kpi-hint text-[var(--bad-fg)]">
-							Удержан долг прошлых смен: −
-							{formatKopecksToRub(summary.priorDebtDeductedKop ?? 0)}
+					{unpaidOrdersCount > 0 ? (
+						<div
+							className="dpr-kpi-hint text-[var(--warn-fg)] inline-flex items-center gap-1 flex-wrap"
+							data-testid="kpi-unpaid-orders-hint"
+						>
+							<span>
+								Не оплачено в кассе: {unpaidOrdersCount}{" "}
+								{pluralizeRu(unpaidOrdersCount, ["услуга", "услуги", "услуг"])}
+							</span>
+							{unpaidAmountKop > 0 ? (
+								<>
+									<span aria-hidden="true">·</span>
+									<DenteMoney
+										kopecks={unpaidAmountKop}
+										size="xs"
+										align="left"
+										emphasize="muted"
+										className="text-[var(--warn-fg)]"
+									/>
+								</>
+							) : null}
 						</div>
 					) : null}
-					{!isSoloDoctor && (summary.negativeCarryOverKop ?? 0) > 0 ? (
-						<div className="dpr-kpi-hint text-[var(--warn-fg)]">
-							Перенос долга:{" "}
-							{formatKopecksToRub(summary.negativeCarryOverKop ?? 0)}
+					{!isSoloDoctor &&
+					summary.payoutModel === "chair_rental" &&
+					chairRentalKop > 0 ? (
+						<div
+							className="dpr-kpi-hint inline-flex items-center gap-1 flex-wrap"
+							data-testid="kpi-chair-rental-hint"
+						>
+							<span>Аренда кресла:</span>
+							<DenteMoney
+								kopecks={-chairRentalKop}
+								size="xs"
+								align="left"
+								emphasize="muted"
+							/>
+						</div>
+					) : null}
+					{!isSoloDoctor && priorDebtDeductedKop > 0 ? (
+						<div className="dpr-kpi-hint text-[var(--bad-fg)] inline-flex items-center gap-1 flex-wrap">
+							<span>Удержан долг прошлых смен:</span>
+							<DenteMoney
+								kopecks={-priorDebtDeductedKop}
+								size="xs"
+								align="left"
+								emphasize="debt"
+							/>
+						</div>
+					) : null}
+					{!isSoloDoctor && negativeCarryOverKop > 0 ? (
+						<div className="dpr-kpi-hint text-[var(--warn-fg)] inline-flex items-center gap-1 flex-wrap">
+							<span>Перенос долга:</span>
+							<DenteMoney
+								kopecks={negativeCarryOverKop}
+								size="xs"
+								align="left"
+								emphasize="muted"
+								className="text-[var(--warn-fg)]"
+							/>
+						</div>
+					) : null}
+					{hasNetPayoutDiff ? (
+						<div
+							className="dpr-kpi-hint inline-flex items-center gap-1 flex-wrap font-semibold text-[var(--ink)]"
+							data-testid="kpi-net-payout-hint"
+						>
+							<span>На руки:</span>
+							<DenteMoney
+								kopecks={netPayoutKop}
+								size="xs"
+								align="left"
+								emphasize="positive"
+							/>
 						</div>
 					) : null}
 				</div>

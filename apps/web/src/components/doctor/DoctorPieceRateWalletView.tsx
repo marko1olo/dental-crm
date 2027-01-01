@@ -14,6 +14,7 @@ import {
 	type DoctorPieceRateWalletViewProps,
 	pluralizeRu,
 	WalletKpiLedger,
+	WalletAdjustmentsSection,
 	SpecialtyBreakdownSection,
 	ManipulationsTableView,
 	ReconciliationModal,
@@ -208,6 +209,10 @@ export const DoctorPieceRateWalletView: React.FC<
 					<WalletKpiLedger
 						data={logic.data}
 						isReconciledConfirmed={logic.isReconciledConfirmed}
+						isSoloDoctor={isSoloDoctor}
+					/>
+					<WalletAdjustmentsSection
+						data={logic.data}
 						isSoloDoctor={isSoloDoctor}
 					/>
 					<SpecialtyBreakdownSection

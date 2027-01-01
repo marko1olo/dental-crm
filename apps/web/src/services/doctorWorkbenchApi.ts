@@ -157,12 +157,66 @@ function isAppointmentListOrWrapper(
 	return false;
 }
 
-function isEarningsDataState(value: unknown): value is EarningsDataState {
+function isNdflBreakdownShape(value: unknown): boolean {
+	if (value === undefined) return true;
+	if (!isPlainRecord(value)) return false;
 	return (
-		isPlainRecord(value) &&
-		isPlainRecord(value.summary) &&
-		Array.isArray(value.appointments) &&
-		Array.isArray(value.specialtyBreakdown)
+		typeof value.rate13Kop === "number" &&
+		Number.isFinite(value.rate13Kop) &&
+		typeof value.rate15Kop === "number" &&
+		Number.isFinite(value.rate15Kop) &&
+		typeof value.rate18Kop === "number" &&
+		Number.isFinite(value.rate18Kop) &&
+		typeof value.rate20Kop === "number" &&
+		Number.isFinite(value.rate20Kop) &&
+		typeof value.rate22Kop === "number" &&
+		Number.isFinite(value.rate22Kop)
+	);
+}
+
+function isStornoItemsShape(value: unknown): boolean {
+	if (value === undefined) return true;
+	return (
+		Array.isArray(value) &&
+		value.every(
+			(item) =>
+				isPlainRecord(item) &&
+				typeof item.id === "string" &&
+				typeof item.refundedGrossKop === "number" &&
+				Number.isFinite(item.refundedGrossKop) &&
+				typeof item.stornoCommissionKop === "number" &&
+				Number.isFinite(item.stornoCommissionKop),
+		)
+	);
+}
+
+function isRefundDeductionsShape(value: unknown): boolean {
+	if (value === undefined) return true;
+	return (
+		Array.isArray(value) &&
+		value.every(
+			(item) =>
+				isPlainRecord(item) &&
+				typeof item.refundedGrossKop === "number" &&
+				Number.isFinite(item.refundedGrossKop),
+		)
+	);
+}
+
+function isEarningsDataState(value: unknown): value is EarningsDataState {
+	if (
+		!isPlainRecord(value) ||
+		!isPlainRecord(value.summary) ||
+		!Array.isArray(value.appointments) ||
+		!Array.isArray(value.specialtyBreakdown)
+	) {
+		return false;
+	}
+	return (
+		isStornoItemsShape(value.stornoItems) &&
+		isRefundDeductionsShape(value.refundDeductions) &&
+		isNdflBreakdownShape(value.ndflBreakdownByRateKop) &&
+		isNdflBreakdownShape(value.summary.ndflBreakdownByRateKop)
 	);
 }
 

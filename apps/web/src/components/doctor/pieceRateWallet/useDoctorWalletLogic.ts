@@ -139,9 +139,18 @@ export function useDoctorWalletLogic(
 			const isSelfEmployedOrRental =
 				data.summary.taxRegime === "self_employed" ||
 				data.summary.payoutModel === "chair_rental";
+			const serverNdflKop =
+				typeof data.summary.ndflTaxKop === "number" &&
+				Number.isFinite(data.summary.ndflTaxKop)
+					? data.summary.ndflTaxKop
+					: null;
 			const ndflKop = isSelfEmployedOrRental
 				? 0
-				: calculateProgressiveNdflTax(earnedKop).ndflTaxKop;
+				: (serverNdflKop ??
+					calculateProgressiveNdflTax(
+						earnedKop,
+						data.summary.cumulativeYtdGrossKop ?? 0,
+					).ndflTaxKop);
 			const priorDebtDeductedKop = data.summary.priorDebtDeductedKop ?? 0;
 			const netPayoutKop =
 				data.summary.netPayoutToDoctorKop ??
@@ -195,9 +204,18 @@ export function useDoctorWalletLogic(
 			const isSelfEmployedOrRental =
 				data.summary.taxRegime === "self_employed" ||
 				data.summary.payoutModel === "chair_rental";
+			const serverNdflKop =
+				typeof data.summary.ndflTaxKop === "number" &&
+				Number.isFinite(data.summary.ndflTaxKop)
+					? data.summary.ndflTaxKop
+					: null;
 			const ndflKop = isSelfEmployedOrRental
 				? 0
-				: calculateProgressiveNdflTax(earnedKop).ndflTaxKop;
+				: (serverNdflKop ??
+					calculateProgressiveNdflTax(
+						earnedKop,
+						data.summary.cumulativeYtdGrossKop ?? 0,
+					).ndflTaxKop);
 			const priorDebtDeductedKop = data.summary.priorDebtDeductedKop ?? 0;
 			const netPayoutKop =
 				data.summary.netPayoutToDoctorKop ??

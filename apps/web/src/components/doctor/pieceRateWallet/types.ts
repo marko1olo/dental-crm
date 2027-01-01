@@ -4,6 +4,16 @@
  */
 
 export { pluralizeRu } from "./pluralizeRu.js";
+export type {
+	DoctorPayrollStornoLineItem,
+	DoctorRefundDeductionItem,
+	NdflRateBreakdownKop,
+} from "@dental/shared";
+import type {
+	DoctorPayrollStornoLineItem,
+	DoctorRefundDeductionItem,
+	NdflRateBreakdownKop,
+} from "@dental/shared";
 
 export interface ReconciliationBridgeState {
 	readonly isOpen: boolean;
@@ -124,12 +134,16 @@ export interface EarningsDataState {
 		readonly totalAppointmentsCount: number;
 		readonly totalServicesCount: number;
 		readonly paidAmountRub: number;
+		readonly paidAmountKop?: number | undefined;
 		readonly unpaidAmountRub: number;
+		readonly unpaidAmountKop?: number | undefined;
+		readonly unpaidOrdersCount?: number | undefined;
 		readonly paymentReconciliationStatus:
 			| "fully_reconciled"
 			| "discrepancy_found"
 			| "pending_cashier";
 		readonly payoutModel?: "percentage" | "chair_rental" | undefined;
+		readonly chairRentalKop?: number | undefined;
 		readonly taxRegime?: "employee" | "self_employed" | undefined;
 		readonly identSalaryModel?: string | undefined;
 		readonly cashAdvancePolicy?: string | undefined;
@@ -137,8 +151,23 @@ export interface EarningsDataState {
 		readonly priorDebtDeductedKop?: number | undefined;
 		readonly negativeCarryOverKop?: number | undefined;
 		readonly netPayoutToDoctorKop?: number | undefined;
+		readonly totalRefundDeductionsKop?: number | undefined;
+		readonly totalRefundClawbackKop?: number | undefined;
+		readonly unmatchedRefundGrossKop?: number | undefined;
+		readonly unmatchedRefundClawbackKop?: number | undefined;
+		readonly refundDeductionsCount?: number | undefined;
+		readonly pendingClawbackKop?: number | undefined;
+		readonly cumulativeYtdGrossKop?: number | undefined;
+		readonly ndflBase13TaxKop?: number | undefined;
+		readonly ndflProgressiveTaxKop?: number | undefined;
+		readonly ndflTaxKop?: number | undefined;
+		readonly ndflBreakdownByRateKop?: NdflRateBreakdownKop | undefined;
+		readonly isProgressiveTaxApplied?: boolean | undefined;
 	};
 	readonly specialtyBreakdown: readonly DoctorEarningsCategoryBreakdown[];
 	readonly appointments: readonly DoctorEarningsAppointmentItem[];
+	readonly stornoItems?: readonly DoctorPayrollStornoLineItem[] | undefined;
+	readonly refundDeductions?: readonly DoctorRefundDeductionItem[] | undefined;
+	readonly ndflBreakdownByRateKop?: NdflRateBreakdownKop | undefined;
 	readonly formulaExplanationRu: string;
 }

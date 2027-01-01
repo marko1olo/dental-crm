@@ -101,4 +101,88 @@
 		border: 1px solid var(--line);
 		white-space: nowrap;
 	}
+
+	.dpr-adjustments-section {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 0 10px 10px;
+		max-width: 100%;
+		overflow-x: clip;
+	}
+
+	@media (min-width: 768px) {
+		.dpr-adjustments-section {
+			padding: 0 24px 14px;
+			gap: 12px;
+		}
+	}
+
+	.dpr-adjustments-card {
+		padding: 12px 14px;
+		border-radius: 12px;
+		background: var(--paper-soft);
+		border: 1px solid var(--line);
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.dpr-adjustments-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.dpr-adjustments-title {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--ink);
+		margin: 0;
+		line-height: 1.3;
+	}
+
+	.dpr-adjustments-subtitle {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--ink-muted);
+		line-height: 1.35;
+	}
+
+	.dpr-adjustments-list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.dpr-adjustments-row {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 10px;
+		padding-top: 8px;
+		border-top: 1px solid var(--line);
+		flex-wrap: wrap;
+	}
+
+	.dpr-ndfl-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+		gap: 8px;
+	}
+
+	.dpr-ndfl-tier {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 8px 10px;
+		border-radius: 10px;
+		background: var(--paper);
+		border: 1px solid var(--line);
+		font-size: 12px;
+		color: var(--ink-muted);
+	}
 }

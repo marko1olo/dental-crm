@@ -9,6 +9,7 @@ export * from "./useDoctorWalletLogic.js";
 export * from "./DoctorWalletHeader.js";
 export * from "./DoctorWalletFooterActions.js";
 export * from "./WalletKpiLedger.js";
+export * from "./WalletAdjustmentsSection.js";
 export * from "./SpecialtyBreakdownSection.js";
 export * from "./ManipulationsTableView.js";
 export * from "./ReconciliationModal.js";

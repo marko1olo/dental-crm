@@ -544,7 +544,10 @@ export async function handleGetDoctorMyEarnings(
 		totalAppointmentsCount: appointments.length,
 		totalServicesCount: orders.length,
 		paidAmountRub: kopecksToRubles(paidAmountKop),
+		paidAmountKop,
 		unpaidAmountRub: kopecksToRubles(unpaidAmountKop),
+		unpaidAmountKop,
+		unpaidOrdersCount,
 		paymentReconciliationStatus: (unpaidOrdersCount === 0 ? "fully_reconciled" : "pending_cashier") as
 			| "fully_reconciled"
 			| "discrepancy_found"
