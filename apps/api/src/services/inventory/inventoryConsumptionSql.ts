@@ -14,7 +14,7 @@
  */
 
 import { parseStrictFiniteNumber } from "@dental/shared";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -152,19 +152,36 @@ export async function aggregateNetInventoryConsumption(
 		sql`, `,
 	);
 
+	// NOTE (schema limitation — DDL 0365+ candidate): inventory_transactions has no parent_transaction_id FK.
+	// When visitId IS NULL: if metadata->>'reversedTransactionId' is present, check that original write-off's created_at;
+	// otherwise manual unlinked storno still subtracts within the cutoff window until parent_transaction_id DDL lands.
 	const buildDeltaCaseExpr = (cutoffDate: Date) => sql`CASE
 		WHEN ${outerTx.transactionType} IN (${reversalSqlList}) THEN
 			CASE
-				WHEN ${outerTx.visitId} IS NULL OR EXISTS (
-					SELECT 1 FROM inventory_transactions AS orig
-					WHERE orig.organization_id = ${organizationId}::uuid
-						AND orig.visit_id = "tx_outer"."visit_id"
-						AND coalesce(orig.inventory_item_id, orig.item_id) = coalesce("tx_outer"."inventory_item_id", "tx_outer"."item_id")
-						AND orig.created_at >= ${cutoffDate}
-						AND orig.transaction_type NOT IN (${reversalSqlList})
-						AND (orig.transaction_type IN (${consumptionSqlList}) OR cast(coalesce(orig.quantity_changed, orig.qty, 0) as numeric) < 0)
-				) THEN -ABS(${signedQtyExpr})
-				ELSE 0
+				WHEN ${outerTx.visitId} IS NOT NULL THEN
+					CASE
+						WHEN EXISTS (
+							SELECT 1 FROM inventory_transactions AS orig
+							WHERE orig.organization_id = ${organizationId}::uuid
+								AND orig.visit_id = "tx_outer"."visit_id"
+								AND coalesce(orig.inventory_item_id, orig.item_id) = coalesce("tx_outer"."inventory_item_id", "tx_outer"."item_id")
+								AND orig.created_at >= ${cutoffDate}
+								AND orig.transaction_type NOT IN (${reversalSqlList})
+								AND (orig.transaction_type IN (${consumptionSqlList}) OR cast(coalesce(orig.quantity_changed, orig.qty, 0) as numeric) < 0)
+						) THEN -ABS(${signedQtyExpr})
+						ELSE 0
+					END
+				WHEN ("tx_outer"."metadata"->>'reversedTransactionId') IS NOT NULL THEN
+					CASE
+						WHEN EXISTS (
+							SELECT 1 FROM inventory_transactions AS orig
+							WHERE orig.organization_id = ${organizationId}::uuid
+								AND orig.id::text = ("tx_outer"."metadata"->>'reversedTransactionId')
+								AND orig.created_at >= ${cutoffDate}
+						) THEN -ABS(${signedQtyExpr})
+						ELSE 0
+					END
+				ELSE -ABS(${signedQtyExpr})
 			END
 		WHEN ${outerTx.transactionType} IN (${consumptionSqlList}) OR ${signedQtyExpr} < 0 THEN ABS(${signedQtyExpr})
 		ELSE 0
@@ -191,6 +208,7 @@ export async function aggregateNetInventoryConsumption(
 			),
 		)
 		.groupBy(itemIdExpr)
+		.orderBy(itemIdExpr)
 		.limit(maxItems);
 
 	const primaryByItemId = new Map<string, number>();
@@ -256,6 +274,7 @@ export async function aggregateOpenPurchaseOrderUnits(
 			),
 		)
 		.groupBy(purchaseOrderItems.inventoryItemId)
+		.orderBy(asc(purchaseOrderItems.inventoryItemId))
 		.limit(maxItems);
 
 	const onOrderByItemId = new Map<string, number>();
@@ -308,13 +327,14 @@ export async function loadSupplierProcurementContext(
 				eq(inventorySuppliers.isActive, true),
 			),
 		)
+		.orderBy(asc(inventorySuppliers.createdAt), asc(inventorySuppliers.id))
 		.limit(maxSuppliers);
 
 	const mappings = await tx
 		.select()
 		.from(supplierSkuMappings)
 		.where(eq(supplierSkuMappings.organizationId, organizationId))
-		.orderBy(desc(supplierSkuMappings.lastMatchedAt))
+		.orderBy(desc(supplierSkuMappings.lastMatchedAt), asc(supplierSkuMappings.id))
 		.limit(maxMappings);
 
 	const supplierById = new Map(suppliers.map((s) => [s.id, s]));

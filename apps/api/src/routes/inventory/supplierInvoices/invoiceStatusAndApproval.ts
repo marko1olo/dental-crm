@@ -58,6 +58,42 @@ function extractPgErrorCode(err: unknown): string | null {
 	return null;
 }
 
+class WaybillIdempotencyConflictError extends Error {
+	readonly statusCode = 409;
+	readonly errorCode = "WaybillIdempotencyConflict";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "WaybillIdempotencyConflictError";
+	}
+}
+
+function computeWeightedMovingAverageUnitCostKopecks(
+	previousStock: number,
+	existingCostKop: bigint,
+	receivedQty: number,
+	receivedUnitCostKop: bigint,
+): bigint {
+	// Free promotional sample (0 kop) must never erase a valid positive card cost.
+	if (receivedUnitCostKop <= 0n) {
+		return existingCostKop > 0n ? existingCostKop : 0n;
+	}
+	if (previousStock <= 0 || existingCostKop <= 0n || receivedQty <= 0) {
+		return receivedUnitCostKop;
+	}
+	const prevQtyScaled = BigInt(Math.round(previousStock * 1_000));
+	const recvQtyScaled = BigInt(Math.round(receivedQty * 1_000));
+	const totalScaled = prevQtyScaled + recvQtyScaled;
+	if (totalScaled <= 0n) {
+		return receivedUnitCostKop;
+	}
+	return (
+		prevQtyScaled * existingCostKop +
+		recvQtyScaled * receivedUnitCostKop +
+		totalScaled / 2n
+	) / totalScaled;
+}
+
 function buildAlreadyProcessedWaybillResponse(
 	inv: typeof inventorySupplierInvoices.$inferSelect,
 	data: z.infer<typeof acceptanceWaybillBodySchema>,
@@ -201,24 +237,9 @@ export const handleAcceptanceWaybillRequest = async (
 					if (matchedInv) {
 						return buildAlreadyProcessedWaybillResponse(matchedInv, data);
 					}
-					return {
-						success: true,
-						alreadyProcessed: true,
-						waybillNumber: prevWaybill,
-						supplierName: prevSupplier,
-						supplierInn: typeof prevMeta.supplierInn === "string" ? prevMeta.supplierInn : null,
-						receiptDate: typeof prevMeta.receiptDate === "string" ? prevMeta.receiptDate : data.receiptDate,
-						warehouseId: typeof prevMeta.warehouseId === "string" ? prevMeta.warehouseId : (data.warehouseId ?? null),
-						warehouseName: typeof prevMeta.warehouseName === "string" ? prevMeta.warehouseName : (data.warehouseName?.trim() || ""),
-						totalPositions: data.items.length,
-						totalQuantity: data.items.reduce((acc, it) => acc + it.quantity, 0),
-						totalCostKopecks: 0,
-						totalVatKopecks: 0,
-						totalCostRubles: 0,
-						overdraftResolvedCount: 0,
-						items: [],
-						message: `Накладная №${prevWaybill} от ${prevSupplier} уже была проведена ранее (идемпотентный ответ)`,
-					};
+					throw new WaybillIdempotencyConflictError(
+						`Ключ уже связан с приходом по накладной №${prevWaybill} от ${prevSupplier}, но сама накладная не найдена. Проверьте журнал накладных перед повтором.`,
+					);
 				}
 			}
 			// Дедупликация по номеру накладной и поставщику
@@ -484,15 +505,31 @@ export const handleAcceptanceWaybillRequest = async (
 					: existingItem.expirationDate;
 				const nextCardLotNumber = explicitBatchNumber ?? existingItem.lotNumber;
 
+				const existingItemCostKop =
+					existingItem.unitCostKopecks > 0n
+						? existingItem.unitCostKopecks
+						: existingItem.pricePerUnitKopecks;
+				const nextCardUnitCostKopecksBig = computeWeightedMovingAverageUnitCostKopecks(
+					currentStock,
+					existingItemCostKop,
+					effectiveReceivedQty,
+					effectiveUnitPriceKopecksBig,
+				);
+				const nextCardUnitCostKopecks = requireSafeKopecksNumber(
+					nextCardUnitCostKopecksBig,
+					"acceptanceWaybill.nextCardUnitCostKopecks",
+				);
+				const nextCardPricePerUnitRub = kopecksToRubles(nextCardUnitCostKopecks);
+
 				await tx
 					.update(inventoryItems)
 					.set({
 						stockQuantity: String(newStock),
 						currentQty: String(newStock),
 						packageMultiplier: String(multiplier),
-						pricePerUnit: String(effectivePricePerUnitRub),
-						unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
-						pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),
+						pricePerUnit: String(nextCardPricePerUnitRub),
+						unitCostKopecks: nextCardUnitCostKopecksBig,
+						pricePerUnitKopecks: nextCardUnitCostKopecksBig,
 						...(shouldUpdateCardDate ? { expirationDate: explicitExpirationDate } : {}),
 						...(item.barcode ? { barcode: item.barcode.trim() } : {}),
 						...(item.sku ? { sku: item.sku.trim() } : {}),
@@ -513,9 +550,9 @@ export const handleAcceptanceWaybillRequest = async (
 					stockQuantity: String(newStock),
 					currentQty: String(newStock),
 					packageMultiplier: String(multiplier),
-					pricePerUnit: String(effectivePricePerUnitRub),
-					unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
-					pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),
+					pricePerUnit: String(nextCardPricePerUnitRub),
+					unitCostKopecks: nextCardUnitCostKopecksBig,
+					pricePerUnitKopecks: nextCardUnitCostKopecksBig,
 					expirationDate: nextCardExpirationDate,
 					barcode: item.barcode ? item.barcode.trim() : existingItem.barcode,
 					sku: item.sku ? item.sku.trim() : existingItem.sku,
@@ -656,6 +693,13 @@ export const handleAcceptanceWaybillRequest = async (
 
 		return reply.status(201).send(result);
 	} catch (error) {
+		if (error instanceof WaybillIdempotencyConflictError) {
+			request.log.warn({ err: safeLogError(error) }, "Waybill idempotency conflict");
+			return reply.status(error.statusCode).send({
+				error: error.errorCode,
+				message: error.message,
+			});
+		}
 		request.log.error({ err: safeLogError(error) }, "Failed to accept waybill");
 		if (extractPgErrorCode(error) === "22P02") {
 			return reply.status(400).send({

@@ -262,7 +262,7 @@ describe("Multi-branch clinic_material_stack forwarding in surgery write-offs (P
 		);
 	});
 
-	test("POST /quick-writeoff-surgery resolves branch via visitId, allows own clinicId, falls back to org without ids, and ignores foreign clinicId", async () => {
+	test("POST /quick-writeoff-surgery resolves branch via visitId, allows own clinicId, falls back to org without ids, and rejects foreign clinicId with 404", async () => {
 		const byVisitRes = await app.inject({
 			method: "POST",
 			url: "/quick-writeoff-surgery",
@@ -295,16 +295,7 @@ describe("Multi-branch clinic_material_stack forwarding in surgery write-offs (P
 			headers: { ...headers, "idempotency-key": generateUuidV7() },
 			payload: { clinicId: FOREIGN_BRANCH_ID, category: "extraction" },
 		});
-		assert.equal(foreignClinicRes.statusCode, 200, foreignClinicRes.body);
-		const foreignNames = extractDeductedItemNames(foreignClinicRes.json());
-		assert.equal(
-			foreignNames.some((n) => n.toLowerCase().includes("пга 4-0")),
-			false,
-			"Foreign branch stack must NEVER leak",
-		);
-		assert.ok(
-			foreignNames.some((n) => n.toLowerCase().includes("полиглактин 4-0")),
-			`Expected org fallback suture полиглактин 4-0 when foreign clinicId ignored, got: ${JSON.stringify(foreignNames)}`,
-		);
+		assert.equal(foreignClinicRes.statusCode, 404, foreignClinicRes.body);
+		assert.equal(foreignClinicRes.json<{ error?: string }>().error, "ClinicNotFound");
 	});
 });

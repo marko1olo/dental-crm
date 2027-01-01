@@ -174,10 +174,12 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 						reorderSuggestionsState={bundle.reorderSuggestions}
 						onlyDeficit={onlyDeficit}
 						isGeneratingOrders={isGeneratingOrders}
+						hasActiveSuppliers={bundle.suppliers.status === "ready" ? metrics.activeSuppliersCount > 0 : true}
 						clinicTimezone={clinicTimezone}
 						onToggleOnlyDeficit={onToggleOnlyDeficit}
 						onGenerateSuggestedOrders={onGenerateSuggestedOrders}
 						onRetry={onRefresh}
+						onOpenSuppliers={() => setActiveSection("suppliers")}
 						onOpenWaybills={onOpenWaybills}
 						onOpenStock={onOpenStock}
 					/>

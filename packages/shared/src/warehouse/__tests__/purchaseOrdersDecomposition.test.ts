@@ -77,11 +77,29 @@ describe("Warehouse Purchase Orders: Decomposed Modules & Invariants", () => {
 		assert.ok(evalResult.suggestedQuantity >= 45); // 50 - 5 = 45
 	});
 
-	it("safely handles 0 and negative values in stock threshold calculators", () => {
+	it("safely handles 0 and negative stock in stock threshold calculators (Soft Negative Stock preserved)", () => {
 		assert.equal(calculateAverageDailyConsumption([], 0), 0);
 		assert.equal(calculateSafetyStock(0, 10), 0);
 		assert.equal(calculateSafetyStock(5, -2), 0);
 		assert.equal(calculateStockReorderPoint(0, 10, 5), 5);
+
+		const negativeEval = evaluateItemReorderThreshold(
+			"item-neg-5",
+			"Композит с отрицательным остатком",
+			-5,
+			{
+				minStock: 10,
+				maxStock: 50,
+				safetyStock: 4,
+				reorderPoint: 24,
+				averageDailyConsumption: 2,
+				leadTimeDays: 10,
+			},
+		);
+		assert.equal(negativeEval.currentStock, -5);
+		assert.equal(negativeEval.isBelowThreshold, true);
+		assert.equal(negativeEval.urgency, "CRITICAL");
+		assert.equal(negativeEval.suggestedQuantity, 55); // 50 - (-5) = 55
 	});
 
 	it("compares multi-supplier quotes, converts foreign currency, and finds best price", () => {

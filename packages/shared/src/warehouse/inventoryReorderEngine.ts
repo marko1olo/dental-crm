@@ -72,6 +72,11 @@ export function calculateLeadTimeDemand(
 
 /**
  * Calculates reorder point = max(min_quantity, lead_time_demand).
+ *
+ * NOTE (ROP formula vs `stockThresholdEngine.ts`):
+ * - `inventoryReorderEngine.ts` intentionally uses `max(min_quantity, lead_time_demand)`
+ *   (where `safetyStock` is returned as an informational buffer).
+ * - `stockThresholdEngine.ts` uses additive `ceil(daily * leadTime + safetyStock)`.
  */
 export function calculateReorderPoint(
 	minQuantity: number,
@@ -200,7 +205,7 @@ export const reorderSuggestionSchema = z.object({
 	cover: z.number(),
 	suggestedQuantity: z.number(),
 	status: reorderStatusSchema,
-	estimatedStockDepletionDays: z.number(),
+	estimatedStockDepletionDays: z.number().nullable(),
 	safetyStock: z.number().optional(),
 	unitPriceKopecks: z.number().int().optional(),
 	totalEstimatedCostKopecks: z.number().int().optional(),
@@ -271,7 +276,7 @@ export type SupplierRatingScore = z.infer<typeof supplierRatingScoreSchema>;
  *     status = URGENT_OUT_OF_STOCK (if stock <= 0),
  *              CRITICAL_REORDER (if stock <= leadTimeDemand),
  *              STANDARD_REORDER (otherwise)
- *     estimatedStockDepletionDays = dailyUsage > 0 ? Math.floor(stockQuantity / dailyUsage) : Infinity
+ *     estimatedStockDepletionDays = dailyUsage > 0 ? Math.max(0, Math.floor(stockQuantity / dailyUsage)) : null
  */
 export function computeReorderSuggestion(
 	params: ReorderCalculationInput,
@@ -310,11 +315,11 @@ export function computeReorderSuggestion(
 	// 5. Informational safety stock buffer
 	const safetyStock = Math.ceil(leadTimeDemand * safetyStockRatio);
 
-	// 6. Estimated days until stock depletion
+	// 6. Estimated days until stock depletion (null when dailyUsage is 0 — avoids Infinity -> silent JSON null)
 	const estimatedStockDepletionDays =
 		dailyUsage > 0
 			? Math.max(0, Math.floor(stockQuantity / dailyUsage))
-			: Infinity;
+			: null;
 
 	// 7. Check if reorder is needed
 	if (available >= reorderPoint) {
@@ -360,11 +365,11 @@ export function computeReorderSuggestion(
 		status = "STANDARD_REORDER";
 	}
 
-	// 10. Financial valuation (exact integer kopecks)
+	// 10. Financial valuation (exact integer kopecks via BigInt)
 	const unitPriceKopecks = params.unitPriceKopecks;
 	const totalEstimatedCostKopecks =
 		unitPriceKopecks !== undefined
-			? Math.round(suggestedQuantity * unitPriceKopecks)
+			? multiplyUnitsByKopecksSafe(suggestedQuantity, unitPriceKopecks)
 			: undefined;
 
 	return {
@@ -645,6 +650,28 @@ export type ReorderSuggestionsResponse = z.infer<
 	typeof reorderSuggestionsResponseSchema
 >;
 
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function multiplyUnitsByKopecksSafe(units: number, unitCostKopecks: number): number {
+	if (!Number.isFinite(units) || !Number.isFinite(unitCostKopecks) || units <= 0 || unitCostKopecks <= 0) {
+		return 0;
+	}
+	if (!Number.isSafeInteger(unitCostKopecks)) {
+		throw new RangeError(`unitPriceKopecks exceeds safe integer range: ${unitCostKopecks}`);
+	}
+	let totalBig: bigint;
+	if (Number.isSafeInteger(units)) {
+		totalBig = BigInt(units) * BigInt(unitCostKopecks);
+	} else {
+		const scaledUnits = BigInt(Math.round(units * 10_000));
+		totalBig = (scaledUnits * BigInt(unitCostKopecks) + 5_000n) / 10_000n;
+	}
+	if (totalBig > MAX_SAFE_KOPECKS_BIGINT) {
+		throw new RangeError(`Estimated reorder cost exceeds safe integer range: ${totalBig.toString()}`);
+	}
+	return Number(totalBig);
+}
+
 /**
  * Evaluates a single inventory item and generates a complete reorder suggestion.
  */
@@ -681,7 +708,7 @@ export function computeInventoryReorderSuggestion(
 			? input.unitPriceKopecks
 			: rublesToKopecks(input.unitPriceRub);
 	const unitPriceRub = kopecksToRubles(unitPriceKopecks);
-	const estimatedCostKopecks = Math.round(suggestedQuantity * unitPriceKopecks);
+	const estimatedCostKopecks = multiplyUnitsByKopecksSafe(suggestedQuantity, unitPriceKopecks);
 	const estimatedCostRub = kopecksToRubles(estimatedCostKopecks);
 
 	return {
@@ -720,13 +747,14 @@ export function computeReorderSuggestions(
 		lookbackDays?: number;
 		coverDays?: number;
 		onlyNeedingReorder?: boolean;
+		locale?: string | undefined;
 	} = {},
 ): ReorderSuggestionsResponse {
 	const onlyNeedingReorder = options.onlyNeedingReorder ?? false;
 
 	const suggestions: InventoryReorderSuggestion[] = [];
 	let totalSuggestedQuantity = 0;
-	let totalEstimatedCostKopecks = 0;
+	let totalEstimatedCostKopecksBig = 0n;
 	let itemsNeedingReorder = 0;
 
 	for (const raw of rawInputs) {
@@ -734,18 +762,27 @@ export function computeReorderSuggestions(
 		if (suggestion.needsReorder) {
 			itemsNeedingReorder += 1;
 			totalSuggestedQuantity += suggestion.suggestedQuantity;
-			totalEstimatedCostKopecks += suggestion.estimatedCostKopecks;
+			totalEstimatedCostKopecksBig += BigInt(suggestion.estimatedCostKopecks);
 		}
 		if (!onlyNeedingReorder || suggestion.needsReorder) {
 			suggestions.push(suggestion);
 		}
 	}
 
+	if (totalEstimatedCostKopecksBig > MAX_SAFE_KOPECKS_BIGINT) {
+		throw new RangeError(
+			`Total estimated reorder cost exceeds safe integer range: ${totalEstimatedCostKopecksBig.toString()}`,
+		);
+	}
+	const totalEstimatedCostKopecks = Number(totalEstimatedCostKopecksBig);
+
 	suggestions.sort((a, b) => {
 		if (a.needsReorder !== b.needsReorder) {
 			return a.needsReorder ? -1 : 1;
 		}
-		return a.itemName.localeCompare(b.itemName, "ru");
+		return options.locale
+			? a.itemName.localeCompare(b.itemName, options.locale)
+			: a.itemName.localeCompare(b.itemName);
 	});
 
 	const totalEstimatedCostRub = kopecksToRubles(totalEstimatedCostKopecks);

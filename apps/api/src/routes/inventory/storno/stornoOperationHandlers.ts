@@ -3,7 +3,8 @@
  * Автоматический возврат ТМЦ на склад при удалении услуг из визита или полном возврате оплаты.
  */
 
-import { safeLogError } from "../../../observability/logger.js";
+import { createHash } from "node:crypto";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
@@ -11,7 +12,8 @@ import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { inventoryItems, inventoryTransactions } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { inventoryStornoBodySchema, toValidUuid } from "../types.js";
-import { isValidUuid } from "@dental/shared";
+import { isValidUuid, parseStrictFiniteNumber } from "@dental/shared";
+import { InventoryItemNotMatchedError } from "../writeOffModules/writeOffFefoExecution.js";
 import {
 	resolveServiceStornoMaterials,
 	type StornoMaterialTarget,
@@ -24,6 +26,24 @@ import {
 } from "./stornoBatchRestoration.js";
 
 export type { RestoredStornoItem };
+
+const stornoLogger = createApiLogger("stornoOperationHandlers");
+
+function buildStornoRequestFingerprint(
+	safeVisitId: string | null,
+	materials: readonly StornoMaterialTarget[],
+): string {
+	const canonicalItems = [...materials]
+		.map((m) => ({
+			id: (m.inventoryItemId ?? "").trim().toLowerCase(),
+			name: (m.name ?? "").trim().toLowerCase(),
+			qty: Number(m.quantity.toFixed(4)),
+		}))
+		.sort((a, b) => `${a.id}:${a.name}:${a.qty}`.localeCompare(`${b.id}:${b.name}:${b.qty}`));
+	return createHash("sha256")
+		.update(JSON.stringify({ visitId: safeVisitId ?? null, items: canonicalItems }))
+		.digest("hex");
+}
 
 export class StornoDomainError extends Error {
 	readonly statusCode: 400 | 404 | 409;
@@ -114,9 +134,19 @@ async function executeStornoMaterialsTx(
 		initialMaterials,
 	} = params;
 
+	const requestFingerprint = buildStornoRequestFingerprint(safeVisitId, initialMaterials);
+
 	if (idempotencyKey) {
-		const existingIdem = await tx
-			.select({ id: inventoryTransactions.id })
+		const existingIdemRows = await tx
+			.select({
+				id: inventoryTransactions.id,
+				visitId: inventoryTransactions.visitId,
+				inventoryItemId: inventoryTransactions.inventoryItemId,
+				itemId: inventoryTransactions.itemId,
+				quantityChanged: inventoryTransactions.quantityChanged,
+				qty: inventoryTransactions.qty,
+				metadata: inventoryTransactions.metadata,
+			})
 			.from(inventoryTransactions)
 			.where(
 				and(
@@ -125,9 +155,40 @@ async function executeStornoMaterialsTx(
 					sql`(${inventoryTransactions.metadata}->>'stornoIdempotencyKey') = ${idempotencyKey}`,
 				),
 			)
-			.limit(1);
-		if (existingIdem.length > 0) {
-			return { restoredItems: [], alreadyProcessed: true };
+			.orderBy(asc(inventoryTransactions.id))
+			.limit(200);
+		if (existingIdemRows.length > 0) {
+			const firstExisting = existingIdemRows[0];
+			const existingVisitId = firstExisting?.visitId ?? null;
+			const existingFingerprint =
+				typeof firstExisting?.metadata?.stornoRequestFingerprint === "string"
+					? firstExisting.metadata.stornoRequestFingerprint
+					: null;
+			if (
+				existingVisitId !== (safeVisitId ?? null) ||
+				(existingFingerprint !== null && existingFingerprint !== requestFingerprint)
+			) {
+				throw new StornoDomainError(
+					409,
+					"IdempotencyKeyConflict",
+					"Ключ идемпотентности уже использован для другой операции сторно.",
+				);
+			}
+			const replayedItems: RestoredStornoItem[] = existingIdemRows
+				.map((row) => {
+					const invId = row.inventoryItemId ?? row.itemId ?? "";
+					const qtyParsed = parseStrictFiniteNumber(row.quantityChanged ?? row.qty);
+					return {
+						inventoryItemId: invId,
+						name: "",
+						quantityRestored: qtyParsed !== null ? Math.abs(qtyParsed) : 0,
+						previousStock: 0,
+						newStock: 0,
+						overdraftCleared: false,
+					};
+				})
+				.filter((it) => it.inventoryItemId.length > 0 && it.quantityRestored > 0);
+			return { restoredItems: replayedItems, alreadyProcessed: true };
 		}
 	}
 
@@ -152,7 +213,15 @@ async function executeStornoMaterialsTx(
 		for (const t of visitTxs) {
 			const itId = t.itemId ?? t.inventoryItemId;
 			if (!itId) continue;
-			const change = Number(t.quantityChanged ?? t.qty ?? 0);
+			const parsedChange = parseStrictFiniteNumber(t.quantityChanged ?? t.qty);
+			if (parsedChange === null) {
+				stornoLogger.warn(
+					{ organizationId, txId: t.id, rawQty: t.quantityChanged ?? t.qty },
+					"[stornoOperationHandlers] Skipping transaction with unparseable quantity",
+				);
+				continue;
+			}
+			const change = parsedChange;
 			if (t.transactionType === "storno") {
 				hasExistingVisitStorno = true;
 				const absQty = Math.abs(change);
@@ -293,6 +362,7 @@ async function executeStornoMaterialsTx(
 			reason,
 			notes,
 			idempotencyKey,
+			stornoRequestFingerprint: requestFingerprint,
 			preferredBatchesByItem,
 			prelockedMap,
 		});
@@ -435,6 +505,18 @@ export async function handleStornoRequest(
 					: "Нет материалов для отмены списания",
 		});
 	} catch (err) {
+		if (err instanceof InventoryItemNotMatchedError) {
+			request.log.warn(
+				{ err: safeLogError(err), statusCode: err.statusCode, errorCode: err.code },
+				"Storno item not matched",
+			);
+			return reply.status(err.statusCode).send({
+				error: err.code,
+				requestedName: err.requestedName,
+				message: err.message,
+			});
+		}
+
 		if (err instanceof StornoDomainError) {
 			request.log.warn(
 				{ err: safeLogError(err), statusCode: err.statusCode, errorCode: err.errorCode },

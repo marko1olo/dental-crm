@@ -33,16 +33,18 @@ import {
 	roundQuantity,
 } from "./treatmentConsumablesEngine.js";
 /**
- * Номинальный учет веса медотходов класса Б без микрофизических симуляций стекла карпул (Мандат 8ap)
+ * Масса медотходов класса Б определяется фактическим взвешиванием при сдаче смены.
+ * При отсутствии отходов (0 ед.) возвращает 0; для ненулевых единиц возвращает `null`
+ * вместо выдуманной константы 0.1 кг.
  */
 export function calculateClassBWasteWeightKg(
 	carpulesCount: number,
 	sharpsCount: number,
 	contaminatedCount: number,
-): number {
+): number | null {
 	const totalUnits = Math.max(0, carpulesCount) + Math.max(0, sharpsCount) + Math.max(0, contaminatedCount);
 	if (totalUnits === 0) return 0;
-	return 0.1;
+	return null;
 }
 import { DEFAULT_804N_CONSUMABLE_LINKS } from "./defaultServiceBomCatalog.js";
 
@@ -59,11 +61,11 @@ export const classBWasteItemSchema = z.object({
 export type ClassBWasteItem = z.infer<typeof classBWasteItemSchema>;
 
 export const classBWasteSummarySchema = z.object({
-	carpulesCount: z.number().int().nonnegative(),
-	sharpsCount: z.number().int().nonnegative(),
-	contaminatedItemsCount: z.number().int().nonnegative(),
+	carpulesCount: z.number().nonnegative(),
+	sharpsCount: z.number().nonnegative(),
+	contaminatedItemsCount: z.number().nonnegative(),
 	totalUnits: z.number().nonnegative(),
-	estimatedWeightKg: z.number().nonnegative(),
+	estimatedWeightKg: z.number().nonnegative().nullable(),
 	wasteClass: z.literal("class_B"),
 	packagingRecommended: z.enum(["yellow_container_sharps", "yellow_bag"]),
 	sealNumber: z.string(),
@@ -91,6 +93,7 @@ export const autoVisitBomDeductionInputSchema = z.object({
 	renderedServices: z.array(renderedServiceItemSchema),
 	currentStockMap: z.record(z.string(), z.number()).optional(),
 	customLinks: z.array(consumableItemLinkSchema).optional(),
+	/** @deprecated Ignored: clinical auto-writeoff always permits negative stock per Mandates 8e/8v/8aa. Kept in schema only for existing callers. */
 	allowOverdraft: z.boolean().optional().default(true),
 	includeStandardPpe: z.boolean().optional().default(true),
 	fallbackToDefaults: z.boolean().optional().default(true),
@@ -147,16 +150,16 @@ export function calculateClassBWasteFromItems(
 				unitLower === "карп." ||
 				unitLower === "carpule" ||
 				nameLower.includes("карпул") ||
+				nameLower.includes("анестетик") ||
 				nameLower.includes("артикаин") ||
 				nameLower.includes("мепивакаин") ||
-				nameLower.includes("септанест") ||
-				nameLower.includes("ультракаин") ||
-				nameLower.includes("скандонест"));
+				nameLower.includes("лидокаин"));
 
 		const qty = it.deductedQty;
+		const normalizedQty = Number.isFinite(qty) && qty > 0 ? roundQuantity(qty) : 0;
 
 		if (isCarpule) {
-			carpulesCount += Math.max(1, Math.round(qty));
+			carpulesCount = roundQuantity(carpulesCount + normalizedQty);
 			wasteItems.push({
 				name: it.itemName,
 				quantity: qty,
@@ -165,7 +168,7 @@ export function calculateClassBWasteFromItems(
 				isCarpule: true,
 			});
 		} else if (isSharps) {
-			sharpsCount += Math.max(1, Math.round(qty));
+			sharpsCount = roundQuantity(sharpsCount + normalizedQty);
 			wasteItems.push({
 				name: it.itemName,
 				quantity: qty,
@@ -174,7 +177,7 @@ export function calculateClassBWasteFromItems(
 				isCarpule: false,
 			});
 		} else {
-			contaminatedItemsCount += Math.max(1, Math.round(qty));
+			contaminatedItemsCount = roundQuantity(contaminatedItemsCount + normalizedQty);
 			wasteItems.push({
 				name: it.itemName,
 				quantity: qty,
@@ -185,7 +188,7 @@ export function calculateClassBWasteFromItems(
 		}
 	}
 
-	// Нормативная оценка массы (кг) по СанПиН 2.1.3684-21 через канонический калькулятор
+	// Вес определяется фактическим взвешиванием при сдаче смены (null для >0 ед., 0 для пустого набора)
 	const estimatedWeightKg = calculateClassBWasteWeightKg(
 		carpulesCount,
 		sharpsCount,
@@ -202,7 +205,7 @@ export function calculateClassBWasteFromItems(
 		carpulesCount,
 		sharpsCount,
 		contaminatedItemsCount,
-		totalUnits: carpulesCount + sharpsCount + contaminatedItemsCount,
+		totalUnits: roundQuantity(carpulesCount + sharpsCount + contaminatedItemsCount),
 		estimatedWeightKg,
 		wasteClass: "class_B",
 		packagingRecommended,

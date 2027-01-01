@@ -15,6 +15,7 @@ import {
 	processConsumablesStockDeduction,
 } from "../treatmentConsumablesEngine.js";
 import {
+	classBWasteSummarySchema,
 	calculateClassBWasteWeightKg,
 	autoVisitBomDeductionInputSchema,
 	autoVisitBomDeductionResultSchema,
@@ -25,13 +26,13 @@ import {
 
 describe("Wave 134: Auto-Visit BOM & Class B Medical Waste Engine", () => {
 	describe("1. Class B Waste Recognition & Weight Calculation (SanPiN 2.1.3684-21)", () => {
-		it("correctly calculates Class B waste weights using nominal standard without physical glass simulation", () => {
+		it("returns null for non-zero units (actual weight requires shift weighing) and 0 for empty set", () => {
 			const carpules = 3;
 			const sharps = 4;
 			const contaminated = 2;
 
 			const weight = calculateClassBWasteWeightKg(carpules, sharps, contaminated);
-			assert.strictEqual(weight, 0.1);
+			assert.strictEqual(weight, null);
 			assert.strictEqual(calculateClassBWasteWeightKg(0, 0, 0), 0);
 		});
 
@@ -50,9 +51,26 @@ describe("Wave 134: Auto-Visit BOM & Class B Medical Waste Engine", () => {
 			assert.strictEqual(summary.wasteClass, "class_B");
 			assert.strictEqual(summary.packagingRecommended, "yellow_container_sharps");
 			assert.strictEqual(summary.singlePersonApproval, true);
-			assert.ok(summary.estimatedWeightKg > 0);
+			assert.strictEqual(summary.estimatedWeightKg, null);
 			assert.ok(summary.sealNumber.startsWith("ПЛ-Б-2026-"));
 			assert.ok(summary.barcode.startsWith("WASTE-CLASS_B-DENT-20260925-"));
+		});
+
+		it("preserves fractional quantities (0.2 ml) and strips commercial anesthetic brands from matching", () => {
+			const summary = calculateClassBWasteFromItems(
+				[
+					{ itemName: "Артикаин 4%", category: "anesthetic", unit: "мл", deductedQty: 0.2 },
+					{ itemName: "Септанест без категории", unit: "мл", deductedQty: 0.5 },
+					{ itemName: "Ультракаин без категории", unit: "мл", deductedQty: 0.5 },
+					{ itemName: "Скандонест без категории", unit: "мл", deductedQty: 0.5 },
+				],
+				new Date("2026-09-25T12:00:00Z"),
+			);
+			assert.strictEqual(summary.carpulesCount, 0.2);
+			assert.strictEqual(summary.contaminatedItemsCount, 1.5);
+			assert.strictEqual(summary.totalUnits, 1.7);
+			assert.strictEqual(summary.estimatedWeightKg, null);
+			assert.ok(classBWasteSummarySchema.parse(summary));
 		});
 	});
 

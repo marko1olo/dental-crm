@@ -3,7 +3,7 @@
  * for storno operations (Mandates 8b, 8e, 8n, 8v).
  */
 
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import {
 	kopecksToNumericString,
 	resolveCostKopecks,
@@ -23,6 +23,7 @@ import {
 	buildStornoJournalNote,
 	type StornoMaterialTarget,
 } from "./stornoAuditAndJournal.js";
+import { InventoryItemNotMatchedError } from "../writeOffModules/writeOffFefoExecution.js";
 import { chunkBatchRows } from "../../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 export interface RestoredStornoItem {
@@ -118,20 +119,9 @@ export async function findOrCreateStornoTargetItem(
 	}
 
 	if (!targetItem) {
-		const [created] = await tx
-			.insert(inventoryItems)
-			.values({
-				organizationId,
-				name: m.name?.trim() || "Сторнированный материал",
-				stockQuantity: "0",
-				currentQty: "0",
-				criticalThreshold: null,
-				unitCostKopecks: 0n,
-				pricePerUnitKopecks: 0n,
-			})
-			.returning();
-		targetItem = created;
-		if (targetItem) prelockedMap.set(targetItem.id, targetItem);
+		throw new InventoryItemNotMatchedError(
+			m.name?.trim() || m.inventoryItemId || "не указано",
+		);
 	}
 
 	return targetItem;
@@ -148,6 +138,7 @@ export async function restoreStockAndBatchesForMaterial(
 		reason?: string | undefined;
 		notes?: string | undefined;
 		idempotencyKey?: string | undefined;
+		stornoRequestFingerprint?: string | undefined;
 		preferredBatchesByItem: Map<string, Map<string, number>>;
 		prelockedMap: Map<string, typeof inventoryItems.$inferSelect>;
 	},
@@ -161,6 +152,7 @@ export async function restoreStockAndBatchesForMaterial(
 		reason,
 		notes,
 		idempotencyKey,
+		stornoRequestFingerprint,
 		preferredBatchesByItem,
 		prelockedMap,
 	} = params;
@@ -295,6 +287,7 @@ export async function restoreStockAndBatchesForMaterial(
 	}
 
 	if (remainingToRestore > 0) {
+		// Exclude quarantine/expired/recalled batches in fallback so healthy returned stock is never trapped.
 		const [existingBatch] = await tx
 			.select()
 			.from(stockBatches)
@@ -302,6 +295,7 @@ export async function restoreStockAndBatchesForMaterial(
 				and(
 					eq(stockBatches.organizationId, organizationId),
 					eq(stockBatches.inventoryItemId, targetItem.id),
+					notInArray(stockBatches.status, [...NON_RESTORABLE_BATCH_STATUSES]),
 				),
 			)
 			.orderBy(desc(stockBatches.updatedAt), asc(stockBatches.id))
@@ -378,6 +372,7 @@ export async function restoreStockAndBatchesForMaterial(
 		const isUnknownExp = Boolean(alloc.batchId && unknownExpBatchIds.has(alloc.batchId));
 		const meta: Record<string, unknown> = {};
 		if (idempotencyKey) meta.stornoIdempotencyKey = idempotencyKey;
+		if (stornoRequestFingerprint) meta.stornoRequestFingerprint = stornoRequestFingerprint;
 		if (isUnknownExp) meta.expirationUnknown = true;
 		return {
 			organizationId,

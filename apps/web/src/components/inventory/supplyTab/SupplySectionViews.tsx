@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Link2, Loader2, Lock, Plus, Sparkles } from "lucide-react";
 import type {
 	CreateSupplySupplierPayload,
@@ -21,6 +22,7 @@ import {
 } from "../../ui/index.js";
 import { showToast } from "../../GlobalToast";
 import {
+	DEFAULT_SUPPLIER_LEAD_TIME_DAYS,
 	buildSupplierNameMap,
 	formatClinicDateRu,
 	formatStockNumberRu,
@@ -28,6 +30,7 @@ import {
 	formatSupplyMoneyRu,
 	getDocumentChannelLabel,
 	getOrderStatusMeta,
+	parseSupplierLeadTimeDays,
 	sumForecastEstimatedKopecks,
 	type SupplySectionState,
 } from "./supplyViewModel.js";
@@ -89,10 +92,12 @@ export interface SupplyForecastSectionProps {
 	readonly reorderSuggestionsState?: SupplySectionState<import("@dental/shared").ReorderSuggestionsResponse> | undefined;
 	readonly onlyDeficit: boolean;
 	readonly isGeneratingOrders?: boolean | undefined;
+	readonly hasActiveSuppliers?: boolean | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly onToggleOnlyDeficit: () => void;
 	readonly onGenerateSuggestedOrders?: (() => Promise<void>) | undefined;
 	readonly onRetry: () => void;
+	readonly onOpenSuppliers?: (() => void) | undefined;
 	readonly onOpenWaybills?: (() => void) | undefined;
 	readonly onOpenStock?: (() => void) | undefined;
 }
@@ -102,13 +107,17 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 	reorderSuggestionsState,
 	onlyDeficit,
 	isGeneratingOrders = false,
+	hasActiveSuppliers = true,
 	clinicTimezone,
 	onToggleOnlyDeficit,
 	onGenerateSuggestedOrders,
 	onRetry,
+	onOpenSuppliers,
 	onOpenWaybills,
 	onOpenStock,
 }) => {
+	const [needsSupplierHint, setNeedsSupplierHint] = useState(false);
+
 	if (state.status === "idle" || state.status === "loading") {
 		return <SectionLoading label="Загружаем прогноз закупки" />;
 	}
@@ -131,14 +140,50 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 			? reorderSuggestionsState.data.suggestions.filter((it) => it.needsReorder)
 			: [];
 	const hasNegativeStock = items.some((it) => it.currentStock < 0);
+	const hasDeficit = items.some((it) => it.deficitBaseUnits > 0) || reorderSuggestions.length > 0;
+	const showMissingSupplierBanner = Boolean(hasDeficit && (!hasActiveSuppliers || needsSupplierHint));
 	const totalKopecks = sumForecastEstimatedKopecks(items);
 	const generatedDate = formatClinicDateRu(state.data.generatedAtIso, clinicTimezone);
+
+	const handleGenerateSuggested = (successMessage: string, fallbackErrorMessage: string) => {
+		if (!onGenerateSuggestedOrders) return;
+		if (!hasActiveSuppliers && onOpenSuppliers) {
+			setNeedsSupplierHint(true);
+			onOpenSuppliers();
+			return;
+		}
+		void onGenerateSuggestedOrders()
+			.then(() => {
+				setNeedsSupplierHint(false);
+				showToast(successMessage, "success");
+			})
+			.catch((err: unknown) => {
+				const errCode =
+					typeof err === "object" && err !== null && "code" in err && typeof err.code === "string"
+						? err.code
+						: "";
+				if (errCode === "NoActiveSupplier") {
+					setNeedsSupplierHint(true);
+					showToast(
+						"Добавьте активного поставщика перед формированием заявок.",
+						"warning",
+					);
+					return;
+				}
+				showToast(
+					err instanceof Error && err.message.trim()
+						? err.message
+						: fallbackErrorMessage,
+					"error",
+				);
+			});
+	};
 
 	return (
 		<div className="flex flex-col gap-3 min-w-0" data-testid="supply-forecast-section">
 			<div className="flex flex-wrap items-center justify-between gap-2 px-1">
 				<span className="text-xs text-[var(--ink-muted)]">
-					Расчёт от {generatedDate} по расходу за 30 дн. и записям на 14 дн.
+					Расчёт от {generatedDate} по расходу за 90 дн. (срез 30 дн.) и записям на 14 дн.
 				</span>
 				<div className="flex flex-wrap items-center gap-2">
 					{onGenerateSuggestedOrders && reorderSuggestions.length > 0 ? (
@@ -147,20 +192,12 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 							size="sm"
 							loading={isGeneratingOrders}
 							leftIcon={<Sparkles strokeWidth={1.75} />}
-							onClick={() => {
-								void onGenerateSuggestedOrders()
-									.then(() => {
-										showToast("Черновики заказов созданы", "success");
-									})
-									.catch((err: unknown) => {
-										showToast(
-											err instanceof Error && err.message.trim()
-												? err.message
-												: "Не удалось создать черновики заказов",
-											"error",
-										);
-									});
-							}}
+							onClick={() =>
+								handleGenerateSuggested(
+									"Черновики заказов созданы",
+									"Не удалось создать черновики заказов",
+								)
+							}
 							data-testid="supply-reorder-90d-generate-btn"
 						>
 							Создать черновики заказов
@@ -171,20 +208,12 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 							size="sm"
 							loading={isGeneratingOrders}
 							leftIcon={<Sparkles strokeWidth={1.75} />}
-							onClick={() => {
-								void onGenerateSuggestedOrders()
-									.then(() => {
-										showToast("Черновики заказов по дефициту сформированы", "success");
-									})
-									.catch((err: unknown) => {
-										showToast(
-											err instanceof Error && err.message.trim()
-												? err.message
-												: "Не удалось сформировать заказ по дефициту",
-											"error",
-										);
-									});
-							}}
+							onClick={() =>
+								handleGenerateSuggested(
+									"Черновики заказов по дефициту сформированы",
+									"Не удалось сформировать заказ по дефициту",
+								)
+							}
 							data-testid="supply-generate-suggested-orders-btn"
 						>
 							Сформировать заказы по дефициту
@@ -205,6 +234,15 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 			</div>
 
 			<DenteStatusBanner
+				visible={showMissingSupplierBanner}
+				tone="info"
+				message="Нет активного поставщика для черновиков заказов"
+				detail="Добавьте хотя бы одного поставщика, чтобы распределить позиции с дефицитом."
+				actionLabel={onOpenSuppliers ? "Добавить поставщика" : undefined}
+				onAction={onOpenSuppliers}
+			/>
+
+			<DenteStatusBanner
 				visible={hasNegativeStock}
 				tone="warning"
 				message="Есть материалы с отрицательным остатком"
@@ -219,7 +257,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 					title={onlyDeficit ? "Дефицита расходников нет" : "Материалов для расчёта пока нет"}
 					description={
 						onlyDeficit
-							? "Запасов хватает с учётом расхода за 30 дней и подтверждённых записей на ближайшие 2 недели."
+							? "Запасов хватает с учётом расхода за 90 дней (срез 30 дн.) и подтверждённых записей на ближайшие 2 недели."
 							: "Добавьте материалы на склад или проведите приходную накладную."
 					}
 					actionLabel={
@@ -550,7 +588,7 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 	const [showAddSupplier, setShowAddSupplier] = useState(false);
 	const [supplierName, setSupplierName] = useState("");
 	const [supplierInn, setSupplierInn] = useState("");
-	const [supplierLeadDays, setSupplierLeadDays] = useState("3");
+	const [supplierLeadDays, setSupplierLeadDays] = useState(String(DEFAULT_SUPPLIER_LEAD_TIME_DAYS));
 	const [isSavingSupplier, setIsSavingSupplier] = useState(false);
 
 	const [showSkuForm, setShowSkuForm] = useState(false);
@@ -586,15 +624,21 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 			showToast("Укажите название поставщика", "warning");
 			return;
 		}
+		const parsedLeadDays = parseSupplierLeadTimeDays(supplierLeadDays);
+		if (parsedLeadDays === null) {
+			showToast("Укажите срок поставки целым числом дней от 0 до 365", "warning");
+			return;
+		}
 		setIsSavingSupplier(true);
 		try {
 			await onCreateSupplier({
 				name: trimmedName,
 				inn: supplierInn.trim() || null,
-				leadTimeDays: Math.max(0, Number(supplierLeadDays) || 3),
+				leadTimeDays: parsedLeadDays,
 			});
 			setSupplierName("");
 			setSupplierInn("");
+			setSupplierLeadDays(String(DEFAULT_SUPPLIER_LEAD_TIME_DAYS));
 			setShowAddSupplier(false);
 			showToast(`Поставщик «${trimmedName}» добавлен`, "success");
 		} catch (err: unknown) {
@@ -629,6 +673,11 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 			showToast("Заполните поставщика, артикул, название и код позиции склада", "warning");
 			return;
 		}
+		const parsedPackMultiplier = parseStrictFiniteNumber(skuPackMultiplier);
+		if (parsedPackMultiplier === null || parsedPackMultiplier <= 0) {
+			showToast("Укажите количество единиц в упаковке положительным числом", "warning");
+			return;
+		}
 		setIsSavingSku(true);
 		try {
 			await onUpsertSkuMapping({
@@ -636,7 +685,7 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 				supplierSku: skuCode.trim(),
 				supplierItemName: skuTitle.trim(),
 				inventoryItemId: skuInventoryId.trim(),
-				packMultiplier: Math.max(1, Number(skuPackMultiplier) || 1),
+				packMultiplier: parsedPackMultiplier,
 			});
 			setSkuCode("");
 			setSkuTitle("");

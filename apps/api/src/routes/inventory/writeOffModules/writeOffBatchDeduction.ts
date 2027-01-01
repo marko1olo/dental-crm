@@ -3,6 +3,7 @@
  * Реализует Mandate 8e, 8n (1 клик на батч -> списание без блокирования врача).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -36,10 +37,10 @@ const shiftBatchDeductBodySchema = z.object({
 	items: z.array(
 		z.object({
 			itemId: z.string().min(1),
-			qty: z.number().finite().positive(),
+			qty: z.number().finite().positive().max(500),
 			name: z.string().optional(),
 		}).strict(),
-	).optional(),
+	).max(500).optional(),
 }).strict();
 
 const shiftSummaryQuerySchema = z.object({
@@ -53,9 +54,9 @@ const standardKitBodySchema = z.object({
 }).strict();
 
 const carpulesBodySchema = z.object({
-	carpulesCount: z.number().finite().positive().optional(),
-	count: z.number().finite().positive().optional(),
-	needlesCount: z.number().finite().nonnegative().optional(),
+	carpulesCount: z.number().finite().positive().max(500).optional(),
+	count: z.number().finite().positive().max(500).optional(),
+	needlesCount: z.number().finite().nonnegative().max(500).optional(),
 	drugName: z.string().optional(),
 	drugId: z.string().optional(),
 	needleName: z.string().optional(),
@@ -182,11 +183,16 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		const effectiveMutationId = idemKey || body.clientMutationId || undefined;
 
 		if (Array.isArray(body.services) && body.services.length > 0) {
-			const dedupVisitId = body.visitId?.trim() || effectiveMutationId;
+			const rawVisitId = body.visitId?.trim();
+			const dedupVisitId =
+				rawVisitId ||
+				(effectiveMutationId && isValidUuid(effectiveMutationId)
+					? effectiveMutationId
+					: undefined);
 			if (!dedupVisitId) {
 				return reply.status(400).send({
 					error: "ValidationError",
-					message: "Для списания по техкартам услуг укажите visitId или Idempotency-Key.",
+					message: "Для списания по техкартам услуг укажите visitId или UUID в Idempotency-Key.",
 				});
 			}
 			return TreatmentConsumablesService.executeAutoBomWriteoff(tx, {
@@ -393,9 +399,13 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 				.from(clinics)
 				.where(and(eq(clinics.id, b.clinicId), eq(clinics.organizationId, org)))
 				.limit(1);
-			if (ownClinic) {
-				resolvedClinicId = ownClinic.id;
+			if (!ownClinic) {
+				return rep.status(404).send({
+					error: "ClinicNotFound",
+					message: "Указанный филиал не найден в текущей клинике.",
+				});
 			}
+			resolvedClinicId = ownClinic.id;
 		}
 		return TreatmentConsumablesService.quickWriteoffSurgery(tx, {
 			organizationId: org,

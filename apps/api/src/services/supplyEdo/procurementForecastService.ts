@@ -12,6 +12,7 @@ import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
 	appointments,
+	chairs,
 	clinics,
 	inventoryItems,
 	inventorySuppliers,
@@ -73,17 +74,35 @@ export async function computeProcurementForecast(
 	},
 ): Promise<{
 	generatedAtIso: string;
+	clinicId: string | null;
+	inventoryScope: "organization";
 	items: ProcurementForecastRow[];
 }> {
+	if (filters.clinicId) {
+		const [branch] = await tx
+			.select({ id: clinics.id })
+			.from(clinics)
+			.where(and(eq(clinics.id, filters.clinicId), eq(clinics.organizationId, organizationId)))
+			.limit(1);
+		if (!branch) {
+			throw new SupplyEdoDomainError(404, "ClinicNotFound", "Филиал не найден в текущей клинике.");
+		}
+	}
+
 	const items = await tx
 		.select()
 		.from(inventoryItems)
 		.where(eq(inventoryItems.organizationId, organizationId))
-		.orderBy(asc(inventoryItems.name))
+		.orderBy(asc(inventoryItems.name), asc(inventoryItems.id))
 		.limit(2000);
 
 	if (items.length === 0) {
-		return { generatedAtIso: new Date().toISOString(), items: [] };
+		return {
+			generatedAtIso: new Date().toISOString(),
+			clinicId: filters.clinicId ?? null,
+			inventoryScope: "organization",
+			items: [],
+		};
 	}
 
 	const now = new Date();
@@ -112,22 +131,53 @@ export async function computeProcurementForecast(
 		},
 	);
 
-	// 2. Подтверждённые записи на ближайшие 14 дней + BOM запланированных услуг
-	const upcomingAppts = await tx
-		.select({
-			id: appointments.id,
-			patientId: appointments.patientId,
-		})
-		.from(appointments)
-		.where(
-			and(
-				eq(appointments.organizationId, organizationId),
-				inArray(appointments.status, ["planned", "confirmed", "arrived"]),
-				gte(appointments.startsAt, now),
-				lte(appointments.startsAt, upcomingTo),
-				eq(appointments.isTrainingSandbox, false),
-			),
-		);
+	// 2. Подтверждённые записи на ближайшие 14 дней + BOM согласованных/в работе услуг (без proposed-тарифов)
+	// NOTE (schema limitation — DDL 0365+ candidate): `appointments` has no own `clinic_id` column,
+	// so `filters.clinicId` scopes via `innerJoin(chairs)` on `chairs.clinicId`. Appointments with
+	// `chairId IS NULL` cannot be attributed to a specific branch and are omitted from branch-scoped forecasts.
+	const upcomingAppts = filters.clinicId
+		? await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+				})
+				.from(appointments)
+				.innerJoin(
+					chairs,
+					and(
+						eq(chairs.id, appointments.chairId),
+						eq(chairs.organizationId, organizationId),
+					),
+				)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						eq(chairs.clinicId, filters.clinicId),
+						inArray(appointments.status, ["planned", "confirmed", "arrived"]),
+						gte(appointments.startsAt, now),
+						lte(appointments.startsAt, upcomingTo),
+						eq(appointments.isTrainingSandbox, false),
+					),
+				)
+				.orderBy(asc(appointments.startsAt), asc(appointments.id))
+				.limit(5000)
+		: await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						inArray(appointments.status, ["planned", "confirmed", "arrived"]),
+						gte(appointments.startsAt, now),
+						lte(appointments.startsAt, upcomingTo),
+						eq(appointments.isTrainingSandbox, false),
+					),
+				)
+				.orderBy(asc(appointments.startsAt), asc(appointments.id))
+				.limit(5000);
 
 	const upcomingPatientIds = Array.from(
 		new Set(
@@ -151,9 +201,12 @@ export async function computeProcurementForecast(
 					eq(treatmentItems.organizationId, organizationId),
 					inArray(treatmentItems.patientId, upcomingPatientIds),
 					isNull(treatmentItems.visitId),
-					inArray(treatmentItems.status, ["proposed", "approved", "in_progress"]),
+					// Exclude "proposed" so alternative 3-tier plans (economy/optimum/premium) are not summed together
+					inArray(treatmentItems.status, ["approved", "in_progress"]),
 				),
-			);
+			)
+			.orderBy(asc(treatmentItems.id))
+			.limit(10000);
 
 		const serviceBomCache = new Map<
 			string,
@@ -173,7 +226,7 @@ export async function computeProcurementForecast(
 				);
 				continue;
 			}
-			const svcQty = Math.max(1, parsedQty);
+			const svcQty = parsedQty;
 			let bom = serviceBomCache.get(planned.serviceId);
 			if (!bom) {
 				const meta = await resolveServiceMeta(
@@ -221,7 +274,10 @@ export async function computeProcurementForecast(
 		const total90d = usage90dByItemId.get(item.id) ?? 0;
 		const total30d = usage30dByItemId.get(item.id) ?? 0;
 		const avgDailyUsage30d = Number((total30d / USAGE_LOOKBACK_DAYS).toFixed(4));
-		const upcomingBom14d = Math.max(0, Math.ceil(upcomingBomByItemId.get(item.id) ?? 0));
+		const upcomingBom14d = Math.max(
+			0,
+			Number((upcomingBomByItemId.get(item.id) ?? 0).toFixed(4)),
+		);
 		const onOrder = onOrderByItemId.get(item.id) ?? 0;
 
 		const resolvedCostKop =
@@ -233,9 +289,10 @@ export async function computeProcurementForecast(
 						item.pricePerUnitKopecks,
 						item.pricePerUnit,
 					);
-		const estimatedUnitCostKopecks = Math.max(
-			0,
-			requireSafeKopecksNumber(resolvedCostKop, "procurementForecast.estimatedUnitCostKopecks"),
+		const safeUnitCostKopBig = resolvedCostKop > 0n ? resolvedCostKop : 0n;
+		const estimatedUnitCostKopecks = requireSafeKopecksNumber(
+			safeUnitCostKopBig,
+			"procurementForecast.estimatedUnitCostKopecks",
 		);
 
 		const suggestion = computeInventoryReorderSuggestion(
@@ -282,8 +339,17 @@ export async function computeProcurementForecast(
 			continue;
 		}
 
-		const estimatedLineTotalKopecks =
-			suggestedOrderBaseUnits * estimatedUnitCostKopecks;
+		if (!Number.isSafeInteger(suggestedOrderBaseUnits) || suggestedOrderBaseUnits < 0) {
+			throw new RangeError(
+				`procurementForecast.suggestedOrderBaseUnits must be a non-negative safe integer, got ${String(suggestedOrderBaseUnits)}`,
+			);
+		}
+		const estimatedLineTotalKopecksBig =
+			BigInt(suggestedOrderBaseUnits) * safeUnitCostKopBig;
+		const estimatedLineTotalKopecks = requireSafeKopecksNumber(
+			estimatedLineTotalKopecksBig,
+			"procurementForecast.estimatedLineTotalKopecks",
+		);
 
 		rows.push({
 			inventoryItemId: item.id,
@@ -314,6 +380,8 @@ export async function computeProcurementForecast(
 
 	return {
 		generatedAtIso: now.toISOString(),
+		clinicId: filters.clinicId ?? null,
+		inventoryScope: "organization",
 		items: limited,
 	};
 }
@@ -361,27 +429,18 @@ export async function generateSuggestedPurchaseOrders(
 					eq(inventorySuppliers.isActive, true),
 				),
 			)
-			.orderBy(asc(inventorySuppliers.createdAt))
+			.orderBy(asc(inventorySuppliers.createdAt), asc(inventorySuppliers.id))
 			.limit(1);
 
-		if (firstSupplier) {
-			fallbackSupplierId = firstSupplier.id;
-			fallbackSupplierName = firstSupplier.name;
-		} else {
-			const [createdFallback] = await tx
-				.insert(inventorySuppliers)
-				.values({
-					organizationId,
-					name: "Поставщик по умолчанию",
-					edoOperator: "manual",
-				})
-				.returning();
-			if (!createdFallback) {
-				throw new SupplyEdoDomainError(500, "SupplierCreateFailed", "Не удалось создать поставщика по умолчанию.");
-			}
-			fallbackSupplierId = createdFallback.id;
-			fallbackSupplierName = createdFallback.name;
+		if (!firstSupplier) {
+			throw new SupplyEdoDomainError(
+				400,
+				"NoActiveSupplier",
+				"Добавьте хотя бы одного активного поставщика перед формированием заявок.",
+			);
 		}
+		fallbackSupplierId = firstSupplier.id;
+		fallbackSupplierName = firstSupplier.name;
 	} else {
 		const [sup] = await tx
 			.select()
@@ -439,9 +498,13 @@ export async function generateSuggestedPurchaseOrders(
 
 	let seq = 1;
 	for (const [supId, group] of groupedBySupplier.entries()) {
-		const totalKopecks = group.rows.reduce(
-			(sum, r) => sum + r.estimatedLineTotalKopecks,
-			0,
+		const totalKopecksBig = group.rows.reduce(
+			(sum, r) => sum + BigInt(r.estimatedLineTotalKopecks),
+			0n,
+		);
+		const totalKopecks = requireSafeKopecksNumber(
+			totalKopecksBig,
+			"purchaseOrder.totalKopecks",
 		);
 		const orderNumber = `PO-${dateTag}-${String(seq).padStart(2, "0")}-${formatShortEntityCode(supId, 4)}`;
 		seq += 1;
@@ -454,10 +517,10 @@ export async function generateSuggestedPurchaseOrders(
 				supplierId: supId,
 				orderNumber,
 				status: "suggested",
-				totalKopecks: BigInt(totalKopecks),
+				totalKopecks: totalKopecksBig,
 				notes:
 					input.notes ??
-					"Автоматическая заявка по точке заказа (расход 30 дн. + подтверждённые приёмы 14 дн.)",
+					"Автоматическая заявка по точке заказа (расход 90 дн., срез 30 дн. и подтверждённые приёмы 14 дн.)",
 				createdByUserId: actorUserId,
 			})
 			.returning();

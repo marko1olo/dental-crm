@@ -415,7 +415,7 @@ describe("Wave 120: Warehouse Reorder Point (ROP) & Supplier Reliability Engine"
 			assert.strictEqual(res.cover, 0);
 			// ROP(10) + cover(0) - available(2) = 8
 			assert.strictEqual(res.suggestedQuantity, 8);
-			assert.strictEqual(res.estimatedStockDepletionDays, Infinity);
+			assert.strictEqual(res.estimatedStockDepletionDays, null);
 		});
 
 		it("handles 0 lead time days (leadTimeDays = 0)", () => {
@@ -607,7 +607,7 @@ describe("Wave 120: Warehouse Reorder Point (ROP) & Supplier Reliability Engine"
 			assert.strictEqual(parsed.safetyStockRatio, DEFAULT_SAFETY_STOCK_RATIO);
 		});
 
-		it("validates reorder suggestion schema output", () => {
+		it("validates reorder suggestion schema output and rejects unsafe BigInt cost overflow", () => {
 			const res = computeReorderSuggestion({
 				stockQuantity: 2,
 				usageLookbackTotal: 90,
@@ -618,6 +618,28 @@ describe("Wave 120: Warehouse Reorder Point (ROP) & Supplier Reliability Engine"
 			assert.ok(res !== null);
 			const validated = reorderSuggestionSchema.parse(res);
 			assert.strictEqual(validated.status, "CRITICAL_REORDER");
+
+			const zeroUsage = computeReorderSuggestion({
+				stockQuantity: 2,
+				usageLookbackTotal: 0,
+				lookbackDays: 90,
+				leadTimeDays: 5,
+				minQuantity: 10,
+			});
+			assert.ok(zeroUsage !== null);
+			const validatedZero = reorderSuggestionSchema.parse(zeroUsage);
+			assert.strictEqual(validatedZero.estimatedStockDepletionDays, null);
+
+			assert.throws(() => {
+				computeReorderSuggestion({
+					stockQuantity: 0,
+					usageLookbackTotal: 90,
+					lookbackDays: 90,
+					leadTimeDays: 5,
+					minQuantity: 10,
+					unitPriceKopecks: Number.MAX_SAFE_INTEGER,
+				});
+			}, RangeError);
 		});
 
 		it("validates supplier rating input and score schemas", () => {

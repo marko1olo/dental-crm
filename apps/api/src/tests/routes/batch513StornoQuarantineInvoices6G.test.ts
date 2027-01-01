@@ -404,7 +404,13 @@ describe("Batch513 (Audit34-RO #7, #9, #11): Storno quarantine, waybill 2-step l
 			assert.equal(byId.get(BATCH_DEPLETED_PAST)?.status, "expired");
 			assert.equal(Number(byId.get(BATCH_DEPLETED_PAST)?.remainingQty), 2);
 			assert.equal(byId.get(BATCH_FALLBACK_Q)?.status, "quarantine");
-			assert.equal(Number(byId.get(BATCH_FALLBACK_Q)?.remainingQty), 3);
+			assert.equal(Number(byId.get(BATCH_FALLBACK_Q)?.remainingQty), 2);
+			const fallbackRestoredBatches = batches.filter(
+				(b) => b.inventoryItemId === ITEM_FALLBACK_Q && b.id !== BATCH_FALLBACK_Q,
+			);
+			assert.equal(fallbackRestoredBatches.length, 1);
+			assert.equal(fallbackRestoredBatches[0]?.status, "active");
+			assert.equal(Number(fallbackRestoredBatches[0]?.remainingQty), 1);
 		});
 	});
 

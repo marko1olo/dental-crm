@@ -31,8 +31,9 @@ describe("BOM Deduction: Soft Overdraft & Class B Waste Recognition", () => {
 		assert.equal(result.hasOverdraft, true);
 		assert.ok(result.softOverdrafts.length >= 1);
 		assert.ok(
-			result.softOverdrafts[0]!.includes("Складской овердрафт") ||
-			result.softOverdrafts[0]!.includes("Мягкий овердрафт"),
+			result.softOverdrafts[0]!.includes("Списание в минус") ||
+				result.softOverdrafts[0]!.includes("Складской овердрафт") ||
+				result.softOverdrafts[0]!.includes("Мягкий овердрафт"),
 		);
 
 		const carpuleItem = result.items.find((i) => i.inventoryItemId === "mat-anes-art-100k");
@@ -42,7 +43,7 @@ describe("BOM Deduction: Soft Overdraft & Class B Waste Recognition", () => {
 		assert.ok(carpuleItem.overdraftWarning);
 
 		assert.ok(result.statutoryActText.includes("АКТ СПИСАНИЯ РАСХОДНЫХ МАТЕРИАЛОВ"));
-		assert.ok(result.statutoryActText.includes("Зафиксирован мягкий овердрафт"));
+		assert.ok(result.statutoryActText.includes("Зафиксировано списание в минус"));
 	});
 
 	it("при дефиците списание безусловно уходит в мягкий овердрафт без блокировок врача (Мандат 8v/8aa)", () => {
@@ -86,6 +87,6 @@ describe("BOM Deduction: Soft Overdraft & Class B Waste Recognition", () => {
 		assert.ok(waste.sealNumber.startsWith("ПЛ-Б-"));
 		assert.ok(waste.barcode.startsWith("WASTE-CLASS_B-DENT-"));
 		assert.equal(waste.singlePersonApproval, true);
-		assert.ok(waste.estimatedWeightKg >= 0.05);
+		assert.equal(waste.estimatedWeightKg, null);
 	});
 });

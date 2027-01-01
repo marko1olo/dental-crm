@@ -39,6 +39,7 @@ import {
 	stringToChunkedStream,
 	SupplyEdoDomainError,
 } from "../../services/supplyEdo/index.js";
+import { DEFAULT_LEAD_TIME_DAYS } from "../../services/inventory/inventoryConsumptionSql.js";
 import { registerEdoGatewayRoutes } from "./edoGatewayRoutes.js";
 
 const STREAM_DECODE_CHUNK_BYTES = 64 * 1024;
@@ -158,13 +159,14 @@ export async function registerSupplyEdoRoutes(
 		},
 	});
 
-	// 3. ROP-прогноз закупок (30д расход * lead_time + подтверждённый BOM 14д + страховой запас)
+	// 3. ROP-прогноз закупок (расход 90 дн., срез 30 дн., подтверждённый BOM 14 дн. и страховой запас)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/supply/procurement/forecast",
 		permission: "inventory.read",
 		authOptions: { allowClinicTokenWithoutStaff: false, requireStaffToken: true },
 		querySchema: procurementForecastQuerySchema,
+		onHandlerError: handleSupplyEdoDomainError,
 		handler: async ({ tx, organizationId, query }) => {
 			const data = await computeProcurementForecast(tx, organizationId, {
 				...(query.clinicId !== undefined ? { clinicId: query.clinicId } : {}),
@@ -263,7 +265,8 @@ export async function registerSupplyEdoRoutes(
 				.select()
 				.from(inventorySuppliers)
 				.where(eq(inventorySuppliers.organizationId, organizationId))
-				.orderBy(asc(inventorySuppliers.name));
+				.orderBy(asc(inventorySuppliers.name), asc(inventorySuppliers.id))
+				.limit(500);
 			return { ok: true, data: rows };
 		},
 	});
@@ -286,7 +289,7 @@ export async function registerSupplyEdoRoutes(
 					kpp: body.kpp ?? null,
 					edoOperator: body.edoOperator ?? "manual",
 					edoBoxId: body.edoBoxId ?? null,
-					leadTimeDays: body.leadTimeDays ?? 3,
+					leadTimeDays: body.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS,
 					paymentTermsDays: body.paymentTermsDays ?? 0,
 					phone: body.phone ?? null,
 					email: body.email ?? null,
@@ -376,7 +379,8 @@ export async function registerSupplyEdoRoutes(
 							: undefined,
 					),
 				)
-				.orderBy(desc(supplierSkuMappings.updatedAt));
+				.orderBy(desc(supplierSkuMappings.updatedAt), asc(supplierSkuMappings.id))
+				.limit(2000);
 			return { ok: true, data: rows };
 		},
 	});

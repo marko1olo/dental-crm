@@ -100,8 +100,13 @@ export function calculateStockReorderPoint(
  * Evaluates whether current inventory item levels are below reorder thresholds
  * and determines reorder urgency tier.
  *
+ * NOTE (ROP formula vs `inventoryReorderEngine`):
+ * - This layer uses additive ROP: `ceil(dailyConsumption * leadTimeDays + safetyStock)`.
+ * - `inventoryReorderEngine.ts` uses max ROP: `max(minQuantity, ceil(dailyUsage * leadTimeDays))`
+ *   (with `safetyStock` reported separately as an informational buffer).
+ *
  * Priority tiers:
- * - CRITICAL: current stock <= 0 OR stock < lead time demand.
+ * - CRITICAL: current stock <= 0 OR stock < safetyStock.
  * - STANDARD: current stock < reorderPoint.
  * - OPTIMAL: current stock >= reorderPoint.
  */
@@ -111,7 +116,8 @@ export function evaluateItemReorderThreshold(
 	currentStock: number,
 	config: StockThresholdConfig,
 ): ReorderThresholdStatus {
-	const safeStock = Number.isFinite(currentStock) ? Math.max(0, currentStock) : 0;
+	// Soft Negative Stock (Mandate 8e/8v/8aa): negative stock must stay signed so replenishment covers the deficit.
+	const safeStock = Number.isFinite(currentStock) ? currentStock : 0;
 	const isBelow = safeStock < config.reorderPoint;
 
 	let urgency: "CRITICAL" | "STANDARD" | "OPTIMAL" = "OPTIMAL";

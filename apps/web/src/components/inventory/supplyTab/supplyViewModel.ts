@@ -1,5 +1,5 @@
 import type { ReorderSuggestionsResponse } from "@dental/shared";
-import { formatKopecksHumanRu } from "@dental/shared";
+import { formatKopecksHumanRu, parseStrictInteger } from "@dental/shared";
 import { HttpResponseError, getErrorStatus, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler.js";
 import type {
 	ProcurementForecastData,
@@ -31,6 +31,22 @@ export interface SupplyDataBundle {
 	readonly reorderSuggestions?: SupplySectionState<ReorderSuggestionsResponse> | undefined;
 }
 
+export const DEFAULT_SUPPLIER_LEAD_TIME_DAYS = 5;
+
+export function parseSupplierLeadTimeDays(raw: string): number | null {
+	const trimmed = raw.trim();
+	if (trimmed === "") {
+		return DEFAULT_SUPPLIER_LEAD_TIME_DAYS;
+	}
+	const parsed = parseStrictInteger(trimmed, 10);
+	if (parsed === null || parsed < 0 || parsed > 365) {
+		return null;
+	}
+	return parsed;
+}
+
+// Note: @dental/shared/src/money.ts has no toKopecksBigInt returning bigint | null for >2^53 strings yet.
+// Reuses SSOT parseStrictInteger for number inputs while keeping exact BigInt parsing for bigint/decimal strings.
 export function toKopecksBigInt(
 	value: number | string | bigint | null | undefined,
 ): bigint | null {
@@ -38,10 +54,8 @@ export function toKopecksBigInt(
 		return value;
 	}
 	if (typeof value === "number") {
-		if (!Number.isFinite(value) || !Number.isInteger(value)) {
-			return null;
-		}
-		return BigInt(value);
+		const parsed = parseStrictInteger(value, 10);
+		return parsed === null ? null : BigInt(parsed);
 	}
 	if (typeof value === "string") {
 		const trimmed = value.trim();
