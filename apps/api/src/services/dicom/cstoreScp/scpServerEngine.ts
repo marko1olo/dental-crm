@@ -14,7 +14,7 @@ import { formatInClinicTz, getClinicDayBoundsUtc } from "@dental/shared/time/cli
 import { formatShortEntityCode, isValidDateParts, resolveValidIanaTimeZone } from "@dental/shared";
 import type { DicomAeRouteDto, DicomAutoBindPolicy } from "@dental/shared";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
-import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
@@ -43,6 +43,7 @@ import { dicomIngestLogger } from "../ingest/dicomIngestLogger.js";
 import { buildDicomPart10Header } from "./dicomPart10Wrapper.js";
 import {
 	buildAssociateAcPdu,
+	buildAssociateRjPdu,
 	buildCEchoRspPdu,
 	buildCFindRspPdu,
 	buildCStoreRspPdu,
@@ -111,6 +112,63 @@ export function matchDicomWildcard(pattern: string, text: string): boolean {
 
 const DICOM_SCP_MAX_CONNECTIONS = 64;
 const DICOM_SCP_IDLE_TIMEOUT_MS = 60_000;
+export const DICOM_SCP_TEMP_DIR = path.join(os.tmpdir(), "dente_scp_stream");
+const DICOM_SCP_ORPHAN_MAX_AGE_MS = 60 * 60 * 1000;
+
+/**
+ * Обеспечивает права 0700 на каталог временных нешифрованных .dcm-файлов SCP
+ * и удаляет старые сиротские .dcm (старше maxAgeMs), оставшиеся после аварийного завершения.
+ */
+export async function cleanupOrphanScpTempFiles(
+	tempDir = DICOM_SCP_TEMP_DIR,
+	maxAgeMs = DICOM_SCP_ORPHAN_MAX_AGE_MS,
+): Promise<number> {
+	await fs.mkdir(tempDir, { recursive: true, mode: 0o700 });
+	if (process.platform !== "win32") {
+		try {
+			await fs.chmod(tempDir, 0o700);
+		} catch (chmodErr: unknown) {
+			dicomIngestLogger.warn("Failed to enforce 0700 permissions on DICOM SCP temp dir", chmodErr, {
+				tempDir,
+			});
+		}
+	}
+
+	let entries: fsSync.Dirent[];
+	try {
+		entries = await fs.readdir(tempDir, { withFileTypes: true });
+	} catch (readErr: unknown) {
+		dicomIngestLogger.warn("Failed to scan DICOM SCP temp dir for orphan files", readErr, {
+			tempDir,
+		});
+		return 0;
+	}
+
+	const nowMs = Date.now();
+	let removedCount = 0;
+	for (const entry of entries) {
+		if (!entry.name.toLowerCase().endsWith(".dcm")) continue;
+		const fullPath = path.join(tempDir, entry.name);
+		try {
+			const st = await fs.lstat(fullPath);
+			if (st.isSymbolicLink() || !st.isFile()) continue;
+			if (nowMs - st.mtimeMs < maxAgeMs) continue;
+			await fs.unlink(fullPath);
+			removedCount += 1;
+		} catch (entryErr: unknown) {
+			const code =
+				typeof entryErr === "object" && entryErr !== null && "code" in entryErr
+					? entryErr.code
+					: undefined;
+			if (code !== "ENOENT") {
+				dicomIngestLogger.warn("Failed to remove stale orphan DICOM SCP temp file", entryErr, {
+					fullPath,
+				});
+			}
+		}
+	}
+	return removedCount;
+}
 
 function normalizePeerIp(remoteAddress: string | undefined): string {
 	if (!remoteAddress) return "";
@@ -248,6 +306,20 @@ export class DicomCStoreScpServer {
 		// Резолвинг организации по умолчанию: строго из конфигурации или опций (ноль слепого LIMIT 1 per 152-FZ)
 		if (!this.defaultOrganizationId && process.env.DICOM_DEFAULT_ORG_ID?.trim()) {
 			this.defaultOrganizationId = process.env.DICOM_DEFAULT_ORG_ID.trim();
+		}
+
+		try {
+			const removed = await cleanupOrphanScpTempFiles();
+			if (removed > 0) {
+				dicomIngestLogger.info("Removed stale orphan DICOM SCP temp files on startup", {
+					removedCount: removed,
+					tempDir: DICOM_SCP_TEMP_DIR,
+				});
+			}
+		} catch (cleanupErr: unknown) {
+			dicomIngestLogger.warn("Startup cleanup of DICOM SCP temp dir failed", cleanupErr, {
+				tempDir: DICOM_SCP_TEMP_DIR,
+			});
 		}
 
 		return new Promise<void>((resolve, reject) => {
@@ -390,6 +462,7 @@ export class DicomCStoreScpServer {
 						ne(schema.appointments.status, "no_show"),
 					),
 				)
+				.orderBy(asc(schema.appointments.startsAt), asc(schema.appointments.id))
 				.limit(100);
 		});
 
@@ -491,6 +564,8 @@ export class DicomCStoreScpServer {
 		let callingAe = "UNKNOWN";
 		let negotiatedCalledAe = this.calledAeTitle;
 		let presentationContexts = new Map<number, PresentationContextItem>();
+		let associationAuthorized = false;
+		let associationRejected = false;
 
 		const peekRxHeader = (): { pduType: number; pduLength: number } | null => {
 			if (rxLength < 6) return null;
@@ -619,8 +694,11 @@ export class DicomCStoreScpServer {
 				if (sink.probeBuffer.length < 132 && !isLast) {
 					return;
 				}
-				await fs.mkdir(path.dirname(sink.tempPath), { recursive: true });
-				const ws = fsSync.createWriteStream(sink.tempPath, { highWaterMark: 64 * 1024 });
+				await fs.mkdir(path.dirname(sink.tempPath), { recursive: true, mode: 0o700 });
+				const ws = fsSync.createWriteStream(sink.tempPath, {
+					highWaterMark: 64 * 1024,
+					mode: 0o600,
+				});
 				sink.writeStream = ws;
 				const hasDicmMagic =
 					sink.probeBuffer.length >= 132 &&
@@ -687,6 +765,72 @@ export class DicomCStoreScpServer {
 						negotiatedCalledAe = negotiation.calledAe || this.calledAeTitle;
 						presentationContexts = negotiation.contexts;
 
+						// Fast-reject disallowed peer IPs before touching PG18 (blocks AE reconnaissance & C-ECHO)
+						if (!isDicomMwlPeerAllowed(socket.remoteAddress, this.mwlAllowedIps)) {
+							dicomIngestLogger.warn("Rejected DICOM A-ASSOCIATE-RQ from disallowed peer IP", {
+								callingAe,
+								calledAe: negotiatedCalledAe,
+								remoteAddress: socket.remoteAddress,
+							});
+							associationAuthorized = false;
+							associationRejected = true;
+							const rjPdu = buildAssociateRjPdu(1, 1, 3);
+							socket.write(rjPdu, () => {
+								socket.end();
+							});
+							return;
+						}
+
+						let assocPolicy: Awaited<ReturnType<typeof resolveDicomAeRoutePolicy>>;
+						try {
+							assocPolicy = await resolveDicomAeRoutePolicy({
+								calledAe: negotiatedCalledAe,
+								callingAe,
+								defaultOrganizationId: this.defaultOrganizationId,
+							});
+						} catch (policyErr: unknown) {
+							dicomIngestLogger.error("DICOM A-ASSOCIATE-RQ route policy lookup failed", policyErr, {
+								callingAe,
+								calledAe: negotiatedCalledAe,
+								remoteAddress: socket.remoteAddress,
+							});
+							if (socketClosed || socket.destroyed) return;
+							associationAuthorized = false;
+							associationRejected = true;
+							const rjPdu = buildAssociateRjPdu(2, 2, 1);
+							socket.write(rjPdu, () => {
+								socket.end();
+							});
+							return;
+						}
+
+						if (socketClosed || socket.destroyed) return;
+
+						if (
+							!isDicomPeerAuthorized({
+								remoteAddress: socket.remoteAddress,
+								callingAe,
+								allowedIps: this.mwlAllowedIps,
+								allowedCallingAes: this.allowedCallingAes,
+								matchedRoute: assocPolicy.route,
+							})
+						) {
+							dicomIngestLogger.warn("Rejected unauthorized DICOM A-ASSOCIATE-RQ peer/AE", {
+								callingAe,
+								calledAe: negotiatedCalledAe,
+								remoteAddress: socket.remoteAddress,
+							});
+							associationAuthorized = false;
+							associationRejected = true;
+							const rjPdu = buildAssociateRjPdu(1, 1, 3);
+							socket.write(rjPdu, () => {
+								socket.end();
+							});
+							return;
+						}
+
+						associationAuthorized = true;
+						associationRejected = false;
 						const acPdu = buildAssociateAcPdu(
 							negotiation.callingAe,
 							negotiation.calledAe,
@@ -698,6 +842,14 @@ export class DicomCStoreScpServer {
 					}
 
 					case PDU_P_DATA_TF: {
+						if (!associationAuthorized || associationRejected) {
+							dicomIngestLogger.warn("Blocked DICOM P-DATA-TF on unauthorized or unassociated connection", {
+								callingAe,
+								remoteAddress: socket.remoteAddress,
+							});
+							socket.destroy();
+							return;
+						}
 						let pdvOffset = 6;
 						while (pdvOffset + 4 <= pdu.length) {
 							const pdvLength = pdu.readUInt32BE(pdvOffset);
@@ -1067,7 +1219,7 @@ export class DicomCStoreScpServer {
 									const transferSyntaxUid =
 										context?.acceptedTransferSyntax || TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN;
 									activeStoreSink = {
-										tempPath: path.join(os.tmpdir(), "dente_scp_stream", `${randomUUID()}.dcm`),
+										tempPath: path.join(DICOM_SCP_TEMP_DIR, `${randomUUID()}.dcm`),
 										writeStream: null,
 										headerWritten: false,
 										probeBuffer: Buffer.alloc(0),
@@ -1184,7 +1336,7 @@ export class DicomCStoreScpServer {
 		};
 
 		const drainQueue = () => {
-			if (draining || socketClosed) return;
+			if (draining || socketClosed || associationRejected) return;
 			draining = true;
 			syncSocketFlow();
 			void processBufferedPdus()
@@ -1196,7 +1348,7 @@ export class DicomCStoreScpServer {
 				.finally(() => {
 					draining = false;
 					syncSocketFlow();
-					if (!socketClosed && rxLength >= 6) {
+					if (!socketClosed && !associationRejected && rxLength >= 6) {
 						const nextHdr = peekRxHeader();
 						if (nextHdr && rxLength >= 6 + nextHdr.pduLength) {
 							drainQueue();

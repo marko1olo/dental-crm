@@ -244,63 +244,72 @@ export async function inspectZipForDicom(
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		const firstCandidate = finalCandidates[0];
-		if (!firstCandidate) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
-		// Reject encrypted entries cleanly instead of hanging or failing downstream
-		if ((firstCandidate.entry.generalPurposeBitFlag & 1) !== 0) {
-			errorsCollector?.push(`ZIP-архив защищён паролем: ${firstCandidate.safeRelPath}`);
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
-		if (firstCandidate.entry.uncompressedSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) {
-			errorsCollector?.push(`Превышен безопасный лимит размера записи ZIP: ${firstCandidate.safeRelPath}`);
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
+		let matchedCandidate: { entry: yauzl.Entry; safeRelPath: string } | null = null;
+		let matchedPrefixBuffer: Buffer | null = null;
+		const probeCandidates = finalCandidates.slice(0, MAX_INSPECT_PROBE_CANDIDATES);
 
-		const readStream = await openZipEntryStream(zipfile, firstCandidate.entry);
-		const prefixBuffer = await new Promise<Buffer | null>((resolve) => {
-			const chunks: Buffer[] = [];
-			let totalOut = 0;
-			let settled = false;
-			const finish = (buf: Buffer | null) => {
-				if (settled) return;
-				settled = true;
-				if ("destroy" in readStream && typeof readStream.destroy === "function") {
-					readStream.destroy();
-				}
-				resolve(buf);
-			};
-			readStream.on("data", (rawChunk: Buffer | string) => {
-				if (settled) return;
-				const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
-				const need = ZIP_MAX_HEADER_PREFIX - totalOut;
-				if (need > 0) {
-					const part = chunk.length > need ? chunk.subarray(0, need) : chunk;
-					chunks.push(part);
-					totalOut += part.length;
-				}
-				if (totalOut >= ZIP_MAX_HEADER_PREFIX) {
-					finish(Buffer.concat(chunks, totalOut));
-				}
+		for (const candidate of probeCandidates) {
+			// Skip encrypted or oversized candidate entries cleanly instead of failing on the first non-DICOM/locked file
+			if ((candidate.entry.generalPurposeBitFlag & 1) !== 0) {
+				errorsCollector?.push(`ZIP-архив защищён паролем: ${candidate.safeRelPath}`);
+				continue;
+			}
+			if (candidate.entry.uncompressedSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) {
+				errorsCollector?.push(`Превышен безопасный лимит размера записи ZIP: ${candidate.safeRelPath}`);
+				continue;
+			}
+
+			const readStream = await openZipEntryStream(zipfile, candidate.entry);
+			const prefixBuffer = await new Promise<Buffer | null>((resolve) => {
+				const chunks: Buffer[] = [];
+				let totalOut = 0;
+				let settled = false;
+				const finish = (buf: Buffer | null) => {
+					if (settled) return;
+					settled = true;
+					if ("destroy" in readStream && typeof readStream.destroy === "function") {
+						readStream.destroy();
+					}
+					resolve(buf);
+				};
+				readStream.on("data", (rawChunk: Buffer | string) => {
+					if (settled) return;
+					const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+					const need = ZIP_MAX_HEADER_PREFIX - totalOut;
+					if (need > 0) {
+						const part = chunk.length > need ? chunk.subarray(0, need) : chunk;
+						chunks.push(part);
+						totalOut += part.length;
+					}
+					if (totalOut >= ZIP_MAX_HEADER_PREFIX) {
+						finish(Buffer.concat(chunks, totalOut));
+					}
+				});
+				readStream.on("end", () => finish(Buffer.concat(chunks, totalOut)));
+				readStream.on("error", (streamErr: unknown) => {
+					logger.debug({ err: safeLogError(streamErr), filePath }, "ZIP prefix stream error during inspection");
+					finish(null);
+				});
 			});
-			readStream.on("end", () => finish(Buffer.concat(chunks, totalOut)));
-			readStream.on("error", (streamErr: unknown) => {
-				logger.debug({ err: safeLogError(streamErr), filePath }, "ZIP prefix stream error during inspection");
-				finish(null);
-			});
-		});
 
-		if (!prefixBuffer || prefixBuffer.length < 132) {
+			if (!prefixBuffer || prefixBuffer.length < 132) {
+				continue;
+			}
+
+			const isPart10Dicom = hasDicomPart10Magic(prefixBuffer);
+			const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(candidate.safeRelPath);
+			if (isPart10Dicom || isDicomdir) {
+				matchedCandidate = candidate;
+				matchedPrefixBuffer = prefixBuffer;
+				break;
+			}
+		}
+
+		if (!matchedCandidate || !matchedPrefixBuffer) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		const isPart10Dicom = hasDicomPart10Magic(prefixBuffer);
-		const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(firstCandidate.safeRelPath);
-
-		if (!isPart10Dicom && !isDicomdir) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
+		const prefixBuffer = matchedPrefixBuffer;
 
 		let metadata: DicomIngestMetadata | null = null;
 		try {
@@ -348,9 +357,12 @@ export async function inspectZipForDicom(
 }
 
 const MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+// Streaming unpack uses constant RAM (~64 KB chunks), while 512 MB stays aligned with
+// nonZipArchiveInspector.ts / externalCtMediaService.ts / 08P §1.2 as a clinic HDD disk-bomb cap.
 const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
 const MAX_ZIP_COMPRESSION_RATIO = 100;
 const MAX_ZIP_ENTRIES = 5000;
+const MAX_INSPECT_PROBE_CANDIDATES = 5;
 const UNIX_FILE_TYPE_MASK = 0o170000;
 const UNIX_SYMLINK_MODE = 0o120000;
 
@@ -710,6 +722,10 @@ export async function writeUnpackedStudyArtifacts(
 			"utf8",
 		);
 	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), resolvedDest },
+			"Failed to create unpacked DICOM study artifacts (manifest/shortcuts)",
+		);
 		if (errorsCollector) {
 			errorsCollector.push(`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`);
 		}

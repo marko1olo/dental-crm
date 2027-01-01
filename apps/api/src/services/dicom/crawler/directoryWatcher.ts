@@ -651,8 +651,13 @@ export class HotFolderWatchController {
 		if (this.closed) return;
 
 		try {
-			if (!existsSync(targetPath)) return;
-			const st = await lstat(targetPath);
+			let st: Awaited<ReturnType<typeof lstat>>;
+			try {
+				st = await lstat(targetPath);
+			} catch (statErr: unknown) {
+				if (getErrCode(statErr) === "ENOENT") return;
+				throw statErr;
+			}
 			if (this.closed) return;
 			if (st.isSymbolicLink()) {
 				logger.warn({ targetPath }, "Rejected symlink in DICOM hot folder");

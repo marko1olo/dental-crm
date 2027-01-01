@@ -9,7 +9,7 @@ import {
 	type ImagingFilenameHints,
 } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
@@ -20,6 +20,7 @@ import {
 import { matchPatientForDicom } from "../../routes/imaging/patientFioBindingEngine.js";
 import { resolveClinicTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
 import { resolveUnmatchedImagingTaskInTx } from "../tasks/actionTaskMaterializer.js";
+import { classifyDicomModality } from "./dicomIngestMetadataParser.js";
 import {
 	formatStudyDimensions,
 	formatStudyVoxelSpacing,
@@ -615,7 +616,7 @@ export async function mirrorIntraoralXrayScan(
 		patientId: string | null;
 		visitId: string | null;
 		studyId: string;
-		relativeStoragePath: string;
+		relativeStoragePath: string | null;
 		fileSizeBytes: number;
 		toothCode: string | null;
 		metadata: DicomIngestMetadata;
@@ -637,24 +638,48 @@ export async function mirrorIntraoralXrayScan(
 		return null;
 	}
 
-	const [existingXray] = await executor
-		.select({ id: schema.xrayScans.id })
-		.from(schema.xrayScans)
-		.where(
-			and(
-				eq(schema.xrayScans.organizationId, organizationId),
-				or(
-					eq(schema.xrayScans.id, studyId),
-					and(
-						eq(schema.xrayScans.patientId, patientId),
-						eq(schema.xrayScans.originalFilename, `${metadata.sopInstanceUid}.dcm`),
-					),
+	const originalFilename = metadata.sopInstanceUid
+		? `${metadata.sopInstanceUid}.dcm`
+		: `${studyId}.dcm`;
+	const existingMatch = metadata.sopInstanceUid
+		? or(
+				eq(schema.xrayScans.id, studyId),
+				and(
+					eq(schema.xrayScans.patientId, patientId),
+					eq(schema.xrayScans.originalFilename, originalFilename),
 				),
-			),
-		)
+			)
+		: eq(schema.xrayScans.id, studyId);
+
+	const [existingXray] = await executor
+		.select({
+			id: schema.xrayScans.id,
+			patientId: schema.xrayScans.patientId,
+			visitId: schema.xrayScans.visitId,
+		})
+		.from(schema.xrayScans)
+		.where(and(eq(schema.xrayScans.organizationId, organizationId), existingMatch))
 		.limit(1);
 
 	if (existingXray) {
+		if (
+			existingXray.patientId !== patientId ||
+			(visitId !== null && existingXray.visitId !== visitId)
+		) {
+			await executor
+				.update(schema.xrayScans)
+				.set({
+					patientId,
+					...(visitId !== null ? { visitId } : {}),
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(schema.xrayScans.organizationId, organizationId),
+						eq(schema.xrayScans.id, existingXray.id),
+					),
+				);
+		}
 		return existingXray.id;
 	}
 
@@ -674,7 +699,7 @@ export async function mirrorIntraoralXrayScan(
 			storagePath: relativeStoragePath,
 			fileUrl: `/api/imaging/studies/${studyId}/file`,
 			fileSizeBytes: BigInt(Math.round(fileSizeBytes)),
-			originalFilename: `${metadata.sopInstanceUid}.dcm`,
+			originalFilename,
 			mimeType: "application/dicom",
 			status: "done",
 			kind: "periapical",
@@ -763,10 +788,120 @@ export async function rebindStudyToPatient(
 					eq(schema.imagingStudies.id, studyId),
 				),
 			)
-			.returning({ id: schema.imagingStudies.id });
+			.returning({
+				id: schema.imagingStudies.id,
+				visitId: schema.imagingStudies.visitId,
+				kind: schema.imagingStudies.kind,
+				modality: schema.imagingStudies.modality,
+				storagePath: schema.imagingStudies.storagePath,
+				fileSizeBytes: schema.imagingStudies.fileSizeBytes,
+				toothCode: schema.imagingStudies.toothCode,
+				title: schema.imagingStudies.title,
+				seriesDescription: schema.imagingStudies.seriesDescription,
+				studyInstanceUid: schema.imagingStudies.studyInstanceUid,
+				seriesInstanceUid: schema.imagingStudies.seriesInstanceUid,
+				studyDate: schema.imagingStudies.studyDate,
+				dicomPatientName: schema.imagingStudies.dicomPatientName,
+				dicomPatientId: schema.imagingStudies.dicomPatientId,
+				dicomBirthDate: schema.imagingStudies.dicomBirthDate,
+			});
 
 		if (!updatedStudy) {
 			throw new Error(`Исследование с ID ${studyId} не найдено в базе клиники.`);
+		}
+
+		// Зеркалирование прицельных RVG-снимков в xray_scans пациента (и обновление patientId при перепривязке)
+		const [firstInstance] = await tx
+			.select({
+				sopInstanceUid: schema.imagingInstances.dicomSopInstanceUid,
+				sopClassUid: schema.imagingInstances.sopClassUid,
+				storagePath: schema.imagingInstances.storagePath,
+				fileSizeBytes: schema.imagingInstances.fileSizeBytes,
+			})
+			.from(schema.imagingInstances)
+			.innerJoin(
+				schema.imagingSeries,
+				and(
+					eq(schema.imagingInstances.seriesId, schema.imagingSeries.id),
+					eq(schema.imagingSeries.organizationId, organizationId),
+				),
+			)
+			.where(
+				and(
+					eq(schema.imagingInstances.organizationId, organizationId),
+					eq(schema.imagingSeries.studyId, studyId),
+				),
+			)
+			.orderBy(asc(schema.imagingInstances.instanceNumber), asc(schema.imagingInstances.createdAt))
+			.limit(1);
+
+		const classifiedModality = classifyDicomModality(
+			updatedStudy.modality,
+			firstInstance?.sopClassUid ?? null,
+			updatedStudy.seriesDescription ?? updatedStudy.title,
+			null,
+			null,
+		);
+		const isIntraoralStudy =
+			classifiedModality === "intraoral" ||
+			(classifiedModality === "other" && updatedStudy.kind === "periapical");
+
+		if (isIntraoralStudy) {
+			const effectiveSizeBytes = Number(updatedStudy.fileSizeBytes ?? firstInstance?.fileSizeBytes ?? 0n);
+			await mirrorIntraoralXrayScan(
+				{
+					organizationId,
+					patientId: effectivePatientId,
+					visitId: updatedStudy.visitId ?? null,
+					studyId,
+					relativeStoragePath: updatedStudy.storagePath ?? firstInstance?.storagePath ?? null,
+					fileSizeBytes: Number.isFinite(effectiveSizeBytes) && effectiveSizeBytes >= 0 ? effectiveSizeBytes : 0,
+					toothCode: updatedStudy.toothCode ?? null,
+					metadata: {
+						patientFullName: updatedStudy.dicomPatientName ?? patient.fullName,
+						patientChartNumber: updatedStudy.dicomPatientId ?? null,
+						patientBirthDate: updatedStudy.dicomBirthDate ?? null,
+						patientSex: null,
+						studyDate: updatedStudy.studyDate ?? null,
+						studyTime: null,
+						studyInstanceUid: updatedStudy.studyInstanceUid ?? null,
+						seriesInstanceUid: updatedStudy.seriesInstanceUid ?? null,
+						sopInstanceUid: firstInstance?.sopInstanceUid ?? null,
+						sopClassUid: firstInstance?.sopClassUid ?? null,
+						studyDescription: null,
+						seriesDescription: updatedStudy.seriesDescription ?? null,
+						instanceNumber: 1,
+						manufacturer: null,
+						manufacturerModelName: null,
+						stationName: null,
+						institutionName: null,
+						kvp: null,
+						ma: null,
+						exposureTimeMs: null,
+						exposureInMas: null,
+						doseAreaProductDap: null,
+						ctdiVol: null,
+						estimatedEffectiveDoseMsv: null,
+						rows: null,
+						columns: null,
+						bitsAllocated: null,
+						bitsStored: null,
+						pixelSpacing: null,
+						sliceThickness: null,
+						sliceLocation: null,
+						spacingBetweenSlices: null,
+						windowCenter: null,
+						windowWidth: null,
+						rescaleIntercept: null,
+						rescaleSlope: null,
+						modalityRaw: updatedStudy.modality ?? "IO",
+						modalityKind: "intraoral",
+						suggestedStudyTitle: updatedStudy.title || "Прицельный снимок (визиограф)",
+						warnings: [],
+					},
+				},
+				tx,
+			);
 		}
 
 		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");

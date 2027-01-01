@@ -14,6 +14,7 @@ import {
 	COMMAND_C_FIND_RSP,
 	COMMAND_C_STORE_RSP,
 	PDU_A_ASSOCIATE_AC,
+	PDU_A_ASSOCIATE_RJ,
 	PDU_P_DATA_TF,
 	SOP_CLASS_MODALITY_WORKLIST_FIND,
 	STATUS_SUCCESS,
@@ -493,6 +494,28 @@ export function parseAssociateRqPdu(pdu: Buffer): AssociateNegotiationResult {
 	}
 
 	return { callingAe, calledAe, contexts };
+}
+
+/**
+ * Сборка PDU A-ASSOCIATE-RJ (0x03) по DICOM PS 3.8 §9.3.4 (ровно 10 байт).
+ * result: 1 = rejected-permanent, 2 = rejected-transient
+ * source: 1 = UL service-user, 2 = UL service-provider (ACSE), 3 = Presentation
+ * reason (при source=1): 1 = no-reason-given, 2 = app-context-not-supported, 3 = calling-AE-not-recognized, 7 = called-AE-not-recognized
+ */
+export function buildAssociateRjPdu(
+	result: 1 | 2 = 1,
+	source: 1 | 2 | 3 = 1,
+	reason = 3,
+): Buffer {
+	const pdu = Buffer.alloc(10);
+	pdu.writeUInt8(PDU_A_ASSOCIATE_RJ, 0);
+	pdu.writeUInt8(0x00, 1);
+	pdu.writeUInt32BE(4, 2);
+	pdu.writeUInt8(0x00, 6);
+	pdu.writeUInt8(result, 7);
+	pdu.writeUInt8(source, 8);
+	pdu.writeUInt8(reason, 9);
+	return pdu;
 }
 
 /**

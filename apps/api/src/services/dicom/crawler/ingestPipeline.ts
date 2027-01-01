@@ -3,10 +3,12 @@
  * связывания с пациентом, регистрации в БД и WebSocket-оповещения врача.
  */
 
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { and, eq, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import {
 	buildStudyFingerprint,
@@ -20,6 +22,36 @@ import { scanDicomSeriesFolder } from "../../../routes/imaging/dicomParsing.js";
 import { resolveOrAutoCreatePatientForDicom } from "../dicomPatientAutoBinder.js";
 import { inspectArchiveForDicom, unpackArchive } from "./archiveInspector.js";
 import type { CrawlerPipelineContext } from "./types.js";
+
+const logger = createApiLogger("dicomIngestPipeline");
+const inFlightArchiveUnpacks = new Map<string, Promise<void>>();
+
+async function promoteArchiveStagingDir(
+	stagingDir: string,
+	targetCacheDir: string,
+): Promise<{ finalPath: string; promoted: boolean }> {
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		try {
+			await rename(stagingDir, targetCacheDir);
+			return { finalPath: targetCacheDir, promoted: true };
+		} catch (err: unknown) {
+			const code =
+				typeof err === "object" && err !== null && "code" in err
+					? Reflect.get(err, "code")
+					: undefined;
+			if ((code === "EBUSY" || code === "EPERM") && attempt < 2) {
+				await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+				continue;
+			}
+			logger.warn(
+				{ err: safeLogError(err), stagingDir, targetCacheDir },
+				"Failed to promote DICOM staging dir to final cache dir; keeping staging dir as storagePath",
+			);
+			return { finalPath: stagingDir, promoted: false };
+		}
+	}
+	return { finalPath: stagingDir, promoted: false };
+}
 
 function parseSafeStudyCapturedAt(rawDate: string | null | undefined): {
 	capturedAt: Date;
@@ -86,6 +118,41 @@ export async function processArchiveCandidate(
 		return existingInRegistry;
 	}
 
+	const buildDuplicateRecord = (existingStoragePath: string | null | undefined): DicomCrawlerDiscoveredStudy => ({
+		studyInstanceUid: studyUid,
+		seriesInstanceUid: inspection.seriesInstanceUid,
+		sopInstanceUid: inspection.sopInstanceUid,
+		patientName: inspection.patientName ?? null,
+		patientId: inspection.patientId ?? null,
+		patientBirthDate: inspection.patientBirthDate ?? null,
+		studyDate: inspection.studyDate ?? null,
+		modality: inspection.modality ?? "CT",
+		sliceCount: inspection.sliceCount,
+		isArchive: true,
+		archivePath,
+		unpackedFolderPath: existingStoragePath ?? undefined,
+		fingerprint,
+		status: "duplicate_resolved",
+		dimensions: inspection.dimensions,
+		voxelSpacing: inspection.voxelSpacing,
+		fileSizeBytes: inspection.totalArchiveBytes,
+		discoveredAt: new Date().toISOString(),
+	});
+
+	// 1b. Координация внутри процесса: если архив с таким же UID уже распаковывается — ждём завершения и перепроверяем БД
+	const inflightKey = `${orgId}:${studyUid}`;
+	const activeUnpack = inFlightArchiveUnpacks.get(inflightKey);
+	if (activeUnpack) {
+		try {
+			await activeUnpack;
+		} catch (waitErr: unknown) {
+			logger.debug(
+				{ err: safeLogError(waitErr), studyUid },
+				"Prior concurrent DICOM archive unpack failed; retrying candidate",
+			);
+		}
+	}
+
 	// 2. ДЕДУПЛИКАЦИЯ и регистрация в PostgreSQL внутри tenant context
 	const existingDb = await withTenantReadCtx(orgId, async (tx) => {
 		const [row] = await tx
@@ -105,32 +172,14 @@ export async function processArchiveCandidate(
 	});
 	if (existingDb) {
 		context.incrementDuplicatesAvoided();
-		const discovered: DicomCrawlerDiscoveredStudy = {
-			studyInstanceUid: studyUid,
-			seriesInstanceUid: inspection.seriesInstanceUid,
-			sopInstanceUid: inspection.sopInstanceUid,
-			patientName: inspection.patientName ?? null,
-			patientId: inspection.patientId ?? null,
-			patientBirthDate: inspection.patientBirthDate ?? null,
-			studyDate: inspection.studyDate ?? null,
-			modality: inspection.modality ?? "CT",
-			sliceCount: inspection.sliceCount,
-			isArchive: true,
-			archivePath,
-			unpackedFolderPath: existingDb.storagePath ?? undefined,
-			fingerprint,
-			status: "duplicate_resolved",
-			dimensions: inspection.dimensions,
-			voxelSpacing: inspection.voxelSpacing,
-			fileSizeBytes: inspection.totalArchiveBytes,
-			discoveredAt: new Date().toISOString(),
-		};
+		const discovered = buildDuplicateRecord(existingDb.storagePath);
 		context.registeredStudies.set(studyUid, discovered);
 		context.fingerprintIndex.set(fingerprint, studyUid);
+		context.emitEvent("duplicateAvoided", { studyUid, archivePath });
 		return discovered;
 	}
 
-	// 3. АВТО-РАСПАКОВКА В КЭШ
+	// 3. АВТО-РАСПАКОВКА В ИЗОЛИРОВАННЫЙ STAGING-КАТАЛОГ (0 гонок между процессами, 0 FS I/O внутри PG TX)
 	const folderName = buildStudyStorageFolderName({
 		studyDate: inspection.studyDate,
 		patientName: inspection.patientName,
@@ -140,140 +189,74 @@ export async function processArchiveCandidate(
 	});
 	const targetCacheDir = path.join(context.config.cacheDir, folderName);
 
-	let unpackedPath: string | null = null;
-	if (context.config.autoUnpack) {
-		try {
-			const extracted = await unpackArchive(
-				archivePath,
-				targetCacheDir,
-				{
-					studyInstanceUid: studyUid,
-					seriesInstanceUid: inspection.seriesInstanceUid,
-					sopInstanceUid: inspection.sopInstanceUid,
-					patientFullName: inspection.patientName,
-					patientChartNumber: inspection.patientId,
-					patientBirthDate: inspection.patientBirthDate,
-					studyDate: inspection.studyDate,
-					modality: inspection.modality,
-					sliceCount: inspection.sliceCount,
-					dimensions: inspection.dimensions,
-					voxelSpacing: inspection.voxelSpacing,
-				},
-				{
-					onJunkSkipped: (bytes: number) => context.incrementJunkSkipped(bytes),
-				},
-				context.errors,
-			);
-			if (extracted.length > 0) {
-				unpackedPath = targetCacheDir;
-			}
-		} catch (err) {
-			context.errors.push(`Сбой распаковки архива ${archivePath}: ${String(err)}`);
-		}
-	}
-
-	// 4. Связывание с пациентом CRM и регистрация в БД в едином tenant context
-	const effectiveStoragePath = unpackedPath || archivePath;
-	const studyPatientLabel = inspection.patientName?.trim() ? ` ${inspection.patientName.trim()}` : "";
-	const baseTitle = inspection.sliceCount > 20
-		? `3D КЛКТ${studyPatientLabel} (${inspection.sliceCount} ср.)`
-		: `Рентген${studyPatientLabel}`;
-
-	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
-	const { capturedAt, dateOnlyIso } = parseSafeStudyCapturedAt(inspection.studyDate);
-	const filenameHints = extractImagingFilenameHints(archivePath, {
-		parentFolderName: path.basename(path.dirname(archivePath)),
-		referenceDate: capturedAt,
+	let releaseInflight: (() => void) | null = null;
+	const inflightPromise = new Promise<void>((resolve) => {
+		releaseInflight = resolve;
 	});
-	const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
-		const studyLockKey = `dente_imaging_study:${orgId}:${studyUid}`;
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
-		);
+	inFlightArchiveUnpacks.set(inflightKey, inflightPromise);
 
-		const [existingInTx] = await tx
-			.select({
-				id: schema.imagingStudies.id,
-				storagePath: schema.imagingStudies.storagePath,
-			})
-			.from(schema.imagingStudies)
-			.where(
-				and(
-					eq(schema.imagingStudies.organizationId, orgId),
-					eq(schema.imagingStudies.studyInstanceUid, studyUid),
-				),
-			)
-			.limit(1);
+	let stagingDir: string | null = null;
+	let keepStagingDir = false;
+	let unpackedPath: string | null = null;
+	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
 
-		if (existingInTx) {
-			return {
-				inserted: false as const,
-				existingStoragePath: existingInTx.storagePath,
-			};
+	try {
+		if (context.config.autoUnpack) {
+			try {
+				await mkdir(context.config.cacheDir, { recursive: true });
+				stagingDir = await mkdtemp(path.join(context.config.cacheDir, ".unpack-tmp-"));
+				const extracted = await unpackArchive(
+					archivePath,
+					stagingDir,
+					{
+						studyInstanceUid: studyUid,
+						seriesInstanceUid: inspection.seriesInstanceUid,
+						sopInstanceUid: inspection.sopInstanceUid,
+						patientFullName: inspection.patientName,
+						patientChartNumber: inspection.patientId,
+						patientBirthDate: inspection.patientBirthDate,
+						studyDate: inspection.studyDate,
+						modality: inspection.modality,
+						sliceCount: inspection.sliceCount,
+						dimensions: inspection.dimensions,
+						voxelSpacing: inspection.voxelSpacing,
+					},
+					{
+						onJunkSkipped: (bytes: number) => context.incrementJunkSkipped(bytes),
+					},
+					context.errors,
+				);
+				if (extracted.length > 0) {
+					unpackedPath = stagingDir;
+				}
+			} catch (err) {
+				context.errors.push(`Сбой распаковки архива ${archivePath}: ${String(err)}`);
+			}
 		}
 
-		const clinicTimeZone = dateOnlyIso
-			? await resolveClinicTimeZone(tx, orgId)
-			: "UTC";
-		const chairReferenceTime = resolveChairReferenceTime(
-			capturedAt,
-			dateOnlyIso,
-			clinicTimeZone,
-		);
+		// 4. Связывание с пациентом CRM и регистрация в БД в едином коротком tenant context
+		const effectiveStoragePath = unpackedPath || archivePath;
+		const studyPatientLabel = inspection.patientName?.trim() ? ` ${inspection.patientName.trim()}` : "";
+		const baseTitle = inspection.sliceCount > 20
+			? `3D КЛКТ${studyPatientLabel} (${inspection.sliceCount} ср.)`
+			: `Рентген${studyPatientLabel}`;
 
-		const binding = await resolveOrAutoCreatePatientForDicom(
-			orgId,
-			{
-				patientFullName: inspection.patientName ?? null,
-				patientChartNumber: inspection.patientId ?? null,
-				patientBirthDate: inspection.patientBirthDate ?? null,
-				filenameHints,
-				activeChairId: context.activeChairId ?? null,
-				capturedAt: chairReferenceTime,
-				autoCreateDraftIfNotFound: false,
-			},
-			tx,
-		);
+		const { capturedAt, dateOnlyIso } = parseSafeStudyCapturedAt(inspection.studyDate);
+		const filenameHints = extractImagingFilenameHints(archivePath, {
+			parentFolderName: path.basename(path.dirname(archivePath)),
+			referenceDate: capturedAt,
+		});
+		const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+			const studyLockKey = `dente_imaging_study:${orgId}:${studyUid}`;
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
+			);
 
-		const initialStudyStatus =
-			binding.bindingStatus === "unassigned" || binding.bindingStatus === "pending_review"
-				? "needs_review"
-				: "available";
-
-		const [insertedStudy] = await tx
-			.insert(schema.imagingStudies)
-			.values({
-				organizationId: orgId,
-				patientId: binding.patientId,
-				kind: inspection.sliceCount > 20 ? "cbct" : "periapical",
-				title: baseTitle,
-				toothCode: filenameHints.toothCode ?? null,
-				capturedAt,
-				sourceKind: "folder_watch",
-				sourceName: "Автодетект КТ-архивов DicomCrawler",
-				status: initialStudyStatus,
-				storagePath: effectiveStoragePath,
-				studyInstanceUid: studyUid,
-				seriesInstanceUid: inspection.seriesInstanceUid,
-				modality: inspection.modality,
-				studyDate: inspection.studyDate,
-				sliceCount: inspection.sliceCount,
-				dimensions: inspection.dimensions,
-				voxelSpacing: inspection.voxelSpacing,
-				fileSizeBytes: BigInt(Math.round(inspection.totalArchiveBytes)),
-				bindingStatus: binding.bindingStatus,
-				bindingConfidence: binding.bindingConfidence,
-				dicomPatientName: inspection.patientName,
-				dicomPatientId: inspection.patientId,
-				dicomBirthDate: inspection.patientBirthDate,
-				aiSummary: `Автодетект КТ: архив ${path.basename(archivePath)}. Сигнатура Part 10 DICM проверена. Распакован в локальный кэш: ${unpackedPath ? "Да" : "Нет"}.`,
-			})
-			.onConflictDoNothing()
-			.returning({ id: schema.imagingStudies.id });
-
-		if (!insertedStudy) {
-			const [winner] = await tx
-				.select({ storagePath: schema.imagingStudies.storagePath })
+			const [existingInTx] = await tx
+				.select({
+					id: schema.imagingStudies.id,
+					storagePath: schema.imagingStudies.storagePath,
+				})
 				.from(schema.imagingStudies)
 				.where(
 					and(
@@ -282,77 +265,180 @@ export async function processArchiveCandidate(
 					),
 				)
 				.limit(1);
-			return {
-				inserted: false as const,
-				existingStoragePath: winner?.storagePath ?? null,
+
+			if (existingInTx) {
+				return {
+					inserted: false as const,
+					existingStoragePath: existingInTx.storagePath,
+				};
+			}
+
+			const clinicTimeZone = dateOnlyIso
+				? await resolveClinicTimeZone(tx, orgId)
+				: "UTC";
+			const chairReferenceTime = resolveChairReferenceTime(
+				capturedAt,
+				dateOnlyIso,
+				clinicTimeZone,
+			);
+
+			const binding = await resolveOrAutoCreatePatientForDicom(
+				orgId,
+				{
+					patientFullName: inspection.patientName ?? null,
+					patientChartNumber: inspection.patientId ?? null,
+					patientBirthDate: inspection.patientBirthDate ?? null,
+					filenameHints,
+					activeChairId: context.activeChairId ?? null,
+					capturedAt: chairReferenceTime,
+					autoCreateDraftIfNotFound: false,
+				},
+				tx,
+			);
+
+			const initialStudyStatus =
+				binding.bindingStatus === "unassigned" || binding.bindingStatus === "pending_review"
+					? "needs_review"
+					: "available";
+
+			const [insertedStudy] = await tx
+				.insert(schema.imagingStudies)
+				.values({
+					organizationId: orgId,
+					patientId: binding.patientId,
+					kind: inspection.sliceCount > 20 ? "cbct" : "periapical",
+					title: baseTitle,
+					toothCode: filenameHints.toothCode ?? null,
+					capturedAt,
+					sourceKind: "folder_watch",
+					sourceName: "Автодетект КТ-архивов DicomCrawler",
+					status: initialStudyStatus,
+					storagePath: effectiveStoragePath,
+					studyInstanceUid: studyUid,
+					seriesInstanceUid: inspection.seriesInstanceUid,
+					modality: inspection.modality,
+					studyDate: inspection.studyDate,
+					sliceCount: inspection.sliceCount,
+					dimensions: inspection.dimensions,
+					voxelSpacing: inspection.voxelSpacing,
+					fileSizeBytes: BigInt(Math.round(inspection.totalArchiveBytes)),
+					bindingStatus: binding.bindingStatus,
+					bindingConfidence: binding.bindingConfidence,
+					dicomPatientName: inspection.patientName,
+					dicomPatientId: inspection.patientId,
+					dicomBirthDate: inspection.patientBirthDate,
+					aiSummary: `Автодетект КТ: архив ${path.basename(archivePath)}. Сигнатура Part 10 DICM проверена. Распакован в локальный кэш: ${unpackedPath ? "Да" : "Нет"}.`,
+				})
+				.onConflictDoNothing()
+				.returning({ id: schema.imagingStudies.id });
+
+			if (!insertedStudy) {
+				const [winner] = await tx
+					.select({ storagePath: schema.imagingStudies.storagePath })
+					.from(schema.imagingStudies)
+					.where(
+						and(
+							eq(schema.imagingStudies.organizationId, orgId),
+							eq(schema.imagingStudies.studyInstanceUid, studyUid),
+						),
+					)
+					.limit(1);
+				return {
+					inserted: false as const,
+					existingStoragePath: winner?.storagePath ?? null,
+				};
+			}
+
+			const createdRecord: DicomCrawlerDiscoveredStudy = {
+				studyInstanceUid: studyUid,
+				seriesInstanceUid: inspection.seriesInstanceUid,
+				sopInstanceUid: inspection.sopInstanceUid,
+				patientName: binding.patientFullName ?? inspection.patientName ?? null,
+				patientId: binding.patientId,
+				patientBirthDate: inspection.patientBirthDate ?? null,
+				studyDate: inspection.studyDate ?? null,
+				modality: inspection.modality ?? "CT",
+				sliceCount: inspection.sliceCount,
+				isArchive: true,
+				archivePath,
+				unpackedFolderPath: unpackedPath || undefined,
+				fingerprint,
+				status: unpackedPath ? "unpacked" : "registered",
+				dimensions: inspection.dimensions,
+				voxelSpacing: inspection.voxelSpacing,
+				fileSizeBytes: inspection.totalArchiveBytes,
+				discoveredAt: new Date().toISOString(),
 			};
-		}
 
-		const createdRecord: DicomCrawlerDiscoveredStudy = {
-			studyInstanceUid: studyUid,
-			seriesInstanceUid: inspection.seriesInstanceUid,
-			sopInstanceUid: inspection.sopInstanceUid,
-			patientName: binding.patientFullName ?? inspection.patientName ?? null,
-			patientId: binding.patientId,
-			patientBirthDate: inspection.patientBirthDate ?? null,
-			studyDate: inspection.studyDate ?? null,
-			modality: inspection.modality ?? "CT",
-			sliceCount: inspection.sliceCount,
-			isArchive: true,
-			archivePath,
-			unpackedFolderPath: unpackedPath || undefined,
-			fingerprint,
-			status: unpackedPath ? "unpacked" : "registered",
-			dimensions: inspection.dimensions,
-			voxelSpacing: inspection.voxelSpacing,
-			fileSizeBytes: inspection.totalArchiveBytes,
-			discoveredAt: new Date().toISOString(),
-		};
-
-		onTenantTxCommit(() => {
-			wsBroker.broadcastToOrganization(orgId, {
-				type: "DICOM_CRAWLER_STUDY_DISCOVERED",
-				payload: createdRecord,
-			});
-			context.emitEvent("studyDiscovered", createdRecord);
+			return { inserted: true as const, studyId: insertedStudy.id, record: createdRecord };
 		});
 
-		return { inserted: true as const, record: createdRecord };
-	});
+		if (!txOutcome.inserted) {
+			context.incrementDuplicatesAvoided();
+			const duplicateRecord = buildDuplicateRecord(txOutcome.existingStoragePath);
+			context.registeredStudies.set(studyUid, duplicateRecord);
+			context.fingerprintIndex.set(fingerprint, studyUid);
+			context.emitEvent("duplicateAvoided", { studyUid, archivePath });
+			return duplicateRecord;
+		}
 
-	if (!txOutcome.inserted) {
-		context.incrementDuplicatesAvoided();
-		const duplicateRecord: DicomCrawlerDiscoveredStudy = {
-			studyInstanceUid: studyUid,
-			seriesInstanceUid: inspection.seriesInstanceUid,
-			sopInstanceUid: inspection.sopInstanceUid,
-			patientName: inspection.patientName ?? null,
-			patientId: inspection.patientId ?? null,
-			patientBirthDate: inspection.patientBirthDate ?? null,
-			studyDate: inspection.studyDate ?? null,
-			modality: inspection.modality ?? "CT",
-			sliceCount: inspection.sliceCount,
-			isArchive: true,
-			archivePath,
-			unpackedFolderPath: txOutcome.existingStoragePath ?? unpackedPath ?? undefined,
-			fingerprint,
-			status: "duplicate_resolved",
-			dimensions: inspection.dimensions,
-			voxelSpacing: inspection.voxelSpacing,
-			fileSizeBytes: inspection.totalArchiveBytes,
-			discoveredAt: new Date().toISOString(),
+		// Победитель транзакции атомарно переносит stagingDir в targetCacheDir (вне PG TX)
+		let finalUnpackedPath = unpackedPath;
+		if (stagingDir && unpackedPath) {
+			const promoteRes = await promoteArchiveStagingDir(stagingDir, targetCacheDir);
+			keepStagingDir = true;
+			finalUnpackedPath = promoteRes.finalPath;
+			if (promoteRes.promoted) {
+				try {
+					await withTenantWriteCtx(orgId, async (tx) => {
+						await tx
+							.update(schema.imagingStudies)
+							.set({ storagePath: targetCacheDir })
+							.where(
+								and(
+									eq(schema.imagingStudies.organizationId, orgId),
+									eq(schema.imagingStudies.id, txOutcome.studyId),
+								),
+							);
+					});
+				} catch (updateErr: unknown) {
+					logger.error(
+						{ err: safeLogError(updateErr), studyId: txOutcome.studyId, targetCacheDir },
+						"Failed to update imaging_studies.storage_path after promoting staging dir",
+					);
+				}
+			}
+		}
+
+		studyRecord = {
+			...txOutcome.record,
+			unpackedFolderPath: finalUnpackedPath || undefined,
 		};
-		context.registeredStudies.set(studyUid, duplicateRecord);
+
+		// События отправляются строго после успешного COMMIT и переноса каталога
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "DICOM_CRAWLER_STUDY_DISCOVERED",
+			payload: studyRecord,
+		});
+		context.emitEvent("studyDiscovered", studyRecord);
+		context.registeredStudies.set(studyUid, studyRecord);
 		context.fingerprintIndex.set(fingerprint, studyUid);
-		context.emitEvent("duplicateAvoided", { studyUid, archivePath });
-		return duplicateRecord;
+
+		return studyRecord;
+	} finally {
+		if (stagingDir && !keepStagingDir) {
+			await rm(stagingDir, { recursive: true, force: true }).catch((rmErr: unknown) => {
+				logger.warn(
+					{ err: safeLogError(rmErr), stagingDir },
+					"Failed to remove unused DICOM archive staging dir",
+				);
+			});
+		}
+		if (inFlightArchiveUnpacks.get(inflightKey) === inflightPromise) {
+			inFlightArchiveUnpacks.delete(inflightKey);
+		}
+		releaseInflight?.();
 	}
-
-	studyRecord = txOutcome.record;
-	context.registeredStudies.set(studyUid, studyRecord);
-	context.fingerprintIndex.set(fingerprint, studyUid);
-
-	return studyRecord;
 }
 
 /**

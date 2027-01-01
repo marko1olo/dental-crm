@@ -47,6 +47,7 @@ import {
 	COMMAND_C_FIND_RQ,
 	COMMAND_C_STORE_RQ,
 	PDU_A_ASSOCIATE_AC,
+	PDU_A_ASSOCIATE_RJ,
 	PDU_A_ASSOCIATE_RQ,
 	PDU_A_RELEASE_RQ,
 	PDU_P_DATA_TF,
@@ -588,38 +589,38 @@ describe("Batch421 P0: studyIngestCore Race/Symlink/Preview & scpServerEngine Se
 		};
 
 		try {
-			// (a) Unauthorized Calling AE blocked on BOTH C-FIND and C-STORE
-			await runSession("ROGUE_AE", async (socket, rx) => {
-				const findCmd = buildDimseCommand([
-					createDimseElement(0x0000, 0x0002, encodeDicomUid(SOP_CLASS_MODALITY_WORKLIST_FIND)),
-					createDimseUsElement(0x0000, 0x0100, COMMAND_C_FIND_RQ),
-					createDimseUsElement(0x0000, 0x0110, 1),
-					createDimseUsElement(0x0000, 0x0700, 0),
-					createDimseUsElement(0x0000, 0x0800, 0x0000),
-				]);
-				socket.write(wrapDimseInPDataTf(1, findCmd, true));
-				socket.write(wrapDimseInPDataTf(1, createDimseElement(0x0010, 0x0010, Buffer.alloc(0)), false));
-				const findRsp = await readNextPdu(socket, rx);
-				assert.equal(extractDimseStatusFromPData(findRsp), STATUS_PROCESSING_FAILURE);
-
-				const sample = buildSyntheticDicom({
-					studyUid: "1.2.826.0.1.3680043.421.401",
-					seriesUid: "1.2.826.0.1.3680043.421.401.1",
-					sopUid: "1.2.826.0.1.3680043.421.401.1.1",
-				});
-				const storeCmd = buildDimseCommand([
-					createDimseElement(0x0000, 0x0002, encodeDicomUid(SOP_CLASS_CT_IMAGE_STORAGE)),
-					createDimseUsElement(0x0000, 0x0100, COMMAND_C_STORE_RQ),
-					createDimseUsElement(0x0000, 0x0110, 2),
-					createDimseUsElement(0x0000, 0x0700, 0),
-					createDimseUsElement(0x0000, 0x0800, 0x0000),
-					createDimseElement(0x0000, 0x1000, encodeDicomUid("1.2.826.0.1.3680043.421.401.1.1")),
-				]);
-				socket.write(wrapDimseInPDataTf(3, storeCmd, true));
-				socket.write(wrapDimseInPDataTf(3, sample, false));
-				const storeRsp = await readNextPdu(socket, rx);
-				assert.equal(extractDimseStatusFromPData(storeRsp), STATUS_PROCESSING_FAILURE);
-			});
+			// (a) Unauthorized Calling AE MUST be rejected at A-ASSOCIATE-RQ with A-ASSOCIATE-RJ (before C-ECHO/C-FIND/C-STORE)
+			{
+				const rogueSock = net.connect({ port: addr.port, host: "127.0.0.1" });
+				const rogueRx = { buf: Buffer.alloc(0) };
+				try {
+					await new Promise<void>((resolve, reject) => {
+						rogueSock.once("connect", resolve);
+						rogueSock.once("error", reject);
+					});
+					rogueSock.write(
+						buildAssociateRq("DENTE_B421_SCP", "ROGUE_AE", [
+							{
+								id: 1,
+								abstractSyntax: SOP_CLASS_MODALITY_WORKLIST_FIND,
+								ts: TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
+							},
+							{
+								id: 3,
+								abstractSyntax: SOP_CLASS_CT_IMAGE_STORAGE,
+								ts: TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN,
+							},
+						]),
+					);
+					const rj = await readNextPdu(rogueSock, rogueRx);
+					assert.equal(rj[0], PDU_A_ASSOCIATE_RJ, "Unauthorized Calling AE must get A-ASSOCIATE-RJ");
+					assert.equal(rj[7], 1, "A-ASSOCIATE-RJ result must be rejected-permanent");
+					assert.equal(rj[8], 1, "A-ASSOCIATE-RJ source must be UL service-user");
+					assert.equal(rj[9], 3, "A-ASSOCIATE-RJ reason must be calling-AE-title-not-recognized");
+				} finally {
+					rogueSock.destroy();
+				}
+			}
 
 			// (b) Missing AffectedSOPInstanceUID fails closed (no generated.sop.*)
 			await runSession("TRUSTED_AE", async (socket, rx) => {
@@ -655,7 +656,7 @@ describe("Batch421 P0: studyIngestCore Race/Symlink/Preview & scpServerEngine Se
 			});
 
 			assert.equal(server.getStats().totalCStoresSuccess, 0);
-			assert.equal(server.getStats().totalCStoresFailed, 2);
+			assert.equal(server.getStats().totalCStoresFailed, 1);
 
 			// Ensure zero rows created for rejected C-STOREs
 			const rejectedRows = await withTenantReadCtx(ORG_ID, async (tx) =>

@@ -16,6 +16,7 @@ export {
 
 export {
 	buildAssociateAcPdu,
+	buildAssociateRjPdu,
 	buildCEchoRspPdu,
 	buildCStoreRspPdu,
 	buildDimseCommand,

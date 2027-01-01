@@ -250,6 +250,7 @@ export async function unpackNonZipArchive(
 	const options = buildDicomArchiveOptions((bytes) => statsCollector?.onJunkSkipped?.(bytes));
 	const resolvedDest = path.resolve(destinationDir);
 	const extractedDicomPaths: string[] = [];
+	let extractedFiles: Array<{ filePath: string; entryName: string }> = [];
 
 	try {
 		const listing = await listArchiveEntries(archivePath, formatId, options);
@@ -258,7 +259,7 @@ export async function unpackNonZipArchive(
 		}
 		if (listing.entries.length === 0) return [];
 
-		const extractedFiles = await extractArchiveEntriesToDir(
+		extractedFiles = await extractArchiveEntriesToDir(
 			archivePath,
 			formatId,
 			listing.entries.map((entry) => entry.entryName),
@@ -295,6 +296,26 @@ export async function unpackNonZipArchive(
 			}
 		}
 	} catch (err: unknown) {
+		const partialFiles = new Set<string>([
+			...extractedDicomPaths.splice(0),
+			...extractedFiles.map((item) => item.filePath),
+		]);
+		await Promise.all(
+			Array.from(partialFiles).map((partialPath) =>
+				unlink(partialPath).catch((unlinkErr: unknown) => {
+					const code =
+						typeof unlinkErr === "object" && unlinkErr !== null && "code" in unlinkErr
+							? Reflect.get(unlinkErr, "code")
+							: undefined;
+					if (code !== "ENOENT") {
+						logger.debug(
+							{ err: safeLogError(unlinkErr), partialPath },
+							"Partial non-ZIP extract cleanup skipped",
+						);
+					}
+				}),
+			),
+		);
 		const msg = err instanceof ArchiveSecurityError ? err.message : String(err);
 		errorsCollector?.push(`Ошибка распаковки архива ${archivePath}: ${msg}`);
 		logger.warn({ err: safeLogError(err), archivePath, formatId }, "Non-ZIP DICOM archive unpack aborted");

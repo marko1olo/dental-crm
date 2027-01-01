@@ -12,9 +12,16 @@
  * - При повреждённом/не-Part10/сжатом заголовке бросает {@link DicomAnonymizerError} (fail-closed).
  */
 
-import { createHash } from "node:crypto";
-import { open, stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { open, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { decodeDicomTextBytes } from "../../routes/imaging/dicomParsingModules/dicomTagCoreReader.js";
+import { encodeIso88595Buffer } from "../dicom/dicomAeRoutesService.js";
+
+const logger = createApiLogger("dicomAnonymizer");
+
+type DicomTextEncoding = "ascii" | "latin1" | "iso-8859-5" | "utf8";
 
 const DICOM_PREAMBLE_BYTES = 128;
 const DICOM_MAGIC = "DICM";
@@ -171,16 +178,45 @@ function isAsciiUppercaseLetter(byte: number): boolean {
 	return byte >= 0x41 && byte <= 0x5a;
 }
 
-function cleanTextValue(rawBuf: Buffer, isUtf8: boolean): string | null {
-	const text = rawBuf
-		.toString(isUtf8 ? "utf8" : "latin1")
-		.replace(/\0/g, "")
-		.trim();
+function detectDicomTextEncoding(rawCharset: string): DicomTextEncoding {
+	const tokens = rawCharset
+		.split("\\")
+		.map((part) =>
+			part
+				.replace(/\0/g, "")
+				.trim()
+				.toUpperCase()
+				.replace("ISO 2022 IR", "ISO_IR")
+				.replace(/\s+/g, " "),
+		)
+		.filter(Boolean);
+	for (const token of tokens) {
+		if (token === "ISO_IR 192" || token === "UTF-8" || token === "UTF8") {
+			return "utf8";
+		}
+		if (token === "ISO_IR 144" || token === "ISO-8859-5") {
+			return "iso-8859-5";
+		}
+		if (token === "ISO_IR 100" || token === "LATIN1" || token === "LATIN-1") {
+			return "latin1";
+		}
+	}
+	return "latin1";
+}
+
+function cleanTextValue(rawBuf: Buffer, encoding: DicomTextEncoding): string | null {
+	const decoded =
+		encoding === "utf8"
+			? rawBuf.toString("utf8")
+			: encoding === "iso-8859-5"
+				? decodeDicomTextBytes(rawBuf, "ISO_IR 144")
+				: rawBuf.toString("latin1");
+	const text = decoded.replace(/\0/g, "").trim();
 	return text.length > 0 ? text : null;
 }
 
 function parseNumberList(rawBuf: Buffer): number[] | null {
-	const text = cleanTextValue(rawBuf, false);
+	const text = cleanTextValue(rawBuf, "latin1");
 	if (!text) return null;
 	const parts = text
 		.split("\\")
@@ -192,7 +228,7 @@ function parseNumberList(rawBuf: Buffer): number[] | null {
 }
 
 function parseSingleNumber(rawBuf: Buffer): number | null {
-	const text = cleanTextValue(rawBuf, false);
+	const text = cleanTextValue(rawBuf, "latin1");
 	if (!text) return null;
 	const first = text.split("\\")[0]?.trim();
 	if (!first) return null;
@@ -210,19 +246,20 @@ function readUInt32(buf: Buffer, offset: number, bigEndian: boolean): number {
 
 /**
  * Записывает строку строго в `[offset, offset + length)` с заполнением остатка пробелами `0x20`.
- * Для `ISO_IR 192` (`UTF-8`) никогда не разрезает многобайтовый символ пополам.
+ * Поддерживает `ISO_IR 192` (`UTF-8` без разрыва многобайтовых символов), `ISO_IR 144` (кириллица)
+ * и `ISO_IR 100` (`latin1`).
  */
 function writeInPlaceFixedWidth(
 	targetBuf: Buffer,
 	offset: number,
 	length: number,
 	text: string,
-	isUtf8: boolean,
+	encoding: DicomTextEncoding,
 ): void {
 	if (length <= 0) return;
 
 	let encoded: Buffer;
-	if (isUtf8) {
+	if (encoding === "utf8") {
 		const rawUtf8 = Buffer.from(text, "utf8");
 		if (rawUtf8.length <= length) {
 			encoded = rawUtf8;
@@ -233,6 +270,9 @@ function writeInPlaceFixedWidth(
 			}
 			encoded = rawUtf8.subarray(0, cut);
 		}
+	} else if (encoding === "iso-8859-5") {
+		const rawIso5 = encodeIso88595Buffer(text);
+		encoded = rawIso5.subarray(0, Math.min(rawIso5.length, length));
 	} else {
 		const rawLatin = Buffer.from(text, "latin1");
 		encoded = rawLatin.subarray(0, Math.min(rawLatin.length, length));
@@ -446,7 +486,7 @@ function findPixelDataOffsetInPrefix(
 		}
 
 		if (containerEndOffsets.length === 0 && tagHex === "00020010") {
-			const tsUid = cleanTextValue(buffer.subarray(valueOffset, valueOffset + valueLength), false);
+			const tsUid = cleanTextValue(buffer.subarray(valueOffset, valueOffset + valueLength), "latin1");
 			if (tsUid === "1.2.840.10008.1.2") {
 				explicitVr = false;
 				bigEndian = false;
@@ -509,7 +549,7 @@ export function anonymizeDicomBufferDetailed(
 	let explicitVr = true;
 	let bigEndian = false;
 	let transferSyntaxUid: string | null = null;
-	let isUtf8 = false;
+	let textEncoding: DicomTextEncoding = "latin1";
 	const containerEndOffsets: number[] = [];
 
 	const strippedTags: string[] = [];
@@ -665,7 +705,7 @@ export function anonymizeDicomBufferDetailed(
 		// Чтение системных тегов и геометрии верхнего уровня
 		if (containerEndOffsets.length === 0) {
 			if (tagHex === "00020010") {
-				transferSyntaxUid = cleanTextValue(valBuf, false);
+				transferSyntaxUid = cleanTextValue(valBuf, "latin1");
 				if (transferSyntaxUid === "1.2.840.10008.1.2") {
 					explicitVr = false;
 					bigEndian = false;
@@ -683,12 +723,12 @@ export function anonymizeDicomBufferDetailed(
 					bigEndian = false;
 				}
 			} else if (tagHex === "00080005") {
-				const charset = cleanTextValue(valBuf, false) ?? "";
-				isUtf8 = charset.includes("ISO_IR 192");
+				const charset = cleanTextValue(valBuf, "latin1") ?? "";
+				textEncoding = detectDicomTextEncoding(charset);
 			} else if (tagHex === "00080060") {
-				modality = cleanTextValue(valBuf, isUtf8);
+				modality = cleanTextValue(valBuf, textEncoding);
 			} else if (tagHex === "00080070") {
-				manufacturer = cleanTextValue(valBuf, isUtf8);
+				manufacturer = cleanTextValue(valBuf, textEncoding);
 			} else if (tagHex === "00180050") {
 				sliceThickness = parseSingleNumber(valBuf);
 			} else if (tagHex === "00180060") {
@@ -716,7 +756,7 @@ export function anonymizeDicomBufferDetailed(
 					pixelSpacing = [nums[0], nums[1]];
 				}
 			} else if (tagHex === "00280301") {
-				burnedInAnnotationValue = cleanTextValue(valBuf, false)?.toUpperCase() ?? null;
+				burnedInAnnotationValue = cleanTextValue(valBuf, "latin1")?.toUpperCase() ?? null;
 			} else if (tagHex === "00281052") {
 				rescaleIntercept = parseSingleNumber(valBuf);
 			} else if (tagHex === "00281053") {
@@ -732,11 +772,11 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					replacementName,
-					isUtf8,
+					textEncoding,
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (tagHex === "00100020") {
-				const originalPatId = cleanTextValue(valBuf, isUtf8) ?? "";
+				const originalPatId = cleanTextValue(valBuf, textEncoding) ?? "";
 				const nextPatientId =
 					options.patientId && options.patientId.trim().length > 0
 						? options.patientId.trim()
@@ -746,7 +786,7 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					nextPatientId,
-					isUtf8,
+					textEncoding,
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (tagHex === "00100030") {
@@ -757,7 +797,7 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					replacementBirth,
-					false,
+					"ascii",
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (
@@ -774,7 +814,7 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					replacementDate,
-					false,
+					"ascii",
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (
@@ -791,7 +831,7 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					replacementTime,
-					false,
+					"ascii",
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (tagHex === "00080080" && options.institutionName?.trim()) {
@@ -800,7 +840,7 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					options.institutionName.trim(),
-					isUtf8,
+					textEncoding,
 				);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (BLANK_PHI_TAGS.has(tagHex)) {
@@ -915,7 +955,28 @@ export async function anonymizeDicomSliceFile(
 	}
 
 	const anonymized = anonymizeDicomBufferDetailed(rawBuffer, options);
-	await writeFile(resolvedOutput, anonymized.buffer);
+	const tmpOutput = path.join(
+		path.dirname(resolvedOutput),
+		`.${path.basename(resolvedOutput)}.${process.pid}.${randomUUID()}.tmp`,
+	);
+	try {
+		await writeFile(tmpOutput, anonymized.buffer, { flag: "wx" });
+		await rename(tmpOutput, resolvedOutput);
+	} catch (writeErr: unknown) {
+		await unlink(tmpOutput).catch((unlinkErr: unknown) => {
+			const code =
+				typeof unlinkErr === "object" && unlinkErr !== null && "code" in unlinkErr
+					? unlinkErr.code
+					: undefined;
+			if (code !== "ENOENT") {
+				logger.warn(
+					{ err: safeLogError(unlinkErr), tmpOutput },
+					"Failed to remove temporary anonymized DICOM file",
+				);
+			}
+		});
+		throw writeErr;
+	}
 	return anonymized;
 }
 
