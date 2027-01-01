@@ -744,7 +744,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			diagnosisIcd10: "K04.0",
 		});
 		assert.ok(draft043.draftKey.includes("pat-offline-1"));
-		assert.equal(draft043.entityType, "DIARY_043_DRAFT");
+		assert.equal(draft043.entityType, "RECORD_DIARY_DRAFT");
 
 		const loaded043 = await loadForm043Draft("pat-offline-1");
 		assert.ok(loaded043);
@@ -755,7 +755,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			diaryData: { diagnosisIcd10: "K04.0", status: "completed" },
 		});
 		assert.ok(mut043.mutationId);
-		assert.equal(mut043.entityType, "DIARY_043_DRAFT");
+		assert.equal(mut043.entityType, "RECORD_DIARY_DRAFT");
 		assert.equal(mut043.status, "pending");
 
 		// 2. Prescription (107-1/у) Draft & Mutation

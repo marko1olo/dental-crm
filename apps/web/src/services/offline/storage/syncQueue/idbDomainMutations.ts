@@ -12,7 +12,7 @@ import type {
 
 export async function enqueueCard043Mutation(input: Card043MutationInput): Promise<OfflineMutation<Record<string, unknown>>> {
 	return enqueueOfflineMutation<Record<string, unknown>>({
-		entityType: "DIARY_043_DRAFT", entityId: input.patientId, action: input.action || "update",
+		entityType: "RECORD_DIARY_DRAFT", entityId: input.patientId, action: input.action || "update",
 		payload: input.diaryData, organizationId: input.organizationId, authorUserId: input.authorUserId,
 	});
 }

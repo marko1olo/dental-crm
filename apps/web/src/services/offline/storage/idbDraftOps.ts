@@ -26,11 +26,12 @@ import {
 	registerOfflineMemoryResetter,
 	setBoundedInMemoryMap,
 } from "./idbMemory";
-import type {
-	MutationEntityType,
-	OfflineDraft,
-	SaveOfflineDraftOptions,
-} from "./types";
+import {
+	matchesOfflineEntityTypeFilter,
+	type MutationEntityType,
+	type OfflineDraft,
+} from "../types";
+import type { SaveOfflineDraftOptions } from "./types";
 
 interface PendingDraftFlush {
 	draft: OfflineDraft<unknown>;
@@ -431,7 +432,7 @@ export async function listOfflineDrafts(filter?: {
 
 		return drafts
 			.filter((d) => {
-				if (filter?.entityType && d.entityType !== filter.entityType) return false;
+				if (!matchesOfflineEntityTypeFilter(d.entityType, filter?.entityType)) return false;
 				if (filter?.organizationId) {
 					const draftOrg = typeof d.organizationId === "string" ? d.organizationId.trim() : "";
 					if (!draftOrg || draftOrg !== filter.organizationId.trim()) return false;
@@ -460,7 +461,7 @@ export async function listOfflineDrafts(filter?: {
 		}
 		return list
 			.filter((d) => {
-				if (filter?.entityType && d.entityType !== filter.entityType) return false;
+				if (!matchesOfflineEntityTypeFilter(d.entityType, filter?.entityType)) return false;
 				if (filter?.organizationId) {
 					const draftOrg = typeof d.organizationId === "string" ? d.organizationId.trim() : "";
 					if (!draftOrg || draftOrg !== filter.organizationId.trim()) return false;
@@ -486,7 +487,7 @@ export async function saveVisitDraft<T = unknown>(
 ): Promise<OfflineDraft<T>> {
 	const orgScope = resolveActiveOfflineOrgScope(organizationId);
 	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
-	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", visitId, data, orgScope, options);
+	return saveOfflineDraft<T>(key, "RECORD_DIARY_DRAFT", visitId, data, orgScope, options);
 }
 
 /**
@@ -502,7 +503,7 @@ export function saveVisitDraftDebounced<T = unknown>(
 	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
 	return saveOfflineDraftDebounced<T>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		visitId,
 		data,
 		orgScope,
@@ -538,7 +539,7 @@ export async function saveForm043Draft<T = unknown>(
 ): Promise<OfflineDraft<T>> {
 	const orgScope = resolveActiveOfflineOrgScope(organizationId);
 	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
-	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", patientId, data, orgScope, options);
+	return saveOfflineDraft<T>(key, "RECORD_DIARY_DRAFT", patientId, data, orgScope, options);
 }
 
 /**
@@ -554,7 +555,7 @@ export function saveForm043DraftDebounced<T = unknown>(
 	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
 	return saveOfflineDraftDebounced<T>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		patientId,
 		data,
 		orgScope,

@@ -3,15 +3,12 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	DEFAULT_SCHEDULE_DRAFT,
 	STARTER_15_ESSENTIAL_DENTAL_SERVICES,
-	generateUuidV7,
 	type ClinicPublicLookupResponse,
 	type OnboardingV2CompleteBody,
 } from "@dental/shared";
 import { CLINIC_MATERIAL_STACK_SETTING_KEY } from "@dental/shared/settings";
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -168,6 +165,7 @@ export function buildClinicLaunchCompletePayload(params: {
 	readonly scaleMode: LaunchScaleMode;
 	readonly profile: WizardProfileDraft;
 	readonly chairs: readonly WizardChairDraft[];
+	readonly schedule?: WizardScheduleDraft | undefined;
 	readonly services: readonly WizardEditableService[];
 	readonly staff: readonly WizardStaffInviteDraft[];
 	readonly fallbackClinicName?: string | undefined;
@@ -203,6 +201,7 @@ export function buildClinicLaunchCompletePayload(params: {
 			name: c.name.trim() || "Кабинет 1",
 			...(c.roomNumber.trim() ? { roomNumber: c.roomNumber.trim() } : {}),
 		})),
+		...(params.schedule ? { schedule: buildClinicLaunchSchedulePayload(params.schedule) } : {}),
 		selectedServices: selectedServicesList,
 		staff: params.staff.map((member) => ({
 			fullName: member.fullName,
@@ -462,6 +461,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			scaleMode: effectiveMode,
 			profile,
 			chairs,
+			schedule,
 			services,
 			staff,
 		});
@@ -535,48 +535,9 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 				defaultVisitMinutes: String(schedule.defaultVisitMinutes),
 			}));
 
-			// packages/shared/dist/settings/onboardingContracts.js uses .strict() without `schedule`.
-			// Persist schedule via existing POST /api/onboarding/complete endpoint with resolved mode & chairs.
-			const schedulePayload = buildClinicLaunchSchedulePayload(schedule);
-			try {
-				const schedRes = await fetch("/api/onboarding/complete", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						preset: result.mode,
-						chairs: payload.chairs.map((c) => ({ name: c.name })),
-						schedule: schedulePayload,
-					}),
-				});
-				if (!schedRes.ok) {
-					const schedMsg = await readApiErrorMessage(schedRes, "Не удалось сохранить график работы клиники.");
-					clientLogger.warn("[ClinicLaunchWizard] Schedule persistence failed after onboarding v2", {
-						status: schedRes.status,
-						message: schedMsg,
-					});
-					showToast(
-						"Клиника запущена, но график работы не сохранился. Проверьте часы работы в Настройках.",
-						"warning",
-						6000,
-					);
-				} else {
-					await queryClient.invalidateQueries({
-						queryKey: clinicQueryKeys.settings.all(resolveActiveClinicQueryOrgId()),
-					});
-				}
-			} catch (schedErr: unknown) {
-				clientLogger.warn("[ClinicLaunchWizard] Network error persisting schedule after onboarding v2", schedErr, {
-					module: "ClinicLaunchWizard",
-				});
-				showToast(
-					"Клиника запущена, но график работы не сохранился. Проверьте часы работы в Настройках.",
-					"warning",
-					6000,
-				);
-			}
+			await queryClient.invalidateQueries({
+				queryKey: clinicQueryKeys.settings.all(resolveActiveClinicQueryOrgId()),
+			});
 
 			showToast("Клиника готова к работе", "success", 3500);
 			if (hasAnyMaterialStackDraftValue(materialStackDraft)) {
@@ -827,6 +788,8 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					onEditAiPreviewInWizard={() => setScreen("step1_profile")}
 					onApplyAiPreview={() => void handleCompleteSubmit()}
 					isApplyingAi={completeMutation.isPending}
+					submitError={submitError}
+					onRetrySubmit={() => void handleCompleteSubmit()}
 					onStartStepByStep={() => setScreen("step1_profile")}
 					onOpenOmniMigrator={handleOpenOmniMigrator}
 					onQuickInstantStart={() => {

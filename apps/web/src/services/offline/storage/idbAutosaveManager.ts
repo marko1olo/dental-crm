@@ -319,7 +319,7 @@ export function scheduleForm043Autosave<T = unknown>(
 	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		patientId,
 		data,
 		orgScope,
@@ -361,7 +361,7 @@ export function scheduleVisitDraftAutosave<T = unknown>(
 	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		visitId,
 		data,
 		orgScope,

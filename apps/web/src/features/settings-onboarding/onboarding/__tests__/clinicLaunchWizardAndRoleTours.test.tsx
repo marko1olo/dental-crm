@@ -727,15 +727,50 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 				timezone: "Europe/Moscow",
 			},
 			chairs: [{ id: "c1", name: "Кресло 1", roomNumber: "1" }],
+			schedule: {
+				workdayStart: "08:30",
+				workdayEnd: "21:00",
+				workingDays: [1, 2, 3, 4, 5, 6],
+				defaultVisitMinutes: 45,
+			},
 			services: afterToggleHygieneOff,
 			staff: [],
 		});
 		assert.equal(completePayload.profile.timezone, "Europe/Moscow");
 		assert.equal(completePayload.chairs[0]?.name, "Кресло 1");
+		assert.deepEqual(completePayload.schedule, {
+			workdayStart: "08:30",
+			workdayEnd: "21:00",
+			workingDays: [1, 2, 3, 4, 5, 6],
+			defaultVisitMinutes: 45,
+		});
 
 		assert.equal(shouldRedirectQuickStartToSetupInit(null), true);
 		assert.equal(shouldRedirectQuickStartToSetupInit(""), true);
 		assert.equal(shouldRedirectQuickStartToSetupInit("   "), true);
 		assert.equal(shouldRedirectQuickStartToSetupInit("staff-jwt-token"), false);
+
+		const forkErrorHtml = renderToStaticMarkup(
+			React.createElement(ClinicLaunchWizardForkScreen, {
+				aiPromptText: "",
+				onChangeAiPromptText: () => {},
+				onRunAiPreview: () => {},
+				isAiPreviewLoading: false,
+				aiPreviewError: null,
+				aiPreviewResult: null,
+				onEditAiPreviewInWizard: () => {},
+				onApplyAiPreview: () => {},
+				isApplyingAi: false,
+				submitError: "Не удалось сохранить график работы клиники.",
+				onRetrySubmit: () => {},
+				onStartStepByStep: () => {},
+				onOpenOmniMigrator: () => {},
+				onQuickInstantStart: () => {},
+				isQuickStarting: false,
+				detectedLegacyCrmName: null,
+			}),
+		);
+		assert.ok(forkErrorHtml.includes("Не удалось сохранить график работы клиники."));
+		assert.ok(forkErrorHtml.includes("Повторить запуск"));
 	});
 });

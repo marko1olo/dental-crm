@@ -1,5 +1,40 @@
 import { z } from "zod";
+import { clinicScheduleDraftSchema } from "../onboarding/schemas.js";
 import { staffRoleSchema } from "../schemas/aiAndEgiszSchemas.js";
+
+function clockHhMmToMinutes(value: string): number {
+	const [hh, mm] = value.split(":");
+	return Number(hh) * 60 + Number(mm);
+}
+
+export const onboardingV2ScheduleInputSchema = clinicScheduleDraftSchema
+	.extend({
+		appointmentBufferMinutes: z.number().int().min(0).max(180).optional(),
+	})
+	.superRefine((value, ctx) => {
+		if (clockHhMmToMinutes(value.workdayEnd) <= clockHhMmToMinutes(value.workdayStart)) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["workdayEnd"],
+				message: "Окончание рабочего дня должно быть позже начала",
+			});
+		}
+		if (value.workingDays.length > 7) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["workingDays"],
+				message: "Выберите не более 7 дней недели",
+			});
+		}
+		if (new Set(value.workingDays).size !== value.workingDays.length) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["workingDays"],
+				message: "Дни недели не должны повторяться",
+			});
+		}
+	});
+export type OnboardingV2ScheduleInput = z.infer<typeof onboardingV2ScheduleInputSchema>;
 
 export const ONBOARDING_ROLE_TRACK_IDS = [
 	"owner",
@@ -110,6 +145,7 @@ export const onboardingV2CompleteBodySchema = z
 		profile: onboardingV2ProfileInputSchema,
 		mode: z.enum(["solo_doctor", "small_clinic", "clinic"]).default("small_clinic"),
 		chairs: z.array(onboardingV2ChairInputSchema).max(50).default([]),
+		schedule: onboardingV2ScheduleInputSchema.optional(),
 		selectedServiceCodes: z.array(z.string().trim().min(1).max(64)).max(200).optional(),
 		selectedServices: z.array(onboardingV2ServiceSelectionItemSchema).max(200).optional(),
 		staff: z.array(onboardingV2DoctorPreviewInputSchema).max(50).default([]),

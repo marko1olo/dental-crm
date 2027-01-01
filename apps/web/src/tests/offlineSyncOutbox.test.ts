@@ -548,7 +548,7 @@ describe("DENTE Offline Outbox Mutations Suite (043/u, Odontogram, Services)", (
 		});
 
 		assert.ok(mut.mutationId);
-		assert.strictEqual(mut.entityType, "DIARY_043_DRAFT");
+		assert.strictEqual(mut.entityType, "RECORD_DIARY_DRAFT");
 		assert.strictEqual(mut.entityId, "patient-101");
 		assert.strictEqual(mut.status, "pending");
 		assert.strictEqual(mut.payloadHash, computePayloadHash(diaryData));

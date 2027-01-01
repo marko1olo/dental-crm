@@ -20,6 +20,7 @@ import {
 } from "../idbLocalStorageFallback";
 import { withIdbTransactionRetry } from "../idbDatabase";
 import { recoverStaleSyncingMutations } from "./idbMutationRecovery";
+import { matchesOfflineEntityTypeFilter } from "../../types";
 import type { MutationEntityType, MutationStatus, OfflineMutation } from "./types";
 
 const PENDING_STATUSES: readonly MutationStatus[] = ["pending", "failed"];
@@ -80,7 +81,7 @@ function matchesFilter(
 	if (!requiredOrgId) return false;
 	const mutationOrgId = normalizeRequiredOrganizationId(m.organizationId);
 	if (!mutationOrgId || mutationOrgId !== requiredOrgId) return false;
-	if (filter?.entityType && m.entityType !== filter.entityType) return false;
+	if (!matchesOfflineEntityTypeFilter(m.entityType, filter?.entityType)) return false;
 	return true;
 }
 

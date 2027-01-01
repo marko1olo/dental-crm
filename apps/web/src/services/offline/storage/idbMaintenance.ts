@@ -49,6 +49,7 @@ import type {
 } from "./types";
 
 const LOCAL_MUTATION_ENTITY_TYPES = new Set<MutationEntityType>([
+	"RECORD_DIARY_DRAFT",
 	"DIARY_043_DRAFT",
 	"ODONTOGRAM_STATUS",
 	"PRESCRIPTION_107_DRAFT",

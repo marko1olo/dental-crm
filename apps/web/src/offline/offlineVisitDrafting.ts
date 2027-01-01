@@ -83,7 +83,7 @@ export function saveVisitDraftDebouncedOffline(
 
 	return saveOfflineDraftDebounced<VisitDraftPayload>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		entityId,
 		scopedDraft,
 		orgId,
@@ -106,7 +106,7 @@ export async function saveVisitDraftOffline(
 
 	return saveOfflineDraft<VisitDraftPayload>(
 		key,
-		"DIARY_043_DRAFT",
+		"RECORD_DIARY_DRAFT",
 		entityId,
 		scopedDraft,
 		orgId,
@@ -159,7 +159,7 @@ export async function listVisitDraftsOffline(
 
 	try {
 		const records = await listOfflineDrafts({
-			entityType: "DIARY_043_DRAFT",
+			entityType: "RECORD_DIARY_DRAFT",
 			organizationId: orgId,
 		});
 		const results: Array<{ key: string; draft: VisitDraftPayload; updatedAt: string }> = [];

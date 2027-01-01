@@ -42,6 +42,7 @@ export type RouteFactoryKind =
 export interface FactoryRouteConfig {
 	tenantTxSelfManaged: true;
 	routeFactoryKind: RouteFactoryKind;
+	idempotencySelfManaged?: true | undefined;
 }
 
 export interface TenantQueryContext<
@@ -205,6 +206,7 @@ export interface TenantStreamRouteSpec<
 	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
 	validationErrorMessage?: string | undefined;
+	idempotencySelfManaged?: boolean | undefined;
 	handler: (
 		ctx: StreamRouteContext<TParams, TQuery, TBody>,
 	) => Promise<TResult>;
@@ -606,6 +608,7 @@ export function defineStreamRoute<
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "stream_route",
+			...(spec.idempotencySelfManaged ? { idempotencySelfManaged: true } : {}),
 		} satisfies FactoryRouteConfig,
 		handler: async (request, reply) => {
 			let sendCalled = false;

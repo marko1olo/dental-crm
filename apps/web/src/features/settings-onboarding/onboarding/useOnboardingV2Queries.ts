@@ -98,6 +98,7 @@ export function useCompleteOnboardingMutation() {
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: keys.all }),
 				queryClient.invalidateQueries({ queryKey: clinicQueryKeys.bootstrap(orgId) }),
+				queryClient.invalidateQueries({ queryKey: clinicQueryKeys.settings.all(orgId) }),
 			]);
 		},
 	});

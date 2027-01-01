@@ -341,7 +341,7 @@ export async function parkDirtyVisitDraftForStaff(
 	try {
 		await saveOfflineDraft(
 			draftKey,
-			"DIARY_043_DRAFT",
+			"RECORD_DIARY_DRAFT",
 			resolvedVisitId,
 			payload,
 			params.organizationId,

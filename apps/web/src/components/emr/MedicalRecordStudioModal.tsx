@@ -340,7 +340,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 				try {
 					saveOfflineDraftDebounced(
 						`draft:emk:${effectivePatientId}`,
-						"DIARY_043_DRAFT",
+						"RECORD_DIARY_DRAFT",
 						effectivePatientId,
 						formData,
 						profile?.organizationId,

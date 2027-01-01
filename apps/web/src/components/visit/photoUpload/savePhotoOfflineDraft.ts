@@ -18,7 +18,7 @@ export async function savePhotoOfflineDraft(
 			if (base64) {
 				void saveOfflineDraft(
 					`photo_attachment_${diaryId}_${Date.now()}`,
-					"DIARY_043_DRAFT",
+					"RECORD_DIARY_DRAFT",
 					visitId,
 					{
 						diaryId,

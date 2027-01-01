@@ -46,6 +46,18 @@ export type MutationEntityType =
 	| "icd10_dictionary"
 	| SyncMutationEntityKind;
 
+export function isDiaryDraftEntityType(entityType: string): boolean {
+	return entityType === "RECORD_DIARY_DRAFT" || entityType === "DIARY_043_DRAFT";
+}
+
+export function matchesOfflineEntityTypeFilter(
+	actual: MutationEntityType,
+	filterType: MutationEntityType | undefined,
+): boolean {
+	if (!filterType || actual === filterType) return true;
+	return isDiaryDraftEntityType(actual) && isDiaryDraftEntityType(filterType);
+}
+
 export type MutationAction = SyncMutationAction | "sync";
 
 export type MutationStatus = "pending" | "syncing" | "synced" | "failed" | "quarantined";

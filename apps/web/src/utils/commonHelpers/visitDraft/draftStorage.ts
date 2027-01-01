@@ -92,7 +92,7 @@ export function saveVisitLocalDraft(
 		void import("../../offlineMutationQueue").then(({ saveOfflineDraft }) => {
 			void saveOfflineDraft(
 				key,
-				"DIARY_043_DRAFT",
+				"RECORD_DIARY_DRAFT",
 				draft.visitId,
 				draft,
 				organizationId || undefined,

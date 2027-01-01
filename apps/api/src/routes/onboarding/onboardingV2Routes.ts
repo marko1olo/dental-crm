@@ -22,7 +22,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { updateClinicProfileInDb } from "../../db/settings/clinicProfileQueries.js";
+import { executeIdempotentMutationTx } from "../../security/unifiedAuthPerimeter.js";
 import {
 	buildPlannedChairNames,
 	countPlannedShiftDates,
@@ -186,7 +187,9 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 
 	/**
 	 * POST /api/onboarding/v2/complete
-	 * Single atomic READ WRITE TX under Idempotency-Key.
+	 * Uses defineStreamRoute so PIN hashing completes strictly outside PG18 TX / FOR UPDATE locks,
+	 * then executes the entire onboarding write (including schedule + audit_events) inside a single
+	 * atomic Idempotency-Key transaction via executeIdempotentMutationTx.
 	 * Persists STRICTLY selected services in *Kopecks BIGINT.
 	 */
 	defineStreamRoute(app, {
@@ -194,6 +197,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 		path: "/api/onboarding/v2/complete",
 		permission: V2_ADMIN_WRITE_PERMISSION,
 		authOptions: V2_AUTH,
+		idempotencySelfManaged: true,
 		handler: async ({ organizationId, principal, request, reply }) => {
 			const parsed = onboardingV2CompleteBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
@@ -211,7 +215,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				body.staff.map(async () => hashCredential(String(randomInt(1000, 10000)))),
 			);
 
-			return withTenantWriteCtx(organizationId, async (tx) => {
+			return executeIdempotentMutationTx({
+				request,
+				reply,
+				organizationId,
+				requireHeader: false,
+				execute: async (tx) => {
 			const [org] = await tx
 				.select()
 				.from(organizations)
@@ -265,6 +274,22 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					updatedAt: now,
 				})
 				.where(eq(organizations.id, organizationId));
+
+			if (body.schedule) {
+				await updateClinicProfileInDb(
+					organizationId,
+					{
+						scheduleDefaults: {
+							workdayStart: body.schedule.workdayStart,
+							workdayEnd: body.schedule.workdayEnd,
+							workingDays: [...body.schedule.workingDays],
+							appointmentBufferMinutes: body.schedule.appointmentBufferMinutes ?? 5,
+						},
+						defaultVisitMinutes: body.schedule.defaultVisitMinutes,
+					},
+					tx,
+				);
+			}
 
 			let clinicId: string;
 			if (existingClinic) {
@@ -433,6 +458,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				staffCreatedCount,
 				onboardingCompleted: true,
 			};
+				},
 			});
 		},
 	});

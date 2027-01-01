@@ -28,6 +28,7 @@ import {
 	saveVisitDraft,
 } from "../storage/idbDraftOps";
 import { clearInMemoryOfflineStorage } from "../storage/idbMemory";
+import { mapToSyncEntityKind } from "../sync/syncConflictResolver";
 import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 
 function createStorageMock(): { storage: Storage; map: Map<string, string> } {
@@ -175,5 +176,23 @@ describe("Wave 10 — ROT-IDB-DRAFT-KEY-SCOPE multi-tenant draft isolation", () 
 		await deleteVisitDraft("legacy-a", "org-a");
 		assert.equal(await loadVisitDraft("legacy-a", "org-a"), null);
 		await deleteVisitDraft("v-shared", "org-b");
+	});
+
+	it("3. Batch489: writes RECORD_DIARY_DRAFT canonically while reading legacy DIARY_043_DRAFT bidirectionally", async () => {
+		assert.equal(mapToSyncEntityKind("RECORD_DIARY_DRAFT"), "visit_diary");
+		assert.equal(mapToSyncEntityKind("DIARY_043_DRAFT"), "visit_diary");
+
+		const newDraft = await saveVisitDraft("v-new", { text: "Новый канон" }, "org-compat", { immediate: true });
+		assert.equal(newDraft.entityType, "RECORD_DIARY_DRAFT");
+		await saveOfflineDraft("dente_diary_draft_old", "DIARY_043_DRAFT", "old", { text: "Старый архив" }, "org-compat");
+
+		const byCanonical = await listOfflineDrafts({ entityType: "RECORD_DIARY_DRAFT", organizationId: "org-compat" });
+		assert.deepEqual(byCanonical.map((d) => d.entityId).sort(), ["old", "v-new"]);
+
+		const byLegacy = await listOfflineDrafts({ entityType: "DIARY_043_DRAFT", organizationId: "org-compat" });
+		assert.deepEqual(byLegacy.map((d) => d.entityId).sort(), ["old", "v-new"]);
+
+		await deleteVisitDraft("v-new", "org-compat");
+		await deleteVisitDraft("old", "org-compat");
 	});
 });

@@ -145,12 +145,15 @@ function isPlainJsonRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isTenantMutationFactoryRoute(request: FastifyRequest): boolean {
+function isIdempotencySelfManagedRoute(request: FastifyRequest): boolean {
 	const routeConfig: unknown = request.routeOptions?.config;
 	if (typeof routeConfig !== "object" || routeConfig === null) {
 		return false;
 	}
-	return Reflect.get(routeConfig, "routeFactoryKind") === "tenant_mutation";
+	return (
+		Reflect.get(routeConfig, "routeFactoryKind") === "tenant_mutation" ||
+		Reflect.get(routeConfig, "idempotencySelfManaged") === true
+	);
 }
 
 const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = async (
@@ -207,7 +210,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 	fastify.addHook(
 		"preHandler",
 		async (request: FastifyRequest, reply: FastifyReply) => {
-			if (isTenantMutationFactoryRoute(request)) {
+			if (isIdempotencySelfManagedRoute(request)) {
 				return;
 			}
 
@@ -402,7 +405,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			reply: FastifyReply,
 			payload: unknown,
 		) => {
-			if (isTenantMutationFactoryRoute(request)) {
+			if (isIdempotencySelfManagedRoute(request)) {
 				return payload;
 			}
 
@@ -448,7 +451,7 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 			_reply: FastifyReply,
 			_error: Error,
 		) => {
-			if (isTenantMutationFactoryRoute(request)) {
+			if (isIdempotencySelfManagedRoute(request)) {
 				return;
 			}
 

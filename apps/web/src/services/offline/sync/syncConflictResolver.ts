@@ -3,6 +3,7 @@ import type { MutationAction, MutationEntityType } from "../types";
 
 export function mapToSyncEntityKind(entityType: MutationEntityType): SyncMutationEntityKind {
 	switch (entityType) {
+		case "RECORD_DIARY_DRAFT":
 		case "DIARY_043_DRAFT": return "visit_diary";
 		case "ODONTOGRAM_STATUS": return "odontogram_state";
 		case "PRESCRIPTION_107_DRAFT": return "clinical_task";

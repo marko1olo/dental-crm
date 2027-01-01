@@ -40,7 +40,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 		try {
 			await saveOfflineDraft(
 				draft.key,
-				"DIARY_043_DRAFT",
+				"RECORD_DIARY_DRAFT",
 				draft.visitId || draft.patientId || draft.key,
 				{
 					...(draft.visitId ? { visitId: draft.visitId } : {}),
@@ -59,7 +59,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 					await purgeSyncedDraftsAndOldCache();
 					await saveOfflineDraft(
 						draft.key,
-						"DIARY_043_DRAFT",
+						"RECORD_DIARY_DRAFT",
 						draft.visitId || draft.patientId || draft.key,
 						{
 							...(draft.visitId ? { visitId: draft.visitId } : {}),
