@@ -421,7 +421,7 @@ describe("Client Resilience: Clinical Error Boundary", () => {
 		);
 
 		assert.ok(html.includes("Clinical Content Normal"));
-		assert.ok(!html.includes("Временная изоляция сбоя"));
+		assert.ok(!html.includes("Не удалось открыть"));
 	});
 
 	it("2. Catches rendering crash, renders recovery card, and offers 1-click recovery actions", () => {
@@ -443,15 +443,17 @@ describe("Client Resilience: Clinical Error Boundary", () => {
 		const rendered = boundary.render() as React.ReactElement;
 		const html = renderToStaticMarkup(rendered);
 
-		assert.ok(html.includes("Временная изоляция сбоя: Зубная формула"), "Must render recovery header");
-		assert.ok(html.includes("Повторить попытку"), "Must include 1-click retry button");
+		assert.ok(html.includes("Не удалось открыть «Зубная формула»"), "Must render recovery header");
+		assert.ok(html.includes("Повторить"), "Must include retry button");
 		assert.ok(
-			html.includes("Восстановить черновик из локального кэша"),
-			"Must include 1-click draft recovery button",
+			html.includes("Восстановить черновик"),
+			"Must include compact draft recovery button",
 		);
 		assert.ok(
-			html.includes("Все данные, введённые до сбоя, зафиксированы в оперативной памяти"),
-			"Must assure doctor of zero data loss",
+			html.includes("При отображении раздела произошёл сбой."),
+			"Must honestly report render failure without false zero-loss claims",
 		);
+		assert.equal(html.includes("Все данные и черновик остались в браузере"), false);
+		assert.equal(html.includes("Временная изоляция сбоя"), false, "Must remove dev-jargon header");
 	});
 });

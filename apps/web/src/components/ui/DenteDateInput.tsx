@@ -17,6 +17,7 @@ export interface DenteDateInputProps
 	readonly error?: string | undefined;
 	readonly showQuickToday?: boolean | undefined;
 	readonly todayLabel?: string | undefined;
+	readonly hideRuOverlay?: boolean | undefined;
 	readonly containerClassName?: string | undefined;
 }
 
@@ -91,6 +92,7 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 			showQuickToday = false,
 			todayLabel,
 			disabled = false,
+			hideRuOverlay = false,
 			id: externalId,
 			containerClassName = "",
 			className = "",
@@ -105,9 +107,9 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 		const quickText = todayLabel ?? (mode === "date" ? "Сегодня" : "Сейчас");
 		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
 		const safeValue = typeof value === "string" ? value : "";
-		const formattedRuDate = mode === "date" ? formatIsoDateKeyRu(safeValue) : null;
-		const ruDateOverlay = mode === "date" ? (formattedRuDate ?? "ДД.ММ.ГГГГ") : null;
-		const isEmptyDateOverlay = mode === "date" && formattedRuDate === null;
+		const formattedRuDate = mode === "date" && !hideRuOverlay ? formatIsoDateKeyRu(safeValue) : null;
+		const ruDateOverlay = mode === "date" && !hideRuOverlay ? (formattedRuDate ?? "ДД.ММ.ГГГГ") : null;
+		const isEmptyDateOverlay = mode === "date" && !hideRuOverlay && formattedRuDate === null;
 
 		return (
 			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>

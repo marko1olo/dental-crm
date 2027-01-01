@@ -4,8 +4,6 @@
  */
 
 import React from "react";
-import type { StaffRole } from "@dental/shared";
-import { Volume2, VolumeX } from "lucide-react";
 import { WorkspaceTopbar } from "../../workspaceShell";
 import { preloadWorkspaceView } from "../../workspacePreload";
 import { navigateClinicHash } from "../../router/hashRouteBus";
@@ -17,8 +15,6 @@ import {
 } from "./topBarModules";
 import { staffRoleLabels as defaultStaffRoleLabels } from "../../workspaceUiLabels";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
-import { useAudioFeedback } from "../../hooks/useAudioFeedback";
-import { DenteButton } from "../ui/DenteButton";
 import { TopAmbientCallCapsule } from "../telephony/headerCapsule/TopAmbientCallCapsule";
 import { useTranslation } from "../../i18n";
 import type { AppTopBarProps } from "./types";
@@ -44,9 +40,6 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 		dismissCitoAlert,
 		currentView,
 	} = props;
-
-	const { isEnabled: isSoundEnabled, toggleEnabled: toggleSoundEnabled } =
-		useAudioFeedback();
 
 	return (
 		<>
@@ -106,27 +99,6 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 					}
 				}}
 				currentView={currentView}
-				rightUtilitySlot={
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						className="w-8 h-8 min-h-[32px] px-0"
-						onClick={toggleSoundEnabled}
-						aria-pressed={!isSoundEnabled}
-						aria-label={
-							isSoundEnabled
-								? t("nav.topbarSoundMute")
-								: t("nav.topbarSoundUnmute")
-						}
-						title={
-							isSoundEnabled
-								? t("nav.topbarSoundOnTitle")
-								: t("nav.topbarSoundOffTitle")
-						}
-						data-testid="topbar-sound-mute-btn"
-						leftIcon={isSoundEnabled ? <Volume2 /> : <VolumeX />}
-					/>
-				}
 			/>
 
 			<TopBarContinuitySection {...props} />

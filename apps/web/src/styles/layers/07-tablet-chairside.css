@@ -54,8 +54,8 @@
 		.sidebar .theme-footer-label,
 		.sidebar .theme-footer-dot,
 		.sidebar .setup-checklist-chevron,
-		.sidebar .setup-checklist-sidebar-btn > span.truncate,
-		.sidebar .sidebar-tablet-handoff-btn > span.truncate {
+		.sidebar .setup-checklist-sidebar-btn > span,
+		.sidebar .sidebar-tablet-handoff-btn > span {
 			display: none;
 		}
 

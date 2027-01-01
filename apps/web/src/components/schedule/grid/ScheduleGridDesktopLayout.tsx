@@ -383,7 +383,7 @@ export function ScheduleGridDesktopLayout({
           ref={interactions.gridContainerRef}
           onDragOver={handleGridDragOver}
           className="schedule-grid-container flex-1 min-w-0 overflow-x-auto overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-xs select-none"
-          style={{ maxHeight: "calc(100vh - 112px)", overflowY: "auto" }}
+          style={{ maxHeight: "calc(100dvh - 136px)", overflowY: "auto" }}
           data-testid="schedule-grid-view"
           role="region"
           aria-label="Сетка расписания по креслам и времени"
@@ -399,6 +399,7 @@ export function ScheduleGridDesktopLayout({
             onEditChair={onEditChair}
             chairOffscreenBelowMap={chairOffscreenBelowMap}
             onJumpToChairOffscreen={handleJumpToChairOffscreen}
+            hideStepSelector={Boolean(props.hideToolbar)}
           />
 
           <ScheduleAppointmentTrack

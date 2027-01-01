@@ -151,7 +151,7 @@ export function WorkspaceSidebar({
 						className={
 							collapsed
 								? "sidebar-tablet-handoff-btn w-8 h-8 mx-auto dente-tablet-touch-target"
-								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-start dente-tablet-touch-target"
+								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span]:flex-1 [&>span]:min-w-0 [&>span]:truncate [&>span]:text-start dente-tablet-touch-target"
 						}
 						leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 					>

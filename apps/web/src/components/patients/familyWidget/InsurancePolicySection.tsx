@@ -42,9 +42,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 						<FileCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
 						<span>Прикреплён</span>
 					</span>
-				) : (
-					<span className="text-xs text-[var(--muted)] whitespace-nowrap">Не указан</span>
-				)}
+				) : null}
 			</div>
 
 			{isEditing ? (
@@ -73,7 +71,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 			) : (
 				<div className="flex flex-wrap items-center justify-between gap-2 mt-0.5">
 					<span className={policy ? "font-mono tabular-nums text-xs text-[var(--ink)] min-w-0 break-all" : "text-xs text-[var(--ink-muted)] min-w-0"}>
-						{policy || "Нет полиса ДМС / ОМС"}
+						{policy || "Полис не добавлен"}
 					</span>
 					<DenteButton
 						type="button"
@@ -87,7 +85,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 			)}
 			<p className="text-xs text-[var(--muted)] m-0 mt-auto flex items-start gap-1.5 leading-relaxed">
 				<Building2 size={12} className="shrink-0 mt-0.5" />
-				<span>Согласование услуг по гарантийным письмам страховых компаний</span>
+				<span>Работа по гарантийным письмам страховых</span>
 			</p>
 		</div>
 	);

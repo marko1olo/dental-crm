@@ -106,6 +106,7 @@ export function DateNavigator({
 					</div>
 					<DenteDateInput
 						mode="date"
+						hideRuOverlay={true}
 						aria-label="Фильтр расписания по дате"
 						value={isPeriodWeek ? todayIso : currentDateIso}
 						onChange={onSetDate}

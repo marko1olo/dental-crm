@@ -60,13 +60,13 @@ export function SidebarClinicControlPillView({
 			size="sm"
 			fullWidth
 			onClick={onToggleOpen}
-			className={`sidebar-control-pill h-8 min-h-[32px] max-h-8 px-2.5 text-xs select-none [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-2 ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
+			className={`sidebar-control-pill h-8 min-h-[32px] max-h-8 px-2.5 text-xs select-none flex-nowrap overflow-hidden [&>span]:flex [&>span]:w-full [&>span]:min-w-0 [&>span]:flex-nowrap [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 			aria-expanded={isOpen}
 			aria-label={t("nav.topbarControlCenter")}
 			title={t("nav.ccPillSidebarTitle", { net: netLabel, shift: shiftLabel, count: l2PatientSnapshotsCount })}
 			data-testid="clinic-control-center-trigger"
 		>
-			<div className="sidebar-pill-info flex items-center gap-2 min-w-0">
+			<span className="sidebar-pill-info flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
 				<span
 					className={`sidebar-pill-dot w-2 h-2 rounded-full shrink-0 ${
 						isOnline ? "bg-[var(--ok-fg)]" : isReconnecting ? "bg-[var(--warn-fg)] ring-2 ring-[var(--warn-bg)]" : "bg-[var(--bad-fg)]"
@@ -76,8 +76,8 @@ export function SidebarClinicControlPillView({
 				<span className="sidebar-pill-label font-medium text-xs truncate text-[var(--ink)]">
 					{connectionLabel}
 				</span>
-			</div>
-			<div className="sidebar-pill-badges flex items-center gap-1.5 shrink-0 text-xs text-[var(--ink-muted)]">
+			</span>
+			<span className="sidebar-pill-badges flex items-center gap-1 shrink-0 flex-nowrap text-xs text-[var(--ink-muted)]">
 				{activeCall ? (
 					<span className="inline-flex items-center justify-center rounded-full bg-[var(--paper)] ring-1 ring-[var(--ok-fg)]/45 p-0.5 shrink-0">
 						<PhoneCall size={12} className="text-[var(--ok-fg)] shrink-0" />
@@ -85,7 +85,7 @@ export function SidebarClinicControlPillView({
 				) : (
 					<span
 						title={isShiftOpen ? t("nav.ccCashboxTitleOpen", { time: formattedShiftTime }) : t("nav.ccCashboxTitleClosed")}
-						className="inline-flex items-center"
+						className="inline-flex items-center shrink-0"
 					>
 						<ShieldCheck size={14} className="text-current shrink-0" />
 					</span>
@@ -94,7 +94,7 @@ export function SidebarClinicControlPillView({
 					size={13}
 					className={`sidebar-pill-chevron opacity-65 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
 				/>
-			</div>
+			</span>
 		</DenteButton>
 	);
 }

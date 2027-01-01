@@ -37,6 +37,8 @@ export interface ClinicalErrorBoundaryProps {
 	onRecoverDraft?: () => void | Promise<void>;
 	/** Callback when user resets or retries the error boundary */
 	onReset?: () => void;
+	/** Show collapsed technical error details (defaults to import.meta.env.DEV) */
+	showDevDetails?: boolean | undefined;
 	/** Child elements */
 	children?: ReactNode | undefined;
 }
@@ -150,9 +152,9 @@ export class ClinicalErrorBoundary extends Component<
 
 			this.setState({
 				draftRecovered: true,
-				recoveredSummary: "Локальный кэш проверен. Критических несохранённых изменений не обнаружено.",
+				recoveredSummary: "Локальный черновик для этого раздела не найден. После повторной загрузки проверьте последние изменения.",
 			});
-			showToast("Локальный кэш проверен. Несохранённых потерь нет.", "info");
+			showToast("Локальный черновик для этого раздела не найден", "info");
 			this.handleRetry();
 		} catch (err) {
 			logger.error("[ClinicalErrorBoundary] Failed to recover draft", err);
@@ -162,7 +164,14 @@ export class ClinicalErrorBoundary extends Component<
 
 	render(): ReactNode {
 		const { hasError, error, occurredAt, draftRecovered, recoveredSummary } = this.state;
-		const { workspaceName, children } = this.props;
+		const {
+			workspaceName,
+			workspaceKey = "visit",
+			onRecoverDraft,
+			children,
+			showDevDetails = Boolean(import.meta.env?.DEV),
+		} = this.props;
+		const canRecoverDraft = workspaceKey === "visit" || Boolean(onRecoverDraft);
 
 		if (!hasError) {
 			return children;
@@ -170,72 +179,81 @@ export class ClinicalErrorBoundary extends Component<
 
 		return (
 			<section
-				className="clinical-error-boundary-card p-6 my-4 mx-auto max-w-3xl rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-md"
+				className="clinical-error-boundary-card w-full max-w-3xl min-w-0 overflow-hidden box-border px-4 py-4 sm:p-6 my-3 sm:my-4 mx-auto rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-md"
 				role="alert"
 				aria-live="assertive"
 			>
-				<div className="flex items-center gap-3 mb-4">
-					<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[var(--danger)]/10 text-[var(--danger)]">
+				<div className="flex items-start gap-3 mb-3 min-w-0">
+					<div className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[var(--danger)]/10 text-[var(--danger)] shrink-0">
 						<AlertTriangle className="w-5 h-5" />
 					</div>
-					<div>
-						<h2 className="text-base font-semibold leading-snug">
-							Временная изоляция сбоя: {workspaceName}
+					<div className="min-w-0 flex-1">
+						<h2 className="text-base sm:text-lg font-semibold leading-snug break-words">
+							Не удалось открыть «{workspaceName}»
 						</h2>
-						<p className="text-xs text-[var(--ink-muted)]">
-							Интерфейс модуля временно приостановлен. Соседние вкладки, расписание и данные пациентов не затронуты.
+						<p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed break-words mt-0.5">
+							{canRecoverDraft
+								? "При отображении раздела произошёл сбой. Остальные вкладки работают. Нажмите «Повторить» или проверьте сохранённый черновик записи."
+								: "При отображении раздела произошёл сбой. Остальные вкладки работают. Нажмите «Повторить», чтобы загрузить раздел снова."}
 						</p>
 					</div>
 				</div>
 
-				<div className="p-3 mb-4 rounded-lg bg-[var(--paper-strong)] border border-[var(--line-subtle)] text-xs">
-					<p className="text-[var(--ink-muted)] mb-1">
-						Все данные, введённые до сбоя, зафиксированы в оперативной памяти и локальной памяти браузера.
+				{occurredAt && !Number.isNaN(occurredAt.getTime()) && (
+					<p className="text-xs text-[var(--ink-muted)] mb-3">
+						Время сбоя:{" "}
+						{formatInClinicTz(
+							occurredAt,
+							getEffectiveClinicTimezoneFromStore(),
+							"HH:mm:ss",
+						)}
 					</p>
-					{occurredAt && !Number.isNaN(occurredAt.getTime()) && (
-						<p className="text-[11px] text-[var(--ink-muted)] opacity-80">
-							Время фиксации:{" "}
-							{formatInClinicTz(
-								occurredAt,
-								getEffectiveClinicTimezoneFromStore(),
-								"HH:mm:ss",
-							)}
-						</p>
-					)}
-					{error && import.meta.env?.DEV && (
-						<div className="mt-2 p-2 rounded bg-black/5 font-mono text-[10px] break-all max-h-24 overflow-y-auto">
+				)}
+
+				{error && showDevDetails && (
+					<details className="mb-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs min-w-0 overflow-hidden">
+						<summary className="px-3 py-2 cursor-pointer text-[var(--ink-muted)] font-medium select-none">
+							Подробности для поддержки
+						</summary>
+						<div className="px-3 pb-2.5 font-mono text-[11px] text-[var(--ink-muted)] break-words max-h-24 overflow-y-auto">
 							{error.message}
 						</div>
-					)}
-				</div>
+					</details>
+				)}
 
 				{draftRecovered && recoveredSummary && (
-					<div className="flex items-center gap-2 p-2.5 mb-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs">
+					<div className="flex items-center gap-2 p-2.5 mb-3 rounded-lg bg-[var(--ok-bg)] border border-[var(--line)] text-[var(--ok-fg)] text-xs min-w-0">
 						<CheckCircle2 className="w-4 h-4 shrink-0" />
-						<span>{recoveredSummary}</span>
+						<span className="break-words">{recoveredSummary}</span>
 					</div>
 				)}
 
-				<div className="flex flex-wrap items-center gap-2.5 pt-2">
+				<div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 pt-1 min-w-0">
 					<DenteButton
 						type="button"
 						variant="primary"
 						size="md"
+						multiline
 						onClick={this.handleRetry}
-						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+						className="w-full sm:w-auto min-h-[44px] md:min-h-[36px] whitespace-normal text-center"
+						leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
 					>
-						Повторить попытку
+						Повторить
 					</DenteButton>
 
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={this.handleRecoverDraft}
-						leftIcon={<FileText className="w-3.5 h-3.5" />}
-					>
-						Восстановить черновик из локального кэша
-					</DenteButton>
+					{canRecoverDraft && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							multiline
+							onClick={this.handleRecoverDraft}
+							className="w-full sm:w-auto min-h-[44px] md:min-h-[36px] whitespace-normal text-center"
+							leftIcon={<FileText className="w-4 h-4 shrink-0" />}
+						>
+							Восстановить черновик
+						</DenteButton>
+					)}
 				</div>
 			</section>
 		);

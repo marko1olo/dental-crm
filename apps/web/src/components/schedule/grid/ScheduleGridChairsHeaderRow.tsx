@@ -23,6 +23,7 @@ export interface ScheduleGridChairsHeaderRowProps {
   onEditChair?: ((chairData: QuickAddChairData) => void) | undefined;
   chairOffscreenBelowMap?: Readonly<Record<string, ChairOffscreenBelowHint>> | undefined;
   onJumpToChairOffscreen?: ((chairId: string) => void) | undefined;
+  hideStepSelector?: boolean | undefined;
 }
 
 export function ScheduleGridChairsHeaderRow({
@@ -36,6 +37,7 @@ export function ScheduleGridChairsHeaderRow({
   onEditChair,
   chairOffscreenBelowMap,
   onJumpToChairOffscreen,
+  hideStepSelector = false,
 }: ScheduleGridChairsHeaderRowProps) {
   return (
     <div
@@ -48,6 +50,7 @@ export function ScheduleGridChairsHeaderRow({
       <ScheduleGridTimeCorner
         gridStep={interactions.gridStep}
         handleSetGridStep={interactions.handleSetGridStep}
+        hideStepSelector={hideStepSelector}
       />
       {duty.effectiveChairs.map((chair, chairIndex: number) => (
         <ScheduleChairHeader

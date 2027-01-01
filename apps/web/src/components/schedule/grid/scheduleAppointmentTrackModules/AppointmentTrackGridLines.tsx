@@ -28,12 +28,14 @@ const EMPTY_APPOINTMENTS: Appointment[] = [];
 function renderTimeAxisCell(
   hour: string,
   hIndex: number,
+  totalSlots: number,
   gridStep: 15 | 30 | 60,
   baseSlotHeightPx: number,
   activeMinutes: number | null,
 ) {
   const isWholeHour = hour.endsWith(":00");
   const isHalfHour = hour.endsWith(":30");
+  const isLastSlot = hIndex === totalSlots - 1;
   const showVisibleLabel =
     (isWholeHour || (gridStep <= 30 && isHalfHour)) &&
     !shouldHideTimeAxisLabel(hour, activeMinutes, gridStep, baseSlotHeightPx);
@@ -43,7 +45,9 @@ function renderTimeAxisCell(
       key={`time-${hour}`}
       data-slot-index={hIndex}
       data-testid={`schedule-time-label-${hour.replace(":", "")}`}
-      className="schedule-time-label relative pr-3 text-right border-r border-[var(--line)] sticky left-0 z-10 bg-[var(--paper)] select-none flex items-start justify-end"
+      className={`schedule-time-label relative pr-3 text-right border-r border-[var(--line)] sticky left-0 z-10 bg-[var(--paper)] select-none flex justify-end ${
+        isLastSlot ? "items-end pb-1" : "items-start"
+      }`}
       style={{
         gridColumn: 1,
         gridRow: hIndex + 1,
@@ -64,7 +68,7 @@ function renderTimeAxisCell(
       {showVisibleLabel ? (
         <span
           className={`inline-block font-mono tabular-nums leading-none ${
-            hIndex === 0 ? "pt-2" : "-translate-y-1/2"
+            hIndex === 0 ? "pt-2" : isLastSlot ? "" : "-translate-y-1/2"
           } ${
             isWholeHour
               ? "text-xs font-semibold text-[var(--ink)]"
@@ -105,7 +109,7 @@ export const ScheduleTimeAxisAndIndicator = memo(function ScheduleTimeAxisAndInd
   return (
     <>
       {timeSlots.map((hour, hIndex) =>
-        renderTimeAxisCell(hour, hIndex, gridStep, baseSlotHeightPx, activeMinutes),
+        renderTimeAxisCell(hour, hIndex, timeSlots.length, gridStep, baseSlotHeightPx, activeMinutes),
       )}
       <ScheduleCurrentTimeIndicator
         timeSlots={timeSlots}

@@ -1,5 +1,7 @@
 import React from "react";
 import { ArrowUpRight, BookOpen, CheckCircle2, Play, Sparkles } from "lucide-react";
+import type { OnboardingV2ChecklistResponse } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
 import { startDoctorTour } from "../../../components/workspace/DoctorClinicalTrainingTour";
 import { resolveQuestTrackForRole } from "../../../components/workspace/trainingTourModules/questCatalogTracks";
@@ -13,11 +15,36 @@ import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../../components/GlobalToast";
-import { DenteBadge, DenteButton, DenteCard, ResponsiveModalSurface } from "../../../components/ui";
+import { DenteButton, ResponsiveModalSurface } from "../../../components/ui";
 import {
+	useOnboardingChecklistQuery,
 	usePatchOnboardingProgressMutation,
 	useTrainingSandboxMutations,
 } from "./useOnboardingV2Queries";
+
+const STEP_CHECKLIST_KEY_MAP: Readonly<Record<string, string>> = {
+	owner_pricelist_team: "pricelist",
+	owner_rbac_roles: "team_invites",
+	owner_revenue_load: "first_patient",
+	owner_backups: "clinic_profile",
+	solo_schedule: "chairs_schedule",
+	solo_quick_booking: "first_patient",
+	solo_cashbox: "cashbox_kkm",
+	solo_backup_helper: "clinic_profile",
+	admin_booking: "chairs_schedule",
+	admin_cashbox_split: "cashbox_kkm",
+	accountant_cash_shifts: "cashbox_kkm",
+};
+
+function lowercaseLeadingChar(text: string): string {
+	if (!text) return text;
+	const first = text.charAt(0);
+	const second = text.charAt(1);
+	if (second && second === second.toUpperCase() && second !== second.toLowerCase()) {
+		return text;
+	}
+	return first.toLowerCase() + text.slice(1);
+}
 
 export interface RoleWelcomeProfile {
 	readonly roleId: string;
@@ -118,6 +145,8 @@ export interface RoleWelcomeSheetProps {
 	readonly clinicMode?: string | null | undefined;
 	readonly staffName?: string | null | undefined;
 	readonly onStartedTour?: ((trackId: QuestTrackId) => void) | undefined;
+	readonly checklistOverride?: OnboardingV2ChecklistResponse | null | undefined;
+	readonly completedStepIds?: readonly string[] | undefined;
 }
 
 export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
@@ -127,10 +156,29 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 	clinicMode,
 	staffName,
 	onStartedTour,
+	checklistOverride,
+	completedStepIds,
 }) => {
 	const profile = resolveRoleWelcomeProfile(role, clinicMode);
 	const patchProgress = usePatchOnboardingProgressMutation();
 	const { activateMutation: activateSandbox } = useTrainingSandboxMutations();
+	const isDemo = isDemoShowcaseMode();
+	const checklistQuery = useOnboardingChecklistQuery(
+		open && !isDemo && checklistOverride === undefined && completedStepIds === undefined,
+	);
+	const activeChecklist = checklistOverride ?? checklistQuery.data ?? null;
+	const completedChecklistKeys = new Set(
+		(activeChecklist?.items ?? []).filter((item) => item.completed).map((item) => item.key),
+	);
+	const explicitCompletedSet = new Set(completedStepIds ?? []);
+	const completedChecklistCount = (activeChecklist?.items ?? []).filter((item) => item.completed).length;
+	const totalChecklistCount = activeChecklist?.items.length ?? 0;
+
+	const isStepCompleted = (stepId: string): boolean => {
+		if (explicitCompletedSet.has(stepId)) return true;
+		const mappedKey = STEP_CHECKLIST_KEY_MAP[stepId];
+		return Boolean(mappedKey && completedChecklistKeys.has(mappedKey));
+	};
 
 	const handleAlreadyFamiliar = async () => {
 		try {
@@ -178,13 +226,13 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 	};
 
 	const footer = (
-		<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
+		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
 			<DenteButton
 				variant="secondary"
 				size="md"
 				onClick={() => void handleAlreadyFamiliar()}
 				disabled={activateSandbox.isPending}
-				className="max-sm:w-full"
+				className="max-sm:w-full max-sm:min-h-[44px]"
 				data-testid="role-welcome-familiar-btn"
 			>
 				Скрыть подсказки
@@ -195,82 +243,113 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 				loading={activateSandbox.isPending}
 				onClick={() => void handleStartTourAndSandbox()}
 				leftIcon={<Play className="w-4 h-4 shrink-0" />}
-				className="max-sm:w-full"
+				className="max-sm:w-full max-sm:min-h-[44px]"
 				data-testid="role-welcome-start-tour-btn"
 			>
-				{profile.supportsSandbox ? "Открыть учебную карточку" : "Перейти к работе"}
+				{profile.supportsSandbox ? "Попробовать на тестовой карте" : "Перейти к работе"}
 			</DenteButton>
 		</div>
 	);
+
+	const sectionHeading =
+		profile.roleId === "owner" || profile.roleId === "solo_doctor"
+			? `${pluralizeOnboardingSteps(profile.steps.length)} запуска клиники`
+			: `${pluralizeOnboardingSteps(profile.steps.length)} для старта`;
 
 	return (
 		<ResponsiveModalSurface
 			open={open}
 			onClose={() => void handleAlreadyFamiliar()}
-			title={staffName ? `Добро пожаловать, ${staffName}` : `С чего начать · ${profile.title}`}
-			subtitle={`Стартовый экран: ${profile.homeLabel}`}
+			title={staffName ? `Добро пожаловать, ${staffName}` : `Быстрый старт: ${lowercaseLeadingChar(profile.title)}`}
+			subtitle={`Стартовый экран: ${lowercaseLeadingChar(profile.homeLabel)}`}
 			size="lg"
 			testId="role-welcome-sheet"
-			headerActions={<DenteBadge tone="accent">{profile.title}</DenteBadge>}
 			footer={footer}
 		>
 			<div className="space-y-3" data-testid="role-welcome-body">
-				<DenteCard
-					padding="md"
-					title={`${pluralizeOnboardingSteps(profile.steps.length)} для вашей роли`}
-					subtitle="Открывайте нужный экран сразу или посмотрите короткую инструкцию со схемой"
-				>
-					<ol className="m-0 p-0 list-none space-y-2.5">
-						{profile.steps.map((step, idx) => (
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+					<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
+						{sectionHeading}
+					</h3>
+					{totalChecklistCount > 0 ? (
+						<span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums" data-testid="role-welcome-progress-summary">
+							Запуск: {completedChecklistCount} из {totalChecklistCount}
+						</span>
+					) : (
+						<span className="text-xs text-[var(--ink-muted)]">
+							Нажмите на шаг, чтобы перейти к экрану
+						</span>
+					)}
+				</div>
+
+				<ol className="m-0 p-0 list-none rounded-xl border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line-subtle)] overflow-hidden">
+					{profile.steps.map((step, idx) => {
+						const completed = isStepCompleted(step.id);
+						return (
 							<li
 								key={step.id}
 								data-testid={`role-welcome-step-${step.id}`}
-								className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2"
+								data-step-completed={completed ? "true" : "false"}
+								className="flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-1.5 hover:bg-[var(--paper-soft)]/70 transition-colors"
 							>
-								<div className="flex items-start gap-2.5">
-									<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
-									<div className="min-w-0 flex-1 space-y-0.5">
-										<div className="text-sm font-semibold text-[var(--ink)]">
-											{idx + 1}. {step.title}
-										</div>
-										<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
-											{step.description}
-										</p>
-									</div>
-								</div>
-								<div className="flex flex-wrap items-center gap-2 pl-6">
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => handleOpenStep(step)}
-										rightIcon={<ArrowUpRight className="w-3.5 h-3.5 shrink-0" />}
-										data-testid={`role-welcome-open-${step.id}`}
-									>
-										Открыть
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => handleOpenArticle(step)}
-										leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-										className="text-[var(--primary-text)]"
-										data-testid={`role-welcome-help-${step.id}`}
-									>
-										Как это работает
-									</DenteButton>
-								</div>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									multiline
+									onClick={() => handleOpenStep(step)}
+									className="flex-1 min-w-0 h-auto min-h-[44px] sm:min-h-[40px] px-1.5 py-1 justify-start text-left rounded-lg hover:bg-transparent"
+									data-testid={`role-welcome-open-${step.id}`}
+								>
+									<span className="flex items-center gap-2.5 w-full min-w-0">
+										{completed ? (
+											<CheckCircle2
+												className="w-5 h-5 text-[var(--ok-fg)] shrink-0"
+												aria-label="Выполнено"
+												data-testid={`role-welcome-step-check-${step.id}`}
+											/>
+										) : (
+											<span
+												className="w-5 h-5 rounded-full border border-[var(--line-strong,var(--line))] bg-[var(--paper-soft)] text-[var(--ink-muted)] text-[11px] font-semibold inline-flex items-center justify-center shrink-0 tabular-nums"
+												aria-hidden="true"
+												data-testid={`role-welcome-step-num-${step.id}`}
+											>
+												{idx + 1}
+											</span>
+										)}
+										<span className="min-w-0 flex-1 space-y-0.5">
+											<span className="block text-sm font-medium text-[var(--ink)] leading-snug">
+												{step.title}
+											</span>
+											<span className="block text-xs text-[var(--ink-muted)] leading-snug">
+												{step.description}
+											</span>
+										</span>
+										<ArrowUpRight className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
+									</span>
+								</DenteButton>
+
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => handleOpenArticle(step)}
+									aria-label={`Как это работает: ${step.title}`}
+									title="Как это работает"
+									className="h-11 w-11 min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 sm:min-h-[32px] sm:min-w-[32px] p-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
+									data-testid={`role-welcome-help-${step.id}`}
+									leftIcon={<BookOpen className="w-4 h-4 shrink-0" />}
+								/>
 							</li>
-						))}
-					</ol>
-				</DenteCard>
+						);
+					})}
+				</ol>
 
 				{profile.supportsSandbox ? (
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
-						<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
+					<div className="flex items-start gap-2 px-1 text-xs text-[var(--ink-muted)]">
+						<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 						<span>
-							Учебная карточка создаёт пробного пациента отдельно от кассы и отчётов. Её можно удалить в любой момент.
+							Тестовая карта создаёт пробного пациента отдельно от кассы и отчётов. Её можно удалить в любой момент.
 						</span>
 					</div>
 				) : null}

@@ -117,7 +117,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 					className={
 						collapsed
 							? "setup-checklist-sidebar-btn dente-tablet-touch-target"
-							: "setup-checklist-sidebar-btn justify-between px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-left dente-tablet-touch-target"
+							: "setup-checklist-sidebar-btn justify-between px-2.5 gap-2 [&>span]:flex-1 [&>span]:min-w-0 [&>span]:truncate [&>span]:text-left dente-tablet-touch-target"
 					}
 					title={`Запуск клиники: ${completedCount} из ${totalCount}`}
 					aria-label={`Запуск клиники: ${completedCount} из ${totalCount}`}

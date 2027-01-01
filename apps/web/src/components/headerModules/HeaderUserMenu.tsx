@@ -127,28 +127,28 @@ export function HeaderUserMenu({
 						type="button"
 						variant="secondary"
 						size="sm"
-						className="h-8 min-h-[32px] pl-1.5 pr-2.5 [&>span.truncate]:flex [&>span.truncate]:items-center [&>span.truncate]:gap-2"
+						className="h-8 min-h-[32px] pl-1.5 pr-2.5 [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:flex-nowrap"
 						aria-expanded={isOpen}
 						aria-haspopup="menu"
 						aria-label={t("nav.topbarUserMenuAria")}
 						title={t("nav.topbarProfileUserTitle", { name: user.name || t("common.doctorFallback") })}
 					>
-						<div className="w-6 h-6 rounded-md bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center font-bold text-xs shrink-0">
+						<span className="w-6 h-6 rounded-md bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center font-bold text-xs shrink-0">
 							{user.avatarUrl ? (
 								<img src={user.avatarUrl} alt="" className="w-full h-full rounded-md object-cover" />
 							) : (
 								<User size={13} />
 							)}
-						</div>
+						</span>
 
-						<div className="hidden sm:flex flex-col text-left leading-tight min-w-0 max-w-[120px] lg:max-w-[160px]">
+						<span className="hidden sm:flex flex-col text-left leading-tight min-w-0 max-w-[120px] lg:max-w-[160px]">
 							<span className="text-xs font-semibold text-[var(--ink,#0f172a)] truncate">
 								{user.name?.trim() || "—"}
 							</span>
 							<span className="text-[10px] text-[var(--muted,#64748b)] truncate">
 								{user.role || t("common.staffFallback")}
 							</span>
-						</div>
+						</span>
 					</DenteButton>
 				}
 			>

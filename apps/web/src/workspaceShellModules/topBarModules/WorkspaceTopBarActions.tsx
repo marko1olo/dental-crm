@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
 	Activity,
 	AlertCircle,
+	CalendarPlus,
 	ChevronDown,
 	ClipboardCheck,
 	HelpCircle,
@@ -22,6 +23,8 @@ import {
 	TrendingUp,
 	User,
 	UserCheck,
+	Volume2,
+	VolumeX,
 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DentePopover } from "../../components/ui/DentePopover";
@@ -30,6 +33,7 @@ import { useClinicSystemStatus } from "../../components/headerModules/headerStat
 import { toggleTheme } from "../../components/appLayout/topBarModules/themeToggleHelper";
 import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { useDoctorTodayEarnings } from "../../hooks/useDoctorTodayEarnings";
+import { useAudioFeedback } from "../../hooks/useAudioFeedback";
 import type { DoctorTodayEarningsSummary, StaffRole } from "@dental/shared";
 import { useClinicLocale } from "../../i18n";
 import { isPatientPrivacyShieldActive, togglePatientPrivacyShield } from "../../lib/chairsideErgonomics";
@@ -81,6 +85,8 @@ export interface WorkspaceTopBarProfileMenuProps {
 	readonly onOpenQuickSwitch: () => void;
 	readonly onLockSession?: (() => void) | undefined;
 	readonly isPrivacyShieldActive?: boolean | undefined;
+	readonly isSoundEnabled?: boolean | undefined;
+	readonly onToggleSound?: (() => void) | undefined;
 	readonly onClose: () => void;
 	readonly t: ReturnType<typeof useClinicLocale>["t"];
 }
@@ -96,6 +102,8 @@ export function WorkspaceTopBarProfileMenu({
 	onOpenQuickSwitch,
 	onLockSession,
 	isPrivacyShieldActive = false,
+	isSoundEnabled = true,
+	onToggleSound,
 	onClose,
 	t,
 }: WorkspaceTopBarProfileMenuProps) {
@@ -248,6 +256,32 @@ export function WorkspaceTopBarProfileMenu({
 				{t("common.themeLabel")}
 			</DenteButton>
 
+			{onToggleSound ? (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-start text-start"
+					type="button"
+					aria-pressed={!isSoundEnabled}
+					aria-label={isSoundEnabled ? t("nav.topbarSoundMute") : t("nav.topbarSoundUnmute")}
+					title={isSoundEnabled ? t("nav.topbarSoundOnTitle") : t("nav.topbarSoundOffTitle")}
+					data-testid="topbar-sound-mute-btn"
+					onClick={() => {
+						onToggleSound();
+					}}
+					leftIcon={
+						isSoundEnabled ? (
+							<Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+						) : (
+							<VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+						)
+					}
+				>
+					{isSoundEnabled ? t("nav.topbarSoundOnTitle") : t("nav.topbarSoundOffTitle")}
+				</DenteButton>
+			) : null}
+
 			{showAdministrationTopActions ? (
 				<DenteButton
 					variant="ghost"
@@ -353,6 +387,7 @@ export function WorkspaceTopBarActions({
 	const [isQuickSwitchOpen, setIsQuickSwitchOpen] = useState(false);
 	const [isMobileControlOpen, setIsMobileControlOpen] = useState(false);
 	const [isPrivacyShieldActive, setIsPrivacyShieldActive] = useState<boolean>(() => isPatientPrivacyShieldActive());
+	const { isEnabled: isSoundEnabled, toggleEnabled: toggleSoundEnabled } = useAudioFeedback();
 
 	useEffect(() => {
 		return onClinicEvent("ui:privacy-shield-toggled", (detail) => {
@@ -402,7 +437,13 @@ export function WorkspaceTopBarActions({
 				onBlur={() => onViewIntent?.("schedule", "cancel")}
 				onTouchStart={() => onViewIntent?.("schedule", "hover")}
 				onClick={onGoToSchedule}
-				leftIcon={<Plus className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				leftIcon={
+					String(effectiveView) === "patients" ? (
+						<CalendarPlus className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
+					) : (
+						<Plus className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
+					)
+				}
 			>
 				<span className="hidden sm:inline">{t("nav.topbarBook")}</span>
 			</DenteButton>
@@ -448,9 +489,9 @@ export function WorkspaceTopBarActions({
 
 			{/* 2.55. SOS Экстренная помощь у кресла (Ctrl+Alt+E) */}
 			<DenteButton
-				variant="secondary"
+				variant="ghost"
 				size="sm"
-				className="max-sm:hidden max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-2.5"
+				className="max-sm:hidden max-[1559px]:w-8 max-[1559px]:min-w-[32px] max-[1559px]:px-0 max-[1559px]:gap-0 max-[1180px]:min-w-[44px] min-[1560px]:px-2.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				type="button"
 				id="topbar-emergency-rescue-btn"
 				data-testid="topbar-emergency-rescue-btn"
@@ -459,9 +500,9 @@ export function WorkspaceTopBarActions({
 				onClick={() => {
 					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
-				leftIcon={<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+				leftIcon={<AlertCircle className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden min-[1380px]:inline">{t("nav.topbarSos")}</span>
+				<span className="hidden min-[1560px]:inline">{t("nav.topbarSos")}</span>
 			</DenteButton>
 
 			{/* 2.58. Живой счётчик дневного заработка врача (3 состояния: сумма / честный прочерк с повтором при сбое / 0px при null/демо/403) */}
@@ -556,7 +597,7 @@ export function WorkspaceTopBarActions({
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							className="max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-3"
+							className="max-[1559px]:w-8 max-[1559px]:min-w-[32px] max-[1559px]:px-0 max-[1559px]:gap-0 max-[1180px]:min-w-[44px] min-[1560px]:px-3"
 							type="button"
 							id="topbar-profile-btn"
 							data-testid="topbar-profile-btn"
@@ -565,9 +606,9 @@ export function WorkspaceTopBarActions({
 							onClick={() => setIsProfileOpen((v) => !v)}
 							aria-expanded={isProfileOpen}
 							leftIcon={<User className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
-							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden min-[1380px]:inline" aria-hidden="true" />}
+							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden min-[1560px]:inline" aria-hidden="true" />}
 						>
-							<span className="hidden min-[1380px]:inline">{t("nav.topbarProfile")}</span>
+							<span className="hidden min-[1560px]:inline">{t("nav.topbarProfile")}</span>
 						</DenteButton>
 					}
 				>
@@ -582,6 +623,8 @@ export function WorkspaceTopBarActions({
 						onOpenQuickSwitch={() => setIsQuickSwitchOpen(true)}
 						onLockSession={onLockSession}
 						isPrivacyShieldActive={isPrivacyShieldActive}
+						isSoundEnabled={isSoundEnabled}
+						onToggleSound={toggleSoundEnabled}
 						onClose={() => setIsProfileOpen(false)}
 						t={t}
 					/>

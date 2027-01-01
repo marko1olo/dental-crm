@@ -185,10 +185,10 @@ export function TelephonyHeaderCapsule({
 							)}
 						</span>
 					}
-					className={`h-8 min-h-[32px] ${activeCall ? "px-2.5" : "max-[1379px]:px-2 min-[1380px]:px-2.5 max-[1379px]:gap-0"} rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden`}
+					className={`h-8 min-h-[32px] ${activeCall ? "px-2.5" : "max-[1559px]:px-2 min-[1560px]:px-2.5 max-[1559px]:gap-0"} rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden`}
 				>
 					<span
-						className={`${activeCall ? "inline" : "hidden min-[1380px]:inline"} truncate font-medium transition-all ${
+						className={`${activeCall ? "inline" : "hidden min-[1560px]:inline"} truncate font-medium transition-all ${
 							isFullBannerActive
 								? "max-w-[200px] sm:max-w-[300px]"
 								: "max-w-[140px] sm:max-w-[190px]"

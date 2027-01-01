@@ -283,6 +283,7 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
     setScheduleChairFilterId: scheduleStore.setScheduleChairFilterId,
     scheduleChairFilterId: scheduleStore.scheduleChairFilterId,
     scheduleDoctorFilterId: scheduleStore.scheduleDoctorFilterId,
+    setScheduleDoctorFilterId: scheduleStore.setScheduleDoctorFilterId,
     setQuickBookingSlot: dragDrop.setQuickBookingSlot,
     setQuickBookingOpen: dragDrop.setQuickBookingOpen,
     setModalAppointment: modalStates.setModalAppointment,

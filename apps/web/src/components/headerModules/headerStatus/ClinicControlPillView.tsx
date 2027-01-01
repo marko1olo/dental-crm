@@ -33,7 +33,7 @@ export function ClinicControlPillView({
 			variant="secondary"
 			size="sm"
 			onClick={onToggleOpen}
-			className={`dnt-clinic-control-pill h-8 min-h-[32px] max-h-8 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${isOpen ? "dnt-clinic-control-pill--open" : ""} ${className}`}
+			className={`dnt-clinic-control-pill h-8 min-h-[32px] max-h-8 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&>span]:flex-nowrap ${isOpen ? "dnt-clinic-control-pill--open" : ""} ${className}`}
 			aria-expanded={isOpen}
 			aria-label={t("nav.topbarControlCenter")}
 			title={t("nav.ccOpenTitle")}

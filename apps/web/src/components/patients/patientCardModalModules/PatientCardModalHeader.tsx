@@ -255,7 +255,7 @@ const PatientCardMoreMenuControl: React.FC<PatientCardMoreMenuControlProps> = ({
 			title="Дополнительные действия с картой пациента"
 			leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 		>
-			<span>Ещё</span>
+			<span className="hidden sm:inline">Ещё</span>
 		</DenteButton>
 	);
 
@@ -408,10 +408,10 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 								data-testid="btn-patient-open-emr-studio"
 								onClick={onOpenMedicalRecordStudio}
 								className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 whitespace-nowrap shrink-0 shadow-xs"
-								title="Открыть электронную карту (ЭМК)"
+								title="Открыть медкарту приёма"
 								leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
 							>
-								<span>ЭМК</span>
+								<span>Медкарта</span>
 							</DenteButton>
 						</div>
 
@@ -633,10 +633,10 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								data-testid="btn-patient-open-emr-studio"
 								onClick={onOpenMedicalRecordStudio}
 								className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-3 md:px-3.5 rounded-xl md:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 shadow-xs"
-								title="Открыть электронную карту (ЭМК)"
+								title="Открыть медкарту приёма"
 								leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
 							>
-								<span>ЭМК</span>
+								<span>Медкарта</span>
 							</DenteButton>
 
 							<DenteButton

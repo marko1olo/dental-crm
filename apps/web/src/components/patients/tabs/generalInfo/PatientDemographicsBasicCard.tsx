@@ -79,10 +79,10 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 						</div>
 						<div>
 							<h3 className="text-sm font-black m-0 text-[var(--ink)]">
-								Основные сведения пациента
+								Основные данные
 							</h3>
 							<p className="text-[11px] text-[var(--muted)] m-0 max-md:hidden">
-								Базовые данные, экспресс-соматика и законный представитель
+								Контакты, здоровье и законный представитель
 							</p>
 						</div>
 					</div>

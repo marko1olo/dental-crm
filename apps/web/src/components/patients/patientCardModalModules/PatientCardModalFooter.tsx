@@ -39,7 +39,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						? "Все изменения сохранены"
 						: isDirty
 							? "Есть несохранённые изменения"
-							: "Медицинская карта пациента • Защита персональных данных";
+							: "Карта пациента";
 
 		return (
 			<div

@@ -28,10 +28,10 @@ export function WhatsappStatusHeader({
 						<MessageSquare size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span className="whitespace-nowrap">Сообщение пациенту</span>
 					</h3>
-					<div className="flex items-center gap-2 shrink-0">
+					<div className="flex flex-wrap items-center gap-2 min-w-0">
 						{/* Omnichannel Channel Selector (Apple HIG Segmented Control) */}
 						<div
-							className="inline-flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] shrink-0"
+							className="inline-flex flex-wrap items-center p-0.5 rounded-lg bg-[var(--paper-soft)] shrink-0"
 							role="radiogroup"
 							aria-label="Канал связи с пациентом"
 						>
@@ -50,7 +50,7 @@ export function WhatsappStatusHeader({
 								title="Отправить через WhatsApp"
 								leftIcon={<MessageSquare className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<span>WA</span>
+								<span>WhatsApp</span>
 							</DenteButton>
 							<DenteButton
 								type="button"
@@ -67,7 +67,7 @@ export function WhatsappStatusHeader({
 								title="Отправить через Telegram"
 								leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<span>TG</span>
+								<span>Telegram</span>
 							</DenteButton>
 							<DenteButton
 								type="button"

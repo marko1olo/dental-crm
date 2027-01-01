@@ -73,7 +73,34 @@ export function useScheduleGridController(props: ScheduleGridProps) {
     [interactions.effectiveMaintenanceBlocks, reservationBlocks],
   );
 
-  const timeSlots = useMemo(() => generateTimeSlots(interactions.gridStep), [interactions.gridStep]);
+  const timeSlots = useMemo(() => {
+    let startHour = 8;
+    let endHour = 21;
+    for (const appt of appointments) {
+      if (appt.status === "cancelled" || !appt.startsAt) continue;
+      const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
+      if (!localStart || localStart.slice(0, 10) !== dateKey) continue;
+      const sH = Number.parseInt(localStart.slice(11, 13), 10);
+      if (Number.isFinite(sH) && sH < startHour) {
+        startHour = Math.max(0, sH);
+      }
+      const localEnd = appt.endsAt ? toDateTimeLocalValue(appt.endsAt, timezone) : "";
+      const eDate = localEnd ? localEnd.slice(0, 10) : "";
+      const eH = localEnd ? Number.parseInt(localEnd.slice(11, 13), 10) : NaN;
+      const eM = localEnd ? Number.parseInt(localEnd.slice(14, 16), 10) : 0;
+      const candidateEnd = eDate > dateKey
+        ? 24
+        : Number.isFinite(eH)
+          ? (eM > 0 ? eH + 1 : eH)
+          : Number.isFinite(sH)
+            ? sH + 1
+            : endHour;
+      if (candidateEnd > endHour) {
+        endHour = Math.min(24, candidateEnd);
+      }
+    }
+    return generateTimeSlots(interactions.gridStep, startHour, endHour);
+  }, [appointments, dateKey, interactions.gridStep, timezone, toDateTimeLocalValue]);
 
   const gridData = useScheduleGridData({
     appointments,

@@ -158,9 +158,6 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 							Отсутствует: {kpu.u}
 						</DenteBadge>
 					) : null}
-					{kpu.c === 0 && kpu.p === 0 && kpu.u === 0 ? (
-						<DenteBadge tone="neutral">Физиологическая норма</DenteBadge>
-					) : null}
 				</div>
 
 				<div className="flex flex-wrap items-center gap-1.5 shrink-0">

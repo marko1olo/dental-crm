@@ -217,6 +217,13 @@ details.schedule-secret-collapsible summary:hover {
 		padding: 8px 6px;
 		border-radius: 10px;
 	}
+	.patients-panel,
+	#patients {
+		background: transparent;
+		border: none;
+		border-radius: 0;
+		box-shadow: none;
+	}
 }
 
 .finance-panel {

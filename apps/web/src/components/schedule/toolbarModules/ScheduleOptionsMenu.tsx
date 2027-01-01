@@ -544,9 +544,9 @@ export function ScheduleOptionsMenu({
 								onClose();
 							}}
 							options={[
-								{ value: "15", label: "15 мин" },
-								{ value: "30", label: "30 мин" },
-								{ value: "60", label: "60 мин" },
+								{ value: "15", label: "15 мин", testId: "btn-grid-step-15" },
+								{ value: "30", label: "30 мин", testId: "btn-grid-step-30" },
+								{ value: "60", label: "60 мин", testId: "btn-grid-step-60" },
 							]}
 						/>
 					</div>

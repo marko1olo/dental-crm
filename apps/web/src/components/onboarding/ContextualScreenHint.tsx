@@ -135,7 +135,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 
 	const spec = CONTEXTUAL_SCREEN_HINTS[activeView];
 	const isSuppressedInLiveWorkspace =
-		activeView === "finance" &&
+		(activeView === "finance" || activeView === "schedule") &&
 		typeof document !== "undefined" &&
 		Boolean(document.getElementById("workspace-content"));
 	const shouldMountSlot = Boolean(

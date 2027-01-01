@@ -41,6 +41,7 @@ export interface ScheduleViewBodyProps {
   setScheduleChairFilterId: (id: string | null) => void;
   scheduleChairFilterId: string | null;
   scheduleDoctorFilterId: string | null;
+  setScheduleDoctorFilterId: (id: string | null) => void;
   setQuickBookingSlot: (slot: QuickBookingSlotInfo | null) => void;
   setQuickBookingOpen: (open: boolean) => void;
   setModalAppointment: (app: Appointment | null) => void;
@@ -109,6 +110,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
     setScheduleChairFilterId,
     scheduleChairFilterId,
     scheduleDoctorFilterId,
+    setScheduleDoctorFilterId,
     setQuickBookingSlot,
     setQuickBookingOpen,
     setModalAppointment,

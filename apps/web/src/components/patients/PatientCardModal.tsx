@@ -330,7 +330,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		subtitleParts.push("Быстрое оформление пациента без лишних полей");
 	} else {
 		if (patientData.phone) {
-			subtitleParts.push(`Тел: ${formatPhoneDisplay(patientData.phone)}`);
+			subtitleParts.push(formatPhoneDisplay(patientData.phone));
 		} else {
 			subtitleParts.push("Паспортная карточка и клинический статус");
 		}
@@ -358,6 +358,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 			subtitle={modalSubtitle}
 			size="studio"
 			mobilePresentation="bottom-sheet"
+			inlineMobileHeaderActions={true}
 			testId="patient-card-modal"
 			headerActions={
 				<PatientCardModalHeaderActions

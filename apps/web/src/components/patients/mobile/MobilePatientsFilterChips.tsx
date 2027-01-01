@@ -28,7 +28,7 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	const chipCls =
-		"mobile-filter-chip rounded-full px-3 text-[13px] gap-1.5 min-h-[44px] h-11 shrink-0 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5";
+		"mobile-filter-chip rounded-full px-3 text-[13px] gap-1.5 min-h-[44px] h-11 shrink-0 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5";
 
 	return (
 		<div className="flex flex-col gap-3 w-full min-w-0 max-w-full" role="group" aria-label="Фильтры пациентов">

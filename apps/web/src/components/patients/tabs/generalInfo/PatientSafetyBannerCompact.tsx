@@ -32,20 +32,22 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 				<div className="flex items-center gap-2">
 					<HeartPulse className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span className="font-bold text-xs text-[var(--ink)]">
-						Экспресс-соматика и аллергии:
+						Здоровье и аллергии
 					</span>
 				</div>
 				<div className="flex items-center gap-2">
-					<SafetyStatusBadge evaluation={safetyEvaluation} />
+					{(safetyEvaluation.hasCriticalStopFlags || safetyEvaluation.hasHighRiskFlags) && (
+						<SafetyStatusBadge evaluation={safetyEvaluation} />
+					)}
 					{!hasAnyAllergyOrFlag && (
 						<DenteButton
 							type="button"
-							variant="ghost"
+							variant="secondary"
 							size="sm"
 							data-testid="btn-expand-allergy-chips"
 							onClick={() => setShowAllergyEditor((prev) => !prev)}
 							disabled={disabled}
-							className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+							className="h-auto! min-h-[44px] md:h-7! md:min-h-[28px] px-2.5 text-xs font-medium shrink-0"
 						>
 							<span>{showAllergyEditor ? "Свернуть" : "Указать аллергию"}</span>
 						</DenteButton>

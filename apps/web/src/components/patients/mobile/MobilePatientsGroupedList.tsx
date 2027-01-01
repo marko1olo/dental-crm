@@ -91,7 +91,7 @@ export function MobilePatientsGroupedList({
 						maxHeight:
 							"calc(100dvh - var(--bottom-nav-height, 68px) - env(safe-area-inset-bottom, 0px) - 184px)",
 					}}
-					className="mobile-grouped-inset-card pb-3"
+					className="mobile-grouped-inset-card"
 					dataTestId="mobile-grouped-inset-card"
 					renderItem={(p) => (
 						<MobilePatientCardItem
