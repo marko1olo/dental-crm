@@ -7,6 +7,10 @@ import {
 } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import type { RetroactiveDayRecord } from "../retroactiveSanpinEngine";
+import {
+	applyConfirmedDatesToDays,
+	type RetroactiveConfirmBatchResult,
+} from "./retroactiveBatchConfirm";
 
 function extractStringArray(value: unknown): string[] {
 	if (!Array.isArray(value)) return [];
@@ -15,22 +19,25 @@ function extractStringArray(value: unknown): string[] {
 
 export async function saveRetroactiveBatchAction({
 	generatedDays,
-	periodLabelRu,
-	nurseFullName,
+	periodLabelRu: _periodLabelRu,
+	nurseFullName: _nurseFullName,
 	workingDaysCount: _workingDaysCount,
+	markConfirmed = false,
 	onSuccess,
 	onDaysUpdated,
 }: {
-	generatedDays: RetroactiveDayRecord[];
+	generatedDays: readonly RetroactiveDayRecord[];
 	periodLabelRu: string;
 	nurseFullName: string;
 	workingDaysCount: number;
+	markConfirmed?: boolean | undefined;
 	onSuccess?: (() => void) | undefined;
 	onDaysUpdated: (updater: (prev: RetroactiveDayRecord[]) => RetroactiveDayRecord[]) => void;
-}) {
+}): Promise<RetroactiveConfirmBatchResult> {
 	if (generatedDays.length === 0) {
-		showToast("Нет сгенерированных записей для сохранения", "warning");
-		return;
+		const msg = "Нет сгенерированных записей для сохранения";
+		showToast(msg, "warning");
+		return { ok: false, insertedDates: [], skippedDates: [], errorMessage: msg };
 	}
 	try {
 		const headers = {
@@ -40,10 +47,9 @@ export async function saveRetroactiveBatchAction({
 		const res = await fetch("/api/registers/autofill-shift", {
 			method: "POST",
 			headers,
+			// autofillShiftSchema is .strict(): send only schema-declared fields (nurseFullName lives on each day item)
 			body: JSON.stringify({
 				batchDays: generatedDays,
-				periodLabel: periodLabelRu,
-				nurseFullName,
 			}),
 		});
 
@@ -59,33 +65,42 @@ export async function saveRetroactiveBatchAction({
 		const confirmedSet = new Set(insertedDates);
 
 		if (confirmedSet.size > 0) {
-			onDaysUpdated((prev) =>
-				prev.map((d) => (confirmedSet.has(d.date) ? { ...d, isSavedToDb: true } : d)),
-			);
+			onDaysUpdated((prev) => applyConfirmedDatesToDays(prev, insertedDates, markConfirmed));
 		}
 
 		if (confirmedSet.size > 0 && skippedDates.length > 0) {
 			showToast(
-				`Сохранено смен: ${confirmedSet.size}. Пропущено дубликатов: ${skippedDates.length}.`,
+				markConfirmed
+					? `Подтверждено смен: ${confirmedSet.size}. Уже были в журнале: ${skippedDates.length}.`
+					: `Сохранено смен: ${confirmedSet.size}. Пропущено дубликатов: ${skippedDates.length}.`,
 				"info",
 			);
 			if (onSuccess) onSuccess();
-			return;
+			return { ok: true, insertedDates, skippedDates };
 		}
 		if (confirmedSet.size > 0) {
-			showToast(`Журналы стерилизации сохранены (${confirmedSet.size} рабочих смен)`, "success");
+			showToast(
+				markConfirmed
+					? `Параметры циклов подтверждены (${confirmedSet.size} смен)`
+					: `Журналы стерилизации сохранены (${confirmedSet.size} рабочих смен)`,
+				"success",
+			);
 			if (onSuccess) onSuccess();
-			return;
+			return { ok: true, insertedDates, skippedDates };
 		}
 		if (skippedDates.length > 0) {
 			showToast(
 				`Все выбранные смены уже записаны в журнале (пропущено: ${skippedDates.length})`,
 				"warning",
 			);
-			return;
+			return { ok: true, insertedDates, skippedDates };
 		}
-		showToast("Сервер не подтвердил сохранение новых дат — проверьте журнал", "warning");
+		const unconfirmedMsg = "Сервер не подтвердил сохранение новых дат — проверьте журнал";
+		showToast(unconfirmedMsg, "warning");
+		return { ok: false, insertedDates, skippedDates, errorMessage: unconfirmedMsg };
 	} catch (err) {
-		showToast(err instanceof Error ? err.message : "Не удалось сохранить журналы стерилизации", "error");
+		const msg = err instanceof Error ? err.message : "Не удалось сохранить журналы стерилизации";
+		showToast(msg, "error");
+		return { ok: false, insertedDates: [], skippedDates: [], errorMessage: msg };
 	}
 }

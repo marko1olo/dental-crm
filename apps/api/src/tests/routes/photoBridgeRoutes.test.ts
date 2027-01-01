@@ -388,24 +388,32 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 		assert.equal(json.photos[2].slotId, "lower_occlusal");
 	});
 
-	it("9. DELETE /api/photo-bridge/session/:token blocks unauthorized/cross-tenant deletion and terminates cleanly for owner", async () => {
+	it("9. DELETE /api/photo-bridge/session/:token blocks unauth, bare clinic_token, unauthorized role & cross-tenant deletion, and terminates cleanly for staff owner", async () => {
 		const unauthDel = await app.inject({
 			method: "DELETE",
 			url: `/api/photo-bridge/session/${createdToken}`,
 		});
 		assert.equal(unauthDel.statusCode, 401);
 
+		const bareClinicDel = await app.inject({
+			method: "DELETE",
+			url: `/api/photo-bridge/session/${createdToken}`,
+			headers: clinicHeaders,
+		});
+		assert.equal(bareClinicDel.statusCode, 401);
+		assert.equal(bareClinicDel.body.includes("StaffAuthRequired"), true);
+
 		const crossTenantDel = await app.inject({
 			method: "DELETE",
 			url: `/api/photo-bridge/session/${createdToken}`,
-			headers: otherOrgHeaders,
+			headers: otherStaffHeaders,
 		});
 		assert.equal(crossTenantDel.statusCode, 403);
 
 		const res = await app.inject({
 			method: "DELETE",
 			url: `/api/photo-bridge/session/${createdToken}`,
-			headers: clinicHeaders,
+			headers: staffHeaders,
 		});
 
 		assert.equal(res.statusCode, 200);

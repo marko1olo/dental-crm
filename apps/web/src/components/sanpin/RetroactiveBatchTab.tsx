@@ -72,6 +72,8 @@ export function RetroactiveBatchTab({
 					onCancelEditing={editing.cancelEditing} onRequestDeleteDay={editing.requestDeleteDay}
 					onConfirmDeleteDay={editing.confirmDeleteDay} onCancelDeleteDay={editing.cancelDeleteDay}
 					pendingDeleteDayId={editing.pendingDeleteDayId}
+					onConfirmSelectedDays={batch.handleConfirmSelectedDays}
+					isConfirmingBatch={batch.isConfirmingBatch}
 				/>
 			)}
 

@@ -12,6 +12,10 @@ import {
 	STATUTORY_CLINIC_CABINETS,
 } from "../retroactiveSanpinEngine";
 import { exportRetroactiveCsvAction, printRetroactiveDossierAction } from "./retroactiveExportActions";
+import {
+	buildConfirmedPayloadDays,
+	type RetroactiveConfirmBatchResult,
+} from "./retroactiveBatchConfirm";
 import { saveRetroactiveBatchAction } from "./retroactiveSaveAction";
 
 export function useRetroactiveBatchState({
@@ -44,6 +48,7 @@ export function useRetroactiveBatchState({
 	const [generatedDays, setGeneratedDays] = useState<RetroactiveDayRecord[]>([]);
 	const [isGenerated, setIsGenerated] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
+	const [isConfirmingBatch, setIsConfirmingBatch] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [filterOnlyWorkdays, setFilterOnlyWorkdays] = useState(false);
 
@@ -94,6 +99,33 @@ export function useRetroactiveBatchState({
 		}
 	};
 
+	const handleConfirmSelectedDays = async (
+		readyDays: readonly RetroactiveDayRecord[],
+	): Promise<RetroactiveConfirmBatchResult> => {
+		if (readyDays.length === 0) {
+			return {
+				ok: false,
+				insertedDates: [],
+				skippedDates: [],
+				errorMessage: "Нет готовых смен для подтверждения.",
+			};
+		}
+		setIsConfirmingBatch(true);
+		try {
+			return await saveRetroactiveBatchAction({
+				generatedDays: buildConfirmedPayloadDays(readyDays),
+				periodLabelRu: currentPeriodBounds.labelRu,
+				nurseFullName,
+				workingDaysCount: readyDays.length,
+				markConfirmed: true,
+				onSuccess,
+				onDaysUpdated: setGeneratedDays,
+			});
+		} finally {
+			setIsConfirmingBatch(false);
+		}
+	};
+
 	const handlePrintDossier = () => printRetroactiveDossierAction({ generatedDays, periodLabelRu: currentPeriodBounds.labelRu, nurseFullName, clinicTimezone: clinicTz });
 	const handleExportCsv = () => exportRetroactiveCsvAction({ generatedDays, startDate: currentPeriodBounds.startDate, endDate: currentPeriodBounds.endDate });
 
@@ -102,8 +134,8 @@ export function useRetroactiveBatchState({
 		selectedCabinetIds, toggleCabinet, selectAllCabinets, nurseFullName, setNurseFullName,
 		nursePosition, setNursePosition, autoclaveRegimeId, setAutoclaveRegimeId, excludeSundays,
 		setExcludeSundays, averageVisitsPerCab, setAverageVisitsPerCab, generatedDays, setGeneratedDays,
-		isGenerated, isSaving, searchQuery, setSearchQuery, filterOnlyWorkdays, setFilterOnlyWorkdays,
+		isGenerated, isSaving, isConfirmingBatch, searchQuery, setSearchQuery, filterOnlyWorkdays, setFilterOnlyWorkdays,
 		currentPeriodBounds, handleGenerateBatch, filteredDays, stats,
-		handleSaveToRegisters, handlePrintDossier, handleExportCsv,
+		handleSaveToRegisters, handleConfirmSelectedDays, handlePrintDossier, handleExportCsv,
 	};
 }

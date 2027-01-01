@@ -9,7 +9,9 @@ import {
 } from "../../core/routeFactories.js";
 import { onTenantTxCommit, withTenantReadCtx } from "../../db/rls.js";
 import { patients, systemBackgroundJobs, visits } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
 import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../../security/bypass.js";
+import { deletePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import {
 	getPatientInitials,
 	isValidLanProbeOrigin,
@@ -265,9 +267,10 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/photo-bridge/session/:token",
-		permission: { customCheck: () => true },
+		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -280,8 +283,9 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 				};
 			}
 			const { token } = paramParse.data;
-			const existing = await loadPhotoBridgeSession(token, request.log);
-			if (existing && existing.organizationId !== organizationId) {
+			// Never call loadPhotoBridgeSession inside defineTenantMutation's open ALS tx (avoids PUBLIC_ROUTE_INDEX_NESTED_TX 500 on cold cache).
+			const cached = sessionsMap.get(token);
+			if (cached && cached.organizationId !== organizationId) {
 				reply.code(403);
 				return {
 					error: "Forbidden",
@@ -293,14 +297,31 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 				.delete(systemBackgroundJobs)
 				.where(
 					and(
+						eq(systemBackgroundJobs.organizationId, organizationId),
 						eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
 						eq(systemBackgroundJobs.taskName, token),
 					),
 				)
 				.returning({ id: systemBackgroundJobs.id });
-			const deleted = removedRows.length > 0 || sessionsMap.has(token);
-			onTenantTxCommit(() => {
+			const cachedMatchesOrg =
+				cached?.organizationId === organizationId && sessionsMap.has(token);
+			const deleted = removedRows.length > 0 || cachedMatchesOrg;
+			onTenantTxCommit(async () => {
 				sessionsMap.delete(token);
+				if (deleted) {
+					try {
+						await deletePublicRouteIndex(
+							"photo_bridge_session",
+							token,
+							organizationId,
+						);
+					} catch (err) {
+						request.log.warn(
+							{ err: safeLogError(err), token },
+							"[photo-bridge] Failed to remove public route index on session close",
+						);
+					}
+				}
 			});
 
 			return {
