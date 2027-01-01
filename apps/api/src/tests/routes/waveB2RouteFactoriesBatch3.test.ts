@@ -303,7 +303,7 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 			{ method: "GET", url: "/api/schedule/time-reservations" },
 			{ method: "GET", url: "/api/patients/duplicates" },
 			{ method: "GET", url: `/api/patients/${PATIENT_A_ID}/relationships` },
-			{ method: "GET", url: "/api/settings/clinic" },
+			{ method: "GET", url: "/api/settings/clinic/profile" },
 			{ method: "POST", url: "/api/settings/staff", payload: {} },
 		];
 
@@ -410,7 +410,7 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 		// doctor can read clinic settings profile & manage schedule reservations, but NOT edit clinic profile
 		const doctorSettingsRead = await app.inject({
 			method: "GET",
-			url: "/api/settings/clinic",
+			url: "/api/settings/clinic/profile",
 			headers: doctorHeaders,
 		});
 		assert.equal(doctorSettingsRead.statusCode, 200, doctorSettingsRead.body);

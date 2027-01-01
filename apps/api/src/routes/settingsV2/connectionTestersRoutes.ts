@@ -361,7 +361,8 @@ export function createConnectionTestersRoutes(
 				anyOf: ["settings.read", "workstation.read", "system.it_admin"],
 			},
 			authOptions: {
-				allowClinicTokenWithoutStaff: true,
+				requireStaffToken: true,
+				allowClinicTokenWithoutStaff: false,
 			},
 			handler: async ({ tx, organizationId }) => {
 				const secretStatusRows = await tx
@@ -414,7 +415,8 @@ export function createConnectionTestersRoutes(
 				anyOf: ["settings.write", "workstation.write", "system.it_admin"],
 			},
 			authOptions: {
-				allowClinicTokenWithoutStaff: true,
+				requireStaffToken: true,
+				allowClinicTokenWithoutStaff: false,
 			},
 			handler: async ({
 				organizationId,

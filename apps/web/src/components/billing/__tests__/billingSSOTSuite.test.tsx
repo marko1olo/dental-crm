@@ -46,12 +46,12 @@ describe("Red Team Billing SSOT: Integer Kopeck Arithmetic & Zero Float Drift", 
 		assert.equal(rublesToKopecks(7500.5), 750050);
 		assert.equal(rublesToKopecks(99999.99), 9999999);
 
-		// BigInt helper in cashRegisterCatalogData guards invalid values
+		// BigInt helper in cashRegisterCatalogData clamps <=0 to 0n and throws RangeError on non-finite input
 		assert.equal(rubToKopecks(0.01), 1n);
 		assert.equal(rubToKopecks(4500), 450000n);
 		assert.equal(rubToKopecks(-100), 0n);
-		assert.equal(rubToKopecks(Number.NaN), 0n);
-		assert.equal(rubToKopecks(Number.POSITIVE_INFINITY), 0n);
+		assert.throws(() => rubToKopecks(Number.NaN), RangeError);
+		assert.throws(() => rubToKopecks(Number.POSITIVE_INFINITY), RangeError);
 	});
 
 	it("converts kopecks to rubles accurately", () => {

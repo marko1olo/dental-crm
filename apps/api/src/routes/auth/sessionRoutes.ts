@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -513,6 +513,44 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				ok: true,
 				revokedCount: result.revokedCount,
 				wsDisconnected: result.wsDisconnected,
+			};
+		},
+	});
+
+	// ─── Minimal Pre-PIN Staff Directory (zero INN/chairs/contacts/PII) ──────────
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/auth/staff-directory",
+		permission: {
+			customCheck: async (principal) => Boolean(principal.organizationId),
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+		},
+		handler: async ({ tx, organizationId }) => {
+			const rows = await tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					isActive: users.isActive,
+				})
+				.from(users)
+				.where(
+					and(
+						eq(users.organizationId, organizationId),
+						eq(users.isActive, true),
+					),
+				)
+				.orderBy(asc(users.fullName), asc(users.id))
+				.limit(200);
+			return {
+				staff: rows.map((row) => ({
+					id: row.id,
+					fullName: row.fullName,
+					role: row.role,
+					active: row.isActive,
+				})),
 			};
 		},
 	});

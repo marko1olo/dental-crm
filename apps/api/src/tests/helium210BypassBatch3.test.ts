@@ -89,7 +89,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "chairs working-hours", method: "PUT", url: `/api/settings/chairs/${DUMMY_UUID}/working-hours`, payload: {} },
 	{ label: "chairs put", method: "PUT", url: `/api/settings/chairs/${DUMMY_UUID}`, payload: {} },
 	{ label: "chairs delete", method: "DELETE", url: `/api/settings/chairs/${DUMMY_UUID}` },
-	{ label: "clinic get", method: "GET", url: "/api/settings/clinic" },
 	{ label: "clinic profile get", method: "GET", url: "/api/settings/clinic/profile" },
 	{ label: "clinic fiscal get", method: "GET", url: "/api/settings/clinic/fiscal" },
 	{ label: "clinic fiscal put", method: "PUT", url: "/api/settings/clinic/fiscal", payload: {} },
@@ -478,6 +477,7 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 	test("Removed 2FP aliases and ROT-061 Wave 2 MDLP queue/disposal-act routes return 404", async () => {
 		for (const removed of [
 			{ method: "POST" as const, url: "/api/settings/clinic", payload: {} },
+			{ method: "GET" as const, url: "/api/settings/clinic" },
 			{ method: "GET" as const, url: `/api/branches/${DUMMY_UUID}` },
 			{ method: "GET" as const, url: "/api/mdlp/queue" },
 			{ method: "POST" as const, url: "/api/mdlp/queue/add", payload: {} },

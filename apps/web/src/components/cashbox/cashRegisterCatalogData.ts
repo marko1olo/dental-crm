@@ -13,7 +13,8 @@ import {
 	resolveClinicDisplayName,
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
+import { parseStrictKopecksBigInt, requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 
 export type CashboxTenderType = "card" | "cash" | "sbp" | "deposit" | "split" | "warranty" | "installment" | "certificate" | "insurance";
 export type ClientPayerType = "physical_person" | "legal_entity" | "sole_proprietor";
@@ -38,22 +39,48 @@ export function resolveOfdDisplayName(providerOrName?: string | null): string {
 	return OFD_PROVIDER_LABELS[trimmed] ?? trimmed;
 }
 
+function tryParseOptionalMoneyKopecks(
+	kopecks?: bigint | number | string | null,
+	legacyRub?: number | null,
+): bigint | null {
+	if (kopecks !== undefined && kopecks !== null) {
+		const parsed = parseStrictKopecksBigInt(kopecks);
+		if (parsed === null) {
+			clientLogger.warn(
+				"[cashRegisterCatalogData] Invalid kopecks value received",
+				{ valueType: typeof kopecks, value: String(kopecks) },
+				{ module: "Cashbox" },
+			);
+			return null;
+		}
+		return parsed > 0n ? parsed : 0n;
+	}
+	if (legacyRub !== undefined && legacyRub !== null) {
+		if (typeof legacyRub !== "number" || !Number.isFinite(legacyRub)) {
+			clientLogger.warn(
+				"[cashRegisterCatalogData] Invalid legacy ruble value received",
+				{ valueType: typeof legacyRub, value: String(legacyRub) },
+				{ module: "Cashbox" },
+			);
+			return null;
+		}
+		return legacyRub > 0 ? BigInt(rublesToKopecks(legacyRub)) : 0n;
+	}
+	return 0n;
+}
+
 export function toKopecksBigInt(
 	kopecks?: bigint | number | string | null,
 	legacyRub?: number | null,
 ): bigint {
-	if (typeof kopecks === "bigint") return kopecks > 0n ? kopecks : 0n;
-	if (typeof kopecks === "number" && Number.isFinite(kopecks)) {
-		const rounded = Math.round(kopecks);
-		return rounded > 0 ? BigInt(rounded) : 0n;
+	const parsed = tryParseOptionalMoneyKopecks(kopecks, legacyRub);
+	if (parsed === null) {
+		const badValue = kopecks !== undefined && kopecks !== null ? kopecks : legacyRub;
+		throw new RangeError(
+			`Некорректная денежная сумма в копейках (${typeof badValue}): ${String(badValue)}`,
+		);
 	}
-	if (typeof kopecks === "string" && /^\d+$/.test(kopecks.trim())) {
-		return BigInt(kopecks.trim());
-	}
-	if (typeof legacyRub === "number" && Number.isFinite(legacyRub) && legacyRub > 0) {
-		return BigInt(rublesToKopecks(legacyRub));
-	}
-	return 0n;
+	return parsed;
 }
 
 export interface CashboxTenderPreset {
@@ -115,9 +142,17 @@ export interface CashChangeResult {
 /* 1. EXACT INTEGER KOPECK FINANCIAL HELPERS (ZERO FLOAT DRIFT)              */
 /* ========================================================================= */
 
-/** Safely converts rubles to exact integer BigInt kopecks via canonical @dental/shared */
+/** Safely converts rubles to exact integer BigInt kopecks via canonical @dental/shared; throws RangeError on non-finite values */
 export function rubToKopecks(rub: number): bigint {
-	if (!Number.isFinite(rub) || rub <= 0) return 0n;
+	if (!Number.isFinite(rub)) {
+		clientLogger.warn(
+			"[cashRegisterCatalogData] Invalid non-finite ruble value received",
+			{ value: String(rub) },
+			{ module: "Cashbox" },
+		);
+		throw new RangeError(`Некорректная сумма в рублях: ${String(rub)}`);
+	}
+	if (rub <= 0) return 0n;
 	return BigInt(rublesToKopecks(rub));
 }
 
@@ -336,13 +371,16 @@ export function generateFiscalTapeText(params: {
 		return `${left}${" ".repeat(space)}${right}`;
 	};
 
-	const netKop = toKopecksBigInt(params.netRevenueKopecks, params.netRevenueRub);
-	const cashKop = toKopecksBigInt(params.cashInDrawerKopecks, params.cashInDrawerRub);
-	const cardKop = toKopecksBigInt(params.cardSumKopecks, params.cardSumRub);
-	const sbpKop = toKopecksBigInt(params.sbpSumKopecks, params.sbpSumRub);
-	const advanceKop = toKopecksBigInt(params.advanceOffsetKopecks, params.advanceOffsetRub);
 	const effectiveKkt = params.kktRegNumber?.trim() || KKT_UNCONFIGURED_LABEL;
 	const effectiveOfd = params.ofdName?.trim() || OFD_UNCONFIGURED_LABEL;
+
+	const formatTapeAmount = (
+		kopecks?: bigint | number | string | null,
+		legacyRub?: number | null,
+	): string => {
+		const parsed = tryParseOptionalMoneyKopecks(kopecks, legacyRub);
+		return parsed === null ? "—" : formatKopecksToRub(parsed);
+	};
 
 	const tapeLines: string[] = [
 		div,
@@ -354,12 +392,12 @@ export function generateFiscalTapeText(params: {
 		pad("Смена №:", String(params.shiftNumber)),
 		...(params.cashierFullName.trim() ? [pad("Кассир:", params.cashierFullName.trim())] : []),
 		line,
-		pad("НАЛИЧНЫЕ:", formatKopecksToRub(cashKop)),
-		pad("БЕЗНАЛ / КАРТЫ:", formatKopecksToRub(cardKop)),
-		pad("СБП QR:", formatKopecksToRub(sbpKop)),
-		pad("ЗАЧЕТ АВАНСА:", formatKopecksToRub(advanceKop)),
+		pad("НАЛИЧНЫЕ:", formatTapeAmount(params.cashInDrawerKopecks, params.cashInDrawerRub)),
+		pad("БЕЗНАЛ / КАРТЫ:", formatTapeAmount(params.cardSumKopecks, params.cardSumRub)),
+		pad("СБП QR:", formatTapeAmount(params.sbpSumKopecks, params.sbpSumRub)),
+		pad("ЗАЧЕТ АВАНСА:", formatTapeAmount(params.advanceOffsetKopecks, params.advanceOffsetRub)),
 		line,
-		pad("ИТОГО ВЫРУЧКА:", formatKopecksToRub(netKop)),
+		pad("ИТОГО ВЫРУЧКА:", formatTapeAmount(params.netRevenueKopecks, params.netRevenueRub)),
 	];
 
 	if (params.operations && params.operations.length > 0) {
@@ -374,8 +412,7 @@ export function generateFiscalTapeText(params: {
 				}
 			}
 			const typeLabel = op.operationType === "income" ? "ПРИХОД" : "РАСХОД";
-			const opKop = toKopecksBigInt(op.amountKopecks, op.amountRub);
-			tapeLines.push(pad(`${timeStr} ${typeLabel}:`, formatKopecksToRub(opKop)));
+			tapeLines.push(pad(`${timeStr} ${typeLabel}:`, formatTapeAmount(op.amountKopecks, op.amountRub)));
 			if (op.reasonText) {
 				tapeLines.push(`  ${op.reasonText.slice(0, w - 4)}`);
 			}

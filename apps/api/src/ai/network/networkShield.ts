@@ -11,6 +11,7 @@ import * as tls from "node:tls";
 import { URL } from "node:url";
 import { type SocksClientOptions, SocksClient } from "socks";
 import type { Dispatcher } from "undici";
+import { isLoopbackHostname } from "../../lib/publicOrigin.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	createProxiedDispatcher,
@@ -47,8 +48,83 @@ export interface NetworkShieldStatus {
 
 export interface NetworkShieldWsAgentOptions {
 	readonly proxyUrl?: string | undefined;
+	readonly targetUrl?: string | URL | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly rejectUnauthorized?: boolean | undefined;
+}
+
+function parseTargetUrl(targetUrl?: string | URL): URL | null {
+	if (!targetUrl) return null;
+	if (targetUrl instanceof URL) return targetUrl;
+	const trimmed = targetUrl.trim();
+	if (!URL.canParse(trimmed)) {
+		logger.debug(
+			{ targetUrlLength: trimmed.length },
+			"Invalid target URL while evaluating networkShield proxy bypass",
+		);
+		return null;
+	}
+	return new URL(trimmed);
+}
+
+function isPlainHttpOrWsTarget(targetUrl?: string | URL): boolean {
+	const parsed = parseTargetUrl(targetUrl);
+	return parsed?.protocol === "ws:" || parsed?.protocol === "http:";
+}
+
+function hostMatchesNoProxyEntry(hostname: string, port: string, rawEntry: string): boolean {
+	const entry = rawEntry.trim().toLowerCase();
+	if (!entry) return false;
+	if (entry === "*") return true;
+
+	let patternHost = entry;
+	let patternPort = "";
+	if (entry.startsWith("[")) {
+		const closingIdx = entry.indexOf("]");
+		if (closingIdx === -1) return false;
+		patternHost = entry.slice(1, closingIdx);
+		if (entry[closingIdx + 1] === ":") {
+			patternPort = entry.slice(closingIdx + 2);
+		}
+	} else {
+		const lastColon = entry.lastIndexOf(":");
+		if (lastColon !== -1 && entry.indexOf(":") === lastColon) {
+			patternHost = entry.slice(0, lastColon);
+			patternPort = entry.slice(lastColon + 1);
+		}
+	}
+
+	if (patternPort && port && patternPort !== port) {
+		return false;
+	}
+
+	const normalizedHost = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+	const normalizedPattern = patternHost.replace(/^\*?\./, "");
+	if (!normalizedPattern) return false;
+	return (
+		normalizedHost === normalizedPattern ||
+		normalizedHost.endsWith(`.${normalizedPattern}`)
+	);
+}
+
+/**
+ * Returns true when an ambient proxy should be bypassed for a target URL:
+ * loopback addresses (127.0.0.0/8, localhost, ::1, *.localhost) or NO_PROXY/no_proxy entries.
+ */
+export function shouldBypassProxyForTarget(targetUrl?: string | URL): boolean {
+	const parsed = parseTargetUrl(targetUrl);
+	if (!parsed) return false;
+	if (isLoopbackHostname(parsed.hostname)) {
+		return true;
+	}
+	const noProxy = (process.env.NO_PROXY ?? process.env.no_proxy ?? "").trim();
+	if (!noProxy) return false;
+	const effectivePort =
+		parsed.port ||
+		(parsed.protocol === "https:" || parsed.protocol === "wss:" ? "443" : "80");
+	return noProxy
+		.split(",")
+		.some((entry) => hostMatchesNoProxyEntry(parsed.hostname, effectivePort, entry));
 }
 
 export function isNetworkShieldEnabled(): boolean {
@@ -169,6 +245,92 @@ export function getNetworkShieldStatus(
 	};
 }
 
+function openSocksProxiedConnection(
+	socksParsed: ReturnType<typeof parseProxyUrl> & object,
+	socksTypeVal: 4 | 5,
+	agentTimeout: number,
+	tlsRejectUnauthorized: boolean,
+	connOpts: http.ClientRequestArgs,
+	callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
+): stream.Duplex | undefined {
+	const emitErr = (err: Error) => {
+		if (callback) {
+			Reflect.apply(callback, undefined, [err]);
+		}
+	};
+	const targetHost = String(
+		connOpts.host || connOpts.hostname || "localhost",
+	);
+	const isSecure =
+		connOpts.protocol === "https:" ||
+		connOpts.protocol === "wss:" ||
+		(connOpts.protocol !== "http:" &&
+			connOpts.protocol !== "ws:" &&
+			Number(connOpts.port || 443) === 443);
+	const targetPort = Number(connOpts.port || (isSecure ? 443 : 80));
+
+	const socksOptions: SocksClientOptions = {
+		proxy: {
+			host: socksParsed.host,
+			port: socksParsed.port,
+			type: socksTypeVal,
+			...(socksParsed.username ? { userId: socksParsed.username } : {}),
+			...(socksParsed.password ? { password: socksParsed.password } : {}),
+		},
+		command: "connect",
+		destination: {
+			host: targetHost,
+			port: targetPort,
+		},
+		timeout: agentTimeout,
+	};
+
+	SocksClient.createConnection(socksOptions)
+		.then((info) => {
+			const socket = info.socket;
+
+			if (!isSecure) {
+				callback?.(null, socket);
+				return;
+			}
+
+			const servername = resolveTlsServername(connOpts, targetHost);
+
+			const tlsSocket = tls.connect({
+				socket,
+				host: targetHost,
+				servername,
+				rejectUnauthorized: tlsRejectUnauthorized,
+				ALPNProtocols: ["http/1.1"],
+			});
+
+			const onSecureConnect = () => {
+				tlsSocket.removeListener("error", onError);
+				callback?.(null, tlsSocket);
+			};
+
+			const onError = (err: Error) => {
+				tlsSocket.removeListener("secureConnect", onSecureConnect);
+				try {
+					socket.destroy();
+				} catch (destroyErr) {
+					logger.debug({ err: safeLogError(destroyErr) }, "SOCKS TLS error socket cleanup failed");
+				}
+				emitErr(err);
+			};
+
+			tlsSocket.once("secureConnect", onSecureConnect);
+			tlsSocket.once("error", onError);
+		})
+		.catch((err) => {
+			const errorInstance =
+				err instanceof Error ? err : new Error(String(err));
+			emitErr(errorInstance);
+		});
+
+	return undefined;
+}
+
 class NetworkShieldSocksAgent extends https.Agent {
 	constructor(
 		private readonly socksParsed: ReturnType<typeof parseProxyUrl> & object,
@@ -183,81 +345,129 @@ class NetworkShieldSocksAgent extends https.Agent {
 		connOpts: http.ClientRequestArgs,
 		callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
 	): stream.Duplex | undefined {
-		const emitErr = (err: Error) => {
-			if (callback) {
-				Reflect.apply(callback, undefined, [err]);
-			}
-		};
-		const targetHost = String(
-			connOpts.host || connOpts.hostname || "localhost",
+		return openSocksProxiedConnection(
+			this.socksParsed,
+			this.socksTypeVal,
+			this.agentTimeout,
+			this.tlsRejectUnauthorized,
+			connOpts,
+			callback,
 		);
-		const targetPort = Number(connOpts.port || 443);
-		const isSecure =
-			connOpts.protocol === "https:" ||
-			connOpts.protocol === "wss:" ||
-			targetPort === 443;
+	}
+}
 
-		const socksOptions: SocksClientOptions = {
-			proxy: {
-				host: this.socksParsed.host,
-				port: this.socksParsed.port,
-				type: this.socksTypeVal,
-				...(this.socksParsed.username ? { userId: this.socksParsed.username } : {}),
-				...(this.socksParsed.password ? { password: this.socksParsed.password } : {}),
-			},
-			command: "connect",
-			destination: {
-				host: targetHost,
-				port: targetPort,
-			},
-			timeout: this.agentTimeout,
+class NetworkShieldHttpSocksAgent extends http.Agent {
+	constructor(
+		private readonly socksParsed: ReturnType<typeof parseProxyUrl> & object,
+		private readonly socksTypeVal: 4 | 5,
+		private readonly agentTimeout: number,
+		private readonly tlsRejectUnauthorized: boolean,
+	) {
+		super({ timeout: agentTimeout });
+	}
+
+	override createConnection(
+		connOpts: http.ClientRequestArgs,
+		callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
+	): stream.Duplex | undefined {
+		return openSocksProxiedConnection(
+			this.socksParsed,
+			this.socksTypeVal,
+			this.agentTimeout,
+			this.tlsRejectUnauthorized,
+			connOpts,
+			callback,
+		);
+	}
+}
+
+function openHttpConnectProxiedConnection(
+	httpParsed: ReturnType<typeof parseProxyUrl> & object,
+	authHeaderVal: string | undefined,
+	agentTimeout: number,
+	tlsRejectUnauthorized: boolean,
+	connOpts: http.ClientRequestArgs,
+	callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
+): stream.Duplex | undefined {
+	const emitErr = (err: Error) => {
+		if (callback) {
+			Reflect.apply(callback, undefined, [err]);
+		}
+	};
+	const targetHost = String(
+		connOpts.host || connOpts.hostname || "localhost",
+	);
+	const isSecure =
+		connOpts.protocol === "https:" ||
+		connOpts.protocol === "wss:" ||
+		(connOpts.protocol !== "http:" &&
+			connOpts.protocol !== "ws:" &&
+			Number(connOpts.port || 443) === 443);
+	const targetPort = Number(connOpts.port || (isSecure ? 443 : 80));
+
+	const req = http.request({
+		host: httpParsed.host,
+		port: httpParsed.port,
+		method: "CONNECT",
+		path: `${targetHost}:${targetPort}`,
+		headers: {
+			Host: `${targetHost}:${targetPort}`,
+			...(authHeaderVal ? { "Proxy-Authorization": authHeaderVal } : {}),
+		},
+		timeout: agentTimeout,
+	});
+
+	req.on("connect", (res, socket, _head) => {
+		if (res.statusCode !== 200) {
+			emitErr(
+				new Error(
+					`Proxy CONNECT tunnel failed with status: ${res.statusCode} ${res.statusMessage || ""}`,
+				),
+			);
+			return;
+		}
+
+		if (!isSecure) {
+			callback?.(null, socket);
+			return;
+		}
+
+		const servername = resolveTlsServername(connOpts, targetHost);
+
+		const tlsSocket = tls.connect({
+			socket,
+			host: targetHost,
+			servername,
+			rejectUnauthorized: tlsRejectUnauthorized,
+			ALPNProtocols: ["http/1.1"],
+		});
+
+		const onSecureConnect = () => {
+			tlsSocket.removeListener("error", onError);
+			callback?.(null, tlsSocket);
 		};
 
-		SocksClient.createConnection(socksOptions)
-			.then((info) => {
-				const socket = info.socket;
+		const onError = (err: Error) => {
+			tlsSocket.removeListener("secureConnect", onSecureConnect);
+			try {
+				socket.destroy();
+			} catch (destroyErr) {
+				logger.debug({ err: safeLogError(destroyErr) }, "HTTP CONNECT TLS error socket cleanup failed");
+			}
+			emitErr(err);
+		};
 
-				if (!isSecure) {
-					callback?.(null, socket);
-					return;
-				}
+		tlsSocket.once("secureConnect", onSecureConnect);
+		tlsSocket.once("error", onError);
+	});
 
-				const servername = resolveTlsServername(connOpts, targetHost);
+	req.on("error", (err) => emitErr(err));
+	req.on("timeout", () => {
+		req.destroy(new Error(`Proxy CONNECT connection timed out after ${agentTimeout}ms`));
+	});
+	req.end();
 
-				const tlsSocket = tls.connect({
-					socket,
-					host: targetHost,
-					servername,
-					rejectUnauthorized: this.tlsRejectUnauthorized,
-					ALPNProtocols: ["http/1.1"],
-				});
-
-				const onSecureConnect = () => {
-					tlsSocket.removeListener("error", onError);
-					callback?.(null, tlsSocket);
-				};
-
-				const onError = (err: Error) => {
-					tlsSocket.removeListener("secureConnect", onSecureConnect);
-					try {
-						socket.destroy();
-					} catch (destroyErr) {
-						logger.debug({ err: safeLogError(destroyErr) }, "SOCKS TLS error socket cleanup failed");
-					}
-					emitErr(err);
-				};
-
-				tlsSocket.once("secureConnect", onSecureConnect);
-				tlsSocket.once("error", onError);
-			})
-			.catch((err) => {
-				const errorInstance =
-					err instanceof Error ? err : new Error(String(err));
-				emitErr(errorInstance);
-			});
-
-		return undefined;
-	}
+	return undefined;
 }
 
 class NetworkShieldHttpConnectAgent extends https.Agent {
@@ -274,89 +484,49 @@ class NetworkShieldHttpConnectAgent extends https.Agent {
 		connOpts: http.ClientRequestArgs,
 		callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
 	): stream.Duplex | undefined {
-		const emitErr = (err: Error) => {
-			if (callback) {
-				Reflect.apply(callback, undefined, [err]);
-			}
-		};
-		const targetHost = String(
-			connOpts.host || connOpts.hostname || "localhost",
+		return openHttpConnectProxiedConnection(
+			this.httpParsed,
+			this.authHeaderVal,
+			this.agentTimeout,
+			this.tlsRejectUnauthorized,
+			connOpts,
+			callback,
 		);
-		const targetPort = Number(connOpts.port || 443);
-		const isSecure =
-			connOpts.protocol === "https:" ||
-			connOpts.protocol === "wss:" ||
-			targetPort === 443;
+	}
+}
 
-		const req = http.request({
-			host: this.httpParsed.host,
-			port: this.httpParsed.port,
-			method: "CONNECT",
-			path: `${targetHost}:${targetPort}`,
-			headers: {
-				Host: `${targetHost}:${targetPort}`,
-				...(this.authHeaderVal ? { "Proxy-Authorization": this.authHeaderVal } : {}),
-			},
-			timeout: this.agentTimeout,
-		});
+class NetworkShieldHttpPlainConnectAgent extends http.Agent {
+	constructor(
+		private readonly httpParsed: ReturnType<typeof parseProxyUrl> & object,
+		private readonly authHeaderVal: string | undefined,
+		private readonly agentTimeout: number,
+		private readonly tlsRejectUnauthorized: boolean,
+	) {
+		super({ timeout: agentTimeout });
+	}
 
-		req.on("connect", (res, socket, _head) => {
-			if (res.statusCode !== 200) {
-				emitErr(
-					new Error(
-						`Proxy CONNECT tunnel failed with status: ${res.statusCode} ${res.statusMessage || ""}`,
-					),
-				);
-				return;
-			}
-
-			if (!isSecure) {
-				callback?.(null, socket);
-				return;
-			}
-
-			const servername = resolveTlsServername(connOpts, targetHost);
-
-			const tlsSocket = tls.connect({
-				socket,
-				host: targetHost,
-				servername,
-				rejectUnauthorized: this.tlsRejectUnauthorized,
-				ALPNProtocols: ["http/1.1"],
-			});
-
-			const onSecureConnect = () => {
-				tlsSocket.removeListener("error", onError);
-				callback?.(null, tlsSocket);
-			};
-
-			const onError = (err: Error) => {
-				tlsSocket.removeListener("secureConnect", onSecureConnect);
-				try {
-					socket.destroy();
-				} catch (destroyErr) {
-					logger.debug({ err: safeLogError(destroyErr) }, "HTTP CONNECT TLS error socket cleanup failed");
-				}
-				emitErr(err);
-			};
-
-			tlsSocket.once("secureConnect", onSecureConnect);
-			tlsSocket.once("error", onError);
-		});
-
-		req.on("error", (err) => emitErr(err));
-		req.on("timeout", () => {
-			req.destroy(new Error(`Proxy CONNECT connection timed out after ${this.agentTimeout}ms`));
-		});
-		req.end();
-
-		return undefined;
+	override createConnection(
+		connOpts: http.ClientRequestArgs,
+		callback?: ((err: Error | null, stream: stream.Duplex) => void) | undefined,
+	): stream.Duplex | undefined {
+		return openHttpConnectProxiedConnection(
+			this.httpParsed,
+			this.authHeaderVal,
+			this.agentTimeout,
+			this.tlsRejectUnauthorized,
+			connOpts,
+			callback,
+		);
 	}
 }
 
 export function createNetworkShieldWsAgent(
 	options?: NetworkShieldWsAgentOptions,
 ): https.Agent | http.Agent | null {
+	if (!options?.proxyUrl?.trim() && shouldBypassProxyForTarget(options?.targetUrl)) {
+		return null;
+	}
+
 	const resolvedUrl = resolveNetworkShieldProxyUrl(options?.proxyUrl);
 	if (!resolvedUrl) {
 		return null;
@@ -369,12 +539,15 @@ export function createNetworkShieldWsAgent(
 
 	const timeout = options?.timeoutMs ?? 30000;
 	const rejectUnauthorized = options?.rejectUnauthorized ?? true;
+	const usePlainHttpAgent = isPlainHttpOrWsTarget(options?.targetUrl);
 
 	if (parsed.protocol.startsWith("socks")) {
 		const socksType: 4 | 5 =
 			parsed.socksType ?? (parsed.protocol.startsWith("socks4") ? 4 : 5);
 
-		return new NetworkShieldSocksAgent(parsed, socksType, timeout, rejectUnauthorized);
+		return usePlainHttpAgent
+			? new NetworkShieldHttpSocksAgent(parsed, socksType, timeout, rejectUnauthorized)
+			: new NetworkShieldSocksAgent(parsed, socksType, timeout, rejectUnauthorized);
 	}
 
 	const authHeader = parsed.username
@@ -383,29 +556,46 @@ export function createNetworkShieldWsAgent(
 			).toString("base64")}`
 		: undefined;
 
-	return new NetworkShieldHttpConnectAgent(parsed, authHeader, timeout, rejectUnauthorized);
+	return usePlainHttpAgent
+		? new NetworkShieldHttpPlainConnectAgent(parsed, authHeader, timeout, rejectUnauthorized)
+		: new NetworkShieldHttpConnectAgent(parsed, authHeader, timeout, rejectUnauthorized);
 }
 
-let cachedWsAgent: https.Agent | http.Agent | null = null;
-let cachedWsProxyUrl: string | null = null;
+const cachedWsAgents = new Map<string, https.Agent | http.Agent>();
 
 export function getNetworkShieldWsAgent(
 	overrideUrl?: string,
+	targetUrl?: string | URL,
 ): https.Agent | http.Agent | null {
-	const resolvedUrl = resolveNetworkShieldProxyUrl(overrideUrl);
-	if (!resolvedUrl) {
-		cachedWsAgent = null;
-		cachedWsProxyUrl = null;
+	if (!overrideUrl?.trim() && shouldBypassProxyForTarget(targetUrl)) {
 		return null;
 	}
 
-	if (cachedWsAgent && cachedWsProxyUrl === resolvedUrl) {
-		return cachedWsAgent;
+	const resolvedUrl = resolveNetworkShieldProxyUrl(overrideUrl);
+	if (!resolvedUrl) {
+		cachedWsAgents.clear();
+		return null;
 	}
 
-	cachedWsAgent = createNetworkShieldWsAgent({ proxyUrl: resolvedUrl });
-	cachedWsProxyUrl = resolvedUrl;
-	return cachedWsAgent;
+	const usePlainHttpAgent = isPlainHttpOrWsTarget(targetUrl);
+	const cacheKey = `${resolvedUrl}|${usePlainHttpAgent ? "http" : "https"}`;
+	const existing = cachedWsAgents.get(cacheKey);
+	if (existing) {
+		return existing;
+	}
+
+	const created = createNetworkShieldWsAgent({
+		proxyUrl: resolvedUrl,
+		targetUrl,
+	});
+	if (!created) {
+		return null;
+	}
+	if (cachedWsAgents.size >= 8) {
+		cachedWsAgents.clear();
+	}
+	cachedWsAgents.set(cacheKey, created);
+	return created;
 }
 
 export function getNetworkShieldDispatcher(

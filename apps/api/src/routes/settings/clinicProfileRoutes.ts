@@ -54,11 +54,6 @@ const settingsReadPermission = {
 	anyOf: ["settings.read", "schedule.read", "clinical.read"],
 } as const;
 
-// GET /api/settings/clinic stays clinic-token accessible for ChairsideQuickSwitchModal pre-PIN unlock (authApi.ts:fetchStaffDirectoryApi).
-const settingsReadAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
-} as const;
-
 const staffOnlyAuthOptions = {
 	requireStaffToken: true,
 	allowClinicTokenWithoutStaff: false,
@@ -67,17 +62,6 @@ const staffOnlyAuthOptions = {
 const settingsMutationAuthOptions = staffOnlyAuthOptions;
 
 export function registerClinicProfileRoutes(app: FastifyInstance): void {
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/settings/clinic",
-		permission: settingsReadPermission,
-		authOptions: settingsReadAuthOptions,
-		handler: async ({ tx, organizationId: orgId }) => {
-			const settings = await getClinicSettingsFromDb(orgId, tx);
-			return clinicSettingsSchema.parse(settings);
-		},
-	});
-
 	for (const path of ["/api/settings/clinic/profile"] as const) {
 		defineTenantQuery(app, {
 			method: "GET",

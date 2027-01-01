@@ -608,8 +608,8 @@ export class GeminiBidiBridge extends EventEmitter {
 			endpointUrl.searchParams.set("key", apiKey);
 		}
 
-		// Resolve WebSocket agent via Network Shield (SOCKS5/HTTPS)
-		const wsAgent = getNetworkShieldWsAgent(this.options.proxyUrl);
+		// Resolve WebSocket agent via Network Shield (bypass loopback/NO_PROXY; match http:/https: agent to ws:/wss:)
+		const wsAgent = getNetworkShieldWsAgent(this.options.proxyUrl, endpointUrl);
 
 		const wsOptions: ClientOptions = {
 			headers: {

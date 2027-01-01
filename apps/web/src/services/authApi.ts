@@ -310,7 +310,7 @@ export async function unlockStaffByPinApi(params: {
 }
 
 export async function fetchStaffDirectoryApi(): Promise<AuthStaffMemberDto[]> {
-	const res = await fetch(resolveApiUrl("/api/settings/clinic"), {
+	const res = await fetch(resolveApiUrl("/api/auth/staff-directory"), {
 		method: "GET",
 		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
 	});

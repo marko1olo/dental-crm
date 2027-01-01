@@ -530,16 +530,28 @@ export async function registerSpeechLiveRoutes(
 				const frameBytes =
 					typeof frame === "string" ? Buffer.byteLength(frame, "utf8") : frame.byteLength;
 				if (frameBytes <= 0 || frameBytes > MAX_PRE_BRIDGE_BUFFER_BYTES) {
+					request.log.warn(
+						{ frameBytes, maxBytes: MAX_PRE_BRIDGE_BUFFER_BYTES },
+						"[speechLive] Dropped oversized or empty pre-bridge PCM frame",
+					);
 					return;
 				}
+				let droppedFrames = 0;
 				while (
 					pendingPcmFrames.length >= MAX_PRE_BRIDGE_FRAMES ||
 					pendingPcmBytes + frameBytes > MAX_PRE_BRIDGE_BUFFER_BYTES
 				) {
 					const dropped = pendingPcmFrames.shift();
 					if (!dropped) break;
+					droppedFrames += 1;
 					pendingPcmBytes -=
 						typeof dropped === "string" ? Buffer.byteLength(dropped, "utf8") : dropped.byteLength;
+				}
+				if (droppedFrames > 0) {
+					request.log.warn(
+						{ droppedFrames, maxFrames: MAX_PRE_BRIDGE_FRAMES, maxBytes: MAX_PRE_BRIDGE_BUFFER_BYTES },
+						"[speechLive] Pre-bridge PCM buffer hit ceiling; dropped oldest frame(s)",
+					);
 				}
 				pendingPcmFrames.push(frame);
 				pendingPcmBytes += frameBytes;
@@ -593,6 +605,7 @@ export async function registerSpeechLiveRoutes(
 				if (closedByAuthFailure) return;
 				closedByAuthFailure = true;
 				clearAuthTimer();
+				clearPendingFrames();
 				request.log.warn(
 					{ route: "/api/speech/live", reason: reasonLog },
 					"[speechLive] Rejected unauthenticated WebSocket connection",

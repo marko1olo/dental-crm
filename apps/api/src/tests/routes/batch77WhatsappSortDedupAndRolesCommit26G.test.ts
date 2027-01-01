@@ -445,7 +445,7 @@ describe("Batch77: WhatsApp sort dedup, ROLE_LABELS SSOT & OWNER/CLINIC ADMIN_RO
 		const overviewRes = await app.inject({
 			method: "GET",
 			url: "/api/messengers/overview",
-			headers: { [CLINIC_TOKEN_HEADER]: waDupesClinicToken },
+			headers: staffHeaders(waDupesClinicToken, waDupesAdminToken),
 		});
 		assert.equal(overviewRes.statusCode, 200, overviewRes.body);
 		const overviewJson = parseJsonObject(overviewRes.body);
@@ -461,12 +461,12 @@ describe("Batch77: WhatsApp sort dedup, ROLE_LABELS SSOT & OWNER/CLINIC ADMIN_RO
 		assert.equal(Reflect.get(waPhone, "status"), "connected");
 		assert.equal(Reflect.get(waPhone, "details"), `Инстанс ${lowGreenInstance}`);
 
-		// 1b. connectionTesters routes pick the exact same canonical duplicate rows
+		// 1b. connectionTesters routes pick the exact same canonical duplicate rows (strict staffToken auth)
 		probedRequests.length = 0;
 		const testWabaRes = await app.inject({
 			method: "POST",
 			url: "/api/settings/v2/test-connection/messenger_wa_waba",
-			headers: { [CLINIC_TOKEN_HEADER]: waDupesClinicToken },
+			headers: staffHeaders(waDupesClinicToken, waDupesAdminToken),
 		});
 		assert.equal(testWabaRes.statusCode, 200, testWabaRes.body);
 		assert.equal(parseJsonObject(testWabaRes.body).ok, true);
@@ -476,7 +476,7 @@ describe("Batch77: WhatsApp sort dedup, ROLE_LABELS SSOT & OWNER/CLINIC ADMIN_RO
 		const testPhoneRes = await app.inject({
 			method: "POST",
 			url: "/api/settings/v2/test-connection/messenger_wa_phone",
-			headers: { [CLINIC_TOKEN_HEADER]: waDupesClinicToken },
+			headers: staffHeaders(waDupesClinicToken, waDupesAdminToken),
 		});
 		assert.equal(testPhoneRes.statusCode, 200, testPhoneRes.body);
 		assert.equal(parseJsonObject(testPhoneRes.body).ok, true);
@@ -490,7 +490,7 @@ describe("Batch77: WhatsApp sort dedup, ROLE_LABELS SSOT & OWNER/CLINIC ADMIN_RO
 		const greenOverviewRes = await app.inject({
 			method: "GET",
 			url: "/api/messengers/overview",
-			headers: { [CLINIC_TOKEN_HEADER]: waGreenClinicToken },
+			headers: staffHeaders(waGreenClinicToken, waGreenAdminToken),
 		});
 		assert.equal(greenOverviewRes.statusCode, 200, greenOverviewRes.body);
 		const greenChannels = parseJsonObject(greenOverviewRes.body).channels;
@@ -594,10 +594,16 @@ describe("Batch77: WhatsApp sort dedup, ROLE_LABELS SSOT & OWNER/CLINIC ADMIN_RO
 		assert.equal(greenNoInstancePicked.waPhone?.id, fixtureUuid(NS, 203));
 
 		// 1f. Empty org isolation (FORCE RLS)
+		const emptyStaffToken = (
+			await issueStaffSession({
+				organizationId: ORG_WA_EMPTY,
+				user: { id: WA_EMPTY_ADMIN_ID, fullName: "Админ WA Empty", role: "admin" },
+			})
+		).staffToken;
 		const emptyRes = await app.inject({
 			method: "GET",
 			url: "/api/messengers/overview",
-			headers: { [CLINIC_TOKEN_HEADER]: waEmptyClinicToken },
+			headers: staffHeaders(waEmptyClinicToken, emptyStaffToken),
 		});
 		assert.equal(emptyRes.statusCode, 200, emptyRes.body);
 		const emptyChannels = parseJsonObject(emptyRes.body).channels;

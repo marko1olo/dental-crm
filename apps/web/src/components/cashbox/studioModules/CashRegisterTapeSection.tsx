@@ -20,7 +20,9 @@ import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import { DenteInlineConfirm } from "../../ui/DenteInlineConfirm.js";
 import { DenteInput } from "../../ui/DenteInput.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
-import { toKopecksBigInt, type FiscalTapeOperationItem } from "../cashRegisterCatalogData.js";
+import { parseStrictKopecksBigInt } from "../../../utils/strictNumberParsing.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { rublesToKopecks, type FiscalTapeOperationItem } from "../cashRegisterCatalogData.js";
 
 export type SbpRefundPayloadBuildResult =
 	| { readonly ok: true; readonly payload: Record<string, unknown>; readonly refundAmountKopecks?: number | undefined }
@@ -276,7 +278,25 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							<div className="flex flex-wrap gap-1.5">
 								{sbpOperations.slice(0, 4).map((op, idx) => {
 									const chipKey = op.id ?? op.sbpOperationId ?? `sbp-op-${idx}`;
-									const kop = toKopecksBigInt(op.amountKopecks, op.amountRub);
+									const kop = (() => {
+										if (op.amountKopecks !== undefined && op.amountKopecks !== null) {
+											const parsed = parseStrictKopecksBigInt(op.amountKopecks);
+											if (parsed === null) {
+												clientLogger.warn(
+													"[CashRegisterTapeSection] Invalid SBP operation kopecks",
+													{ opId: chipKey, value: String(op.amountKopecks) },
+													{ module: "Cashbox" },
+												);
+												return null;
+											}
+											return parsed > 0n ? parsed : 0n;
+										}
+										if (typeof op.amountRub === "number" && Number.isFinite(op.amountRub)) {
+											return op.amountRub > 0 ? BigInt(rublesToKopecks(op.amountRub)) : 0n;
+										}
+										return 0n;
+									})();
+									const amountLabel = kop === null ? "—" : formatKopecksToRub(kop);
 									const timeLabel = (() => {
 										if (!op.createdAt) return "";
 										const dt = new Date(op.createdAt);
@@ -309,7 +329,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 													: "Номер операции СБП не сохранён — потребуется ручной ввод"
 											}
 										>
-											{timeLabel ? `${timeLabel} · ${formatKopecksToRub(kop)}` : formatKopecksToRub(kop)}
+											{timeLabel ? `${timeLabel} · ${amountLabel}` : amountLabel}
 										</DenteButton>
 									);
 								})}

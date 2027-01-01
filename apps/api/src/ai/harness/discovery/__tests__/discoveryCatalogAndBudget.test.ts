@@ -609,10 +609,11 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 		true,
 	);
 
-	// PUT /api/settings/clinic does not exist in clinicProfileRoutes (only PUT /api/settings/clinic/profile & GET /api/settings/clinic)
+	// PUT and GET /api/settings/clinic do not exist in clinicProfileRoutes (2FP-pruned; use /api/settings/clinic/profile & /api/auth/staff-directory)
 	assert.equal(liveRoutes.has("PUT /api/settings/clinic"), false);
 	assert.equal(liveRoutes.has("PUT /api/settings/clinic/profile"), true);
-	assert.equal(liveRoutes.has("GET /api/settings/clinic"), true);
+	assert.equal(liveRoutes.has("GET /api/settings/clinic"), false);
+	assert.equal(liveRoutes.has("GET /api/settings/clinic/profile"), true);
 
 	const capabilitiesSpec = findCrmActionSpec("settings_ops", "update_clinic_capabilities");
 	assert.ok(capabilitiesSpec, "Missing domainCatalog entry settings_ops.update_clinic_capabilities");

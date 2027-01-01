@@ -413,7 +413,7 @@ describe("Batch450 Audit25: Fiscal agentSign Roundtrip, Sync DLQ Quarantined, Fu
 		assert.equal(writtenMs, nowMs);
 	});
 
-	it("6. GET /api/settings/clinic/fiscal and /profile reject clinicToken-only with 401 StaffAuthRequired while GET /api/settings/clinic remains accessible for pre-PIN unlock", async () => {
+	it("6. GET /api/settings/clinic, /fiscal and /profile reject clinicToken-only with 401 StaffAuthRequired", async () => {
 		const app = createTenantTestApp();
 		registerClinicProfileRoutes(app);
 		await app.ready();
@@ -436,12 +436,12 @@ describe("Batch450 Audit25: Fiscal agentSign Roundtrip, Sync DLQ Quarantined, Fu
 			assert.equal(profileRes.statusCode, 401, profileRes.body);
 			assert.equal(profileRes.body.includes("StaffAuthRequired"), true, profileRes.body);
 
-			const directoryRes = await app.inject({
+			const clinicSettingsRes = await app.inject({
 				method: "GET",
 				url: "/api/settings/clinic",
 				headers: clinicHeaders,
 			});
-			assert.equal(directoryRes.statusCode, 200, directoryRes.body);
+			assert.equal(clinicSettingsRes.statusCode, 404, clinicSettingsRes.body);
 		} finally {
 			await app.close();
 		}

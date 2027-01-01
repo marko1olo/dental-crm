@@ -67,7 +67,7 @@ await registerSettingsRoutes(app);
 
 const missingClinicReadSecretResponse = await app.inject({
 	method: "GET",
-	url: "/api/settings/clinic",
+	url: "/api/settings/clinic/profile",
 });
 assert(
 	missingClinicReadSecretResponse.statusCode === 403,
@@ -76,7 +76,7 @@ assert(
 
 const wrongClinicReadSecretResponse = await app.inject({
 	method: "GET",
-	url: "/api/settings/clinic",
+	url: "/api/settings/clinic/profile",
 	headers: { "x-dente-admin-secret": "wrong-settings-secret" },
 });
 assert(
@@ -86,7 +86,7 @@ assert(
 
 const allowedClinicReadResponse = await app.inject({
 	method: "GET",
-	url: "/api/settings/clinic",
+	url: "/api/settings/clinic/profile",
 	headers: { "x-dente-admin-secret": process.env.DENTE_SETTINGS_ADMIN_SECRET },
 });
 assert(
@@ -199,7 +199,7 @@ const telegramOnlyApp = createApp();
 await registerSettingsRoutes(telegramOnlyApp);
 const telegramOnlySettingsResponse = await telegramOnlyApp.inject({
 	method: "GET",
-	url: "/api/settings/clinic",
+	url: "/api/settings/clinic/profile",
 	headers: { "x-dente-admin-secret": process.env.DENTE_TELEGRAM_ADMIN_SECRET },
 });
 assert(

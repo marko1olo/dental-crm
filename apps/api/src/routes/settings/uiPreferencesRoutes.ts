@@ -57,8 +57,10 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 			},
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
+		bodyLimit: 32_768,
 		idempotency: "exempt_idempotent_put_or_delete",
 		onHandlerError: (err, reply) => {
 			if (err instanceof UiPreferencesConcurrentSaveError) {

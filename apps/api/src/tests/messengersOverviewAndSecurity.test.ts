@@ -11,10 +11,17 @@ import {
 	denteVkUserAccounts,
 	denteWhatsappBotConfigs,
 	organizations,
+	users,
 } from "../db/schema.js";
 import { createConnectionTestersRoutes } from "../routes/settingsV2/connectionTestersRoutes.js";
 import { registerOmnichannelBotRoutes } from "../routes/omnichannelBots/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import {
 	BotTokenVaultAuthenticationError,
 	BotTokenVaultError,
@@ -32,13 +39,26 @@ import { createTenantTestApp } from "./support/tenantTestApp.js";
 const NAMESPACE = "msgOverviewTest";
 const ORG_A = fixtureUuid(NAMESPACE, 1);
 const ORG_B = fixtureUuid(NAMESPACE, 2);
+const ADMIN_A = fixtureUuid(NAMESPACE, 10);
+const ADMIN_B = fixtureUuid(NAMESPACE, 11);
 
 describe("Omnichannel Messengers Overview & Token Security Master Hub", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let clinicTokenA = "";
 	let clinicTokenB = "";
+	let staffTokenA = "";
+	let staffTokenB = "";
 	let probedUrls: string[] = [];
 	let fetchMode: "default" | "vk_error" = "default";
+
+	const staffHeadersA = () => ({
+		[CLINIC_TOKEN_HEADER]: clinicTokenA,
+		[STAFF_TOKEN_HEADER]: staffTokenA,
+	});
+	const staffHeadersB = () => ({
+		[CLINIC_TOKEN_HEADER]: clinicTokenB,
+		[STAFF_TOKEN_HEADER]: staffTokenB,
+	});
 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
@@ -49,6 +69,16 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 				.values({
 					id: ORG_A,
 					name: "Клиника Омни ХАБ Тест A",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: ADMIN_A,
+					organizationId: ORG_A,
+					fullName: "Админ Омни A",
+					role: "admin",
+					isActive: true,
 				})
 				.onConflictDoNothing();
 
@@ -87,11 +117,33 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 					name: "Клиника Омни ХАБ Тест B",
 				})
 				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: ADMIN_B,
+					organizationId: ORG_B,
+					fullName: "Админ Омни B",
+					role: "admin",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
 
 		const secret = authTokenSecret();
 		clinicTokenA = signToken({ organizationId: ORG_A }, secret);
 		clinicTokenB = signToken({ organizationId: ORG_B }, secret);
+		staffTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: { id: ADMIN_A, fullName: "Админ Омни A", role: "admin" },
+			})
+		).staffToken;
+		staffTokenB = (
+			await issueStaffSession({
+				organizationId: ORG_B,
+				user: { id: ADMIN_B, fullName: "Админ Омни B", role: "admin" },
+			})
+		).staffToken;
 
 		const diFetch: typeof fetch = async (input) => {
 			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -131,6 +183,8 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(ADMIN_A, ORG_A);
+		invalidateStaffSessionCache(ADMIN_B, ORG_B);
 		await app?.close();
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
@@ -182,9 +236,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/messengers/overview",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-			},
+			headers: staffHeadersA(),
 		});
 
 		assert.equal(res.statusCode, 200, `Expected 200, got ${res.statusCode}: ${res.body}`);
@@ -245,7 +297,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 		const resConnected = await app.inject({
 			method: "POST",
 			url: "/api/settings/v2/test-connection/messenger_telegram",
-			headers: { "x-dente-clinic-token": clinicTokenA },
+			headers: staffHeadersA(),
 		});
 		assert.equal(resConnected.statusCode, 200, resConnected.body);
 		const bodyConn = JSON.parse(resConnected.body);
@@ -262,7 +314,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 		const resInvalidToken = await app.inject({
 			method: "POST",
 			url: "/api/settings/v2/test-connection/messenger_wa_waba",
-			headers: { "x-dente-clinic-token": clinicTokenA },
+			headers: staffHeadersA(),
 		});
 		assert.equal(resInvalidToken.statusCode, 200, resInvalidToken.body);
 		const bodyErr = JSON.parse(resInvalidToken.body);
@@ -274,7 +326,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 		const resVkUnconf = await app.inject({
 			method: "POST",
 			url: "/api/settings/v2/test-connection/messenger_vk_account",
-			headers: { "x-dente-clinic-token": clinicTokenA },
+			headers: staffHeadersA(),
 		});
 		assert.equal(resVkUnconf.statusCode, 200, resVkUnconf.body);
 		const bodyVkUnconf = JSON.parse(resVkUnconf.body);
@@ -289,7 +341,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resTgUnconf = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_tg_account",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 			});
 			assert.equal(resTgUnconf.statusCode, 200, resTgUnconf.body);
 			const tgUnconf = JSON.parse(resTgUnconf.body);
@@ -322,7 +374,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resTgNoEnv = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_tg_account",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 			});
 			const tgNoEnv = JSON.parse(resTgNoEnv.body);
 			assert.equal(tgNoEnv.ok, false);
@@ -334,7 +386,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resTgNoClient = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_tg_account",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 			});
 			const tgNoClient = JSON.parse(resTgNoClient.body);
 			assert.equal(tgNoClient.ok, false);
@@ -346,7 +398,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resVkOk = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_vk_account",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 			});
 			assert.equal(resVkOk.statusCode, 200, resVkOk.body);
 			const vkOk = JSON.parse(resVkOk.body);
@@ -362,7 +414,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resVkErr = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_vk_account",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 			});
 			const vkErr = JSON.parse(resVkErr.body);
 			assert.equal(vkErr.ok, false);
@@ -374,7 +426,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resBolaTg = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_tg_account",
-				headers: { "x-dente-clinic-token": clinicTokenB },
+				headers: staffHeadersB(),
 			});
 			const bolaTg = JSON.parse(resBolaTg.body);
 			assert.equal(bolaTg.ok, false);
@@ -383,7 +435,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resBolaVk = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_vk_account",
-				headers: { "x-dente-clinic-token": clinicTokenB },
+				headers: staffHeadersB(),
 			});
 			const bolaVk = JSON.parse(resBolaVk.body);
 			assert.equal(bolaVk.ok, false);
@@ -405,7 +457,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resVkDecryptFail = await app.inject({
 				method: "POST",
 				url: "/api/settings/v2/test-connection/messenger_vk_account",
-				headers: { "x-dente-clinic-token": clinicTokenB },
+				headers: staffHeadersB(),
 			});
 			const vkDecryptFail = JSON.parse(resVkDecryptFail.body);
 			assert.equal(vkDecryptFail.ok, false);
@@ -417,7 +469,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 			const resRemovedLegacy = await app.inject({
 				method: "POST",
 				url: "/api/messengers/test-connection",
-				headers: { "x-dente-clinic-token": clinicTokenA },
+				headers: staffHeadersA(),
 				payload: { channelId: "tg_bot" },
 			});
 			assert.equal(resRemovedLegacy.statusCode, 404);

@@ -146,20 +146,20 @@ describe("Settings & Branch Hardening Integration Suite", () => {
 		assert.equal(putBody.profile.logoUrl, testLogoUrl);
 		assert.equal(putBody.profile.stampUrl, testStampUrl);
 
-		// 2. Query GET /api/settings/clinic to verify fail-closed persistence
+		// 2. Query GET /api/settings/clinic/profile to verify fail-closed persistence
 		const getResponse = await app.inject({
 			method: "GET",
-			url: "/api/settings/clinic",
+			url: "/api/settings/clinic/profile",
 			headers: authHeaders(ORG_ID),
 		});
 
 		assert.equal(getResponse.statusCode, 200, `Expected 200, got ${getResponse.statusCode}: ${getResponse.payload}`);
 		const getBody = JSON.parse(getResponse.payload);
-		assert.equal(getBody.profile.clinicName, "Клиника Dente Харденинг Плюс");
-		assert.equal(getBody.profile.inn, "7701234567");
-		assert.equal(getBody.profile.kpp, "770101001");
-		assert.equal(getBody.profile.logoUrl, testLogoUrl);
-		assert.equal(getBody.profile.stampUrl, testStampUrl);
+		assert.equal(getBody.clinicName, "Клиника Dente Харденинг Плюс");
+		assert.equal(getBody.inn, "7701234567");
+		assert.equal(getBody.kpp, "770101001");
+		assert.equal(getBody.logoUrl, testLogoUrl);
+		assert.equal(getBody.stampUrl, testStampUrl);
 	});
 
 	it("2. PUT /api/settings/doctor-preferences persists digital signature and autonomy preferences into PostgreSQL", async () => {
