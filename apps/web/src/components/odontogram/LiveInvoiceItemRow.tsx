@@ -1,6 +1,8 @@
-import { formatKopecksToRub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { getCurrencySpec, majorToMinorUnits, type WorldCurrencyCode } from "@dental/shared";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import type React from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { DenteButton } from "../ui";
 import type { LiveInvoiceItem } from "./odontogramLiveInvoiceCalculations";
 
@@ -8,23 +10,38 @@ export interface LiveInvoiceItemRowProps {
 	readonly item: LiveInvoiceItem;
 	readonly onUpdateQty: (itemKey: string, delta: number) => void;
 	readonly onExcludeItem: (itemKey: string) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 	item,
 	onUpdateQty,
 	onExcludeItem,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const spec = getCurrencySpec(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const itemKey = `${item.toothNumber}-${item.code}`;
-	const unitKopecks =
+	const unitMinor =
 		typeof item.price === "number" && Number.isFinite(item.price)
-			? rublesToKopecks(item.price)
+			? majorToMinorUnits(item.price.toFixed(spec.minorUnitDigits), effectiveCurrency)
 			: null;
-	const subtotalKopecks =
-		typeof item.grossAmountKopecks === "number" && Number.isSafeInteger(item.grossAmountKopecks)
-			? item.grossAmountKopecks
-			: unitKopecks !== null
-				? Number(BigInt(unitKopecks) * BigInt(Math.max(1, Math.round(item.quantity))))
+	const subtotalMinor =
+		effectiveCurrency === "RUB" &&
+		typeof item.grossAmountKopecks === "number" &&
+		Number.isSafeInteger(item.grossAmountKopecks)
+			? BigInt(item.grossAmountKopecks)
+			: unitMinor !== null
+				? unitMinor * BigInt(Math.max(1, Math.round(item.quantity)))
 				: null;
 
 	return (
@@ -85,11 +102,11 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 			</div>
 			<div className="text-right shrink-0">
 				<span className="dente-money text-sm font-bold text-[var(--ink)] font-sans tabular-nums">
-					{subtotalKopecks !== null ? formatKopecksToRub(subtotalKopecks) : "Не в прайсе"}
+					{subtotalMinor !== null ? formatMinorDisplayMoney(subtotalMinor, moneyOpts) : "Не в прайсе"}
 				</span>
-				{item.quantity > 1 && unitKopecks !== null && (
+				{item.quantity > 1 && unitMinor !== null && (
 					<div className="dente-money text-xs text-[var(--muted)] font-sans tabular-nums font-semibold">
-						{kopecksToRubles(unitKopecks).toLocaleString("ru-RU")} ₽/ед.
+						{formatMinorDisplayMoney(unitMinor, moneyOpts)}/ед.
 					</div>
 				)}
 			</div>

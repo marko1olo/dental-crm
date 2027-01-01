@@ -1,12 +1,29 @@
+import type { WorldCurrencyCode } from "@dental/shared";
 import React from "react";
 import { CheckCircle, Receipt, ShieldCheck, Wallet } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { PatientHistoryFinancialSummaryData } from "./types";
 
 interface HistoryFinancialMetricsProps {
 	summary: PatientHistoryFinancialSummaryData;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
-export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = ({ summary }) => {
+export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = ({
+	summary,
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<div className="flex items-center gap-2">
@@ -16,7 +33,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 				<div>
 					<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Оказано услуг</div>
 					<div className="dente-money text-xs font-sans tabular-nums font-bold text-[var(--ink)]">
-						{summary.totalBilledRub.toLocaleString("ru-RU")} ₽
+						{formatMajorDisplayMoney(summary.totalBilledRub, moneyOpts)}
 					</div>
 				</div>
 			</div>
@@ -28,7 +45,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 				<div>
 					<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Оплачено</div>
 					<div className="dente-money text-xs font-sans tabular-nums font-bold text-[var(--ok-fg)]">
-						{summary.totalPaidRub.toLocaleString("ru-RU")} ₽
+						{formatMajorDisplayMoney(summary.totalPaidRub, moneyOpts)}
 					</div>
 				</div>
 			</div>
@@ -41,7 +58,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 					<div>
 						<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Остаток к оплате</div>
 						<div className="dente-money text-xs font-sans tabular-nums font-bold text-[var(--warn-fg)]">
-							{summary.totalPendingRub.toLocaleString("ru-RU")} ₽
+							{formatMajorDisplayMoney(summary.totalPendingRub, moneyOpts)}
 						</div>
 					</div>
 				</div>
@@ -52,7 +69,9 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 					</div>
 					<div>
 						<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Сальдо</div>
-						<div className="text-xs font-semibold text-[var(--ink-2)]">0 ₽ (без долга)</div>
+						<div className="text-xs font-semibold text-[var(--ink-2)]">
+							{formatMajorDisplayMoney(0, moneyOpts)} (без долга)
+						</div>
 					</div>
 				</div>
 			)}

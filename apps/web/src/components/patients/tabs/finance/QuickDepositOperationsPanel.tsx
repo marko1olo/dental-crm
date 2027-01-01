@@ -1,9 +1,14 @@
 import React, { useId, useState } from "react";
-import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, CreditCard, Plus, QrCode, Receipt, Users, Wallet } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput, DenteSegmented } from "../../../ui";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing";
 import { PRESET_CHARGE_AMOUNTS, PRESET_TOPUP_AMOUNTS } from "./constants";
 import type { OperationMode, PaymentMethod, TargetWallet } from "./types";
 
@@ -12,6 +17,8 @@ export interface QuickDepositOperationsPanelProps {
 	readonly disabled?: boolean;
 	readonly isSubmitting: boolean;
 	readonly onExecute: (amount: number, mode: OperationMode, target: TargetWallet, method: PaymentMethod) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelProps> = ({
@@ -19,7 +26,19 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 	disabled = false,
 	isSubmitting,
 	onExecute,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
 	const customInputId = useId();
 	const [activeMode, setActiveMode] = useState<OperationMode>("topup");
 	const [targetWallet, setTargetWallet] = useState<TargetWallet>("personal");
@@ -30,15 +49,18 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (disabled || isSubmitting) return;
-		const parsed = parseNonNegativeRublesDraft(customAmountStr);
-		if (parsed.kind !== "valid" || parsed.rubles <= 0) {
-			const msg = "Введите сумму больше 0 ₽ цифрами, например 7 500 или 1 250,50.";
+		const parsed = parseNonNegativeMajorDraft(customAmountStr, effectiveCurrency);
+		if (parsed.kind !== "valid" || parsed.majorAmount <= 0) {
+			const msg =
+				effectiveCurrency === "RUB"
+					? `Введите сумму больше ${zeroLabel} цифрами, например 7 500 или 1 250,50.`
+					: `Введите сумму больше ${zeroLabel} цифрами, например ${inputMeta.example}.`;
 			setCustomAmountError(msg);
 			showToast(msg, "warning");
 			return;
 		}
 		setCustomAmountError(null);
-		onExecute(parsed.rubles, activeMode, targetWallet, paymentMethod);
+		onExecute(parsed.majorAmount, activeMode, targetWallet, paymentMethod);
 		setCustomAmountStr("");
 	};
 
@@ -179,17 +201,17 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
 						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}>
-							<span>{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
+							<span>{formatMajorDisplayMoney(amt, moneyOpts)}</span>
 						</DenteButton>
 					)) : (
 						<>
 							{PRESET_CHARGE_AMOUNTS.map((amt) => (
 								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
-									<span>−{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
+									<span>−{formatMajorDisplayMoney(amt, moneyOpts)}</span>
 								</DenteButton>
 							))}
 							<DenteButton key="all" type="button" variant="secondary" multiline data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="min-h-[44px] md:min-h-[36px] px-3 rounded-xl md:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs [&>span:last-child]:w-auto">
-								Весь аванс ({formatKopecksHumanRu(rublesToKopecks(personalBalance))})
+								Весь аванс ({formatMajorDisplayMoney(personalBalance, moneyOpts)})
 							</DenteButton>
 						</>
 					)}
@@ -200,7 +222,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<DenteInput
 					id={customInputId}
 					type="text"
-					inputMode="decimal"
+					inputMode={inputMeta.inputMode}
 					data-testid="input-custom-deposit-amount"
 					value={customAmountStr}
 					error={customAmountError ?? undefined}
@@ -208,7 +230,11 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 						setCustomAmountStr(e.target.value);
 						if (customAmountError) setCustomAmountError(null);
 					}}
-					placeholder="Сумма, например 7 500"
+					placeholder={
+						effectiveCurrency === "RUB"
+							? "Сумма, например 7 500"
+							: `Сумма, например ${inputMeta.example}`
+					}
 					containerClassName="flex-1 min-w-[200px]"
 					className="font-sans tabular-nums font-medium"
 				/>

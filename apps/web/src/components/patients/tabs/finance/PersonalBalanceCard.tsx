@@ -1,18 +1,34 @@
 import React from "react";
-import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
 import { Wallet } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 
 export interface PersonalBalanceCardProps {
 	readonly fullName?: string | null | undefined;
 	readonly personalBalance: number;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 	fullName: _fullName,
 	personalBalance,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const isPositive = personalBalance > 0;
 	const isNegative = personalBalance < 0;
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const balanceLabel = formatMajorDisplayMoney(Math.abs(personalBalance), moneyOpts);
 
 	return (
 		<div
@@ -40,7 +56,7 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 								: "bg-[var(--paper)] border-[var(--glass-border)] text-[var(--ink-muted)]"
 					}`}
 				>
-					{isPositive ? "Аванс на счёте" : isNegative ? "Задолженность" : "Баланс 0 ₽"}
+					{isPositive ? "Аванс на счёте" : isNegative ? "Задолженность" : `Баланс ${zeroLabel}`}
 				</span>
 			</div>
 
@@ -55,8 +71,8 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 					}`}
 					data-testid="personal-balance-amount-display"
 				>
-					{isPositive ? "+" : ""}
-					{formatKopecksHumanRu(rublesToKopecks(personalBalance))}
+					{isPositive ? "+" : isNegative ? RU_MONEY_MINUS : ""}
+					{balanceLabel}
 				</span>
 				{isPositive ? (
 					<span className="text-xs text-[var(--muted)] font-medium">

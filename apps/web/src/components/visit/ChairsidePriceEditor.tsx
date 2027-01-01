@@ -1,15 +1,21 @@
 /**
  * ChairsidePriceEditor.tsx
- * Quantity stepper and inline price adjustment (+500 ₽ / -500 ₽).
+ * Quantity stepper and inline currency-aware price adjustment.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import React, { useId, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { parseNonNegativeRublesDraft } from "../../utils/strictNumberParsing";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
 import { DenteButton, DenteInput } from "../ui";
 
-const PRICE_ERROR_TEXT = "Введите цену цифрами, например 3 500 или 1 250,50.";
+const PRICE_STEP_AMOUNT = 500;
 
 interface ChairsidePriceEditorProps {
 	item: VisitBillingServiceItem;
@@ -17,6 +23,8 @@ interface ChairsidePriceEditorProps {
 	onQuantityChange: (id: string, delta: number) => void;
 	onStepPrice: (id: string, delta: number) => void;
 	onPriceChange: (id: string, newPrice: number) => void;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
@@ -25,7 +33,25 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 	onQuantityChange,
 	onStepPrice,
 	onPriceChange,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const stepLabel = formatMajorDisplayMoney(PRICE_STEP_AMOUNT, moneyOpts);
+	const priceErrorText =
+		effectiveCurrency === "RUB"
+			? "Введите цену цифрами, например 3 500 или 1 250,50."
+			: `Введите цену цифрами, например ${inputMeta.example}.`;
+
 	const [rawPrice, setRawPrice] = useState<string>(() => {
 		if (initialRawPrice !== undefined) return initialRawPrice;
 		return Number.isFinite(item.unitPriceRub) ? String(item.unitPriceRub) : "";
@@ -33,8 +59,8 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 	const [lastSyncedPrice, setLastSyncedPrice] = useState<number>(item.unitPriceRub);
 	const [priceError, setPriceError] = useState<string | null>(() => {
 		if (initialRawPrice === undefined) return null;
-		const parsed = parseNonNegativeRublesDraft(initialRawPrice);
-		return parsed.kind === "invalid" ? PRICE_ERROR_TEXT : null;
+		const parsed = parseNonNegativeMajorDraft(initialRawPrice, effectiveCurrency);
+		return parsed.kind === "invalid" ? priceErrorText : null;
 	});
 	const lastCommittedRef = useRef<number>(item.unitPriceRub);
 	const errorId = useId();
@@ -51,7 +77,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 	const handlePriceInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const nextRaw = e.target.value;
 		setRawPrice(nextRaw);
-		const parsed = parseNonNegativeRublesDraft(nextRaw);
+		const parsed = parseNonNegativeMajorDraft(nextRaw, effectiveCurrency);
 		if (parsed.kind === "empty") {
 			setPriceError(null);
 			lastCommittedRef.current = 0;
@@ -60,11 +86,11 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 		}
 		if (parsed.kind === "valid") {
 			setPriceError(null);
-			lastCommittedRef.current = parsed.rubles;
-			onPriceChange(item.id, parsed.rubles);
+			lastCommittedRef.current = parsed.majorAmount;
+			onPriceChange(item.id, parsed.majorAmount);
 			return;
 		}
-		setPriceError(PRICE_ERROR_TEXT);
+		setPriceError(priceErrorText);
 	};
 
 	return (
@@ -109,18 +135,23 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 						type="button"
 						variant="secondary"
 						size="sm"
-						onClick={() => onStepPrice(item.id, -500)}
-						title={item.unitPriceRub <= 0 ? "Минимальная цена 0 ₽" : "Снизить цену на 500 ₽"}
+						onClick={() => onStepPrice(item.id, -PRICE_STEP_AMOUNT)}
+						title={
+							item.unitPriceRub <= 0
+								? `Минимальная цена ${zeroLabel}`
+								: `Снизить цену на ${stepLabel}`
+						}
 						className="h-7 px-1.5 sm:px-2 max-md:h-11 max-md:min-h-[44px] bg-[var(--bad-bg)] hover:opacity-90 text-[var(--bad-fg)] border-[var(--bad-line)] font-bold font-sans tabular-nums shrink-0"
 						data-testid={`btn-step-minus-500-${item.id}`}
 					>
-						-500 ₽
+						−{stepLabel}
 					</DenteButton>
 
 					<div className="relative flex items-center">
 						<DenteInput
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
+							placeholder={inputMeta.placeholder}
 							value={rawPrice}
 							onChange={handlePriceInputChange}
 							aria-invalid={priceError ? "true" : undefined}
@@ -130,19 +161,19 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 							data-testid={`input-unit-price-${item.id}`}
 							title={priceError ?? "Прямое редактирование цены услуги"}
 						/>
-						<span className="text-xs font-sans font-bold text-[var(--ink-muted)] pl-1 pr-1">₽</span>
+						<span className="text-xs font-sans font-bold text-[var(--ink-muted)] pl-1 pr-1">{inputMeta.symbol}</span>
 					</div>
 
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
-						onClick={() => onStepPrice(item.id, 500)}
-						title="Увеличить цену на 500 ₽"
+						onClick={() => onStepPrice(item.id, PRICE_STEP_AMOUNT)}
+						title={`Увеличить цену на ${stepLabel}`}
 						className="h-7 px-1.5 sm:px-2 max-md:h-11 max-md:min-h-[44px] bg-[var(--ok-bg)] hover:opacity-90 text-[var(--ok-fg)] border-[var(--ok-border)] font-bold font-sans tabular-nums shrink-0"
 						data-testid={`btn-step-plus-500-${item.id}`}
 					>
-						+500 ₽
+						+{stepLabel}
 					</DenteButton>
 				</div>
 			</div>

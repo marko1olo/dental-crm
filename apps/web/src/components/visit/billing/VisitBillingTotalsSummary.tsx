@@ -4,7 +4,10 @@
  * Compliant with Mandate 8b (<= 120 lines).
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import React from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { VisitBillingTotals } from "../visitBillingTypes.js";
 import { VisitBillingDiscountPopover } from "./VisitBillingDiscountPopover.js";
 
@@ -14,6 +17,8 @@ export interface VisitBillingTotalsSummaryProps {
 	globalDiscountPercent: number;
 	globalDiscountReason: string;
 	onApplyGlobalDiscount: (percent: number, reason: string) => void;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps> = ({
@@ -22,21 +27,31 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 	globalDiscountPercent,
 	globalDiscountReason,
 	onApplyGlobalDiscount,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	return (
 		<div className="flex items-center justify-between flex-wrap gap-2 text-xs">
 			<div className="space-y-0.5">
 				<div className="text-[var(--muted,#64748b)]">
 					Сумма по прейскуранту:{" "}
 					<strong className="dente-money text-[var(--ink,#0f172a)] font-sans tabular-nums">
-						{totals.rawTotalRub.toLocaleString("ru-RU")} ₽
+						{formatMajorDisplayMoney(totals.rawTotalRub, moneyOpts)}
 					</strong>
 				</div>
 				{totals.discountRub > 0 && (
 					<div className="text-amber-700 dark:text-amber-300 font-medium">
 						Скидка врача:{" "}
 						<strong className="dente-money font-sans tabular-nums">
-							-{totals.discountRub.toLocaleString("ru-RU")} ₽ ({totals.effectiveDiscountPercent}%)
+							−{formatMajorDisplayMoney(totals.discountRub, moneyOpts)} ({totals.effectiveDiscountPercent}%)
 						</strong>
 					</div>
 				)}
@@ -44,7 +59,7 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 					<div className="text-amber-800 dark:text-amber-300 font-medium" data-testid="badge-total-lab-cost">
 						Себестоимость ЗТЛ:{" "}
 						<strong className="dente-money font-sans tabular-nums">
-							{totals.totalLabCostRub.toLocaleString("ru-RU")} ₽
+							{formatMajorDisplayMoney(totals.totalLabCostRub, moneyOpts)}
 						</strong>
 					</div>
 				) : null}
@@ -70,7 +85,9 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 						}`}
 						data-testid="visit-billing-total-due"
 					>
-						{totals.isWarranty100 ? "0 ₽ (Гарантия)" : `${totals.totalDueRub.toLocaleString("ru-RU")} ₽`}
+						{totals.isWarranty100
+							? `${formatMajorDisplayMoney(0, moneyOpts)} (Гарантия)`
+							: formatMajorDisplayMoney(totals.totalDueRub, moneyOpts)}
 					</div>
 				</div>
 			</div>

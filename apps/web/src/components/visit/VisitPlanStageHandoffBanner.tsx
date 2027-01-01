@@ -3,8 +3,11 @@
  * DENTE Dental CRM — Targeted Treatment Plan Stage Handoff Cockpit Strip.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import React from "react";
 import { CheckCircle2, Clock, FlaskConical, ShieldCheck } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { useVisitPlanStageHandoff } from "./useVisitPlanStageHandoff";
 import { VisitPlanStageHandoffChips } from "./VisitPlanStageHandoffChips";
 import { VisitPlanStageHandoffItemsPreview } from "./VisitPlanStageHandoffItemsPreview";
@@ -20,10 +23,20 @@ export interface VisitPlanStageHandoffBannerProps {
 	readonly style?: React.CSSProperties | undefined;
 	readonly onTakeStage?: ((stage: { title: string; stageNumber: number; items: readonly PlanStageItem[] | PlanStageItem[] }, items: readonly PlanStageItem[] | PlanStageItem[]) => void) | undefined;
 	readonly onOpenLabOrder?: ((stage: { title: string; stageNumber: number; items: readonly PlanStageItem[] | PlanStageItem[] }, items: readonly PlanStageItem[] | PlanStageItem[]) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerProps) {
-	const { loadedTreatmentPlan, style } = props;
+	const { loadedTreatmentPlan, style, currencyCode, locale } = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const h = useVisitPlanStageHandoff(props);
 	if (!loadedTreatmentPlan || h.allPlanItems.length === 0) return null;
 
@@ -76,11 +89,11 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 						<div className="flex items-center gap-2 text-[11px] text-[var(--muted)] flex-wrap">
 							<span>{h.selectedItems.length} {h.selectedItems.length === 1 ? "услуга" : h.selectedItems.length < 5 ? "услуги" : "услуг"}</span>
 							<span>•</span>
-							<span className="font-semibold text-[var(--ink)] dente-money tabular-nums">{Number(h.selectedTotalRub || 0).toLocaleString("ru-RU")} ₽</span>
+							<span className="font-semibold text-[var(--ink)] dente-money tabular-nums">{formatMajorDisplayMoney(h.selectedTotalRub, moneyOpts)}</span>
 							{h.hasMultipleStages && h.selectedStageKey !== "all" && (
 								<>
 									<span className="text-[var(--muted)]">/ из общего плана:</span>
-									<span className="text-[var(--muted)] dente-money tabular-nums">{Number(h.totalPlanPriceRub || 0).toLocaleString("ru-RU")} ₽</span>
+									<span className="text-[var(--muted)] dente-money tabular-nums">{formatMajorDisplayMoney(h.totalPlanPriceRub, moneyOpts)}</span>
 								</>
 							)}
 						</div>

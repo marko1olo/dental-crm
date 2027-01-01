@@ -6,7 +6,9 @@
 
 import React, { useState, useCallback, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
-import { kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { showToast } from "../GlobalToast.js";
 import { VisitBillingModals } from "./VisitBillingModals.js";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../lib/demoMode.js";
@@ -35,14 +37,29 @@ import { VisitBillingEmptyState } from "./billing/VisitBillingEmptyState.js";
 import { VisitBillingTotalsSummary } from "./billing/VisitBillingTotalsSummary.js";
 import { VisitBillingActionsFooter } from "./billing/VisitBillingActionsFooter.js";
 
-export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps> = ({
+type VisitServiceBillingWidgetExtendedProps = VisitServiceBillingWidgetProps & {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+};
+
+export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetExtendedProps> = ({
 	visitId, patientId = "pat-walkin", patientName = "", patientPhone = "",
 	patientDepositRub = 0, patientFamilyBalanceRub = 0, doctorName = "",
 	cashierName, clinicLegalName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "", initialServices, onServicesChange,
 	onSave, onOpenPayment, onPaymentSuccess, onAddBillingItem,
 	dmsGuaranteeLetterId, dmsGuaranteeLetterNumber, dmsInsurerName,
 	availableDmsCoverageRub, initialSplitDmsRub, readOnly = false, className = "",
+	currencyCode, locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
 	const isDemo = isDemoShowcaseMode() || isDemoPatientId(patientId);
 	const storeVisitId = useAppStore((s) => s.dashboard?.activeVisit?.id);
 	const effectiveVisitId = visitId ?? storeVisitId ?? undefined;
@@ -117,31 +134,31 @@ export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps>
 		const isWarranty = clamped === 100;
 		setGlobalDiscountPercent(clamped); setIsGlobalWarranty100(isWarranty); setGlobalDiscountReason(reason);
 		staffTelemetryService.logDiscountApply(patientId, clamped, reason);
-		if (isWarranty) showToast("Применена 100% скидка врача: Гарантийная переделка (0 ₽)", "info", 2500);
+		if (isWarranty) showToast(`Применена 100% скидка врача: Гарантийная переделка (${zeroLabel})`, "info", 2500);
 		else if (clamped > 0) showToast(`Применена скидка врача ${clamped}% (${reason})`, "info", 2000);
 		else showToast("Скидка врача сброшена (0%)", "info", 1500);
-	}, [readOnly, patientId]);
+	}, [readOnly, patientId, zeroLabel]);
 
 	return (
 		<div className={`p-4 rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] space-y-4 shadow-sm ${className}`} data-testid="visit-service-billing-widget">
 			<VisitBillingHeader servicesCount={services.length} doctorName={doctorName} readOnly={readOnly} onAddService={itemActions.handleAddService} onOpenBom={() => setSelectedBomService(services[0] || null)} onPrintEstimate={() => printVisitBillingEstimate({ services, totals, clinicLegalName, patientName, doctorName })} onOpenPricelist={() => { const payload: { handled?: boolean } = {}; emitClinicEvent("clinical:open-pricelist", payload); if (!payload.handled) setIsPricelistModalOpen(true); }} />
 			{totals.isWarranty100 && (
 				<div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-200 font-bold" data-testid="warranty-100-active-banner">
-					<div className="flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-600 shrink-0" /><span>{"Гарантийный приём / 100% скидка врача • К оплате в кассу: 0 ₽"}</span></div>
+					<div className="flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-600 shrink-0" /><span>{`Гарантийный приём / 100% скидка врача • К оплате в кассу: ${zeroLabel}`}</span></div>
 					<span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">Без фискального трения</span>
 				</div>
 			)}
 			<div className="space-y-2" data-testid="chairside-services-list">
 				{services.length === 0 ? <VisitBillingEmptyState readOnly={readOnly} onAddService={itemActions.handleAddService} /> : services.map((item, index) => (
-					<ChairsideBillingItemRow key={item.id} item={item} index={index} isWarranty100={totals.isWarranty100} readOnly={readOnly} visitId={effectiveVisitId} deductedConsumablesCount={deductedConsumablesCount} onConsumablesDeducted={() => void loadVisitConsumables()} onToggleWarranty={itemActions.handleToggleWarranty} onQuantityChange={itemActions.handleQuantityChange} onStepPrice={itemActions.handleStepPrice} onPriceChange={itemActions.handlePriceChange} onRemoveService={itemActions.handleRemoveService} onOpenMaterialDeduction={(it) => setSelectedBomService(it)} />
+					<ChairsideBillingItemRow key={item.id} item={item} index={index} isWarranty100={totals.isWarranty100} readOnly={readOnly} visitId={effectiveVisitId} deductedConsumablesCount={deductedConsumablesCount} onConsumablesDeducted={() => void loadVisitConsumables()} onToggleWarranty={itemActions.handleToggleWarranty} onQuantityChange={itemActions.handleQuantityChange} onStepPrice={itemActions.handleStepPrice} onPriceChange={itemActions.handlePriceChange} onRemoveService={itemActions.handleRemoveService} onOpenMaterialDeduction={(it) => setSelectedBomService(it)} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 				))}
 			</div>
 			<div className="p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] space-y-3">
 				{Boolean(totals.totalLabCostRub && totals.totalLabCostRub > 0) && (
-					<span className="sr-only" data-testid="badge-total-lab-cost">Себестоимость ЗТЛ: {totals.totalLabCostRub} ₽</span>
+					<span className="sr-only" data-testid="badge-total-lab-cost">Себестоимость ЗТЛ: {formatMajorDisplayMoney(totals.totalLabCostRub, moneyOpts)}</span>
 				)}
-				<VisitBillingTotalsSummary totals={totals} isGlobalWarranty100={isGlobalWarranty100} globalDiscountPercent={globalDiscountPercent} globalDiscountReason={globalDiscountReason} onApplyGlobalDiscount={applyGlobalDiscount} />
-				<VisitBillingActionsFooter isSaving={isSaving} totals={totals} readOnly={readOnly} effectiveDmsCoverage={dms.effectiveDmsCoverage} effectiveDmsNumber={dms.effectiveDmsNumber} effectiveDmsInsurer={dms.effectiveDmsInsurer} onSave={async () => { setIsSaving(true); try { onSave?.(services, totals); showToast("Расчёт услуг визита сохранён", "success", 2000); } finally { setIsSaving(false); } }} onPrintEstimate={() => printVisitBillingEstimate({ services, totals, clinicLegalName, patientName, doctorName })} onOpenDmsModal={() => setIsDmsModalOpen(true)} onOpenPaymentModal={() => onOpenPayment ? onOpenPayment(totals) : setIsPaymentModalOpen(true)} />
+				<VisitBillingTotalsSummary totals={totals} isGlobalWarranty100={isGlobalWarranty100} globalDiscountPercent={globalDiscountPercent} globalDiscountReason={globalDiscountReason} onApplyGlobalDiscount={applyGlobalDiscount} currencyCode={effectiveCurrency} locale={effectiveLocale} />
+				<VisitBillingActionsFooter isSaving={isSaving} totals={totals} readOnly={readOnly} effectiveDmsCoverage={dms.effectiveDmsCoverage} effectiveDmsNumber={dms.effectiveDmsNumber} effectiveDmsInsurer={dms.effectiveDmsInsurer} onSave={async () => { setIsSaving(true); try { onSave?.(services, totals); showToast("Расчёт услуг визита сохранён", "success", 2000); } finally { setIsSaving(false); } }} onPrintEstimate={() => printVisitBillingEstimate({ services, totals, clinicLegalName, patientName, doctorName })} onOpenDmsModal={() => setIsDmsModalOpen(true)} onOpenPaymentModal={() => onOpenPayment ? onOpenPayment(totals) : setIsPaymentModalOpen(true)} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 			</div>
 			<VisitBillingModals isPaymentModalOpen={isPaymentModalOpen} onClosePaymentModal={() => setIsPaymentModalOpen(false)} patientId={patientId} patientName={patientName} patientPhone={patientPhone} visitId={visitId} totals={totals} patientDepositRub={patientDepositRub} patientFamilyBalanceRub={patientFamilyBalanceRub} cashierName={cashierName || doctorName} doctorName={doctorName} clinicLegalName={clinicLegalName} globalDiscountPercent={globalDiscountPercent} globalDiscountReason={globalDiscountReason} effectiveDmsId={dms.effectiveDmsId} effectiveDmsNumber={dms.effectiveDmsNumber} effectiveDmsInsurer={dms.effectiveDmsInsurer} effectiveDmsCoverage={dms.effectiveDmsCoverage} initialSplitDmsRub={initialSplitDmsRub} services={services} onPaymentSuccess={onPaymentSuccess} selectedBomService={selectedBomService} onCloseBomModal={() => setSelectedBomService(null)} isDmsModalOpen={isDmsModalOpen} onCloseDmsModal={() => setIsDmsModalOpen(false)} onSaveDmsLetter={(savedLetter) => { const maxCov = Number(savedLetter.maxCoverageRub || 0); const used = Number(savedLetter.usedAmountRub || 0); dms.setActiveDmsLetter({ id: savedLetter.id || "dms-letter-saved", letterNumber: savedLetter.letterNumber, insurerName: savedLetter.insurerName, availableCoverageRub: Math.max(0, maxCov - used) }); }} isPricelistOpen={isPricelistModalOpen} onClosePricelist={() => setIsPricelistModalOpen(false)} onApplyBundle={(bundle) => { const count = Math.max(1, bundle.items.length); const unitKopecks = Math.round(bundle.priceKopecks / count); const readProp = (rec: object, key: string): unknown => (key in rec ? Reflect.get(rec, key) : undefined); const newItems: VisitBillingServiceItem[] = bundle.items.map((it: unknown, idx: number) => { const obj = typeof it === "object" && it !== null ? it : null; const rawTitle = obj ? (readProp(obj, "title") ?? readProp(obj, "name")) : it; const title = typeof rawTitle === "string" ? rawTitle : String(rawTitle || ""); const rawCode = obj ? (readProp(obj, "code") ?? readProp(obj, "code804n")) : undefined; const code = typeof rawCode === "string" ? rawCode.trim() : ""; const rawKopecks = obj ? readProp(obj, "priceKopecks") : undefined; const kopecks = typeof rawKopecks === "number" ? rawKopecks : unitKopecks; return { id: `bundle-${bundle.id}-${idx}-${Date.now()}`, title: title || bundle.title, code804n: code, quantity: 1, unitPriceRub: kopecksToRubles(kopecks), discountPercent: 0, discountRub: 0, isWarranty: false }; }); updateServices([...services, ...newItems]); showToast(`Пакет «${bundle.title}» добавлен в смету`, "success", 2500); }} onAddPricelistItem={(item) => { const newItem: VisitBillingServiceItem = { id: `pl-${item.id}-${Date.now()}`, title: item.title, code804n: item.regulatoryCode?.trim() || item.serviceCode?.trim() || "", quantity: 1, unitPriceRub: kopecksToRubles(item.priceKopecks), discountPercent: 0, discountRub: 0, isWarranty: false }; updateServices([...services, newItem]); showToast(`Услуга «${item.title}» добавлена`, "success", 2000); }} />
 		</div>

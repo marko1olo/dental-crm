@@ -2,6 +2,7 @@ import {
 	formatMinorMoney,
 	getCurrencySpec,
 	majorToMinorUnits,
+	minorToMajorNumber,
 	parseMajorInputToMinorUnits,
 	type MinorUnitDigits,
 	type WorldCurrencyCode,
@@ -152,4 +153,81 @@ export function formatMajorStringDisplayMoney(
 		return trimmed.includes("₽") ? trimmed : `${trimmed} ₽`;
 	}
 	return stripped;
+}
+
+export interface CurrencyInputMeta {
+	readonly currencyCode: WorldCurrencyCode;
+	readonly symbol: string;
+	readonly minorUnitDigits: MinorUnitDigits;
+	readonly displayFractionDigits: MinorUnitDigits;
+	readonly step: "1" | "0.01" | "0.001";
+	readonly placeholder: "0" | "0.00" | "0.000";
+	readonly example: string;
+	readonly inputMode: "numeric" | "decimal";
+}
+
+/**
+ * Returns HTML input step/placeholder/symbol metadata for the active currency.
+ * Uses defaultDisplayFractionDigits for UX ergonomics (JPY/KRW/UZS/AMD = 0, KWD/BHD/OMR = 3, RUB/EUR/USD = 2)
+ * while retaining decimal inputMode whenever storage minorUnitDigits > 0.
+ */
+export function getCurrencyInputMeta(
+	currencyCode?: WorldCurrencyCode | undefined,
+): CurrencyInputMeta {
+	const resolvedCurrency: WorldCurrencyCode =
+		currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+	const spec = getCurrencySpec(resolvedCurrency);
+	const displayDigits = spec.defaultDisplayFractionDigits;
+	const inputDigits = spec.minorUnitDigits;
+	const step: CurrencyInputMeta["step"] =
+		inputDigits === 0 ? "1" : inputDigits === 3 ? "0.001" : "0.01";
+	const placeholder: CurrencyInputMeta["placeholder"] =
+		displayDigits === 0 ? "0" : displayDigits === 3 ? "0.000" : "0.00";
+	const example =
+		displayDigits === 0
+			? "1 500"
+			: displayDigits === 3
+				? "12.345"
+				: "1 250,50";
+	return {
+		currencyCode: spec.code,
+		symbol: spec.symbol,
+		minorUnitDigits: spec.minorUnitDigits,
+		displayFractionDigits: displayDigits,
+		step,
+		placeholder,
+		example,
+		inputMode: inputDigits === 0 ? "numeric" : "decimal",
+	};
+}
+
+export type NonNegativeMajorDraftResult =
+	| { readonly kind: "empty" }
+	| { readonly kind: "valid"; readonly minorUnits: bigint; readonly majorAmount: number }
+	| { readonly kind: "invalid" };
+
+/**
+ * Strictly parses a non-negative major-unit input draft using exact BigInt minor units
+ * and currency minorUnitDigits (0 for JPY/KRW, 2 for RUB/EUR/USD/UZS, 3 for KWD/BHD/OMR).
+ */
+export function parseNonNegativeMajorDraft(
+	raw: string,
+	currencyCode?: WorldCurrencyCode | undefined,
+): NonNegativeMajorDraftResult {
+	if (raw.trim() === "") return { kind: "empty" };
+	const resolvedCurrency: WorldCurrencyCode =
+		currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+	try {
+		const minorUnits = parseMajorInputToMinorUnits(raw, resolvedCurrency);
+		if (minorUnits < 0n || minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) {
+			return { kind: "invalid" };
+		}
+		return {
+			kind: "valid",
+			minorUnits,
+			majorAmount: minorToMajorNumber(minorUnits, resolvedCurrency),
+		};
+	} catch {
+		return { kind: "invalid" };
+	}
 }

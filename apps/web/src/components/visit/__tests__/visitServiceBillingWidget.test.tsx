@@ -88,8 +88,12 @@ describe("VisitServiceBillingWidget — Chairside Billing & Inline Price Editing
 			})
 		);
 
-		assert.ok(html.includes("+500 ₽"), "Must render +500 ₽ step button");
-		assert.ok(html.includes("-500 ₽"), "Must render -500 ₽ step button");
+		const normalizedHtml = html.replace(/\u00a0/g, " ");
+		assert.ok(normalizedHtml.includes("+500 ₽"), "Must render +500 ₽ step button");
+		assert.ok(
+			normalizedHtml.includes("−500 ₽") || normalizedHtml.includes("-500 ₽"),
+			"Must render −500 ₽ step button",
+		);
 		assert.ok(html.includes('data-testid="btn-step-plus-500-serv-test-1"'), "Must have testid for +500 button");
 		assert.ok(html.includes('data-testid="btn-step-minus-500-serv-test-1"'), "Must have testid for -500 button");
 		assert.ok(html.includes('data-testid="input-unit-price-serv-test-1"'), "Must have price input");
@@ -138,7 +142,7 @@ describe("VisitServiceBillingWidget — Chairside Billing & Inline Price Editing
 			})
 		);
 
-		assert.ok(html.includes("Гарантия 100% (0 ₽)"), "Must indicate active warranty on row");
+		assert.ok(html.replace(/\u00a0/g, " ").includes("Гарантия 100% (0 ₽)"), "Must indicate active warranty on row");
 		assert.ok(html.includes("btn-warranty-toggle-serv-warranty-test"), "Must have toggle button testid");
 	});
 

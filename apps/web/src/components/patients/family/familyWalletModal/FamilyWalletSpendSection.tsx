@@ -4,9 +4,14 @@
  * Mandate 8b: strictly <= 120 lines.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import { ArrowDownRight } from "lucide-react";
 import React from "react";
-import { money } from "../../../../AppHelpers";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import type { FamilyGroupDetails, FamilyMemberItem } from "./types";
 
@@ -21,6 +26,8 @@ export interface FamilyWalletSpendSectionProps {
 	readonly submitting: boolean;
 	readonly spendAmountInputId: string;
 	readonly onSubmitSpend: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
@@ -35,7 +42,13 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 		submitting,
 		spendAmountInputId,
 		onSubmitSpend,
+		currencyCode,
+		locale,
 	}) {
+		const clinicLocale = useClinicLocale();
+		const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+		const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+		const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 		const spendPatientSelectId = `${spendAmountInputId}-patient`;
 
 		return (
@@ -45,7 +58,11 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 						Доступный семейный остаток:
 					</span>
 					<span className="dente-money text-base font-bold text-[var(--primary-text)] font-sans tabular-nums">
-						{money(familyBalanceNumeric)}
+						{formatMajorDisplayMoney(familyBalanceNumeric, {
+							currencyCode: effectiveCurrency,
+							locale: effectiveLocale,
+							trimWholeFraction: true,
+						})}
 					</span>
 				</div>
 
@@ -63,10 +80,16 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 				<DenteInput
 					id={spendAmountInputId}
 					data-testid="family-spend-amount-input"
-					label="Сумма к списанию (₽):"
+					label={`Сумма к списанию (${inputMeta.symbol}):`}
 					type="number"
-					step="any"
-					placeholder="Сумма по плану лечения или чеку"
+					min="0"
+					step={inputMeta.step}
+					inputMode={inputMeta.inputMode}
+					placeholder={
+						effectiveCurrency === "RUB"
+							? "Сумма по плану лечения или чеку"
+							: inputMeta.placeholder
+					}
 					value={spendAmount}
 					onChange={(e) => setSpendAmount(e.target.value)}
 					className="dente-money font-semibold font-sans tabular-nums"

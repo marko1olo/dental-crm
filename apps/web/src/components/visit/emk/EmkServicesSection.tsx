@@ -1,7 +1,9 @@
 import React from "react";
 import { Boxes, ChevronDown, Search, Tag, Zap } from "lucide-react";
-import { kopecksToRubles, type ServiceCatalogItem } from "@dental/shared";
+import { kopecksToRubles, type ServiceCatalogItem, type WorldCurrencyCode } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { requireSafeKopecksNumber } from "../../../utils/strictNumberParsing";
 import {
@@ -37,6 +39,8 @@ export interface EmkServicesSectionProps extends EmkSectionProps {
 	} | null | undefined;
 	activeDoctorName?: string | undefined;
 	clinicLegalName?: string | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 const BASE_QUICK_PRICE_SERVICES = [
@@ -59,7 +63,17 @@ export function EmkServicesSection({
 	activePatient,
 	activeDoctorName,
 	clinicLegalName,
+	currencyCode,
+	locale,
 }: EmkServicesSectionProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const isDemo = isDemoShowcaseMode(explicitDemoMode);
 	const appLogic = useOptionalAppLogicContext();
 	const liveCatalog = React.useMemo(
@@ -142,7 +156,7 @@ export function EmkServicesSection({
 		const targetTooth = activeTooth ? ` (зуб ${activeTooth})` : "";
 		const isUnpriced = srv.requiresManualPricing || srv.basePriceRub === null;
 		const line = `• [${srv.code804n}] ${srv.title}${targetTooth} — 1 усл. (${
-			isUnpriced ? PRICE_UNKNOWN_TEXT : `${srv.basePriceRub} ₽`
+			isUnpriced ? PRICE_UNKNOWN_TEXT : formatMajorDisplayMoney(srv.basePriceRub, moneyOpts)
 		})`;
 		updateVisitNoteField?.("treatmentPlan", appendClinicalText(curr, line, "\n"));
 
@@ -180,7 +194,7 @@ export function EmkServicesSection({
 			.map(
 				(s) =>
 					`• [${s.code804n}] ${s.title}${targetTooth} — 1 усл. (${
-						s.requiresManualPricing ? "цена не указана" : `${s.priceRub} ₽`
+						s.requiresManualPricing ? "цена не указана" : formatMajorDisplayMoney(s.priceRub, moneyOpts)
 					})`,
 			)
 			.join("\n");
@@ -251,7 +265,7 @@ export function EmkServicesSection({
 									size="sm"
 									onClick={() => handleAddServiceToPlan(srv)}
 									className="dente-filter-chip"
-									title={`Добавить «${srv.title}» (${isUnpriced ? PRICE_UNKNOWN_TEXT : `${srv.basePriceRub.toLocaleString("ru-RU")} ₽`}) в протокол`}
+									title={`Добавить «${srv.title}» (${isUnpriced ? PRICE_UNKNOWN_TEXT : formatMajorDisplayMoney(srv.basePriceRub, moneyOpts)}) в протокол`}
 									data-testid={`fast-price-chip-${srv.id}`}
 								>
 									<span className="text-[var(--teal-text)] font-extrabold">+</span>
@@ -265,7 +279,7 @@ export function EmkServicesSection({
 										aria-label={isUnpriced ? "Цена не задана" : undefined}
 										title={isUnpriced ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
 									>
-										{isUnpriced ? "—" : `${srv.basePriceRub.toLocaleString("ru-RU")} ₽`}
+										{isUnpriced ? "—" : formatMajorDisplayMoney(srv.basePriceRub, moneyOpts)}
 									</span>
 								</DenteButton>
 							);
@@ -309,7 +323,7 @@ export function EmkServicesSection({
 											title={bundle.requiresManualPricing ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
 											aria-label={bundle.requiresManualPricing ? "Цена не задана" : undefined}
 										>
-											{bundle.requiresManualPricing ? "—" : `${bundle.totalPriceRub.toLocaleString("ru-RU")} ₽`}
+											{bundle.requiresManualPricing ? "—" : formatMajorDisplayMoney(bundle.totalPriceRub, moneyOpts)}
 										</span>
 									</span>
 								</DenteButton>
@@ -349,6 +363,8 @@ export function EmkServicesSection({
 					patientDepositRub={activePatient?.balanceRub}
 					doctorName={activeDoctorName || ""}
 					clinicLegalName={clinicLegalName}
+					currencyCode={effectiveCurrency}
+					locale={effectiveLocale}
 				/>
 			</div>
 		</div>

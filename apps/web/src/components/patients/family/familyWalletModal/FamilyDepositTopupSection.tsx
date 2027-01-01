@@ -2,8 +2,11 @@
  * apps/web/src/components/patients/family/familyWalletModal/FamilyDepositTopupSection.tsx
  * Topup section for Family Pooled Deposit. Mandate 8b: strictly <= 120 lines.
  */
+import type { WorldCurrencyCode } from "@dental/shared";
 import { CheckCircle2, Info } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import { FamilyDepositPaymentMethods } from "./FamilyDepositPaymentMethods";
 import { FamilyDepositPresetTiles } from "./FamilyDepositPresetTiles";
@@ -11,7 +14,12 @@ import type { FamilyDepositTopupSectionProps } from "./types";
 
 export type { FamilyDepositTopupSectionProps } from "./types";
 
-export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps> =
+export type FamilyDepositTopupSectionViewProps = FamilyDepositTopupSectionProps & {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+};
+
+export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionViewProps> =
 	React.memo(function FamilyDepositTopupSection(props) {
 		const {
 			topupAmount,
@@ -26,7 +34,13 @@ export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps>
 			submitting,
 			topupAmountInputId,
 			onSubmitTopup,
+			currencyCode,
+			locale,
 		} = props;
+		const clinicLocale = useClinicLocale();
+		const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+		const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+		const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 
 		return (
 			<div className="flex flex-col gap-4">
@@ -37,15 +51,25 @@ export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps>
 					</span>
 				</div>
 
-				<FamilyDepositPresetTiles onSelectAmount={setTopupAmount} />
+				<FamilyDepositPresetTiles
+					onSelectAmount={setTopupAmount}
+					currencyCode={effectiveCurrency}
+					locale={effectiveLocale}
+				/>
 
 				<DenteInput
 					id={topupAmountInputId}
 					data-testid="family-topup-amount-input"
-					label="Сумма к пополнению (₽):"
+					label={`Сумма к пополнению (${inputMeta.symbol}):`}
 					type="number"
-					step="any"
-					placeholder="Например, 5000"
+					min="0"
+					step={inputMeta.step}
+					inputMode={inputMeta.inputMode}
+					placeholder={
+						effectiveCurrency === "RUB"
+							? "Например, 5000"
+							: inputMeta.placeholder
+					}
 					value={topupAmount}
 					onChange={(e) => setTopupAmount(e.target.value)}
 					className="font-semibold"

@@ -1,6 +1,8 @@
 import { Wallet } from "lucide-react";
 import React from "react";
-import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -11,11 +13,28 @@ export interface PatientHeaderBalanceBadgeProps {
 	readonly patientFullName?: string | undefined;
 	readonly balance: number | null | undefined;
 	readonly testId?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PatientHeaderBalanceBadge: React.FC<
 	PatientHeaderBalanceBadgeProps
-> = ({ patientId, patientFullName, balance, testId = "header-balance-badge" }) => {
+> = ({
+	patientId,
+	patientFullName,
+	balance,
+	testId = "header-balance-badge",
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	const handleQuickFinanceNav = () => {
 		if (patientId) {
 			usePatientStore.getState().setSelectedPatientId(patientId);
@@ -32,10 +51,10 @@ export const PatientHeaderBalanceBadge: React.FC<
 	const balanceText = isUnknown
 		? "—"
 		: balance > 0
-			? `+${formatKopecksHumanRu(rublesToKopecks(balance))}`
+			? `+${formatMajorDisplayMoney(balance, moneyOpts)}`
 			: balance < 0
-				? `Долг ${formatKopecksHumanRu(rublesToKopecks(Math.abs(balance)))}`
-				: "0 ₽";
+				? `Долг ${formatMajorDisplayMoney(Math.abs(balance), moneyOpts)}`
+				: formatMajorDisplayMoney(0, moneyOpts);
 
 	const tooltip = isUnknown
 		? "Баланс не рассчитан. Открыть кассу"

@@ -1,6 +1,11 @@
-import { formatKopecksToRub } from "@dental/shared";
+import { type WorldCurrencyCode } from "@dental/shared";
 import { Printer, Receipt, ShieldCheck, Zap } from "lucide-react";
 import type React from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../i18n/formatDisplayMoney";
 import { DenteButton } from "../ui";
 
 export interface LiveInvoiceSummaryFooterProps {
@@ -12,6 +17,8 @@ export interface LiveInvoiceSummaryFooterProps {
 	readonly onOpenFiscalModal: () => void;
 	readonly onExportToPlan: () => void;
 	readonly onPrint: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const LiveInvoiceSummaryFooter: React.FC<
@@ -25,7 +32,17 @@ export const LiveInvoiceSummaryFooter: React.FC<
 	onOpenFiscalModal,
 	onExportToPlan,
 	onPrint,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
 	return (
 		<div className="p-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
 			<div className="space-y-1">
@@ -33,7 +50,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium">
 						<span>Сумма без скидки:</span>
 						<span className="dente-money line-through font-sans tabular-nums">
-							{grossTotalPrice.toLocaleString("ru-RU")} ₽
+							{formatMajorDisplayMoney(grossTotalPrice, moneyOpts)}
 						</span>
 					</div>
 				)}
@@ -41,14 +58,14 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					<div className="flex items-center justify-between text-xs text-[var(--ok-fg)] font-semibold">
 						<span>Скидка ({discountPercent}%):</span>
 						<span className="dente-money font-sans tabular-nums">
-							−{formatKopecksToRub(totalDiscountKopecks)}
+							−{formatMinorDisplayMoney(totalDiscountKopecks, moneyOpts)}
 						</span>
 					</div>
 				)}
 				<div className="flex items-center justify-between text-sm font-bold pt-1 border-t border-[var(--line)]">
 					<span className="text-[var(--ink)]">Итого к оплате:</span>
 					<span className="dente-money text-lg font-black text-[var(--ok-fg)] font-sans tabular-nums">
-						{netTotalPrice.toLocaleString("ru-RU")} ₽
+						{formatMajorDisplayMoney(netTotalPrice, moneyOpts)}
 					</span>
 				</div>
 			</div>

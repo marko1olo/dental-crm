@@ -3,8 +3,11 @@
  * Single item row in Chairside Service Billing list with inline price editing.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ShieldCheck, Trash2 } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { getServiceBomMaterials, type ServiceBomMaterial } from "./chairsideBomMaterials.js";
 import { ChairsideBomChips } from "./ChairsideBomChips.js";
 import { ChairsidePriceEditor } from "./ChairsidePriceEditor.js";
@@ -31,6 +34,8 @@ export interface ChairsideBillingItemRowProps {
 	deductedConsumablesCount?: number | undefined;
 	onConsumablesDeducted?: (() => void) | undefined;
 	hasOverdraftWarning?: boolean;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export interface DelayedRemoveScheduler {
@@ -67,7 +72,17 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 	item, index, isWarranty100, readOnly = false, onToggleWarranty, onQuantityChange, onStepPrice,
 	onPriceChange, onRemoveService, onStornoService, onOpenMaterialDeduction,
 	visitId, deductedConsumablesCount, onConsumablesDeducted, hasOverdraftWarning = false,
+	currencyCode, locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
 	const rowGrossRub = item.unitPriceRub * item.quantity;
 	const isItemWarranty = item.isWarranty || isWarranty100;
 	const rowDueRub = isItemWarranty ? 0 : rowGrossRub;
@@ -106,20 +121,25 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 		>
 			<div className="flex items-start justify-between gap-3 flex-wrap xl:flex-nowrap">
 				<div className="min-w-0 flex-1 space-y-1">
-					<ChairsideServiceHeader item={item} index={index} />
+					<ChairsideServiceHeader
+						item={item}
+						index={index}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
+					/>
 					<div className="flex items-center gap-2 pt-0.5 flex-wrap">
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
 							onClick={() => onToggleWarranty(item.id)}
-							title="Оформить по 100% гарантии (0 ₽)"
+							title={`Оформить как гарантийный случай (${zeroLabel})`}
 							aria-pressed={Boolean(item.isWarranty)}
 							className={`h-7 px-2.5 text-xs font-bold max-md:h-11 max-md:min-h-[44px] ${item.isWarranty ? "bg-[var(--ok-bg)] hover:opacity-90 text-[var(--ok-fg)] border-[var(--ok-border)] shadow-2xs" : "bg-[var(--paper)] hover:border-[var(--ok-border)] text-[var(--ok-fg)] border-[var(--line)]"}`}
 							data-testid={`btn-warranty-toggle-${item.id}`}
 							leftIcon={<ShieldCheck className="w-3 h-3 shrink-0 text-current" />}
 						>
-							<span>{item.isWarranty ? "Гарантия 100% (0 ₽)" : "По гарантии"}</span>
+							<span>{item.isWarranty ? `Гарантия 100% (${zeroLabel})` : "По гарантии"}</span>
 						</DenteButton>
 						{(item.labOrderNumber || item.code804n?.startsWith("A16.07.004")) && (
 							<DenteButton
@@ -149,10 +169,17 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 				</div>
 
 				<div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap shrink-0 self-end sm:self-auto">
-					<ChairsidePriceEditor item={item} onQuantityChange={onQuantityChange} onStepPrice={onStepPrice} onPriceChange={onPriceChange} />
+					<ChairsidePriceEditor
+						item={item}
+						onQuantityChange={onQuantityChange}
+						onStepPrice={onStepPrice}
+						onPriceChange={onPriceChange}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
+					/>
 					<div className="w-20 sm:w-24 text-right">
 						{item.isWarranty || isWarranty100 ? (
-							<div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ok-fg)]">0 ₽<div className="text-xs font-normal text-[var(--ok-fg)]">Гарантия</div></div>
+							<div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ok-fg)]">{zeroLabel}<div className="text-xs font-normal text-[var(--ok-fg)]">Гарантия</div></div>
 						) : item.requiresManualPricing && rowDueRub === 0 ? (
 							<div
 								className="dente-money text-xs font-semibold font-sans tabular-nums text-[var(--muted)]"
@@ -162,7 +189,7 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 								—
 								<div className="text-[11px] font-normal text-[var(--warn-fg)]">Цена не задана</div>
 							</div>
-						) : <div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ink)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
+						) : <div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ink)]">{formatMajorDisplayMoney(rowDueRub, moneyOpts)}</div>}
 					</div>
 					{!readOnly && (
 						<DenteButton

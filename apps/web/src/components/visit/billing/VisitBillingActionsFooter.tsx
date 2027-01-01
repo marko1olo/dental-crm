@@ -5,9 +5,11 @@
  */
 
 import React from "react";
-import { hasPermission, type ClinicMode, type StaffRole } from "@dental/shared";
+import { hasPermission, type ClinicMode, type StaffRole, type WorldCurrencyCode } from "@dental/shared";
 import { Check, Printer, ShieldCheck, CreditCard } from "lucide-react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { useSettingsStore } from "../../../store/settingsStore.js";
@@ -27,6 +29,8 @@ export interface VisitBillingActionsFooterProps {
 	onOpenPaymentModal: () => void;
 	userRole?: StaffRole | string | undefined;
 	clinicMode?: ClinicMode | string | null | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
 export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps> = ({
@@ -42,7 +46,20 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 	onOpenPaymentModal,
 	userRole,
 	clinicMode,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, moneyOpts);
+	const totalDueLabel = formatMajorDisplayMoney(totals.totalDueRub, moneyOpts);
+	const dmsCoverageLabel = formatMajorDisplayMoney(effectiveDmsCoverage, moneyOpts);
 	const flags = useWorkspaceProfile();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const clinicModeFromDashboard = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
@@ -98,7 +115,7 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 						title={`Гарантийное письмо № ${effectiveDmsNumber || ""} (${effectiveDmsInsurer || ""}) — нажмите для просмотра или изменения`}
 						leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 					>
-						<span>ДМС: {effectiveDmsInsurer || "ГП"} ({effectiveDmsCoverage.toLocaleString("ru-RU")} ₽)</span>
+						<span>ДМС: {effectiveDmsInsurer || "ГП"} ({dmsCoverageLabel})</span>
 					</DenteButton>
 				) : showDmsAttach ? (
 					<DenteButton
@@ -122,21 +139,21 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 					onClick={canAcceptPayment ? onOpenPaymentModal : onSave}
 					title={
 						totals.isWarranty100
-							? "Закрыть визит по 100% гарантии (0 ₽)"
+							? `Закрыть визит по гарантии (${zeroLabel})`
 							: canAcceptPayment
-								? `Перейти к оплате ${totals.totalDueRub.toLocaleString("ru-RU")} ₽ в кассу`
-								: `Сохранить расчёт (${totals.totalDueRub.toLocaleString("ru-RU")} ₽) и передать счёт администратору в кассу`
+								? `Перейти к оплате ${totalDueLabel} в кассу`
+								: `Сохранить расчёт (${totalDueLabel}) и передать счёт администратору в кассу`
 					}
 					className={`px-5 rounded-xl font-bold shadow-sm ${totals.isWarranty100 ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
 					data-testid="btn-open-payment-modal"
 					data-tour="cashier-pay"
 				>
 					{totals.isWarranty100 ? (
-						<><ShieldCheck className="w-4 h-4 shrink-0" /><span>Закрыть по гарантии (0 ₽)</span></>
+						<><ShieldCheck className="w-4 h-4 shrink-0" /><span>Закрыть по гарантии ({zeroLabel})</span></>
 					) : canAcceptPayment ? (
-						<><CreditCard className="w-4 h-4 shrink-0" /><span>Оплатить в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
+						<><CreditCard className="w-4 h-4 shrink-0" /><span>Оплатить в кассу ({totalDueLabel})</span></>
 					) : (
-						<><CreditCard className="w-4 h-4 shrink-0" /><span>Передать в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
+						<><CreditCard className="w-4 h-4 shrink-0" /><span>Передать в кассу ({totalDueLabel})</span></>
 					)}
 				</DenteButton>
 			</div>

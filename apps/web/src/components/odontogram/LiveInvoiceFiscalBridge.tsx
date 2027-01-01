@@ -1,5 +1,7 @@
 import React from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { getCurrencySpec, majorToMinorUnits, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { CashRegisterStudioModal } from "../cashbox/CashRegisterStudioModal";
 import { showToast } from "../GlobalToast";
 import type { LiveInvoiceItem } from "./odontogramLiveInvoiceCalculations";
@@ -12,11 +14,26 @@ export interface LiveInvoiceFiscalBridgeProps {
 	readonly netTotalPrice: number;
 	readonly netTotalKopecks?: bigint | number | undefined;
 	readonly onClose: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const LiveInvoiceFiscalBridge: React.FC<
 	LiveInvoiceFiscalBridgeProps
-> = ({ isOpen, baseItems, patientId, patientName, netTotalPrice, netTotalKopecks, onClose }) => {
+> = ({
+	isOpen,
+	baseItems,
+	patientId,
+	patientName,
+	netTotalPrice,
+	netTotalKopecks,
+	onClose,
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	if (!isOpen) return null;
 
 	if (!patientId) {
@@ -29,10 +46,13 @@ export const LiveInvoiceFiscalBridge: React.FC<
 		? baseItems.map((b) => b.title).join(", ")
 		: undefined;
 
+	const spec = getCurrencySpec(effectiveCurrency);
 	const effectiveKopecks =
 		netTotalKopecks !== undefined
 			? BigInt(netTotalKopecks)
-			: rublesToKopecks(netTotalPrice);
+			: Number.isFinite(netTotalPrice)
+				? majorToMinorUnits(netTotalPrice.toFixed(spec.minorUnitDigits), effectiveCurrency)
+				: 0n;
 
 	return (
 		<CashRegisterStudioModal
@@ -46,10 +66,12 @@ export const LiveInvoiceFiscalBridge: React.FC<
 			serviceTitle={serviceTitle}
 			onClose={onClose}
 			onSuccess={() => {
-				showToast(
-					`Оплата на сумму ${netTotalPrice.toLocaleString("ru-RU")} ₽ успешно проведена`,
-					"success",
-				);
+				const formattedTotal = formatMinorDisplayMoney(effectiveKopecks, {
+					currencyCode: effectiveCurrency,
+					locale: effectiveLocale,
+					trimWholeFraction: true,
+				});
+				showToast(`Оплата на сумму ${formattedTotal} проведена`, "success");
 				onClose();
 			}}
 		/>

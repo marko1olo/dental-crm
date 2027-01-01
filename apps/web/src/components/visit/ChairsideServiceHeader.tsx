@@ -3,15 +3,28 @@
  * Service item title, tooth badge, 804n code and ZTL lab order chip.
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import React from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
 
 interface ChairsideServiceHeaderProps {
 	item: VisitBillingServiceItem;
 	index: number;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }
 
-export const ChairsideServiceHeader: React.FC<ChairsideServiceHeaderProps> = ({ item, index }) => {
+export const ChairsideServiceHeader: React.FC<ChairsideServiceHeaderProps> = ({
+	item,
+	index,
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	return (
 		<div className="flex items-center gap-2 flex-wrap">
 			<span className="text-xs font-mono font-bold text-[var(--ink-2)]">#{index + 1}</span>
@@ -44,7 +57,11 @@ export const ChairsideServiceHeader: React.FC<ChairsideServiceHeaderProps> = ({ 
 					data-testid={`lab-cost-chip-${item.id}`}
 					title="Себестоимость изготовления в зуботехнической лаборатории"
 				>
-					ЗТЛ: {item.labCostRub.toLocaleString("ru-RU")} ₽
+					ЗТЛ: {formatMajorDisplayMoney(item.labCostRub, {
+						currencyCode: effectiveCurrency,
+						locale: effectiveLocale,
+						trimWholeFraction: true,
+					})}
 				</span>
 			) : null}
 		</div>

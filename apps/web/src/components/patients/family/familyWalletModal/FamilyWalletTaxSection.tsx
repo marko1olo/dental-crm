@@ -6,7 +6,7 @@
  * Соответствует Приказу ФНС России от 08.11.2023 № ЕА-7-11/824@ и ст. 219 НК РФ.
  */
 
-import { escapeHtml, kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { escapeHtml, kopecksToRubles, rublesToKopecks, sumKopecks, type WorldCurrencyCode } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -15,7 +15,8 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { money } from "../../../../AppHelpers";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { fetchFamilyTaxCertificatesApi } from "../../../../services/patientsApi";
@@ -48,6 +49,8 @@ export interface FamilyTaxCertificateItem {
 export interface FamilyWalletTaxSectionProps {
 	readonly familyData: FamilyGroupDetails | null;
 	readonly patientId: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function resolveTaxTimeZone(clinicTimezone?: string | null): string {
@@ -86,7 +89,12 @@ function downloadXmlPayload(xmlContent: string, fileName: string) {
 
 export function buildTaxCertificateHtml(
 	cert: FamilyTaxCertificateItem,
-	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
+	clinicProfile?: {
+		signatoryName?: string | null | undefined;
+		timezone?: string | null | undefined;
+		currencyCode?: WorldCurrencyCode | undefined;
+		locale?: string | null | undefined;
+	} | null | undefined,
 	referenceDate: Date | string | number = new Date(),
 ): string {
 	const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
@@ -98,10 +106,19 @@ export function buildTaxCertificateHtml(
 	const safePayerInn = escapeHtml(cert.payerInn);
 	const safePatientFullName = escapeHtml(cert.patientFullName);
 	const safeKinshipNameRu = escapeHtml(cert.kinshipNameRu);
-	const safeCode01 = escapeHtml(cert.code01AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
-	const safeCode02 = escapeHtml(cert.code02AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
-	const safeGrandTotal = escapeHtml(cert.grandTotalRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
-	const safeRefund13 = escapeHtml(cert.estimated13PercentRefundRub.toLocaleString("ru-RU"));
+	const moneyOpts = {
+		currencyCode: clinicProfile?.currencyCode ?? "RUB",
+		locale: clinicProfile?.locale?.trim() || undefined,
+	};
+	const safeCode01 = escapeHtml(formatMajorDisplayMoney(cert.code01AmountRub, moneyOpts));
+	const safeCode02 = escapeHtml(formatMajorDisplayMoney(cert.code02AmountRub, moneyOpts));
+	const safeGrandTotal = escapeHtml(formatMajorDisplayMoney(cert.grandTotalRub, moneyOpts));
+	const safeRefund13 = escapeHtml(
+		formatMajorDisplayMoney(cert.estimated13PercentRefundRub, {
+			...moneyOpts,
+			trimWholeFraction: true,
+		}),
+	);
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -140,21 +157,21 @@ export function buildTaxCertificateHtml(
 			<tr>
 				<td>01</td>
 				<td>Терапевтическое и амбулаторное стоматологическое лечение</td>
-				<td>${safeCode01} ₽</td>
+				<td>${safeCode01}</td>
 			</tr>
 			<tr>
 				<td>02</td>
 				<td>Дорогостоящее лечение (имплантация, костная пластика по ПП РФ № 458)</td>
-				<td>${safeCode02} ₽</td>
+				<td>${safeCode02}</td>
 			</tr>
 			<tr class="total-row">
 				<td colspan="2">ИТОГО ОПЛАЧЕНО ЗА ГОД:</td>
-				<td>${safeGrandTotal} ₽</td>
+				<td>${safeGrandTotal}</td>
 			</tr>
 		</tbody>
 	</table>
 
-	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${safeRefund13} ₽</p>
+	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${safeRefund13}</p>
 
 	<div class="stamp-area">
 		М.П. клиники • Официальный документ строгой отчетности
@@ -170,7 +187,12 @@ export function buildTaxCertificateHtml(
 
 function printTaxCertificateHtml(
 	cert: FamilyTaxCertificateItem,
-	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
+	clinicProfile?: {
+		signatoryName?: string | null | undefined;
+		timezone?: string | null | undefined;
+		currencyCode?: WorldCurrencyCode | undefined;
+		locale?: string | null | undefined;
+	} | null | undefined,
 ) {
 	try {
 		const html = buildTaxCertificateHtml(cert, clinicProfile);
@@ -190,6 +212,8 @@ export interface FamilyWalletTaxSummaryCardProps {
 	readonly totalCode01: number;
 	readonly totalCode02: number;
 	readonly totalRefund13: number;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const FamilyWalletTaxSummaryCard: React.FC<FamilyWalletTaxSummaryCardProps> = ({
@@ -198,35 +222,47 @@ export const FamilyWalletTaxSummaryCard: React.FC<FamilyWalletTaxSummaryCardProp
 	totalCode01,
 	totalCode02,
 	totalRefund13,
-}) => (
-	<div
-		className="p-4 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
-		data-testid="family-wallet-tax-summary-card"
-	>
-		<div className="flex flex-col gap-1">
-			<span className="text-xs font-semibold text-[var(--muted)]">
-				Расходы семьи за {selectedYear} год:
-			</span>
-			<div className="flex items-baseline gap-2 flex-wrap">
-				<span className="dente-money font-sans tabular-nums text-xl sm:text-2xl font-black text-[var(--ink)]">
-					{money(totalGrand)}
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	return (
+		<div
+			className="p-4 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
+			data-testid="family-wallet-tax-summary-card"
+		>
+			<div className="flex flex-col gap-1">
+				<span className="text-xs font-semibold text-[var(--muted)]">
+					Расходы семьи за {selectedYear} год:
 				</span>
-				<span className="text-xs text-[var(--muted)]">
-					(Код 01: {money(totalCode01)} • Код 02: {money(totalCode02)})
+				<div className="flex items-baseline gap-2 flex-wrap">
+					<span className="dente-money font-sans tabular-nums text-xl sm:text-2xl font-black text-[var(--ink)]">
+						{formatMajorDisplayMoney(totalGrand, moneyOpts)}
+					</span>
+					<span className="text-xs text-[var(--muted)]">
+						(Код 01: {formatMajorDisplayMoney(totalCode01, moneyOpts)} • Код 02: {formatMajorDisplayMoney(totalCode02, moneyOpts)})
+					</span>
+				</div>
+			</div>
+
+			<div className="p-2.5 px-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-left sm:text-right shadow-2xs shrink-0">
+				<span className="text-xs font-medium text-[var(--ink-muted)] block">
+					Возврат 13% семьи
+				</span>
+				<span className="dente-money font-sans tabular-nums text-lg sm:text-xl font-black text-[var(--success-ink)] block mt-0.5">
+					+{formatMajorDisplayMoney(totalRefund13, moneyOpts)}
 				</span>
 			</div>
 		</div>
-
-		<div className="p-2.5 px-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-left sm:text-right shadow-2xs shrink-0">
-			<span className="text-xs font-medium text-[var(--ink-muted)] block">
-				Возврат 13% семьи
-			</span>
-			<span className="dente-money font-sans tabular-nums text-lg sm:text-xl font-black text-[var(--success-ink)] block mt-0.5">
-				+{money(totalRefund13)}
-			</span>
-		</div>
-	</div>
-);
+	);
+};
 
 export interface FamilyTaxTotals {
 	readonly totalCode01: number;
@@ -250,7 +286,15 @@ export function computeFamilyTaxTotals(
 }
 
 export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
-	React.memo(function FamilyWalletTaxSection({ familyData }) {
+	React.memo(function FamilyWalletTaxSection({ familyData, currencyCode, locale }) {
+		const clinicLocale = useClinicLocale();
+		const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+		const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+		const moneyOpts = {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		};
 		const clinicProfile = useAppStore((s) => s.clinicProfileDraft);
 		const effectiveTimezone = useEffectiveClinicTimezone();
 		const availableTaxYears = useMemo(
@@ -353,6 +397,8 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 						totalCode01={totalCode01}
 						totalCode02={totalCode02}
 						totalRefund13={totalRefund13}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
 					/>
 				)}
 
@@ -443,12 +489,12 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 										<div className="text-[11px] text-[var(--muted)] flex items-center gap-2 mt-1 flex-wrap">
 											<span>Плательщик: {cert.payerFullName}</span>
 											<span>•</span>
-											<span>Код 01: {money(cert.code01AmountRub)}</span>
+											<span>Код 01: {formatMajorDisplayMoney(cert.code01AmountRub, moneyOpts)}</span>
 											{cert.code02AmountRub > 0 && (
 												<>
 													<span>•</span>
 													<span className="font-semibold text-[var(--bad-fg)]">
-														Код 02: {money(cert.code02AmountRub)}
+														Код 02: {formatMajorDisplayMoney(cert.code02AmountRub, moneyOpts)}
 													</span>
 												</>
 											)}
@@ -461,7 +507,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 												К возврату 13%
 											</span>
 											<span className="dente-money font-sans tabular-nums text-sm sm:text-base font-bold text-[var(--success-ink)] block">
-												+{money(cert.estimated13PercentRefundRub)}
+												+{formatMajorDisplayMoney(cert.estimated13PercentRefundRub, moneyOpts)}
 											</span>
 										</div>
 
@@ -489,6 +535,8 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 													printTaxCertificateHtml(cert, {
 														...clinicProfile,
 														timezone: effectiveTimezone,
+														currencyCode: effectiveCurrency,
+														locale: effectiveLocale,
 													})
 												}
 												className="font-semibold max-md:min-h-[44px] max-md:min-w-[44px]"
