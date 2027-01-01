@@ -25,8 +25,7 @@ export const RecallHubTabSwitcher: React.FC<RecallHubTabSwitcherProps> = ({
 			onClick={() => onTabChange("task_calls")}
 			title="Очередь сервисных звонков администратора"
 		>
-			<span className="recall-tab-label-full">Очередь звонков</span>
-			<span className="recall-tab-label-short">Звонки</span>
+			Очередь звонков
 		</DenteButton>
 
 		<DenteButton
@@ -38,10 +37,9 @@ export const RecallHubTabSwitcher: React.FC<RecallHubTabSwitcherProps> = ({
 			leftIcon={<Users size={16} />}
 			className={`recall-tab-btn ${activeTab === "registry" ? "active" : ""}`}
 			onClick={() => onTabChange("registry")}
-			title="Реестр планового наблюдения и профилактических осмотров"
+			title="Список плановых профилактических осмотров"
 		>
-			<span className="recall-tab-label-full">Реестр обзвона</span>
-			<span className="recall-tab-label-short">Реестр</span>
+			Список обзвона
 		</DenteButton>
 	</div>
 );
@@ -66,7 +64,7 @@ export const RecallHubHeader: React.FC<RecallHubHeaderProps> = ({
 					</div>
 					<div>
 						<h2 id="recalls-hub-title" className="recall-header-title">
-							Плановые профосмотры и профгигиена
+							Профосмотры и гигиена
 						</h2>
 					</div>
 				</div>

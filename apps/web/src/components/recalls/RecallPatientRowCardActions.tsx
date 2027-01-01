@@ -6,6 +6,7 @@ import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEn
 
 export interface RecallPatientRowCardActionsProps {
 	readonly candidate: PatientRecallRecord;
+	readonly isPrimaryCard?: boolean | undefined;
 	readonly isScriptActive?: boolean | undefined;
 	readonly onBook: (candidate: PatientRecallRecord) => void;
 	readonly onToggleScript: (candidate: PatientRecallRecord) => void;
@@ -19,6 +20,7 @@ export interface RecallPatientRowCardActionsProps {
 
 export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsProps> = ({
 	candidate,
+	isPrimaryCard = false,
 	isScriptActive = false,
 	onBook,
 	onToggleScript,
@@ -50,9 +52,13 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 		<div className="recall-patient-card__actions flex items-center gap-2 relative" role="group" aria-label="Действия вызова">
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant={isPrimaryCard ? "primary" : "secondary"}
 				size="sm"
-				className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5 min-h-[44px] sm:min-h-[36px]"
+				className={
+					isPrimaryCard
+						? "recall-action-btn--book-slot px-3.5 min-h-[44px] sm:min-h-[36px] sm:h-9 font-semibold"
+						: "recall-action-btn recall-action-btn--book recall-action-btn--book-slot border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5 min-h-[44px] sm:min-h-[36px]"
+				}
 				onClick={() => onBook(candidate)}
 				data-testid={`recall-book-btn-${candidate.id}`}
 				title="Запланировать осмотр"

@@ -245,6 +245,15 @@
 	transform: scale(0.96);
 }
 
+.dnt-telephony-dialpad-btn > span {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+}
+
 .dnt-telephony-dialpad-digit {
 	font-size: 1.125rem;
 	font-weight: 700;

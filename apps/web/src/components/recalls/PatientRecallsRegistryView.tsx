@@ -122,10 +122,11 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 				</div>
 			) : (
 				<div className="recall-cards-stream" role="feed" aria-label="Список пациентов на обзвон">
-					{filteredCandidates.map((candidate) => (
+					{filteredCandidates.map((candidate, idx) => (
 						<RecallPatientRowCard
 							key={candidate.id}
 							candidate={candidate}
+							isPrimaryCard={idx === 0}
 							isScriptActive={activeScriptCandidateId === candidate.id}
 							onBook={onBook}
 							onToggleScript={onToggleScript}

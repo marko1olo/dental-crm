@@ -10,7 +10,6 @@ import { generateUuidV7 } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
-	CLEANING_PROTOCOLS,
 	HOME_CARE_PLANS,
 	computeMeasuredOhiSOrNull,
 	type HygieneOhiSDisplayState,
@@ -96,7 +95,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const calculatedOhiS = useMemo<HygieneOhiSDisplayState>(() => computeMeasuredOhiSOrNull(ohisTeeth), [ohisTeeth]);
 	const selectedOhiS = calculatedOhiS;
 
-	const [selectedProtocol, setSelectedProtocol] = useState<CleaningProtocol>(CLEANING_PROTOCOLS[0]);
+	const [selectedProtocol, setSelectedProtocol] = useState<CleaningProtocol | null>(null);
 	const [selectedCarePlan, setSelectedCarePlan] = useState<HomeCarePlan>(HOME_CARE_PLANS[0]);
 	const [activeSection, setActiveSection] = useState<"protocol" | "homecare">("protocol");
 	const [mobilePane, setMobilePane] = useState<"ohis" | "protocol" | "homecare">("ohis");
@@ -108,7 +107,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 
 	const resetDraft = useCallback(() => {
 		setOhisTeeth({});
-		setSelectedProtocol(CLEANING_PROTOCOLS[0]);
+		setSelectedProtocol(null);
 		setSelectedCarePlan(HOME_CARE_PLANS[0]);
 		setActiveSection("protocol");
 		setMobilePane("ohis");
@@ -186,7 +185,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 							calculus: selectedOhiS.calculus,
 							date: new Date().toISOString(),
 							rating: selectedOhiS.id,
-							protocolId: selectedProtocol.id,
+							...(selectedProtocol ? { protocolId: selectedProtocol.id } : {}),
 							carePlanId: selectedCarePlan.id,
 						}),
 					});
@@ -221,7 +220,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				});
 			} catch (commitErr) {
 				clientLogger.warn("Failed to commit hygiene visit protocol", commitErr, { module: "HygieneStudioModal" });
-				showToast("Не удалось зафиксировать протокол гигиены. Окно остаётся открытым — повторите попытку.", "error", 5000);
+				showToast("Не удалось сохранить протокол гигиены. Окно остаётся открытым — повторите попытку.", "error", 5000);
 				return;
 			}
 			protocolEmittedRef.current = true;
@@ -278,8 +277,8 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={handleCloseModal}
-			title="Профессиональная гигиена и профилактика"
-			mobileTitle="Профгигиена и уход"
+			title="Профгигиена и профилактика"
+			mobileTitle="Профгигиена и профилактика"
 			subtitle={
 				trimmedPatientName
 					? `${trimmedPatientName} • Индекс OHI-S, чистка и домашний уход`
@@ -359,8 +358,8 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				<div className="hidden sm:block">
 					<DenteSegmented
 						options={[
-							{ value: "protocol", label: "Протокол чистки у кресла" },
-							{ value: "homecare", label: "Памятка домашнего ухода" },
+							{ value: "protocol", label: "Процедуры у кресла" },
+							{ value: "homecare", label: "Памятка ухода" },
 						]}
 						value={activeSection}
 						onChange={setActiveSection}

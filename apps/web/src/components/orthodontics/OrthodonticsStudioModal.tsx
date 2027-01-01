@@ -139,8 +139,8 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			doctorName,
 			patientName,
 			bracketSystem: protocol.applianceName,
-			archwireMaterial: isPlate ? undefined : `${protocol.upperAlloy.toUpperCase()} (ВЧ) / ${protocol.lowerAlloy.toUpperCase()} (НЧ)`,
-			archwireSection: isPlate ? undefined : `${protocol.upperSection} (ВЧ) / ${protocol.lowerSection} (НЧ)`,
+			archwireMaterial: isPlate ? undefined : `верхняя: ${protocol.upperAlloy.toUpperCase()} / нижняя: ${protocol.lowerAlloy.toUpperCase()}`,
+			archwireSection: isPlate ? undefined : `верхняя: ${protocol.upperSection} / нижняя: ${protocol.lowerSection}`,
 			targetArch: "both",
 			elasticScheme: elastic ? `${elastic.classNameRu} (${elastic.animalName})` : undefined,
 			elasticSize: selectedElasticSize,
@@ -274,11 +274,14 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							</h2>
 							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate">
 								<span>{patientName}</span>
+								{" · "}
+								<span>
+									{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass} класс` : "Нет расчёта ТРГ"}
+								</span>
 								<span className="max-sm:hidden">
 									{" · "}
 									{[
 										protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
-										skeletalClassInfo ? `${skeletalClassInfo.skeletalClass} класс` : "ТРГ не заполнена",
 										`визит через ${protocol.nextVisitWeeks} нед.`,
 									].join(" · ")}
 								</span>
@@ -387,7 +390,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 												? `Элайнеры: шаг ${protocol.alignerTracking.currentStep}`
 												: "Элайнеры: план капп не задан"
 									: protocol.upperSection || protocol.lowerSection
-										? `Дуги: ВЧ ${protocol.upperSection || "—"} · НЧ ${protocol.lowerSection || "—"}`
+										? `Дуги: верхняя ${protocol.upperSection || "—"} · нижняя ${protocol.lowerSection || "—"}`
 										: "Параметры дуг не выбраны"}
 							</span>
 						</div>
@@ -431,7 +434,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
 								>
 									{isSaving
-										? "Сохраняем карту..."
+										? "Сохраняем карту"
 										: activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary"
 											? "Сохранить активацию"
 											: "Сохранить карту"}

@@ -433,8 +433,8 @@ function computeCanonicalOhiSFromScores(
 
 export interface CommitHygieneProtocolParams {
 	readonly ohiS: HygieneOhiSDisplayState;
-	readonly protocol?: CleaningProtocol | undefined;
-	readonly cleaningProtocol?: CleaningProtocol | undefined;
+	readonly protocol?: CleaningProtocol | null | undefined;
+	readonly cleaningProtocol?: CleaningProtocol | null | undefined;
 	readonly carePlan?: HomeCarePlan | undefined;
 	readonly homeCarePlan?: HomeCarePlan | undefined;
 	readonly patientName?: string | undefined;
@@ -448,11 +448,14 @@ export interface CommitHygieneProtocolParams {
 
 export interface CommitHygieneProtocolResult {
 	readonly ok: boolean;
-	readonly warehouseStatus: "ok" | "skipped_no_org" | "failed";
+	readonly warehouseStatus: "ok" | "skipped_no_org" | "skipped_no_protocol" | "failed";
 }
 
 export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams): Promise<CommitHygieneProtocolResult> {
-	const activeProtocol = params.protocol ?? params.cleaningProtocol ?? CLEANING_PROTOCOLS[0];
+	const explicitlyNoProtocol = params.protocol === null || params.cleaningProtocol === null;
+	const activeProtocol = explicitlyNoProtocol
+		? null
+		: (params.protocol ?? params.cleaningProtocol ?? CLEANING_PROTOCOLS[0]);
 	const activeCarePlan = params.carePlan ?? params.homeCarePlan ?? HOME_CARE_PLANS[0];
 
 	if (!params.skipSyncSideEffects) {
@@ -470,7 +473,7 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 		const fullSoapText = [
 			ohiSLine,
 			`• Статус полости рта: ${params.ohiS.statusDescription}`,
-			`• Проведённая процедура: ${activeProtocol.title}. ${activeProtocol.clinicalDiaryTemplate}`,
+			activeProtocol ? `• Проведённая процедура: ${activeProtocol.title}. ${activeProtocol.clinicalDiaryTemplate}` : "",
 			`• Рекомендован домашний уход (${activeCarePlan.label}): щетка ${activeCarePlan.toothbrush}; ${activeCarePlan.monotuft}; ${activeCarePlan.interdental}; паста ${activeCarePlan.toothpaste}; ${activeCarePlan.irrigator}. Контрольный осмотр через ${activeCarePlan.recallMonths} мес.`,
 			params.customNotes ? `• Особые отметки: ${params.customNotes}` : "",
 		].filter(Boolean).join("\n");
@@ -486,7 +489,14 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 			mode: "smart_append",
 		});
 
-		dispatchHygieneInvoiceAndServices(activeProtocol);
+		if (activeProtocol) {
+			dispatchHygieneInvoiceAndServices(activeProtocol);
+		}
+	}
+
+	if (!activeProtocol) {
+		showToast("Протокол гигиены записан в карту приёма", "success", 3500);
+		return Promise.resolve({ ok: true, warehouseStatus: "skipped_no_protocol" });
 	}
 
 	return deductWarehouseHygieneConsumablesDetailed({

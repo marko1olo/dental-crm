@@ -134,7 +134,7 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={handleClose}
-			title="Плановые профосмотры и профгигиена"
+			title="Профосмотры и гигиена"
 			subtitle={
 				hub.candidates.length > 0
 					? countLabel(hub.candidates.length, "пациент в очереди", "пациента в очереди", "пациентов в очереди")

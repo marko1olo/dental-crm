@@ -41,6 +41,7 @@ export interface TelephonyCallListProps {
 	activeFilter: TelephonyFilterType;
 	onFilterChange: (filter: TelephonyFilterType) => void;
 	activeMobileTab: "journal" | "dialer";
+	onOpenDialer?: (() => void) | undefined;
 }
 
 export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
@@ -52,6 +53,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 	activeFilter,
 	onFilterChange,
 	activeMobileTab,
+	onOpenDialer,
 }) => {
 	return (
 		<div
@@ -65,7 +67,8 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 					type="text"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
-					placeholder="Поиск по номеру или ФИО..."
+					onClear={searchQuery ? () => onSearchChange("") : undefined}
+					placeholder="Поиск по номеру или имени"
 					data-testid="telephony-search-input"
 					leftIcon={<Search className="w-4 h-4 shrink-0" />}
 				/>
@@ -73,7 +76,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 				<div
 					role="tablist"
 					aria-label="Фильтр звонков"
-					className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex items-center gap-1 overflow-x-auto no-scrollbar"
+					className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid grid-cols-3 gap-1"
 				>
 					{TELEPHONY_FILTER_TABS.map((tab) => {
 						const isActive = activeFilter === tab.id;
@@ -86,7 +89,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 								aria-selected={isActive}
 								type="button"
 								onClick={() => onFilterChange(tab.id)}
-								className={`flex-1 min-w-fit px-2.5 py-1 md:h-7 md:min-h-[28px] max-md:min-h-[44px] max-md:h-11 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 ${
+								className={`w-full min-w-0 justify-center px-2 py-1 md:h-7 md:min-h-[28px] max-md:min-h-[44px] max-md:h-11 text-xs font-medium rounded-lg whitespace-nowrap ${
 									isActive
 										? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] font-semibold shadow-xs"
 										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -104,10 +107,21 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 				{calls.length === 0 ? (
 					<div className="py-10 px-4 flex flex-col items-center text-center gap-2 text-[var(--ink-muted)]">
 						<PhoneIncoming className="w-8 h-8 text-[var(--ink-muted)]/60" />
-						<div className="text-sm font-semibold text-[var(--ink)]">Звонков пока нет</div>
+						<div className="text-sm font-semibold text-[var(--ink)]">Пока нет звонков</div>
 						<p className="text-xs max-w-xs">
-							Входящие и исходящие звонки появятся здесь автоматически. Для исходящего вызова используйте блок быстрого набора.
+							Входящие и исходящие звонки появятся здесь автоматически.
 						</p>
+						{onOpenDialer && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onOpenDialer}
+								className="sm:hidden mt-1 min-h-[44px] px-4 rounded-xl text-xs font-semibold"
+							>
+								Открыть набор
+							</DenteButton>
+						)}
 					</div>
 				) : (
 					calls.map((call) => {

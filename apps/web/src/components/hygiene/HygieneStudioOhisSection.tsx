@@ -93,31 +93,34 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 				</div>
 			</div>
 
-			{/* Быстрый выбор итога OHI-S на первом слое */}
-			<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 text-xs">
-				{OHI_S_PRESETS.map((preset) => {
+			{/* Быстрый выбор уровня гигиены OHI-S (без дубля кнопки нормы) */}
+			<div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 text-xs">
+				{OHI_S_PRESETS.filter((preset) => preset.id !== "ideal").map((preset) => {
 					const isPresetActive = selectedOhiS.score !== null && selectedOhiS.id === preset.id;
 					const presetLabel =
-						preset.id === "ideal"
-							? "Норма (0,0)"
-							: preset.id === "fair"
-								? "Хорошая (0,8)"
-								: preset.id === "poor"
-									? "Удовлетворительно (1,8)"
-									: "Плохая (3,2)";
+						preset.id === "fair"
+							? "Хорошая"
+							: preset.id === "poor"
+								? "Средняя"
+								: "Плохая";
+					const presetHint =
+						preset.id === "fair"
+							? "Хорошая гигиена: OHI-S 0,1–1,2"
+							: preset.id === "poor"
+								? "Удовлетворительная гигиена: OHI-S 1,3–3,0"
+								: "Плохая гигиена: OHI-S от 3,1";
 					return (
 						<DenteButton
 							key={preset.id}
 							type="button"
 							variant="secondary"
 							size="sm"
-							multiline
 							data-testid={`hygiene-preset-${preset.id}`}
+							title={presetHint}
+							aria-label={presetHint}
 							aria-pressed={isPresetActive}
 							onClick={() => {
-								if (preset.id === "ideal") {
-									setOhisTeeth(createIdealOhiSTeethScores());
-								} else if (preset.id === "fair") {
+								if (preset.id === "fair") {
 									setOhisTeeth({ 16: { debris: 1, calculus: 0 }, 11: { debris: 1, calculus: 0 }, 26: { debris: 1, calculus: 0 }, 31: { debris: 1, calculus: 0 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 0, calculus: 0 } });
 								} else if (preset.id === "poor") {
 									setOhisTeeth({ 16: { debris: 1, calculus: 1 }, 11: { debris: 1, calculus: 1 }, 26: { debris: 1, calculus: 1 }, 31: { debris: 1, calculus: 1 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 1, calculus: 1 } });
@@ -125,7 +128,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 									setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 								}
 							}}
-							className={`w-full sm:w-auto h-auto! min-h-[44px] md:min-h-[32px] px-2.5 py-1.5 rounded-lg font-medium text-xs shrink-0 text-center leading-tight ${
+							className={`w-full sm:w-auto h-11 min-h-[44px] md:h-8 md:min-h-[32px] px-2.5 rounded-lg font-medium text-xs shrink-0 whitespace-nowrap justify-center ${
 								isPresetActive
 									? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-semibold"
 									: "bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)]"

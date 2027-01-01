@@ -306,7 +306,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				}),
 			);
 
-			assert.ok(html.includes("Профессиональная гигиена и профилактика"));
+			assert.ok(html.includes("Профгигиена и профилактика"));
 			assert.ok(html.includes("data-testid=\"hygiene-studio-modal\""));
 			assert.ok(html.includes("data-testid=\"hygiene-commit-protocol-btn\""));
 			assert.ok(html.includes("data-testid=\"hygiene-print-memo-btn\""));
@@ -344,9 +344,10 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				"Primary CTA button must use bg-[var(--primary)] or bg-teal-600",
 			);
 			assert.ok(
-				html.includes("Зафиксировать протокол гигиены"),
-				"Primary CTA must read 'Зафиксировать протокол гигиены'",
+				html.includes("Сохранить протокол"),
+				"Primary CTA must read 'Сохранить протокол'",
 			);
+			assert.equal(html.includes("Зафиксировать протокол"), false, "Must replace bureaucratic 'Зафиксировать'");
 			assert.equal(html.includes("✓ Зафиксировать"), false, "Must use vector Check icon instead of raw ✓ text glyph");
 
 			// Count occurrences of Primary CTA styling
@@ -448,9 +449,9 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				false,
 				"Copy button must not be wrapped inside hidden sm:inline-flex container",
 			);
-			assert.ok(footerHtml.includes("Копировать текст"), "Desktop copy label must be preserved");
-			assert.ok(footerHtml.includes(">Копировать<"), "Compact mobile copy label must render");
-			assert.ok(footerHtml.includes(">Печать А4<"), "Compact mobile print label must render");
+			assert.ok(footerHtml.includes("Копировать текст"), "Unified copy label must be preserved");
+			assert.ok(footerHtml.includes("Распечатать памятку"), "Unified print label must be preserved");
+			assert.equal(footerHtml.includes(">Печать А4<"), false, "Must unify mobile print label with desktop");
 
 			const printBtnTag = findButtonTags(footerHtml).find((tag) =>
 				tag.includes('data-testid="hygiene-print-memo-btn"'),

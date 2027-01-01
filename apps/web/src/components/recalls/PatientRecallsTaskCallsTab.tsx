@@ -87,11 +87,12 @@ export const PatientRecallsTaskCallsTab: React.FC<PatientRecallsTaskCallsTabProp
 				</div>
 			) : (
 				<div className="recall-task-calls-stream" role="feed" aria-label="Очередь сервисных звонков">
-					{visibleCandidates.map(({ candidate, taskType }) => (
+					{visibleCandidates.map(({ candidate, taskType }, idx) => (
 						<PatientRecallsTaskCallCard
 							key={candidate.id}
 							candidate={candidate}
 							taskType={taskType}
+							isPrimaryCard={idx === 0}
 							isScriptActive={activeTaskCallScriptType === taskType}
 							onToggleScript={() => onToggleTaskCallScriptType(activeTaskCallScriptType === taskType ? null : taskType)}
 							onWhatsApp={onWhatsApp}

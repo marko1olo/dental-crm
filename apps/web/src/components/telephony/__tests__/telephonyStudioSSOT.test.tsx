@@ -30,8 +30,9 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
 		assert.ok(html.includes('data-testid="telephony-studio-modal-root"'));
-		assert.ok(html.includes("Телефония и журнал звонков"));
-		assert.ok(html.includes("Линия 1: нет связи с АТС") || html.includes("АТС подключена"));
+		assert.ok(html.includes("Журнал звонков"));
+		assert.ok(html.includes("АТС не подключена") || html.includes("АТС подключена"));
+		assert.equal(html.includes("онлайн — АТС подключена"), false, "Must NOT fabricate online ATS status from local WS");
 		assert.equal(html.includes("SIP АТС подключена"), false);
 		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		assert.ok(html.includes('data-testid="telephony-search-input"'));

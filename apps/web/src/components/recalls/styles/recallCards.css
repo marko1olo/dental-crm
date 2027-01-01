@@ -54,7 +54,7 @@
 .recall-patient-card__details {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 4px 12px;
 	flex-wrap: wrap;
 	font-size: 0.875rem;
 	line-height: 1.4;
@@ -65,14 +65,22 @@
 .recall-patient-card__no-phone { color: var(--muted); font-style: italic; }
 .recall-patient-card__doctor { color: var(--rm-text-muted); }
 
+.recall-patient-card__meta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+
 .recall-patient-card__phone {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
 	color: var(--primary-text);
 	text-decoration: none;
 	font-weight: 600;
-	min-height: 24px;
+	min-height: 36px;
+	padding-inline: 2px;
 }
 .recall-patient-card__phone:hover { text-decoration: underline; }
 
@@ -97,7 +105,11 @@
 		gap: 8px;
 		width: 100%;
 	}
-	.recall-patient-card__actions .recall-action-btn--book {
+	.recall-patient-card__phone {
+		min-height: 44px;
+		padding-inline: 4px;
+	}
+	.recall-patient-card__actions .recall-action-btn--book-slot {
 		grid-column: 1 / -1;
 		width: 100%;
 	}

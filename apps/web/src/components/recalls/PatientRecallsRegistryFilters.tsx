@@ -1,5 +1,5 @@
 import type React from "react";
-import { LayoutGrid, List, Search, X } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { DenteSelect } from "../ui/DenteSelect";
@@ -48,15 +48,11 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 					type="search"
 					leftIcon={<Search size={15} aria-hidden="true" />}
 					className="recall-search-input max-md:min-h-[44px] max-md:h-11"
-					placeholder="Поиск по пациенту, телефону или врачу..."
+					placeholder="Пациент, телефон или врач"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
+					onClear={searchQuery ? () => onSearchChange("") : undefined}
 				/>
-				{searchQuery && (
-					<DenteButton variant="ghost" size="sm" onClick={() => onSearchChange("")} className="dente-search-clear h-auto min-h-0 p-1" aria-label="Очистить поиск">
-						<X size={13} />
-					</DenteButton>
-				)}
 			</div>
 
 			<div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">

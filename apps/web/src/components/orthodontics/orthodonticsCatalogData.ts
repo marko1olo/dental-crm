@@ -49,9 +49,9 @@ export interface ApplianceDef {
 }
 
 export const APPLIANCES_CATALOG: ApplianceDef[] = [
-	{ id: "metal_self_ligating", category: "brackets", name: "Металлическая самолигирующая (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
-	{ id: "ceramic_aesthetic", category: "brackets", name: "Керамическая эстетическая (.022)", description: "Эстетические сапфирово-керамические самолигирующие замки" },
-	{ id: "damon_q2", category: "brackets", name: "Самолигирующая (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
+	{ id: "metal_self_ligating", category: "brackets", name: "Металлическая самолигирующая брекет-система (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
+	{ id: "ceramic_aesthetic", category: "brackets", name: "Керамическая эстетическая брекет-система (.022)", description: "Эстетические сапфирово-керамические самолигирующие замки" },
+	{ id: "damon_q2", category: "brackets", name: "Самолигирующая брекет-система (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
 	{ id: "damon_clear", category: "brackets", name: "Керамическая самолигирующая (.022, эстетическая)", description: "Эстетические сапфирово-керамические самолигирующие замки" },
 	{ id: "clarity_adv", category: "brackets", name: "Керамические эстетические брекеты", description: "Ультраэстетичные поликристаллические керамические брекеты" },
 	{ id: "incognito", category: "brackets", name: "Лингвальная брекет-система", description: "Индивидуализированная невидимая язычная система" },
@@ -104,13 +104,13 @@ export interface ArchwireSectionDef {
 }
 
 export const ARCHWIRE_SECTIONS_SSOT: ArchwireSectionDef[] = [
-	{ section: "0.012", shape: "round", dimensionRu: "0.012 круг", clinicalStageRu: "Раннее нивелирование" },
-	{ section: "0.014", shape: "round", dimensionRu: "0.014 круг", clinicalStageRu: "Нивелирование скученности" },
-	{ section: "0.016", shape: "round", dimensionRu: "0.016 круг", clinicalStageRu: "Завершение 1 этапа" },
-	{ section: "0.018", shape: "round", dimensionRu: "0.018 круг", clinicalStageRu: "Подготовка к прямоугольным" },
-	{ section: "16x22", shape: "rectangular", dimensionRu: "16×22 прям.", clinicalStageRu: "Ранний контроль торка" },
-	{ section: "17x25", shape: "rectangular", dimensionRu: "17×25 прям.", clinicalStageRu: "Рабочий контроль торка" },
-	{ section: "19x25", shape: "rectangular", dimensionRu: "19×25 прям.", clinicalStageRu: "Жесткий паз .022" },
+	{ section: "0.012", shape: "round", dimensionRu: '0.012" (круглая)', clinicalStageRu: "Раннее нивелирование" },
+	{ section: "0.014", shape: "round", dimensionRu: '0.014" (круглая)', clinicalStageRu: "Нивелирование скученности" },
+	{ section: "0.016", shape: "round", dimensionRu: '0.016" (круглая)', clinicalStageRu: "Завершение 1 этапа" },
+	{ section: "0.018", shape: "round", dimensionRu: '0.018" (круглая)', clinicalStageRu: "Подготовка к прямоугольным" },
+	{ section: "16x22", shape: "rectangular", dimensionRu: "16×22 (прямоуг.)", clinicalStageRu: "Ранний контроль торка" },
+	{ section: "17x25", shape: "rectangular", dimensionRu: "17×25 (прямоуг.)", clinicalStageRu: "Рабочий контроль торка" },
+	{ section: "19x25", shape: "rectangular", dimensionRu: "19×25 (прямоуг.)", clinicalStageRu: "Жесткий паз .022" },
 ];
 
 export type ElasticClass = "class_2" | "class_3" | "oblique" | "triangular" | "box";
@@ -315,7 +315,7 @@ export function createDefaultOrthoProtocolState(): OrthoProtocolState {
 	return {
 		applianceCategory: "brackets",
 		applianceId: "damon_q2",
-		applianceName: "Самолигирующая (.022)",
+		applianceName: "Самолигирующая брекет-система (.022)",
 		angleClass: "class_1",
 		verticalBite: "normal",
 		currentMonth: 0,

@@ -51,11 +51,10 @@
 .recall-preset-label-full { display: inline; }
 
 @media (max-width: 768px) {
-	.recall-preset-label-full { display: none; }
-	.recall-preset-label-short { display: inline; }
 	.recall-solo-presets {
-		padding: 6px 12px;
-		gap: 8px;
+		padding: 6px 12px 6px 12px;
+		padding-inline-end: 16px;
+		gap: 6px;
 		overflow-x: auto;
 		flex-wrap: nowrap;
 		justify-content: flex-start;
@@ -64,10 +63,14 @@
 	.recall-preset-btn {
 		min-height: 44px;
 		height: 44px;
-		padding: 6px 12px;
-		font-size: 0.8125rem;
+		padding: 6px 10px;
+		font-size: 0.75rem;
+		gap: 4px;
 		flex-shrink: 0;
 		white-space: nowrap;
 		scroll-snap-align: start;
+	}
+	.recall-preset-btn > span:first-child:has(svg) {
+		display: none;
 	}
 }

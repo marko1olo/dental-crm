@@ -190,6 +190,11 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
+@media (max-width: 639px) {
+	.ortho-tabs-scroll {
+		display: none;
+	}
+}
 .ortho-tabs-scroll::-webkit-scrollbar {
 	display: none;
 }

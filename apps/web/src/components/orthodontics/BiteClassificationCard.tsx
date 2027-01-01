@@ -197,7 +197,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 							<span className="text-[10px] font-mono opacity-80">(ANB {validAnbDeg}°)</span>
 						</>
 					) : (
-						<span>ТРГ не заполнена</span>
+						<span>Нет расчёта ТРГ</span>
 					)}
 				</div>
 			</div>

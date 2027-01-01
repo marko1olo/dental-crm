@@ -164,7 +164,7 @@ export interface DialpadKeyDef {
 }
 
 export const TELEPHONY_FILTER_TABS = [
-	{ id: "all", label: "Все звонки" },
+	{ id: "all", label: "Все" },
 	{ id: "missed", label: "Пропущенные" },
 	{ id: "recorded", label: "С записью" },
 ] as const;

@@ -38,15 +38,14 @@ export const RecallCycleSegmentedBar: React.FC<RecallCycleSegmentedBarProps> = (
 						variant="secondary"
 						size="lg"
 						data-testid={p.testId}
-						leftIcon={Icon ? <Icon size={16} /> : undefined}
-						className={`recall-preset-btn ${isActive ? "active" : ""}`}
+						leftIcon={Icon ? <Icon size={15} /> : undefined}
+						className={`recall-preset-btn shrink-0 whitespace-nowrap ${isActive ? "active" : ""}`}
 						onClick={() => handleClick(p.id)}
 						title={p.title}
 					>
-						<span className="recall-preset-label-full">{p.labelFull}</span>
-						<span className="recall-preset-label-short">{p.labelShort}</span>{" "}
-						{typeof count === "number" && (
-							<span className="recall-chip-badge">{count}</span>
+						<span>{p.labelShort}</span>
+						{typeof count === "number" && count > 0 && (
+							<span className="recall-chip-badge ml-1.5">{count}</span>
 						)}
 					</DenteButton>
 				);

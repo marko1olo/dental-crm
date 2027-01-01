@@ -34,7 +34,7 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 				data-testid="status-filter-all"
 			>
 				<span>Все</span>{" "}
-				{typeof statusCounts?.all === "number" && (
+				{typeof statusCounts?.all === "number" && statusCounts.all > 0 && (
 					<span className="recall-chip-badge">{statusCounts.all}</span>
 				)}
 			</DenteButton>
@@ -48,7 +48,7 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 				data-testid="status-filter-due-now"
 			>
 				<span>Пора пригласить</span>{" "}
-				{typeof statusCounts?.due_now === "number" && (
+				{typeof statusCounts?.due_now === "number" && statusCounts.due_now > 0 && (
 					<span className="recall-chip-badge">{statusCounts.due_now}</span>
 				)}
 			</DenteButton>
@@ -62,7 +62,7 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 				data-testid="status-filter-invited"
 			>
 				<span>Приглашение отправлено</span>{" "}
-				{typeof statusCounts?.invited === "number" && (
+				{typeof statusCounts?.invited === "number" && statusCounts.invited > 0 && (
 					<span className="recall-chip-badge">{statusCounts.invited}</span>
 				)}
 			</DenteButton>
@@ -76,7 +76,7 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 				data-testid="status-filter-scheduled"
 			>
 				<span>Записан на приём</span>{" "}
-				{typeof statusCounts?.scheduled === "number" && (
+				{typeof statusCounts?.scheduled === "number" && statusCounts.scheduled > 0 && (
 					<span className="recall-chip-badge">{statusCounts.scheduled}</span>
 				)}
 			</DenteButton>
@@ -90,7 +90,7 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 				data-testid="status-filter-completed"
 			>
 				<span>Пришёл на осмотр</span>{" "}
-				{typeof statusCounts?.completed === "number" && (
+				{typeof statusCounts?.completed === "number" && statusCounts.completed > 0 && (
 					<span className="recall-chip-badge">{statusCounts.completed}</span>
 				)}
 			</DenteButton>

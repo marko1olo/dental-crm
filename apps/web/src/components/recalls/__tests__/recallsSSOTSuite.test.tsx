@@ -162,7 +162,7 @@ describe("Recall Studio SSOT Master Suite", () => {
 		assert.ok(html.includes("dente-segmented-bar"), "Missing segmented control");
 
 		// Проверка текста шапки без советского бюрократического канцелярита
-		assert.ok(html.includes("Плановые профосмотры и профгигиена"));
+		assert.ok(html.includes("Профосмотры и гигиена"));
 	});
 
 	it("6. Verifies modal respects isOpen=false with clean unmount", () => {

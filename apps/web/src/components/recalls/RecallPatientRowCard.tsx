@@ -13,6 +13,7 @@ import { RecallPatientRowCardActions } from "./RecallPatientRowCardActions";
 
 export interface RecallPatientRowCardProps {
 	readonly candidate: PatientRecallRecord;
+	readonly isPrimaryCard?: boolean | undefined;
 	readonly isScriptActive?: boolean | undefined;
 	readonly onBook: (candidate: PatientRecallRecord) => void;
 	readonly onToggleScript: (candidate: PatientRecallRecord) => void;
@@ -27,6 +28,7 @@ export interface RecallPatientRowCardProps {
 
 export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 	candidate,
+	isPrimaryCard = false,
 	isScriptActive = false,
 	onBook,
 	onToggleScript,
@@ -70,17 +72,13 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 					<span className="recall-patient-card__procedure">
 						{recommendedProcedure}
 					</span>
-					<span className="recall-patient-card__divider" aria-hidden="true">•</span>
 					<span className="recall-patient-card__last-visit">
 						Прошлый визит: {formatVisitDate(candidate.lastVisitDate, clinicTimezone)}
 					</span>
 					{candidate.attendingDoctorName && (
-						<>
-							<span className="recall-patient-card__divider" aria-hidden="true">•</span>
-							<span className="recall-patient-card__doctor">
-								Врач: {candidate.attendingDoctorName}
-							</span>
-						</>
+						<span className="recall-patient-card__doctor">
+							Врач: {candidate.attendingDoctorName}
+						</span>
 					)}
 				</div>
 
@@ -88,15 +86,15 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 					{telHref ? (
 						<a
 							href={telHref}
-							className="recall-patient-card__phone inline-flex items-center gap-1 min-h-[28px] max-md:min-h-[44px]"
+							className="recall-patient-card__phone"
 							title="Позвонить пациенту"
 						>
-							<Phone size={13} />
+							<Phone size={14} className="shrink-0" aria-hidden="true" />
 							<span>{formatPhoneDisplay(candidate.phone)}</span>
 						</a>
 					) : candidate.phone?.trim() ? (
-						<span className="recall-patient-card__phone inline-flex items-center gap-1 min-h-[28px] max-md:min-h-[44px]">
-							<Phone size={13} />
+						<span className="recall-patient-card__phone">
+							<Phone size={14} className="shrink-0" aria-hidden="true" />
 							<span>{formatPhoneDisplay(candidate.phone)}</span>
 						</span>
 					) : (
@@ -110,6 +108,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 
 			<RecallPatientRowCardActions
 				candidate={candidate}
+				isPrimaryCard={isPrimaryCard}
 				isScriptActive={isScriptActive}
 				onBook={onBook}
 				onToggleScript={onToggleScript}

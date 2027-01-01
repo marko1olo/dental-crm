@@ -1,5 +1,5 @@
 import type React from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { CLINICAL_TASK_CALLS_CATALOG, type ClinicalTaskCallType } from "@dental/shared";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -36,15 +36,11 @@ export const PatientRecallsTaskCallsToolbar: React.FC<PatientRecallsTaskCallsToo
 						type="search"
 						leftIcon={<Search size={15} aria-hidden="true" />}
 						className="recall-search-input max-md:min-h-[44px] max-md:h-11"
-						placeholder="Поиск по пациенту, телефону или врачу..."
+						placeholder="Пациент, телефон или врач"
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}
+						onClear={searchQuery ? () => onSearchQueryChange("") : undefined}
 					/>
-					{searchQuery && (
-						<DenteButton variant="ghost" size="sm" onClick={() => onSearchQueryChange("")} className="dente-search-clear h-auto min-h-0 p-1" aria-label="Очистить поиск">
-							<X size={13} />
-						</DenteButton>
-					)}
 				</div>
 
 				{activeTaskCallScriptType && (
@@ -63,7 +59,9 @@ export const PatientRecallsTaskCallsToolbar: React.FC<PatientRecallsTaskCallsToo
 					onClick={() => onSelectTaskCallType("all")}
 				>
 					<span>Все задачи</span>{" "}
-					<span className="recall-chip-badge">{taskCallCandidates.length}</span>
+					{taskCallCandidates.length > 0 && (
+						<span className="recall-chip-badge">{taskCallCandidates.length}</span>
+					)}
 				</DenteButton>
 
 				{CLINICAL_TASK_CALLS_CATALOG.map((cat) => {

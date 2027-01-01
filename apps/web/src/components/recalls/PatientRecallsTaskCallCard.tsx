@@ -8,6 +8,7 @@ import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEn
 export interface PatientRecallsTaskCallCardProps {
 	readonly candidate: PatientRecallRecord;
 	readonly taskType: ClinicalTaskCallType;
+	readonly isPrimaryCard?: boolean | undefined;
 	readonly isScriptActive: boolean;
 	readonly initialMenuOpen?: boolean | undefined;
 	readonly onToggleScript: () => void;
@@ -20,6 +21,7 @@ export interface PatientRecallsTaskCallCardProps {
 export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProps> = ({
 	candidate,
 	taskType,
+	isPrimaryCard = false,
 	isScriptActive,
 	initialMenuOpen = false,
 	onToggleScript,
@@ -74,20 +76,24 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 					)}
 				</div>
 				<div className="recall-task-call-card__meta-row">
-					{candidate.attendingDoctorName && (
-						<span>Врач: <strong>{candidate.attendingDoctorName}</strong> • </span>
-					)}
-					<span>Последний визит: {candidate.lastVisitDate}</span>
-					{candidate.clinicalNotes && <span> • {candidate.clinicalNotes}</span>}
+					{[
+						candidate.attendingDoctorName ? `Врач: ${candidate.attendingDoctorName}` : "",
+						candidate.lastVisitDate ? `Последний визит: ${candidate.lastVisitDate}` : "",
+						candidate.clinicalNotes ? candidate.clinicalNotes.trim() : "",
+					].filter(Boolean).join(" • ")}
 				</div>
 			</div>
 
 			<div className="recall-task-call-card__actions flex items-center gap-2 relative">
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant={isPrimaryCard ? "primary" : "secondary"}
 					size="sm"
-					className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5"
+					className={
+						isPrimaryCard
+							? "px-3.5 min-h-[44px] sm:min-h-[36px] sm:h-9 font-semibold"
+							: "recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5"
+					}
 					onClick={() => onBook(candidate)}
 					data-testid={`btn-call-book-${candidate.id}`}
 					title="Записать на приём"

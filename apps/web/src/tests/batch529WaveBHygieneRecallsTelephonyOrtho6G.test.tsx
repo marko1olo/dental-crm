@@ -5,12 +5,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HygieneStudioModal } from "../components/hygiene/HygieneStudioModal";
 import { HygieneStudioOhisSection } from "../components/hygiene/HygieneStudioOhisSection";
 import { HygieneStudioProtocolSection } from "../components/hygiene/HygieneStudioProtocolSection";
+import { HygieneStudioFooter } from "../components/hygiene/HygieneStudioFooter";
 import {
 	CLEANING_PROTOCOLS,
 	UNMEASURED_OHI_S_STATE,
+	commitHygieneVisitProtocol,
 	computeMeasuredOhiSOrNull,
 	createIdealOhiSTeethScores,
 } from "../components/hygiene/hygieneCatalogData";
+import { onClinicEvent } from "../lib/clinicEventBus";
+import { findButtonTags } from "./helpers/htmlButtonAssertions.js";
 import { PatientRecallsHubModal } from "../components/recalls/PatientRecallsHubModal";
 import { formatHumanRecallBadge } from "../components/recalls/recallHumanBadge";
 import { RECALL_CYCLE_PRESETS } from "../components/recalls/recallsCatalogData";
@@ -28,7 +32,7 @@ import { setRuntimeDemoMode } from "../lib/demoMode";
 import { documentLabels, staffRoleLabels } from "../workspaceUiLabels";
 
 describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
-	it("1. HygieneStudioModal: unmeasured OHI-S shows 'Не измерено' without false green 'Норма (0.0)', hides 52-button matrix by default, removes '100% автономия' and copy-pasted A16.07.051", () => {
+	it("1. HygieneStudioModal: unmeasured OHI-S, null default protocol (no preselected 5 500 ₽), no duplicate Норма, unified 2-button mobile secondary row, no '100% автономия' or A16.07.051 copy-paste", () => {
 		const modalHtml = renderToStaticMarkup(
 			<HygieneStudioModal isOpen={true} onClose={() => {}} patientName="Иванова Мария" />,
 		);
@@ -36,6 +40,49 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(modalHtml.includes("Не измерено"), "Unmeasured OHI-S must render calm 'Не измерено'");
 		assert.equal(modalHtml.includes("✓ Норма (0.0)"), false, "Must NOT render contradictory green ✓ Норма (0.0) when unmeasured");
 		assert.ok(modalHtml.includes("Отметить норму"), "Must show neutral action 'Отметить норму'");
+		assert.equal(modalHtml.includes("Норма (0,0)"), false, "Must NOT duplicate 'Норма (0,0)' preset chip alongside 'Отметить норму'");
+		assert.equal(modalHtml.includes("hygiene-preset-ideal"), false, "Ideal preset chip must be removed to avoid duplicate norm buttons");
+		assert.equal(modalHtml.includes("ring-2 ring-[var(--primary)]"), false, "Must NOT pre-highlight 5 500 ₽ protocol card before doctor selects");
+		assert.equal(modalHtml.includes("Материалы по протоколу"), false, "Materials summary stays hidden until doctor selects a procedure");
+		assert.equal(modalHtml.includes("Зафиксировать"), false, "Must replace bureaucratic 'Зафиксировать' with 'Сохранить протокол'");
+		assert.equal(modalHtml.includes("Пакетное списание"), false, "Must replace bureaucratic 'Пакетное списание'");
+		assert.ok(modalHtml.includes("Сохранить протокол"));
+		assert.ok(modalHtml.includes("Распечатать памятку"));
+		assert.ok(modalHtml.includes("Копировать текст"));
+		const footerHtml = renderToStaticMarkup(
+			<HygieneStudioFooter
+				onClose={() => {}}
+				handlePrint={() => {}}
+				handleCopyMemo={() => {}}
+				handleCommit={() => {}}
+				isSubmitting={false}
+			/>,
+		);
+		const footerButtons = findButtonTags(footerHtml);
+		assert.equal(footerButtons.length, 4, "Footer renders 2 shared secondary + desktop-only Cancel + 1 primary CTA");
+		assert.equal((footerHtml.match(/>Отмена</g) ?? []).length, 1, "Cancel must NOT be duplicated for mobile");
+		const cancelIdx = footerHtml.indexOf(">Отмена<");
+		const cancelWrapperIdx = footerHtml.lastIndexOf("<div", cancelIdx);
+		assert.ok(cancelWrapperIdx >= 0, "Cancel button must live inside responsive wrapper");
+		assert.ok(
+			footerHtml.slice(cancelWrapperIdx, cancelIdx).includes("hidden sm:inline-flex"),
+			"Cancel button must stay hidden on mobile because top [X] closes the sheet",
+		);
+		const invoiceEvents: unknown[] = [];
+		const unsubInv = onClinicEvent("billing:add-services-to-invoice", (detail) => invoiceEvents.push(detail));
+		const soapEvents: unknown[] = [];
+		const unsubSoap = onClinicEvent("soap:apply-protocol", (detail) => soapEvents.push(detail));
+		try {
+			void commitHygieneVisitProtocol({
+				ohiS: UNMEASURED_OHI_S_STATE,
+				protocol: null,
+			});
+			assert.equal(invoiceEvents.length, 0, "Unselected protocol (null) must NOT silently charge 5 500 ₽ service");
+			assert.equal(soapEvents.length, 1, "SOAP note must still be saved when protocol is unselected");
+		} finally {
+			unsubInv();
+			unsubSoap();
+		}
 		assert.equal(
 			modalHtml.includes('data-testid="hygiene-ohis-tooth-matrix"'),
 			false,
@@ -43,10 +90,10 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		);
 		assert.ok(modalHtml.includes('data-testid="hygiene-toggle-tooth-matrix-btn"'), "Must provide expand toggle for tooth matrix");
 		assert.equal(modalHtml.includes("100% автономия"), false, "Must purge internal dev jargon '100% автономия'");
-		assert.ok(modalHtml.includes("Спишутся при сохранении"), "Must explain consumable deduction in plain Russian");
 		assert.equal(modalHtml.includes("A16.07.051"), false, "Must not show copy-pasted service code A16.07.051 on protocol cards");
 		assert.equal(modalHtml.includes("Удовл."), false, "Must not truncate 'Удовлетворительно'");
-		assert.ok(modalHtml.includes("Удовлетворительно (1,8)"), "Must display full Russian label with decimal comma");
+		assert.ok(modalHtml.includes("Хорошая") && modalHtml.includes("Средняя") && modalHtml.includes("Плохая"), "Must show concise single-line OHI-S levels");
+		assert.equal(modalHtml.includes("Удовлетворительно (1,8)"), false, "Must not show hardcoded point estimate (1,8) on preset chip");
 		assert.equal(modalHtml.includes("✓ Зафиксировать"), false, "Primary CTA must not duplicate check glyph as text");
 
 		const measuredIdeal = computeMeasuredOhiSOrNull(createIdealOhiSTeethScores());
@@ -70,6 +117,15 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		);
 		assert.equal(unmeasuredSectionHtml.includes("bg-[var(--ok-bg)]"), false, "Unmeasured button must not wear green success badge styling");
 
+		const nullProtocolHtml = renderToStaticMarkup(
+			<HygieneStudioProtocolSection
+				selectedProtocol={null}
+				setSelectedProtocol={() => {}}
+			/>,
+		);
+		assert.equal(nullProtocolHtml.includes("ring-2 ring-[var(--primary)]"), false, "Unselected state must not highlight any procedure");
+		assert.equal(nullProtocolHtml.includes("Материалы по протоколу"), false);
+
 		const protocolHtml = renderToStaticMarkup(
 			<HygieneStudioProtocolSection
 				selectedProtocol={CLEANING_PROTOCOLS[0]}
@@ -78,10 +134,12 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		);
 		assert.equal(protocolHtml.includes("Код: A16.07.051"), false);
 		assert.equal(protocolHtml.includes("100% автономия"), false);
+		assert.ok(protocolHtml.includes("Материалы по протоколу"), "Selected protocol displays consumables");
+		assert.ok(protocolHtml.includes("Спишутся при сохранении"));
 		assert.ok(protocolHtml.includes("расходник"), "Protocol card must show consumables count instead of repeated code");
 	});
 
-	it("2. PatientRecallsHubModal: mobile filters collapsed behind 'Фильтры', proper ё in 'Срок подошёл', readable preset periods without (6м)/(1г)/(1м)/(3м)", () => {
+	it("2. PatientRecallsHubModal: non-collapsed 'Все срочные', no zero badges, no ellipsis, no dangling bullet, solid Primary CTA on first card, unified tabs & ё", () => {
 		const dueBadge = formatHumanRecallBadge({
 			urgencyStatus: "due_now",
 			daysOverdue: 0,
@@ -98,6 +156,7 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 
 		for (const preset of RECALL_CYCLE_PRESETS) {
 			assert.equal(/\(\d+[мг]\)/.test(preset.labelShort), false, `Abbreviation stuck without space in ${preset.labelShort}`);
+			assert.equal(preset.labelFull, preset.labelShort, `Preset ${preset.id} must use unified single label`);
 		}
 
 		const recallHtml = renderToStaticMarkup(
@@ -127,31 +186,45 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(recallHtml.includes('data-testid="recalls-mobile-filters-toggle"'), "Mobile must render collapsible Filters button");
 		assert.ok(recallHtml.includes("Фильтры"), "Mobile button must be labeled 'Фильтры'");
 		assert.ok(recallHtml.includes("Срок подошёл"), "Badge must spell 'Срок подошёл' with ё");
-		assert.equal(recallHtml.includes("Плановые осмотры, профессиональная гигиена и контроль лечения"), false, "Subtitle must not duplicate title");
+		assert.ok(recallHtml.includes("Профосмотры и гигиена"));
+		assert.ok(recallHtml.includes("Очередь звонков"));
+		assert.ok(recallHtml.includes("Список обзвона"));
+		assert.equal(recallHtml.includes("recall-tab-label-short"), false, "Must unify desktop and mobile tab labels");
+		assert.equal(recallHtml.includes("recall-preset-label-short"), false, "Must not render duplicate responsive preset spans");
+		assert.equal(recallHtml.includes("recall-patient-card__divider"), false, "Must not render dangling bullet divider spans");
+		assert.equal(recallHtml.includes("..."), false, "Must not leak ellipsis in placeholders/labels");
+		assert.equal(recallHtml.includes(">0<"), false, "Must hide zero count badges on filter chips");
+		assert.ok(recallHtml.includes("bg-[var(--primary)]"), "First card must render solid Primary CTA");
 		assert.equal(recallHtml.includes("(6м)"), false);
 		assert.equal(recallHtml.includes("(1г)"), false);
 		assert.equal(recallHtml.includes("(1м)"), false);
 		assert.equal(recallHtml.includes("(3м)"), false);
 	});
 
-	it("3. TelephonyStudioModal: real 'Позвонить' button, full-width phone input without truncated +7 placeholder, no hanging note save CTA on empty journal, honest 'Звонков пока нет'", () => {
+	it("3. TelephonyStudioModal: honest ATS status (no fake online from WS), no contradictory empty details, real 'Позвонить' + mobile Primary CTA, label + clean placeholder, no ellipsis", () => {
 		setRuntimeDemoMode(false);
 		const emptyHtml = renderToStaticMarkup(
 			<TelephonyStudioModal isOpen={true} onClose={() => {}} />,
 		);
 
 		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-call-btn"'), "Dialpad must expose real call button");
+		assert.ok(emptyHtml.includes('data-testid="telephony-mobile-primary-call-btn"'), "Mobile must render solid Primary CTA Позвонить");
 		assert.ok(emptyHtml.includes("Позвонить"), "Call button must read Позвонить");
+		assert.ok(emptyHtml.includes("АТС не подключена"), "Must NOT lie about ATS connected when only local WS exists");
+		assert.equal(emptyHtml.includes("онлайн — АТС подключена"), false);
 		assert.equal(emptyHtml.includes("Сохранить заметку звонка"), false, "Must NOT display hanging note save CTA when journal is empty");
-		assert.equal(emptyHtml.includes("Журнал звонков пуст"), false, "Must replace stiff copy with 'Звонков пока нет'");
-		assert.ok(emptyHtml.includes("Звонков пока нет"), "Empty journal must read 'Звонков пока нет'");
+		assert.equal(emptyHtml.includes("Выберите звонок из списка для просмотра деталей"), false, "Must NOT contradict empty journal with select-call box");
+		assert.ok(emptyHtml.includes("Пока нет звонков"), "Empty journal must read 'Пока нет звонков'");
 		assert.equal(emptyHtml.includes("Например: +7 999 123-45-67"), false, "Must not use truncated +7 placeholder");
-		assert.ok(emptyHtml.includes("Введите номер телефона"), "Dialpad input must use clear unclipped placeholder");
-		assert.equal(emptyHtml.includes("вкладку «Набор»"), false, "Must not tell desktop users to switch to non-existent 'Набор' tab");
+		assert.ok(emptyHtml.includes("Номер телефона"), "Dialpad input must use clean neutral placeholder");
+		assert.ok(emptyHtml.includes(">Телефон<"), "Dialpad input must have explicit label");
+		assert.ok(emptyHtml.includes("Поиск по номеру или имени"), "Search placeholder must avoid ФИО and ellipsis");
+		assert.equal(emptyHtml.includes("Поиск по номеру или ФИО..."), false);
 		assert.ok(emptyHtml.includes('role="tablist"'), "Journal filters must render as segmented tablist");
+		assert.ok(emptyHtml.includes("grid-cols-3"), "Journal filter tabs must use even 3-column grid so 'С записью' has proper right inset");
 	});
 
-	it("4. OrthodonticsStudioModal: 'Динамика' instead of 'Таймлапс', mobile DenteSelect prevents 'Биометрия' clipping, no duplicate footer status", () => {
+	it("4. OrthodonticsStudioModal: 'Динамика', mobile status parity 'Нет расчёта ТРГ', gender-agreed appliance name, clean arch labels without (ВЧ)/(НЧ), no duplicate footer status", () => {
 		const orthoHtml = renderToStaticMarkup(
 			<OrthodonticsStudioModal isOpen={true} onClose={() => {}} patientId="demo-patient" />,
 		);
@@ -159,10 +232,17 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(orthoHtml.includes('data-testid="ortho-mobile-tab-select"'), "Mobile must render compact DenteSelect tab picker");
 		assert.ok(orthoHtml.includes("Динамика"), "Must use Russian term 'Динамика'");
 		assert.equal(orthoHtml.includes("Таймлапс"), false, "Must remove anglicism 'Таймлапс' from studio modal");
+		assert.ok(orthoHtml.includes("Нет расчёта ТРГ"), "Must show clinical TRG status on both desktop and mobile");
+		assert.equal(orthoHtml.includes("ТРГ не заполнена"), false);
+		assert.ok(orthoHtml.includes("Перенести на нижнюю челюсть"), "Copy upper archwire button must use full Russian phrasing");
+		assert.equal(orthoHtml.includes("Скопировать на НЧ"), false);
+		assert.equal(orthoHtml.includes("0.014 круг"), false);
+		assert.ok(orthoHtml.includes("0.014&quot; (круглая)") || orthoHtml.includes('0.014" (круглая)'));
+		assert.ok(orthoHtml.includes("Самолигирующая брекет-система (.022)"));
 		const footerChunk = orthoHtml.split('<footer class="ortho-footer">')[1] ?? "";
 		assert.ok(footerChunk.length > 0, "Orthodontics footer must render");
 		assert.equal(footerChunk.includes("Первичный этап"), false, "Footer must not duplicate 'Первичный этап' from header");
-		assert.ok(footerChunk.includes("Дуги: ВЧ"), "Footer must show concise archwire summary instead of duplicated stage");
+		assert.ok(footerChunk.includes("Дуги: верхняя"), "Footer must show concise archwire summary without ВЧ/НЧ noise");
 	});
 
 	it("5. Communications & Mobile Visit & Odontogram polish: 'Чат клиники', 'Шаблоны сообщений', hidden channel strip on empty dialogs, step-scoped dictation chips, single back button, h-9 apply button, 'Диагнозы и услуги'", () => {

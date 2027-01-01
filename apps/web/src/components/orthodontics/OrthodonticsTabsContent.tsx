@@ -407,7 +407,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							size="sm"
 							onClick={handleSyncUpperToLower}
 						>
-							Скопировать на НЧ
+							Перенести на нижнюю челюсть
 						</DenteButton>
 					)}
 				</div>
@@ -450,12 +450,6 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		<div className="ortho-content-body pb-4">
 			{activeTab === "brackets" && (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-					<div className="sm:hidden text-xs text-[var(--ink-muted)] px-1">
-						{[
-							protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
-							`визит через ${protocol.nextVisitWeeks} нед.`,
-						].join(" · ")}
-					</div>
 					<div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]">
 						<DenteSelect
 							label="Ортодонтический аппарат"
@@ -497,7 +491,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							onClick={() => setMobileActiveJaw("upper")}
 							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "upper" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
-							Верхняя (ВЧ)
+							Верхняя
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -508,11 +502,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							onClick={() => setMobileActiveJaw("lower")}
 							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "lower" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
-							Нижняя (НЧ)
+							Нижняя
 						</DenteButton>
 					</div>
-					{renderJawCard("Верхняя челюсть (ВЧ)", true)}
-					{renderJawCard("Нижняя челюсть (НЧ)", false)}
+					{renderJawCard("Верхняя челюсть", true)}
+					{renderJawCard("Нижняя челюсть", false)}
 
 					<div className="ortho-card">
 						<div className="flex items-end justify-between gap-2 flex-wrap">
@@ -1012,7 +1006,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 								<Layers className="w-3.5 h-3.5 text-[var(--primary-text)]" />
-								<span>Измерения верхней челюсти (ВЧ)</span>
+								<span>Измерения верхней челюсти</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1078,7 +1072,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="ortho-card">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 								<Layers className="w-3.5 h-3.5 text-[var(--primary-text)]" />
-								<span>Измерения нижней челюсти (НЧ) и трансверзали</span>
+								<span>Измерения нижней челюсти и трансверзали</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
@@ -1361,7 +1355,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
-									<span className="text-[10px] text-[var(--ink-muted)]">Верхняя челюсть (ВЧ):</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Верхняя челюсть:</span>
 									<div className="text-lg font-mono font-bold text-[var(--ink)]">
 										{snaginaUpperResult.discrepancyType === "insufficient_data" ? "—" : `${snaginaUpperResult.ratioPercent}%`}
 									</div>
@@ -1372,7 +1366,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
-									<span className="text-[10px] text-[var(--ink-muted)]">Нижняя челюсть (НЧ):</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Нижняя челюсть:</span>
 									<div className="text-lg font-mono font-bold text-[var(--ink)]">
 										{snaginaLowerResult.discrepancyType === "insufficient_data" ? "—" : `${snaginaLowerResult.ratioPercent}%`}
 									</div>
