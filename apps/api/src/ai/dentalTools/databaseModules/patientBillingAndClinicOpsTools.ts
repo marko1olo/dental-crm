@@ -8,12 +8,13 @@
 
 import { formatKopecksToRub, resolveValidIanaTimeZone } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { and, desc, eq, inArray, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
 	communicationTasks,
 	inventoryItems,
 	labOrders,
+	organizations,
 	patientInvoices,
 	patients,
 	payments,
@@ -250,11 +251,213 @@ export interface ClinicOpsSnapshotResult {
 	readonly message: string;
 }
 
+const ROLE_ALERT_ALIAS_MAP: Readonly<Record<string, string>> = {
+	call_center: "call_center_operator",
+	callcenter: "call_center_operator",
+	operator: "call_center_operator",
+	marketing: "marketer",
+	smm: "marketer",
+	financier: "accountant",
+	finance: "accountant",
+	bookkeeper: "accountant",
+	lab_technician: "dental_technician",
+	chief_doctor: "head_doctor",
+	director: "owner",
+};
+
+const SOLO_ALLOWED_ALERT_DOMAINS: readonly string[] = [
+	"unmatched_imaging",
+	"emr_savior",
+	"ztl_lookahead",
+	"sanpin_inventory",
+	"implant_osseointegration",
+	"post_op_care",
+	"patient_reply_urgent_pain",
+	"patient_reply_complaint",
+	"patient_reply_followup",
+	"patient_reply_opt_out",
+	"patient_reply_opt_out_review",
+	"duplicate_payment_conflict",
+];
+
+const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string[]>> = {
+	doctor: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"implant_osseointegration",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+	],
+	head_doctor: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"implant_osseointegration",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+		"duplicate_payment_conflict",
+		"refund_spike",
+		"no_show_spike",
+		"conversion_drop",
+		"lost_handoff_sla",
+	],
+	senior_admin: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+		"duplicate_payment_conflict",
+	],
+	administrator: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+		"duplicate_payment_conflict",
+	],
+	registrar: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+		"duplicate_payment_conflict",
+	],
+	assistant: [
+		"unmatched_imaging",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"implant_osseointegration",
+		"post_op_care",
+	],
+	senior_nurse: [
+		"unmatched_imaging",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"implant_osseointegration",
+		"post_op_care",
+	],
+	dental_technician: ["ztl_lookahead"],
+	curator: [
+		"emr_savior",
+		"ztl_lookahead",
+		"implant_osseointegration",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+	],
+	manager: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"duplicate_payment_conflict",
+		"refund_spike",
+		"no_show_spike",
+		"conversion_drop",
+		"lost_handoff_sla",
+		"nps_shield",
+		"weekly_retention",
+	],
+	accountant: ["emr_savior", "duplicate_payment_conflict", "refund_spike"],
+	marketer: [
+		"weekly_retention",
+		"nps_shield",
+		"conversion_drop",
+		"no_show_spike",
+		"lost_handoff_sla",
+	],
+	call_center_operator: [
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+	],
+	network_callcenter: [
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+	],
+	system_admin: ["backup_restore_drill", "fleet_health"],
+	admin: [
+		"unmatched_imaging",
+		"emr_savior",
+		"ztl_lookahead",
+		"sanpin_inventory",
+		"implant_osseointegration",
+		"post_op_care",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
+		"duplicate_payment_conflict",
+	],
+};
+
+function resolveAlertVisibilityPolicy(
+	rawRole: string,
+	soloMode: boolean,
+): { readonly allowedDomains: readonly string[]; readonly matchRoles: readonly string[] } | null {
+	const normalizedRaw = rawRole.trim().toLowerCase();
+	const canonicalRole = ROLE_ALERT_ALIAS_MAP[normalizedRaw] ?? normalizedRaw;
+	if (!canonicalRole) {
+		return { allowedDomains: [], matchRoles: [] };
+	}
+	if (soloMode) {
+		const matchRoles =
+			canonicalRole === "owner"
+				? ["doctor", "owner"]
+				: canonicalRole === "doctor"
+					? ["doctor"]
+					: [canonicalRole];
+		return { allowedDomains: SOLO_ALLOWED_ALERT_DOMAINS, matchRoles };
+	}
+	if (canonicalRole === "owner") {
+		return null;
+	}
+	const allowedDomains = ROLE_ALLOWED_ALERT_DOMAINS[canonicalRole] ?? [];
+	const roleSet = new Set<string>([canonicalRole]);
+	if (normalizedRaw !== canonicalRole) {
+		roleSet.add(normalizedRaw);
+	}
+	if (canonicalRole === "administrator") {
+		roleSet.add("registrar");
+	}
+	return { allowedDomains, matchRoles: Array.from(roleSet) };
+}
+
 export async function handleGetClinicOpsSnapshot(
 	args: GetClinicOpsSnapshotInput,
 	context: DentalToolContext,
 ): Promise<ClinicOpsSnapshotResult | ToolErrorOutcome> {
-	if (!effectiveUserRole(context)) {
+	const userRole = effectiveUserRole(context);
+	if (!userRole) {
 		return buildForbiddenOutcome("Роль сотрудника не определена. Авторизуйтесь для просмотра сводки клиники.");
 	}
 	const orgId = context.organizationId;
@@ -392,23 +595,53 @@ export async function handleGetClinicOpsSnapshot(
 
 			let activeAlerts: ClinicOpsSnapshotResult["activeAlerts"] = [];
 			if (enabled.has("alerts")) {
-				const rawAlerts = await tx
-					.select({
-						id: proactiveClinicalAlerts.id,
-						severity: proactiveClinicalAlerts.severity,
-						title: proactiveClinicalAlerts.title,
-						message: proactiveClinicalAlerts.message,
-					})
-					.from(proactiveClinicalAlerts)
-					.where(
-						and(
-							eq(proactiveClinicalAlerts.organizationId, orgId),
-							eq(proactiveClinicalAlerts.status, "active"),
-						),
-					)
-					.orderBy(desc(proactiveClinicalAlerts.createdAt))
-					.limit(limit);
-				activeAlerts = rawAlerts;
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				const soloMode = orgRow
+					? orgRow.clinicMode === "solo_doctor"
+					: context.clinicMode === "solo_doctor";
+				const visibility = resolveAlertVisibilityPolicy(userRole, soloMode);
+				if (visibility === null || visibility.allowedDomains.length > 0) {
+					const now = new Date();
+					const expiryCond = or(
+						isNull(proactiveClinicalAlerts.expiresAt),
+						gt(proactiveClinicalAlerts.expiresAt, now),
+					);
+					const alertConditions = [
+						eq(proactiveClinicalAlerts.organizationId, orgId),
+						eq(proactiveClinicalAlerts.status, "active"),
+					];
+					if (expiryCond) {
+						alertConditions.push(expiryCond);
+					}
+					if (visibility !== null) {
+						alertConditions.push(
+							inArray(proactiveClinicalAlerts.alertDomain, [...visibility.allowedDomains]),
+						);
+						const roleSqlValues = sql.join(
+							visibility.matchRoles.map((roleName) => sql`${roleName}`),
+							sql`, `,
+						);
+						alertConditions.push(
+							sql`CASE WHEN jsonb_typeof(${proactiveClinicalAlerts.payloadJson}->'targetRoles') = 'array' AND jsonb_array_length(${proactiveClinicalAlerts.payloadJson}->'targetRoles') > 0 THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${proactiveClinicalAlerts.payloadJson}->'targetRoles') AS target_role WHERE lower(target_role) IN (${roleSqlValues})) ELSE true END`,
+						);
+					}
+					const rawAlerts = await tx
+						.select({
+							id: proactiveClinicalAlerts.id,
+							severity: proactiveClinicalAlerts.severity,
+							title: proactiveClinicalAlerts.title,
+							message: proactiveClinicalAlerts.message,
+						})
+						.from(proactiveClinicalAlerts)
+						.where(and(...alertConditions))
+						.orderBy(desc(proactiveClinicalAlerts.createdAt))
+						.limit(limit);
+					activeAlerts = rawAlerts;
+				}
 			}
 
 			return {

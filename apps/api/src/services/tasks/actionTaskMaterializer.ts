@@ -86,7 +86,9 @@ const ACTIVE_LAB_ORDER_STATUSES = [
 ] as const;
 
 const KEYSET_BATCH_SIZE = 250;
+const UPSERT_BATCH_SIZE = 100;
 const EMR_DIARY_LOOKBACK_DAYS = 30;
+const UNBILLED_VISIT_LOOKBACK_DAYS = 30;
 const MS_PER_HOUR = 60 * 60_000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
 
@@ -132,48 +134,59 @@ interface TaskAlertRecord {
 	readonly expiresAt: Date;
 }
 
-async function upsertTaskAlertInTx(
+async function upsertTaskAlertsBatchInTx(
 	tx: TenantDb,
 	organizationId: string,
-	record: TaskAlertRecord,
+	records: readonly TaskAlertRecord[],
 	now: Date,
-): Promise<void> {
-	await tx
-		.insert(proactiveClinicalAlerts)
-		.values({
-			organizationId,
-			alertDomain: record.alertDomain,
-			dedupeKey: record.dedupeKey,
-			patientId: record.patientId && isValidUuid(record.patientId) ? record.patientId : null,
-			appointmentId:
-				record.appointmentId && isValidUuid(record.appointmentId)
-					? record.appointmentId
-					: null,
-			visitId: record.visitId && isValidUuid(record.visitId) ? record.visitId : null,
-			severity: record.severity,
-			title: record.title.slice(0, 300),
-			message: record.message.slice(0, 4000),
-			payloadJson: record.payloadJson,
-			status: "active",
-			expiresAt: record.expiresAt,
-			updatedAt: now,
-		})
-		.onConflictDoUpdate({
-			target: [
-				proactiveClinicalAlerts.organizationId,
-				proactiveClinicalAlerts.alertDomain,
-				proactiveClinicalAlerts.dedupeKey,
-			],
-			set: {
-				severity: record.severity,
-				title: record.title.slice(0, 300),
-				message: record.message.slice(0, 4000),
-				payloadJson: record.payloadJson,
-				status: sql`CASE WHEN ${proactiveClinicalAlerts.status} = 'resolved' THEN 'active' ELSE ${proactiveClinicalAlerts.status} END`,
-				expiresAt: record.expiresAt,
-				updatedAt: now,
-			},
-		});
+): Promise<number> {
+	if (records.length === 0) return 0;
+	const deduped = new Map<string, TaskAlertRecord>();
+	for (const record of records) {
+		deduped.set(`${record.alertDomain}\0${record.dedupeKey}`, record);
+	}
+	const rows = Array.from(deduped.values()).map((record) => ({
+		organizationId,
+		alertDomain: record.alertDomain,
+		dedupeKey: record.dedupeKey,
+		patientId: record.patientId && isValidUuid(record.patientId) ? record.patientId : null,
+		appointmentId:
+			record.appointmentId && isValidUuid(record.appointmentId)
+				? record.appointmentId
+				: null,
+		visitId: record.visitId && isValidUuid(record.visitId) ? record.visitId : null,
+		severity: record.severity,
+		title: record.title.slice(0, 300),
+		message: record.message.slice(0, 4000),
+		payloadJson: record.payloadJson,
+		status: "active" as const,
+		expiresAt: record.expiresAt,
+		updatedAt: now,
+	}));
+
+	for (let offset = 0; offset < rows.length; offset += UPSERT_BATCH_SIZE) {
+		const chunk = rows.slice(offset, offset + UPSERT_BATCH_SIZE);
+		await tx
+			.insert(proactiveClinicalAlerts)
+			.values(chunk)
+			.onConflictDoUpdate({
+				target: [
+					proactiveClinicalAlerts.organizationId,
+					proactiveClinicalAlerts.alertDomain,
+					proactiveClinicalAlerts.dedupeKey,
+				],
+				set: {
+					severity: sql`excluded.severity`,
+					title: sql`excluded.title`,
+					message: sql`excluded.message`,
+					payloadJson: sql`excluded.payload_json`,
+					status: sql`CASE WHEN ${proactiveClinicalAlerts.status} = 'resolved' THEN 'active' ELSE ${proactiveClinicalAlerts.status} END`,
+					expiresAt: sql`excluded.expires_at`,
+					updatedAt: sql`excluded.updated_at`,
+				},
+			});
+	}
+	return rows.length;
 }
 
 async function resolveMissingAlertsByPrefixInTx(
@@ -484,9 +497,11 @@ export async function materializeActionTasksInTx(
 				ne(imagingStudies.status, "failed"),
 			),
 		)
+		.orderBy(asc(imagingStudies.capturedAt), asc(imagingStudies.id))
 		.limit(maxPerDomain);
 
 	const activeImagingKeys = new Set<string>();
+	const imagingAlertRecords: TaskAlertRecord[] = [];
 	const imagingRoles = filterRolesForClinicMode(
 		["registrar", "senior_admin", "doctor"],
 		soloMode,
@@ -497,36 +512,32 @@ export async function materializeActionTasksInTx(
 		const label = study.dicomPatientName?.trim() || study.title;
 		const modalityLabel = study.modality?.trim() || study.kind.toUpperCase();
 		const toothPart = study.toothCode ? `, зуб ${study.toothCode}` : "";
-		await upsertTaskAlertInTx(
-			tx,
-			organizationId,
-			{
-				alertDomain: "unmatched_imaging",
-				dedupeKey,
-				patientId: null,
-				appointmentId: null,
-				visitId: null,
-				severity: study.bindingStatus === "pending_review" ? "warning" : "info",
-				title: "Снимок ждёт привязки к пациенту",
-				message: `Проверьте снимок (${modalityLabel}${toothPart}: ${label}) и выберите нужную карту пациента.`,
-				payloadJson: {
-					taskCode: "UNMATCHED_IMAGING" satisfies ActionTaskCode,
-					targetRoles: imagingRoles,
-					studyId: study.id,
-					modality: modalityLabel,
-					bindingStatus: study.bindingStatus,
-					bindingConfidence: study.bindingConfidence,
-					toothCode: study.toothCode,
-					capturedAt: study.capturedAt.toISOString(),
-					actionKind: "open_imaging_bind_drawer",
-					actionLabel: "Привязать к пациенту",
-					canCloseShiftWithoutBlocking: true,
-				},
-				expiresAt,
+		imagingAlertRecords.push({
+			alertDomain: "unmatched_imaging",
+			dedupeKey,
+			patientId: null,
+			appointmentId: null,
+			visitId: null,
+			severity: study.bindingStatus === "pending_review" ? "warning" : "info",
+			title: "Снимок ждёт привязки к пациенту",
+			message: `Проверьте снимок (${modalityLabel}${toothPart}: ${label}) и выберите нужную карту пациента.`,
+			payloadJson: {
+				taskCode: "UNMATCHED_IMAGING" satisfies ActionTaskCode,
+				targetRoles: imagingRoles,
+				studyId: study.id,
+				modality: modalityLabel,
+				bindingStatus: study.bindingStatus,
+				bindingConfidence: study.bindingConfidence,
+				toothCode: study.toothCode,
+				capturedAt: study.capturedAt.toISOString(),
+				actionKind: "open_imaging_bind_drawer",
+				actionLabel: "Привязать к пациенту",
+				canCloseShiftWithoutBlocking: true,
 			},
-			now,
-		);
+			expiresAt,
+		});
 	}
+	await upsertTaskAlertsBatchInTx(tx, organizationId, imagingAlertRecords, now);
 	let resolvedImaging = 0;
 	if (pendingStudies.length < maxPerDomain) {
 		resolvedImaging = await resolveMissingAlertsByPrefixInTx(
@@ -561,13 +572,14 @@ export async function materializeActionTasksInTx(
 		.where(
 			and(
 				eq(visits.organizationId, organizationId),
+				// PG18 visit_status enum contains strictly ["draft", "signed", "voided"].
 				eq(visits.status, "draft"),
 				gte(visits.createdAt, emrLookbackStartUtc),
 				lt(visits.createdAt, endUtc),
 				or(isNull(visits.doctorSummary), eq(visits.doctorSummary, "")),
 			),
 		)
-		.orderBy(asc(visits.createdAt))
+		.orderBy(asc(visits.createdAt), asc(visits.id))
 		.limit(maxPerDomain);
 
 	const draftVisitIds = draftVisits.map((v) => v.visitId);
@@ -597,9 +609,9 @@ export async function materializeActionTasksInTx(
 	}
 
 	const activeEmrKeys = new Set<string>();
+	const emrAlertRecords: TaskAlertRecord[] = [];
 	const emrCurrentRoles = filterRolesForClinicMode(["doctor"], soloMode);
 	const emrEscalatedRoles = filterRolesForClinicMode(["doctor", "head_doctor"], soloMode);
-	let emrUpserted = 0;
 	for (const v of draftVisits) {
 		if (filledDiarySet.has(v.visitId)) continue;
 		const dedupeKey = `emr_savior_${v.visitId}`;
@@ -608,42 +620,37 @@ export async function materializeActionTasksInTx(
 		const ageMs = Math.max(0, now.getTime() - v.createdAt.getTime());
 		const isOverdue24h = ageMs >= MS_PER_DAY;
 		const ageHours = Math.floor(ageMs / MS_PER_HOUR);
-		await upsertTaskAlertInTx(
-			tx,
-			organizationId,
-			{
-				alertDomain: "emr_savior",
-				dedupeKey,
+		emrAlertRecords.push({
+			alertDomain: "emr_savior",
+			dedupeKey,
+			patientId: v.patientId,
+			appointmentId: v.appointmentId,
+			visitId: v.visitId,
+			severity: isOverdue24h ? "critical" : "warning",
+			title: isOverdue24h
+				? "Просрочена медкарта приёма (>24 ч)"
+				: "Медкарта приёма не заполнена",
+			message: isOverdue24h
+				? `Дневник визита для ${patientLabel} не заполнен уже ${ageHours} ч.`
+				: `Заполните дневник визита для ${patientLabel}, чтобы завершить запись смены.`,
+			payloadJson: {
+				taskCode: "MISSING_EMR_DIARY" satisfies ActionTaskCode,
+				targetRoles: isOverdue24h ? emrEscalatedRoles : emrCurrentRoles,
+				assigneeUserId: v.doctorUserId ?? null,
+				visitId: v.visitId,
 				patientId: v.patientId,
 				appointmentId: v.appointmentId,
-				visitId: v.visitId,
-				severity: isOverdue24h ? "critical" : "warning",
-				title: isOverdue24h
-					? "Просрочена медкарта приёма (>24 ч)"
-					: "Медкарта приёма не заполнена",
-				message: isOverdue24h
-					? `Дневник визита для ${patientLabel} не заполнен уже ${ageHours} ч.`
-					: `Заполните дневник визита для ${patientLabel}, чтобы завершить запись смены.`,
-				payloadJson: {
-					taskCode: "MISSING_EMR_DIARY" satisfies ActionTaskCode,
-					targetRoles: isOverdue24h ? emrEscalatedRoles : emrCurrentRoles,
-					assigneeUserId: v.doctorUserId ?? null,
-					visitId: v.visitId,
-					patientId: v.patientId,
-					appointmentId: v.appointmentId,
-					escalationLevel: isOverdue24h ? "overdue_24h" : "shift_current",
-					visibilityPhase: isOverdue24h ? "escalated" : "realtime",
-					ageHours,
-					actionKind: "open_visit_diary",
-					actionLabel: "Заполнить дневник",
-					canCloseShiftWithoutBlocking: true,
-				},
-				expiresAt,
+				escalationLevel: isOverdue24h ? "overdue_24h" : "shift_current",
+				visibilityPhase: isOverdue24h ? "escalated" : "realtime",
+				ageHours,
+				actionKind: "open_visit_diary",
+				actionLabel: "Заполнить дневник",
+				canCloseShiftWithoutBlocking: true,
 			},
-			now,
-		);
-		emrUpserted += 1;
+			expiresAt,
+		});
 	}
+	const emrUpserted = await upsertTaskAlertsBatchInTx(tx, organizationId, emrAlertRecords, now);
 	let resolvedEmr = 0;
 	if (draftVisits.length < maxPerDomain) {
 		resolvedEmr = await resolveMissingAlertsByPrefixInTx(
@@ -662,6 +669,9 @@ export async function materializeActionTasksInTx(
 	}
 
 	// ─── 3. UNBILLED_COMPLETED_VISIT ─────────────────────────────────────────
+	const unbilledLookbackStartUtc = new Date(
+		startUtc.getTime() - UNBILLED_VISIT_LOOKBACK_DAYS * MS_PER_DAY,
+	);
 	const completedAppts = await tx
 		.select({
 			appointmentId: appointments.id,
@@ -679,14 +689,15 @@ export async function materializeActionTasksInTx(
 			and(
 				eq(appointments.organizationId, organizationId),
 				eq(appointments.status, "completed"),
-				gte(appointments.startsAt, startUtc),
+				gte(appointments.startsAt, unbilledLookbackStartUtc),
 				lt(appointments.startsAt, endUtc),
 			),
 		)
+		.orderBy(asc(appointments.startsAt), asc(appointments.id))
 		.limit(maxPerDomain);
 
 	const completedApptIds = completedAppts.map((a) => a.appointmentId);
-	const visitByApptId = new Map<string, string>();
+	const visitsByApptId = new Map<string, string[]>();
 	const apptVisitIds: string[] = [];
 	if (completedApptIds.length > 0) {
 		const linkedVisits = await tx
@@ -698,12 +709,14 @@ export async function materializeActionTasksInTx(
 					inArray(visits.appointmentId, completedApptIds),
 				),
 			)
+			.orderBy(asc(visits.createdAt), asc(visits.id))
 			.limit(completedApptIds.length * 4);
 		for (const lv of linkedVisits) {
-			if (lv.appointmentId) {
-				visitByApptId.set(lv.appointmentId, lv.id);
-				apptVisitIds.push(lv.id);
-			}
+			if (!lv.appointmentId) continue;
+			const bucket = visitsByApptId.get(lv.appointmentId);
+			if (bucket) bucket.push(lv.id);
+			else visitsByApptId.set(lv.appointmentId, [lv.id]);
+			apptVisitIds.push(lv.id);
 		}
 	}
 
@@ -721,6 +734,7 @@ export async function materializeActionTasksInTx(
 					ne(patientInvoices.status, "voided"),
 				),
 			)
+			.orderBy(asc(patientInvoices.id))
 			.limit(apptVisitIds.length * 5);
 		const payRows = await tx
 			.select({ visitId: payments.visitId, status: payments.status })
@@ -732,6 +746,7 @@ export async function materializeActionTasksInTx(
 					eq(payments.status, "paid"),
 				),
 			)
+			.orderBy(asc(payments.id))
 			.limit(apptVisitIds.length * 5);
 		const itemRows = await tx
 			.select({
@@ -745,6 +760,7 @@ export async function materializeActionTasksInTx(
 					inArray(treatmentItems.visitId, apptVisitIds),
 				),
 			)
+			.orderBy(asc(treatmentItems.id))
 			.limit(apptVisitIds.length * 20);
 
 		for (const inv of invRows) {
@@ -763,57 +779,70 @@ export async function materializeActionTasksInTx(
 	}
 
 	const activeUnbilledKeys = new Set<string>();
+	const unbilledAlertRecords: TaskAlertRecord[] = [];
 	const billingRoles = filterRolesForClinicMode(
 		["senior_admin", "registrar"],
 		soloMode,
 	);
-	let unbilledUpserted = 0;
 	for (const appt of completedAppts) {
-		const visitId = visitByApptId.get(appt.appointmentId) ?? null;
-		if (visitId && billedVisitIds.has(visitId)) continue;
-		const hasAnyItems = visitId ? hasAnyItemVisitIds.has(visitId) : false;
-		const hasPricedItems = visitId ? pricedVisitIds.has(visitId) : false;
-		// Explicitly zero-priced treatment items (e.g. warranty checkup) are free and must not alert.
-		if (hasAnyItems && !hasPricedItems) continue;
-		// Completed appointments without priced items tagged as explicit free exam are excluded.
-		if (!hasPricedItems && isExplicitFreeExamAppointment(appt)) continue;
+		const visitIds = visitsByApptId.get(appt.appointmentId) ?? [];
+		const unbilledVisitIds = visitIds.filter((vid) => !billedVisitIds.has(vid));
+		const unbilledPricedVisitId =
+			unbilledVisitIds.find((vid) => pricedVisitIds.has(vid)) ?? null;
+		const hasAnyBilledVisit = visitIds.some((vid) => billedVisitIds.has(vid));
+		const hasAnyZeroOnlyItems = visitIds.some((vid) => hasAnyItemVisitIds.has(vid));
+
+		if (!unbilledPricedVisitId) {
+			if (hasAnyBilledVisit) continue;
+			// Explicitly zero-priced treatment items (e.g. warranty checkup) are free and must not alert.
+			if (hasAnyZeroOnlyItems) continue;
+			// Completed appointments without priced items tagged as explicit free exam are excluded.
+			if (isExplicitFreeExamAppointment(appt)) continue;
+		}
+
+		const targetVisitId =
+			unbilledPricedVisitId ?? unbilledVisitIds[0] ?? visitIds[0] ?? null;
+		const hasPricedItems = unbilledPricedVisitId !== null;
+		const hasAnyItems = targetVisitId
+			? hasAnyItemVisitIds.has(targetVisitId)
+			: hasAnyZeroOnlyItems;
 
 		const dedupeKey = `unbilled_appt_${appt.appointmentId}`;
 		activeUnbilledKeys.add(dedupeKey);
 		const patientLabel = appt.patientFullName?.trim() || "пациента";
-		await upsertTaskAlertInTx(
-			tx,
-			organizationId,
-			{
-				alertDomain: "emr_savior",
-				dedupeKey,
-				patientId: appt.patientId,
+		unbilledAlertRecords.push({
+			alertDomain: "emr_savior",
+			dedupeKey,
+			patientId: appt.patientId,
+			appointmentId: appt.appointmentId,
+			visitId: targetVisitId,
+			severity: "warning",
+			title: hasPricedItems
+				? "Приём завершён без счёта"
+				: "Приём завершён без позиций и счёта",
+			message: hasPricedItems
+				? `Выставьте счёт за завершённый приём (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`
+				: `Укажите выполненные услуги или отметьте бесплатный осмотр (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`,
+			payloadJson: {
+				taskCode: "UNBILLED_COMPLETED_VISIT" satisfies ActionTaskCode,
+				targetRoles: billingRoles,
+				visitId: targetVisitId,
 				appointmentId: appt.appointmentId,
-				visitId,
-				severity: "warning",
-				title: hasPricedItems
-					? "Приём завершён без счёта"
-					: "Приём завершён без позиций и счёта",
-				message: hasPricedItems
-					? `Выставьте счёт за завершённый приём (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`
-					: `Укажите выполненные услуги или отметьте бесплатный осмотр (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`,
-				payloadJson: {
-					taskCode: "UNBILLED_COMPLETED_VISIT" satisfies ActionTaskCode,
-					targetRoles: billingRoles,
-					visitId,
-					appointmentId: appt.appointmentId,
-					patientId: appt.patientId,
-					hasTreatmentItems: hasAnyItems,
-					actionKind: "open_visit_billing",
-					actionLabel: "Выставить счёт",
-					canCloseShiftWithoutBlocking: true,
-				},
-				expiresAt,
+				patientId: appt.patientId,
+				hasTreatmentItems: hasAnyItems,
+				actionKind: "open_visit_billing",
+				actionLabel: "Выставить счёт",
+				canCloseShiftWithoutBlocking: true,
 			},
-			now,
-		);
-		unbilledUpserted += 1;
+			expiresAt,
+		});
 	}
+	const unbilledUpserted = await upsertTaskAlertsBatchInTx(
+		tx,
+		organizationId,
+		unbilledAlertRecords,
+		now,
+	);
 	let resolvedUnbilled = 0;
 	if (completedAppts.length < maxPerDomain) {
 		resolvedUnbilled = await resolveMissingAlertsByPrefixInTx(
@@ -853,6 +882,7 @@ export async function materializeActionTasksInTx(
 				inArray(appointments.status, ["planned", "confirmed"]),
 			),
 		)
+		.orderBy(asc(appointments.startsAt), asc(appointments.id))
 		.limit(maxPerDomain);
 
 	const upcomingPatientIds = Array.from(
@@ -873,6 +903,8 @@ export async function materializeActionTasksInTx(
 			dueDate: Date | null;
 		}>
 	>();
+	const labOrderLimit = maxPerDomain * 2;
+	let orderRowsCount = 0;
 
 	if (upcomingPatientIds.length > 0) {
 		const orderRows = await tx
@@ -892,7 +924,9 @@ export async function materializeActionTasksInTx(
 					inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
 				),
 			)
-			.limit(maxPerDomain * 2);
+			.orderBy(asc(labOrders.dueDate), asc(labOrders.id))
+			.limit(labOrderLimit);
+		orderRowsCount = orderRows.length;
 
 		for (const order of orderRows) {
 			const list = activeOrdersByPatient.get(order.patientId);
@@ -902,11 +936,11 @@ export async function materializeActionTasksInTx(
 	}
 
 	const activeZtlKeys = new Set<string>();
+	const ztlAlertRecords: TaskAlertRecord[] = [];
 	const ztlRoles = filterRolesForClinicMode(
 		["senior_admin", "registrar", "assistant", "doctor"],
 		soloMode,
 	);
-	let ztlUpserted = 0;
 
 	for (const appt of upcomingAppts) {
 		if (!appt.patientId) continue;
@@ -934,40 +968,35 @@ export async function materializeActionTasksInTx(
 						? "warning"
 						: "info";
 
-			await upsertTaskAlertInTx(
-				tx,
-				organizationId,
-				{
-					alertDomain: "ztl_lookahead",
-					dedupeKey,
-					patientId: appt.patientId,
-					appointmentId: appt.appointmentId,
-					visitId: null,
-					severity,
-					title: "Контроль готовности лабораторной работы",
-					message: `Через ${hoursUntil} ч (${timeFormatted}) приём${patientPart}. Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}».`,
-					payloadJson: {
-						taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
-						targetRoles: ztlRoles,
-						assigneeUserId: appt.doctorUserId ?? null,
-						labOrderId: order.id,
-						cascadeStage,
-						urgency,
-						dueDate: order.dueDate ? order.dueDate.toISOString() : null,
-						actionKind: "open_lab_order",
-						actionLabel: "Проверить наряд",
-						canCloseShiftWithoutBlocking: true,
-					},
-					expiresAt,
+			ztlAlertRecords.push({
+				alertDomain: "ztl_lookahead",
+				dedupeKey,
+				patientId: appt.patientId,
+				appointmentId: appt.appointmentId,
+				visitId: null,
+				severity,
+				title: "Контроль готовности лабораторной работы",
+				message: `Через ${hoursUntil} ч (${timeFormatted}) приём${patientPart}. Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}».`,
+				payloadJson: {
+					taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
+					targetRoles: ztlRoles,
+					assigneeUserId: appt.doctorUserId ?? null,
+					labOrderId: order.id,
+					cascadeStage,
+					urgency,
+					dueDate: order.dueDate ? order.dueDate.toISOString() : null,
+					actionKind: "open_lab_order",
+					actionLabel: "Проверить наряд",
+					canCloseShiftWithoutBlocking: true,
 				},
-				now,
-			);
-			ztlUpserted += 1;
+				expiresAt,
+			});
 		}
 	}
+	let ztlUpserted = await upsertTaskAlertsBatchInTx(tx, organizationId, ztlAlertRecords, now);
 
 	let resolvedZtl = 0;
-	if (upcomingAppts.length < maxPerDomain) {
+	if (upcomingAppts.length < maxPerDomain && orderRowsCount < labOrderLimit) {
 		resolvedZtl = await resolveMissingAlertsByPrefixInTx(
 			tx,
 			organizationId,
@@ -978,8 +1007,14 @@ export async function materializeActionTasksInTx(
 		);
 	} else {
 		taskMaterializerLogger.warn(
-			{ organizationId, maxPerDomain, count: upcomingAppts.length },
-			"[actionTaskMaterializer] ztl_alert hit maxPerDomain cap; skipping auto-resolve to avoid closing open tasks",
+			{
+				organizationId,
+				maxPerDomain,
+				labOrderLimit,
+				upcomingApptsCount: upcomingAppts.length,
+				orderRowsCount,
+			},
+			"[actionTaskMaterializer] ztl_alert hit query cap; skipping auto-resolve to avoid closing open tasks",
 		);
 	}
 
@@ -1002,9 +1037,11 @@ export async function materializeActionTasksInTx(
 				inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
 			),
 		)
+		.orderBy(asc(labOrders.dueDate), asc(labOrders.id))
 		.limit(maxPerDomain);
 
 	const activeOverdueKeys = new Set<string>();
+	const overdueAlertRecords: TaskAlertRecord[] = [];
 	for (const order of overdueOrders) {
 		const dedupeKey = `ztl_overdue_${order.id}`;
 		activeOverdueKeys.add(dedupeKey);
@@ -1012,36 +1049,31 @@ export async function materializeActionTasksInTx(
 		const shortCode = formatShortEntityCode(order.id, 8);
 		const toothInfo = order.toothFdi ? `зуб ${order.toothFdi}` : "конструкция";
 		const materialInfo = order.material ? ` (${order.material})` : "";
-		await upsertTaskAlertInTx(
-			tx,
-			organizationId,
-			{
-				alertDomain: "ztl_lookahead",
-				dedupeKey,
-				patientId: order.patientId,
-				appointmentId: null,
-				visitId: null,
-				severity: "critical",
-				title: "Просрочен срок лабораторной работы",
-				message: `Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}» просрочен по дате готовности. Уточните статус в лаборатории.`,
-				payloadJson: {
-					taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
-					targetRoles: ztlRoles,
-					assigneeUserId: order.doctorId ?? null,
-					labOrderId: order.id,
-					cascadeStage: "overdue",
-					urgency: "CRITICAL",
-					dueDate: order.dueDate ? order.dueDate.toISOString() : null,
-					actionKind: "open_lab_order",
-					actionLabel: "Проверить наряд",
-					canCloseShiftWithoutBlocking: true,
-				},
-				expiresAt,
+		overdueAlertRecords.push({
+			alertDomain: "ztl_lookahead",
+			dedupeKey,
+			patientId: order.patientId,
+			appointmentId: null,
+			visitId: null,
+			severity: "critical",
+			title: "Просрочен срок лабораторной работы",
+			message: `Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}» просрочен по дате готовности. Уточните статус в лаборатории.`,
+			payloadJson: {
+				taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
+				targetRoles: ztlRoles,
+				assigneeUserId: order.doctorId ?? null,
+				labOrderId: order.id,
+				cascadeStage: "overdue",
+				urgency: "CRITICAL",
+				dueDate: order.dueDate ? order.dueDate.toISOString() : null,
+				actionKind: "open_lab_order",
+				actionLabel: "Проверить наряд",
+				canCloseShiftWithoutBlocking: true,
 			},
-			now,
-		);
-		ztlUpserted += 1;
+			expiresAt,
+		});
 	}
+	ztlUpserted += await upsertTaskAlertsBatchInTx(tx, organizationId, overdueAlertRecords, now);
 
 	let resolvedOverdue = 0;
 	if (overdueOrders.length < maxPerDomain) {

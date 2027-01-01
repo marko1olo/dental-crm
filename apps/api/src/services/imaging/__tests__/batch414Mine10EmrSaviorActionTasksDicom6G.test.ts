@@ -508,8 +508,8 @@ describe("Batch414 P0/P1: MINE-10, emrSavior, cbctCritic, actionTaskMaterializer
 		assert.equal(materialized.isSoloDoctorMode, false);
 		assert.equal(materialized.unmatchedImaging.autoResolved, 520, "resolveMissingAlertsByPrefixInTx must keyset-resolve all >500 stale alerts");
 		assert.equal(materialized.missingEmrDiary.active, 1, "Yesterday's unfilled draft visit must not be dropped");
-		// Unbilled: APPT_NO_ITEMS, APPT_NO_VISIT, APPT_PAID_CONSULT = 3 (APPT_ZERO_ITEMS & APPT_FREE_TEXT excluded!)
-		assert.equal(materialized.unbilledVisits.active, 3);
+		// Unbilled: APPT_NO_ITEMS, APPT_NO_VISIT, APPT_PAID_CONSULT + APPT_YESTERDAY_DRAFT (30-day lookback!) = 4 (APPT_ZERO_ITEMS & APPT_FREE_TEXT excluded!)
+		assert.equal(materialized.unbilledVisits.active, 4);
 
 		const alerts = await withTenantReadCtx(ORG_CORP, (tx) =>
 			tx
@@ -531,6 +531,7 @@ describe("Batch414 P0/P1: MINE-10, emrSavior, cbctCritic, actionTaskMaterializer
 		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_NO_ITEMS}`)?.payloadJson.hasTreatmentItems, false);
 		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_NO_VISIT}`)?.status, "active");
 		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_PAID_CONSULT}`)?.status, "active");
+		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_YESTERDAY_DRAFT}`)?.status, "active");
 		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_ZERO_ITEMS}`), undefined);
 		assert.equal(byKey.get(`emr_savior:unbilled_appt_${APPT_FREE_TEXT}`), undefined);
 	});

@@ -14,8 +14,9 @@ import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	serviceCatalogItems,
 	treatmentItems,
@@ -29,6 +30,8 @@ import {
 	type StockDeductionRecord,
 } from "../treatmentConsumables/index.js";
 import type { DbExecutor } from "../treatmentConsumables/types.js";
+
+const workOrderLogger = createApiLogger("VisitWorkOrderService");
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -530,15 +533,31 @@ export class VisitWorkOrderService {
 
 			let deductions: readonly StockDeductionRecord[] = [];
 			let hasOverdraft = false;
+			let bomWarning: string | undefined;
 			if (params.autoDeductMaterials) {
-				const deductionResult = await TreatmentConsumablesService.deductForVisit(tx, {
-					organizationId,
-					visitId: visit.id,
-					userId: actorUserId ?? null,
-					transactionType: "auto_deduct",
-				});
-				deductions = deductionResult.deductions;
-				hasOverdraft = Boolean(deductionResult.isOverdraft);
+				try {
+					const deductionResult = await withSavepoint(tx, async (spTx) =>
+						TreatmentConsumablesService.deductForVisit(spTx, {
+							organizationId,
+							visitId: visit.id,
+							userId: actorUserId ?? null,
+							transactionType: "auto_deduct",
+						}),
+					);
+					deductions = deductionResult.deductions;
+					hasOverdraft = Boolean(deductionResult.isOverdraft);
+				} catch (bomErr: unknown) {
+					workOrderLogger.warn(
+						{
+							err: safeLogError(bomErr),
+							organizationId,
+							visitId: visit.id,
+							stage: "apply_plan_items",
+						},
+						"Не удалось списать расходники по техкартам при переносе позиций плана (сохранение визита не заблокировано)",
+					);
+					bomWarning = "bom_deduct_failed";
+				}
 			}
 
 			if (params.targetVisitStatus) {
@@ -562,6 +581,7 @@ export class VisitWorkOrderService {
 					);
 			}
 
+			const warning = bomWarning ?? (hasOverdraft ? "soft_overdraft" : undefined);
 			return {
 				visitId: visit.id,
 				planId: plan.id,
@@ -577,7 +597,8 @@ export class VisitWorkOrderService {
 				totalAddedRub: kopecksToRubles(totalAddedKopecks),
 				totalAddedKopecks,
 				...(deductions.length > 0 ? { deductions } : {}),
-				...(hasOverdraft ? { isOverdraft: true, warning: "soft_overdraft" } : {}),
+				...(hasOverdraft ? { isOverdraft: true } : {}),
+				...(warning ? { warning } : {}),
 			};
 		};
 		return passedTx
@@ -629,10 +650,35 @@ export class VisitWorkOrderService {
 				);
 			}
 
-			// 2. Атомарное списание расходных материалов со склада клиники (идемпотентно для уже закрытых позиций)
-			const deductionResult = await TreatmentConsumablesService.deductForVisit(tx, {
-				organizationId, visitId: visit.id, userId: actorUserId ?? null, transactionType: "auto_deduct",
-			});
+			// 2. Атомарное списание расходных материалов со склада клиники в SAVEPOINT (сбой склада не блокирует закрытие визита — Мандаты 8e/8v)
+			let completedTreatmentItemsCount = 0;
+			let deductions: readonly StockDeductionRecord[] = [];
+			let hasOverdraft = false;
+			let bomWarning: string | undefined;
+			try {
+				const deductionResult = await withSavepoint(tx, async (spTx) =>
+					TreatmentConsumablesService.deductForVisit(spTx, {
+						organizationId,
+						visitId: visit.id,
+						userId: actorUserId ?? null,
+						transactionType: "auto_deduct",
+					}),
+				);
+				completedTreatmentItemsCount = deductionResult.completedTreatmentItems;
+				deductions = deductionResult.deductions;
+				hasOverdraft = Boolean(deductionResult.isOverdraft);
+			} catch (bomErr: unknown) {
+				workOrderLogger.warn(
+					{
+						err: safeLogError(bomErr),
+						organizationId,
+						visitId: visit.id,
+						stage: "complete_work_order",
+					},
+					"Не удалось списать расходники по техкартам при завершении наряда (закрытие визита не заблокировано)",
+				);
+				bomWarning = "bom_deduct_failed";
+			}
 
 			// 3. Атомарная фиксация статуса визита и синхронизация полей черновика
 			const now = new Date();
@@ -663,6 +709,7 @@ export class VisitWorkOrderService {
 				.where(and(eq(visits.id, visit.id), eq(visits.organizationId, organizationId)));
 
 			// 4. Юридический след в клиническом журнале аудита
+			const warning = bomWarning ?? (hasOverdraft ? "soft_overdraft" : undefined);
 			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "visits",
 				entityId: visit.id,
@@ -672,21 +719,22 @@ export class VisitWorkOrderService {
 				meta: {
 					previousStatus: visit.status,
 					newStatus: finalStatus,
-					completedTreatmentItemsCount: deductionResult.completedTreatmentItems,
-					deductionsCount: deductionResult.deductions.length,
-					deductions: deductionResult.deductions,
+					completedTreatmentItemsCount,
+					deductionsCount: deductions.length,
+					deductions,
+					bomDeductFailed: Boolean(bomWarning),
+					...(warning ? { warning } : {}),
 				},
 			});
 
-			const hasOverdraft = Boolean(deductionResult.isOverdraft);
 			return {
 				visitId: visit.id,
 				previousStatus: visit.status,
 				status: finalStatus,
-				completedTreatmentItemsCount: deductionResult.completedTreatmentItems,
-				deductions: deductionResult.deductions,
+				completedTreatmentItemsCount,
+				deductions,
 				isOverdraft: hasOverdraft,
-				...(hasOverdraft ? { warning: "soft_overdraft" } : {}),
+				...(warning ? { warning } : {}),
 			};
 		};
 
