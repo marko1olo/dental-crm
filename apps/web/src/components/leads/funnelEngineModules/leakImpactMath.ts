@@ -11,7 +11,7 @@ export function extractPotentialLeadRevenueRub(
 	fallbackTicketRub = 0,
 ): number {
 	const expected = Number(lead.expectedRevenue);
-	if (!Number.isNaN(expected) && expected > 0) return Math.round(expected);
+	if (Number.isFinite(expected) && expected > 0) return expected;
 	const base = extractLeadRevenueRub(lead);
 	if (base > 0) return base;
 	return fallbackTicketRub > 0 ? fallbackTicketRub : 0;

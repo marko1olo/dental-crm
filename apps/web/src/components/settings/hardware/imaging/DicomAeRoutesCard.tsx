@@ -392,7 +392,7 @@ export const DicomAeRoutesCard: React.FC = () => {
 				{isLoading ? (
 					<div className="py-6 flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
 						<RefreshCw className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-						<span>Загрузка маршрутов приёма снимков...</span>
+						<span>Загружаем маршруты снимков</span>
 					</div>
 				) : routes.length === 0 ? (
 					<DenteEmptyState

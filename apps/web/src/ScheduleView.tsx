@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CitoInitialSlotContext } from "./components/visit/CitoEmergencyIntakeModal";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
-import { DenteModalLoadingFallback } from "./components/ui";
+import { DenteModalLoadingFallback, DenteStatusBanner } from "./components/ui";
 import { onClinicEvent } from "./lib/clinicEventBus";
 import { subscribeClinicHashRoute } from "./router/hashRouteBus";
 import { useScheduleStore } from "./store/scheduleStore";
@@ -135,6 +135,13 @@ function ScheduleViewContent(rawProps?: Partial<ScheduleViewProps>) {
       {!ctrl.isMobile && (
         <ScheduleViewToolbar {...ctrl.headerToolbarProps} />
       )}
+      <DenteStatusBanner
+        visible={ctrl.scheduleTruncated}
+        tone="warning"
+        message="Показаны первые 1 000 записей расписания"
+        detail="Уточните дату, врача или кресло, чтобы увидеть остальные приёмы."
+        className="mb-2"
+      />
       <ScheduleViewBody {...ctrl.activeViewPortProps} />
       {typeof document !== "undefined"
         ? createPortal(<ScheduleViewModals {...ctrl.modalsLayerProps} />, document.body)

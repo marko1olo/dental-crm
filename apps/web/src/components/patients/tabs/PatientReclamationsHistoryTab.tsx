@@ -511,7 +511,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				{isLoading && reclamations.length === 0 && (
 					<div className="py-8 flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
 						<RefreshCw size={24} className="animate-spin text-[var(--teal-text)]" />
-						<span className="text-xs">Загрузка истории рекламаций пациента...</span>
+						<span className="text-xs">Загружаем историю рекламаций</span>
 					</div>
 				)}
 

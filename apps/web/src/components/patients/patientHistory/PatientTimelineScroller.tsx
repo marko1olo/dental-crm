@@ -1,5 +1,7 @@
 import { Calendar } from "lucide-react";
 import React, { useMemo } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { VirtualizedTimeline } from "../../common/VirtualizedTimeline";
 import { HistoryTimelineCard } from "./HistoryTimelineCard";
 import type { ClinicalVisitItem, HistoryTimelineGroup } from "./types";
@@ -29,6 +31,12 @@ export function PatientTimelineScroller({
 	onNavigateToVisit,
 	onOpenDetailDrawer,
 }: PatientTimelineScrollerProps) {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
 	const timelineEntries = useMemo<VirtualTimelineEntry[]>(() => {
 		const entries: VirtualTimelineEntry[] = [];
 		for (const group of groupedByMonth) {
@@ -61,7 +69,7 @@ export function PatientTimelineScroller({
 									<span className="clinical-month-badge">{count} {badge}</span>
 								</div>
 								<div className="dente-money text-[11px] font-sans tabular-nums font-bold text-[var(--ink)]">
-									{entry.group.totalAmountRub.toLocaleString("ru-RU")} ₽
+									{formatMajorDisplayMoney(entry.group.totalAmountRub, moneyOpts)}
 								</div>
 							</div>
 						</div>

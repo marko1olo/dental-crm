@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-query";
 import { denteQueryClient } from "../queryClient.js";
 import {
-	parseJsonEnvelope,
+	parseJsonResponse,
 	HttpResponseError,
 	type JsonValidator,
 } from "../apiResponseHandler.js";
@@ -49,6 +49,7 @@ export interface FetchClinicQueryParams<TOutput> {
 	readonly errorTitle?: string | undefined;
 	readonly headers?: Record<string, string> | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
+	readonly unwrapEnvelope?: boolean | undefined;
 }
 
 /**
@@ -84,10 +85,11 @@ export async function fetchClinicQueryData<TOutput>(
 		} else {
 			throw new HttpResponseError("Не указан адрес запроса клиники.", 400);
 		}
-		return await parseJsonEnvelope(
+		return await parseJsonResponse(
 			response,
 			params.responseSchema,
 			params.errorTitle ?? "Не удалось загрузить данные клиники",
+			{ unwrapEnvelope: params.unwrapEnvelope ?? true },
 		);
 	} finally {
 		cleanup();
@@ -114,6 +116,7 @@ export interface ClinicQueryOptions<TOutput, TSelected = TOutput> {
 		| UseQueryOptions<TOutput, HttpResponseError, TSelected>["placeholderData"]
 		| undefined;
 	readonly fetchFn?: typeof fetch | undefined;
+	readonly unwrapEnvelope?: boolean | undefined;
 }
 
 export function useClinicQuery<TOutput, TSelected = TOutput>(
@@ -132,6 +135,7 @@ export function useClinicQuery<TOutput, TSelected = TOutput>(
 				errorTitle: options.errorTitle,
 				headers: options.headers,
 				fetchFn: options.fetchFn,
+				unwrapEnvelope: options.unwrapEnvelope,
 			}),
 		...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
 		...(options.staleTime !== undefined ? { staleTime: options.staleTime } : {}),

@@ -1,5 +1,7 @@
 import React from "react";
 import { Check, ChevronDown, ChevronRight, Clock, User } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { ToothMolar } from "../../icons/DentalIcons";
 import type { ClinicalVisitItem } from "./types";
 
@@ -16,6 +18,12 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 	formattedDateStr,
 	onToggle,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
 	return (
 		<div
 			className="clinical-mobile-card-header flex md:hidden"
@@ -74,7 +82,7 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 				</div>
 				<div className="clinical-mobile-finances">
 					<span className="clinical-mobile-amount dente-money font-sans tabular-nums font-bold text-[var(--ink)]">
-						{visit.amountRub.toLocaleString("ru-RU")} ₽
+						{formatMajorDisplayMoney(visit.amountRub, moneyOpts)}
 					</span>
 					<span className={`clinical-mobile-payment-badge status-${visit.paymentStatus}`}>
 						{visit.isPaid ? (

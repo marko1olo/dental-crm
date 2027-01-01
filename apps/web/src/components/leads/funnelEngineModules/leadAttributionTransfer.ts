@@ -97,7 +97,7 @@ export function linkPatientRevenueToLeadAttribution(
 		);
 		const newRevenueRub = Math.max(
 			extractLeadRevenueRub(lead),
-			Math.round(total),
+			total,
 		);
 		return {
 			...lead,

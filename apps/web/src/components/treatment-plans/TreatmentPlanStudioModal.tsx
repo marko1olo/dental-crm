@@ -88,6 +88,7 @@ export interface TreatmentPlanStudioModalProps {
 	readonly onClose: () => void;
 	readonly patientName?: string | null | undefined;
 	readonly patientId?: string | null | undefined;
+	readonly organizationId?: string | null | undefined;
 	readonly patientPhone?: string | null | undefined;
 	readonly doctorFullName?: string | null | undefined;
 	readonly doctorSpecialty?: string | null | undefined;
@@ -129,6 +130,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	onClose,
 	patientName: propPatientName,
 	patientId: propPatientId,
+	organizationId: propOrganizationId,
 	patientPhone: propPatientPhone,
 	doctorFullName: propDoctorFullName,
 	initialSelectedTierId = "optimum",
@@ -161,6 +163,8 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	);
 	const doctorFullName = propDoctorFullName ?? storeDoctorFullName ?? (isDemo ? "Дежурный врач" : "");
 	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName ?? null);
+	const storeOrganizationId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
+	const organizationId = propOrganizationId ?? storeOrganizationId ?? undefined;
 	const storeServiceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
 	const catalogPricelist = useMemo<readonly CatalogServiceLookupItem[] | undefined>(() => {
 		if (propCatalogPricelist !== undefined) return propCatalogPricelist;
@@ -255,6 +259,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		onClose,
 		patientName,
 		patientId,
+		organizationId,
 		doctorFullName,
 		initialSelectedTierId,
 		initialDepthMode,
@@ -630,6 +635,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					{activeTab === "bundles" && (
 						<StudioClinicalBundlesTab
 							onAddBundleToStages={handleAddBundleToStages}
+							organizationId={organizationId}
 							catalogPricelist={catalogPricelist}
 							isDemoMode={isDemo}
 						/>

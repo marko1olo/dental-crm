@@ -3,6 +3,7 @@
  * Formats SOAP diary text from presets and applies them to visit notes.
  */
 
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney.js";
 import { getToothAnatomicalDescription } from "../emr/templates/clinicalDiaryTemplatesEngine";
 import type { ClinicalSoapPreset, ClinicalService804n, ClinicalMaterialDeduction, FormattedSoapResult } from "./clinicalSoapTypes.js";
 
@@ -25,7 +26,7 @@ export function formatSoapFromPreset(
 
 	let billLine = "";
 	if (preset.service804n) {
-		billLine = `Выполнено: ${preset.service804n.title}${toothSuffix} — ${preset.service804n.basePriceRub.toLocaleString("ru-RU")} ₽`;
+		billLine = `Выполнено: ${preset.service804n.title}${toothSuffix} — ${formatMajorDisplayMoney(preset.service804n.basePriceRub, { trimWholeFraction: true })}`;
 	}
 
 	const materialsList = preset.materialsToDeduct ?? [];

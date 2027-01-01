@@ -4,6 +4,7 @@
  */
 
 import { isOrder804nCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney.js";
 import type { ClinicalSoapPreset } from "./clinicalSoapTypes.js";
 
 export function calculatePresetMaterialsCost(preset: ClinicalSoapPreset): number {
@@ -24,12 +25,14 @@ export function generateMaterialsDeductionReceipt(
 	const divider = "─".repeat(header.length);
 
 	const lines = (preset.materialsToDeduct ?? []).map((m, idx) => {
-		const priceStr = m.unitCostRub ? ` [${m.unitCostRub} ₽/${m.unit}]` : "";
+		const priceStr = m.unitCostRub
+			? ` [${formatMajorDisplayMoney(m.unitCostRub, { trimWholeFraction: true })}/${m.unit}]`
+			: "";
 		return `${idx + 1}. ${m.name}: ${m.quantity} ${m.unit}${priceStr}`;
 	});
 
 	const totalCost = calculatePresetMaterialsCost(preset);
-	const footer = `Нормативная себестоимость материалов: ${totalCost.toLocaleString("ru-RU")} ₽`;
+	const footer = `Нормативная себестоимость материалов: ${formatMajorDisplayMoney(totalCost, { trimWholeFraction: true })}`;
 
 	return [header, divider, ...lines, divider, footer].join("\n");
 }

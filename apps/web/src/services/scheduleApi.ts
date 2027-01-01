@@ -48,6 +48,7 @@ export interface ScheduleRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 	readonly apiUrlPrefix?: string | undefined;
 	readonly keepalive?: boolean | undefined;
+	readonly credentials?: RequestCredentials | undefined;
 }
 
 export class ScheduleSlotConflictError extends HttpResponseError {
@@ -189,6 +190,84 @@ export interface ScheduleAppointmentMutationResponse {
 	readonly appointment?: Appointment | undefined;
 	readonly dashboard?: Dashboard | undefined;
 	readonly raw: unknown;
+}
+
+export interface ScheduleAppointmentsPage<TAppointment = Record<string, unknown>> {
+	readonly appointments: TAppointment[];
+	readonly hasMore: boolean;
+	readonly truncated: boolean;
+}
+
+export interface FetchScheduleAppointmentsParams {
+	readonly date?: string | undefined;
+	readonly period?: string | undefined;
+	readonly doctorId?: string | undefined;
+	readonly patientId?: string | undefined;
+}
+
+/**
+ * Parses GET /api/appointments preserving server pagination/truncation flags (`hasMore` / `truncated`)
+ * that would otherwise be stripped when unwrapping `.data`.
+ */
+export function parseScheduleAppointmentsResponse(
+	raw: unknown,
+): ScheduleAppointmentsPage<Record<string, unknown>> | null {
+	if (Array.isArray(raw)) {
+		return {
+			appointments: raw.filter(isPlainRecord),
+			hasMore: false,
+			truncated: false,
+		};
+	}
+	if (!isPlainRecord(raw)) return null;
+	const list = Array.isArray(raw.appointments)
+		? raw.appointments
+		: Array.isArray(raw.data)
+			? raw.data
+			: null;
+	if (!list) return null;
+	const hasMore = raw.hasMore === true;
+	const truncated = raw.truncated === true || hasMore;
+	return {
+		appointments: list.filter(isPlainRecord),
+		hasMore,
+		truncated,
+	};
+}
+
+/**
+ * Fetches GET /api/appointments preserving `hasMore` / `truncated` metadata.
+ */
+export async function fetchScheduleAppointmentsPage(
+	params?: FetchScheduleAppointmentsParams,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleAppointmentsPage<Record<string, unknown>>> {
+	const search = new URLSearchParams();
+	if (params?.date?.trim()) search.set("date", params.date.trim());
+	if (params?.period?.trim()) search.set("period", params.period.trim());
+	if (params?.doctorId?.trim()) search.set("doctorId", params.doctorId.trim());
+	if (params?.patientId?.trim()) search.set("patientId", params.patientId.trim());
+	const qs = search.toString();
+	const res = await fetch(
+		buildUrl(qs ? `/api/appointments?${qs}` : "/api/appointments", options?.apiUrlPrefix),
+		{
+			method: "GET",
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => parseScheduleAppointmentsResponse(v) !== null,
+		"Не удалось загрузить расписание",
+		{ unwrapEnvelope: false },
+	);
+	const page = parseScheduleAppointmentsResponse(raw);
+	if (!page) {
+		throw new HttpResponseError("Некорректный ответ сервера со списком записей", res.status);
+	}
+	return page;
 }
 
 function isAppointmentLike(value: unknown): value is Appointment {

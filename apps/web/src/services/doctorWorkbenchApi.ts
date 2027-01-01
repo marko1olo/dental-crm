@@ -29,6 +29,10 @@ import {
 	type ReadApiRequestOptions,
 } from "./emrApi";
 import {
+	fetchScheduleAppointmentsPage,
+	type ScheduleAppointmentsPage,
+} from "./scheduleApi";
+import {
 	HttpResponseError,
 	isPlainRecord,
 	parseJsonEnvelope,
@@ -140,23 +144,6 @@ function isPostVisitPersonalizedResult(
 	);
 }
 
-function isRawAppointmentArray(value: unknown): value is RawAppointmentInput[] {
-	return (
-		Array.isArray(value) &&
-		value.every((item) => item !== null && typeof item === "object")
-	);
-}
-
-function isAppointmentListOrWrapper(
-	value: unknown,
-): value is RawAppointmentInput[] | { appointments: RawAppointmentInput[] } {
-	if (isRawAppointmentArray(value)) return true;
-	if (isPlainRecord(value) && isRawAppointmentArray(value.appointments)) {
-		return true;
-	}
-	return false;
-}
-
 function isNdflBreakdownShape(value: unknown): boolean {
 	if (value === undefined) return true;
 	if (!isPlainRecord(value)) return false;
@@ -230,29 +217,34 @@ function isOkResponse(value: unknown): value is Record<string, unknown> {
 	return isPlainRecord(value) || value === null || typeof value === "boolean";
 }
 
+export async function fetchDoctorShiftAppointmentsPage(
+	params: FetchDoctorShiftAppointmentsParams,
+): Promise<ScheduleAppointmentsPage<RawAppointmentInput>> {
+	const resolvedDoctorId = resolveDoctorUuid(params.doctorId);
+	const page = await fetchScheduleAppointmentsPage(
+		{
+			date: params.date,
+			...(isValidDoctorUuid(resolvedDoctorId)
+				? { doctorId: resolvedDoctorId }
+				: {}),
+		},
+		{
+			credentials: "include",
+			...(params.signal ? { signal: params.signal } : {}),
+		},
+	);
+	return {
+		appointments: page.appointments,
+		hasMore: page.hasMore,
+		truncated: page.truncated,
+	};
+}
+
 export async function fetchDoctorShiftAppointments(
 	params: FetchDoctorShiftAppointmentsParams,
 ): Promise<RawAppointmentInput[]> {
-	const resolvedDoctorId = resolveDoctorUuid(params.doctorId);
-	const query = new URLSearchParams({
-		date: params.date,
-		...(isValidDoctorUuid(resolvedDoctorId)
-			? { doctorId: resolvedDoctorId }
-			: {}),
-	});
-	const res = await fetch(`/api/appointments?${query.toString()}`, {
-		method: "GET",
-		credentials: "include",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		...(params.signal ? { signal: params.signal } : {}),
-	});
-
-	const parsed = await parseJsonEnvelope(
-		res,
-		isAppointmentListOrWrapper,
-		"Не удалось загрузить расписание смены врача",
-	);
-	return Array.isArray(parsed) ? parsed : parsed.appointments;
+	const page = await fetchDoctorShiftAppointmentsPage(params);
+	return page.appointments;
 }
 
 export async function persistDoctorShiftBatchSigning(

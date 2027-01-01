@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
@@ -24,6 +25,30 @@ export interface UseVisitBillingExternalEventsParams {
 	setServices: React.Dispatch<React.SetStateAction<VisitBillingServiceItem[]>>;
 	onServicesChange?: ((items: VisitBillingServiceItem[]) => void) | undefined;
 	onAddBillingItem?: ((item: { code804n?: string | undefined; title: string; priceRub: number; toothNumber?: number | undefined; quantity?: number | undefined }) => void) | undefined;
+}
+
+export function formatAddedServicesToastMessage(params: {
+	readonly count: number;
+	readonly totalSum: number;
+	readonly hasUnpricedItem: boolean;
+}): { readonly message: string; readonly tone: "info" | "success" } {
+	const formattedTotal = formatMajorDisplayMoney(params.totalSum, { trimWholeFraction: true });
+	if (params.hasUnpricedItem && params.totalSum === 0) {
+		return {
+			message: `Услуги (${params.count}) добавлены в счёт — цена не указана`,
+			tone: "info",
+		};
+	}
+	if (params.hasUnpricedItem) {
+		return {
+			message: `Услуги (${params.count}) добавлены в счёт: ${formattedTotal}, часть позиций без цены`,
+			tone: "info",
+		};
+	}
+	return {
+		message: `Услуги (${params.count}) на сумму ${formattedTotal} добавлены в счёт`,
+		tone: "success",
+	};
 }
 
 export function useVisitBillingExternalEvents({
@@ -95,17 +120,12 @@ export function useVisitBillingExternalEvents({
 			}
 			const hasUnpricedItem = rawList.some((raw) => !hasExplicitBillingPrice(raw));
 			const totalSum = newItems.reduce((acc, it) => acc + it.unitPriceRub * it.quantity, 0);
-			if (hasUnpricedItem && totalSum === 0) {
-				showToast(`Услуги (${newItems.length}) добавлены в счёт — цена не указана`, "info", 3000);
-			} else if (hasUnpricedItem) {
-				showToast(
-					`Услуги (${newItems.length}) добавлены в счёт: ${totalSum.toLocaleString("ru-RU")} ₽, часть позиций без цены`,
-					"info",
-					3000,
-				);
-			} else {
-				showToast(`Услуги (${newItems.length}) на сумму ${totalSum.toLocaleString("ru-RU")} ₽ добавлены в счёт`, "success", 3000);
-			}
+			const toast = formatAddedServicesToastMessage({
+				count: newItems.length,
+				totalSum,
+				hasUnpricedItem,
+			});
+			showToast(toast.message, toast.tone, 3000);
 		};
 
 		const handleAddBillingEvent = (rawDetail: unknown) => {

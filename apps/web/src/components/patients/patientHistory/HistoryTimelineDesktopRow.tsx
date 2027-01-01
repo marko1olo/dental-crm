@@ -1,5 +1,7 @@
 import React from "react";
 import { Check, ChevronDown, ChevronRight, Clock, ShieldCheck, User } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { ToothMolar } from "../../icons/DentalIcons";
 import type { ClinicalVisitItem } from "./types";
 
@@ -16,6 +18,12 @@ export const HistoryTimelineDesktopRow: React.FC<HistoryTimelineDesktopRowProps>
 	formattedDateStr,
 	onToggle,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
 	return (
 		<div
 			className="clinical-visit-compact-row hidden md:flex"
@@ -75,7 +83,7 @@ export const HistoryTimelineDesktopRow: React.FC<HistoryTimelineDesktopRowProps>
 
 			<div className="clinical-visit-right-pills">
 				<span className="clinical-pill clinical-pill-amount">
-					{visit.amountRub.toLocaleString("ru-RU")} ₽
+					{formatMajorDisplayMoney(visit.amountRub, moneyOpts)}
 				</span>
 
 				<span className="clinical-pill clinical-pill-status-paid">

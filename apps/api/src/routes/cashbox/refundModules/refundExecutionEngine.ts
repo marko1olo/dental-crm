@@ -185,6 +185,59 @@ function readRefundedItemAllocations(
 	return parsed;
 }
 
+function resolveRefundMethodForPayment(params: {
+	readonly isFamilyWalletRefund: boolean;
+	readonly isDepositRefund: boolean;
+	readonly explicitMethod: string | undefined;
+	readonly paymentMethod: string | null | undefined;
+	readonly targetBoxType: string;
+	readonly targetBoxIsCashless: boolean;
+}): { readonly method: string; readonly isCashlessOfd: boolean } {
+	if (params.isFamilyWalletRefund) {
+		return { method: "family_wallet", isCashlessOfd: false };
+	}
+	if (params.isDepositRefund) {
+		return { method: "other", isCashlessOfd: false };
+	}
+	if (params.explicitMethod === "sbp") {
+		return { method: "online", isCashlessOfd: true };
+	}
+	if (params.explicitMethod === "bank_transfer") {
+		return { method: "bank_transfer", isCashlessOfd: true };
+	}
+	if (params.explicitMethod === "card") {
+		return { method: "card", isCashlessOfd: true };
+	}
+	if (params.explicitMethod === "cash") {
+		return { method: "cash", isCashlessOfd: false };
+	}
+	if (params.paymentMethod === "online" || params.paymentMethod === "sbp") {
+		return { method: "online", isCashlessOfd: true };
+	}
+	if (params.paymentMethod === "bank_transfer") {
+		return { method: "bank_transfer", isCashlessOfd: true };
+	}
+	if (params.paymentMethod === "card") {
+		return { method: "card", isCashlessOfd: true };
+	}
+	if (params.paymentMethod === "cash") {
+		return { method: "cash", isCashlessOfd: false };
+	}
+	if (params.paymentMethod) {
+		return {
+			method: params.paymentMethod,
+			isCashlessOfd: params.targetBoxIsCashless,
+		};
+	}
+	if (params.targetBoxType === "sbp") {
+		return { method: "online", isCashlessOfd: true };
+	}
+	if (params.targetBoxIsCashless) {
+		return { method: "card", isCashlessOfd: true };
+	}
+	return { method: "cash", isCashlessOfd: false };
+}
+
 function readRefundedItemIds(fiscalReceipt: unknown): string[] {
 	if (typeof fiscalReceipt !== "object" || fiscalReceipt === null) return [];
 	const raw = Reflect.get(fiscalReceipt, "refundedItemIds");
@@ -781,26 +834,6 @@ export async function executeCashRefundTransaction(
 
 		// До подтверждения от ККТ номер ФД строго null
 		const refundReceiptNumber = null;
-		const refundMethod = isFamilyWalletRefund
-			? "family_wallet"
-			: isDepositRefund
-				? "other"
-				: method === "sbp" || (!method && (effectivePayment?.method === "online" || targetBox.type === "sbp"))
-					? "online"
-					: method === "bank_transfer"
-						? "bank_transfer"
-						: method === "card"
-							? "card"
-							: method === "cash"
-								? "cash"
-								: targetBox.isCashless
-									? "card"
-									: effectivePayment?.method || "cash";
-		const isCashlessOfd =
-			targetBox.isCashless ||
-			method === "card" ||
-			method === "sbp" ||
-			method === "bank_transfer";
 
 		let refundPaymentId: string | undefined;
 		let fiscalizedRefundPaymentId: string | undefined;
@@ -813,6 +846,7 @@ export async function executeCashRefundTransaction(
 			readonly refundPaymentId: string;
 			readonly amountKopecks: number;
 			readonly isFullPaymentRefund: boolean;
+			readonly refundMethod: string;
 		}> = [];
 		const aggregatedFfdItems: Array<Record<string, unknown>> = [];
 		let primaryFfdPayload: Awaited<
@@ -927,6 +961,14 @@ export async function executeCashRefundTransaction(
 				const allocMutationId =
 					allocIdx === 0 ? effectiveMutationId : `${effectiveMutationId}:fifo:${allocIdx}`;
 				const allocTargetPayment = alloc.payment;
+				const allocMethodInfo = resolveRefundMethodForPayment({
+					isFamilyWalletRefund,
+					isDepositRefund,
+					explicitMethod: method,
+					paymentMethod: allocTargetPayment?.method ?? effectivePayment?.method,
+					targetBoxType: targetBox.type,
+					targetBoxIsCashless: targetBox.isCashless,
+				});
 				const canonicalRefundAmounts = buildCanonicalRefundPaymentAmounts(alloc.amountKopecks);
 
 				// Preserve DMS guarantee letter id in fiscalReceipt so invoiceBalanceReconciler can release usage
@@ -981,7 +1023,7 @@ export async function executeCashRefundTransaction(
 						installmentContractId: allocTargetPayment?.installmentContractId ?? effectivePayment?.installmentContractId ?? null,
 						clientMutationId: allocMutationId,
 						amountKopecks: canonicalRefundAmounts.amountKopecks,
-						method: normalizePaymentMethod(refundMethod),
+						method: normalizePaymentMethod(allocMethodInfo.method),
 						status: canonicalRefundAmounts.status,
 						paidAt: effectiveRefundDate,
 						fiscalReceiptNumber: refundReceiptNumber,
@@ -1047,10 +1089,10 @@ export async function executeCashRefundTransaction(
 						patientName,
 						cashierFullName: resolvedCashierName,
 						totalRefundKopecks: allocKopNum,
-						cashKopecks: !isCashlessOfd ? allocKopNum : 0,
+						cashKopecks: !allocMethodInfo.isCashlessOfd ? allocKopNum : 0,
 						cardKopecks:
-							isCashlessOfd && refundMethod !== "online" ? allocKopNum : 0,
-						sbpKopecks: isCashlessOfd && refundMethod === "online" ? allocKopNum : 0,
+							allocMethodInfo.isCashlessOfd && allocMethodInfo.method !== "online" ? allocKopNum : 0,
+						sbpKopecks: allocMethodInfo.isCashlessOfd && allocMethodInfo.method === "online" ? allocKopNum : 0,
 						reasonText: reasonText || "Возврат денежных средств покупателю",
 					});
 					if (!primaryFfdPayload) {
@@ -1122,6 +1164,7 @@ export async function executeCashRefundTransaction(
 					refundPaymentId: insertedPayment.id,
 					amountKopecks: allocKopNum,
 					isFullPaymentRefund: allocFullRefund,
+					refundMethod: allocMethodInfo.method,
 				});
 			}
 
@@ -1447,7 +1490,7 @@ export async function executeCashRefundTransaction(
 					newState: {
 						refundPaymentId: createdAlloc.refundPaymentId,
 						status: "refunded",
-						method: refundMethod,
+						method: createdAlloc.refundMethod,
 						amountKopecks: -createdAlloc.amountKopecks,
 						isDepositRefund,
 						isFullPaymentRefund: createdAlloc.isFullPaymentRefund,

@@ -1,5 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteDrawer } from "../../ui";
@@ -24,6 +26,12 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 		visit, isOpen, onClose, onExtractRecord, onExtract043, onAddToTreatmentPlan, onNavigateToVisit,
 	}) {
 		const clinicTimezone = useEffectiveClinicTimezone();
+		const clinicLocale = useClinicLocale();
+		const moneyOpts = {
+			currencyCode: clinicLocale.currencyCode,
+			locale: clinicLocale.staffUiLocale,
+			trimWholeFraction: true,
+		};
 		if (!isOpen || !visit) return null;
 
 		const formattedDateStr = (() => {
@@ -74,7 +82,7 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 							<span>{visit.diagnosisTitle}</span>
 						</span>
 						<span className="clinical-pill clinical-pill-amount ml-auto">
-							{visit.amountRub.toLocaleString("ru-RU")} ₽
+							{formatMajorDisplayMoney(visit.amountRub, moneyOpts)}
 						</span>
 						<span className="clinical-pill clinical-pill-status-paid">
 							<Check className="w-3 h-3" />

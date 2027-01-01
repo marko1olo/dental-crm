@@ -12,7 +12,7 @@ import {
 	type RawPatientInput,
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
-import { fetchDoctorShiftAppointments } from "../../../../services/doctorWorkbenchApi.js";
+import { fetchDoctorShiftAppointmentsPage } from "../../../../services/doctorWorkbenchApi.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import { showToast } from "../../../GlobalToast";
 import { getShowcaseShiftAppointments } from "../shiftApiUtils";
@@ -146,14 +146,21 @@ export function useShiftAppointmentsFlow({
 		const loadLiveAppointments = async () => {
 			setLoadError(null);
 			try {
-				const list = await fetchDoctorShiftAppointments({
+				const page = await fetchDoctorShiftAppointmentsPage({
 					doctorId: initialDoctorId,
 					date: targetDate,
 					signal: controller.signal,
 				});
 				if (controller.signal.aborted) return;
+				if (page.truncated) {
+					showToast(
+						"Показаны первые 1 000 записей смены. Уточните дату или врача, чтобы увидеть остальные.",
+						"warning",
+						6000,
+					);
+				}
 				const adapted = adaptToDoctorShiftAppointments({
-					appointments: list,
+					appointments: page.appointments,
 					doctorId: initialDoctorId,
 					doctorName: initialDoctorName,
 					doctorSpecialty: initialDoctorSpecialty,

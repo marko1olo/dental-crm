@@ -44,6 +44,7 @@ import {
   isValidIsoDateKey,
   resolveFreeSlotsInitialChairId,
 } from "../doctorFreeSlots/freeSlotsRouteParams";
+import { parseScheduleAppointmentsResponse } from "../../../services/scheduleApi";
 import type { ScheduleViewProps } from "./types";
 import { useShallow } from "zustand/react/shallow";
 
@@ -53,6 +54,8 @@ const scheduleAppointmentsResponseSchema = z.union([
     .object({
       appointments: z.array(z.object({ id: z.string() }).passthrough()).optional(),
       data: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+      hasMore: z.boolean().optional(),
+      truncated: z.boolean().optional(),
     })
     .passthrough(),
 ]);
@@ -97,26 +100,24 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     queryKey: clinicQueryKeys.schedule.all(activeOrgId),
     endpoint: "/api/appointments",
     responseSchema: scheduleAppointmentsResponseSchema,
+    unwrapEnvelope: false,
     enabled: Boolean(effectiveDashboard) && typeof window !== "undefined",
     staleTime: 20_000,
     errorTitle: "Ошибка загрузки расписания",
   });
 
+  const schedulePage = useMemo(
+    () => (scheduleQuery.data ? parseScheduleAppointmentsResponse(scheduleQuery.data) : null),
+    [scheduleQuery.data],
+  );
+  const scheduleHasMore = Boolean(schedulePage?.hasMore);
+  const scheduleTruncated = Boolean(schedulePage?.truncated);
+
   useEffect(() => {
-    const payload = scheduleQuery.data;
-    if (!payload || typeof setDashboard !== "function") {
+    if (!schedulePage || schedulePage.appointments.length === 0 || typeof setDashboard !== "function") {
       return;
     }
-    const items = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload.appointments)
-        ? payload.appointments
-        : Array.isArray(payload.data)
-          ? payload.data
-          : null;
-    if (!items || items.length === 0) {
-      return;
-    }
+    const items = schedulePage.appointments;
     setDashboard((prev) => {
       if (!prev) return prev;
       const incoming = items.filter(isAppointmentRecord);
@@ -140,7 +141,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
         appointments: incoming,
       };
     });
-  }, [scheduleQuery.data, setDashboard]);
+  }, [schedulePage, setDashboard]);
 
   const refreshSchedule = useCallback(() => {
     void invalidateDomains(["schedule", "patients"]);
@@ -392,6 +393,8 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   return {
     dashboard: effectiveDashboard,
     isMobile,
+    scheduleHasMore,
+    scheduleTruncated,
     handleRetryDashboard,
     headerToolbarProps,
     activeViewPortProps,
