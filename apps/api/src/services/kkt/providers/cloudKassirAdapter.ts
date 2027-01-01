@@ -13,6 +13,7 @@
 import crypto from "node:crypto";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktConfigError,
 	CloudKktGatewayError,
 	type CloudKktDispatchResult,
@@ -27,6 +28,8 @@ import {
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
 	createCloudKktVatMapper,
+	formatCloudKktMeasureRu,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -39,6 +42,7 @@ import {
 export const CLOUD_KASSIR_DEFAULT_BASE_URL = "https://api.cloudpayments.ru";
 
 export interface CloudKassirAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly publicId: string;
 	readonly apiSecret: string;
 	readonly baseUrl?: string | undefined;
@@ -149,7 +153,8 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 			vat: mapVatRateToCloudKassirVat(line.vatRate),
 			method: line.tag1214,
 			object: line.tag1212,
-			measurementUnit: line.measure === "gram" ? "г" : line.measure === "kilogram" ? "кг" : "шт",
+			measurementUnit: formatCloudKktMeasureRu(line.measure),
+			UnitCode: line.tag2108,
 			...(line.tag2000MarkingBase64
 				? {
 						ProductCodeData: {
@@ -202,7 +207,11 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			`cloud_kkt:${input.organizationId}:cloud_kassir`,
+			buildCloudKktTenantCircuitKey(
+				input.organizationId || this.config.organizationId,
+				this.providerCode,
+				"receipt",
+			),
 			`${this.baseUrl}/kkt/receipt`,
 			{
 				method: "POST",
@@ -269,7 +278,11 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 	async getReceiptStatus(providerReceiptId: string): Promise<CloudKktStatusResult> {
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			"cloud_kkt:cloud_kassir:status",
+			buildCloudKktTenantCircuitKey(
+				this.config.organizationId,
+				this.providerCode,
+				"status",
+			),
 			`${this.baseUrl}/kkt/receipt/status/get`,
 			{
 				method: "POST",
@@ -341,21 +354,28 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 			readStringProp(input.parsedBody, "ReceiptId") ??
 			"unknown";
 		const errorCode = readStringProp(input.parsedBody, "ErrorCode");
-		const status: "printed" | "failed" =
-			errorCode && errorCode !== "0" ? "failed" : "printed";
+		const fnSerial = readStringProp(input.parsedBody, "FnNumber");
+		const fiscalDocumentNumber =
+			readStringProp(input.parsedBody, "FiscalNumber") ??
+			readStringProp(input.parsedBody, "FiscalDocumentNumber");
+		const fiscalSign =
+			readStringProp(input.parsedBody, "FiscalSign") ??
+			readStringProp(input.parsedBody, "FiscalDocumentAttribute");
+		const status: "printed" | "pending" | "failed" =
+			errorCode && errorCode !== "0"
+				? "failed"
+				: hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
+					? "printed"
+					: "pending";
 
 		return {
 			providerCode: this.providerCode,
 			providerReceiptId,
 			externalRequestId: readStringProp(input.parsedBody, "InvoiceId"),
 			status,
-			fnSerial: readStringProp(input.parsedBody, "FnNumber"),
-			fiscalDocumentNumber:
-				readStringProp(input.parsedBody, "FiscalNumber") ??
-				readStringProp(input.parsedBody, "FiscalDocumentNumber"),
-			fiscalSign:
-				readStringProp(input.parsedBody, "FiscalSign") ??
-				readStringProp(input.parsedBody, "FiscalDocumentAttribute"),
+			fnSerial,
+			fiscalDocumentNumber,
+			fiscalSign,
 			issuedAtIso:
 				readStringProp(input.parsedBody, "DateTime") ??
 				new Date().toISOString(),
@@ -367,7 +387,11 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 		try {
 			const res = await ssrfSafeCloudKktFetch(
 				this.providerCode,
-				"cloud_kkt:cloud_kassir:probe",
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"probe",
+				),
 				`${this.baseUrl}/test`,
 				{
 					method: "POST",

@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktConfigError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
@@ -27,6 +28,8 @@ import {
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
 	createCloudKktVatMapper,
+	formatCloudKktMeasureRu,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -39,6 +42,7 @@ import {
 export const KOMTET_DEFAULT_BASE_URL = "https://kassa.komtet.ru";
 
 export interface KomtetKassaAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly shopId: string;
 	readonly secretKey: string;
 	readonly queueId: string;
@@ -172,7 +176,8 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 			vat: mapVatRateToKomtetVat(line.vatRate),
 			calculation_method: mapKomtetPaymentMethod(line.paymentMethod),
 			calculation_subject: mapKomtetSubject(line.paymentSubject),
-			measure_name: line.measure === "gram" ? "г" : line.measure === "kilogram" ? "кг" : "шт",
+			measure: line.tag2108,
+			measure_name: formatCloudKktMeasureRu(line.measure),
 			...(line.markingCode ? { nomenclature_code: line.markingCode } : {}),
 		}));
 
@@ -235,7 +240,11 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			`cloud_kkt:${input.organizationId}:komtet_kassa`,
+			buildCloudKktTenantCircuitKey(
+				input.organizationId || this.config.organizationId,
+				this.providerCode,
+				"receipt",
+			),
 			fullUrl,
 			{
 				method: "POST",
@@ -280,8 +289,8 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		const fiscalSign = readStringProp(fiscalData, "fp");
 		const state = readStringProp(res.data, "state");
 		const isDone =
-			state === "done" ||
-			Boolean(fnSerial && fiscalDocumentNumber && fiscalSign);
+			state === "done" &&
+			hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign });
 
 		return {
 			providerCode: this.providerCode,
@@ -309,7 +318,11 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		);
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			"cloud_kkt:komtet_kassa:status",
+			buildCloudKktTenantCircuitKey(
+				this.config.organizationId,
+				this.providerCode,
+				"status",
+			),
 			fullUrl,
 			{
 				method: "GET",
@@ -341,7 +354,8 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		const status: "printed" | "pending" | "failed" =
 			state === "error"
 				? "failed"
-				: state === "done" || Boolean(fnSerial && fiscalDocumentNumber && fiscalSign)
+				: state === "done" &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
 					? "printed"
 					: "pending";
 
@@ -364,7 +378,13 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 				"Отсутствует заголовок X-HMAC-Signature Комтет Кассы.",
 			);
 		}
-		const callbackUrl = this.config.webhookUrlForVerify ?? "";
+		const callbackUrl = this.config.webhookUrlForVerify?.trim();
+		if (!callbackUrl) {
+			throw new CloudKktWebhookAuthError(
+				this.providerCode,
+				"Не задан webhookUrlForVerify для проверки подписи вебхука Комтет Кассы.",
+			);
+		}
 		const expected = computeKomtetHmacMd5(
 			"POST",
 			callbackUrl,
@@ -381,6 +401,16 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		const fiscalData = isPlainRecord(input.parsedBody.fiscal_data)
 			? input.parsedBody.fiscal_data
 			: input.parsedBody;
+		const fnSerial = readStringProp(fiscalData, "fn_number");
+		const fiscalDocumentNumber = readStringProp(fiscalData, "i");
+		const fiscalSign = readStringProp(fiscalData, "fp");
+		const status: "printed" | "pending" | "failed" =
+			state === "error"
+				? "failed"
+				: state === "done" &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
+					? "printed"
+					: "pending";
 		return {
 			providerCode: this.providerCode,
 			providerReceiptId:
@@ -388,10 +418,10 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 				readStringProp(input.parsedBody, "task_id") ??
 				"unknown",
 			externalRequestId: readStringProp(input.parsedBody, "external_id"),
-			status: state === "error" ? "failed" : "printed",
-			fnSerial: readStringProp(fiscalData, "fn_number"),
-			fiscalDocumentNumber: readStringProp(fiscalData, "i"),
-			fiscalSign: readStringProp(fiscalData, "fp"),
+			status,
+			fnSerial,
+			fiscalDocumentNumber,
+			fiscalSign,
 			issuedAtIso: new Date().toISOString(),
 		};
 	}
@@ -408,7 +438,11 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		try {
 			const res = await ssrfSafeCloudKktFetch(
 				this.providerCode,
-				"cloud_kkt:komtet_kassa:probe",
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"probe",
+				),
 				fullUrl,
 				{
 					method: "GET",

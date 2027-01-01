@@ -5,13 +5,17 @@
  * - Base URL: `https://sapi.life-pay.ru`
  * - Create receipt: `POST /cloud-print/create-receipt` (`apikey` + `login` in JSON body; no Authorization header documented)
  * - Async status delivery: officially delivered via `callback_url` webhook.
- *   Note: `GET /cloud-print/receipt-status?uuid=...&apikey=...&login=...` is NOT in public LifePay Cloud Print docs
- *   and is retained only for backward compatibility with local stubs/proxies; query parameters may be logged by proxies.
+ *   Note: `GET /cloud-print/receipt-status` is [ЗАКРЫТАЯ СПЕКА / НЕ ДОКУМЕНТИРОВАНО] —
+ *   it is absent from public LifePay Cloud Print docs; secrets (`apikey`/`login`) are NEVER passed in URL query strings.
+ * - `mode` (https://life-pay.ru/cloud-print): public docs define `"print"`, `"email"` (electronic receipt
+ *   via `customer_email` and/or `customer_phone` SMS without physical printing), and `"print_email"`.
+ *   There is no documented `"sms"` mode value.
  */
 
 import crypto from "node:crypto";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktConfigError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
@@ -27,6 +31,8 @@ import {
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
 	createCloudKktVatMapper,
+	formatCloudKktMeasureRu,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -39,11 +45,33 @@ import {
 export const LIFEPAY_DEFAULT_BASE_URL = "https://sapi.life-pay.ru";
 
 export interface LifePayAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly apiKey: string;
 	readonly login: string;
 	readonly webhookSecret?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
+}
+
+function extractLifePayFiscalTriplet(container: Record<string, unknown>): {
+	readonly fnSerial: string | undefined;
+	readonly fiscalDocumentNumber: string | undefined;
+	readonly fiscalSign: string | undefined;
+} {
+	const src = isPlainRecord(container.fiscal_data)
+		? container.fiscal_data
+		: container;
+	return {
+		fnSerial: readStringProp(src, "fn_number") ?? readStringProp(src, "fnSn"),
+		fiscalDocumentNumber:
+			readStringProp(src, "fiscal_document_number") ??
+			readStringProp(src, "fdNum") ??
+			readStringProp(src, "fd_number"),
+		fiscalSign:
+			readStringProp(src, "fiscal_document_attribute") ??
+			readStringProp(src, "fpd") ??
+			readStringProp(src, "fiscal_sign"),
+	};
 }
 
 const LIFEPAY_VAT_TABLE: CloudKktVatRateTable<string> = {
@@ -158,7 +186,8 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 			quantity: Number(line.quantity),
 			sum: kopecksToJsonRubleNumber(line.netKopecks),
 			tax: mapVatRateToLifePayTax(line.vatRate),
-			unit: line.measure === "gram" ? "г" : line.measure === "kilogram" ? "кг" : "шт",
+			unit: formatCloudKktMeasureRu(line.measure),
+			measurement_unit: line.tag2108,
 			item_type: mapLifePayItemType(line.paymentSubject),
 			payment_mode: mapLifePayPaymentMode(line.paymentMethod),
 			...(line.markingCode ? { marking_code: line.markingCode } : {}),
@@ -170,6 +199,7 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 			login: this.config.login.trim(),
 			ext_id: input.externalRequestId,
 			type: mapLifePayOpType(input.operationType),
+			// WebTruth (https://life-pay.ru/cloud-print): "email" delivers electronic receipt via customer_email and/or customer_phone SMS without physical print.
 			mode: "email",
 			tax_system: mapLifePayTaxSystem(input.taxSystem),
 			...(isEmail
@@ -188,7 +218,11 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			`cloud_kkt:${input.organizationId}:life_pay`,
+			buildCloudKktTenantCircuitKey(
+				input.organizationId || this.config.organizationId,
+				this.providerCode,
+				"receipt",
+			),
 			`${this.baseUrl}/cloud-print/create-receipt`,
 			{
 				method: "POST",
@@ -226,10 +260,15 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 			readStringProp(dataObj, "uuid") ??
 			readStringProp(res.data, "uuid") ??
 			input.externalRequestId;
-		const fnSerial = readStringProp(dataObj, "fn_number");
-		const fiscalDocumentNumber = readStringProp(dataObj, "fiscal_document_number");
-		const fiscalSign = readStringProp(dataObj, "fiscal_document_attribute");
-		const isDone = Boolean(fnSerial && fiscalDocumentNumber && fiscalSign);
+		const { fnSerial, fiscalDocumentNumber, fiscalSign } =
+			extractLifePayFiscalTriplet(dataObj);
+		const rawStatus = (readStringProp(dataObj, "status") ?? "").toLowerCase();
+		const isDone =
+			rawStatus !== "error" &&
+			rawStatus !== "failed" &&
+			rawStatus !== "pending" &&
+			rawStatus !== "queued" &&
+			hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign });
 
 		return {
 			providerCode: this.providerCode,
@@ -247,11 +286,19 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 		};
 	}
 
+	/**
+	 * [ЗАКРЫТАЯ СПЕКА / НЕ ДОКУМЕНТИРОВАНО]: `/cloud-print/receipt-status` is not present
+	 * in public LifePay Cloud Print docs. Do not pass `apikey` or `login` in URL query string.
+	 */
 	async getReceiptStatus(providerReceiptId: string): Promise<CloudKktStatusResult> {
-		const url = `${this.baseUrl}/cloud-print/receipt-status?uuid=${encodeURIComponent(providerReceiptId)}&apikey=${encodeURIComponent(this.config.apiKey.trim())}&login=${encodeURIComponent(this.config.login.trim())}`;
+		const url = `${this.baseUrl}/cloud-print/receipt-status?uuid=${encodeURIComponent(providerReceiptId)}`;
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			"cloud_kkt:life_pay:status",
+			buildCloudKktTenantCircuitKey(
+				this.config.organizationId,
+				this.providerCode,
+				"status",
+			),
 			url,
 			{
 				method: "GET",
@@ -270,17 +317,15 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 		}
 
 		const dataObj = isPlainRecord(res.data.data) ? res.data.data : res.data;
-		const fnSerial = readStringProp(dataObj, "fn_number");
-		const fiscalDocumentNumber = readStringProp(dataObj, "fiscal_document_number");
-		const fiscalSign = readStringProp(dataObj, "fiscal_document_attribute");
+		const { fnSerial, fiscalDocumentNumber, fiscalSign } =
+			extractLifePayFiscalTriplet(dataObj);
 		const rawStatus = (readStringProp(dataObj, "status") ?? "").toLowerCase();
 
 		const status: "printed" | "pending" | "failed" =
 			rawStatus === "error" || rawStatus === "failed"
 				? "failed"
-				: rawStatus === "printed" ||
-						rawStatus === "success" ||
-						Boolean(fnSerial && fiscalDocumentNumber && fiscalSign)
+				: (rawStatus === "printed" || rawStatus === "success") &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
 					? "printed"
 					: "pending";
 
@@ -295,7 +340,13 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 	}
 
 	verifyWebhook(input: CloudKktWebhookVerifyInput): CloudKktWebhookEvent {
-		const secret = this.config.webhookSecret?.trim() || this.config.apiKey.trim();
+		const secret = this.config.webhookSecret?.trim();
+		if (!secret) {
+			throw new CloudKktWebhookAuthError(
+				this.providerCode,
+				"Не задан секрет подписи вебхука LifePay.",
+			);
+		}
 		const provided =
 			readHeaderCaseInsensitive(input.headers, "X-LifePay-Signature") ??
 			readHeaderCaseInsensitive(input.headers, "X-HMAC-Signature");
@@ -316,29 +367,49 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 			);
 		}
 
-		const rawStatus = (readStringProp(input.parsedBody, "status") ?? "").toLowerCase();
+		const dataObj = isPlainRecord(input.parsedBody.data)
+			? input.parsedBody.data
+			: input.parsedBody;
+		const { fnSerial, fiscalDocumentNumber, fiscalSign } =
+			extractLifePayFiscalTriplet(dataObj);
+		const rawStatus = (readStringProp(dataObj, "status") ?? "").toLowerCase();
+		const status: "printed" | "pending" | "failed" =
+			rawStatus === "error" || rawStatus === "failed"
+				? "failed"
+				: (rawStatus === "printed" || rawStatus === "success") &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
+					? "printed"
+					: "pending";
 		return {
 			providerCode: this.providerCode,
 			providerReceiptId:
-				readStringProp(input.parsedBody, "uuid") ??
-				readStringProp(input.parsedBody, "ext_id") ??
+				readStringProp(dataObj, "uuid") ??
+				readStringProp(dataObj, "ext_id") ??
 				"unknown",
-			externalRequestId: readStringProp(input.parsedBody, "ext_id"),
-			status: rawStatus === "error" || rawStatus === "failed" ? "failed" : "printed",
-			fnSerial: readStringProp(input.parsedBody, "fn_number"),
-			fiscalDocumentNumber: readStringProp(input.parsedBody, "fiscal_document_number"),
-			fiscalSign: readStringProp(input.parsedBody, "fiscal_document_attribute"),
+			externalRequestId: readStringProp(dataObj, "ext_id"),
+			status,
+			fnSerial,
+			fiscalDocumentNumber,
+			fiscalSign,
 			issuedAtIso: new Date().toISOString(),
 		};
 	}
 
+	/**
+	 * [ЗАКРЫТАЯ СПЕКА / НЕ ДОКУМЕНТИРОВАНО]: probes `/cloud-print/receipt-status?uuid=probe`
+	 * without sending `apikey` or `login` in URL query string.
+	 */
 	async healthProbe(): Promise<CloudKktHealthProbeResult> {
 		const startedAt = Date.now();
 		try {
 			const res = await ssrfSafeCloudKktFetch(
 				this.providerCode,
-				"cloud_kkt:life_pay:probe",
-				`${this.baseUrl}/cloud-print/receipt-status?uuid=probe&apikey=${encodeURIComponent(this.config.apiKey.trim())}&login=${encodeURIComponent(this.config.login.trim())}`,
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"probe",
+				),
+				`${this.baseUrl}/cloud-print/receipt-status?uuid=probe`,
 				{
 					method: "GET",
 					headers: { Accept: "application/json" },

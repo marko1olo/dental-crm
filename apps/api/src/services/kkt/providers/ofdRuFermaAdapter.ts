@@ -25,6 +25,7 @@ import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
@@ -40,9 +41,11 @@ import {
 	type CloudKktWebhookEvent,
 	type CloudKktWebhookVerifyInput,
 	createCloudKktVatMapper,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
+	mapCloudKktMeasure,
 	readStringProp,
 } from "./cloudKktTypes.js";
 
@@ -54,9 +57,24 @@ export const OFD_RU_FERMA_DEFAULT_BASE_URL = "https://ferma.ofd.ru";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const TOKEN_SAFETY_MARGIN_MS = 60_000;
 const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
-const MAX_TOKEN_CACHE_ENTRIES = 64;
+const MAX_TOKEN_CACHE_ENTRIES = 256;
+
+interface CachedFermaToken {
+	readonly token: string;
+	readonly expiresAtMs: number;
+}
+
+/**
+ * Process-wide bounded token cache shared across short-lived `OfdRuFermaAdapter` instances
+ * created per request by `cloudKktFactory`. Keyed by `${organizationId}:${baseUrl}:${login}`.
+ */
+const FERMA_SHARED_TOKEN_CACHE = new BoundedTtlMap<string, CachedFermaToken>({
+	maxEntries: MAX_TOKEN_CACHE_ENTRIES,
+	ttlMs: DEFAULT_TOKEN_TTL_MS,
+});
 
 export interface OfdRuFermaAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly login: string;
 	readonly password: string;
 	readonly baseUrl?: string | undefined;
@@ -106,9 +124,23 @@ export interface OfdRuFermaWebhookEvent
 	readonly ofdReceiptUrl?: string | undefined;
 }
 
-interface CachedFermaToken {
-	readonly token: string;
-	readonly expiresAtMs: number;
+/**
+ * OFD.ru Ferma `Measure` enum (https://ofd.ru/baza-znaniy/api-servisa-ferma).
+ */
+const FERMA_MEASURE_TABLE: Readonly<Record<CloudKktMeasure, string>> = {
+	piece: "PIECE",
+	gram: "GRAM",
+	kilogram: "KILOGRAM",
+	milliliter: "MILLILITER",
+	liter: "LITER",
+	day: "DAY",
+	hour: "HOUR",
+	minute: "MINUTE",
+	other: "OTHER",
+};
+
+function mapMeasureToFerma(measure: CloudKktMeasure): string {
+	return mapCloudKktMeasure(measure, FERMA_MEASURE_TABLE);
 }
 
 export type OfdRuFermaVatEnum =
@@ -185,19 +217,6 @@ function mapOperationTypeToFerma(op: CloudKktOperationType): string {
 			return "Expense";
 		case "expense_return":
 			return "ExpenseReturn";
-	}
-}
-
-function mapMeasureToFerma(measure: CloudKktMeasure): string {
-	switch (measure) {
-		case "gram":
-			return "GRAM";
-		case "kilogram":
-			return "KILOGRAM";
-		case "piece":
-		case "other":
-		default:
-			return "PIECE";
 	}
 }
 
@@ -318,9 +337,8 @@ function allocateFermaReceipt(input: CloudKktReceiptInput) {
 export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 	readonly providerCode = OFD_RU_FERMA_PROVIDER_CODE;
 	private readonly baseUrl: string;
-	private readonly tokenCache: BoundedTtlMap<string, CachedFermaToken>;
-	private readonly cacheKey: string;
 	private readonly clock: () => number;
+	private lastOrganizationId: string | undefined;
 
 	constructor(private readonly config: OfdRuFermaAdapterConfig) {
 		if (!config.login.trim() || !config.password.trim()) {
@@ -332,26 +350,28 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			/\/+$/,
 			"",
 		);
-		this.cacheKey = `${this.baseUrl}:${config.login.trim()}`;
 		this.clock = config.clock ?? Date.now;
-		this.tokenCache = new BoundedTtlMap<string, CachedFermaToken>({
-			maxEntries: MAX_TOKEN_CACHE_ENTRIES,
-			ttlMs: DEFAULT_TOKEN_TTL_MS,
-		});
+		this.lastOrganizationId = config.organizationId?.trim() || undefined;
+	}
+
+	private buildTokenCacheKey(organizationId: string | undefined): string {
+		const tenantKey = organizationId?.trim() || "unscoped";
+		return `${tenantKey}:${this.baseUrl}:${this.config.login.trim()}`;
 	}
 
 	private async getAuthToken(
 		circuitKey: string,
+		cacheKey: string,
 		forceRefresh = false,
 	): Promise<string> {
 		const nowMs = this.clock();
 		if (!forceRefresh) {
-			const cached = this.tokenCache.get(this.cacheKey);
+			const cached = FERMA_SHARED_TOKEN_CACHE.get(cacheKey);
 			if (cached && cached.expiresAtMs - TOKEN_SAFETY_MARGIN_MS > nowMs) {
 				return cached.token;
 			}
 		} else {
-			this.tokenCache.delete(this.cacheKey);
+			FERMA_SHARED_TOKEN_CACHE.delete(cacheKey);
 		}
 
 		const res = await ssrfSafeFermaFetch(
@@ -389,16 +409,21 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			nowMs,
 		);
 		const ttlMs = Math.max(1_000, expiresAtMs - nowMs);
-		this.tokenCache.set(this.cacheKey, { token: authToken, expiresAtMs }, ttlMs);
+		FERMA_SHARED_TOKEN_CACHE.set(
+			cacheKey,
+			{ token: authToken, expiresAtMs },
+			ttlMs,
+		);
 		return authToken;
 	}
 
 	private async postAuthorized(
 		circuitKey: string,
+		cacheKey: string,
 		endpoint: string,
 		body: Record<string, unknown>,
 	): Promise<CloudKktHttpResponse> {
-		let token = await this.getAuthToken(circuitKey, false);
+		let token = await this.getAuthToken(circuitKey, cacheKey, false);
 		let res = await ssrfSafeFermaFetch(
 			circuitKey,
 			`${this.baseUrl}${endpoint}?AuthToken=${encodeURIComponent(token)}`,
@@ -414,7 +439,7 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		);
 
 		if (isFermaAuthError(res.status, res.data)) {
-			token = await this.getAuthToken(circuitKey, true);
+			token = await this.getAuthToken(circuitKey, cacheKey, true);
 			res = await ssrfSafeFermaFetch(
 				circuitKey,
 				`${this.baseUrl}${endpoint}?AuthToken=${encodeURIComponent(token)}`,
@@ -487,9 +512,16 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			});
 		}
 		if (paymentItems.length === 0) {
+			if (allocated.totalNetKopecks > 0n) {
+				throw new OfdRuFermaGatewayError(
+					"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+					"Не заданы способы оплаты для ненулевого чека OFD.ru Ferma.",
+					400,
+				);
+			}
 			paymentItems.push({
-				PaymentType: 1,
-				Sum: kopecksToJsonRubleNumber(allocated.totalNetKopecks),
+				PaymentType: 0,
+				Sum: 0,
 			});
 		}
 
@@ -529,8 +561,11 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			},
 		};
 
+		const tenantOrgId = input.organizationId || this.config.organizationId;
+		this.lastOrganizationId = tenantOrgId?.trim() || undefined;
 		const res = await this.postAuthorized(
-			`cloud_kkt:${input.organizationId}:ofd_ru_ferma`,
+			buildCloudKktTenantCircuitKey(tenantOrgId, this.providerCode, "receipt"),
+			this.buildTokenCacheKey(tenantOrgId),
 			"/api/kkt/cloud/receipt",
 			requestBody,
 		);
@@ -618,8 +653,14 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		const queryPayload = options?.byInvoiceId
 			? { Request: { InvoiceId: providerReceiptId } }
 			: { Request: { ReceiptId: providerReceiptId } };
+		const statusTenantId = this.config.organizationId || this.lastOrganizationId;
 		const res = await this.postAuthorized(
-			"cloud_kkt:ofd_ru_ferma:status",
+			buildCloudKktTenantCircuitKey(
+				statusTenantId,
+				this.providerCode,
+				"status",
+			),
+			this.buildTokenCacheKey(statusTenantId),
 			"/api/kkt/cloud/status",
 			queryPayload,
 		);
@@ -722,21 +763,36 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		const ofdReceiptUrl = deviceObj
 			? readStringProp(deviceObj, "OfdReceiptUrl")
 			: undefined;
+		const fnSerial =
+			(deviceObj ? readStringProp(deviceObj, "FN") : undefined) ??
+			readStringProp(dataObj, "Fn");
+		const fiscalDocumentNumber =
+			(deviceObj ? readStringProp(deviceObj, "FDN") : undefined) ??
+			readStringProp(dataObj, "Fdn");
+		const fiscalSign =
+			(deviceObj ? readStringProp(deviceObj, "FPD") : undefined) ??
+			readStringProp(dataObj, "Fpd");
+		const confirmed =
+			statusCode === 1 ||
+			statusCode === 2 ||
+			statusName === "CONFIRMED" ||
+			statusName === "COMPLETED" ||
+			statusName === "PRINTED";
+		const status: "printed" | "pending" | "failed" = failed
+			? "failed"
+			: confirmed &&
+					hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
+				? "printed"
+				: "pending";
 
 		return {
 			providerCode: this.providerCode,
 			providerReceiptId,
 			externalRequestId: readStringProp(dataObj, "InvoiceId"),
-			status: failed ? "failed" : "printed",
-			fnSerial:
-				(deviceObj ? readStringProp(deviceObj, "FN") : undefined) ??
-				readStringProp(dataObj, "Fn"),
-			fiscalDocumentNumber:
-				(deviceObj ? readStringProp(deviceObj, "FDN") : undefined) ??
-				readStringProp(dataObj, "Fdn"),
-			fiscalSign:
-				(deviceObj ? readStringProp(deviceObj, "FPD") : undefined) ??
-				readStringProp(dataObj, "Fpd"),
+			status,
+			fnSerial,
+			fiscalDocumentNumber,
+			fiscalSign,
 			...(ofdReceiptUrl ? { ofdReceiptUrl } : {}),
 			issuedAtIso:
 				readStringProp(dataObj, "ReceiptDateUtc") ??
@@ -747,7 +803,15 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 	async healthProbe(): Promise<OfdRuFermaHealthProbeResult> {
 		const startedAt = this.clock();
 		try {
-			await this.getAuthToken("cloud_kkt:ofd_ru_ferma:probe", true);
+			await this.getAuthToken(
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"probe",
+				),
+				this.buildTokenCacheKey(this.config.organizationId),
+				true,
+			);
 			return {
 				providerCode: this.providerCode,
 				ok: true,

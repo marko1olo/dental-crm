@@ -22,14 +22,12 @@
  *   `VAT_20`, `VAT_20_120`, `VAT_22`, `VAT_22_122`.
  */
 
-import {
-	HamiltonInvariantError,
-	splitMixedVatReceiptBigInt,
-} from "@dental/shared/finance";
+import { generateUuidV7 } from "@dental/shared";
 import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 import {
+	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktGatewayError,
-	cloudKktTaxSystemSchema,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
 	type CloudKktHealthProbeResult,
@@ -40,6 +38,8 @@ import {
 	type CloudKktStatusResult,
 	type CloudKktVatRateTable,
 	createCloudKktVatMapper,
+	formatCloudKktMeasureRu,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -54,10 +54,12 @@ export const EVOTOR_MOBCASHIER_BASE_URL = "https://mobcashier.evotor.ru";
 
 const EVOTOR_V2_MEDIA_TYPE = "application/vnd.evotor.v2+json";
 const DEFAULT_TIMEOUT_MS = 10_000;
+const MAX_DOCUMENT_PAGES = 10;
 
 export type EvotorIntegrationMode = "mobcashier_preorder" | "inventory_readonly";
 
 export interface EvotorCloudAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly mode: EvotorIntegrationMode;
 	/** Evotor Cloud token (`X-Authorization` / `Authorization: Bearer`) for `api.evotor.ru`. */
 	readonly cloudToken?: string | undefined;
@@ -147,16 +149,7 @@ export const mapVatRateToEvotorTax = createCloudKktVatMapper(
 );
 
 function mapMeasureToEvotorRu(measure: CloudKktMeasure): string {
-	switch (measure) {
-		case "gram":
-			return "г";
-		case "kilogram":
-			return "кг";
-		case "piece":
-		case "other":
-		default:
-			return "шт";
-	}
+	return formatCloudKktMeasureRu(measure);
 }
 
 async function ssrfSafeEvotorFetch(
@@ -275,76 +268,79 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 				"Эвотор «Мобильный кассир» (/api/v1/orders/create) принимает только предварительные заказы на продажу. Для возврата используйте терминал или облачную кассу.",
 			);
 		}
-		if (!input.customerContact || input.customerContact.trim().length === 0) {
+		const allocated = allocateCloudKktReceiptWithHamilton(
+			this.providerCode,
+			input,
+			{
+				createError: (code, message, statusCode) =>
+					new EvotorCloudGatewayError(code, message, statusCode),
+				missingContactMessage:
+					"Не указан контакт покупателя (телефон или email) для заказа Эвотор.",
+				unsupportedTaxSystemMessage: (taxSystem) =>
+					`Эвотор не поддерживает систему налогообложения "${String(taxSystem)}".`,
+				fallbackErrorMessage: "Ошибка расчёта позиций заказа Эвотор.",
+			},
+		);
+
+		const markedLine = allocated.lines.find((line) => line.markingCode?.trim());
+		if (markedLine) {
 			throw new EvotorCloudGatewayError(
 				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				"Не указан контакт покупателя (телефон или email) для заказа Эвотор.",
-				400,
-			);
-		}
-		if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
-			throw new EvotorCloudGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`Эвотор не поддерживает систему налогообложения "${String(input.taxSystem)}".`,
+				`Предчек Эвотор «Мобильный кассир» не поддерживает автоматическую передачу маркированной позиции "${markedLine.name.slice(0, 64)}" без товарного типа маркировки.`,
 				400,
 			);
 		}
 
-		let allocated;
-		try {
-			allocated = splitMixedVatReceiptBigInt({
-				items: input.items.map((item) => ({
-					lineId: item.lineId,
-					name: item.name,
-					unitPriceKopecks: item.unitPriceKopecks,
-					quantity: item.quantity,
-					...(item.lineDiscountKopecks !== undefined
-						? { lineDiscountKopecks: item.lineDiscountKopecks }
-						: {}),
-					...(item.allowCheckDiscount !== undefined
-						? { allowCheckDiscount: item.allowCheckDiscount }
-						: {}),
-					vatRate: item.vatRate,
-					...(item.isMedicalArt149 !== undefined
-						? { isMedicalArt149: item.isMedicalArt149 }
-						: {}),
-				})),
-				...(input.globalDiscountKopecks !== undefined
-					? { globalDiscountKopecks: input.globalDiscountKopecks }
-					: {}),
-				...(input.loyaltyBonusKopecks !== undefined
-					? { loyaltyBonusKopecks: input.loyaltyBonusKopecks }
-					: {}),
-				...(input.partialPaymentTargetKopecks !== undefined
-					? { partialPaymentTargetKopecks: input.partialPaymentTargetKopecks }
-					: {}),
-				tenders: input.tenders,
-			});
-		} catch (err: unknown) {
-			if (err instanceof HamiltonInvariantError || err instanceof RangeError) {
-				throw new EvotorCloudGatewayError(
-					"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-					err.message,
-					400,
-				);
-			}
-			throw new EvotorCloudGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				err instanceof Error ? err.message : "Ошибка расчёта позиций заказа Эвотор.",
-				400,
-			);
-		}
-
-		const srcById = new Map(input.items.map((it) => [it.lineId, it]));
 		const isEmail = input.customerContact.includes("@");
+		const tenderEntries: Array<{
+			readonly payment_type: "CASH" | "ELECTRON" | "SBP" | "ADVANCE" | "CREDIT";
+			readonly amount: number;
+		}> = [];
+		if (allocated.tenders.cashKopecks > 0n) {
+			tenderEntries.push({
+				payment_type: "CASH",
+				amount: kopecksToJsonRubleNumber(allocated.tenders.cashKopecks),
+			});
+		}
+		if (allocated.tenders.cardKopecks > 0n) {
+			tenderEntries.push({
+				payment_type: "ELECTRON",
+				amount: kopecksToJsonRubleNumber(allocated.tenders.cardKopecks),
+			});
+		}
+		if (allocated.tenders.sbpKopecks > 0n) {
+			tenderEntries.push({
+				payment_type: "SBP",
+				amount: kopecksToJsonRubleNumber(allocated.tenders.sbpKopecks),
+			});
+		}
+		if (allocated.tenders.advanceKopecks > 0n) {
+			tenderEntries.push({
+				payment_type: "ADVANCE",
+				amount: kopecksToJsonRubleNumber(allocated.tenders.advanceKopecks),
+			});
+		}
+		if (allocated.tenders.creditKopecks > 0n) {
+			tenderEntries.push({
+				payment_type: "CREDIT",
+				amount: kopecksToJsonRubleNumber(allocated.tenders.creditKopecks),
+			});
+		}
+		if (tenderEntries.length === 0 && allocated.totalNetKopecks > 0n) {
+			throw new EvotorCloudGatewayError(
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				"Не заданы способы оплаты для ненулевого предчека Эвотор.",
+				400,
+			);
+		}
 		const paymentType =
-			allocated.tenders.cashKopecks > 0n &&
-			allocated.tenders.cardKopecks + allocated.tenders.sbpKopecks === 0n
-				? "CASH"
-				: "ELECTRON";
+			tenderEntries.length === 1
+				? (tenderEntries[0]?.payment_type ?? "CASH")
+				: tenderEntries.length > 1
+					? "COMBO_PAY"
+					: "CASH";
 
 		const positions = allocated.lines.map((line) => {
-			const src = srcById.get(line.sourceLineId);
 			const qtyBig = line.quantity > 0n ? line.quantity : 1n;
 			const netBig = BigInt(line.netKopecks);
 			const exactDivisible = netBig % qtyBig === 0n;
@@ -353,14 +349,14 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 				position_uuid: line.lineId,
 				commodity_id: line.sourceLineId,
 				name: line.name.slice(0, 128),
-				measureName: mapMeasureToEvotorRu(src?.measure ?? "piece"),
+				measureName: mapMeasureToEvotorRu(line.measure),
 				quantity: qtyNumber,
 				price: kopecksToJsonRubleNumber(
 					exactDivisible ? netBig / qtyBig : netBig,
 				),
 				tax: mapVatRateToEvotorTax(line.vatRate),
 				type: "NORMAL",
-				settlement_method_type: resolveSettlementMethodType(src?.paymentMethod),
+				settlement_method_type: resolveSettlementMethodType(line.paymentMethod),
 				is_excisable: false,
 				is_age_limited: false,
 			};
@@ -370,7 +366,18 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 			...(isEmail
 				? { client_email: input.customerContact }
 				: { client_phone: input.customerContact }),
+			...(input.paymentPlace ? { payment_place: input.paymentPlace } : {}),
+			...(input.paymentAddress ? { payment_address: input.paymentAddress } : {}),
 			payment_type: paymentType,
+			...(tenderEntries.length > 1
+				? {
+						payments: tenderEntries.map((entry) => ({
+							uuid: generateUuidV7(),
+							amount: entry.amount,
+							payment_type: entry.payment_type,
+						})),
+					}
+				: {}),
 			should_print_receipt: false,
 			external_id: input.externalRequestId,
 			positions,
@@ -378,7 +385,11 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 
 		const nowIso = new Date(this.clock()).toISOString();
 		const res = await ssrfSafeEvotorFetch(
-			`cloud_kkt:${input.organizationId}:evotor_cloud`,
+			buildCloudKktTenantCircuitKey(
+				input.organizationId || this.config.organizationId,
+				this.providerCode,
+				"receipt",
+			),
 			`${this.mobCashierBaseUrl}/api/v1/orders/create`,
 			{
 				method: "POST",
@@ -440,7 +451,11 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 	): Promise<EvotorStatusResult> {
 		if (this.config.mode === "mobcashier_preorder") {
 			const res = await ssrfSafeEvotorFetch(
-				"cloud_kkt:evotor_cloud:orders",
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"orders",
+				),
 				`${this.mobCashierBaseUrl}/api/v1/orders/get`,
 				{
 					method: "GET",
@@ -480,7 +495,11 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 				const fnSerial = readStringProp(found, "fn_number");
 				const fiscalDocumentNumber = readStringProp(found, "fiscal_document_number");
 				const fiscalSign = readStringProp(found, "fiscal_sign");
-				const hasFiscal = Boolean(fnSerial && fiscalDocumentNumber && fiscalSign);
+				const hasFiscal = hasCompleteFiscalTriplet({
+					fnSerial,
+					fiscalDocumentNumber,
+					fiscalSign,
+				});
 				return {
 					providerCode: this.providerCode,
 					providerReceiptId,
@@ -506,57 +525,86 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 		}
 
 		const storeUuid = this.config.storeUuid?.trim() ?? "";
-		const res = await ssrfSafeEvotorFetch(
-			"cloud_kkt:evotor_cloud:documents",
-			`${this.cloudBaseUrl}/api/v1/inventories/stores/${encodeURIComponent(storeUuid)}/documents?type=SELL`,
-			{
-				method: "GET",
-				headers: this.cloudReadHeaders(),
-			},
-			this.config.transport,
+		const baseDocsUrl = `${this.cloudBaseUrl}/api/v1/inventories/stores/${encodeURIComponent(storeUuid)}/documents`;
+		const docsCircuitKey = buildCloudKktTenantCircuitKey(
+			this.config.organizationId,
+			this.providerCode,
+			"documents",
 		);
-		if (!res.ok) {
-			return {
-				providerCode: this.providerCode,
-				providerReceiptId,
-				status: "failed",
-				errorMessage: `Эвотор documents HTTP ${res.status}.`,
-			};
+		const seenCursors = new Set<string>();
+		let nextCursor: string | undefined;
+
+		for (let page = 0; page < MAX_DOCUMENT_PAGES; page += 1) {
+			const pageUrl = nextCursor
+				? `${baseDocsUrl}?cursor=${encodeURIComponent(nextCursor)}`
+				: `${baseDocsUrl}?type=SELL`;
+			const res = await ssrfSafeEvotorFetch(
+				docsCircuitKey,
+				pageUrl,
+				{
+					method: "GET",
+					headers: this.cloudReadHeaders(),
+				},
+				this.config.transport,
+			);
+			if (!res.ok) {
+				return {
+					providerCode: this.providerCode,
+					providerReceiptId,
+					status: "failed",
+					errorMessage: `Эвотор documents HTTP ${res.status}.`,
+				};
+			}
+			const items = Array.isArray(res.data.items) ? res.data.items : [];
+			const matched = items.find(
+				(doc) =>
+					isPlainRecord(doc) &&
+					(readStringProp(doc, "uuid") === providerReceiptId ||
+						readStringProp(doc, "id") === providerReceiptId),
+			);
+			if (matched && isPlainRecord(matched)) {
+				const extras = isPlainRecord(matched.extras) ? matched.extras : undefined;
+				const fnSerial =
+					readStringProp(matched, "fnNumber") ??
+					(extras ? readStringProp(extras, "fnNumber") : undefined);
+				const fiscalDocumentNumber =
+					readStringProp(matched, "number") ??
+					(extras ? readStringProp(extras, "fiscalDocumentNumber") : undefined);
+				const fiscalSign =
+					readStringProp(matched, "fiscalSign") ??
+					(extras ? readStringProp(extras, "fiscalSign") : undefined);
+				const hasFiscal = hasCompleteFiscalTriplet({
+					fnSerial,
+					fiscalDocumentNumber,
+					fiscalSign,
+				});
+
+				return {
+					providerCode: this.providerCode,
+					providerReceiptId,
+					status: hasFiscal ? "printed" : "pending",
+					...(fnSerial ? { fnSerial } : {}),
+					...(fiscalDocumentNumber ? { fiscalDocumentNumber } : {}),
+					...(fiscalSign ? { fiscalSign } : {}),
+					receiptIssuedAt: readStringProp(matched, "closeDate"),
+				};
+			}
+
+			const paging = isPlainRecord(res.data.paging) ? res.data.paging : undefined;
+			const cursorCandidate = paging
+				? readStringProp(paging, "next_cursor")
+				: undefined;
+			if (!cursorCandidate || seenCursors.has(cursorCandidate)) {
+				break;
+			}
+			seenCursors.add(cursorCandidate);
+			nextCursor = cursorCandidate;
 		}
-		const items = Array.isArray(res.data.items) ? res.data.items : [];
-		const matched = items.find(
-			(doc) =>
-				isPlainRecord(doc) &&
-				(readStringProp(doc, "uuid") === providerReceiptId ||
-					readStringProp(doc, "id") === providerReceiptId),
-		);
-		if (!matched || !isPlainRecord(matched)) {
-			return {
-				providerCode: this.providerCode,
-				providerReceiptId,
-				status: "pending",
-			};
-		}
-		const extras = isPlainRecord(matched.extras) ? matched.extras : undefined;
-		const fnSerial =
-			readStringProp(matched, "fnNumber") ??
-			(extras ? readStringProp(extras, "fnNumber") : undefined);
-		const fiscalDocumentNumber =
-			readStringProp(matched, "number") ??
-			(extras ? readStringProp(extras, "fiscalDocumentNumber") : undefined);
-		const fiscalSign =
-			readStringProp(matched, "fiscalSign") ??
-			(extras ? readStringProp(extras, "fiscalSign") : undefined);
-		const hasFiscal = Boolean(fnSerial && fiscalDocumentNumber && fiscalSign);
 
 		return {
 			providerCode: this.providerCode,
 			providerReceiptId,
-			status: hasFiscal ? "printed" : "pending",
-			...(fnSerial ? { fnSerial } : {}),
-			...(fiscalDocumentNumber ? { fiscalDocumentNumber } : {}),
-			...(fiscalSign ? { fiscalSign } : {}),
-			receiptIssuedAt: readStringProp(matched, "closeDate"),
+			status: "pending",
 		};
 	}
 
@@ -571,7 +619,11 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 		}
 		if (orderIds.length === 0) return true;
 		const res = await ssrfSafeEvotorFetch(
-			"cloud_kkt:evotor_cloud:orders",
+			buildCloudKktTenantCircuitKey(
+				this.config.organizationId,
+				this.providerCode,
+				"orders",
+			),
 			`${this.mobCashierBaseUrl}/api/v1/orders/delete`,
 			{
 				method: "DELETE",
@@ -585,11 +637,16 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 
 	async healthProbe(): Promise<EvotorHealthProbeResult> {
 		const startedAt = this.clock();
+		const probeCircuitKey = buildCloudKktTenantCircuitKey(
+			this.config.organizationId,
+			this.providerCode,
+			"probe",
+		);
 		try {
 			const res =
 				this.config.mode === "mobcashier_preorder"
 					? await ssrfSafeEvotorFetch(
-							"cloud_kkt:evotor_cloud:probe",
+							probeCircuitKey,
 							`${this.mobCashierBaseUrl}/api/v1/orders/get`,
 							{
 								method: "GET",
@@ -598,7 +655,7 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 							this.config.transport,
 						)
 					: await ssrfSafeEvotorFetch(
-							"cloud_kkt:evotor_cloud:probe",
+							probeCircuitKey,
 							`${this.cloudBaseUrl}/stores`,
 							{
 								method: "GET",

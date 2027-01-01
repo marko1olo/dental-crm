@@ -14,10 +14,12 @@ import { resolveValidIanaTimeZone } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktConfigError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
+	type CloudKktMeasure,
 	type CloudKktOperationType,
 	type CloudKktPaymentMethod,
 	type CloudKktPaymentSubject,
@@ -29,9 +31,11 @@ import {
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
 	createCloudKktVatMapper,
+	hasCompleteFiscalTriplet,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
+	mapCloudKktMeasure,
 	readHeaderCaseInsensitive,
 	readStringProp,
 	ssrfSafeCloudKktFetch,
@@ -41,6 +45,7 @@ import {
 export const MODUL_KASSA_DEFAULT_BASE_URL = "https://service.modulpos.ru/api/fn/v1";
 
 export interface ModulKassaAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly username: string;
 	readonly password: string;
 	readonly retailPointId?: string | undefined;
@@ -48,6 +53,21 @@ export interface ModulKassaAdapterConfig {
 	readonly baseUrl?: string | undefined;
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
+
+/**
+ * ModulKassa API `measure` enum (https://modulkassa.ru/api/fn/v1/doc).
+ */
+const MODUL_KASSA_MEASURE_TABLE: Readonly<Record<CloudKktMeasure, string>> = {
+	piece: "pcs",
+	gram: "g",
+	kilogram: "kg",
+	milliliter: "mltr",
+	liter: "ltr",
+	day: "days",
+	hour: "h",
+	minute: "min",
+	other: "other",
+};
 
 const MODUL_KASSA_VAT_TABLE: CloudKktVatRateTable<{
 	readonly vatTag: number;
@@ -169,6 +189,7 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 		const tz = resolveValidIanaTimeZone(input.clinicTimeZone ?? "Europe/Moscow");
 		const checkoutDateTime = formatInClinicTz(new Date(), tz, "ISO_LOCAL");
 		const nowIso = new Date().toISOString();
+		const isEmail = input.customerContact.includes("@");
 
 		const inventPositions = allocated.lines.map((line) => {
 			const vat = mapVatRateToModulKassaTag(line.vatRate);
@@ -181,7 +202,7 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 				vatCode: vat.vatCode,
 				paymentMethod: mapModulPaymentMethod(line.paymentMethod),
 				paymentObject: mapModulSubject(line.paymentSubject),
-				measure: line.measure === "gram" ? "г" : line.measure === "kilogram" ? "кг" : "шт",
+				measure: mapCloudKktMeasure(line.measure, MODUL_KASSA_MEASURE_TABLE),
 				...(line.markingCode ? { markingCode: line.markingCode } : {}),
 			};
 		});
@@ -219,7 +240,9 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 			docType: mapModulDocType(input.operationType),
 			checkoutDateTime,
 			taxMode: mapModulTaxMode(input.taxSystem),
-			email: input.customerContact,
+			...(isEmail
+				? { email: input.customerContact }
+				: { phone: input.customerContact }),
 			printReceipt: false,
 			...(this.config.retailPointId ? { retailPointId: this.config.retailPointId } : {}),
 			...(input.callbackUrl ? { callbackUrl: input.callbackUrl } : {}),
@@ -231,7 +254,11 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			`cloud_kkt:${input.organizationId}:modul_kassa`,
+			buildCloudKktTenantCircuitKey(
+				input.organizationId || this.config.organizationId,
+				this.providerCode,
+				"receipt",
+			),
 			`${this.baseUrl}/doc`,
 			{
 				method: "POST",
@@ -271,9 +298,8 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 		const fiscalSign = readStringProp(fiscalInfo, "fnDocMark");
 		const statusStr = (readStringProp(res.data, "status") ?? "").toUpperCase();
 		const isDone =
-			statusStr === "COMPLETED" ||
-			statusStr === "PRINTED" ||
-			Boolean(fnSerial && fiscalDocumentNumber && fiscalSign);
+			(statusStr === "COMPLETED" || statusStr === "PRINTED") &&
+			hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign });
 
 		return {
 			providerCode: this.providerCode,
@@ -294,7 +320,11 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 	async getReceiptStatus(providerReceiptId: string): Promise<CloudKktStatusResult> {
 		const res = await ssrfSafeCloudKktFetch(
 			this.providerCode,
-			"cloud_kkt:modul_kassa:status",
+			buildCloudKktTenantCircuitKey(
+				this.config.organizationId,
+				this.providerCode,
+				"status",
+			),
 			`${this.baseUrl}/doc/${encodeURIComponent(providerReceiptId)}/status`,
 			{
 				method: "GET",
@@ -326,9 +356,8 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 		const status: "printed" | "pending" | "failed" =
 			statusStr === "FAILED"
 				? "failed"
-				: statusStr === "COMPLETED" ||
-						statusStr === "PRINTED" ||
-						Boolean(fnSerial && fiscalDocumentNumber && fiscalSign)
+				: (statusStr === "COMPLETED" || statusStr === "PRINTED") &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
 					? "printed"
 					: "pending";
 
@@ -344,32 +373,46 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 
 	verifyWebhook(input: CloudKktWebhookVerifyInput): CloudKktWebhookEvent {
 		const expectedSecret = this.config.webhookSecret?.trim();
-		if (expectedSecret) {
-			const providedSig =
-				readHeaderCaseInsensitive(input.headers, "X-Modul-Signature") ??
-				readHeaderCaseInsensitive(input.headers, "X-Webhook-Token");
-			if (!providedSig) {
-				throw new CloudKktWebhookAuthError(
-					this.providerCode,
-					"Отсутствует подпись вебхука МодульКассы.",
-				);
-			}
-			const computed = cryptoHexHmacSha256(input.rawBodyBuffer, expectedSecret);
-			if (
-				!timingSafeHexOrUtf8Equal(providedSig.toLowerCase(), computed.toLowerCase()) &&
-				!timingSafeHexOrUtf8Equal(providedSig, expectedSecret)
-			) {
-				throw new CloudKktWebhookAuthError(
-					this.providerCode,
-					"Некорректная подпись вебхука МодульКассы.",
-				);
-			}
+		if (!expectedSecret) {
+			throw new CloudKktWebhookAuthError(
+				this.providerCode,
+				"Не задан секрет подписи вебхука МодульКассы.",
+			);
+		}
+		const providedSig =
+			readHeaderCaseInsensitive(input.headers, "X-Modul-Signature") ??
+			readHeaderCaseInsensitive(input.headers, "X-Webhook-Token");
+		if (!providedSig) {
+			throw new CloudKktWebhookAuthError(
+				this.providerCode,
+				"Отсутствует подпись вебхука МодульКассы.",
+			);
+		}
+		const computed = cryptoHexHmacSha256(input.rawBodyBuffer, expectedSecret);
+		if (
+			!timingSafeHexOrUtf8Equal(providedSig.toLowerCase(), computed.toLowerCase()) &&
+			!timingSafeHexOrUtf8Equal(providedSig, expectedSecret)
+		) {
+			throw new CloudKktWebhookAuthError(
+				this.providerCode,
+				"Некорректная подпись вебхука МодульКассы.",
+			);
 		}
 
 		const fiscalInfo = isPlainRecord(input.parsedBody.fiscalInfo)
 			? input.parsedBody.fiscalInfo
 			: input.parsedBody;
 		const statusStr = (readStringProp(input.parsedBody, "status") ?? "").toUpperCase();
+		const fnSerial = readStringProp(fiscalInfo, "fnNumber");
+		const fiscalDocumentNumber = readStringProp(fiscalInfo, "fnDocNumber");
+		const fiscalSign = readStringProp(fiscalInfo, "fnDocMark");
+		const status: "printed" | "pending" | "failed" =
+			statusStr === "FAILED"
+				? "failed"
+				: (statusStr === "COMPLETED" || statusStr === "PRINTED") &&
+						hasCompleteFiscalTriplet({ fnSerial, fiscalDocumentNumber, fiscalSign })
+					? "printed"
+					: "pending";
 
 		return {
 			providerCode: this.providerCode,
@@ -378,10 +421,10 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 				readStringProp(input.parsedBody, "docNum") ??
 				"unknown",
 			externalRequestId: readStringProp(input.parsedBody, "docNum"),
-			status: statusStr === "FAILED" ? "failed" : "printed",
-			fnSerial: readStringProp(fiscalInfo, "fnNumber"),
-			fiscalDocumentNumber: readStringProp(fiscalInfo, "fnDocNumber"),
-			fiscalSign: readStringProp(fiscalInfo, "fnDocMark"),
+			status,
+			fnSerial,
+			fiscalDocumentNumber,
+			fiscalSign,
 			issuedAtIso: new Date().toISOString(),
 		};
 	}
@@ -391,7 +434,11 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 		try {
 			const res = await ssrfSafeCloudKktFetch(
 				this.providerCode,
-				"cloud_kkt:modul_kassa:probe",
+				buildCloudKktTenantCircuitKey(
+					this.config.organizationId,
+					this.providerCode,
+					"probe",
+				),
 				`${this.baseUrl}/status`,
 				{
 					method: "GET",

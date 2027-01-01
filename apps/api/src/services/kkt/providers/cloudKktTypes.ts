@@ -87,6 +87,11 @@ export const cloudKktMeasureSchema = z.enum([
 	"piece",
 	"gram",
 	"kilogram",
+	"milliliter",
+	"liter",
+	"day",
+	"hour",
+	"minute",
 	"other",
 ]);
 export type CloudKktMeasure = z.infer<typeof cloudKktMeasureSchema>;
@@ -280,12 +285,49 @@ export interface CloudKktWebhookEvent {
 	readonly providerCode: CloudKktProviderCode;
 	readonly providerReceiptId: string;
 	readonly externalRequestId?: string | undefined;
-	readonly status: "printed" | "failed";
+	readonly status: "printed" | "pending" | "failed";
 	readonly fnSerial?: string | undefined;
 	readonly fiscalDocumentNumber?: string | undefined;
 	readonly fiscalSign?: string | undefined;
 	readonly totalNetKopecks?: bigint | undefined;
 	readonly issuedAtIso: string;
+}
+
+export interface FiscalTripletLike {
+	readonly fnSerial?: string | null | undefined;
+	readonly fiscalDocumentNumber?: string | null | undefined;
+	readonly fiscalSign?: string | null | undefined;
+}
+
+/**
+ * Fail-closed fiscal completeness guard (54-FZ): a receipt may transition to
+ * `"printed"` only when FN, FD, and FPD are all present and non-empty.
+ */
+export function hasCompleteFiscalTriplet(triplet: FiscalTripletLike): boolean {
+	return Boolean(
+		triplet.fnSerial?.trim() &&
+			triplet.fiscalDocumentNumber?.trim() &&
+			triplet.fiscalSign?.trim(),
+	);
+}
+
+export type CloudKktCircuitOperation =
+	| "receipt"
+	| "status"
+	| "probe"
+	| "orders"
+	| "documents";
+
+/**
+ * Tenant-scoped circuit breaker key to prevent cross-tenant DoS across cloud KKT providers.
+ */
+export function buildCloudKktTenantCircuitKey(
+	organizationId: string | undefined,
+	providerCode: CloudKktProviderCode,
+	operation: CloudKktCircuitOperation,
+): string {
+	const tenantKey = organizationId?.trim() || "unscoped";
+	return `cloud_kkt:${tenantKey}:${providerCode}:${operation}`;
 }
 
 export interface CloudKktHealthProbeResult {
@@ -481,16 +523,61 @@ export function resolveTag1214Code(method: CloudKktPaymentMethod): number {
 	}
 }
 
+const CLOUD_KKT_MEASURE_RU_LABELS: Readonly<Record<CloudKktMeasure, string>> = {
+	piece: "шт",
+	gram: "г",
+	kilogram: "кг",
+	milliliter: "мл",
+	liter: "л",
+	day: "сут",
+	hour: "ч",
+	minute: "мин",
+	other: "иное",
+};
+
+/**
+ * Declarative unit mapper across all cloud KKT providers (SSOT).
+ * Avoids collapsing volume/time measures into `"шт"`.
+ */
+export function mapCloudKktMeasure<TValue>(
+	measure: CloudKktMeasure,
+	table: Readonly<Record<CloudKktMeasure, TValue>>,
+): TValue {
+	return Object.prototype.hasOwnProperty.call(table, measure)
+		? table[measure]
+		: table.other;
+}
+
+export function formatCloudKktMeasureRu(measure: CloudKktMeasure): string {
+	return mapCloudKktMeasure(measure, CLOUD_KKT_MEASURE_RU_LABELS);
+}
+
+/**
+ * FFD 1.2 Tag 2108 per Order FNS No. ED-7-20/662@, Table 114:
+ * 0=piece, 10=gram, 11=kilogram, 40=milliliter, 41=liter,
+ * 70=day, 71=hour, 72=minute, 255=other.
+ */
 export function resolveTag2108Code(measure: CloudKktMeasure): number {
 	switch (measure) {
+		case "piece":
+			return 0;
 		case "gram":
 			return 10;
 		case "kilogram":
 			return 11;
-		case "piece":
+		case "milliliter":
+			return 40;
+		case "liter":
+			return 41;
+		case "day":
+			return 70;
+		case "hour":
+			return 71;
+		case "minute":
+			return 72;
 		case "other":
 		default:
-			return 0;
+			return 255;
 	}
 }
 
@@ -773,12 +860,24 @@ function mapTag1214ToMethod(tag1214: number): CloudKktPaymentMethod {
 
 function mapTag2108ToMeasure(tag2108: number): CloudKktMeasure {
 	switch (tag2108) {
+		case 0:
+			return "piece";
 		case 10:
 			return "gram";
 		case 11:
 			return "kilogram";
+		case 40:
+			return "milliliter";
+		case 41:
+			return "liter";
+		case 70:
+			return "day";
+		case 71:
+			return "hour";
+		case 72:
+			return "minute";
 		default:
-			return "piece";
+			return "other";
 	}
 }
 

@@ -18,7 +18,10 @@ import {
 	defineStreamRoute,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
-import { fiscalReceiptQueue } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
+import {
+	fiscalReceiptQueue,
+	payments,
+} from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -41,6 +44,7 @@ import {
 	cloudKktVatRateSchema,
 	createCloudKktAdapter,
 	dispatchCloudKktReceiptWithTxSplit,
+	hasCompleteFiscalTriplet,
 	isPlainRecord,
 	loadClinicCloudKktContextInTx,
 } from "../../services/kkt/providers/index.js";
@@ -553,6 +557,12 @@ export async function registerCloudKktRoutes(
 						parsedBody,
 						headers: request.headers,
 					});
+					const effectiveStatus: "printed" | "pending" | "failed" =
+						event.status === "failed"
+							? "failed"
+							: event.status === "printed" && hasCompleteFiscalTriplet(event)
+								? "printed"
+								: "pending";
 
 					const externalRequestId = event.externalRequestId;
 					if (externalRequestId) {
@@ -573,7 +583,7 @@ export async function registerCloudKktRoutes(
 							if (!existing) {
 								return;
 							}
-							if (existing.status === "printed" && event.status !== "printed") {
+							if (existing.status === "printed" && effectiveStatus !== "printed") {
 								return;
 							}
 
@@ -591,17 +601,23 @@ export async function registerCloudKktRoutes(
 							};
 							const parsedIssuedAt = event.issuedAtIso ? new Date(event.issuedAtIso) : null;
 							const nextPrintedAt =
-								event.status === "printed"
+								effectiveStatus === "printed"
 									? existing.printedAt ??
 										(parsedIssuedAt && !Number.isNaN(parsedIssuedAt.getTime())
 											? parsedIssuedAt
 											: new Date())
 									: existing.printedAt;
+							const nextQueueStatus =
+								effectiveStatus === "printed"
+									? "printed"
+									: effectiveStatus === "failed"
+										? "failed"
+										: "pending_print";
 
 							await tx
 								.update(fiscalReceiptQueue)
 								.set({
-									status: event.status === "printed" ? "printed" : "failed",
+									status: nextQueueStatus,
 									printedAt: nextPrintedAt,
 									payloadJson: mergedPayload,
 									updatedAt: new Date(),
@@ -612,6 +628,59 @@ export async function registerCloudKktRoutes(
 										eq(fiscalReceiptQueue.externalRequestId, externalRequestId),
 									),
 								);
+
+							if (effectiveStatus === "printed" && existing.paymentId) {
+								const [payment] = await tx
+									.select({
+										id: payments.id,
+										fiscalReceiptNumber: payments.fiscalReceiptNumber,
+										fiscalReceiptIssuedAt: payments.fiscalReceiptIssuedAt,
+										fiscalReceipt: payments.fiscalReceipt,
+									})
+									.from(payments)
+									.where(
+										and(
+											eq(payments.organizationId, organizationId),
+											eq(payments.id, existing.paymentId),
+										),
+									)
+									.for("update")
+									.limit(1);
+
+								if (payment) {
+									const prevFiscal = isPlainRecord(payment.fiscalReceipt)
+										? payment.fiscalReceipt
+										: {};
+									const issuedAtStr = nextPrintedAt
+										? nextPrintedAt.toISOString()
+										: new Date().toISOString();
+									await tx
+										.update(payments)
+										.set({
+											fiscalReceiptNumber:
+												payment.fiscalReceiptNumber ??
+												event.fiscalDocumentNumber ??
+												null,
+											fiscalReceiptIssuedAt:
+												payment.fiscalReceiptIssuedAt ?? issuedAtStr,
+											fiscalReceipt: {
+												...prevFiscal,
+												fn: event.fnSerial,
+												fd: event.fiscalDocumentNumber,
+												fpd: event.fiscalSign,
+												provider: event.providerCode,
+												providerReceiptId: event.providerReceiptId,
+											},
+											updatedAt: new Date(),
+										})
+										.where(
+											and(
+												eq(payments.organizationId, organizationId),
+												eq(payments.id, payment.id),
+											),
+										);
+								}
+							}
 						});
 					}
 
@@ -620,7 +689,7 @@ export async function registerCloudKktRoutes(
 						providerCode: event.providerCode,
 						providerReceiptId: event.providerReceiptId,
 						externalRequestId: event.externalRequestId ?? null,
-						status: event.status,
+						status: effectiveStatus,
 						fnSerial: event.fnSerial ?? null,
 						fiscalDocumentNumber: event.fiscalDocumentNumber ?? null,
 						fiscalSign: event.fiscalSign ?? null,
