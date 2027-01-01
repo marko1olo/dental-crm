@@ -108,6 +108,8 @@ function readAppointmentOptionalIdParams(raw: unknown): AppointmentOptionalIdPar
 	};
 }
 
+export const APPOINTMENTS_QUERY_LIMIT = 1000;
+
 export async function handleGetAppointments(
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -218,13 +220,15 @@ export async function handleGetAppointments(
 				),
 			)
 			.where(and(...conditions))
-			.orderBy(asc(appointments.startsAt))
-			.limit(1000);
+			.orderBy(asc(appointments.startsAt), asc(appointments.id))
+			.limit(APPOINTMENTS_QUERY_LIMIT + 1);
+		const hasMore = rows.length > APPOINTMENTS_QUERY_LIMIT;
+		const boundedRows = hasMore ? rows.slice(0, APPOINTMENTS_QUERY_LIMIT) : rows;
 		const maskPhones = await resolveListPhoneMasking(orgId, resolvedPrincipal, tx);
-		return { rows, maskPhones };
+		return { rows: boundedRows, hasMore, maskPhones };
 	};
 
-	const { rows, maskPhones } = externalCtx
+	const { rows, hasMore, maskPhones } = externalCtx
 		? await runQuery(externalCtx.tx)
 		: await withTenantReadCtx(orgId, runQuery);
 
@@ -262,6 +266,8 @@ export async function handleGetAppointments(
 		success: true,
 		data: formatted,
 		appointments: formatted,
+		hasMore,
+		truncated: hasMore,
 	});
 }
 

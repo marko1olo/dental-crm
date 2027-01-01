@@ -10,6 +10,11 @@ import {
 import type { ExportBackupResult } from "../../../services/offline/offlineBackupService";
 import { DenteButton, DenteInput } from "../../ui";
 
+function formatMiddleChecksum(sha256: string): string {
+	if (sha256.length <= 16) return sha256;
+	return `${sha256.slice(0, 8)}…${sha256.slice(-8)}`;
+}
+
 export interface OfflineBackupExportSectionProps {
 	readonly exportPassphrase: string;
 	readonly setExportPassphrase: (v: string) => void;
@@ -222,8 +227,8 @@ export const OfflineBackupExportSection: React.FC<
 						</div>
 						<div>
 							Код целостности:{" "}
-							<strong>
-								{lastExportResult.header.payloadSha256.substring(0, 16)}...
+							<strong title={lastExportResult.header.payloadSha256}>
+								{formatMiddleChecksum(lastExportResult.header.payloadSha256)}
 							</strong>
 						</div>
 						<div>

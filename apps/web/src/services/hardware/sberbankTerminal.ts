@@ -199,6 +199,8 @@ const hwAgentPosResponseSchema = z.object({
 	terminalId: z.string().optional(),
 	cardType: z.string().optional(),
 	slipText: z.string().optional(),
+	ambiguous: z.boolean().optional(),
+	requiresReconciliation: z.boolean().optional(),
 });
 
 const hwAgentCancelResponseSchema = z.object({
@@ -264,6 +266,8 @@ export interface PendingSberPosSettlement {
 }
 
 const PENDING_SETTLEMENT_STORAGE_KEY = "dente_pending_sber_pos_settlement_v1";
+const AMBIGUOUS_TERMINAL_WARNING_RU =
+	"Ответ терминала не получен — проверьте чек перед повтором";
 
 function resolvePendingSettlementStorageKey(organizationId: string): string {
 	return `${PENDING_SETTLEMENT_STORAGE_KEY}:${organizationId}`;
@@ -359,6 +363,7 @@ export class SberbankTerminalService {
 	private agentTokenProvider: ((orgId: string) => string | null | undefined) | null = null;
 	private currentStatus: SberPosTerminalStatus = "ready";
 	private currentMessage = "Ожидание карты на терминале Сбербанк...";
+	private currentMeta: Record<string, unknown> | undefined = undefined;
 	private listeners: Set<SberTerminalStatusListener> = new Set();
 	private activeTransactionId: string | null = null;
 	private abortController: AbortController | null = null;
@@ -454,7 +459,7 @@ export class SberbankTerminalService {
 
 	public subscribeStatus(listener: SberTerminalStatusListener): () => void {
 		this.listeners.add(listener);
-		listener(this.currentStatus, this.currentMessage);
+		listener(this.currentStatus, this.currentMessage, this.currentMeta);
 		return () => {
 			this.listeners.delete(listener);
 		};
@@ -467,6 +472,7 @@ export class SberbankTerminalService {
 	): void {
 		this.currentStatus = status;
 		this.currentMessage = message;
+		this.currentMeta = meta;
 		for (const listener of this.listeners) {
 			try {
 				listener(status, message, meta);
@@ -562,11 +568,24 @@ export class SberbankTerminalService {
 				controller.signal,
 			);
 
-			if (res.success) {
+			if (res.success && !(res.ambiguous || res.requiresReconciliation)) {
 				this.updateStatus("success", "Банковская смена закрыта. Итоги совпали с банком.");
 				if (res.customerSlip) {
 					void hardwarePrinter.printBankSlip(res.customerSlip);
 				}
+			} else if (res.ambiguous || res.requiresReconciliation) {
+				const detail = res.responseMessageRu.trim();
+				const warnMsg =
+					detail && detail !== AMBIGUOUS_TERMINAL_WARNING_RU
+						? detail
+						: AMBIGUOUS_TERMINAL_WARNING_RU;
+				this.updateStatus("communication_error", warnMsg, {
+					responseCode: res.responseCode,
+					ambiguous: true,
+					requiresReconciliation: true,
+					orderId,
+				});
+				showToast(AMBIGUOUS_TERMINAL_WARNING_RU, "warning");
 			} else {
 				this.updateStatus("card_declined", res.responseMessageRu || "Банк отклонил сверку итогов.");
 			}
@@ -763,7 +782,9 @@ export class SberbankTerminalService {
 				controller.signal,
 			);
 
-			if (response.success) {
+			const isAmbiguousResponse =
+				response.ambiguous === true || response.requiresReconciliation === true;
+			if (response.success && !isAmbiguousResponse) {
 				// 4b. Persist confirmed terminal settlement to PG18 / cashbox / OFD queue BEFORE showing success
 				if (operation !== "settlement") {
 					const backendOperation: "sale" | "refund" | "void" =
@@ -835,6 +856,19 @@ export class SberbankTerminalService {
 						logger.warn("[SberbankTerminalService] Automatic bank slip print failed:", printErr);
 					}
 				}
+			} else if (isAmbiguousResponse) {
+				const detail = response.responseMessageRu.trim();
+				const warnMsg =
+					detail && detail !== AMBIGUOUS_TERMINAL_WARNING_RU
+						? detail
+						: AMBIGUOUS_TERMINAL_WARNING_RU;
+				this.updateStatus("communication_error", warnMsg, {
+					responseCode: response.responseCode,
+					ambiguous: true,
+					requiresReconciliation: true,
+					orderId: effectiveOrderId,
+				});
+				showToast(AMBIGUOUS_TERMINAL_WARNING_RU, "warning");
 			} else {
 				const errInfo = SBER_POS_ERROR_CODES[response.responseCode] || {
 					titleRu: "Отказ",
@@ -1162,13 +1196,23 @@ export class SberbankTerminalService {
 		const cardHash = raw.cardMask ?? "";
 		const cardIssuer = cardHash ? detectCardSystem(cardHash, "") : (raw.cardType ?? "");
 		const slipText = raw.slipText ?? "";
+		const isAmbiguous =
+			raw.ambiguous === true || raw.requiresReconciliation === true;
+		const trimmedHuman = raw.humanMessage?.trim() ?? "";
 		const defaultMsg = raw.approved
 			? "Оплата одобрена терминалом"
 			: `Терминал отклонил операцию (код ${raw.hostCode})`;
+		const responseMessageRu = isAmbiguous
+			? trimmedHuman
+				? trimmedHuman.toLowerCase().includes("проверьте чек")
+					? trimmedHuman
+					: `${AMBIGUOUS_TERMINAL_WARNING_RU}. ${trimmedHuman}`
+				: AMBIGUOUS_TERMINAL_WARNING_RU
+			: trimmedHuman || defaultMsg;
 		return {
-			success: raw.approved,
+			success: raw.approved && !isAmbiguous,
 			responseCode: raw.hostCode,
-			responseMessageRu: raw.humanMessage?.trim() || defaultMsg,
+			responseMessageRu,
 			terminalId: raw.terminalId?.trim() || config.terminalId || "",
 			merchantId: config.merchantId || "",
 			rrn: raw.rrn?.trim() ?? "",
@@ -1182,6 +1226,10 @@ export class SberbankTerminalService {
 			operationType: req.operation,
 			customerSlip: slipText,
 			merchantSlip: slipText,
+			...(raw.ambiguous !== undefined ? { ambiguous: raw.ambiguous } : {}),
+			...(raw.requiresReconciliation !== undefined
+				? { requiresReconciliation: raw.requiresReconciliation }
+				: {}),
 		};
 	}
 

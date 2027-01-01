@@ -9,6 +9,7 @@ import zlib from "node:zlib";
 import { afterEach, describe, it } from "node:test";
 import aiSecretsBridge from "../src/aiSecretsAndConnectivityBridge.cjs";
 import ctViewerBridge from "../src/ctViewerBridge.cjs";
+import { resolveDesktopAppVersion } from "../src/embeddedServerSupervisor.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import twainBridge from "../src/twainWiaScannerBridge.cjs";
 import zeroBrick from "../src/zeroBrickFleetGuard.cjs";
@@ -190,7 +191,7 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 			getUserDataDir: () => staleLegacyDir,
 		});
 		const freshCanonicalState = await legacyHandlers.get("dente:get-boot-slot-state")(h2.validEvent);
-		assert.equal(freshCanonicalState.activeVersion, "1.0.0", "Stale boot-state.json must be ignored");
+		assert.equal(freshCanonicalState.activeVersion, resolveDesktopAppVersion(), "Stale boot-state.json must be ignored");
 		assert.deepEqual(freshCanonicalState.quarantinedVersions, []);
 		assert.equal(fs.existsSync(path.join(staleLegacyDir, "boot-slot-state.json")), true);
 

@@ -123,6 +123,8 @@ export interface SberPosTransactionResponse {
 	readonly merchantSlip: string;
 	readonly qrPayload?: string | undefined;
 	readonly settlementTotals?: SberSettlementTotals | undefined;
+	readonly ambiguous?: boolean | undefined;
+	readonly requiresReconciliation?: boolean | undefined;
 }
 
 export interface SberPosErrorCodeInfo {

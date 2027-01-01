@@ -3,8 +3,20 @@
  * Mandate 8b (<= 120 lines).
  */
 
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
+} from "../../lib/orgScope";
 import { logger } from "../../utils/logger";
 import { getDesktopNativeApi } from "./platformDetection";
+
+function resolvePopoutOrganizationId(explicitOrgId?: string): string | undefined {
+	const scoped = resolveActiveOfflineOrgScope(explicitOrgId);
+	if (!scoped || scoped === UNSCOPED_OFFLINE_ORG_SCOPE) {
+		return undefined;
+	}
+	return scoped;
+}
 
 export interface CbctPopoutResult {
 	success: boolean;
@@ -18,6 +30,7 @@ export interface CbctPopoutResult {
 
 export async function openCbctPopoutWindow(params: {
 	url?: string | undefined;
+	organizationId?: string | undefined;
 	studyId?: string | undefined;
 	patientId?: string | undefined;
 	patientName?: string | undefined;
@@ -26,10 +39,15 @@ export async function openCbctPopoutWindow(params: {
 	width?: number | undefined;
 	height?: number | undefined;
 }): Promise<CbctPopoutResult> {
+	const resolvedOrganizationId = resolvePopoutOrganizationId(params.organizationId);
+	const nativeParams =
+		resolvedOrganizationId !== undefined
+			? { ...params, organizationId: resolvedOrganizationId }
+			: params;
 	const api = getDesktopNativeApi();
 	if (api?.openCbctPopoutWindow) {
 		try {
-			const res = await api.openCbctPopoutWindow(params);
+			const res = await api.openCbctPopoutWindow(nativeParams);
 			const out: CbctPopoutResult = { success: res.success };
 			if (res.windowId !== undefined) out.windowId = res.windowId;
 			if (res.isNewWindow !== undefined) out.isNewWindow = res.isNewWindow;
@@ -48,7 +66,10 @@ export async function openCbctPopoutWindow(params: {
 		const height = params.height ?? 1000;
 		const features = `width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no`;
 		try {
-			const winName = params.title ? `dente-ct-${encodeURIComponent(params.title)}` : "dente_cbct_studio";
+			const baseWinName = params.title ? `dente-ct-${encodeURIComponent(params.title)}` : "dente_cbct_studio";
+			const winName = resolvedOrganizationId
+				? `${baseWinName}-${encodeURIComponent(resolvedOrganizationId)}`
+				: baseWinName;
 			const opened = window.open(targetUrl, winName, features);
 			if (opened) return { success: true, popoutWindow: opened, fallbackUrl: targetUrl, url: targetUrl, isNewWindow: true };
 			return { success: false, popoutWindow: null, fallbackUrl: targetUrl, url: targetUrl, error: "popup_blocked" };
@@ -61,11 +82,13 @@ export async function openCbctPopoutWindow(params: {
 
 export async function openInNewWindow(params: {
 	url: string;
+	organizationId?: string | undefined;
 	title?: string | undefined;
 	studyId?: string | undefined;
 	patientId?: string | undefined;
 }): Promise<{ success: boolean; error?: string | undefined }> {
 	const popoutParams: Parameters<typeof openCbctPopoutWindow>[0] = { url: params.url };
+	if (params.organizationId !== undefined) popoutParams.organizationId = params.organizationId;
 	if (params.title !== undefined) popoutParams.title = params.title;
 	if (params.studyId !== undefined) popoutParams.studyId = params.studyId;
 	if (params.patientId !== undefined) popoutParams.patientId = params.patientId;

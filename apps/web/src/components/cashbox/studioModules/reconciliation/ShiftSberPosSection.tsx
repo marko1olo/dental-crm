@@ -59,6 +59,7 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 	const [pendingSettlement, setPendingSettlement] = useState<PendingSberPosSettlement | null>(
 		() => sberbankTerminal.getPendingSettlement(activeOrgId),
 	);
+	const [ambiguousWarning, setAmbiguousWarning] = useState<string | null>(null);
 	const [isCheckingPos, setIsCheckingPos] = useState(false);
 	const [isRetryingSettlement, setIsRetryingSettlement] = useState(false);
 	const [isVoidingPos, setIsVoidingPos] = useState(false);
@@ -83,6 +84,24 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 			window.removeEventListener("storage", handleStorage);
 		};
 	}, [activeOrgId, organizationId]);
+
+	useEffect(() => {
+		return sberbankTerminal.subscribeStatus((status, message, meta) => {
+			if (
+				status === "communication_error" &&
+				(meta?.ambiguous === true || meta?.requiresReconciliation === true)
+			) {
+				setAmbiguousWarning(
+					message.trim() ||
+						"Ответ терминала не получен — проверьте чек перед повтором",
+				);
+				return;
+			}
+			if (status === "ready" || status === "success") {
+				setAmbiguousWarning(null);
+			}
+		});
+	}, []);
 
 	useEffect(() => {
 		return () => {
@@ -221,6 +240,17 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 							Повторить сверку
 						</DenteButton>
 					</div>
+				</div>
+			) : null}
+
+			{ambiguousWarning ? (
+				<div data-testid="sber-pos-ambiguous-warning">
+					<DenteStatusBanner
+						tone="warning"
+						message={ambiguousWarning}
+						actionLabel="Скрыть"
+						onAction={() => setAmbiguousWarning(null)}
+					/>
 				</div>
 			) : null}
 

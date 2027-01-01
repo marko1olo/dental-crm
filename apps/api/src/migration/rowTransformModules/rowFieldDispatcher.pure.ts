@@ -286,7 +286,7 @@ export function dispatchMappedField(params: {
 				field,
 				column.sourceColumn,
 				rawValue,
-				normalizeEnumValue(rawValue, PAYMENT_METHOD_SYNONYMS, "card"),
+				normalizeEnumValue(rawValue, PAYMENT_METHOD_SYNONYMS, "other"),
 				column.decidedBy,
 				column.confidence,
 			);

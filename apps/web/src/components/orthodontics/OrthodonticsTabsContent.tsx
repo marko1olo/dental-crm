@@ -264,10 +264,12 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		return { ...DARKROOM_TEMPLATE_CEPH_LANDMARKS, ...draftPatientLandmarks };
 	}, [hasStoredPatientLandmarks, storedPatientLandmarks, draftPatientLandmarks]);
 
-	const activeCephScale =
+	const hasExplicitCephScale =
 		typeof cephStudy?.scaleMmPerPixel === "number" &&
 		Number.isFinite(cephStudy.scaleMmPerPixel) &&
-		cephStudy.scaleMmPerPixel > 0
+		cephStudy.scaleMmPerPixel > 0;
+	const activeCephScale =
+		hasExplicitCephScale && cephStudy?.scaleMmPerPixel
 			? cephStudy.scaleMmPerPixel
 			: 0.125;
 
@@ -493,7 +495,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							role="radio"
 							aria-checked={mobileActiveJaw === "upper"}
 							onClick={() => setMobileActiveJaw("upper")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "upper" ? "!bg-[var(--paper-strong)] !text-[var(--ink)] !border-[var(--primary)] font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
+							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "upper" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
 							Верхняя (ВЧ)
 						</DenteButton>
@@ -504,7 +506,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							role="radio"
 							aria-checked={mobileActiveJaw === "lower"}
 							onClick={() => setMobileActiveJaw("lower")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "lower" ? "!bg-[var(--paper-strong)] !text-[var(--ink)] !border-[var(--primary)] font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
+							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "lower" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
 							Нижняя (НЧ)
 						</DenteButton>
@@ -568,7 +570,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 												multiline
 												fullWidth
 												onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))}
-												className={`min-h-[44px] !h-auto px-2.5 py-1.5 rounded-lg border text-left flex flex-col items-stretch justify-start gap-0.5 ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
+												className={`min-h-[44px] ortho-picker-btn px-2.5 py-1.5 rounded-lg border text-left flex flex-col items-stretch justify-start gap-0.5 ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
 											>
 												<div className="text-xs font-semibold">{elastic.classNameRu} · {elastic.forceOz}</div>
 												<div className="text-[11px] text-[var(--ink-muted)]">{elastic.hookSchemeRu}</div>
@@ -613,7 +615,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											multiline
 											fullWidth
 											onClick={() => handleToggleAction(action.id)}
-											className={`min-h-[44px] !h-auto !justify-start px-2.5 py-1.5 text-xs font-medium rounded-lg border text-left ${isChecked ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
+											className={`min-h-[44px] ortho-picker-btn ortho-picker-btn--start px-2.5 py-1.5 text-xs font-medium rounded-lg border text-left ${isChecked ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
 										>
 											<span className="flex items-center gap-2 w-full text-left">
 												<span className={`w-3.5 h-3.5 shrink-0 rounded inline-flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]" : "border-[var(--line)] bg-[var(--paper)]"}`}>
@@ -692,7 +694,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 
 			{activeTab === "photo_trg" && (
 				<div className="flex flex-col gap-2">
-					<div className="ortho-card !p-2 sm:!p-3">
+					<div className="ortho-card ortho-card--compact">
 						<div className="flex items-center justify-between gap-2">
 							<div className="min-w-0">
 								<h4 className="text-xs sm:text-sm font-semibold text-[var(--ink)] leading-tight truncate">
@@ -790,6 +792,15 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 												Шаблонная разметка (укажите точки)
 											</span>
 										) : null}
+										{!hasExplicitCephScale ? (
+											<span
+												data-testid="ceph-uncalibrated-warning"
+												style={DARKROOM_TOKEN_SCOPE}
+												className="inline-flex items-center rounded-md border border-[rgba(251,191,36,0.35)] bg-[var(--warn-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warn-fg)]"
+											>
+												Без калибровки — точны только угловые измерения
+											</span>
+										) : null}
 									</div>
 									<div className="hidden sm:block text-[11px] text-[var(--palette-graphite-300)]">
 										{isTemplateLandmarks
@@ -802,7 +813,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									variant="secondary"
 									size="sm"
 									onClick={onOpenCephModal}
-									className="shrink-0 max-sm:min-h-[44px] max-sm:px-2.5 !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+									className="shrink-0 max-sm:min-h-[44px] max-sm:px-2.5 ortho-darkroom-btn"
 								>
 									Загрузить ТРГ
 								</DenteButton>

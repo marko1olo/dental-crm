@@ -5,7 +5,7 @@
  */
 
 import type { DoctorPayrollStornoLineItem, DoctorRefundDeductionItem } from "./payrollTypes.js";
-import { basisPointsFromPercent, percentageOfKopecks, kopecksToRubles, toExactKopecks } from "../../money.js";
+import { basisPointsFromPercent, formatKopecksToRub, percentageOfKopecks, toExactKopecks } from "../../money.js";
 
 export interface ProcessedRefundDeductions {
 	readonly explicitRefundKop: number;
@@ -60,8 +60,8 @@ export function processExplicitRefundDeductions(
 			refundedCount += 1;
 
 			const receiptNum = ref.receiptNumber ?? ref.serviceId ?? "б/н";
-			const stornoRub = kopecksToRubles(clawbackKop).toLocaleString("ru-RU");
-			const labelRu = `Сторно комиссии: Возврат по чеку №${receiptNum} (-${stornoRub} ₽)`;
+			const stornoRub = formatKopecksToRub(clawbackKop);
+			const labelRu = `Сторно комиссии: Возврат по чеку №${receiptNum} (-${stornoRub})`;
 
 			stornoItems.push({
 				id: `storno-deduct-${ref.serviceId ?? `${ref.dateIso ?? periodEndIso}-${initialStornoCount + stornoItems.length + 1}`}`,

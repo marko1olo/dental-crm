@@ -1016,6 +1016,7 @@ export interface DesktopNativeApi {
 	buildSupportBundle?: (params?: DesktopSupportBundleParams) => Promise<DesktopSupportBundleResult>;
 	openCbctPopoutWindow?: (params: {
 		url?: string | undefined;
+		organizationId?: string | undefined;
 		studyId?: string | undefined;
 		patientId?: string | undefined;
 		patientName?: string | undefined;

@@ -298,6 +298,38 @@
 	gap: 0.375rem;
 }
 
+.ortho-card--compact {
+	padding: 0.5rem;
+}
+@media (min-width: 640px) {
+	.ortho-card--compact {
+		padding: 0.75rem;
+	}
+}
+
+.ortho-jaw-tab-active {
+	background-color: var(--paper-strong);
+	color: var(--ink);
+	border-color: var(--primary);
+}
+
+.ortho-picker-btn {
+	height: auto;
+}
+
+.ortho-picker-btn--start {
+	justify-content: flex-start;
+}
+
+.ortho-darkroom-btn {
+	background-color: var(--palette-graphite-800);
+	border-color: rgba(150, 180, 172, 0.28);
+	color: var(--palette-graphite-100);
+}
+.ortho-darkroom-btn:hover:not(:disabled) {
+	background-color: var(--palette-graphite-750);
+}
+
 .ortho-touch-button {
 	min-height: 44px;
 	min-width: 44px;
