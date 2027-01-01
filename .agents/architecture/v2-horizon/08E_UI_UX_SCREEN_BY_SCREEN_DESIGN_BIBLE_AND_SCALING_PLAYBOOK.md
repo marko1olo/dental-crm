@@ -1,6 +1,14 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
-> **Срез `2027-01-02` (`HEAD = 51fd27245b`, `DocsSync-Wave55` — `B556` `3516c7724b` ✅, `B559` `51fd27245b` ✅, `c2c25dc669` ✅ + `waveD_r4` `Avg 8.19`):**
+> **Срез `2027-01-02` (`HEAD = f202bd9dd6`, `DocsSync-Wave56` — `waveC_r5/r6` `c52897af66`/`cd5fff0ddc` ✅, `waveD_r5/r6` `5124504956`/`322a49ef99` ✅, `B574` `9e73e11dd8` ✅, `B572` `663ac1bdd8` ✅):**
+> - **📊 Актуальный статус волн VisualQA `r5/r6`:**
+>   * **`015, 016, 017, 018` (`waveC_r5 → r6`):** `waveC_r5` **`Avg 8.18 / Copy 8.63`, `018` `4/4 ACCEPT`** → фикс **`cd5fff0ddc`** (убран `fade-up`/`fadeIn opacity-0` flash, `RoleSelectorSegmentedBar → DenteSegmented`, `Телефон` + `320px` minmax, `Роли и права`) → **снимается `waveC_r6`**.
+>   * **`034, 049, 059, 076` (`waveD_r5 → r6`):** `waveD_r5` **`Avg 8.92 / Copy 9.36`, `034` `4/4 ACCEPT`** → фикс **`322a49ef99`** (`076` Before/After side-by-side `390px` + `660px` card, `059 KB` без моб. `...`/Esc + Reception/Requests, `049 Copilot` light pill contrast + drag-handle/HomeBar padding, `034 EMR` без рамок `.form-badge`) → **очередь `waveD_r6`**.
+>   * **`041, 042, 051, 058` (`waveB_r5`):** **`Avg 7.83 / Copy 8.83`, `041` `4/4 ACCEPT`** → хвост **`B559`** в WT (сдан, ждёт коммита L1).
+> - **✅ Доп. в `HEAD = f202bd9dd6`:** **`B574` (`9e73e11dd8`)** (`9` CSS в `@layer components`, `-25 !important`, `DocumentsStudioFooter`), **`B572` (`663ac1bdd8`)** (`CbctV33dDigitalLabPanel.tsx:123` `getDigitalPlan`, `spentRub: 0`).
+> - **🟡 В WT (`B569`) & 🔴 Открыто (`Wave56`):** `IncomingCallPatientContextCard.tsx:41`, `LiveCallAudioVisualizer.tsx:109`, `TelephonyPopoverHistory.tsx:44`, `AccessSecurityHero.tsx` (`2FP`), `batch429:744 ↔ PnlMobileCards.tsx:179`, `2` ROI-кандидата гардов с PNG (`DenteButton ghost` + `dente-segmented-tab--active-surface`; `fade-up`/`fadeIn` на контейнерах экранов).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = 51fd27245b`, `DocsSync-Wave55` — `B556` `3516c7724b` ✅, `B559` `51fd27245b` ✅, `c2c25dc669` ✅ + `waveD_r4` `Avg 8.19`):*
 > - **📊 Статус волн VisualQA `r4/r5`:**
 >   * **`034, 049, 059, 076` (`waveD_r4`):** **вердикт `Avg 8.19`** *(локальная папка `docs/proofs/waveD_r4` на диске ещё отсутствует)*.
 >   * **`041, 042, 051, 058` (`waveB_r5`):** **к приёмке после `B559` (`51fd27245b`, `12/12 mut, 55/55 tests`)** — `telephonyStudio.css:9` `@layer components`, честный `isAtsConnected` vs WS, 2-таб `DenteSegmented` + живые цены + `max-md:[&.dente-ui-btn]` футер (`HygieneStudioFooter.tsx:36,46`), сняты ortho `3/16` & `h-auto`, `recallHub` `--primary-text` + mask-fade.

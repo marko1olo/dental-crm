@@ -1,6 +1,11 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B543+B548` `5d9eb29bed` ✅, `B553` `4026bab1a7` ✅):**
+> **Срез `2027-01-02` (`HEAD = f202bd9dd6`, `DocsSync-Wave56` — `B561` `620c5b86e4` ✅, `B564` `b9c3706c6b` ✅, `B565` `9e3d120ea6` ✅, `B572` `663ac1bdd8` ✅):**
+> - **✅ В `HEAD = f202bd9dd6` (`Wave56`):** **`B565` (`9e3d120ea6`, `18/18 DICOM, 12/12 mut`)** — `A-ASSOCIATE-RQ`/`P-DATA-TF` auth + orphan cleanup, MWL `orderBy(startsAt,id)`, rebind idempotency + non-zip cleanup, проба до `5` кандидатов архива, `ISO_IR 144` в анонимайзере; **`B561` (`620c5b86e4`, `14/14 mut`)** — `org.countryCode` + `canonicalizeTranslit` + окончания прилагательных + Unicode `\p{L}` + строгий DOB в **`fioMatcher.ts`** (закрыт `ROT-AUDIT44-08`!); **`B564` (`b9c3706c6b`)** — связь **`cbctMemoryPurge ↔ dicomStowUploader`** (`ROT-AUDIT44-04`!) и фикс `useCtSelector` URL handoff/modality; **`B572` (`663ac1bdd8`)** — гидратация `getDigitalPlan` в `CbctV33dDigitalLabPanel.tsx:123` (`radiology3dApiClient` = `6` прод-ф. / `9/9` вызовов!).
+> - **✅ `[ПРОВЕРЕНО: ЧИСТО]` (`Wave56`):** `dicom_ae_routes` (`apps/api/src/db/schema/hardware.ts:82-122`) без колонки `allowedIps` — ранний check `scpServerEngine.ts:769,813,994,1155` по `this.mwlAllowedIps` легитимен.
+> - **🔴 Открыто (`Wave56`):** `ToothDrawerRvgAccordion.tsx:101` (multipart `POST /api/imaging/studies`); `unmatched_imaging_inbox` & `clinical_ops_tasks` (`DDL 0365+`, Phase A пока в `proactive_clinical_alerts`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — статусы `B561/B564/B565/B572` закрыты в `Wave56` выше):*
 > - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B548` (`5d9eb29bed`, `11/11 mut`)** — `proactiveAlertsRepository` переведён на fail-closed **`ELSE false`** при пустых `targetRoles` (`ROT-AUDIT41-01` закрыт!) и `actionTaskMaterializer` получил `windowStart`, учёт `discountKopecks` и фильтр песочницы (`ROT-AUDIT41-08` закрыт!); **`B543` (`5d9eb29bed`, `9/10 mut`)** — добавлен алерт **`password_recovery_request`** в `recoveryRoutes.ts`; **`B553` (`4026bab1a7`)** — `rvgLayout.css`, `rvgToolbar.css`, `CephalometricAnalysisModal.css` завёрнуты в `@layer components`.
 > - **🔒 `DDL 0365+`:** `unmatched_imaging_inbox`, `clinical_ops_tasks` (Phase A пока пишет в `proactive_clinical_alerts`).
 >
