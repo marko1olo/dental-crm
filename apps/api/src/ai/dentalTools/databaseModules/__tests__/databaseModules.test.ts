@@ -34,6 +34,7 @@ import {
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
 
 interface MockQueryChain extends Promise<unknown[]> {
+	leftJoin: () => MockQueryChain;
 	where: () => MockQueryChain;
 	limit: () => MockQueryChain;
 	orderBy: () => MockQueryChain;
@@ -43,6 +44,7 @@ interface MockQueryChain extends Promise<unknown[]> {
 const makeQueryChain = (result: unknown[] = [{ id: "mock-id" }]): MockQueryChain => {
 	const p = Promise.resolve(result);
 	return Object.assign(p, {
+		leftJoin: () => makeQueryChain(result),
 		where: () => makeQueryChain(result),
 		limit: () => makeQueryChain(result),
 		orderBy: () => makeQueryChain(result),

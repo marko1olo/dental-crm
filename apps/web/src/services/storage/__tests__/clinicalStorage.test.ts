@@ -383,7 +383,24 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 				throw new TypeError("Network Error: Failed to fetch");
 			}
 
-			if (urlStr.includes("192.168.1.50:3000")) {
+			if (urlStr.includes("192.168.1.50:4443")) {
+				if (urlStr.endsWith("/api/health/discovery")) {
+					return new Response(
+						JSON.stringify({
+							serverName: "LAN Clinic",
+							serverId: "lan-test-1",
+							apiPort: 4443,
+							hostname: "dente.local",
+							lanAddresses: ["192.168.1.50"],
+							version: "0.1.0",
+							status: "online",
+						}),
+						{
+							status: 200,
+							headers: { "Content-Type": "application/json" },
+						},
+					);
+				}
 				return new Response(
 					JSON.stringify({ status: "ok", mode: "lan-direct" }),
 					{
@@ -397,11 +414,11 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 		};
 
 		const failoverFetch = createLanFailoverFetch(mockBaseFetch);
-		const lanResponse = await failoverFetch("http://192.168.1.50:3000/api/health");
+		const lanResponse = await failoverFetch("https://192.168.1.50:4443/api/health");
 		assert.strictEqual(lanResponse.status, 200);
 		const lanPayload = (await lanResponse.json()) as { status?: string; mode?: string };
 		assert.strictEqual(lanPayload.mode, "lan-direct");
-		assert.ok(interceptedUrls.includes("http://192.168.1.50:3000/api/health"));
+		assert.ok(interceptedUrls.includes("https://192.168.1.50:4443/api/health"));
 
 		const prevFetch = globalThis.fetch;
 		globalThis.fetch = mockBaseFetch;
@@ -414,7 +431,7 @@ describe("Clinical Storage, UUIDv7 & LAN Resilience Test Suite", () => {
 			globalThis.fetch = prevFetch;
 		}
 		assert.ok(interceptedUrls.includes("https://remote.dente-cloud.ru/api/patients"));
-		assert.ok(interceptedUrls.some((u) => u.startsWith("http://192.168.1.50:3000/")));
+		assert.ok(interceptedUrls.some((u) => u.startsWith("https://192.168.1.50:4443/")));
 	});
 
 	test("6. Offline mutation queuing creates valid UUIDv7 idempotency key and sha256 hash", async () => {

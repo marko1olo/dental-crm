@@ -65,6 +65,7 @@ import { buildSplitAgentSystemPrompt } from "../ai/harness/systemPromptBuilder.j
 import { ToolDispatcher, HARD_LOCK_MULTIPLEXER_ACTIONS } from "../ai/harness/toolDispatcher.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
+	cashOperations,
 	chairs,
 	clinics,
 	patientCommunicationConsents,
@@ -74,6 +75,7 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	staffChatChannels,
 	toothStates,
 	users,
 	visits,
@@ -362,6 +364,16 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 					clinicId: CLINIC_A,
 					name: "Кресло Neon-12 №1",
 					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(staffChatChannels)
+				.values({
+					organizationId: ORG_A,
+					type: "channel",
+					slug: "general",
+					name: "Общий чат",
+					isDefault: true,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -965,8 +977,16 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 		);
 		assert.ok(refundRows.length >= 1, "refund must be recorded in status='refunded'");
 
-		// Verify cashless refund on zero balance fails cleanly (insufficient_funds, NO PG 23514 crash)
-		const cardRefundInsufficient = asRecord(await executeDentalTool("manage_billing_and_cashbox", {
+		// Batch419 (ddf11ecbb9): non-cash refund at 0 ₽ local cashless balance records off-register cashless op
+		// (`isOffRegisterCashless: true`) without touching "main" cash drawer or violating chk_cash_boxes_balance_nonneg.
+		const boxesBeforeOffReg = asRecord(await executeDentalTool("manage_billing_and_cashbox", {
+			action: "list_cashboxes",
+		}, ctx));
+		const mainBeforeOffReg = BigInt(String(asRecordArray(boxesBeforeOffReg.cashBoxes, "cashBoxesBeforeOffReg").find((b) => b.type === "main")?.balanceKopecks ?? "0"));
+		const cashlessBeforeOffReg = BigInt(String(asRecordArray(boxesBeforeOffReg.cashBoxes, "cashBoxesBeforeOffReg").find((b) => b.type === "cashless")?.balanceKopecks ?? "0"));
+		assert.equal(cashlessBeforeOffReg, 0n, "precondition: cashless box starts at 0 ₽");
+
+		const cardRefundOffRegister = asRecord(await executeDentalTool("manage_billing_and_cashbox", {
 			action: "refund_payment",
 			patientId: createdPatientId,
 			invoiceId,
@@ -976,8 +996,25 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 			reasonText: "Безналичный возврат при нулевом остатке",
 			confirmed: true,
 		}, ctx));
-		assert.equal(cardRefundInsufficient.success, false);
-		assert.equal(cardRefundInsufficient.code, "CONFLICT");
+		assert.equal(cardRefundOffRegister.success, true);
+		assert.notEqual(cardRefundOffRegister.cashBoxType, "main", "Off-register cashless refund must never hit main cashbox");
+		const boxesAfterOffReg = asRecord(await executeDentalTool("manage_billing_and_cashbox", {
+			action: "list_cashboxes",
+		}, ctx));
+		const mainAfterOffReg = BigInt(String(asRecordArray(boxesAfterOffReg.cashBoxes, "cashBoxesAfterOffReg").find((b) => b.type === "main")?.balanceKopecks ?? "0"));
+		const cashlessAfterOffReg = BigInt(String(asRecordArray(boxesAfterOffReg.cashBoxes, "cashBoxesAfterOffReg").find((b) => b.type === "cashless")?.balanceKopecks ?? "0"));
+		assert.equal(mainAfterOffReg, mainBeforeOffReg, "main drawer untouched by off-register cashless refund");
+		assert.equal(cashlessAfterOffReg, 0n, "cashless box stays non-negative at 0 ₽");
+		const offRegOps = await withTenantReadCtx(ORG_A, (tx) =>
+			tx.select({ metadata: cashOperations.metadata }).from(cashOperations).where(eq(cashOperations.organizationId, ORG_A)),
+		);
+		assert.ok(
+			offRegOps.some((op) => {
+				const meta = op.metadata;
+				return meta && typeof meta === "object" && Reflect.get(meta, "isOffRegisterCashless") === true;
+			}),
+			"cashOperations.metadata must mark isOffRegisterCashless=true",
+		);
 
 		// Real card payment into cashless box, then card refund -> main drawer MUST remain untouched
 		const [cardInv] = await withTenantWriteCtx(ORG_A, async (tx) =>
@@ -1235,6 +1272,16 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 			confirmed: true,
 		}, ownerCtx));
 		assert.equal(chatMsg.success, true);
+
+		// Batch439 (89d98433e1): unknown staff chat channel must fail closed with NOT_FOUND (no silent auto-create)
+		const missingChat = asRecord(await executeDentalTool("manage_staff_and_analytics", {
+			action: "send_staff_chat_message",
+			channelSlug: `missing-${runTag}`,
+			content: "Не должно создаться",
+			confirmed: true,
+		}, ownerCtx));
+		assert.equal(missingChat.success, false);
+		assert.equal(missingChat.code, "NOT_FOUND");
 
 		const pnlOwner = asRecord(await executeDentalTool("manage_staff_and_analytics", { action: "get_executive_kpi_pnl", period: "month" }, ownerCtx));
 		assert.equal(pnlOwner.success, true);

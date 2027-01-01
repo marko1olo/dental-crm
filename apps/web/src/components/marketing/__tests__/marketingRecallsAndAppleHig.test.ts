@@ -104,7 +104,7 @@ describe("Marketing, Recalls API & Apple HIG Render Verification", () => {
 		);
 		assert.ok(embeddedHtml.includes('data-testid="patient-recalls-hub-modal"'));
 		assert.equal(
-			embeddedHtml.includes("recall-drag-handle"),
+			embeddedHtml.includes("w-9 h-1.5 rounded-full"),
 			false,
 			"Embedded tab mode must not render mobile bottom-sheet drag handle",
 		);
@@ -119,7 +119,10 @@ describe("Marketing, Recalls API & Apple HIG Render Verification", () => {
 			}),
 		);
 		assert.ok(modalHtml.includes('data-testid="patient-recalls-hub-modal"'));
-		assert.ok(modalHtml.includes("recall-drag-handle"), "Standalone bottom-sheet modal must render drag handle");
+		assert.ok(
+			modalHtml.includes("w-9 h-1.5 rounded-full"),
+			"Standalone bottom-sheet modal must render ResponsiveModalSurface drag handle",
+		);
 		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>|\/)/i.test(modalHtml), false, "No disabled buttons allowed");
 	});
 

@@ -96,7 +96,9 @@ describe("Batch449 — Audit24-RO Web Security, Day-1 Honesty, Loyalty UUID UX &
 			createElement(MarketingNewPromoForm, { onSave: () => {}, onClose: () => {} }),
 		);
 		assert.equal(formHtml.includes('value="3000"'), false);
-		assert.ok(formHtml.includes('placeholder="Например, 3 000"'));
+		assert.ok(formHtml.includes('placeholder="0.00"'));
+		assert.ok(formHtml.includes('inputMode="decimal"'));
+		assert.ok(formHtml.includes("Минимальный чек (₽)"));
 	});
 
 	it("4. Loyalty aligns family cashback 7% and replaces manual UUID inputs with DenteSelect", () => {

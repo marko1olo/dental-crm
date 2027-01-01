@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -28,6 +28,13 @@ const queueDomainEnum = z.enum([
 ]);
 
 export type OpsQueueDomain = z.infer<typeof queueDomainEnum>;
+
+const SAFE_RETRYABLE_FISCAL_SAGA_STATES = [
+	"LOCAL_RESERVED",
+	"SHIFT_ROTATION_REQUIRED",
+	"FAILED_REVERSIBLE",
+	"DEAD_LETTER",
+] as const;
 
 const opsQueuesListQuerySchema = z
 	.object({
@@ -478,6 +485,7 @@ export function registerOpsQueuesRoutes(app: FastifyInstance): void {
 								eq(fiscalSagaJobs.organizationId, organizationId),
 							),
 						)
+						.for("update")
 						.limit(1);
 					if (existingSaga?.state === "FISCAL_CONFIRMED") {
 						reply.code(409);
@@ -485,6 +493,22 @@ export function registerOpsQueuesRoutes(app: FastifyInstance): void {
 							error: "OpsQueueItemAlreadyConfirmed",
 							message:
 								"Фискальный чек уже подтверждён ККТ и не подлежит повторной отправке.",
+						};
+					}
+					if (existingSaga?.state === "KKT_DISPATCHING") {
+						reply.code(409);
+						return {
+							error: "FISCAL_DISPATCH_IN_PROGRESS",
+							message:
+								"Чек уже отправляется на ККТ. Дождитесь завершения текущей операции, чтобы исключить двойной чек.",
+						};
+					}
+					if (existingSaga?.state === "KKT_UNKNOWN_TIMEOUT") {
+						reply.code(409);
+						return {
+							error: "FISCAL_RECONCILIATION_REQUIRED",
+							message:
+								"Статус предыдущей попытки печати чека неизвестен (таймаут ККТ/ОФД). Выполните сверку статуса на ККТ перед повтором, чтобы исключить двойной чек.",
 						};
 					}
 					if (existingSaga) {
@@ -501,11 +525,22 @@ export function registerOpsQueuesRoutes(app: FastifyInstance): void {
 								and(
 									eq(fiscalSagaJobs.id, id),
 									eq(fiscalSagaJobs.organizationId, organizationId),
-									ne(fiscalSagaJobs.state, "FISCAL_CONFIRMED"),
+									inArray(
+										fiscalSagaJobs.state,
+										[...SAFE_RETRYABLE_FISCAL_SAGA_STATES],
+									),
 								),
 							)
 							.returning({ id: fiscalSagaJobs.id });
-						updatedId = sagaRow?.id ?? null;
+						if (!sagaRow?.id) {
+							reply.code(409);
+							return {
+								error: "FISCAL_RECONCILIATION_REQUIRED",
+								message:
+									"Состояние фискальной задачи не допускает слепой повтор без сверки статуса на ККТ.",
+							};
+						}
+						updatedId = sagaRow.id;
 						newStatus = "LOCAL_RESERVED";
 					}
 				}

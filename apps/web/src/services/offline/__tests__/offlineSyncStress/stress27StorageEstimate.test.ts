@@ -54,7 +54,7 @@ describe("STRESS 27: Storage estimate monitoring", () => {
 				entityType: "payment", entityId: `pay_${patientId}_2`, action: "create", payload: { amountKopecks: 200000 }, organizationId: orgId,
 			});
 
-			const purgeResult = await purgeSyncedDraftsAndOldCache();
+			const purgeResult = await purgeSyncedDraftsAndOldCache(orgId);
 			assert.ok(purgeResult.purgedDrafts >= 1);
 
 			const remaining = await getPendingOfflineMutations({ organizationId: orgId });
@@ -62,7 +62,7 @@ describe("STRESS 27: Storage estimate monitoring", () => {
 			assert.strictEqual(remaining[0]!.entityId, `pay_${patientId}_2`);
 
 			await updateOfflineMutationStatus(remaining[0]!.mutationId, "synced");
-			await purgeSyncedDraftsAndOldCache();
+			await purgeSyncedDraftsAndOldCache(orgId);
 		} finally {
 			if (prevStorage !== undefined) {
 				Object.defineProperty(globalThis.navigator, "storage", { value: prevStorage, configurable: true, writable: true });

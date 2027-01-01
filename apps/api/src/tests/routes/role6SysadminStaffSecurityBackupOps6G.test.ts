@@ -467,8 +467,10 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 		}
 	});
 
-	test("5. P1-E5 & P1-E6: ops/queues?domain=fiscal exposes & retries stuck fiscal_saga_jobs, rejects FISCAL_CONFIRMED (409), and diagnostics scrubs queues.json", async () => {
+	test("5. P1-E5 & P1-E6: ops/queues?domain=fiscal blocks blind retry on KKT_UNKNOWN_TIMEOUT/KKT_DISPATCHING/FISCAL_CONFIRMED (409), retries FAILED_REVERSIBLE/DEAD_LETTER, and diagnostics scrubs queues.json", async () => {
 		const stuckJobId = crypto.randomUUID();
+		const dispatchingJobId = crypto.randomUUID();
+		const failedJobId = crypto.randomUUID();
 		const confirmedJobId = crypto.randomUUID();
 
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
@@ -483,6 +485,27 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 					attempts: 2,
 					lastKktError: "ККТ таймаут ответа ОФД",
 					receiptTotalKopecks: 350_000n,
+				},
+				{
+					id: dispatchingJobId,
+					organizationId: ORG_ID,
+					clinicId: CLINIC_ID,
+					idempotencyKey: `saga-disp-${crypto.randomUUID()}`,
+					operationType: "income",
+					state: "KKT_DISPATCHING",
+					attempts: 1,
+					receiptTotalKopecks: 250_000n,
+				},
+				{
+					id: failedJobId,
+					organizationId: ORG_ID,
+					clinicId: CLINIC_ID,
+					idempotencyKey: `saga-failed-${crypto.randomUUID()}`,
+					operationType: "income",
+					state: "FAILED_REVERSIBLE",
+					attempts: 1,
+					lastKktError: "Временная ошибка ККТ",
+					receiptTotalKopecks: 150_000n,
 				},
 				{
 					id: confirmedJobId,
@@ -521,7 +544,7 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 			}>();
 
 			const fiscalSummary = listJson.summaries.find((s) => s.domain === "fiscal");
-			assert.ok(fiscalSummary && fiscalSummary.failedOrDlqCount >= 1);
+			assert.ok(fiscalSummary && fiscalSummary.failedOrDlqCount >= 2);
 			assert.ok(
 				listJson.items.some(
 					(item) =>
@@ -549,10 +572,46 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 			});
 			assert.equal(confirmedRetryRes.statusCode, 409, confirmedRetryRes.body);
 
-			// Valid retry on stuck fiscal_saga_jobs resets state -> LOCAL_RESERVED
-			const retryRes = await app.inject({
+			// Anti-OFD duplicate: blind retry on KKT_UNKNOWN_TIMEOUT MUST return 409 FISCAL_RECONCILIATION_REQUIRED
+			const timeoutRetryRes = await app.inject({
 				method: "POST",
 				url: `/api/system/ops/queues/fiscal/${stuckJobId}/retry`,
+				headers: {
+					...sysadminAuth.headers,
+					"Idempotency-Key": crypto.randomUUID(),
+				},
+				payload: {},
+			});
+			assert.equal(timeoutRetryRes.statusCode, 409, timeoutRetryRes.body);
+			assert.equal(timeoutRetryRes.json<{ error: string }>().error, "FISCAL_RECONCILIATION_REQUIRED");
+
+			// Anti-OFD duplicate: blind retry on KKT_DISPATCHING MUST return 409 FISCAL_DISPATCH_IN_PROGRESS
+			const dispRetryRes = await app.inject({
+				method: "POST",
+				url: `/api/system/ops/queues/fiscal/${dispatchingJobId}/retry`,
+				headers: {
+					...sysadminAuth.headers,
+					"Idempotency-Key": crypto.randomUUID(),
+				},
+				payload: {},
+			});
+			assert.equal(dispRetryRes.statusCode, 409, dispRetryRes.body);
+			assert.equal(dispRetryRes.json<{ error: string }>().error, "FISCAL_DISPATCH_IN_PROGRESS");
+
+			// State of ambiguous jobs must remain untouched
+			const [stuckAfter] = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({ state: fiscalSagaJobs.state, attempts: fiscalSagaJobs.attempts })
+					.from(fiscalSagaJobs)
+					.where(eq(fiscalSagaJobs.id, stuckJobId)),
+			);
+			assert.equal(stuckAfter?.state, "KKT_UNKNOWN_TIMEOUT");
+			assert.equal(stuckAfter?.attempts, 2);
+
+			// Valid retry on FAILED_REVERSIBLE resets state -> LOCAL_RESERVED
+			const retryRes = await app.inject({
+				method: "POST",
+				url: `/api/system/ops/queues/fiscal/${failedJobId}/retry`,
 				headers: {
 					...sysadminAuth.headers,
 					"Idempotency-Key": crypto.randomUUID(),
@@ -570,7 +629,7 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 						lastKktError: fiscalSagaJobs.lastKktError,
 					})
 					.from(fiscalSagaJobs)
-					.where(eq(fiscalSagaJobs.id, stuckJobId)),
+					.where(eq(fiscalSagaJobs.id, failedJobId)),
 			);
 			assert.equal(afterRetry?.state, "LOCAL_RESERVED");
 			assert.equal(afterRetry?.attempts, 0);

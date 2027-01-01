@@ -404,7 +404,7 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 				organizationId: ORG_ID,
 				userId: DOCTOR_ID,
 				doctorId: DOCTOR_ID,
-				userRole: "doctor",
+				userRole: "owner",
 				clinicMode: "small_clinic",
 				clinicTimezone: "Europe/Samara",
 				runtimeMode: "web_browser",
@@ -440,13 +440,49 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 		assert.equal(navCall.result.patientId, PATIENT_ID);
 		assert.equal(navCall.result.openSurface, "cashbox");
 		assert.ok(events.includes("tool_start") && events.includes("tool_end") && events.includes("done"));
+
+		// Mandate 8n: non-solo doctor in team clinic MUST be denied patient billing
+		const doctorBillingDenied = await executeDentalTool(
+			"get_patient_billing_and_debts",
+			{ patientId: PATIENT_ID },
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_ID,
+				doctorId: DOCTOR_ID,
+				userRole: "doctor",
+				clinicMode: "small_clinic",
+				runtimeMode: "web_browser",
+			},
+		);
+		assert.ok(isPlainRecord(doctorBillingDenied));
+		assert.equal(doctorBillingDenied.success, false);
+		assert.equal(doctorBillingDenied.code, "FORBIDDEN_ROLE");
 	});
 
 	it("3. enforces 2-phase guard and writes real PG18 mutations for appointment update and follow-up task", async () => {
+		const noRoleCtx: DentalToolContext = {
+			organizationId: ORG_ID,
+			userId: DOCTOR_ID,
+			doctorId: DOCTOR_ID,
+			patientId: PATIENT_ID,
+			runtimeMode: "web_browser",
+			requireConfirmation: true,
+		};
+		const apptNoRole = await executeDentalTool(
+			"update_appointment_status_or_reschedule",
+			{ appointmentId: APPOINTMENT_ID, status: "confirmed", confirmed: true },
+			noRoleCtx,
+		);
+		assert.ok(isPlainRecord(apptNoRole));
+		assert.equal(apptNoRole.success, false);
+		assert.equal(apptNoRole.code, "FORBIDDEN_ROLE");
+
 		const ctx: DentalToolContext = {
 			organizationId: ORG_ID,
 			userId: DOCTOR_ID,
 			doctorId: DOCTOR_ID,
+			userRole: "doctor",
+			clinicMode: "small_clinic",
 			patientId: PATIENT_ID,
 			runtimeMode: "web_browser",
 			requireConfirmation: true,
@@ -480,6 +516,26 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 		assert.equal(dbAppt?.status, "confirmed");
 		assert.equal(dbAppt?.comment, "Подтверждено ассистентом");
 
+		// Non-solo doctor in team clinic lacks communications.write (fail-closed)
+		const docTaskDenied = await executeDentalTool(
+			"create_clinic_follow_up_task",
+			{
+				title: "Контрольный звонок после осмотра",
+				body: "Уточнить самочувствие через 24 часа",
+				channel: "phone",
+				intent: "recall",
+				confirmed: true,
+			},
+			ctx,
+		);
+		assert.ok(isPlainRecord(docTaskDenied));
+		assert.equal(docTaskDenied.success, false);
+		assert.equal(docTaskDenied.code, "FORBIDDEN_ROLE");
+
+		const staffTaskCtx: DentalToolContext = {
+			...ctx,
+			userRole: "owner",
+		};
 		const taskGuard = await executeDentalTool(
 			"create_clinic_follow_up_task",
 			{
@@ -489,7 +545,7 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 				intent: "recall",
 				confirmed: false,
 			},
-			ctx,
+			staffTaskCtx,
 		);
 		assert.ok(isPlainRecord(taskGuard));
 		assert.equal(taskGuard.success, false);
@@ -504,7 +560,7 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 				intent: "recall",
 				confirmed: true,
 			},
-			ctx,
+			staffTaskCtx,
 		);
 		assert.ok(isPlainRecord(taskCreated));
 		assert.equal(taskCreated.success, true);

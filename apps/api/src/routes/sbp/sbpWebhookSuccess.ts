@@ -19,6 +19,7 @@ import {
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { resolveOriginalPaymentFiscalizationOwnerInTx } from "../../services/acquiring/acquiringGatewayService.js";
+import { resolveVisitBranchClinicId } from "../../services/treatmentConsumables/surgeryWriteoffService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -215,12 +216,11 @@ export async function handleSbpWebhookSuccess(params: {
 	const resolvedVisitIdForClinic = targetContext.visitId || lockedSberTx?.visitId || null;
 	let resolvedClinicId: string | null = lockedPayment?.clinicId ?? resolvedInvoiceClinicId;
 	if (!resolvedClinicId && resolvedVisitIdForClinic && isValidUuid(resolvedVisitIdForClinic)) {
-		const [visitClinic] = await tx
-			.select({ clinicId: visits.clinicId })
-			.from(visits)
-			.where(and(eq(visits.id, resolvedVisitIdForClinic), eq(visits.organizationId, orgId)))
-			.limit(1);
-		resolvedClinicId = visitClinic?.clinicId ?? null;
+		resolvedClinicId = await resolveVisitBranchClinicId(
+			tx,
+			orgId,
+			resolvedVisitIdForClinic,
+		);
 	}
 	const preFiscalOwner = lockedPayment
 		? await resolveOriginalPaymentFiscalizationOwnerInTx(

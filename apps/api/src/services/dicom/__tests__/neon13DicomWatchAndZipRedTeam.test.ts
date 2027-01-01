@@ -221,10 +221,23 @@ describe("Neon-13 API DICOM Red-Team: externalCtMediaService, HotFolderWatchCont
 		assert.equal(inspection.isDicomArchive, true);
 		assert.deepEqual(inspection.dicomFileNames, ["DICOM/clean_01.dcm"]);
 
-		const extracted = await unpackZipArchive(zipPath, destDir);
+		// Fail-closed contract (archiveInspector.ts:494): archive containing Zip-Slip entry MUST reject entirely
+		await assert.rejects(
+			() => unpackZipArchive(zipPath, destDir),
+			/Invalid relative path in ZIP archive/,
+		);
+		assert.equal(fs.existsSync(path.resolve(destDir, "../../escape.dcm")), false);
+		assert.equal(fs.existsSync(path.join(destDir, "DICOM", "clean_01.dcm")), false);
+
+		// Clean-only ZIP still extracts safely
+		const cleanZipPath = path.join(workDir, "clean_only.zip");
+		await fsp.writeFile(
+			cleanZipPath,
+			buildZipBuffer([{ name: "DICOM/clean_01.dcm", content: cleanSlice }]),
+		);
+		const extracted = await unpackZipArchive(cleanZipPath, destDir);
 		assert.equal(extracted.length, 1);
 		assert.equal(path.basename(extracted[0] ?? ""), "clean_01.dcm");
-		assert.equal(fs.existsSync(path.resolve(destDir, "../../escape.dcm")), false);
 	});
 
 	it("3. HotFolderWatchController rejects traversal & executables, waits for 2-pass stability, and deduplicates by SHA-256", async () => {
