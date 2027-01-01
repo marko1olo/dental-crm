@@ -82,7 +82,7 @@ export function EmkVisitCard({
 							className="min-h-[44px] md:min-h-0"
 							leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 						>
-							{submittingId === visit.id ? "Сохранение..." : "Утвердить"}
+							{submittingId === visit.id ? "Сохраняем" : "Утвердить"}
 						</DenteButton>
 					)}
 

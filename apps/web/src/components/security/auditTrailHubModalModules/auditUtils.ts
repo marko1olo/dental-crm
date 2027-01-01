@@ -1,4 +1,5 @@
 import { isPlainRecord } from '../../../utils/typeGuards';
+import { formatMiddleChecksum } from '../../../utils/formatters';
 import { formatAuditReasonForUi } from '../../settings/auditModules/auditDisplayFormatters';
 import type {
 	AuditEventType,
@@ -162,7 +163,5 @@ export function formatAuditTimeShort(timestamp: string): string {
 }
 
 export function truncateHash(hash: string, startChars = 8, endChars = 4): string {
-	if (!hash) return '';
-	if (hash.length <= startChars + endChars) return hash;
-	return `${hash.slice(0, startChars)}...${hash.slice(-endChars)}`;
+	return formatMiddleChecksum(hash, startChars, endChars);
 }

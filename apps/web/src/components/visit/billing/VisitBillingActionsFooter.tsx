@@ -81,12 +81,12 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 					variant="secondary"
 					size="md"
 					onClick={onSave}
-					title={isSaving ? "Идет сохранение расчёта визита..." : "Сохранить позиции услуг и цены визита"}
+					title={isSaving ? "Сохраняем расчёт визита" : "Сохранить позиции услуг и цены визита"}
 					className="rounded-xl font-bold"
 					data-testid="btn-save-visit-billing"
 					leftIcon={<Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" />}
 				>
-					<span>{isSaving ? "Сохранение..." : "Сохранить расчёт"}</span>
+					<span>{isSaving ? "Сохраняем" : "Сохранить расчёт"}</span>
 				</DenteButton>
 
 				<DenteButton

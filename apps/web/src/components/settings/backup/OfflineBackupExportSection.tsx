@@ -8,12 +8,8 @@ import {
 	HardDrive,
 } from "lucide-react";
 import type { ExportBackupResult } from "../../../services/offline/offlineBackupService";
+import { formatMiddleChecksum } from "../../../utils/formatters";
 import { DenteButton, DenteInput } from "../../ui";
-
-function formatMiddleChecksum(sha256: string): string {
-	if (sha256.length <= 16) return sha256;
-	return `${sha256.slice(0, 8)}…${sha256.slice(-8)}`;
-}
 
 export interface OfflineBackupExportSectionProps {
 	readonly exportPassphrase: string;

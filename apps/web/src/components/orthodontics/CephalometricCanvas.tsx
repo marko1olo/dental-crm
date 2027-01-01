@@ -30,6 +30,10 @@ import {
 } from "../radiology/mpr/pdfEmbeddedImageExtractor";
 import { logger } from "../../utils/logger";
 
+if (typeof document !== "undefined") {
+	import("./styles/orthodonticsStudio.css");
+}
+
 export type XrayFilterMode = "normal" | "invert" | "contrast" | "bone_enhance";
 export const SAMPLE_TRG_CEPHALOGRAM_URL = "/radiology/sample_trg_cephalogram.jpg";
 
@@ -922,8 +926,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(10)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 10
-									? "!bg-[var(--palette-graphite-750)] !text-[var(--palette-graphite-100)]"
-									: "!text-[var(--palette-graphite-300)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
+									? "ortho-darkroom-seg-active"
+									: "ortho-darkroom-seg-idle"
 							}`}
 						>
 							10 мм
@@ -935,8 +939,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(50)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 50
-									? "!bg-[var(--palette-graphite-750)] !text-[var(--palette-graphite-100)]"
-									: "!text-[var(--palette-graphite-300)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
+									? "ortho-darkroom-seg-active"
+									: "ortho-darkroom-seg-idle"
 							}`}
 						>
 							50 мм
@@ -961,7 +965,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 									size="sm"
 									data-testid="ceph-apply-tick-1mm-btn"
 									onClick={handleApplyDetectedTickAs1Mm}
-									className="h-7 min-h-0 px-2 rounded-md text-[11px] !bg-[var(--palette-graphite-900)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-teal-300)]"
+									className="h-7 min-h-0 px-2 rounded-md text-[11px] ortho-darkroom-btn-teal-outline"
 								>
 									Задать как 1 мм
 								</DenteButton>
@@ -984,7 +988,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							size="sm"
 							data-testid="ceph-detect-ruler-ticks-btn"
 							onClick={handleDetectRulerTicks}
-							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							className="h-8 min-h-0 px-2.5 rounded-lg ortho-darkroom-btn-muted"
 							title="Найти повторяющиеся риски вдоль проведённого отрезка линейки"
 						>
 							Найти деления
@@ -1007,7 +1011,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 								setDetectedTicks(null);
 								setCalibErrorRu(null);
 							}}
-							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							className="h-8 min-h-0 px-2.5 rounded-lg ortho-darkroom-btn-muted"
 						>
 							Отмена
 						</DenteButton>
@@ -1034,12 +1038,12 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setIsHandToolActive((prev) => !prev)}
 							className={`${
 								darkroom
-									? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg"
+									? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] ortho-darkroom-icon-btn rounded-lg"
 									: "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] px-0 rounded-lg"
 							} ${
 								isHandToolActive
 									? "shadow-xs"
-									: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+									: "ortho-darkroom-icon-ghost"
 							}`}
 							leftIcon={<Hand size={darkroom ? 16 : 18} />}
 							title="Режим панорамирования (Рука / Space / Колесико)"
@@ -1050,7 +1054,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							variant="ghost"
 							size={darkroom ? "sm" : "md"}
 							onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] ortho-darkroom-icon-btn ortho-darkroom-icon-ghost rounded-lg"
 							leftIcon={<ZoomIn size={darkroom ? 16 : 18} />}
 							title="Увеличить снимок"
 							aria-label="Увеличить снимок"
@@ -1060,7 +1064,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							variant="ghost"
 							size={darkroom ? "sm" : "md"}
 							onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] ortho-darkroom-icon-btn ortho-darkroom-icon-ghost rounded-lg"
 							leftIcon={<ZoomOut size={darkroom ? 16 : 18} />}
 							title="Уменьшить снимок"
 							aria-label="Уменьшить снимок"
@@ -1073,7 +1077,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 								setZoom(1);
 								setPan({ x: 0, y: 0 });
 							}}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] ortho-darkroom-icon-btn ortho-darkroom-icon-ghost rounded-lg"
 							leftIcon={<RotateCcw size={darkroom ? 16 : 18} />}
 							title="Сбросить зум и панорамирование"
 							aria-label="Сбросить зум и панорамирование"
@@ -1087,12 +1091,12 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							leftIcon={<Ruler size={darkroom ? 15 : 16} />}
 							className={`${
 								darkroom
-									? "min-h-[36px] max-md:min-h-[44px] !px-2 max-md:!text-xs rounded-lg text-xs font-medium"
+									? "min-h-[36px] max-md:min-h-[44px] ortho-darkroom-ruler-btn rounded-lg text-xs font-medium"
 									: "min-h-[36px] max-md:min-h-[44px] px-3 rounded-lg text-xs font-medium"
 							} ${
 								isCalibrating
 									? "shadow-xs"
-									: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+									: "ortho-darkroom-icon-ghost"
 							}`}
 							title="Интерактивная двухточечная калибровка линейки (10/50 мм)"
 							aria-label="Калибровка линейки"

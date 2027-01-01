@@ -266,8 +266,8 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 							error={anbError}
 							placeholder="—"
 							onChange={(e) => handleAnbChange(e.target.value)}
-							containerClassName="!w-20"
-							className="!h-7 !px-1 text-center font-bold font-mono text-xs"
+							containerClassName="w-20"
+							className="ortho-compact-input text-center font-bold font-mono text-xs"
 						/>
 						<span className="text-xs text-[var(--ink-muted)]">°</span>
 					</div>
@@ -324,8 +324,8 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 									error={overjetError}
 									placeholder="—"
 									onChange={(e) => handleOverjetChange(e.target.value)}
-									containerClassName="!w-20"
-									className="!h-7 !px-1 text-center font-bold text-xs"
+									containerClassName="w-20"
+									className="ortho-compact-input text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">мм</span>
 							</div>
@@ -345,8 +345,8 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 									error={overbiteError}
 									placeholder="—"
 									onChange={(e) => handleOverbiteChange(e.target.value)}
-									containerClassName="!w-20"
-									className="!h-7 !px-1 text-center font-bold text-xs"
+									containerClassName="w-20"
+									className="ortho-compact-input text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">%</span>
 							</div>

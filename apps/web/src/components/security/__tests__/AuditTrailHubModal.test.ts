@@ -151,7 +151,10 @@ describe('AuditTrailHubModal Decomposed Module Parity', () => {
 	it('formats timestamps and truncates cryptographic hashes cleanly', () => {
 		const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 		const truncated = truncateHash(hash, 8, 4);
-		assert.strictEqual(truncated, 'e3b0c442...b855');
+		assert.strictEqual(truncated, 'e3b0c442…b855');
+		assert.strictEqual(truncated.includes('...'), false);
+		assert.strictEqual(truncateHash('0123456789ab', 8, 4), '0123456789ab');
+		assert.strictEqual(truncateHash(''), '');
 
 		const formattedTime = formatAuditTimeShort('2026-10-11T12:30:00.000Z');
 		assert.strictEqual(typeof formattedTime, 'string');

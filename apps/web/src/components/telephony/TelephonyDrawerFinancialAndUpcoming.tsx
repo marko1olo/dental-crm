@@ -88,7 +88,7 @@ export function TelephonyDrawerFinancialAndUpcoming({
 									title="Подтвердить приём в расписании"
 								>
 									<Check className="w-3.5 h-3.5 shrink-0" />
-									<span>{isAppointmentConfirmed ? "Подтверждён" : isConfirmingAppointment ? "Сохранение..." : "Подтвердить"}</span>
+									<span>{isAppointmentConfirmed ? "Подтверждён" : isConfirmingAppointment ? "Сохраняем" : "Подтвердить"}</span>
 								</DenteButton>
 							)}
 							<DenteButton variant="secondary" size="sm" type="button" onClick={onSendWhatsApp} className="min-h-[32px] min-w-[32px] max-md:min-h-[44px] max-md:min-w-[44px] px-0 rounded-lg bg-[var(--paper)] hover:opacity-90 border-[var(--ok-fg)]/45 text-[var(--ok-fg)]" title="Отправить подтверждение в WhatsApp" aria-label="Отправить подтверждение в WhatsApp" leftIcon={<Send className="w-3.5 h-3.5 shrink-0 text-current" />} />

@@ -190,7 +190,7 @@ export function WaitlistAddPatientForm({
 					clinicalAutonomy
 					loading={isSubmitting}
 				>
-					{isSubmitting ? "Сохранение..." : "Добавить в лист ожидания"}
+					{isSubmitting ? "Сохраняем" : "Добавить в лист ожидания"}
 				</DenteButton>
 			</div>
 		</form>

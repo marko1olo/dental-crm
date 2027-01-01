@@ -216,20 +216,45 @@ function registerIpcHandlers({
 		}
 		return userDataDir;
 	};
+	const readTrimmedString = (value) => (typeof value === "string" ? value.trim() : "");
 	let fallbackStandbyDaemon = null;
+	let fallbackStandbyPrimaryUrl = null;
 	let fallbackBranchLeaseDaemon = null;
 	const resolveStandbyDaemon = (overrides = {}) => {
 		const injected = typeof getWarmStandbyDaemon === "function" ? getWarmStandbyDaemon() : null;
 		if (injected) return injected;
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
-		if (!fallbackStandbyDaemon || overrides.primaryServerUrl) {
-			const snapshotPublicKeyPem = process.env.DENTE_SNAPSHOT_PUBLIC_KEY_PEM?.trim() || undefined;
+		const hasExplicitConfig = Boolean(
+			overrides.primaryServerUrl ||
+				overrides.nodeId ||
+				overrides.hmacSecret ||
+				overrides.organizationId,
+		);
+		if (!fallbackStandbyDaemon || hasExplicitConfig) {
+			const snapshotPublicKeyPem = readTrimmedString(process.env.DENTE_SNAPSHOT_PUBLIC_KEY_PEM) || undefined;
+			const nextPrimaryUrl = overrides.primaryServerUrl || fallbackStandbyPrimaryUrl || null;
+			const nodeId =
+				readTrimmedString(overrides.nodeId) ||
+				readTrimmedString(process.env.DENTE_WARM_STANDBY_NODE_ID) ||
+				undefined;
+			const hmacSecret =
+				readTrimmedString(overrides.hmacSecret) ||
+				readTrimmedString(process.env.DENTE_WARM_STANDBY_HMAC_SECRET) ||
+				undefined;
+			const organizationId =
+				readTrimmedString(overrides.organizationId) ||
+				readTrimmedString(process.env.DENTE_WARM_STANDBY_ORGANIZATION_ID) ||
+				undefined;
+			fallbackStandbyPrimaryUrl = nextPrimaryUrl;
 			fallbackStandbyDaemon = createWarmLanStandbyDaemon({
 				userDataDir,
-				primaryServerUrl: overrides.primaryServerUrl || null,
+				primaryServerUrl: nextPrimaryUrl,
 				authToken: overrides.authToken || "",
 				resourceArbitrator: desktopResourceArbitrator,
 				...(snapshotPublicKeyPem ? { snapshotPublicKeyPem } : {}),
+				...(nodeId ? { nodeId } : {}),
+				...(hmacSecret ? { hmacSecret } : {}),
+				...(organizationId ? { organizationId } : {}),
 			});
 		}
 		return fallbackStandbyDaemon;

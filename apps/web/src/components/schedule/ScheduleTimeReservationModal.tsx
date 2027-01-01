@@ -274,7 +274,7 @@ export function ScheduleTimeReservationModal({
 						onClick={() => void handleSubmit()}
 						data-testid="submit-time-reservation-btn"
 					>
-						{isSubmitting ? "Сохранение..." : "Забронировать время"}
+						{isSubmitting ? "Сохраняем" : "Забронировать время"}
 					</DenteButton>
 				</>
 			}

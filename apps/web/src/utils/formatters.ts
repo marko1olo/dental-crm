@@ -444,6 +444,24 @@ export function formatDurationTimer(totalSeconds: number): string {
 	return `${minutes.toString().padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
 }
 
+/**
+ * Сокращает контрольную сумму/SHA/хэш по середине с типографским многоточием (`…`).
+ * Короткие строки (length <= startChars + endChars) возвращаются целиком без обрезки.
+ */
+export function formatMiddleChecksum(
+	hash: string,
+	startChars = 8,
+	endChars = 8,
+): string {
+	if (!hash) return "";
+	const safeStart = Math.max(0, Math.trunc(startChars));
+	const safeEnd = Math.max(0, Math.trunc(endChars));
+	if (safeStart === 0 && safeEnd === 0) return "";
+	if (hash.length <= safeStart + safeEnd) return hash;
+	const tail = safeEnd > 0 ? hash.slice(-safeEnd) : "";
+	return `${hash.slice(0, safeStart)}…${tail}`;
+}
+
 // Re-export dateTimeUtils components
 export {
 	formatDateTime,

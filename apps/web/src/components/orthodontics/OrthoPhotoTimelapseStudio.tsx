@@ -309,8 +309,8 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 								onClick={() => setActiveMilestoneIdx(idx)}
 								className={`max-md:min-h-[44px] ${
 									activeMilestoneIdx === idx
-										? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)] font-semibold"
-										: "!border-[rgba(150,180,172,0.28)] !bg-[var(--palette-graphite-800)] !text-[var(--palette-graphite-200)] hover:!bg-[var(--palette-graphite-750)]"
+										? "ortho-darkroom-btn-active font-semibold"
+										: "ortho-darkroom-btn-muted"
 								}`}
 							>
 								{ms.labelRu}

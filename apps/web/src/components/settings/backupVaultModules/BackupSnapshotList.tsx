@@ -16,6 +16,7 @@ import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBa
 import { getLocalVaultSnapshotContentAsync } from "../../../services/offline/offlineBackupService";
 import type { BackupArchiveItem } from "../../../services/settingsApi";
 import { countLabel } from "../../../lib/russianPlural";
+import { formatMiddleChecksum } from "../../../utils/formatters";
 import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface BackupSnapshotListProps {
@@ -341,7 +342,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										</span>
 										<span>•</span>
 										<span className="font-mono" title={snap.payloadSha256}>
-											Код проверки: {`${snap.payloadSha256.slice(0, 8)}–${snap.payloadSha256.slice(-6)}`}
+											Код проверки: {formatMiddleChecksum(snap.payloadSha256, 8, 6)}
 										</span>
 										{isVerified && (
 											<>
@@ -507,8 +508,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 											<div className="text-[11px] text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-2">
 												<span>Зашифрованный архив клиники</span>
 												{item.sha256 ? (
-													<span className="font-mono">
-														Контрольная сумма: {item.sha256.slice(0, 10)}
+													<span className="font-mono" title={item.sha256}>
+														Контрольная сумма: {formatMiddleChecksum(item.sha256)}
 													</span>
 												) : null}
 											</div>

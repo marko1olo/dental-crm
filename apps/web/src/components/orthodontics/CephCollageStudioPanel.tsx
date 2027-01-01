@@ -345,8 +345,8 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 							onClick={() => setShowSuperposition((v) => !v)}
 							className={
 								showSuperposition
-									? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)]"
-									: "!border-[rgba(150,180,172,0.28)] !bg-[var(--palette-graphite-800)] !text-[var(--palette-graphite-200)]"
+									? "ortho-darkroom-btn-active"
+									: "ortho-darkroom-btn-muted"
 							}
 						>
 							{showSuperposition ? "Скрыть S-N" : "Наложить S-N"}
@@ -362,7 +362,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					onClick={() => setShowCalibration((v) => !v)}
 					leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-					className="!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-800)] max-md:min-h-[44px]"
+					className="ortho-darkroom-btn-ghost max-md:min-h-[44px]"
 				>
 					{showCalibration ? "Скрыть точную калибровку" : "Точная калибровка линейки"}
 				</DenteButton>
@@ -382,7 +382,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 									setRulerMmPerPx(parsed);
 								}
 							}}
-							className="!h-8 max-md:!h-10 !px-2 rounded border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] font-mono text-xs"
+							className="ortho-darkroom-input rounded border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] font-mono text-xs"
 						/>
 					</div>
 				) : null}
@@ -396,7 +396,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					loading={checkingCritic}
 					onClick={() => void handleRunAdvisoryCritic()}
 					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />}
-					className="max-md:min-h-[44px] !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+					className="ortho-darkroom-btn max-md:min-h-[44px]"
 				>
 					Проверить разметку ориентиров
 				</DenteButton>
@@ -409,8 +409,8 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />}
 					className={`max-md:min-h-[44px] ${
 						verified
-							? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)]"
-							: "!bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+							? "ortho-darkroom-btn-active"
+							: "ortho-darkroom-btn"
 					}`}
 				>
 					{verified ? "Подтверждено врачом" : "Подтвердить расчёт ТРГ"}
@@ -421,7 +421,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					onClick={handlePrintCephA4}
 					leftIcon={<Printer className="w-3.5 h-3.5" />}
-					className="max-md:min-h-[44px] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-800)]"
+					className="ortho-darkroom-btn-ghost max-md:min-h-[44px]"
 				>
 					Печать A4
 				</DenteButton>
@@ -460,7 +460,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={() => void loadSavedAnalyses()}
-						className="!bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
+						className="ortho-darkroom-btn"
 					>
 						Повторить
 					</DenteButton>

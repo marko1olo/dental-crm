@@ -330,6 +330,88 @@
 	background-color: var(--palette-graphite-750);
 }
 
+.ortho-darkroom-btn-active {
+	background-color: var(--palette-teal-900);
+	border-color: var(--palette-teal-300);
+	color: var(--palette-teal-300);
+}
+
+.ortho-darkroom-btn-muted {
+	background-color: var(--palette-graphite-800);
+	border-color: rgba(150, 180, 172, 0.28);
+	color: var(--palette-graphite-200);
+}
+.ortho-darkroom-btn-muted:hover:not(:disabled) {
+	background-color: var(--palette-graphite-750);
+	color: var(--palette-graphite-100);
+}
+
+.ortho-darkroom-btn-ghost {
+	color: var(--palette-graphite-200);
+}
+.ortho-darkroom-btn-ghost:hover:not(:disabled) {
+	background-color: var(--palette-graphite-800);
+	color: var(--palette-graphite-100);
+}
+
+.ortho-darkroom-btn-teal-outline {
+	background-color: var(--palette-graphite-900);
+	border-color: rgba(150, 180, 172, 0.28);
+	color: var(--palette-teal-300);
+}
+
+.ortho-darkroom-seg-active {
+	background-color: var(--palette-graphite-750);
+	color: var(--palette-graphite-100);
+}
+
+.ortho-darkroom-seg-idle {
+	color: var(--palette-graphite-300);
+}
+.ortho-darkroom-seg-idle:hover:not(:disabled) {
+	background-color: var(--palette-graphite-850);
+	color: var(--palette-graphite-100);
+}
+
+.ortho-darkroom-icon-btn {
+	padding-inline: 0;
+}
+
+.ortho-darkroom-icon-ghost {
+	color: var(--palette-graphite-200);
+}
+.ortho-darkroom-icon-ghost:hover:not(:disabled) {
+	background-color: var(--palette-graphite-750);
+	color: var(--palette-graphite-100);
+}
+
+.ortho-darkroom-ruler-btn {
+	padding-inline: 0.5rem;
+}
+@media (max-width: 767px) {
+	.ortho-darkroom-ruler-btn {
+		font-size: 0.75rem;
+	}
+}
+
+.ortho-compact-input {
+	height: 1.75rem;
+	min-height: 1.75rem;
+	padding-inline: 0.25rem;
+}
+
+.ortho-darkroom-input {
+	height: 2rem;
+	min-height: 2rem;
+	padding-inline: 0.5rem;
+}
+@media (max-width: 767px) {
+	.ortho-darkroom-input {
+		height: 2.5rem;
+		min-height: 2.5rem;
+	}
+}
+
 .ortho-touch-button {
 	min-height: 44px;
 	min-width: 44px;

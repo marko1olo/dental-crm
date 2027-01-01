@@ -71,7 +71,7 @@ export function QuickAddDoctorModal({
 						data-testid="quick-doctor-submit-btn"
 						title="Сохранить врача в расписание"
 					>
-						{isSubmitting ? "Сохранение..." : "Сохранить врача"}
+						{isSubmitting ? "Сохраняем" : "Сохранить врача"}
 					</DenteButton>
 				</>
 			}

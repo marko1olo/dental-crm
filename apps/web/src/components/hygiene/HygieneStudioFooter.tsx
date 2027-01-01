@@ -85,7 +85,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					className="w-full sm:w-auto px-5 py-2 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[44px]"
 				>
 					{isSubmitting ? (
-						"Фиксация..."
+						"Фиксируем"
 					) : (
 						<>
 							<span className="hidden sm:inline">✓ Зафиксировать протокол гигиены</span>
