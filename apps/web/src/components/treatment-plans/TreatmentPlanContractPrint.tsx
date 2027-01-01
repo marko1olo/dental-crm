@@ -296,7 +296,7 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 				) : null}
 				<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 				<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} currencyCode={effectiveCurrency} locale={effectiveLocale} />
-				<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} />
+				<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} clinicTimezone={resolvedTz} locale={effectiveLocale} />
 			</div>
 		</ResponsiveModalSurface>
 	);

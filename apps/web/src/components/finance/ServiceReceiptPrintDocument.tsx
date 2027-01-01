@@ -75,9 +75,9 @@ export const ServiceReceiptPrintDocument: React.FC<ServiceReceiptPrintDocumentPr
 			data-legacy-testid="order804n-fiscal-receipt-view"
 		>
 			<ReceiptPrintHeader receipt={receipt} receiptTitle={receiptTitle} />
-			<ReceiptPrintItems items={receipt.items} />
-			<ReceiptPrintPayments receipt={receipt} />
-			<ReceiptPrintFiscalFooter receipt={receipt} fnsQrSvg={fnsQrSvg} />
+			<ReceiptPrintItems items={receipt.items} currencyCode={effectiveCurrency} locale={effectiveLocale} />
+			<ReceiptPrintPayments receipt={receipt} currencyCode={effectiveCurrency} locale={effectiveLocale} />
+			<ReceiptPrintFiscalFooter receipt={receipt} fnsQrSvg={fnsQrSvg} currencyCode={effectiveCurrency} locale={effectiveLocale} />
 		</div>
 	);
 };

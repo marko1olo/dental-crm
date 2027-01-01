@@ -1,10 +1,11 @@
 import {
 	escapeHtml,
-	formatKopecksToRub,
 	parseKopecks,
 	type Kopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { wrapSvgLabelLines } from "../ui/charts/sankeyLayout";
 import type { TreatmentPlanStage } from "./types";
 
@@ -118,9 +119,16 @@ function toNonNegativeBigIntKopecks(value: number | bigint): bigint {
 	return BigInt(Math.round(value));
 }
 
-function formatRoadmapKopecksDefault(amountKopecks: bigint): string {
-	const formatted = formatKopecksToRub(amountKopecks);
-	return formatted.replace(/,00(?=\u00a0?₽)/, "");
+function formatRoadmapKopecksDefault(
+	amountKopecks: bigint,
+	currencyCode?: WorldCurrencyCode,
+	locale?: string,
+): string {
+	return formatMinorDisplayMoney(amountKopecks, {
+		currencyCode,
+		locale,
+		trimWholeFraction: true,
+	});
 }
 
 function formatStageTimingText(
@@ -221,6 +229,8 @@ export function buildTreatmentRoadmapLayout(
 		readonly maxStagesPerRow?: number | undefined;
 		readonly labels?: TreatmentRoadmapPrintLabels | undefined;
 		readonly formatAmount?: ((amountKopecks: bigint) => string) | undefined;
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
 	} = {},
 ): TreatmentRoadmapLayout | null {
 	if (!stages || stages.length === 0) {
@@ -236,7 +246,10 @@ export function buildTreatmentRoadmapLayout(
 		statusPlanned: options.labels?.statusPlanned ?? DEFAULT_ROADMAP_LABELS.statusPlanned,
 		defaultTiming: options.labels?.defaultTiming ?? DEFAULT_ROADMAP_LABELS.defaultTiming,
 	};
-	const formatAmount = options.formatAmount ?? formatRoadmapKopecksDefault;
+	const formatAmount =
+		options.formatAmount ??
+		((amountKopecks: bigint) =>
+			formatRoadmapKopecksDefault(amountKopecks, options.currencyCode, options.locale));
 	const width = Math.max(480, Math.round(options.width ?? DEFAULT_WIDTH));
 	const maxStagesPerRow = Math.max(1, Math.min(4, Math.round(options.maxStagesPerRow ?? 4)));
 
@@ -419,6 +432,8 @@ export function buildTreatmentRoadmapPrintSvgHtml(
 		readonly maxStagesPerRow?: number | undefined;
 		readonly labels?: TreatmentRoadmapPrintLabels | undefined;
 		readonly formatAmount?: ((amountKopecks: bigint) => string) | undefined;
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
 	} = {},
 ): string {
 	const layout = buildTreatmentRoadmapLayout(stages, options);

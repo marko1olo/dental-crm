@@ -116,8 +116,8 @@ describe("Interactive Smart Booking 2026 — Live Engine, PWA Queue & UI", () =>
 			}),
 		);
 		assert.ok(unselectedHtml.includes('aria-pressed="false"'));
-		assert.ok(unselectedHtml.includes("text-base font-bold"));
 		assert.ok(unselectedHtml.includes("14:30"));
+		assert.ok(unselectedHtml.includes("dbw-slot-btn"));
 		assert.equal(unselectedHtml.includes("dbw-slot-btn selected"), false);
 
 		const selectedHtml = renderToStaticMarkup(
@@ -129,6 +129,8 @@ describe("Interactive Smart Booking 2026 — Live Engine, PWA Queue & UI", () =>
 		);
 		assert.ok(selectedHtml.includes('aria-pressed="true"'));
 		assert.ok(selectedHtml.includes("dbw-slot-btn selected"));
+		assert.ok(selectedHtml.includes("bg-[var(--primary-soft)]"));
+		assert.ok(selectedHtml.includes("text-[var(--primary-text)]"));
 		assert.ok(selectedHtml.includes("dbw-slot-check"));
 	});
 
@@ -312,6 +314,8 @@ describe("Interactive Smart Booking 2026 — Live Engine, PWA Queue & UI", () =>
 			hasAgreedToPrivacy: true,
 		});
 		assert.equal(wlOk.referenceNumber, "WL-777");
-		assert.equal(wlOk.doctor.fullName, "Координатор клиники");
+		assert.equal(wlOk.doctor.fullName, "");
+		assert.equal(wlOk.doctor.id, "waitlist");
+		assert.equal(wlOk.doctor.rating, 0);
 	});
 });

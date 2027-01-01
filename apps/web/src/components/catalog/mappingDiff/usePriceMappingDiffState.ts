@@ -5,6 +5,8 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import { kopecksToRubles, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type {
 	ExistingCatalogReference,
 	IngestedMappingItem,
@@ -214,12 +216,13 @@ export function usePriceMappingDiff({
 		});
 	}, [items, filterTab, searchTerm]);
 
+	const clinicLocale = useClinicLocale();
 	const formatPrice = (rub: number) => {
-		return new Intl.NumberFormat("ru-RU", {
-			style: "currency",
-			currency: "RUB",
-			maximumFractionDigits: rub % 1 !== 0 ? 2 : 0,
-		}).format(rub);
+		return formatMajorDisplayMoney(rub, {
+			currencyCode: clinicLocale.currencyCode,
+			locale: clinicLocale.staffUiLocale,
+			trimWholeFraction: true,
+		});
 	};
 
 	const handleToggleApproveRow = (rowId: string) => {

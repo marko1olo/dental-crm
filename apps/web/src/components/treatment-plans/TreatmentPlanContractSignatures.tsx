@@ -1,5 +1,8 @@
 import React from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { Check } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { formatWarrantyYearsText, type DigitalSignatureAgreementData, type TreatmentPlanTier } from "./types";
 import { TreatmentPlanQrCode } from "./qr/TreatmentPlanQrCode";
 
@@ -9,6 +12,28 @@ export interface TreatmentPlanContractSignaturesProps {
 	readonly qrPayload: string;
 	readonly signedAgreement?: DigitalSignatureAgreementData | null | undefined;
 	readonly patientName: string;
+	readonly clinicTimezone?: string | undefined;
+	readonly locale?: string | undefined;
+}
+
+function formatSignedAgreementTimestamp(
+	iso: string,
+	ianaTz: string,
+	effectiveLocale: string,
+): string {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	if (effectiveLocale.toLowerCase().startsWith("ru")) {
+		return formatInClinicTz(parsed, ianaTz, "DD.MM.YYYY HH:mm");
+	}
+	return new Intl.DateTimeFormat(effectiveLocale, {
+		timeZone: ianaTz,
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(parsed);
 }
 
 export const TreatmentPlanContractSignatures: React.FC<TreatmentPlanContractSignaturesProps> = ({
@@ -17,7 +42,12 @@ export const TreatmentPlanContractSignatures: React.FC<TreatmentPlanContractSign
 	qrPayload,
 	signedAgreement,
 	patientName,
+	clinicTimezone,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveLocale = locale ?? clinicLocale.staffUiLocale;
+	const effectiveTimezone = useEffectiveClinicTimezone(clinicTimezone);
 	return (
 		<>
 			{/* Section 4: Warranties & Clinical Obligations */}
@@ -87,7 +117,11 @@ export const TreatmentPlanContractSignatures: React.FC<TreatmentPlanContractSign
 								className="h-9 max-w-[140px] object-contain border-b border-[var(--line)] py-0.5"
 							/>
 							<span className="text-[9px] text-[var(--muted)] block font-mono">
-								{new Date(signedAgreement.agreedAtIso).toLocaleString("ru-RU")}
+								{formatSignedAgreementTimestamp(
+									signedAgreement.agreedAtIso,
+									effectiveTimezone,
+									effectiveLocale,
+								)}
 							</span>
 						</div>
 					) : (

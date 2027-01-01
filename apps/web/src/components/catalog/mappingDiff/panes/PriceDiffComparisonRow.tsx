@@ -58,6 +58,13 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 	const isWarranty = item.priceRub === 0;
 
 	const renderDeltaBadge = () => {
+		if (diff.trend === "unknown") {
+			return (
+				<span className="pricelist-diff-action-tag" title="Цена не указана">
+					—
+				</span>
+			);
+		}
 		if (diff.trend === "new") {
 			return (
 				<span className="pricelist-diff-action-tag create" title="Новая позиция каталога">
@@ -66,7 +73,7 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 				</span>
 			);
 		}
-		if (diff.trend === "increase") {
+		if (diff.trend === "increase" && diff.deltaRub !== null && diff.deltaPercent !== null) {
 			return (
 				<span
 					className="pricelist-diff-confidence-badge medium"
@@ -77,7 +84,7 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 				</span>
 			);
 		}
-		if (diff.trend === "decrease") {
+		if (diff.trend === "decrease" && diff.deltaRub !== null && diff.deltaPercent !== null) {
 			return (
 				<span
 					className="pricelist-diff-confidence-badge high"
@@ -128,7 +135,7 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 						fontWeight: 700,
 					}}
 				>
-					{diff.oldPriceRub > 0 ? (
+					{diff.oldPriceRub !== null && diff.oldPriceRub > 0 ? (
 						<span style={{ color: "var(--muted)", textDecoration: "line-through" }}>
 							{safeFormatPrice(diff.oldPriceRub)}
 						</span>
@@ -137,7 +144,11 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 					)}
 					<ArrowRight size={12} style={{ color: "var(--muted)" }} />
 					<span style={{ color: isWarranty ? "var(--ok-fg)" : "var(--ink)" }}>
-						{isWarranty ? `${zeroLabel} (Гарантия)` : safeFormatPrice(item.priceRub)}
+						{diff.newPriceRub === null
+							? "—"
+							: isWarranty
+								? `${zeroLabel} (Гарантия)`
+								: safeFormatPrice(diff.newPriceRub)}
 					</span>
 				</div>
 

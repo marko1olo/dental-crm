@@ -260,7 +260,7 @@ describe("Route 3B + Portal R5 Surgical Polish (6G)", () => {
 			"Submitting icon must be rendered inside DenteButton leftIcon span for gap-2 spacing",
 		);
 		assert.ok(
-			submittingHtml.includes('<span class="truncate">Записываем</span>'),
+			submittingHtml.includes('<span class="whitespace-nowrap">Записываем</span>'),
 			"Submitting text must sit in separate children span after leftIcon",
 		);
 
@@ -273,7 +273,7 @@ describe("Route 3B + Portal R5 Surgical Polish (6G)", () => {
 			"Idle CheckCircle2 icon must be rendered inside DenteButton leftIcon span (no 0px glue)",
 		);
 		assert.ok(
-			idleHtml.includes('<span class="truncate">Записаться на приём</span>'),
+			idleHtml.includes('<span class="whitespace-nowrap">Записаться на приём</span>'),
 			"Idle label must sit in DenteButton text slot",
 		);
 	});

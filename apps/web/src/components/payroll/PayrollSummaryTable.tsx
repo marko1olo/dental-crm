@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Calculator } from "lucide-react";
 import { resolveConfiguredDoctorCommissionPercent, type DoctorPayrollSummary, type PayrollDoctorProfile } from "./payrollCatalogData";
 import {
@@ -18,12 +19,16 @@ export interface PayrollSummaryTableProps {
 	readonly rows: readonly PayrollSummaryRow[];
 	readonly hasOrders: boolean;
 	readonly onSelectDoctorDetails: (doctorId: string) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 	rows,
 	hasOrders,
 	onSelectDoctorDetails,
+	currencyCode,
+	locale,
 }) => {
 	const displayRows = hasOrders ? rows : [];
 
@@ -50,7 +55,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				key: "gross",
 				header: "Выручка кассы",
 				align: "right",
-				render: ({ summary }) => <DenteMoney kopecks={summary.totalGrossKopecks} size="xs" />,
+				render: ({ summary }) => <DenteMoney kopecks={summary.totalGrossKopecks} currencyCode={currencyCode} locale={locale} size="xs" />,
 			},
 			{
 				key: "lab",
@@ -60,7 +65,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 					summary.totalLabCostKopecks > 0 ? (
 						<span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
 							<span>−</span>
-							<DenteMoney kopecks={summary.totalLabCostKopecks} size="xs" emphasize="debt" />
+							<DenteMoney kopecks={summary.totalLabCostKopecks} currencyCode={currencyCode} locale={locale} size="xs" emphasize="debt" />
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -74,7 +79,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 					summary.totalMaterialCostKopecks > 0 ? (
 						<span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
 							<span>−</span>
-							<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="xs" emphasize="debt" />
+							<DenteMoney kopecks={summary.totalMaterialCostKopecks} currencyCode={currencyCode} locale={locale} size="xs" emphasize="debt" />
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -85,7 +90,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				header: "Чистая база",
 				align: "right",
 				render: ({ summary }) => (
-					<DenteMoney kopecks={summary.totalNetBaseKopecks} size="xs" className="font-semibold" />
+					<DenteMoney kopecks={summary.totalNetBaseKopecks} currencyCode={currencyCode} locale={locale} size="xs" className="font-semibold" />
 				),
 			},
 			{
@@ -111,7 +116,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 					summary.ndfl13TaxKopecks > 0 ? (
 						<span className="inline-flex items-center gap-0.5 text-[var(--danger)]">
 							<span>−</span>
-							<DenteMoney kopecks={summary.ndfl13TaxKopecks} size="xs" emphasize="debt" />
+							<DenteMoney kopecks={summary.ndfl13TaxKopecks} currencyCode={currencyCode} locale={locale} size="xs" emphasize="debt" />
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -124,6 +129,8 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				render: ({ summary }) => (
 					<DenteMoney
 						kopecks={summary.payoutKopecks}
+						currencyCode={currencyCode}
+						locale={locale}
 						size="xs"
 						emphasize="positive"
 						className="font-bold text-[var(--primary-text)]"
@@ -146,7 +153,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				),
 			},
 		],
-		[onSelectDoctorDetails],
+		[onSelectDoctorDetails, currencyCode, locale],
 	);
 
 	return (
@@ -176,6 +183,8 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 						</div>
 						<DenteMoney
 							kopecks={summary.payoutKopecks}
+							currencyCode={currencyCode}
+							locale={locale}
 							size="sm"
 							emphasize="positive"
 							className="font-bold text-[var(--primary-text)]"
@@ -183,16 +192,16 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)] pt-1.5 border-t border-[var(--line)]">
 						<span className="inline-flex items-center gap-1">
-							Выручка: <DenteMoney kopecks={summary.totalGrossKopecks} size="xs" />
+							Выручка: <DenteMoney kopecks={summary.totalGrossKopecks} currencyCode={currencyCode} locale={locale} size="xs" />
 						</span>
 						{summary.totalLabCostKopecks > 0 && (
 							<span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
-								ЗТЛ: −<DenteMoney kopecks={summary.totalLabCostKopecks} size="xs" />
+								ЗТЛ: −<DenteMoney kopecks={summary.totalLabCostKopecks} currencyCode={currencyCode} locale={locale} size="xs" />
 							</span>
 						)}
 						{summary.totalMaterialCostKopecks > 0 && (
 							<span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
-								Мат.: −<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="xs" />
+								Мат.: −<DenteMoney kopecks={summary.totalMaterialCostKopecks} currencyCode={currencyCode} locale={locale} size="xs" />
 							</span>
 						)}
 						<DenteButton

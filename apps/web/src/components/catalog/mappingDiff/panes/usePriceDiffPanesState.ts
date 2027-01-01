@@ -17,34 +17,54 @@ export type ExtendedDiffFilter =
 	| "unchanged";
 
 export interface ItemPriceDiffResult {
-	readonly oldPriceRub: number;
-	readonly oldPriceKopecks: number;
-	readonly newPriceRub: number;
-	readonly newPriceKopecks: number;
-	readonly deltaRub: number;
-	readonly deltaKopecks: number;
-	readonly deltaPercent: number;
-	readonly trend: "increase" | "decrease" | "same" | "new";
+	readonly oldPriceRub: number | null;
+	readonly oldPriceKopecks: number | null;
+	readonly newPriceRub: number | null;
+	readonly newPriceKopecks: number | null;
+	readonly deltaRub: number | null;
+	readonly deltaKopecks: number | null;
+	readonly deltaPercent: number | null;
+	readonly trend: "increase" | "decrease" | "same" | "new" | "unknown";
 }
 
 /**
  * Calculates exact price delta in integer kopecks and rubles.
- * Immune to IEEE 754 floating-point rounding errors.
+ * Immune to IEEE 754 floating-point rounding errors and preserves missing (null) prices honestly.
  */
 export function calculateItemPriceDiff(item: IngestedMappingItem): ItemPriceDiffResult {
-	const newPriceRub = Math.max(0, item.priceRub ?? 0);
-	const newPriceKopecks = item.priceKopecks ?? rublesToKopecks(newPriceRub);
-
+	const hasNewPriceRub = typeof item.priceRub === "number" && Number.isFinite(item.priceRub);
+	const hasNewPriceKopecks =
+		typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks);
 	const hasExisting =
 		typeof item.matchedExistingPriceRub === "number" &&
 		Number.isFinite(item.matchedExistingPriceRub);
-	const oldPriceRub = hasExisting ? Math.max(0, item.matchedExistingPriceRub) : 0;
-	const oldPriceKopecks = rublesToKopecks(oldPriceRub);
+	const oldPriceRub = hasExisting ? Math.max(0, item.matchedExistingPriceRub) : null;
+	const oldPriceKopecks = oldPriceRub !== null ? rublesToKopecks(oldPriceRub) : null;
 
-	if (!hasExisting || item.suggestedAction === "create_new") {
+	if (!hasNewPriceRub && !hasNewPriceKopecks) {
 		return {
-			oldPriceRub: 0,
-			oldPriceKopecks: 0,
+			oldPriceRub,
+			oldPriceKopecks,
+			newPriceRub: null,
+			newPriceKopecks: null,
+			deltaRub: null,
+			deltaKopecks: null,
+			deltaPercent: null,
+			trend: "unknown",
+		};
+	}
+
+	const newPriceRub = hasNewPriceRub
+		? Math.max(0, item.priceRub)
+		: Math.max(0, kopecksToRubles(item.priceKopecks));
+	const newPriceKopecks = hasNewPriceKopecks
+		? Math.max(0, Math.round(item.priceKopecks))
+		: rublesToKopecks(newPriceRub);
+
+	if (oldPriceRub === null || oldPriceKopecks === null || item.suggestedAction === "create_new") {
+		return {
+			oldPriceRub: null,
+			oldPriceKopecks: null,
 			newPriceRub,
 			newPriceKopecks,
 			deltaRub: newPriceRub,
@@ -58,7 +78,7 @@ export function calculateItemPriceDiff(item: IngestedMappingItem): ItemPriceDiff
 	const deltaKopecks = newPriceKopecks - oldPriceKopecks;
 	const deltaPercent = oldPriceRub > 0 ? Math.round((deltaRub / oldPriceRub) * 100) : 0;
 
-	let trend: "increase" | "decrease" | "same" | "new" = "same";
+	let trend: ItemPriceDiffResult["trend"] = "same";
 	if (deltaRub > 0) {
 		trend = "increase";
 	} else if (deltaRub < 0) {
@@ -138,7 +158,9 @@ export function usePriceDiffPanesState({
 				if (diff.trend === "increase") increasedCount++;
 				else if (diff.trend === "decrease") decreasedCount++;
 				else if (diff.trend === "same") unchangedCount++;
-				totalDeltaKopecks += diff.deltaKopecks;
+				if (diff.deltaKopecks !== null) {
+					totalDeltaKopecks += diff.deltaKopecks;
+				}
 			}
 		}
 

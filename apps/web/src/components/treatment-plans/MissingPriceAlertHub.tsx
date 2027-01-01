@@ -371,6 +371,8 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 					handleKeyDown={handleKeyDown}
 					handleSavePrice={handleSavePrice}
 					setIsEditing={setIsEditing}
+					currencyCode={currencyCode}
+					locale={locale}
 				/>
 			) : (
 				<div className="inline-flex items-center gap-1.5 flex-wrap">

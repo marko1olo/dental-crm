@@ -4,7 +4,10 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Check, X } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney, getCurrencyInputMeta } from "../../i18n/formatDisplayMoney";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 
@@ -18,6 +21,8 @@ export interface MissingPriceInlineEditorProps {
 	readonly handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 	readonly handleSavePrice: () => void;
 	readonly setIsEditing: (isEditing: boolean) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> = ({
@@ -30,37 +35,48 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 	handleKeyDown,
 	handleSavePrice,
 	setIsEditing,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+	const zeroLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	return (
 		<div className="inline-flex items-center gap-1.5 flex-wrap">
 			<div className="relative inline-flex items-center">
 				<DenteInput
 					ref={inputRef}
 					type="text"
-					inputMode="decimal"
+					inputMode={currencyMeta.inputMode}
 					value={inputPrice}
 					onChange={(e) => {
 						setInputPrice(e.target.value);
 						if (error) setError(null);
 					}}
 					onKeyDown={handleKeyDown}
-					placeholder="0"
+					placeholder={currencyMeta.placeholder}
 					containerClassName="!w-24"
 					className="!h-7 !px-2 text-xs font-sans tabular-nums font-bold !border-[var(--teal-border)]"
 					data-testid={`inline-price-input-${itemId}`}
-					aria-label="Цена услуги в рублях"
+					aria-label={`Цена услуги (${currencyMeta.symbol})`}
 				/>
-				<span className="ml-1 text-xs font-bold text-[var(--ink-muted,#64748b)]">₽</span>
+				<span className="ml-1 text-xs font-bold text-[var(--ink-muted,#64748b)]">{currencyMeta.symbol}</span>
 			</div>
 
 			<DenteButton
 				variant="secondary"
 				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="sm:!h-7 font-sans tabular-nums"
-				title="Установить 0 ₽ (Гарантийный случай)"
+				className="sm:!h-7 dente-money font-sans tabular-nums"
+				title={`Установить ${zeroLabel} (Гарантия)`}
 			>
-				0 ₽
+				{zeroLabel}
 			</DenteButton>
 
 			<DenteButton

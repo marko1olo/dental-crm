@@ -946,6 +946,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 						<PayrollSummaryTable
 							rows={allDoctorsSummaries}
 							hasOrders={effectiveOrders.length > 0}
+							currencyCode={effectiveCurrency}
+							locale={effectiveLocale}
 							onSelectDoctorDetails={(docId) => {
 								setSelectedDoctorId(docId);
 								setActiveTab("details");

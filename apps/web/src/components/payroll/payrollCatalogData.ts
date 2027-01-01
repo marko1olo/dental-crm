@@ -292,13 +292,16 @@ export function calculateDoctorPayrollSummary(params: {
 		shouldApply,
 	);
 	const ndfl13TaxKopecks = params.doctor.taxRegime === "employee" ? calculateProgressiveNdflTax(grossPayout).ndflTaxKop : 0;
-	const payoutKopecks = Math.max(0, grossPayout - ndfl13TaxKopecks - advanceKopecks);
+	const rawNetBalanceKopecks = grossPayout - ndfl13TaxKopecks - advanceKopecks;
+	const payoutKopecks = Math.max(0, rawNetBalanceKopecks);
+	const negativeCarryOverKopecks = rawNetBalanceKopecks < 0 ? Math.abs(rawNetBalanceKopecks) : 0;
 
 	return {
 		doctorId: params.doctor.id, doctorName: params.doctor.name, schemeType: scheme,
 		totalGrossKopecks, totalLabCostKopecks, totalMaterialCostKopecks, totalNetBaseKopecks,
 		doctorAccruedKopecks, chairRentalKopecks, advanceKopecks, ndfl13TaxKopecks, payoutKopecks,
 		serviceSalaryPriceKopecks,
+		negativeCarryOverKopecks,
 		payoutStatus: params.isRkoPaid ? "paid_rko" : "accrued",
 		servicesCount: docOrders.length, minimumGuaranteeApplied,
 	};

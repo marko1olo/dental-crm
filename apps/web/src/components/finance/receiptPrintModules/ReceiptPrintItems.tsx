@@ -1,13 +1,33 @@
 import React from "react";
-import { formatKopecksHumanRu, formatKopecksToRublesDisplay } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { formatReceiptVatLabel } from "../fiscalEngine/receiptItemMapper.js";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintItemsProps {
 	readonly items: FiscalReceipt54FzResult["items"];
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) => {
+export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({
+	items,
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const compactMoneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const exactMoneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+	};
 	return (
 		<div className="py-3 space-y-2.5 border-b border-dashed border-[var(--border,#cbd5e1)]">
 			<div className="text-xs font-bold text-[var(--muted,#64748b)] tracking-wide">
@@ -42,17 +62,17 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 						)}
 						<div className="flex justify-between text-xs text-[var(--ink)]">
 							<span className="text-[var(--muted,#64748b)]">
-								{it.quantity} шт. × <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(it.unitPriceKopecks)}</span>
+								{it.quantity} шт. × <span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(it.unitPriceKopecks, compactMoneyOpts)}</span>
 								{it.discountKopecks > 0 ? (
-									<> (- скидка <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(it.discountKopecks)}</span>)</>
+									<> (- скидка <span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(it.discountKopecks, compactMoneyOpts)}</span>)</>
 								) : null}
 							</span>
-							<span className="dente-money font-sans tabular-nums font-bold">={formatKopecksHumanRu(it.amountKopecks)}</span>
+							<span className="dente-money font-sans tabular-nums font-bold">={formatMinorDisplayMoney(it.amountKopecks, compactMoneyOpts)}</span>
 						</div>
 						<div className="flex justify-between text-xs text-[var(--muted,#64748b)]">
 							<span>
 								{it.vatRate && it.vatRate !== "vat_none" && it.vatRate !== "none"
-									? <>{formatReceiptVatLabel(it.vatRate)} = <span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(it.taxRateKopecks || 0)}</span></>
+									? <>{formatReceiptVatLabel(it.vatRate)} = <span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(it.taxRateKopecks || 0, exactMoneyOpts)}</span></>
 									: "Без НДС"}
 							</span>
 							<span

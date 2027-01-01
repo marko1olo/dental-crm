@@ -201,7 +201,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 			: null) ??
 		chairPalette?.bright_code ??
 		"var(--primary)";
-	const chairNameClean = appointmentChair?.name || "Кабинет 1";
+	const chairNameClean = appointmentChair?.name?.trim() || "";
 	const doctorShortName = appointmentDoctor?.fullName
 		? formatDoctorShortName(appointmentDoctor.fullName)
 		: "Врач не назначен";
@@ -420,14 +420,22 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 					{/* Колонка 3: Ресурс (кресло + врач — фиксированная ось 200px) */}
 					<div className="w-[200px] shrink-0 hidden md:flex flex-col justify-center gap-0.5 min-w-0">
 						<div className="flex items-center gap-1.5 min-w-0">
-							<span
-								className="w-2 h-2 rounded-full shrink-0"
-								style={{ backgroundColor: chairColor }}
-								aria-hidden="true"
-							/>
-							<span className="text-[12px] font-medium text-[var(--ink)] truncate">
-								{chairNameClean}
-							</span>
+							{chairNameClean ? (
+								<>
+									<span
+										className="w-2 h-2 rounded-full shrink-0"
+										style={{ backgroundColor: chairColor }}
+										aria-hidden="true"
+									/>
+									<span className="text-[12px] font-medium text-[var(--ink)] truncate">
+										{chairNameClean}
+									</span>
+								</>
+							) : (
+								<span className="text-[12px] font-medium text-[var(--muted)] truncate">
+									—
+								</span>
+							)}
 						</div>
 						<div className="text-[12px] text-[var(--muted)] truncate pl-3.5">
 							{doctorShortName}

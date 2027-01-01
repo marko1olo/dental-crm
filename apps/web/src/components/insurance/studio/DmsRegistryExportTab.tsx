@@ -1,6 +1,11 @@
 import React from "react";
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
-import type { DmsRegistryServiceRecord } from "@dental/shared";
+import type { DmsRegistryServiceRecord, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { DmsRegistriesLifecycleSection } from "./DmsRegistriesLifecycleSection.js";
 
@@ -12,6 +17,8 @@ export interface DmsRegistryExportTabProps {
 	readonly insurerKey?: string | undefined;
 	readonly insurerName?: string | undefined;
 	readonly todayYmd?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
@@ -22,7 +29,34 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 	insurerKey = "custom",
 	insurerName = "Страховая компания",
 	todayYmd = "2026-01-01",
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	};
+	const formatNullableAmount = (
+		kopecks: number | bigint | null | undefined,
+		rub: number | null | undefined,
+	): string => {
+		if (typeof kopecks === "bigint") {
+			return formatMinorDisplayMoney(kopecks, moneyOpts);
+		}
+		if (typeof kopecks === "number" && Number.isFinite(kopecks)) {
+			return formatMinorDisplayMoney(kopecks, moneyOpts);
+		}
+		if (typeof rub === "number" && Number.isFinite(rub)) {
+			return effectiveCurrency === "RUB" && currencyCode === undefined && locale === undefined
+				? formatDisplayRub(rub)
+				: formatMajorDisplayMoney(rub, moneyOpts);
+		}
+		return "—";
+	};
 	const columns: readonly DenteVirtualColumn<DmsRegistryServiceRecord>[] = [
 		{
 			key: "date",
@@ -45,21 +79,42 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 			header: "Всего",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="dente-money font-sans tabular-nums">{formatDisplayRub(r.totalPriceRub || 0)}</span>,
+			render: (r) => (
+				<span className="dente-money font-sans tabular-nums">
+					{formatNullableAmount(
+						r.totalPriceKopecks ?? r.totalKopecks ?? r.totalBillKopecks,
+						r.totalPriceRub ?? r.totalRubles,
+					)}
+				</span>
+			),
 		},
 		{
 			key: "dms",
 			header: "ДМС",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
+			render: (r) => (
+				<span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">
+					{formatNullableAmount(
+						r.dmsCoveredKopecks ?? r.dmsAcceptedKopecks ?? r.insuranceCoveredKopecks,
+						r.dmsCoveredRub ?? r.insuranceCoveredRubles,
+					)}
+				</span>
+			),
 		},
 		{
 			key: "patientPaid",
 			header: "Пациент",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(r.patientPaidRub || 0)}</span>,
+			render: (r) => (
+				<span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">
+					{formatNullableAmount(
+						r.patientPaidKopecks ?? r.patientOutOfPocketKopecks,
+						r.patientPaidRub ?? r.patientOutOfPocketRubles,
+					)}
+				</span>
+			),
 		},
 	];
 
@@ -109,9 +164,27 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 						</div>
 						<div className="text-xs text-[var(--ink-muted)]">{r.serviceName}</div>
 						<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums pt-1">
-							<span>Всего: {formatDisplayRub(r.totalPriceRub || 0)}</span>
-							<span className="font-semibold text-[var(--primary-text)]">ДМС: {formatDisplayRub(r.dmsCoveredRub || 0)}</span>
-							<span className="font-semibold text-[var(--warn-fg)]">Пациент: {formatDisplayRub(r.patientPaidRub || 0)}</span>
+							<span>
+								Всего:{" "}
+								{formatNullableAmount(
+									r.totalPriceKopecks ?? r.totalKopecks ?? r.totalBillKopecks,
+									r.totalPriceRub ?? r.totalRubles,
+								)}
+							</span>
+							<span className="font-semibold text-[var(--primary-text)]">
+								ДМС:{" "}
+								{formatNullableAmount(
+									r.dmsCoveredKopecks ?? r.dmsAcceptedKopecks ?? r.insuranceCoveredKopecks,
+									r.dmsCoveredRub ?? r.insuranceCoveredRubles,
+								)}
+							</span>
+							<span className="font-semibold text-[var(--warn-fg)]">
+								Пациент:{" "}
+								{formatNullableAmount(
+									r.patientPaidKopecks ?? r.patientOutOfPocketKopecks,
+									r.patientPaidRub ?? r.patientOutOfPocketRubles,
+								)}
+							</span>
 						</div>
 					</div>
 				)}
@@ -122,6 +195,8 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 				insurerName={insurerName}
 				todayYmd={todayYmd}
 				registryRecords={registryRecords}
+				currencyCode={currencyCode}
+				locale={locale}
 			/>
 		</div>
 	);

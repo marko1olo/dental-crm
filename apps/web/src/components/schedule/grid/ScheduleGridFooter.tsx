@@ -1,6 +1,12 @@
 import React from "react";
 import { CalendarCheck, Clock, Copy, Eye, EyeOff, PanelRight } from "lucide-react";
-import type { Chair } from "@dental/shared";
+import type { Chair, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+  formatMajorDisplayMoney,
+  formatMinorDisplayMoney,
+  getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../ui";
 import { countLabel } from "../../../lib/russianPlural";
 import type { DailyScheduleTallySummary } from "../freeSlotsModules/freeSlotsTypes";
@@ -11,6 +17,7 @@ export interface ScheduleDailyTally {
   totalDurationMinutes: number;
   clinicWorkdayLabel?: string | null | undefined;
   totalRevenueRub: number;
+  totalRevenueKopecks?: bigint | number | undefined;
 }
 
 export interface ScheduleGridFooterProps {
@@ -21,6 +28,8 @@ export interface ScheduleGridFooterProps {
   handleToggleShowRevenue: () => void;
   isInspectorOpen?: boolean;
   onToggleInspector?: () => void;
+  currencyCode?: WorldCurrencyCode | undefined;
+  locale?: string | undefined;
 }
 
 export function ScheduleGridFooter({
@@ -31,7 +40,29 @@ export function ScheduleGridFooter({
   handleToggleShowRevenue,
   isInspectorOpen,
   onToggleInspector,
+  currencyCode,
+  locale,
 }: ScheduleGridFooterProps) {
+  const clinicLocale = useClinicLocale();
+  const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+  const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+  const currencyMeta = getCurrencyInputMeta(effectiveCurrency);
+  const moneyOpts = {
+    currencyCode: effectiveCurrency,
+    locale: effectiveLocale,
+    trimWholeFraction: true,
+  };
+  const explicitKopecks =
+    "totalRevenueKopecks" in dailyTally ? dailyTally.totalRevenueKopecks : undefined;
+  const hasPositiveRevenue =
+    (typeof explicitKopecks === "bigint" && explicitKopecks > 0n) ||
+    (typeof explicitKopecks === "number" && Number.isFinite(explicitKopecks) && explicitKopecks > 0) ||
+    dailyTally.totalRevenueRub > 0;
+  const formattedRevenue =
+    typeof explicitKopecks === "bigint" ||
+    (typeof explicitKopecks === "number" && Number.isFinite(explicitKopecks))
+      ? formatMinorDisplayMoney(explicitKopecks, moneyOpts)
+      : formatMajorDisplayMoney(dailyTally.totalRevenueRub, moneyOpts);
   return (
     <div className="px-3 py-1 rounded-b-[15px] bg-[var(--paper-soft)] border-t border-[var(--line)] flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--muted)] overflow-hidden">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
@@ -82,7 +113,7 @@ export function ScheduleGridFooter({
           <span className="hidden sm:inline">На след. неделю</span>
           <span className="sm:hidden">+7 дн.</span>
         </DenteButton>
-        {dailyTally.totalRevenueRub > 0 && (
+        {hasPositiveRevenue && (
           <span className="inline-flex rounded-lg max-md:rounded-xl bg-[var(--paper)] shrink-0">
             <DenteButton
               variant="secondary"
@@ -104,9 +135,7 @@ export function ScheduleGridFooter({
                 )
               }
             >
-              {showRevenue
-                ? `${dailyTally.totalRevenueRub.toLocaleString("ru-RU")} ₽`
-                : "•••••• ₽"}
+              {showRevenue ? formattedRevenue : `•••••• ${currencyMeta.symbol}`}
             </DenteButton>
           </span>
         )}
