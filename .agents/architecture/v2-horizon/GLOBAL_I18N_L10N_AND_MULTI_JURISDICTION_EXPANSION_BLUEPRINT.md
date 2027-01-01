@@ -1,7 +1,14 @@
 # 🌍 ГЛОБАЛЬНАЯ ИНТЕРНАЦИОНАЛИЗАЦИЯ (`i18n / l10n`), МУЛЬТИ-ЮРИСДИКЦИИ И МЕЖДУНАРОДНОЕ МАСШТАБИРОВАНИЕ (`СНГ → ЕС / UK → MENA → US / GLOBAL`, `I1–I5`)
 
 > **Статус документа:** Мастер-чертёж глобального масштабирования (`I1–I5`, поверх текущей базы РФ и `V3-B4 DDL 0321` + `0343`).
-> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B479`/`D-W1` ✅, `B481` ✅, `B485`/`D-W2` ✅, `B492` ✅, `B493` ✅ + `Audit32-RO`):**
+> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B500`, `B501`, `B502`/`D-W3a`, `B503`, `B506`, `B507` ✅ + `Audit33-RO`/`Audit34-RO`):**
+> - **✅ Закрыто в `Wave50` (`toLocaleString("ru-RU")` в `packages/shared/src/finance/` = `0`!):**
+>   * **`B500` (`cea3f1c463`):** `commerceMl209` и `estimateHtmlRenderer` → `formatMinorMoney`. **`B501` (`959d891ef2`):** `HistoryFinancialSummary` тост и `useFamilyTopup`/`SpendMutation` (точный `BigInt KWD`) → `formatDisplayMoney`. **`B507` (`686958148d`):** `partialRefundEngine`/`treatmentBudgetEngine`/`treatmentPlanStages` → `formatMinorMoney`.
+>   * **`B502` / `D-W3a` (`636c9b9abf`, `26` ф., `6/6 mut`):** `23` файла кассы/биллинга/счетов на `formatDisplayMoney`/`DenteMoney`/`getCurrencyInputMeta`/`parseNonNegativeMajorDraft`, добавлен **`formatMinorUnitsForInput`** (`0/2/3` знака + `BigInt > 2^53`), ASCII-пробелы для CP866 ленты, `RU_MONEY_MINUS`, `UZS step=0.01 vs display=0`.
+>   * **`B506` (`d76d3a0d3a`):** **транслитерация `KZT`/`UZS`/`AED`/`EUR`/`GBP`/`USD`/`KZ`/`UZ` в CP1251 `financialReportPdfExporter.ts` без `?`**; RTL `inset-inline` в `responsive-860.css`/`touchBottomBarActions.css` (+ `B503`: `checkoutPaymentCapture.css`/`responsive-nav.css`).
+> - **🟡 `IN PROGRESS (WT)` & `OPEN` (`D-W3b/c`):** **`B510`/`D-W3b` WT** (`26+` ф. finance/payroll/shift); **`D-W3c` `OPEN`** — живой скан non-test `₽|toLocaleString("ru-RU")`: **`inventory=9`, `lab=22`, `settings=13`** (`0` денежных `* 100`!; `dentalLabWorkflowExport.ts:202,211,232,255-257,271-272` UTF-8 BOM + `(руб)`/`₽`, `CorporateContractsPanel.tsx:544` `Math.round(bps/100)` `50.5%→51%`, `PieceRateDeductionInputs.tsx:52,75,98,99`); `ar-AE/clinical.ts:5-7` (`\u2066...\u2069`).
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B479`/`D-W1` ✅, `B481` ✅, `B485`/`D-W2` ✅, `B492` ✅, `B493` ✅ + `Audit32-RO`):**
 > - **✅ Закрыто в `Wave49`:**
 >   * **`B479` / `D-W1` (`79d8b5bb2a`, `23` ф., `6/6 mut`):** `20` файлов odontogram/schedule/patients/familyWallet/visit → `formatDisplayMoney` SSOT; добавлены **`getCurrencyInputMeta` и `parseNonNegativeMajorDraft`** (`KWD step 0.001`, `JPY step 1`, **`UZS step 0.01` vs display `0`**); сохранён `RU_MONEY_MINUS`.
 >   * **`B485` / `D-W2` (`dd101134c3`, `24` ф., `5/5 mut`):** `23` файла portal/TG Mini App/documents/marketing/leads → `formatDisplayMoney`/`DenteMoney`/`getCurrencyInputMeta`, точный `BigInt` остаток в `CabinetTreatmentPlansTab`, `formatPlural` в `useMarketingRomiChannels`, динамическая валюта CSV.

@@ -1,6 +1,10 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B474` ✅, `B478` ✅, `B482` ✅, `B484` ✅, `B485` ✅, `B491` ✅, `B492` ✅ + `Audit32-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B500`, `B501`, `B503` ✅ + `Audit33-RO`):**
+> - **✅ Закрыто в `Wave50`:** **`B500` (`cea3f1c463`):** разбор времени TG-бронирования через `localWallTimeToUtc` в `clinicTimezone`; **`B501` (`959d891ef2`):** сохранены дробные значения в `extractLeadRevenueRub`; **`B503` (`597f499139`):** чистка копирайта в `TelephonyDrawerFinancialAndUpcoming`.
+> - **🟡 `IN PROGRESS (WT)` (`Audit33-RO`):** **`B505`** (`ROT-RECALL-SERVICE-SCOPE-152FZ`: `inviteRoutes.ts` `scope: "service"`/152-ФЗ/BOLA `warrantyCycleId`, `recallCandidates.ts:103-108`, `recallMessagingApi.ts:41` UUIDv7); **`deploy/Caddyfile:8`** (`ops@dente.pro`) и **`deploy/services/booking-server/server.js:55,...`** (`dente.pro` — проверить остаток в `.env.example`, `docker-compose.prod.yml`, `staffPinSessionTokens.ts`, `builtinSkillBundles.ts`, `fiscal_z_report_proposal.mjs`). *`VisualQA Waves A..D` в работе.*
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B474` ✅, `B478` ✅, `B482` ✅, `B484` ✅, `B485` ✅, `B491` ✅, `B492` ✅ + `Audit32-RO`):*
 > - **✅ Закрыто в `Wave49`:**
 >   * **`B482` (`637653468f`, `6/6 mut`):** `TelephonyStudioModal`, `PatientRecallsHubModal`, `LeadConvertModal` → `ResponsiveModalSurface` (`88dvh`, `1 [X]`, focus-trap); invite-first реколлы без оптимистичного `window.open`; снят `selectedCallId` fetch-шторм и фейковый `balanceRub: 0` в Телефонии (`h-auto`/`multiline`); фикс timer leak/`orgId` reset/`noopener`/`clinicTimezone`/roster empty-week save.
 >   * **`B485`/`D-W2` (`dd101134c3`, `24` ф.):** мультивалютность портала/TG Mini App/документов/маркетинга/лидов (`formatDisplayMoney`/`DenteMoney`, `BigInt` остаток в `CabinetTreatmentPlansTab`, `clinicTimezone` в `LeadFormModal`).

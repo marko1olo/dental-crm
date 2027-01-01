@@ -1,6 +1,13 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
-> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B486` ✅, `B487` ✅, `B490` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):**
+> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B499` ✅, `B502` ✅, `B503` ✅, `B506` ✅; `VisualQA Waves A..D` в работе):**
+> - **✅ Закрыто в `Wave50` (по коду; `docs/proofs/` последн. PNG `2026-12-30 00:02:14`, `VisualQA Waves A..D` сейчас в работе):**
+>   * **`B506` (`d76d3a0d3a`):** **2FP-снос мёртвого кластера `#payment-checkout-bar` в `5` CSS-файлах** (`0` non-test) + **`responsive-860.css`: `47 → 0 !important`** (`finance.css`: `0`).
+>   * **`B503` (`597f499139`):** заменены `21` Tailwind `!important` в `4` ortho-файлах на `11` unlayered классов `orthodonticsStudio.css` (+ standalone импорт в `CephalometricCanvas`); `formatMiddleChecksum` SSOT; **`"Сохранение..."`/`"Фиксация..."` в `apps/web/src` non-test = `0` / `0`** (последние `7` строк добиты; в тестах `13`/`1` ф.).
+>   * **`B499` (`a555eac082`):** KB 2.0 (`13` статей, добавлена `leads_marketing`, заменён лейбл `"Слушаю..."`). **`B502`/`D-W3a` (`636c9b9abf`):** `23` ф. кассы/биллинга на `DenteMoney`/`formatDisplayMoney`.
+> - **🟡 `IN PROGRESS (WT)`:** `B510`/`D-W3b` (`26+` ф. finance/payroll/shift), `responsive-nav.css`, `topbar.css`, `overflowMobileGridShields.css`, `orthodonticsStudio.css`, `History*`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B486` ✅, `B487` ✅, `B490` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):*
 > - **✅ Закрыто в `Wave49` (по коду; `4-State PNG` + `flash`-критик ОЖИДАЮТСЯ — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
 >   * **`B481` (`6f80517d36`, `20` ф., `7/7 mut`):** `uiPrimitives.css` выровнен по 6-слойному `@layer` и убран дубль `--z-*`; `GlobalToast` сдвинут с заголовков модалок + сужен `MutationObserver`; `DenteDropdownMenu` динамическая ширина и `z-150` backdrop; `DenteButton` `whitespace-nowrap` + DEV-варн `disabled` (открытый долг `dente_button_h_auto_without_multiline` — см. `SYSTEMIC_ROT_RATCHET.md` `ROT-046..054`).
 >   * **`B482` (`637653468f`):** `LeadConvert`/`PatientRecallsHub`/`TelephonyStudio` → `ResponsiveModalSurface`. **`B486` (`c1f0fd69f0`):** убрана мёртвая `/download`-ссылка в `CtSelectorModalUI`, `PatientCardModal`, `useStudioPlanLifecycle`. **`B487` (`54912773ee`):** минус `!important` и предупреждение некалиброванной ТРГ в `OrthodonticsTabsContent`. **`B492` (`a69a7b437a`):** **`-57 !important`** и RTL в legacy `patientPaymentCheckout`/`responsive-860` CSS. **`B490` (`086724dfbe`):** заменены `9` `"Сохранение..."→"Сохраняем"` (живой `git grep -F "Сохранение..."` в `apps/web/src`: **`0` прод / `12` тест-ф.**).

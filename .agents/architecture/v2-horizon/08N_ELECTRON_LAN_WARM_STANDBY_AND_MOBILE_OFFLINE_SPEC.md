@@ -1,6 +1,10 @@
 # 🖥️ DENTE CRM — Спецификация Windows `.exe`, LAN HTTPS `:4443`, Warm LAN Standby и Мобильного PWA / Android Capacitor Офлайна (`HYB-01..HYB-04`)
 
-> **Срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B484` `578507e2e4` ✅, `B487` `54912773ee` ✅, `B491` `211fefe778` ✅ + `Audit32-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B497`, `B503`, `B506` ✅ + `Audit33-RO`):**
+> - **✅ Закрыто в `Wave50`:** **`B506` (`d76d3a0d3a`):** добавлена файловая ассоциация **`.dentalbackup`** для Win/macOS в **`electron/electron-builder.json:72,132`**; **`B503` (`597f499139`):** проброс Warm Standby HMAC env-переменных в **`electron/src/ipcHandlers.cjs`**; **`B497` (`c5e5543f73`):** `RangeError` при `data.length > 254` и метка **`[ЗАКРЫТАЯ СПЕКА — WebTruth]`** в **`packages/shared/src/hardware/shtrihMDriver.ts:7`**, **`idempotencySelfManaged`** на `warmLanStandbyRoutes.ts:183,234,276`.
+> - **🟡 `IN PROGRESS (WT)`:** `deploy/Caddyfile:8` (`ops@dente.pro`), `deploy/services/booking-server/server.js:55,...` (`dente.pro` — сверить `.env.example`, `docker-compose.prod.yml`, `staffPinSessionTokens.ts`, `builtinSkillBundles.ts`, `fiscal_z_report_proposal.mjs`), правки `electron/main.cjs`. `electron/updater/*` по-прежнему НЕ подключены в боевом `main.cjs:518-555`.
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B484` `578507e2e4` ✅, `B487` `54912773ee` ✅, `B491` `211fefe778` ✅ + `Audit32-RO`):**
 > - **✅ Закрыто в `Wave49`:** **`B484` (`578507e2e4`, `7/7 mut`):** `standbyHmacAuth` (`±60s`, replay `409`, `timingSafeEqual`, блок primary и `forceEmergency` для HMAC, legacy compat), кэш-`Map` чанков, fail-closed `503` без Ed25519 в prod, чистка сирот `*.part >24h`; **`B491` (`211fefe778`, `8/8 mut`):** полный HMAC-SHA256 клиент и `forceEmergency===true` в `warmLanStandbyDaemon.cjs`, строка статуса `snapshotSigningEnabled` в UI; **`B487` (`54912773ee`, `7/7 mut`):** `organizationId` в `openCbctPopoutWindow`, `resolveDesktopAppVersion` в `slot10`, middle-truncate checksum бэкапа.
 > - **🟡 `IN PROGRESS (WT)` (`B497`/`B503`):** `packages/shared/src/hardware/shtrihMDriver.ts` (проверка `data.length <= 254` и пометка `[ЗАКРЫТАЯ СПЕКА]`), `electron/src/ipcHandlers.cjs`. `electron/updater/*` всё ещё НЕ подключены в боевом `main.cjs:518-555`.
 >

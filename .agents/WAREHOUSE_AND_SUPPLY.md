@@ -1,6 +1,14 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `Audit34-RO` + `B499` ✅ + `B511`/`B513` WT):**
+> - **✅ Закрыто в `Wave50` (`B499` `a555eac082`):** выровнен автоклав в KB 2.0 на **`134 °C · 5 мин`** (убраны фантомные `12` пакетов).
+> - **🟡 `IN PROGRESS (WT)` (`Audit34-RO`):**
+>   * **`B511` (`ROT-VISIT-WORK-ORDER-BOM-NO-SAVEPOINT`):** `VisitWorkOrderService.ts:534,633` — единственный путь `deductForVisit(tx)` без `withSavepoint` (битый `batchPriceRub` откатывает закрытие визита).
+>   * **`B513` (`ROT-STORNO-RESURRECTS-QUARANTINE-BATCH` [Critical] & `ROT-INVENTORY-WAYBILL-LIMIT-AND-IDEMP`):** `stornoBatchRestoration.ts:199,264` воскрешает `"quarantine"`/`"expired"` партии в `"active"`; `invoiceDraftAndItems.ts:112` (`JOIN ... LIMIT 200` обрезает строки и ломает `totals`); `invoiceStatusAndApproval.ts:74-105,236,286,465-475` (`0` `required_header` в `routes/inventory/`, body `idempotencyKey` без проверки replay, `400` catch); `softOverdraftHandler.ts:32-48` (`"Материал <uuid>"`/`23505`).
+>   * **`sanpinDefaultCycles.ts`:** чистка `pouchCodes` в WT.
+> - **🔴 `OPEN` (`Audit34-RO`):** `ROT-LAB-PRESET-PRICES-AND-DW3C` — `labExpressPresetsData.ts:14-445` (жёсткие цены РФ), `dentalLabWorkflowExport.ts:202,211,232,255-257,271-272` (`₽`/`(руб)` в HTML A4 + CSV), **`D-W3c` non-test `₽|toLocaleString("ru-RU")`: `inventory=9`, `lab=22`, `settings=13`** (`0` денежных `* 100`!; `MaterialBomsFormSelects.tsx:49`, `bomDeductionValidator.ts:87`, `useMaterialBomsComputations.ts:96`).
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B445` `68242e9c26` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):*
 > - **✅ Закрыто в `Wave46`:** **`B445` (`68242e9c26`)** — заблокирована фейк-оплата в `labComments`; **`B452` (`89e69ff5b0`)** — `requireStaffToken: true` на `12` модулях `inventory/`.
 > - **🔴 Открыто из `Audit26-RO`:** **`LabExchangeCadRevisionsPanel.tsx:86-93,152-164` + `useLabExchangeApi.ts:351-376`** — накопление multi-MB CAD `ObjectURL` (отзыв только при unmount), нет `AbortSignal` и `mounted`-гарда; `.toFixed(2) ₽` в печатных бланках `printDisposalAct.ts:79,82`, `printMaterialWaybill.ts:70`, `printMaterialWriteoffAct.ts:89,92` (перевести на `formatMinorMoney`).
 >

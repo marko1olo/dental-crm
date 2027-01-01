@@ -1,6 +1,12 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B483` ✅, `B486` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):**
+> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B503` ✅, `B506` ✅; `VisualQA Waves A..D` в работе):**
+> - **✅ Закрыто в `Wave50` (по коду; `4-State PNG` + `flash`-критик В РАБОТЕ `VisualQA Waves A..D` — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
+>   * **`B506` (`d76d3a0d3a`, `6/6 mut`):** в `responsive-860.css` сняты все **`47 → 0 !important`**, quick-chips подняты до **`44px`**, починены safe-area `.sidebar`, `.nav-label` и RTL; в `touchBottomBarActions.css` применены `inset-inline` и `calc(12px + env(...))`; 2FP-удалён мёртвый `#payment-checkout-bar` (`5` CSS-файлов).
+>   * **`B503` (`597f499139`, `6/6 mut`):** `inset-inline-*` в `checkoutPaymentCapture.css` и `responsive-nav.css`; `21` Tailwind `!important` в `4` ortho-файлах заменены на `11` unlayered классов `orthodonticsStudio.css`.
+> - **🟡 `IN PROGRESS (WT)`:** правки `responsive-nav.css`, `topbar.css`, `overflowMobileGridShields.css`, `orthodonticsStudio.css`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B481` ✅, `B482` ✅, `B483` ✅, `B486` ✅, `B492` ✅; `4-State PNG` пауза `B417..B492`):*
 > - **✅ Закрыто в `Wave49` (по коду; `4-State PNG` + `flash`-критик ОЖИДАЮТСЯ — последние PNG в `docs/proofs/` от `2026-12-30 00:02:14`!):**
 >   * **`B481` (`6f80517d36`, `20` ф., `7/7 mut`):** `[data-pointer=coarse]`/`[data-platform=android]` в `7` `touchStyles` ограничены **`<=1023px`/`.mobile-touch-shell`**; `modalMobileBottomSheet.css` переведён на **`88dvh`** без `!important`; RTL `inset-inline` в `overflowModalViewport.css`; `GlobalToast` сдвинут с заголовков модалок и сужен `MutationObserver`; `DenteDropdownMenu` динамическая ширина и `z-150` backdrop; `DenteButton` `whitespace-nowrap`.
 >   * **`B482` (`637653468f`, `6/6 mut`):** `LeadConvertModal`, `PatientRecallsHubModal`, `TelephonyStudioModal` переведены на `ResponsiveModalSurface` (`88dvh`, `1 [X]`, focus-trap, `h-auto`/multiline).

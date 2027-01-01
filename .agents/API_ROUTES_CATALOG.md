@@ -1,6 +1,11 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B470`..`B493` ✅):**
+> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B494..B507` ✅ + `Audit33-RO`/`Audit34-RO`):**
+> - **✅ Живой скан `allowClinicTokenWithoutStaff: true` (`apps/api/src` non-test `git grep`):** **`18 ф. / 21 х.`** (плюс `5` тест-файлов). **`_idempotencyContext` (`apps/api/src`):** **`0` вне `idempotencyPlugin.ts`** (`6` в плагине, `1` в `batch507BlastRadiusTails6G.test.ts`).
+> - **✅ Изменения маршрутов `Wave50`:** **`B497` (`c5e5543f73`) + `B507` (`686958148d`):** `idempotencySelfManaged` на Public/Webhook (`warmLanStandbyRoutes.ts:183,234,276`, `aestheticOrthoPerioRoutes.ts:470,510,552`) и `cryptoProNativeRoutes.ts:899`; **`B498` (`69cb4f1d46`):** `installmentTranchePayRoutes` (`paymentMethod`, `tag1008`, `operatorId`, replay/audit, `cashboxApi`); **`B504` (`3b3846b4d5`):** `cloudKktRoutes.ts` webhook с `hasCompleteFiscalTriplet` и обновлением `payments.fiscalReceipt*`.
+> - **🟡 `IN PROGRESS (WT)`:** **`B505`** (`inviteRoutes.ts` 152-ФЗ `scope`, `handlersCatalogCrud.ts`/`serviceCatalogRoutes.ts` BOM TX/audit/RBAC), **`B511`** (`actionTaskMaterializer` HTTP-пробел: нет роута чтения/закрытия `proactive_clinical_alerts`), **`B513`** (`invoiceDraftAndItems.ts:112` `JOIN LIMIT 200`, `invoiceStatusAndApproval.ts` `0` `required_header` в `routes/inventory/`). *Quiet Window:* `openapi:generate` + `check-route-callers --live`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B470`..`B493` ✅):*
 > - **✅ Живой скан `allowClinicTokenWithoutStaff: true` (non-test `git grep`):** `c84856343a` (`101/127`) → `0d63a15986` (`19/22`) → **`HEAD = 086724dfbe`: `18 ф. / 21 х.`** (`B483` перевёл `marketingPromoHandlers.ts` на `requireStaffToken: true`; с тестами `+5 ф. / 5 кодовых хитов + 1 коммент`).
 > - **✅ Ключевые изменения маршрутов `Wave49`:**
 >   * **`B470` (`b62ab094bb`):** добавлен минимальный pre-PIN **`GET /api/auth/staff-directory`**, **2FP-удалён `GET /api/settings/clinic`**, `connectionTesters` и `PUT uiPreferences` (`bodyLimit 32KB`) → `requireStaffToken`.

@@ -1,6 +1,10 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B479` ✅, `B480` ✅, `B483` ✅, `B486` ✅, `B487` ✅, `B489` ✅, `B490` ✅):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B500`, `B503`, `B507` ✅ + `Audit34-RO`):**
+> - **✅ Закрыто в `Wave50`:** **`B500` (`cea3f1c463`):** `isMedicalWorker === false` проверяется первым в `medicalSecrecyWarden` и `statutoryCatalogCache`; `appointmentDefaults`/`trainingSandbox`/`payrollTypesAndQueries` переведены на `BOOKABLE_CLINICAL_ROLES + isMedicalWorker`; **`B503` (`597f499139`):** `11` unlayered классов `orthodonticsStudio.css` (+ `CephalometricCanvas`), чистка строк в `HygieneStudioFooter`/`EmkVisitCard`; **`B507` (`686958148d`):** булев `isMedicalWorker` всегда эмитится в auth/demo/login JWT. (`DIARY_043_DRAFT` = `6` прод / `30` всего.)
+> - **🟡 `IN PROGRESS (WT)` (`Audit34-RO`):** **`B511`** (`VisitWorkOrderService.ts:534,633` `withSavepoint` на `deductForVisit`), **`B512`** (`dicomPatientAutoBinder`/`bindingOrchestrator`/`studiesBindingHandler` — сверка г.р. по `chartNumber`, `xrayScans.id = studyId`, бренд `"EzSensor"`), **`sanpinDefaultCycles.ts`** (`pouchCodes`).
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 086724dfbe`, `DocsSync-Wave49` — `B479` ✅, `B480` ✅, `B483` ✅, `B486` ✅, `B487` ✅, `B489` ✅, `B490` ✅):*
 > - **✅ Закрыто в `Wave49`:**
 >   * **`B486` (`c1f0fd69f0`):** в `useStudioPlanLifecycle` убран фантомный этап `2 500 ₽`, добавлен `orgId`-скоуп черновиков и дедуп DSD-события; `parseStrictRublesToKopecks` и `creationForm.reset` в `PatientCardModal`.
 >   * **`B483` (`29e1e6f7be`):** сняты фантомные хирургические дефолты автоклава и сид `12 пакетов`; пустой старт IPR в `AlignerCaseTracker` с явной кнопкой шаблона; `HygieneStudioModal` `resetDraft` + `await commit`; портал `DentalLabKanbanCardMenu` без fallback в полную переделку; свёрнут `ChairsideBomChips` на норме.
