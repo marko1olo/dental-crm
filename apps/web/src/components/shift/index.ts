@@ -53,6 +53,14 @@ export { DoctorShiftHeroCard } from "./DoctorShiftHeroCard";
 export type { ShiftTodoListSectionProps } from "./ShiftTodoListSection";
 export { ShiftTodoListSection } from "./ShiftTodoListSection";
 
+export {
+	ShiftOpsAlertsCard,
+	ShiftOpsAlertsSection,
+	useClinicalOpsAlertsFeed,
+	type ShiftOpsAlertsCardProps,
+	type ShiftOpsAlertsSectionProps,
+} from "./opsAlerts";
+
 export type { PatientCockpitFeatureGridProps } from "./PatientCockpitFeatureGrid";
 export { PatientCockpitFeatureGrid } from "./PatientCockpitFeatureGrid";
 

@@ -122,6 +122,8 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 			recommendedActionPriorityLabels={p.recommendedActionPriorityLabels}
 			patientsById={p.patientsById}
 			runRecommendedAction={p.runRecommendedAction}
+			setSelectedPatientId={p.setSelectedPatientId}
+			isSoloDoctor={isSoloMode}
 			userRole={p.userRole}
 		/>
 	</div>

@@ -2,6 +2,7 @@ import React from "react";
 import type { RecommendedAction } from "@dental/shared";
 import {
 	DoctorShiftCashSection,
+	ShiftOpsAlertsSection,
 	ShiftTodoListSection,
 } from "../components/shift";
 import type { ShiftFinancialMode, ShiftRecommendedAction, ShiftViewStats, ShiftVisitPatient } from "./shiftViewTypes";
@@ -21,6 +22,8 @@ export interface ShiftDesktopRightColumnProps {
 	recommendedActionPriorityLabels?: Record<string, string> | undefined;
 	patientsById: ReadonlyMap<string, ShiftVisitPatient>;
 	runRecommendedAction: (action: ShiftRecommendedAction) => void;
+	setSelectedPatientId?: ((id: string | null) => void) | undefined;
+	isSoloDoctor?: boolean | undefined;
 	userRole?: string | undefined;
 }
 
@@ -39,9 +42,18 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 	recommendedActionPriorityLabels,
 	patientsById,
 	runRecommendedAction,
+	setSelectedPatientId,
+	isSoloDoctor,
 	userRole,
 }) => (
 	<div className="space-y-3 min-w-0" data-testid="shift-right-column">
+		<ShiftOpsAlertsSection
+			clinicTimezone={clinicTimezone}
+			userRole={userRole}
+			isSoloDoctor={isSoloDoctor}
+			onSelectPatient={setSelectedPatientId}
+		/>
+
 		<ShiftTodoListSection
 			visibleRecommendedActions={visibleRecommendedActions}
 			recommendedActionPriorityLabels={recommendedActionPriorityLabels}

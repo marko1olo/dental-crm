@@ -1,6 +1,10 @@
 import type { Dashboard } from "@dental/shared";
 import React from "react";
-import { MobileShiftCockpit, type MobileShiftAppointmentSummary } from "../components/shift";
+import {
+	MobileShiftCockpit,
+	ShiftOpsAlertsSection,
+	type MobileShiftAppointmentSummary,
+} from "../components/shift";
 import { type ShiftViewStats, getDashboardRuntimeMeta } from "./shiftViewTypes";
 
 export interface ShiftMobileCockpitWrapProps {
@@ -17,6 +21,7 @@ export interface ShiftMobileCockpitWrapProps {
 	onOpenPatientEmk?: ((patientId: string) => void) | undefined;
 	onOpenCashCheckout?: ((patientId: string) => void) | undefined;
 	onOpenSchedule?: (() => void) | undefined;
+	onSelectPatient?: ((patientId: string | null) => void) | undefined;
 	modalsNode: React.ReactNode;
 	userRole?: string | undefined;
 }
@@ -35,9 +40,13 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 	onOpenPatientEmk,
 	onOpenCashCheckout,
 	onOpenSchedule,
+	onSelectPatient,
 	modalsNode,
 	userRole,
 }) => {
+	const isSoloMode =
+		dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
+		userRole === "solo_doctor";
 	const cashBreakdown = shiftStats?.cashBreakdown || {
 		cashRub: 0,
 		cardRub: 0,
@@ -84,6 +93,13 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 				onOpenCashCheckout={onOpenCashCheckout}
 				onOpenSchedule={onOpenSchedule}
 				userRole={userRole}
+			/>
+			<ShiftOpsAlertsSection
+				clinicTimezone={dashboard?.clinicSettings?.profile?.timezone}
+				userRole={userRole}
+				isSoloDoctor={isSoloMode}
+				className="mt-3 mx-3"
+				onSelectPatient={onSelectPatient}
 			/>
 			{modalsNode}
 		</div>

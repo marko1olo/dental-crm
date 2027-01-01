@@ -162,6 +162,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 				onOpenSchedule={() => {
 					navigateClinicHash({ view: "schedule", preserveParams: true });
 				}}
+				onSelectPatient={setSelectedPatientId}
 				modalsNode={modalsNode}
 				userRole={userRole}
 			/>
