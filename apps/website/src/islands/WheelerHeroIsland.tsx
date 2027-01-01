@@ -435,7 +435,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 							<button
 								key={tier.id}
 								type="button"
-								className="dente-segmented-btn md:!min-h-[30px] md:!py-1 !px-2.5 text-xs"
+								className="dente-segmented-btn md:!min-h-[30px] md:!py-1 px-2.5 text-xs"
 								aria-pressed={activeTier === tier.id}
 								onClick={() => setActiveTier(tier.id)}
 							>
@@ -453,7 +453,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 						</div>
 						<button
 							type="button"
-							className="dente-btn-secondary md:!h-8 !px-3 text-xs"
+							className="dente-btn-secondary md:!h-8 px-3 text-xs"
 							onClick={() => handleSelectScenario("implant_36")}
 						>
 							Отметить 36

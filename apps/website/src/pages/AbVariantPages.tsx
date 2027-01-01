@@ -494,7 +494,7 @@ export const VariantDPage: React.FC = () => (
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 text-xs text-[var(--ink-2)] flex items-start gap-2.5">
 					<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 					<span>
-						Врач всегда проверяет и утверждает черновик — программа не ставит диагнозы вместо врача. Данные пациентов не отправляются на обучение сторонних моделей.
+						Врач всегда проверяет и утверждает черновик — программа не ставит диагнозы вместо врача. В локальном режиме или на платном корпоративном тарифе данные пациентов не отправляются на обучение сторонних моделей.
 					</span>
 				</div>
 

@@ -52,7 +52,7 @@ export const TariffsPage: React.FC = () => (
 				<span className="dente-badge">3 · Без риска</span>
 				<h2 className="text-sm font-bold text-[var(--ink)]">14 дней полного пилота</h2>
 				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
-					Проверка на копии вашей базы со сверкой авансов без расхождений и без привязки банковской карты — старая программа остаётся рядом.
+					Проверка на копии вашей базы со сверкой авансов и отчётом о расхождениях до запуска, без привязки банковской карты — старая программа остаётся рядом.
 				</p>
 				<a href="/pereezd" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
 					<span>Как проходит переезд</span>
@@ -171,7 +171,7 @@ export const DemoPage: React.FC = () => {
 				</div>
 				<div className="space-y-1">
 					<div className="font-semibold text-[var(--ink)]">3. Хотите проверить на своей базе?</div>
-					<p className="text-xs">Запустите <a href="/pereezd" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">14-дневный параллельный пилот с актом сверки без расхождений</a>, откройте <a href="/download" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">страницу загрузки для Windows</a> или перейдите к <a href="/tariffs#checkout" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">расчёту тарифа по ИНН</a>.</p>
+					<p className="text-xs">Запустите <a href="/pereezd" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">14-дневный параллельный пилот с актом сверки до запуска</a>, откройте <a href="/download" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">страницу загрузки для Windows</a> или перейдите к <a href="/tariffs#checkout" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">расчёту тарифа по ИНН</a>.</p>
 				</div>
 			</div>
 		</div>
@@ -229,7 +229,7 @@ export const TrustPage: React.FC = () => (
 					<span>Приватность голосового ввода и снимков</span>
 				</div>
 				<p className="text-sm text-[var(--ink-2)] leading-relaxed">
-					Снимки и диктовки не отправляются на обучение сторонних моделей, а врач всегда проверяет и утверждает черновик записи вручную.
+					В локальном режиме или на платном корпоративном тарифе снимки и диктовки не отправляются на обучение сторонних моделей; врач всегда проверяет и утверждает черновик записи вручную.
 				</p>
 			</div>
 		</div>

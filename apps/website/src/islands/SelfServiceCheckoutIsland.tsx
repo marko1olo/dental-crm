@@ -822,7 +822,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								Документы и согласия
 							</legend>
 
-							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 py-1">
 								<input
 									id="checkout-consent-offer"
 									type="checkbox"
@@ -832,20 +832,20 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-offer"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
+									className="mt-2.5 md:mt-3 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
-								<span>
-									<label htmlFor="checkout-consent-offer" className="cursor-pointer select-none">
+								<span className="inline-flex flex-wrap items-center gap-x-1 leading-snug">
+									<label htmlFor="checkout-consent-offer" className="inline-flex items-center min-h-[44px] cursor-pointer select-none">
 										Принимаю условия
-									</label>{" "}
-									<a href="/legal/offer" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
+									</label>
+									<a href="/legal/offer" className="inline-flex items-center min-h-[44px] text-[var(--accent-text)] underline underline-offset-2">
 										лицензионного договора-оферты
 									</a>
-									.
+									<span>.</span>
 								</span>
 							</div>
 
-							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 py-1">
 								<input
 									id="checkout-consent-pdn"
 									type="checkbox"
@@ -855,24 +855,24 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-pdn"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
+									className="mt-2.5 md:mt-3 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
-								<span>
-									<label htmlFor="checkout-consent-pdn" className="cursor-pointer select-none">
+								<span className="inline-flex flex-wrap items-center gap-x-1 leading-snug">
+									<label htmlFor="checkout-consent-pdn" className="inline-flex items-center min-h-[44px] cursor-pointer select-none">
 										Даю отдельное
-									</label>{" "}
-									<a href="/legal/pdn-consent" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
+									</label>
+									<a href="/legal/pdn-consent" className="inline-flex items-center min-h-[44px] text-[var(--accent-text)] underline underline-offset-2">
 										согласие на обработку персональных данных
-									</a>{" "}
-									(ст. 9 152-ФЗ) и подтверждаю ознакомление с{" "}
-									<a href="/legal/privacy" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
+									</a>
+									<span>(ст. 9 152-ФЗ) и подтверждаю ознакомление с</span>
+									<a href="/legal/privacy" className="inline-flex items-center min-h-[44px] text-[var(--accent-text)] underline underline-offset-2">
 										Политикой обработки персональных данных
 									</a>
-									.
+									<span>.</span>
 								</span>
 							</div>
 
-							<div className="flex items-start gap-2.5 min-h-[44px] py-1.5">
+							<div className="flex items-start gap-2.5 py-1">
 								<input
 									id="checkout-consent-dpa"
 									type="checkbox"
@@ -882,16 +882,16 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										invalidateConfirmed();
 									}}
 									data-testid="consent-dpa"
-									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
+									className="mt-2.5 md:mt-3 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0 cursor-pointer"
 								/>
-								<span>
-									<label htmlFor="checkout-consent-dpa" className="cursor-pointer select-none">
+								<span className="inline-flex flex-wrap items-center gap-x-1 leading-snug">
+									<label htmlFor="checkout-consent-dpa" className="inline-flex items-center min-h-[44px] cursor-pointer select-none">
 										Принимаю условия
-									</label>{" "}
-									<a href="/legal/dpa" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
+									</label>
+									<a href="/legal/dpa" className="inline-flex items-center min-h-[44px] text-[var(--accent-text)] underline underline-offset-2">
 										поручения на обработку персональных данных
-									</a>{" "}
-									для работы программы (ч. 3 ст. 6 152-ФЗ).
+									</a>
+									<span>для работы программы (ч. 3 ст. 6 152-ФЗ).</span>
 								</span>
 							</div>
 						</fieldset>
@@ -907,7 +907,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									onClick={() => void executeCheckout()}
 									disabled={isSubmitting}
-									className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
+									className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
 								>
 									Повторить
 								</button>
@@ -984,7 +984,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										type="button"
 										onClick={handleClearSavedOrder}
 										data-testid="checkout-clear-saved-btn"
-										className="dente-btn-ghost md:!h-7 !px-2 text-[11px]"
+										className="dente-btn-ghost md:!h-7 px-2 text-[11px]"
 									>
 										Убрать
 									</button>
@@ -1011,7 +1011,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 											<a
 												href={orderStatusState.safePaymentUrl}
 												rel="noopener noreferrer"
-												className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
+												className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
 											>
 												Перейти к оплате
 											</a>
@@ -1034,7 +1034,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									onClick={() => void handleCheckOrderStatus()}
 									disabled={orderStatusState.kind === "loading"}
 									data-testid="checkout-check-status-btn"
-									className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
+									className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
 								>
 									{orderStatusState.kind === "loading"
 										? "Проверяем статус"

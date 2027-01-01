@@ -12,6 +12,11 @@ import { withTenantWriteCtx } from "../../db/rls.js";
 import { fefoStockService, sortBatchesByFefo } from "./fefoStockService.js";
 import { wsBroker } from "../websocketBroker.js";
 import {
+	addCalendarMonthsYmd,
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
+import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
@@ -20,6 +25,12 @@ import {
 const NS = "fefo-service-honest";
 const ORG_ID = fixtureUuid(NS, 1);
 const ITEM_ID = fixtureUuid(NS, 2);
+// Compute relative dates in clinicTimeZone (Europe/Moscow) so fixtures never expire on New Year's Day
+const TEST_NOW = new Date("2027-01-15T09:00:00.000Z");
+const TODAY_YMD = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, TEST_NOW);
+const EARLY_EXPIRATION = addCalendarMonthsYmd(TODAY_YMD, 1);
+const LATE_EXPIRATION = addCalendarMonthsYmd(TODAY_YMD, 18);
+const EXPIRED_YESTERDAY = "2027-01-14";
 
 describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () => {
 	before(async () => {
@@ -43,11 +54,23 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 			});
 			await tx.insert(stockBatches).values([
 				{
+					id: fixtureUuid(NS, 9),
+					organizationId: ORG_ID,
+					inventoryItemId: ITEM_ID,
+					batchNumber: "LOT-EXPIRED-SKIP",
+					expirationDate: EXPIRED_YESTERDAY,
+					initialQty: "5",
+					remainingQty: "5",
+					purchasePricePerUnit: "400.00",
+					purchasePricePerUnitKopecks: 40000n,
+					status: "active",
+				},
+				{
 					id: fixtureUuid(NS, 10),
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_ID,
-					batchNumber: "LOT-2026-EARLY",
-					expirationDate: "2026-12-31",
+					batchNumber: "LOT-EARLY-VALID",
+					expirationDate: EARLY_EXPIRATION,
 					initialQty: "3",
 					remainingQty: "3",
 					purchasePricePerUnit: "420.00",
@@ -58,8 +81,8 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					id: fixtureUuid(NS, 11),
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_ID,
-					batchNumber: "LOT-2028-LATE",
-					expirationDate: "2028-06-30",
+					batchNumber: "LOT-LATE-VALID",
+					expirationDate: LATE_EXPIRATION,
 					initialQty: "7",
 					remainingQty: "7",
 					purchasePricePerUnit: "450.00",
@@ -114,6 +137,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 						requiredQty: 15,
 						transactionType: "treatment_consumable",
 						allowOverdraft: true,
+						now: TEST_NOW,
 						notes: "Rollback WS guard check",
 					});
 					assert.equal(broadcasts.length, 0, "WS broadcast must NOT fire before COMMIT");
@@ -131,6 +155,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					requiredQty: 12,
 					transactionType: "treatment_consumable",
 					allowOverdraft: true,
+					now: TEST_NOW,
 					notes: "Committed FEFO overdraft test",
 				}),
 			);
@@ -138,9 +163,14 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 			assert.equal(res.isOverdraft, true);
 			assert.equal(res.deficitQty, 2);
 			assert.equal(res.batchesUsed.length, 2);
-			assert.equal(res.batchesUsed[0]?.batchNumber, "LOT-2026-EARLY");
+			assert.equal(
+				res.batchesUsed.some((b) => b.batchNumber === "LOT-EXPIRED-SKIP"),
+				false,
+				"Expired batch must never be selected for FEFO deduction",
+			);
+			assert.equal(res.batchesUsed[0]?.batchNumber, "LOT-EARLY-VALID");
 			assert.equal(res.batchesUsed[0]?.quantityDeducted, 3);
-			assert.equal(res.batchesUsed[1]?.batchNumber, "LOT-2028-LATE");
+			assert.equal(res.batchesUsed[1]?.batchNumber, "LOT-LATE-VALID");
 			assert.equal(res.batchesUsed[1]?.quantityDeducted, 7);
 			assert.ok(Array.isArray(res.transactionIds) && res.transactionIds.length >= 3);
 			assert.equal(broadcasts.length, 1, "WS alert must fire once after COMMIT");
