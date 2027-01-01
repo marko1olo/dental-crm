@@ -45,7 +45,7 @@ export function ClinicBankingInputs({
 						inputMode="numeric"
 						aria-label="БИК Банка"
 						data-testid="input-clinic-bik"
-						placeholder="044525225"
+						placeholder="9 цифр"
 						value={bik}
 						error={bik && !bikValidation.isValid ? bikValidation.message : undefined}
 						hint="9 цифр, код ЦБ РФ"

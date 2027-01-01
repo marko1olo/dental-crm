@@ -3,8 +3,8 @@ import { generateUuidV7, photoTriageResultSchema } from '@dental/shared';
 import { PhotoProtocolPreset, PhotoSlotRecord, EXPRESS_6_SLOT_PROTOCOL, getPresetById } from '../photoGridPresets';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { showToast } from '../../GlobalToast';
-import { isPlainRecord, unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
-import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { isPlainRecord } from '../../../lib/apiResponseHandler';
+import { requestPhotoTriageClassification } from '../../../services/ai/modelManifestClient';
 import {
 	fetchPatientPhotoProtocolApi,
 	savePatientPhotoProtocolApi,
@@ -210,35 +210,20 @@ export function usePhotoProtocolUpload(
 				}
 				const dataUrl = typeof reader.result === 'string' ? reader.result : '';
 				if (!dataUrl) return;
-				void fetch('/api/ai/photo-triage/classify', {
-					method: 'POST',
-					headers: denteClinicalMutationHeaders({
-						'Content-Type': 'application/json',
-						'Idempotency-Key': generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						attachmentId: generateUuidV7(),
-						patientId,
-						currentSlotId: slotId,
-						mimeType: blob.type || 'image/webp',
-						imageBase64: dataUrl,
-					}),
+				void requestPhotoTriageClassification({
+					attachmentId: generateUuidV7(),
+					patientId,
+					currentSlotId: slotId,
+					mimeType: blob.type || 'image/webp',
+					imageBase64: dataUrl,
 					signal: controller.signal,
 				})
-					.then(async (res) => {
-						if (!res.ok) return;
+					.then((res) => {
 						if (controller.signal.aborted || triageGenerationRef.current.get(slotId) !== nextGen) {
 							return;
 						}
-						const raw: unknown = await res.json();
-						const unwrapped = unwrapApiEnvelope(raw);
-						const candidate =
-							isPlainRecord(unwrapped) && 'triage' in unwrapped
-								? unwrapped.triage
-								: unwrapped;
-						const parsed = photoTriageResultSchema.safeParse(candidate);
-						if (parsed.success && triageGenerationRef.current.get(slotId) === nextGen) {
-							updateSlotRecord(slotId, { triage: parsed.data });
+						if (res.ok && res.triage) {
+							updateSlotRecord(slotId, { triage: res.triage });
 						}
 					})
 					.catch((triageErr: unknown) => {

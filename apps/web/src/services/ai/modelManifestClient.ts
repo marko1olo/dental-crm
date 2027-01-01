@@ -530,6 +530,7 @@ export async function requestPhotoTriageClassification(input: {
 	readonly currentSlotId?: string | undefined;
 	readonly mimeType: string;
 	readonly imageBase64: string;
+	readonly signal?: AbortSignal | undefined;
 }): Promise<{
 	readonly ok: boolean;
 	readonly triage: PhotoTriageResult | null;
@@ -538,6 +539,7 @@ export async function requestPhotoTriageClassification(input: {
 	if (!hasAuthenticatedSession()) {
 		return { ok: false, triage: null, errorMessage: "Требуется авторизация." };
 	}
+	const { signal, ...payload } = input;
 	try {
 		const res = await fetch(resolveApiUrl("/api/ai/photo-triage/classify"), {
 			method: "POST",
@@ -546,7 +548,8 @@ export async function requestPhotoTriageClassification(input: {
 				"Content-Type": "application/json",
 				Accept: "application/json",
 			}),
-			body: JSON.stringify(input),
+			body: JSON.stringify(payload),
+			...(signal ? { signal } : {}),
 		});
 		if (!res.ok) {
 			return {

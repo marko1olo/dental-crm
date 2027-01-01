@@ -130,14 +130,23 @@ export function useClinicFiscalSettings() {
 				kkmSerialNumber: kkmSerialNumber.trim() || null,
 				branchId: branchId.trim() || "main",
 				kkmActive,
+				agentSign,
 			}, buildHeaders());
 			setActiveTaxation(normalizeTaxationId(updated.taxationSystem));
 			if (updated.kkmModel) setKkmModel(updated.kkmModel);
 			if (updated.kkmSerialNumber) setKkmSerialNumber(updated.kkmSerialNumber);
 			if (updated.branchId) setBranchId(updated.branchId);
 			if (updated.cashBoxId) setCashBoxId(updated.cashBoxId);
+			if (updated.agentSign === "none") {
+				setAgentSign("none");
+			} else if (updated.agentSign) {
+				const parsedAgent = ffd12AgentSignSchema.safeParse(updated.agentSign);
+				if (parsedAgent.success) {
+					setAgentSign(parsedAgent.data);
+				}
+			}
 			setSaveStatus("saved");
-			showToast("Настройки налогообложения и кассы сохранены", "success");
+			showToast("Настройки налогов и кассы сохранены", "success");
 		} catch (err) {
 			setSaveStatus("error");
 			showToast(err instanceof Error ? err.message : "Ошибка сохранения параметров кассы", "error");

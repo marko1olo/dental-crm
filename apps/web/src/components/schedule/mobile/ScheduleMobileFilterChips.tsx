@@ -31,8 +31,9 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
     <div className="schedule-mobile-chips-wrapper">
       <div className="schedule-mobile-chips-scroller">
         <DenteButton
-          variant={!selectedDoctorId && !selectedChairId ? "primary" : "secondary"}
+          variant="secondary"
           size="sm"
+          aria-pressed={!selectedDoctorId && !selectedChairId}
           onClick={() => {
             useScheduleStore.getState().setScheduleDoctorFilterId(null);
             useScheduleStore.getState().setScheduleChairFilterId(null);
@@ -40,7 +41,7 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
             if (onSelectChair) onSelectChair(null);
           }}
           leftIcon={<Users />}
-          className="shrink-0"
+          className={`shrink-0 min-h-[44px] ${!selectedDoctorId && !selectedChairId ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
         >
           Все врачи и кабинеты
         </DenteButton>
@@ -50,15 +51,16 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
           return (
             <DenteButton
               key={doc.id}
-              variant={isSelected ? "primary" : "secondary"}
+              variant="secondary"
               size="sm"
+              aria-pressed={isSelected}
               onClick={() => {
                 const nextVal = isSelected ? null : doc.id;
                 useScheduleStore.getState().setScheduleDoctorFilterId(nextVal);
                 if (onSelectDoctor) onSelectDoctor(nextVal);
               }}
               leftIcon={<User />}
-              className="shrink-0"
+              className={`shrink-0 min-h-[44px] ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
             >
               {formatDoctorShortName(doc.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}
             </DenteButton>
@@ -70,15 +72,16 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
           return (
             <DenteButton
               key={chair.id}
-              variant={isSelected ? "primary" : "secondary"}
+              variant="secondary"
               size="sm"
+              aria-pressed={isSelected}
               onClick={() => {
                 const nextVal = isSelected ? null : chair.id;
                 useScheduleStore.getState().setScheduleChairFilterId(nextVal);
                 if (onSelectChair) onSelectChair(nextVal);
               }}
               leftIcon={<Armchair />}
-              className="shrink-0"
+              className={`shrink-0 min-h-[44px] ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
             >
               {chair.name}
             </DenteButton>

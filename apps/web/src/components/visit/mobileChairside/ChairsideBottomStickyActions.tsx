@@ -60,8 +60,8 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
             onClick={onNextStep}
             className="mobile-chairside-secondary-cta"
             leftIcon={<ArrowRight className="w-5 h-5 shrink-0" />}
-            aria-label="Далее: 5. Итог и Чек"
-            title="Далее к чеку"
+            aria-label="Далее: оплата"
+            title="Далее: оплата"
             data-testid={`${testId}-primary-cta-btn`}
           />
         </>
@@ -76,13 +76,13 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
           data-testid={`${testId}-primary-cta-btn`}
         >
           {currentStep === "checkout" ? (
-            <span className="truncate">Завершить приём • В кассу</span>
+            <span>К оплате</span>
           ) : (
-            <span className="truncate">
-              {currentStep === "complaints" && "Далее: 2. Осмотр"}
-              {currentStep === "exam" && "Далее: 3. Диагноз"}
-              {currentStep === "diagnosis" && "Далее: 4. Лечение"}
-              {currentStep === "treatment" && "Далее: 5. Итог и Чек"}
+            <span>
+              {currentStep === "complaints" && "Далее: осмотр"}
+              {currentStep === "exam" && "Далее: диагноз"}
+              {currentStep === "diagnosis" && "Далее: лечение"}
+              {currentStep === "treatment" && "Далее: оплата"}
             </span>
           )}
         </DenteButton>

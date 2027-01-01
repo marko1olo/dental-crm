@@ -154,7 +154,7 @@ export function SettingsMarketingTab() {
 							style={{ marginTop: "4px" }}
 						>
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								type="button"
 								onClick={() => openSettingsTab(MESSENGERS_SETTINGS_TAB)}
 								className="self-start"

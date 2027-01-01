@@ -21,6 +21,7 @@ import { invalidateApiCache } from "../../lib/apiCacheEngine";
 import { denteQueryClient } from "../../lib/queryClient";
 import {
 	cachePatientCard,
+	clearStaleClinicalCacheEntries,
 	deleteCachedPatientCard,
 	deletePatientClinicalCache,
 	savePatientClinicalCache,
@@ -37,6 +38,7 @@ const LAST_SYNC_TIMESTAMP_KEY = "dente_last_sync_timestamp";
 const LAST_SYNC_TIMESTAMP_KEY_PREFIX = "dente_last_sync_timestamp_v1:";
 const LAST_SYNC_SEQ_KEY_PREFIX = "dente_last_sync_seq_v1:";
 const MAX_PULL_PAGES = 10;
+const MAX_FULL_SNAPSHOT_PAGES = 1000;
 const PULL_FETCH_TIMEOUT_MS = 30_000;
 
 const syncTombstonePullItemSchema = z.object({
@@ -54,6 +56,7 @@ const syncPullResponseSchema = z.object({
 	nextSeqId: z.number().optional(),
 	latestSeqId: z.number().optional(),
 	latestSeq: z.number().optional(),
+	requiresFullSnapshot: z.boolean().optional(),
 	hasMore: z.boolean().optional(),
 	limit: z.number().optional(),
 	patients: z.array(z.unknown()).optional(),
@@ -417,19 +420,22 @@ export class SyncEngine {
 					let totalTombstonesApplied = 0;
 					let nextCursor: string | null = null;
 					let pageCount = 0;
+					let isFullSnapshotMode = false;
 					let latestPulledSeqId = this.lastSyncedSeqId ?? 0;
 					let latestPulledServerTime: string | null = null;
 					let pullFailed = false;
 					let pullErrorMessage: string | null = null;
+					const seenPatientIds = new Set<string>();
+					const seenClinicalCacheKeys = new Set<string>();
 
-					while (pageCount < MAX_PULL_PAGES) {
+					while (pageCount < (isFullSnapshotMode ? MAX_FULL_SNAPSHOT_PAGES : MAX_PULL_PAGES)) {
 						pageCount++;
 						const queryParams = new URLSearchParams();
 						if (nextCursor) {
 							queryParams.set("cursor", nextCursor);
-						} else if (this.lastSyncedSeqId !== null && this.lastSyncedSeqId > 0) {
+						} else if (!isFullSnapshotMode && this.lastSyncedSeqId !== null && this.lastSyncedSeqId > 0) {
 							queryParams.set("sinceSeq", String(this.lastSyncedSeqId));
-						} else if (this.lastSyncTimestampIso) {
+						} else if (!isFullSnapshotMode && this.lastSyncTimestampIso) {
 							queryParams.set("since", this.lastSyncTimestampIso);
 						}
 						const querySuffix = queryParams.toString();
@@ -474,6 +480,26 @@ export class SyncEngine {
 						}
 
 						const pullData = parsedPull.data;
+						if (pullData.requiresFullSnapshot === true) {
+							if (isFullSnapshotMode) {
+								pullFailed = true;
+								pullErrorMessage = "Сервер повторно запросил полный снимок данных";
+								break;
+							}
+							logger.info("[SyncEngine] Server requested full snapshot; restarting pull from scratch");
+							isFullSnapshotMode = true;
+							nextCursor = null;
+							pageCount = 0;
+							totalReceived = 0;
+							totalHydrated = 0;
+							totalTombstonesApplied = 0;
+							latestPulledSeqId = 0;
+							latestPulledServerTime = null;
+							seenPatientIds.clear();
+							seenClinicalCacheKeys.clear();
+							continue;
+						}
+
 						const patientsList = pullData.patients ?? [];
 						const visitsList = pullData.visits ?? [];
 						const diariesList = pullData.visitDiaries ?? [];
@@ -498,8 +524,11 @@ export class SyncEngine {
 								const orgId = typeof rec.organizationId === "string" ? rec.organizationId : undefined;
 								if (onItem) {
 									await onItem(rec, entityId);
+									if (entityKind === "patient") seenPatientIds.add(entityId);
 								} else {
-									await savePatientClinicalCache(`${entityKind}_${entityId}`, entityKind, entityId, rec, orgId);
+									const cacheKey = `${entityKind}_${entityId}`;
+									await savePatientClinicalCache(cacheKey, entityKind, entityId, rec, orgId);
+									seenClinicalCacheKeys.add(cacheKey);
 								}
 								totalHydrated++;
 							}
@@ -577,12 +606,26 @@ export class SyncEngine {
 
 						if (pullData.hasMore && pullData.nextCursor) {
 							nextCursor = pullData.nextCursor;
+							if (pageCount >= (isFullSnapshotMode ? MAX_FULL_SNAPSHOT_PAGES : MAX_PULL_PAGES) && isFullSnapshotMode) {
+								pullFailed = true;
+								pullErrorMessage = "Превышен лимит страниц полного снимка синхронизации";
+								break;
+							}
 						} else {
 							break;
 						}
 					}
 
-					if (totalReceived > 0 || totalTombstonesApplied > 0) {
+					if (isFullSnapshotMode && !pullFailed) {
+						await clearStaleClinicalCacheEntries({
+							keepPatientIds: seenPatientIds,
+							keepClinicalCacheKeys: seenClinicalCacheKeys,
+							organizationId: mergedOpts.organizationId,
+						});
+						this.lastSyncedSeqId = null;
+					}
+
+					if (totalReceived > 0 || totalTombstonesApplied > 0 || (isFullSnapshotMode && !pullFailed)) {
 						try {
 							await denteQueryClient.invalidateQueries();
 						} catch (invErr) {
@@ -595,6 +638,7 @@ export class SyncEngine {
 						appliedLocallyCount: totalHydrated,
 						tombstonesAppliedCount: totalTombstonesApplied,
 						...(latestPulledSeqId > 0 ? { latestSeqId: latestPulledSeqId } : {}),
+						...(isFullSnapshotMode ? { requiresFullSnapshot: true } : {}),
 						conflicts: [],
 					};
 

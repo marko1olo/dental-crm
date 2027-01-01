@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter, SlidersHorizontal } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 
 const COMPACT_MONTH_NAMES: Record<string, string> = {
@@ -31,6 +31,8 @@ export interface ScheduleMobileMonthNavProps {
   onViewModeChange?: ((mode: "agenda" | "grid") => void) | undefined;
   onTodayClick: () => void;
   onShiftWeek: (deltaDays: number) => void;
+  onOpenFilters?: (() => void) | undefined;
+  activeFilterCount?: number | undefined;
 }
 
 export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
@@ -40,6 +42,8 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
   onViewModeChange,
   onTodayClick,
   onShiftWeek,
+  onOpenFilters,
+  activeFilterCount = 0,
 }) => {
   const compactTitle = formatCompactMonthTitle(monthHeaderTitle);
 
@@ -83,29 +87,55 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
         />
       </div>
 
-      {onViewModeChange && (
-        <DenteSegmented<"agenda" | "grid">
-          size="sm"
-          ariaLabel="Режим отображения расписания"
-          value={viewMode}
-          onChange={onViewModeChange}
-          className="schedule-mobile-mode-switch shrink-0 p-0.5 rounded-[10px] [&_[role=tab]]:max-md:px-2.5 [&_[role=tab]]:max-md:text-[13px]"
-          options={[
-            {
-              value: "agenda",
-              label: "Лента",
-              icon: <ListFilter className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
-              testId: "schedule-mobile-view-mode-agenda",
-            },
-            {
-              value: "grid",
-              label: "Сетка",
-              icon: <LayoutGrid className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
-              testId: "schedule-mobile-view-mode-grid",
-            },
-          ]}
-        />
-      )}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {onOpenFilters && (
+          <DenteButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onOpenFilters}
+            aria-label={activeFilterCount > 0 ? `Фильтры расписания (активно: ${activeFilterCount})` : "Фильтры расписания"}
+            title="Врачи и кабинеты"
+            data-testid="schedule-mobile-filters-btn"
+            className={`min-h-[44px] min-w-[44px] w-11 h-11 p-0 gap-0 rounded-xl relative shrink-0 ${
+              activeFilterCount > 0
+                ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+                : ""
+            }`}
+            leftIcon={<SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />}
+          >
+            {activeFilterCount > 0 ? (
+              <span
+                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--primary)] pointer-events-none"
+                aria-hidden="true"
+              />
+            ) : null}
+          </DenteButton>
+        )}
+        {onViewModeChange && (
+          <DenteSegmented<"agenda" | "grid">
+            size="sm"
+            ariaLabel="Режим отображения расписания"
+            value={viewMode}
+            onChange={onViewModeChange}
+            className="schedule-mobile-mode-switch shrink-0 p-0.5 rounded-[10px] [&_[role=tab]]:max-md:px-2.5 [&_[role=tab]]:max-md:text-[13px]"
+            options={[
+              {
+                value: "agenda",
+                label: "Лента",
+                icon: <ListFilter className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
+                testId: "schedule-mobile-view-mode-agenda",
+              },
+              {
+                value: "grid",
+                label: "Сетка",
+                icon: <LayoutGrid className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
+                testId: "schedule-mobile-view-mode-grid",
+              },
+            ]}
+          />
+        )}
+      </div>
     </div>
   );
 };

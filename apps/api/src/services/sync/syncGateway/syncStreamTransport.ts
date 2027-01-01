@@ -435,13 +435,52 @@ export class SyncStreamTransport {
 			const serverTimeMs = Date.now();
 			const serverTime = new Date(serverTimeMs).toISOString();
 
-			const [maxSeqRow] = await tx
+			const [seqBoundsRow] = await tx
 				.select({
 					maxSeq: sql<string>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::text`,
+					minSeq: sql<string>`COALESCE(MIN(${syncChangeLog.seqId}), 0)::text`,
 				})
 				.from(syncChangeLog)
 				.where(eq(syncChangeLog.organizationId, organizationId));
-			const latestSeqId = parseStrictInteger(maxSeqRow?.maxSeq ?? "0", 10) ?? 0;
+			const latestSeqId = parseStrictInteger(seqBoundsRow?.maxSeq ?? "0", 10) ?? 0;
+			const minSeqId = parseStrictInteger(seqBoundsRow?.minSeq ?? "0", 10) ?? 0;
+			const requiresFullSnapshot =
+				explicitSinceSeq !== undefined &&
+				explicitSinceSeq > 0 &&
+				(latestSeqId === 0 ||
+					explicitSinceSeq > latestSeqId ||
+					(minSeqId > 0 && explicitSinceSeq < minSeqId - 1));
+
+			if (useChangeLogMode && requiresFullSnapshot) {
+				return {
+					serverTime,
+					serverTimeMs,
+					nextCursor: null,
+					nextSeqId: 0,
+					latestSeqId,
+					latestSeq: latestSeqId,
+					requiresFullSnapshot: true,
+					hasMore: false,
+					limit,
+					patients: [],
+					visits: [],
+					visitDiaries: [],
+					payments: [],
+					appointments: [],
+					toothStates: [],
+					vectors: [],
+					tombstones: [],
+					invoices: [],
+					treatmentPlans: [],
+					treatmentItems: [],
+					clinicalTasks: [],
+					serviceCatalogItems: [],
+					chairs: [],
+					users: [],
+					familyGroups: [],
+					dmsGuaranteeLetters: [],
+				};
+			}
 
 			if (useChangeLogMode) {
 				const logWhere =

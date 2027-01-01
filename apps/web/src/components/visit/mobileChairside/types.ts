@@ -83,7 +83,7 @@ export interface MobileChairsideVisitWorkspaceProps {
   activeDoctor?: ChairsideDoctorEntity | VisitDoctorEntity | null | undefined;
   visitNoteForm?: ChairsideVisitNoteForm | VisitNoteFormExtended | Record<string, unknown> | null | undefined;
   updateVisitNoteField: (field: string, value: unknown) => void;
-  flushPendingVisitSaves?: (() => Promise<void> | void) | undefined;
+  flushPendingVisitSaves?: (() => Promise<boolean | void> | boolean | void) | undefined;
   handleApplySomaticNormQuick?: (() => void) | undefined;
   handleFinishVisitAction?: (() => Promise<void> | void) | undefined;
   handlePrintMedicalCardFast?: (() => void) | undefined;

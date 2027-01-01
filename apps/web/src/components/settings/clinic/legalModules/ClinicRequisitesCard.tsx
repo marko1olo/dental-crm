@@ -40,7 +40,7 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 	const isIp = innValidation.type === "physical" || cleanInnDigits.length === 12;
 	const hasLegalForm = cleanInnDigits.length === 10 || isIp;
 	const legalFormLabel = isIp
-		? "Форма: ИП (Соло-врач)"
+		? "Форма: ИП"
 		: cleanInnDigits.length === 10
 			? "Форма: Юрлицо (ООО/АО)"
 			: "Форма не определена";

@@ -11,7 +11,7 @@ export interface ScheduleMobileBottomBarProps {
 export const ScheduleMobileBottomBar: React.FC<ScheduleMobileBottomBarProps> = ({
   isVisible,
   onAction,
-  label = "+ Записать визит",
+  label = "Новая запись",
 }) => {
   if (!isVisible) return null;
 

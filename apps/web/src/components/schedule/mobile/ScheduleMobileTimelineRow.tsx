@@ -74,6 +74,7 @@ export interface ScheduleMobileTimelineRowProps {
 	labOrderLookup?: LabOrderLookupMaps | undefined;
 	matchedSlaAlert?: LabSlaAlertDto | null | undefined;
 	showLabBadges?: boolean | undefined;
+	isSoloDoctor?: boolean | undefined;
 	timezone?: string | null | undefined;
 }
 
@@ -99,6 +100,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 	labOrderLookup,
 	matchedSlaAlert = null,
 	showLabBadges = true,
+	isSoloDoctor = false,
 	timezone,
 }) {
 	const activeClinicId =
@@ -386,13 +388,13 @@ export const ScheduleMobileTimelineRow: React.FC<
 					{/* Footer: Doctor · Chair on left | 1-Tap Call + Action CTA on right (0px wasted blank bar) */}
 					<div className="schedule-mobile-card-footer flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]/50 min-w-0 w-full flex-nowrap">
 						<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] leading-tight truncate">
-							{doc && (
+							{!isSoloDoctor && doc && (
 								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)] truncate">
 									<User size={11} className="shrink-0 text-[var(--teal-text)]" />
 									<span className="truncate">{formatDoctorShortName(doc.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}</span>
 								</span>
 							)}
-							{chair && (
+							{!isSoloDoctor && chair && (
 								<span className="text-[var(--muted)] truncate">
 									{doc ? " · " : ""}
 									{chair.name.replace(/\s*\([^)]*\)/g, "")}

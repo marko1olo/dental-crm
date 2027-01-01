@@ -15,6 +15,7 @@ export interface SettingsPricesCategoryGroupProps {
 	readonly serviceCategoryLabels: Record<string, string>;
 	readonly specialtyLabels: Record<string, string>;
 	readonly deletingServiceId: string | null;
+	readonly taxationSystem?: string | undefined;
 	readonly onEditService: (item: ServiceCatalogItem) => void;
 	readonly onDeleteService: (id: string) => void;
 }
@@ -64,6 +65,7 @@ export const SettingsPricesCategoryGroup: React.FC<
 	serviceCategoryLabels,
 	specialtyLabels,
 	deletingServiceId,
+	taxationSystem,
 	onEditService,
 	onDeleteService,
 }) => {
@@ -148,7 +150,11 @@ export const SettingsPricesCategoryGroup: React.FC<
 									</span>
 								) : (
 									<span className="px-2 py-0.5 rounded text-xs font-medium !bg-[var(--ok-bg)] !text-[var(--ok-fg)] border !border-[var(--ok-border)]">
-										Без НДС (ст.149)
+										{taxationSystem === "osn" &&
+										"isMedicalArt149" in item &&
+										item.isMedicalArt149 === true
+											? "Без НДС (ст. 149)"
+											: "Без НДС"}
 									</span>
 								)}
 								{isArchived && (

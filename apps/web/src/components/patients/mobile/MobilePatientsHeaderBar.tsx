@@ -1,4 +1,4 @@
-import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import React, { useState } from "react";
 import { DenteButton, DenteInput, ResponsiveModalSurface } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
@@ -18,6 +18,7 @@ export interface MobilePatientsHeaderBarProps {
 	readonly onToggleLostPatients?: (() => void) | undefined;
 	readonly isLoadingLost?: boolean | undefined;
 	readonly onOpenTactileSearch: () => void;
+	readonly onOpenRecallsHub?: (() => void) | undefined;
 	readonly onCreatePatient: () => void;
 	readonly showCreateAction?: boolean | undefined;
 }
@@ -35,6 +36,7 @@ export function MobilePatientsHeaderBar({
 	onToggleLostPatients,
 	isLoadingLost = false,
 	onOpenTactileSearch,
+	onOpenRecallsHub,
 	onCreatePatient,
 	showCreateAction = true,
 }: MobilePatientsHeaderBarProps) {
@@ -139,7 +141,7 @@ export function MobilePatientsHeaderBar({
 							onClick={() => setIsFiltersOpen(false)}
 							className="min-h-[44px] h-11"
 						>
-							Готово
+							Показать
 						</DenteButton>
 					</div>
 				}
@@ -159,6 +161,22 @@ export function MobilePatientsHeaderBar({
 							onOpenTactileSearch();
 						}}
 					/>
+					{onOpenRecallsHub && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() => {
+								setIsFiltersOpen(false);
+								onOpenRecallsHub();
+							}}
+							leftIcon={<RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							className="w-full min-h-[44px] h-11 rounded-xl justify-center"
+							data-testid="mobile-patients-recalls-btn"
+						>
+							Профосмотры
+						</DenteButton>
+					)}
 				</div>
 			</ResponsiveModalSurface>
 

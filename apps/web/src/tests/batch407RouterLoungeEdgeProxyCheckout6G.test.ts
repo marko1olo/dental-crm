@@ -247,7 +247,7 @@ describe("Batch407: Router, Lounge TV, Website Checkout & Settings Guards", () =
 		);
 		assert.ok(emptyHtml.includes("Форма не определена"));
 		assert.equal(emptyHtml.includes("Форма: Юрлицо (ООО/АО)"), false);
-		assert.equal(emptyHtml.includes("Форма: ИП (Соло-врач)"), false);
+		assert.equal(emptyHtml.includes("Форма: ИП"), false);
 
 		const oooHtml = renderToStaticMarkup(
 			React.createElement(ClinicRequisitesCard, {
@@ -263,7 +263,8 @@ describe("Batch407: Router, Lounge TV, Website Checkout & Settings Guards", () =
 				updateClinicProfileDraft: () => {},
 			}),
 		);
-		assert.ok(ipHtml.includes("Форма: ИП (Соло-врач)"));
+		assert.ok(ipHtml.includes("Форма: ИП"));
+		assert.equal(ipHtml.includes("Соло-врач"), false);
 	});
 
 	it("6. SelfServiceCheckoutIsland honors maxChairs 200 (chairs=50) without clamping to 30", () => {

@@ -9,7 +9,7 @@
  */
 
 import { isValidUuid, syncMutationEntityKindSchema } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -37,6 +37,7 @@ const listDlqQuerySchema = z
 	.object({
 		limit: z.coerce.number().int().min(1).max(200).optional(),
 		cursor: z.string().trim().max(120).optional(),
+		action: z.enum(["rejected", "quarantined", "all"]).optional(),
 	})
 	.strict();
 
@@ -91,6 +92,7 @@ export class SyncAdminRouteHandlers {
 		}
 		const limit = queryParsed.data.limit ?? 50;
 		const cursor = queryParsed.data.cursor;
+		const actionFilter = queryParsed.data.action ?? "all";
 
 		const deadLetterJobs = await SyncQueueManager.getDeadLetterSyncJobs({
 			organizationId: orgId,
@@ -104,9 +106,13 @@ export class SyncAdminRouteHandlers {
 			syncIdempotencyRecords.id,
 			decodeTimestampIdCursor(cursor),
 		);
+		const actionCondition =
+			actionFilter === "all"
+				? inArray(syncIdempotencyRecords.action, ["rejected", "quarantined"])
+				: eq(syncIdempotencyRecords.action, actionFilter);
 		const conditions = [
 			eq(syncIdempotencyRecords.organizationId, orgId),
-			eq(syncIdempotencyRecords.action, "rejected"),
+			actionCondition,
 		];
 		if (rejectedCursorCond) conditions.push(rejectedCursorCond);
 
@@ -116,11 +122,16 @@ export class SyncAdminRouteHandlers {
 			.where(and(...conditions))
 			.orderBy(desc(syncIdempotencyRecords.createdAt), desc(syncIdempotencyRecords.id))
 			.limit(limit);
+		const quarantinedRecords = rejectedRecords.filter(
+			(row) => row.action === "quarantined",
+		);
 
 		return reply.code(200).send({
 			organizationId: orgId,
 			deadLetterJobs,
 			rejectedIdempotencyRecords: rejectedRecords,
+			quarantinedIdempotencyRecords: quarantinedRecords,
+			quarantinedCount: quarantinedRecords.length,
 			totalDeadLetterCount: deadLetterJobs.length,
 		});
 	}

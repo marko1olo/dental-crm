@@ -279,7 +279,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
       >
         <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         <p className="text-sm font-medium text-[var(--muted)]">
-          Подготовка расписания...
+          Загружаем расписание
         </p>
       </div>
     );

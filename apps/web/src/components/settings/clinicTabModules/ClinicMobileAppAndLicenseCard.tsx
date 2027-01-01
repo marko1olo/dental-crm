@@ -170,10 +170,10 @@ export function resolveLicenseBadgeState(
 
 function formatLicensePlanTierLabel(rawTier?: string | null): string {
 	const key = (rawTier ?? "").trim().toLowerCase();
-	if (!key) return "Лицензия активна";
+	if (!key) return "Тариф не указан";
 	const mapped = PLAN_TIER_LABELS[key];
 	if (mapped) return `Тариф: ${mapped}`;
-	if (/^[a-z0-9_]+$/.test(key)) return "Лицензия активна";
+	if (/^[a-z0-9_]+$/.test(key)) return "Тариф не указан";
 	return `Тариф: ${rawTier}`;
 }
 

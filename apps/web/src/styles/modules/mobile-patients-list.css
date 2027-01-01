@@ -407,7 +407,7 @@
 .mobile-patients-fab {
 	position: fixed;
 	right: 12px;
-	bottom: calc(var(--mobile-bottom-nav-h, 68px) + env(safe-area-inset-bottom, 0px) + 12px);
+	bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 12px);
 	z-index: 35;
 	height: 44px;
 	min-height: 44px;

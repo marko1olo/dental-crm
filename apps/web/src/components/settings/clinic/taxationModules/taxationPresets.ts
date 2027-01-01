@@ -50,13 +50,15 @@ export const KKM_MODEL_OPTIONS = [
 	{ value: "АТОЛ 30Ф", label: "АТОЛ 30Ф (Компактная касса)" },
 	{ value: "Штрих-М-01Ф", label: "Штрих-М-01Ф (Ритейл / Клиника)" },
 	{ value: "Эвотор 7.2", label: "Эвотор 7.2 (Смарт-терминал)" },
-	{ value: "Симулятор ККТ", label: "Симулятор ККТ (Тестовый контур)" },
 ] as const;
 
+export const DEMO_KKM_MODEL_OPTION = {
+	value: "Симулятор ККТ",
+	label: "Симулятор ККТ (демо)",
+} as const;
+
 export const BRANCH_OPTIONS = [
-	{ value: "main", label: "Главный филиал — Основная касса" },
-	{ value: "branch_2", label: "Филиал №2 — Касса отделения" },
-	{ value: "chair_side", label: "Кабинет врача — Терминал у кресла" },
+	{ value: "main", label: "Основная касса" },
 ] as const;
 
 export const OFD_PROVIDER_OPTIONS = [

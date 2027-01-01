@@ -36,7 +36,7 @@ export function ClinicRegistrationInputs({
 					type="text"
 					label="Полное юридическое наименование организации или ИП"
 					data-testid="input-clinic-legal-name"
-					placeholder={isIp ? "Индивидуальный предприниматель Иванов Иван Иванович" : "Общество с ограниченной ответственностью «ДЕНТЕ»"}
+					placeholder={isIp ? "ИП Фамилия Имя Отчество" : "ООО «Название клиники»"}
 					value={legalName}
 					onChange={(e) => updateClinicProfileDraft("legalName", e.target.value)}
 					hint="Вносится точно как в выписке ЕГРЮЛ / ЕГРИП"

@@ -1,6 +1,7 @@
 import {
 	applyClinicScalePresetSchema,
 	clinicSettingsSchema,
+	ffd12AgentSignSchema,
 	updateClinicModeSchema,
 	updateClinicProfileSchema,
 } from "@dental/shared";
@@ -46,19 +47,24 @@ const updateClinicFiscalSettingsSchema = z.object({
 	kkmSerialNumber: z.string().trim().max(64).nullable().optional(),
 	branchId: z.string().trim().max(120).nullable().optional(),
 	kkmActive: z.boolean().optional(),
+	agentSign: z.union([ffd12AgentSignSchema, z.literal("none")]).nullable().optional(),
 }).strict();
 
 const settingsReadPermission = {
 	anyOf: ["settings.read", "schedule.read", "clinical.read"],
 } as const;
 
+// GET /api/settings/clinic stays clinic-token accessible for ChairsideQuickSwitchModal pre-PIN unlock (authApi.ts:fetchStaffDirectoryApi).
 const settingsReadAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
 
-const settingsMutationAuthOptions = {
+const staffOnlyAuthOptions = {
 	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
+
+const settingsMutationAuthOptions = staffOnlyAuthOptions;
 
 export function registerClinicProfileRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
@@ -77,7 +83,7 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 			method: "GET",
 			path,
 			permission: settingsReadPermission,
-			authOptions: settingsReadAuthOptions,
+			authOptions: staffOnlyAuthOptions,
 			handler: async ({ tx, organizationId: orgId }) => {
 				const settings = await getClinicSettingsFromDb(orgId, tx);
 				return clinicSettingsSchema.parse(settings).profile;
@@ -89,7 +95,7 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/settings/clinic/fiscal",
 		permission: "settings.read",
-		authOptions: settingsReadAuthOptions,
+		authOptions: staffOnlyAuthOptions,
 		handler: async ({ tx, organizationId }) => {
 			return getClinicFiscalSettingsFromDb(organizationId, tx);
 		},
@@ -109,7 +115,7 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 			reply.code(400);
 			return {
 				error: "ClinicFiscalValidationFailed",
-				message: "Некорректные параметры налогообложения СНО или кассы 54-ФЗ.",
+				message: "Некорректные параметры налогообложения или кассы.",
 			};
 		}
 		return updateClinicFiscalSettingsInDb(orgId, input, tx);

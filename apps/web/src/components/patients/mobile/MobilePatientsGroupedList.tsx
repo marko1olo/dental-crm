@@ -20,6 +20,7 @@ export function MobilePatientsGroupedList({
 	onSelectPatient,
 	onCreatePatient,
 	onOpenTactileSearch,
+	onOpenRecallsHub,
 	patientInsightById,
 	query,
 	onQueryChange,
@@ -74,6 +75,7 @@ export function MobilePatientsGroupedList({
 				onToggleLostPatients={onToggleLostPatients}
 				isLoadingLost={isLoadingLost}
 				onOpenTactileSearch={onOpenTactileSearch}
+				onOpenRecallsHub={onOpenRecallsHub}
 				onCreatePatient={onCreatePatient}
 				showCreateAction={showCreateFab}
 			/>
@@ -87,7 +89,7 @@ export function MobilePatientsGroupedList({
 					getItemKey={(p) => p.id}
 					style={{
 						maxHeight:
-							"calc(100dvh - var(--mobile-bottom-nav-h, 68px) - env(safe-area-inset-bottom, 0px) - 184px)",
+							"calc(100dvh - var(--bottom-nav-height, 68px) - env(safe-area-inset-bottom, 0px) - 184px)",
 					}}
 					className="mobile-grouped-inset-card pb-3"
 					dataTestId="mobile-grouped-inset-card"

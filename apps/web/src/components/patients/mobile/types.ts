@@ -10,6 +10,7 @@ export interface MobilePatientsGroupedListProps {
 	readonly onSelectPatient: (patientId: string) => void;
 	readonly onCreatePatient: () => void;
 	readonly onOpenTactileSearch: () => void;
+	readonly onOpenRecallsHub?: (() => void) | undefined;
 	readonly patientInsightById?: Map<string, PatientInsight> | undefined;
 	readonly query: string;
 	readonly onQueryChange: (query: string) => void;

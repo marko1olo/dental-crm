@@ -75,15 +75,14 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 		setIsChecking(true);
 		try {
 			if (isEmulatorMode) {
-				await new Promise((r) => setTimeout(r, 200));
 				const emuStatus: KktDeviceHealthStatus = {
-					online: true, paperOk: true, coverClosed: true, fnPresent: false, fnFiscalized: false, latencyMs: 3,
-					modelName: protocol === "atol" ? "АТОЛ 27Ф (Программный эмулятор)" : "ШТРИХ-М-01Ф (Программный эмулятор)",
-					fnSerial: "", kktSerialNumber: "", shiftNumber: 142, checkedAt: new Date().toISOString(),
+					online: false, paperOk: true, coverClosed: true, fnPresent: false, fnFiscalized: false, latencyMs: 0,
+					modelName: protocol === "atol" ? "АТОЛ 27Ф (эмулятор)" : "ШТРИХ-М-01Ф (эмулятор)",
+					fnSerial: "", kktSerialNumber: "", shiftNumber: 0, checkedAt: new Date().toISOString(),
 				};
 				setHealthStatus(emuStatus);
 				setCircuitTelemetry(KktLanPrinterService.getCircuitBreakerTelemetry());
-				showToast(`Эмулятор ККТ готов к работе (${emuStatus.modelName})`, "success");
+				showToast("Режим эмулятора включён — реальная касса не опрашивалась", "info");
 				return;
 			}
 			const res = await KktLanPrinterService.checkDeviceHealth({ host, port: Number(port), protocol });

@@ -5,6 +5,7 @@
  */
 
 import type React from "react";
+import { useActiveBranchContext } from "../../../features/network-hq/useNetworkHqApi";
 import { DenteButton } from "../../ui";
 import { FiscalAgentSettings } from "./taxationModules/FiscalAgentSettings";
 import { FiscalTaxProfilesSection } from "./taxationModules/FiscalTaxProfilesSection";
@@ -17,6 +18,11 @@ import { useClinicFiscalSettings } from "./taxationModules/useClinicFiscalSettin
 export type { TaxationSystem };
 
 export const TaxationAndFiscalizationCard: React.FC = () => {
+	const { branches, isSoloDoctor } = useActiveBranchContext();
+	const kktBranchOptions = branches.map((b) => ({
+		value: b.id,
+		label: b.name || b.id,
+	}));
 	const {
 		activeTaxation,
 		setActiveTaxation,
@@ -101,6 +107,8 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 				kkmSerialNumber={kkmSerialNumber}
 				branchId={branchId}
 				cashBoxName={cashBoxName}
+				branches={kktBranchOptions}
+				isSoloDoctor={isSoloDoctor}
 				onToggleKkmActive={(v) => { setKkmActive(v); markDirty(); }}
 				onChangeKkmModel={(v) => { setKkmModel(v); markDirty(); }}
 				onChangeSerialNumber={(v) => { setKkmSerialNumber(v); markDirty(); }}

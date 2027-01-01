@@ -52,7 +52,7 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 }) => {
 	const [provider, setProvider] =
 		useState<CloudKktProviderCodeClient>(defaultProvider);
-	const [customerContact, setCustomerContact] = useState("patient@clinic.local");
+	const [customerContact, setCustomerContact] = useState("");
 	const [receiptIdInput, setReceiptIdInput] = useState("");
 	const [probeResult, setProbeResult] = useState<CloudKktProbeResponse | null>(
 		null,
@@ -191,7 +191,7 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 						label="Контакт для тестового чека"
 						value={customerContact}
 						onChange={(e) => setCustomerContact(e.target.value)}
-						placeholder="patient@clinic.local"
+						placeholder="Почта или телефон пациента"
 						data-testid="input-cloud-kkt-contact"
 					/>
 					<DenteInput

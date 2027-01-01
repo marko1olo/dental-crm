@@ -272,6 +272,12 @@ export function isTerminalIrreversibleState(state: string | null | undefined): b
 	);
 }
 
+export function isImplantState(state: string | null | undefined): boolean {
+	if (!state) return false;
+	const s = state.trim().toLowerCase();
+	return s === "implant" || s === "имплант" || s === "и";
+}
+
 /**
  * Checks whether the tooth is replaced by an artificial construct (implant, crown).
  */
@@ -279,9 +285,7 @@ export function isImplantOrCrownState(state: string | null | undefined): boolean
 	if (!state) return false;
 	const s = state.trim().toLowerCase();
 	return (
-		s === "implant" ||
-		s === "имплант" ||
-		s === "и" ||
+		isImplantState(s) ||
 		s === "crown" ||
 		s === "коронка" ||
 		s === "к"
@@ -416,8 +420,26 @@ export function resolveOdontogramToothConflict(params: {
 	const isClientNewerOrEqual = effectiveIncomingMs >= serverDate.getTime();
 
 	// 1. Terminal state precedence (extraction / absent tooth):
-	// Server extraction takes absolute precedence over incoming surface lesions.
+	// Allow clinically valid implant placement on an extracted/missing tooth when client edit is newer or equal.
+	// Otherwise server extraction takes precedence over incoming surface lesions.
 	if (isTerminalIrreversibleState(serverState)) {
+		if (isImplantState(clientState) && isClientNewerOrEqual) {
+			return {
+				clientWins: true,
+				effectiveState: clientState,
+				effectiveSurfaces: clientSurfaces.length > 0 ? clientSurfaces : null,
+				isMerged: false,
+				conflictDetail: {
+					field: `tooth_${toothItem.toothNumber}_state`,
+					clientValue: clientState,
+					serverValue: serverState,
+					resolvedValue: clientState,
+					strategy: "lww",
+					winner: "client",
+					reason: `Newer implant placement (${clientState}) superseded terminal state (${serverState}) for tooth ${toothItem.toothNumber}`,
+				},
+			};
+		}
 		if (!isTerminalIrreversibleState(clientState)) {
 			return {
 				clientWins: false,
@@ -444,7 +466,25 @@ export function resolveOdontogramToothConflict(params: {
 	}
 
 	// Client marks extraction:
+	// Protect a newer server implant/crown from being overwritten by a stale offline extraction draft.
 	if (isTerminalIrreversibleState(clientState)) {
+		if (isImplantOrCrownState(serverState) && !isClientNewerOrEqual) {
+			return {
+				clientWins: false,
+				effectiveState: serverState,
+				effectiveSurfaces: serverSurfaces.length > 0 ? serverSurfaces : null,
+				isMerged: false,
+				conflictDetail: {
+					field: `tooth_${toothItem.toothNumber}_state`,
+					clientValue: clientState,
+					serverValue: serverState,
+					resolvedValue: serverState,
+					strategy: "lww",
+					winner: "server",
+					reason: `Newer server restoration/implant (${serverState}) is protected from stale offline extraction (${clientState}) for tooth ${toothItem.toothNumber}`,
+				},
+			};
+		}
 		return {
 			clientWins: true,
 			effectiveState: clientState,
@@ -504,8 +544,12 @@ export function resolveOdontogramToothConflict(params: {
 				effectiveState = serverState;
 			}
 
+			const clientAddsSurface = clientSurfaces.some((s) => !serverSurfaces.includes(s));
+
 			return {
-				clientWins: isClientNewerOrEqual || clientSurfaces.some((s) => !serverSurfaces.includes(s)),
+				clientWins:
+					effectiveState === clientState &&
+					(isClientNewerOrEqual || clientAddsSurface),
 				effectiveState,
 				effectiveSurfaces: mergedSurfaces,
 				isMerged: true,
@@ -559,14 +603,18 @@ export function buildOdontogramVector(params: {
 	incomingDate: Date;
 	effectiveAuthorId?: string | null;
 	clientId: string;
+	nowMs?: number | undefined;
 }): MutationVector {
-	const { serverVector, teethList, incomingDate, effectiveAuthorId, clientId } = params;
+	const { serverVector, teethList, incomingDate, effectiveAuthorId, clientId, nowMs = Date.now() } = params;
 	const newVector: MutationVector = { ...serverVector };
+	const clampedUpdatedAtIso = new Date(
+		clampClientTimestampWithHlc(incomingDate.getTime(), nowMs, HLC_MAX_DRIFT_MS).clampedMs,
+	).toISOString();
 
 	for (const toothItem of teethList) {
 		const key = `tooth_${toothItem.toothNumber}`;
 		newVector[key] = {
-			updatedAt: incomingDate.toISOString(),
+			updatedAt: clampedUpdatedAtIso,
 			version: (serverVector[key]?.version ?? 0) + 1,
 			authorId: effectiveAuthorId ?? undefined,
 			clientId,

@@ -182,8 +182,8 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.fullName, "");
 			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.doctorName, "");
 			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.appointmentTime, "завтра 14:00");
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountRub, 4500);
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountFormatted, "4 500 ₽");
+			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountRub, 0);
+			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountFormatted, "");
 			const preview = buildDefaultTelegramPreview("appointment_confirmation");
 			assert.equal(preview.text.includes("Лечащий врач"), false);
 			assert.ok(preview.text.includes("на приём"));

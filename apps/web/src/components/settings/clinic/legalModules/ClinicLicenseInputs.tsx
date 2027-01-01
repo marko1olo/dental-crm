@@ -1,9 +1,17 @@
 import React from "react";
-import { DenteInput } from "../../../ui";
+import { DenteDateInput, DenteInput } from "../../../ui";
 import type {
 	LicenseValidationResult,
 	UpdateClinicProfileDraftFn,
 } from "./clinicLegalTypes";
+
+function toIsoDateValue(raw: string): string {
+	const trimmed = raw.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+	const ruMatch = trimmed.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+	if (ruMatch) return `${ruMatch[3]}-${ruMatch[2]}-${ruMatch[1]}`;
+	return "";
+}
 
 interface ClinicLicenseInputsProps {
 	licenseNumber: string;
@@ -24,9 +32,9 @@ export const ClinicLicenseInputs: React.FC<ClinicLicenseInputsProps> = ({
 		<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<DenteInput
 				type="text"
-				label="Номер лицензии (формат Л041-...)"
+				label="Номер лицензии"
 				data-testid="input-clinic-license-number"
-				placeholder="Л041-01137-77/00345678"
+				placeholder="Л041-00000-00/00000000"
 				value={licenseNumber}
 				error={licenseNumber && !licenseValidation.isValid ? licenseValidation.message : undefined}
 				hint={
@@ -39,15 +47,14 @@ export const ClinicLicenseInputs: React.FC<ClinicLicenseInputsProps> = ({
 				}
 			/>
 
-			<DenteInput
-				type="text"
+			<DenteDateInput
+				mode="date"
 				label="Дата выдачи лицензии"
 				data-testid="input-clinic-license-issued-at"
-				placeholder="12.05.2021"
-				value={medicalLicenseIssuedAt}
-				hint="По закону 99-ФЗ лицензии действуют бессрочно"
-				onChange={(e) =>
-					updateClinicProfileDraft("medicalLicenseIssuedAt", e.target.value)
+				value={toIsoDateValue(medicalLicenseIssuedAt)}
+				hint="Медицинские лицензии действуют бессрочно"
+				onChange={(nextIsoDate) =>
+					updateClinicProfileDraft("medicalLicenseIssuedAt", nextIsoDate)
 				}
 			/>
 

@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { denteQueryClient } from "../../../../lib/queryClient";
 import {
 	FFD12_TAG_1055_TAXATION_CODES,
 	FFD12_TAG_1057_AGENT_CODES,
@@ -63,9 +65,10 @@ describe("TaxationAndFiscalizationCard — Statutory 54-FZ & FFD 1.2 Suite", () 
 		assert.equal(KKM_MODEL_OPTIONS.some((m) => m.value.includes("АТОЛ")), true);
 		assert.equal(KKM_MODEL_OPTIONS.some((m) => m.value.includes("Штрих-М")), true);
 		assert.equal(KKM_MODEL_OPTIONS.some((m) => m.value.includes("Эвотор")), true);
+		assert.equal(KKM_MODEL_OPTIONS.some((m) => m.value.includes("Симулятор")), false);
 
 		assert.equal(BRANCH_OPTIONS.some((b) => b.value === "main"), true);
-		assert.equal(BRANCH_OPTIONS.some((b) => b.value === "chair_side"), true);
+		assert.equal(BRANCH_OPTIONS.length, 1);
 
 		assert.equal(OFD_PROVIDER_OPTIONS.some((o) => o.value === "platforma_ofd"), true);
 		assert.equal(OFD_PROVIDER_OPTIONS.some((o) => o.value === "taxcom"), true);
@@ -165,11 +168,15 @@ describe("TaxationAndFiscalizationCard — Statutory 54-FZ & FFD 1.2 Suite", () 
 	});
 
 	it("8. TaxationAndFiscalizationCard: root container renders without crash", () => {
-		const html = renderToStaticMarkup(<TaxationAndFiscalizationCard />);
+		const html = renderToStaticMarkup(
+			<QueryClientProvider client={denteQueryClient}>
+				<TaxationAndFiscalizationCard />
+			</QueryClientProvider>,
+		);
 
 		assert.equal(html.includes('data-testid="taxation-and-fiscalization-card"'), true);
 		assert.equal(html.includes('data-testid="btn-save-fiscal-settings"'), true);
-		assert.equal(html.includes("Налогообложение (СНО) и касса клиники"), true);
+		assert.equal(html.includes("Налоги и касса"), true);
 		// Mandate 8d: Zero cartoon emojis
 		assert.equal(html.includes("⚡"), false);
 		assert.equal(html.includes("⭐"), false);

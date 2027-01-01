@@ -33,6 +33,7 @@ export interface ScheduleMobileGridModeProps {
 	onSelectMobileAppt: (appt: Appointment) => void;
 	onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => Promise<boolean> | boolean | void) | undefined;
 	onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
+	isSoloDoctor?: boolean | undefined;
 }
 
 export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
@@ -51,6 +52,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 	onSelectMobileAppt,
 	onQuickStatusChange,
 	onOpenVisit,
+	isSoloDoctor = false,
 }) => {
 	const formatSlotTime = (iso: string): string => {
 		if (formatTime) return formatTime(iso);
@@ -215,7 +217,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 												) : null}
 												<div className="schedule-mobile-card-footer flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]/50 mt-0.5 min-w-0 w-full flex-nowrap">
 													<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] text-[var(--ink)]">
-														{docShort ? (
+														{!isSoloDoctor && docShort ? (
 															<span className="flex items-center gap-1 font-medium truncate">
 																<User size={11} className="shrink-0 text-[var(--teal-text)]" />
 																<span className="truncate">{docShort}</span>

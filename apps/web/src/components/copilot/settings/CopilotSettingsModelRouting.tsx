@@ -11,7 +11,9 @@ import { Check, Cpu, Eye, EyeOff, HardDrive, KeyRound, RefreshCw, Server, Sparkl
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, hasAuthenticatedSession } from "../../../lib/denteRequestHeaders";
 import {
+	fetchModelAvailabilitySummary,
 	fetchSanitizedModelManifest,
+	triggerModelManifestSync,
 	type LiveModelManifestOption,
 } from "../../../services/ai/modelManifestClient";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -197,6 +199,9 @@ export function CopilotSettingsModelRouting({
 	);
 	const [modelsLoading, setModelsLoading] = useState(false);
 	const [modelsError, setModelsError] = useState<string | null>(null);
+	const [isSyncingManifest, setIsSyncingManifest] = useState(false);
+	const [availabilitySummaryText, setAvailabilitySummaryText] = useState<string | null>(null);
+	const [manifestSyncStatus, setManifestSyncStatus] = useState<string | null>(null);
 	const [customInputForced, setCustomInputForced] = useState(false);
 	const etagRef = useRef<string | null>(null);
 	const activeControllerRef = useRef<AbortController | null>(null);
@@ -246,6 +251,49 @@ export function CopilotSettingsModelRouting({
 			}
 		}
 	}, []);
+
+	const refreshAvailability = useCallback(async () => {
+		if (typeof window === "undefined" || !hasAuthenticatedSession()) return;
+		const summary = await fetchModelAvailabilitySummary();
+		if (summary.ok && summary.availability) {
+			const avail = summary.availability;
+			const parts = [
+				`Доступно: ${avail.availableCount}`,
+				avail.degradedCount > 0 ? `С задержкой: ${avail.degradedCount}` : null,
+				avail.unavailableCount > 0 ? `Недоступно: ${avail.unavailableCount}` : null,
+			].filter(Boolean);
+			setAvailabilitySummaryText(parts.join(" · "));
+		} else if (summary.errorMessage) {
+			setAvailabilitySummaryText(summary.errorMessage);
+		}
+	}, []);
+
+	const handleManualManifestSync = useCallback(async () => {
+		if (isSyncingManifest || typeof window === "undefined" || !hasAuthenticatedSession()) return;
+		setIsSyncingManifest(true);
+		setManifestSyncStatus(null);
+		try {
+			const syncRes = await triggerModelManifestSync({ trigger: "manual", force: true });
+			if (syncRes.ok) {
+				setManifestSyncStatus("Список моделей обновлён");
+				await Promise.all([loadLiveModels(true), refreshAvailability()]);
+			} else {
+				setManifestSyncStatus(syncRes.errorMessage || "Не удалось обновить список моделей");
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("Ошибка ручного обновления списка моделей", err, {
+				module: "CopilotSettingsModelRouting",
+			});
+			setManifestSyncStatus("Ошибка сети при обновлении списка моделей");
+		} finally {
+			setIsSyncingManifest(false);
+		}
+	}, [isSyncingManifest, loadLiveModels, refreshAvailability]);
+
+	useEffect(() => {
+		if (skipRemoteFetch) return;
+		void refreshAvailability();
+	}, [skipRemoteFetch, refreshAvailability]);
 
 	useEffect(() => {
 		if (modelRoutingMode !== "custom_byok" || skipRemoteFetch) {
@@ -390,6 +438,24 @@ export function CopilotSettingsModelRouting({
 							)}
 						</div>
 					</div>
+					<div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+						<span className="text-[var(--muted)]" data-testid="copilot-model-availability-summary">
+							{manifestSyncStatus || availabilitySummaryText || "Статус моделей проверяется на сервере"}
+						</span>
+						{!skipRemoteFetch && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => void handleManualManifestSync()}
+								loading={isSyncingManifest}
+								data-testid="copilot-sync-models-btn"
+								leftIcon={<RefreshCw size={12} className="shrink-0" />}
+							>
+								Обновить список моделей
+							</DenteButton>
+						)}
+					</div>
 					<div className="grid grid-cols-1 gap-1.5 pt-0.5">
 						{SERVER_MANAGED_TIERS.map((tier) => {
 							const Icon = tier.icon;
@@ -450,8 +516,8 @@ export function CopilotSettingsModelRouting({
 								type="button"
 								variant="ghost"
 								size="sm"
-								onClick={() => void loadLiveModels(true)}
-								loading={modelsLoading}
+								onClick={() => void handleManualManifestSync()}
+								loading={modelsLoading || isSyncingManifest}
 								data-testid="copilot-refresh-models-btn"
 								leftIcon={<RefreshCw size={12} className="shrink-0" />}
 							>

@@ -2,6 +2,8 @@ import type { Appointment } from "@dental/shared";
 import React, { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useScheduleStore } from "../../../store/scheduleStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
+import { useClinicCapabilities } from "../../../hooks/useClinicCapabilities";
+import { ResponsiveModalSurface, DenteButton } from "../../ui";
 import { useLabSlaAlertsQuery } from "../../lab/exchange/useLabExchangeApi";
 import {
 	buildLabOrderLookupMaps,
@@ -13,6 +15,7 @@ import {
 	extractToothBadge,
 	type ScheduleMobileAgendaViewProps,
 } from "./scheduleMobileAgendaTypes";
+import { ScheduleMobileFilterChips } from "./ScheduleMobileFilterChips";
 import { ScheduleMobileMonthNav } from "./ScheduleMobileMonthNav";
 import { ScheduleMobileWeekStrip } from "./ScheduleMobileWeekStrip";
 import { ScheduleMobileTimeline } from "./ScheduleMobileTimeline";
@@ -44,7 +47,9 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 		const state = useScheduleMobileAgendaState(props);
 		const [viewMode, setViewMode] = useState<"agenda" | "grid">("agenda");
+		const [isFiltersSheetOpen, setIsFiltersSheetOpen] = useState(false);
 		const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+		const { isSoloDoctor } = useClinicCapabilities(props.dashboard?.clinicSettings?.profile?.mode);
 		const {
 			selectedMobileAppt,
 			setSelectedMobileAppt,
@@ -142,12 +147,15 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 			}
 		};
 
+		const hasMultiResourceFilters = !isSoloDoctor && (doctors.length > 1 || chairs.length > 1);
+		const activeFilterCount = (selectedDoctorId ? 1 : 0) + (selectedChairId ? 1 : 0);
+
 		return (
 			<div
 				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip min-h-[calc(100dvh-140px)] flex flex-col bg-[var(--paper-soft)] select-none"
 				data-testid="schedule-mobile-agenda-view"
 				role="region"
-				aria-label="Расписание: мобильная повестка дня (Agenda View)"
+				aria-label="Расписание на день"
 				style={{ maxWidth: "100vw", overflowX: "clip" }}
 			>
 				{/* 1. Compact Header Bar: Month Nav + [ Лента | Сетка ] */}
@@ -159,6 +167,8 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 						onViewModeChange={setViewMode}
 						onTodayClick={() => onDateChange(todayKey)}
 						onShiftWeek={handleShiftWeek}
+						onOpenFilters={hasMultiResourceFilters ? () => setIsFiltersSheetOpen(true) : undefined}
+						activeFilterCount={activeFilterCount}
 					/>
 
 					{/* 2. Apple iOS 7-Day Week Strip */}
@@ -194,6 +204,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 							onSelectMobileAppt={setSelectedMobileAppt}
 							onQuickStatusChange={props.onQuickStatusChange}
 							onOpenVisit={props.onOpenVisit}
+							isSoloDoctor={isSoloDoctor}
 						/>
 					) : (
 						<ScheduleMobileTimeline
@@ -212,6 +223,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 							labOrderLookup={labOrderLookup}
 							slaAlertLookup={slaAlertLookup}
 							showLabBadges={hasDentalLab}
+							isSoloDoctor={isSoloDoctor}
 							timezone={props.timezone}
 						/>
 					)}
@@ -234,6 +246,56 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 				{/* 6. Mobile Appointment Detail & Quick Booking Drawer Container */}
 				<ScheduleMobileDrawerContainer props={props} state={state} />
+
+				{hasMultiResourceFilters && (
+					<ResponsiveModalSurface
+						open={isFiltersSheetOpen}
+						onClose={() => setIsFiltersSheetOpen(false)}
+						title="Врачи и кабинеты"
+						size="sm"
+						mobilePresentation="bottom-sheet"
+						testId="schedule-mobile-filters-sheet"
+						footer={
+							<div className="flex items-center justify-end gap-2 w-full">
+								{activeFilterCount > 0 && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="md"
+										onClick={() => {
+											useScheduleStore.getState().setScheduleDoctorFilterId(null);
+											useScheduleStore.getState().setScheduleChairFilterId(null);
+											onSelectDoctor?.(null);
+											onSelectChair?.(null);
+										}}
+										className="min-h-[44px] h-11"
+									>
+										Сбросить
+									</DenteButton>
+								)}
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="md"
+									onClick={() => setIsFiltersSheetOpen(false)}
+									className="min-h-[44px] h-11"
+								>
+									Показать
+								</DenteButton>
+							</div>
+						}
+					>
+						<ScheduleMobileFilterChips
+							selectedDoctorId={selectedDoctorId}
+							selectedChairId={selectedChairId}
+							doctors={doctors}
+							chairs={chairs}
+							isSoloDoctor={isSoloDoctor}
+							onSelectDoctor={onSelectDoctor}
+							onSelectChair={onSelectChair}
+						/>
+					</ResponsiveModalSurface>
+				)}
 			</div>
 		);
 	});

@@ -1,4 +1,5 @@
 import React, {
+	useCallback,
 	useEffect,
 	Suspense,
 	useMemo,
@@ -50,6 +51,7 @@ import {
 	type WeekdayOption,
 } from "./components/patients/patientsViewModules";
 import { emitClinicEvent, onClinicEvent } from "./lib/clinicEventBus";
+import { useActiveBranchContext } from "./features/network-hq/useNetworkHqApi";
 
 const INITIAL_TACTILE_FILTERS: RadiologyTactileFilterState = {
 	mode: "all",
@@ -190,13 +192,13 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 	);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	const handleSelectPatient = (patientId: string) => {
+	const handleSelectPatient = useCallback((patientId: string) => {
 		setSelectedPatientId(patientId);
 		setMobileActiveView("card");
 		if (typeof window !== "undefined") {
 			window.scrollTo({ top: 0, behavior: "instant" });
 		}
-	};
+	}, [setSelectedPatientId]);
 
 	const {
 		createPatient,
@@ -271,6 +273,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 	});
 
 	const [isPhotoProtocolOpen, setIsPhotoProtocolOpen] = useState(false);
+	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
 	const invalidateDomains = useClinicDomainInvalidation();
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const patientsKeysetQuery = usePatientsKeysetQuery({
@@ -389,6 +392,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 						onSelectPatient={handleSelectPatient}
 						onCreatePatient={() => setIsCreateModalOpen(true)}
 						onOpenTactileSearch={() => setShowTactileSearch(true)}
+						onOpenRecallsHub={() => emitClinicEvent("patient:open-recalls-hub")}
 						patientInsightById={patientInsightById}
 						query={localQuery}
 						onQueryChange={handleSearchChange}
@@ -521,7 +525,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 				/>
 			</div>
 
-			{selectedPatient && (
+			{selectedPatient && !isSoloDoctor && isMultiBranch && (
 				<Suspense
 					fallback={
 						<div className="mt-4">

@@ -977,3 +977,112 @@ export async function applyOfflineSyncTombstones(
 
 	return clinicalCacheKeys.length;
 }
+
+/**
+ * Purges stale patient cards and clinical cache records not present in a completed full snapshot.
+ * Preserves non-PII catalogs (`pricelist*`, `service_catalog*`, `icd10*`) and never touches outbox `mutations`.
+ */
+export async function clearStaleClinicalCacheEntries(params: {
+	readonly keepPatientIds: ReadonlySet<string>;
+	readonly keepClinicalCacheKeys: ReadonlySet<string>;
+	readonly organizationId?: string | undefined;
+}): Promise<{ readonly removedPatients: number; readonly removedClinicalKeys: number }> {
+	const { keepPatientIds, keepClinicalCacheKeys, organizationId } = params;
+	const stalePatientIds: string[] = [];
+	const staleClinicalKeys: string[] = [];
+
+	for (const [pid, card] of inMemoryPatientsMap.entries()) {
+		if (organizationId && !matchesExactOrganizationId(card.organizationId, organizationId)) {
+			continue;
+		}
+		if (!keepPatientIds.has(pid)) {
+			stalePatientIds.push(pid);
+			inMemoryPatientsMap.delete(pid);
+			removeFromLocalStorageSafe(`${LOCAL_STORAGE_PATIENTS_PREFIX}${pid}`);
+		}
+	}
+	if (organizationId) {
+		const orgScope = resolveActiveOfflineOrgScope(organizationId);
+		const knownSet = knownPatientIdsByOrg.get(orgScope);
+		if (knownSet) {
+			for (const pid of stalePatientIds) knownSet.delete(pid);
+		}
+	} else {
+		for (const knownSet of knownPatientIdsByOrg.values()) {
+			for (const pid of stalePatientIds) knownSet.delete(pid);
+		}
+	}
+
+	for (const [cacheKey, entry] of inMemoryClinicalCacheMap.entries()) {
+		if (isNonPiiClinicalCacheKey(cacheKey)) continue;
+		if (organizationId && !matchesExactOrganizationId(entry.organizationId, organizationId)) {
+			continue;
+		}
+		if (!keepClinicalCacheKeys.has(cacheKey)) {
+			staleClinicalKeys.push(cacheKey);
+			inMemoryClinicalCacheMap.delete(cacheKey);
+			removeLocalStorageClinicalCache(cacheKey);
+		}
+	}
+
+	let removedPatients = stalePatientIds.length;
+	let removedClinicalKeys = staleClinicalKeys.length;
+
+	if (isIndexedDbAvailable()) {
+		try {
+			const idbResult = await withIdbTransactionRetry(async (db) => {
+				const storesToWrite: string[] = [];
+				if (db.objectStoreNames.contains(PATIENTS_CACHE_STORE_NAME)) {
+					storesToWrite.push(PATIENTS_CACHE_STORE_NAME);
+				}
+				if (db.objectStoreNames.contains(CLINICAL_CACHE_STORE_NAME)) {
+					storesToWrite.push(CLINICAL_CACHE_STORE_NAME);
+				}
+				if (storesToWrite.length === 0) return { p: 0, c: 0 };
+				return new Promise<{ p: number; c: number }>((resolve, reject) => {
+					const tx = db.transaction(storesToWrite, "readwrite");
+					let pCount = 0;
+					let cCount = 0;
+					if (storesToWrite.includes(PATIENTS_CACHE_STORE_NAME)) {
+						const pStore = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
+						const req = pStore.getAll();
+						req.onsuccess = () => {
+							const rows = Array.isArray(req.result) ? req.result : [];
+							for (const row of rows) {
+								if (!row || typeof row !== "object") continue;
+								const pid = typeof row.patientId === "string" ? row.patientId : null;
+								if (!pid || keepPatientIds.has(pid)) continue;
+								if (organizationId && !matchesExactOrganizationId(row.organizationId, organizationId)) continue;
+								pStore.delete(pid);
+								pCount += 1;
+							}
+						};
+					}
+					if (storesToWrite.includes(CLINICAL_CACHE_STORE_NAME)) {
+						const cStore = tx.objectStore(CLINICAL_CACHE_STORE_NAME);
+						const req = cStore.getAll();
+						req.onsuccess = () => {
+							const rows = Array.isArray(req.result) ? req.result : [];
+							for (const row of rows) {
+								if (!row || typeof row !== "object") continue;
+								const key = typeof row.cacheKey === "string" ? row.cacheKey : null;
+								if (!key || isNonPiiClinicalCacheKey(key) || keepClinicalCacheKeys.has(key)) continue;
+								if (organizationId && !matchesExactOrganizationId(row.organizationId, organizationId)) continue;
+								cStore.delete(key);
+								cCount += 1;
+							}
+						};
+					}
+					tx.oncomplete = () => resolve({ p: pCount, c: cCount });
+					tx.onerror = () => reject(tx.error ?? new Error("Failed to purge stale snapshot entries from IDB"));
+				});
+			});
+			removedPatients = Math.max(removedPatients, idbResult.p);
+			removedClinicalKeys = Math.max(removedClinicalKeys, idbResult.c);
+		} catch (err: unknown) {
+			logger.warn("[OfflineStorage] Failed to clear stale snapshot entries in IDB:", err);
+		}
+	}
+
+	return { removedPatients, removedClinicalKeys };
+}

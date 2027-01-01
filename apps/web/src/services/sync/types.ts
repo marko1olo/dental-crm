@@ -88,6 +88,7 @@ export interface BidirectionalSyncResult {
 		appliedLocallyCount: number;
 		tombstonesAppliedCount?: number | undefined;
 		latestSeqId?: number | undefined;
+		requiresFullSnapshot?: boolean | undefined;
 		conflicts: FieldConflictDetail[];
 	};
 	serverTime?: string | undefined;

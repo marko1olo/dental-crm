@@ -66,6 +66,7 @@ export function normalizeTaxationId(value: unknown): CanonicalTaxationSystem {
 export {
 	TAXATION_SYSTEMS,
 	KKM_MODEL_OPTIONS,
+	DEMO_KKM_MODEL_OPTION,
 	BRANCH_OPTIONS,
 	OFD_PROVIDER_OPTIONS,
 	FISCAL_AGENT_OPTIONS,

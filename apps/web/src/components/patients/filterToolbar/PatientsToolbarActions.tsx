@@ -139,7 +139,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 							className="w-full justify-start px-2.5 text-xs font-medium gap-2 text-left"
 							leftIcon={<RotateCcw size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
 						>
-							<span>Профосмотры и контроль</span>
+							<span>Профосмотры</span>
 						</DenteButton>
 
 						<DenteButton
@@ -179,7 +179,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 							className="w-full justify-start px-2.5 text-xs font-medium gap-2 text-left"
 							leftIcon={<Download size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
 						>
-							<span>{isExportingCsv ? "Выгружаем CSV" : "Скачать список (CSV)"}</span>
+							<span>{isExportingCsv ? "Выгружаем CSV" : "Выгрузить список в CSV"}</span>
 						</DenteButton>
 					</div>
 				)}

@@ -186,6 +186,7 @@ export interface SyncPullResult {
 	nextSeqId?: number | undefined;
 	latestSeqId?: number | undefined;
 	latestSeq?: number | undefined;
+	requiresFullSnapshot?: boolean | undefined;
 	hasMore: boolean;
 	limit: number;
 	patients: unknown[];

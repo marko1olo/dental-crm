@@ -28,30 +28,29 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 				<div className="min-w-0">
 					<div className="flex items-center gap-2 flex-wrap">
 						<h3 className="font-bold text-base text-[var(--ink)] m-0">
-							Налогообложение (СНО) и касса клиники
+							Налоги и касса
 						</h3>
 						<span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]">
 							{kkmModel.trim() ? "Кассовый аппарат клиники" : "Касса не привязана"}
 						</span>
 						{saveStatus === "saved" && !isLoading && (
 							<span
-								className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ok-bg)] text-emerald-800 dark:text-[var(--ok-fg)] border border-[var(--line)]"
+								className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--line)]"
 								data-testid="fiscal-save-status-badge"
 							>
-								Настройки ККТ сохранены
+								Настройки сохранены
 							</span>
 						)}
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
-						Режим налогообложения клиники, привязка фискального регистратора
-						ККТ и передача чеков в ОФД
+						Режим налогообложения, кассовый аппарат и передача чеков в ОФД
 					</p>
 				</div>
 			</div>
 
 			<DenteButton
 				type="button"
-				variant="primary"
+				variant="secondary"
 				clinicalAutonomy={false}
 				onClick={() => void onSave()}
 				disabled={isSaving}
@@ -59,7 +58,7 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 				className="shrink-0 self-start sm:self-auto"
 				leftIcon={isSaving ? <Loader2 size={16} className="w-4 h-4 animate-spin shrink-0" /> : <CheckCircle2 size={16} className="w-4 h-4 shrink-0" />}
 			>
-				<span>{isSaving ? "Сохраняем" : "Применить СНО и ККТ"}</span>
+				<span>{isSaving ? "Сохраняем" : "Сохранить"}</span>
 			</DenteButton>
 		</div>
 	);

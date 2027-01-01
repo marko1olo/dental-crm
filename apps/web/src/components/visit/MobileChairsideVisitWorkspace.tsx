@@ -21,6 +21,7 @@ import { useAppStore } from "../../store/appStore";
 import { ClinicalTasksPanel } from "../../ClinicalTasksPanel";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import { AmbientVisitBar } from "../copilot/AmbientVisitBar";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteInput, DenteTextarea } from "../ui";
 import type {
@@ -30,6 +31,38 @@ import type {
 } from "./mobileChairside/types";
 
 export type { MobileChairsideStep, MobileChairsideBillingItem, MobileChairsideVisitWorkspaceProps };
+
+export async function executeChairsideDiarySave(params: {
+  readonly flushPendingVisitSaves?: (() => Promise<boolean | void> | boolean | void) | undefined;
+  readonly closeSheet: () => void;
+  readonly notify: (message: string, tone: "success" | "error") => void;
+  readonly logError?: ((err: unknown) => void) | undefined;
+}): Promise<boolean> {
+  try {
+    const saveResult = params.flushPendingVisitSaves
+      ? await params.flushPendingVisitSaves()
+      : true;
+    if (saveResult === false) {
+      params.notify(
+        "Не удалось сохранить дневник приёма. Черновик остался в окне — повторите попытку.",
+        "error",
+      );
+      return false;
+    }
+    params.closeSheet();
+    params.notify("Дневник приёма сохранён", "success");
+    return true;
+  } catch (err: unknown) {
+    params.logError?.(err);
+    params.notify(
+      err instanceof Error && err.message.trim()
+        ? `Не удалось сохранить дневник: ${err.message}. Черновик остался в окне.`
+        : "Не удалось сохранить дневник приёма. Черновик остался в окне — повторите попытку.",
+      "error",
+    );
+    return false;
+  }
+}
 
 export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspaceProps> = (props) => {
   const {
@@ -137,8 +170,11 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         {ws.currentStep !== "checkout" && ws.currentStep !== "complaints" && smartMicNode}
 
         {activePatient?.id ? (
-          <div className="mt-4 pb-36 px-1" data-testid="mobile-chairside-tasks-section">
-            <details className="ops-panel" open style={{ borderRadius: "12px", border: "1px solid var(--line)" }}>
+          <div
+            className="mt-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))] px-1"
+            data-testid="mobile-chairside-tasks-section"
+          >
+            <details className="ops-panel" style={{ borderRadius: "12px", border: "1px solid var(--line)" }}>
               <summary
                 style={{
                   padding: "0.75rem 1rem",
@@ -150,7 +186,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
                   borderRadius: "12px",
                 }}
               >
-                Клинические задачи и назначения передачи
+                Задачи по пациенту
               </summary>
               <div style={{ padding: "0.75rem 0.5rem" }}>
                 <ClinicalTasksPanel
@@ -189,13 +225,15 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
               variant="primary"
               size="lg"
               onClick={() => {
-                ws.setIsDiarySheetOpen(false);
-                if (props.flushPendingVisitSaves) {
-                  props.flushPendingVisitSaves();
-                }
-                showToast("Дневник приёма сохранён", "success");
+                void executeChairsideDiarySave({
+                  flushPendingVisitSaves: props.flushPendingVisitSaves,
+                  closeSheet: () => ws.setIsDiarySheetOpen(false),
+                  notify: (message, tone) => showToast(message, tone),
+                  logError: (err) =>
+                    clientLogger.warn("[MobileChairsideVisitWorkspace] Failed to flush visit diary saves", err),
+                });
               }}
-              className="w-full h-12 min-h-[48px] rounded-xl text-[15px] font-bold shadow-md"
+              className="w-full h-[52px] min-h-[52px] rounded-xl text-[15px] font-bold shadow-md"
               data-testid={`${testId}-diary-sheet-save-btn`}
             	leftIcon={<CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" />}
             >
@@ -235,7 +273,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             >
               <AlertTriangle size={15} className="shrink-0 text-[var(--warning)]" />
               <span>
-                Аллергии: {consolidatedAllergyChip || (Array.isArray(activePatient?.allergies) ? activePatient.allergies.join(", ") : String(activePatient?.allergies || "Отягощен"))}
+                Аллергии: {consolidatedAllergyChip || (Array.isArray(activePatient?.allergies) ? activePatient.allergies.join(", ") : String(activePatient?.allergies || "Не уточнена"))}
               </span>
             </div>
           )}
@@ -258,7 +296,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             <DenteTextarea
               value={String(visitNoteForm?.anamnesis || "")}
               onChange={(e) => updateVisitNoteField("anamnesis", e.target.value)}
-              placeholder="Анамнез, сопутствующие заболевания..."
+              placeholder="Например: хронических заболеваний нет"
               className="mobile-chairside-textarea"
               rows={2}
               data-testid={`${testId}-diary-sheet-anamnesis`}
@@ -270,7 +308,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             <DenteTextarea
               value={String(visitNoteForm?.objectiveStatus || "")}
               onChange={(e) => updateVisitNoteField("objectiveStatus", e.target.value)}
-              placeholder="Данные осмотра полости рта..."
+              placeholder="Пульпа не вскрыта, перкуссия безболезненна"
               className="mobile-chairside-textarea"
               rows={2}
               data-testid={`${testId}-diary-sheet-objective`}
@@ -283,7 +321,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
               type="text"
               value={String(visitNoteForm?.diagnosis || "")}
               onChange={(e) => updateVisitNoteField("diagnosis", e.target.value)}
-              placeholder="Диагноз МКБ-10..."
+              placeholder="Например: K02.1"
               className="text-sm font-semibold"
               data-testid={`${testId}-diary-sheet-diagnosis`}
             />
@@ -294,7 +332,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             <DenteTextarea
               value={String(visitNoteForm?.treatmentPlan || "")}
               onChange={(e) => updateVisitNoteField("treatmentPlan", e.target.value)}
-              placeholder="Проведённое лечение и манипуляции..."
+              placeholder="Препарирование, пломба"
               className="mobile-chairside-textarea"
               rows={3}
               data-testid={`${testId}-diary-sheet-treatment`}
@@ -306,7 +344,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             <DenteTextarea
               value={String(visitNoteForm?.recommendations || "")}
               onChange={(e) => updateVisitNoteField("recommendations", e.target.value)}
-              placeholder="Рекомендации пациенту..."
+              placeholder="Не есть 2 часа"
               className="mobile-chairside-textarea"
               rows={2}
               data-testid={`${testId}-diary-sheet-recommendations`}

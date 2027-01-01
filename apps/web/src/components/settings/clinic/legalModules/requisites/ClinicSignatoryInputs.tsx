@@ -37,7 +37,7 @@ export function ClinicSignatoryInputs({
 				<DenteInput
 					type="text"
 					label="ФИО подписанта"
-					placeholder="Иванов Михаил Сергеевич"
+					placeholder="Фамилия Имя Отчество"
 					value={signatoryName}
 					onChange={(e) => updateClinicProfileDraft("signatoryName", e.target.value)}
 					hint="Выводится в блоке «Исполнитель» договоров"

@@ -114,7 +114,7 @@ export const KktConfigForm: React.FC<Props> = ({
 					type="text"
 					value={cashier}
 					onChange={(e) => onCashierChange(e.target.value)}
-					placeholder="Иванова А. С."
+					placeholder="Фамилия И. О."
 				/>
 			</div>
 		</div>
