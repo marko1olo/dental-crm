@@ -228,10 +228,10 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 				isLegalRepresentative: r.isLegalRepresentative,
 				canViewMedicalRecord: r.canViewMedicalRecord || r.canViewRecords,
 				canSignConsents: r.canSignConsents,
-				canSpendFamilyWallet: r.canSpendFamilyWallet || r.isPrimaryPayer,
+				canSpendFamilyWallet: r.canSpendFamilyWallet,
 				spendLimitKopecks: r.spendLimitKopecks != null ? Number(r.spendLimitKopecks) : undefined,
 				documentProofNumber: r.documentProofNumber ?? null,
-				isPrimaryPayer: r.isPrimaryPayer || r.canSpendFamilyWallet,
+				isPrimaryPayer: r.isPrimaryPayer,
 				canViewRecords: r.canViewRecords || r.canViewMedicalRecord,
 				notes: r.notes ?? null,
 				createdAt: r.createdAt.toISOString(),
@@ -302,6 +302,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			canViewMedicalRecord,
 			canSignConsents,
 			canSpendFamilyWallet,
+			isPrimaryPayer,
 			spendLimitKopecks,
 			documentProofNumber,
 			notes,
@@ -391,7 +392,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 					spendLimitKopecks:
 						spendLimitKopecks != null ? BigInt(spendLimitKopecks) : null,
 					documentProofNumber: documentProofNumber ?? null,
-					isPrimaryPayer: effectiveCanSpend,
+					isPrimaryPayer: isPrimaryPayer ?? false,
 					canViewRecords: canViewMedicalRecord ?? false,
 					notes: notes ?? null,
 				})
@@ -595,7 +596,9 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 			}
 			if (updates.canSpendFamilyWallet !== undefined) {
 				updatePayload.canSpendFamilyWallet = updates.canSpendFamilyWallet;
-				updatePayload.isPrimaryPayer = updates.canSpendFamilyWallet;
+			}
+			if (updates.isPrimaryPayer !== undefined) {
+				updatePayload.isPrimaryPayer = updates.isPrimaryPayer;
 			}
 			if (updates.documentProofNumber !== undefined) {
 				updatePayload.documentProofNumber = updates.documentProofNumber;

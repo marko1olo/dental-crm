@@ -4,8 +4,8 @@
  * Scans upcoming orthopedic appointments scheduled in the next 24–48 hours.
  * Cross-references dental lab orders (lab_orders) for each patient.
  * If a lab order is not marked as 'received' or 'completed' (e.g., 'sent', 'in_progress', 'shipped', 'refitting'),
- * generates proactive alert cards for clinic administrators with 1-click actions:
- * [Написать технику в WA] | [Перенести пациента].
+ * generates proactive alert cards for clinic administrators with actions:
+ * [Написать технику] | [Перенести пациента].
  *
  * Implements 3-tier look-ahead cascade:
  * - 48h Look-Ahead (hoursUntil > 24 && <= 48): Gentle reminder to check with lab technician.
@@ -289,7 +289,7 @@ export async function runZtlLookAheadScan(options?: {
 					suggestedActions: [
 						{
 							actionId: "contact_lab_tech",
-							title: "Написать технику в WhatsApp",
+							title: "Написать технику",
 							payload: {
 								labOrderId: order.id,
 								patientId: appt.patientId,

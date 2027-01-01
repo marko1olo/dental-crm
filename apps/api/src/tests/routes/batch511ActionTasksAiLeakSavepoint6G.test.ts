@@ -832,7 +832,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!asstRes.success) return;
 		assert.deepEqual(asstRes.activeAlerts.map((a) => a.id), [alertIds.teamSanpinNoRoles]);
 
-		// Manager sees weekly_retention, NOT patient_reply_opt_out or doctor-only
+		// Manager sees weekly_retention and patient_reply_opt_out (Batch534), NOT doctor-only
 		const mgrRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_TEAM, userId: MGR_TEAM, userRole: "manager", clinicMode: "small_clinic" },
@@ -841,7 +841,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!mgrRes.success) return;
 		const mgrIds = new Set(mgrRes.activeAlerts.map((a) => a.id));
 		assert.equal(mgrIds.has(alertIds.teamWeeklyRetention), true);
-		assert.equal(mgrIds.has(alertIds.teamPatientOptOut), false);
+		assert.equal(mgrIds.has(alertIds.teamPatientOptOut), true);
 		assert.equal(mgrIds.has(alertIds.teamDoctorOk), false);
 
 		// Solo doctor (passing stale clinicMode="small_clinic" to prove DB organizations.clinicMode wins)
@@ -854,12 +854,12 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		const soloIds = new Set(soloRes.activeAlerts.map((a) => a.id));
 		assert.equal(soloIds.has(alertIds.soloDoctorOk), true);
 		assert.equal(soloIds.has(alertIds.soloSanpinNoRoles), true);
-		assert.equal(soloIds.has(alertIds.soloWeeklyRetention), false);
+		assert.equal(soloIds.has(alertIds.soloWeeklyRetention), true);
 		assert.equal(soloIds.has(alertIds.soloForeignRoles), false);
 		assert.equal(soloIds.has(alertIds.soloExpired), false);
-		assert.equal(soloIds.size, 2);
+		assert.equal(soloIds.size, 3);
 
-		// Solo owner also never sees corporate weekly_retention
+		// Solo owner also sees solo weekly_retention (Batch534)
 		const soloOwnerRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_SOLO, userId: DOC_SOLO, userRole: "owner", clinicMode: "small_clinic" },
@@ -868,7 +868,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!soloOwnerRes.success) return;
 		assert.equal(
 			soloOwnerRes.activeAlerts.some((a) => a.id === alertIds.soloWeeklyRetention),
-			false,
+			true,
 		);
 	});
 

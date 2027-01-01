@@ -202,7 +202,11 @@ export async function fetchPatientFamilyData(
 			}
 
 			familyMembersList = relationships.map((r) => {
-				const otherId = r.patientId === patientId ? r.relatedPatientId : r.patientId;
+				const isDirectEdge = r.patientId === patientId;
+				const otherId = isDirectEdge ? r.relatedPatientId : r.patientId;
+				const canViewMemberPdn =
+					isDirectEdge &&
+					Boolean(r.isLegalRepresentative || r.canViewRecords || r.canViewMedicalRecord);
 				const pInfo = relMap.get(otherId);
 				const rawAdminProf = pInfo?.administrativeProfile;
 				const rawCardNum =
@@ -216,9 +220,9 @@ export async function fetchPatientFamilyData(
 					id: otherId,
 					fullName: pInfo?.fullName || "Член семьи",
 					relationshipRu: r.relationshipType || "Родственник",
-					birthDate: pInfo?.birthDate ? String(pInfo.birthDate) : undefined,
-					phone: pInfo?.phone || undefined,
-					cardNumber: cardNum,
+					birthDate: canViewMemberPdn && pInfo?.birthDate ? String(pInfo.birthDate) : undefined,
+					phone: canViewMemberPdn ? pInfo?.phone || undefined : undefined,
+					cardNumber: canViewMemberPdn ? cardNum : undefined,
 					allowSpendFamilyBalance: Boolean(r.canSpendFamilyWallet),
 					allowBooking: true,
 				};

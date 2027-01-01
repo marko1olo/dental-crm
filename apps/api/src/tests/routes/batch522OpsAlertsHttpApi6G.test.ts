@@ -79,6 +79,7 @@ const ALERT_IDS = {
 	soloDocEmr: fixtureUuid(NS, 121),
 	soloSanpinNoRoles: fixtureUuid(NS, 122),
 	soloWeeklyRetention: fixtureUuid(NS, 123),
+	soloCorporateOnly: fixtureUuid(NS, 126),
 	soloForeignRole: fixtureUuid(NS, 124),
 	soloExpired: fixtureUuid(NS, 125),
 	otherOrgAlert: fixtureUuid(NS, 131),
@@ -360,7 +361,19 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					alertDomain: "weekly_retention",
 					dedupeKey: "b522-solo-ret",
 					severity: "info",
-					title: "Чужой маркетинг",
+					title: "Воронка удержания соло",
+					message: "Видна в solo_doctor (Batch534)",
+					payloadJson: { targetRoles: ["doctor"] },
+					status: "active",
+					expiresAt: futureExpiry,
+				},
+				{
+					id: ALERT_IDS.soloCorporateOnly,
+					organizationId: ORG_SOLO,
+					alertDomain: "conversion_drop",
+					dedupeKey: "b522-solo-corp-only",
+					severity: "info",
+					title: "Чужой корпоративный алерт",
 					message: "Скрыт в solo_doctor",
 					payloadJson: {},
 					status: "active",
@@ -459,8 +472,8 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					ALERT_IDS.teamWeeklyRetention,
 				],
 			},
-			{ orgId: ORG_SOLO, userId: DOC_SOLO, role: "doctor", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles] },
-			{ orgId: ORG_SOLO, userId: OWNER_SOLO, role: "owner", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles] },
+			{ orgId: ORG_SOLO, userId: DOC_SOLO, role: "doctor", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles, ALERT_IDS.soloWeeklyRetention] },
+			{ orgId: ORG_SOLO, userId: OWNER_SOLO, role: "owner", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles, ALERT_IDS.soloWeeklyRetention] },
 		] as const;
 
 		for (const row of matrix) {
@@ -558,7 +571,14 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 		);
 		assert.equal(
 			isAlertRowVisibleToPolicy(
-				{ alertDomain: "weekly_retention", payloadJson: {}, expiresAt: futureExpiry },
+				{ alertDomain: "weekly_retention", payloadJson: { targetRoles: ["doctor"] }, expiresAt: futureExpiry },
+				soloAliasPolicy,
+			),
+			true,
+		);
+		assert.equal(
+			isAlertRowVisibleToPolicy(
+				{ alertDomain: "conversion_drop", payloadJson: {}, expiresAt: futureExpiry },
 				soloAliasPolicy,
 			),
 			false,
@@ -665,10 +685,10 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 		});
 		assert.equal(foreignRole.statusCode, 403);
 
-		// Solo owner trying corporate weekly_retention -> 403
+		// Solo owner trying corporate-only conversion_drop -> 403
 		const soloOwnerCorporate = await app.inject({
 			method: "POST",
-			url: `/api/clinical/ops-alerts/${ALERT_IDS.soloWeeklyRetention}/acknowledge`,
+			url: `/api/clinical/ops-alerts/${ALERT_IDS.soloCorporateOnly}/acknowledge`,
 			headers: makeAuthHeaders(ORG_SOLO, OWNER_SOLO, "owner", {
 				"Idempotency-Key": generateUuidV7(),
 			}),

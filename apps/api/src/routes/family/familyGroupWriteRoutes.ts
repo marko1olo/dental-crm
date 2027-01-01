@@ -80,7 +80,6 @@ export async function ensureFamilyMemberSpendAuthorization(
 			.update(patientRelationships)
 			.set({
 				canSpendFamilyWallet: canSpend,
-				isPrimaryPayer: canSpend,
 				...(resolvedRelationship ? { relationshipType: resolvedRelationship } : {}),
 				updatedAt: new Date(),
 			})
@@ -100,7 +99,7 @@ export async function ensureFamilyMemberSpendAuthorization(
 			canViewMedicalRecord: false,
 			canSignConsents: false,
 			canSpendFamilyWallet: canSpend,
-			isPrimaryPayer: canSpend,
+			isPrimaryPayer: false,
 			canViewRecords: false,
 		});
 	}
@@ -205,7 +204,7 @@ export async function batchEnsureFamilyMemberSpendAuthorizations(
 				canViewMedicalRecord: false,
 				canSignConsents: false,
 				canSpendFamilyWallet: entry.canSpend,
-				isPrimaryPayer: entry.canSpend,
+				isPrimaryPayer: false,
 				canViewRecords: false,
 			});
 		}
@@ -217,7 +216,6 @@ export async function batchEnsureFamilyMemberSpendAuthorizations(
 			.update(patientRelationships)
 			.set({
 				canSpendFamilyWallet: u.canSpend,
-				isPrimaryPayer: u.canSpend,
 				...(u.relationshipType ? { relationshipType: u.relationshipType } : {}),
 				updatedAt: now,
 			})
@@ -241,7 +239,6 @@ export async function batchEnsureFamilyMemberSpendAuthorizations(
 				UPDATE patient_relationships AS pr
 				SET
 					can_spend_family_wallet = v.can_spend,
-					is_primary_payer = v.can_spend,
 					relationship_type = COALESCE(v.relationship_type, pr.relationship_type),
 					updated_at = ${now}
 				FROM (VALUES ${valuesSql}) AS v(id, can_spend, relationship_type)
@@ -724,7 +721,8 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			}
 
 			const headId = family.headPatientId || family.primaryPatientId;
-			if (headId) {
+			const isHead = family.headPatientId === patientId || family.primaryPatientId === patientId;
+			if (headId && !isHead) {
 				await tx
 					.update(patientRelationships)
 					.set({
@@ -749,10 +747,27 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 					);
 			}
 
-			const isHead = family.headPatientId === patientId || family.primaryPatientId === patientId;
 			if (isHead) {
-				// При удалении главы семьи автоматически переносим роль главы на следующего
-				// совершеннолетнего члена группы, предотвращая потерю главы и ошибки при последующих операциях.
+				// При удалении главы семьи отзываем его права кошелька/основного плательщика
+				// у всех оставшихся участников группы (не только по self-link headId === patientId!).
+				await tx
+					.update(patientRelationships)
+					.set({
+						canSpendFamilyWallet: false,
+						isPrimaryPayer: false,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(patientRelationships.organizationId, organizationId),
+							or(
+								eq(patientRelationships.patientId, patientId),
+								eq(patientRelationships.relatedPatientId, patientId),
+							),
+						),
+					);
+				// При удалении главы семьи переносим роль главы только на следующего
+				// совершеннолетнего члена группы — несовершеннолетнего не назначаем автоматически.
 				const remainingMembers = await tx
 					.select({
 						id: patients.id,
@@ -765,7 +780,9 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 							eq(patients.familyGroupId, id),
 							eq(patients.organizationId, organizationId),
 						),
-					);
+					)
+					.orderBy(asc(patients.createdAt), asc(patients.id))
+					.limit(200);
 
 				let nextHeadId: string | null = null;
 				if (remainingMembers.length > 0) {
@@ -775,7 +792,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 						isPatientAdultInClinicTz(m.birthDate, tz, now),
 					);
 
-					nextHeadId = adults[0]?.id ?? remainingMembers[0]?.id ?? null;
+					nextHeadId = adults[0]?.id ?? null;
 				}
 
 				await tx

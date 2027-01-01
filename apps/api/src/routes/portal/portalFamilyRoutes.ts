@@ -197,8 +197,12 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 					patientId: auth.patientId,
 					relatedPatientId,
 					relationshipType: body.relationship,
+					isLegalRepresentative: false,
+					canViewMedicalRecord: false,
+					canSignConsents: false,
 					canSpendFamilyWallet: Boolean(body.allowSpendFamilyBalance),
-					canViewRecords: true,
+					isPrimaryPayer: false,
+					canViewRecords: false,
 				});
 			}
 

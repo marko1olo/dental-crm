@@ -17,6 +17,7 @@ import {
 	visitDiaries,
 } from "../../../db/schema.js";
 import { formatDoctorSpecialtyLabelForCda } from "../../egisz/helpers.js";
+import { sanitizeClinicalTextForPatient } from "../portalOdontogramRoutes.js";
 import type { HealthQuestionnaireBody } from "../types.js";
 
 /**
@@ -51,7 +52,35 @@ export async function fetchPatientMedicalRecords(
 			.orderBy(desc(visitDiaries.createdAt));
 
 		const rawPlans = await tx
-			.select()
+			.select({
+				id: treatmentPlans.id,
+				organizationId: treatmentPlans.organizationId,
+				patientId: treatmentPlans.patientId,
+				doctorId: treatmentPlans.doctorId,
+				title: treatmentPlans.title,
+				name: treatmentPlans.name,
+				diagnosisTitle: treatmentPlans.diagnosisTitle,
+				status: treatmentPlans.status,
+				totalPrice: treatmentPlans.totalPrice,
+				totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+				planGroupId: treatmentPlans.planGroupId,
+				groupName: treatmentPlans.groupName,
+				isAlternative: treatmentPlans.isAlternative,
+				alternativeTier: treatmentPlans.alternativeTier,
+				alternativeStatus: treatmentPlans.alternativeStatus,
+				discountMode: treatmentPlans.discountMode,
+				planDiscountPercent: treatmentPlans.planDiscountPercent,
+				planDiscountKopecks: treatmentPlans.planDiscountKopecks,
+				isInstallment: treatmentPlans.isInstallment,
+				installmentMonths: treatmentPlans.installmentMonths,
+				downPaymentKopecks: treatmentPlans.downPaymentKopecks,
+				monthlyPaymentKopecks: treatmentPlans.monthlyPaymentKopecks,
+				priceFreezePolicy: treatmentPlans.priceFreezePolicy,
+				priceFrozenUntil: treatmentPlans.priceFrozenUntil,
+				approvedAt: treatmentPlans.approvedAt,
+				createdAt: treatmentPlans.createdAt,
+				updatedAt: treatmentPlans.updatedAt,
+			})
 			.from(treatmentPlans)
 			.where(
 				and(
@@ -88,26 +117,26 @@ export async function fetchPatientMedicalRecords(
 			const docSpecialty = formattedSpec
 				? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
 				: null;
+			const safeTooth = sanitizeClinicalTextForPatient(v.diagnosisTooth);
+			const safeComplaint = sanitizeClinicalTextForPatient(v.complaint);
+			const safeStatusLocalis = sanitizeClinicalTextForPatient(v.statusLocalis);
+			const safeTreatment = sanitizeClinicalTextForPatient(v.treatmentDescription);
+			const safeContent = sanitizeClinicalTextForPatient(v.content);
 			return {
 				id: v.id,
 				visitId: v.visitId,
 				visitDate: v.createdAt ? v.createdAt.toISOString() : null,
 				doctorName: doc?.fullName?.trim() || "",
 				specialty: docSpecialty,
-				complaint: v.complaint || null,
-				diagnosisDescription: [v.diagnosisIcd10, v.diagnosisTooth ? `(зуб ${v.diagnosisTooth})` : ""]
-					.filter(Boolean)
-					.join(" ") || null,
-				patientRecommendations: v.statusLocalis || v.treatmentDescription || v.content || null,
-				treatmentDescription: v.treatmentDescription || null,
+				complaint: safeComplaint,
+				diagnosisDescription: safeTooth ? `Зуб ${safeTooth}` : null,
+				patientRecommendations: safeStatusLocalis || safeTreatment || safeContent || null,
+				treatmentDescription: safeTreatment,
 			};
 		});
 
 		const plans = rawPlans.map((plan) => {
 			const {
-				curatorNotes: _curatorNotes,
-				curatorFunnelStage: _curatorFunnelStage,
-				curatorNextContactDate: _curatorNextContactDate,
 				doctorId: rawDoctorId,
 				...safePlan
 			} = plan;
@@ -115,27 +144,59 @@ export async function fetchPatientMedicalRecords(
 			const curatingDoctor = planDoctor?.fullName?.trim() || undefined;
 			return serializeBigIntsForFastifyPayload({
 				...safePlan,
+				title: sanitizeClinicalTextForPatient(safePlan.title) ?? "",
+				name: sanitizeClinicalTextForPatient(safePlan.name) ?? "План лечения",
+				diagnosisTitle: sanitizeClinicalTextForPatient(safePlan.diagnosisTitle),
 				doctorId: planDoctor ? rawDoctorId : null,
 				...(curatingDoctor ? { curatingDoctor } : {}),
 			});
 		});
 
 		const rawInvoices = await tx
-			.select()
+			.select({
+				id: patientInvoices.id,
+				organizationId: patientInvoices.organizationId,
+				clinicId: patientInvoices.clinicId,
+				patientId: patientInvoices.patientId,
+				treatmentPlanId: patientInvoices.treatmentPlanId,
+				visitId: patientInvoices.visitId,
+				totalPriceKopecks: patientInvoices.totalPriceKopecks,
+				status: patientInvoices.status,
+				issuedAt: patientInvoices.issuedAt,
+				paidAt: patientInvoices.paidAt,
+				createdAt: patientInvoices.createdAt,
+				updatedAt: patientInvoices.updatedAt,
+			})
 			.from(patientInvoices)
 			.where(
 				and(
 					eq(patientInvoices.patientId, patientId),
 					eq(patientInvoices.organizationId, organizationId),
 				),
-			);
+			)
+			.orderBy(desc(patientInvoices.createdAt))
+			.limit(500);
 
 		const invoices = rawInvoices.map((invoice) =>
 			serializeBigIntsForFastifyPayload(invoice),
 		);
 
-		const documents = await tx
-			.select()
+		const rawDocuments = await tx
+			.select({
+				id: generatedDocuments.id,
+				organizationId: generatedDocuments.organizationId,
+				patientId: generatedDocuments.patientId,
+				visitId: generatedDocuments.visitId,
+				kind: generatedDocuments.kind,
+				status: generatedDocuments.status,
+				title: generatedDocuments.title,
+				totalAmountKopecks: generatedDocuments.totalAmountKopecks,
+				taxYear: generatedDocuments.taxYear,
+				payloadJson: generatedDocuments.payloadJson,
+				issuedAt: generatedDocuments.issuedAt,
+				voidedAt: generatedDocuments.voidedAt,
+				createdAt: generatedDocuments.createdAt,
+			})
 			.from(generatedDocuments)
 			.where(
 				and(
@@ -144,6 +205,22 @@ export async function fetchPatientMedicalRecords(
 					eq(generatedDocuments.status, "issued"),
 				),
 			);
+
+		const documents = rawDocuments.map((doc) => ({
+			id: doc.id,
+			organizationId: doc.organizationId,
+			patientId: doc.patientId,
+			visitId: doc.visitId,
+			kind: doc.kind,
+			status: doc.status,
+			title: sanitizeClinicalTextForPatient(doc.title) ?? "Медицинский документ",
+			totalAmountKopecks: doc.totalAmountKopecks,
+			taxYear: doc.taxYear,
+			payloadJson: doc.kind === "prescription_medication_order" ? doc.payloadJson : null,
+			issuedAt: doc.issuedAt,
+			voidedAt: doc.voidedAt,
+			createdAt: doc.createdAt,
+		}));
 
 		const scans = await tx
 			.select({

@@ -115,8 +115,8 @@ export interface SanpinAndInventoryAuditDigest {
 }
 
 export const PACKAGING_TYPE_RU_MAP: Readonly<Record<string, string>> = {
-	kraft_heat_sealed: "Крафт-пакет (термосварка, норма 50 сут)",
-	kraft_self_adhesive: "Крафт-пакет (самоклеящийся, норма 30 сут)",
+	kraft_heat_sealed: "Стерильная упаковка (термосварка, норма 50 сут)",
+	kraft_self_adhesive: "Стерильная упаковка (самоклеящаяся, норма 30 сут)",
 	laminated_heat_sealed: "Ламинированный пакет комбинированный (180 сут)",
 	metal_cassette: "Металлическая кассета с фильтром (30 сут)",
 	bix_filter: "Стерилизационная коробка (бикс) с фильтром (20 сут)",

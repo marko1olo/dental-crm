@@ -457,22 +457,67 @@ export function registerOpsQueuesRoutes(app: FastifyInstance): void {
 				updatedId = row?.id ?? null;
 				newStatus = "pending";
 			} else if (domain === "fiscal") {
-				const [row] = await tx
-					.update(fiscalReceiptQueue)
-					.set({
-						status: "pending_print",
-						retryCount: 0,
-						lastError: null,
-						updatedAt: now,
+				const [existingReceipt] = await tx
+					.select({
+						id: fiscalReceiptQueue.id,
+						status: fiscalReceiptQueue.status,
 					})
+					.from(fiscalReceiptQueue)
 					.where(
 						and(
 							eq(fiscalReceiptQueue.id, id),
 							eq(fiscalReceiptQueue.organizationId, organizationId),
 						),
 					)
-					.returning({ id: fiscalReceiptQueue.id });
-				if (row?.id) {
+					.for("update")
+					.limit(1);
+				if (existingReceipt) {
+					if (existingReceipt.status === "printed") {
+						reply.code(409);
+						return {
+							error: "FiscalReceiptAlreadyPrinted",
+							message:
+								"Кассовый чек уже напечатан на ККТ и не подлежит повторной отправке.",
+						};
+					}
+					if (existingReceipt.status === "printing") {
+						reply.code(409);
+						return {
+							error: "FiscalReceiptPrintingInProgress",
+							message:
+								"Кассовый чек уже печатается на ККТ. Дождитесь завершения операции, чтобы исключить двойной чек.",
+						};
+					}
+					const [row] = await tx
+						.update(fiscalReceiptQueue)
+						.set({
+							status: "pending_print",
+							retryCount: 0,
+							lastError: null,
+							updatedAt: now,
+						})
+						.where(
+							and(
+								eq(fiscalReceiptQueue.id, id),
+								eq(fiscalReceiptQueue.organizationId, organizationId),
+								inArray(fiscalReceiptQueue.status, [
+									"pending_print",
+									"hardware_offline",
+									"offline_pending",
+									"failed",
+									"dead_letter",
+								]),
+							),
+						)
+						.returning({ id: fiscalReceiptQueue.id });
+					if (!row?.id) {
+						reply.code(409);
+						return {
+							error: "FiscalReceiptStateConflict",
+							message:
+								"Статус кассового чека не позволяет повторить отправку без проверки на ККТ.",
+						};
+					}
 					updatedId = row.id;
 					newStatus = "pending_print";
 				} else {

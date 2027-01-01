@@ -70,8 +70,17 @@ export function evaluateKraftPackShelfLife(
 
 	const packagingTypeRu =
 		PACKAGING_TYPE_RU_MAP[pkgStr] ??
-		packagingMeta.label ??
-		"Крафт-пакет";
+		(isSterilizationPackagingType(pkgStr)
+			? packagingMeta.label.replace(/крафт-пакет/gi, "Стерильная упаковка")
+			: "Стерильная упаковка");
+	const maxShelfLifeDays =
+		pkgStr === "bix_filter"
+			? 20
+			: rawPackagingType === "kraft_self_adhesive" || rawPackagingType === "metal_cassette"
+				? 30
+				: rawPackagingType === "laminated_heat_sealed"
+					? 180
+					: 50;
 
 	// According to SanPiN 3.3686-21:
 	// - unpacked instrument: 0 days (valid strictly within current shift, expires if elapsedDays >= 1)
@@ -108,8 +117,8 @@ export function evaluateKraftPackShelfLife(
 	const message = isExpired
 		? isUnpacked
 			? `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
-			: `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности партии${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
-		: `ВНИМАНИЕ САНПИН 3.3686-21: Срок годности партии${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток.`;
+			: `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности партии${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${maxShelfLifeDays} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
+		: `ВНИМАНИЕ САНПИН 3.3686-21: Срок годности партии${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${maxShelfLifeDays} суток.`;
 
 	return {
 		id: `sanpin_alert_${record.id}`,
@@ -144,8 +153,8 @@ export function evaluateKraftPackShelfLife(
 				reason: isExpired
 					? isUnpacked
 						? `Превышение допустимого срока для неупакованного инструмента (норматив 0 суток — только текущая смена по СанПиН 3.3686-21)`
-						: `Превышение допустимого срока хранения (${elapsedDays} сут. при нормативе ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток по СанПиН 3.3686-21)`
-					: `Приближение к предельному сроку хранения (осталось ${remainingDays} сут. до ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток)`,
+						: `Превышение допустимого срока хранения (${elapsedDays} сут. при нормативе ${maxShelfLifeDays} суток по СанПиН 3.3686-21)`
+					: `Приближение к предельному сроку хранения (осталось ${remainingDays} сут. до ${maxShelfLifeDays} суток)`,
 			},
 		},
 	};

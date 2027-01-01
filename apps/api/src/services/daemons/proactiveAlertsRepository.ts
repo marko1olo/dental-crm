@@ -1,6 +1,8 @@
+import { formatKopecksToRub } from "@dental/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
+	organizations,
 	proactiveClinicalAlerts,
 	type ProactiveClinicalAlertRow,
 	type ProactiveClinicalAlertSeverity,
@@ -139,8 +141,59 @@ export async function upsertProactiveClinicalAlerts(
 	});
 }
 
+function hasNonEmptyTargetRoles(payload: Record<string, unknown>): boolean {
+	const raw = payload.targetRoles;
+	return Array.isArray(raw) && raw.some((entry) => typeof entry === "string" && entry.trim().length > 0);
+}
+
+/**
+ * Resolves explicit default `payloadJson.targetRoles` for daemon-persisted alerts
+ * aligned with `ROLE_ALLOWED_ALERT_DOMAINS` and `solo_doctor` (`["doctor"]`).
+ */
+export function resolveDefaultAlertTargetRoles(
+	domain: ProactiveAlertDomain,
+	clinicMode: string | null | undefined,
+): readonly string[] {
+	if (clinicMode === "solo_doctor") {
+		return ["doctor"];
+	}
+	switch (domain) {
+		case "ztl_lookahead":
+			return [
+				"doctor",
+				"head_doctor",
+				"senior_admin",
+				"administrator",
+				"registrar",
+				"assistant",
+				"senior_nurse",
+				"dental_technician",
+				"curator",
+				"manager",
+				"admin",
+			];
+		case "emr_savior":
+			// 323-ФЗ ст. 13: черновики дневника приёма видны только врачам и главврачу.
+			return ["doctor", "head_doctor"];
+		case "sanpin_inventory":
+			return [
+				"senior_nurse",
+				"assistant",
+				"senior_admin",
+				"head_doctor",
+				"manager",
+				"owner",
+			];
+		case "weekly_retention":
+			return ["manager", "marketer", "owner"];
+		default:
+			return ["owner"];
+	}
+}
+
 async function persistGroupedItems(
 	items: readonly ProactiveAlertUpsertItem[],
+	defaultDomain?: ProactiveAlertDomain,
 ): Promise<number> {
 	const byOrg = new Map<string, ProactiveAlertUpsertItem[]>();
 	for (const item of items) {
@@ -150,9 +203,43 @@ async function persistGroupedItems(
 		else byOrg.set(item.organizationId, [item]);
 	}
 
+	const now = new Date();
 	let total = 0;
 	for (const [orgId, orgItems] of byOrg.entries()) {
-		total += await upsertProactiveClinicalAlerts(orgId, orgItems);
+		total += await withTenantWriteCtx(orgId, async (tx) => {
+			let orgClinicMode: string | null = null;
+			const needsModeLookup = orgItems.some((item) => !hasNonEmptyTargetRoles(item.payloadJson));
+			if (needsModeLookup) {
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				orgClinicMode = orgRow?.clinicMode ?? null;
+			}
+			let written = 0;
+			for (const item of orgItems) {
+				if (item.organizationId !== orgId) continue;
+				const payloadJson = hasNonEmptyTargetRoles(item.payloadJson)
+					? item.payloadJson
+					: {
+							...item.payloadJson,
+							targetRoles: [
+								...resolveDefaultAlertTargetRoles(
+									defaultDomain ?? item.alertDomain,
+									orgClinicMode,
+								),
+							],
+						};
+				const ok = await upsertProactiveClinicalAlertInTx(
+					tx,
+					{ ...item, payloadJson },
+					{ now },
+				);
+				if (ok) written += 1;
+			}
+			return written;
+		});
 	}
 	return total;
 }
@@ -172,6 +259,7 @@ export async function persistZtlAlerts(
 			message: a.message,
 			payloadJson: { ...a },
 		})),
+		"ztl_lookahead",
 	);
 }
 
@@ -187,9 +275,10 @@ export async function persistEmrAlerts(
 			visitId: a.visitId,
 			severity: "warning",
 			title: `Незаполненный дневник приёма (${a.patientFullName})`,
-			message: a.renderedDiaryText.slice(0, 1000),
+			message: "Не заполнен дневник приёма — откройте медкарту, проверьте и подпишите запись.",
 			payloadJson: { ...a },
 		})),
+		"emr_savior",
 	);
 }
 
@@ -206,9 +295,10 @@ export async function persistSanpinDigests(
 					? "critical"
 					: "info",
 			title: `СанПиН и расходники (${d.scanDate})`,
-			message: `Истекшие крафт-пакеты: ${d.summary.expiredPacksCount}, расхождения актов: ${d.summary.discrepantSurgicalActsCount}`,
+			message: `Истекшие стерильные упаковки: ${d.summary.expiredPacksCount}, расхождения актов: ${d.summary.discrepantSurgicalActsCount}`,
 			payloadJson: { ...d },
 		})),
+		"sanpin_inventory",
 	);
 }
 
@@ -216,15 +306,21 @@ export async function persistRetentionSummaries(
 	summaries: readonly WeeklyRetentionSummary[],
 ): Promise<number> {
 	const count = await persistGroupedItems(
-		summaries.map((s) => ({
-			organizationId: s.organizationId,
-			alertDomain: "weekly_retention",
-			dedupeKey: `${s.organizationId}:${s.scanDate}`,
-			severity: s.totalAbandonedPatientsCount > 0 ? "warning" : "info",
-			title: `Воронка удержания (${s.scanDate})`,
-			message: `Незавершённых пациентов: ${s.totalAbandonedPatientsCount}, потенциал: ${s.totalEstimatedLostRevenueRub} ₽`,
-			payloadJson: { ...s },
-		})),
+		summaries.map((s) => {
+			const lostKopecks = Number.isFinite(s.totalEstimatedLostRevenueKopecks)
+				? BigInt(Math.trunc(s.totalEstimatedLostRevenueKopecks))
+				: 0n;
+			return {
+				organizationId: s.organizationId,
+				alertDomain: "weekly_retention",
+				dedupeKey: `${s.organizationId}:${s.scanDate}`,
+				severity: s.totalAbandonedPatientsCount > 0 ? "warning" : "info",
+				title: `Воронка удержания (${s.scanDate})`,
+				message: `Незавершённых пациентов: ${s.totalAbandonedPatientsCount}, потенциал: ${formatKopecksToRub(lostKopecks)}`,
+				payloadJson: { ...s },
+			};
+		}),
+		"weekly_retention",
 	);
 
 	// Постановка задач дожима в персистентную очередь PG18 system_background_jobs (без RAM-кэша)
@@ -289,6 +385,7 @@ export const SOLO_ALLOWED_ALERT_DOMAINS: readonly string[] = [
 	"patient_reply_opt_out",
 	"patient_reply_opt_out_review",
 	"duplicate_payment_conflict",
+	"weekly_retention",
 ];
 
 export const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string[]>> = {
@@ -384,6 +481,11 @@ export const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string
 		"emr_savior",
 		"ztl_lookahead",
 		"sanpin_inventory",
+		"patient_reply_urgent_pain",
+		"patient_reply_complaint",
+		"patient_reply_followup",
+		"patient_reply_opt_out",
+		"patient_reply_opt_out_review",
 		"duplicate_payment_conflict",
 		"refund_spike",
 		"no_show_spike",
@@ -473,6 +575,13 @@ export function resolveAlertVisibilityPolicy(
 	return { allowedDomains, matchRoles: Array.from(roleSet) };
 }
 
+function canPolicyReadEmrDiaryText(visibility: AlertVisibilityPolicy): boolean {
+	return visibility.matchRoles.some((roleName) => {
+		const lower = roleName.trim().toLowerCase();
+		return lower === "doctor" || lower === "head_doctor" || lower === "owner";
+	});
+}
+
 export function buildAlertVisibilitySqlConditions(
 	visibility: AlertVisibilityPolicy | null,
 ): { readonly empty: true } | { readonly empty: false; readonly conditions: SQL[] } {
@@ -486,12 +595,19 @@ export function buildAlertVisibilitySqlConditions(
 		visibility.matchRoles.map((roleName) => sql`${roleName}`),
 		sql`, `,
 	);
+	const conditions: SQL[] = [
+		inArray(proactiveClinicalAlerts.alertDomain, [...visibility.allowedDomains]),
+		sql`CASE WHEN jsonb_typeof(${proactiveClinicalAlerts.payloadJson}->'targetRoles') = 'array' AND jsonb_array_length(${proactiveClinicalAlerts.payloadJson}->'targetRoles') > 0 THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${proactiveClinicalAlerts.payloadJson}->'targetRoles') AS target_role WHERE lower(target_role) IN (${roleSqlValues})) ELSE true END`,
+	];
+	if (!canPolicyReadEmrDiaryText(visibility)) {
+		// 323-ФЗ ст. 13: черновики дневника врача (renderedDiaryText) недоступны неклиническим ролям.
+		conditions.push(
+			sql`NOT (${proactiveClinicalAlerts.alertDomain} = 'emr_savior' AND ${proactiveClinicalAlerts.payloadJson} ? 'renderedDiaryText')`,
+		);
+	}
 	return {
 		empty: false,
-		conditions: [
-			inArray(proactiveClinicalAlerts.alertDomain, [...visibility.allowedDomains]),
-			sql`CASE WHEN jsonb_typeof(${proactiveClinicalAlerts.payloadJson}->'targetRoles') = 'array' AND jsonb_array_length(${proactiveClinicalAlerts.payloadJson}->'targetRoles') > 0 THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${proactiveClinicalAlerts.payloadJson}->'targetRoles') AS target_role WHERE lower(target_role) IN (${roleSqlValues})) ELSE true END`,
-		],
+		conditions,
 	};
 }
 
@@ -515,6 +631,13 @@ export function isAlertRowVisibleToPolicy(
 		return false;
 	}
 	if (!visibility.allowedDomains.includes(row.alertDomain)) {
+		return false;
+	}
+	if (
+		row.alertDomain === "emr_savior" &&
+		"renderedDiaryText" in row.payloadJson &&
+		!canPolicyReadEmrDiaryText(visibility)
+	) {
 		return false;
 	}
 	const rawTargetRoles = row.payloadJson.targetRoles;

@@ -49,7 +49,7 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
-const NS = "batch527OpsQueueAndSbp500";
+const NS = `batch527OpsQueueAndSbp500_${Date.now()}`;
 const ORG_A = fixtureUuid(NS, 1);
 const ORG_B = fixtureUuid(NS, 2);
 const CLINIC_A = fixtureUuid(NS, 3);
@@ -93,10 +93,13 @@ describe("Batch527: opsQueuesRoutes Saga Guard & SBP Webhook visits.clinicId Fix
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withFixtureTenant(ORG_A, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_A,
-				name: "B527 Clinic A",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A,
+					name: "B527 Clinic A",
+				})
+				.onConflictDoNothing({ target: organizations.id });
 			await tx.insert(clinics).values([
 				{ id: CLINIC_A, organizationId: ORG_A, name: "Основной филиал B527", timezone: "Europe/Moscow" },
 				{ id: CLINIC_A_BRANCH, organizationId: ORG_A, name: "Второй филиал B527", timezone: "Europe/Samara" },

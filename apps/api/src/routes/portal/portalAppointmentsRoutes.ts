@@ -1107,9 +1107,13 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 
 			const startDate = new Date(startsAtStr);
 			const endsAtStr = parsedBody.data.endsAt?.trim() ?? "";
-			const endDate = endsAtStr ? new Date(endsAtStr) : new Date(startDate.getTime() + 30 * 60 * 1000);
+			const explicitEndDate = endsAtStr ? new Date(endsAtStr) : null;
 
-			if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+			if (
+				Number.isNaN(startDate.getTime()) ||
+				(explicitEndDate !== null &&
+					(Number.isNaN(explicitEndDate.getTime()) || explicitEndDate <= startDate))
+			) {
 				reply.status(400);
 				return {
 					error: "InvalidAppointmentTime",
@@ -1125,13 +1129,15 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				};
 			}
 
-			const durationMs = endDate.getTime() - startDate.getTime();
-			if (durationMs < 15 * 60 * 1000 || durationMs > 8 * 60 * 60 * 1000) {
-				reply.status(400);
-				return {
-					error: "InvalidAppointmentTime",
-					message: "Длительность приёма должна составлять от 15 минут до 8 часов.",
-				};
+			if (explicitEndDate !== null) {
+				const explicitDurationMs = explicitEndDate.getTime() - startDate.getTime();
+				if (explicitDurationMs < 15 * 60 * 1000 || explicitDurationMs > 8 * 60 * 60 * 1000) {
+					reply.status(400);
+					return {
+						error: "InvalidAppointmentTime",
+						message: "Длительность приёма должна составлять от 15 минут до 8 часов.",
+					};
+				}
 			}
 
 			const rescheduleReason =
@@ -1160,6 +1166,13 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						message: "Запись на приём не найдена.",
 					};
 				}
+
+				const rawExistingDurationMs = appRow.endsAt.getTime() - appRow.startsAt.getTime();
+				const preservedDurationMs =
+					Number.isFinite(rawExistingDurationMs) && rawExistingDurationMs > 0
+						? Math.min(8 * 60 * 60 * 1000, Math.max(15 * 60 * 1000, rawExistingDurationMs))
+						: 30 * 60 * 1000;
+				const endDate = explicitEndDate ?? new Date(startDate.getTime() + preservedDurationMs);
 
 				const [orgScheduleRow] = await tx
 					.select({ clinicSchedule: organizations.clinicSchedule })
@@ -1261,7 +1274,12 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 
 				// 3b. Lock Appointment row FOR UPDATE and re-verify status & window
 				const [lockedAppRow] = await tx
-					.select({ id: appointments.id, status: appointments.status, startsAt: appointments.startsAt })
+					.select({
+						id: appointments.id,
+						status: appointments.status,
+						startsAt: appointments.startsAt,
+						endsAt: appointments.endsAt,
+					})
 					.from(appointments)
 					.where(
 						and(
@@ -1273,6 +1291,18 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					.orderBy(asc(appointments.id))
 					.limit(1)
 					.for("update");
+				if (
+					lockedAppRow &&
+					explicitEndDate === null &&
+					(lockedAppRow.startsAt.getTime() !== appRow.startsAt.getTime() ||
+						lockedAppRow.endsAt.getTime() !== appRow.endsAt.getTime())
+				) {
+					reply.status(409);
+					return {
+						error: "AppointmentModifiedConcurrently",
+						message: "Параметры записи только что изменились. Обновите страницу и повторите перенос.",
+					};
+				}
 				const lockedRescheduleRejection = lockedAppRow
 					? checkPortalAppointmentMutable({
 							status: lockedAppRow.status,
