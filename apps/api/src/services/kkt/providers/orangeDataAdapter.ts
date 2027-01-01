@@ -67,6 +67,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
 export interface OrangeDataAdapterConfig {
+	readonly organizationId?: string | undefined;
 	readonly companyInn: string;
 	readonly clientCertPem: string;
 	readonly clientKeyPem: string;
@@ -644,6 +645,11 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 		};
 	}
 
+	private tenantCircuitKey(suffix: "status" | "probe"): string {
+		const tenantKey = this.config.organizationId?.trim() || this.config.companyInn.trim();
+		return `cloud_kkt:${tenantKey}:orange_data:${suffix}`;
+	}
+
 	async getReceiptStatus(
 		providerReceiptId: string,
 		companyInnOverride?: string,
@@ -651,7 +657,7 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 		const inn = (companyInnOverride?.trim() || this.config.companyInn.trim());
 		const docId = providerReceiptId.trim();
 		const res = await this.sendMtls({
-			circuitKey: "cloud_kkt:orange_data:status",
+			circuitKey: this.tenantCircuitKey("status"),
 			method: "GET",
 			path: `/api/v2/documents/${encodeURIComponent(inn)}/status/${encodeURIComponent(docId)}`,
 		});
@@ -761,7 +767,7 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 		}
 		try {
 			const res = await this.sendMtls({
-				circuitKey: "cloud_kkt:orange_data:probe",
+				circuitKey: this.tenantCircuitKey("probe"),
 				method: "GET",
 				path: `/api/v2/documents/${encodeURIComponent(this.config.companyInn.trim())}/status/health-probe-nonexistent`,
 			});

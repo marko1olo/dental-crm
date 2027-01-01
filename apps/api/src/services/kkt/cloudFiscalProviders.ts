@@ -15,7 +15,6 @@ import {
 	type FiscalProviderId,
 	type FiscalTransportMode,
 	type FiscalTransportRouteDecision,
-	kopecksToRubles,
 } from "@dental/shared";
 import { createApiLogger } from "../../observability/index.js";
 import type { Ffd12ReceiptPayload } from "./FiscalReceiptFactory.js";
@@ -25,7 +24,9 @@ import {
 	CloudKktGatewayError,
 	type CloudKktProviderCode,
 	fromFfd12ReceiptPayloadToCloudInput,
+	isPlainRecord,
 	KomtetKassaAdapter,
+	kopecksToJsonRubleNumber,
 	LifePayAdapter,
 	ModulKassaAdapter,
 	OfdRuFermaAdapter,
@@ -190,29 +191,108 @@ function mapTag1199ToCloudTax(tag1199: number): string {
 	}
 }
 
+function kopecksNumberToJsonRubleNumber(kopecks: number): number {
+	if (!Number.isFinite(kopecks) || !Number.isSafeInteger(kopecks)) {
+		throw new RangeError(`Ожидалось целое число копеек, получено: ${String(kopecks)}`);
+	}
+	return kopecksToJsonRubleNumber(BigInt(kopecks));
+}
+
+function mapTag1054ToAtolOnlineV5Operation(
+	tag1054: number,
+): "sell" | "sell_refund" | "buy" | "buy_refund" {
+	// Official ATOL Online v5 API operation path segments (https://atol.online/):
+	// sell | sell_refund | buy | buy_refund
+	switch (tag1054) {
+		case 1:
+			return "sell";
+		case 2:
+			return "sell_refund";
+		case 3:
+			return "buy";
+		case 4:
+			return "buy_refund";
+		default:
+			throw new RangeError(`Неизвестный тип операции (тег 1054) для ATOL Online v5: ${String(tag1054)}`);
+	}
+}
+
+function mapTag1054ToKkmServerTypeCheck(tag1054: number): 0 | 1 | 10 | 11 {
+	// Official kkmserver.ru RegisterCheck TypeCheck codes (https://kkmserver.ru/):
+	// 0=продажа/приход, 1=возврат продажи/прихода, 10=покупка/расход, 11=возврат покупки/расхода
+	switch (tag1054) {
+		case 1:
+			return 0;
+		case 2:
+			return 1;
+		case 3:
+			return 10;
+		case 4:
+			return 11;
+		default:
+			throw new RangeError(`Неизвестный тип операции (тег 1054) для kkmserver: ${String(tag1054)}`);
+	}
+}
+
+function mapTag1214ToAtolOnlineV5PaymentMethod(
+	tag1214: number,
+):
+	| "full_prepayment"
+	| "prepayment"
+	| "advance"
+	| "full_payment"
+	| "partial_payment"
+	| "credit"
+	| "credit_payment" {
+	// Official ATOL Online v5 payment_method enum (https://atol.online/):
+	// full_prepayment | prepayment | advance | full_payment | partial_payment | credit | credit_payment
+	switch (tag1214) {
+		case 1:
+			return "full_prepayment";
+		case 2:
+			return "prepayment";
+		case 3:
+			return "advance";
+		case 4:
+			return "full_payment";
+		case 5:
+			return "partial_payment";
+		case 6:
+			return "credit";
+		case 7:
+			return "credit_payment";
+		default:
+			throw new RangeError(`Неизвестный признак способа расчёта (тег 1214) для ATOL Online v5: ${String(tag1214)}`);
+	}
+}
+
 function buildUnifiedPaymentsArray(
 	receipt: Ffd12ReceiptPayload,
 ): Array<{ type: number; sum: number }> {
+	// Official ATOL Online v5 payments[].type enum (https://atol.online/):
+	// 0=cash, 1=electronic, 2=prepaid/advance offset, 3=credit/postpayment, 4=other/counter provision
 	const out: Array<{ type: number; sum: number }> = [];
 	if (receipt.payments.cashKopecks > 0) {
-		out.push({ type: 0, sum: kopecksToRubles(receipt.payments.cashKopecks) });
+		out.push({ type: 0, sum: kopecksNumberToJsonRubleNumber(receipt.payments.cashKopecks) });
 	}
 	const nonCash =
 		receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks;
 	if (nonCash > 0) {
-		out.push({ type: 1, sum: kopecksToRubles(nonCash) });
+		out.push({ type: 1, sum: kopecksNumberToJsonRubleNumber(nonCash) });
 	}
 	if (receipt.payments.prepaidKopecks > 0) {
-		out.push({ type: 2, sum: kopecksToRubles(receipt.payments.prepaidKopecks) });
+		out.push({ type: 2, sum: kopecksNumberToJsonRubleNumber(receipt.payments.prepaidKopecks) });
+	}
+	const creditKop = receipt.payments.creditKopecks ?? 0;
+	if (creditKop > 0) {
+		out.push({ type: 3, sum: kopecksNumberToJsonRubleNumber(creditKop) });
 	}
 	if (out.length === 0 && receipt.totalKopecks > 0) {
-		out.push({ type: 1, sum: kopecksToRubles(receipt.totalKopecks) });
+		throw new RangeError(
+			"Не передан ни один вид оплаты (наличные, карта/СБП, аванс или кредит) при ненулевой сумме чека.",
+		);
 	}
 	return out;
-}
-
-function isPlainRecord(val: unknown): val is Record<string, unknown> {
-	return Boolean(val) && typeof val === "object" && !Array.isArray(val);
 }
 
 async function fetchJsonWithTimeout(
@@ -264,30 +344,40 @@ export async function dispatchCloudOrMiddlewareReceipt(
 		...(cfg.authToken ? { Token: cfg.authToken, Authorization: `Bearer ${cfg.authToken}` } : {}),
 	};
 
-	const opSlug = receipt.tag1054_operationType === 2 ? "sell_refund" : "sell";
-	const itemsMapped = receipt.items.map((it) => ({
-		name: it.tag1030_subjectName,
-		price: kopecksToRubles(it.priceKopecks),
-		quantity: it.quantity,
-		sum: kopecksToRubles(it.amountKopecks),
-		payment_method: it.tag1214_paymentMethod === 3 ? "advance" : "full_payment",
-		payment_object: it.tag1212_paymentSubject,
-		vat: { type: mapTag1199ToCloudTax(it.tag1199_vatRate) },
-		...(it.tag2000_markingPayload
-			? {
-					mark_code: {
-						gs1m: Buffer.from(
-							it.tag2000_markingPayload.tag1163_markingCode,
-							"utf8",
-						).toString("base64"),
-					},
-				}
-			: {}),
-	}));
-
 	try {
 		if (cfg.provider === "atol_online_v5") {
-			const groupCode = encodeURIComponent(cfg.groupCode || "default");
+			const rawGroupCode = cfg.groupCode?.trim() ?? "";
+			if (!rawGroupCode) {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: nowIso,
+					errorCode: "ATOL_ONLINE_MISSING_GROUP_CODE",
+					errorMessage:
+						"Не указан код группы ККТ (groupCode) для ATOL Online v5 — заполните его в настройках онлайн-кассы.",
+				};
+			}
+			const opSlug = mapTag1054ToAtolOnlineV5Operation(receipt.tag1054_operationType);
+			const itemsMapped = receipt.items.map((it) => ({
+				name: it.tag1030_subjectName,
+				price: kopecksNumberToJsonRubleNumber(it.priceKopecks),
+				quantity: it.quantity,
+				sum: kopecksNumberToJsonRubleNumber(it.amountKopecks),
+				payment_method: mapTag1214ToAtolOnlineV5PaymentMethod(it.tag1214_paymentMethod),
+				payment_object: it.tag1212_paymentSubject,
+				vat: { type: mapTag1199ToCloudTax(it.tag1199_vatRate) },
+				...(it.tag2000_markingPayload
+					? {
+							mark_code: {
+								gs1m: Buffer.from(
+									it.tag2000_markingPayload.tag1163_markingCode,
+									"utf8",
+								).toString("base64"),
+							},
+						}
+					: {}),
+			}));
+			const groupCode = encodeURIComponent(rawGroupCode);
 			// 1. Check existing report first by deterministic externalRequestId (no duplicates on retry)
 			let existingCheck: {
 				ok: boolean;
@@ -386,7 +476,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 						},
 						items: itemsMapped,
 						payments: buildUnifiedPaymentsArray(receipt),
-						total: kopecksToRubles(receipt.totalKopecks),
+						total: kopecksNumberToJsonRubleNumber(receipt.totalKopecks),
 					},
 				};
 				const postRes = await fetchJsonWithTimeout(
@@ -444,28 +534,31 @@ export async function dispatchCloudOrMiddlewareReceipt(
 		}
 
 		if (cfg.provider === "kkm_server") {
+			const typeCheck = mapTag1054ToKkmServerTypeCheck(receipt.tag1054_operationType);
+			const creditKop = receipt.payments.creditKopecks ?? 0;
 			const kkmReq = {
 				Command: "RegisterCheck",
 				IdCommand: cfg.externalRequestId,
 				IsFiscalCheck: true,
-				TypeCheck: receipt.tag1054_operationType === 2 ? 1 : 0,
+				TypeCheck: typeCheck,
 				NotPrint: false,
 				CheckStrings: receipt.items.map((it) => ({
 					Register: {
 						Name: it.tag1030_subjectName,
 						Quantity: it.quantity,
-						Price: kopecksToRubles(it.priceKopecks),
-						Amount: kopecksToRubles(it.amountKopecks),
+						Price: kopecksNumberToJsonRubleNumber(it.priceKopecks),
+						Amount: kopecksNumberToJsonRubleNumber(it.amountKopecks),
 						Tax: mapTag1199ToKkmServerTax(it.tag1199_vatRate),
 						SignMethodCalculation: it.tag1214_paymentMethod,
 						SignCalculationObject: it.tag1212_paymentSubject,
 					},
 				})),
-				Cash: kopecksToRubles(receipt.payments.cashKopecks),
-				ElectronicPayment: kopecksToRubles(
+				Cash: kopecksNumberToJsonRubleNumber(receipt.payments.cashKopecks),
+				ElectronicPayment: kopecksNumberToJsonRubleNumber(
 					receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks,
 				),
-				AdvancePayment: kopecksToRubles(receipt.payments.prepaidKopecks),
+				AdvancePayment: kopecksNumberToJsonRubleNumber(receipt.payments.prepaidKopecks),
+				...(creditKop > 0 ? { Credit: kopecksNumberToJsonRubleNumber(creditKop) } : {}),
 			};
 			const res = await fetchJsonWithTimeout(
 				`${base}/Execute`,
@@ -485,16 +578,38 @@ export async function dispatchCloudOrMiddlewareReceipt(
 							: `KkmServer HTTP ${res.status}`,
 				};
 			}
-			const fd =
-				res.data.CheckNumber ?? res.data.FiscalDocumentNumber ?? res.data.NumDoc;
-			const fpd = res.data.FiscalSign ?? res.data.FPD;
-			const fn = res.data.FNNumber ?? res.data.FnSerial ?? "";
+			const fdRaw =
+				res.data.FiscalDocumentNumber ?? res.data.CheckNumber ?? res.data.NumDoc;
+			const fpdRaw = res.data.FiscalSign ?? res.data.FPD;
+			const fnRaw = res.data.FNNumber ?? res.data.FnSerial;
+			const fiscalDocumentNumber =
+				fdRaw !== undefined && fdRaw !== null && String(fdRaw).trim().length > 0
+					? String(fdRaw).trim()
+					: "";
+			const fiscalSign =
+				fpdRaw !== undefined && fpdRaw !== null && String(fpdRaw).trim().length > 0
+					? String(fpdRaw).trim()
+					: "";
+			const fnSerial =
+				fnRaw !== undefined && fnRaw !== null && String(fnRaw).trim().length > 0
+					? String(fnRaw).trim()
+					: "";
+			if (!fnSerial || !fiscalDocumentNumber || !fiscalSign) {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: nowIso,
+					errorCode: "KKMSERVER_MISSING_FISCAL_PARAMS",
+					errorMessage:
+						"KkmServer не вернул полный набор фискальных реквизитов (ФН, ФД, ФПД). Чек оставлен в очереди.",
+				};
+			}
 			return {
 				success: true,
 				status: "printed",
-				fnSerial: String(fn),
-				fiscalDocumentNumber: fd !== undefined ? String(fd) : undefined,
-				fiscalSign: fpd !== undefined ? String(fpd) : undefined,
+				fnSerial,
+				fiscalDocumentNumber,
+				fiscalSign,
 				receiptIssuedAt: nowIso,
 			};
 		}
@@ -621,6 +736,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					);
 				}
 				adapter = new OrangeDataAdapter({
+					organizationId,
 					companyInn,
 					clientCertPem,
 					clientKeyPem,
@@ -741,6 +857,23 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				status: "hardware_offline",
 				receiptIssuedAt: nowIso,
 				errorCode: err.code,
+				errorMessage: err.message,
+			};
+		}
+		if (err instanceof RangeError) {
+			logger.warn(
+				{
+					provider: cfg.provider,
+					externalRequestId: cfg.externalRequestId,
+					error: err.message,
+				},
+				"Cloud fiscal provider rejected invalid fiscal payload",
+			);
+			return {
+				success: false,
+				status: "hardware_offline",
+				receiptIssuedAt: nowIso,
+				errorCode: "CLOUD_KKT_INVALID_PAYLOAD",
 				errorMessage: err.message,
 			};
 		}

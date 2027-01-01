@@ -376,6 +376,10 @@ export async function registerCloudKktRoutes(
 				const context = await txRunner.runReadTx((tx) =>
 					loadClinicCloudKktContextInTx(tx, organizationId, params.provider, {
 						transport: deps.serviceDeps?.transport,
+						clinicId: deps.serviceDeps?.clinicId,
+						workstationId: deps.serviceDeps?.workstationId,
+						userId: deps.serviceDeps?.userId,
+						allowEnvFallback: deps.serviceDeps?.allowEnvFallback,
 					}),
 				);
 				const factory = deps.serviceDeps?.adapterFactory ?? createCloudKktAdapter;
@@ -423,6 +427,10 @@ export async function registerCloudKktRoutes(
 				const context = await txRunner.runReadTx((tx) =>
 					loadClinicCloudKktContextInTx(tx, organizationId, params.provider, {
 						transport: deps.serviceDeps?.transport,
+						clinicId: deps.serviceDeps?.clinicId,
+						workstationId: deps.serviceDeps?.workstationId,
+						userId: deps.serviceDeps?.userId,
+						allowEnvFallback: deps.serviceDeps?.allowEnvFallback,
 					}),
 				);
 				const factory = deps.serviceDeps?.adapterFactory ?? createCloudKktAdapter;
@@ -520,6 +528,10 @@ export async function registerCloudKktRoutes(
 					const context = await runRead((tx) =>
 						loadClinicCloudKktContextInTx(tx, organizationId, params.provider, {
 							transport: deps.serviceDeps?.transport,
+							clinicId: deps.serviceDeps?.clinicId,
+							workstationId: deps.serviceDeps?.workstationId,
+							userId: deps.serviceDeps?.userId,
+							allowEnvFallback: deps.serviceDeps?.allowEnvFallback,
 						}),
 					);
 					const factory =

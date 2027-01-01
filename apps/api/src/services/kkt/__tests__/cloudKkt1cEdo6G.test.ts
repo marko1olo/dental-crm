@@ -235,6 +235,30 @@ function createDrizzleTxHarness(store: StubStore): CloudKktTxRunner {
 				rowObj[snakeToCamel(col)] = val;
 			}
 			const target = resolveRowsForTable(store, tableName);
+			if (
+				tableName === "fiscal_receipt_queue" &&
+				/\bon conflict\b[\s\S]*\bdo nothing\b/i.test(normalized)
+			) {
+				const orgIdVal = readRowField(rowObj, "organization_id");
+				const extReqVal = readRowField(rowObj, "external_request_id");
+				if (
+					extReqVal !== null &&
+					extReqVal !== undefined &&
+					target.some(
+						(existing) =>
+							readRowField(existing, "organization_id") === orgIdVal &&
+							readRowField(existing, "external_request_id") === extReqVal,
+					)
+				) {
+					return {
+						rows: [],
+						rowCount: 0,
+						command: "INSERT",
+						oid: 0,
+						fields: returningCols.map((name) => ({ name })),
+					};
+				}
+			}
 			target.push(rowObj);
 
 			const rows =
@@ -343,6 +367,15 @@ function createDrizzleTxHarness(store: StubStore): CloudKktTxRunner {
 						const rowKey = readRowField(row, "setting_key");
 						if (!allowedKeys.includes(rowKey)) return false;
 					}
+					const scopeInMatch = /"scope_id"\s+in\s*\(([^)]+)\)/i.exec(afterFrom);
+					if (scopeInMatch) {
+						const phIndices = [...(scopeInMatch[1] ?? "").matchAll(/\$(\d+)/g)].map(
+							(m) => Number(m[1]) - 1,
+						);
+						const allowedScopes = phIndices.map((idx) => values[idx]);
+						const rowScope = readRowField(row, "scope_id");
+						if (!allowedScopes.includes(rowScope)) return false;
+					}
 				}
 				return true;
 			});
@@ -432,84 +465,98 @@ function createSampleStore(baseUrl: string): StubStore {
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.cloud_kassir.public_id",
 				valueJson: "pk_test_cloudkassir",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.cloud_kassir.base_url",
 				valueJson: `${baseUrl}/cloudkassir`,
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.komtet.shop_id",
 				valueJson: "komtet-shop-77",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.komtet.queue_id",
 				valueJson: "queue-main-1",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.komtet.base_url",
 				valueJson: `${baseUrl}/komtet`,
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.modul.username",
 				valueJson: "modul_user",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.modul.base_url",
 				valueJson: `${baseUrl}/modulkassa`,
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.lifepay.login",
 				valueJson: "lifepay_clinic",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "hardware.kkt.cloud.lifepay.base_url",
 				valueJson: `${baseUrl}/lifepay`,
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "integrations.edo.diadoc.api_client_id",
 				valueJson: "diadoc-client-dente",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "integrations.edo.diadoc.box_id",
 				valueJson: "box-clinic-001@diadoc.ru",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "integrations.edo.diadoc.base_url",
 				valueJson: `${baseUrl}/diadoc`,
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "integrations.edo.sbis.inn",
 				valueJson: "7707083893",
 			},
 			{
 				organizationId: ORG_ID,
 				scopeType: "org",
+				scopeId: ORG_ID,
 				settingKey: "integrations.edo.sbis.base_url",
 				valueJson: `${baseUrl}/sbis`,
 			},
@@ -1201,6 +1248,7 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			},
 			{
 				transport: { allowTestLoopback: true, timeoutMs: 5000 },
+				allowEnvFallback: true,
 			},
 		);
 
@@ -1246,6 +1294,7 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			},
 			{
 				transport: { allowTestLoopback: true, timeoutMs: 5000 },
+				allowEnvFallback: true,
 			},
 		);
 		assert.equal(second.deduplicated, true);
@@ -1578,6 +1627,7 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			txRunnerFactory: () => txRunner,
 			serviceDeps: {
 				transport: { allowTestLoopback: true, timeoutMs: 5000 },
+				allowEnvFallback: true,
 			},
 		});
 		await registerEnterpriseData1cRoutes(app, {
@@ -1904,7 +1954,7 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		assert.equal(recordedCalls.length, callsBefore, "No HTTP call may be sent for unconfigured or unsupported direct protocols");
 	});
 
-	it("8. Fail-closed Cloud KKT Vault decryption on real PG18: rejects corrupted ciphertext with 500 KKT_SECRET_DECRYPT_FAILED (zero env fallback/leak), while missing row still falls back", async () => {
+	it("8. Fail-closed Cloud KKT Vault decryption on real PG18: rejects corrupted ciphertext with 500 KKT_SECRET_DECRYPT_FAILED (zero env fallback/leak), and blocks process.env fallback unless explicitly opted in", async () => {
 		const orgCorrupt = fixtureUuid("cloudKktVaultFailClosed", 1);
 		const orgMissing = fixtureUuid("cloudKktVaultFailClosed", 2);
 		const ownerUserId = fixtureUuid("cloudKktVaultFailClosed", 21);
@@ -2017,9 +2067,19 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			assert.equal(probeRes.body.includes(envSecret), false);
 			assert.equal(probeRes.body.includes("kkt.cloud_kassir.api_secret"), false);
 
-			// Missing Vault row (null) is NOT a decryption failure: legitimate env fallback stays intact
+			// Missing Vault row (null) MUST fail closed by default (zero cross-tenant process.env leak).
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgMissing, (tx) =>
+						loadClinicCloudKktContextInTx(tx, orgMissing, "cloud_kassir"),
+					),
+				(err: unknown) => err instanceof CloudKktConfigError,
+			);
+			// Explicit single-tenant dev/test DI opt-in (`allowEnvFallback: true`) keeps env fallback available.
 			const missingCtx = await withTenantReadCtx(orgMissing, (tx) =>
-				loadClinicCloudKktContextInTx(tx, orgMissing, "cloud_kassir"),
+				loadClinicCloudKktContextInTx(tx, orgMissing, "cloud_kassir", {
+					allowEnvFallback: true,
+				}),
 			);
 			assert.equal(missingCtx.providerCode, "cloud_kassir");
 			if (missingCtx.providerConfig.providerCode === "cloud_kassir") {
@@ -2099,11 +2159,15 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 				"evotor_cloud",
 			] as const) {
 				const ctxWithAddr = await withTenantReadCtx(orgWithAddr, (tx) =>
-					loadClinicCloudKktContextInTx(tx, orgWithAddr, provider),
+					loadClinicCloudKktContextInTx(tx, orgWithAddr, provider, {
+						allowEnvFallback: true,
+					}),
 				);
 				assert.equal(ctxWithAddr.paymentAddress, "г. Казань, пр. Победы, д. 25", provider);
 				const ctxEmptyAddr = await withTenantReadCtx(orgEmptyAddr, (tx) =>
-					loadClinicCloudKktContextInTx(tx, orgEmptyAddr, provider),
+					loadClinicCloudKktContextInTx(tx, orgEmptyAddr, provider, {
+						allowEnvFallback: true,
+					}),
 				);
 				assert.equal(ctxEmptyAddr.paymentAddress, undefined, `${provider} must keep paymentAddress undefined when DB has no address`);
 			}
@@ -2129,6 +2193,7 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			txRunnerFactory: () => txRunner,
 			serviceDeps: {
 				transport: { allowTestLoopback: true, timeoutMs: 5000 },
+				allowEnvFallback: true,
 				adapterFactory: () => ({
 					providerCode: "cloud_kassir",
 					createReceipt: async () => {

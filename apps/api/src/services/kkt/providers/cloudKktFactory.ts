@@ -8,7 +8,7 @@
  * - `fiscalReceiptQueue` buffered before HTTP and finalized after HTTP in separate short TXs
  */
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { clinics, organizations } from "../../../db/schema/auth.js";
 import { fiscalReceiptQueue } from "../../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
@@ -85,12 +85,26 @@ export interface CloudKktTxRunner {
 	runWriteTx<T>(fn: (tx: TenantDb) => Promise<T>): Promise<T>;
 }
 
+export interface CloudKktContextLoadOptions {
+	readonly transport?: CloudKktHttpTransportOptions | undefined;
+	readonly clinicId?: string | null | undefined;
+	readonly workstationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	/** Explicit opt-in for single-tenant dev/test DI only; defaults to fail-closed (false). */
+	readonly allowEnvFallback?: boolean | undefined;
+}
+
 export interface CloudKktServiceDeps {
 	readonly adapterFactory?: (
 		config: CloudKktProviderSpecificConfig,
 		transportOverride?: CloudKktHttpTransportOptions,
 	) => ICloudKktProviderAdapter;
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
+	readonly clinicId?: string | null | undefined;
+	readonly workstationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	/** Explicit opt-in for single-tenant dev/test DI only; defaults to fail-closed (false). */
+	readonly allowEnvFallback?: boolean | undefined;
 }
 
 const CLOUD_KKT_SETTING_KEYS = [
@@ -132,10 +146,18 @@ async function readOptionalVaultSecret(
 	organizationId: string,
 	providerCode: CloudKktProviderCode,
 	secretKey: string,
+	scope: {
+		readonly clinicId?: string | null | undefined;
+		readonly workstationId?: string | null | undefined;
+		readonly userId?: string | null | undefined;
+	} = {},
 ): Promise<string | undefined> {
 	try {
 		const resolved = await resolveOperationalVaultSecret(organizationId, secretKey, {
 			tx,
+			...(scope.clinicId ? { branchId: scope.clinicId } : {}),
+			...(scope.workstationId ? { workstationId: scope.workstationId } : {}),
+			...(scope.userId ? { userId: scope.userId } : {}),
 		});
 		const plain = resolved?.plaintext?.trim();
 		return plain && plain.length > 0 ? plain : undefined;
@@ -210,23 +232,19 @@ export async function loadClinicCloudKktContextInTx(
 	tx: TenantDb,
 	organizationId: string,
 	providerCode: CloudKktProviderCode,
-	options: {
-		readonly transport?: CloudKktHttpTransportOptions | undefined;
-	} = {},
+	options: CloudKktContextLoadOptions = {},
 ): Promise<ResolvedClinicCloudKktContext> {
-	const settingRows = await tx
-		.select({
-			scopeType: clinicSettingsV2.scopeType,
-			settingKey: clinicSettingsV2.settingKey,
-			valueJson: clinicSettingsV2.valueJson,
-		})
-		.from(clinicSettingsV2)
-		.where(
-			and(
-				eq(clinicSettingsV2.organizationId, organizationId),
-				inArray(clinicSettingsV2.settingKey, [...CLOUD_KKT_SETTING_KEYS]),
-			),
-		);
+	const clinicId = options.clinicId?.trim() || null;
+	const workstationId = options.workstationId?.trim() || null;
+	const userId = options.userId?.trim() || null;
+	const allowEnvFallback = options.allowEnvFallback === true;
+	const readEnv = (key: string): string | undefined => {
+		if (!allowEnvFallback) return undefined;
+		const value = process.env[key]?.trim();
+		return value && value.length > 0 ? value : undefined;
+	};
+	const vaultScope = { clinicId, workstationId, userId };
+
 	const orgRows = await tx
 		.select({
 			inn: organizations.inn,
@@ -239,17 +257,55 @@ export async function loadClinicCloudKktContextInTx(
 		.limit(1);
 	const clinicRows = await tx
 		.select({
+			id: clinics.id,
 			timezone: clinics.timezone,
 			legalInn: clinics.legalInn,
 			address: clinics.address,
 		})
 		.from(clinics)
-		.where(eq(clinics.organizationId, organizationId))
+		.where(
+			clinicId
+				? and(eq(clinics.organizationId, organizationId), eq(clinics.id, clinicId))
+				: eq(clinics.organizationId, organizationId),
+		)
+		.orderBy(asc(clinics.id))
 		.limit(1);
-	const taxProfile = await resolveClinicTaxProfile(tx, organizationId);
+	const resolvedClinicId = clinicId ?? clinicRows[0]?.id ?? null;
+	const targetScopeIds = Array.from(
+		new Set(
+			[organizationId, resolvedClinicId, workstationId, userId].filter(
+				(value): value is string => Boolean(value),
+			),
+		),
+	);
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			scopeId: clinicSettingsV2.scopeId,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...CLOUD_KKT_SETTING_KEYS]),
+			),
+		);
+	const taxProfile = await resolveClinicTaxProfile(tx, organizationId, resolvedClinicId);
 
+	const expectedScopeIds: Readonly<
+		Record<"org" | "branch" | "workstation" | "user", string | null>
+	> = {
+		org: organizationId,
+		branch: resolvedClinicId,
+		workstation: workstationId,
+		user: userId,
+	};
 	const settingsMap = new Map<string, unknown>();
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		const targetScopeId = expectedScopeIds[scope];
+		if (!targetScopeId) continue;
 		for (const row of settingRows) {
 			if (row.scopeType === scope) {
 				settingsMap.set(row.settingKey, row.valueJson);
@@ -277,16 +333,16 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "cloud_kassir") {
 		const publicId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.cloud_kassir.public_id") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.public_id")) ??
-			process.env.CLOUDKASSIR_PUBLIC_ID?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.public_id", vaultScope)) ??
+			readEnv("CLOUDKASSIR_PUBLIC_ID") ??
 			"";
 		const apiSecret =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.api_secret")) ??
-			process.env.CLOUDKASSIR_API_SECRET?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.api_secret", vaultScope)) ??
+			readEnv("CLOUDKASSIR_API_SECRET") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.cloud_kassir.base_url") ??
-			process.env.CLOUDKASSIR_BASE_URL?.trim();
+			readEnv("CLOUDKASSIR_BASE_URL");
 
 		if (!publicId || !apiSecret) {
 			throw new CloudKktConfigError(
@@ -314,20 +370,20 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "komtet_kassa") {
 		const shopId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.shop_id") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.shop_id")) ??
-			process.env.KOMTET_SHOP_ID?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.shop_id", vaultScope)) ??
+			readEnv("KOMTET_SHOP_ID") ??
 			"";
 		const secretKey =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.secret_key")) ??
-			process.env.KOMTET_SECRET_KEY?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.secret_key", vaultScope)) ??
+			readEnv("KOMTET_SECRET_KEY") ??
 			"";
 		const queueId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.queue_id") ??
-			process.env.KOMTET_QUEUE_ID?.trim() ??
+			readEnv("KOMTET_QUEUE_ID") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.base_url") ??
-			process.env.KOMTET_BASE_URL?.trim();
+			readEnv("KOMTET_BASE_URL");
 
 		if (!shopId || !secretKey || !queueId) {
 			throw new CloudKktConfigError(
@@ -356,25 +412,26 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "modul_kassa") {
 		const username =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.modul.username") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.username")) ??
-			process.env.MODULKASSA_USERNAME?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.username", vaultScope)) ??
+			readEnv("MODULKASSA_USERNAME") ??
 			"";
 		const password =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.password")) ??
-			process.env.MODULKASSA_PASSWORD?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.password", vaultScope)) ??
+			readEnv("MODULKASSA_PASSWORD") ??
 			"";
 		const retailPointId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.modul.retail_point_id") ??
-			process.env.MODULKASSA_RETAIL_POINT_ID?.trim();
+			readEnv("MODULKASSA_RETAIL_POINT_ID");
 		const webhookSecret = await readOptionalVaultSecret(
 			tx,
 			organizationId,
 			providerCode,
 			"kkt.modul.webhook_secret",
+			vaultScope,
 		);
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.modul.base_url") ??
-			process.env.MODULKASSA_BASE_URL?.trim();
+			readEnv("MODULKASSA_BASE_URL");
 
 		if (!username || !password) {
 			throw new CloudKktConfigError(
@@ -404,16 +461,16 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "ofd_ru_ferma") {
 		const login =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.ofd_ru_ferma.login") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.login")) ??
-			process.env.OFD_RU_FERMA_LOGIN?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.login", vaultScope)) ??
+			readEnv("OFD_RU_FERMA_LOGIN") ??
 			"";
 		const password =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.password")) ??
-			process.env.OFD_RU_FERMA_PASSWORD?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.password", vaultScope)) ??
+			readEnv("OFD_RU_FERMA_PASSWORD") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.ofd_ru_ferma.base_url") ??
-			process.env.OFD_RU_FERMA_BASE_URL?.trim();
+			readEnv("OFD_RU_FERMA_BASE_URL");
 
 		if (!login || !password) {
 			throw new CloudKktConfigError(
@@ -440,24 +497,25 @@ export async function loadClinicCloudKktContextInTx(
 
 	if (providerCode === "orange_data") {
 		const clientCertPem =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_cert_pem")) ??
-			process.env.ORANGE_DATA_CLIENT_CERT_PEM?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_cert_pem", vaultScope)) ??
+			readEnv("ORANGE_DATA_CLIENT_CERT_PEM") ??
 			"";
 		const clientKeyPem =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_pem")) ??
-			process.env.ORANGE_DATA_CLIENT_KEY_PEM?.trim() ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_pem", vaultScope)) ??
+			readEnv("ORANGE_DATA_CLIENT_KEY_PEM") ??
 			"";
 		const clientKeyPassphrase =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_passphrase")) ??
-			process.env.ORANGE_DATA_CLIENT_KEY_PASSPHRASE?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_passphrase", vaultScope)) ??
+			readEnv("ORANGE_DATA_CLIENT_KEY_PASSPHRASE");
 		const signaturePrivateKeyPem =
 			(await readOptionalVaultSecret(
 				tx,
 				organizationId,
 				providerCode,
 				"kkt.orange_data.signature_private_key_pem",
+				vaultScope,
 			)) ??
-			process.env.ORANGE_DATA_SIGNATURE_PRIVATE_KEY_PEM?.trim() ??
+			readEnv("ORANGE_DATA_SIGNATURE_PRIVATE_KEY_PEM") ??
 			"";
 		const signatureKeyPassphrase =
 			(await readOptionalVaultSecret(
@@ -465,17 +523,18 @@ export async function loadClinicCloudKktContextInTx(
 				organizationId,
 				providerCode,
 				"kkt.orange_data.signature_key_passphrase",
+				vaultScope,
 			)) ??
-			process.env.ORANGE_DATA_SIGNATURE_KEY_PASSPHRASE?.trim();
+			readEnv("ORANGE_DATA_SIGNATURE_KEY_PASSPHRASE");
 		const caCertPem =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.ca_cert_pem")) ??
-			process.env.ORANGE_DATA_CA_CERT_PEM?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.ca_cert_pem", vaultScope)) ??
+			readEnv("ORANGE_DATA_CA_CERT_PEM");
 		const group =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.orange_data.group") ??
-			process.env.ORANGE_DATA_GROUP?.trim();
+			readEnv("ORANGE_DATA_GROUP");
 		const baseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.orange_data.base_url") ??
-			process.env.ORANGE_DATA_BASE_URL?.trim();
+			readEnv("ORANGE_DATA_BASE_URL");
 
 		if (!clientCertPem || !clientKeyPem || !signaturePrivateKeyPem) {
 			throw new CloudKktConfigError(
@@ -492,6 +551,7 @@ export async function loadClinicCloudKktContextInTx(
 			defaultTaxSystem,
 			providerConfig: {
 				providerCode: "orange_data",
+				organizationId,
 				companyInn,
 				clientCertPem,
 				clientKeyPem,
@@ -511,25 +571,25 @@ export async function loadClinicCloudKktContextInTx(
 		const mode: EvotorIntegrationMode =
 			rawMode === "mobcashier_preorder" ? "mobcashier_preorder" : "inventory_readonly";
 		const cloudToken =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.cloud_token")) ??
-			process.env.EVOTOR_CLOUD_TOKEN?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.cloud_token", vaultScope)) ??
+			readEnv("EVOTOR_CLOUD_TOKEN");
 		const storeUuid =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.store_uuid") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.store_uuid")) ??
-			process.env.EVOTOR_STORE_UUID?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.store_uuid", vaultScope)) ??
+			readEnv("EVOTOR_STORE_UUID");
 		const mobCashierToken =
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.mobcashier_token")) ??
-			process.env.EVOTOR_MOBCASHIER_TOKEN?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.mobcashier_token", vaultScope)) ??
+			readEnv("EVOTOR_MOBCASHIER_TOKEN");
 		const androidId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.android_id") ??
-			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.android_id")) ??
-			process.env.EVOTOR_ANDROID_ID?.trim();
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.android_id", vaultScope)) ??
+			readEnv("EVOTOR_ANDROID_ID");
 		const cloudBaseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.cloud_base_url") ??
-			process.env.EVOTOR_CLOUD_BASE_URL?.trim();
+			readEnv("EVOTOR_CLOUD_BASE_URL");
 		const mobCashierBaseUrl =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.mobcashier_base_url") ??
-			process.env.EVOTOR_MOBCASHIER_BASE_URL?.trim();
+			readEnv("EVOTOR_MOBCASHIER_BASE_URL");
 
 		if (mode === "mobcashier_preorder" && (!mobCashierToken || !androidId)) {
 			throw new CloudKktConfigError(
@@ -565,23 +625,24 @@ export async function loadClinicCloudKktContextInTx(
 	}
 
 	const apiKey =
-		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.api_key")) ??
-		process.env.LIFEPAY_API_KEY?.trim() ??
+		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.api_key", vaultScope)) ??
+		readEnv("LIFEPAY_API_KEY") ??
 		"";
 	const login =
 		readSettingStr(settingsMap, "hardware.kkt.cloud.lifepay.login") ??
-		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.login")) ??
-		process.env.LIFEPAY_LOGIN?.trim() ??
+		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.login", vaultScope)) ??
+		readEnv("LIFEPAY_LOGIN") ??
 		"";
 	const webhookSecret = await readOptionalVaultSecret(
 		tx,
 		organizationId,
 		providerCode,
 		"kkt.lifepay.webhook_secret",
+		vaultScope,
 	);
 	const baseUrl =
 		readSettingStr(settingsMap, "hardware.kkt.cloud.lifepay.base_url") ??
-		process.env.LIFEPAY_BASE_URL?.trim();
+		readEnv("LIFEPAY_BASE_URL");
 
 	if (!apiKey || !login) {
 		throw new CloudKktConfigError(
@@ -634,6 +695,10 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 	const context = await txRunner.runReadTx((tx) =>
 		loadClinicCloudKktContextInTx(tx, params.organizationId, params.providerCode, {
 			transport: deps.transport,
+			clinicId: deps.clinicId,
+			workstationId: deps.workstationId,
+			userId: deps.userId,
+			allowEnvFallback: deps.allowEnvFallback,
 		}),
 	);
 
@@ -659,27 +724,13 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 	};
 
 	const preflight = await txRunner.runWriteTx(async (tx) => {
-		const [existing] = await tx
-			.select()
-			.from(fiscalReceiptQueue)
-			.where(
-				and(
-					eq(fiscalReceiptQueue.organizationId, params.organizationId),
-					eq(fiscalReceiptQueue.externalRequestId, fullInput.externalRequestId),
-				),
-			)
-			.limit(1);
-
-		if (existing) {
-			return { deduplicated: true as const, queueRow: existing };
-		}
-
 		const [inserted] = await tx
 			.insert(fiscalReceiptQueue)
 			.values({
 				organizationId: params.organizationId,
 				paymentId: params.paymentId ?? null,
 				visitId: params.visitId ?? null,
+				workstationId: deps.workstationId ?? null,
 				fiscalProvider: params.providerCode,
 				externalRequestId: fullInput.externalRequestId,
 				receiptType: fullInput.operationType,
@@ -691,39 +742,91 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 				},
 				retryCount: 0,
 			})
+			.onConflictDoNothing({
+				target: [
+					fiscalReceiptQueue.organizationId,
+					fiscalReceiptQueue.externalRequestId,
+				],
+				where: isNotNull(fiscalReceiptQueue.externalRequestId),
+			})
 			.returning();
 
-		if (!inserted) {
-			throw new Error("Не удалось создать запись в очереди фискализации.");
+		if (inserted) {
+			return { deduplicated: false as const, queueRow: inserted };
 		}
-		return { deduplicated: false as const, queueRow: inserted };
+
+		const [existing] = await tx
+			.select()
+			.from(fiscalReceiptQueue)
+			.where(
+				and(
+					eq(fiscalReceiptQueue.organizationId, params.organizationId),
+					eq(fiscalReceiptQueue.externalRequestId, fullInput.externalRequestId),
+				),
+			)
+			.limit(1);
+
+		if (!existing) {
+			throw new Error("Не удалось создать или прочитать запись в очереди фискализации.");
+		}
+		return { deduplicated: true as const, queueRow: existing };
 	});
 
 	if (preflight.deduplicated) {
 		const row = preflight.queueRow;
+		const payloadRec =
+			row.payloadJson && typeof row.payloadJson === "object" && !Array.isArray(row.payloadJson)
+				? (row.payloadJson as Record<string, unknown>)
+				: {};
+		const readPayloadStr = (key: string): string | undefined => {
+			const v = payloadRec[key];
+			return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
+		};
 		const totalNetKop =
 			fullInput.tenders.cashKopecks +
 			fullInput.tenders.cardKopecks +
 			fullInput.tenders.sbpKopecks +
 			fullInput.tenders.advanceKopecks +
 			fullInput.tenders.creditKopecks;
+		const isPrinted = row.status === "printed";
+		const isFailed = row.status === "failed" || row.status === "dead_letter";
+		const providerReceiptId = readPayloadStr("providerReceiptId");
+		const fnSerial = readPayloadStr("fnSerial");
+		const fiscalDocumentNumber = readPayloadStr("fiscalDocumentNumber");
+		const fiscalSign = readPayloadStr("fiscalSign");
+		const persistedTotalStr = readPayloadStr("totalNetKopecks");
+		const persistedArt149Str = readPayloadStr("withoutVatArt149Kopecks");
 		return {
 			queueId: row.id,
 			deduplicated: true,
 			dispatch: {
 				providerCode: params.providerCode,
-				success: row.status === "printed" || row.status === "pending_print",
-				status:
-					row.status === "printed"
-						? "printed"
-						: row.status === "failed" || row.status === "dead_letter"
-							? "failed"
-							: "pending",
+				success: isPrinted,
+				status: isPrinted ? "printed" : isFailed ? "failed" : "pending",
 				externalRequestId: fullInput.externalRequestId,
+				...(providerReceiptId ? { providerReceiptId } : {}),
+				...(fnSerial ? { fnSerial } : {}),
+				...(fiscalDocumentNumber ? { fiscalDocumentNumber } : {}),
+				...(fiscalSign ? { fiscalSign } : {}),
 				receiptIssuedAt: (row.printedAt ?? row.createdAt).toISOString(),
-				totalNetKopecks: totalNetKop,
+				totalNetKopecks:
+					persistedTotalStr && /^\d+$/.test(persistedTotalStr)
+						? BigInt(persistedTotalStr)
+						: totalNetKop,
 				vatTotals: [],
-				withoutVatArt149Kopecks: 0n,
+				withoutVatArt149Kopecks:
+					persistedArt149Str && /^\d+$/.test(persistedArt149Str)
+						? BigInt(persistedArt149Str)
+						: 0n,
+				...(row.lastError ? { errorMessage: row.lastError } : {}),
+				...(!isPrinted && !isFailed
+					? {
+							errorCode: "CLOUD_KKT_DEDUP_PENDING",
+							errorMessage:
+								row.lastError ??
+								"Чек с этим идентификатором уже находится в очереди фискализации.",
+						}
+					: {}),
 			},
 		};
 	}
