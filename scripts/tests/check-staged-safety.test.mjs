@@ -5106,3 +5106,55 @@ test("Zero Baked-In Dogma diff guard Hardened (Audit41-RO §1.14): website, cont
 		"Чистый код во всех приложениях и RU-pack файлы не должны давать ложных срабатываний.",
 	);
 });
+
+test("Guard-Hardener Batch568 diff guard: phone_slice_last_10 delta ratchet (allows B561 1->1 refactor, blocks 0->1 / 1->2), bigint unit guess, DenteButton max-md", () => {
+	const apiPhoneFile = "apps/api/src/routes/portal/portalAuthStore.ts";
+	const headWithOne = "export const norm = (phone: string) => phone.replace(/\\D/g, '').slice(-10);\n";
+	const refactoredStillOne = "export const norm = (phone: string) => {\n  const d = phone.replace(/\\D/g, '');\n  return d.length >= 10 ? d.slice(-10) : d;\n};\n";
+	const addedSecond = `${refactoredStillOne}export const other = (phoneDigits: string) => phoneDigits.slice(-10);\n`;
+
+	// B561-style refactor (1 -> 1) MUST PASS
+	assert.deepEqual(
+		checkRot058AstDiffGuards(diffWith(apiPhoneFile, refactoredStillOne.trim()), {
+			readFileText: () => refactoredStillOne,
+			readHeadText: () => headWithOne,
+		}).filter((v) => v.pattern.rule === "ANTI_BLIND_PHONE_SLICE_LAST_10"),
+		[],
+		"Delta-храповик обязан пропускать рефакторинг B561 без роста числа .slice(-10) (1 -> 1).",
+	);
+
+	// Net-new .slice(-10) (0 -> 1 or 1 -> 2) MUST BLOCK
+	const grewDiff = [
+		`diff --git a/${apiPhoneFile} b/${apiPhoneFile}`,
+		`--- a/${apiPhoneFile}`,
+		`+++ b/${apiPhoneFile}`,
+		"@@ -4,0 +5,1 @@",
+		"+export const other = (phoneDigits: string) => phoneDigits.slice(-10);",
+	].join("\n");
+	const grewHits = checkRot058AstDiffGuards(grewDiff, {
+		readFileText: () => addedSecond,
+		readHeadText: () => headWithOne,
+	}).filter((v) => v.pattern.rule === "ANTI_BLIND_PHONE_SLICE_LAST_10");
+	assert.equal(grewHits.length, 1, "Рост .slice(-10) (1 -> 2) обязан блокироваться строго на добавленной строке 5.");
+
+	const newHits = checkRot058AstDiffGuards(diffWith("apps/api/src/routes/patients/newLookup.ts", "export const f = (phone: string) => phone.slice(-10);"), {
+		readFileText: () => null,
+		readHeadText: () => null,
+	}).filter((v) => v.pattern.rule === "ANTI_BLIND_PHONE_SLICE_LAST_10");
+	assert.equal(newHits.length, 1, "Новый файл с .slice(-10) обязан блокироваться.");
+
+	// guessed_bigint_unit_multiplier + dente_button_max_md_override_trap wiring + coaching
+	const comboViolations = checkRot058AstDiffGuards(
+		[
+			diffWith("apps/api/src/services/bookingHub/x.ts", "export const f = (v: bigint) => (v <= 100n ? v * 100n : v);"),
+			diffWith("apps/web/src/components/hygiene/F.tsx", 'export const F = () => <DenteButton size="md" className="max-md:px-2.5">Печать</DenteButton>;'),
+		].join("\n"),
+		{ readFileText: () => null, readHeadText: () => null },
+	);
+	const comboRules = comboViolations.map((v) => v.pattern.rule);
+	assert.ok(comboRules.includes("ANTI_BLIND_GUESSED_BIGINT_UNIT_MULTIPLIER"), `Missing bigint rule in ${JSON.stringify(comboRules)}`);
+	assert.ok(comboRules.includes("ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE"), `Missing DenteButton max-md rule in ${JSON.stringify(comboRules)}`);
+
+	const coaching = buildAdaptiveDiffCoaching([...grewHits, ...comboViolations]).join("\n");
+	assert.ok(coaching.includes("2aj. [GUARD-HARDENER BATCH568 / Audit42-44]"), `Missing 2aj coaching: ${coaching}`);
+});

@@ -5156,6 +5156,7 @@ const CLINIC_DOGMA_UI_PATTERNS = [
 	},
 ];
 const DOGMA_UI_ALLOW_TZ_RE = /\/\/\s*dente-allow-tz-default:\s*\S.{3,}/;
+const DENTE_BTN_ALLOW_MAX_MD_RE = /(?:\/\/|\/\*)\s*dente-allow-dente-btn-max-md:\s*\S.{3,}/;
 const DOGMA_UI_PROP_RE =
 	/^(?:label|title|subtitle|description|heading|badge|badges|features|keyFeatures|excludedFeatures|targetAudience|chairsCount|modeDescription|recommendationText|message|tooltip|hint|emptyText|text|placeholder|name)$/i;
 
@@ -5210,7 +5211,7 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 	const norm = String(filePath || "").replace(/\\/g, "/");
 	if (!content || CLINIC_DOGMA_UI_EXEMPT_PATH_RE.test(norm)) return [];
 	if (!/\.(?:tsx?|jsx?)$/.test(norm)) return [];
-	const isClinicTimeSsot = /(?:^|\/)clinicTime\.ts$/i.test(norm);
+	const isClinicTimeSsot = /(?:^|\/)(?:clinicTime|clinicTimezone)\.ts$/i.test(norm);
 
 	const scriptKind = norm.endsWith(".jsx")
 		? ts.ScriptKind.JSX
@@ -5314,6 +5315,22 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 		}
 		if (
 			!isClinicTimeSsot &&
+			(ts.isParameter(node) || ts.isBindingElement(node)) &&
+			node.initializer &&
+			isMoscowTzUiLiteral(node.initializer)
+		) {
+			emitTzHit(node.initializer, node.getText(sf), "default parameter `= \"Europe/Moscow\"`", node);
+		}
+		if (
+			!isClinicTimeSsot &&
+			ts.isConditionalExpression(node) &&
+			(isMoscowTzUiLiteral(node.whenTrue) || isMoscowTzUiLiteral(node.whenFalse))
+		) {
+			const litNode = isMoscowTzUiLiteral(node.whenTrue) ? node.whenTrue : node.whenFalse;
+			emitTzHit(litNode, node.getText(sf), "ternary fallback `\"Europe/Moscow\"`", node);
+		}
+		if (
+			!isClinicTimeSsot &&
 			ts.isCallExpression(node) &&
 			/(?:^|\.)resolveValidIanaTimeZone$/.test(node.expression.getText(sf)) &&
 			node.arguments.length >= 2 &&
@@ -5351,5 +5368,173 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 	};
 
 	walk(sf, false);
+	return findings;
+}
+
+const MAX_MD_PX_LOSES_TO_SM_RE = /^max-md:px-(?:0|0\.5|1|1\.5|2|2\.5|3)$/;
+const MAX_MD_PX_LOSES_TO_MD_RE = /^max-md:px-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5)$/;
+const MAX_MD_ROUNDED_LOSES_TO_XL_RE = /^max-md:rounded-(?:none|sm|md|lg)$/;
+const MAX_MD_H_LOSES_TO_44_RE = /^max-md:h-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5|4|5|6|7|8|9|10|px)$/;
+const MAX_MD_H_LOSES_TO_52_RE = /^max-md:h-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5|4|5|6|7|8|9|10|11|12|px)$/;
+const MAX_MD_MIN_H_PX_RE = /^max-md:min-h-\[(\d+(?:\.\d+)?)px\]$/;
+
+function getDenteButtonLiteralAttr(opening, attrName, sf) {
+	for (const attr of opening.attributes?.properties || []) {
+		if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== attrName) continue;
+		if (!attr.initializer) return { present: true, value: true };
+		if (ts.isStringLiteral(attr.initializer)) return { present: true, value: attr.initializer.text };
+		if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+			const e = rotUnwrap(attr.initializer.expression);
+			if (e?.kind === ts.SyntaxKind.TrueKeyword) return { present: true, value: true };
+			if (e?.kind === ts.SyntaxKind.FalseKeyword) return { present: true, value: false };
+			if (e && (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e))) {
+				return { present: true, value: e.text };
+			}
+			return { present: true, value: "dynamic" };
+		}
+		return { present: true, value: "dynamic" };
+	}
+	return { present: false, value: undefined };
+}
+
+function isDenteButtonIconOnly(node) {
+	if (ts.isJsxSelfClosingElement(node)) return true;
+	if (!ts.isJsxElement(node)) return false;
+	return node.children.every((ch) => {
+		if (ts.isJsxText(ch)) return ch.text.trim().length === 0;
+		if (ts.isJsxExpression(ch)) {
+			if (!ch.expression) return true;
+			const e = rotUnwrap(ch.expression);
+			return Boolean(
+				e &&
+					(e.kind === ts.SyntaxKind.NullKeyword ||
+						e.kind === ts.SyntaxKind.FalseKeyword ||
+						(ts.isIdentifier(e) && e.text === "undefined")),
+			);
+		}
+		return false;
+	});
+}
+
+function extractDenteButtonMaxMdTokens(opening) {
+	const tokens = [];
+	for (const attr of opening.attributes?.properties || []) {
+		if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== "className") continue;
+		if (!attr.initializer) continue;
+		const strs = [];
+		if (ts.isStringLiteral(attr.initializer)) strs.push(attr.initializer.text);
+		else if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+			extractStaticStringsFromExpr(attr.initializer.expression, strs);
+		}
+		for (const s of strs) {
+			for (const tok of s.split(/\s+/)) {
+				if (tok && tok.includes("max-md:")) tokens.push(tok);
+			}
+		}
+	}
+	return tokens;
+}
+
+function findLosingDenteBtnMaxMdOverride(tok, { size, isIconOnly, isMultiline }) {
+	if (tok.includes("[&.dente-ui-btn]:") || tok.startsWith("!") || tok.includes(":!")) return null;
+	if (!isIconOnly) {
+		if (size === "sm" && MAX_MD_PX_LOSES_TO_SM_RE.test(tok)) return { builtin: "max-md:px-3.5" };
+		if (size === "md" && MAX_MD_PX_LOSES_TO_MD_RE.test(tok)) return { builtin: "max-md:px-4" };
+	}
+	if (size === "sm" && tok === "max-md:text-base") return { builtin: "max-md:text-sm" };
+	if ((size === "sm" || size === "md") && MAX_MD_ROUNDED_LOSES_TO_XL_RE.test(tok)) return { builtin: "max-md:rounded-xl" };
+	if (!isMultiline) {
+		if ((size === "sm" || size === "md") && MAX_MD_H_LOSES_TO_44_RE.test(tok)) return { builtin: "max-md:h-11" };
+		if (size === "lg" && MAX_MD_H_LOSES_TO_52_RE.test(tok)) return { builtin: "max-md:h-[52px]" };
+	}
+	if (tok === "max-md:min-h-0") {
+		return { builtin: size === "lg" ? "max-md:min-h-[52px]" : "max-md:min-h-[44px]" };
+	}
+	const minHm = MAX_MD_MIN_H_PX_RE.exec(tok);
+	if (minHm) {
+		const px = Number(minHm[1]);
+		const target = size === "lg" ? 52 : 44;
+		if (px < target) return { builtin: `max-md:min-h-[${target}px]` };
+	}
+	return null;
+}
+
+/**
+ * Guard-Hardener Batch568 (`dente_button_max_md_override_trap`, diff-scoped in check-staged-safety):
+ * Catches `<DenteButton size="sm|md|lg">` classes whose unprefixed `max-md:*` utility mathematically
+ * LOSES to `DenteButton.tsx` built-ins in Tailwind v4 `@layer utilities` declaration order
+ * (verified via live Vite compile: `px-0..3.5 < px-4`, `h-8 < h-11`, `min-h-[36px] < min-h-[44px]`,
+ * `rounded-lg < rounded-xl`, `text-base < text-sm`).
+ * Supports multiline template literals, ternaries, and `cn(...)`; skips `max-md:[&.dente-ui-btn]:*`,
+ * `[&.dente-ui-btn]:*`, `!`, `shape="pin"`, `iconOnly` `px-*`, `multiline` `h-*`, and winning overrides
+ * (`max-md:h-12`, `max-md:min-h-[48px]`, `max-md:text-xs`, `max-md:text-sm` on `md`).
+ */
+export function scanDenteButtonMaxMdOverrideTrap(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		V20_TW_EXEMPT_PATH_RE.test(norm) ||
+		/(?:^|\/)components\/ui\/DenteButton\.tsx$/i.test(norm) ||
+		!content.includes("DenteButton") ||
+		!content.includes("max-md:")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const sourceLines = sf.text.split(/\r?\n/);
+	const findings = [];
+
+	const walk = (node) => {
+		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const op = ts.isJsxElement(node) ? node.openingElement : node;
+			if (op.tagName.getText(sf) === "DenteButton") {
+				const shapeAttr = getDenteButtonLiteralAttr(op, "shape", sf);
+				const sizeAttr = getDenteButtonLiteralAttr(op, "size", sf);
+				const size = sizeAttr.present ? sizeAttr.value : "md";
+				if (shapeAttr.value !== "pin" && (size === "sm" || size === "md" || size === "lg")) {
+					const multilineAttr = getDenteButtonLiteralAttr(op, "multiline", sf);
+					const isMultiline = multilineAttr.present && multilineAttr.value !== false;
+					const isIconOnly = isDenteButtonIconOnly(node);
+					const lineIdx = sf.getLineAndCharacterOfPosition(op.getStart(sf)).line;
+					const hasAllow =
+						DENTE_BTN_ALLOW_MAX_MD_RE.test(sourceLines[lineIdx] || "") ||
+						(lineIdx > 0 && DENTE_BTN_ALLOW_MAX_MD_RE.test(sourceLines[lineIdx - 1] || ""));
+					if (!hasAllow) {
+						const bad = [];
+						const seenTok = new Set();
+						for (const tok of extractDenteButtonMaxMdTokens(op)) {
+							if (seenTok.has(tok)) continue;
+							const hit = findLosingDenteBtnMaxMdOverride(tok, { size, isIconOnly, isMultiline });
+							if (hit) {
+								seenTok.add(tok);
+								bad.push({ tok, builtin: hit.builtin });
+							}
+						}
+						if (bad.length > 0) {
+							const pairs = bad.map((b) => `\`${b.tok}\` проигрывает \`${b.builtin}\``).join(", ");
+							const fixSample = bad[0].tok.replace(/^max-md:/, "max-md:[&.dente-ui-btn]:");
+							findings.push({
+								rule: "dente_button_max_md_override_trap",
+								file: norm,
+								line: lineIdx + 1,
+								element: `<DenteButton size="${size}">`,
+								snippet: bad.map((b) => b.tok).join(" ").slice(0, 140),
+								message:
+									`[ПРАВИЛО dente_button_max_md_override_trap | Tailwind v4 @layer utilities / Часть 23.6 #45] ` +
+									`[ПОЧЕМУ] На \`<DenteButton size="${size}">\` класс ${pairs}: в Tailwind v4 порядок в \`@layer utilities\` (не порядок в \`className\`) молча перебивает твой мобильный стиль! ` +
+									`[КАК ЧИНИТЬ] Повысь специфичность без \`!important\`: замени на \`${fixSample}\` (эталон: \`HygieneStudioFooter.tsx:36\`). ` +
+									`[НЕ ЛЕЧИТЬ КОСТЫЛЁМ] Не переставляй классы в конце \`className\`, не лепи inline \`style={{ ... }}\` и не ставь глобальный \`!important\` в CSS.`,
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+
+	walk(sf);
 	return findings;
 }

@@ -27,6 +27,7 @@ import {
 	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanDenteButtonMaxMdOverrideTrap,
 	scanDuplicateResponsiveSpanText,
 	scanExtendedHardcodedBrandUi,
 	scanFontMonoMoneySlashedZero,
@@ -1916,4 +1917,74 @@ test("Zero Baked-In Dogma UI Hardened (Audit41-RO §1.14): extended props, JsxAt
 		[],
 		"SSOT clinicTime.ts не должен срабатывать на Europe/Moscow.",
 	);
+});
+
+test("Guard-Hardener Batch568 UI: Europe/Moscow default param/ternary & dente_button_max_md_override_trap (multiline template + [&.dente-ui-btn]: negatives)", () => {
+	// 1. Europe/Moscow default param & ternary in UI + comment & clinicTimezone.ts exemptions
+	const badUiTz = `
+		// timezone = "Europe/Moscow"
+		export function Card({ timezone = "Europe/Moscow", alt }: { timezone?: string; alt?: string }) {
+			const tz = alt ? alt : "Europe/Moscow";
+			return <div data-tz={timezone + tz} />;
+		}
+	`;
+	const uiTzHits = scanClinicDogmaPresetUi("apps/web/src/components/schedule/BadTzCard.tsx", badUiTz);
+	assert.equal(uiTzHits.length, 2, `Ожидалось 2 попадания Europe/Moscow (default param + ternary), получено: ${JSON.stringify(uiTzHits)}`);
+	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/utils/clinicTimezone.ts", badUiTz), []);
+
+	// 2. dente_button_max_md_override_trap: multiline template literals, default size="md", sm, lg
+	const badBtns = `
+		export function Footer({ active }: { active: boolean }) {
+			return (
+				<div>
+					<DenteButton
+						size="md"
+						className={\`w-full min-w-0
+							\${active ? "bg-teal-600" : ""}
+							max-md:px-2.5 max-md:rounded-lg max-md:min-h-[36px]\`}
+					>
+						Печать
+					</DenteButton>
+					<DenteButton className="max-md:px-3">По умолчанию md</DenteButton>
+					<DenteButton size="sm" className="max-md:px-2 max-md:text-base max-md:h-8">Мелкая</DenteButton>
+					<DenteButton size="lg" className="max-md:min-h-[44px]">Большая</DenteButton>
+				</div>
+			);
+		}
+	`;
+	const btnHits = scanDenteButtonMaxMdOverrideTrap("apps/web/src/components/hygiene/BadFooter.tsx", badBtns);
+	assert.equal(btnHits.length, 4, `Ожидалось 4 срабатывания dente_button_max_md_override_trap, получено: ${JSON.stringify(btnHits)}`);
+	for (const h of btnHits) {
+		for (const marker of ["[ПРАВИЛО dente_button_max_md_override_trap", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "max-md:[&.dente-ui-btn]:", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+			assert.ok(h.message.includes(marker), `Отсутствует маркер ${marker} в ${h.message}`);
+		}
+	}
+
+	// Valid specificity overrides, winning utilities, icon-only px-0, multiline h-auto, shape="pin", allow comment, tests
+	const cleanBtns = `
+		export function CleanFooter() {
+			return (
+				<div>
+					<DenteButton
+						size="md"
+						className={\`w-full
+							max-md:[&.dente-ui-btn]:px-2.5
+							max-md:[&.dente-ui-btn]:rounded-lg
+							max-md:[&.dente-ui-btn]:text-xs\`}
+					>
+						Эталон
+					</DenteButton>
+					<DenteButton size="md" className="max-md:px-4 max-md:text-sm max-md:h-12 max-md:min-h-[48px]">Побеждают</DenteButton>
+					<DenteButton size="sm" className="max-md:px-0" aria-label="Закрыть" />
+					<DenteButton size="md" multiline className="max-md:h-auto">Карточка</DenteButton>
+					<DenteButton shape="pin" size="sm" className="max-md:h-8">1</DenteButton>
+					{/* dente-allow-dente-btn-max-md: verified compact pin override */}
+					<DenteButton size="sm" className="max-md:px-2">Исключение</DenteButton>
+				</div>
+			);
+		}
+	`;
+	assert.deepEqual(scanDenteButtonMaxMdOverrideTrap("apps/web/src/components/hygiene/CleanFooter.tsx", cleanBtns), []);
+	assert.deepEqual(scanDenteButtonMaxMdOverrideTrap("apps/web/src/components/hygiene/__tests__/BadFooter.test.tsx", badBtns), []);
+	assert.deepEqual(scanDenteButtonMaxMdOverrideTrap("apps/web/src/components/ui/DenteButton.tsx", badBtns), []);
 });

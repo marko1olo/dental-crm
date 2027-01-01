@@ -50,9 +50,11 @@ import {
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanEqUuidColUnvalidatedNonUuid,
 	scanFetchManualContentLengthWithoutDuplex,
+	scanGuessedBigintUnitMultiplier,
 	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
+	scanPhoneSliceLast10Truncation,
 	scanRawSqlInterpolation,
 	scanStrictRfc4122UuidRegex,
 	scanTenantMutationReturns4xxOrCatches,
@@ -84,6 +86,7 @@ import {
 	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanDenteButtonMaxMdOverrideTrap,
 	scanDuplicateResponsiveSpanText,
 	scanExtendedHardcodedBrandUi,
 	scanHardcodedRuPluralNoun,
@@ -4353,6 +4356,10 @@ const ROT058_RULE_META = {
 	alert_persist_missing_target_roles: { rule: "ANTI_BLIND_ALERT_MISSING_TARGET_ROLES", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
 	hardcoded_clinic_dogma_or_rf_default: { rule: "ANTI_BLIND_CLINIC_DOGMA_OR_RF_DEFAULT", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
 	clinic_dogma_rigid_preset_ui: { rule: "ANTI_BLIND_CLINIC_DOGMA_PRESET_UI", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	// Guard-Hardener Batch568 Rules (Audit42-44 / WaveB R5)
+	phone_slice_last_10_truncation: { rule: "ANTI_BLIND_PHONE_SLICE_LAST_10", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	guessed_bigint_unit_multiplier: { rule: "ANTI_BLIND_GUESSED_BIGINT_UNIT_MULTIPLIER", severity: "CRITICAL", gateKey: "DICE_AUDIT" },
+	dente_button_max_md_override_trap: { rule: "ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4419,6 +4426,20 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			if (!existsSync(abs)) return null;
 			try {
 				return readFileSync(abs, "utf8");
+			} catch {
+				return null;
+			}
+		});
+	const readHeadText =
+		io.readHeadText ??
+		((filePath) => {
+			try {
+				return execFileSync("git", ["show", `HEAD:${filePath}`], {
+					cwd: rootDir,
+					encoding: "utf8",
+					maxBuffer: 16 * 1024 * 1024,
+					stdio: ["ignore", "pipe", "ignore"],
+				});
 			} catch {
 				return null;
 			}
@@ -4545,6 +4566,17 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
 			rawFindings.push(...scanClinicDogmaAndPresetRot(file, scanText));
+			const phoneSliceHits = scanPhoneSliceLast10Truncation(file, scanText);
+			if (phoneSliceHits.length > 0) {
+				// Delta/ratchet guard (keeps parallel B561 refactors unblocked while blocking any net-new .slice(-10))
+				const headText = isSynthetic ? null : readHeadText(file);
+				const headPhoneSliceCount =
+					headText === null ? 0 : scanPhoneSliceLast10Truncation(file, headText).length;
+				if (phoneSliceHits.length > headPhoneSliceCount) {
+					rawFindings.push(...phoneSliceHits);
+				}
+			}
+			rawFindings.push(...scanGuessedBigintUnitMultiplier(file, scanText));
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
 			rawFindings.push(...scanRawSqlInterpolation(file, scanText));
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
@@ -4591,6 +4623,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanDeadTailwindRtlVariant(file, scanText));
 			rawFindings.push(...scanDuplicateResponsiveSpanText(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
+				rawFindings.push(...scanGuessedBigintUnitMultiplier(file, scanText));
+				rawFindings.push(...scanDenteButtonMaxMdOverrideTrap(file, scanText));
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
 				rawFindings.push(...scanWebTimezoneAndIsoDateAst(file, scanText));
@@ -7122,6 +7156,13 @@ export function buildAdaptiveDiffCoaching(violations) {
 		rules.has("ANTI_BLIND_CLINIC_DOGMA_PRESET_UI")
 	) {
 		lines.push(" 2ai. [ZERO-DOGMA 08U / Часть 22]: [ПОЧЕМУ] вшитые РФ-догмы, проглоченные `_confirm*`, `Math.max(1, chairs)`, сроки `+2/3/5 лет`, `wallet=payer`, `targetRoles: []/null` и `\"Europe/Moscow\"` ломают реальные клиники и 323-ФЗ! [КАК ЧИНИТЬ] `409 ExtraChairsConfirmRequired`, `null`/Empty State, `expirationUnknown: true`, раздельные флаги `patient_relationships`, явный `targetRoles`, `DEFAULT_CLINIC_TIMEZONE` и opt-in `jurisdiction: \"RU\"`. [НЕ ЛЕЧИТЬ КОСТЫЛЁМ] 0 `as any`, `// eslint-disable`, `?? 0`, ослабления тестов и фиктивных `dente-allow-*`.");
+	}
+	if (
+		rules.has("ANTI_BLIND_PHONE_SLICE_LAST_10") ||
+		rules.has("ANTI_BLIND_GUESSED_BIGINT_UNIT_MULTIPLIER") ||
+		rules.has("ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE")
+	) {
+		lines.push(" 2aj. [GUARD-HARDENER BATCH568 / Audit42-44]: (A) `.slice(-10)` на телефонах сталкивает страны — используй полный E.164 (`normalizePhone`); (B) не умножай `typeof x === 'bigint'` или `x <= 100n` на `100n` — передавай `*Kopecks`/`*Bps` явно; (C) на `<DenteButton size='sm|md|lg'>` повышай специфичность проигрывающих `max-md:*` через `max-md:[&.dente-ui-btn]:*` (без `!important`).");
 	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;

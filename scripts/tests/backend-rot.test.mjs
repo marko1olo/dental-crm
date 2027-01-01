@@ -20,9 +20,11 @@ import {
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanEqUuidColUnvalidatedNonUuid,
 	scanFetchManualContentLengthWithoutDuplex,
+	scanGuessedBigintUnitMultiplier,
 	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
+	scanPhoneSliceLast10Truncation,
 	scanRawSqlInterpolation,
 	scanOneChairConflatedWithSoloDoctor,
 	scanTenantMutationReturns4xxOrCatches,
@@ -1606,6 +1608,93 @@ test("Zero Baked-In Dogma Hardened (Audit41-RO §1.14): 2x pos/neg coverage & AI
 				h.message.includes(marker),
 				`Сообщение правила ${h.rule} обязано содержать ${marker} для мгновенной диагностики нейронкой. Получено: ${h.message}`,
 			);
+		}
+	}
+});
+
+test("Guard-Hardener Batch568: Europe/Moscow default param/ternary, phone_slice_last_10_truncation, and guessed_bigint_unit_multiplier (2x pos/neg + zero comment FP)", () => {
+	// 1. Europe/Moscow default parameter & ternary (plus comment/clinicTimezone.ts exemption)
+	const badTzForms = `
+		// timeZone: string = "Europe/Moscow"
+		/* tz ?? "Europe/Moscow" */
+		export function fmt(timeZone: string = "Europe/Moscow", isCustom: boolean, customTz?: string) {
+			return isCustom && customTz ? customTz : "Europe/Moscow";
+		}
+	`;
+	const tzFormHits = scanClinicDogmaAndPresetRot("apps/api/src/routes/inventory/badTz.ts", badTzForms)
+		.filter((h) => h.rule === "hardcoded_clinic_dogma_or_rf_default");
+	assert.equal(tzFormHits.length, 2, `Ожидалось 2 попадания (default param + ternary), без комментариев. Получено: ${JSON.stringify(tzFormHits)}`);
+	assert.deepEqual(scanClinicDogmaAndPresetRot("packages/shared/src/time/clinicTimezone.ts", badTzForms), []);
+	const cleanTzForms = `
+		// default timeZone = "Europe/Moscow" in docs only
+		export function fmtClean(timeZone: string = DEFAULT_CLINIC_TIMEZONE, isCustom: boolean, customTz?: string) {
+			// dente-allow-tz-default: pinned Moscow archive report
+			const pinned = isCustom && customTz ? customTz : "Europe/Moscow";
+			return pinned || timeZone;
+		}
+	`;
+	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/routes/inventory/cleanTz.ts", cleanTzForms), []);
+
+	// 2. phone_slice_last_10_truncation (positive + non-phone/comment/allowlist negatives)
+	const badPhone = `
+		export function matchCaller(phone: string, otherPhone: string) {
+			const phoneDigits = phone.replace(/\\D/g, "");
+			const cDigits = otherPhone.replace(/\\D/g, "");
+			const opt = phone?.slice(-10);
+			return phoneDigits.slice(-10) === cDigits.slice(-10) || opt === "";
+		}
+		export function normalizePhoneKey(raw: string) {
+			const digits = raw.replace(/\\D/g, "");
+			return digits.slice(-10);
+		}
+	`;
+	const phoneHits = scanPhoneSliceLast10Truncation("apps/api/src/routes/patients/badPhone.ts", badPhone);
+	assert.equal(phoneHits.length, 4, `Ожидалось 4 попадания .slice(-10) на телефонах (incl. optional chain + fnName/param digits). Получено: ${JSON.stringify(phoneHits)}`);
+	const cleanPhone = `
+		export function collectErrors(errors: string[], treatmentPeriod: string, raw: string) {
+			// phone lookup note: never mix phone here
+			const tailErr = errors.slice(-10);
+			const endDate = treatmentPeriod.slice(-10);
+			const tailRaw = raw.slice(-10);
+			// dente-allow-ru-phone-tail: verified RU-only legacy 1C import fallback
+			const ruTail = "79991234567".slice(-10);
+			return { tailErr, endDate, tailRaw, ruTail };
+		}
+	`;
+	assert.deepEqual(scanPhoneSliceLast10Truncation("apps/api/src/services/dicom/clean.ts", cleanPhone), []);
+	assert.deepEqual(scanPhoneSliceLast10Truncation("apps/api/src/routes/__tests__/badPhone.test.ts", badPhone), []);
+
+	// 3. guessed_bigint_unit_multiplier (typeof bigint * 100n + val <= 100n ? val * 100n : val)
+	const badBigint = `
+		export function badParse(value: unknown, commissionValue: bigint) {
+			const a = typeof value === "bigint" ? value * 100n : 0n;
+			let b = 0n;
+			if (typeof value === "bigint") {
+				b = BigInt(value) * 100n;
+			}
+			const bps = commissionValue <= 100n ? commissionValue * 100n : commissionValue;
+			return a + b + bps;
+		}
+	`;
+	const bigHits = scanGuessedBigintUnitMultiplier("apps/api/src/services/bookingHub/badMoney.ts", badBigint);
+	assert.equal(bigHits.length, 3, `Ожидалось 3 попадания guessed_bigint_unit_multiplier, получено: ${JSON.stringify(bigHits)}`);
+	const cleanBigint = `
+		export function goodParse(value: unknown, whole: string, fracTwo: string, val: bigint) {
+			if (typeof value === "bigint") {
+				throw new TypeError("Ожидались рубли, а не bigint копеек");
+			}
+			const parsed = BigInt(whole) * 100n + BigInt(fracTwo);
+			// dente-allow-unit-scale: explicit legacy percent-only field verified upstream
+			const bps = val <= 100n ? val * 100n : val;
+			return parsed + bps;
+		}
+	`;
+	assert.deepEqual(scanGuessedBigintUnitMultiplier("apps/api/src/routes/analytics/goodMoney.ts", cleanBigint), []);
+	assert.deepEqual(scanGuessedBigintUnitMultiplier("apps/api/src/tests/badMoney.test.ts", badBigint), []);
+
+	for (const h of [...tzFormHits, ...phoneHits, ...bigHits]) {
+		for (const marker of ["[ПРАВИЛО ", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+			assert.ok(h.message.includes(marker), `Сообщение ${h.rule} обязано содержать ${marker}: ${h.message}`);
 		}
 	}
 });

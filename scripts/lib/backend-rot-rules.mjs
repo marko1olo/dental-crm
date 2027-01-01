@@ -3884,11 +3884,13 @@ export function scanOneChairConflatedWithSoloDoctor(filePath, content) {
 const DOGMA_EXEMPT_PATH_RE =
 	/(?:^|\/)(?:__tests__|tests|demo|fixtures)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|SeedDb\.ts$/i;
 const DOGMA_SPEECH_OR_SANITIZER_RE =
-	/(?:dentalSpeech|dentalGrammar|humanizeRussianError|speechPostProcessor|speechStyles|clinicTime\.ts$)/i;
+	/(?:dentalSpeech|dentalGrammar|humanizeRussianError|speechPostProcessor|speechStyles|(?:clinicTime|clinicTimezone)\.ts$)/i;
 const DOGMA_ALLOW_FLOOR_ONE_RE = /\/\/\s*dente-allow-floor-one:\s*\S.{3,}/;
 const DOGMA_ALLOW_EXPIRY_RE = /\/\/\s*dente-allow-expiry-default:\s*\S.{3,}/;
 const DOGMA_ALLOW_TZ_RE = /\/\/\s*dente-allow-tz-default:\s*\S.{3,}/;
 const DOGMA_ALLOW_LEGACY_DTO_RE = /\/\/\s*dente-allow-legacy-dto:\s*\S.{3,}/;
+const PHONE_TAIL_ALLOW_RE = /\/\/\s*dente-allow-ru-phone-tail:\s*\S.{3,}/;
+const UNIT_SCALE_ALLOW_RE = /\/\/\s*dente-allow-unit-scale:\s*\S.{3,}/;
 const DOGMA_CRAFT_PACK_RE = /крафт[- ]пакет/iu;
 const DOGMA_INSTAGRAM_RE = /(?<![\p{L}\p{N}_])Инстаграм(?![\p{L}\p{N}_])/iu;
 
@@ -4127,7 +4129,7 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 	const norm = String(filePath || "").replace(/\\/g, "/");
 	if (!content || DOGMA_EXEMPT_PATH_RE.test(norm)) return [];
 	const isSpeechOrSanitizer = DOGMA_SPEECH_OR_SANITIZER_RE.test(norm);
-	const isClinicTimeSsot = /(?:^|\/)clinicTime\.ts$/i.test(norm);
+	const isClinicTimeSsot = /(?:^|\/)(?:clinicTime|clinicTimezone)\.ts$/i.test(norm);
 
 	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
@@ -4438,7 +4440,7 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 			}
 		}
 
-		// 5b. Raw `|| "Europe/Moscow"` / `?? "Europe/Moscow"` outside `clinicTime.ts`
+		// 5b. Raw `|| "Europe/Moscow"` / `?? "Europe/Moscow"` outside `clinicTime.ts` / `clinicTimezone.ts`
 		if (
 			!isClinicTimeSsot &&
 			ts.isBinaryExpression(node) &&
@@ -4454,7 +4456,47 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 						"hardcoded_clinic_dogma_or_rf_default",
 						"Сырой fallback `|| / ?? \"Europe/Moscow\"` сдвигает сутки и Z-отчёты не-МСК клиник!",
 						"Используй `clinicTimezone` через `resolveValidIanaTimeZone(clinicTimezone)` или `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
-						"Не переноси `\"Europe/Moscow\"` во 2-й аргумент `resolveValidIanaTimeZone` или локальный `DEFAULT_TZ` и не глуши `eslint-disable`.",
+						"Не переноси `\"Europe/Moscow\"` во 2-й аргумент `resolveValidIanaTimeZone`, в параметр по умолчанию `tz = \"Europe/Moscow\"` или локальный `DEFAULT_TZ` и не глуши `eslint-disable`.",
+					),
+				);
+			}
+		}
+
+		// 5b-4. Default parameter / binding initializer `timeZone = "Europe/Moscow"` or ternary fallback `? ... : "Europe/Moscow"`
+		if (
+			!isClinicTimeSsot &&
+			(ts.isParameter(node) || ts.isBindingElement(node)) &&
+			node.initializer &&
+			isMoscowTzLiteralNode(node.initializer)
+		) {
+			if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node.initializer,
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"Параметр по умолчанию `= \"Europe/Moscow\"` молча подставляет московский часовой пояс для клиник в UTC+2..+12 и других странах!",
+						"Используй `timeZone: string = DEFAULT_CLINIC_TIMEZONE` (импорт из `@dental/shared`) или `resolveValidIanaTimeZone(timeZone)` без 2-го аргумента (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+						"Не заменяй `= \"Europe/Moscow\"` на `?? \"Europe/Moscow\"`, тернарник или локальный `DEFAULT_TZ` и не глуши линтер.",
+					),
+				);
+			}
+		}
+		if (
+			!isClinicTimeSsot &&
+			ts.isConditionalExpression(node) &&
+			(isMoscowTzLiteralNode(node.whenTrue) || isMoscowTzLiteralNode(node.whenFalse))
+		) {
+			if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)) {
+				const litNode = isMoscowTzLiteralNode(node.whenTrue) ? node.whenTrue : node.whenFalse;
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					litNode,
+					buildDogmaMessage(
+						"hardcoded_clinic_dogma_or_rf_default",
+						"Тернарный fallback с литералом `\"Europe/Moscow\"` сдвигает даты, смены и Z-отчёты не-МСК клиник!",
+						"Возвращай `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared` или `resolveValidIanaTimeZone(tz)` (исключение — `// dente-allow-tz-default: <реальная причина>`).",
+						"Не подменяй тернарник на `?? \"Europe/Moscow\"` или `= \"Europe/Moscow\"` и не глуши линтер.",
 					),
 				);
 			}
@@ -4487,6 +4529,265 @@ export function scanClinicDogmaAndPresetRot(filePath, content) {
 			}
 		}
 
+		ts.forEachChild(node, walk);
+	};
+
+	walk(sf);
+	return findings;
+}
+
+const PHONE_SLICE_CTX_RE =
+	/(?:phone|tel(?:ephone)?|mobile|digits|national\d*|caller|sender|contact|recipient|waDigits|cleanDigits|incoming|subscriber|e164|sms|whatsapp)/i;
+const NON_PHONE_SLICE_RECEIVER_RE =
+	/(?:^|\.)(?:errors|logs|history|messages|items|events|notes|lines|warnings|alerts|records|entries|chunks|bytes|period|treatmentPeriod|stack|steps|trace)$/i;
+
+function isMinusTenArg(expr) {
+	const inner = unwrapDogmaExpr(expr);
+	const op = inner && ts.isPrefixUnaryExpression(inner) && inner.operator === ts.SyntaxKind.MinusToken
+		? unwrapDogmaExpr(inner.operand)
+		: null;
+	return Boolean(op && ts.isNumericLiteral(op) && op.text === "10");
+}
+
+/**
+ * Guard-Hardener Batch568 (`phone_slice_last_10_truncation`, diff-scoped in check-staged-safety):
+ * Catches `.slice(-10)` truncating phone numbers to 10 national digits (collides countries
+ * across E.164 codes, even inside `pg_advisory_xact_lock`, Часть 23.4 #33).
+ * Exempts non-phone tails (`this.errors.slice(-10)`, `treatmentPeriod?.slice(-10)`), tests,
+ * demo/fixtures, and explicit `// dente-allow-ru-phone-tail: <причина>`.
+ */
+export function scanPhoneSliceLast10Truncation(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (!content || DOGMA_EXEMPT_PATH_RE.test(norm) || !content.includes("slice(")) return [];
+	if (!/\.(?:tsx?|jsx?|mjs)$/.test(norm)) return [];
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, norm.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+	const fullFileText = sf.text;
+	const sourceLines = fullFileText.split(/\r?\n/);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const findings = [];
+
+	const walk = (node, phoneAliases) => {
+		const isFn = ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node) || ts.isMethodDeclaration(node);
+		const localAliases = isFn ? new Set() : phoneAliases;
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+			const initTxt = node.initializer.getText(sf);
+			if (PHONE_SLICE_CTX_RE.test(initTxt) && !NON_PHONE_SLICE_RECEIVER_RE.test(initTxt.trim())) {
+				localAliases.add(node.name.text);
+			}
+		}
+		if (
+			ts.isCallExpression(node) &&
+			node.arguments.length === 1 &&
+			isMinusTenArg(node.arguments[0]) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "slice"
+		) {
+			const recvText = node.expression.expression.getText(sf).trim();
+			if (!NON_PHONE_SLICE_RECEIVER_RE.test(recvText)) {
+				let ctxText = recvText;
+				let p = node.parent;
+				for (let depth = 0; depth < 3 && p; depth++) {
+					if (ts.isVariableDeclaration(p)) {
+						ctxText += " " + p.name.getText(sf);
+						break;
+					}
+					if (ts.isBinaryExpression(p)) {
+						ctxText += " " + p.left.getText(sf) + " " + p.right.getText(sf);
+					} else if (ts.isPropertyAssignment(p)) {
+						ctxText += " " + p.name.getText(sf);
+						break;
+					} else if (ts.isCallExpression(p)) {
+						ctxText += " " + p.expression.getText(sf);
+					}
+					p = p.parent;
+				}
+				const fnNode = (() => {
+					let cur = node.parent;
+					while (cur) {
+						if (ts.isFunctionDeclaration(cur) || ts.isFunctionExpression(cur) || ts.isArrowFunction(cur) || ts.isMethodDeclaration(cur)) return cur;
+						cur = cur.parent;
+					}
+					return null;
+				})();
+				const fnNameAndParams = fnNode
+					? [
+							fnNode.name && ts.isIdentifier(fnNode.name) ? fnNode.name.text : "",
+							...fnNode.parameters.map((pr) => pr.name.getText(sf)),
+						].join(" ")
+					: "";
+				if (
+					(PHONE_SLICE_CTX_RE.test(ctxText) ||
+						localAliases.has(recvText) ||
+						(/^\s*(?:digits|clean|raw)\b/i.test(recvText) && PHONE_SLICE_CTX_RE.test(fnNameAndParams))) &&
+					!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, PHONE_TAIL_ALLOW_RE)
+				) {
+					findings.push({
+						rule: "phone_slice_last_10_truncation",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+						message: buildDogmaMessage(
+							"phone_slice_last_10_truncation",
+							"`.slice(-10)` обрезает код страны и сталкивает разные страны (+7 / +375 / +998 / +49), ломая поиск пациентов, вход, дубли и `pg_advisory_xact_lock`!",
+							"Используй полный E.164 через SSOT `normalizePhone()` / `normalizeInternationalPhoneToE164()` из `@dental/shared` (сопоставление по полному номеру; для строго RU-legacy импорта — явный guard страны + `// dente-allow-ru-phone-tail: <причина>`).",
+							"Не меняй `.slice(-10)` на `.substring(len - 10)` / `.slice(digits.length - 10)` и не ослабляй тест.",
+						),
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, (ch) => walk(ch, localAliases));
+	};
+
+	walk(sf, new Set());
+	return findings;
+}
+
+function getTypeofBigintVarName(condNode) {
+	const inner = unwrapDogmaExpr(condNode);
+	if (!inner || !ts.isBinaryExpression(inner)) return null;
+	if (inner.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken && inner.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsToken) {
+		return null;
+	}
+	const isBigintStr = (n) => {
+		const u = unwrapDogmaExpr(n);
+		return Boolean(u && ts.isStringLiteralLike(u) && u.text === "bigint");
+	};
+	const extractTypeofVar = (n) => {
+		const u = unwrapDogmaExpr(n);
+		if (!u || !ts.isTypeOfExpression(u)) return null;
+		const op = unwrapDogmaExpr(u.expression);
+		return op && ts.isIdentifier(op) ? op.text : null;
+	};
+	if (isBigintStr(inner.right)) return extractTypeofVar(inner.left);
+	if (isBigintStr(inner.left)) return extractTypeofVar(inner.right);
+	return null;
+}
+
+function isIdentOrBigIntOf(expr, varName) {
+	const inner = unwrapDogmaExpr(expr);
+	if (!inner) return false;
+	if (ts.isIdentifier(inner) && inner.text === varName) return true;
+	if (ts.isCallExpression(inner) && ts.isIdentifier(inner.expression) && inner.expression.text === "BigInt" && inner.arguments.length === 1) {
+		const arg = unwrapDogmaExpr(inner.arguments[0]);
+		return Boolean(arg && ts.isIdentifier(arg) && arg.text === varName);
+	}
+	return false;
+}
+
+function isHundredBigIntLit(expr) {
+	const inner = unwrapDogmaExpr(expr);
+	return Boolean(inner && ts.isBigIntLiteral(inner) && inner.text === "100n");
+}
+
+function findTimes100nOnVar(rootNode, varName, stopAtNestedFn = true) {
+	let hit = null;
+	const walkSub = (n) => {
+		if (hit || !n) return;
+		if (stopAtNestedFn && n !== rootNode && (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) || ts.isMethodDeclaration(n))) {
+			return;
+		}
+		if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AsteriskToken) {
+			if (
+				(isHundredBigIntLit(n.right) && isIdentOrBigIntOf(n.left, varName)) ||
+				(isHundredBigIntLit(n.left) && isIdentOrBigIntOf(n.right, varName))
+			) {
+				hit = n;
+				return;
+			}
+		}
+		ts.forEachChild(n, walkSub);
+	};
+	walkSub(rootNode);
+	return hit;
+}
+
+/**
+ * Guard-Hardener Batch568 (`guessed_bigint_unit_multiplier`, diff-scoped in check-staged-safety):
+ * Catches Audit42/44 unit-guess bugs:
+ *   (a) `typeof x === "bigint"` guard whose true-branch multiplies `x` (or `BigInt(x)`) by `100n`
+ *       (PG18 `bigint` columns in DENTE are ALREADY minor units `*Kopecks`; multiplying by `100n` inflates 100x!).
+ *   (b) Percent-vs-bps guess `x <= 100n ? x * 100n : x` (corrupts `50n` = 0.5% bps into `5000n` = 50%!).
+ * Zero FP on decimal ruble parsers (`BigInt(whole) * 100n + BigInt(frac)`), tests, and demo files.
+ */
+export function scanGuessedBigintUnitMultiplier(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (!content || DOGMA_EXEMPT_PATH_RE.test(norm) || !content.includes("100n")) return [];
+	if (!/\.(?:tsx?|jsx?|mjs)$/.test(norm)) return [];
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, norm.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+	const fullFileText = sf.text;
+	const sourceLines = fullFileText.split(/\r?\n/);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const findings = [];
+	const seen = new Set();
+
+	const emit = (node, why, fix) => {
+		const line = lineOf(node.getStart(sf));
+		if (seen.has(line)) return;
+		if (hasLineOrPrevComment(node, fullFileText, sourceLines, sf, UNIT_SCALE_ALLOW_RE)) return;
+		seen.add(line);
+		findings.push({
+			rule: "guessed_bigint_unit_multiplier",
+			file: norm,
+			line,
+			snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+			message: buildDogmaMessage(
+				"guessed_bigint_unit_multiplier",
+				why,
+				fix,
+				"Не заменяй `100n` на `BigInt(100)`, не обходи проверку через промежуточную переменную и не ослабляй тест.",
+			),
+		});
+	};
+
+	const walk = (node) => {
+		if (ts.isConditionalExpression(node)) {
+			const bigVar = getTypeofBigintVarName(node.condition);
+			if (bigVar) {
+				const hit = findTimes100nOnVar(node.whenTrue, bigVar);
+				if (hit) {
+					emit(
+						hit,
+						`Угадывание единиц \`bigint\`: ветка \`typeof ${bigVar} === "bigint"\` умножает \`${bigVar}\` на \`100n\` — колонки PG18 \`bigint\` в DENTE уже хранятся в копейках (\`*Kopecks\`), это искажает сумму в 100×!`,
+						"Явно разделяй контракт `*Kopecks` (`bigint`, без `* 100n`) и `*Rub` (строка/число через `parseStrictDecimalRubToKopecksBigInt` / `rublesToKopecks`); при ожидании рублей бросай `TypeError` на `typeof x === \"bigint\"`.",
+					);
+				}
+			}
+			const cond = unwrapDogmaExpr(node.condition);
+			if (
+				cond &&
+				ts.isBinaryExpression(cond) &&
+				(cond.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken || cond.operatorToken.kind === ts.SyntaxKind.LessThanToken) &&
+				isHundredBigIntLit(cond.right)
+			) {
+				const lhs = unwrapDogmaExpr(cond.left);
+				const rhsElse = unwrapDogmaExpr(node.whenFalse);
+				if (lhs && ts.isIdentifier(lhs) && rhsElse && ts.isIdentifier(rhsElse) && lhs.text === rhsElse.text) {
+					const hit = findTimes100nOnVar(node.whenTrue, lhs.text);
+					if (hit) {
+						emit(
+							node,
+							`Эвристика \`${lhs.text} <= 100n ? ${lhs.text} * 100n : ${lhs.text}\` угадывает единицы (проценты vs bps) — значение \`50n\` (0.5%) молча превращается в \`5000n\` (50%)!`,
+							"Передавай единицы явно (`commissionBps` отдельно от `commissionPercent`, либо `basisPointsFromPercent` из `@dental/shared`); для доказанно не-bps поля добавь `// dente-allow-unit-scale: <причина>`.",
+						);
+					}
+				}
+			}
+		} else if (ts.isIfStatement(node)) {
+			const bigVar = getTypeofBigintVarName(node.expression);
+			if (bigVar) {
+				const hit = findTimes100nOnVar(node.thenStatement, bigVar);
+				if (hit) {
+					emit(
+						hit,
+						`Угадывание единиц \`bigint\`: внутри \`if (typeof ${bigVar} === "bigint")\` значение \`${bigVar}\` умножается на \`100n\` (риск 100× порчи копеек PG18!).`,
+						"Явно разделяй `*Kopecks` (`bigint`, без `* 100n`) и `*Rub` (парси через `rublesToKopecks` / `parseStrictDecimalRubToKopecksBigInt`); если парсер ждёт рубли — бросай `TypeError` на `bigint`.",
+					);
+				}
+			}
+		}
 		ts.forEachChild(node, walk);
 	};
 
